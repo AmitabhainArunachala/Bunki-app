@@ -100,6 +100,16 @@ try {
   if (/play|再生/u.test(stressed.note)) p1.push(`a line after the quick taps: ${stressed.note}`);
   if (reloaded.asked || reloaded.plays < 1) p1.push(`after a reload: ${JSON.stringify(reloaded)}`);
   report('stress: ten quick taps on a kept word leave the clip kept and playable with no request', p1, { key, first, stressed, reloaded });
+  // flurry: thirty clicks on 音 from inside the page, 1 to 40 ms apart (a play stopped while its clip still loads, then the next)
+  const nf = s.fake.speaks().length;
+  await page.evaluate(async () => { const b = document.getElementById('mini-voice'); for (let i = 0; i < 30; i += 1) { b.click(); await new Promise((r) => setTimeout(r, [1, 5, 15, 40][i % 4])); } });
+  await s.sleep(2500);
+  const flurry = { asked: s.fake.speaks().length - nf, rows: await rows(), ...(await look()) };
+  const pf = [];
+  if (!flurry.rows.some((r) => r.key === key)) pf.push('the kept clip was dropped by the flurry');
+  if (flurry.asked) pf.push(`the flurry asked ${flurry.asked} time(s)`);
+  if (/play|再生/u.test(flurry.note)) pf.push(`a line after the flurry: ${flurry.note}`);
+  report('flurry: thirty clicks 1 to 40 ms apart leave a good kept clip kept, with no line and no request', pf, { flurry });
   // corrupt
   await setBytes(key, 'corrupt');
   await box();
@@ -129,6 +139,28 @@ try {
   if (empty.plays <= q5) p3.push('nothing played');
   if (/play|再生/u.test(empty.note)) p3.push(`a line: ${empty.note}`);
   report('empty: a zero-byte kept clip is a miss: one request, and it plays', p3, { empty });
+  // blocked: the browser refuses the next play (NotAllowedError), as a play without a tap is refused: the clip stays kept
+  await box();
+  await page.evaluate(() => {
+    const media = HTMLMediaElement.prototype, play = media.play;
+    // the first play of the voice's element after a load is the silence that primes it (inside the tap); the second is the clip
+    let count = 0;
+    media.play = function () {
+      if (this.matches?.('audio[data-speak-audio]') && String(this.src).startsWith('blob:')) { count += 1; if (count === 2) return Promise.reject(new DOMException('refused', 'NotAllowedError')); }
+      return play.call(this);
+    };
+  });
+  const n6 = s.fake.speaks().length;
+  await tapVoice(2000);
+  const blocked = { asked: s.fake.speaks().length - n6, rows: await rows(), ...(await look()) };
+  const n7 = s.fake.speaks().length, q7 = blocked.plays;
+  await tapVoice(2000);
+  const next = { asked: s.fake.speaks().length - n7, plays: (await look()).plays - q7 };
+  const p4 = [];
+  if (!blocked.rows.some((r) => r.key === key)) p4.push('a play the browser refused dropped the kept clip');
+  if (blocked.asked) p4.push(`the refused play asked ${blocked.asked} time(s)`);
+  if (next.asked || next.plays < 1) p4.push(`the next tap: ${JSON.stringify(next)}`);
+  report('blocked: a play the browser refuses keeps the clip; the next tap plays it with no request', p4, { blocked, next });
 } catch (error) {
   report('the run', [String(error?.message || error).split('\n')[0].slice(0, 240)], null);
 } finally {
