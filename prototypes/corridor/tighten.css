@@ -345,3 +345,7 @@ html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph
 .settings-voice-server > .teacher-note { margin: 4px 0; }
 .settings-voice-server > .btn-tertiary { margin-right: 16px; }
 .settings-voice-server [hidden] { display: none !important; }
+
+.voice-highlight-setting { display: flex; min-height: 44px; align-items: center; gap: 9px; margin: 10px 0; color: var(--ink-2); font-size: 13px; line-height: 1.45; cursor: pointer; }
+.voice-highlight-setting input { width: 20px; height: 20px; flex: 0 0 auto; margin: 0; accent-color: var(--accent); }
+.review-front-audio { min-height: 44px; }

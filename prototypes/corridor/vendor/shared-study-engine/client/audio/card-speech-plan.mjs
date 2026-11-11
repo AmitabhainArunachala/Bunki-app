@@ -1,4 +1,4 @@
-/** Offline, answer-only planning. Inputs and placements are not recordings,
+/** Offline card-audio planning. Inputs and placements are not recordings,
  * playback permission, native review, or a distributable audio manifest. */
 import { createSpeechInput, bindSpeechPlacement } from './speech-input.mjs';
 import { canonicalStringify, sha256 } from '../schema/event.mjs';

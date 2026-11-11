@@ -18,7 +18,7 @@
   },
   "source": {
     "repository": "nihongo-srs",
-    "commit": "6f4e3f41bf42b8a9e0d0f35d88da4f36f26adf25",
+    "commit": "49672743298762f2821fa4c754a7cc7c1f11140e",
     "mode": "committed",
     "changedFiles": []
   },
@@ -63,13 +63,13 @@
     },
     {
       "path": "client/app/app.css",
-      "bytes": 58117,
-      "sha256": "af7aa8515e26b1562fbb0b12b5df9024c693dc74e47645a03a96a32cd97de1f1"
+      "bytes": 58396,
+      "sha256": "818056b83beeeb88151cab0caefb9003fe75deeb3ad76bbf24522c8fcae1ffad"
     },
     {
       "path": "client/app/app.mjs",
-      "bytes": 198364,
-      "sha256": "1652b40678c8c86c2cdbcff238b446b02acbbf9bb37bb9f5234cb0fef3d607d4"
+      "bytes": 198814,
+      "sha256": "c23c21176fe99faf0763621288c459cb0b6b0c1545b748ed2481c73ea9d35c48"
     },
     {
       "path": "client/app/audio-pack-admission.d.mts",
@@ -108,8 +108,8 @@
     },
     {
       "path": "client/app/audio-release.mjs",
-      "bytes": 61587,
-      "sha256": "0e85ad319e34aebfecc91e279694aa16b3bbe4f6ecee97c7e266fe3583919b54"
+      "bytes": 62071,
+      "sha256": "8c1159b4b14c86c05b9e9f181cef61b1236b4be7c9b31f6468f9a357bd4605e9"
     },
     {
       "path": "client/app/audio-resources.d.mts",
@@ -1488,8 +1488,8 @@
     },
     {
       "path": "client/audio/card-speech-plan.mjs",
-      "bytes": 24104,
-      "sha256": "9a9b4ab046b60fe053584508474e609a01dba7e2c6d5cab43e1b1f7275f5b4ef"
+      "bytes": 24102,
+      "sha256": "129f66ab67f793cbacdc234275f8f45beeae1c0cd8221b351e4685c985f62ff4"
     },
     {
       "path": "client/audio/japanese-only-runtime-guard.d.mts",
@@ -1737,5 +1737,5 @@
       "sha256": "adab18734248871867be9cf62fa25b58cce3f3f37a34a81e714b0b1b26e10dba"
     }
   ],
-  "closureSha256": "ec714ce22a103aa5334642ec602a46a860d3a1c7d71c91577fe1597c7aff9990"
+  "closureSha256": "b9a21db0478684aca652e96b3ac270ddc527efff1a63dd75dea1a8e858f6045e"
 }

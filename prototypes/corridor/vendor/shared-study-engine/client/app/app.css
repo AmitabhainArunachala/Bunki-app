@@ -544,3 +544,5 @@ dialog.key-sheet kbd{font:500 12px/1 system-ui;border:1px solid var(--line-stron
 .backup-alert{flex:none;width:min(100%,864px);align-self:center;margin:0 auto;padding:10px 14px;border:2px solid var(--accent);background:var(--surface);color:var(--ink);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
 .backup-alert[hidden]{display:none}
 #app:has([data-focus])>.backup-alert,#app:has([data-finish])>.backup-alert{order:-2;max-height:24dvh;overflow:auto}
+
+#app .study-card[data-speaking] :is(#study-card-content,[data-vocabulary-back],[data-manual-back],.grammar-front,.grammar-back){background:color-mix(in srgb,var(--accent) 9%,var(--surface));box-shadow:0 0 0 8px color-mix(in srgb,var(--accent) 9%,transparent);border-radius:4px}

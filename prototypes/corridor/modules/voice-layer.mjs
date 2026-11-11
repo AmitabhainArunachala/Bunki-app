@@ -272,6 +272,15 @@ export function installVoiceLayer(host) {
   // Highlight API painted it in patches in WebKit (John's iPhone, 2026-11-11). The words carry data-speaking.
   const view = doc.defaultView;
   const readBands = createBands(doc, { layerClass: 'read-bands', bandClass: 'read-band' });
+  const HIGHLIGHT_KEY = 'nihongo.speech-highlights.v1';
+  let highlightEnabled = true;
+  try { highlightEnabled = view.localStorage.getItem(HIGHLIGHT_KEY) !== 'false'; } catch { /* use this session's default */ }
+  const setHighlightEnabled = (enabled) => {
+    highlightEnabled = enabled === true;
+    try { view.localStorage.setItem(HIGHLIGHT_KEY, String(highlightEnabled)); } catch { /* kept for this session */ }
+    if (highlightEnabled) showSentence(reader.index);
+    else clearSpeaking();
+  };
   const clearSpeaking = () => {
     for (const node of doc.querySelectorAll('#reader [data-speaking]')) node.removeAttribute('data-speaking');
     reader.lit = -1;
@@ -303,11 +312,12 @@ export function installVoiceLayer(host) {
   const stale = (sentence) => sentence.els.length > 0 && !sentence.els.some((node) => node.isConnected);
   function showSentence(index) {
     clearSpeaking();
-    if (!reader.sentences[index]) return;
+    const sentence = reader.sentences[index];
+    if (!sentence) return;
     reader.lit = index;
-    const first = litWords()[0];
+    const first = highlightEnabled ? litWords()[0] : sentence.els[0];
     if (!first) return;
-    readBands.show(() => baseBoxes(litWords()));
+    if (highlightEnabled) readBands.show(() => baseBoxes(litWords()));
     if (coverOpen()) return;
     const box = first.getBoundingClientRect();
     if (box.top < 96 || box.bottom > view.innerHeight - 140)
@@ -506,11 +516,6 @@ export function installVoiceLayer(host) {
         voiceKey: sheetKey(node), single: false, gapMs: 320 }) },
     { id: 'example', find: '#sheet .example > p.example-ja, #sheet p.teacher-source-quote, #sheet p.sent-reader', at: 'before',
       read: (node) => ({ sentences: japaneseSentences(shownText(node)), voiceKey: sheetKey(node) }) },
-    // on the card the mark follows the sentence on its own line's end, beside the ▷ that opens it: the card's face is
-    // centred, and a mark standing over the sentence would be a row of its own
-    { id: 'card-sentence', find: '.review-face p.review-cloze, .review-face p.review-example', at: 'append',
-      when: () => host.cardRevealed(),
-      read: (node) => ({ sentences: japaneseSentences(shownText(node)), voiceKey: voiceKeyOf('word', cardWord() || 'card') }) },
     { id: 'box-sentence', find: '#mini-sentence-pane p.mini-sentence-full', at: 'before',
       read: (node) => ({ sentences: japaneseSentences(shownText(node)), voiceKey: passageKey(node) || voiceKeyOf('word', 'sentence') }) },
     { id: 'quoted-sentence', find: 'main blockquote.sentence-original', at: 'after',
@@ -581,27 +586,23 @@ export function installVoiceLayer(host) {
     }
     mountStudyCard(root);
   }
-  /** The study card keeps its own look: one more of its own small buttons, on the answer side only. Its answer says
-   * its word once as it is shown (John's "on reveal"), unless he switched that off. */
+  /** One audio action on the answer side. Its word says itself once as it is shown, unless that is switched off. */
   let saidCard = null; // the card whose answer was last shown: said once, not at every redraw of that answer
   function mountStudyCard(root) {
     for (const card of root.querySelectorAll('.kp .kp-card')) {
       const answer = card.querySelector('.kp-answer');
-      const row = card.querySelector('.kp-eyebrow');
       const have = card.querySelector('.kp-listen');
-      if (!answer || !row) {
-        // the question side: no control stands there, and the answer shown next is a new one to say
+      if (!answer) {
         for (const stale of card.querySelectorAll('.kp-listen, .voice-note')) stale.remove();
-        if (!answer) saidCard = null;
+        saidCard = null;
         continue;
       }
       if (have) continue;
-      const sentence = card.querySelector('.kp-sentence .kp-s[data-focus="1"]') || card.querySelector('.kp-sentence');
       const term = shownText(card.querySelector('.kp-term'));
       const reading = shownText(card.querySelector('.kp-reading')) || term;
       const key = voiceKeyOf('word', term || card.dataset.card || 'card');
       const word = answer.querySelector('.kp-word');
-      // one plain line for the card's two controls, on its own row under the word
+      // one plain line for the card's audio control, on its own row under the word
       const note = (line) => {
         let at = word?.nextElementSibling?.classList?.contains('voice-note') ? word.nextElementSibling : null;
         if (!at && line && word) {
@@ -621,10 +622,6 @@ export function installVoiceLayer(host) {
         });
         return control;
       };
-      const listen = button(tx('聞く', 'Listen'), () => japaneseSentences(shownText(sentence)));
-      listen.id = 'kp-listen';
-      listen.setAttribute('aria-label', tx('この文を聞く', 'Listen to this sentence'));
-      row.append(listen);
       if (word && reading) {
         const say = button(tx('音', '音'), () => [{ text: reading }, ...japaneseSentences(shownText(answer.querySelector('.kp-def'))), ...japaneseSentences(shownText(answer.querySelector('.kp-note-passage')))].filter((s) => isJapaneseEnough(s.text)));
         say.id = 'kp-listen-word';
@@ -772,7 +769,12 @@ export function installVoiceLayer(host) {
     });
     forget.addEventListener('click', async () => { seam.stop(); await client.forget(); seam.repaired(); note.textContent = ''; paint(); host.refreshListenRow?.(); });
     refresh.addEventListener('click', () => { budget.textContent = tx('音声の予算：確認中…', 'Voice budget: checking…'); void seam.refreshBudget(); });
-    block.append(name, state, last, budget, today, form, refresh, forget);
+    const highlightLabel = el('label', 'voice-highlight-setting');
+    const highlightToggle = el('input');
+    highlightToggle.type = 'checkbox'; highlightToggle.id = 'voice-highlight'; highlightToggle.checked = highlightEnabled;
+    highlightToggle.addEventListener('change', () => setHighlightEnabled(highlightToggle.checked));
+    highlightLabel.append(highlightToggle, doc.createTextNode(tx('読んでいる文をハイライト（この端末のみ）', 'Highlight the sentence being read (this device only)')));
+    block.append(name, highlightLabel, state, last, budget, today, form, refresh, forget);
     listeners.add(paint);
     paint();
     doc.defaultView.setTimeout(() => { block.dataset.mounted = '1'; }, 0);

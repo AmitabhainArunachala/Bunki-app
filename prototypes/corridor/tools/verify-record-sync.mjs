@@ -201,7 +201,7 @@ function extract(name, async = false) {
   assert(start >= 0, name); const end = source.indexOf('\n}', start);
   assert(end > start, name); return source.slice(start, end + 2);
 }
-const functions = [extract('closeRecordSync'), extract('recordSyncStatus'), extract('refreshRecordSyncSnapshot', true), extract('installRecordSync', true),
+const functions = [extract('closeRecordSync'), extract('recordSyncReady'), extract('recordSyncStatus'), extract('refreshRecordSyncSnapshot', true), extract('installRecordSync', true),
   extract('runRecordSyncAction', true), extract('updateRecordSyncSurface'), extract('renderRecordSync'),
   extract('refreshRecordSyncSurface'), extract('renderUnavailableSentenceDrafts'), extract('renderPortRow'),
   extract('queueAssessmentWork'), extract('reconcileAssessmentResults'), extract('performAssessmentReconciliation', true)].join('\n');
@@ -214,7 +214,7 @@ const S={sentenceDrafts:null},sentenceDraftController=null;
 // snapshot. No catalog, content, or learner projection exists in these cases.
 let assessmentActionTail=Promise.resolve(),assessmentReconcilePending=false,assessmentReconcileLast=0;
 const assessmentReceivedModule={};
-const plainRecord=v=>!!v&&typeof v==='object'&&!Array.isArray(v),tx=(_,en)=>en;
+const plainRecord=v=>!!v&&typeof v==='object'&&!Array.isArray(v),tx=(_,en)=>en,RECORD_SYNC_INTERVAL_MS=720000;
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n;}
 const biLabel=(tag,cls,_,en)=>el(tag,cls,en),recordWritable=(epoch=recordEpoch)=>f.owned&&epoch===recordEpoch;
 const dayKey=()=> '2026-09-10',buildExportRecord=async()=>({text:'{"synthetic":true}'});
@@ -222,6 +222,7 @@ const commitStorePatch=async fn=>{f.patches.push(fn({stats:{}}));return true;};
 const recordFailure=()=>{f.owned=false;closeRecordSync();};
 HTMLAnchorElement.prototype.click=function(){f.downloads++;};
 ${functions}
+addEventListener('pagehide',()=>{if(recordSyncReady())void runRecordSyncAction('sync');});
 window.setupSave=mode=>{f.mode=mode;f.saves=[];f.patches=[];f.downloads=0;f.owned=true;document.body.replaceChildren();
  if(mode==='browser')delete window.kairoFiles;else window.kairoFiles={save:async arg=>{f.saves.push(arg);if(mode==='throw')throw Error('PRIVATE');if(mode==='deferred')return new Promise(r=>{f.finish=r;});return mode==='true'?true:mode==='false'?false:undefined;}};
  renderPortRow(document.body);};
@@ -231,6 +232,10 @@ window.setupSync=()=>{f.calls=[];f.refreshes=0;f.publications=0;f.owned=true;rec
 window.showUnavailable=()=>{recordSyncSlot=null;document.body.replaceChildren(renderRecordSync());};
 window.registrationRace=()=>{closeRecordSync();f.calls=[];f.owned=true;recordApp={snapshot:async()=>({status:'active',snapshot:{}})};recordController={snapshot:async()=>({status:'active',snapshot:{}}),commitReceive:async()=>{},acknowledgeOutbox:async()=>{}};
  window.kairoSync={register:async()=>new Promise(r=>{f.finishRegister=r;}),unregister:async arg=>{f.calls.push(arg);},status:async()=>({state:'disconnected'}),connect:async()=>{},sync:async()=>{},disconnect:async()=>{}};
+ f.registration=installRecordSync({capture:()=>({}),assert:()=>f.owned});};
+window.installReady=()=>{closeRecordSync();f.calls=[];f.owned=true;f.intervalMs=null;recordApp={snapshot:async()=>({status:'active',snapshot:{}}),current:()=>({status:'active',snapshot:{}})};recordController={snapshot:async()=>({status:'active',snapshot:{}}),commitReceive:async()=>{},acknowledgeOutbox:async()=>{}};
+ window.kairoSync={register:async()=>({registrationId:'ready-registration'}),unregister:async()=>{},status:async()=>({state:'ready'}),connect:async()=>({state:'ready'}),sync:async()=>{f.calls.push('sync');return new Promise(r=>{f.finishSync=r;});},disconnect:async()=>({state:'disconnected'})};
+ window.setInterval=(fn,ms)=>{f.intervalMs=ms;f.intervalFn=fn;return 1;};
  f.registration=installRecordSync({capture:()=>({}),assert:()=>f.owned});};
 </script>`;
 const server = createServer((req, res) => {
@@ -298,6 +303,34 @@ try {
     await page.waitForFunction(() => fixture.refreshes===1);
     await page.waitForFunction(() => fixture.publications===1);
     assert.match(await page.locator('.record-sync-status').innerText(), /More changes remain/u);
+  });
+  await check('open and twelve-minute sync run only while the record is idle', async () => {
+    await page.evaluate(async () => { window.installReady(); await fixture.registration; });
+    assert.deepEqual(await page.evaluate(() => fixture.calls), ['sync']);
+    assert.equal(await page.evaluate(() => fixture.intervalMs), 720000);
+    await page.evaluate(() => fixture.finishSync({state:'ready',result:{pendingOutbox:0,pendingCausal:0,hasMore:false}}));
+    await page.waitForFunction(() => recordSyncSlot.status.state==='ready' && !recordSyncSlot.pending);
+    await page.evaluate(() => fixture.intervalFn());
+    assert.deepEqual(await page.evaluate(() => fixture.calls), ['sync','sync']);
+    await page.evaluate(() => fixture.finishSync({state:'ready',result:{pendingOutbox:0,pendingCausal:0,hasMore:false}}));
+  });
+  await check('pagehide sync can be attempted again after an interrupted cycle', async () => {
+    await page.evaluate(() => { window.setupSync(); recordSyncSlot.status.state='ready'; window.dispatchEvent(new Event('pagehide')); });
+    assert.deepEqual(await page.evaluate(() => fixture.calls), ['sync']);
+    await page.evaluate(() => fixture.finishSync({state:'ready',result:{pendingOutbox:0,pendingCausal:0,hasMore:false}}));
+    await page.waitForFunction(() => recordSyncSlot.status.state==='ready' && !recordSyncSlot.pending);
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    assert.deepEqual(await page.evaluate(() => fixture.calls), ['sync','sync']);
+    await page.evaluate(() => fixture.finishSync({state:'ready',result:{pendingOutbox:0,pendingCausal:0,hasMore:false}}));
+  });
+  await check('automatic sync waits for grading to finish and the mock room to close', async () => {
+    await page.evaluate(() => { window.setupSync(); recordSyncSlot.status.state='ready'; S.review={pending:true}; fixture.intervalFn(); });
+    assert.deepEqual(await page.evaluate(() => fixture.calls), []);
+    await page.evaluate(() => { delete S.review; S.view='mock'; fixture.intervalFn(); });
+    assert.deepEqual(await page.evaluate(() => fixture.calls), []);
+    await page.evaluate(() => { delete S.view; fixture.intervalFn(); });
+    assert.deepEqual(await page.evaluate(() => fixture.calls), ['sync']);
+    await page.evaluate(() => fixture.finishSync({state:'ready',result:{pendingOutbox:0,pendingCausal:0,hasMore:false}}));
   });
   await check('older connect completion cannot overwrite a replacement connection on the same registration', async () => {
     await page.evaluate(() => { window.setupSync(); recordSyncSlot.native.connect=()=>new Promise(resolve=>{fixture.finishConnect=resolve;}); });

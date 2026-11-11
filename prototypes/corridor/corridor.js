@@ -2083,11 +2083,18 @@ let recordControllerModule = null;
 // Loaded once at boot and reused by backup adoption: the standalone build rewrites each record module's single import.
 let recordBindingModule = null;
 let recordSyncSlot = null;
+const RECORD_SYNC_INTERVAL_MS = 12 * 60 * 1000;
+
+function recordSyncReady() {
+  return !!recordSyncSlot?.registrationId && recordSyncSlot.status.state === 'ready' && !recordSyncSlot.pending &&
+    S.view !== 'mock' && !S.review?.pending && !S.review?.admitting;
+}
 
 function closeRecordSync() {
   const slot = recordSyncSlot;
   recordSyncSlot = null;
   if (!slot) return;
+  clearInterval(slot.timer);
   slot.adapter?.close();
   slot.generation += 1;
   if (slot.registrationId) {
@@ -2109,7 +2116,7 @@ async function refreshRecordSyncSnapshot(slot) {
   await reconcileAssessmentResults();
   return slot.app.current();
 }
-async function installRecordSync(writer) {
+async function installRecordSync(writer, { syncOnOpen = true } = {}) {
   closeRecordSync();
   const native = window.kairoSync;
   if (!native || !['register', 'unregister', 'status', 'connect', 'sync', 'disconnect'].every((method) => typeof native[method] === 'function')) return;
@@ -2150,6 +2157,12 @@ async function installRecordSync(writer) {
   } finally {
     slot.pending = null;
     if (recordSyncSlot === slot) refreshRecordSyncSurface();
+    if (recordSyncSlot === slot && slot.registrationId) {
+      slot.timer = setInterval(() => {
+        if (recordSyncReady()) void runRecordSyncAction('sync');
+      }, RECORD_SYNC_INTERVAL_MS);
+      if (syncOnOpen && slot.status.state === 'ready') void runRecordSyncAction('sync');
+    }
   }
 }
 async function runRecordSyncAction(method) {
@@ -2158,7 +2171,7 @@ async function runRecordSyncAction(method) {
   if (slot.pending && method !== 'disconnect') return;
   if (!slot.registrationId) {
     if (method !== 'connect') return;
-    await installRecordSync(slot.writer);
+    await installRecordSync(slot.writer, { syncOnOpen: false });
     slot = recordSyncSlot;
     if (!slot?.registrationId || !slot.current()) return;
   }
@@ -2189,6 +2202,10 @@ async function runRecordSyncAction(method) {
     }
   }
 }
+
+addEventListener('pagehide', () => {
+  if (recordSyncReady()) void runRecordSyncAction('sync');
+});
 
 function recordFailure(reason, protectedState = false) {
   if (protectedState) { S.storeReadOnly = true; assessmentRoom?.dispose(); invalidateRecordNoteViews(); closeRecordSync(); }
@@ -12797,6 +12814,7 @@ function retireCardSpeech() {
   voiceLayer?.stop({ keepReader: true });
   deviceVoice.cancel();
   document.getElementById('card-say')?.classList.remove('is-speaking');
+  document.getElementById('card-front-say')?.classList.remove('is-speaking');
 }
 window.addEventListener('pagehide', () => { voiceLayer?.stop(); retireCardSpeech(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { voiceLayer?.stop(); retireCardSpeech(); } });
@@ -12848,8 +12866,10 @@ function deviceVoiceMessage(result) {
 }
 
 function speakCardReading(text, btn, word = '', { automatic = false } = {}) {
-  if (document.hidden || (btn?.id === 'card-say' &&
-      (S.view !== 'review' || !S.review?.revealed || S.review.pending || S.review.admitting || S.stack.length || S.strokes))) return;
+  const cardAudio = btn?.id === 'card-say' || btn?.id === 'card-front-say';
+  const wrongFace = btn?.id === 'card-say' ? !S.review?.revealed : btn?.id === 'card-front-say' ? !!S.review?.revealed : false;
+  if (document.hidden || (cardAudio &&
+      (S.view !== 'review' || wrongFace || S.review?.pending || S.review?.admitting || S.stack.length || S.strokes))) return;
   // Said by itself (a card's answer shown, a word opened: John's "on reveal", 2026-11-10) is not his tap. It happens
   // unless he switched it off (WORD_VOICE), through the voice server only; and when no voice is to be had (no layer,
   // unpaired, offline, the budget used) nothing happens at all: no other sound is stopped and no line is shown.
@@ -12865,6 +12885,10 @@ function speakCardReading(text, btn, word = '', { automatic = false } = {}) {
   // a voice needs no note; a tap that finds no voice gets the reason in one plain line beside the control
   voiceLayer.sayWord({ text, word, button: btn, automatic,
     onNote: (line, flag) => cardVoiceStatus(btn, line, flag || null) });
+}
+
+function reviewFrontVoiceAllowed(item, cloze) {
+  return !cloze && !['sentence', 'question'].includes(item.t);
 }
 
 /** Use only the answer on this face; never infer one of a kanji's several readings. */
@@ -12885,17 +12909,20 @@ function reviewVoiceTarget(item, back = null) {
 }
 
 function appendReviewVoice(row, target) {
+  const front = target?.face === 'front';
   const note = el('span', 'say-note');
-  note.id = 'card-say-note'; note.setAttribute('role', 'status'); note.setAttribute('aria-live', 'polite');
+  note.id = front ? 'card-front-say-note' : 'card-say-note';
+  note.setAttribute('role', 'status'); note.setAttribute('aria-live', 'polite');
   if (!target?.text) {
+    if (front) return;
     note.textContent = tx('読みを一つに決められないため、読み上げません', 'Audio unavailable: no single reading for this answer');
     row.append(note); return;
   }
   const say = el('button', 'say');
-  say.type = 'button'; say.id = 'card-say';
+  say.type = 'button'; say.id = front ? 'card-front-say' : 'card-say';
   say.innerHTML =
     '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="1.25"/><text x="12" y="12.8" text-anchor="middle" dominant-baseline="central" font-size="11" fill="currentColor" font-family="Noto Serif JP, serif">音</text></svg>';
-  say.setAttribute('aria-label', tx('答えを読み上げる', 'Speak the answer'));
+  say.setAttribute('aria-label', front ? tx('表の語を読み上げる', 'Speak the word on the front') : tx('答えを読み上げる', 'Speak the answer'));
   say.setAttribute('aria-describedby', note.id);
   say.dataset.voiceText = target.text; say.dataset.voiceWord = target.word;
   if (target.entrySeq) say.dataset.voiceEntrySeq = target.entrySeq;
@@ -14470,11 +14497,11 @@ function updateRecordSyncSurface(container) {
   // (three greyed buttons under "isn't available here" were dead controls); the status line says why and points to export
   const idle = state === 'unavailable' && slot?.pending !== 'register';
   for (const part of container.querySelectorAll('.record-sync-actions, .record-sync-scope')) part.hidden = idle;
-  connect.disabled = !writable || !slot || !!slot.pending || ['unavailable', 'ready', 'syncing', 'connecting'].includes(state);
-  sync.disabled = !writable || !slot?.registrationId || !!slot.pending || state !== 'ready';
+  if (connect) connect.disabled = !writable || !slot || !!slot.pending || ['unavailable', 'ready', 'syncing', 'connecting'].includes(state);
+  if (sync) sync.disabled = !writable || !slot?.registrationId || !!slot.pending || state !== 'ready';
   // Disconnect remains usable during an in-flight cycle. Its newer generation
   // prevents the older completion from restoring a misleading ready state.
-  disconnect.disabled = !writable || !slot?.registrationId || slot.pending === 'disconnect' ||
+  if (disconnect) disconnect.disabled = !writable || !slot?.registrationId || slot.pending === 'disconnect' ||
     !['ready', 'syncing', 'connecting', 'error'].includes(state);
 }
 function renderRecordSync() {
@@ -26162,6 +26189,7 @@ function bindReviewExit(button, main, rv, deferred = false) {
         reviewExitNotice = { owner: destination, kind: 'departed', control: null, node: null };
       }
       render();
+      if (recordSyncReady()) void runRecordSyncAction('sync');
     };
     if (deferred) roomTransition(leave);
     else leave();
@@ -26872,6 +26900,10 @@ function renderReview(main) {
   const paused = step?.pause ? step : null;
   if (paused) { const door = main.querySelector?.('#review-reader-return'); if (door) door.dataset.readerReturnState = 'paused'; }
   if (rv.ix >= rv.queue.length || paused) {
+    if (!rv.syncRequested) {
+      rv.syncRequested = true;
+      if (recordSyncReady()) void runRecordSyncAction('sync');
+    }
     main.classList.add('review-complete');
     main.append(withEn(el('p', 'eyebrow', S.focus ? '集中' : '復習'), S.focus ? 'focus' : 'review', 'en-inline'));
     // count grades pressed, not queue rows — re-inserted learning passes
@@ -27208,6 +27240,12 @@ function renderReview(main) {
     const front = el('div', 'review-front', item.label);
     front.dataset.len = wordLen;
     face.append(front);
+  }
+  if (!rv.revealed && reviewFrontVoiceAllowed(item, cloze)) {
+    const reading = reviewCardBack(item, presented?.answer)?.reading || item.label;
+    const row = el('div', 'review-reading-row review-front-audio');
+    appendReviewVoice(row, { ...reviewVoiceTarget(item, { reading }), face: 'front' });
+    face.append(row);
   }
   if (rv.revealed && !['sentence', 'question'].includes(item.t)) {
     const backc = reviewCardBack(item, presented?.answer) || { reading: '', senses: [] };

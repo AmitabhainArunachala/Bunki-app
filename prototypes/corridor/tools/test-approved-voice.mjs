@@ -801,6 +801,35 @@ test('MECHANICS · late Japanese voice availability updates the reason without r
   assert.equal(f.preferences.get("kairo-rec-voice-v1"), SECOND);
 });
 
+test('MECHANICS · front audio speaks only the visible word and stops working after reveal', async () => {
+  const f = await fixture({ words: approvedWords() });
+  const calls = [];
+  f.context.audioCalls = calls;
+  vm.runInContext('voiceLayer = { canSay: () => true, sayWord: plan => audioCalls.push(plan), stop: () => {}, reader: { stop: () => {} } };', f.context);
+  f.context.S.view = 'review';
+  f.context.S.review.revealed = false;
+  assert.equal(f.context.reviewFrontVoiceAllowed({ t: 'word' }, null), true);
+  assert.equal(f.context.reviewFrontVoiceAllowed({ t: 'word' }, { tokens: [] }), false, 'a cloze never speaks its hidden target');
+  assert.equal(f.context.reviewVoiceTarget({ t: 'word', id: '今日', label: '今日' }, { reading: 'きょう' }).text, 'きょう');
+  const unavailable = f.el('div');
+  f.context.appendReviewVoice(unavailable, { face: 'front' });
+  assert.equal(unavailable.children.length, 0, 'an unreadable question side shows no audio error');
+  const row = f.el('div');
+  f.context.appendReviewVoice(row, { text: 'きょう', word: '今日', face: 'front' });
+  const button = row.querySelector('#card-front-say');
+  assert(button, 'front has its own single audio control');
+  assert.equal(row.querySelectorAll('.say').length, 1);
+  assert.equal(button.getAttribute('aria-label'), 'Speak the word on the front');
+  button.handlers.click();
+  await settle();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].text, 'きょう');
+  f.context.S.review.revealed = true;
+  button.handlers.click();
+  await settle();
+  assert.equal(calls.length, 1, 'a stale front control cannot play over the answer');
+});
+
 // Execute the complete actual render declaration. Drawing/store/room collaborators are
 // inert; audio retirement and auto-speech retain their actual fixture implementations.
 function installActualRender(f) {

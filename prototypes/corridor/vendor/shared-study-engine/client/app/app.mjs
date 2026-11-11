@@ -93,7 +93,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   const sessionEvidence=createSessionEvidence({preferences:sessionPreferences,learner:backend.learner,installation:backend.installation,now});
   let activeSession=null,finishState=null,finishGuardTimer=null,costState=null;const acknowledgedDays=new Set();
   let toastTimer=null,lastInputSource='pointer';const frontCache=new Map();
-  let intervalHints=false;try{intervalHints=preferences.getItem('nihongo.interval-hints.v1')==='true';}catch{}
+  let intervalHints=false,speechHighlights=true;try{intervalHints=preferences.getItem('nihongo.interval-hints.v1')==='true';speechHighlights=preferences.getItem('nihongo.speech-highlights.v1')!=='false';}catch{}
   let budgetWatcher=null;
   let pendingObservation=false,pendingOperation=null,operationSequence=0;
   const manualDraft={word:'',reading:'',meaning:'',example:'',note:''};
@@ -152,6 +152,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(preferenceChanged('nihongo.qa.appearance.v1',theme,'auto',value=>value==='auto'||Object.hasOwn(themes.themes,value)))blockers.add('preference-theme');
     if(preferenceChanged('nihongo.swipe-grading.v1',String(swipeGrading),'false',value=>value==='true'||value==='false'))blockers.add('preference-swipe');
     if(preferenceChanged('nihongo.interval-hints.v1',String(intervalHints),'false',value=>value==='true'||value==='false'))blockers.add('preference-hints');
+    if(preferenceChanged('nihongo.speech-highlights.v1',String(speechHighlights),'true',value=>value==='true'||value==='false'))blockers.add('preference-speech-highlights');
     if(nativePairDraft.trim())blockers.add('pairing-draft');
     for(const field of document.querySelectorAll('[data-host-settings] input,[data-host-settings] textarea')){
       const hint=[field.id,field.name,field.getAttribute('data-pair-code'),field.getAttribute('data-invitation')].join(' ').toLowerCase();
@@ -388,7 +389,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(parkedDayEnded())return retireParkedStudy(()=>render());
     const saved=restoreStudy();if(!saved)return;render();const card=main.querySelector('[data-card]');if(card)card.scrollTop=saved.scroll;focusStudyCard();
   }
-  function endStudy(){navigate('today');}
+  function endStudy(){navigate('today');autoSync();}
   function availableUndo(){
     expireLastReview();const p=backend.readProjection(),task=lastReview&&p.tasks[lastReview.entry.taskKey];
     return !!(task&&p.effects[task.head]?.root===lastReview.eventId);
@@ -593,6 +594,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     finishState={at,summary,view,offers,projection:p,online:online(),practice,practised:practice?customRun?.completed??0:0,ack:!practice&&summary.reviewed>0&&view.finished&&acknowledgeDay(view.today),until:win.performance.now()+400,showAll:false,source:current?.gradeSource||session?.source||lastInputSource};
     current?.timer.dispose();current=null;customRun=null;pausedStudy=null;screen='finish';message('');closePopover();render();main.querySelector('[data-finish]')?.focus({preventScroll:true});
     win.clearTimeout(finishGuardTimer);finishGuardTimer=win.setTimeout(()=>{if(screen==='finish'&&finishState)for(const control of main.querySelectorAll('[data-finish-action]'))control.disabled=false;},400);
+    autoSync();
   }
   const finishBlocked=()=>screen==='finish'&&finishState&&win.performance.now()<finishState.until;
   function finishAction(action){return event=>{if(updateBoundary?.held||finishBlocked()||busy||customBusy||pendingIntent){event?.preventDefault();return;}action(event);};}
@@ -727,7 +729,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   function keySheet(){
     const rows=[['Space・Return','Space / Return','解答を表示','Show answer'],['Space・Return（解答後）','Space / Return (back)','正解','Good'],['1〜4','1–4','採点：もう一度・難しい・正解・簡単','Grade: Again · Hard · Good · Easy'],['U・⌘Z','U / ⌘Z','最後の採点を元に戻す','Undo last rating'],['E','E','英訳の表示を切り替える','Show or hide the English'],['Esc','Esc','学習を終える','End session'],['?','?','この一覧','This list']];
     const node=h('dialog',{class:'key-sheet','data-key-sheet':''},h('h2',{},copy('span','キー操作','Keys')),h('dl',{},...rows.flatMap(([keyJa,keyEn,ja,en])=>[h('dt',{},copy('kbd',keyJa,keyEn)),h('dd',{},copy('span',ja,en))])),
-      trialAudioReady()||(sharedAudioDeclared&&screen==='study'&&current?.revealed)?h('p',{class:'grade-rule','data-trial-audio-help':''},sharedAudioDeclared?copy('span','P：学習対象と全文を再生／停止','P: Play or stop audio'):copy('span',`P：単語と文を再生`,'P: Play word and sentence')):null,
+      trialAudioReady()||(sharedAudioDeclared&&screen==='study'&&current)?h('p',{class:'grade-rule','data-trial-audio-help':''},sharedAudioDeclared?copy('span','P：カードの音声を再生／停止','P: Play or stop card audio'):copy('span',`P：単語と文を再生`,'P: Play word and sentence')):null,
       h('div',{class:'dialog-actions'},button('閉じる',()=>{node.close();node.remove();focusStudyCard();},{class:'primary'})));
     node.addEventListener('close',()=>{node.remove();focusStudyCard();updateBoundary?.sync();});
     root.append(node);node.showModal();localize();updateBoundary?.sync();
@@ -735,15 +737,16 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   function focusStudyCard(){main.querySelector('[data-card]')?.focus({preventScroll:true});}
   function clearCardSelection(){const selection=win.getSelection(),card=main.querySelector('[data-card]');if(selection&&card&&(card.contains(selection.anchorNode)||card.contains(selection.focusNode)))selection.removeAllRanges();}
   function sharedAudioAuthorized(){
-    if(disposed||!sharedAudioDeclared||audioDownloadsBlocked()||sharedAudioOwner!==current||screen!=='study'||!current?.revealed)return false;
+    if(disposed||!sharedAudioDeclared||audioDownloadsBlocked()||sharedAudioOwner!==current||screen!=='study')return false;
     const c=current;
     try{
-      return sharedAudioOwner===c&&c.revealed&&screen==='study'&&
+      return sharedAudioOwner===c&&screen==='study'&&sharedAudioFaceFields(c).length>0&&
         c.entry.taskKey===c.audioSelectionTaskKey&&
         c.attempt.contentRevision===c.audioSelectionContentRevision&&
         sharedAudioRevision(c)===c.audioSelectionAudioRevision&&
         sharedAudioFieldChoice(c)===c.audioSelectionField&&
-        sharedAudioProfileChoice(c)===c.audioSelectionProfile;
+        sharedAudioProfileChoice(c)===c.audioSelectionProfile&&
+        (c.revealed?'answer':'front')===c.audioSelectionFace;
     }catch{return false;}
   }
   function sharedAudioSource(c=current){
@@ -791,10 +794,15 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(choice==='default')return sharedAudioDefaultFields(c);
     return studyAudioSourceFields(c.entry).some(field=>field.fieldId===choice)?[choice]:[];
   }
+  function sharedAudioFaceFields(c=current){
+    if(c?.revealed)return sharedAudioSelectedFields(c);
+    const fieldId=c?.entry?.contractId==='vocabulary.read.v1'?'term':c?.entry?.contractId==='grammar.meaning.v1'?'pattern':null;
+    return fieldId&&studyAudioSourceFields(c.entry).some(field=>field.fieldId===fieldId)?[fieldId]:[];
+  }
   function sharedAudioSelectionKey(c=current){
     if(!c)return null;
     return JSON.stringify([c.entry.taskKey,c.attempt.contentRevision,sharedAudioRevision(c),
-      platform.audio?.release?.contentRelease??null,sharedAudioSelectedFields(c),sharedAudioProfileChoice(c),c.revealed?'answer':'front',...(sharedAudioRoot?.version===2?[2]:[])]);
+      platform.audio?.release?.contentRelease??null,sharedAudioFaceFields(c),sharedAudioProfileChoice(c),c.revealed?'answer':'front',...(sharedAudioRoot?.version===2?[2]:[])]);
   }
   function sharedAudioSelection(c=current){
     const selection={
@@ -802,7 +810,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       contentRevision:c.attempt.contentRevision,
       audioContentRevision:sharedAudioRevision(c),
       contentRelease:platform.audio?.release?.contentRelease??null,
-      fields:sharedAudioSelectedFields(c),
+      fields:sharedAudioFaceFields(c),
       profileId:sharedAudioProfileChoice(c),
       supportedReadingId:null,
       face:c.revealed?'answer':'front',
@@ -918,6 +926,11 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       c.audioGeneration=(c.audioGeneration??0)+1;
       c.audioPromise=null;
     }
+    paintSpeechHighlight(c);
+  }
+  function paintSpeechHighlight(c=current){
+    const card=main.querySelector('[data-card]');
+    if(card)card.toggleAttribute('data-speaking',speechHighlights&&!!c?.audioPlaying);
   }
   function audioDownloadsBlocked(){
     return ['paused','disposed'].includes(platform.audioDownloads?.read().state);
@@ -947,8 +960,9 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     }
   }
   function trialAudioMember(c=current){return !!trialAudio&&!!c?.entry?.noteGuid&&trialAudio.has(c.entry.noteGuid);}
-  function trialAudioReady(c=current){return !!trialAudio&&!!c?.revealed&&trialAudioMember(c);}
+  function trialAudioReady(c=current){return trialAudioMember(c);}
   function trialAudioLabel(active=false,c=current){
+    if(c&&!c.revealed)return sharedAudioText(active?'表の音声を停止（P）':'表の学習対象を再生（P）',active?'Stop front audio (P)':'Play the front target (P)');
     if(sharedAudioDeclared&&!active&&sharedAudioFieldChoice(c)!=='default'){
       const [ja,en]=sharedAudioFieldLabels(sharedAudioFieldChoice(c),c);
       return sharedAudioText(`${ja}を再生（P）`,`Play ${en} (P)`);
@@ -984,14 +998,18 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   }
   function playTrialAudio(card=current,control=null){
     const c=card;
-    if(disposed||screen!=='study'||!c||c!==current||!c.revealed||!trialAudioMember(c))return;
+    if(disposed||screen!=='study'||!c||c!==current||!trialAudioMember(c))return;
     const live=main.querySelector('[data-trial-audio]');
     if(control&&control!==live)return;
     control=live;
     const generation=++trialAudioPlaybackGeneration;
+    c.audioPlaying=true;paintSpeechHighlight(c);
     control?.setAttribute('aria-busy','true');
     trialAudio.play(c.entry.noteGuid).catch(()=>{if(generation===trialAudioPlaybackGeneration&&!disposed&&screen==='study'&&c===current&&trialAudioReady(c))trialAudioFailure();})
-      .finally(()=>{if(generation===trialAudioPlaybackGeneration&&!disposed&&screen==='study'&&c===current&&c.revealed&&control?.isConnected&&control===main.querySelector('[data-trial-audio]'))control.setAttribute('aria-busy','false');});
+      .finally(()=>{if(generation===trialAudioPlaybackGeneration&&!disposed&&screen==='study'&&c===current){
+        c.audioPlaying=false;paintSpeechHighlight(c);
+        if(control?.isConnected&&control===main.querySelector('[data-trial-audio]'))control.setAttribute('aria-busy','false');
+      }});
   }
   function stopSharedAudioRoot(){
     sharedAudioRootController?.abort();sharedAudioRootController=null;
@@ -1006,19 +1024,19 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const promise=studyAudio.load({signal:controller.signal}).then(root=>{
       if(disposed||controller.signal.aborted)return null;
       sharedAudioRoot=root;sharedAudioRootState='ready';
-      if(screen==='study'&&current?.revealed)syncSharedAudioCurrent();
+      if(screen==='study'&&current)syncSharedAudioCurrent();
       return root;
     },error=>{
       if(!disposed&&!controller.signal.aborted){
         sharedAudioRoot=null;sharedAudioRootState=error?.audioCode==='unsupported'?'unsupported':error?.audioCode==='offline'?'offline':'integrity';
-        if(screen==='study'&&current?.revealed)syncSharedAudioCurrent();
+        if(screen==='study'&&current)syncSharedAudioCurrent();
       }
       return null;
     }).finally(()=>{if(sharedAudioRootPromise===promise){sharedAudioRootPromise=null;sharedAudioRootController=null;}});
     sharedAudioRootPromise=promise;return promise;
   }
   function syncSharedAudioCurrent(sourceChecked=false){
-    if(disposed||!sharedAudioDeclared||screen!=='study'||!current||!current.revealed)return;
+    if(disposed||!sharedAudioDeclared||screen!=='study'||!current)return;
     if(audioDownloadsBlocked()){invalidateDownloadedAudio();return;}
     const c=current;
     if(c.audioFieldId===undefined)c.audioFieldId='default';
@@ -1029,7 +1047,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       if(c.audioSourcePromise)return;
       const controller=new AbortController(),generation=c.audioGeneration??0,taskKey=c.entry.taskKey;
       c.audioSourceController=controller;
-      const active=()=>!disposed&&!controller.signal.aborted&&c===current&&screen==='study'&&c.revealed&&(c.audioGeneration??0)===generation&&c.entry.taskKey===taskKey;
+      const active=()=>!disposed&&!controller.signal.aborted&&c===current&&screen==='study'&&(c.audioGeneration??0)===generation&&c.entry.taskKey===taskKey;
       const promise=Promise.resolve().then(()=>platform.audioDownloads.readSource({taskKeys:[taskKey],signal:controller.signal})).then(source=>{
         if(!active())return;
         if(!source?.selectedAssignments)throw Error('study-audio-source-assignments');
@@ -1050,7 +1068,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       if(!c.audioResult){c.audioStatus='preparing';syncSharedAudioDom(c);}
       return;
     }
-    const fields=sharedAudioSelectedFields(c),profileId=sharedAudioProfileChoice(c),revision=sharedAudioRevision(c);
+    const fields=sharedAudioFaceFields(c),profileId=sharedAudioProfileChoice(c),revision=sharedAudioRevision(c);
     if(!fields.length||revision===null){
       c.audioStatus=revision===null?'integrity-invalid':'source-stale';c.audioResult=null;c.audioResolverKey=null;c.audioPromise=null;sharedAudioOwner=null;syncSharedAudioDom(c);return;
     }
@@ -1071,14 +1089,15 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     c.audioSelectionAudioRevision=revision;
     c.audioSelectionField=sharedAudioFieldChoice(c);
     c.audioSelectionProfile=profileId;
+    c.audioSelectionFace=c.revealed?'answer':'front';
     const selection=sharedAudioSelection(c);
     const promise=studyAudio.resolve(selection).then(result=>{
-      if(disposed||c!==current||screen!=='study'||!c.revealed||c.audioGeneration!==generation||c.audioResolverKey!==key)return;
+      if(disposed||c!==current||screen!=='study'||c.audioGeneration!==generation||c.audioResolverKey!==key)return;
       c.audioPromise=null;c.audioResult=result??null;c.audioStatus=result?.status??'integrity-invalid';
       if(c.audioStatus!=='ready')sharedAudioOwner=null;
       syncSharedAudioDom(c);
     },error=>{
-      if(disposed||c!==current||screen!=='study'||!c.revealed||c.audioGeneration!==generation||c.audioResolverKey!==key)return;
+      if(disposed||c!==current||screen!=='study'||c.audioGeneration!==generation||c.audioResolverKey!==key)return;
       c.audioPromise=null;c.audioResult=null;
       c.audioStatus=error?.audioCode==='unsupported'?'unsupported-capability':error?.audioCode==='cancelled'?'cancelled':'integrity-invalid';
       sharedAudioOwner=null;syncSharedAudioDom(c);
@@ -1087,9 +1106,10 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     syncSharedAudioDom(c);
   }
   function syncSharedAudioDom(c=current){
-    if(disposed||!sharedAudioDeclared||c!==current||screen!=='study'||!c?.revealed)return;
+    if(disposed||!sharedAudioDeclared||c!==current||screen!=='study')return;
     const actions=main.querySelector('.study-actions');
     let control=actions?.querySelector('[data-trial-audio]');
+    if(!c.revealed&&!sharedAudioFaceFields(c).length){control?.remove();main.querySelector('[data-study-audio-panel]')?.remove();paintSpeechHighlight(c);return;}
     if(actions&&!control){
       control=trialAudioButton(c);const remaining=actions.querySelector('[data-study-remaining]');
       if(remaining)actions.insertBefore(control,remaining);else actions.prepend(control);
@@ -1101,8 +1121,9 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       control.setAttribute('aria-busy',String(playing));
       control.setAttribute('data-study-audio','');
     }
+    paintSpeechHighlight(c);
     let panel=main.querySelector('[data-study-audio-panel]');
-    if(!panel){const heading=main.querySelector('.study-heading');if(heading){panel=sharedAudioPanel(c);heading.after(panel);}}
+    if(c.revealed&&!panel){const heading=main.querySelector('.study-heading');if(heading){panel=sharedAudioPanel(c);heading.after(panel);}}
     if(panel)syncSharedAudioPanel(c,panel);
   }
   function changeSharedAudioChoice(c,{fieldId,profileId}={}){
@@ -1114,23 +1135,24 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     syncSharedAudioCurrent();
   }
   function playSharedAudio(c=current){
-    if(disposed||audioDownloadsBlocked()||screen!=='study'||!c||c!==current||!c.revealed||c.audioResult?.status!=='ready')return;
+    if(disposed||audioDownloadsBlocked()||screen!=='study'||!c||c!==current||c.audioResult?.status!=='ready')return;
     sharedAudioOwner=c;
+    if(!sharedAudioAuthorized()){sharedAudioOwner=null;return;}
     const generation=(c.audioPlayGeneration??0)+1;c.audioPlayGeneration=generation;
     c.audioPlaying=true;
     const live=main.querySelector('[data-study-audio]');
     live?.setAttribute('aria-busy','true');
     syncSharedAudioDom(c);
-    studyAudio.play(c.audioResult).catch(()=>{
-      if(c.audioPlayGeneration!==generation||disposed||screen!=='study'||c!==current||!c.revealed)return;
+    studyAudio.play(c.audioResult).catch(error=>{
+      if(error?.audioCode==='cancelled'||c.audioPlayGeneration!==generation||disposed||screen!=='study'||c!==current)return;
       c.audioStatus='decode';trialAudioFailure();syncSharedAudioDom(c);
     }).finally(()=>{
-      if(c.audioPlayGeneration!==generation||disposed||screen!=='study'||c!==current||!c.revealed)return;
+      if(c.audioPlayGeneration!==generation||disposed||screen!=='study'||c!==current)return;
       c.audioPlaying=false;live?.setAttribute('aria-busy','false');syncSharedAudioDom(c);
     });
   }
   function toggleSharedAudio(c=current,control=null){
-    if(disposed||screen!=='study'||!c||c!==current||!c.revealed)return;
+    if(disposed||screen!=='study'||!c||c!==current)return;
     if(control&&control!==main.querySelector('[data-study-audio]'))return;
     if(c.audioPlaying){stopTrialAudio();syncSharedAudioDom(c);return;}
     if(c.audioResult?.status!=='ready')return;
@@ -1139,7 +1161,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   let lastCardActionAt=-Infinity;
   function revealCard(c=current,source=lastInputSource){
     if(updateBoundary?.held||!c||c!==current||c.revealed||c.sessionInfoOpen||busy||pendingIntent||pop||document.querySelector('dialog[open]'))return;
-    clearCardSelection();c.thinkMs=c.timer.freeze();c.revealed=true;c.revealSource=source;c.revealedAt=lastCardActionAt=win.performance.now();render();focusStudyCard();
+    clearCardSelection();stopTrialAudio();c.thinkMs=c.timer.freeze();c.revealed=true;c.revealSource=source;c.revealedAt=lastCardActionAt=win.performance.now();render();focusStudyCard();
   }
   function passage(text, options = {}) { return renderVocabularyPassage(document,current.entry,text,{...options,onWord:openWord,dictionary}); }
   const fold = (label, ...contents) => h('details',{class:'fold'},h('summary',{},label),...contents);
@@ -1150,11 +1172,11 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const studyAction=(label,icon,action,attrs)=>button(icon,action,
       {class:'quiet study-icon','aria-label':label,title:label,...attrs});
     const actions=h('div',{class:'study-actions'},
-      studyAction('学習を終える','×',()=>navigate('today'),{'data-study-exit':''}),
+      studyAction('学習を終える','×',()=>endStudy(),{'data-study-exit':''}),
       copy('span',`残り${c.remaining}枚`,`${c.remaining} left`,{class:'study-remaining','data-study-remaining':''}),lastReview?studyAction('元に戻す','↶',undoLast,{'data-undo':''}):null);
     actions.append(studyAction('メニュー','⋯',()=>{if(!current.sessionInfoOpen){const undo=main.querySelector('[data-menu-undo]');if(undo&&!availableUndo())undo.remove();}setStudyMenu(!c.sessionInfoOpen);},
       {'data-session-info':'','aria-haspopup':'menu','aria-expanded':String(!!c.sessionInfoOpen),'aria-controls':'study-help'}));
-    const audioControl=sharedAudioDeclared?(c.revealed?trialAudioButton(c):null):(trialAudioReady(c)?trialAudioButton(c):null);
+    const audioControl=sharedAudioDeclared&&sharedAudioFaceFields(c).length?trialAudioButton(c):(trialAudioReady(c)?trialAudioButton(c):null);
     if(audioControl)actions.insertBefore(audioControl,actions.querySelector('[data-study-remaining]'));
     const context=h('span',{id:'study-context'},`${MODULES.find(m=>m[0]===e.module)?.[1]||'文法'} · ${c.attempt.learnAhead?'学習ステップ（少し早め） · ':''}${c.attempt.mode==='practice'?'追加練習（採点なし）':e.contractId==='grammar.cloze.v1'?'思い出す':e.contractId==='grammar.meaning.v1'?'意味':'読んで思い出す'}`);
     const heading=h('div',{class:'study-heading'},actions,context);if(boundaryNotice)heading.append(copy('p',boundaryNotice.ja,boundaryNotice.en,{class:'boundary-notice',role:'status','data-boundary-update':''}));section.append(heading);
@@ -1687,10 +1709,17 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       finally{end();}
     }});
     const file=h('input',{type:'file',accept:'.json,application/json','aria-label':'バックアップを選ぶ',onchange:async e=>{if(updateBoundary?.held)return;const end=beginFlight('import');try{const backup=JSON.parse(await e.target.files[0].text());await backend.importBackup(backup);message('互換のある保存済み記録を追加しました。');render();}catch(error){message(error.message==='backup-has-pending-events-recovery-required'?'未送信の記録を含むため自動復元できません。元の端末とバックアップを保管してください。':'学習者・内容の整合性を確認できませんでした。記録は置き換えていません。');}finally{end();}}});
+    const speechHighlightToggle=h('input',{type:'checkbox',checked:speechHighlights,'data-speech-highlights':'',onchange:async event=>{
+      if(updateBoundary?.held)return;const input=event.currentTarget,previous=speechHighlights;speechHighlights=input.checked;paintSpeechHighlight();
+      const end=beginFlight('preference');
+      try{await preferences.setItem('nihongo.speech-highlights.v1',String(speechHighlights));}
+      catch{speechHighlights=previous;input.checked=previous;paintSpeechHighlight();message('この端末に音声の表示設定を保存できません。');}
+      finally{end();}
+    }});
     const sheet=(id,kicker,title,description,...body)=>h('section',{class:'sheet','data-settings-section':id},h('div',{class:'sheet-head'},h('p',{class:'kicker'},kicker),h('h2',{},title),description?h('p',{class:'sheet-desc'},description):null),...body);
     return h('section',{class:'settings'},h('header',{class:'screen-head stacked'},h('h1',{},'設定'),h('p',{class:'secondary'},'この端末の表示と、すべてのデッキ共通の学習設定。')),...(platform.nativeSync?[nativeSyncSettings()]:[]),...(typeof platform.backupStatus==='function'?[backupDetail()]:[]),platform.onScreenChange?h('section',{class:'sheet host-settings','data-host-settings':''}):null,
       ...((platform.audioDownloads||platform.audioDownloadFailure)?[audioDownloadsDetail()]:[]),
-      sheet('appearance','表示','この端末の見え方','色はこの端末だけに保存します。学習履歴や他の端末の色は変わりません。',h('div',{class:'control-grid'},themePicker(),languagePicker()),h('label',{class:'swipe-grading-setting'},swipe,h('span',{},'スワイプで採点（この端末のみ）')),h('p',{id:'swipe-grading-help',class:'secondary'},'初期設定はオフです。左で「もう一度」、右で「正解」。'),h('label',{class:'swipe-grading-setting'},h('input',{type:'checkbox',checked:intervalHints,'data-interval-hints':'',onchange:async event=>{if(updateBoundary?.held)return;intervalHints=event.target.checked;const end=beginFlight('preference');try{await preferences.setItem('nihongo.interval-hints.v1',String(intervalHints));}catch{message('この端末に表示設定を保存できません。');}finally{end();}}}),h('span',{},'次の復習までの間隔を表示（この端末のみ）'))),
+      sheet('appearance','表示','この端末の見え方','色はこの端末だけに保存します。学習履歴や他の端末の色は変わりません。',h('div',{class:'control-grid'},themePicker(),languagePicker()),h('label',{class:'swipe-grading-setting'},swipe,h('span',{},'スワイプで採点（この端末のみ）')),h('p',{id:'swipe-grading-help',class:'secondary'},'初期設定はオフです。左で「もう一度」、右で「正解」。'),h('label',{class:'swipe-grading-setting'},h('input',{type:'checkbox',checked:intervalHints,'data-interval-hints':'',onchange:async event=>{if(updateBoundary?.held)return;intervalHints=event.target.checked;const end=beginFlight('preference');try{await preferences.setItem('nihongo.interval-hints.v1',String(intervalHints));}catch{message('この端末に表示設定を保存できません。');}finally{end();}}}),h('span',{},'次の復習までの間隔を表示（この端末のみ）')),h('label',{class:'swipe-grading-setting'},speechHighlightToggle,h('span',{},'読んでいるカードをハイライト（この端末のみ）'))),
       ...(legacyHistory?[sheet('legacy-display','引き継ぎ','引き継いだ表示設定',null,...legacyHistory.decks.map(d=>h('p',{class:'secondary','data-legacy-settings':''},`${d.deckId} · 一日の新規 ${d.preferences.newPerDay} · 読み方 ${d.preferences.mode} · 全文英訳 ${d.preferences.gloss} · 文脈 ${d.preferences.zoom}`)),h('p',{class:'secondary'},themePreferenceSet?'色はこの端末の指定を使っています。':'以前の色指定は未設定です。自動表示のまま、設定値は書き込んでいません。'))]:[]),
       sheet('pace','学習','共通の学習ペース','1日の新規カード上限と学習日の区切りは、すべてのデッキ共通です。変更は翌日の学習日から有効です。',h('div',{class:'setting-row'},h('label',{},'1日の新規カード上限',newCount),button('翌日から変更',()=>{const value=newCount.valueAsNumber;if(!Number.isSafeInteger(value)||value<1||value>200)return message('1日の新規カード上限は1〜200の整数を入力してください。');savePace('newPerDayTotal',newCount,value);},{disabled:weekdayPolicy})),weekdayPolicy?h('p',{class:'secondary','data-weekday-policy-active':''},'曜日ごとの新規カード上限を使っています。今日のカスタム学習パネルで変更できます。'):null,
       h('div',{class:'setting-row'},h('label',{},'学習日のタイムゾーン',tz),button('翌日から変更',()=>savePace('learnerTimezone',tz,tz.value))),
@@ -1714,7 +1743,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(pop&&rating&&!editing&&current?.revealed){event.preventDefault();closePopover();grade(Number(rating),'key');return;}
     if(pop||document.querySelector('dialog[open]')||event.target.closest?.('button,input,select,textarea,summary,a,audio,video,[contenteditable]'))return;
     if(screen==='study'&&current&&event.key.toLowerCase()==='p'){
-      if(sharedAudioDeclared){if(current.revealed&&(current.audioPlaying||current.audioResult?.status==='ready')){event.preventDefault();toggleSharedAudio(current);}return;}
+      if(sharedAudioDeclared){if(current.audioPlaying||current.audioResult?.status==='ready'){event.preventDefault();toggleSharedAudio(current);}return;}
       if(trialAudioReady(current)){event.preventDefault();playTrialAudio(current);}
       return;
     }
@@ -1736,11 +1765,12 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   const unsubscribeSyncState=platform.subscribeSyncState?.(()=>updateStatus({presentation:true}).catch(()=>{}));
   win.addEventListener('online',availabilityWake);win.addEventListener('offline',availabilityWake);
   win.addEventListener('focus',budgetWake);document.addEventListener('visibilitychange',budgetWake);
-  // Local writes wake the same Sync action. Its refresh notifications must not
-  // start another sync: only a durable, nonempty outbox requests this work.
-  let outboxSyncTimer=null,syncRetryTimer=null,syncRetryStep=0;
+  // Durable local writes never wait for the network. Cloud sync runs on open,
+  // close, a completed sitting, this twelve-minute timer, or an explicit tap.
+  const AUTO_SYNC_INTERVAL_MS=12*60*1000;
+  let outboxSyncTimer=null,syncRetryTimer=null;
   const retryableSyncFailure=()=>[nativeSyncActionError,nativeSyncState.error].some(isRetryableProdSyncError);
-  const autoSyncAllowed=(retryErrors=false)=>!disposed&&!updateBoundary?.held&&online()&&document.visibilityState!=='hidden'&&platform.storageKind==='native-worker-prod'&&platform.nativeSync?.pairingEnabled&&nativeSyncState.paired&&[nativeSyncActionError,nativeSyncState.error].every(error=>!error||retryErrors&&isRetryableProdSyncError(error))&&!['update-required','bootstrap-required','pairing-disabled'].includes(nativeSyncState.state);
+  const autoSyncAllowed=(retryErrors=false)=>!disposed&&!updateBoundary?.held&&online()&&platform.storageKind==='native-worker-prod'&&platform.nativeSync?.pairingEnabled&&nativeSyncState.paired&&[nativeSyncActionError,nativeSyncState.error].every(error=>!error||retryErrors&&isRetryableProdSyncError(error))&&!['update-required','bootstrap-required','pairing-disabled'].includes(nativeSyncState.state);
   const pendingAllowsSync=()=>{
     if(!pendingIntent)return true;
     const result=pendingOperation?.result,state=operationState(result,pendingOperation?.policy),resolution=result?.resolution;
@@ -1750,43 +1780,18 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       (resolution?resolution.eventId===result.eventId&&resolution.status==='observation'&&resolution.outcome?.status==='observation':
         result?.kind==='observation-only'&&result.outcome?.status==='observation');
   };
-  function clearSyncRetry(){win.clearTimeout(syncRetryTimer);syncRetryTimer=null;syncRetryStep=0;}
-  function scheduleSyncRetry(){
-    if(syncRetryTimer!==null||!autoSyncAllowed(true))return;
-    const delay=[5000,30000,120000][Math.min(syncRetryStep++,2)];
-    syncRetryTimer=win.setTimeout(()=>{syncRetryTimer=null;attemptAutoSync(true);},delay);
-  }
-  function scheduleOutboxSync(){
-    if(disposed||updateBoundary?.held||platform.storageKind!=='native-worker-prod')return;
-    win.clearTimeout(outboxSyncTimer);
-    outboxSyncTimer=win.setTimeout(async()=>{
-      outboxSyncTimer=null;
-      if(updateBoundary?.held||!autoSyncAllowed()||!pendingAllowsSync()){if(retryableSyncFailure())scheduleSyncRetry();return;}
-      if(nativeSyncBusy||busy||typedBusy||customBusy){scheduleOutboxSync();return;}
-      try{
-        const status=await backend.status();
-        if(!autoSyncAllowed()||nativeSyncBusy||busy||typedBusy||customBusy||!pendingAllowsSync()){scheduleSyncRetry();return;}
-        if(status.pendingUpload>0)await runNativeSync(()=>platform.nativeSync.sync(),{quiet:true});
-      }catch{/* Save-status polling reports a failed local read. */}
-    },300);
-  }
-  // Foreground wakes are throttled. A dropped/failed wake gets one quiet retry
-  // timer: 5 s, 30 s, then at most once per 2 min while visible and online.
-  let lastAutoSync=-Infinity,lastReconnectReset=-Infinity;
-  function attemptAutoSync(retry=false){
+  function clearSyncRetry(){win.clearTimeout(syncRetryTimer);syncRetryTimer=null;}
+  function scheduleSyncRetry(){/* A failure is retried on the next scheduled sync, not a separate timer. */}
+  function scheduleOutboxSync(){/* An outbox write alone is not a cloud-sync trigger. */}
+  function attemptAutoSync(){
     if(!autoSyncAllowed(true)){clearSyncRetry();return;}
-    if(nativeSyncBusy||busy||typedBusy||customBusy||!pendingAllowsSync()){scheduleSyncRetry();return;}
-    const at=now();if(!retry&&nativeSyncState.catchUp?.reason!=='paused'&&at-lastAutoSync<60000){if(retryableSyncFailure())scheduleSyncRetry();return;}
-    win.clearTimeout(syncRetryTimer);syncRetryTimer=null;lastAutoSync=at;
+    if(nativeSyncBusy||busy||typedBusy||customBusy||!pendingAllowsSync())return;
+    clearSyncRetry();
     runNativeSync(()=>platform.nativeSync.sync(),{quiet:true});
   }
   const autoSync=()=>attemptAutoSync();
-  const reconnectSync=()=>{
-    const at=now();if(retryableSyncFailure()&&at-lastReconnectReset>=10000){lastAutoSync=-Infinity;lastReconnectReset=at;}
-    scheduleOutboxSync();autoSync();
-  };
-  win.addEventListener('online',reconnectSync);
-  win.addEventListener('focus',autoSync);document.addEventListener('visibilitychange',autoSync);
+  win.addEventListener('pagehide',autoSync);
+  outboxSyncTimer=win.setInterval(autoSync,AUTO_SYNC_INTERVAL_MS);
   const backupWake=()=>backupObserver.wake();
   if(typeof platform.backupStatus==='function'){win.addEventListener('focus',backupWake);document.addEventListener('visibilitychange',backupWake);}
   const updateDraftWake=()=>updateBoundary?.sync();root.addEventListener('input',updateDraftWake);root.addEventListener('change',updateDraftWake);
@@ -1831,5 +1836,5 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   backupObserver.start();
   reconcileUnknownFactoryRows();
   if(platform.storageKind==='native-worker-prod'&&platform.nativeSync)updateStatus().catch(()=>{});
-  return Object.freeze({requestUpdateBoundary:token=>updateBoundary.request(token),readUpdateState:()=>updateBoundary.read(),releaseUpdateBoundary:token=>updateBoundary.release(token),subscribeUpdateState:listener=>updateBoundary.subscribe(listener),showTask:(...args)=>{if(updateBoundary.held)return;sessionShown=0;return start(...args);},refreshStatus:updateStatus,read:()=>({screen,module,current,busy:busy||typedBusy||customBusy,pendingIntent,theme,themePreferenceSet,interfaceLanguage}),dispose(){unsubscribeAudioDownloads?.();stopTrialAudio();studyAudio?.dispose?.();disposed=true;updateBoundary.dispose();root.removeEventListener('input',updateDraftWake);root.removeEventListener('change',updateDraftWake);backupObserver.dispose();win.removeEventListener('focus',backupWake);document.removeEventListener('visibilitychange',backupWake);nativeStatusGeneration++;clearSyncRetry();win.clearTimeout(outboxSyncTimer);win.clearTimeout(saveBacklogTimer);win.clearTimeout(toastTimer);win.clearTimeout(finishGuardTimer);panelObserver?.disconnect();budgetWatcher?.dispose();win.removeEventListener('online',availabilityWake);win.removeEventListener('online',reconnectSync);win.removeEventListener('offline',availabilityWake);win.removeEventListener('focus',budgetWake);document.removeEventListener('visibilitychange',budgetWake);win.removeEventListener('focus',autoSync);document.removeEventListener('visibilitychange',autoSync);platform.nativeSync?.dispose?.();factoryStatuses.dispose();rubyLayout.dispose();current?.timer.dispose();parkedStudy?.current.timer.dispose();closePopover();unsubscribe();unsubscribeSyncState?.();dark.removeEventListener('change',darkChanged);document.removeEventListener('keydown',onKey);document.removeEventListener('keydown',escape);document.removeEventListener('pointerdown',outsidePopover,true);win.removeEventListener('online',loadTrialAudio);win.removeEventListener('focus',loadTrialAudio);document.removeEventListener('visibilitychange',loadTrialAudio);trialAudioPlaybackGeneration++;trialAudio?.dispose();root.replaceChildren();}});
+  return Object.freeze({requestUpdateBoundary:token=>updateBoundary.request(token),readUpdateState:()=>updateBoundary.read(),releaseUpdateBoundary:token=>updateBoundary.release(token),subscribeUpdateState:listener=>updateBoundary.subscribe(listener),showTask:(...args)=>{if(updateBoundary.held)return;sessionShown=0;return start(...args);},refreshStatus:updateStatus,read:()=>({screen,module,current,busy:busy||typedBusy||customBusy,pendingIntent,theme,themePreferenceSet,interfaceLanguage}),dispose(){unsubscribeAudioDownloads?.();stopTrialAudio();studyAudio?.dispose?.();disposed=true;updateBoundary.dispose();root.removeEventListener('input',updateDraftWake);root.removeEventListener('change',updateDraftWake);backupObserver.dispose();win.removeEventListener('focus',backupWake);document.removeEventListener('visibilitychange',backupWake);nativeStatusGeneration++;clearSyncRetry();win.clearInterval(outboxSyncTimer);win.clearTimeout(saveBacklogTimer);win.clearTimeout(toastTimer);win.clearTimeout(finishGuardTimer);panelObserver?.disconnect();budgetWatcher?.dispose();win.removeEventListener('online',availabilityWake);win.removeEventListener('offline',availabilityWake);win.removeEventListener('focus',budgetWake);document.removeEventListener('visibilitychange',budgetWake);win.removeEventListener('pagehide',autoSync);platform.nativeSync?.dispose?.();factoryStatuses.dispose();rubyLayout.dispose();current?.timer.dispose();parkedStudy?.current.timer.dispose();closePopover();unsubscribe();unsubscribeSyncState?.();dark.removeEventListener('change',darkChanged);document.removeEventListener('keydown',onKey);document.removeEventListener('keydown',escape);document.removeEventListener('pointerdown',outsidePopover,true);win.removeEventListener('online',loadTrialAudio);win.removeEventListener('focus',loadTrialAudio);document.removeEventListener('visibilitychange',loadTrialAudio);trialAudioPlaybackGeneration++;trialAudio?.dispose();root.replaceChildren();}});
 }

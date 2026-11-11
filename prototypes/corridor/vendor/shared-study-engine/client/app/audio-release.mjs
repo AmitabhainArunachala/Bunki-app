@@ -888,11 +888,20 @@ function placementSource(row, selected, root) {
     verifySegmentsV2(row, source, selected, root) : verifySegments(row, source, root.profileById.get(selected.profileId))};
 }
 
+function frontAudioField(taskKey, fieldId) {
+  try {
+    const contractId = JSON.parse(taskKey)[1];
+    return (contractId === 'vocabulary.read.v1' && fieldId === 'term') ||
+      (contractId === 'grammar.meaning.v1' && fieldId === 'pattern');
+  } catch { return false; }
+}
+
 export function verifyAudioPlacement({root, placement, selection, packId}) {
   const selected = selectionValue(selection);
   const version = root.version === undefined ? 1 : root.version;
   if (![1, 2].includes(version) || (selected.version === 2 ? 2 : 1) !== version) bad('placement-version');
-  if (selected.face !== 'answer' || selected.contentRelease !== root.contentRelease) bad('placement-selection');
+  if (selected.contentRelease !== root.contentRelease) bad('placement-selection');
+  if (selected.face === 'front' && (selected.fields.length !== 1 || !frontAudioField(selected.taskKey, selected.fields[0]))) bad('placement-face');
   if (selected.fields.length !== 1 || selected.fields[0] !== placement.fieldId ||
       placement.packId !== text(packId, 'placement-pack')) bad('placement-selection-scope');
   const profileById = new Map();
@@ -1205,7 +1214,7 @@ export function createAudioReleaseReader({capability} = {}) {
     } catch (error) {
       return statusFor(error);
     }
-    if (selected.face !== 'answer') return {status: 'face-hidden'};
+    if (selected.face === 'front' && (selected.fields.length !== 1 || !frontAudioField(selected.taskKey, selected.fields[0]))) return {status: 'face-hidden'};
     if (selected.contentRelease !== snapshot.release.contentRelease) {
       return {status: 'content-release-mismatch'};
     }
