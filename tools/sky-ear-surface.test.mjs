@@ -8,9 +8,11 @@
  * and sky-web.js, is the design seat's: nothing here changes it. If the engine changed what mount.mjs leans on, the ear
  * would go quiet on the sky, name the wrong word or throw, and nothing in the page would fail; only a check drawn on a
  * graphics card would see it. This test reads the three files and the mount as text, names every piece that is gone,
- * and fails when the mount reads any part of the engine this list does not pin. The negative controls break one piece
- * at a time in a copy and expect it named. The last block checks what the mount says for each kind of thing the engine
- * picks, grammar patterns most of all, over every pattern the sky's context holds. */
+ * and fails when the mount reads any part of the engine this list does not pin. It also names every kind of pick the
+ * engine makes or takes that the mount has no word for (unsaid): the pins hold what the mount leans on today and cannot
+ * see a kind of thing the engine has grown since. The negative controls break one piece at a time in a copy and expect
+ * it named. The last block checks what the mount says for each kind of thing the engine picks, grammar patterns most of
+ * all, over every pattern the sky's context holds. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -245,9 +247,38 @@ const names = (text, prefix) =>
     ),
   ].sort();
 
+/** The kinds of pick the engine makes and takes: every `t: '<kind>'` it writes and every `h.t === '<kind>'` it
+ * branches on, in the world and in the web. Each must be a kind said() answers (by its `h.t`, or as a web item through
+ * `h.item`), or stand in SILENT with the reason the ear passes it over. Without this an engine with new kinds of thing
+ * to touch would pass every pin above once the pins were brought up to date, and the ear would pass those things over
+ * without a word, with nothing red anywhere. */
+const SILENT = {};
+const kinds = (text) =>
+  [...text.matchAll(/\bt: '([a-z]+)'|\bh\.t === '([a-z]+)'/gu)].map((m) => m[1] || m[2]);
+/** The kinds said() answers, read from its own text. */
+export function answered(mount = read('mount.mjs')) {
+  const text = (/^function said\(sky, h\) \{[^]*?\n\}/mu.exec(mount) || [''])[0];
+  return [
+    ...new Set([
+      ...[...text.matchAll(/\bh\.t === '([a-z]+)'/gu)].map((m) => m[1]),
+      ...(/\bconst it = h\.item;\n\s*if \(!it\) return null;/u.test(text) ? ['i'] : []),
+    ]),
+  ].sort();
+}
+/** The kinds of pick the engine makes or takes that the ear neither answers nor leaves silent for a written reason. */
+export function unsaid(files, mount = read('mount.mjs'), silent = SILENT) {
+  const known = new Set([...answered(mount), ...Object.keys(silent)]);
+  const made = ['sky-world.js', 'sky-web.js'].flatMap((name) => kinds(files[name] ?? ''));
+  return [...new Set(made)].filter((kind) => !known.has(kind)).sort();
+}
+
 describe("what the ear on the sky leans on in the sky's engine", () => {
   it('every piece mount.mjs leans on is in the engine', () => {
     expect(missing(engine())).toEqual([]);
+  });
+  it('every kind of pick the engine makes or takes has a word from the ear, or a reason for none', () => {
+    expect(answered()).toEqual(['g', 'i', 'w']);
+    expect(unsaid(engine())).toEqual([]);
   });
   it("mount.mjs reads no part of the engine's world that this test does not pin", () => {
     const mount = noComments(read('mount.mjs'));
@@ -412,6 +443,36 @@ describe("what the ear on the sky leans on in the sky's engine", () => {
       expect(missing(engine(), mount).some((line) => line.includes("the engine's pick"))).toBe(
         true,
       );
+    });
+    it('a kind of pick the web starts to take, with no word from the ear, is named', () => {
+      const files = engine();
+      const from = "if (h.t === 'g') { open('g', h.i); return; }";
+      expect(files['sky-web.js']).toContain(from);
+      files['sky-web.js'] = files['sky-web.js'].replace(
+        from,
+        `${from} if (h.t === 'hub') { open('k', h.i); return; }`,
+      );
+      expect(unsaid(files)).toEqual(['hub']);
+      expect(unsaid(files, read('mount.mjs'), { hub: 'a control' })).toEqual([]);
+    });
+    it('a kind of pick the world starts to make, with no word from the ear, is named', () => {
+      const files = engine();
+      const from = "return best >= 0 ? { t: 'w', i: best } : null;";
+      expect(files['sky-world.js']).toContain(from);
+      files['sky-world.js'] = files['sky-world.js'].replace(
+        from,
+        "return best >= 0 ? { t: 'w', i: best } : { t: 'r', i: 0 };",
+      );
+      expect(unsaid(files)).toEqual(['r']);
+    });
+    it('said() no longer answering a kind the engine picks is named', () => {
+      const mount = read('mount.mjs');
+      const byKind = "if (h.t === 'g') {";
+      const byItem = 'const it = h.item;';
+      expect(mount).toContain(byKind);
+      expect(mount).toContain(byItem);
+      expect(unsaid(engine(), mount.replace(byKind, "if (h.t === 'gram') {"))).toEqual(['g']);
+      expect(unsaid(engine(), mount.replace(byItem, 'const it = h.thing;'))).toEqual(['i']);
     });
   });
 });
