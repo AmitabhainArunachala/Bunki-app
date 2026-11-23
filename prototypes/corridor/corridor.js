@@ -4367,6 +4367,8 @@ async function boot() {
     }
   }
   S.variantsBar = anyVariantParam;
+  // the interface language is a choice kept on the device, like the look; an address may still set it for one visit
+  S.lang = storedUiLang() || S.lang;
   if (['bi', 'ja'].includes(params.get('ui'))) S.lang = params.get('ui');
   try { await ensureReadingModule(); }
   catch { protectStore('読み物の機能を読み込めない。保存を止めて記録を保護している。接続してから再読み込みする。',
@@ -35601,6 +35603,16 @@ const PUBLIC_THEME_IDS = [
   'hakuu',
 ];
 const THEME_STORE = 'kairo-theme';
+/* The interface language (Japanese with English, or Japanese only) is the learner's choice and stays chosen: it is
+ * kept on the device beside the look. Until 2026-11-24 it was held in memory only and every reload reset it. */
+const UI_LANG_STORE = 'kairo-ui-lang';
+function storedUiLang() {
+  try { const id = localStorage.getItem(UI_LANG_STORE); return id === 'bi' || id === 'ja' ? id : ''; } catch { return ''; }
+}
+function setUiLang(id) {
+  S.lang = id;
+  try { localStorage.setItem(UI_LANG_STORE, id); } catch { /* no storage: the choice lasts for this visit */ }
+}
 function setKairoTheme(id) {
   const t = THEME_UI.find((x) => x.id === id) || THEME_UI[0];
   // 北斎 is the bare :root default — no attribute, so nothing overrides it
@@ -36787,7 +36799,7 @@ function buildGateMenu(root, over = false) {
   // the language: with the tabs the bar holds no switch, so the gate's menu does (frame, 2026-11-23)
   const lang = navStation('nav-lang', ['表示言語', 'Language'],
     S.lang === 'ja' ? ['日本語だけ', 'Japanese only'] : ['日本語と English', 'Japanese with English'],
-    () => { S.lang = S.lang === 'ja' ? 'bi' : 'ja'; render(); });
+    () => { setUiLang(S.lang === 'ja' ? 'bi' : 'ja'); render(); });
   more.append(look, lang);
   if (places.childElementCount) bar.append(places);
   bar.append(more);
@@ -36912,7 +36924,7 @@ function langSwitch() {
   if (ja) button.lang = 'ja';
   button.setAttribute('aria-label', ja ? '日本語 — English に切り替える' : 'EN — switch to 日本語');
   button.addEventListener('click', () => {
-    S.lang = ja ? 'bi' : 'ja';
+    setUiLang(ja ? 'bi' : 'ja');
     render();
   });
   group.append(button);
@@ -37483,7 +37495,7 @@ function renderSettings(main) {
     if (id === 'ja') button.lang = 'ja';
     button.setAttribute('aria-pressed', String(S.lang === id));
     button.addEventListener('click', () => {
-      if (S.lang !== id) roomTransition(() => { S.lang = id; render(); });
+      if (S.lang !== id) roomTransition(() => { setUiLang(id); render(); });
     }); choices.append(button);
   }
   // a door with its value: the name and one line at the left, what it is now at the right, the door's chevron after it
@@ -37933,7 +37945,7 @@ function render() {
       b.dataset.lang = id;
       b.setAttribute('aria-pressed', String(S.lang === id));
       b.addEventListener('click', () => {
-        S.lang = id;
+        setUiLang(id);
         render();
       });
       langSeg.append(b);
