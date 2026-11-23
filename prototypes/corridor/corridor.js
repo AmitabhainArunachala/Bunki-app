@@ -37737,6 +37737,9 @@ function renderWordsDoors(main) {
     return b;
   };
   doors.append(
+    // the finder's own room (parts together, strokes, radical, and the door to the kanji course): the tabs above look a
+    // kanji up in place, this row opens the room. The night of 2026-11-23 had dropped it as a duplicate of the Shape tab.
+    door('words-kanji', '漢字を調べる', 'Kanji by shape', 'kanjidex', 'パーツ・画数・部首から探す。', 'Find a kanji by its parts, strokes or radical.'),
     door('words-grammar', '文法', 'Grammar', 'grammar', 'N5からN1まで、例文つき。', 'Patterns from N5 to N1, with examples.'),
     door('words-web', '言葉のつながり', 'Word web', 'thesaurus', '意味と漢字でつながる語。', 'Words linked by meaning and shared kanji.'),
     door('words-idioms', '四字熟語', 'Four-character idioms', 'yoji', '読みの順。どれも項目へひらく。', 'In reading order; each opens its entry.'),
