@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BUNKI · 境 (SAKAI) — Kanji Architecture &amp; Frontier</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body data-depth="1" data-radical="糸" data-beam="true">
+  <!-- Unified Canonical Blue-Hour Atmospheric Stage (batch-r5) -->
+  <div class="atmosphere-stage" aria-hidden="true">
+    <div class="art-plate art-towers is-active" data-art="towers"></div>
+    <div class="art-plate art-avenue" data-art="avenue"></div>
+    <div class="art-plate art-unravel" data-art="unravel"></div>
+    <div class="art-plate art-ito" data-art="ito"></div>
+    <div class="art-plate art-gen" data-art="gen"></div>
+    <div class="art-plate art-mimi" data-art="mimi"></div>
+    <div class="atmosphere-scrim"></div>
+    <canvas id="ambient-canvas"></canvas>
+    <div class="film-grain"></div>
+    <div class="vignette"></div>
+  </div>
+
+  <!-- Minimal Floating Top Navigation & Live Learner State Switcher -->
+  <header class="top-chrome">
+    <div class="chrome-left">
+      <button type="button" class="brand-seal" id="brand-home" title="Return to Reading">
+        <span class="brand-mark">BUNKI</span>
+        <span class="brand-sep">·</span>
+        <span class="brand-kanji">境</span>
+      </button>
+
+      <nav class="depth-breadcrumb" aria-label="Spatial Depth Navigation">
+        <button type="button" class="crumb" data-nav-depth="0" data-view="atlas">
+          <span class="crumb-kanji">宙</span>
+          <span class="crumb-label">Atlas</span>
+        </button>
+        <span class="crumb-arrow" aria-hidden="true">›</span>
+        <button type="button" class="crumb is-active" data-nav-depth="1" data-view="prose">
+          <span class="crumb-kanji">文</span>
+          <span class="crumb-label">Reading</span>
+        </button>
+        <span class="crumb-arrow" aria-hidden="true">›</span>
+        <button type="button" class="crumb" data-nav-depth="2" data-view="avenue">
+          <span class="crumb-kanji">境</span>
+          <span class="crumb-label">Avenue</span>
+        </button>
+        <span class="crumb-arrow" aria-hidden="true">›</span>
+        <button type="button" class="crumb" data-nav-depth="3" data-view="unravel">
+          <span class="crumb-kanji">核</span>
+          <span class="crumb-label">Unravel</span>
+          <span class="crumb-active-char" id="crumb-kanji-label">織</span>
+        </button>
+        <span class="crumb-arrow" aria-hidden="true">›</span>
+        <button type="button" class="crumb" data-nav-depth="4" data-view="recall">
+          <span class="crumb-kanji">鍛</span>
+          <span class="crumb-label">Recall</span>
+        </button>
+      </nav>
+    </div>
+
+    <div class="chrome-right">
+      <div class="preset-switcher" role="group" aria-label="Learner Knowledge State">
+        <button type="button" class="preset-btn is-hidden" id="btn-preset-record" data-preset="record">My Record</button>
+        <button type="button" class="preset-btn is-active" data-preset="n2">N2 Frontier</button>
+        <button type="button" class="preset-btn" data-preset="early">Early Explorer</button>
+        <button type="button" class="preset-btn" data-preset="mastery">High Mastery</button>
+        <button type="button" class="preset-reset" id="btn-reset-graph" title="Reset learner state">↺</button>
+      </div>
+      <button type="button" class="voice-cue is-hidden" id="btn-voice-speak" title="Listen aloud (V)" aria-label="Listen aloud">
+        <span class="voice-kanji">声</span>
+        <span class="voice-key">V</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Continuous 5-Layer Spatial World Viewport -->
+  <main class="world-viewport">
+
+    <!-- DEPTH 0: 宙 ATLAS (Macro Star-City Territory Map across 8 Authentic Families) -->
+    <section class="depth-layer depth-0" data-depth-layer="0" aria-label="Macro Territory Atlas">
+      <div class="atlas-stage">
+        <div class="atlas-header">
+          <div class="atlas-title-group">
+            <h1 class="atlas-heading">
+              <span class="k-glyph atlas-head-kanji">宙</span>
+              <span>Kanji Territory Atlas</span>
+            </h1>
+            <p class="atlas-whisper" id="atlas-whisper">
+              Eight families · 41 real kanji · select any station to enter its avenue, or hover a radical bridge
+            </p>
+          </div>
+          <div class="atlas-bridge-legend" id="atlas-bridge-legend" role="group" aria-label="Radical world bridges"></div>
+        </div>
+
+        <div class="atlas-field" id="atlas-field">
+          <canvas id="atlas-canvas"></canvas>
+          <div class="atlas-stations" id="atlas-stations"></div>
+        </div>
+
+        <div class="atlas-dock">
+          <div class="telemetry-strip" id="atlas-telemetry"></div>
+          <div class="atlas-actions">
+            <button type="button" class="btn-quiet" id="btn-atlas-reading"><span class="k-glyph">文</span><span>Reading</span></button>
+            <button type="button" class="btn-dive-world" id="btn-atlas-enter-active">
+              <span>Enter</span>
+              <span class="k-glyph" id="atlas-active-spine">戠</span>
+              <span>Avenue</span>
+              <span class="btn-arrow">→</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DEPTH 1: 文 READING (Calm Book-Like Reading Plane) -->
+    <section class="depth-layer depth-1 is-active" data-depth-layer="1" aria-label="Reading Plane">
+      <div class="prose-stage">
+        <div class="prose-top-controls">
+          <div class="family-strip" id="prose-family-strip" role="tablist" aria-label="Select phonetic family"></div>
+          <div class="prose-chapter-bar" id="sentence-selector" role="tablist" aria-label="Select passage"></div>
+        </div>
+
+        <article class="prose-frame">
+          <div class="prose-eyebrow">
+            <span class="eyebrow-dot"></span>
+            <span id="prose-frontier-cue">Calm reading plane · click any highlighted word to enter its avenue</span>
+          </div>
+          <p class="prose-japanese" id="prose-japanese" lang="ja"></p>
+          <p class="prose-english" id="prose-english"></p>
+        </article>
+
+        <!-- Clean Live Word Gloss Dock -->
+        <div class="prose-gloss-dock" id="prose-gloss-dock" aria-live="polite">
+          <div class="gloss-inner" id="prose-gloss-content"></div>
+        </div>
+
+        <div class="prose-footer">
+          <div class="telemetry-strip" id="prose-telemetry"></div>
+          <div class="prose-footer-actions">
+            <button type="button" class="btn-quiet" id="btn-prose-atlas">
+              <span class="k-glyph">宙</span>
+              <span>Atlas</span>
+            </button>
+            <button type="button" class="btn-dive-world" id="btn-enter-frontier">
+              <span>Enter</span>
+              <span class="k-glyph" id="prose-dive-spine">戠</span>
+              <span>Avenue</span>
+              <span class="btn-arrow">→</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DEPTH 2: 境 AVENUE (Unboxed Colossal Monoliths + Piercing Cyan Sound Beam) -->
+    <section class="depth-layer depth-2" data-depth-layer="2" aria-label="Frontier Avenue">
+      <div class="prose-echo" id="prose-echo" aria-hidden="true"></div>
+
+      <div class="frontier-stage">
+        <div class="avenue-topbar">
+          <div class="family-strip" id="avenue-family-strip" role="tablist" aria-label="Switch avenue family"></div>
+          <div class="frontier-whisper" id="frontier-whisper"></div>
+        </div>
+
+        <div class="avenue-skyfield" id="avenue-skyfield">
+          <canvas id="avenue-canvas"></canvas>
+          <div class="avenue-beam-caption" id="avenue-beam-caption"></div>
+          <div class="avenue-edges-layer" id="avenue-edges-layer"></div>
+          <div class="avenue-monoliths" id="avenue-monoliths"></div>
+        </div>
+
+        <div class="frontier-dock">
+          <div class="telemetry-strip" id="frontier-telemetry"></div>
+          <div class="frontier-actions">
+            <button type="button" class="btn-quiet" id="btn-avenue-atlas"><span class="k-glyph">宙</span><span>Atlas</span></button>
+            <button type="button" class="btn-quiet" id="btn-zoom-prose"><span class="k-glyph">文</span><span>Reading</span></button>
+            <button type="button" class="btn-forge-cta" id="btn-launch-forge">
+              <span class="cta-kanji">鍛</span>
+              <span>Recall</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DEPTH 3: 核 UNRAVEL (Direct 60fps Spring-Physics Glyph Drag + Cyan Cavity) -->
+    <section class="depth-layer depth-3" data-depth-layer="3" aria-label="Unravel Kanji Architecture">
+      <div class="arch-stage">
+        <!-- Left: Unboxed Interactive Spring-Physics KanjiVG Sculpture -->
+        <div class="arch-sculpture-col">
+          <div class="sculpture-vessel" id="sculpture-vessel" title="Drag the glowing radical outward — release to return, Space to hold">
+            <div class="cavity-guide" id="cavity-guide" aria-hidden="true">
+              <span class="guide-open-text" id="guide-open-text">its place, kept open</span>
+              <span class="guide-sep">·</span>
+              <span class="guide-return-text" id="guide-return-text">let go and it returns</span>
+            </div>
+
+            <svg id="arch-svg" class="kanji-sculpture" viewBox="-52 -36 212 182" role="img" aria-label="Interactive kanji unravel sculpture">
+              <!-- Exact KanjiVG luminous cyan hollow cavity kept open in the monolith -->
+              <g id="arch-cavity-group" class="arch-cavity-group"></g>
+              <!-- Dynamic elastic catenary tension fibers stretching back to the cavity -->
+              <g id="arch-tension-group" class="arch-tension-group"></g>
+              <!-- Sculpted blue-steel phonetic spine strokes -->
+              <g id="arch-spine-group" class="arch-spine-group"></g>
+              <!-- Grabbable glowing meaning-radical strokes -->
+              <g id="arch-radical-group" class="arch-radical-group"></g>
+            </svg>
+
+            <div class="unravel-quiet-bar">
+              <span class="unravel-hint" id="unravel-hint">Drag radical outward · Space to hold · ← / → slide avenue</span>
+              <div class="unravel-btn-row">
+                <button type="button" class="btn-quiet btn-compact" id="btn-toggle-hold">
+                  <span id="btn-toggle-hold-label">Hold Open</span>
+                </button>
+                <button type="button" class="btn-stroke-trace" id="btn-play-strokes">
+                  <span class="music-glyph">筆</span>
+                  <span id="btn-play-strokes-label">Trace 18 strokes</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Editorial Architecture & Sibling Avenue Rail -->
+        <div class="arch-info-col">
+          <div class="sibling-rail" id="sibling-rail" role="tablist" aria-label="Slide across avenue monoliths"></div>
+
+          <div class="arch-header">
+            <div class="arch-title-row">
+              <h1 class="arch-kanji-title" id="arch-kanji-title">織</h1>
+              <div class="arch-readings">
+                <div class="arch-onyomi" id="arch-onyomi">ショク・シキ</div>
+                <div class="arch-kunyomi" id="arch-kunyomi">お(る)</div>
+              </div>
+              <span class="status-pill" id="arch-status-pill">Frontier</span>
+            </div>
+            <p class="arch-meaning" id="arch-meaning">weave</p>
+          </div>
+
+          <div class="anatomy-row" id="arch-anatomy"></div>
+
+          <figure class="arch-cel-frame">
+            <img id="arch-cel-img" class="arch-cel-img" src="./art/ito-loom.jpg" alt="Atmospheric radical world">
+            <div class="arch-cel-scrim" aria-hidden="true"></div>
+            <blockquote class="arch-anchor" id="arch-anchor"></blockquote>
+          </figure>
+
+          <div class="arch-compounds-block">
+            <div class="block-label">
+              <span>Everyday Words</span>
+              <span class="block-sub" id="arch-compounds-count"></span>
+            </div>
+            <div class="arch-compounds-grid" id="arch-compounds-grid"></div>
+          </div>
+
+          <div class="arch-actions">
+            <button type="button" class="btn-forge-cta" id="btn-arch-forge">
+              <span class="cta-kanji">鍛</span>
+              <span id="btn-arch-forge-label">Practice Recall</span>
+            </button>
+            <button type="button" class="btn-quiet" id="btn-arch-toggle-seal">Mark Known</button>
+            <button type="button" class="btn-quiet" id="btn-arch-back"><span>←</span><span class="k-glyph">境</span><span>Avenue</span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DEPTH 4: 鍛 RECALL (Step 1 Place the Radical -> Step 2 Plain Print with Live Romaji->Kana) -->
+    <section class="depth-layer depth-4" data-depth-layer="4" aria-label="Recall Practice">
+      <div class="forge-stage">
+        <div class="forge-topbar">
+          <div class="forge-stats">
+            <div class="stat-chip">
+              <span class="stat-label">Streak</span>
+              <span class="stat-val" id="forge-streak">0</span>
+            </div>
+            <div class="stat-chip">
+              <span class="stat-label">Avenue</span>
+              <span class="stat-val" id="forge-territory">36%</span>
+            </div>
+            <div class="stat-chip">
+              <span class="stat-label">Open Edges</span>
+              <span class="stat-val" id="forge-edges">3</span>
+            </div>
+          </div>
+          <div class="forge-nav-btns">
+            <button type="button" class="btn-quiet" id="btn-forge-to-field"><span>←</span><span class="k-glyph">境</span><span>Avenue</span></button>
+            <button type="button" class="btn-quiet" id="btn-forge-to-prose"><span class="k-glyph">文</span><span>Reading</span></button>
+          </div>
+        </div>
+
+        <!-- Clean 2-Step Indicator (Zero internal jargon) -->
+        <div class="forge-phase-bar" role="status" aria-live="polite">
+          <div class="phase-step is-active" id="phase-step-build">
+            <span class="phase-num">1</span>
+            <span>Place the radical</span>
+          </div>
+          <span class="phase-arrow" aria-hidden="true">→</span>
+          <div class="phase-step" id="phase-step-print">
+            <span class="phase-num">2</span>
+            <span>Plain print</span>
+          </div>
+        </div>
+
+        <!-- STEP 1: PLACE THE RADICAL -->
+        <div class="forge-panel" id="forge-build-panel">
+          <div class="forge-prompt-zone">
+            <div class="forge-tag" id="forge-tag">Step 1 · Place the radical</div>
+            <div class="forge-word-prompt" id="forge-word-prompt" lang="ja"></div>
+            <div class="forge-reading-gloss">
+              <span class="forge-reading" id="forge-reading">そしき</span>
+              <span class="forge-dot">·</span>
+              <span class="forge-meaning" id="forge-meaning">organization · structure</span>
+            </div>
+          </div>
+
+          <!-- Unboxed Sculptural Spine + Glowing Cyan Cavity -->
+          <div class="forge-chamber" id="forge-chamber">
+            <div class="forge-shockwave" id="forge-shockwave" aria-hidden="true"></div>
+            <svg id="forge-svg" class="forge-kanji-svg" viewBox="0 0 109 109" role="img" aria-label="Kanji spine awaiting radical">
+              <g id="forge-cavity-group" class="forge-cavity-group"></g>
+              <text id="forge-cavity-q" class="forge-cavity-q" x="26" y="60" text-anchor="middle">?</text>
+              <g id="forge-spine-group" class="forge-spine-group"></g>
+              <g id="forge-radical-group" class="forge-radical-group"></g>
+            </svg>
+          </div>
+
+          <!-- Clean Choice Pills: ONE bold kanji + English cue (never duplicated!) -->
+          <div class="radical-vessels" id="radical-vessels" role="group" aria-label="Choose radical"></div>
+        </div>
+
+        <!-- STEP 2: PLAIN PRINT RECALL (Zero color lamps, serene monochrome Japanese Mincho + Live Romaji->Kana) -->
+        <div class="forge-panel is-hidden" id="forge-print-panel">
+          <div class="plain-print-card">
+            <div class="plain-print-eyebrow">Step 2 · Plain print</div>
+            <p class="plain-print-sentence" id="print-sentence" lang="ja"></p>
+            <div class="plain-print-meta">
+              <span class="plain-print-word" id="print-target-word" lang="ja">組織</span>
+              <span>·</span>
+              <span id="print-meaning">organization · structure</span>
+            </div>
+
+            <form class="kana-form" id="recall-kana-form" autocomplete="off">
+              <label class="sr-only" for="recall-kana-input">Type reading in romaji or hiragana</label>
+              <input
+                type="text"
+                id="recall-kana-input"
+                class="kana-input"
+                placeholder="Type reading (e.g. soshiki → そしき)"
+                inputmode="text"
+                autocapitalize="off"
+                autocorrect="off"
+                spellcheck="false"
+              >
+              <button type="submit" class="btn-plain-submit" id="btn-kana-submit">Check</button>
+            </form>
+
+            <div class="plain-reading-chips" id="print-reading-chips" role="group" aria-label="Or choose reading in plain print"></div>
+          </div>
+        </div>
+
+        <!-- Unified Live Feedback & Compounding Unlocks Banner -->
+        <div class="forge-feedback" id="forge-feedback" aria-live="polite">
+          <div class="feedback-headline" id="feedback-headline">Choose the radical that completes this word</div>
+          <div class="feedback-sub" id="feedback-sub">Place the meaning component, then read the word in plain print</div>
+        </div>
+
+        <div class="forge-next-bar" id="forge-next-bar">
+          <button type="button" class="btn-dive-world is-hidden" id="btn-to-plain-print">
+            <span>Continue to Plain Print</span>
+            <span class="btn-arrow">→</span>
+          </button>
+          <button type="button" class="btn-primary-ghost is-hidden" id="btn-forge-next">
+            <span>Next Word</span>
+            <span class="btn-arrow">→</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script type="module" src="./engine/sakai-app.mjs"></script>
+</body>
+</html>

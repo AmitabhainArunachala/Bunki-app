@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "canon": {
+    "northStar": "batch-r5",
+    "northStarReference": {
+      "frames": ["1-towers.jpg", "2-unravel.jpg", "3-avenue.jpg"],
+      "approxBlackPoint": 0.03,
+      "description": "Sculptural shibui inhabited-letter atmosphere with true dark blue-hour blacks and vivid crimson/cyan structural light."
+    },
+    "rejectedBaseline": {
+      "id": "r10",
+      "frame": "A1-towers.jpg",
+      "approxBlackPoint": 0.15,
+      "description": "Sedated, lifted-black grey wash with numbed saturation; explicitly rejected by DESIGN-LAW.md."
+    }
+  },
+  "worldMode": {
+    "maxBlackPoint": 0.06,
+    "minAccentSaturationP95": 0.5,
+    "minVividCrimsonShare": 0.0008,
+    "minLuminousCyanShare": 0.0005,
+    "nonBlackLuminanceMin": 0.08,
+    "crimson": {
+      "hueMaxDeg": 24,
+      "hueWrapMinDeg": 340,
+      "minSaturation": 0.65,
+      "minValue": 0.25
+    },
+    "cyan": {
+      "hueMinDeg": 165,
+      "hueMaxDeg": 215,
+      "minSaturation": 0.45,
+      "minValue": 0.25
+    }
+  },
+  "legibility": {
+    "minPrimaryKanjiPx": 28,
+    "minGear2MonolithPx": 64,
+    "minInteractiveKanjiPx": 18,
+    "maxHorizontalOverflowPx": 1
+  },
+  "bannedSubstrings": [
+    "kvg:",
+    "kanjivg-",
+    "example-shard-",
+    "words · /words/",
+    "Source-backed character relationships",
+    "This is not a first-try check",
+    "without receiving credit",
+    "Repeated shapes remain separate",
+    "A clue to on-readings, not a rule",
+    "This preview could not load",
+    "The passage could not load",
+    "GEAR 1",
+    "GEAR 2",
+    "FSRS"
+  ]
+}

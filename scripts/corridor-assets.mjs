@@ -88,6 +88,7 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'kanji-world-encounter.mjs',
   'kanji-world-encounter.css',
   'kanji-world',
+  'sakai',
   'reference-ui.css',
   'drift-layer.css',
   'drift-layer.js',
