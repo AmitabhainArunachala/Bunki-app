@@ -370,87 +370,189 @@ html[data-room='me'] body.v-depth-layered #app .me-book .foundation-door:hover {
 :root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])[data-room='me'] .me-day.is-today { box-shadow: inset 0 0 0 1.5px var(--color-live), 0 0 12px -3px var(--color-live); }
 :root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])[data-room='me'] .me-key-seal { background: transparent; color: var(--color-seal); box-shadow: inset 0 0 0 1px var(--color-seal), 0 0 6px -2px var(--color-seal); }
 
-/* settings: the back pages of the same book */
+/* settings: five labelled sheets of raised paper on the book's ground. Each sheet is a small caps label, then its rows:
+   a setting's name, one line under it, its control at the right. A control too wide to sit beside its name
+   (a three-way choice, Review pace, Backup) goes under it (.is-stack). Rare and technical ones fold under Advanced. */
 html[data-room='settings'] main .me-kicker { margin: 0 0 var(--space-2); }
-html[data-room='settings'] main > .view-title { font: 800 var(--type-display)/1.1 var(--font-headword); }
-html[data-room='settings'] main .foundation-section { padding-top: var(--space-3); }
+html[data-room='settings'] main > .view-title { margin: 0 0 var(--space-5); font: 800 var(--type-hero)/1.08 var(--font-headword); letter-spacing: -0.01em; }
+html[data-room='settings'] body:not(.ui-bi) main > .view-title { letter-spacing: 0.04em; }
+html[data-room='settings'] body main .settings-sheet { margin: 0 0 var(--space-5); padding: 0; }
+html[data-room='settings'] body main .settings-sheet-label {
+  margin: 0 0 var(--space-2) var(--space-1); padding: 0; box-shadow: none; background: transparent;
+  font: 600 var(--type-caption)/1.2 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--color-muted);
+}
+html[data-room='settings'] body main section > h2.settings-sheet-label::before { content: none; }
+html[data-room='settings'] body:not(.ui-bi) main .settings-sheet-label { text-transform: none; letter-spacing: 0.1em; }
+html[data-room='settings'] body main .settings-sheet-body {
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--tone-raised);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+html[data-room='settings'] main .settings-sheet-body > * + * { border-top: var(--stroke-hairline) solid var(--color-line); }
 
+html[data-room='settings'] main :is(.settings-row, .settings-study-device) {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3);
+  min-height: 60px; margin: 0; padding: var(--space-3) 0;
+}
+html[data-room='settings'] main .settings-row.is-stack > :not(.settings-row-text) { flex: 1 0 100%; }
+html[data-room='settings'] main .settings-row-text, html[data-room='settings'] main .settings-door-text { display: grid; gap: 2px; flex: 1 1 10em; min-width: 0; }
+html[data-room='settings'] main .settings-door-text { flex-basis: 6em; }
+html[data-room='settings'] main .settings-row-name { margin: 0; font: 500 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink); }
+html[data-room='settings'] body:not(.ui-bi) main .settings-row-name { font: 800 var(--type-control)/1.3 var(--font-headword); letter-spacing: 0.06em; }
+html[data-room='settings'] main .settings-row-note { margin: 0; font: 400 var(--type-caption)/1.45 var(--font-ui); color: var(--color-ink-2); overflow-wrap: anywhere; }
+html[data-room='settings'] main .settings-row-text > .record-kept { margin: 0; font: 400 var(--type-caption)/1.45 var(--font-ui); color: var(--color-ink-2); }
+html[data-room='settings'] main .settings-row-text > .record-kept[hidden] { display: none; }
+
+/* the choices: one hairline-edged segmented control; the chosen one is inked */
 html[data-room='settings'] main :is(.settings-language, .settings-layout-choice) {
-  display: inline-flex; padding: 2px; border: 0; border-radius: var(--radius-control); background: transparent;
+  display: inline-flex; flex-wrap: nowrap; padding: 2px; border: 0; border-radius: var(--radius-control); background: transparent;
   box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-edge-strong);
 }
-html[data-room='settings'] main :is(.settings-language, .settings-layout-choice) button {
-  min-width: 72px;
+html[data-room='settings'] main :is(.settings-language, .settings-layout-choice) button { min-width: 64px; min-height: 44px; }
+html[data-room='settings'] main .settings-row.is-stack :is(.settings-layout-choice, .srs-pace-choice) { display: flex; }
+html[data-room='settings'] main .settings-row.is-stack :is(.settings-layout-choice, .srs-pace-choice) button { flex: 1 1 0; min-width: 0; }
+html[data-room='settings'] main .settings-pace-slot { display: block; }
+
+/* a door with its value (Look, Tutor): the name and its line at the left, what it is now, a chevron */
+html[data-room='settings'] body.v-depth-layered:not(#\#):not(#\#) #app main .settings-door {
+  display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 60px; margin: 0; padding: var(--space-3) 0;
+  background: transparent; border: 0 solid var(--color-line); border-radius: 0; box-shadow: none;
+  font: 500 var(--type-control)/1.3 var(--font-ui); text-align: start;
 }
-/* LEAN (2026-11-22) · one line per setting, the Me page's own ruled row: the name at the left, its control at the right */
-html[data-room='settings'] main :is(.settings-row, .settings-writing-row, .settings-study-device) {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3);
-  min-height: 52px; margin: 0; padding: 6px 0; border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line);
-}
-html[data-room='settings'] main :is(.settings-row-name, .settings-writing-name) { margin: 0; font: 500 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink); }
-html[data-room='settings'] body:not(.ui-bi) main :is(.settings-row-name, .settings-writing-name) { font: 800 var(--type-control)/1.3 var(--font-headword); letter-spacing: 0.06em; }
-html[data-room='settings'] main .settings-writing-choice { flex-wrap: wrap; }
-html[data-room='settings'] main :is(.settings-row-end, .settings-row-value) { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); color: var(--color-ink-2); }
-html[data-room='settings'] main .settings-voice-server { margin: 0; }
-html[data-room='settings'] main .settings-voice-more { padding: var(--space-2) 0 var(--space-3); border-bottom: var(--stroke-hairline) solid var(--color-line); }
+html[data-room='settings'] body.v-depth-layered:not(#\#):not(#\#) #app main .settings-sheet-body > * + .settings-door { border-top-width: var(--stroke-hairline); }
+html[data-room='settings'] body.v-depth-layered:not(#\#):not(#\#) #app main .settings-door:hover { background: var(--color-fill); }
+html[data-room='settings'] main .settings-door .settings-world-value { flex: none; max-width: 55%; font: 400 var(--type-chrome)/1.3 var(--font-ui); color: var(--color-ink-2); text-align: end; }
+html[data-room='settings'] main .settings-door .settings-world-value:empty { display: none; }
+
 html[data-room='settings'] main .settings-study-device { justify-content: flex-start; }
 html[data-room='settings'] main .settings-study-device > .settings-writing-name { flex: 1 1 auto; }
 html[data-room='settings'] main .settings-study-device > :is(.teacher-note, .btn-tertiary, .chip) { margin: 0; }
 /* Nihongo Study is a row only while this device is connected: a connect link from Nihongo Study is the one way in */
 html[data-room='settings'] main .settings-study-device:is([data-state='loading'], [data-state='unpaired'], [data-state='unavailable']):not(:has(#study-pair-note)) { display: none; }
-html[data-room='settings'] main :is(.settings-pace .srs-prefs, .settings-backup .record-kept, .settings-backup .port-row, .settings-release-line) { margin: 0; }
-/* Review pace: the presets as one segmented control, like 筆's, and under the row one line on what the pressed one means */
-html[data-room='settings'] main .srs-pace-choice { flex-wrap: wrap; }
-html[data-room='settings'] main .settings-row-note { flex: 1 0 100%; margin: 0 0 4px; font: 400 var(--type-caption)/1.45 var(--font-ui); color: var(--color-ink-2); }
-/* Backup: the line and its two buttons, no rule over the buttons (the tray's foot draws one); a note shows under them */
-html[data-room='settings'] main .settings-backup .port-row { padding-top: 0; border-top: 0; }
-html[data-room='settings'] main .settings-backup > :is(.airead-note, .teacher-unavailable-drafts) { flex: 1 0 100%; }
-html[data-room='settings'] main .settings-backup > :is(.airead-note, .teacher-unavailable-drafts):empty { display: none; }
-html[data-room='settings'] main .settings-rows .foundation-doors { display: grid; gap: 0; margin: 0; border: 0; }
-html[data-room='settings'] body.v-depth-layered #app main .settings-rows .foundation-door {
-  min-height: 52px; padding: 0 2px; margin: 0;
-  background: transparent; border: 0; border-radius: 0; box-shadow: none;
-  border-bottom: var(--stroke-hairline) solid var(--color-line);
-  font: 500 var(--type-control)/1.3 var(--font-ui);
-}
-html[data-room='settings'] body:not(.ui-bi) #app main .settings-rows .foundation-door { font: 800 var(--type-control)/1.3 var(--font-headword); letter-spacing: 0.06em; }
-html[data-room='settings'] body.v-depth-layered #app main .settings-rows .foundation-door:hover { background: var(--color-fill); }
-/* a door with its value (Look, Tutor): the name at the left, what it is now at the right, the door's mark after it */
-html[data-room='settings'] main .settings-rows .settings-world-text { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: var(--space-3); }
-html[data-room='settings'] main > .foundation-doors { margin-top: var(--space-4); gap: 0; border-top: var(--stroke-hairline) solid var(--color-edge-strong); }
-html[data-room='settings'] body.v-depth-layered #app main > .foundation-doors .foundation-door {
-  min-height: 54px; padding: 0 2px; margin: 0;
-  background: transparent; border: 0; border-radius: 0; box-shadow: none;
-  border-bottom: var(--stroke-hairline) solid var(--color-line);
-  font: 500 var(--type-body)/1.3 var(--font-ui);
-}
-html[data-room='settings'] body:not(.ui-bi) #app main > .foundation-doors .foundation-door { font: 800 var(--type-body)/1.3 var(--font-headword); letter-spacing: 0.06em; }
-html[data-room='settings'] body.v-depth-layered #app main > .foundation-doors .foundation-door:hover { background: var(--color-fill); }
 
-/* progress (kagami, review statistics): the same book's ink — mono figures on ruled cells, the
-   reviews done in earned gold, the reviews ahead in 藍 outline */
-html[data-room='progress'] main :is(.stats-n, .kagami-count) { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
-html[data-room='progress'] main .stats-standing { gap: 0; border-top: var(--stroke-hairline) solid var(--color-edge-strong); }
-html[data-room='progress'] main .stats-cell {
-  padding: 12px 4px 10px; border: 0; border-radius: 0;
-  border-bottom: var(--stroke-hairline) solid var(--color-line);
+/* Voice: the voice layer's own row, set like the others; its pairing form stands behind Connect or Details */
+html[data-room='settings'] main .settings-voice-server { margin: 0; }
+html[data-room='settings'] main .settings-row-end { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2) var(--space-3); color: var(--color-ink-2); }
+html[data-room='settings'] main .settings-row-value { font: 400 var(--type-chrome)/1.3 var(--font-ui); color: var(--color-ink-2); }
+html[data-room='settings'] main .settings-voice-row .settings-row-text { flex-basis: 8em; }
+html[data-room='settings'] main .settings-voice-more { padding: 0 0 var(--space-3); }
+html[data-room='settings'] main .settings-voice-more[hidden] { display: none; }
+
+/* Backup: the line under its name; Export and Import are two quiet text actions, not a pair of buttons */
+html[data-room='settings'] main .settings-backup .port-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); margin: 0; padding: 0; border: 0; }
+html[data-room='settings'] body:not(#\#):not(#\#):not(#\#) main :is(.settings-backup .port-row, .settings-voice-row) .chip {
+  min-height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-accent); text-decoration: none;
 }
-html[data-room='progress'] main .stats-cell:not(:nth-child(3n + 1)) { border-left: var(--stroke-hairline) solid var(--color-line); }
-html[data-room='progress'] main .stats-n { font: 700 var(--type-section)/1.1 var(--font-data); color: var(--color-ink); }
-html[data-room='progress'] main .s-learn .stats-n { color: var(--color-seal); }
-html[data-room='progress'] main .s-mature .stats-n { color: var(--color-gold); }
-html[data-room='progress'] main .stats-l { margin-top: 2px; font-size: var(--type-caption); letter-spacing: 0.04em; color: var(--color-muted); }
+html[data-room='settings'] body:not(#\#):not(#\#):not(#\#) main :is(.settings-backup .port-row, .settings-voice-row) .chip:disabled { color: var(--color-muted); }
+html[data-room='settings'] main .settings-backup .port-row > .airead-note { flex: 1 0 100%; margin: 0 0 var(--space-2); }
+html[data-room='settings'] main .settings-backup .port-row > .airead-note:empty { display: none; }
+html[data-room='settings'] main .settings-row.settings-backup { padding-bottom: 0; }
+html[data-room='settings'] main .record-sync { padding: var(--space-3) 0; }
+
+/* Advanced: a folded row at the foot of its sheet */
+html[data-room='settings'] main .settings-advanced > summary {
+  display: flex; align-items: center; justify-content: space-between; min-height: 52px; list-style: none; cursor: pointer;
+  font: 500 var(--type-chrome)/1.3 var(--font-ui); color: var(--color-ink-2);
+}
+html[data-room='settings'] main .settings-advanced > summary::-webkit-details-marker { display: none; }
+html[data-room='settings'] main .settings-advanced > summary::after {
+  content: ''; width: 7px; height: 7px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(45deg); opacity: 0.55;
+}
+html[data-room='settings'] main .settings-advanced[open] > summary::after { transform: rotate(-135deg); }
+html[data-room='settings'] main .settings-advanced > :not(summary) { padding-bottom: var(--space-3); }
+html[data-room='settings'] main .settings-advanced .foundation-section { padding: 0; }
+html[data-room='settings'] main .settings-advanced .eyebrow { margin: 0 0 var(--space-2); box-shadow: none; }
+
+/* About: the release line is a quiet note and the link a text action */
+html[data-room='settings'] main .settings-release-notes { min-height: 44px; display: inline-flex; align-items: center; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-accent); text-decoration: none; }
+html[data-room='settings'] main .settings-builder { padding: var(--space-3) 0; }
+
+/* progress (Progress, Review statistics): one sheet of the book's paper. Small caps labels over hairlines, the figures
+   quiet in the headword serif, the bars drawn as thin gold hairlines; no tiles, no boxes */
+html[data-room='progress'] main .me-kicker { margin: 0 0 var(--space-2); }
+html[data-room='progress'] main > .view-title { margin: 0 0 var(--space-4); font: 800 var(--type-hero)/1.08 var(--font-headword); letter-spacing: -0.01em; text-wrap: balance; }
+html[data-room='progress'] body:not(.ui-bi) main > .view-title { letter-spacing: 0.04em; word-break: keep-all; line-break: strict; }
+html[data-room='progress'] main > .gloss { margin: 0 0 var(--space-4); font: 400 var(--type-chrome)/1.6 var(--font-reading); color: var(--color-ink-2); }
+html[data-room='progress'] body main .stats-sheet {
+  margin: 0 0 var(--space-5); padding: var(--space-4) var(--space-4) var(--space-5);
+  border-radius: var(--radius-card);
+  background: var(--tone-raised);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+html[data-room='progress'] main .stats-sheet > :first-child { margin-top: 0; }
+html[data-room='progress'] body main .stats-sheet .list-head {
+  margin: var(--space-5) 0 var(--space-3); padding: var(--space-4) 0 0; border-top: var(--stroke-hairline) solid var(--color-edge-strong); box-shadow: none; background: transparent;
+  font: 600 var(--type-caption)/1.2 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--color-muted);
+}
+html[data-room='progress'] body main .stats-sheet .list-head::before { content: none; }
+html[data-room='progress'] body:not(.ui-bi) main .stats-sheet .list-head { text-transform: none; letter-spacing: 0.1em; }
+html[data-room='progress'] main .stats-sheet :is(.stats-today, .stats-retention, .stats-empty, .card-kind) {
+  margin: 0; font: 400 var(--type-control)/1.6 var(--font-reading); letter-spacing: 0.01em; text-transform: none; color: var(--color-ink-2);
+}
+html[data-room='progress'] main .stats-sheet :is(.stats-axis) { margin: var(--space-1) 0 0; font: 400 var(--type-caption)/1.4 var(--font-ui); font-variant-numeric: tabular-nums; letter-spacing: 0.05em; color: var(--color-muted); }
+
+/* where your cards stand: a ruled list, the name at the left and its figure at the right */
+html[data-room='progress'] main .stats-standing { display: grid; grid-template-columns: 1fr; gap: 0; border: 0; }
+html[data-room='progress'] main .stats-cell {
+  display: flex; flex-direction: row-reverse; align-items: baseline; justify-content: space-between; gap: var(--space-3);
+  min-height: 52px; padding: var(--space-3) 0; border: 0; border-radius: 0; border-bottom: var(--stroke-hairline) solid var(--color-line);
+}
+html[data-room='progress'] main .stats-cell:last-child { border-bottom: 0; }
+html[data-room='progress'] main .stats-n { font: 800 var(--type-lead)/1.1 var(--font-headword); font-variant-numeric: tabular-nums; color: var(--color-ink); }
+html[data-room='progress'] main .stats-l { margin: 0; font: 500 var(--type-control)/1.3 var(--font-ui); letter-spacing: 0; color: var(--color-ink); }
+html[data-room='progress'] body:not(.ui-bi) main .stats-l { font: 800 var(--type-control)/1.3 var(--font-headword); letter-spacing: 0.06em; }
+
+/* the bars: gold hairlines for reviews done, a 藍 outline for those ahead */
 html[data-room='progress'] main .stats-bars { gap: 3px; border-bottom-color: var(--color-edge-strong); }
 html[data-room='progress'] main .stats-col i { border-radius: var(--radius-seal) var(--radius-seal) 0 0; background: color-mix(in srgb, var(--color-gold) 85%, var(--color-ink)); }
 html[data-room='progress'] main .stats-bars.ahead .stats-col i { background: color-mix(in srgb, var(--color-accent) 12%, transparent); box-shadow: inset 0 0 0 1px var(--color-accent); }
-html[data-room='progress'] main :is(.stats-axis, .stats-today, .stats-retention) { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
-html[data-room='progress'] main .stats-axis { font-size: var(--type-caption); letter-spacing: 0.05em; color: var(--color-muted); }
-html[data-room='progress'] main :is(.stats-today, .stats-retention) { font-size: var(--type-chrome); line-height: 1.6; color: var(--color-ink-2); }
-html[data-room='progress'] main .kagami-cell { border-radius: var(--radius-seal); border-color: var(--color-edge-strong); }
 :root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])[data-room='progress'] main .stats-col i { background: var(--color-gold); box-shadow: 0 0 6px -2px var(--color-gold); }
+
+/* Progress: each level band is a ruled block; its cells are a line of quiet figures, not boxes */
+html[data-room='progress'] main .kagami-levels { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-5); margin: 0 0 var(--space-2); }
+html[data-room='progress'] main .kagami-cell { display: grid; gap: 2px; padding: 0; border: 0; border-radius: 0; background: transparent; }
+html[data-room='progress'] main .kagami-level { font: 600 var(--type-caption)/1.2 var(--font-ui); letter-spacing: 0.12em; color: var(--color-muted); }
+html[data-room='progress'] main :is(.kagami-count) { font: 800 var(--type-lead)/1.1 var(--font-headword); font-variant-numeric: tabular-nums; color: var(--color-ink); }
+html[data-room='progress'] main .kagami-obs { font: 400 var(--type-caption)/1.3 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--color-muted); }
+html[data-room='progress'] main .kagami-cell.thin .kagami-count { color: var(--color-ink-2); }
+html[data-room='progress'] main .stats-sheet :is(.kagami-read, .kagami-prov, .kagami-thin) { margin: var(--space-1) 0 0; font: 400 var(--type-chrome)/1.55 var(--font-reading); color: var(--color-ink-2); }
+html[data-room='progress'] main .stats-sheet .kagami-band + .kagami-band { margin-top: 0; }
+html[data-room='progress'] main .kagami-edge-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); min-height: 48px; padding: var(--space-2) 0; border-bottom: var(--stroke-hairline) solid var(--color-line); }
+html[data-room='progress'] main .kagami-start {
+  display: flex; align-items: center; justify-content: flex-start; width: 100%; min-height: 56px; margin: var(--space-3) 0 0; padding: 0; border: 0; border-top: var(--stroke-hairline) solid var(--color-line); border-radius: 0; background: transparent; box-shadow: none;
+  font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-accent); text-align: start;
+}
 
 
 /* round 4 review (D5): the fields deck's "not begun" is said once, under the group's name */
 html[data-room='me'] .me-hz-group-note { margin: 4px 0 2px; }
 /* Q · a goal not begun says so in a plain sentence, in the house voice: never set in capitals and tracked like a figure */
 html[data-room='me'] body .me-hz-sub.is-sentence { font: 400 var(--type-chrome)/1.5 var(--font-ui); letter-spacing: 0.01em; text-transform: none; color: var(--color-ink-2); }
+
+/* ---- Saved words & lists: the Words room's Saved shelf (opened from Me → Saved words & lists). One primary, Review; each list a
+   row of one sheet of paper with its count quiet at the right (a count of zero is not printed) ---- */
+html body:not(#\#):not(#\#) .saved-shelf { margin: var(--space-5) 0 var(--space-4); }
+html body:not(#\#):not(#\#) .saved-shelf-head { display: flex; align-items: baseline; gap: var(--space-3); margin: 0 0 var(--space-3); }
+html body:not(#\#):not(#\#) .saved-shelf-title { margin: 0; font: 800 var(--type-section)/1.15 var(--font-headword); letter-spacing: 0; text-transform: none; color: var(--color-ink); }
+html body:not(#\#):not(#\#) .saved-shelf-today { font: 500 var(--type-caption)/1 var(--font-ui); letter-spacing: 0.05em; color: var(--color-muted); }
+html body:not(#\#):not(#\#) .saved-shelf-places { display: grid; gap: var(--space-3); }
+html body:not(#\#):not(#\#) .saved-shelf-place {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; min-height: 56px; margin: 0; padding: 0 var(--space-4);
+  border: 0; border-radius: var(--radius-control); background: transparent; box-shadow: none;
+  color: var(--color-ink); font: 500 var(--type-control)/1.3 var(--font-ui); text-align: start; cursor: pointer;
+}
+html body:not(#\#):not(#\#) .saved-shelf-place.is-review { background: var(--color-accent); color: var(--color-surface); font-weight: 600; }
+html body:not(#\#):not(#\#) .saved-shelf-lists { border-radius: var(--radius-card); background: var(--tone-raised); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card); }
+html body:not(#\#):not(#\#) .saved-shelf-lists .saved-shelf-place + .saved-shelf-place { border-top: var(--stroke-hairline) solid var(--color-line); border-radius: 0; }
+html body:not(#\#):not(#\#) .saved-shelf-lists .saved-shelf-place::after {
+  content: ''; flex: none; width: 7px; height: 7px; margin-left: var(--space-1); border-top: 1px solid currentColor; border-right: 1px solid currentColor; transform: rotate(45deg); opacity: 0.55;
+}
+html body:not(#\#):not(#\#) .saved-shelf-lists .saved-shelf-place { justify-content: flex-start; }
+html body:not(#\#):not(#\#) .saved-shelf-lists .saved-shelf-count { margin-left: auto; }
+html body:not(#\#):not(#\#) .saved-shelf-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html body:not(#\#):not(#\#) .saved-shelf-count { font: 500 var(--type-caption)/1 var(--font-ui); font-variant-numeric: tabular-nums; opacity: 0.8; }
+html body:not(#\#):not(#\#) .saved-shelf-count[hidden] { display: none; }
+html body:not(#\#):not(#\#) .saved-shelf-place:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+html body:not(#\#):not(#\#) .saved-shelf-note { margin: var(--space-3) 0 0; font: 400 var(--type-chrome)/1.5 var(--font-ui); color: var(--color-ink-2); }

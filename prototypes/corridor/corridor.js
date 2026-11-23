@@ -10668,13 +10668,18 @@ function renderSavedShelf(main) {
     if (id) button.id = id;
     if (place.kind === 'list') button.dataset.list = place.name;
     const [ja, en] = placeWords(place);
-    button.append(el('span', 'saved-shelf-name', tx(ja, en)), el('span', 'saved-shelf-count', String(count)));
+    const tally = el('span', 'saved-shelf-count', String(count));
+    tally.hidden = !count;
+    button.append(el('span', 'saved-shelf-name', tx(ja, en)), tally);
     button.setAttribute('aria-label', tx(`${ja} · ${count}語`, `${en} · ${count} ${count === 1 ? 'word' : 'words'}`));
     button.addEventListener('click', () => openSavedPlacePage(place, button));
     return button;
   };
   row.append(slip({ kind: 'review' }, S.taken.length, { id: 'saved-shelf-review' }));
-  for (const name of listsByRecency(S.lists, S.saveMemory)) row.append(slip({ kind: 'list', name }, S.lists[name].length));
+  // the lists are rows of one sheet under the one primary, Review
+  const lists = el('div', 'saved-shelf-lists');
+  for (const name of listsByRecency(S.lists, S.saveMemory)) lists.append(slip({ kind: 'list', name }, S.lists[name].length));
+  if (lists.childElementCount) row.append(lists);
   shelf.append(row);
   if (!S.taken.length) shelf.append(el('p', 'saved-shelf-note', tx('語をタップして「保存」を押すと、保存先を選べる。',
     'Tap a word, press Save, and choose where it goes.')));
@@ -32598,7 +32603,7 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
     // a reader or a Settings page drawn before the layer arrived gets its voice now
     if (S.view === 'reader') refreshListenRow();
     const writing = document.getElementById('settings-writing');
-    if (writing && !writing.querySelector('#settings-voice-server')) writing.append(voiceLayer.settingsBlock());
+    if (writing && !writing.querySelector('#settings-voice-server')) (writing.querySelector('.settings-sheet-body') || writing).append(voiceLayer.settingsBlock());
   }).catch((err) => console.warn('voice layer unavailable', err));
 }
 /** A deck card's word's stored reading, from the deck's own file (the player's: the same address, kept in the browser's cache),
@@ -37272,10 +37277,26 @@ function renderSettings(main) {
   const places = placesLayout();
   main.append(el('p', 'eyebrow me-kicker', places ? tx('記録', 'Progress') : tx('私', 'Me')));
   main.append(el('h1', 'view-title', tx(...ROOM_NAMES.rooms.settings)));
-  // LEAN (2026-11-22): one line per setting, in the Me page's own ruled row: its name, then its control
-  const row = (ja, en, ...controls) => {
-    const line = el('div', 'settings-row');
-    line.append(el('span', 'settings-row-name', tx(ja, en)), ...controls);
+  // five labelled sheets (Study · Reading and voice · Look and language · Your data · About), one row per setting:
+  // its name, one line under it, its control at the right; the rare and technical ones fold under Advanced
+  const sheet = (id, ja, en) => {
+    const section = el('section', 'settings-sheet');
+    section.id = id;
+    const body = el('div', 'settings-sheet-body');
+    section.append(el('h2', 'eyebrow settings-sheet-label', tx(ja, en)), body);
+    return { section, body };
+  };
+  const advanced = (ja, en, ...rows) => {
+    const fold = el('details', 'settings-advanced');
+    fold.append(el('summary', 'settings-advanced-label', tx(ja, en)), ...rows);
+    return fold;
+  };
+  const row = (ja, en, noteJa, noteEn, control, { stack = false } = {}) => {
+    const line = el('div', `settings-row${stack ? ' is-stack' : ''}`);
+    const text = el('div', 'settings-row-text');
+    text.append(el('span', 'settings-row-name', tx(ja, en)));
+    if (noteJa) text.append(el('span', 'settings-row-note', tx(noteJa, noteEn)));
+    line.append(text, ...(Array.isArray(control) ? control : [control]).filter(Boolean));
     return line;
   };
   const choices = el('div', 'lang-seg settings-language');
@@ -37288,87 +37309,82 @@ function renderSettings(main) {
       if (S.lang !== id) roomTransition(() => { S.lang = id; render(); });
     }); choices.append(button);
   }
-  const language = el('section', 'foundation-section settings-rows settings-general');
-  language.id = 'settings-general';
-  language.append(row('表示言語', 'Interface language', choices));
-  // a door with its value: the name at the left, what it is now at the right
-  const valued = (door, value) => {
-    const text = el('span', 'settings-world-text');
-    text.append(...door.childNodes, el('span', 'settings-world-value', value));
-    door.append(text);
-    return door;
+  // a door with its value: the name and one line at the left, what it is now at the right, the door's chevron after it
+  const door = (button, noteJa, noteEn, value) => {
+    button.classList.add('settings-door');
+    const text = el('span', 'settings-door-text');
+    text.append(el('span', 'settings-row-name', ''), el('span', 'settings-row-note', tx(noteJa, noteEn)));
+    text.firstChild.append(...button.childNodes);
+    button.append(text, el('span', 'settings-world-value', value));
+    return button;
   };
   // the look, as the gate and the seal name it; the same chooser as the seal
   const world = biLabel('button', 'grammar-link foundation-door', '配色', 'Look');
   world.type = 'button'; world.id = 'settings-world'; attachWorldPicker(world);
-  valued(world, worldName(THEME_UI[themeIx()]));
+  door(world, '紙の色と夜の色', 'Paper, ink and night colours', worldName(THEME_UI[themeIx()]));
   // Nihongo Study: a row while this device is connected (shared-study-boot.mjs hands the panel over; a build that does
   // not load it, like the single file, shows none); a connect link from Nihongo Study is the one way in
   const studyDevice = () => globalThis.bunkiStudyPairing?.settingsBlock?.({ tx, el }) || null;
-  const about = el('section', 'foundation-section settings-about');
-  about.id = 'settings-release';
-  about.append(el('h2', 'eyebrow', tx('このアプリについて', 'About')));
+
+  // 1 · Study
+  const study = sheet('settings-study', '学習', 'Study');
+  const pace = el('div', 'settings-pace-slot');
+  // the layout under test sets the pace with its steppers too, open; here they stay one row
+  renderSrsPrefs(pace, places ? { open: true } : { open: true, presetsOnly: true });
+  const paceNote = pace.querySelector('.srs-pace-means');
+  const paceRow = row('復習のペース', 'Review pace', '', '', places ? pace : pace.querySelector('.srs-pace-choice'), { stack: true });
+  paceRow.classList.add('settings-pace');
+  paceRow.id = 'settings-pace';
+  if (paceNote) paceRow.firstChild.append(paceNote);
+  study.body.append(paceRow, door(foundationDoor('settings-tutor', '先生', 'Tutor', 'ai'), '質問や小テストの相手', 'Questions and quizzes', aiKey() ? tx('接続済み', 'Connected') : tx('未接続', 'Not connected')));
+  if (places) study.body.append(door(foundationDoor('settings-reading', '読み物の好み', 'Reading preferences', 'airead'), '読む教材の選び方', 'What the reader offers you', ''));
+  const device = studyDevice();
+  if (device) study.body.append(device);
+
+  // 2 · Reading and voice (renderWritingChoice owns it; the voice layer mounts its Voice row into it)
+  const reading = renderWritingChoice();
+
+  // 3 · Look and language
+  const look = sheet('settings-general', '見た目と言語', 'Look and language');
+  look.body.append(row('表示言語', 'Interface language', '画面の言葉', 'The language of the app’s own words', choices), world);
+  if (places) look.body.append(renderLayoutChoice());
+
+  // 4 · Your data
+  const data = sheet('settings-record', 'あなたの記録', 'Your data');
+  const backup = row('バックアップ', 'Backup', '', '', [], { stack: true });
+  backup.classList.add('settings-backup');
+  backup.firstChild.append(recordKeepLine());
+  renderPortRow(backup, { importNote: false });
+  data.body.append(backup);
+  if (places) data.body.append(renderRecordSync());
+  const reports = renderReportRelaySettings();
+  if (reports) {
+    const fold = advanced('くわしい設定', 'Advanced', reports);
+    fold.open = !!reportRelayOffer;
+    data.body.append(fold);
+  }
+
+  // 5 · About
+  const about = sheet('settings-release', 'このアプリについて', 'About');
   const version = el('span', '', `Bunki ${APP_RELEASE.version}`);
   version.id = 'settings-release-version';
   version.dataset.version = APP_RELEASE.version;
-  const notes = el('a', 'grammar-link', tx('この版の変更点', 'What’s new'));
+  const notes = el('a', 'grammar-link settings-release-notes', tx('この版の変更点', 'What’s new'));
   notes.id = 'settings-release-notes';
   notes.href = `https://github.com/Amitabhainarunachala/Bunki-app/releases/tag/v${APP_RELEASE.version}`;
   notes.target = '_blank'; notes.rel = 'noopener noreferrer';
-  const release = el('p', 'settings-release-line');
-  release.append(version, ' · ', el('span', '', APP_RELEASE.channel === 'stable' ? tx('通常版', 'Stable release') : tx('試作版', 'Early build')), ' · ', notes);
-  about.append(release);
+  const aboutRow = row('版', 'Version', '', '', notes);
+  const release = el('span', 'settings-row-note settings-release-line');
+  release.append(version, ' · ', el('span', '', APP_RELEASE.channel === 'stable' ? tx('通常版', 'Stable release') : tx('試作版', 'Early build')));
+  aboutRow.firstChild.append(release);
+  about.body.append(aboutRow);
   if (places) {
-    // the layout under test keeps here what the old Today held below its cards: the pace, the
-    // record's sync and backup, and the note to the builder, each with its controls and ids unchanged
-    const doors = el('div', 'foundation-doors');
-    doors.append(world,
-      foundationDoor('settings-reading', '読み物の好み', 'Reading preferences', 'airead'),
-      foundationDoor('settings-tutor', '先生との接続', 'Tutor connection', 'ai'),
-    );
-    const pace = el('section', 'foundation-section settings-pace');
-    pace.id = 'settings-pace';
-    pace.append(el('h2', 'eyebrow', tx('復習のペース — 1日の枚数', 'Review pace — cards a day')));
-    renderSrsPrefs(pace, { open: true });
-    const record = el('section', 'foundation-section settings-record');
-    record.id = 'settings-record';
-    record.append(el('h2', 'eyebrow', tx('バックアップ', 'Backup')));
-    // K · one plain line: is this device keeping the record, and how full is it
-    record.append(recordKeepLine());
-    record.append(renderRecordSync());
-    renderPortRow(record);
-    const builder = el('section', 'foundation-section settings-builder');
+    // the layout under test keeps here the note to the builder, its field and ids unchanged
+    const builder = el('div', 'settings-builder');
     renderNoteDoor(builder);
-    main.append(...[language, renderLayoutChoice(), renderWritingChoice(), studyDevice(), doors, pace, record, renderReportRelaySettings(), builder, about].filter(Boolean));
-    return;
+    about.body.append(builder);
   }
-  const lookDoor = el('div', 'foundation-doors');
-  lookDoor.append(world);
-  language.append(lookDoor);
-  // Study: the pace's presets drawn here (the hand-set numbers stay in Today → Decks), Nihongo Study while connected,
-  // and the tutor's door with its state
-  const study = el('section', 'foundation-section settings-rows settings-study');
-  study.id = 'settings-study';
-  study.append(el('h2', 'eyebrow', tx('学習', 'Study')));
-  const pace = row('復習のペース', 'Review pace');
-  pace.classList.add('settings-pace');
-  pace.id = 'settings-pace';
-  renderSrsPrefs(pace, { open: true, presetsOnly: true });
-  study.append(pace);
-  const device = studyDevice();
-  if (device) study.append(device);
-  const tutorDoor = el('div', 'foundation-doors');
-  tutorDoor.append(valued(foundationDoor('settings-tutor', '先生', 'Tutor', 'ai'), aiKey() ? tx('接続済み', 'Connected') : tx('未接続', 'Not connected')));
-  study.append(tutorDoor);
-  // Backup: one line (is this device keeping the record, and how full is it) with Export and Import beside it
-  const record = el('section', 'foundation-section settings-rows settings-record');
-  record.id = 'settings-record';
-  record.append(el('h2', 'eyebrow', tx('バックアップ', 'Backup')));
-  const backup = el('div', 'settings-row settings-backup');
-  backup.append(recordKeepLine());
-  renderPortRow(backup, { importNote: false });
-  record.append(backup);
-  main.append(...[language, renderWritingChoice(), study, record, renderReportRelaySettings(), about].filter(Boolean));
+  main.append(...[study.section, reading, look.section, data.section, about.section]);
 }
 function renderWordsDoors(main) {
   // SAVE · what he saved, first under the search field (renderSavedShelf)

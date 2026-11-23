@@ -1160,14 +1160,16 @@ export function installVoiceLayer(host) {
   function settingsBlock() {
     const block = el('div', 'settings-voice-server');
     block.id = 'settings-voice-server';
-    const name = el('p', 'settings-writing-name', tx(...VOICE_SETTINGS.heading));
+    const name = el('span', 'settings-row-name settings-writing-name', tx(...VOICE_SETTINGS.heading));
     const short = el('span', 'settings-row-value'); short.id = 'voice-state';
     const connect = el('button', 'chip', tx(...VOICE_SETTINGS.connect)); connect.type = 'button'; connect.id = 'voice-connect';
     const details = el('button', 'grammar-link', tx(...VOICE_SETTINGS.details)); details.type = 'button'; details.id = 'voice-details';
     const head = el('div', 'settings-row settings-voice-row');
     const end = el('span', 'settings-row-end');
     end.append(short, connect, details);
-    head.append(name, end);
+    const text = el('div', 'settings-row-text');
+    text.append(name, el('span', 'settings-row-note', tx('音声サーバーの自然な声', 'A natural voice from a paired voice server')));
+    head.append(text, end);
     const more = el('div', 'settings-voice-more'); more.id = 'voice-more';
     connect.setAttribute('aria-controls', more.id); details.setAttribute('aria-controls', more.id);
     const state = el('p', 'teacher-note'); state.id = 'voice-status'; state.setAttribute('role', 'status');

@@ -549,15 +549,17 @@ function srsDecks() {
 }
 
 function renderSrsStats(main) {
-  srsRoomBack(main);
-  main.append(withEn(el('p', 'eyebrow', '統計'), 'statistics', 'en-inline'));
+  // the page is one sheet of paper, like the Me book: small caps labels, hairlines, quiet figures in the headword serif
+  main.append(el('p', 'eyebrow me-kicker', tx('私', 'Me')));
   main.append(el('h1', 'view-title', tx(...ROOM_NAMES.rooms['srs-stats'])));
+  const sheet = el('div', 'stats-sheet');
+  main.append(sheet);
   const DAY = 86400000;
   const now = new Date();
   const today = S.stats[dayKey(now)] || {};
   const todayN = today.n || 0;
   const todayAgain = today.again || 0;
-  main.append(el('p', 'stats-today', todayN
+  sheet.append(el('p', 'stats-today', todayN
     ? tx(`今日 ${todayN} 枚 · もう一度 ${todayAgain} · 正答 ${Math.round(((todayN - todayAgain) / todayN) * 100)}%`,
       `Today: ${todayN} card${todayN === 1 ? '' : 's'} studied · Again ${todayAgain} · ${Math.round(((todayN - todayAgain) / todayN) * 100)}% correct`)
     : tx('今日はまだ復習していない。', 'No reviews yet today.')));
@@ -573,14 +575,20 @@ function renderSrsStats(main) {
   }
   const standing = el('div', 'stats-standing');
   for (const [kind, ja, en] of [['new', '新規', 'New'], ['learn', '学習中', 'Learning'], ['young', '若い', 'Young'], ['mature', '定着', 'Mature'], ['rest', '休み中', 'Resting'], ['unstarted', '未着手', 'Not started']]) {
-    if (kind === 'unstarted' && !counts.unstarted) continue;
+    if (!counts[kind]) continue;
     const cell = el('div', `stats-cell s-${kind}`);
     cell.append(el('span', 'stats-n', String(counts[kind])), el('span', 'stats-l', tx(ja, en)));
     standing.append(cell);
   }
-  main.append(withEn(el('p', 'eyebrow list-head', '札の状態'), 'where your cards stand', 'en-inline'), standing);
-  const bars = (title, en, values, labels, cls) => {
-    main.append(withEn(el('p', 'eyebrow list-head', title), en, 'en-inline'));
+  sheet.append(withEn(el('p', 'eyebrow list-head', '札の状態'), 'where your cards stand', 'en-inline'));
+  sheet.append(standing.childElementCount ? standing
+    : el('p', 'stats-empty', tx('札を保存すると、ここに状態が並ぶ。', 'Save words as you read and where each card stands will appear here.')));
+  const bars = (title, en, values, labels, cls, empty) => {
+    sheet.append(withEn(el('p', 'eyebrow list-head', title), en, 'en-inline'));
+    if (!values.some(Boolean)) {
+      sheet.append(el('p', 'stats-empty', empty));
+      return;
+    }
     const chart = el('div', `stats-bars ${cls}`);
     const max = Math.max(1, ...values);
     chart.setAttribute('role', 'img');
@@ -594,8 +602,8 @@ function renderSrsStats(main) {
       col.append(bar);
       chart.append(col);
     });
-    main.append(chart);
-    main.append(el('p', 'fine stats-axis', `${labels[0]} … ${labels[labels.length - 1]} · ${tx('最大', 'max')} ${max}`));
+    sheet.append(chart);
+    sheet.append(el('p', 'fine stats-axis', `${labels[0]} … ${labels[labels.length - 1]} · ${tx('最大', 'max')} ${max}`));
   };
   // calendar days, never fixed 24-hour blocks: where the clocks change a day is 23 or 25 hours,
   // and stepping by 24 h skipped a day (or showed one twice); a DST-free zone is unchanged
@@ -606,7 +614,7 @@ function renderSrsStats(main) {
     pastDays.push(S.stats[dayKey(d)]?.n || 0);
     pastLabels.push(`${d.getMonth() + 1}/${d.getDate()}`);
   }
-  bars('この30日', 'reviews, last 30 days', pastDays, pastLabels, 'past');
+  bars('この30日', 'reviews, last 30 days', pastDays, pastLabels, 'past', tx('この30日、復習はまだない。', 'No reviews in the last 30 days.'));
   const ahead = new Array(14).fill(0);
   const aheadLabels = [];
   const base = startOfDay(now);
@@ -623,7 +631,7 @@ function renderSrsStats(main) {
     const i = Math.max(0, Math.round((startOfDay(new Date(rec.due)) - base) / DAY));
     if (i < 14) ahead[i] += 1;
   }
-  bars('これから14日', 'due, next 14 days', ahead, aheadLabels, 'ahead');
+  bars('これから14日', 'due, next 14 days', ahead, aheadLabels, 'ahead', tx('これから14日に期日の札はない。', 'Nothing is due in the next 14 days.'));
   const revoked = new Set();
   for (const row of S.revlog || []) if (row[2] === 0 && Number.isInteger(row[3])) revoked.add(row[3]);
   let reviewed = 0;
@@ -634,8 +642,8 @@ function renderSrsStats(main) {
     reviewed += 1;
     if (row[2] > 1) remembered += 1;
   });
-  main.append(withEn(el('p', 'eyebrow list-head', '定着率'), 'retention', 'en-inline'));
-  main.append(el('p', 'stats-retention', reviewed
+  sheet.append(withEn(el('p', 'eyebrow list-head', '定着率'), 'retention', 'en-inline'));
+  sheet.append(el('p', 'stats-retention', reviewed
     ? tx(`この30日、復習 ${reviewed} 回のうち ${Math.round((remembered / reviewed) * 100)}% を思い出した。`,
       `In the last 30 days you remembered ${Math.round((remembered / reviewed) * 100)}% of ${reviewed} review${reviewed === 1 ? '' : 's'}.`)
     : tx('まだ復習（学習済みの札）の記録がない。', 'No reviews of learned cards yet.')));

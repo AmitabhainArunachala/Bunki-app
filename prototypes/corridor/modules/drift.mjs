@@ -742,18 +742,20 @@ function kagamiEdge(band) {
 
 function renderKagami(main) {
   const model = learnerModel();
-  main.append(withEn(el('p', 'eyebrow', '鏡'), 'the mirror', 'en-inline'));
+  main.append(el('p', 'eyebrow me-kicker', tx('私', 'Me')));
   main.append(el('h1', 'view-title', tx(...ROOM_NAMES.rooms.kagami)));
   main.append(
     el(
       'p',
       'gloss',
       tx(
-        'ここに出るのは、これまでの記録そのもの。級を言い当てるのではなく、どの級の問題をどれだけ通したかを並べる — 合否は、ここでは分からない。',
-        'What follows is the record itself. It does not name your level; it lays out how much of each level’s material you have actually cleared — and whether you would pass is not knowable from here.',
+        'どの級の問題をどれだけ通したか。合否は、ここでは分からない。',
+        'How much of each level’s material you have cleared. Whether you would pass is not knowable from here.',
       ),
     ),
   );
+  const sheet = el('div', 'stats-sheet kagami-sheet');
+  main.append(sheet);
   // Bands need judged answers; confusions, the frontier and the leeches do
   // not. Treating an empty band set as an empty ledger hid pairs the sensei
   // had actually recorded (review round 10) — only a record with nothing at
@@ -761,19 +763,23 @@ function renderKagami(main) {
   const anything =
     model.totals.rows || model.unverifiedPractice.rows || model.edges.length || model.frontier.length || model.leeches.length;
   if (!anything) {
-    main.append(
+    sheet.append(
       el(
         'p',
-        'card-kind',
+        'card-kind stats-empty',
         tx(
           'まだ何も映っていない。読んで、練習すると、ここに映る。',
           'Nothing here yet. Read and practise, and what you learn shows up here.',
         ),
       ),
     );
+    const start = el('button', 'grammar-link kagami-start', tx('学ぶ部屋を開く', 'Start in Learn'));
+    start.type = 'button';
+    start.addEventListener('click', () => { S.view = 'dojo'; render(); window.scrollTo(0, 0); });
+    sheet.append(start);
     return;
   }
-  main.append(
+  sheet.append(
     el(
       'p',
       'card-kind',
@@ -794,7 +800,7 @@ function renderKagami(main) {
       `過去の練習解答 ${model.unverifiedPractice.rows} 件を記録に残している。問題の版と解答の条件が分からないので、能力の測定には使っていない。`,
       `${model.unverifiedPractice.rows} earlier practice answers remain in your record. Their question versions and answer conditions are unknown, so they are not used to measure ability.`,
     ));
-    practice.id = 'kagami-unverified-practice'; main.append(practice);
+    practice.id = 'kagami-unverified-practice'; sheet.append(practice);
   }
 
   for (const [id, band] of Object.entries(model.totals.rows ? model.bands : {})) {
@@ -806,7 +812,7 @@ function renderKagami(main) {
     block.append(head);
     if (!band.evidence) {
       block.append(el('p', 'kagami-thin', tx('まだない。', 'nothing yet')));
-      main.append(block);
+      sheet.append(block);
       continue;
     }
     const cells = el('div', 'kagami-levels');
@@ -870,7 +876,7 @@ function renderKagami(main) {
       );
     }
     block.append(tag);
-    main.append(block);
+    sheet.append(block);
   }
 
   // what a key is CALLED on the page. Every deck type's id is already the
@@ -885,7 +891,7 @@ function renderKagami(main) {
   };
   const glyph = (name) => name.replace(/^[〜~]/u, '').slice(0, 2);
   if (model.edges.length) {
-    main.append(withEn(el('p', 'eyebrow list-head', '迷い'), 'pairs that trade places', 'en-inline'));
+    sheet.append(withEn(el('p', 'eyebrow list-head', '迷い'), 'pairs that trade places', 'en-inline'));
     const list = el('div', 'kagami-edges');
     for (const edge of model.edges) {
       const row = el('div', 'kagami-edge-row');
@@ -894,12 +900,12 @@ function renderKagami(main) {
       row.append(el('span', 'kagami-count', `${edge.n}`));
       list.append(row);
     }
-    main.append(list);
+    sheet.append(list);
   }
 
   if (model.frontier.length) {
-    main.append(withEn(el('p', 'eyebrow list-head', '際'), 'the edge you are working', 'en-inline'));
-    main.append(
+    sheet.append(withEn(el('p', 'eyebrow list-head', '際'), 'the edge you are working', 'en-inline'));
+    sheet.append(
       el(
         'p',
         'kagami-thin',
@@ -924,11 +930,11 @@ function renderKagami(main) {
       row.addEventListener('click', () => go(door));
       list.append(row);
     }
-    main.append(list);
+    sheet.append(list);
   }
 
   if (model.leeches.length) {
-    main.append(withEn(el('p', 'eyebrow list-head', '手こずり'), 'the ones that keep slipping', 'en-inline'));
+    sheet.append(withEn(el('p', 'eyebrow list-head', '手こずり'), 'the ones that keep slipping', 'en-inline'));
     const list = el('div', 'kagami-frontier');
     for (const key of model.leeches.slice(0, 12)) {
       const cut = key.indexOf(':');
@@ -946,7 +952,7 @@ function renderKagami(main) {
       row.addEventListener('click', () => go(door));
       list.append(row);
     }
-    main.append(list);
+    sheet.append(list);
   }
 }
 
