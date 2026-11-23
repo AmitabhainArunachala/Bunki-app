@@ -711,8 +711,8 @@ function renderKagami(main) {
       'p',
       'gloss',
       tx(
-        'どの級の問題をどれだけ通したか。合否は、ここでは分からない。',
-        'How much of each level’s material you have cleared. Whether you would pass is not knowable from here.',
+        'ここに出るのは、これまでの記録そのもの。級を言い当てるのではなく、どの級の問題をどれだけ通したかを並べる — 合否は、ここでは分からない。',
+        'What follows is the record itself. It does not name your level; it lays out how much of each level’s material you have actually cleared — and whether you would pass is not knowable from here.',
       ),
     ),
   );

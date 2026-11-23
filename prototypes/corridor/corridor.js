@@ -4751,9 +4751,11 @@ function renderArchive(main) {
     years.get(y).push(a);
   }
   const span = `${[...years.keys()].sort()[0]}–${[...years.keys()].sort().at(-1)}`;
-  // the licence line rides the Sources fold of the shelf, not this page
+  // the source and its licence stand on the page that lists the articles, as before the night (which had moved them
+  // to the shelf's Sources fold): CC BY asks for the credit where the work is
   shelfPageHead(page, ROOM_NAMES.rooms.archive[0], ROOM_NAMES.rooms.archive[1],
-    `ニュース ${D.archive.length} 本 · ${span} · 新しい順`, `${D.archive.length} news articles · ${span} · newest first`);
+    `ウィキニュース ${D.archive.length} 本 · ${span} · CC BY 2.5 · 凍結アーカイブ`,
+    `${D.archive.length} real news articles · ${span} · CC BY 2.5 · the frozen ja.wikinews archive`);
   S.archiveYears ||= new Set();
   const sec = el('section', 'shelf-sec');
   const sheet = el('div', 'shelf-sheet');
@@ -18012,6 +18014,7 @@ function renderKanjiCourseMenu(main) {
     '意味を選ぶ練習と、ことば全体の読みを答える練習。順番は目安です。どこからでも始められます。',
     'Practise meaning choices and recall whole-word readings separately. The order is guidance; start anywhere.',
   )));
+  section.append(el('p', 'fine', tx('試作コース。学習効果・日本語編集の検証は未完了です。', 'Pilot course. Learning effectiveness and Japanese editorial review are still pending.')));
   if (S.kanjiCourse?.stage === 'menu') {
     const other = biLabel('button', 'chip', S.lessonRun ? '前のレッスンを再開' : 'ほかのレッスン',
       S.lessonRun ? 'Resume the previous lesson' : 'Other lessons');
@@ -18043,7 +18046,9 @@ function renderKanjiCourseMenu(main) {
     section.append(row);
   }
   // M4 R-01 in Lessons: the chooser for the unit's two facet rooms, and one row per unfinished quest. Trial doors (trialDoors)
-  if (trialDoors() && course.listUnits().some((unit) => unit.id === 'shiki-shoku')) {
+  // (both guarded for harnesses that lift only this function)
+  const trial = typeof trialDoors !== 'function' || trialDoors();
+  if (trial && typeof M4_COPY !== 'undefined' && course.listUnits().some((unit) => unit.id === 'shiki-shoku')) {
     const rooms = biLabel('button', 'chip', ...M4_COPY['R-01']);
     rooms.type = 'button'; rooms.id = 'kanji-room-lessons';
     rooms.addEventListener('click', () => {
@@ -18055,8 +18060,8 @@ function renderKanjiCourseMenu(main) {
       document.getElementById('kanji-course-title')?.focus();
     });
     section.append(rooms);
-    kanjiQuestLessonRows(section);
   }
+  if (trial && typeof kanjiQuestLessonRows === 'function') kanjiQuestLessonRows(section);
   main.append(section);
 }
 function renderKanjiCourse(main) {
@@ -21226,8 +21231,8 @@ function buildTeacherChatLog(context = null) {
         teacherSourceProcessingUnavailable(context) ? tx('読みながら浮かんだ質問を、この文章と一緒に残せる。',
           'Keep a question with this text as you read.') : context ? tx('この文で気になることを聞いてみよう。語の意味、文法、自分の文への使い方など。',
           'Ask about this sentence: a word, its grammar, or how to use it in your own writing.') : tx(
-          'ことば・文法・勉強のこと、何でも聞いてみよう。',
-          'Ask about a word, a grammar point, or how to study.',
+          'ことば・文法・勉強のことなら何でも。日本語でも英語でも。',
+          'Ask anything about words, grammar, or how to study — in Japanese or English.',
         ),
       ),
     );
@@ -29741,13 +29746,16 @@ function renderDojoDecks(main, n = '02') {
       const n = el('span', 'dojo-deck-n');
       const dueN = count('dojo-deck-due' + (sum.due ? ' is-due' : ''), sum.due, '復習', 'due');
       const newN = count('dojo-deck-new', sum.fresh, '新', 'new');
-      // a count shows only for a deck this learner has begun, and only when something is due
-      dueN.hidden = !(sum.due && deckBegun(id));
-      newN.hidden = true;
+      // the counts and the hairline are this learner's own numbers, so they show on a deck this learner has begun:
+      // what is due, what is new today, and how far into the deck they are. A deck not begun shows none (nine rows of
+      // "15 new" told a new learner nothing).
+      const mine = deckBegun(id);
+      dueN.hidden = !(sum.due && mine);
+      newN.hidden = !(sum.fresh && mine);
       n.append(dueN, newN);
       b.append(n);
       if (!sum.due && !sum.fresh) b.classList.add('is-quiet');
-      if (sum.words) {
+      if (sum.words && mine) {
         const begun = Math.min(sum.words, deckWordsBegun(id));
         const bar = el('span', 'dojo-deck-bar');
         bar.setAttribute('aria-hidden', 'true');

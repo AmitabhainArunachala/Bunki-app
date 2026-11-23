@@ -725,7 +725,12 @@ function renderLearnStage(main, doors) {
   // between decks with the same number due, the deck of the test the learner is working toward (Me) comes first
   const goalLevel = meGoal()?.level;
   const goalDeck = LEARN_STAGE_DECKS.find(([, , level]) => level === goalLevel)?.[0] || '';
-  const best = loaded.slice().sort((a, b) => b[2].due - a[2].due || (b[0] === goalDeck) - (a[0] === goalDeck) || b[2].fresh - a[2].fresh)[0];
+  // what leads when several decks could: the most due; then the deck of the learner's own goal; then a deck this
+  // learner has begun and has new cards left in today (two cards into N2, the next sitting is the rest of N2, not an
+  // unbegun deck that happens to hold two more new cards); then the most new
+  const going = (row) => (row[2].fresh > 0 && deckWordsBegun(row[0]) > 0 ? 1 : 0);
+  const best = loaded.slice().sort((a, b) => b[2].due - a[2].due || (b[0] === goalDeck) - (a[0] === goalDeck)
+    || going(b) - going(a) || b[2].fresh - a[2].fresh)[0];
   const sitting = best && (best[2].due || best[2].fresh) ? best : null;
   // A learner working toward a test below the levels the decks reach (N5, N4, N3), with nothing due and no deck begun,
   // is offered the next unit of the kanji course, the app's path from the first characters, instead of N2 cards

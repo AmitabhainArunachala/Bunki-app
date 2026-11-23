@@ -297,6 +297,10 @@
         }
       });
       jlpt.append(grid);
+      jlpt.append(node('p', 'reference-footnote', tx(
+        '辞書についている級の目安です。試験にはここにない語や漢字も出ます。',
+        'These groups follow the level labels in our dictionaries. The exam may include other words and kanji.',
+      )));
       root.append(jlpt);
 
       const kanken = node('section', 'reference-family');

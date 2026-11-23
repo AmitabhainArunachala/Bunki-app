@@ -1820,8 +1820,8 @@ function renderKanjiClassifications(sheet, id, node = {}, { fact = false } = {})
   if (fact) {
     // the radical's glyph is named only when it is not the page's own character (門 is its own radical)
     const named = `${glyph !== id ? `${glyph} ` : ''}${rad?.name || number}`;
-    // the facts line carries the radical's glyph (its name, when the glyph is the page's own character); the full name is the door's label
-    door = el('button', 'kanji-fact', tx(`部首 ${glyph !== id ? glyph : named}`, `Radical ${glyph !== id ? glyph : named}`));
+    // the radical with its name (耳 みみへん): how it is called is part of what a learner comes here for
+    door = el('button', 'kanji-fact', tx(`部首 ${named}`, `Radical ${named}`));
     door.type = 'button';
     door.setAttribute('aria-label', tx(`部首 ${named} の漢字をすべて見る`, `Radical ${named}: see every kanji`));
     door.addEventListener('click', () => open(door));

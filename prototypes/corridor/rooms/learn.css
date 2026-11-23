@@ -348,7 +348,15 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-n b { margin-right: 3px; font: 600 var(--type-label)/1.2 var(--font-data); color: var(--color-ink); font-variant-numeric: tabular-nums; }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-due.is-due b { color: var(--color-seal); }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck.is-quiet .dojo-deck-t { font-weight: 500; color: var(--color-ink-2); }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-bar { display: none; }
+/* a begun deck's hairline: how far into the deck this learner is (as before the night; a deck not begun has none) */
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-bar {
+  position: absolute; left: 0; right: 24px; bottom: 5px; height: 2px;
+  background: var(--color-line-soft); overflow: hidden;
+}
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-bar::before {
+  content: ''; position: absolute; inset: 0;
+  background: var(--color-accent); transform-origin: left center; transform: scaleX(var(--begun, 0));
+}
 
 /* the timed practice chooser, open in place under its row */
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-timed-panel { padding: var(--space-1) 0 var(--space-4); border-top: var(--stroke-hairline) solid var(--color-line); }

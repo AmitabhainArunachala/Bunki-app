@@ -665,7 +665,12 @@ export function createAssessmentView(host) {
     const finished = mine.filter(attempt => attempt.status !== 'in-progress' && attempt.status !== 'abandoned');
     const score = finished.length ? host.selection(finished.at(-1).attemptId)?.score : null;
     const skills = Object.entries(SKILLS).filter(([skill]) => Number(entry.skillCounts?.[skill]) > 0).map(([, labels]) => tx(...labels)).join(' · ');
-    const lineText = [tx(`${entry.questionCount}問`, `${entry.questionCount} questions`), tx(`約${entry.durationMinutes}分`, `${entry.durationMinutes} min`), skills].filter(Boolean).join(' · ');
+    // what kind of sitting this is leads the line, as each card said before the night: timed like the real exam (its
+    // papers), or practice that is not a mock test (machine-checked sets)
+    const papers = entryPapers(entry);
+    const kind = papers.length ? tx('本試験と同じ時間割', 'Timed like the real exam')
+      : entry.review?.status === 'machine-checked' ? tx('練習（模試ではありません）', 'Practice, not a mock test') : '';
+    const lineText = [kind, tx(`${entry.questionCount}問`, `${entry.questionCount} questions`), tx(`約${entry.durationMinutes}分`, `${entry.durationMinutes} min`), skills].filter(Boolean).join(' · ');
     const ready = entry.availability.ready;
     const start = ready ? button('', null, () => { confirmation = { kind: 'start', entry }; refresh(); }, 'exam-row') : node('div', 'exam-row');
     start.append(node('span', 'exam-row-title', titleOf(entry)), node('span', 'exam-row-line', lineText));
