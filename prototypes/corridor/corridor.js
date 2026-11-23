@@ -29687,7 +29687,10 @@ function renderDojoDecks(main, n = '02') {
       }
     }
     b.addEventListener('click', onClick);
-    (OWN_LOOKUP_DECKS.includes(id) && !deckBegun(id) ? fold : list).append(b);
+    const folded = OWN_LOOKUP_DECKS.includes(id) && !deckBegun(id);
+    // the fold stands where its first deck stood, so the list still reads in the order it always had
+    if (folded && !fold.parentNode) list.append(fold);
+    (folded ? fold : list).append(b);
   };
   if (window.__CORRIDOR_STANDALONE__ !== true) {
     row('personal', tx('自分の文章', 'Your own texts'), tx('自分で加えた段落や会話', 'paragraphs and conversations you add'), () => {
@@ -29731,10 +29734,9 @@ function renderDojoDecks(main, n = '02') {
   if (fold.querySelector('.dojo-deck')) {
     const more = el('summary', '');
     const name = el('span', 'dojo-deck-name');
-    name.append(el('span', 'dojo-deck-t', tx('ほかのデッキ', 'More decks')), el('span', 'dojo-deck-sub', tx('調べた語から作ったデッキ', 'Made from words you looked up')));
+    name.append(el('span', 'dojo-deck-t', tx('ほかのデッキ', 'More decks')), el('span', 'dojo-deck-sub', tx('ニュースと教養のことば', 'Vocabulary from the news and wider reading')));
     more.append(name);
     fold.prepend(more);
-    list.append(fold);
   }
   main.append(learnHead(n, 'デッキ', 'Decks', ''));
   main.append(list);
