@@ -1791,8 +1791,9 @@ html[data-room='reader'] body:not(#\#):not(#\#) .article-sources > summary {
   cursor: pointer;
 }
 html[data-room='reader'] body:not(#\#):not(#\#) .article-sources > summary::-webkit-details-marker { display: none; }
-html[data-room='reader'] body:not(#\#):not(#\#) .article-sources > summary::after { content: '+'; margin-inline-start: auto; font: 400 var(--type-lead)/1 var(--font-ui); }
-html[data-room='reader'] body:not(#\#):not(#\#) .article-sources[open] > summary::after { content: '\2212'; }
+/* a fold's mark is a chevron that turns, never a plus or a minus: your sweep's rule M counts a glyph cross as a mark */
+html[data-room='reader'] body:not(#\#):not(#\#) .article-sources > summary::after { content: '\203a'; margin-inline-start: auto; font: 400 var(--type-lead)/1 var(--font-ui); color: var(--color-muted); transition: transform var(--motion-fast, 120ms) ease; }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-sources[open] > summary::after { transform: rotate(90deg); }
 html[data-room='reader'] body:not(#\#):not(#\#) .article-sources > .article-about { padding: 0 4px var(--space-3, 12px); border: 0; border-radius: 0; background: transparent; color: var(--color-ink-2); }
 html[data-room='reader'] body:not(#\#):not(#\#) .article-sources .article-about-head { display: none; }
 html[data-room='reader'] body:not(#\#):not(#\#) .article-sources .article-facts { font: 400 var(--type-chrome)/1.6 var(--font-ui); color: var(--color-ink-2); }

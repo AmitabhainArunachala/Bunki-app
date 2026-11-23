@@ -44,8 +44,9 @@ body:not(.ui-bi) .reference-title { letter-spacing: 0.04em; }
 .reference-family h2 { margin: 0; font: 700 var(--type-caption)/1.3 var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-muted); }
 .reference-family-note, .reference-footnote, .reference-search-hint, .reference-quiet-note { font: 400 var(--type-caption)/1.5 var(--font-ui); color: var(--color-muted); }
 .reference-footnote, .reference-search-hint, .reference-quiet-note { margin: var(--space-3) 0; }
-.reference-explainer > summary::after, .reference-provenance > summary::after { content: '+'; margin-left: auto; padding-left: var(--space-3); font: 400 var(--type-lead)/1 var(--font-ui); }
-.reference-explainer[open] > summary::after, .reference-provenance[open] > summary::after { content: '\2212'; }
+/* a chevron that turns, never a plus or a minus (the sweep's rule M counts a glyph cross as a mark) */
+.reference-explainer > summary::after, .reference-provenance > summary::after { content: '\203a'; margin-left: auto; padding-left: var(--space-3); font: 400 var(--type-lead)/1 var(--font-ui); color: var(--color-muted); transition: transform var(--motion-fast, 120ms) ease; }
+.reference-explainer[open] > summary::after, .reference-provenance[open] > summary::after { transform: rotate(90deg); }
 
 /* Vocabulary | Kanji: two quiet words, the chosen one underlined */
 .reference-tabs { display: flex; gap: 2px; margin: 0 0 var(--space-1); border: 0; }

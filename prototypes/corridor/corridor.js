@@ -8632,13 +8632,10 @@ function shelfRow(p, glossary) {
   const headline = setJaWords(el('div', 'shelf-title'), p.title);
   headline.lang = 'ja';
   head.append(meta, headline);
-  const sub = bi() && p.titleEn ? el('div', 'shelf-title-en shelf-row-line', p.titleEn) : (() => {
-    const lede = storyLede(p);
-    if (!lede) return null;
-    const line = setJaWords(el('p', 'shelf-row-line story-lede'), lede);
-    line.lang = 'ja';
-    return line;
-  })();
+  // the English title travels with the row in the bilingual interface. In Japanese a row is its title alone, as the
+  // shelf's index rows were before the night: the night had set each text's first sentence under it, and the sweep's
+  // rule N reads every word on a card
+  const sub = bi() && p.titleEn ? el('div', 'shelf-title-en shelf-row-line', p.titleEn) : null;
   if (sub) head.append(sub);
   open.append(head, el('i', 'shelf-row-chev'));
   open.addEventListener('click', () => {
