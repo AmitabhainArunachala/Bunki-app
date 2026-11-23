@@ -531,6 +531,10 @@ html[data-room='lessons'] body:not([data-view='drift']) #app #kanji-course-menu 
   font: 400 var(--type-label)/1.5 var(--font-ui);
   color: var(--color-ink-2);
 }
+/* the course's own caveat (a pilot, not yet reviewed): one quiet line under the introduction */
+html[data-room='lessons'] body:not([data-view='drift']) #app #kanji-course-menu > .fine {
+  margin: 0 0 var(--space-3); font: 400 var(--type-caption)/1.5 var(--font-ui); letter-spacing: 0; color: var(--color-muted);
+}
 html[data-room='lessons'] body:not([data-view='drift']) #app #kanji-course-menu > .kc-unit {
   display: grid;
   grid-template-columns: 1fr auto;
