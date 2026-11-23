@@ -71,7 +71,7 @@ async function startMockVoiceServer({ allowedOrigin }) {
   const wav = Buffer.from(silentWavBytes());
   const { token, scope } = mintVoiceToken();
   const requests = [];
-  let holdNext = false;
+  let holdVoiceKey = null;
   let heldAborted = 0;
   const heldResponses = [];
 
@@ -133,8 +133,8 @@ async function startMockVoiceServer({ allowedOrigin }) {
           res.end(JSON.stringify({ error: 'authentication-required' }));
           return;
         }
-        if (holdNext) {
-          holdNext = false;
+        if (holdVoiceKey && body?.voiceKey === holdVoiceKey) {
+          holdVoiceKey = null;
           req.on('close', () => {
             if (!res.writableEnded) heldAborted += 1;
           });
@@ -163,8 +163,8 @@ async function startMockVoiceServer({ allowedOrigin }) {
     token,
     scope,
     requests,
-    setHoldNext(value) {
-      holdNext = value;
+    setHoldVoiceKey(value) {
+      holdVoiceKey = value;
     },
     get heldAborted() {
       return heldAborted;
@@ -329,6 +329,104 @@ test('study voice bridge arbitrates parent voice, caches locally, handles 401/fo
   assert.deepEqual(aborted, { ok: false, error: 'aborted' });
   assert.equal(abortedSignals, 1);
   assert.deepEqual(await bridge.speak('word:中断テスト', input), { ok: false, error: 'aborted' });
+});
+
+test('study voice bridge prefetch is silent, coalesces in-flight fetches, exposes rawBytes, and bounds hung store at 250ms', async () => {
+  const wav = silentWavBytes();
+  const clips = createClipStore({ storage: createMemoryClipStorage() });
+  const input = createSpeechInput({
+    segments: [{ language: 'ja', text: '朝の学習をすぐに始める。', pronunciationDirectives: [] }],
+    profile: SPEAK_PROFILE,
+  });
+  let beforeSpeakCalls = 0;
+  let networkCalls = 0;
+  let releaseFetch = null;
+
+  const bridge = createStudyVoiceBridge({
+    origin: 'http://127.0.0.1:19999',
+    clips,
+    online: () => true,
+    getCredential: async () => 'nsrs_prod_test.token',
+    onBeforeSpeak: () => {
+      beforeSpeakCalls += 1;
+    },
+    fetch: async () => {
+      networkCalls += 1;
+      await new Promise((resolve) => {
+        releaseFetch = resolve;
+      });
+      const headers = new Map([
+        ['Content-Type', 'audio/wav'],
+        ['X-NSRS-Audio-Voice-Id', 'voice-a'],
+        ['X-NSRS-Audio-Cache', 'miss'],
+      ]);
+      return {
+        status: 200,
+        headers: { get: (k) => headers.get(k) ?? null },
+        arrayBuffer: async () => wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength),
+      };
+    },
+  });
+
+  // 1. Concurrent prefetch() + speak() on same clip coalesce to 1 fetch; prefetch never calls onBeforeSpeak().
+  assert.equal(bridge.has('nsrs-v-0000000000aa', input), false);
+  const bg = bridge.prefetch('nsrs-v-0000000000aa', input);
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(beforeSpeakCalls, 0);
+  const fg = bridge.speak('nsrs-v-0000000000aa', input);
+  assert.equal(beforeSpeakCalls, 1);
+  releaseFetch();
+  const [bgReply, fgReply] = await Promise.all([bg, fg]);
+  assert.equal(networkCalls, 1);
+  assert.equal(bgReply.ok, true);
+  assert.equal(bgReply.bytes, undefined);
+  assert.equal(fgReply.ok, true);
+  assert.equal(typeof fgReply.bytes, 'string');
+  assert.ok(fgReply.rawBytes instanceof Uint8Array);
+  assert.equal(bridge.has('nsrs-v-0000000000aa', input), true);
+
+  // 2. Subsequent speak() hits synchronous in-memory LRU with 0 network calls and rawBytes attached.
+  const cached = await bridge.speak('nsrs-v-0000000000aa', input);
+  assert.equal(cached.ok, true);
+  assert.equal(cached.cache, 'local');
+  assert.ok(cached.rawBytes instanceof Uint8Array);
+  assert.equal(networkCalls, 1);
+
+  // 3. Hung clip store times out around 250ms (never 1500ms) and falls through to network.
+  const hungClips = {
+    peek: () => null,
+    isReady: () => false,
+    has: () => false,
+    get: () => new Promise(() => {}),
+    put: async () => {},
+    drop: async () => {},
+  };
+  let hungNet = 0;
+  const hungBridge = createStudyVoiceBridge({
+    origin: 'http://127.0.0.1:19999',
+    clips: hungClips,
+    online: () => true,
+    getCredential: async () => 'nsrs_prod_test.token',
+    fetch: async () => {
+      hungNet += 1;
+      const headers = new Map([
+        ['Content-Type', 'audio/wav'],
+        ['X-NSRS-Audio-Voice-Id', 'voice-a'],
+        ['X-NSRS-Audio-Cache', 'hit'],
+      ]);
+      return {
+        status: 200,
+        headers: { get: (k) => headers.get(k) ?? null },
+        arrayBuffer: async () => wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength),
+      };
+    },
+  });
+  const t0 = Date.now();
+  const res = await hungBridge.speak('nsrs-v-0000000000bb', input);
+  const elapsed = Date.now() - t0;
+  assert.equal(res.ok, true);
+  assert.equal(hungNet, 1);
+  assert.ok(elapsed < 700, `Expected hung store fallback <700ms, got ${elapsed}ms`);
 });
 
 test(
@@ -549,13 +647,21 @@ test(
       assert.equal(
         await vFrame.evaluate(
           () =>
-            window.nihongoSpeak?.web === true && typeof window.nihongoSpeak?.speak === 'function',
+            window.nihongoSpeak?.web === true &&
+            typeof window.nihongoSpeak?.speak === 'function' &&
+            typeof window.nihongoSpeak?.prefetch === 'function' &&
+            typeof window.nihongoSpeak?.has === 'function',
         ),
         true,
-        'Paired voice bridge must expose window.nihongoSpeak inside the embedded frame',
+        'Paired voice bridge must expose window.nihongoSpeak with speak/prefetch/has inside the embedded frame',
+      );
+      assert.equal(
+        await vFrame.locator('[data-audio-preload-row]').count(),
+        1,
+        'Paired embedded Today screen must expose the day audio preload control',
       );
 
-      // Start & reveal a card -> speak-on-reveal / card speaker calls POST /v1/audio/speak with cardGuid.
+      // Start & reveal a card -> speak-on-reveal / card speaker + session preloader call POST /v1/audio/speak with cardGuid.
       await vFrame.locator('[data-start]:not(:disabled)').click();
       await vFrame.locator('[data-reveal]').waitFor({ state: 'visible' });
       await vFrame.locator('[data-reveal]').click();
@@ -588,17 +694,15 @@ test(
       const targetWord = vFrame.locator('[data-passage=passage] [data-word]').first();
       await targetWord.click();
       await voicePage.waitForTimeout(350);
-      assert(
-        voiceServer.requests.length > beforeEar,
-        'Ear tap on passage word must invoke /v1/audio/speak',
-      );
-      const earSpeak = voiceServer.requests.at(-1);
+      const earSpeak = voiceServer.requests
+        .slice(beforeEar)
+        .find((req) => /^(?:card|word|record):/.test(req.body?.voiceKey || ''));
+      assert(earSpeak, 'Ear tap on passage word must invoke /v1/audio/speak with a voiceKey');
       assert.equal(earSpeak.authorization, `Bearer ${voiceServer.token}`);
       assert.match(earSpeak.body?.voiceKey || '', /^(?:card|word|record):/);
 
-      // Hold the next /v1/audio/speak call and click Back to Bunki -> in-flight request aborts cleanly.
-      voiceServer.setHoldNext(true);
-      const beforeLeave = voiceServer.requests.length;
+      // Hold the next /v1/audio/speak call for word:離脱確認 and click Back to Bunki -> in-flight request aborts cleanly.
+      voiceServer.setHoldVoiceKey('word:離脱確認');
       const pendingSpeak = vFrame
         .evaluate(() =>
           window.nihongoSpeak.speak('word:離脱確認', {
@@ -620,10 +724,16 @@ test(
         )
         .catch(() => null);
       const deadline = Date.now() + 5000;
-      while (voiceServer.requests.length === beforeLeave && Date.now() < deadline) {
+      while (
+        !voiceServer.requests.some((req) => req.body?.voiceKey === 'word:離脱確認') &&
+        Date.now() < deadline
+      ) {
         await voicePage.waitForTimeout(30);
       }
-      assert.equal(voiceServer.requests.length, beforeLeave + 1);
+      assert(
+        voiceServer.requests.some((req) => req.body?.voiceKey === 'word:離脱確認'),
+        'Expected word:離脱確認 request to reach mock voice server',
+      );
       await voicePage.locator('[data-shared-study="ready"] > .shared-study-back').click();
       await voicePage
         .locator('[data-shared-study-frame]')

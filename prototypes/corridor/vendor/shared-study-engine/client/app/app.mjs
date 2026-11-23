@@ -41,6 +41,7 @@ import {createAudioPlayer,clipBroken} from '../audio/speech-player.mjs';
 import {speakableText,offsetOf,rangeFor,showSpeaking as markSpeaking} from '../audio/speech-highlight.mjs';
 import {createSpeechLight} from '../audio/speech-bands.mjs';
 import {cardSpeakTarget,cardVoiceProfile,speechInputFor,cardSpeakEligible} from '../audio/speak-keys.mjs';
+import {collectSpeechItems,createSessionPreloader} from '../audio/session-preloader.mjs';
 const MODULES = [['all','すべて','すべてのデッキ'],['n2','N2','日本語能力試験'],['n1','N1','日本語能力試験'],['senmon','専門','考えを深める言葉'],['kotoba','わたしの言葉','拾い集めた言葉'],['grammar','文法','意味・思い出す']];
 const GRADES = [[1,'もう一度','Again','再'],[2,'難しい','Hard','難'],[3,'正解','Good','良'],[4,'簡単','Easy','易']];
 // R1 grades (the owner, 11-18: "days, minutes, hours, months ... just like ANKI"): months from 30 days, years from 365, one decimal at most.
@@ -106,8 +107,17 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // One request per text and voice in flight: the reveal, P, 読む and the ear share it (N2-INT).
   // N7: a reply from the network proves the pairing again (a kept clip does not): automatic speech comes back, no reload.
   // N7 fix 2: the same reply tells the reveal's line log which standing causes it disproves (voiceAnswered).
-  const speakJoined=joinSpeak((target,input)=>Promise.resolve(win.nihongoSpeak.speak(target,input)).then(reply=>{if(pairingProven(reply))restoreAutoSpeech();voiceAnswered(reply);return reply;}));
-  const cardSpeakBridge=!sharedAudioDeclared&&typeof win.nihongoSpeak?.speak==='function'?Object.freeze({web:win.nihongoSpeak.web===true,speak:speakJoined}):null;
+  let audioPreloader=null;
+  const speakJoined=joinSpeak((target,input)=>{
+    audioPreloader?.beginForeground();
+    return Promise.resolve(win.nihongoSpeak.speak(target,input)).then(reply=>{
+      if(pairingProven(reply))restoreAutoSpeech();
+      voiceAnswered(reply);
+      audioPreloader?.observeReply(reply);
+      return reply;
+    }).finally(()=>{audioPreloader?.endForeground();});
+  });
+  const cardSpeakBridge=!sharedAudioDeclared&&typeof win.nihongoSpeak?.speak==='function'?Object.freeze({web:win.nihongoSpeak.web===true,prefetch:typeof win.nihongoSpeak?.prefetch==='function',speak:speakJoined}):null;
   let audioDownloadsSuspended=false,audioDownloadActionFailed=false,audioDownloadsSnapshot=null;
   const trialAudio=trialAudioFor({sharedAudio:sharedAudioDeclared,bridge:cardSpeakBridge,create:()=>createTrialAudio({origin:platform.audioOrigin??win.nihongoNativeSync?.origin??win.location?.origin})});
   let trialAudioPlaybackGeneration=0;
@@ -174,7 +184,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   });
   // N7 (review mu34, concern 4): after a 401 stopped automatic speech, the pairing proven again (a reply from the network,
   // or this Mac's pairing or sync succeeding) brings it back in the same session; no reload.
-  function restoreAutoSpeech(){try{revealSpeak.restore();}catch{}}
+  function restoreAutoSpeech(){try{revealSpeak.restore();}catch{}try{audioPreloader?.restore();}catch{}}
   const shippedCatalog=catalog;
   const activityTracker=createSharedActivityTracker({installation:backend.installation,afterSeq:platform.activitySince??backend.readProjection().appliedSeq,now,labelForInstallation:platform.labelForInstallation});
   let sharedActivity=activityTracker.snapshot(),boundaryQueue=[],boundaryNotice=null,lastSharedActivityKey=null;
@@ -203,6 +213,79 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   const copy=(tag,ja,en,attrs={})=>renderInterfacePair(h(tag,attrs),ja,en,interfaceLanguage,{inline:tag==='button'||attrs['data-interface-layout']==='inline'});
   const copyButton=(ja,en,action,attrs={})=>copy('button',ja,en,{type:'button',onclick:action,...attrs});
   const online=()=>typeof platform.isOnline==='function'?platform.isOnline():win.navigator.onLine!==false;
+  function dayPreloadItems(entries=null){
+    const list=entries??backend.queue({module,backlog:dayView().backlog});
+    return collectSpeechItems(list,{allowDynamic:dynamicSpeech!=='off'});
+  }
+  function upcomingPreloadItems(currentKey){
+    const source=customRun?customRun.remaining:backend.queue({module,backlog:activeSession?.backlog===true});
+    const list=[];
+    for(const entry of source){
+      if(entry?.taskKey===currentKey)continue;
+      list.push(entry);
+      if(list.length>=3)break;
+    }
+    return collectSpeechItems(list,{allowDynamic:dynamicSpeech!=='off',maxItems:3});
+  }
+  function paintAudioPreload(){
+    if(disposed||!audioPreloader)return;
+    const nodes=root.querySelectorAll('[data-audio-preload-row]');
+    if(!nodes.length)return;
+    const snap=audioPreloader.snapshot();
+    for(const node of nodes){
+      const count=Number(node.dataset.audioPreloadCount)||snap.total;
+      const label=node.querySelector('[data-audio-preload-status]');
+      const action=node.querySelector('[data-audio-preload-action]');
+      if(!label||!action)continue;
+      let ja='',en='',btnJa='',btnEn='',btnMode='done';
+      if(snap.state==='running'){
+        ja=`音声を準備中 ${snap.ready}/${snap.total}`;en=`Preparing audio ${snap.ready}/${snap.total}`;
+        btnJa='一時停止';btnEn='Pause';btnMode='pause';
+      }else if(snap.state==='rate-limited'){
+        ja=`音声準備 ${snap.ready}/${snap.total}（速度調整中…）`;en=`Audio ${snap.ready}/${snap.total} (pacing…)`;
+        btnJa='一時停止';btnEn='Pause';btnMode='pause';
+      }else if(snap.state==='done'&&snap.total>0){
+        ja=`今日の音声を準備済み（${snap.ready}/${snap.total}）`;en=`Today's audio ready (${snap.ready}/${snap.total})`;
+      }else if(snap.state==='paused'&&snap.total>0){
+        ja=`音声準備 ${snap.ready}/${snap.total}（一時停止中）`;en=`Audio ${snap.ready}/${snap.total} (paused)`;
+        btnJa='再開';btnEn='Resume';btnMode='resume';
+      }else if(snap.state==='budget-stopped'){
+        ja='音声の上限に達したため準備を止めました';en='Audio preloading paused (limit reached)';
+      }else if(snap.state==='offline'){
+        ja='オフラインのため音声準備を一時停止中';en='Audio preloading paused offline';
+      }else if(snap.state!=='unpaired'&&count>0){
+        ja=`今日の音声（${count}枚）`;en=`Today's audio (${count})`;
+        btnJa='事前に読み込む';btnEn='Preload';btnMode='start';
+      }
+      node.dataset.audioPreloadState=snap.state;
+      node.hidden=!ja&&!btnJa;
+      renderInterfacePair(label,ja,en,interfaceLanguage,{inline:true});
+      action.hidden=!btnJa;
+      action.dataset.audioPreloadMode=btnMode;
+      if(btnJa)renderInterfacePair(action,btnJa,btnEn,interfaceLanguage,{inline:true});
+    }
+  }
+  function audioPreloadControl(count){
+    if(!audioPreloader||count<=0)return null;
+    return h('div',{class:'secondary audio-preload-row','data-audio-preload-row':'','data-audio-preload-count':String(count)},
+      h('span',{'data-audio-preload-status':'',role:'status'}),' ',
+      button('',()=>{
+        const snap=audioPreloader.snapshot();
+        if(snap.state==='running'||snap.state==='rate-limited')audioPreloader.pause();
+        else if(snap.state==='paused'&&snap.total>0)audioPreloader.resume();
+        else audioPreloader.preloadDay(dayPreloadItems(),{manual:true});
+        paintAudioPreload();
+      },{class:'text-link','data-audio-preload-action':''}));
+  }
+  if(cardSpeakBridge?.prefetch){
+    audioPreloader=createSessionPreloader({
+      prefetch:(target,input,opts)=>win.nihongoSpeak.prefetch(target,input,opts),
+      has:(target,input)=>win.nihongoSpeak.has?.(target,input)===true,
+      online,
+      canRun:()=>speakOnReveal&&!disposed&&!updateBoundary?.held,
+      onProgress:()=>{paintAudioPreload();},
+    });
+  }
   let startedOffline=platform.startedOffline===true&&!online();
   const canRequestNewCards=()=>typeof platform.requestNewCards==='function'&&(typeof platform.canRequestNewCards==='function'?platform.canRequestNewCards({nativeSyncState}):platform.canRequestNewCards===true);
   const canSaveNewAllowanceOffline=platform.canSaveNewAllowanceOffline===true;
@@ -642,6 +725,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(cardSpeakBridge||sharedAudioDeclared&&!current?.revealed)syncSpeakReader();
     paintCardAudio();
     syncScreenSpeakBlocks();
+    paintAudioPreload();
   }
   function todayScreen() {
     const p=backend.readProjection(),view=dayView(),today=view.today,queue=backend.queue({module});
@@ -672,6 +756,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     }else if(!view.finished&&!(scopedNew&&view.availability.syncRequiredNew)){hero.append(h('p',{class:'secondary'},'このデッキで今学習できるカードはありません。'),button('すべてのデッキを見る',()=>{module='all';pausedStudy=null;render();},{class:'quiet','data-show-all-decks':''}));}
     if(lastReview)actions.append(button('元に戻す',undoLast,{class:'quiet','data-undo':''}));
     if(actions.childNodes.length){const help=hero.querySelector('[data-first-day-help]');if(help)hero.insertBefore(actions,help);else hero.append(actions);}
+    if(!view.finished&&queue.length>0){const preloadRow=audioPreloadControl(queue.length);if(preloadRow)hero.append(preloadRow);}
     if(view.finished&&!view.firstDay){const total=view.totals;hero.append(copy('p',`今日：復習${total.reviewed}枚・新規${total.new}枚${formatStudyMinutes(total,'ja')?`・${formatStudyMinutes(total,'ja')}`:''}`,`Today: ${total.reviewed} reviewed · ${total.new} new${formatStudyMinutes(total,'en')?` · ${formatStudyMinutes(total,'en')}`:''}`,{'data-day-totals':'',class:'today-totals'}));}
     const introductions=activityTracker.newByDevice(p,today.day);if(introductions.length)hero.append(copy('p',introductions.map(row=>`${row.local?'この端末':row.label??'別の端末'}：新規${row.count}枚`).join('・'),introductions.map(row=>`${row.local?'This device':row.label??'Another device'}: ${row.count} new`).join(' · '),{class:'secondary','data-new-by-device':''}));
     appendDayConditions(hero,view);
@@ -914,6 +999,12 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       current={entry,studyDay:studyDay(),attempt:backend.snapshotAttempt(entry.taskKey,{practice,learnAhead,...(session?{session}:{})}),revealed:!!restore,committed:false,timer:studyTimer(),thinkMs:restore?.thinkMs??null,entrySource:source,revealSource:restore?'key':null,firstInSession:sessionShown++===0,firstEver:!backend.readProjection().reviews.some(row=>!row.undoneAt),remaining:Math.max(1,remaining??(customRun?customRun.remaining.length+1:practice?1:readyCount(backend.queue())))};
       if(restore){current.timer.freeze();current.revealedAt=win.performance.now();}
       screen='study';if(noticeOwner!=='native-sync-action'||!nativeSyncNeedsAttention())message('');render();focusStudyCard();win.scrollTo(0,0);
+      if(audioPreloader){
+        audioPreloader.lookAhead(upcomingPreloadItems(entry.taskKey));
+        if(beginning&&speakOnReveal&&online()){
+          audioPreloader.preloadDay(dayPreloadItems(customRun?[entry,...customRun.remaining]:null));
+        }
+      }
     } catch { message('翻訳・カードの確認が完了していないため、採点を開始できません。'); }
   }
   function gradeScopeCopy(entry=current?.entry){
@@ -1041,10 +1132,10 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       refusedFreeText(code);
       const error=new Error(code);error.code=code;throw error;
     }
-    if(typeof reply.bytes!=='string'||typeof reply.contentType!=='string'){
+    if(!(reply.rawBytes instanceof Uint8Array)&&(typeof reply.bytes!=='string'||typeof reply.contentType!=='string')){
       const error=new Error('invalid-response');error.code='invalid-response';throw error;
     }
-    const clip={bytes:speakBytes(reply.bytes),contentType:reply.contentType};
+    const clip={bytes:reply.rawBytes instanceof Uint8Array?reply.rawBytes:speakBytes(reply.bytes),contentType:reply.contentType};
     clipOrigins.set(clip,{voiceKey,input,key:key&&cardClipsVoice===cardVoice?key:null});
     if(key&&cardClipsVoice===cardVoice)cardClips.set(key,clip);
     return clip;
@@ -2141,7 +2232,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       }
       let bytes;
       // N7: unreadable bytes (C17) are not kept either, so the next tap asks again.
-      try{bytes=decodeCardSpeakBytes(value.bytes);}
+      try{bytes=value.rawBytes instanceof Uint8Array?value.rawBytes:decodeCardSpeakBytes(value.bytes);}
       catch{if(active()){forgetCardClip(c);finishCardSpeak(c);cardSpeakFailure('invalid-response',auto);}return;}
       if(bytes.byteLength===0){if(active()){forgetCardClip(c);finishCardSpeak(c);cardSpeakFailure('invalid-response',auto);}return;}
       playCardSpeakBytes(c,generation,context,bytes,auto);
@@ -2385,6 +2476,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       group('色','Theme',...themeChips()),
       group('表示言語','Language',...[['ja','日本語'],['en','English'],['both','両方']].map(([value,label])=>chip([label],interfaceLanguage===value,()=>setLanguage(value),{'data-menu-language':value}))),
       speedRow,
+      audioPreloadControl(c.remaining),
       h('hr',{role:'separator'}),
       h('details',{class:'study-menu-help','data-menu-help':'',open:!!c.menuHelpOpen,ontoggle:event=>{if(event.currentTarget.isConnected)c.menuHelpOpen=event.currentTarget.open;}},h('summary',{role:'menuitem'},copy('span','採点の目安とキー','Grading guide and keys')),copy('p',...gradeScopeCopy(e),{class:'grade-rule','data-grade-scope':''}),!phonePresentation?copy('p','?キーですべてのキー操作を表示します。','Press ? to see every key.',{class:'grade-rule'}):null,h('p',{class:'grade-rule'},'もう一度：思い出せなかった・難しい：苦労して思い出せた（合格）・正解：思い出せた・簡単：すぐに思い出せた'),h('p',{class:'grade-rule'},'思い出せなかったときは、惜しくても[もう一度]を選んでください。'),!phonePresentation?h('p',{class:'grade-rule'},'Space・Return：解答を表示・解答後は正解／1〜4：採点／U：元に戻す／E：英訳／L：耳のオン・オフ／?：キー操作／Esc：学習を終える'):null));
     let dismissPointer=null,swallowClick=false;
@@ -3107,10 +3199,12 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   };
   const unsubscribeAudioDownloads=platform.audioDownloads?.subscribe(audioDownloadsChanged);
   if(platform.audioDownloads)audioDownloadsChanged();
+  const preloadOnlineWake=()=>{audioPreloader?.onOnline();};
+  win.addEventListener('online',preloadOnlineWake);
   win.addEventListener('online',loadTrialAudio);win.addEventListener('focus',loadTrialAudio);document.addEventListener('visibilitychange',loadTrialAudio);
   loadTrialAudio();
   backupObserver.start();
   reconcileUnknownFactoryRows();
   if(platform.storageKind==='native-worker-prod'&&platform.nativeSync)updateStatus().catch(()=>{});
-  return Object.freeze({requestUpdateBoundary:token=>updateBoundary.request(token),readUpdateState:()=>updateBoundary.read(),releaseUpdateBoundary:token=>updateBoundary.release(token),subscribeUpdateState:listener=>updateBoundary.subscribe(listener),showTask:(...args)=>{if(updateBoundary.held)return;sessionShown=0;return start(...args);},navigate:next=>{if(['today','words','record','settings'].includes(next))navigate(next);},refreshStatus:updateStatus,read:()=>({screen,module,current,busy:busy||typedBusy||customBusy,pendingIntent,theme,themePreferenceSet,interfaceLanguage}),dispose(){unsubscribeAudioDownloads?.();win.removeEventListener('storage',sharedReadingLightChanged);stopTrialAudio();ear.dispose();for(const type of ['pointerdown','click','pointermove','keydown'])document.removeEventListener(type,earHandlers[type],true);document.documentElement.removeEventListener('pointerleave',earHandlers.pointerleave);document.removeEventListener('scroll',earBands.redraw,true);win.removeEventListener('resize',earBands.redraw);earBands.dispose();aimEarHighlight(null);delete document.documentElement.dataset.ear;delete document.documentElement.dataset.earMode;delete document.documentElement.dataset.embedded;stopSpeakSelection();stopSpeakReader();stopSpeakBlocks();stopWordSpeech();delete document.documentElement.dataset.readingLight;speakPlayer.dispose();clearVoiceWhy();win.clearTimeout(voiceLineTimer);voiceLineTimer=null;voiceLineToken=null;for(const id of settleTimers)win.clearTimeout(id);settleTimers.clear();studyAudio?.dispose?.();disposed=true;updateBoundary.dispose();root.removeEventListener('input',updateDraftWake);root.removeEventListener('change',updateDraftWake);backupObserver.dispose();win.removeEventListener('focus',backupWake);document.removeEventListener('visibilitychange',backupWake);nativeStatusGeneration++;clearSyncRetry();win.clearTimeout(outboxSyncTimer);win.clearTimeout(saveBacklogTimer);win.clearTimeout(toastTimer);win.clearTimeout(finishGuardTimer);panelObserver?.disconnect();budgetWatcher?.dispose();win.removeEventListener('online',availabilityWake);win.removeEventListener('online',reconnectSync);win.removeEventListener('offline',availabilityWake);win.removeEventListener('focus',budgetWake);document.removeEventListener('visibilitychange',budgetWake);win.removeEventListener('focus',autoSync);document.removeEventListener('visibilitychange',autoSync);platform.nativeSync?.dispose?.();factoryStatuses.dispose();stopProvisionalListener();rubyLayout.dispose();current?.timer.dispose();parkedStudy?.current.timer.dispose();closePopover();unsubscribe();unsubscribeSyncState?.();dark.removeEventListener('change',darkChanged);document.removeEventListener('keydown',onKey);document.removeEventListener('keydown',escape);document.removeEventListener('pointerdown',outsidePopover,true);document.removeEventListener('selectionchange',watchSpeakSelection);win.clearTimeout(selectionChipTimer);selectionChip?.remove();selectionChip=null;win.removeEventListener('online',loadTrialAudio);win.removeEventListener('focus',loadTrialAudio);document.removeEventListener('visibilitychange',loadTrialAudio);trialAudioPlaybackGeneration++;trialAudio?.dispose();revealSpeak.drop();closeCardSpeakContext();mediaLink.dispose();root.replaceChildren();}});
+  return Object.freeze({requestUpdateBoundary:token=>updateBoundary.request(token),readUpdateState:()=>updateBoundary.read(),releaseUpdateBoundary:token=>updateBoundary.release(token),subscribeUpdateState:listener=>updateBoundary.subscribe(listener),showTask:(...args)=>{if(updateBoundary.held)return;sessionShown=0;return start(...args);},navigate:next=>{if(['today','words','record','settings'].includes(next))navigate(next);},refreshStatus:updateStatus,read:()=>({screen,module,current,busy:busy||typedBusy||customBusy,pendingIntent,theme,themePreferenceSet,interfaceLanguage,audioPreload:audioPreloader?.snapshot()??null}),dispose(){win.removeEventListener('online',preloadOnlineWake);audioPreloader?.dispose();unsubscribeAudioDownloads?.();win.removeEventListener('storage',sharedReadingLightChanged);stopTrialAudio();ear.dispose();for(const type of ['pointerdown','click','pointermove','keydown'])document.removeEventListener(type,earHandlers[type],true);document.documentElement.removeEventListener('pointerleave',earHandlers.pointerleave);document.removeEventListener('scroll',earBands.redraw,true);win.removeEventListener('resize',earBands.redraw);earBands.dispose();aimEarHighlight(null);delete document.documentElement.dataset.ear;delete document.documentElement.dataset.earMode;delete document.documentElement.dataset.embedded;stopSpeakSelection();stopSpeakReader();stopSpeakBlocks();stopWordSpeech();delete document.documentElement.dataset.readingLight;speakPlayer.dispose();clearVoiceWhy();win.clearTimeout(voiceLineTimer);voiceLineTimer=null;voiceLineToken=null;for(const id of settleTimers)win.clearTimeout(id);settleTimers.clear();studyAudio?.dispose?.();disposed=true;updateBoundary.dispose();root.removeEventListener('input',updateDraftWake);root.removeEventListener('change',updateDraftWake);backupObserver.dispose();win.removeEventListener('focus',backupWake);document.removeEventListener('visibilitychange',backupWake);nativeStatusGeneration++;clearSyncRetry();win.clearTimeout(outboxSyncTimer);win.clearTimeout(saveBacklogTimer);win.clearTimeout(toastTimer);win.clearTimeout(finishGuardTimer);panelObserver?.disconnect();budgetWatcher?.dispose();win.removeEventListener('online',availabilityWake);win.removeEventListener('online',reconnectSync);win.removeEventListener('offline',availabilityWake);win.removeEventListener('focus',budgetWake);document.removeEventListener('visibilitychange',budgetWake);win.removeEventListener('focus',autoSync);document.removeEventListener('visibilitychange',autoSync);platform.nativeSync?.dispose?.();factoryStatuses.dispose();stopProvisionalListener();rubyLayout.dispose();current?.timer.dispose();parkedStudy?.current.timer.dispose();closePopover();unsubscribe();unsubscribeSyncState?.();dark.removeEventListener('change',darkChanged);document.removeEventListener('keydown',onKey);document.removeEventListener('keydown',escape);document.removeEventListener('pointerdown',outsidePopover,true);document.removeEventListener('selectionchange',watchSpeakSelection);win.clearTimeout(selectionChipTimer);selectionChip?.remove();selectionChip=null;win.removeEventListener('online',loadTrialAudio);win.removeEventListener('focus',loadTrialAudio);document.removeEventListener('visibilitychange',loadTrialAudio);trialAudioPlaybackGeneration++;trialAudio?.dispose();revealSpeak.drop();closeCardSpeakContext();mediaLink.dispose();root.replaceChildren();}});
 }

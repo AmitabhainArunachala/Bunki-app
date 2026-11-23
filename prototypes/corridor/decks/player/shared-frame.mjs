@@ -89,10 +89,23 @@ try {
   // When unpaired, voicePort is absent so window.nihongoSpeak stays undefined and the screen stays 100% silent.
   const voicePort=port.voice&&typeof port.voice.speak==='function'?port.voice:null;
   if(voicePort){
+    const attachRaw=(reply)=>{
+      if(reply?.ok===true&&reply.rawBytes&&ArrayBuffer.isView(reply.rawBytes)){
+        const bytes=new Uint8Array(reply.rawBytes.buffer,reply.rawBytes.byteOffset,reply.rawBytes.byteLength);
+        Object.defineProperty(reply,'rawBytes',{value:bytes,enumerable:false,configurable:true});
+      }
+      return reply;
+    };
     Object.defineProperty(window,'nihongoSpeak',{
       value:Object.freeze({
         web:true,
-        speak:(target,speechInput)=>voicePort.speak(target,structuredClone(speechInput)),
+        speak:(target,speechInput)=>Promise.resolve(voicePort.speak(target,structuredClone(speechInput))).then(attachRaw),
+        ...(typeof voicePort.prefetch==='function'?{
+          prefetch:(target,speechInput,opts)=>voicePort.prefetch(target,structuredClone(speechInput),opts),
+        }:{}),
+        ...(typeof voicePort.has==='function'?{
+          has:(target,speechInput)=>voicePort.has(target,structuredClone(speechInput)),
+        }:{}),
         forget:(target,speechInput)=>voicePort.forget?.(target,structuredClone(speechInput)),
       }),
       writable:false,

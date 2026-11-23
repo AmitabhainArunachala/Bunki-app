@@ -37,6 +37,10 @@ import {
   shownText,
 } from '../prototypes/corridor/modules/voice-layer.mjs';
 import { voiceLineOf } from '../prototypes/corridor/modules/voice-lines.mjs';
+import {
+  createClipStore,
+  createMemoryClipStorage,
+} from '../prototypes/corridor/modules/voice-clip-store.mjs';
 import { createVoiceSeam, voiceKeyOf } from '../prototypes/corridor/modules/voice-seam.mjs';
 import { startFakeVoiceServer } from '../prototypes/corridor/tools/fake-voice-server.mjs';
 
@@ -811,25 +815,28 @@ describe('the seam: a recorded clip, then the voice server, then silence', () =>
 });
 
 describe('the seam: one behaviour per error code, and never a stand-in voice', () => {
-  it('503 voice-unavailable: once more after 2 s, then silence with that reason', async () => {
+  it('503 voice-unavailable: fails fast with no sleep, then silence with that reason', async () => {
     const r = rig();
-    r.fail({ code: 'voice-unavailable', status: 503 }, { code: 'voice-unavailable', status: 503 });
+    r.fail({ code: 'voice-unavailable', status: 503 });
     const { states } = await run(r.seam, {
       voiceKey: 'article:a1',
       sentences: S3.slice(0, 2),
       prefetch: 0,
     });
     expect(states.at(-1)).toBe('error:voice-unavailable');
-    expect(r.calls.sleeps).toContain(2000);
-    expect(r.calls.speak.map((c) => c.text)).toEqual([S3[0].text, S3[0].text]);
+    expect(r.calls.sleeps).toEqual([]);
+    expect(r.calls.speak.map((c) => c.text)).toEqual([S3[0].text]);
     expect(r.calls.played).toHaveLength(0);
     expect(r.calls.deviceSaid).toHaveLength(0);
   });
-  it('503 then a good answer: the server’s clip plays', async () => {
+  it('503 then a subsequent tap with a good answer: the server’s clip plays', async () => {
     const r = rig();
     r.fail({ code: 'voice-unavailable', status: 503 });
-    const { states } = await run(r.seam, { voiceKey: 'article:a1', sentences: S3.slice(0, 1) });
-    expect(states.at(-1)).toBe('done');
+    const first = await run(r.seam, { voiceKey: 'article:a1', sentences: S3.slice(0, 1) });
+    expect(first.states.at(-1)).toBe('error:voice-unavailable');
+    expect(r.calls.sleeps).toEqual([]);
+    const second = await run(r.seam, { voiceKey: 'article:a1', sentences: S3.slice(0, 1) });
+    expect(second.states.at(-1)).toBe('done');
     expect(r.calls.speak).toHaveLength(2);
     expect(r.calls.played).toHaveLength(1);
   });
@@ -1637,5 +1644,70 @@ describe('voice keys', () => {
     expect([...voiceKeyOf('word', 'あ'.repeat(200)).slice('word:'.length)]).toHaveLength(120);
     expect(voiceKeyOf('word', '   ')).toBe('word:bunki');
     expect(voiceKeyOf('grammar', 'x')).toBe('word:x');
+  });
+});
+
+describe('voice-latency optimizations (in-memory LRU, 250ms store bound, silent warm)', () => {
+  it('voice-clip-store serves warm clips synchronously via peek() with zero backing reads', async () => {
+    const inner = createMemoryClipStorage();
+    let backingReads = 0;
+    const storage = {
+      ...inner,
+      getClip: async (key) => {
+        backingReads += 1;
+        return inner.getClip(key);
+      },
+    };
+    const store = createClipStore({ storage });
+    await store.put('word:海|海が見える。', {
+      bytes: new Uint8Array([1, 2, 3, 4]),
+      contentType: 'audio/wav',
+      voiceId: 'v-1',
+    });
+    const peeked = store.peek('word:海|海が見える。');
+    expect(peeked).not.toBe(null);
+    expect([...peeked.bytes]).toEqual([1, 2, 3, 4]);
+    expect(backingReads).toBe(0);
+    // Backing get() also returns from in-memory LRU without hitting IndexedDB.
+    const got = await store.get('word:海|海が見える。');
+    expect([...got.bytes]).toEqual([1, 2, 3, 4]);
+    expect(backingReads).toBe(0);
+    // drop() evicts from memory immediately.
+    await store.drop('word:海|海が見える。');
+    expect(store.peek('word:海|海が見える。')).toBe(null);
+  });
+
+  it('seam falls through a hung clip store within ~250ms instead of blocking 1500ms', async () => {
+    const hungStore = {
+      peek: () => null,
+      isReady: () => false,
+      has: () => false,
+      get: () => new Promise(() => {}),
+      put: async () => {},
+      drop: async () => {},
+    };
+    const r = rig({ store: hungStore });
+    const t0 = Date.now();
+    const { states } = await run(r.seam, { voiceKey: 'article:a1', sentences: S3.slice(0, 1) });
+    const elapsed = Date.now() - t0;
+    expect(states.at(-1)).toBe('done');
+    expect(r.calls.speak).toHaveLength(1);
+    expect(elapsed).toBeLessThan(700);
+  });
+
+  it('seam.warm() prefetches silently into the clip store so subsequent play uses zero network', async () => {
+    const storage = createMemoryClipStorage();
+    const store = createClipStore({ storage });
+    const r = rig({ store });
+    const ok = await r.seam.warm({ text: S3[0].text, voiceKey: 'article:a1' });
+    expect(ok).toBe(true);
+    expect(r.calls.speak).toHaveLength(1);
+    expect(r.calls.played).toHaveLength(0);
+    await store.idle();
+    const { states } = await run(r.seam, { voiceKey: 'article:a1', sentences: S3.slice(0, 1) });
+    expect(states.at(-1)).toBe('done');
+    // Second play hit in-memory clip store with zero additional server fetches.
+    expect(r.calls.speak).toHaveLength(1);
+    expect(r.calls.played).toHaveLength(1);
   });
 });

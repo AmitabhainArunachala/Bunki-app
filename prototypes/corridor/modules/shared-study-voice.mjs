@@ -16,13 +16,35 @@ import { isVoiceKey } from './nihongo-speech/audio/speech-text.mjs';
 import { activeVoiceLayer } from './voice-layer.mjs';
 
 export const SPEAK_DEADLINE_MS = 20000;
-const STORE_WAIT_MS = 1500;
+const STORE_WAIT_MS = 250;
 const VOICE_TOKEN = /^nsrs_(dev|prod)_([A-Za-z0-9_-]{4,512})\.([a-f0-9]{64})$/;
 const VOICE_INSTALLATION = /^bunki-[a-f0-9]{32}$/;
 const CARD_GUID = /^nsrs-[a-z]-[0-9a-f]{12}$/;
 const NO_ANSWER = Symbol('no-answer');
 
 const failure = (error) => ({ ok: false, error });
+const withRawBytes = (reply, bytes) => {
+  if (bytes instanceof Uint8Array) {
+    Object.defineProperty(reply, 'rawBytes', { value: bytes, enumerable: false, configurable: true });
+  }
+  return reply;
+};
+function preconnectOrigin(env, origin) {
+  try {
+    const doc = env?.document;
+    if (!doc?.head || !origin) return;
+    const target = new URL(origin).origin;
+    if (target === env.location?.origin) return;
+    if (doc.head.querySelector(`link[rel="preconnect"][href="${target}"]`)) return;
+    const link = doc.createElement('link');
+    link.rel = 'preconnect';
+    link.href = target;
+    link.crossOrigin = 'anonymous';
+    doc.head.append(link);
+  } catch {
+    /* preconnect is advisory */
+  }
+}
 
 function base64Bytes(bytes) {
   let binary = '';
@@ -169,6 +191,7 @@ export function createStudyVoiceBridge({
   let storeOff = false;
   const inflight = new Set();
   const saving = new Map();
+  const flights = new Map(); // key -> in-flight network promise (coalesces prefetch + foreground speak)
 
   function keep(key, bytes, contentType, voiceId) {
     if (!clips || storeOff || !key) return;
@@ -184,7 +207,7 @@ export function createStudyVoiceBridge({
     }
   }
 
-  async function ask(target, speechInput, key, credential, { signal, over }) {
+  async function ask(target, speechInput, key, credential, { signal, over, needBase64 = true }) {
     if (disposed) return failure('aborted');
     if (!isVoiceServer(origin) || typeof request !== 'function') return failure('server-missing');
     const lost = () => failure(disposed ? 'aborted' : over() ? 'voice-timeout' : 'network-failed');
@@ -219,17 +242,29 @@ export function createStudyVoiceBridge({
       }
       if (!bytes.length) return failure('invalid-response');
       const voice = response.headers.get('X-NSRS-Audio-Voice-Id') || null;
-      if (key && !storeOff) keep(key, bytes, contentType, voice);
+      if (key && !storeOff) {
+        keep(key, bytes, contentType, voice);
+        if (!needBase64 && saving.has(key)) {
+          try {
+            await saving.get(key);
+          } catch {
+            /* best effort */
+          }
+        }
+      }
       if (disposed) return failure('aborted');
       if (over()) return failure('voice-timeout');
       const cache = response.headers.get('X-NSRS-Audio-Cache');
-      return {
-        ok: true,
-        contentType,
-        bytes: base64Bytes(bytes),
-        voice,
-        ...(cache === 'miss' || cache === 'hit' ? { cache } : {}),
-      };
+      return withRawBytes(
+        {
+          ok: true,
+          contentType,
+          ...(needBase64 ? { bytes: base64Bytes(bytes) } : {}),
+          voice,
+          ...(cache === 'miss' || cache === 'hit' ? { cache } : {}),
+        },
+        bytes,
+      );
     }
     if (response.status === 426) return failure('update-required');
     if (response.status === 401) {
@@ -250,45 +285,105 @@ export function createStudyVoiceBridge({
     return failure('speak-failed');
   }
 
-  return Object.freeze({
-    web: true,
-    async speak(target, speechInput) {
-      if (disposed) return failure('aborted');
+  function formatReply(reply, needBase64) {
+    if (!reply || reply.ok !== true) return reply;
+    if (!needBase64) {
+      const out = {
+        ok: true,
+        contentType: reply.contentType,
+        voice: reply.voice ?? null,
+        ...(reply.cache ? { cache: reply.cache } : {}),
+      };
+      return withRawBytes(out, reply.rawBytes);
+    }
+    if (typeof reply.bytes === 'string') return reply;
+    const raw = reply.rawBytes;
+    if (!(raw instanceof Uint8Array) || !raw.length) return failure('invalid-response');
+    return withRawBytes(
+      {
+        ok: true,
+        contentType: reply.contentType,
+        bytes: base64Bytes(raw),
+        voice: reply.voice ?? null,
+        ...(reply.cache ? { cache: reply.cache } : {}),
+      },
+      raw,
+    );
+  }
+
+  function runSpeak(target, speechInput, { background = false, signal: externalSignal = null } = {}) {
+    if (disposed) return Promise.resolve(failure('aborted'));
+    if (!background) {
       try {
         onBeforeSpeak?.();
       } catch {
         /* never let parent stop fault block speech */
       }
-      if (typeof target !== 'string' || (!isVoiceKey(target) && !CARD_GUID.test(target))) {
-        return failure('not-speakable');
+    }
+    if (typeof target !== 'string' || (!isVoiceKey(target) && !CARD_GUID.test(target))) {
+      return Promise.resolve(failure('not-speakable'));
+    }
+    const needBase64 = !background;
+    const controller = new AbortController();
+    inflight.add(controller);
+    const onExternalAbort = () => {
+      try {
+        controller.abort();
+      } catch {
+        /* ignore */
       }
-      const controller = new AbortController();
-      inflight.add(controller);
-      const due = now() + timeoutMs;
-      let late = false;
-      let end = () => {};
-      const deadline = new Promise((resolve) => {
-        end = watchDeadline({ ms: timeoutMs, now, setTimer, clearTimer, onWake }, () => {
-          late = true;
-          try {
-            controller.abort();
-          } catch {
-            /* ignore */
-          }
-          resolve(failure(disposed ? 'aborted' : 'voice-timeout'));
-        });
-      });
-      const over = () => disposed || late || now() >= due;
-      const work = (async () => {
-        let key = null;
-        if (clips && !storeOff) {
-          try {
-            key = clipKeyForSpeak(target, speechInput);
-          } catch {
-            key = null;
-          }
+    };
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        inflight.delete(controller);
+        return Promise.resolve(failure('aborted'));
+      }
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+    const due = now() + timeoutMs;
+    let late = false;
+    let end = () => {};
+    const deadline = new Promise((resolve) => {
+      end = watchDeadline({ ms: timeoutMs, now, setTimer, clearTimer, onWake }, () => {
+        late = true;
+        try {
+          controller.abort();
+        } catch {
+          /* ignore */
         }
-        if (key) {
+        resolve(failure(disposed ? 'aborted' : 'voice-timeout'));
+      });
+    });
+    const over = () => disposed || late || now() >= due;
+    const work = (async () => {
+      let key = null;
+      if (clips && !storeOff) {
+        try {
+          key = clipKeyForSpeak(target, speechInput);
+        } catch {
+          key = null;
+        }
+      }
+      if (key) {
+        // Fast synchronous in-memory hit (zero IndexedDB round-trip).
+        const peeked = typeof clips.peek === 'function' ? clips.peek(key) : null;
+        if (peeked?.bytes instanceof Uint8Array && peeked.bytes.length) {
+          if (disposed) return failure('aborted');
+          if (over()) return failure('voice-timeout');
+          return withRawBytes(
+            {
+              ok: true,
+              contentType: peeked.contentType || 'audio/mpeg',
+              ...(needBase64 ? { bytes: base64Bytes(peeked.bytes) } : {}),
+              voice: peeked.voiceId ?? null,
+              cache: 'local',
+            },
+            peeked.bytes,
+          );
+        }
+        // If clip store index is already loaded and confirms key is absent, skip IDB wait completely.
+        const knownAbsent = typeof clips.isReady === 'function' && clips.isReady() && !clips.has?.(key);
+        if (!knownAbsent) {
           const kept = await settled(() => clips.get(key), storeWaitMs);
           if (kept === NO_ANSWER) {
             storeOff = true;
@@ -297,34 +392,77 @@ export function createStudyVoiceBridge({
             if (disposed) return failure('aborted');
             return over()
               ? failure('voice-timeout')
-              : {
-                  ok: true,
-                  contentType: kept.contentType || 'audio/mpeg',
-                  bytes: base64Bytes(kept.bytes),
-                  voice: kept.voiceId ?? null,
-                  cache: 'local',
-                };
+              : withRawBytes(
+                  {
+                    ok: true,
+                    contentType: kept.contentType || 'audio/mpeg',
+                    ...(needBase64 ? { bytes: base64Bytes(kept.bytes) } : {}),
+                    voice: kept.voiceId ?? null,
+                    cache: 'local',
+                  },
+                  kept.bytes,
+                );
           }
         }
-        if (disposed) return failure('aborted');
-        if (!online()) return failure('offline');
-        let credential = null;
-        try {
-          credential = await getCredential();
-        } catch {
-          return failure(disposed ? 'aborted' : over() ? 'voice-timeout' : 'not-paired');
-        }
-        if (disposed) return failure('aborted');
-        if (over()) return failure('voice-timeout');
-        if (typeof credential !== 'string' || !credential) return failure('not-paired');
-        return ask(target, speechInput, key, credential, { signal: controller.signal, over });
-      })();
-      try {
-        return await Promise.race([work, deadline]);
-      } finally {
-        end();
-        inflight.delete(controller);
       }
+      if (disposed || externalSignal?.aborted) return failure('aborted');
+      // Join an existing in-flight request (e.g. background prefetch just started for this card).
+      if (key && flights.has(key)) {
+        const joined = await flights.get(key);
+        if (disposed || externalSignal?.aborted) return failure('aborted');
+        if (over()) return failure('voice-timeout');
+        return formatReply(joined, needBase64);
+      }
+      if (!online()) return failure('offline');
+      let credential = null;
+      try {
+        credential = await getCredential();
+      } catch {
+        return failure(disposed ? 'aborted' : over() ? 'voice-timeout' : 'not-paired');
+      }
+      if (disposed || externalSignal?.aborted) return failure('aborted');
+      if (over()) return failure('voice-timeout');
+      if (typeof credential !== 'string' || !credential) return failure('not-paired');
+      const reqPromise = ask(target, speechInput, key, credential, {
+        signal: controller.signal,
+        over,
+        needBase64,
+      });
+      if (key) {
+        const tracked = reqPromise.finally(() => {
+          if (flights.get(key) === tracked) flights.delete(key);
+        });
+        flights.set(key, tracked);
+        return tracked;
+      }
+      return reqPromise;
+    })();
+    return Promise.race([work, deadline]).finally(() => {
+      end();
+      inflight.delete(controller);
+      if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
+    });
+  }
+
+  return Object.freeze({
+    web: true,
+    speak(target, speechInput) {
+      return runSpeak(target, speechInput, { background: false });
+    },
+    /** Silent background prefetch: never stops parent audio and skips base64 string encoding. */
+    prefetch(target, speechInput, { signal = null } = {}) {
+      return runSpeak(target, speechInput, { background: true, signal });
+    },
+    /** Fast synchronous local cache check for resumable session preloading. */
+    has(target, speechInput) {
+      if (!clips || storeOff) return false;
+      let key = null;
+      try {
+        key = clipKeyForSpeak(target, speechInput);
+      } catch {
+        return false;
+      }
+      return !!key && !!clips.has?.(key);
     },
     async forget(target, speechInput) {
       if (!clips) return;
@@ -348,6 +486,7 @@ export function createStudyVoiceBridge({
     },
     abortAll() {
       disposed = true;
+      flights.clear();
       for (const controller of [...inflight]) {
         try {
           controller.abort();
@@ -373,8 +512,12 @@ export async function openBunkiStudyVoice({ env = globalThis } = {}) {
   }
   const server = isVoiceServer(kept?.server) ? kept.server : null;
   if (!server || !isValidVoiceCredential(kept?.token, kept?.scope)) return null;
+  // Hold verified token in memory to avoid repeating IndexedDB open/close + AES-GCM decrypt on every clip.
+  let cachedToken = kept.token;
+  preconnectOrigin(env, server);
   const active = activeVoiceLayer();
   const clips = active?.clips ?? createClipStore({ storage: createIndexedDbClipStorage(env) });
+  void clips.ready();
   return createStudyVoiceBridge({
     origin: server,
     clips,
@@ -383,13 +526,17 @@ export async function openBunkiStudyVoice({ env = globalThis } = {}) {
     onWake: pageWakes(env),
     onBeforeSpeak: () => activeVoiceLayer()?.stopAll?.(),
     async getCredential() {
+      if (cachedToken) return cachedToken;
       const current = await store.read();
       if (current?.server !== server || !isValidVoiceCredential(current?.token, current?.scope)) {
+        cachedToken = null;
         return null;
       }
-      return current.token;
+      cachedToken = current.token;
+      return cachedToken;
     },
     async onAuthEnded() {
+      cachedToken = null;
       try {
         if (store.durable !== false && typeof store.end === 'function') {
           await store.end({ ended: true, at: Date.now() });

@@ -221,10 +221,7 @@ describe('B3: heard clips play offline', () => {
 
   it('(c) errors are never kept: a refusal, a failure or a clip that is not audio leaves nothing on the device', async () => {
     const answers = [
-      [
-        { code: 'voice-unavailable', status: 503 },
-        { code: 'voice-unavailable', status: 503 },
-      ],
+      [{ code: 'voice-unavailable', status: 503 }],
       [{ code: 'server-failed', status: 500 }],
       [{ code: 'day-budget', status: 429 }],
       [{ code: 'request-rate-limit', status: 429 }],
@@ -245,10 +242,7 @@ describe('B3: heard clips play offline', () => {
     const fake = await startFakeVoiceServer({ origins: [PAGE] });
     try {
       const { seam, storage, store } = await pairedPage(fake);
-      fake.failNext(
-        { status: 503, error: 'voice-unavailable' },
-        { status: 503, error: 'voice-unavailable' },
-      );
+      fake.failNext({ status: 503, error: 'voice-unavailable' });
       expect((await run(seam, { voiceKey: 'article:a1', sentences: [S] })).at(-1)).toBe(
         'error:voice-unavailable',
       );
@@ -367,12 +361,12 @@ describe('B3: heard clips play offline', () => {
       has: () => true,
     };
     const h = page({ store: hanging });
-    // the first sentence waits once, up to 1.5 s, then the server is asked as now
+    // the first sentence waits once, up to 250 ms, then the server is asked as now
     let started = Date.now();
     expect((await run(h.seam, { voiceKey: 'article:a1', sentences: [S] })).at(-1)).toBe('done');
     const first = Date.now() - started;
-    expect(first).toBeGreaterThanOrEqual(1400);
-    expect(first).toBeLessThan(4000);
+    expect(first).toBeGreaterThanOrEqual(220);
+    expect(first).toBeLessThan(700);
     // every later sentence, in this read or the next, does not wait at all and the store is not asked again
     started = Date.now();
     expect(

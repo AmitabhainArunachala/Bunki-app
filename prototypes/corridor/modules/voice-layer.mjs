@@ -155,12 +155,29 @@ export function installVoiceLayer(host) {
       for (const listener of listeners) { try { listener(status); } catch { /* a listener's own fault */ } }
     },
   });
-  // a paired device reads the budget (free) as the app opens, so a line naming a limit names the server's own figure,
-  // not a guess, whether or not Settings has been opened in this visit
+  // a paired device reads the budget (free) as the app opens and warms the TLS connection, so a line naming a limit
+  // names the server's own figure and the first audio request skips a cold handshake
+  const preconnectVoiceServer = () => {
+    try {
+      const target = client.origin?.();
+      if (!target || !doc.head) return;
+      const origin = new URL(target).origin;
+      if (origin === doc.defaultView?.location?.origin) return;
+      if (doc.head.querySelector(`link[rel="preconnect"][href="${origin}"]`)) return;
+      const link = el('link');
+      link.rel = 'preconnect';
+      link.href = origin;
+      link.crossOrigin = 'anonymous';
+      doc.head.append(link);
+    } catch { /* preconnect is advisory */ }
+  };
   void client.ready().then(() => {
     for (const listener of listeners) listener(seam.status());
     host.refreshListenRow?.();
-    if (client.paired()) void seam.refreshBudget();
+    if (client.paired()) {
+      preconnectVoiceServer();
+      void seam.refreshBudget();
+    }
   });
 
   /** Inside his tap: the audio element is allowed to sound later, when the first clip has arrived. */
@@ -926,6 +943,8 @@ export function installVoiceLayer(host) {
           onNote: (line) => { control.title = line || ''; noteBeside(control, line); } });
       });
       row.append(control);
+      // Warm the word clip on the question side so revealing the answer plays instantly with zero network stall.
+      if (!doc.hidden && host.bySelf?.()) void seam.warm(says);
     }).catch(() => { /* no reading to be had: no control */ });
   }
   /* ------------------------------------------------------------------ the ear (modules/ear.mjs, 2026-11-11) */
@@ -1042,7 +1061,16 @@ export function installVoiceLayer(host) {
       }
       // the ear's marks come last: a mark that cannot be placed throws here, with the rest of the look already done
       ear.mount();
-    }, 60);
+      // Warm Bunki review-card front audio ahead of reveal when paired and auto-speak is on.
+      if (!doc.hidden && host.bySelf?.()) {
+        const frontBtn = doc.getElementById('card-say-front');
+        if (frontBtn && frontBtn.dataset.voiceWarmed !== '1' && frontBtn.dataset.voiceText) {
+          frontBtn.dataset.voiceWarmed = '1';
+          const ask = wordVoiceRequest(frontBtn.dataset.voiceText, frontBtn.dataset.voiceWord);
+          if (ask.text) void seam.warm(ask);
+        }
+      }
+    }, 16);
   };
   // the ear's own writes (its marks, their struck line, its bands: [data-ear-own]) are no reason to look at the page
   // again; a rescan woken by them repaints the marks, whose writes would wake the next one

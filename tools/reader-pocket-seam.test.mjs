@@ -246,7 +246,7 @@ describe('fix round 1: nothing in the path to the next sentence waits on a timer
       return { bytes: new Uint8Array([1]), contentType: 'audio/wav', voiceId: 'v', inputKey: text };
     },
   });
-  it('a 503 is asked once more on the page’s gap (none while hidden), never on the seam’s own sleep', async () => {
+  it('a 503 fails fast with zero sleep or gap wait, and a subsequent read succeeds immediately', async () => {
     const asked = [];
     const gaps = [],
       sleeps = [];
@@ -256,14 +256,15 @@ describe('fix round 1: nothing in the path to the next sentence waits on a timer
       sleep: async (ms) => sleeps.push(ms),
       gapSleep: async (ms) => gaps.push(ms),
     });
-    expect(await settle(seam, S2)).toBe('done');
+    expect(await settle(seam, S2)).toBe('error:voice-unavailable');
     expect(sleeps).toEqual([]);
-    expect(gaps).toContain(2000);
-    // one retry, as today: the busy sentence was asked twice, the other once
-    expect(asked.filter((t) => t === S2[1].text)).toHaveLength(2);
+    expect(gaps).not.toContain(2000);
+    // no blind 2s retry: each sentence was asked once, and the next read succeeds cleanly
+    expect(asked.filter((t) => t === S2[1].text)).toHaveLength(1);
     expect(asked.filter((t) => t === S2[0].text)).toHaveLength(1);
+    expect(await settle(seam, S2)).toBe('done');
   });
-  it('…and two busy answers still end the read with that reason (the count of retries is as before)', async () => {
+  it('…and a busy 503 on sentence 1 ends the read immediately with that reason (1 attempt)', async () => {
     const asked = [];
     const seam = createVoiceSeam({
       client: answering(asked, { text: S2[0].text, times: 2 }),
@@ -272,7 +273,7 @@ describe('fix round 1: nothing in the path to the next sentence waits on a timer
       gapSleep: async () => {},
     });
     expect(await settle(seam, S2)).toBe('error:voice-unavailable');
-    expect(asked.filter((t) => t === S2[0].text)).toHaveLength(2);
+    expect(asked.filter((t) => t === S2[0].text)).toHaveLength(1);
   });
   it('a device store that does not answer is given up on the page’s clock (`after`), and the read goes on', async () => {
     const waits = [];
@@ -297,7 +298,7 @@ describe('fix round 1: nothing in the path to the next sentence waits on a timer
       },
     });
     const end = await Promise.race([settle(seam, S2), tick(300).then(() => 'still waiting')]);
-    expect(waits).toContain(1500);
+    expect(waits).toContain(250);
     expect(end).toBe('done');
     expect(asked).toEqual(S2.map((s) => s.text));
   });
