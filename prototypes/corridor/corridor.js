@@ -10800,7 +10800,9 @@ function renderSavedShelf(main) {
     button.type = 'button';
     if (id) button.id = id;
     if (place.kind === 'list') button.dataset.list = place.name;
-    const [ja, en] = place.kind === 'review' ? ['保存した語', 'Saved words'] : placeWords(place);
+    // a place is called by its own name everywhere: the list a word is saved to is "Review" in the Save panel, so it is
+    // "Review" here (for a night it read "Saved words", a second name for the same list)
+    const [ja, en] = placeWords(place);
     button.append(el('span', 'saved-shelf-name', tx(ja, en)));
     if (count) button.append(el('span', 'saved-shelf-count', tx(`${count}語`, `${count} ${count === 1 ? 'word' : 'words'}`)));
     button.setAttribute('aria-label', tx(`${ja} · ${count}語`, `${en} · ${count} ${count === 1 ? 'word' : 'words'}`));
