@@ -253,7 +253,6 @@ function appUnder(box) {
 }
 /** the box of a bar of the app's standing at the top of the screen now, or null */
 /** the narrowest screen on which the button is seated in a bar (the stylesheet's spacer uses the same number) */
-const BAR_SEAT_MIN = 700;
 function topBar(selector) {
   const node = document.querySelector(selector);
   if (!node || node.closest('[hidden]')) return null;
@@ -262,21 +261,14 @@ function topBar(selector) {
   const box = node.getBoundingClientRect();
   return box.height > 0 && box.top <= 8 && box.bottom > 20 && box.width >= innerWidth * 0.5 ? box : null;
 }
-/** The button never lies over content (frame, 2026-11-23). On a bar it stands at the bar's right end and the bar keeps
- * that room clear (html[data-pl-bar]); on the first screen, which has no bar, at the top-left corner; on the card
- * screen, inside its bar just left of the report bug, the progress line padded to make room. Elsewhere the old
- * stepping (above the report bug, up a step while a floating control is under the spot) still applies. */
+/** Where the button stands. On the first screen, which has no bar, at the top-left corner (the top-right one is the
+ * look seal's). On the card screen, inside its bar just left of the report bug, the progress line padded to make room.
+ * Everywhere else as before the night: above the report bug, up a step while a floating control is under the spot.
+ * It takes no seat in a room's or a page's bar: the look seal stands at that corner on every page (John, 2026-11-14,
+ * "same place"). */
 function place() {
   const html = document.documentElement;
   const study = topBar('.kp-top-study');
-  // on a phone the bar is full (Back, the ear, the gate, search, the language and an article's Save): the button keeps
-  // its old place above the report bug there, and takes the bar's end only where the bar has room for it
-  const bar = !study && innerWidth >= BAR_SEAT_MIN && (topBar('#sheet > .sheet-bar') || topBar('#app > .chrome'));
-  if (bar) {
-    html.dataset.plBar = 'top';
-    rail.dataset.plAt = 'bar';
-    return;
-  }
   delete html.dataset.plBar;
   html.style.removeProperty('--pl-bar-pad');
   if (!study && document.getElementById('ginga-symbol') && !document.querySelector('#sheet.open, dialog[open]')) {

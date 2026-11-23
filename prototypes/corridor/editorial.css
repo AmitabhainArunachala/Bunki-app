@@ -2780,6 +2780,13 @@ body:has(#app :is(.kp-study, .kp-done)) #bunki-reports-root .br-rail {
 @media (min-width: 521px) {
   body:has(#app :is(.kp-study, .kp-done)) #bunki-reports-root .br-rail { right: max(14px, calc((100vw - 672px) / 2 + 4px)); }
 }
+/* The look seal stands at the screen's own corner on the card too (12 px from the top and the right, a 44 px target;
+   John, 2026-11-14: "same place"). While it is there the bar's end slot begins left of it, so the seal no longer lies
+   over this door, and the prototype button and the progress line follow the door (prototype-layer.mjs place()). */
+body:has(#bunki-look-seal):has(#app :is(.kp-study, .kp-done)) #bunki-reports-root .br-rail { right: calc(56px + env(safe-area-inset-right, 0px)); }
+@media (min-width: 521px) {
+  body:has(#bunki-look-seal):has(#app :is(.kp-study, .kp-done)) #bunki-reports-root .br-rail { right: max(56px, calc((100vw - 672px) / 2 + 4px)); }
+}
 body:has(#app :is(.kp-study, .kp-done)) #bunki-reports-root .br-rail::before { content: none; }
 body:has(#app :is(.kp-study, .kp-done)) #bunki-reports-root .br-rail .br-bug { color: var(--deck-band-quiet); }
 body:has(#app :is(.kp-study, .kp-done)) #bunki-reports-root .br-rail .br-bug svg { width: 17px; height: 17px; }
