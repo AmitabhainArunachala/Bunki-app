@@ -2801,6 +2801,11 @@ body:has(#bunki-look-seal):has(#app :is(.kp-study, .kp-done)) #bunki-reports-roo
 @media (min-width: 521px) {
   body:has(#bunki-look-seal):has(#app :is(.kp-study, .kp-done)) #bunki-reports-root .br-rail { right: max(56px, calc((100vw - 672px) / 2 + 4px)); }
 }
+/* ...and the bar keeps that much more room at its end, so the count stands left of the door as it always has */
+body:has(#bunki-look-seal):has(#bunki-reports-root .br-rail) #app .kp-top-study[data-bar='deck'] { padding-right: calc(104px + env(safe-area-inset-right, 0px)); }
+@media (min-width: 777px) {
+  body:has(#bunki-look-seal):has(#bunki-reports-root .br-rail) #app .kp-top-study[data-bar='deck'] { padding-right: calc(52px + env(safe-area-inset-right, 0px)); }
+}
 body:has(#app :is(.kp-study, .kp-done)) #bunki-reports-root .br-rail::before { content: none; }
 body:has(#app :is(.kp-study, .kp-done)) #bunki-reports-root .br-rail .br-bug { color: var(--deck-band-quiet); }
 body:has(#app :is(.kp-study, .kp-done)) #bunki-reports-root .br-rail .br-bug svg { width: 17px; height: 17px; }

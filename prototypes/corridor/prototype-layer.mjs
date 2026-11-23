@@ -222,7 +222,7 @@ function keepReachable() {
     try { rail.showPopover(); } catch { rail.removeAttribute('popover'); }
   }
   document.documentElement.dataset.plLang = lang();
-  place();
+  seat();
 }
 /** part of the app's fixed chrome (a floating control, a bar), as against the page that scrolls under this button */
 function fixedChrome(node) {
@@ -251,44 +251,18 @@ function appUnder(box) {
   }
   return null;
 }
-/** the box of a bar of the app's standing at the top of the screen now, or null */
-/** the narrowest screen on which the button is seated in a bar (the stylesheet's spacer uses the same number) */
-function topBar(selector) {
-  const node = document.querySelector(selector);
-  if (!node || node.closest('[hidden]')) return null;
-  const style = getComputedStyle(node);
-  if (style.display === 'none' || style.visibility === 'hidden') return null;
-  const box = node.getBoundingClientRect();
-  return box.height > 0 && box.top <= 8 && box.bottom > 20 && box.width >= innerWidth * 0.5 ? box : null;
-}
-/** Where the button stands. On the first screen, which has no bar, at the top-left corner (the top-right one is the
- * look seal's). On the card screen, inside its bar just left of the report bug, the progress line padded to make room.
- * Everywhere else as before the night: above the report bug, up a step while a floating control is under the spot.
- * It takes no seat in a room's or a page's bar: the look seal stands at that corner on every page (John, 2026-11-14,
- * "same place"). */
-function place() {
-  const html = document.documentElement;
-  const study = topBar('.kp-top-study');
-  delete html.dataset.plBar;
-  html.style.removeProperty('--pl-bar-pad');
-  if (!study && document.getElementById('ginga-symbol') && !document.querySelector('#sheet.open, dialog[open]')) {
+/** Where the button stands: on the first screen, which has no bar, the top-left corner (the top-right one is the look
+ * seal's, and low on the right the button lay over the sky's words); everywhere else place(), as before the night. It
+ * takes no seat in a room's bar: the look seal stands at that corner on every page (John, 2026-11-14, "same place"). */
+function seat() {
+  if (document.getElementById('ginga-symbol') && !document.querySelector('.kp-top-study, #sheet.open, dialog[open]')) {
     rail.dataset.plAt = 'corner';
     return;
   }
-  const bug = document.querySelector('#bunki-reports-root .br-rail')?.getBoundingClientRect();
-  if (study && bug && bug.height && bug.top < innerHeight / 2) {
-    const right = Math.max(4, innerWidth - bug.left + 4);
-    rail.dataset.plAt = 'top';
-    rail.style.setProperty('--pl-top', `${Math.round(Math.max(0, bug.top))}px`);
-    rail.style.setProperty('--pl-right', `${Math.round(right)}px`);
-    html.dataset.plBar = 'study';
-    html.style.setProperty('--pl-bar-pad', `${Math.round(right + 48)}px`);
-    return;
-  }
-  placeLow();
+  place();
 }
 /** above the report bug, wherever that stands now; one step further up while a floating control of the app is under the spot */
-function placeLow() {
+function place() {
   const bug = document.querySelector('#bunki-reports-root .br-rail')?.getBoundingClientRect();
   // where a screen keeps the report entry at its top (the writing room, the orbit bar, the study card) this button stands
   // to its left; where that spot covers the app's own text or a control (the study card's count, 試 over "1/15"), it

@@ -2077,7 +2077,6 @@ function renderKanjiNode(sheet, node) {
   // tighten pass (2026-11-10; John: "more facts, but more sleek"): the facts are one line of text under the meaning —
   // strokes · Kanken · JLPT · Kodansha · radical — and each is the door to where it leads, drawn as quiet linked text
   const facts = [];
-  let kodansha = null;
   if (Number.isInteger(k.st)) facts.push(catalogChip(`${k.st} 画`, `${k.st} ${k.st === 1 ? 'stroke' : 'strokes'}`, 'strokes', k.st, node.from));
   if (D.kanken[k.c]?.kk) {
     const kk = D.kanken[k.c].kk, grade = kankenGradeLabel(kk);
@@ -2109,14 +2108,17 @@ function renderKanjiNode(sheet, node) {
     if (near.prev) steps.append(stepDoor('kanji-kkld-prev', near.prev, `‹ ${near.prev[0]} ${near.prev[1]}`, '講談社の前の字', 'Previous in Kodansha order:'));
     steps.append(door);
     if (near.next) steps.append(stepDoor('kanji-kkld-next', near.next, `${near.next[0]} ${near.next[1]} ›`, '講談社の次の字', 'Next in Kodansha order:'));
-    kodansha = steps;
+    // among the facts, as before the night (which had folded them into Reference at the page's foot): he asked to keep
+    // the number and have it lead somewhere, so it stays where a reader's eye meets it
+    facts.push(steps);
   }
   const radical = renderKanjiClassifications(sheet, node.id, node, { fact: true });
   if (radical) radical.door.classList.add('kj-fact-radical');
   if (facts.length || radical) {
     const line = el('p', 'kj-facts entry-facts');
     facts.forEach((fact, i) => {
-      if (i) line.append(el('span', 'kj-dot', '·'));
+      // the Kodansha steps are a line of their own (three doors), so no dot leads into them
+      if (i && !fact.classList.contains('kanji-kkld-steps')) line.append(el('span', 'kj-dot', '·'));
       line.append(fact);
     });
     if (radical) line.append(radical.door);
@@ -2396,12 +2398,7 @@ function renderKanjiNode(sheet, node) {
   if (doors.childElementCount) practiceSec.append(doors);
   renderStudyFold(practiceSec, node, null);
 
-  // REFERENCE — the Kodansha numbers and the notes on the readings
-  if (kodansha) {
-    refBody.append(el('p', 'eyebrow kj-sublabel', tx('講談社 漢字学習字典', "Kodansha Kanji Learner's")));
-    kodansha.classList.add('kj-kodansha');
-    refBody.append(kodansha);
-  }
+  // REFERENCE — the notes on the readings (the Kodansha number and its steps stand among the facts, in the block)
   if (readingNotes.childElementCount) refBody.append(readingNotes);
   if (refBody.childElementCount) {
     const refHead = el('summary');

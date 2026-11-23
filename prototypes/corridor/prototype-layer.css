@@ -92,8 +92,6 @@
 }
 #bunki-prototype-root .pl-rail[data-pl-at='top'] { inset: var(--pl-top, 86px) var(--pl-right, 62px) auto auto; }
 #bunki-prototype-root .pl-rail[data-pl-at='corner'] { inset: calc(12px + env(safe-area-inset-top, 0px)) auto auto 12px; }
-/* on the card screen: in its bar, left of the report bug, the progress line padded so nothing overlaps */
-html[data-pl-bar='study'] body:has(#bunki-reports-root .br-rail) #app .kp-top-study[data-bar='deck'] { padding-right: calc(var(--pl-bar-pad, 58px) + env(safe-area-inset-right, 0px)); }
 #bunki-prototype-root .pl-rail[popover]:not(:popover-open) { display: none; }
 #bunki-prototype-root .pl-rail::backdrop { background: transparent; pointer-events: none; }
 #bunki-prototype-root .pl-open {
