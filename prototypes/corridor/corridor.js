@@ -14432,10 +14432,10 @@ function renderReader(main) {
     returnScroll();
   });
   fin.append(finBtn);
-  // the close is calm: the done mark above, then two quiet rows (talk it over, back to the shelf)
+  // the talk chip stands beside 読み終えた, in the same block, as before the night (verify-speak S1 finds it there)
+  fin.append(speakChip(p));
+  // then one quiet row back to the shelf
   const closing = el('div', 'read-close');
-  const talk = speakChip(p);
-  if (talk.nodeType === 1) closing.append(talk);
   const shelfRow = el('button', 'read-shelf-row');
   shelfRow.type = 'button';
   shelfRow.id = 'read-shelf-row';
@@ -32001,7 +32001,8 @@ function renderWordNode(sheet, node) {
     if (lone) renderDictionaryHomographs(box, node, { head: true });
     renderDictionaryDetails(box, details, node);
     if (lone) foldEntryForms(box);
-    foldLaterSenses(box);
+    // every meaning stands in the dictionary's own order, inside its own entry, as before the night: a fold of the later
+    // ones moved them out of their entries and put the meaning the text uses ahead of its turn (verify-sense-truth P)
     sheet.append(box);
   } else if (rec?.m?.length && !unresolved) {
     const box = el('div', 'senses');
@@ -32165,19 +32166,6 @@ function renderWordNode(sheet, node) {
     practiceLabel.dataset.sec = 'practice';
     sheet.append(practiceLabel);
   }
-}
-/** A word's first three meanings stay in the open; the rest fold under one quiet row. A meaning the text uses stays out. */
-function foldLaterSenses(box) {
-  const senses = [...box.querySelectorAll('.dictionary-sense')];
-  const later = senses.slice(3).filter((sense) => !sense.classList.contains('dictionary-sense-in-text'));
-  if (!later.length) return;
-  const fold = el('details', 'more-senses');
-  fold.append(el('summary', null, tx(`ほかの語義（${later.length}）`, `${later.length} more meaning${later.length === 1 ? '' : 's'}`)));
-  for (const sense of later) fold.append(sense);
-  for (const block of box.querySelectorAll('.dictionary-entry')) {
-    if (!block.querySelector('.dictionary-sense')) block.remove();
-  }
-  box.append(fold);
 }
 
 /* The MAIN components of a kanji — its official radical and the one or two

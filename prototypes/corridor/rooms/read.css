@@ -1750,7 +1750,9 @@ html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-fin.chip.f
   letter-spacing: 0.14em;
 }
 html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-close { display: grid; margin: 0; }
-html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-close > :is(.speak-door, .read-shelf-row) {
+html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-done > .speak-door + .read-close { margin-top: calc(-1 * var(--space-3, 12px)); }
+/* the talk chip is the finish block's own child again (verify-speak S1: beside 読み終えた); it keeps the row's look */
+html[data-room='reader'] body:not(#\#):not(#\#) .article-footer :is(.read-done > .speak-door, .read-close > .read-shelf-row) {
   display: flex;
   flex-direction: row;
   flex-wrap: nowrap;
@@ -1772,9 +1774,9 @@ html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-close > :i
   letter-spacing: 0;
   cursor: pointer;
 }
-html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-close > .speak-door::after { content: '›'; color: var(--color-muted); font: 400 var(--type-lead)/1 var(--font-ui); }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-done > .speak-door::after { content: '›'; color: var(--color-muted); font: 400 var(--type-lead)/1 var(--font-ui); }
 html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-close .read-row-chevron { color: var(--color-muted); font: 400 var(--type-lead)/1 var(--font-ui); }
-html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-close > :is(.speak-door, .read-shelf-row):focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-footer :is(.read-done > .speak-door, .read-close > .read-shelf-row):focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 html[data-room='reader'] body:not(#\#):not(#\#) .article-sources { margin: var(--space-2, 8px) 0 var(--space-5, 24px); border-top: var(--stroke-hairline, 1px) solid var(--color-line); }
 html[data-room='reader'] body:not(#\#):not(#\#) .article-sources > summary {
   display: flex;

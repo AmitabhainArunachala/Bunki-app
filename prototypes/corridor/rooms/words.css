@@ -1116,10 +1116,6 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .dictionary-
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .gloss, html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .dictionary-glosses li { font: 400 var(--type-lead)/1.5 var(--font-reading); color: var(--color-ink); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .dictionary-glosses { margin: 0; padding: 0; list-style: none; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .sense-pos { margin: 0 0 var(--space-1); font: 600 var(--type-caption)/1.4 var(--font-ui); letter-spacing: 0.06em; color: var(--color-muted); }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .more-senses > summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px; cursor: pointer; list-style: none; font: 500 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink-2); }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .more-senses > summary::-webkit-details-marker { display: none; }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .more-senses > summary::after { content: '\203a'; font-size: var(--type-lead); transition: transform var(--motion-short, 160ms); }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .more-senses[open] > summary::after { transform: rotate(90deg); }
 
 /* examples: the sentence, its sound and its few quiet actions */
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .example, html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .more-examples > .example { margin: 0; padding: var(--space-3) 0; border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0; background: none; box-shadow: none; }

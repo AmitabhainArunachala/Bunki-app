@@ -6,7 +6,8 @@
 (function (global) {
   'use strict';
 
-  const PAGE_SIZE = 40;
+  // 100 to a page, as before the night (verify-reference reads each collection's first and last page by that size)
+  const PAGE_SIZE = 100;
   const number = (value) => Number(value).toLocaleString('en-US');
   const node = (tag, className, text) => {
     const element = document.createElement(tag);
@@ -160,7 +161,7 @@
       const details = node('details', 'reference-provenance');
       details.id = 'reference-provenance';
       details.open = state.provenanceOpen;
-      details.append(node('summary', null, tx('出典', 'Sources')));
+      details.append(node('summary', null, tx('この一覧はどこから', 'Where these lists come from')));
       details.addEventListener('toggle', () => {
         // A detached disclosure can emit a delayed toggle after a full render.
         if (details.isConnected) state.provenanceOpen = details.open;
@@ -248,7 +249,7 @@
       card.append(
         heading,
         count,
-        ...(saved ? [node('span', 'reference-level-study', tx(`登録 ${number(saved)}`, `${number(saved)} saved`))] : []),
+        node('span', 'reference-level-study', tx(`My Study に登録 ${number(saved)}`, `${number(saved)} in My Study`)),
         node('span', 'reference-level-arrow', '›'),
       );
       card.setAttribute('aria-label', `${collectionName(collection)}; ${number(collection.count)} ${collection.kind === 'kanji' ? tx('件', 'kanji') : tx('語', 'words')}; ${number(saved)} ${tx('My Study に登録', 'in My Study')}`);
