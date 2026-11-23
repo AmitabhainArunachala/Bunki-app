@@ -2404,6 +2404,10 @@ function renderKanjiNode(sheet, node) {
     const refHead = el('summary');
     refHead.append(el('span', 'kj-fold-title', tx('くわしい資料', 'Reference')));
     refSec.append(refHead, refBody);
+    // the look-up door, the look-alikes and the notes on the readings stand open, as they did before the night; closed
+    // once on a page, the fold stays closed there
+    refSec.open = node.referenceOpen !== false;
+    refSec.addEventListener('toggle', () => { node.referenceOpen = refSec.open; });
   }
 
   book.append(builtSec, wordsSec);

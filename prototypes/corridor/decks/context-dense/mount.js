@@ -357,7 +357,7 @@ function paint(host, opts, state) {
 
   const level = h('span', 'level-chip cd-level', t('級未判定', 'Level ungraded'));
   level.title = opts.bilingual ? 'This deck has no assigned JLPT level.' : 'この札にはJLPTの級がまだ付いていない。';
-  if (ui.screen !== 'home') room.append(level);
+  room.append(level);
 
   if (ui.screen === 'home') paintHome(room, opts, state, look);
   else if (ui.screen === 'card') paintCard(room, opts, state, look);
@@ -459,7 +459,9 @@ function paintHome(room, opts, state, look) {
   }));
   body.append(tools);
   settings.append(body);
-  settings.open = !!ui.settingsOpen;
+  // the paper, the direction and the English switch stand open, as they did on this page before the night; a learner who
+  // closes the fold keeps it closed
+  settings.open = ui.settingsOpen !== false;
   settings.addEventListener('toggle', () => { ui.settingsOpen = settings.open; });
   sheetEl.append(settings);
 
@@ -490,7 +492,8 @@ function paintHome(room, opts, state, look) {
   });
   io.append(row(t('台帳を読み込む', 'Import review history'), '', () => file.click()), file);
   data.append(io);
-  data.open = !!ui.dataOpen;
+  // export and import stand open too: nobody should have to find the way to their own record
+  data.open = ui.dataOpen !== false;
   data.addEventListener('toggle', () => { ui.dataOpen = data.open; });
   sheetEl.append(data);
   room.append(sheetEl);

@@ -14513,9 +14513,12 @@ function renderReader(main) {
   });
   about.append(details);
   if (S.detailsOpen?.has(p.id)) about.append(renderSignals(p.grading, { compact: true }));
-  // source, licence and the level's measure stand behind one fold at the foot, closed unless the learner opened the measure
+  // the level, the source with its licence and the way to the level's measure stand open at the foot of every text, as
+  // they did before the night: a text's credit is not something a reader should have to look for. The fold stays for
+  // the reader who wants the foot short; closed once, it stays closed for the visit.
   const sources = el('details', 'article-sources');
-  sources.open = !!S.detailsOpen?.has(p.id);
+  sources.open = S.articleSourcesOpen !== false || !!S.detailsOpen?.has(p.id);
+  sources.addEventListener('toggle', () => { S.articleSourcesOpen = sources.open; });
   sources.append(el('summary', null, tx('出典と利用条件', 'Sources and licence')), about);
   footer.append(sources);
   main.append(footer);
