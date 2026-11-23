@@ -24,8 +24,9 @@ function ensureCss() {
 let open = false;
 
 /** Opens the painting `art` (lens/art/<art>.jpg with <art>.depth.png). `pan` is where a narrow screen first looks
- * along it, -1 left to 1 right. Resolves true once the room is open, false when one already is. */
-export async function openLens({ art, pan = 0, label = '', backLabel = 'Back', hint = '', opener = null } = {}) {
+ * along it, -1 left to 1 right. `hint` is shown when the painting is wider than the screen and can be walked, `hintLook`
+ * when all of it is in view. Resolves true once the room is open, false when one already is. */
+export async function openLens({ art, pan = 0, label = '', backLabel = 'Back', hint = '', hintLook = '', opener = null } = {}) {
   if (open || !art) return false;
   open = true;
   ensureCss();
@@ -42,7 +43,6 @@ export async function openLens({ art, pan = 0, label = '', backLabel = 'Back', h
   back.textContent = backLabel;
   const tip = document.createElement('p');
   tip.className = 'lens-hint';
-  tip.textContent = hint;
   root.append(canvas, back, tip);
   document.body.append(root);
   if (typeof root.showModal === 'function') root.showModal(); else root.setAttribute('open', '');
@@ -69,6 +69,10 @@ export async function openLens({ art, pan = 0, label = '', backLabel = 'Back', h
 
   Promise.all([load(`${art}.jpg`), load(`${art}.depth.png`)]).then(([image, depth]) => {
     if (!state.alive) return;
+    // a painting wider than the view is walked by dragging; one that is all in view is only looked into
+    const box = canvas.getBoundingClientRect();
+    state.walk = box.width / box.height < (image.naturalWidth / image.naturalHeight) * 0.85;   // a sixth or more is out of view
+    tip.textContent = state.walk ? hint : hintLook;
     if (plate) { plate.setPlate(image, depth, { still }); kick(); } else {
       // no WebGL2 here: the painting is shown flat
       image.className = 'lens-view';
@@ -93,7 +97,12 @@ export async function openLens({ art, pan = 0, label = '', backLabel = 'Back', h
       state.panTo = Math.max(-1, Math.min(1, state.down.pan - ((e.clientX - state.down.x) / root.clientWidth) * 2.2));
       if (!state.moved && Math.abs(e.clientX - state.down.x) > 12) { state.moved = true; root.dataset.walked = ''; }
     }
-    if (state.down || e.pointerType === 'mouse') { view(e); kick(); }
+    if (state.down || e.pointerType === 'mouse') {
+      view(e);
+      kick();
+      // the hint has done its work once the eye has moved across a painting that cannot be walked
+      if (!state.walk && !state.moved && e.pointerType === 'mouse' && (state.looked = (state.looked || 0) + 1) > 40) { state.moved = true; root.dataset.walked = ''; }
+    }
   });
   const up = () => { state.down = null; };
   root.addEventListener('pointerup', up);

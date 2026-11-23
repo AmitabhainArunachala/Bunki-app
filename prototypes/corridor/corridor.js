@@ -32809,7 +32809,7 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
     event.preventDefault();
     void import('./lens/lens.mjs').then((lens) => lens.openLens({
       art: door.dataset.lensArt, pan: Number(door.dataset.lensPan) || 0, label: door.dataset.lens, opener: door,
-      backLabel: tx('戻る', 'Back'), hint: tx('左右に引くと、中を歩ける', 'Drag to walk through it'),
+      backLabel: tx('戻る', 'Back'), hint: tx('左右に引くと、中を歩ける', 'Drag to walk through it'), hintLook: tx('動かすと、奥行きが見える', 'Move to see into it'),
     })).catch((err) => console.warn('lens unavailable', err));
   });
 }

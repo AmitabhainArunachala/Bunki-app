@@ -11,6 +11,9 @@
 .lens:active { cursor: grabbing; }
 .lens-view { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 500ms ease; }
 .lens[data-ready] .lens-view { opacity: 1; }
+/* on a wide screen the whole painting is in view: it stands below a band of the room's dark that holds Back, so the
+   way out never sits on the painting (the r5 frames carry their own caption in that corner) */
+@media (min-aspect-ratio: 5/4) { .lens-view { top: calc(env(safe-area-inset-top, 0px) + 56px); height: calc(100% - env(safe-area-inset-top, 0px) - 56px); } }
 /* the way out reads as the app's own Back, set on a patch of the room's dark so it holds over any painting */
 .lens-back {
   position: absolute; top: calc(env(safe-area-inset-top, 0px) + 6px); left: max(6px, env(safe-area-inset-left, 0px));
@@ -36,6 +39,8 @@
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background: var(--color-lacquer, #0b1420);
 }
+/* on that band Back needs no patch of its own (this rule follows the base rule above so that it wins) */
+@media (min-aspect-ratio: 5/4) { .lens-back { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; } }
 @keyframes lens-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .lens { animation: none; } .lens-view, .lens-hint { transition: none; } }
 /* while the lens is open the page's floating helpers (notes, report) are inert; they also step out of sight */
