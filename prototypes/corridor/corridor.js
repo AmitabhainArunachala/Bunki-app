@@ -10654,7 +10654,7 @@ function renderSavedShelf(main) {
   const shelf = el('section', 'saved-shelf');
   shelf.id = 'saved-shelf';
   const head = el('div', 'saved-shelf-head');
-  const title = el('h2', 'saved-shelf-title', tx('保存した語', 'Saved'));
+  const title = el('h2', 'eyebrow saved-shelf-title', tx('保存した語', 'Saved'));
   title.id = 'saved-shelf-title';
   shelf.setAttribute('aria-labelledby', title.id);
   head.append(title);
@@ -10668,7 +10668,8 @@ function renderSavedShelf(main) {
     if (id) button.id = id;
     if (place.kind === 'list') button.dataset.list = place.name;
     const [ja, en] = placeWords(place);
-    button.append(el('span', 'saved-shelf-name', tx(ja, en)), el('span', 'saved-shelf-count', String(count)));
+    button.append(el('span', 'saved-shelf-name', tx(ja, en)));
+    if (count) button.append(el('span', 'saved-shelf-count', tx(`${count}語`, `${count} ${count === 1 ? 'word' : 'words'}`)));
     button.setAttribute('aria-label', tx(`${ja} · ${count}語`, `${en} · ${count} ${count === 1 ? 'word' : 'words'}`));
     button.addEventListener('click', () => openSavedPlacePage(place, button));
     return button;
@@ -10678,7 +10679,7 @@ function renderSavedShelf(main) {
   shelf.append(row);
   if (!S.taken.length) shelf.append(el('p', 'saved-shelf-note', tx('語をタップして「保存」を押すと、保存先を選べる。',
     'Tap a word, press Save, and choose where it goes.')));
-  main.append(shelf);
+  (main.querySelector(':scope > .words-book') || main).append(shelf);
 }
 // a press outside the panel puts it away, as a press outside a menu does
 if (typeof document !== 'undefined') document.addEventListener('pointerdown', (event) => {
@@ -36021,7 +36022,9 @@ function wireLensStrip(strip) {
   schedule();
 }
 function renderSearchPage(main) {
-  main.append(placesLayout() ? withEn(el('p', 'eyebrow', '辞書'), 'Dictionary') : withEn(el('p', 'eyebrow', '検索'), 'search', 'en-inline'));
+  const book = el('div', 'words-book');
+  book.append(placesLayout() ? withEn(el('p', 'eyebrow', '辞書'), 'Dictionary') : withEn(el('p', 'eyebrow', '検索'), 'search', 'en-inline'));
+  main.append(book);
   const wrap = el('div', 'search-page');
   const input = el('input', 'nav-search-input search-page-input');
   // Guard native Enter before the result-specific listener below. Keeping
@@ -36112,6 +36115,11 @@ function renderSearchPage(main) {
     lensRow.append(b);
   }
   wireLensStrip(lensRow);
+  // the chosen mode stays in sight on a phone's one-row strip
+  requestAnimationFrame(() => {
+    const on = lensRow.querySelector('.kdx-lens.on');
+    if (on && lensRow.scrollWidth > lensRow.clientWidth) lensRow.scrollLeft = Math.max(0, on.offsetLeft - (lensRow.clientWidth - on.offsetWidth) / 2);
+  });
   const FINDER_LENSES = {
     parts: (host) => renderKdxParts(host),
     radical: (host) => renderKdxRadical(host),
@@ -36262,7 +36270,7 @@ function renderSearchPage(main) {
     if (S.navQ.trim() && (!window.BunkiSkipUI || window.BunkiSkipUI.parse(S.navQ).kind === 'text')) ensureDictionaryIndex().catch(() => {});
     paint();
   } else paint();
-  main.append(wrap);
+  book.append(wrap);
   // an empty room hands over the pen — but never steals a focus the
   // re-render's own restore (or the sheet's manager) has already placed
   if (!S.navQ) {
@@ -37284,33 +37292,82 @@ function renderSettings(main) {
   record.append(backup);
   main.append(...[language, renderWritingChoice(), study, record, renderReportRelaySettings(), about].filter(Boolean));
 }
+/** The words this learner looked up last, newest first (a tap on a word in the record's own log), as search rows. */
+function recentLookups(limit = 5) {
+  const out = [];
+  const seen = new Set();
+  const log = S.obslog || [];
+  for (let i = log.length - 1; i >= 0 && i >= log.length - 400 && out.length < limit; i -= 1) {
+    const row = log[i];
+    if (row[1] !== 'tap' || !(row[3] >= 2) || typeof row[2] !== 'string' || !row[2].startsWith('word:')) continue;
+    const w = row[2].slice(5);
+    if (seen.has(w)) continue;
+    seen.add(w);
+    let hit = null;
+    try { hit = searchResults(w).find((e) => e.w === w) || null; } catch (_) { hit = null; }
+    if (hit) out.push(hit);
+  }
+  return out;
+}
 function renderWordsDoors(main) {
-  // SAVE · what he saved, first under the search field (renderSavedShelf)
+  const host = main.querySelector(':scope > .words-book') || main;
+  // Recent · this learner's last lookups, left out until there is one
+  const recent = recentLookups();
+  if (recent.length) {
+    const sec = el('section', 'words-sec words-recent');
+    sec.append(el('h2', 'eyebrow', tx('最近', 'Recent')));
+    const list = el('div', 'words-rows');
+    for (const e of recent) {
+      const row = el('button', 'nav-search-row');
+      row.type = 'button';
+      row.dataset.recent = e.w;
+      row.append(el('span', 'nsr-glyph', e.w));
+      const stack = el('span', 'nsr-stack');
+      if (e.r) stack.append(el('span', 'nsr-read', e.r));
+      if (e.g) stack.append(el('span', 'nsr-gloss', e.g));
+      row.append(stack);
+      row.addEventListener('click', () => go(
+        e.seq ? { t: e.t, id: e.id, seq: String(e.seq), reading: e.reading || '', matchedGloss: e.matchedGloss || '' } : { t: e.t, id: e.id },
+        { invoker: row },
+      ));
+      list.append(row);
+    }
+    sec.append(list);
+    host.append(sec);
+  }
+  // SAVE · what he saved (renderSavedShelf)
   renderSavedShelf(main);
-  // the layout under test: the day's word, large, with its reading and the part its kanji share —
-  // the Dictionary's one moment (it stood on Today); hidden with the web while a search shows
+  // the layout under test: the day's word, large, with its reading and the part its kanji share
   if (placesLayout()) {
     const pick = todayWordOfDay(S.taken.length && scheduler ? todayQueue() : null);
-    if (pick) main.append(renderTodayWord(pick));
+    if (pick) host.append(renderTodayWord(pick));
   }
-  // the Words tab opens on the word web (the last word looked up, else the
-  // day's word); while a query or a finder lens is showing, words.css hides it
-  const web = renderWordWeb();
-  if (web) main.append(web);
-  const section = el('details', 'foundation-section words-index');
-  section.open = S.wordsIndexOpen;
-  section.addEventListener('toggle', () => { if (section.isConnected) S.wordsIndexOpen = section.open; });
-  const summary = el('summary', 'words-index-row', tx('ほかの調べ方', 'More language tools'));
-  summary.append(el('i', 'today-detail-caret'));
+  // the web of the word looked up last; with no lookup there is nothing to draw, so the block is left out
+  const seed = wwReady() ? wwDefault() : null;
+  const web = seed && (seed.why === 'looked' || wwTrail().length) ? renderWordWeb() : null;
+  if (web) host.append(web);
+  const section = el('details', 'foundation-section words-index words-sec');
+  section.open = true;
+  const summary = el('summary', 'words-index-row eyebrow', tx('ほかの調べ方', 'More language tools'));
+  summary.addEventListener('click', (ev) => ev.preventDefault());
   section.append(summary);
   const doors = el('div', 'foundation-doors');
+  const door = (id, ja, en, view, subJa, subEn) => {
+    const b = foundationDoor(id, ja, en, view);
+    const label = b.querySelector('.l-ja');
+    const stack = el('span', 'words-door-text');
+    label.replaceWith(stack);
+    stack.append(label, el('span', 'words-door-sub', tx(subJa, subEn)));
+    b.append(el('span', 'row-go', '›'));
+    return b;
+  };
   doors.append(
-    foundationDoor('words-kanji', '漢字を調べる', 'Kanji by shape', 'kanjidex'),
-    foundationDoor('words-grammar', '文法', 'Grammar', 'grammar'),
-    foundationDoor('words-web', '言葉のつながり', 'Word web', 'thesaurus'),
-    foundationDoor('words-idioms', '四字熟語', 'Four-character idioms', 'yoji'),
+    door('words-kanji', '漢字を調べる', 'Kanji by shape', 'kanjidex', 'パーツ・画数・部首から探す。', 'Find a kanji by its parts, strokes or radical.'),
+    door('words-grammar', '文法', 'Grammar', 'grammar', 'N5からN1まで、例文つき。', 'Patterns from N5 to N1, with examples.'),
+    door('words-web', '言葉のつながり', 'Word web', 'thesaurus', '意味と漢字でつながる語。', 'Words linked by meaning and shared kanji.'),
+    door('words-idioms', '四字熟語', 'Four-character idioms', 'yoji', '読みの順。どれも項目へひらく。', 'In reading order; each opens its entry.'),
   );
-  section.append(doors); main.append(section);
+  section.append(doors); host.append(section);
 }
 
 /* Rooms expose their purpose independently from the existing material register.
