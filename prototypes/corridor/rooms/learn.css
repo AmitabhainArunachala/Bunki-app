@@ -777,8 +777,15 @@ html[data-room='jlpt'] body #app main.assessment-room :is(.exam-level-card, .exa
   font: 600 var(--type-control)/1.2 var(--font-ui); color: var(--color-ink-2); text-align: center;
 }
 html[data-room='jlpt'] body #app main.assessment-room .exam-level-card .exam-level-name { font: 700 var(--type-control)/1.2 var(--font-ui); color: inherit; }
-html[data-room='jlpt'] body #app main.assessment-room .exam-level-card :is(.exam-level-tests, .exam-level-last, .exam-level-progress) { display: none; }
-html[data-room='jlpt'] body #app main.assessment-room .exam-length-time { display: none; }
+html[data-room='jlpt'] body #app main.assessment-room .exam-level-card :is(.exam-level-tests, .exam-level-progress) { display: none; }
+/* a level this learner has sat a test at says so under its name (their last result, or one in progress); a level not
+   yet sat says nothing. Each length says how long it is. One caption line each, in the control's own ink. */
+html[data-room='jlpt'] body #app main.assessment-room .exam-level-card .exam-level-last { display: none; }
+html[data-room='jlpt'] body #app main.assessment-room .exam-level-card:is([data-last='score'], [data-last='in-progress']) .exam-level-last,
+html[data-room='jlpt'] body #app main.assessment-room .exam-length-time {
+  display: block; font: 400 var(--type-caption)/1.2 var(--font-ui); letter-spacing: 0; color: inherit; opacity: 0.78; white-space: nowrap;
+}
+html[data-room='jlpt'] body #app main.assessment-room .exam-length { min-height: 52px; }
 html[data-room='jlpt'] body #app main.assessment-room :is(.exam-level-card, .exam-length)[aria-pressed='true'] {
   background: var(--color-lacquer); color: var(--color-lacquer-ink); box-shadow: none;
 }
