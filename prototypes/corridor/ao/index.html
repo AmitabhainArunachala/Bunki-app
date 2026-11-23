@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>BUNKI · 青 (AO) — Living Kanji Continuum</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body data-layer="0" data-theme="day">
+  <!-- Full-Screen WebGL2 Hokusai Washi / Cherry Woodblock / Living Nihonga Diorama -->
+  <canvas id="gl-backdrop" class="gl-backdrop" aria-hidden="true"></canvas>
+  <!-- Tactile Element Tension & Ripple Overlay -->
+  <canvas id="fx-canvas" class="fx-canvas" aria-hidden="true"></canvas>
+
+  <!-- Quiet Single Floating Bar (Harmonized with Bunki Book-Craft) -->
+  <header class="ao-bar">
+    <button type="button" class="ao-seal" id="btn-home" title="Return to book page">
+      <span class="seal-stamp">青</span>
+      <span class="seal-name">BUNKI</span>
+    </button>
+
+    <nav class="ao-rail" aria-label="Study depth">
+      <button type="button" class="rail-pip is-active" data-goto="0">
+        <span class="pip-k">紙</span>
+        <span class="pip-label">Read</span>
+      </button>
+      <span class="rail-line" aria-hidden="true"></span>
+      <button type="button" class="rail-pip" data-goto="1">
+        <span class="pip-k">景</span>
+        <span class="pip-label">Scene</span>
+      </button>
+      <span class="rail-line" aria-hidden="true"></span>
+      <button type="button" class="rail-pip" data-goto="2">
+        <span class="pip-k">核</span>
+        <span class="pip-label">Craft</span>
+      </button>
+      <span class="rail-line" aria-hidden="true"></span>
+      <button type="button" class="rail-pip" data-goto="3">
+        <span class="pip-k">墨</span>
+        <span class="pip-label">Master</span>
+      </button>
+    </nav>
+
+    <div class="ao-tools">
+      <button type="button" class="tool-pill" id="btn-sound" aria-pressed="false" title="Toggle quiet acoustic foley (silent by default)">
+        <span class="tool-k">音</span>
+        <span class="tool-txt" id="sound-txt">Muted</span>
+      </button>
+      <button type="button" class="tool-pill" id="btn-voice" title="Hear Japanese aloud (V)">
+        <span class="tool-k">声</span>
+      </button>
+      <button type="button" class="tool-quiet" id="btn-reset" title="Reset mastery progress">↺</button>
+    </div>
+  </header>
+
+  <main class="ao-stage">
+
+    <!-- ================================================================
+         LAYER 0: 紙 SERENE JAPANESE BOOK PAGE (Daylight Washi)
+         Radical pigment underlines breathe ONLY until mastered in plain print.
+         ================================================================ -->
+    <section class="ao-layer layer-read is-active" data-panel="0" aria-label="Japanese Reading Page">
+      <article class="book-sheet">
+        <div class="book-kicker" id="book-kicker">随筆 · 青の記憶</div>
+        <h1 class="book-title" id="book-title">雨上がりの朝、五つの青を歩く</h1>
+
+        <p class="book-prose" id="book-prose" lang="ja"></p>
+        <p class="book-en" id="book-en"></p>
+
+        <!-- Quiet Live Word Dock (Tap any highlighted word in the essay or dive straight in!) -->
+        <div class="word-dock">
+          <div class="dock-left">
+            <span class="dock-word" id="dock-word" lang="ja">感情</span>
+            <span class="dock-read" id="dock-read">かんじょう</span>
+            <span class="dock-meaning" id="dock-meaning">emotion, feeling</span>
+          </div>
+          <div class="dock-right">
+            <div class="dock-dots" id="dock-dots" aria-label="Five angles of fluency"></div>
+            <button type="button" class="btn-ink-primary" id="btn-enter-world">
+              <span>Step inside</span>
+              <span aria-hidden="true">↓</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Word Switcher Strip for all 5 青-family words -->
+        <div class="family-strip" id="surface-family-strip" aria-label="Five words in the 青 family"></div>
+      </article>
+    </section>
+
+    <!-- ================================================================
+         LAYER 1: 景 LIVING ELEMENT DIORAMA + PLAYABLE 3-BEAT WORD VIGNETTE
+         ================================================================ -->
+    <section class="ao-layer layer-scene" data-panel="1" aria-label="Living Word Scene">
+      <div class="scene-layout">
+        <div class="scene-top-row">
+          <div class="scene-word-switcher" id="scene-word-switcher" role="tablist" aria-label="Switch word"></div>
+          <button type="button" class="btn-glass-pill" id="btn-watch-form">
+            <span id="watch-icon">▶</span>
+            <span id="watch-label">Watch it form</span>
+          </button>
+        </div>
+
+        <!-- Playable 3-Beat Vignette Ribbon (Hidden until Watch it form runs, or gently synced) -->
+        <div class="vignette-ribbon is-hidden" id="vignette-ribbon" aria-live="polite">
+          <div class="vig-steps" id="vig-steps"></div>
+          <p class="vig-caption" id="vig-caption"></p>
+        </div>
+
+        <!-- Interactive Compound Equation anchored across live element strands -->
+        <div class="scene-equation" id="scene-equation">
+          <button type="button" class="eq-node" id="eq-left" title="Inspect kanji craft">
+            <span class="eq-glyph" id="eq-left-char" lang="ja">感</span>
+            <span class="eq-role" id="eq-left-role">sense · be moved</span>
+          </button>
+
+          <div class="eq-bridge" id="eq-bridge">
+            <span class="eq-word" id="eq-word" lang="ja">感情</span>
+            <span class="eq-read" id="eq-read">かんじょう</span>
+            <span class="eq-meaning" id="eq-meaning">emotion, feeling</span>
+          </div>
+
+          <button type="button" class="eq-node" id="eq-right" title="Inspect kanji craft">
+            <span class="eq-glyph" id="eq-right-char" lang="ja">情</span>
+            <span class="eq-role" id="eq-right-role">living heart-color</span>
+          </button>
+        </div>
+
+        <!-- Calm Stillness Meter (appears ONLY on 静か when hovering!) -->
+        <div class="stillness-note is-hidden" id="stillness-note">
+          Hold still to let the pond settle into a mirror…
+        </div>
+
+        <div class="scene-dock">
+          <div class="scene-story">
+            <h2 class="scene-headline" id="scene-headline">Warm Tea Steam and Unspoken Feeling</h2>
+            <p class="scene-copy" id="scene-copy"></p>
+          </div>
+
+          <div class="scene-actions">
+            <button type="button" class="btn-pigment-cta" id="btn-scene-craft">
+              <span class="cta-k" id="cta-craft-k">情</span>
+              <span>Open 3D craft</span>
+              <span aria-hidden="true">↓</span>
+            </button>
+            <button type="button" class="btn-glass-pill" id="btn-scene-master">
+              <span class="cta-k">墨</span>
+              <span>Practice to print</span>
+            </button>
+            <button type="button" class="btn-glass-pill" id="btn-scene-back">
+              <span>↑ Page</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         LAYER 2: 核 BLENDER 5.1 3D CRAFT TABLE (DAY WOODBLOCK ↔ NIGHT LACQUER)
+         + RECURSIVE RADICAL UNIVERSE EXPLORER
+         ================================================================ -->
+    <section class="ao-layer layer-craft" data-panel="2" aria-label="3D Kanji Craft Table">
+      <div class="craft-shell">
+        <div class="craft-top-bar">
+          <!-- Sibling Family Switcher: 清 · 晴 · 情 · 精 · 静 -->
+          <div class="craft-family-rail" id="craft-family-rail" role="tablist" aria-label="青 sound family"></div>
+
+          <!-- Harmonized Day Cherry Woodblock <-> Night Urushi Lacquer Switch! -->
+          <button type="button" class="btn-surface-toggle" id="btn-surface-mode">
+            <span id="surface-mode-icon">版</span>
+            <span id="surface-mode-label">Day Woodblock</span>
+          </button>
+        </div>
+
+        <div class="craft-grid">
+          <!-- Centerpiece Blender 5.1 3D Relief -->
+          <div class="craft-vessel" id="craft-vessel">
+            <div class="vessel-whisper" id="vessel-whisper">
+              <span id="vessel-whisper-text">Parted gently — release to seat home</span>
+            </div>
+            <canvas id="gl-craft-kanji" class="gl-craft-kanji"></canvas>
+            <div class="vessel-controls">
+              <span class="vessel-hint" id="vessel-hint">Drag the colored radical outward · move light across the grain</span>
+              <div class="vessel-btns">
+                <button type="button" class="btn-glass-sm" id="btn-hold-open">Hold Open</button>
+                <button type="button" class="btn-glass-sm" id="btn-pluck-fx">Ripple</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Clean Editorial Breakdown + Recursive Radical Rabbit Hole -->
+          <aside class="craft-card">
+            <div class="card-head">
+              <span class="card-char" id="card-char" lang="ja">情</span>
+              <div class="card-reads">
+                <div class="card-on" id="card-on">ジョウ・セイ</div>
+                <div class="card-kun" id="card-kun">なさ(け) · feeling, emotion</div>
+              </div>
+            </div>
+
+            <!-- Interactive Parts: click radical pill to open its 2,000-kanji universe drawer! -->
+            <div class="card-parts">
+              <button type="button" class="part-pill is-radical" id="btn-open-radical" title="See this radical across other kanji">
+                <span class="part-k" id="part-rad-k" lang="ja">忄</span>
+                <span class="part-lbl" id="part-rad-lbl">Heart · see more →</span>
+              </button>
+              <span class="part-plus">+</span>
+              <span class="part-pill is-spine">
+                <span class="part-k" lang="ja">青</span>
+                <span class="part-lbl">Sound core (セイ)</span>
+              </span>
+            </div>
+
+            <p class="card-story" id="card-story"></p>
+
+            <!-- Recursive Radical Universe Drawer (reveals 4 wider-universe kanji carrying the EXACT same pigment!) -->
+            <div class="universe-drawer is-hidden" id="universe-drawer">
+              <div class="drawer-head">
+                <strong id="drawer-title">忄 (Heart) across Japanese</strong>
+                <button type="button" class="drawer-close" id="btn-close-drawer" aria-label="Close">×</button>
+              </div>
+              <p class="drawer-story" id="drawer-story"></p>
+              <div class="drawer-grid" id="drawer-grid"></div>
+            </div>
+
+            <div class="card-actions">
+              <button type="button" class="btn-pigment-cta" id="btn-craft-to-master">
+                <span class="cta-k">墨</span>
+                <span>Build &amp; practice →</span>
+              </button>
+              <button type="button" class="btn-glass-pill" id="btn-craft-to-scene">
+                <span>↑ Back to scene</span>
+              </button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         LAYER 3: 墨 ZERO-SPOILER 4-STEP GRADUATED DISSOLVE TO PLAIN PRINT
+         1. Build (EMPTY mortise slot + live wrong-sibling preview!)
+         2. Context (2-sentence reading + voice + fading pigment)
+         3. Plain Print (Naked washi + Romaji->Hiragana + Ear check + Immediacy)
+         4. Settled (5-angle sumi halo + return to dissolved book page)
+         ================================================================ -->
+    <section class="ao-layer layer-master" data-panel="3" aria-label="Practice to Plain Print">
+      <div class="master-shell">
+        <div class="step-rail" role="tablist" aria-label="Practice steps">
+          <button type="button" class="step-btn is-active" data-step="1">1 · Build</button>
+          <span class="step-arrow" aria-hidden="true">→</span>
+          <button type="button" class="step-btn" data-step="2">2 · Context</button>
+          <span class="step-arrow" aria-hidden="true">→</span>
+          <button type="button" class="step-btn" data-step="3">3 · Plain Print</button>
+          <span class="step-arrow" aria-hidden="true">→</span>
+          <button type="button" class="step-btn" data-step="4">4 · Settled</button>
+        </div>
+
+        <!-- STEP 1: ZERO-SPOILER BUILD (Empty carved recess + live wrong-radical teaching!) -->
+        <div class="step-panel" id="step-panel-1">
+          <div class="step-kicker">Step 1 · Build the Kanji</div>
+          <div class="build-word-frame" id="s1-frame" lang="ja"></div>
+          <div class="build-meaning" id="s1-meaning">emotion, feeling</div>
+
+          <div class="build-canvas-box">
+            <canvas id="gl-build-kanji" class="gl-build-kanji"></canvas>
+            <!-- Quiet '?' centered strictly inside the EMPTY carved mortise slot! -->
+            <div class="mortise-q" id="s1-mortise-q" aria-hidden="true">？</div>
+          </div>
+
+          <div class="build-choices" id="s1-choices" role="group" aria-label="Choose the missing radical"></div>
+          <p class="step-feedback" id="s1-feedback">Choose the radical that belongs beside 青.</p>
+        </div>
+
+        <!-- STEP 2: READ IN CONTEXT (Warm dusk-to-paper bridge + 2 sentences + voice + gently fading tint) -->
+        <div class="step-panel is-hidden" id="step-panel-2">
+          <div class="step-kicker">Step 2 · Read in Context</div>
+          <p class="ctx-passage" id="s2-passage" lang="ja"></p>
+          <p class="ctx-en" id="s2-en"></p>
+          <div class="ctx-actions">
+            <button type="button" class="btn-glass-pill" id="btn-s2-hear">
+              <span class="cta-k">声</span>
+              <span>Hear passage</span>
+            </button>
+            <button type="button" class="btn-pigment-cta" id="btn-s2-next">
+              <span>Read in plain print →</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP 3: PLAIN PRINT ON WASHI (Zero color crutches, brand-new 2 sentences, Romaji->Hiragana, timed!) -->
+        <div class="step-panel is-hidden" id="step-panel-3">
+          <div class="step-kicker is-day">Step 3 · Plain Print (No Visual Hints)</div>
+          <p class="plain-passage" id="s3-passage" lang="ja"></p>
+
+          <div class="plain-prompt-row">
+            <span class="plain-word" id="s3-word" lang="ja">感情</span>
+            <span class="plain-sep">·</span>
+            <span class="plain-meaning" id="s3-meaning">emotion, feeling</span>
+            <button type="button" class="btn-ear-check" id="btn-s3-ear" title="Hear pronunciation">声</button>
+          </div>
+
+          <form class="plain-form" id="s3-form" autocomplete="off">
+            <label class="sr-only" for="s3-input">Type the reading in romaji or hiragana</label>
+            <input
+              type="text"
+              id="s3-input"
+              class="plain-input"
+              placeholder="Type reading (e.g. kanjou → かんじょう)"
+              inputmode="text"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
+            >
+            <button type="submit" class="btn-ink-primary">Check</button>
+          </form>
+
+          <div class="plain-chips" id="s3-chips" role="group" aria-label="Or choose reading"></div>
+          <p class="step-feedback is-day" id="s3-feedback">Read directly from plain ink — quick recall fades color hints on the book page.</p>
+        </div>
+
+        <!-- STEP 4: SETTLED INTO INK (5-angle sumi halo + honest interval readiness + return to page!) -->
+        <div class="step-panel is-hidden" id="step-panel-4">
+          <div class="step-kicker is-day">Step 4 · Settled Into Print</div>
+          <div class="halo-box">
+            <svg id="s4-halo-svg" class="s4-halo-svg" viewBox="0 0 220 220" role="img" aria-label="Five angles of mastery"></svg>
+            <div class="halo-word" id="s4-word" lang="ja">感情</div>
+          </div>
+          <p class="s4-summary" id="s4-summary"></p>
+          <p class="s4-srs-note" id="s4-srs-note"></p>
+          <div class="s4-chips" id="s4-chips"></div>
+          <div class="s4-actions">
+            <button type="button" class="btn-ink-primary" id="btn-s4-page">
+              <span>Back to the book page ↑</span>
+            </button>
+            <button type="button" class="btn-washi-outline" id="btn-s4-next">
+              <span>Next 青 word →</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script type="module" src="./engine/ao-app.mjs"></script>
+</body>
+</html>

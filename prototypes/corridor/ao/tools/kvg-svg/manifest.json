@@ -1,0 +1,114 @@
+[
+  {
+    "ch": "清",
+    "slug": "kiyoi",
+    "radical": "氵",
+    "rad_side": "left",
+    "rad_idx": [
+      0,
+      1,
+      2
+    ],
+    "spine_idx": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ]
+  },
+  {
+    "ch": "晴",
+    "slug": "hare",
+    "radical": "日",
+    "rad_side": "left",
+    "rad_idx": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "spine_idx": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ]
+  },
+  {
+    "ch": "情",
+    "slug": "jou",
+    "radical": "忄",
+    "rad_side": "left",
+    "rad_idx": [
+      0,
+      1,
+      2
+    ],
+    "spine_idx": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ]
+  },
+  {
+    "ch": "精",
+    "slug": "sei",
+    "radical": "米",
+    "rad_side": "left",
+    "rad_idx": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "spine_idx": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+    ]
+  },
+  {
+    "ch": "静",
+    "slug": "shizu",
+    "radical": "争",
+    "rad_side": "right",
+    "rad_idx": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+    ],
+    "spine_idx": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ]
+  }
+]
