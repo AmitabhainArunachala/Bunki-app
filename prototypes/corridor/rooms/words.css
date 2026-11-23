@@ -349,7 +349,9 @@ html[data-room='search'] body .search-page #search-skip-opener { display: none; 
    ========================================================================== */
 html #sheet .kj-book {
   position: relative;
-  max-width: 680px;
+  /* the entry's measure on a wide screen is the one it had before the night: a centred column of 900 px (G1, 16 Oct:
+     the entry is a whole-screen page; verify-corridor holds a column of 760 to 900 px). The night had set 680. */
+  max-width: 900px;
   margin: var(--space-3) auto;   /* centred in the page's column (a later 'margin' shorthand had cancelled the auto) */
   padding: var(--space-3) var(--space-4) var(--space-5);
   /* bokashi: atenashi — the kanji page's sheet — light: the world's raised paper, a breath of its key pigment, edgeless */
@@ -1003,7 +1005,8 @@ html[data-room='search'] #app > main > .search-page.search-page-busy ~ .today-da
    ===================================================================================================================== */
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) {
   --word-pad: var(--space-5);
-  --word-gutter: max(var(--space-4), calc((100vw - 720px) / 2));
+  /* a word's page keeps the column it had before the night on a wide screen: 860 px (the night had set 720) */
+  --word-gutter: max(var(--space-4), calc((100vw - 860px) / 2));
   display: grid;
   grid-template-columns: minmax(0, 1fr) 44px;
   align-content: start;

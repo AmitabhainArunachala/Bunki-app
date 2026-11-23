@@ -2336,6 +2336,11 @@ function renderKanjiNode(sheet, node) {
     ...alternates.map(([id, form]) => ({ id, form })),
     ...filled.map(([seq, form, reading, gloss, tags]) => ({ id: form, form, seq: String(seq), reading, gloss, tags })),
   ];
+  // the section keeps the name it had before the night: "common compounds", or "words that contain it" where the list
+  // comes from the reference rows or is empty, and in Japanese it says how many (verify-corridor finds it by that name)
+  wordsSec.querySelector('.kj-label').textContent = items.length
+    ? (filled.length ? tx(`この字を含む語 — ${items.length} 語`, 'words that contain it') : tx(`よく使う語 — ${items.length} 語`, 'common compounds'))
+    : tx('この字を含む語', 'words that contain it');
   if (items.length) {
     const rows = el('div', 'entry-rows');
     const makeRow = (item) => {
