@@ -1250,3 +1250,19 @@ html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(#kanji-
 html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ai-tutor .ai-ask { min-height: 60px; font: 700 var(--type-lead)/1.3 var(--font-headword); }
 html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .more-senses > summary, html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .more-examples > summary { min-height: 60px; font: 700 var(--type-lead)/1.3 var(--font-headword); color: var(--color-ink); }
 html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .study-fold > .fold-head { min-height: 60px; font: 700 var(--type-lead)/1.3 var(--font-headword); color: var(--color-ink); }
+
+/* "Kanji in this word" stands right under the word again, above its meaning (John, 29 Sep: "kanji in the word needs to
+   be more at the top!"; the night's first layout had set it below the examples). Where a word has kanji, their label
+   opens the sheet and Meaning follows it as a section. */
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='kanji'] {
+  order: 6; margin-top: var(--space-4); padding-top: var(--space-5);
+  background-image: none; border-radius: var(--radius-card) var(--radius-card) 0 0;
+  box-shadow: 0 calc(-1 * var(--stroke-hairline)) 0 var(--color-line), var(--stroke-hairline) 0 0 var(--color-line), calc(-1 * var(--stroke-hairline)) 0 0 var(--color-line);
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='kanji'] + .entry-rows { order: 7; }
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):has(> p.eyebrow[data-sec='kanji']) > p.eyebrow[data-sec='meaning'] {
+  margin-top: 0; padding: var(--space-6) 0 var(--space-2); border-radius: 0;
+  box-shadow: var(--stroke-hairline) 0 0 var(--color-line), calc(-1 * var(--stroke-hairline)) 0 0 var(--color-line);
+  background-image: linear-gradient(var(--color-edge-strong), var(--color-edge-strong));
+  background-position: top var(--space-4) left 0; background-size: 100% var(--stroke-hairline); background-repeat: no-repeat;
+}
