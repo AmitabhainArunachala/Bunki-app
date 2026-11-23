@@ -483,58 +483,12 @@ html[data-room='shelf'] #shelf-body .shelf-tools-filters .shelf-filter-help > su
    ===================================================================================== */
 
 /* ---------- the reader's instrument line: mono, muted, under the title ---------- */
-html[data-room='reader'] body:not([data-view='drift']) #app > main > .reader-head {
-  position: relative;
-  display: block;
-  margin: 0 0 4px;
-  padding: 0;
-  border: 0;
-}
-/* the title, its English line and the instrument line are one block: no gap the size of a paragraph */
-html[data-room='reader'] body[data-view='reader'] #app > main > h1.view-title:has(+ .view-title-en) { margin-bottom: 2px; }
-html[data-room='reader'] body[data-view='reader'] #app > main > .view-title-en { margin-bottom: 0; }
-/* the line is set as running text: its figures wrap as words do, and only its first line steps
-   aside for the settings icon (a float), so it keeps to two short lines on a phone */
-html[data-room='reader'] body[data-view='reader'] #app > main .reader-head > .reader-meta {
-  display: block;
-  padding-top: 12px;
-  /* one face and one size, in English and in 日本語 (round 4 T4: the line mixed mono and sans) */
-  font: 400 var(--type-caption)/1.7 var(--font-ui);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--color-muted);
-}
-html[data-room='reader'] body[data-view='reader'] #app > main .reader-head > .reader-meta::before {
-  content: '';
-  position: static;
-  float: right;
-  width: 44px;
-  height: 20px;
-  margin: 0;
-  border: 0;
-  /* the eyebrow's accent rule (a painted ::before) must not paint this spacer */
-  background: none !important;
-  box-shadow: none;
-}
 html[data-room='reader'] .reader-head > .reader-meta > * { display: inline-block; margin: 0 8px 0 0; vertical-align: middle; white-space: nowrap; text-transform: none; letter-spacing: 0; }
 html[data-room='reader'] .reader-head > .reader-meta .reader-source { font: inherit; color: var(--color-ink-2); }
 html[data-room='reader'] body:not(.ui-bi) .reader-head > .reader-meta .reader-source { font-family: var(--font-ui); }
 html[data-room='reader'] .reader-head > .reader-meta :is(.reader-fact, .grade-tag, .shelf-date) { font: inherit; letter-spacing: inherit; color: inherit; text-transform: none; }
 html[data-room='reader'] .reader-head > .reader-meta .reader-mine { color: var(--color-live); font-weight: 600; }
 html[data-room='reader'] #app > main .reader-head > .reader-meta .level-chip { display: inline-block; min-height: 0; margin-right: 8px; padding: 1px 4px; font: inherit; line-height: 1.2; }
-html[data-room='reader'] body:not([data-view='drift']) #app > main > .reader-head > .dials-toggle {
-  position: absolute;
-  top: 0;
-  right: -10px;
-  width: 44px;
-  height: 44px;
-  min-height: 44px;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--color-muted);
-}
 @media (max-width: 520px) {
   html[data-room='reader'] body[data-view='reader'] #app > main > h1.view-title { margin-bottom: 2px; }
   /* the kanji grade is the Tools filter's measure; on a phone the line keeps to provenance, level,
@@ -1295,16 +1249,17 @@ body:not(.ui-bi) #mini .mini-band-label { letter-spacing: 0.08em; }
   width: 100%;
   min-height: 58px;
   margin: 0;
-  padding: 8px 10px 8px 12px;
-  border: 1px solid var(--mini-edge);
-  border-radius: var(--radius-control);
-  background: var(--mini-paper);
-  box-shadow: 0 1px 0 var(--mini-rule), 0 4px 10px -8px rgb(20 24 34 / 40%);
+  padding: 8px 4px;
+  border: 0;
+  border-top: var(--stroke-hairline, 1px) solid var(--color-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   color: var(--color-ink);
   text-align: start;
   cursor: pointer;
 }
-#mini .mini-sentence-action-name { grid-area: name; font: 650 var(--type-body)/1.2 var(--font-ui); color: var(--color-accent); }
+#mini .mini-sentence-action-name { grid-area: name; font: 650 var(--type-body)/1.2 var(--font-ui); color: var(--color-ink); }
 #mini .mini-sentence-action-hint { grid-area: hint; font: 400 var(--type-label)/1.3 var(--font-ui); color: var(--color-ink-2); text-wrap: balance; }
 #mini .mini-sentence-action-chevron { grid-area: chevron; }
 #mini .mini-sentence-action:disabled { opacity: 0.55; cursor: default; }
@@ -1555,48 +1510,6 @@ html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .
   display: inline-block;
   max-width: 100%;
 }
-/* the instrument line sits under a hairline in the card; the settings icon keeps its corner */
-html[data-room='reader'] body:not([data-view='drift']) #app > main > .reader-card > .reader-head {
-  position: relative;
-  display: block;
-  margin: 4px 0 2px;
-  padding: 0;
-  border: 0;
-  border-top: 1px solid color-mix(in srgb, var(--color-ink) 9%, transparent);
-}
-html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .reader-meta { padding-top: 4px; }
-/* F · the folded listen mark (the lead's ruling on Grok f-86, 2026-10-18): one glyph at the right end of the instrument
-   line, in the head's flow — a float the line's text steps around, beside the settings icon (whose 34 px in the head its
-   right margin keeps) — so it never sits over the reading column at any scroll. Open, the bar stands where it always has
-   (editorial.css: the phone's foot, a desk's own line). With no recording the head holds no mark. */
-html[data-room='reader'] body:not([data-view='drift']) #app .reader-head > .listen-row.play-bar[data-open='false'] {
-  position: static;
-  float: right;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  max-width: 44px;
-  height: 44px;
-  min-height: 44px;
-  /* lifted with the settings icon (top: -6px), so the two marks and the line's text share one centre */
-  margin: -6px 34px 0 8px;
-  padding: 0;
-}
-html[data-room='reader'] body[data-view='reader'] #app > main .reader-head:has(> .listen-row:not([hidden])) > .reader-meta::before { width: 0; }
-/* the head holds its float: what follows starts under the mark, never beside it */
-html[data-room='reader'] body:not([data-view='drift']) #app > main .reader-head:has(> .listen-row:not([hidden])) { display: flow-root; }
-html[data-room='reader'] body:not([data-view='drift']) #app > main > .reader-card > .reader-head > .dials-toggle {
-  position: absolute;
-  top: -6px;
-  right: -10px;
-  width: 44px;
-  height: 44px;
-  min-height: 44px;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--color-muted);
-}
 /* the version switch: a sunk track and a raised chosen side, its ⓘ at the track's end */
 html[data-room='reader'] #app > main > .reader-card .version-block { margin: 6px 0 8px; }
 html[data-room='reader'] #app > main > .reader-card .version-toggle {
@@ -1826,3 +1739,151 @@ html[data-room='shelf'] .shelf-today-read:hover .shelf-today-read-arrow { transf
 @media (max-width: 520px) {
   html[data-room='reader'] #app > main { overflow-x: clip; }
 }
+
+/* =====================================================================================
+   Reader, the night of 2026-11-23: the head is the title, one quiet line of facts, and one row of three tools
+   (listen · text settings · layers), each 44 px square and in the same ink. The facts stand at the left of the row and
+   wrap; the tools stand at its right. The picture is a band above the title and never under it (depth.css section 2).
+   ===================================================================================== */
+html[data-room='reader'] body:not([data-view='drift']) #app > main > .reader-card > .reader-head {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 2px;
+  margin: 6px -10px 0 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--color-ink) 12%, transparent);
+}
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .reader-meta {
+  order: 0;
+  flex: 1 1 9em;
+  min-width: 0;
+  display: block;
+  padding: 6px 0;
+  font: 400 var(--type-caption)/1.6 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-muted);
+}
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .reader-meta::before { content: none; }
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > :is(.listen-row.play-bar[data-open='false'], .dials-toggle, #layers-mark) {
+  position: static;
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  max-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  box-shadow: none;
+  float: none;
+  color: var(--color-ink-2);
+}
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .listen-row.play-bar[data-open='false'] { order: 1; }
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .dials-toggle { order: 2; }
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > #layers-mark { order: 3; font: 400 var(--type-lead)/1 var(--font-reading); }
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .listen-row.play-bar[data-open='false'] > .play-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+}
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > :is(.dials-toggle, #layers-mark)[aria-expanded='true'],
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > #layers-mark[aria-pressed='true'] { color: var(--color-ink); }
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > :is(.dials-toggle, #layers-mark)[aria-expanded='true'] { background: color-mix(in srgb, var(--color-ink) 12%, transparent); }
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head .ui-icon { width: 20px; height: 20px; }
+
+
+/* =====================================================================================
+   Reader, the close. A calm foot on the reading paper: one filled key (読み終えた), which once pressed is a quiet
+   done mark; under it two plain rows (talk it over, back to the shelf), hairline between; then one fold for sources.
+   ===================================================================================== */
+html[data-room='reader'] body:not(#\#):not(#\#) #app > main > .article-footer {
+  margin: var(--space-6, 32px) 0 0;
+  padding: var(--space-5, 24px) 0 0;
+  border-top: var(--stroke-hairline, 1px) solid var(--color-line);
+}
+html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-done { display: grid; gap: var(--space-3, 12px); margin: 0 0 var(--space-4, 20px); }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-fin.chip {
+  justify-content: center;
+  width: 100%;
+  min-height: 52px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-accent);
+  box-shadow: var(--elevation-press, none);
+  color: var(--color-paper, #fff);
+  font: 600 var(--type-lead)/1.2 var(--font-ui);
+  letter-spacing: 0.02em;
+}
+html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-fin.chip.finished {
+  min-height: 44px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-ink-2);
+  font: 600 var(--type-label)/1.2 var(--font-ui);
+  letter-spacing: 0.14em;
+}
+html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-close { display: grid; margin: 0; }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-close > :is(.speak-door, .read-shelf-row) {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-top: var(--stroke-hairline, 1px) solid var(--color-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-ink);
+  font: 500 var(--type-body)/1.3 var(--font-ui);
+  text-align: start;
+  text-transform: none;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-close > .speak-door::after { content: '›'; color: var(--color-muted); font: 400 var(--type-lead)/1 var(--font-ui); }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-close .read-row-chevron { color: var(--color-muted); font: 400 var(--type-lead)/1 var(--font-ui); }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-close > :is(.speak-door, .read-shelf-row):focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-sources { margin: var(--space-2, 8px) 0 var(--space-5, 24px); border-top: var(--stroke-hairline, 1px) solid var(--color-line); }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-sources > summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 4px;
+  list-style: none;
+  color: var(--color-muted);
+  font: 600 var(--type-caption)/1.2 var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+html[data-room='reader'] body:not(#\#):not(#\#) .article-sources > summary::-webkit-details-marker { display: none; }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-sources > summary::after { content: '+'; margin-inline-start: auto; font: 400 var(--type-lead)/1 var(--font-ui); }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-sources[open] > summary::after { content: '\2212'; }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-sources > .article-about { padding: 0 4px var(--space-3, 12px); border: 0; border-radius: 0; background: transparent; color: var(--color-ink-2); }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-sources .article-about-head { display: none; }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-sources .article-facts { font: 400 var(--type-chrome)/1.6 var(--font-ui); color: var(--color-ink-2); }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-sources .article-facts dt { font-weight: 600; color: var(--color-muted); }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-sources .article-facts dd { color: var(--color-ink-2); }

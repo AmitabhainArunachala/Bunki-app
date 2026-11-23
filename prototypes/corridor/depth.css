@@ -718,17 +718,15 @@ html[data-live-depth='1'] body:not([data-view='drift']) #mini .mini-head {
    the character's tile and the sentence's door are hairline boxes of the one corner with the small shadow (the door's
    box is drawn round its words, which stay where they were); "Related words" is a word and takes no plane */
 html[data-live-depth='1'] body:not([data-view='drift']) #mini .mini-take { --elevation-press: var(--dp-a-face), var(--dp-b-shade); }
-html[data-live-depth='1'] body:not([data-view='drift']) #mini .mini-mark::before { border-radius: var(--radius-control); box-shadow: inset 0 0 0 1px var(--dp-b-line), var(--dp-b-shade); }
+html[data-live-depth='1'] body:not([data-view='drift']) #mini .mini-mark::before { content: none; }
 html[data-live-depth='1'] body:not([data-view='drift']) #mini .mini-kanji-glyph { border-color: var(--dp-b-line); border-radius: var(--radius-control); box-shadow: var(--dp-b-shade); }
 html[data-live-depth='1'] body:not([data-view='drift']) #mini .mini-web:has(+ .mini-sentence-wrap) { border-bottom-color: transparent; }
 html[data-live-depth='1'] body:not([data-view='drift']) #mini .mini-sentence-open { position: relative; }
 html[data-live-depth='1'] body:not([data-view='drift']) #mini .mini-sentence-open::before {
   content: '';
   position: absolute;
-  inset: 4px 8px 5px;
-  border: 1px solid var(--dp-b-line);
-  border-radius: var(--radius-control);
-  box-shadow: var(--dp-b-shade);
+  inset: 0 16px auto 18px;
+  border-top: var(--stroke-hairline, 1px) solid var(--color-line, var(--dp-b-line));
   pointer-events: none;
 }
 
@@ -955,20 +953,16 @@ html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > ma
   --color-muted: color-mix(in oklab, var(--dp-star) 68%, var(--dp-night));
   --color-accent: var(--dp-night-read);
   --ink: var(--dp-star);
-  --cover-lap: 118px;
   position: relative;
   z-index: 1;
-  /* a short headline still covers the whole lap: the card is never shorter than its overlap with the picture,
-     and its words sit at the foot of the cover */
+  /* the headline stands under the picture, never over it: the cover fades into the night the headline is set on */
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  min-height: var(--cover-lap);
-  margin-top: calc(-1 * var(--cover-lap));
+  margin-top: 0;
   border: 0;
   border-radius: 0;
   color: var(--dp-star);
-  background: linear-gradient(180deg, transparent 0, var(--dp-night) var(--cover-lap), var(--dp-night-mid) 100%);
+  background: linear-gradient(180deg, var(--dp-night) 0, var(--dp-night-mid) 100%);
   box-shadow: 0 1px 0 var(--dp-catch), 0 22px 28px -22px color-mix(in oklab, var(--dp-shade) 70%, transparent);
 }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card > h1.view-title {
@@ -993,10 +987,10 @@ html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > ma
 html[data-live-depth='1'][data-room='reader']:not(#\#) body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .dials-toggle { color: var(--dp-star); }
 /* a phone: edge to edge */
 @media (max-width: 520px) {
-  html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero { height: clamp(196px, calc(100svh - 632px), 300px); }
+  html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero { height: clamp(104px, 15svh, 132px); }
   html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card {
     margin-inline: calc(50% - 50vw);
-    padding: 0 20px 12px 23px;
+    padding: 0 16px 2px 20px;
   }
   html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card > h1.view-title { font-size: 26px; line-height: 40px; }
 }
@@ -1025,12 +1019,11 @@ html[data-live-depth='1'][data-room='reader'] body:not([data-view='drift']):not(
     overflow: clip;
   }
   html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero {
-    height: clamp(320px, 38svh, 440px);
+    height: clamp(180px, 24svh, 260px);
     margin: 0 calc(-1 * var(--rd-pad)) 0;
     border-radius: 0;
   }
   html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card {
-    --cover-lap: 178px;
     margin-inline: calc(-1 * var(--rd-pad));
     margin-bottom: 22px;
     padding: 0 var(--rd-pad) 18px calc(var(--rd-pad) + 16px);
