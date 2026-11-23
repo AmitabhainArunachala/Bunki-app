@@ -395,7 +395,7 @@ function renderReferenceNode(sheet, node) {
 }
 
 function shelfBodyToken() {
-  return `${S.query?.trim() || ''}\u0000${dictionaryQueryToken(S.query)}\u0000${JSON.stringify(S.shelfFilters || null)}\u0000${S.shelfShown || 0}\u0000${S.shelfShownDefs || 0}\u0000${shelfCurrentDay()}`;
+  return `${S.query?.trim() || ''}\u0000${dictionaryQueryToken(S.query)}\u0000${JSON.stringify(S.shelfFilters || null)}\u0000${S.shelfShownDefs || 0}\u0000${shelfCurrentDay()}`;
 }
 
 function searchRowShownByCore(e, core) {

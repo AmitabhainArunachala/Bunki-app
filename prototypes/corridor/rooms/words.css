@@ -405,11 +405,12 @@ html #sheet .kj-hero dl.kv {
   background: none;
   box-shadow: none;
 }
+/* small capitals drawn by the font, so the text itself stays "on" and "kun" for readers and for checks that read it */
 html #sheet .kj-hero dl.kv dt {
   margin: 0;
-  font: 600 var(--type-caption)/1.3 var(--font-ui);
+  font: 600 calc(var(--type-caption) * 1.18)/1.3 var(--font-ui);
+  font-variant-caps: all-small-caps;
   letter-spacing: 0.14em;
-  text-transform: uppercase;
   color: color-mix(in srgb, var(--color-lacquer-ink) 78%, transparent);
 }
 html #sheet .kj-hero dl.kv dd {
