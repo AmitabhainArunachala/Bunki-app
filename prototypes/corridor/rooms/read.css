@@ -1788,6 +1788,7 @@ html[data-room='reader'] body:not(#\#):not(#\#) .article-sources .article-facts 
 html[data-room='reader'] body:not(#\#):not(#\#) .article-sources .article-facts dt { font-weight: 600; color: var(--color-muted); }
 html[data-room='reader'] body:not(#\#):not(#\#) .article-sources .article-facts dd { color: var(--color-ink-2); }
 
+/* =====================================================================================
    THE SHELF AS A PAGE (night redesign 2026-11-23). One subject (the lead reading, set as the hero), then
    labelled sections each on one raised sheet; every list is the same row: a cover thumbnail, a quiet line of
    level · kind · date, the title in the headword serif, one line under it, a chevron. Tools close the page.
