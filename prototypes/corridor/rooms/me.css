@@ -431,12 +431,17 @@ html[data-room='settings'] main .settings-row-note { margin: 0; font: 400 var(--
 html[data-room='settings'] main .settings-row-text > .record-kept { margin: 0; font: 400 var(--type-caption)/1.45 var(--font-ui); color: var(--color-ink-2); }
 html[data-room='settings'] main .settings-row-text > .record-kept[hidden] { display: none; }
 
-/* the choices: one hairline-edged segmented control; the chosen one is inked */
+/* the choices: one hairline-edged segmented control; the chosen one is a quiet tint */
 html[data-room='settings'] main :is(.settings-language, .settings-layout-choice) {
   display: inline-flex; flex-wrap: nowrap; padding: 2px; border: 0; border-radius: var(--radius-control); background: transparent;
   box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-edge-strong);
 }
 html[data-room='settings'] main :is(.settings-language, .settings-layout-choice) button { min-width: 64px; min-height: 44px; }
+html[data-room='settings']:not(#\#):not(#\#) main :is(.settings-language, .settings-layout-choice) button { border-color: transparent; background: transparent; box-shadow: none; color: var(--color-ink-2); }
+html[data-room='settings']:not(#\#):not(#\#) main :is(.settings-language, .settings-layout-choice) button:is([aria-pressed='true'], [aria-checked='true']) {
+  background: color-mix(in srgb, var(--color-ink) 8%, var(--tone-raised)); color: var(--color-ink); font-weight: 700;
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-edge-strong);
+}
 html[data-room='settings'] main .settings-row.is-stack :is(.settings-layout-choice, .srs-pace-choice) { display: flex; }
 html[data-room='settings'] main .settings-row.is-stack :is(.settings-layout-choice, .srs-pace-choice) button { flex: 1 1 0; min-width: 0; }
 html[data-room='settings'] main .settings-pace-slot { display: block; }

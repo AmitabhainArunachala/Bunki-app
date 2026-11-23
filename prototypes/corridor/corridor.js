@@ -6702,7 +6702,7 @@ function renderShelfBody(search = null) {
   toolsToggle.id = 'shelf-tools-toggle';
   toolsToggle.setAttribute('aria-controls', toolsBox.id);
   const toolsFace = el('span', 'shelf-tools-toggle-label');
-  toolsFace.append(el('span', 'l-ja', tx('道具', 'Tools')));
+  toolsFace.append(el('span', 'l-ja', tx('道具', 'Tools')), el('span', 'shelf-tools-sub', tx('検索・練習・調べもの・設定', 'Search, practice, look-up and settings')));
   toolsToggle.append(uiIcon('tools'), toolsFace);
   // a filter in force is never invisible: the button says how many are set
   if (filtersSet) toolsToggle.append(el('span', 'shelf-tools-count', String(filtersSet)));
@@ -6831,7 +6831,7 @@ function renderShelfBody(search = null) {
     grid.append(meet.sec);
   }
   // the articles: a level strip, then the list a page at a time
-  const list = section('shelf-articles', '読み物', 'Articles', rest.length);
+  const list = section('shelf-articles', '読み物', 'Articles');
   list.sec.dataset.shelfSection = 'articles';
   const strip = el('div', 'shelf-levels');
   strip.setAttribute('role', 'group');
@@ -13773,7 +13773,7 @@ function buildListenRow(p) {
   const mark = el('button', 'play-mark');
   mark.type = 'button';
   mark.id = 'listen-open';
-  mark.append(uiIcon('speaker'));
+  mark.append(uiIcon('speaker'), el('span', 'tool-word', tx('聞く', 'Listen')));
   if (!clips.length && !live) {
     // F (the lead's ruling, 2026-10-18): with no recording for this article there is no mark at all — no dead control.
     // The row stays as an empty, hidden place (its passage named, so a late manifest or the voice layer can arm it in place)
@@ -13980,7 +13980,8 @@ function openReaderLayers(mark) {
 }
 /** A token as read: each written piece by its reading where it has one (the text's own furigana), kana and marks as written. */
 function readerLayersMark() {
-  const mark = el('button', 'layers-mark', '層');
+  const mark = el('button', 'layers-mark');
+  mark.append(el('span', 'tool-glyph', '層'), el('span', 'tool-word', tx('層', 'Layers')));
   mark.type = 'button';
   mark.id = 'layers-mark';
   mark.lang = 'ja';
@@ -14078,7 +14079,7 @@ function renderReader(main) {
   dialsToggle.title = tx('文字設定', 'text settings');
   dialsToggle.type = 'button';
   dialsToggle.id = 'dials-toggle';
-  dialsToggle.append(uiIcon('sliders'));
+  dialsToggle.append(uiIcon('sliders'), el('span', 'tool-word', tx('文字', 'Text')));
   dialsToggle.addEventListener('click', () => {
     S.dialsOpen = !S.dialsOpen;
     render();
