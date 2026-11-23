@@ -16,11 +16,12 @@
  * corridor.js touches this file once (one import beside the app); the single-file build has no such file.
  */
 const ROOT_ID = 'bunki-prototype-root';
+const INTRO_KEY = 'bunki-prototype:intro-dismissed:v1';
 const DRAFT_KEY = 'bunki-prototype:note-draft:v1';
 const POLL_MS = 15000;
 
 let host = null;
-let root, rail, opener, sheet, tabs, body, pointer;
+let root, rail, intro, opener, sheet, tabs, body, pointer;
 let active = 'new';
 let context = null; // what stood under the sheet when it opened
 let target = null; // the pointed-at element of the note being written
@@ -51,7 +52,8 @@ function button(cls, text, onClick) {
 }
 
 /** the new things, in a learner's words; `go` is an address of this same build, or a call. Empty: nothing is listed for this build. */
-/* New in this build (the night of 2026-11-23). Every line is something a learner can open and see; "Go" opens it. */
+/* New in this build: first what changed on the night of 2026-11-23, then the trials that were listed before it. Every
+ * line is something that can be opened and seen; "Go" opens it. */
 const NEW = [
   { id: 'me-goal', ja: 'あなたの目標', en: 'Your own goal',
     lineJa: '「自分」で、目指す試験とその回を選ぶと、その日までの日数を数えます。並ぶのは、始めたデッキと分野だけです。',
@@ -81,6 +83,48 @@ const NEW = [
     lineJa: '検索が先頭です。文法、四字熟語、形で探す、ことばの網は、同じ本のページになりました。',
     lineEn: 'Search leads. Grammar, four-character idioms, kanji by shape and the word web are pages of the same book.',
     go: './?room=search' },
+  // the trials listed here before the night of 2026-11-23, as they were: each is still in the build and opens from here
+  { rule: ['それより前からある試作', 'Trials from before that night'] },
+  { id: 'quests', ja: 'クエスト', en: 'Quests',
+    lineJa: '読んでいる文の「職業」からクエストをつくり、三つのことばの読みを答えて確かめます。',
+    lineEn: 'Make a quest from 職業 in a sentence you are reading: answer three readings and check each.',
+    go: './?read=bunki-essay-n1-city&word=%E8%81%B7%E6%A5%AD' },
+  { id: 'worldcraft', ja: '字を組み立てる', en: 'Build a character',
+    lineJa: '職・識・織を部品から組み立てて、残せます。',
+    lineEn: 'On 職, 識 or 織, put the character together from its parts and keep the build.',
+    go: './?room=search&kanji=%E8%81%B7' },
+  { id: 'passage', ja: '道のり', en: 'Passage',
+    lineJa: '職から織まで七つの字をたどり、字と字のつながりを見ます。',
+    lineEn: 'Walk seven stops from 職 to 織 and see how each character leads to the next.',
+    go: './?room=search&kanji=%E8%AD%98' },
+  { id: 'orbit', ja: '廻 めぐり', en: 'Orbit word field',
+    lineJa: 'ことばが五つの輪をめぐり、通るたびに中心へ近づきます。',
+    lineEn: 'Words circle on five rings, and each pass pulls one toward the centre.',
+    go: () => import('./modules/orbit-preview.mjs').then((orbit) => orbit.openOrbitPreview({ tx: host.tx })) },
+  { id: 'library', ja: '候補の読みもの 107', en: '107 candidate readings',
+    lineJa: '本棚の終わりに、候補の読みものが107あります。選ばれるのを待っています。',
+    lineEn: '107 more things to read at the end of the bookshelf, each tagged candidate, waiting for your choice.',
+    go: './?entry=shelf&pl=candidates' },
+  { id: 'sakura', ja: 'さくらの声で聞く記事', en: 'An article in Sakura’s voice',
+    lineJa: '一つの記事を、さくらの声で聞けます。スピーカーの印を押し、次に再生を押します。',
+    lineEn: 'One article is read aloud in Sakura’s voice: press the speaker mark, then Play.',
+    go: './?read=jawiki%3A5294446' },
+  { id: 'shared-study', ja: '新しい学習画面', en: 'New study screen',
+    lineJa: 'Nihongo Study の学習画面を、Bunki の中で使えます。ここでの記録は、ふだんの記録とは別です。',
+    lineEn: 'The study screen of the Nihongo Study app, inside Bunki. What you do there is kept apart from your record.',
+    go: './?deck=n2&sharedStudy=preview' },
+  { id: 'grammar', ja: '文法デッキ', en: 'Grammar deck',
+    lineJa: '文法を、意味と想起で練習するデッキです。新しい学習画面の中にあります。',
+    lineEn: 'Grammar points, by meaning and by recall. It lives inside the new study screen.',
+    go: './?deck=shared-grammar&sharedStudy=preview' },
+  { id: 'rajomon', ja: '羅城門 · 五つの字から', en: 'Rajōmon from five more kanji',
+    lineJa: '門の風景に、間・聞・問・開・閉のページからも入れます。',
+    lineEn: 'The gate scene now opens from 間, 聞, 問, 開 and 閉 as well as from 門.',
+    go: './?room=search&kanji=%E9%96%93' },
+  { id: 'places', ja: '五つの場所', en: 'Five places',
+    lineJa: 'アプリ全体の別の並べ方です。もとに戻すには、この一覧の「いつもの並びへ」を押します。',
+    lineEn: 'Another arrangement of the whole app: Review, Bookshelf, Dictionary, Tests, Progress.',
+    go: './?layout=places&entry=shelf', back: './?layout=current&entry=shelf' },
 ];
 const NOT_YET = [
   ['ワンタップの不具合報告：中継先とその鍵が必要です。', 'One-tap problem reports: they need a relay and its key.'],
@@ -296,7 +340,14 @@ function schedule() {
 }
 
 // ----------------------------------------------------------------------------------------------------------- the sheet
+/** the one line of the first open, gone for good once the sheet has been opened or OK pressed */
+function dismissIntro() {
+  if (intro.hidden) return;
+  intro.hidden = true;
+  write(INTRO_KEY, '1');
+}
 function openSheet(tab = active) {
+  dismissIntro();
   if (sheet.open) return;
   context = snapshot();
   active = tab;
@@ -359,15 +410,19 @@ function pageRows() {
       return line;
     });
 }
+function mark() { const seal = h('span', 'pl-new', t('新', 'new')); seal.setAttribute('aria-hidden', 'true'); return seal; }
 function renderNew() {
-  body.append(renderTrial(), ...pageRows());
-  if (!NEW.length) body.append(h('p', 'pl-note', t('この版に載せるものは、まだありません。', 'Nothing is listed for this build yet.')));
+  body.append(renderTrial(), ...pageRows(), h('p', 'pl-note', t('この版でつくられた、またはつながったものです。アプリの中で入口になるものには「新」の印がついています。',
+    'Built or connected in this build. Where one has a door in the app, the door carries the mark.')));
   const list = h('ul', 'pl-list');
   for (const item of NEW) {
+    // a line that only names the group of rows after it
+    if (item.rule) { list.append(h('li', 'pl-rule pl-list-rule', t(...item.rule))); continue; }
     const row = h('li', 'pl-item');
     row.dataset.plItem = item.id;
     const text = h('div', 'pl-item-text');
     const name = h('p', 'pl-item-name', t(item.ja, item.en));
+    name.append(mark());
     text.append(name, h('p', 'pl-item-line', t(item.lineJa, item.lineEn)));
     const actions = h('div', 'pl-item-go');
     const go = button('pl-go', t('行く', 'Go'), () => travel(item.go));
@@ -994,6 +1049,7 @@ function renderTrial() {
   const text = h('div', 'pl-item-text');
   const name = h('p', 'pl-item-name', t('糸 深さ · 試し', '糸 Depth · trial'));
   name.id = 'pl-ito-name';
+  name.append(mark());
   text.append(name, h('p', 'pl-item-line', t('深くもぐるほど光が変わります。ことばで夕暮れ、字の中で夜。左の赤い糸が道すじです。',
     'The light follows how deep you are: dusk on a word, night inside a character. The red cord on the left is the way back up.')));
   const control = button('pl-switch', '', () => setIto(!ito.on));
@@ -1012,9 +1068,13 @@ function build() {
   root.dataset.plRows = '1';
   rail = h('div', 'pl-rail');
   if (typeof rail.showPopover === 'function') rail.setAttribute('popover', 'manual');
+  intro = h('div', 'pl-intro');
+  intro.setAttribute('role', 'status');
+  intro.hidden = read(INTRO_KEY) === '1';
+  intro.append(h('p', 'pl-intro-text'), button('pl-intro-ok', '', dismissIntro));
   opener = button('pl-open', '試', () => openSheet());
   opener.id = 'prototype-open';
-  rail.append(opener);
+  rail.append(intro, opener);
 
   sheet = h('dialog', 'pl-sheet');
   sheet.id = 'prototype-sheet';
@@ -1051,6 +1111,10 @@ function build() {
 }
 /** the words that follow the interface language outside the sheet */
 function paintWords() {
+  intro.querySelector('.pl-intro-text').textContent = t(
+    'これは試作版です。新しいものには「新」の印があります。このボタンで一覧を見て、気になるところを書けます。',
+    'This is the prototype. New things carry the mark “new”. This button lists them and takes your notes.');
+  intro.querySelector('.pl-intro-ok').textContent = t('わかった', 'OK');
   opener.setAttribute('aria-label', t('試作版：新しいものの一覧と、気になるところのメモ', 'Prototype: what is new, and your notes'));
   opener.title = t('試作版', 'Prototype');
 }
