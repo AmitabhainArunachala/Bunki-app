@@ -678,3 +678,168 @@ html[data-room='tutor'] body:not([data-view='drift']) main details.tutor-row .se
   box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line);
   color: var(--color-ink);
 }
+
+/* ==========================================================================================
+   Sentence practice: the sentence is the subject, on one sheet; the choices and each way of practising are
+   labelled sheets of rows; the one filled button is the one thing to do next.
+   ========================================================================================== */
+html[data-room='sentence-practice'] body:not([data-view='drift']) main { padding-bottom: var(--space-6); }
+html[data-room='sentence-practice'] body:not(#\#):not(#\#) main #sentence-practice-back {
+  min-height: 44px;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font: 600 var(--type-chrome)/1.3 var(--font-ui);
+  color: var(--color-accent);
+}
+html[data-room='sentence-practice'] body main > .eyebrow {
+  margin: 0 0 var(--space-2);
+  font: 600 var(--type-caption)/1.2 var(--font-ui);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+html[data-room='sentence-practice'] body main > .view-title {
+  margin: 0 0 var(--space-2);
+  font: 800 var(--type-hero)/1.08 var(--font-headword);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+html[data-room='sentence-practice'] body:not(.ui-bi) main > .view-title { letter-spacing: 0.04em; }
+html[data-room='sentence-practice'] body main > .intro { margin: 0 0 var(--space-4); font: 400 var(--type-control)/1.6 var(--font-reading); color: var(--color-ink-2); }
+html[data-room='sentence-practice'] body main .teacher-source-credit { margin: 0 0 var(--space-4); font: 400 var(--type-label)/1.5 var(--font-ui); color: var(--color-muted); }
+html[data-room='sentence-practice'] body main .teacher-note { margin: var(--space-2) 0 0; font: 400 var(--type-label)/1.55 var(--font-ui); color: var(--color-ink-2); }
+html[data-room='sentence-practice'] body main .teacher-note:empty { display: none; }
+
+/* the subject: the sentence, set large in the headword face on paper */
+html[data-room='sentence-practice'] body main blockquote.sentence-original {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--tone-raised);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+  font: 500 var(--type-lead)/1.9 var(--font-headword);
+  color: var(--color-ink);
+}
+html[data-room='sentence-practice'] body main .sentence-cloze-preview { margin: var(--space-3) 0 var(--space-2); font: 400 var(--type-lead)/1.9 var(--font-reading); color: var(--color-ink-2); }
+html[data-room='sentence-practice'] body main .sentence-gap { color: var(--color-accent); border-bottom: var(--stroke-hairline) solid currentColor; }
+
+/* the choices: a sheet of two rows, then the one filled button */
+html[data-room='sentence-practice'] body main .sentence-choices { margin: var(--space-4) 0; padding: 0; border: 0; }
+html[data-room='sentence-practice'] body main .sentence-choices legend {
+  margin: 0 0 var(--space-2) var(--space-1);
+  padding: 0;
+  font: 600 var(--type-caption)/1.2 var(--font-ui);
+  letter-spacing: 0.1em;
+  color: var(--color-muted);
+}
+html[data-room='sentence-practice'] body main .sentence-option {
+  gap: var(--space-3);
+  min-height: 64px;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--tone-raised);
+  align-items: center;
+}
+html[data-room='sentence-practice'] body main .sentence-option:first-of-type { border-radius: var(--radius-card) var(--radius-card) 0 0; }
+html[data-room='sentence-practice'] body main .sentence-option:last-of-type { border-radius: 0 0 var(--radius-card) var(--radius-card); }
+html[data-room='sentence-practice'] body main .sentence-option:only-of-type { border-radius: var(--radius-card); }
+html[data-room='sentence-practice'] body main .sentence-option + .sentence-option { border-top: var(--stroke-hairline) solid var(--color-line); }
+html[data-room='sentence-practice'] body main .sentence-option input { flex: none; min-width: 24px; min-height: 24px; margin: 0; accent-color: var(--color-lacquer); }
+html[data-room='sentence-practice'] body main .sentence-option strong { font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink); }
+html[data-room='sentence-practice'] body main .sentence-option small { margin-top: 2px; font: 400 var(--type-label)/1.45 var(--font-ui); color: var(--color-ink-2); }
+html[data-room='sentence-practice'] body:not([data-view='drift']) main #sentence-practice-confirm {
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-lacquer);
+  color: var(--color-lacquer-ink);
+  font: 700 var(--type-lead)/1.2 var(--font-ui);
+  box-shadow: none;
+}
+html[data-room='sentence-practice'] body:not([data-view='drift']) main #sentence-practice-confirm:disabled { background: var(--color-fill); color: var(--color-muted); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line); }
+
+/* each way of practising: a labelled sheet */
+html[data-room='sentence-practice'] body main :is(.sentence-practice-section, .sentence-practice-history, .sentence-reading-suggestions) {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--tone-raised);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+html[data-room='sentence-practice'] body main :is(.sentence-practice-section, .sentence-practice-history, .sentence-reading-suggestions) > h2 {
+  margin: 0 0 var(--space-2);
+  font: 600 var(--type-caption)/1.2 var(--font-ui);
+  letter-spacing: 0.1em;
+  color: var(--color-muted);
+}
+html[data-room='sentence-practice'] body.ui-bi main :is(.sentence-practice-section, .sentence-practice-history, .sentence-reading-suggestions) > h2 { letter-spacing: 0.16em; text-transform: uppercase; }
+html[data-room='sentence-practice'] body main .sentence-production-prompt { margin: 0 0 var(--space-2); font: 500 var(--type-lead)/1.6 var(--font-reading); color: var(--color-ink); }
+html[data-room='sentence-practice'] body main .sentence-practice-section .sentence-cloze-preview { margin-top: 0; }
+html[data-room='sentence-practice'] body main .sentence-practice-section label:not(.sentence-option) { display: block; margin: var(--space-3) 0 var(--space-1); font: 600 var(--type-label)/1.3 var(--font-ui); color: var(--color-ink-2); }
+html[data-room='sentence-practice'] body main .sentence-response {
+  max-width: none;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-fill);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line);
+  font: 400 var(--type-lead)/1.7 var(--font-reading);
+  color: var(--color-ink);
+}
+/* the buttons inside a sheet are quiet rows; saving what you wrote is the one filled button */
+html[data-room='sentence-practice'] body:not(#\#):not(#\#) main :is(.sentence-practice-section, .sentence-practice-history, .sentence-reading-suggestions) button.chip {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 52px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: var(--stroke-hairline) solid var(--color-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+  font: 600 var(--type-control)/1.3 var(--font-ui);
+  color: var(--color-accent);
+}
+html[data-room='sentence-practice'] body:not(#\#):not(#\#) main button.chip:disabled { color: var(--color-muted); }
+html[data-room='sentence-practice'] body:not(#\#):not(#\#) main #sentence-production-save {
+  justify-content: center;
+  min-height: 52px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-lacquer);
+  color: var(--color-lacquer-ink);
+  font-weight: 700;
+}
+html[data-room='sentence-practice'] body:not(#\#):not(#\#) main #sentence-production-save:disabled { background: var(--color-fill); color: var(--color-muted); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line); }
+html[data-room='sentence-practice'] body main .sentence-practice-section .teacher-actions { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
+html[data-room='sentence-practice'] body main .sentence-response-row { padding: var(--space-3) 0; border-bottom: var(--stroke-hairline) solid var(--color-line); }
+html[data-room='sentence-practice'] body main .sentence-response-text { margin: 0; font: 400 var(--type-control)/1.7 var(--font-reading); }
+
+/* the library of saved sentences: rows */
+html[data-room='sentence-practice'] body main .sentence-library { margin: 0 0 var(--space-4); padding: 0 var(--space-4); border-radius: var(--radius-card); background: var(--tone-raised); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card); }
+html[data-room='sentence-practice'] body main .sentence-library > summary { min-height: 52px; display: flex; align-items: center; font: 600 var(--type-caption)/1.2 var(--font-ui); letter-spacing: 0.1em; color: var(--color-muted); }
+html[data-room='sentence-practice'] body main .sentence-library-entry { min-height: 60px; padding: var(--space-3) 0; border: 0; border-top: var(--stroke-hairline) solid var(--color-line); background: none; }
+html[data-room='sentence-practice'] body main .sentence-library-entry span { font: 500 var(--type-control)/1.5 var(--font-headword); color: var(--color-ink); }
+html[data-room='sentence-practice'] body main .sentence-library-entry small { font: 400 var(--type-label)/1.4 var(--font-ui); color: var(--color-muted); opacity: 1; }
+html[data-room='sentence-practice'] body:not(#\#):not(#\#) main > button.chip:not(#sentence-practice-back) {
+  min-height: 44px;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font: 600 var(--type-chrome)/1.3 var(--font-ui);
+  color: var(--color-accent);
+}

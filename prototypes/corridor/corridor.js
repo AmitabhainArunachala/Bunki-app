@@ -25109,7 +25109,7 @@ function leaveSentencePractice() {
   S.view = state?.returnView || (placesLayout() ? 'tests' : 'tray'); S.sentencePracticeView = null;
   render(); window.scrollTo(0, state?.returnScroll || 0);
 }
-function renderSentencePracticeLibrary(main) {
+function renderSentencePracticeLibrary(main, open = false) {
   const entries = S.sentencePractice?.entries || [];
   if (!entries.length) return;
   const drafts = new Map(entries.map(entry => [entry.plan.id, ['production', 'listening'].filter(mode => {
@@ -25120,7 +25120,7 @@ function renderSentencePracticeLibrary(main) {
       (view?.state === 'conflict' && (view.recoveryDraft?.text || view.recoveryDraft?.transcriptOpened));
   })]));
   const unfinished = [...drafts.values()].reduce((count, modes) => count + modes.length, 0);
-  const section = el('details', 'sentence-library'); section.id = 'sentence-practice-library';
+  const section = el('details', 'sentence-library'); section.id = 'sentence-practice-library'; section.open = open;
   section.append(el('summary', '', tx(`保存した文の練習 ${entries.length} 件${unfinished ? ` · 下書き ${unfinished} 件` : ''}`,
     `Saved sentence practice · ${entries.length}${unfinished ? ` · ${unfinished} ${unfinished === 1 ? 'draft' : 'drafts'}` : ''}`)));
   for (const entry of entries.slice().reverse()) {
@@ -25485,7 +25485,12 @@ function renderSentencePractice(main) {
   const entry = state?.entryId ? sentencePracticeModule?.selectSentencePractice(S.sentencePractice, state.entryId) : null;
   const context = entry?.context || state?.context;
   if (!context || !sentencePracticeModule) {
-    main.append(el('p', 'intro', tx('練習する文を選び直す。', 'Choose the source phrase again.'))); return;
+    const saved = (S.sentencePractice?.entries || []).length > 0;
+    main.append(el('h1', 'view-title', tx('文の練習', 'Sentence practice')),
+      el('p', 'intro', saved ? tx('保存した文から選ぶ。', 'Choose a sentence you saved.')
+        : tx('読んでいて気になった文を練習に使える。記事で語をひらき、「練習する」を選ぶと、ここに並ぶ。',
+          'Sentences you practise from your reading appear here. Open a word in an article and choose Practice it.')));
+    renderSentencePracticeLibrary(main, true); return;
   }
   main.classList.add('sentence-practice');
   if (entry?.plan.kind === 'kanji-reading' || state.kind === 'kanji-reading') {
