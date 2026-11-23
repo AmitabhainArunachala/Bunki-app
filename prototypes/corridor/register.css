@@ -173,60 +173,6 @@ html[data-register="shelf"] .search-field::placeholder { color: var(--faint); }
 /* ------------------------------------------------------------ 4 · JLPT ROOM
    A room, not a form: bilingual name, five level seals, three lengths as
    sheets with the time beneath, the offered practice as one washi plate. */
-html[data-register="jlpt"] .exam-intro { font-size: var(--type-body); color: var(--ink-2); margin: 10px 0 18px; }
-.exam-levels { gap: 8px; margin: 0 0 14px; }
-.exam-levels .chip {
-  font-family: var(--display);
-  font-size: var(--type-lead);
-  min-width: 56px;
-  min-height: 48px;
-  padding: 0 12px;
-  border-radius: var(--radius-control);
-  border: var(--paper-edge);
-  background: var(--ground-0);
-  box-shadow: none;
-  color: var(--ink-2);
-}
-.exam-levels .chip[aria-pressed="true"] {
-  color: var(--ground-0);
-  background: var(--ink);
-  border-color: var(--ink);
-  box-shadow: none;
-}
-.exam-lengths { gap: 10px; margin: 0 0 22px; }
-.exam-length {
-  border-radius: var(--radius-control);
-  border: var(--paper-edge);
-  background: var(--ground-0);
-  box-shadow: var(--paper-shadow);
-  padding: 14px 12px 12px;
-  font-family: var(--display);
-  font-size: var(--type-lead);
-  color: var(--ink);
-}
-.exam-length[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink), var(--paper-shadow); }
-.exam-length-time { font-family: var(--sans); font-size: var(--type-caption); letter-spacing: 0.1em; color: var(--faint); margin-top: 6px; }
-.assessment-room .exam-form {
-  background: var(--ground-0);
-  border: var(--paper-edge);
-  box-shadow: var(--paper-shadow);
-  border-radius: var(--radius-card);
-  padding: 18px 18px 14px;
-  margin: 0 0 14px;
-}
-.assessment-room .exam-form h2 { font-size: var(--type-reading); margin: 0 0 6px; }
-.assessment-room .exam-form .exam-skills,
-.assessment-room .exam-form .exam-status { font-family: var(--sans); font-size: var(--type-caption); letter-spacing: 0.06em; color: var(--ink-2); }
-.assessment-room .exam-form .exam-status { color: var(--faint); }
-.assessment-room h2.exam-section-heading {
-  font-family: var(--sans);
-  font-size: var(--type-caption);
-  letter-spacing: 0.16em;
-  color: var(--faint);
-  margin: 26px 0 10px;
-  padding-top: 12px;
-  border-top: var(--rule);
-}
 
 /* --------------------------------------------------------- 5 · THE ATTEMPT
    The question is a sheet of paper on the ground. A section rule replaces
@@ -375,17 +321,6 @@ html[data-register="attempt"] .exam-leave-controls .chip {
   letter-spacing: 0.08em;
   color: var(--ink-2);
 }
-
-/* the threshold — one sheet, the rule stated, two doors of different weight */
-html[data-register="threshold"] .exam-confirm {
-  background: var(--ground-0);
-  border: var(--paper-edge);
-  box-shadow: var(--paper-shadow);
-  border-radius: var(--radius-card);
-  padding: 22px 20px;
-  margin-top: 12px;
-}
-html[data-register="threshold"] .exam-confirm h1 { font-size: var(--type-section); }
 
 /* ------------------------------------------------------------- 6 · RESULTS
    The number is the headline; two sheets under two section rules; the

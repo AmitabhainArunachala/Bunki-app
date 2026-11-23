@@ -477,7 +477,7 @@ export function createAssessmentView(host) {
     const older = host.olderSets?.(level) || { state: 'failed', sets: [] };
     const sets = older.sets;
     const block = node('section', 'exam-older'); block.dataset.examOlder = level; block.dataset.olderState = older.state;
-    if (hasTests) block.append(sectionHeading('以前の練習セット', 'Older practice sets'));
+    block.append(sectionHeading('以前の練習セット', 'Older practice sets'));
     if (older.state === 'loading') { block.append(node('p', 'exam-status', tx('以前の練習セットを読み込み中…', 'Loading the older practice sets…'))); main.append(block); return; }
     if (older.state === 'failed') {
       block.append(node('p', 'exam-status', hasTests
@@ -486,25 +486,24 @@ export function createAssessmentView(host) {
       block.append(button(tx('もう\u4E00度読み込む', 'Try loading again'), 'exam-older-retry', () => host.retryOlderIndex?.()));
       main.append(block); return;
     }
-    block.append(node('p', '', hasTests
-      ? tx(`アプリの単語表と例文から、${level}の短い練習セットです（${sets.length}つ）。`,
-        `${sets.length} short ${level} sets from the app’s word lists and example sentences.`)
-      : sets.length
+    if (!hasTests || !sets.length) block.append(node('p', '', sets.length
         ? tx(`${level}のテストは、まだありません。アプリの単語表と例文から、${level}の短い練習セットが${sets.length}つあり、今すぐ使えます。`,
           `No ${level} tests yet. ${sets.length} short ${level} sets from the app’s word lists and example sentences are ready now.`)
         : tx(`${level}のテストは、まだありません。`, `No ${level} tests yet.`)));
     if (sets.length) block.append(node('p', 'exam-older-limits', tx('語彙・文法・読解のみ。聴解と時間制限はありません。', 'Vocabulary, grammar and reading only — no listening, no timer.')));
+    const body = node('div', 'exam-sheet-body');
     for (const set of sets) {
       const door = button(host.english() ? (set.title.en || set.title.ja) : set.title.ja, null, () => host.startOlder(set.setId), 'entry-row exam-older-set');
       door.dataset.legacySet = set.setId;
       door.append(node('span', 'exam-older-meta', tx(`${set.items}問`, `${set.items} questions`)));
       door.disabled = !!host.olderSetLoading?.(set.setId);
-      block.append(door);
+      body.append(door);
       if (host.olderSetFailed?.(set.setId)) {
         const failure = node('p', 'exam-status exam-older-failed', tx('このセットを読み込めませんでした。もう\u4E00度押すと再試行します。', 'This set couldn’t load. Press it again to retry.'));
-        failure.dataset.olderFailed = set.setId; block.append(failure);
+        failure.dataset.olderFailed = set.setId; body.append(failure);
       }
     }
+    if (sets.length) block.append(body);
     main.append(block);
   }
   function renderCatalog(main) {
@@ -549,42 +548,68 @@ export function createAssessmentView(host) {
       else if (!loading) void loadCatalog();
       return;
     }
-    renderOfficial(main);
     const written = catalog.entries.filter(entry => entry.level === level && entry.mode === 'written' && !isOfficial(entry));
-    if (written.length) {
-      const group = node('section', 'exam-written'); group.dataset.examWritten = level;
-      group.append(sectionHeading('筆記テスト', 'Written tests: vocabulary, grammar, reading', '筆記テスト（文字・語彙・文法・読解）'));
-      group.append(node('p', 'exam-status', tx('オリジナル問題です。聴解はありません。出典は各テストの下にあります。',
-        'Original questions, no listening. Each test lists its sources.')));
-      for (const entry of written) renderCard(group, entry);
-      main.append(group);
-    }
     const entries = catalog.entries.filter(entry => entry.level === level && entry.mode === length && !isOfficial(entry));
     const sections = catalog.entries.filter(entry => entry.level === level && entry.mode === 'section' && !isOfficial(entry));
     const levelChecked = catalog.entries.some(entry => entry.level === level && entry.mode !== 'written' && !isOfficial(entry));
-    if (levelChecked && !entries.length) main.append(node('p', '', tx('この長さの確認済みテストは、まだありません。', 'No checked test of this length yet.')));
-    for (const [index, entry] of [...entries, ...sections].entries()) {
-      if (index === entries.length && sections.length) main.append(sectionHeading('分野別の練習', 'Practice by skill'));
-      renderCard(main, entry);
+    // the one primary: only when this learner has already finished a test at this level, the first ready test they have not finished
+    const doneIds = new Set(taken.filter(attempt => attempt.status !== 'in-progress' && attempt.status !== 'abandoned').map(attempt => attempt.form?.formId));
+    const next = taken.some(attempt => trackOf(attempt) === level && doneIds.has(attempt.form?.formId))
+      ? [...written, ...entries, ...sections].find(entry => entry.availability.ready && !doneIds.has(entry.id)) : null;
+    if (next) {
+      const go = button(tx(`次のテスト：${titleOf(next)}`, `Next test: ${titleOf(next)}`), null, () => { confirmation = { kind: 'start', entry: next }; refresh(); }, 'take exam-next');
+      go.dataset.examNext = next.id; go.disabled = host.pending(); main.append(go);
     }
+    const shown = [];
+    const group = (cls, ja, en, jaAlone, list) => {
+      const sheet = node('section', cls); const body = node('div', 'exam-sheet-body');
+      sheet.append(sectionHeading(ja, en, jaAlone), body);
+      for (const entry of list) { renderCard(body, entry); shown.push(entry); }
+      main.append(sheet); return sheet;
+    };
+    if (written.length) group('exam-written', '筆記テスト', 'Written tests', '筆記テスト', written).dataset.examWritten = level;
+    if (entries.length) group('exam-length-group', `${LENGTHS[length][0]}模試`, `${LENGTHS[length][1]} mock tests`, `${LENGTHS[length][0]}模試`, entries);
+    else if (levelChecked) main.append(node('p', 'exam-status', tx('この長さの確認済みテストは、まだありません。', 'No checked test of this length yet.')));
+    if (sections.length) group('exam-skill-group', '分野別の練習', 'Practice by skill', '分野別の練習', sections);
     // The older corpus-built sets stay reachable below every level's tests.
     if (!levelChecked || written.length) renderOlderSets(main, written.length > 0);
+    renderOfficial(main);
+    const records = node('div', 'exam-sheet-body exam-records');
     const attempts = host.library()?.attempts || [];
-    if (attempts.length || host.received?.().length) main.append(button(tx('これまでの結果', 'Test history'), 'exam-history', () => { historyOpen = true; refresh(); }));
-    main.append(button(tx('以前の短い練習セット（全レベル）', 'All older practice sets, every level'), 'exam-legacy', () => { legacyOpen = true; refresh(); }));
+    if (attempts.length || host.received?.().length) records.append(button(tx('これまでの結果', 'Test history'), 'exam-history', () => { historyOpen = true; refresh(); }));
+    records.append(button(tx('以前の短い練習セット（全レベル）', 'All older practice sets, every level'), 'exam-legacy', () => { legacyOpen = true; refresh(); }));
+    main.append(records);
+    sourcesFold(main, shown);
+  }
+  // one Sources fold for the page: what the tests on it are and where their material comes from
+  function sourcesFold(main, shown) {
+    if (!shown.length) return;
+    const details = node('details', 'exam-sources');
+    details.append(node('summary', '', tx('出典', 'Sources')));
+    details.append(node('p', '', shown.every(entry => entry.sourceClass === 'original-ai')
+      ? tx('JLPTの出題形式に沿って作成したオリジナル問題です。聴解を含まないテストもあります。', 'Original questions written to follow the JLPT format. Written tests have no listening.')
+      : tx('出典と利用条件を以下に示します。', 'Sources and usage details are listed below.')));
+    details.append(node('p', '', tx('JLPT公式問題ではありません。', 'Not an official JLPT paper.')));
+    const seen = new Set();
+    for (const entry of shown) for (const sourceId of entry.sourceIds || []) {
+      if (seen.has(sourceId)) continue; seen.add(sourceId);
+      const source = (catalog?.sources || []).find(row => row.id === sourceId);
+      if (!source?.url || !/^https:\/\//u.test(source.url)) continue;
+      const link = node('a', '', source.title || sourceId); link.href = source.url;
+      link.target = '_blank'; link.rel = 'noopener noreferrer'; details.append(link);
+    }
+    main.append(details);
   }
   // Real JLPT papers the learner imported on this device. Never mixed with the original tests.
   function renderOfficial(main) {
     const group = node('section', 'exam-official'); group.dataset.examOfficial = level;
-    group.append(sectionHeading('本物の試験', 'Real JLPT papers, this device only', '本物の試験（この端末だけ）'));
+    group.append(sectionHeading('本物の試験', 'Real JLPT papers', '本物の試験（この端末だけ）'));
     const imported = catalog.entries.filter(entry => isOfficial(entry) && entry.level === level);
     group.append(node('p', 'exam-status', imported.length
-      ? tx('日本語能力試験の公式問題集から、この端末に読み込んだ問題です。個人学習用で、バックアップ・同期・外部のAIには送りません。',
-        'Questions from the official JLPT workbooks, imported on this device for personal study. They never go into backups, sync or an outside AI.')
-      // H2-fix (H2-6, Grok's H2 walk): the same three facts in a learner's words: his own workbook, made into a private file
-      // for himself, brought in here (the file picker below still takes the .kairo-private-pack file)
-      : tx(`${level}の本物の試験は、まだありません。自分の公式問題集から、自分だけが使うファイルを Mac で作り、ここで読み込みます。この端末から出ません。`,
-        `No real ${level} test here yet. If you own an official JLPT workbook, you can turn it into a private file for yourself on your Mac and bring it in here. It stays on this device.`)));
+      ? tx('公式問題集から、この端末に読み込んだ問題です。バックアップ・同期・外部のAIには送りません。',
+        'Imported from the official JLPT workbooks, for personal study. They stay on this device: no backups, sync or outside AI.')
+      : tx('自分の公式問題集から、自分だけが使うファイルを Mac で作り、ここで読み込めます。この端末から出ません。',
+        'If you own an official JLPT workbook, you can turn it into a private file on your Mac and bring it in here. It stays on this device.')));
     for (const entry of imported) renderOfficialCard(group, entry);
     const label = node('label', 'chip exam-official-import');
     label.append(node('span', '', importing ? tx('確認して保存しています…', 'Checking and saving…') : tx('本物の試験を読み込む', 'Import a real test')));
@@ -630,30 +655,23 @@ export function createAssessmentView(host) {
     remove.dataset.officialRemove = entry.id; card.append(remove);
     main.append(card);
   }
+  // one row per test: its name, one quiet line (questions, minutes, sections), and at the right what you did last
   function renderCard(main, entry) {
     const card = node('article', 'exam-form'); card.dataset.examForm = entry.id;
-    card.append(node('h2', '', titleOf(entry)), node('p', 'exam-form-meta',
-      tx(`${entry.questionCount}問 · 約${entry.durationMinutes}分`, `${entry.questionCount} questions · about ${entry.durationMinutes} min`)));
-    const papers = entryPapers(entry);
-    if (papers.length) card.append(node('p', 'exam-form-timing', tx(
-      `本試験と同じ時間割：${papers.map(row => `${row.label} ${row.minutes}分`).join('／')}`,
-      `Timed like the real exam: ${papers.map(row => `${row.label} ${row.minutes} min`).join(' / ')}`)));
-    else if (entry.review?.status === 'machine-checked') card.append(node('p', 'exam-form-timing', tx(
-      `${entry.questionCount}問の練習（模試ではありません）`, `${entry.questionCount}-question practice, not a mock test`)));
-    card.append(node('p', 'exam-skills', Object.entries(SKILLS)
-      .filter(([skill]) => Number(entry.skillCounts?.[skill]) > 0)
-      .map(([, labels]) => tx(...labels)).join(' · ')));
-    if (entry.mode === 'section') card.append(node('p', 'exam-status',
-      tx('この練習は聴解を含みません。分野ごとの正答数と、復習する内容を確認できます。',
-        'Written practice without listening. See your results by skill and what to review next.')));
-    if (entry.availability.ready) {
-      const start = button(['section', 'written'].includes(entry.mode) ? tx('練習を始める', 'Start practice') : tx('始める', 'Start test'), null, async () => {
-        confirmation = { kind: 'start', entry }; refresh();
-      }, 'take'); start.dataset.examStart = entry.id; start.disabled = host.pending(); card.append(start);
-    } else card.append(node('p', 'exam-status', hasListening(entry)
-      ? tx('問題・音声の確認中', 'Question and audio review in progress')
-      : tx('問題の確認中', 'Question review in progress')));
-    sourceDetails(card, entry); main.append(card);
+    const mine = (host.library()?.attempts || []).filter(attempt => attempt.form?.formId === entry.id);
+    const finished = mine.filter(attempt => attempt.status !== 'in-progress' && attempt.status !== 'abandoned');
+    const score = finished.length ? host.selection(finished.at(-1).attemptId)?.score : null;
+    const skills = Object.entries(SKILLS).filter(([skill]) => Number(entry.skillCounts?.[skill]) > 0).map(([, labels]) => tx(...labels)).join(' · ');
+    const lineText = [tx(`${entry.questionCount}問`, `${entry.questionCount} questions`), tx(`約${entry.durationMinutes}分`, `${entry.durationMinutes} min`), skills].filter(Boolean).join(' · ');
+    const ready = entry.availability.ready;
+    const start = ready ? button('', null, () => { confirmation = { kind: 'start', entry }; refresh(); }, 'exam-row') : node('div', 'exam-row');
+    start.append(node('span', 'exam-row-title', titleOf(entry)), node('span', 'exam-row-line', lineText));
+    const aside = score ? `${score.correct}/${score.totalItems}`
+      : mine.some(attempt => attempt.status === 'in-progress') ? tx('途中', 'In progress')
+        : ready ? '' : tx('確認中', 'In review');
+    if (aside) start.append(node('span', 'exam-row-aside', aside));
+    if (ready) { start.dataset.examStart = entry.id; start.disabled = host.pending(); }
+    card.append(start); main.append(card);
   }
   function renderConfirmation(main, value) {
     const section = node('section', 'exam-confirm'); section.setAttribute('aria-labelledby', 'exam-confirm-title');

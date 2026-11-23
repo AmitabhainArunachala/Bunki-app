@@ -7021,15 +7021,6 @@ body.v-depth-layered .skip-grid-viewport { border-block-color: var(--edge); }
 }
 .exam-intro, .exam-instruction, .exam-form-meta, .exam-score-note { line-height: 1.6; }
 .exam-levels, .exam-lengths, .exam-leave-controls { display: flex; gap: .6rem; flex-wrap: wrap; margin: 1.2rem 0; }
-.exam-levels .chip[aria-pressed="true"], .exam-length[aria-pressed="true"] {
-  border-color: currentColor; box-shadow: inset 0 -3px currentColor;
-}
-.exam-length { flex: 1 1 150px; min-width: 0; padding: 1rem; border: 1px solid var(--line);
-  border-radius: var(--radius-control); background: transparent; color: inherit; font: inherit; text-align: start; }
-.exam-length-time { display: block; font-size: var(--type-caption); margin-top: .4rem; line-height: 1.5; }
-.exam-form { padding: 1.25rem 0; border-bottom: 1px solid var(--line); }
-.exam-form h2 { font-size: var(--type-lead); margin: 0 0 .5rem; }
-.exam-form .take { margin: 1rem 0 .5rem; }
 .exam-skills { font-size: var(--type-chrome); line-height: 1.6; }
 .exam-status, .exam-save, .exam-version { font-size: var(--type-label); line-height: 1.6; }
 .exam-sources { margin: 1rem 0; font-size: var(--type-chrome); line-height: 1.7; }

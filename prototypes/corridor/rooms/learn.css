@@ -753,3 +753,213 @@ html[data-room='lessons'] body:not([data-view='drift']) #app:not(#\#):not(#\#):n
   color: var(--color-ink);
 }
 html[data-room='lessons'] body:not([data-view='drift']) #app:not(#\#):not(#\#):not(#\#) > main:has(> #kanji-course-title) > [id^='kanji-course-result-']::after { content: '›'; color: var(--color-muted); font: 400 var(--type-chrome)/1 var(--font-ui); }
+
+/* ==========================================================================
+   The JLPT tests room (html[data-room='jlpt']): one page of the book. A title block, a level
+   switch, then one sheet of raised paper per group (written tests, mock tests, practice by skill,
+   older sets, real papers). A test is one row: name, one quiet line, what you did last at the right.
+   ========================================================================== */
+html[data-room='jlpt'] body:not(.zen):not([data-view='entry']):not([data-view='drift']) #app > main.assessment-room {
+  width: 100%; max-width: 640px; margin: 0 auto; padding: var(--space-4) var(--space-4) var(--space-8);
+}
+html[data-room='jlpt'] body #app > main.assessment-room > h1.view-title {
+  margin: 0 0 var(--space-2); font: 800 var(--type-hero)/1.08 var(--font-headword); letter-spacing: -0.01em; color: var(--color-ink);
+}
+html[data-room='jlpt'] body:not(.ui-bi) #app > main.assessment-room > h1.view-title { letter-spacing: 0.04em; }
+html[data-room='jlpt'] body #app > main.assessment-room > .exam-intro {
+  margin: 0 0 var(--space-4); font: 400 var(--type-chrome)/1.55 var(--font-ui); color: var(--color-ink-2);
+}
+/* the level switch and the length switch: one segmented control each, the chosen one in lacquer */
+html[data-room='jlpt'] body #app main.assessment-room :is(.exam-levels, .exam-lengths) {
+  display: flex; gap: 0; margin: 0 0 var(--space-3); padding: 2px; border-radius: var(--radius-card);
+  background: var(--color-fill); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line);
+}
+html[data-room='jlpt'] body #app main.assessment-room :is(.exam-level-card, .exam-length) {
+  flex: 1 1 0; min-width: 0; min-height: 44px; margin: 0; padding: 0 var(--space-1);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  border: 0; border-radius: calc(var(--radius-card) - 2px); background: transparent; box-shadow: none; transform: none;
+  font: 600 var(--type-control)/1.2 var(--font-ui); color: var(--color-ink-2); text-align: center;
+}
+html[data-room='jlpt'] body #app main.assessment-room .exam-level-card .exam-level-name { font: 700 var(--type-control)/1.2 var(--font-ui); color: inherit; }
+html[data-room='jlpt'] body #app main.assessment-room .exam-level-card :is(.exam-level-tests, .exam-level-last, .exam-level-progress) { display: none; }
+html[data-room='jlpt'] body #app main.assessment-room .exam-length-time { display: none; }
+html[data-room='jlpt'] body #app main.assessment-room :is(.exam-level-card, .exam-length)[aria-pressed='true'] {
+  background: var(--color-lacquer); color: var(--color-lacquer-ink); box-shadow: none;
+}
+html[data-room='jlpt'] body #app main.assessment-room .exam-lengths { margin-bottom: var(--space-5); }
+html[data-room='jlpt'] body #app main.assessment-room .exam-length[aria-pressed='true'] {
+  background: var(--tone-raised); color: var(--color-ink); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+/* the one primary: only when the learner's own record points at a next test */
+html[data-room='jlpt'] body #app main.assessment-room .exam-next {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; margin: 0 0 var(--space-5); padding: 0 var(--space-4);
+  border: 0; border-radius: var(--radius-card); background: var(--color-lacquer); color: var(--color-lacquer-ink);
+  font: 700 var(--type-lead)/1.25 var(--font-ui); box-shadow: var(--elevation-card);
+}
+/* a sheet: small caps label, then raised paper holding the rows */
+html[data-room='jlpt'] body #app main.assessment-room section:is(.exam-written, .exam-length-group, .exam-skill-group, .exam-older, .exam-official) {
+  margin: 0 0 var(--space-5); padding: 0; border: 0; background: none;
+}
+html[data-room='jlpt'] body #app main.assessment-room h2.exam-section-heading {
+  margin: 0 0 var(--space-2) var(--space-1); padding: 0; border: 0; box-shadow: none; background: transparent;
+  font: 600 var(--type-caption)/1.2 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--color-muted);
+}
+html[data-room='jlpt'] body:not(.ui-bi) #app main.assessment-room h2.exam-section-heading { text-transform: none; letter-spacing: 0.1em; }
+html[data-room='jlpt'] body #app main.assessment-room h2.exam-section-heading::before { content: none; }
+html[data-room='jlpt'] body #app main.assessment-room .exam-sheet-body {
+  padding: 0 var(--space-4); border-radius: var(--radius-card); background: var(--tone-raised);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+html[data-room='jlpt'] body #app main.assessment-room .exam-sheet-body > * + * { border-top: var(--stroke-hairline) solid var(--color-line); }
+html[data-room='jlpt'] body #app main.assessment-room .exam-form { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+/* the one row component, as Learn's: name, one line, a quiet value, a chevron */
+html[data-room='jlpt'] body:not(#\#):not(#\#) #app main.assessment-room :is(.exam-row, .exam-older-set, .exam-records > #exam-history, .exam-records > #exam-legacy) {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); row-gap: 2px;
+  width: 100%; min-height: 60px; margin: 0; padding: var(--space-2) var(--space-5) var(--space-2) 0; text-align: start;
+  border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--color-ink);
+  font: 600 var(--type-control)/1.3 var(--font-ui); letter-spacing: 0; text-decoration: none;
+}
+html[data-room='jlpt'] body #app main.assessment-room :is(button.exam-row, .exam-older-set, .exam-records > #exam-history, .exam-records > #exam-legacy)::after {
+  content: ''; position: absolute; right: 4px; top: 50%; width: 7px; height: 7px;
+  border-top: 1.25px solid var(--color-quiet); border-right: 1.25px solid var(--color-quiet); transform: translateY(-50%) rotate(45deg);
+}
+html[data-room='jlpt'] body #app main.assessment-room .exam-row-title { grid-column: 1; font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink); overflow-wrap: anywhere; }
+html[data-room='jlpt'] body #app main.assessment-room .exam-row-line {
+  grid-column: 1; min-width: 0; font: 400 var(--type-label)/1.4 var(--font-ui); color: var(--color-muted);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+html[data-room='jlpt'] body #app main.assessment-room .exam-row-aside,
+html[data-room='jlpt'] body #app main.assessment-room .exam-older-meta {
+  grid-column: 2; grid-row: 1 / span 2; font: 500 var(--type-chrome)/1.2 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--color-muted); white-space: nowrap;
+}
+html[data-room='jlpt'] body #app main.assessment-room div.exam-row { padding-right: 0; color: var(--color-muted); }
+html[data-room='jlpt'] body #app main.assessment-room :is(.exam-row, .exam-older-set):disabled { opacity: 0.55; }
+html[data-room='jlpt'] body #app main.assessment-room .exam-older-set { grid-template-columns: minmax(0, 1fr) auto; }
+html[data-room='jlpt'] body #app main.assessment-room .exam-older-set .exam-older-meta { grid-row: 1; }
+/* glosses under a label, the status lines, and the page's one Sources fold */
+html[data-room='jlpt'] body #app main.assessment-room :is(.exam-older, .exam-official) > p {
+  margin: 0 0 var(--space-2) var(--space-1); font: 400 var(--type-label)/1.5 var(--font-ui); color: var(--color-ink-2);
+}
+html[data-room='jlpt'] body #app main.assessment-room > p.exam-status { margin: 0 0 var(--space-4); font: 400 var(--type-chrome)/1.5 var(--font-ui); color: var(--color-ink-2); }
+html[data-room='jlpt'] body #app main.assessment-room > .exam-sources { margin: var(--space-2) var(--space-1) 0; font: 400 var(--type-label)/1.6 var(--font-ui); color: var(--color-muted); }
+html[data-room='jlpt'] body #app main.assessment-room > .exam-sources > summary { min-height: 44px; display: flex; align-items: center; font: 600 var(--type-caption)/1.2 var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-muted); }
+html[data-room='jlpt'] body #app main.assessment-room > .exam-sources > p { color: var(--color-ink-2); }
+html[data-room='jlpt'] body #app main.assessment-room > .exam-sources a { padding: var(--space-1) 0; color: var(--color-ink-2); }
+/* real papers: the import is one quiet row on the sheet */
+html[data-room='jlpt'] body:not(#\#):not(#\#) #app main.assessment-room .exam-official-import {
+  display: flex; align-items: center; min-height: 52px; margin: 0; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-card);
+  background: var(--tone-raised); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+  font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink);
+}
+html[data-room='jlpt'] body #app main.assessment-room .exam-official-form {
+  margin: 0 0 var(--space-2); padding: var(--space-3) var(--space-4); border: 0; border-radius: var(--radius-card);
+  background: var(--tone-raised); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+/* a guided practice row in this room sits on its own sheet */
+html[data-room='jlpt'] body #app main.assessment-room .guided-entry {
+  display: block; margin: 0 0 var(--space-5); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-card);
+  background: var(--tone-raised); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+html[data-room='jlpt'] body:not(#\#):not(#\#) #app main.assessment-room .guided-entry .study-door {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; width: 100%; min-height: 60px;
+  margin: 0; padding: var(--space-2) var(--space-5) var(--space-2) 0; text-align: start; border: 0; border-radius: 0; background: none; box-shadow: none;
+}
+html[data-room='jlpt'] body #app main.assessment-room .guided-entry .study-door::after {
+  content: ''; position: absolute; right: 4px; top: 50%; width: 7px; height: 7px;
+  border-top: 1.25px solid var(--color-quiet); border-right: 1.25px solid var(--color-quiet); transform: translateY(-50%) rotate(45deg);
+}
+html[data-room='jlpt'] body #app main.assessment-room .guided-entry .study-door-t { font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink); }
+html[data-room='jlpt'] body #app main.assessment-room .guided-entry .study-door-sub { font: 400 var(--type-label)/1.4 var(--font-ui); color: var(--color-muted); }
+
+/* The threshold of a test (data-register='threshold'): one sheet, the rule stated plainly, one filled button to start,
+   the timed mode and Back as quiet rows under it. */
+html[data-room='jlpt'] body #app main.assessment-room > section.exam-confirm {
+  margin: var(--space-2) 0 0; padding: var(--space-5) var(--space-4); border-radius: var(--radius-card); background: var(--tone-raised);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+html[data-room='jlpt'] body #app main.assessment-room .exam-confirm > h2 { margin: 0 0 var(--space-3); font: 800 var(--type-title)/1.2 var(--font-headword); color: var(--color-ink); }
+html[data-room='jlpt'] body #app main.assessment-room .exam-confirm :is(p, li) {
+  margin: 0 0 var(--space-3); font: 400 var(--type-chrome)/1.6 var(--font-ui); color: var(--color-ink-2); max-width: none; padding: 0; border: 0; background: none;
+}
+html[data-room='jlpt'] body #app main.assessment-room .exam-confirm .exam-papers { margin: 0 0 var(--space-3); padding: var(--space-3) 0; border-block: var(--stroke-hairline) solid var(--color-line); }
+html[data-room='jlpt'] body #app main.assessment-room .exam-confirm .exam-papers > p { margin-bottom: var(--space-2); }
+html[data-room='jlpt'] body #app main.assessment-room .exam-confirm .exam-paper-list { margin: 0 0 var(--space-2); padding: 0; list-style: none; }
+html[data-room='jlpt'] body #app main.assessment-room .exam-confirm .exam-paper-name { font: 600 var(--type-chrome)/1.6 var(--font-ui); color: var(--color-ink); }
+html[data-room='jlpt'] body #app main.assessment-room .exam-confirm .exam-papers > .exam-paper-note { margin: 0; font-size: var(--type-label); color: var(--color-muted); }
+html[data-room='jlpt'] body #app main.assessment-room .exam-confirm > button {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; margin: var(--space-2) 0 0; padding: 0 var(--space-4);
+  border: 0; border-radius: var(--radius-card); box-shadow: none; font: 600 var(--type-control)/1.2 var(--font-ui); letter-spacing: 0;
+}
+html[data-room='jlpt'] body:not(#\#):not(#\#) #app main.assessment-room .exam-confirm > button.take {
+  background: var(--color-lacquer); color: var(--color-lacquer-ink); font-weight: 700; box-shadow: var(--elevation-card);
+}
+html[data-room='jlpt'] body:not(#\#):not(#\#) #app main.assessment-room .exam-confirm > button:not(.take) {
+  background: none; color: var(--color-ink); min-height: 48px; border-width: 0; border-top: var(--stroke-hairline) solid var(--color-line); border-radius: 0; box-shadow: none;
+}
+html[data-room='jlpt'] body:not(#\#):not(#\#) #app main.assessment-room .exam-confirm > button#exam-confirm-back { color: var(--color-muted); }
+
+/* Inside a test (data-register='attempt'): the question on one sheet, calm and exact. The answer options are the one row
+   component (a number, the choice, hairlines between); the actions around the sheet are quiet; Next is the one filled button. */
+html[data-room='jlpt'][data-register='attempt'] body #app main.assessment-room > h1.exam-heading {
+  display: flex; align-items: baseline; gap: var(--space-2); margin: 0 0 var(--space-2); font: 800 var(--type-title)/1.2 var(--font-headword); color: var(--color-ink);
+}
+html[data-room='jlpt'][data-register='attempt'] body:not(#\#):not(#\#) #app main.assessment-room .exam-level-chip {
+  padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; min-height: 0;
+}
+html[data-room='jlpt'][data-register='attempt'] body:not(#\#) #app main.assessment-room :is(.exam-mode-badge, .exam-scope-note) {
+  display: block; margin: 0 0 var(--space-1); padding: 0; border: 0; background: none; box-shadow: none;
+  font: 400 var(--type-chrome)/1.5 var(--font-ui); letter-spacing: 0; color: var(--color-muted);
+}
+html[data-room='jlpt'][data-register='attempt'] body:not(#\#) #app main.assessment-room .exam-mode-badge { font-weight: 600; color: var(--color-ink-2); }
+html[data-room='jlpt'][data-register='attempt'] body:not(#\#) #app main.assessment-room .exam-progress {
+  margin: var(--space-3) 0 var(--space-2); padding: var(--space-2) 0; border: 0; border-block: var(--stroke-hairline) solid var(--color-line); background: none; box-shadow: none;
+  font: 600 var(--type-caption)/1.2 var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-muted);
+}
+html[data-room='jlpt'][data-register='attempt'] body #app main.assessment-room .exam-timer { min-height: 0; padding: 0; background: none; color: var(--color-ink); font-size: var(--type-chrome); letter-spacing: 0; text-transform: none; }
+html[data-room='jlpt'][data-register='attempt'] body #app main.assessment-room .exam-paper {
+  padding: var(--space-4); border-radius: var(--radius-card); background: var(--tone-raised);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+html[data-room='jlpt'][data-register='attempt'] body #app main.assessment-room .exam-study-help {
+  margin: 0 0 var(--space-2); padding: 0; background: none; border: 0; font: 400 var(--type-label)/1.5 var(--font-ui); color: var(--color-muted);
+}
+html[data-room='jlpt'][data-register='attempt'] body #app main.assessment-room .mock-opts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin: var(--space-2) 0 0; padding: 0; }
+html[data-room='jlpt'][data-register='attempt'] body #app main.assessment-room .exam-option-row {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: var(--space-3); min-height: 60px; margin: 0; padding: var(--space-2) 0;
+  border: 0; border-top: var(--stroke-hairline) solid var(--color-line); border-radius: 0; background: none;
+}
+html[data-room='jlpt'][data-register='attempt'] body #app main.assessment-room .exam-option-row:first-child { border-top: 0; }
+html[data-room='jlpt'][data-register='attempt'] body #app main.assessment-room .exam-option-text { font: 400 var(--type-reading)/1.7 var(--serif); color: var(--color-ink); }
+html[data-room='jlpt'][data-register='attempt'] body:not(#\#):not(#\#) #app main.assessment-room .exam-option-number:is([aria-checked='true'], [aria-pressed='true']) {
+  background: var(--color-lacquer); border-color: var(--color-lacquer); color: var(--color-lacquer-ink);
+}
+html[data-room='jlpt'][data-register='attempt'] body:not(#\#):not(#\#) #app main.assessment-room .exam-option-row[data-selected='true'] { background: none; }
+/* the actions around the sheet: quiet text, Next filled */
+html[data-room='jlpt'][data-register='attempt'] body:not(#\#):not(#\#) #app main.assessment-room :is(#exam-flag, .exam-leave-controls .chip, .exam-question-map > summary) {
+  min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--color-ink-2);
+  font: 600 var(--type-chrome)/1.3 var(--font-ui); letter-spacing: 0; text-transform: none; text-decoration: underline; text-underline-offset: 0.25em;
+}
+html[data-room='jlpt'][data-register='attempt'] body #app main.assessment-room .exam-leave-controls { gap: var(--space-5); margin: var(--space-2) 0 0; }
+html[data-room='jlpt'][data-register='attempt'] body:not(#\#):not(#\#) #app main.assessment-room .mock-nav .take {
+  min-height: 52px; border: 0; border-radius: var(--radius-card); background: var(--color-lacquer); color: var(--color-lacquer-ink); font: 700 var(--type-lead)/1.2 var(--font-ui); box-shadow: var(--elevation-card);
+}
+
+/* The result: the number as the title block, the breakdown on one sheet of rows, the answers as hairline rows, one way back. */
+html[data-room='jlpt'][data-register='results'] body #app main.assessment-room > h1.view-title { margin: 0 0 var(--space-1); font: 600 var(--type-caption)/1.2 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--color-muted); }
+html[data-room='jlpt'][data-register='results'] body #app main.assessment-room .exam-score { margin: 0 0 var(--space-2); font: 800 var(--type-hero)/1.1 var(--font-headword); color: var(--color-ink); }
+html[data-room='jlpt'][data-register='results'] body #app main.assessment-room :is(.exam-score-note, .exam-independence, .exam-bookmark-note, .exam-followup) { margin: 0 0 var(--space-3); font: 400 var(--type-chrome)/1.55 var(--font-ui); color: var(--color-ink-2); }
+html[data-room='jlpt'][data-register='results'] body:not(#\#) #app main.assessment-room :is(.exam-counts, .exam-results-skills) {
+  margin: 0 0 var(--space-4); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-card); background: var(--tone-raised);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+html[data-room='jlpt'][data-register='results'] body #app main.assessment-room .exam-counts { padding-block: var(--space-3); }
+html[data-room='jlpt'][data-register='results'] body #app main.assessment-room .exam-results-skills > p { margin: 0; padding: var(--space-3) 0; font: 500 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink); }
+html[data-room='jlpt'][data-register='results'] body #app main.assessment-room .exam-results-skills > p + p { border-top: var(--stroke-hairline) solid var(--color-line); }
+html[data-room='jlpt'][data-register='results'] body:not(#\#):not(#\#) #app main.assessment-room :is(#exam-sensei, #exam-undo-additions) {
+  display: inline-flex; align-items: center; min-height: 44px; margin: 0 var(--space-4) var(--space-2) 0; padding: 0; border: 0; background: none; box-shadow: none;
+  font: 600 var(--type-chrome)/1.3 var(--font-ui); color: var(--color-ink-2); text-decoration: underline; text-underline-offset: 0.25em;
+}
+html[data-room='jlpt'][data-register='results'] body:not(#\#):not(#\#) #app main.assessment-room #exam-done {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; margin-top: var(--space-4); border: 0; border-radius: var(--radius-card);
+  background: var(--color-lacquer); color: var(--color-lacquer-ink); font: 700 var(--type-lead)/1.2 var(--font-ui); box-shadow: var(--elevation-card);
+}
