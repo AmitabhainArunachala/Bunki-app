@@ -633,9 +633,12 @@ function showRecordBackup() {
 }
 
 function renderLayoutChoice() {
-  const section = el('section', 'foundation-section settings-layout');
+  const section = el('div', 'settings-row is-stack settings-layout');
   section.id = 'settings-layout';
-  section.append(el('h2', 'eyebrow', tx('レイアウト', 'Layout')));
+  const text = el('div', 'settings-row-text');
+  text.append(el('span', 'settings-row-name', tx('レイアウト', 'Layout')), el('span', 'settings-row-note settings-layout-note', tx(
+    '新しい並び：復習・本棚・辞書・試験・記録の五つ。カードはどちらも同じ。いつでも戻せる。',
+    'New layout: five places — Review, Bookshelf, Dictionary, Tests, Progress. Your cards are the same in both; switch back any time.')));
   const choices = el('div', 'lang-seg settings-layout-choice');
   choices.setAttribute('role', 'group');
   choices.setAttribute('aria-label', tx('レイアウト', 'Layout'));
@@ -654,20 +657,22 @@ function renderLayoutChoice() {
     });
     choices.append(button);
   }
-  section.append(choices, el('p', 'settings-layout-note', tx(
-    '新しい並び：復習・本棚・辞書・試験・記録の五つ。カードはどちらも同じ。いつでも戻せる。',
-    'New layout: five places — Review, Bookshelf, Dictionary, Tests, Progress. Your cards are the same in both; switch back any time.')));
+  section.append(text, choices);
   return section;
 }
 
 function renderWritingChoice() {
-  const section = el('section', 'foundation-section settings-writing');
+  const section = el('section', 'settings-sheet settings-writing');
   section.id = 'settings-writing';
-  section.append(el('h2', 'eyebrow', tx('筆と声', 'Writing and voice')));
-  const row = (id, ja, en, options, current, choose) => {
-    const line = el('div', 'settings-writing-row');
-    const name = el('p', 'settings-writing-name', tx(ja, en));
+  const body = el('div', 'settings-sheet-body');
+  section.append(el('h2', 'eyebrow settings-sheet-label', tx('読みと声', 'Reading and voice')), body);
+  const row = (id, ja, en, noteJa, noteEn, options, current, choose) => {
+    const stack = options.length > 2;
+    const line = el('div', `settings-row settings-writing-row${stack ? ' is-stack' : ''}`);
+    const text = el('div', 'settings-row-text');
+    const name = el('span', 'settings-row-name settings-writing-name', tx(ja, en));
     name.id = `${id}-name`;
+    text.append(name, el('span', 'settings-row-note', tx(noteJa, noteEn)));
     const choices = el('div', 'lang-seg settings-layout-choice settings-writing-choice');
     choices.id = id;
     choices.setAttribute('role', 'group');
@@ -683,26 +688,26 @@ function renderWritingChoice() {
       });
       choices.append(button);
     }
-    line.append(name, choices);
+    line.append(text, choices);
     return line;
   };
-  section.append(
-    row('settings-brush', '筆 — 語が自分で書かれる', '筆 — a word writes itself',
+  body.append(
+    row('settings-brush', '筆 — 語が自分で書かれる', '筆 — a word writes itself', '語を近くで見ると、筆で書いてみせる', 'Brush strokes when you bring a word close',
       [['first', '初めての語', 'First meeting'], ['always', 'いつも', 'Always'], ['never', '書かない', 'Never']],
       wordBrush(), (value) => setWordPref(WORD_BRUSH_KEY, 'wordBrush', WORD_BRUSH, value)),
     // on unless he turns it off (John, 2026-11-10: "on reveal"): an answer shown and an opened word say themselves once
     // (corridor.js, WORD_VOICE); the row is named in the one vocabulary's words for Bunki, where it covers both
-    row('settings-voice', ...VOICE_WORDS.speakOnReveal,
+    row('settings-voice', ...VOICE_WORDS.speakOnReveal, '答えを見たとき、語を開いたとき', 'When you reveal an answer or open a word',
       [['on', 'オン', 'On'], ['off', 'オフ', 'Off']],
       wordVoice(), (value) => setWordPref(WORD_VOICE_KEY, 'wordVoice', WORD_VOICE, value)),
     // on unless he turns it off (John, 2026-11-11: "the option to have no highlighting at all"): nothing is drawn over a
     // sentence being read, anywhere; the reading goes on as it was and the page still follows it
-    row('settings-highlight', '読んでいる文をハイライト', 'Highlight what is being read',
+    row('settings-highlight', '読んでいる文をハイライト', 'Highlight what is being read', '読み上げ中の文に印をつける', 'Mark the sentence as it is read aloud',
       [['on', 'オン', 'On'], ['off', 'オフ', 'Off']],
       wordHighlight(), (value) => setReadHighlight(value)));
   // Voice: one row, connected or not; the pairing form (Connect) or the status and budget (Details) stand behind it
   const voiceServer = voiceSettingsBlock();
-  if (voiceServer) section.append(voiceServer);
+  if (voiceServer) body.append(voiceServer);
   return section;
 }
 
