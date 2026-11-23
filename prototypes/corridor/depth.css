@@ -1375,12 +1375,12 @@ html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data
    moves, so the lines further down the shelf never pass under it */
 html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock'])[data-room='shelf'] body[data-view='shelf'] { background-color: var(--print-paper); }
 html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock'])[data-room='shelf'] body[data-view='shelf']::before { position: absolute; }
-/* the beginner's door is a slip of paper, like the tools button beside the title */
+/* the beginner's door is a quiet line of print, set in the paper's white like the masthead it stands under */
 html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock'])[data-room='shelf'] body[data-view='shelf'] #beginner-start {
-  padding: 7px 12px;
-  border-radius: 6px;
-  background: var(--dp-slip, var(--print-white));
-  box-shadow: var(--dp-shadow-slip);
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--print-white);
 }
 
 /* =====================================================================================

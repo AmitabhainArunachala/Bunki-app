@@ -4709,13 +4709,25 @@ function ensureArchiveIndex() {
   return D.archiveLoading;
 }
 
+/** The title block the shelf's side rooms share: one raised sheet holding the room's kicker, its name in the headword serif
+ * and one line of what it holds. Content rooms stand on paper, never on the sky. */
+function shelfPageHead(page, ja, en, lineJa, lineEn) {
+  const head = el('header', 'shelf-sheet shelf-title-sheet');
+  head.append(withEn(el('p', 'eyebrow shelf-sec-title', 'Bunki · 図書館'), 'Bunki · the library', 'en-inline'));
+  head.append(el('h1', 'view-title', tx(ja, en)));
+  if (lineJa) { const line = el('p', 'shelf-title-line'); flowText(line, tx(lineJa, lineEn)); head.append(line); }
+  page.append(head);
+  return head;
+}
+
 function renderArchive(main) {
-  main.append(withEn(el('p', 'eyebrow', 'Bunki · 図書館'), 'Bunki · the library', 'en-inline'));
-  main.append(el('h1', 'view-title', tx(...ROOM_NAMES.rooms.archive)));
+  const page = el('div', 'shelf-page shelf-archive');
+  main.append(page);
   if (!D.archive) {
-    main.append(el('p', 'gloss', tx('棚をひらいています…', 'Opening the stack…')));
+    shelfPageHead(page, ...ROOM_NAMES.rooms.archive);
+    page.append(el('p', 'gloss', tx('棚をひらいています…', 'Opening the stack…')));
     if (D.archiveError) {
-      main.append(
+      page.append(
         el('div', 'sem-empty', tx('アーカイブを読み込めなかった。', 'The archive could not be opened here.')),
       );
     } else {
@@ -4730,31 +4742,34 @@ function renderArchive(main) {
     }
     return;
   }
-  const sub = el('p', 'shelf-snippet intro');
   const years = new Map();
   for (const a of D.archive) {
     const y = (a.date || '').slice(0, 4) || '？';
     if (!years.has(y)) years.set(y, []);
     years.get(y).push(a);
   }
-  // Q · through the one word rule (flowText), as every line the app sets: at 390 in Chromium it broke 凍結ア｜ーカイブ
-  flowText(sub, tx(
-    `ウィキニュース ${D.archive.length} 本 · ${[...years.keys()].sort()[0]}–${[...years.keys()].sort().at(-1)} · CC BY 2.5 · 凍結アーカイブ`,
-    `${D.archive.length} real news articles · ${[...years.keys()].sort()[0]}–${[...years.keys()].sort().at(-1)} · CC BY 2.5 · the frozen ja.wikinews archive`,
-  ));
-  main.append(sub);
+  const span = `${[...years.keys()].sort()[0]}–${[...years.keys()].sort().at(-1)}`;
+  // the licence line rides the Sources fold of the shelf, not this page
+  shelfPageHead(page, ROOM_NAMES.rooms.archive[0], ROOM_NAMES.rooms.archive[1],
+    `ニュース ${D.archive.length} 本 · ${span} · 新しい順`, `${D.archive.length} news articles · ${span} · newest first`);
   S.archiveYears ||= new Set();
+  const sec = el('section', 'shelf-sec');
+  const sheet = el('div', 'shelf-sheet');
+  sec.append(sheet);
+  page.append(sec);
   for (const y of [...years.keys()].sort().reverse()) {
     // newest first inside the year too (operator, 2026-09-28)
     const list = [...years.get(y)].sort(byNewest);
     const open = S.archiveYears.has(y);
-    const toggle = el('button', 'details-toggle archive-year');
+    const toggle = el('button', 'details-toggle archive-year shelf-row');
     // every fold says whether it is open — four of the five did not, so a
     // screen reader could not tell (E3 round-A, a11y lens)
-    toggle.setAttribute('aria-expanded', String(S.archiveYears.has(y)));
+    toggle.setAttribute('aria-expanded', String(open));
     toggle.type = 'button';
     toggle.dataset.year = y;
-    toggle.textContent = `${open ? '▼' : '▶'} ${tx(`${y} 年`, String(y))} · ${list.length} ${tx('本', 'articles')}`.trim();
+    toggle.append(el('span', 'shelf-row-title', tx(`${y} 年`, String(y))),
+      el('span', 'shelf-row-count', tx(`${list.length} 本`, String(list.length))),
+      el('i', `shelf-row-chev${open ? ' is-open' : ''}`));
     toggle.addEventListener('click', () => {
       if (S.archiveYears.has(y)) S.archiveYears.delete(y);
       else S.archiveYears.add(y);
@@ -4762,24 +4777,24 @@ function renderArchive(main) {
       render();
       returnScroll();
     });
-    main.append(toggle);
+    sheet.append(toggle);
     if (!open) continue;
     for (const a of list) {
-      const row = el('button', 'archive-row');
+      const row = el('button', 'archive-row shelf-row');
       row.type = 'button';
       row.dataset.passage = a.id;
       const head = el('div', 'archive-row-head');
-      head.append(el('span', 'archive-row-title', a.title));
+      const lv = levelPhrase(a.grading);
+      const meta = el('div', 'archive-row-meta shelf-row-meta');
+      meta.append(el('span', 'level-chip', bi() ? lv.level : lv.ja));
+      meta.append(el('span', null, `${a.date || ''} · ${a.chars}字${owns(S.readDone, a.id) ? ' · 読了' : ''}`));
+      head.append(meta, el('span', 'archive-row-title shelf-title', a.title));
       // archive rows read titleEn from the same schema as the shelf; the
       // frozen index carries none yet, so this stays silent until it does
-      if (bi() && a.titleEn) head.append(el('span', 'archive-row-title-en', a.titleEn));
-      const lv = levelPhrase(a.grading);
-      const meta = el('div', 'archive-row-meta');
-      meta.append(el('span', 'level-chip', bi() ? lv.level : lv.ja));
-      meta.append(el('span', null, `${a.date || ''} · ${a.chars}字${owns(S.readDone, a.id) ? ' · 読了 ✓' : ''}`));
-      row.append(head, meta);
+      if (bi() && a.titleEn) head.append(el('span', 'archive-row-title-en shelf-row-line', a.titleEn));
+      row.append(head, el('i', 'shelf-row-chev'));
       row.addEventListener('click', () => openPassage(a.id));
-      main.append(row);
+      sheet.append(row);
     }
   }
 }
@@ -6271,6 +6286,16 @@ function renderContextDeck(main) {
 /** One optional starting path, kept as a quiet line on the shelf: no onboarding, no grade,
  * no record. The state is this visit's only — a fresh visit starts folded. */
 let beginnerGuideOpen = false;
+/** The gentlest reading the shelf holds: the shortest one at the lowest level present (N5, then N4, then N3). */
+function beginnerReading() {
+  const pool = D.passages.filter((p) => D.libraryDiscoverable?.(p) !== false && !String(p.file || '').startsWith('archive/')
+    && p.source !== 'isa-yasashii-glossary' && p.chars);
+  for (const step of ['N5', 'N4', 'N3']) {
+    const pick = pool.filter((p) => storyLevel(p).step === step).sort((a, b) => a.chars - b.chars)[0];
+    if (pick) return pick;
+  }
+  return null;
+}
 function renderBeginnerGuide() {
   const section = el('section', 'shelf-beginner');
   section.dataset.japaneseLookup = 'off';
@@ -6294,7 +6319,9 @@ function renderBeginnerGuide() {
   const read = biLabel('button', 'shelf-beginner-go', '短い読み物をひらく', 'Start a short reading');
   read.type = 'button';
   read.id = 'beginner-read';
-  read.addEventListener('click', () => openPassage('bunki-graded-n5-morning'));
+  const first = beginnerReading();
+  read.addEventListener('click', () => { if (first) openPassage(first.id); });
+  if (!first) read.hidden = true;
   const study = biLabel('button', 'shelf-beginner-go shelf-beginner-go-quiet', '保存した札を復習する', 'Study saved words');
   study.type = 'button';
   study.id = 'beginner-study';
@@ -6431,7 +6458,7 @@ function renderShelfBody(search = null) {
   controls.dataset.filterToken = JSON.stringify(filters);
   controls.setAttribute('role', 'toolbar');
   controls.setAttribute('aria-label', tx('読み物の絞り込み', 'filter the articles'));
-  const change = (key, value) => { filters[key] = value; refreshShelfBody(); };
+  const change = (key, value) => { filters[key] = value; S.shelfShown = 0; refreshShelfBody(); };
   const select = (key, label, options) => {
     const chip = el('label', 'filter-chip');
     const chosen = options.find(([value]) => value === filters[key]) || options[0];
@@ -6693,11 +6720,12 @@ function renderShelfBody(search = null) {
     showTools(false);
     toolsToggle.focus();
   });
-  // The title and lead story open the room; lookup and filters wait inside Tools.
-  name.append(toolsToggle);
+  // The title and lead story open the room; lookup, filters and the study doors wait in one quiet Tools row at the foot.
   const beginner = renderBeginnerGuide();
-  masthead.after(beginner, toolsBox);
-  body.append(main);
+  masthead.after(beginner);
+  const toolsSection = el('section', 'shelf-foot-tools');
+  toolsSection.append(toolsToggle, toolsBox);
+  body.append(main, toolsSection);
   let matches = stories.filter(p => {
     const f=p.readingFacets || {};
     // the level filter takes the level the card shows (N): the written-for level where the row has one, else the estimate
@@ -6721,7 +6749,7 @@ function renderShelfBody(search = null) {
   const count=el('p','shelf-results-count',shelfTallyText(matches));count.setAttribute('role','status');controls.append(count);
   // unfiltered, the masthead already carries this same tally: the line stays for assistive tech only
   if (!Object.values(filters).some((v,i)=>i>0 && v)) count.classList.add('is-quiet');
-  if (Object.values(filters).some((v,i)=>i>0 && v)) { const reset=el('button','chip btn-tertiary shelf-clear',tx('絞り込みを解除','Clear filters'));reset.type='button';reset.addEventListener('click',()=>{S.shelfFilters=null;refreshShelfBody();});controls.append(reset); }
+  if (Object.values(filters).some((v,i)=>i>0 && v)) { const reset=el('button','chip btn-tertiary shelf-clear',tx('絞り込みを解除','Clear filters'));reset.type='button';reset.addEventListener('click',()=>{S.shelfFilters=null;S.shelfShown=0;refreshShelfBody();});controls.append(reset); }
   if (S.query?.trim()) {
     renderSearchResults(main, S.query);
     if (dictionaryQueryOpening(S.query)) {
@@ -6759,139 +6787,144 @@ function renderShelfBody(search = null) {
   const encounters = curated.map(p => ({ passage: p, forms: priorities.map(item => item.form)
     .filter(form => p.readingFacets?.forms?.includes(form)) }))
     .filter(item => item.forms.length).sort((a, b) => b.forms.length - a.forms.length || byNewest(a.passage, b.passage)).slice(0, 3);
-  // one card per story: the lead and its two seconds head the grid, so today's six never repeat them
-  const heads = new Set(unfiltered ? matches.filter(p => p.source !== 'isa-yasashii-glossary').slice(0, 3).map((p) => p.id) : []);
-  const picks = [];
-  // the bands below ride inside the story grid, after the lead and its two seconds: magazine
-  // rhythm, and the lead stays directly under the chip bar on a phone
-  const bands = [];
-  if (encounters.length && unfiltered) {
-    const related = el('section', 'shelf-encounters shelf-band');
-    related.append(el('h2', '', tx('別の文で、もう一度', 'Meet these words again')));
-    related.append(el('p', 'note', tx('最近の練習で出会ったことばを、記事の中でも読めます。', 'Words from your recent practice, in another setting.')));
-    const choices = el('div', 'shelf-encounter-choices');
-    for (const { passage, forms } of encounters) {
-      const button = el('button', 'shelf-encounter'); button.type = 'button';
-      button.append(el('strong', '', passage.titleEn && bi() ? passage.titleEn : passage.title),
-        el('span', '', forms.join(' · ')));
-      button.addEventListener('click', () => openPassage(passage.id)); choices.append(button);
-    }
-    related.append(choices); bands.push(related);
-  }
-  // 今日の棚 — six readings that change every day (operator, 2026-09-18: "I
-  // keep seeing the same articles all the time and it does not seem to
-  // change, refresh, or renew"). A day's six are drawn from the curated shelf
-  // by the date alone, so today's shelf is the same on every device and
-  // different tomorrow; the full shelf still stands below in its own order.
-  if (curated.length > 6 && unfiltered) {
-    let seed = 0;
-    for (const ch of day) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
-    // Today's six are the shelf's best foot (operator, 2026-09-24: "the articles still suck"):
-    // only readings with review 'approved' — decided under the delegated feed-approval rubric
-    // (rubric-v1, TENOHIRA Decision 4), not human editorial review — and nothing awaiting
-    // verification; no news older than
-    // three years (it stays on the full shelf below, it just isn't "today"); and at most three
-    // from one difficulty band, so a day is never six of the same level.
-    const year = Number(day.slice(0, 4));
-    const stale = (p) => /wikinews/u.test(p.source || '') && Number(String(p.date || '').slice(0, 4)) < year - 3;
-    // drawn from the folded stories: an N3 rewrite never stands in the band apart from its original
-    const pool = stories.filter((p) => p.source !== 'isa-yasashii-glossary' && p.review === 'approved' && !p.pendingVerification && !stale(p) && !heads.has(p.id));
-    const band = (p) => p.grading?.signals?.jreadability?.band || 'unbanded';
-    // a seeded permutation of the whole pool, then the band cap: every candidate is considered
-    // once, so the only way to show fewer than six is a pool that truly cannot supply them
-    const order = pool.map((_, i) => i);
-    let x = seed || 1;
-    for (let i = order.length - 1; i > 0; i -= 1) {
-      x = (x * 1103515245 + 12345) >>> 0;
-      const j = x % (i + 1);
-      [order[i], order[j]] = [order[j], order[i]];
-    }
-    const perBand = new Map();
-    for (const ix of order) {
-      if (picks.length >= 6) break;
-      const b = band(pool[ix]);
-      if ((perBand.get(b) || 0) >= 3) continue;
-      perBand.set(b, (perBand.get(b) || 0) + 1);
-      picks.push(pool[ix]);
-    }
-    const selection = el('section', 'shelf-daily-selection shelf-band');
-    selection.setAttribute('aria-labelledby', 'shelf-today-head');
-    const todayHead = withEn(el('h2', 'shelf-band-head eyebrow shelf-section', '今日の６本'), 'six picks for today', 'en-inline');
-    todayHead.id = 'shelf-today-head';
-    selection.append(todayHead);
-    bands.unshift(selection);
-    const strip = el('div', 'shelf-today-strip');
-    strip.id = 'shelf-today';
-    strip.dataset.day = day;
-    for (const p of picks) {
-      // a recommendation repeats a reading that already lives in its section;
-      // the identity lets a census count the collection, not the strip
-      const card = shelfCard(p, 'teaser');
-      card.dataset.recommendation = 'today';
-      strip.append(card);
-    }
-    selection.append(strip);
-  }
 
-  const grid=el('div','shelf-story-grid');grid.id='shelf-reading-results';
-  // rank sets the headline size: the lead, two seconds, then the grid; the bands follow the seconds.
-  // A story in today's six stands in that band, not a second time in the grid (one card per story).
-  const inBand = new Set(picks.map((p) => p.id));
-  // the short word definitions are not articles: they never lead, and they stand together in
-  // their own band of compact text cards after the stories (FEEL pass 2026-10-02)
+  // The page, top to bottom: the lead reading as the hero, then at most four labelled sections on one raised sheet each —
+  // Continue (readings the learner has opened and not finished), words met again, the articles in pages with a level
+  // filter, short word definitions, and a quiet foot. Nothing here is a recommendation the record cannot back: Continue is
+  // the learner's own bookmarks (readerPos), the level chips are the readings' own levels, and the order is the shelf's.
+  const grid = el('div', 'shelf-story-grid'); grid.id = 'shelf-reading-results';
+  const articles = matches.filter((p) => p.source !== 'isa-yasashii-glossary');
   const definitions = matches.filter((p) => p.source === 'isa-yasashii-glossary');
-  let rank = 0;
-  for (const p of matches) {
-    if (p.source === 'isa-yasashii-glossary') continue;
-    if (rank >= 3 && inBand.has(p.id)) continue;
-    // the bands (today's six, words met again) follow the lead and its two seconds — and never stand inside the leading
-    // drops, which stand together (N2: N's twenty follow the newest)
-    if (rank === Math.max(3, dropCount)) grid.append(...bands.splice(0));
-    grid.append(shelfCard(p, rank === 0 ? 'lead' : rank < 3 ? 'second' : 'grid'));
-    rank += 1;
+  const lead = articles[0] || null;
+  if (lead) grid.append(shelfCard(lead, 'lead'));
+  const section = (cls, ja, en, count = 0) => {
+    const sec = el('section', `shelf-sec ${cls}`);
+    const head = el('div', 'shelf-sec-head');
+    const title = el('h2', 'eyebrow shelf-sec-title', tx(ja, en));
+    head.append(title);
+    if (count) head.append(el('span', 'shelf-sec-count', String(count)));
+    sec.append(head);
+    return { sec, head, title };
+  };
+  const sheetOf = (sec) => { const sheet = el('div', 'shelf-sheet'); sec.append(sheet); return sheet; };
+  const rest = lead ? articles.slice(1) : [];
+  // Continue: opened and not finished (the same test the card's 途中 tag uses), the learner's own place and nothing else
+  const inProgress = rest.filter((p) => !owns(S.readDone, p.id) && (S.readerPos[p.id] || 0) > 300).slice(0, 3);
+  if (inProgress.length && unfiltered) {
+    const cont = section('shelf-continue', '続きから', 'Continue');
+    cont.sec.dataset.shelfSection = 'continue';
+    const sheet = sheetOf(cont.sec);
+    for (const p of inProgress) sheet.append(shelfCard(p, 'row'));
+    grid.append(cont.sec);
   }
-  grid.append(...bands);
+  if (encounters.length && unfiltered) {
+    const meet = section('shelf-encounters', 'もう一度出会う語', 'Words you met, read again');
+    meet.sec.dataset.shelfSection = 'encounters';
+    const sheet = sheetOf(meet.sec);
+    for (const { passage, forms } of encounters) {
+      const button = el('button', 'shelf-encounter shelf-row'); button.type = 'button';
+      button.append(el('span', 'shelf-row-title', passage.titleEn && bi() ? passage.titleEn : passage.title),
+        el('span', 'shelf-row-line', forms.join(' · ')), el('i', 'shelf-row-chev'));
+      button.addEventListener('click', () => openPassage(passage.id));
+      sheet.append(button);
+    }
+    grid.append(meet.sec);
+  }
+  // the articles: a level strip, then the list a page at a time
+  const list = section('shelf-articles', '読み物', 'Articles', rest.length);
+  list.sec.dataset.shelfSection = 'articles';
+  const strip = el('div', 'shelf-levels');
+  strip.setAttribute('role', 'group');
+  strip.setAttribute('aria-label', tx('レベルで絞る', 'Show one level'));
+  const levelCount = new Map();
+  for (const p of stories) if (p.source !== 'isa-yasashii-glossary') {
+    const step = storyLevel(p).step;
+    if (step) levelCount.set(step, (levelCount.get(step) || 0) + 1);
+  }
+  const chip = (value, ja, en) => {
+    const b = el('button', 'shelf-level-chip', tx(ja, en));
+    b.type = 'button';
+    b.dataset.level = value;
+    b.setAttribute('aria-pressed', String((filters.jlpt || '') === value));
+    b.addEventListener('click', () => change('jlpt', (filters.jlpt || '') === value ? '' : value));
+    strip.append(b);
+  };
+  chip('', 'すべて', 'All');
+  for (const step of ['N5', 'N4', 'N3', 'N2', 'N1']) if (levelCount.has(step)) chip(step, step, step);
+  const filterLink = el('button', 'shelf-sec-act', tx('さがす・絞る', 'Search & filter'));
+  filterLink.type = 'button';
+  filterLink.id = 'shelf-filter-open';
+  filterLink.addEventListener('click', () => {
+    const toggle = document.getElementById('shelf-tools-toggle');
+    if (toggle?.getAttribute('aria-expanded') !== 'true') toggle?.click();
+    document.getElementById('shelf-tools-filter')?.scrollIntoView({ block: 'start' });
+  });
+  list.head.append(filterLink);
+  list.sec.append(strip);
+  const listSheet = sheetOf(list.sec);
+  const STEP = 20;
+  const shownN = Math.max(STEP, S.shelfShown || 0);
+  for (const p of rest.slice(0, shownN)) listSheet.append(shelfCard(p, 'row'));
+  if (!rest.length) listSheet.append(el('p', 'note shelf-empty', filters.jlpt || filters.topic || filters.grade || filters.text
+    ? tx('この条件の読み物はありません。絞り込みを減らしてください。', 'No articles match these filters. Try a wider level or another topic.')
+    : tx('読み物はまだありません。', 'Readings will appear here.')));
+  const more = (left, onMore) => {
+    const b = el('button', 'shelf-more');
+    b.type = 'button';
+    b.append(el('span', '', tx('もっと見る', 'Show more')), el('span', 'shelf-more-n', tx(`あと${left}本`, `${left} more`)));
+    b.addEventListener('click', onMore);
+    return b;
+  };
+  if (rest.length > shownN) {
+    const b = more(rest.length - shownN, () => { S.shelfShown = shownN + STEP; refreshShelfBody(); });
+    b.id = 'shelf-more';
+    listSheet.append(b);
+  }
+  grid.append(list.sec);
+  if (!lead && !rest.length && !definitions.length && !(filters.jlpt || filters.topic || filters.grade || filters.text)) { /* an empty shelf keeps its one line above */ }
   if (definitions.length) {
-    const band = el('section', 'shelf-definitions shelf-band');
-    band.setAttribute('aria-labelledby', 'shelf-definitions-head');
-    const head = withEn(el('h2', 'shelf-band-head', 'ことばの解説'), 'short word definitions', 'en-inline');
-    head.id = 'shelf-definitions-head';
-    const list = el('div', 'shelf-definition-grid');
-    for (const p of definitions) list.append(shelfCard(p, 'definition'));
-    band.append(head, list);
-    grid.append(band);
+    const defs = section('shelf-definitions', 'ことばの解説', 'Short word definitions', definitions.length);
+    defs.sec.dataset.shelfSection = 'definitions';
+    const sheet = sheetOf(defs.sec);
+    const shownD = Math.max(5, S.shelfShownDefs || 0);
+    for (const p of definitions.slice(0, shownD)) sheet.append(shelfCard(p, 'row'));
+    if (definitions.length > shownD) sheet.append(more(definitions.length - shownD, () => { S.shelfShownDefs = shownD + 10; refreshShelfBody(); }));
+    grid.append(defs.sec);
   }
-  if(!matches.length)grid.append(el('p','note',tx('この条件の読み物はありません。絞り込みを減らしてください。','No articles match these filters. Try a wider level or another topic.')));
   main.append(grid);
   main.append(renderReadingPlaces()); renderSentenceReadingSuggestions(main);
+  // the foot: the deep stack and the sources, two quiet rows
+  const foot = section('shelf-more-reading', 'ほかに', 'More');
+  const footSheet = sheetOf(foot.sec);
   // the deep stack: the frozen wikinews archive, its own quiet room —
   // absent from the single-file build, which does not carry the stack
   if (window.__CORRIDOR_STANDALONE__ !== true) {
-    const arc = el('button', 'grammar-link');
+    const arc = el('button', 'grammar-link shelf-row');
     arc.type = 'button';
     arc.id = 'archive-link';
-    arc.append(el('span', 'l-ja', tx('過去のニュース · 新聞アーカイブ', 'older news · the 2005–2026 archive, newest first')));
+    arc.append(el('span', 'shelf-row-title l-ja', tx('過去のニュース', 'Older news')),
+      el('span', 'shelf-row-line', tx('2005年から2026年までの新聞アーカイブ', 'The 2005–2026 archive, newest first')), el('i', 'shelf-row-chev'));
     arc.addEventListener('click', () => {
       keepScroll();
       S.view = 'archive';
       render();
       window.scrollTo(0, 0);
     });
-    main.append(arc);
+    footSheet.append(arc);
   }
-
   // sources and licences: present, honest, folded
-  const src = el('button', 'details-toggle');
+  const src = el('button', 'details-toggle shelf-row');
   src.setAttribute('aria-expanded', String(!!S.sourcesOpen));
   src.type = 'button';
   src.id = 'sources-toggle';
-  src.textContent = (S.sourcesOpen ? '▼ ' : '▶ ') + tx('出典と licence', 'sources & licences');
+  src.append(el('span', 'shelf-row-title', tx('出典とライセンス', 'Sources & licences')), el('i', 'shelf-row-chev'));
   src.addEventListener('click', () => {
     S.sourcesOpen = !S.sourcesOpen;
     render();
   });
-  main.append(src);
-  if (S.sourcesOpen) main.append(licencePanel());
+  footSheet.append(src);
+  if (S.sourcesOpen) footSheet.append(licencePanel());
+  main.append(foot.sec);
   return body;
 }
 
@@ -7168,18 +7201,21 @@ function refreshSourceReferenceSurfaces() {
   const detail = document.getElementById('source-reference-detail');
   if (detail?.isConnected) renderSourceReferenceDetail(detail, detail.dataset.captureId);
 }
-function renderSourceInbox(main) {
-  main.append(el('h1', 'view-title', tx(...ROOM_NAMES.rooms['source-inbox'])));
+function renderSourceInbox(outer) {
+  const main = el('div', 'shelf-page shelf-inbox');
+  outer.append(main);
   if (!sourceInboxModule) {
+    shelfPageHead(main, ...ROOM_NAMES.rooms['source-inbox']);
     main.append(el('p', 'intro', tx('取り込みの機能を読み込めなかった。再読み込みして続ける。',
       'The source inbox could not load. Reload to continue.'))); return;
   }
-  main.append(el('p', 'intro', tx('気になった文章やリンクを残す。読むことと、覚えることは自分で選べる。',
-    'Keep a passage or a link for later. Choose what to learn when you are ready.')));
+  shelfPageHead(main, ...ROOM_NAMES.rooms['source-inbox'],
+    '気になった文章やリンクを残す。読むことと、覚えることは自分で選べる。',
+    'Keep a passage or a link for later. Choose what to learn when you are ready.');
   const inbox = sourceInboxModule.parseSourceInbox(S.sourceInbox);
   const entries = sourceInboxEntries(inbox);
   if (entries.length) {
-    const kept = el('button', 'chip', tx(`残した出典へ · ${entries.length}`, `Your kept sources · ${entries.length}`));
+    const kept = el('button', 'chip shelf-sec-act', tx(`残した出典へ · ${entries.length}`, `Your kept sources · ${entries.length}`));
     kept.type = 'button'; kept.id = 'source-inbox-kept-link';
     kept.addEventListener('click', () => { const heading = document.getElementById('source-inbox-kept');
       heading?.scrollIntoView({ block: 'start' }); heading?.focus({ preventScroll: true }); });
@@ -7189,7 +7225,7 @@ function renderSourceInbox(main) {
     try { sourceCaptureDraft = sourceCaptureRecovery?.read() || null; sourceCaptureRecoveryFailed = !sourceCaptureRecovery; }
     catch { sourceCaptureRecoveryFailed = true; }
   }
-  const form = el('form', 'source-capture-form'); form.id = 'source-capture-form';
+  const form = el('form', 'source-capture-form shelf-sheet'); form.id = 'source-capture-form';
   const fields = el('div', 'source-capture-metadata');
   for (const [key, ja, en, max] of [['title', '題名（省略可）', 'Title (optional)', 500], ['url', '出典のリンク（省略可）', 'Source link (optional)', 4096]]) {
     const label = el('label', '', tx(ja, en)); label.htmlFor = `source-capture-${key}`;
@@ -7252,7 +7288,9 @@ function renderSourceInbox(main) {
           'The source could not be saved. Check the text and the http or https link. Your draft stays here.');
     } finally { sourceCapturePending = false; if (form.isConnected) refresh(); }
   });
-  actions.append(save); form.append(fields, label, body, actions, status); main.append(form);
+  actions.append(save);
+  form.append(el('h2', 'eyebrow shelf-sec-title', tx('文章を加える', 'Add a text')), fields, label, body, actions, status);
+  const addSec = el('section', 'shelf-sec'); addSec.append(form); main.append(addSec);
   refresh();
   renderFileIntake(main);
   const keptSection = el('section');
@@ -8448,6 +8486,7 @@ let readerPictureImg = null;
 function shelfCard(p, rank = 'grid') {
   // the short word definitions are not articles: a compact text card, no picture (FEEL pass)
   const glossary = p.source === 'isa-yasashii-glossary';
+  if (rank === 'row') return shelfRow(p, glossary);
   const item = el('article', `shelf-item story-card story-${rank}${glossary ? ' story-glossary' : ''}`);
   item.dataset.passage = p.id;
   item.style.setProperty('--topic', storyAccent(p));
@@ -8509,6 +8548,52 @@ function shelfCard(p, rank = 'grid') {
     const img = open.querySelector('.story-img');
     storyHeroIntent = img ? { img, passageId: p.id, rank: `story-${rank}` } : null;
     storyHeroFrom = { passageId: p.id, rank: `story-${rank}` };
+    openPassage(p.id);
+  });
+  item.append(open);
+  return item;
+}
+
+/** The one list row of the shelf: a cover thumbnail, a quiet line of level · kind · date, the title in the headword serif, and one
+ * line under it. The whole row opens the reading. Same ids and data hooks as the cards it replaced. */
+function shelfRow(p, glossary) {
+  const item = el('article', `shelf-item story-card story-row${glossary ? ' story-glossary' : ''}`);
+  item.dataset.passage = p.id;
+  item.style.setProperty('--topic', storyAccent(p));
+  const open = el('button', 'shelf-open shelf-row');
+  open.type = 'button';
+  open.dataset.articleId = p.id;
+  if (!glossary) {
+    const picture = storyPicture(p, { cls: 'story-picture shelf-row-thumb' });
+    if (picture) open.append(picture);
+  }
+  const head = el('div', 'shelf-head');
+  const meta = el('div', 'shelf-row-meta');
+  if (storyLevel(p).level || p.grading) meta.append(levelChip(p));
+  const [kindJa, kindEn] = glossary ? ['用語集', 'Glossary'] : [null, null];
+  const kind = storyKicker(p);
+  if (glossary) kind.firstChild.textContent = tx(kindJa, kindEn);
+  meta.append(kind);
+  const date = storyDate(p, true);
+  if (date) meta.append(date);
+  if (owns(S.readDone, p.id)) meta.append(el('span', 'read-tag', tx('読了', 'finished')));
+  else if ((S.readerPos[p.id] || 0) > 300) meta.append(el('span', 'read-tag', tx('途中', 'in progress')));
+  if (p.libraryCandidate) meta.append(el('span', 'read-tag library-candidate-tag', tx('候補', 'candidate'))); // PROTOTYPE library110-20261110
+  const headline = setJaWords(el('div', 'shelf-title'), p.title);
+  headline.lang = 'ja';
+  head.append(meta, headline);
+  const sub = bi() && p.titleEn ? el('div', 'shelf-title-en shelf-row-line', p.titleEn) : (() => {
+    const lede = storyLede(p);
+    if (!lede) return null;
+    const line = setJaWords(el('p', 'shelf-row-line story-lede'), lede);
+    line.lang = 'ja';
+    return line;
+  })();
+  if (sub) head.append(sub);
+  open.append(head, el('i', 'shelf-row-chev'));
+  open.addEventListener('click', () => {
+    storyHeroIntent = null;
+    storyHeroFrom = { passageId: p.id, rank: 'story-row' };
     openPassage(p.id);
   });
   item.append(open);
