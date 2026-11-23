@@ -6810,6 +6810,55 @@ function renderShelfBody(search = null) {
   };
   const sheetOf = (sec) => { const sheet = el('div', 'shelf-sheet'); sec.append(sheet); return sheet; };
   const rest = lead ? articles.slice(1) : [];
+  // 今日の６本 — six readings that change every day (operator, 2026-09-18: "I keep seeing the same articles all the time
+  // and it does not seem to change, refresh, or renew"; 2026-09-24: "the articles still suck"). A day's six are drawn
+  // from the curated shelf by the date alone, so today's shelf is the same on every device and different tomorrow: only
+  // approved readings, nothing awaiting verification, no news older than three years, at most three from one difficulty
+  // band. The night of 2026-11-23 dropped this section from the new shelf; it is back, as rows on its own sheet.
+  const picks = [];
+  if (curated.length > 6 && unfiltered) {
+    let seed = 0;
+    for (const ch of day) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+    const year = Number(day.slice(0, 4));
+    const stale = (p) => /wikinews/u.test(p.source || '') && Number(String(p.date || '').slice(0, 4)) < year - 3;
+    // drawn from the folded stories: an N3 rewrite never stands in the section apart from its original
+    const pool = stories.filter((p) => p.source !== 'isa-yasashii-glossary' && p.review === 'approved' && !p.pendingVerification && !stale(p) && p.id !== lead?.id);
+    const band = (p) => p.grading?.signals?.jreadability?.band || 'unbanded';
+    // a seeded permutation of the whole pool, then the band cap: every candidate is considered once
+    const order = pool.map((_, i) => i);
+    let x = seed || 1;
+    for (let i = order.length - 1; i > 0; i -= 1) {
+      x = (x * 1103515245 + 12345) >>> 0;
+      const j = x % (i + 1);
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    const perBand = new Map();
+    for (const ix of order) {
+      if (picks.length >= 6) break;
+      const b = band(pool[ix]);
+      if ((perBand.get(b) || 0) >= 3) continue;
+      perBand.set(b, (perBand.get(b) || 0) + 1);
+      picks.push(pool[ix]);
+    }
+    if (picks.length) {
+      const six = section('shelf-daily-selection', '今日の６本', 'Six picks for today');
+      six.sec.dataset.shelfSection = 'today';
+      six.title.id = 'shelf-today-head';
+      six.sec.setAttribute('aria-labelledby', 'shelf-today-head');
+      const sheet = sheetOf(six.sec);
+      sheet.id = 'shelf-today';
+      sheet.dataset.day = day;
+      for (const p of picks) {
+        // a recommendation repeats a reading that also lives on the shelf; the mark lets a census count the collection
+        const card = shelfCard(p, 'row');
+        card.dataset.recommendation = 'today';
+        sheet.append(card);
+      }
+      grid.append(six.sec);
+    }
+  }
+  // a story in today's six stands in that section, not a second time in the list below (one card per story)
+  const inSix = new Set(picks.map((p) => p.id));
   // Continue: opened and not finished (the same test the card's 途中 tag uses), the learner's own place and nothing else
   const inProgress = rest.filter((p) => !owns(S.readDone, p.id) && (S.readerPos[p.id] || 0) > 300).slice(0, 3);
   if (inProgress.length && unfiltered) {
@@ -6866,7 +6915,7 @@ function renderShelfBody(search = null) {
   const listSheet = sheetOf(list.sec);
   // every article is on the shelf at once: a library is scrolled, the level chips narrow it, and nothing waits behind
   // a button (row pictures load only as they come near)
-  for (const p of rest) listSheet.append(shelfCard(p, 'row'));
+  for (const p of rest) if (!inSix.has(p.id)) listSheet.append(shelfCard(p, 'row'));
   if (!rest.length) listSheet.append(el('p', 'note shelf-empty', filters.jlpt || filters.topic || filters.grade || filters.text
     ? tx('この条件の読み物はありません。絞り込みを減らしてください。', 'No articles match these filters. Try a wider level or another topic.')
     : tx('読み物はまだありません。', 'Readings will appear here.')));
