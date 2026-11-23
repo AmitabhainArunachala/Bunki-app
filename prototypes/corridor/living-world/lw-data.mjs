@@ -356,8 +356,8 @@ const DISTRACTOR_POOL = ['氵', '日', '忄', '木', '糸', '言', '耳', '火',
 
 function pickBestRadical(ch, kRec) {
   const parts = Array.isArray(kRec?.parts) ? kRec.parts : [];
-  const rad = kRec?.rad || '';
-  // Official canonical radical (kRec.rad) ALWAYS takes priority over secondary shape pieces!
+  const rad = kRec?.radChar || (typeof kRec?.rad === 'string' ? kRec.rad : '');
+  // Official canonical radical (Kangxi D.radInfo[rec.rad].c) ALWAYS takes priority over secondary shape pieces!
   if (rad) {
     if (RAD_VARIANT_HINTS[rad] && parts.includes(RAD_VARIANT_HINTS[rad])) return RAD_VARIANT_HINTS[rad];
     if (RADICAL_INFO[rad]) return rad;

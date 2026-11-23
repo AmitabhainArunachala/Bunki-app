@@ -32859,7 +32859,12 @@ const FLAGSHIP_LIVING = new Set(['清水', '晴天', '感情', '精神', '静か
 
 function livingWorldHost() {
   return {
-    getKanji(ch) { return D.kanji?.[ch] || null; },
+    getKanji(ch) {
+      const rec = D.kanji?.[ch];
+      if (!rec) return null;
+      const radChar = typeof rec.rad === 'number' ? (D.radInfo?.[rec.rad]?.c || '') : (rec.rad || '');
+      return { ...rec, radChar };
+    },
     getStrokes(ch) { return D.strokes?.[ch] || []; },
     getWord(term) {
       const rec = D.dict?.[term] || D.words?.[term] || null;
@@ -32872,7 +32877,8 @@ function livingWorldHost() {
       const radVar = { 氵: '水', 忄: '心', 扌: '手', 亻: '人', 艹: '艸', 辶: '辵' }[radChar] || radChar;
       for (const [ch, rec] of Object.entries(D.kanji || {})) {
         if (ch === excludeChar) continue;
-        const hit = rec.rad === radChar || rec.rad === radVar || (Array.isArray(rec.parts) && rec.parts.includes(radChar));
+        const rChar = typeof rec.rad === 'number' ? (D.radInfo?.[rec.rad]?.c || '') : (rec.rad || '');
+        const hit = rChar === radChar || rChar === radVar || (Array.isArray(rec.parts) && rec.parts.includes(radChar));
         if (hit && rec.m) out.push({ char: ch, meaning: String(rec.m).split(/[;,]/)[0].trim() });
         if (out.length >= limit) break;
       }
