@@ -2078,7 +2078,7 @@ function renderKanjiNode(sheet, node) {
   // strokes · Kanken · JLPT · Kodansha · radical — and each is the door to where it leads, drawn as quiet linked text
   const facts = [];
   let kodansha = null;
-  if (Number.isInteger(k.st)) facts.push(catalogChip(`${k.st} 画`, `${k.st} strokes`, 'strokes', k.st, node.from));
+  if (Number.isInteger(k.st)) facts.push(catalogChip(`${k.st} 画`, `${k.st} ${k.st === 1 ? 'stroke' : 'strokes'}`, 'strokes', k.st, node.from));
   if (D.kanken[k.c]?.kk) {
     const kk = D.kanken[k.c].kk, grade = kankenGradeLabel(kk);
     const kanken = catalogChip(`漢検 ${kk}`, `Kanji Kentei ${grade}`, 'kanken', kk, node.from);
@@ -2317,7 +2317,7 @@ function renderKanjiNode(sheet, node) {
   const strokeOpen = strokeDoor(k);
   strokeOpen.classList.add('kj-stroke');
   strokeOpen.append(el('span', 'kj-stroke-text', tx('筆順を見る', 'Stroke order')),
-    el('span', 'kj-count', Number.isInteger(k.st) ? tx(`${k.st} 画`, `${k.st} strokes`) : ''));
+    el('span', 'kj-count', Number.isInteger(k.st) ? tx(`${k.st} 画`, `${k.st} ${k.st === 1 ? 'stroke' : 'strokes'}`) : ''));
   builtSec.append(strokeOpen);
 
   // WORDS WITH THIS CHARACTER — reading + first gloss per row, every row a door. The first six stand; "all N" opens the
@@ -2449,7 +2449,7 @@ function strokeDoor(k) {
     paths.length
       ? tx(
           `${k.c} の筆順をひらく — ${paths.length} 画`,
-          `open the stroke order for ${k.c} — ${paths.length} strokes`,
+          `open the stroke order for ${k.c} — ${paths.length} ${paths.length === 1 ? 'stroke' : 'strokes'}`,
         )
       : tx(
           `${k.c} の筆順 — 筆順のデータはまだない`,

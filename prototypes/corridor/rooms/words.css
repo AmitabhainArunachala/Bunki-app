@@ -505,12 +505,12 @@ html #sheet .kj-book .kj-row-world { border-radius: 0; }
 html:not(#\#) #sheet .kj-book .more-row.kj-more {
   appearance: none;
   display: flex; align-items: center; justify-content: space-between;
-  width: 100%; min-height: 48px;
+  width: 100%; min-height: 60px;
   margin: 0; padding: var(--space-2) 0;
   border: 0; border-radius: 0;
   background: none; box-shadow: none;
-  font: 600 var(--type-chrome)/1.3 var(--font-ui);
-  color: var(--color-accent);
+  font: 700 var(--type-lead)/1.3 var(--font-headword);
+  color: var(--color-ink);
 }
 html #sheet .kj-book .more-row.kj-more::after { content: '›'; font-size: var(--type-lead); color: var(--color-muted); }
 
@@ -518,7 +518,7 @@ html #sheet .kj-book .more-row.kj-more::after { content: '›'; font-size: var(-
 html #sheet .kj-book details.kj-fold { margin-top: var(--space-5); }
 html #sheet :is(.kj-book details.kj-fold, .kj-book ~ .entry-sources) > summary {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
-  min-height: 48px;
+  min-height: 44px;
   list-style: none;
   cursor: pointer;
   font: 600 var(--type-caption)/1.3 var(--font-ui);
@@ -534,7 +534,7 @@ html #sheet :is(.kj-book details.kj-fold, .kj-book ~ .entry-sources) > summary::
 }
 html #sheet :is(.kj-book details.kj-fold, .kj-book ~ .entry-sources)[open] > summary::after { transform: rotate(90deg); }
 html #sheet .kj-book details.kj-fold > summary .kj-fold-title { flex: 1; }
-html #sheet .kj-book details.kj-fold > summary .kj-count { font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+html #sheet .kj-book details.kj-fold > summary .kj-count { font: 400 var(--type-label)/1.3 var(--font-ui); font-variant-numeric: tabular-nums; letter-spacing: 0; text-transform: none; }
 html #sheet .kj-book details.kj-fold .kj-fold-body { padding-bottom: var(--space-2); }
 html #sheet .kj-book ~ .entry-sources {
   margin: var(--space-2) 0 var(--space-6);
@@ -570,7 +570,7 @@ html #sheet .kj-built-tiles { display: block; }
 html #sheet .kj-built-tiles:empty { display: none; }
 html:not(#\#) #sheet .kj-built .stroke-door.kj-stroke {
   display: flex; align-items: center; gap: var(--space-3);
-  width: 100%; height: auto; min-height: 64px;
+  width: 100%; height: auto; min-height: 60px;
   margin: 0; padding: var(--space-2) 0;
   border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0;
   background: none; box-shadow: none;
@@ -693,7 +693,7 @@ html #sheet .kj-practice .kj-doors { display: grid; gap: 0; margin: 0; }
 html:not(#\#) #sheet .kj-practice :is(.kj-doors > .chip, .teacher-door > .chip) {
   appearance: none;
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
-  width: 100%; min-height: 56px;
+  width: 100%; min-height: 60px;
   margin: 0; padding: var(--space-2) 0;
   border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0;
   background: none; box-shadow: none;
@@ -708,7 +708,7 @@ html:not(#\#) #sheet .kj-practice .study-fold { margin: 0; padding: 0; border: 0
 html:not(#\#) #sheet .kj-practice .study-fold > .fold-head {
   appearance: none;
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
-  width: 100%; min-height: 56px;
+  width: 100%; min-height: 60px;
   margin: 0; padding: var(--space-2) 0;
   border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0;
   background: none; box-shadow: none;
@@ -1059,18 +1059,18 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis {
   color: color-mix(in srgb, var(--color-lacquer-ink) 78%, transparent);
 }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis .depth-basis-said { flex: 1 1 100%; color: inherit; }
-/* the two answers: one small control on one line, a hairline pill of two options (the pressed one is filled) */
+/* the two answers: two quiet words of the block's ink on one line, a hairline between; the pressed one is underlined */
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word {
-  min-height: 44px; margin: 0; padding: 0 var(--space-4);
-  border: var(--stroke-hairline) solid color-mix(in srgb, var(--color-lacquer-ink) 45%, transparent);
-  border-radius: 0; background: transparent; box-shadow: none;
-  font: 600 var(--type-label)/1.2 var(--font-ui); letter-spacing: 0.02em; color: var(--color-lacquer-ink);
+  min-height: 44px; min-width: 0; margin: 0; padding: 0 var(--space-4) 0 0;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  font: 500 var(--type-label)/1.2 var(--font-ui); letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--color-lacquer-ink) 72%, transparent);
+  text-decoration: underline transparent; text-underline-offset: 5px; text-decoration-thickness: 1px;
 }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > #depth-known { border-radius: 999px 0 0 999px; padding-left: var(--space-5); }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > #depth-not-yet { margin-left: -0.5px; border-radius: 0 999px 999px 0; padding-right: var(--space-5); }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word[aria-pressed='true'] { background: var(--color-lacquer-ink); color: var(--color-lacquer); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > #depth-not-yet { margin-left: 0; padding: 0 0 0 var(--space-4); border-left: var(--stroke-hairline) solid color-mix(in srgb, var(--color-lacquer-ink) 30%, transparent); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word[aria-pressed='true'] { color: var(--color-lacquer-ink); text-decoration-color: currentColor; }
 @media (hover: hover) {
-  html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word[aria-pressed='false']:hover { background: color-mix(in srgb, var(--color-lacquer-ink) 12%, transparent); }
+  html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word[aria-pressed='false']:hover { color: var(--color-lacquer-ink); }
 }
 
 /* ---- the sections, in their order: meaning, examples, kanji, practice, the rest, sources ---- */
@@ -1219,3 +1219,34 @@ html:not(#\#):not(#\#):not(#\#) #sheet .lens-door {
 html:not(#\#):not(#\#):not(#\#) #sheet .lens-door::after { content: '›'; margin-left: var(--space-1); text-decoration: none; display: inline-block; }
 html:not(#\#):not(#\#):not(#\#) #sheet .lens-door:focus-visible { outline: var(--stroke-focus) solid var(--color-lacquer-ink); outline-offset: 2px; }
 html:not(#\#):not(#\#):not(#\#) #sheet .kj-hero .kj-facts > .lens-door { flex: 1 0 100%; justify-content: flex-start; min-height: 40px; }
+
+/* ---- below the block: one sheet of raised paper, as the kanji page's (.kj-book), ruled into sections ----
+   Every part under the lacquer block is a grid item; each carries the paper and an inset made of a paper-coloured border,
+   so the parts join into one sheet and their rows keep the page's own width. Sources stand on the ground below it. */
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :not(h2.headword, .voice-say, p.reading, p.entry-facts, p.depth-basis, .sheet-bar, .scale-thread, .entry-sources) {
+  border-inline: var(--space-4) solid var(--tone-raised);
+  background-color: var(--tone-raised);
+  box-shadow: inset var(--stroke-hairline) 0 0 var(--color-line), inset calc(-1 * var(--stroke-hairline)) 0 0 var(--color-line);
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow {
+  margin: 0; padding: var(--space-6) 0 var(--space-2); border-top: 0;
+  background: linear-gradient(var(--color-edge-strong), var(--color-edge-strong)) top var(--space-4) left 0 / 100% var(--stroke-hairline) no-repeat var(--tone-raised);
+  font: 600 var(--type-caption)/1.3 var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-muted);
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='meaning'] {
+  margin-top: var(--space-4); padding-top: var(--space-5); background-image: none;
+  border-radius: var(--radius-card) var(--radius-card) 0 0; box-shadow: inset 0 var(--stroke-hairline) 0 var(--color-line), inset var(--stroke-hairline) 0 0 var(--color-line), inset calc(-1 * var(--stroke-hairline)) 0 0 var(--color-line);
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] > p.eyebrow {
+  margin: 0; padding: var(--space-6) 0 var(--space-2); border-top: 0;
+  background: linear-gradient(var(--color-edge-strong), var(--color-edge-strong)) top var(--space-4) left 0 / 100% var(--stroke-hairline) no-repeat;
+  font: 600 var(--type-caption)/1.3 var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase;
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .study-fold { margin: 0; padding-bottom: var(--space-4); border-radius: 0 0 var(--radius-card) var(--radius-card); box-shadow: inset 0 calc(-1 * var(--stroke-hairline)) 0 var(--color-line), inset var(--stroke-hairline) 0 0 var(--color-line), inset calc(-1 * var(--stroke-hairline)) 0 0 var(--color-line); }
+/* one row component for every list under the block: 60 px, a serif title, a chevron at the right */
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows > .entry-row { min-height: 60px; }
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows .row-main { font: 700 var(--type-lead)/1.3 var(--font-headword); }
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(#kanji-course-unit-door, #kanji-room-door, #kanji-quest-door) { min-height: 60px; font: 700 var(--type-lead)/1.3 var(--font-headword); }
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ai-tutor .ai-ask { min-height: 60px; font: 700 var(--type-lead)/1.3 var(--font-headword); }
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .more-senses > summary, html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .more-examples > summary { min-height: 60px; font: 700 var(--type-lead)/1.3 var(--font-headword); color: var(--color-ink); }
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .study-fold > .fold-head { min-height: 60px; font: 700 var(--type-lead)/1.3 var(--font-headword); color: var(--color-ink); }
