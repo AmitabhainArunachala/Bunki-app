@@ -1,0 +1,23 @@
+/* The lens: one character or word seen from close. One layer over the page; the page is still there underneath. */
+.lens { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: #05070c; color: #efe7d2; touch-action: none; overscroll-behavior: contain; animation: lens-in 420ms cubic-bezier(.2, .7, .2, 1); }
+.lens::backdrop { background: #05070c; }
+.lens[data-closing] { animation: lens-out 260ms ease-in forwards; }
+.lens canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.lens-back { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 6px); left: 6px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgb(0 0 0 / 28%); color: inherit; font: 400 22px/1 system-ui, sans-serif; cursor: pointer; }
+.lens-foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px max(18px, env(safe-area-inset-left, 0px)) calc(env(safe-area-inset-bottom, 0px) + 18px); display: flex; flex-direction: column; align-items: flex-start; gap: 12px; background: linear-gradient(180deg, transparent, rgb(0 0 0 / 55%)); pointer-events: none; }
+.lens-foot > div { transition: opacity 300ms ease; }
+.lens[data-inside] .lens-foot > div { opacity: 0; }
+.lens[data-inside] .lens-foot { background: none; }
+.lens-read { font: 500 1.15rem/1.35 var(--font-headword, var(--serif, serif)); letter-spacing: .04em; }
+.lens-gloss { font: 400 .9rem/1.4 var(--font-ui, var(--sans, sans-serif)); opacity: .82; margin-top: 2px; }
+.lens-parts { font: 400 .78rem/1.5 var(--font-ui, var(--sans, sans-serif)); opacity: .72; margin-top: 6px; }
+.lens-parts b { font: 600 1rem/1 var(--font-headword, var(--serif, serif)); margin-inline-end: 4px; }
+.lens-enter { pointer-events: auto; min-width: 44px; height: 44px; padding: 0 14px; border: 1px solid rgb(239 231 210 / 55%); border-radius: 4px; background: rgb(0 0 0 / 30%); color: inherit; font: 500 .95rem/1 var(--font-headword, var(--serif, serif)); cursor: pointer; }
+.lens-back:focus-visible, .lens-enter:focus-visible { outline: 2px solid #efe7d2; outline-offset: 2px; }
+.lens-glyph { cursor: zoom-in; }
+@keyframes lens-in { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
+@keyframes lens-out { to { opacity: 0; transform: scale(1.03); } }
+@media (prefers-reduced-motion: reduce) { .lens, .lens[data-closing] { animation: none; } }
+
+/* while the lens is open the page's floating helpers (notes, report) are inert; they also step out of sight */
+html[data-lens-open] #bunki-reports-root, html[data-lens-open] #bunki-prototype-root, html[data-lens-open] #bunki-look-seal { visibility: hidden; }

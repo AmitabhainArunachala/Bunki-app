@@ -89,6 +89,8 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'kanji-world-encounter.css',
   'kanji-world',
   'sakai',
+  // the lens: a character seen from close (the carved block, and the painted plates where they exist)
+  'lens',
   'reference-ui.css',
   'drift-layer.css',
   'drift-layer.js',

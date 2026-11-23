@@ -2053,6 +2053,19 @@ function renderKanjiNode(sheet, node) {
   const meta = el('div', 'kj-hero-meta');
   const display = kanjiEntryRecord(node.id, node.referenceEntry) || k;
   const referenceView = kanjiReferenceView(node.id, display);
+  // the lens: the character itself is the way in. Pressed, it is seen from close (lens/lens.mjs)
+  glyphEl.classList.add('lens-glyph');
+  glyphEl.setAttribute('data-lens', k.c);
+  glyphEl.setAttribute('data-lens-gloss', referenceView.meanings.slice(0, 3).join('; '));
+  {
+    const on = (display.on || []).slice(0, 2).join('・');
+    const kun = (display.kun || []).slice(0, 2).map((r) => String(r).replace(/\.(.+)$/, '($1)')).join('・');
+    const read = [on, kun].filter(Boolean).join('　');
+    if (read) glyphEl.setAttribute('data-lens-reading', read);
+  }
+  glyphEl.setAttribute('role', 'button');
+  glyphEl.tabIndex = 0;
+  glyphEl.setAttribute('aria-label', tx(`${k.c} を近くで見る`, `See ${k.c} from close`));
   meta.append(el('div', 'kj-mean hero-mean', referenceView.meanings.join('; ') || tx('語義は未収録です。', 'Meaning not supplied.')));
   // tighten pass (2026-11-10; John: "more facts, but more sleek"): the facts are one line of text under the meaning —
   // strokes · Kanken · JLPT · Kodansha · radical — and each is the door to where it leads, drawn as quiet linked text

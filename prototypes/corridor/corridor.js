@@ -31789,6 +31789,15 @@ function renderWordNode(sheet, node) {
   } else if (own?.alt) head.append(el('span', 'headword-alt', `／${own.alt}`));
   sheet.append(head);
   const shownReading = unresolved ? node.reading : rec?.r;
+  // the lens: a word that holds kanji can be seen from close; its headword is the way in (lens/lens.mjs)
+  if (/[\u4e00-\u9fff]/.test(label) && [...label].length <= 4) {
+    head.classList.add('lens-glyph');
+    head.setAttribute('data-lens', label);
+    if (shownReading) head.setAttribute('data-lens-reading', shownReading);
+    head.setAttribute('role', 'button');
+    head.tabIndex = 0;
+    head.setAttribute('aria-label', tx(`${label} を近くで見る`, `See ${label} from close`));
+  }
   // a kana-only word's reading is its spelling: said once, in the headword
   if (shownReading && shownReading !== label) sheet.append(el('p', 'reading', shownReading));
   const rowChars = (rec?.k?.length ? rec.k : [...node.id]).filter((c) => D.kanji[c]);
@@ -32735,6 +32744,26 @@ function deckCardReading(cardId, field = 'reading') {
 }
 /** Settings, 筆と声: the voice server's pairing and status block, or null before the layer has arrived. */
 function voiceSettingsBlock() { return voiceLayer ? voiceLayer.settingsBlock() : null; }
+
+// The lens: a character or word seen from close. Loaded on the first press of anything marked data-lens.
+if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
+  const lensFrom = (target) => {
+    void import('./lens/lens.mjs').then((lens) => lens.openLensFromElement(target, {
+      close: tx('戻る', 'Back'), enterLabel: tx('中に入る', 'Go inside'), blockLabel: tx('版木に戻る', 'Back to the block'), part: tx('が意味を担う', 'carries the meaning'),
+    })).catch((err) => console.warn('lens unavailable', err));
+  };
+  document.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target.closest('[data-lens]') : null;
+    if (!target) return;
+    event.preventDefault();
+    lensFrom(target);
+  });
+  document.addEventListener('keydown', (event) => {
+    if ((event.key !== 'Enter' && event.key !== ' ') || !(event.target instanceof Element) || !event.target.matches('[data-lens]')) return;
+    event.preventDefault();
+    lensFrom(event.target);
+  });
+}
 
 if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
   void import('./prototype-layer.mjs').then((layer) => layer.installPrototypeLayer({ state: S, tx, served: maintenanceServedBuild }))
