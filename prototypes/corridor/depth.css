@@ -2748,15 +2748,6 @@ html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-
 /* at night a level's own fill is its light form: the lettering laid on it takes the look's ground, as Review's count
    in the menu does (section 10) */
 html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku']):not(#\#) :is(.gs-eyebrow, .exam-heading) .level-chip { color: var(--color-ground, var(--ground)); }
-/* (step "repair", 2026-11-15, the checker's note on the marks at night) the chosen JLPT level card at night was its
-   level's light form as a whole slab (in 漆 a bright lilac N2, #daa4e2), where the app's own night card was a deep
-   plum with light lettering. It takes the deep form: the level's light form mixed with the look's ground (40% in OKLab),
-   edged in the light form, with the look's light ink on it (4.55 to 1 or more in all five night looks and all five
-   levels, keys-math.mjs). The glow under it stays the level's own. */
-html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku']):not(#\#) .exam-levels .chip.exam-level-card[aria-pressed='true'] { background: color-mix(in oklab, var(--lv) 40%, var(--color-ground, var(--ground))); border-color: var(--lv); }
-html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku']):not(#\#) .exam-levels .chip.exam-level-card[aria-pressed='true'] :is(.exam-level-name, .exam-level-tests, .exam-level-last) { color: var(--color-ink, var(--ink)); }
-html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku']):not(#\#) .exam-levels .chip.exam-level-card[aria-pressed='true'] .exam-level-progress { background: color-mix(in srgb, var(--color-ink, var(--ink)) 26%, transparent); }
-html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku']):not(#\#) .exam-levels .chip.exam-level-card[aria-pressed='true'] .exam-level-progress::after { background: var(--color-ink, var(--ink)); }
 
 /* the context cards' front page: its level chip ("Level ungraded") is white on the look's key (editorial.css 847); at
    night that key is a light gold or the phosphor and white on it read 1.58 to 2.0 to 1. As above, the lettering on a

@@ -634,8 +634,8 @@ export function createGuidedSession(host) {
     const returning = state.finished;
     const infos = cardInfo(fieldKeys());
     const inDeck = [...infos.values()].filter((info) => info?.taken).length;
-    return `<section class="gs-arrival"><div class="gs-intro"><span class="gs-eyebrow"><span class="gs-brand-mark" lang="ja">回廊</span> KAIRO <span class="gs-dot">/</span> ${bi('案内つきの練習', 'guided practice')}</span>
-      <h1 class="gs-title gs-hero" tabindex="-1">${returning ? t('糸の続きを、<br>たどろう。', 'Pick up<br>your thread.') : t('十五分、<br>日本語と<br>ともに。', 'Spend fifteen<br>minutes with<br>Japanese.')}</h1>
+    return `<section class="gs-arrival"><div class="gs-intro"><span class="gs-eyebrow">${bi('案内つきの練習', 'guided practice')}</span>
+      <h1 class="gs-title gs-hero" tabindex="-1">${returning ? t('糸の続きを、<br>たどろう。', 'Pick up<br>your thread.') : t(`${set.minutes}分、<br>日本語と<br>ともに。`, `Spend ${set.minutes} minutes<br>with Japanese.`)}</h1>
       <p class="gs-lede">${
         returning
           ? t(
@@ -643,12 +643,12 @@ export function createGuidedSession(host) {
               'The words you met are still here. Return to a question, practise what needs attention, or begin with the sentence you made your own.',
             )
           : t(
-              '六つの問題に答え、その奥にある考え方をひらき、ひとつを次の稽古へ持ち帰る。',
-              'Try six questions, open the ideas behind them, and carry one into your next visit.',
+              `${Q.length}つの問題に答え、その奥にある考え方をひらき、ひとつを次の稽古へ持ち帰る。`,
+              `Try ${Q.length} questions, open the ideas behind them, and carry one into your next visit.`,
             )
       }</p>
       ${returning ? returnDoor(infos) : ''}
-      <div class="gs-actions">${btn(returning ? bi('場へ', 'explore your field') : state.started ? bi('続きへ', 'continue your session') : bi('はじめる', 'begin a guided session'), returning ? 'field' : state.started ? 'resume' : 'setup', 'primary')}</div>
+      <div class="gs-actions">${btn(returning ? bi('場へ', 'Explore your field') : state.started ? bi('続きへ', 'Continue') : bi('はじめる', 'Begin'), returning ? 'field' : state.started ? 'resume' : 'setup', 'primary')}</div>
       <p class="gs-meta">${
         returning
           ? t(
@@ -973,8 +973,11 @@ export function createGuidedSession(host) {
     const on = moments.enabled();
     return `<div class="gs-moments"><span class="gs-footer-label">${bi('動き', 'moments')}</span>${textBtn(on ? bi('あり', 'on') : bi('なし', 'off'), 'moments-toggle', `aria-pressed="${on}" aria-label="${esc(on ? t('動き: あり', 'Moments: on') : t('動き: なし', 'Moments: off'))}"`)}<label class="gs-effect">${bi('型', 'style')} <select data-moment-mode aria-label="${esc(t('動きの型', 'Moment style'))}">${moments.modes.map((mode) => `<option value="${mode}" ${moments.mode() === mode ? 'selected' : ''}>${esc(t(...MODE_LABELS[mode]))}</option>`).join('')}</select></label><label class="gs-effect"><input type="checkbox" data-moment-sound ${moments.soundEnabled() ? 'checked' : ''}> ${bi('音', 'sound')}</label>${reduced ? `<small class="gs-footer-note">${t('端末の設定で、動きを止めています', 'Motion is off in your device settings')}</small>` : ''}<span class="gs-footer-demos">${textBtn(bi('侍を見る', 'see the samurai'), 'samurai-demo')}${textBtn(bi('再戦を見る', 'see the rematch'), 'samurai-rematch-demo')}</span></div>`;
   }
+  let settingsOpen = false;
+  // the room's settings, folded into one fold: moments, their style and sound, then the session's own controls
   function footer() {
-    return `<footer class="gs-footer">${momentControls()}<div class="gs-session-controls">${textBtn(bi('最初から', 'start again'), 'restart')}${previousSession ? textBtn(bi('前の回に戻す', 'restore previous session'), 'restore-session') : ''}<span id="guided-save-status" class="gs-save-status ${saveError ? 'gs-error' : ''}">${saveText()}</span></div></footer>`;
+    const controls = `<div class="gs-session-controls">${textBtn(bi('最初から', 'start again'), 'restart')}${previousSession ? textBtn(bi('前の回に戻す', 'restore previous session'), 'restore-session') : ''}</div>`;
+    return `<footer class="gs-footer"><details class="gs-settings" ${settingsOpen ? 'open' : ''}><summary>${bi('設定', 'Settings')}</summary>${momentControls()}${controls}</details><span id="guided-save-status" class="gs-save-status ${saveError ? 'gs-error' : ''}">${saveText()}</span></footer>`;
   }
 
   /* ----------------------------------------------------------------- render */
@@ -1150,6 +1153,7 @@ export function createGuidedSession(host) {
 
   function onClick(event) {
     if (!roomInteractive()) return;
+    if (event.target.closest('.gs-settings > summary')) settingsOpen = !settingsOpen;
     const b = event.target.closest('[data-action]');
     if (!b || b.disabled || !root.contains(b)) return;
     const action = b.dataset.action;

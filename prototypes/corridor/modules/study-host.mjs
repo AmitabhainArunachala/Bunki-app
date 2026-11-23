@@ -688,7 +688,7 @@ function guidedDoorInJlptRoom(main) {
   door.type = 'button';
   door.dataset.guidedDoor = 'mock';
   door.append(withEn(el('span', 'study-door-t', '案内つきの練習'), 'Guided test practice', 'en-inline'));
-  door.append(el('span', 'study-door-sub', tx('N2 筆記 6問 · 解説と語の意味つき', 'N2 written · 6 questions · explanations and word meanings as you go')));
+  door.append(el('span', 'study-door-sub', tx('解説と語の意味つき', 'Explanations and word meanings as you go')));
   door.addEventListener('click', () => openGuidedRoom('mock'));
   row.append(door);
   lengths.after(row);
