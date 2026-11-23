@@ -511,3 +511,170 @@ html[data-room='lessons'] body:not([data-view='drift']) #app .lesson-lane .lesso
   font: 600 var(--type-label)/1.3 var(--font-ui);
   color: var(--color-accent);
 }
+
+/* ==========================================================================================
+   Tutor (先生): one title, one line that says what to ask, one calm field on a sheet of paper, suggestions and
+   tools as rows. Not connected: the same page, one plain line, and one row that opens the connection.
+   ========================================================================================== */
+html[data-room='tutor'] body:not([data-view='drift']) main > .view-title {
+  margin: 0 0 var(--space-3);
+  font: 800 var(--type-hero)/1.08 var(--font-headword);
+  letter-spacing: -0.01em;
+}
+html[data-room='tutor'] body:not(.ui-bi):not([data-view='drift']) main > .view-title { letter-spacing: 0.04em; }
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-log { margin: 0 0 var(--space-4); }
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-empty {
+  margin: 0;
+  font: 400 var(--type-control)/1.6 var(--font-reading);
+  color: var(--color-ink-2);
+}
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-turn { font: 400 var(--type-control)/1.75 var(--font-reading); color: var(--color-ink); }
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-turn.me {
+  padding: 0 0 0 var(--space-3);
+  border-left: 2px solid var(--color-line);
+  color: var(--color-ink-2);
+}
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-earlier { min-height: 44px; margin: 0 0 var(--space-3); }
+
+/* the field: the sheet itself; the question is written on the paper, the one filled button sits under it */
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-row {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--tone-raised);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-row .chat-field,
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-row .chat-field:not(:focus) {
+  width: 100%;
+  min-height: 84px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font: 400 var(--type-lead)/1.6 var(--font-reading);
+  color: var(--color-ink);
+  resize: none;
+}
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-row .chat-field:focus-visible { outline: none; }
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-row:focus-within { box-shadow: inset 0 0 0 var(--stroke-focus) var(--color-accent), var(--elevation-card); }
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-row .chat-field::placeholder { color: var(--color-muted); }
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-row .chat-send {
+  justify-self: end;
+  min-width: 112px;
+  min-height: 48px;
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-lacquer);
+  color: var(--color-lacquer-ink);
+  font: 700 var(--type-control)/1 var(--font-ui);
+  box-shadow: none;
+}
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-row .chat-send:disabled {
+  background: var(--color-fill);
+  color: var(--color-muted);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line);
+}
+/* one status line is enough: a saved-draft line stands in for the connection line */
+html[data-room='tutor'] body:not([data-view='drift']) main :is(#teacher-draft-status, #chat-status) {
+  margin: 0 var(--space-1) var(--space-4);
+  font: 400 var(--type-label)/1.55 var(--font-ui);
+  color: var(--color-ink-2);
+}
+html[data-room='tutor'] body:not([data-view='drift']) main #teacher-draft-status:not(:empty) ~ #chat-status { display: none; }
+
+/* the sentence or conversation being discussed (earlier conversations) */
+html[data-room='tutor'] body:not([data-view='drift']) main .teacher-context-label {
+  margin: 0 0 var(--space-2) var(--space-1);
+  font: 600 var(--type-caption)/1.2 var(--font-ui);
+  letter-spacing: 0.1em;
+  color: var(--color-muted);
+}
+html[data-room='tutor'] body:not([data-view='drift']) main .teacher-context-select { margin: 0 0 var(--space-4); border-radius: var(--radius-control); }
+
+/* sheets of rows */
+html[data-room='tutor'] body main .tutor-sheet { margin: 0 0 var(--space-5); padding: 0; }
+html[data-room='tutor'] body main .tutor-label {
+  margin: 0 0 var(--space-2) var(--space-1);
+  padding: 0;
+  box-shadow: none;
+  background: transparent;
+  font: 600 var(--type-caption)/1.2 var(--font-ui);
+  letter-spacing: 0.1em;
+  color: var(--color-muted);
+}
+html[data-room='tutor'] body.ui-bi main .tutor-label { letter-spacing: 0.16em; text-transform: uppercase; }
+html[data-room='tutor'] body main .tutor-label::before { content: none; }
+html[data-room='tutor'] body main .tutor-sheet-body {
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--tone-raised);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+html[data-room='tutor'] body main .tutor-sheet-body > * + * { border-top: var(--stroke-hairline) solid var(--color-line); }
+html[data-room='tutor'] body:not([data-view='drift']) main :is(button.tutor-row, details.tutor-row > summary) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: var(--space-2) 28px var(--space-2) 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+  list-style: none;
+  cursor: pointer;
+  font: 500 var(--type-control)/1.35 var(--font-ui);
+  color: var(--color-ink);
+}
+html[data-room='tutor'] main details.tutor-row > summary::-webkit-details-marker { display: none; }
+html[data-room='tutor'] main :is(button.tutor-row, details.tutor-row > summary)::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-top: 1.25px solid var(--color-quiet);
+  border-right: 1.25px solid var(--color-quiet);
+  transform: translateY(-50%) rotate(45deg);
+}
+html[data-room='tutor'] main details.tutor-row[open] > summary::after { transform: translateY(-70%) rotate(135deg); }
+html[data-room='tutor'] main details.tutor-row { padding: 0; }
+html[data-room='tutor'] main details.tutor-row > :not(summary) { margin-left: 0; margin-right: 0; }
+html[data-room='tutor'] main details.tutor-row > :last-child { margin-bottom: var(--space-4); }
+html[data-room='tutor'] main details.tutor-row .gloss { margin: 0 0 var(--space-3); font: 400 var(--type-label)/1.55 var(--font-ui); color: var(--color-ink-2); }
+html[data-room='tutor'] main details.tutor-row .key-head {
+  display: block;
+  margin: var(--space-3) 0 var(--space-1);
+  font: 600 var(--type-caption)/1.2 var(--font-ui);
+  letter-spacing: 0.1em;
+  color: var(--color-muted);
+}
+html[data-room='tutor'] main details.tutor-row .search-field { width: 100%; margin: 0; }
+html[data-room='tutor'] main details.tutor-row .take {
+  min-height: 48px;
+  margin: var(--space-3) 0 0;
+  border-radius: var(--radius-control);
+}
+html[data-room='tutor'] main details.tutor-row .take.taken { background: transparent; color: var(--color-ink-2); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line); }
+html[data-room='tutor'] main details.tutor-row .ai-connection { margin-top: var(--space-3); }
+html[data-room='tutor'] main details.tutor-row .ai-connection > summary { min-height: 44px; display: flex; align-items: center; color: var(--color-ink-2); font: 500 var(--type-chrome)/1.3 var(--font-ui); }
+html[data-room='tutor'] main .tutor-sheet-body > .airead-note { margin: 0; padding: 0 0 var(--space-3); font: 400 var(--type-label)/1.5 var(--font-ui); color: var(--color-ink-2); }
+html[data-room='tutor'] main .tutor-sheet-body > .airead-note:empty { display: none; }
+html[data-room='tutor'] body:not([data-view='drift']) main details.tutor-row .search-field:not(:focus) {
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-fill);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line);
+  color: var(--color-ink);
+}

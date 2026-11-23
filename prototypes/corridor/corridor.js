@@ -21101,8 +21101,8 @@ function buildTeacherChatLog(context = null) {
         teacherSourceProcessingUnavailable(context) ? tx('読みながら浮かんだ質問を、この文章と一緒に残せる。',
           'Keep a question with this text as you read.') : context ? tx('この文で気になることを聞いてみよう。語の意味、文法、自分の文への使い方など。',
           'Ask about this sentence: a word, its grammar, or how to use it in your own writing.') : tx(
-          'ことば・文法・勉強のことなら何でも。日本語でも英語でも。',
-          'Ask anything about words, grammar, or how to study — in Japanese or English.',
+          'ことば・文法・勉強のこと、何でも聞いてみよう。',
+          'Ask about a word, a grammar point, or how to study.',
         ),
       ),
     );
@@ -21276,6 +21276,30 @@ function renderAiSetup(main) {
   const context = renderTeacherContexts(main);
   renderSentenceTeacherReturn(main, context);
   renderAiChat(main, context);
+  const questionField = main.querySelector('#chat-input');
+  if (aiKey() && questionField && !aiChatTurns().some((turn) => (turn.contextRef || null) === (context?.id || null))) {
+    const picks = context
+      ? [['この文の意味は？', 'What does this mean?'], ['文法を説明して', 'Explain the grammar'], ['自分の文で使うには？', 'How would I use it in my own sentence?']]
+      : [['今日の語を説明して', 'Explain a word I met today'], ['は と が の違いは？', 'What is the difference between は and が?'], ['勉強の進め方を教えて', 'How should I study?']];
+    const suggest = el('section', 'tutor-sheet tutor-suggest');
+    suggest.append(el('h2', 'tutor-label', tx('たとえば', 'Try asking')));
+    const body = el('div', 'tutor-sheet-body');
+    for (const [ja, en] of picks) {
+      const pick = el('button', 'tutor-row tutor-pick', tx(ja, en));
+      pick.type = 'button';
+      pick.addEventListener('click', () => {
+        questionField.value = tx(ja, en);
+        questionField.dispatchEvent(new Event('input', { bubbles: true }));
+        questionField.focus();
+      });
+      body.append(pick);
+    }
+    suggest.append(body);
+    main.append(suggest);
+  }
+  const tutorSheet = el('section', 'tutor-sheet tutor-tools');
+  const tutorBody = el('div', 'tutor-sheet-body');
+  tutorSheet.append(tutorBody);
   const unavailableDrafts = el('section', 'teacher-unavailable-drafts'); unavailableDrafts.id = 'teacher-unavailable-drafts';
   renderUnavailableTeacherDrafts(unavailableDrafts); main.append(unavailableDrafts);
   renderLegacyTeacherDrafts(main);
@@ -21284,9 +21308,8 @@ function renderAiSetup(main) {
     // 2026-08-24): it reads the level and the deck, chooses words the deck
     // does not hold, and the dictionary confirms each before it becomes a
     // card. The reply line and the made cards both land in the archive.
-    main.append(withEn(el('p', 'eyebrow', '札'), 'cards', 'en-inline'));
     const fudaNote = el('p', 'airead-note');
-    const fudaBtn = biLabel('button', 'take', '札を頼む', 'ask the tutor for cards');
+    const fudaBtn = biLabel('button', 'tutor-row', '札を頼む', 'Ask the tutor for cards');
     fudaBtn.type = 'button';
     fudaBtn.id = 'ai-cards-make';
     fudaBtn.addEventListener('click', async () => {
@@ -21308,12 +21331,16 @@ function renderAiSetup(main) {
       }
       fudaBtn.disabled = false;
     });
-    main.append(fudaBtn, fudaNote);
-    main.append(withEn(el('p', 'eyebrow key-head', '鍵'), 'the key', 'en-inline'));
+    tutorBody.append(fudaBtn, fudaNote);
   }
+  main.append(tutorSheet);
+  const setup = el('details', 'tutor-row tutor-setup');
+  setup.id = 'ai-setup';
+  setup.append(el('summary', 'tutor-setup-head', aiKey() ? tx('接続', 'Connection') : tx('先生につなぐ', 'Connect a tutor')));
+  tutorBody.append(setup);
   // Q · the tutor's door in his words (Q/DESIGN.md §8; Grok's walk: the room read as a raw API form): what the tutor needs
   // and where his key stays, then the key; the service's address and model fold under one quiet Details, as they were set
-  main.append(
+  setup.append(
     el(
       'p',
       'gloss',
@@ -21365,7 +21392,7 @@ function renderAiSetup(main) {
   input.autocomplete = 'off';
   input.maxLength = 8192;
   input.value = configured.key;
-  main.append(fieldLabel(input.id, 'あなたの鍵', 'Your key'), input);
+  setup.append(fieldLabel(input.id, 'あなたの鍵', 'Your key'), input);
   const configNote = el('p', 'airead-note');
   configNote.id = 'ai-config-note';
   configNote.setAttribute('role', 'status');
@@ -21412,7 +21439,7 @@ function renderAiSetup(main) {
     S.view = 'ai';
     render();
   });
-  main.append(save, configNote, connection);
+  setup.append(save, configNote, connection);
   if (aiKey()) {
     const rm = biLabel('button', 'take taken', '鍵を消す', 'remove the key');
     rm.type = 'button';
@@ -21424,8 +21451,9 @@ function renderAiSetup(main) {
       S.view = 'ai';
       render();
     });
-    main.append(rm);
+    setup.append(rm);
   }
+  setup.open = !!(configured.invalid || configured.requiresBinding);
 }
 
 // This controller is deliberately outside S and saveStore's schema. Reload
