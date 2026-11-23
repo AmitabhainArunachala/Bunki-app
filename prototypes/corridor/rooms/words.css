@@ -967,3 +967,202 @@ html:not(#\#):not(#\#):not(#\#)[data-room='kanji'] body #app > main .kdx-lens {
 html:not(#\#):not(#\#):not(#\#)[data-room='kanji'] body #app > main .kdx-lens .l-ja { font: 600 var(--type-control)/1 var(--font-ui); color: var(--color-muted); }
 html:not(#\#):not(#\#):not(#\#)[data-room='kanji'] body #app > main .kdx-lens.on { background: none; box-shadow: inset 0 -2px 0 var(--color-ink); }
 html:not(#\#):not(#\#):not(#\#)[data-room='kanji'] body #app > main .kdx-lens.on .l-ja { color: var(--color-ink); font-weight: 800; }
+
+/* 2026-10-13 · the day's word opens the Dictionary (it stood on Today); it steps aside, with the
+   web, while a search or a finder lens is showing */
+html[data-room='search'] body:not([data-view='drift']) { --today-halo: var(--color-page); }
+html[data-room='search'] #app > main > .today-dayword { margin: var(--space-6, 32px) auto 0; }
+html[data-room='search'] #app > main > .search-page.search-page-busy ~ .today-dayword { display: none; }
+
+
+/* =====================================================================================================================
+   The word page (the sheet that opens for one word): one page of the same book as Me.
+   Ground: the sheet's own paper. Lacquer: one dark block holding the word, its reading, one quiet facts line, the memory
+   line and the two answers. Below it, labelled sections in a fixed order (meaning, examples, kanji, practice) whatever
+   order the builder appends them in: the sheet is a grid and each part names its place with `order`. Three :not(#\#)
+   lift these over the older sheet skin in depth.css, tighten.css and editorial.css.
+   ===================================================================================================================== */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) {
+  --word-pad: var(--space-5);
+  --word-gutter: max(var(--space-4), calc((100vw - 720px) / 2));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-content: start;
+  padding: 0 var(--word-gutter) calc(var(--space-8) + env(safe-area-inset-bottom));
+  color: var(--color-ink);
+}
+/* the one sheet of washi the page is printed on (depth.css 21) is a sticky layer: in the grid it spans every column and takes no row */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword)::before { grid-column: 1 / -1; order: -20; margin-inline: calc(-1 * var(--word-gutter)); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > * { grid-column: 1 / -1; order: 10; min-width: 0; margin: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .sheet-bar { order: -10; margin-inline: calc(-1 * var(--word-gutter)); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .scale-thread { order: -9; }
+
+/* ---- the lacquer block: the word, its sound, its facts, what you know of it ---- */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(h2.headword, .voice-say[data-voice-say='entry-headword'], p.reading, p.entry-facts, p.depth-basis) {
+  position: static;
+  background: var(--color-lacquer);
+  color: var(--color-lacquer-ink);
+  box-shadow: none;
+  text-shadow: none;
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(h2.headword, p.reading, p.entry-facts, p.depth-basis)::before { content: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > h2.headword {
+  grid-column: 1; order: 1;
+  margin-top: var(--space-3);
+  padding: var(--space-6) 0 var(--space-1) var(--word-pad);
+  border-radius: var(--radius-card) 0 0 0;
+  font: 800 calc(var(--type-hero) * 1.3)/1.15 var(--font-headword);
+  letter-spacing: 0.02em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > h2.headword :is(.japanese-lookup-text, .japanese-lookup-word, .ja-unit, rt) { color: inherit; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > h2.headword .headword-alt { display: block; margin-top: var(--space-1); font: 500 var(--type-lead)/1.3 var(--font-reading); letter-spacing: 0.04em; color: color-mix(in srgb, var(--color-lacquer-ink) 78%, transparent); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .voice-say[data-voice-say='entry-headword'] {
+  grid-column: 2; order: 2;
+  align-self: stretch;
+  margin-top: var(--space-3);
+  width: 44px; height: auto;
+  border-radius: 0 var(--radius-card) 0 0;
+  color: var(--color-lacquer-ink);
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .voice-say[data-voice-say='entry-headword']:not(.is-speaking) { color: color-mix(in srgb, var(--color-lacquer-ink) 80%, transparent); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.reading {
+  order: 3;
+  padding: 0 var(--word-pad);
+  font: 500 var(--type-reading)/1.5 var(--font-reading);
+  letter-spacing: 0.08em;
+  color: color-mix(in srgb, var(--color-lacquer-ink) 82%, transparent);
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts {
+  order: 4;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2);
+  padding: var(--space-3) var(--word-pad) 0;
+  font: 500 var(--type-caption)/1.4 var(--font-ui);
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--color-lacquer-ink) 70%, transparent);
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts > * + *::before { content: '\00b7'; margin-right: var(--space-2); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts :is(button.pool-tag.cat-chip, .entry-fact) {
+  position: relative; min-height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none;
+  font: inherit; letter-spacing: inherit; text-transform: none; color: inherit;
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts button.pool-tag.cat-chip::after { content: ''; position: absolute; inset: -12px -6px; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis {
+  order: 5;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) 0;
+  padding: var(--space-4) var(--word-pad) var(--word-pad);
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  margin-bottom: var(--space-2);
+  font: 400 var(--type-label)/1.5 var(--font-reading);
+  color: color-mix(in srgb, var(--color-lacquer-ink) 78%, transparent);
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis .depth-basis-said { flex: 1 1 100%; color: inherit; }
+/* the two answers: one small control on one line, a hairline pill of two options (the pressed one is filled) */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word {
+  min-height: 44px; margin: 0; padding: 0 var(--space-4);
+  border: var(--stroke-hairline) solid color-mix(in srgb, var(--color-lacquer-ink) 45%, transparent);
+  border-radius: 0; background: transparent; box-shadow: none;
+  font: 600 var(--type-label)/1.2 var(--font-ui); letter-spacing: 0.02em; color: var(--color-lacquer-ink);
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > #depth-known { border-radius: 999px 0 0 999px; padding-left: var(--space-5); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > #depth-not-yet { margin-left: -0.5px; border-radius: 0 999px 999px 0; padding-right: var(--space-5); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word[aria-pressed='true'] { background: var(--color-lacquer-ink); color: var(--color-lacquer); }
+@media (hover: hover) {
+  html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word[aria-pressed='false']:hover { background: color-mix(in srgb, var(--color-lacquer-ink) 12%, transparent); }
+}
+
+/* ---- the sections, in their order: meaning, examples, kanji, practice, the rest, sources ---- */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow {
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: var(--stroke-hairline) solid var(--color-edge-strong);
+  font: 700 var(--type-caption)/1.3 var(--font-ui);
+  letter-spacing: 0.14em;
+  color: var(--color-muted);
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='meaning'] { order: 9; margin-top: var(--space-4); padding-top: 0; border-top: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='examples'] { order: 19; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='kanji'] { order: 30; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] { order: 35; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='practice'] { order: 40; }
+
+/* meaning: the senses first; the first three in full, the rest folded */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses { position: static; order: 10; padding: 0; background: none; box-shadow: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses::before { content: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .dictionary-entry { margin: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .dictionary-sense { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 0 var(--space-2); padding: var(--space-3) 0; border-bottom: var(--stroke-hairline) solid var(--color-line); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .dictionary-sense-number { font: 500 var(--type-caption)/2.4 var(--font-ui); color: var(--color-muted); font-variant-numeric: tabular-nums; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .gloss, html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .dictionary-glosses li { font: 400 var(--type-lead)/1.5 var(--font-reading); color: var(--color-ink); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .dictionary-glosses { margin: 0; padding: 0; list-style: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .sense-pos { margin: 0 0 var(--space-1); font: 600 var(--type-caption)/1.4 var(--font-ui); letter-spacing: 0.06em; color: var(--color-muted); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .more-senses > summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px; cursor: pointer; list-style: none; font: 500 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink-2); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .more-senses > summary::-webkit-details-marker { display: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .more-senses > summary::after { content: '\203a'; font-size: var(--type-lead); transition: transform var(--motion-short, 160ms); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .more-senses[open] > summary::after { transform: rotate(90deg); }
+
+/* examples: the sentence, its sound and its few quiet actions */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .example, html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .more-examples > .example { margin: 0; padding: var(--space-3) 0; border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0; background: none; box-shadow: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .example { order: 22; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .example[data-own] { order: 20; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door { order: 21; margin: 0; padding: 0; background: none; border-radius: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):has(> .example[data-own]) > .teacher-door .teacher-source-quote { display: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-source-quote { margin: var(--space-3) 0 0; font: 400 var(--type-lead)/1.8 var(--font-reading); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-actions > :is(button, .take, .save-one) {
+  min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+  font: 600 var(--type-label)/1.3 var(--font-ui); letter-spacing: 0.02em; color: var(--color-accent);
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-actions > :is(button, .take, .save-one) * { color: inherit; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .more-examples { order: 23; margin: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .more-examples > summary { min-height: 48px; font: 500 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink-2); }
+
+/* kanji: a row for each character, its lacquer tile at the left */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows { order: 31; margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows > .entry-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 64px; padding: var(--space-2) 2px; border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); background: none; text-align: start; font: 500 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows .row-glyph { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: var(--radius-control); background: var(--color-lacquer); color: var(--color-lacquer-ink); box-shadow: none; font: 800 var(--type-section)/1 var(--font-headword); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows .row-main { flex: 1; min-width: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows .row-go { margin-left: auto; font-size: var(--type-lead); color: var(--color-muted); }
+
+/* practice: the doors are quiet rows, never pills */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(#kanji-course-unit-door, #kanji-room-door, #kanji-quest-door, .ai-tutor) { order: 41; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(#kanji-course-unit-door, #kanji-room-door, #kanji-quest-door) {
+  display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-3);
+  width: 100%; max-width: none; min-height: 56px; margin: 0; padding: var(--space-2) 2px; white-space: normal; text-align: start;
+  border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0; background: none; box-shadow: none;
+  font: 500 var(--type-control)/1.35 var(--font-ui); letter-spacing: 0; color: var(--color-ink);
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(#kanji-course-unit-door, #kanji-room-door, #kanji-quest-door)::after {
+  content: '\203a'; flex: none; margin: 0; padding: 0; border: 0; color: var(--color-muted); font-size: var(--type-lead); letter-spacing: 0; text-transform: none; background: none;
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ai-tutor { margin: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ai-tutor .ai-ask { min-height: 56px; width: 100%; justify-content: flex-start; padding: 0 2px; border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0; background: none; box-shadow: none; color: var(--color-ink); font: 500 var(--type-control)/1.35 var(--font-ui); }
+
+/* the rest, folded or quiet */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(.dictionary-full-door, .conj-table, .dictionary-credit) { order: 12; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .study-fold { order: 50; margin-top: var(--space-6); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(#word-capture-note, .context-picker) { order: 55; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-sources { order: 90; margin-top: var(--space-4); }
+
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses { display: flex; flex-direction: column; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses > .dictionary-homographs { order: 5; margin: 0; padding: 0; background: none; box-shadow: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses > .dictionary-homographs .dictionary-homograph { min-height: 48px; border-radius: 0; background: none; box-shadow: none; border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .example[data-own] { border-bottom: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-actions > :is(button, .take, .save-one) { padding-inline: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-actions > .save-one, html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-actions > span { padding: 0; }
+
+/* forms and nearby words: the same labelled sections, rows not cards */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .conj-table { order: 33; margin: 0; padding: 0; background: none; box-shadow: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .conj-table::before { content: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] { margin-top: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] > p.eyebrow {
+  margin: var(--space-6) 0 var(--space-2); padding-top: var(--space-4); border-top: var(--stroke-hairline) solid var(--color-edge-strong);
+  font: 700 var(--type-caption)/1.3 var(--font-ui); letter-spacing: 0.14em; color: var(--color-muted);
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] .sem-group { margin: 0 0 var(--space-3); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] .sem-head { margin: var(--space-3) 0 var(--space-1); padding: 0; border-top: 0; font: 600 var(--type-caption)/1.4 var(--font-ui); letter-spacing: 0.06em; color: var(--color-muted); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] .sem-head span:first-child { font: 800 var(--type-control)/1.3 var(--font-headword); letter-spacing: 0.06em; color: var(--color-ink); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] .sem-row { min-height: 56px; padding: var(--space-2) 2px; border-top: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] .sem-word { font: 800 var(--type-lead)/1.3 var(--font-headword); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='forms'] { order: 32; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):has(> .example[data-own]) > .teacher-door :is(.voice-say, .play-mark) { display: none; }

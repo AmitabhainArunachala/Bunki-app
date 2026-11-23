@@ -992,43 +992,7 @@ html[data-live-depth='1']:is([data-room='learn'], [data-room='tests']):not(#\#) 
   background: none;
 }
 
-/* =====================================================================================
-   4 · "I know this" and "Not yet" answer in the study card's own hand (lead, 2026-11-10 21:27)
-   They are the two answers the study engine needs about a new word. The card's four answer keys are the
-   standard: a quiet translucent key with one coloured top edge. Here the same key, two of them, the width
-   of the word's night window. Green edge for known, amber for not yet; the pressed one fills with its colour.
-   ===================================================================================== */
-html[data-live-depth='1']:not(#\#) #sheet:has(> h2.headword) > p.depth-basis:has(> .depth-word) {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  align-items: stretch;
-}
-html[data-live-depth='1']:not(#\#) #sheet:has(> h2.headword) > p.depth-basis:has(> .depth-word) > .depth-basis-said { grid-column: 1 / -1; }
-html[data-live-depth='1']:not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word {
-  --answer: oklch(0.878 0.14 150);
-  min-height: 48px;
-  margin: 0;
-  padding: 0 12px;
-  border: 1px solid color-mix(in srgb, var(--dp-star) 18%, transparent);
-  border-top: 2px solid var(--answer);
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--dp-star) 6%, transparent);
-  color: var(--dp-star);
-  font: 500 15px/1.2 var(--font-ui);
-  letter-spacing: 0.01em;
-  text-decoration: none;
-  box-shadow: none;
-}
-html[data-live-depth='1']:not(#\#) #sheet:has(> h2.headword) > p.depth-basis > #depth-not-yet { --answer: oklch(0.878 0.14 75); }
-html[data-live-depth='1']:not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word[aria-pressed='true'] {
-  border-color: color-mix(in oklch, var(--answer) 45%, transparent);
-  border-top-color: var(--answer);
-  background: color-mix(in oklch, var(--answer) 16%, transparent);
-}
-@media (hover: hover) {
-  html[data-live-depth='1']:not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word:hover { background: color-mix(in srgb, var(--dp-star) 11%, transparent); }
-}
+/* 4 · "I know this" and "Not yet": the two answers are one quiet two-option control in the word page's lacquer block (rooms/words.css) */
 
 /* =====================================================================================
    5 · the first screen's words carry more ink (lead, 2026-11-10 21:29)
@@ -1112,10 +1076,6 @@ html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate .ww-l
   html[data-live-depth='1']:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-stage > .learn-go { grid-column: 2; grid-row: 3; }
   html[data-live-depth='1']:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-stage > .learn-go-quiet { grid-column: 2; grid-row: 4; align-self: start; }
   html[data-live-depth='1']:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-stage .learn-card { min-height: 210px; padding-top: 22px; }
-}
-/* on a wide screen the two answer keys keep a key's width; they do not stretch across the window */
-@media (min-width: 521px) {
-  html[data-live-depth='1']:not(#\#) #sheet:has(> h2.headword) > p.depth-basis:has(> .depth-word) { grid-template-columns: repeat(2, minmax(0, 208px)); justify-content: start; }
 }
 /* on a wide screen the article is set like a book, not large print: 21 on 42 instead of 23 on 53.
    A tapped word still has room for its reading above and its meaning below (checked at 1728 wide). */
@@ -2751,8 +2711,6 @@ html[data-live-depth='1'][data-theme='hakuu'] {
 }
 /* 14a · the two answer edges on a word's page. The head of the page is a dark window in every look (lead.css 205 to
    220 drew both edges as one fixed mint and one fixed amber, #8ff1a5 and #ffc964, in all eleven looks). */
-html[data-live-depth='1']:not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > #depth-known { --answer: var(--kx-green-lit); }
-html[data-live-depth='1']:not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > #depth-not-yet { --answer: var(--kx-amber-lit); }
 /* 14b · the four states. On paper by day (Review statistics, the deck's word list and settings, the card); a review's
    stage is the look's night in every look, so there they take the dark form, as everything does at night.
    corridor.css 7464 to 7467 (--srs-*), decks/player/player.css 23 to 25 and 47 to 52 (--kp-*). */
