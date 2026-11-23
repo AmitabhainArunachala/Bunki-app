@@ -790,7 +790,7 @@ html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen)
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .reader-card .reader-meta,
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .reader-card .reader-meta :is(span, time) { color: color-mix(in oklab, var(--dp-star) 70%, var(--dp-night)); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .reader-card .level-chip { border-color: color-mix(in oklab, var(--dp-star) 46%, transparent); background: none; color: var(--dp-star); }
-html[data-live-depth='1'][data-room='reader']:not(#\#) body[data-view='reader'] #app > main:has(> .dials) > .reader-card .dials-toggle { color: var(--dp-star); }
+html[data-live-depth='1'][data-room='reader']:not(#\#) body[data-view='reader'] #app > main:has(> .dials) > .reader-card .reader-head > :is(.dials-toggle, #layers-mark, .listen-row > .play-mark) { color: var(--dp-star); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .dials { background: var(--dp-sheet); box-shadow: inset 0 1px 0 var(--dp-catch), var(--dp-shadow-card); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .dials .seg {
   background: color-mix(in oklab, var(--dp-well) 50%, var(--dp-sheet));
@@ -906,7 +906,7 @@ html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > ma
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .reader-meta > * { color: color-mix(in oklab, var(--dp-star) 70%, var(--dp-night)); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .reader-meta .date-abs { color: inherit; }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .level-chip { color: var(--dp-star); border-color: color-mix(in oklab, var(--dp-star) 46%, transparent); background: none; }
-html[data-live-depth='1'][data-room='reader']:not(#\#) body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .dials-toggle { color: var(--dp-star); }
+html[data-live-depth='1'][data-room='reader']:not(#\#) body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .reader-head > :is(.dials-toggle, #layers-mark, .listen-row > .play-mark) { color: var(--dp-star); }
 /* a phone: edge to edge */
 @media (max-width: 520px) {
   html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero { height: clamp(104px, 15svh, 132px); }
