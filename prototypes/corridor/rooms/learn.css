@@ -95,7 +95,7 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
 /* the fan: two ghost cards behind the lit one */
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-fan {
   position: relative;
-  margin: 18px 0 20px;
+  margin: var(--space-4) 0 var(--space-5);
   padding: 10px 12px 6px;
 }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-ghost {
@@ -161,39 +161,24 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
   background: color-mix(in srgb, var(--color-live) 6%, transparent);
   line-height: 1.4;
 }
-/* the count and the split */
+/* the count and the split: one quiet line under the title */
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-stage-row {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px 14px;
-  margin: 0 2px 16px;
-}
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-due { display: flex; align-items: baseline; gap: 10px; margin: 0; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-due-n {
-  font: 800 calc(var(--type-headword) * 1.25)/0.9 var(--font-headword);
-  color: var(--color-lacquer-ink);
-  font-variant-numeric: tabular-nums;
-}
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-due-u { font: 500 var(--type-chrome)/1.25 var(--font-ui); color: var(--learn-stage-quiet); max-width: 5.6em; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-split {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 5px;
-  text-align: right;
-}
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-split-h {
-  font: 600 var(--type-caption)/1.2 var(--font-ui);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  margin: var(--space-1) 0 0;
+  font: 400 var(--type-chrome)/1.4 var(--font-ui);
   color: var(--learn-stage-quiet);
 }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-split-line { display: flex; gap: 10px; font: 400 var(--type-caption)/1.2 var(--font-data); color: var(--learn-stage-quiet); }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-split-cell { display: inline-flex; gap: 5px; align-items: baseline; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-split-n { font: 700 var(--type-label)/1 var(--font-data); color: var(--learn-stage-ink); font-variant-numeric: tabular-nums; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-due { display: inline-flex; align-items: baseline; gap: 0.35em; margin: 0; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-due-n { font: 600 var(--type-chrome)/1.4 var(--font-data); color: var(--learn-stage-ink); font-variant-numeric: tabular-nums; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-due-u { font: inherit; color: inherit; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-split { display: inline-flex; margin: 0; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-split-line { display: inline-flex; flex-wrap: wrap; gap: 0 var(--space-2); font: 400 var(--type-caption)/1.4 var(--font-data); color: var(--learn-stage-quiet); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-split-line::before { content: '·'; margin-right: var(--space-2); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-split-cell { display: inline-flex; gap: 4px; align-items: baseline; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-split-n { font: 600 var(--type-caption)/1 var(--font-data); color: var(--learn-stage-ink); font-variant-numeric: tabular-nums; }
 
 /* ONE primary: washi on lacquer, a 2px under-edge that presses away */
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-stage :is(.learn-go, .learn-go-quiet) {
@@ -257,86 +242,73 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-card-text.is-deck { font: 800 var(--type-section)/1.4 var(--font-headword, var(--font-display)); letter-spacing: 0.01em; }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-card:has(.is-deck) { min-height: 120px; }
 
-/* ---- the numbered blocks ---- */
+/* ---- the sections under the stage: a small caps label, then rows on one sheet ---- */
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app #study-hall.learn-hall { display: block; margin: 0; padding: 0; }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-section {
   display: block;
   margin: 0;
-  padding: 18px 0 24px var(--learn-gutter);
+  padding: var(--space-4) var(--space-2) var(--space-2);
   border: 0;
   border-top: var(--stroke-hairline) solid var(--color-separator);
   background: none;
   box-shadow: none;
 }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-section:first-child { border-top: 0; padding-top: 4px; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-head {
-  position: relative;
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin: 0 0 10px;
-}
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-n {
-  position: absolute;
-  left: calc(-1 * var(--learn-gutter));
-  top: 7px;
-  font: 500 var(--type-caption)/1 var(--font-data);
-  letter-spacing: 0.04em;
-  color: var(--color-seal);
-}
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-section:first-child { border-top: 0; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-head { display: flex; align-items: baseline; gap: var(--space-2); margin: 0 0 var(--space-1); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-n { display: none; }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-h {
   margin: 0;
   flex: 1;
-  font: 800 var(--type-reading)/1.25 var(--font-headword);
-  color: var(--color-ink);
-  letter-spacing: 0.01em;
-}
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-count {
-  font: 500 var(--type-caption)/1.2 var(--font-data);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
+  font: 600 var(--type-caption)/1.3 var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
   color: var(--color-muted);
-  white-space: nowrap;
 }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-count { font: 500 var(--type-caption)/1.2 var(--font-data); font-variant-numeric: tabular-nums; color: var(--color-muted); white-space: nowrap; }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-gloss {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
   max-width: 34em;
   font: 400 var(--type-chrome)/1.55 var(--font-ui);
   color: var(--color-ink-2);
   overflow-wrap: normal;
-  /* Q · its words come from the app's one rule (corridor.js jaFlow: .ja-flow); auto-phrase was Chromium's alone */
   line-break: strict;
   text-wrap: pretty;
 }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-label {
-  margin: 14px 0 6px;
+  margin: var(--space-4) 0 var(--space-2);
   font: 600 var(--type-caption)/1.2 var(--font-ui);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--color-muted);
 }
 
-/* the slips (01 guided, 04 the JLPT door): raised paper with a hairline chevron */
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app #study-hall .study-door {
+/* the one row component: Practice, Tests, Reference, and the lessons and tests rooms */
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-more-list { display: block; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app :is(#study-hall, #tests-hall) .study-door,
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-more-list .study-door {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  justify-content: center;
+  gap: 2px;
   width: 100%;
-  min-height: 64px;
+  min-height: 60px;
   margin: 0;
-  padding: 12px 34px 12px 16px;
+  padding: var(--space-2) 30px var(--space-2) 0;
   text-align: left;
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  border: 1px solid color-mix(in srgb, var(--color-ink) 26%, transparent);
-  box-shadow: var(--elevation-card);
+  border: 0;
+  border-top: var(--stroke-hairline) solid var(--color-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
 }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app #study-hall .study-door::after {
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-more-list > .study-door:first-child { border-top: 0; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app :is(#study-hall, #tests-hall) .study-door::after,
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-more-list .study-door::after {
   content: '';
   position: absolute;
-  right: 16px;
+  right: 4px;
   top: 50%;
   width: 7px;
   height: 7px;
@@ -344,21 +316,26 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
   border-right: 1.25px solid var(--color-quiet);
   transform: translateY(-50%) rotate(45deg);
 }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app #study-hall .study-door-t { font: 800 var(--type-lead)/1.25 var(--font-headword); color: var(--color-ink); }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app #study-hall .study-door-sub { font: 400 var(--type-label)/1.45 var(--font-ui); color: var(--color-ink-2); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app :is(#study-hall, #tests-hall) .study-door.learn-timed-row[aria-expanded='true']::after { transform: translateY(-70%) rotate(135deg); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app :is(#study-hall, #tests-hall) .study-door-t,
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-more-list .study-door-t { font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app :is(#study-hall, #tests-hall) .study-door-sub,
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-more-list .study-door-sub { font: 400 var(--type-label)/1.4 var(--font-ui); color: var(--color-muted); }
 
-/* 02 the ledger: name and words left, due/new right, a slim hairline of words begun */
+/* the decks: name and words left, one quiet numeral right (zeros are hidden) */
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-decks { display: block; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto 12px;
+  grid-template-rows: auto auto;
   align-items: center;
-  column-gap: 12px;
+  column-gap: var(--space-3);
+  row-gap: 2px;
   width: 100%;
-  min-height: 58px;
+  min-height: 60px;
   margin: 0;
-  padding: 10px 0 13px;
+  padding: var(--space-2) 0;
   text-align: left;
   border: 0;
   border-top: var(--stroke-hairline) solid var(--color-line);
@@ -371,47 +348,30 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck::after {
   content: '';
   grid-column: 3;
+  grid-row: 1 / span 2;
   width: 7px;
   height: 7px;
   border-top: 1.25px solid var(--color-quiet);
   border-right: 1.25px solid var(--color-quiet);
   transform: rotate(45deg);
 }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck { row-gap: 4px; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck::after { grid-row: 1 / span 2; }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-name { display: contents; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-t { grid-column: 1 / 3; grid-row: 1; font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink); }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-sub { grid-column: 1; grid-row: 2; min-width: 0; font: 400 var(--type-caption)/1.35 var(--font-ui); color: var(--color-muted); }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck:not(:has(.dojo-deck-n)) .dojo-deck-sub { grid-column: 1 / 3; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-n { grid-column: 2; grid-row: 2; display: flex; gap: 12px; align-items: baseline; font: 500 var(--type-caption)/1 var(--font-ui); color: var(--color-muted); white-space: nowrap; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-n b { margin-right: 2px; font: 800 var(--type-reading)/1 var(--font-headword); color: var(--color-ink); font-variant-numeric: tabular-nums; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-due:not(.is-due) b { color: var(--color-muted); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-t { grid-column: 1; grid-row: 1; font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-sub { grid-column: 1 / 3; grid-row: 2; min-width: 0; font: 400 var(--type-label)/1.4 var(--font-ui); color: var(--color-muted); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck:has(.dojo-deck-n) .dojo-deck-sub { grid-column: 1; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-n { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; margin-right: var(--space-2); font: 400 var(--type-caption)/1.2 var(--font-ui); color: var(--color-muted); white-space: nowrap; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-n span[hidden] { display: none; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-n b { margin-right: 3px; font: 600 var(--type-label)/1.2 var(--font-data); color: var(--color-ink); font-variant-numeric: tabular-nums; }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-due.is-due b { color: var(--color-seal); }
-/* tighten pass: a deck with nothing due and nothing new today reads quiet (its zero counts are not printed) */
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck.is-quiet .dojo-deck-t { font-weight: 500; color: var(--color-muted); }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-bar {
-  position: absolute;
-  left: 0;
-  right: 24px;
-  bottom: 5px;
-  height: 2px;
-  background: var(--color-line-soft);
-  overflow: hidden;
-}
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-bar::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--color-accent);
-  transform-origin: left center;
-  transform: scaleX(var(--begun, 0));
-}
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck.is-quiet .dojo-deck-t { font-weight: 500; color: var(--color-ink-2); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-bar { display: none; }
 
-/* 03 the sitting: hairline length chips, three mode cards, one secondary begin */
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .focus-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0; }
+/* the timed practice chooser, open in place under its row */
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-timed-panel { padding: var(--space-1) 0 var(--space-4); border-top: var(--stroke-hairline) solid var(--color-line); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .focus-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); margin: 0; }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .focus-chip { min-height: 48px; margin: 0; border-radius: var(--radius-control); }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .focus-chip-n { font: 700 var(--type-lead)/1 var(--font-data); font-variant-numeric: tabular-nums; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .focus-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 0 14px; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .focus-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0 0 var(--space-4); }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .focus-mode {
   display: flex;
   flex-direction: column;
@@ -421,7 +381,7 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
   min-width: 0;
   min-height: 76px;
   margin: 0;
-  padding: 10px;
+  padding: var(--space-2);
   text-align: left;
   border-radius: var(--radius-control);
   background: transparent;
@@ -430,56 +390,31 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
 }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .focus-mode.on { border-color: var(--color-accent); background: var(--color-tint-wash); box-shadow: inset 3px 0 0 var(--color-accent); }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .focus-mode-t { font: 700 var(--type-chrome)/1.25 var(--font-ui); color: var(--color-ink); }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .focus-mode-sub { font: 400 var(--type-caption)/1.35 var(--font-ui); color: var(--color-muted); text-wrap: pretty; max-width: 100%; } /* Q · words from the one rule (.ja-flow), not auto-phrase and anywhere: 保存していな｜い */
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .focus-mode-sub { font: 400 var(--type-caption)/1.35 var(--font-ui); color: var(--color-muted); text-wrap: pretty; max-width: 100%; }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .take.focus-start {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
   min-height: 48px;
-  width: auto;
+  width: 100%;
   margin: 0;
-  padding: 0 22px;
+  padding: 0 var(--space-5);
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--color-accent);
   border: 1px solid var(--color-accent);
-  box-shadow: 0 2px 0 color-mix(in srgb, var(--color-accent) 30%, transparent);
+  box-shadow: none;
   font: 600 var(--type-control)/1 var(--font-ui);
 }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .take.focus-start .l-ja { color: inherit; }
 
-/* 04 the three lengths */
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-lengths { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 12px; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-length {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
-  padding: 9px 2px 4px;
-  border-top: 1.5px solid var(--color-ink);
-  min-width: 0;
-}
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-length-t { font: 700 var(--type-chrome)/1.2 var(--font-ui); color: var(--color-ink); }
+/* the lengths a test comes in: one quiet line of three */
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-lengths { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); margin: var(--space-3) 0; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-length { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: var(--space-2) 0 0; border-top: var(--stroke-hairline) solid var(--color-line); min-width: 0; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-length-t { font: 600 var(--type-chrome)/1.2 var(--font-ui); color: var(--color-ink); }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-length-m { font: 400 var(--type-caption)/1.2 var(--font-data); color: var(--color-ink-2); font-variant-numeric: tabular-nums; }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-length-n { font: 400 var(--type-caption)/1.3 var(--font-ui); color: var(--color-muted); }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .study-hall-note { margin: 0; font: 400 var(--type-label)/1.5 var(--font-ui); color: var(--color-muted); text-wrap: pretty; }
-
-/* 05 the index: plain rows, no paper */
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-more-list { display: block; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app #study-hall .learn-more-list .study-door {
-  min-height: 56px;
-  padding: 10px 30px 10px 0;
-  gap: 2px;
-  border: 0;
-  border-top: var(--stroke-hairline) solid var(--color-line);
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-}
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app #study-hall .learn-more-list .study-door:first-child { border-top: 0; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app #study-hall .learn-more-list .study-door::after { right: 4px; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app #study-hall .learn-more-list .study-door-t { font: 600 var(--type-control)/1.3 var(--font-ui); }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app #study-hall .learn-more-list .study-door-sub { font-size: var(--type-label); color: var(--color-muted); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .study-hall-note { margin: var(--space-2) 0 0; font: 400 var(--type-label)/1.5 var(--font-ui); color: var(--color-muted); text-wrap: pretty; }
 
 /* ---- the card floats on the lacquer (ambient; the room arrives by the one view transition) ---- */
 @keyframes learn-float { from { transform: rotate(-0.5deg); } to { transform: translateY(-3px) rotate(-0.25deg); } }
@@ -489,7 +424,18 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
 
 /* 2026-10-13 · the Tests room: the Learn room's tests, guided practice and more practice, under
    their own name; its head is plain paper (the lacquer stage belongs to Review's next sitting) */
-html[data-room='tests'] body:not([data-view='drift']) #app > main > .tests-head { margin: 4px 0 26px; }
+html[data-room='tests'] body:not([data-view='drift']) #app > main > .tests-head {
+  margin: var(--space-1) 0 var(--space-5);
+  padding: var(--space-5) var(--space-4);
+  border-radius: var(--radius-card);
+  color: var(--color-lacquer-ink);
+  background: linear-gradient(180deg, var(--color-lacquer-2), var(--color-lacquer));
+}
+@media (max-width: 520px) {
+  html[data-room='tests'] body:not(.zen):not([data-view='drift']) #app > main > .tests-head { margin: -24px -18px var(--space-5); padding: var(--space-5) var(--space-4) var(--space-5); border-radius: 0; }
+}
+html[data-room='tests'] .tests-head .eyebrow { color: color-mix(in srgb, var(--color-lacquer-ink) 78%, transparent); }
+html[data-room='tests'] .tests-head .view-title { color: var(--color-lacquer-ink); font: 800 var(--type-display)/1.1 var(--font-headword); }
 html[data-room='tests'] .tests-head .eyebrow { margin: 0 0 6px; }
 html[data-room='tests'] .tests-head .view-title { margin: 0; }
 /* Review's backup reminder: a quiet line with its door, under the saved words */
@@ -508,4 +454,60 @@ html[data-room='learn'] body:not(.zen) #app .store-nudge-go {
   text-decoration-thickness: 0.5px;
   text-underline-offset: 3px;
   cursor: pointer;
+}
+
+/* the tests room: the same sections, each on its own sheet */
+html[data-room='tests'] body:not([data-view='drift']) #app #tests-hall .learn-section {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--elevation-card);
+}
+html[data-room='tests'] body:not([data-view='drift']) #app #tests-hall .learn-lengths { margin: var(--space-2) 0 var(--space-3); }
+
+/* the lessons menu: each level is one sheet of rows under a small caps label */
+html[data-room='lessons'] body:not([data-view='drift']) #app .learn-section.lesson-lane {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-1);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--elevation-card);
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app .lesson-lane .learn-head { display: flex; align-items: baseline; gap: var(--space-2); margin: 0 0 var(--space-1); }
+html[data-room='lessons'] body:not([data-view='drift']) #app .lesson-lane .learn-n { display: none; }
+html[data-room='lessons'] body:not([data-view='drift']) #app .lesson-lane .learn-h {
+  margin: 0;
+  flex: 1;
+  font: 600 var(--type-caption)/1.3 var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app .lesson-lane .learn-count { font: 500 var(--type-caption)/1.2 var(--font-data); font-variant-numeric: tabular-nums; color: var(--color-muted); white-space: nowrap; }
+html[data-room='lessons'] body:not([data-view='drift']) #app .lesson-lane .lesson-row {
+  min-height: 56px;
+  border-radius: 0;
+  background: none;
+  border: 0;
+  border-top: var(--stroke-hairline) solid var(--color-line);
+  box-shadow: none;
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app .lesson-lane .learn-head + .lesson-row { border-top: 0; }
+html[data-room='lessons'] body:not([data-view='drift']) #app .lesson-lane .lesson-all {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: var(--stroke-hairline) solid var(--color-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font: 600 var(--type-label)/1.3 var(--font-ui);
+  color: var(--color-accent);
 }

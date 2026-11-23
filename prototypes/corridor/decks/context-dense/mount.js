@@ -357,7 +357,7 @@ function paint(host, opts, state) {
 
   const level = h('span', 'level-chip cd-level', t('級未判定', 'Level ungraded'));
   level.title = opts.bilingual ? 'This deck has no assigned JLPT level.' : 'この札にはJLPTの級がまだ付いていない。';
-  room.append(level);
+  if (ui.screen !== 'home') room.append(level);
 
   if (ui.screen === 'home') paintHome(room, opts, state, look);
   else if (ui.screen === 'card') paintCard(room, opts, state, look);
@@ -373,47 +373,30 @@ function paint(host, opts, state) {
 function paintHome(room, opts, state, look) {
   const now = new Date();
   const tally = counts(deck, state, now);
-  room.append(h('h1', 'cd-title', t('文脈札', 'Context cards')));
-  room.append(h('p', 'cd-lead', t('一段落。空欄は一語。裏で、読みが全文につく。', 'One paragraph, one missing word. Reveal the answer to see readings throughout.')));
-  const list = h('ul', 'cd-counts');
-  for (const [ja, en, value] of [
-    ['札', 'Cards', tally.total],
-    ['今日出せる', 'New today', tally.newToday],
-    ['期限', 'Due', tally.due],
-    ['未学習', 'Unseen', tally.unseen],
+  room.classList.add('cd-home');
+  const names = { kinari: 'Natural paper', torinoko: 'Eggshell', gekkou: 'Moonlight', sakura: 'Pale cherry', wakakusa: 'Young grass', aijiro: 'Indigo white', gofun: 'Chalk white', tan: 'Pale yellow', asagi: 'Pale blue', momo: 'Peach' };
+  const row = (label, sub, onClick, id) => {
+    const b = button('', 'cd-row', onClick);
+    b.append(h('span', 'cd-row-t', label));
+    if (sub) b.append(h('span', 'cd-row-sub', sub));
+    if (id) b.id = id;
+    return b;
+  };
+
+  // the title block on lacquer: title, one quiet line of counts, one primary
+  const hero = h('header', 'cd-hero');
+  hero.append(h('h1', 'cd-title', t('文脈札', 'Context cards')));
+  hero.append(h('p', 'cd-lead', t('一段落。空欄は一語。裏で、読みが全文につく。', 'One paragraph, one missing word. Reveal the answer to see readings throughout.')));
+  const parts = [];
+  for (const [ja, en, value, always] of [
+    ['札', 'cards', tally.total, true],
+    ['今日出せる', 'new today', tally.newToday, false],
+    ['期限', 'due', tally.due, false],
+    ['未学習', 'unseen', tally.unseen, false],
   ]) {
-    list.append(h('li', null, `${t(ja, en)} ${value}`));
+    if (always || value) parts.push(english ? `${value} ${en}` : `${t(ja, en)} ${value}`);
   }
-  room.append(list);
-
-  const swatches = h('div', 'cd-swatches');
-  for (const [id, name, color] of THEMES) {
-    const dot = button('', 'cd-swatch', () => {
-      saveLook(opts.storage, { ...loadLook(opts.storage), theme: id });
-      paint(opts.host, opts, state);
-    });
-    dot.style.background = color;
-    dot.setAttribute('aria-label', t(name, ({kinari:'Natural paper',torinoko:'Eggshell',gekkou:'Moonlight',sakura:'Pale cherry',wakakusa:'Young grass',aijiro:'Indigo white',gofun:'Chalk white',tan:'Pale yellow',asagi:'Pale blue',momo:'Peach'})[id]));
-    dot.setAttribute('aria-pressed', String(look.theme === id));
-    swatches.append(dot);
-  }
-  room.append(swatches);
-
-  const tools = h('div', 'cd-tools');
-  tools.append(button(writingMode(look) === 'vertical' ? t('横書き', 'Horizontal text') : t('縦書き', 'Vertical text'), 'cd-btn', () => {
-    const current = loadLook(opts.storage);
-    const vertical = writingMode(current) !== 'vertical';
-    saveLook(opts.storage, { ...current, vertical });
-    paint(opts.host, opts, state);
-  }));
-  tools.append(button(look.english ? t('英語を隠す', 'Hide English') : t('英語を出す', 'Show English'), 'cd-btn', () => {
-    const current = loadLook(opts.storage);
-    saveLook(opts.storage, { ...current, english: !current.english });
-    paint(opts.host, opts, state);
-  }));
-  room.append(tools);
-
-  const actions = h('div', 'cd-actions');
+  hero.append(h('p', 'cd-counts', parts.join(' · ')));
   const start = button(t('今日の札', 'Today’s cards'), 'cd-btn cd-primary', () => {
     const fresh = loadState(opts.storage);
     ui.queue = studyQueue(deck, fresh, new Date()).queue;
@@ -428,19 +411,66 @@ function paintHome(room, opts, state, look) {
     paint(opts.host, opts, fresh);
   });
   start.id = 'cd-start';
-  actions.append(start);
-  actions.append(button(t('目次', 'Contents'), 'cd-btn', () => {
+  hero.append(start);
+  room.append(hero);
+
+  // the rows: contents, the shelf
+  const sheetEl = h('div', 'cd-paper');
+  const rows = h('div', 'cd-actions cd-rows');
+  rows.append(row(t('目次', 'Contents'), t('語ごとの一覧', 'every card, by word'), () => {
     ui.screen = 'index';
     paint(opts.host, opts, state);
   }));
-  if (opts.onLeave) actions.append(button(t('本棚へ', 'To the shelf'), 'cd-btn', () => opts.onLeave()));
-  room.append(actions);
+  if (opts.onLeave) rows.append(row(t('本棚へ', 'To the shelf'), '', () => opts.onLeave()));
+  sheetEl.append(rows);
 
-  const io = h('div', 'cd-actions');
-  io.append(button(t('台帳を書き出す', 'Export review history'), 'cd-btn', () => {
+  // card settings: paper colour, text direction, English
+  const settings = h('details', 'cd-fold cd-settings');
+  settings.append(h('summary', 'cd-fold-t', t('札の設定', 'Card settings')));
+  const body = h('div', 'cd-fold-body');
+  const current = THEMES.find(([id]) => id === look.theme) || THEMES[0];
+  body.append(h('p', 'cd-label', `${t('紙の色', 'Paper colour')} · ${t(current[1], names[current[0]])}`));
+  const swatches = h('div', 'cd-swatches');
+  for (const [id, name, color] of THEMES) {
+    const dot = button('', 'cd-swatch', () => {
+      saveLook(opts.storage, { ...loadLook(opts.storage), theme: id });
+      ui.settingsOpen = true;
+      paint(opts.host, opts, state);
+    });
+    dot.style.background = color;
+    dot.setAttribute('aria-label', t(name, names[id]));
+    dot.setAttribute('aria-pressed', String(look.theme === id));
+    swatches.append(dot);
+  }
+  body.append(swatches);
+  const tools = h('div', 'cd-tools');
+  tools.append(button(writingMode(look) === 'vertical' ? t('横書き', 'Horizontal text') : t('縦書き', 'Vertical text'), 'cd-btn', () => {
+    const cur = loadLook(opts.storage);
+    const vertical = writingMode(cur) !== 'vertical';
+    saveLook(opts.storage, { ...cur, vertical });
+    ui.settingsOpen = true;
+    paint(opts.host, opts, state);
+  }));
+  tools.append(button(look.english ? t('英語を隠す', 'Hide English') : t('英語を出す', 'Show English'), 'cd-btn', () => {
+    const cur = loadLook(opts.storage);
+    saveLook(opts.storage, { ...cur, english: !cur.english });
+    ui.settingsOpen = true;
+    paint(opts.host, opts, state);
+  }));
+  body.append(tools);
+  settings.append(body);
+  settings.open = !!ui.settingsOpen;
+  settings.addEventListener('toggle', () => { ui.settingsOpen = settings.open; });
+  sheetEl.append(settings);
+
+  // your data, at the bottom: export and import
+  const data = h('details', 'cd-fold cd-data');
+  data.append(h('summary', 'cd-fold-t', t('データ', 'Your data')));
+  const io = h('div', 'cd-fold-body cd-rows');
+  io.append(row(t('台帳を書き出す', 'Export review history'), '', () => {
     download(`${deck.id}-state.json`, `${JSON.stringify(loadState(opts.storage), null, 2)}\n`, 'application/json');
   }));
-  io.append(button(t('Anki用の札', 'Export Anki cards'), 'cd-btn', () => {
+  io.append(row(t('Anki用の札', 'Export Anki cards'), '', () => {
     download(`${deck.id}-basic.tsv`, basicTsv(deck), 'text/tab-separated-values');
   }));
   const file = h('input', 'cd-file');
@@ -458,8 +488,12 @@ function paintHome(room, opts, state, look) {
       /* a file that is not this deck's ledger is ignored */
     }
   });
-  io.append(button(t('台帳を読み込む', 'Import review history'), 'cd-btn', () => file.click()), file);
-  room.append(io);
+  io.append(row(t('台帳を読み込む', 'Import review history'), '', () => file.click()), file);
+  data.append(io);
+  data.open = !!ui.dataOpen;
+  data.addEventListener('toggle', () => { ui.dataOpen = data.open; });
+  sheetEl.append(data);
+  room.append(sheetEl);
 }
 
 function paintCard(room, opts, state, look) {

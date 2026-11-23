@@ -18204,10 +18204,9 @@ function renderLessons(main) {
       const plan = lessonPlan(kind, lvl);
       if (!plan.length) return;
       const done = plan.filter((l) => S.lessonsDone[l.id]).length;
-      const head = el('p', 'eyebrow list-head');
-      head.append(document.createTextNode(`${label} — ${done} / ${plan.length}`));
-      if (bi()) head.append(el('span', 'en-inline', `${plan.length} lessons`));
-      main.append(head);
+      const lane = el('section', 'learn-section lesson-lane');
+      lane.dataset.lessonSection = `${kind}:${lvl}`;
+      lane.append(learnHead('', label, label, tx(`${done} / ${plan.length} 済`, `${done} of ${plan.length} done`)));
       // K08 · a finished lesson with misses stays in the list with its score, beside the next unfinished
       // ones; "see all" opens every lesson of the lane, a perfect one included, to take again
       const laneKey = `${kind}:${lvl}`;
@@ -18230,9 +18229,9 @@ function renderLessons(main) {
         }
         row.append(el('span', 'row-go', '›'));
         row.addEventListener('click', () => startLesson(lesson));
-        main.append(row);
+        lane.append(row);
       }
-      if (!all && !next.length && !again.size) main.append(el('p', 'card-kind', tx('この級はぜんぶ終わった。', 'Every lesson at this level is done.')));
+      if (!all && !next.length && !again.size) lane.append(el('p', 'card-kind', tx('この級はぜんぶ終わった。', 'Every lesson at this level is done.')));
       if (all || shown.length < plan.length) {
         const toggle = el('button', 'more-row lesson-all');
         toggle.type = 'button';
@@ -18243,8 +18242,9 @@ function renderLessons(main) {
           S.lessonsAll = all ? null : laneKey;
           render();
         });
-        main.append(toggle);
+        lane.append(toggle);
       }
+      main.append(lane);
     };
     for (const lvl of JLPT_LANES) section('word', lvl, lvl);
     main.append(withEn(el('p', 'eyebrow', '漢検 — 字のレッスン'), 'kanji lessons, by Kanji Kentei grade', 'en-inline'));
@@ -29159,7 +29159,7 @@ function studyHallDoors() {
         : tx('以前の練習', 'Earlier practice exercises'), () => {
       keepScroll(); S.view = 'mock'; render(); window.scrollTo(0, 0);
     }],
-    ['guided', '案内つきの練習', 'Guided test practice', tx('N2 筆記 6問 · 一問ごとに解説', 'N2 written · 6 questions · every question explained'),
+    ['guided', '案内つきの練習', 'Guided test practice', tx('N2 筆記 6問 · 解説つき', 'N2 written · 6 questions, explained'),
       () => openGuidedRoom(placesLayout() ? 'tests' : 'dojo')],
     ...(speakAvailable() ? [['speak', '話す', 'Speak', tx('Kore と、今日のことばで', 'with Kore, in your words'), (event) => openSpeakRoom(placesLayout() ? 'tests' : 'dojo', null, event?.currentTarget)]] : []),
     ['lessons', 'レッスン', 'lessons', tx('語彙の稽古', 'vocabulary lessons'), () => {
@@ -29259,40 +29259,36 @@ function renderStudyHall(main, doors) {
   const hall = el('div', 'learn-hall');
   hall.id = 'study-hall';
 
-  const guided = el('section', 'learn-section');
-  guided.dataset.learnSection = 'guided';
-  guided.append(learnHead('01', '案内つき', 'Guided', tx('6問', '6 questions')));
-  guided.append(el('p', 'learn-gloss', tx('一問ごとに解説があり、どの語も意味をひらける。迷ったらここから。', 'Every question is explained, and every word opens its meaning. Start here if you’re unsure.')));
-  guided.append(doors.guided);
-
   const decks = el('section', 'learn-section');
   decks.dataset.learnSection = 'decks';
   renderDojoDecks(decks);
 
+  // Practice: guided, the timed sitting (one row that opens its chooser), the lessons and sentences
   const focus = el('section', 'learn-section');
   focus.dataset.learnSection = 'focus';
-  renderFocusSitting(focus);
+  focus.append(learnHead('02', '練習', 'Practice', ''));
+  const practice = el('div', 'learn-more-list');
+  practice.append(doors.guided);
+  renderFocusSitting(practice, '02', true);
+  practice.append(doors.sentence, doors.lessons);
+  if (doors.speak) practice.append(doors.speak);
+  focus.append(practice);
 
   const tests = el('section', 'learn-section learn-tests');
-  const counts = learnTestCounts();
-  const total = counts.tests + counts.sections + counts.written;
-  tests.append(learnHead('04', '試験', 'Tests', counts.loaded ? tx(`${total} 組`, `${total} set${total === 1 ? '' : 's'}`) : ''));
-  tests.append(doors.mock);
-  const lengths = mockLengthsRow();
-  if (lengths) tests.append(lengths);
-  tests.append(el('p', 'fine study-hall-note', tx(
-    '模試で見つけた課題は、覚えるリスト・復習・先生との学習につながります。',
-    'Use your test results to guide Learn, your review cards and your next session with the tutor.',
-  )));
+  tests.dataset.learnSection = 'tests';
+  tests.append(learnHead('03', '試験', 'Tests', ''));
+  const testList = el('div', 'learn-more-list');
+  testList.append(doors.mock);
+  tests.append(testList);
 
   const more = el('section', 'learn-section learn-more');
-  more.append(learnHead('05', 'ほかの稽古', 'More practice', ''));
+  more.dataset.learnSection = 'more';
+  more.append(learnHead('04', '資料', 'Reference', ''));
   const list = el('div', 'learn-more-list');
-  list.append(doors.lessons, doors.sentence, doors.probe, doors.levels);
-  if (doors.speak) list.prepend(doors.speak);
+  list.append(doors.levels);
   more.append(list);
 
-  hall.append(guided, decks, focus, tests, more);
+  hall.append(decks, focus, tests, more);
   main.append(hall);
 }
 
@@ -29309,7 +29305,10 @@ function renderReviewHall(main) {
 
   const focus = el('section', 'learn-section');
   focus.dataset.learnSection = 'focus';
-  renderFocusSitting(focus, '02');
+  focus.append(learnHead('02', '練習', 'Practice', ''));
+  const practice = el('div', 'learn-more-list');
+  renderFocusSitting(practice, '02', true);
+  focus.append(practice);
 
   const cards = el('section', 'learn-section learn-more');
   cards.dataset.learnSection = 'cards';
@@ -29382,25 +29381,26 @@ function renderTests(main) {
 
   const tests = el('section', 'learn-section learn-tests');
   tests.dataset.learnSection = 'tests';
-  const counts = learnTestCounts();
-  const total = counts.tests + counts.sections + counts.written;
-  tests.append(learnHead('01', '模擬試験', 'Practice tests', counts.loaded ? tx(`${total} 組`, `${total} set${total === 1 ? '' : 's'}`) : ''));
-  tests.append(doors.mock);
+  tests.append(learnHead('01', '模擬試験', 'Practice tests', ''));
+  const testList = el('div', 'learn-more-list');
+  testList.append(doors.mock);
+  tests.append(testList);
   const lengths = mockLengthsRow();
   if (lengths) tests.append(lengths);
 
   const guided = el('section', 'learn-section');
   guided.dataset.learnSection = 'guided';
-  guided.append(learnHead('02', '案内つきの練習', 'Guided practice', tx('6問', '6 questions')));
-  guided.append(el('p', 'learn-gloss', tx('一問ごとに解説があり、どの語も意味をひらける。迷ったらここから。', 'Every question is explained, and every word opens its meaning. Start here if you’re unsure.')));
-  guided.append(doors.guided);
+  guided.append(learnHead('02', '練習', 'Practice', ''));
+  const guidedList = el('div', 'learn-more-list');
+  guidedList.append(doors.guided, doors.sentence, doors.lessons);
+  if (doors.speak) guidedList.append(doors.speak);
+  guided.append(guidedList);
 
   const more = el('section', 'learn-section learn-more');
   more.dataset.learnSection = 'more';
-  more.append(learnHead('03', 'ほかの練習', 'More practice', ''));
+  more.append(learnHead('03', '資料', 'Reference', ''));
   const list = el('div', 'learn-more-list');
-  list.append(doors.lessons, doors.sentence, doors.levels);
-  if (doors.speak) list.prepend(doors.speak);
+  list.append(doors.levels);
   more.append(list);
   more.append(el('p', 'fine study-hall-note', tx(
     '試験で間違えた語は、保存して復習に回せる。',
@@ -29534,7 +29534,7 @@ function renderDojoDecks(main, n = '02') {
     const waiting = srsDueItems().filter((i) => keys.has(srsKey(i.t, i.id))).length;
     row(`list:${name}`, name, tx(`リスト ・ ${items.length} 語${waiting ? ` ・ ${waiting} 枚 待っている` : ''}`, `List · ${items.length} words${waiting ? ` · ${waiting} waiting` : ''}`), () => startReview(items), null, !waiting);
   }
-  main.append(learnHead(n, 'デッキ', 'Decks', counted ? countsLine([[totalDue, '復習', 'due'], [totalFresh, '新', 'new']], ' · ') : ''));
+  main.append(learnHead(n, 'あなたのデッキ', 'Your decks', ''));
   main.append(list);
 }
 
@@ -29607,12 +29607,27 @@ function renderDeckPlay(main) {
  * test this room is Review: the stage, then the decks, the timed practice and the saved words. */
 
 /** 03 · the focus sitting: choose a length and what to drill, then begin. */
-function renderFocusSitting(focus, n = '03') {
+function renderFocusSitting(focus, n = '03', asRow = false) {
   const forecast = srsForecast();
   const due = forecast.today + forecast.fresh;
   S.focusMin = S.focusMin || 20;
-  focus.append(learnHead(n, '時間を決めて練習', 'Timed practice', tx(`${S.focusMin} 分`, `${S.focusMin} min`)));
-  focus.append(
+  S.focusMode = S.focusMode || 'due';
+  if (asRow) {
+    // one row in Practice that opens its chooser in place (length, what to drill, begin)
+    const modeName = { due: tx('復習の札', 'Cards due'), kanji: tx('漢字だけ', 'Kanji only'), yomi: tx('読みの確認', 'Reading check') }[S.focusMode];
+    const door = el('button', 'study-door learn-timed-row');
+    door.type = 'button';
+    door.dataset.studyDoor = 'timed';
+    door.setAttribute('aria-expanded', String(!!S.focusOpen));
+    door.append(el('span', 'study-door-t', tx('時間を決めて練習', 'Timed practice')), el('span', 'study-door-sub', `${tx(`${S.focusMin} 分`, `${S.focusMin} min`)} · ${modeName}`));
+    door.addEventListener('click', () => { S.focusOpen = !S.focusOpen; keepScroll(); render(); });
+    focus.append(door);
+    if (!S.focusOpen) return;
+    const panel = el('div', 'learn-timed-panel');
+    focus.append(panel);
+    focus = panel;
+  } else focus.append(learnHead(n, '時間を決めて練習', 'Timed practice', tx(`${S.focusMin} 分`, `${S.focusMin} min`)));
+  if (!asRow) focus.append(
     el(
       'p',
       'learn-gloss',
