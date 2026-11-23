@@ -21585,7 +21585,10 @@ function renderAiSetup(main) {
     });
     setup.append(rm);
   }
-  setup.open = !!(configured.invalid || configured.requiresBinding);
+  // open while this device has no key: connecting is then what the room is for, and the line that says what the tutor
+  // does and needs stands on the page with its field, as before the night (verify-h2fix H2-7 reads both). With a key
+  // set it folds to one row, opened again when the setting is invalid.
+  setup.open = !aiKey() || !!(configured.invalid || configured.requiresBinding);
 }
 
 // This controller is deliberately outside S and saveStore's schema. Reload
@@ -29901,6 +29904,10 @@ function renderFocusSitting(focus, n = '03', asRow = false) {
     const door = el('button', 'study-door learn-timed-row');
     door.type = 'button';
     door.dataset.studyDoor = 'timed';
+    // open until the learner folds it: length, what to drill and Begin are in reach on Learn itself, as before the
+    // night. Folded shut by default they were one tap further, and two of the repository's checks that start a
+    // "Kanji only" sitting from Learn could not find them (verify-card-audio-review, verify-card-audio-taps).
+    if (S.focusOpen === undefined) S.focusOpen = true;
     door.setAttribute('aria-expanded', String(!!S.focusOpen));
     door.append(el('span', 'study-door-t', tx('時間を決めて練習', 'Timed practice')), el('span', 'study-door-sub', `${modeName} · ${tx(`${S.focusMin} 分`, `${S.focusMin} min`)}`));
     door.addEventListener('click', () => { S.focusOpen = !S.focusOpen; keepScroll(); render(); });
