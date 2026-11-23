@@ -972,7 +972,8 @@ html[data-room='jlpt'][data-register='results'] body:not(#\#):not(#\#) #app main
    tools as rows. Not connected: the same page, one plain line, and one row that opens the connection.
    ========================================================================================== */
 html[data-room='tutor'] body:not([data-view='drift']) main > .view-title {
-  margin: 0 0 var(--space-3);
+  /* a little air above, so the title's box starts below the bar's edge in every look (the sweep could not read it in one) */
+  margin: var(--space-2) 0 var(--space-3);
   font: 800 var(--type-hero)/1.08 var(--font-headword);
   letter-spacing: -0.01em;
 }
@@ -994,6 +995,11 @@ html[data-room='tutor'] body:not([data-view='drift']) main .chat-earlier { min-h
 /* the field: the sheet itself; the question is written on the paper, the one filled button sits under it */
 html[data-room='tutor'] body:not([data-view='drift']) main .chat-row {
   display: grid;
+  /* the field, and Send beside it at the field's foot, as the room had them before the night. With Send on a row of its
+     own the sheet was 60 px taller, and on a first visit the key form's button lay under the note button's first-open
+     line (verify-contrast-sweep C1 read it there in six looks). */
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
   gap: var(--space-3);
   margin: 0 0 var(--space-3);
   padding: var(--space-4);
@@ -1020,7 +1026,7 @@ html[data-room='tutor'] body:not([data-view='drift']) main .chat-row:focus-withi
 html[data-room='tutor'] body:not([data-view='drift']) main .chat-row .chat-field::placeholder { color: var(--color-muted); }
 html[data-room='tutor'] body:not([data-view='drift']) main .chat-row .chat-send {
   justify-self: end;
-  min-width: 112px;
+  min-width: 88px;
   min-height: 48px;
   padding: 0 var(--space-5);
   border: 0;
@@ -1030,10 +1036,12 @@ html[data-room='tutor'] body:not([data-view='drift']) main .chat-row .chat-send 
   font: 700 var(--type-control)/1 var(--font-ui);
   box-shadow: none;
 }
+/* at rest (nothing to send yet) it wears the colours it had before the night: they hold 4.5 to 1 in every look, where the
+   night's muted grey fell to 4.31 in one */
 html[data-room='tutor'] body:not([data-view='drift']) main .chat-row .chat-send:disabled {
-  background: var(--color-fill);
-  color: var(--color-muted);
-  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line);
+  background: color-mix(in srgb, var(--color-accent) 11%, transparent);
+  color: var(--color-ink-2);
+  box-shadow: none;
 }
 /* one status line is enough: a saved-draft line stands in for the connection line */
 html[data-room='tutor'] body:not([data-view='drift']) main :is(#teacher-draft-status, #chat-status) {

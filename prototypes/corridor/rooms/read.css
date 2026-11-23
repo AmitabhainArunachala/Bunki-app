@@ -1865,6 +1865,14 @@ html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):
   display: block; width: 108px; height: auto; aspect-ratio: 3 / 2; border-radius: var(--radius-seal); overflow: hidden;
 }
 html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-row-thumb .story-hero-kanji { font-size: 34px; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-head { grid-template-columns: minmax(0, 1fr); }
+/* the narrowest phones (320 px): a smaller 3:2 picture, and a headline's unit may break where it cannot fit whole, so
+   no row crosses the screen's side (verify-design-reader-shelf O1) */
+@media (max-width: 359px) {
+  html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-open.shelf-row { grid-template-columns: 84px minmax(0, 1fr); }
+  html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-row-thumb { width: 84px; }
+  html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-head :is(.ja-unit, .japanese-lookup-word, .shelf-title, .shelf-row-line, .shelf-row-meta) { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+}
 html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row:hover .story-img { transform: none; }
 html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-row-meta {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2);

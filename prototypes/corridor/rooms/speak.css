@@ -290,10 +290,11 @@ body:not(#\#):not(#\#) #app .speak-room .speak-status .speak-quiet {
   min-width: 0;
   min-height: var(--hit);
   padding: 0 var(--space-3);
-  border: 0;
+  /* the field is clean paper inside an edge, as before the night. The grey fill tried for a night is a muddy surface by
+     the colour rule in two looks (between ink and 92 % of the page; verify-contrast-sweep C6). */
+  border: var(--stroke-relief) solid var(--color-edge-strong);
   border-radius: var(--radius-control);
-  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line);
-  background: var(--color-fill);
+  background: var(--color-paper);
   color: var(--color-ink);
   font: var(--weight-regular) var(--type-body) / 1 var(--font-ui);
 }
