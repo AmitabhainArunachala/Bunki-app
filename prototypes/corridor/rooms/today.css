@@ -747,3 +747,15 @@ html[data-room='saved'] .deck-row.deck-total:hover { cursor: default; background
 /* Hfix-1B (L-7) · the record's sync, where it cannot run on this device: its buttons and its line of what it carries are
    not drawn (corridor.js updateRecordSyncSurface sets hidden; the port row's own display would otherwise keep them) */
 .record-sync :is(.record-sync-actions, .record-sync-scope)[hidden] { display: none; }
+
+/* The record drawer (saved notes, the backup, a note on the app): opened, it is one sheet of paper like the other
+   rooms' sheets. Its two backup buttons are the app's ordinary hairline buttons (tighten.css B): depth.css no longer
+   turns them into white pills (they are left out of its chip rule by id). */
+html[data-room='tray'] #today-record[open] {
+  margin-top: var(--space-2);
+  padding: 0 var(--space-4) var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--tone-raised);
+  box-shadow: var(--elevation-card), inset 0 0 0 var(--stroke-hairline) var(--color-line);
+}
+html[data-room='tray'] #today-record .port-row { margin-top: var(--space-5); padding-top: var(--space-4); }

@@ -17091,7 +17091,7 @@ function renderPortRow(main, { importNote = true } = {}) {
  * command: nothing here grades, schedules, or touches learner state. */
 function renderNoteDoor(main) {
   const currentSurface = recordViewSurface();
-  main.append(withEn(el('p', 'eyebrow key-head', 'ひとこと'), 'A note to the builder', 'en-inline'));
+  main.append(withEn(el('p', 'eyebrow key-head', 'ひとこと'), 'A note on the app', 'en-inline'));
   const row = el('div', 'chat-row');
   const input = el('input', 'search-field chat-field');
   input.type = 'text';
