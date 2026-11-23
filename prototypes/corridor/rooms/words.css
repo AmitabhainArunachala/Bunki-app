@@ -1206,3 +1206,16 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='
 html:is([data-room='search'], [data-room='word-web']) .ww.ww-empty { margin: var(--space-4) 0 var(--space-5); padding: var(--space-4) 0 0; border-top: var(--stroke-hairline) solid var(--color-edge-strong); }
 html:is([data-room='search'], [data-room='word-web']) .ww-empty .ww-empty-line { margin: var(--space-2) 0 var(--space-2); font: 400 var(--type-chrome)/1.6 var(--font-reading); color: var(--color-ink-2); }
 html:not(#\#):not(#\#) body .ww-empty .ww-empty-door { min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; font: 700 var(--type-control)/1 var(--font-ui); color: var(--color-ink); text-decoration: underline; text-decoration-thickness: 0.5px; text-underline-offset: 4px; cursor: pointer; }
+
+/* A character or word that has a painted place (lens/): one quiet door among its facts, in the block's full ink.
+   It is the last fact on a word page and its own line on a kanji page. */
+html:not(#\#):not(#\#):not(#\#) #sheet .lens-door {
+  appearance: none; display: inline-flex; align-items: center;
+  min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; cursor: pointer;
+  font: inherit; letter-spacing: inherit; text-transform: none;
+  color: var(--color-lacquer-ink);
+  text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--color-lacquer-ink) 45%, transparent); text-underline-offset: 4px;
+}
+html:not(#\#):not(#\#):not(#\#) #sheet .lens-door::after { content: '›'; margin-left: var(--space-1); text-decoration: none; display: inline-block; }
+html:not(#\#):not(#\#):not(#\#) #sheet .lens-door:focus-visible { outline: var(--stroke-focus) solid var(--color-lacquer-ink); outline-offset: 2px; }
+html:not(#\#):not(#\#):not(#\#) #sheet .kj-hero .kj-facts > .lens-door { flex: 1 0 100%; justify-content: flex-start; min-height: 40px; }
