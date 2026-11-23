@@ -9,7 +9,7 @@ import { adjacentScaleOutTarget, backupCounts, keepSentencePracticeFocusVisible,
 import { GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, nameStoryHero, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote } from './modules/voice.mjs';
 import { maintenanceScreenName, meGoal, meSection, mergeGrammar, portableRecord, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
-import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayDateline, todayHash, todayKanji, todayLearning, todayInProgress, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
+import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
 import { articleFingerprint, catalogLabel, feedDate, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, readerChoiceMatch, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDateline, shelfStories, shelfTallyText } from './modules/library.mjs';
 import { activeTeacherContext, aiAsk, aiChatTurns, aiCreateCards, aiKey, aiProvider, aiQuizParse, aiReadingSegments, aiRequestTimeoutMs, aiTeachingSubject, aiTransport, askOnRequest, canonicalAiBaseUrl, refreshTeacherChatHistory, renderAiCoach, renderAiExamples, renderAiTutor, sizeTeacherQuestion, teacherChatStatus, teacherDoorKey, teacherDraftCopyButton, teacherDraftStatus, teacherSentence, teacherSourceError, teacherWindowDraftKey, validAiEvidenceTurn } from './modules/teacher.mjs';
 
@@ -15906,10 +15906,15 @@ function renderTodayDetail(today) {
 function renderTray(main) {
   const currentSurface = recordViewSurface();
   const trayToday = S.taken.length && scheduler ? todayQueue() : null;
+  const pick = todayWordOfDay(trayToday);
   const readPick = todayReadPick();
-  const resume = todayInProgress(readPick);
+  const hero = el('section', 'today-hero');
+  hero.append(todayCity());
   const head = el('header', 'today-head');
   head.append(el('p', 'eyebrow today-date', todayDateline()), el('h1', 'view-title', tx(...ROOM_NAMES.rooms.tray)));
+  hero.append(head);
+  // the header stands alone; the sky has its own band under it (round 4 review)
+  if (pick) hero.append(todaySky(pick.word, trayToday, readPick));
   // the sky's labelled door up (T1): the same rise as a tap on open sky, for every hand and key;
   // it carries the room's own forward arrow, not a mark that reads as leaving the app
   const up = el('button', 'today-universe');
@@ -15920,6 +15925,10 @@ function renderTray(main) {
     const b = up.getBoundingClientRect();
     todayOpenUniverse({ x: b.left + b.width / 2, y: b.top + b.height / 2 });
   });
+  hero.append(up);
+  if (pick) hero.append(renderTodayWord(pick));
+  main.append(hero);
+  requestAnimationFrame(() => todayPlaceSky(hero));
   let lineDoor = null;
   const record = renderTodayRecord();
   // Anki's deck screen first (operator, 2026-09-28): what is waiting, one Study, the decks
@@ -15937,20 +15946,15 @@ function renderTray(main) {
     const capped = !due.length && today.held > 0;
     const laterToday = !due.length && !capped && f.today > 0;
     // S · one plain line to the cards waiting (John, 2026-10-16: "the box in general is bad taste"): no key inside a box
-    const lead = due.length && !resume;
     const btn = biLabel(
       'button',
       due.length ? 'today-cards review-start' : 'today-cards review-start quiet',
-      lead
-        ? '今日のカードをはじめる'
-        : due.length
-          ? `${due.length} 枚 待っている`
-          : capped ? '復習する — 今日の上限まで済んだ' : laterToday ? '復習する — いまは予定なし' : '復習する — 予定なし',
-      lead
-        ? "Begin today's cards"
-        : due.length
-          ? `${due.length} card${due.length === 1 ? '' : 's'} waiting`
-          : capped ? "Today's limit reached" : laterToday ? 'Nothing due right now' : 'Nothing due yet',
+      due.length
+        ? `${due.length} 枚 待っている`
+        : capped ? '復習する — 今日の上限まで済んだ' : laterToday ? '復習する — いまは予定なし' : '復習する — 予定なし',
+      due.length
+        ? `${due.length} card${due.length === 1 ? '' : 's'} waiting`
+        : capped ? "Today's limit reached" : laterToday ? 'Nothing due right now' : 'Nothing due yet',
     );
     btn.type = 'button';
     btn.id = 'review-start';
@@ -15958,17 +15962,16 @@ function renderTray(main) {
     btn.addEventListener('click', () => startReview());
     // minutes only from the learner's own pace (gate 3); without enough timings, none are shown
     const perCard = due.length ? todaySecondsPerCard() : null;
-    let cardsSub = '';
-    if (due.length) {
-      const minutes = perCard ? Math.max(1, Math.round((due.length * perCard) / 60)) : 0;
-      cardsSub = tx(`${due.length} 枚${minutes ? ` · 約 ${minutes} 分` : ''}`,
-        `${due.length} card${due.length === 1 ? '' : 's'} waiting${minutes ? ` · about ${minutes} min` : ''}`);
-      if (perCard) btn.title = tx(`あなたのペース：1枚 約 ${Math.round(perCard)} 秒`, `your own pace: about ${Math.round(perCard)} s a card`);
+    if (perCard) {
+      const minutes = Math.max(1, Math.round((due.length * perCard) / 60));
+      const pace = el('span', 'review-start-min', tx(` 約 ${minutes} 分`, ` ${minutes} min`));
+      pace.title = tx(`あなたのペース：1枚 約 ${Math.round(perCard)} 秒`, `your own pace: about ${Math.round(perCard)} s a card`);
+      btn.append(pace);
     }
-    if (due.length && !lead) btn.append(el('i', 'today-arrow'));
+    if (due.length) btn.append(el('i', 'today-arrow'));
     lineDoor = btn;
     const detail = renderTodayDetail(today);
-    main.append(renderTodayLine(today, lineDoor, readPick, { head, resume, cardsSub, universe: up }));
+    main.append(renderTodayLine(today, lineDoor, readPick));
     record.append(detail.section);
     const fold = detail.body;
     fold.append(deckCounts(today));
@@ -16054,9 +16057,8 @@ function renderTray(main) {
       fold.append(qb, note);
     }
   }
-  // no cards yet (or no scheduler): the block still offers the reading, or the word walk
-  if (!lineDoor) main.append(renderTodayLine(null, null, readPick, { head, resume, universe: up }));
-  main.append(renderTodayWords(), ...renderTodayWeek());
+  // no cards yet (or no scheduler): the line still offers the reading and the word walk
+  if (!lineDoor && readPick) main.append(renderTodayLine(null, null, readPick));
   renderSentencePracticeLibrary(main);
   // The stable global live region owns storage errors. This surface adds only
   // the quiet backup reminder when the record itself is healthy.
@@ -16119,82 +16121,24 @@ function renderTray(main) {
     qrow.append(qb, drop);
     main.append(qrow);
   }
-  // the way up into every word: a quiet row when the block above did not take it as its one door
-  if (!up.isConnected) main.append(up);
+  if (!S.taken.length) {
+    main.append(
+      el(
+        'div',
+        'sem-empty',
+        tx(
+          `保存した言葉はまだない。語・漢字・熟語のページで「${sheetTakeLabel()}」を押すと、ここに並ぶ。`,
+          `Nothing saved yet. Tap ${sheetTakeLabel()} on any word, kanji or idiom, and it comes back here to review.`,
+        ),
+      ),
+    );
+  } else renderSavedLists(main);
   // the record drawer closes the page (tighten pass): bookmarks, notes and sync, the backup (a fresh device brings a
   // record back from here), and the note door; the lists above are Saved words & lists' own, drawn by its function
   record.append(renderReadingPlaces(), renderRecordNotes());
   renderPortRow(record);
   renderNoteDoor(record);
   main.append(record);
-}
-
-/** Today's words: the words the learner has kept, those coming back today first and then the newest, as plain rows
- * (a word, its reading and first meaning, when it returns). A row opens the word's page. Before anything is kept the
- * section says what will gather here. Every list, rename and review-this-list door is Saved's (renderSaved). */
-const TODAY_WORDS_SHOWN = 6;
-function renderTodayWords() {
-  const part = el('section', 'today-part today-words');
-  part.id = 'kept-words';
-  const head = el('div', 'today-part-head');
-  head.append(el('h2', 'eyebrow today-part-h', tx('今日の言葉', "Today's words")));
-  part.append(head);
-  if (!S.taken.length) {
-    part.append(el('p', 'today-empty', tx(
-      `保存した言葉は、ここに並んで、また出てくる日を知らせる。語・漢字・熟語のページで「${sheetTakeLabel()}」を押すと始まる。`,
-      `Words you keep gather here, each with the day it comes back. Tap ${sheetTakeLabel()} on any word, kanji or idiom to begin.`)));
-    return part;
-  }
-  const dueKeys = new Set(srsDueItems().map((i) => srsKey(i.t, i.id)));
-  const rows = S.taken
-    .map((item, i) => ({ item, i, due: dueKeys.has(srsKey(item.t, item.id)) }))
-    .sort((a, b) => (b.due - a.due) || ((b.item.ts || 0) - (a.item.ts || 0)) || (a.i - b.i))
-    .slice(0, TODAY_WORDS_SHOWN);
-  const list = el('div', 'today-rows');
-  for (const { item, due } of rows) {
-    const row = el('button', 'today-word');
-    row.type = 'button';
-    row.dataset.keptKey = srsKey(item.t, item.id);
-    const answer = item.t === 'word' ? savedAnswerFor(item) : null;
-    const gloss = answer?.status === 'available'
-      ? [answer.reading, answer.meanings[0]].filter(Boolean).join(' · ')
-      : tx(item.kind || NODE_KIND[item.t]?.[0] || '', item.kindEn || item.kind || NODE_KIND[item.t]?.[1] || '');
-    const text = el('span', 'today-word-text');
-    text.append(todayLearning('span', 'today-word-w', item.label || item.id));
-    if (gloss) text.append(el('span', 'today-word-s', gloss));
-    const when = el('span', due ? 'today-word-when due-now' : 'today-word-when', srsWhen(item));
-    row.append(text, when, el('i', 'today-arrow'));
-    row.addEventListener('click', () => go(learningItemNode(item), { invoker: row }));
-    list.append(row);
-  }
-  part.append(list);
-  const all = el('button', 'today-all');
-  all.type = 'button';
-  all.append(el('span', 'today-all-l', tx('保存した言葉をすべて', 'All saved words')), el('span', 'today-all-n', String(S.taken.length)), el('i', 'today-arrow'));
-  all.addEventListener('click', () => {
-    keepScroll();
-    S.view = 'saved';
-    render();
-    window.scrollTo(0, 0);
-  });
-  part.append(all);
-  return part;
-}
-/** This week: one quiet line of what comes back, in plain words. Nothing before a word is kept. */
-function renderTodayWeek() {
-  if (!S.taken.length || !scheduler) return [];
-  const f = srsForecast();
-  const part = el('section', 'today-part today-week');
-  const head = el('div', 'today-part-head');
-  head.append(el('h2', 'eyebrow today-part-h', tx('今週', 'This week')));
-  part.append(head);
-  const bits = [];
-  if (f.tomorrow) bits.push(tx(`明日 ${f.tomorrow} 語`, `${f.tomorrow} tomorrow`));
-  if (f.week) bits.push(f.tomorrow ? tx(`そのあと ${f.week} 語`, `${f.week} more later in the week`) : tx(`今週中に ${f.week} 語`, `${f.week} later in the week`));
-  part.append(el('p', 'today-week-line', bits.length
-    ? tx(`戻ってくる語：${bits.join('・')}`, `Coming back: ${bits.join(' · ')}`)
-    : tx('今週は、戻ってくる語はまだない。', 'Nothing else comes back this week.')));
-  return [part];
 }
 
 /** Review → Saved words & lists: what the learner has kept — the cards at a glance, every list with
