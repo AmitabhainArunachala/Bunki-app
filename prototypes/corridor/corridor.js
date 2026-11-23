@@ -17967,14 +17967,17 @@ function renderKanjiCourseMenu(main) {
     const row = el('button', 'entry-row');
     row.type = 'button';
     row.dataset.kanjiCourseUnit = unit.id;
-    row.append(el('span', 'row-main', unit.targets.map((target) => target.kanji).join('・')));
-    const result = ['meaning', 'reading'].map((kind) => {
+    row.classList.add('kc-unit');
+    row.append(el('span', 'row-main', unit.targets.map((target) => target.kanji).join('')));
+    const words = new Set(unit.targets.flatMap((target) => [target.wordKey, ...target.examples.map((example) => example.wordKey)])).size;
+    const lines = [tx(`${unit.targets.length}字・${words}語`, `${unit.targets.length} characters · ${words} words`)];
+    for (const kind of ['meaning', 'reading']) {
       const done = S.lessonsDone?.[course.lessonId(unit.id, kind)];
       const assisted = S.lessonsDone?.[`${course.lessonId(unit.id, kind)}:assisted`];
-      return `${kind === 'meaning' ? tx('意味', 'meaning') : tx('読み', 'reading')}: ${done ? `${done.score}/${done.total}` : '—'}${
-        assisted ? ` · ${tx('ヘルプあり', 'with help')} ${assisted.score}/${assisted.total}` : ''}`;
-    });
-    row.append(el('span', 'lesson-score', result.join(' · ')), el('span', 'row-go', '›'));
+      if (done) lines.push(`${kind === 'meaning' ? tx('意味', 'meaning') : tx('読み', 'reading')} ${done.score}/${done.total}`);
+      if (assisted) lines.push(`${tx('ヘルプあり', 'with help')} ${assisted.score}/${assisted.total}`);
+    }
+    row.append(el('span', 'lesson-score', lines.join(' · ')), el('span', 'row-go', '›'));
     row.addEventListener('click', () => {
       S.kanjiCourse = { unitId: unit.id, stage: 'intro', index: 0, epoch: recordEpoch, run: null, draft: '', feedback: null, saved: false, pending: false,
         supportedPractice: !!S.kanjiCourse?.supportedPractice };

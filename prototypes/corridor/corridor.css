@@ -3640,12 +3640,10 @@ body.v-depth-layered .stroke-page[data-minimal='on'] {
 
 .stroke-reading-row {
   min-width: 0;
-  padding: 7px 9px;
+  padding: 4px 6px;
   color: var(--ink);
-  background: color-mix(in srgb, var(--ground-0) 84%, transparent);
-  border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
-  border-radius: var(--radius-card);
-  box-shadow: 0 5px 18px color-mix(in srgb, var(--ink) 10%, transparent);
+  background: none;
+  border: 0;
   font-family: var(--serif);
 }
 
@@ -7611,4 +7609,12 @@ body[data-view='drift'] .sky-edge { display: block; }
     linear-gradient(to right, transparent, #000 var(--sky-edge), #000 calc(100% - var(--sky-edge)), transparent),
     linear-gradient(to bottom, transparent, #000 var(--sky-top), #000 calc(100% - var(--sky-foot)), transparent);
   mask-composite: intersect;
+}
+
+/* the writing room's one quiet tool row: the stroke-number toggle and the ink pace carry no box */
+#stroke-page:not(#\#):not(#\#):not(#\#) :is(#stroke-numbers, .stroke-btn.stroke-corner, .stroke-speed-wrap) {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
 }
