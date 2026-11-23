@@ -1850,7 +1850,11 @@ html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):
   border: 0; border-radius: 0; background: transparent; box-shadow: none; transform: none;
   color: var(--color-ink); text-align: start; font: inherit; letter-spacing: normal; cursor: pointer;
 }
-html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-open.shelf-row { grid-template-columns: 56px minmax(0, 1fr) auto; }
+/* An article's picture keeps its own shape on the shelf: one 3:2 slot, 108 px wide, as on the shelf before the night
+   (N, 2026-10-17; verify-design-reader-shelf S4 holds the 3:2 slot). For a night the rows wore a 56 px square crop.
+   The picture and the headline are the door, so an article row has no chevron. */
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-open.shelf-row { grid-template-columns: 108px minmax(0, 1fr); align-items: start; padding-inline: var(--space-3); }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-open.shelf-row > .shelf-row-chev { display: none; }
 html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-open.shelf-row:not(:has(.shelf-row-thumb)) { grid-template-columns: minmax(0, 1fr) auto; }
 html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-row:focus-visible { outline: var(--stroke-focus) solid var(--color-accent); outline-offset: -2px; }
 @media (hover: hover) { html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-row:hover { background: color-mix(in srgb, var(--color-ink) 4%, transparent); } }
@@ -1858,9 +1862,9 @@ html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):
   display: grid; gap: 2px; min-width: 0; margin: 0; padding: 0; border: 0;
 }
 html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-row-thumb {
-  display: block; width: 56px; height: 56px; aspect-ratio: auto; border-radius: var(--radius-control); overflow: hidden;
+  display: block; width: 108px; height: auto; aspect-ratio: 3 / 2; border-radius: var(--radius-seal); overflow: hidden;
 }
-html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-row-thumb .story-hero-kanji { font-size: 28px; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-row-thumb .story-hero-kanji { font-size: 34px; }
 html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row:hover .story-img { transform: none; }
 html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-row-meta {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2);

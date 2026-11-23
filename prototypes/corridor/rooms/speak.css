@@ -154,12 +154,8 @@ body:not(#\#):not(#\#) #app .speak-room .speak-status .speak-quiet {
   border-right: 1.25px solid var(--color-quiet);
   transform: translateY(-50%) rotate(45deg);
 }
-/* with no key the room still shows what it is for: the ring stays, at rest (it says it is not available now). The
-   three side controls have nothing to act on, and the cost line would be a second door to the same page, so they
-   wait. The ring was hidden here for a few hours on 2026-11-23; the learner walk reads it in this state. */
-.speak-room:has(.speak-status[data-kind='no-key']) .speak-dock > #speak-enso { grid-column: 2; }
-.speak-room:has(.speak-status[data-kind='no-key']) .speak-dock > :not(#speak-enso),
-.speak-room:has(.speak-status[data-kind='no-key']) .speak-cost { display: none; }
+/* with no key the room shows what it showed before the night: the ring at rest, its side controls and the cost line
+   (the colour sweep reaches the key page through that line). For a night the side controls and the line were hidden. */
 .speak-type { display: flex; gap: var(--space-2); align-items: center; margin-top: var(--space-2); }
 .speak-type { padding-bottom: var(--space-4); }
 .speak-type-input {

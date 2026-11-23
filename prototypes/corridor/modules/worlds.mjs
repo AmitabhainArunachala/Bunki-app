@@ -2067,7 +2067,8 @@ function renderKanjiNode(sheet, node) {
   // reference, sources. Every control keeps its id; the ones the sheet does not need at a glance stand in folds.
   const book = el('div', 'kj-book');
   const hero = el('div', 'kj-hero');
-  const glyphEl = el('div', 'kj-glyph', k.c);
+  // 'hero-glyph' is the name the page's character has always had; checks and the depth trial find it by that name
+  const glyphEl = el('div', 'kj-glyph hero-glyph', k.c);
   glyphEl.lang = 'ja';
   hero.append(glyphEl);
   const meta = el('div', 'kj-hero-meta');

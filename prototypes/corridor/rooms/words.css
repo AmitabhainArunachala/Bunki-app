@@ -811,20 +811,31 @@ html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .search-page-hi
 html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page:not(.search-page-busy) .search-page-hint { display: none; }
 
 html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .kdx-lenses.search-lenses {
-  display: flex; flex-wrap: nowrap; gap: 2px; margin: var(--space-2) calc(-1 * var(--space-4)) 0; padding: 0 var(--space-4);
-  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+  display: flex; flex-wrap: nowrap; gap: 2px; margin: var(--space-2) 0 0; padding: 0;
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-snap-type: x proximity;
   background: none; border: 0; box-shadow: none; border-radius: 0;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--space-4), #000 calc(100% - 40px), transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 var(--space-4), #000 calc(100% - 40px), transparent);
+  -webkit-mask-image: none; mask-image: none;
 }
 html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .kdx-lenses.search-lenses::-webkit-scrollbar { display: none; }
+/* Q · a lens is whole or it is not shown (corridor.js wireLensStrip marks one that is not wholly in view with data-out), and
+   a quiet ‹ · › stands where more wait. This was the strip's rule before the night, which had let lenses be cut at the edge
+   ("Draw" read "Dra"); verify-comb-0 G7 holds it. Each mark takes no room of its own, so no lens moves when it shows. */
 html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .kdx-lenses.search-lenses::before,
-html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .kdx-lenses.search-lenses::after { display: none; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .kdx-lenses.search-lenses::after {
+  position: sticky; z-index: 1; flex: none; display: none; align-items: center; justify-content: center;
+  width: 22px; min-height: 44px; margin: 0; color: var(--color-muted); font: 500 var(--type-lead)/1 var(--font-ui); pointer-events: none;
+}
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .kdx-lenses.search-lenses::before { content: '‹'; left: 0; order: -1; margin-right: -24px; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .kdx-lenses.search-lenses::after { content: '›'; right: 0; margin-left: -24px; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .kdx-lenses.search-lenses[data-more~='left']::before,
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .kdx-lenses.search-lenses[data-more~='right']::after { display: flex; }
 html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens {
   flex: none; display: inline-flex; align-items: center; min-height: 44px; margin: 0; padding: 0 var(--space-3);
   border: 0; border-radius: var(--radius-seal); background: none; box-shadow: none; opacity: 1;
 }
-html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens[data-out] { opacity: 1; pointer-events: auto; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens { scroll-snap-align: start; transition: opacity var(--motion-quick, 120ms) linear; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens[data-out] { opacity: 0; pointer-events: none; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens:last-child { margin-right: 52px; }
 html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens .l-ja { font: 600 var(--type-control)/1 var(--font-ui); color: var(--color-muted); }
 html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens.on { background: none; box-shadow: inset 0 -2px 0 var(--color-ink); border-radius: 0; }
 html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens.on .l-ja { color: var(--color-ink); font-weight: 800; }
@@ -920,7 +931,12 @@ html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-index .foundation-doo
 
 /* the word web inside the sheet: the one dark block, edge to edge of the sheet */
 html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-book > .ww { margin-inline: 0; }
+@media (max-width: 520px) {
+  /* the plate keeps the width its labels were set for (verify-comb-0 G7: no caption under edge pressure) */
+  html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-book > .ww { margin-inline: calc(-1 * var(--words-book-pad, var(--space-4))); }
+}
 html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-book .ww-head { padding: 0 0 var(--space-2); }
+@media (max-width: 520px) { html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-book > .ww > .ww-head { padding-inline: var(--space-4); } }
 
 /* the small rooms: rows */
 html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms']) #app > main :is(.entry-rows, #yoji-body) { margin: 0; }

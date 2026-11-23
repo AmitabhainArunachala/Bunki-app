@@ -4465,6 +4465,10 @@ body:not(.zen) #app > .chrome {
   [data-bar='guided'] { justify-content: flex-end; }
 }
 [data-bar='guided'] .gs-bar-doors { flex: 0 0 auto; display: flex; flex-wrap: nowrap; gap: 0; }
+/* The look seal hangs under the app's bar at the screen's right corner (12 px in, a 44 px target), which is this bar's
+   right end: while the seal is on the page the doors end left of it, so "Sources" is not under the seal. On the old,
+   longer landing a reader could scroll the door clear; the landing no longer scrolls (verify-contrast-sweep, C1). */
+body:has(#bunki-look-seal:not([data-on-bar])) [data-bar='guided'] .gs-bar-doors { margin-inline-end: 48px; }
 [data-bar='guided'] .gs-nav { white-space: nowrap; }
 /* the sheet's bar bleeds to the sheet's edges (its own .sheet-bar margins), its doors on the content's gutter */
 [data-bar='sheet'] { gap: 4px; padding-inline: 12px; }
