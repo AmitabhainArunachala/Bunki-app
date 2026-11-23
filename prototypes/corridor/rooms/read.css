@@ -1906,6 +1906,8 @@ html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):
 html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) :is(.shelf-encounter, #archive-link).shelf-row > .shelf-row-line { grid-column: 1; }
 html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) :is(.shelf-encounter, #archive-link, #sources-toggle).shelf-row > .shelf-row-chev { grid-column: 2; grid-row: 1 / span 2; }
 html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) :is(#sources-toggle, #archive-link).shelf-row > .shelf-row-title { font: 600 var(--type-control)/1.4 var(--font-ui); }
+/* the sources row keeps the words it had before the night ("sources & licences"); its first letter is raised here */
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) #sources-toggle.shelf-row > .shelf-row-title::first-letter { text-transform: uppercase; }
 html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-encounter > .shelf-row-line { font: 500 var(--type-chrome)/1.45 var(--font-headword); color: var(--color-accent-label, var(--color-accent)); }
 html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-empty { margin: 0; padding: var(--space-4); }
 html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-more {

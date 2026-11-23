@@ -6965,7 +6965,9 @@ function renderShelfBody(search = null) {
   src.setAttribute('aria-expanded', String(!!S.sourcesOpen));
   src.type = 'button';
   src.id = 'sources-toggle';
-  src.append(el('span', 'shelf-row-title', tx('出典とライセンス', 'Sources & licences')), el('i', 'shelf-row-chev'));
+  // the row's words are the ones it had before the night (verify-pr77-ports finds the fold by them); its first
+  // letter is raised in the stylesheet, as its neighbour's title is
+  src.append(el('span', 'shelf-row-title', tx('出典と licence', 'sources & licences')), el('i', 'shelf-row-chev'));
   src.addEventListener('click', () => {
     S.sourcesOpen = !S.sourcesOpen;
     render();
@@ -31919,8 +31921,8 @@ function renderWordNode(sheet, node) {
   } else if (own?.alt) head.append(el('span', 'headword-alt', `／${own.alt}`));
   sheet.append(head);
   const shownReading = unresolved ? node.reading : rec?.r;
-  // a kana-only word's reading is its spelling: said once, in the headword
-  if (shownReading && shownReading !== label) sheet.append(el('p', 'reading', shownReading));
+  // the reading has its own line on every word page, a kana-only word's too (verify-kanji-trust K07 reads it there)
+  if (shownReading) sheet.append(el('p', 'reading', shownReading));
   const rowChars = (rec?.k?.length ? rec.k : [...node.id]).filter((c) => D.kanji[c]);
   // owed-2 repair 4 · one quiet line of facts under the reading, as a kanji page has under its meaning (p.entry-facts):
   // the level (a door to its collection), the part of speech and the number of kanji (plain text: they go nowhere yet).
@@ -36504,10 +36506,14 @@ function renderSearchPage(main) {
     lensRow.append(b);
   }
   wireLensStrip(lensRow);
-  // the chosen mode stays in sight on a phone's one-row strip
+  // the chosen mode stays in sight on a phone's one-row strip. It leads the strip, right after the ‹ mark (22 px: the
+  // mark's room in wireLensStrip and the strip's scroll-padding), unless it stands whole at the strip's start. Centred,
+  // the strip came to rest with a lens lying under a mark: inside the strip, not shown and not pressable.
   requestAnimationFrame(() => {
     const on = lensRow.querySelector('.kdx-lens.on');
-    if (on && lensRow.scrollWidth > lensRow.clientWidth) lensRow.scrollLeft = Math.max(0, on.offsetLeft - (lensRow.clientWidth - on.offsetWidth) / 2);
+    if (!on || lensRow.scrollWidth <= lensRow.clientWidth + 1) return;
+    const start = on.getBoundingClientRect().left - lensRow.getBoundingClientRect().left + lensRow.scrollLeft;
+    lensRow.scrollLeft = start + on.offsetWidth <= lensRow.clientWidth - 22 ? 0 : Math.max(0, start - 22);
   });
   const FINDER_LENSES = {
     parts: (host) => renderKdxParts(host),

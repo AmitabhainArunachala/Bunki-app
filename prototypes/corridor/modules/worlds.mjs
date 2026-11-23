@@ -2140,7 +2140,7 @@ function renderKanjiNode(sheet, node) {
   };
   const builtSec = section('kj-built', '字のなりたち', 'How it is built');
   const wordsSec = section('kj-words', 'この字を含む語', 'Words with this character');
-  const idiomSec = el('details', 'kj-sec kj-fold kj-idioms');
+  const idiomSec = el('section', 'kj-sec kj-idioms');
   const practiceSec = section('kj-practice', '練習', 'Practice');
   const refSec = el('details', 'kj-sec kj-fold kj-reference');
   refSec.id = 'kanji-reference';
@@ -2376,20 +2376,19 @@ function renderKanjiNode(sheet, node) {
     wordsSec.append(empty);
   }
 
-  // K05 · as many idioms as the summary counts are one tap away
+  // K05 · as many idioms as the heading counts are one tap away: the heading says how many, the first ones stand open
+  // under it, and one row shows the rest (a closed fold put them two taps away)
   const idioms = D.idiomsByKanji[k.c] || [];
   if (idioms.length) {
-    const idiomHead = el('summary');
-    idiomHead.append(el('span', 'kj-fold-title', tx('熟語・慣用句', 'Idioms and set phrases')), el('span', 'kj-count', String(idioms.length)));
-    idiomSec.append(idiomHead);
+    const heading = el('h2', 'eyebrow kj-label');
+    heading.textContent = tx(`熟語・慣用句 — ${idioms.length}`, `${idioms.length} idioms and set phrases`);
+    idiomSec.append(heading);
     const FIRST_IDIOMS = 24;
     const chipOf = (w) => ({ label: w, sub: D.idioms[w]?.r || '' });
     const openIdiom = (item, invoker) => go({ t: 'idiom', id: item.label, from: node.from }, { invoker });
     const chips = dimSelf(chipsFor((node.idiomsExpanded ? idioms : idioms.slice(0, FIRST_IDIOMS)).map(chipOf), openIdiom, null, 'idiom'), k.c);
-    const idiomBody = el('div', 'kj-fold-body');
-    idiomBody.append(chips);
-    idiomSec.append(idiomBody);
-    if (idioms.length > FIRST_IDIOMS && !node.idiomsExpanded) idiomBody.append(showAllRow(idioms.length, FIRST_IDIOMS, 'kanji-idioms-more', () => {
+    idiomSec.append(chips);
+    if (idioms.length > FIRST_IDIOMS && !node.idiomsExpanded) idiomSec.append(showAllRow(idioms.length, FIRST_IDIOMS, 'kanji-idioms-more', () => {
       node.idiomsExpanded = true;
       chips.append(...dimSelf(chipsFor(idioms.slice(FIRST_IDIOMS).map(chipOf), openIdiom, null, 'idiom'), k.c).children);
     }, 'idioms'));

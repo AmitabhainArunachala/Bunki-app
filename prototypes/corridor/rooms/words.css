@@ -546,8 +546,9 @@ html #sheet .kj-book ~ .entry-sources {
 }
 html #sheet .kj-book ~ .entry-sources > :not(summary) { font: 400 var(--type-caption)/1.5 var(--font-reading); color: var(--color-muted); }
 
-/* idioms: rows of the word and its reading, not chips */
-html:not(#\#) #sheet .kj-book .kj-idioms .chips { display: grid; gap: 0; margin: 0; padding: 0; }
+/* idioms: rows of the word and its reading, not chips. The section stands open under a heading that says how many
+   (verify-kanji-trust K05: all of them one tap away), so its rows go two to a line and it stays about as short as it was */
+html:not(#\#) #sheet .kj-book .kj-idioms .chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-4); margin: 0; padding: 0; }
 html:not(#\#) #sheet .kj-book .kj-idioms .chips > .chip {
   appearance: none;
   display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3);
@@ -560,6 +561,11 @@ html:not(#\#) #sheet .kj-book .kj-idioms .chips > .chip {
 }
 html #sheet .kj-book .kj-idioms .chips > .chip .big { font: 700 var(--type-lead)/1.3 var(--font-headword); }
 html #sheet .kj-book .kj-idioms .chips > .chip .sub { font: 400 var(--type-label)/1.3 var(--font-reading); color: var(--color-muted); }
+/* the narrowest phones: a nine-kana reading stays on one line in its half of the sheet */
+@media (max-width: 359px) {
+  html:not(#\#) #sheet .kj-book .kj-idioms .chips { column-gap: var(--space-2); }
+  html:not(#\#) #sheet .kj-book .kj-idioms .chips > .chip .sub { font-size: var(--type-caption); letter-spacing: 0; }
+}
 html:not(#\#) #sheet .kj-book .kj-idioms .more-row {
   appearance: none; display: block; width: 100%; min-height: 48px; padding: 0;
   border: 0; background: none; box-shadow: none; text-align: left;
@@ -813,6 +819,8 @@ html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page:not(.search-pag
 html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .kdx-lenses.search-lenses {
   display: flex; flex-wrap: nowrap; gap: 2px; margin: var(--space-2) 0 0; padding: 0;
   overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-snap-type: x proximity;
+  /* a lens comes to rest right after the ‹ mark, never under it (the mark's 22 px) */
+  scroll-padding-inline: 22px;
   background: none; border: 0; box-shadow: none; border-radius: 0;
   -webkit-mask-image: none; mask-image: none;
 }
