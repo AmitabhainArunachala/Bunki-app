@@ -2813,18 +2813,14 @@ html[data-register='attempt'] .mock-nav .chip { min-height: 48px; padding: 0 var
 /* G5 · 層, the one way into the layers: a quiet disc like the folded 音 mark, beside it at the foot (層 音, as the Together
    sketch set them); while the player stands open across the foot, 層 waits */
 .layers-mark {
-  position: fixed;
-  z-index: 45;
-  right: var(--s2);
-  bottom: calc(var(--nav-clearance, 0px) + 16px + env(safe-area-inset-bottom));
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
-  background: var(--color-surface);
+  border-radius: var(--radius-control);
+  background: transparent;
   color: var(--color-ink-2);
   font: 400 var(--type-lead)/1 var(--font-reading);
   cursor: pointer;
@@ -2832,23 +2828,19 @@ html[data-register='attempt'] .mock-nav .chip { min-height: 48px; padding: 0 var
 .layers-mark[aria-pressed='true'] { color: var(--color-seal); }
 .layers-mark:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 @media (max-width: 520px) {
-  body[data-view='reader'] .layers-mark { right: calc(var(--s2) + 44px + 8px); bottom: calc(8px + env(safe-area-inset-bottom)); }
-  body.has-primary-tabs[data-view='reader'] .layers-mark { bottom: calc(var(--nav-clearance) + 4px); }
-  body[data-view='reader']:has(.listen-row.play-bar[data-open='true']) .layers-mark { display: none; }
   /* Hfix-2e2 · X-13 · on a phone the column runs the glass's whole width, so a mark resting at the foot stood over the
      reading mid-article. While 層 rests there it stands on the reader's dock (#app::after): the lines pass under the dock
      as they pass under the tab bar, and never under the mark. Its box stays where the cards and strips already take it as
      their floor. Docked in its open block, the dock fades away in the chrome's beat, and comes back as 層 comes home. */
-  body[data-view='reader']:not(.zen):has(#layers-mark):not(:has(.listen-row.play-bar[data-open='true'])) #app::after {
+  body[data-view='reader']:not(.zen):has(#saved-row):not(:has(.listen-row.play-bar[data-open='true'])) #app::after {
     display: block;
     transition: opacity var(--motion-room) var(--ease-standard);
   }
-  body[data-view='reader']:not(.zen):has(#layers-mark[data-docked]):not(:has(.listen-row.play-bar[data-open='true'])):not(:has(.reader-actions:not([hidden]))) #app::after { opacity: 0; }
   /* round 2 (the critic's shape 1): the dock is the Line's own surface, so the foot reads as one deeper bar in every world —
      the bar's colour, the Line's band laid once across both (one image the height of the two, the dock showing its top and
      the tab bar its foot), the Line's hairline and shade moved up to the dock's top edge, none between them. 層 stands at
      the bar's right end over the report glyph, a quiet ring in the bar's own ink. */
-  body.has-primary-tabs[data-view='reader']:not(.zen):has(#layers-mark):not(:has(.listen-row.play-bar[data-open='true'])) #app::after {
+  body.has-primary-tabs[data-view='reader']:not(.zen):has(#saved-row):not(:has(.listen-row.play-bar[data-open='true'])) #app::after {
     height: 52px;
     border-top: 0;
     background-color: var(--color-bar);
@@ -2858,20 +2850,14 @@ html[data-register='attempt'] .mock-nav .chip { min-height: 48px; padding: 0 var
     background-repeat: no-repeat;
     box-shadow: inset 0 var(--stroke-hairline) 0 var(--color-bar-line), 0 -0.5px 0 color-mix(in srgb, var(--color-ink) 4%, transparent);
   }
-  body.has-primary-tabs[data-view='reader']:not(.zen):has(#layers-mark):not(:has(.listen-row.play-bar[data-open='true'])) #primary-tabs {
+  body.has-primary-tabs[data-view='reader']:not(.zen):has(#saved-row):not(:has(.listen-row.play-bar[data-open='true'])) #primary-tabs {
     background-origin: border-box;
   }
-  body.has-primary-tabs[data-view='reader']:not(.zen):has(#layers-mark:not([data-docked])):not(:has(.listen-row.play-bar[data-open='true'])) #primary-tabs {
+  body.has-primary-tabs[data-view='reader']:not(.zen):has(#saved-row):not(:has(.listen-row.play-bar[data-open='true'])) #primary-tabs {
     border-top-color: transparent;
     box-shadow: none;
     background-size: 100% calc(52px + 100%);
     background-position: bottom;
-  }
-  body.has-primary-tabs[data-view='reader'] .layers-mark:not([data-docked]) {
-    right: calc(4px + env(safe-area-inset-right, 0px));
-    background: var(--color-bar);
-    color: var(--color-bar-quiet);
-    box-shadow: inset 0 0 0 1px var(--color-bar-quiet);
   }
 }
 /* Hfix-1A · open, the mark stands in its block's own corner (corridor.js dockLayersMark): the block's lines flow round it,
@@ -2887,19 +2873,19 @@ html[data-register='attempt'] .mock-nav .chip { min-height: 48px; padding: 0 var
 /* the layers: the paragraph stays as it is; one quiet block under it — the paragraph read in kana (読), its words' meanings
    (意) and its particles' roles (文), each line led by its glyph — folds on any tap */
 .reader-layers {
-  margin: 0.2em 0 0.9em;
+  margin: 4px 0 var(--space-4, 20px);
   padding: 2px 0 2px 12px;
-  border-left: 2px solid color-mix(in srgb, var(--color-accent) 46%, transparent);
-  font: 400 var(--type-chrome)/1.6 var(--font-ui);
-  color: var(--color-ink-2);
+  border-left: 1px solid var(--color-line, color-mix(in srgb, var(--color-ink) 28%, transparent));
+  font: 400 var(--type-caption)/1.65 var(--font-ui);
+  color: var(--color-muted);
   animation: reader-pop-in var(--motion-fast) var(--ease-enter);
 }
-.reader-layers p { margin: 0; }
-.reader-layers p + p { margin-top: 4px; }
-.reader-layers-label { display: inline-block; min-width: 1.6em; margin-inline-end: 4px; color: var(--color-muted); font: 400 var(--type-label)/1 var(--font-reading); }
-.reader-layers-kana { font: 400 var(--type-control)/1.7 var(--font-reading); letter-spacing: 0.04em; color: var(--color-ink-2); }
+.reader-layers p { margin: 0; padding-inline-start: 2em; text-indent: -2em; }
+.reader-layers p + p { margin-top: 6px; padding-top: 6px; border-top: 1px solid color-mix(in srgb, var(--color-ink) 8%, transparent); }
+.reader-layers-label { display: inline-block; width: 1.6em; margin-inline-end: 0.4em; text-indent: 0; color: var(--color-muted); font: 400 var(--type-label)/1.65 var(--font-reading); opacity: 0.85; }
+.reader-layers-kana { font: 400 var(--type-chrome)/1.7 var(--font-reading); letter-spacing: 0.04em; color: var(--color-ink-2); }
 .reader-layers-pair { margin-inline-end: 0.85em; }
-.reader-layers-ja { font-family: var(--font-reading); color: var(--color-ink); }
+.reader-layers-ja { font-family: var(--font-reading); color: var(--color-ink-2); }
 .reader-layers-roles { color: var(--color-muted); }
 
 .reader-toast {

@@ -11253,8 +11253,8 @@ function frameFoot(onPage, fixedEdge) {
 /** The 層 mark's top, when a box spanning [left, left + width] would stand over it; null otherwise (or when it is hidden). */
 function layersMarkTop(left, width) {
   const mark = document.getElementById('layers-mark');
-  // docked in its open block (Hfix-1A) it stands in the text's flow, not at the foot: no card's floor
-  if (mark?.dataset.docked) return null;
+  // the mark is a tool in the article's head (and, open, in its block's flow): it is never a card's floor
+  if (mark?.closest('.reader-head, #reader-layers') || mark?.dataset.docked) return null;
   const box = mark?.getBoundingClientRect();
   if (!box?.height || box.right <= left || box.left >= left + width) return null;
   return box.top;
@@ -14003,6 +14003,8 @@ function renderReader(main) {
   // the learner opens it; none at all when this article has no recording
   const listenRow = buildListenRow(p);
   head.append(meta, dialsToggle);
+  // the layers door is the third tool of the row (listen · text settings · layers), the same size as the other two
+  head.append(readerLayersMark());
   // folded (or absent), the door's place is the head: its glyph at the instrument line's right end (placeListenRow)
   if (listenRow.dataset.open === 'false') head.prepend(listenRow);
   card.append(head);
@@ -14082,7 +14084,6 @@ function renderReader(main) {
   // a narrated article's listen door, open: one tap to hear the article, one tap to stop (folded, it is in the head);
   // above it, G5's 層 mark (the only way into the layers)
   if (listenRow.dataset.open !== 'false') main.append(listenRow);
-  main.append(readerLayersMark());
   // the sentence's actions live in the word popup and the word menu: no bar floats over the text (#18)
 
   const reader = el('div', 'reader');
@@ -14289,7 +14290,17 @@ function renderReader(main) {
     returnScroll();
   });
   fin.append(finBtn);
-  fin.append(speakChip(p));
+  // the close is calm: the done mark above, then two quiet rows (talk it over, back to the shelf)
+  const closing = el('div', 'read-close');
+  const talk = speakChip(p);
+  if (talk.nodeType === 1) closing.append(talk);
+  const shelfRow = el('button', 'read-shelf-row');
+  shelfRow.type = 'button';
+  shelfRow.id = 'read-shelf-row';
+  shelfRow.append(el('span', 'read-shelf-row-text', tx('棚にもどる', 'Back to the shelf')), el('span', 'read-row-chevron', '›'));
+  shelfRow.addEventListener('click', () => back());
+  closing.append(shelfRow);
+  fin.append(closing);
   footer.append(fin);
 
   const about = el('section', 'article-about');
@@ -14360,7 +14371,11 @@ function renderReader(main) {
   });
   about.append(details);
   if (S.detailsOpen?.has(p.id)) about.append(renderSignals(p.grading, { compact: true }));
-  footer.append(about);
+  // source, licence and the level's measure stand behind one fold at the foot, closed unless the learner opened the measure
+  const sources = el('details', 'article-sources');
+  sources.open = !!S.detailsOpen?.has(p.id);
+  sources.append(el('summary', null, tx('出典と利用条件', 'Sources and licence')), about);
+  footer.append(sources);
   main.append(footer);
   if (S.scaleVisit?.returnRequest) settleScaleReturn(reader);
 }

@@ -624,7 +624,7 @@ html body:not(#\#):not(#\#) .primary-tabs[data-saved-row] > .line-car { top: cal
    · a window wide enough to have room beside the five stations (1400 px and more): the row stands in the bar's own left
      margin, level with the stations. */
 @media (max-width: 520px) {
-  html body.has-primary-tabs[data-view='reader']:not(.zen):not(#\#):not(#\#):has(#layers-mark:not([data-docked])):not(:has(.listen-row.play-bar[data-open='true'])) .primary-tabs > #saved-row {
+  html body.has-primary-tabs[data-view='reader']:not(.zen):not(#\#):not(#\#):has(#saved-row):not(:has(.listen-row.play-bar[data-open='true'])) .primary-tabs > #saved-row {
     position: absolute;
     grid-column: auto;
     left: var(--tabs-pad, 8px);
@@ -637,7 +637,7 @@ html body:not(#\#):not(#\#) .primary-tabs[data-saved-row] > .line-car { top: cal
     background: transparent;
     box-shadow: none;
   }
-  html body.has-primary-tabs[data-view='reader']:not(.zen):not(#\#):not(#\#):has(#layers-mark:not([data-docked])):not(:has(.listen-row.play-bar[data-open='true'])) .primary-tabs[data-saved-row] > .line-car { top: calc(var(--line-y) - 6px); }
+  html body.has-primary-tabs[data-view='reader']:not(.zen):not(#\#):not(#\#):has(#saved-row):not(:has(.listen-row.play-bar[data-open='true'])) .primary-tabs[data-saved-row] > .line-car { top: calc(var(--line-y) - 6px); }
 }
 @media (min-width: 1400px) {
   html body:not(#\#):not(#\#) .primary-tabs > #saved-row {
