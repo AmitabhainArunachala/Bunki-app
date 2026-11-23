@@ -36,9 +36,15 @@
   pointer-events: none;
 }
 #bunki-prototype-root .pl-rail[data-pl-at='top'] { inset: var(--pl-top, 86px) var(--pl-right, 62px) auto auto; }
-/* on a bar: the bar's right end, a 44 px target inside the 45 px bar, and the bar keeps 48 px clear for it */
+/* on a bar: the bar's right end, a 44 px target inside the 45 px bar. On a narrow screen the bar keeps 48 px clear for
+   it with a spacer at the end of its row. The room is not taken from the bar's own box: the gate is placed from the
+   bar's centre and must stand at the screen's centre on every bar, as on the first screen (for a few hours on
+   2026-11-23 a 48 px border did this and pulled the gate 24 px to the left). On a wide screen the bar's side margins
+   already clear the button. */
 #bunki-prototype-root .pl-rail[data-pl-at='bar'] { inset: calc(env(safe-area-inset-top, 0px) + 0.5px) 4px auto auto; }
-html[data-pl-bar='top'] :is(#app > .chrome, #sheet > .sheet-bar) { border-right: 48px solid transparent; }
+@media (max-width: 1288px) {
+  html[data-pl-bar='top'] :is(#app > .chrome, #sheet > .sheet-bar)::before { content: ''; flex: 0 0 48px; order: 99; }
+}
 /* on the first screen, which has no bar: the top-left corner */
 #bunki-prototype-root .pl-rail[data-pl-at='corner'] { inset: calc(12px + env(safe-area-inset-top, 0px)) auto auto 12px; }
 /* on the card screen: in its bar, left of the report bug, the progress line padded so nothing overlaps */
