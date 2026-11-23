@@ -270,7 +270,7 @@ html:is([data-room='search'], [data-room='word-web']) .ww-leaving .ww-fam.ww-cho
 /* ---- the word-web room (thesaurus view) ---- */
 html[data-room='word-web'] .ww-room-title { margin-bottom: var(--space-2, 8px); }
 html[data-room='word-web'] .ww { margin-top: var(--space-3, 12px); }
-html[data-room='word-web'] .thes-eyebrow { margin-top: var(--space-8, 48px); }
+html[data-room='word-web'] #app > main > h2.thes-title { margin-top: var(--space-5); padding-top: var(--space-4); border-top: var(--stroke-hairline) solid var(--color-edge-strong); }
 html:is([data-room='search'], [data-room='word-web']) .ww-quiet :is(.ww-wire, .ww-node, .ww-c-glyph) { animation: none; }
 html[data-room='word-web'] .ww-eyebrow { display: none; }
 body:not(.ui-bi) .ww-n-word.ww-rel .ww-cap { font-style: normal; }
@@ -1167,3 +1167,42 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] 
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] .sem-word { font: 800 var(--type-lead)/1.3 var(--font-headword); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='forms'] { order: 32; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):has(> .example[data-own]) > .teacher-door :is(.voice-say, .play-mark) { display: none; }
+
+/* ==========================================================================
+   Long reference lists (grammar, idioms): a labelled section per level or kana row, rows in pages of twenty,
+   one quiet "Show more". The kanji finder's grid cells carry their character at 30 px and the level as one small mark.
+   ========================================================================== */
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms']) #app > main .entry-rows > h2.list-section {
+  display: flex; align-items: baseline; justify-content: space-between; margin: var(--space-4) 0 0; padding: 0 0 var(--space-1);
+  border-bottom: var(--stroke-hairline) solid var(--color-edge-strong);
+  font: 700 var(--type-caption)/1.3 var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-muted);
+}
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms']) #app > main .entry-rows > h2.list-section:first-child { margin-top: var(--space-2); }
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms']) #app > main .list-section-count { font-weight: 500; letter-spacing: 0; }
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms'], [data-room='word-web']) body #app > main .list-more {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; margin: var(--space-2) 0 0; padding: 0 var(--space-3);
+  border: 0; border-top: var(--stroke-hairline) solid var(--color-line); border-radius: 0; background: none; box-shadow: none;
+  font: 600 var(--type-control)/1 var(--font-ui); color: var(--color-ink-2);
+}
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms'], [data-room='word-web']) body #app > main .list-more:hover { background: color-mix(in srgb, var(--color-ink) 4%, transparent); }
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms']) #app > main .row-word { font-size: var(--type-section); letter-spacing: 0; }
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms'], [data-room='word-web']) #app > main .list-more::after { content: none; }
+
+html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) body .kdx-glyph {
+  position: relative; width: 56px; height: 64px; padding: 0 0 12px; font-size: calc(var(--type-section) * 1.25); font-weight: 600;
+}
+html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) body .kdx-glyph[data-level]::after {
+  content: attr(data-level); position: absolute; right: 0; left: 0; bottom: 6px; text-align: center; font: 500 10px/1 var(--font-ui); letter-spacing: 0; color: var(--color-muted); opacity: 0.85;
+}
+
+/* the grammar pattern's page, in its order: meaning, formation, examples, usage, related patterns */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='g-form'] { order: 11; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.formation { order: 12; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='g-use'] { order: 24; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.grammar-note { order: 25; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='g-rel'] { order: 30; }
+
+/* the word web room before any lookup: what a web is, and one quiet door to look up a word */
+html:is([data-room='search'], [data-room='word-web']) .ww.ww-empty { margin: var(--space-4) 0 var(--space-5); padding: var(--space-4) 0 0; border-top: var(--stroke-hairline) solid var(--color-edge-strong); }
+html:is([data-room='search'], [data-room='word-web']) .ww-empty .ww-empty-line { margin: var(--space-2) 0 var(--space-2); font: 400 var(--type-chrome)/1.6 var(--font-reading); color: var(--color-ink-2); }
+html:not(#\#):not(#\#) body .ww-empty .ww-empty-door { min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; font: 700 var(--type-control)/1 var(--font-ui); color: var(--color-ink); text-decoration: underline; text-decoration-thickness: 0.5px; text-underline-offset: 4px; cursor: pointer; }

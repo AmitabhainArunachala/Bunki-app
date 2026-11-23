@@ -21757,8 +21757,8 @@ function renderYoji(main) {
     .sort((a, b) => (a.r < b.r ? -1 : a.r > b.r ? 1 : 0));
   const sub = el('p', 'shelf-snippet intro');
   sub.textContent = tx(
-    `${all.length} 語。読みの順。どの語も項目へひらく。`,
-    `${all.length} idioms, in reading order — any row opens its full entry.`,
+    `四字熟語 ${all.length} 語を読みの順に。どの語も項目へひらく。`,
+    `${all.length} idioms in reading order. Open one for its meaning and its kanji.`,
   );
   main.append(sub);
   const filter = el('input', 'search-field');
@@ -21770,7 +21770,7 @@ function renderYoji(main) {
   let deb = null;
   filter.addEventListener('input', () => {
     S.yojiQ = filter.value;
-    S.yojiExpanded = false;
+    S.yojiShown = YOJI_PAGE;
     clearTimeout(deb);
     deb = setTimeout(() => {
       document.getElementById('yoji-body')?.replaceWith(renderYojiBody(all));
@@ -21779,19 +21779,29 @@ function renderYoji(main) {
   main.append(filter);
   main.append(renderYojiBody(all));
 }
+const YOJI_PAGE = 20;
+const YOJI_ROWS = [['あ', 'あいうえお'], ['か', 'かきくけこ'], ['さ', 'さしすせそ'], ['た', 'たちつてと'], ['な', 'なにぬねの'], ['は', 'はひふへほ'], ['ま', 'まみむめも'], ['や', 'やゆよ'], ['ら', 'らりるれろ'], ['わ', 'わゐゑをん']];
+function yojiRow(reading) {
+  const base = String(reading || '').charAt(0).normalize('NFD').replace(/[\u3099\u309a]/g, '').normalize('NFC');
+  const row = YOJI_ROWS.find(([, set]) => set.includes(base));
+  return row ? row[0] : '';
+}
 function renderYojiBody(all) {
   const body = el('div');
   body.id = 'yoji-body';
   const q = (S.yojiQ || '').trim();
   const hits = q ? all.filter((i) => i.w.includes(q) || i.r.includes(q)) : all;
-  const CAP = 80;
-  const shown = S.yojiExpanded ? hits.length : Math.min(CAP, hits.length);
-  if (q || hits.length !== all.length || hits.length > CAP) {
-    body.append(
-      el('p', 'card-kind', hits.length > shown ? tx(`${hits.length} 語 — 先頭 ${shown} 語`, `${hits.length} idioms — first ${shown} shown`) : tx(`${hits.length} 語`, `${hits.length} idioms`)),
-    );
-  }
+  const limit = Math.max(YOJI_PAGE, S.yojiShown || YOJI_PAGE);
+  const shown = Math.min(limit, hits.length);
+  if (q) body.append(el('p', 'card-kind', tx(`${hits.length} 語`, `${hits.length} idioms`)));
+  const rows = el('div', 'entry-rows');
+  let lastRow = null;
   const appendRow = (i) => {
+    const kana = yojiRow(i.r);
+    if (kana && kana !== lastRow) {
+      lastRow = kana;
+      rows.append(el('h2', 'eyebrow list-section', tx(`${kana}行`, `${kana} row`)));
+    }
     const row = el('button', 'entry-row compound');
     row.type = 'button';
     row.dataset.yoji = i.w;
@@ -21804,18 +21814,19 @@ function renderYojiBody(all) {
     if (i.g?.[0]) stack.append(el('span', 'row-gloss', i.g[0]));
     row.append(stack, el('span', 'row-go', '›'));
     row.addEventListener('click', () => go({ t: 'idiom', id: i.w }, { invoker: row }));
-    body.append(row);
+    rows.append(row);
   };
   hits.slice(0, shown).forEach(appendRow);
+  body.append(rows);
   if (shown < hits.length) {
-    const more = el('button', 'chip', tx(`全 ${hits.length} 語を表示`, `Show all ${hits.length} idioms`));
+    const left = hits.length - shown;
+    const more = el('button', 'more-row list-more', tx(`さらに ${Math.min(YOJI_PAGE, left)} 語を見る · 残り ${left}`, `Show more · ${left} left`));
     more.id = 'yoji-show-all'; more.type = 'button';
     more.addEventListener('click', () => {
-      S.yojiExpanded = true;
-      more.remove();
-      hits.slice(shown).forEach(appendRow);
-      body.querySelector('.card-kind').textContent = tx(`${hits.length} 語`, `${hits.length} idioms`);
-      document.getElementById(`yoji-${hits[shown].w}`)?.focus({ preventScroll: true });
+      S.yojiShown = limit + YOJI_PAGE;
+      const next = renderYojiBody(all);
+      body.replaceWith(next);
+      next.querySelectorAll('.entry-row')[shown]?.focus({ preventScroll: true });
     });
     body.append(more);
   }
@@ -21963,6 +21974,8 @@ function renderKdxGrid(host, chars, CAP = 200, key = '', { empty = true, mark = 
       const b = el('button', 'kdx-glyph', c);
       b.type = 'button';
       b.dataset.kdxHit = c;
+      const kk = D.kanken[c]?.kk;
+      if (kk) b.dataset.level = String(kk);
       b.setAttribute('aria-label', kdxGlyphName(c, readingOf?.(c) || ''));
       mark?.(b, c);
       b.addEventListener('click', () => go({ t: 'kanji', id: c }));
@@ -23207,10 +23220,24 @@ function wwWatchPassages(section, tries) {
 }
 
 /** The whole web: the walk, the plate, the detail plate. Null until data lands. */
-function renderWordWeb({ quiet = false } = {}) {
+function renderWordWeb({ quiet = false, room = false } = {}) {
   if (!wwReady()) return null;
   if (wwTrail().length && !wwValid(wwTrail().at(-1))) wordWeb.trail = [];
   const centre = wwDefault();
+  // the web room shows the learner's own last-looked-up (or saved) word, never an example word chosen for everyone
+  if (room && (!centre || !wwValid(centre) || centre.why === 'day')) {
+    const empty = el('section', 'ww ww-empty');
+    empty.dataset.wwEmpty = '';
+    empty.append(
+      el('p', 'ww-empty-line', tx('語を引くと、その語と、同じ漢字や近い意味でつながる語が、ここに網になって広がる。', 'Look up a word and it opens here as a web: the words that share its kanji or sit close to its meaning.')),
+    );
+    const door = biLabel('button', 'ww-empty-door', '語を引く', 'Look up a word');
+    door.type = 'button';
+    door.id = 'ww-empty-lookup';
+    door.addEventListener('click', () => openSearchPage());
+    empty.append(door);
+    return empty;
+  }
   if (!centre || !wwValid(centre)) return null;
   if (!wwTrail().length) wwPush(centre);
   const mine = wwMine();
@@ -24026,14 +24053,13 @@ function renderSearchResults(main, query) {
 }
 
 /* -------------------------------------------------------------- grammar */
+const GRAMMAR_PAGE = 20;
 function renderGrammar(main) {
   main.append(withEn(el('p', 'eyebrow', '文法辞典'), 'grammar dictionary', 'en-inline'));
   main.append(el('h1', 'view-title', tx(...ROOM_NAMES.rooms.grammar)));
+  const all = GRAMMARS();
   const sub = el('p', 'shelf-snippet intro');
-  sub.textContent = tx(
-    `${GRAMMARS().length} 項目。全項目版はこれから育てる。`,
-    `${GRAMMARS().length} entries, original content. The full dictionary-grade index grows from here.`,
-  );
+  sub.textContent = tx(`N5からN1まで ${all.length} 項目。`, `${all.length} patterns from N5 to N1, each with examples.`);
   main.append(sub);
 
   const levels = ['all', 'N5', 'N4', 'N3', 'N2', 'N1'];
@@ -24048,31 +24074,54 @@ function renderGrammar(main) {
     chip.append(el('span', 'big', lv === 'all' ? tx('すべて', 'all') : lv));
     chip.addEventListener('click', () => {
       S.grammarLevel = lv;
+      S.grammarShown = GRAMMAR_PAGE;
       render();
     });
     chips.append(chip);
   }
   main.append(chips);
 
+  const rank = (g) => levels.indexOf(g.lv);
+  const shown = all
+    .filter((g) => (S.grammarLevel || 'all') === 'all' || g.lv === S.grammarLevel)
+    .map((g, i) => [g, i])
+    .sort((a, b) => (rank(a[0]) - rank(b[0])) || a[1] - b[1])
+    .map((x) => x[0]);
+  const limit = Math.max(GRAMMAR_PAGE, S.grammarShown || GRAMMAR_PAGE);
   const rows = el('div', 'entry-rows');
-  const shown = GRAMMARS().filter(
-    (g) => (S.grammarLevel || 'all') === 'all' || g.lv === S.grammarLevel,
-  );
-  for (const g of shown) {
+  let lastLevel = null;
+  const page = shown.slice(0, limit);
+  const countIn = (lv) => shown.filter((g) => g.lv === lv).length;
+  for (const g of page) {
+    if (g.lv !== lastLevel && (S.grammarLevel || 'all') === 'all') {
+      lastLevel = g.lv;
+      const head = el('h2', 'eyebrow list-section', g.lv);
+      head.append(el('span', 'list-section-count', String(countIn(g.lv))));
+      rows.append(head);
+    }
     const row = el('button', 'entry-row compound');
     row.type = 'button';
     row.dataset.grammar = g.id;
     const main2 = el('span', 'row-stack');
-    const top = el('span', 'row-word');
-    top.append(document.createTextNode(g.p));
-    top.append(el('span', 'row-level', g.lv));
-    main2.append(top);
+    main2.append(el('span', 'row-word', g.p));
     main2.append(el('span', 'row-gloss', bi() ? g.mEn : g.mJa || g.mEn));
     row.append(main2, el('span', 'row-go', '›'));
     row.addEventListener('click', () => go({ t: 'grammar', id: g.id }));
     rows.append(row);
   }
   main.append(rows);
+  if (page.length < shown.length) {
+    const more = el('button', 'more-row list-more', tx(`さらに ${Math.min(GRAMMAR_PAGE, shown.length - page.length)} 件を見る · 残り ${shown.length - page.length}`, `Show more · ${shown.length - page.length} left`));
+    more.type = 'button';
+    more.id = 'grammar-show-more';
+    more.addEventListener('click', () => {
+      const keep = page.length;
+      S.grammarShown = limit + GRAMMAR_PAGE;
+      render();
+      document.querySelectorAll('#app > main .entry-row')[keep]?.focus({ preventScroll: false });
+    });
+    main.append(more);
+  }
 }
 
 

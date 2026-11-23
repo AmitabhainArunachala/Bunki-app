@@ -1771,18 +1771,19 @@ function renderThesaurus(main) {
   // the word-web room: the plate first (window.openWordWeb lands here), the
   // paper thesaurus beneath it as the room's index of hand-written clusters
   main.append(el('h1', 'view-title ww-room-title', tx(...ROOM_NAMES.rooms.thesaurus)));
-  const web = renderWordWeb();
+  const web = renderWordWeb({ room: true });
   if (web) main.append(web);
-  main.append(withEn(el('p', 'eyebrow thes-eyebrow', '類語 · 使い分け'), 'synonyms — and how they differ', 'en-inline'));
-  main.append(el('h2', 'view-title thes-title', tx('類語辞典', 'Thesaurus')));
+  main.append(el('h2', 'eyebrow thes-title', tx('類語辞典', 'Thesaurus')));
   const clusters = thesClusters();
   const sub = el('p', 'shelf-snippet intro');
   sub.textContent = tx(
     `${clusters.length} 語群。どの語もそのまま項目へひらく。`,
-    `${clusters.length} clusters, every note hand-written. Any word opens its full entry.`,
+    `${clusters.length} groups of near words and how they differ. Any word opens its full entry.`,
   );
   main.append(sub);
-  for (const { w, near } of clusters) {
+  const PAGE = 12;
+  const limit = Math.max(PAGE, S.thesShown || PAGE);
+  for (const { w, near } of clusters.slice(0, limit)) {
     const block = el('div', 'thes-block');
     const rec = lookup(w);
     const head = el('button', 'thes-head');
@@ -1804,6 +1805,13 @@ function renderThesaurus(main) {
       block.append(row);
     }
     main.append(block);
+  }
+  if (clusters.length > limit) {
+    const more = el('button', 'more-row list-more', tx(`さらに ${Math.min(PAGE, clusters.length - limit)} 群を見る · 残り ${clusters.length - limit}`, `Show more · ${clusters.length - limit} left`));
+    more.type = 'button';
+    more.id = 'thes-show-more';
+    more.addEventListener('click', () => { S.thesShown = limit + PAGE; render(); });
+    main.append(more);
   }
 }
 

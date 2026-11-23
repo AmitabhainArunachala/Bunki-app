@@ -6,7 +6,7 @@
 (function (global) {
   'use strict';
 
-  const PAGE_SIZE = 100;
+  const PAGE_SIZE = 40;
   const number = (value) => Number(value).toLocaleString('en-US');
   const node = (tag, className, text) => {
     const element = document.createElement(tag);
@@ -160,7 +160,7 @@
       const details = node('details', 'reference-provenance');
       details.id = 'reference-provenance';
       details.open = state.provenanceOpen;
-      details.append(node('summary', null, tx('この一覧はどこから', 'Where these lists come from')));
+      details.append(node('summary', null, tx('出典', 'Sources')));
       details.addEventListener('toggle', () => {
         // A detached disclosure can emit a delayed toggle after a full render.
         if (details.isConnected) state.provenanceOpen = details.open;
@@ -248,8 +248,8 @@
       card.append(
         heading,
         count,
-        node('span', 'reference-level-study', tx(`My Study に登録 ${number(saved)}`, `${number(saved)} in My Study`)),
-        node('span', 'reference-level-arrow', '↗'),
+        ...(saved ? [node('span', 'reference-level-study', tx(`登録 ${number(saved)}`, `${number(saved)} saved`))] : []),
+        node('span', 'reference-level-arrow', '›'),
       );
       card.setAttribute('aria-label', `${collectionName(collection)}; ${number(collection.count)} ${collection.kind === 'kanji' ? tx('件', 'kanji') : tx('語', 'words')}; ${number(saved)} ${tx('My Study に登録', 'in My Study')}`);
       return card;
@@ -297,10 +297,6 @@
         }
       });
       jlpt.append(grid);
-      jlpt.append(node('p', 'reference-footnote', tx(
-        '辞書についている級の目安です。試験にはここにない語や漢字も出ます。',
-        'These groups follow the level labels in our dictionaries. The exam may include other words and kanji.',
-      )));
       root.append(jlpt);
 
       const kanken = node('section', 'reference-family');
@@ -318,10 +314,10 @@
         if (collection.family === 'kanken') grades.append(levelCard(collection, index, taken));
       });
       kanken.append(grades);
-      root.append(kanken, provenance(), node('p', 'reference-quiet-note', tx(
+      root.append(kanken, node('p', 'reference-quiet-note', tx(
         '閲覧だけで登録されることはありません。覚える項目は、各項目のページで選びます。',
         'A reference shelf, not an assignment. Choose what to memorize from an entry’s own page.',
-      )));
+      )), provenance());
     }
 
     function queryCollection(collection) {
@@ -528,7 +524,7 @@
         `${number(collection.count)} ${collection.kind === 'kanji' ? 'kanji' : 'words'} · ${number(saved)} in My Study`,
       )));
       head.append(honest('guide'));
-      root.append(head, collection.family === 'kanken' ? kankenExplainer() : jlptExplainer(), provenance());
+      root.append(head);
       const toolbar = node('div', 'reference-toolbar');
       const searchGroup = node('div', 'reference-search-group');
       const searchLabel = node('label', 'reference-field-label', tx('この区分の全件を検索', 'Search this entire collection'));
@@ -558,9 +554,9 @@
       searchGroup.append(searchLabel, searchLine);
       toolbar.append(searchGroup);
       root.append(toolbar, results(collection), node('p', 'reference-search-hint', tx(
-        '100 件ずつ表示。詳しい語釈は各項目へ。「覚える」は学習用データがある項目で使えます。',
-        '100 per page. Open one for its details; some also have a Memorize button.',
-      )));
+        `${PAGE_SIZE} 件ずつ表示。詳しい語釈は各項目へ。「覚える」は学習用データがある項目で使えます。`,
+        `${PAGE_SIZE} per page. Open one for its details; some also have a Memorize button.`,
+      )), collection.family === 'kanken' ? kankenExplainer() : jlptExplainer(), provenance());
     }
 
     return {

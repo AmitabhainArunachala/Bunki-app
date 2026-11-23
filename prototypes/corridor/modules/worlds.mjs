@@ -1571,6 +1571,7 @@ function renderParticleNode(sheet, node) {
   }
 }
 
+const secEyebrow = (node, sec) => { node.dataset.sec = sec; return node; };
 function renderGrammarNode(sheet, node) {
   const g = GRAMMARS().find((x) => x.id === node.id);
   if (!g) {
@@ -1581,9 +1582,9 @@ function renderGrammarNode(sheet, node) {
   sheet.append(el('p', 'sense-pos', g.lv));
   const meaning = bi() ? (g.mJa ? `${g.mEn} — ${g.mJa}` : g.mEn) : g.mJa || g.mEn;
   sheet.append(el('p', 'gloss grammar-meaning', meaning));
-  sheet.append(withEn(el('p', 'eyebrow', '接続'), 'formation', 'en-inline'));
+  sheet.append(secEyebrow(withEn(el('p', 'eyebrow', '接続'), 'formation', 'en-inline'), 'g-form'));
   sheet.append(el('p', 'formation', g.form));
-  sheet.append(withEn(el('p', 'eyebrow', '用例'), 'examples', 'en-inline'));
+  sheet.append(secEyebrow(withEn(el('p', 'eyebrow', '用例'), 'examples', 'en-inline'), 'examples'));
   for (const ex of g.ex) {
     const line = el('div', 'example');
     line.append(el('p', 'example-ja', ex.ja));
@@ -1591,8 +1592,27 @@ function renderGrammarNode(sheet, node) {
     sheet.append(line);
   }
   if (g.note) {
-    sheet.append(withEn(el('p', 'eyebrow', '使い分け'), 'usage', 'en-inline'));
+    sheet.append(secEyebrow(withEn(el('p', 'eyebrow', '使い分け'), 'usage', 'en-inline'), 'g-use'));
     sheet.append(el('p', 'sem-note grammar-note', g.note));
+  }
+  // related patterns: the neighbours at the same level, each a door to its own page
+  const all = GRAMMARS();
+  const here = all.findIndex((x) => x.id === g.id);
+  const near = all.filter((x, i) => x.lv === g.lv && i !== here).sort((a, b) => Math.abs(all.indexOf(a) - here) - Math.abs(all.indexOf(b) - here)).slice(0, 3);
+  if (near.length) {
+    sheet.append(secEyebrow(withEn(el('p', 'eyebrow', '関連'), 'related patterns', 'en-inline'), 'g-rel'));
+    const rows = el('div', 'entry-rows');
+    for (const r of near) {
+      const row = el('button', 'entry-row compound');
+      row.type = 'button';
+      row.dataset.grammar = r.id;
+      const stack = el('span', 'row-stack');
+      stack.append(el('span', 'row-word', r.p), el('span', 'row-gloss', bi() ? r.mEn : r.mJa || r.mEn));
+      row.append(stack, el('span', 'row-go', '›'));
+      row.addEventListener('click', () => go({ t: 'grammar', id: r.id }, { invoker: row }));
+      rows.append(row);
+    }
+    sheet.append(rows);
   }
 }
 
