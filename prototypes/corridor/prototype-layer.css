@@ -11,10 +11,6 @@
 #kanji-quest-door::after,                                   /* quests: the door on the 職業 word page */
 [id^='kanji-quest-lessons-'] .row-main::after,              /* quests: the row in Lessons */
 .kanji-quest-head::after,                                   /* quests: the top of the quest screens */
-#worldcraft-door::after,                                    /* Build a character: the door on 職 識 織 */
-#worldcraft-dialog h1.view-title::after,                    /* Build a character: the top of its screen */
-#passage-door::after,                                       /* Passage: the door on 職 識 織 */
-#passage-dialog .passage-bar .pool-tag::after,              /* Passage: beside "preview" at the top of its screen */
 #orbit-preview-door .nav-station-t::after,                  /* Orbit: beside its name, in the gate's menu */
 .orbit-preview-bar .orbit-preview-tag::after,               /* Orbit: beside "preview" at the top of its screen */
 .library-candidate-tag::after,                              /* candidate readings: each card, and the reader's head */
@@ -39,7 +35,7 @@
   vertical-align: middle;
 }
 /* a chip stacks its children; these doors hold one line, so the mark stands beside it */
-#kanji-quest-door, #worldcraft-door, #passage-door, #kanji-world-door { flex-direction: row; align-items: center; }
+#kanji-quest-door, #kanji-world-door { flex-direction: row; align-items: center; }
 /* on the orbit screen's dark bar the mark takes that bar's own tag colours */
 .orbit-preview-bar .orbit-preview-tag::after { border-color: #de5b43; color: #f1b3a5; }
 /* five places: the whole arrangement is the new thing, so its bar carries the mark */

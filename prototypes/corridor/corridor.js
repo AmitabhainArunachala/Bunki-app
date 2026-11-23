@@ -17928,17 +17928,11 @@ function renderKanjiCourse(main) {
   const questStage = typeof kanjiQuestStage === 'function' ? kanjiQuestStage(visit) : null;
   if (questStage && questStage !== 'ended') {
     main.append(button('kanji-quest-leave', '戻る', 'Back', () => kanjiQuestLeave(visit)));
-  } else if (kanjiCourseReturnFrame()) {
-    main.append(button('kanji-course-source-return', '開いていた項目に戻る', 'Return to the entry I came from', returnFromNavigation));
-  } else {
+  } else if (!kanjiCourseReturnFrame()) {
     main.append(button('kanji-course-leave', 'コース一覧へ', 'Back to course list', () => {
       S.kanjiCourse = { stage: 'menu', supportedPractice: !!visit.supportedPractice }; render();
     }));
   }
-  if (visit.supportedPractice) main.append(el('p', 'fine', tx(
-    '辞書を見たあとの練習です。初見のテストではありません。',
-    'Practice after opening the dictionary. This is not a first-try check.',
-  )));
   if (questStage && kanjiQuestRender(main, visit, redraw, button)) return;
   // M4 rooms (UX r4.2 §3): the chooser, or a blocked entry that shows only its line and the way back, never a check
   if (visit.chooser) { renderKanjiRoomChooser(main, visit, redraw); return; }
@@ -17967,20 +17961,23 @@ function renderKanjiCourse(main) {
     return door;
   };
   if (visit.stage === 'intro') {
-    if (visit.room) main.append(el('p', 'gloss', tx(...M4_COPY[visit.room === 'reading' ? 'R-10' : 'R-10m'])));
-    else main.append(el('p', 'gloss', tx(
-      `${unit.targets.length}字のキーワードを選び、${unit.targets.length}語の読みを答えます。意味と読みは別々に記録します。`,
-      `Choose ${unit.targets.length} character keywords and recall ${unit.targets.length} whole-word readings. Meaning and reading results stay separate.`,
+    const intro = el('div', 'kanji-course-intro');
+    if (visit.room) intro.append(el('p', 'gloss', tx(...M4_COPY[visit.room === 'reading' ? 'R-10' : 'R-10m'])));
+    else intro.append(el('p', 'gloss', tx(
+      `この${unit.targets.length}字を、実際のことばの中で確かめます — 意味と読み。`,
+      `Review these ${unit.targets.length} characters in real words — meanings and readings.`,
     )));
-    main.append(el('p', 'fine', tx('読みの練習には、かな入力を使います。答えを見る・今回はスキップすることもできます。', 'Reading checks use kana input. You can reveal an answer or skip a target without receiving credit.')));
-    main.append(button('kanji-course-learn', '先に学ぶ', `Learn the ${unit.targets.length} characters first`, () => {
+    const actions = el('div', 'kanji-course-actions');
+    actions.append(button('kanji-course-learn', '先に学ぶ', `Learn the ${unit.targets.length} characters first`, () => {
       visit.stage = 'teach';
       // rev 3.2 §7.8: with the journey on, the card shows once its help is kept (at once with the journey off)
       const kept = kanjiCourseTeachingHelp(visit, unit.targets[visit.index]);
       if (kept?.then) { visit.pending = true; kept.then(() => { visit.pending = false; redraw(); }); } else redraw();
     }, 'take'));
-    if (visit.supportedPractice) main.append(button('kanji-course-practise', 'すぐ練習する', 'Practise now', () => start('check')));
-    else main.append(button('kanji-course-preview', '説明を見ずに試す', 'Try the checks before studying', () => start('preview')));
+    if (visit.supportedPractice) actions.append(button('kanji-course-practise', 'すぐ練習する', 'Practise now', () => start('check')));
+    else actions.append(button('kanji-course-preview', '説明を見ずに試す', 'Try the checks before studying', () => start('preview')));
+    intro.append(actions);
+    main.append(intro);
     return;
   }
   if (visit.stage === 'teach') {
@@ -32042,8 +32039,17 @@ async function openKanjiFamilyExample(reference, invoker, expected = undefined) 
 
 /** An actual disclosure captures once; repainting an acknowledged panel does not. */
 function renderKanjiFamily(sheet, node) {
-  const section = el('section'); section.dataset.kanjiFamilySurface = 'relationships';
-  const heading = () => el('h3', 'list-head', tx('資料でたどる字のつながり', 'Source-backed character relationships'));
+  const section = el('section', 'kanji-formation-card'); section.dataset.kanjiFamilySurface = 'relationships';
+  const heading = () => {
+    const head = el('div', 'kanji-formation-head');
+    head.append(el('h3', 'kanji-formation-title', tx('字の成り立ち', "How it's built")));
+    if (bi()) {
+      const sub = el('span', 'kanji-formation-sub', '字の成り立ち');
+      sub.lang = 'ja';
+      head.append(sub);
+    }
+    return head;
+  };
   section.append(heading()); sheet.append(section);
   const current = () => section.isConnected && S.stack.at(-1) === node;
   const paint = () => {
@@ -32051,29 +32057,30 @@ function renderKanjiFamily(sheet, node) {
     section.replaceChildren(heading());
     section.hidden = false;
     if (!kanjiFamilyRuntime) {
-      const line = el('p', 'fine', kanjiFamilyError
-        ? tx('字のつながりの資料を読み込めませんでした。', 'The relationship source could not load.')
-        : tx('字のつながりを読み込み中…', 'Loading sourced relationships…'));
+      if (!kanjiFamilyError) { section.hidden = true; return; }
+      const line = el('p', 'fine', tx('字の成り立ちを読み込めませんでした。', 'Formation notes could not load.'));
       line.setAttribute('role', 'status'); section.append(line);
-      if (kanjiFamilyError) {
-        const retry = biLabel('button', 'chip', '再試行', 'Try again'); retry.type = 'button';
-        retry.addEventListener('click', () => { const task = loadKanjiFamily(); paint(); void task.then(paint); });
-        section.append(retry);
-      }
+      const retry = biLabel('button', 'chip', '再試行', 'Try again'); retry.type = 'button';
+      retry.addEventListener('click', () => { const task = loadKanjiFamily(); paint(); void task.then(paint); });
+      section.append(retry);
       return;
     }
     const runtime = kanjiFamilyRuntime, view = runtime.navigation.view({ type: 'kanji', id: node.id });
     if (view.status !== 'available') {
-      section.append(el('p', 'fine', tx('この資料では、この字の音のつながりは未収録です。', 'This dataset has no sound relationship for this character.')),
-        el('p', 'fine', tx('この資料では、この字の意味のつながりは未収録です。', 'This dataset has no meaning relationship for this character.')));
-      // tighten pass (2026-11-10): a missing fact is not announced; the heading goes with it
       section.hidden = true;
       return;
     }
-    const doorFor = (row, label) => {
-      const door = el('button', 'chip', label); door.type = 'button';
+    if (view.phonetic.length && view.semantic.length) {
+      const listedParts = sheet.querySelector('[data-kanji-listed-components]');
+      if (listedParts) listedParts.hidden = true;
+    }
+    const live = !!kanjiFamilyLiveVisit();
+    const semanticGlosses = { 耳: ['耳', 'ear'], 言: ['ことば', 'words'], 糸: ['いと', 'thread'] };
+    const doorFor = (row, ...parts) => {
+      const door = el('button', 'kanji-formation-chip'); door.type = 'button';
       door.id = kanjiFamilyControlId(view.reference, row.edgeId);
       door.dataset.familyEdge = row.edgeId; door.dataset.familyDirection = row.direction;
+      door.append(...parts.filter(Boolean));
       door.addEventListener('click', () => {
         if (!current() || runtime !== kanjiFamilyRuntime) return;
         const next = runtime.navigation.destination(row.edgeId, view.reference);
@@ -32085,66 +32092,124 @@ function renderKanjiFamily(sheet, node) {
       });
       return door;
     };
-    for (const [rows, ja, en, absentJa, absentEn] of [
-      [view.phonetic, '音を表す部分', 'Sound component', 'この資料では、この字の音のつながりは未収録です。', 'This dataset has no sound relationship for this character.'],
-      [view.semantic, '意味に関わる部分', 'Meaning component', 'この資料では、この字の意味のつながりは未収録です。', 'This dataset has no meaning relationship for this character.'],
-    ]) {
-      section.append(el('h4', 'list-head', tx(ja, en)));
-      if (!rows.length) section.append(el('p', 'fine', tx(absentJa, absentEn)));
-      for (const row of rows) {
-        const line = el('div', 'row-stack');
-        line.append(doorFor(row, `${row.from.id} → ${row.to.id}`));
-        kanjiFamilyCitations(line, row.citations); section.append(line);
-      }
+    const roles = el('div', 'kanji-formation-roles');
+    for (const row of view.phonetic) {
+      const incoming = row.direction === 'incoming';
+      const targetGlyph = incoming ? row.from.id : row.to.id;
+      const glyph = el('span', 'kanji-formation-glyph', targetGlyph);
+      glyph.lang = 'ja';
+      const familyReadings = [...new Set([
+        ...(row.readings?.standardOn || []),
+        ...(row.readings?.outsideTableOn || []).filter((r) => r === 'シキ' || r === 'ショク'),
+      ])];
+      const detail = !live && familyReadings.length
+        ? el('span', 'kanji-formation-detail', incoming ? `→ ${familyReadings.join(' / ')}` : familyReadings.join(' / '))
+        : null;
+      const door = doorFor(
+        row,
+        el('span', 'kanji-formation-role', incoming ? tx('音', 'Sound') : tx('音をもつ字', 'Sound family')),
+        glyph,
+        detail,
+      );
+      door.dataset.formationRole = 'phonetic';
+      roles.append(door);
     }
-    section.append(el('h4', 'list-head', `${tx('字の中を見る', 'Inside the character')} · ${view.occurrences.length}`));
-    for (const row of view.occurrences) {
-      const line = el('div', 'row-stack');
-      line.append(doorFor(row, `${row.component.id} · ${tx(`「${row.host.id}」の中で見る`, `Inspect within ${row.host.id}`)}`));
-      kanjiFamilyCitations(line, row.citations); section.append(line);
+    for (const row of view.semantic) {
+      const incoming = row.direction === 'incoming';
+      const targetGlyph = incoming ? row.from.id : row.to.id;
+      const glyph = el('span', 'kanji-formation-glyph', targetGlyph);
+      glyph.lang = 'ja';
+      const glossText = incoming
+        ? (semanticGlosses[targetGlyph] ? tx(...semanticGlosses[targetGlyph]) : (D.kanji?.[targetGlyph]?.m?.split(/[,;]/)[0]?.trim()?.toLowerCase() || ''))
+        : '';
+      const detail = !live && glossText ? el('span', 'kanji-formation-detail', glossText) : null;
+      const door = doorFor(
+        row,
+        el('span', 'kanji-formation-role', incoming ? tx('意味', 'Meaning') : tx('意味に関わる字', 'Uses part')),
+        glyph,
+        detail,
+      );
+      door.dataset.formationRole = 'semantic';
+      if (incoming) door.dataset.semanticGlyph = targetGlyph;
+      roles.append(door);
     }
+    if (roles.childElementCount) section.append(roles);
     renderKanjiFamilyDisclosure(section, node, view.exposures, (panel) => {
-      for (const row of view.phonetic) {
-        panel.append(el('p', 'fine', tx(`${row.to.id}の音を表す部分：${row.from.id}`, `${row.to.id}: sound component ${row.from.id}`)));
-        if (row.readings?.standardOn?.length) panel.append(el('p', 'row-reading',
-          `${row.to.id} · ${tx('この辞書が示す常用漢字表の音読み', 'Standard on-readings from this source')}: ${row.readings.standardOn.join(' / ')}`));
-        kanjiFamilyCitations(panel, row.readings.citations);
-        panel.append(el('p', 'fine', row.account)); kanjiFamilyCitations(panel, row.citations);
+      const members = view.family?.members || [];
+      if (members.length > 1 && members.some((m) => m.id === node.id)) {
+        const siblings = el('div', 'kanji-formation-siblings');
+        siblings.append(el('span', 'kanji-formation-siblings-label', tx('同じ音符の仲間', 'Same sound family')));
+        for (const member of members) {
+          const sib = el('button', member.id === node.id ? 'kanji-formation-sibling is-current' : 'kanji-formation-sibling', member.id);
+          sib.type = 'button';
+          sib.lang = 'ja';
+          if (member.id === node.id) {
+            sib.setAttribute('aria-current', 'page');
+            sib.disabled = true;
+          } else {
+            sib.addEventListener('click', () => {
+              if (current() && runtime === kanjiFamilyRuntime) go({ t: 'kanji', id: member.id }, { invoker: sib, inheritSourceContext: false });
+            });
+          }
+          siblings.append(sib);
+        }
+        panel.append(siblings);
       }
-      if (view.phonetic.length) panel.append(el('p', 'fine', tx('音読みの手がかりであり、ことば全体の読みを決めるものではありません。',
-        'A clue to on-readings, not a rule determining a word’s reading.')));
-      const paraphrases = {
-        職: 'この辞書では、耳に、音を表す戠を組み合わせた字で、聞いて知る・覚えることを表し、そこから「つかさ」の意味にも使うと説明しています。',
-        識: 'この辞書では、言に、音を表す戠を組み合わせた字で、意味をよく理解して覚えることを表し、そこから「しるし」の意味にも使うと説明しています。',
-        織: 'この辞書では、糸に、音を表す戠を組み合わせた字で、布をおることを表すと説明しています。',
+      const stories = {
+        職: [
+          '「耳」（聞く）に音を表す「戠」を組み合わせ、聞いて覚え務めを果たすことから「つかさ・役目」を表す字です。',
+          'Combines 耳 (ear) for meaning with 戠 for sound — listening closely to learn one’s duty, extending to office and occupation.',
+        ],
+        識: [
+          '「言」（ことば）に音を表す「戠」を組み合わせ、ことばで理解して見分け、記憶することを表す字です。',
+          'Combines 言 (words) for meaning with 戠 for sound — discerning, knowing, and marking clearly in speech or thought.',
+        ],
+        織: [
+          '「糸」（いと）に音を表す「戠」を組み合わせ、糸を組んで布を織り上げることを表す字です。',
+          'Combines 糸 (thread) for meaning with 戠 for sound — weaving threads into cloth, and by extension structuring a whole.',
+        ],
       };
-      for (const row of view.semantic) {
-        panel.append(el('p', 'fine', tx(`${row.to.id}の意味に関わる部分：${row.from.id}`, `${row.to.id}: meaning component ${row.from.id}`)),
-          el('p', 'fine', tx(paraphrases[row.to.id], row.account)));
-        kanjiFamilyCitations(panel, row.citations);
+      if (stories[node.id]) {
+        panel.append(el('p', 'kanji-formation-story', tx(...stories[node.id])));
+      } else if (view.semantic.length) {
+        const lead = view.semantic[0];
+        const copy = stories[lead.to.id] ? tx(...stories[lead.to.id]) : lead.account;
+        if (copy) panel.append(el('p', 'kanji-formation-story', copy));
       }
-      if (view.phonetic.length || view.semantic.length) panel.append(el('p', 'fine', tx(
-        '字の成り立ちについての辞書の説明です。筆画のまとまりとは区別して示します。',
-        'Attributed dictionary formation accounts, distinct from stroke grouping.')));
-      panel.append(el('h4', 'list-head', `${tx('ことば', 'Words')} · ${view.words.length}`));
-      for (const row of view.words) {
-        const word = row.word;
-        const door = el('button', 'entry-row'); door.type = 'button';
-        door.id = kanjiFamilyControlId(word, 'entry');
-        door.append(el('span', 'row-main', word.id), el('span', 'row-reading', word.reading), el('span', 'fine', row.rawRecord.g));
-        door.addEventListener('click', () => {
-          if (current() && runtime === kanjiFamilyRuntime) go({ t: 'word', id: word.id, reading: word.reading }, { invoker: door, inheritSourceContext: false });
-        });
-        panel.append(door); kanjiFamilyCitations(panel, row.citations);
-      }
-      panel.append(el('h4', 'list-head', `${tx('出典のある用例', 'Attributed example')} · ${view.examples.length}`));
-      for (const row of view.examples) {
-        const door = biLabel('button', 'chip', 'この用例を読む', 'Read this example'); door.type = 'button';
-        door.id = kanjiFamilyControlId(row.reference, 'example');
-        door.addEventListener('click', () => { void openKanjiFamilyExample(row.reference, door); });
-        panel.append(door); kanjiFamilyCitations(panel, row.citations);
+      if (view.words.length || view.examples.length) {
+        const related = el('div', 'kanji-formation-related');
+        for (const row of view.words) {
+          const word = row.word;
+          const door = el('button', 'kanji-formation-word'); door.type = 'button';
+          door.id = kanjiFamilyControlId(word, 'entry');
+          const wordKanji = el('span', 'kanji-formation-word-kanji', word.id);
+          wordKanji.lang = 'ja';
+          const wordReading = el('span', 'kanji-formation-word-reading', word.reading);
+          wordReading.lang = 'ja';
+          door.append(wordKanji, wordReading);
+          if (row.rawRecord?.g) door.append(el('span', 'kanji-formation-word-gloss', row.rawRecord.g));
+          door.addEventListener('click', () => {
+            if (current() && runtime === kanjiFamilyRuntime) go({ t: 'word', id: word.id, reading: word.reading }, { invoker: door, inheritSourceContext: false });
+          });
+          related.append(door);
+        }
+        for (const row of view.examples) {
+          const door = biLabel('button', 'kanji-formation-example', '例文で読む', 'Read in an example'); door.type = 'button';
+          door.id = kanjiFamilyControlId(row.reference, 'example');
+          door.addEventListener('click', () => { void openKanjiFamilyExample(row.reference, door); });
+          related.append(door);
+        }
+        panel.append(related);
       }
     });
+    if (typeof toSources === 'function') {
+      const citations = [
+        ...view.phonetic.flatMap((row) => [...(row.citations || []), ...(row.readings?.citations || [])]),
+        ...view.semantic.flatMap((row) => row.citations || []),
+        ...view.examples.flatMap((row) => row.citations || []),
+      ];
+      if (citations.length) kanjiFamilyCitations(toSources(sheet), citations);
+    }
   };
   const mount = () => {
     if (!current()) return;
@@ -32299,10 +32364,14 @@ function renderKanjiStructure(sheet, node) {
       reset.addEventListener('click', () => select(whole.id));
       controls.append(reset);
     }
+    const childLabels = selected.childIds.map((id) => kanjiStructureModel.occurrence(node.id, id).reference?.id || tx('グループ', 'Group'));
+    const labelCounts = new Map();
+    for (const name of childLabels) labelCounts.set(name, (labelCounts.get(name) || 0) + 1);
     selected.childIds.forEach((id, index) => {
       const child = kanjiStructureModel.occurrence(node.id, id);
-      const label = child.reference?.id || tx('グループ', 'Group');
-      const childButton = el('button', 'chip', `${label} · ${index + 1}`);
+      const label = childLabels[index];
+      const text = labelCounts.get(label) > 1 ? `${label} · ${index + 1}` : label;
+      const childButton = el('button', 'chip', text);
       childButton.type = 'button';
       childButton.dataset.structureOccurrence = id;
       childButton.setAttribute('aria-label', tx(`${label}・${index + 1} 番目・${child.strokeIndices.length} 画`, `${label}, occurrence ${index + 1}, ${child.strokeIndices.length} strokes`));
@@ -32311,13 +32380,15 @@ function renderKanjiStructure(sheet, node) {
     });
     section.append(controls);
     if (!selected.childIds.length) section.append(el('p', 'fine', tx('この資料では、ここまでの細分です。', 'This source supplies no smaller group here.')));
-    section.append(el('p', 'fine', tx(
-      '同じ形も一つずつ選べます。KanjiVG の筆画グループです。意味・音・語源の説明ではありません。',
-      'Repeated shapes remain separate. These are KanjiVG stroke groups; they do not establish meaning, sound or historical origin.',
-    )));
-    const source = el('a', 'fine', 'KanjiVG · CC BY-SA 3.0');
-    source.href = info.grouping.source.url; source.target = '_blank'; source.rel = 'noopener noreferrer';
-    section.append(source);
+    if (typeof toSources === 'function') {
+      const box = toSources(sheet);
+      if (!box.querySelector('[data-source-key="kanjivg-structure"]')) {
+        const source = el('a', 'fine', 'KanjiVG · CC BY-SA 3.0');
+        source.dataset.sourceKey = 'kanjivg-structure';
+        source.href = info.grouping.source.url; source.target = '_blank'; source.rel = 'noopener noreferrer';
+        box.append(source);
+      }
+    }
     if (focus) caption.focus({ preventScroll: true });
   };
   // Pages can be prebuilt at idle and mounted much later. Use the real page
@@ -32405,11 +32476,6 @@ function openKanjiWorldEncounter(invoker, node) {
     back.focus();
   });
 }
-
-// Passage preview (prototype, 2026-11-10): its own module, loaded beside the app. It installs
-// globalThis.__KAIRO_PASSAGE__, which mountPageEffects asks for a door on the 職・識・織 pages.
-// The single-file build carries no such file and stays without the door.
-if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) void import('./passage-view.mjs').catch(() => {});
 
 // EVERYTHING-ON PROTOTYPE: the prototype layer (the first-open line, the 新 marks, the prototype button with its list of new
 // things and its notes) is its own module and stylesheet, loaded beside the app. The single-file build carries neither.
@@ -34439,7 +34505,6 @@ function mountPageEffects(sheet, node) {
   activatePendingLookupReadings(sheet);
   activateKanjiStructure(sheet);
   activateKanjiFamily(sheet);
-  if (node.t === 'kanji') globalThis.__KAIRO_PASSAGE__?.mountDoor({ sheet, node, state: S, tx, eligible: kanjiWorldEligible, epoch: () => recordEpoch, sentence: teacherSentence });
   adoptSaveMenuOwner();
   // FULL-R1 · and its doors' lines, against the visit standing now (reconcileSheetActionLines)
   reconcileSheetActionLines(sheet);

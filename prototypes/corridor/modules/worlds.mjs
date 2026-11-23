@@ -1908,19 +1908,17 @@ function renderKanjiFamilyDisclosure(section, node, exposures, renderFacts) {
   if (!state) { state = { stamp: null, busy: false }; kanjiFamilyViews.set(node, state); }
   const live = kanjiFamilyLiveVisit();
   if (!live) state.stamp = kanjiFamilyStamp();
-  const panel = el('div', 'entry-rows');
+  const panel = el('div', 'kanji-formation-body');
   panel.id = kanjiFamilyControlId({ type: node.t, id: node.id }, 'facts');
   panel.hidden = !kanjiFamilyStampCurrent(state.stamp);
   kanjiFamilyExposures.set(section, { state, panel });
   if (!panel.hidden) renderFacts(panel);
   if (live) {
-    const reveal = biLabel('button', 'chip', '出典と説明', 'Source and account');
+    const reveal = biLabel('button', 'chip', '成り立ちを見る', 'Show formation notes');
     reveal.type = 'button'; reveal.id = kanjiFamilyControlId({ type: node.t, id: node.id }, 'disclose');
     reveal.setAttribute('aria-controls', panel.id); reveal.setAttribute('aria-expanded', String(!panel.hidden));
     state.control = reveal;
     reveal.disabled = !!state.busy;
-    const explanation = el('p', 'fine', tx('開くと、ここにある読みや意味を、このコースで使ったヘルプとして扱います。',
-      'Opening this counts the readings and meanings shown here as help for this course.'));
     reveal.addEventListener('click', async () => {
       if (state.busy) return;
       if (!panel.hidden) {
@@ -1939,40 +1937,43 @@ function renderKanjiFamilyDisclosure(section, node, exposures, renderFacts) {
         if (state.busy === ticket) { state.busy = false; if (state.control?.isConnected) state.control.disabled = false; }
       }
     });
-    section.append(reveal, explanation);
+    section.append(reveal);
   }
   section.append(panel);
 }
 
 function kanjiFamilyCitations(parent, citations) {
+  if (!parent || !Array.isArray(citations)) return;
   for (const citation of citations) {
-    const source = citation.source;
-    const label = `${source.title || source.id} · ${citation.locator}`;
-    const line = el(/^https:\/\//u.test(source.url || '') ? 'a' : 'p', 'fine', label);
-    if (line.tagName === 'A') { line.href = source.url; line.target = '_blank'; line.rel = 'noopener noreferrer'; }
-    parent.append(line);
+    const source = citation?.source;
+    if (!source) continue;
+    // Never render raw internal file keys, JSON pointer locators, or KanjiVG group IDs on learner screens.
+    if (source.kind === 'dictionary-entry') {
+      const key = `dict:${source.url || source.id}`;
+      if (parent.querySelector?.(`[data-source-key="${key}"]`)) continue;
+      const label = source.formationWork
+        ? `${source.title || source.id}（${source.formationWork}）`
+        : (source.title || source.id);
+      const line = el(/^https:\/\//u.test(source.url || '') ? 'a' : 'p', 'fine', label);
+      line.dataset.sourceKey = key;
+      if (line.tagName === 'A') { line.href = source.url; line.target = '_blank'; line.rel = 'noopener noreferrer'; }
+      parent.append(line);
+      continue;
+    }
+    if (source.attribution) {
+      const key = `attr:${source.url || source.attribution}`;
+      if (parent.querySelector?.(`[data-source-key="${key}"]`)) continue;
+      const label = [source.attribution, source.licence || source.license].filter(Boolean).join(' · ');
+      const line = el(/^https:\/\//u.test(source.url || '') ? 'a' : 'p', 'fine', label);
+      line.dataset.sourceKey = key;
+      if (line.tagName === 'A') { line.href = source.url; line.target = '_blank'; line.rel = 'noopener noreferrer'; }
+      parent.append(line);
+    }
   }
 }
 
 function activateKanjiStructure(sheet) {
   for (const section of sheet.querySelectorAll('[data-kanji-structure]')) kanjiStructureMounts.get(section)?.();
-}
-
-// Worldcraft preview (2026-11-10): the door's module loads on the press, so nothing of it is in the boot path.
-// It shows under the Rajōmon door's rule (an exploring page, never after a graded room) and writes no record.
-const WORLDCRAFT_FORMS = new Set(['職', '識', '織']);
-function openWorldcraftDoor(invoker, node) {
-  if (!kanjiWorldEligible()) return;
-  const origin = { view: S.view, node: S.stack.at(-1) };
-  const isCurrent = () => S.view === origin.view && S.stack.at(-1) === origin.node && invoker.isConnected;
-  import('../worldcraft-host.mjs')
-    .then(host => host.openWorldcraftPreview({ document, invoker, form: node.id, biLabel, tx, isCurrent }))
-    .catch(() => {
-      if (!isCurrent() || invoker.nextElementSibling?.id === 'worldcraft-unavailable') return;
-      const line = el('p', 'fine', tx('この試作を読み込めませんでした。', 'This preview could not load.'));
-      line.id = 'worldcraft-unavailable'; line.setAttribute('role', 'status');
-      invoker.after(line);
-    });
 }
 
 /** Subject once (tighten pass, 2026-11-10): in a list under the page's heading, the page's own kanji is drawn at list
@@ -1995,12 +1996,13 @@ function dimSelf(root, self) {
 }
 
 /** "Show all": the rest of a long list, revealed in place (compounds, idioms). */
-function showAllRow(total, shown, id, reveal) {
+function showAllRow(total, shown, id, reveal, kind = 'compounds') {
   const more = el('button', 'more-row');
   more.type = 'button';
   if (id) more.id = id;
-  const remain = total - shown;
-  more.textContent = tx(`のこり ${remain} 語をすべて見る`, `Show all ${total} — ${remain} more`);
+  more.textContent = kind === 'compounds'
+    ? tx(`全 ${total} 語をすべて見る`, `Show all ${total} compounds`)
+    : tx(`全 ${total} 件をすべて見る`, `Show all ${total}`);
   more.addEventListener('click', () => {
     reveal();
     more.remove();
@@ -2089,8 +2091,7 @@ function renderKanjiNode(sheet, node) {
   }
   hero.append(meta);
   sheet.append(hero);
-  // the page's doors stand together under the facts: look up by shape, the source sentence, Rajōmon, Build, the course,
-  // and (mounted later) the passage
+  // the page's doors stand together under the facts: look up by shape, the source sentence, Rajōmon, and the course
   const doors = el('div', 'kanji-doors');
   sheet.append(doors);
   if (window.BunkiSkipUI) {
@@ -2108,12 +2109,6 @@ function renderKanjiNode(sheet, node) {
     worldDoor.id = 'kanji-world-door'; worldDoor.type = 'button';
     worldDoor.addEventListener('click', () => openKanjiWorldEncounter(worldDoor, node));
     doors.append(worldDoor);
-  }
-  if (WORLDCRAFT_FORMS.has(node.id) && kanjiWorldEligible()) {
-    const craftDoor = el('button', 'chip worldcraft-door', tx(`「${node.id}」を部品から組み立てる`, `Build ${node.id} from its parts`));
-    craftDoor.id = 'worldcraft-door'; craftDoor.type = 'button';
-    craftDoor.addEventListener('click', () => openWorldcraftDoor(craftDoor, node));
-    doors.append(craftDoor);
   }
   renderKanjiCourseDoor(doors, node);
   // the builder's notes on where the meanings and readings come from stand in Sources, at the page's foot
@@ -2239,20 +2234,30 @@ function renderKanjiNode(sheet, node) {
 
   const parts = mainParts(k.c);
   if (parts.length) {
-    sheet.append(withEn(el('p', 'eyebrow', '部品一覧'), 'listed components', 'en-inline'));
-    const rows = el('div', 'entry-rows');
+    const listedParts = el('section', 'kanji-listed-components');
+    listedParts.dataset.kanjiListedComponents = '1';
+    listedParts.append(withEn(el('p', 'eyebrow', '部品'), 'components', 'en-inline'));
+    const rowWrap = el('div', 'kanji-components-row');
     for (const c of parts) {
-      const row = glyphRow(c, componentLabel(c), 'radical');
-      row.dataset.component = c;
-      rows.append(row);
+      const r = D.radicals[c];
+      const short = (bi() ? partGloss(null, c) : r?.name) || r?.name || (r?.kanjiCount ? tx(`${r.kanjiCount}字`, `${r.kanjiCount} kanji`) : '');
+      const chip = el('button', 'chip kanji-component-chip');
+      chip.type = 'button';
+      chip.dataset.component = c;
+      const glyph = el('span', 'kanji-chip-glyph', c);
+      glyph.lang = 'ja';
+      chip.append(glyph);
+      if (short) chip.append(el('span', 'kanji-chip-gloss', short));
+      chip.addEventListener('click', () => go({ t: 'radical', id: c, from: node.from }, { invoker: chip }));
+      rowWrap.append(chip);
     }
-    sheet.append(rows);
+    listedParts.append(rowWrap);
+    sheet.append(listedParts);
   }
 
   // COMMON COMPOUNDS — reading + first gloss per row, every row a door.
-  // No silent cap: an initial page, then "show all" reveals the whole list
-  // (Renzo shows "6 of 96" the same way). The count in the heading is the true
-  // total, so the depth of the dictionary is visible at a glance.
+  // Show the top 6 immediately with a quiet "Show all N compounds" toggle so
+  // the entry stays scannable while keeping full dictionary depth one tap away.
   // K07 · then the words reached through a written alternative (しいたけ／椎茸, あい／藍), shown by the spelling
   // that holds this kanji and opening that very entry; a Jōyō kanji no shipped word list names carries up to ten
   // JMdict words chosen at build time (the reference sidecar), each opening its own entry by sequence and reading.
@@ -2286,13 +2291,13 @@ function renderKanjiNode(sheet, node) {
       if (item.seq) row.dataset.jmdictSeq = item.seq;
       return dimSelf(row, k.c);
     };
-    const FIRST = 24;
+    const FIRST = 6;
     for (const item of (node.compoundsExpanded ? items : items.slice(0, FIRST))) rows.append(makeRow(item));
     sheet.append(rows);
     if (items.length > FIRST && !node.compoundsExpanded) sheet.append(showAllRow(items.length, FIRST, null, () => {
       node.compoundsExpanded = true;
       for (const item of items.slice(FIRST)) rows.append(makeRow(item));
-    }));
+    }, 'compounds'));
   } else {
     sheet.append(withEn(el('p', 'eyebrow', 'この字を含む語'), 'words that contain it', 'en-inline'));
     // K07 · a Jōyō kanji the build found in no shipped dictionary says so plainly
@@ -2318,7 +2323,7 @@ function renderKanjiNode(sheet, node) {
     if (idioms.length > FIRST_IDIOMS && !node.idiomsExpanded) sheet.append(showAllRow(idioms.length, FIRST_IDIOMS, 'kanji-idioms-more', () => {
       node.idiomsExpanded = true;
       chips.append(...dimSelf(chipsFor(idioms.slice(FIRST_IDIOMS).map(chipOf), openIdiom, null, 'idiom'), k.c).children);
-    }));
+    }, 'idioms'));
   }
 
 
