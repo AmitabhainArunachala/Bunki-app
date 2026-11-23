@@ -91,6 +91,8 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'sakai',
   // the lens: a character seen from close (the carved block, and the painted plates where they exist)
   'lens',
+  // unified 3-tier Living World (Day Woodblock / Night Lacquer 3D craft, Shin-Hanga scenes, zero-spoiler build + real FSRS)
+  'living-world',
   'reference-ui.css',
   'drift-layer.css',
   'drift-layer.js',

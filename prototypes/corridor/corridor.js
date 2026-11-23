@@ -32850,32 +32850,96 @@ function deckCardReading(cardId, field = 'reading') {
 /** Settings, 筆と声: the voice server's pairing and status block, or null before the layer has arrived. */
 function voiceSettingsBlock() { return voiceLayer ? voiceLayer.settingsBlock() : null; }
 
-/* The lens (lens/): a character or word that has a painted place opens into it. This table is the only list of them:
- * the painting's file name under lens/art/ (with its depth map beside it) and where a narrow screen first looks
- * along it, -1 left to 1 right. A painting is added here when it and its depth map exist. */
-const LENS_PLATES = { '組織': ['r5-towers', 0], '織': ['r5-unravel', 0.55], '職': ['r5-avenue', -0.85], '識': ['r5-avenue', -0.1] };
-/** The door into the painted place of `text`: one quiet button, or null when it has none (or in the single-file build,
- * which carries no paintings). */
+/* Unified 3-Tier Living Kanji World (living-world/):
+ * Opens on ANY Kanji or Kanji-bearing Word page via one quiet door ("Step inside" / "中に入る").
+ * Tier 2 flagship families (青 & 戠/組織) open into painted 2.5D Shin-Hanga scenes + Blender 5.1 3D reliefs;
+ * Tier 1 (all 2,136+ Joyo kanji & words) synthesizes live carved Day Woodblock / Night Lacquer 3D reliefs,
+ * recursive radical siblings, zero-spoiler build probes, and plain-print recall wired into Bunki's ONE FSRS-6 engine. */
+const FLAGSHIP_LIVING = new Set(['清水', '晴天', '感情', '精神', '静か', '清', '晴', '情', '精', '静', '組織', '職業', '知識', '意識', '織', '職', '識', '組']);
+
+function livingWorldHost() {
+  return {
+    getKanji(ch) { return D.kanji?.[ch] || null; },
+    getStrokes(ch) { return D.strokes?.[ch] || []; },
+    getWord(term) {
+      const rec = D.dict?.[term] || D.words?.[term] || null;
+      if (!rec) return null;
+      const mean = Array.isArray(rec.m) ? rec.m.slice(0, 2).join(', ') : (rec.m || '');
+      return { word: rec.head || term, reading: rec.r || '', meaning: mean };
+    },
+    findRadicalSiblings(radChar, excludeChar, limit = 5) {
+      const out = [];
+      const radVar = { 氵: '水', 忄: '心', 扌: '手', 亻: '人', 艹: '艸', 辶: '辵' }[radChar] || radChar;
+      for (const [ch, rec] of Object.entries(D.kanji || {})) {
+        if (ch === excludeChar) continue;
+        const hit = rec.rad === radChar || rec.rad === radVar || (Array.isArray(rec.parts) && rec.parts.includes(radChar));
+        if (hit && rec.m) out.push({ char: ch, meaning: String(rec.m).split(/[;,]/)[0].trim() });
+        if (out.length >= limit) break;
+      }
+      return out;
+    },
+    findExamples(term, limit = 2) {
+      try {
+        const rows = typeof findExamples === 'function' ? findExamples(term, limit) : [];
+        return (rows || []).map((r) => ({
+          ja: r.ja || r.jp || r.text || (Array.isArray(r[0]) ? r[0].map((t) => t[0]).join('') : ''),
+          en: r.en || r.english || r[1] || '',
+        })).filter((x) => x.ja);
+      } catch { return []; }
+    },
+    findReadingDistractors(correctReading, count = 3) {
+      const pool = [];
+      for (const rec of Object.values(D.dict || {})) {
+        if (rec?.r && rec.r !== correctReading && rec.r.length >= 2 && rec.r.length <= 6 && !pool.includes(rec.r)) {
+          pool.push(rec.r);
+          if (pool.length >= count + 6) break;
+        }
+      }
+      return pool.slice(0, count);
+    },
+    getSrsSummary(kind, id) {
+      const rec = S.srs?.[srsKey(kind, id)];
+      if (!rec) return '';
+      const days = Math.max(0, Math.round(rec.scheduled_days || 0));
+      const dueStr = rec.due ? new Date(rec.due).toLocaleDateString() : '';
+      return days > 0 ? `next review in ${days} day${days === 1 ? '' : 's'} (${dueStr})` : `in active learning steps (${rec.reps || 1} rep${(rec.reps || 1) === 1 ? '' : 's'})`;
+    },
+    async enrollItem(kind, id, label, reading) {
+      const node = kind === 'word' ? { t: 'word', id, reading: reading || D.dict?.[id]?.r || '' } : { t: 'kanji', id };
+      const res = await keepWord(node, label || id);
+      return res?.status === 'created' || res?.status === 'already-kept';
+    },
+    onScheduleChanged() {
+      if (S.stack.length) S.roomStale = true;
+      else if (S.view === 'tray' || S.view === 'learn') render();
+    },
+  };
+}
+
+/** The door into the Living World of `text`: shown on ANY kanji or kanji-bearing word in the served app. */
 function lensDoor(text) {
-  const plate = typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__ && owns(LENS_PLATES, text) ? LENS_PLATES[text] : null;
-  if (!plate) return null;
+  if (typeof window === 'undefined' || window.__CORRIDOR_BUNDLE__) return null;
+  const clean = String(text || '').trim();
+  if (!clean) return null;
+  const hasKanji = [...clean].some((c) => D.kanji?.[c] || D.strokes?.[c]);
+  if (!hasKanji && !FLAGSHIP_LIVING.has(clean)) return null;
   const door = el('button', 'lens-door', tx('中に入る', 'Step inside'));
   door.type = 'button';
-  door.dataset.lens = text;
-  door.dataset.lensArt = plate[0];
-  door.dataset.lensPan = String(plate[1]);
+  door.dataset.lens = clean;
+  door.dataset.livingWorld = clean;
   return door;
 }
-// the lens itself is loaded on the first press of a door
+// Load the unified Living World lazily on the first press of "Step inside"
 if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
   document.addEventListener('click', (event) => {
-    const door = event.target instanceof Element ? event.target.closest('button[data-lens-art]') : null;
+    const door = event.target instanceof Element ? event.target.closest('button[data-living-world]') : null;
     if (!door) return;
     event.preventDefault();
-    void import('./lens/lens.mjs').then((lens) => lens.openLens({
-      art: door.dataset.lensArt, pan: Number(door.dataset.lensPan) || 0, label: door.dataset.lens, opener: door,
-      backLabel: tx('戻る', 'Back'), hint: tx('左右に引くと、中を歩ける', 'Drag to walk through it'), hintLook: tx('動かすと、奥行きが見える', 'Move to see into it'),
-    })).catch((err) => console.warn('lens unavailable', err));
+    void import('./living-world/lw-modal.mjs').then((lw) => lw.openLivingWorld({
+      text: door.dataset.livingWorld,
+      opener: door,
+      host: livingWorldHost(),
+    })).catch((err) => console.warn('living-world unavailable', err));
   });
 }
 
