@@ -2,12 +2,12 @@
 import { D, DEPTH_NAMES, DRIFT_THEME_BY_WORLD, ISO_DAY, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_OOV, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, MONTHS_EN, NODE_KIND, PART_WRITTEN, ROOM_NAMES, S, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_WORD, allAssessmentEvidence, bi, commitStorePatch, depthIndexMemo, depthNodeCache, el, finiteNumber, go, installScaleBridge, isLeech, kanaReadingKey, metReadable, nonEmptyString, notYetReleased, openAssessmentQuestionReview, openPassage, openSentencePractice, owns, plainRecord, readFrameRows, readHelpReadable, recordWritable, render, savedAnswerFor, setJaWords, setOwnRecordValue, shelfDay, srsKey, todaySky, trayItemPending, tx, uiIcon, withEn, wordCardIdentity } from '../corridor.js';
 import { declineWrite, recordEpoch, sameItem } from '../corridor.js';
 import { dictionaryAnsweredForm, dictionaryEpoch, dictionaryRowsReadAs, lookup, partMeaning, readerTokenAt, readerTokenNode } from './dictionary.mjs';
-import { themeId } from './learner.mjs';
+import { meGoal, themeId } from './learner.mjs';
 import { articleReadChars, shelfDateLabel, shelfStories } from './library.mjs';
 import { learnerModel, learningItemNode, srsWhen } from './study-host.mjs';
 import { recordViewSurface } from './voice.mjs';
 import { keptItemNode } from './word-entry.mjs';
-import { GRAMMARS, wwMine, wwPartCap } from './worlds.mjs';
+import { GRAMMARS, storyLevel, wwMine, wwPartCap } from './worlds.mjs';
 
 function dayKey(d = new Date()) {
   const p = (n) => String(n).padStart(2, '0');
@@ -196,8 +196,12 @@ function todaySecondsPerCard() {
 function todayReadPick() {
   const curated = (D.passages || []).filter((p) => D.libraryDiscoverable?.(p) !== false && !String(p.file || '').startsWith('archive/'));
   const stories = shelfStories(curated);
-  const pool = stories.filter((p) => p.source !== 'isa-yasashii-glossary' && !owns(S.readDone || {}, p.id));
-  if (!pool.length) return null;
+  const unread = stories.filter((p) => p.source !== 'isa-yasashii-glossary' && !owns(S.readDone || {}, p.id));
+  if (!unread.length) return null;
+  // a learner who has said which test they are working toward (Me) is handed readings at that level, while any are left
+  const level = meGoal()?.level;
+  const atLevel = level ? unread.filter((p) => storyLevel(p).step === level) : [];
+  const pool = atLevel.length ? atLevel : unread;
   const dropDays = leadingDropDays(stories);
   const order = byLeadingDrops(dropDays);
   const dropDay = dropDays.find((day) => pool.some((p) => p.addedAt === day)) || '';
