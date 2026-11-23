@@ -2267,7 +2267,9 @@ function conjugations(word, pos) {
 function renderConjugation(sheet, word, pos) {
   const rows = conjugations(word, pos);
   if (!rows) return;
-  sheet.append(withEn(el('p', 'eyebrow', '活用'), 'conjugation', 'en-inline'));
+  const formsLabel = withEn(el('p', 'eyebrow', '活用'), 'conjugation', 'en-inline');
+  formsLabel.dataset.sec = 'forms';
+  sheet.append(formsLabel);
   const table = el('div', 'conj-table');
   for (const [ja, en, form] of rows) {
     const row = el('div', 'conj-row');

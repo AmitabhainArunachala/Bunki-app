@@ -31614,7 +31614,8 @@ function renderWordNode(sheet, node) {
   } else if (own?.alt) head.append(el('span', 'headword-alt', `／${own.alt}`));
   sheet.append(head);
   const shownReading = unresolved ? node.reading : rec?.r;
-  if (shownReading) sheet.append(el('p', 'reading', shownReading));
+  // a kana-only word's reading is its spelling: said once, in the headword
+  if (shownReading && shownReading !== label) sheet.append(el('p', 'reading', shownReading));
   const rowChars = (rec?.k?.length ? rec.k : [...node.id]).filter((c) => D.kanji[c]);
   // owed-2 repair 4 · one quiet line of facts under the reading, as a kanji page has under its meaning (p.entry-facts):
   // the level (a door to its collection), the part of speech and the number of kanji (plain text: they go nowhere yet).
@@ -31646,7 +31647,9 @@ function renderWordNode(sheet, node) {
   // KANJI IN THIS WORD — each row opens that kanji's full entry. G1: right under the word and its reading
   // (John, 09-29: "kanji in the word needs to be more at the top!"; MASTER_SPEC §7.22)
   if (rowChars.length) {
-    sheet.append(withEn(el('p', 'eyebrow', 'この語の漢字'), 'kanji in this word', 'en-inline'));
+    const kanjiLabel = withEn(el('p', 'eyebrow', 'この語の漢字'), 'kanji in this word', 'en-inline');
+    kanjiLabel.dataset.sec = 'kanji';
+    sheet.append(kanjiLabel);
     const rows = el('div', 'entry-rows');
     // Hfix-2d r3 · in 日本語 a row names the kanji by the reading it has IN THIS WORD (on in katakana, kun in
     // hiragana), matched left to right over the word's own reading — never an English keyword, never a reading
@@ -31669,6 +31672,9 @@ function renderWordNode(sheet, node) {
   // Hfix-1A · one entry block (round 1, H-hokusai-08: a card with the entry, then the entry's senses again): a lone door is
   // the head of the senses' own block below, where it carries the entry's spellings and reading
   const lone = !node.readerChoice && dictionaryLoneDoor(node) && (details.length > 0 || (!!rec?.m?.length && !unresolved));
+  const meaningLabel = withEn(el('p', 'eyebrow', '意味'), 'meaning', 'en-inline');
+  meaningLabel.dataset.sec = 'meaning';
+  sheet.append(meaningLabel);
   if (node.readerChoice) renderReaderChoiceNote(sheet, node);
   else if (!lone) renderDictionaryHomographs(sheet, node);
 
@@ -31682,6 +31688,7 @@ function renderWordNode(sheet, node) {
     if (lone) renderDictionaryHomographs(box, node, { head: true });
     renderDictionaryDetails(box, details, node);
     if (lone) foldEntryForms(box);
+    foldLaterSenses(box);
     sheet.append(box);
   } else if (rec?.m?.length && !unresolved) {
     const box = el('div', 'senses');
@@ -31749,13 +31756,9 @@ function renderWordNode(sheet, node) {
   const { first: leadExamples, more: moreExamples } = exampleOrder(node, findExamples(node.id, 6, node));
   if (leadExamples.length || moreExamples.length) {
     // The words teach the shared ladder themselves; this heading names the examples.
-    sheet.append(
-      withEn(
-        el('p', 'eyebrow', '用例'),
-        'examples',
-        'en-inline',
-      ),
-    );
+    const exampleLabel = withEn(el('p', 'eyebrow', '用例'), 'examples', 'en-inline');
+    exampleLabel.dataset.sec = 'examples';
+    sheet.append(exampleLabel);
     const exampleLine = (ex) => {
       const line = el('div', 'example');
       if (ex.own) line.dataset.own = '';
@@ -31794,6 +31797,7 @@ function renderWordNode(sheet, node) {
   // unnoted word (operator, 2026-08-27).
   const edges = D.sem[node.id];
   const semWrap = el('div');
+  semWrap.dataset.sec = 'nearby';
   semWrap.append(
     withEn(el('p', 'eyebrow', '意味の近く — 使い分けつき'), 'nearby in meaning — and how they differ', 'en-inline'),
   );
@@ -31841,6 +31845,26 @@ function renderWordNode(sheet, node) {
   }
   renderContextPicker(sheet, node);
   renderStudyFold(sheet, node, { id: node.id, from: node.from });
+  // the practice doors and the tutor stand under one label; the sheet's CSS places the label above them
+  const firstPractice = sheet.querySelector(':scope > :is(#kanji-course-unit-door, #kanji-room-door, #kanji-quest-door, .ai-tutor)');
+  if (firstPractice) {
+    const practiceLabel = withEn(el('p', 'eyebrow', '練習'), 'practice', 'en-inline');
+    practiceLabel.dataset.sec = 'practice';
+    sheet.append(practiceLabel);
+  }
+}
+/** A word's first three meanings stay in the open; the rest fold under one quiet row. A meaning the text uses stays out. */
+function foldLaterSenses(box) {
+  const senses = [...box.querySelectorAll('.dictionary-sense')];
+  const later = senses.slice(3).filter((sense) => !sense.classList.contains('dictionary-sense-in-text'));
+  if (!later.length) return;
+  const fold = el('details', 'more-senses');
+  fold.append(el('summary', null, tx(`ほかの語義（${later.length}）`, `${later.length} more meaning${later.length === 1 ? '' : 's'}`)));
+  for (const sense of later) fold.append(sense);
+  for (const block of box.querySelectorAll('.dictionary-entry')) {
+    if (!block.querySelector('.dictionary-sense')) block.remove();
+  }
+  box.append(fold);
 }
 
 /* The MAIN components of a kanji — its official radical and the one or two
