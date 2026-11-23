@@ -1,5 +1,5 @@
 /** learner seam: split out of corridor.js (G3); now edited here directly. */
-import { $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
+import { $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_MONTHS_EN, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
 import { dayKey, helpByMonth } from './drift.mjs';
 import { articleReadChars } from './library.mjs';
 import { VOICE_WORDS } from './voice-lines.mjs';
@@ -127,14 +127,54 @@ function primaryTabs() {
   return placesLayout() ? PLACES_TABS : PRIMARY_TABS;
 }
 
-function meN1Sitting() {
-  const first = new Date(ME_N1_SITTING.year, ME_N1_SITTING.month, 1);
-  return new Date(ME_N1_SITTING.year, ME_N1_SITTING.month, 1 + ((7 - first.getDay()) % 7));
+/* ---- the learner's own test goal: asked once, kept on this device, outside the study record ---- */
+const ME_GOAL_KEY = 'bunki-goal-v1';
+const ME_LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'];
+/** session only: the level picked while a goal is being chosen, and whether the plate is being changed */
+let meGoalDraft = null;
+let meGoalEditing = false;
+
+/** The JLPT is held on the first Sunday of July and of December: a sitting is a year and one of those months. */
+function meSittingDate(sitting) {
+  const first = new Date(sitting.year, sitting.month, 1);
+  return new Date(sitting.year, sitting.month, 1 + ((7 - first.getDay()) % 7));
 }
 
-function meDaysToSitting(now = new Date()) {
+/** The next sittings from today, soonest first. */
+function meSittings(n = 4, now = new Date()) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.round((meN1Sitting() - today) / 86400000);
+  const out = [];
+  for (let year = today.getFullYear(); out.length < n; year += 1) {
+    for (const month of [6, 11]) {
+      if (out.length < n && meSittingDate({ year, month }) >= today) out.push({ year, month });
+    }
+  }
+  return out;
+}
+
+/** null: never asked · { none: true }: no test · { level, year, month }: a test and its sitting */
+function meGoal() {
+  try {
+    const g = JSON.parse(localStorage.getItem(ME_GOAL_KEY) || 'null');
+    if (g?.v !== 1) return null;
+    if (g.none === true) return { none: true };
+    if (ME_LEVELS.includes(g.level) && Number.isInteger(g.year) && (g.month === 6 || g.month === 11)) {
+      return { level: g.level, year: g.year, month: g.month };
+    }
+  } catch { /* no storage: the plate asks again */ }
+  return null;
+}
+
+function meSetGoal(goal) {
+  try {
+    localStorage.setItem(ME_GOAL_KEY, JSON.stringify({ v: 1, ...goal }));
+  } catch { /* no storage: the choice lasts for this page only */ }
+}
+
+/** Whole days from today to a date: 0 on the day, negative once it has passed. */
+function meDaysTo(date, now = new Date()) {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((date - today) / 86400000);
 }
 
 function meDeckLedger(id) {
@@ -162,7 +202,8 @@ function meDeckWords(id, onReady) {
         if (w.group) groups[w.group] = (groups[w.group] || 0) + 1;
         for (const c of w.cards || []) cards.set(c.id, { word: w.id, term: w.term, reading: w.reading || '', group: w.group || '' });
       }
-      const index = { cards, total: (deck.words || []).length, groups };
+      const groupList = (deck.groups || []).filter((g) => groups[g.id]).map((g) => ({ id: g.id, ja: g.titleJa || g.id, en: g.titleEn || g.id }));
+      const index = { cards, total: (deck.words || []).length, groups, groupList, ja: deck.titleJa || '', en: deck.titleEn || '' };
       meDeckIndex.set(id, index);
       return index;
     }, () => {
@@ -240,27 +281,35 @@ function meReadUnaided() {
 
 function meHorizons(decks) {
   const rows = [];
+  // a card's word, as the ledger and the deck name it
+  const wordOf = (d, cardId) => d.index?.cards.get(cardId)?.word || cardId.slice(0, cardId.lastIndexOf('-'));
   // words held by recall in a deck's ledger, optionally only the cards a test keeps
   const heldIn = (d, keep) => {
     const held = new Set();
     for (const [cardId, rec] of Object.entries(d?.ledger?.cards || {})) {
       const card = d.index?.cards.get(cardId);
       if (keep && !(card && keep(card))) continue;
-      const word = card?.word || cardId.slice(0, cardId.lastIndexOf('-'));
-      if (rec && rec.state === 2 && !owns(d.ledger.suspended || {}, cardId)) held.add(word);
+      if (rec && rec.state === 2 && !owns(d.ledger.suspended || {}, cardId)) held.add(wordOf(d, cardId));
     }
     return held.size;
   };
-  const [n1Deck, fieldsDeck] = ME_DECKS.map((h) => decks.find((x) => x.id === h.id));
-  rows.push({ id: 'n1', ja: ME_DECKS[0].ja, en: ME_DECKS[0].en, n: heldIn(n1Deck), of: n1Deck?.index?.total ?? null,
-    begun: !!n1Deck?.ledger, measure: tx(ME_DECKS[0].measureJa, ME_DECKS[0].measureEn) });
-  for (const f of ME_FIELDS) {
-    // a begun deck is split by field only once its words have arrived: until then it says so
-    const counting = !!fieldsDeck?.ledger && !fieldsDeck.index;
-    rows.push({ id: `field-${f.id}`, field: f, ja: f.ja, en: f.en, counting,
-      n: counting ? 0 : heldIn(fieldsDeck, (card) => card.group === f.id),
-      of: fieldsDeck?.index?.groups?.[f.id] ?? null, begun: !!fieldsDeck?.ledger,
-      measure: tx(ME_DECKS[1].measureJa, ME_DECKS[1].measureEn) });
+  const byRecall = tx('想起で保持', 'held by recall');
+  for (const d of decks) {
+    if (!d.ledger) continue;                         // a deck is on the page once its own record exists
+    const meta = ME_DECKS.find((m) => m.id === d.id) || {};
+    const counting = !d.index;
+    const groups = meta.fields && d.index ? d.index.groupList.filter((g) =>
+      Object.keys(d.ledger.cards).some((cardId) => d.index.cards.get(cardId)?.group === g.id)) : [];
+    if (groups.length) {
+      // a fields deck is shown by the fields this learner has met in it, each named as the deck's own data names it
+      for (const g of groups) {
+        rows.push({ id: `field-${g.id}`, field: true, ja: g.ja, en: g.en, n: heldIn(d, (card) => card.group === g.id),
+          of: d.index.groups[g.id] ?? null, begun: true, measure: byRecall });
+      }
+      continue;
+    }
+    rows.push({ id: d.id, deck: true, level: meta.level || null, ja: meta.ja || d.index?.ja || '…', en: meta.en || d.index?.en || '…',
+      counting, n: counting ? 0 : heldIn(d), of: d.index?.total ?? null, begun: true, measure: byRecall });
   }
   const kk = D.kanken || {};
   const met = new Set();
@@ -405,7 +454,6 @@ function meHorizonRow(h, { quiet = false } = {}) {
   if (h.of && shown) figure.append(el('span', 'me-hz-of', ` / ${meNum(h.of)}`));
   top.append(figure);
   row.append(top);
-  if (h.field) row.append(meBreakable('p', 'me-hz-note', tx(h.field.noteJa, h.field.noteEn)));
   const rule = el('div', 'me-hz-rule');
   rule.setAttribute('aria-hidden', 'true');
   if (h.of && h.met) {
@@ -420,9 +468,8 @@ function meHorizonRow(h, { quiet = false } = {}) {
   if (!h.begun) flowText(sub, {
     saved: tx('まだ札がない。読みながら言葉を保存する。', 'No cards yet. Save words as you read.'),
     kanken: tx('保存した言葉の漢字から数える。', 'Counted from the kanji in your saved words.'),
-    n1: fieldsDeckHome('N1デッキ', 'The N1 deck is'),
-  }[h.id] || fieldsDeckHome());
-  else if (h.counting) sub.textContent = tx('専門デッキの札を数えている…', 'counting your fields deck…');
+  }[h.id] || '');
+  else if (h.counting) sub.textContent = tx('このデッキの札を数えている…', 'counting this deck…');
   else {
     sub.append(el('span', '', h.measure));
     if (h.of) sub.append(el('b', '', ` · ${((h.n / h.of) * 100).toFixed(1)}%`));
@@ -432,14 +479,20 @@ function meHorizonRow(h, { quiet = false } = {}) {
   return row;
 }
 
-function meN1Plate(h, { quiet = false } = {}) {
+/** The test this learner is working toward: its level, its sitting, the days left, then that level's own deck. */
+function meGoalPlate(goal, levelRow, redraw) {
   const plate = el('div', 'me-n1');
+  plate.dataset.goal = goal.level;
+  const month = tx(`${goal.year}年${goal.month + 1}月`, `${ME_MONTHS_EN[goal.month]} ${goal.year}`);
   const head = el('div', 'me-n1-head');
-  head.append(el('span', 'me-n1-seal', 'N1'),
-    el('span', 'me-n1-when', tx(`${ME_N1_SITTING.year}年${ME_N1_SITTING.month + 1}月`, `${ME_MONTHS_EN[ME_N1_SITTING.month]} ${ME_N1_SITTING.year}`)));
+  const change = el('button', 'me-goal-link', tx('変える', 'Change'));
+  change.type = 'button';
+  change.id = 'me-goal-change';
+  change.addEventListener('click', () => { meGoalEditing = true; meGoalDraft = { level: goal.level }; redraw(); });
+  head.append(el('span', 'me-n1-seal', goal.level), el('span', 'me-n1-when', month), change);
   plate.append(head);
-  const days = meDaysToSitting();
-  const sitting = meN1Sitting();
+  const sitting = meSittingDate(goal);
+  const days = meDaysTo(sitting);
   const count = el('p', 'me-n1-count');
   if (days > 0) {
     const n = el('b', 'me-n1-days', meNum(days));
@@ -449,35 +502,94 @@ function meN1Plate(h, { quiet = false } = {}) {
     count.classList.add('is-done');
     count.append(el('span', 'me-n1-unit', days === 0
       ? tx('今日が試験の日', 'The test is today')
-      : tx(`${ME_N1_SITTING.year}年7月の試験は過ぎた`, `The July ${ME_N1_SITTING.year} test has passed`)));
+      : tx(`${month}の試験は過ぎた`, `The ${month} test has passed`)));
   }
   plate.append(count);
   if (days >= 0) {
+    // the date is the first Sunday of the month; it is expected until the examiners announce it
     plate.append(el('p', 'me-n1-date', tx(
       `試験日 ${sitting.getFullYear()}年${sitting.getMonth() + 1}月${sitting.getDate()}日（日）の見込み`,
       `Test expected Sun ${sitting.getDate()} ${ME_MONTHS_EN[sitting.getMonth()].slice(0, 3)} ${sitting.getFullYear()}`)));
   }
-  plate.append(meHorizonRow(h, { quiet }));
+  if (levelRow) plate.append(meHorizonRow(levelRow));
   return plate;
 }
 
-function meHorizonsPart(decks) {
+/** The one thing the page cannot work out by itself: which test, and when. Two taps, or "no test". */
+function meGoalAsk(goal, redraw) {
+  const plate = el('div', 'me-n1 me-goal-ask');
+  const draft = meGoalDraft || {};
+  const done = () => { meGoalDraft = null; meGoalEditing = false; redraw(); };
+  plate.append(el('p', 'me-goal-q', tx('目指している試験は？', 'Working toward a test?')));
+  const levels = el('div', 'me-goal-levels');
+  levels.setAttribute('role', 'group');
+  levels.setAttribute('aria-label', tx('試験のレベル', 'Test level'));
+  for (const level of ME_LEVELS) {
+    const b = el('button', 'me-goal-level', level);
+    b.type = 'button';
+    b.dataset.goalLevel = level;
+    b.setAttribute('aria-pressed', String(draft.level === level));
+    b.addEventListener('click', () => { meGoalDraft = { level }; redraw(); });
+    levels.append(b);
+  }
+  plate.append(levels);
+  if (draft.level) {
+    const when = el('div', 'me-goal-when');
+    when.setAttribute('role', 'group');
+    when.setAttribute('aria-label', tx('受ける回', 'Which sitting'));
+    for (const s of meSittings()) {
+      const b = el('button', 'me-goal-sitting',
+        tx(`${s.year}年${s.month + 1}月`, `${ME_MONTHS_EN[s.month].slice(0, 3)} ${s.year}`));
+      b.type = 'button';
+      b.dataset.goalSitting = `${s.year}-${s.month + 1}`;
+      b.setAttribute('aria-pressed', String(!!goal && goal.level === draft.level && goal.year === s.year && goal.month === s.month));
+      b.addEventListener('click', () => { meSetGoal({ level: draft.level, year: s.year, month: s.month }); done(); });
+      when.append(b);
+    }
+    plate.append(when);
+  }
+  const foot = el('p', 'me-goal-foot');
+  const none = el('button', 'me-goal-link', tx('試験は受けない', 'No test for me'));
+  none.type = 'button';
+  none.id = 'me-goal-none';
+  none.addEventListener('click', () => { meSetGoal({ none: true }); done(); });
+  foot.append(none);
+  if (goal) {
+    const keep = el('button', 'me-goal-link', tx('このままにする', 'Keep it as it is'));
+    keep.type = 'button';
+    keep.addEventListener('click', done);
+    foot.append(keep);
+  }
+  plate.append(foot);
+  return plate;
+}
+
+function meHorizonsPart(decks, redraw = () => {}) {
   const sec = meSection('horizons', '目標', 'Your goals');
   const rows = meHorizons(decks);
-  const n1 = rows.find((h) => h.id === 'n1');
-  const fields = rows.filter((h) => h.field);
-  // until the fields deck is opened, the three fields say so once, not three times; while the N1 deck is
-  // unopened too, one line says it for both (tighten pass: "not started yet" once on the page)
-  const unbegun = fields.length > 0 && fields.every((h) => !h.begun);
-  const neither = unbegun && !n1.begun;
-  const note = (text) => el('p', 'me-hz-sub me-hz-group-note is-sentence', text);
-  sec.append(meN1Plate(n1, { quiet: neither }));
-  if (neither) sec.append(note(fieldsDeckHome('N1デッキと専門デッキ', 'The N1 and fields decks are')));
-  sec.append(el('h3', 'me-hz-group', tx('あなたの三つの分野', 'Your three fields')));
-  if (unbegun && !neither) sec.append(note(fieldsDeckHome()));
-  for (const h of fields) sec.append(meHorizonRow(h, { quiet: unbegun }));
-  sec.append(el('h3', 'me-hz-group', tx('あなたの言葉', 'Your words')));
-  for (const h of rows) if (h.id === 'kanken' || h.id === 'saved') sec.append(meHorizonRow(h));
+  const goal = meGoal();
+  const asking = meGoalEditing || !goal;
+  // the test's own deck sits on its plate; every other deck the learner has begun is a row below it
+  const levelRow = !asking && !goal.none ? rows.find((h) => h.deck && h.level === goal.level) : null;
+  if (asking) sec.append(meGoalAsk(goal, redraw));
+  else if (!goal.none) sec.append(meGoalPlate(goal, levelRow, redraw));
+  const group = (ja, en, list) => {
+    if (!list.length) return;
+    sec.append(el('h3', 'me-hz-group', tx(ja, en)));
+    for (const h of list) sec.append(meHorizonRow(h));
+  };
+  group('あなたのデッキ', 'Your decks', rows.filter((h) => h.deck && h !== levelRow));
+  group('あなたの分野', 'Your fields', rows.filter((h) => h.field));
+  group('あなたの言葉', 'Your words', rows.filter((h) => h.id === 'kanken' || h.id === 'saved'));
+  if (!asking && goal.none) {
+    const line = el('p', 'me-goal-foot');
+    const set = el('button', 'me-goal-link', tx('試験の目標を決める', 'Set a test goal'));
+    set.type = 'button';
+    set.id = 'me-goal-change';
+    set.addEventListener('click', () => { meGoalEditing = true; meGoalDraft = null; redraw(); });
+    line.append(set);
+    sec.append(line);
+  }
   return sec;
 }
 
@@ -583,7 +695,13 @@ function renderMe(main) {
   const help = meHelpLine();
   if (help) head.append(help);
   book.append(head);
-  let horizons = meHorizonsPart(decks);
+  const redrawHorizons = (settle = false) => {
+    const next = meHorizonsPart(decks, redrawHorizons);
+    if (settle) next.classList.add('me-settle');
+    horizons.replaceWith(next);
+    horizons = next;
+  };
+  let horizons = meHorizonsPart(decks, redrawHorizons);
   let home = meCameHomePart(decks, !!first);
   book.append(horizons);
   if (home) book.append(home);
@@ -611,10 +729,7 @@ function renderMe(main) {
     meDeckWords(d.id, (index) => {
       if (!index || !book.isConnected || d.index) return;
       d.index = index;
-      const nextHorizons = meHorizonsPart(decks);
-      nextHorizons.classList.add('me-settle');
-      horizons.replaceWith(nextHorizons);
-      horizons = nextHorizons;
+      redrawHorizons(true);
       const nextHome = meCameHomePart(decks, !!first);
       if (home && nextHome) home.replaceWith(nextHome);
       else if (nextHome) horizons.after(nextHome);
@@ -754,4 +869,4 @@ function maintenanceScreenName() {
   } catch { return ''; }
 }
 
-export { mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, themeIx, primaryTabs, meN1Sitting, meDaysToSitting, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meN1Plate, meHorizonsPart, meCameHomePart, meLinePart, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };
+export { mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };

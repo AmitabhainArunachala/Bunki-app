@@ -504,6 +504,7 @@ html[data-live-depth='1'][data-room='me'] body:not([data-view='drift']):not(.zen
 }
 /* ---- 窪 the horizon: a night window; everything in it is re-inked in the lit tone ---- */
 html[data-live-depth='1'][data-room='me'] body:not([data-view='drift']):not(.zen) .me-n1 {
+  --me-plate-ground: var(--dp-night);
   --ink: var(--dp-star);
   --color-ink: var(--dp-star);
   --ink-2: color-mix(in oklab, var(--dp-star) 90%, var(--dp-night-mid));

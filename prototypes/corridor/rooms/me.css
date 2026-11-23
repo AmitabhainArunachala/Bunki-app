@@ -136,8 +136,8 @@ html[data-room='me'] body.ui-bi .me-hz-sub { text-transform: uppercase; }
 html[data-room='me'] .me-hz.not-begun .me-hz-name { color: var(--color-ink-2); }
 html[data-room='me'] .me-settle .me-hz-rule i { animation-delay: 0ms; }
 
-/* round 4 (D5): his horizons. N1 leads on its own plate, set into the page, with the days to the
-   July sitting; then his three fields in his own words; then the words he gathers. */
+/* the learner's horizons: the test they chose leads on its own plate, set into the page, with the days to its
+   sitting; then the decks and fields they have begun; then the words they gather. */
 html[data-room='me'] .me-n1 {
   margin: var(--space-3) 0 var(--space-5);
   padding: 14px 14px 2px;
@@ -191,6 +191,33 @@ html[data-room='me'] .me-n1 .me-hz {
   padding: 12px 14px 10px;
   border-top: var(--stroke-hairline) solid var(--color-line);
 }
+/* the goal is the learner's own: a question on the plate until it is answered, a quiet Change after. Inside the plate
+   every colour is the plate's own ink (depth.css re-inks the tokens there), so both grounds are served by one rule */
+html[data-room='me'] .me-goal-link {
+  min-height: 44px; padding: 0 2px; border: 0; background: none; cursor: pointer;
+  font: 600 var(--type-label)/1 var(--font-ui); letter-spacing: 0.02em;
+  color: var(--color-muted);
+  text-decoration: underline; text-decoration-color: var(--color-line); text-underline-offset: 4px;
+}
+html[data-room='me'] .me-n1-head .me-goal-link { margin: -9px 0 -9px auto; }
+html[data-room='me'] .me-goal-link:focus-visible { outline: var(--stroke-focus) solid var(--color-accent); outline-offset: 2px; border-radius: var(--radius-control); }
+html[data-room='me'] .me-goal-ask { padding-bottom: 6px; }
+html[data-room='me'] .me-goal-q { margin: 2px 0 12px; font: 800 var(--type-reading)/1.25 var(--font-headword); color: var(--color-ink); }
+html[data-room='me'] :is(.me-goal-levels, .me-goal-when) { display: flex; flex-wrap: wrap; gap: 8px; }
+html[data-room='me'] .me-goal-when { margin-top: 10px; }
+html[data-room='me'] :is(.me-goal-level, .me-goal-sitting) {
+  min-width: 48px; min-height: 44px; padding: 0 12px;
+  border: 0; border-radius: var(--radius-seal); background: none; cursor: pointer;
+  box-shadow: inset 0 0 0 1.25px var(--color-edge-strong);
+  color: var(--color-ink);
+  font: 800 var(--type-control)/1 var(--font-headword); letter-spacing: 0.04em; font-variant-numeric: tabular-nums;
+}
+html[data-room='me'] .me-goal-sitting { font: 600 var(--type-label)/1 var(--font-ui); }
+html[data-room='me'] :is(.me-goal-level, .me-goal-sitting)[aria-pressed='true'] {
+  background: var(--color-ink); color: var(--me-plate-ground, var(--color-surface)); box-shadow: none;
+}
+html[data-room='me'] :is(.me-goal-level, .me-goal-sitting):focus-visible { outline: var(--stroke-focus) solid var(--color-accent); outline-offset: 2px; }
+html[data-room='me'] .me-goal-foot { display: flex; flex-wrap: wrap; gap: 0 18px; margin: 6px 0 0; }
 html[data-room='me'] .me-hz-group {
   margin: var(--space-4) 0 0;
   font: 600 var(--type-caption)/1.2 var(--font-ui);
@@ -556,3 +583,5 @@ html body:not(#\#):not(#\#) .saved-shelf-count { font: 500 var(--type-caption)/1
 html body:not(#\#):not(#\#) .saved-shelf-count[hidden] { display: none; }
 html body:not(#\#):not(#\#) .saved-shelf-place:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 html body:not(#\#):not(#\#) .saved-shelf-note { margin: var(--space-3) 0 0; font: 400 var(--type-chrome)/1.5 var(--font-ui); color: var(--color-ink-2); }
+/* a plate with no deck row under its date closes with its own margin */
+html[data-room='me'] .me-n1:not(:has(.me-hz)):not(.me-goal-ask) { padding-bottom: 14px; }
