@@ -1122,7 +1122,8 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .example, html:not(#
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .example { order: 22; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .example[data-own] { order: 20; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door { order: 21; margin: 0; padding: 0; background: none; border-radius: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):has(> .example[data-own]) > .teacher-door .teacher-source-quote { display: none; }
+/* the tutor's door shows the sentence the word was met in, also where the page has shown that sentence above: it did
+   before the night, and its words are doors a learner can press (the sweep's walk presses one) */
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-source-quote { margin: var(--space-3) 0 0; font: 400 var(--type-lead)/1.8 var(--font-reading); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-actions > :is(button, .take, .save-one) {
