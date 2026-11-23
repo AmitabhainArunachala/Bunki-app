@@ -19,139 +19,205 @@ html:is([data-room='tray'], [data-room='list'], [data-room='browse']) body:not([
 }
 
 /* ==========================================================================================
-   TODAY 今日 · the daily ritual (Today lane). Material: the learner's own words as a sky over
-   dawn washi. Light: the dawn band by day; the city glowing under the word by night.
-   Gesture: one word, one door. Motion: the sky breathes (transform/opacity only), the train
-   of today's cards arrives. Everything is off under prefers-reduced-motion.
+   TODAY 今日 · one next thing. A page of the same book as Me and Learn: one dark block that holds the room's title,
+   one subject on a lit washi card and one filled door (Learn's "Up next" is the pattern); under it ruled sections,
+   Today's words as plain rows and a single quiet line for the week. Counts never headline. Tokens only.
    ========================================================================================== */
 html[data-room='tray'] body:not([data-view='drift']) {
-  --today-sky-ink: var(--color-accent);
-  --today-halo: var(--color-page);
-  --today-roof: color-mix(in srgb, var(--color-accent) 7%, transparent);
-  --today-win: transparent;
-  --today-lamp: transparent;
+  --today-ink: var(--color-lacquer-ink);
+  --today-quiet: color-mix(in srgb, var(--color-lacquer-ink) 78%, transparent);
+  --today-card: color-mix(in srgb, var(--color-lacquer-ink) 94%, var(--tone-gold));
+  --today-card-ink: var(--color-lacquer);
+  --today-card-quiet: color-mix(in srgb, var(--color-lacquer) 74%, transparent);
 }
-:root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])[data-room='tray'] body:not([data-view='drift']) {
-  --today-sky-ink: color-mix(in srgb, var(--color-ink) 86%, var(--color-accent));
-  --today-halo: var(--color-ground);
-  --today-roof: color-mix(in srgb, var(--color-ground) 55%, var(--tone-shade));
-  --today-win: var(--color-gold);
-  --today-lamp: var(--color-signal);
-}
-
-/* ---- the hero: full-bleed under the chrome, the sky behind, the word in the middle ---- */
-html[data-room='tray'] body:not([data-view='drift']) #app > main > .today-hero {
-  /* the city stands on the horizon (its foot) and under the whole word block: the hero's foot holds its height, so no
-     line of the day's word nor its link runs through the roofs (owed-3 repair 3) */
-  --today-city-foot: 44px;
-  --today-city-h: 84px;
+html[data-room='tray'] body:not([data-view='drift']) #app > main > .today-next {
   position: relative;
   isolation: isolate;
-  display: flex;
-  flex-direction: column;
-  margin: -24px -18px 0;
-  padding: 24px 18px calc(var(--today-city-foot) + var(--today-city-h) + 8px);
-  overflow: hidden;
+  margin: 0 0 var(--space-5);
+  padding: 22px 18px 22px;
+  color: var(--today-ink);
+  border-radius: var(--radius-card);
+  background:
+    radial-gradient(70% 52% at 50% 46%, color-mix(in srgb, var(--world-paper) 12%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--color-lacquer-2), var(--color-lacquer));
+  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 7%), 0 1px 0 color-mix(in srgb, var(--color-seal) 70%, #000), 0 3px 0 var(--color-lacquer);
 }
-@media (min-width: 521px) {
-  html[data-room='tray'] body:not([data-view='drift']) #app > main > .today-hero { margin: 0; padding: 8px 8px calc(var(--today-city-foot) + var(--today-city-h) + 8px); }
+@media (max-width: 520px) {
+  html[data-room='tray'] body:not(.zen):not([data-view='drift']) #app > main > .today-next {
+    margin: -24px -18px var(--space-5);
+    padding: 20px 18px 22px;
+    border-radius: 0;
+  }
 }
-html[data-room='tray'] .today-head { position: relative; z-index: 3; align-self: flex-start; }
-html[data-room='tray'] .today-head .today-date { margin: 0 0 4px; }
-html[data-room='tray'] .today-head .view-title {
+:root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])[data-room='tray'] body:not([data-view='drift']) #app > main > .today-next {
+  background:
+    radial-gradient(56% 46% at 50% 46%, color-mix(in srgb, var(--tone-gold) 16%, transparent), color-mix(in srgb, var(--tone-gold) 8%, transparent) 50%, transparent 100%),
+    linear-gradient(180deg, var(--color-lacquer-2), var(--color-lacquer));
+  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 6%), 0 1px 0 color-mix(in srgb, var(--color-seal) 55%, transparent);
+}
+html[data-room='tray'] body:not([data-view='drift']) #app .today-next .today-head { margin: 0 0 var(--space-4); }
+html[data-room='tray'] body:not([data-view='drift']) #app .today-next .today-date {
+  margin: 0 0 4px;
+  font: 600 var(--type-caption)/1.3 var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--today-quiet);
+}
+html[data-room='tray'] body:not([data-view='drift']) #app .today-next h1.view-title {
   margin: 0;
-  font: 800 var(--type-headword)/1.02 var(--font-headword);
-  letter-spacing: 0.005em;
-  color: var(--color-ink);
+  font: 800 var(--type-display)/1.1 var(--font-headword);
+  letter-spacing: 0.01em;
+  color: var(--today-ink);
 }
-
-/* ---- the sky: its own band under the title (the header stays clean), three lanes far to near.
-   Round 4 review: at most ten words, never on the date's or the title's line. ---- */
-html[data-room='tray'] .today-sky {
-  position: relative;
-  z-index: 1;
-  flex: none;
-  height: clamp(140px, 17svh, 172px);
-  margin: 12px 0 0;
-  overflow: hidden;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
+/* the one subject: a lit washi card, its title in the headword serif */
+html[data-room='tray'] body:not([data-view='drift']) #app .today-next-card {
+  margin: 0 0 var(--space-4);
+  padding: 18px 18px 20px;
+  border-radius: var(--radius-control);
+  color: var(--today-card-ink);
+  background: var(--today-card);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--today-card) 50%, #4a4232), 0 10px 26px rgb(0 0 0 / 34%);
 }
-/* the lanes let a finger through to open sky; only the words themselves take a touch */
-html[data-room='tray'] .today-sky-lane { position: absolute; left: 0; right: 0; pointer-events: none; }
-/* the far lane floats by: words and kanji come up out of the haze at the right edge and go down
-   into it at the left, all at one slow pace (transform only; todayPlaceSky sets each one's ring) */
-html[data-room='tray'] .today-sky-lane[data-lane='1'] {
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 34px, #000 calc(100% - 34px), transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 34px, #000 calc(100% - 34px), transparent);
+html[data-room='tray'] body:not([data-view='drift']) #app .today-next-kicker {
+  margin: 0 0 var(--space-2);
+  font: 600 var(--type-caption)/1.3 var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--today-card-quiet);
 }
-html[data-room='tray'] .today-sky-lane[data-lane='1'] .today-star { animation: today-float var(--ring, 60s) linear var(--lag, 0s) infinite; }
-@keyframes today-float { from { transform: translate3d(var(--from, 0px), 0, 0); } to { transform: translate3d(var(--to, 0px), 0, 0); } }
-/* his words sway wide and slow; the day's family, nearest the word, barely moves */
-html[data-room='tray'] .today-sky-lane[data-lane='2'] { animation: today-sway-2 34s ease-in-out infinite alternate; }
-html[data-room='tray'] .today-sky-lane[data-lane='3'] { animation: today-sway-3 26s ease-in-out infinite alternate; }
-@keyframes today-sway-2 { from { transform: translate3d(-14px, 0, 0); } to { transform: translate3d(14px, 0, 0); } }
-@keyframes today-sway-3 { from { transform: translate3d(5px, 0, 0); } to { transform: translate3d(-5px, 0, 0); } }
-html[data-room='tray'] .today-star {
-  position: absolute;
-  padding: 0;
-  border: 0;
-  background: none;
-  line-height: 1;
-  white-space: nowrap;
-  /* the universe's own voice: Mincho at reading weight, near and far told by size and ink alone */
-  font-family: var(--font-headword);
-  font-weight: 500;
-  color: var(--today-sky-ink);
-  pointer-events: auto;
-  cursor: pointer;
-  transition: transform var(--motion-quick) var(--ease-standard), opacity var(--motion-quick) var(--ease-standard);
+html[data-room='tray'] body:not([data-view='drift']) #app .today-next-title {
+  margin: 0;
+  font: 800 var(--type-section)/1.4 var(--font-headword);
+  letter-spacing: 0.01em;
+  color: var(--today-card-ink);
+  word-break: keep-all;
+  text-wrap: balance;
 }
-/* every star takes a finger: a hit area of at least 44 x 44, centred on the word */
-html[data-room='tray'] .today-star::before {
-  content: '';
-  position: absolute;
-  top: min(-8px, calc((100% - 44px) / 2));
-  bottom: min(-8px, calc((100% - 44px) / 2));
-  left: min(-8px, calc((100% - 44px) / 2));
-  right: min(-8px, calc((100% - 44px) / 2));
+html[data-room='tray'] body:not([data-view='drift']) #app .today-next-sub {
+  margin: var(--space-2) 0 0;
+  font: 400 var(--type-label)/1.5 var(--font-ui);
+  color: var(--today-card-quiet);
 }
-/* a due word is told by weight and full ink, never a 朱 mark: the room keeps one signal (check 13) */
-html[data-room='tray'] .today-star.due {
-  opacity: 0.94;
-  font-weight: 500;
-  color: var(--color-ink);
-  animation: today-breath 7s ease-in-out var(--d, 0s) infinite alternate;
-}
-@keyframes today-breath { from { opacity: 0.94; } to { opacity: 0.66; } }
-html[data-room='tray'] .today-star:hover { opacity: 1; transform: scale(1.12); }
-:root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])[data-room='tray'] .today-star.due {
-  color: color-mix(in srgb, var(--color-gold) 55%, var(--color-ink));
-  text-shadow: 0 0 12px color-mix(in srgb, var(--color-gold) 55%, transparent);
-}
-
-/* ---- the city under the word: roofs by day, lit windows by night (D's skyline graft) ---- */
-html[data-room='tray'] .today-city {
-  position: absolute;
-  z-index: 0;
-  left: 0;
-  right: 0;
-  bottom: var(--today-city-foot, 44px);
+/* ONE primary: the lit washi, a 2px under-edge that presses away */
+html[data-room='tray']:not(#\#) body:not([data-view='drift']) #app .today-next .today-go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   width: 100%;
-  height: var(--today-city-h, 84px);
-  pointer-events: none;
+  min-height: 56px;
+  margin: 0;
+  padding: 8px 16px;
+  border: 1px solid color-mix(in srgb, #fff 60%, transparent);
+  border-radius: var(--radius-control);
+  background: var(--today-card);
+  color: var(--today-card-ink);
+  font: 700 var(--type-lead)/1.25 var(--font-ui);
+  letter-spacing: 0.01em;
+  text-align: center;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--today-card) 50%, #4a4232), 0 10px 26px rgb(0 0 0 / 40%);
+  cursor: pointer;
+  transition: transform var(--motion-press) var(--ease-standard);
 }
-html[data-room='tray'] .today-roofs { fill: var(--today-roof); }
-html[data-room='tray'] .today-wins { fill: var(--today-win); opacity: 0.6; }
-html[data-room='tray'] .today-lamps { fill: var(--today-lamp); opacity: 0.8; }
-html[data-room='tray'] .today-horizon { stroke: var(--color-rule); stroke-width: 0.5; fill: none; }
-:root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])[data-room='tray'] .today-wins {
-  animation: today-windows var(--motion-ambient) ease-in-out infinite alternate;
+html[data-room='tray'] body:not([data-view='drift']) #app .today-next .today-go > :not(.today-arrow) { font: inherit; color: inherit; }
+html[data-room='tray'] body:not([data-view='drift']) #app .today-next .today-go:active { transform: translateY(1px); }
+html[data-room='tray'] body:not([data-view='drift']) #app .today-next .today-go:focus-visible,
+html[data-room='tray'] body:not([data-view='drift']) #app .today-next .today-quiet:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* the one quiet line under it: no box, a text row */
+html[data-room='tray']:not(#\#) body:not([data-view='drift']) #app .today-next .today-quiet {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  margin: 6px 0 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  box-shadow: none;
+  color: var(--today-ink);
+  font: 600 var(--type-label)/1.2 var(--font-ui);
+  text-align: left;
+  cursor: pointer;
 }
-@keyframes today-windows { from { opacity: 0.6; } to { opacity: 0.42; } }
+html[data-room='tray'] body:not([data-view='drift']) #app .today-next .today-quiet > :not(.today-arrow, .today-then-l) { min-width: 0; font: inherit; color: inherit; }
+html[data-room='tray']:not(#\#) .today-next .today-then.today-quiet { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'l a' 't a'; align-items: center; column-gap: 12px; row-gap: 2px; padding-block: 8px; }
+html[data-room='tray'] .today-next .today-then-l { grid-area: l; font: 600 var(--type-caption)/1.2 var(--font-ui); letter-spacing: 0.1em; text-transform: uppercase; color: var(--today-quiet); }
+html[data-room='tray'] body:not(.ui-bi) .today-next .today-then-l { letter-spacing: 0.14em; text-transform: none; }
+html[data-room='tray'] .today-next .today-then-title { grid-area: t; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+html[data-room='tray'] .today-next .today-then.today-quiet .today-arrow { grid-area: a; }
+html[data-room='tray'] .today-next .today-quiet > .l-ja { flex: 1 1 auto; }
+html[data-room='tray'] .today-next .today-quiet .today-arrow { margin-left: auto; color: var(--today-quiet); }
+
+/* on a wide screen the page is a deliberate column, not stretched rows */
+@media (min-width: 900px) {
+  html[data-room='tray']:not(#\#) body:not([data-view='drift']) #app > main { max-width: 760px; margin-inline: auto; }
+}
+/* ---- ruled sections: a small caps label, a hairline, plain rows ---- */
+html[data-room='tray'] body:not([data-view='drift']) #app > main > .today-part {
+  margin: 0;
+  padding: var(--space-4) 0 var(--space-4);
+  border-top: var(--stroke-hairline) solid var(--color-edge-strong);
+}
+html[data-room='tray'] .today-part-h { margin: 0 0 var(--space-2); }
+html[data-room='tray'] .today-empty { margin: 0; font: 400 var(--type-control)/1.65 var(--font-reading); color: var(--color-ink-2); }
+html[data-room='tray'] .today-week-line { margin: 0; font: 400 var(--type-control)/1.65 var(--font-reading); font-variant-numeric: tabular-nums; color: var(--color-ink-2); }
+html[data-room='tray']:not(#\#) body:not([data-view='drift']) #app :is(.today-word, .today-all) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  margin: 0;
+  padding: 8px 2px;
+  border: 0;
+  border-top: var(--stroke-hairline) solid var(--color-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--color-ink);
+  text-align: left;
+  cursor: pointer;
+}
+html[data-room='tray'] .today-rows > .today-word:first-child { border-top: 0; }
+html[data-room='tray'] :is(.today-word, .today-all):hover { background: color-mix(in srgb, var(--color-ink) 4%, transparent); }
+html[data-room='tray'] :is(.today-word, .today-all):focus-visible { outline: none; box-shadow: var(--focus-ring); }
+html[data-room='tray'] .today-word-text { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+html[data-room='tray'] .today-word-w { font: 800 var(--type-reading)/1.2 var(--font-headword); color: var(--color-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-room='tray'] .today-word-s { font: 400 var(--type-label)/1.4 var(--font-ui); color: var(--color-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-room='tray'] .today-word-when,
+html[data-room='tray'] .today-all-n { flex: none; font: 500 var(--type-caption)/1.2 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--color-muted); white-space: nowrap; }
+html[data-room='tray'] .today-word-when.due-now { font-weight: 700; color: var(--color-ink); }
+html[data-room='tray'] .today-all-l { flex: 1 1 auto; font: 600 var(--type-label)/1.3 var(--font-ui); color: var(--color-ink-2); }
+html[data-room='tray'] :is(.today-word, .today-all) .today-arrow,
+html[data-room='tray'] #today-universe:not(.today-go) .today-arrow { width: 7px; height: 7px; margin: 0 4px 0 0; background: none; border-right: 1px solid var(--color-muted); border-bottom: 1px solid var(--color-muted); transform: rotate(-45deg); }
+html[data-room='tray'] :is(.today-word, .today-all) .today-arrow::after,
+html[data-room='tray'] #today-universe:not(.today-go) .today-arrow::after { content: none; }
+html[data-room='tray'] :is(.today-word, .today-all, #today-universe):hover .today-arrow { transform: translateX(3px) rotate(-45deg); }
+/* the way up into every word, when it is not the block's one door: a quiet row */
+html[data-room='tray']:not(#\#) body:not([data-view='drift']) #app > main > #today-universe:not(.today-go) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  border-top: var(--stroke-hairline) solid var(--color-edge-strong);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--color-ink-2);
+  font: 600 var(--type-label)/1.3 var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+html[data-room='tray'] #today-universe:not(.today-go) .today-universe-l { flex: 1 1 auto; }
 
 /* ---- the day's word ---- */
-html:is([data-room='tray'], [data-room='search']) .today-dayword {
+html:is([data-room='search']) .today-dayword {
   position: relative;
   z-index: 2;
   display: flex;
@@ -162,7 +228,7 @@ html:is([data-room='tray'], [data-room='search']) .today-dayword {
   text-align: center;
   max-width: 340px;
 }
-html:is([data-room='tray'], [data-room='search']) .today-dayword::before {
+html:is([data-room='search']) .today-dayword::before {
   content: '';
   position: absolute;
   inset: -6px -30px -10px;
@@ -173,17 +239,17 @@ html:is([data-room='tray'], [data-room='search']) .today-dayword::before {
     color-mix(in srgb, var(--today-halo) 62%, transparent) 64%, transparent);
   pointer-events: none;
 }
-html:is([data-room='tray'], [data-room='search']) .dw-label {
+html:is([data-room='search']) .dw-label {
   margin: 0;
   font: 600 var(--type-caption)/1 var(--font-ui);
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--color-muted);
 }
-html:is([data-room='tray'], [data-room='search']) body:not(.ui-bi) .dw-label { letter-spacing: 0.32em; font-size: var(--type-caption); }
+html:is([data-room='search']) body:not(.ui-bi) .dw-label { letter-spacing: 0.32em; font-size: var(--type-caption); }
 /* why the day's word is here (from your saved words / not yet saved): one quiet line between the label and the word */
-html:is([data-room='tray'], [data-room='search']) .dw-why { margin: 6px 0 0; font: 400 var(--type-caption)/1.3 var(--font-ui); color: var(--color-muted); }
-html:is([data-room='tray'], [data-room='search']) .dw-word {
+html:is([data-room='search']) .dw-why { margin: 6px 0 0; font: 400 var(--type-caption)/1.3 var(--font-ui); color: var(--color-muted); }
+html:is([data-room='search']) .dw-word {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -194,24 +260,24 @@ html:is([data-room='tray'], [data-room='search']) .dw-word {
   color: var(--color-ink);
   cursor: pointer;
 }
-html:is([data-room='tray'], [data-room='search']) .dw-glyph {
+html:is([data-room='search']) .dw-glyph {
   display: flex;
   gap: 0.02em;
   font: 800 min(calc(var(--type-headword) * 2.25), calc(72vw / var(--n, 2)))/1.06 var(--font-headword);
   letter-spacing: 0.02em;
 }
-html:is([data-room='tray'], [data-room='search']) .dw-k { display: inline-block; animation: today-ink var(--motion-long) var(--ease-ink) both; }
-html:is([data-room='tray'], [data-room='search']) .dw-k:nth-child(2) { animation-delay: 60ms; }
-html:is([data-room='tray'], [data-room='search']) .dw-k:nth-child(3) { animation-delay: 120ms; }
-html:is([data-room='tray'], [data-room='search']) .dw-k:nth-child(n + 4) { animation-delay: 180ms; }
+html:is([data-room='search']) .dw-k { display: inline-block; animation: today-ink var(--motion-long) var(--ease-ink) both; }
+html:is([data-room='search']) .dw-k:nth-child(2) { animation-delay: 60ms; }
+html:is([data-room='search']) .dw-k:nth-child(3) { animation-delay: 120ms; }
+html:is([data-room='search']) .dw-k:nth-child(n + 4) { animation-delay: 180ms; }
 @keyframes today-ink { from { opacity: 0.01; transform: scale(1.04); } 60% { opacity: 0.9; } to { opacity: 1; transform: none; } }
-html:is([data-room='tray'], [data-room='search']) .dw-r {
+html:is([data-room='search']) .dw-r {
   margin: 4px 0 0;
   font: 500 var(--type-label)/1 var(--font-ui);
   letter-spacing: 0.34em;
   color: var(--color-muted);
 }
-html:is([data-room='tray'], [data-room='search']) .dw-hook {
+html:is([data-room='search']) .dw-hook {
   margin: 14px 0 0;
   max-width: 300px;
   font: 400 var(--type-control)/1.5 var(--font-ui);
@@ -219,27 +285,27 @@ html:is([data-room='tray'], [data-room='search']) .dw-hook {
   text-wrap: balance;
 }
 /* the words naming the radical and the radical stay on one line (owed repair 4) */
-html:is([data-room='tray'], [data-room='search']) .dw-keep { white-space: nowrap; }
-html:is([data-room='tray'], [data-room='search']) .dw-pk {
+html:is([data-room='search']) .dw-keep { white-space: nowrap; }
+html:is([data-room='search']) .dw-pk {
   padding: 0 2px;
   font: 800 var(--type-reading)/1 var(--font-headword);
   color: var(--color-ink);
 }
-html:is([data-room='tray'], [data-room='search']) .dw-fam {
+html:is([data-room='search']) .dw-fam {
   margin: 6px 0 0;
   font: 400 var(--type-caption)/1.4 var(--font-data);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
   color: var(--color-muted);
 }
-html:is([data-room='tray'], [data-room='search']) .dw-go {
+html:is([data-room='search']) .dw-go {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   margin-top: 6px;
 }
-html:is([data-room='tray'], [data-room='search']) .dw-go .dw-pk { font-size: var(--type-lead); color: inherit; padding: 0; }
-html:is([data-room='tray'], [data-room='search']) .dw-go-l:empty { display: none; }
+html:is([data-room='search']) .dw-go .dw-pk { font-size: var(--type-lead); color: inherit; padding: 0; }
+html:is([data-room='search']) .dw-go-l:empty { display: none; }
 html:is([data-room='tray'], [data-room='review'], [data-room='search']) .today-arrow {
   position: relative;
   display: inline-block;
@@ -262,89 +328,10 @@ html:is([data-room='tray'], [data-room='review'], [data-room='search']) .today-a
   transform: translateY(-50%) rotate(45deg);
   transform-origin: 50% 50%;
 }
-html:is([data-room='tray'], [data-room='search']) :is(.dw-go, .today-then, .today-universe):hover .today-arrow { transform: translateX(3px); }
-:root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku']):is([data-room='tray'], [data-room='search']) .dw-glyph {
+html:is([data-room='tray'], [data-room='search']) :is(.dw-go, .today-then, .today-universe, .today-word, .today-all):hover .today-arrow { transform: translateX(3px); }
+:root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku']):is([data-room='search']) .dw-glyph {
   text-shadow: 0 0 24px color-mix(in srgb, var(--color-gold) 30%, transparent);
 }
-
-/* ---- S · today's two lines (John, 2026-10-16: "i hate the plus symbols above the artile and word box. the box in
-   general is bad taste"): no box and no box inside one. Under the day's word, two plain lines on the page, each under
-   a hairline of the page's rule: the cards waiting (#review-start), then today's reading. The line in the house's UI face,
-   the story's title in its reading face, the room's own arrow at the end; quiet ink, the accent only on the arrow. ---- */
-html[data-room='tray'] body:not([data-view='drift']) #app > main > .today-line {
-  position: relative;
-  z-index: 2;
-  /* the hero keeps 44 px under its horizon (the old box rose into it): the first hairline stands 10 px under the horizon */
-  margin: -34px 0 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-}
-html[data-room='tray'] .today-line > :is(#review-start, .today-then) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: 'l a' 't a' 'n a';
-  align-items: center;
-  column-gap: 14px;
-  row-gap: 4px;
-  width: 100%;
-  min-height: 58px;
-  margin: 0;
-  padding: 13px 2px 14px;
-  border: 0;
-  border-top: var(--stroke-hairline) solid var(--color-rule);
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--color-ink);
-  text-align: left;
-  cursor: pointer;
-}
-html[data-room='tray'] .today-line > :last-child { border-bottom: var(--stroke-hairline) solid var(--color-rule); }
-html[data-room='tray'] .today-line > :is(#review-start, .today-then):hover:where(:not(:disabled)) { background: color-mix(in srgb, var(--color-ink) 4%, transparent); }
-html[data-room='tray'] .today-line > :is(#review-start, .today-then):focus-visible { outline: none; box-shadow: var(--focus-ring); }
-html[data-room='tray'] .today-line #review-start > .l-ja { grid-area: l; min-width: 0; font: 600 var(--type-lead)/1.3 var(--font-ui); letter-spacing: 0; color: var(--color-ink); }
-html[data-room='tray'] .today-line #review-start .review-start-min {
-  grid-area: t;
-  font: 500 var(--type-label)/1 var(--font-data);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
-  color: var(--color-muted);
-  white-space: nowrap;
-}
-html[data-room='tray'] .today-line #review-start.quiet { cursor: default; }
-html[data-room='tray'] .today-line #review-start.quiet > .l-ja { font-weight: 500; color: var(--color-muted); }
-html[data-room='tray'] .today-line :is(#review-start, .today-then) .today-arrow { grid-area: a; color: var(--color-accent); }
-html[data-room='tray'] .today-then-l {
-  grid-area: l;
-  font: 600 var(--type-caption)/1.2 var(--font-ui);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--color-muted);
-}
-html[data-room='tray'] body:not(.ui-bi) .today-then-l { letter-spacing: 0.2em; text-transform: none; }
-html[data-room='tray'] .today-then-title {
-  grid-area: t;
-  min-width: 0;
-  overflow: visible;
-  /* the day's reading is named whole, up to two lines, never cut to a fragment, and its Japanese breaks only between
-     phrases (todayPhrases gives the break points) */
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-  display: block;
-  text-wrap: balance;
-  font: 600 var(--type-body)/1.4 var(--font-reading);
-  color: var(--color-ink);
-}
-html[data-room='tray'] .today-then-n {
-  grid-area: n;
-  font: 400 var(--type-caption)/1 var(--font-data);
-  font-variant-numeric: tabular-nums;
-  color: var(--color-muted);
-}
-html[data-room='tray'] body:not([data-view='drift']) #app > main > .today-line + .sem-empty { margin-top: 26px; }
 
 /* ---- the deck room, folded under the line: mono numbers on hairlines ---- */
 html[data-room='tray'] .today-detail { margin: 30px 0 8px; }
@@ -388,7 +375,7 @@ html[data-room='tray'] .today-detail-sum {
 }
 :is(.today-detail-toggle[aria-expanded='false'], details:not([open]) > summary) .today-detail-caret { transform: rotate(-45deg); }
 /* the record drawer (tighten pass, 2026-11-10): one closed row at the foot, the Decks row first inside it */
-html[data-room='tray'] .today-record { margin: 30px 0 8px; }
+html[data-room='tray'] .today-record { margin: 0; }
 html[data-room='tray'] .today-record > summary { list-style: none; }
 html[data-room='tray'] .today-record > summary::-webkit-details-marker { display: none; }
 html[data-room='tray'] .today-record-name { margin-right: auto; font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink); }
@@ -455,55 +442,20 @@ html[data-room='tray'] .today-detail-body .deck-row.deck-head > span {
 html[data-room='tray'] .today-detail-body .deck-row.deck-all .d-name { font-weight: 600; }
 html[data-room='tray'] .today-detail-body .deck-row:disabled { color: var(--color-ink-2); }
 
-/* ---- round 4 (T1): the sky is the doorway into the whole universe ----
-   Every star is a real word; open sky in the band is the door up; the caption says so in words. */
-/* near to far, told by size and ink alone: the day's family in the room's ink-blue nearest the
-   word, his own words in full ink, the reading half-lit, the far field and its kanji faint */
-/* Material II (slice M): the far field was faint below reading (its kanji 1.7:1, the half-lit readings 2.6:1 in 凱風快晴).
-   Depth is still near to far — size first, then ink lifting toward the paper the way a bokashi lifts — but every star now
-   reads: a reading ≥ 4.5:1, a far kanji (large) ≥ 3:1, in every world */
-html[data-room='tray'] .today-star.kin { opacity: 1; color: var(--color-accent); }
-html[data-room='tray'] .today-star.mine { opacity: 0.9; }
-html[data-room='tray'] .today-star.read { opacity: 0.92; color: color-mix(in srgb, var(--color-accent) 72%, var(--color-ink)); }
-html[data-room='tray'] .today-star.far { opacity: 0.78; color: var(--color-ink-2); }
-html[data-room='tray'] .today-star.glyph { opacity: 0.56; color: var(--color-ink); }
-/* at night his due words burn gold and the day's family keeps the room's blue, as by day */
-:root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])[data-room='tray'] .today-star.kin {
-  color: var(--color-accent);
-  text-shadow: 0 0 10px color-mix(in srgb, var(--color-accent) 30%, transparent);
-}
-:root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])[data-room='tray'] .today-star.far { color: var(--color-ink); opacity: 0.64; }
-html[data-room='tray'] body:not([data-view='drift']) #app > main > .today-hero > .today-universe {
-  /* the band's own caption, at the right end of its near lane: it never meets the date line */
-  position: relative;
-  z-index: 3;
-  align-self: flex-end;
-  margin: 0 -6px 0 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 6px 0 10px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
-  color: var(--color-accent);
-  font: 600 var(--type-label)/1 var(--font-ui);
-  letter-spacing: 0.01em;
-  cursor: pointer;
-  transition: transform var(--motion-press) var(--ease-standard);
-}
-html[data-room='tray'] body:not([data-view='drift']) #app > main > .today-hero > .today-sky + .today-universe { margin-top: -44px; }
-html[data-room='tray'] .today-universe .today-arrow { width: 16px; margin-left: 0; }
-/* the town stands only at night, its lit windows under the word; by day the sky is left clear
-   down to the horizon's hairline (round 4: by day its grey blocks read as a bar chart) */
-html[data-room='tray'] body:not([data-view='drift']) { --today-roof: transparent; }
-:root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])[data-room='tray'] body:not([data-view='drift']) { --today-roof: color-mix(in srgb, var(--color-ground) 55%, #000); }
 html[data-room='door'] body.ginga #door-paper .today-roofs { fill: transparent; }
 :root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])[data-room='door'] body.ginga #door-paper .today-roofs { fill: rgb(6 8 14 / 62%); }
 /* the door's invitation in 日本語 is upright: Japanese is never set in a synthetic italic (the shell's
    italic caption rule outranked its own upright 日本語 rule on specificity) */
-html[data-room='door'] body.ginga:not(.ui-bi) #drift-layer #hint { font-style: normal; letter-spacing: 0.12em; }
+/* the first screen's one line: the kicker's voice (small caps, the interface face), upright in both languages, a touch more
+   ink than before so it holds on the pale foot of the sky */
+html[data-room='door'] body.ginga #drift-layer #hint {
+  font: 600 var(--type-caption)/1.3 var(--font-ui);
+  font-style: normal;
+  letter-spacing: 0.14em;
+  color: color-mix(in srgb, var(--ink, #23303f) 86%, transparent);
+}
+html[data-room='door'] body.ginga.ui-bi #drift-layer #hint { text-transform: uppercase; }
+html[data-room='door'] body.ginga:not(.ui-bi) #drift-layer #hint { letter-spacing: 0.12em; }
 /* rising from Today's sky, the universe grows out of the point that was touched (transform and
    opacity only); it takes no touch until it has arrived, so the water's own hit-testing never
    meets a moving layer */
