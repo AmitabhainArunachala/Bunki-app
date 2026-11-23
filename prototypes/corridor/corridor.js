@@ -10747,21 +10747,21 @@ function renderSavedShelf(main) {
     button.type = 'button';
     if (id) button.id = id;
     if (place.kind === 'list') button.dataset.list = place.name;
-    const [ja, en] = placeWords(place);
+    const [ja, en] = place.kind === 'review' ? ['保存した語', 'Saved words'] : placeWords(place);
     button.append(el('span', 'saved-shelf-name', tx(ja, en)));
     if (count) button.append(el('span', 'saved-shelf-count', tx(`${count}語`, `${count} ${count === 1 ? 'word' : 'words'}`)));
     button.setAttribute('aria-label', tx(`${ja} · ${count}語`, `${en} · ${count} ${count === 1 ? 'word' : 'words'}`));
     button.addEventListener('click', () => openSavedPlacePage(place, button));
     return button;
   };
-  row.append(slip({ kind: 'review' }, S.taken.length, { id: 'saved-shelf-review' }));
+  if (S.taken.length) row.append(slip({ kind: 'review' }, S.taken.length, { id: 'saved-shelf-review' }));
   // the lists are rows of one sheet under the one primary, Review
   const lists = el('div', 'saved-shelf-lists');
   for (const name of listsByRecency(S.lists, S.saveMemory)) lists.append(slip({ kind: 'list', name }, S.lists[name].length));
   if (lists.childElementCount) row.append(lists);
   shelf.append(row);
-  if (!S.taken.length) shelf.append(el('p', 'saved-shelf-note', tx('語をタップして「保存」を押すと、保存先を選べる。',
-    'Tap a word, press Save, and choose where it goes.')));
+  if (!S.taken.length) shelf.append(el('p', 'saved-shelf-note', tx('読みながら保存した語は、ここに残る。',
+    'Words you save while reading are kept here.')));
   (main.querySelector(':scope > .words-book') || main).append(shelf);
 }
 // a press outside the panel puts it away, as a press outside a menu does
@@ -36320,7 +36320,7 @@ function renderSearchPage(main) {
   if (typeof S.searchLens !== 'string') S.searchLens = 'words';
   const SEARCH_LENSES = [
     ['words', 'ことば', 'Words'],
-    ['skip', '形から', 'Find by shape'],
+    ['skip', '形', 'Shape'],
     ['parts', '部品', 'Parts'],
     ['radical', '部首', 'Radical'],
     ['draw', '手書き', 'Draw'],
@@ -37607,7 +37607,6 @@ function renderWordsDoors(main) {
     return b;
   };
   doors.append(
-    door('words-kanji', '漢字を調べる', 'Kanji by shape', 'kanjidex', 'パーツ・画数・部首から探す。', 'Find a kanji by its parts, strokes or radical.'),
     door('words-grammar', '文法', 'Grammar', 'grammar', 'N5からN1まで、例文つき。', 'Patterns from N5 to N1, with examples.'),
     door('words-web', '言葉のつながり', 'Word web', 'thesaurus', '意味と漢字でつながる語。', 'Words linked by meaning and shared kanji.'),
     door('words-idioms', '四字熟語', 'Four-character idioms', 'yoji', '読みの順。どれも項目へひらく。', 'In reading order; each opens its entry.'),
