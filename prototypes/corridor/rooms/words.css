@@ -1226,7 +1226,7 @@ html:not(#\#):not(#\#):not(#\#) #sheet .kj-hero .kj-facts > .lens-door { flex: 1
 html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :not(h2.headword, .voice-say, p.reading, p.entry-facts, p.depth-basis, .sheet-bar, .scale-thread, .entry-sources) {
   border-inline: var(--space-4) solid var(--tone-raised);
   background-color: var(--tone-raised);
-  box-shadow: inset var(--stroke-hairline) 0 0 var(--color-line), inset calc(-1 * var(--stroke-hairline)) 0 0 var(--color-line);
+  box-shadow: var(--stroke-hairline) 0 0 var(--color-line), calc(-1 * var(--stroke-hairline)) 0 0 var(--color-line);
 }
 html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow {
   margin: 0; padding: var(--space-6) 0 var(--space-2); border-top: 0;
@@ -1235,14 +1235,14 @@ html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow {
 }
 html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='meaning'] {
   margin-top: var(--space-4); padding-top: var(--space-5); background-image: none;
-  border-radius: var(--radius-card) var(--radius-card) 0 0; box-shadow: inset 0 var(--stroke-hairline) 0 var(--color-line), inset var(--stroke-hairline) 0 0 var(--color-line), inset calc(-1 * var(--stroke-hairline)) 0 0 var(--color-line);
+  border-radius: var(--radius-card) var(--radius-card) 0 0; box-shadow: 0 calc(-1 * var(--stroke-hairline)) 0 var(--color-line), var(--stroke-hairline) 0 0 var(--color-line), calc(-1 * var(--stroke-hairline)) 0 0 var(--color-line);
 }
 html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] > p.eyebrow {
   margin: 0; padding: var(--space-6) 0 var(--space-2); border-top: 0;
   background: linear-gradient(var(--color-edge-strong), var(--color-edge-strong)) top var(--space-4) left 0 / 100% var(--stroke-hairline) no-repeat;
   font: 600 var(--type-caption)/1.3 var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase;
 }
-html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .study-fold { margin: 0; padding-bottom: var(--space-4); border-radius: 0 0 var(--radius-card) var(--radius-card); box-shadow: inset 0 calc(-1 * var(--stroke-hairline)) 0 var(--color-line), inset var(--stroke-hairline) 0 0 var(--color-line), inset calc(-1 * var(--stroke-hairline)) 0 0 var(--color-line); }
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .study-fold { margin: 0; padding-bottom: var(--space-4); border-radius: 0 0 var(--radius-card) var(--radius-card); box-shadow: 0 var(--stroke-hairline) 0 var(--color-line), var(--stroke-hairline) 0 0 var(--color-line), calc(-1 * var(--stroke-hairline)) 0 0 var(--color-line), var(--elevation-card); }
 /* one row component for every list under the block: 60 px, a serif title, a chevron at the right */
 html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows > .entry-row { min-height: 60px; }
 html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows .row-main { font: 700 var(--type-lead)/1.3 var(--font-headword); }
