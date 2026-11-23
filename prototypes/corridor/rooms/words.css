@@ -350,8 +350,7 @@ html[data-room='search'] body .search-page #search-skip-opener { display: none; 
 html #sheet .kj-book {
   position: relative;
   max-width: 680px;
-  margin-inline: auto;
-  margin: var(--space-3) 0 var(--space-3);
+  margin: var(--space-3) auto;   /* centred in the page's column (a later 'margin' shorthand had cancelled the auto) */
   padding: var(--space-3) var(--space-4) var(--space-5);
   /* bokashi: atenashi — the kanji page's sheet — light: the world's raised paper, a breath of its key pigment, edgeless */
   background: radial-gradient(130% 90% at 100% 0%, var(--tone-raised), color-mix(in srgb, var(--tone-key) 3%, var(--tone-raised))) var(--tone-raised);
@@ -996,7 +995,8 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) {
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword)::before { grid-column: 1 / -1; order: -20; margin-inline: calc(-1 * var(--word-gutter)); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > * { grid-column: 1 / -1; order: 10; min-width: 0; margin: 0; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .sheet-bar { order: -10; margin-inline: calc(-1 * var(--word-gutter)); }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .scale-thread { order: -9; }
+/* the strip runs the full width like the bar above it, and its first step stands just outside the page's column */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .scale-thread { order: -9; margin-inline: calc(-1 * var(--word-gutter)); padding-inline: max(12px, calc(var(--word-gutter) - 8px)); }
 
 /* ---- the lacquer block: the word, its sound, its facts, what you know of it ---- */
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(h2.headword, .voice-say[data-voice-say='entry-headword'], p.reading, p.entry-facts, p.depth-basis) {

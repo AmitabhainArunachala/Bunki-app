@@ -5531,6 +5531,9 @@ body[data-furigana='0'] #drift-layer .word .yomi { opacity: 0; }
    resting under 宙 never shows a sliver to its left */
 #sheet > .scale-thread { --thread-reserve: calc(max(12px, calc(var(--page-gutter, 20px) - 8px)) + 46px); }
 #sheet > .scale-thread > [data-scale-out] { box-shadow: calc(-1 * max(12px, calc(var(--page-gutter, 20px) - 8px))) 0 0 var(--color-bar, var(--ed-paper)); }
+/* on a wide screen that start padding is hundreds of px and the shadow is only 宙's own width: it showed as a pale
+   square far to the left. The strip does not scroll at that width, so there is nothing for it to cover. */
+@media (min-width: 900px) { #sheet > .scale-thread > [data-scale-out] { box-shadow: none; } }
 .scale-thread > [aria-current='step'] { font-weight: 600; }
 .scale-thread > button:disabled { cursor: default; opacity: 1; }
 #sheet > .scale-thread { position: sticky; top: calc(45px + env(safe-area-inset-top, 0px)); z-index: 3; display: flex; max-width: none; margin: 0 calc(-1 * var(--page-gutter, 32px)) var(--space-3, 12px); padding-inline: max(12px, calc(var(--page-gutter, 20px) - 8px)); background: var(--color-bar, var(--ed-paper)); box-shadow: 0 1px 0 color-mix(in srgb, currentColor 12%, transparent); }
