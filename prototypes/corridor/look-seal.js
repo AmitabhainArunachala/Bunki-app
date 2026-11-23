@@ -160,13 +160,15 @@
   }
   /* is one of the app's own look controls in front of the learner now? */
   function appSealInPage() {
+    if (one('#bar-gate, #sheet-gate, #ginga-symbol')) return true;            // the gate's menu holds the Look row (frame, 2026-11-23)
     if (one('#gate-menu') || one('#stroke-world-seal')) return true;          // the menu's Look row; the writing room's seal
     if (sheetOpen()) return false;                                             // a page covers the room and its bar
     return !!one('button#ginga-theme-seal, #app > .chrome > button#theme-seal');
   }
   function wanted() {
     if (!document.body || document.body.dataset.ready !== '1') return false;
-    if (document.body.classList.contains('zen')) return false;   // (2026-11-14) the deck's room is no longer left out
+    if (document.body.classList.contains('zen')) return false;
+    if (one('.kp-top-study')) return false;                      // the card's own bar stands at that corner (frame, 2026-11-23)   // (2026-11-14) the deck's room is no longer left out
     return !appSealInPage();
   }
   function sync() {

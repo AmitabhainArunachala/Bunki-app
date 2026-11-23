@@ -2874,7 +2874,6 @@ html[data-live-depth='1'] #bunki-reports-root .br-sheet { box-shadow: -12px 8px 
 html[data-live-depth='1'] #bunki-reports-root .br-sheet::backdrop { background: color-mix(in srgb, var(--zen-stage-deep) 38%, transparent); }
 html[data-live-depth='1'] #bunki-prototype-root .pl-sheet { box-shadow: -12px 8px 60px color-mix(in srgb, var(--zen-stage-deep) 20%, transparent); }
 html[data-live-depth='1'] #bunki-prototype-root .pl-sheet::backdrop { background: color-mix(in srgb, var(--zen-stage-deep) 38%, transparent); }
-html[data-live-depth='1'] #bunki-prototype-root .pl-intro { box-shadow: 0 2px 6px rgb(0 0 0 / 6%), 0 12px 32px color-mix(in srgb, var(--zen-stage-deep) 14%, transparent); }
 html[data-live-depth='1']:is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='iwa'], [data-theme='akafuji'], [data-theme='keyblock']):not(#\#) #shelf-body .shelf-mast-name img.shelf-art { box-shadow: 0 0 0 1px color-mix(in srgb, var(--zen-stage-deep) 16%, transparent), 0 2px 6px -1px color-mix(in srgb, var(--zen-stage-deep) 28%, transparent); }
 
 /* =====================================================================================
