@@ -26219,7 +26219,6 @@ function chromeKeep() {
     review: { saved: savedNow, toggle: () => { const now = chromeKeepTarget(); return now ? toggleWordSave(now.node, now.label) : false; } },
     // P4-3 · its drawer holds places only: the word's Copy is in its box and its strip
   });
-  button.hidden = !target;
   button.dataset.saveKey = target ? `${target.node.t}:${target.node.id}:${target.node.reading || ''}` : '';
   if (!target) button.dataset.saveRest = '';
   if (target && (target.held || target.identityHeld)) button.classList.add('reader-capture-held');
@@ -35681,12 +35680,12 @@ const THEME_STORE = 'kairo-theme';
 /* The interface language (Japanese with English, or Japanese only) is the learner's choice and stays chosen: it is
  * kept on the device beside the look. Until 2026-11-24 it was held in memory only and every reload reset it. */
 /* Trial doors. Three features were built as trials and each leads to one fixed item: quests (one word, 職業), the
- * kanji rooms (one unit) and the Orbit word field (a preview). Their doors stand outside a learner's path. The notes
- * sheet (試) carries one switch that puts the doors back, kept on the device, so a trial can be opened without it
- * standing in every learner's way. Nothing of the features themselves was removed. */
+ * kanji rooms (one unit) and the Orbit word field (a preview). Their doors are shown, as they always were. The notes
+ * sheet (試) carries one switch that takes the three doors out of a learner's path, kept on the device, so the app
+ * can be looked at without them before anyone decides to remove them. */
 const TRIAL_DOORS_STORE = 'bunki-trial-doors';
 function trialDoors() {
-  try { return localStorage.getItem(TRIAL_DOORS_STORE) === '1'; } catch { return false; }
+  try { return localStorage.getItem(TRIAL_DOORS_STORE) !== '0'; } catch { return true; }
 }
 if (typeof window !== 'undefined') {
   (window.__bunkiPrototypeRows ||= []).push({
@@ -35694,7 +35693,7 @@ if (typeof window !== 'undefined') {
     name: ['試作の入口（クエスト・字の部屋・廻）', 'Trial doors: quests, kanji rooms, Orbit'],
     on: trialDoors,
     set: (on) => {
-      try { if (on) localStorage.setItem(TRIAL_DOORS_STORE, '1'); else localStorage.removeItem(TRIAL_DOORS_STORE); } catch { /* no storage */ }
+      try { if (on) localStorage.removeItem(TRIAL_DOORS_STORE); else localStorage.setItem(TRIAL_DOORS_STORE, '0'); } catch { /* no storage */ }
       render();
     },
   });
@@ -36899,11 +36898,8 @@ function buildGateMenu(root, over = false) {
   const look = navStation('nav-look', ['配色', 'Look'], ['アプリの色と紙', "The app's colours and paper"], () => {}, { end: seal });
   look.setAttribute('aria-label', `${tx('配色', 'Look')} — ${worldName(THEME_UI[themeIx()])}`);
   attachWorldPicker(look);
-  // the language: with the tabs the bar holds no switch, so the gate's menu does (frame, 2026-11-23)
-  const lang = navStation('nav-lang', ['表示言語', 'Language'],
-    S.lang === 'ja' ? ['日本語だけ', 'Japanese only'] : ['日本語と English', 'Japanese with English'],
-    () => { setUiLang(S.lang === 'ja' ? 'bi' : 'ja'); render(); });
-  more.append(look, lang);
+  // no language row: the bar's EN switch and Settings hold it (lean pass, 2026-11-22)
+  more.append(look);
   if (places.childElementCount) bar.append(places);
   bar.append(more);
   root.append(bar);
@@ -38015,7 +38011,7 @@ function render() {
   // 2026-10-13: "cleanliness of buttons and connections … navigability"): the colour theme and the
   // interface language live in Progress → Settings, and Review is a station on the tab bar. The
   // current layout, and any nav without the tab bar, keep the preferences and doors here.
-  const barDoors = S.variants.nav !== 'tabs';
+  const barDoors = S.variants.nav !== 'tabs' || !placesLayout();
   // The gate on every bar (frame, 2026-11-10; John: the first screen's torii is "the TOORI, and portal to the menu and
   // navigation the whole app"; "the whole top is quite crowded"): in the current layout with the tabs the bar holds Back,
   // the gate, search and the language (and the article's Save). The look lives in the gate's menu, and the Learn and Today

@@ -81,10 +81,6 @@ const NEW = [
     lineJa: '検索が先頭です。文法、四字熟語、形で探す、ことばの網は、同じ本のページになりました。',
     lineEn: 'Search leads. Grammar, four-character idioms, kanji by shape and the word web are pages of the same book.',
     go: './?room=search' },
-  { id: 'bar', ja: '上の帯', en: 'A leaner top bar',
-    lineJa: '戻る、門、耳、検索だけです。表示言語は門のメニューにあります。',
-    lineEn: 'Back, the gate, listening and search. The language switch is in the gate menu.',
-    go: './?room=shelf' },
 ];
 const NOT_YET = [
   ['ワンタップの不具合報告：中継先とその鍵が必要です。', 'One-tap problem reports: they need a relay and its key.'],
@@ -212,6 +208,8 @@ function appUnder(box) {
   return null;
 }
 /** the box of a bar of the app's standing at the top of the screen now, or null */
+/** the narrowest screen on which the button is seated in a bar (the stylesheet's spacer uses the same number) */
+const BAR_SEAT_MIN = 700;
 function topBar(selector) {
   const node = document.querySelector(selector);
   if (!node || node.closest('[hidden]')) return null;
@@ -227,7 +225,9 @@ function topBar(selector) {
 function place() {
   const html = document.documentElement;
   const study = topBar('.kp-top-study');
-  const bar = !study && (topBar('#sheet > .sheet-bar') || topBar('#app > .chrome'));
+  // on a phone the bar is full (Back, the ear, the gate, search, the language and an article's Save): the button keeps
+  // its old place above the report bug there, and takes the bar's end only where the bar has room for it
+  const bar = !study && innerWidth >= BAR_SEAT_MIN && (topBar('#sheet > .sheet-bar') || topBar('#app > .chrome'));
   if (bar) {
     html.dataset.plBar = 'top';
     rail.dataset.plAt = 'bar';
