@@ -8395,59 +8395,6 @@ const TOPIC_BLOCKS = {
 /** The picture band, or null: a story with no picture shows its key kanji set large in the world's ink on the world's
  * paper — one 書 sheet, no category word — and a story with neither has no band at all, never a placeholder block
  * (N, the lead 2026-10-17: the first screen had a plain "CULTURE" block where a print stood). */
-// This is a device demonstration, never a learner observation or review event.
-const WORD_LADDER_DEMO_KEY = 'kairo-word-ladder-demo-v1';
-let wordLadderDemoSeen = false;
-function freshWordLadderRecord() {
-  // Native notes and imported practice have history outside the portable roots.
-  // Wait for the admitted snapshot rather than calling an unread record fresh.
-  const notes = currentRecordNoteView();
-  if (!notes || ['noteViews', 'readingViews', 'sourceReferenceViews', 'examAttemptViews', 'assessmentResultViewsV2']
-    .some(key => !Array.isArray(notes[key]) || notes[key].length) ||
-    notes.assessmentLearningViewsV2?.followups?.length || notes.assessmentLearningViewsV2?.suppressions?.length) return false;
-  // The sky persists its empty default at boot; that alone is not learner history.
-  // Unknown extensions remain history: the demonstration never guesses them away.
-  const keysAre = (value, keys) => value && typeof value === 'object' && !Array.isArray(value) &&
-    Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
-  const empty = value => keysAre(value, []);
-  // everything-on prototype: with the journey ON every record gets its m4Journey root at first boot, and as an unknown
-  // extension it counted as history, so the demonstration never played for a new learner (the learner walk caught it).
-  // A root holding no help, answer, visit, quest, kept build or participation is not learner history either
-  const idleJourney = root => !!root && typeof root === 'object' && root.protocol === 'journey-r2' &&
-    !root.goals?.length && !root.projects?.length && !root.daily?.events?.length && !root.daily?.attempts?.length &&
-    !root.daily?.visits && !root.progress?.participated && !root.progress?.retiredGoals && !root.progress?.retiredProjects;
-  const pristineExtras = Object.entries(S.storeExtras || {}).every(([key, value]) => (key === 'm4Journey' && idleJourney(value)) ||
-    key === 'driftState' &&
-    keysAre(value, ['format', 'version', 'store']) && value.format === 'kairo-drift-state' && value.version === 1 &&
-    keysAre(value.store, ['known', 'unknown', 'lk', 'lu']) && empty(value.store.known) && empty(value.store.unknown) &&
-    value.store.lk === 0 && value.store.lu === 0);
-  return !S.storeReadOnly && pristineExtras &&
-    !Object.entries(S.readerPos || {}).some(([id, position]) => id !== S.passageId || position > 0) &&
-    !['taken', 'revlog', 'obslog', 'sessions', 'writing', 'sentenceDrafts'].some(key =>
-    Array.isArray(S[key]) ? S[key].length : S[key] && Object.keys(S[key]).length) &&
-    !['srs', 'readDone', 'assessmentLibrary', 'assessmentLibraryV2', 'assessmentLearning',
-      'assessmentReceived', 'assessmentQuestionPractice', 'guidedProgress', 'calibration', 'lessonsDone', 'mockDone', 'deepWords', 'lists',
-      'sentencePractice', 'teacherContexts', 'teacherDrafts', 'aiReading', 'aiReadings', 'aiChat', 'aiQuiz',
-      'mockRun', 'suspended', 'stats', 'feedLibrary', 'publisherLibrary', 'sourceInbox'].some(key =>
-      S[key] && Object.keys(S[key]).length);
-}
-function demonstrateWordLadder(reader) {
-  if (wordLadderDemoSeen || !freshWordLadderRecord()) return;
-  try { if (localStorage.getItem(WORD_LADDER_DEMO_KEY) === '1') return; } catch { /* session guard below */ }
-  setTimeout(() => {
-    if (!reader.isConnected || S.stack.length || ladderVisit || !freshWordLadderRecord()) return;
-    const anchor = [...reader.querySelectorAll('.tok.content')].find(node => {
-      const box = node.getBoundingClientRect();
-      return box.top > 80 && box.bottom < innerHeight - 80;
-    });
-    const door = anchor && readerTokenDoors.get(anchor);
-    if (!door) return;
-    wordLadderDemoSeen = true;
-    try { localStorage.setItem(WORD_LADDER_DEMO_KEY, '1'); } catch { /* session only */ }
-    door.quickLook('programmatic', { demo: true });
-  }, 650);
-}
-
 /** The kanji school grade an article's characters reach (the 学年 filter's measure), as a quiet tag. */
 /** The article's picture under its headline, when one has been drawn (FEEL pass 2026-10-02): the
  * same picture as its shelf card, full text width, captioned. An N3 rewrite shows its original's. */
@@ -14352,7 +14299,6 @@ function renderReader(main) {
   // The same token elements and handlers are mounted; no layout or focus is needed here.
   installReaderRoving(reader);
   main.append(readerHelp(), reader);
-  demonstrateWordLadder(reader);
   main.append(renderReadingPlaces(p));
 
   // The article's foot: finish the reading, then everything about the text itself — source,

@@ -397,3 +397,7 @@ html[data-pl-bar='study'] body:has(#bunki-reports-root .br-rail) #app .kp-top-st
   #bunki-prototype-root h2 { font-size: var(--type-section, 24px); }
   #bunki-prototype-root .pl-sheet { height: 100dvh; }
 }
+
+/* On a word or character page there is no tab bar for the report glyph to sit in, so it floated over the text.
+   While the note button is on the page it is the way to say something is off there; the glyph steps aside. */
+html:has(#bunki-prototype-root .pl-open) body:has(#sheet) #bunki-reports-root .br-rail { visibility: hidden; }
