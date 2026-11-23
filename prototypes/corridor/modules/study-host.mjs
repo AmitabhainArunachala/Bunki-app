@@ -1,5 +1,5 @@
 /** study-host seam: split out of corridor.js (G3); now edited here directly. */
-import { D, DOJO_DECKS, INK_DEPTH, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, bi, cardRecall, deckSummaries, el, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kataToHira, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn } from '../corridor.js';
+import { D, DOJO_DECKS, INK_DEPTH, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, bi, cardRecall, deckSummaries, el, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kataToHira, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit } from '../corridor.js';
 import { meGoal } from './learner.mjs';
 import { readerCaptureReasonText } from './capture.mjs';
 import { lookup } from './dictionary.mjs';
@@ -727,9 +727,12 @@ function renderLearnStage(main, doors) {
   const goalDeck = LEARN_STAGE_DECKS.find(([, , level]) => level === goalLevel)?.[0] || '';
   const best = loaded.slice().sort((a, b) => b[2].due - a[2].due || (b[0] === goalDeck) - (a[0] === goalDeck) || b[2].fresh - a[2].fresh)[0];
   const sitting = best && (best[2].due || best[2].fresh) ? best : null;
+  // A learner working toward a test below the levels the decks reach (N5, N4, N3), with nothing due and no deck begun,
+  // is offered the next unit of the kanji course, the app's path from the first characters, instead of N2 cards
+  const lessonUnit = !due && goalLevel && !goalDeck && !LEARN_STAGE_DECKS.some(([id]) => deckWordsBegun(id)) ? nextCourseUnit() : null;
   // Review is every card's home in the layout under test: the learner's own saved words lead when
   // they wait (the founding need: "I don't want to lose it"), else the deck with a sitting ready
-  const deckStage = places ? !due && !!sitting : !!sitting;
+  const deckStage = !lessonUnit && (places ? !due && !!sitting : !!sitting);
   const order = due && !deckStage ? todayQueue().order : [];
   const face = deckStage ? { item: null } : due ? learnStageFace(order) : { item: null };
   const fan = el('div', 'learn-fan');
@@ -741,7 +744,13 @@ function renderLearnStage(main, doors) {
   const card = el('div', 'learn-card');
   const meta = el('p', 'learn-card-meta');
   const text = el('p', 'learn-card-text');
-  if (deckStage) {
+  if (lessonUnit) {
+    meta.textContent = tx('次の一課 · 字', 'next lesson · characters');
+    text.classList.add('is-word');
+    text.lang = 'ja';
+    text.dataset.uiContent = 'learning';
+    text.textContent = lessonUnit.targets.map((target) => target.kanji).join('');
+  } else if (deckStage) {
     const deck = DOJO_DECKS.find((d) => d.id === sitting[0]);
     meta.textContent = tx('次の一席 · デッキ', 'next sitting · deck');
     text.classList.add('is-deck');
@@ -781,6 +790,16 @@ function renderLearnStage(main, doors) {
 
   // The ready deck's primary starts its sitting. Today's saved cards keep their own
   // quiet door; without a deck sitting, that review door leads the stage.
+  if (lessonUnit) {
+    const go = el('button', 'learn-go learn-go-lesson');
+    go.type = 'button';
+    go.dataset.stageUnit = lessonUnit.id;
+    go.append(el('span', 'learn-go-t', tx('この課を始める', 'Begin this lesson')));
+    go.addEventListener('click', () => startKanjiCourseUnit(lessonUnit.id));
+    stage.append(go);
+    main.append(stage);
+    return;
+  }
   const review = doors.review;
   review.classList.add('learn-go');
   if (due && !deckStage && places) {
@@ -817,6 +836,13 @@ function renderLearnStage(main, doors) {
     if (due) stage.append(review);
   }
   main.append(stage);
+}
+
+/** The first unit of the kanji course that still has a lesson not done, or null (no course here, or all of it done). */
+function nextCourseUnit() {
+  const course = window.BunkiKanjiCourse;
+  if (!course) return null;
+  return course.listUnits().find((unit) => ['meaning', 'reading'].some((kind) => !S.lessonsDone?.[course.lessonId(unit.id, kind)])) || null;
 }
 
 function deckSittingButton([id, short, sum]) {
