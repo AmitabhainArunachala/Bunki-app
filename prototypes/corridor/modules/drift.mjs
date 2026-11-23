@@ -512,20 +512,62 @@ function renderTodayWord(pick) {
   return block;
 }
 
-function renderTodayLine(today, door, read) {
-  const line = el('section', 'today-line');
+/** The reading begun and not finished: a story whose scroll place is past the first screen and that is not marked read
+ * (the same test the shelf's "in progress" tag uses). Today's own pick comes first when it is one. */
+function todayInProgress(read) {
+  const pos = S.readerPos || {};
+  const begun = (p) => p && (pos[p.id] || 0) > 300 && !owns(S.readDone || {}, p.id);
+  if (begun(read?.passage)) return read.passage;
+  return (D.passages || []).find((p) => begun(p) && D.libraryDiscoverable?.(p) !== false && !String(p.file || '').startsWith('archive/')) || null;
+}
+
+/** Today's one next thing: one dark block (the room's title, one subject, one filled door, at most one quiet line).
+ * `extra` carries what only the room's builder knows: head (date and title), resume (a passage begun), cardsSub (the
+ * line under the cards), freshSub (the line under a first reading), and the universe door for a learner with nothing else. */
+function renderTodayLine(today, door, read, extra = {}) {
+  const line = el('section', 'today-line today-next');
   line.setAttribute('aria-label', tx('今日', 'Today'));
-  if (door) line.append(door);
-  if (read) {
-    const then = el('button', 'today-then');
+  if (extra.head) line.append(extra.head);
+  const resume = extra.resume || null;
+  const due = !!door && !door.disabled;
+  const kind = resume ? 'resume' : due ? 'cards' : read ? 'read' : 'explore';
+  const fresh = !S.taken.length;
+  const kicker = { resume: tx('次に · 続きを読む', 'Up next · Continue reading'), cards: tx('次に', 'Up next'),
+    read: fresh ? tx('はじめに', 'Start here') : tx('次に · 今日の読み物', "Up next · Today's reading"), explore: tx('はじめに', 'Start here') }[kind];
+  const card = el('div', 'today-next-card');
+  card.append(el('p', 'today-next-kicker', kicker));
+  const passage = resume || read?.passage || null;
+  if (kind === 'cards') card.append(el('h2', 'today-next-title', tx('今日のカード', "Today's cards")));
+  else if (kind === 'explore') card.append(el('h2', 'today-next-title', tx('言葉をひらく', 'Open the words')));
+  else card.append(todayPhrases(todayLearning('h2', 'today-next-title'), passage.title));
+  const sub = { resume: tx('読みかけのところから。', 'Pick up where you left off.'),
+    cards: extra.cardsSub || '',
+    read: fresh ? tx('短い読み物から。知らない語をタップして保存すると、ここに戻ってくる。',
+      'A short reading to begin with. Tap a word you do not know and save it; it comes back here.')
+      : read?.count ? tx(`保存した語が ${read.count} 語出てくる。`, `${read.count} of your saved words appear in it.`) : '',
+    explore: tx('気になる語を選んで保存すると、ここに戻ってくる。', 'Pick any word and save it; it comes back here.') }[kind];
+  if (sub) card.append(el('p', 'today-next-sub', sub));
+  line.append(card);
+  const readDoor = (cls, label) => {
+    const then = el('button', cls);
     then.type = 'button';
-    then.append(el('span', 'today-then-l', tx('今日の読み物', "Today's reading")),
-      todayPhrases(todayLearning('span', 'today-then-title'), read.passage.title));
-    if (read.count) then.append(el('span', 'today-then-n', tx(`あなたの語 ${read.count}`, `${read.count} of your words`)));
+    if (cls.includes('today-go')) then.append(el('span', 'today-go-t', label));
+    else then.append(el('span', 'today-then-l', label), todayPhrases(todayLearning('span', 'today-then-title'), read.passage.title));
     then.append(el('i', 'today-arrow'));
     // Back from the reading returns to Today, where it was opened (tighten pass 2026-11-10; it landed on the bookshelf)
-    then.addEventListener('click', () => openPassage(read.passage.id, { returnView: 'tray' }));
-    line.append(then);
+    then.addEventListener('click', () => openPassage((cls.includes('today-go') ? passage : read.passage).id, { returnView: 'tray' }));
+    return then;
+  };
+  if (kind === 'cards') {
+    door.classList.add('today-go');
+    line.append(door);
+    if (read) line.append(readDoor('today-then today-quiet', tx('今日の読み物', "Today's reading")));
+  } else if (kind === 'explore') {
+    if (extra.universe) { extra.universe.classList.add('today-go'); line.append(extra.universe); }
+  } else {
+    line.append(readDoor('today-then today-go', kind === 'resume' ? tx('続きを読む', 'Continue reading') : fresh ? tx('読みはじめる', 'Start reading') : tx('読む', 'Read')));
+    if (door && due) { door.classList.add('today-quiet'); line.append(door); }
+    else if (door) { door.hidden = true; line.append(door); }
   }
   return line;
 }
@@ -1085,4 +1127,4 @@ function syncDriftTheme() {
   }
 }
 
-export { dayKey, monthKey, monthLabel, luminance, byNewest, newestDropDay, leadingDropDays, byLeadingDrops, dayAge, dateStamp, readerDateStamp, renderDrift, todayHash, todayRng, todayKanji, todayPartStrokes, todayIsRadical, todaySharedPart, todayLargestPart, todayDueKeys, todayHook, todaySecondsPerCard, todayReadPick, todayLearning, todayPhrases, todayDateline, todayCity, todaySkyWord, todayWhen, todaySkyWhy, notYetMarks, todayRedrawSky, todayPlaceSky, renderTodayWord, renderTodayLine, landOnKeptWords, trayLine, kagamiBand, kagamiNote, kagamiEdge, renderKagami, localDayOrdinal, localMonthKey, depthIdentityMatch, depthIndex, depthNodeOf, depthDot, depthBasisParts, helpByMonth, kagamiKeptReading, startOfDay, trailLastPhrase, roughestThisWeek, syncDriftTheme };
+export { dayKey, monthKey, monthLabel, luminance, byNewest, newestDropDay, leadingDropDays, byLeadingDrops, dayAge, dateStamp, readerDateStamp, renderDrift, todayHash, todayRng, todayKanji, todayPartStrokes, todayIsRadical, todaySharedPart, todayLargestPart, todayDueKeys, todayHook, todaySecondsPerCard, todayReadPick, todayInProgress, todayLearning, todayPhrases, todayDateline, todayCity, todaySkyWord, todayWhen, todaySkyWhy, notYetMarks, todayRedrawSky, todayPlaceSky, renderTodayWord, renderTodayLine, landOnKeptWords, trayLine, kagamiBand, kagamiNote, kagamiEdge, renderKagami, localDayOrdinal, localMonthKey, depthIdentityMatch, depthIndex, depthNodeOf, depthDot, depthBasisParts, helpByMonth, kagamiKeptReading, startOfDay, trailLastPhrase, roughestThisWeek, syncDriftTheme };
