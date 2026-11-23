@@ -11388,8 +11388,8 @@ function frameFoot(onPage, fixedEdge) {
 /** The 層 mark's top, when a box spanning [left, left + width] would stand over it; null otherwise (or when it is hidden). */
 function layersMarkTop(left, width) {
   const mark = document.getElementById('layers-mark');
-  // the mark is a tool in the article's head (and, open, in its block's flow): it is never a card's floor
-  if (mark?.closest('.reader-head, #reader-layers') || mark?.dataset.docked) return null;
+  // docked in its open block (Hfix-1A) it stands in the text's flow, not at the foot: no card's floor
+  if (mark?.dataset.docked) return null;
   const box = mark?.getBoundingClientRect();
   if (!box?.height || box.right <= left || box.left >= left + width) return null;
   return box.top;
@@ -14031,8 +14031,7 @@ function openReaderLayers(mark) {
 }
 /** A token as read: each written piece by its reading where it has one (the text's own furigana), kana and marks as written. */
 function readerLayersMark() {
-  const mark = el('button', 'layers-mark');
-  mark.append(el('span', 'tool-glyph', '層'), el('span', 'tool-word', tx('層', 'Layers')));
+  const mark = el('button', 'layers-mark', '層');
   mark.type = 'button';
   mark.id = 'layers-mark';
   mark.lang = 'ja';
@@ -14139,8 +14138,6 @@ function renderReader(main) {
   // the learner opens it; none at all when this article has no recording
   const listenRow = buildListenRow(p);
   head.append(meta, dialsToggle);
-  // the layers door is the third tool of the row (listen · text settings · layers), the same size as the other two
-  head.append(readerLayersMark());
   // folded (or absent), the door's place is the head: its glyph at the instrument line's right end (placeListenRow)
   if (listenRow.dataset.open === 'false') head.prepend(listenRow);
   card.append(head);
@@ -14220,6 +14217,9 @@ function renderReader(main) {
   // a narrated article's listen door, open: one tap to hear the article, one tap to stop (folded, it is in the head);
   // above it, G5's 層 mark (the only way into the layers)
   if (listenRow.dataset.open !== 'false') main.append(listenRow);
+  // 層 rests at the foot, where it is in reach at any scroll: it opens the layers of the paragraph at the reading line
+  // (John, 2026-10-15). For a night (2026-11-23) it was a third tool in the article's head and scrolled away with it.
+  main.append(readerLayersMark());
   // the sentence's actions live in the word popup and the word menu: no bar floats over the text (#18)
 
   const reader = el('div', 'reader');
@@ -37717,9 +37717,10 @@ function renderWordsDoors(main) {
     const pick = todayWordOfDay(S.taken.length && scheduler ? todayQueue() : null);
     if (pick) host.append(renderTodayWord(pick));
   }
-  // the web of the word looked up last; with no lookup there is nothing to draw, so the block is left out
-  const seed = wwReady() ? wwDefault() : null;
-  const web = seed && (seed.why === 'looked' || wwTrail().length) ? renderWordWeb() : null;
+  // the Words tab opens on the word web (round 3: "the web is the room"): the last word looked up, else the day's word,
+  // else the example; while a query or a finder lens is showing, words.css hides it. For a night (2026-11-23) the web
+  // was left out until a learner had looked a word up, which left a new learner's room bare.
+  const web = renderWordWeb();
   if (web) host.append(web);
   const section = el('details', 'foundation-section words-index words-sec');
   section.open = true;

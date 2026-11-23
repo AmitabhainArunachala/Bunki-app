@@ -1670,7 +1670,7 @@ html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .
   color: var(--color-muted);
 }
 html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .reader-meta::before { content: none; }
-html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > :is(.listen-row.play-bar[data-open='false'], .dials-toggle, #layers-mark) {
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > :is(.listen-row.play-bar[data-open='false'], .dials-toggle) {
   position: static;
   display: flex;
   flex-direction: column;
@@ -1694,7 +1694,6 @@ html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .
 }
 html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .listen-row.play-bar[data-open='false'] { order: 1; }
 html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .dials-toggle { order: 2; }
-html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > #layers-mark { order: 3; }
 html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head .tool-glyph { font: 400 var(--type-lead)/1 var(--font-reading); height: 20px; display: grid; place-items: center; }
 .tool-word { display: none; }
 html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head .tool-word { display: block; font: 500 var(--type-caption)/1 var(--font-ui); letter-spacing: 0; color: inherit; white-space: nowrap; }
@@ -1716,9 +1715,7 @@ html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .
   box-shadow: none;
   color: inherit;
 }
-html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > :is(.dials-toggle, #layers-mark)[aria-expanded='true'],
-html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > #layers-mark[aria-pressed='true'] { color: var(--color-ink); }
-html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > :is(.dials-toggle, #layers-mark)[aria-expanded='true'] { background: color-mix(in srgb, var(--color-ink) 12%, transparent); }
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .dials-toggle[aria-expanded='true'] { color: var(--color-ink); background: color-mix(in srgb, var(--color-ink) 12%, transparent); }
 html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head .ui-icon { width: 20px; height: 20px; }
 
 
