@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>BUNKI · 深 (SHIN) — Part the Ink</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body data-layer="0" data-theme="day">
+  <!-- Full-Screen WebGL2 Organic Ink-Dissolve & 2.5D PBR Relighting Backdrop -->
+  <canvas id="gl-backdrop" class="gl-backdrop" aria-hidden="true"></canvas>
+  <!-- Full-Screen 60fps Verlet Braided Silk Physics Overlay -->
+  <canvas id="silk-canvas" class="silk-canvas" aria-hidden="true"></canvas>
+
+  <!-- Single Whisper-Quiet Floating Bar (Zero Chrome Pile-Up) -->
+  <header class="shin-bar">
+    <button type="button" class="shin-seal" id="btn-home" title="Rise to Washi Surface">
+      <span class="seal-stamp">深</span>
+      <span class="seal-word">BUNKI</span>
+    </button>
+
+    <nav class="depth-rail" aria-label="Optical Depth">
+      <button type="button" class="depth-pip is-active" data-goto="0">
+        <span class="pip-k">紙</span>
+        <span class="pip-label">Surface</span>
+      </button>
+      <span class="pip-hair" aria-hidden="true"></span>
+      <button type="button" class="depth-pip" data-goto="1">
+        <span class="pip-k">景</span>
+        <span class="pip-label">Bridge</span>
+      </button>
+      <span class="pip-hair" aria-hidden="true"></span>
+      <button type="button" class="depth-pip" data-goto="2">
+        <span class="pip-k">核</span>
+        <span class="pip-label">Relief</span>
+      </button>
+      <span class="pip-hair" aria-hidden="true"></span>
+      <button type="button" class="depth-pip" data-goto="3">
+        <span class="pip-k">墨</span>
+        <span class="pip-label">Fluency</span>
+      </button>
+    </nav>
+
+    <div class="bar-right">
+      <button type="button" class="voice-seal is-hidden" id="btn-voice" title="Listen aloud (V)" aria-label="Listen aloud">
+        <span class="voice-k">声</span>
+      </button>
+      <button type="button" class="reset-quiet" id="btn-reset" title="Reset mastery field">↺</button>
+    </div>
+  </header>
+
+  <main class="optical-stage">
+
+    <!-- ================================================================
+         LAYER z=0: 紙 THE LIVING WASHI SURFACE (Gear 1 Book-Craft)
+         Scaffolding breathes ONLY where fluency is still emerging.
+         ================================================================ -->
+    <section class="lens-layer layer-surface is-active" data-layer-panel="0" aria-label="Living Washi Page">
+      <article class="washi-sheet">
+        <div class="washi-kicker" id="washi-kicker">随筆 · 記憶の織り目</div>
+        <h1 class="washi-title" id="washi-title">組織は、記憶をどこに置くのか</h1>
+
+        <p class="washi-prose" id="washi-prose" lang="ja"></p>
+        <p class="washi-en" id="washi-en"></p>
+
+        <!-- Whisper-Quiet Live Multi-Angle Resonance Strip (Zero ugly bars!) -->
+        <div class="surface-resonance" id="surface-resonance">
+          <div class="res-word-meta">
+            <span class="res-word" id="res-word" lang="ja">組織</span>
+            <span class="res-read" id="res-read">そしき</span>
+            <span class="res-gloss" id="res-gloss">organization · living structure</span>
+          </div>
+          <div class="res-right">
+            <div class="halo-dots" id="surface-halo-dots" aria-label="Five angles of fluency"></div>
+            <button type="button" class="btn-plunge" id="btn-plunge-word">
+              <span>Part the ink</span>
+              <span class="plunge-arrow">↓</span>
+            </button>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================
+         LAYER z=1: 景 COMPOUND REALITY BRIDGE (組 + 織 → 組織)
+         Full-bleed 2.5D PBR relit art + live pluckable Verlet silk cord!
+         ================================================================ -->
+    <section class="lens-layer layer-bridge" data-layer-panel="1" aria-label="Compound Reality Bridge">
+      <div class="bridge-canvas-space">
+        <div class="bridge-top-whisper">
+          <span class="bridge-eyebrow" id="bridge-eyebrow">Scale 3 · Compound Reality Bridge</span>
+          <span class="bridge-hint">Move cursor / tilt to relight · pluck the silk thread</span>
+        </div>
+
+        <!-- Two monumental part glyphs anchored across the interactive Verlet crimson cord -->
+        <div class="bridge-equation" id="bridge-equation">
+          <button type="button" class="bridge-node" id="bridge-part-left" data-kanji="組">
+            <span class="bn-glyph" id="bn-left-char">組</span>
+            <span class="bn-role" id="bn-left-role">braid · bind together</span>
+          </button>
+
+          <div class="bridge-cord-span" id="bridge-cord-span" aria-hidden="true">
+            <span class="bridge-word-badge" id="bridge-word-badge" lang="ja">組織</span>
+            <span class="bridge-word-read" id="bridge-word-read">そしき</span>
+          </div>
+
+          <button type="button" class="bridge-node" id="bridge-part-right" data-kanji="織">
+            <span class="bn-glyph" id="bn-right-char">織</span>
+            <span class="bn-role" id="bn-right-role">weave into enduring fabric</span>
+          </button>
+        </div>
+
+        <div class="bridge-story-dock">
+          <div class="bridge-story-text">
+            <h2 class="bridge-title" id="bridge-title">From Loom Silk to Living Structure</h2>
+            <p class="bridge-copy" id="bridge-copy"></p>
+          </div>
+
+          <div class="bridge-doorways">
+            <button type="button" class="btn-glass-door" id="btn-door-relief">
+              <span class="door-k" id="door-relief-k">織</span>
+              <span>Enter 3D Relief</span>
+              <span>↓</span>
+            </button>
+            <button type="button" class="btn-glass-quiet" id="btn-door-dissolve">
+              <span class="door-k">墨</span>
+              <span>Dissolve to Print</span>
+            </button>
+            <button type="button" class="btn-glass-quiet" id="btn-rise-surface">
+              <span>↑ Surface</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         LAYER z=2: 核 BLENDER 3D ARCHITECTURAL MONUMENT + VERLET SILK UNRAVEL
+         Real Blender 5.1 3D normal/depth reliefs relit live in WebGL2!
+         ================================================================ -->
+    <section class="lens-layer layer-relief" data-layer-panel="2" aria-label="3D Architectural Kanji Relief">
+      <div class="relief-stage">
+        <!-- Sound Avenue Switcher (職 ↔ 識 ↔ 織 ↔ 組) -->
+        <div class="avenue-rail" id="avenue-rail" role="tablist" aria-label="Sound Avenue Monuments"></div>
+
+        <div class="relief-main">
+          <!-- Centerpiece: Unboxed Interactive WebGL2 Blender 3D Relief -->
+          <div class="relief-vessel" id="relief-vessel" title="Drag the glowing 3D radical outward · pluck the stretched silk · Space to hold">
+            <div class="cavity-whisper" id="cavity-whisper">
+              <span id="cavity-whisper-text">its place, kept open · let go and it returns</span>
+            </div>
+
+            <canvas id="gl-kanji3d" class="gl-kanji3d"></canvas>
+
+            <div class="relief-gesture-bar">
+              <span class="gesture-hint">Drag 3D radical left · pluck silk strands · move pointer to relight</span>
+              <div class="gesture-actions">
+                <button type="button" class="btn-glass-quiet btn-sm" id="btn-hold-open">Hold Open</button>
+                <button type="button" class="btn-glass-quiet btn-sm" id="btn-pluck-silk">Pluck Silk</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Editorial Architectural Spec (Zero clutter, zero Miro boxes) -->
+          <aside class="relief-editorial">
+            <div class="ed-head">
+              <span class="ed-char" id="ed-char" lang="ja">織</span>
+              <div class="ed-reads">
+                <div class="ed-on" id="ed-on">ショク・シキ</div>
+                <div class="ed-kun" id="ed-kun">お(る) · weave</div>
+              </div>
+            </div>
+
+            <div class="ed-beam-tag" id="ed-beam-tag"></div>
+
+            <div class="ed-dna" id="ed-dna"></div>
+            <p class="ed-note" id="ed-note"></p>
+
+            <div class="ed-doorways">
+              <button type="button" class="btn-crimson-cta" id="btn-relief-to-fluency">
+                <span class="door-k">墨</span>
+                <span>4-Stage Dissolve to Print →</span>
+              </button>
+              <button type="button" class="btn-glass-quiet" id="btn-relief-to-bridge">
+                <span>↑ Compound Bridge</span>
+              </button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         LAYER z=3: 墨 4-STAGE GRADUATED OPTICAL DISSOLVE (NO CLIFF!)
+         1. Seat 3D Radical -> 2. Warm Dusk Trace (2-Sentence Prose + Voice)
+         -> 3. Naked Washi Print + Live Romaji->Kana + Immediacy -> 4. Rise Fluent
+         ================================================================ -->
+    <section class="lens-layer layer-fluency" data-layer-panel="3" aria-label="Graduated Optical Dissolve">
+      <div class="fluency-stage">
+        <!-- Live 4-Stage Optical Dissolve Progress -->
+        <div class="dissolve-steps" role="tablist" aria-label="Optical Dissolve Stages">
+          <button type="button" class="d-step is-active" data-stage="1">1 · Inhabit</button>
+          <span class="d-sep">→</span>
+          <button type="button" class="d-step" data-stage="2">2 · Warm Trace</button>
+          <span class="d-sep">→</span>
+          <button type="button" class="d-step" data-stage="3">3 · Naked Print</button>
+          <span class="d-sep">→</span>
+          <button type="button" class="d-step" data-stage="4">4 · Fluent</button>
+        </div>
+
+        <!-- STAGE 1: Seat the Canonical Radical into the 3D Cavity -->
+        <div class="dissolve-panel" id="panel-stage-1">
+          <div class="stage-eyebrow">Stage 1 · Full World Encoding</div>
+          <div class="stage1-word" id="s1-word" lang="ja">組<span class="s1-slot">＿</span></div>
+          <div class="stage1-meta" id="s1-meta">そしき · organization · living structure</div>
+          <div class="stage1-cavity-wrap">
+            <canvas id="gl-stage1-kanji" class="gl-stage1-kanji"></canvas>
+          </div>
+          <div class="stage1-choices" id="s1-choices" role="group" aria-label="Place the canonical radical"></div>
+          <p class="stage-whisper" id="s1-whisper">Seat the radical that belongs inside the glowing cyan cavity.</p>
+        </div>
+
+        <!-- STAGE 2: Translucent Trace — Longer 2-Sentence Authentic Japanese Passage + Voice -->
+        <div class="dissolve-panel is-hidden" id="panel-stage-2">
+          <div class="stage-eyebrow">Stage 2 · Translucent Trace (Scaffolding Gently Fading)</div>
+          <p class="warm-passage" id="s2-passage" lang="ja"></p>
+          <p class="warm-en" id="s2-en"></p>
+          <div class="stage2-controls">
+            <button type="button" class="btn-glass-quiet" id="btn-s2-voice">
+              <span class="door-k">声</span>
+              <span>Hear full passage</span>
+            </button>
+            <button type="button" class="btn-crimson-cta" id="btn-s2-to-cold">
+              <span>Dissolve into naked print →</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- STAGE 3: Naked Washi Ink + Live Romaji->Hiragana + Real Millisecond Immediacy -->
+        <div class="dissolve-panel is-hidden" id="panel-stage-3">
+          <div class="stage-eyebrow is-washi">Stage 3 · Naked Print on Washi (Zero Visual Crutches)</div>
+          <p class="cold-passage" id="s3-passage" lang="ja"></p>
+          <div class="cold-target-row">
+            <span class="cold-word" id="s3-word" lang="ja">組織</span>
+            <span class="cold-dot">·</span>
+            <span class="cold-meaning" id="s3-meaning">organization · living structure</span>
+          </div>
+
+          <form class="cold-form" id="s3-form" autocomplete="off">
+            <label class="sr-only" for="s3-input">Type reading in romaji or hiragana</label>
+            <input
+              type="text"
+              id="s3-input"
+              class="cold-input"
+              placeholder="Type reading (e.g. soshiki → そしき)"
+              inputmode="text"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
+            >
+            <button type="submit" class="cold-submit">Confirm</button>
+          </form>
+
+          <div class="cold-chips" id="s3-chips" role="group" aria-label="Or select reading in plain print"></div>
+          <p class="stage-whisper is-washi" id="s3-whisper">Read naturally — response immediacy deepens your five-angle mastery field.</p>
+        </div>
+
+        <!-- STAGE 4: 5-Angle Sumi-Ink Resonance Halo & Return to Living Washi Surface -->
+        <div class="dissolve-panel is-hidden" id="panel-stage-4">
+          <div class="stage-eyebrow is-washi">Stage 4 · Fluency Settled Into Ink</div>
+          <div class="halo-bloom-wrap">
+            <svg id="mastery-halo-svg" class="mastery-halo-svg" viewBox="0 0 220 220" role="img" aria-label="Five-angle mastery halo"></svg>
+            <div class="halo-center-word" id="s4-word" lang="ja">組織</div>
+          </div>
+          <p class="s4-verdict" id="s4-verdict"></p>
+          <div class="s4-angles-row" id="s4-angles-row"></div>
+          <div class="s4-actions">
+            <button type="button" class="btn-washi-ink" id="btn-s4-rise">
+              <span>Rise back to the page ↑</span>
+            </button>
+            <button type="button" class="btn-washi-ghost" id="btn-s4-next">
+              <span>Next frontier word →</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script type="module" src="./engine/shin-app.mjs"></script>
+</body>
+</html>
