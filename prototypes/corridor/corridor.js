@@ -6,7 +6,7 @@ import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSh
 import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, touchReading } from './modules/capture.mjs';
 import { cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, learnHead, learnerModel, learnerSourceLabel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewCounts, sharedStudyActive, sharedStudyFence, srsCardKind, srsDecks, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
 import { adjacentScaleOutTarget, backupCounts, keepSentencePracticeFocusVisible, paintRoomScaleThread, refreshScaleOrigin, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji } from './modules/return.mjs';
-import { GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, nameStoryHero, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid } from './modules/worlds.mjs';
+import { GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, nameStoryHero, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote } from './modules/voice.mjs';
 import { maintenanceScreenName, meGoal, meSection, mergeGrammar, portableRecord, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
 import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayDateline, todayHash, todayKanji, todayLearning, todayInProgress, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
@@ -17809,6 +17809,16 @@ function renderKanjiCourseDoor(sheet, node) {
     if (recordReady(epoch)) kanjiEnterCourseDoor(node, door);
   });
   sheet.append(door);
+  // M4 R-01 (UX r4.2 §3.1): beside the course door, the same help path into one facet's room, and the quest door.
+  // Both are trial doors (trialDoors): shown only while the notes sheet's switch is on
+  if (trialDoors() && unit.id === 'shiki-shoku' && node.t === 'word' && node.id === '職業') {
+    const rooms = biLabel('button', 'chip', ...M4_COPY['R-01']);
+    rooms.type = 'button'; rooms.id = 'kanji-room-door';
+    rooms.disabled = door.disabled;
+    rooms.addEventListener('click', () => { if (recordReady(epoch)) openKanjiRooms(node, rooms); });
+    sheet.append(rooms);
+    kanjiQuestDoor(sheet, node, door.disabled);
+  }
 }
 /** M4 v0 learner lines (UX r4.2 7eae4438 §6.1 and §6.3), verbatim on both keys: [Japanese, English] for tx(). Q-13 is
  * superseded by Q-13r. EVERYTHING-ON PROTOTYPE: the " · preview" suffix the two door lines Q-01 and Q-01r
@@ -17923,7 +17933,47 @@ const kanjiQuestLoading = new Map();
 /** Q-05: the quest page opens only on a published create; an occurrence's unfinished quest is resumed, a finished one shows done */
 /** Q-11b End it: abandon-and-retire. Q-24 only once it is published; the run is left as it is (§3.3) */
 /** Q-26: clear one finished quest still in the pool (owned retirement recovery); a published one leaves the list */
+/** Q-01 / Q-01r beside the course door on the 職業 word page (window 4 1926; W12 1928): one quest per occurrence */
+function kanjiQuestDoor(sheet, node, disabled) {
+  const journey = kanjiQuestFor();
+  const seed = journey && kanjiQuestSeed(node, journey.quest.module);
+  if (!seed) return;
+  if (kanjiQuestStructural(journey)) { sheet.append(el('p', 'fine', kanjiQuestLine('Q-17'))); return; }
+  const goal = journey.quest.module.questFor(journey.lifecycle.inspect().root, seed);
+  const resume = goal?.status === 'unfinished' ? goal : null;
+  const door = biLabel('button', 'chip', ...M4_COPY[resume ? 'Q-01r' : 'Q-01']);
+  door.type = 'button'; door.id = 'kanji-quest-door'; door.disabled = disabled;
+  const epoch = recordEpoch;
+  door.addEventListener('click', () => { if (recordReady(epoch)) kanjiQuestOpen(node, door, seed, resume ? resume.id : null); });
+  sheet.append(door);
+}
 /** the door takes the course's own help path from the page (K-25, §2.1): the objective card, or the quest page to resume */
+/** Q-08 rows in Lessons, ON only, one per unfinished quest; a finished one is never shown in progress (§2.3) */
+function kanjiQuestLessonRows(section) {
+  const journey = kanjiQuestFor();
+  if (!journey || kanjiQuestStructural(journey)) return;
+  for (const goal of journey.quest.module.quests(journey.lifecycle.inspect().root)) {
+    if (goal.status !== 'unfinished') continue;
+    const row = el('button', 'entry-row');
+    row.type = 'button'; row.id = `kanji-quest-lessons-${goal.id}`;
+    row.append(el('span', 'row-main', kanjiQuestLine('Q-08')));
+    // W12 2000 L2: the quest's own sentence, as it was read, tells several rows apart (no new copy)
+    const sentence = kanjiQuestQuote(goal.seed);
+    if (sentence) row.append(el('span', 'lesson-score', sentence));
+    row.append(el('span', 'row-go', kanjiQuestLine('Q-08b')));
+    row.addEventListener('click', () => {
+      if (!recordReady(recordEpoch)) return;
+      // Lessons adds no slip help (§7 step 7); a visit of the unit keeps its run, draft and help, only a missing one is opened anew
+      if (S.kanjiCourse?.unitId !== journey.quest.module.QUEST_UNIT) S.kanjiCourse = { unitId: journey.quest.module.QUEST_UNIT, stage: 'intro',
+        index: 0, epoch: recordEpoch, run: null, draft: '', feedback: null, saved: false, pending: false,
+        supportedPractice: !!S.kanjiCourse?.supportedPractice };
+      Object.assign(S.kanjiCourse, { chooser: false, blocked: null,
+        quest: { seed: goal.seed, goalId: goal.id, view: 'page', lines: [], confirmEnd: false, done: false } });
+      render(); document.getElementById('kanji-course-title')?.focus();
+    });
+    section.append(row);
+  }
+}
 /** the visit's quest stage after this owner's root is read: null with no quest, 'ended' once its goal has left the root (absence
  * proves only absence, W5 1746: no ended or retired line after the fact) */
 /** K-22 Back on a quest stage. In a room it goes up to the quest page; elsewhere it is "leave for now" (§2.1, condition B): the visit
@@ -17988,6 +18038,21 @@ function renderKanjiCourseMenu(main) {
       document.getElementById('kanji-course-title')?.focus();
     });
     section.append(row);
+  }
+  // M4 R-01 in Lessons: the chooser for the unit's two facet rooms, and one row per unfinished quest. Trial doors (trialDoors)
+  if (trialDoors() && course.listUnits().some((unit) => unit.id === 'shiki-shoku')) {
+    const rooms = biLabel('button', 'chip', ...M4_COPY['R-01']);
+    rooms.type = 'button'; rooms.id = 'kanji-room-lessons';
+    rooms.addEventListener('click', () => {
+      // a visit of this unit keeps its run, draft and help (§3.3); only a missing visit is opened anew
+      if (S.kanjiCourse?.unitId === 'shiki-shoku') Object.assign(S.kanjiCourse, { chooser: true, blocked: null });
+      else S.kanjiCourse = { unitId: 'shiki-shoku', stage: 'intro', index: 0, epoch: recordEpoch, run: null, draft: '', feedback: null,
+        saved: false, pending: false, supportedPractice: !!S.kanjiCourse?.supportedPractice, chooser: true };
+      render();
+      document.getElementById('kanji-course-title')?.focus();
+    });
+    section.append(rooms);
+    kanjiQuestLessonRows(section);
   }
   main.append(section);
 }
@@ -35605,6 +35670,25 @@ const PUBLIC_THEME_IDS = [
 const THEME_STORE = 'kairo-theme';
 /* The interface language (Japanese with English, or Japanese only) is the learner's choice and stays chosen: it is
  * kept on the device beside the look. Until 2026-11-24 it was held in memory only and every reload reset it. */
+/* Trial doors. Three features were built as trials and each leads to one fixed item: quests (one word, 職業), the
+ * kanji rooms (one unit) and the Orbit word field (a preview). Their doors stand outside a learner's path. The notes
+ * sheet (試) carries one switch that puts the doors back, kept on the device, so a trial can be opened without it
+ * standing in every learner's way. Nothing of the features themselves was removed. */
+const TRIAL_DOORS_STORE = 'bunki-trial-doors';
+function trialDoors() {
+  try { return localStorage.getItem(TRIAL_DOORS_STORE) === '1'; } catch { return false; }
+}
+if (typeof window !== 'undefined') {
+  (window.__bunkiPrototypeRows ||= []).push({
+    id: 'trial-doors',
+    name: ['試作の入口（クエスト・字の部屋・廻）', 'Trial doors: quests, kanji rooms, Orbit'],
+    on: trialDoors,
+    set: (on) => {
+      try { if (on) localStorage.setItem(TRIAL_DOORS_STORE, '1'); else localStorage.removeItem(TRIAL_DOORS_STORE); } catch { /* no storage */ }
+      render();
+    },
+  });
+}
 const UI_LANG_STORE = 'kairo-ui-lang';
 function storedUiLang() {
   try { const id = localStorage.getItem(UI_LANG_STORE); return id === 'bi' || id === 'ja' ? id : ''; } catch { return ''; }
@@ -36789,6 +36873,15 @@ function buildGateMenu(root, over = false) {
   sensei.classList.add('bubble-sensei');
   if (!placesLayout()) more.append(review);
   more.append(dojo, sensei);
+  // 廻 Orbit word field (Meguri), a labelled preview: its host is modules/orbit-preview.mjs; its row keeps the door's id.
+  // A trial door (trialDoors)
+  if (trialDoors() && window.__CORRIDOR_STANDALONE__ !== true) {
+    const orbit = navStation('orbit-preview-door', ['廻 めぐり', 'Orbit'], ['つながる言葉の輪', 'A field of related words'], () => {
+      import('./modules/orbit-preview.mjs').then((m) => m.openOrbitPreview({ tx })).catch((err) => console.warn('orbit preview unavailable', err));
+    });
+    orbit.setAttribute('aria-label', tx('廻 めぐり、ことばの輪。プレビュー', 'Orbit word field, preview'));
+    more.append(orbit);
+  }
   // the look: the bar's seal is one row here, opening the same stones
   const seal = el('span', 'theme-seal', THEME_UI[themeIx()].seal);
   seal.id = 'theme-seal';
