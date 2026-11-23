@@ -466,3 +466,402 @@ html[data-room='search'] #app > main > .search-page.search-page-busy ~ .today-da
 #kanji-quest-door {
   margin: 0 8px 8px 0;
 }
+
+/* ==========================================================================
+   The kanji page, one bound sheet (modules/worlds.mjs renderKanjiNode).
+   A raised sheet of paper on the ground; one lacquer block at its head (the character, its meanings, its on and kun
+   readings, one quiet facts line); ruled sections under it in a fixed order — how it is built, words with this
+   character, idioms (folded), practice, reference (folded). Sources stand folded under the sheet.
+   Same book as Me: small caps labels, hairline rules, rows of one height, numbers set quietly.
+   ========================================================================== */
+html #sheet .kj-book {
+  position: relative;
+  max-width: 680px;
+  margin-inline: auto;
+  margin: var(--space-3) 0 var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-5);
+  /* bokashi: atenashi — the kanji page's sheet — light: the world's raised paper, a breath of its key pigment, edgeless */
+  background: radial-gradient(130% 90% at 100% 0%, var(--tone-raised), color-mix(in srgb, var(--tone-key) 3%, var(--tone-raised))) var(--tone-raised);
+  border-radius: var(--radius-card);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+
+/* ---- the lacquer block ---- */
+html #sheet .kj-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-4);
+  align-items: end;
+  margin: 0 calc(var(--space-1) * -1);
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  border-radius: var(--radius-card);
+  color: var(--color-lacquer-ink);
+  /* bokashi: urushi — the character's lacquer — depth: the world's lacquer stepping from its coat to its deeper coat, as Learn's stage */
+  background:
+    radial-gradient(70% 60% at 22% 30%, color-mix(in srgb, var(--color-lacquer-ink) 9%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--color-lacquer-2), var(--color-lacquer));
+  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 7%), 0 1px 0 color-mix(in srgb, var(--color-seal) 70%, #000);
+}
+html #sheet .kj-hero-meta { display: contents; }
+html #sheet .kj-hero .kj-glyph {
+  grid-column: 1; grid-row: 1;
+  margin: 0 0 0 -4px;
+  font: 700 clamp(96px, 32vw, 132px)/1 var(--font-headword);
+  color: var(--color-lacquer-ink);
+}
+html #sheet .kj-hero .kj-mean {
+  grid-column: 2; grid-row: 1;
+  align-self: end;
+  min-width: 0;
+  padding-bottom: var(--space-2);
+  font: 700 var(--type-lead)/1.3 var(--font-headword);
+  color: var(--color-lacquer-ink);
+  text-wrap: balance;
+}
+html #sheet .kj-hero dl.kv {
+  grid-column: 1 / -1; grid-row: 2;
+  display: grid;
+  grid-template-columns: 3.2em minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  align-items: baseline;
+  margin: var(--space-4) 0 0;
+  padding: var(--space-4) 0 0;
+  border: 0;
+  border-top: var(--stroke-hairline) solid color-mix(in srgb, var(--color-lacquer-ink) 28%, transparent);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+html #sheet .kj-hero dl.kv dt {
+  margin: 0;
+  font: 600 var(--type-caption)/1.3 var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--color-lacquer-ink) 78%, transparent);
+}
+html #sheet .kj-hero dl.kv dd {
+  margin: 0;
+  min-width: 0;
+  font: 500 var(--type-section)/1.35 var(--font-reading);
+  letter-spacing: 0.04em;
+  color: var(--color-lacquer-ink);
+}
+html #sheet .kj-hero dl.kv :is(.on, .reading-item) { color: var(--color-lacquer-ink); }
+html #sheet .kj-hero dl.kv .reading-official-mark { color: inherit; }
+html #sheet .kj-hero .kj-facts {
+  grid-column: 1 / -1; grid-row: 3;
+  display: flex; flex-wrap: wrap; align-items: center;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  border: 0;
+  font: 500 var(--type-caption)/1.3 var(--font-ui);
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--color-lacquer-ink) 82%, transparent);
+}
+html #sheet .kj-hero .kj-facts .kj-dot { margin: 0 var(--space-1); }
+html:not(#\#) #sheet .kj-hero .kj-facts :is(button, a, .kanji-fact, .cat-chip, .pool-tag, .chip) {
+  appearance: none;
+  display: inline-flex; align-items: center;
+  min-height: 44px;
+  margin: 0; padding: 0;
+  border: 0; border-radius: 0;
+  background: none; box-shadow: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: none;
+  color: inherit;
+  text-decoration: none;
+}
+html:not(#\#) #sheet .kj-hero .kj-facts > * { margin: 0; }
+
+/* ---- sections ---- */
+html #sheet .kj-sec {
+  margin: var(--space-5) 0 0;
+  padding: var(--space-4) 0 0;
+  border-top: var(--stroke-hairline) solid var(--color-edge-strong);
+}
+html #sheet .kj-sec > h2.kj-label,
+html #sheet .kj-sec .kj-sublabel {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  border: 0;
+  font: 600 var(--type-caption)/1.3 var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+html #sheet .kj-sec .kj-sublabel { margin-top: var(--space-4); }
+html #sheet .kj-sec .kj-sublabel:first-child { margin-top: 0; }
+
+/* ---- rows: one component, as Me's ---- */
+html:not(#\#) #sheet .kj-book .entry-rows {
+  margin: 0; padding: 0;
+  border: 0; border-radius: 0;
+  background: none; box-shadow: none;
+  overflow: visible;
+}
+html:not(#\#) #sheet .kj-book :is(.entry-row, .kj-row) {
+  appearance: none;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  width: 100%; min-height: 60px;
+  margin: 0; padding: var(--space-2) 0;
+  border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0;
+  background: none; box-shadow: none;
+  text-align: left;
+  color: var(--color-ink);
+}
+html:not(#\#) #sheet .kj-book .entry-rows > :last-child { border-bottom-color: transparent; }
+html #sheet .kj-book :is(.entry-row, .kj-row) .row-stack { display: grid; gap: 2px; min-width: 0; }
+html #sheet .kj-book .row-word { font: 700 var(--type-lead)/1.3 var(--font-headword); color: var(--color-ink); }
+html #sheet .kj-book .row-word .row-self { color: var(--color-muted); }
+html #sheet .kj-book .row-word .row-reading {
+  margin-left: var(--space-2);
+  font: 400 var(--type-label)/1.3 var(--font-reading);
+  letter-spacing: 0.06em;
+  color: var(--color-muted);
+}
+html #sheet .kj-book .row-gloss,
+html #sheet .kj-book .row-title + .row-gloss { font: 400 var(--type-label)/1.4 var(--font-reading); color: var(--color-muted); }
+html #sheet .kj-book .row-title { font: 700 var(--type-lead)/1.3 var(--font-headword); color: var(--color-ink); }
+html #sheet .kj-book .row-main { font: 700 var(--type-lead)/1.3 var(--font-headword); }
+html #sheet .kj-book :is(.entry-row, .kj-row) .row-go { flex: none; font-size: var(--type-lead); color: var(--color-muted); }
+html #sheet .kj-book .kj-row-world { border-radius: 0; }
+
+/* the rest of a list: one quiet row, "all N" */
+html:not(#\#) #sheet .kj-book .more-row.kj-more {
+  appearance: none;
+  display: flex; align-items: center; justify-content: space-between;
+  width: 100%; min-height: 48px;
+  margin: 0; padding: var(--space-2) 0;
+  border: 0; border-radius: 0;
+  background: none; box-shadow: none;
+  font: 600 var(--type-chrome)/1.3 var(--font-ui);
+  color: var(--color-accent);
+}
+html #sheet .kj-book .more-row.kj-more::after { content: '›'; font-size: var(--type-lead); color: var(--color-muted); }
+
+/* ---- folds: idioms, reference, and the page's Sources ---- */
+html #sheet .kj-book details.kj-fold { margin-top: var(--space-5); }
+html #sheet :is(.kj-book details.kj-fold, .kj-book ~ .entry-sources) > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  min-height: 48px;
+  list-style: none;
+  cursor: pointer;
+  font: 600 var(--type-caption)/1.3 var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+html #sheet :is(.kj-book details.kj-fold, .kj-book ~ .entry-sources) > summary::-webkit-details-marker { display: none; }
+html #sheet :is(.kj-book details.kj-fold, .kj-book ~ .entry-sources) > summary::after {
+  content: '›';
+  font: 400 var(--type-lead)/1 var(--font-ui);
+  transition: transform var(--motion-short, 160ms) var(--ease-ink, ease);
+}
+html #sheet :is(.kj-book details.kj-fold, .kj-book ~ .entry-sources)[open] > summary::after { transform: rotate(90deg); }
+html #sheet .kj-book details.kj-fold > summary .kj-fold-title { flex: 1; }
+html #sheet .kj-book details.kj-fold > summary .kj-count { font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+html #sheet .kj-book details.kj-fold .kj-fold-body { padding-bottom: var(--space-2); }
+html #sheet .kj-book ~ .entry-sources {
+  margin: var(--space-2) 0 var(--space-6);
+  padding: 0 var(--space-4);
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+html #sheet .kj-book ~ .entry-sources > :not(summary) { font: 400 var(--type-caption)/1.5 var(--font-reading); color: var(--color-muted); }
+
+/* idioms: rows of the word and its reading, not chips */
+html:not(#\#) #sheet .kj-book .kj-idioms .chips { display: grid; gap: 0; margin: 0; padding: 0; }
+html:not(#\#) #sheet .kj-book .kj-idioms .chips > .chip {
+  appearance: none;
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3);
+  width: 100%; min-height: 52px;
+  margin: 0; padding: var(--space-2) 0;
+  border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0;
+  background: none; box-shadow: none;
+  text-align: left;
+  color: var(--color-ink);
+}
+html #sheet .kj-book .kj-idioms .chips > .chip .big { font: 700 var(--type-lead)/1.3 var(--font-headword); }
+html #sheet .kj-book .kj-idioms .chips > .chip .sub { font: 400 var(--type-label)/1.3 var(--font-reading); color: var(--color-muted); }
+html:not(#\#) #sheet .kj-book .kj-idioms .more-row {
+  appearance: none; display: block; width: 100%; min-height: 48px; padding: 0;
+  border: 0; background: none; box-shadow: none; text-align: left;
+  font: 600 var(--type-chrome)/1.3 var(--font-ui); color: var(--color-accent);
+}
+
+/* ---- how it is built: the stroke tile, the inspected parts, the parts with their roles ---- */
+html #sheet .kj-built-tiles { display: block; }
+html #sheet .kj-built-tiles:empty { display: none; }
+html:not(#\#) #sheet .kj-built .stroke-door.kj-stroke {
+  display: flex; align-items: center; gap: var(--space-3);
+  width: 100%; height: auto; min-height: 64px;
+  margin: 0; padding: var(--space-2) 0;
+  border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0;
+  background: none; box-shadow: none;
+  text-align: left;
+  color: var(--color-ink);
+}
+html:not(#\#) #sheet .kj-built .stroke-door.kj-stroke svg,
+html:not(#\#) #sheet .kj-built .stroke-door.kj-stroke .stroke-door-glyph {
+  flex: none; width: 48px; height: 48px;
+  padding: 2px;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-ink) 5%, var(--tone-raised));
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line);
+}
+html #sheet .kj-stroke-text { font: 700 var(--type-lead)/1.3 var(--font-headword); }
+html #sheet .kj-stroke .kj-count { margin-left: auto; font: 400 var(--type-label)/1.3 var(--font-ui); color: var(--color-muted); }
+html #sheet .kj-stroke::after { content: '›'; font-size: var(--type-lead); color: var(--color-muted); }
+html:not(#\#) #sheet .kj-built-tiles .kanji-structure {
+  flex: 1 1 0; min-width: 0;
+  display: grid; grid-template-columns: 104px minmax(0, 1fr); grid-template-areas: 'svg cap' 'svg ctl';
+  grid-template-rows: auto 1fr; gap: var(--space-1) var(--space-3);
+  margin: 0; padding: 0;
+  border: 0; border-radius: 0;
+  background: none; box-shadow: none;
+}
+html #sheet .kj-built-tiles .kanji-structure > .list-head { display: none; }
+html #sheet .kj-built-tiles .kanji-structure > .gloss { grid-area: cap; margin: 0; font: 400 var(--type-caption)/1.4 var(--font-reading); color: var(--color-muted); }
+html #sheet .kj-built-tiles .kanji-structure > svg {
+  grid-area: svg; width: 104px; height: 104px;
+  padding: var(--space-1);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-ink) 5%, var(--tone-raised));
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line);
+  color: var(--color-ink);
+}
+html #sheet .kj-built-tiles .kanji-structure > .kanji-structure-controls { grid-area: ctl; display: flex; flex-wrap: wrap; gap: var(--space-2); align-content: flex-start; margin: 0; }
+html:not(#\#) #sheet .kj-built-tiles .kanji-structure .chip {
+  appearance: none;
+  min-width: 44px; min-height: 44px; padding: 0 var(--space-3);
+  border: 0; border-radius: var(--radius-control);
+  background: none; box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-edge-strong);
+  font: 500 var(--type-lead)/1 var(--font-headword);
+  color: var(--color-ink);
+}
+html #sheet .kj-built-tiles .kanji-structure > .fine { grid-column: 1 / -1; margin: 0; }
+
+/* the parts with their roles — a row each; the role is said only where the data says it */
+html:not(#\#) #sheet .kj-built .kanji-formation-card {
+  margin: var(--space-3) 0 0; padding: 0;
+  border: 0; border-radius: 0;
+  background: none; box-shadow: none;
+}
+html #sheet .kj-built .kanji-formation-card::before { content: none; }
+html #sheet .kj-built .kanji-formation-head { display: none; }
+html #sheet .kj-built .kanji-formation-roles { display: grid; gap: 0; margin: 0; }
+html:not(#\#) #sheet .kj-built .kanji-formation-chip {
+  appearance: none;
+  display: flex; align-items: center; gap: var(--space-3);
+  width: 100%; min-height: 60px;
+  margin: 0; padding: var(--space-2) 0;
+  border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0;
+  background: none; box-shadow: none;
+  text-align: left;
+  color: var(--color-ink);
+}
+html #sheet .kj-built .kanji-formation-chip::after { content: '›'; margin-left: auto; font-size: var(--type-lead); color: var(--color-muted); }
+html #sheet .kj-built .kanji-formation-role {
+  flex: none; width: 5.2em;
+  font: 600 var(--type-caption)/1.3 var(--font-ui); letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-muted);
+}
+html #sheet .kj-built .kanji-formation-glyph { flex: none; font: 700 28px/1 var(--font-headword); color: var(--color-ink); }
+html #sheet .kj-built .kanji-formation-detail { font: 400 var(--type-label)/1.3 var(--font-reading); color: var(--color-muted); }
+html #sheet .kj-built .kanji-formation-body { margin: var(--space-3) 0 0; padding: 0; border: 0; background: none; box-shadow: none; }
+html #sheet .kj-built .kanji-formation-story { margin: var(--space-3) 0; font: 400 var(--type-chrome)/1.65 var(--font-reading); color: var(--color-ink-2); }
+html #sheet .kj-built .kanji-formation-siblings { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+html #sheet .kj-built .kanji-formation-siblings-label { flex: 1 0 100%; font: 600 var(--type-caption)/1.3 var(--font-ui); letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-muted); }
+html:not(#\#) #sheet .kj-built .kanji-formation-sibling {
+  appearance: none;
+  min-width: 44px; min-height: 44px; padding: 0 var(--space-3);
+  border: 0; border-radius: var(--radius-control);
+  background: none; box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-edge-strong);
+  font: 500 var(--type-lead)/1 var(--font-headword); color: var(--color-ink);
+}
+html:not(#\#) #sheet .kj-built .kanji-formation-sibling.is-current { background: color-mix(in srgb, var(--color-ink) 7%, transparent); box-shadow: inset 0 0 0 1px var(--color-ink); opacity: 1; }
+html #sheet .kj-built .kanji-formation-related { display: grid; gap: 0; margin-top: var(--space-2); }
+html:not(#\#) #sheet .kj-built :is(.kanji-formation-word, .kanji-formation-example) {
+  appearance: none;
+  display: flex; align-items: baseline; gap: var(--space-3);
+  min-height: 52px; width: 100%;
+  margin: 0; padding: var(--space-2) 0;
+  border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0;
+  background: none; box-shadow: none;
+  text-align: left;
+  font: 400 var(--type-chrome)/1.4 var(--font-reading);
+  color: var(--color-ink);
+}
+html:not(#\#) #sheet .kj-built .kanji-formation-example { color: var(--color-accent); font-family: var(--font-ui); font-weight: 600; }
+html #sheet .kj-built .kanji-formation-word-kanji { font: 700 var(--type-lead)/1.3 var(--font-headword); }
+html #sheet .kj-built .kanji-formation-word-reading,
+html #sheet .kj-built .kanji-formation-word-gloss { font-size: var(--type-label); color: var(--color-muted); }
+
+/* the plain parts list: tiles, only when neither the inspected parts nor the roles already name them */
+html #sheet .kj-built .kanji-listed-components { margin-top: var(--space-3); }
+html #sheet .kj-built:has(.kanji-structure:not([hidden]) .kanji-structure-diagram) .kanji-listed-components,
+html #sheet .kj-built:has(.kanji-formation-roles) .kanji-listed-components { display: none; }
+html #sheet .kj-built .kanji-components-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+html:not(#\#) #sheet .kj-built .kanji-component-chip {
+  appearance: none;
+  display: grid; justify-items: center; gap: 2px;
+  min-width: 72px; min-height: 64px; padding: var(--space-2) var(--space-3);
+  border: 0; border-radius: var(--radius-control);
+  background: none; box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-edge-strong);
+  color: var(--color-ink);
+}
+html #sheet .kj-built .kanji-chip-glyph { font: 700 26px/1 var(--font-headword); }
+html #sheet .kj-built .kanji-chip-gloss { font: 400 var(--type-caption)/1.3 var(--font-ui); color: var(--color-muted); }
+
+/* ---- practice: quiet rows ---- */
+html #sheet .kj-practice .kj-doors { display: grid; gap: 0; margin: 0; }
+html:not(#\#) #sheet .kj-practice :is(.kj-doors > .chip, .teacher-door > .chip) {
+  appearance: none;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  width: 100%; min-height: 56px;
+  margin: 0; padding: var(--space-2) 0;
+  border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0;
+  background: none; box-shadow: none;
+  text-align: left;
+  font: 700 var(--type-lead)/1.3 var(--font-headword);
+  color: var(--color-ink);
+}
+html #sheet .kj-practice :is(.kj-doors > .chip, .teacher-door > .chip)::after { content: '›'; margin-left: auto; font: 400 var(--type-lead)/1 var(--font-ui); color: var(--color-muted); }
+html #sheet .kj-practice .teacher-door { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+html #sheet .kj-practice .teacher-note:empty { display: none; }
+html:not(#\#) #sheet .kj-practice .study-fold { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+html:not(#\#) #sheet .kj-practice .study-fold > .fold-head {
+  appearance: none;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  width: 100%; min-height: 56px;
+  margin: 0; padding: var(--space-2) 0;
+  border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0;
+  background: none; box-shadow: none;
+  text-align: left;
+  font: 700 var(--type-lead)/1.3 var(--font-headword);
+  color: var(--color-ink);
+}
+html #sheet .kj-practice .study-fold .fold-sub { margin-left: auto; font: 400 var(--type-label)/1.3 var(--font-ui); color: var(--color-muted); }
+
+/* ---- reference ---- */
+html:not(#\#) #sheet .kj-reference .kj-kodansha {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
+  margin: 0; padding: 0;
+}
+html:not(#\#) #sheet .kj-reference .kj-kodansha .kanji-fact {
+  appearance: none;
+  min-height: 44px; padding: 0 var(--space-3);
+  border: 0; border-radius: var(--radius-control);
+  background: none; box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-edge-strong);
+  font: 500 var(--type-chrome)/1 var(--font-ui);
+  letter-spacing: 0.02em; text-transform: none;
+  color: var(--color-ink);
+}
+html #sheet .kj-reference .kj-reading-notes { margin-top: var(--space-4); }
+html #sheet .kj-reference .kj-reading-notes > * { margin: 0 0 var(--space-2); font: 400 var(--type-label)/1.55 var(--font-reading); letter-spacing: 0; color: var(--color-muted); }
+html #sheet .kj-built .kanji-formation-related > :last-child { border-bottom: 0; }
+html #sheet .kj-hero .voice-say, html #sheet .kj-hero .play-mark { color: color-mix(in srgb, var(--color-lacquer-ink) 82%, transparent); }
+html #sheet .kj-built-tiles .kanji-structure[hidden],
+html:not(#\#) #sheet .kj-built-tiles .kanji-structure[hidden] { display: none; }
+html:not(#\#) #sheet .kj-hero .kj-facts > .kj-fact-radical { flex: 1 0 100%; justify-content: flex-start; min-height: 40px; }
