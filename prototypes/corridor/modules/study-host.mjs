@@ -728,40 +728,6 @@ function renderLearnStage(main, doors) {
   const deckStage = places ? !due && !!sitting : !!sitting;
   const order = due && !deckStage ? todayQueue().order : [];
   const face = deckStage ? { item: null } : due ? learnStageFace(order) : { item: null };
-  // the count and the split: the big number is the sitting the primary opens
-  // (todayQueue, the Line's own number); the decks keep their own ledgers, so
-  // their split is named apart and never added in
-  const row = el('p', 'learn-stage-row');
-  const count = el('span', 'learn-due');
-  if (deckStage) {
-    const [, short, sum] = sitting;
-    const n = sum.due || sum.fresh;
-    count.append(el('b', 'learn-due-n', String(n)));
-    count.append(el('span', 'learn-due-u', sum.due
-      ? tx(`枚 · ${short} 復習待ち`, `${short} card${n === 1 ? '' : 's'} due`)
-      : tx(`枚 · ${short} 新規`, `new ${short} card${n === 1 ? '' : 's'}`)));
-  } else {
-    count.append(el('b', 'learn-due-n', String(due)));
-    count.append(el('span', 'learn-due-u', places
-      ? tx('枚 · 今日', due === 1 ? 'card for today' : 'cards for today')
-      : tx('枚 復習待ち', due === 1 ? 'card due today' : 'cards due today')));
-  }
-  row.append(count);
-  if (loaded.length) {
-    const anyDue = loaded.some(([, , sum]) => sum.due);
-    const split = el('span', 'learn-split');
-    const line = el('span', 'learn-split-line');
-    for (const [id, name, sum] of loaded) {
-      if (!(anyDue ? sum.due : sum.fresh)) continue;
-      const cell = el('span', 'learn-split-cell');
-      cell.dataset.stageDeck = id;
-      cell.append(el('span', 'learn-split-name', name), el('b', 'learn-split-n', String(anyDue ? sum.due : sum.fresh)));
-      line.append(cell);
-    }
-    split.append(line);
-    if (line.childNodes.length) row.append(split);
-  }
-  stage.append(row);
   const fan = el('div', 'learn-fan');
   for (const k of [0, 1]) {
     const ghost = el('span', `learn-ghost g${k}`);
@@ -832,7 +798,7 @@ function renderLearnStage(main, doors) {
     // no saved word waits: the door stays, quiet and closed, saying so
     review.classList.replace('learn-go', 'learn-go-quiet');
     review.disabled = true;
-    stage.append(review);
+    if (due) stage.append(review);
   } else {
     if (sitting) {
       stage.append(deckSittingButton(sitting));
@@ -844,7 +810,7 @@ function renderLearnStage(main, doors) {
         review.querySelector('.study-door-sub').textContent = '';
       }
     }
-    stage.append(review);
+    if (due) stage.append(review);
   }
   main.append(stage);
 }

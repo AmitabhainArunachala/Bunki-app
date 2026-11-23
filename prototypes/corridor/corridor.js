@@ -29638,8 +29638,18 @@ function openDeck(id, { autoStart = false } = {}) {
  * distinct word id among the scheduled card ids (`<word id>-<card>`). The slim
  * hairline under a deck row is this over the deck's real word count. */
 
+const OWN_LOOKUP_DECKS = ['kotoba-master', 'kotoba-mcd', 'kotoba-mine'];
+let dojoMoreOpen = false;
+/** A deck is begun when its own record exists (the key the deck player writes). */
+function deckBegun(id) {
+  if (sharedStudyActive()) return (deckSummaries[id]?.begun || 0) > 0;
+  try { return localStorage.getItem(`bunki-cloze:${id}`) !== null; } catch { return false; }
+}
 function renderDojoDecks(main, n = '02') {
   const list = el('div', 'dojo-decks');
+  const fold = el('details', 'dojo-more');
+  fold.open = dojoMoreOpen;
+  fold.addEventListener('toggle', () => { dojoMoreOpen = fold.open; });
   let totalDue = 0;
   let totalFresh = 0;
   let counted = 0;
@@ -29659,7 +29669,12 @@ function renderDojoDecks(main, n = '02') {
         return span;
       };
       const n = el('span', 'dojo-deck-n');
-      n.append(count('dojo-deck-due' + (sum.due ? ' is-due' : ''), sum.due, '復習', 'due'), count('dojo-deck-new', sum.fresh, '新', 'new'));
+      const dueN = count('dojo-deck-due' + (sum.due ? ' is-due' : ''), sum.due, '復習', 'due');
+      const newN = count('dojo-deck-new', sum.fresh, '新', 'new');
+      // a count shows only for a deck this learner has begun, and only when something is due
+      dueN.hidden = !(sum.due && deckBegun(id));
+      newN.hidden = true;
+      n.append(dueN, newN);
       b.append(n);
       if (!sum.due && !sum.fresh) b.classList.add('is-quiet');
       if (sum.words) {
@@ -29671,7 +29686,7 @@ function renderDojoDecks(main, n = '02') {
       }
     }
     b.addEventListener('click', onClick);
-    list.append(b);
+    (OWN_LOOKUP_DECKS.includes(id) && !deckBegun(id) ? fold : list).append(b);
   };
   if (window.__CORRIDOR_STANDALONE__ !== true) {
     row('personal', tx('自分の文章', 'Your own texts'), tx('自分で加えた段落や会話', 'paragraphs and conversations you add'), () => {
@@ -29712,7 +29727,15 @@ function renderDojoDecks(main, n = '02') {
     const waiting = srsDueItems().filter((i) => keys.has(srsKey(i.t, i.id))).length;
     row(`list:${name}`, name, tx(`リスト ・ ${items.length} 語${waiting ? ` ・ ${waiting} 枚 待っている` : ''}`, `List · ${items.length} words${waiting ? ` · ${waiting} waiting` : ''}`), () => startReview(items), null, !waiting);
   }
-  main.append(learnHead(n, 'あなたのデッキ', 'Your decks', ''));
+  if (fold.querySelector('.dojo-deck')) {
+    const more = el('summary', '');
+    const name = el('span', 'dojo-deck-name');
+    name.append(el('span', 'dojo-deck-t', tx('ほかのデッキ', 'More decks')), el('span', 'dojo-deck-sub', tx('調べた語から作ったデッキ', 'Made from words you looked up')));
+    more.append(name);
+    fold.prepend(more);
+    list.append(fold);
+  }
+  main.append(learnHead(n, 'デッキ', 'Decks', ''));
   main.append(list);
 }
 
@@ -29792,12 +29815,12 @@ function renderFocusSitting(focus, n = '03', asRow = false) {
   S.focusMode = S.focusMode || 'due';
   if (asRow) {
     // one row in Practice that opens its chooser in place (length, what to drill, begin)
-    const modeName = { due: tx('復習の札', 'Cards due'), kanji: tx('漢字だけ', 'Kanji only'), yomi: tx('読みの確認', 'Reading check') }[S.focusMode];
+    const modeName = { due: tx('復習の札を時間を決めて', 'A timed sitting of due cards'), kanji: tx('漢字だけを時間を決めて', 'A timed sitting of kanji only'), yomi: tx('読みの確認を時間を決めて', 'A timed reading check') }[S.focusMode];
     const door = el('button', 'study-door learn-timed-row');
     door.type = 'button';
     door.dataset.studyDoor = 'timed';
     door.setAttribute('aria-expanded', String(!!S.focusOpen));
-    door.append(el('span', 'study-door-t', tx('時間を決めて練習', 'Timed practice')), el('span', 'study-door-sub', `${tx(`${S.focusMin} 分`, `${S.focusMin} min`)} · ${modeName}`));
+    door.append(el('span', 'study-door-t', tx('時間を決めて練習', 'Timed practice')), el('span', 'study-door-sub', `${modeName} · ${tx(`${S.focusMin} 分`, `${S.focusMin} min`)}`));
     door.addEventListener('click', () => { S.focusOpen = !S.focusOpen; keepScroll(); render(); });
     focus.append(door);
     if (!S.focusOpen) return;

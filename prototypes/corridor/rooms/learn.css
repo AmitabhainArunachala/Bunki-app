@@ -74,10 +74,12 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
   /* bokashi: urushi — the Learn stage at night — depth: lantern gold held inside the world's lacquer coats, let go over
      the ellipse's whole reach (a midway stop at half its gold), so at the stage's height under F's ladder no 24 px of it
      steps more than once (contrast-sweep C4, yoru in WebKit; the lead's ruling 2026-10-19) */
+  /* a lighter lacquer wash and a hairline edge, so the one dark block reads as a block against the dark ground */
   background:
+    linear-gradient(color-mix(in srgb, var(--color-lacquer-ink) 8%, transparent), color-mix(in srgb, var(--color-lacquer-ink) 8%, transparent)),
     radial-gradient(56% 46% at 50% 36%, color-mix(in srgb, var(--tone-gold) 16%, transparent), color-mix(in srgb, var(--tone-gold) 8%, transparent) 50%, transparent 100%),
     linear-gradient(180deg, var(--color-lacquer-2), var(--color-lacquer));
-  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 6%), 0 1px 0 color-mix(in srgb, var(--color-seal) 55%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-lacquer-ink) 22%, transparent), 0 1px 0 color-mix(in srgb, var(--color-seal) 55%, transparent);
 }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-stage-eyebrow {
   margin: 0 0 4px;
@@ -161,24 +163,6 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
   background: color-mix(in srgb, var(--color-live) 6%, transparent);
   line-height: 1.4;
 }
-/* the count and the split: one quiet line under the title */
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-stage-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-2);
-  margin: var(--space-1) 0 0;
-  font: 400 var(--type-chrome)/1.4 var(--font-ui);
-  color: var(--learn-stage-quiet);
-}
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-due { display: inline-flex; align-items: baseline; gap: 0.35em; margin: 0; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-due-n { font: 600 var(--type-chrome)/1.4 var(--font-data); color: var(--learn-stage-ink); font-variant-numeric: tabular-nums; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-due-u { font: inherit; color: inherit; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-split { display: inline-flex; margin: 0; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-split-line { display: inline-flex; flex-wrap: wrap; gap: 0 var(--space-2); font: 400 var(--type-caption)/1.4 var(--font-data); color: var(--learn-stage-quiet); }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-split-line::before { content: '·'; margin-right: var(--space-2); }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-split-cell { display: inline-flex; gap: 4px; align-items: baseline; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-split-n { font: 600 var(--type-caption)/1 var(--font-data); color: var(--learn-stage-ink); font-variant-numeric: tabular-nums; }
 
 /* ONE primary: washi on lacquer, a 2px under-edge that presses away */
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-stage :is(.learn-go, .learn-go-quiet) {
@@ -324,7 +308,7 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
 
 /* the decks: name and words left, one quiet numeral right (zeros are hidden) */
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-decks { display: block; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck {
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app :is(.dojo-deck, .dojo-more > summary) {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto 12px;
@@ -345,7 +329,7 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
   color: var(--color-ink);
 }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck:first-child { border-top: 0; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck::after {
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app :is(.dojo-deck, .dojo-more > summary)::after {
   content: '';
   grid-column: 3;
   grid-row: 1 / span 2;
@@ -355,10 +339,10 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
   border-right: 1.25px solid var(--color-quiet);
   transform: rotate(45deg);
 }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-name { display: contents; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-t { grid-column: 1; grid-row: 1; font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink); }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-sub { grid-column: 1 / 3; grid-row: 2; min-width: 0; font: 400 var(--type-label)/1.4 var(--font-ui); color: var(--color-muted); }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck:has(.dojo-deck-n) .dojo-deck-sub { grid-column: 1; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app :is(.dojo-deck, .dojo-more > summary) .dojo-deck-name { display: contents; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app :is(.dojo-deck, .dojo-more > summary) .dojo-deck-t { grid-column: 1; grid-row: 1; font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app :is(.dojo-deck, .dojo-more > summary) .dojo-deck-sub { grid-column: 1 / 3; grid-row: 2; min-width: 0; font: 400 var(--type-label)/1.4 var(--font-ui); color: var(--color-muted); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app :is(.dojo-deck, .dojo-more > summary):has(.dojo-deck-n) .dojo-deck-sub { grid-column: 1; }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-n { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; margin-right: var(--space-2); font: 400 var(--type-caption)/1.2 var(--font-ui); color: var(--color-muted); white-space: nowrap; }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-n span[hidden] { display: none; }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-n b { margin-right: 3px; font: 600 var(--type-label)/1.2 var(--font-data); color: var(--color-ink); font-variant-numeric: tabular-nums; }
@@ -1295,3 +1279,9 @@ html[data-room='sentence-practice'] body:not(#\#):not(#\#) main > button.chip:no
   font: 600 var(--type-chrome)/1.3 var(--font-ui);
   color: var(--color-accent);
 }
+
+/* the fold of decks made from the learner's own lookups: closed, one row, the same row component */
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-more > summary { position: relative; cursor: pointer; list-style: none; border-top: var(--stroke-hairline) solid var(--color-line); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-more > summary::-webkit-details-marker { display: none; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-more[open] > summary::after { transform: rotate(135deg); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-more > summary .dojo-deck-sub { grid-column: 1; }

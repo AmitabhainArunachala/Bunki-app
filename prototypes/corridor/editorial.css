@@ -3563,7 +3563,7 @@ html:not([data-register='attempt']) :is(body:not([data-view='drift']), body[data
   cursor: pointer;
 }
 :is(body:not([data-view='drift']), body[data-view='drift'] :where(#sheet)) :is(.study-door, .dojo-deck) { padding-right: 36px; }
-:is(body:not([data-view='drift']), body[data-view='drift'] :where(#sheet)) :is(.study-door, .dojo-deck)::after {
+:is(body:not([data-view='drift']), body[data-view='drift'] :where(#sheet)) :is(.study-door, .dojo-deck, .dojo-more > summary)::after {
   content: '';
   position: absolute;
   right: 16px;
