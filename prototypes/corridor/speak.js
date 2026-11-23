@@ -1231,6 +1231,7 @@ export function createSpeakRoom(host) {
     const typing = st.typeOnly && !!st.session && !st.session.ended;
     if ((!kind || !STATUS[kind]) && !typing || (st.layer && st.layer !== 'shadow')) { box.hidden = true; return; }
     box.hidden = false;
+    box.dataset.kind = kind || 'typed';
     // with no microphone the typed way stays on the page across turns, never a dead end
     if (!kind || !STATUS[kind]) { box.append(st.typedFormEl ||= typedForm()); return; }
     let text = t(...STATUS[kind]);
