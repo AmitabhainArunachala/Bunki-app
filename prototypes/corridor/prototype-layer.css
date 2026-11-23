@@ -91,7 +91,6 @@
   pointer-events: none;
 }
 #bunki-prototype-root .pl-rail[data-pl-at='top'] { inset: var(--pl-top, 86px) var(--pl-right, 62px) auto auto; }
-#bunki-prototype-root .pl-rail[data-pl-at='corner'] { inset: calc(12px + env(safe-area-inset-top, 0px)) auto auto 12px; }
 #bunki-prototype-root .pl-rail[popover]:not(:popover-open) { display: none; }
 #bunki-prototype-root .pl-rail::backdrop { background: transparent; pointer-events: none; }
 #bunki-prototype-root .pl-open {
@@ -139,8 +138,6 @@
   pointer-events: none;
 }
 #bunki-prototype-root .pl-intro[hidden] { display: none; }
-/* in the top-left corner (the first screen) the button keeps its corner and the line stands to its right */
-#bunki-prototype-root .pl-rail[data-pl-at='corner'] .pl-intro { order: 2; }
 #bunki-prototype-root .pl-intro-text { margin: 0; }
 #bunki-prototype-root .pl-intro-ok {
   flex: none;
@@ -478,8 +475,5 @@
   #bunki-prototype-root .pl-sheet { height: 100dvh; }
 }
 
-/* On a word or character page there is no tab bar for the report glyph to sit in, so it floated over the text.
-   While the note button is on the page it is the way to say something is off there; the glyph steps aside. */
-html:has(#bunki-prototype-root .pl-open) body:has(#sheet) #bunki-reports-root .br-rail { visibility: hidden; }
 /* a line inside the list that names the group of rows after it */
 #bunki-prototype-root .pl-list > .pl-list-rule { list-style: none; margin: 18px 0 2px; }

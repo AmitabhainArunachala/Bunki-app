@@ -222,7 +222,7 @@ function keepReachable() {
     try { rail.showPopover(); } catch { rail.removeAttribute('popover'); }
   }
   document.documentElement.dataset.plLang = lang();
-  seat();
+  place();
 }
 /** part of the app's fixed chrome (a floating control, a bar), as against the page that scrolls under this button */
 function fixedChrome(node) {
@@ -250,16 +250,6 @@ function appUnder(box) {
     }
   }
   return null;
-}
-/** Where the button stands: on the first screen, which has no bar, the top-left corner (the top-right one is the look
- * seal's, and low on the right the button lay over the sky's words); everywhere else place(), as before the night. It
- * takes no seat in a room's bar: the look seal stands at that corner on every page (John, 2026-11-14, "same place"). */
-function seat() {
-  if (document.getElementById('ginga-symbol') && !document.querySelector('.kp-top-study, #sheet.open, dialog[open]')) {
-    rail.dataset.plAt = 'corner';
-    return;
-  }
-  place();
 }
 /** above the report bug, wherever that stands now; one step further up while a floating control of the app is under the spot */
 function place() {
