@@ -99,6 +99,7 @@
      * as it was printed, so it fits whatever face the character is cut in. Without the file every character is in one colour, as before. */
     const radCache = new Map(), radMk = [];
     const radMarks = (k) => (W.radM && W.radM[k] ? radMk[k] || (radMk[k] = ['r' + k]) : null);
+    W.radMarks = radMarks;   // (for the opened family, sky-web.js: every character of a radical's family shows the part it shares)
     function radGrid(k) {
       const M = W.radM; if (!M || !M[k]) return null; if (M[k] === '1') return 1; let g = radCache.get(k); if (g) return g;
       const G = W.radG, bin = atob(M[k]); g = new Uint8Array(G * G); for (let i = 0; i < G * G; i += 1) g[i] = (bin.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1; radCache.set(k, g); return g;

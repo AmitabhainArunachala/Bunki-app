@@ -624,14 +624,16 @@
       if (it.kind === 'l') {   // the name of a level beside its first row: a fine mark, not a legend; an empty level is a fine dashed rule, so the same distance means the same level in every family
         const sl = W.spriteFor('lv' + it.text, it.text, 'w', 11 * S.dpr, null, 1900, true), al = 0.62 * it.a.x; if (!sl) return; const bx = W.pushLabel(it.x.x, it.y.x, 11, sl, 0, pal.text, al, pal.mark, 0, 0, null, true); if (bx) it.w = bx.w - 24 * 11 / sl.px;
         if (it.empty && bx) dashed(it.x.x + it.w / 2 + 9, it.y.x, it.x.x + it.w / 2 + 9 + 170 * (it.kk || 1), it.y.x, pal.line, 0.55 * al, 1); return; }
-      let sp = W.spriteFor(it.kind === 'w' ? it.id : it.key, it.text, it.font, px, it.marks, 2000 + it.size, true);
+      /* (2026-11-24) a radical's whole family opened: every character shows the part it shares, in the figure's own red (sky-world.js radMarks; nothing where KanjiVG names no such part) */
+      const radOn = !it.marks && it.kind === 'k' && !!web.cur && web.cur.kind === 'r' && !!W.radMarks && W.figRed, rmk = radOn ? W.radMarks(it.id) : null;
+      let sp = W.spriteFor(it.kind === 'w' ? it.id : it.key, it.text, it.font, px, rmk || it.marks, 2000 + it.size, true);
       const col = pal.text, a = it.a.x * (it.leavingAt ? 1 : it.fx != null ? lerp(1, 0.56, clamp(it.zz / 2000, 0, 1)) : lerp(1, 0.7, clamp(it.zz / 320, 0, 1)));   // (in a whole family brightness falls with depth: the common characters are the bright ones)
       if (it.ws && it.ws.length && it.s.x >= 35.5 && !it.leavingAt) { const kw = smooth(35.5, 39, it.s.x) * a, sz = clamp(it.s.x * 0.3, 11, 19);   // a near character of a whole family carries two of its own words beneath it
         it.ws.forEach((wi, j) => { const sw = W.spriteFor(wi, D.words[wi][0], 'w', sz * S.dpr, null, 300); if (sw || W.hasBase(wi)) W.pushLabel(it.x.x, it.y.x + it.s.x * 0.6 + 3 + sz * 0.66 + j * sz * 1.3, sz, sw, wi, pal.text, 0.74 * kw, pal.mark, 0, 0); }); }
       if (!sp && it.kind === 'w' && W.hasBase(it.id)) { const box = W.pushLabel(it.x.x, it.y.x, it.s.x, null, it.id, col, a, pal.mark, 0, 0); if (box) it.w = box.w - it.s.x * 0.5; return; }
       if (!sp) { it.w = Array.from(it.text).length * it.s.x; return; }
       if (it.s.x >= 15) W.pushLabel(it.x.x, it.y.x + it.s.x * 0.015, it.s.x * 1.035, sp, 0, pal.c[0], 0.66 * a, pal.c[0], 0.66 * a, 3.0);
-      const box = W.pushLabel(it.x.x, it.y.x, it.s.x, sp, 0, col, a, pal.mark, a, 0, null, rest); if (box) it.w = box.w - 24 * it.s.x / sp.px; void D;
+      const box = W.pushLabel(it.x.x, it.y.x, it.s.x, sp, 0, col, a, rmk ? pal.cord : pal.mark, a, 0, null, rest); if (box) it.w = box.w - 24 * it.s.x / sp.px; void D;
     }
     web.draw = () => {
       const pal = S.pal;
