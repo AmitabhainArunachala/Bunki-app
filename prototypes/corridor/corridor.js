@@ -32927,12 +32927,17 @@ function lensDoor(text) {
   if (typeof window === 'undefined' || window.__CORRIDOR_BUNDLE__) return null;
   const clean = String(text || '').trim();
   if (!clean) return null;
+  const isFlagship = FLAGSHIP_LIVING.has(clean);
   const hasKanji = [...clean].some((c) => D.kanji?.[c] || D.strokes?.[c]);
-  if (!hasKanji && !FLAGSHIP_LIVING.has(clean)) return null;
-  const door = el('button', 'lens-door', tx('中に入る', 'Step inside'));
+  if (!hasKanji && !isFlagship) return null;
+  const label = isFlagship
+    ? tx('景 中に入る・情景', '景 Step inside · Living Scene')
+    : tx('版 中に入る・立体字', '版 Step inside · 3D Craft');
+  const door = el('button', 'lens-door', label);
   door.type = 'button';
   door.dataset.lens = clean;
   door.dataset.livingWorld = clean;
+  door.dataset.livingTier = isFlagship ? '2' : '1';
   return door;
 }
 // Load the unified Living World lazily on the first press of "Step inside"
