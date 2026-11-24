@@ -57,6 +57,7 @@
   .cap .door button:focus-visible { outline: 2px solid var(--sky-mark); outline-offset: 3px; border-radius: 2px; }
   .cap.fam { white-space: normal; width: min(92vw, 640px); line-height: 1.5; text-shadow: 0 0 8px var(--sky-deep), 0 0 2px var(--sky-deep); }
   .cap.fam .ttl b { font-family: 'Yuji Syuku', 'Shippori Mincho B1', serif; font-weight: 400; font-size: 34px; letter-spacing: 0.1em; margin-right: 12px; vertical-align: -3px; }
+  .cap.fam .ttl b.rad { color: var(--sky-cord); }
   .cap.fam .ttl .nm { font-size: 15px; letter-spacing: 0.08em; opacity: 0.94; }
   .cap.fam .ttl .nm.it { font-family: 'Noto Serif', 'Shippori Mincho B1', serif; font-style: italic; font-size: 16px; letter-spacing: 0.02em; }
   .cap.fam .cnt { font-size: 12.5px; letter-spacing: 0.06em; opacity: 0.88; margin-top: 2px; }
@@ -457,7 +458,7 @@
       const lvName = (l) => (l ? 'N' + l : L.noLevel), N = members.length;
       /* the family's name at the far end of the field: its forms, its name, what its numbers count, and its doors */
       const flesh = !g && part[0] === '月' ? ro.groups.find((x) => x.key === '肉') : null, rads = g ? [] : ro.groups.filter((x) => !x.none && (x.formIds.includes(id) || x === flesh));
-      const head = (n2) => { const t = el('div', 'ttl'); t.append(el('b', '', g ? g.label : part[0]));
+      const head = (n2) => { const t = el('div', 'ttl'); t.append(el('b', g ? 'rad' : '', g ? g.label : part[0]));   /* (2026-11-24: a radical's sign stands in the figure's red, as the part it names does in every character below) */
         const nm = g ? (ja ? g.nameJa + (g.hintJa ? '（' + g.hintJa + '）' : '') : [g.nameJa, g.gloss].filter(Boolean).join('  ·  ')) : flesh ? (ja ? L.moonOrFlesh : [part[1], L.moonOrFlesh].filter(Boolean).join('  ·  ')) : ja ? part[1] || part[2] || '' : [part[1], part[2]].filter(Boolean).join('  ·  ');
         t.append(el('span', ja ? 'nm' : 'nm it', nm)); n2.append(t);
         const cnt = g ? [L.famChars(N)].concat(L.famCount(N, g.carry, g.words.length).split('　·　')) : [L.carriers(N)]; if (thin) { n2.append(el('div', 'cnt', cnt.slice(0, 2).join('　·　'))); if (cnt[2]) n2.append(el('div', 'cnt', cnt[2])); } else n2.append(el('div', 'cnt', cnt.join('　·　')));   // (what each number counts; on a narrow screen the second count has a line of its own)
