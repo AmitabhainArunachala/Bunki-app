@@ -99,7 +99,13 @@
      * as it was printed, so it fits whatever face the character is cut in. Without the file every character is in one colour, as before. */
     const radCache = new Map(), radMk = [];
     const radMarks = (k) => (W.radM && W.radM[k] ? radMk[k] || (radMk[k] = ['r' + k]) : null);
-    W.radMarks = radMarks;   // (for the opened family, sky-web.js: every character of a radical's family shows the part it shares)
+    W.radMarks = radMarks;
+    /* (2026-11-25) Two looks write the figure in the shell white of their own characters (朱, 板). A radical cannot be told by its colour there, so the rest of the character steps back and the radical
+     * is its lit part. radNear: 1 where the figure's colour is the text's own, 0 where it is clearly another colour (the nine looks with a red figure: nothing changes in them). */
+    let radNearPal = null, radNearK = 0;
+    const radNear = () => { const p = S.pal; if (p && p !== radNearPal) { radNearPal = p; radNearK = 1 - smooth(0.16, 0.42, Math.hypot(p.cord[0] - p.text[0], p.cord[1] - p.text[1], p.cord[2] - p.text[2])); } return radNearK; };
+    W.radNear = radNear;
+    const bodC = [1, 1, 1], anD = [1, 1, 1], anE = [1, 1, 1];   // (for the opened family, sky-web.js: every character of a radical's family shows the part it shares)
     function radGrid(k) {
       const M = W.radM; if (!M || !M[k]) return null; if (M[k] === '1') return 1; let g = radCache.get(k); if (g) return g;
       const G = W.radG, bin = atob(M[k]); g = new Uint8Array(G * G); for (let i = 0; i < G * G; i += 1) g[i] = (bin.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1; radCache.set(k, g); return g;
@@ -1307,9 +1313,10 @@
       if (labels && W.fonts && lay.pts) { const a = 0.9 * gA * wordIn; if (a > 0.02) { let tw = (lay.pts.length - 1) * 30;   // (2026-11-24) what it is made of: see starLayout
           const sps = lay.pts.map((p, q) => { const sk = spriteFor('anP' + k + '_' + q, p.ch, 'w', 15 * d, null, 688, true), sg = p.gl ? spriteFor('anQ' + k + '_' + q, p.gl, 'e', 13.5 * d, null, 687, true) : null, w1 = sk ? spW(sk, 15) : wideOf(p.ch, 15, 0.6), w2 = sg ? spW(sg, 13.5) : p.gl ? wideOf(p.gl, 13.5, 0.5) : 0; tw += w1 + (w2 ? 6 + w2 : 0); return { sk, sg, w1, w2 }; });
           if (sps.every((s2, q) => s2.sk && (s2.sg || !lay.pts[q].gl))) { const y = Y0 + lay.py, plus = spriteFor('anPlus', '＋', 'w', 12 * d, null, 686, true); let x = X0 - tw / 2; inkUnder(X0, y, tw, 18, 24, anC, a * 0.94);
+            { const nb = W.figRed && lay.pts.some((p) => p.rad) ? radNear() : 0; for (let q3 = 0; q3 < 3; q3 += 1) { anD[q3] = lerp(anC[q3], tf[q3], 0.62 * nb); anE[q3] = lerp(tc[q3], tf[q3], 0.62 * nb); } }   /* (2026-11-25: see radNear) */
             sps.forEach((s2, q) => { const p = lay.pts[q], red = p.rad && W.figRed; if (q && plus) pushLabel(x - 15, y, 12, plus, 0, tf, a * 0.85, mk, 0, 0);
-              pushKno(x + s2.w1 / 2, y, 15, s2.sk, null, a, 0, true); pushLabel(x + s2.w1 / 2, y, 15, s2.sk, 0, red ? pal.cord : anC, a, mk, 0, 0); x += s2.w1;
-              if (s2.sg) { x += 6; pushKno(x + s2.w2 / 2, y, 13.5, s2.sg, null, a, 0, true); pushLabel(x + s2.w2 / 2, y + 0.5, 13.5, s2.sg, 0, red ? pal.cord : tc, a * 0.94, mk, 0, 0); x += s2.w2; }
+              pushKno(x + s2.w1 / 2, y, 15, s2.sk, null, a, 0, true); pushLabel(x + s2.w1 / 2, y, 15, s2.sk, 0, red ? pal.cord : anD, a, mk, 0, 0); x += s2.w1;
+              if (s2.sg) { x += 6; pushKno(x + s2.w2 / 2, y, 13.5, s2.sg, null, a, 0, true); pushLabel(x + s2.w2 / 2, y + 0.5, 13.5, s2.sg, 0, red ? pal.cord : anE, a * 0.94, mk, 0, 0); x += s2.w2; }
               x += 30; }); } } }
       for (let r = 0; r < lay.items.length; r += 1) { const it = lay.items[r]; if (!it.placed) continue; const wi = it.wi, away = !cur && !!st.wv && st.wv.wi === wi && !!st.wv.from;   // (star6: away: the word he has just opened from this ring is on its way to the middle; it is not written twice. Its reading, its line and its partner kanji fade with the ring)
         if (cur && !labels) it.la = fadeTo(it.la, it.step < lay.open ? 1 : 0, st.stepA);
@@ -1669,7 +1676,7 @@
           const rm = radMarks(k); if (en > 0) sp = spriteFor('st' + k, D.kanji[k][0], 'w', CS_T * d, rm, 2600, 2); else if (cs > big || (rm && W.figRed && cs >= 11 && Math.max(c.lead, c.lit.x) > 0.04)) sp = spriteFor('st' + k, D.kanji[k][0], 'w', cs * d, rm, 300 + cs, 0);   // (one picture of the touched kanji, cut once at the size it will reach: it is never cut again while it grows. 2026-11-24: in the family that leads the smaller stars are cut too, and not taken from the sheet of the stars, so that every one of them shows its radical)
           /* (2026-11-24) the radical's own strokes are written in the figure's red wherever the figure itself is: in the family that leads and in a touched star. So the red line in the sky and the
            * red part of each character are seen to be one thing. A family that has fallen back is written in its one ink (the mark is then the ink itself). */
-          const two = !!(sp && rm), redK = two ? clamp(Math.max(en, c.lead, c.lit.x) * 1.25, 0, 1) * (W.figRed ? 1 : 0) : 0; if (two) { radC[0] = lerp(col[0], pal.cord[0], redK); radC[1] = lerp(col[1], pal.cord[1], redK); radC[2] = lerp(col[2], pal.cord[2], redK); }
+          const two = !!(sp && rm), redK = two ? clamp(Math.max(en, c.lead, c.lit.x) * 1.25, 0, 1) * (W.figRed ? 1 : 0) : 0; if (two) { radC[0] = lerp(col[0], pal.cord[0], redK); radC[1] = lerp(col[1], pal.cord[1], redK); radC[2] = lerp(col[2], pal.cord[2], redK); const nb = redK * radNear(); if (nb > 0) { const am = lerp(0.55, 1, en) * nb; bodC[0] = lerp(col[0], lerp(tf[0], mk[0], en), am); bodC[1] = lerp(col[1], lerp(tf[1], mk[1], en), am); bodC[2] = lerp(col[2], lerp(tf[2], mk[2], en), am); col = bodC; } }   /* (2026-11-25: 朱 and 板, see radNear. At rest the rest of the character falls back toward the far ink; in a touched character it takes the look's full mark colour, so white stands against gold, or against red) */
           if (!sp) { STC.u = (k % SA.cols) * SA.cell; STC.v = Math.floor(k / SA.cols) * SA.cell; } pushKno(X, Y, cs, sp, sp ? null : STC, al);
           if (cs >= 15 && (en > 0 || (fig && c.lead > 0.04))) { const sa = (sp ? 0.66 : 1) * al * smooth(15, 24, cs) * Math.max(en, fig ? c.lead : 0); pushLabel(X, Y + cs * 0.015, cs * 1.035, sp, 0, pal.c[0], sa, two ? pal.c[0] : mk, two ? sa : 0, 3.0, sp ? null : STC); }
           else if (!sel1) { const sa = (sp ? 0.6 : 0.9) * al; pushLabel(X, Y + cs * 0.015, cs * 1.035, sp, 0, pal.c[0], sa, two ? pal.c[0] : mk, two ? sa : 0, 3.0, sp ? null : STC); }   /* (round 2) every other written kanji has the same soft shade of the sky's own ink close under it, */
