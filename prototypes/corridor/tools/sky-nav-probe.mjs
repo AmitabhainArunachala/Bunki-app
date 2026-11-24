@@ -1,7 +1,9 @@
 // The sky's hand, measured. A muted instrument of the author of sky/star6's hand (2026-11-24): not a gate, and no check list runs it.
 // It opens Star Sky 6 on a served build, sends every kind of input once from inside the page (a mouse wheel, a Mac mouse wheel, Safari's
 // trackpad pinch, a touch while the sky still glides, two fingers on glass, a drag and its glide, another order), prints what happened beside
-// what should, and then measures seven trackpad strokes frame by frame: how far the sky followed the fingers, and whether it ever went back.
+// what should, and then measures seven trackpad strokes frame by frame: how far the star the stroke began on went, and whether it ever went back.
+// (Since 2026-11-25 two fingers carry what stands under the POINTER, frame by frame: the star a long stroke began on leaves the pointer and then passes
+// slower than the fingers, as this eye shows the edge of the view. How closely the sky stays with the hand is measured by sky-hold-probe.mjs.)
 // A real hand on a real trackpad is the only judge of how it feels; this tells whether the directions, the measures and the states are right.
 //   node prototypes/corridor/tools/sky-nav-probe.mjs --base http://127.0.0.1:PORT [--out file.json]
 // Silent by its own file: the browser is started muted and nothing here plays or speaks.
@@ -105,7 +107,7 @@ for (const [name, sp] of cases) { await fresh(); const r = await stroke(Object.a
 
 for (const x of rows) console.log(x[0], x[1].padEnd(60), '| want:', x[2].padEnd(56), '| got:', x[3]);
 console.log('');
-for (const [k, v] of Object.entries(out)) console.log(k.padEnd(46), 'page got', String(v.received).padEnd(12), 'star moved', String(v.starMovedPx).padEnd(18), 'follows', String(v.follows).padEnd(14), 'went back', String(v.reversals), 'frame p95', v.frameMs.p95, 'ms');
+for (const [k, v] of Object.entries(out)) console.log(k.padEnd(46), 'page got', String(v.received).padEnd(12), 'the star it began on moved', String(v.starMovedPx).padEnd(18), 'of the fingers', String(v.follows).padEnd(14), 'went back', String(v.reversals), 'frame p95', v.frameMs.p95, 'ms');
 if (errs.length) console.log('page errors:', JSON.stringify(errs));
 if (one('--out')) writeFileSync(one('--out'), JSON.stringify({ errs, rows, out }, null, 1));
 await browser.close();
