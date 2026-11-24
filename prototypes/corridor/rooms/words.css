@@ -1019,6 +1019,16 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > * { grid-column: 1 /
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .sheet-bar { order: -10; margin-inline: calc(-1 * var(--word-gutter)); }
 /* the strip runs the full width like the bar above it, and its first step stands just outside the page's column */
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .scale-thread { order: -9; margin-inline: calc(-1 * var(--word-gutter)); padding-inline: max(12px, calc(var(--word-gutter) - 8px)); }
+/* >= 1520px desk: depth.css floats .scale-thread as a 56px vertical bookmark slip in the left margin;
+   keep its exact 56px width & zero bleed so --word-gutter padding NEVER expands it across the word header! */
+@media (min-width: 1520px) {
+  html[data-live-depth='1']:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .scale-thread {
+    left: calc(50vw - 360px - 44px - 56px);
+    width: 56px;
+    margin-inline: 0;
+    padding: 22px 0 34px;
+  }
+}
 
 /* ---- the lacquer block: the word, its sound, its facts, what you know of it ---- */
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(h2.headword, .voice-say[data-voice-say='entry-headword'], p.reading, p.entry-facts, p.depth-basis) {
@@ -1229,21 +1239,53 @@ html:is([data-room='search'], [data-room='word-web']) .ww.ww-empty { margin: var
 html:is([data-room='search'], [data-room='word-web']) .ww-empty .ww-empty-line { margin: var(--space-2) 0 var(--space-2); font: 400 var(--type-chrome)/1.6 var(--font-reading); color: var(--color-ink-2); }
 html:not(#\#):not(#\#) body .ww-empty .ww-empty-door { min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; font: 700 var(--type-control)/1 var(--font-ui); color: var(--color-ink); text-decoration: underline; text-decoration-thickness: 0.5px; text-underline-offset: 4px; cursor: pointer; }
 
-/* A character or word that has a painted place (lens/): one quiet door among its facts, in the block's full ink.
-   It is the last fact on a word page and its own line on a kanji page. */
+/* Unified Living World door inside the Word & Kanji lacquer hero block: unmistakable, serene, gold-rimmed lacquer pill. */
+html:not(#\#):not(#\#):not(#\#) #sheet p.entry-facts { display: flex; flex-wrap: wrap; align-items: center; row-gap: var(--space-2); }
 html:not(#\#):not(#\#):not(#\#) #sheet .lens-door {
-  appearance: none; display: inline-flex; align-items: center;
-  min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; cursor: pointer;
-  font: inherit; letter-spacing: inherit; text-transform: none;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  min-height: 36px;
+  margin: 6px 0 2px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--color-lacquer-ink) 32%, transparent);
+  background: color-mix(in srgb, var(--color-lacquer-ink) 10%, transparent);
+  box-shadow: none;
+  cursor: pointer;
+  font: 600 13px/1.2 var(--font-ui);
+  letter-spacing: 0.02em;
+  text-transform: none;
   color: var(--color-lacquer-ink);
-  text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--color-lacquer-ink) 45%, transparent); text-underline-offset: 4px;
+  text-decoration: none;
+  transition: background 180ms ease, border-color 180ms ease, transform 160ms ease;
 }
-/* its chevron is ::before, set after the label, so that ::after can carry the 新 / new mark (prototype-layer.css); on the
-   block's dark ground the mark takes the lighter reds the Orbit bar's mark uses */
-html:not(#\#):not(#\#):not(#\#) #sheet .lens-door::before { content: '›'; order: 2; margin-left: var(--space-1); text-decoration: none; display: inline-block; }
-html:not(#\#):not(#\#):not(#\#) #sheet .lens-door::after { order: 3; border-color: #de5b43; color: #f1b3a5; text-decoration: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet .lens-door[data-living-tier='2'] {
+  border-color: rgba(217, 180, 104, 0.58);
+  background: rgba(217, 180, 104, 0.14);
+  color: #f6e7c3;
+}
+html:not(#\#):not(#\#):not(#\#) #sheet .lens-door:hover {
+  background: color-mix(in srgb, var(--color-lacquer-ink) 18%, transparent);
+  transform: translateY(-1px);
+}
+html:not(#\#):not(#\#):not(#\#) #sheet .lens-door[data-living-tier='2']:hover {
+  background: rgba(217, 180, 104, 0.24);
+  border-color: rgba(217, 180, 104, 0.85);
+}
+/* (merge, 2026-11-24) the door is a pill now and carries no chevron: its ::after stays the 新 / new mark's (prototype-layer.css),
+   which the other line's chevron would have overwritten; on the block's dark ground the mark takes the lighter reds the Orbit
+   bar's mark uses */
+html:not(#\#):not(#\#):not(#\#) #sheet .lens-door::after { border-color: #de5b43; color: #f1b3a5; text-decoration: none; }
 html:not(#\#):not(#\#):not(#\#) #sheet .lens-door:focus-visible { outline: var(--stroke-focus) solid var(--color-lacquer-ink); outline-offset: 2px; }
-html:not(#\#):not(#\#):not(#\#) #sheet .kj-hero .kj-facts > .lens-door { flex: 1 0 100%; justify-content: flex-start; min-height: 40px; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts > .lens-door::before { content: none; margin: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet p.entry-facts > .lens-door { flex-basis: auto; margin-left: auto; }
+@media (max-width: 520px) {
+  html:not(#\#):not(#\#):not(#\#) #sheet p.entry-facts > .lens-door { margin-left: 0; }
+}
+html:not(#\#):not(#\#):not(#\#) #sheet .kj-hero .kj-facts > .lens-door { margin-left: 0; margin-top: 8px; }
 
 /* ---- below the block: one sheet of raised paper, as the kanji page's (.kj-book), ruled into sections ----
    Every part under the lacquer block is a grid item; each carries the paper and an inset made of a paper-coloured border,

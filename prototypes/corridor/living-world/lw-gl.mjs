@@ -1,12 +1,12 @@
 // BUNKI Living World — Unified WebGL2 Graphics Engine (Tier 1 Universal + Tier 2 Blender 3D)
-// 1) LwBackdropGL: Sunlit Hokusai Washi <-> Mountain-Cherry Woodblock <-> Urushi Gold-Dust Lacquer <->
-//    2.5D POM + Normal-Relit Shin-Hanga / Nihonga Dioramas with 5 Live Element Shaders.
-// 2) LwReliefGL:
-//    - Tier 2 (Flagship 青 & 戠 families): Real Blender 5.1 Cycles 3D albedo + normal + depth maps
-//    - Tier 1 (ALL 2,136+ Joyo Kanji): Real-Time Carved 3D Relief computed dynamically via
-//      Felzenszwalb-Huttenlocher Euclidean Distance Transform (EDT) from Bunki's exact KanjiVG strokes
-//      & page headword font — harmonized directly with Claude's Lens Day Woodblock / Night Lacquer!
-//    - BOTH tiers enforce a 100% ZERO-SPOILER Empty Carved Mortise Recess during Step 1 Build!
+// - LwBackdropGL: Sunlit Hokusai Washi <-> Mountain-Cherry Woodblock <-> Urushi Gold-Dust Lacquer <->
+//   2.5D POM + Normal-Relit Shin-Hanga / Nihonga Dioramas with 5 Live Element Shaders.
+// - LwReliefGL:
+//   - Tier 2 (Flagship 青 & 戠 families): Real Blender 5.1 Cycles 3D albedo + normal + depth maps
+//   - Tier 1 (ALL 2,136+ Joyo Kanji): Cached 224x224 Real-Time Carved 3D Relief computed via
+//     Felzenszwalb-Huttenlocher EDT from Bunki's exact KanjiVG strokes!
+//   - BOTH tiers enforce a 100% ZERO-SPOILER, position-aware (left / right / top / bottom)
+//     Empty Carved Mortise Recess during Step 1 Build, with zero ghost shadows or chopped strokes!
 
 const QUAD_VS = `#version 300 es
 precision highp float;
@@ -77,9 +77,9 @@ vec3 sampleCherryWood(vec2 uv) {
   vec2 p = uv * vec2(uRes.x / max(uRes.y, 1.0), 1.0);
   float grain = fbm(vec2(p.x * 1.8 + 4.0, p.y * 54.0 + noise(p * 1.6) * 1.8));
   float slow = fbm(p * 1.2 + 9.0);
-  vec3 cherry = vec3(0.72, 0.53, 0.37) * (0.90 + 0.10 * grain + 0.08 * slow);
+  vec3 cherry = vec3(0.76, 0.59, 0.43) * (0.90 + 0.10 * grain + 0.08 * slow);
   float vig = smoothstep(1.15, 0.24, length((uv - 0.5) * vec2(1.05, 1.0)));
-  return cherry * (0.72 + 0.28 * vig);
+  return cherry * (0.76 + 0.24 * vig);
 }
 
 vec3 sampleUrushi(vec2 uv) {
@@ -109,7 +109,7 @@ vec3 sampleDiorama(vec2 uv) {
     float wv = sin(baseUv.x * 22.0 + uTime * 2.1) * cos(baseUv.y * 18.0 - uTime * 1.4) * 0.003;
     baseUv += vec2(wv, wv * 0.5) * fb;
   }
-  vec2 pDir = (uPointer - 0.5) * vec2(0.030, -0.022);
+  vec2 pDir = (uPointer - 0.5) * vec2(0.026, -0.018);
   vec2 curUv = clamp(baseUv - pDir * 0.4, 0.005, 0.995);
   float curD = 1.0 - texture(uDepth, curUv).r;
   float curL = 0.0;
@@ -128,7 +128,7 @@ vec3 sampleDiorama(vec2 uv) {
   float diff = max(dot(N, L), 0.0);
   float spec = pow(max(dot(N, normalize(L + V)), 0.0), 24.0);
   vec3 wl = mix(vec3(1.0, 0.90, 0.72), uPigment, 0.25) * (diff * 0.34 + spec * 0.36) * att;
-  vec3 col = alb * (0.76 + wl * 0.80) + wl * 0.14;
+  vec3 col = alb * (0.78 + wl * 0.78) + wl * 0.14;
 
   float bb = 1.0 + uVignetteBeat * 0.55;
   if (uEffect < 0.5) {
@@ -149,7 +149,7 @@ vec3 sampleDiorama(vec2 uv) {
     float calm = 1.0 - clamp(uMotion, 0.0, 1.0);
     col += vec3(0.58, 0.70, 0.84) * exp(-abs(uv.y - 0.46) * 14.0) * calm * 0.12 * bb;
   }
-  col *= (1.0 - smoothstep(0.72, 1.0, uv.y) * 0.46) * (1.0 - smoothstep(0.36, 0.0, uv.y) * 0.68);
+  col *= (1.0 - smoothstep(0.74, 1.0, uv.y) * 0.42) * (1.0 - smoothstep(0.36, 0.0, uv.y) * 0.64);
   return col;
 }
 
@@ -158,14 +158,11 @@ void main() {
   vec3 nightCol = mix(sampleUrushi(vUv), sampleDiorama(vUv), uDioramaMix);
   float m = smoothstep(0.0, 1.0, uNight);
   vec3 col = mix(dayCol, nightCol, m);
-  col += (hash(vUv * uRes + fract(uTime) * 29.3) - 0.5) * 0.014;
+  col += (hash(vUv * uRes + fract(uTime) * 29.3) - 0.5) * 0.012;
   fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;
 
-// =========================================================================
-// PASS 2: DUAL-MODE 3D KANJI RELIEF (TIER 2 BLENDER + TIER 1 REAL-TIME EDT!)
-// =========================================================================
 const RELIEF_FS = `#version 300 es
 precision highp float;
 in vec2 vUv;
@@ -175,7 +172,7 @@ uniform float uTime;
 uniform vec2 uPointer;
 uniform vec2 uRadOffset;
 uniform float uPull;
-uniform float uRadSide;       // -1 left, +1 right
+uniform float uRadPos;        // 0=left, 1=right, 2=top, 3=bottom
 uniform float uWoodblock;     // 0 night lacquer, 1 day cherry woodblock
 uniform float uProbeEmpty;    // 1.0 = ZERO-SPOILER empty carved mortise slot!
 uniform float uWrongFlash;
@@ -227,44 +224,60 @@ vec3 relightPBR(vec3 albedo, vec3 rawN, float depth, vec2 uv, bool isRadical) {
 }
 
 vec4 renderMortiseBox(vec2 uv) {
-  vec2 sc = vec2(uRadSide < 0.0 ? 0.238 : 0.762, 0.50);
-  float d = sdRoundBox(uv - sc, vec2(0.132, 0.345), 0.032);
+  vec2 sc;
+  vec2 halfSize;
+  if (uRadPos > 2.5) {
+    sc = vec2(0.50, 0.785);
+    halfSize = vec2(0.35, 0.125);
+  } else if (uRadPos > 1.5) {
+    sc = vec2(0.50, 0.215);
+    halfSize = vec2(0.35, 0.125);
+  } else if (uRadPos > 0.5) {
+    sc = vec2(0.762, 0.50);
+    halfSize = vec2(0.132, 0.345);
+  } else {
+    sc = vec2(0.238, 0.50);
+    halfSize = vec2(0.132, 0.345);
+  }
+  float d = sdRoundBox(uv - sc, halfSize, 0.032);
   float inside = smoothstep(0.008, -0.008, d);
   float border = smoothstep(0.010, 0.0, abs(d));
   float innerGlow = smoothstep(0.055, 0.0, abs(d)) * inside;
   float pulse = 0.78 + 0.22 * sin(uTime * 2.2);
   vec3 well = mix(vec3(0.028, 0.052, 0.088), vec3(0.42, 0.30, 0.20), uWoodblock);
   vec3 edge = mix(vec3(0.92, 0.76, 0.42), vec3(0.22, 0.32, 0.42), uWoodblock);
-  return vec4(mix(well, edge, clamp(border * 0.85 + innerGlow * 0.28, 0.0, 1.0)), clamp(inside * 0.58 + border * 0.88 * pulse, 0.0, 0.95));
+  return vec4(mix(well, edge, clamp(border * 0.85 + innerGlow * 0.28, 0.0, 1.0)), clamp(inside * 0.64 + border * 0.90 * pulse, 0.0, 0.96));
 }
 
 void main() {
   vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
-  vec2 pShift = (uPointer - 0.5) * vec2(0.020, 0.020);
+  vec2 pShift = (uPointer - 0.5) * vec2(0.018, 0.018);
 
   // --- TIER 1: REAL-TIME PROCEDURAL EDT 3D CARVED RELIEF (ANY OF 2,136+ KANJI!) ---
   if (uDynamicMode > 0.5) {
-    vec2 gUv = uv - pShift * 0.45;
+    vec2 gUv = uv - pShift * 0.42;
     vec4 t = texture(uDynTex, clamp(gUv, 0.0, 1.0));
     float h = smoothstep(0.02, 0.98, t.r);
-    float eps = 0.004;
+    float eps = 0.005;
     float hx = texture(uDynTex, clamp(gUv + vec2(eps, 0.0), 0.0, 1.0)).r - texture(uDynTex, clamp(gUv - vec2(eps, 0.0), 0.0, 1.0)).r;
     float hy = texture(uDynTex, clamp(gUv + vec2(0.0, eps), 0.0, 1.0)).r - texture(uDynTex, clamp(gUv - vec2(0.0, eps), 0.0, 1.0)).r;
     vec3 rawN = normalize(vec3(-hx * 5.2, hy * 5.2, 1.0)) * 0.5 + 0.5;
 
-    // When uProbeEmpty == 1.0 on Tier 1, mask out the left-side radical zone cleanly behind the empty mortise!
+    // Position-aware zero-spoiler masking: hide ONLY radical strokes (t.b > 0.35) & their drop shadow!
     float isRad = t.b;
     vec4 mortise = vec4(0.0);
     float visibleMask = t.a;
+    vec4 shSample = texture(uDynTex, clamp(gUv - vec2(0.012, 0.014), 0.0, 1.0));
+    float sh = shSample.a * 0.46;
     if (uProbeEmpty > 0.5) {
       mortise = renderMortiseBox(uv);
-      if (isRad > 0.4 || uv.x < 0.40) visibleMask = 0.0;
+      if (isRad > 0.25) visibleMask = 0.0;
+      if (shSample.b > 0.25) sh = 0.0;
     }
 
-    vec3 spineAlb = vec3(0.045, 0.145, 0.245);
-    vec3 radAlb = mix(uPigment, vec3(1.0, 0.94, 0.86), 0.12);
+    vec3 spineAlb = vec3(0.055, 0.165, 0.275);
+    vec3 radAlb = mix(uPigment, vec3(1.0, 0.94, 0.86), 0.14);
     vec3 col = relightPBR(mix(spineAlb, radAlb, isRad), rawN, h, gUv, isRad > 0.5);
-    float sh = texture(uDynTex, clamp(gUv - vec2(0.012, 0.014), 0.0, 1.0)).a * 0.46 * (uProbeEmpty > 0.5 && uv.x < 0.40 ? 0.0 : 1.0);
 
     vec3 outRgb = vec3(0.0);
     float outA = sh;
@@ -277,7 +290,8 @@ void main() {
   }
 
   // --- TIER 2: REAL BLENDER 5.1 CYCLES 3D MAPS ---
-  vec2 spineShift = vec2(-uRadSide * uPull * 0.070, 0.0);
+  float sideSign = uRadPos > 0.5 ? 1.0 : -1.0;
+  vec2 spineShift = vec2(-sideSign * uPull * 0.070, 0.0);
   vec4 cavityCol = vec4(0.0);
   if (uProbeEmpty > 0.5) {
     cavityCol = renderMortiseBox(uv);
@@ -330,7 +344,6 @@ void main() {
 }
 `;
 
-// Felzenszwalb-Huttenlocher exact squared Euclidean Distance Transform for Tier 1 (all 2,136 kanji!)
 function edt2d(mask, w, h) {
   const BIG = 1e12;
   const n = Math.max(w, h);
@@ -370,17 +383,20 @@ function edt2d(mask, w, h) {
   return out;
 }
 
-// Build real-time 3D carved relief texture from ANY kanji's KanjiVG strokes (or serif glyph fallback!)
-const BOTTOM_RADICALS = new Set(['心', '灬', '皿', '貝', '水', '寸']);
-function buildDynamicKanjiTexture(ch, strokes = [], radStrokeCount = 3, isBottomRad = false) {
-  const S = 320;
+const DYN_TEX_CACHE = new Map();
+
+function buildDynamicKanjiTexture(ch, strokes = [], radStrokeCount = 3, radPos = 'left') {
+  const key = `${ch}:${radStrokeCount}:${radPos}:${strokes.length}`;
+  if (DYN_TEX_CACHE.has(key)) return DYN_TEX_CACHE.get(key);
+
+  const S = 224;
   const cv = document.createElement('canvas');
   cv.width = S; cv.height = S;
   const cx = cv.getContext('2d', { willReadFrequently: true });
   cx.clearRect(0, 0, S, S);
 
   const hasStrokes = Array.isArray(strokes) && strokes.length > 0;
-  const drawPaths = (ctx, paths) => {
+  const drawPaths = (ctx, paths, width = 6.4) => {
     ctx.save();
     const pad = S * 0.10;
     const scale = (S - pad * 2) / 109;
@@ -388,14 +404,14 @@ function buildDynamicKanjiTexture(ch, strokes = [], radStrokeCount = 3, isBottom
     ctx.scale(scale, scale);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = 6.2;
+    ctx.lineWidth = width;
     ctx.strokeStyle = '#000';
     for (const d of paths) ctx.stroke(new Path2D(d));
     ctx.restore();
   };
 
   if (hasStrokes) {
-    drawPaths(cx, strokes);
+    drawPaths(cx, strokes, 6.4);
   } else {
     cx.fillStyle = '#000';
     cx.textAlign = 'center';
@@ -413,34 +429,44 @@ function buildDynamicKanjiTexture(ch, strokes = [], radStrokeCount = 3, isBottom
     outside[i] = on ? 0 : 1;
   }
 
-  // Paint radical strokes accurately: bottom radicals (心, 灬, 皿, 貝) are the trailing strokes in KanjiVG!
   const radMask = new Uint8Array(S * S);
   if (hasStrokes && strokes.length > radStrokeCount && radStrokeCount > 0) {
     const rcv = document.createElement('canvas');
     rcv.width = S; rcv.height = S;
     const rcx = rcv.getContext('2d', { willReadFrequently: true });
-    const slice = isBottomRad ? strokes.slice(-radStrokeCount) : strokes.slice(0, radStrokeCount);
-    drawPaths(rcx, slice);
+    const slice = (radPos === 'bottom' || radPos === 'right')
+      ? strokes.slice(-radStrokeCount)
+      : strokes.slice(0, radStrokeCount);
+    // Slightly wider radical stroke mask (8.4) ensures zero edge halo leaks in zero-spoiler Step 1!
+    drawPaths(rcx, slice, 8.4);
     const rd = rcx.getImageData(0, 0, S, S).data;
-    for (let i = 0; i < S * S; i++) if (rd[i * 4 + 3] > 80) radMask[i] = 1;
+    for (let i = 0; i < S * S; i++) if (rd[i * 4 + 3] > 50) radMask[i] = 1;
   } else {
-    for (let y = 0; y < S; y++) for (let x = 0; x < S * 0.38; x++) radMask[y * S + x] = 1;
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const hit = radPos === 'bottom' ? y > S * 0.64 : radPos === 'top' ? y < S * 0.36 : radPos === 'right' ? x > S * 0.60 : x < S * 0.40;
+        if (hit) radMask[y * S + x] = 1;
+      }
+    }
   }
 
   const dIn = edt2d(outside, S, S);
   const dOut = edt2d(inside, S, S);
   const px = new Uint8Array(S * S * 4);
-  const bevel = S * 0.022;
+  const bevel = S * 0.025;
   const reach = S * 0.12;
   for (let i = 0; i < S * S; i++) {
     const di = Math.sqrt(dIn[i]);
     const dout = Math.sqrt(dOut[i]);
     px[i * 4] = inside[i] ? Math.min(255, Math.round((0.20 + 0.80 * Math.min(1, di / bevel)) * 255)) : 0;
     px[i * 4 + 1] = Math.min(255, Math.round((dout / reach) * 255));
-    px[i * 4 + 2] = radMask[i] && inside[i] ? 255 : 0;
+    px[i * 4 + 2] = radMask[i] ? 255 : 0;
     px[i * 4 + 3] = rgba[i * 4 + 3];
   }
-  return { px, size: S };
+  const result = { px, size: S };
+  if (DYN_TEX_CACHE.size > 48) DYN_TEX_CACHE.delete(DYN_TEX_CACHE.keys().next().value);
+  DYN_TEX_CACHE.set(key, result);
+  return result;
 }
 
 function compile(gl, type, src) {
@@ -542,7 +568,8 @@ export class LwBackdropGL {
   }
 }
 
-const RAD_STROKE_COUNTS = { 氵: 3, 忄: 3, 扌: 3, 亻: 2, 艹: 3, 辶: 3, 日: 4, 木: 4, 火: 4, 人: 2, 口: 3, 手: 4, 女: 3, 心: 4, 水: 4, 土: 3, 月: 4, 糸: 6, 言: 7, 耳: 6, 米: 6, 金: 8, 門: 8, 竹: 6, 石: 5, 雨: 8, 山: 3, 目: 5, 田: 5 };
+const RAD_STROKE_COUNTS = { 氵: 3, 忄: 3, 扌: 3, 亻: 2, 艹: 3, 辶: 3, 日: 4, 木: 4, 火: 4, 灬: 4, 人: 2, 口: 3, 手: 4, 女: 3, 心: 4, 水: 4, 土: 3, 月: 4, 糸: 6, 言: 7, 耳: 6, 米: 6, 金: 8, 門: 8, 竹: 6, 石: 5, 雨: 8, 山: 3, 目: 5, 田: 5, 宀: 3, 穴: 5, 皿: 5, 貝: 7, 寸: 3 };
+const RAD_POS_INDEX = { left: 0.0, right: 1.0, top: 2.0, bottom: 3.0 };
 
 export class LwReliefGL {
   constructor(canvas, baseUrl) {
@@ -555,7 +582,7 @@ export class LwReliefGL {
     this.prog = link(gl, QUAD_VS, RELIEF_FS);
     this.vao = gl.createVertexArray();
     this.u = {};
-    ['uTime', 'uPointer', 'uRadOffset', 'uPull', 'uRadSide', 'uWoodblock', 'uProbeEmpty', 'uWrongFlash', 'uSealed', 'uDynamicMode', 'uPigment',
+    ['uTime', 'uPointer', 'uRadOffset', 'uPull', 'uRadPos', 'uWoodblock', 'uProbeEmpty', 'uWrongFlash', 'uSealed', 'uDynamicMode', 'uPigment',
       'uSpineAlbedo', 'uSpineNormal', 'uSpineDepth', 'uRadAlbedo', 'uRadNormal', 'uRadDepth', 'uDynTex']
       .forEach((n) => { this.u[n] = gl.getUniformLocation(this.prog, n); });
     this.packs = new Map();
@@ -579,6 +606,7 @@ export class LwReliefGL {
       radAlbedo: get('rad_albedo'), radNormal: get('rad_normal'), radDepth: get('rad_depth'),
     });
   }
+  preloadPack(slug) { this._ensurePack(slug); }
   setBlenderPair(spineSlug, radSlug = spineSlug) {
     this.dynamicMode = false;
     this.spineSlug = spineSlug;
@@ -586,11 +614,11 @@ export class LwReliefGL {
     this._ensurePack(spineSlug);
     this._ensurePack(radSlug);
   }
-  setDynamicKanji(ch, strokes = [], radChar = '') {
+  setDynamicKanji(ch, strokes = [], radChar = '', radPos = 'left') {
     if (!this.ok) return;
     this.dynamicMode = true;
     const count = RAD_STROKE_COUNTS[radChar] || 3;
-    const g = buildDynamicKanjiTexture(ch, strokes, count, BOTTOM_RADICALS.has(radChar));
+    const g = buildDynamicKanjiTexture(ch, strokes, count, radPos);
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE6);
     gl.bindTexture(gl.TEXTURE_2D, this.dynTex);
@@ -617,7 +645,7 @@ export class LwReliefGL {
     gl.uniform2f(this.u.uPointer, st.pointerX, st.pointerY);
     gl.uniform2f(this.u.uRadOffset, st.radOffsetX || 0, st.radOffsetY || 0);
     gl.uniform1f(this.u.uPull, st.pull || 0);
-    gl.uniform1f(this.u.uRadSide, st.radSide ?? -1.0);
+    gl.uniform1f(this.u.uRadPos, RAD_POS_INDEX[st.radPos] ?? 0.0);
     gl.uniform1f(this.u.uWoodblock, st.woodblock || 0);
     gl.uniform1f(this.u.uProbeEmpty, st.probeEmpty ? 1.0 : 0.0);
     gl.uniform1f(this.u.uWrongFlash, st.wrongFlash || 0);

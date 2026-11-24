@@ -32882,35 +32882,75 @@ function livingWorldHost() {
       return { word: rec.head || term, reading: rec.r || '', meaning: mean };
     },
     findRadicalSiblings(radChar, excludeChar, limit = 5) {
-      const out = [];
-      const radVar = { 氵: '水', 忄: '心', 扌: '手', 亻: '人', 艹: '艸', 辶: '辵' }[radChar] || radChar;
+      const equivPairs = [['氵', '水'], ['忄', '心'], ['扌', '手'], ['亻', '人'], ['艹', '艸'], ['辶', '辵']];
+      const radSet = new Set([radChar]);
+      for (const [a, b] of equivPairs) if (radChar === a || radChar === b) { radSet.add(a); radSet.add(b); }
+      const scored = [];
       for (const [ch, rec] of Object.entries(D.kanji || {})) {
-        if (ch === excludeChar) continue;
+        if (!rec?.m || !rec.kk || ch === excludeChar || radSet.has(ch)) continue;
         const rChar = typeof rec.rad === 'number' ? (D.radInfo?.[rec.rad]?.c || '') : (rec.rad || '');
-        const hit = rChar === radChar || rChar === radVar || (Array.isArray(rec.parts) && rec.parts.includes(radChar));
-        if (hit && rec.m) out.push({ char: ch, meaning: String(rec.m).split(/[;,]/)[0].trim() });
-        if (out.length >= limit) break;
+        const official = radSet.has(rChar);
+        const inParts = !official && Array.isArray(rec.parts) && rec.parts.some((p) => radSet.has(p));
+        if (!official && !inParts) continue;
+        // Beginner-friendly ranking: official Kangxi radical first, lowest school grade kr (1..6), fewest strokes st
+        const kr = typeof rec.kr === 'number' ? rec.kr : 99;
+        const st = typeof rec.st === 'number' ? rec.st : 30;
+        const score = (official ? 0 : 1000) + kr * 40 + st;
+        scored.push({ char: ch, meaning: String(rec.m).split(/[;,]/)[0].trim(), score });
       }
-      return out;
+      scored.sort((a, b) => a.score - b.score);
+      return scored.slice(0, limit).map(({ char, meaning }) => ({ char, meaning }));
+    },
+    findBeginnerWord(kanjiChar) {
+      const words = D.kanjiWords?.[kanjiChar] || [];
+      const jlptRank = { N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 };
+      const cands = [];
+      for (const w of words) {
+        const rec = D.dict?.[w];
+        if (!rec?.r || !/^[\u3041-\u3096ー]+$/.test(rec.r)) continue;
+        if (w.length < 2 || w.length > 4) continue;
+        const mean = Array.isArray(rec.m) ? rec.m[0] : (rec.m || '');
+        if (!mean) continue;
+        const rank = jlptRank[rec.jlpt] || 6;
+        cands.push({ word: w, reading: rec.r, meaning: String(mean).split(/[;,]/)[0].trim(), score: rank * 20 + w.length * 3 });
+      }
+      cands.sort((a, b) => a.score - b.score);
+      return cands[0] || null;
     },
     findExamples(term, limit = 2) {
       try {
-        const rows = typeof findExamples === 'function' ? findExamples(term, limit) : [];
+        const rows = typeof findExamples === 'function' ? findExamples(term, limit * 3) : [];
         return (rows || []).map((r) => ({
           ja: r.ja || r.jp || r.text || (Array.isArray(r[0]) ? r[0].map((t) => t[0]).join('') : ''),
           en: r.en || r.english || r[1] || '',
-        })).filter((x) => x.ja);
+        })).filter((x) => x.ja && x.ja.length <= 46).sort((a, b) => a.ja.length - b.ja.length).slice(0, limit);
       } catch { return []; }
     },
-    findReadingDistractors(correctReading, count = 3) {
-      const pool = [];
-      for (const rec of Object.values(D.dict || {})) {
-        if (rec?.r && rec.r !== correctReading && rec.r.length >= 2 && rec.r.length <= 6 && !pool.includes(rec.r)) {
-          pool.push(rec.r);
-          if (pool.length >= count + 6) break;
-        }
+    findReadingDistractors(correctReading, count = 3, isKanji = false) {
+      const hira = String(correctReading || '').replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+      if (isKanji) {
+        const base = ['かん', 'しん', 'せい', 'こう', 'しょう', 'めい', 'ちゅう', 'ぶん', 'きょく', 'どう', 'てい', 'りょう'];
+        const seed = hira.split('').reduce((s, c) => s + c.charCodeAt(0), 0);
+        return base.filter((x) => x !== hira).sort((a, b) => ((a.charCodeAt(0) + seed) % 13) - ((b.charCodeAt(0) + seed) % 13)).slice(0, count);
       }
-      return pool.slice(0, count);
+      const targetLen = Math.max(2, hira.length || 3);
+      const jlptRank = { N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 };
+      const cands = [];
+      const seen = new Set([hira]);
+      for (const rec of Object.values(D.dict || {})) {
+        const r = rec?.r;
+        if (!r || seen.has(r) || !/^[\u3041-\u3096ー]+$/.test(r)) continue;
+        if (Math.abs(r.length - targetLen) > 1) continue;
+        const rk = jlptRank[rec.jlpt];
+        if (!rk || rk > 3) continue;
+        seen.add(r);
+        cands.push(r);
+        if (cands.length >= 24) break;
+      }
+      const fallback = ['かんじ', 'こころ', 'きもち', 'せいかつ', 'じかん', 'ことば'].filter((x) => x !== hira);
+      const seed = hira.split('').reduce((s, c) => s + c.charCodeAt(0), 0);
+      const pool = (cands.length >= count ? cands : [...cands, ...fallback]);
+      return pool.sort((a, b) => ((a.charCodeAt(0) + seed) % 17) - ((b.charCodeAt(0) + seed) % 17)).slice(0, count);
     },
     getSrsSummary(kind, id) {
       const rec = S.srs?.[srsKey(kind, id)];
@@ -32936,12 +32976,17 @@ function lensDoor(text) {
   if (typeof window === 'undefined' || window.__CORRIDOR_BUNDLE__) return null;
   const clean = String(text || '').trim();
   if (!clean) return null;
+  const isFlagship = FLAGSHIP_LIVING.has(clean);
   const hasKanji = [...clean].some((c) => D.kanji?.[c] || D.strokes?.[c]);
-  if (!hasKanji && !FLAGSHIP_LIVING.has(clean)) return null;
-  const door = el('button', 'lens-door', tx('中に入る', 'Step inside'));
+  if (!hasKanji && !isFlagship) return null;
+  const label = isFlagship
+    ? tx('景 中に入る・情景', '景 Step inside · Living Scene')
+    : tx('版 中に入る・立体字', '版 Step inside · 3D Craft');
+  const door = el('button', 'lens-door', label);
   door.type = 'button';
   door.dataset.lens = clean;
   door.dataset.livingWorld = clean;
+  door.dataset.livingTier = isFlagship ? '2' : '1';
   return door;
 }
 // Load the unified Living World lazily on the first press of "Step inside"

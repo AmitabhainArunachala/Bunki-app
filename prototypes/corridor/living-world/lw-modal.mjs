@@ -1,9 +1,10 @@
-// BUNKI Living World — Drop-In Unified Modal Controller
-// Bridges Claude Fable 5.2's serene Book-Craft rooms directly into:
-//   - Tier 2 Flagship Families (青 & 戠/組織) with 2.5D Shin-Hanga scenes + Blender 5.1 3D reliefs
-//   - Tier 1 Universal Engine (ALL 2,136+ Joyo kanji & 70,000 words) with real-time EDT Woodblock/Lacquer 3D reliefs
-//   - ZERO-SPOILER Step 1 Build + Live Wrong-Sibling Preview
-//   - Bunki's ONE Real FSRS-6 Engine via window.__KAIRO_HOOKS__.report(...) + real enrollment!
+// BUNKI Living World — Calm, Beginner-First Unified Modal Controller
+// - Real history back-stack ("‹ Back to 感情" -> never strands you when clicking a kanji or sibling!)
+// - Single plain-English progress bar ("1 · Story — 2 · Parts — 3 · Practice")
+// - Real animated 3-beat "Watch it form" visual & spoken assembly stage
+// - Position-aware zero-spoiler Step 1 (left / right / top / bottom) + beginner hints
+// - Beginner-readable N5-N3 sentences with toggleable ruby furigana
+// - Pure-hiragana recall with ZERO spoilers, ZERO fake FSRS writes, wired to Bunki's ONE FSRS-6 engine!
 
 import { LwBackdropGL, LwReliefGL } from './lw-gl.mjs';
 import { LwAudio } from './lw-foley.mjs';
@@ -13,27 +14,46 @@ import { romajiToHiragana, normalizeReadingAnswer } from '../sakai/engine/romaji
 
 const HERE = new URL('.', import.meta.url);
 const EFFECT_INDEX = { water: 0, sun: 1, heart: 2, grain: 3, still: 4 };
+const NIGHT_THEMES = new Set(['yoru', 'rokusho', 'nami', 'hakuu']);
+
+const SPK_SVG = `<svg class="lw-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9.5 9.5 0 0 1 0 14"/></svg>`;
 
 function ensureCss() {
-  if (document.querySelector('link[data-lw-css]')) return;
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = new URL('lw.css', HERE).href;
-  link.dataset.lwCss = '';
-  document.head.append(link);
+  const existing = document.querySelector('link[data-lw-css]');
+  if (existing) {
+    return existing.sheet ? Promise.resolve() : new Promise((ok) => { existing.addEventListener('load', ok, { once: true }); setTimeout(ok, 400); });
+  }
+  return new Promise((ok) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = new URL('lw.css', HERE).href;
+    link.dataset.lwCss = '';
+    link.addEventListener('load', () => ok(), { once: true });
+    link.addEventListener('error', () => ok(), { once: true });
+    document.head.append(link);
+    setTimeout(ok, 600);
+  });
+}
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 }
 
 let activeModal = null;
 
 export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
-  if (activeModal) activeModal.close();
+  if (activeModal) activeModal.close(true);
   const entry = resolveLivingEntry(text, host);
   if (!entry) return null;
-  ensureCss();
+  await ensureCss();
+
+  // Match Bunki's current Day vs Night theme naturally on open
+  const outerTheme = document.documentElement.getAttribute('data-theme') || '';
+  let woodblock = !NIGHT_THEMES.has(outerTheme);
 
   const dialog = document.createElement('dialog');
   dialog.className = 'lw-dialog';
-  dialog.dataset.theme = 'night';
+  dialog.dataset.theme = entry.hasScene ? 'night' : (woodblock ? 'day' : 'night');
   dialog.setAttribute('aria-label', `${entry.term} — Living Kanji World`);
 
   dialog.innerHTML = `
@@ -41,105 +61,114 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     <canvas class="lw-fx-canvas" aria-hidden="true"></canvas>
 
     <header class="lw-bar">
-      <button type="button" class="lw-back" data-act="close">‹ Back to page</button>
+      <button type="button" class="lw-back" data-act="back" data-el="back-btn">‹ Back<span class="lw-back-ext"> to page</span></button>
 
-      <nav class="lw-tabs" aria-label="Living world views">
-        <button type="button" class="lw-tab" data-view="scene">
-          <span class="lw-tab-k">景</span><span class="lw-tab-lbl">Scene</span>
-        </button>
+      <nav class="lw-tabs" aria-label="Lesson steps">
+        <button type="button" class="lw-tab" data-view="scene"><span class="lw-tab-num">1 · </span><span>Story</span></button>
         <span class="lw-sep" data-scene-sep></span>
-        <button type="button" class="lw-tab" data-view="craft">
-          <span class="lw-tab-k">核</span><span class="lw-tab-lbl">Craft</span>
-        </button>
+        <button type="button" class="lw-tab" data-view="craft"><span class="lw-tab-num" data-el="tab-craft-num">2 · </span><span>Parts</span></button>
         <span class="lw-sep"></span>
-        <button type="button" class="lw-tab" data-view="master">
-          <span class="lw-tab-k">墨</span><span class="lw-tab-lbl">Master</span>
-        </button>
+        <button type="button" class="lw-tab" data-view="master"><span class="lw-tab-num" data-el="tab-master-num">3 · </span><span>Practice</span></button>
       </nav>
 
       <div class="lw-tools">
-        <button type="button" class="lw-tool" data-act="sound" aria-pressed="false" title="Toggle quiet acoustic foley">
-          <span>音</span><span class="lw-sound-lbl">Muted</span>
+        <button type="button" class="lw-tool" data-act="voice" title="Hear Japanese pronounced aloud">${SPK_SVG}<span class="lw-listen-lbl">Listen</span></button>
+        <button type="button" class="lw-tool lw-sfx-btn" data-act="sound" aria-pressed="false" title="Toggle quiet acoustic sound effects">
+          <span data-el="sound-lbl">SFX Off</span>
         </button>
-        <button type="button" class="lw-tool" data-act="voice" title="Hear Japanese aloud">声</button>
+        <button type="button" class="lw-tool is-icon" data-act="close" aria-label="Close and return to Bunki" title="Close">×</button>
       </div>
     </header>
 
     <div class="lw-body">
-      <!-- VIEW 1: SCENE (TIER 2 FLAGSHIP DIORAMA) -->
+      <!-- VIEW 1: STORY (TIER 2 FLAGSHIP LIVING SCENE) -->
       <div class="lw-pane lw-hidden" data-pane="scene">
         <div class="lw-scene">
           <div class="lw-scene-top">
             <span class="lw-tier-tag" data-el="scene-tag">Living Scene</span>
-            <button type="button" class="lw-pill" data-act="watch">
+            <button type="button" class="lw-pill is-warm" data-act="watch">
               <span data-el="watch-ico">▶</span><span data-el="watch-lbl">Watch it form</span>
             </button>
           </div>
-          <div class="lw-vig-ribbon lw-hidden" data-el="vig-ribbon">
-            <div class="lw-vig-steps" data-el="vig-steps"></div>
-            <p class="lw-vig-cap" data-el="vig-cap"></p>
-          </div>
-          <div class="lw-eq">
-            <button type="button" class="lw-eq-node" data-act="eq-left">
-              <span class="lw-eq-k" data-el="eq-lk" lang="ja"></span>
-              <span class="lw-eq-r" data-el="eq-lr"></span>
-            </button>
-            <div class="lw-eq-mid">
-              <span class="lw-eq-word" data-el="eq-w" lang="ja"></span>
-              <span class="lw-eq-read" data-el="eq-rd" lang="ja"></span>
-              <span class="lw-eq-mean" data-el="eq-mn"></span>
+
+          <div class="lw-stage-wrap">
+            <div class="lw-eq" data-el="eq">
+              <button type="button" class="lw-eq-node" data-act="eq-left" title="Inspect this kanji">
+                <span class="lw-eq-k" data-el="eq-lk" lang="ja"></span>
+                <span class="lw-eq-r" data-el="eq-lr"></span>
+              </button>
+              <div class="lw-eq-mid">
+                <span class="lw-eq-word" data-el="eq-w" lang="ja"></span>
+                <span class="lw-eq-read" data-el="eq-rd" lang="ja"></span>
+                <span class="lw-eq-mean" data-el="eq-mn"></span>
+              </div>
+              <button type="button" class="lw-eq-node" data-act="eq-right" title="Inspect this kanji">
+                <span class="lw-eq-k" data-el="eq-rk" lang="ja"></span>
+                <span class="lw-eq-r" data-el="eq-rr"></span>
+              </button>
             </div>
-            <button type="button" class="lw-eq-node" data-act="eq-right">
-              <span class="lw-eq-k" data-el="eq-rk" lang="ja"></span>
-              <span class="lw-eq-r" data-el="eq-rr"></span>
-            </button>
+
+            <!-- Real choreographed 3-beat visual formation stage -->
+            <div class="lw-form-stage lw-hidden" data-el="form-stage">
+              <div class="lw-form-steps" data-el="form-steps"></div>
+              <div class="lw-form-visual" data-el="form-visual"></div>
+              <p class="lw-form-cap" data-el="form-cap"></p>
+            </div>
           </div>
+
           <div class="lw-still-note lw-hidden" data-el="still-note">Hold still to let the ripples settle into a mirror…</div>
+
           <div class="lw-scene-dock">
             <div class="lw-scene-story">
               <h2 data-el="scene-head"></h2>
               <p data-el="scene-copy"></p>
             </div>
             <div class="lw-scene-acts">
-              <button type="button" class="lw-cta" data-act="to-craft"><span data-el="cta-k"></span><span>Open 3D craft ↓</span></button>
-              <button type="button" class="lw-pill" data-act="to-master"><span>墨 Practice to print</span></button>
+              <button type="button" class="lw-cta" data-act="to-craft"><span>Explore the parts →</span></button>
+              <button type="button" class="lw-pill" data-act="to-master"><span>Skip to practice</span></button>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- VIEW 2: CRAFT TABLE (TIER 1 UNIVERSAL EDT + TIER 2 BLENDER 5.1 3D!) -->
+      <!-- VIEW 2: PARTS (3D WOODBLOCK / LACQUER CRAFT TABLE) -->
       <div class="lw-pane lw-hidden" data-pane="craft">
         <div class="lw-craft">
           <div class="lw-craft-top">
-            <div class="lw-fam-rail" data-el="fam-rail"></div>
+            <div class="lw-fam-wrap">
+              <span class="lw-fam-label" data-el="fam-label">Same family:</span>
+              <div class="lw-fam-rail" data-el="fam-rail"></div>
+            </div>
             <button type="button" class="lw-pill" data-act="toggle-wood">
-              <span data-el="wood-ico">版</span><span data-el="wood-lbl">Day Woodblock</span>
+              <span data-el="wood-lbl"></span>
             </button>
           </div>
           <div class="lw-craft-grid">
             <div class="lw-vessel" data-el="vessel">
               <canvas class="lw-craft-canvas" data-el="craft-canvas"></canvas>
               <div class="lw-vessel-bar">
-                <span class="lw-vessel-hint" data-el="vessel-hint">Move light across the grain · drag radical outward</span>
-                <button type="button" class="lw-pill" data-act="hold-open" data-el="btn-hold">Hold Open</button>
+                <span class="lw-vessel-hint" data-el="vessel-hint">Move light across the grain</span>
+                <button type="button" class="lw-pill" data-act="hold-open" data-el="btn-hold">Pull Apart</button>
               </div>
             </div>
             <aside class="lw-card">
               <div class="lw-card-head">
-                <span class="lw-card-char" data-el="card-char" lang="ja"></span>
-                <div>
-                  <div class="lw-card-on" data-el="card-on" lang="ja"></div>
-                  <div class="lw-card-kun" data-el="card-kun"></div>
+                <div class="lw-card-title">
+                  <span class="lw-card-char" data-el="card-char" lang="ja"></span>
+                  <div>
+                    <div class="lw-card-mean" data-el="card-mean"></div>
+                    <div class="lw-card-reads" data-el="card-reads"></div>
+                  </div>
                 </div>
+                <button type="button" class="lw-pill" data-act="voice-kanji" title="Hear pronunciation" aria-label="Hear pronunciation">${SPK_SVG}</button>
               </div>
-              <div class="lw-parts">
+              <div class="lw-parts" data-el="parts-row">
                 <button type="button" class="lw-part is-rad" data-act="toggle-drawer">
                   <span class="lw-pk" data-el="rad-k" lang="ja"></span>
                   <span data-el="rad-lbl"></span>
                 </button>
-                <span style="opacity:.45">+</span>
-                <span class="lw-part"><span class="lw-pk" data-el="spine-k" lang="ja"></span><span data-el="spine-lbl"></span></span>
+                <span data-el="spine-plus" style="opacity:.45">+</span>
+                <span class="lw-part" data-el="spine-chip"><span class="lw-pk" data-el="spine-k" lang="ja"></span><span data-el="spine-lbl"></span></span>
               </div>
               <p class="lw-card-story" data-el="card-story"></p>
               <div class="lw-drawer lw-hidden" data-el="drawer">
@@ -151,30 +180,27 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
                 <div class="lw-drawer-grid" data-el="drawer-grid"></div>
               </div>
               <div class="lw-card-acts">
-                <button type="button" class="lw-cta" data-act="to-master"><span>墨 Build &amp; practice →</span></button>
-                <button type="button" class="lw-pill" data-act="to-scene" data-el="btn-back-scene"><span>↑ Scene</span></button>
+                <button type="button" class="lw-cta" data-act="to-master"><span>Practice what you learned →</span></button>
               </div>
             </aside>
           </div>
         </div>
       </div>
 
-      <!-- VIEW 3: ZERO-SPOILER 4-STEP MASTER FORGE WIRED TO REAL BUNKI FSRS-6! -->
+      <!-- VIEW 3: PRACTICE (CLEAN 3-STEP FLOW -> REAL BUNKI FSRS-6 SYNC!) -->
       <div class="lw-pane lw-hidden" data-pane="master">
         <div class="lw-master">
-          <div class="lw-step-rail" role="tablist">
+          <div class="lw-step-rail" data-el="step-rail" role="tablist">
             <button type="button" class="lw-sbtn is-active" data-step="1">1 · Build</button>
             <span style="opacity:.3">→</span>
-            <button type="button" class="lw-sbtn" data-step="2">2 · Context</button>
+            <button type="button" class="lw-sbtn" data-step="2">2 · Read</button>
             <span style="opacity:.3">→</span>
-            <button type="button" class="lw-sbtn" data-step="3">3 · Plain Print</button>
-            <span style="opacity:.3">→</span>
-            <button type="button" class="lw-sbtn" data-step="4">4 · Settled</button>
+            <button type="button" class="lw-sbtn" data-step="3">3 · Recall</button>
           </div>
 
-          <!-- Step 1: Zero-Spoiler Build -->
+          <!-- Step 1: Position-Aware Zero-Spoiler Build -->
           <div class="lw-spanel" data-spanel="1">
-            <div class="lw-skicker">Step 1 · Build the Kanji</div>
+            <div class="lw-skicker">Step 1 of 3 · Build the Kanji</div>
             <div class="lw-bframe" data-el="s1-frame" lang="ja"></div>
             <div class="lw-bmean" data-el="s1-mean"></div>
             <div class="lw-bbox">
@@ -183,40 +209,46 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
             </div>
             <div class="lw-choices" data-el="s1-choices"></div>
             <p class="lw-fb" data-el="s1-fb"></p>
-          </div>
-
-          <!-- Step 2: Context + Voice -->
-          <div class="lw-spanel lw-hidden" data-spanel="2">
-            <div class="lw-skicker">Step 2 · Read in Context</div>
-            <p class="lw-passage" data-el="s2-pass" lang="ja"></p>
-            <p class="lw-en" data-el="s2-en"></p>
-            <div class="lw-s4-acts">
-              <button type="button" class="lw-pill" data-act="s2-hear"><span>声 Hear passage</span></button>
-              <button type="button" class="lw-cta" data-act="s2-next"><span>Read in plain print →</span></button>
+            <div class="lw-hint-row">
+              <button type="button" class="lw-link-btn" data-act="s1-hint" data-el="btn-s1-hint">Need a hint?</button>
+              <button type="button" class="lw-cta lw-hidden" data-act="s1-next" data-el="btn-s1-next">Continue to sentence →</button>
             </div>
           </div>
 
-          <!-- Step 3: Naked Washi Print + Romaji->Hiragana + Millisecond Immediacy -->
+          <!-- Step 2: Beginner Sentence With Toggleable Furigana -->
+          <div class="lw-spanel lw-hidden" data-spanel="2">
+            <div class="lw-skicker">Step 2 of 3 · Read in a Sentence</div>
+            <p class="lw-passage" data-el="s2-pass" lang="ja"></p>
+            <p class="lw-en" data-el="s2-en"></p>
+            <div class="lw-s4-acts">
+              <button type="button" class="lw-pill" data-act="s2-hear">${SPK_SVG}<span>Hear sentence</span></button>
+              <button type="button" class="lw-pill" data-act="toggle-furi" data-el="btn-furi"><span>Furigana: On</span></button>
+              <button type="button" class="lw-cta" data-act="s2-next"><span>Try plain recall →</span></button>
+            </div>
+          </div>
+
+          <!-- Step 3: Uncued Plain Print Recall (Zero Spoilers, Pure Hiragana!) -->
           <div class="lw-spanel lw-hidden" data-spanel="3">
-            <div class="lw-skicker">Step 3 · Plain Print (No Visual Hints)</div>
+            <div class="lw-skicker">Step 3 of 3 · Recall From Plain Print</div>
             <p class="lw-passage" data-el="s3-pass" lang="ja"></p>
+            <p class="lw-en" data-el="s3-en"></p>
             <div class="lw-plain-row">
               <span class="lw-plain-word" data-el="s3-word" lang="ja"></span>
               <span style="opacity:.35">·</span>
               <span data-el="s3-mean"></span>
-              <button type="button" class="lw-ear" data-act="s3-ear" title="Hear pronunciation">声</button>
+              <button type="button" class="lw-ear" data-act="s3-ear" title="Hear pronunciation" aria-label="Hear pronunciation">${SPK_SVG}</button>
             </div>
             <form class="lw-form" data-el="s3-form" autocomplete="off">
-              <input type="text" class="lw-input" data-el="s3-input" placeholder="Type reading in romaji or hiragana" autocapitalize="off" autocorrect="off" spellcheck="false">
+              <input type="text" class="lw-input" data-el="s3-input" placeholder="Type romaji or tap below" autocapitalize="off" autocorrect="off" spellcheck="false">
               <button type="submit" class="lw-cta-ink">Check</button>
             </form>
             <div class="lw-chips" data-el="s3-chips"></div>
-            <p class="lw-fb" data-el="s3-fb">Read directly from plain ink — your answer updates Bunki’s real review schedule.</p>
+            <p class="lw-fb" data-el="s3-fb">Read the underlined Japanese with no color hints — your answer updates Bunki’s real review schedule.</p>
           </div>
 
-          <!-- Step 4: Settled + Real Bunki FSRS-6 Schedule Result! -->
+          <!-- Settled Result + Real Bunki FSRS-6 Sync (ONLY reachable after genuine Step 3 recall!) -->
           <div class="lw-spanel lw-hidden" data-spanel="4">
-            <div class="lw-skicker">Step 4 · Settled Into Print</div>
+            <div class="lw-skicker">Complete · Settled Into Plain Print</div>
             <div style="font:600 44px/1.1 var(--lw-serif);margin:6px 0" data-el="s4-word" lang="ja"></div>
             <p class="lw-fb" data-el="s4-summary"></p>
             <div class="lw-fsrs-card">
@@ -225,8 +257,8 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
               <button type="button" class="lw-cta-ink lw-hidden" data-act="enroll-srs" data-el="btn-enroll">Add to Bunki Review &amp; Record</button>
             </div>
             <div class="lw-s4-acts">
-              <button type="button" class="lw-cta-ink" data-act="close"><span>Back to the book page ↑</span></button>
-              <button type="button" class="lw-pill" data-act="to-craft"><span>Inspect craft again</span></button>
+              <button type="button" class="lw-cta-ink" data-act="close"><span>Done — back to page</span></button>
+              <button type="button" class="lw-pill" data-act="to-craft"><span>Review parts again</span></button>
             </div>
           </div>
         </div>
@@ -249,7 +281,12 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
 
   const bgGL = new LwBackdropGL(bgCanvas, HERE);
   const craftGL = new LwReliefGL(craftCanvas, HERE);
-  const buildGL = new LwReliefGL(buildCanvas, HERE);
+  let buildGL = null; // Lazy WebGL2 context: allocated ONLY when entering Practice!
+  function ensureBuildGL() {
+    if (!buildGL) buildGL = new LwReliefGL(buildCanvas, HERE);
+    return buildGL;
+  }
+
   const audio = new LwAudio();
   audio.init();
   const fx = new LwTensionOverlay();
@@ -257,13 +294,17 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   let cur = entry;
   let view = cur.hasScene ? 'scene' : 'craft';
   let step = 1;
-  let woodblock = false;
+  let showFurigana = true;
   let alive = true;
   let raf = 0;
+
+  // Real back-stack so clicking 感 or a sibling NEVER traps or strands the learner!
+  const historyStack = [];
 
   let s1Solved = false;
   let s1PreviewSlug = null;
   let s1PreviewTimer = null;
+  let s1AutoNextTimer = null;
   let s1WrongFlash = 0;
   let s3StartTs = 0;
   let s3Solved = false;
@@ -273,9 +314,12 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   let vigRunning = false;
 
   const anim = {
-    night: 1, targetNight: 1,
-    dioramaMix: cur.hasScene ? 1 : 0, targetDioramaMix: cur.hasScene ? 1 : 0,
-    woodblockDay: 0, targetWoodblockDay: 0,
+    night: cur.hasScene ? 1 : (woodblock ? 0 : 1),
+    targetNight: cur.hasScene ? 1 : (woodblock ? 0 : 1),
+    dioramaMix: cur.hasScene ? 1 : 0,
+    targetDioramaMix: cur.hasScene ? 1 : 0,
+    woodblockDay: (!cur.hasScene && woodblock) ? 1 : 0,
+    targetWoodblockDay: (!cur.hasScene && woodblock) ? 1 : 0,
     px: 0.5, py: 0.45, spx: 0.5, spy: 0.45,
     motion: 0, vigBeat: 0,
     pull: 0, pullVel: 0, pullTarget: 0, pullLocked: false,
@@ -286,8 +330,20 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     dialog.style.setProperty('--lw-pigment-soft', cur.radical.soft);
   }
 
+  function syncBackButton() {
+    const top = historyStack[historyStack.length - 1];
+    el('back-btn').innerHTML = top
+      ? `‹ <span class="lw-back-ext">Back to </span>${escapeHtml(top.term)}`
+      : `‹ Back<span class="lw-back-ext"> to page</span>`;
+  }
+
+  function syncWoodLabel() {
+    el('wood-lbl').textContent = woodblock ? '☾ Night Lacquer' : '☀ Carved Wood';
+  }
+
   function resizeAll() {
-    bgGL.resize(); craftGL.resize(); buildGL.resize();
+    bgGL.resize(); craftGL.resize();
+    if (buildGL) buildGL.resize();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.max(1, Math.floor(window.innerWidth * dpr));
     const h = Math.max(1, Math.floor(window.innerHeight * dpr));
@@ -308,10 +364,10 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       dialog.dataset.theme = woodblock ? 'day' : 'night';
     } else {
       if (step === 1) {
-        anim.targetNight = 1; anim.targetDioramaMix = cur.hasScene ? 0.22 : 0; anim.targetWoodblockDay = 0;
+        anim.targetNight = 1; anim.targetDioramaMix = cur.hasScene ? 0.18 : 0; anim.targetWoodblockDay = 0;
         dialog.dataset.theme = 'night';
       } else if (step === 2) {
-        anim.targetNight = 0.52; anim.targetDioramaMix = cur.hasScene ? 0.14 : 0; anim.targetWoodblockDay = 0;
+        anim.targetNight = 0.58; anim.targetDioramaMix = cur.hasScene ? 0.12 : 0; anim.targetWoodblockDay = 0;
         dialog.dataset.theme = 'night';
       } else {
         anim.targetNight = 0; anim.targetDioramaMix = 0; anim.targetWoodblockDay = 0;
@@ -324,7 +380,8 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     if (vigTimer) clearTimeout(vigTimer);
     vigTimer = null; vigRunning = false; anim.vigBeat = 0;
     el('watch-ico').textContent = '▶'; el('watch-lbl').textContent = 'Watch it form';
-    el('vig-ribbon').classList.add('lw-hidden');
+    el('form-stage').classList.add('lw-hidden');
+    el('eq').classList.remove('is-dim');
   }
 
   function setView(v) {
@@ -332,39 +389,72 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     view = v;
     if (view !== 'scene') stopVignette();
 
-    dialog.querySelectorAll('[data-pane]').forEach((p) => p.classList.toggle('lw-hidden', p.dataset.pane !== view));
+    // Update plain-English step numbers cleanly based on whether Story exists!
+    el('tab-craft-num').textContent = cur.hasScene ? '2 · ' : '1 · ';
+    el('tab-master-num').textContent = cur.hasScene ? '3 · ' : '2 · ';
+
+    dialog.querySelectorAll('[data-pane]').forEach((p) => {
+      const show = p.dataset.pane === view;
+      p.classList.toggle('lw-hidden', !show);
+      if (show) {
+        p.classList.remove('lw-pane-enter');
+        void p.offsetWidth;
+        p.classList.add('lw-pane-enter');
+      }
+    });
     dialog.querySelectorAll('.lw-tab').forEach((t) => {
       if (t.dataset.view === 'scene') t.classList.toggle('lw-hidden', !cur.hasScene);
       t.classList.toggle('is-active', t.dataset.view === view);
     });
     $('[data-scene-sep]').classList.toggle('lw-hidden', !cur.hasScene);
-    el('btn-back-scene').classList.toggle('lw-hidden', !cur.hasScene);
+
+    // Preload Tier 2 3D pack while viewing Scene so Parts opens with ZERO blank canvas flash!
+    if (cur.hasBlender3D && cur.kanjiSpec.slug) craftGL.preloadPack(cur.kanjiSpec.slug);
 
     if (view === 'scene') renderScene();
     if (view === 'craft') renderCraft();
-    if (view === 'master') enterStep(step || 1);
+    if (view === 'master') enterStep(step >= 1 && step <= 3 ? step : 1);
     syncTargets();
+    syncBackButton();
+    syncWoodLabel();
     resizeAll();
+    $('.lw-body').scrollTop = 0;
   }
 
-  function switchEntry(newText, keepView = null) {
+  function switchEntry(newText, keepView = null, { pushHistory = true } = {}) {
     const next = resolveLivingEntry(newText, host);
     if (!next) return;
+    if (pushHistory && (cur.term !== next.term || cur.primaryKanji !== next.primaryKanji)) {
+      historyStack.push({ term: cur.kind === 'kanji' ? cur.primaryKanji : cur.term, view, step });
+    }
     cur = next;
     anim.pullLocked = false; anim.pullTarget = 0;
-    el('btn-hold').textContent = 'Hold Open';
+    el('btn-hold').textContent = 'Pull Apart';
     el('drawer').classList.add('lw-hidden');
     syncPigment();
-    const targetView = keepView || (cur.hasScene ? 'scene' : 'craft');
     step = 1;
-    setView(targetView);
+    setView(keepView || (cur.hasScene ? 'scene' : 'craft'));
+  }
+
+  function popHistory() {
+    const prev = historyStack.pop();
+    if (!prev) { close(); return; }
+    const restored = resolveLivingEntry(prev.term, host);
+    if (!restored) { close(); return; }
+    cur = restored;
+    anim.pullLocked = false; anim.pullTarget = 0;
+    el('btn-hold').textContent = 'Pull Apart';
+    el('drawer').classList.add('lw-hidden');
+    syncPigment();
+    step = prev.step || 1;
+    setView(prev.view || (cur.hasScene ? 'scene' : 'craft'));
   }
 
   function renderScene() {
     const w = cur.wordSpec;
     if (!w || !cur.hasScene) return;
     bgGL.setPlate(w.artPlate, w.depthPlate, w.normalPlate);
-    el('scene-tag').textContent = `${cur.kanjiSpec.familyLabel} · Living Scene`;
+    el('scene-tag').textContent = `${cur.kanjiSpec.familyLabel} · Story`;
     el('eq-lk').textContent = w.parts[0].char;
     el('eq-lr').textContent = w.parts[0].role;
     el('eq-rk').textContent = w.parts[1].char;
@@ -374,8 +464,78 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     el('eq-mn').textContent = w.meaning;
     el('scene-head').textContent = w.headline;
     el('scene-copy').textContent = w.story;
-    el('cta-k').textContent = cur.primaryKanji;
     el('still-note').classList.toggle('lw-hidden', w.effect !== 'still');
+  }
+
+  // REAL 3-BEAT VISUAL & SPOKEN "WATCH IT FORM" ANIMATION!
+  function startWatchItForm() {
+    const w = cur.wordSpec;
+    const k = cur.kanjiSpec;
+    const r = cur.radical;
+    if (!w) return;
+    vigRunning = true;
+    el('watch-ico').textContent = '■';
+    el('watch-lbl').textContent = 'Stop';
+    el('eq').classList.add('is-dim');
+    el('form-stage').classList.remove('lw-hidden');
+
+    const beats = [
+      {
+        label: `1 · Meaning (${r.char})`,
+        visual: `
+          <div class="lw-tile is-rad">
+            <span class="lw-tile-k" lang="ja">${r.char}</span>
+            <span class="lw-tile-sub">${r.name} (meaning part)</span>
+          </div>`,
+        caption: `First comes the meaning seed: ${r.char} means "${r.name.toLowerCase()}".`,
+      },
+      {
+        label: `2 · Kanji (${k.char})`,
+        visual: k.radPos === 'right'
+          ? `
+            <div class="lw-tile"><span class="lw-tile-k" lang="ja">${k.spine}</span><span class="lw-tile-sub">${k.spineHint || 'sound core'}</span></div>
+            <span class="lw-tile-op">+</span>
+            <div class="lw-tile is-rad"><span class="lw-tile-k" lang="ja">${r.char}</span><span class="lw-tile-sub">${r.name}</span></div>
+            <span class="lw-tile-op">=</span>
+            <div class="lw-tile is-fused"><span class="lw-tile-k" lang="ja">${k.char}</span><span class="lw-tile-sub">${k.meaning}</span></div>`
+          : `
+            <div class="lw-tile is-rad"><span class="lw-tile-k" lang="ja">${r.char}</span><span class="lw-tile-sub">${r.name}</span></div>
+            <span class="lw-tile-op">+</span>
+            <div class="lw-tile"><span class="lw-tile-k" lang="ja">${k.spine}</span><span class="lw-tile-sub">${k.spineHint || 'sound core'}</span></div>
+            <span class="lw-tile-op">=</span>
+            <div class="lw-tile is-fused"><span class="lw-tile-k" lang="ja">${k.char}</span><span class="lw-tile-sub">${k.meaning}</span></div>`,
+        caption: `${r.char} (${r.name}) locks onto ${k.spine} to build ${k.char} — "${k.meaning}".`,
+      },
+      {
+        label: `3 · Word (${w.word})`,
+        visual: `
+          <div class="lw-tile"><span class="lw-tile-k" lang="ja">${w.parts[0].char}</span><span class="lw-tile-sub">${w.parts[0].role}</span></div>
+          <span class="lw-tile-op">+</span>
+          <div class="lw-tile"><span class="lw-tile-k" lang="ja">${w.parts[1].char}</span><span class="lw-tile-sub">${w.parts[1].role}</span></div>
+          <span class="lw-tile-op">=</span>
+          <div class="lw-tile is-fused"><span class="lw-tile-k" lang="ja">${w.word}</span><span class="lw-tile-sub">${w.reading} · ${w.meaning}</span></div>`,
+        caption: `Together they form ${w.word} (${w.reading}) — "${w.meaning}".`,
+      },
+    ];
+
+    const runBeat = (idx) => {
+      if (!vigRunning || !alive) return;
+      if (idx >= beats.length) { stopVignette(); return; }
+      anim.vigBeat = 1.0;
+      el('form-steps').innerHTML = beats.map((b, i) => `<span class="lw-form-step${i === idx ? ' is-active' : ''}">${b.label}</span>`).join('');
+      el('form-visual').innerHTML = beats[idx].visual;
+      el('form-cap').textContent = beats[idx].caption;
+      fx.pluckAll(15);
+      if (idx === 0) audio.playCue(k.effect);
+      else if (idx === 1) audio.playKoto(3, 0.08);
+      else {
+        audio.playKoto(5, 0.09);
+        // Clicking "Watch it form" is a deliberate user gesture, so speak the finished word clearly!
+        audio.speak(w.word);
+      }
+      vigTimer = setTimeout(() => runBeat(idx + 1), 2800);
+    };
+    runBeat(0);
   }
 
   function renderCraft() {
@@ -384,16 +544,16 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     if (cur.hasBlender3D && k.slug) {
       craftGL.setBlenderPair(k.slug, k.slug);
       el('btn-hold').classList.remove('lw-hidden');
-      el('vessel-hint').textContent = k.radSide === 'right'
-        ? `Drag ${r.char} right to part it from ${k.spine} · move light across the relief`
-        : `Drag ${r.char} left to part it from ${k.spine} · move light across the relief`;
+      el('vessel-hint').textContent = k.radPos === 'right'
+        ? `Drag ${r.char} right to pull the parts apart · move pointer to relight`
+        : `Drag ${r.char} left to pull the parts apart · move pointer to relight`;
     } else {
-      craftGL.setDynamicKanji(k.char, k.strokes || host.getStrokes?.(k.char) || [], r.char);
+      craftGL.setDynamicKanji(k.char, k.strokes || host.getStrokes?.(k.char) || [], r.char, k.radPos || 'left');
       el('btn-hold').classList.add('lw-hidden');
-      el('vessel-hint').textContent = `Live carved 3D relief from Bunki strokes · move pointer to relight`;
+      el('vessel-hint').textContent = `Carved live from stroke order · move pointer to relight`;
     }
 
-    // Sibling rail (Tier 2 family OR Tier 1 live radical siblings!)
+    el('fam-label').textContent = cur.hasBlender3D ? 'Same sound family:' : `Also uses ${r.char} (${r.name}):`;
     const rail = el('fam-rail');
     rail.innerHTML = '';
     for (const ch of cur.familyChars) {
@@ -403,25 +563,35 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       btn.type = 'button';
       btn.className = `lw-fam-btn${ch === k.char ? ' is-active' : ''}`;
       btn.style.setProperty('--m-pigment', fRad.color);
-      btn.innerHTML = `<span class="lw-fam-k" lang="ja">${ch}</span><span>${fMon ? `${fRad.char} ${fRad.name}` : (host.getKanji?.(ch)?.m?.split(',')[0] || r.name)}</span>`;
+      const sub = fMon ? `${fRad.char} ${fRad.name}` : (host.getKanji?.(ch)?.m?.split(/[;,]/)[0] || r.name);
+      btn.innerHTML = `<span class="lw-fam-k" lang="ja">${ch}</span><span>${sub}</span>`;
       btn.addEventListener('click', () => {
         audio.playWoodblock(580, 0.06);
-        switchEntry(ch, 'craft');
+        switchEntry(ch, 'craft', { pushHistory: true });
       });
       rail.append(btn);
     }
 
     el('card-char').textContent = k.char;
-    el('card-on').textContent = k.onyomi || '—';
-    el('card-kun').textContent = `${k.kunyomi || '—'} · ${k.meaning}`;
+    el('card-mean').textContent = k.meaning;
+    const partsRead = [];
+    if (k.onyomi && k.onyomi !== '—') partsRead.push(`Compound reading: <strong>${k.onyomi}</strong>${k.romajiOn ? ` (${k.romajiOn})` : ''}`);
+    if (k.kunyomi && k.kunyomi !== '—') partsRead.push(`Native word: <strong>${k.kunyomi}</strong>`);
+    el('card-reads').innerHTML = partsRead.join(' · ') || '—';
+
     el('rad-k').textContent = r.char;
-    el('rad-lbl').textContent = `${r.name} · explore siblings →`;
-    el('spine-k').textContent = k.spine || '形';
-    el('spine-lbl').textContent = cur.hasBlender3D ? 'Shared sound core' : 'Companion shape';
+    el('rad-lbl').textContent = `${r.name} (meaning · tap for more)`;
+    const hasSpine = Boolean(k.spine);
+    el('spine-plus').classList.toggle('lw-hidden', !hasSpine);
+    el('spine-chip').classList.toggle('lw-hidden', !hasSpine);
+    if (hasSpine) {
+      el('spine-k').textContent = k.spine;
+      el('spine-lbl').textContent = k.spineHint || 'companion shape';
+    }
     el('card-story').textContent = k.story;
 
-    // Live Recursive Radical Universe Drawer from Bunki's 2,136-kanji corpus!
-    el('drawer-title').textContent = `${r.char} (${r.name}) across Japanese`;
+    // Beginner-sorted siblings sharing this radical across Bunki's 2,136 kanji!
+    el('drawer-title').textContent = `Common kanji built with ${r.char} (${r.name})`;
     el('drawer-story').textContent = r.story;
     const grid = el('drawer-grid');
     grid.innerHTML = '';
@@ -433,56 +603,91 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       ub.innerHTML = `<span class="lw-uni-k" lang="ja">${item.char}</span><span class="lw-uni-m">${item.meaning}</span>`;
       ub.addEventListener('click', () => {
         audio.playWoodblock(640, 0.06);
-        switchEntry(item.char, 'craft');
+        switchEntry(item.char, 'craft', { pushHistory: true });
       });
       grid.append(ub);
     }
   }
 
+  function renderPassageHtml(targetTerm, rubyTpl, plainText, targetHtml) {
+    if (rubyTpl) return rubyTpl.replace('{TARGET}', targetHtml);
+    const safe = escapeHtml(plainText);
+    return safe.includes(targetTerm) ? safe.replace(targetTerm, targetHtml) : safe;
+  }
+
   function enterStep(s) {
+    // NEVER allow jumping to Step 4 (Settled/FSRS write) without genuinely answering Step 3!
+    if (s === 4 && !s3Solved) s = 3;
     step = Math.max(1, Math.min(4, s));
     if (s1PreviewTimer) { clearTimeout(s1PreviewTimer); s1PreviewTimer = null; }
+    if (s1AutoNextTimer) { clearTimeout(s1AutoNextTimer); s1AutoNextTimer = null; }
+
+    el('step-rail').classList.toggle('lw-hidden', step === 4);
     dialog.querySelectorAll('.lw-sbtn').forEach((b) => b.classList.toggle('is-active', Number(b.dataset.step) === step));
     dialog.querySelectorAll('[data-spanel]').forEach((p) => p.classList.toggle('lw-hidden', Number(p.dataset.spanel) !== step));
 
     const k = cur.kanjiSpec;
     const w = cur.wordSpec;
     const r = cur.radical;
+    const radPos = k.radPos || 'left';
 
     if (step === 1) {
       s1Solved = false; s1PreviewSlug = null; s1WrongFlash = 0;
+      const bgl = ensureBuildGL();
       if (cur.hasBlender3D && k.slug) {
-        buildGL.setBlenderPair(k.slug, k.slug);
+        bgl.setBlenderPair(k.slug, k.slug);
       } else {
-        buildGL.setDynamicKanji(k.char, k.strokes || host.getStrokes?.(k.char) || [], r.char);
+        bgl.setDynamicKanji(k.char, k.strokes || host.getStrokes?.(k.char) || [], r.char, radPos);
       }
 
-      const slotHtml = k.radSide === 'right'
-        ? `<span class="lw-fslot"><span>${k.spine}</span><span style="opacity:.3">|</span><span class="lw-fq">？</span></span>`
-        : `<span class="lw-fslot"><span class="lw-fq">？</span><span style="opacity:.3">|</span><span>${k.spine}</span></span>`;
+      // Position-aware frame equation (left, right, top, bottom — NEVER fake "形"!)
+      let slotHtml;
+      if (radPos === 'bottom') {
+        slotHtml = k.spine
+          ? `<span class="lw-fslot is-stack"><span>${k.spine}</span><span class="lw-fq">？</span></span>`
+          : `<span class="lw-fslot"><span class="lw-fq">？</span></span>`;
+      } else if (radPos === 'top') {
+        slotHtml = k.spine
+          ? `<span class="lw-fslot is-stack"><span class="lw-fq">？</span><span>${k.spine}</span></span>`
+          : `<span class="lw-fslot"><span class="lw-fq">？</span></span>`;
+      } else if (radPos === 'right') {
+        slotHtml = k.spine
+          ? `<span class="lw-fslot"><span>${k.spine}</span><span style="opacity:.3">|</span><span class="lw-fq">？</span></span>`
+          : `<span class="lw-fslot"><span class="lw-fq">？</span></span>`;
+      } else {
+        slotHtml = k.spine
+          ? `<span class="lw-fslot"><span class="lw-fq">？</span><span style="opacity:.3">|</span><span>${k.spine}</span></span>`
+          : `<span class="lw-fslot"><span class="lw-fq">？</span></span>`;
+      }
       el('s1-frame').innerHTML = `${w.slotBefore || ''}${slotHtml}${w.slotAfter || ''}`;
-      el('s1-mean').textContent = cur.meaning;
-      el('mortise-q').classList.toggle('is-right', k.radSide === 'right');
-      el('mortise-q').classList.remove('is-off');
-      el('s1-fb').textContent = `Which radical fits beside ${k.spine} to build "${cur.meaning}"?`;
+      el('s1-mean').textContent = `"${cur.meaning}"`;
+
+      const mq = el('mortise-q');
+      mq.classList.remove('is-right', 'is-top', 'is-bottom', 'is-off');
+      if (radPos === 'right') mq.classList.add('is-right');
+      else if (radPos === 'top') mq.classList.add('is-top');
+      else if (radPos === 'bottom') mq.classList.add('is-bottom');
+
+      const posWord = radPos === 'bottom' ? 'below' : radPos === 'top' ? 'above' : 'beside';
+      el('s1-fb').textContent = k.spine
+        ? `Pick the meaning part that fits ${posWord} ${k.spine} to build "${cur.meaning}".`
+        : `Pick the meaning part that carries "${cur.meaning}".`;
+      el('btn-s1-hint').classList.remove('lw-hidden');
+      el('btn-s1-next').classList.add('lw-hidden');
 
       const chBox = el('s1-choices');
       chBox.innerHTML = '';
 
-      // Tier 2: show unique family radicals (deduplicated by radical char, prioritizing the target kanji!);
-      // Tier 1: show target radical + 4 clean distractors!
       const rawOptions = cur.hasBlender3D
         ? cur.familyChars.map((ch) => ({ sibling: FLAGSHIP_KANJI[ch], rad: radicalMeta(FLAGSHIP_KANJI[ch].radical), isRight: ch === k.char }))
-        : [r.char, ...(k.distractorRads || ['氵', '日', '忄', '木']).filter((x) => x !== r.char).slice(0, 4)]
+        : [r.char, ...(k.distractorRads || ['氵', '日', '木', '口']).filter((x) => x !== r.char).slice(0, 4)]
             .sort((a, b) => ((a.charCodeAt(0) + k.char.charCodeAt(0)) % 7) - ((b.charCodeAt(0) + k.char.charCodeAt(0)) % 7))
             .map((rc) => ({ sibling: null, rad: radicalMeta(rc), isRight: rc === r.char }));
       const byRad = new Map();
       for (const opt of rawOptions) {
         if (!byRad.has(opt.rad.char) || opt.isRight) byRad.set(opt.rad.char, opt);
       }
-      const optionList = [...byRad.values()];
-
-      for (const opt of optionList) {
+      for (const opt of byRad.values()) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'lw-cbtn';
@@ -493,56 +698,65 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
           if (opt.isRight) {
             if (s1PreviewTimer) clearTimeout(s1PreviewTimer);
             s1Solved = true; s1PreviewSlug = null; s1WrongFlash = 0;
-            if (cur.hasBlender3D && k.slug) buildGL.setBlenderPair(k.slug, k.slug);
-            el('mortise-q').classList.add('is-off');
+            if (cur.hasBlender3D && k.slug) bgl.setBlenderPair(k.slug, k.slug);
+            mq.classList.add('is-off');
             b.classList.add('is-correct');
             el('s1-frame').textContent = cur.term;
-            el('s1-fb').textContent = `${opt.rad.char} seated into ${k.char} (${cur.term}) — moving into reading context…`;
+            el('s1-fb').textContent = `Nice! ${opt.rad.char} (${opt.rad.name}) completes ${k.char} (${cur.term}).`;
+            el('btn-s1-hint').classList.add('lw-hidden');
+            el('btn-s1-next').classList.remove('lw-hidden');
             audio.playWoodblock(660, 0.08);
             setTimeout(() => audio.playKoto(4, 0.08), 110);
-            setTimeout(() => { if (alive && view === 'master' && step === 1) enterStep(2); }, 1000);
+            s1AutoNextTimer = setTimeout(() => { if (alive && view === 'master' && step === 1) enterStep(2); }, 1500);
           } else {
             b.classList.add('is-wrong');
             audio.playWoodblock(320, 0.06);
             if (opt.sibling && cur.hasBlender3D) {
-              // LIVE WRONG-SIBLING 3D PREVIEW!
               s1PreviewSlug = opt.sibling.slug; s1WrongFlash = 1.0;
-              buildGL.setBlenderPair(opt.sibling.slug, opt.sibling.slug);
-              el('mortise-q').classList.add('is-off');
-              el('s1-fb').textContent = `That builds ${opt.sibling.char} (${opt.sibling.wrongVerb}). For "${cur.meaning}", which radical fits?`;
+              bgl.setBlenderPair(opt.sibling.slug, opt.sibling.slug);
+              mq.classList.add('is-off');
+              el('s1-fb').textContent = `That makes ${opt.sibling.char} (${opt.sibling.wrongVerb}). Try the part for "${cur.meaning}".`;
               if (s1PreviewTimer) clearTimeout(s1PreviewTimer);
               s1PreviewTimer = setTimeout(() => {
                 if (s1Solved || !alive) return;
                 s1PreviewSlug = null; s1WrongFlash = 0;
-                buildGL.setBlenderPair(k.slug, k.slug);
-                el('mortise-q').classList.remove('is-off');
-              }, 1750);
+                bgl.setBlenderPair(k.slug, k.slug);
+                mq.classList.remove('is-off');
+              }, 1700);
             } else {
-              el('s1-fb').textContent = `${opt.rad.char} means ${opt.rad.name.toLowerCase()} — look for the radical carrying "${cur.meaning}".`;
+              el('s1-fb').textContent = `${opt.rad.char} means "${opt.rad.name.toLowerCase()}" — try the part that fits "${cur.meaning}".`;
             }
           }
         });
         chBox.append(b);
       }
     } else if (step === 2) {
-      const safe = String(w.warmPassage || '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-      el('s2-pass').innerHTML = safe.replace(cur.term, `<span class="lw-trace" data-live-trace style="--trace-c:${r.color};--trace-a:0.95">${cur.term}</span>`);
+      const targetHtml = `<span class="lw-trace" data-live-trace style="--trace-c:${r.color};--trace-a:0.95"><ruby>${cur.term}<rt>${cur.reading}</rt></ruby></span>`;
+      const pEl = el('s2-pass');
+      pEl.innerHTML = renderPassageHtml(cur.term, w.warmRuby, w.warmPassage, targetHtml);
+      pEl.classList.toggle('no-furi', !showFurigana);
+      el('btn-furi').textContent = showFurigana ? 'Furigana: On' : 'Furigana: Off';
       el('s2-en').textContent = w.warmEnglish || '';
       setTimeout(() => {
         const sp = dialog.querySelector('[data-live-trace]');
-        if (sp) sp.style.setProperty('--trace-a', '0.16');
-      }, 600);
+        if (sp) sp.style.setProperty('--trace-a', '0.18');
+      }, 650);
     } else if (step === 3) {
       s3Solved = false;
       s3StartTs = performance.now();
-      const safe = String(w.coldPassage || '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-      el('s3-pass').innerHTML = safe.replace(cur.term, `<span class="lw-plain-target">${cur.term}</span>`);
+      const targetHtml = `<span class="lw-plain-target">${cur.term}</span>`;
+      const pEl = el('s3-pass');
+      // Surrounding hard kanji can keep gentle furigana while TARGET word stays 100% plain uncued ink!
+      pEl.innerHTML = renderPassageHtml(cur.term, w.coldRuby, w.coldPassage, targetHtml);
+      pEl.classList.toggle('no-furi', !showFurigana);
+      el('s3-en').textContent = w.coldEnglish || '';
       el('s3-word').textContent = cur.term;
       el('s3-mean').textContent = cur.meaning;
+
       const inp = el('s3-input');
       inp.value = ''; inp.disabled = false;
-      inp.placeholder = w.romajiHint ? `Type reading (e.g. ${w.romajiHint} → ${cur.reading})` : `Type reading in romaji or hiragana`;
-      el('s3-fb').textContent = 'Read directly from plain ink — your answer updates Bunki’s real FSRS-6 review schedule.';
+      inp.placeholder = 'Type romaji or tap below';
+      el('s3-fb').textContent = 'Read the underlined Japanese in plain ink — your answer updates Bunki’s real review schedule.';
 
       const chipsBox = el('s3-chips');
       chipsBox.innerHTML = '';
@@ -558,7 +772,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
         cb.addEventListener('click', () => { inp.value = rd; submitPlain(rd, cb); });
         chipsBox.append(cb);
       }
-      setTimeout(() => { try { inp.focus(); } catch { /* ignore */ } }, 80);
+      setTimeout(() => { try { inp.focus(); } catch { /* ignore */ } }, 90);
     } else if (step === 4) {
       void renderSettledAndSyncFsrs();
     }
@@ -576,14 +790,13 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       s3Solved = true;
       el('s3-input').disabled = true;
       lastElapsed = Math.max(300, performance.now() - s3StartTs);
-      // Real FSRS-6 rating mapped transparently from uncued plain-print immediacy:
-      lastRating = lastElapsed < 1900 ? 4 : lastElapsed < 4200 ? 3 : 2;
+      lastRating = lastElapsed < 2200 ? 4 : lastElapsed < 4800 ? 3 : 2;
       audio.playKoto(5, 0.10);
       enterStep(4);
     } else {
       if (clickedBtn) clickedBtn.classList.add('is-wrong');
       audio.playWoodblock(280, 0.06);
-      el('s3-fb').textContent = `Not quite — tap 声 to hear ${cur.term}, or try again.`;
+      el('s3-fb').textContent = `Not quite — tap the speaker to hear ${cur.term}, or try another reading.`;
     }
   }
 
@@ -607,10 +820,10 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   }
 
   async function renderSettledAndSyncFsrs() {
-    const sec = (lastElapsed / 1000).toFixed(2);
+    const sec = (lastElapsed / 1000).toFixed(1);
     const band = lastRating === 4 ? 'Instant' : lastRating === 3 ? 'Steady' : 'Building';
     el('s4-word').textContent = cur.term;
-    el('s4-summary').textContent = `${band} plain-print recall (${sec}s) for ${cur.term} (${cur.reading} · ${cur.meaning}).`;
+    el('s4-summary').textContent = `${band} plain-print recall (${sec}s) — ${cur.term} (${cur.reading} · ${cur.meaning}).`;
 
     const badge = el('s4-fsrs-badge');
     const line = el('s4-fsrs-line');
@@ -650,7 +863,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   dialog.addEventListener('pointermove', onMove, { passive: true });
   window.addEventListener('resize', resizeAll);
 
-  // Drag-to-unravel on Tier 2 Craft Table
+  // Drag-to-pull-apart on Tier 2 Craft Table
   let dragging = false; let dragX = 0; let dragPull = 0;
   const vessel = el('vessel');
   vessel.addEventListener('pointerdown', (e) => {
@@ -661,7 +874,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   });
   vessel.addEventListener('pointermove', (e) => {
     if (!dragging) return;
-    const dir = cur.kanjiSpec.radSide === 'right' ? 1 : -1;
+    const dir = cur.kanjiSpec.radPos === 'right' ? 1 : -1;
     anim.pullTarget = Math.max(0, Math.min(1.1, dragPull + ((e.clientX - dragX) * dir) / 130));
   });
   const endDrag = () => {
@@ -682,57 +895,50 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     const act = actEl.dataset.act;
 
     if (act === 'close') close();
+    else if (act === 'back') popHistory();
     else if (act === 'sound') {
       const on = audio.setEnabled(!audio.enabled);
       actEl.setAttribute('aria-pressed', String(on));
-      actEl.querySelector('.lw-sound-lbl').textContent = on ? 'Sound On' : 'Muted';
+      el('sound-lbl').textContent = on ? 'SFX On' : 'SFX Off';
       if (on) audio.playCue(cur.kanjiSpec.effect);
-    } else if (act === 'voice') {
-      audio.speak(view === 'master' && step === 2 ? cur.wordSpec.warmPassage : cur.term);
+    } else if (act === 'voice' || act === 'voice-kanji') {
+      const spoken = (view === 'master' && step === 2)
+        ? cur.wordSpec.warmPassage
+        : (act === 'voice-kanji' ? (cur.beginnerWord?.word || cur.reading || cur.primaryKanji) : cur.term);
+      audio.speak(spoken);
     } else if (act === 'watch') {
-      if (vigRunning) { stopVignette(); return; }
-      const beats = cur.wordSpec?.beats || [];
-      if (!beats.length) return;
-      vigRunning = true;
-      el('watch-ico').textContent = '■'; el('watch-lbl').textContent = 'Stop';
-      el('vig-ribbon').classList.remove('lw-hidden');
-      const runBeat = (idx) => {
-        if (!vigRunning || !alive) return;
-        if (idx >= beats.length) { stopVignette(); return; }
-        anim.vigBeat = 1.0;
-        el('vig-steps').innerHTML = beats.map((b, i) => `<span class="lw-vig-step${i === idx ? ' is-active' : ''}">${b.label}</span>`).join('');
-        el('vig-cap').textContent = beats[idx].caption;
-        fx.pluckAll(15);
-        if (idx === 0) audio.playCue(cur.kanjiSpec.effect);
-        else if (idx === 1) audio.playKoto(3, 0.08);
-        else { audio.playKoto(5, 0.09); if (audio.enabled) audio.speak(cur.term); }
-        vigTimer = setTimeout(() => runBeat(idx + 1), 3200);
-      };
-      runBeat(0);
+      if (vigRunning) stopVignette();
+      else startWatchItForm();
     } else if (act === 'eq-left' || act === 'eq-right') {
       const partCh = cur.wordSpec?.parts?.[act === 'eq-left' ? 0 : 1]?.char;
-      switchEntry(partCh && host.getKanji?.(partCh) ? partCh : cur.primaryKanji, 'craft');
+      switchEntry(partCh && host.getKanji?.(partCh) ? partCh : cur.primaryKanji, 'craft', { pushHistory: true });
     } else if (act === 'to-craft') {
       setView('craft');
-    } else if (act === 'to-scene') {
-      setView('scene');
     } else if (act === 'to-master') {
       step = 1; setView('master');
     } else if (act === 'toggle-wood') {
       woodblock = !woodblock;
-      el('wood-ico').textContent = woodblock ? '漆' : '版';
-      el('wood-lbl').textContent = woodblock ? 'Night Lacquer' : 'Day Woodblock';
+      syncWoodLabel();
       audio.playWoodblock(540, 0.07);
       syncTargets();
     } else if (act === 'hold-open') {
       anim.pullLocked = !anim.pullLocked;
       anim.pullTarget = anim.pullLocked ? 0.94 : 0;
-      el('btn-hold').textContent = anim.pullLocked ? 'Seat Home' : 'Hold Open';
+      el('btn-hold').textContent = anim.pullLocked ? 'Snap Together' : 'Pull Apart';
       audio.playWoodblock(anim.pullLocked ? 620 : 440, 0.07);
     } else if (act === 'toggle-drawer') {
       el('drawer').classList.toggle('lw-hidden');
     } else if (act === 'close-drawer') {
       el('drawer').classList.add('lw-hidden');
+    } else if (act === 's1-hint') {
+      el('s1-fb').textContent = `Hint: ${cur.radical.hint || `Look for ${cur.radical.name} (${cur.radical.char}).`}`;
+    } else if (act === 's1-next') {
+      enterStep(2);
+    } else if (act === 'toggle-furi') {
+      showFurigana = !showFurigana;
+      el('btn-furi').textContent = showFurigana ? 'Furigana: On' : 'Furigana: Off';
+      el('s2-pass').classList.toggle('no-furi', !showFurigana);
+      el('s3-pass').classList.toggle('no-furi', !showFurigana);
     } else if (act === 's2-hear') {
       audio.speak(cur.wordSpec.warmPassage);
     } else if (act === 's2-next') {
@@ -769,14 +975,12 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     submitPlain(el('s3-input').value);
   });
 
-  function close() {
-    if (!alive) return;
-    alive = false;
-    stopVignette();
-    if (s1PreviewTimer) clearTimeout(s1PreviewTimer);
+  function teardown() {
     if (raf) cancelAnimationFrame(raf);
     window.removeEventListener('resize', resizeAll);
-    bgGL.destroy(); craftGL.destroy(); buildGL.destroy(); audio.destroy();
+    bgGL.destroy(); craftGL.destroy();
+    if (buildGL) buildGL.destroy();
+    audio.destroy();
     document.documentElement.removeAttribute('data-lens-open');
     if (dialog.open && typeof dialog.close === 'function') dialog.close();
     dialog.remove();
@@ -784,16 +988,26 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     if (opener?.isConnected) opener.focus({ preventScroll: true });
   }
 
+  function close(immediate = false) {
+    if (!alive) return;
+    alive = false;
+    stopVignette();
+    if (s1PreviewTimer) clearTimeout(s1PreviewTimer);
+    if (s1AutoNextTimer) clearTimeout(s1AutoNextTimer);
+    if (immediate) { teardown(); return; }
+    dialog.classList.add('is-closing');
+    setTimeout(teardown, 180);
+  }
+
   dialog.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
 
-  // Render loop
   let lastTs = performance.now();
   function loop(ts) {
     if (!alive) return;
     const dt = Math.min(0.05, Math.max(0.004, (ts - lastTs) / 1000));
     lastTs = ts;
     const t = ts * 0.001;
-    const lerp = 1 - Math.exp(-dt * 7.0);
+    const lerp = 1 - Math.exp(-dt * 7.5);
     const nLerp = anim.targetNight < anim.night ? 1 - Math.exp(-dt * 11.0) : lerp;
 
     anim.night += (anim.targetNight - anim.night) * nLerp;
@@ -814,6 +1028,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
         : 'Hold still to let the ripples settle into a mirror…';
     }
 
+    bgGL.resize();
     bgGL.render({
       time: t, pointerX: anim.spx, pointerY: anim.spy,
       night: anim.night, dioramaMix: anim.dioramaMix, woodblockDay: anim.woodblockDay,
@@ -822,18 +1037,21 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     });
 
     if (view === 'craft') {
+      craftGL.resize();
       const r = craftCanvas.getBoundingClientRect();
       const lx = r.width > 0 ? Math.max(0, Math.min(1, (anim.spx * window.innerWidth - r.left) / r.width)) : 0.5;
       const ly = r.height > 0 ? Math.max(0, Math.min(1, (anim.spy * window.innerHeight - r.top) / r.height)) : 0.5;
-      const radSide = cur.kanjiSpec.radSide === 'right' ? 1.0 : -1.0;
+      const radPos = cur.kanjiSpec.radPos || 'left';
+      const sideSign = radPos === 'right' ? 1.0 : -1.0;
       craftGL.render({
         time: t, pointerX: lx, pointerY: ly,
-        radOffsetX: cur.hasBlender3D ? radSide * anim.pull * 0.115 : 0,
+        radOffsetX: cur.hasBlender3D ? sideSign * anim.pull * 0.115 : 0,
         radOffsetY: 0, pull: cur.hasBlender3D ? anim.pull : 0,
-        radSide, woodblock: anim.woodblockDay, probeEmpty: false,
+        radPos, woodblock: anim.woodblockDay, probeEmpty: false,
         wrongFlash: 0, sealed: 0.25, pigment: cur.radical.rgb,
       });
-    } else if (view === 'master' && step === 1) {
+    } else if (view === 'master' && step === 1 && buildGL) {
+      buildGL.resize();
       const prevMon = s1PreviewSlug
         ? Object.values(FLAGSHIP_KANJI).find((m) => m.slug === s1PreviewSlug) || cur.kanjiSpec
         : cur.kanjiSpec;
@@ -841,16 +1059,16 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       buildGL.render({
         time: t, pointerX: anim.spx, pointerY: anim.spy,
         radOffsetX: 0, radOffsetY: 0, pull: 0,
-        radSide: prevMon.radSide === 'right' ? 1.0 : -1.0,
+        radPos: prevMon.radPos || 'left',
         woodblock: 0, probeEmpty: !s1Solved && !s1PreviewSlug,
         wrongFlash: s1WrongFlash, sealed: s1Solved ? 0.9 : 0.1, pigment: pRad.rgb,
       });
     }
 
-    // Tension overlay strands on Scene or Craft unravel
+    // Subtle tension strands on Scene (when not running Watch it form) or Craft unravel
     fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
     let alpha = 0;
-    if (view === 'scene') {
+    if (view === 'scene' && !vigRunning) {
       const rL = $('[data-act="eq-left"]').getBoundingClientRect();
       const rR = $('[data-act="eq-right"]').getBoundingClientRect();
       if (rL.width > 0 && rR.width > 0) {
@@ -859,13 +1077,14 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
           ax: rL.right - 2, ay: cy + off * 0.7, bx: rR.left + 2, by: cy + off * 0.7,
           color: cur.radical.color, soft: cur.radical.soft, width: i === 1 || i === 2 ? 2.0 : 1.2, sag: 10 + i * 3,
         })));
-        alpha = 0.88;
+        alpha = 0.85;
       }
     } else if (view === 'craft' && cur.hasBlender3D && anim.pull > 0.04) {
       const r = craftCanvas.getBoundingClientRect();
       if (r.width > 0) {
-        const dir = cur.kanjiSpec.radSide === 'right' ? 1 : -1;
-        const seam = cur.kanjiSpec.radSide === 'right' ? 0.62 : 0.36;
+        const isRight = cur.kanjiSpec.radPos === 'right';
+        const dir = isRight ? 1 : -1;
+        const seam = isRight ? 0.62 : 0.36;
         const ys = cur.kanjiSpec.anchorYs || [0.28, 0.50, 0.72];
         fx.setAnchors(ys.map((ny, i) => ({
           ax: r.left + seam * r.width + anim.pull * 0.115 * r.width * dir,
@@ -886,7 +1105,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   setView(view);
   raf = requestAnimationFrame(loop);
 
-  activeModal = { close, dialog, setView, enterStep, switchEntry };
+  activeModal = { close, dialog, setView, enterStep, switchEntry, popHistory };
   window.__BUNKI_LIVING_WORLD__ = activeModal;
   return activeModal;
 }
