@@ -93,7 +93,26 @@
       }
       return null;
     }
-    /** Draw one label into the near atlas. marks: indices of characters drawn into the green channel. */
+    /* (2026-11-24) THE RADICAL INSIDE THE CHARACTER. sky-radmask.json (W.radM, built by tools/build_sky_radical_masks.py from KanjiVG's own groups) says, for each kanji, which part of its
+     * box belongs to the radical its constellation is named for. A kanji cut with the mark ['r' + k] has that part in the green channel and the rest in the red one, so the label that
+     * writes it can give the radical its own colour (pushLabel's mark): the figure's vermilion, in the family that leads and in a touched star. The map is laid over the box of the ink
+     * as it was printed, so it fits whatever face the character is cut in. Without the file every character is in one colour, as before. */
+    const radCache = new Map(), radMk = [];
+    const radMarks = (k) => (W.radM && W.radM[k] ? radMk[k] || (radMk[k] = ['r' + k]) : null);
+    function radGrid(k) {
+      const M = W.radM; if (!M || !M[k]) return null; if (M[k] === '1') return 1; let g = radCache.get(k); if (g) return g;
+      const G = W.radG, bin = atob(M[k]); g = new Uint8Array(G * G); for (let i = 0; i < G * G; i += 1) g[i] = (bin.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1; radCache.set(k, g); return g;
+    }
+    function radSplit(img, w, h, g) {
+      const p = img.data; if (g === 1) { for (let i = 0; i < p.length; i += 4) { p[i + 1] = p[i]; p[i] = 0; } return; }   // the character is the radical itself: all of it
+      let x0 = w, y0 = h, x1 = -1, y1 = -1; for (let y = 0; y < h; y += 1) for (let x = 0, i = y * w * 4; x < w; x += 1, i += 4) if (p[i] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (x1 <= x0 || y1 <= y0) return; const G = W.radG, kx = G / (x1 - x0 + 1), ky = G / (y1 - y0 + 1), at = (cx, cy) => g[Math.min(G - 1, Math.max(0, cy)) * G + Math.min(G - 1, Math.max(0, cx))];
+      for (let y = y0; y <= y1; y += 1) { const fy = (y - y0 + 0.5) * ky - 0.5, iy = Math.floor(fy), ty = fy - iy;
+        for (let x = x0, i = (y * w + x0) * 4; x <= x1; x += 1, i += 4) { const v = p[i]; if (!v) continue; const fx = (x - x0 + 0.5) * kx - 0.5, ix = Math.floor(fx), tx = fx - ix;
+          let m = (at(ix, iy) * (1 - tx) + at(ix + 1, iy) * tx) * (1 - ty) + (at(ix, iy + 1) * (1 - tx) + at(ix + 1, iy + 1) * tx) * ty; m = m <= 0.3 ? 0 : m >= 0.7 ? 1 : (m - 0.3) / 0.4; m = m * m * (3 - 2 * m);   // (the border between the two inks is narrower than a cell of the map)
+          p[i + 1] = Math.round(v * m); p[i] = Math.round(v * (1 - m)); } }
+    }
+    /** Draw one label into the near atlas. marks: indices of characters drawn into the green channel; or ['r' + k]: the one kanji k, its radical's part in the green channel (see above). */
     function makeSprite(key, text, kind, px, marks) {
       const pad = 12, font = kind === 'k' ? FONT_K(px) : kind === 'e' ? FONT_E(px) : FONT_W(px);
       sx2.font = font; sx2.textBaseline = 'alphabetic';
@@ -103,9 +122,11 @@
       sx2.globalCompositeOperation = 'source-over'; sx2.fillStyle = '#000'; sx2.fillRect(0, 0, w, h);
       sx2.globalCompositeOperation = 'lighter'; sx2.font = font;
       const by = pad + px * 1.02;
-      if (marks && marks.length) { let x = pad; const chars = Array.from(text); for (let i = 0; i < chars.length; i += 1) { sx2.fillStyle = marks.includes(i) ? '#00ff00' : '#ff0000'; sx2.fillText(chars[i], x, by); x += sx2.measureText(chars[i]).width; } }
+      const rk = marks && marks.length === 1 && typeof marks[0] === 'string' ? +marks[0].slice(1) : -1;
+      if (rk >= 0) { sx2.fillStyle = '#ff0000'; sx2.fillText(text, pad, by); }
+      else if (marks && marks.length) { let x = pad; const chars = Array.from(text); for (let i = 0; i < chars.length; i += 1) { sx2.fillStyle = marks.includes(i) ? '#00ff00' : '#ff0000'; sx2.fillText(chars[i], x, by); x += sx2.measureText(chars[i]).width; } }
       else { sx2.fillStyle = '#ff0000'; sx2.fillText(text, pad, by); }
-      const img = sx2.getImageData(0, 0, w, h);
+      const img = sx2.getImageData(0, 0, w, h); if (rk >= 0) { const g = radGrid(rk); if (g) radSplit(img, w, h, g); }
       gl.bindTexture(gl.TEXTURE_2D, near[slot.page].tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, slot.x, slot.y, gl.RGBA, gl.UNSIGNED_BYTE, img);
       near[slot.page].dirty = true;
       const sp = { page: slot.page, gen: slot.gen, x: slot.x, y: slot.y, w, h, px, tw, used: S.frame };
@@ -233,16 +254,17 @@
       nLab += 1; return { w, h };
     }
     /** Queue one thread from (x0,y0) to (x1,y1) in CSS px, bowed by `bow` px; prog 0..1 draws it on from its start. */
-    function pushLine(x0, y0, x1, y1, bow, width, col, a, prog) {
-      const d = S.dpr, dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy); if (len < 2 || a <= 0.004) return;
+    function pushLine(x0, y0, x1, y1, bow, width, col, a, prog, brush, s0, s1, w0) {   // brush (2026-11-24): the piece is part of a stroke of the brush (see FS_LINE in sky.js): brush = the stroke's own number, s0..s1 the stretch of the whole stroke it covers, w0 the width at its start (width is then the width at its end)
+      const d = S.dpr, dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy); if (len < (brush ? 0.4 : 2) || a <= 0.004) return;
       const nx = -dy / len, ny = dx / len, cx = (x0 + x1) / 2 + nx * bow, cy = (y0 + y1) / 2 + ny * bow, seg = bow ? clamp(Math.ceil(len / 22), 4, 28) : 1, hw = Math.max(0.9, width) * 0.5 + 0.7;
       let px = 0, py = 0, pnx = 0, pny = 0;
       for (let i = 0; i <= seg; i += 1) { const t = i / seg, mt = 1 - t; const X = mt * mt * x0 + 2 * mt * t * cx + t * t * x1, Y = mt * mt * y0 + 2 * mt * t * cy + t * t * y1;
         const tx = 2 * mt * (cx - x0) + 2 * t * (x1 - cx), ty = 2 * mt * (cy - y0) + 2 * t * (y1 - cy); const tl = Math.hypot(tx, ty) || 1; const NX = -ty / tl, NY = tx / tl;
         if (i > 0) { if (nLin + 6 > MAXV) { W.lineCut += 1; return; } const t0 = (i - 1) / seg;   // (counted, so a check can tell when the sheet of lines is full)
-          const v = (X2, Y2, side, tt) => { const o = nLin * VSTR; lin[o] = X2 * d; lin[o + 1] = Y2 * d; lin[o + 2] = side; lin[o + 3] = 0; lin[o + 4] = col[0]; lin[o + 5] = col[1]; lin[o + 6] = col[2]; lin[o + 7] = a; lin[o + 8] = tt; lin[o + 9] = prog * 1.07; nLin += 1; };
-          const ax = px + pnx * hw, ay = py + pny * hw, ex = px - pnx * hw, ey = py - pny * hw, cx2 = X + NX * hw, cy2 = Y + NY * hw, dx2 = X - NX * hw, dy2 = Y - NY * hw;
-          v(ax, ay, 1, t0); v(ex, ey, -1, t0); v(cx2, cy2, 1, t); v(ex, ey, -1, t0); v(dx2, dy2, -1, t); v(cx2, cy2, 1, t); }
+          const hwA = brush ? Math.max(0.9, w0 == null ? width : w0) * 0.5 + 0.7 : hw, ribW = (hh) => (brush ? Math.floor(brush) + Math.min(0.99, hh * d / 64) : 0);
+          const v = (X2, Y2, side, tt, hh) => { const o = nLin * VSTR; lin[o] = X2 * d; lin[o + 1] = Y2 * d; lin[o + 2] = side; lin[o + 3] = ribW(hh); lin[o + 4] = col[0]; lin[o + 5] = col[1]; lin[o + 6] = col[2]; lin[o + 7] = a; lin[o + 8] = brush ? s0 + (s1 - s0) * tt : tt; lin[o + 9] = prog * 1.07; nLin += 1; };
+          const ax = px + pnx * hwA, ay = py + pny * hwA, ex = px - pnx * hwA, ey = py - pny * hwA, cx2 = X + NX * hw, cy2 = Y + NY * hw, dx2 = X - NX * hw, dy2 = Y - NY * hw;
+          v(ax, ay, 1, t0, hwA); v(ex, ey, -1, t0, hwA); v(cx2, cy2, 1, t, hw); v(ex, ey, -1, t0, hwA); v(dx2, dy2, -1, t, hw); v(cx2, cy2, 1, t, hw); }
         px = X; py = Y; pnx = NX; pny = NY; }
     }
     W.pushLabel = pushLabel; W.pushLine = pushLine; W.spriteFor = spriteFor; W.FONT_W = FONT_W; W.FONT_K = FONT_K; W.hasBase = (i) => base.done && W.lvl[i] <= 3 && base.rects[i * 4 + 2] > 0;
@@ -1493,7 +1515,7 @@
       pushLine(x, y + 1, x + 16 * k, y - 1.5, 0, 1.9, pal.cord, a, 1); x += 22 * k;   // a short piece of the red line itself, before the words that say what it is
       piece('ttB', tt.body, ja ? 'w' : 'e', sz, nmC, a * 0.94); x += 12 * k;
       const q = piece('ttA', tt.all, ja ? 'w' : 'e', sz, tc, a); pushLine(q[0] - q[1] / 2, y + sz * 0.66, q[0] + q[1] / 2, y + sz * 0.66, 0, 0.9, tc, a * 0.45, 1); star.aHits.push({ ci: c.i, x: q[0], y, w: q[1] + 12, h: sz * 1.9 }); }
-    const figC = [1, 1, 1], KNC = [0, 0, 0], nmC = [1, 1, 1];
+    const figC = [1, 1, 1], KNC = [0, 0, 0], nmC = [1, 1, 1], radC = [1, 1, 1], radN = [1, 1, 1];
     /** One stroke of a family's figure, written and not ruled. It is one curve through its stars (never a chain of straight pieces), and its width changes along it as a
      * brush's would, by the kind of stroke: a stroke that falls to the left presses at its start and thins to its end; one that falls to the right starts fine, swells and
      * closes to a point; a level stroke presses a little at both ends; an upright one presses at the top and tapers. The family that leads has the full brush (about 2.4 px
@@ -1501,24 +1523,35 @@
      *   A stroke of a family that does not lead is drawn only while most of its length shows clear of the characters written on it; otherwise the characters carry the
      * shape. An end that stands on a bare joint closes on a small point of light, so no stroke stops in empty sky. lit: how far the family leads (or holds a touched star). */
     const FX = new Float32Array(72), FY = new Float32Array(72), FL = new Float32Array(72);
-    function figStroke(c, fq, col, la, lit, lw, fnow, stepA) {
+    function figStroke(c, fq, col, la, lit, lw, fnow, stepA, under) {   // under (2026-11-24): the stroke's own shade, laid before every stroke of the figure is written (see below)
       const st = star, pts = c.fig[fq], fk = c.figK[fq], n = Math.min(72, pts.length / 3), Wd = S.W, Hd = S.H; if (n < 2) return; let cov = 0, L = 0, vis = false;
       for (let q = 0; q < n; q += 1) { if (!sproj(pts, q * 3, sp4)) return; lpt(c, sp4, 1); const k1 = fk[q], rx = sp4[0], ry = sp4[1]; if (rx > -60 && rx < Wd + 60 && ry > -60 && ry < Hd + 60) vis = true;   // (whether it is drawn is decided where the stars rest, not where they have floated to)
         FX[q] = rx + (k1 >= 0 ? st.dx[k1] : c.fx + swX(c, 1)); FY[q] = ry + (k1 >= 0 ? st.dy[k1] : c.fy + swY(c, 1)); if (q) L += Math.hypot(FX[q] - FX[q - 1], FY[q] - FY[q - 1]); FL[q] = L;   // (a star floats: the stroke goes with it)
         if (k1 >= 0 && st.on[k1]) cov += st.cs[k1] * 1.2 * (q === 0 || q === n - 1 ? 0.5 : 1); }
       if (!vis || L < 5) return;
-      const clear = 1 - cov / L, on = lit > 0.5 || st.fzS > 0.5 ? 1 : (c.sOn[fq] ? clear > 0.5 : clear > 0.62) ? 1 : 0; c.sOn[fq] = on; const sa = c.sA[fq] = c.sAt === fnow - 1 ? fadeTo(c.sA[fq], on, stepA) : on; if (sa < 0.02) return;
-      const ddx = FX[n - 1] - FX[0], ddy = FY[n - 1] - FY[0], kind = Math.abs(ddx) > 2.2 * Math.abs(ddy) ? 0 : ddy < 0 ? 4 : ddx < -0.2 * ddy ? 1 : ddx > 0.2 * ddy ? 2 : 3, wS = lerp(0.36, 1, lit) * (S.small ? 0.85 : 1), step = lit > 0.3 ? 8 : 13, a0 = la * sa;
+      /* (2026-11-24) a short stroke that runs through one written star and no other (the dot of 言, through the star 言 itself) is carried by that character: written with the full brush it
+       * crossed its own star like a line struck through it */
+      if (lit > 0.5 && st.fzS < 0.5 && n <= 4) { let one = -1, cnt = 0; for (let q = 0; q < n; q += 1) if (fk[q] >= 0) { cnt += 1; one = q; } if (cnt === 1 && one > 0 && one < n - 1 && st.on[fk[one]]) { c.sOn[fq] = 0; c.sA[fq] = 0; return; } }
+      const clear = 1 - cov / L, on = st.fzS > 0.5 ? 1 : lit > 0.5 ? ((c.sOn[fq] ? clear > 0.3 : clear > 0.38) ? 1 : 0) : (c.sOn[fq] ? clear > 0.5 : clear > 0.62) ? 1 : 0;   /* (2026-11-24: also in the family that leads, a stroke that lies almost wholly behind its own star is carried by that character: the dot of 言 crossed its star like a line struck through it) */ c.sOn[fq] = on; const sa = c.sA[fq] = c.sAt === fnow - 1 ? fadeTo(c.sA[fq], on, stepA) : on; if (sa < 0.02) return;
+      const ddx = FX[n - 1] - FX[0], ddy = FY[n - 1] - FY[0], kind = Math.abs(ddx) > 2.2 * Math.abs(ddy) ? 0 : ddy < 0 ? 4 : ddx < -0.2 * ddy ? 1 : ddx > 0.2 * ddy ? 2 : 3, wS = lerp(0.36, 1, lit) * (S.small ? 0.85 : 1), a0 = la * sa;
+      /* (2026-11-24) THE FULL BRUSH. The radical of the family that leads is written across the sky as a brush writes it: as heavy as a tenth of the way from one of its stars to the next
+       * (bk; it was 2.4 px at its heaviest whatever the size of the figure, a hairline on a figure half the screen wide), in the figure's own pigment with a firm edge, the hairs of the
+       * brush parting toward the end of each stroke (FS_LINE), over a shade of the sky's own ink a little wider than itself, so it stands off the sky. Every other family keeps its fine line. */
+      const bk = lerp(1, clamp(c.uc * c.m / 24, 1.3, 5.4), smooth(0.3, 0.85, lit) * (1 - smooth(0.2, 0.6, st.fzS))), isBrush = bk > 1.5, bid = isBrush ? 1 + ((c.i * 7 + fq * 3) % 89) : 0, step = isBrush ? 5 : lit > 0.3 ? 8 : 13; if (under && !isBrush) return;
       st.lines += n - 1;
-      let xa = FX[0], ya = FY[0];
+      let xa = FX[0], ya = FY[0], wPrev = 0;
       for (let i = 0; i + 1 < n; i += 1) { const i0 = Math.max(0, i - 1), i3 = Math.min(n - 1, i + 2), len = FL[i + 1] - FL[i], m = clamp(Math.ceil(len / step), 1, 40), sag = n === 2 ? 0.026 * len * (ddx >= 0 ? 1 : -1) : 0, nx = n === 2 ? -ddy / (L || 1) : 0, ny = n === 2 ? ddx / (L || 1) : 0;
         for (let j = 1; j <= m; j += 1) { const t = j / m, t2 = t * t, t3 = t2 * t;   // (a curve through the stars: each piece takes its bend from the stars before and after it; a stroke of two stars sags by a fortieth of its length)
           let xb = 0.5 * ((2 * FX[i]) + (-FX[i0] + FX[i + 1]) * t + (2 * FX[i0] - 5 * FX[i] + 4 * FX[i + 1] - FX[i3]) * t2 + (-FX[i0] + 3 * FX[i] - 3 * FX[i + 1] + FX[i3]) * t3), yb = 0.5 * ((2 * FY[i]) + (-FY[i0] + FY[i + 1]) * t + (2 * FY[i0] - 5 * FY[i] + 4 * FY[i + 1] - FY[i3]) * t2 + (-FY[i0] + 3 * FY[i] - 3 * FY[i + 1] + FY[i3]) * t3);
           if (sag) { const b = 4 * t * (1 - t) * sag; xb += nx * b; yb += ny * b; }
           const s = (FL[i] + (t - 0.5 / m) * len) / L; let w;
           if (kind === 1) w = lerp(2.4, 0.5, Math.pow(s, 0.8)); else if (kind === 2) w = s < 0.66 ? lerp(1.15, 2.6, smooth(0, 0.66, s)) : lerp(2.6, 0.25, Math.pow((s - 0.66) / 0.34, 0.75)); else if (kind === 0) w = 1.3 + 0.75 * Math.exp(-s / 0.07) + 0.55 * Math.exp(-(1 - s) / 0.06) - 0.2 * Math.sin(Math.PI * s); else if (kind === 3) w = (1.25 + 0.95 * Math.exp(-s / 0.09) + 0.3 * (1 - s)) * (1 - 0.72 * smooth(0.8, 1, s)); else w = lerp(2.1, 0.45, s);
-          w *= wS * lw; const mx = (xa + xb) / 2, my = (ya + yb) / 2, a = a0 * Math.min(1, w / 0.9) * moonK(mx, my, 0) * maskAt(mx, my) * smooth(-10, 26, my) * (1 - smooth(st.seaY - 26, st.seaY + 22, my));   // (a stroke goes down into the sea of clouds and is lost in it: no line is drawn over the cloud)
-          pushLine(xa, ya, xb, yb, 0, Math.max(0.9, w), col, a, 1); xa = xb; ya = yb; } }
+          if (isBrush) w *= (0.42 + 0.58 * smooth(0, 0.045, s)) * (0.36 + 0.64 * smooth(0, 0.035, 1 - s));   // (the brush comes down and lifts: no stroke begins or ends cut square)
+          w *= wS * lw * bk; const mx = (xa + xb) / 2, my = (ya + yb) / 2, a = a0 * Math.min(1, w / 0.9) * moonK(mx, my, 0) * maskAt(mx, my) * smooth(-10, 26, my) * (1 - smooth(st.seaY - 26, st.seaY + 22, my));   // (a stroke goes down into the sea of clouds and is lost in it: no line is drawn over the cloud)
+          if (under) pushLine(xa, ya, xb, yb, 0, w * 1.55 + 5, S.pal.c[0], a * 0.5 * smooth(1.5, 2.6, bk), 1);
+          else if (isBrush) { const sA = Math.max(0, s - 0.5 / m * len / L), sB = Math.min(1, s + 0.5 / m * len / L); pushLine(xa, ya, xb, yb, 0, Math.max(0.9, w), col, Math.min(1, a * 1.08), 1, bid, sA, sB, wPrev > 0 ? wPrev : w); }
+          else pushLine(xa, ya, xb, yb, 0, Math.max(0.9, w), col, a, 1);
+          wPrev = Math.max(0.9, w); xa = xb; ya = yb; } }
       if (lit < 0.5) { if (fk[0] < 0) pushPt(FX[0], FY[0], 1.25, col, 1.5 * a0 * moonK(FX[0], FY[0], 0) * maskAt(FX[0], FY[0]), 0); if (fk[n - 1] < 0) pushPt(FX[n - 1], FY[n - 1], 1.25, col, 1.5 * a0 * moonK(FX[n - 1], FY[n - 1], 0) * maskAt(FX[n - 1], FY[n - 1]), 0); }
     }
     /* one piece of a straight line among the stars; where it comes to the moon it goes behind the disc */
@@ -1574,9 +1607,9 @@
         if (tF) { const amp = Math.min(0.24 * c.uc, 14) * (0.5 + 0.5 * c.m) * (c.i === selC ? 1 - st.hold1 : st.ank && st.con[st.ank.k] === c.i ? 1 - st.hold0 : 1); c.fx = amp * Math.sin(tF * c.w1 + c.p1); c.fy = amp * 0.8 * Math.cos(tF * c.w2 + c.p2); } else { c.fx = 0; c.fy = 0; }   // (a family that stands forward floats farther than one that has fallen back: the bodies drift against each other)
         const lit = c.lw = Math.max(c.lit.x, c.lead * (sel >= 0 && c.i !== selC ? 1 - selK : 1) * (1 - far)), hc = hueC[c.realm & 7], tierA = Math.max(lit, c.tier <= 2 ? 1 : c.tier === 3 ? smooth(9, 12, unit) : smooth(42, 54, unit)); if (tierA < 0.02) continue;   // (lit: how much this family leads, 0..1.) At the far distance: the figures and names of the larger families only
         const fall = c.fall;   // how much light a family keeps as it falls back
-        const la = A * dimA * tierA * lerp(lerp(0.36, 0.8, far) * fall, 0.9, lit) * (1 - 0.3 * near * (1 - lit)) * (c.i !== selC ? 1 - 0.7 * selK : 1 - 0.6 * selK) * (1 - st.wvK) /* (star6: no stroke of a figure is drawn behind an open word) */, lw = lerp(1.0 + 0.4 * far, 1.15, lit);
+        const la = A * dimA * tierA * lerp(lerp(0.36, 0.8, far) * fall, 0.9, lit) * (1 - 0.3 * near * (1 - lit)) * (c.i !== selC ? 1 - 0.7 * selK : 1 - selK) * (1 - st.wvK) /* (star6: no stroke of a figure is drawn behind an open word) */, lw = lerp(1.0 + 0.4 * far, 1.15, lit);
         if (W.figRed) { const kr = smooth(0.1, 0.6, lit); figC[0] = lerp(hc[0], pal.cord[0], kr); figC[1] = lerp(hc[1], pal.cord[1], kr); figC[2] = lerp(hc[2], pal.cord[2], kr); } else { figC[0] = hc[0]; figC[1] = hc[1]; figC[2] = hc[2]; }   // full vermilion for the family that leads or holds a touched star; every other figure is a pale line at about a third
-        if (c.figN >= 3) { for (let fq = 0; fq < c.fig.length; fq += 1) figStroke(c, fq, figC, la, lit, lw, fnow, stepA); c.sAt = fnow; }   // (a family with fewer than three stars on its figure has no figure to draw: its bare joints would be stray strokes.) Each stroke of the radical is written, not ruled: see figStroke
+        if (c.figN >= 3) { if (lit > 0.3) for (let fq = 0; fq < c.fig.length; fq += 1) figStroke(c, fq, figC, la, lit, lw, fnow, stepA, true); for (let fq = 0; fq < c.fig.length; fq += 1) figStroke(c, fq, figC, la, lit, lw, fnow, stepA); c.sAt = fnow; }   // (a family with fewer than three stars on its figure has no figure to draw: its bare joints would be stray strokes.) Each stroke of the radical is written, not ruled: see figStroke
         /* its name: the radical as a character, just under the figure, part of the family's body (it comes forward and floats with it). Every family in view carries the character; the words of the
          * name are written for the family that leads and, fainter, for those next to the middle, and they come and go by where the family stands, never at a stroke. In the farthest view: the character alone. */
         if (!W.fonts || !sproj(c.NF, 0, sp3)) continue; lpt(c, sp3, 1); let x = sp3[0], y = sp3[1] + 6;
@@ -1593,7 +1626,7 @@
         x += c.fx + swX(c, 1); y += c.fy + swY(c, 1); const sg = spriteFor('cnG' + c.i, c.ch, 'k', s * d, null, 480); const tAw = smooth(0.2, 0.6, tA);   /* (round 2) the words of a name: written at full strength once the family stands in the middle plane, not at 85% of it */
         if (tt && tA > 0.03 && tw > 0.5) { const wT = s + 6 + tt.w * st2 / 12.5; inkUnder(x - wOff - s / 2 + wT / 2, y + 1, wT, s * 1.2, st2 * 2.1, nmC, na * 0.88 * tA * tw); }
         else if (lit < 0.5) { const wN = s + (wn0 && tAw > 0.5 ? 6 + wn0 : 0); inkUnder(x - wOff - s / 2 + wN / 2, y + 1, wN, s * 1.2, s * 1.1, nmC, na); }   /* (star6) the title line stands low, where the sky is lightest: in three looks it measured under 4.5 to 1. See inkUnder */
-        if (sg) { pushKno(x - wOff, y, s, sg, null, na); pushLabel(x - wOff, y, s, sg, 0, nmC, na, mk, 0, 0); }
+        if (sg) { const rk = W.figRed ? smooth(0.2, 0.7, lit) : 0; radN[0] = lerp(nmC[0], pal.cord[0], rk); radN[1] = lerp(nmC[1], pal.cord[1], rk); radN[2] = lerp(nmC[2], pal.cord[2], rk); pushKno(x - wOff, y, s, sg, null, na); pushLabel(x - wOff, y, s, sg, 0, radN, na, mk, 0, 0); }   // (2026-11-24: the sign of the family that leads, or holds a touched star, is written in the figure's own red: the red strokes in the sky, the red part of each character and this sign are one thing, and its name stands beside it)
         if (wn0 && tA > 0.03 && tw < 0.98) { const sb = spriteFor('cnN' + c.i, c.name, ja ? 'w' : 'e', sn * d, null, 470); if (sb) pushLabel(x - wOff + s / 2 + 6 + wn0 / 2, y + (s - sn) * 0.3, sn, sb, 0, nmC, na * Math.max(0.9 * tA, tAw) * (1 - tw), mk, 0, 0); }
         if (tt && tA > 0.03) starTitleDraw(c, tt, x - wOff + s / 2 + 6, y + (s - st2) * 0.3, st2, na * 0.94 * tA * tw);
         st.nHits.push({ ci: c.i, x, y, w: s + 2 * wOff + 12, h: s * 1.6 }); }
@@ -1621,12 +1654,15 @@
         if (ca < 0.99) { pushPt(X, Y, ps, starCol, pa * (1 - ca) * maskAt(X, Y), 0); if (ca < 0.5 && pa > 0.05 && x > 0 && x < Wd && y > 0 && y < Hd - S.foot) nSP += 1; }   // (a written star shows no point: nothing shines through the openings of its character)
         if (ca > 0.01) { const al = Math.max(WR_AL, Math.min(1, (fig ? 0.84 + 0.16 * m : 0.4 + 0.2 * m + 0.3 * smooth(12, 22, cs)) * (0.9 + 0.3 * c.lit.x) + en + (mate ? 0.3 : 0)) * lerp(fall, 1, en)) * hush * ca * A * dimA * eK * mK; let sp = null, col = kanC;   /* (round 2) what is written is written at full strength: see WR_ON */
           if (en > 0) { anK[0] = lerp(kanC[0], lerp(tc[0], mk[0], 0.62), en); anK[1] = lerp(kanC[1], lerp(tc[1], mk[1], 0.62), en); anK[2] = lerp(kanC[2], lerp(tc[2], mk[2], 0.62), en); col = anK; }   // (the touched kanji keeps its warm gold: the leader's cream-gold carried a little further toward the sky's gold)
-          if (en > 0) sp = spriteFor('st' + k, D.kanji[k][0], 'w', CS_T * d, null, 2600, 2); else if (cs > big) sp = spriteFor('st' + k, D.kanji[k][0], 'w', cs * d, null, 300 + cs, 0);   // (one picture of the touched kanji, cut once at the size it will reach: it is never cut again while it grows)
+          const rm = radMarks(k); if (en > 0) sp = spriteFor('st' + k, D.kanji[k][0], 'w', CS_T * d, rm, 2600, 2); else if (cs > big || (rm && W.figRed && cs >= 11 && Math.max(c.lead, c.lit.x) > 0.04)) sp = spriteFor('st' + k, D.kanji[k][0], 'w', cs * d, rm, 300 + cs, 0);   // (one picture of the touched kanji, cut once at the size it will reach: it is never cut again while it grows. 2026-11-24: in the family that leads the smaller stars are cut too, and not taken from the sheet of the stars, so that every one of them shows its radical)
+          /* (2026-11-24) the radical's own strokes are written in the figure's red wherever the figure itself is: in the family that leads and in a touched star. So the red line in the sky and the
+           * red part of each character are seen to be one thing. A family that has fallen back is written in its one ink (the mark is then the ink itself). */
+          const two = !!(sp && rm), redK = two ? clamp(Math.max(en, c.lead, c.lit.x) * 1.25, 0, 1) * (W.figRed ? 1 : 0) : 0; if (two) { radC[0] = lerp(col[0], pal.cord[0], redK); radC[1] = lerp(col[1], pal.cord[1], redK); radC[2] = lerp(col[2], pal.cord[2], redK); }
           if (!sp) { STC.u = (k % SA.cols) * SA.cell; STC.v = Math.floor(k / SA.cols) * SA.cell; } pushKno(X, Y, cs, sp, sp ? null : STC, al);
-          if (cs >= 15 && (en > 0 || (fig && c.lead > 0.04))) pushLabel(X, Y + cs * 0.015, cs * 1.035, sp, 0, pal.c[0], (sp ? 0.66 : 1) * al * smooth(15, 24, cs) * Math.max(en, fig ? c.lead : 0), mk, 0, 3.0, sp ? null : STC);
-          else if (!sel1) pushLabel(X, Y + cs * 0.015, cs * 1.035, sp, 0, pal.c[0], (sp ? 0.6 : 0.9) * al, mk, 0, 3.0, sp ? null : STC);   /* (round 2) every other written kanji has the same soft shade of the sky's own ink close under it, */
+          if (cs >= 15 && (en > 0 || (fig && c.lead > 0.04))) { const sa = (sp ? 0.66 : 1) * al * smooth(15, 24, cs) * Math.max(en, fig ? c.lead : 0); pushLabel(X, Y + cs * 0.015, cs * 1.035, sp, 0, pal.c[0], sa, two ? pal.c[0] : mk, two ? sa : 0, 3.0, sp ? null : STC); }
+          else if (!sel1) { const sa = (sp ? 0.6 : 0.9) * al; pushLabel(X, Y + cs * 0.015, cs * 1.035, sp, 0, pal.c[0], sa, two ? pal.c[0] : mk, two ? sa : 0, 3.0, sp ? null : STC); }   /* (round 2) every other written kanji has the same soft shade of the sky's own ink close under it, */
           if (!sel1) inkUnder(X, Y, cs * 0.9, cs * 0.94, cs * 0.55, col, al);   /* and where the sky behind it is still too light (a cloud, the band over the sea), that patch of sky is held down: see inkUnder */   /* (star6: also under the leading family's smaller figure kanji, which are written from the sheet of the stars: they stand lowest, where the sky is lightest, and had no ground. Theirs is laid full, because a small character's shade is thinner) */   // the old sky's soft ground of its own ink directly under its nearest letters: on it the gold reads as light
-          pushLabel(X, Y, cs, sp, 0, col, al, mk, 0, (1 - en) * 0.15 * c.cool, sp ? null : STC); }   // (what has fallen back is smaller and a little cooler: distance, not dimness. Round 2: it was also drawn soft, 0.6 of a step of the type's own blur; at 17 px that took a far kanji's strokes down to grey, 3.2 to 1 on dark sky. A trace of it is left)
+          pushLabel(X, Y, cs, sp, 0, col, al, two ? radC : mk, two ? al : 0, (1 - en) * 0.15 * c.cool, sp ? null : STC); }   // (what has fallen back is smaller and a little cooler: distance, not dimness. Round 2: it was also drawn soft, 0.6 of a step of the type's own blur; at 17 px that took a far kanji's strokes down to grey, 3.2 to 1 on dark sky. A trace of it is left)
         if (sel >= 0 && c.i === selC && ca > 0.3 && LENS.mr > 0 && Math.hypot(x - LENS.mx, y - LENS.my) < LENS.mr + cs * 0.45) onMoon += 1;
         if (cs >= 8 || ps >= 2.4) st.hits.push(k); }
       /* the moon hides what is behind it (moonK). Only the family of a touched star, when it stands before the moon, makes the moon step back, so that what he touched can be read whole */
@@ -2134,6 +2170,8 @@
     /* ------------------------------------------------------------ start */
     const dataUrl = opt.dataUrl || 'sky-data.json', starsUrl = opt.starsUrl || (dataUrl.indexOf('sky-data.json') >= 0 ? dataUrl.replace('sky-data.json', 'sky-stars.json') : '');   // the file of the stars lies beside the data
     const kanaUrl = opt.kanaUrl || (starsUrl && starsUrl.indexOf('sky-stars.json') >= 0 ? starsUrl.replace('sky-stars.json', 'sky-kana.json') : '');   // the river of kana lies beside the stars; the sky stands without it
+    /* (2026-11-24) which part of each kanji is its radical lies beside the stars (sky-radmask.json); the sky stands without it, every character then in one colour */
+    { const maskUrl = opt.maskUrl || (starsUrl && starsUrl.indexOf('sky-stars.json') >= 0 ? starsUrl.replace('sky-stars.json', 'sky-radmask.json') : ''); if (maskUrl) fetch(maskUrl).then((r) => (r.ok ? r.json() : null)).then((M) => { if (M && Array.isArray(M.m) && M.grid > 0) { W.radG = M.grid; W.radM = M.m; } }).catch(() => { /* the sky stands without it */ }); }
     Promise.all([fetch(dataUrl).then((r) => r.json()), starsUrl ? fetch(starsUrl).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null, kanaUrl ? fetch(kanaUrl).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null]).then(([D, J, K]) => {
       setData(D, J); if (K && star.ok) setKana(K);
       const chars = new Set(); if (star.ok) for (const c of J.constellations) for (const ch of (c.fig || '') + (c.label || '') + (c.nameJa || '')) chars.add(ch); for (const w of D.words) for (const ch of w[0]) chars.add(ch); for (const k of D.kanji) chars.add(k[0]); for (const p of D.parts) chars.add(p[0]); for (const rm of REALMS) chars.add(rm.mark); for (const k of Object.keys(RAD_SAY)) for (const ch of (RAD_SAY[k].also || '') + (RAD_SAY[k].jn || '') + (RAD_SAY[k].ja || '')) chars.add(ch);

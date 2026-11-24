@@ -267,12 +267,27 @@
   }`;
 
   /* Threads: screen-space ribbons with soft edges; aT runs 0..1 along the line, uniform-free so one draw call. */
+  /* (2026-11-24) A ribbon whose aP.w is above zero is a stroke of the brush: the radical of the family that leads, written across the sky in the figure's own pigment. Its edge is firm,
+   * the pigment lies a little heavier along its rims, and toward the end of the stroke the hairs of the brush part and the sky shows between them. For such a ribbon aTp.x runs 0..1
+   * along the whole stroke; the whole part of aP.w is the stroke's own number (no two strokes carry the same hairs) and its fraction is half the ribbon's width in device px over 64,
+   * so the edge keeps one softness whatever the width. A ribbon with aP.w = 0 is a thread, as before. */
   const VS_LINE = `#version 300 es
-  in vec4 aP; in vec4 aCol; in vec2 aTp; uniform vec2 uRes; out vec4 vCol; out vec3 vS;
-  void main(){ vCol = aCol; vS = vec3(aP.z, aTp); gl_Position = vec4(aP.x/uRes.x*2.-1., 1.-aP.y/uRes.y*2., 0., 1.); }`;
+  in vec4 aP; in vec4 aCol; in vec2 aTp; uniform vec2 uRes; out vec4 vCol; out vec3 vS; out float vB;
+  void main(){ vCol = aCol; vS = vec3(aP.z, aTp); vB = aP.w; gl_Position = vec4(aP.x/uRes.x*2.-1., 1.-aP.y/uRes.y*2., 0., 1.); }`;
   const FS_LINE = `#version 300 es
-  precision highp float; in vec4 vCol; in vec3 vS; out vec4 o;
-  void main(){ float e = 1. - smoothstep(0.45, 1., abs(vS.x)); float tip = 1. - smoothstep(vS.z-0.06, vS.z, vS.y); float a = vCol.a*e*tip; o = vec4(vCol.rgb*a, a); }`;
+  precision highp float; in vec4 vCol; in vec3 vS; in float vB; out vec4 o;
+  float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
+  float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }
+  void main(){
+    if (vB > 0.5) { float seed = floor(vB), halfW = max(1.5, fract(vB)*64.), x = vS.x, s = vS.y, ax = abs(x);
+      float edge = 1. - smoothstep(1. - 1.6/halfW, 1., ax);                                      // a firm edge: about a px and a half of softness whatever the width
+      float hairs = 0.62*vn(vec2(x*4.2 + seed*7.31, s*2.6 + seed)) + 0.38*vn(vec2(x*11.0 + seed*3.17, s*7.0));   // streaks that run the length of the stroke
+      float dry = smoothstep(0.50, 1.0, s)*0.92 + 0.05;                                         // the brush runs dry toward the end of its stroke
+      float body = 1. - dry*smoothstep(0.42, 0.70, hairs);
+      float rim = smoothstep(0.45, 0.92, ax);                                                   // pigment gathers along the rims
+      vec3 c = vCol.rgb*(0.93 + 0.15*rim)*(0.90 + 0.20*hairs);
+      float a = vCol.a*edge*body*(0.90 + 0.10*rim); o = vec4(c*a, a); return; }
+    float e = 1. - smoothstep(0.45, 1., abs(vS.x)); float tip = 1. - smoothstep(vS.z-0.06, vS.z, vS.y); float a = vCol.a*e*tip; o = vec4(vCol.rgb*a, a); }`;
 
   /* The dust of the stars' order: every word that is not written is one round soft point of light, and all of them are
    * one draw. aP = centre (device px), diameter (device px), glint (0, or how strongly a fine four-rayed glint is laid over it: his own words). */
