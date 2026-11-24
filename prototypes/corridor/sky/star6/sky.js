@@ -422,7 +422,7 @@
         paperNow();
         S.clear = opt.clear ? opt.clear() || [] : [];   // the boxes of the app's own buttons that lie over the sky: writing fades out round them
         S.maskBoxes = S.clear.slice(0, 5).map((q) => [q[0] + q[2] / 2, q[1] + q[3] / 2, q[2] / 2, q[3] / 2, 30, 1]);
-        const tl = wrap.querySelector('.tools'); S.toolsEl = tl || null; if (tl && tl.getClientRects().length) { const q = tl.getBoundingClientRect(), cv = wrap.getBoundingClientRect(); S.toolsBox = [q.left - cv.left + q.width / 2, q.top - cv.top + q.height / 2, q.width / 2, q.height / 2 + 4, S.small ? 34 : 72]; } else S.toolsBox = null; }
+        const tl = wrap.querySelector('.tools'); S.toolsEl = tl || null; if (tl && tl.getClientRects().length) { const q = tl.getBoundingClientRect(), cv = wrap.getBoundingClientRect(), room = S.small ? 0 : Math.min(120, +tl.dataset.room || 0); S.toolsBox = [q.left - cv.left - room + (q.width + room) / 2, q.top - cv.top + q.height / 2, (q.width + room) / 2, q.height / 2 + 4, S.small ? 34 : 72]; }   /* (room: the names that stand beside the seals on a wide view, see sky-web.js) */ else S.toolsBox = null; }
       if (!S.running || S.paused || !wrap.isConnected || wrap.getClientRects().length === 0) { S.last = now; return; }
       if (!resize()) { S.last = now; return; }   // (a box without a size is not drawn into: see resize)
       const dt = Math.min(0.05, Math.max(0.001, (now - S.last) / 1000)); S.last = now; S.t += dt; S.frame += 1;
