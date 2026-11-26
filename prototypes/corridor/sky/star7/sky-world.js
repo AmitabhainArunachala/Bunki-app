@@ -2548,6 +2548,28 @@
       return Promise.race([whole, new Promise((res) => setTimeout(() => { waited = true; res(); }, 7000))]);
     }).then(() => { W.fonts = true; if (opt.contextUrl) fetch(opt.contextUrl).then((r) => (r.ok ? r.json() : null)).then((C) => { if (C && C.grammar) setContext(C); }).catch(() => { /* the sky stands without it */ }); }).catch((err) => { console.error('SKY data', err); if (opt.onFail) opt.onFail(err); });
 
+    /* (star7) THE HAND'S LOG. What a hand feels cannot be read from a test browser: this writes down what a real trackpad sent and what the sky did with it, frame by frame, so the
+     * two can be compared afterwards. It runs ONLY on a local preview (127.0.0.1 or localhost) and ONLY after the page was opened once with ?handlog=<port> (kept for that origin;
+     * ?handlog=off ends it); it posts to http://127.0.0.1:<port>/hand on the same machine and nowhere else. It records gestures on the sky's own box (wheel steps, pinch, pointer
+     * presses, a few keys) and the eye's state while the hand moves; no text, no study record. Off, it costs nothing: none of this is installed. */
+    (function handLog() { let port = ''; try { const q = new URLSearchParams(location.search).get('handlog'); if (q != null) { if (/^\d{4,5}$/.test(q)) localStorage.setItem('bunki-sky-handlog', q); else localStorage.removeItem('bunki-sky-handlog'); } port = localStorage.getItem('bunki-sky-handlog') || ''; } catch (err) { port = ''; }
+      if (!/^\d{4,5}$/.test(port) || !/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) return;
+      const url = 'http://127.0.0.1:' + port + '/hand', sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ev = [], fr = []; let seq = 0, lastIn = -1e9, lastT = 0, sentMeta = false;
+      const now = () => Math.round(performance.now() * 10) / 10, r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000, loc = (e) => { const r = wrap.getBoundingClientRect(); return [r1(e.clientX - r.left), r1(e.clientY - r.top)]; };
+      wrap.addEventListener('wheel', (e) => { lastIn = performance.now(); const q = loc(e); ev.push([now(), 'w', r3(e.deltaX), r3(e.deltaY), e.ctrlKey ? 1 : 0, e.altKey ? 1 : 0, e.deltaMode, q[0], q[1], e.target === canvas ? 1 : 0]); }, { capture: true, passive: true });
+      for (const t of ['gesturestart', 'gesturechange', 'gestureend']) wrap.addEventListener(t, (e) => { lastIn = performance.now(); ev.push([now(), 'g', t.slice(7), r3(e.scale || 0)]); }, { capture: true, passive: true });
+      for (const t of ['pointerdown', 'pointerup', 'pointercancel']) wrap.addEventListener(t, (e) => { lastIn = performance.now(); const q = loc(e); ev.push([now(), t === 'pointerdown' ? 'd' : 'u', q[0], q[1], e.pointerType, e.button]); }, { capture: true, passive: true });
+      wrap.addEventListener('pointermove', (e) => { if (e.buttons) { lastIn = performance.now(); const q = loc(e); ev.push([now(), 'm', q[0], q[1]]); } }, { capture: true, passive: true });
+      window.addEventListener('keydown', (e) => { if (['Alt', 'Control', 'Meta', 'Shift', 'Escape', 'Enter'].indexOf(e.key) >= 0 && !e.repeat) ev.push([now(), 'k', e.key]); }, true);
+      const hl = [0, 0];
+      const tick = (t) => { const dt = t - lastT; lastT = t; if (t - lastIn < 1800 && star.ok) { const h = hand, a = h.anc; let hs = 0, hx = 0, hy = 0; if (a) { try { hs = handScale(a) * star.u; if (handAt(a, hl)) { hx = hl[0]; hy = hl[1]; } } catch (err) { hs = -1; } }
+          fr.push([now(), r1(dt), r3(star.unit), Math.round(Math.hypot(star.E[0].x, star.E[2].x)), Math.round(star.E[1].x), r3(cam.a), r3(cam.pitch.x), h.kind || '', a ? (a.k != null ? 'k' + a.k : a.w ? 'w' : 'c' + a.ci) : '', r3(hs), r1(hx), r1(hy), r1(h.gx || 0), r1(h.gy || 0), wh.kind || '', r3(star.fzS), star.sel, r3(star.diveZ || 0), W.lens, api.wall && api.wall.mode ? api.wall.mode() : '']); }
+        requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+      const flush = () => { if (!ev.length && !fr.length) return; const body = { sid, seq: (seq += 1), at: new Date().toISOString(), ev: ev.splice(0), fr: fr.splice(0) };
+        if (!sentMeta) { sentMeta = true; body.meta = { ua: navigator.userAgent, w: S.W, h: S.H, dpr: S.dpr, foot: S.foot, look: S.look, small: !!S.small, reduced: !!S.reduced, href: location.href, engine: 'star7', screen: [screen.width, screen.height, window.devicePixelRatio] }; }
+        try { fetch(url, { method: 'POST', mode: 'no-cors', keepalive: true, body: JSON.stringify(body) }).catch(() => { /* the log is never in the way */ }); } catch (err) { /* nor here */ } };
+      setInterval(flush, 3000); window.addEventListener('pagehide', flush); })();
     if (window.BunkiSkyWeb) window.BunkiSkyWeb(api, opt);
     if (window.BunkiSkyWall) window.BunkiSkyWall(api, opt);   // (star7) the wall of every kanji, a view of its own beside the sky: star7/wall.js
   };
