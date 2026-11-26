@@ -93,6 +93,8 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'lens',
   // unified 3-tier Living World (Day Woodblock / Night Lacquer 3D craft, Shin-Hanga scenes, zero-spoiler build + real FSRS)
   'living-world',
+  // 2026 Three.js + UnrealBloomPass 3D Kanji Cosmos + 4-Sided Kyoto Tower
+  'cosmos',
   'reference-ui.css',
   'drift-layer.css',
   'drift-layer.js',
