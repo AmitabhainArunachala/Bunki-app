@@ -175,6 +175,40 @@ function paper() {
   return m && (m[4] == null || Number(m[4]) > 0.9) ? [m[1] / 255, m[2] / 255, m[3] / 255] : null;
 }
 const door = () => window.__BUNKI_OPEN_ENTRY;
+/** A page opened by going INTO a kanji (the seventh engine's dive: fingers spread past the end of the way in) closes
+ * the way it opened: fingers drawn together over it close it, and the sky stands exactly as it was left. Fingers
+ * spread still further over it ask for what lies deeper than the page: the window is told, `bunki:sky-dive` with
+ * { kind: 'kanji', char, stage: 'deeper' }, and nothing else happens here. (The same event with stage 'page' is the
+ * engine's own, at the moment the page opens.) Whoever builds a deeper room listens for it; nothing depends on it. */
+const dive = { open: false, out: 0, deeper: 0, char: '', scale: 1 };
+function diveShut() {
+  dive.open = false;
+  for (const id of ['sheet-back', 'sheet-close']) {
+    const b = document.getElementById(id);
+    if (b && !b.hidden && b.getClientRects().length > 0) { b.click(); return; }
+  }
+}
+function diveStep(dz, e) {
+  if (!dive.open) return;
+  if (!covered()) { dive.open = false; return; }
+  e.preventDefault();
+  if (dz < 0) { dive.out -= dz; dive.deeper = 0; if (dive.out > 0.22) diveShut(); return; }
+  dive.out = 0;
+  if (dive.deeper < 0) return;
+  dive.deeper += dz;
+  if (dive.deeper > 0.3) {
+    dive.deeper = -1;
+    window.dispatchEvent(new CustomEvent('bunki:sky-dive', { detail: { kind: 'kanji', char: dive.char, stage: 'deeper' } }));
+  }
+}
+window.addEventListener('wheel', (e) => { if (dive.open && e.ctrlKey) diveStep(-e.deltaY / 100, e); }, { passive: false, capture: true });
+window.addEventListener('gesturestart', (e) => { if (dive.open) { dive.scale = 1; e.preventDefault(); } }, { passive: false, capture: true });
+window.addEventListener('gesturechange', (e) => {
+  if (!dive.open) return;
+  const sc = e.scale > 0 ? e.scale : 1;
+  diveStep(Math.log(sc / dive.scale), e);
+  dive.scale = sc;
+}, { passive: false, capture: true });
 /** the app's own buttons that can stand over the first screen */
 const OVER_SKY = ['#ginga-symbol', '#ginga-search', '#ginga-theme-seal', '#live-depth-switch', '#prototype-open'];
 
@@ -343,18 +377,21 @@ let dataUrl = null;
 let contextUrl = null;
 let starsUrl = null;
 let kanaUrl = null;
+let wallUrl = null;
 let gaveBack = false;
 
-/** Which sky engine to load: Star Sky 6 (star6/) is the learner's default; a driven browser without ?skydir= keeps
- * version 3 so existing checks meet the screen they were written for. ?skydir=sky|v3 or ?skydir=sky-star6|star6
- * chooses either copy explicitly. ?skydir=star7 chooses the seventh engine (star7/sky.js, one file: the universe in
- * depth under the hand, a flat sheet and the wall of kanji); it is a trial and nobody gets it without asking. */
+/** Which sky engine to load. The learner's default is the seventh engine (since 27 November 2026): Star Sky 6's own
+ * renderer and web (star6/sky.js, star6/sky-web.js) and its own stars and masks, with star7/sky-world.js in place
+ * of Star Sky 6's world (the families stand at real depths, the hand carries the sky exactly, a kanji brought near
+ * is framed and can be entered) and star7/wall.js beside it (the wall of every kanji as a view of its own).
+ * ?skydir=sky-star6|star6 is Star Sky 6 as it was, for comparing; ?skydir=sky|v3 is version 3. A driven browser
+ * without ?skydir= keeps version 3, so existing checks meet the screen they were written for. */
 function engineChoice() {
   const asked = (new URLSearchParams(location.search).get('skydir') || '').trim();
   if (asked === 'sky' || asked === 'v3') return 'v3';
   if (asked === 'sky-star7' || asked === 'star7') return 'star7';
   if (asked === 'sky-star6' || asked === 'star6') return 'star6';
-  return navigator.webdriver === true ? 'v3' : 'star6';
+  return navigator.webdriver === true ? 'v3' : 'star7';
 }
 
 /** Renderers that draw in software: Chromium's SwiftShader, Mesa's llvmpipe, softpipe and lavapipe, Windows' basic
@@ -437,6 +474,7 @@ function start() {
     dataUrl,
     ...(starsUrl ? { starsUrl } : {}),
     ...(kanaUrl ? { kanaUrl } : {}),
+    ...(wallUrl ? { wallUrl } : {}),
     contextUrl: contextUrl || undefined,
     front: ownWords(),
     paused: covered,
@@ -473,7 +511,9 @@ function start() {
       const d = door();
       if (!d) return;
       const key = t.kind === 'word' ? t.word : t.char;
-      if (d.has(t.kind, key)) d.open(t.kind, key);
+      if (!d.has(t.kind, key)) return;
+      d.open(t.kind, key);
+      if (t.dive) Object.assign(dive, { open: true, out: 0, deeper: 0, char: t.char, scale: 1 });
     },
   });
   window.__SKY__ = api;
@@ -555,7 +595,10 @@ async function mountOnce() {
   settle('loading');
   try {
     const engine = engineKind === 'star7'
-      ? load(`${enginePrefix}sky.js`)
+      ? load('star6/sky.js')
+        .then(() => load('star7/sky-world.js'))
+        .then(() => load('star6/sky-web.js'))
+        .then(() => load('star7/wall.js'))
       : load(`${enginePrefix}sky.js`)
         .then(() => load(`${enginePrefix}sky-world.js`))
         .then(() => load(`${enginePrefix}sky-web.js`));
@@ -581,8 +624,9 @@ async function mountOnce() {
       context,
     ]);
     dataUrl = blob(joinSkyData(sky, sem));
-    starsUrl = engineKind === 'star6' ? here('star6/sky-stars.json') : engineKind === 'star7' ? here('star7/universe.json') : null;
-    kanaUrl = engineKind === 'star6' ? here('star6/sky-kana.json') : null;
+    starsUrl = engineKind === 'star6' || engineKind === 'star7' ? here('star6/sky-stars.json') : null;
+    kanaUrl = engineKind === 'star6' || engineKind === 'star7' ? here('star6/sky-kana.json') : null;
+    wallUrl = engineKind === 'star7' ? here('star7/wall.json') : null;
     contextUrl = ctx;
     start();
     if (!gaveBack) watch();

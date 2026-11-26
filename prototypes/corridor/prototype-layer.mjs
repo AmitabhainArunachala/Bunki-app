@@ -55,9 +55,9 @@ function button(cls, text, onClick) {
 /* New in this build: first what changed on the night of 2026-11-23, then the trials that were listed before it. Every
  * line is something that can be opened and seen; "Go" opens it. */
 const NEW = [
-  { id: 'universe7', ja: '手で動かす宇宙', en: 'The universe under the hand',
-    lineJa: '二本の指で動かし、つまむと指を開いたぶんだけ近づきます。字の中まで入れます。右の印で、平らな図と、5,477字の壁（白黒と色分け）に変わります。',
-    lineEn: 'Two fingers carry it, and a pinch flies in by exactly what your fingers spread, all the way into a kanji. The seals at the right change it to a flat sheet and to a wall of 5,477 kanji, plain and in colour.',
+  { id: 'universe7', ja: '手で動かす宇宙', en: 'The sky under the hand',
+    lineJa: '二本の指で空を運び、つまむと指を開いたぶんだけ近づきます。字に近づくと読みと意味とことばが並び、さらに開くとその字のページに入ります。Option と二本指で、つかんだ所を軸に空が回ります。右の印「壁」「彩」は 5,477 字の壁です。',
+    lineEn: 'Two fingers carry the sky, and a pinch comes nearer by exactly what your fingers spread. Near a kanji its reading, meaning and words gather round it; spread on and you enter its page. Option and two fingers swing the sky about what you hold. The seals 壁 and 彩 are the wall of 5,477 kanji, plain and in colour.',
     go: './?skydir=star7' },
   { id: 'me-goal', ja: 'あなたの目標', en: 'Your own goal',
     lineJa: '「自分」で、目指す試験とその回を選ぶと、その日までの日数を数えます。並ぶのは、始めたデッキと分野だけです。',
