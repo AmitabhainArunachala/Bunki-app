@@ -13,7 +13,8 @@
  *   what stands nearer grows more and what stands farther grows less (a real space);
  *   two fingers carry what is under the pointer as far as they go;
  *   Option and two fingers swing the view about what is held, which keeps its place;
- *   when the hand stops, everything stops: nothing but the float (2.5 px at most) moves afterwards;
+ *   when the hand stops, nothing follows it: no size changes and nothing jumps. The sky's own slow drift goes on, as it
+ *   always did (John, 27 November: the universe is to be deeply alive; a rule of mine had stilled it to 2.5 px);
  *   no kanji is ever drawn larger than the cap (a kanji is entered, not blown up).
  * Every measure prints "ok" or "FAIL"; the exit code is 1 if one fails. */
 import { createRequire } from 'node:module';
@@ -64,6 +65,8 @@ const wheel = async (x, y, dx, dy, n, keys = []) => { await page.mouse.move(x, y
     const step = () => { if (i >= n) { a.wrap.removeEventListener('wheel', seen, true); done({ got, t0, t1: performance.now() }); return; } if (!i) t0 = performance.now(); cv.dispatchEvent(new WheelEvent('wheel', { deltaX: dx, deltaY: dy, deltaMode: 0, ctrlKey: ctrl, altKey: alt, clientX: r.left + x, clientY: r.top + y, bubbles: true, cancelable: true })); i += 1; requestAnimationFrame(step); };
     requestAnimationFrame(step); }), { x, y, dx, dy, n, ctrl: keys.includes('Control'), alt: keys.includes('Alt') }); };
 const cols = (rows, i) => rows.map((r) => ({ t: r[0], x: r[1 + i * 4], y: r[2 + i * 4], cs: r[3 + i * 4], ca: r[4 + i * 4] }));
+/* after the hand has stopped: how far a thing drifts in all, the largest step it makes from one frame to the next (the drift is slow: a jump would show here), and how much its size changes */
+const restOf = (h, tEnd) => { const a = h.filter((r) => r.t > tEnd + 60); if (a.length < 3) return { drift: 0, jump: 0, size: 0, n: a.length }; let jump = 0; for (let i = 1; i < a.length; i += 1) jump = Math.max(jump, Math.hypot(a[i].x - a[i - 1].x, a[i].y - a[i - 1].y)); return { drift: Math.max(...a.map((r) => Math.hypot(r.x - a[0].x, r.y - a[0].y))), jump, size: Math.max(...a.map((r) => Math.abs(r.cs / a[0].cs - 1))), n: a.length }; };
 const strayOf = (h, w, more = 400) => { const ref = h.filter((r) => r.t <= w.t0).pop() || h[0]; return Math.max(0, ...h.filter((r) => r.t > w.t0 && r.t <= w.t1 + more).map((r) => Math.hypot(r.x - ref.x, r.y - ref.y))); };
 const fmt = (v, d = 2) => (Number.isFinite(v) ? v.toFixed(d) : String(v));
 const inFrame = (o, m = 60) => o.x > m && o.x < VW - m - 120 && o.y > m + 30 && o.y < VH - 260;
@@ -92,12 +95,12 @@ const tEnd1 = w1.t1;
 await sleep(2400);
 const rows1 = await stop();
 { const h = cols(rows1, 0), m = cols(rows1, 1), first = h[0], atEnd = h.filter((r) => r.t <= tEnd1 + 40).pop(), last = h[h.length - 1];
-  const stray = strayOf(h, w1, 120);
-  const after = h.filter((r) => r.t > tEnd1 + 60), restMove = Math.max(0, ...after.map((r) => Math.hypot(r.x - after[0].x, r.y - after[0].y))), restSize = Math.max(0, ...after.map((r) => Math.abs(r.cs / after[0].cs - 1)));
+  const stray = strayOf(h, w1, 50);
+  const rest1 = restOf(h, tEnd1), restMove = rest1.drift, restSize = rest1.size;
   out.pinch = { held: held.ch, from: first.cs, atEnd: atEnd.cs, atRest: last.cs, stray, restMove, restSize, frames: h.filter((r) => r.t <= tEnd1 + 120).map((r) => [Math.round(r.t - h[0].t), +(r.x - held.x).toFixed(2), +(r.y - held.y).toFixed(2), +r.cs.toFixed(2)]) };
   say('pinch ×2: what is held', Math.abs(atEnd.cs / first.cs - 2) < 0.004 && Math.abs(last.cs / first.cs - 2) < 0.004, `${held.ch} ${fmt(first.cs, 1)} px → ${fmt(atEnd.cs, 1)} px when the fingers stop (×${fmt(atEnd.cs / first.cs, 3)}), ${fmt(last.cs, 1)} px 2.4 s later (×${fmt(last.cs / first.cs, 3)})`);
   say('pinch ×2: it stays under the fingers', stray < 0.6, `${held.ch} strays at most ${fmt(stray)} px from where the fingers took it, in every frame of the stroke`);
-  say('pinch ×2: nothing follows the hand', restMove <= 2.5 && restSize < 0.002, `in the 2.4 s after the last step ${held.ch} moves ${fmt(restMove)} px at most (the float) and its size changes by ${fmt(restSize * 100, 3)} %`);
+  say('pinch ×2: nothing follows the hand', rest1.jump < 0.4 && restMove <= 10 && restSize < 0.002, `in the 2.4 s after the last step ${held.ch}'s size changes by ${fmt(restSize * 100, 3)} %; it drifts ${fmt(restMove)} px in all, ${fmt(rest1.jump)} px at most from one frame to the next (the sky's own slow float; a jump would be whole px)`);
   const m0 = m[0], m1 = m[m.length - 1], d0 = Math.hypot(m0.x - first.x, m0.y - first.y), d1 = Math.hypot(m1.x - last.x, m1.y - last.y);
   out.pinch.mate = { ch: mate.ch, size: m1.cs / m0.cs, dist: d1 / d0 };
   say('pinch ×2: its own family, one body', Math.abs(m1.cs / m0.cs - 2) < 0.05 && Math.abs(d1 / d0 - 2) < 0.06, `${mate.ch}, of the same family: ×${fmt(m1.cs / m0.cs, 3)} in size, ×${fmt(d1 / d0, 3)} in distance from ${held.ch}`);
@@ -111,7 +114,7 @@ await rec([held.k]);
 await sleep(100);
 const w2 = await wheel(held.x, held.y, 0, -STEP, 10, ['Control']);
 await sleep(900);
-{ const h = cols(await stop(), 0), a = h[0], b = h[h.length - 1], stray = strayOf(h, w2, 120);
+{ const h = cols(await stop(), 0), a = h[0], b = h[h.length - 1], stray = strayOf(h, w2, 50);
   out.pinchBack = { ratio: b.cs / a.cs, stray };
   say('pinch ×½: the way back', Math.abs(b.cs / a.cs - 0.5) < 0.002 && stray < 0.6, `${held.ch} ${fmt(a.cs, 1)} px → ${fmt(b.cs, 1)} px (×${fmt(b.cs / a.cs, 3)}), ${fmt(stray)} px from where the fingers took it at most`); }
 
@@ -123,10 +126,10 @@ await rec([under.k]);
 await sleep(100);
 const w3 = await wheel(under.x, under.y, 12, 5, 10);   // the fingers go 120 px left and 50 px up: the sky under them goes with them
 const tEnd3 = w3.t1; await sleep(2300);
-{ const h = cols(await stop(), 0), a = h.filter((r) => r.t <= w3.t0).pop() || h[0], e = h.filter((r) => r.t <= tEnd3 + 40).pop(), b = h[h.length - 1], after = h.filter((r) => r.t > tEnd3 + 60), restMove = Math.max(0, ...after.map((r) => Math.hypot(r.x - after[0].x, r.y - after[0].y)));
+{ const h = cols(await stop(), 0), a = h.filter((r) => r.t <= w3.t0).pop() || h[0], e = h.filter((r) => r.t <= tEnd3 + 40).pop(), b = h[h.length - 1], rest3 = restOf(h, tEnd3), restMove = rest3.drift;
   out.pan = { ch: under.ch, moved: [e.x - a.x, e.y - a.y], restMove, size: b.cs / a.cs };
   say('two fingers: the sky goes with them', Math.abs(e.x - a.x + 120) < 0.6 && Math.abs(e.y - a.y + 50) < 0.6, `${under.ch} went ${fmt(e.x - a.x, 1)} px and ${fmt(e.y - a.y, 1)} px for fingers that went −120 and −50`);
-  say('two fingers: nothing follows the hand', restMove <= 2.5, `in the 2.3 s after the last step ${under.ch} moves ${fmt(restMove)} px at most`);
+  say('two fingers: nothing follows the hand', rest3.jump < 0.4 && restMove <= 10, `in the 2.3 s after the last step ${under.ch} drifts ${fmt(restMove)} px in all, ${fmt(rest3.jump)} px at most from one frame to the next (the float)`);
   say('two fingers: nothing changes size', Math.abs(b.cs / a.cs - 1) < 0.03, `${under.ch} is ×${fmt(b.cs / a.cs, 3)} as large after the stroke`); }
 await wheel(under.x - 120, under.y - 50, -12, -5, 10); await sleep(500);
 
@@ -140,7 +143,7 @@ await rec([piv.k].concat(back ? [back.k] : []));
 await sleep(100);
 const w4 = await wheel(piv.x, piv.y, 10, 0, 20, ['Alt']);
 await sleep(1500);
-{ const rows = await stop(), h = cols(rows, 0), a = h[0], b = h[h.length - 1], stray = strayOf(h, w4, 120), e1 = await state();
+{ const rows = await stop(), h = cols(rows, 0), a = h[0], b = h[h.length - 1], stray = strayOf(h, w4, 50), e1 = await state();
   const turned = e0.a != null && e1.a != null ? Math.abs(e1.a - e0.a) * 180 / Math.PI : NaN, eyeWent = Math.hypot(e1.eye[0] - e0.eye[0], e1.eye[1] - e0.eye[1], e1.eye[2] - e0.eye[2]);
   out.swing = { ch: piv.ch, stray, turned, eyeWent, size: b.cs / a.cs };
   say('the swing: what is held keeps its place', stray < 0.8 && Math.abs(b.cs / a.cs - 1) < 0.04 && eyeWent > 40, `${piv.ch} strays ${fmt(stray)} px at most while the view turns ${fmt(turned, 1)}° about it (the eye travels ${fmt(eyeWent, 0)} of the sky's own units); its size ×${fmt(b.cs / a.cs, 3)}`);
@@ -154,9 +157,9 @@ all = await written();
 const wallK = all.filter((o) => !st0.stood.includes(o.fam) && o.x > 80 && o.x < VW - 220 && o.y > 90 && o.y < VH - 280).sort((a, b) => b.cs - a.cs)[0];
 if (wallK) { await page.mouse.move(wallK.x, wallK.y); await sleep(250); await rec([wallK.k]); await sleep(100);
   const w5 = await wheel(wallK.x, wallK.y, 0, STEP, 10, ['Control']), tE = w5.t1; await sleep(1800);
-  const h = cols(await stop(), 0), a = h[0], e = h.filter((r) => r.t <= tE + 40).pop(), b = h[h.length - 1], stray = strayOf(h, w5, 120), after = h.filter((r) => r.t > tE + 60), restMove = Math.max(0, ...after.map((r) => Math.hypot(r.x - after[0].x, r.y - after[0].y)));
+  const h = cols(await stop(), 0), a = h[0], e = h.filter((r) => r.t <= tE + 40).pop(), b = h[h.length - 1], stray = strayOf(h, w5, 50), rest5 = restOf(h, tE), restMove = rest5.drift;
   out.pinchWall = { ch: wallK.ch, fam: wallK.fam, at: [wallK.x, wallK.y], end: e.cs / a.cs, rest: b.cs / a.cs, stray, restMove };
-  say('pinch ×2 on the wall, off the middle', Math.abs(e.cs / a.cs - 2) < 0.004 && Math.abs(b.cs / a.cs - 2) < 0.004 && stray < 0.6 && restMove <= 2.5, `${wallK.ch} (${wallK.fam}) at ${fmt(wallK.x, 0)}, ${fmt(wallK.y, 0)}: ×${fmt(e.cs / a.cs, 3)} when the fingers stop, ×${fmt(b.cs / a.cs, 3)} at rest, ${fmt(stray)} px from where the fingers took it at most, ${fmt(restMove)} px after`);
+  say('pinch ×2 on the wall, off the middle', Math.abs(e.cs / a.cs - 2) < 0.004 && Math.abs(b.cs / a.cs - 2) < 0.004 && stray < 0.6 && rest5.jump < 0.4 && restMove <= 10, `${wallK.ch} (${wallK.fam}) at ${fmt(wallK.x, 0)}, ${fmt(wallK.y, 0)}: ×${fmt(e.cs / a.cs, 3)} when the fingers stop, ×${fmt(b.cs / a.cs, 3)} at rest, ${fmt(stray)} px from where the fingers took it at most, ${fmt(restMove)} px of drift after (${fmt(rest5.jump)} px a frame at most)`);
   await wheel(wallK.x, wallK.y, 0, -STEP, 10, ['Control']); await sleep(500); }
 
 /* ---------------------------------------------------------------- 6. the frames: how long each took while the hand moved */
@@ -170,7 +173,7 @@ const deep = all.filter((o) => o.fam === st0.lead && o.fig && inFrame(o, 150)).s
 if (deep) { await page.mouse.move(deep.x, deep.y); await sleep(250); await rec([deep.k]); await sleep(100);
   const n7 = 20, tot7 = Math.log(320 / deep.cs) * 100 + 10;   // to the cap and a tenth of a spread past it: the kanji must stop at the cap (a third of a spread past it is the dive, measured below)
   const w7 = await wheel(deep.x, deep.y, 0, -tot7 / n7, n7, ['Control']); await sleep(700);
-  const h = cols(await stop(), 0), big = Math.max(...h.map((r) => r.cs)), stray = strayOf(h, w7, 120), w = await written(), top = Math.max(...w.map((o) => o.cs)), s = await state();
+  const h = cols(await stop(), 0), big = Math.max(...h.map((r) => r.cs)), stray = strayOf(h, w7, 50), w = await written(), top = Math.max(...w.map((o) => o.cs)), s = await state();
   out.deep = { ch: deep.ch, largest: big, stray, topInView: top, dive: s.dive };
   say('the way in ends at the kanji', big <= 322 && top <= 322 && stray < 1.5, `${deep.ch} grows to ${fmt(big, 1)} px and no further; nothing in view is larger than ${fmt(top, 1)} px; it stays within ${fmt(stray)} px of where the fingers took it`);
   await shot('04-close');
@@ -187,7 +190,7 @@ if (hero) {
   /* (a) to about 180 px: framed in place */
   await rec([hero.k]); await sleep(80);
   const wa = await wheel(hero.x, hero.y, 0, -Math.log(180 / s0.cs) * 100 / 16, 16, ['Control']); await sleep(700);
-  const strayA = strayOf(cols(await stop(), 0), wa, 120), s1 = await stage(); out.close = { ch: hero.ch, from: s0.cs, cs: s1.cs, framed: s1.sel === hero.k, ring: s1.ring, line: s1.line, parts: s1.parts, stray: strayA };
+  const strayA = strayOf(cols(await stop(), 0), wa, 50), s1 = await stage(); out.close = { ch: hero.ch, from: s0.cs, cs: s1.cs, framed: s1.sel === hero.k, ring: s1.ring, line: s1.line, parts: s1.parts, stray: strayA };
   say('near: the kanji is framed where it stands', s1.sel === hero.k && s1.ring >= 1 && Math.abs(s1.cs - 180) < 1.5 && strayA < 0.6, `${hero.ch} at ${fmt(s1.cs, 1)} px is framed without a flight (${fmt(strayA)} px at most from where the fingers took it, in every frame of the stroke): ${s1.line ? s1.line.filter(Boolean).join(' · ') : 'no line'}${s1.parts ? '; made of ' + s1.parts.join(' ＋ ') : ''}; ${s1.ring} of its words round it`);
   await shot('06-framed');
   /* (b) on to the cap, and a little into the dive */

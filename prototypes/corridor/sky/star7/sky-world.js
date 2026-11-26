@@ -1050,7 +1050,7 @@
       o0[0] = off[0]; o0[1] = off[1]; o0[2] = off[2]; }
     const planeM = () => { const MF = S.small ? 0.72 : 0.62, MN = S.small ? 1.5 : 2.0; return [MF, Math.max(MF, 0.66 * MN), MN]; };   // how large a body of the wall, of the middle plane and of the nearest plane is drawn at the resting distance, against the file's measure (Star Sky 6's three planes)
     function starStand(E, lead, mids) { const st = star, PM = planeM(), want = new Map();
-      const set = (c, m) => { if (!c) return; const o = c.off || ZERO3, f = PM[0] / m; want.set(c, [(E[0] - (c.C[0] - o[0])) * (1 - f), (E[1] - (c.C[1] - o[1])) * (1 - f), (E[2] - (c.C[2] - o[2])) * (1 - f)]); };
+      const set = (c, m) => { if (!c) return; const o = c.off || ZERO3, f = PM[0] / m, b = [c.C[0] - o[0], c.C[1] - o[1], c.C[2] - o[2]], w0 = c.C0w || b; want.set(c, [E[0] + (w0[0] - E[0]) * f - b[0], E[1] + (w0[1] - E[1]) * f - b[1], E[2] + (w0[2] - E[2]) * f - b[2]]); };   // (measured from where the file put the family on the wall, whatever its own depth: the three stand as near as Star Sky 6 drew its planes)
       set(lead, PM[2]); for (const c of mids) set(c, PM[1]);
       for (const c of st.cons) { c.off7 = want.get(c) || null; famPlace(c, c.off7 || ZERO3); } st.stood = (lead ? [lead.i] : []).concat(mids.map((c) => c.i)); st.stoodK = 1; }
     function setStars(J) {
@@ -1110,6 +1110,12 @@
        * there instead (体 からだ): a kanji is not repeated as its own word beneath itself, and the reading is what a learner needs. say: that text where it differs; wl: its length */
       { const D = W.D, cut = (s) => String(s || '').split(/[;；、(（]/)[0].trim(); star.say = new Array(W.n).fill(''); star.wl = new Uint8Array(W.n);
         for (let wi = 0; wi < W.n; wi += 1) { const t0 = D.words[wi][0], t1 = cut(t0) || t0, hk = star.wHome[wi], rd = W.rdS[wi] /* (round 2: the reading that is shown, see readShown) */, tx = hk >= 0 && t1 === D.kanji[hk][0] && rd ? rd : t1; if (tx !== t0) star.say[wi] = tx; star.wl[wi] = Array.from(tx).length; } }
+      /* (star7) DEPTH EVERYWHERE. A wall with three families before it is still a wall. Every family has its own depth: the great ones stand a little nearer on the whole, the
+       * small ones a little farther, each by its own measure (fixed for good: the same sky every time), from 0.41 of the resting distance nearer to 0.36 farther. So wherever the hand
+       * carries the sky, near families pass before far ones, and a flight inward goes through layers. C0w: where the file put a family, on the wall (starStand measures from there). */
+      { const Dref = 35.3 * u, frac = (v) => v - Math.floor(v);
+        for (const c of star.cons) { c.C0w = [c.C[0], c.C[1], c.C[2]]; const h = frac(Math.sin(c.i * 12.9898 + 4.1) * 43758.5453), near = ([0.2, 0.07, -0.05, -0.15][c.tier - 1] || -0.15) + (h - 0.5) * 0.42, rr = Math.hypot(c.C[0], c.C[2]) || 1, d = -near * Dref;
+          c.deep7 = near; famPlace(c, [c.C[0] / rr * d, 0, c.C[2] / rr * d]); c.off = [0, 0, 0]; } }
       star.put = put; star.ok = true;
     }
     /* ------------------------------------------------------------ 天の川, the river of kana
@@ -1963,7 +1969,7 @@
       else { const had = star.hold; handDrop(); if (handTake('zoom', handPick(x, y), x, y)) star.hold = null; else if (had && Math.hypot(had.x - x, had.y - y) < 3) { star.hold = had; had.t = S.t; } else star.hold = starAnchor(x, y); }
       if (hand.anc && hand.kind === 'zoom') { let z = dz; const st = star, hk = hand.anc.k;
         if ((st.diveZ || 0) > 0 || (hand.capped && z > 0 && hk != null && st.sel === hk)) { const z0 = st.diveZ || 0, z1 = clamp(z0 + z, 0, DIVE_Z); z -= z1 - z0; st.diveZ = z1; if (z1 > 0) z = Math.min(z, 0); if (z1 >= DIVE_Z && hk != null) { starDive(hk); return; } }   // (star7) at the end of the way in the fingers' spread opens the kanji itself: see starDive
-        hand.dz += z; hand.zt += z; hand.dir = dz; hand.t = S.t; }
+        hand.dz += z; (hand.zq || (hand.zq = [])).push([z, handGap('tz'), 0]); hand.dir = dz; hand.t = S.t; }
       if (dz > 0 && star.fzTo > 1e-3) { sray(x, y, sv); if (sv[1] < 0.985) star.orb += wrapA(Math.atan2(sv[0], sv[2]) - cam.a) * Math.min(1, dz * 0.9 / star.fzTo); star.fzTo = Math.max(0, star.fzTo - dz * 0.9); return; }   // coming down from the farthest view: the eye turns toward what is under the pointer as it comes
       if (hand.anc && hand.kind === 'zoom' && star.fzTo <= 1e-3) return;   // (star7) what the fingers hold is carried by them exactly, in the frame itself: see zoomSolve. What follows is the older way, for where nothing can be held
       sray(x, y, sv); const E = star.Eto, dh2 = sv[0] * sv[0] + sv[2] * sv[2]; if (dh2 < 1e-4) return;
@@ -2215,8 +2221,8 @@
     const fl2 = [0, 0], h7 = [0, 0];
     const visLim = () => Math.cos(Math.min(2.9, Math.atan(Math.hypot(S.W, S.H) / (4 * S.Fz * LENS.mF)) * 2 + 0.3));
     function visCos(c) { const E = view.eye, f = view.fwd, dx = c.C[0] - E[0], dy = c.C[1] - E[1], dz = c.C[2] - E[2]; return (dx * f[0] + dy * f[1] + dz * f[2]) / (Math.hypot(dx, dy, dz) || 1); }
-    function famFloat(c, tF, selC) { const st = star; if (!tF) { c.fx = 0; c.fy = 0; return; } const amp = Math.min(0.05 * c.ab, 1.7) * (c.i === selC ? 1 - st.hold1 : st.ank && st.con[st.ank.k] === c.i ? 1 - st.hold0 : 1); c.fx = amp * Math.sin(tF * c.w1 + c.p1); c.fy = amp * 0.8 * Math.cos(tF * c.w2 + c.p2); }
-    function starFloat(k, c, fig, up, en, t, out) { if (!t) { out[0] = 0; out[1] = 0; return; } const st = star, amp = Math.min(0.02 * up, 0.8) * (1 - en), p2 = k * 2, fl = fig ? 1 : 0.62; out[0] = amp * Math.sin(t * (0.16 + 0.08 * st.ph[p2 + 1]) + st.ph[p2] * 6.2832) + c.fx * fl; out[1] = amp * Math.cos(t * (0.2 + 0.07 * st.ph[p2]) + st.ph[p2 + 1] * 6.2832) + c.fy * fl; }
+    function famFloat(c, tF, selC) { const st = star; if (!tF) { c.fx = 0; c.fy = 0; return; } const amp = Math.min(4.1 + 0.119 * c.ab, 16) * /* (star7: Star Sky 6's own drift, by how near the body stands. John, 27 Nov: the sky is to be deeply alive; a rule of mine had cut this to 1.7 px and he had never asked for that) */ (c.i === selC ? 1 - st.hold1 : st.ank && st.con[st.ank.k] === c.i ? 1 - st.hold0 : 1); c.fx = amp * Math.sin(tF * c.w1 + c.p1); c.fy = amp * 0.8 * Math.cos(tF * c.w2 + c.p2); }
+    function starFloat(k, c, fig, up, en, t, out) { if (!t) { out[0] = 0; out[1] = 0; return; } const st = star, amp = Math.min(0.03 * up, 1.6) * (1 - en), p2 = k * 2, fl = fig ? 1 : 0.62; out[0] = amp * Math.sin(t * (0.16 + 0.08 * st.ph[p2 + 1]) + st.ph[p2] * 6.2832) + c.fx * fl; out[1] = amp * Math.cos(t * (0.2 + 0.07 * st.ph[p2]) + st.ph[p2 + 1] * 6.2832) + c.fy * fl; }
     /** A family's float in the frame being made, as drawStars will set it: the hold asks before the brush has come to it. Gives the frame's float clock (0: nothing floats). */
     function famNow(c) { const st = star, t = S.reduced ? 0 : S.t; if (t && c.ok && visCos(c) > visLim()) famFloat(c, t, st.sel >= 0 ? st.con[st.sel] : st.con1); else { c.fx = 0; c.fy = 0; } return t; }
     /** Where a star is drawn in the frame being made: where it is seen at rest, carried by the pointer as its plane is, and floated as the brush will float it.
@@ -2245,7 +2251,7 @@
     /** The hand takes hold: kind 'drag' (a mouse, a pen, one finger), 'pad' (two fingers on a trackpad) or 'zoom' (a pinch, a wheel, two fingers on glass). Whatever still carried the sky stops: it is held where it is seen. */
     function handTake(kind, a, x, y) {
       const c = handFam(a); if (!c || !c.ok || !handOpen() || !handAt(a, h4)) { handDrop(); return false; }
-      hand.anc = a; hand.kind = kind; hand.gx = hand.px = x; hand.gy = hand.py = y; hand.rx = 0; hand.ry = 0; hand.t = S.t; hand.va = 0; hand.vp = 0; hand.sp = 0; hand.free = 0; hand.coast = null; hand.dz = 0; hand.s0 = 0; hand.zt = 0; hand.over = 0; hand.capped = false; hand.oa = 0; hand.op = 0; star.wish = -1;
+      hand.anc = a; hand.kind = kind; hand.gx = hand.px = x; hand.gy = hand.py = y; hand.rx = 0; hand.ry = 0; hand.t = S.t; hand.va = 0; hand.vp = 0; hand.sp = 0; hand.free = 0; hand.coast = null; hand.dz = 0; hand.s0 = 0; hand.zt = 0; hand.over = 0; hand.capped = false; hand.oa = 0; hand.op = 0; hand.q = []; hand.zq = []; star.wish = -1;
       star.glide = null; star.hold = null; star.orb = 0; wh.po = 0; wh.pp = 0; vel.a = vel.yaw = vel.pitch = 0; tgt.pitch = cam.pitch.x; cam.pitch.v = 0; return true;
     }
     /** A drag among the stars: the hand takes what stood under it and holds it under the pointer. false: nothing can be held here (the farthest view, a flight, a word opened): the caller turns the sky as before. */
@@ -2275,6 +2281,12 @@
      *   The way ends where the held kanji is CAP px tall (a kanji is entered, not blown up: see the dive) or the family's commonest kanji is; and at the far side of the ring, from
      * where the view folds into the whole ring round the zenith, as it always did. At an end the fingers' way is counted from where the eye stands, so the way back answers at once. */
     const CAP = 320, EYE_LO = 40, eyeHi = () => (14 + 12 * SPREAD[1]) * star.u, RB7 = 0.66 * STAR_R;
+    /* (star7) A SCREEN THAT DRAWS FASTER THAN THE TRACKPAD REPORTS. On a 120 Hz screen a trackpad may report its steps every 16.7 ms while the sky is drawn every 8.3: taken whole as they
+     * come, every other frame would stand still. Each step is spread evenly over the time to the next (the gap between the last two steps, never more than 40 ms), so the sky moves in
+     * every frame, goes exactly as far as the fingers went, and has arrived one gap after the last step. Where steps come as fast as frames, each is taken whole at once, as before.
+     * q: the steps not yet all given, [amount, (second amount), over how many ms, ms already run]. */
+    const handGap = (key) => { const tn = performance.now(), gap = tn - (hand[key] || 0); hand[key] = tn; return gap > 5 && gap < 40 ? gap : 0; };
+    function handFeed(q, dt, give) { if (!q || !q.length) return; const fd = dt * 1000; let k = 0; for (const it of q) { const two = it.length === 4, T = it[two ? 2 : 1], t = it[two ? 3 : 2], left = T - t, a = left <= fd * 1.05 ? 1 : fd / left; if (two) { give(it[0] * a, it[1] * a); it[0] *= 1 - a; it[1] *= 1 - a; it[3] += fd; } else { give(it[0] * a); it[0] *= 1 - a; it[2] += fd; } if (a < 1) { q[k] = it; k += 1; } } q.length = k; }
     function handScale(a) { const st = star; if (a.w) return sproj(a.w, 0, sp3) ? sp3[2] : 0; if (a.k != null) { const c = st.cons[st.con[a.k]]; return c && c.ok && sproj(st.P, a.k * 3, sp3) ? sp3[2] * c.m : 0; } const c = st.cons[a.ci]; return c && c.ok ? c.uc * c.m / st.u : 0; }
     /* how large the held thing may be drawn at most: a kanji CAP px, a place in a family's body or on the wall as large as leaves the commonest kanji there CAP px */
     function handScaleMax(a) { const st = star, up = CAP * 34 / 24; if (a.k != null && st.role[a.k] === 0) return up / st.rf[a.k] / st.u; if (a.k != null) return CAP / Math.max(0.5, (5 + 4.2 * st.mag[a.k]) * 0.615 / 26 * (1 - 0.4 * st.rn[a.k] * st.rn[a.k])) / st.u; return up / st.u; }
@@ -2344,8 +2356,9 @@
          * so the sky under the pointer moves exactly as the fingers do, at every moment of a stroke and of its glide. (One thing held for a whole stroke would do something else:
          * this eye shows the middle of the view larger than its edge, so a thing carried to the edge passes slower there, and the middle would run ahead of the fingers by half
          * as much again.) The steps reach the eye over about one frame, so two that arrive together and a frame without one do not show. */
+        handFeed(h.q, dt, (a, b) => { h.rx += a; h.ry += b; });
         if (h.coast) { const cs = h.coast, f = Math.exp(-cs.t / COAST_T); cs.t += dt; if (Math.hypot(cs.vx, cs.vy) * f < 16) h.coast = null; else { h.rx += cs.vx * f * dt; h.ry += cs.vy * f * dt; h.t = S.t; } }   // (a thrown drag: see handCoast)
-        const m = Math.hypot(h.rx, h.ry); if (m < 0.05) { h.rx = 0; h.ry = 0; h.sp *= Math.exp(-dt * 12); if (S.t - h.t > 0.12) handDrop(); return; }
+        const m = Math.hypot(h.rx, h.ry); if (m < 0.05 && !(h.q && h.q.length)) { h.rx = 0; h.ry = 0; h.sp *= Math.exp(-dt * 12); if (S.t - h.t > 0.12) handDrop(); return; }
         const k = 1 /* (star7: the fingers' whole way, in this frame: nothing is left to trickle on after they stop) */, sx = h.rx * k, sy = h.ry * k; h.rx -= sx; h.ry -= sy; h.sp = lerp(h.sp, Math.hypot(sx, sy) / dt, 0.3);
         /* The planes are decided, and their clocks run, BEFORE the hand takes hold for this frame: what it takes is where this frame would show it if the fingers had not moved, so a family
          * that is coming forward or falling back does so about its own middle, as always, and the hand adds the fingers' way to that. (Taken from the frame before, the hand would hold a place
@@ -2363,7 +2376,7 @@
          * 17 px to and fro, and slid 55 px away when the hold let go.) When the steps have rested for ZOOM_REST (two fingers on glass: when they lift, see onUp), the planes are
          * decided once and the hold stays until they and the eye have come to rest: the settle below. */
         if (pinch.ids.size < 2 && S.t - h.t > ZOOM_REST) { zoomDown(); return; }
-        starUnit(); starLens(dt); star.lensAt = S.frame; if (!zoomSolve()) { handDrop(); return; }
+        starUnit(); starLens(dt); star.lensAt = S.frame; handFeed(h.zq, dt, (a) => { h.zt += a; }); if (!zoomSolve()) { handDrop(); return; }
         { const st = star, a = h.anc; if (a.k != null && st.sel !== a.k && h.dir > 0 && starSize(a.k, handScale(a) * st.u) >= CLOSE_IN) starSelHere(a.k);   // (star7) the kanji the fingers have brought near is framed where it stands
           if (st.sel >= 0 && h.dir < 0 && st.cs[st.sel] > 0 && st.cs[st.sel] < CLOSE_OUT && !(st.diveZ > 0)) W.starLetGo(true); } }
       else if (h.kind === 'orb') { if (S.t - h.t > ZOOM_REST && !h.drag) { handDrop(); return; }
@@ -2411,7 +2424,7 @@
         star.glide = null; star.hold = null;
         if (handOpen()) {   // (the hold: what stands under the pointer is carried as far as the fingers go, in every frame: see handStep)
           if (fresh || !(hand.anc && hand.kind === 'pad')) { const rx = !fresh && hand.kind === 'pad' ? hand.rx : 0, ry = !fresh && hand.kind === 'pad' ? hand.ry : 0, sp = !fresh && hand.kind === 'pad' ? hand.sp : 0; if (handTake('pad', handPick(x, y), x, y)) { hand.rx = rx; hand.ry = ry; hand.sp = sp; } }
-          if (hand.anc && hand.kind === 'pad') { hand.px = x; hand.py = y; hand.rx += ddx; hand.ry += ddy; hand.t = S.t; return; } }
+          if (hand.anc && hand.kind === 'pad') { hand.px = x; hand.py = y; (hand.q || (hand.q = [])).push([ddx, ddy, fresh ? (handGap('te'), 0) : handGap('te'), 0]); hand.t = S.t; return; } }   // (star7: each step is given over the time to the next, see handFeed)
         if (fresh || !wh.anc) wh.anc = star.kk > 0.5 && star.fzTo <= 1e-3 ? starAnchor(x, y) : null;   // (where nothing can be held, the farthest view: the steps as before)
         const pn = starPan(x, y, ddx, ddy, wh.anc); wh.po += pn[0]; wh.pp += pn[1]; return; }
       if (tgt.ov > 0.5) { cam.a -= ddx * 0.0042; tgt.phi = clamp(tgt.phi + ddy * 0.0036, 0.44, 1.32); return; }   // above the ring: sideways turns the wheel, up and down tilts it
@@ -2566,10 +2579,10 @@
           fr.push([now(), r1(dt), r3(star.unit), Math.round(Math.hypot(star.E[0].x, star.E[2].x)), Math.round(star.E[1].x), r3(cam.a), r3(cam.pitch.x), h.kind || '', a ? (a.k != null ? 'k' + a.k : a.w ? 'w' : 'c' + a.ci) : '', r3(hs), r1(hx), r1(hy), r1(h.gx || 0), r1(h.gy || 0), wh.kind || '', r3(star.fzS), star.sel, r3(star.diveZ || 0), W.lens, api.wall && api.wall.mode ? api.wall.mode() : '']); }
         requestAnimationFrame(tick); };
       requestAnimationFrame(tick);
-      const flush = () => { if (!ev.length && !fr.length) return; const body = { sid, seq: (seq += 1), at: new Date().toISOString(), ev: ev.splice(0), fr: fr.splice(0) };
+      const flush = (last) => { if (!ev.length && !fr.length) return; const body = { sid, seq: (seq += 1), at: new Date().toISOString(), ev: ev.splice(0), fr: fr.splice(0) };
         if (!sentMeta) { sentMeta = true; body.meta = { ua: navigator.userAgent, w: S.W, h: S.H, dpr: S.dpr, foot: S.foot, look: S.look, small: !!S.small, reduced: !!S.reduced, href: location.href, engine: 'star7', screen: [screen.width, screen.height, window.devicePixelRatio] }; }
-        try { fetch(url, { method: 'POST', mode: 'no-cors', keepalive: true, body: JSON.stringify(body) }).catch(() => { /* the log is never in the way */ }); } catch (err) { /* nor here */ } };
-      setInterval(flush, 3000); window.addEventListener('pagehide', flush); })();
+        try { fetch(url, { method: 'POST', mode: 'no-cors', keepalive: last === true, body: JSON.stringify(body) }).catch(() => { /* the log is never in the way */ }); } catch (err) { /* nor here */ } };   // (keepalive only for the last chunk as the page goes: a browser refuses a keepalive body over 64 KB, and three seconds of a 120 Hz screen are more than that)
+      setInterval(flush, 1200); window.addEventListener('pagehide', () => flush(true)); })();
     if (window.BunkiSkyWeb) window.BunkiSkyWeb(api, opt);
     if (window.BunkiSkyWall) window.BunkiSkyWall(api, opt);   // (star7) the wall of every kanji, a view of its own beside the sky: star7/wall.js
   };
