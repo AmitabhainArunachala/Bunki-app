@@ -1052,45 +1052,64 @@
     function starStand(E, lead, mids) { const st = star, PM = planeM(), want = new Map();
       const set = (c, m) => { if (!c) return; const o = c.off || ZERO3, f = PM[0] / m, b = [c.C[0] - o[0], c.C[1] - o[1], c.C[2] - o[2]], w0 = c.C0w || b; want.set(c, [E[0] + (w0[0] - E[0]) * f - b[0], E[1] + (w0[1] - E[1]) * f - b[1], E[2] + (w0[2] - E[2]) * f - b[2]]); };   // (measured from where the file put the family on the wall, whatever its own depth: the three stand as near as Star Sky 6 drew its planes)
       set(lead, PM[2]); for (const c of mids) set(c, PM[1]);
-      for (const c of st.cons) { c.off7 = want.get(c) || null; famPlace(c, c.off7 || ZERO3); c.o7 = c.off7 ? [c.off7[0], c.off7[1], c.off7[2]] : [0, 0, 0]; } st.stood = (lead ? [lead.i] : []).concat(mids.map((c) => c.i)); st.stoodK = 1; st.act7 = st.stood.slice(); st.panned7 = false; st.wasFar7 = false; }
+      for (const c of st.cons) { famPlace(c, ZERO3); c.m7 = c === lead ? PM[2] : mids.indexOf(c) >= 0 ? PM[1] : 0; c.mm7 = c.m7 || PM[0]; c.off7 = c.m7 ? wallOff7(c, 1) : null; c.o7 = c.off7 ? [c.off7[0], c.off7[1], c.off7[2]] : [0, 0, 0]; famPlace(c, c.o7); }   // (star7, 27 Nov: the three stand forward as Star Sky 6's planes did: on the wall itself, where the file has them, and drawn larger there; not as nearer bodies: see below)
+      st.stood = (lead ? [lead.i] : []).concat(mids.map((c) => c.i)); st.stoodK = 1; st.act7 = st.stood.slice(); st.panned7 = false; st.zoomed7 = false; st.recheck7 = 0; st.wasFar7 = false; }
     /* (star7) THE FAMILY YOU COME TO STANDS FORWARD. Star Sky 6 always drew the family in the middle of the view large and the two beside it larger than the rest: wherever the sky was
-     * turned there was something to read. The unified sky made that real depth, but only once, for the three families of the resting place: carried sideways past them, the eye
+     * turned there was something to read. The unified sky first made that real depth, and only once, for the three families of the resting place: carried sideways past them, the eye
      * looked at the far wall alone, a few 15 px kanji and points (seen on 27 November in pictures taken after carrying the sky 1,200 px: two thirds of the view empty; no measure
-     * had looked there). Now, whenever the sky has been carried and has come to rest, it is decided anew who stands forward (standPick): the family nearest the
-     * middle of the view, and the two that stand nearest beside it. They come forward in real depth along the line each is seen on (so none slides sideways)
-     * until they are as near as Star Sky 6 drew its planes; those left behind go back to their places on the wall. A third of a second, eased.
-     *   Nothing changes while a hand holds the sky: a pinch and a carry stay exact, and what comes forward does so when the hand has let go and the glide has ended. Only carrying
-     * (two fingers, a drag, the swing, coming down from the farthest view) asks for it; a pinch alone leaves every family where it stands, so coming nearer in several spreads is
-     * still one straight way in. Near the wall (where everything is large by nearness) less comes forward, and from 200 px to the unit nothing does. Not while a kanji is framed,
-     * a word is open or the eye flies. */
+     * had looked there). Now, whenever the sky has been carried and has come to rest, it is decided anew who stands forward (standPick), and those left behind go back.
+     *   HOW THEY STAND FORWARD. Not as nearer bodies. A body three times nearer travels three times faster under the fingers than the sky behind it: the family was carried off while
+     * its place on the wall hardly moved, and when it went back to the wall it came back into the middle of the view (tried on the same night: he pushes a family away and it
+     * returns). A family that stands forward is drawn larger about its own middle, where it is, as Star Sky 6 drew its planes (mm7: 2.0 the leading one, 1.5 the two beside it,
+     * 0.62 the rest; a third of a second, eased). So two fingers carry the whole sky as one, whatever they took hold of, and where a family is seen is where it is. The depth of the
+     * sky is the wall's own: every family at its own distance (see setStars), near ones passing before far ones.
+     *   Nothing changes while a hand holds the sky: a pinch and a carry stay exact, and what comes forward does so when the hand has let go and the glide has ended. Carrying asks
+     * for it (two fingers, a drag, the swing, the arrow keys, coming down from the farthest view). A pinch alone asks for less: nothing while the family that led is still on the stage
+     * (coming nearer in several spreads is one straight way in); when it has left the stage (he has gone somewhere else by drawing back and coming nearer), the family he has come
+     * to steps forward to reading size and no further. A hand that takes hold takes the sky as it stands. Near the wall less comes forward (nothing from 200 px to the unit). Not
+     * while a kanji is framed, a word is open or the eye flies. */
     const STAND_T = 0.2;
-    /* who stands forward for the eye as it stands now: Star Sky 6's own rule. The leading family is the one nearest the middle of the view, counted in its own size (a large near body
-     * leads from farther off the middle than a small far one, so the family he is looking at keeps the lead until the middle has clearly left it); any family may lead, also one of two
-     * kanji: where the eye stops, what is there comes to meet it. Beside it, on either side, stands the family nearest to it on the stage, great families before small ones, never
-     * one that would stand in the leading family's body. Where a side of the stage is empty (the ring has stretches without a family: two thirds of the view stood empty there), the
-     * nearest great family round the ring on that side comes over and stands beside the leading one (slot: a place on the stage). The order round the ring is never changed: who
-     * is next stays next, only the empty way between them is not walked. */
-    function standPick() { const st = star, Wd = S.W, Hb = S.H - S.foot, PM = planeM(), ab0 = Math.max(1, st.unit * PM[0]), on = (c, mx, my) => c.ok && c.figN > 0 && c.qx > mx * Wd && c.qx < (1 - mx) * Wd && c.qy > my * Hb && c.qy < (1 - my) * Hb;
+    /* where a family stands while it stands forward: on the wall itself, at the place the file gives it (C0w), not at its own depth before or behind the wall. So it is seen exactly where the
+     * wall has it and exactly as large as its plane says, from wherever the eye looks, and by whatever way the eye came. Left behind, it goes back to its own depth. (off: against its own place) */
+    const wallOff7 = (c, kf) => { const o = c.off || ZERO3, w = c.C0w; return w ? [(w[0] - (c.C[0] - o[0])) / kf, (w[1] - (c.C[1] - o[1])) / kf, (w[2] - (c.C[2] - o[2])) / kf] : [0, 0, 0]; };
+    /* who stands forward for the eye as it stands now: Star Sky 6's own rule, and what it did not need. The leading family is the one nearest the middle of the view, counted in its own size (a large
+     * body leads from farther off the middle than a small one, so the family he is looking at keeps the lead until the middle has clearly left it); any family may lead, also one of two kanji:
+     * where the eye stops, what is there comes to meet it. Beside it there is a place on either side (two fifths of the view away, on the stage, clear of the seals): the family on the stage
+     * that stands nearest that place takes it where it stands (great families before small ones, one that stands already before a newcomer, never one that would stand in the leading
+     * family's body); where none is near, the nearest great family round the ring on that side comes over into the place.
+     *   The ring has stretches with no family at all. Where the eye stops in one, nothing is near the middle: then the great families on either side of the way the eye looks stand at
+     * the left and at the right of the view, the nearer of them as the leading one: he sees what he is between. The order round the ring is never changed: who is next stays next,
+     * only the empty way between is not walked. */
+    function standPick() { const st = star, Wd = S.W, Hb = S.H - S.foot, PM = planeM(), ab0 = Math.max(1, st.unit * PM[0]), tb = S.toolsBox;
+      const rad = (c, m) => 0.6 * (c.figR || st.u) / st.u * st.unit * m, azOf = (c) => { const w = c.C0w || c.C; return Math.atan2(w[0], w[2]); };
+      const onSt = (c) => { if (!c.ok || !(c.figN > 0)) return false; const in0 = c.m7 ? 0.5 * rad(c, PM[1]) : 0; return c.qx + in0 > 0.03 * Wd && c.qx - in0 < 0.97 * Wd && c.qy > 0.04 * Hb && c.qy < 0.96 * Hb; };   // (on the stage: one that stands already, as long as a good part of its body is)
+      const place = (c, x) => { const r = rad(c, PM[1]), xl = Math.max(0.14 * Wd, r + 20), xr = Math.min(0.86 * Wd, (tb ? tb[0] - tb[2] : Wd) - 14 - r); return clamp(x, xl, Math.max(xl, xr)); }, high = (c) => clamp(c.ok ? c.qy : S.py, 0.25 * Hb, 0.7 * Hb);
+      const great = (az, side, far) => { let gc = null, gd = far; for (const c of st.cons) { if (c.tier > 2 || c.figN < 3) continue; const da = wrapA(azOf(c) - az) * side; if (da > 0.02 && da < gd) { gd = da; gc = c; } } return gc ? { c: gc, da: gd } : null; };
       let lead = null, bs = 1e9;
-      for (const c of st.cons) { if (!on(c, 0.06, 0.05)) continue; const sc = c.dq * Math.pow(ab0 / Math.max(4, c.ab), 0.7) * (1 + 0.12 * (c.tier - 1)); if (sc < bs) { bs = sc; lead = c; } }
-      if (!lead) return null;
-      const rad = (c, m) => 0.6 * (c.figR || st.u) / st.u * st.unit * m, rl = rad(lead, PM[2]), lw = lead.C0w || lead.C, az = Math.atan2(lw[0], lw[2]), mids = [];
-      for (const side of [-1, 1]) { let bc = null, bd = 1e9;
-        for (const c of st.cons) { if (c === lead || !on(c, 0.03, 0.04)) continue; const dx = c.qx - lead.qx; if (dx * side <= 0) continue; const d = Math.hypot(dx, (c.qy - lead.qy) * 1.3), rc = rad(c, PM[1]); if (d < rl + rc) continue;
-          const sc = d * (1 + 0.3 * (c.tier - 1)); if (sc < bd) { bd = sc; bc = c; } }
-        if (bc) { mids.push({ c: bc }); continue; }
-        let gc = null, gd = 0.9; for (const c of st.cons) { if (c === lead || c.tier > 2 || c.figN < 3 || on(c, 0.03, 0.04)) continue; const cw = c.C0w || c.C, da = wrapA(Math.atan2(cw[0], cw[2]) - az) * side; if (da > 0.02 && da < gd) { gd = da; gc = c; } }
-        if (gc) { const rg = rad(gc, PM[1]), tb = S.toolsBox, xr = Math.min(0.86 * Wd, (tb ? tb[0] - tb[2] : Wd) - 14 - rg), xl = Math.max(0.14 * Wd, rg + 20), sx = clamp(lead.qx + side * 0.4 * Wd, xl, Math.max(xl, xr)), sy = clamp(gc.ok ? gc.qy : lead.qy, 0.25 * Hb, 0.7 * Hb);   // (its whole body on the stage, clear of the seals and their names)
-          if (Math.abs(sx - lead.qx) >= 0.9 * (rl + rg)) mids.push({ c: gc, sx, sy }); } }
-      return { lead, mids }; }
-    function standAgain() { const st = star; st.panned7 = false; const pick = standPick(); if (!pick) return;
+      for (const c of st.cons) { if (!c.ok || !(c.figN > 0) || c.qx < 0.06 * Wd || c.qx > 0.94 * Wd || c.qy < 0.05 * Hb || c.qy > 0.95 * Hb) continue; const sc = c.dq * Math.pow(ab0 / Math.max(4, c.ab), 0.7) * (1 + 0.12 * (c.tier - 1)); if (sc < bs) { bs = sc; lead = c; } }
+      if (lead && bs < 0.28 * Wd && Math.abs(lead.qx - S.px) < 0.36 * Wd) { const rl = rad(lead, PM[2]), az = azOf(lead), mids = [];   // (it leads only from somewhere about the middle: a large body at the edge of the view does not; then the eye is between two, see below)
+        for (const side of [-1, 1]) { const xs = lead.qx + side * 0.4 * Wd; let bc = null, bd = 0.42 * Wd;
+          for (const c of st.cons) { if (c === lead || !onSt(c)) continue; const dx = c.qx - lead.qx; if (dx * side <= 0) continue; const rc = rad(c, PM[1]); if (Math.hypot(dx, (c.qy - lead.qy) * 1.3) < rl + rc) continue;
+            const sc = Math.hypot(c.qx - place(c, xs), (c.qy - lead.qy) * 1.3) * (1 + 0.3 * (c.tier - 1)) - (c.m7 ? 0.12 * Wd : 0); if (sc < bd) { bd = sc; bc = c; } }
+          if (bc) { mids.push({ c: bc }); continue; }
+          const g = great(az, side, 0.9); if (g) { const sx = place(g.c, xs); if (Math.abs(sx - lead.qx) >= 0.9 * (rl + rad(g.c, PM[1]))) mids.push({ c: g.c, sx, sy: high(g.c) }); } }   // (also one that is on the stage but far from the place, low by the clouds for one: it comes up into the place)
+        return { lead, mids }; }
+      /* nothing near the middle: what he is between */
+      const av = cam.a + cam.yaw.x, L = great(av, -1, 1.3), R = great(av, 1, 1.3), at = (g, x) => { const sx = place(g.c, x); return onSt(g.c) && Math.abs(g.c.qx - sx) < 0.3 * Wd ? { c: g.c } : { c: g.c, sx, sy: high(g.c) }; };
+      if (!L && !R) return lead ? { lead, mids: [] } : null;
+      const first = !R || (L && L.da <= R.da) ? L : R, other = first === L ? R : L, a1 = at(first, first === L ? 0.26 * Wd : 0.72 * Wd), mids = other && other.c !== first.c ? [at(other, other === L ? 0.26 * Wd : 0.72 * Wd)] : [];
+      return { lead: a1.c, leadAt: a1.sx != null ? a1 : null, mids }; }
+    function standAgain(pinched) { const st = star; st.panned7 = false; st.zoomed7 = false; const pick = standPick(); if (!pick) return;
+      /* after a pinch alone (no carry): only if the family that led has left the stage (he has travelled by coming nearer somewhere else), nobody is fetched from round the ring, and what comes forward comes to reading size only */
+      if (pinched) { const l0 = st.stood && st.stood.length ? st.cons[st.stood[0]] : null; if (l0 && (l0 === pick.lead || (l0.ok && l0.qx > 0.04 * S.W && l0.qx < 0.96 * S.W && l0.qy > 0.04 * (S.H - S.foot) && l0.qy < 0.96 * (S.H - S.foot)))) return; if (pick.leadAt) return; pick.mids = pick.mids.filter((q) => q.sx == null); }
       const now = [pick.lead.i].concat(pick.mids.map((q) => q.c.i)), was = st.stood || [], PM = planeM(), K = 1 - smooth(60, 200, st.unit), E = view.eye, gone = new Set(was), kf = st.stoodK > 0.05 ? st.stoodK : 1;
-      if (now.length === was.length && now[0] === was[0] && now.every((v) => was.indexOf(v) >= 0)) { const off = (c, m) => Math.abs(c.ab / Math.max(1, st.unit * lerp(PM[0], m, K)) - 1); if (off(pick.lead, PM[2]) < 0.08 && pick.mids.every((q) => off(q.c, PM[1]) < 0.12)) return; }   // (the same three, led by the same one, each as near as it should be: they stand as they stand. One that a hand stopped on its way goes on.)
-      const to = (c, x, y, z) => { const o = c.off || ZERO3; c.off7 = [(x - (c.C[0] - o[0])) / kf, (y - (c.C[1] - o[1])) / kf, (z - (c.C[2] - o[2])) / kf]; if (!c.o7) c.o7 = [o[0] / kf, o[1] / kf, o[2] / kf]; gone.delete(c.i); };
-      const set = (c, m) => { const dx = c.C[0] - E[0], dy = c.C[1] - E[1], dz = c.C[2] - E[2], f = clamp(c.ab / Math.max(1, st.unit * lerp(PM[0], m, K)), 0.05, 4); to(c, E[0] + dx * f, E[1] + dy * f, E[2] + dz * f); };   // (as near as leaves it m to the wall's one, on the line it is seen on now: it does not slide sideways)
-      const slot = (c, m, sx, sy) => { sray(sx, sy, sv); stc[0] = E[0] + sv[0] * 1000; stc[1] = E[1] + sv[1] * 1000; stc[2] = E[2] + sv[2] * 1000; if (!sproj(stc, 0, sp4)) return; const d = 1000 * sp4[2] * st.u * PM[0] / Math.max(1, st.unit * lerp(PM[0], m, K)); to(c, E[0] + sv[0] * d, E[1] + sv[1] * d, E[2] + sv[2] * d); };   // (to a place on the stage, as near as its plane asks)
-      set(pick.lead, PM[2]); for (const q of pick.mids) { if (q.sx != null) slot(q.c, PM[1], q.sx, q.sy); else set(q.c, PM[1]); }
-      for (const ci of gone) { const c = st.cons[ci]; if (c) c.off7 = null; }
+      const aim = (c, m) => { const full = lerp(PM[0], m, K); return pinched ? Math.max(c.mm7 || PM[0], Math.min(full, 34 * m / Math.max(1, st.unit))) : full; };   // (reading size: as large as it stands at the resting place, 34 px to the wall's unit there)
+      if (!pinched && !pick.leadAt && pick.mids.every((q) => q.sx == null) && now.length === was.length && now[0] === was[0] && now.every((v) => was.indexOf(v) >= 0)) { const off = (c, m) => Math.abs((c.mm7 || PM[0]) / aim(c, m) - 1); if (off(pick.lead, PM[2]) < 0.08 && pick.mids.every((q) => off(q.c, PM[1]) < 0.12)) return; }   // (the same three, led by the same one, each as large as it should be: they stand as they stand. One that a hand stopped on its way goes on.)
+      const stand = (c, m) => { c.m7 = aim(c, m); if (!c.mm7) c.mm7 = PM[0]; if (!c.o7) { const o = c.off || ZERO3; c.o7 = [o[0] / kf, o[1] / kf, o[2] / kf]; } c.off7 = wallOff7(c, kf); gone.delete(c.i); };   // (on the wall itself; a place on the stage, for one that comes over, is given after)
+      const slot = (c, sx, sy) => { sray(sx, sy, sv); stc[0] = E[0] + sv[0] * 1000; stc[1] = E[1] + sv[1] * 1000; stc[2] = E[2] + sv[2] * 1000; if (!sproj(stc, 0, sp4)) return; const o = c.off || ZERO3, d = 1000 * sp4[2] * st.u / Math.max(1, st.unit);   // (to a place on the stage, as far off as the wall stands there)
+        c.off7 = [(E[0] + sv[0] * d - (c.C[0] - o[0])) / kf, (E[1] + sv[1] * d - (c.C[1] - o[1])) / kf, (E[2] + sv[2] * d - (c.C[2] - o[2])) / kf]; if (!c.o7) c.o7 = [o[0] / kf, o[1] / kf, o[2] / kf]; };
+      stand(pick.lead, PM[2]); if (pick.leadAt) slot(pick.lead, pick.leadAt.sx, pick.leadAt.sy); for (const q of pick.mids) { stand(q.c, PM[1]); if (q.sx != null) slot(q.c, q.sx, q.sy); }
+      for (const ci of gone) { const c = st.cons[ci]; if (c) { c.m7 = 0; c.off7 = null; } }   // (those left behind: back to the wall's own measure, and one that had come over, back to its place)
       st.stood = now; const act = st.act7 || (st.act7 = []); for (const ci of now.concat(Array.from(gone))) if (act.indexOf(ci) < 0) act.push(ci); }
 
     function setStars(J) {
@@ -1237,7 +1256,7 @@
       let bestL = null, bL = 1e9;
       for (const c of st.cons) { if (only && c !== only) continue; if (!sproj(c.C, 0, sp3)) { c.ok = false; if (again) continue; c.m = MF; c.n = 0; c.lead = 0; c.rc = 1; c.rs = 0; c.fall = 1; c.cool = 0; c.pl = 0; c.ld.x = 0; c.ld.v = 0; c.md.x = 0; c.md.v = 0; continue; }
         const qx = sp3[0], qy = sp3[1], dx = qx - S.px, dy = (qy - S.py) * 1.3, r2 = dx * dx + dy * dy;
-        c.ok = true; c.qx = qx; c.qy = qy; c.uc = st.u * sp3[2]; c.b7k = sp3[2]; { const E7 = view.eye, ex = E7[0] - c.C[0], ez = E7[2] - c.C[2]; c.b7u = ex * c.b7t0 + ez * c.b7t2; c.b7v = E7[1] - c.C[1]; c.b7D = Math.max(30, Math.abs(ex * c.b7n0 + ez * c.b7n2)); } c.ab = c.uc * MF; c.n = 1 / (1 + r2 * ir2); c.lx = qx; c.ly = qy; c.dq = Math.max(0, Math.sqrt(r2) - 0.6 * c.figR / st.u * c.ab); c.ddx = 0; c.ddy = 0; c.jx = 1; c.jy = 1; c.dmx = 0; c.dmy = 0;
+        c.ok = true; c.qx = qx; c.qy = qy; c.uc = st.u * sp3[2]; c.b7k = sp3[2]; { const E7 = view.eye, ex = E7[0] - c.C[0], ez = E7[2] - c.C[2]; c.b7u = ex * c.b7t0 + ez * c.b7t2; c.b7v = E7[1] - c.C[1]; c.b7D = Math.max(30, Math.abs(ex * c.b7n0 + ez * c.b7n2)); } c.ab = c.uc * (c.mm7 || MF); c.n = 1 / (1 + r2 * ir2); c.lx = qx; c.ly = qy; c.dq = Math.max(0, Math.sqrt(r2) - 0.6 * c.figR / st.u * c.ab); c.ddx = 0; c.ddy = 0; c.jx = 1; c.jy = 1; c.dmx = 0; c.dmy = 0;
         /* upright: a body always stands upright on the screen, also where the wide eye, or the farthest view, would turn it on its side */
         c.rc = 1; c.rs = 0; { stc[0] = c.C[0]; stc[1] = c.C[1] + 60; stc[2] = c.C[2]; if (sproj(stc, 0, sp4)) { const vx = sp4[0] - qx, vy = sp4[1] - qy, vl = Math.hypot(vx, vy); if (vl > 1e-3) { const ph = Math.atan2(vx, -vy); c.rc = Math.cos(ph); c.rs = Math.sin(ph); } } }
         /* who is faced: the family nearest the middle of the view, counted in its own size (a large near body leads from farther off the middle than a small far one); the one that leads keeps the light until another is clearly nearer */
@@ -1251,7 +1270,7 @@
       for (const c of st.cons) { if (only && c !== only) continue; if (!c.ok) continue; const tl = c.i === lead ? 1 : 0, tm = tl || c.i === mA || c.i === mB ? 1 : 0;
         if (again) { /* the light stands as it stood */ } else if (atOnce) { c.ld.x = tl; c.ld.v = 0; c.md.x = tm; c.md.v = 0; } else { spring(c.ld, tl, 12, dt); spring(c.md, tm, 12, dt); if (Math.abs(c.ld.x - tl) < 0.004) { c.ld.x = tl; c.ld.v = 0; } if (Math.abs(c.md.x - tm) < 0.004) { c.md.x = tm; c.md.v = 0; } }
         const l = clamp(c.ld.x, 0, 1), md = clamp(c.md.x, 0, 1);
-        c.m = MF; c.lead = l; c.pl = md;
+        c.m = c.mm7 || MF; c.lead = l; c.pl = md;   // (star7: mm7, how far forward this family stands just now: see standAgain)
         { const nl = Math.pow(clamp((c.ab / ab0 - 1) / (MN / MF - 1), 0, 1), 0.6); c.fall = lerp(1, lerp(0.58, 1, nl), K); c.cool = (1 - nl) * K; }   // (fall: how much light a family keeps where it stands far off; cool: how far its colour goes toward the sky's far blue. Both by how near it is, and by nothing else)
         c.capE = 1;   // (the first words of a family's figure stars stand beneath them at every distance: written when they are large enough to read, points of light before)
         c.mD = Math.max(c.m, lerp(c.m, 1, 0.9)); c.mS = lerp(c.m, c.mD, 0.55);   // (mD: how far a family's dust of words is spread, mS: its field stars: the sky between the families is not left empty)
@@ -1766,6 +1785,7 @@
         /* (builder 4) the title: for the family that leads, and for the family of a touched kanji, the short name gives way to one quiet line: the radical, how it is read, what it means, a piece of the red
          * line itself with what that line is and how many kanji carry it, and the way in to all of them. tw: how far the title has taken the name's place (the family's own passage between planes). */
         const tw = c.lead * (1 - zf), tt = tw > 0.02 ? starTitle(c) : null, st2 = sm ? 11 : 12.5, wn0 = c.name ? wideOf(c.name, sn, 0.5) : 0, wn = lerp(wn0, tt ? tt.w * st2 / 12.5 : wn0, tw), wOff = wn ? (6 + wn) * 0.5 * tA : 0, hw = s * 0.5 + wOff + 5, hh = s * 0.7 + 2;
+        if (tw > 0.3) { const tb7 = S.toolsBox, half7 = wOff + s * 0.5 + 4, xl7 = half7 + 14, xr7 = (tb7 && Math.abs(y - tb7[1]) < tb7[3] + 24 ? tb7[0] - tb7[2] : Wd) - half7 - 14, k7 = smooth(0.3, 0.8, tw); x = lerp(x, clamp(x, xl7, Math.max(xl7, xr7)), k7); if (st.seaY > 60) y = lerp(y, Math.min(y, st.seaY - 18), k7); }   // (star7: the leading family's line is never cut by the frame, never under the seals, never in the clouds: seen cut at the left edge after a pinch, 27 Nov)
         if (c.i === selC && sel >= 0 && st.hold1 > 0) { const yb = st.selY + hullY + 14 < st.seaY - 10 ? st.selY + hullY + 14 : st.selY - hullY - 14; x = lerp(x, st.selX, st.hold1); y = lerp(y, yb, st.hold1); }   // (one of its kanji is touched: the title stands just under that kanji's ring of words, or just over it where the sea of clouds is near)
         const wvHeld = wvOn && st.ank && st.con[st.ank.k] === c.i; if (wvOn && c.tAt === fnow - 1) { x = c.tx; y = c.ty; } c.tx = x; c.ty = y; c.tAt = fnow;   // (star6) a word has been opened from a touched kanji's ring: the title of that kanji's family fades where it stood, in the light it had; it is not carried off or dimmed at a stroke
         if (x < -80 || x > Wd + 80 || y < 30 || y > Hd - S.foot + 10) continue;
@@ -2000,9 +2020,10 @@
      * less, the wall behind them hardly at all: what is near and what is far is seen at once, before a hand has moved. Any touch ends it where it is and the hand has the sky.
      * Once in a visit (not at every return to this screen), never with reduced motion, and never in a driven browser unless it is asked for (?arrive=1): what a check reads there
      * stands still. ?arrive=wait holds it at its beginning until the pointer first moves. */
-    function starArrive(E, lead, az) { const C = lead.C, k = 1.62, E0 = [C[0] + (E[0] - C[0]) * k, C[1] + (E[1] - C[1]) * k, C[2] + (E[2] - C[2]) * k], lf = star.lf.x;
+    function starArrive(E, lead, az) { const C = lead.C, k = 1.19, E0 = [C[0] + (E[0] - C[0]) * k, C[1] + (E[1] - C[1]) * k, C[2] + (E[2] - C[2]) * k], lf = star.lf.x;   // (the eye begins a fifth farther from the wall; the leading family is also drawn a third smaller at first and its two neighbours a fifth, so it still comes 1.6 times nearer while the wall comes 1.19)
       E0[1] = clamp(E0[1], EYE_LO, eyeHi()); for (let q = 0; q < 3; q += 1) { star.E[q].x = E0[q]; star.E[q].v = 0; }
-      star.fly = { t: 0, T: 2.6, E0, E1: [E[0], E[1], E[2]], yaw0: az, dyaw: 0, p0: 0.02, p1: 0.02, lf0: lf, lf1: lf, fz0: 0, fz1: 0, arrive: true }; }
+      star.fly = { t: 0, T: 2.6, E0, E1: [E[0], E[1], E[2]], yaw0: az, dyaw: 0, p0: 0.02, p1: 0.02, lf0: lf, lf1: lf, fz0: 0, fz1: 0, arrive: true };
+      star.fly.lens = (star.stood || []).map((ci) => { const c = star.cons[ci], m1 = c.m7 || c.mm7 || planeM()[0], m0 = m1 / (c === lead ? 1.345 : 1.2); c.mm7 = m0; return { c, m0, m1 }; }); }
     function arriveEnd() { const fl = star.fly; if (!fl || !fl.arrive) return; star.fly = null; for (let q = 0; q < 3; q += 1) { star.Eto[q] = star.E[q].x; star.E[q].v = 0; } }   // (a touch: the eye stays where the arrival has brought it, and the hand takes the sky from there)
     function starHome() {
       for (const c of star.cons) famPlace(c, ZERO3);   // (star7) every family back where the file puts it, before the resting place is worked out anew
@@ -2080,15 +2101,19 @@
       { const st = star; if (st.diveZ > 0 && !(hand.anc && hand.kind === 'zoom') && !(st.dove >= 0 && S.t - (st.doveAt || 0) < 0.5)) { st.diveZ = Math.max(0, st.diveZ - dt * DIVE_Z / 0.42); if (!(st.diveZ > 0)) st.dove = -1; } else if (!(st.diveZ > 0)) st.dove = -1;
         { const kf = 1 - st.fzS, act = st.act7; st.stoodK = kf;
           if (st.fzS > 0.5) st.wasFar7 = true; else if (st.wasFar7 && st.fzS < 0.02 && st.fzTo <= 1e-3) { st.wasFar7 = false; st.panned7 = true; }   // (come down from the farthest view: who stands forward here is decided as after a carry)
-          if (st.panned7 && st.home && st.ok && st.kk > 0.99 && !hand.anc && !st.fly && !pt.down && st.sel < 0 && st.word < 0 && !st.wv && st.con1 < 0 && st.fzTo <= 1e-3 && st.fzS < 0.02 && !(W.web && W.web.isOpen()) && !(wh.po || wh.pp) && Math.abs(vel.a) < 0.003 && performance.now() - wh.t > 260) standAgain();
-          if (act && act.length) { const a = S.reduced ? 1 : hand.anc ? 0 : 1 - Math.exp(-dt / STAND_T); let n = 0;
-            for (let q = 0; q < act.length; q += 1) { const c = st.cons[act[q]]; if (!c) continue; const t = c.off7 || ZERO3, o = c.o7 || (c.o7 = [0, 0, 0]); let far = 0; for (let j = 0; j < 3; j += 1) { o[j] += (t[j] - o[j]) * a; far = Math.max(far, Math.abs(t[j] - o[j])); } if (far < 0.05) { o[0] = t[0]; o[1] = t[1]; o[2] = t[2]; far = 0; }
-              famPlace(c, [o[0] * kf, o[1] * kf, o[2] * kf]); if (far > 0 || c.off7) { act[n] = act[q]; n += 1; } }
-            act.length = n; st.moving7 = act.reduce((p, ci) => { const c = st.cons[ci], t = c && (c.off7 || ZERO3), o = c && c.o7; return p + (c && o && (Math.abs(t[0] - o[0]) + Math.abs(t[1] - o[1]) + Math.abs(t[2] - o[2]) > 0.2) ? 1 : 0); }, 0); } else st.moving7 = 0; } }   // (star7) see starDive, starStand const to = on ? 1 : 0; if (S.reduced) { star.k.x = to; star.k.v = 0; } else { spring(star.k, to, 3.6, dt); if (Math.abs(star.k.x - to) < 0.003) { star.k.x = to; star.k.v = 0; } }
+          const rest7 = st.home && st.ok && st.kk > 0.99 && !hand.anc && !st.fly && !pt.down && st.sel < 0 && st.word < 0 && !st.wv && st.con1 < 0 && st.fzTo <= 1e-3 && st.fzS < 0.02 && !(W.web && W.web.isOpen()) && !(wh.po || wh.pp) && Math.abs(vel.a) < 0.003, quiet7 = performance.now() - wh.t;
+          if (rest7 && st.panned7 && quiet7 > 260) { standAgain(false); st.recheck7 = 1; }
+          else if (rest7 && st.zoomed7 && !st.panned7 && quiet7 > 320) standAgain(true);
+          else if (rest7 && st.recheck7 && !st.panned7 && !(st.moving7 > 0)) { st.recheck7 = 0; standAgain(false); }   // (once more when all have arrived: a family that came over or went back may have changed who is in the middle. Once only: no family is sent to and fro)
+          if (act && act.length) { const a = S.reduced ? 1 : hand.anc || (st.fly && st.fly.arrive) ? 0 : 1 - Math.exp(-dt / STAND_T), m0 = planeM()[0]; let n = 0, mv = 0;
+            for (let q = 0; q < act.length; q += 1) { const c = st.cons[act[q]]; if (!c) continue; const t = c.off7 || ZERO3, o = c.o7 || (c.o7 = [0, 0, 0]), mt = c.m7 || m0; let far = 0; for (let j = 0; j < 3; j += 1) { o[j] += (t[j] - o[j]) * a; far = Math.max(far, Math.abs(t[j] - o[j])); } if (far < 0.05) { o[0] = t[0]; o[1] = t[1]; o[2] = t[2]; far = 0; }
+              let mm = c.mm7 || m0; mm += (mt - mm) * a; let fm = Math.abs(mt - mm); if (fm < 0.004) { mm = mt; fm = 0; } c.mm7 = mm;
+              famPlace(c, [o[0] * kf, o[1] * kf, o[2] * kf]); if (far > 0 || fm > 0) mv += 1; if (far > 0 || fm > 0 || c.off7 || c.m7) { act[n] = act[q]; n += 1; } }
+            act.length = n; st.moving7 = mv; } else st.moving7 = 0; } }   // (star7) see starDive, starStand const to = on ? 1 : 0; if (S.reduced) { star.k.x = to; star.k.v = 0; } else { spring(star.k, to, 3.6, dt); if (Math.abs(star.k.x - to) < 0.003) { star.k.x = to; star.k.v = 0; } }
       const k = clamp(star.k.x, 0, 1); star.kk = k * k * (3 - 2 * k); S.stereo = star.kk; S.starK = lerp(1, 0.34, star.kk);   // (the dust of the sky behind steps back: here the stars are the kanji. In the farthest view the zenith keeps its own stars: see uZen in FS_COMP)
       const lb = Math.log(S.F); if (star.lb && Math.abs(lb - star.lb) > 1e-6) { star.lf.x += lb - star.lb; star.lfTo += lb - star.lb; } star.lb = lb; if (!star.home) { star.lf.x = star.lfTo = lb; }
       if (star.kk > 0) {
-        if (star.fly) { const fl = star.fly; fl.t = Math.min(1, fl.t + (fl.hold ? 0 : dt / fl.T)); const q = fl.t, s = q, m = fl.arrive ? 1 - Math.pow(1 - s, 4) /* (star7: the arrival: fast at first, settling long) */ : s * s * s * (s * (6 * s - 15) + 10); for (let c = 0; c < 3; c += 1) { star.E[c].x = fl.E0[c] + (fl.E1[c] - fl.E0[c]) * m; star.E[c].v = 0; }
+        if (star.fly) { const fl = star.fly; fl.t = Math.min(1, fl.t + (fl.hold ? 0 : dt / fl.T)); const q = fl.t, s = q, m = fl.arrive ? 1 - Math.pow(1 - s, 4) /* (star7: the arrival: fast at first, settling long) */ : s * s * s * (s * (6 * s - 15) + 10); if (fl.lens) for (const z of fl.lens) z.c.mm7 = z.m0 + (z.m1 - z.m0) * m; for (let c = 0; c < 3; c += 1) { star.E[c].x = fl.E0[c] + (fl.E1[c] - fl.E0[c]) * m; star.E[c].v = 0; }
           let dip = 0; if (fl.arc) { const b = Math.pow(Math.sin(Math.PI * q), 1.5), yw = fl.yaw0 + fl.dyaw * m, r = STAR_R - (STAR_R - (fl.r0 + (fl.r1 - fl.r0) * m)) * Math.exp(fl.pull * b), sy = Math.sin(yw), cy = Math.cos(yw); star.E[0].x = r * sy + fl.o0[0] * (1 - m) + fl.o1[0] * m; star.E[2].x = r * cy + fl.o0[1] * (1 - m) + fl.o1[1] * m; star.E[1].x += fl.bow * Math.sin(Math.PI * m); dip = fl.dip * b; }   // (an arc: the eye stays on the line from the hub through what it looks at, draws back toward the far side of the ring in the middle of the flight, and widens its view a little past that, so the sky never passes faster than it can be read; see starFlyTo)
           cam.a = fl.yaw0 + fl.dyaw * m; cam.pitch.x = tgt.pitch = fl.p0 + (fl.p1 - fl.p0) * m; cam.pitch.v = 0; star.lf.x = fl.lf0 + (fl.lf1 - fl.lf0) * m - dip; star.lf.v = 0; star.fz.x = fl.fz0 + (fl.fz1 - fl.fz0) * m; star.fz.v = 0; if (q >= 1) star.fly = null; }   // (the fold into the farthest view and out of it runs on the flight's own curve: one movement, not two)
         else { if (wh.po || wh.pp) { const k = 1 - Math.exp(-dt * 60), a = Math.abs(wh.po) < 2e-6 ? wh.po : wh.po * k, b = Math.abs(wh.pp) < 2e-6 ? wh.pp : wh.pp * k; wh.po -= a; wh.pp -= b; if (a) starOrbit(a); if (b) { const np = clamp(tgt.pitch + b, -0.5, 1.15), d = np - tgt.pitch; tgt.pitch = np; cam.pitch.x += d; } }   // (the hand on a trackpad: its steps reach the eye over about one frame, both ways alike)
@@ -2140,8 +2165,8 @@
      * A star already in the trail is returned to as it was left: the eye's place and the steps that were open. */
     /* (star7) where a star is drawn, as a place in the sky: its family's middle and the star's own place from it at the measure the body is drawn at; and how far off the eye must stand for it to be `size` px tall */
     const P7 = [0, 0, 0], X7_ = [0, 0, 0], sm7 = () => S.small;
-    function starPlace(k) { const st = star, c = st.cons[st.con[k]], m = st.role[k] === 0 ? planeM()[0] : lerp(planeM()[0], Math.max(planeM()[0], lerp(planeM()[0], 1, 0.9)), 0.55), o = k * 3; X7_[0] = c.C[0] + (st.P[o] - c.C[0]) * m; X7_[1] = c.C[1] + (st.P[o + 1] - c.C[1]) * m; X7_[2] = c.C[2] + (st.P[o + 2] - c.C[2]) * m; return X7_; }
-    function starNear(k, size) { const st = star, per = st.role[k] === 0 ? 24 * st.rf[k] / 34 : (5 + 4.2 * st.mag[k]) * FLD7 / 26 * (1 - 0.4 * st.rn[k] * st.rn[k]); return Math.max(34, st.u * S.F * planeM()[0] * per / size); }
+    function starPlace(k) { const st = star, c = st.cons[st.con[k]], mf = c.mm7 || planeM()[0], m = st.role[k] === 0 ? mf : lerp(mf, Math.max(mf, lerp(mf, 1, 0.9)), 0.55), o = k * 3; X7_[0] = c.C[0] + (st.P[o] - c.C[0]) * m; X7_[1] = c.C[1] + (st.P[o + 1] - c.C[1]) * m; X7_[2] = c.C[2] + (st.P[o + 2] - c.C[2]) * m; return X7_; }
+    function starNear(k, size) { const st = star, per = st.role[k] === 0 ? 24 * st.rf[k] / 34 : (5 + 4.2 * st.mag[k]) * FLD7 / 26 * (1 - 0.4 * st.rn[k] * st.rn[k]); return Math.max(34, st.u * S.F * (st.cons[st.con[k]].mm7 || planeM()[0]) * per / size); }
     /* (star7) A KANJI THE FINGERS HAVE BROUGHT NEAR IS FRAMED WHERE IT STANDS. Star Sky 6 framed a kanji when it was touched: the eye flew to it, its readings and meaning stood under it,
      * what it is made of under that (its radical in the red), and its words round it. Coming near with the fingers arrives at the same thing without a flight: past CLOSE_IN px the
      * kanji that is held is framed in place, and its ring is laid out for where it stands. Drawn back under CLOSE_OUT px it is let go, where the eye is. */
@@ -2199,7 +2224,7 @@
     /** Frame a whole constellation. */
     function starFrame(ci) {
       const c = star.cons[ci]; if (!c) return false; if (W.lens !== 'star') setLens('star'); if (!star.home) starHome(); const az = Math.atan2(c.C[0], c.C[2]), mind = Math.min(S.W, S.H - S.foot - 120);
-      const un = 0.36 * mind * star.u / c.r / planeM()[0];   // (star7: the eye stops where the family, at the measure every body is drawn at, fills the frame)
+      const un = 0.36 * mind * star.u / c.r / (c.mm7 || planeM()[0]);   // (star7: the eye stops where the family, at the measure every body is drawn at, fills the frame)
       const Dn = clamp(star.u * S.F / un, 120, 5600), re = Math.hypot(c.C[0], c.C[2]) - Dn;
       starDrop(); star.trail = []; star.places.length = 0; star.rest = null; star.thread = null; star.con1 = ci; starFlyTo([re * Math.sin(az), c.C[1], re * Math.cos(az)], az, 0, Math.log(S.F)); if (W.onStar) W.onStar(); return true;
     }
@@ -2334,7 +2359,7 @@
       const c = handFam(a); if (!c || !c.ok || !handOpen() || !handAt(a, h4)) { handDrop(); return false; }
       hand.anc = a; hand.kind = kind; hand.gx = hand.px = x; hand.gy = hand.py = y; hand.rx = 0; hand.ry = 0; hand.t = S.t; hand.va = 0; hand.vp = 0; hand.sp = 0; hand.free = 0; hand.coast = null; hand.dz = 0; hand.s0 = 0; hand.zt = 0; hand.over = 0; hand.capped = false; hand.oa = 0; hand.op = 0; hand.q = []; hand.zq = []; hand.zh = []; hand.zb = 0; hand.zc = 0; hand.zcDone = false; hand.byCoast = false; star.wish = -1;
       star.glide = null; star.hold = null; star.orb = 0; wh.po = 0; wh.pp = 0; vel.a = vel.yaw = vel.pitch = 0; tgt.pitch = cam.pitch.x; cam.pitch.v = 0;
-      { const act = star.act7; if (act) for (const ci of act) { const c = star.cons[ci]; if (c && c.off7 && c.o7) c.off7 = [c.o7[0], c.o7[1], c.o7[2]]; } }   // (star7) a hand that takes hold takes the sky as it stands: a family on its way forward stays where it has come to (and goes on when the sky is next carried and let go); one on its way back to the wall goes on when the hand has let go
+      { const act = star.act7; if (act) for (const ci of act) { const c = star.cons[ci]; if (!c) continue; if (c.off7 && c.o7) c.off7 = [c.o7[0], c.o7[1], c.o7[2]]; if (c.m7 && c.mm7) c.m7 = c.mm7; } }   // (star7) a hand that takes hold takes the sky as it stands: a family on its way forward stays as large as it has come to be (and goes on when the sky is next carried and let go); one on its way back goes on when the hand has let go
       return true;
     }
     /** A drag among the stars: the hand takes what stood under it and holds it under the pointer. false: nothing can be held here (the farthest view, a flight, a word opened): the caller turns the sky as before. */
@@ -2538,7 +2563,7 @@
     }
     /** Nearer (dz > 0) or farther, about the place (x, y), whatever is open. dz is a logarithm: 0.69 is twice as near. */
     function handZoom(dz, x, y, held) {
-      if (!dz || deaf7()) return; arriveEnd();
+      if (!dz || deaf7()) return; arriveEnd(); star.zoomed7 = true;
       if (W.web && W.web.isOpen()) { if (W.web.fly) W.web.fly(dz * 520); return; }
       if (W.lens === 'star' && star.ok) { starZoom(dz, x, y, held); return; }
       if (tgt.ov > 0.5) { pullBack += dz * 540; if (pullBack > 160) setOver(false); return; }   // above the ring: coming nearer comes down

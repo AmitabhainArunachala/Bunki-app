@@ -63,7 +63,7 @@ const open = async () => {
 const written = () => page.evaluate(() => { const a = window.__SKY__, st = a.W.star, D = a.W.D, o = []; for (let k = 0; k < st.cs.length; k += 1) if (st.ca[k] > 0.9 && st.cs[k] > 0 && st.con[k] >= 0) o.push({ k, ch: D.kanji[k][0], x: st.sx[k] + st.dx[k], y: st.sy[k] + st.dy[k], cs: st.cs[k], ci: st.con[k], fam: st.cons[st.con[k]].key, fig: st.role[k] === 0, ab: st.cons[st.con[k]].ab }); return o; });
 const state = () => page.evaluate(() => { const a = window.__SKY__, st = a.W.star; return { unit: st.unit, far: !!st.far, fz: st.fzTo, sel: st.sel, lead: a.W.starStats.lead, stood: (st.stood || []).map((i) => (i >= 0 ? st.cons[i].key : '')), eye: [st.E[0].x, st.E[1].x, st.E[2].x], a: a.W.cam ? a.W.cam.a : null, dive: st.dive || null }; });
 /* the sky has settled: no family is on its way forward or back, and none is about to be sent (see standAgain) */
-const settle = async () => { await page.waitForFunction(() => { const st = window.__SKY__.W.star; return !st.panned7 && !(st.moving7 > 0); }, null, { timeout: 6000 }).catch(() => {}); };
+const settle = async () => { await page.waitForFunction(() => { const st = window.__SKY__.W.star; return !st.panned7 && !st.zoomed7 && !st.recheck7 && !(st.moving7 > 0); }, null, { timeout: 6000 }).catch(() => {}); };
 const rec = async (watch) => { await settle(); await page.evaluate((w) => { const R = window.__rec; R.rows = []; R.watch = w; R.on = true; }, watch); };
 const stop = async () => page.evaluate(() => { const R = window.__rec; R.on = false; return R.rows; });
 /* one stroke: n steps, one a frame, as wheel events made in the page itself with exactly these numbers. (The browser's own driver is not used for them: on a screen of two device
