@@ -55,6 +55,10 @@ function button(cls, text, onClick) {
 /* New in this build: first what changed on the night of 2026-11-23, then the trials that were listed before it. Every
  * line is something that can be opened and seen; "Go" opens it. */
 const NEW = [
+  { id: 'universe7', ja: '手で動かす宇宙', en: 'The universe under the hand',
+    lineJa: '二本の指で動かし、つまむと指を開いたぶんだけ近づきます。字の中まで入れます。右の印で、平らな図と、5,477字の壁（白黒と色分け）に変わります。',
+    lineEn: 'Two fingers carry it, and a pinch flies in by exactly what your fingers spread, all the way into a kanji. The seals at the right change it to a flat sheet and to a wall of 5,477 kanji, plain and in colour.',
+    go: './?skydir=star7' },
   { id: 'me-goal', ja: 'あなたの目標', en: 'Your own goal',
     lineJa: '「自分」で、目指す試験とその回を選ぶと、その日までの日数を数えます。並ぶのは、始めたデッキと分野だけです。',
     lineEn: 'On Me, choose the test and the sitting you are working toward and the page counts the days. Only the decks and fields you have begun are listed.',
