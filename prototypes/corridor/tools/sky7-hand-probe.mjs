@@ -333,6 +333,13 @@ await wheel(VW / 2, VH * 0.42, 0, 14, 30, ['Control']); await sleep(2600);
     const stood = Math.hypot(last[4] - first[4], last[5] - first[5], last[6] - first[6]);
     out.arrivalTouch = { was: r0.was, at: r0.t, after: r0.now, kind: r0.kind, stood };
     say('the arrival: a touch ends it', r0.was && !r0.now && !r1.fly && stood < 1, `two fingers touch the pad ${fmt(r0.t * 100, 0)} % of the way in: the arrival has ended in that step and the hand has the sky (${r0.kind || 'no hold'}); the eye does not go on by itself (${fmt(stood, 3)} units in the half second after)`); } }
+  /* (c) opened for someone who is not yet looking (?arrive=wait): the sky waits farther back until the pointer first moves */
+  { await page.mouse.move(5, 5); await page.goto(`${base}/?sky=1&skydir=star7&arrive=wait`, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__arr && window.__arr.some((r) => r[1] >= 0), null, { timeout: 30000 }).catch(() => {});
+    await sleep(900); const w0 = await page.evaluate(() => { const fl = window.__SKY__.W.star.fly; return fl ? { t: fl.t, hold: !!fl.hold } : null; });
+    await page.mouse.move(640, 420, { steps: 3 }); await sleep(700); const w1 = await page.evaluate(() => { const fl = window.__SKY__.W.star.fly; return fl ? { t: fl.t, hold: !!fl.hold } : { t: 1, hold: false }; });
+    out.arrivalWait = { before: w0, after: w1 };
+    say('the arrival: it can wait for the eye', !!w0 && w0.hold && w0.t === 0 && !w1.hold && w1.t > 0.1, `opened with ?arrive=wait the sky stands at the beginning of its arrival for as long as nothing moves (0.9 s: ${w0 ? fmt(w0.t * 100, 0) : '?'} % of the way); the pointer moves and it comes (${fmt(w1.t * 100, 0)} % of the way 0.7 s later)`); }
 
 if (errs.length) say('no page error', false, errs.slice(0, 3).join(' | ')); else say('no page error', true, 'none');
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify(out, null, 1));
