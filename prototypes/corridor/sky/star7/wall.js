@@ -118,7 +118,13 @@
         for (let r = Math.max(0, Math.floor(wy(0))); r < Math.min(lay.rows, wy(Hd)); r += 1) for (let c = Math.max(0, Math.floor(wx(0))); c < Math.min(lay.cols, wx(Wd)); c += 1) { const i = m === 'wall' ? r * lay.cols + c : lay.cell[r * lay.cols + c]; if (i < 0 || i >= w.n || seen.has(i)) continue; seen.add(i);
           const b = boxOf(m, i), px = b[2] * v.k; if (px < 110) continue; const d = U.info[w.list[i]], a = clamp((px - 110) / 90, 0, 1); if (!d) continue;
           ctx.globalAlpha = a * 0.86; ctx.fillStyle = P.ink; ctx.font = '500 ' + clamp(px * 0.055, 9, 15) + 'px ' + SERIF; ctx.fillText([d[0], d[1]].filter(Boolean).join(' · '), sx(b[0] + b[2] / 2), sy(b[1] + b[2]) - px * 0.035);
-          if (d[2] && px > 190) { ctx.globalAlpha = a * 0.66; ctx.font = 'italic 500 ' + clamp(px * 0.05, 9, 14) + 'px "Noto Serif", ' + SERIF; ctx.fillText(d[2], sx(b[0] + b[2] / 2), sy(b[1]) + px * 0.075); } } ctx.globalAlpha = 1; } }
+          if (d[2] && px > 190) { ctx.globalAlpha = a * 0.66; ctx.font = 'italic 500 ' + clamp(px * 0.05, 9, 14) + 'px "Noto Serif", ' + SERIF; ctx.fillText(d[2], sx(b[0] + b[2] / 2), sy(b[1]) + px * 0.075); } } ctx.globalAlpha = 1; }
+      if (!atHome(m)) scrims(); }
+    /* the sky's seals at the right and the app's own controls at the top stand over the wall. When the wall has been brought nearer and runs under them, it steps back into the dark there, so no control ever sits on a kanji */
+    const rgbOf = (v) => { const t = String(v || '').trim(); let m = /^#([0-9a-f]{6})$/i.exec(t); if (m) return [parseInt(m[1].slice(0, 2), 16), parseInt(m[1].slice(2, 4), 16), parseInt(m[1].slice(4, 6), 16)]; m = /rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(t); return m ? [+m[1], +m[2], +m[3]] : [8, 23, 55]; };
+    function scrims() { const c = rgbOf(P.deep).join(','), tb = S.toolsBox, x0 = tb ? Math.min(Wd - 240, tb[0] - tb[2] - 150) : Wd - 330, g1 = ctx.createLinearGradient(x0, 0, x0 + 140, 0); g1.addColorStop(0, 'rgba(' + c + ',0)'); g1.addColorStop(0.7, 'rgba(' + c + ',0.82)'); g1.addColorStop(1, 'rgba(' + c + ',0.97)'); ctx.fillStyle = g1; ctx.fillRect(x0, 0, Wd - x0, Hd);
+      const g2 = ctx.createLinearGradient(0, 0, 0, 92); g2.addColorStop(0, 'rgba(' + c + ',0.94)'); g2.addColorStop(0.6, 'rgba(' + c + ',0.7)'); g2.addColorStop(1, 'rgba(' + c + ',0)'); ctx.fillStyle = g2; ctx.fillRect(0, 0, Wd, 92);
+      const y1 = Hd - foot - 74, g3 = ctx.createLinearGradient(0, y1, 0, Hd - foot); g3.addColorStop(0, 'rgba(' + c + ',0)'); g3.addColorStop(1, 'rgba(' + c + ',0.9)'); ctx.fillStyle = g3; ctx.fillRect(0, y1, Wd, 74); }
     function frame(now) { raf = 0; if (!mode || !U) return; if (size()) { home.key = ''; dirty = true; } if (sharpDue && resting(now)) { sharpDue = false; dirty = true; }
       if (dirty) { dirty = false; draw(now); } if (sharpDue || dirty) raf = requestAnimationFrame(frame); }
     const wake = () => { dirty = true; if (!raf && mode) raf = requestAnimationFrame(frame); };
