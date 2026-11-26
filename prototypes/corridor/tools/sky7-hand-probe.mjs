@@ -17,6 +17,10 @@
  *   what stands nearer grows more and what stands farther grows less (a real space);
  *   two fingers carry what is under the pointer as far as they go;
  *   Option and two fingers swing the view about what is held, which keeps its place;
+ *   wherever the sky has been carried and has come to rest, the family now in the middle of the view stands forward
+ *   with the two beside it, and those left behind go back to the wall (Star Sky 6 did this with its lens; the unified
+ *   sky did it only at the resting place, and two thirds of the view stood empty after a carry of 1,200 px: found
+ *   in pictures on 27 November, no measure had looked there). Nothing changes its plane while a hand holds the sky;
  *   when the hand stops, nothing follows it: no size changes and nothing jumps. The sky's own slow drift goes on, as it
  *   always did (John, 27 November: the universe is to be deeply alive; a rule of mine had stilled it to 2.5 px);
  *   no kanji is ever drawn larger than the cap (a kanji is entered, not blown up).
@@ -58,7 +62,9 @@ const open = async () => {
 /* every kanji that is written just now, as it is drawn */
 const written = () => page.evaluate(() => { const a = window.__SKY__, st = a.W.star, D = a.W.D, o = []; for (let k = 0; k < st.cs.length; k += 1) if (st.ca[k] > 0.9 && st.cs[k] > 0 && st.con[k] >= 0) o.push({ k, ch: D.kanji[k][0], x: st.sx[k] + st.dx[k], y: st.sy[k] + st.dy[k], cs: st.cs[k], ci: st.con[k], fam: st.cons[st.con[k]].key, fig: st.role[k] === 0, ab: st.cons[st.con[k]].ab }); return o; });
 const state = () => page.evaluate(() => { const a = window.__SKY__, st = a.W.star; return { unit: st.unit, far: !!st.far, fz: st.fzTo, sel: st.sel, lead: a.W.starStats.lead, stood: (st.stood || []).map((i) => (i >= 0 ? st.cons[i].key : '')), eye: [st.E[0].x, st.E[1].x, st.E[2].x], a: a.W.cam ? a.W.cam.a : null, dive: st.dive || null }; });
-const rec = async (watch) => { await page.evaluate((w) => { const R = window.__rec; R.rows = []; R.watch = w; R.on = true; }, watch); };
+/* the sky has settled: no family is on its way forward or back, and none is about to be sent (see standAgain) */
+const settle = async () => { await page.waitForFunction(() => { const st = window.__SKY__.W.star; return !st.panned7 && !(st.moving7 > 0); }, null, { timeout: 6000 }).catch(() => {}); };
+const rec = async (watch) => { await settle(); await page.evaluate((w) => { const R = window.__rec; R.rows = []; R.watch = w; R.on = true; }, watch); };
 const stop = async () => page.evaluate(() => { const R = window.__rec; R.on = false; return R.rows; });
 /* one stroke: n steps, one a frame, as wheel events made in the page itself with exactly these numbers. (The browser's own driver is not used for them: on a screen of two device
  * pixels to one it delivers half of every step it is asked for. Measured on 26 November: ten steps of -6.93 arrived as ten of -3.47, and every measure read half a gesture.) What
@@ -181,18 +187,42 @@ await rec([piv.k].concat(back ? [back.k] : []));
 await sleep(100);
 const w4 = await wheel(piv.x, piv.y, 10, 0, 20, ['Alt']);
 await sleep(1500);
-{ const rows = await stop(), h = cols(rows, 0), a = h[0], b = h[h.length - 1], stray = strayOf(h, w4, 50), e1 = await state();
+{ const rows = await stop(), h = cols(rows, 0), a = h[0], b = h.filter((r) => r.t <= w4.t1 + 40).pop() || h[h.length - 1], stray = strayOf(h, w4, 50), e1 = await state();   // (b: as the swing ends. Once the sky has come to rest, who stands forward is decided anew: section 4b)
   const turned = e0.a != null && e1.a != null ? Math.abs(e1.a - e0.a) * 180 / Math.PI : NaN, eyeWent = Math.hypot(e1.eye[0] - e0.eye[0], e1.eye[1] - e0.eye[1], e1.eye[2] - e0.eye[2]);
   out.swing = { ch: piv.ch, stray, turned, eyeWent, size: b.cs / a.cs };
-  say('the swing: what is held keeps its place', stray < 0.8 && Math.abs(b.cs / a.cs - 1) < 0.04 && eyeWent > 40, `${piv.ch} strays ${fmt(stray)} px at most while the view turns ${fmt(turned, 1)}° about it (the eye travels ${fmt(eyeWent, 0)} of the sky's own units); its size ×${fmt(b.cs / a.cs, 3)}`);
+  say('the swing: what is held keeps its place', stray < 0.8 && Math.abs(b.cs / a.cs - 1) < 0.04 && eyeWent > 40, `${piv.ch} strays ${fmt(stray)} px at most while the view turns ${fmt(turned, 1)}° about it (the eye travels ${fmt(eyeWent, 0)} of the sky's own units); its size ×${fmt(b.cs / a.cs, 3)} as the swing ends`);
   if (back) { const f = cols(rows, 1), f0 = f[0], f1 = f[f.length - 1]; out.swing.back = { ch: back.ch, went: Math.hypot(f1.x - f0.x, f1.y - f0.y) };
     say('the swing: the sky behind it passes', Math.hypot(f1.x - f0.x, f1.y - f0.y) > 25, `${back.ch} (${back.fam}), behind it, went ${fmt(Math.hypot(f1.x - f0.x, f1.y - f0.y), 0)} px across the view`); } }
 await shot('03-swung');
 await wheel(piv.x, piv.y, -10, 0, 20, ['Alt']); await sleep(600);
 
+/* ---------------------------------------------------------------- 4b. carried far and come to rest: what is there stands forward; nothing changes its plane under the hand */
+{ await settle();
+  const standing = () => page.evaluate(() => { const a = window.__SKY__, st = a.W.star, S = a.S, D = a.W.D, c = st.stood && st.stood.length ? st.cons[st.stood[0]] : null; let n = 0, mid = 0; for (let k = 0; k < st.cs.length; k += 1) if (st.ca[k] > 0.9 && st.cs[k] >= 12 && st.con[k] >= 0) { const x = st.sx[k] + st.dx[k], y = st.sy[k] + st.dy[k]; if (x > 40 && x < S.W - 160 && y > 60 && y < S.H - S.foot - 40) { n += 1; if (x > S.W * 0.3 && x < S.W * 0.75) mid += 1; } }
+    return { stood: (st.stood || []).map((i) => st.cons[i].key), lead: c ? c.key : '', ab: c ? c.ab : 0, unit: st.unit, x: c ? c.qx : 0, y: c ? c.qy : 0, W: S.W, written: n, mid, sum: (st.act7 || []).reduce((p, ci) => { const o = st.cons[ci].o7; return p + (o ? Math.abs(o[0]) + Math.abs(o[1]) + Math.abs(o[2]) : 0); }, 0) }; });
+  const s0 = await standing(), yaw = () => page.evaluate(() => window.__SKY__.W.cam.a), yaw0 = await yaw();
+  /* three strokes of two fingers, 400 px each, with the pad's own rests between them */
+  await page.mouse.move(700, 430); await sleep(200);
+  await page.evaluate(() => { window.__sum = []; window.__sumOn = true; const loop = () => { if (!window.__sumOn) return; const a = window.__SKY__, st = a.W.star; window.__sum.push([performance.now(), a.W.hand.kind || '', (st.act7 || []).reduce((p, ci) => { const o = st.cons[ci].o7; return p + (o ? Math.abs(o[0]) + Math.abs(o[1]) + Math.abs(o[2]) : 0); }, 0)]); requestAnimationFrame(loop); }; requestAnimationFrame(loop); });
+  for (let q = 0; q < 3; q += 1) { await wheel(700, 430, 20, 0, 20); await sleep(120); }
+  const sums = await page.evaluate(() => { window.__sumOn = false; return window.__sum; });
+  let held = 0, moved = 0; for (let i = 1; i < sums.length; i += 1) if (sums[i][1] && sums[i - 1][1]) { held += 1; moved = Math.max(moved, Math.abs(sums[i][2] - sums[i - 1][2])); }
+  await sleep(500); await settle(); await sleep(200);
+  const s1 = await standing(); await shot('03b-carried');
+  out.carried = { before: s0, after: s1, heldFrames: held, movedUnderHand: moved };
+  say('carried: nothing changes its plane under the hand', held > 20 && moved < 1e-6, `in ${held} frames with two fingers on the pad, over 1,200 px, no family came forward or went back (the largest change of any family's place from one frame to the next: ${fmt(moved, 6)} units)`);
+  say('carried and come to rest: what is there stands forward', s1.lead !== '' && s1.lead !== s0.lead && Math.abs(s1.ab / (s1.unit * 2) - 1) < 0.1 && Math.abs(s1.x - s1.W * 0.5) < s1.W * 0.36 && s1.written >= 8 && s1.mid >= 3, `after 1,200 px the family ${s1.lead} leads (before: ${s0.lead}), as near as the leading family stands at the resting place (${fmt(s1.ab, 1)} px to its unit for ${fmt(s1.unit * 2, 1)}), ${fmt(Math.abs(s1.x - s1.W / 2), 0)} px from the middle; beside it ${s1.stood.slice(1).join(' and ') || 'none'}; ${s1.written} kanji are written on the stage, ${s1.mid} of them in its middle part`);
+  /* and back again: the sky is carried until the eye faces the way it faced (in a deep sky the same px back are not the same way back: what is near travels faster under the fingers than what is far), and the family that led there leads again */
+  { const turn = (a) => { let d = a - yaw0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }; let left = turn(await yaw()), sign = -1, n = 0;
+    while (Math.abs(left) > 0.012 && n < 24) { const px = Math.max(12, Math.min(400, Math.abs(left) * 900)); await wheel(700, 430, sign * px / 12, 0, 12); await sleep(140); const now = turn(await yaw()); if (Math.abs(now) > Math.abs(left) + 1e-4) sign = -sign; left = now; n += 1; }
+    await sleep(500); await settle(); await sleep(200);
+    const s2 = await standing(); out.carried.back = Object.assign({ strokes: n, yawOff: left }, s2);
+    say('carried back: the family that led there leads again', Math.abs(left) <= 0.012 && s2.lead === s0.lead && Math.abs(s2.ab / (s2.unit * 2) - 1) < 0.1, `carried back in ${n} strokes until the eye faces as it did (${fmt(Math.abs(left), 4)} rad off), ${s2.lead} leads again at ${fmt(s2.ab, 1)} px to its unit (${fmt(s2.unit * 2, 1)}); beside it ${s2.stood.slice(1).join(' and ') || 'none'} (before the journey: ${s0.stood.slice(1).join(' and ')})`); } }
+
 /* ---------------------------------------------------------------- 5. a pinch on a kanji of the wall, off the middle of the view */
 all = await written();
-const wallK = all.filter((o) => !st0.stood.includes(o.fam) && o.x > 80 && o.x < VW - 220 && o.y > 90 && o.y < VH - 280).sort((a, b) => b.cs - a.cs)[0];
+const stoodNow = (await state()).stood;
+const wallK = all.filter((o) => !stoodNow.includes(o.fam) && o.x > 80 && o.x < VW - 220 && o.y > 90 && o.y < VH - 280).sort((a, b) => b.cs - a.cs)[0];
 if (wallK) { await page.mouse.move(wallK.x, wallK.y); await sleep(250); await rec([wallK.k]); await sleep(100);
   const w5 = await wheel(wallK.x, wallK.y, 0, STEP, 10, ['Control']), tE = w5.t1; await sleep(1800);
   const h = cols(await stop(), 0), a = h[0], e = h.filter((r) => r.t <= tE + 40).pop(), b = h[h.length - 1], stray = strayOf(h, w5, 50), rest5 = restOf(h, tE), restMove = rest5.drift;
