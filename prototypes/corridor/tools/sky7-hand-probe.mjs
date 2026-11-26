@@ -9,7 +9,11 @@
  *
  * The law (John, 26 November: "spread my fingers and squeeze into that one kanji"; the steering note of that night:
  * "2.000x pinch, 0 drift, Option+two-finger orbit, 60fps"):
- *   a pinch makes what is held larger by exactly as much as the fingers spread, and it stays under them;
+ *   a pinch makes what is held larger by exactly as much as the fingers spread, and it stays under them, for as long
+ *   as the fingers are on the pad; fingers that brake to a stop end it there, and nothing follows;
+ *   fingers that let go while still moving leave the eye its momentum: it glides on the same way about the same held
+ *   place and settles within a second (27 November: a dead stop after a fast spread is stiff, and he asked for a sky
+ *   that is fluid and alive); any new touch ends the glide, and it never opens a kanji by itself;
  *   what stands nearer grows more and what stands farther grows less (a real space);
  *   two fingers carry what is under the pointer as far as they go;
  *   Option and two fingers swing the view about what is held, which keeps its place;
@@ -59,11 +63,15 @@ const stop = async () => page.evaluate(() => { const R = window.__rec; R.on = fa
 /* one stroke: n steps, one a frame, as wheel events made in the page itself with exactly these numbers. (The browser's own driver is not used for them: on a screen of two device
  * pixels to one it delivers half of every step it is asked for. Measured on 26 November: ten steps of -6.93 arrived as ten of -3.47, and every measure read half a gesture.) What
  * arrived is counted and returned, so a stroke can be checked against what was sent. */
-const wheel = async (x, y, dx, dy, n, keys = []) => { await page.mouse.move(x, y); await sleep(40);
-  return page.evaluate(({ x, y, dx, dy, n, ctrl, alt }) => new Promise((done) => { const a = window.__SKY__, cv = a.wrap.querySelector('canvas'), r = a.wrap.getBoundingClientRect(); let i = 0, got = 0, t0 = 0; const seen = (e) => { got += ctrl ? e.deltaY : Math.hypot(e.deltaX, e.deltaY); };
+/* A pinch is sent as a hand makes it: fast at first, braking to a stop (shape 'eased': the steps fall off as a square, their sum is exactly what was asked). 'even' steps that end at
+ * full speed are fingers that let go while still moving: the glide's own measures use them. A step of null is a frame in which the pad sent nothing. */
+const stroke = async (x, y, list, keys = []) => { await page.mouse.move(x, y); await sleep(40);
+  return page.evaluate(({ x, y, list, ctrl, alt }) => new Promise((done) => { const a = window.__SKY__, cv = a.wrap.querySelector('canvas'), r = a.wrap.getBoundingClientRect(), n = list.length; let i = 0, got = 0, t0 = 0, tl = 0; const seen = (e) => { got += ctrl ? e.deltaY : Math.hypot(e.deltaX, e.deltaY); };
     a.wrap.addEventListener('wheel', seen, true);
-    const step = () => { if (i >= n) { a.wrap.removeEventListener('wheel', seen, true); done({ got, t0, t1: performance.now() }); return; } if (!i) t0 = performance.now(); cv.dispatchEvent(new WheelEvent('wheel', { deltaX: dx, deltaY: dy, deltaMode: 0, ctrlKey: ctrl, altKey: alt, clientX: r.left + x, clientY: r.top + y, bubbles: true, cancelable: true })); i += 1; requestAnimationFrame(step); };
-    requestAnimationFrame(step); }), { x, y, dx, dy, n, ctrl: keys.includes('Control'), alt: keys.includes('Alt') }); };
+    const step = () => { if (i >= n) { a.wrap.removeEventListener('wheel', seen, true); done({ got, t0, t1: performance.now(), tl }); return; } if (!i) t0 = performance.now(); const d = list[i]; if (d) { tl = performance.now(); cv.dispatchEvent(new WheelEvent('wheel', { deltaX: d[0], deltaY: d[1], deltaMode: 0, ctrlKey: ctrl, altKey: alt, clientX: r.left + x, clientY: r.top + y, bubbles: true, cancelable: true })); } i += 1; requestAnimationFrame(step); };
+    requestAnimationFrame(step); }), { x, y, list, ctrl: keys.includes('Control'), alt: keys.includes('Alt') }); };
+const steps = (dx, dy, n, shape) => { const w = []; for (let i = 0; i < n; i += 1) w.push(shape === 'eased' ? Math.pow(1 - (i + 0.5) / n, 2) : 1); const sw = w.reduce((p, q) => p + q, 0); return w.map((v) => [dx * v * n / sw, dy * v * n / sw]); };
+const wheel = (x, y, dx, dy, n, keys = [], shape) => stroke(x, y, steps(dx, dy, n, shape || (keys.includes('Control') ? 'eased' : 'even')), keys);
 const cols = (rows, i) => rows.map((r) => ({ t: r[0], x: r[1 + i * 4], y: r[2 + i * 4], cs: r[3 + i * 4], ca: r[4 + i * 4] }));
 /* after the hand has stopped: how far a thing drifts in all, the largest step it makes from one frame to the next (the drift is slow: a jump would show here), and how much its size changes */
 const restOf = (h, tEnd) => { const a = h.filter((r) => r.t > tEnd + 60); if (a.length < 3) return { drift: 0, jump: 0, size: 0, n: a.length }; let jump = 0; for (let i = 1; i < a.length; i += 1) jump = Math.max(jump, Math.hypot(a[i].x - a[i - 1].x, a[i].y - a[i - 1].y)); return { drift: Math.max(...a.map((r) => Math.hypot(r.x - a[0].x, r.y - a[0].y))), jump, size: Math.max(...a.map((r) => Math.abs(r.cs / a[0].cs - 1))), n: a.length }; };
@@ -117,6 +125,36 @@ await sleep(900);
 { const h = cols(await stop(), 0), a = h[0], b = h[h.length - 1], stray = strayOf(h, w2, 50);
   out.pinchBack = { ratio: b.cs / a.cs, stray };
   say('pinch ×½: the way back', Math.abs(b.cs / a.cs - 0.5) < 0.002 && stray < 0.6, `${held.ch} ${fmt(a.cs, 1)} px → ${fmt(b.cs, 1)} px (×${fmt(b.cs / a.cs, 3)}), ${fmt(stray)} px from where the fingers took it at most`); }
+
+/* ---------------------------------------------------------------- 2b. fingers that let go while still moving: the eye keeps its momentum */
+{ const logOf = (h) => h.map((r) => ({ t: r.t, L: Math.log(r.cs / h[0].cs), x: r.x, y: r.y }));
+  /* (a) a frame in which the pad sent nothing is filled, and the sum is still exactly the fingers' */
+  await page.mouse.move(held.x, held.y); await sleep(250); await rec([held.k]); await sleep(100);
+  const listA = steps(0, -5, 6, 'even').concat([null], steps(0, -5, 6, 'even'), steps(0, -10 / 6, 6, 'eased')), sumA = 0.7;
+  const wA = await stroke(held.x, held.y, listA, ['Control']); await sleep(1200);
+  { const h = cols(await stop(), 0), L = logOf(h), end = L[L.length - 1].L, inStroke = L.filter((r) => r.t > wA.t0 + 20 && r.t < wA.t0 + (wA.tl - wA.t0) * 0.6), g = []; for (let i = 1; i < inStroke.length; i += 1) g.push(inStroke[i].L - inStroke[i - 1].L);
+    const med = g.slice().sort((p, q) => p - q)[g.length >> 1] || 0, least = Math.min(...g), stray = strayOf(h, wA, 50);
+    out.glideFill = { sent: wA.got, end, least, med, stray };
+    say('a missed frame: filled and paid back', Math.abs(wA.got + sumA * 100) < 1e-6 && Math.abs(end - sumA) < 0.004 && least > 0.02 * med && stray < 0.6, `the pad sent nothing for one frame in a fast spread of ×${fmt(Math.exp(sumA), 3)}: ${held.ch} ends at ×${fmt(Math.exp(end), 3)} when the fingers have braked to a stop (what ran ahead was paid back: the sum is the fingers'); in that frame it does not stand still (${fmt(least / med * 100, 0)} % of its usual step: the rest of the step before, or the glide); ${fmt(stray)} px from the fingers at most`);
+    await wheel(held.x, held.y, 0, end * 100 / 10, 10, ['Control']); await sleep(700); }
+  /* (b) let go at speed: it glides on the same way, about the same place, and settles */
+  await page.mouse.move(held.x, held.y); await sleep(250); await rec([held.k]); await sleep(100);
+  const zB = Math.log(1.3), wB = await stroke(held.x, held.y, steps(0, -zB * 100 / 5, 5, 'even'), ['Control']); await sleep(2200);
+  { const h = cols(await stop(), 0), L = logOf(h), end = L[L.length - 1].L, after = L.filter((r) => r.t > wB.tl + 8), stray = strayOf(h, wB, 700);   // (while it glides the eye still holds it; afterwards the sky's own drift carries it, as it carries everything)
+    let back = 0, peak = 0; for (let i = 1; i < after.length; i += 1) { back = Math.min(back, after[i].L - after[i - 1].L); peak = Math.max(peak, after[i].L - after[i - 1].L); }
+    const settled = after.filter((r) => r.t > wB.tl + 1500), still = settled.length > 2 ? Math.abs(settled[settled.length - 1].L - settled[0].L) : 1;
+    /* how the glide dies away: the time in which the way still to go falls to 1/e, read between 60 ms and 360 ms after the last step */
+    const at = (ms) => after.filter((r) => r.t <= wB.tl + ms).pop() || after[0], r1 = end - at(60).L, r2 = end - at(360).L, tau = r1 > 1e-4 && r2 > 1e-5 ? 0.3 / Math.log(r1 / r2) : 0;
+    out.glide = { fingers: zB, end, glide: end - zB, stray, back, peak, still, tau };
+    say('let go at speed: the eye glides on', end - zB > 0.08 && end - zB < 1.2 && back > -1e-4 && peak <= zB / 5 * 1.05 && still < 0.002 && stray < 0.6 && Math.abs(tau - 0.28) < 0.07, `fingers spread ×${fmt(Math.exp(zB), 3)} in five even steps and let go: ${held.ch} goes on to ×${fmt(Math.exp(end), 3)} (the glide adds ×${fmt(Math.exp(end - zB), 3)}), never faster than the fingers were and never back, dying away in ${fmt(tau, 2)} s; while it glides it stays within ${fmt(stray)} px of where the fingers held it, and its size stands still after 1.5 s (${fmt(still * 100, 3)} %)`);
+    await wheel(held.x, held.y, 0, end * 100 / 10, 10, ['Control']); await sleep(700); }
+  /* (c) any touch ends the glide */
+  await page.mouse.move(held.x, held.y); await sleep(250); await rec([held.k]); await sleep(100);
+  const wC = await stroke(held.x, held.y, steps(0, -zB * 100 / 5, 5, 'even').concat([null, null, null, null, null, null, [0, 0.2]]), ['Control']); await sleep(900);
+  { const h = cols(await stop(), 0), L = logOf(h), end = L[L.length - 1].L, afterTouch = L.filter((r) => r.t > wC.tl + 40), moved = afterTouch.length > 2 ? Math.max(...afterTouch.map((r) => Math.abs(r.L - afterTouch[0].L))) : 1, atTouch = (L.filter((r) => r.t <= wC.tl).pop() || L[0]).L;
+    out.glideTouch = { atTouch, end, moved };
+    say('the glide: a touch ends it', atTouch > zB + 0.03 && moved < 0.003, `gliding at ×${fmt(Math.exp(atTouch), 3)} (the fingers had spread ×1.300), the pad is touched with the smallest step the other way: ${held.ch} stands at ×${fmt(Math.exp(end), 3)} from then on (${fmt(moved * 100, 3)} % of change in the 0.9 s after)`);
+    await wheel(held.x, held.y, 0, end * 100 / 10, 10, ['Control']); await sleep(700); } }
 
 /* ---------------------------------------------------------------- 3. two fingers: what is under the pointer goes as far as they go */
 all = await written();
@@ -193,8 +231,14 @@ if (hero) {
   const strayA = strayOf(cols(await stop(), 0), wa, 50), s1 = await stage(); out.close = { ch: hero.ch, from: s0.cs, cs: s1.cs, framed: s1.sel === hero.k, ring: s1.ring, line: s1.line, parts: s1.parts, stray: strayA };
   say('near: the kanji is framed where it stands', s1.sel === hero.k && s1.ring >= 1 && Math.abs(s1.cs - 180) < 1.5 && strayA < 0.6, `${hero.ch} at ${fmt(s1.cs, 1)} px is framed without a flight (${fmt(strayA)} px at most from where the fingers took it, in every frame of the stroke): ${s1.line ? s1.line.filter(Boolean).join(' · ') : 'no line'}${s1.parts ? '; made of ' + s1.parts.join(' ＋ ') : ''}; ${s1.ring} of its words round it`);
   await shot('06-framed');
+  /* (a2) let go at speed toward the end of the way in: the glide ends there and opens nothing */
+  await rec([hero.k]); await sleep(80);
+  const wG = await stroke(hero.x, hero.y, steps(0, -7, 6, 'even'), ['Control']); await sleep(1300);
+  { const h = cols(await stop(), 0), big = Math.max(...h.map((r) => r.cs)), sG = await stage(), atLift = (h.filter((r) => r.t <= wG.tl + 20).pop() || h[0]).cs;
+    out.glideCap = { atLift, largest: big, cs: sG.cs, dive: sG.dive, sheet: sG.sheet, dives: sG.dives.length };
+    say('the glide ends at the kanji and opens nothing', atLift < 300 && Math.abs(sG.cs - 320) < 1 && big <= 321 && sG.dive < 0.001 && !sG.sheet && sG.dives.length === 0, `${hero.ch} was ${fmt(atLift, 1)} px when the fingers let go; the glide carried it to ${fmt(sG.cs, 1)} px and no further (largest ${fmt(big, 1)} px); the way into it is ${fmt(sG.dive / 0.3 * 100, 0)} % open, no page, the window was told nothing`); }
   /* (b) on to the cap, and a little into the dive */
-  await wheel(hero.x, hero.y, 0, -Math.log(320 / s1.cs) * 100 / 12, 12, ['Control']); await sleep(200);
+  { const sB = await stage(); await wheel(hero.x, hero.y, 0, -Math.log(320 / sB.cs) * 100 / 12, 12, ['Control']); await sleep(200); }
   await wheel(hero.x, hero.y, 0, -3, 6, ['Control']);
   await page.evaluate(({ x, y }) => { const a = window.__SKY__, cv = a.wrap.querySelector('canvas'), r = a.wrap.getBoundingClientRect(); let i = 0; window.__keep = true; const step = () => { if (!window.__keep) return; cv.dispatchEvent(new WheelEvent('wheel', { deltaX: 0, deltaY: i % 2 ? 0.001 : -0.001, deltaMode: 0, ctrlKey: true, clientX: r.left + x, clientY: r.top + y, bubbles: true, cancelable: true })); i += 1; requestAnimationFrame(step); }; requestAnimationFrame(step); }, { x: hero.x, y: hero.y });   // the fingers rest on the glass, spread as they are
   await sleep(150); const s2 = await stage(); await shot('07-threshold');
@@ -270,6 +314,25 @@ await wheel(VW / 2, VH * 0.42, 0, 14, 30, ['Control']); await sleep(2600);
   const eyeD = Math.hypot(after.eye[0] - before.eye[0], after.eye[1] - before.eye[1], after.eye[2] - before.eye[2]);
   say('back to the sky by its own seal', wm === '' && eyeD < 1e-6, `the wall is down and the eye stands ${fmt(eyeD, 6)} of the sky's units from where it was`);
   await shot('13-sky-again'); }
+
+/* ---------------------------------------------------------------- 10. the arrival: the sky comes to meet the one who opens it, once, and any touch ends it */
+{ const watchArrival = () => page.addInitScript(() => { window.__arr = []; const loop = () => { const a = window.__SKY__, st = a && a.W && a.W.star; if (st && st.ok && st.home) { const fl = st.fly, lead = st.homeCi >= 0 ? st.cons[st.homeCi] : null; window.__arr.push([performance.now(), fl && fl.arrive ? fl.t : -1, lead && lead.ok ? lead.uc * lead.m : 0, st.unit, st.E[0].x, st.E[1].x, st.E[2].x]); } requestAnimationFrame(loop); }; requestAnimationFrame(loop); });
+  await watchArrival();
+  await page.goto(`${base}/?sky=1&skydir=star7&arrive=1`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__arr && window.__arr.length > 3 && window.__arr[window.__arr.length - 1][1] < 0 && window.__arr.some((r) => r[1] >= 0), null, { timeout: 30000 }).catch(() => {});
+  await sleep(300);
+  { const rows = await page.evaluate(() => window.__arr), fly = rows.filter((r) => r[1] >= 0 && r[2] > 0), end = rows[rows.length - 1], lead0 = fly.length ? fly[0][2] : 0, wall0 = fly.length ? fly[0][3] : 0; let back = 0; for (let i = 1; i < fly.length; i += 1) back = Math.min(back, fly[i][2] - fly[i - 1][2]);
+    const home = Math.hypot(end[4] - st0.eye[0], end[5] - st0.eye[1], end[6] - st0.eye[2]);
+    out.arrival = { frames: fly.length, lead: lead0 ? end[2] / lead0 : 0, wall: wall0 ? end[3] / wall0 : 0, back, home };
+    say('the arrival: through the depth, to the same place', fly.length > 20 && end[2] / lead0 > 1.45 && end[2] / lead0 < 1.7 && end[3] / wall0 > 1.1 && end[3] / wall0 < 1.3 && back > -1e-6 && home < 1e-6, `the family the eye opens on comes ×${fmt(end[2] / lead0, 2)} nearer while the wall behind it comes ×${fmt(end[3] / wall0, 2)} (${fly.length} frames, never back); the eye ends ${fmt(home, 6)} of the sky's units from the resting place it has without an arrival`); }
+  await page.goto(`${base}/?sky=1&skydir=star7&arrive=1`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__arr && window.__arr.some((r) => r[1] > 0.12), null, { timeout: 30000 }).catch(() => {});
+  { const r0 = await page.evaluate(() => { const a = window.__SKY__, st = a.W.star, cv = a.wrap.querySelector('canvas'), r = a.wrap.getBoundingClientRect(), was = !!(st.fly && st.fly.arrive), t = st.fly ? st.fly.t : -1;
+      cv.dispatchEvent(new WheelEvent('wheel', { deltaX: 3, deltaY: 1, deltaMode: 0, clientX: r.left + 700, clientY: r.top + 400, bubbles: true, cancelable: true })); return { was, t, now: !!st.fly, kind: a.W.hand.kind || '' }; });
+    await sleep(700); const r1 = await page.evaluate(() => { const st = window.__SKY__.W.star; return { fly: !!st.fly, rows: window.__arr.slice(-30) }; }), last = r1.rows[r1.rows.length - 1], first = r1.rows[0];
+    const stood = Math.hypot(last[4] - first[4], last[5] - first[5], last[6] - first[6]);
+    out.arrivalTouch = { was: r0.was, at: r0.t, after: r0.now, kind: r0.kind, stood };
+    say('the arrival: a touch ends it', r0.was && !r0.now && !r1.fly && stood < 1, `two fingers touch the pad ${fmt(r0.t * 100, 0)} % of the way in: the arrival has ended in that step and the hand has the sky (${r0.kind || 'no hold'}); the eye does not go on by itself (${fmt(stood, 3)} units in the half second after)`); } }
 
 if (errs.length) say('no page error', false, errs.slice(0, 3).join(' | ')); else say('no page error', true, 'none');
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify(out, null, 1));

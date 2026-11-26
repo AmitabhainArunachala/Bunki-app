@@ -1945,6 +1945,15 @@
     }
     /** The eye's resting place in the stars' order: inside the ring, level with the middle of the band, at the distance
      * where one unit of the band is 26 px, facing the part of the band that holds most of the learner's own words. */
+    /* (star7) THE ARRIVAL. The first time the sky is opened in a visit, the eye does not simply stand at its resting place: it begins farther back on the line to the family it opens
+     * on and comes in over two and a half seconds, fast at first and settling long. The family that stands forward comes to meet it (1.62 times larger at the end), the two beside it
+     * less, the wall behind them hardly at all: what is near and what is far is seen at once, before a hand has moved. Any touch ends it where it is and the hand has the sky.
+     * Once in a visit (not at every return to this screen), never with reduced motion, and never in a driven browser unless it is asked for (?arrive=1): what a check reads there
+     * stands still. */
+    function starArrive(E, lead, az) { const C = lead.C, k = 1.62, E0 = [C[0] + (E[0] - C[0]) * k, C[1] + (E[1] - C[1]) * k, C[2] + (E[2] - C[2]) * k], lf = star.lf.x;
+      E0[1] = clamp(E0[1], EYE_LO, eyeHi()); for (let q = 0; q < 3; q += 1) { star.E[q].x = E0[q]; star.E[q].v = 0; }
+      star.fly = { t: 0, T: 2.6, E0, E1: [E[0], E[1], E[2]], yaw0: az, dyaw: 0, p0: 0.02, p1: 0.02, lf0: lf, lf1: lf, fz0: 0, fz1: 0, arrive: true }; }
+    function arriveEnd() { const fl = star.fly; if (!fl || !fl.arrive) return; star.fly = null; for (let q = 0; q < 3; q += 1) { star.Eto[q] = star.E[q].x; star.E[q].v = 0; } }   // (a touch: the eye stays where the arrival has brought it, and the hand takes the sky from there)
     function starHome() {
       for (const c of star.cons) famPlace(c, ZERO3);   // (star7) every family back where the file puts it, before the resting place is worked out anew
       const bins = new Float32Array(40); for (const wi of W.frontList) for (const k of W.D.words[wi][4]) if (star.con[k] >= 0) bins[Math.floor((((Math.atan2(star.P[k * 3], star.P[k * 3 + 2]) % TAU) + TAU) % TAU) / TAU * 40) % 40] += 1;
@@ -1954,7 +1963,9 @@
       for (let q = 0; q < 3; q += 1) { star.E[q].x = E[q]; star.E[q].v = 0; star.Eto[q] = E[q]; } star.lf.x = star.lfTo = Math.log(S.F); star.lf.v = 0; cam.a = az; cam.aTo = null; tgt.yaw = 0; cam.yaw.x = 0; cam.yaw.v = 0; tgt.pitch = 0.02; cam.pitch.x = 0.02; cam.pitch.v = 0; star.fly = null; star.home = true;
       { /* (star7) who stands forward at the resting place: the family the eye opens on, and the great family nearest on either side of it (see starStand) */
         const lead = star.homeCi >= 0 ? star.cons[star.homeCi] : null, mids = []; if (lead) for (const side of [-1, 1]) { let bc = null, bd = 0.62; for (const c of star.cons) { if (c === lead || c.tier > 1 || c.figN < 3) continue; const da = wrapA(Math.atan2(c.C[0], c.C[2]) - az); if (da * side <= 0.02) continue; const dd = Math.abs(da) + Math.abs(c.C[1] / star.u - 12) * 0.03; if (dd < bd) { bd = dd; bc = c; } } if (bc) mids.push(bc); }
-        starStand(E, lead, mids); }
+        starStand(E, lead, mids);
+      if (S.sized && !star.arrived7) { star.arrived7 = true; let seen = true, ask = false; try { seen = !!window.__bunkiSkyArrived7; window.__bunkiSkyArrived7 = true; ask = /[?&]arrive=1(&|$)/.test(location.search); } catch (err) { seen = true; }
+        if (lead && !S.reduced && (ask || (!seen && navigator.webdriver !== true))) starArrive(E, lead, az); } }
       star.homeSized = !!S.sized; star.lb = Math.log(S.F);   // (star6) what this place was worked out from: a view that has been measured, or not yet (see S.onSized); and the width of view it belongs to, so the first frame can never take another for it
     }
     /* (star6) The first true measure of the view has come. If the eye was given its resting place before it (the data arrived while the tab was in the background, where the sky's box has
@@ -1975,6 +1986,9 @@
       else { const had = star.hold; handDrop(); if (handTake('zoom', handPick(x, y), x, y)) star.hold = null; else if (had && Math.hypot(had.x - x, had.y - y) < 3) { star.hold = had; had.t = S.t; } else star.hold = starAnchor(x, y); }
       if (hand.anc && hand.kind === 'zoom') { let z = dz; const st = star, hk = hand.anc.k;
         if ((st.diveZ || 0) > 0 || (hand.capped && z > 0 && hk != null && st.sel === hk)) { const z0 = st.diveZ || 0, z1 = clamp(z0 + z, 0, DIVE_Z); z -= z1 - z0; st.diveZ = z1; if (z1 > 0) z = Math.min(z, 0); if (z1 >= DIVE_Z && hk != null) { starDive(hk); return; } }   // (star7) at the end of the way in the fingers' spread opens the kanji itself: see starDive
+        { const pn = performance.now(), tn = zIn.t > 0 && Math.abs(pn - zIn.t) < 80 ? zIn.t : pn, zh = hand.zh || (hand.zh = []); if (zh.length && tn - zh[zh.length - 1][0] > 60) { zh.length = 0; hand.zb = 0; }   // (a pause: what the glide gave stands, the fingers begin anew)
+          zh.push([tn, dz]); while (zh.length > 1 && tn - zh[0][0] > 100) zh.shift(); hand.zc = 0; hand.zcDone = false; hand.glass = !!held; hand.zp = zIn.p;
+          if (hand.zb) { if (z * hand.zb > 0) { const pay = Math.sign(z) * Math.min(Math.abs(z), Math.abs(hand.zb)); z -= pay; hand.zb -= pay; } else hand.zb = 0; } }
         hand.dz += z; (hand.zq || (hand.zq = [])).push([z, handGap('tz'), 0]); hand.dir = dz; hand.t = S.t; }
       if (dz > 0 && star.fzTo > 1e-3) { sray(x, y, sv); if (sv[1] < 0.985) star.orb += wrapA(Math.atan2(sv[0], sv[2]) - cam.a) * Math.min(1, dz * 0.9 / star.fzTo); star.fzTo = Math.max(0, star.fzTo - dz * 0.9); return; }   // coming down from the farthest view: the eye turns toward what is under the pointer as it comes
       if (hand.anc && hand.kind === 'zoom' && star.fzTo <= 1e-3) return;   // (star7) what the fingers hold is carried by them exactly, in the frame itself: see zoomSolve. What follows is the older way, for where nothing can be held
@@ -2017,7 +2031,7 @@
       const k = clamp(star.k.x, 0, 1); star.kk = k * k * (3 - 2 * k); S.stereo = star.kk; S.starK = lerp(1, 0.34, star.kk);   // (the dust of the sky behind steps back: here the stars are the kanji. In the farthest view the zenith keeps its own stars: see uZen in FS_COMP)
       const lb = Math.log(S.F); if (star.lb && Math.abs(lb - star.lb) > 1e-6) { star.lf.x += lb - star.lb; star.lfTo += lb - star.lb; } star.lb = lb; if (!star.home) { star.lf.x = star.lfTo = lb; }
       if (star.kk > 0) {
-        if (star.fly) { const fl = star.fly; fl.t = Math.min(1, fl.t + dt / fl.T); const q = fl.t, s = q, m = s * s * s * (s * (6 * s - 15) + 10); for (let c = 0; c < 3; c += 1) { star.E[c].x = fl.E0[c] + (fl.E1[c] - fl.E0[c]) * m; star.E[c].v = 0; }
+        if (star.fly) { const fl = star.fly; fl.t = Math.min(1, fl.t + dt / fl.T); const q = fl.t, s = q, m = fl.arrive ? 1 - Math.pow(1 - s, 4) /* (star7: the arrival: fast at first, settling long) */ : s * s * s * (s * (6 * s - 15) + 10); for (let c = 0; c < 3; c += 1) { star.E[c].x = fl.E0[c] + (fl.E1[c] - fl.E0[c]) * m; star.E[c].v = 0; }
           let dip = 0; if (fl.arc) { const b = Math.pow(Math.sin(Math.PI * q), 1.5), yw = fl.yaw0 + fl.dyaw * m, r = STAR_R - (STAR_R - (fl.r0 + (fl.r1 - fl.r0) * m)) * Math.exp(fl.pull * b), sy = Math.sin(yw), cy = Math.cos(yw); star.E[0].x = r * sy + fl.o0[0] * (1 - m) + fl.o1[0] * m; star.E[2].x = r * cy + fl.o0[1] * (1 - m) + fl.o1[1] * m; star.E[1].x += fl.bow * Math.sin(Math.PI * m); dip = fl.dip * b; }   // (an arc: the eye stays on the line from the hub through what it looks at, draws back toward the far side of the ring in the middle of the flight, and widens its view a little past that, so the sky never passes faster than it can be read; see starFlyTo)
           cam.a = fl.yaw0 + fl.dyaw * m; cam.pitch.x = tgt.pitch = fl.p0 + (fl.p1 - fl.p0) * m; cam.pitch.v = 0; star.lf.x = fl.lf0 + (fl.lf1 - fl.lf0) * m - dip; star.lf.v = 0; star.fz.x = fl.fz0 + (fl.fz1 - fl.fz0) * m; star.fz.v = 0; if (q >= 1) star.fly = null; }   // (the fold into the farthest view and out of it runs on the flight's own curve: one movement, not two)
         else { if (wh.po || wh.pp) { const k = 1 - Math.exp(-dt * 60), a = Math.abs(wh.po) < 2e-6 ? wh.po : wh.po * k, b = Math.abs(wh.pp) < 2e-6 ? wh.pp : wh.pp * k; wh.po -= a; wh.pp -= b; if (a) starOrbit(a); if (b) { const np = clamp(tgt.pitch + b, -0.5, 1.15), d = np - tgt.pitch; tgt.pitch = np; cam.pitch.x += d; } }   // (the hand on a trackpad: its steps reach the eye over about one frame, both ways alike)
@@ -2261,7 +2275,7 @@
     /** The hand takes hold: kind 'drag' (a mouse, a pen, one finger), 'pad' (two fingers on a trackpad) or 'zoom' (a pinch, a wheel, two fingers on glass). Whatever still carried the sky stops: it is held where it is seen. */
     function handTake(kind, a, x, y) {
       const c = handFam(a); if (!c || !c.ok || !handOpen() || !handAt(a, h4)) { handDrop(); return false; }
-      hand.anc = a; hand.kind = kind; hand.gx = hand.px = x; hand.gy = hand.py = y; hand.rx = 0; hand.ry = 0; hand.t = S.t; hand.va = 0; hand.vp = 0; hand.sp = 0; hand.free = 0; hand.coast = null; hand.dz = 0; hand.s0 = 0; hand.zt = 0; hand.over = 0; hand.capped = false; hand.oa = 0; hand.op = 0; hand.q = []; hand.zq = []; star.wish = -1;
+      hand.anc = a; hand.kind = kind; hand.gx = hand.px = x; hand.gy = hand.py = y; hand.rx = 0; hand.ry = 0; hand.t = S.t; hand.va = 0; hand.vp = 0; hand.sp = 0; hand.free = 0; hand.coast = null; hand.dz = 0; hand.s0 = 0; hand.zt = 0; hand.over = 0; hand.capped = false; hand.oa = 0; hand.op = 0; hand.q = []; hand.zq = []; hand.zh = []; hand.zb = 0; hand.zc = 0; hand.zcDone = false; hand.byCoast = false; star.wish = -1;
       star.glide = null; star.hold = null; star.orb = 0; wh.po = 0; wh.pp = 0; vel.a = vel.yaw = vel.pitch = 0; tgt.pitch = cam.pitch.x; cam.pitch.v = 0; return true;
     }
     /** A drag among the stars: the hand takes what stood under it and holds it under the pointer. false: nothing can be held here (the farthest view, a flight, a word opened): the caller turns the sky as before. */
@@ -2316,7 +2330,7 @@
       if (!(h.s0 > 0)) { h.s0 = handScale(a); if (!(h.s0 > 0)) return false; }
       const top = handScaleMax(a); h.capped = false;
       for (let it = 0; it < 6; it += 1) { const now = handScale(a); if (!(now > 0)) return false;
-        let want = h.s0 * Math.exp(h.zt); if (want > top) { const ov = Math.log(want / top); want = top; h.zt = Math.log(top / h.s0); h.capped = true; if (ov > 1e-9 && a.k != null && star.sel === a.k) { star.diveZ = Math.min(DIVE_Z, (star.diveZ || 0) + ov); if (star.diveZ >= DIVE_Z) { starDive(a.k); return false; } } }   // (what the fingers spread past the end of the way in goes into the kanji itself: see starDive)
+        let want = h.s0 * Math.exp(h.zt); if (want > top) { const ov = Math.log(want / top); want = top; h.zt = Math.log(top / h.s0); h.capped = true; if (ov > 1e-9 && a.k != null && star.sel === a.k && !h.byCoast) { star.diveZ = Math.min(DIVE_Z, (star.diveZ || 0) + ov); if (star.diveZ >= DIVE_Z) { starDive(a.k); return false; } } }   // (what the fingers spread past the end of the way in goes into the kanji itself: see starDive)
         const f = clamp(want / now, 0.4, 2.5); if (Math.abs(f - 1) < 2e-5) break;
         const free = zoomDolly(f); eyeView(); starUnit(); starLens(0, c); if (!handSolve()) return false;
         if (!free) { const got = handScale(a); if (got > 0) h.zt = Math.log(got / h.s0); break; } }
@@ -2328,7 +2342,7 @@
       const x = g0 - (view.right[0] * gx + view.up[0] * gy + view.fwd[0] * gz), y = g1 - (view.right[1] * gx + view.up[1] * gy + view.fwd[1] * gz), z = g2 - (view.right[2] * gx + view.up[2] * gy + view.fwd[2] * gz);
       if (y < EYE_LO || y > eyeHi() || Math.hypot(x, z) > RB7 + 0.2 * STAR_R) { cam.a = a0; cam.pitch.x = tgt.pitch = p0; eyeView(); return false; }   // (the eye stays in the sky it knows: there the swing ends)
       eyeSet(x, y, z); eyeView(); return true; }
-    function handOrbit(x, y, ddx, ddy, fresh) { if (!(W.lens === 'star' && star.ok) || !handOpen() || deaf7()) return false; star.glide = null; star.hold = null; pullBack = 0;
+    function handOrbit(x, y, ddx, ddy, fresh) { arriveEnd(); if (!(W.lens === 'star' && star.ok) || !handOpen() || deaf7()) return false; star.glide = null; star.hold = null; pullBack = 0;
       if (fresh || !(hand.anc && hand.kind === 'orb')) { if (!handTake('orb', handPick(x, y), x, y)) return false; }
       hand.t = S.t; hand.oa += ddx; hand.op += ddy; return true; }
     W.handOrbit = handOrbit;
@@ -2354,7 +2368,26 @@
     }
     /** The hold's own step, once a frame, after the eye's. */
     /** He has stopped coming or going: what the zoom held is set down as after a drag. If he came nearer by a fifth or more, the family he came to is to lead. */
-    function zoomDown() { if (!hand.anc) return; handDrop(); }   // (star7: he has stopped: the hand lets go and nothing follows. No family takes another size now)
+    function zoomDown() { if (!hand.anc) return; if (hand.kind === 'zoom' && !hand.zcDone && pinch.ids.size < 2) { zoomCoast(0); if (hand.zc) return; } handDrop(); }   // (star7: he has stopped: the hand lets go and nothing follows. No family takes another size now)
+    /* (star7) THE PINCH KEEPS ITS MOMENTUM. While the fingers are on the pad the held thing is exactly as large as they have spread (zoomSolve). When they let go while still moving, the
+     * eye does not stop dead: it glides on the same way, about the same held place, and settles within a second, as a page goes on after a flick. A slow, careful pinch ends where
+     * the fingers end: below ZC_V0 nothing is added, and above it only the speed over that glides, so there is no step between the two.
+     *   The fingers' speed is read from their own steps of the last tenth of a second (hand.zh). The glide begins in the first frame that has no step left to give (a pad sends no
+     * word that the fingers have lifted), and if the same stroke goes on after all, its next steps first pay back what the glide ran ahead (hand.zb): so a frame the pad missed
+     * is filled, and the sum is still exactly the fingers'. After a pause of 60 ms the debt is forgiven: what the glide gave stands, and a new push adds to it.
+     *   Any new touch ends it (a step the other way, two fingers, a press). It never passes the end of the way in and never opens a kanji: only the fingers' own spread goes
+     * through (zoomSolve, byCoast). Only a pinch on the pad glides: not a mouse wheel's notches, not with reduced motion, and not yet fingers on glass (not measured on a device). */
+    const zIn = { p: false, t: 0 };   // the step now coming in: from a pinch on the pad (not a notch of a mouse wheel, which is one even step and has no speed to keep), and when the pad made it
+    const ZC_T = 0.28, ZC_V0 = 1.5, ZC_MAX = 6.5;   // (s) how the glide dies away; (1/s, as a logarithm of size) the speed below which a pinch simply ends; the most that glides
+    /* how fast the fingers were when they let go: their steps of the last tenth of a second, but never more than their last two or three say (a hand that braked to a stop has stopped: nothing glides; a last step blurred by the lifting fingers can only make the glide smaller, never invent one) */
+    function zoomVel() { const zh = hand.zh, n = zh ? zh.length : 0; if (n < 3) return 0; const tl = zh[n - 1][0], span = tl - zh[0][0]; if (!(span > 12)) return 0; let z = 0, zr = 0, tr = tl;
+      for (let i = 1; i < n; i += 1) { z += zh[i][1]; if (tl - zh[i - 1][0] <= 42) { zr += zh[i][1]; tr = Math.min(tr, zh[i - 1][0]); } }
+      const v = z / (span / 1000), vr = tl - tr > 6 ? zr / ((tl - tr) / 1000) : 0; return v * vr > 0 ? Math.sign(v) * Math.min(Math.abs(v), Math.abs(vr) * 1.25) : 0; }
+    function zoomCoast(dt) { const h = hand;
+      if (!h.zc) { if (h.zcDone) return; h.zcDone = true; const zh = h.zh; if (S.reduced || h.glass || !h.zp || !zh || !zh.length || performance.now() - zh[zh.length - 1][0] > 90) return;
+        const v = zoomVel(), sp = Math.abs(v) - ZC_V0; if (!(sp > 0)) return; h.zc = Math.sign(v) * Math.min(sp, ZC_MAX); }
+      const e = Math.exp(-dt / ZC_T), step = h.zc * ZC_T * (1 - e); h.zc *= e; h.zt += step; h.zb = (h.zb || 0) + step; h.zw = h.zt; h.byCoast = true; h.t = S.t;
+      if (Math.abs(h.zc) < 0.08) h.zc = 0; }
     const ZOOM_REST = 0.14;   // (s) no step of a wheel or a pinch for this long: he has stopped coming or going
     /* the eye has come to where it was sent (a zoom sends it ahead and the springs of starStep carry it there): the last of that way is taken at once, so that the planes that
      * are to stand while the eye rests (star.planesAt) do not see it move again */
@@ -2385,8 +2418,10 @@
          * middle off the stage, the family in the middle led again, and so on: measured, the two changed places every half second for 2.6 s while the star under the pointer went
          * 17 px to and fro, and slid 55 px away when the hold let go.) When the steps have rested for ZOOM_REST (two fingers on glass: when they lift, see onUp), the planes are
          * decided once and the hold stays until they and the eye have come to rest: the settle below. */
+        if (pinch.ids.size < 2 && !(h.zq && h.zq.length)) zoomCoast(dt);   // (star7) let go at speed, the eye glides on: see zoomCoast
         if (pinch.ids.size < 2 && S.t - h.t > ZOOM_REST) { zoomDown(); return; }
         starUnit(); starLens(dt); star.lensAt = S.frame; handFeed(h.zq, dt, (a) => { h.zt += a; }); if (!zoomSolve()) { handDrop(); return; }
+        if (h.byCoast) { h.byCoast = false; if (Math.abs(h.zt - h.zw) > 1e-9) h.zc = 0; }   // (the end of the way in or out: there the glide ends)
         { const st = star, a = h.anc; if (a.k != null && st.sel !== a.k && h.dir > 0 && starSize(a.k, handScale(a) * st.u) >= CLOSE_IN) starSelHere(a.k);   // (star7) the kanji the fingers have brought near is framed where it stands
           if (st.sel >= 0 && h.dir < 0 && st.cs[st.sel] > 0 && st.cs[st.sel] < CLOSE_OUT && !(st.diveZ > 0)) W.starLetGo(true); } }
       else if (h.kind === 'orb') { if (S.t - h.t > ZOOM_REST && !h.drag) { handDrop(); return; }
@@ -2423,7 +2458,7 @@
     }
     /** The sky is carried by (ddx, ddy) px, whatever is open. fresh: a new stroke (it takes hold anew of what is under it). */
     function handPan(x, y, ddx, ddy, fresh) {
-      if (deaf7()) return;
+      if (deaf7()) return; arriveEnd();
       pullBack = 0;
       if (W.web && W.web.isOpen()) {   // a word, a character or a whole family opened: sideways it turns; a family is a list that runs into the depth, so along its length the hand travels it
         if (W.web.famOpen && W.web.famOpen()) { if (W.web.turn) W.web.turn(ddx, 0); if (W.web.fly) W.web.fly(-ddy * 1.15); } else if (W.web.turn) W.web.turn(ddx, ddy);
@@ -2444,7 +2479,7 @@
     }
     /** Nearer (dz > 0) or farther, about the place (x, y), whatever is open. dz is a logarithm: 0.69 is twice as near. */
     function handZoom(dz, x, y, held) {
-      if (!dz || deaf7()) return;
+      if (!dz || deaf7()) return; arriveEnd();
       if (W.web && W.web.isOpen()) { if (W.web.fly) W.web.fly(dz * 520); return; }
       if (W.lens === 'star' && star.ok) { starZoom(dz, x, y, held); return; }
       if (tgt.ov > 0.5) { pullBack += dz * 540; if (pullBack > 160) setOver(false); return; }   // above the ring: coming nearer comes down
@@ -2474,7 +2509,7 @@
           const dz = pinch.dl > 0 && d > 0 ? Math.log(d / pinch.dl) : 0,   /* (star7: the fingers' own spread, one to one) */ amid = W.lens === 'star' && star.ok && !(W.web && W.web.isOpen()); pinch.dl = d;
           if (amid && (pinch.fresh || pinch.anc) && !(pinch.anc && hand.anc === pinch.anc)) pinch.anc = star.kk > 0.5 && star.fzTo <= 1e-3 && handTake('zoom', handPick(mx, my), mx, my) ? hand.anc : null;   // (taken when the second finger came down, see onDown; taken anew here if that could not be, or if the hold was lost on the way)
           if (amid && pinch.anc && star.fzTo <= 1e-3) starZoom(dz, mx, my, pinch.anc);
-          else { if (pinch.mx != null && (mx !== pinch.mx || my !== pinch.my)) handPan(mx, my, mx - pinch.mx, my - pinch.my, pinch.fresh); if (Math.abs(dz) > 1e-4) handZoom(dz, mx, my, true); }
+          else { if (pinch.mx != null && (mx !== pinch.mx || my !== pinch.my)) handPan(mx, my, mx - pinch.mx, my - pinch.my, pinch.fresh); if (Math.abs(dz) > 1e-4) { zIn.p = false; zIn.t = 0; handZoom(dz, mx, my, true); } }
           pinch.fresh = false; pinch.mx = mx; pinch.my = my;
           if (W.onTouch) W.onTouch('fly'); return; } }
       if (pt.down && e.pointerId === pt.id) {
@@ -2497,7 +2532,7 @@
       if (star.hold && Math.hypot(x - star.hold.x, y - star.hold.y) > 3) star.hold = null;   // (the pointer has moved on: nothing is held any more)
       if (hand.anc && hand.kind === 'zoom' && pinch.ids.size < 2 && Math.hypot(x - hand.px, y - hand.py) > 3) zoomDown();   // (set down as after a drag: the planes are decided once and what was held stays while they are taken)
     };
-    const onDown = (e) => { if (e.button > 0 || e.target !== canvas) return; const [x, y] = local(e); pinch.ids.set(e.pointerId, [x, y]); if (pinch.ids.size === 2) { const [a, b] = [...pinch.ids.values()]; pinch.d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); pinch.dl = pinch.d0; pinch.z0 = tgt.offZ; pinch.mx = (a[0] + b[0]) / 2; pinch.my = (a[1] + b[1]) / 2; pinch.fresh = true; star.glide = null; handDrop(); pt.down = false; grabbed = false; wrap.classList.remove('grabbing');
+    const onDown = (e) => { if (e.button > 0 || e.target !== canvas) return; arriveEnd(); const [x, y] = local(e); pinch.ids.set(e.pointerId, [x, y]); if (pinch.ids.size === 2) { const [a, b] = [...pinch.ids.values()]; pinch.d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); pinch.dl = pinch.d0; pinch.z0 = tgt.offZ; pinch.mx = (a[0] + b[0]) / 2; pinch.my = (a[1] + b[1]) / 2; pinch.fresh = true; star.glide = null; handDrop(); pt.down = false; grabbed = false; wrap.classList.remove('grabbing');
         pinch.anc = W.lens === 'star' && star.ok && star.kk > 0.5 && star.fzTo <= 1e-3 && !(W.web && W.web.isOpen()) && handTake('zoom', handPick(pinch.mx, pinch.my), pinch.mx, pinch.my) ? hand.anc : null;   // (among the stars the two fingers take hold of what stands between them now, before either has moved: taken at their first movement, it was already a step behind them)
         return; }
       pt.multi = false; star.glide = null; star.hold = null; handDrop(); pt.hist = null; pt.grab = handPick(x, y); if (pt.grab && handTake('drag', pt.grab, x, y)) pt.grab = null;   /* (a press takes hold at once: what is pressed floats no farther under a pointer that rests, and nothing has to be caught up when the pointer first moves. A press that never moves is still a touch: onUp lets go and chooses) */
@@ -2528,10 +2563,12 @@
       if (e.altKey && !e.ctrlKey && handOrbit(x, y, dx, dy, wh.fresh || !(hand.anc && hand.kind === 'orb'))) { if (W.onTouch) W.onTouch('turn'); return; }   // (star7) Option held: the view swings about what the pointer rests on
       if (kind === 'pad') { handPan(x, y, -dx, -dy, wh.fresh); if (W.onTouch) W.onTouch('turn'); return; }
       /* nearer or farther. A pinch gives its own measure. A notch of a mouse wheel is one even step, a little larger for a faster turn; away from him comes nearer, as on a map */
+      zIn.p = kind === 'pinch'; zIn.t = e.timeStamp || 0;
       handZoom(kind === 'pinch' ? clamp(-dy / 100, -1.5, 1.5) /* (star7: a trackpad's pinch as the browser reports it: e to the power of a hundredth of the step is the fingers' spread) */ : -Math.sign(dy) * clamp(0.1 + Math.abs(dy) * 0.0016, 0.1, 0.5), x, y); if (W.onTouch) W.onTouch('fly'); };
     /* Safari on a Mac sends a pinch on the trackpad as gesture events and no wheel steps; unanswered, it enlarges the whole page. (On glass the two fingers are read as pointers, above.) */
     const onGesture = (e) => { e.preventDefault(); if (pinch.ids.size) return; if (e.type === 'gesturestart') { wh.gs = 1; return; } if (e.type !== 'gesturechange') return;
       const sc = e.scale > 0 ? e.scale : 1, dz = clamp(Math.log(sc / wh.gs), -1.5, 1.5); wh.gs = sc; if (wh.mute) { wh.mute = false; } const r = wrap.getBoundingClientRect(), has = Number.isFinite(e.clientX) && Number.isFinite(e.clientY) && (e.clientX || e.clientY);
+      zIn.p = true; zIn.t = e.timeStamp || 0;
       handZoom(dz, has ? e.clientX - r.left : pt.x, has ? e.clientY - r.top : pt.y); if (W.onTouch) W.onTouch('fly'); };
     const onKey = (e) => {
       if (S.paused || wrap.getClientRects().length === 0 || e.metaKey || e.ctrlKey || e.altKey) return; const ae = document.activeElement; if (ae && ae !== document.body && ae !== document.documentElement && !(wrap.getRootNode().host && ae === wrap.getRootNode().host)) return;   // keys belong to whatever holds the focus
@@ -2596,6 +2633,8 @@
         try { fetch(url, { method: 'POST', mode: 'no-cors', keepalive: last === true, body: JSON.stringify(body) }).catch(() => { /* the log is never in the way */ }); } catch (err) { /* nor here */ } };   // (keepalive only for the last chunk as the page goes: a browser refuses a keepalive body over 64 KB, and three seconds of a 120 Hz screen are more than that)
       setInterval(flush, 1200); window.addEventListener('pagehide', () => flush(true));
       setTimeout(() => flush(false, true), 1700); })();   // (one line at once, with no hand yet: it says the log reaches its receiver from this browser, and how fast this screen draws)
+    /* (star7) the line that says how to move, in this sky: the fingers go INTO a kanji (shown until his first touch, as before) */
+    W.hintStar = (lang) => (lang === 'ja' ? '漢字の上で二本指をひろげると、その字の中へ入る　・　二本指で空を動かす　・　星に触れると言葉が灯る' : 'Spread two fingers on a kanji to go into it　・　move the sky with two fingers　・　touch a star for its words');
     if (window.BunkiSkyWeb) window.BunkiSkyWeb(api, opt);
     if (window.BunkiSkyWall) window.BunkiSkyWall(api, opt);   // (star7) the wall of every kanji, a view of its own beside the sky: star7/wall.js
   };
