@@ -194,12 +194,12 @@ const dive = { open: false, out: 0, deeper: 0, char: '', scale: 1 };
 const veil = { el: null, hero: null, shut: false };
 try { const h = JSON.parse(sessionStorage.getItem('bunki-sky-hero') || 'null'); if (h && h.key && h.box && h.box.s > 0) veil.hero = h; } catch (e) { /* (not kept: it is measured again at the first page) */ }
 const VEIL_EASE = 'cubic-bezier(0.3, 0, 0.15, 1)';
-const nextLook = () => !!(api && api.W && api.W.next) && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+const calm = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 function veilDrop() { if (veil.el) { veil.el.remove(); veil.el = null; } veil.shut = false; }
 /** where the sky's own paper shows the kanji that is being entered (window px), how large it is written, and the size of the picture it is written on */
-function skyGlyphBox() {
-  const st = api && api.W && api.W.star, cv = api && api.wrap ? api.wrap.querySelector('.dive7 canvas') : null; if (!st || !(st.sel >= 0) || !cv || !cv.width) return null;
-  const r = cv.getBoundingClientRect(), cs = st.cs[st.sel]; return r.width > 0 && cs > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2, s: cs, w: r.width, h: r.height } : null;
+function skyGlyphBox(size) {
+  const cv = api && api.wrap ? api.wrap.querySelector('.dive7 canvas') : null; if (!cv || !cv.width || !(size > 0)) return null;
+  const r = cv.getBoundingClientRect(); return r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2, s: size, w: r.width, h: r.height } : null;
 }
 /** the page's own large glyph of that kanji: its middle and its size */
 function heroBox(ch) {
@@ -208,7 +208,7 @@ function heroBox(ch) {
 }
 /** the veil: the paper's ground over everything, and on it a copy of the picture of the kanji the sky's paper shows */
 function veilMake(sky, groundOpacity) {
-  const src = api && api.wrap ? api.wrap.querySelector('.dive7 canvas') : null, ground = api && api.W && api.W.paper7 ? api.W.paper7() : null; if (!src || !src.width || !sky || !ground) return null;
+  const src = api && api.wrap ? api.wrap.querySelector('.dive7 canvas') : null, ground = sky ? sky.paper : null; if (!src || !src.width || !sky || !ground) return null;
   veilDrop();
   const el = document.createElement('div'); el.id = 'bunki-sky-veil'; el.setAttribute('aria-hidden', 'true'); el.style.cssText = 'position:fixed;inset:0;z-index:2147483000;pointer-events:none;overflow:hidden;';
   /* the ground in two pieces: the sky's part, and the strip at the foot where the app's own bar lies over the sky. A page covers that bar and the sky's paper does not, so the
@@ -225,8 +225,9 @@ function veilMake(sky, groundOpacity) {
   return { el, bg, bar, patch, cv, at };
 }
 /** the page arrives on the paper (in place of a bare open, when the fingers have gone into a kanji) */
-function veilOpen(open, ch, done) {
-  const sky = skyGlyphBox(), v = veilMake(sky, 1); if (!v) { open(); done(null); return; }
+function veilOpen(open, t, done) {
+  const ch = t.char, sky = skyGlyphBox(t.size); if (sky) sky.paper = t.paper;
+  const v = veilMake(sky, 1); if (!v) { open(); done(null); return; }
   const key = window.innerWidth + 'x' + window.innerHeight, known = veil.hero && veil.hero.key === key ? veil.hero.box : null, T = 280;
   v.cv.style.transform = v.at(sky, 1);
   v.bar.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' });
@@ -277,7 +278,7 @@ function diveShut() {
   dive.open = false;
   for (const id of ['sheet-back', 'sheet-close']) {
     const b = document.getElementById(id);
-    if (b && !b.hidden && b.getClientRects().length > 0) { if (dive.sky && nextLook()) veilShut(() => b.click(), dive.char, dive.sky); else b.click(); return; }   /* (the veil only where the page still shows the kanji that was entered: see heroBox in veilShut) */
+    if (b && !b.hidden && b.getClientRects().length > 0) { if (dive.sky && dive.next && !calm()) veilShut(() => b.click(), dive.char, dive.sky); else b.click(); return; }   /* (the veil only where the page still shows the kanji that was entered: see heroBox in veilShut) */
   }
 }
 function diveStep(dz, e) {
@@ -286,7 +287,7 @@ function diveStep(dz, e) {
   e.preventDefault();
   /* (level-up, the next look) ONE STROKE OPENS ONE ROOM. The spread that opened the page went straight on into the scene behind it 0.3 s later (his own hand, 27 Nov
    * 21:00:53.6 to 21:00:53.9). The way deeper begins with a spread of its own: one that starts after the fingers have rested 300 ms over the open page. */
-  const nextLook = !!(window.__SKY__ && window.__SKY__.W && window.__SKY__.W.next), nowMs = performance.now();
+  const nextLook = !!dive.next, nowMs = performance.now();
   if (nextLook) { if (!dive.rested && nowMs - (dive.last || dive.at || nowMs) > 300) dive.rested = true; dive.last = nowMs; }
   if (dz < 0) { dive.out -= dz; dive.deeper = 0; if (dive.out > 0.22) diveShut(); return; }
   dive.out = 0;
@@ -689,8 +690,8 @@ function start() {
       if (!d) return;
       const key = t.kind === 'word' ? t.word : t.char;
       if (!d.has(t.kind, key)) return;
-      const opened = (sky) => { if (t.dive) Object.assign(dive, { open: true, out: 0, deeper: 0, char: t.char, scale: 1, at: performance.now(), last: 0, rested: false, sky }); };
-      if (t.dive && t.kind === 'kanji' && nextLook()) veilOpen(() => d.open(t.kind, key), t.char, opened);   /* (level-up: see veilOpen) */
+      const opened = (sky) => { if (t.dive) Object.assign(dive, { open: true, out: 0, deeper: 0, char: t.char, scale: 1, at: performance.now(), last: 0, rested: false, sky, next: !!t.next }); };
+      if (t.dive && t.kind === 'kanji' && t.next && !calm()) veilOpen(() => d.open(t.kind, key), t, opened);   /* (level-up: see veilOpen) */
       else { d.open(t.kind, key); opened(null); }
     },
   });

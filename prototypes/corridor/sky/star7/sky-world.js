@@ -2366,7 +2366,7 @@ void main(){
      * spread, paper opens from it and it stands on the paper in ink; then its own page opens (the app's, through the same door a touch uses). The eye has not moved: when the page is
      * closed, or the fingers come back together before it opened, the paper closes on the kanji and the sky is exactly as it was left.
      *   The hook: at the threshold the window is told, `bunki:sky-dive` with { kind: 'kanji', char, stage: 'page' }. Whoever wants the way to go deeper than the page listens for it. */
-    function starDive(k) { const st = star; if (st.dove === k) return; st.dove = k; st.doveAt = S.t; st.deaf7 = performance.now() + 600; const ch = W.D.kanji[k][0], t = { kind: 'kanji', char: ch, dive: true };
+    function starDive(k) { const st = star; if (st.dove === k) return; st.dove = k; st.doveAt = S.t; st.deaf7 = performance.now() + 600; const ch = W.D.kanji[k][0], t = { kind: 'kanji', char: ch, dive: true }; if (NEXT) { t.next = true; t.size = st.cs[k]; t.paper = W.paper7(); }   /* (level-up, the next look: what the mount's veil needs, handed through the door: how large the kanji is written and the paper's ground. The mount reads nothing of the world for it: tools/sky-ear-surface.test.mjs pins what it may read) */
       try { window.dispatchEvent(new CustomEvent('bunki:sky-dive', { detail: { kind: 'kanji', char: ch, stage: 'page' } })); } catch (err) { /* no listener can stop the sky */ }
       if (opt.onOpen && (!opt.canOpen || opt.canOpen(t))) opt.onOpen(t);
       handDrop(); }   // (the fingers have gone through: the hand holds nothing, so the eye stands exactly where it stood when the page is closed again)
