@@ -511,7 +511,7 @@ let gaveBack = false;
  * wanted: when the app shows the first screen again (the app's call to show passes through here, so a changed study record is read
  * and its words are redrawn), and when the level control is used (it decides which words are the learner's own). After a little
  * while awake it sleeps again. If the sky stands down, the old screen is given back awake and this is undone. */
-const OLD_SETTLE_MS = 6000, OLD_WAKE_MS = 1600, OLD_LEVEL_MS = 4000;
+const OLD_SETTLE_MS = 6000, OLD_WAKE_MS = 1600, OLD_LEVEL_MS = 4000, OLD_STILL_MS = 900;
 let oldShow = null, oldUntil = 0, oldTimer = 0;
 const skyStands = () => !gaveBack && document.documentElement.getAttribute('data-bunki-sky') === '1';
 function oldSleep() {
@@ -543,6 +543,27 @@ function oldRest() {
   const lvl = document.getElementById('lvl');
   if (lvl) for (const type of ['pointerdown', 'keydown', 'click']) lvl.addEventListener(type, () => oldWake(OLD_LEVEL_MS), true);
   oldUntil = performance.now() + OLD_SETTLE_MS; oldTimer = setTimeout(oldSleep, OLD_SETTLE_MS + 20);
+  oldSettle(oldUntil);
+}
+/* (level-up, 28 Nov 2026) NO LONGER AWAKE THAN ITS WORDS NEED. After every load the old screen was left awake six seconds so that the sky could read the learner's own words
+ * from it. Measured in a test browser with a record like a learner's (universe-level-up/tools/arrival-check.mjs, two runs on the build 023ae77f8): the record is read before
+ * the sky stands, the old screen then changes its words once (64 leave, 64 come: done 0.6 to 0.8 s after the sky stands), and for the 5.6 s after that it changes the page
+ * about 4,500 times a second for nothing: 13 to 15 frames over 20 ms in the first eight seconds, the worst about 180 ms (the brief's first small fault: "the first eight
+ * seconds after a reload still stutter"). So: once the old screen says the learner's record is in (its layer's recordState is "active") and the list of its words has stood
+ * still for OLD_STILL_MS since then, it sleeps. Its words stay in the page as text (see ownWords), so the sky reads them asleep as awake. If the record never comes in, or
+ * the words never stand still, the six seconds hold as before; a wake asked for meanwhile (the level control, the app's own show) keeps its own time. */
+function oldSettle(until) {
+  const layer = document.getElementById('drift-layer'); if (!layer) return;
+  const t0 = performance.now(); let sig = null, still = t0, active = 0;
+  const tick = () => {
+    if (!oldShow || !skyStands() || oldUntil !== until) return;   // given back, or woken for something else: that has its own clock
+    const now = performance.now(); if (now - t0 > OLD_SETTLE_MS) return;
+    const s2 = ownWords().map((x) => x[0]).join('|'); if (s2 !== sig) { sig = s2; still = now; }
+    if (layer.dataset.recordState === 'active') { if (!active) active = now; } else active = 0;
+    if (active && now - active >= OLD_STILL_MS && now - still >= OLD_STILL_MS && s2) { oldUntil = now; clearTimeout(oldTimer); oldSleep(); return; }
+    setTimeout(tick, 120);
+  };
+  setTimeout(tick, 120);
 }
 function oldGiveBack() {
   clearTimeout(oldTimer);
