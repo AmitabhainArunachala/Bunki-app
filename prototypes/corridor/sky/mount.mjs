@@ -211,19 +211,25 @@ function veilMake(sky, groundOpacity) {
   const src = api && api.wrap ? api.wrap.querySelector('.dive7 canvas') : null, ground = api && api.W && api.W.paper7 ? api.W.paper7() : null; if (!src || !src.width || !sky || !ground) return null;
   veilDrop();
   const el = document.createElement('div'); el.id = 'bunki-sky-veil'; el.setAttribute('aria-hidden', 'true'); el.style.cssText = 'position:fixed;inset:0;z-index:2147483000;pointer-events:none;overflow:hidden;';
-  const bg = document.createElement('div'); bg.style.cssText = 'position:absolute;inset:0;background:' + ground + ';opacity:' + groundOpacity + ';will-change:opacity;';
+  /* the ground in two pieces: the sky's part, and the strip at the foot where the app's own bar lies over the sky. A page covers that bar and the sky's paper does not, so the
+   * strip is brought in and taken out by degrees (laid or dropped with the rest it changed 7 % of the picture in one frame: study/ed1df081a, study/aa8f9467d) */
+  const foot = Math.max(0, Math.round((api && api.S && api.S.foot) || 0));
+  const bg = document.createElement('div'); bg.style.cssText = 'position:absolute;left:0;right:0;top:0;bottom:' + foot + 'px;background:' + ground + ';opacity:' + groundOpacity + ';will-change:opacity;';
+  const bar = document.createElement('div'); bar.style.cssText = 'position:absolute;left:0;right:0;bottom:0;height:' + foot + 'px;background:' + ground + ';opacity:0;will-change:opacity;';
+  const patch = document.createElement('div'); patch.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;background:' + ground + ';';
   const cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height;
   cv.style.cssText = 'position:absolute;left:0;top:0;width:' + sky.w + 'px;height:' + sky.h + 'px;transform-origin:50% 50%;will-change:transform,opacity;';
   try { cv.getContext('2d').drawImage(src, 0, 0); } catch (e) { return null; }
-  el.append(bg, cv); document.body.appendChild(el); veil.el = el;
+  el.append(bg, bar, patch, cv); document.body.appendChild(el); veil.el = el;
   const at = (b, k) => 'translate(' + (b.x - sky.w / 2).toFixed(2) + 'px,' + (b.y - sky.h / 2).toFixed(2) + 'px) scale(' + k.toFixed(4) + ')';
-  return { el, bg, cv, at };
+  return { el, bg, bar, patch, cv, at };
 }
 /** the page arrives on the paper (in place of a bare open, when the fingers have gone into a kanji) */
 function veilOpen(open, ch, done) {
   const sky = skyGlyphBox(), v = veilMake(sky, 1); if (!v) { open(); done(null); return; }
   const key = window.innerWidth + 'x' + window.innerHeight, known = veil.hero && veil.hero.key === key ? veil.hero.box : null, T = 300;
   v.cv.style.transform = v.at(sky, 1);
+  v.bar.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' });
   let flight = null, flew = 0;
   const fly = (from, hero) => { flew = performance.now(); flight = v.cv.animate([{ transform: from }, { transform: v.at(hero, hero.s / sky.s) }], { duration: T, easing: VEIL_EASE, fill: 'forwards' }); };
   if (known) fly(v.at(sky, 1), known);   // (the page's large glyph stands at the same place on every page: once seen, the kanji sets off at once, and the page is built while it travels)
@@ -244,15 +250,17 @@ function veilShut(click, ch, sky) {
   const hero = heroBox(ch), v = hero && sky ? veilMake(sky, 0) : null; if (!v) { click(); return; }
   veil.shut = true;
   const T = 260, seen = hero.y > -hero.s && hero.y < window.innerHeight + hero.s, from = seen ? v.at(hero, hero.s / sky.s) : v.at(sky, 1);   // (a page scrolled away from its head: the kanji comes up in its place in the sky)
-  v.cv.style.transform = from; v.cv.style.opacity = '0';
-  v.cv.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 70, fill: 'forwards' });
+  v.cv.style.transform = from;
+  if (seen) { const q = hero.s * 0.62; v.patch.style.cssText += 'left:' + (hero.x - q).toFixed(1) + 'px;top:' + (hero.y - q).toFixed(1) + 'px;width:' + (2 * q).toFixed(1) + 'px;height:' + (2 * q).toFixed(1) + 'px;'; }   // (the kanji on the veil stands on the page's own from the first frame: that one is covered, so there are never two)
+  else { v.cv.style.opacity = '0'; v.cv.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 70, fill: 'forwards' }); }
+  v.bar.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 170, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' });
   v.bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 170, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' });
   const home = v.cv.animate([{ transform: from }, { transform: v.at(sky, 1) }], { duration: T, easing: VEIL_EASE, fill: 'forwards' });
   let left = false;
   const leave = () => { if (left || veil.el !== v.el) return; left = true; try { click(); } catch (err) { veilDrop(); throw err; }
     /* (the page is gone under a full veil and the sky runs again with its paper fully open: the same picture as the veil. Three frames on, the veil is taken away and the
      * sky's own paper is seen closing on the kanji: see the world file) */
-    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { if (veil.el !== v.el) return; if (!covered()) { veilDrop(); return; }   /* (the page still stands: it went one step back in its own history. The veil clears from it) */
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { if (veil.el !== v.el) return; if (!covered()) { v.bg.remove(); v.patch.remove(); v.cv.remove(); veil.shut = false; const off = v.bar.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' }); off.onfinish = () => { if (veil.el === v.el) veilDrop(); }; setTimeout(() => { if (veil.el === v.el) veilDrop(); }, 400); return; }   // (the sky's part goes at once, from an identical picture; the strip over the app's bar by degrees)   /* (the page still stands: it went one step back in its own history. The veil clears from it) */
       const out = v.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' }); out.onfinish = () => { if (veil.el === v.el) veilDrop(); }; }))); };
   home.onfinish = leave; setTimeout(leave, T + 120); setTimeout(() => { if (veil.el === v.el) veilDrop(); }, T + 900);
 }
