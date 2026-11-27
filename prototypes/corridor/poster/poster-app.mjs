@@ -1312,7 +1312,7 @@ export async function mountKanjiPoster(host) {
 
     const ordMeta = ORDER_MODES.find((o) => o.id === state.orderBy) || ORDER_MODES[0];
     const colMeta = COLOR_MODES.find((c) => c.id === state.colorBy) || COLOR_MODES[0];
-    const compactHdr = window.innerWidth <= 1480;
+    const compactHdr = window.innerWidth <= 1820;
     const SHORT_ORD = { grade: 'Grade', dict: 'Dict 部首', kkld: 'KKLD', kanken: 'Kanken', radical: 'Radicals', freq: 'Freq', phonetic: 'Sound', shape: 'Shape', jlpt: 'JLPT', strokes: 'Strokes', srs: 'Mastery' };
     const SHORT_COL = { mono: 'Mono', srs: 'Mastery', grade: 'Grade', kanken: 'Kanken', freq: 'Freq', jlpt: 'JLPT', realm: 'Realm', shape: 'Shape', strokes: 'Strokes' };
     el('lbl-order').textContent = compactHdr ? (SHORT_ORD[ordMeta.id] || ordMeta.label) : ordMeta.label;
@@ -1324,8 +1324,8 @@ export async function mountKanjiPoster(host) {
 
     const extBtn = el('btn-ext');
     extBtn.textContent = state.includeBeyondJoyo
-      ? (compactHdr ? `All 5,477` : `All ${(data.kankenTotalCount || data.totalCount).toLocaleString()}`)
-      : (compactHdr ? `Jōyō` : `Jōyō ${data.joyoCount.toLocaleString()}`);
+      ? (window.innerWidth <= 1480 ? `All 5,477` : `All ${(data.kankenTotalCount || data.totalCount).toLocaleString()}`)
+      : (window.innerWidth <= 1480 ? `Jōyō` : `Jōyō ${data.joyoCount.toLocaleString()}`);
     extBtn.classList.toggle('is-active', state.includeBeyondJoyo);
 
     const filterBtn = el('btn-filter');
