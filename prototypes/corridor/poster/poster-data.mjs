@@ -161,6 +161,7 @@ export const ORDER_MODES = [
 
 export const COLOR_MODES = [
   { id: 'mono',    label: 'Monochrome Ink',     ja: '墨・白', desc: 'Pure museum black-and-white print' },
+  { id: 'funky',   label: 'Funky Remix',        ja: '極彩幻', desc: 'Kaleidoscopic hyper-color, optical depth, kinetic scale & neon risograph glow!' },
   { id: 'srs',     label: 'Mastery & Frontier', ja: '記憶度', desc: 'Known SRS tiers + 1-step compounding unlocks' },
   { id: 'grade',   label: 'School Grade',       ja: '学年',   desc: 'Mineral ink bands per school grade' },
   { id: 'kanken',  label: 'Kanken Level',       ja: '漢検',   desc: '12-step mineral ink ramp (10級–1級)' },
@@ -169,6 +170,42 @@ export const COLOR_MODES = [
   { id: 'realm',   label: 'Radical Realm',      ja: '八界',   desc: '8 semantic realms matching Living Sky' },
   { id: 'shape',   label: 'Structural Shape',   ja: '形',     desc: 'SKIP architectural geometry' },
   { id: 'strokes', label: 'Stroke Density',     ja: '画数',   desc: 'Simple strokes to dense calligraphy' },
+];
+
+// Scale mode dimensions — makes Scale instantly obvious & illuminating!
+export const SCALE_METRICS = [
+  { id: 'freq',  label: 'Real-World Frequency', short: 'Frequency', desc: 'Top 100 everyday kanji tower at 3× — see which kanji carry 50% of all Japanese reading!' },
+  { id: 'words', label: 'Compound Word Power',  short: 'Word Power', desc: 'Kanji that unlock 60–200 everyday compound words tower largest!' },
+  { id: 'grade', label: 'School Grade Priority',short: 'Grade',      desc: 'Elementary Grade 1–2 monumental (2.4×) down to Secondary & Kanken 1' },
+  { id: 'srs',   label: 'My Mastery Focus',     short: 'Mastery',    desc: 'Due & Learning kanji pop large so you spot what needs attention immediately' },
+];
+
+// Hyper-vivid kaleidoscopic palette for FUNKY REMIX (Takashi Murakami x Risograph Pop-Art!)
+export const FUNKY_PALETTE = [
+  '#ff2a85', // laser magenta
+  '#00e5ff', // electric cyan
+  '#ffe600', // acid sun yellow
+  '#ff6b00', // neon tangerine
+  '#b55cff', // ultraviolet
+  '#00ff94', // cyber mint
+  '#ff3b30', // pop vermilion
+  '#3898ff', // hyper cobalt
+  '#ff77e9', // bubblegum neon
+  '#aaff00', // chartreuse volt
+];
+
+// Classical 50-On Japanese Dictionary Rows (五十音索引)
+export const KANA_ROWS = [
+  { id: 'あ', label: 'あ行', roma: 'a',  chars: 'あいうえお' },
+  { id: 'か', label: 'か行', roma: 'ka', chars: 'かきくけこがぎぐげご' },
+  { id: 'さ', label: 'さ行', roma: 'sa', chars: 'さしすせそざじずぜぞ' },
+  { id: 'た', label: 'た行', roma: 'ta', chars: 'たちつてとだぢづでど' },
+  { id: 'な', label: 'な行', roma: 'na', chars: 'なにぬねの' },
+  { id: 'は', label: 'は行', roma: 'ha', chars: 'はひふへほばびぶべぼぱぴぷぺぽ' },
+  { id: 'ま', label: 'ま行', roma: 'ma', chars: 'まみむめも' },
+  { id: 'や', label: 'や行', roma: 'ya', chars: 'やゆよ' },
+  { id: 'ら', label: 'ら行', roma: 'ra', chars: 'らりるれろ' },
+  { id: 'わ', label: 'わ行', roma: 'wa', chars: 'わをん' },
 ];
 
 const RAD_ENGLISH = {
@@ -434,8 +471,11 @@ export function buildPosterData(host) {
       freqBand: FREQ_BANDS[4],
       skipCode: '',
       skipParts: null,
+      skipCanonical: [],
+      skipAlts: [],
       kkld: 0,
       kkld1999: 0,
+      inKkld: false,
       topWord: null,
       shapeId: shapeMeta.id,
       shapeMeta,
@@ -612,6 +652,7 @@ export function buildPosterData(host) {
   const api = {
     items,
     joyoCount: items.filter((x) => x.isJoyo).length,
+    kkldCount: 0,
     kankenTotalCount: items.length,
     totalCount: items.length,
     hasFullKanken: false,
@@ -742,7 +783,9 @@ export function buildPosterData(host) {
               freqRank: typeof sk?.frequency === 'number' && sk.frequency > 0 ? sk.frequency : 3000 + i,
               freqBand: freqBandFor(typeof sk?.frequency === 'number' && sk.frequency > 0 ? sk.frequency : 3000 + i),
               skipCode: code, skipParts: code ? code.split('-').map(Number) : null,
-              kkld: 0, kkld1999: 0, topWord: null,
+              skipCanonical: Array.isArray(sk?.canonical) ? [...sk.canonical] : (code ? [code] : []),
+              skipAlts: Array.isArray(sk?.alternatives) ? sk.alternatives.map((a) => (typeof a === 'string' ? a : a?.code)).filter(Boolean) : [],
+              kkld: 0, kkld1999: 0, inKkld: false, topWord: null,
               shapeId: shapeMeta.id, shapeMeta,
               phoneticCore: null, phoneticSound: '', phoneticReliability: 0,
               idioms: [], isFlagship: false, flagshipWord: '',
@@ -759,17 +802,75 @@ export function buildPosterData(host) {
         api.hasFullKanken = true;
       }
 
+      if (kkldData?.entries) {
+        for (const [ch, rec] of Object.entries(kkldData.entries)) {
+          if (!rec) continue;
+          let it = byChar.get(ch);
+          if (!it) {
+            // Ingest missing Jinmeiyō / traditional KKLD entries directly from skip.json so KKLD 2,904 is 100% WHOLE!
+            const sk = skipMap.get(ch);
+            const onArr = Array.isArray(sk?.readings?.on) ? sk.readings.on.map(kataToHira) : [];
+            const kunArr = Array.isArray(sk?.readings?.kun) ? sk.readings.kun.map((x) => String(x).replace(/\./g, '')) : [];
+            const reading = onArr[0] || kunArr[0] || '';
+            const fullMeaning = Array.isArray(sk?.meanings) ? sk.meanings.join(', ') : '';
+            const meaning = fullMeaning ? String(fullMeaning).split(/[;,]/)[0].trim() : '—';
+            const radNum = typeof sk?.radical === 'number' ? sk.radical : 0;
+            const radObj = radicalsByNum.get(radNum) || UNKNOWN_RAD;
+            const strokes = Array.isArray(sk?.strokeCounts) && sk.strokeCounts[0] ? sk.strokeCounts[0] : 12;
+            const code = Array.isArray(sk?.canonical) ? sk.canonical[0] : '';
+            const first = code ? code.split('-')[0] : '4';
+            const shapeMeta = shapeById[first] || SKIP_SHAPES[3];
+            const gm = SCHOOL_GRADES[7];
+            const km = KANKEN_LEVELS[10];
+            it = {
+              char: ch, inBunki: false, inWall: false, inKkld: true, wallIdx: 999999,
+              meaning, fullMeaning,
+              on: onArr, onStems: [...new Set(onArr.map(onStem).filter(Boolean))],
+              kun: kunArr, reading,
+              strokes, strokeBand: strokeBandFor(strokes),
+              kr: 11, kk: '', kkRaw: '', isJoyo: false,
+              gradeId: gm.id, gradeMeta: gm, kankenMeta: km, kankenRank: 11,
+              jlpt: 'N1', jlptNum: 1, jlptMeta: JLPT_LEVELS[4],
+              radNum, radObj, realm: radObj.realm,
+              parts: [], usedAsPartIn: [], wordCount: 0,
+              mainScore: 25000 + strokes,
+              freqRank: typeof sk?.frequency === 'number' && sk.frequency > 0 ? sk.frequency : 4500,
+              freqBand: freqBandFor(typeof sk?.frequency === 'number' && sk.frequency > 0 ? sk.frequency : 4500),
+              skipCode: code, skipParts: code ? code.split('-').map(Number) : null,
+              skipCanonical: Array.isArray(sk?.canonical) ? [...sk.canonical] : (code ? [code] : []),
+              skipAlts: Array.isArray(sk?.alternatives) ? sk.alternatives.map((a) => (typeof a === 'string' ? a : a?.code)).filter(Boolean) : [],
+              kkld: 0, kkld1999: 0, topWord: null,
+              shapeId: shapeMeta.id, shapeMeta,
+              phoneticCore: null, phoneticSound: '', phoneticReliability: 0,
+              idioms: [], isFlagship: false, flagshipWord: '',
+              srsTier: 'unseen', srsTierMeta: SRS_TIERS[5],
+              srsScore: 0, srsDetail: 'Not yet in SRS', srsDays: 0, srsReps: 0,
+              isFrontier: false, frontierReason: '', searchBlob: '',
+            };
+            it.searchBlob = buildSearchBlob(it);
+            items.push(it);
+            byChar.set(ch, it);
+          }
+          it.inKkld = true;
+          if (typeof rec.ed2013 === 'number') it.kkld = rec.ed2013;
+          if (typeof rec.ed1999 === 'number') it.kkld1999 = rec.ed1999;
+        }
+      }
+
       if (skipMap.size) {
         for (const it of items) {
           const e = skipMap.get(it.char);
           if (!e) continue;
-          const code = Array.isArray(e.canonical) ? e.canonical[0] : '';
-          if (code) {
-            it.skipCode = code;
-            it.skipParts = code.split('-').map(Number);
-            const first = code.split('-')[0];
+          const canonList = Array.isArray(e.canonical) ? e.canonical.filter(Boolean) : [];
+          const altList = Array.isArray(e.alternatives) ? e.alternatives.map((a) => (typeof a === 'string' ? a : a?.code)).filter(Boolean) : [];
+          if (canonList.length) {
+            it.skipCanonical = canonList;
+            it.skipCode = canonList[0];
+            it.skipParts = canonList[0].split('-').map(Number);
+            const first = canonList[0].split('-')[0];
             if (shapeById[first]) { it.shapeId = first; it.shapeMeta = shapeById[first]; }
           }
+          it.skipAlts = altList;
           if (!it.radNum && typeof e.radical === 'number' && radicalsByNum.has(e.radical)) {
             it.radNum = e.radical;
             it.radObj = radicalsByNum.get(e.radical);
@@ -792,15 +893,6 @@ export function buildPosterData(host) {
         }
       }
 
-      if (kkldData?.entries) {
-        for (const [ch, rec] of Object.entries(kkldData.entries)) {
-          const it = byChar.get(ch);
-          if (!it || !rec) continue;
-          if (typeof rec.ed2013 === 'number') it.kkld = rec.ed2013;
-          if (typeof rec.ed1999 === 'number') it.kkld1999 = rec.ed1999;
-        }
-      }
-
       if (idiomData?.idioms && idiomData?.byKanji) {
         const byW = new Map();
         for (const idm of idiomData.idioms) if (idm?.w) byW.set(idm.w, idm);
@@ -817,7 +909,8 @@ export function buildPosterData(host) {
       items.sort((a, b) => a.kankenRank - b.kankenRank || a.radNum - b.radNum || a.strokes - b.strokes || a.wallIdx - b.wallIdx);
       rebuildRadicalCounts();
       api.joyoCount = items.filter((x) => x.isJoyo).length;
-      api.kankenTotalCount = items.filter((x) => x.inWall).length || items.length;
+      api.kkldCount = items.filter((x) => x.inKkld).length;
+      api.kankenTotalCount = items.filter((x) => x.inWall || x.inKkld).length || items.length;
       api.totalCount = items.length;
       api.srsCounts = syncSrs();
 
@@ -1104,13 +1197,35 @@ export function buildPosterData(host) {
     if (filter.type === 'skip') {
       const target = String(filter.value || '');
       if (!target) return true;
+      const includeAlts = filter.includeAlts !== false;
       const parts = target.split('-').filter(Boolean);
-      if (parts.length === 1) return it.shapeId === parts[0];
-      if (!it.skipCode) return false;
-      if (parts.length === 2) return it.skipCode.startsWith(`${parts[0]}-${parts[1]}-`);
-      return it.skipCode === target;
+      const allCodes = includeAlts
+        ? [...(it.skipCanonical?.length ? it.skipCanonical : (it.skipCode ? [it.skipCode] : [])), ...(it.skipAlts || [])]
+        : (it.skipCanonical?.length ? it.skipCanonical : (it.skipCode ? [it.skipCode] : []));
+      if (parts.length === 1) {
+        return it.shapeId === parts[0] || allCodes.some((c) => c.startsWith(`${parts[0]}-`));
+      }
+      if (!allCodes.length) return false;
+      if (parts.length === 2) return allCodes.some((c) => c.startsWith(`${parts[0]}-${parts[1]}-`));
+      return allCodes.includes(target);
     }
     if (filter.type === 'radpos') return (it.radObj?.pos || '独立') === filter.value;
+    if (filter.type === 'reading') {
+      const target = kataToHira(String(filter.value || '').trim());
+      if (!target) return true;
+      const kind = filter.kind || 'all'; // 'all' | 'on' | 'kun'
+      if (kind === 'on') return it.on.includes(target);
+      if (kind === 'kun') return it.kun.includes(target);
+      return it.on.includes(target) || it.kun.includes(target);
+    }
+    if (filter.type === 'kkldRange') {
+      const [lo, hi] = Array.isArray(filter.value) ? filter.value : String(filter.value).split('-').map(Number);
+      return it.kkld >= lo && it.kkld <= hi;
+    }
+    if (filter.type === 'enLetter') {
+      const ch = String(filter.value || '').toUpperCase();
+      return it.meaning && it.meaning[0]?.toUpperCase() === ch;
+    }
     if (filter.type === 'freq') {
       if (typeof filter.value === 'number') return it.freqRank <= filter.value;
       return it.freqBand.id === filter.value;
@@ -1445,6 +1560,13 @@ export function buildPosterData(host) {
   function colorFor(it, colorBy, isDark = false) {
     const key = isDark ? 'darkColor' : 'color';
     if (colorBy === 'mono') return null;
+    if (colorBy === 'funky') {
+      // Vivid kaleidoscopic pigment keyed to Radical Realm + Stroke Rhythm!
+      const realmIdx = RADICAL_REALMS.findIndex((r) => r.id === it.realm?.id);
+      const cp = it.char.codePointAt(0) || 0;
+      const idx = (Math.max(0, realmIdx) * 3 + (it.strokes % 4) + (cp % 3)) % FUNKY_PALETTE.length;
+      return FUNKY_PALETTE[idx];
+    }
     if (colorBy === 'srs') return it.srsTierMeta[key];
     if (colorBy === 'grade') return it.gradeMeta[key];
     if (colorBy === 'kanken') return it.kankenMeta[key];
@@ -1456,16 +1578,60 @@ export function buildPosterData(host) {
     return null;
   }
 
-  // Fast lookup of the #1 everyday compound word for any kanji (powers Stage 4 Microscope zoom!)
-  const topWordByChar = new Map();
+  // Multi-Dimensional Dictionary Indexes (On/Kun 50-On Index + A-Z English Keyword Index + Top Words)
+  const topWordsByChar = new Map();
   for (const w of wordSearchList) {
     if (w.word.length < 2 || w.word.length > 3) continue;
     for (const c of w.kanjiChars) {
-      if (!topWordByChar.has(c)) topWordByChar.set(c, { word: w.word, reading: w.reading, meaning: w.meaning });
+      if (!topWordsByChar.has(c)) topWordsByChar.set(c, []);
+      const arr = topWordsByChar.get(c);
+      if (arr.length < 3) arr.push({ word: w.word, reading: w.reading, meaning: w.meaning });
     }
   }
   function getTopWord(ch) {
-    return topWordByChar.get(ch) || null;
+    return topWordsByChar.get(ch)?.[0] || null;
+  }
+  function getTopWords(ch, limit = 2) {
+    return (topWordsByChar.get(ch) || []).slice(0, limit);
+  }
+
+  // Complete Japanese Dictionary 50-On Reading Index (音訓索引) for any active pool!
+  function buildReadingIndex(pool, kind = 'all') {
+    const byReading = new Map(); // hira -> Set<item>
+    for (const it of pool) {
+      const rds = kind === 'on' ? it.on : kind === 'kun' ? it.kun : [...it.on, ...it.kun];
+      for (const r of rds) {
+        const clean = kataToHira(String(r || '').replace(/[-・.]/g, '').trim());
+        if (!clean) continue;
+        if (!byReading.has(clean)) byReading.set(clean, []);
+        const list = byReading.get(clean);
+        if (!list.includes(it)) list.push(it);
+      }
+    }
+    const rows = KANA_ROWS.map((row) => {
+      const entries = [];
+      for (const [rd, list] of byReading.entries()) {
+        if (row.chars.includes(rd[0])) entries.push({ reading: rd, count: list.length, sample: list.slice(0, 6).map((x) => x.char) });
+      }
+      entries.sort((a, b) => b.count - a.count || a.reading.localeCompare(b.reading, 'ja'));
+      return { ...row, entries, totalReadings: entries.length };
+    });
+    return rows;
+  }
+
+  // Complete English A-Z Keyword Dictionary Index!
+  function buildEnglishIndex(pool) {
+    const byLetter = new Map();
+    for (let c = 65; c <= 90; c++) byLetter.set(String.fromCharCode(c), []);
+    for (const it of pool) {
+      const m = String(it.meaning || '').trim();
+      const lead = m[0]?.toUpperCase();
+      if (lead && byLetter.has(lead)) byLetter.get(lead).push(it);
+    }
+    for (const list of byLetter.values()) {
+      list.sort((a, b) => a.meaning.localeCompare(b.meaning, 'en') || a.freqRank - b.freqRank);
+    }
+    return byLetter;
   }
 
   // Verified SKIP-matched Radical Assembly rounds for Kyoto Museum "Radical Forge" (部首合体) game!
@@ -1548,6 +1714,9 @@ export function buildPosterData(host) {
   api.matchesFilters = matchesFilters;
   api.colorFor = colorFor;
   api.getTopWord = getTopWord;
+  api.getTopWords = getTopWords;
+  api.buildReadingIndex = buildReadingIndex;
+  api.buildEnglishIndex = buildEnglishIndex;
   api.buildForgeRounds = buildForgeRounds;
   api.buildChainGraph = buildChainGraph;
   return api;
