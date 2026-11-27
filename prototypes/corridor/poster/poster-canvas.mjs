@@ -12,6 +12,7 @@
 // • 120fps Offscreen Broadsheet Cache + 3-Stage Semantic Zoom + Direct Trackpad/Safari/Touch Hand!
 
 import { PAPER_STOCKS } from './poster-data.mjs';
+import { loadStrokeAtlas, getStrokeStartPoints } from './poster-strokes.mjs';
 
 const MINCHO_STACK = '"Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif';
 const SANS_STACK = '-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif';
@@ -45,7 +46,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
   const ctx = canvas.getContext('2d', { alpha: false });
   const mctx = minimapCanvas?.getContext('2d') || null;
 
-  const cam = { x: 0, y: 0, zoom: 1, tx: 0, ty: 0, tZoom: 1, minZoom: 0.35, maxZoom: 9.0 };
+  const cam = { x: 0, y: 0, zoom: 1, tx: 0, ty: 0, tZoom: 1, minZoom: 0.35, maxZoom: 12.0 };
 
   let vw = 1280;
   let vh = 760;
@@ -74,10 +75,13 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
   let relationLens = 'none'; // 'none' | 'words' | 'sound' | 'radical' | 'parts'
   let paper = PAPER_STOCKS[0];
   let colorBy = 'mono';
+  let showStudyMarks = false; // Explicit off-by-default "My Marks (朱・金)" orthogonal overlay
   let sheetMode = 'wall'; // 'wall' | 'grouped' | 'scale'
   let scaleBy = 'freq';   // 'freq' | 'words' | 'grade' | 'srs'
   let fullscreenMode = false;
   let dataRef = null;
+  let paused = true;      // Starts paused until poster open() — 0 ticks & 0 cache bytes while closed!
+  let strokeAtlasRequested = false;
 
   // Live cursor screen & world coordinates (powers FUNKY REMIX magnetic optical bulge & Elevated card hover!)
   let mouseSx = -9999;
@@ -133,14 +137,48 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
   let pinchDist = 0;
   let miniDragging = false;
 
+  function stageForTilePx(tilePx) {
+    return tilePx >= 210 ? 3 : tilePx >= 108 ? 2 : tilePx >= 58 ? 1 : 0;
+  }
+
   function invalidateCache() {
     sheetCacheValid = false;
     minimapDirty = true;
   }
 
   function scheduleDraw() {
+    if (paused) return;
     dirty = true;
     if (!rafId) rafId = requestAnimationFrame(tick);
+  }
+
+  function setPaused(on) {
+    const next = Boolean(on);
+    if (next === paused) return;
+    paused = next;
+    if (paused) {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      dirty = false;
+      morphing = false;
+      elevProg = 0;
+      elevTarget = 0;
+      elevatedMode = false;
+      elevHoverChar = null;
+      hoverChar = null;
+      beaconChar = null;
+      beaconUntil = 0;
+      huntRadarChar = null;
+      // Release ~36 MB offscreen broadsheet bitmap & minimap buffer immediately on close!
+      sheetCache.width = 0;
+      sheetCache.height = 0;
+      sheetCacheValid = false;
+      miniBuffer.width = 0;
+      miniBuffer.height = 0;
+      minimapDirty = true;
+    } else {
+      invalidateCache();
+      scheduleDraw();
+    }
   }
 
   function resize() {
@@ -244,9 +282,10 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
   }
 
   // Compute exact broadsheet layout for Wall / Grouped / Dramatic Scale!
-  function setLayout({ data, groups, matchSet, colorMode, mode, scaleMetric = 'freq', paperStock, titleJa, subtitle, animate = true, autoFit = false }) {
+  function setLayout({ data, groups, matchSet, colorMode, studyMarks = false, mode, scaleMetric = 'freq', paperStock, titleJa, subtitle, animate = true, autoFit = false }) {
     dataRef = data;
     colorBy = colorMode;
+    showStudyMarks = Boolean(studyMarks);
     sheetMode = mode;
     scaleBy = scaleMetric || 'freq';
     if (paperStock) paper = paperStock;
@@ -329,7 +368,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
           { title: 'TIER 3 · FLUENT 401–1,000 KANJI (1.35× SIZE)', items: sorted.filter((x) => x.freqRank > 400 && x.freqRank <= 1000) },
           { title: 'TIER 4 · COMPLETE 1,001+ KANJI (0.85× SIZE)', items: sorted.filter((x) => x.freqRank > 1000) },
         ].filter((g) => g.items.length);
-        multFn = (it) => (it.freqRank <= 50 ? 3.1 : it.freqRank <= 100 ? 2.6 : it.freqRank <= 400 ? 1.95 : it.freqRank <= 1000 ? 1.32 : 0.85);
+        multFn = (it) => (it.freqRank <= 100 ? 2.75 : it.freqRank <= 400 ? 1.95 : it.freqRank <= 1000 ? 1.32 : 0.85);
         badgeFn = (it) => (it.freqRank <= 400 ? `#${it.freqRank}` : '');
       } else if (scaleBy === 'words') {
         const sorted = [...flatAll].sort((a, b) => b.wordCount - a.wordCount || a.freqRank - b.freqRank);
@@ -432,7 +471,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
           const gx = padX + bestC * (colW + colGap);
           const gy = colY[bestC];
           const headH = 24;
-          const knownCount = g.items.filter((x) => x.srsTier !== 'unseen' && x.srsTier !== 'frontier').length;
+          const knownCount = g.items.filter((x) => x.kanjiStudy?.enrolled).length;
           const gMeta = {
             id: g.id, title: g.title, shortMark: g.shortMark, sub: g.sub,
             y: gy, headH, count: g.items.length, knownCount, filterSpec: g.filterSpec,
@@ -455,7 +494,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       } else {
         for (const g of nonEmptyGroups) {
           const headH = 26;
-          const knownCount = g.items.filter((x) => x.srsTier !== 'unseen' && x.srsTier !== 'frontier').length;
+          const knownCount = g.items.filter((x) => x.kanjiStudy?.enrolled).length;
           const headRect = { x: gridOffsetX, y: cursorY, w: rawGridW, h: headH };
           const gMeta = {
             id: g.id, title: g.title, shortMark: g.shortMark, sub: g.sub,
@@ -482,10 +521,16 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     function assignTile(it, tx, ty, tSize, orderIdx, total) {
       const dim = Boolean(matchSet && !matchSet.has(it.char));
       const color = data.colorFor(it, colorBy, isDark);
-      const isKnown = it.srsTier !== 'unseen' && it.srsTier !== 'frontier';
-      const srsDot = isKnown ? it.srsTierMeta[isDark ? 'darkColor' : 'color'] : null;
-      const unseenSrs = colorBy === 'srs' && it.srsTier === 'unseen';
-      const isFrontierSrs = colorBy === 'srs' && it.srsTier === 'frontier';
+      const enrolled = Boolean(it.kanjiStudy?.enrolled);
+      const studyStatus = it.kanjiStudy?.status || 'none';
+      const isDue = Boolean(it.kanjiStudy?.isServableDue);
+      const wordSeen = !enrolled && Boolean(it.relatedWords?.studiedCount > 0);
+      const isFrontier = Boolean(it.frontier?.isSuggested);
+      const skill = it.skillEvidence || { reading: null, strokes: null, writing: null, attemptCount: 0 };
+      const hasPractice = Boolean(skill.attemptCount > 0);
+      const srsDot = null; // Replaced by 5-channel Bokuten × Maki-e × Shuten × Kenten semiology
+      const unseenSrs = colorBy === 'srs' && !enrolled && !wordSeen && !isFrontier && !hasPractice;
+      const isFrontierSrs = (colorBy === 'srs' || showStudyMarks) && isFrontier;
       let t = tileByChar.get(it.char);
       if (!t) {
         t = {
@@ -495,6 +540,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
           sa: 0, a: animate ? 0 : 1, ta: 1,
           delay: 0,
           color, srsDot, dim, unseenSrs, isFrontierSrs,
+          enrolled, studyStatus, isDue, wordSeen, isFrontier, skill, hasPractice,
         };
         tileByChar.set(it.char, t);
       } else {
@@ -503,6 +549,8 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
         t.sSize = t.size || tSize;
         t.tx = tx; t.ty = ty; t.tSize = tSize; t.ta = 1;
         t.color = color; t.srsDot = srsDot; t.dim = dim; t.unseenSrs = unseenSrs; t.isFrontierSrs = isFrontierSrs;
+        t.enrolled = enrolled; t.studyStatus = studyStatus; t.isDue = isDue; t.wordSeen = wordSeen;
+        t.isFrontier = isFrontier; t.skill = skill; t.hasPractice = hasPractice;
       }
       t.scaleBadge = '';
       t.delay = animate ? (orderIdx / Math.max(1, total)) * (total > 3000 ? 55 : 85) : 0;
@@ -627,11 +675,13 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     scheduleDraw();
   }
 
-  // Click any optical zoom altitude (0=Wall, 1=Meanings, 2=Cards, 3=Microscope) to glide straight there!
+  // Click any optical zoom altitude (0=Wall, 1=Gloss, 2=Cards, 3=Microscope) driven by physical rendered tile size!
   function zoomToStage(stageIdx) {
     if (stageIdx <= 0) { fitToScreen(true); return; }
-    const targetZ = stageIdx === 1 ? 2.1 : stageIdx === 2 ? 3.45 : 5.2;
     const anchor = selectedChar ? tileByChar.get(selectedChar) : null;
+    const baseCell = Math.max(14, (anchor?.tSize || sheet.cell || 28));
+    const targetTilePx = stageIdx === 1 ? 74 : stageIdx === 2 ? 132 : 236;
+    const targetZ = targetTilePx / baseCell;
     cam.tZoom = clamp(targetZ, cam.minZoom, cam.maxZoom);
     if (anchor) {
       cam.tx = anchor.tx;
@@ -846,7 +896,6 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     const sy = e.clientY - rect.top;
     mouseSx = sx;
     mouseSy = sy;
-    if (colorBy === 'funky') scheduleDraw();
 
     if (elevatedMode && elevProg > 0.3) {
       const eh = hitTestElevated(sx, sy);
@@ -962,7 +1011,6 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
   canvas.addEventListener('pointerleave', () => {
     mouseSx = -9999;
     mouseSy = -9999;
-    if (colorBy === 'funky') scheduleDraw();
     if (hoverChar || elevHoverChar) {
       hoverChar = null;
       elevHoverChar = null;
@@ -1002,6 +1050,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
 
   function tick(now) {
     rafId = 0;
+    if (paused) return;
     let keepGoing = false;
 
     const dx = cam.tx - cam.x;
@@ -1053,12 +1102,14 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     draw();
     drawMinimap();
     const overflows = (sheet.w * cam.zoom > vw * 0.96) || (sheet.h * cam.zoom > vh * 0.96);
-    const stageIdx = cam.zoom >= 4.35 ? 3 : cam.zoom >= 2.95 ? 2 : cam.zoom >= 1.75 ? 1 : 0;
-    const stageLabel = ['Wall', 'Meanings', 'Cards', 'Microscope'][stageIdx];
+    const refAnchor = selectedChar ? tileByChar.get(selectedChar) : null;
+    const refCell = sheetMode === 'scale' && refAnchor ? (refAnchor.size || sheet.cell) : sheet.cell;
+    const stageIdx = stageForTilePx(refCell * cam.zoom);
+    const stageLabel = ['Wall', 'Gloss', 'Cards', 'Microscope'][stageIdx];
     callbacks.onCamera?.(cam.zoom, overflows, stageIdx, stageLabel);
 
     dirty = false;
-    if (keepGoing || dirty) rafId = requestAnimationFrame(tick);
+    if (!paused && (keepGoing || dirty)) rafId = requestAnimationFrame(tick);
   }
 
   function drawSheetFrame(c, zoomRef) {
@@ -1201,7 +1252,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     if (sheetMode === 'grouped') {
       for (const g of sheet.groups) {
         const r = g.headRect;
-        const lblRight = g.knownCount > 0 ? `${g.knownCount}/${g.count} SRS` : `${g.count}`;
+        const lblRight = g.knownCount > 0 ? `${g.knownCount}/${g.count} in Review` : `${g.count}`;
         c.font = `500 10px ${SANS_STACK}`;
         const rightW = c.measureText(lblRight).width + 10;
 
@@ -1247,40 +1298,141 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     }
   }
 
+  function drawCornerCrops(c, x0, y0, sz, color, z) {
+    const leg = Math.max(2.4, sz * 0.18);
+    const pad = Math.max(0.6, sz * 0.03);
+    const l = x0 + pad;
+    const t = y0 + pad;
+    const r = x0 + sz - pad;
+    const b = y0 + sz - pad;
+    c.strokeStyle = color;
+    c.lineWidth = Math.max(0.85, 1.15 / z);
+    c.beginPath();
+    c.moveTo(l, t + leg); c.lineTo(l, t); c.lineTo(l + leg, t);
+    c.moveTo(r - leg, t); c.lineTo(r, t); c.lineTo(r, t + leg);
+    c.moveTo(l, b - leg); c.lineTo(l, b); c.lineTo(l + leg, b);
+    c.moveTo(r - leg, b); c.lineTo(r, b); c.lineTo(r, b - leg);
+    c.stroke();
+  }
+
+  function drawKentenTriad(c, t, xRight, cy, sz, z, tileStage) {
+    if (!t.hasPractice) return;
+    const slots = [t.skill.reading, t.skill.strokes, t.skill.writing];
+    const labels = ['読', '画', '書'];
+    const col = paper.accentTeal;
+    c.save();
+    if (tileStage >= 3) {
+      const gap = sz * 0.088;
+      const startY = cy - gap;
+      const r = Math.max(2.6 / z, sz * 0.015);
+      const lblPx = Math.max(9.5 / z, sz * 0.038);
+      c.font = `600 ${lblPx}px ${MINCHO_STACK}`;
+      c.textAlign = 'right';
+      c.textBaseline = 'middle';
+      for (let i = 0; i < 3; i++) {
+        const st = slots[i];
+        if (!st) continue;
+        const py = startY + i * gap;
+        c.fillStyle = paper.inkSoft;
+        c.fillText(labels[i], xRight - r * 2.1, py);
+        c.beginPath();
+        c.arc(xRight, py, r, 0, Math.PI * 2);
+        if (st === 'unaided') {
+          c.fillStyle = col;
+          c.fill();
+        } else {
+          c.strokeStyle = col;
+          c.lineWidth = Math.max(1.1 / z, sz * 0.006);
+          c.stroke();
+        }
+      }
+    } else {
+      const step = Math.max(2.2, sz * 0.14);
+      const r = clamp(sz * 0.044, 1.1 / Math.max(0.6, z), sz * 0.056);
+      for (let i = 0; i < 3; i++) {
+        const st = slots[i];
+        if (!st) continue;
+        const py = cy + (i - 1) * step;
+        c.beginPath();
+        c.arc(xRight, py, r, 0, Math.PI * 2);
+        if (st === 'unaided') {
+          c.fillStyle = col;
+          c.fill();
+        } else {
+          c.strokeStyle = col;
+          c.lineWidth = Math.max(0.75, 0.95 / z);
+          c.stroke();
+        }
+      }
+    }
+    c.restore();
+  }
+
+  function makiGoldStyle(status, isDark) {
+    if (status === 'paused') {
+      return {
+        fill: isDark ? 'rgba(160,174,198,0.10)' : 'rgba(120,128,142,0.08)',
+        rim: isDark ? 'rgba(160,174,198,0.48)' : 'rgba(120,128,142,0.45)',
+        rule: isDark ? '#9aa8bd' : '#7b8494',
+        ruleH: 1.4,
+      };
+    }
+    if (status === 'mastered') {
+      return {
+        fill: isDark ? 'rgba(245,208,112,0.32)' : 'rgba(168,112,14,0.28)',
+        rim: isDark ? 'rgba(246,210,114,0.62)' : 'rgba(154,100,12,0.52)',
+        rule: isDark ? '#f6d272' : '#8a5808',
+        ruleH: 2.5,
+      };
+    }
+    if (status === 'growing') {
+      return {
+        fill: isDark ? 'rgba(240,200,110,0.22)' : 'rgba(182,128,22,0.20)',
+        rim: isDark ? 'rgba(235,185,82,0.42)' : 'rgba(166,114,20,0.36)',
+        rule: isDark ? '#ebb952' : '#a37114',
+        ruleH: 2.0,
+      };
+    }
+    // learning / due base Maki-e champagne gold
+    return {
+      fill: isDark ? 'rgba(236,196,104,0.14)' : 'rgba(196,148,46,0.13)',
+      rim: isDark ? 'rgba(227,190,104,0.32)' : 'rgba(184,139,46,0.30)',
+      rule: isDark ? '#e3be68' : '#b88b2e',
+      ruleH: 1.6,
+    };
+  }
+
   function drawStaticTiles(c, tileList, semanticStage, visL, visR, visT, visB, applyFocus, skipHover) {
     const isFunky = colorBy === 'funky';
-    const colored = colorBy !== 'mono';
+    const isMastery = colorBy === 'srs';
+    const showMarks = isMastery || showStudyMarks;
+    const colored = colorBy !== 'mono' && !isMastery;
     const hasRel = applyFocus && relationLens !== 'none' && relationMap.size > 0;
     const hasSearchPrev = applyFocus && Boolean(searchPreviewSet && searchPreviewSet.size > 0);
     const z = cam.zoom;
 
-    // === FUNKY REMIX: KALEIDOSCOPIC POP-ART × RISOGRAPH × MAGNETIC OPTICAL DEPTH! ===
+    // === ORDER REMIX (Order-Grounded Vivid Mode — zero overlap, zero random tilt, zero anaglyph blur!) ===
     if (isFunky && semanticStage < 2) {
-      const mWorld = mouseSx > -9000 ? screenToWorld(mouseSx, mouseSy) : null;
-      const magRadius = 155 / Math.max(0.55, z);
       c.textAlign = 'center';
       c.textBaseline = 'middle';
+      let lastFont = '';
 
       for (const t of tileList) {
         if (t.a <= 0.02) continue;
         const baseSz = t.size || sheet.cell;
-        const halfCheck = baseSz * 0.9;
+        const halfCheck = baseSz * 0.6;
         if (t.x + halfCheck < visL || t.x - halfCheck > visR || t.y + halfCheck < visT || t.y - halfCheck > visB) continue;
 
-        const cp = t.char.codePointAt(0) || 1;
-        const freqPop = t.item.freqRank <= 120 ? 1.38 : t.item.freqRank <= 450 ? 1.16 : t.item.freqRank <= 1200 ? 0.96 : 0.80;
-        const rhythm = 0.88 + ((cp * 17) % 10) * 0.032; // bold organic size rhythm!
-        let magBoost = 1;
-        if (mWorld) {
-          const dist = Math.hypot(t.x - mWorld.x, t.y - mWorld.y);
-          if (dist < magRadius) {
-            const p = 1 - dist / magRadius;
-            magBoost = 1 + p * p * 0.62;
-          }
-        }
-        const sz = baseSz * freqPop * rhythm * magBoost;
+        const tilePx = baseSz * z;
+        const tileStage = stageForTilePx(tilePx);
+        if (tileStage >= 2) continue;
+
+        // Strict order-grounded scale inside cell bounds (ZERO neighbor overlap!)
+        const freqScale = t.enrolled ? 0.96 : t.item.freqRank <= 250 ? 0.95 : t.item.freqRank <= 800 ? 0.90 : 0.84;
+        const sz = baseSz * freqScale;
         const half = sz * 0.5;
-        const tilt = (((cp * 13) % 11) - 5) * 0.015; // playful ±4.3° risograph tilt!
+        const x0 = t.x - half;
+        const y0 = t.y - half;
         const isSel = applyFocus && t.char === selectedChar;
         const rel = hasRel ? relationMap.get(t.char) : null;
         const col = t.color || '#00e5ff';
@@ -1289,48 +1441,41 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
         if (t.dim) alpha *= 0.14;
         else if (hasRel && !isSel && !rel) alpha *= 0.22;
 
-        c.save();
         c.globalAlpha = alpha;
-        c.translate(t.x, t.y);
-        c.rotate(isSel ? 0 : tilt);
-
-        // Layered 3D Chromatic Risograph Offset Shadows (Electric Cyan & Hot Magenta depth!)
-        const off = Math.max(1.2, sz * 0.065);
-        c.fillStyle = hexToRgba('#00f0ff', 0.26);
-        roundRectPath(c, -half - off, -half + off * 0.6, sz, sz, sz * 0.16);
-        c.fill();
-        c.fillStyle = hexToRgba('#ff2a85', 0.24);
-        roundRectPath(c, -half + off, -half - off * 0.4, sz, sz, sz * 0.16);
+        c.fillStyle = isSel ? col : (t.item.freqRank <= 300 || t.enrolled ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.05)');
+        roundRectPath(c, x0, y0, sz, sz, sz * 0.14);
         c.fill();
 
-        // Luminous Jewel-Box Tile Plate
-        c.fillStyle = isSel ? col : hexToRgba(col, magBoost > 1.08 ? 0.34 : 0.19);
-        roundRectPath(c, -half, -half, sz, sz, sz * 0.16);
-        c.fill();
-
-        c.strokeStyle = isSel ? '#ffffff' : hexToRgba(col, magBoost > 1.08 ? 0.98 : 0.72);
-        c.lineWidth = Math.max(0.8, (isSel ? 2.4 : 1.15) / z);
+        c.strokeStyle = isSel ? '#ffffff' : col;
+        c.lineWidth = Math.max(0.75, (isSel ? 2.2 : (t.item.freqRank <= 300 || t.enrolled ? 1.25 : 0.7)) / z);
         c.stroke();
 
-        // Bold High-Contrast Glyph with Anaglyph Echo!
-        const fPx = Math.round(sz * (semanticStage === 1 ? 0.54 : 0.70) * 10) / 10;
-        c.font = `700 ${fPx}px ${MINCHO_STACK}`;
-        if (!isSel) {
-          c.fillStyle = hexToRgba('#ff2a85', 0.48);
-          c.fillText(t.char, off * 0.55, (semanticStage === 1 ? -sz * 0.08 : 0) + off * 0.35);
-          c.fillStyle = hexToRgba('#00f0ff', 0.48);
-          c.fillText(t.char, -off * 0.55, (semanticStage === 1 ? -sz * 0.08 : 0) - off * 0.25);
-        }
+        const fPx = Math.round(sz * (tileStage === 1 ? 0.54 : 0.68) * 10) / 10;
+        const fSpec = `${t.item.freqRank <= 300 || isSel ? 700 : 500} ${fPx}px ${MINCHO_STACK}`;
+        if (fSpec !== lastFont) { c.font = fSpec; lastFont = fSpec; }
         c.fillStyle = isSel ? '#0b0520' : (t.item.freqRank <= 300 ? '#ffffff' : col);
-        c.fillText(t.char, 0, semanticStage === 1 ? -sz * 0.08 : sz * 0.02);
+        c.fillText(t.char, t.x, tileStage === 1 ? t.y - sz * 0.08 : t.y + sz * 0.02);
 
-        if (semanticStage === 1) {
-          c.font = `600 ${Math.round(sz * 0.145 * 10) / 10}px ${SANS_STACK}`;
-          c.fillStyle = isSel ? '#0b0520' : '#ffffff';
-          const shortGloss = t.item.meaning.length > 8 ? `${t.item.meaning.slice(0, 7)}…` : t.item.meaning;
-          c.fillText(shortGloss, 0, half - sz * 0.16);
+        if (tileStage === 1) {
+          c.font = `600 ${Math.max(10.5 / z, sz * 0.145)}px ${SANS_STACK}`;
+          c.fillStyle = isSel ? '#0b0520' : 'rgba(255,255,255,0.90)';
+          const shortGloss = t.item.meaning.length > 9 ? `${t.item.meaning.slice(0, 8)}…` : t.item.meaning;
+          c.fillText(shortGloss, t.x, y0 + sz - sz * 0.15);
+          lastFont = '';
         }
-        c.restore();
+
+        if (showStudyMarks && !t.dim) {
+          if (t.isDue) {
+            const st = clamp(sz * 0.17, 3 / z, sz * 0.20);
+            c.fillStyle = '#ff4d42';
+            c.fillRect(x0 + sz - st - 1.5 / z, y0 + 1.5 / z, st, st);
+          } else if (t.enrolled) {
+            c.fillStyle = '#f6d272';
+            c.fillRect(x0 + sz * 0.12, y0 + sz - Math.max(1.8 / z, sz * 0.07), sz * 0.76, Math.max(1.8 / z, sz * 0.07));
+          } else if (t.isFrontier) {
+            drawCornerCrops(c, x0, y0, sz, '#4ad8de', z);
+          }
+        }
       }
       c.globalAlpha = 1;
       return;
@@ -1339,13 +1484,23 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     c.textAlign = 'center';
     c.textBaseline = 'middle';
 
-    // Pass A: Tile Backgrounds & Crisp Frames
+    // Helper for clean measured text fitting (never chops mid-word unnecessarily)
+    const fitText = (text, maxW) => {
+      let s = String(text || '');
+      if (!s || c.measureText(s).width <= maxW) return s;
+      while (s.length > 1 && c.measureText(`${s}…`).width > maxW) s = s.slice(0, -1);
+      return `${s}…`;
+    };
+
+    // Pass A: Tile Backgrounds, Orthogonal 5-Channel Study Marks & Crisp Frames
     for (const t of tileList) {
       if (t.a <= 0.02) continue;
       const sz = t.size || sheet.cell;
       const half = sz * 0.5;
       if (t.x + half < visL || t.x - half > visR || t.y + half < visT || t.y - half > visB) continue;
 
+      const tilePx = sz * z;
+      const tileStage = stageForTilePx(tilePx);
       const isSel = applyFocus && t.char === selectedChar;
       const isSearchHit = hasSearchPrev && searchPreviewSet.has(t.char);
       const isSearchTop = hasSearchPrev && t.char === searchPreviewFocus;
@@ -1353,62 +1508,103 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       const x0 = t.x - half;
       const y0 = t.y - half;
 
-      if (isSearchTop) {
-        c.fillStyle = paper.accentShu;
-        c.fillRect(x0 + 0.3, y0 + 0.3, sz - 0.6, sz - 0.6);
-      } else if (isSearchHit) {
-        c.fillStyle = hexToRgba(paper.accentShu, paper.dark ? 0.30 : 0.20);
-        c.fillRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
-      } else if (isSel && !colored) {
-        c.fillStyle = paper.ink;
-        c.fillRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
-      } else if (isSel && colored && t.color) {
-        c.fillStyle = hexToRgba(t.color, paper.dark ? 0.30 : 0.22);
-        c.fillRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
-      } else if (rel) {
-        c.fillStyle = hexToRgba(rel.color, paper.dark ? 0.26 : 0.16);
-        c.fillRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
-      } else if (t.isFrontierSrs && !t.dim) {
-        c.fillStyle = hexToRgba(paper.accentTeal, paper.dark ? 0.20 : 0.13);
-        c.fillRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
-      } else if (colored && t.color && !t.dim && !t.unseenSrs) {
-        c.fillStyle = hexToRgba(t.color, paper.dark ? 0.16 : 0.11);
-        c.fillRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
-      }
+      // Stage 3 Specimen Plates draw their own warm raised card in Pass B
+      if (tileStage < 3) {
+        if (isSearchTop) {
+          c.fillStyle = paper.accentShu;
+          c.fillRect(x0 + 0.3, y0 + 0.3, sz - 0.6, sz - 0.6);
+        } else if (isSearchHit) {
+          c.fillStyle = hexToRgba(paper.accentShu, paper.dark ? 0.30 : 0.20);
+          c.fillRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
+        } else if (isSel && !colored && !isMastery && !(showMarks && t.enrolled)) {
+          c.fillStyle = paper.ink;
+          c.fillRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
+        } else if (isSel && colored && t.color) {
+          c.fillStyle = hexToRgba(t.color, paper.dark ? 0.30 : 0.22);
+          c.fillRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
+        } else if (rel) {
+          c.fillStyle = hexToRgba(rel.color, paper.dark ? 0.26 : 0.16);
+          c.fillRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
+        } else if (showMarks && t.enrolled && !t.dim && (!colored || isMastery)) {
+          // CHANNEL 4: Direct Review Enrollment — SOLE owner of Maki-e Gold ground wash!
+          const gStyle = makiGoldStyle(t.studyStatus, paper.dark);
+          c.fillStyle = gStyle.fill;
+          c.fillRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
+        } else if (colored && t.color && !t.dim) {
+          c.fillStyle = hexToRgba(t.color, paper.dark ? 0.16 : 0.11);
+          c.fillRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
+        }
 
-      if (isSearchTop || isSel) {
-        c.strokeStyle = isSearchTop ? paper.accentShu : (colored && t.color ? t.color : paper.accentShu);
-        c.lineWidth = Math.max(1.3, 2.2 / z);
-        c.strokeRect(x0 + 0.8, y0 + 0.8, sz - 1.6, sz - 1.6);
-      } else if (isSearchHit) {
-        c.strokeStyle = hexToRgba(paper.accentShu, 0.85);
-        c.lineWidth = Math.max(0.9, 1.4 / z);
-        c.strokeRect(x0 + 0.6, y0 + 0.6, sz - 1.2, sz - 1.2);
-      } else if (rel) {
-        c.strokeStyle = hexToRgba(rel.color, 0.82);
-        c.lineWidth = Math.max(0.9, 1.35 / z);
-        c.strokeRect(x0 + 0.6, y0 + 0.6, sz - 1.2, sz - 1.2);
-      } else if (t.isFrontierSrs && !t.dim) {
-        c.strokeStyle = hexToRgba(paper.accentTeal, 0.55);
-        c.lineWidth = Math.max(0.6, 0.85 / z);
-        c.strokeRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
-      } else if (semanticStage >= 1 && !t.dim) {
-        c.strokeStyle = paper.gridLine;
-        c.lineWidth = Math.max(0.35, 0.6 / z);
-        c.strokeRect(x0 + 0.4, y0 + 0.4, sz - 0.8, sz - 0.8);
+        // Borders & Orthogonal Study Channels (NEVER mixed or overwritten)
+        if (isSearchTop || isSel) {
+          c.strokeStyle = isSearchTop ? paper.accentShu : (colored && t.color ? t.color : paper.accentShu);
+          c.lineWidth = Math.max(1.3, 2.2 / z);
+          c.strokeRect(x0 + 0.8, y0 + 0.8, sz - 1.6, sz - 1.6);
+        } else if (isSearchHit) {
+          c.strokeStyle = hexToRgba(paper.accentShu, 0.85);
+          c.lineWidth = Math.max(0.9, 1.4 / z);
+          c.strokeRect(x0 + 0.6, y0 + 0.6, sz - 1.2, sz - 1.2);
+        } else if (rel) {
+          c.strokeStyle = hexToRgba(rel.color, 0.82);
+          c.lineWidth = Math.max(0.9, 1.35 / z);
+          c.strokeRect(x0 + 0.6, y0 + 0.6, sz - 1.2, sz - 1.2);
+        } else if (showMarks && t.enrolled && !t.dim) {
+          const gStyle = makiGoldStyle(t.studyStatus, paper.dark);
+          c.strokeStyle = gStyle.rim;
+          c.lineWidth = Math.max(0.65, 1.0 / z);
+          c.strokeRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
+        } else if (tileStage >= 1 && !t.dim) {
+          c.strokeStyle = paper.gridLine;
+          c.lineWidth = Math.max(0.35, 0.6 / z);
+          c.strokeRect(x0 + 0.4, y0 + 0.4, sz - 0.8, sz - 0.8);
+        }
+
+        // Orthogonal Marks baked cleanly into tile (at Wall, Gloss, and Cards!)
+        if (showMarks && !t.dim) {
+          // Channel 4 foot gold rule + Vermilion Shuten (朱点) Due stamp
+          if (t.enrolled) {
+            const gStyle = makiGoldStyle(t.studyStatus, paper.dark);
+            const rh = Math.max(1.3, gStyle.ruleH / Math.sqrt(Math.max(0.6, z)));
+            c.fillStyle = gStyle.rule;
+            c.fillRect(x0 + 1.2, y0 + sz - rh - 0.5, sz - 2.4, rh);
+            if (t.isDue) {
+              const st = clamp(sz * 0.17, 3.0 / Math.max(0.7, z), sz * 0.20);
+              c.fillStyle = paper.accentShu;
+              c.fillRect(x0 + sz - st - 1.2, y0 + 1.2, st, st);
+            }
+          }
+          // Channel 2: Word-Evidence Exposure (non-enrolled) — whisper indigo hairline underline (薄藍)
+          if (t.wordSeen) {
+            const uw = sz * 0.62;
+            const uh = Math.max(1.1, 1.5 / Math.sqrt(Math.max(0.6, z)));
+            c.fillStyle = hexToRgba(paper.accentAi, paper.dark ? 0.88 : 0.78);
+            c.fillRect(t.x - uw * 0.5, y0 + sz - uh - 1.2, uw, uh);
+          }
+          // Channel 3: Frontier Suggestion (non-enrolled) — 4 woodblock registration corner crop-marks (0% fill!)
+          if (t.isFrontier) {
+            drawCornerCrops(c, x0, y0, sz, hexToRgba(paper.accentTeal, paper.dark ? 0.86 : 0.76), z);
+          }
+          // Channel 5: Local Practice Evidence — vertical right-edge Kenten triad (読 · 画 · 書)
+          if (t.hasPractice) {
+            drawKentenTriad(c, t, x0 + sz - Math.max(2.6, sz * 0.095), t.y, sz, z, tileStage);
+          }
+        }
       }
     }
 
-    // Pass B: Crisp Vector Kanji Glyphs
+    // Pass B: Crisp Vector Kanji Glyphs & Raised Stage-3 Specimen Plates
     let lastFont = '';
     for (const t of tileList) {
       if (t.a <= 0.02) continue;
-      if (skipHover && t.char === hoverChar) continue;
+      if (skipHover && t.char === hoverChar && stageForTilePx((t.size || sheet.cell) * z) < 2) continue;
       const sz = t.size || sheet.cell;
       const half = sz * 0.5;
       if (t.x + half < visL || t.x - half > visR || t.y + half < visT || t.y - half > visB) continue;
 
+      const tilePx = sz * z;
+      const tileStage = stageForTilePx(tilePx);
       const isSel = applyFocus && t.char === selectedChar;
+      const isHov = applyFocus && t.char === hoverChar;
       const isSearchHit = hasSearchPrev && searchPreviewSet.has(t.char);
       const isSearchTop = hasSearchPrev && t.char === searchPreviewFocus;
       const rel = hasRel ? relationMap.get(t.char) : null;
@@ -1417,231 +1613,337 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       if (t.dim) alpha *= 0.14;
       else if (hasSearchPrev && !isSearchHit && !isSearchTop) alpha *= 0.18;
       else if (hasRel && !isSel && !rel) alpha *= 0.22;
-      else if (t.unseenSrs && !isSel && !rel && !isSearchHit) alpha *= 0.26;
+      else if (isMastery && !isSel && !rel && !isSearchHit) {
+        // Channel 1–4 Sumi no Gosai ink-value hierarchy (Notan depth!)
+        if (t.enrolled) alpha *= 1.0;
+        else if (t.isFrontier) alpha *= 0.78;
+        else if (t.wordSeen || t.hasPractice) alpha *= 0.72;
+        else alpha *= 0.32;
+      }
 
       c.globalAlpha = alpha;
 
-      if (isSearchTop) c.fillStyle = '#fbf7ee';
-      else if (isSearchHit) c.fillStyle = paper.accentShu;
-      else if (isSel && !colored) c.fillStyle = paper.sheet;
-      else if (rel && !colored) c.fillStyle = rel.color;
-      else if (colored && t.color) c.fillStyle = t.color;
-      else c.fillStyle = paper.ink;
-
-      const tileStage = sheetMode === 'scale'
-        ? (sz * z >= 126 ? 3 : sz * z >= 82 ? 2 : sz * z >= 46 ? 1 : 0)
-        : semanticStage;
-
-      // Subtle Scale-Mode rank/words stamp on monumental hero tiles so Scale explains itself instantly!
-      if (sheetMode === 'scale' && tileStage === 0 && t.scaleBadge && sz >= 36) {
+      // Subtle Scale-Mode rank/words stamp ONLY when rendered size >= 65 CSS px!
+      if (sheetMode === 'scale' && tileStage === 0 && t.scaleBadge && tilePx >= 65) {
         c.save();
-        c.font = `700 ${Math.round(sz * 0.14 * 10) / 10}px ${SANS_STACK}`;
+        c.font = `700 ${Math.max(10 / z, sz * 0.135)}px ${SANS_STACK}`;
         c.textAlign = 'right';
-        c.fillStyle = isSel && !colored ? paper.sheet : paper.inkSoft;
+        c.fillStyle = isSel && !colored && !isMastery ? paper.sheet : paper.inkSoft;
         c.fillText(t.scaleBadge, t.x + half - sz * 0.07, t.y - half + sz * 0.14);
         c.restore();
       }
 
       if (tileStage === 3) {
-        // STAGE 4 MICROSCOPE: Sculptural Raised Specimen Plate + Shodō 田 Calligraphy Crosshair Grid!
-        const x0 = t.x - half + sz * 0.03;
-        const y0 = t.y - half + sz * 0.03;
-        const cw = sz * 0.94;
+        // === STAGE 4 MICROSCOPE / SPECIMEN PLATE (Monotonic 101–175px Hero Kanji · Max 4 Unclipped Groups · >=11.5px Floor!) ===
+        const x0 = t.x - half + sz * 0.035;
+        const y0 = t.y - half + sz * 0.035;
+        const cw = sz * 0.93;
+        const plateFill = isFunky
+          ? '#120a2c'
+          : (paper.dark ? (paper.id === 'sumi' ? '#191d26' : '#152440') : '#fffdf8');
+
         c.save();
-        c.shadowColor = paper.dark ? 'rgba(0,0,0,0.45)' : 'rgba(20,24,36,0.13)';
-        c.shadowBlur = 10 / z;
-        c.shadowOffsetY = 2.5 / z;
-        c.fillStyle = isSel && !colored ? paper.ink : (paper.dark ? '#152542' : '#fffdf7');
-        roundRectPath(c, x0, y0, cw, cw, sz * 0.06);
+        c.shadowColor = paper.dark ? 'rgba(0,0,0,0.48)' : 'rgba(20,24,36,0.13)';
+        c.shadowBlur = 12 / z;
+        c.shadowOffsetY = 3 / z;
+        c.fillStyle = plateFill;
+        roundRectPath(c, x0, y0, cw, cw, sz * 0.045);
         c.fill();
         c.restore();
 
+        // Subtle warm Maki-e Gold wash inside enrolled Specimen Plates (when Study Layer active)
+        if (showMarks && t.enrolled && !t.dim) {
+          const gStyle = makiGoldStyle(t.studyStatus, paper.dark);
+          c.save();
+          c.fillStyle = gStyle.fill;
+          roundRectPath(c, x0, y0, cw, cw, sz * 0.045);
+          c.fill();
+          c.fillStyle = gStyle.rule;
+          c.fillRect(x0 + cw * 0.03, y0 + cw - Math.max(2.6 / z, sz * 0.014), cw * 0.94, Math.max(2.6 / z, sz * 0.014));
+          c.restore();
+        }
+
+        // Plate Border: Warm Vermilion border on Selection (NO pitch-black inversion!)
         c.save();
-        c.strokeStyle = isSel && !colored ? paper.accentShu : paper.marginRule;
-        c.lineWidth = Math.max(0.5, (isSel ? 1.8 : 0.9) / z);
-        roundRectPath(c, x0, y0, cw, cw, sz * 0.06);
+        c.strokeStyle = isSel
+          ? paper.accentShu
+          : (rel ? rel.color : (showMarks && t.enrolled ? makiGoldStyle(t.studyStatus, paper.dark).rim : paper.marginRule));
+        c.lineWidth = Math.max(0.6 / z, (isSel ? 2.5 : (rel ? 1.8 : 1.0)) / z);
+        roundRectPath(c, x0, y0, cw, cw, sz * 0.045);
         c.stroke();
 
-        // Authentic Shodō 田 practice box behind the calligraphic glyph (upper-left quadrant!)
-        const gx0 = t.x - half + sz * 0.08;
-        const gy0 = t.y - half + sz * 0.17;
-        const gBox = sz * 0.42;
-        c.strokeStyle = isSel && !colored ? 'rgba(255,255,255,0.16)' : paper.gridLine;
-        c.lineWidth = Math.max(0.3, 0.5 / z);
-        c.strokeRect(gx0, gy0, gBox, gBox);
-        c.setLineDash([1.2, 1.4]);
-        c.beginPath();
-        c.moveTo(gx0 + gBox * 0.5, gy0); c.lineTo(gx0 + gBox * 0.5, gy0 + gBox);
-        c.moveTo(gx0, gy0 + gBox * 0.5); c.lineTo(gx0 + gBox, gy0 + gBox * 0.5);
-        c.stroke();
-        c.setLineDash([]);
+        // Frontier 4-corner woodblock registration crop-marks on plate corners
+        if (showMarks && t.isFrontier && !t.enrolled && !t.dim) {
+          drawCornerCrops(c, x0, y0, cw, hexToRgba(paper.accentTeal, paper.dark ? 0.85 : 0.72), z);
+        }
+        // Vermilion Shuten (朱点) Due corner stamp on plate top-right
+        if (showMarks && t.isDue && !t.dim) {
+          const st = Math.max(9 / z, cw * 0.068);
+          c.fillStyle = paper.accentShu;
+          roundRectPath(c, x0 + cw - st - cw * 0.035, y0 + cw * 0.035, st, st, st * 0.16);
+          c.fill();
+        }
+
+        // GROUP 1: Upper-Left Monotonic Shodō Hero Kanji Box (46–48% of card = 108–158 CSS px!)
+        const gx0 = x0 + cw * 0.04;
+        const gy0 = y0 + cw * 0.055;
+        const gBox = cw * 0.465;
+
+        // Subtle 6% opacity screen-space 田 calligraphy guide ONLY on focused/hovered tile!
+        if (isSel || isHov) {
+          c.strokeStyle = paper.dark ? 'rgba(243,237,224,0.08)' : 'rgba(23,30,41,0.065)';
+          c.lineWidth = 0.65 / z;
+          c.strokeRect(gx0, gy0, gBox, gBox);
+          c.setLineDash([3 / z, 3 / z]);
+          c.beginPath();
+          c.moveTo(gx0 + gBox * 0.5, gy0); c.lineTo(gx0 + gBox * 0.5, gy0 + gBox);
+          c.moveTo(gx0, gy0 + gBox * 0.5); c.lineTo(gx0 + gBox, gy0 + gBox * 0.5);
+          c.stroke();
+          c.setLineDash([]);
+        }
+
+        // Indigo bottom thread under Hero Box for Word-Evidence Exposure (non-enrolled)
+        if (showMarks && t.wordSeen && !t.dim) {
+          c.fillStyle = hexToRgba(paper.accentAi, paper.dark ? 0.88 : 0.78);
+          c.fillRect(gx0 + gBox * 0.12, gy0 + gBox + cw * 0.012, gBox * 0.76, Math.max(1.8 / z, cw * 0.01));
+        }
+
+        const heroPx = Math.round(sz * 0.465 * 10) / 10;
+        const heroSpec = `${isSel ? 600 : 500} ${heroPx}px ${MINCHO_STACK}`;
+        c.font = heroSpec;
+        lastFont = heroSpec;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillStyle = isFunky ? '#ffffff' : (colored && t.color ? t.color : paper.ink);
+        c.fillText(t.char, gx0 + gBox * 0.5, gy0 + gBox * 0.53);
+
+        // EXTREME FINAL ZOOM (>= 275px) on focused/hovered tile ONLY: inline KanjiVG stroke numbers (1, 2, 3...)!
+        if (tilePx >= 275 && (isSel || isHov)) {
+          const pts = getStrokeStartPoints(t.char);
+          if (!pts && !strokeAtlasRequested) {
+            strokeAtlasRequested = true;
+            void loadStrokeAtlas().then(() => { if (!paused) scheduleDraw(); });
+          } else if (pts && pts.length) {
+            const numPx = Math.max(10 / z, gBox * 0.088);
+            const padIn = gBox * 0.065;
+            const span = gBox - padIn * 2;
+            c.font = `700 ${numPx}px ${SANS_STACK}`;
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.lineJoin = 'round';
+            c.lineWidth = Math.max(3.0 / z, numPx * 0.30);
+            c.strokeStyle = plateFill;
+            c.fillStyle = paper.accentShu;
+            for (const pt of pts) {
+              const kx = clamp(pt.x - 2.6, 5, 104);
+              const ky = clamp(pt.y - 2.6, 7, 103);
+              const nx = gx0 + padIn + (kx / 109) * span;
+              const ny = gy0 + padIn + (ky / 109) * span;
+              c.strokeText(String(pt.n), nx, ny);
+              c.fillText(String(pt.n), nx, ny);
+            }
+            lastFont = '';
+          }
+        }
         c.restore();
+        continue;
       }
 
-      const fontRatio = tileStage === 3 ? 0.34 : tileStage === 2 ? 0.45 : tileStage === 1 ? 0.56 : (sheetMode === 'scale' ? 0.76 : 0.685);
-      const weight = isSel || rel || (sheetMode === 'scale' && t.item.kr <= 6) ? 600 : 500;
+      // Stages 0, 1, 2 Glyph Fill Color & Monotonic Scaling
+      if (isSearchTop) c.fillStyle = '#fbf7ee';
+      else if (isSearchHit) c.fillStyle = paper.accentShu;
+      else if (isSel && !colored && !isMastery && !(showMarks && t.enrolled)) c.fillStyle = paper.sheet;
+      else if (rel && !colored) c.fillStyle = rel.color;
+      else if (colored && t.color) c.fillStyle = t.color;
+      else c.fillStyle = paper.ink;
+
+      const fontRatio = tileStage === 2 ? 0.48 : tileStage === 1 ? 0.56 : (sheetMode === 'scale' ? 0.74 : 0.69);
+      const weight = isSel || rel || (showMarks && t.enrolled) || (sheetMode === 'scale' && t.item.kr <= 6) ? 600 : 500;
       const fPx = Math.round(sz * fontRatio * 10) / 10;
       const fontSpec = `${weight} ${fPx}px ${MINCHO_STACK}`;
       if (fontSpec !== lastFont) { c.font = fontSpec; lastFont = fontSpec; }
 
-      const glyphX = tileStage === 3 ? t.x - half + sz * 0.29 : t.x;
-      const glyphY = tileStage === 3 ? t.y - half + sz * 0.39 : tileStage === 2 ? t.y - sz * 0.095 : tileStage === 1 ? t.y - sz * 0.085 : t.y + sz * 0.02;
-      c.fillText(t.char, glyphX, glyphY);
-
-      if (t.srsDot && !t.dim) {
-        c.globalAlpha = Math.min(1, t.a * 0.92);
-        c.fillStyle = t.srsDot;
-        if (tileStage >= 2) {
-          const bw = (sz - 6) * clamp((t.item.srsScore || 24) / 100, 0.14, 1);
-          c.fillRect(t.x - half + 3, t.y + half - Math.max(1.8, sz * 0.05), bw, Math.max(1.1, sz * 0.04));
-        } else {
-          const r = Math.max(1.2, sz * 0.058);
-          c.beginPath();
-          c.arc(t.x + half - r * 1.9, t.y - half + r * 1.9, r, 0, Math.PI * 2);
-          c.fill();
-        }
-      }
+      const glyphY = tileStage === 2 ? t.y - sz * 0.11 : tileStage === 1 ? t.y - sz * 0.095 : t.y + sz * 0.02;
+      c.fillText(t.char, t.x, glyphY);
     }
 
-    // Pass C: 4-Stage Semantic Zoom Micro-Typography (Stage 1 Meanings -> Stage 2 Cards -> Stage 3 Dictionary Microscope!)
-    if ((semanticStage >= 1 || (sheetMode === 'scale' && z >= 1.4)) && !morphing) {
+    // Pass C: Physical-Size Optical Micro-Typography (Stage 1 Gloss -> Stage 2 Cards -> Stage 3 Specimen Plate!)
+    if (!morphing && (semanticStage >= 1 || sheetMode === 'scale')) {
       for (const t of tileList) {
-        if (t.a <= 0.2 || t.dim || (skipHover && t.char === hoverChar)) continue;
+        if (t.a <= 0.2 || t.dim) continue;
         const sz = t.size || sheet.cell;
         const half = sz * 0.5;
         if (t.x + half < visL || t.x - half > visR || t.y + half < visT || t.y - half > visB) continue;
 
-        const tileStage = sheetMode === 'scale'
-          ? (sz * z >= 126 ? 3 : sz * z >= 82 ? 2 : sz * z >= 46 ? 1 : 0)
-          : semanticStage;
+        const tilePx = sz * z;
+        const tileStage = stageForTilePx(tilePx);
         if (tileStage < 1) continue;
+        if (skipHover && t.char === hoverChar && tileStage < 2) continue;
 
         const isSel = applyFocus && t.char === selectedChar;
         const rel = hasRel ? relationMap.get(t.char) : null;
-        c.globalAlpha = hasRel && !isSel && !rel ? 0.22 : (t.unseenSrs ? 0.28 : 0.92);
+        let alpha = 0.94;
+        if (hasRel && !isSel && !rel) alpha = 0.22;
+        else if (isMastery && !isSel && !rel && !t.enrolled && !t.isFrontier && !t.wordSeen && !t.hasPractice) alpha = 0.36;
+        c.globalAlpha = alpha;
 
         if (tileStage === 1) {
           c.textAlign = 'center';
-          c.font = `500 ${Math.round(sz * 0.15 * 10) / 10}px ${SANS_STACK}`;
-          c.fillStyle = isSel && !colored ? paper.sheet : paper.inkMid;
-          const shortGloss = t.item.meaning.length > 9 ? `${t.item.meaning.slice(0, 8)}…` : t.item.meaning;
-          c.fillText(shortGloss, t.x, t.y + half - sz * 0.155);
+          const glossPx = Math.max(10.5 / z, sz * 0.145);
+          c.font = `500 ${glossPx}px ${SANS_STACK}`;
+          c.fillStyle = isSel && !colored && !isMastery && !(showMarks && t.enrolled) ? paper.sheet : paper.inkMid;
+          c.fillText(fitText(t.item.meaning, sz * 0.88), t.x, t.y + half - sz * 0.16);
         } else if (tileStage === 2) {
-          const badgePx = Math.round(sz * 0.096 * 10) / 10;
+          // STAGE 2 CARDS (108–209px): Clean unchopped primary reading (measured via measureText, ZERO .slice(0,5)!)
+          const onInv = isSel && !colored && !isMastery && !(showMarks && t.enrolled);
+          const badgePx = Math.max(10.5 / z, sz * 0.088);
           c.font = `600 ${badgePx}px ${SANS_STACK}`;
           c.textAlign = 'left';
-          c.fillStyle = isSel && !colored ? paper.sheet : paper.inkSoft;
-          c.fillText(t.item.kk || t.item.gradeMeta.ja, t.x - half + sz * 0.08, t.y - half + sz * 0.12);
+          c.fillStyle = onInv ? paper.sheet : paper.inkSoft;
+          c.fillText(t.item.kk || t.item.gradeMeta.ja, t.x - half + sz * 0.075, t.y - half + sz * 0.115);
 
           c.textAlign = 'right';
-          c.fillText(`${t.item.strokes}画`, t.x + half - sz * 0.08, t.y - half + sz * 0.12);
+          c.fillText(`${t.item.strokes}画`, t.x + half - sz * 0.075, t.y - half + sz * 0.115);
 
           c.textAlign = 'center';
-          c.font = `500 ${Math.round(sz * 0.122 * 10) / 10}px ${MINCHO_STACK}`;
-          c.fillStyle = isSel && !colored ? paper.sheet : paper.accentShu;
-          const rd = (t.item.reading || '').slice(0, 5);
-          if (rd) c.fillText(rd, t.x, t.y + sz * 0.205);
+          const rdPx = Math.max(12.2 / z, sz * 0.112);
+          c.font = `600 ${rdPx}px ${MINCHO_STACK}`;
+          c.fillStyle = onInv ? paper.sheet : paper.accentShu;
+          const primaryRd = t.item.on[0] || t.item.kun[0] || t.item.reading || '';
+          if (primaryRd) c.fillText(fitText(primaryRd, sz * 0.84), t.x, t.y + sz * 0.205);
 
-          c.font = `500 ${Math.round(sz * 0.124 * 10) / 10}px ${SANS_STACK}`;
-          c.fillStyle = isSel && !colored ? paper.sheet : paper.inkMid;
-          const gloss = t.item.meaning.length > 10 ? `${t.item.meaning.slice(0, 9)}…` : t.item.meaning;
-          c.fillText(gloss, t.x, t.y + sz * 0.35);
+          const mPx = Math.max(12.2 / z, sz * 0.112);
+          c.font = `500 ${mPx}px ${SANS_STACK}`;
+          c.fillStyle = onInv ? paper.sheet : paper.inkMid;
+          c.fillText(fitText(t.item.meaning, sz * 0.86), t.x, t.y + sz * 0.355);
         } else {
-          // STAGE 4: SCULPTURAL LIVING DICTIONARY SPECIMEN PLATE (Hanko Seal + Anatomy Blueprint + 2 Compounds!)
+          // STAGE 3 MICROSCOPE SPECIMEN PLATE (>= 210px): Max 4 Unclipped Groups, >= 11.5–12.5 CSS px Floor!
           const it = t.item;
-          const onInv = isSel && !colored;
-          const pad = sz * 0.075;
-          const topY = t.y - half + sz * 0.105;
+          const x0 = t.x - half + sz * 0.035;
+          const y0 = t.y - half + sz * 0.035;
+          const cw = sz * 0.93;
+          const pad = cw * 0.048;
+          const gBox = cw * 0.465;
+          const gy0 = y0 + cw * 0.055;
+          const rx = x0 + cw * 0.04 + gBox + cw * 0.038;
+          const rw = (x0 + cw - pad) - rx;
+          const innerW = cw - pad * 2;
+          const inkPrimary = isFunky ? '#ffffff' : paper.ink;
+          const inkSecondary = isFunky ? 'rgba(255,255,255,0.74)' : paper.inkSoft;
+          const inkMid = isFunky ? 'rgba(255,255,255,0.86)' : paper.inkMid;
 
-          // Authentic Vermilion Hanko Grade/Kanken Seal top-left!
+          // GROUP 2: Upper-Right Compact Metadata (Hanko + strokes + 2 clean unclipped anatomy lines)
+          const topY = gy0 + cw * 0.075;
           const sealText = it.kk || it.gradeMeta.ja;
-          c.font = `700 ${Math.round(sz * 0.062 * 10) / 10}px ${MINCHO_STACK}`;
-          const sw = Math.max(sz * 0.14, c.measureText(sealText).width + sz * 0.045);
-          const sh = sz * 0.085;
-          c.fillStyle = onInv ? paper.accentShu : hexToRgba(paper.accentShu, paper.dark ? 0.24 : 0.13);
+          const sealPx = Math.max(11.5 / z, sz * 0.050);
+          c.font = `700 ${sealPx}px ${MINCHO_STACK}`;
+          const sw = Math.min(rw * 0.56, Math.max(cw * 0.125, c.measureText(sealText).width + cw * 0.034));
+          const sh = Math.max(16 / z, cw * 0.092);
+          c.fillStyle = hexToRgba(paper.accentShu, paper.dark ? 0.22 : 0.11);
           c.strokeStyle = paper.accentShu;
-          c.lineWidth = Math.max(0.35, 0.7 / z);
-          roundRectPath(c, t.x - half + pad, topY - sh * 0.52, sw, sh, sz * 0.015);
+          c.lineWidth = Math.max(0.6 / z, 0.9 / z);
+          roundRectPath(c, rx, topY - sh * 0.5, sw, sh, cw * 0.016);
           c.fill();
           c.stroke();
           c.textAlign = 'center';
-          c.fillStyle = onInv ? '#fbf7ee' : paper.accentShu;
-          c.fillText(sealText, t.x - half + pad + sw * 0.5, topY + sz * 0.004);
+          c.fillStyle = paper.accentShu;
+          c.fillText(sealText, rx + sw * 0.5, topY + 0.3 / z);
 
-          // Helper so Microscope text NEVER spills outside its sculpted specimen card!
-          const fitMicro = (text, maxW) => {
-            let s = String(text || '');
-            if (!s || c.measureText(s).width <= maxW) return s;
-            while (s.length > 2 && c.measureText(`${s}…`).width > maxW) s = s.slice(0, -1);
-            return `${s}…`;
-          };
-          const innerCardW = sz * 0.85;
-
-          // Top-right Dictionary Coordinates: KKLD # + Strokes
-          c.font = `600 ${Math.round(sz * 0.058 * 10) / 10}px ${SANS_STACK}`;
+          // Crisp stroke count beside Hanko (zero truncation!)
+          const duePad = showMarks && t.isDue ? cw * 0.075 : 0;
+          const rankPx = Math.max(11.5 / z, sz * 0.048);
+          c.font = `600 ${rankPx}px ${SANS_STACK}`;
           c.textAlign = 'right';
-          c.fillStyle = onInv ? 'rgba(255,255,255,0.78)' : paper.inkSoft;
-          const coordStr = fitMicro([it.kkld ? `K#${it.kkld}` : '', it.skipCode || '', `${it.strokes}画`].filter(Boolean).join('·'), sz * 0.62);
-          c.fillText(coordStr, t.x + half - pad, topY);
+          c.fillStyle = inkSecondary;
+          const statAvail = Math.max(20 / z, rw - sw - cw * 0.025 - duePad);
+          const fullStat = it.freqRank <= 2500 ? `#${it.freqRank} · ${it.strokes}画` : `${it.strokes}画`;
+          const statStr = c.measureText(fullStat).width <= statAvail ? fullStat : `${it.strokes}画`;
+          c.fillText(statStr, x0 + cw - pad - duePad, topY);
 
-          // Right-of-Calligraphy Structural Blueprint Stack (Semantic Radical + Phonetic Sound Core!)
-          const rx = t.x + sz * 0.045;
-          const pillW = sz * 0.37;
-          const pillH = sz * 0.115;
-
-          // Blue Semantic Radical Chip
-          c.fillStyle = onInv ? 'rgba(115,176,255,0.20)' : hexToRgba(paper.accentAi, paper.dark ? 0.22 : 0.11);
-          roundRectPath(c, rx, t.y - half + sz * 0.175, pillW, pillH, sz * 0.02);
-          c.fill();
+          // Anatomy Line 1: Radical (single clean English keyword — zero mid-word slash clip!)
+          const kentenPad = showMarks && t.hasPractice ? cw * 0.095 : 0;
+          const anatW = Math.max(30 / z, rw - kentenPad);
+          const anatPx = Math.max(12.2 / z, sz * 0.053);
           c.textAlign = 'left';
-          c.font = `700 ${Math.round(sz * 0.064 * 10) / 10}px ${MINCHO_STACK}`;
-          c.fillStyle = onInv ? '#9ecbff' : paper.accentAi;
-          const radStr = fitMicro(`部${it.radObj.displayChar} ${it.radObj.en || it.radObj.jaName || ''}`, pillW - sz * 0.04);
-          c.fillText(radStr, rx + sz * 0.02, t.y - half + sz * 0.236);
+          c.font = `600 ${anatPx}px ${MINCHO_STACK}`;
+          c.fillStyle = isFunky ? '#73b0ff' : paper.accentAi;
+          const radCleanEn = String(it.radObj.en || it.radObj.jaName || '').split(/[\/,;]/)[0].trim();
+          const radLabel = `${it.radObj.displayChar} ${radCleanEn}`.trim();
+          c.fillText(fitText(radLabel, anatW), rx, gy0 + cw * 0.23);
 
-          // Vermilion Sound Core OR Structure Chip
+          // Anatomy Line 2: Phonetic Sound Core OR Compact Unclipped Structure
           const hasSound = Boolean(it.phoneticCore);
-          c.fillStyle = hasSound
-            ? (onInv ? 'rgba(238,117,100,0.26)' : hexToRgba(paper.accentShu, paper.dark ? 0.24 : 0.12))
-            : (onInv ? 'rgba(255,255,255,0.10)' : paper.gridLine);
-          roundRectPath(c, rx, t.y - half + sz * 0.315, pillW, pillH, sz * 0.02);
-          c.fill();
-          c.fillStyle = hasSound ? (onInv ? '#ff9f92' : paper.accentShu) : (onInv ? '#e6dfd0' : paper.inkMid);
-          const sStr = fitMicro(hasSound ? `音${it.phoneticCore} ${it.phoneticSound.split('・')[0]}` : `${it.shapeMeta.mark} ${it.shapeMeta.short}`, pillW - sz * 0.04);
-          c.fillText(sStr, rx + sz * 0.02, t.y - half + sz * 0.376);
+          c.font = `600 ${Math.max(12.0 / z, sz * 0.051)}px ${MINCHO_STACK}`;
+          c.fillStyle = hasSound ? paper.accentShu : inkMid;
+          const shortShapeMap = { '1': 'L–R', '2': 'Top–Btm', '3': 'Wrap', '4': 'Solid' };
+          const secLine = hasSound
+            ? `音 ${it.phoneticCore} (${it.phoneticSound.split('・')[0]})`
+            : `${it.shapeMeta.mark} ${shortShapeMap[it.shapeId] || it.shapeMeta.short}`;
+          c.fillText(fitText(secLine, anatW), rx, gy0 + cw * 0.365);
 
-          // Frequency & Word Leverage Mini-Stat
-          c.font = `600 ${Math.round(sz * 0.052 * 10) / 10}px ${SANS_STACK}`;
-          c.fillStyle = onInv ? 'rgba(255,255,255,0.72)' : paper.inkSoft;
-          const statBits = fitMicro([it.freqRank <= 2500 ? `#${it.freqRank}` : '', it.wordCount ? `${it.wordCount}w` : ''].filter(Boolean).join(' · '), pillW);
-          if (statBits) c.fillText(statBits, rx + sz * 0.015, t.y - half + sz * 0.505);
+          // Compact orthogonal study note (or frequency rank when Study Layer is off)
+          if (showMarks && (t.enrolled || t.wordSeen)) {
+            c.font = `600 ${Math.max(11.0 / z, sz * 0.045)}px ${SANS_STACK}`;
+            c.fillStyle = t.enrolled ? (t.isDue ? paper.accentShu : paper.accentGold) : paper.accentAi;
+            const note = t.enrolled
+              ? (t.isDue ? '朱点 Due Now' : `蒔絵 ${t.item.srsTierMeta?.short || 'In Review'}`)
+              : `薄藍 in ${t.item.relatedWords?.strongestWord?.word || 'words'}`;
+            c.fillText(fitText(note, anatW), rx, gy0 + cw * 0.475);
+          } else if (it.freqRank <= 2500 && statStr === `${it.strokes}画`) {
+            c.font = `500 ${Math.max(11.0 / z, sz * 0.044)}px ${SANS_STACK}`;
+            c.fillStyle = inkSecondary;
+            c.fillText(`Freq #${it.freqRank}`, rx, gy0 + cw * 0.475);
+          }
 
-          // Subtle horizontal blueprint rule
-          c.strokeStyle = onInv ? 'rgba(255,255,255,0.22)' : paper.gridLine;
-          c.lineWidth = Math.max(0.3, 0.5 / z);
+          // Vertical right-edge Kenten triad (読 · 画 · 書) on Specimen Plate when practiced
+          if (showMarks && t.hasPractice) {
+            drawKentenTriad(c, t, x0 + cw - pad * 0.85, gy0 + cw * 0.33, sz, z, 3);
+          }
+
+          // Subtle horizontal blueprint divider
+          const divY = gy0 + gBox + cw * 0.05;
+          c.strokeStyle = isFunky ? 'rgba(255,255,255,0.16)' : paper.gridLine;
+          c.lineWidth = Math.max(0.5 / z, 0.7 / z);
           c.beginPath();
-          c.moveTo(t.x - half + pad, t.y + sz * 0.115);
-          c.lineTo(t.x + half - pad, t.y + sz * 0.115);
+          c.moveTo(x0 + pad, divY);
+          c.lineTo(x0 + cw - pad, divY);
           c.stroke();
 
-          // Bilingual Core: Meaning + Readings
+          // GROUP 3: Lower Bilingual Core — Bold Meaning (16–24px) + Crisp Readings (13–18px)
           c.textAlign = 'left';
-          c.font = `700 ${Math.round(sz * 0.084 * 10) / 10}px ${SANS_STACK}`;
-          c.fillStyle = onInv ? '#fbf7ee' : paper.ink;
-          c.fillText(fitMicro(it.meaning, innerCardW), t.x - half + pad, t.y + sz * 0.19);
+          const meanPx = Math.max(15.8 / z, sz * 0.074);
+          c.font = `700 ${meanPx}px ${SANS_STACK}`;
+          c.fillStyle = inkPrimary;
+          c.fillText(fitText(it.meaning, innerW), x0 + pad, divY + cw * 0.105);
 
-          c.font = `600 ${Math.round(sz * 0.068 * 10) / 10}px ${MINCHO_STACK}`;
-          c.fillStyle = onInv ? '#ffb0a3' : paper.accentShu;
-          const rds = fitMicro([...new Set([it.on[0], it.kun[0]].filter(Boolean))].join(' / '), innerCardW);
-          if (rds) c.fillText(rds, t.x - half + pad, t.y + sz * 0.285);
+          const readPx = Math.max(13.0 / z, sz * 0.060);
+          c.font = `600 ${readPx}px ${MINCHO_STACK}`;
+          c.fillStyle = paper.accentShu;
+          const rParts = [];
+          if (it.on.length) rParts.push(it.on.slice(0, 2).join('・'));
+          if (it.kun.length) rParts.push(it.kun.slice(0, 2).join('・'));
+          const rds = rParts.join('  /  ') || it.reading || '';
+          if (rds) c.fillText(fitText(rds, innerW), x0 + pad, divY + cw * 0.215);
 
-          // Live Top 2 Everyday Compound Words right inside the specimen card!
-          const topWords = dataRef?.getTopWords?.(it.char, 2) || [];
-          if (topWords.length) {
-            c.font = `600 ${Math.round(sz * 0.058 * 10) / 10}px ${MINCHO_STACK}`;
-            c.fillStyle = onInv ? '#ffd470' : paper.accentGold;
-            const wLine = fitMicro(topWords.map((w) => `${w.word} ${w.reading}`).join(' · '), innerCardW);
-            c.fillText(wLine, t.x - half + pad, t.y + sz * 0.39);
+          // GROUP 4: 1 High-Contrast Hero Everyday Compound (>= 220px, >= 5.5:1 contrast!)
+          if (tilePx >= 220) {
+            const topWord = dataRef?.getTopWords?.(it.char, 1)?.[0] || null;
+            if (topWord) {
+              const compY = y0 + cw - cw * 0.075;
+              const compPx = Math.max(12.2 / z, sz * 0.054);
+              const wordLead = `${topWord.word} ${topWord.reading}`;
+              c.font = `700 ${compPx}px ${MINCHO_STACK}`;
+              c.fillStyle = inkPrimary;
+              const fittedLead = fitText(wordLead, innerW * 0.58);
+              c.fillText(fittedLead, x0 + pad, compY);
+              const leadW = c.measureText(fittedLead).width;
+              const remW = innerW - leadW - cw * 0.025;
+              if (remW > 36 / z && topWord.meaning) {
+                c.font = `500 ${Math.max(11.8 / z, sz * 0.051)}px ${SANS_STACK}`;
+                c.fillStyle = paper.accentTeal;
+                c.fillText(fitText(`· ${topWord.meaning}`, remW), x0 + pad + leadW + cw * 0.022, compY);
+              }
+            }
           }
         }
       }
@@ -1942,12 +2244,13 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     const visT = cam.y - (vh * 0.5) / z - 60;
     const visB = cam.y + (vh * 0.5) / z + 60;
 
-    const semanticStage = sheetMode === 'scale' ? 0 : (z >= 4.25 ? 3 : z >= 2.95 ? 2 : z >= 1.75 ? 1 : 0);
+    const semanticStage = sheetMode === 'scale' ? 0 : stageForTilePx(sheet.cell * z);
     const hasRel = relationLens !== 'none' && relationMap.size > 0;
     const hasSearchPrev = Boolean(searchPreviewSet && searchPreviewSet.size > 0);
     const hasBeacon = Boolean(beaconChar && performance.now() < beaconUntil);
     const hasRadar = Boolean(huntRadarChar);
-    const canUseCache = !morphing && colorBy !== 'funky' && elevProg < 0.01 && semanticStage === 0 && z < 1.65 && !hasRel && !selectedChar && !hasSearchPrev && !hasBeacon && !hasRadar;
+    // Keep sheetCache hot even when selectedChar / beacon / radar is active — overlay only active tiles!
+    const canUseCache = !morphing && colorBy !== 'funky' && elevProg < 0.01 && semanticStage === 0 && sheetMode !== 'scale' && z < 1.65 && !hasRel && !hasSearchPrev;
 
     ctx.save();
     ctx.shadowColor = paper.dark ? 'rgba(0,0,0,0.55)' : 'rgba(18,22,30,0.16)';
@@ -1962,6 +2265,12 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(sheetCache, 0, 0, sheet.w, sheet.h);
+      if (selectedChar) {
+        const selTile = tileByChar.get(selectedChar);
+        if (selTile && selTile.a > 0.02) {
+          drawStaticTiles(ctx, [selTile], 0, visL, visR, visT, visB, true, false);
+        }
+      }
     } else {
       drawSheetFrame(ctx, z);
 
@@ -1981,55 +2290,55 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
 
       drawStaticTiles(ctx, allRenderTiles, semanticStage, visL, visR, visT, visB, true, true);
       if (elevProg < 0.15) drawRelationCallouts(ctx, z);
+    }
 
-      // Warm compass quadrant radar ring for Wall Speed-Hunt Hint!
-      if (hasRadar) {
-        const rt = tileByChar.get(huntRadarChar);
-        if (rt) {
-          const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.005);
-          const rx = rt.x + huntRadarOffset.dx;
-          const ry = rt.y + huntRadarOffset.dy;
-          const rad = 115 + pulse * 14;
-          ctx.save();
-          ctx.fillStyle = hexToRgba(paper.accentShu, 0.09 + pulse * 0.05);
-          ctx.strokeStyle = hexToRgba(paper.accentShu, 0.72);
-          ctx.lineWidth = Math.max(1.4, 2.2 / z);
-          ctx.setLineDash([6 / z, 4 / z]);
-          ctx.beginPath();
-          ctx.arc(rx, ry, rad, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.restore();
-          scheduleDraw();
-        }
-      }
-
-      // Instant eye-catching beacon ring when locating a kanji from Search!
-      if (hasBeacon) {
-        const bt = tileByChar.get(beaconChar);
-        if (bt) {
-          const left = Math.max(0, (beaconUntil - performance.now()) / 1200);
-          const prog = 1 - left;
-          const sz = bt.size || sheet.cell;
-          const ringR = sz * (0.65 + prog * 1.3);
-          ctx.save();
-          ctx.strokeStyle = hexToRgba(paper.accentShu, left * 0.85);
-          ctx.lineWidth = Math.max(1.5, 2.8 / z);
-          ctx.beginPath();
-          ctx.arc(bt.x, bt.y, ringR, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-          scheduleDraw();
-        }
+    // Warm compass quadrant radar ring for Wall Speed-Hunt Hint (composes cleanly over cache too!)
+    if (hasRadar) {
+      const rt = tileByChar.get(huntRadarChar);
+      if (rt) {
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.005);
+        const rx = rt.x + huntRadarOffset.dx;
+        const ry = rt.y + huntRadarOffset.dy;
+        const rad = 115 + pulse * 14;
+        ctx.save();
+        ctx.fillStyle = hexToRgba(paper.accentShu, 0.09 + pulse * 0.05);
+        ctx.strokeStyle = hexToRgba(paper.accentShu, 0.72);
+        ctx.lineWidth = Math.max(1.4, 2.2 / z);
+        ctx.setLineDash([6 / z, 4 / z]);
+        ctx.beginPath();
+        ctx.arc(rx, ry, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        scheduleDraw();
       }
     }
 
-    // Crisp Hover Watchmaker's Loupe (disabled when elevated constellation is floating on top!)
+    // Instant eye-catching beacon ring when locating a kanji from Search (composes cleanly over cache too!)
+    if (hasBeacon) {
+      const bt = tileByChar.get(beaconChar);
+      if (bt) {
+        const left = Math.max(0, (beaconUntil - performance.now()) / 1200);
+        const prog = 1 - left;
+        const sz = bt.size || sheet.cell;
+        const ringR = sz * (0.65 + prog * 1.3);
+        ctx.save();
+        ctx.strokeStyle = hexToRgba(paper.accentShu, left * 0.85);
+        ctx.lineWidth = Math.max(1.5, 2.8 / z);
+        ctx.beginPath();
+        ctx.arc(bt.x, bt.y, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        scheduleDraw();
+      }
+    }
+
+    // Crisp Hover Watchmaker's Loupe (disabled at Cards & Specimen Plate >= 108px where tiles are already large!)
     const hoverTile = hoverChar && elevProg < 0.15 && colorBy !== 'funky' ? tileByChar.get(hoverChar) : null;
-    if (hoverTile && hoverTile.a > 0.2) {
+    if (hoverTile && hoverTile.a > 0.2 && ((hoverTile.size || sheet.cell) * z) < 108) {
       const t = hoverTile;
       const sz = t.size || sheet.cell;
-      const colored = colorBy !== 'mono';
+      const colored = colorBy !== 'mono' && colorBy !== 'srs';
       const lift = clamp(1.42 / Math.pow(z, 0.22), 1.12, 1.65);
       const box = Math.max(sz * lift, 22 / z);
       const bx = t.x - box * 0.5;
@@ -2063,11 +2372,9 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
         ctx.fillText(g, t.x, by + box * 0.80);
       }
 
-      if (t.srsDot) {
-        ctx.fillStyle = t.srsDot;
-        ctx.beginPath();
-        ctx.arc(bx + box - 4, by + 4, 2.2, 0, Math.PI * 2);
-        ctx.fill();
+      if ((colorBy === 'srs' || showStudyMarks) && t.enrolled) {
+        ctx.fillStyle = t.isDue ? paper.accentShu : paper.accentGold;
+        ctx.fillRect(bx + 2, by + box - 2.5, box - 4, 2);
       }
     }
 
@@ -2107,7 +2414,8 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
 
     const sx = mw / Math.max(1, sheet.w);
     const sy = mh / Math.max(1, sheet.h);
-    const colored = colorBy !== 'mono';
+    const colored = colorBy !== 'mono' && colorBy !== 'srs';
+    const showMarks = colorBy === 'srs' || showStudyMarks;
 
     for (const t of visibleTiles) {
       if (t.dim) continue;
@@ -2115,8 +2423,11 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       const dotW = Math.max(1.0, sz * sx);
       const dotH = Math.max(1.0, sz * sy);
       if (t.unseenSrs) bctx.fillStyle = paper.gridLine;
+      else if (showMarks && t.isDue) bctx.fillStyle = paper.accentShu;
+      else if (showMarks && t.enrolled) bctx.fillStyle = paper.accentGold;
+      else if (showMarks && t.wordSeen) bctx.fillStyle = paper.accentAi;
+      else if (showMarks && t.isFrontier) bctx.fillStyle = paper.accentTeal;
       else if (colored && t.color) bctx.fillStyle = t.color;
-      else if (t.srsDot) bctx.fillStyle = t.srsDot;
       else bctx.fillStyle = paper.inkSoft;
       bctx.fillRect(t.tx * sx - dotW * 0.5, t.ty * sy - dotH * 0.5, dotW, dotH);
     }
@@ -2177,6 +2488,24 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
   return {
     canvas,
     resize,
+    setPaused,
+    isPaused: () => paused,
+    setStudyMarks(on) {
+      const next = Boolean(on);
+      if (next === showStudyMarks) return;
+      showStudyMarks = next;
+      invalidateCache();
+      scheduleDraw();
+    },
+    getCamera: () => ({ x: cam.tx, y: cam.ty, zoom: cam.tZoom }),
+    setCamera(nextCam, smooth = false) {
+      if (!nextCam) return;
+      if (Number.isFinite(nextCam.zoom)) cam.tZoom = clamp(nextCam.zoom, cam.minZoom, cam.maxZoom);
+      if (Number.isFinite(nextCam.x)) cam.tx = clamp(nextCam.x, -140, sheet.w + 140);
+      if (Number.isFinite(nextCam.y)) cam.ty = clamp(nextCam.y, -140, sheet.h + 140);
+      if (!smooth) { cam.x = cam.tx; cam.y = cam.ty; cam.zoom = cam.tZoom; }
+      scheduleDraw();
+    },
     setLayout,
     fitToScreen,
     zoomBy,
@@ -2227,6 +2556,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     },
     setSearchPreview(chars, focusChar = null) {
       if (!chars || !chars.length) {
+        if (!searchPreviewSet && !searchPreviewFocus) return;
         searchPreviewSet = null;
         searchPreviewFocus = null;
       } else {

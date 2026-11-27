@@ -57,8 +57,9 @@ export async function mountKanjiPoster(host) {
   await ensureCss();
 
   const data = buildPosterData(host);
-  const audio = new LwAudio();
-  audio.init();
+  const SOUND_STORAGE_KEY = 'bunki.poster.sound';
+  const savedSound = (() => { try { return localStorage.getItem(SOUND_STORAGE_KEY) === '1'; } catch { return false; } })();
+  let audioEngine = null;
 
   const PAPER_STORAGE_KEY = 'bunki.poster.paper';
   const savedPaper = (() => { try { return localStorage.getItem(PAPER_STORAGE_KEY) || null; } catch { return null; } })();
@@ -67,6 +68,8 @@ export async function mountKanjiPoster(host) {
     open: false,
     orderBy: 'grade',
     colorBy: 'mono',
+    showStudyMarks: false,      // Off by default: pure B&W broadsheet! Toggle "My Marks (朱・金)" on demand
+    soundEnabled: savedSound,   // Quiet/muted by default!
     sheetMode: 'wall',          // 'wall' | 'grouped' | 'scale'
     scaleBy: 'freq',            // 'freq' | 'words' | 'grade' | 'srs'
     filterMode: 'isolate',      // 'isolate' | 'highlight'
@@ -93,10 +96,23 @@ export async function mountKanjiPoster(host) {
     strokeNumbers: false,
     drill: null,
     huntSavedState: null,
+    returnSnapshot: null,       // Exact Wall snapshot saved before opening word/kanji entry, Living World, or 筆
+    pendingEntryReturn: false,  // Auto-restore Wall when learner returns to drift from an entry opened from the Wall
   };
 
-  // Eagerly pre-load full 5,477 Kanji Kentei corpus + SKIP + Idioms on idle so frame 0 is already whole!
-  setTimeout(() => { void data.enrichCorpora(() => { if (state.open) renderPoster({ animate: false, autoFit: false }); }); }, 450);
+  function ensureAudio() {
+    if (!state.soundEnabled) return null;
+    if (!audioEngine) {
+      audioEngine = new LwAudio();
+      audioEngine.init();
+    }
+    return audioEngine;
+  }
+
+  const audio = {
+    playKoto(idx, vol) { if (state.soundEnabled) ensureAudio()?.playKoto?.(idx, vol); },
+    playWoodblock(freq, vol) { if (state.soundEnabled) ensureAudio()?.playWoodblock?.(freq, vol); },
+  };
 
   const root = document.createElement('section');
   root.id = 'bunki-poster-root';
@@ -216,11 +232,11 @@ export async function mountKanjiPoster(host) {
           <div class="kp-drill-top">
             <span data-el="drill-title">Slice Flash Drill</span>
             <label style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;cursor:pointer;margin-left:auto;margin-right:8px">
-              <input type="checkbox" data-el="drill-save-srs" /> Add right answers to Study Record
+              <input type="checkbox" data-el="drill-save-srs" /> Enroll right answers (Start Review)
             </label>
             <button type="button" class="kp-d-x" style="width:22px;height:22px;font-size:13px" data-act="close-drill" aria-label="Close drill">×</button>
           </div>
-          <div class="kp-drill-hero">
+          <div class="kp-drill-hero" data-el="drill-hero">
             <div class="kp-drill-k" data-el="drill-k" lang="ja"></div>
             <div>
               <div class="kp-drill-q" data-el="drill-q"></div>
@@ -228,6 +244,7 @@ export async function mountKanjiPoster(host) {
             </div>
           </div>
           <div class="kp-spark-opts" data-el="drill-opts"></div>
+          <div class="kp-drill-done-tray is-hidden" data-el="drill-done-tray"></div>
           <div class="kp-spark-fb" data-el="drill-fb"></div>
         </div>
 
@@ -242,6 +259,9 @@ export async function mountKanjiPoster(host) {
               <button type="button" class="kp-alt-btn" data-alt="2">Cards</button>
               <button type="button" class="kp-alt-btn" data-alt="3">Microscope</button>
             </div>
+            <span class="kp-dock-sep"></span>
+            <button type="button" class="kp-dock-btn" data-act="toggle-marks" data-el="btn-marks" title="Overlay orthogonal study marks (朱・金 Maki-e Review, Shuten Due, Indigo Words, Crop-Mark Frontier, Kenten Practice)">朱・金 Marks</button>
+            <button type="button" class="kp-dock-btn" data-act="toggle-sound" data-el="btn-sound" title="Toggle Wall audio (muted by default)" aria-label="Toggle Wall audio">🔇</button>
             <span class="kp-dock-sep"></span>
             <button type="button" class="kp-dock-btn" data-zoom="fit" title="Fit whole wall (F)">Fit</button>
             <button type="button" class="kp-dock-btn" data-zoom="out" aria-label="Zoom out">−</button>
@@ -287,21 +307,27 @@ export async function mountKanjiPoster(host) {
 
         <div class="kp-srs-box" data-el="d-srs-box">
           <div class="kp-srs-head">
-            <span data-el="d-srs-lbl">SRS Confidence</span>
+            <span data-el="d-srs-lbl">Kanji Review</span>
             <span data-el="d-srs-pct"></span>
           </div>
           <div class="kp-srs-bar"><div class="kp-srs-fill" data-el="d-srs-fill"></div></div>
           <div class="kp-srs-sub" data-el="d-srs-sub"></div>
+          <div class="kp-srs-word-pill is-hidden" data-el="d-word-ev"></div>
+          <div class="kp-srs-kenten is-hidden" data-el="d-kenten-ev"></div>
+          <div class="kp-srs-actions">
+            <button type="button" class="kp-cta-enroll" data-act="start-review" data-el="btn-enroll">+ Start Review</button>
+            <span class="kp-enroll-fb" data-el="enroll-fb"></span>
+          </div>
         </div>
 
         <div class="kp-acts">
           <button type="button" class="kp-cta-main" data-act="open-living" data-el="btn-living">Step inside · Living World →</button>
           <button type="button" class="kp-cta-brush" data-act="open-brush" data-el="btn-brush">
-            <span lang="ja">筆</span><span>Wet-Ink Brush & Stroke Studio →</span>
+            <span lang="ja">筆</span><span>Quiet Writing Room (Brush Studio) →</span>
           </button>
           <div class="kp-cta-row">
             <button type="button" class="kp-cta-sec" data-act="open-in-sky">宙 Open in Sky</button>
-            <button type="button" class="kp-cta-sec" data-act="spark-toggle" data-el="btn-spark">✦ Add / Quiz SRS</button>
+            <button type="button" class="kp-cta-sec" data-act="spark-toggle" data-el="btn-spark">✦ Quick Check</button>
           </div>
         </div>
 
@@ -309,6 +335,7 @@ export async function mountKanjiPoster(host) {
           <div class="kp-spark-q" data-el="spark-q"></div>
           <div class="kp-spark-opts" data-el="spark-opts"></div>
           <div class="kp-spark-fb" data-el="spark-fb"></div>
+          <div class="kp-spark-post is-hidden" data-el="spark-post"></div>
         </div>
 
         <div class="kp-sec is-hidden" data-el="sec-idioms">
@@ -470,15 +497,129 @@ export async function mountKanjiPoster(host) {
       showDetail(ch, { focusCamera: true });
       canvasEngine.pulseBeacon(ch);
     },
+    onRecordMutated() {
+      renderPoster({ animate: false, syncRecord: true });
+      if (state.selectedChar) showDetail(state.selectedChar);
+    },
   });
 
-  // Direct bridge to Bunki's native living Wet-Ink Calligraphy Brush Studio (corridor.js openStrokePage!)
+  // Explicit learner-confirmed Promotion (Start Review) — waits for host ack and verifies durable standing!
+  async function enrollKanjiExplicitly(ch) {
+    const it = data.byChar.get(ch);
+    if (!it) return { ok: false, reason: 'unknown-kanji' };
+    if (!it.kanjiStudy?.canEnroll) return { ok: false, reason: 'outside-bunki-deck' };
+    if (it.kanjiStudy.enrolled) return { ok: true, alreadyEnrolled: true };
+    let ack = false;
+    try {
+      const res = await host.lightStarInFsrs?.(it.char, it.reading || it.on[0] || it.kun[0] || '');
+      ack = Boolean(res === true || res?.ok === true) && Boolean(host.isKept?.('kanji', it.char));
+    } catch {
+      ack = false;
+    }
+    data.srsCounts = data.syncSrs();
+    if (state.open) {
+      renderPoster({ animate: false, syncRecord: false });
+      if (state.selectedChar) showDetail(state.selectedChar);
+    }
+    return ack ? { ok: true, alreadyEnrolled: false } : { ok: false, reason: 'host-refused-or-unavailable' };
+  }
+
+  // Exact Wall Snapshot & Restore (preserves selection, camera, scope, filters, order, color, relation lens & marks!)
+  function captureWallSnapshot() {
+    const snap = {
+      selectedChar: state.selectedChar,
+      camera: canvasEngine.getCamera(),
+      corpusScope: state.corpusScope,
+      filters: state.filters.map((f) => ({ ...f })),
+      filterMode: state.filterMode,
+      orderBy: state.orderBy,
+      colorBy: state.colorBy,
+      sheetMode: state.sheetMode,
+      scaleBy: state.scaleBy,
+      relationLens: state.relationLens,
+      showStudyMarks: state.showStudyMarks,
+      fullscreen: state.fullscreen,
+    };
+    state.returnSnapshot = snap;
+    return snap;
+  }
+
+  function restoreWallSnapshot(snap = state.returnSnapshot) {
+    if (!snap) return false;
+    state.corpusScope = snap.corpusScope || 'joyo';
+    state.includeBeyondJoyo = state.corpusScope !== 'joyo';
+    state.filters = Array.isArray(snap.filters) ? snap.filters.map((f) => ({ ...f })) : [];
+    syncCompatFilter();
+    state.filterMode = snap.filterMode || 'isolate';
+    state.orderBy = snap.orderBy || 'grade';
+    state.colorBy = snap.colorBy || 'mono';
+    state.sheetMode = snap.sheetMode || 'wall';
+    state.scaleBy = snap.scaleBy || 'freq';
+    state.showStudyMarks = Boolean(snap.showStudyMarks);
+    state.relationLens = snap.relationLens || 'none';
+    root.querySelectorAll('[data-sheet]').forEach((b) => b.classList.toggle('is-active', b.dataset.sheet === state.sheetMode));
+
+    if (snap.fullscreen && !state.fullscreen) {
+      state.fullscreen = true;
+      root.dataset.fullscreen = '1';
+      el('fs-pill').classList.remove('is-hidden');
+      el('btn-fs')?.classList.add('is-active');
+      canvasEngine.setFullscreen(true);
+    }
+
+    canvasEngine.resize();
+    renderPoster({ animate: false, autoFit: false, syncRecord: true });
+    if (snap.selectedChar) {
+      showDetail(snap.selectedChar, { focusCamera: false });
+      canvasEngine.setRelationLens(state.relationLens);
+      renderRelationBar();
+    }
+    if (snap.camera) {
+      requestAnimationFrame(() => {
+        canvasEngine.resize();
+        canvasEngine.setCamera(snap.camera, false);
+      });
+    }
+    return true;
+  }
+
+  // Watch Corridor's #sheet lifecycle ONLY while returning from a Wall-opened word/kanji entry (0 idle overhead!)
+  let entryReturnObs = null;
+  function stopEntryReturnWatch() {
+    if (entryReturnObs) { entryReturnObs.disconnect(); entryReturnObs = null; }
+  }
+  function openEntryWithReturn(kind, id) {
+    if (!id) return;
+    captureWallSnapshot();
+    state.pendingEntryReturn = true;
+    close({ preserveReturn: true });
+    host.openEntry?.(kind, id);
+    stopEntryReturnWatch();
+    let sawSheet = Boolean(document.getElementById('sheet'));
+    const checkSheet = () => {
+      if (!state.pendingEntryReturn) { stopEntryReturnWatch(); return; }
+      const hasSheet = Boolean(document.getElementById('sheet'));
+      if (hasSheet) sawSheet = true;
+      else if (sawSheet && document.body.dataset.view === 'drift' && !state.open) {
+        stopEntryReturnWatch();
+        state.pendingEntryReturn = false;
+        open({ restoreSnapshot: true });
+      }
+    };
+    entryReturnObs = new MutationObserver(checkSheet);
+    entryReturnObs.observe(document.body, { childList: true, subtree: true });
+    setTimeout(checkSheet, 60);
+  }
+
+  // Direct bridge to Bunki's native Quiet Writing Room (corridor.js openStrokePage!)
   async function openBrushStudio(ch) {
     if (!ch) return;
+    captureWallSnapshot();
     try {
       const mod = await import('../corridor.js');
       if (typeof mod.openStrokePage === 'function') {
-        mod.openStrokePage(ch, { historyEntry: { token: null, sheetScroll: 0, invoker: null } });
+        // Call without bogus null historyEntry so corridor.js pushes its real same-URL Back sentinel!
+        mod.openStrokePage(ch);
       }
     } catch {
       strokeBox.replay();
@@ -626,6 +767,25 @@ export async function mountKanjiPoster(host) {
     const pop = el('pop-color');
     pop.innerHTML = `<div class="kp-pop-scroll"></div>`;
     const list = pop.firstElementChild;
+
+    // Orthogonal Study Marks toggle right inside Color popover!
+    const markRow = document.createElement('button');
+    markRow.type = 'button';
+    markRow.className = `kp-pop-item kp-pop-marks${state.showStudyMarks ? ' is-active' : ''}`;
+    markRow.innerHTML = `
+      <span class="kp-pop-item-col">
+        <span>${state.showStudyMarks ? '✓ ' : ''}My Marks Overlay (朱・金)</span>
+        <span class="kp-pop-item-sub">Project Maki-e review, Shuten due, word thread, frontier & Kenten marks on any color</span>
+      </span>
+      <span class="kp-pop-ja" lang="ja">${state.showStudyMarks ? 'ON' : 'OFF'}</span>
+    `;
+    markRow.addEventListener('click', () => {
+      state.showStudyMarks = !state.showStudyMarks;
+      closeAllPops();
+      renderPoster({ animate: false });
+    });
+    list.append(markRow);
+
     for (const c of COLOR_MODES) {
       const b = document.createElement('button');
       b.type = 'button';
@@ -1388,21 +1548,26 @@ export async function mountKanjiPoster(host) {
       `;
       chipsBox.append(fseg);
 
-      // Slice SRS mastery bar + Rapid Drill button!
+      // Slice Review Enrollment bar (STRICT direct kanji enrollment ONLY — zero Frontier/word inflation!) + Rapid Drill button!
       if (matched.length > 0) {
-        const knownInSlice = matched.filter((x) => x.srsTier !== 'unseen').length;
-        const pct = Math.round((knownInSlice / matched.length) * 100);
+        const enrolledInSlice = matched.filter((x) => x.kanjiStudy?.enrolled).length;
+        const wordSeenInSlice = matched.filter((x) => !x.kanjiStudy?.enrolled && x.relatedWords?.studiedCount > 0).length;
+        const practicedInSlice = matched.filter((x) => x.skillEvidence?.attemptCount > 0).length;
+        const pct = Math.round((enrolledInSlice / matched.length) * 100);
         const sbar = document.createElement('span');
         sbar.className = 'kp-slice-bar';
+        const extras = [];
+        if (practicedInSlice > 0) extras.push(`${practicedInSlice} practiced`);
+        if (wordSeenInSlice > 0) extras.push(`${wordSeenInSlice} in words`);
         sbar.innerHTML = `
-          <span>${knownInSlice}/${matched.length} in SRS (${pct}%)</span>
+          <span>${enrolledInSlice}/${matched.length} in Review (${pct}%)${extras.length ? ` · <span class="kp-slice-extra">${extras.join(' · ')}</span>` : ''}</span>
           <span class="kp-slice-meter"><span class="kp-slice-fill" style="width:${pct}%"></span></span>
         `;
         const drillBtn = document.createElement('button');
         drillBtn.type = 'button';
         drillBtn.className = 'kp-drill-btn';
         drillBtn.textContent = 'Drill Slice ▶';
-        drillBtn.title = 'Rapid reading flash drill across these matching kanji';
+        drillBtn.title = 'Practice-only reading flash drill across these matching kanji';
         drillBtn.addEventListener('click', () => startSliceDrill(matched));
         sbar.append(drillBtn);
         chipsBox.append(sbar);
@@ -1424,14 +1589,30 @@ export async function mountKanjiPoster(host) {
       const key = dark ? 'darkColor' : 'color';
       let entries = [];
       if (state.colorBy === 'srs') {
-        const poolCounts = { known: 0, due: 0, learning: 0, growing: 0, mastered: 0, frontier: 0, unseen: 0 };
+        const pc = { enrolled: 0, due: 0, learning: 0, growing: 0, mastered: 0, wordSeen: 0, practiced: 0, frontier: 0, unseen: 0 };
         for (const x of pool) {
-          poolCounts[x.srsTier] = (poolCounts[x.srsTier] || 0) + 1;
-          if (x.srsTier !== 'unseen' && x.srsTier !== 'frontier') poolCounts.known += 1;
+          if (x.kanjiStudy?.enrolled) {
+            pc.enrolled += 1;
+            if (x.srsTier === 'due') pc.due += 1;
+            else if (x.srsTier === 'mastered') pc.mastered += 1;
+            else if (x.srsTier === 'growing') pc.growing += 1;
+            else pc.learning += 1;
+          }
+          if (x.relatedWords?.studiedCount > 0) pc.wordSeen += 1;
+          if (x.skillEvidence?.attemptCount > 0) pc.practiced += 1;
+          if (x.frontier?.isSuggested) pc.frontier += 1;
+          if (!x.kanjiStudy?.enrolled && !x.frontier?.isSuggested && !(x.relatedWords?.studiedCount > 0) && !(x.skillEvidence?.attemptCount > 0)) pc.unseen += 1;
         }
         entries = [
-          { type: 'srs', value: 'known', label: `All Known (${poolCounts.known})`, color: dark ? '#f0c86e' : '#1f4b82' },
-          ...SRS_TIERS.map((t) => ({ type: 'srs', value: t.id, label: `${t.label} (${poolCounts[t.id] || 0})`, color: t[key] })),
+          { type: 'srs', value: 'enrolled', label: `In Review (${pc.enrolled})`, color: dark ? '#ebb952' : '#a37114', kind: 'gold' },
+          { type: 'srs', value: 'due',      label: `Due (${pc.due})`, color: dark ? '#f07160' : '#b83b2a', kind: 'shuten' },
+          { type: 'srs', value: 'learning', label: `Learning (${pc.learning})`, color: dark ? '#e3be68' : '#b88b2e', kind: 'gold-soft' },
+          { type: 'srs', value: 'growing',  label: `Growing (${pc.growing})`, color: dark ? '#ebb952' : '#a37114', kind: 'gold' },
+          { type: 'srs', value: 'mastered', label: `Strong (${pc.mastered})`, color: dark ? '#f6d272' : '#885808', kind: 'gold-deep' },
+          { type: 'srs', value: 'wordSeen', label: `In Words (${pc.wordSeen})`, color: dark ? '#73b0ff' : '#1f4b82', kind: 'thread' },
+          { type: 'srs', value: 'practiced', label: `Practiced (${pc.practiced})`, color: dark ? '#4ad8de' : '#0f7a80', kind: 'kenten' },
+          { type: 'srs', value: 'frontier', label: `Suggested Next (${pc.frontier})`, color: dark ? '#4ad8de' : '#0f7a80', kind: 'crop' },
+          { type: 'srs', value: 'unseen',   label: `Unexplored (${pc.unseen})`, color: dark ? '#56657c' : '#979184', kind: 'dot' },
         ];
       } else if (state.colorBy === 'grade') {
         entries = SCHOOL_GRADES.filter((g) => state.includeBeyondJoyo || g.id !== 'ext').map((g) => ({ type: 'grade', value: g.id, label: `${g.short} ${g.ja}`, color: g[key] }));
@@ -1454,7 +1635,8 @@ export async function mountKanjiPoster(host) {
         b.type = 'button';
         const isAct = state.filters.some((f) => f.type === e.type && String(f.value) === String(e.value));
         b.className = `kp-leg-btn${isAct ? ' is-active' : ''}`;
-        b.innerHTML = `<span class="kp-swatch" style="background:${e.color}"></span><span>${e.label}</span>`;
+        const swClass = e.kind ? `kp-swatch is-${e.kind}` : 'kp-swatch';
+        b.innerHTML = `<span class="${swClass}" style="--sw:${e.color};background:${e.kind === 'crop' || e.kind === 'kenten' || e.kind === 'thread' ? 'transparent' : e.color}"></span><span>${e.label}</span>`;
         b.addEventListener('click', () => toggleFilter({ type: e.type, value: e.value, label: e.label }));
         legBox.append(b);
       }
@@ -1791,9 +1973,9 @@ export async function mountKanjiPoster(host) {
   }
 
   // === MAIN RENDER ORCHESTRATOR ===
-  function renderPoster({ animate = false, autoFit = false } = {}) {
+  function renderPoster({ animate = false, autoFit = false, syncRecord = false } = {}) {
     const paper = syncPaperDom();
-    data.srsCounts = data.syncSrs();
+    if (syncRecord) data.srsCounts = data.syncSrs();
 
     const pool = activePool();
     const hasFilter = state.filters.length > 0;
@@ -1808,12 +1990,19 @@ export async function mountKanjiPoster(host) {
     const ordMeta = ORDER_MODES.find((o) => o.id === state.orderBy) || ORDER_MODES[0];
     const colMeta = COLOR_MODES.find((c) => c.id === state.colorBy) || COLOR_MODES[0];
     const compactHdr = window.innerWidth <= 1820;
-    const SHORT_ORD = { grade: 'Grade', dict: 'Dict 部首', kkld: 'KKLD', kanken: 'Kanken', radical: 'Radicals', freq: 'Freq', phonetic: 'Sound', shape: 'Shape', jlpt: 'JLPT', strokes: 'Strokes', srs: 'Mastery' };
-    const SHORT_COL = { mono: 'Mono', funky: '✦ Funky', srs: 'Mastery', grade: 'Grade', kanken: 'Kanken', freq: 'Freq', jlpt: 'JLPT', realm: 'Realm', shape: 'Shape', strokes: 'Strokes' };
+    const SHORT_ORD = { grade: 'Grade', dict: 'Dict 部首', kkld: 'KKLD', kanken: 'Kanken', radical: 'Radicals', freq: 'Freq', phonetic: 'Sound', shape: 'Shape', jlpt: 'JLPT', strokes: 'Strokes', srs: 'Study' };
+    const SHORT_COL = { mono: 'Mono', funky: '✦ Remix', srs: 'Study', grade: 'Grade', kanken: 'Kanken', freq: 'Freq', jlpt: 'JLPT', realm: 'Realm', shape: 'Shape', strokes: 'Strokes' };
     el('lbl-order').textContent = compactHdr ? (SHORT_ORD[ordMeta.id] || ordMeta.label) : ordMeta.label;
     el('lbl-color').textContent = compactHdr ? (SHORT_COL[colMeta.id] || colMeta.label) : colMeta.label.replace(' Ink', '');
     el('btn-color')?.classList.toggle('is-funky-on', state.colorBy === 'funky');
     el('btn-fs-funky')?.classList.toggle('is-active', state.colorBy === 'funky');
+    el('btn-marks')?.classList.toggle('is-on', state.showStudyMarks || state.colorBy === 'srs');
+    const sndBtn = el('btn-sound');
+    if (sndBtn) {
+      sndBtn.textContent = state.soundEnabled ? '♪' : '🔇';
+      sndBtn.classList.toggle('is-on', state.soundEnabled);
+      sndBtn.title = state.soundEnabled ? 'Wall audio ON (click to mute)' : 'Wall audio muted (click to enable soft chimes)';
+    }
 
     const extBtn = el('btn-ext');
     const narrowScope = window.innerWidth <= 1480;
@@ -1855,6 +2044,7 @@ export async function mountKanjiPoster(host) {
       groups,
       matchSet,
       colorMode: state.colorBy,
+      studyMarks: state.showStudyMarks,
       mode: state.sheetMode,
       scaleMetric: state.scaleBy,
       paperStock: paper,
@@ -1983,20 +2173,72 @@ export async function mountKanjiPoster(host) {
     // Update explicit floating Connection Lens bar at bottom of broadsheet!
     renderRelationBar();
 
-    // Live FSRS-6 Confidence Meter
+    // Direct Kanji Review Standing (STRICT CONTEXT.md separation: 0% bar fill when not enrolled!)
     const dark = activePaper().dark;
-    const sCol = it.srsTierMeta[dark ? 'darkColor' : 'color'];
-    el('d-srs-lbl').textContent = `Mastery · ${it.srsTierMeta.label}`;
-    el('d-srs-pct').textContent = it.srsTier === 'unseen' ? 'Unexplored' : it.srsTier === 'frontier' ? 'Ready' : `${it.srsScore}%`;
+    const ks = it.kanjiStudy || { enrolled: false, status: 'none', score: 0, canEnroll: Boolean(it.inBunki), detail: 'Not enrolled in kanji review' };
+    const sCol = ks.enrolled
+      ? it.srsTierMeta[dark ? 'darkColor' : 'color']
+      : (it.frontier?.isSuggested ? (dark ? '#4ad8de' : '#0f7a80') : (dark ? '#7c8ca3' : '#6c737f'));
+    const statusTitle = ks.enrolled
+      ? (ks.status === 'paused' ? 'Paused' : it.srsTierMeta.label)
+      : (ks.status === 'saved-unstarted' ? 'Saved (Unstarted)' : it.frontier?.isSuggested ? 'Suggested Next' : 'Not Enrolled');
+
+    el('d-srs-lbl').textContent = `Kanji Review · ${statusTitle}`;
+    el('d-srs-pct').textContent = ks.enrolled ? `${ks.score}%` : (it.frontier?.isSuggested ? '0% · Frontier' : '0%');
     el('d-srs-pct').style.color = sCol;
-    el('d-srs-fill').style.width = `${it.srsTier === 'frontier' ? 14 : it.srsScore}%`;
+    el('d-srs-fill').style.width = `${ks.enrolled ? ks.score : 0}%`;
     el('d-srs-fill').style.background = sCol;
-    el('d-srs-sub').textContent = it.srsDetail;
+    el('d-srs-sub').textContent = ks.enrolled ? ks.detail : (it.frontier?.isSuggested ? it.srsDetail : ks.detail);
+
+    // Separate Word-Evidence Exposure pill (never inflates kanji review!)
+    const wEvBox = el('d-word-ev');
+    const relWords = it.relatedWords?.words || [];
+    if (relWords.length > 0) {
+      wEvBox.innerHTML = `<span class="kp-wev-k">薄藍 Seen in studied words:</span> ${relWords.slice(0, 3).map((w) => `<button type="button" class="kp-wev-btn" data-open-word="${w.word}" lang="ja">${w.word}<small>${w.reading}</small></button>`).join('')}`;
+      wEvBox.classList.remove('is-hidden');
+    } else {
+      wEvBox.classList.add('is-hidden');
+      wEvBox.innerHTML = '';
+    }
+
+    // Separate Local Practice Evidence Kenten triad (読 Reading · 画 Strokes · 書 Writing)
+    const kEvBox = el('d-kenten-ev');
+    const sk = it.skillEvidence || { reading: null, strokes: null, writing: null, attemptCount: 0 };
+    if (sk.attemptCount > 0) {
+      const pip = (lbl, val) => `<span class="kp-kpip${val ? ` is-${val}` : ''}">${lbl} ${val === 'unaided' ? '●' : val === 'assisted' ? '○' : '—'}</span>`;
+      kEvBox.innerHTML = `<span class="kp-kev-k">圏点 Local practice (${sk.attemptCount}):</span> ${pip('読', sk.reading)} ${pip('画', sk.strokes)} ${pip('書', sk.writing)}`;
+      kEvBox.classList.remove('is-hidden');
+    } else {
+      kEvBox.classList.add('is-hidden');
+      kEvBox.innerHTML = '';
+    }
+
+    // Explicit Promotion button (honestly named "Start Review" — disabled for !inBunki)
+    const enrollBtn = el('btn-enroll');
+    el('enroll-fb').textContent = '';
+    if (enrollBtn) {
+      if (ks.enrolled) {
+        enrollBtn.textContent = '✓ Enrolled in Review';
+        enrollBtn.disabled = true;
+        enrollBtn.classList.add('is-enrolled');
+        enrollBtn.title = 'This kanji is already enrolled in your Bunki review schedule';
+      } else if (!ks.canEnroll) {
+        enrollBtn.textContent = 'Archive reference only';
+        enrollBtn.disabled = true;
+        enrollBtn.classList.remove('is-enrolled');
+        enrollBtn.title = 'Reference-only Kanken archive glyph (outside Bunki study deck)';
+      } else {
+        enrollBtn.textContent = '+ Start Review';
+        enrollBtn.disabled = false;
+        enrollBtn.classList.remove('is-enrolled');
+        enrollBtn.title = `Explicitly enroll ${it.char} into active scheduled Bunki review (Promotion)`;
+      }
+    }
 
     el('btn-living').textContent = it.isFlagship
       ? `Step inside · Living Scene (${it.flagshipWord}) →`
       : `Step inside · 3D Craft World →`;
-    el('btn-spark').textContent = it.srsTier === 'unseen' ? '✦ Add & Quiz SRS' : '✦ Quick SRS Quiz';
+    el('btn-spark').textContent = '✦ Quick Check';
     const skyBtn = root.querySelector('[data-act="open-in-sky"]');
     const pageBtn = root.querySelector('[data-act="open-page"]');
     if (skyBtn) {
@@ -2025,7 +2267,7 @@ export async function mountKanjiPoster(host) {
       idSec.classList.add('is-hidden');
     }
 
-    // Everyday words
+    // Everyday words (preserve exact Wall snapshot so returning restores camera, selection & filters!)
     const wList = host.getWordsForKanji?.(it.char, 5) || [];
     const wBox = el('d-words');
     wBox.innerHTML = '';
@@ -2036,18 +2278,20 @@ export async function mountKanjiPoster(host) {
       wb.className = 'kp-word-btn';
       wb.innerHTML = `<span><span class="kp-w-ja" lang="ja">${w.word}</span><span class="kp-w-rd" lang="ja">${w.reading}</span></span><span class="kp-w-en">${w.meaning}</span>`;
       wb.addEventListener('click', () => {
-        close();
-        host.openEntry?.('word', w.word);
+        openEntryWithReturn('word', w.word);
       });
       wBox.append(wb);
     }
   }
 
-  // === QUICK INLINE SRS SPARK QUIZ (Writes ONLY through host.lightStarInFsrs -> Bunki keepWord) ===
+  // === PRACTICE-ONLY QUICK READING CHECK (Zero silent FSRS writes! Explicit "+ Start Review" offered after answer!) ===
   function openQuickSpark(it) {
     const box = el('spark-box');
+    const postBox = el('spark-post');
     box.classList.remove('is-hidden');
-    el('spark-q').textContent = `Quick check: which reading belongs to ${it.char} ("${it.meaning}")?`;
+    postBox.classList.add('is-hidden');
+    postBox.innerHTML = '';
+    el('spark-q').textContent = `Quick reading check (practice only): which reading belongs to ${it.char} (“${it.meaning}”)?`;
     el('spark-fb').textContent = '';
 
     const correct = it.reading || it.on[0] || it.kun[0] || 'かん';
@@ -2058,64 +2302,146 @@ export async function mountKanjiPoster(host) {
     const optBox = el('spark-opts');
     optBox.innerHTML = '';
     let done = false;
+    let firstAttempt = null;
+    let retries = 0;
+
     for (const rd of opts) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'kp-spark-btn';
       b.textContent = rd;
-      b.addEventListener('click', async () => {
+      b.addEventListener('click', () => {
         if (done) return;
+        if (firstAttempt === null) firstAttempt = rd;
         if (rd === correct) {
           done = true;
           b.classList.add('is-right');
           audio.playKoto(4, 0.08);
-          el('spark-fb').textContent = `Adding ${it.char} to your Bunki FSRS-6 schedule…`;
-          const ok = await host.lightStarInFsrs?.(it.char, correct);
-          renderPoster({ animate: false });
+          data.recordLocalPractice({
+            target: it.char,
+            scope: state.filters.length ? state.filters.map((f) => f.label).join(' × ') : state.corpusScope,
+            family: 'reading',
+            mode: 'choice-assisted',
+            firstAttempt,
+            finalAttempt: rd,
+            retries,
+            helpUsed: retries > 0,
+            outcome: 'correct',
+          });
+          renderPoster({ animate: false, syncRecord: false });
           showDetail(it.char);
-          el('spark-box').classList.remove('is-hidden');
-          el('spark-fb').textContent = ok
-            ? `✦ ${it.char} (${correct}) is now tracked in Bunki SRS!`
-            : `✦ Correct — ${it.char} reads "${correct}".`;
+          box.classList.remove('is-hidden');
+          el('spark-fb').textContent = retries === 0
+            ? `✦ Correct — ${it.char} reads “${correct}” (logged as local reading-choice practice; review schedule untouched).`
+            : `✦ Correct after ${retries} retr${retries === 1 ? 'y' : 'ies'} — ${it.char} reads “${correct}” (local practice only).`;
+
+          if (it.kanjiStudy?.canEnroll && !it.kanjiStudy?.enrolled) {
+            postBox.innerHTML = `<button type="button" class="kp-cta-enroll" data-spark-enroll="${it.char}">+ Start Review for ${it.char}</button>`;
+            postBox.classList.remove('is-hidden');
+            postBox.querySelector('[data-spark-enroll]')?.addEventListener('click', async (ev) => {
+              const btn = ev.currentTarget;
+              btn.disabled = true;
+              btn.textContent = 'Enrolling…';
+              const res = await enrollKanjiExplicitly(it.char);
+              box.classList.remove('is-hidden');
+              if (res.ok) {
+                btn.classList.add('is-enrolled');
+                btn.textContent = '✓ Enrolled in Review';
+                el('spark-fb').textContent = `✦ ${it.char} (${correct}) is now enrolled in Bunki Review!`;
+              } else {
+                btn.disabled = false;
+                btn.textContent = `+ Start Review for ${it.char}`;
+                el('spark-fb').textContent = `Could not enroll ${it.char} — study record unavailable or held.`;
+              }
+            });
+          }
         } else {
+          retries += 1;
           b.classList.add('is-wrong');
           audio.playWoodblock(260, 0.05);
-          el('spark-fb').textContent = `Not "${rd}" — try another reading.`;
+          el('spark-fb').textContent = `Not “${rd}” — try another reading.`;
         }
       });
       optBox.append(b);
     }
   }
 
-  // === RAPID SLICE FLASH DRILL (Quiz right across any filtered subset on the Wall!) ===
+  // === RAPID SLICE FLASH DRILL (Practice-only unless explicitly checked & acknowledged!) ===
   function startSliceDrill(matchedList) {
-    // Prioritize unseen & due kanji first so every rep illuminates new tiles live!
+    const prio = (x) => (x.kanjiStudy?.isServableDue ? 0 : x.frontier?.isSuggested ? 1 : !x.kanjiStudy?.enrolled ? 2 : 3);
     const sorted = [...matchedList]
       .filter((x) => x.reading)
-      .sort((a, b) => (a.srsTier === 'unseen' ? -1 : b.srsTier === 'unseen' ? 1 : a.srsScore - b.srsScore))
+      .sort((a, b) => prio(a) - prio(b) || (a.kanjiStudy?.score || 0) - (b.kanjiStudy?.score || 0) || a.freqRank - b.freqRank)
       .slice(0, 12);
     if (!sorted.length) return;
-    state.drill = { queue: sorted, idx: 0, correct: 0 };
-    if (state.colorBy === 'mono') state.colorBy = 'srs';
+    state.drill = { queue: sorted, idx: 0, correct: 0, enrolled: 0, failedWrites: 0, answered: [] };
+    el('drill-done-tray').classList.add('is-hidden');
+    el('drill-done-tray').innerHTML = '';
+    el('drill-hero').classList.remove('is-hidden');
+    el('drill-opts').classList.remove('is-hidden');
     el('drill-card').classList.remove('is-hidden');
     renderDrillCard();
+  }
+
+  function renderDrillSummary(dr) {
+    el('drill-hero').classList.add('is-hidden');
+    el('drill-opts').classList.add('is-hidden');
+    el('drill-title').textContent = `Slice Practice Complete · ${dr.correct}/${dr.queue.length} answered`;
+    const saveChecked = Boolean(el('drill-save-srs')?.checked);
+    const summaryLine = saveChecked
+      ? `Practice complete · ${dr.correct}/${dr.queue.length} right · ${dr.enrolled} enrolled in Review${dr.failedWrites ? ` (${dr.failedWrites} could not enroll)` : ''}.`
+      : `Practice complete · ${dr.correct}/${dr.queue.length} right (practice only — 0 enrolled). Choose any kanji below to Start Review:`;
+    el('drill-fb').textContent = summaryLine;
+
+    const tray = el('drill-done-tray');
+    tray.innerHTML = dr.answered.map((entry) => {
+      const it = data.byChar.get(entry.char);
+      const enrolled = Boolean(it?.kanjiStudy?.enrolled);
+      const canEnroll = Boolean(it?.kanjiStudy?.canEnroll);
+      return `
+        <div class="kp-dd-row">
+          <span class="kp-dd-k" lang="ja">${entry.char}</span>
+          <span class="kp-dd-rd" lang="ja">${entry.reading}</span>
+          <span class="kp-dd-m">${it?.meaning || ''}</span>
+          ${canEnroll
+            ? `<button type="button" class="kp-gm-save-btn${enrolled ? ' is-saved' : ''}" data-drill-enroll="${entry.char}" ${enrolled ? 'disabled' : ''}>${enrolled ? '✓ In Review' : '+ Start Review'}</button>`
+            : '<span class="kp-dd-ref">Ref only</span>'}
+        </div>
+      `;
+    }).join('');
+    tray.classList.remove('is-hidden');
+    tray.querySelectorAll('[data-drill-enroll]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const ch = btn.dataset.drillEnroll;
+        btn.disabled = true;
+        btn.textContent = 'Enrolling…';
+        const res = await enrollKanjiExplicitly(ch);
+        if (res.ok) {
+          btn.classList.add('is-saved');
+          btn.textContent = '✓ In Review';
+        } else {
+          btn.disabled = false;
+          btn.textContent = 'Could not enroll';
+        }
+      });
+    });
   }
 
   function renderDrillCard() {
     const dr = state.drill;
     const card = el('drill-card');
     if (!dr || dr.idx >= dr.queue.length) {
-      card.classList.add('is-hidden');
-      state.drill = null;
+      if (dr) renderDrillSummary(dr);
+      else card.classList.add('is-hidden');
       return;
     }
     const it = dr.queue[dr.idx];
     canvasEngine.setSelected(it.char);
     canvasEngine.zoomToKanji(it.char, 2.2);
 
-    el('drill-title').textContent = `Slice Flash Drill · ${dr.idx + 1} of ${dr.queue.length}  (${dr.correct} lit)`;
+    el('drill-title').textContent = `Slice Practice Drill · ${dr.idx + 1} of ${dr.queue.length}  (${dr.correct} right)`;
     el('drill-k').textContent = it.char;
-    el('drill-q').textContent = `Meaning: "${it.meaning}"`;
+    el('drill-q').textContent = `Meaning: “${it.meaning}”`;
     el('drill-sub').textContent = `${it.gradeMeta.label} · ${it.radObj.displayChar} ${it.radObj.jaName || it.radObj.en} — choose reading`;
     el('drill-fb').textContent = '';
 
@@ -2128,6 +2454,9 @@ export async function mountKanjiPoster(host) {
     const optBox = el('drill-opts');
     optBox.innerHTML = '';
     let solved = false;
+    let firstAttempt = null;
+    let retries = 0;
+
     for (const rd of opts) {
       const b = document.createElement('button');
       b.type = 'button';
@@ -2135,37 +2464,58 @@ export async function mountKanjiPoster(host) {
       b.textContent = rd;
       b.addEventListener('click', async () => {
         if (solved) return;
+        if (firstAttempt === null) firstAttempt = rd;
         if (rd === correct) {
           solved = true;
           b.classList.add('is-right');
           dr.correct += 1;
+          dr.answered.push({ char: it.char, reading: correct, firstAttempt, retries });
           audio.playKoto(4 + (dr.correct % 4), 0.08);
+          data.recordLocalPractice({
+            target: it.char,
+            scope: state.filters.length ? state.filters.map((f) => f.label).join(' × ') : state.corpusScope,
+            family: 'reading',
+            mode: 'choice-assisted',
+            firstAttempt,
+            finalAttempt: rd,
+            retries,
+            helpUsed: retries > 0,
+            outcome: 'correct',
+          });
+
           const saveSrs = Boolean(el('drill-save-srs')?.checked);
           if (saveSrs) {
-            el('drill-fb').textContent = `✦ ${it.char} (${correct}) added to your Bunki Study Record!`;
-            await host.lightStarInFsrs?.(it.char, correct);
-            renderPoster({ animate: false });
+            if (!it.kanjiStudy?.canEnroll) {
+              el('drill-fb').textContent = `✦ Correct — ${it.char} reads “${correct}” (archive reference only; not enrollable).`;
+            } else if (it.kanjiStudy?.enrolled) {
+              el('drill-fb').textContent = `✦ Correct — ${it.char} reads “${correct}” (already in Review).`;
+            } else {
+              el('drill-fb').textContent = `Enrolling ${it.char} in Bunki Review…`;
+              const res = await enrollKanjiExplicitly(it.char);
+              if (!state.drill) return;
+              if (res.ok) {
+                dr.enrolled += 1;
+                el('drill-fb').textContent = `✦ ${it.char} (${correct}) enrolled in Bunki Review!`;
+              } else {
+                dr.failedWrites += 1;
+                el('drill-fb').textContent = `✦ Correct (${correct}) — could not enroll (study record refused or unavailable).`;
+              }
+            }
           } else {
-            el('drill-fb').textContent = `✦ Correct — ${it.char} reads “${correct}” (practice only).`;
+            renderPoster({ animate: false, syncRecord: false });
+            el('drill-fb').textContent = `✦ Correct — ${it.char} reads “${correct}” (local practice only).`;
           }
+
           setTimeout(() => {
             if (!state.drill) return;
             state.drill.idx += 1;
-            if (state.drill.idx >= state.drill.queue.length) {
-              el('drill-fb').textContent = `✦ Drill complete — ${dr.correct}/${dr.queue.length} kanji tracked in Bunki SRS!`;
-              setTimeout(() => {
-                el('drill-card').classList.add('is-hidden');
-                state.drill = null;
-                canvasEngine.fitToScreen(true);
-              }, 1400);
-            } else {
-              renderDrillCard();
-            }
+            renderDrillCard();
           }, 680);
         } else {
+          retries += 1;
           b.classList.add('is-wrong');
           audio.playWoodblock(260, 0.05);
-          el('drill-fb').textContent = `Not "${rd}" — try again.`;
+          el('drill-fb').textContent = `Not “${rd}” — try again.`;
         }
       });
       optBox.append(b);
@@ -2412,6 +2762,13 @@ export async function mountKanjiPoster(host) {
       return;
     }
 
+    const openWordBtn = e.target.closest('[data-open-word]');
+    if (openWordBtn) {
+      const w = openWordBtn.dataset.openWord;
+      if (w) openEntryWithReturn('word', w);
+      return;
+    }
+
     const actBtn = e.target.closest('[data-act]');
     if (!actBtn) return;
     const act = actBtn.dataset.act;
@@ -2426,6 +2783,30 @@ export async function mountKanjiPoster(host) {
     } else if (act === 'clear-filters') {
       searchInput.value = '';
       setFilter({ type: 'all' });
+    } else if (act === 'toggle-marks') {
+      if (state.colorBy === 'srs') {
+        state.colorBy = 'mono';
+        state.showStudyMarks = false;
+      } else {
+        state.showStudyMarks = !state.showStudyMarks;
+      }
+      renderPoster({ animate: false });
+    } else if (act === 'toggle-sound') {
+      state.soundEnabled = !state.soundEnabled;
+      try { localStorage.setItem(SOUND_STORAGE_KEY, state.soundEnabled ? '1' : '0'); } catch {}
+      renderPoster({ animate: false });
+    } else if (act === 'start-review' && state.selectedChar) {
+      const btn = el('btn-enroll');
+      const fb = el('enroll-fb');
+      if (btn) { btn.disabled = true; btn.textContent = 'Enrolling…'; }
+      if (fb) fb.textContent = '';
+      void enrollKanjiExplicitly(state.selectedChar).then((res) => {
+        if (!res.ok && fb) {
+          fb.textContent = res.reason === 'outside-bunki-deck'
+            ? 'Archive reference only'
+            : 'Could not enroll (study record unavailable or held)';
+        }
+      });
     } else if (act === 'toggle-srs') {
       if (state.colorBy === 'srs') {
         state.colorBy = 'mono';
@@ -2436,8 +2817,7 @@ export async function mountKanjiPoster(host) {
       }
       renderPoster({ animate: false });
     } else if (act === 'toggle-ext') {
-      state.includeBeyondJoyo = !state.includeBeyondJoyo;
-      renderPoster({ animate: true, autoFit: true });
+      setCorpusScope(state.corpusScope === 'all' ? 'joyo' : 'all');
     } else if (act === 'toggle-fullscreen') {
       toggleFullscreen();
     } else if (act === 'quick-funky') {
@@ -2478,9 +2858,9 @@ export async function mountKanjiPoster(host) {
     } else if (act === 'open-living' && state.selectedChar) {
       const it = data.byChar.get(state.selectedChar);
       const targetText = it?.isFlagship && it.flagshipWord ? it.flagshipWord : state.selectedChar;
+      const snap = captureWallSnapshot();
       host.openLivingWorld?.(targetText, () => {
-        renderPoster({ animate: false });
-        if (state.selectedChar) showDetail(state.selectedChar);
+        if (state.open) restoreWallSnapshot(snap);
       });
     } else if (act === 'open-in-sky' && state.selectedChar) {
       const ch = state.selectedChar;
@@ -2490,13 +2870,13 @@ export async function mountKanjiPoster(host) {
       const it = data.byChar.get(state.selectedChar);
       if (it) openQuickSpark(it);
     } else if (act === 'open-page' && state.selectedChar) {
-      const ch = state.selectedChar;
-      close();
-      host.openEntry?.('kanji', ch);
+      openEntryWithReturn('kanji', state.selectedChar);
     }
   });
 
   document.addEventListener('click', (e) => {
+    // HARD GUARD: zero DOM / canvas overhead when Poster is closed!
+    if (!state.open) return;
     const path = e.composedPath ? e.composedPath() : [];
     const inMenu = path.some((n) => n?.classList?.contains?.('kp-menu-wrap')) || Boolean(e.target?.closest?.('.kp-menu-wrap'));
     const inSearch = path.some((n) => n?.classList?.contains?.('kp-search-wrap')) || Boolean(e.target?.closest?.('.kp-search-wrap'));
@@ -2513,13 +2893,8 @@ export async function mountKanjiPoster(host) {
   // Keyboard Studio Shortcuts (/, Esc, F, G, P, +/-, Arrow Spatial Walking!)
   window.addEventListener('keydown', (e) => {
     if (!state.open) return;
-    if (document.getElementById('stroke-page')) {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        void import('../corridor.js').then((m) => m.back?.());
-      }
-      return;
-    }
+    // Let Bunki's native Quiet Writing Room (#stroke-page) handle its own two-stage Escape cleanly!
+    if (document.getElementById('stroke-page')) return;
     const inInput = document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA';
     if (e.key === 'Escape') {
       const openPop = root.querySelector('.kp-pop:not(.is-hidden)');
@@ -2580,47 +2955,81 @@ export async function mountKanjiPoster(host) {
     }
   });
 
-  // Sync automatically if user switches theme seal (藍) or switches Bunki tab (Read / Learn / Words / Me)
+  // Sync automatically if user switches theme seal (藍) or navigates between Wall and an opened kanji/word entry!
+  let lastView = document.body.dataset.view || '';
   const obs = new MutationObserver(() => {
-    if (state.open && document.body.dataset.view !== 'drift') close();
-    else if (state.open) {
+    const curView = document.body.dataset.view || '';
+    if (state.open && curView !== 'drift') {
+      close({ preserveReturn: state.pendingEntryReturn });
+    } else if (!state.open && state.pendingEntryReturn && lastView && lastView !== 'drift' && curView === 'drift') {
+      state.pendingEntryReturn = false;
+      open({ restoreSnapshot: true });
+    } else if (state.open) {
       const p = syncPaperDom();
       canvasEngine.setPaper(p);
       renderPoster({ animate: false });
     }
+    lastView = curView;
   });
   obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   obs.observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
 
   function open(opts = {}) {
     state.open = true;
-    if (opts.filter) setFilter(opts.filter);
-    if (opts.colorBy) state.colorBy = opts.colorBy;
-    if (opts.orderBy) state.orderBy = opts.orderBy;
+    state.pendingEntryReturn = false;
+    const restoring = Boolean(opts.restoreSnapshot && state.returnSnapshot);
+    if (!restoring) {
+      if (opts.filter) setFilter(opts.filter);
+      if (opts.colorBy) state.colorBy = opts.colorBy;
+      if (opts.orderBy) state.orderBy = opts.orderBy;
+    }
     root.classList.remove('is-hidden');
     document.documentElement.setAttribute('data-poster-open', '1');
     if (window.__SKY__?.setPaused) window.__SKY__.setPaused(true);
 
-    // Measure stage & render broadsheet crisp immediately at exact fit!
+    // Unpause canvas engine ONLY now (0 hidden ticks before open!)
+    canvasEngine.setPaused(false);
     canvasEngine.resize();
-    renderPoster({ animate: false, autoFit: true });
+    if (restoring) {
+      restoreWallSnapshot(state.returnSnapshot);
+    } else {
+      renderPoster({ animate: false, autoFit: true, syncRecord: true });
+    }
 
-    // Kick off non-blocking enrichment (full 5,477 Kanji Kentei wall.json + SKIP shapes + newspaper freq + idioms!)
+    // Non-blocking enrichment on first open (5,477 Kanji Kentei wall.json + SKIP + idioms)
     void data.enrichCorpora(() => {
       if (state.open) {
-        renderPoster({ animate: false, autoFit: true });
-        if (state.selectedChar) showDetail(state.selectedChar);
+        if (restoring && state.returnSnapshot) {
+          restoreWallSnapshot(state.returnSnapshot);
+        } else {
+          renderPoster({ animate: false, autoFit: true, syncRecord: true });
+          if (state.selectedChar) showDetail(state.selectedChar);
+        }
       }
     });
   }
 
-  function close() {
+  function close({ preserveReturn = false } = {}) {
     state.open = false;
+    if (!preserveReturn) {
+      state.pendingEntryReturn = false;
+      stopEntryReturnWatch();
+    }
     state.drill = null;
     state.gatherOpen = false;
-    if (state.fullscreen) toggleFullscreen(false);
-    canvasEngine.setElevated(false);
-    games.close();
+    // Pause canvas & free offscreen cache FIRST so silent resets spawn ZERO rAF loops!
+    canvasEngine.setPaused(true);
+    strokeBox.destroy();
+
+    if (state.fullscreen) {
+      state.fullscreen = false;
+      root.dataset.fullscreen = '0';
+      el('fs-pill').classList.add('is-hidden');
+      el('btn-fs')?.classList.remove('is-active');
+      canvasEngine.setFullscreen(false);
+    }
+    state.elevated = false;
+    games.close({ silent: true });
     el('gather').classList.add('is-hidden');
     el('elev-bar').classList.add('is-hidden');
     el('drill-card').classList.add('is-hidden');
@@ -2644,6 +3053,12 @@ export async function mountKanjiPoster(host) {
     addFilter,
     clearFilters: () => setFilter({ type: 'all' }),
     setColorBy(c) { state.colorBy = c; renderPoster({ animate: false }); },
+    setStudyMarks(on) { state.showStudyMarks = Boolean(on); renderPoster({ animate: false }); },
+    setSoundEnabled(on) {
+      state.soundEnabled = Boolean(on);
+      try { localStorage.setItem(SOUND_STORAGE_KEY, state.soundEnabled ? '1' : '0'); } catch {}
+      renderPoster({ animate: false });
+    },
     setOrderBy(o) { state.orderBy = o; renderPoster({ animate: true, autoFit: false }); },
     setSheetMode(m) {
       state.sheetMode = m;
@@ -2651,9 +3066,9 @@ export async function mountKanjiPoster(host) {
       renderPoster({ animate: true, autoFit: true });
     },
     setScopeAll(on) {
-      state.includeBeyondJoyo = Boolean(on);
-      renderPoster({ animate: true, autoFit: true });
+      setCorpusScope(on ? 'all' : 'joyo');
     },
+    setCorpusScope,
     setPaperTone(id) {
       state.paperOverride = id;
       try { localStorage.setItem(PAPER_STORAGE_KEY, id); } catch {}
@@ -2666,21 +3081,35 @@ export async function mountKanjiPoster(host) {
       canvasEngine.setRelationLens(state.relationLens);
       renderRelationBar();
     },
+    captureWallSnapshot,
+    restoreWallSnapshot,
+    enrollKanjiExplicitly,
     fitWall: () => canvasEngine.fitToScreen(true),
+    zoomToStage: (idx) => canvasEngine.zoomToStage(idx),
     zoomToKanji: (ch, z = 3.4) => canvasEngine.zoomToKanji(ch, z),
+    getCamera: () => canvasEngine.getCamera(),
+    setCamera: (c, smooth = false) => canvasEngine.setCamera(c, smooth),
+    isPaused: () => canvasEngine.isPaused(),
     showDetail,
     getStats: () => ({
       visibleCount: canvasEngine.getVisibleCount(),
       zoom: canvasEngine.getZoom(),
       orderBy: state.orderBy,
       colorBy: state.colorBy,
+      showStudyMarks: state.showStudyMarks,
+      soundEnabled: state.soundEnabled,
       sheetMode: state.sheetMode,
+      corpusScope: state.corpusScope,
       paper: activePaper().id,
       relationLens: state.relationLens,
       relationCount: canvasEngine.getRelationCount(),
       filters: state.filters,
       phoneticSeriesCount: data.topPhoneticList.length,
+      enrolledCount: data.srsCounts?.enrolled || 0,
+      wordSeenCount: data.srsCounts?.wordSeen || 0,
+      practicedCount: data.srsCounts?.practiced || 0,
       frontierCount: data.srsCounts?.frontier || 0,
+      paused: canvasEngine.isPaused(),
     }),
     data,
     state,

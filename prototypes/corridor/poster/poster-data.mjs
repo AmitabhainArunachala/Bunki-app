@@ -119,14 +119,14 @@ export function kangxiStrokes(num) {
   return 0;
 }
 
-// Real FSRS-6 Mastery + Compounding 1-Step Unlock Frontier Tiers
+// Real FSRS-6 Review Enrollment + Orthogonal Evidence Channels (Bokuten × Maki-e × Shuten × Kenten)
 export const SRS_TIERS = [
-  { id: 'due',      label: 'Due Now',          short: 'Due',      color: '#c23326', darkColor: '#f76c5e', desc: 'Ready for review today' },
-  { id: 'learning', label: 'Learning',         short: 'Learning', color: '#bf7614', darkColor: '#f5b34c', desc: 'Newly added or early reps' },
-  { id: 'growing',  label: 'Growing',          short: 'Growing',  color: '#21619c', darkColor: '#60a8f2', desc: 'Building multi-day stability' },
-  { id: 'mastered', label: 'Strong',           short: 'Strong',   color: '#1f7a4c', darkColor: '#52cf8f', desc: 'High FSRS confidence (≥ 21d)' },
-  { id: 'frontier', label: 'Ready to Unlock',  short: 'Frontier', color: '#0f7a80', darkColor: '#4ad8de', desc: '1 step away — shares a sound, word, or radical you know!' },
-  { id: 'unseen',   label: 'Unexplored',       short: 'Unseen',   color: '#979184', darkColor: '#56657c', desc: 'Further out on the horizon' },
+  { id: 'due',      label: 'Due Now',        short: 'Due',      color: '#b83b2a', darkColor: '#f07160', desc: 'Enrolled kanji due for review (朱点 Shuten stamp)' },
+  { id: 'learning', label: 'Learning',       short: 'Learning', color: '#b88b2e', darkColor: '#e3be68', desc: 'Enrolled kanji in early Maki-e gold stage' },
+  { id: 'growing',  label: 'Growing',        short: 'Growing',  color: '#a37114', darkColor: '#ebb952', desc: 'Enrolled kanji building multi-day stability' },
+  { id: 'mastered', label: 'Strong',         short: 'Strong',   color: '#885808', darkColor: '#f6d272', desc: 'Enrolled kanji with high FSRS confidence (≥ 21d)' },
+  { id: 'frontier', label: 'Suggested Next', short: 'Next',     color: '#0f7a80', darkColor: '#4ad8de', desc: '1 step away via sound, compound, or radical (0% fill)' },
+  { id: 'unseen',   label: 'Unexplored',     short: 'Unseen',   color: '#979184', darkColor: '#56657c', desc: 'Further out on the horizon (pale tan-boku ink)' },
 ];
 
 export const FREQ_BANDS = [
@@ -160,13 +160,13 @@ export const ORDER_MODES = [
 ];
 
 export const COLOR_MODES = [
-  { id: 'mono',    label: 'Monochrome Ink',     ja: '墨・白', desc: 'Pure museum black-and-white print' },
-  { id: 'funky',   label: 'Funky Remix',        ja: '極彩幻', desc: 'Kaleidoscopic hyper-color, optical depth, kinetic scale & neon risograph glow!' },
-  { id: 'srs',     label: 'Mastery & Frontier', ja: '記憶度', desc: 'Known SRS tiers + 1-step compounding unlocks' },
-  { id: 'grade',   label: 'School Grade',       ja: '学年',   desc: 'Mineral ink bands per school grade' },
+  { id: 'mono',    label: 'Monochrome Ink',     ja: '墨・白', desc: 'Pure museum black-and-white broadsheet' },
+  { id: 'srs',     label: 'Study Landscape',    ja: '金・朱', desc: 'Maki-e gold review, vermilion due, indigo word thread, crop-mark frontier & Kenten practice' },
+  { id: 'funky',   label: 'Order Remix',        ja: '極彩順', desc: 'High-contrast vivid palette where tile emphasis follows real frequency & standing' },
+  { id: 'grade',   label: 'School Grade',       ja: '学年',   desc: 'Mineral ink bands per MEXT school grade' },
   { id: 'kanken',  label: 'Kanken Level',       ja: '漢検',   desc: '12-step mineral ink ramp (10級–1級)' },
   { id: 'freq',    label: 'Frequency Heatmap',  ja: '頻度',   desc: 'Core everyday kanji vs rare' },
-  { id: 'jlpt',    label: 'JLPT Level',         ja: 'JLPT',   desc: 'N5 through N1 mineral tiers' },
+  { id: 'jlpt',    label: 'JLPT (Est.)',        ja: 'JLPT',   desc: 'Estimated N5 through N1 mineral tiers' },
   { id: 'realm',   label: 'Radical Realm',      ja: '八界',   desc: '8 semantic realms matching Living Sky' },
   { id: 'shape',   label: 'Structural Shape',   ja: '形',     desc: 'SKIP architectural geometry' },
   { id: 'strokes', label: 'Stroke Density',     ja: '画数',   desc: 'Simple strokes to dense calligraphy' },
@@ -612,9 +612,10 @@ export function buildPosterData(host) {
     .slice(0, 120);
 
   const partnerCache = new Map();
+  let wordsByCharIndex = null;
   function getCompoundPartners(ch) {
     if (partnerCache.has(ch)) return partnerCache.get(ch);
-    const words = host.getWordsForKanji?.(ch, 10) || [];
+    const words = (wordsByCharIndex && wordsByCharIndex.get(ch)) || host.getWordsForKanji?.(ch, 10) || [];
     const out = [];
     const seen = new Set([ch]);
     for (const w of words) {
@@ -920,101 +921,275 @@ export function buildPosterData(host) {
     return enrichPromise;
   }
 
-  // === LIVE FSRS-6 SYNC + COMPOUNDING 1-STEP UNLOCK FRONTIER ===
+  // === APPEND-ONLY LOCAL PRACTICE EVIDENCE (bunki.poster.practice.v1 — preserves firstAttempt on retry) ===
+  const PRACTICE_STORAGE_KEY = 'bunki.poster.practice.v1';
+  let localPracticeEntries = [];
+
+  function loadLocalPractice() {
+    try {
+      const raw = localStorage.getItem(PRACTICE_STORAGE_KEY);
+      if (!raw) { localPracticeEntries = []; return localPracticeEntries; }
+      const parsed = JSON.parse(raw);
+      localPracticeEntries = Array.isArray(parsed?.entries) ? parsed.entries : (Array.isArray(parsed) ? parsed : []);
+    } catch {
+      localPracticeEntries = [];
+    }
+    return localPracticeEntries;
+  }
+
+  function summarizeLocalPractice() {
+    const byTarget = new Map();
+    const upgrade = (cur, next) => (cur === 'unaided' || next === 'unaided' ? 'unaided' : (next || cur));
+    for (const e of localPracticeEntries) {
+      const ch = e?.target;
+      if (!ch) continue;
+      let rec = byTarget.get(ch);
+      if (!rec) {
+        rec = { reading: null, strokes: null, writing: null, attemptCount: 0, lastAt: 0 };
+        byTarget.set(ch, rec);
+      }
+      rec.attemptCount += 1;
+      if (e.timestamp && e.timestamp > rec.lastAt) rec.lastAt = e.timestamp;
+      const passed = e.outcome === 'correct' || e.outcome === 'self-match' || e.outcome === 'pass';
+      if (!passed) continue;
+      const fam = e.family === 'strokes' || e.family === 'stroke-ordinal' || e.family === 'stroke-count'
+        ? 'strokes'
+        : e.family === 'writing' || e.family === 'contextual-writing'
+        ? 'writing'
+        : 'reading';
+      const isUnaided = !e.helpUsed
+        && Number(e.retries || 0) === 0
+        && (e.mode === 'typed-unaided' || e.mode === 'context-unaided' || e.mode === 'recalled-unaided' || e.mode === 'ordinal-unaided' || e.mode === 'count-unaided');
+      rec[fam] = upgrade(rec[fam], isUnaided ? 'unaided' : 'assisted');
+    }
+    return byTarget;
+  }
+
+  function recordLocalPractice(entry) {
+    if (!entry?.target) return null;
+    const rec = {
+      v: 1,
+      target: String(entry.target),
+      scope: entry.scope || 'wall',
+      itemVersion: entry.itemVersion || 'poster-v7.0',
+      family: entry.family || 'reading',
+      mode: entry.mode || 'choice-assisted',
+      firstAttempt: entry.firstAttempt ?? null,
+      finalAttempt: entry.finalAttempt ?? entry.firstAttempt ?? null,
+      retries: Number(entry.retries || 0),
+      helpUsed: Boolean(entry.helpUsed),
+      outcome: entry.outcome || 'correct',
+      timestamp: entry.timestamp || Date.now(),
+    };
+    localPracticeEntries.push(rec);
+    if (localPracticeEntries.length > 1500) {
+      localPracticeEntries = localPracticeEntries.slice(-1500);
+    }
+    try {
+      localStorage.setItem(PRACTICE_STORAGE_KEY, JSON.stringify({ v: 1, entries: localPracticeEntries }));
+    } catch {}
+    const byTarget = summarizeLocalPractice();
+    const it = byChar.get(rec.target);
+    if (it) {
+      const ev = byTarget.get(rec.target);
+      it.skillEvidence = ev || { reading: null, strokes: null, writing: null, attemptCount: 0, lastAt: 0 };
+    }
+    return rec;
+  }
+
+  loadLocalPractice();
+
+  // Build searchable everyday word index from D.words (8,407 everyday Japanese words!) BEFORE syncSrs so word-evidence scans run in O(N_words)!
+  const wordSearchList = [];
+  for (const [keyW, rec] of Object.entries(wordsMap)) {
+    const w = rec?.w || keyW;
+    if (!rec?.r || !w || w.length < 2 || w.length > 5) continue;
+    const kanjiChars = (Array.isArray(rec.k) && rec.k.length ? rec.k : [...w]).filter((c) => byChar.has(c));
+    if (!kanjiChars.length) continue;
+    const mean = rec.g || (Array.isArray(rec.m) ? rec.m[0] : (rec.m || ''));
+    if (!mean) continue;
+    const shortMean = String(mean).split(/[;,]/)[0].trim();
+    const jlptNum = typeof rec.jlpt === 'number' ? rec.jlpt : Number(String(rec.jlpt || '').replace(/\D/g, '')) || 0;
+    wordSearchList.push({
+      word: w,
+      reading: kataToHira(rec.r),
+      meaning: shortMean,
+      meaningLow: shortMean.toLowerCase(),
+      kanjiChars,
+      rank: jlptNum ? (6 - jlptNum) * 10 + w.length : 80 + w.length,
+    });
+  }
+  wordSearchList.sort((a, b) => a.rank - b.rank);
+  wordsByCharIndex = new Map();
+  for (const w of wordSearchList) {
+    for (const c of w.kanjiChars) {
+      let arr = wordsByCharIndex.get(c);
+      if (!arr) { arr = []; wordsByCharIndex.set(c, arr); }
+      if (arr.length < 10) arr.push(w);
+    }
+  }
+
+  // === LIVE 4-LAYER STUDY SYNC (Strict CONTEXT.md Separation: Review Enrollment vs Word-Evidence vs Frontier vs Local Practice) ===
   function syncSrs() {
     const now = Date.now();
-    const counts = { total: 0, known: 0, due: 0, learning: 0, growing: 0, mastered: 0, frontier: 0, unseen: 0 };
+    const counts = {
+      total: 0,
+      enrolled: 0,
+      known: 0, // alias kept strictly equal to direct kanji Review Enrollment (excludes Frontier & word proxies!)
+      due: 0,
+      learning: 0,
+      growing: 0,
+      mastered: 0,
+      paused: 0,
+      savedUnstarted: 0,
+      wordSeen: 0,
+      practiced: 0,
+      frontier: 0,
+      unseen: 0,
+    };
     const tierById = Object.fromEntries(SRS_TIERS.map((t) => [t.id, t]));
-    const knownItems = [];
+    const enrolledItems = [];
+    const practiceByChar = summarizeLocalPractice();
+
+    // Inverted O(N_words) word-card exposure pass (replaces 2,576 uncached host.getWordsForKanji calls!)
+    const relatedByChar = new Map();
+    for (const w of wordSearchList) {
+      const wRec = host.getSrsRec?.('word', w.word) || null;
+      const wKept = Boolean(host.isKept?.('word', w.word));
+      if (!wKept && !wRec) continue;
+      if (!wKept && wRec) continue; // ignore archived removed words
+      const days = Math.round(wRec?.scheduled_days || wRec?.stability || 0);
+      const reps = Number(wRec?.reps || 0);
+      const entry = { word: w.word, reading: w.reading, meaning: w.meaning, reps, days, score: days * 4 + reps * 2 + (wKept ? 1 : 0) };
+      for (const ch of w.kanjiChars) {
+        let bucket = relatedByChar.get(ch);
+        if (!bucket) { bucket = []; relatedByChar.set(ch, bucket); }
+        if (bucket.length < 4) bucket.push(entry);
+      }
+    }
 
     for (const it of items) {
       it.isFrontier = false;
       it.frontierReason = '';
-      const kRec = host.getSrsRec?.('kanji', it.char) || null;
-      const kept = Boolean(host.isKept?.('kanji', it.char));
-      let wRec = null;
-      if (!kRec && it.inBunki) {
-        const ws = host.getWordsForKanji?.(it.char, 6) || [];
-        for (const w of ws) {
-          const hit = host.getSrsRec?.('word', w.word);
-          if (hit) { wRec = hit; break; }
-        }
-      }
-      const rec = kRec || wRec;
-      if (rec || kept) {
-        const dueAt = rec?.due ? new Date(rec.due).getTime() : 0;
-        const isDue = Boolean(dueAt && dueAt <= now);
-        const days = Math.round(rec?.scheduled_days || rec?.stability || 0);
-        const reps = rec?.reps || (kept ? 1 : 0);
-        const stability = Number(rec?.stability || days || 0);
 
-        let tierId = 'learning';
-        let score = 28;
-        let detail = kept && !rec ? 'Saved in Review (ready to study)' : `Learning · ${reps} rep${reps === 1 ? '' : 's'}`;
-        if (isDue) {
-          tierId = 'due';
+      // 1) Direct Kanji Review Standing (supports future P2 host.getKanjiStanding + truthful fallback on current host)
+      const rich = typeof host.getKanjiStanding === 'function' ? host.getKanjiStanding(it.char) : null;
+      const kRec = rich ? (rich.srs || null) : (host.getSrsRec?.('kanji', it.char) || null);
+      const kept = rich ? Boolean(rich.kept) : Boolean(host.isKept?.('kanji', it.char));
+      const started = rich ? (rich.started !== false && kept) : kept;
+      const suspended = Boolean(rich?.suspended);
+      const canEnroll = Boolean(it.inBunki);
+
+      // 2) Related Studied Words (separate Word-Evidence Exposure — NEVER inflates kanji enrollment!)
+      const relList = relatedByChar.get(it.char) || [];
+      relList.sort((a, b) => b.score - a.score);
+      const relatedWords = {
+        studiedCount: relList.length,
+        strongestWord: relList[0] || null,
+        words: relList,
+      };
+      it.relatedWords = relatedWords;
+
+      // 3) Local Practice Evidence (Kenten triad: 読 Reading · 画 Strokes · 書 Writing)
+      const skillEvidence = practiceByChar.get(it.char) || { reading: null, strokes: null, writing: null, attemptCount: 0, lastAt: 0 };
+      it.skillEvidence = skillEvidence;
+      if (skillEvidence.attemptCount > 0) counts.practiced += 1;
+
+      if (kept && started) {
+        const dueAt = kRec?.due ? new Date(kRec.due).getTime() : 0;
+        const isServableDue = rich && typeof rich.servableDue === 'boolean'
+          ? (rich.servableDue && !suspended)
+          : Boolean(!suspended && dueAt && dueAt <= now);
+        const days = Math.round(kRec?.scheduled_days || kRec?.stability || 0);
+        const reps = Number(kRec?.reps || 0); // NEVER fabricate reps = 1 when kRec is absent!
+        const stability = Number(kRec?.stability || days || 0);
+
+        let status = 'learning';
+        let score = reps > 0 ? 28 : 16;
+        let detail = reps > 0
+          ? `Enrolled · Learning (${reps} rep${reps === 1 ? '' : 's'})`
+          : 'Enrolled in Review (0 reps yet)';
+
+        if (suspended) {
+          status = 'paused';
+          score = Math.max(16, Math.min(80, Math.round(stability * 2)));
+          detail = `Paused in Review (${reps} rep${reps === 1 ? '' : 's'})`;
+        } else if (isServableDue) {
+          status = 'due';
           score = Math.min(70, 25 + Math.round(Math.min(stability, 20) * 2));
           detail = `Due for review now (${reps} rep${reps === 1 ? '' : 's'})`;
         } else if (days >= 21 || stability >= 21) {
-          tierId = 'mastered';
+          status = 'mastered';
           score = Math.min(100, 82 + Math.round(Math.min(days, 90) * 0.2));
           detail = `Strong memory · next in ${days}d`;
         } else if (days >= 4 || stability >= 4) {
-          tierId = 'growing';
+          status = 'growing';
           score = Math.min(80, 48 + Math.round(days * 1.5));
           detail = `Growing · next in ${days}d`;
         }
 
-        it.srsTier = tierId;
-        it.srsTierMeta = tierById[tierId];
+        const tierKey = status === 'paused' ? 'learning' : status;
+        it.kanjiStudy = { enrolled: true, status, isServableDue, reps, stability, days, score, canEnroll, detail };
+        it.srsTier = tierKey;
+        it.srsTierMeta = tierById[tierKey];
         it.srsScore = score;
         it.srsDays = days;
         it.srsReps = reps;
         it.srsDetail = detail;
+        counts.enrolled += 1;
         counts.known += 1;
-        counts[tierId] += 1;
-        knownItems.push(it);
+        if (status === 'paused') counts.paused += 1;
+        else counts[tierKey] += 1;
+        enrolledItems.push(it);
       } else {
+        const status = kept && !started ? 'saved-unstarted' : (!kept && kRec ? 'archived-history' : 'none');
+        const detail = status === 'saved-unstarted'
+          ? 'Saved (not yet promoted to active review)'
+          : status === 'archived-history'
+          ? 'Removed from review (prior history archived)'
+          : relatedWords.studiedCount > 0
+          ? `Seen in ${relatedWords.studiedCount} studied word${relatedWords.studiedCount === 1 ? '' : 's'} · kanji not enrolled`
+          : 'Not enrolled in kanji review';
+        if (status === 'saved-unstarted') counts.savedUnstarted += 1;
+        if (relatedWords.studiedCount > 0) counts.wordSeen += 1;
+        it.kanjiStudy = { enrolled: false, status, isServableDue: false, reps: 0, stability: 0, days: 0, score: 0, canEnroll, detail };
         it.srsTier = 'unseen';
         it.srsTierMeta = tierById.unseen;
         it.srsScore = 0;
         it.srsDays = 0;
         it.srsReps = 0;
-        it.srsDetail = 'Not yet in SRS';
+        it.srsDetail = detail;
       }
       counts.total += 1;
     }
 
-    // Compute Compounding 1-Step Unlock Frontier!
-    if (knownItems.length > 0) {
-      for (const kIt of knownItems) {
-        // Bridge 1: Verified Keisei Sound Family cousins!
+    // 4) Compute Compounding 1-Step Frontier Suggestions (NEVER counted as Enrolled / Known, ALWAYS 0% fill!)
+    if (enrolledItems.length > 0) {
+      for (const kIt of enrolledItems) {
         if (kIt.phoneticCore && phoneticSeriesMap.has(kIt.phoneticCore)) {
           const s = phoneticSeriesMap.get(kIt.phoneticCore);
           for (const m of s.members) {
-            if (m.srsTier === 'unseen' && !m.isFrontier) {
+            if (!m.kanjiStudy.enrolled && !m.isFrontier) {
               m.isFrontier = true;
               m.frontierReason = `Same verified sound 「${s.sound}」 as ${kIt.char}`;
             }
           }
         }
-        // Bridge 2: Everyday Compound Word partners!
         const partners = getCompoundPartners(kIt.char);
         for (const p of partners) {
           const target = byChar.get(p.char);
-          if (target && target.srsTier === 'unseen' && !target.isFrontier) {
+          if (target && !target.kanjiStudy.enrolled && !target.isFrontier) {
             target.isFrontier = true;
             target.frontierReason = `Pairs with ${kIt.char} to form ${p.word} (${p.meaning})`;
           }
         }
       }
-      // Bridge 3: Same-grade radical siblings (capped so frontier stays focused & high-signal!)
       const knownRads = new Map();
-      for (const kIt of knownItems) {
+      for (const kIt of enrolledItems) {
         if (kIt.radNum && !knownRads.has(kIt.radNum)) knownRads.set(kIt.radNum, kIt);
       }
       for (const it of items) {
-        if (it.srsTier !== 'unseen' || it.isFrontier || !it.isJoyo) continue;
+        if (it.kanjiStudy.enrolled || it.isFrontier || !it.isJoyo) continue;
         const anchor = knownRads.get(it.radNum);
         if (anchor && Math.abs((it.kr || 6) - (anchor.kr || 6)) <= 1) {
           it.isFrontier = true;
@@ -1022,7 +1197,6 @@ export function buildPosterData(host) {
         }
       }
     } else {
-      // Day-1 Starter High-Leverage Unlocks: Grade 1 kanji with highest compounding power (sound series + words)!
       const starters = items
         .filter((x) => x.gradeId === 'g1' && x.inBunki)
         .sort((a, b) => ((b.phoneticCore ? 40 : 0) + b.wordCount) - ((a.phoneticCore ? 40 : 0) + a.wordCount))
@@ -1030,17 +1204,19 @@ export function buildPosterData(host) {
       for (const st of starters) {
         st.isFrontier = true;
         st.frontierReason = st.phoneticCore
-          ? `High-leverage Grade 1 anchor · unlocks 「${st.phoneticSound}」 sound family & ${st.wordCount} words`
-          : `High-leverage Grade 1 starter · appears in ${st.wordCount} everyday words`;
+          ? `Grade 1 anchor · unlocks 「${st.phoneticSound}」 sound family & ${st.wordCount} words`
+          : `Grade 1 anchor · appears in ${st.wordCount} everyday words`;
       }
     }
 
     for (const it of items) {
-      if (it.srsTier === 'unseen') {
-        if (it.isFrontier) {
+      it.frontier = { isSuggested: Boolean(it.isFrontier && !it.kanjiStudy.enrolled), reason: it.frontierReason || '' };
+      if (!it.kanjiStudy.enrolled) {
+        if (it.frontier.isSuggested) {
           it.srsTier = 'frontier';
           it.srsTierMeta = tierById.frontier;
-          it.srsDetail = `Ready to unlock · ${it.frontierReason}`;
+          it.srsScore = 0; // Zero progress fill for suggestions!
+          it.srsDetail = `Suggested next · ${it.frontier.reason}`;
           counts.frontier += 1;
         } else {
           counts.unseen += 1;
@@ -1048,11 +1224,11 @@ export function buildPosterData(host) {
       }
     }
 
-    // Live Grade-by-Grade Conquest Progress (for the Mastery Journey Bar!)
+    // Live Grade-by-Grade Review Enrollment Progress (strictly direct kanji enrollment ONLY!)
     const kankenPool = api.hasFullKanken ? items.filter((x) => x.inWall) : items;
     api.gradeProgress = SCHOOL_GRADES.map((gm) => {
       const members = kankenPool.filter((x) => x.gradeId === gm.id);
-      const known = members.filter((x) => x.srsTier !== 'unseen' && x.srsTier !== 'frontier').length;
+      const known = members.filter((x) => x.kanjiStudy?.enrolled).length;
       return { id: gm.id, short: gm.short, ja: gm.ja, label: gm.label, total: members.length, known, color: gm.color, darkColor: gm.darkColor };
     });
 
@@ -1240,8 +1416,12 @@ export function buildPosterData(host) {
       return it.strokes === Number(val);
     }
     if (filter.type === 'srs') {
-      if (filter.value === 'known') return it.srsTier !== 'unseen' && it.srsTier !== 'frontier';
-      return it.srsTier === filter.value;
+      if (filter.value === 'enrolled' || filter.value === 'known') return Boolean(it.kanjiStudy?.enrolled);
+      if (filter.value === 'wordSeen') return Boolean(it.relatedWords?.studiedCount > 0);
+      if (filter.value === 'practiced') return Boolean(it.skillEvidence?.attemptCount > 0);
+      if (filter.value === 'frontier') return Boolean(it.frontier?.isSuggested);
+      if (filter.value === 'unseen') return !it.kanjiStudy?.enrolled && !it.frontier?.isSuggested && !(it.relatedWords?.studiedCount > 0) && !(it.skillEvidence?.attemptCount > 0);
+      return Boolean(it.kanjiStudy?.enrolled) && it.srsTier === filter.value;
     }
     if (filter.type === 'text') {
       const q = String(filter.value || '').trim().toLowerCase();
@@ -1251,28 +1431,6 @@ export function buildPosterData(host) {
     }
     return true;
   }
-
-  // Build searchable everyday word index from D.words (8,407 everyday Japanese words!) so typing "bunka", "bunpou", "kanjou", "culture" finds exact words!
-  const wordSearchList = [];
-  for (const [keyW, rec] of Object.entries(wordsMap)) {
-    const w = rec?.w || keyW;
-    if (!rec?.r || !w || w.length < 2 || w.length > 5) continue;
-    const kanjiChars = (Array.isArray(rec.k) && rec.k.length ? rec.k : [...w]).filter((c) => byChar.has(c));
-    if (!kanjiChars.length) continue;
-    const mean = rec.g || (Array.isArray(rec.m) ? rec.m[0] : (rec.m || ''));
-    if (!mean) continue;
-    const shortMean = String(mean).split(/[;,]/)[0].trim();
-    const jlptNum = typeof rec.jlpt === 'number' ? rec.jlpt : Number(String(rec.jlpt || '').replace(/\D/g, '')) || 0;
-    wordSearchList.push({
-      word: w,
-      reading: kataToHira(rec.r),
-      meaning: shortMean,
-      meaningLow: shortMean.toLowerCase(),
-      kanjiChars,
-      rank: jlptNum ? (6 - jlptNum) * 10 + w.length : 80 + w.length,
-    });
-  }
-  wordSearchList.sort((a, b) => a.rank - b.rank);
 
   function matchesFilters(it, filters) {
     if (!filters || !filters.length) return true;
@@ -1561,11 +1719,9 @@ export function buildPosterData(host) {
     const key = isDark ? 'darkColor' : 'color';
     if (colorBy === 'mono') return null;
     if (colorBy === 'funky') {
-      // Vivid kaleidoscopic pigment keyed to Radical Realm + Stroke Rhythm!
+      // Strictly order-grounded vivid pigment: keyed deterministically to Radical Realm (zero random codepoint noise!)
       const realmIdx = RADICAL_REALMS.findIndex((r) => r.id === it.realm?.id);
-      const cp = it.char.codePointAt(0) || 0;
-      const idx = (Math.max(0, realmIdx) * 3 + (it.strokes % 4) + (cp % 3)) % FUNKY_PALETTE.length;
-      return FUNKY_PALETTE[idx];
+      return FUNKY_PALETTE[Math.max(0, realmIdx) % FUNKY_PALETTE.length];
     }
     if (colorBy === 'srs') return it.srsTierMeta[key];
     if (colorBy === 'grade') return it.gradeMeta[key];
@@ -1707,6 +1863,8 @@ export function buildPosterData(host) {
 
   api.srsCounts = syncSrs();
   api.syncSrs = syncSrs;
+  api.recordLocalPractice = recordLocalPractice;
+  api.getLocalPracticeLog = () => [...localPracticeEntries];
   api.enrichCorpora = enrichCorpora;
   api.groupItems = groupItems;
   api.suggestQueries = suggestQueries;
