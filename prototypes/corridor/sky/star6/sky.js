@@ -418,7 +418,7 @@
     function frame(now) {
       if (S.dead || now === S.rafT) return; S.rafT = now;   // (one chain of frames only: a second call inside the same frame ends there)
       S.raf = requestAnimationFrame(frame); S.seen = performance.now();
-      try { step(now); S.errs = 0; } catch (err) { S.errs = (S.errs || 0) + 1; if (S.errs === 1) console.error('SKY frame', err); if (S.errs > 4) { cancelAnimationFrame(S.raf); S.running = false; if (opt.onFail) opt.onFail(err); } }
+      try { const w0 = performance.now(); step(now); S.workMs = performance.now() - w0; S.errs = 0; }   /* (workMs: how long this frame's own work took, for whoever measures) */ catch (err) { S.errs = (S.errs || 0) + 1; if (S.errs === 1) console.error('SKY frame', err); if (S.errs > 4) { cancelAnimationFrame(S.raf); S.running = false; if (opt.onFail) opt.onFail(err); } }
     }
     function step(now) {
       S.tick = (S.tick || 0) + 1; if (opt.paused && S.tick % 8 === 1) S.paused = !!opt.paused();
