@@ -108,7 +108,7 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
   gap: 7px;
   min-width: 0;
   flex: 1 1 280px;
-  max-width: calc(50% - 26px);
+  max-width: calc(50% - 70px);
 }
 .kp-wing-r {
   display: flex;
@@ -118,7 +118,6 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
   justify-content: flex-end;
   min-width: 0;
   flex: 0 1 auto;
-  max-width: calc(50% - 26px);
 }
 
 .kp-back {
@@ -1126,19 +1125,27 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
   75% { transform: translateX(5px); }
 }
 
-/* Responsive Laptop (1200px–1640px MacBook Pro — ZERO clipping of Scale / Games / Jōyō & spotless 耳 clearance!) */
+/* Responsive Desktop & Laptop (1200px–1920px — clears center 耳 & 宙 stamps at 1728×996, 1440×900, 1280×800 with ZERO clipping!) */
+@media (max-width: 1960px) {
+  .kp-head { padding: 8px 54px 7px 54px; }
+  .kp-btn-lbl { display: none; }
+  .kp-btn { padding: 0 8px; font-size: 11.5px; gap: 4px; height: 30px; flex-shrink: 0; }
+  .kp-btn-val { max-width: 96px; }
+  .kp-seg-btn { padding: 0 8px; font-size: 11.2px; height: 28px; }
+  .kp-back { padding: 0 9px; font-size: 11.5px; height: 30px; flex-shrink: 0; }
+  .kp-search { height: 30px; font-size: 11.5px; }
+  .kp-search-wrap { min-width: 140px; max-width: 320px; }
+  .kp-wing-l { max-width: calc(50% - 76px); gap: 6px; }
+  .kp-wing-r { max-width: none; gap: 4px; }
+}
 @media (max-width: 1640px) {
   .kp-head { padding: 8px 50px 7px 54px; }
-  .kp-btn { padding: 0 7px; font-size: 11px; gap: 3px; height: 30px; flex-shrink: 0; }
-  .kp-btn-lbl { display: none; }
-  .kp-btn-val { max-width: 82px; }
-  .kp-seg-btn { padding: 0 7px; font-size: 10.8px; height: 28px; }
-  .kp-back { padding: 0 8px; font-size: 11.5px; height: 30px; flex-shrink: 0; }
-  .kp-search { height: 30px; font-size: 11.5px; }
-  .kp-search-wrap { min-width: 140px; max-width: 300px; }
+  .kp-btn { padding: 0 7px; font-size: 11px; gap: 3px; }
+  .kp-btn-val { max-width: 80px; }
+  .kp-seg-btn { padding: 0 7px; font-size: 10.8px; }
+  .kp-search-wrap { max-width: 290px; }
   .kp-title { font-size: 14px; }
-  .kp-wing-l { max-width: calc(50% - 34px); gap: 6px; }
-  .kp-wing-r { max-width: none; gap: 4px; }
+  .kp-wing-l { max-width: calc(50% - 60px); }
 }
 @media (max-width: 1380px) {
   .kp-head { padding: 7px 48px 7px 50px; }

@@ -189,7 +189,7 @@ export function createPosterGames({ root, stageEl, data, audio, host, canvasEngi
                       <span class="kp-gm-seen-sub" lang="ja">${x.reading || it?.reading || ''}</span>
                     </span>
                   </button>
-                  ${it?.inBunki ? `<button type="button" class="kp-gm-save-btn${inSrs ? ' is-saved' : ''}" data-save="${x.char}">${inSrs ? '✓ In SRS' : '+ Save'}</button>` : ''}
+                  ${it?.inBunki ? `<button type="button" class="kp-gm-save-btn${inSrs ? ' is-saved' : ''}" data-save="${x.char}" title="Add ${x.char} to your Bunki study record (FSRS review schedule)">${inSrs ? '✓ In Study Record' : '+ Add to Study Record'}</button>` : ''}
                 </div>
               `;
             }).join('')}
@@ -224,7 +224,7 @@ export function createPosterGames({ root, stageEl, data, audio, host, canvasEngi
         await host.lightStarInFsrs?.(ch, it.reading || it.on[0] || it.kun[0] || '');
         data.srsCounts = data.syncSrs();
         b.classList.add('is-saved');
-        b.textContent = '✓ In SRS';
+        b.textContent = '✓ In Study Record';
       });
     });
   }
