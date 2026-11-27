@@ -227,6 +227,10 @@ export async function mountKanjiPoster(host) {
         </div>
 
         <div class="kp-d-anat" data-el="d-anat"></div>
+        <div class="kp-d-relwrap is-hidden" data-el="d-relwrap">
+          <div class="kp-sec-title">Highlight on wall</div>
+          <div class="kp-d-rels" data-el="d-rels"></div>
+        </div>
         <div class="kp-d-lev is-hidden" data-el="d-lev"></div>
 
         <div class="kp-sec is-hidden" data-el="sec-cousins">
@@ -794,16 +798,20 @@ export async function mountKanjiPoster(host) {
     }
   }
 
-  // Render Explicit, Self-Explaining Connection Lens Pill Bar when a kanji is selected!
+  // Render Explicit, Self-Explaining Connection Lens Buttons BOTH inside the right Inspector AND along the bottom!
   function renderRelationBar() {
     const bar = el('relbar');
+    const dWrap = el('d-relwrap');
+    const dRels = el('d-rels');
     if (!state.selectedChar) {
       bar.classList.add('is-hidden');
       bar.innerHTML = '';
+      dWrap?.classList.add('is-hidden');
+      if (dRels) dRels.innerHTML = '';
       return;
     }
     const it = data.byChar.get(state.selectedChar);
-    if (!it) { bar.classList.add('is-hidden'); return; }
+    if (!it) { bar.classList.add('is-hidden'); dWrap?.classList.add('is-hidden'); return; }
 
     const wordPartners = it.inBunki ? (data.getCompoundPartners?.(it.char) || []) : [];
     const coreKey = it.phoneticCore || (data.phoneticSeriesMap.has(it.char) ? it.char : null);
@@ -811,7 +819,6 @@ export async function mountKanjiPoster(host) {
     const radCnt = it.radNum > 0 ? activePool().filter((x) => x.radNum === it.radNum && x.char !== it.char).length : 0;
     const partsCnt = it.parts.filter((p) => p !== it.char && data.byChar.has(p)).length + (it.usedAsPartIn?.length || 0);
 
-    // If active lens isn't available for this newly selected kanji (e.g. 'sound' on 文), cleanly reset to 'none'
     if (state.relationLens === 'sound' && !soundSeries) {
       state.relationLens = 'none';
       canvasEngine.setRelationLens('none');
@@ -825,21 +832,31 @@ export async function mountKanjiPoster(host) {
       partsCnt > 0 ? { id: 'parts', label: `Visual Parts (${partsCnt})`, dot: 'var(--kp-teal)' } : null,
     ].filter(Boolean);
 
+    const makeButtons = (target) => {
+      for (const o of opts) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `kp-rel-btn${state.relationLens === o.id ? ' is-active' : ''}`;
+        b.dataset.relLens = o.id;
+        b.innerHTML = `${o.dot ? `<span class="kp-x-dot" style="background:${o.dot}"></span>` : ''}<span>${o.label}</span>`;
+        b.addEventListener('click', () => {
+          state.relationLens = (state.relationLens === o.id && o.id !== 'none') ? 'none' : o.id;
+          canvasEngine.setRelationLens(state.relationLens);
+          renderRelationBar();
+        });
+        target.append(b);
+      }
+    };
+
     bar.innerHTML = `<span class="kp-rel-lbl">Highlight for <b lang="ja">${it.char}</b>:</span>`;
-    for (const o of opts) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = `kp-rel-btn${state.relationLens === o.id ? ' is-active' : ''}`;
-      b.dataset.relLens = o.id;
-      b.innerHTML = `${o.dot ? `<span class="kp-x-dot" style="background:${o.dot}"></span>` : ''}<span>${o.label}</span>`;
-      b.addEventListener('click', () => {
-        state.relationLens = (state.relationLens === o.id && o.id !== 'none') ? 'none' : o.id;
-        canvasEngine.setRelationLens(state.relationLens);
-        renderRelationBar();
-      });
-      bar.append(b);
-    }
+    makeButtons(bar);
     bar.classList.remove('is-hidden');
+
+    if (dWrap && dRels) {
+      dRels.innerHTML = '';
+      makeButtons(dRels);
+      dWrap.classList.remove('is-hidden');
+    }
   }
 
   // === MAIN RENDER ORCHESTRATOR ===
@@ -1218,6 +1235,31 @@ export async function mountKanjiPoster(host) {
   let acHits = [];
   let acIndex = 0;
 
+  function previewHitsOnWall(hits, activeIdx = 0) {
+    if (!hits || !hits.length) {
+      canvasEngine.setSearchPreview(null);
+      return;
+    }
+    const active = hits[activeIdx] || hits[0];
+    if (active?.kind === 'filter') {
+      const pool = activePool();
+      const matched = pool.filter((x) => data.matchesSingleFilter(x, active)).map((x) => x.char);
+      canvasEngine.setSearchPreview(matched, matched[0] || null);
+      return;
+    }
+    const chars = [];
+    let focusChar = null;
+    if (active?.kind === 'kanji' && active.item) focusChar = active.item.char;
+    else if (active?.kind === 'word' && active.chars?.length) focusChar = active.chars[0];
+
+    for (const h of hits) {
+      if (h.kind === 'kanji' && h.item) chars.push(h.item.char);
+      else if (h.kind === 'word' && h.chars?.length) chars.push(...h.chars);
+    }
+    if (chars.length) canvasEngine.setSearchPreview(chars, focusChar);
+    else canvasEngine.setSearchPreview(null);
+  }
+
   function runAc() {
     const q = searchInput.value.trim();
     root.querySelector('[data-act="clear-search"]').classList.toggle('is-hidden', !q);
@@ -1225,11 +1267,14 @@ export async function mountKanjiPoster(host) {
     if (!q) {
       acBox.classList.add('is-hidden');
       acHits = [];
+      canvasEngine.setSearchPreview(null);
       return;
     }
     acHits = data.suggestQueries(q);
     acIndex = 0;
     acBox.innerHTML = '';
+    previewHitsOnWall(acHits, 0);
+
     if (!acHits.length) {
       acBox.innerHTML = `<div style="padding:8px 10px;font-size:12px;color:var(--kp-ink-soft)">Press Enter to filter wall for "${q}"</div>`;
       acBox.classList.remove('is-hidden');
@@ -1244,6 +1289,11 @@ export async function mountKanjiPoster(host) {
         <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${h.title}</span>
         ${h.count != null ? `<span class="kp-ac-cnt">${h.count}</span>` : ''}
       `;
+      row.addEventListener('pointerenter', () => {
+        acIndex = i;
+        acBox.querySelectorAll('.kp-ac-row').forEach((r, idx) => r.classList.toggle('is-hi', idx === i));
+        previewHitsOnWall(acHits, i);
+      });
       row.addEventListener('click', () => applyAcHit(h));
       acBox.append(row);
     });
@@ -1252,6 +1302,7 @@ export async function mountKanjiPoster(host) {
 
   function applyAcHit(h) {
     acBox.classList.add('is-hidden');
+    canvasEngine.setSearchPreview(null);
     if (h.kind === 'compound' && Array.isArray(h.filters)) {
       for (const f of h.filters) {
         if (f.type === 'srs') state.colorBy = 'srs';
@@ -1271,10 +1322,27 @@ export async function mountKanjiPoster(host) {
       searchInput.value = '';
       root.querySelector('[data-act="clear-search"]').classList.add('is-hidden');
       el('kbd-hint').classList.remove('is-hidden');
+    } else if (h.kind === 'word' && h.chars?.length) {
+      const lead = h.chars[0];
+      const leadIt = data.byChar.get(lead);
+      let needsRender = false;
+      if (leadIt && !leadIt.isJoyo && !state.includeBeyondJoyo) { state.includeBeyondJoyo = true; needsRender = true; }
+      if (state.filters.length) { state.filters = []; syncCompatFilter(); needsRender = true; }
+      if (needsRender) renderPoster({ animate: false, autoFit: false });
+      state.relationLens = 'words';
+      showDetail(lead, { focusCamera: true });
+      canvasEngine.highlightWordOnWall(h.word, h.meaning, h.chars);
+      canvasEngine.pulseBeacon(lead);
+      renderRelationBar();
+      searchInput.blur();
     } else if (h.kind === 'kanji' && h.item) {
-      if (!h.item.isJoyo) state.includeBeyondJoyo = true;
-      setFilter({ type: 'all' });
+      let needsRender = false;
+      if (!h.item.isJoyo && !state.includeBeyondJoyo) { state.includeBeyondJoyo = true; needsRender = true; }
+      if (state.filters.length) { state.filters = []; syncCompatFilter(); needsRender = true; }
+      if (needsRender) renderPoster({ animate: false, autoFit: false });
       showDetail(h.item.char, { focusCamera: true });
+      canvasEngine.pulseBeacon(h.item.char);
+      searchInput.blur();
     }
   }
 
@@ -1284,19 +1352,23 @@ export async function mountKanjiPoster(host) {
       e.preventDefault();
       acIndex = (acIndex + 1) % acHits.length;
       acBox.querySelectorAll('.kp-ac-row').forEach((r, i) => r.classList.toggle('is-hi', i === acIndex));
+      previewHitsOnWall(acHits, acIndex);
     } else if (e.key === 'ArrowUp' && acHits.length) {
       e.preventDefault();
       acIndex = (acIndex - 1 + acHits.length) % acHits.length;
       acBox.querySelectorAll('.kp-ac-row').forEach((r, i) => r.classList.toggle('is-hi', i === acIndex));
+      previewHitsOnWall(acHits, acIndex);
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (acHits.length) applyAcHit(acHits[acIndex] || acHits[0]);
       else if (searchInput.value.trim()) {
         acBox.classList.add('is-hidden');
+        canvasEngine.setSearchPreview(null);
         addFilter({ type: 'text', value: searchInput.value.trim(), label: `"${searchInput.value.trim()}"` });
       }
     } else if (e.key === 'Escape') {
       acBox.classList.add('is-hidden');
+      canvasEngine.setSearchPreview(null);
       searchInput.blur();
     }
   });
@@ -1350,6 +1422,7 @@ export async function mountKanjiPoster(host) {
     else if (act === 'clear-search') {
       searchInput.value = '';
       acBox.classList.add('is-hidden');
+      canvasEngine.setSearchPreview(null);
       root.querySelector('[data-act="clear-search"]').classList.add('is-hidden');
       el('kbd-hint').classList.remove('is-hidden');
     } else if (act === 'clear-filters') {
@@ -1416,7 +1489,10 @@ export async function mountKanjiPoster(host) {
     const inMenu = path.some((n) => n?.classList?.contains?.('kp-menu-wrap')) || Boolean(e.target?.closest?.('.kp-menu-wrap'));
     const inSearch = path.some((n) => n?.classList?.contains?.('kp-search-wrap')) || Boolean(e.target?.closest?.('.kp-search-wrap'));
     if (!inMenu) closeAllPops();
-    if (!inSearch) acBox.classList.add('is-hidden');
+    if (!inSearch) {
+      acBox.classList.add('is-hidden');
+      canvasEngine.setSearchPreview(null);
+    }
   });
 
   // Keyboard Studio Shortcuts (/, Esc, F, +/-, Arrow Spatial Walking!)

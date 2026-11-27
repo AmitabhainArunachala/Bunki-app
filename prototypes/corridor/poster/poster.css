@@ -562,6 +562,12 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
   margin-left: 6px; padding-left: 10px; border-left: 1px solid var(--kp-line);
   font: 600 12px/1 var(--kp-serif); white-space: nowrap;
 }
+.kp-d-relwrap {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 9px 10px; border-radius: 6px;
+  background: var(--kp-paper); border: 1px solid var(--kp-line-strong);
+}
+.kp-d-rels { display: flex; flex-wrap: wrap; gap: 5px; }
 .kp-d-lev {
   font: 500 11px/1.35 inherit; color: var(--kp-ink-soft);
   padding: 7px 10px; border-radius: 5px;

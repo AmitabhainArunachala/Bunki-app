@@ -81,6 +81,12 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
   let relationFocusLens = 'none';
   let relationMap = new Map();
 
+  // Live search preview highlight (lights up matching kanji on the wall AS YOU TYPE or hover search results!)
+  let searchPreviewSet = null;   // Set<char> | null
+  let searchPreviewFocus = null; // primary highlighted char (pulsing beacon!)
+  let beaconChar = null;
+  let beaconUntil = 0;
+
   let morphStart = 0;
   let morphDur = 520;
   let morphing = false;
@@ -887,6 +893,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
   function drawStaticTiles(c, tileList, semanticStage, visL, visR, visT, visB, applyFocus, skipHover) {
     const colored = colorBy !== 'mono';
     const hasRel = applyFocus && relationLens !== 'none' && relationMap.size > 0;
+    const hasSearchPrev = applyFocus && Boolean(searchPreviewSet && searchPreviewSet.size > 0);
     const z = cam.zoom;
 
     c.textAlign = 'center';
@@ -900,11 +907,19 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       if (t.x + half < visL || t.x - half > visR || t.y + half < visT || t.y - half > visB) continue;
 
       const isSel = applyFocus && t.char === selectedChar;
+      const isSearchHit = hasSearchPrev && searchPreviewSet.has(t.char);
+      const isSearchTop = hasSearchPrev && t.char === searchPreviewFocus;
       const rel = hasRel ? relationMap.get(t.char) : null;
       const x0 = t.x - half;
       const y0 = t.y - half;
 
-      if (isSel && !colored) {
+      if (isSearchTop) {
+        c.fillStyle = paper.accentShu;
+        c.fillRect(x0 + 0.3, y0 + 0.3, sz - 0.6, sz - 0.6);
+      } else if (isSearchHit) {
+        c.fillStyle = hexToRgba(paper.accentShu, paper.dark ? 0.30 : 0.20);
+        c.fillRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
+      } else if (isSel && !colored) {
         c.fillStyle = paper.ink;
         c.fillRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
       } else if (isSel && colored && t.color) {
@@ -914,7 +929,6 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
         c.fillStyle = hexToRgba(rel.color, paper.dark ? 0.26 : 0.16);
         c.fillRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
       } else if (t.isFrontierSrs && !t.dim) {
-        // Subtle glowing Frontier wash in Mastery & Frontier mode!
         c.fillStyle = hexToRgba(paper.accentTeal, paper.dark ? 0.20 : 0.13);
         c.fillRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
       } else if (colored && t.color && !t.dim && !t.unseenSrs) {
@@ -922,10 +936,14 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
         c.fillRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
       }
 
-      if (isSel) {
-        c.strokeStyle = colored && t.color ? t.color : paper.accentShu;
-        c.lineWidth = Math.max(1.2, 2.0 / z);
+      if (isSearchTop || isSel) {
+        c.strokeStyle = isSearchTop ? paper.accentShu : (colored && t.color ? t.color : paper.accentShu);
+        c.lineWidth = Math.max(1.3, 2.2 / z);
         c.strokeRect(x0 + 0.8, y0 + 0.8, sz - 1.6, sz - 1.6);
+      } else if (isSearchHit) {
+        c.strokeStyle = hexToRgba(paper.accentShu, 0.85);
+        c.lineWidth = Math.max(0.9, 1.4 / z);
+        c.strokeRect(x0 + 0.6, y0 + 0.6, sz - 1.2, sz - 1.2);
       } else if (rel) {
         c.strokeStyle = hexToRgba(rel.color, 0.82);
         c.lineWidth = Math.max(0.9, 1.35 / z);
@@ -951,16 +969,21 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       if (t.x + half < visL || t.x - half > visR || t.y + half < visT || t.y - half > visB) continue;
 
       const isSel = applyFocus && t.char === selectedChar;
+      const isSearchHit = hasSearchPrev && searchPreviewSet.has(t.char);
+      const isSearchTop = hasSearchPrev && t.char === searchPreviewFocus;
       const rel = hasRel ? relationMap.get(t.char) : null;
 
       let alpha = t.a;
       if (t.dim) alpha *= 0.14;
-      else if (hasRel && !isSel && !rel) alpha *= 0.22; // Clear foreground spotlight ONLY when a Connection Lens is turned ON!
-      else if (t.unseenSrs && !isSel && !rel) alpha *= 0.26;
+      else if (hasSearchPrev && !isSearchHit && !isSearchTop) alpha *= 0.18;
+      else if (hasRel && !isSel && !rel) alpha *= 0.22;
+      else if (t.unseenSrs && !isSel && !rel && !isSearchHit) alpha *= 0.26;
 
       c.globalAlpha = alpha;
 
-      if (isSel && !colored) c.fillStyle = paper.sheet;
+      if (isSearchTop) c.fillStyle = '#fbf7ee';
+      else if (isSearchHit) c.fillStyle = paper.accentShu;
+      else if (isSel && !colored) c.fillStyle = paper.sheet;
       else if (rel && !colored) c.fillStyle = rel.color;
       else if (colored && t.color) c.fillStyle = t.color;
       else c.fillStyle = paper.ink;
@@ -1138,7 +1161,9 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
 
     const semanticStage = sheetMode === 'scale' ? 0 : (z >= 3.1 ? 2 : z >= 1.75 ? 1 : 0);
     const hasRel = relationLens !== 'none' && relationMap.size > 0;
-    const canUseCache = !morphing && semanticStage === 0 && z < 1.65 && !hasRel && !selectedChar;
+    const hasSearchPrev = Boolean(searchPreviewSet && searchPreviewSet.size > 0);
+    const hasBeacon = Boolean(beaconChar && performance.now() < beaconUntil);
+    const canUseCache = !morphing && semanticStage === 0 && z < 1.65 && !hasRel && !selectedChar && !hasSearchPrev && !hasBeacon;
 
     ctx.save();
     ctx.shadowColor = paper.dark ? 'rgba(0,0,0,0.55)' : 'rgba(18,22,30,0.16)';
@@ -1172,6 +1197,25 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
 
       drawStaticTiles(ctx, allRenderTiles, semanticStage, visL, visR, visT, visB, true, true);
       drawRelationCallouts(ctx, z);
+
+      // Instant eye-catching beacon ring when locating a kanji from Search!
+      if (hasBeacon) {
+        const bt = tileByChar.get(beaconChar);
+        if (bt) {
+          const left = Math.max(0, (beaconUntil - performance.now()) / 1200);
+          const prog = 1 - left;
+          const sz = bt.size || sheet.cell;
+          const ringR = sz * (0.65 + prog * 1.3);
+          ctx.save();
+          ctx.strokeStyle = hexToRgba(paper.accentShu, left * 0.85);
+          ctx.lineWidth = Math.max(1.5, 2.8 / z);
+          ctx.beginPath();
+          ctx.arc(bt.x, bt.y, ringR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+          scheduleDraw();
+        }
+      }
     }
 
     // Crisp Hover Watchmaker's Loupe
@@ -1341,6 +1385,38 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       relationLens = lens || 'none';
       relationFocusChar = null;
       recomputeRelations();
+      scheduleDraw();
+    },
+    setSearchPreview(chars, focusChar = null) {
+      if (!chars || !chars.length) {
+        searchPreviewSet = null;
+        searchPreviewFocus = null;
+      } else {
+        searchPreviewSet = new Set(chars);
+        searchPreviewFocus = focusChar || chars[0];
+      }
+      scheduleDraw();
+    },
+    highlightWordOnWall(word, meaning, chars) {
+      if (!chars || !chars.length) return;
+      relationLens = 'words';
+      relationFocusChar = chars[0];
+      relationFocusLens = 'words';
+      relationMap.clear();
+      for (const ch of chars) {
+        if (ch === chars[0]) continue;
+        relationMap.set(ch, {
+          kind: 'word',
+          label: word,
+          sub: meaning.length > 14 ? `${meaning.slice(0, 13)}…` : meaning,
+          color: paper.accentGold,
+        });
+      }
+      scheduleDraw();
+    },
+    pulseBeacon(ch) {
+      beaconChar = ch;
+      beaconUntil = performance.now() + 1200;
       scheduleDraw();
     },
     getRelationLens: () => relationLens,

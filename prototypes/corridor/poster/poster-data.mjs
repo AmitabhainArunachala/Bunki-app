@@ -266,6 +266,27 @@ function splitReadingStr(str) {
   return String(str || '').trim().split(/[\s,、・]+/).map((s) => s.trim()).filter(Boolean);
 }
 
+// Convert user-typed romaji into hiragana for search — fixes trailing 'n' ("bun" -> "ぶん", "kan" -> "かん", "ten" -> "てん")
+// and yields long-vowel candidates ("kanjo" -> ["かんじょ", "かんじょう"], "bunpo" -> ["ぶんぽ", "ぶんぽう"])!
+export function romajiSearchForms(raw) {
+  const q = String(raw || '').trim().toLowerCase();
+  if (!q || !/^[a-z'\-\s]+$/.test(q)) return [];
+  const compact = q.replace(/[\s\-]+/g, '');
+  // Turn trailing single 'n' into 'nn' so romajiToHiragana outputs 'ん' (bun -> ぶん, mon -> もん, kan -> かん!)
+  const fixed = compact.replace(/n'/g, 'nn').replace(/(^|[^n])n$/g, '$1nn');
+  const primary = romajiToHiragana(fixed);
+  const forms = new Set();
+  if (primary && !/[a-z]/.test(primary)) forms.add(primary);
+  const rawConv = romajiToHiragana(compact);
+  if (rawConv && !/[a-z]/.test(rawConv)) forms.add(rawConv);
+  // Long-vowel tolerance (e.g. "kanjo" -> "かんじょう", "bunpo" -> "ぶんぽう", "jo" -> "じょう")
+  for (const f of [...forms]) {
+    if (/[おこそとのほもよろをごぞどぼぽょ]$/.test(f)) forms.add(`${f}う`);
+    if (/[えけせてねへめれげぜでべぺ]$/.test(f)) forms.add(`${f}い`);
+  }
+  return [...forms];
+}
+
 export function buildPosterData(host) {
   const rawKanji = host.getAllKanji?.() || {};
   const radInfo = host.getRadInfo?.() || {};
@@ -1025,11 +1046,33 @@ export function buildPosterData(host) {
     if (filter.type === 'text') {
       const q = String(filter.value || '').trim().toLowerCase();
       if (!q) return true;
-      const romaHira = /^[a-z'\-\s]+$/.test(q) ? romajiToHiragana(q).replace(/\s+/g, '') : '';
-      return it.searchBlob.includes(q) || (romaHira && it.searchBlob.includes(romaHira));
+      const kanaForms = romajiSearchForms(q);
+      return it.searchBlob.includes(q) || kanaForms.some((k) => it.on.includes(k) || it.kun.includes(k) || it.searchBlob.includes(k));
     }
     return true;
   }
+
+  // Build searchable everyday word index from D.words (8,407 everyday Japanese words!) so typing "bunka", "bunpou", "kanjou", "culture" finds exact words!
+  const wordSearchList = [];
+  for (const [keyW, rec] of Object.entries(wordsMap)) {
+    const w = rec?.w || keyW;
+    if (!rec?.r || !w || w.length < 2 || w.length > 5) continue;
+    const kanjiChars = (Array.isArray(rec.k) && rec.k.length ? rec.k : [...w]).filter((c) => byChar.has(c));
+    if (!kanjiChars.length) continue;
+    const mean = rec.g || (Array.isArray(rec.m) ? rec.m[0] : (rec.m || ''));
+    if (!mean) continue;
+    const shortMean = String(mean).split(/[;,]/)[0].trim();
+    const jlptNum = typeof rec.jlpt === 'number' ? rec.jlpt : Number(String(rec.jlpt || '').replace(/\D/g, '')) || 0;
+    wordSearchList.push({
+      word: w,
+      reading: kataToHira(rec.r),
+      meaning: shortMean,
+      meaningLow: shortMean.toLowerCase(),
+      kanjiChars,
+      rank: jlptNum ? (6 - jlptNum) * 10 + w.length : 80 + w.length,
+    });
+  }
+  wordSearchList.sort((a, b) => a.rank - b.rank);
 
   function matchesFilters(it, filters) {
     if (!filters || !filters.length) return true;
@@ -1041,7 +1084,8 @@ export function buildPosterData(host) {
     const q = String(rawInput || '').trim().toLowerCase();
     if (!q) return [];
     const hira = kataToHira(q);
-    const romaHira = /^[a-z'\-\s]+$/.test(q) ? romajiToHiragana(q).replace(/\s+/g, '') : '';
+    const kanaForms = romajiSearchForms(q);
+    const romaHira = kanaForms[0] || '';
     const out = [];
     const seen = new Set();
     const add = (key, entry) => { if (!seen.has(key)) { seen.add(key); out.push(entry); } };
@@ -1165,48 +1209,111 @@ export function buildPosterData(host) {
       add(`phonetic:${s.core}`, { kind: 'filter', type: 'phonetic', value: s.core, title: `Sound Core 「${s.core}」 · ${s.sound}`, badge: 'Sound', count: s.members.length });
     }
 
-    // 9) Radicals (214 Kangxi)
+    // 9) EXACT Radical matches first ("tehen", "sanzui", "ninben", "扌", "hand", "water") — partial matches come AFTER exact kanji & words!
+    const partialRadHits = [];
     for (const r of radicalList) {
       const exact = r.char === q || r.variant === q || r.romaName === q || r.romaBase === q || r.jaName === hira || r.jaBase === hira || r.en === q;
       const partial = !exact && (
         (q.length >= 2 && (r.romaName.includes(q) || r.romaBase.includes(q) || r.en.includes(q) || r.jaName.includes(hira)))
         || (romaHira.length >= 2 && (r.jaName.includes(romaHira) || r.jaBase.includes(romaHira)))
       );
-      if (exact || partial) {
-        add(`rad:${r.num}`, {
-          kind: 'filter', type: 'radical', value: r.num,
-          title: `${r.displayChar}${r.variant && r.variant !== r.char ? ` / ${r.char}` : ''}  ${r.jaName || r.jaBase}${r.en ? ` · ${r.en}` : ''}`,
-          badge: 'Radical', count: r.count, priority: exact ? 0 : 1,
-        });
+      if (exact) {
+        // If `q` is also a 1-syllable Kanji reading like "bun", still let Grade 1 Kanji 文 appear right alongside/above!
+        if (r.jaName === romaHira && byChar.has(r.char)) {
+          partialRadHits.push(r);
+        } else {
+          add(`rad:${r.num}`, {
+            kind: 'filter', type: 'radical', value: r.num,
+            title: `${r.displayChar}${r.variant && r.variant !== r.char ? ` / ${r.char}` : ''}  ${r.jaName || r.jaBase}${r.en ? ` · ${r.en}` : ''}`,
+            badge: 'Radical', count: r.count,
+          });
+        }
+      } else if (partial) {
+        partialRadHits.push(r);
       }
     }
 
-    // 10) Visual Part filter
+    // 10) Visual Part filter (explicit "part:X")
     const partMatch = /^part[:\s]+(.)$/.exec(q);
     const partChar = partMatch ? partMatch[1] : ([...q].length === 1 && byPart.has(q) ? q : '');
     if (partChar && (byPart.get(partChar)?.length || 0) >= 2) {
       add(`part:${partChar}`, { kind: 'filter', type: 'part', value: partChar, title: `Contains visual part 「${partChar}」`, badge: 'Part', count: byPart.get(partChar).length });
     }
 
-    // 11) Direct Kanji / Word / Meaning / Reading matches
-    for (const [w, spec] of Object.entries(FLAGSHIP_WORDS)) {
-      const kanaMatch = romaHira && (spec.reading.includes(romaHira) || spec.reading.includes(`${romaHira}う`));
-      if (w.includes(q) || spec.reading.includes(hira) || kanaMatch || (spec.meaning || '').toLowerCase().includes(q)) {
-        const it = byChar.get(spec.primaryKanji);
-        if (it) add(`kanji:${it.char}`, { kind: 'kanji', item: it, title: `${it.char} · ${it.meaning} (${w} ${spec.reading})`, badge: it.gradeMeta.short });
+    // 11) Direct Kanji (exact reading/meaning ranked by Grade & Frequency first!) + Real Japanese Compound Words!
+    const exactKanjiHits = [];
+    for (const it of items) {
+      const exactChar = it.char === q;
+      const exactMean = it.meaning.toLowerCase() === q;
+      const exactKana = it.on.includes(hira) || it.kun.includes(hira) || kanaForms.some((k) => it.on.includes(k) || it.kun.includes(k));
+      if (exactChar || exactMean || exactKana) {
+        const score = (exactChar ? -5000 : exactMean ? -2000 : 0) + (it.isJoyo ? 0 : 10000) + it.kankenRank * 200 + Math.min(it.freqRank, 3000);
+        exactKanjiHits.push({ it, score });
       }
     }
-    for (const it of items) {
-      if (out.length >= 16) break;
-      const exact = it.char === q || it.meaning.toLowerCase() === q || it.on.includes(hira) || it.kun.includes(hira) || (romaHira && (it.on.includes(romaHira) || it.kun.includes(romaHira)));
-      if (exact) add(`kanji:${it.char}`, { kind: 'kanji', item: it, title: `${it.char} · ${it.meaning} (${it.reading || '—'})`, badge: it.kk || it.gradeMeta.short });
+    exactKanjiHits.sort((a, b) => a.score - b.score);
+    for (const { it } of exactKanjiHits.slice(0, 8)) {
+      const rds = [...new Set([it.on[0], it.kun[0]].filter(Boolean))].join(' · ') || it.reading || '—';
+      add(`kanji:${it.char}`, {
+        kind: 'kanji',
+        item: it,
+        char: it.char,
+        title: `${it.char} · ${it.meaning} (${rds})`,
+        badge: it.gradeMeta.short,
+      });
     }
-    if (out.length < 12 && q.length >= 2) {
-      for (const it of items) {
-        if (out.length >= 14) break;
-        if (it.searchBlob.includes(q) || (romaHira && it.searchBlob.includes(romaHira))) {
-          add(`kanji:${it.char}`, { kind: 'kanji', item: it, title: `${it.char} · ${it.meaning} (${it.reading || '—'})`, badge: it.kk || it.gradeMeta.short });
+
+    // Real Japanese Compound Word matches (e.g. "bunka" -> 文化, "kanjou" -> 感情, "bunpou" -> 文法, "culture" -> 文化!)
+    if (q.length >= 2) {
+      let wordAdded = 0;
+      for (const w of wordSearchList) {
+        if (wordAdded >= 4) break;
+        const hit = w.word === q || w.reading === hira || kanaForms.includes(w.reading) || w.meaningLow === q
+          || (q.length >= 3 && (w.reading.startsWith(hira) || kanaForms.some((k) => w.reading.startsWith(k)) || w.meaningLow.startsWith(q)));
+        if (hit) {
+          add(`word:${w.word}`, {
+            kind: 'word',
+            word: w.word,
+            reading: w.reading,
+            meaning: w.meaning,
+            chars: w.kanjiChars,
+            char: w.kanjiChars[0],
+            title: `${w.word} (${w.reading}) · ${w.meaning}`,
+            badge: 'Word',
+          });
+          wordAdded++;
         }
+      }
+    }
+
+    // Secondary / partial radical matches (e.g. Radical 文 ぶん, 攵 のぶん) cleanly after exact kanji & words!
+    for (const r of partialRadHits.slice(0, 4)) {
+      add(`rad:${r.num}`, {
+        kind: 'filter', type: 'radical', value: r.num,
+        title: `${r.displayChar}${r.variant && r.variant !== r.char ? ` / ${r.char}` : ''}  ${r.jaName || r.jaBase}${r.en ? ` · ${r.en}` : ''}`,
+        badge: 'Radical', count: r.count,
+      });
+    }
+
+    for (const [w, spec] of Object.entries(FLAGSHIP_WORDS)) {
+      const kanaMatch = kanaForms.some((k) => spec.reading.includes(k));
+      if (w.includes(q) || spec.reading.includes(hira) || kanaMatch || (spec.meaning || '').toLowerCase().includes(q)) {
+        const it = byChar.get(spec.primaryKanji);
+        if (it) add(`kanji:${it.char}`, { kind: 'kanji', item: it, char: it.char, title: `${it.char} · ${it.meaning} (${w} ${spec.reading})`, badge: it.gradeMeta.short });
+      }
+    }
+
+    if (out.length < 12 && q.length >= 2) {
+      const partialHits = [];
+      for (const it of items) {
+        if (it.searchBlob.includes(q) || kanaForms.some((k) => it.searchBlob.includes(k))) {
+          partialHits.push(it);
+        }
+      }
+      partialHits.sort((a, b) => (a.isJoyo ? 0 : 10000) - (b.isJoyo ? 0 : 10000) + a.kankenRank * 200 + a.freqRank - b.freqRank);
+      for (const it of partialHits.slice(0, 12)) {
+        if (out.length >= 14) break;
+        add(`kanji:${it.char}`, { kind: 'kanji', item: it, char: it.char, title: `${it.char} · ${it.meaning} (${it.reading || '—'})`, badge: it.kk || it.gradeMeta.short });
       }
     }
 
