@@ -33004,7 +33004,11 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
   });
   // Allow pinch-through dive events from Cosmos or legacy Sky into the Living World
   window.addEventListener('bunki:sky-dive', (event) => {
-    const ch = event?.detail?.kanji || event?.detail?.text;
+    const d = event?.detail || {};
+    // The sky's own pinch sends { kind, char, stage }: stage 'page' is the kanji's page opening (the sky's own
+    // step); only a spread that goes on past the page ('deeper') enters the Living World. A door sends { text }.
+    if (d.stage && d.stage !== 'deeper') return;
+    const ch = d.kanji || d.text || d.char;
     if (!ch) return;
     void import('./living-world/lw-modal.mjs').then((lw) => lw.openLivingWorld({
       text: ch,
