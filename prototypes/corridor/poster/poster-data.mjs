@@ -1,65 +1,153 @@
-// BUNKI Interactive Kanji Poster (漢字一覧表) — Data, Ordering, Color & Natural Query Engine
-// Driven 100% by Bunki's live runtime corpus (D.kanji, D.radInfo / radicals214.json, D.dict, D.words, D.kanjiWords, S.srs)
+// BUNKI Interactive Kanji Wall (漢字一覧表) — Deep Linguistic, Phonetic, Structural & Multi-Filter Engine
+// Driven 100% by Bunki's live runtime corpus (D.kanji, D.radInfo, D.words, S.srs)
+// plus lazy background enrichment from local share_alike/skip.json & idioms.json.
 
 import { kataToHira, FLAGSHIP_KANJI, FLAGSHIP_WORDS, radicalMeta } from '../living-world/lw-data.mjs';
 import { romajiToHiragana } from '../sakai/engine/romaji-kana.mjs';
 
-// 8 classical semantic realms matching Bunki's sky-world.js REALMS
+const HERE = new URL('.', import.meta.url);
+
+// 4 Curated Museum Paper Stocks (auto-syncs with Bunki's light/dark theme unless user picks explicitly)
+export const PAPER_STOCKS = [
+  {
+    id: 'washi', label: 'Washi', ja: '和紙', dark: false,
+    desk: '#ebe3d0', sheet: '#f9f4e8', sheetEdge: 'rgba(28,34,44,0.22)',
+    ink: '#171e29', inkMid: 'rgba(23,30,41,0.62)', inkSoft: 'rgba(23,30,41,0.34)',
+    gridLine: 'rgba(23,30,41,0.09)', marginRule: 'rgba(23,30,41,0.16)',
+    accentShu: '#b83b2a', accentAi: '#1f4b82', accentGold: '#9c6e18',
+    swatch: '#f6f0e2',
+  },
+  {
+    id: 'ivory', label: 'Archival Ivory', ja: '生成', dark: false,
+    desk: '#e6e4df', sheet: '#fcfbf8', sheetEdge: 'rgba(20,24,30,0.18)',
+    ink: '#11151b', inkMid: 'rgba(17,21,27,0.58)', inkSoft: 'rgba(17,21,27,0.30)',
+    gridLine: 'rgba(17,21,27,0.08)', marginRule: 'rgba(17,21,27,0.15)',
+    accentShu: '#bd3324', accentAi: '#1c4478', accentGold: '#9a6b18',
+    swatch: '#fcfbf8',
+  },
+  {
+    id: 'indigo', label: 'Indigo Print', ja: '藍図', dark: true,
+    desk: '#091121', sheet: '#101d35', sheetEdge: 'rgba(235,228,212,0.22)',
+    ink: '#f3ede0', inkMid: 'rgba(243,237,224,0.66)', inkSoft: 'rgba(243,237,224,0.34)',
+    gridLine: 'rgba(243,237,224,0.09)', marginRule: 'rgba(243,237,224,0.18)',
+    accentShu: '#ee7564', accentAi: '#73b0ff', accentGold: '#f0c86e',
+    swatch: '#152747',
+  },
+  {
+    id: 'sumi', label: 'Sumi Night', ja: '墨夜', dark: true,
+    desk: '#0a0b0e', sheet: '#13151a', sheetEdge: 'rgba(238,233,222,0.20)',
+    ink: '#f2ece0', inkMid: 'rgba(242,236,224,0.62)', inkSoft: 'rgba(242,236,224,0.32)',
+    gridLine: 'rgba(242,236,224,0.08)', marginRule: 'rgba(242,236,224,0.16)',
+    accentShu: '#f07160', accentAi: '#7db4ff', accentGold: '#efc76e',
+    swatch: '#16181f',
+  },
+];
+
+// 8 classical semantic realms matching Bunki's Star Sky 6 REALMS — harmonized Nippon Mineral Pigments
 export const RADICAL_REALMS = [
-  { id: 'people', name: 'People & Body',  mark: '人', color: '#c44b6c', darkColor: '#f07896', rads: new Set('人儿女子父毋老士臣氏己自身尸肉骨血歹疒足止走立尢癶夂夊舛頁首面目見耳鼻髟齒舌'.split('')) },
-  { id: 'mind',   name: 'Speech & Heart', mark: '言', color: '#c7831b', darkColor: '#f2be5c', rads: new Set('口欠言曰音文心示鬼卜'.split('')) },
-  { id: 'hand',   name: 'Hand & Action',  mark: '手', color: '#b5562c', darkColor: '#f08b5e', rads: new Set('手又寸廾爪勹支攵聿力'.split('')) },
-  { id: 'nature', name: 'Water, Earth & Sky', mark: '水', color: '#1b7a8c', darkColor: '#48c6db', rads: new Set('水冫巛雨气風火土田山石厂阜谷穴金玉日月夕白赤靑青黃黄黑黒玄色'.split('')) },
-  { id: 'life',   name: 'Plants & Animals', mark: '木', color: '#2b7d4b', darkColor: '#58c982', rads: new Set('生木片竹艸牛羊馬犬豕鹿虍鼠鳥隹飛羽魚貝虫角彐毛皮'.split('')) },
-  { id: 'craft',  name: 'Thread & Food',  mark: '糸', color: '#7848ad', darkColor: '#b78ef0', rads: new Set('革糸幺麻巾衣疋禾米麥麦豆食酉甘辛香鹵鬯'.split('')) },
-  { id: 'house',  name: 'Houses, Tools & Roads', mark: '宀', color: '#2e5ca8', darkColor: '#6ca4f5', rads: new Set('皿缶瓦臼斗匕工用耒网鼓卩斤刀弓矢弋戈矛殳宀冖襾亠广戶戸門囗冂匸凵几車舟行彳辵廴方邑里'.split('')) },
-  { id: 'marks',  name: 'Numbers & Marks', mark: '一', color: '#5c6674', darkColor: '#9aa8bc', rads: new Set('一二八十丨丶丿乙亅厶彡小大長高比齊斉非无而釆入至干辰艮'.split('')) },
+  { id: 'people', name: 'People & Body',  mark: '人', color: '#b5435e', darkColor: '#f27f9b', rads: new Set('人儿女子父毋老士臣氏己自身尸肉骨血歹疒足止走立尢癶夂夊舛頁首面目見耳鼻髟齒舌'.split('')) },
+  { id: 'mind',   name: 'Speech & Heart', mark: '言', color: '#b87618', darkColor: '#f2be5c', rads: new Set('口欠言曰音文心示鬼卜'.split('')) },
+  { id: 'hand',   name: 'Hand & Action',  mark: '手', color: '#b04e28', darkColor: '#f28c61', rads: new Set('手又寸廾爪勹支攵聿力'.split('')) },
+  { id: 'nature', name: 'Water, Earth & Sky', mark: '水', color: '#1b7385', darkColor: '#52c8de', rads: new Set('水冫巛雨气風火土田山石厂阜谷穴金玉日月夕白赤靑青黃黄黑黒玄色'.split('')) },
+  { id: 'life',   name: 'Plants & Animals', mark: '木', color: '#29784a', darkColor: '#5dcf8a', rads: new Set('生木片竹艸牛羊馬犬豕鹿虍鼠鳥隹飛羽魚貝虫角彐毛皮'.split('')) },
+  { id: 'craft',  name: 'Thread & Food',  mark: '糸', color: '#6f48a3', darkColor: '#ba94f2', rads: new Set('革糸幺麻巾衣疋禾米麥麦豆食酉甘辛香鹵鬯'.split('')) },
+  { id: 'house',  name: 'Houses, Tools & Roads', mark: '宀', color: '#29579e', darkColor: '#73abfa', rads: new Set('皿缶瓦臼斗匕工用耒网鼓卩斤刀弓矢弋戈矛殳宀冖襾亠广戶戸門囗冂匸凵几車舟行彳辵廴方邑里'.split('')) },
+  { id: 'marks',  name: 'Numbers & Marks', mark: '一', color: '#586472', darkColor: '#9fb0c4', rads: new Set('一二八十丨丶丿乙亅厶彡小大長高比齊斉非无而釆入至干辰艮'.split('')) },
 ];
 
 export const SCHOOL_GRADES = [
-  { id: 'g1', kr: 1, short: 'G1', label: 'Grade 1', ja: '小1', color: '#c0392b', darkColor: '#f27263' },
-  { id: 'g2', kr: 2, short: 'G2', label: 'Grade 2', ja: '小2', color: '#c46c19', darkColor: '#f29f4b' },
-  { id: 'g3', kr: 3, short: 'G3', label: 'Grade 3', ja: '小3', color: '#9a7e15', darkColor: '#e5c74c' },
-  { id: 'g4', kr: 4, short: 'G4', label: 'Grade 4', ja: '小4', color: '#277a4b', darkColor: '#55c785' },
-  { id: 'g5', kr: 5, short: 'G5', label: 'Grade 5', ja: '小5', color: '#1a758a', darkColor: '#4bc0db' },
-  { id: 'g6', kr: 6, short: 'G6', label: 'Grade 6', ja: '小6', color: '#2b549c', darkColor: '#6d9cf0' },
-  { id: 'sec', kr: 7, short: 'Sec', label: 'Secondary (Jōyō)', ja: '中学', color: '#614a8c', darkColor: '#a68ce0' },
-  { id: 'ext', kr: 11, short: '1級+', label: 'Beyond Jōyō (Pre-1 / 1)', ja: '準1・1級', color: '#7a5260', darkColor: '#c98da2' },
+  { id: 'g1',  kr: 1,  short: 'G1',  label: 'Grade 1',  ja: '小1', color: '#b83b2a', darkColor: '#f27666' },
+  { id: 'g2',  kr: 2,  short: 'G2',  label: 'Grade 2',  ja: '小2', color: '#b9691c', darkColor: '#f4a24e' },
+  { id: 'g3',  kr: 3,  short: 'G3',  label: 'Grade 3',  ja: '小3', color: '#997c14', darkColor: '#e8c94e' },
+  { id: 'g4',  kr: 4,  short: 'G4',  label: 'Grade 4',  ja: '小4', color: '#28784b', darkColor: '#58cc89' },
+  { id: 'g5',  kr: 5,  short: 'G5',  label: 'Grade 5',  ja: '小5', color: '#1b7287', darkColor: '#52c5df' },
+  { id: 'g6',  kr: 6,  short: 'G6',  label: 'Grade 6',  ja: '小6', color: '#295299', darkColor: '#72a3f5' },
+  { id: 'sec', kr: 7,  short: 'Sec', label: 'Secondary (Jōyō)', ja: '中学', color: '#61488e', darkColor: '#ae92e6' },
+  { id: 'ext', kr: 11, short: '1級+', label: 'Beyond Jōyō (Pre-1/1)', ja: '準1・1級', color: '#82465b', darkColor: '#d48ca5' },
 ];
 
 export const KANKEN_LEVELS = [
-  { id: '10級', short: '10級', label: 'Kanken 10', sub: 'Grade 1', color: '#c0392b', darkColor: '#f27263' },
-  { id: '9級',  short: '9級',  label: 'Kanken 9',  sub: 'Grade 2', color: '#c95c1e', darkColor: '#f58f50' },
-  { id: '8級',  short: '8級',  label: 'Kanken 8',  sub: 'Grade 3', color: '#b57b14', darkColor: '#ebb54b' },
-  { id: '7級',  short: '7級',  label: 'Kanken 7',  sub: 'Grade 4', color: '#68821d', darkColor: '#a6c949' },
-  { id: '6級',  short: '6級',  label: 'Kanken 6',  sub: 'Grade 5', color: '#237d4f', darkColor: '#52cc8b' },
-  { id: '5級',  short: '5級',  label: 'Kanken 5',  sub: 'Grade 6', color: '#17798a', darkColor: '#48c4db' },
-  { id: '4級',  short: '4級',  label: 'Kanken 4',  sub: 'Mid School', color: '#2362a6', darkColor: '#5e9ef0' },
-  { id: '3級',  short: '3級',  label: 'Kanken 3',  sub: 'Mid School', color: '#3b4e9c', darkColor: '#7a8ff0' },
-  { id: '準2級', short: '準2', label: 'Kanken Pre-2', sub: 'High School', color: '#5f449c', darkColor: '#a084eb' },
-  { id: '2級',  short: '2級',  label: 'Kanken 2',  sub: 'All Jōyō', color: '#7e3c8f', darkColor: '#c47ad6' },
-  { id: '準1級', short: '準1', label: 'Kanken Pre-1', sub: 'Advanced', color: '#9c366b', darkColor: '#e072ac' },
-  { id: '1級',  short: '1級',  label: 'Kanken 1',  sub: 'Master', color: '#8a233c', darkColor: '#de5b7b' },
+  { id: '10級', short: '10級', label: 'Kanken 10',    sub: 'Grade 1',     color: '#b83b2a', darkColor: '#f27666' },
+  { id: '9級',  short: '9級',  label: 'Kanken 9',     sub: 'Grade 2',     color: '#c25a1e', darkColor: '#f59252' },
+  { id: '8級',  short: '8級',  label: 'Kanken 8',     sub: 'Grade 3',     color: '#ad7714', darkColor: '#edb74e' },
+  { id: '7級',  short: '7級',  label: 'Kanken 7',     sub: 'Grade 4',     color: '#637e1c', darkColor: '#a8cc4b' },
+  { id: '6級',  short: '6級',  label: 'Kanken 6',     sub: 'Grade 5',     color: '#237a4e', darkColor: '#54cf8d' },
+  { id: '5級',  short: '5級',  label: 'Kanken 5',     sub: 'Grade 6',     color: '#197587', darkColor: '#4cc8df' },
+  { id: '4級',  short: '4級',  label: 'Kanken 4',     sub: 'Mid School',  color: '#245ea1', darkColor: '#63a3f5' },
+  { id: '3級',  short: '3級',  label: 'Kanken 3',     sub: 'Mid School',  color: '#3c4c99', darkColor: '#8195f5' },
+  { id: '準2級', short: '準2', label: 'Kanken Pre-2', sub: 'High School', color: '#5d4499', darkColor: '#a78aed' },
+  { id: '2級',  short: '2級',  label: 'Kanken 2',     sub: 'All Jōyō',    color: '#7a3c8c', darkColor: '#c87ed9' },
+  { id: '準1級', short: '準1', label: 'Kanken Pre-1', sub: 'Advanced',    color: '#963768', darkColor: '#e475af' },
+  { id: '1級',  short: '1級',  label: 'Kanken 1',     sub: 'Master',      color: '#85243b', darkColor: '#e25f7f' },
 ];
 
 export const JLPT_LEVELS = [
-  { id: 'N5', short: 'N5', label: 'JLPT N5', sub: 'Foundations', color: '#c45b1a', darkColor: '#f59856' },
-  { id: 'N4', short: 'N4', label: 'JLPT N4', sub: 'Basic',       color: '#9c7c14', darkColor: '#e6c34e' },
-  { id: 'N3', short: 'N3', label: 'JLPT N3', sub: 'Everyday',    color: '#257d4e', darkColor: '#54cc8a' },
-  { id: 'N2', short: 'N2', label: 'JLPT N2', sub: 'Fluent Core', color: '#2362a6', darkColor: '#66a3f2' },
-  { id: 'N1', short: 'N1', label: 'JLPT N1', sub: 'Mastery',     color: '#6e459e', darkColor: '#b085eb' },
+  { id: 'N5', short: 'N5', label: 'JLPT N5', sub: 'Foundations', color: '#bc581b', darkColor: '#f59958' },
+  { id: 'N4', short: 'N4', label: 'JLPT N4', sub: 'Basic',       color: '#997a15', darkColor: '#e8c652' },
+  { id: 'N3', short: 'N3', label: 'JLPT N3', sub: 'Everyday',    color: '#25794d', darkColor: '#56cf8d' },
+  { id: 'N2', short: 'N2', label: 'JLPT N2', sub: 'Fluent Core', color: '#245ea1', darkColor: '#6aa7f5' },
+  { id: 'N1', short: 'N1', label: 'JLPT N1', sub: 'Mastery',     color: '#6b459a', darkColor: '#b389ed' },
+];
+
+// SKIP Architectural Geometry Shapes (populated cleanly from share_alike/skip.json)
+export const SKIP_SHAPES = [
+  { id: '1', mark: '⿰', short: 'Left–Right', label: 'Left–Right (⿰)', sub: 'Side-by-side radical + core', color: '#24599c', darkColor: '#6ca8f7' },
+  { id: '2', mark: '⿱', short: 'Top–Bottom', label: 'Top–Bottom (⿱)', sub: 'Stacked crown & base',        color: '#25794d', darkColor: '#57cf8f' },
+  { id: '3', mark: '⿴', short: 'Enclosure',  label: 'Enclosure (⿴)',  sub: 'Frame, roof or trail wrap',   color: '#b53f2c', darkColor: '#f27866' },
+  { id: '4', mark: '◉', short: 'Solid',      label: 'Solid Form (◉)',  sub: 'Single indivisible glyph',    color: '#9b7416', darkColor: '#ebc352' },
 ];
 
 // Real FSRS-6 Memory Confidence Tiers
 export const SRS_TIERS = [
-  { id: 'due',      label: 'Due Now',  short: 'Due',      color: '#c43226', darkColor: '#f5695b', desc: 'Ready for review today' },
-  { id: 'learning', label: 'Learning', short: 'Learning', color: '#c47a14', darkColor: '#f2b149', desc: 'Newly added or early reps' },
-  { id: 'growing',  label: 'Growing',  short: 'Growing',  color: '#20639e', darkColor: '#5ba4eb', desc: 'Building multi-day stability' },
-  { id: 'mastered', label: 'Strong',   short: 'Strong',   color: '#1d7d4d', darkColor: '#4cc989', desc: 'High FSRS confidence (≥ 21d)' },
-  { id: 'unseen',   label: 'Unseen',   short: 'Unseen',   color: '#9c9689', darkColor: '#56647a', desc: 'Not yet in your SRS schedule' },
+  { id: 'due',      label: 'Due Now',  short: 'Due',      color: '#c23326', darkColor: '#f76c5e', desc: 'Ready for review today' },
+  { id: 'learning', label: 'Learning', short: 'Learning', color: '#bf7614', darkColor: '#f5b34c', desc: 'Newly added or early reps' },
+  { id: 'growing',  label: 'Growing',  short: 'Growing',  color: '#21619c', darkColor: '#60a8f2', desc: 'Building multi-day stability' },
+  { id: 'mastered', label: 'Strong',   short: 'Strong',   color: '#1f7a4c', darkColor: '#52cf8f', desc: 'High FSRS confidence (≥ 21d)' },
+  { id: 'unseen',   label: 'Unseen',   short: 'Unseen',   color: '#979184', darkColor: '#56657c', desc: 'Not yet in your SRS schedule' },
 ];
 
-// Common English glosses for frequent Kangxi radicals (fallback if radMeta doesn't list)
+// Frequency Bands for Frequency Heatmap & Filtering
+export const FREQ_BANDS = [
+  { id: 'f1', max: 250,  short: 'Top 250',  label: 'Top 250 · Core',       color: '#b83b2a', darkColor: '#f27666' },
+  { id: 'f2', max: 600,  short: '251–600',  label: '251–600 · Essential',  color: '#bc6c1d', darkColor: '#f2a452' },
+  { id: 'f3', max: 1100, short: '601–1100', label: '601–1,100 · Daily',    color: '#27784d', darkColor: '#57cf8f' },
+  { id: 'f4', max: 1700, short: '1101–1700',label: '1,101–1,700 · Fluent', color: '#245d9e', darkColor: '#6ba8f5' },
+  { id: 'f5', max: 9999, short: '1701+',    label: '1,701+ · Complete',    color: '#63537d', darkColor: '#a696c9' },
+];
+
+// Stroke Density Bands
+export const STROKE_BANDS = [
+  { id: 's1', min: 1,  max: 4,  short: '1–4画',  label: '1–4 Strokes',  color: '#28784b', darkColor: '#58cc89' },
+  { id: 's2', min: 5,  max: 8,  short: '5–8画',  label: '5–8 Strokes',  color: '#1b7287', darkColor: '#52c5df' },
+  { id: 's3', min: 9,  max: 12, short: '9–12画', label: '9–12 Strokes', color: '#295299', darkColor: '#72a3f5' },
+  { id: 's4', min: 13, max: 16, short: '13–16画',label: '13–16 Strokes',color: '#734796', darkColor: '#b78ef0' },
+  { id: 's5', min: 17, max: 99, short: '17+画',  label: '17+ Strokes',  color: '#a8364a', darkColor: '#eb6e84' },
+];
+
+export const ORDER_MODES = [
+  { id: 'grade',    label: 'School Grade',     ja: '小1–中学', desc: 'Japanese MEXT school sequence' },
+  { id: 'kanken',   label: 'Kanken Level',     ja: '10級–1級', desc: 'Official Kanji Kentei certification tiers' },
+  { id: 'radical',  label: 'Radical Family',   ja: '214部首',  desc: 'Classical Kangxi semantic families' },
+  { id: 'freq',     label: 'Real Frequency',   ja: '出現頻度', desc: 'Most-read everyday kanji first' },
+  { id: 'phonetic', label: 'Phonetic Series',  ja: '形声音符', desc: 'Grouped by shared Keisei sound cores' },
+  { id: 'shape',    label: 'Structural Shape', ja: 'SKIP 形',  desc: 'Left–Right, Top–Bottom, Enclosure, Solid' },
+  { id: 'jlpt',     label: 'JLPT Level',       ja: 'N5–N1',    desc: 'JLPT proficiency bands' },
+  { id: 'strokes',  label: 'Stroke Count',     ja: '画数順',   desc: 'From 1 stroke to 29 strokes' },
+  { id: 'srs',      label: 'SRS Confidence',   ja: '記憶度',   desc: 'Due → Learning → Growing → Strong → Unseen' },
+];
+
+export const COLOR_MODES = [
+  { id: 'mono',    label: 'Monochrome Ink',   ja: '墨・白', desc: 'Pure museum black-and-white print' },
+  { id: 'srs',     label: 'My SRS Confidence',ja: '記憶度', desc: 'Live Bunki FSRS-6 memory heatmap' },
+  { id: 'grade',   label: 'School Grade',     ja: '学年',   desc: 'Nippon mineral ink per school grade' },
+  { id: 'kanken',  label: 'Kanken Level',     ja: '漢検',   desc: '12-step mineral ink ramp (10級–1級)' },
+  { id: 'freq',    label: 'Frequency Heatmap',ja: '頻度',   desc: 'Core everyday kanji vs rare' },
+  { id: 'jlpt',    label: 'JLPT Level',       ja: 'JLPT',   desc: 'N5 through N1 mineral tiers' },
+  { id: 'realm',   label: 'Radical Realm',    ja: '八界',   desc: '8 semantic realms matching Living Sky' },
+  { id: 'shape',   label: 'Structural Shape', ja: '形',     desc: 'SKIP architectural geometry' },
+  { id: 'strokes', label: 'Stroke Density',   ja: '画数',   desc: 'Simple strokes to dense calligraphy' },
+];
+
 const RAD_ENGLISH = {
   1: 'one', 2: 'line', 4: 'slash', 6: 'hook', 7: 'two', 8: 'lid', 9: 'person', 10: 'legs',
   12: 'eight', 14: 'cover', 15: 'ice', 16: 'table', 18: 'knife / sword', 19: 'power', 20: 'wrap',
@@ -87,7 +175,6 @@ const RAD_ENGLISH = {
   199: 'wheat', 200: 'hemp', 201: 'yellow', 203: 'black', 211: 'tooth', 212: 'dragon',
 };
 
-// Hiragana -> Romaji helper so typing "tehen", "sanzui", "ninben", "gonben", "risshinben" matches radicals214.json directly!
 const HIRA_TO_ROMA = {
   きゃ: 'kya', きゅ: 'kyu', きょ: 'kyo', しゃ: 'sha', しゅ: 'shu', しょ: 'sho',
   ちゃ: 'cha', ちゅ: 'chu', ちょ: 'cho', にゃ: 'nya', にゅ: 'nyu', にょ: 'nyo',
@@ -113,6 +200,11 @@ const HIRA_TO_ROMA = {
   ー: '',
 };
 
+// Tiny ultra-common primitive strokes/radicals that should NOT steal phonetic-core status from real Keisei sound anchors
+const NON_PHONETIC_PRIMITIVES = new Set('一丨丶丿乙亅二亠人亻儿入八冂冖冫几凵刀刂力勹匕匚十卜卩厂厶又口囗土士夂夕大女子宀寸小尢尸屮山川巛工己巾干广廴廾弋弓彐彡彳心忄戈戸手扌支攵文斗斤方无日曰月木欠止歹殳毋比毛氏气水氵火灬爪父爻片牙牛犬犭王玉瓜瓦甘生用田疋疒癶白皮皿目矛矢石示礻禾穴立竹米糸缶网羊羽老而耒耳聿肉臣自至臼舌舛舟艮色艸艹虍虫血行衣衤西見角言谷豆豕豸貝赤走足身車辛辰辵辶邑阝酉釆里金長門阜隶隹雨非面革韋音頁風飛食首香馬骨高髟鬥鬯鬲鬼魚鳥鹵鹿麥麻黃黍黑黹黽鼎鼓鼠鼻齊齒龍龜'.split(''));
+// Classic true Keisei sound anchors that ALSO happen to be radicals (青, 寺, 包, 工, 方, 生, 白, 古, 正, 主, 半, 皮, 立, 音, 里, 長, 門, 貝, 車, 辛, 酉, 采, 鬼, 魚, 鳥, 麻, 龍, 氏, 干, 斤, 欠, 止, 戈, 戸, 文, 斤, 矛, 矢, 羊, 羽, 而, 舌, 舟, 艮, 豆, 辰, 谷, 欠)
+const ALLOWED_RADICAL_PHONETICS = new Set('青寺包工方生白古正主半皮立音里長門貝車辛酉采鬼魚鳥麻龍氏干斤欠止戈戸文矛矢羊羽而舌舟艮豆辰谷高非面風食首馬骨齊齒'.split(''));
+
 function hiraToRomaji(str) {
   const s = kataToHira(String(str || ''));
   let out = '';
@@ -127,6 +219,20 @@ function hiraToRomaji(str) {
     out += HIRA_TO_ROMA[s[i]] ?? s[i];
   }
   return out;
+}
+
+// Normalize rendaku / dakuten so せい / ぜい, しょう / じょう, ほう / ぼう, かん / がん recognize sound kinship!
+function onStem(hira) {
+  const map = {
+    が:'か', ぎ:'き', ぐ:'く', げ:'け', ご:'こ',
+    ざ:'さ', じ:'し', ず:'す', ぜ:'せ', ぞ:'そ',
+    だ:'た', ぢ:'ち', づ:'つ', で:'て', ど:'と',
+    ば:'は', び:'ひ', ぶ:'ふ', べ:'へ', ぼ:'ほ',
+    ぱ:'は', ぴ:'ひ', ぷ:'ふ', ぺ:'へ', ぽ:'ほ',
+  };
+  let s = '';
+  for (const ch of String(hira || '')) s += map[ch] || ch;
+  return s;
 }
 
 function normalizeKanken(kk) {
@@ -153,13 +259,21 @@ function realmForRadicalChar(ch) {
   return RADICAL_REALMS[RADICAL_REALMS.length - 1];
 }
 
+function strokeBandFor(st) {
+  return STROKE_BANDS.find((b) => st >= b.min && st <= b.max) || STROKE_BANDS[STROKE_BANDS.length - 1];
+}
+
+function freqBandFor(rank) {
+  return FREQ_BANDS.find((b) => rank <= b.max) || FREQ_BANDS[FREQ_BANDS.length - 1];
+}
+
 export function buildPosterData(host) {
   const rawKanji = host.getAllKanji?.() || {};
   const radInfo = host.getRadInfo?.() || {};
   const wordsMap = host.getAllWords?.() || {};
 
-  // Pre-compute cleanest JLPT level per kanji from Bunki's graded D.words!
-  const bestJlptNum = new Map(); // char -> highest JLPT number (5 = N5 easiest .. 1 = N1 hardest)
+  // Pre-compute cleanest JLPT level per kanji from Bunki's graded D.words
+  const bestJlptNum = new Map();
   for (const rec of Object.values(wordsMap)) {
     if (!rec?.jlpt) continue;
     const lv = typeof rec.jlpt === 'number' ? rec.jlpt : Number(String(rec.jlpt).replace(/\D/g, ''));
@@ -172,7 +286,7 @@ export function buildPosterData(host) {
     }
   }
 
-  // Build searchable 214 Radical Directory directly from radicals214.json!
+  // Build searchable 214 Radical Directory directly from radicals214.json
   const radicalsByNum = new Map();
   for (const [key, r] of Object.entries(radInfo)) {
     const num = Number(r.n ?? key);
@@ -204,7 +318,6 @@ export function buildPosterData(host) {
     });
   }
 
-  // Build complete Kanji items (all 2,582, tagging Joyo vs Beyond-Joyo cleanly!)
   const items = [];
   const byChar = new Map();
   const byPart = new Map();
@@ -216,7 +329,6 @@ export function buildPosterData(host) {
     const kk = normalizeKanken(kkRaw);
     const isJoyo = (kr >= 1 && kr <= 10) || ['10級', '9級', '8級', '7級', '6級', '5級', '4級', '3級', '準2級', '2級'].includes(kk);
     const hasKanken = Boolean(kk && kk !== '配当外');
-    // Skip obscure entries with neither meaning nor Kanken grade
     if (!rec.m && !hasKanken) continue;
 
     const radNum = typeof rec.rad === 'number' ? rec.rad : 0;
@@ -233,7 +345,6 @@ export function buildPosterData(host) {
     const kankenMeta = kankenMetaFor(kk);
     const kankenRank = KANKEN_LEVELS.findIndex((x) => x.id === kankenMeta.id);
 
-    // Infer JLPT cleanly from real Bunki words first, then school grade fallback
     let jNum = bestJlptNum.get(ch) || 0;
     if (!jNum) {
       if (kr === 1) jNum = 5;
@@ -254,18 +365,28 @@ export function buildPosterData(host) {
     const wordCount = host.getWordCount?.(ch) || 0;
     const isFlagship = Boolean(FLAGSHIP_KANJI[ch]);
     const flagshipWord = FLAGSHIP_KANJI[ch]?.primaryWord || '';
+    const strokes = typeof rec.st === 'number' ? rec.st : 12;
 
-    // Main Kanji frequency score (lower = more fundamental everyday kanji)
-    const mainScore = (isJoyo ? 0 : 10000) + (kr >= 1 && kr <= 6 ? kr * 120 : 900) - Math.min(wordCount, 200) * 2.2 + (rec.st || 12);
+    // Initial frequency heuristic (refined to real corpus newspaper rank once skip.json loads!)
+    const mainScore = (isJoyo ? 0 : 10000) + (kr >= 1 && kr <= 6 ? kr * 110 : 880) - Math.min(wordCount, 220) * 2.4 + strokes;
+
+    // Heuristic initial SKIP shape before skip.json finishes loading
+    const guessShapeId = radObj.pos === 'へん' || radObj.pos === 'つくり' ? '1'
+      : radObj.pos === 'かんむり' || radObj.pos === 'あし' ? '2'
+      : radObj.pos === 'かまえ' || radObj.pos === 'たれ' || radObj.pos === 'にょう' ? '3'
+      : '4';
+    const shapeMeta = SKIP_SHAPES.find((s) => s.id === guessShapeId) || SKIP_SHAPES[3];
 
     const item = {
       char: ch,
       meaning,
       fullMeaning: rec.m || '',
       on: onArr,
+      onStems: [...new Set(onArr.map(onStem).filter(Boolean))],
       kun: kunArr,
       reading,
-      strokes: typeof rec.st === 'number' ? rec.st : 12,
+      strokes,
+      strokeBand: strokeBandFor(strokes),
       kr,
       kk,
       kkRaw,
@@ -283,12 +404,21 @@ export function buildPosterData(host) {
       parts,
       wordCount,
       mainScore,
+      freqRank: 0, // populated immediately below + refined by skip.json!
+      freqBand: FREQ_BANDS[4],
+      skipCode: '',
+      shapeId: shapeMeta.id,
+      shapeMeta,
+      phoneticCore: null,      // e.g. '青'
+      phoneticSound: '',       // dominant On'yomi reading of this phonetic series
+      phoneticReliability: 0,  // 0..100%
+      idioms: [],              // populated from idioms.json!
       isFlagship,
       flagshipWord,
       // Live FSRS-6 confidence fields populated by syncSrs()
       srsTier: 'unseen',
       srsTierMeta: SRS_TIERS[4],
-      srsScore: 0, // 0..100 confidence
+      srsScore: 0,
       srsDetail: 'Not yet in SRS',
       srsDays: 0,
       srsReps: 0,
@@ -303,14 +433,184 @@ export function buildPosterData(host) {
     }
   }
 
-  // Sort default canonical order (School Grade -> Kanken -> Radical -> Strokes)
+  // Assign initial frequency ranks so Frequency Lens works immediately at t=0ms
+  const byFreqInit = [...items].sort((a, b) => a.mainScore - b.mainScore);
+  byFreqInit.forEach((it, idx) => {
+    it.freqRank = idx + 1;
+    it.freqBand = freqBandFor(it.freqRank);
+  });
+
+  // === DERIVE REAL KEISEI PHONETIC SERIES (形声・音符) FROM CORPUS PARTS + ON'YOMI ===
+  const phoneticSeriesMap = new Map(); // coreChar -> { core, sound, members: Item[], reliability, joyoCount }
+  for (const [partChar, hostItems] of byPart.entries()) {
+    if (hostItems.length < 3) continue;
+    if (NON_PHONETIC_PRIMITIVES.has(partChar) && !ALLOWED_RADICAL_PHONETICS.has(partChar)) continue;
+    const coreItem = byChar.get(partChar);
+    const pool = coreItem ? [coreItem, ...hostItems.filter((x) => x.char !== partChar)] : hostItems;
+
+    // Count normalized On'yomi stems across members where partChar isn't merely the kanji's own dictionary radical
+    const stemCounts = new Map();
+    const stemExample = new Map();
+    let nonRadMembers = 0;
+    for (const m of pool) {
+      const isOwnRad = m.char !== partChar && (m.radObj.char === partChar || m.radObj.variant === partChar);
+      if (!isOwnRad) nonRadMembers += 1;
+      for (const st of m.onStems) {
+        stemCounts.set(st, (stemCounts.get(st) || 0) + 1);
+        if (!stemExample.has(st)) {
+          const orig = m.on.find((o) => onStem(o) === st) || st;
+          stemExample.set(st, orig);
+        }
+      }
+    }
+    if (nonRadMembers < 2) continue;
+
+    // Find top 1–2 dominant sound stems (e.g. せい + しょう for 青)
+    const sortedStems = [...stemCounts.entries()].sort((a, b) => b[1] - a[1]);
+    if (!sortedStems.length || sortedStems[0][1] < 2) continue;
+    const topStem = sortedStems[0][0];
+    const topCount = sortedStems[0][1];
+    // Require meaningful phonetic coherence (≥ 38% match on primary stem, or ≥ 3 matching kanji)
+    const ratio = topCount / pool.length;
+    if (topCount < 3 && ratio < 0.5) continue;
+    if (ratio < 0.34) continue;
+
+    // Collect members that match the dominant stem (or are the core seed itself)
+    const matched = pool.filter((m) => m.char === partChar || m.onStems.includes(topStem));
+    if (matched.length < 3) continue;
+
+    const soundLabel = stemExample.get(topStem) || topStem;
+    const reliability = Math.min(100, Math.round((matched.length / pool.length) * 100));
+    phoneticSeriesMap.set(partChar, {
+      core: partChar,
+      sound: soundLabel,
+      stem: topStem,
+      meaning: coreItem?.meaning || '',
+      members: matched,
+      allHosts: pool,
+      reliability,
+      joyoCount: matched.filter((x) => x.isJoyo).length,
+    });
+  }
+
+  // Assign each kanji its strongest Keisei phonetic series (prefer larger, more reliable non-radical sound cores)
+  const phoneticList = [...phoneticSeriesMap.values()].sort(
+    (a, b) => b.joyoCount - a.joyoCount || b.reliability - a.reliability || a.core.codePointAt(0) - b.core.codePointAt(0),
+  );
+  for (const series of phoneticList) {
+    for (const m of series.members) {
+      if (m.phoneticCore) continue;
+      // Don't assign if this part is ONLY the kanji's semantic radical (unless it IS the core itself)
+      if (m.char !== series.core && (m.radObj.char === series.core || m.radObj.variant === series.core)) continue;
+      m.phoneticCore = series.core;
+      m.phoneticSound = series.sound;
+      m.phoneticReliability = series.reliability;
+    }
+  }
+  // Keep only phonetic series that actually own >= 3 assigned members (or >= 3 matched)
+  const topPhoneticList = phoneticList.filter((s) => s.joyoCount >= 3).slice(0, 120);
+
+  // Lazy-computed compound partner cache (kanji that appear alongside `ch` in everyday Bunki words)
+  const partnerCache = new Map();
+  function getCompoundPartners(ch) {
+    if (partnerCache.has(ch)) return partnerCache.get(ch);
+    const words = host.getWordsForKanji?.(ch, 10) || [];
+    const out = [];
+    const seen = new Set([ch]);
+    for (const w of words) {
+      for (const c of [...(w.word || '')]) {
+        if (!seen.has(c) && byChar.has(c)) {
+          seen.add(c);
+          out.push({ char: c, word: w.word, reading: w.reading, meaning: w.meaning });
+          if (out.length >= 8) break;
+        }
+      }
+      if (out.length >= 8) break;
+    }
+    partnerCache.set(ch, out);
+    return out;
+  }
+
+  // Sort default canonical order (School Grade -> Radical -> Strokes)
   items.sort((a, b) => a.kankenRank - b.kankenRank || a.radNum - b.radNum || a.strokes - b.strokes || a.char.codePointAt(0) - b.char.codePointAt(0));
 
   const radicalList = [...radicalsByNum.values()]
     .filter((r) => r.count > 0)
     .sort((a, b) => b.joyoCount - a.joyoCount || a.num - b.num);
 
-  // Sync live FSRS-6 confidence across all 2,582 kanji from Bunki's real S.srs + keptState!
+  // Background non-blocking enrichment from local share_alike/skip.json & idioms.json
+  let enriched = false;
+  let enrichPromise = null;
+  function enrichCorpora(onReady) {
+    if (enriched) { onReady?.(); return Promise.resolve(); }
+    if (enrichPromise) {
+      if (onReady) enrichPromise.then(onReady);
+      return enrichPromise;
+    }
+    const skipUrl = new URL('../data/share_alike/skip.json', HERE).href;
+    const idiomsUrl = new URL('../data/share_alike/idioms.json', HERE).href;
+    enrichPromise = Promise.allSettled([
+      fetch(skipUrl).then((r) => (r.ok ? r.json() : null)),
+      fetch(idiomsUrl).then((r) => (r.ok ? r.json() : null)),
+    ]).then(([skipRes, idiomRes]) => {
+      const skipData = skipRes.status === 'fulfilled' ? skipRes.value : null;
+      if (skipData?.entries && Array.isArray(skipData.entries)) {
+        const shapeById = Object.fromEntries(SKIP_SHAPES.map((s) => [s.id, s]));
+        for (const e of skipData.entries) {
+          const it = byChar.get(e.literal);
+          if (!it) continue;
+          const code = Array.isArray(e.canonical) ? e.canonical[0] : '';
+          if (code) {
+            it.skipCode = code;
+            const first = code.split('-')[0];
+            if (shapeById[first]) {
+              it.shapeId = first;
+              it.shapeMeta = shapeById[first];
+            }
+          }
+          if (typeof e.frequency === 'number' && e.frequency > 0) {
+            it.freqRank = e.frequency;
+            it.freqBand = freqBandFor(e.frequency);
+          }
+        }
+        // Assign clean tail frequency ranks for any entries without newspaper rank
+        let nextTail = 2502;
+        const missingFreq = items.filter((it) => !it.freqRank || it.freqRank > 2501).sort((a, b) => a.mainScore - b.mainScore);
+        for (const it of missingFreq) {
+          if (it.freqRank <= 2501 && it.skipCode) continue;
+          it.freqRank = nextTail++;
+          it.freqBand = freqBandFor(it.freqRank);
+        }
+      }
+
+      const idiomData = idiomRes.status === 'fulfilled' ? idiomRes.value : null;
+      if (idiomData?.idioms && idiomData?.byKanji) {
+        const byW = new Map();
+        for (const idm of idiomData.idioms) {
+          if (idm?.w) byW.set(idm.w, idm);
+        }
+        for (const [ch, list] of Object.entries(idiomData.byKanji)) {
+          const it = byChar.get(ch);
+          if (!it || !Array.isArray(list)) continue;
+          it.idioms = list.slice(0, 4).map((w) => {
+            const rec = byW.get(w);
+            return {
+              word: w,
+              reading: rec?.r || '',
+              meaning: Array.isArray(rec?.g) ? rec.g[0] : (rec?.g || ''),
+              yoji: Boolean(rec?.yoji),
+            };
+          });
+        }
+      }
+
+      enriched = true;
+      onReady?.();
+    }).catch(() => { enriched = true; });
+    return enrichPromise;
+  }
+
+  // Sync live FSRS-6 confidence across all 2,576 kanji from Bunki's real S.srs + keptState
   function syncSrs() {
     const now = Date.now();
     const counts = { total: 0, known: 0, due: 0, learning: 0, growing: 0, mastered: 0, unseen: 0 };
@@ -374,31 +674,31 @@ export function buildPosterData(host) {
     return counts;
   }
 
-  // Group & order a list of kanji items cleanly for the chosen remix!
+  // Group & order items cleanly for all 9 logical remix modes
   function groupItems(list, orderBy) {
     const groups = [];
     const byKey = new Map();
-    const push = (id, title, sub, itemsArr, sortKey = 0, filterSpec = null) => {
+    const push = (id, title, shortMark, sub, item, sortKey = 0, filterSpec = null) => {
       if (!byKey.has(id)) {
-        const g = { id, title, sub, items: [], sortKey, filterSpec };
+        const g = { id, title, shortMark, sub, items: [], sortKey, filterSpec };
         byKey.set(id, g);
         groups.push(g);
       }
-      byKey.get(id).items.push(itemsArr);
+      byKey.get(id).items.push(item);
     };
 
     if (orderBy === 'grade') {
       const orderIdx = Object.fromEntries(SCHOOL_GRADES.map((g, i) => [g.id, i]));
       for (const it of list) {
         const gm = it.gradeMeta;
-        push(gm.id, `${gm.label} · ${gm.ja}`, '', it, orderIdx[gm.id], { type: 'grade', value: gm.id, label: `${gm.label} (${gm.ja})` });
+        push(gm.id, `${gm.label} · ${gm.ja}`, gm.ja, '', it, orderIdx[gm.id], { type: 'grade', value: gm.id, label: `${gm.label} (${gm.ja})` });
       }
       groups.sort((a, b) => a.sortKey - b.sortKey);
       for (const g of groups) g.items.sort((a, b) => a.radNum - b.radNum || a.strokes - b.strokes);
     } else if (orderBy === 'kanken') {
       for (const it of list) {
         const km = it.kankenMeta;
-        push(km.id, `${km.label} · ${km.id}`, km.sub, it, it.kankenRank, { type: 'kanken', value: km.id, label: `${km.label} (${km.id})` });
+        push(km.id, `${km.label} · ${km.id}`, km.short, km.sub, it, it.kankenRank, { type: 'kanken', value: km.id, label: `${km.label} (${km.id})` });
       }
       groups.sort((a, b) => a.sortKey - b.sortKey);
       for (const g of groups) g.items.sort((a, b) => a.radNum - b.radNum || a.strokes - b.strokes);
@@ -409,45 +709,120 @@ export function buildPosterData(host) {
         const title = `${r.displayChar}${r.variant && r.variant !== r.char ? ` (${r.char})` : ''} ${r.jaName || r.jaBase}`;
         const sub = r.en ? `${r.en} · ${r.realm.name}` : r.realm.name;
         const sk = (realmIdx[r.realm.id] ?? 9) * 1000 + r.num;
-        push(`rad:${r.num}`, title, sub, it, sk, { type: 'radical', value: r.num, label: `${r.displayChar} ${r.jaName || r.en}` });
+        push(`rad:${r.num}`, title, r.displayChar, sub, it, sk, { type: 'radical', value: r.num, label: `${r.displayChar} ${r.jaName || r.en}` });
       }
       groups.sort((a, b) => a.sortKey - b.sortKey);
       for (const g of groups) g.items.sort((a, b) => a.strokes - b.strokes || a.kankenRank - b.kankenRank);
+    } else if (orderBy === 'phonetic') {
+      const rankMap = new Map(topPhoneticList.map((s, i) => [s.core, i]));
+      for (const it of list) {
+        if (it.phoneticCore && phoneticSeriesMap.has(it.phoneticCore)) {
+          const s = phoneticSeriesMap.get(it.phoneticCore);
+          const idx = rankMap.has(s.core) ? rankMap.get(s.core) : 500 + s.core.codePointAt(0);
+          push(`ph:${s.core}`, `音符 「${s.core}」 · ${s.sound}`, s.core, `${s.reliability}% sound match${s.meaning ? ` · ${s.meaning}` : ''}`, it, idx, { type: 'phonetic', value: s.core, label: `Sound 「${s.core}」 (${s.sound})` });
+        } else {
+          push('ph:_other', 'Standalone & Pictographic Kanji', '象', 'Non-Keisei or unique phonetic lineage', it, 999999, null);
+        }
+      }
+      groups.sort((a, b) => a.sortKey - b.sortKey);
+      for (const g of groups) g.items.sort((a, b) => (a.char === g.shortMark ? -1 : b.char === g.shortMark ? 1 : a.kankenRank - b.kankenRank || a.strokes - b.strokes));
+    } else if (orderBy === 'shape') {
+      const idxMap = Object.fromEntries(SKIP_SHAPES.map((s, i) => [s.id, i]));
+      for (const it of list) {
+        const sm = it.shapeMeta;
+        push(`sh:${sm.id}`, sm.label, sm.mark, sm.sub, it, idxMap[sm.id] ?? 9, { type: 'shape', value: sm.id, label: sm.label });
+      }
+      groups.sort((a, b) => a.sortKey - b.sortKey);
+      for (const g of groups) g.items.sort((a, b) => a.kankenRank - b.kankenRank || a.strokes - b.strokes);
     } else if (orderBy === 'jlpt') {
       const ord = { N5: 0, N4: 1, N3: 2, N2: 3, N1: 4 };
       for (const it of list) {
         const jm = it.jlptMeta;
-        push(jm.id, `${jm.label}`, jm.sub, it, ord[jm.id] ?? 9, { type: 'jlpt', value: jm.id, label: jm.label });
+        push(jm.id, jm.label, jm.id, jm.sub, it, ord[jm.id] ?? 9, { type: 'jlpt', value: jm.id, label: jm.label });
       }
       groups.sort((a, b) => a.sortKey - b.sortKey);
-      for (const g of groups) g.items.sort((a, b) => a.mainScore - b.mainScore);
+      for (const g of groups) g.items.sort((a, b) => a.freqRank - b.freqRank);
     } else if (orderBy === 'strokes') {
       for (const it of list) {
         const st = it.strokes;
-        push(`st:${st}`, `${st} Stroke${st === 1 ? '' : 's'}`, `${st}画`, it, st, { type: 'strokes', value: st, label: `${st} strokes` });
+        push(`st:${st}`, `${st} Stroke${st === 1 ? '' : 's'} · ${st}画`, `${st}画`, '', it, st, { type: 'strokes', value: `${st}`, label: `${st} strokes` });
       }
       groups.sort((a, b) => a.sortKey - b.sortKey);
       for (const g of groups) g.items.sort((a, b) => a.kankenRank - b.kankenRank || a.radNum - b.radNum);
-    } else {
-      // 'main' — Main Everyday Kanji / Core Frequency
-      const sorted = [...list].sort((a, b) => a.mainScore - b.mainScore);
-      const bands = [
-        { id: 'core1', title: 'Core 300 · Everyday Essentials', sub: 'Highest-frequency kanji across Japanese', slice: [0, 300] },
-        { id: 'core2', title: 'Essential 301 – 800', sub: 'Core elementary & daily reading', slice: [300, 800] },
-        { id: 'core3', title: 'Fluent 801 – 1,500', sub: 'News, books & conversation', slice: [800, 1500] },
-        { id: 'core4', title: 'Full Jōyō & Beyond (1,501+)', sub: 'Complete mastery set', slice: [1500, 9999] },
-      ];
-      for (const b of bands) {
-        const chunk = sorted.slice(b.slice[0], b.slice[1]);
-        if (chunk.length) groups.push({ id: b.id, title: b.title, sub: b.sub, items: chunk, sortKey: b.slice[0], filterSpec: null });
+    } else if (orderBy === 'srs') {
+      const ord = Object.fromEntries(SRS_TIERS.map((t, i) => [t.id, i]));
+      for (const it of list) {
+        const tm = it.srsTierMeta;
+        push(`srs:${tm.id}`, `SRS · ${tm.label}`, tm.short, tm.desc, it, ord[tm.id] ?? 9, { type: 'srs', value: tm.id, label: `SRS · ${tm.label}` });
       }
+      groups.sort((a, b) => a.sortKey - b.sortKey);
+      for (const g of groups) g.items.sort((a, b) => b.srsScore - a.srsScore || a.kankenRank - b.kankenRank);
+    } else {
+      // 'freq' — Real Newspaper + Everyday Corpus Frequency
+      const sorted = [...list].sort((a, b) => a.freqRank - b.freqRank || a.mainScore - b.mainScore);
+      for (const it of sorted) {
+        const fb = it.freqBand;
+        const idx = FREQ_BANDS.findIndex((x) => x.id === fb.id);
+        push(fb.id, fb.label, fb.short, '', it, idx, { type: 'freq', value: fb.id, label: fb.label });
+      }
+      groups.sort((a, b) => a.sortKey - b.sortKey);
     }
     return groups;
   }
 
-  // Smart natural-language parser & autocomplete for the typeable bar!
-  // Recognizes: "grade 1", "g1", "小1", "kanken 1", "kanken pre-1", "1級", "tehen", "てへん", "扌",
-  // "sanzui", "ninben", "gonben", "n5", "srs", "due", "mastered", "part:青", "kanjo", "情", etc.
+  // Matches a single filter chip
+  function matchesSingleFilter(it, filter) {
+    if (!filter || filter.type === 'all') return true;
+    if (filter.type === 'grade') return it.gradeId === filter.value;
+    if (filter.type === 'kanken') return it.kk === filter.value;
+    if (filter.type === 'jlpt') return it.jlpt === filter.value;
+    if (filter.type === 'radical') return it.radNum === Number(filter.value);
+    if (filter.type === 'realm') return it.realm.id === filter.value;
+    if (filter.type === 'phonetic') {
+      const series = phoneticSeriesMap.get(filter.value);
+      return it.phoneticCore === filter.value || (series ? series.members.some((m) => m.char === it.char) : false);
+    }
+    if (filter.type === 'part') return it.char === filter.value || it.parts.includes(filter.value);
+    if (filter.type === 'shape') return it.shapeId === String(filter.value);
+    if (filter.type === 'freq') {
+      if (typeof filter.value === 'number') return it.freqRank <= filter.value;
+      return it.freqBand.id === filter.value;
+    }
+    if (filter.type === 'strokes') {
+      const val = String(filter.value);
+      if (val.includes('-')) {
+        const [a, b] = val.split('-').map(Number);
+        return it.strokes >= a && it.strokes <= b;
+      }
+      if (val.startsWith('<')) return it.strokes < Number(val.slice(1));
+      if (val.startsWith('>')) return it.strokes > Number(val.slice(1));
+      const band = STROKE_BANDS.find((b) => b.id === val);
+      if (band) return it.strokes >= band.min && it.strokes <= band.max;
+      return it.strokes === Number(val);
+    }
+    if (filter.type === 'srs') {
+      if (filter.value === 'known') return it.srsTier !== 'unseen';
+      return it.srsTier === filter.value;
+    }
+    if (filter.type === 'text') {
+      const q = String(filter.value || '').trim().toLowerCase();
+      if (!q) return true;
+      const romaHira = /^[a-z'\-\s]+$/.test(q) ? romajiToHiragana(q).replace(/\s+/g, '') : '';
+      return it.searchBlob.includes(q) || (romaHira && it.searchBlob.includes(romaHira));
+    }
+    return true;
+  }
+
+  // Matches an array of stacked filters (AND logic across distinct types, OR logic within same type? Actually strict AND feels clearest and most predictable when stacking e.g. Grade 1 + Water!)
+  function matchesFilters(it, filters) {
+    if (!filters || !filters.length) return true;
+    for (const f of filters) {
+      if (!matchesSingleFilter(it, f)) return false;
+    }
+    return true;
+  }
+
+  // Smart natural-language query parser & autocomplete (supports single & multi-token compound queries like "grade 1 water" or "kanken 1 tehen"!)
   function suggestQueries(rawInput) {
     const q = String(rawInput || '').trim().toLowerCase();
     if (!q) return [];
@@ -457,7 +832,32 @@ export function buildPosterData(host) {
     const seen = new Set();
     const add = (key, entry) => { if (!seen.has(key)) { seen.add(key); out.push(entry); } };
 
-    // 1) School Grades ("grade 1", "g1", "小1", "secondary", "elementary")
+    // 0) Compound multi-filter detection (e.g. "grade 1 water", "kanken 1 tehen", "n5 unseen", "g2 sanzui")
+    const compoundParts = q.split(/\s*(?:\+|&|,|\band\b)\s*/).filter(Boolean);
+    const splitTokens = compoundParts.length >= 2 ? compoundParts : (() => {
+      const m = /^((?:grade|g|小)\s*[1-6]|(?:kanken|漢検|kk)\s*(?:pre[- ]?|準)?(?:10|[1-9])(?:級)?|n[1-5]|top\s*\d{2,4}|left-right|top-bottom|enclosure|solid)\s+(.+)$/.exec(q);
+      return m ? [m[1].trim(), m[2].trim()] : [];
+    })();
+    if (splitTokens.length >= 2) {
+      const resolved = [];
+      for (const tok of splitTokens.slice(0, 3)) {
+        const sub = suggestQueries(tok).find((h) => h.kind === 'filter');
+        if (sub) resolved.push(sub);
+      }
+      if (resolved.length >= 2) {
+        const filters = resolved.map((r) => ({ type: r.type, value: r.value, label: r.title }));
+        const cnt = items.filter((it) => matchesFilters(it, filters)).length;
+        add(`compound:${filters.map((f) => `${f.type}:${f.value}`).join('+')}`, {
+          kind: 'compound',
+          filters,
+          title: filters.map((f) => f.label).join('  +  '),
+          badge: 'Combo',
+          count: cnt,
+        });
+      }
+    }
+
+    // 1) School Grades ("grade 1", "g1", "小1", "secondary")
     const gMatch = /^(?:grade|g|小)\s*([1-6])$/.exec(q);
     if (gMatch) {
       const gm = SCHOOL_GRADES[Number(gMatch[1]) - 1];
@@ -469,7 +869,7 @@ export function buildPosterData(host) {
       }
     }
 
-    // 2) Kanken Levels ("kanken 1", "kanken pre-1", "kanken 10", "1級", "準1級")
+    // 2) Kanken Levels ("kanken 1", "kanken pre-1", "1級", "準1級")
     const kkClean = q.replace(/\s+/g, ' ');
     const kkPre = /^(?:kanken|漢検|kk)?\s*(?:pre[- ]?|jun[- ]?|準)\s*([12])(?:級)?$/.exec(kkClean);
     if (kkPre) {
@@ -489,14 +889,51 @@ export function buildPosterData(host) {
       }
     }
 
-    // 3) JLPT Levels
+    // 3) Top Frequency ("top 100", "top 500", "core 300")
+    const freqM = /^(?:top|core|freq)\s*(\d{2,4})$/.exec(q);
+    if (freqM) {
+      const n = Math.max(10, Math.min(2500, Number(freqM[1])));
+      add(`freq:${n}`, { kind: 'filter', type: 'freq', value: n, title: `Top ${n} Most Frequent Kanji`, badge: 'Freq', count: items.filter((x) => x.freqRank <= n).length });
+    }
+
+    // 4) Strokes ("strokes:1-5", "1-5 strokes", "<6 strokes", "11 strokes", "11画")
+    const stRange = /^(?:strokes?[:\s]*)?(\d{1,2})\s*[-–]\s*(\d{1,2})(?:\s*strokes?|画)?$/.exec(q);
+    if (stRange) {
+      const a = Number(stRange[1]), b = Number(stRange[2]);
+      const val = `${Math.min(a, b)}-${Math.max(a, b)}`;
+      add(`strokes:${val}`, { kind: 'filter', type: 'strokes', value: val, title: `${val} Strokes`, badge: 'Strokes', count: items.filter((x) => x.strokes >= Math.min(a, b) && x.strokes <= Math.max(a, b)).length });
+    }
+    const stCmp = /^(?:strokes?[:\s]*)?([<>])\s*(\d{1,2})(?:\s*strokes?|画)?$/.exec(q);
+    if (stCmp) {
+      const val = `${stCmp[1]}${stCmp[2]}`;
+      add(`strokes:${val}`, { kind: 'filter', type: 'strokes', value: val, title: `${stCmp[1] === '<' ? 'Under' : 'Over'} ${stCmp[2]} Strokes`, badge: 'Strokes', count: items.filter((x) => (stCmp[1] === '<' ? x.strokes < Number(stCmp[2]) : x.strokes > Number(stCmp[2]))).length });
+    }
+    const stExact = /^(?:strokes?[:\s]+(\d{1,2})|(\d{1,2})\s*(?:strokes?|画))$/.exec(q);
+    if (stExact) {
+      const n = Number(stExact[1] || stExact[2]);
+      add(`strokes:${n}`, { kind: 'filter', type: 'strokes', value: `${n}`, title: `${n} Strokes (${n}画)`, badge: 'Strokes', count: items.filter((x) => x.strokes === n).length });
+    }
+
+    // 5) SKIP Structural Shapes ("left-right", "top-bottom", "enclosure", "solid", "lr", "tb")
+    const shapeAliases = { lr: '1', 'left-right': '1', left: '1', '⿰': '1', tb: '2', 'top-bottom': '2', top: '2', '⿱': '2', enc: '3', enclosure: '3', '⿴': '3', solid: '4', '◉': '4' };
+    if (shapeAliases[q]) {
+      const sm = SKIP_SHAPES.find((s) => s.id === shapeAliases[q]);
+      if (sm) add(`shape:${sm.id}`, { kind: 'filter', type: 'shape', value: sm.id, title: sm.label, badge: 'Shape', count: items.filter((x) => x.shapeId === sm.id).length });
+    }
+    for (const sm of SKIP_SHAPES) {
+      if (q.length >= 3 && sm.label.toLowerCase().includes(q)) {
+        add(`shape:${sm.id}`, { kind: 'filter', type: 'shape', value: sm.id, title: sm.label, badge: 'Shape', count: items.filter((x) => x.shapeId === sm.id).length });
+      }
+    }
+
+    // 6) JLPT Levels
     for (const jm of JLPT_LEVELS) {
       if (jm.id.toLowerCase() === q || jm.label.toLowerCase().includes(q)) {
         add(`jlpt:${jm.id}`, { kind: 'filter', type: 'jlpt', value: jm.id, title: `${jm.label} · ${jm.sub}`, badge: 'JLPT', count: items.filter((x) => x.jlpt === jm.id).length });
       }
     }
 
-    // 4) SRS Confidence filters ("srs", "known", "due", "learning", "growing", "mastered", "strong")
+    // 7) SRS Confidence filters
     if ('srs known review studied'.includes(q) && q.length >= 2) {
       add('srs:known', { kind: 'filter', type: 'srs', value: 'known', title: 'All Kanji Known by SRS', badge: 'SRS', count: items.filter((x) => x.srsTier !== 'unseen').length });
     }
@@ -506,7 +943,15 @@ export function buildPosterData(host) {
       }
     }
 
-    // 5) Radicals by romaji ("tehen", "sanzui", "ninben"), hiragana ("てへん"), English ("hand"), or glyph ("扌", "手")!
+    // 8) Keisei Phonetic Sound Core ("sound:青", "phonetic:青", or single char that heads a sound series!)
+    const soundMatch = /^(?:sound|phonetic|on|keisei|音符?)[:\s]+(.)$/.exec(q);
+    const soundChar = soundMatch ? soundMatch[1] : ([...q].length === 1 && phoneticSeriesMap.has(q) ? q : '');
+    if (soundChar && phoneticSeriesMap.has(soundChar)) {
+      const s = phoneticSeriesMap.get(soundChar);
+      add(`phonetic:${s.core}`, { kind: 'filter', type: 'phonetic', value: s.core, title: `Sound Core 「${s.core}」 · ${s.sound} (${s.reliability}% match)`, badge: 'Sound', count: s.members.length });
+    }
+
+    // 9) Radicals by romaji ("tehen", "sanzui", "ninben"), hiragana ("てへん"), English ("hand"), or glyph ("扌", "手")
     for (const r of radicalList) {
       const exact = r.char === q || r.variant === q || r.romaName === q || r.romaBase === q || r.jaName === hira || r.jaBase === hira || r.en === q;
       const partial = !exact && (
@@ -526,7 +971,7 @@ export function buildPosterData(host) {
       }
     }
 
-    // 6) Component / Part filter ("part:青" or single kanji that appears as a part in >= 3 kanji)
+    // 10) Component / Part filter ("part:青" or single char that appears in >= 2 kanji)
     const partMatch = /^part[:\s]+(.)$/.exec(q);
     const partChar = partMatch ? partMatch[1] : ([...q].length === 1 && byPart.has(q) ? q : '');
     if (partChar && (byPart.get(partChar)?.length || 0) >= 2) {
@@ -534,7 +979,7 @@ export function buildPosterData(host) {
       add(`part:${partChar}`, { kind: 'filter', type: 'part', value: partChar, title: `Contains component 「${partChar}」`, badge: 'Part', count: cnt });
     }
 
-    // 7) Direct Kanji / Flagship Word / Meaning / Reading matches
+    // 11) Direct Kanji / Flagship Word / Meaning / Reading matches
     for (const [w, spec] of Object.entries(FLAGSHIP_WORDS)) {
       const kanaMatch = romaHira && (spec.reading.includes(romaHira) || spec.reading.includes(`${romaHira}う`));
       if (w.includes(q) || spec.reading.includes(hira) || kanaMatch || (spec.meaning || '').toLowerCase().includes(q)) {
@@ -561,36 +1006,17 @@ export function buildPosterData(host) {
     return out.slice(0, 14);
   }
 
-  function matchesFilter(it, filter) {
-    if (!filter || filter.type === 'all') return true;
-    if (filter.type === 'grade') return it.gradeId === filter.value;
-    if (filter.type === 'kanken') return it.kk === filter.value;
-    if (filter.type === 'jlpt') return it.jlpt === filter.value;
-    if (filter.type === 'radical') return it.radNum === Number(filter.value);
-    if (filter.type === 'realm') return it.realm.id === filter.value;
-    if (filter.type === 'part') return it.char === filter.value || it.parts.includes(filter.value);
-    if (filter.type === 'strokes') return it.strokes === Number(filter.value);
-    if (filter.type === 'srs') {
-      if (filter.value === 'known') return it.srsTier !== 'unseen';
-      return it.srsTier === filter.value;
-    }
-    if (filter.type === 'text') {
-      const q = String(filter.value || '').trim().toLowerCase();
-      if (!q) return true;
-      const romaHira = /^[a-z'\-\s]+$/.test(q) ? romajiToHiragana(q).replace(/\s+/g, '') : '';
-      return it.searchBlob.includes(q) || (romaHira && it.searchBlob.includes(romaHira));
-    }
-    return true;
-  }
-
   function colorFor(it, colorBy, isDark = false) {
     const key = isDark ? 'darkColor' : 'color';
     if (colorBy === 'mono') return null;
     if (colorBy === 'srs') return it.srsTierMeta[key];
     if (colorBy === 'grade') return it.gradeMeta[key];
     if (colorBy === 'kanken') return it.kankenMeta[key];
+    if (colorBy === 'freq') return it.freqBand[key];
     if (colorBy === 'jlpt') return it.jlptMeta[key];
     if (colorBy === 'realm') return it.realm[key];
+    if (colorBy === 'shape') return it.shapeMeta[key];
+    if (colorBy === 'strokes') return it.strokeBand[key];
     return null;
   }
 
@@ -605,11 +1031,16 @@ export function buildPosterData(host) {
     byPart,
     radicalsByNum,
     radicalList,
+    phoneticSeriesMap,
+    topPhoneticList,
     srsCounts: initialSrs,
     syncSrs,
+    enrichCorpora,
+    getCompoundPartners,
     groupItems,
     suggestQueries,
-    matchesFilter,
+    matchesSingleFilter,
+    matchesFilters,
     colorFor,
   };
 }

@@ -1,18 +1,30 @@
-// BUNKI Interactive Kanji Poster (漢字一覧表) — Clean Typographic Remix & SRS Studio
-// Default: pure monochrome black-and-white Japanese kanji poster with all Joyo kanji visible.
-// Supports instant logical remixes (Grade, Kanken, Radical, Main Kanji, JLPT, Strokes),
-// logical color-coding gradations (including live Bunki FSRS-6 confidence!),
-// BOTH clickable menus AND natural typeable filtering ("grade 1", "kanken 1", "tehen", "sanzui", "srs"),
-// and direct bridges to Bunki's Living Sky (宙), Living World, and full kanji pages!
+// BUNKI Interactive Kanji Wall (漢字一覧表) — Spatial Typographic Studio & FSRS-6 Atlas
+// Pure monochrome black-on-washi museum print by default.
+// Features:
+// • 650ms spring-physics FLIP morphing across 9 logical remixes (Grade, Kanken, Radical, Freq, Phonetic, Shape, JLPT, Strokes, SRS)
+// • 9 Nippon-mineral-pigment logical color gradations + 4 museum paper stocks
+// • 3-stage Semantic Zoom (Whole 2,133-Kanji Wall -> Reading/Meaning -> Full Specimen Cards ON the sheet)
+// • Real-time Relational X-Ray (Keisei Sound Cousins, Radical Siblings, Compound Word Partners)
+// • Combinable Multi-Filter Chips via BOTH intuitive tabbed menus AND natural typeable search
+// • Live KanjiVG brush stroke-order player + Rapid Slice Flash Drill + real Bunki FSRS-6 sync
+// • Seamless bridges to Star Sky 6 (宙), Living World, and Bunki full kanji pages!
 
 import {
   buildPosterData,
+  PAPER_STOCKS,
+  ORDER_MODES,
+  COLOR_MODES,
   SCHOOL_GRADES,
   KANKEN_LEVELS,
   JLPT_LEVELS,
   RADICAL_REALMS,
+  SKIP_SHAPES,
   SRS_TIERS,
+  FREQ_BANDS,
+  STROKE_BANDS,
 } from './poster-data.mjs';
+import { createPosterCanvas } from './poster-canvas.mjs';
+import { createStrokeBox } from './poster-strokes.mjs';
 import { LwAudio } from '../living-world/lw-foley.mjs';
 
 const HERE = new URL('.', import.meta.url);
@@ -46,126 +58,157 @@ export async function mountKanjiPoster(host) {
 
   const state = {
     open: false,
-    orderBy: 'grade',         // 'grade' | 'kanken' | 'radical' | 'main' | 'jlpt' | 'strokes'
-    colorBy: 'mono',          // 'mono' | 'srs' | 'grade' | 'kanken' | 'jlpt' | 'realm'
-    sheetMode: 'wall',        // 'wall' (pure unbroken poster!) | 'grouped' (with headers)
-    filterMode: 'isolate',    // 'isolate' (show only matches) | 'highlight' (spotlight in place on full poster)
-    includeBeyondJoyo: false, // false = 2,136 Jōyō | true = all 2,582 incl. Kanken Pre-1 & 1
-    zoom: 1.0,                // 0.72 .. 1.9
-    filter: { type: 'all', value: null, label: '' },
+    orderBy: 'grade',
+    colorBy: 'mono',
+    sheetMode: 'wall',          // 'wall' | 'grouped'
+    filterMode: 'isolate',      // 'isolate' | 'highlight'
+    includeBeyondJoyo: false,   // false = 2,133 Jōyō | true = all 2,576 incl. Pre-1 & 1
+    paperOverride: null,        // null (follow Bunki theme) | 'washi' | 'ivory' | 'indigo' | 'sumi'
+    xrayMode: 'smart',          // 'smart' | 'sound' | 'radical' | 'off'
+    filters: [],                // Array<{ type, value, label }>
+    filter: { type: 'all', value: null, label: '' }, // backward-compat mirror of filters[0]
     selectedChar: null,
+    filterTab: 'grades',        // active tab inside unified Filter popover
+    strokeNumbers: false,
+    drill: null,                // { queue: Item[], idx: number, correct: number, done: boolean }
   };
 
   const root = document.createElement('section');
   root.id = 'bunki-poster-root';
   root.className = 'is-hidden';
-  root.setAttribute('aria-label', 'Bunki Interactive Kanji Poster');
+  root.setAttribute('aria-label', 'Bunki Interactive Kanji Wall');
   root.innerHTML = `
     <header class="kp-head">
-      <div class="kp-row1">
-        <button type="button" class="kp-back" data-act="close" title="Return to Bunki Living Sky">
-          <span>←</span><span class="kp-back-k" lang="ja">宙</span><span>Living Sky</span>
-        </button>
+      <div class="kp-bar">
+        <div class="kp-wing-l">
+          <button type="button" class="kp-back" data-act="close" title="Return to Bunki Living Sky (Esc)">
+            <span>←</span><span class="kp-back-k" lang="ja">宙</span><span>Sky</span>
+          </button>
 
-        <div class="kp-title-wrap">
-          <span class="kp-title" lang="ja">漢字一覧表</span>
-          <span class="kp-count" data-el="count"></span>
+          <div class="kp-brand">
+            <span class="kp-title" lang="ja">漢字一覧表</span>
+            <span class="kp-count" data-el="count"></span>
+          </div>
+
+          <div class="kp-search-wrap">
+            ${SEARCH_SVG}
+            <input type="text" class="kp-search" data-el="search"
+              placeholder="grade 1 · kanken 1 · tehen · sound:青 · top 300 · srs…"
+              autocomplete="off" spellcheck="false" />
+            <span class="kp-kbd" data-el="kbd-hint">/</span>
+            <button type="button" class="kp-search-clr is-hidden" data-act="clear-search" aria-label="Clear search">×</button>
+            <div class="kp-ac is-hidden" data-el="ac"></div>
+          </div>
         </div>
 
-        <div class="kp-search-wrap">
-          ${SEARCH_SVG}
-          <input type="text" class="kp-search" data-el="search"
-            placeholder="Type grade 1, kanken 1, tehen, sanzui, N5, srs, 情…"
-            autocomplete="off" spellcheck="false" />
-          <button type="button" class="kp-search-clr is-hidden" data-act="clear-search" aria-label="Clear search">×</button>
-          <div class="kp-ac is-hidden" data-el="ac"></div>
-        </div>
+        <div class="kp-wing-r">
+          <div class="kp-menu-wrap">
+            <button type="button" class="kp-btn" data-pop="order">
+              <span class="kp-btn-lbl">Order</span>
+              <span class="kp-btn-val" data-el="lbl-order">School Grade</span>
+              <span>▾</span>
+            </button>
+            <div class="kp-pop is-hidden" data-el="pop-order"></div>
+          </div>
 
-        <div class="kp-right-ctrls">
+          <div class="kp-menu-wrap">
+            <button type="button" class="kp-btn" data-pop="color">
+              <span class="kp-btn-lbl">Color</span>
+              <span class="kp-btn-val" data-el="lbl-color">Monochrome</span>
+              <span>▾</span>
+            </button>
+            <div class="kp-pop is-hidden" data-el="pop-color"></div>
+          </div>
+
+          <div class="kp-menu-wrap">
+            <button type="button" class="kp-btn" data-pop="filter" data-el="btn-filter">
+              <span>Filter</span><span>▾</span>
+            </button>
+            <div class="kp-pop kp-pop-wide is-hidden" data-el="pop-filter"></div>
+          </div>
+
+          <button type="button" class="kp-btn" data-act="toggle-srs" data-el="btn-srs">My SRS (0)</button>
+
           <div class="kp-seg" role="group" aria-label="Poster layout">
-            <button type="button" class="kp-seg-btn is-active" data-sheet="wall" title="Pure unbroken kanji poster wall">Poster</button>
-            <button type="button" class="kp-seg-btn" data-sheet="grouped" title="Show named group headers">Grouped</button>
+            <button type="button" class="kp-seg-btn is-active" data-sheet="wall" title="Pure unbroken broadsheet wall">Wall</button>
+            <button type="button" class="kp-seg-btn" data-sheet="grouped" title="Grouped broadsheet with headers">Grouped</button>
           </div>
-          <div class="kp-seg" role="group" aria-label="Filter display">
-            <button type="button" class="kp-seg-btn is-active" data-fmode="isolate" title="Show only matching kanji">Isolate</button>
-            <button type="button" class="kp-seg-btn" data-fmode="highlight" title="Highlight matches in place on the full poster">In Place</button>
-          </div>
-          <div class="kp-seg" role="group" aria-label="Poster zoom">
-            <button type="button" class="kp-seg-btn" data-zoom="fit" title="Fit whole poster in view">Fit</button>
-            <button type="button" class="kp-seg-btn" data-zoom="out" aria-label="Zoom out">−</button>
-            <button type="button" class="kp-seg-btn" data-zoom="in" aria-label="Zoom in">+</button>
-          </div>
+
+          <button type="button" class="kp-btn" data-act="toggle-ext" data-el="btn-ext" title="Toggle Jōyō (2,133) vs All including Kanken Pre-1 & 1">Jōyō</button>
         </div>
       </div>
 
-      <div class="kp-row2">
-        <label class="kp-field">
-          <span class="kp-lbl">Order</span>
-          <select class="kp-select" data-el="sel-order">
-            <option value="grade">School Grade (小1–中学)</option>
-            <option value="kanken">Kanken Level (10級–1級)</option>
-            <option value="radical">Radical Family (部首)</option>
-            <option value="main">Main Kanji (Frequency)</option>
-            <option value="jlpt">JLPT Level (N5–N1)</option>
-            <option value="strokes">Stroke Count (画数)</option>
-          </select>
-        </label>
-
-        <label class="kp-field">
-          <span class="kp-lbl">Color</span>
-          <select class="kp-select" data-el="sel-color">
-            <option value="mono">Monochrome (B&amp;W)</option>
-            <option value="srs">My SRS Confidence</option>
-            <option value="grade">School Grade</option>
-            <option value="kanken">Kanken Level</option>
-            <option value="jlpt">JLPT Level</option>
-            <option value="realm">Radical Realm</option>
-          </select>
-        </label>
-
-        <div class="kp-menu-wrap">
-          <button type="button" class="kp-menu-btn" data-pop="grades">Grades ▾</button>
-          <div class="kp-pop is-hidden" data-el="pop-grades"></div>
-        </div>
-
-        <div class="kp-menu-wrap">
-          <button type="button" class="kp-menu-btn" data-pop="kanken">Kanken ▾</button>
-          <div class="kp-pop is-hidden" data-el="pop-kanken"></div>
-        </div>
-
-        <div class="kp-menu-wrap">
-          <button type="button" class="kp-menu-btn" data-pop="radicals">Radicals ▾</button>
-          <div class="kp-pop is-hidden" data-el="pop-radicals"></div>
-        </div>
-
-        <button type="button" class="kp-menu-btn" data-act="toggle-srs" data-el="btn-srs">My SRS (0)</button>
-        <button type="button" class="kp-menu-btn" data-act="toggle-ext" data-el="btn-ext">Jōyō 2,136</button>
-
-        <span class="kp-active-pill is-hidden" data-el="active-pill">
-          <span data-el="active-pill-lbl"></span>
-          <button type="button" data-act="clear-filter" aria-label="Clear active filter">×</button>
-        </span>
+      <div class="kp-ribbon is-hidden" data-el="ribbon">
+        <div class="kp-chips" data-el="chips"></div>
+        <div class="kp-legend" data-el="legend"></div>
       </div>
-
-      <div class="kp-legend is-hidden" data-el="legend"></div>
     </header>
 
     <div class="kp-body">
       <div class="kp-stage" data-el="stage">
-        <div class="kp-sheet is-wall" data-el="sheet"></div>
+        <div class="kp-empty-overlay is-hidden" data-el="empty">
+          <div class="kp-empty-card">
+            <div style="font:700 15px/1.2 var(--kp-serif)" data-el="empty-title">No kanji match this combination</div>
+            <div style="font-size:12px;color:var(--kp-ink-soft)" data-el="empty-sub"></div>
+            <button type="button" class="kp-btn" data-act="clear-filters">Reset filters</button>
+          </div>
+        </div>
+
+        <div class="kp-hoverbar" data-el="hoverbar" aria-hidden="true">
+          <span class="kp-hb-k" data-el="hb-k" lang="ja"></span>
+          <div class="kp-hb-main">
+            <div class="kp-hb-top">
+              <span class="kp-hb-m" data-el="hb-m"></span>
+              <span class="kp-hb-r" data-el="hb-r" lang="ja"></span>
+            </div>
+            <div class="kp-hb-meta" data-el="hb-meta"></div>
+          </div>
+          <div class="kp-hb-xray is-hidden" data-el="hb-xray"></div>
+        </div>
+
+        <div class="kp-drill-card is-hidden" data-el="drill-card">
+          <div class="kp-drill-top">
+            <span data-el="drill-title">Slice Flash Drill</span>
+            <button type="button" class="kp-d-x" style="width:22px;height:22px;font-size:13px" data-act="close-drill" aria-label="Close drill">×</button>
+          </div>
+          <div class="kp-drill-hero">
+            <div class="kp-drill-k" data-el="drill-k" lang="ja"></div>
+            <div>
+              <div class="kp-drill-q" data-el="drill-q"></div>
+              <div class="kp-drill-sub" data-el="drill-sub"></div>
+            </div>
+          </div>
+          <div class="kp-spark-opts" data-el="drill-opts"></div>
+          <div class="kp-spark-fb" data-el="drill-fb"></div>
+        </div>
+
+        <div class="kp-dock">
+          <div class="kp-minimap-wrap" title="Click or drag to pan the whole wall">
+            <canvas class="kp-minimap" data-el="minimap"></canvas>
+          </div>
+          <div class="kp-dock-bar">
+            <button type="button" class="kp-dock-btn" data-zoom="fit" title="Fit whole wall (F)">Fit</button>
+            <button type="button" class="kp-dock-btn" data-zoom="out" aria-label="Zoom out">−</button>
+            <span class="kp-dock-btn" style="cursor:default;min-width:40px;text-align:center" data-el="zoom-pct">100%</span>
+            <button type="button" class="kp-dock-btn" data-zoom="in" aria-label="Zoom in">+</button>
+            <span class="kp-dock-sep"></span>
+            <button type="button" class="kp-dock-btn is-on" data-act="cycle-xray" data-el="btn-xray" title="Relational X-Ray: highlights sound cousins, radical siblings & word partners">X-Ray</button>
+            <span class="kp-dock-sep"></span>
+            <div class="kp-paper-dots" data-el="paper-dots" title="Museum paper stock"></div>
+          </div>
+        </div>
       </div>
 
-      <div class="kp-hoverbar" data-el="hoverbar" aria-hidden="true">
-        <span class="kp-hb-k" data-el="hb-k" lang="ja"></span>
-        <span class="kp-hb-m" data-el="hb-m"></span>
-        <span class="kp-hb-r" data-el="hb-r" lang="ja"></span>
-        <span class="kp-hb-meta" data-el="hb-meta"></span>
-      </div>
-
-      <aside class="kp-detail is-hidden" data-el="detail" aria-label="Kanji detail">
+      <aside class="kp-detail is-hidden" data-el="detail" aria-label="Kanji specimen inspector">
         <div class="kp-d-top">
           <div class="kp-d-hero">
-            <div class="kp-d-glyph" data-el="d-glyph" lang="ja"></div>
+            <div class="kp-stroke-wrap">
+              <div class="kp-stroke-box" data-el="stroke-box" title="Click to replay KanjiVG brush stroke order"></div>
+              <div class="kp-stroke-ctrls">
+                <button type="button" class="kp-stroke-btn" data-act="replay-strokes" title="Animate brush strokes">▶ Play</button>
+                <button type="button" class="kp-stroke-btn" data-act="toggle-stroke-nums" data-el="btn-snums" title="Show stroke numbers">#</button>
+              </div>
+            </div>
             <div class="kp-d-meta">
               <div class="kp-d-mean" data-el="d-mean"></div>
               <div class="kp-d-read" data-el="d-read" lang="ja"></div>
@@ -176,6 +219,11 @@ export async function mountKanjiPoster(host) {
         </div>
 
         <div class="kp-d-anat" data-el="d-anat"></div>
+
+        <div class="kp-sec is-hidden" data-el="sec-cousins">
+          <div class="kp-sec-title" data-el="cousins-title">Phonetic sound cousins</div>
+          <div class="kp-cousins" data-el="d-cousins"></div>
+        </div>
 
         <div class="kp-srs-box" data-el="d-srs-box">
           <div class="kp-srs-head">
@@ -200,6 +248,11 @@ export async function mountKanjiPoster(host) {
           <div class="kp-spark-fb" data-el="spark-fb"></div>
         </div>
 
+        <div class="kp-sec is-hidden" data-el="sec-idioms">
+          <div class="kp-sec-title">Four-character idioms (四字熟語)</div>
+          <div class="kp-word-list" data-el="d-idioms"></div>
+        </div>
+
         <div class="kp-sec" data-el="sec-words">
           <div class="kp-sec-title">Everyday words with this kanji</div>
           <div class="kp-word-list" data-el="d-words"></div>
@@ -213,298 +266,566 @@ export async function mountKanjiPoster(host) {
   document.body.append(root);
   const el = (n) => root.querySelector(`[data-el="${n}"]`);
 
-  function isDarkTone() {
+  // Initialize Interactive Stroke Order Box
+  const strokeBox = createStrokeBox(el('stroke-box'), { showNumbers: false });
+  el('stroke-box').addEventListener('click', () => strokeBox.replay());
+
+  // Determine active museum paper stock (follows Bunki's theme unless user clicked a paper swatch)
+  function activePaper() {
+    if (state.paperOverride) {
+      return PAPER_STOCKS.find((p) => p.id === state.paperOverride) || PAPER_STOCKS[0];
+    }
     const theme = document.documentElement.getAttribute('data-theme') || 'hokusai';
-    return DARK_THEMES.has(theme);
+    return DARK_THEMES.has(theme) ? PAPER_STOCKS[2] : PAPER_STOCKS[0];
   }
 
-  function syncTone() {
-    root.dataset.tone = isDarkTone() ? 'dark' : 'light';
+  function syncPaperDom() {
+    const p = activePaper();
+    root.dataset.paper = p.id;
+    root.dataset.tone = p.dark ? 'dark' : 'light';
+    root.querySelectorAll('.kp-pdot').forEach((d) => d.classList.toggle('is-active', d.dataset.paperId === p.id));
+    return p;
   }
 
-  function applyZoom() {
-    const z = state.zoom;
-    const cell = Math.round(32 * z);
-    const font = Math.round(20 * z);
-    root.style.setProperty('--kp-cell-size', `${cell}px`);
-    root.style.setProperty('--kp-cell-font', `${font}px`);
+  // Build museum paper stock dots in bottom-right dock
+  const dotsWrap = el('paper-dots');
+  for (const ps of PAPER_STOCKS) {
+    const d = document.createElement('button');
+    d.type = 'button';
+    d.className = 'kp-pdot';
+    d.dataset.paperId = ps.id;
+    d.title = `${ps.label} (${ps.ja})`;
+    d.style.background = ps.swatch;
+    d.addEventListener('click', () => {
+      state.paperOverride = ps.id;
+      const p = syncPaperDom();
+      canvasEngine.setPaper(p);
+      renderPoster({ animate: false });
+    });
+    dotsWrap.append(d);
   }
 
-  function fitWholePoster() {
-    const stage = el('stage');
-    const W = Math.max(320, (stage?.clientWidth || window.innerWidth) - 100);
-    const H = Math.max(320, (stage?.clientHeight || window.innerHeight) - 100);
-    const pool = activePool();
-    const count = Math.max(20, state.filterMode === 'isolate' ? pool.filter((x) => data.matchesFilter(x, state.filter)).length : pool.length);
-    const areaPerCell = (W * H) / count;
-    const side = Math.max(19, Math.min(54, Math.floor(Math.sqrt(areaPerCell) - 3)));
-    state.zoom = side / 32;
-    applyZoom();
-  }
+  // Mount High-DPI Spatial Broadsheet Canvas Engine
+  const canvasEngine = createPosterCanvas(el('stage'), el('minimap'), {
+    onHover(it, xray) {
+      const bar = el('hoverbar');
+      if (!it) { bar.classList.remove('is-on'); return; }
+      el('hb-k').textContent = it.char;
+      el('hb-m').textContent = it.meaning;
+      el('hb-r').textContent = it.reading || '—';
+      const partsMeta = [
+        `${it.gradeMeta.label} (${it.gradeMeta.ja})`,
+        it.kk || it.jlpt,
+        `${it.radObj.displayChar} ${it.radObj.jaName || it.radObj.en}`,
+        it.phoneticCore ? `音符「${it.phoneticCore}」` : '',
+        it.freqRank <= 2500 ? `#${it.freqRank}` : '',
+        it.srsTierMeta.label,
+      ].filter(Boolean);
+      el('hb-meta').textContent = partsMeta.join(' · ');
+
+      const xBox = el('hb-xray');
+      const bits = [];
+      if (xray?.soundCount) bits.push(`<span><span class="kp-x-dot" style="background:var(--kp-shu)"></span>${xray.soundCount} sound</span>`);
+      if (xray?.radCount) bits.push(`<span><span class="kp-x-dot" style="background:var(--kp-ai)"></span>${xray.radCount} radical</span>`);
+      if (xray?.partnerCount) bits.push(`<span><span class="kp-x-dot" style="background:var(--kp-gold)"></span>${xray.partnerCount} words</span>`);
+      if (bits.length && state.xrayMode !== 'off') {
+        xBox.innerHTML = bits.join('');
+        xBox.classList.remove('is-hidden');
+      } else {
+        xBox.classList.add('is-hidden');
+      }
+      bar.classList.add('is-on');
+    },
+    onSelect(ch) {
+      showDetail(ch);
+    },
+    onGroupClick(spec) {
+      addFilter(spec);
+    },
+    onCamera(z, overflows) {
+      el('zoom-pct').textContent = `${Math.round(z * 100)}%`;
+      const mWrap = root.querySelector('.kp-minimap-wrap');
+      if (mWrap) mWrap.classList.toggle('is-hidden', !overflows);
+    },
+  });
 
   function activePool() {
-    if (state.includeBeyondJoyo || state.filter.type === 'kanken' && (state.filter.value === '1級' || state.filter.value === '準1級') || state.filter.type === 'grade' && state.filter.value === 'ext') {
-      return data.items;
-    }
-    return data.items.filter((x) => x.isJoyo);
+    const needsExt = state.includeBeyondJoyo || state.filters.some(
+      (f) => (f.type === 'kanken' && (f.value === '1級' || f.value === '準1級')) || (f.type === 'grade' && f.value === 'ext'),
+    );
+    return needsExt ? data.items : data.items.filter((x) => x.isJoyo);
   }
 
   function closeAllPops() {
     root.querySelectorAll('.kp-pop').forEach((p) => p.classList.add('is-hidden'));
   }
 
-  function buildGradeMenu() {
-    const pop = el('pop-grades');
-    pop.innerHTML = '';
-    const grid = document.createElement('div');
-    grid.className = 'kp-pop-grid';
-    for (const gm of SCHOOL_GRADES) {
-      const cnt = data.items.filter((x) => x.gradeId === gm.id).length;
+  // === POPOVER BUILDERS (Order · Color · Unified Tabbed Filter Studio) ===
+  function buildOrderMenu() {
+    const pop = el('pop-order');
+    pop.innerHTML = `<div class="kp-pop-scroll"></div>`;
+    const list = pop.firstElementChild;
+    for (const o of ORDER_MODES) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = `kp-pop-item${state.filter.type === 'grade' && state.filter.value === gm.id ? ' is-active' : ''}`;
-      b.innerHTML = `<span>${gm.label} · ${gm.ja}</span><span class="kp-pop-cnt">${cnt}</span>`;
-      b.addEventListener('click', () => {
-        if (gm.id === 'ext') state.includeBeyondJoyo = true;
-        setFilter({ type: 'grade', value: gm.id, label: `${gm.label} (${gm.ja})` });
-        closeAllPops();
-      });
-      grid.append(b);
-    }
-    pop.append(grid);
-  }
-
-  function buildKankenMenu() {
-    const pop = el('pop-kanken');
-    pop.innerHTML = '';
-    const grid = document.createElement('div');
-    grid.className = 'kp-pop-grid';
-    for (const km of KANKEN_LEVELS) {
-      const cnt = data.items.filter((x) => x.kk === km.id).length;
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = `kp-pop-item${state.filter.type === 'kanken' && state.filter.value === km.id ? ' is-active' : ''}`;
-      b.innerHTML = `<span>${km.label} (${km.id})</span><span class="kp-pop-cnt">${cnt}</span>`;
-      b.addEventListener('click', () => {
-        if (km.id === '1級' || km.id === '準1級') state.includeBeyondJoyo = true;
-        setFilter({ type: 'kanken', value: km.id, label: `${km.label} (${km.id})` });
-        closeAllPops();
-      });
-      grid.append(b);
-    }
-    pop.append(grid);
-  }
-
-  function buildRadicalsMenu(query = '') {
-    const pop = el('pop-radicals');
-    let input = pop.querySelector('.kp-pop-search');
-    let listBox = pop.querySelector('.kp-pop-rad-list');
-    if (!input) {
-      pop.innerHTML = '';
-      input = document.createElement('input');
-      input.type = 'text';
-      input.className = 'kp-pop-search';
-      input.placeholder = 'Filter radicals (tehen, sanzui, 扌, water…)';
-      input.addEventListener('input', () => buildRadicalsMenu(input.value));
-      listBox = document.createElement('div');
-      listBox.className = 'kp-pop-rad-list';
-      listBox.style.cssText = 'display:flex;flex-direction:column;gap:3px;';
-      pop.append(input, listBox);
-    }
-    const q = String(query || '').trim().toLowerCase();
-    const list = q
-      ? data.radicalList.filter((r) => r.searchBlob.includes(q))
-      : data.radicalList.slice(0, 60);
-    listBox.innerHTML = '';
-    for (const r of list.slice(0, 60)) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = `kp-pop-item${state.filter.type === 'radical' && Number(state.filter.value) === r.num ? ' is-active' : ''}`;
+      b.className = `kp-pop-item${state.orderBy === o.id ? ' is-active' : ''}`;
       b.innerHTML = `
-        <span class="kp-pop-rad-k" lang="ja">${r.displayChar}</span>
-        <span class="kp-pop-rad-meta">
-          <span class="kp-pop-rad-ja">${r.jaName || r.jaBase || r.char}${r.romaName ? ` (${r.romaName})` : ''}</span>
-          <span class="kp-pop-rad-en">${r.en || r.realm.name}</span>
+        <span class="kp-pop-item-col">
+          <span>${o.label}</span>
+          <span class="kp-pop-item-sub">${o.desc}</span>
         </span>
-        <span class="kp-pop-cnt">${state.includeBeyondJoyo ? r.count : r.joyoCount}</span>
+        <span class="kp-pop-ja" lang="ja">${o.ja}</span>
       `;
       b.addEventListener('click', () => {
-        setFilter({ type: 'radical', value: r.num, label: `${r.displayChar} ${r.jaName || r.en}` });
+        state.orderBy = o.id;
         closeAllPops();
+        renderPoster({ animate: true, autoFit: false });
       });
-      listBox.append(b);
+      list.append(b);
     }
   }
 
-  function renderLegend() {
-    const leg = el('legend');
-    const cBy = state.colorBy;
-    if (cBy === 'mono') {
-      leg.classList.add('is-hidden');
-      leg.innerHTML = '';
-      return;
-    }
-    const dark = isDarkTone();
-    const key = dark ? 'darkColor' : 'color';
-    let entries = [];
-    if (cBy === 'srs') {
-      entries = [
-        { type: 'srs', value: 'known', label: `All Known SRS (${data.srsCounts.known || 0})`, color: dark ? '#ecc46e' : '#1c4478' },
-        ...SRS_TIERS.map((t) => ({ type: 'srs', value: t.id, label: `${t.label} (${data.srsCounts[t.id] || 0})`, color: t[key] })),
-      ];
-    } else if (cBy === 'grade') {
-      entries = SCHOOL_GRADES.filter((g) => state.includeBeyondJoyo || g.id !== 'ext').map((g) => ({ type: 'grade', value: g.id, label: `${g.short} ${g.ja}`, color: g[key] }));
-    } else if (cBy === 'kanken') {
-      entries = KANKEN_LEVELS.filter((k) => state.includeBeyondJoyo || (k.id !== '1級' && k.id !== '準1級')).map((k) => ({ type: 'kanken', value: k.id, label: k.id, color: k[key] }));
-    } else if (cBy === 'jlpt') {
-      entries = JLPT_LEVELS.map((j) => ({ type: 'jlpt', value: j.id, label: j.id, color: j[key] }));
-    } else if (cBy === 'realm') {
-      entries = RADICAL_REALMS.map((r) => ({ type: 'realm', value: r.id, label: `${r.mark} ${r.name}`, color: r[key] }));
-    }
-
-    leg.innerHTML = '';
-    for (const e of entries) {
+  function buildColorMenu() {
+    const pop = el('pop-color');
+    pop.innerHTML = `<div class="kp-pop-scroll"></div>`;
+    const list = pop.firstElementChild;
+    for (const c of COLOR_MODES) {
       const b = document.createElement('button');
       b.type = 'button';
-      const isAct = state.filter.type === e.type && String(state.filter.value) === String(e.value);
-      b.className = `kp-leg-btn${isAct ? ' is-active' : ''}`;
-      b.innerHTML = `<span class="kp-swatch" style="background:${e.color}"></span><span>${e.label}</span>`;
+      b.className = `kp-pop-item${state.colorBy === c.id ? ' is-active' : ''}`;
+      b.innerHTML = `
+        <span class="kp-pop-item-col">
+          <span>${c.label}</span>
+          <span class="kp-pop-item-sub">${c.desc}</span>
+        </span>
+        <span class="kp-pop-ja" lang="ja">${c.ja}</span>
+      `;
       b.addEventListener('click', () => {
-        if (isAct) setFilter({ type: 'all', value: null, label: '' });
-        else setFilter({ type: e.type, value: e.value, label: e.label });
+        state.colorBy = c.id;
+        closeAllPops();
+        renderPoster({ animate: false });
       });
-      leg.append(b);
+      list.append(b);
     }
-    leg.classList.remove('is-hidden');
   }
 
-  function renderPoster() {
-    syncTone();
+  function buildFilterMenu(radQuery = '') {
+    const pop = el('pop-filter');
+    const tabs = [
+      { id: 'grades',   label: 'Grades' },
+      { id: 'kanken',   label: 'Kanken' },
+      { id: 'radicals', label: 'Radicals' },
+      { id: 'phonetic', label: 'Sound Cores' },
+      { id: 'shapes',   label: 'Shapes' },
+      { id: 'jlpt',     label: 'JLPT' },
+      { id: 'srs',      label: 'SRS' },
+    ];
+    pop.innerHTML = `
+      <div class="kp-pop-tabs">
+        ${tabs.map((t) => `<button type="button" class="kp-pop-tab${state.filterTab === t.id ? ' is-active' : ''}" data-ftab="${t.id}">${t.label}</button>`).join('')}
+      </div>
+      <div class="kp-pop-body"></div>
+    `;
+    pop.querySelectorAll('[data-ftab]').forEach((tb) => {
+      tb.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        state.filterTab = tb.dataset.ftab;
+        buildFilterMenu();
+      });
+    });
+
+    const body = pop.querySelector('.kp-pop-body');
+    const isActiveFilter = (type, value) => state.filters.some((f) => f.type === type && String(f.value) === String(value));
+
+    if (state.filterTab === 'grades') {
+      const grid = document.createElement('div');
+      grid.className = 'kp-pop-grid';
+      for (const gm of SCHOOL_GRADES) {
+        const cnt = data.items.filter((x) => x.gradeId === gm.id).length;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `kp-pop-item${isActiveFilter('grade', gm.id) ? ' is-active' : ''}`;
+        b.innerHTML = `<span>${gm.label} · ${gm.ja}</span><span class="kp-pop-cnt">${cnt}</span>`;
+        b.addEventListener('click', () => {
+          if (gm.id === 'ext') state.includeBeyondJoyo = true;
+          toggleFilter({ type: 'grade', value: gm.id, label: `${gm.label} (${gm.ja})` });
+          closeAllPops();
+        });
+        grid.append(b);
+      }
+      body.append(grid);
+    } else if (state.filterTab === 'kanken') {
+      const grid = document.createElement('div');
+      grid.className = 'kp-pop-grid';
+      for (const km of KANKEN_LEVELS) {
+        const cnt = data.items.filter((x) => x.kk === km.id).length;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `kp-pop-item${isActiveFilter('kanken', km.id) ? ' is-active' : ''}`;
+        b.innerHTML = `<span>${km.label} (${km.id})</span><span class="kp-pop-cnt">${cnt}</span>`;
+        b.addEventListener('click', () => {
+          if (km.id === '1級' || km.id === '準1級') state.includeBeyondJoyo = true;
+          toggleFilter({ type: 'kanken', value: km.id, label: `${km.label} (${km.id})` });
+          closeAllPops();
+        });
+        grid.append(b);
+      }
+      body.append(grid);
+    } else if (state.filterTab === 'radicals') {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'kp-pop-search';
+      input.value = radQuery;
+      input.placeholder = 'Search 214 radicals (tehen, sanzui, 扌, water…)';
+      const list = document.createElement('div');
+      list.className = 'kp-pop-scroll';
+      list.style.marginTop = '6px';
+
+      const fillRads = (qStr) => {
+        const q = String(qStr || '').trim().toLowerCase();
+        const hits = q ? data.radicalList.filter((r) => r.searchBlob.includes(q)) : data.radicalList.slice(0, 70);
+        list.innerHTML = '';
+        for (const r of hits.slice(0, 70)) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = `kp-pop-item${isActiveFilter('radical', r.num) ? ' is-active' : ''}`;
+          b.innerHTML = `
+            <span class="kp-pop-rad-k" lang="ja">${r.displayChar}</span>
+            <span class="kp-pop-item-col">
+              <span>${r.jaName || r.jaBase || r.char}${r.romaName ? ` (${r.romaName})` : ''}</span>
+              <span class="kp-pop-item-sub">${r.en || r.realm.name}</span>
+            </span>
+            <span class="kp-pop-cnt">${state.includeBeyondJoyo ? r.count : r.joyoCount}</span>
+          `;
+          b.addEventListener('click', () => {
+            toggleFilter({ type: 'radical', value: r.num, label: `${r.displayChar} ${r.jaName || r.en}` });
+            closeAllPops();
+          });
+          list.append(b);
+        }
+      };
+      input.addEventListener('input', () => fillRads(input.value));
+      fillRads(radQuery);
+      body.append(input, list);
+      requestAnimationFrame(() => input.focus());
+    } else if (state.filterTab === 'phonetic') {
+      const list = document.createElement('div');
+      list.className = 'kp-pop-scroll';
+      for (const s of data.topPhoneticList.slice(0, 60)) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `kp-pop-item${isActiveFilter('phonetic', s.core) ? ' is-active' : ''}`;
+        b.innerHTML = `
+          <span class="kp-pop-rad-k" lang="ja">${s.core}</span>
+          <span class="kp-pop-item-col">
+            <span>音符 ${s.sound} · ${s.reliability}% sound match</span>
+            <span class="kp-pop-item-sub">${s.members.slice(0, 8).map((m) => m.char).join(' ')}</span>
+          </span>
+          <span class="kp-pop-cnt">${s.members.length}</span>
+        `;
+        b.addEventListener('click', () => {
+          toggleFilter({ type: 'phonetic', value: s.core, label: `Sound 「${s.core}」 (${s.sound})` });
+          closeAllPops();
+        });
+        list.append(b);
+      }
+      body.append(list);
+    } else if (state.filterTab === 'shapes') {
+      const list = document.createElement('div');
+      list.className = 'kp-pop-scroll';
+      for (const sm of SKIP_SHAPES) {
+        const cnt = data.items.filter((x) => x.shapeId === sm.id).length;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `kp-pop-item${isActiveFilter('shape', sm.id) ? ' is-active' : ''}`;
+        b.innerHTML = `
+          <span class="kp-pop-rad-k" lang="ja">${sm.mark}</span>
+          <span class="kp-pop-item-col"><span>${sm.short}</span><span class="kp-pop-item-sub">${sm.sub}</span></span>
+          <span class="kp-pop-cnt">${cnt}</span>
+        `;
+        b.addEventListener('click', () => {
+          toggleFilter({ type: 'shape', value: sm.id, label: sm.label });
+          closeAllPops();
+        });
+        list.append(b);
+      }
+      body.append(list);
+    } else if (state.filterTab === 'jlpt') {
+      const grid = document.createElement('div');
+      grid.className = 'kp-pop-grid';
+      for (const jm of JLPT_LEVELS) {
+        const cnt = data.items.filter((x) => x.jlpt === jm.id).length;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `kp-pop-item${isActiveFilter('jlpt', jm.id) ? ' is-active' : ''}`;
+        b.innerHTML = `<span>${jm.label} · ${jm.sub}</span><span class="kp-pop-cnt">${cnt}</span>`;
+        b.addEventListener('click', () => {
+          toggleFilter({ type: 'jlpt', value: jm.id, label: jm.label });
+          closeAllPops();
+        });
+        grid.append(b);
+      }
+      body.append(grid);
+    } else if (state.filterTab === 'srs') {
+      const list = document.createElement('div');
+      list.className = 'kp-pop-scroll';
+      const rows = [
+        { id: 'known', label: 'All Kanji Known by SRS', desc: 'Everything currently in your Bunki schedule', cnt: data.srsCounts.known },
+        ...SRS_TIERS.map((t) => ({ id: t.id, label: `SRS · ${t.label}`, desc: t.desc, cnt: data.srsCounts[t.id] || 0 })),
+      ];
+      for (const r of rows) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `kp-pop-item${isActiveFilter('srs', r.id) ? ' is-active' : ''}`;
+        b.innerHTML = `
+          <span class="kp-pop-item-col"><span>${r.label}</span><span class="kp-pop-item-sub">${r.desc}</span></span>
+          <span class="kp-pop-cnt">${r.cnt}</span>
+        `;
+        b.addEventListener('click', () => {
+          state.colorBy = 'srs';
+          toggleFilter({ type: 'srs', value: r.id, label: r.label });
+          closeAllPops();
+        });
+        list.append(b);
+      }
+      body.append(list);
+    }
+  }
+
+  // === MULTI-FILTER STACK OPERATIONS ===
+  function syncCompatFilter() {
+    state.filter = state.filters[0] || { type: 'all', value: null, label: '' };
+  }
+
+  function addFilter(spec, { replaceSameType = true } = {}) {
+    if (!spec || spec.type === 'all') {
+      state.filters = [];
+    } else {
+      if ((spec.type === 'kanken' && (spec.value === '1級' || spec.value === '準1級')) || (spec.type === 'grade' && spec.value === 'ext')) {
+        state.includeBeyondJoyo = true;
+      }
+      if (replaceSameType) {
+        state.filters = state.filters.filter((f) => f.type !== spec.type);
+      }
+      state.filters.push(spec);
+    }
+    syncCompatFilter();
+    renderPoster({ animate: true, autoFit: true });
+  }
+
+  function toggleFilter(spec) {
+    const idx = state.filters.findIndex((f) => f.type === spec.type && String(f.value) === String(spec.value));
+    if (idx >= 0) {
+      state.filters.splice(idx, 1);
+      syncCompatFilter();
+      renderPoster({ animate: true, autoFit: true });
+    } else {
+      addFilter(spec);
+    }
+  }
+
+  // Backward-compatible single-filter setter (replaces stack)
+  function setFilter(nextFilter) {
+    if (!nextFilter || nextFilter.type === 'all') state.filters = [];
+    else {
+      if ((nextFilter.type === 'kanken' && (nextFilter.value === '1級' || nextFilter.value === '準1級')) || (nextFilter.type === 'grade' && nextFilter.value === 'ext')) {
+        state.includeBeyondJoyo = true;
+      }
+      state.filters = [nextFilter];
+    }
+    syncCompatFilter();
+    renderPoster({ animate: true, autoFit: true });
+  }
+
+  function renderRibbon(matched, pool) {
+    const ribbon = el('ribbon');
+    const chipsBox = el('chips');
+    const legBox = el('legend');
+    const hasFilters = state.filters.length > 0;
+    const hasLegend = state.colorBy !== 'mono';
+
+    ribbon.classList.toggle('is-hidden', !hasFilters && !hasLegend);
+    chipsBox.innerHTML = '';
+    legBox.innerHTML = '';
+
+    // 1) Multi-filter pills + Isolate/In-Place toggle + Live Slice SRS Progress & Drill launcher!
+    if (hasFilters) {
+      state.filters.forEach((f, idx) => {
+        const chip = document.createElement('span');
+        chip.className = 'kp-chip';
+        chip.innerHTML = `<span>${f.label}</span><button type="button" aria-label="Remove ${f.label}">×</button>`;
+        chip.querySelector('button').addEventListener('click', () => {
+          state.filters.splice(idx, 1);
+          syncCompatFilter();
+          renderPoster({ animate: true, autoFit: true });
+        });
+        chipsBox.append(chip);
+      });
+
+      // Isolate vs In-Place segmented control right next to active filters
+      const fseg = document.createElement('div');
+      fseg.className = 'kp-seg';
+      fseg.innerHTML = `
+        <button type="button" class="kp-seg-btn${state.filterMode === 'isolate' ? ' is-active' : ''}" data-fmode="isolate" style="height:24px;padding:0 7px;font-size:10.5px">Isolate</button>
+        <button type="button" class="kp-seg-btn${state.filterMode === 'highlight' ? ' is-active' : ''}" data-fmode="highlight" style="height:24px;padding:0 7px;font-size:10.5px">In Place</button>
+      `;
+      chipsBox.append(fseg);
+
+      // Slice SRS mastery bar + Rapid Drill button!
+      if (matched.length > 0) {
+        const knownInSlice = matched.filter((x) => x.srsTier !== 'unseen').length;
+        const pct = Math.round((knownInSlice / matched.length) * 100);
+        const sbar = document.createElement('span');
+        sbar.className = 'kp-slice-bar';
+        sbar.innerHTML = `
+          <span>${knownInSlice}/${matched.length} in SRS (${pct}%)</span>
+          <span class="kp-slice-meter"><span class="kp-slice-fill" style="width:${pct}%"></span></span>
+        `;
+        const drillBtn = document.createElement('button');
+        drillBtn.type = 'button';
+        drillBtn.className = 'kp-drill-btn';
+        drillBtn.textContent = 'Drill Slice ▶';
+        drillBtn.title = 'Rapid reading flash drill across these matching kanji';
+        drillBtn.addEventListener('click', () => startSliceDrill(matched));
+        sbar.append(drillBtn);
+        chipsBox.append(sbar);
+      }
+
+      if (state.filters.length > 1) {
+        const clr = document.createElement('button');
+        clr.type = 'button';
+        clr.className = 'kp-chip-clr';
+        clr.textContent = 'Clear all';
+        clr.addEventListener('click', () => setFilter({ type: 'all' }));
+        chipsBox.append(clr);
+      }
+    }
+
+    // 2) Clickable Color Legend Swatches
+    if (hasLegend) {
+      const dark = activePaper().dark;
+      const key = dark ? 'darkColor' : 'color';
+      let entries = [];
+      if (state.colorBy === 'srs') {
+        entries = [
+          { type: 'srs', value: 'known', label: `All Known (${data.srsCounts.known || 0})`, color: dark ? '#f0c86e' : '#1f4b82' },
+          ...SRS_TIERS.map((t) => ({ type: 'srs', value: t.id, label: `${t.label} (${data.srsCounts[t.id] || 0})`, color: t[key] })),
+        ];
+      } else if (state.colorBy === 'grade') {
+        entries = SCHOOL_GRADES.filter((g) => state.includeBeyondJoyo || g.id !== 'ext').map((g) => ({ type: 'grade', value: g.id, label: `${g.short} ${g.ja}`, color: g[key] }));
+      } else if (state.colorBy === 'kanken') {
+        entries = KANKEN_LEVELS.filter((k) => state.includeBeyondJoyo || (k.id !== '1級' && k.id !== '準1級')).map((k) => ({ type: 'kanken', value: k.id, label: k.id, color: k[key] }));
+      } else if (state.colorBy === 'freq') {
+        entries = FREQ_BANDS.map((f) => ({ type: 'freq', value: f.id, label: f.short, color: f[key] }));
+      } else if (state.colorBy === 'jlpt') {
+        entries = JLPT_LEVELS.map((j) => ({ type: 'jlpt', value: j.id, label: j.id, color: j[key] }));
+      } else if (state.colorBy === 'realm') {
+        entries = RADICAL_REALMS.map((r) => ({ type: 'realm', value: r.id, label: `${r.mark} ${r.name.split(' ')[0]}`, color: r[key] }));
+      } else if (state.colorBy === 'shape') {
+        entries = SKIP_SHAPES.map((s) => ({ type: 'shape', value: s.id, label: `${s.mark} ${s.short}`, color: s[key] }));
+      } else if (state.colorBy === 'strokes') {
+        entries = STROKE_BANDS.map((s) => ({ type: 'strokes', value: s.id, label: s.short, color: s[key] }));
+      }
+
+      for (const e of entries) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        const isAct = state.filters.some((f) => f.type === e.type && String(f.value) === String(e.value));
+        b.className = `kp-leg-btn${isAct ? ' is-active' : ''}`;
+        b.innerHTML = `<span class="kp-swatch" style="background:${e.color}"></span><span>${e.label}</span>`;
+        b.addEventListener('click', () => toggleFilter({ type: e.type, value: e.value, label: e.label }));
+        legBox.append(b);
+      }
+    }
+  }
+
+  // === MAIN RENDER ORCHESTRATOR ===
+  function renderPoster({ animate = false, autoFit = false } = {}) {
+    const paper = syncPaperDom();
     data.srsCounts = data.syncSrs();
-    const dark = isDarkTone();
-    const colored = state.colorBy !== 'mono';
-    root.dataset.colored = colored ? '1' : '0';
 
     const pool = activePool();
-    const hasFilter = state.filter.type !== 'all';
-    const matched = hasFilter ? pool.filter((x) => data.matchesFilter(x, state.filter)) : pool;
+    const hasFilter = state.filters.length > 0;
+    const matched = hasFilter ? pool.filter((x) => data.matchesFilters(x, state.filters)) : pool;
     const renderList = (hasFilter && state.filterMode === 'isolate') ? matched : pool;
     const matchSet = hasFilter ? new Set(matched.map((x) => x.char)) : null;
 
-    // Update header counts & buttons
+    // Header labels & states
     el('count').textContent = hasFilter
-      ? `${matched.length.toLocaleString()} of ${pool.length.toLocaleString()} kanji`
+      ? `${matched.length.toLocaleString()} / ${pool.length.toLocaleString()}`
       : `${pool.length.toLocaleString()} kanji`;
+
+    const ordMeta = ORDER_MODES.find((o) => o.id === state.orderBy) || ORDER_MODES[0];
+    const colMeta = COLOR_MODES.find((c) => c.id === state.colorBy) || COLOR_MODES[0];
+    el('lbl-order').textContent = ordMeta.label;
+    el('lbl-color').textContent = colMeta.label.replace(' Ink', '');
+
     const srsBtn = el('btn-srs');
     srsBtn.textContent = `My SRS (${data.srsCounts.known})`;
-    srsBtn.classList.toggle('is-srs-on', state.colorBy === 'srs' || state.filter.type === 'srs');
+    srsBtn.classList.toggle('is-srs-on', state.colorBy === 'srs' || state.filters.some((f) => f.type === 'srs'));
+
     const extBtn = el('btn-ext');
-    extBtn.textContent = state.includeBeyondJoyo ? `All ${data.totalCount.toLocaleString()} (incl. 1級)` : `Jōyō ${data.joyoCount.toLocaleString()}`;
+    extBtn.textContent = state.includeBeyondJoyo ? `All ${data.totalCount.toLocaleString()}` : `Jōyō ${data.joyoCount.toLocaleString()}`;
     extBtn.classList.toggle('is-active', state.includeBeyondJoyo);
 
-    const pill = el('active-pill');
-    pill.classList.toggle('is-hidden', !hasFilter);
-    if (hasFilter) el('active-pill-lbl').textContent = `${state.filter.label} (${matched.length})`;
+    const filterBtn = el('btn-filter');
+    filterBtn.classList.toggle('is-active', hasFilter);
+    filterBtn.innerHTML = hasFilter ? `<span>Filter (${state.filters.length})</span><span>▾</span>` : `<span>Filter</span><span>▾</span>`;
 
-    el('sel-order').value = state.orderBy;
-    el('sel-color').value = state.colorBy;
-    renderLegend();
+    renderRibbon(matched, pool);
 
-    const sheet = el('sheet');
-    const isWall = state.sheetMode === 'wall';
-    sheet.classList.toggle('is-wall', isWall);
-    sheet.innerHTML = '';
-
+    // Empty state check
+    const emptyEl = el('empty');
     if (!renderList.length) {
-      sheet.innerHTML = `<div class="kp-empty">No kanji match this filter yet.${state.filter.type === 'srs' ? ' Open any kanji and tap “Add / Quiz SRS” or save words in Bunki to see them here.' : ''}</div>`;
-      return;
+      emptyEl.classList.remove('is-hidden');
+      el('empty-sub').textContent = state.filters.some((f) => f.type === 'srs')
+        ? 'Open any kanji and tap “Add / Quiz SRS” or save words in Bunki to see them illuminate here.'
+        : 'Try removing one of your stacked filters to widen the broadsheet.';
+    } else {
+      emptyEl.classList.add('is-hidden');
     }
 
     const groups = data.groupItems(renderList, state.orderBy);
-    const makeCell = (it) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'kp-cell';
-      btn.dataset.ch = it.char;
-      btn.setAttribute('lang', 'ja');
-      btn.textContent = it.char;
-      const col = data.colorFor(it, state.colorBy, dark);
-      if (col) btn.style.setProperty('--cell-col', col);
-      if (state.colorBy === 'srs' && it.srsTier === 'unseen') btn.classList.add('is-unseen-srs');
-      if (it.srsTier !== 'unseen') {
-        btn.classList.add('has-srs');
-        btn.style.setProperty('--srs-dot', it.srsTierMeta[dark ? 'darkColor' : 'color']);
-      }
-      if (matchSet && !matchSet.has(it.char)) btn.classList.add('is-dim');
-      if (state.selectedChar === it.char) btn.classList.add('is-selected');
-      return btn;
-    };
+    const titleJa = hasFilter
+      ? `漢字一覧表 · ${state.filters.map((f) => f.label).join(' × ')}`
+      : (state.includeBeyondJoyo ? '全漢字一覧表（常用＋漢検準1・1級）' : '常用漢字一覧表');
+    const subtitle = `${renderList.length.toLocaleString()} KANJI · ORDER: ${ordMeta.label.toUpperCase()} · ${colMeta.label.toUpperCase()}`;
 
-    if (isWall) {
-      const grid = document.createElement('div');
-      grid.className = 'kp-grid';
-      const frag = document.createDocumentFragment();
-      for (const g of groups) {
-        for (const it of g.items) frag.append(makeCell(it));
-      }
-      grid.append(frag);
-      sheet.append(grid);
-    } else {
-      const frag = document.createDocumentFragment();
-      for (const g of groups) {
-        const sec = document.createElement('div');
-        sec.className = 'kp-group';
-        const head = document.createElement('div');
-        head.className = 'kp-group-head';
-        const tBtn = document.createElement('button');
-        tBtn.type = 'button';
-        tBtn.className = 'kp-group-title';
-        tBtn.innerHTML = `<span>${g.title}</span>${g.sub ? `<span class="kp-group-sub">${g.sub}</span>` : ''}`;
-        if (g.filterSpec) {
-          tBtn.title = `Filter poster to ${g.title}`;
-          tBtn.addEventListener('click', () => setFilter(g.filterSpec));
-        }
-        const cnt = document.createElement('span');
-        cnt.className = 'kp-group-cnt';
-        cnt.textContent = `${g.items.length}`;
-        head.append(tBtn, cnt);
-
-        const grid = document.createElement('div');
-        grid.className = 'kp-grid';
-        for (const it of g.items) grid.append(makeCell(it));
-        sec.append(head, grid);
-        frag.append(sec);
-      }
-      sheet.append(frag);
-    }
+    canvasEngine.setLayout({
+      data,
+      groups,
+      matchSet,
+      colorMode: state.colorBy,
+      mode: state.sheetMode,
+      paperStock: paper,
+      titleJa,
+      subtitle,
+      animate,
+      autoFit,
+    });
   }
 
-  function setFilter(nextFilter) {
-    state.filter = nextFilter || { type: 'all', value: null, label: '' };
-    // Auto-scale nicely when isolating a focused subset like Grade 1 (80) or Kanken 1 (133)
-    if (state.filter.type !== 'all' && state.filterMode === 'isolate') {
-      const cnt = activePool().filter((x) => data.matchesFilter(x, state.filter)).length;
-      if (cnt > 0 && cnt <= 220) { state.zoom = 1.45; applyZoom(); }
-      else if (cnt > 220 && cnt <= 500) { state.zoom = 1.18; applyZoom(); }
-    } else if (state.filter.type === 'all') {
-      state.zoom = 1.0;
-      applyZoom();
-    }
-    renderPoster();
-  }
-
-  function showDetail(ch) {
+  // === MUSEUM SPECIMEN INSPECTOR (Right Slide-Over Drawer) ===
+  function showDetail(ch, { focusCamera = false } = {}) {
     const it = data.byChar.get(ch);
     if (!it) return;
     state.selectedChar = ch;
-    root.querySelectorAll('.kp-cell.is-selected').forEach((n) => n.classList.remove('is-selected'));
-    root.querySelector(`.kp-cell[data-ch="${ch}"]`)?.classList.add('is-selected');
+    canvasEngine.setSelected(ch);
+    if (focusCamera) canvasEngine.zoomToKanji(ch, 2.5);
 
     const det = el('detail');
+    const wasHidden = det.classList.contains('is-hidden');
     det.classList.remove('is-hidden');
     el('spark-box').classList.add('is-hidden');
 
-    el('d-glyph').textContent = it.char;
+    if (wasHidden) {
+      // Resize canvas cleanly when side drawer opens!
+      requestAnimationFrame(() => canvasEngine.resize());
+    }
+
+    // Load interactive KanjiVG stroke order SVG!
+    void strokeBox.setKanji(it.char, false);
+
     el('d-mean').textContent = it.meaning;
     const rds = [];
     if (it.on.length) rds.push(it.on.slice(0, 3).join('・'));
@@ -515,34 +836,72 @@ export async function mountKanjiPoster(host) {
       <span class="kp-tag">${it.gradeMeta.label} (${it.gradeMeta.ja})</span>
       ${it.kk ? `<span class="kp-tag">Kanken ${it.kk}</span>` : ''}
       <span class="kp-tag">${it.jlpt}</span>
-      <span class="kp-tag">${it.strokes} strokes</span>
+      <span class="kp-tag">${it.strokes}画</span>
+      ${it.freqRank <= 2500 ? `<span class="kp-tag">Freq #${it.freqRank}</span>` : ''}
+      <span class="kp-tag">${it.shapeMeta.mark} ${it.shapeMeta.short}</span>
     `;
 
-    // Clickable Radical & Components -> immediately filter whole poster to that radical or part!
+    // Keisei Structural Anatomy: Radical (Semantic) + Phonetic Sound Core (Keisei) + Parts
     const anat = el('d-anat');
     anat.innerHTML = '';
     const r = it.radObj;
     const radBtn = document.createElement('button');
     radBtn.type = 'button';
     radBtn.className = 'kp-chip-btn';
-    radBtn.title = `Show all kanji with radical ${r.displayChar}`;
-    radBtn.innerHTML = `<span class="kp-chip-k" lang="ja">${r.displayChar}</span><span>${r.jaName || r.jaBase || r.char}${r.en ? ` · ${r.en}` : ''}</span>`;
-    radBtn.addEventListener('click', () => setFilter({ type: 'radical', value: r.num, label: `${r.displayChar} ${r.jaName || r.en}` }));
+    radBtn.title = `Filter wall to radical ${r.displayChar}`;
+    radBtn.innerHTML = `<span class="kp-chip-k" lang="ja">${r.displayChar}</span><span>部首 ${r.jaName || r.jaBase || r.char}${r.en ? ` · ${r.en}` : ''}</span>`;
+    radBtn.addEventListener('click', () => addFilter({ type: 'radical', value: r.num, label: `${r.displayChar} ${r.jaName || r.en}` }));
     anat.append(radBtn);
 
+    const coreKey = it.phoneticCore || (data.phoneticSeriesMap.has(it.char) ? it.char : null);
+    if (coreKey) {
+      const s = data.phoneticSeriesMap.get(coreKey);
+      if (s) {
+        const sBtn = document.createElement('button');
+        sBtn.type = 'button';
+        sBtn.className = 'kp-chip-btn is-sound';
+        sBtn.title = `Filter wall to Keisei phonetic family 「${s.core}」`;
+        sBtn.innerHTML = `<span class="kp-chip-k" lang="ja">${s.core}</span><span>音符 ${s.sound} · ${s.reliability}% sound</span>`;
+        sBtn.addEventListener('click', () => addFilter({ type: 'phonetic', value: s.core, label: `Sound 「${s.core}」 (${s.sound})` }));
+        anat.append(sBtn);
+      }
+    }
+
     for (const p of it.parts.slice(0, 4)) {
-      if (p === r.char || p === r.variant) continue;
+      if (p === r.char || p === r.variant || p === coreKey) continue;
       const pBtn = document.createElement('button');
       pBtn.type = 'button';
       pBtn.className = 'kp-chip-btn';
-      pBtn.title = `Show all kanji containing component ${p}`;
+      pBtn.title = `Filter wall to kanji containing 「${p}」`;
       pBtn.innerHTML = `<span class="kp-chip-k" lang="ja">${p}</span><span>part</span>`;
-      pBtn.addEventListener('click', () => setFilter({ type: 'part', value: p, label: `Part 「${p}」` }));
+      pBtn.addEventListener('click', () => addFilter({ type: 'part', value: p, label: `Part 「${p}」` }));
       anat.append(pBtn);
     }
 
+    // Phonetic Sound Cousins Strip (click any cousin to fly directly to it on the wall!)
+    const secCousins = el('sec-cousins');
+    const cBox = el('d-cousins');
+    cBox.innerHTML = '';
+    const series = coreKey ? data.phoneticSeriesMap.get(coreKey) : null;
+    if (series && series.members.length >= 2) {
+      el('cousins-title').textContent = `Sound family 「${series.core}」 · ${series.sound} (${series.members.length} kanji)`;
+      for (const m of series.members.slice(0, 14)) {
+        const cb = document.createElement('button');
+        cb.type = 'button';
+        cb.className = `kp-cousin-btn${m.char === it.char ? ' is-cur' : ''}`;
+        cb.lang = 'ja';
+        cb.textContent = m.char;
+        cb.title = `${m.char} (${m.reading}) — ${m.meaning}`;
+        cb.addEventListener('click', () => showDetail(m.char, { focusCamera: true }));
+        cBox.append(cb);
+      }
+      secCousins.classList.remove('is-hidden');
+    } else {
+      secCousins.classList.add('is-hidden');
+    }
+
     // Live FSRS-6 Confidence Meter
-    const dark = isDarkTone();
+    const dark = activePaper().dark;
     const sCol = it.srsTierMeta[dark ? 'darkColor' : 'color'];
     el('d-srs-lbl').textContent = `SRS · ${it.srsTierMeta.label}`;
     el('d-srs-pct').textContent = it.srsTier === 'unseen' ? 'Unseen' : `${it.srsScore}%`;
@@ -555,6 +914,23 @@ export async function mountKanjiPoster(host) {
       ? `Step inside · Living Scene (${it.flagshipWord}) →`
       : `Step inside · 3D Craft World →`;
     el('btn-spark').textContent = it.srsTier === 'unseen' ? '✦ Add & Quiz SRS' : '✦ Quick SRS Quiz';
+
+    // Four-Character Idioms (from share_alike/idioms.json!)
+    const idSec = el('sec-idioms');
+    const idBox = el('d-idioms');
+    idBox.innerHTML = '';
+    if (it.idioms && it.idioms.length) {
+      for (const idm of it.idioms) {
+        const ib = document.createElement('div');
+        ib.className = 'kp-word-btn';
+        ib.style.cursor = 'default';
+        ib.innerHTML = `<span><span class="kp-w-ja" lang="ja">${idm.word}</span><span class="kp-w-rd" lang="ja">${idm.reading}</span></span><span class="kp-w-en">${idm.meaning}</span>`;
+        idBox.append(ib);
+      }
+      idSec.classList.remove('is-hidden');
+    } else {
+      idSec.classList.add('is-hidden');
+    }
 
     // Everyday words
     const wList = host.getWordsForKanji?.(it.char, 5) || [];
@@ -574,6 +950,7 @@ export async function mountKanjiPoster(host) {
     }
   }
 
+  // === QUICK INLINE SRS SPARK QUIZ (Writes ONLY through host.lightStarInFsrs -> Bunki keepWord) ===
   function openQuickSpark(it) {
     const box = el('spark-box');
     box.classList.remove('is-hidden');
@@ -601,7 +978,7 @@ export async function mountKanjiPoster(host) {
           audio.playKoto(4, 0.08);
           el('spark-fb').textContent = `Adding ${it.char} to your Bunki FSRS-6 schedule…`;
           const ok = await host.lightStarInFsrs?.(it.char, correct);
-          renderPoster();
+          renderPoster({ animate: false });
           showDetail(it.char);
           el('spark-box').classList.remove('is-hidden');
           el('spark-fb').textContent = ok
@@ -617,60 +994,113 @@ export async function mountKanjiPoster(host) {
     }
   }
 
-  // Hover status bar over poster cells
-  const sheet = el('sheet');
-  sheet.addEventListener('pointerover', (e) => {
-    const cell = e.target.closest('.kp-cell');
-    if (!cell) return;
-    const it = data.byChar.get(cell.dataset.ch);
-    if (!it) return;
-    el('hb-k').textContent = it.char;
-    el('hb-m').textContent = it.meaning;
-    el('hb-r').textContent = it.reading || '—';
-    el('hb-meta').textContent = `${it.gradeMeta.label} · ${it.kk || it.jlpt} · ${it.radObj.displayChar} ${it.radObj.jaName || it.radObj.en} · ${it.srsTierMeta.label}`;
-    el('hoverbar').classList.add('is-on');
-  });
-  sheet.addEventListener('pointerleave', () => el('hoverbar').classList.remove('is-on'));
-  sheet.addEventListener('click', (e) => {
-    const cell = e.target.closest('.kp-cell');
-    if (!cell) return;
-    showDetail(cell.dataset.ch);
-  });
+  // === RAPID SLICE FLASH DRILL (Quiz right across any filtered subset on the Wall!) ===
+  function startSliceDrill(matchedList) {
+    // Prioritize unseen & due kanji first so every rep illuminates new tiles live!
+    const sorted = [...matchedList]
+      .filter((x) => x.reading)
+      .sort((a, b) => (a.srsTier === 'unseen' ? -1 : b.srsTier === 'unseen' ? 1 : a.srsScore - b.srsScore))
+      .slice(0, 12);
+    if (!sorted.length) return;
+    state.drill = { queue: sorted, idx: 0, correct: 0 };
+    if (state.colorBy === 'mono') state.colorBy = 'srs';
+    el('drill-card').classList.remove('is-hidden');
+    renderDrillCard();
+  }
 
-  // Trackpad pinch zoom smoothly on poster stage!
-  el('stage').addEventListener('wheel', (e) => {
-    if (!e.ctrlKey) return;
-    e.preventDefault();
-    const factor = Math.exp(-e.deltaY * 0.01);
-    state.zoom = Math.max(0.62, Math.min(2.1, state.zoom * factor));
-    applyZoom();
-  }, { passive: false });
+  function renderDrillCard() {
+    const dr = state.drill;
+    const card = el('drill-card');
+    if (!dr || dr.idx >= dr.queue.length) {
+      card.classList.add('is-hidden');
+      state.drill = null;
+      return;
+    }
+    const it = dr.queue[dr.idx];
+    canvasEngine.setSelected(it.char);
+    canvasEngine.zoomToKanji(it.char, 2.2);
 
-  // Typeable Smart Filter & Autocomplete
+    el('drill-title').textContent = `Slice Flash Drill · ${dr.idx + 1} of ${dr.queue.length}  (${dr.correct} lit)`;
+    el('drill-k').textContent = it.char;
+    el('drill-q').textContent = `Meaning: "${it.meaning}"`;
+    el('drill-sub').textContent = `${it.gradeMeta.label} · ${it.radObj.displayChar} ${it.radObj.jaName || it.radObj.en} — choose reading`;
+    el('drill-fb').textContent = '';
+
+    const correct = it.reading || it.on[0] || it.kun[0] || 'かん';
+    const distractors = host.findReadingDistractors?.(correct, 3, true) || ['しん', 'せい', 'こう'];
+    const opts = [...new Set([correct, ...distractors])].slice(0, 4).sort(
+      (a, b) => ((a.charCodeAt(0) + it.char.charCodeAt(0) + dr.idx) % 13) - ((b.charCodeAt(0) + it.char.charCodeAt(0) + dr.idx) % 13),
+    );
+
+    const optBox = el('drill-opts');
+    optBox.innerHTML = '';
+    let solved = false;
+    for (const rd of opts) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'kp-spark-btn';
+      b.textContent = rd;
+      b.addEventListener('click', async () => {
+        if (solved) return;
+        if (rd === correct) {
+          solved = true;
+          b.classList.add('is-right');
+          dr.correct += 1;
+          audio.playKoto(4 + (dr.correct % 4), 0.08);
+          el('drill-fb').textContent = `✦ ${it.char} (${correct}) lit in Bunki SRS!`;
+          await host.lightStarInFsrs?.(it.char, correct);
+          renderPoster({ animate: false });
+          setTimeout(() => {
+            if (!state.drill) return;
+            state.drill.idx += 1;
+            if (state.drill.idx >= state.drill.queue.length) {
+              el('drill-fb').textContent = `✦ Drill complete — ${dr.correct}/${dr.queue.length} kanji tracked in Bunki SRS!`;
+              setTimeout(() => {
+                el('drill-card').classList.add('is-hidden');
+                state.drill = null;
+                canvasEngine.fitToScreen(true);
+              }, 1400);
+            } else {
+              renderDrillCard();
+            }
+          }, 680);
+        } else {
+          b.classList.add('is-wrong');
+          audio.playWoodblock(260, 0.05);
+          el('drill-fb').textContent = `Not "${rd}" — try again.`;
+        }
+      });
+      optBox.append(b);
+    }
+  }
+
+  // === TYPEABLE SMART COMMAND BAR & AUTOCOMPLETE ===
   const searchInput = el('search');
   const acBox = el('ac');
   let acHits = [];
+  let acIndex = 0;
 
   function runAc() {
     const q = searchInput.value.trim();
-    el('clear-search')?.classList?.toggle('is-hidden', !q);
     root.querySelector('[data-act="clear-search"]').classList.toggle('is-hidden', !q);
+    el('kbd-hint').classList.toggle('is-hidden', Boolean(q));
     if (!q) {
       acBox.classList.add('is-hidden');
       acHits = [];
       return;
     }
     acHits = data.suggestQueries(q);
+    acIndex = 0;
     acBox.innerHTML = '';
     if (!acHits.length) {
-      acBox.innerHTML = `<div style="padding:8px 10px;font-size:12px;color:var(--kp-ink-soft)">Press Enter to filter poster for "${q}"</div>`;
+      acBox.innerHTML = `<div style="padding:8px 10px;font-size:12px;color:var(--kp-ink-soft)">Press Enter to filter wall for "${q}"</div>`;
       acBox.classList.remove('is-hidden');
       return;
     }
-    acHits.forEach((h) => {
+    acHits.forEach((h, i) => {
       const row = document.createElement('button');
       row.type = 'button';
-      row.className = 'kp-ac-row';
+      row.className = `kp-ac-row${i === 0 ? ' is-hi' : ''}`;
       row.innerHTML = `
         <span class="kp-ac-badge">${h.badge}</span>
         <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${h.title}</span>
@@ -684,30 +1114,48 @@ export async function mountKanjiPoster(host) {
 
   function applyAcHit(h) {
     acBox.classList.add('is-hidden');
-    if (h.kind === 'filter') {
-      if ((h.type === 'kanken' && (h.value === '1級' || h.value === '準1級')) || (h.type === 'grade' && h.value === 'ext')) {
-        state.includeBeyondJoyo = true;
+    if (h.kind === 'compound' && Array.isArray(h.filters)) {
+      for (const f of h.filters) {
+        if (f.type === 'srs') state.colorBy = 'srs';
+        if ((f.type === 'kanken' && (f.value === '1級' || f.value === '準1級')) || (f.type === 'grade' && f.value === 'ext')) {
+          state.includeBeyondJoyo = true;
+        }
       }
+      state.filters = h.filters;
+      syncCompatFilter();
+      renderPoster({ animate: true, autoFit: true });
+      searchInput.value = '';
+      root.querySelector('[data-act="clear-search"]').classList.add('is-hidden');
+      el('kbd-hint').classList.remove('is-hidden');
+    } else if (h.kind === 'filter') {
       if (h.type === 'srs') state.colorBy = 'srs';
-      setFilter({ type: h.type, value: h.value, label: h.title });
+      addFilter({ type: h.type, value: h.value, label: h.title });
+      searchInput.value = '';
+      root.querySelector('[data-act="clear-search"]').classList.add('is-hidden');
+      el('kbd-hint').classList.remove('is-hidden');
     } else if (h.kind === 'kanji' && h.item) {
       if (!h.item.isJoyo) state.includeBeyondJoyo = true;
-      setFilter({ type: 'all', value: null, label: '' });
-      showDetail(h.item.char);
-      requestAnimationFrame(() => {
-        root.querySelector(`.kp-cell[data-ch="${h.item.char}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      });
+      setFilter({ type: 'all' });
+      showDetail(h.item.char, { focusCamera: true });
     }
   }
 
   searchInput.addEventListener('input', runAc);
   searchInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'ArrowDown' && acHits.length) {
       e.preventDefault();
-      if (acHits.length) applyAcHit(acHits[0]);
+      acIndex = (acIndex + 1) % acHits.length;
+      acBox.querySelectorAll('.kp-ac-row').forEach((r, i) => r.classList.toggle('is-hi', i === acIndex));
+    } else if (e.key === 'ArrowUp' && acHits.length) {
+      e.preventDefault();
+      acIndex = (acIndex - 1 + acHits.length) % acHits.length;
+      acBox.querySelectorAll('.kp-ac-row').forEach((r, i) => r.classList.toggle('is-hi', i === acIndex));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (acHits.length) applyAcHit(acHits[acIndex] || acHits[0]);
       else if (searchInput.value.trim()) {
         acBox.classList.add('is-hidden');
-        setFilter({ type: 'text', value: searchInput.value.trim(), label: `"${searchInput.value.trim()}"` });
+        addFilter({ type: 'text', value: searchInput.value.trim(), label: `"${searchInput.value.trim()}"` });
       }
     } else if (e.key === 'Escape') {
       acBox.classList.add('is-hidden');
@@ -715,19 +1163,7 @@ export async function mountKanjiPoster(host) {
     }
   });
 
-  // Main UI delegation
-  el('sel-order').addEventListener('change', (e) => {
-    state.orderBy = e.target.value;
-    if (state.sheetMode === 'wall' && (state.orderBy === 'radical' || state.orderBy === 'kanken' || state.orderBy === 'grade')) {
-      // Keep user's explicit poster choice, just remix immediately!
-    }
-    renderPoster();
-  });
-  el('sel-color').addEventListener('change', (e) => {
-    state.colorBy = e.target.value;
-    renderPoster();
-  });
-
+  // === MAIN UI DELEGATION ===
   root.addEventListener('click', (e) => {
     const popBtn = e.target.closest('[data-pop]');
     if (popBtn) {
@@ -736,9 +1172,9 @@ export async function mountKanjiPoster(host) {
       const wasHidden = pop.classList.contains('is-hidden');
       closeAllPops();
       if (wasHidden) {
-        if (which === 'grades') buildGradeMenu();
-        else if (which === 'kanken') buildKankenMenu();
-        else if (which === 'radicals') buildRadicalsMenu();
+        if (which === 'order') buildOrderMenu();
+        else if (which === 'color') buildColorMenu();
+        else if (which === 'filter') buildFilterMenu();
         pop.classList.remove('is-hidden');
       }
       return;
@@ -748,24 +1184,23 @@ export async function mountKanjiPoster(host) {
     if (sheetBtn) {
       state.sheetMode = sheetBtn.dataset.sheet;
       root.querySelectorAll('[data-sheet]').forEach((b) => b.classList.toggle('is-active', b === sheetBtn));
-      renderPoster();
+      renderPoster({ animate: true, autoFit: true });
       return;
     }
 
     const fmBtn = e.target.closest('[data-fmode]');
     if (fmBtn) {
       state.filterMode = fmBtn.dataset.fmode;
-      root.querySelectorAll('[data-fmode]').forEach((b) => b.classList.toggle('is-active', b === fmBtn));
-      renderPoster();
+      renderPoster({ animate: true, autoFit: true });
       return;
     }
 
     const zBtn = e.target.closest('[data-zoom]');
     if (zBtn) {
       const act = zBtn.dataset.zoom;
-      if (act === 'fit') fitWholePoster();
-      else if (act === 'in') { state.zoom = Math.min(2.1, state.zoom * 1.18); applyZoom(); }
-      else if (act === 'out') { state.zoom = Math.max(0.62, state.zoom / 1.18); applyZoom(); }
+      if (act === 'fit') canvasEngine.fitToScreen(true);
+      else if (act === 'in') canvasEngine.zoomBy(1.32);
+      else if (act === 'out') canvasEngine.zoomBy(1 / 1.32);
       return;
     }
 
@@ -778,31 +1213,55 @@ export async function mountKanjiPoster(host) {
       searchInput.value = '';
       acBox.classList.add('is-hidden');
       root.querySelector('[data-act="clear-search"]').classList.add('is-hidden');
-      if (state.filter.type === 'text') setFilter({ type: 'all', value: null, label: '' });
-    } else if (act === 'clear-filter') {
+      el('kbd-hint').classList.remove('is-hidden');
+    } else if (act === 'clear-filters') {
       searchInput.value = '';
-      root.querySelector('[data-act="clear-search"]').classList.add('is-hidden');
-      setFilter({ type: 'all', value: null, label: '' });
+      setFilter({ type: 'all' });
     } else if (act === 'toggle-srs') {
       if (state.colorBy === 'srs') {
         state.colorBy = 'mono';
-        if (state.filter.type === 'srs') state.filter = { type: 'all', value: null, label: '' };
+        state.filters = state.filters.filter((f) => f.type !== 'srs');
+        syncCompatFilter();
       } else {
         state.colorBy = 'srs';
       }
-      renderPoster();
+      renderPoster({ animate: false });
     } else if (act === 'toggle-ext') {
       state.includeBeyondJoyo = !state.includeBeyondJoyo;
-      renderPoster();
+      renderPoster({ animate: true, autoFit: true });
+    } else if (act === 'cycle-xray') {
+      const modes = ['smart', 'sound', 'radical', 'off'];
+      const next = modes[(modes.indexOf(state.xrayMode) + 1) % modes.length];
+      state.xrayMode = next;
+      canvasEngine.setXRayMode(next);
+      const labels = { smart: 'X-Ray', sound: 'X-Ray: Sound', radical: 'X-Ray: Rad', off: 'X-Ray: Off' };
+      const xb = el('btn-xray');
+      xb.textContent = labels[next];
+      xb.classList.toggle('is-on', next !== 'off');
+    } else if (act === 'replay-strokes') {
+      strokeBox.replay();
+    } else if (act === 'toggle-stroke-nums') {
+      state.strokeNumbers = !state.strokeNumbers;
+      el('btn-snums').classList.toggle('is-active', state.strokeNumbers);
+      strokeBox.setShowNumbers(state.strokeNumbers);
+    } else if (act === 'close-drill') {
+      state.drill = null;
+      el('drill-card').classList.add('is-hidden');
+      if (el('detail').classList.contains('is-hidden')) {
+        state.selectedChar = null;
+        canvasEngine.setSelected(null);
+      }
+      canvasEngine.fitToScreen(true);
     } else if (act === 'close-detail') {
       state.selectedChar = null;
+      canvasEngine.setSelected(null);
       el('detail').classList.add('is-hidden');
-      root.querySelectorAll('.kp-cell.is-selected').forEach((n) => n.classList.remove('is-selected'));
+      requestAnimationFrame(() => canvasEngine.resize());
     } else if (act === 'open-living' && state.selectedChar) {
       const it = data.byChar.get(state.selectedChar);
       const targetText = it?.isFlagship && it.flagshipWord ? it.flagshipWord : state.selectedChar;
       host.openLivingWorld?.(targetText, () => {
-        renderPoster();
+        renderPoster({ animate: false });
         if (state.selectedChar) showDetail(state.selectedChar);
       });
     } else if (act === 'open-in-sky' && state.selectedChar) {
@@ -820,40 +1279,92 @@ export async function mountKanjiPoster(host) {
   });
 
   document.addEventListener('click', (e) => {
-    if (!e.target.closest('.kp-menu-wrap')) closeAllPops();
-    if (!e.target.closest('.kp-search-wrap')) acBox.classList.add('is-hidden');
+    const path = e.composedPath ? e.composedPath() : [];
+    const inMenu = path.some((n) => n?.classList?.contains?.('kp-menu-wrap')) || Boolean(e.target?.closest?.('.kp-menu-wrap'));
+    const inSearch = path.some((n) => n?.classList?.contains?.('kp-search-wrap')) || Boolean(e.target?.closest?.('.kp-search-wrap'));
+    if (!inMenu) closeAllPops();
+    if (!inSearch) acBox.classList.add('is-hidden');
   });
+
+  // Keyboard Studio Shortcuts (/, Esc, F, +/-, Arrow Spatial Walking!)
   window.addEventListener('keydown', (e) => {
-    if (state.open && e.key === 'Escape') {
+    if (!state.open) return;
+    const inInput = document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA';
+    if (e.key === 'Escape') {
       if (!acBox.classList.contains('is-hidden')) { acBox.classList.add('is-hidden'); return; }
+      if (!el('drill-card').classList.contains('is-hidden')) { state.drill = null; el('drill-card').classList.add('is-hidden'); return; }
+      if (state.selectedChar) {
+        state.selectedChar = null;
+        canvasEngine.setSelected(null);
+        el('detail').classList.add('is-hidden');
+        requestAnimationFrame(() => canvasEngine.resize());
+        return;
+      }
       close();
+      return;
     }
+    if (inInput) return;
+
+    if (e.key === '/' || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {
+      e.preventDefault();
+      searchInput.focus();
+      searchInput.select();
+    } else if (e.key.toLowerCase() === 'f' || e.key === '0') {
+      canvasEngine.fitToScreen(true);
+    } else if (e.key === '=' || e.key === '+') {
+      canvasEngine.zoomBy(1.28);
+    } else if (e.key === '-') {
+      canvasEngine.zoomBy(1 / 1.28);
+    } else if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+      e.preventDefault();
+      const dir = e.key.replace('Arrow', '').toLowerCase();
+      const nextCh = canvasEngine.stepSelection(dir);
+      if (nextCh) showDetail(nextCh);
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    if (state.open) canvasEngine.resize();
   });
 
   // Sync automatically if user switches theme seal (藍) or switches Bunki tab (Read / Learn / Words / Me)
   const obs = new MutationObserver(() => {
-    syncTone();
     if (state.open && document.body.dataset.view !== 'drift') close();
-    else if (state.open) renderPoster();
+    else if (state.open) {
+      const p = syncPaperDom();
+      canvasEngine.setPaper(p);
+      renderPoster({ animate: false });
+    }
   });
   obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   obs.observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
 
   function open(opts = {}) {
     state.open = true;
-    if (opts.filter) state.filter = opts.filter;
+    if (opts.filter) setFilter(opts.filter);
     if (opts.colorBy) state.colorBy = opts.colorBy;
     if (opts.orderBy) state.orderBy = opts.orderBy;
     root.classList.remove('is-hidden');
     document.documentElement.setAttribute('data-poster-open', '1');
-    // Pause background WebGL sky while poster is open to keep fan & GPU silent!
     if (window.__SKY__?.setPaused) window.__SKY__.setPaused(true);
-    applyZoom();
-    renderPoster();
+
+    // Measure stage & render broadsheet crisp immediately at exact fit!
+    canvasEngine.resize();
+    renderPoster({ animate: false, autoFit: true });
+
+    // Kick off non-blocking enrichment (real SKIP shapes, newspaper frequency ranks, Yojijukugo idioms!)
+    void data.enrichCorpora(() => {
+      if (state.open) {
+        renderPoster({ animate: false, autoFit: false });
+        if (state.selectedChar) showDetail(state.selectedChar);
+      }
+    });
   }
 
   function close() {
     state.open = false;
+    state.drill = null;
+    el('drill-card').classList.add('is-hidden');
     closeAllPops();
     acBox.classList.add('is-hidden');
     root.classList.add('is-hidden');
@@ -861,7 +1372,6 @@ export async function mountKanjiPoster(host) {
     if (window.__SKY__?.setPaused) window.__SKY__.setPaused(false);
   }
 
-  // Listen for the 表 stamp inside main's Living Sky!
   window.addEventListener('bunki:open-poster', (e) => {
     if (state.open) close();
     else open(e?.detail || {});
@@ -872,14 +1382,39 @@ export async function mountKanjiPoster(host) {
     close,
     isOpen: () => state.open,
     setFilter,
-    setColorBy(c) { state.colorBy = c; renderPoster(); },
-    setOrderBy(o) { state.orderBy = o; renderPoster(); },
+    addFilter,
+    clearFilters: () => setFilter({ type: 'all' }),
+    setColorBy(c) { state.colorBy = c; renderPoster({ animate: false }); },
+    setOrderBy(o) { state.orderBy = o; renderPoster({ animate: true, autoFit: false }); },
     setSheetMode(m) {
       state.sheetMode = m;
       root.querySelectorAll('[data-sheet]').forEach((b) => b.classList.toggle('is-active', b.dataset.sheet === m));
-      renderPoster();
+      renderPoster({ animate: true, autoFit: true });
     },
+    setPaperTone(id) {
+      state.paperOverride = id;
+      const p = syncPaperDom();
+      canvasEngine.setPaper(p);
+      renderPoster({ animate: false });
+    },
+    setXRayMode(mode) {
+      state.xrayMode = mode;
+      canvasEngine.setXRayMode(mode);
+    },
+    fitWall: () => canvasEngine.fitToScreen(true),
+    zoomToKanji: (ch, z = 3.4) => canvasEngine.zoomToKanji(ch, z),
     showDetail,
+    getStats: () => ({
+      visibleCount: canvasEngine.getVisibleCount(),
+      zoom: canvasEngine.getZoom(),
+      orderBy: state.orderBy,
+      colorBy: state.colorBy,
+      sheetMode: state.sheetMode,
+      paper: activePaper().id,
+      xrayMode: state.xrayMode,
+      filters: state.filters,
+      phoneticSeriesCount: data.topPhoneticList.length,
+    }),
     data,
     state,
   };
