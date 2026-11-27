@@ -279,6 +279,10 @@
   float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
   float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }
   void main(){
+    if (vB < -2.5) { vec2 p = vec2(2.*vS.y - 1., vS.x); float r = 0.13; vec2 q = abs(p) - (1. - r); float dist = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r, aa = max(fwidth(dist), 1e-4);   // (27 Nov) a seal: the impression of a square stamp, its corners a little round, its edge clean, the ink a little uneven as pressed ink is. aP.w below -2.5 asks for it; the ribbon is as long as it is wide
+      float n = 0.65*vn(p*2.3 + 7.3) + 0.35*vn(p*5.1 + 1.9), worn = smoothstep(-0.10, 0., dist)*smoothstep(0.58, 0.9, vn(p*4.6 + 4.1));
+      if (vS.z < 0.5) { float sh = vCol.a*(1. - smoothstep(-0.42, 0.34, dist)); o = vec4(vCol.rgb*sh, sh); return; }   // (its shade on the sky: the same square with no edge; a ribbon whose progress is under a half asks for it)
+      float a = vCol.a*(1. - smoothstep(-aa, aa, dist))*(0.95 + 0.05*n)*(1. - 0.2*worn); o = vec4(vCol.rgb*(0.95 + 0.08*n)*a, a); return; }
     if (vB > 0.5) { float seed = floor(vB), halfW = max(1.5, fract(vB)*64.), x = vS.x, s = vS.y, ax = abs(x);
       float edge = 1. - smoothstep(1. - 1.6/halfW, 1., ax);                                      // a firm edge: about a px and a half of softness whatever the width
       float hairs = 0.62*vn(vec2(x*4.2 + seed*7.31, s*2.6 + seed)) + 0.38*vn(vec2(x*11.0 + seed*3.17, s*7.0));   // streaks that run the length of the stroke
