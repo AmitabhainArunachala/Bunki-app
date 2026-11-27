@@ -161,6 +161,21 @@
   .tools button:focus-visible::after { opacity: 1; }
   .tools button:focus-visible { outline: 2px solid var(--sky-mark); outline-offset: 2px; }
   @media (pointer: coarse) { .tools { gap: 6px; } .tools button { width: 44px; height: 44px; font-size: 19px; } }
+  /* (level-up, 27 Nov 2026: the next look, behind the switch ?look=next; the seventh engine sets the class next7 on the sky's box and nothing else does)
+   * WHAT IS DRAWN OVER THE SKY IS PART OF IT. The rail was nine boxed seals with their names standing beside them all the time: furniture on a sky (census L3). Here a seal
+   * is its character alone, in the sky's own light, quieter until it is wanted; the one that is chosen is in full light with a small mark beside it; the names come when the
+   * pointer is on the rail, or for a few seconds when a seal has been used (the class 'named', as on a narrow view). The line at the foot is one quiet line. */
+  .sky.next7 .tools { gap: 5px; right: 12px; }
+  .sky.next7 .tools button { width: 32px; height: 32px; font-size: 17px; background: transparent; border-color: transparent; opacity: 0.62; }
+  .sky.next7 .tools:hover button, .sky.next7 .tools.named button, .sky.next7 .tools button:focus-visible { opacity: 0.9; }
+  .sky.next7 .tools button:hover { opacity: 1; border-color: color-mix(in srgb, var(--sky-text) 46%, transparent); background: color-mix(in srgb, var(--sky-deep) 70%, transparent); }
+  .sky.next7 .tools button[aria-pressed='true'] { opacity: 1; background: transparent; color: var(--sky-text); border-color: transparent; }
+  .sky.next7 .tools button[aria-pressed='true']::before { content: ''; position: absolute; left: -5px; top: 50%; width: 3px; height: 3px; border-radius: 50%; background: var(--sky-text); transform: translateY(-50%); }
+  .sky.next7 .tools:not(.named):not(:hover) button .nm { opacity: 0; }
+  .sky.next7 .tools:hover button .nm, .sky.next7 .tools.named button .nm { opacity: 0.72; }
+  .sky.next7 .tools:hover button[aria-pressed='true'] .nm, .sky.next7 .tools.named button[aria-pressed='true'] .nm { opacity: 1; }
+  .sky.next7 .hint.line.star { font-size: 13px; letter-spacing: 0.1em; padding: 3px 16px 4px; background: color-mix(in srgb, var(--sky-deep) 46%, transparent); box-shadow: 0 0 18px 10px color-mix(in srgb, var(--sky-deep) 46%, transparent); }
+  .sky.next7 .hint.line.star.on { opacity: 0.82; }
   @media (max-width: 719px) { .cap.hub { width: 172px; line-height: 1.38; } .cap.hub .yo { display: none; } .cap.hub .kw { font-size: 14px; } .cap.hub .pt { font-size: 11.5px; margin-top: 1px; } .cap.hub .pt b { font-size: 15px; } .cap.hub .kin { font-size: 11px; margin-top: 2px; } .cap.hub .kin button { font-size: 15px; }
     .cap.hub.tight { width: 112px; } .cap.hub.tight .kin, .cap.hub.tight .plus ~ i:nth-of-type(n+3) { display: none; } .cap.note.wrap { width: 172px; white-space: normal; } .cap .gl { font-size: 15px; } .cap .act { margin-top: 8px; padding: 5px 13px 6px; font-size: 12.5px; } .legend { display: none; } }
   @media (max-width: 700px) { .hint.line.star { font-size: 11.5px; letter-spacing: 0.04em; padding: 4px 8px 5px; width: 70%; } .skey { left: 10px; top: 124px; bottom: auto; font-size: 10.5px; line-height: 1.7; } }

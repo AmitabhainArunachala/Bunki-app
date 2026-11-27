@@ -99,6 +99,10 @@
     const { S, gl, P, wrap, canvas } = api;
     let OPEN_IN = 'star';   // the order the sky opens in: 星, the stars (lead, 2026-11-12 18:23); 形 where the file of the stars is missing. 'mean' is the key of the radical groups 部
     const W = api.W = { ready: false, D: null, n: 0, nk: 0, opt, lens: OPEN_IN };
+    /* (level-up, 27 Nov 2026) THE NEXT LOOK AND MOVEMENT stand behind a switch while they are a study: ?look=next turns them on for this tab (kept in the tab's own session
+     * storage), any other ?look= turns them off again. Without the switch not one line of them runs and the sky is the trunk's own. */
+    const NEXT = (() => { try { const q = new URLSearchParams(location.search).get('look'); if (q === 'next') sessionStorage.setItem('bunki-sky-look', 'next'); else if (q != null) sessionStorage.removeItem('bunki-sky-look'); return sessionStorage.getItem('bunki-sky-look') === 'next'; } catch (err) { return false; } })();
+    W.next = NEXT; if (NEXT) wrap.classList.add('next7');   /* (the page elements over the sky read this class: see sky-web.js) */
 
     const wrapX = (dx, L) => { dx %= L; if (dx > L / 2) dx -= L; else if (dx < -L / 2) dx += L; return dx; };
 
@@ -267,6 +271,83 @@
     const bLin = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bLin); gl.bufferData(gl.ARRAY_BUFFER, lin.byteLength, gl.DYNAMIC_DRAW);
     [['aP', 4, 0], ['aCol', 4, 16], ['aTp', 2, 32]].forEach(([name, size, off]) => { const l = gl.getAttribLocation(P.line.p, name); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, VSTR * 4, off); });
     gl.bindVertexArray(null);
+    /* (level-up, the next look) THE RADICAL IN INK OF LIGHT. A family's figure is its radical, drawn through its commonest kanji from KanjiVG's own strokes (sky-stars.json). Until now
+     * it was written as a line: thin, red, firm (John, 27 Nov: "thin red lines for main kanji in the unvierse looks childesih"; 24 Nov: "more impactful with more depth and artistic
+     * bolness"). Here it is written by one broad brush in pale light: a wet body whose edge bleeds into the sky, heavier in its middle, the hairs of the brush parting toward the end
+     * of each stroke and at its rims, low in value so that the kanji and words standing on it stay the brightest things. Every stroke is laid into a sheet of its own first (the
+     * screen's own size) with the blend "lighter of the two", so strokes that cross or bend over themselves leave no seam, and that sheet is then printed onto the sky under everything
+     * written. Channels of the sheet: R the body, G the heavier middle, B the body again times how far the family is lit (so the print can warm the family one faces). */
+    const wash = NEXT ? (() => {
+      const MAXW = 90000, buf = new Float32Array(MAXW * VSTR); let n = 0, tw = 0, th = 0;
+      const mk = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('sky wash shader: ' + gl.getShaderInfoLog(s)); return s; };
+      const prog = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('sky wash program: ' + gl.getProgramInfoLog(p)); return p; };
+      const NOISE = 'float h1(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)))*43758.5453); } float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h1(i), h1(i+vec2(1.,0.)), f.x), mix(h1(i+vec2(0.,1.)), h1(i+vec2(1.,1.)), f.x), f.y); }';
+      let pRib = null, pOut = null;
+      try {
+        pRib = prog('#version 300 es\nin vec4 aP; in vec4 aCol; in vec2 aTp; uniform vec2 uRes; out vec4 vC; out vec3 vS; out float vHw;\nvoid main(){ vC = aCol; vS = vec3(aP.z, aTp); vHw = aP.w; gl_Position = vec4(aP.x/uRes.x*2.-1., 1.-aP.y/uRes.y*2., 0., 1.); }',
+          '#version 300 es\nprecision highp float; in vec4 vC; in vec3 vS; in float vHw; out vec4 o; ' + NOISE + `
+void main(){
+  float x = abs(vS.x), s = vS.y, len = vC.r, kind = floor(vC.g/100.), seed = mod(vC.g, 100.), lit = vC.b, a = vC.a, hw = max(vHw, 1.);
+  float along = s*len, de0 = along/hw, de1 = (1. - s)*len/hw;        /* how far from the stroke's head and from its end, in half-widths of the brush */
+  float sweep = (kind == 1. || kind == 2. || kind == 4.) ? 1. : 0.;  /* a stroke that is swept off thins away; one that is set down ends as round as it began */
+  float cx = length(vec2(x, max(0., 1. - de0)));                     /* the head is round: the brush is set down */
+  cx = mix(length(vec2(cx, max(0., 1. - de1))), cx, sweep);
+  float lane = vS.x*3.6 + seed*13.1;
+  float hair = vn(vec2(lane, along*0.010 + seed*5.3)), fine = vn(vec2(lane*3.1, along*0.035 + seed)), cloud = vn(vec2(along*0.018 + seed*2.3, vS.x*1.2 + seed));
+  float rim = cx + 0.08*(cloud - .5) + 0.05*(fine - .5);              /* the brush's edge is not ruled: it wanders a little along the stroke */
+  float body = 1. - smoothstep(0.80, 0.97, rim);                      /* a broad body with a near edge, as a loaded brush leaves it */
+  float core = 0.46 + 0.54*smoothstep(0.50, 0.90, rim);               /* the ink of a wash gathers toward its rims */
+  float pool = 1. + 0.32*exp(-de0*0.8);                               /* and where the brush is set down */
+  float streak = 0.70 + 0.30*smoothstep(0.25, 0.75, hair*0.75 + fine*0.25);   /* the passes of the hairs show all along it */
+  float dry = clamp(smoothstep(mix(0.74, 0.50, sweep), 1.0, s)*mix(0.50, 1.0, sweep) + smoothstep(0.72, 1.0, x)*0.22, 0., 1.);   /* toward the end of a swept stroke they part and the sky shows between them */
+  float gap = mix(1., smoothstep(0.36, 0.64, hair*0.70 + fine*0.30), dry);
+  float k = streak*gap*pool*(0.82 + 0.36*cloud);
+  float tip = 1. - smoothstep(vS.z - 0.06, vS.z, s);                 /* the stroke as far as the brush has written it */
+  float v = min(1., body*k*tip*a);
+  o = vec4(v, min(1., body*core*k*tip*a), v*lit, 1.);
+}`);
+        pOut = prog('#version 300 es\nin vec2 aP; void main(){ gl_Position = vec4(aP, 0., 1.); }',
+          '#version 300 es\nprecision highp float; uniform sampler2D uW; uniform vec2 uRes; uniform vec3 uInk; uniform vec3 uWarm; uniform float uK; uniform float uDpr; out vec4 o; ' + NOISE + `
+float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 4; i++){ s += a*vn(p); p = p*2.03 + 17.; a *= .5; } return s; }
+void main(){
+  vec4 w = texture(uW, gl_FragCoord.xy/uRes); if (w.r < 0.003) discard;
+  vec2 p = gl_FragCoord.xy/uDpr;
+  float n = fbm(p*0.011), g = vn(p*1.7), fib = vn(vec2(p.x*0.045 + n*2.0, p.y*0.52)) * 0.6 + vn(vec2(p.x*0.11, p.y*1.3 + 7.)) * 0.4;   /* (fib: the paper's long fibres, which the ink shows up at any size) */
+  float edge = smoothstep(0.03 + 0.05*n, 0.16 + 0.10*n, w.r);       /* where the wet edge meets the paper it bleeds a little: nijimi */
+  float lit = clamp(w.b/max(w.r, 0.004), 0., 1.);
+  float v = edge*(0.26 + 0.74*w.g/max(w.r, 0.02))*(0.50 + 0.50*w.r)*(0.90 + 0.22*(g - .5))*(0.84 + 0.32*fib);
+  float al = v*uK*(0.55 + 0.45*lit);
+  o = vec4(mix(uInk, uWarm, lit*0.6)*al, al*0.80);                  /* light, and a little less cover than light: the sky's own stars show through the wet ink */
+}`);
+      } catch (err) { if (window.console) console.warn('the next look\'s brush could not be made: ' + err); return null; }
+      const uRib = gl.getUniformLocation(pRib, 'uRes'), uO = {}; for (const k of ['uW', 'uRes', 'uInk', 'uWarm', 'uK', 'uDpr']) uO[k] = gl.getUniformLocation(pOut, k);
+      const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, buf.byteLength, gl.DYNAMIC_DRAW);
+      [['aP', 4, 0], ['aCol', 4, 16], ['aTp', 2, 32]].forEach(([name, size, off]) => { const l = gl.getAttribLocation(pRib, name); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, VSTR * 4, off); });
+      const vaoQ = gl.createVertexArray(); gl.bindVertexArray(vaoQ); const bq = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bq); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      { const l = gl.getAttribLocation(pOut, 'aP'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); }
+      gl.bindVertexArray(null);
+      const tex = gl.createTexture(), fbo = gl.createFramebuffer();
+      const size = (w2, h2) => { if (w2 === tw && h2 === th) return; tw = w2; th = h2; gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); };
+      const X = new Float32Array(1600), Y = new Float32Array(1600), Wd = new Float32Array(1600), Sv = new Float32Array(1600), Av = new Float32Array(1600); let m = 0;
+      return {
+        get n() { return n; }, reset() { n = 0; m = 0; },
+        /** One point of the stroke now being written: where it is (CSS px), how wide the brush is there, how far along the stroke (0..1), how strong. */
+        pt(x, y, w, s, a) { if (m >= 1600) return; X[m] = x; Y[m] = y; Wd[m] = w; Sv[m] = s; Av[m] = a; m += 1; },
+        /** The stroke is done: one unbroken ribbon through its points, each joint sharing one edge with the next (no fan of seams on a bend). len: its length in px; seed: its own number; lit 0..1; written 0..1. */
+        end(len, seed, lit, written) { const k = m; m = 0; if (k < 2 || n + (k - 1) * 6 > MAXW) return; const d = S.dpr; let pax = 0, pay = 0, pbx = 0, pby = 0;
+          for (let i = 0; i < k; i += 1) { const i0 = Math.max(0, i - 1), i1 = Math.min(k - 1, i + 1); let tx = X[i1] - X[i0], ty = Y[i1] - Y[i0]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl; const hw = Wd[i] * 0.80 + 1.5, ax = X[i] - ty * hw, ay = Y[i] + tx * hw, bx = X[i] + ty * hw, by = Y[i] - tx * hw;
+            if (i > 0) { const v = (x2, y2, side, j) => { const o = n * VSTR; buf[o] = x2 * d; buf[o + 1] = y2 * d; buf[o + 2] = side; buf[o + 3] = Wd[j]; buf[o + 4] = len; buf[o + 5] = seed; buf[o + 6] = lit; buf[o + 7] = Av[j]; buf[o + 8] = Sv[j]; buf[o + 9] = written; n += 1; };
+              v(pax, pay, 1, i - 1); v(pbx, pby, -1, i - 1); v(ax, ay, 1, i); v(pbx, pby, -1, i - 1); v(bx, by, -1, i); v(ax, ay, 1, i); }
+            pax = ax; pay = ay; pbx = bx; pby = by; } },
+        /** Print the sheet onto the sky: called once a frame, before anything written is drawn. rw, rh: the canvas in device px. */
+        draw(rw, rh, ink, warm, strength) { if (!n) return; size(Math.max(2, Math.round(S.W)), Math.max(2, Math.round(S.H)));
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, tw, th); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); gl.blendFunc(gl.ONE, gl.ONE);
+          gl.useProgram(pRib); gl.uniform2f(uRib, rw, rh); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf.subarray(0, n * VSTR)); gl.drawArrays(gl.TRIANGLES, 0, n);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, rw, rh); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          gl.useProgram(pOut); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(uO.uW, 0); gl.uniform2f(uO.uRes, rw, rh); gl.uniform3f(uO.uInk, ink[0], ink[1], ink[2]); gl.uniform3f(uO.uWarm, warm[0], warm[1], warm[2]); gl.uniform1f(uO.uK, strength); gl.uniform1f(uO.uDpr, S.dpr);
+          gl.bindVertexArray(vaoQ); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); },
+      };
+    })() : null;
     /* the dust of the stars' order: round points of light, all in one draw (see pushPt; VS_PT in sky.js) */
     const MAXP = 24000, PSTR = 8, pts = new Float32Array(MAXP * PSTR); let nPts = 0, glowFrom = -1;   // (glowFrom: from here on the points are wide glows, drawn after the margins of sky and before the writing)
     const vaoPt = gl.createVertexArray(); gl.bindVertexArray(vaoPt);
@@ -972,7 +1053,7 @@
       if (!W.ready) return;
       if (W.fonts) { if (!ghost.done) buildGhosts(); else buildBaseStep(); }
       spring(base.alpha, W.fonts ? 1 : 0, 1.6, dt);
-      nLab = 0; nLin = 0; nKno = 0; nPts = 0; glowFrom = -1; W.lineCut = 0; W.labCut = 0;
+      nLab = 0; nLin = 0; nKno = 0; nPts = 0; glowFrom = -1; W.lineCut = 0; W.labCut = 0; if (wash) wash.reset();
       { const tb = S.toolsBox, away = !tb || !S.toolsEl || S.toolsEl.classList.contains('away'), k0 = W.toolsK == null ? (away ? 0 : 1) : W.toolsK; W.toolsK = k0 + ((away ? 0 : 1) - k0) * Math.min(1, dt * 7);   // the seals' room goes with the seals
         const list = (S.maskBoxes || []).slice(); if (tb && W.toolsK > 0.01) list.push([tb[0], tb[1], tb[2], tb[3], tb[4], W.toolsK]); S.mask = list; }
       let fieldCount = 0; const sk = star.kk;
@@ -984,6 +1065,7 @@
       if (W.web) W.web.draw(dt);
       serveSprites();
       const rw = canvas.width, rh = canvas.height;
+      if (wash && wash.n) { const pl = S.pal, mx = (p0, p1, t) => [p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t, p0[2] + (p1[2] - p0[2]) * t]; wash.draw(rw, rh, mx(pl.ghost, pl.textFar, 0.5), mx(pl.textFar, pl.text, 0.65), 0.56 * sk * base.alpha.x); }   /* (level-up, the next look: the radicals in ink of light, under everything written) */
       if (nLin) { gl.useProgram(P.line.p); gl.uniform2f(P.line.u.uRes, rw, rh); gl.bindVertexArray(vaoLin); gl.bindBuffer(gl.ARRAY_BUFFER, bLin); gl.bufferSubData(gl.ARRAY_BUFFER, 0, lin.subarray(0, nLin * VSTR)); gl.drawArrays(gl.TRIANGLES, 0, nLin); }
       const nGlow = glowFrom >= 0 ? nPts - glowFrom : 0, nDust = nPts - nGlow;
       if (nPts) { gl.useProgram(P.pt.p); gl.uniform2f(P.pt.u.uRes, rw, rh); gl.bindVertexArray(vaoPt); gl.bindBuffer(gl.ARRAY_BUFFER, bPt); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pts.subarray(0, nPts * PSTR)); if (nDust) gl.drawArrays(gl.POINTS, 0, nDust); if (nGlow && !nKno) gl.drawArrays(gl.POINTS, nDust, nGlow); }   // the dust of the stars' order: over the lines, under every margin and everything written
@@ -1022,6 +1104,7 @@
      *   Flying along a word (W.starAlong): an arc. The eye stays on the line from the hub through the thread, which is lit under it the whole way, draws back and comes near again so that the sky never
      * passes the middle of the view faster than V_FLY; between the two stars only they and the thread are written. Escape and the trail step back one place at a time (star.places, star.rest) and
      * restore exactly the eye's place and the steps that were open. Two kinds of line and no third: red, a radical's own stroke; gold, a word joining two kanji. */
+    const HOLD7 = 0.28;   /* (level-up, the next look) how long the fingers rest before a new spread may go on into a kanji they have just framed: see starZoom */
     const HOME_U = 34;   // the resting distance: where one unit of the band is this many px (near enough that the words under the figure stars can be read at the first glance)
     const SPREAD = [1.4, 1.3], RIVER_UP = 2.6, RIVER_FAR = 1.6, ZERO3 = [0, 0, 0];   // (star7) how much longer and taller the band of constellations is than the file draws it: see respace
     const STAR_R = RE + 1500, STAR_DR = 620 / SPREAD[0] * 0.31;   // (star7: a family's own depth, front to back, is what Star Sky 6 showed of it in the family that led: a body that stands forward is seen from 0.31 of the wall's distance, and its field stars would otherwise fall to points behind its figure)   // (the field stars stand up to about 430 beyond the wall: enough for the two layers to pass each other when the eye moves, not so much that a family's field leaves its figure when the eye is near)
@@ -1107,7 +1190,7 @@
       if (behind && behind.c !== ahead.c && onSt(behind.c) && Math.abs(behind.c.qx - lx) >= rl + rad(behind.c, PM[1])) mids.push({ c: behind.c });
       const nx = great(azOf(ahead.c), ts, 0.9); if (nx && nx.c !== ahead.c && !(behind && nx.c === behind.c)) { const sx = place(nx.c, lx + ts * 0.4 * Wd); if (Math.abs(sx - lx) >= 0.9 * (rl + rad(nx.c, PM[1]))) mids.push(onSt(nx.c) && Math.abs(nx.c.qx - sx) < 0.3 * Wd ? { c: nx.c } : { c: nx.c, sx, sy: high(nx.c) }); }
       return { lead: a1.c, leadAt: a1.sx != null ? a1 : null, mids }; }
-    function standAgain(pinched) { const st = star; st.panned7 = false; st.zoomed7 = false; const pick = standPick(); st.standYaw = cam.a + cam.yaw.x; if (!pick) return;
+    function standAgain(pinched) { const st = star; st.panned7 = false; st.zoomed7 = false; const pick = standPick(); st.standYaw = cam.a + cam.yaw.x; if (!pick) return; st.sa7 = 0;
       /* after a pinch alone (no carry): only if the family that led has left the stage (he has travelled by coming nearer somewhere else), nobody is fetched from round the ring, and what comes forward comes to reading size only */
       if (pinched) { const l0 = st.stood && st.stood.length ? st.cons[st.stood[0]] : null; if (l0 && (l0 === pick.lead || (l0.ok && l0.qx > 0.04 * S.W && l0.qx < 0.96 * S.W && l0.qy > 0.04 * (S.H - S.foot) && l0.qy < 0.96 * (S.H - S.foot)))) return; if (pick.leadAt && !pick.leadAt.lift) return; pick.mids = pick.mids.filter((q) => q.sx == null); }
       const now = [pick.lead.i].concat(pick.mids.map((q) => q.c.i)), was = st.stood || [], PM = planeM(), K = 1 - smooth(60, 200, st.unit), E = view.eye, gone = new Set(was), kf = st.stoodK > 0.05 ? st.stoodK : 1;
@@ -1698,12 +1781,28 @@
      * shape. An end that stands on a bare joint closes on a small point of light, so no stroke stops in empty sky. lit: how far the family leads (or holds a touched star). */
     const FX = new Float32Array(72), FY = new Float32Array(72), FL = new Float32Array(72);
     const sealC = [1, 1, 1];   // (star7, 27 Nov) the seal of a family's radical
+    /* (level-up, the next look) One stroke of a family's radical, given to the broad brush (see `wash`). The points FX, FY, FL are the stroke through its stars as figStroke has
+     * just projected them; the curve through them and the way the brush presses along each kind of stroke (the horizontal that sets down hard at both ends, the two sweeps that
+     * thin away, the upright that lifts) are figStroke's own of 24 Nov. What differs: the brush is as broad as a fifth of the way from one star to the next in the family's own
+     * measure, so it is a body the stars stand ON, and every family is written so, the far ones small and faint with it, none as a hairline. */
+    function washStroke(c, fq, n, L, lit, la) { const st = star, ddx = FX[n - 1] - FX[0], ddy = FY[n - 1] - FY[0], kind = Math.abs(ddx) > 2.2 * Math.abs(ddy) ? 0 : ddy < 0 ? 4 : ddx < -0.2 * ddy ? 1 : ddx > 0.2 * ddy ? 2 : 3;
+      const wK = clamp(L / Math.max(1, n - 1) * 0.26, 3.2, 64) * (S.small ? 0.85 : 1), a0 = clamp(Math.pow(Math.max(0, la), 0.6) * 1.15, 0, 1); if (a0 < 0.01) return;   /* (as broad as a quarter of the way from one of its stars to the next, at its broadest two and a half times that) */
+      for (let i = 0; i + 1 < n; i += 1) { const i0 = Math.max(0, i - 1), i3 = Math.min(n - 1, i + 2), len = FL[i + 1] - FL[i], m = clamp(Math.ceil(len / 9), 1, 40), sag = n === 2 ? 0.026 * len * (ddx >= 0 ? 1 : -1) : 0, nx = n === 2 ? -ddy / (L || 1) : 0, ny = n === 2 ? ddx / (L || 1) : 0;
+        for (let j = i === 0 ? 0 : 1; j <= m; j += 1) { const t = j / m, t2 = t * t, t3 = t2 * t;
+          let xb = 0.5 * ((2 * FX[i]) + (-FX[i0] + FX[i + 1]) * t + (2 * FX[i0] - 5 * FX[i] + 4 * FX[i + 1] - FX[i3]) * t2 + (-FX[i0] + 3 * FX[i] - 3 * FX[i + 1] + FX[i3]) * t3), yb = 0.5 * ((2 * FY[i]) + (-FY[i0] + FY[i + 1]) * t + (2 * FY[i0] - 5 * FY[i] + 4 * FY[i + 1] - FY[i3]) * t2 + (-FY[i0] + 3 * FY[i] - 3 * FY[i + 1] + FY[i3]) * t3);
+          if (sag) { const bb = 4 * t * (1 - t) * sag; xb += nx * bb; yb += ny * bb; }
+          const s = clamp((FL[i] + t * len) / L, 0, 1); let w;
+          if (kind === 1) w = lerp(2.4, 0.5, Math.pow(s, 0.8)); else if (kind === 2) w = s < 0.66 ? lerp(1.15, 2.6, smooth(0, 0.66, s)) : lerp(2.6, 0.25, Math.pow((s - 0.66) / 0.34, 0.75)); else if (kind === 0) w = 1.3 + 0.75 * Math.exp(-s / 0.07) + 0.55 * Math.exp(-(1 - s) / 0.06) - 0.2 * Math.sin(Math.PI * s); else if (kind === 3) w = (1.25 + 0.95 * Math.exp(-s / 0.09) + 0.3 * (1 - s)) * (1 - 0.72 * smooth(0.8, 1, s)); else w = lerp(2.1, 0.45, s);
+          w *= kind === 0 || kind === 3 ? 1 : (0.62 + 0.38 * smooth(0, 0.06, s)) * (0.40 + 0.60 * smooth(0, 0.05, 1 - s));   /* (a sweep comes down and lifts away; a stroke that is set down keeps its breadth to its round ends: see the brush) */
+          wash.pt(xb, yb, w * wK * 0.5, s, a0 * moonK(xb, yb, 0) * maskAt(xb, yb) * smooth(-10, 26, yb) * (1 - smooth(st.seaY - 26, st.seaY + 22, yb))); } }
+      wash.end(L, 1 + ((c.i * 7 + fq * 3) % 89) + kind * 100, lit, 1.07); st.lines += n - 1; }
     function figStroke(c, fq, col, la, lit, lw, fnow, stepA, under) {   // under (2026-11-24): the stroke's own shade, laid before every stroke of the figure is written (see below)
       const st = star, pts = c.fig[fq], fk = c.figK[fq], n = Math.min(72, pts.length / 3), Wd = S.W, Hd = S.H; if (n < 2) return; let cov = 0, L = 0, vis = false;
       for (let q = 0; q < n; q += 1) { if (!sproj(pts, q * 3, sp4)) return; lpt(c, sp4, 1); const k1 = fk[q], rx = sp4[0], ry = sp4[1]; if (rx > -60 && rx < Wd + 60 && ry > -60 && ry < Hd + 60) vis = true;   // (whether it is drawn is decided where the stars rest, not where they have floated to)
         FX[q] = rx + (k1 >= 0 ? st.dx[k1] : c.fx + swX(c, 1)); FY[q] = ry + (k1 >= 0 ? st.dy[k1] : c.fy + swY(c, 1)); if (q) L += Math.hypot(FX[q] - FX[q - 1], FY[q] - FY[q - 1]); FL[q] = L;   // (a star floats: the stroke goes with it)
         if (k1 >= 0 && st.on[k1]) cov += st.cs[k1] * 1.2 * (q === 0 || q === n - 1 ? 0.5 : 1); }
       if (!vis || L < 5) return;
+      if (wash) { if (!under) washStroke(c, fq, n, L, lit, la); return; }   /* (level-up, the next look: the radical is written by the broad brush, and no line is ruled) */
       /* (2026-11-24) a short stroke that runs through one written star and no other (the dot of 言, through the star 言 itself) is carried by that character: written with the full brush it
        * crossed its own star like a line struck through it */
       if (lit > 0.5 && st.fzS < 0.5 && n <= 4) { let one = -1, cnt = 0; for (let q = 0; q < n; q += 1) if (fk[q] >= 0) { cnt += 1; one = q; } if (cnt === 1 && one > 0 && one < n - 1 && st.on[fk[one]]) { c.sOn[fq] = 0; c.sA[fq] = 0; return; } }
@@ -1745,6 +1844,30 @@
     }
     const LAYER_AT = [0, 1.18, 1.44, 1.72, 2.02, 2.3];   // how much nearer than the framing view the eye must be for each step after the first to come by approach alone
     const litCol = [1, 1, 1], fadeTo = (cur, to, step) => (S.reduced ? to : cur + clamp(to - cur, -step, step));
+    /* (level-up, the next look) THE HORIZON OF THE STARS' ORDER. The word orders name, on an arc at the foot of the sky, the family one faces and its neighbours; the stars' order had
+     * nothing that says where one stands in the whole (census C1; John, 27 Nov: "the macro to micro connection"). Here the rim of the ring is one fine line above the sea of clouds,
+     * a little lower toward the sides as a rim is seen from inside it. Every family ahead has its tick on it, where it stands, with its radical beneath: the great families first, the
+     * small ones where there is room. The family one faces has its stretch of the rim lit in the radical's own red and closed at both ends, and the realm it belongs to is named where
+     * the line begins. Carried, the marks pass along the line as the sky does: it is the same ring that the farthest view shows whole. Nothing on it is a second name for what is
+     * written in the picture: it tells what lies to the left and right of it. */
+    const hzC = [0, 0, 0], hzL = [0, 0, 0];
+    function starHorizon(A) { const st = star, d = S.dpr, sm = S.small, Wd = S.W, ja = opt.lang === 'ja', txc = S.pal.text, lnc = S.pal.line, crd = S.pal.cord, farC = S.pal.textFar;
+      const K = A * (1 - smooth(0.04, 0.3, st.fzS)) * (1 - smooth(0.05, 0.6, clamp(st.selS.x, 0, 1))) * (st.wv ? 1 - clamp(st.wv.a, 0, 1) : 1) * (1 - smooth(0.02, 0.4, (st.diveZ || 0) / DIVE_Z)); if (K < 0.02) return;   /* (it steps back while a kanji is framed or a word is open: that picture is the gold's own) */
+      const yb = (st.seaY > 0 ? st.seaY : S.H - S.foot - 120) + 14, left = sm ? 10 : 22, right = Wd - (sm ? 52 : 74), yAt = (x) => yb + 20 * Math.pow((x - S.px) / (Wd * 0.5), 2);   /* (just under the top of the sea of clouds: below the family's own line of title, above the line at the foot) */
+      { let x0 = left, y0 = yAt(left); for (let q = 1; q <= 36; q += 1) { const x1 = left + (right - left) * q / 36, y1 = yAt(x1); pushLine(x0, y0, x1, y1, 0, 0.9, lnc, 0.34 * K * maskAt(x1, y1), 1); x0 = x1; y0 = y1; } }
+      const lead = st.leadCi >= 0 ? st.cons[st.leadCi] : null, rows = [], taken = [];
+      for (const c of st.cons) { if (!c.ok || c.figN < 1 || c.qx < left - 60 || c.qx > right + 60) continue; rows.push(c); }
+      rows.sort((p, q) => (p === lead ? -1 : q === lead ? 1 : (p.tier - q.tier) || (Math.abs(p.qx - S.px) - Math.abs(q.qx - S.px))));
+      for (const c of rows) { const isL = c === lead, ti = Math.min(3, Math.max(0, c.tier - 1)), sz = (isL ? 19 : [15, 13, 11.5, 11][ti]) - (sm ? 1.5 : 0), x = clamp(c.qx, left + 6, right - 6), edge = smooth(left - 60, left + 26, c.qx) * (1 - smooth(right - 26, right + 60, c.qx));
+        if (!isL && taken.some((t) => Math.abs(t[0] - x) < sz * 0.5 + 10 + t[1])) continue; taken.push([x, sz * 0.5]);
+        const l = clamp(c.ld.x, 0, 1), y = yAt(x), a = K * edge * (isL ? 1 : [0.92, 0.78, 0.62, 0.5][ti]) * maskAt(x, y);
+        hzC[0] = lerp(txc[0], crd[0], l); hzC[1] = lerp(txc[1], crd[1], l); hzC[2] = lerp(txc[2], crd[2], l); hzL[0] = lerp(lnc[0], crd[0], l); hzL[1] = lerp(lnc[1], crd[1], l); hzL[2] = lerp(lnc[2], crd[2], l);
+        pushLine(x, y - lerp(4.5, 9, l), x, y + 0.5, 0, lerp(0.8, 1.2, l), hzL, 0.9 * a, 1);
+        const sp = spriteFor('hz' + c.i + (isL ? 'L' : ''), c.ch, 'k', sz * d, null, 480, true); if (sp) pushLabel(x, y + sz * 0.5 + 7, sz, sp, 0, hzC, a, hzC, 0, 0);
+        if (isL && l > 0.02) { const hw = clamp(c.figR / st.u * c.ab * 0.95, 46, Wd * 0.3), xa = Math.max(left, x - hw), xb = Math.min(right, x + hw); let x0 = xa, y0 = yAt(xa); for (let q = 1; q <= 14; q += 1) { const x1 = xa + (xb - xa) * q / 14, y1 = yAt(x1); pushLine(x0, y0, x1, y1, 0, 1.5, crd, l * K * maskAt(x1, y1), 1); x0 = x1; y0 = y1; }
+          pushLine(xa, yAt(xa) - 9 * l, xa, yAt(xa) + 0.5, 0, 1.1, crd, l * K, 1); pushLine(xb, yAt(xb) - 9 * l, xb, yAt(xb) + 0.5, 0, 1.1, crd, l * K, 1); } }
+      if (lead) { const rm = st.realms[lead.realm]; if (rm && rm.name) { const sz = sm ? 10.5 : 11.5, sp = spriteFor('hzR' + rm.i, rm.name, ja ? 'w' : 'e', sz * d, null, 470, true); if (sp) { const w = sp.w * sz / sp.px - 24 * sz / sp.px, cx = left + 8 + w / 2; pushLabel(cx, yAt(cx) - 13, sz, sp, 0, farC, 0.8 * K, farC, 0, 0); } } }
+    }
     function drawStars(dt, A) {
       const st = star, D = W.D, pal = S.pal, tc = pal.text, mk = pal.mark, wm = pal.warm || pal.mark /* (round 2: what the leading family is tinted toward: the mark colour, except in 板, see sky.js) */, Wd = S.W, Hd = S.H, f = view.fwd, E = view.eye, d = S.dpr, ja = opt.lang === 'ja', fnow = S.frame, sm = S.small, stepA = dt / 0.28; st.lines = 0; st.nShown = 0;   // (stepA: whatever comes or goes takes at least a quarter of a second over it)
       ygReset(); const tF = S.reduced ? 0 : S.t; let wc0 = -1, wc1 = -1; if (st.word >= 0) { const ks = D.words[st.word][4].filter((k) => st.con[k] >= 0); if (ks.length) { wc0 = st.con[ks[0]]; wc1 = st.con[ks[ks.length - 1]]; } }   // (the families of a touched word's stars: both are lit)
@@ -1854,6 +1977,7 @@
       drawStarWords(A * dimA, unit, 1); drawStarField(A * dimA, unit); drawRiver(A * dimA, unit);
       { let kIn = 0; for (let q = 0; q < st.nShown; q += 1) { const k = st.shown[q]; if (st.sx[k] > 0 && st.sx[k] < Wd && st.sy[k] > 0 && st.sy[k] < Hd - S.foot) kIn += 1; }   // what the frame holds, for whoever measures it: lights (points of words, of stars, of the river) and what can be read (characters, words, kana, names)
         W.starStats = { lights: st.nLight + nSP + river.nPt, wordLights: st.nLight, starLights: nSP, riverLights: river.nPt, kanji: kIn, words: st.nWrit, kana: river.nOn, names: st.nHits.length, readable: kIn + st.nWrit + river.nOn + st.nHits.length, points: nPts, lead: st.leadCi >= 0 ? st.cons[st.leadCi].key : '', mids: [st.midA, st.midB].map((q) => (q >= 0 ? st.cons[q].key : '')).join('') }; }
+      if (NEXT) starHorizon(A);
       diveDraw();
       st.bandCi = -1;   // (no ruler on the horizon: the sea of clouds is the horizon, and a family's name is written once, under its figure)
     }
@@ -2063,6 +2187,11 @@
      * under it. Drawing back ends at the far side of the ring; from there the view widens instead, and narrows again first. */
     function starZoom(dz, x, y, held) {   // held: two fingers on glass. An anchor: what they took hold of is kept at the place between them, wherever they carry it. true: nothing is held
       star.fly = null; star.glide = null;
+      /* (level-up, the next look) EACH SCALE HOLDS A HAND. A spread that frames a kanji ends at the frame, however far the fingers go on: a hand's ordinary spread framed an ordinary
+       * kanji AND opened its page in one stroke (gold walk, first run; his own hand, 27 Nov 21:00:51 to 21:00:53), so the framed kanji with its words, which is the gold, was passed in
+       * under a second. The way into the kanji begins with the next spread: one that starts after the fingers have rested (HOLD7 s without a step). hold7 is set where the fingers
+       * frame a kanji (starSelHere) and ends here. */
+      if (NEXT) { if (star.hold7 && S.t - (star.zAt7 || 0) > HOLD7) star.hold7 = false; star.zAt7 = S.t; }
       /* What the pointer stands on is taken as a drag takes it (handPick), and the hold's solve keeps it there in every frame while the eye travels (handStep, 'zoom').
        * One step of the wheel after another at one place holds the same thing. Where the hand cannot take hold, the older nudge of starStep (star.hold) serves. */
       if (held === true) { handDrop(); star.hold = null; }
@@ -2070,7 +2199,7 @@
       else if (hand.anc && hand.kind === 'zoom' && Math.hypot(hand.px - x, hand.py - y) < 3) { hand.t = S.t; star.hold = null; }
       else { const had = star.hold; handDrop(); if (handTake('zoom', handPick(x, y), x, y)) star.hold = null; else if (had && Math.hypot(had.x - x, had.y - y) < 3) { star.hold = had; had.t = S.t; } else star.hold = starAnchor(x, y); }
       if (hand.anc && hand.kind === 'zoom') { let z = dz; const st = star, hk = hand.anc.k;
-        if ((st.diveZ || 0) > 0 || (hand.capped && z > 0 && hk != null && st.sel === hk)) { const z0 = st.diveZ || 0, z1 = clamp(z0 + z, 0, DIVE_Z); z -= z1 - z0; st.diveZ = z1; if (z1 > z0) st.diveT7 = S.t; if (z1 > 0) z = Math.min(z, 0); if (z1 >= DIVE_Z && hk != null) { starDive(hk); return; } }   // (star7) at the end of the way in the fingers' spread opens the kanji itself: see starDive
+        if ((st.diveZ || 0) > 0 || (hand.capped && z > 0 && hk != null && st.sel === hk && !st.hold7)) { const z0 = st.diveZ || 0, z1 = clamp(z0 + z, 0, DIVE_Z); z -= z1 - z0; st.diveZ = z1; if (z1 > z0) st.diveT7 = S.t; if (z1 > 0) z = Math.min(z, 0); if (z1 >= DIVE_Z && hk != null) { starDive(hk); return; } }   // (star7) at the end of the way in the fingers' spread opens the kanji itself: see starDive
         { const pn = performance.now(), tn = zIn.t > 0 && Math.abs(pn - zIn.t) < 80 ? zIn.t : pn, zh = hand.zh || (hand.zh = []); if (zh.length && tn - zh[zh.length - 1][0] > 60) { zh.length = 0; hand.zb = 0; }   // (a pause: what the glide gave stands, the fingers begin anew)
           zh.push([tn, dz]); while (zh.length > 1 && tn - zh[0][0] > 100) zh.shift(); hand.zc = 0; hand.zcDone = false; hand.glass = !!held; hand.zp = zIn.p;
           if (hand.zb) { if (z * hand.zb > 0) { const pay = Math.sign(z) * Math.min(Math.abs(z), Math.abs(hand.zb)); z -= pay; hand.zb -= pay; } else hand.zb = 0; } }
@@ -2111,14 +2240,15 @@
     /** The stars' own clock: where the eye is, each frame. Travel begun by a touch runs its course unless his hand takes over; everything else follows his hand with a little weight. */
     function starStep(dt, on) {
       if (!star.ok) return;
+      if (NEXT) { const st = star, nowR = performance.now(); if (st.diveZ > 0 && st.dove >= 0 && nowR - (st.ranAt7 || nowR) > 250) { st.diveT7 = S.t - 1; st.doveAt = S.t - 1; } st.ranAt7 = nowR; }   /* (level-up, the next look: the sky has stood still under an open page and runs again: the paper closes on the kanji at once. It stood 0.9 s as a flat wall first: census g10, all three critics) */
       { const st = star; if (st.diveZ > 0 && !(hand.anc && hand.kind === 'zoom') && (S.t - (st.diveT7 || -9) > 0.9 || (hand.anc && hand.kind !== 'zoom')) && !(st.dove >= 0 && S.t - (st.doveAt || 0) < 0.5)) { st.diveZ = Math.max(0, st.diveZ - dt * DIVE_Z / 0.42); if (!(st.diveZ > 0)) st.dove = -1; } else if (!(st.diveZ > 0)) st.dove = -1;
         { const kf = 1 - st.fzS, act = st.act7; st.stoodK = kf;
           if (st.fzS > 0.5) st.wasFar7 = true; else if (st.wasFar7 && st.fzS < 0.02 && st.fzTo <= 1e-3) { st.wasFar7 = false; st.panned7 = true; }   // (come down from the farthest view: who stands forward here is decided as after a carry)
           const rest7 = st.home && st.ok && st.kk > 0.99 && !hand.anc && !st.fly && !pt.down && st.sel < 0 && st.word < 0 && !st.wv && st.con1 < 0 && st.fzTo <= 1e-3 && st.fzS < 0.02 && !(W.web && W.web.isOpen()) && !(wh.po || wh.pp) && Math.abs(vel.a) < 0.003, quiet7 = performance.now() - wh.t;
-          if (rest7 && st.panned7 && quiet7 > 260) { standAgain(false); st.recheck7 = 1; }
-          else if (rest7 && st.zoomed7 && !st.panned7 && quiet7 > 320) standAgain(true);
+          if (rest7 && st.panned7 && quiet7 > (NEXT ? 90 : 260)) { standAgain(false); st.recheck7 = 1; }   /* (level-up, the next look: it begins as the sky comes to rest, not a quarter second after: census U3, "nearly settles and then visibly reframes") */
+          else if (rest7 && st.zoomed7 && !st.panned7 && quiet7 > (NEXT ? 130 : 320)) standAgain(true);
           else if (rest7 && st.recheck7 && !st.panned7 && !(st.moving7 > 0)) { st.recheck7 = 0; standAgain(false); }   // (once more when all have arrived: a family that came over or went back may have changed who is in the middle. Once only: no family is sent to and fro)
-          if (act && act.length) { const a = S.reduced ? 1 : hand.anc || (st.fly && st.fly.arrive) ? 0 : 1 - Math.exp(-dt / STAND_T), m0 = planeM()[0]; let n = 0, mv = 0;
+          if (act && act.length) { const a = S.reduced ? 1 : hand.anc || (st.fly && st.fly.arrive) ? 0 : NEXT ? (1 - Math.exp(-dt / 0.26)) * (st.sa7 = (st.sa7 || 0) + (1 - (st.sa7 || 0)) * (1 - Math.exp(-dt / 0.17))) : 1 - Math.exp(-dt / STAND_T), m0 = planeM()[0]; let n = 0, mv = 0;   /* (the next look: it sets off gently and arrives gently, as a thing with weight does; the trunk's own sets off at its fastest) */
             for (let q = 0; q < act.length; q += 1) { const c = st.cons[act[q]]; if (!c) continue; const t = c.off7 || ZERO3, o = c.o7 || (c.o7 = [0, 0, 0]), mt = c.m7 || m0; let far = 0; for (let j = 0; j < 3; j += 1) { o[j] += (t[j] - o[j]) * a; far = Math.max(far, Math.abs(t[j] - o[j])); } if (far < 0.05) { o[0] = t[0]; o[1] = t[1]; o[2] = t[2]; far = 0; }
               let mm = c.mm7 || m0; mm += (mt - mm) * a; let fm = Math.abs(mt - mm); if (fm < 0.004) { mm = mt; fm = 0; } c.mm7 = mm;
               famPlace(c, [o[0] * kf, o[1] * kf, o[2] * kf]); if (far > 0 || fm > 0) mv += 1; if (far > 0 || fm > 0 || c.off7 || c.m7) { act[n] = act[q]; n += 1; } }
@@ -2188,7 +2318,7 @@
     const ringOut = (cs, cs0) => Math.max(0, (cs - cs0) * 0.6);
     function starSelHere(k) { const st = star; if (st.sel === k || !(st.con[k] >= 0)) return false; river.sel = -1; starDrop();
       st.sel = k; st.pIn = 0; st.selA = 0; st.dim0 = st.selS.x; st.lay = starLayout(k, -1, [st.sx[k] + st.dx[k], st.sy[k] + st.dy[k]]); layMarks(st.lay, 0, 1); st.lay.open = 1; st.why = -1; st.con1 = -1; st.thread = null;
-      st.rest = null; st.places.length = 0; st.places.push({ k, open: 1, why: -1, via: -1, view: eyeGoal() }); st.trail = trailOf(); st.byHand = true; if (W.onStar) W.onStar(); return true; }
+      st.rest = null; st.places.length = 0; st.places.push({ k, open: 1, why: -1, via: -1, view: eyeGoal() }); st.trail = trailOf(); st.byHand = true; st.hold7 = NEXT; if (W.onStar) W.onStar(); return true; }
     /* (star7) THE DIVE. A kanji is never drawn larger than CAP px: past that a glyph is a wall of ink, not a character. There the way in goes on INTO the kanji: for a further third of a
      * spread, paper opens from it and it stands on the paper in ink; then its own page opens (the app's, through the same door a touch uses). The eye has not moved: when the page is
      * closed, or the fingers come back together before it opened, the paper closes on the kanji and the sky is exactly as it was left.
@@ -2201,15 +2331,20 @@
     const rgbOf = (v, d) => { const t = String(v || '').trim(); let m = /^#([0-9a-f]{6})$/i.exec(t); if (m) return [parseInt(m[1].slice(0, 2), 16), parseInt(m[1].slice(2, 4), 16), parseInt(m[1].slice(4, 6), 16)]; m = /rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(t); return m ? [+m[1], +m[2], +m[3]] : d; };
     function diveGlyph(k, cs) { const d = Math.min(S.dpr || 1, 2), px = Math.min(Math.round(cs * d), CUT_MAX), pad = 12, w = Math.ceil(px * 1.12) + pad * 2, h = Math.ceil(px * 1.30) + pad * 2, key = k + ':' + px + ':' + S.look; if (key === diveKey) return; diveKey = key;
       diveCv.width = w; diveCv.height = h; diveCv.style.width = (w / d) + 'px'; diveCv.style.height = (h / d) + 'px'; diveCv.dataset.w = String(w / d); diveCv.dataset.h = String(h / d);
-      const g = diveCv.getContext('2d', { willReadFrequently: true }), cst = getComputedStyle(wrap), ink = rgbOf(cst.getPropertyValue('--color-ink'), [27, 20, 16]), red = rgbOf(cst.getPropertyValue('--color-seal'), [179, 49, 42]);
+      const g = diveCv.getContext('2d', { willReadFrequently: true }), cst = NEXT ? null : getComputedStyle(wrap), ink = NEXT ? S.pal.text.map((v) => Math.round(v * 255)) : rgbOf(cst.getPropertyValue('--color-ink'), [27, 20, 16]), red = NEXT ? S.pal.cord.map((v) => Math.round(v * 255)) : rgbOf(cst.getPropertyValue('--color-seal'), [179, 49, 42]);
       g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'lighter'; g.font = FONT_W(px); g.textBaseline = 'alphabetic'; g.textAlign = 'center'; g.fillStyle = '#ff0000'; g.fillText(W.D.kanji[k][0], w / 2, pad + px * 1.02); g.globalCompositeOperation = 'source-over';
       const img = g.getImageData(0, 0, w, h), grid = radGrid(k), q = img.data; if (grid) radSplit(img, w, h, grid);
       for (let i = 0; i < q.length; i += 4) { const a = q[i], b = q[i + 1], cov = Math.min(255, a + b); if (!cov) { q[i] = q[i + 1] = q[i + 2] = q[i + 3] = 0; continue; } const t = b / (a + b); q[i] = ink[0] + (red[0] - ink[0]) * t; q[i + 1] = ink[1] + (red[1] - ink[1]) * t; q[i + 2] = ink[2] + (red[2] - ink[2]) * t; q[i + 3] = cov; }
       g.putImageData(img, 0, 0); }
+    /* (level-up, the next look) THE PAPER IS THE PAGE'S OWN. The paper that opened from a kanji was the app bar's tan, with the kanji in dark ink; the page that followed in a dark
+     * look is dark with the kanji light: nothing carried over (census U5; all three critics). Here the paper takes the ground of the page it leads to (read once as it begins to
+     * open: asking the page for a colour makes the browser work out its styles) and the kanji stays as the sky writes it: the sky's own light, its radical in the sky's red. */
+    let diveBg = null;
+    const pageGround = () => { if (diveBg) return diveBg; let c = null; try { const pick = (el) => { if (!el) return null; const m = /rgba?\(([^)]+)\)/.exec(getComputedStyle(el).backgroundColor || ''); if (!m) return null; const q = m[1].split(',').map((v) => parseFloat(v)); return q.length < 4 || q[3] > 0.5 ? [q[0] / 255, q[1] / 255, q[2] / 255] : null; }; c = pick(document.getElementById('sheet')) || pick(document.body); } catch (err) { c = null; } diveBg = c || S.pal.c[1]; return diveBg; };
     function diveDraw() { const st = star, p = clamp((st.diveZ || 0) / DIVE_Z, 0, 1), k = st.sel;
-      if (!(p > 0.002) || k < 0 || !(st.cs[k] > 0)) { if (diveEl && diveEl.style.display !== 'none') diveEl.style.display = 'none'; return; }
+      if (!(p > 0.002) || k < 0 || !(st.cs[k] > 0)) { diveBg = null; if (diveEl && diveEl.style.display !== 'none') diveEl.style.display = 'none'; return; }
       if (!diveEl) { diveEl = document.createElement('div'); diveEl.className = 'dive7'; diveEl.setAttribute('aria-hidden', 'true'); diveCv = document.createElement('canvas'); diveEl.appendChild(diveCv); wrap.appendChild(diveEl); }
-      const x = st.sx[k] + st.dx[k], y = st.sy[k] + st.dy[k], cs = st.cs[k], e = p * p * (3 - 2 * p), R = lerp(cs * 0.7, Math.hypot(S.W, S.H) * 1.3, e * e), pc = opt.paper ? opt.paper() : null, rgb = pc ? [Math.round(pc[0] * 255), Math.round(pc[1] * 255), Math.round(pc[2] * 255)].join(',') : '246,236,217';
+      const x = st.sx[k] + st.dx[k], y = st.sy[k] + st.dy[k], cs = st.cs[k], e = p * p * (3 - 2 * p), R = lerp(cs * 0.7, Math.hypot(S.W, S.H) * 1.3, e * e), pc = NEXT ? pageGround() : opt.paper ? opt.paper() : null, rgb = pc ? [Math.round(pc[0] * 255), Math.round(pc[1] * 255), Math.round(pc[2] * 255)].join(',') : '246,236,217';
       diveEl.style.display = 'block'; diveEl.style.background = 'radial-gradient(circle at ' + x.toFixed(1) + 'px ' + y.toFixed(1) + 'px, rgba(' + rgb + ',' + Math.min(1, 0.25 + e * 1.2).toFixed(3) + ') 0, rgba(' + rgb + ',' + Math.min(1, e * 1.25).toFixed(3) + ') ' + (R * 0.72).toFixed(1) + 'px, rgba(' + rgb + ',0) ' + R.toFixed(1) + 'px)';
       diveGlyph(k, cs); diveCv.style.left = (x - (+diveCv.dataset.w) / 2).toFixed(2) + 'px'; diveCv.style.top = (y - (+diveCv.dataset.h) / 2).toFixed(2) + 'px'; diveCv.style.opacity = smooth(0.12, 0.7, p).toFixed(3); }
     W.diveDraw = diveDraw;
@@ -2432,13 +2567,13 @@
     function eyeBack7() { const E = star.E, T = star.Eto; E[0].x = eye7[0]; E[1].x = eye7[1]; E[2].x = eye7[2]; E[0].v = eye7[3]; E[1].v = eye7[4]; E[2].v = eye7[5]; T[0] = eye7[6]; T[1] = eye7[7]; T[2] = eye7[8]; cam.a = eye7[9]; cam.pitch.x = eye7[10]; cam.pitch.v = eye7[11]; tgt.pitch = eye7[12]; }
     function zoomEnd7(a, c) { const h = hand; eyeBack7(); eyeView(); starUnit(); starLens(0, c); const got = handScale(a); if (!(got > 0) || !handAt(a, h4)) return false;
       const ov = Math.log(h.s0 * Math.exp(h.zt) / got); h.top7 = got; h.zt = Math.log(got / h.s0); h.capped = true;
-      if (ov > 1e-9 && a.k != null && star.sel === a.k && !h.byCoast) { star.diveZ = Math.min(DIVE_Z, (star.diveZ || 0) + ov); star.diveT7 = S.t; if (star.diveZ >= DIVE_Z) { starDive(a.k); return false; } }
+      if (ov > 1e-9 && a.k != null && star.sel === a.k && !h.byCoast && !star.hold7) { star.diveZ = Math.min(DIVE_Z, (star.diveZ || 0) + ov); star.diveT7 = S.t; if (star.diveZ >= DIVE_Z) { starDive(a.k); return false; } }
       return true; }
     function zoomSolve() { const h = hand, a = h.anc, c = handFam(a); if (!c) return false;
       if (!(h.s0 > 0)) { h.s0 = handScale(a); if (!(h.s0 > 0)) return false; }
       const top = Math.min(handScaleMax(a), h.top7 > 0 ? h.top7 : 1e9); h.capped = false; eyeKeep7(); const p7 = cam.pitch.x, a7 = cam.a;   /* (the eye as this frame found it: the hold was true there) */
       for (let it = 0; it < 6; it += 1) { const now = handScale(a); if (!(now > 0)) { if (it > 0 && h.dir > 0 && zoomEnd7(a, c)) break; return false; }
-        let want = h.s0 * Math.exp(h.zt); if (want > top) { const ov = Math.log(want / top); want = top; h.zt = Math.log(top / h.s0); h.capped = true; if (ov > 1e-9 && a.k != null && star.sel === a.k && !h.byCoast) { star.diveZ = Math.min(DIVE_Z, (star.diveZ || 0) + ov); star.diveT7 = S.t; if (star.diveZ >= DIVE_Z) { starDive(a.k); return false; } } }   // (what the fingers spread past the end of the way in goes into the kanji itself: see starDive)
+        let want = h.s0 * Math.exp(h.zt); if (want > top) { const ov = Math.log(want / top); want = top; h.zt = Math.log(top / h.s0); h.capped = true; if (ov > 1e-9 && a.k != null && star.sel === a.k && !h.byCoast && !star.hold7) { star.diveZ = Math.min(DIVE_Z, (star.diveZ || 0) + ov); star.diveT7 = S.t; if (star.diveZ >= DIVE_Z) { starDive(a.k); return false; } } }   // (what the fingers spread past the end of the way in goes into the kanji itself: see starDive)
         const f = clamp(want / now, 0.4, 2.5); if (Math.abs(f - 1) < 2e-5) break;
         const free = zoomDolly(f); eyeView(); starUnit(); starLens(0, c); if (!handSolve() || (f > 1 && (!(handScale(a) >= now * 0.995) || Math.abs(cam.pitch.x - p7) > 0.08 || Math.abs(wrapA(cam.a - a7)) > 0.08))) { if (!(f > 1) || !zoomEnd7(a, c)) return false; break; }
         if (!free) { const got = handScale(a); if (got > 0) h.zt = Math.log(got / h.s0); break; } }

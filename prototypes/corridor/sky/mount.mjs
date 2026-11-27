@@ -192,8 +192,13 @@ function diveStep(dz, e) {
   if (!dive.open) return;
   if (!covered()) { dive.open = false; return; }
   e.preventDefault();
+  /* (level-up, the next look) ONE STROKE OPENS ONE ROOM. The spread that opened the page went straight on into the scene behind it 0.3 s later (his own hand, 27 Nov
+   * 21:00:53.6 to 21:00:53.9). The way deeper begins with a spread of its own: one that starts after the fingers have rested 300 ms over the open page. */
+  const nextLook = !!(window.__SKY__ && window.__SKY__.W && window.__SKY__.W.next), nowMs = performance.now();
+  if (nextLook) { if (!dive.rested && nowMs - (dive.last || dive.at || nowMs) > 300) dive.rested = true; dive.last = nowMs; }
   if (dz < 0) { dive.out -= dz; dive.deeper = 0; if (dive.out > 0.22) diveShut(); return; }
   dive.out = 0;
+  if (nextLook && !dive.rested) return;
   if (dive.deeper < 0) return;
   dive.deeper += dz;
   if (dive.deeper > 0.3) {
@@ -592,7 +597,7 @@ function start() {
       const key = t.kind === 'word' ? t.word : t.char;
       if (!d.has(t.kind, key)) return;
       d.open(t.kind, key);
-      if (t.dive) Object.assign(dive, { open: true, out: 0, deeper: 0, char: t.char, scale: 1 });
+      if (t.dive) Object.assign(dive, { open: true, out: 0, deeper: 0, char: t.char, scale: 1, at: performance.now(), last: 0, rested: false });
     },
   });
   window.__SKY__ = api;
