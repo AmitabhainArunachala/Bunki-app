@@ -2066,18 +2066,18 @@
       else if (hand.anc && hand.kind === 'zoom' && Math.hypot(hand.px - x, hand.py - y) < 3) { hand.t = S.t; star.hold = null; }
       else { const had = star.hold; handDrop(); if (handTake('zoom', handPick(x, y), x, y)) star.hold = null; else if (had && Math.hypot(had.x - x, had.y - y) < 3) { star.hold = had; had.t = S.t; } else star.hold = starAnchor(x, y); }
       if (hand.anc && hand.kind === 'zoom') { let z = dz; const st = star, hk = hand.anc.k;
-        if ((st.diveZ || 0) > 0 || (hand.capped && z > 0 && hk != null && st.sel === hk)) { const z0 = st.diveZ || 0, z1 = clamp(z0 + z, 0, DIVE_Z); z -= z1 - z0; st.diveZ = z1; if (z1 > 0) z = Math.min(z, 0); if (z1 >= DIVE_Z && hk != null) { starDive(hk); return; } }   // (star7) at the end of the way in the fingers' spread opens the kanji itself: see starDive
+        if ((st.diveZ || 0) > 0 || (hand.capped && z > 0 && hk != null && st.sel === hk)) { const z0 = st.diveZ || 0, z1 = clamp(z0 + z, 0, DIVE_Z); z -= z1 - z0; st.diveZ = z1; if (z1 > z0) st.diveT7 = S.t; if (z1 > 0) z = Math.min(z, 0); if (z1 >= DIVE_Z && hk != null) { starDive(hk); return; } }   // (star7) at the end of the way in the fingers' spread opens the kanji itself: see starDive
         { const pn = performance.now(), tn = zIn.t > 0 && Math.abs(pn - zIn.t) < 80 ? zIn.t : pn, zh = hand.zh || (hand.zh = []); if (zh.length && tn - zh[zh.length - 1][0] > 60) { zh.length = 0; hand.zb = 0; }   // (a pause: what the glide gave stands, the fingers begin anew)
           zh.push([tn, dz]); while (zh.length > 1 && tn - zh[0][0] > 100) zh.shift(); hand.zc = 0; hand.zcDone = false; hand.glass = !!held; hand.zp = zIn.p;
           if (hand.zb) { if (z * hand.zb > 0) { const pay = Math.sign(z) * Math.min(Math.abs(z), Math.abs(hand.zb)); z -= pay; hand.zb -= pay; } else hand.zb = 0; } }
         hand.dz += z; (hand.zq || (hand.zq = [])).push([z, handGap('tz'), 0]); hand.dir = dz; hand.t = S.t; }
-      if (dz > 0 && star.fzTo > 1e-3) { sray(x, y, sv); if (sv[1] < 0.985) star.orb += wrapA(Math.atan2(sv[0], sv[2]) - cam.a) * Math.min(1, dz * 0.9 / star.fzTo); star.fzTo = Math.max(0, star.fzTo - dz * 0.9); return; }   // coming down from the farthest view: the eye turns toward what is under the pointer as it comes
+      if (dz > 0 && star.fzTo > 1e-3) { sray(x, y, sv); if (sv[1] < 0.985) star.orb += wrapA(Math.atan2(sv[0], sv[2]) - cam.a) * Math.min(1, dz * 0.9 / star.fzTo); star.fzTo = Math.max(0, star.fzTo - dz * 0.9); star.fzAt7 = wh.pin7 || pinch.ids.size >= 2 ? S.t : -9; return; }   // coming down from the farthest view: the eye turns toward what is under the pointer as it comes
       if (hand.anc && hand.kind === 'zoom' && star.fzTo <= 1e-3) return;   // (star7) what the fingers hold is carried by them exactly, in the frame itself: see zoomSolve. What follows is the older way, for where nothing can be held
       sray(x, y, sv); const E = star.Eto, dh2 = sv[0] * sv[0] + sv[2] * sv[2]; if (dh2 < 1e-4) return;
       const bq = (E[0] * sv[0] + E[2] * sv[2]) / dh2, r2 = E[0] * E[0] + E[2] * E[2], t = -bq + Math.sqrt(Math.max(0, bq * bq - (r2 - STAR_R * STAR_R) / dh2)); if (!(t > 1)) return;   // how far along that line the wall of figure stars stands
       let t2 = t * Math.exp(-dz);
       if (dz > 0) t2 = Math.max(t2, Math.min(t, 170));
-      else { const RB = 0.66 * STAR_R, disc = bq * bq - (r2 - RB * RB) / dh2, sMin = Math.min(0, disc >= 0 ? -bq - Math.sqrt(disc) : -bq), tMax = t - sMin; if (t2 > tMax) { star.fzTo = Math.min(1, star.fzTo + Math.log(t2 / tMax) * 0.9); t2 = tMax; } }   // past the far side of the ring the eye rises to the farthest view: the whole ring round the zenith
+      else { const RB = 0.66 * STAR_R, disc = bq * bq - (r2 - RB * RB) / dh2, sMin = Math.min(0, disc >= 0 ? -bq - Math.sqrt(disc) : -bq), tMax = t - sMin; if (t2 > tMax) { star.fzTo = Math.min(1, star.fzTo + Math.log(t2 / tMax) * 0.9); star.fzAt7 = wh.pin7 || pinch.ids.size >= 2 ? S.t : -9; t2 = tMax; } }   // past the far side of the ring the eye rises to the farthest view: the whole ring round the zenith
       const s = t - t2; star.Eto = [E[0] + sv[0] * s, clamp(E[1] + sv[1] * s, 40, 26 * star.u), E[2] + sv[2] * s];
     }
     /** Carry the eye to a place, a direction and a width of view (smoothly; at once under reduced motion). */
@@ -2107,7 +2107,7 @@
     /** The stars' own clock: where the eye is, each frame. Travel begun by a touch runs its course unless his hand takes over; everything else follows his hand with a little weight. */
     function starStep(dt, on) {
       if (!star.ok) return;
-      { const st = star; if (st.diveZ > 0 && !(hand.anc && hand.kind === 'zoom') && !(st.dove >= 0 && S.t - (st.doveAt || 0) < 0.5)) { st.diveZ = Math.max(0, st.diveZ - dt * DIVE_Z / 0.42); if (!(st.diveZ > 0)) st.dove = -1; } else if (!(st.diveZ > 0)) st.dove = -1;
+      { const st = star; if (st.diveZ > 0 && !(hand.anc && hand.kind === 'zoom') && (S.t - (st.diveT7 || -9) > 0.9 || (hand.anc && hand.kind !== 'zoom')) && !(st.dove >= 0 && S.t - (st.doveAt || 0) < 0.5)) { st.diveZ = Math.max(0, st.diveZ - dt * DIVE_Z / 0.42); if (!(st.diveZ > 0)) st.dove = -1; } else if (!(st.diveZ > 0)) st.dove = -1;
         { const kf = 1 - st.fzS, act = st.act7; st.stoodK = kf;
           if (st.fzS > 0.5) st.wasFar7 = true; else if (st.wasFar7 && st.fzS < 0.02 && st.fzTo <= 1e-3) { st.wasFar7 = false; st.panned7 = true; }   // (come down from the farthest view: who stands forward here is decided as after a carry)
           const rest7 = st.home && st.ok && st.kk > 0.99 && !hand.anc && !st.fly && !pt.down && st.sel < 0 && st.word < 0 && !st.wv && st.con1 < 0 && st.fzTo <= 1e-3 && st.fzS < 0.02 && !(W.web && W.web.isOpen()) && !(wh.po || wh.pp) && Math.abs(vel.a) < 0.003, quiet7 = performance.now() - wh.t;
@@ -2145,7 +2145,7 @@
           if (st.prev) { st.prev.a -= dt / 0.25; if (st.prev.a <= 0 || S.reduced) { layMarks(st.prev.lay, 2, 0); st.prev = null; } }   // the words of the star let go leave in a quarter of a second (they are not cut off)
           if (st.thread && !(fl && fl.thread)) { st.thread.a1 -= dt / 0.25; if (st.thread.a1 <= 0 || S.reduced) st.thread = null; } }   // the thread he flew along stays lit until he has arrived, then gives way to the same word in the star's own ring
         const isFar = star.fzTo > 0.5; if (isFar !== star.far) { star.far = isFar; if (W.onOver && on) W.onOver(isFar); } }
-      if (!star.fly) { spring(star.fz, star.fzTo, 3.4, dt); if (Math.abs(star.fz.x - star.fzTo) < 0.0015) { star.fz.x = star.fzTo; star.fz.v = 0; } } if (S.reduced) star.fz.x = star.fzTo; /* (by the wheel the fold takes about a second; by the seal it follows the flight, see starStep) */ { const q = clamp(star.fz.x, 0, 1); star.fzS = q * q * (3 - 2 * q); }
+      if (!star.fly) { spring(star.fz, star.fzTo, S.t - (star.fzAt7 || -9) < 0.7 ? 22 : 3.4, dt);   /* (star7) under a pad's pinch the fold keeps up with the fingers */ if (Math.abs(star.fz.x - star.fzTo) < 0.0015) { star.fz.x = star.fzTo; star.fz.v = 0; } } if (S.reduced) star.fz.x = star.fzTo; /* (by the wheel the fold takes about a second; by the seal it follows the flight, see starStep) */ { const q = clamp(star.fz.x, 0, 1); star.fzS = q * q * (3 - 2 * q); }
       S.Fz = Math.exp(lerp(star.lf.x, starLzen(), star.fzS)); S.zen = star.fzS * star.kk;
     }
     /* the focal length of the farthest view: the foot of the ring of stars (a little under the horizon) just inside the shorter side of the view */
@@ -2366,7 +2366,7 @@
     /** The hand takes hold: kind 'drag' (a mouse, a pen, one finger), 'pad' (two fingers on a trackpad) or 'zoom' (a pinch, a wheel, two fingers on glass). Whatever still carried the sky stops: it is held where it is seen. */
     function handTake(kind, a, x, y) {
       const c = handFam(a); if (!c || !c.ok || !handOpen() || !handAt(a, h4)) { handDrop(); return false; }
-      hand.anc = a; hand.kind = kind; hand.gx = hand.px = x; hand.gy = hand.py = y; hand.rx = 0; hand.ry = 0; hand.t = S.t; hand.va = 0; hand.vp = 0; hand.sp = 0; hand.free = 0; hand.coast = null; hand.dz = 0; hand.s0 = 0; hand.zt = 0; hand.over = 0; hand.capped = false; hand.oa = 0; hand.op = 0; hand.q = []; hand.zq = []; hand.zh = []; hand.zb = 0; hand.zc = 0; hand.zcDone = false; hand.byCoast = false; star.wish = -1;
+      hand.anc = a; hand.kind = kind; hand.gx = hand.px = x; hand.gy = hand.py = y; hand.rx = 0; hand.ry = 0; hand.t = S.t; hand.va = 0; hand.vp = 0; hand.sp = 0; hand.free = 0; hand.coast = null; hand.dz = 0; hand.s0 = 0; hand.zt = 0; hand.over = 0; hand.capped = false; hand.top7 = 0; hand.oa = 0; hand.op = 0; hand.q = []; hand.zq = []; hand.zh = []; hand.zb = 0; hand.zc = 0; hand.zcDone = false; hand.byCoast = false; star.wish = -1;
       star.glide = null; star.hold = null; star.orb = 0; wh.po = 0; wh.pp = 0; vel.a = vel.yaw = vel.pitch = 0; tgt.pitch = cam.pitch.x; cam.pitch.v = 0;
       { const act = star.act7; if (act) for (const ci of act) { const c = star.cons[ci]; if (!c) continue; if (c.off7 && c.o7) c.off7 = [c.o7[0], c.o7[1], c.o7[2]]; if (c.m7 && c.mm7) c.m7 = c.mm7; } }   // (star7) a hand that takes hold takes the sky as it stands: a family on its way forward stays as large as it has come to be (and goes on when the sky is next carried and let go); one on its way back goes on when the hand has let go
       return true;
@@ -2416,16 +2416,27 @@
     function zoomDolly(f) { if (!handPlace()) return false; const E = view.eye; let x = G7[0] + (E[0] - G7[0]) / f, y = G7[1] + (E[1] - G7[1]) / f, z = G7[2] + (E[2] - G7[2]) / f, free = true;
       if (f < 1) { const dx = E[0] - G7[0], dy = E[1] - G7[1], dz = E[2] - G7[2], L = Math.hypot(dx, dy, dz) || 1, ux = dx / L, uz = dz / L, dh2 = ux * ux + uz * uz, want = L / f - L; let sMax = 1e9;   // drawing back ends at the far side of the ring, along the way the eye is going (as it always did)
         if (dh2 > 1e-6) { const b = (E[0] * ux + E[2] * uz) / dh2, disc = b * b - (E[0] * E[0] + E[2] * E[2] - RB7 * RB7) / dh2; sMax = disc >= 0 ? -b + Math.sqrt(disc) : Math.max(0, -b); }
-        if (want > sMax) { if (sMax < 0.5) { star.fzTo = Math.min(1, star.fzTo + Math.log(1 / f) * 0.9); return false; }   // past it the eye rises to the farthest view: the whole ring round the zenith
+        if (want > sMax) { if (sMax < 0.5) { star.fzTo = Math.min(1, star.fzTo + Math.log(1 / f) * 0.9); star.fzAt7 = wh.pin7 || pinch.ids.size >= 2 ? S.t : -9; return false; }   // past it the eye rises to the farthest view: the whole ring round the zenith
           const k = (L + sMax) / L; x = G7[0] + dx * k; y = G7[1] + dy * k; z = G7[2] + dz * k; free = false; } }
       eyeSet(x, clamp(y, EYE_LO, eyeHi()), z); return free; }
+    /* (star7) THE END OF THE WAY IN. The eye is sent toward what the fingers hold and the hold is solved again; where that cannot be done any more (the held thing would leave the
+     * view: a kanji of a family that stands forward is drawn far from where it truly is, and the nearer the eye comes the farther) the eye is put back where it last stood true,
+     * and that size is the largest this hold can have (h.top7). The hand keeps what it holds. (Until 27 Nov the hand let go there, the next step of the same spread took a family
+     * BEHIND, and the eye flew on into it: recorded from his own hand at 17:18:49, a kanji of the family in front, 85 px, never framed.) */
+    const eye7 = new Float64Array(13);
+    function eyeKeep7() { const E = star.E, T = star.Eto; eye7[0] = E[0].x; eye7[1] = E[1].x; eye7[2] = E[2].x; eye7[3] = E[0].v; eye7[4] = E[1].v; eye7[5] = E[2].v; eye7[6] = T[0]; eye7[7] = T[1]; eye7[8] = T[2]; eye7[9] = cam.a; eye7[10] = cam.pitch.x; eye7[11] = cam.pitch.v; eye7[12] = tgt.pitch; }
+    function eyeBack7() { const E = star.E, T = star.Eto; E[0].x = eye7[0]; E[1].x = eye7[1]; E[2].x = eye7[2]; E[0].v = eye7[3]; E[1].v = eye7[4]; E[2].v = eye7[5]; T[0] = eye7[6]; T[1] = eye7[7]; T[2] = eye7[8]; cam.a = eye7[9]; cam.pitch.x = eye7[10]; cam.pitch.v = eye7[11]; tgt.pitch = eye7[12]; }
+    function zoomEnd7(a, c) { const h = hand; eyeBack7(); eyeView(); starUnit(); starLens(0, c); const got = handScale(a); if (!(got > 0) || !handAt(a, h4)) return false;
+      const ov = Math.log(h.s0 * Math.exp(h.zt) / got); h.top7 = got; h.zt = Math.log(got / h.s0); h.capped = true;
+      if (ov > 1e-9 && a.k != null && star.sel === a.k && !h.byCoast) { star.diveZ = Math.min(DIVE_Z, (star.diveZ || 0) + ov); star.diveT7 = S.t; if (star.diveZ >= DIVE_Z) { starDive(a.k); return false; } }
+      return true; }
     function zoomSolve() { const h = hand, a = h.anc, c = handFam(a); if (!c) return false;
       if (!(h.s0 > 0)) { h.s0 = handScale(a); if (!(h.s0 > 0)) return false; }
-      const top = handScaleMax(a); h.capped = false;
-      for (let it = 0; it < 6; it += 1) { const now = handScale(a); if (!(now > 0)) return false;
-        let want = h.s0 * Math.exp(h.zt); if (want > top) { const ov = Math.log(want / top); want = top; h.zt = Math.log(top / h.s0); h.capped = true; if (ov > 1e-9 && a.k != null && star.sel === a.k && !h.byCoast) { star.diveZ = Math.min(DIVE_Z, (star.diveZ || 0) + ov); if (star.diveZ >= DIVE_Z) { starDive(a.k); return false; } } }   // (what the fingers spread past the end of the way in goes into the kanji itself: see starDive)
+      const top = Math.min(handScaleMax(a), h.top7 > 0 ? h.top7 : 1e9); h.capped = false; eyeKeep7(); const p7 = cam.pitch.x, a7 = cam.a;   /* (the eye as this frame found it: the hold was true there) */
+      for (let it = 0; it < 6; it += 1) { const now = handScale(a); if (!(now > 0)) { if (it > 0 && h.dir > 0 && zoomEnd7(a, c)) break; return false; }
+        let want = h.s0 * Math.exp(h.zt); if (want > top) { const ov = Math.log(want / top); want = top; h.zt = Math.log(top / h.s0); h.capped = true; if (ov > 1e-9 && a.k != null && star.sel === a.k && !h.byCoast) { star.diveZ = Math.min(DIVE_Z, (star.diveZ || 0) + ov); star.diveT7 = S.t; if (star.diveZ >= DIVE_Z) { starDive(a.k); return false; } } }   // (what the fingers spread past the end of the way in goes into the kanji itself: see starDive)
         const f = clamp(want / now, 0.4, 2.5); if (Math.abs(f - 1) < 2e-5) break;
-        const free = zoomDolly(f); eyeView(); starUnit(); starLens(0, c); if (!handSolve()) return false;
+        const free = zoomDolly(f); eyeView(); starUnit(); starLens(0, c); if (!handSolve() || (f > 1 && (!(handScale(a) >= now * 0.995) || Math.abs(cam.pitch.x - p7) > 0.08 || Math.abs(wrapA(cam.a - a7)) > 0.08))) { if (!(f > 1) || !zoomEnd7(a, c)) return false; break; }
         if (!free) { const got = handScale(a); if (got > 0) h.zt = Math.log(got / h.s0); break; } }
       return true; }
     /* (star7) THE SWING. Option and two fingers on the trackpad (or the right button, dragged) turn the eye about what the hand holds: the held thing stays where it is on the screen,
@@ -2515,8 +2526,8 @@
         if (pinch.ids.size < 2 && S.t - h.t > ZOOM_REST) { zoomDown(); return; }
         starUnit(); starLens(dt); star.lensAt = S.frame; handFeed(h.zq, dt, (a) => { h.zt += a; }); if (!zoomSolve()) { handDrop(); return; }
         if (h.byCoast) { h.byCoast = false; if (Math.abs(h.zt - h.zw) > 1e-9) h.zc = 0; }   // (the end of the way in or out: there the glide ends)
-        { const st = star, a = h.anc; if (a.k != null && st.sel !== a.k && h.dir > 0 && starSize(a.k, handScale(a) * st.u, st.cons[st.con[a.k]].m) >= CLOSE_IN) starSelHere(a.k);   // (star7) the kanji the fingers have brought near is framed where it stands
-          if (st.sel >= 0 && h.dir < 0 && st.cs[st.sel] > 0 && st.cs[st.sel] < CLOSE_OUT && !(st.diveZ > 0)) W.starLetGo(true); } }
+        { const st = star, a = h.anc; if (a.k != null && st.sel !== a.k && h.dir > 0 && (h.capped || starSize(a.k, handScale(a) * st.u, st.cons[st.con[a.k]].m) >= CLOSE_IN)) { if (starSelHere(a.k)) { st.selK7 = a.k; st.selCs7 = starSize(a.k, handScale(a) * st.u, st.cons[st.con[a.k]].m); } }   // (star7) the kanji the fingers have brought near is framed where it stands
+          if (st.sel >= 0 && h.dir < 0 && st.cs[st.sel] > 0 && st.cs[st.sel] < Math.min(CLOSE_OUT, st.selK7 === st.sel && st.selCs7 > 0 ? st.selCs7 * 0.8 : 1e9) && !(st.diveZ > 0)) W.starLetGo(true); } }
       else if (h.kind === 'orb') { if (S.t - h.t > ZOOM_REST && !h.drag) { handDrop(); return; }
         starUnit(); starLens(dt); star.lensAt = S.frame; if (h.oa || h.op) { orbitAbout(-h.oa * 0.004, h.op * 0.004); h.oa = 0; h.op = 0; starUnit(); starLens(0, true); } }
       else { if (h.kind === 'settle' && (S.t - h.t > 0.9 || (S.t - h.t > 0.12 && !(star.planeMove >= S.frame - 2) && eyeRests()))) { for (let c = 0; c < 3; c += 1) if (Math.abs(star.E[c].x - star.Eto[c]) < 0.4) { star.E[c].x = star.Eto[c]; star.E[c].v = 0; } star.planesAt = [cam.a, cam.pitch.x, star.E[0].x, star.E[1].x, star.E[2].x, star.lf.x]; handDrop(); return; }   // (the families have taken their planes: the hand lets go, and those planes stand for as long as the eye rests where it is, see starLens)
@@ -2586,7 +2597,7 @@
     const notched = (v) => { const a = Math.abs(v); if (a < 4) return false; const q = a / NOTCH; return (Math.abs(q - Math.round(q)) < 1e-4 && Math.abs(a - Math.round(a)) > 1e-6) || (a >= 100 && (a % 100 === 0 || a % 120 === 0)) || a % 53 === 0; };
     function wheelKind(e) {
       const now = performance.now(), m = Math.hypot(e.deltaX, e.deltaY); wh.fresh = now - wh.t > 200 || (wh.m < 5 && m > Math.max(8, wh.m * 3)); wh.t = now; wh.m = m;
-      if (e.ctrlKey) return 'pinch';
+      wh.pin7 = !!e.ctrlKey && e.deltaMode === 0 && !notched(e.deltaY); if (e.ctrlKey) return 'pinch';
       if (e.deltaMode !== 0) return (wh.kind = 'mouse');
       if (e.deltaX !== 0) return (wh.kind = 'pad');
       if (wh.fresh || !wh.kind) wh.kind = notched(e.deltaY) ? 'mouse' : 'pad'; else if (wh.kind === 'mouse' && !notched(e.deltaY)) wh.kind = 'pad';
@@ -2707,21 +2718,22 @@
      * two can be compared afterwards. It runs ONLY on a local preview (127.0.0.1 or localhost) and ONLY after the page was opened once with ?handlog=<port> (kept for that origin;
      * ?handlog=off ends it); it posts to http://127.0.0.1:<port>/hand on the same machine and nowhere else. It records gestures on the sky's own box (wheel steps, pinch, pointer
      * presses, a few keys), wheel steps over a page, the living scene or the poster lying on top of it, and the eye's state while the hand moves (in every order, with
-     * how long the sky's own frame took); no text, no study record. Off, it costs nothing: none of this is installed. */
+     * how long the sky's own frame took), and the browser's own account of each long frame (which script it was busy in); no text, no study record. Off, it costs nothing: none of this is installed. */
     (function handLog() { let port = ''; try { const q = new URLSearchParams(location.search).get('handlog'); if (q != null) { if (/^\d{4,5}$/.test(q)) localStorage.setItem('bunki-sky-handlog', q); else localStorage.removeItem('bunki-sky-handlog'); } port = localStorage.getItem('bunki-sky-handlog') || ''; } catch (err) { port = ''; }
       if (!/^\d{4,5}$/.test(port) || !/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) return;
       const url = 'http://127.0.0.1:' + port + '/hand', sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ev = [], fr = [], idle = []; let seq = 0, lastIn = -1e9, lastT = 0, sentMeta = false;
       const now = () => Math.round(performance.now() * 10) / 10, r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000, loc = (e) => { const r = wrap.getBoundingClientRect(); return [r1(e.clientX - r.left), r1(e.clientY - r.top)]; };
       wrap.addEventListener('wheel', (e) => { lastIn = performance.now(); const q = loc(e); ev.push([now(), 'w', r3(e.deltaX), r3(e.deltaY), e.ctrlKey ? 1 : 0, e.altKey ? 1 : 0, e.deltaMode, q[0], q[1], e.target === canvas ? 1 : 0]); }, { capture: true, passive: true });
-      window.addEventListener('wheel', (e) => { const el = e.target; if (!el || !el.closest || wrap.contains(el)) return; lastIn = performance.now(); ev.push([now(), 'W', r3(e.deltaX), r3(e.deltaY), e.ctrlKey ? 1 : 0, e.altKey ? 1 : 0, e.deltaMode, Math.round(e.clientX), Math.round(e.clientY), el.closest('dialog.lw-dialog') ? 'scene' : el.closest('#sheet') ? 'page' : el.closest('[class*="kp-"]') ? 'poster' : 'other']); }, { capture: true, passive: true });   /* (a pinch or a two-finger move over what lies on top of the sky: a kanji's page, the living scene, the poster) */
+      window.addEventListener('wheel', (e) => { const el = (e.composedPath && e.composedPath()[0]) || e.target; if (!el || !el.closest || wrap.contains(el)) return;   /* (the sky is a shadow tree: seen from the window a step on it names the host, so the step's own first target is asked) */ lastIn = performance.now(); ev.push([now(), 'W', r3(e.deltaX), r3(e.deltaY), e.ctrlKey ? 1 : 0, e.altKey ? 1 : 0, e.deltaMode, Math.round(e.clientX), Math.round(e.clientY), el.closest('dialog.lw-dialog') ? 'scene' : el.closest('#sheet') ? 'page' : el.closest('[class*="kp-"]') ? 'poster' : 'other']); }, { capture: true, passive: true });   /* (a pinch or a two-finger move over what lies on top of the sky: a kanji's page, the living scene, the poster) */
+      try { let nL = 0; new PerformanceObserver((list) => { for (const e of list.getEntries()) { if ((nL += 1) > 3000) return; ev.push([r1(e.startTime), 'L', r1(e.duration), r1(e.blockingDuration || 0), e.renderStart ? r1(e.renderStart - e.startTime) : -1, e.styleAndLayoutStart ? r1(e.styleAndLayoutStart - e.startTime) : -1, (e.scripts || []).slice(0, 5).map((q) => [q.invokerType || '', String(q.invoker || '').replace(location.origin, '').slice(0, 90), String(q.sourceURL || '').replace(location.origin, '').slice(0, 110), String(q.sourceFunctionName || '').slice(0, 50), r1(q.duration), r1(q.forcedStyleAndLayoutDuration || 0), q.sourceCharPosition || 0])]); } }).observe({ type: 'long-animation-frame', buffered: true }); } catch (err) { /* a browser without that entry */ }   /* (what kept the page busy in a frame of 50 ms or more: the browser's own account, with the script's address and function, so a freeze can be named; no content of the page) */
       for (const t of ['gesturestart', 'gesturechange', 'gestureend']) wrap.addEventListener(t, (e) => { lastIn = performance.now(); ev.push([now(), 'g', t.slice(7), r3(e.scale || 0)]); }, { capture: true, passive: true });
-      for (const t of ['pointerdown', 'pointerup', 'pointercancel']) wrap.addEventListener(t, (e) => { lastIn = performance.now(); const q = loc(e); ev.push([now(), t === 'pointerdown' ? 'd' : 'u', q[0], q[1], e.pointerType, e.button]); }, { capture: true, passive: true });
+      for (const t of ['pointerdown', 'pointerup', 'pointercancel']) wrap.addEventListener(t, (e) => { lastIn = performance.now(); const q = loc(e); let on = ''; try { const hh = pick(q[0], q[1]); on = hh ? hh.t + ':' + (hh.i != null ? hh.i : hh.id != null ? hh.id : '') : ''; } catch (err) { on = '?'; } ev.push([now(), t === 'pointerdown' ? 'd' : 'u', q[0], q[1], e.pointerType, e.button, on]); }   /* (on: what the sky's own rule finds under the press: s a kanji, sw or w a word, sc a family's name, nothing) */, { capture: true, passive: true });
       wrap.addEventListener('pointermove', (e) => { if (e.buttons) { lastIn = performance.now(); const q = loc(e); ev.push([now(), 'm', q[0], q[1]]); } }, { capture: true, passive: true });
       window.addEventListener('keydown', (e) => { if (['Alt', 'Control', 'Meta', 'Shift', 'Escape', 'Enter'].indexOf(e.key) >= 0 && !e.repeat) ev.push([now(), 'k', e.key]); }, true);
       const hl = [0, 0];
       const tick = (t) => { const dt = t - lastT; lastT = t; if (idle.length < 150 && dt > 0 && dt < 200) idle.push(dt);   // (how fast this screen draws, with no hand on it)
         if (t - lastIn < 1800 && (star.ok || W.lens !== 'star')) { const h = hand, a = h.anc; let hs = 0, hx = 0, hy = 0; if (a) { try { hs = handScale(a) * star.u; if (handAt(a, hl)) { hx = hl[0]; hy = hl[1]; } } catch (err) { hs = -1; } }
-          fr.push([now(), r1(dt), r3(star.unit), Math.round(Math.hypot(star.E[0].x, star.E[2].x)), Math.round(star.E[1].x), r3(cam.a), r3(cam.pitch.x), h.kind || '', a ? (a.k != null ? 'k' + a.k : a.w ? 'w' : 'c' + a.ci) : '', r3(hs), r1(hx), r1(hy), r1(h.gx || 0), r1(h.gy || 0), wh.kind || '', r3(star.fzS), star.sel, r3(star.diveZ || 0), W.lens, api.wall && api.wall.mode ? api.wall.mode() : '', r1(tgt.offZ), r1(cam.offZ.x), r3(tgt.ov), W.web && W.web.isOpen() ? 1 : 0, document.documentElement.hasAttribute('data-lens-open') ? 1 : 0, S.paused ? 1 : 0, r1(S.workMs || 0)]); }
+          fr.push([now(), r1(dt), r3(star.unit), Math.round(Math.hypot(star.E[0].x, star.E[2].x)), Math.round(star.E[1].x), r3(cam.a), r3(cam.pitch.x), h.kind || '', a ? (a.k != null ? 'k' + a.k : a.w ? 'w' : 'c' + a.ci) : '', r3(hs), r1(hx), r1(hy), r1(h.gx || 0), r1(h.gy || 0), wh.kind || '', r3(star.fzS), star.sel, r3(star.diveZ || 0), W.lens, api.wall && api.wall.mode ? api.wall.mode() : '', r1(tgt.offZ), r1(cam.offZ.x), r3(tgt.ov), W.web && W.web.isOpen() ? 1 : 0, document.documentElement.hasAttribute('data-lens-open') ? 1 : 0, S.paused ? 1 : 0, r1(S.workMs || 0), a && a.k != null ? r1(star.cs[a.k] || 0) : 0, h.capped ? 1 : 0, api.wall && api.wall.mode && api.wall.mode() ? r3(api.wall.view().k) : 0]); }
         requestAnimationFrame(tick); };
       requestAnimationFrame(tick);
       const flush = (last, hello) => { if (!hello && !ev.length && !fr.length) return; const body = { sid, seq: (seq += 1), at: new Date().toISOString(), ev: ev.splice(0), fr: fr.splice(0) };

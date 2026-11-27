@@ -382,6 +382,29 @@ await wheel(VW / 2, VH * 0.42, 0, 14, 30, ['Control']); await sleep(2600);
     out.arrivalWait = { before: w0, after: w1 };
     say('the arrival: it can wait for the eye', !!w0 && w0.hold && w0.t === 0 && !w1.hold && w1.t > 0.1, `opened with ?arrive=wait the sky stands at the beginning of its arrival for as long as nothing moves (0.9 s: ${w0 ? fmt(w0.t * 100, 0) : '?'} % of the way); the pointer moves and it comes (${fmt(w1.t * 100, 0)} % of the way 0.7 s later)`); }
 
+/* ---------------------------------------------------------------- 11. his own hand, 27 Nov: an ordinary kanji of the family in front; out to the whole ring and back */
+/* What his recording of 17:16 to 17:20 showed and this probe had not asked: section 7b takes a FIGURE kanji of the family in front, which is drawn two to three times as large
+ * as an ordinary member. On an ordinary member the eye could come no nearer than about 85 px of the glyph; the hold was dropped there, a family behind was taken, the eye flew
+ * on into it, the kanji was never framed and a pinch back did nothing after. And from the farthest view the fold ran a second behind the fingers. */
+{ await open(); const st11 = await state(), all11 = await written();
+  const inF = (o) => o.x > 220 && o.x < VW - 260 && o.y > 150 && o.y < VH - 190, pool = all11.filter((o) => o.fam === st11.lead && !o.fig && inF(o)).sort((p, q) => q.cs - p.cs), mem = pool[Math.min(2, pool.length - 1)];
+  if (mem) {
+    const stg = () => page.evaluate((k) => { const a = window.__SKY__, st = a.W.star, sheet = document.getElementById('sheet'); return { sel: st.sel, cs: st.cs[k], x: st.sx[k] + st.dx[k], y: st.sy[k] + st.dy[k], dive: st.diveZ || 0, unit: st.unit, sheet: !!sheet && sheet.getClientRects().length > 0 && getComputedStyle(sheet).visibility !== 'hidden' }; }, mem.k);
+    await page.mouse.move(mem.x, mem.y); await sleep(250); const m0 = await stg(); let m1 = m0, spreads = 0, framed = 0, top = m0.cs;
+    while (spreads < 4 && !m1.sheet) { spreads += 1; await wheel(mem.x, mem.y, 0, -Math.log(4.5) * 100 / 40, 40, ['Control'], 'even'); m1 = await stg(); if (m1.sel === mem.k && !framed) framed = spreads; top = Math.max(top, m1.cs); await sleep(650); m1 = await stg(); }   // (one spread of 4.5, the hand lifts, the next)
+    await shot('11-member-page'); out.member = { ch: mem.ch, from: m0.cs, top, framed, spreads, sheet: m1.sheet };
+    say('his hand: an ordinary kanji of the family in front is framed by the fingers and its page opens', framed > 0 && m1.sheet && spreads <= 3, `${mem.ch} (${fmt(m0.cs, 1)} px, family ${mem.fam}) ${framed ? 'was framed in spread ' + framed : 'was never framed'}, as large as ${fmt(top, 1)} px; its page ${m1.sheet ? 'opened in spread ' + spreads : 'did not open in ' + spreads + ' spreads'}, with no click`);
+    if (m1.sheet) { await page.keyboard.press('Escape'); await sleep(1000); const m2 = await stg(), off = Math.hypot(m2.x - mem.x, m2.y - mem.y); await shot('11-member-page-closed');
+      say('his hand: the page closed, the sky is where the fingers left it', !m2.sheet && m2.sel === mem.k && off < 14 && Math.abs(m2.cs - top) < 2, `${mem.ch} is ${fmt(m2.cs, 1)} px, ${fmt(off, 1)} px from the pointer, ${m2.sel === mem.k ? 'still framed' : 'no longer framed'}`); }
+    for (let i = 0; i < 5; i += 1) { await wheel(mem.x, mem.y, 0, Math.log(4.5) * 100 / 30, 30, ['Control'], 'even'); await sleep(350); }
+    const m3 = await stg(); say('his hand: fingers together again lead out', m3.sel < 0 && m3.unit < 12, `nothing is framed (${m3.sel}) and the sky's measure is ${fmt(m3.unit, 1)} (it stood at 778 and would not move)`);
+  } else say('his hand: an ordinary kanji of the family in front is framed by the fingers and its page opens', false, 'no ordinary member of the family in front is in view');
+  await open(); const fx = VW / 2, fy = VH / 2 - 40, fold = () => page.evaluate(() => { const st = window.__SKY__.W.star; return { at: st.fzS, to: st.fzTo }; });
+  await page.mouse.move(fx, fy); for (let i = 0; i < 8 && (await fold()).to < 0.999; i += 1) { await wheel(fx, fy, 0, 4.2, 30, ['Control'], 'even'); await sleep(350); }
+  await sleep(2500); const f0 = await fold(); await wheel(fx, fy, 0, -61 / 58, 58, ['Control'], 'even'); const f1 = await fold(); await sleep(1500); const f2 = await fold();
+  const made = Math.abs(f2.at - f0.at) > 1e-6 ? (f1.at - f0.at) / (f2.at - f0.at) : 1; out.fold = { f0, f1, f2, made };
+  say('his hand: back from the whole ring, the fold keeps up with the fingers', f0.at > 0.99 && f2.at < 0.6 && made > 0.7, `a spread of 1.84 in a second from the farthest view: when the fingers stop the fold has made ${fmt(made * 100, 0)} % of the way it will make (it stood at ${fmt(f1.at, 2)} and came to rest at ${fmt(f2.at, 2)}; on a one-second spring it had made 28 %)`); }
+
 if (errs.length) say('no page error', false, errs.slice(0, 3).join(' | ')); else say('no page error', true, 'none');
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify(out, null, 1));
 await browser.close();
