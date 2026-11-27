@@ -714,8 +714,8 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     }
     if (!relEntries.length) return;
 
-    const topSafe = 78;
-    const botSafe = 74;
+    const topSafe = 92;
+    const botSafe = 92;
     const sideSafe = 32;
     const availW = Math.max(320, vw - sideSafe * 2);
     const availH = Math.max(260, vh - topSafe - botSafe);
@@ -2174,11 +2174,15 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
         c.textAlign = 'center';
         c.textBaseline = 'middle';
 
-        // Top relation pill (e.g. "文化 ぶんか" for Words, "せい" for Sound, or "ANCHOR · KKLD #439" for Hero!)
+        // Top relation pill (e.g. "文化 ぶんか" for Words, "音 青 (せい)" for Sound, or "ANCHOR · 氵" for Hero!)
         let topStr = '';
         let topSub = '';
         if (card.isAnchor) {
-          topStr = relationLens === 'words' ? `ANCHOR · WORDS` : relationLens === 'sound' ? `SOUND CORE 「${it.phoneticCore || it.char}」` : `ANCHOR · ${it.radObj.displayChar}`;
+          topStr = relationLens === 'words'
+            ? `ANCHOR · WORDS`
+            : relationLens === 'sound'
+            ? `音 ${it.phoneticCore || it.char}${it.phoneticSound ? ` (${it.phoneticSound})` : ''}`
+            : `ANCHOR · ${it.radObj.displayChar}`;
         } else if (card.rel?.kind === 'word') {
           topStr = card.rel.label;
           topSub = card.rel.reading;
@@ -2190,9 +2194,16 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
           topStr = it.reading || it.gradeMeta.ja;
         }
 
+        const fitElev = (txt, maxW) => {
+          let s = String(txt || '');
+          if (!s || c.measureText(s).width <= maxW) return s;
+          while (s.length > 1 && c.measureText(`${s}…`).width > maxW) s = s.slice(0, -1);
+          return `${s}…`;
+        };
+
         c.font = `700 ${card.isAnchor ? 10.5 : (topSub ? 13 : 12.5)}px ${card.isAnchor ? SANS_STACK : MINCHO_STACK}`;
         c.fillStyle = accent;
-        c.fillText(topSub ? `${topStr} ${topSub}` : topStr, curX, y0 + 21);
+        c.fillText(fitElev(topSub ? `${topStr} ${topSub}` : topStr, w - 16), curX, y0 + 21);
 
         // Huge Sculptural Mincho Kanji Glyph!
         c.font = `700 ${card.isAnchor ? 74 : 58}px ${MINCHO_STACK}`;
@@ -2201,18 +2212,17 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
 
         // Clear English meaning (full compound meaning for Words, kanji meaning for Sound/Radical!)
         const meanStr = (!card.isAnchor && card.rel?.kind === 'word' && card.rel?.sub) ? card.rel.sub : it.meaning;
-        const cleanMean = meanStr.length > 18 ? `${meanStr.slice(0, 17)}…` : meanStr;
         c.font = `600 ${card.isAnchor ? 13.5 : 12.2}px ${SANS_STACK}`;
         c.fillStyle = isDark ? '#f3ede0' : '#171e29';
-        c.fillText(cleanMean, curX, y0 + h - (card.isAnchor ? 37 : 31));
+        c.fillText(fitElev(meanStr, w - 16), curX, y0 + h - (card.isAnchor ? 37 : 31));
 
-        // Compact dictionary footer (Grade · Radical · Strokes / Reading)
-        const footStr = card.isAnchor
-          ? `${[...new Set([it.on[0], it.kun[0]].filter(Boolean))].join('・')}  ·  ${it.gradeMeta.ja}${it.kkld ? ` · K#${it.kkld}` : ''}`
-          : `${it.gradeMeta.ja} · ${it.radObj.displayChar} ${it.radObj.en || ''} · ${it.strokes}画`.slice(0, 22);
+        // Compact dictionary footer (Grade · Radical · Strokes / Reading — measureText fitted, zero premature slice!)
+        const rawFoot = card.isAnchor
+          ? `${[...new Set([it.on[0], it.kun[0]].filter(Boolean))].join('・')} · ${it.gradeMeta.ja}${it.kkld ? ` · K#${it.kkld}` : ''}`
+          : `${it.gradeMeta.ja} · ${it.radObj.displayChar} ${it.radObj.en || ''} · ${it.strokes}画`;
         c.font = `500 10.5px ${SANS_STACK}`;
         c.fillStyle = isDark ? 'rgba(243,237,224,0.64)' : 'rgba(23,30,41,0.58)';
-        c.fillText(footStr, curX, y0 + h - 14);
+        c.fillText(fitElev(rawFoot, w - 16), curX, y0 + h - 14);
       }
       c.globalAlpha = 1;
     }
