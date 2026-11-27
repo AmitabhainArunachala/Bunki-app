@@ -520,6 +520,7 @@ function oldSleep() {
   if (!D || !layer || !skyStands()) return;
   const left = oldUntil - performance.now();
   if (left > 0) { clearTimeout(oldTimer); oldTimer = setTimeout(oldSleep, left + 20); return; }
+  oldSettleStop();   // (the time is up, by whichever clock: the early sleep's poll is done)
   if (!layer.classList.contains('active') || layer.inert) return;   // the app itself has put the first screen away: nothing here to keep
   D.hide();
   layer.inert = false; layer.classList.add('active');
@@ -565,10 +566,10 @@ function oldSettle(until) {
   let sig = null, still = performance.now(), active = 0;
   const tick = () => {
     oldSettleTimer = 0;
-    if (!oldShow || !skyStands() || oldUntil !== until) return;   // given back, or the deadline is no longer the load's own
+    if (!oldShow || !skyStands() || oldUntil !== until || document.getElementById('drift-layer') !== layer) return;   // given back, the deadline is no longer the load's own, or the layer is another element: the six seconds' timer stays
     const now = performance.now(); if (now >= until) return;      // the six seconds' own timer has it from here
-    if (document.hidden) { still = now; active = 0; }
-    else {
+    if (document.hidden || (oldSettle.hidAt && oldSettle.hidAt > still)) { still = now; active = 0; oldSettle.hidAt = 0; }
+    if (!document.hidden) {
       const words = document.querySelectorAll('#drift-layer #sky > .word'); let s2 = '', leaving = 0;
       for (const e of words) { if (e.style.pointerEvents === 'none') leaving += 1; const b = e.querySelector('.base'); s2 += (b ? b.textContent : '').trim() + '|'; }
       if (s2 !== sig) { sig = s2; still = now; }
@@ -577,6 +578,7 @@ function oldSettle(until) {
     }
     oldSettleTimer = setTimeout(tick, 120);
   };
+  if (!oldSettle.seen) { oldSettle.seen = true; document.addEventListener('visibilitychange', () => { oldSettle.hidAt = performance.now(); }); }   // (a page that was out of view between two looks: the stillness is counted again from its return)
   oldSettleStop(); oldSettleTimer = setTimeout(tick, 120);
 }
 function oldGiveBack() {
