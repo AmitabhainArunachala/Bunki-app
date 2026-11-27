@@ -616,7 +616,13 @@
       if (W.web) W.web.tap(h, e); };
     const onLeave = () => { pt.inside = false; S.par.x = 0; S.par.y = 0; setHover(null); };
     const onWheel = (e) => { e.preventDefault(); if (W.web && W.web.isOpen()) return; const dy = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
-      if (e.ctrlKey) { pullBack += dy; if (pullBack > 40 && tgt.ov < 0.5) setOver(true); else if (pullBack < -40 && tgt.ov > 0.5) setOver(false); return; }
+      if (e.ctrlKey) {
+        if (tgt.ov > 0.5) { if (dy < -2) setOver(false); return; }
+        if (dy > 0 && tgt.offZ <= -235 && Math.abs(cam.yaw.x) < 0.5) { pullBack += dy; if (pullBack > 36) { setOver(true); pullBack = 0; } }
+        else { pullBack = 0; fly(-dy * 8.5); }
+        if (W.onTouch) W.onTouch('fly');
+        return;
+      }
       if (tgt.ov > 0.5) { pullBack += dy; if (pullBack > 160) setOver(false); return; }
       if (Math.abs(e.deltaX) > Math.abs(dy) * 1.2) cam.a += e.deltaX * 0.9 / Math.max(400, RE + cam.offZ.x);
       else { if (dy < 0 && tgt.offZ <= -239 && Math.abs(cam.yaw.x) < 0.5) { pullBack -= dy; if (pullBack > 420) setOver(true); } else pullBack = 0; fly(dy * 1.15); }

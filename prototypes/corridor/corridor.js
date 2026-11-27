@@ -4634,7 +4634,7 @@ async function boot() {
   if (!retryRouteRendered && !readRendered) render();
   const kanjiDoor = retryRouteRendered || readRendered ? null : params.get('kanji');
   if (kanjiDoor && Object.hasOwn(D.kanji, kanjiDoor)) go({ t: 'kanji', id: kanjiDoor }, { instant: true });
-  bootBunkiCosmos();
+  bootKanjiPoster();
   prefetchArticles();
 }
 
@@ -33004,20 +33004,21 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
   });
 }
 
-/* 2026 Three.js 3D Kanji Cosmos + 4-Sided Kyoto Tower (cosmos/) */
-function cosmosHost() {
+/* Interactive Kanji Poster (poster/ — 表): pure monochrome Joyo kanji poster with
+ * logical remixes (School Grade, Kanken 10-1, Radical Family, Main Kanji, JLPT, Strokes),
+ * logical color-coding + live FSRS-6 confidence overlay, typeable & menu-driven filtering,
+ * and seamless bridges to Bunki's Living Sky (宙), Living World, and full kanji pages. */
+function posterHost() {
   const lwHost = livingWorldHost();
   const jlptRank = { N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 };
   return {
     getAllKanji() { return D.kanji || {}; },
-    getAllSrs() { return S.srs || {}; },
+    getRadInfo() { return D.radInfo || {}; },
+    getAllWords() { return D.words || {}; },
+    getWordCount(ch) { return (D.kanjiWords?.[ch] || []).length; },
     getSrsRec(kind, id) { return S.srs?.[srsKey(kind, id)] || null; },
     isKept(kind, id) {
       try { return keptState({ t: kind, id }) === 'taken'; } catch { return false; }
-    },
-    resolveRadChar(rec) {
-      if (!rec) return '';
-      return typeof rec.rad === 'number' ? (D.radInfo?.[rec.rad]?.c || '') : (typeof rec.rad === 'string' ? rec.rad : '');
     },
     getWordsForKanji(ch, limit = 6) {
       const words = D.kanjiWords?.[ch] || [];
@@ -33040,63 +33041,10 @@ function cosmosHost() {
       out.sort((a, b) => a.score - b.score);
       return out.slice(0, limit);
     },
-    getLivingWords(limit = 48) {
-      const curated = [
-        '感情', '清水', '晴天', '静か', '精神', '組織', '意識', '知識', '職業',
-        '触れる', '悔しい', '読み', 'お金', '時間', '気持ち', '大切', '世界', '自由',
-        '希望', '音楽', '自然', '未来', '景色', '季節', '約束', '記憶', '言葉', '物語',
-        '感じる', '流れる', '守る', '信じる', '響く', '感謝', '勇気', '優しい', '美しい',
-        '友達', '笑顔', '安心', '発見', '成長', '青空', '星空', '冒険', '光る', '描く',
-        '納める', '増やす', '救う', '悲しむ', '残る', '集める', '単なる', '人気', '航海', '先日',
-      ];
-      const out = [];
-      const seen = new Set();
-      const pushWord = (w, isUser = false) => {
-        if (!w || seen.has(w) || w.length < 2 || w.length > 5) return;
-        const rec = D.dict?.[w] || D.words?.[w];
-        if (!rec?.r) return;
-        const mean = Array.isArray(rec.m) ? rec.m[0] : (rec.m || '');
-        if (!mean) return;
-        const ks = [...w].filter((c) => D.kanji?.[c]);
-        if (!ks.length) return;
-        seen.add(w);
-        out.push({
-          word: w,
-          reading: rec.r,
-          meaning: String(mean).split(/[;,]/)[0].trim(),
-          level: rec.jlpt || 'N3',
-          kanjiChars: ks,
-          primaryKanji: ks[ks.length - 1],
-          isUser,
-        });
-      };
-      // 1) Learner's own saved / FSRS words rise to the foreground first!
-      for (const key of Object.keys(S.srs || {})) {
-        if (out.length >= 16) break;
-        if (key.startsWith('word:')) pushWord(key.slice(5), true);
-      }
-      // 2) Flagship Living Scene & evocative everyday Japanese words
-      for (const w of curated) {
-        if (out.length >= limit) break;
-        pushWord(w, false);
-      }
-      return out.slice(0, limit);
-    },
-    getCurrentLook() {
-      const theme = document.documentElement.getAttribute('data-theme') || 'hokusai';
-      let paperRgb = null;
-      const tabs = document.querySelector('#primary-tabs, .primary-tabs');
-      if (tabs) {
-        const bg = getComputedStyle(tabs).backgroundColor;
-        const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(bg);
-        if (m) paperRgb = [Number(m[1]) / 255, Number(m[2]) / 255, Number(m[3]) / 255];
-      }
-      return { theme, paperRgb };
-    },
     findReadingDistractors(correct, count, isKanji) {
       return lwHost.findReadingDistractors(correct, count, isKanji);
     },
-    async lightStarInFsrs(ch, reading) {
+    async lightStarInFsrs(ch) {
       try {
         const res = await keepWord({ t: 'kanji', id: ch }, ch);
         const ok = res?.status === 'created' || res?.status === 'already-kept';
@@ -33118,7 +33066,7 @@ function cosmosHost() {
           });
           obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-lens-open'] });
         }
-      }).catch((err) => console.warn('cosmos -> living-world unavailable', err));
+      }).catch((err) => console.warn('poster -> living-world unavailable', err));
     },
     openEntry(kind, id) {
       if (!id) return;
@@ -33127,12 +33075,11 @@ function cosmosHost() {
   };
 }
 
-function bootBunkiCosmos() {
+function bootKanjiPoster() {
   if (typeof window === 'undefined' || window.__CORRIDOR_BUNDLE__) return;
-  if (/[?&]skydir=/.test(location.search)) return;
-  void import('./cosmos/cosmos-app.mjs')
-    .then((mod) => mod.mountBunkiCosmos(cosmosHost()))
-    .catch((err) => console.warn('bunki cosmos unavailable', err));
+  void import('./poster/poster-app.mjs')
+    .then((mod) => mod.mountKanjiPoster(posterHost()))
+    .catch((err) => console.warn('kanji poster unavailable', err));
 }
 
 if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
