@@ -419,6 +419,22 @@ await wheel(VW / 2, VH * 0.42, 0, 14, 30, ['Control']); await sleep(2600);
   const sb = await sealAt('星'); if (sb) { await page.mouse.click(sb.x, sb.y); await sleep(3000); } const back = await what();
   say('the other orders: 星 brings the stars back', rows.some((r) => !r.missing && r.lens !== 'star') && back.lens === 'star' && back.kk > 0.99 && back.got > 60, `the stars are ${fmt(back.kk * 100, 0)} % drawn again and ${back.got} of ${back.n} places take a click`); }
 
+/* ---------------------------------------------------------------- 13. the old first screen sleeps under the sky, and wakes when something of it is wanted */
+/* Until 27 Nov it ran on under the sky, unseen: about 4,500 style writes a second on its words, the learner's own stars measured again and again (their hidden flag
+ * flipped 72 times a second in John's Chrome), each change waking the app's watchers of the page; in his browser, which holds a real study record, the page was laid out
+ * twice every 250 ms and the picture froze 40 to 50 ms each time. A test browser showed nothing of that, so this measure asks for what a test browser CAN show:
+ * that nothing of the old screen changes while it sleeps, that the level control wakes it, and that it sleeps again with the sky whole. */
+{ await open(); await sleep(7200);
+  await page.evaluate(() => { window.__old = 0; new MutationObserver((l) => { window.__old += l.length; }).observe(document.querySelector('#drift-layer > #sky'), { subtree: true, attributes: true, childList: true }); });
+  const wordsNow = () => page.evaluate(() => [...document.querySelectorAll('#drift-layer #sky > .word .base')].map((e) => e.textContent.trim()).join('|'));
+  const take = () => page.evaluate(() => { const n = window.__old; window.__old = 0; const l = document.getElementById('drift-layer'); return { n, active: l.classList.contains('active'), inert: l.inert, words: document.querySelectorAll('#drift-layer #sky > .word').length, sky: !!(window.__SKY__ && window.__SKY__.W.star.ok) }; });
+  const w0 = await wordsNow(); await take(); await sleep(3000); const q0 = await take();
+  say('the old screen: asleep under the sky, it changes nothing in the page', q0.n === 0 && q0.active && !q0.inert && q0.words > 8 && q0.sky, `${q0.n} changes of its words and stars in 3 s (awake it makes thousands a second); its ${q0.words} words are still in the page; the layer the sky lives in is ${q0.active && !q0.inert ? 'as the app left it' : 'NOT as the app left it'}`);
+  const lv = await page.evaluate(() => { const r = document.getElementById('lvl').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.3 }; });
+  await page.mouse.click(lv.x, lv.y); await sleep(2600); const q1 = await take(), w1 = await wordsNow(); await sleep(3400); await take(); await sleep(3000); const q2 = await take();
+  out.oldScreen = { asleep: q0, woke: q1, again: q2, wordsChanged: w1 !== w0 };
+  say('the old screen: the level control wakes it, and it sleeps again', q1.n > 200 && w1 !== w0 && q2.n === 0 && q2.active && !q2.inert && q2.sky, `a press on the level control: ${q1.n} changes in 2.6 s and ${w1 !== w0 ? 'another set of words' : 'the SAME words'}; then asleep again (${q2.n} changes in 3 s), the sky ${q2.sky ? 'whole' : 'NOT whole'}`); }
+
 if (errs.length) say('no page error', false, errs.slice(0, 3).join(' | ')); else say('no page error', true, 'none');
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify(out, null, 1));
 await browser.close();

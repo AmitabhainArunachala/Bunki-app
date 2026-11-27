@@ -400,6 +400,59 @@ let kanaUrl = null;
 let wallUrl = null;
 let gaveBack = false;
 
+/* THE OLD SCREEN SLEEPS UNDER THE SKY (27 Nov 2026).
+ * The old first screen stays in the page under the sky, and until now it also stayed RUNNING there, unseen: in every frame it wrote a
+ * style on each of its words (about 4,500 writes a second), and it measured its words and the learner's own stars again and again (in
+ * John's Chrome their hidden flag flipped 72 times a second). Every one of those changes woke the app's own watchers of the page, and
+ * four times a second the browser laid his whole page out twice, about 20 ms each: a freeze of 40 to 50 ms every quarter second under
+ * his fingers, in every recording of his hand that day. A test browser holds no study record and showed nothing. Its script time
+ * under the sky was six times the sky's own.
+ *   So while the sky stands, the old screen is put to sleep with its own switch (hide), and the layer both live in is kept as the
+ * app left it (active, not inert), because the sky is inside it. It is woken with its own switch (show) whenever something of it is
+ * wanted: when the app shows the first screen again (the app's call to show passes through here, so a changed study record is read
+ * and its words are redrawn), and when the level control is used (it decides which words are the learner's own). After a little
+ * while awake it sleeps again. If the sky stands down, the old screen is given back awake and this is undone. */
+const OLD_SETTLE_MS = 6000, OLD_WAKE_MS = 1600, OLD_LEVEL_MS = 4000;
+let oldShow = null, oldUntil = 0, oldTimer = 0;
+const skyStands = () => !gaveBack && document.documentElement.getAttribute('data-bunki-sky') === '1';
+function oldSleep() {
+  const D = window.__DRIFT__, layer = document.getElementById('drift-layer');
+  if (!D || !layer || !skyStands()) return;
+  const left = oldUntil - performance.now();
+  if (left > 0) { clearTimeout(oldTimer); oldTimer = setTimeout(oldSleep, left + 20); return; }
+  if (!layer.classList.contains('active') || layer.inert) return;   // the app itself has put the first screen away: nothing here to keep
+  D.hide();
+  layer.inert = false; layer.classList.add('active');
+}
+function oldWake(ms) {
+  const D = window.__DRIFT__;
+  if (!D || !oldShow || !skyStands()) return;
+  oldUntil = Math.max(oldUntil, performance.now() + ms);
+  const layer = document.getElementById('drift-layer');
+  if (layer && layer.classList.contains('active') && !layer.inert && !document.hidden) oldShow.call(D);
+  clearTimeout(oldTimer); oldTimer = setTimeout(oldSleep, ms + 20);
+}
+function oldRest() {
+  const D = window.__DRIFT__, layer = document.getElementById('drift-layer');
+  if (!D || !layer || oldShow || typeof D.show !== 'function' || typeof D.hide !== 'function') return;
+  oldShow = D.show;
+  D.show = function () {
+    const r = oldShow.apply(this, arguments);
+    if (skyStands()) { oldUntil = Math.max(oldUntil, performance.now() + OLD_WAKE_MS); clearTimeout(oldTimer); oldTimer = setTimeout(oldSleep, OLD_WAKE_MS + 20); }
+    return r;
+  };
+  const lvl = document.getElementById('lvl');
+  if (lvl) for (const type of ['pointerdown', 'keydown', 'click']) lvl.addEventListener(type, () => oldWake(OLD_LEVEL_MS), true);
+  oldUntil = performance.now() + OLD_SETTLE_MS; oldTimer = setTimeout(oldSleep, OLD_SETTLE_MS + 20);
+}
+function oldGiveBack() {
+  clearTimeout(oldTimer);
+  const D = window.__DRIFT__, layer = document.getElementById('drift-layer');
+  if (!D || !oldShow) return;
+  const show = oldShow; D.show = show; oldShow = null;
+  if (layer && layer.classList.contains('active') && !layer.inert && !document.hidden) show.call(D);
+}
+
 /** Which sky engine to load. The learner's default is the seventh engine (since 27 November 2026): Star Sky 6's own
  * renderer and web (star6/sky.js, star6/sky-web.js) and its own stars and masks, with star7/sky-world.js in place
  * of Star Sky 6's world (the families stand at real depths, the hand carries the sky exactly, a kanji brought near
@@ -456,6 +509,7 @@ function giveBack(err) {
   try {
     console.error('SKY gave the first screen back', err);
     document.documentElement.removeAttribute('data-bunki-sky');
+    oldGiveBack();
     if (api && api.destroy) api.destroy();
     if (host) host.remove();
   } catch {
@@ -655,6 +709,7 @@ async function mountOnce() {
     contextUrl = ctx;
     start();
     if (!gaveBack) watch();
+    if (!gaveBack) oldRest();
   } catch (err) {
     giveBack(err);
   }
