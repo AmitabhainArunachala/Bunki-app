@@ -213,7 +213,7 @@ function veilMake(sky, groundOpacity) {
   const el = document.createElement('div'); el.id = 'bunki-sky-veil'; el.setAttribute('aria-hidden', 'true'); el.style.cssText = 'position:fixed;inset:0;z-index:2147483000;pointer-events:none;overflow:hidden;';
   /* the ground in two pieces: the sky's part, and the strip at the foot where the app's own bar lies over the sky. A page covers that bar and the sky's paper does not, so the
    * strip is brought in and taken out by degrees (laid or dropped with the rest it changed 7 % of the picture in one frame: study/ed1df081a, study/aa8f9467d) */
-  const foot = Math.max(0, Math.round((api && api.S && api.S.foot) || 0));
+  const foot = Math.max(0, Math.round((api && api.S && api.S.foot) || 0), sky.foot || 0); sky.foot = foot;   // (kept with the kanji's place: under an open page the sky's own measure of the bar is nought, and on the way back the strip would have no height)
   const bg = document.createElement('div'); bg.style.cssText = 'position:absolute;left:0;right:0;top:0;bottom:' + foot + 'px;background:' + ground + ';opacity:' + groundOpacity + ';will-change:opacity;';
   const bar = document.createElement('div'); bar.style.cssText = 'position:absolute;left:0;right:0;bottom:0;height:' + foot + 'px;background:' + ground + ';opacity:0;will-change:opacity;';
   const patch = document.createElement('div'); patch.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;background:' + ground + ';';
