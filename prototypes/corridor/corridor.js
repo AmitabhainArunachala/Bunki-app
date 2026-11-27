@@ -4634,6 +4634,7 @@ async function boot() {
   if (!retryRouteRendered && !readRendered) render();
   const kanjiDoor = retryRouteRendered || readRendered ? null : params.get('kanji');
   if (kanjiDoor && Object.hasOwn(D.kanji, kanjiDoor)) go({ t: 'kanji', id: kanjiDoor }, { instant: true });
+  bootKanjiPoster();
   prefetchArticles();
 }
 
@@ -33001,6 +33002,93 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
       host: livingWorldHost(),
     })).catch((err) => console.warn('living-world unavailable', err));
   });
+  // Allow pinch-through dive events from Cosmos or legacy Sky into the Living World
+  window.addEventListener('bunki:sky-dive', (event) => {
+    const ch = event?.detail?.kanji || event?.detail?.text;
+    if (!ch) return;
+    void import('./living-world/lw-modal.mjs').then((lw) => lw.openLivingWorld({
+      text: ch,
+      host: livingWorldHost(),
+    })).catch((err) => console.warn('living-world dive unavailable', err));
+  });
+}
+
+/* Interactive Kanji Poster (poster/ — 表): pure monochrome Joyo kanji poster with
+ * logical remixes (School Grade, Kanken 10-1, Radical Family, Main Kanji, JLPT, Strokes),
+ * logical color-coding + live FSRS-6 confidence overlay, typeable & menu-driven filtering,
+ * and seamless bridges to Bunki's Living Sky (宙), Living World, and full kanji pages. */
+function posterHost() {
+  const lwHost = livingWorldHost();
+  const jlptRank = { N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 };
+  return {
+    getAllKanji() { return D.kanji || {}; },
+    getRadInfo() { return D.radInfo || {}; },
+    getAllWords() { return D.words || {}; },
+    getWordCount(ch) { return (D.kanjiWords?.[ch] || []).length; },
+    getSrsRec(kind, id) { return S.srs?.[srsKey(kind, id)] || null; },
+    isKept(kind, id) {
+      try { return keptState({ t: kind, id }) === 'taken'; } catch { return false; }
+    },
+    getWordsForKanji(ch, limit = 6) {
+      const words = D.kanjiWords?.[ch] || [];
+      const out = [];
+      for (const w of words) {
+        const rec = D.dict?.[w] || D.words?.[w];
+        if (!rec?.r || !/^[\u3041-\u3096ー]+$/.test(rec.r)) continue;
+        if (w.length < 2 || w.length > 5) continue;
+        const mean = Array.isArray(rec.m) ? rec.m[0] : (rec.m || '');
+        if (!mean) continue;
+        const rank = jlptRank[rec.jlpt] || 6;
+        out.push({
+          word: w,
+          reading: rec.r,
+          meaning: String(mean).split(/[;,]/)[0].trim(),
+          jlpt: rec.jlpt || '',
+          score: rank * 20 + w.length * 3,
+        });
+      }
+      out.sort((a, b) => a.score - b.score);
+      return out.slice(0, limit);
+    },
+    findReadingDistractors(correct, count, isKanji) {
+      return lwHost.findReadingDistractors(correct, count, isKanji);
+    },
+    async lightStarInFsrs(ch) {
+      try {
+        const res = await keepWord({ t: 'kanji', id: ch }, ch);
+        const ok = res?.status === 'created' || res?.status === 'already-kept';
+        if (ok && S.view === 'tray') render();
+        return ok;
+      } catch {
+        return false;
+      }
+    },
+    openLivingWorld(targetText, onClose) {
+      void import('./living-world/lw-modal.mjs').then(async (lw) => {
+        await lw.openLivingWorld({ text: targetText, host: livingWorldHost() });
+        if (typeof onClose === 'function') {
+          const obs = new MutationObserver(() => {
+            if (!document.documentElement.hasAttribute('data-lens-open')) {
+              obs.disconnect();
+              onClose();
+            }
+          });
+          obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-lens-open'] });
+        }
+      }).catch((err) => console.warn('poster -> living-world unavailable', err));
+    },
+    openEntry(kind, id) {
+      if (!id) return;
+      go({ t: kind === 'word' ? 'word' : 'kanji', id });
+    },
+  };
+}
+
+function bootKanjiPoster() {
+  if (typeof window === 'undefined' || window.__CORRIDOR_BUNDLE__) return;
+  void import('./poster/poster-app.mjs')
+    .then((mod) => mod.mountKanjiPoster(posterHost()))
+    .catch((err) => console.warn('kanji poster unavailable', err));
 }
 
 if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {

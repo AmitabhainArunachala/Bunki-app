@@ -1,0 +1,447 @@
+/* BUNKI Cosmos (ベロ藍の宇宙) — Unified Woodblock, Washi & Indigo Spatial HUD */
+/* Blends Bunki main's native Washi bottom nav, Ear (耳), Theme Seal (藍), and vertical stamp rail
+   with our 2026 Three.js 3D Sky, Galaxy, Kyoto Tower, and Recursive Living World Inspector. */
+
+#bunki-cosmos-root {
+  position: fixed;
+  inset: 0 0 60px 0;
+  z-index: 22;
+  overflow: hidden;
+  background: #081737;
+  color: #f6efe0;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  --cs-serif: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif;
+  --cs-gold: #f0c870;
+  --cs-shu: #b84232;
+  --cs-accent: #38c7d8;
+  --cs-glass: rgba(8, 20, 44, 0.72);
+  --cs-glass-strong: rgba(8, 19, 42, 0.90);
+  --cs-border: rgba(246, 239, 224, 0.18);
+  --cs-border-bright: rgba(240, 200, 112, 0.52);
+  --cs-washi: #f4ede0;
+  --cs-ink: #12243f;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#bunki-cosmos-root.is-hidden {
+  display: none !important;
+}
+#bunki-cosmos-root * { box-sizing: border-box; }
+
+/* Only step aside legacy drift chrome — keep native 試 (.pl-rail), 耳 (.ear-spot), 藍 (#bunki-look-seal),
+   and native warm Washi bottom tabs (#primary-tabs / .primary-tabs) 100% intact and unharmed! */
+html[data-cosmos-active='1'] body[data-view='drift'] :is(
+  #drift-layer, #ginga-symbol, #ginga-search, #ginga-theme-seal, #live-depth-switch, #home-review,
+  #door-paper, .sky-edge
+) {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+/* Ensure native warm Washi bottom tab bar sits cleanly at the foot of the seamless cloud horizon */
+html[data-cosmos-active='1'] body[data-view='drift'] :is(.primary-tabs, #primary-tabs) {
+  z-index: 40 !important;
+}
+
+.cs-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+.cs-canvas.is-dragging { cursor: grabbing; }
+.cs-canvas.is-pointing { cursor: pointer; }
+
+/* Crisp Hover Tooltip */
+.cs-hover-tag {
+  position: absolute;
+  z-index: 26;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 16px));
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px;
+  border-radius: 6px;
+  background: rgba(8, 20, 44, 0.90);
+  border: 1px solid rgba(240, 200, 112, 0.48);
+  box-shadow: 0 12px 28px -8px rgba(4, 10, 24, 0.65);
+  backdrop-filter: blur(14px);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.cs-hover-tag.is-on { opacity: 1; }
+.cs-ht-k { font: 600 18px/1 var(--cs-serif); color: #fbf4e4; }
+.cs-ht-r { font: 500 12px/1 var(--cs-serif); color: var(--cs-gold); }
+.cs-ht-m { font: 400 12px/1.1 inherit; color: rgba(246, 239, 224, 0.88); }
+.cs-ht-lv {
+  font: 600 10px/1 inherit; padding: 3px 6px; border-radius: 4px;
+  background: rgba(240, 200, 112, 0.16); color: var(--cs-gold);
+}
+
+/* === QUIET TOP-LEFT SEARCH & LIT COUNTER (clears native 試 at left:12px, 耳 center, 藍 top-right!) === */
+.cs-top-left {
+  position: absolute;
+  top: max(13px, env(safe-area-inset-top));
+  left: 68px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(460px, calc(50vw - 88px));
+}
+.cs-search-wrap {
+  position: relative;
+  flex: 1 1 280px;
+  min-width: 245px;
+}
+.cs-search {
+  width: 100%;
+  height: 38px;
+  padding: 0 13px 0 34px;
+  border-radius: 6px;
+  border: 1px solid var(--cs-border);
+  background: rgba(8, 20, 44, 0.56);
+  color: #fbf4e4;
+  font: 400 12.5px/1 inherit;
+  backdrop-filter: blur(14px);
+  outline: none;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+.cs-search::placeholder { color: rgba(246, 239, 224, 0.62); }
+.cs-search:focus { border-color: var(--cs-border-bright); background: var(--cs-glass-strong); }
+.cs-search-ico {
+  position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+  width: 14px; height: 14px; color: rgba(246, 239, 224, 0.64); pointer-events: none;
+}
+.cs-search-drop {
+  position: absolute; top: 44px; left: 0; right: 0;
+  max-height: 320px; overflow-y: auto;
+  border-radius: 8px;
+  background: rgba(8, 19, 42, 0.96);
+  border: 1px solid rgba(240, 200, 112, 0.34);
+  box-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(18px);
+  padding: 5px;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.cs-search-drop.is-hidden { display: none; }
+.cs-srow {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; padding: 8px 10px; border: 0; border-radius: 5px;
+  background: transparent; color: #f6efe0; text-align: left; cursor: pointer;
+}
+.cs-srow:hover { background: rgba(240, 200, 112, 0.16); }
+.cs-srow-k { font: 600 22px/1 var(--cs-serif); min-width: 28px; text-align: center; }
+.cs-srow-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cs-srow-m { font: 500 13px/1.2 inherit; color: #fbf4e4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-srow-r { font: 400 11.5px/1.2 var(--cs-serif); color: var(--cs-gold); }
+.cs-srow-lv { font: 600 10.5px/1 inherit; padding: 3px 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); }
+
+.cs-lit-chip {
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 11px;
+  border-radius: 6px;
+  background: rgba(8, 20, 44, 0.56);
+  border: 1px solid rgba(240, 200, 112, 0.30);
+  backdrop-filter: blur(14px);
+  font: 500 11.5px/1 inherit;
+  color: #f6e1a8;
+  white-space: nowrap;
+}
+
+/* === SIGNATURE BUNKI VERTICAL WOODBLOCK STAMP RAIL (Right Edge, matching main!) === */
+.cs-rail {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-52%);
+  z-index: 26;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.cs-stamp {
+  width: 46px;
+  min-height: 46px;
+  padding: 5px 2px 4px;
+  border-radius: 5px;
+  border: 1px solid rgba(246, 239, 224, 0.24);
+  background: rgba(10, 24, 52, 0.72);
+  color: rgba(246, 239, 224, 0.88);
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease, transform 140ms ease;
+}
+.cs-stamp:hover {
+  background: rgba(16, 36, 74, 0.90);
+  border-color: rgba(240, 200, 112, 0.58);
+  color: #fffaf0;
+  transform: translateX(-1px);
+}
+/* Active stamp flips to warm Washi cream with deep Prussian ink — identical to main's active 形 stamp! */
+.cs-stamp.is-active {
+  background: var(--cs-washi);
+  color: var(--cs-ink);
+  border-color: var(--cs-washi);
+  box-shadow: 0 8px 20px -6px rgba(4, 10, 26, 0.55);
+}
+.cs-stamp.is-gold:not(.is-active) {
+  border-color: rgba(240, 200, 112, 0.65);
+  background: linear-gradient(155deg, rgba(166, 98, 42, 0.52), rgba(14, 30, 62, 0.84));
+  color: #ffe8a8;
+}
+.cs-stamp.is-hidden { display: none; }
+.cs-stamp-k { font: 600 18px/1 var(--cs-serif); }
+.cs-stamp-l { font: 500 9px/1 inherit; letter-spacing: 0.04em; opacity: 0.78; }
+.cs-stamp.is-active .cs-stamp-l { opacity: 0.92; font-weight: 600; }
+
+.cs-rail-sep {
+  width: 24px;
+  height: 1px;
+  margin: 3px 0;
+  background: rgba(246, 239, 224, 0.22);
+}
+
+/* === POETIC HORIZON FOOTER (Floats directly over the sunlit Washi cloud mist, matching main!) === */
+.cs-horizon {
+  position: absolute;
+  bottom: 8px;
+  left: 20px;
+  right: 20px;
+  z-index: 23;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+  color: #162b4a; /* Deep Prussian ink over warm Washi mist */
+}
+#bunki-cosmos-root[data-paper-tone='dark'] .cs-horizon {
+  color: rgba(244, 237, 222, 0.86);
+}
+.cs-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: auto;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cs-filters::-webkit-scrollbar { display: none; }
+.cs-fbtn {
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.72;
+  font: 500 12px/1.15 inherit;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 140ms ease, background 140ms ease;
+}
+.cs-fbtn:hover { opacity: 1; background: rgba(20, 42, 74, 0.08); }
+#bunki-cosmos-root[data-paper-tone='dark'] .cs-fbtn:hover { background: rgba(255, 255, 255, 0.09); }
+.cs-fbtn.is-active {
+  opacity: 1;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: var(--cs-shu);
+}
+.cs-fbtn.is-lit-filter { color: #8c4d10; opacity: 0.92; }
+#bunki-cosmos-root[data-paper-tone='dark'] .cs-fbtn.is-lit-filter { color: var(--cs-gold); }
+.cs-fdot { opacity: 0.35; font-size: 11px; }
+
+.cs-guide-line {
+  font: 400 12px/1.25 var(--cs-serif);
+  letter-spacing: 0.04em;
+  opacity: 0.78;
+  text-align: center;
+}
+
+/* === KYOTO LACQUER-INDIGO & WASHI HAIRLINE INSPECTOR DRAWER === */
+.cs-card {
+  position: absolute;
+  top: 68px;
+  right: 78px;
+  bottom: 66px;
+  width: min(362px, calc(100vw - 100px));
+  z-index: 28;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 20px;
+  border-radius: 10px;
+  background: linear-gradient(170deg, rgba(10, 24, 52, 0.93), rgba(6, 15, 34, 0.95));
+  border: 1px solid rgba(240, 200, 112, 0.34);
+  box-shadow: 0 28px 64px -18px rgba(4, 10, 26, 0.82), inset 0 1px 0 rgba(255, 250, 240, 0.08);
+  backdrop-filter: blur(22px);
+  overflow-y: auto;
+  transform: translateX(0);
+  opacity: 1;
+  transition: transform 240ms cubic-bezier(.22, 1, .36, 1), opacity 200ms ease;
+}
+.cs-card.is-hidden {
+  transform: translateX(24px);
+  opacity: 0;
+  pointer-events: none;
+}
+.cs-card-top {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+}
+.cs-hero-wrap { display: flex; align-items: center; gap: 14px; }
+.cs-hero-glyph {
+  min-width: 72px; height: 72px; padding: 0 10px; border-radius: 8px;
+  display: grid; place-items: center;
+  font: 600 44px/1 var(--cs-serif);
+  color: #fbf4e4;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--cs-accent) 26%, rgba(18, 36, 68, 0.92)), rgba(7, 16, 36, 0.96));
+  border: 1px solid color-mix(in srgb, var(--cs-accent) 48%, rgba(240, 200, 112, 0.35));
+}
+.cs-hero-glyph.is-word { font-size: 30px; min-width: 84px; }
+.cs-hero-meta { display: flex; flex-direction: column; gap: 4px; }
+.cs-hero-mean { font: 600 18px/1.2 var(--cs-serif); color: #fbf4e4; }
+.cs-hero-read { font: 500 14px/1.25 var(--cs-serif); color: var(--cs-gold); }
+.cs-hero-badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+.cs-badge {
+  font: 600 10.5px/1 inherit; padding: 3px 7px; border-radius: 4px;
+  background: rgba(246, 239, 224, 0.09); color: rgba(246, 239, 224, 0.88);
+}
+.cs-badge.is-lit { background: rgba(240, 200, 112, 0.22); color: #ffe092; }
+.cs-badge.is-due { background: rgba(255, 148, 82, 0.24); color: #ffbd87; }
+
+.cs-card-x {
+  width: 30px; height: 30px; border-radius: 5px; border: 1px solid var(--cs-border);
+  background: rgba(255, 255, 255, 0.05); color: rgba(246, 239, 224, 0.80);
+  font-size: 16px; cursor: pointer; flex: none;
+}
+.cs-card-x:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+
+/* Anatomy Bar */
+.cs-anatomy {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
+  padding: 9px 11px; border-radius: 6px;
+  background: rgba(246, 239, 224, 0.05); border: 1px solid rgba(246, 239, 224, 0.10);
+  font-size: 12.5px;
+}
+.cs-rad-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 8px; border-radius: 5px;
+  background: color-mix(in srgb, var(--cs-accent) 20%, transparent);
+  border: 1px solid color-mix(in srgb, var(--cs-accent) 48%, transparent);
+  color: #fbf4e4; font-weight: 500;
+}
+.cs-rad-k { font: 600 15px/1 var(--cs-serif); color: var(--cs-accent); }
+
+/* Primary Actions */
+.cs-cta-stack { display: flex; flex-direction: column; gap: 8px; }
+.cs-cta-main {
+  width: 100%; height: 42px; border-radius: 6px;
+  border: 1px solid rgba(240, 200, 112, 0.62);
+  background: linear-gradient(135deg, rgba(176, 58, 46, 0.86), rgba(138, 44, 38, 0.78));
+  color: #fbf4e4; font: 600 13px/1 inherit; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  transition: transform 140ms ease, filter 140ms ease;
+}
+.cs-cta-main:hover { transform: translateY(-1px); filter: brightness(1.1); }
+.cs-cta-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cs-cta-sec {
+  height: 36px; border-radius: 6px; border: 1px solid var(--cs-border);
+  background: rgba(246, 239, 224, 0.06); color: #f6efe0;
+  font: 500 12.5px/1 inherit; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+.cs-cta-sec:hover { background: rgba(246, 239, 224, 0.14); border-color: rgba(240, 200, 112, 0.44); }
+.cs-ico { width: 15px; height: 15px; flex: none; }
+
+/* Quick Recall Spark */
+.cs-spark {
+  padding: 12px; border-radius: 6px;
+  background: rgba(240, 200, 112, 0.09);
+  border: 1px solid rgba(240, 200, 112, 0.34);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.cs-spark.is-hidden { display: none; }
+.cs-spark-q { font: 500 12.5px/1.35 inherit; color: #fce8b6; }
+.cs-spark-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.cs-spark-btn {
+  padding: 8px 6px; border-radius: 5px; border: 1px solid rgba(246, 239, 224, 0.20);
+  background: rgba(8, 18, 38, 0.78); color: #fbf4e4; font: 500 13px/1 var(--cs-serif);
+  cursor: pointer; transition: border-color 140ms ease, background 140ms ease;
+}
+.cs-spark-btn:hover { border-color: var(--cs-gold); background: rgba(240, 200, 112, 0.18); }
+.cs-spark-btn.is-right { border-color: #53c87a; background: rgba(83, 200, 122, 0.28); }
+.cs-spark-btn.is-wrong { border-color: #f05a7e; opacity: 0.55; }
+.cs-spark-fb { font-size: 12px; color: rgba(246, 239, 224, 0.88); min-height: 16px; }
+
+/* Recursive Exploration Sections */
+.cs-sec { display: flex; flex-direction: column; gap: 7px; }
+.cs-sec.is-hidden { display: none; }
+.cs-sec-title {
+  font: 600 10.5px/1 inherit; letter-spacing: 0.10em; text-transform: uppercase;
+  color: rgba(246, 239, 224, 0.56);
+}
+.cs-kin-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.cs-kin-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 9px; border-radius: 5px;
+  border: 1px solid rgba(246, 239, 224, 0.13);
+  background: rgba(246, 239, 224, 0.05);
+  color: #f6efe0; cursor: pointer; font-size: 12px;
+  transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+.cs-kin-btn:hover { transform: translateY(-1px); border-color: var(--cs-gold); background: rgba(240, 200, 112, 0.14); }
+.cs-kin-k { font: 600 16px/1 var(--cs-serif); color: var(--k-col, #fbf4e4); }
+
+.cs-word-list { display: flex; flex-direction: column; gap: 5px; }
+.cs-word-btn {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 7px 10px; border-radius: 5px;
+  border: 1px solid rgba(246, 239, 224, 0.10); background: rgba(246, 239, 224, 0.05);
+  color: #f6efe0; cursor: pointer; text-align: left;
+}
+.cs-word-btn:hover { border-color: rgba(240, 200, 112, 0.45); background: rgba(240, 200, 112, 0.12); }
+.cs-word-ja { font: 600 15.5px/1 var(--cs-serif); color: #fbf4e4; }
+.cs-word-rd { font: 400 11.5px/1 var(--cs-serif); color: var(--cs-gold); margin-left: 6px; }
+.cs-word-en { font-size: 12px; color: rgba(246, 239, 224, 0.74); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+
+/* Responsive Mobile Polish (390px iPhone clean!) */
+@media (max-width: 820px) {
+  .cs-top-left {
+    top: max(62px, calc(env(safe-area-inset-top) + 54px));
+    left: 12px;
+    right: 68px;
+    max-width: none;
+  }
+  .cs-search-wrap { min-width: 0; flex: 1; }
+  .cs-search { height: 34px; font-size: 12px; }
+  .cs-lit-chip { height: 34px; padding: 0 8px; font-size: 11px; }
+  .cs-rail { right: 10px; gap: 5px; }
+  .cs-stamp { width: 42px; min-height: 42px; }
+  .cs-stamp-k { font-size: 16px; }
+  .cs-stamp-l { font-size: 8.5px; }
+  .cs-horizon { left: 10px; right: 10px; bottom: 6px; }
+  .cs-guide-line { display: none; }
+  .cs-fbtn { padding: 3px 6px; font-size: 11.5px; }
+  .cs-card {
+    top: auto; left: 10px; right: 10px; bottom: 48px;
+    width: auto; max-height: 56vh; border-radius: 12px;
+  }
+}
