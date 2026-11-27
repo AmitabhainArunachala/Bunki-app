@@ -481,6 +481,11 @@ function start() {
     const style = document.createElement('style');
     style.textContent =
       'html[data-bunki-sky="1"] #drift-layer > :not(#bunki-sky):not(#lvl){visibility:hidden!important;pointer-events:none!important}#bunki-sky{position:absolute;inset:0;z-index:5}' +
+      /* The old screen's words stay in the page (they are read as text, see ownWords) but are taken out of layout: its own loop goes on under the sky, writes a style on every
+       * word in every frame and, four times a second, measures every word and every one of the learner's own stars. Merely unseen, that made the browser lay the whole page out
+       * twice in one frame every 250 ms: 22 ms and 21 ms, a freeze of 50 ms four times a second in a browser that holds a real study record (the browser's own account of its
+       * long frames, from John's Chrome on 27 Nov, 18:07 JST: drift-layer.js frame, then sky.js frame or the tab bar's measuring). A test browser has no record and never showed it. */
+      'html[data-bunki-sky="1"] #drift-layer > #sky{display:none!important}' +
       /* the learner's level control stays, on top of the new sky; it decides which words are his own */
       'html[data-bunki-sky="1"] #drift-layer > #lvl{z-index:6}';
     document.head.appendChild(style);
