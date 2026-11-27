@@ -405,6 +405,20 @@ await wheel(VW / 2, VH * 0.42, 0, 14, 30, ['Control']); await sleep(2600);
   const made = Math.abs(f2.at - f0.at) > 1e-6 ? (f1.at - f0.at) / (f2.at - f0.at) : 1; out.fold = { f0, f1, f2, made };
   say('his hand: back from the whole ring, the fold keeps up with the fingers', f0.at > 0.99 && f2.at < 0.6 && made > 0.7, `a spread of 1.84 in a second from the farthest view: when the fingers stop the fold has made ${fmt(made * 100, 0)} % of the way it will make (it stood at ${fmt(f1.at, 2)} and came to rest at ${fmt(f2.at, 2)}; on a one-second spring it had made 28 %)`); }
 
+/* ---------------------------------------------------------------- 12. the other orders: the stars step back, the sky of words stands, and it takes a click */
+/* From 27 Nov 00:33 to 19:00 a line comment in a patch had switched off the step that fades the stars: pressing 形 音 部 読 changed the order, the hand and the clicks,
+ * and left the stars on the screen. Nothing on the screen took a click there (0 of 880 places of a grid), and a pinch moved a camera nobody could see. His hand found it:
+ * 16 pinches in a row in 部 at 16:35, five clicks on one spot in 形 at 17:19. No measure of this probe had ever pressed another order. */
+{ await open();
+  const sealAt = (ch) => page.evaluate((ch) => { const root = window.__SKY__.wrap.getRootNode(); const all = [...root.querySelectorAll('button, [role="button"]')], b = all.find((e) => (e.textContent || '').trim() === ch) || all.find((e) => (e.textContent || '').includes(ch) && (e.textContent || '').trim().length <= 12); if (!b) return null; const r = b.getBoundingClientRect(); return r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; }, ch);   // (a seal is a button that carries its character, with or without its name beside it)
+  const what = () => page.evaluate(() => { const W = window.__SKY__.W, st = W.star, w = window.innerWidth, h = window.innerHeight; let got = 0, n = 0; for (let x = 120; x < w - 170; x += 36) for (let y = 110; y < h - 120; y += 36) { n += 1; if (W.pick(x, y, 5)) got += 1; } return { lens: W.lens, kk: st.kk || 0, hits: (W.hits || []).length, got, n }; });
+  const rows = [];
+  for (const [ch, lens] of [['形', 'form'], ['音', 'sound'], ['部', 'mean'], ['読', 'read']]) { const s = await sealAt(ch); if (!s) { rows.push({ ch, missing: true }); continue; } await page.mouse.click(s.x, s.y); await sleep(3000); const w = await what(); rows.push({ ch, lens, ...w }); if (ch === '形' || ch === '部') await shot('12-order-' + lens); }
+  out.orders = rows;
+  say('the other orders: the stars step back and the sky of words takes a click', rows.every((r) => !r.missing && r.lens === [['形', 'form'], ['音', 'sound'], ['部', 'mean'], ['読', 'read']].find((q) => q[0] === r.ch)[1] && r.kk < 0.02 && r.hits > 40 && r.got > 40), rows.map((r) => (r.missing ? `${r.ch}: no seal` : `${r.ch}: stars ${fmt(r.kk * 100, 0)} % drawn, ${r.hits} words take a click, ${r.got} of ${r.n} places of a grid`)).join('; '));
+  const sb = await sealAt('星'); if (sb) { await page.mouse.click(sb.x, sb.y); await sleep(3000); } const back = await what();
+  say('the other orders: 星 brings the stars back', rows.some((r) => !r.missing && r.lens !== 'star') && back.lens === 'star' && back.kk > 0.99 && back.got > 60, `the stars are ${fmt(back.kk * 100, 0)} % drawn again and ${back.got} of ${back.n} places take a click`); }
+
 if (errs.length) say('no page error', false, errs.slice(0, 3).join(' | ')); else say('no page error', true, 'none');
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify(out, null, 1));
 await browser.close();
