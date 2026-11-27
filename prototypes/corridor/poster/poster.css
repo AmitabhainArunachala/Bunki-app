@@ -358,8 +358,10 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
   backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   display: inline-flex; align-items: center; gap: 8px; flex-wrap: nowrap;
 }
+.kp-elev-bar .kp-gt-back { white-space: nowrap; flex: none; }
+.kp-elev-bar .kp-gt-tabs { flex-wrap: nowrap; }
 .kp-elev-tip { font: 500 10.5px/1 inherit; color: var(--kp-ink-soft); white-space: nowrap; }
-@media (max-width: 1420px) { .kp-elev-tip { display: none; } }
+@media (max-width: 1580px) { .kp-elev-tip { display: none; } }
 
 .kp-idx-stack { display: flex; flex-direction: column; gap: 7px; }
 .kp-idx-kbtn {
