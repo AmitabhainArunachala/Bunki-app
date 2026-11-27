@@ -288,6 +288,17 @@ if (hero) {
   const overPage = (dy, n) => page.evaluate(({ dy, n }) => new Promise((done) => { const el = document.getElementById('sheet'); let i = 0; const step = () => { if (i >= n) { done(); return; } el.dispatchEvent(new WheelEvent('wheel', { deltaX: 0, deltaY: dy, deltaMode: 0, ctrlKey: true, clientX: 700, clientY: 400, bubbles: true, cancelable: true })); i += 1; requestAnimationFrame(step); }; requestAnimationFrame(step); }), { dy, n });
   if (s4.sheet) { await overPage(-4, 9); await sleep(200); const sD = await stage();
     say('over the page: fingers spread further ask for what lies deeper', sD.sheet && sD.dives.length === 2 && sD.dives[1].stage === 'deeper' && sD.dives[1].char === hero.ch, `the page stays; the window was told: ${JSON.stringify(sD.dives[1] || null)}`);
+    /* (e2) what lies deeper, in a build that has it: the kanji's living scene opens over its page, and fingers drawn together leave it for the page */
+    const hasRoom = await page.evaluate(() => fetch('living-world/lw-modal.mjs', { method: 'HEAD' }).then((r) => r.ok, () => false));
+    if (hasRoom) {
+      const room = () => page.evaluate(() => { const d = document.querySelector('dialog.lw-dialog[open]'); return { open: !!d && document.documentElement.hasAttribute('data-lens-open'), of: d ? d.getAttribute('aria-label') || '' : '' }; });
+      let r1 = await room(); for (let i = 0; i < 20 && !r1.open; i += 1) { await sleep(200); r1 = await room(); }
+      await sleep(900); await shot('08b-living-scene'); out.room = r1;
+      say('deeper: the living scene of that kanji opens over its page', r1.open && r1.of.includes(hero.ch), r1.open ? `open: ${r1.of}` : 'no living scene opened within 4 s');
+      await overPage(3, 9); await sleep(900); const r2 = await room(), sR = await stage();
+      say('the living scene: fingers drawn together leave it, and the page stands', !r2.open && sR.sheet, `the scene is ${r2.open ? 'still open' : 'closed'}, the page ${sR.sheet ? 'still open' : 'closed too'}`);
+      if (r2.open) { await page.evaluate(() => { const b = document.querySelector('dialog.lw-dialog[open] [data-act="close"]'); if (b) b.click(); }); await sleep(700); }
+    }
     await overPage(3, 9); await sleep(500); const sC = await stage();
     say('over the page: fingers drawn together close it', !sC.sheet, `the page is ${sC.sheet ? 'still open' : 'closed'} after a pinch out of ${fmt(Math.exp(-0.27), 2)} of the spread`);
     if (sC.sheet) { for (const sel of ['#sheet-back', '#sheet-close']) { const cl = page.locator(sel).first(); if (await cl.count() && await cl.isVisible()) { await cl.click(); break; } } await sleep(300); } }

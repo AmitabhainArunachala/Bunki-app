@@ -201,11 +201,31 @@ function diveStep(dz, e) {
     window.dispatchEvent(new CustomEvent('bunki:sky-dive', { detail: { kind: 'kanji', char: dive.char, stage: 'deeper' } }));
   }
 }
-window.addEventListener('wheel', (e) => { if (dive.open && e.ctrlKey) diveStep(-e.deltaY / 100, e); }, { passive: false, capture: true });
-window.addEventListener('gesturestart', (e) => { if (dive.open) { dive.scale = 1; e.preventDefault(); } }, { passive: false, capture: true });
+/* The Living World (living-world/lw-modal.mjs) is the room deeper than the page. It is left the way it was entered:
+ * fingers drawn together over it close it, and what lay under it (the kanji's page, or the sky) stands as it was.
+ * While it is open the page beneath takes no step; for half a second after it closes the same stroke does nothing
+ * more, so one pinch leaves one room and going on leaves the next. */
+const lwRoom = { out: 0, t: 0, hold: 0, scale: 1 };
+const lwShut = () => (document.documentElement.hasAttribute('data-lens-open') ? document.querySelector('dialog.lw-dialog[open] [data-act="close"]') : null);
+function lwStep(dz, e) {
+  const now = performance.now(), shut = lwShut();
+  if (!shut) { if (now < lwRoom.hold) { e.preventDefault(); return true; } return false; }
+  e.preventDefault(); e.stopPropagation();
+  if (now < lwRoom.hold) return true;
+  if (now - lwRoom.t > 600) lwRoom.out = 0;
+  lwRoom.t = now;
+  if (dz < 0) {
+    lwRoom.out -= dz;
+    if (lwRoom.out > 0.22) { lwRoom.out = 0; lwRoom.hold = now + 500; dive.out = 0; dive.deeper = 0; shut.click(); }
+  } else lwRoom.out = 0;
+  return true;
+}
+window.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; if (lwStep(-e.deltaY / 100, e)) return; if (dive.open) diveStep(-e.deltaY / 100, e); }, { passive: false, capture: true });
+window.addEventListener('gesturestart', (e) => { if (lwShut()) { lwRoom.scale = 1; e.preventDefault(); return; } if (dive.open) { dive.scale = 1; e.preventDefault(); } }, { passive: false, capture: true });
 window.addEventListener('gesturechange', (e) => {
-  if (!dive.open) return;
   const sc = e.scale > 0 ? e.scale : 1;
+  if (lwShut() || performance.now() < lwRoom.hold) { lwStep(Math.log(sc / lwRoom.scale), e); lwRoom.scale = sc; dive.scale = sc; return; }
+  if (!dive.open) return;
   diveStep(Math.log(sc / dive.scale), e);
   dive.scale = sc;
 }, { passive: false, capture: true });
