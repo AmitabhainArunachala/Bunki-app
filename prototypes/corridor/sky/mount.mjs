@@ -512,7 +512,8 @@ let gaveBack = false;
  * and its words are redrawn), and when the level control is used (it decides which words are the learner's own). After a little
  * while awake it sleeps again. If the sky stands down, the old screen is given back awake and this is undone. */
 const OLD_SETTLE_MS = 6000, OLD_WAKE_MS = 1600, OLD_LEVEL_MS = 4000, OLD_STILL_MS = 900;
-let oldShow = null, oldUntil = 0, oldTimer = 0;
+let oldShow = null, oldUntil = 0, oldTimer = 0, oldSettleTimer = 0;
+const oldSettleStop = () => { clearTimeout(oldSettleTimer); oldSettleTimer = 0; };
 const skyStands = () => !gaveBack && document.documentElement.getAttribute('data-bunki-sky') === '1';
 function oldSleep() {
   const D = window.__DRIFT__, layer = document.getElementById('drift-layer');
@@ -526,6 +527,7 @@ function oldSleep() {
 function oldWake(ms) {
   const D = window.__DRIFT__;
   if (!D || !oldShow || !skyStands()) return;
+  oldSettleStop();   // (a wake that was asked for keeps its own time: see oldSettle)
   oldUntil = Math.max(oldUntil, performance.now() + ms);
   const layer = document.getElementById('drift-layer');
   if (layer && layer.classList.contains('active') && !layer.inert && !document.hidden) oldShow.call(D);
@@ -537,7 +539,7 @@ function oldRest() {
   oldShow = D.show;
   D.show = function () {
     const r = oldShow.apply(this, arguments);
-    if (skyStands()) { oldUntil = Math.max(oldUntil, performance.now() + OLD_WAKE_MS); clearTimeout(oldTimer); oldTimer = setTimeout(oldSleep, OLD_WAKE_MS + 20); }
+    if (skyStands()) { oldSettleStop(); oldUntil = Math.max(oldUntil, performance.now() + OLD_WAKE_MS); clearTimeout(oldTimer); oldTimer = setTimeout(oldSleep, OLD_WAKE_MS + 20); }
     return r;
   };
   const lvl = document.getElementById('lvl');
@@ -546,27 +548,39 @@ function oldRest() {
   oldSettle(oldUntil);
 }
 /* (level-up, 28 Nov 2026) NO LONGER AWAKE THAN ITS WORDS NEED. After every load the old screen was left awake six seconds so that the sky could read the learner's own words
- * from it. Measured in a test browser with a record like a learner's (universe-level-up/tools/arrival-check.mjs, two runs on the build 023ae77f8): the record is read before
- * the sky stands, the old screen then changes its words once (64 leave, 64 come: done 0.6 to 0.8 s after the sky stands), and for the 5.6 s after that it changes the page
- * about 4,500 times a second for nothing: 13 to 15 frames over 20 ms in the first eight seconds, the worst about 180 ms (the brief's first small fault: "the first eight
- * seconds after a reload still stutter"). So: once the old screen says the learner's record is in (its layer's recordState is "active") and the list of its words has stood
- * still for OLD_STILL_MS since then, it sleeps. Its words stay in the page as text (see ownWords), so the sky reads them asleep as awake. If the record never comes in, or
- * the words never stand still, the six seconds hold as before; a wake asked for meanwhile (the level control, the app's own show) keeps its own time. */
+ * from it. Measured in a test browser with a record like a learner's (universe-level-up/tools/arrival-check.mjs, four runs on the builds 023ae77f8 and 587349f76): the record
+ * is read before the sky stands, the old screen then changes its words once (its tideChange: the old words are marked as leaving and taken out 900 ms later, the new ones
+ * come 300 ms after it begins; done 0.6 to 0.8 s after the sky stands), and for the 5.6 s after that it changes the page 4,500 to 5,000 times a second for nothing (the
+ * brief's first small fault: "the first eight seconds after a reload still stutter").
+ *   So the old screen sleeps as soon as that change of words is DONE, which is read from the page and not guessed from a clock alone: the layer says the learner's record is
+ * in (recordState "active", set in the same step that begins the change of words); no word of it is still leaving (a leaving word has pointer-events off until it is taken
+ * out); there are words; and the list has stood still for OLD_STILL_MS, counted only while the page is in view (a hidden page draws nothing, so nothing there is "still").
+ * Its words stay in the page as text (see ownWords), so the sky reads them asleep as awake.
+ *   What keeps the six seconds as before: the record never comes in; words keep leaving or changing; the page is hidden; or a wake is asked for meanwhile (the level control,
+ * the app's own show): that wake has its own time, and this early sleep is then off for good (oldSettleStop in oldWake and in the wrapper of show). The poll has its own
+ * timer, ends at the six seconds' own deadline, and is cleared when the old screen is given back. (The first form of this, commit 1b932f858, could cut such a wake short and
+ * could not tell a finished change of words from a stalled one: found by a reader of another model family, universe-level-up/study/1b932f858/review/codex.md.) */
 function oldSettle(until) {
   const layer = document.getElementById('drift-layer'); if (!layer) return;
-  const t0 = performance.now(); let sig = null, still = t0, active = 0;
+  let sig = null, still = performance.now(), active = 0;
   const tick = () => {
-    if (!oldShow || !skyStands() || oldUntil !== until) return;   // given back, or woken for something else: that has its own clock
-    const now = performance.now(); if (now - t0 > OLD_SETTLE_MS) return;
-    const s2 = ownWords().map((x) => x[0]).join('|'); if (s2 !== sig) { sig = s2; still = now; }
-    if (layer.dataset.recordState === 'active') { if (!active) active = now; } else active = 0;
-    if (active && now - active >= OLD_STILL_MS && now - still >= OLD_STILL_MS && s2) { oldUntil = now; clearTimeout(oldTimer); oldSleep(); return; }
-    setTimeout(tick, 120);
+    oldSettleTimer = 0;
+    if (!oldShow || !skyStands() || oldUntil !== until) return;   // given back, or the deadline is no longer the load's own
+    const now = performance.now(); if (now >= until) return;      // the six seconds' own timer has it from here
+    if (document.hidden) { still = now; active = 0; }
+    else {
+      const words = document.querySelectorAll('#drift-layer #sky > .word'); let s2 = '', leaving = 0;
+      for (const e of words) { if (e.style.pointerEvents === 'none') leaving += 1; const b = e.querySelector('.base'); s2 += (b ? b.textContent : '').trim() + '|'; }
+      if (s2 !== sig) { sig = s2; still = now; }
+      if (layer.dataset.recordState === 'active') { if (!active) active = now; } else active = 0;
+      if (active && !leaving && words.length > 8 && now - active >= OLD_STILL_MS && now - still >= OLD_STILL_MS && layer.classList.contains('active') && !layer.inert) { oldUntil = now; clearTimeout(oldTimer); oldSleep(); return; }
+    }
+    oldSettleTimer = setTimeout(tick, 120);
   };
-  setTimeout(tick, 120);
+  oldSettleStop(); oldSettleTimer = setTimeout(tick, 120);
 }
 function oldGiveBack() {
-  clearTimeout(oldTimer);
+  clearTimeout(oldTimer); oldSettleStop();
   const D = window.__DRIFT__, layer = document.getElementById('drift-layer');
   if (!D || !oldShow) return;
   const show = oldShow; D.show = show; oldShow = null;
