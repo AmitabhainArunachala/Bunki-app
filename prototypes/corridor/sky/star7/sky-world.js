@@ -103,7 +103,7 @@
      * storage), any other ?look= turns them off again. Without the switch not one line of them runs and the sky is the trunk's own. */
     const NEXT = (() => { try { const q = new URLSearchParams(location.search).get('look'); if (q === 'next') sessionStorage.setItem('bunki-sky-look', 'next'); else if (q != null) sessionStorage.removeItem('bunki-sky-look'); return sessionStorage.getItem('bunki-sky-look') === 'next'; } catch (err) { return false; } })();
     W.next = NEXT; if (NEXT) wrap.classList.add('next7');
-    { let q = null; try { q = new URLSearchParams(location.search); } catch (err) { q = null; } const num = (k, d) => { const v = q ? parseFloat(q.get(k)) : NaN; return isFinite(v) ? v : d; }, two = (q && q.get('inkn') ? q.get('inkn') : '').split(',').map(parseFloat); W.inkK7 = num('ink', 0.58); W.inkW7 = num('inkw', 0.12); W.inkN7 = two.length === 2 && isFinite(two[0]) && isFinite(two[1]) ? two : [46, 78]; }   /* (the next look's ink: how deep the red is taken, how heavy the brush is against the family's size, and between which sizes it thins away) */   /* (the page elements over the sky read this class: see sky-web.js) */
+    { let q = null; try { q = new URLSearchParams(location.search); } catch (err) { q = null; } const num = (k, d) => { const v = q ? parseFloat(q.get(k)) : NaN; return isFinite(v) ? v : d; }, two = (q && q.get('inkn') ? q.get('inkn') : '').split(',').map(parseFloat); W.inkK7 = num('ink', 0.72); W.inkW7 = num('inkw', 0.115); W.inkN7 = two.length === 2 && isFinite(two[0]) && isFinite(two[1]) ? two : [64, 122]; }   /* (the next look's ink: how deep the red is taken, how heavy the brush is against the family's size, and between which sizes it thins away) */   /* (the page elements over the sky read this class: see sky-web.js) */
 
     const wrapX = (dx, L) => { dx %= L; if (dx > L / 2) dx -= L; else if (dx < -L / 2) dx += L; return dx; };
 
@@ -307,8 +307,11 @@ void main(){
   float gap = mix(1., smoothstep(0.30, 0.62, hair*0.65 + fine*0.35), dry);
   float tip = 1. - smoothstep(vS.z - 0.06, vS.z, s);
   float ink = min(1., body*gap*(0.90 + 0.10*hair)*tip*a);
-  float sh = (1. - smoothstep(0.45, SK, cx))*tip*a;
-  o = vec4(ink, min(1., sh), ink*lit, 1.);
+  float sh = (1. - smoothstep(0.80, min(SK, 1.5), cx))*tip*a;        /* the shade: a soft under-edge of two or three px, not a halo */
+  float lk = clamp(vS.x*SK*lit*1.3, -1., 1.);                          /* which side of the stroke this is, toward the light (+) or away from it (-) */
+  float shoulder = smoothstep(0.05, 0.45, lk)*(1. - smoothstep(0.74, 0.97, lk));   /* the lit shoulder: inside the edge, which stays dark */
+  float under = smoothstep(0.20, 0.9, -lk) + 0.6*smoothstep(0.80, 0.98, abs(vS.x*SK));   /* the far side, and the rim all round */
+  o = vec4(ink, min(1., sh), ink*clamp(0.5 + 0.5*shoulder - 0.26*min(under, 1.), 0., 1.), 1.);
 }`);
         pOut = prog('#version 300 es\nin vec2 aP; void main(){ gl_Position = vec4(aP, 0., 1.); }',
           '#version 300 es\nprecision highp float; uniform sampler2D uW; uniform vec2 uRes; uniform vec3 uInk; uniform vec3 uWarm; uniform float uK; uniform float uSh; uniform float uDpr; out vec4 o; ' + NOISE + `
@@ -319,7 +322,8 @@ void main(){
   float lit = clamp(w.b/max(w.r, 0.004), 0., 1.);
   float a = clamp(w.r*uK*(0.94 + 0.12*(fib - .5)), 0., 1.);
   float sh = w.g*uSh*(1. - a);
-  o = vec4(mix(uInk, uWarm, lit)*a, a + sh);                         /* the ink over the sky, and round it a shade of the sky's own dark */
+  vec3 col = lit < 0.5 ? uInk*mix(0.62, 1., lit*2.) : mix(uInk, uWarm, smoothstep(0.5, 1., lit));   /* the ink; darker on the side away from the light, the radical's own red on the shoulder toward it */
+  o = vec4(col*a, a + sh);                         /* the ink over the sky, and round it a shade of the sky's own dark */
 }`);
       } catch (err) { if (window.console) console.warn('the next look\'s brush could not be made: ' + err); return null; }
       const uRib = gl.getUniformLocation(pRib, 'uRes'), uO = {}; for (const k of ['uW', 'uRes', 'uInk', 'uWarm', 'uK', 'uSh', 'uDpr']) uO[k] = gl.getUniformLocation(pOut, k);
@@ -330,15 +334,15 @@ void main(){
       gl.bindVertexArray(null);
       const tex = gl.createTexture(), fbo = gl.createFramebuffer();
       const size = (w2, h2) => { if (w2 === tw && h2 === th) return; tw = w2; th = h2; gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); };
-      const X = new Float32Array(1600), Y = new Float32Array(1600), Wd = new Float32Array(1600), Sv = new Float32Array(1600), Av = new Float32Array(1600); let m = 0;
+      const X = new Float32Array(1600), Y = new Float32Array(1600), Wd = new Float32Array(1600), Sv = new Float32Array(1600), Av = new Float32Array(1600), NL = new Float32Array(1600); let m = 0;
       return {
         get n() { return n; }, reset() { n = 0; m = 0; },
         /** One point of the stroke now being written: where it is (CSS px), how wide the brush is there, how far along the stroke (0..1), how strong. */
         pt(x, y, w, s, a) { if (m >= 1600) return; X[m] = x; Y[m] = y; Wd[m] = w; Sv[m] = s; Av[m] = a; m += 1; },
         /** The stroke is done: one unbroken ribbon through its points, each joint sharing one edge with the next (no fan of seams on a bend). len: its length in px; seed: its own number; lit 0..1; written 0..1. */
         end(len, seed, lit, written) { const k = m; m = 0; if (k < 2 || n + (k - 1) * 6 > MAXW) return; const d = S.dpr; let pax = 0, pay = 0, pbx = 0, pby = 0;
-          for (let i = 0; i < k; i += 1) { const i0 = Math.max(0, i - 1), i1 = Math.min(k - 1, i + 1); let tx = X[i1] - X[i0], ty = Y[i1] - Y[i0]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl; const hw = Math.max(Wd[i], 0.75) * 1.7 + 1.5, ax = X[i] - ty * hw, ay = Y[i] + tx * hw, bx = X[i] + ty * hw, by = Y[i] - tx * hw;
-            if (i > 0) { const v = (x2, y2, side, j) => { const o = n * VSTR; buf[o] = x2 * d; buf[o + 1] = y2 * d; buf[o + 2] = side; buf[o + 3] = Wd[j]; buf[o + 4] = len; buf[o + 5] = seed; buf[o + 6] = lit; buf[o + 7] = Av[j]; buf[o + 8] = Sv[j]; buf[o + 9] = written; n += 1; };
+          for (let i = 0; i < k; i += 1) { const i0 = Math.max(0, i - 1), i1 = Math.min(k - 1, i + 1); let tx = X[i1] - X[i0], ty = Y[i1] - Y[i0]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl; const hw = Math.max(Wd[i], 0.75) * 1.7 + 1.5, ax = X[i] - ty * hw, ay = Y[i] + tx * hw, bx = X[i] + ty * hw, by = Y[i] - tx * hw; NL[i] = 0.55 * ty - 0.83 * tx;   /* (how far the stroke's first side faces the light, which comes from the upper left: the other side faces it as much the other way) */
+            if (i > 0) { const v = (x2, y2, side, j) => { const o = n * VSTR; buf[o] = x2 * d; buf[o + 1] = y2 * d; buf[o + 2] = side; buf[o + 3] = Wd[j]; buf[o + 4] = len; buf[o + 5] = seed; buf[o + 6] = NL[j]; buf[o + 7] = Av[j]; buf[o + 8] = Sv[j]; buf[o + 9] = written; n += 1; };
               v(pax, pay, 1, i - 1); v(pbx, pby, -1, i - 1); v(ax, ay, 1, i); v(pbx, pby, -1, i - 1); v(bx, by, -1, i); v(ax, ay, 1, i); }
             pax = ax; pay = ay; pbx = bx; pby = by; } },
         /** Print the sheet onto the sky: called once a frame, before anything written is drawn. rw, rh: the canvas in device px. */
@@ -1067,7 +1071,7 @@ void main(){
       if (W.web) W.web.draw(dt);
       serveSprites();
       const rw = canvas.width, rh = canvas.height;
-      if (wash && wash.n) { const pl = S.pal, ik = W.inkK7, red = [pl.cord[0] * ik, pl.cord[1] * ik, pl.cord[2] * ik]; wash.draw(rw, rh, red, red, 0.94 * sk * base.alpha.x, 0.34); }   /* (level-up, the next look: the radical of the family one faces, in ink, under everything written) */
+      if (wash && wash.n) { const pl = S.pal, ik = W.inkK7, red = [pl.cord[0] * ik, pl.cord[1] * ik, pl.cord[2] * ik]; wash.draw(rw, rh, red, [Math.min(1, pl.cord[0] * 1.02), pl.cord[1] * 1.0, pl.cord[2] * 0.98], 0.96 * sk * base.alpha.x, 0.26); }   /* (level-up, the next look: the radical of the family one faces, in ink, under everything written) */
       if (nLin) { gl.useProgram(P.line.p); gl.uniform2f(P.line.u.uRes, rw, rh); gl.bindVertexArray(vaoLin); gl.bindBuffer(gl.ARRAY_BUFFER, bLin); gl.bufferSubData(gl.ARRAY_BUFFER, 0, lin.subarray(0, nLin * VSTR)); gl.drawArrays(gl.TRIANGLES, 0, nLin); }
       const nGlow = glowFrom >= 0 ? nPts - glowFrom : 0, nDust = nPts - nGlow;
       if (nPts) { gl.useProgram(P.pt.p); gl.uniform2f(P.pt.u.uRes, rw, rh); gl.bindVertexArray(vaoPt); gl.bindBuffer(gl.ARRAY_BUFFER, bPt); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pts.subarray(0, nPts * PSTR)); if (nDust) gl.drawArrays(gl.POINTS, 0, nDust); if (nGlow && !nKno) gl.drawArrays(gl.POINTS, nDust, nGlow); }   // the dust of the stars' order: over the lines, under every margin and everything written
@@ -1174,7 +1178,7 @@ void main(){
       const place = (c, x) => { const r = rad(c, PM[1]), xl = Math.max(0.14 * Wd, r + 20), xr = Math.min(0.86 * Wd, (tb ? tb[0] - tb[2] : Wd) - 14 - r); return clamp(x, xl, Math.max(xl, xr)); }, high = (c) => clamp(c.ok ? c.qy : S.py, 0.25 * Hb, 0.7 * Hb);
       const great = (az, side, far) => { let gc = null, gd = far; for (const c of st.cons) { if (c.tier > 2 || c.figN < 3) continue; const da = wrapA(azOf(c) - az) * side; if (da > 0.02 && da < gd) { gd = da; gc = c; } } return gc ? { c: gc, da: gd } : null; };
       let lead = null, bs = 1e9;
-      for (const c of st.cons) { if (!c.ok || c.figN < 3 || c.qx < 0.06 * Wd || c.qx > 0.94 * Wd || c.qy < 0.05 * Hb || c.qy > 0.95 * Hb) continue; const sc = (even ? Math.abs(c.qx - S.px) + 0.5 * Math.abs(c.qy - S.py) : c.dq) * Math.pow(ab0 / Math.max(4, c.ab), even ? 0.12 : 0.7) * (1 + 0.12 * (c.tier - 1)); if (sc < bs) { bs = sc; lead = c; } }   // (a family with a figure of its own: one of one or two kanji does not lead, it may stand beside)
+      for (const c of st.cons) { if (!c.ok || c.figN < 3 || c.qx < 0.06 * Wd || c.qx > 0.94 * Wd || c.qy < 0.05 * Hb || c.qy > 0.95 * Hb) continue; const sc = even ? (Math.max(0, Math.hypot(c.qx - S.px, c.qy - S.py) - 0.6 * (c.figR || st.u) / st.u * c.uc * PM[1]) + 0.04 * Wd) * (1 + 0.12 * (c.tier - 1)) * (st.stood && st.stood[0] === c.i ? 0.8 : 1) : c.dq * Math.pow(ab0 / Math.max(4, c.ab), 0.7) * (1 + 0.12 * (c.tier - 1)); if (sc < bs) { bs = sc; lead = c; } }   // (a family with a figure of its own: one of one or two kanji does not lead, it may stand beside)
       if (lead && bs < 0.28 * Wd && Math.abs(lead.qx - S.px) < 0.26 * Wd) { const rl = rad(lead, PM[2]), az = azOf(lead), mids = [];   // (it leads only from somewhere about the middle: a large body at the edge of the view does not; then the eye is between two, see below)
         for (const side of [-1, 1]) { const xs = lead.qx + side * 0.4 * Wd; let bc = null, bd = 0.42 * Wd;
           for (const c of st.cons) { if (c === lead || !onSt(c)) continue; const dx = c.qx - lead.qx; if (dx * side <= 0) continue; const rc = rad(c, PM[1]); if (Math.hypot(dx, (c.qy - lead.qy) * 1.3) < rl + rc) continue;
@@ -1199,7 +1203,7 @@ void main(){
        * rank in the middle of the movement, where they stand: nobody is fetched from round the ring and nobody is sent to another place under a moving hand. What is still to be
        * fetched (a neighbour for an empty side) comes when the sky rests, as before. */
       if (carry) { const pick = standPick(true); if (!pick || (pick.leadAt && !pick.leadAt.lift)) return false; const was0 = st.stood && st.stood.length ? st.stood[0] : -1; if (pick.lead.i === was0) return false; st.carryPick7 = pick; }
-      st.panned7 = false; st.zoomed7 = false; const pick = carry ? st.carryPick7 : standPick(); if (carry) { st.carryPick7 = null; pick.leadAt = null; pick.mids = pick.mids.filter((q) => q.sx == null); st.panned7 = true; } else st.standYaw = cam.a + cam.yaw.x; if (!pick) return; st.sa7 = 0;
+      st.panned7 = false; st.zoomed7 = false; const pick = carry ? st.carryPick7 : standPick(); if (carry) { st.carryPick7 = null; pick.leadAt = null; pick.mids = pick.mids.filter((q) => q.sx == null); st.panned7 = true; } else st.standYaw = cam.a + cam.yaw.x; if (!pick) return;
       /* after a pinch alone (no carry): only if the family that led has left the stage (he has travelled by coming nearer somewhere else), nobody is fetched from round the ring, and what comes forward comes to reading size only */
       if (pinched) { const l0 = st.stood && st.stood.length ? st.cons[st.stood[0]] : null; if (l0 && (l0 === pick.lead || (l0.ok && l0.qx > 0.04 * S.W && l0.qx < 0.96 * S.W && l0.qy > 0.04 * (S.H - S.foot) && l0.qy < 0.96 * (S.H - S.foot)))) return; if (pick.leadAt && !pick.leadAt.lift) return; pick.mids = pick.mids.filter((q) => q.sx == null); }
       const now = [pick.lead.i].concat(pick.mids.map((q) => q.c.i)), was = st.stood || [], PM = planeM(), K = 1 - smooth(60, 200, st.unit), E = view.eye, gone = new Set(was), kf = st.stoodK > 0.05 ? st.stoodK : 1;
@@ -1208,6 +1212,7 @@ void main(){
       const stand = (c, m) => { c.m7 = aim(c, m); if (!c.mm7) c.mm7 = PM[0]; if (!c.o7) { const o = c.off || ZERO3; c.o7 = [o[0] / kf, o[1] / kf, o[2] / kf]; } if (!c.at7 || !c.off7) c.off7 = wallOff7(c, kf); gone.delete(c.i); };   // (on the wall itself; one that has come over keeps the place it came to for as long as it stands; a new place, for one that comes over now, is given after)
       const slot = (c, sx, sy) => { sray(sx, sy, sv); stc[0] = E[0] + sv[0] * 1000; stc[1] = E[1] + sv[1] * 1000; stc[2] = E[2] + sv[2] * 1000; if (!sproj(stc, 0, sp4)) return; const o = c.off || ZERO3, d = 1000 * sp4[2] * st.u / Math.max(1, st.unit);   // (to a place on the stage, as far off as the wall stands there)
         c.off7 = [(E[0] + sv[0] * d - (c.C[0] - o[0])) / kf, (E[1] + sv[1] * d - (c.C[1] - o[1])) / kf, (E[2] + sv[2] * d - (c.C[2] - o[2])) / kf]; if (!c.o7) c.o7 = [o[0] / kf, o[1] / kf, o[2] / kf]; c.at7 = true; };
+      st.sa7 = 0;   /* (the next look: a new standing sets off gently, see the stars' clock. Only here, where one really begins: set where the choice is merely looked at, it held back a standing already under way, and the landing from the whole ring took a second longer than the trunk's) */
       stand(pick.lead, PM[2]); if (pick.leadAt) slot(pick.lead, pick.leadAt.sx, pick.leadAt.sy); for (const q of pick.mids) { stand(q.c, PM[1]); if (q.sx != null) slot(q.c, q.sx, q.sy); }
       for (const ci of gone) { const c = st.cons[ci]; if (c) { c.m7 = 0; c.off7 = null; c.at7 = false; } }   // (those left behind: back to the wall's own measure, and one that had come over, back to its place)
       st.stood = now; const act = st.act7 || (st.act7 = []); for (const ci of now.concat(Array.from(gone))) if (act.indexOf(ci) < 0) act.push(ci); }
@@ -1802,13 +1807,14 @@ void main(){
       /* one weight for the whole character, taken from the family's size on the screen and not from each stroke's own length (a lettered thing has one brush): at the opening view a
        * level stroke is about 9 px in its body and 15 where the brush is set down, a sweep runs from 18 px to a hair. Beyond that size the brush grows no heavier. */
       const U = clamp(c.uc * c.m * W.inkW7, 1.2, 9.5) * (S.small ? 0.85 : 1), a0 = clamp(la / 0.9, 0, 1) * share; if (a0 < 0.01) return;
+      const tin = Math.min(0.3, 2.0 * U / Math.max(1, L)), tout = Math.min(0.3, 1.7 * U / Math.max(1, L));
       for (let i = 0; i + 1 < n; i += 1) { const i0 = Math.max(0, i - 1), i3 = Math.min(n - 1, i + 2), len = FL[i + 1] - FL[i], m = clamp(Math.ceil(len / 7), 1, 48), sag = n === 2 ? 0.026 * len * (ddx >= 0 ? 1 : -1) : 0, nx = n === 2 ? -ddy / (L || 1) : 0, ny = n === 2 ? ddx / (L || 1) : 0;
         for (let j = i === 0 ? 0 : 1; j <= m; j += 1) { const t = j / m, t2 = t * t, t3 = t2 * t;
           let xb = 0.5 * ((2 * FX[i]) + (-FX[i0] + FX[i + 1]) * t + (2 * FX[i0] - 5 * FX[i] + 4 * FX[i + 1] - FX[i3]) * t2 + (-FX[i0] + 3 * FX[i] - 3 * FX[i + 1] + FX[i3]) * t3), yb = 0.5 * ((2 * FY[i]) + (-FY[i0] + FY[i + 1]) * t + (2 * FY[i0] - 5 * FY[i] + 4 * FY[i + 1] - FY[i3]) * t2 + (-FY[i0] + 3 * FY[i] - 3 * FY[i + 1] + FY[i3]) * t3);
           if (sag) { const bb = 4 * t * (1 - t) * sag; xb += nx * bb; yb += ny * bb; }
           const s = clamp((FL[i] + t * len) / L, 0, 1); let w;
           if (kind === 1) w = lerp(2.4, 0.5, Math.pow(s, 0.8)); else if (kind === 2) w = s < 0.66 ? lerp(1.15, 2.6, smooth(0, 0.66, s)) : lerp(2.6, 0.25, Math.pow((s - 0.66) / 0.34, 0.75)); else if (kind === 0) w = 1.3 + 0.75 * Math.exp(-s / 0.07) + 0.55 * Math.exp(-(1 - s) / 0.06) - 0.2 * Math.sin(Math.PI * s); else if (kind === 3) w = (1.25 + 0.95 * Math.exp(-s / 0.09) + 0.3 * (1 - s)) * (1 - 0.72 * smooth(0.8, 1, s)); else w = lerp(2.1, 0.45, s);
-          w *= (0.46 + 0.54 * smooth(0, 0.05, s)) * (kind === 0 || kind === 3 ? 0.55 + 0.45 * smooth(0, 0.04, 1 - s) : 0.30 + 0.70 * smooth(0, 0.05, 1 - s));   /* (the brush comes down and lifts: a stroke that is set down ends at half its breadth, a sweep at a hair) */
+          w *= (0.30 + 0.70 * smooth(0, tin, s)) * (kind === 0 || kind === 3 ? 0.36 + 0.64 * smooth(0, tout, 1 - s) : 0.18 + 0.82 * smooth(0, tout * 1.7, 1 - s));   /* (the brush comes down and lifts over about twice its own breadth, on a long stroke and on a dot alike: a stroke that is set down ends at a third of its breadth, a sweep at a hair) */
           wash.pt(xb, yb, w * U * 0.5, s, a0 * moonK(xb, yb, 0) * maskAt(xb, yb) * smooth(-10, 26, yb) * (1 - smooth(st.seaY - 26, st.seaY + 22, yb))); } }
       wash.end(L, 1 + ((c.i * 7 + fq * 3) % 89) + kind * 100, 1, 1.07); st.lines += n - 1; }
     function figStroke(c, fq, col, la, lit, lw, fnow, stepA, under) {   // under (2026-11-24): the stroke's own shade, laid before every stroke of the figure is written (see below)
@@ -1870,25 +1876,26 @@ void main(){
     const hzC = [0, 0, 0], hzL = [0, 0, 0], hzRows = [], fromC = [0, 0, 0];
     function starHorizon(A) { const st = star, d = S.dpr, sm = S.small, Wd = S.W, ja = opt.lang === 'ja', txc = S.pal.text, lnc = S.pal.line, crd = S.pal.cord, farC = S.pal.textFar;
       const fz = st.fzS, K = A * (1 - smooth(0.3, 0.75, fz)) * (1 - smooth(0.05, 0.6, clamp(st.selS.x, 0, 1))) * (st.wv ? 1 - clamp(st.wv.a, 0, 1) : 1) * (1 - smooth(0.02, 0.4, (st.diveZ || 0) / DIVE_Z));   /* (it steps back while a kanji is framed or a word is open: that picture is the gold's own) */
-      const dtH = clamp(S.t - (st.hzT == null ? S.t : st.hzT), 0, 0.05), stepH = S.reduced ? 1 : dtH / 0.24; st.hzT = S.t;
-      const faced = st.leadCi >= 0 ? st.leadCi : st.from7 != null ? st.from7 : -1;
-      for (const c of st.cons) c.hz7 = fadeTo(c.hz7 || 0, c.i === faced ? 1 : 0, stepH);   /* (how much of the mark each family holds: eased even while the line is not drawn, so it never jumps when it comes back) */
+      const dtH = clamp(S.t - (st.hzT == null ? S.t : st.hzT), 0, 0.05), stepH = S.reduced ? 1 : dtH / 0.14; st.hzT = S.t;
+      let top = 0; for (const c of st.cons) { const v = c.ok && c.vis ? smooth(0.2, 0.7, c.lw || 0) : 0; c.hzT7 = v; if (v > top) top = v; }
+      const none = 1 - smooth(0.05, 0.5, top);   /* (no family holds the light: the mark stays on the one last faced) */
+      for (const c of st.cons) c.hz7 = fadeTo(c.hz7 || 0, Math.max(c.hzT7, c.i === st.from7 ? none : 0), stepH);   /* (how much of the mark each family holds: eased even while the line is not drawn, so it never jumps when it comes back) */
       if (K < 0.02) return;
       const up = smooth(0.04, 0.7, fz), yb = (st.seaY > 0 ? st.seaY : S.H - S.foot - 120) + 14, left = sm ? 10 : 22, right = Wd - (sm ? 52 : 158), bend = lerp(20, -120, up), yAt = (x) => yb + bend * Math.pow((x - S.px) / (Wd * 0.5), 2);   /* (just under the top of the sea of clouds: below the family's own line of title, above the line at the foot; it ends before the names of the seals) */
-      { let x0 = left, y0 = yAt(left); for (let q = 1; q <= 36; q += 1) { const x1 = left + (right - left) * q / 36, y1 = yAt(x1); pushLine(x0, y0, x1, y1, 0, 0.9, lnc, 0.36 * K * maskAt(x1, y1), 1); x0 = x1; y0 = y1; } }
+      { let x0 = left, y0 = yAt(left); for (let q = 1; q <= 36; q += 1) { const x1 = left + (right - left) * q / 36, y1 = yAt(x1); pushLine(x0, y0, x1, y1, 0, 0.9, farC, 0.5 * K * maskAt(x1, y1), 1); x0 = x1; y0 = y1; } }
       hzRows.length = 0; for (const c of st.cons) { if (!c.ok || c.figN < 1 || c.qx < left - 60 || c.qx > right + 60) continue; hzRows.push(c); }
       hzRows.sort((a, b) => a.qx - b.qx);
       /* the realms: a taller tick where one ends and the next begins, each named above the line at its own beginning (the first one where the line begins) */
       { const szR = sm ? 11 : 12.5; let lastEnd = -1e9;
         for (let q = 0; q < hzRows.length; q += 1) { const c = hzRows[q], prev = q > 0 ? hzRows[q - 1] : null; if (prev && prev.realm === c.realm) continue;
-          const xb = prev ? clamp((prev.qx + c.qx) / 2, left, right) : left, rm = st.realms[c.realm]; if (prev && xb > left + 4 && xb < right - 4) { const y = yAt(xb); pushLine(xb, y - 13, xb, y + 4, 0, 1, lnc, 0.6 * K * maskAt(xb, y), 1); }
+          const xb = prev ? clamp((prev.qx + c.qx) / 2, left, right) : left, rm = st.realms[c.realm]; if (prev && xb > left + 4 && xb < right - 4) { const y = yAt(xb); pushLine(xb, y - 13, xb, y + 4, 0, 1, farC, 0.75 * K * maskAt(xb, y), 1); }
           if (!rm || !rm.name) continue; const sp = spriteFor('hzR' + rm.i, rm.name, ja ? 'w' : 'e', szR * d, null, 470, true); if (!sp) continue;
           const w = sp.w * szR / sp.px - 24 * szR / sp.px, x0 = Math.max(xb + 9, lastEnd + 26), cx = x0 + w / 2; if (x0 + w > right - 8) continue; lastEnd = x0 + w;
           pushLabel(cx, yAt(cx) - 14, szR, sp, 0, farC, 0.9 * K * maskAt(cx, yAt(cx) - 14), farC, 0, 0); } }
       /* the families: the faced one first (it always has its place), then the great ones where there is room; every other is a tick */
       const taken = [], order = hzRows.slice().sort((a, b) => (b.hz7 - a.hz7) || (a.tier - b.tier) || (Math.abs(a.qx - S.px) - Math.abs(b.qx - S.px)));
       for (const c of order) { const l = clamp(c.hz7, 0, 1), great = c.tier <= 2, x = clamp(c.qx, left + 6, right - 6), y = yAt(x), edge = smooth(left - 60, left + 26, c.qx) * (1 - smooth(right - 26, right + 60, c.qx)), m = maskAt(x, y);
-        hzL[0] = lerp(lnc[0], crd[0], l); hzL[1] = lerp(lnc[1], crd[1], l); hzL[2] = lerp(lnc[2], crd[2], l);
+        hzL[0] = lerp(farC[0], crd[0], l); hzL[1] = lerp(farC[1], crd[1], l); hzL[2] = lerp(farC[2], crd[2], l);
         pushLine(x, y - lerp(great ? 6 : 3.5, 9, l), x, y + 0.5, 0, lerp(0.8, 1.3, l), hzL, (great || l > 0.02 ? 0.9 : 0.5) * K * edge * m, 1);
         if (!great && l < 0.02) continue;
         const sz = lerp(sm ? 12.5 : 13.5, sm ? 16 : 18, l); if (l < 0.5 && taken.some((t) => Math.abs(t[0] - x) < sz * 0.5 + 12 + t[1])) continue;
@@ -1940,7 +1947,7 @@ void main(){
         const fall = c.fall;   // how much light a family keeps as it falls back
         const la = A * dimA * tierA * lerp(lerp(0.36, 0.8, far) * fall, 0.9, lit) * (1 - 0.3 * near * (1 - lit)) * (c.i !== selC ? 1 - 0.7 * selK : 1 - selK) * (1 - st.wvK) /* (star6: no stroke of a figure is drawn behind an open word) */, lw = lerp(1.0 + 0.4 * far, 1.15, lit);
         if (W.figRed) { const kr = smooth(0.1, 0.6, lit); figC[0] = lerp(hc[0], pal.cord[0], kr); figC[1] = lerp(hc[1], pal.cord[1], kr); figC[2] = lerp(hc[2], pal.cord[2], kr); } else { figC[0] = hc[0]; figC[1] = hc[1]; figC[2] = hc[2]; }   // full vermilion for the family that leads or holds a touched star; every other figure is a pale line at about a third
-        if (wash) c.ink7 = smooth(0.3, 0.85, lit) * (1 - smooth(0.15, 0.5, st.fzS)) * (1 - smooth(W.inkN7[0], W.inkN7[1], c.uc));   /* (level-up, the next look: written for the family in front; not in the folded ring; thinning away as the eye comes nearer than the figure is large: by the family's own unit on the screen, 34 at the opening view, whatever rank it stands in) */
+        if (wash) c.ink7 = smooth(0.3, 0.85, lit) * (1 - smooth(0.15, 0.5, st.fzS)) * (1 - smooth(W.inkN7[0], W.inkN7[1], c.uc));   /* (level-up, the next look: written for the family in front; not in the folded ring; thinning away as the eye comes nearer than the figure is large: by the family's own unit on the screen, 34 at the opening view, whatever rank it stands in; it is whole through the first spread and gone before the kanji stand a hundred px high) */
         if (c.figN >= 3) { if (lit > 0.3) for (let fq = 0; fq < c.fig.length; fq += 1) figStroke(c, fq, figC, la, lit, lw, fnow, stepA, true); for (let fq = 0; fq < c.fig.length; fq += 1) figStroke(c, fq, figC, la, lit, lw, fnow, stepA); c.sAt = fnow; }   // (a family with fewer than three stars on its figure has no figure to draw: its bare joints would be stray strokes.) Each stroke of the radical is written, not ruled: see figStroke
         /* its name: the radical as a character, just under the figure, part of the family's body (it comes forward and floats with it). Every family in view carries the character; the words of the
          * name are written for the family that leads and, fainter, for those next to the middle, and they come and go by where the family stands, never at a stroke. In the farthest view: the character alone. */
@@ -2274,16 +2281,17 @@ void main(){
     /** The stars' own clock: where the eye is, each frame. Travel begun by a touch runs its course unless his hand takes over; everything else follows his hand with a little weight. */
     function starStep(dt, on) {
       if (!star.ok) return;
-      if (NEXT) { const st = star, nowR = performance.now(); if (st.diveZ > 0 && st.dove >= 0 && nowR - (st.ranAt7 || nowR) > 250) { st.diveT7 = S.t - 1; st.doveAt = S.t - 1; } st.ranAt7 = nowR; }   /* (level-up, the next look: the sky has stood still under an open page and runs again: the paper closes on the kanji at once. It stood 0.9 s as a flat wall first: census g10, all three critics) */
+      if (NEXT) { const st = star, nowR = performance.now(); if (st.diveZ > 0 && st.dove >= 0 && nowR - (st.ranAt7 || nowR) > 250) { st.diveT7 = S.t - 1; st.doveAt = S.t - 1; st.diveZ = Math.min(st.diveZ, DIVE_Z * 0.7); } st.ranAt7 = nowR; }   /* (level-up, the next look: the sky has stood still under an open page and runs again: the paper closes on the kanji at once. It stood 0.9 s as a flat wall first: census g10, all three critics) */
       { const st = star; if (st.diveZ > 0 && !(hand.anc && hand.kind === 'zoom') && (S.t - (st.diveT7 || -9) > 0.9 || (hand.anc && hand.kind !== 'zoom')) && !(st.dove >= 0 && S.t - (st.doveAt || 0) < 0.5)) { st.diveZ = Math.max(0, st.diveZ - dt * DIVE_Z / 0.42); if (!(st.diveZ > 0)) st.dove = -1; } else if (!(st.diveZ > 0)) st.dove = -1;
         { const kf = 1 - st.fzS, act = st.act7; st.stoodK = kf;
           if (st.fzS > 0.5) st.wasFar7 = true; else if (st.wasFar7 && st.fzS < 0.02 && st.fzTo <= 1e-3) { st.wasFar7 = false; st.panned7 = true; }   // (come down from the farthest view: who stands forward here is decided as after a carry)
           const rest7 = st.home && st.ok && st.kk > 0.99 && !hand.anc && !st.fly && !pt.down && st.sel < 0 && st.word < 0 && !st.wv && st.con1 < 0 && st.fzTo <= 1e-3 && st.fzS < 0.02 && !(W.web && W.web.isOpen()) && !(wh.po || wh.pp) && Math.abs(vel.a) < 0.003, quiet7 = performance.now() - wh.t;
-          if (NEXT && !rest7 && hand.anc && hand.kind !== 'zoom' && st.home && st.ok && st.kk > 0.99 && !st.fly && st.sel < 0 && st.word < 0 && !st.wv && st.con1 < 0 && st.fzTo <= 1e-3 && st.fzS < 0.02 && !(W.web && W.web.isOpen()) && S.t - (st.carryAt7 || 0) > 0.14) { st.carryAt7 = S.t; standAgain('carry'); }   /* (level-up, the next look: see standAgain) */
-          if (rest7 && st.panned7 && quiet7 > (NEXT ? 90 : 260)) { standAgain(false); st.recheck7 = 1; }   /* (level-up, the next look: it begins as the sky comes to rest, not a quarter second after: census U3, "nearly settles and then visibly reframes") */
-          else if (rest7 && st.zoomed7 && !st.panned7 && quiet7 > (NEXT ? 130 : 320)) standAgain(true);
+          if (hand.anc) st.lastKind7 = hand.kind;
+          if (NEXT && !rest7 && hand.anc && (hand.kind === 'pad' || hand.kind === 'drag') && st.home && st.ok && st.kk > 0.99 && !st.fly && st.sel < 0 && st.word < 0 && !st.wv && st.con1 < 0 && st.fzTo <= 1e-3 && st.fzS < 0.02 && !(W.web && W.web.isOpen()) && S.t - (st.carryAt7 || 0) > 0.14) { st.carryAt7 = S.t; standAgain('carry'); }   /* (level-up, the next look: see standAgain) */
+          if (rest7 && st.panned7 && quiet7 > (NEXT && (st.lastKind7 === 'pad' || st.lastKind7 === 'drag') ? 90 : 260)) { standAgain(false); st.recheck7 = 1; }   /* (level-up, the next look: it begins as the sky comes to rest, not a quarter second after: census U3, "nearly settles and then visibly reframes") */
+          else if (rest7 && st.zoomed7 && !st.panned7 && quiet7 > 320) standAgain(true);   /* (the next look kept 130 ms here for a while: with it the families changed rank between two spreads of one way in, and the way down from the whole ring ended somewhere else than the trunk's, in a broken picture: study/critics-2. A carry is another matter, see standAgain) */
           else if (rest7 && st.recheck7 && !st.panned7 && !(st.moving7 > 0)) { st.recheck7 = 0; standAgain(false); }   // (once more when all have arrived: a family that came over or went back may have changed who is in the middle. Once only: no family is sent to and fro)
-          if (act && act.length) { const a = S.reduced ? 1 : (NEXT ? hand.anc && hand.kind === 'zoom' : hand.anc) || (st.fly && st.fly.arrive) ? 0 : NEXT ? (1 - Math.exp(-dt / (hand.anc ? 0.15 : 0.26))) * (st.sa7 = (st.sa7 || 0) + (1 - (st.sa7 || 0)) * (1 - Math.exp(-dt / (hand.anc ? 0.08 : 0.17)))) : 1 - Math.exp(-dt / STAND_T), m0 = planeM()[0]; let n = 0, mv = 0;   /* (the next look: it sets off gently and arrives gently, as a thing with weight does; the trunk's own sets off at its fastest) */
+          if (act && act.length) { const a = S.reduced ? 1 : (NEXT ? hand.anc && hand.kind === 'zoom' : hand.anc) || (st.fly && st.fly.arrive) ? 0 : NEXT ? (1 - Math.exp(-dt / (hand.anc ? 0.15 : STAND_T))) * (st.sa7 = (st.sa7 == null ? 1 : st.sa7) + (1 - (st.sa7 == null ? 1 : st.sa7)) * (1 - Math.exp(-dt / 0.07))) : 1 - Math.exp(-dt / STAND_T), m0 = planeM()[0]; let n = 0, mv = 0;   /* (the next look: it sets off over four frames instead of at its fastest, and then keeps the trunk's own pace; a slower pace was tried in round 1 and made every landing late) */
             for (let q = 0; q < act.length; q += 1) { const c = st.cons[act[q]]; if (!c) continue; const t = c.off7 || ZERO3, o = c.o7 || (c.o7 = [0, 0, 0]), mt = c.m7 || m0; let far = 0; for (let j = 0; j < 3; j += 1) { o[j] += (t[j] - o[j]) * a; far = Math.max(far, Math.abs(t[j] - o[j])); } if (far < 0.05) { o[0] = t[0]; o[1] = t[1]; o[2] = t[2]; far = 0; }
               let mm = c.mm7 || m0; mm += (mt - mm) * a; let fm = Math.abs(mt - mm); if (fm < 0.004) { mm = mt; fm = 0; } c.mm7 = mm;
               famPlace(c, [o[0] * kf, o[1] * kf, o[2] * kf]); if (far > 0 || fm > 0) mv += 1; if (far > 0 || fm > 0 || c.off7 || c.m7) { act[n] = act[q]; n += 1; } }

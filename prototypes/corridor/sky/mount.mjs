@@ -227,7 +227,7 @@ function veilMake(sky, groundOpacity) {
 /** the page arrives on the paper (in place of a bare open, when the fingers have gone into a kanji) */
 function veilOpen(open, ch, done) {
   const sky = skyGlyphBox(), v = veilMake(sky, 1); if (!v) { open(); done(null); return; }
-  const key = window.innerWidth + 'x' + window.innerHeight, known = veil.hero && veil.hero.key === key ? veil.hero.box : null, T = 300;
+  const key = window.innerWidth + 'x' + window.innerHeight, known = veil.hero && veil.hero.key === key ? veil.hero.box : null, T = 280;
   v.cv.style.transform = v.at(sky, 1);
   v.bar.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' });
   let flight = null, flew = 0;
@@ -239,9 +239,18 @@ function veilOpen(open, ch, done) {
     requestAnimationFrame(() => { if (veil.el !== v.el) return;
       const hero = heroBox(ch); if (hero) { veil.hero = { key, box: hero }; try { sessionStorage.setItem('bunki-sky-hero', JSON.stringify(veil.hero)); } catch (e) { /* (kept for this page only) */ } }
       if (hero && (!known || Math.hypot(hero.x - known.x, hero.y - known.y) > 1.5 || Math.abs(hero.s - known.s) > 1.5)) { const from = flight ? getComputedStyle(v.cv).transform : v.at(sky, 1); if (flight) flight.cancel(); fly(from, hero); }
-      const wait = flight ? Math.max(0, T - (performance.now() - flew)) : 0;
-      const clear = v.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: hero ? 200 : 260, delay: wait, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' });
-      clear.onfinish = () => { if (veil.el === v.el) veilDrop(); }; setTimeout(() => { if (veil.el === v.el) veilDrop(); }, wait + 800);
+      /* the page shows round the kanji while it is still on its way: the ground clears from half of the way on, and the kanji with the small piece of ground under it (which hides
+       * the page's own large glyph until the two are one) clears as it lands. In round 2's first states the kanji waited at the heading for the page to show ("a second hold at the
+       * header, and late reveal": a critic, study/critics-2). */
+      const gone = flight ? performance.now() - flew : T, wait = Math.max(0, T * 0.5 - gone), land = Math.max(0, T - gone);
+      if (hero) { const q = hero.s * 0.6, he = document.getElementById('sheet') && document.getElementById('sheet').querySelector('.hero-glyph'); let col = ''; for (let e = he; e && !col; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (c && !/rgba?\([^)]*,\s*0\)$/.test(c) && c !== 'transparent') col = c; }
+        v.patch.style.cssText += 'left:' + (hero.x - q).toFixed(1) + 'px;top:' + (hero.y - q).toFixed(1) + 'px;width:' + (2 * q).toFixed(1) + 'px;height:' + (2 * q).toFixed(1) + 'px;' + (col ? 'background:' + col + ';' : ''); }
+      v.bar.getAnimations().forEach((an) => an.finish());
+      for (const el of [v.bg, v.bar]) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, delay: wait, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' });
+      const tEnd = Math.max(land, wait + 130), D = tEnd + 120;
+      const last = v.cv.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, delay: tEnd, easing: 'ease-out', fill: 'forwards' });
+      v.patch.style.opacity = '0'; v.patch.animate([{ opacity: 0 }, { opacity: 0, offset: wait / D }, { opacity: 1, offset: (wait + 110) / D }, { opacity: 1, offset: tEnd / D }, { opacity: 0 }], { duration: D, fill: 'forwards' });   // (it comes as the ground begins to clear and goes as the kanji lands)
+      last.onfinish = () => { if (veil.el === v.el) veilDrop(); }; setTimeout(() => { if (veil.el === v.el) veilDrop(); }, tEnd + 700);
     });
   }));
 }
@@ -260,7 +269,7 @@ function veilShut(click, ch, sky) {
   const leave = () => { if (left || veil.el !== v.el) return; left = true; try { click(); } catch (err) { veilDrop(); throw err; }
     /* (the page is gone under a full veil and the sky runs again with its paper fully open: the same picture as the veil. Three frames on, the veil is taken away and the
      * sky's own paper is seen closing on the kanji: see the world file) */
-    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { if (veil.el !== v.el) return; if (!covered()) { v.bg.remove(); v.patch.remove(); v.cv.remove(); veil.shut = false; const off = v.bar.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' }); off.onfinish = () => { if (veil.el === v.el) veilDrop(); }; setTimeout(() => { if (veil.el === v.el) veilDrop(); }, 400); return; }   // (the sky's part goes at once, from an identical picture; the strip over the app's bar by degrees)   /* (the page still stands: it went one step back in its own history. The veil clears from it) */
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { if (veil.el !== v.el) return; if (!covered()) { v.patch.remove(); v.cv.remove(); veil.shut = false; v.bg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, fill: 'forwards' }); const off = v.bar.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' }); off.onfinish = () => { if (veil.el === v.el) veilDrop(); }; setTimeout(() => { if (veil.el === v.el) veilDrop(); }, 400); return; }   // (the sky's part goes at once, from an identical picture; the strip over the app's bar by degrees)   /* (the page still stands: it went one step back in its own history. The veil clears from it) */
       const out = v.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' }); out.onfinish = () => { if (veil.el === v.el) veilDrop(); }; }))); };
   home.onfinish = leave; setTimeout(leave, T + 120); setTimeout(() => { if (veil.el === v.el) veilDrop(); }, T + 900);
 }
