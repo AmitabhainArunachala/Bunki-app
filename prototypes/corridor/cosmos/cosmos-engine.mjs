@@ -1,15 +1,33 @@
-// BUNKI Cosmos (宇宙) — 2026 Modern 3D GPU Engine
-// Three.js WebGL2 + ACESFilmicToneMapping + UnrealBloomPass + 4096x4096 Retina Glyph Atlas
-// + Smooth GPU 3D Morphing (Galaxy <-> 4-Sided Kyoto Kanji Tower <-> My Sky)
-// + Sweeping GPU Kyoto Color+Scale Shockwave + Volumetric Realm Nebulae
-// + Curved Glowing 3D Silk Constellation Arcs with Traveling Photons + Apple-Grade Spring Camera
+// BUNKI Cosmos (ベロ藍の宇宙) — Blended 2026 Three.js Ukiyo-e Sky & 3D Kanji Engine
+// Unites Bunki main's Hokusai Prussian-blue night sky, Full Moon, River of Heaven,
+// seamless Washi cloud sea horizon, and foreground living Japanese words with:
+//   - Three.js WebGL2 + ACESFilmicToneMapping + Selective HDR UnrealBloomPass
+//   - 4096x4096 Retina Kanji Atlas + 2048x2048 Living Word Atlas
+//   - 4 Live GPU-Morphing 3D Spaces: 宙 Sky | 渦 Galaxy | 塔 Kyoto Tower | 星 My Sky
+//   - Volumetric Curved 3D Glowing Silk Constellation Ribbons (TubeGeometry) + Fireflies
+//   - Live Reactivity to Bunki's Native Theme Seal (藍 / 墨 / 朱 / 赤富士 / 夜 / 浪 / 緑青)
 
 import * as THREE from './vendor/three-bundle.mjs';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from './vendor/three-bundle.mjs';
 
-const ATLAS_GRID = 48; // 48x48 = 2,304 crisp high-DPI cells!
+const ATLAS_GRID = 48; // 48x48 = 2,304 crisp high-DPI kanji cells
 const ATLAS_SIZE = 4096;
 const CELL_PX = ATLAS_SIZE / ATLAS_GRID;
+
+// Official Bunki Ukiyo-e Night Sky Palettes (from Bunki main's sky.js LOOKS)
+export const BUNKI_LOOKS = {
+  hokusai:  { c: ['#040a1b', '#081737', '#0e2c5c', '#2560a1'], mistA: '#7fb2e0', mistM: '#d3e3ee', paper: '#f1e9d3', moon: '#fbf3df', band: '#2560a1', darkPaper: false },
+  sumi:     { c: ['#050506', '#101113', '#22252a', '#5a5f68'], mistA: '#9a9ea6', mistM: '#cfd0d2', paper: '#f4efe2', moon: '#faf6ea', band: '#4a4f58', darkPaper: false },
+  shu:      { c: ['#1c0503', '#3d0906', '#74110b', '#c24a30'], mistA: '#e09a78', mistM: '#f6c9a8', paper: '#faf6ec', moon: '#fff3dc', band: '#8e281a', darkPaper: false },
+  akafuji:  { c: ['#06101f', '#0e2340', '#1c3d6b', '#5a86ae'], mistA: '#d99b7c', mistM: '#f0c6a6', paper: '#f6e8d4', moon: '#ffe9cf', band: '#3a5d8a', darkPaper: false },
+  iwa:      { c: ['#120903', '#27150a', '#3f2412', '#8b5a2e'], mistA: '#c99561', mistM: '#dcae80', paper: '#e6bd92', moon: '#f3d6ae', band: '#6c4220', darkPaper: false },
+  keyblock: { c: ['#050505', '#0b0b0b', '#151413', '#2c2a27'], mistA: '#8d8a84', mistM: '#cfcabd', paper: '#f4efe2', moon: '#faf6ea', band: '#2c2a27', darkPaper: false },
+  rokusho:  { c: ['#070504', '#120e0a', '#251e16', '#3f5247'], mistA: '#6f8f7c', mistM: '#a9b8a0', paper: '#161b18', moon: '#efe8d8', band: '#344c40', darkPaper: true },
+  yoru:     { c: ['#04060f', '#0a1024', '#141d3f', '#2a3a6e'], mistA: '#4e5880', mistM: '#2d3a64', paper: '#0c1224', moon: '#e8d8b0', band: '#243462', darkPaper: true },
+  nami:     { c: ['#030b14', '#0a1c2e', '#1a3450', '#3f7098'], mistA: '#5f8aad', mistM: '#2e4e6e', paper: '#0b1826', moon: '#f4f1e6', band: '#2c5478', darkPaper: true },
+  hakuu:    { c: ['#090705', '#17120c', '#30271b', '#5c4a30'], mistA: '#7a684e', mistM: '#463928', paper: '#18120c', moon: '#f0e2c2', band: '#4a3a24', darkPaper: true },
+  kaku:     { c: ['#02070a', '#061016', '#0d1921', '#17443f'], mistA: '#2f7d70', mistM: '#17443f', paper: '#0d1921', moon: '#cfe9e2', band: '#17443f', darkPaper: true },
+};
 
 function buildGlyphAtlas(stars) {
   const cv = document.createElement('canvas');
@@ -34,11 +52,68 @@ function buildGlyphAtlas(stars) {
     const cy = (row + 0.52) * CELL_PX;
     ctx.fillText(stars[i].char, cx, cy);
 
-    // WebGL flipY = true: canvas row 0 is UV v = 1.0 - inv
     uvRects[i * 4 + 0] = col * inv + pad;
     uvRects[i * 4 + 1] = 1.0 - (row + 1) * inv + pad;
     uvRects[i * 4 + 2] = inv - pad * 2;
     uvRects[i * 4 + 3] = inv - pad * 2;
+  }
+
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return { tex, uvRects };
+}
+
+function buildWordAtlas(words) {
+  const cols = 6;
+  const rows = 8;
+  const W = 2048;
+  const H = 2048;
+  const cellW = W / cols;
+  const cellH = H / rows;
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const uvRects = new Float32Array(words.length * 4);
+  const invX = 1 / cols;
+  const invY = 1 / rows;
+  const padX = invX * 0.03;
+  const padY = invY * 0.04;
+
+  for (let i = 0; i < Math.min(words.length, cols * rows); i++) {
+    const w = words[i];
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const cx = (col + 0.5) * cellW;
+    const cy = (row + 0.50) * cellH;
+    const len = [...w.word].length;
+    const fontSize = len <= 2 ? 98 : len === 3 ? 82 : 68;
+    ctx.font = `600 ${fontSize}px "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif`;
+
+    // Soft Prussian-ink woodblock backing shadow (dark RGB preserved in WORD_FS for print-shop crispness!)
+    ctx.save();
+    ctx.shadowColor = 'rgba(5, 14, 32, 0.88)';
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = '#061024';
+    ctx.fillText(w.word, cx, cy + 2);
+    ctx.restore();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(w.word, cx, cy);
+
+    uvRects[i * 4 + 0] = col * invX + padX;
+    uvRects[i * 4 + 1] = 1.0 - (row + 1) * invY + padY;
+    uvRects[i * 4 + 2] = invX - padX * 2;
+    uvRects[i * 4 + 3] = invY - padY * 2;
   }
 
   const tex = new THREE.CanvasTexture(cv);
@@ -67,6 +142,127 @@ function makeNebulaTexture() {
   return t;
 }
 
+// === UKIYO-E HOKUSAI NIGHT SKY DOME + FULL MOON + SEAMLESS WASHI CLOUD HORIZON ===
+const SKY_DOME_VS = /* glsl */ `
+  varying vec3 vDir;
+  void main() {
+    vDir = normalize(position);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const SKY_DOME_FS = /* glsl */ `
+  uniform float uTime;
+  uniform vec2 uRes;
+  uniform vec3 uC0;
+  uniform vec3 uC1;
+  uniform vec3 uC2;
+  uniform vec3 uC3;
+  uniform vec3 uMistA;
+  uniform vec3 uMistM;
+  uniform vec3 uPaper;
+  uniform vec3 uMoonCol;
+  uniform vec3 uBandCol;
+  uniform float uMoonAlpha;
+  uniform float uMistHeight;
+  uniform float uFocusDim;
+
+  varying vec3 vDir;
+
+  float h12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+  float vn(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(h12(i), h12(i + vec2(1.0, 0.0)), f.x),
+      mix(h12(i + vec2(0.0, 1.0)), h12(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
+  float fbm(vec2 p) {
+    float a = 0.5, s = 0.0;
+    for (int i = 0; i < 4; i++) {
+      s += a * vn(p);
+      p = p * 2.04 + vec2(17.1, 9.2);
+      a *= 0.5;
+    }
+    return s;
+  }
+
+  void main() {
+    vec3 d = normalize(vDir);
+    vec2 suv = gl_FragCoord.xy / max(uRes, vec2(1.0));
+    float e = d.y;
+
+    // Seamless continuous 3D sky projection coordinates (ZERO atan branch-cut seam anywhere on the 360 sphere!)
+    vec2 dirPlane = d.xz * 2.15;
+
+    // 1) Hokusai Prussian-blue bokashi sky bands (deep zenith -> rich indigo -> warm horizon blue)
+    float s = e + 0.020 * (vn(dirPlane * 1.4 + vec2(e * 3.8, 3.1)) - 0.5);
+    vec3 c = mix(uC1, uC0, smoothstep(0.14, 0.48, s));
+    c = mix(uC2, c, smoothstep(-0.08, 0.18, s));
+    c = mix(uC3, c, smoothstep(-0.34, -0.04, s));
+
+    // 2) Subtle pigment clouds & River of Heaven (天の川) arcing seamlessly across the 360 dome
+    vec2 q = dirPlane * 0.95 + vec2(uTime * 0.004, e * 2.6);
+    float w = fbm(q * 1.15 + vec2(0.0, uTime * 0.008));
+    float cl = fbm(q * 1.85 + vec2(w * 1.4, -w * 1.1));
+    float riverWave = 0.16 + 0.085 * (d.x * d.z * 2.0 + 0.35 * d.x);
+    float river = exp(-pow((e - riverWave) / 0.115, 2.0));
+    float upFade = smoothstep(-0.22, 0.06, e);
+    c += uC3 * (0.42 * smoothstep(0.36, 0.84, cl) * river + 0.14 * smoothstep(0.50, 0.90, cl)) * upFade;
+    c += uMistA * 0.055 * river * smoothstep(0.32, 0.82, w) * upFade;
+
+    // 3) Woodblock Full Moon (月) in upper-right sky with crater seas & two drifting mist strips!
+    vec3 moonDir = normalize(vec3(0.42, 0.25, -0.87));
+    float moonR = 0.082;
+    float md = length(d - moonDir);
+    float mo = max(md - moonR, 0.0) / moonR;
+    float halo = (0.24 * exp(-pow(mo / 0.9, 1.25)) + 0.14 * exp(-pow(mo / 3.2, 1.15))) * uMoonAlpha;
+    c += mix(uMoonCol, uC3 * 1.35, 0.45) * halo;
+
+    float disc = (1.0 - smoothstep(moonR - 0.003, moonR + 0.003, md)) * uMoonAlpha;
+    if (disc > 0.001) {
+      vec3 mr = normalize(cross(vec3(0.0, 1.0, 0.0), moonDir));
+      vec3 mu = cross(moonDir, mr);
+      vec2 ml = vec2(dot(d, mr), dot(d, mu)) / moonR;
+      vec3 mc = uMoonCol * (0.91 + 0.09 * smoothstep(0.28, 0.72, fbm(ml * 1.8 + 4.3)));
+      mc *= 1.0 - 0.08 * smoothstep(0.45, 1.05, length(ml - vec2(-0.28, 0.24)));
+      float wob = 0.045 * sin(ml.x * 3.1 + uTime * 0.12) + 0.09 * (vn(vec2(ml.x * 2.2 + uTime * 0.025, 3.7)) - 0.5);
+      float b1 = (1.0 - smoothstep(0.055, 0.135, abs(ml.y + 0.18 - wob)))
+        * smoothstep(-1.12, -0.50, ml.x) * (1.0 - smoothstep(0.28, 0.94, ml.x));
+      float b2 = (1.0 - smoothstep(0.038, 0.108, abs(ml.y + 0.44 + wob * 0.7)))
+        * smoothstep(-0.42, 0.12, ml.x) * (1.0 - smoothstep(0.72, 1.18, ml.x));
+      float strip = max(b1, b2);
+      c = mix(c, mix(mc, uBandCol, 0.76 * strip), disc);
+    }
+
+    // Gently dim deep sky when inspecting a focused star so silk ribbons pop
+    c *= (1.0 - 0.34 * uFocusDim);
+
+    // 4) Seamless Rolling Washi Cloud Sea Horizon (continuous screen + continuous 3D parallax, ZERO vertical seam!)
+    float h = uMistHeight;
+    float cloudX = suv.x * 4.8 + d.x * 1.35 + d.z * 0.65 + uTime * 0.018;
+    float cloud1 = fbm(vec2(cloudX, suv.y * 8.2 + 1.4));
+    float cloud2 = fbm(vec2(cloudX * 1.65 - uTime * 0.022, suv.y * 12.5 + 6.2));
+    float mistTop = h + (cloud1 - 0.45) * 0.095;
+    float mistBand = 1.0 - smoothstep(0.03, mistTop, suv.y);
+
+    float paperBlend = 1.0 - smoothstep(0.0, h * 0.46, suv.y);
+    vec3 cloudCol = mix(uMistA, uMistM, smoothstep(0.28, 0.78, cloud1 * 0.65 + cloud2 * 0.35));
+    cloudCol = mix(cloudCol, uPaper, smoothstep(0.12, 0.88, paperBlend + (cloud2 - 0.5) * 0.25));
+    c = mix(c, cloudCol, clamp(mistBand * 0.96, 0.0, 1.0));
+    float seam = 1.0 - smoothstep(0.0, 0.042, suv.y);
+    c = mix(c, uPaper, seam);
+
+    gl_FragColor = vec4(c, 1.0);
+  }
+`;
+
 const KANJI_VS = /* glsl */ `
   attribute vec4 aUvRect;
   attribute vec3 aPosA;
@@ -83,8 +279,9 @@ const KANJI_VS = /* glsl */ `
 
   uniform float uTime;
   uniform float uMorph;
-  uniform float uTowerMix;   // 0 = billboard in space, 1 = flush on 4 Kyoto Tower walls
-  uniform float uWave;       // -0.2..1.35 Kyoto Tower vertical color+scale shockwave
+  uniform float uTowerMix;
+  uniform float uSkyMix;     // 1 in 宙 Sky (calm atmospheric stars behind living words), 0 in Galaxy/Tower/MySky
+  uniform float uWave;
   uniform float uHoverIdx;
   uniform float uFocusIdx;
 
@@ -106,15 +303,15 @@ const KANJI_VS = /* glsl */ `
 
     // Graceful luminous firefly swirl arc mid-transition!
     float arc = sin(m * 3.14159265);
-    float ang = arc * 0.55 * (aState.z - 0.5) * 2.0;
+    float ang = arc * 0.52 * (aState.z - 0.5) * 2.0;
     float cs = cos(ang), sn = sin(ang);
     center.xz = mat2(cs, -sn, sn, cs) * center.xz;
-    center.y += arc * 4.5 * sin(aState.z * 6.2831);
+    center.y += arc * 4.2 * sin(aState.z * 6.2831);
 
     // Gentle living cosmic breath when floating in space (locks architectural-crisp on Tower!)
-    float floatAmt = (1.0 - uTowerMix) * 0.24;
-    center.y += sin(uTime * 0.85 + aState.z * 6.2831) * floatAmt;
-    center.x += cos(uTime * 0.62 + aState.z * 9.4247) * floatAmt * 0.6;
+    float floatAmt = (1.0 - uTowerMix) * 0.22;
+    center.y += sin(uTime * 0.80 + aState.z * 6.2831) * floatAmt;
+    center.x += cos(uTime * 0.58 + aState.z * 9.4247) * floatAmt * 0.6;
 
     // Sweeping vertical Kyoto Tower color + scale shockwave
     float wavePass = smoothstep(aState.w - 0.07, aState.w + 0.03, uWave) * uTowerMix;
@@ -124,16 +321,13 @@ const KANJI_VS = /* glsl */ `
     bool isFocus = abs(aIdx - uFocusIdx) < 0.4;
 
     float baseScale = mix(aScaleA, aScaleB, m);
-    // In Kyoto Color mode, beginner kanji bloom organically larger on the tower face!
     float colorScaleBoost = mix(1.0, aGradeScale * 0.86, wavePass);
     float hotScale = isFocus ? 1.48 : (isHover ? 1.32 : 1.0);
     float scale = baseScale * colorScaleBoost * hotScale * (1.0 + waveRim * 0.28);
 
-    // Camera-aligned billboard basis
     vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
     vec3 camUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
 
-    // Architectural Tower face basis (flush with each of the 4 monolith walls, zero mirroring!)
     vec3 faceN = normalize(mix(aNormA, aNormB, m));
     vec3 faceRight = normalize(cross(vec3(0.0, 1.0, 0.0), faceN));
     vec3 faceUp = vec3(0.0, 1.0, 0.0);
@@ -141,7 +335,6 @@ const KANJI_VS = /* glsl */ `
     vec3 rightV = normalize(mix(camRight, faceRight, uTowerMix));
     vec3 upV    = normalize(mix(camUp, faceUp, uTowerMix));
 
-    // Slight forward pop on Tower when hovered/focused or color-boosted so larger kanji never z-fight
     vec3 pop = faceN * (uTowerMix * (0.04 + wavePass * (aGradeScale - 0.9) * 0.16 + (isHover || isFocus ? 0.45 : 0.0)));
     vec3 worldPos = center + pop + rightV * (position.x * scale) + upV * (position.y * scale);
 
@@ -151,24 +344,21 @@ const KANJI_VS = /* glsl */ `
     vLocal = uv;
     vUv = aUvRect.xy + uv * aUvRect.zw;
 
-    // Color synthesis:
-    // - Galaxy / My Sky: rich saturated mineral jewel colors kept below bloom threshold so every glyph stays razor-sharp;
-    //   mastered kintsugi gold, due embers, and focused stars cross the selective HDR bloom threshold!
-    // - Kyoto Tower: crisp architectural ivory monochrome -> sweeping radiant JLPT stained-glass color!
     vec3 goldCol = vec3(1.0, 0.83, 0.44);
     vec3 dueCol  = vec3(1.0, 0.56, 0.24);
     vec3 ivory   = vec3(0.95, 0.92, 0.86);
 
-    vec3 spaceCol = mix(aColor, ivory, 0.16) * 0.84;
+    // Rich Japanese mineral jewel tones in Galaxy; softer serene celestial tint in 宙 Sky so foreground words lead!
+    vec3 mineralCol = mix(aColor, ivory, 0.22);
+    vec3 skyTint = mix(aColor, vec3(0.84, 0.92, 1.0), 0.44);
+    vec3 spaceCol = mix(mineralCol, skyTint, uSkyMix) * mix(0.84, 0.78, uSkyMix);
+
     if (aState.x > 1.25) {
-      // Due for FSRS review: pulsing luminous amber ember!
       float pulse = 0.65 + 0.35 * sin(uTime * 3.4 + aState.z * 6.2831);
       spaceCol = mix(dueCol, goldCol, pulse) * (1.16 + 0.22 * pulse);
     } else if (aState.x > 0.75) {
-      // Lit / mastered FSRS star: bright radiant kintsugi gold!
       spaceCol = goldCol * 1.22;
     } else if (aState.x > 0.30) {
-      // Growing star: soft luminous gold-tinted mineral
       spaceCol = mix(aColor, goldCol, 0.68) * 1.08;
     }
 
@@ -183,8 +373,9 @@ const KANJI_VS = /* glsl */ `
 
     vColor = finalCol;
     float dist = max(1.0, -mvPos.z);
-    float distFade = smoothstep(260.0, 38.0, dist);
-    vAlpha = clamp(aState.y * (0.34 + 0.66 * distFade), 0.04, 1.0);
+    float distFade = smoothstep(240.0, 36.0, dist);
+    float skyCalm = mix(1.0, 0.68, uSkyMix * step(aState.x, 0.2));
+    vAlpha = clamp(aState.y * (0.30 + 0.70 * distFade) * skyCalm, 0.04, 1.0);
     if (isFocus || isHover) vAlpha = 1.0;
 
     float masteryGlow = aState.x > 0.3 ? 0.42 : 0.0;
@@ -207,7 +398,6 @@ const KANJI_FS = /* glsl */ `
 
   void main() {
     float glyphA = texture2D(uAtlas, vUv).a;
-    // Delicate jewel aura + crisp hairline kintsugi orbital ring on focused/hovered star (zero white blowout!)
     float d = length(vLocal - 0.5) * 2.0;
     float halo = exp(-d * d * 5.2) * vGlow * (1.0 - vTowerMode * 0.76) * 0.24;
     float ring = smoothstep(0.032, 0.0, abs(d - 0.92)) * vIsHot * 0.72;
@@ -217,6 +407,90 @@ const KANJI_FS = /* glsl */ `
 
     vec3 ringTint = vec3(1.0, 0.84, 0.48);
     vec3 col = vColor * (0.90 + glyphA * 0.16) + ringTint * ring * 0.55;
+    gl_FragColor = vec4(col, outA);
+  }
+`;
+
+// === FLOATING 3D LIVING JAPANESE WORDS (宙 Sky Foreground!) ===
+const WORD_VS = /* glsl */ `
+  attribute vec4 aUvRect;
+  attribute vec3 aPos;
+  attribute float aScale;
+  attribute float aPhase;
+  attribute float aTier; // 1 = flagship/user warm gold, 0 = everyday luminous ivory
+  attribute float aIdx;
+
+  uniform float uTime;
+  uniform float uWordMix;
+  uniform float uHoverWIdx;
+  uniform float uFocusWIdx;
+  uniform float uFocusDim;
+
+  varying vec2 vUv;
+  varying vec2 vLocal;
+  varying vec3 vColor;
+  varying float vAlpha;
+  varying float vHot;
+
+  void main() {
+    bool isHover = abs(aIdx - uHoverWIdx) < 0.4;
+    bool isFocus = abs(aIdx - uFocusWIdx) < 0.4;
+
+    vec3 center = aPos;
+    center.y += sin(uTime * 0.52 + aPhase * 6.2831) * 0.42;
+    center.x += cos(uTime * 0.34 + aPhase * 9.4247) * 0.30;
+
+    float hotMul = isFocus ? 1.24 : (isHover ? 1.14 : 1.0);
+    float wScale = aScale * hotMul * 5.2;
+    float hScale = aScale * hotMul * 3.85;
+
+    vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+    vec3 camUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+    vec3 worldPos = center + camRight * (position.x * wScale) + camUp * (position.y * hScale);
+
+    vec4 mvPos = viewMatrix * vec4(worldPos, 1.0);
+    gl_Position = projectionMatrix * mvPos;
+
+    vLocal = uv;
+    vUv = aUvRect.xy + uv * aUvRect.zw;
+
+    vec3 goldWord  = vec3(0.95, 0.85, 0.60);
+    vec3 ivoryWord = vec3(0.88, 0.88, 0.86);
+    vec3 col = mix(ivoryWord, goldWord, aTier);
+    if (isFocus) col = vec3(0.98, 0.90, 0.68);
+    else if (isHover) col = vec3(0.98, 0.92, 0.74);
+    vColor = col;
+
+    float dist = max(1.0, -mvPos.z);
+    float distFade = smoothstep(110.0, 22.0, dist);
+    float dim = (uFocusDim > 0.5 && !isFocus) ? 0.22 : 1.0;
+    vAlpha = uWordMix * (0.50 + 0.50 * distFade) * dim;
+    if (isFocus || isHover) vAlpha = uWordMix;
+    vHot = (isFocus || isHover) ? 1.0 : 0.0;
+  }
+`;
+
+const WORD_FS = /* glsl */ `
+  uniform sampler2D uWordAtlas;
+  varying vec2 vUv;
+  varying vec2 vLocal;
+  varying vec3 vColor;
+  varying float vAlpha;
+  varying float vHot;
+
+  void main() {
+    if (vAlpha < 0.015) discard;
+    vec4 s = texture2D(uWordAtlas, vUv);
+    // Preserve dark Prussian-ink woodblock drop-shadow RGB from canvas atlas so calligraphy stays razor-sharp!
+    float lineY = smoothstep(0.018, 0.0, abs(vLocal.y - 0.16));
+    float lineX = smoothstep(0.22, 0.30, vLocal.x) * (1.0 - smoothstep(0.70, 0.78, vLocal.x));
+    float ul = lineY * lineX * vHot * 0.82;
+
+    float outA = clamp(max(s.a, ul), 0.0, 1.0) * vAlpha;
+    if (outA < 0.015) discard;
+
+    vec3 glyphCol = s.rgb * vColor;
+    vec3 col = mix(glyphCol, vec3(0.96, 0.82, 0.48), ul * (1.0 - s.a));
     gl_FragColor = vec4(col, outA);
   }
 `;
@@ -238,7 +512,6 @@ const ARC_FS = /* glsl */ `
   varying vec2 vUv;
   varying vec3 vCol;
   void main() {
-    // Volumetric curved 3D glowing silk ribbon with traveling twin firefly photons!
     float t = vUv.x;
     float ends = smoothstep(0.0, 0.10, t) * smoothstep(1.0, 0.90, t);
     float pulse1 = exp(-pow(fract(t - uTime * 0.36) - 0.5, 2.0) * 42.0);
@@ -261,7 +534,7 @@ const STARFIELD_VS = /* glsl */ `
     vCol = aCol;
     vTwinkle = 0.55 + 0.45 * sin(uTime * 1.2 + aPhase * 6.2831);
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = clamp(aSize * (240.0 / max(10.0, -mv.z)), 1.0, 5.5);
+    gl_PointSize = clamp(aSize * (240.0 / max(10.0, -mv.z)), 1.0, 5.0);
     gl_Position = projectionMatrix * mv;
   }
 `;
@@ -271,7 +544,7 @@ const STARFIELD_FS = /* glsl */ `
   varying float vTwinkle;
   void main() {
     float d = length(gl_PointCoord - 0.5) * 2.0;
-    float a = exp(-d * d * 4.5) * vTwinkle * 0.72;
+    float a = exp(-d * d * 4.5) * vTwinkle * 0.75;
     if (a < 0.01) discard;
     gl_FragColor = vec4(vCol, a);
   }
@@ -285,11 +558,13 @@ export class CosmosEngine {
     this.alive = true;
     this.paused = false;
 
-    this.mode = 'galaxy'; // 'galaxy' | 'tower' | 'mysky'
+    this.mode = 'sky'; // 'sky' (default blended Hokusai Living Sky) | 'galaxy' | 'tower' | 'mysky'
     this.towerColorOn = false;
     this.filter = 'all';
     this.hoverIdx = -1;
     this.focusIdx = -1;
+    this.hoverWordIdx = -1;
+    this.focusWordIdx = -1;
 
     // Smooth GPU transition state
     this.morph = 1.0;
@@ -297,34 +572,44 @@ export class CosmosEngine {
     this.morphDur = 880;
     this.towerMix = 0.0;
     this.targetTowerMix = 0.0;
+    this.skyMix = 1.0;
+    this.targetSkyMix = 1.0;
+    this.wordMix = 1.0;
+    this.targetWordMix = 1.0;
+    this.moonAlpha = 1.0;
+    this.targetMoonAlpha = 1.0;
+    this.mistHeight = 0.24;
+    this.targetMistHeight = 0.24;
     this.wave = -0.25;
     this.targetWave = -0.25;
 
-    // Critically-damped 3D Spring Camera Rig (elevated observatory view over the 8-arm spiral!)
+    // Critically-damped 3D Spring Camera Rig
+    // In default 宙 Sky mode: camera stands gently at origin looking out into the Hokusai Moon & Living Words panorama!
     this.camState = {
-      target: new THREE.Vector3(0, 0, 0),
-      goalTarget: new THREE.Vector3(0, 0, 0),
-      yaw: 0.38,
-      goalYaw: 0.38,
-      pitch: 0.54,
-      goalPitch: 0.54,
-      dist: 102,
-      goalDist: 102,
-      autoSpin: 0.022,
+      target: new THREE.Vector3(0, 2.0, -24),
+      goalTarget: new THREE.Vector3(0, 2.0, -24),
+      yaw: 0.0,
+      goalYaw: 0.0,
+      pitch: 0.03,
+      goalPitch: 0.03,
+      dist: 34,
+      goalDist: 34,
+      autoSpin: 0.008,
     };
     this.lastInteract = 0;
 
     this._initRenderer();
+    this._initUkiyoSkyDome();
     this._initAtmosphere();
     this._initKyotoMonolith();
     this._initKanjiInstances();
+    this._initFloatingWords();
     this._initConstellationArcs();
     this._initBurstSystem();
     this._bindInput();
 
     this.resize();
-    // Apply responsive initial framing on portrait mobile screens
-    const initD = this._responsiveDist(102);
+    const initD = this._responsiveDist(34);
     this.camState.dist = initD;
     this.camState.goalDist = initD;
     this.lastTs = performance.now();
@@ -333,7 +618,7 @@ export class CosmosEngine {
 
   _responsiveDist(baseDist) {
     const aspect = this.camera?.aspect || 1.6;
-    return aspect < 1.0 ? baseDist * Math.min(2.15, 1.32 / Math.max(0.45, aspect)) : baseDist;
+    return aspect < 1.0 ? baseDist * Math.min(2.1, 1.30 / Math.max(0.45, aspect)) : baseDist;
   }
 
   _initRenderer() {
@@ -346,47 +631,96 @@ export class CosmosEngine {
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMappingExposure = 1.04;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#030712');
-    this.scene.fog = new THREE.FogExp2('#030712', 0.0026);
+    this.scene.background = new THREE.Color('#081737');
 
-    this.camera = new THREE.PerspectiveCamera(48, 16 / 9, 0.2, 460);
+    this.camera = new THREE.PerspectiveCamera(48, 16 / 9, 0.2, 520);
 
-    // Real Post-Processing Pipeline: RenderPass -> Selective HDR UnrealBloomPass -> OutputPass!
     this.composer = new EffectComposer(this.renderer);
     this.renderPass = new RenderPass(this.scene, this.camera);
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(1024, 768), 0.42, 0.48, 0.88);
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(1024, 768), 0.36, 0.45, 0.90);
     this.outputPass = new OutputPass();
     this.composer.addPass(this.renderPass);
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(this.outputPass);
   }
 
+  _initUkiyoSkyDome() {
+    const lk = BUNKI_LOOKS.hokusai;
+    const geo = new THREE.SphereGeometry(320, 48, 32);
+    this.skyUniforms = {
+      uTime: { value: 0 },
+      uRes: { value: new THREE.Vector2(1920, 1080) },
+      uC0: { value: new THREE.Color(lk.c[0]) },
+      uC1: { value: new THREE.Color(lk.c[1]) },
+      uC2: { value: new THREE.Color(lk.c[2]) },
+      uC3: { value: new THREE.Color(lk.c[3]) },
+      uMistA: { value: new THREE.Color(lk.mistA) },
+      uMistM: { value: new THREE.Color(lk.mistM) },
+      uPaper: { value: new THREE.Color(lk.paper) },
+      uMoonCol: { value: new THREE.Color(lk.moon) },
+      uBandCol: { value: new THREE.Color(lk.band) },
+      uMoonAlpha: { value: 1.0 },
+      uMistHeight: { value: 0.24 },
+      uFocusDim: { value: 0.0 },
+    };
+    this.skyMat = new THREE.ShaderMaterial({
+      vertexShader: SKY_DOME_VS,
+      fragmentShader: SKY_DOME_FS,
+      uniforms: this.skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      depthTest: false,
+    });
+    this.skyDome = new THREE.Mesh(geo, this.skyMat);
+    this.skyDome.renderOrder = -10;
+    this.skyDome.frustumCulled = false;
+    this.scene.add(this.skyDome);
+  }
+
+  setLook(themeId = 'hokusai', paperRgb = null) {
+    const lk = BUNKI_LOOKS[themeId] || BUNKI_LOOKS.hokusai;
+    this.skyUniforms.uC0.value.set(lk.c[0]);
+    this.skyUniforms.uC1.value.set(lk.c[1]);
+    this.skyUniforms.uC2.value.set(lk.c[2]);
+    this.skyUniforms.uC3.value.set(lk.c[3]);
+    this.skyUniforms.uMistA.value.set(lk.mistA);
+    this.skyUniforms.uMistM.value.set(lk.mistM);
+    this.skyUniforms.uMoonCol.value.set(lk.moon);
+    this.skyUniforms.uBandCol.value.set(lk.band);
+    if (Array.isArray(paperRgb) && paperRgb.length === 3) {
+      this.skyUniforms.uPaper.value.setRGB(paperRgb[0], paperRgb[1], paperRgb[2], THREE.SRGBColorSpace);
+    } else {
+      this.skyUniforms.uPaper.value.set(lk.paper);
+    }
+    return lk;
+  }
+
   _initAtmosphere() {
-    // 1) 4,000 Twinkling 3D Parallax Star-Dust Points
-    const count = 4000;
+    // 1) 3,600 Fine White-Pigment Woodblock Spatter Stars on the Celestial Dome
+    const count = 3600;
     const pos = new Float32Array(count * 3);
     const col = new Float32Array(count * 3);
     const sizes = new Float32Array(count);
     const phases = new Float32Array(count);
     const palette = [
-      new THREE.Color('#c8deff'),
-      new THREE.Color('#ffe8b6'),
-      new THREE.Color('#8cd7ea'),
-      new THREE.Color('#d2baff'),
+      new THREE.Color('#f4efe0'),
+      new THREE.Color('#d8e8ff'),
+      new THREE.Color('#ffe8b8'),
+      new THREE.Color('#b8daf2'),
     ];
     for (let i = 0; i < count; i++) {
-      const r = 75 + Math.random() * 170;
+      const r = 110 + Math.random() * 140;
       const th = Math.random() * Math.PI * 2;
       const ph = Math.acos(2 * Math.random() - 1);
       pos[i * 3 + 0] = r * Math.sin(ph) * Math.cos(th);
-      pos[i * 3 + 1] = r * Math.cos(ph) * 0.75;
+      pos[i * 3 + 1] = r * Math.cos(ph) * 0.78 + 20;
       pos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
       const c = palette[i % palette.length];
       col[i * 3 + 0] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
-      sizes[i] = 0.8 + Math.random() * 2.4;
+      sizes[i] = 0.7 + Math.random() * 2.1;
       phases[i] = Math.random();
     }
     const geo = new THREE.BufferGeometry();
@@ -405,7 +739,7 @@ export class CosmosEngine {
     this.starfield = new THREE.Points(geo, this.starfieldMat);
     this.scene.add(this.starfield);
 
-    // 2) 8 Soft Volumetric Luminous Mineral Nebulae anchored to the 8 Elemental Realms
+    // 2) 8 Luminous Mineral Realm Nebulae (blossom in Galaxy & My Sky, whisper softly in 宙 Sky)
     this.nebulaTex = makeNebulaTexture();
     this.nebulaGroup = new THREE.Group();
     this.data.realms.forEach((rm, idx) => {
@@ -414,7 +748,7 @@ export class CosmosEngine {
         map: this.nebulaTex,
         color: new THREE.Color(rm.color),
         transparent: true,
-        opacity: 0.26,
+        opacity: 0.08,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       });
@@ -423,23 +757,10 @@ export class CosmosEngine {
       sp.scale.set(58, 36, 1);
       this.nebulaGroup.add(sp);
     });
-    // Central deep indigo galactic core glow (rich velvet, never washed-out white!)
-    const coreMat = new THREE.SpriteMaterial({
-      map: this.nebulaTex,
-      color: new THREE.Color('#1c4488'),
-      transparent: true,
-      opacity: 0.26,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    const coreSp = new THREE.Sprite(coreMat);
-    coreSp.scale.set(72, 44, 1);
-    this.nebulaGroup.add(coreSp);
     this.scene.add(this.nebulaGroup);
   }
 
   _initKyotoMonolith() {
-    // Sleek architectural obsidian-lacquer & brushed gold-hairline 3D Kyoto Tower monolith
     const { height, halfBox } = this.data.towerDims;
     const size = halfBox * 2 - 0.55;
     const h = height + 4.0;
@@ -447,7 +768,7 @@ export class CosmosEngine {
     this.towerGroup = new THREE.Group();
     const boxGeo = new THREE.BoxGeometry(size, h, size);
     this.towerMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#060d1c'),
+      color: new THREE.Color('#071328'),
       transparent: true,
       opacity: 0.0,
       depthWrite: true,
@@ -464,7 +785,6 @@ export class CosmosEngine {
     this.towerEdges = new THREE.LineSegments(edges, this.towerEdgeMat);
     this.towerGroup.add(this.towerEdges);
 
-    // Subtle illuminated floor pedestal + architectural crown ring on the Kyoto Tower monument!
     const ringGeo = new THREE.RingGeometry(size * 0.72, size * 0.76, 64);
     ringGeo.rotateX(-Math.PI / 2);
     this.towerRingMat = new THREE.MeshBasicMaterial({
@@ -517,14 +837,15 @@ export class CosmosEngine {
     for (let i = 0; i < N; i++) {
       const s = stars[i];
       idxs[i] = i;
-      this.attrPosA.set(s.galaxyPos, i * 3);
-      this.attrPosB.set(s.galaxyPos, i * 3);
+      // Start in 宙 Sky layout!
+      this.attrPosA.set(s.skyPos, i * 3);
+      this.attrPosB.set(s.skyPos, i * 3);
       this.attrNormA.set([0, 0, 1], i * 3);
       this.attrNormB.set([0, 0, 1], i * 3);
       this.attrColor.set(s.realm.rgb, i * 3);
       this.attrGradeColor.set(s.lvlInfo.rgb, i * 3);
-      this.attrScaleA[i] = s.galaxyScale;
-      this.attrScaleB[i] = s.galaxyScale;
+      this.attrScaleA[i] = s.skyScale;
+      this.attrScaleB[i] = s.skyScale;
       this.attrGradeScale[i] = s.lvlInfo.towerScale;
       this.attrState[i * 4 + 0] = s.mastery;
       this.attrState[i * 4 + 1] = 1.0;
@@ -555,6 +876,7 @@ export class CosmosEngine {
         uTime: { value: 0 },
         uMorph: { value: 1.0 },
         uTowerMix: { value: 0.0 },
+        uSkyMix: { value: 1.0 },
         uWave: { value: -0.25 },
         uHoverIdx: { value: -1 },
         uFocusIdx: { value: -1 },
@@ -569,8 +891,68 @@ export class CosmosEngine {
     this.scene.add(this.kanjiMesh);
   }
 
+  _initFloatingWords() {
+    const words = this.data.floatingWords || [];
+    if (!words.length) {
+      this.wordMesh = null;
+      return;
+    }
+    const N = Math.min(words.length, 48);
+    const { tex, uvRects } = buildWordAtlas(words);
+    this.wordAtlasTex = tex;
+
+    const base = new THREE.PlaneGeometry(1, 1);
+    const geo = new THREE.InstancedBufferGeometry();
+    geo.index = base.index;
+    geo.attributes.position = base.attributes.position;
+    geo.attributes.uv = base.attributes.uv;
+    geo.instanceCount = N;
+
+    const pos = new Float32Array(N * 3);
+    const scale = new Float32Array(N);
+    const phase = new Float32Array(N);
+    const tier = new Float32Array(N);
+    const idxs = new Float32Array(N);
+
+    for (let i = 0; i < N; i++) {
+      const w = words[i];
+      pos.set(w.skyPos, i * 3);
+      scale[i] = w.scale;
+      phase[i] = (i * 0.6180339) % 1;
+      tier[i] = (w.isUser || w.isFlagship || i < 12) ? 1.0 : 0.0;
+      idxs[i] = i;
+    }
+
+    geo.setAttribute('aUvRect', new THREE.InstancedBufferAttribute(uvRects, 4));
+    geo.setAttribute('aPos', new THREE.InstancedBufferAttribute(pos, 3));
+    geo.setAttribute('aScale', new THREE.InstancedBufferAttribute(scale, 1));
+    geo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phase, 1));
+    geo.setAttribute('aTier', new THREE.InstancedBufferAttribute(tier, 1));
+    geo.setAttribute('aIdx', new THREE.InstancedBufferAttribute(idxs, 1));
+
+    this.wordMat = new THREE.ShaderMaterial({
+      vertexShader: WORD_VS,
+      fragmentShader: WORD_FS,
+      uniforms: {
+        uWordAtlas: { value: tex },
+        uTime: { value: 0 },
+        uWordMix: { value: 1.0 },
+        uHoverWIdx: { value: -1 },
+        uFocusWIdx: { value: -1 },
+        uFocusDim: { value: 0.0 },
+      },
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+
+    this.wordMesh = new THREE.Mesh(geo, this.wordMat);
+    this.wordMesh.frustumCulled = false;
+    this.wordMesh.renderOrder = 3;
+    this.scene.add(this.wordMesh);
+  }
+
   _initConstellationArcs() {
-    // Dynamic curved glowing 3D silk ribbons connecting focused kanji to its siblings & cousins
     this.arcGroup = new THREE.Group();
     this.arcMat = new THREE.ShaderMaterial({
       vertexShader: ARC_VS,
@@ -586,7 +968,6 @@ export class CosmosEngine {
   }
 
   _initBurstSystem() {
-    // Celebratory golden particle shockwave burst when lighting a star!
     const N = 96;
     const pos = new Float32Array(N * 3);
     const col = new Float32Array(N * 3);
@@ -650,12 +1031,19 @@ export class CosmosEngine {
   setMode(newMode) {
     if (newMode === this.mode) return;
     this.mode = newMode;
+    this.focusIdx = -1;
+    this.focusWordIdx = -1;
+    this.kanjiMat.uniforms.uFocusIdx.value = -1;
+    if (this.wordMat) {
+      this.wordMat.uniforms.uFocusWIdx.value = -1;
+      this.wordMat.uniforms.uFocusDim.value = 0.0;
+    }
+
     const stars = this.data.stars;
     const N = stars.length;
-
-    // Snapshot current positions into A, write new layout into B for silky GPU flight!
     const m = Math.max(0, Math.min(1, this.morph));
     const e = m < 0.5 ? 4 * m * m * m : 1 - Math.pow(-2 * m + 2, 3) * 0.5;
+
     for (let i = 0; i < N; i++) {
       const o = i * 3;
       for (let k = 0; k < 3; k++) {
@@ -673,10 +1061,14 @@ export class CosmosEngine {
         this.attrPosB.set(s.mySkyPos, o);
         this.attrNormB.set([0, 0, 1], o);
         this.attrScaleB[i] = s.mySkyScale;
-      } else {
+      } else if (newMode === 'galaxy') {
         this.attrPosB.set(s.galaxyPos, o);
         this.attrNormB.set([0, 0, 1], o);
         this.attrScaleB[i] = s.galaxyScale;
+      } else {
+        this.attrPosB.set(s.skyPos, o);
+        this.attrNormB.set([0, 0, 1], o);
+        this.attrScaleB[i] = s.skyScale;
       }
     }
 
@@ -690,28 +1082,39 @@ export class CosmosEngine {
     this.morph = 0.0;
     this.morphStart = performance.now();
     this.targetTowerMix = newMode === 'tower' ? 1.0 : 0.0;
+    this.targetSkyMix = newMode === 'sky' ? 1.0 : 0.0;
+    this.targetWordMix = newMode === 'sky' ? 1.0 : 0.0;
+    this.targetMoonAlpha = newMode === 'sky' ? 1.0 : (newMode === 'tower' ? 0.52 : 0.25);
+    this.targetMistHeight = newMode === 'sky' ? 0.24 : (newMode === 'tower' ? 0.22 : 0.14);
 
-    // Frame the camera gracefully for each architectural space (auto-scaled for portrait phones!)
     if (newMode === 'tower') {
       this.camState.goalTarget.set(0, 0, 0);
       this.camState.goalDist = this._responsiveDist(104);
       this.camState.goalPitch = 0.09;
       this.camState.goalYaw = 0.56;
-      this.camState.autoSpin = 0.055;
+      this.camState.autoSpin = 0.052;
     } else if (newMode === 'mysky') {
       this.camState.goalTarget.set(0, 0, 8);
       this.camState.goalDist = this._responsiveDist(52);
       this.camState.goalPitch = 0.14;
       this.camState.goalYaw = 0.0;
       this.camState.autoSpin = 0.012;
-    } else {
+    } else if (newMode === 'galaxy') {
       this.camState.goalTarget.set(0, 0, 0);
       this.camState.goalDist = this._responsiveDist(102);
       this.camState.goalPitch = 0.54;
+      this.camState.goalYaw = 0.38;
       this.camState.autoSpin = 0.022;
+    } else {
+      this.camState.goalTarget.set(0, 2.0, -24);
+      this.camState.goalDist = this._responsiveDist(34);
+      this.camState.goalPitch = 0.03;
+      this.camState.goalYaw = 0.0;
+      this.camState.autoSpin = 0.008;
     }
 
     this.clearArcs();
+    this.refreshStates();
   }
 
   syncMySkyPositions() {
@@ -758,7 +1161,7 @@ export class CosmosEngine {
       else if (filter === 'lit') alpha = s.mastery > 0.2 ? 1.0 : 0.10;
       else if (filter && filter !== 'all') alpha = s.level === filter ? 1.0 : 0.12;
 
-      if (focusStar && !neighborSet.has(i)) alpha = Math.min(alpha, 0.14);
+      if ((focusStar || this.focusWordIdx >= 0) && !neighborSet.has(i)) alpha = Math.min(alpha, 0.14);
       if (neighborSet.has(i)) alpha = 1.0;
 
       this.attrState[i * 4 + 1] = alpha;
@@ -766,7 +1169,59 @@ export class CosmosEngine {
     this.kanjiGeo.attributes.aState.needsUpdate = true;
   }
 
+  focusWord(wordIdx) {
+    const words = this.data.floatingWords || [];
+    if (wordIdx < 0 || wordIdx >= words.length) {
+      this.focusWordIdx = -1;
+      if (this.wordMat) {
+        this.wordMat.uniforms.uFocusWIdx.value = -1;
+        this.wordMat.uniforms.uFocusDim.value = 0.0;
+      }
+      this.focusStar(-1);
+      return;
+    }
+    const w = words[wordIdx];
+    this.focusWordIdx = wordIdx;
+    this.focusIdx = w.linkedStar ? w.linkedStar.idx : -1;
+    this.kanjiMat.uniforms.uFocusIdx.value = this.focusIdx;
+    if (this.wordMat) {
+      this.wordMat.uniforms.uFocusWIdx.value = wordIdx;
+      this.wordMat.uniforms.uFocusDim.value = 1.0;
+    }
+    const origin = new THREE.Vector3(...w.skyPos);
+    this.camState.goalTarget.copy(origin);
+    this.camState.goalDist = 25.0;
+    this.camState.goalPitch = 0.06;
+    this.lastInteract = performance.now();
+
+    // Unfurl delicate spun-silk 3D curved ribbons from this living word to its kanji & cousins!
+    this.clearArcs();
+    const linked = w.linkedStar;
+    if (linked) {
+      const { radSiblings, soundCousins } = this.data.getNeighbors(linked);
+      const targets = [...(w.kanjiStars || []), ...radSiblings.slice(0, 4)];
+      const seen = new Set();
+      for (const s of targets) {
+        if (!s || seen.has(s.idx)) continue;
+        seen.add(s.idx);
+        this._addSilkTube(origin, this.getStarWorldPos(s.idx), s.radMeta.rgb || s.realm.rgb, 0.036, 2.2);
+      }
+      for (const s of soundCousins.slice(0, 4)) {
+        if (!s || seen.has(s.idx)) continue;
+        seen.add(s.idx);
+        this._addSilkTube(origin, this.getStarWorldPos(s.idx), [1.0, 0.84, 0.48], 0.042, 2.2);
+      }
+      this.arcTargetOpacity = 0.88;
+    }
+    this.refreshStates();
+  }
+
   focusStar(idx) {
+    this.focusWordIdx = -1;
+    if (this.wordMat) {
+      this.wordMat.uniforms.uFocusWIdx.value = -1;
+      this.wordMat.uniforms.uFocusDim.value = idx >= 0 ? 1.0 : 0.0;
+    }
     if (idx < 0 || idx >= this.data.stars.length) {
       this.focusIdx = -1;
       this.kanjiMat.uniforms.uFocusIdx.value = -1;
@@ -780,14 +1235,14 @@ export class CosmosEngine {
     const p = this.getStarWorldPos(idx);
 
     this.camState.goalTarget.copy(p);
-    this.camState.goalDist = this.mode === 'tower' ? 18.0 : 26.0;
+    this.camState.goalDist = this.mode === 'tower' ? 18.0 : 25.0;
     if (this.mode === 'tower') {
-      // Swing camera smoothly to face the exact Kyoto Tower wall holding this kanji!
       const n = star.towerNormal;
       this.camState.goalYaw = Math.atan2(n[0], n[2]);
       this.camState.goalPitch = 0.04;
+    } else if (this.mode === 'sky') {
+      this.camState.goalPitch = 0.14;
     } else {
-      // Gently elevate angle on focused star so its 3D curved silk arcs unfurl across space!
       this.camState.goalPitch = 0.28;
     }
     this.lastInteract = performance.now();
@@ -795,41 +1250,38 @@ export class CosmosEngine {
     this.refreshStates();
   }
 
+  _addSilkTube(origin, dest, rgb, radius = 0.045, startOffset = 1.4) {
+    const dir = dest.clone().sub(origin);
+    const dist = dir.length();
+    if (dist < startOffset + 0.5) return;
+    const p0 = origin.clone().addScaledVector(dir.normalize(), startOffset);
+    const mid = p0.clone().add(dest).multiplyScalar(0.5);
+    const liftDir = mid.lengthSq() > 0.01 ? mid.clone().normalize() : new THREE.Vector3(0, 1, 0);
+    const lift = liftDir.multiplyScalar(Math.min(10, dist * 0.20));
+    lift.y += Math.min(5.5, dist * 0.13);
+    mid.add(lift);
+
+    const curve = new THREE.QuadraticBezierCurve3(p0, mid, dest);
+    const geo = new THREE.TubeGeometry(curve, 34, radius, 6, false);
+    const vCount = geo.attributes.position.count;
+    const cols = new Float32Array(vCount * 3);
+    for (let i = 0; i < vCount; i++) {
+      cols[i * 3 + 0] = rgb[0];
+      cols[i * 3 + 1] = rgb[1];
+      cols[i * 3 + 2] = rgb[2];
+    }
+    geo.setAttribute('aCol', new THREE.BufferAttribute(cols, 3));
+    const mesh = new THREE.Mesh(geo, this.arcMat);
+    this.arcGroup.add(mesh);
+  }
+
   _buildArcsFor(star) {
     this.clearArcs();
     const { radSiblings, soundCousins } = this.data.getNeighbors(star);
     const origin = this.getStarWorldPos(star.idx);
-
-    const addSilkTube = (targetStar, rgb, radius = 0.085) => {
-      const dest = this.getStarWorldPos(targetStar.idx);
-      const mid = origin.clone().add(dest).multiplyScalar(0.5);
-      const dist = origin.distanceTo(dest);
-      if (dist < 0.2) return;
-      // Graceful 3D lift outward from origin so silk ribbons arch smoothly through deep space!
-      const liftDir = mid.lengthSq() > 0.01 ? mid.clone().normalize() : new THREE.Vector3(0, 1, 0);
-      const lift = liftDir.multiplyScalar(Math.min(11, dist * 0.22));
-      lift.y += Math.min(6, dist * 0.14);
-      mid.add(lift);
-
-      const curve = new THREE.QuadraticBezierCurve3(origin, mid, dest);
-      const geo = new THREE.TubeGeometry(curve, 34, radius, 6, false);
-      const vCount = geo.attributes.position.count;
-      const cols = new Float32Array(vCount * 3);
-      for (let i = 0; i < vCount; i++) {
-        cols[i * 3 + 0] = rgb[0];
-        cols[i * 3 + 1] = rgb[1];
-        cols[i * 3 + 2] = rgb[2];
-      }
-      geo.setAttribute('aCol', new THREE.BufferAttribute(cols, 3));
-      const mesh = new THREE.Mesh(geo, this.arcMat);
-      this.arcGroup.add(mesh);
-    };
-
-    // Radical meaning family -> radiant realm-mineral silk ribbons
-    radSiblings.slice(0, 6).forEach((s) => addSilkTube(s, star.radMeta.rgb || star.realm.rgb, 0.08));
-    // Shared companion-part cousins -> radiant kintsugi-gold silk ribbons
-    soundCousins.slice(0, 5).forEach((s) => addSilkTube(s, [1.0, 0.84, 0.48], 0.095));
-    this.arcTargetOpacity = 0.95;
+    radSiblings.slice(0, 6).forEach((s) => this._addSilkTube(origin, this.getStarWorldPos(s.idx), star.radMeta.rgb || star.realm.rgb, 0.042, 1.4));
+    soundCousins.slice(0, 5).forEach((s) => this._addSilkTube(origin, this.getStarWorldPos(s.idx), [1.0, 0.84, 0.48], 0.050, 1.4));
+    this.arcTargetOpacity = 0.92;
   }
 
   clearArcs() {
@@ -841,7 +1293,7 @@ export class CosmosEngine {
   }
 
   resetView() {
-    this.focusStar(-1);
+    this.focusWord(-1);
     if (this.mode === 'tower') {
       this.camState.goalTarget.set(0, 0, 0);
       this.camState.goalDist = this._responsiveDist(104);
@@ -852,15 +1304,20 @@ export class CosmosEngine {
       this.camState.goalDist = this._responsiveDist(52);
       this.camState.goalPitch = 0.14;
       this.camState.goalYaw = 0;
-    } else {
+    } else if (this.mode === 'galaxy') {
       this.camState.goalTarget.set(0, 0, 0);
       this.camState.goalDist = this._responsiveDist(102);
       this.camState.goalPitch = 0.54;
       this.camState.goalYaw = 0.38;
+    } else {
+      this.camState.goalTarget.set(0, 2.0, -24);
+      this.camState.goalDist = this._responsiveDist(34);
+      this.camState.goalPitch = 0.03;
+      this.camState.goalYaw = 0.0;
     }
   }
 
-  // Analytical high-speed screen-space nearest-star picker (respects front faces & generous magnetic radius!)
+  // Analytical high-speed screen-space picker (checks foreground living words FIRST in 宙 Sky, then kanji!)
   pickAt(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
     const px = clientX - rect.left;
@@ -871,6 +1328,40 @@ export class CosmosEngine {
 
     const v = new THREE.Vector3();
     const camPos = this.camera.position;
+
+    // 1) Check foreground living words in 宙 Sky mode first!
+    if (this.wordMix > 0.5 && this.data.floatingWords?.length) {
+      let bestW = -1;
+      let bestScore = Infinity;
+      let bestScreen = null;
+      for (let i = 0; i < this.data.floatingWords.length; i++) {
+        const w = this.data.floatingWords[i];
+        v.set(...w.skyPos);
+        const camDist = v.distanceTo(camPos);
+        if (camDist < 2 || camDist > 115) continue;
+        v.project(this.camera);
+        if (v.z < -1 || v.z > 1) continue;
+        const sx = (v.x * 0.5 + 0.5) * W;
+        const sy = (-v.y * 0.5 + 0.5) * H;
+        const dx = Math.abs(sx - px);
+        const dy = Math.abs(sy - py);
+        const halfW = Math.max(26, Math.min(84, (w.scale * 2.6 * H) / (camDist * 1.15)));
+        const halfH = Math.max(16, Math.min(44, (w.scale * 1.3 * H) / (camDist * 1.15)));
+        if (dx <= halfW && dy <= halfH) {
+          const score = Math.hypot(dx * 0.7, dy) + camDist * 0.1;
+          if (score < bestScore) {
+            bestScore = score;
+            bestW = i;
+            bestScreen = { x: sx, y: sy };
+          }
+        }
+      }
+      if (bestW >= 0) {
+        return { kind: 'word', wordIdx: bestW, wordObj: this.data.floatingWords[bestW], screen: bestScreen };
+      }
+    }
+
+    // 2) Check all 2,200 kanji stars
     const stars = this.data.stars;
     let bestIdx = -1;
     let bestScore = Infinity;
@@ -879,7 +1370,6 @@ export class CosmosEngine {
     for (let i = 0; i < stars.length; i++) {
       if (this.attrState[i * 4 + 1] < 0.08) continue;
       v.copy(this.getStarWorldPos(i));
-      // On Kyoto Tower, cull back-facing monolith walls cleanly so front kanji always win!
       if (this.towerMix > 0.65) {
         const n = stars[i].towerNormal;
         const toCamX = camPos.x - v.x;
@@ -904,7 +1394,7 @@ export class CosmosEngine {
         }
       }
     }
-    return bestIdx >= 0 ? { idx: bestIdx, star: stars[bestIdx], screen: bestScreen } : null;
+    return bestIdx >= 0 ? { kind: 'kanji', idx: bestIdx, star: stars[bestIdx], screen: bestScreen } : null;
   }
 
   _bindInput() {
@@ -914,50 +1404,41 @@ export class CosmosEngine {
     let pinchScalePrev = 1;
     let deepPinchAccum = 0;
 
-    // Silky Apple-Maps/Figma Trackpad & Mouse Wheel handling
     this._onWheel = (e) => {
       if (this.paused) return;
       e.preventDefault();
       this.lastInteract = performance.now();
 
       if (e.altKey) {
-        // Option + two-finger slide -> 3D orbit!
         this.camState.goalYaw -= e.deltaX * 0.0055;
         this.camState.goalPitch = Math.max(-1.18, Math.min(1.18, this.camState.goalPitch + e.deltaY * 0.0045));
-      } else if (e.ctrlKey || Math.abs(e.deltaY) >= 100 && e.deltaX === 0) {
-        // Trackpad pinch (ctrlKey) or mouse wheel -> silky distance flight!
+      } else if (e.ctrlKey || (Math.abs(e.deltaY) >= 100 && e.deltaX === 0)) {
         const factor = e.ctrlKey ? Math.exp(e.deltaY * 0.011) : Math.exp(Math.sign(e.deltaY) * 0.18);
-        const nextDist = this.camState.goalDist * factor;
-        this.camState.goalDist = Math.max(7.2, Math.min(230, nextDist));
+        this.camState.goalDist = Math.max(7.2, Math.min(230, this.camState.goalDist * factor));
 
-        // Gentle magnetic pull toward hovered star while pinching in!
         if (factor < 0.995 && this.hoverIdx >= 0 && this.focusIdx < 0) {
-          const hp = this.getStarWorldPos(this.hoverIdx);
-          this.camState.goalTarget.lerp(hp, 0.14);
+          this.camState.goalTarget.lerp(this.getStarWorldPos(this.hoverIdx), 0.14);
         }
-        // Threshold pinch-through directly into Living World when already zoomed close on a focused star!
-        if (this.focusIdx >= 0 && this.camState.goalDist <= 8.2 && factor < 0.99) {
+        if ((this.focusIdx >= 0 || this.focusWordIdx >= 0) && this.camState.goalDist <= 8.4 && factor < 0.99) {
           deepPinchAccum += (1 - factor);
           if (deepPinchAccum > 0.24) {
             deepPinchAccum = 0;
-            this.cb.onPinchThrough?.(this.data.stars[this.focusIdx]);
+            if (this.focusWordIdx >= 0) this.cb.onPinchWord?.(this.data.floatingWords[this.focusWordIdx]);
+            else if (this.focusIdx >= 0) this.cb.onPinchThrough?.(this.data.stars[this.focusIdx]);
           }
         } else {
           deepPinchAccum = 0;
         }
       } else {
-        // Two-finger slide -> silky screen-aligned pan!
         const panScale = this.camState.dist * 0.00145;
         const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
         const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
         this.camState.goalTarget.addScaledVector(right, e.deltaX * panScale);
         this.camState.goalTarget.addScaledVector(up, -e.deltaY * panScale);
-        // Clamp pan gently within cosmos bounds so you never get lost in empty space
         this.camState.goalTarget.clampLength(0, 78);
       }
     };
 
-    // Safari native trackpad gesture pinch + rotation
     this._onGestureStart = (e) => { if (this.paused) return; e.preventDefault(); pinchScalePrev = 1; };
     this._onGestureChange = (e) => {
       if (this.paused) return;
@@ -1003,12 +1484,17 @@ export class CosmosEngine {
       }
 
       const hit = this.pickAt(e.clientX, e.clientY);
-      const nextIdx = hit ? hit.idx : -1;
-      if (nextIdx !== this.hoverIdx) {
-        this.hoverIdx = nextIdx;
-        this.kanjiMat.uniforms.uHoverIdx.value = nextIdx;
-        cv.classList.toggle('is-pointing', nextIdx >= 0);
+      const nextK = hit?.kind === 'kanji' ? hit.idx : -1;
+      const nextW = hit?.kind === 'word' ? hit.wordIdx : -1;
+      if (nextK !== this.hoverIdx) {
+        this.hoverIdx = nextK;
+        this.kanjiMat.uniforms.uHoverIdx.value = nextK;
       }
+      if (nextW !== this.hoverWordIdx) {
+        this.hoverWordIdx = nextW;
+        if (this.wordMat) this.wordMat.uniforms.uHoverWIdx.value = nextW;
+      }
+      cv.classList.toggle('is-pointing', nextK >= 0 || nextW >= 0);
       this.cb.onHover?.(hit);
     };
 
@@ -1018,11 +1504,14 @@ export class CosmosEngine {
       cv.classList.remove('is-dragging');
       if (dragStart.moved <= 6) {
         const hit = this.pickAt(e.clientX, e.clientY);
-        if (hit) {
+        if (hit?.kind === 'word') {
+          this.focusWord(hit.wordIdx);
+          this.cb.onSelectWord?.(hit.wordObj);
+        } else if (hit?.kind === 'kanji') {
           this.focusStar(hit.idx);
           this.cb.onSelect?.(hit.star);
         } else {
-          this.focusStar(-1);
+          this.focusWord(-1);
           this.cb.onSelect?.(null);
         }
       }
@@ -1030,7 +1519,10 @@ export class CosmosEngine {
 
     this._onDbl = (e) => {
       const hit = this.pickAt(e.clientX, e.clientY);
-      if (hit) {
+      if (hit?.kind === 'word') {
+        this.focusWord(hit.wordIdx);
+        this.cb.onPinchWord?.(hit.wordObj);
+      } else if (hit?.kind === 'kanji') {
         this.focusStar(hit.idx);
         this.cb.onPinchThrough?.(hit.star);
       }
@@ -1053,11 +1545,13 @@ export class CosmosEngine {
     const rect = this.canvas.parentElement?.getBoundingClientRect();
     const w = Math.max(1, Math.floor(rect?.width || window.innerWidth));
     const h = Math.max(1, Math.floor(rect?.height || window.innerHeight));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
     this.composer.setSize(w, h);
     this.bloomPass.setSize(w, h);
+    this.skyUniforms.uRes.value.set(w * dpr, h * dpr);
   }
 
   _loop(ts) {
@@ -1069,7 +1563,6 @@ export class CosmosEngine {
     this.lastTs = ts;
     const t = ts * 0.001;
 
-    // 1) Update GPU morph progress (Galaxy <-> Kyoto Tower <-> My Sky)
     if (this.morph < 1.0) {
       this.morph = Math.min(1.0, (ts - this.morphStart) / this.morphDur);
       this.kanjiMat.uniforms.uMorph.value = this.morph;
@@ -1077,34 +1570,50 @@ export class CosmosEngine {
 
     const smooth = 1 - Math.exp(-dt * 6.5);
     this.towerMix += (this.targetTowerMix - this.towerMix) * smooth;
-    this.kanjiMat.uniforms.uTowerMix.value = this.towerMix;
+    this.skyMix += (this.targetSkyMix - this.skyMix) * smooth;
+    this.wordMix += (this.targetWordMix - this.wordMix) * smooth;
+    this.moonAlpha += (this.targetMoonAlpha - this.moonAlpha) * smooth;
+    this.mistHeight += (this.targetMistHeight - this.mistHeight) * smooth;
 
-    // Update Kyoto Tower obsidian & gold monolith visibility
+    this.kanjiMat.uniforms.uTowerMix.value = this.towerMix;
+    this.kanjiMat.uniforms.uSkyMix.value = this.skyMix;
+    if (this.wordMat) {
+      this.wordMat.uniforms.uWordMix.value = this.wordMix;
+      this.wordMat.uniforms.uTime.value = t;
+      this.wordMesh.visible = this.wordMix > 0.015;
+    }
+
+    const focusOn = (this.focusIdx >= 0 || this.focusWordIdx >= 0) ? 1.0 : 0.0;
+    this.skyUniforms.uTime.value = t;
+    this.skyUniforms.uMoonAlpha.value = this.moonAlpha * (1.0 - 0.55 * focusOn);
+    this.skyUniforms.uMistHeight.value = this.mistHeight;
+    this.skyUniforms.uFocusDim.value += (focusOn - this.skyUniforms.uFocusDim.value) * smooth;
+
     const showTower = this.towerMix > 0.02;
     this.towerGroup.visible = showTower;
     if (showTower) {
-      this.towerMat.opacity = this.towerMix * 0.92;
-      this.towerEdgeMat.opacity = this.towerMix * 0.52;
+      this.towerMat.opacity = this.towerMix * 0.93;
+      this.towerEdgeMat.opacity = this.towerMix * 0.55;
       this.towerRingMat.opacity = this.towerMix * 0.36;
     }
-    this.nebulaGroup.visible = this.towerMix < 0.96;
-    this.nebulaGroup.children.forEach((sp, i) => {
-      sp.material.opacity = (i === this.nebulaGroup.children.length - 1 ? 0.34 : 0.22) * (1 - this.towerMix * 0.72);
+
+    // Nebulae shine richest in Galaxy & My Sky, gently quiet in 宙 Sky & Tower
+    const nebStrength = (1 - this.towerMix * 0.85) * (1 - this.skyMix * 0.65);
+    this.nebulaGroup.visible = nebStrength > 0.03;
+    this.nebulaGroup.children.forEach((sp) => {
+      sp.material.opacity = 0.24 * nebStrength;
     });
 
-    // Sweeping vertical Kyoto Tower color shockwave
     const waveSpeed = this.targetWave > this.wave ? 0.72 : 1.25;
     if (Math.abs(this.targetWave - this.wave) > 0.002) {
       this.wave += Math.sign(this.targetWave - this.wave) * Math.min(Math.abs(this.targetWave - this.wave), dt * waveSpeed);
       this.kanjiMat.uniforms.uWave.value = this.wave;
     }
 
-    // Smooth constellation silk arc opacity
     this.arcOpacity += (this.arcTargetOpacity - this.arcOpacity) * (1 - Math.exp(-dt * 8));
     this.arcMat.uniforms.uOpacity.value = this.arcOpacity;
     this.arcMat.uniforms.uTime.value = t;
 
-    // Celebratory star-awakening golden burst
     if (this.burstLife > 0) {
       this.burstLife = Math.max(0, this.burstLife - dt);
       const pos = this.burstGeo.attributes.position.array;
@@ -1118,9 +1627,8 @@ export class CosmosEngine {
       if (this.burstLife <= 0) this.burstPoints.visible = false;
     }
 
-    // 2) Silky critically-damped 3D Spring Camera
     const c = this.camState;
-    if (ts - this.lastInteract > 2200 && this.focusIdx < 0) {
+    if (ts - this.lastInteract > 2200 && this.focusIdx < 0 && this.focusWordIdx < 0) {
       c.goalYaw += c.autoSpin * dt;
     }
     const camLerp = 1 - Math.exp(-dt * 8.5);
@@ -1136,10 +1644,11 @@ export class CosmosEngine {
       c.target.z + Math.cos(c.yaw) * cp * c.dist,
     );
     this.camera.lookAt(c.target);
+    this.skyDome.position.copy(this.camera.position);
 
     this.kanjiMat.uniforms.uTime.value = t;
     this.starfieldMat.uniforms.uTime.value = t;
-    this.starfield.rotation.y = t * 0.008;
+    this.starfield.rotation.y = t * 0.006;
 
     this.composer.render();
   }
@@ -1150,6 +1659,7 @@ export class CosmosEngine {
     window.removeEventListener('resize', this._onResize);
     this.clearArcs();
     this.atlasTex?.dispose?.();
+    this.wordAtlasTex?.dispose?.();
     this.nebulaTex?.dispose?.();
     this.renderer?.dispose?.();
   }

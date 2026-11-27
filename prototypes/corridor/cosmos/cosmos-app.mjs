@@ -1,9 +1,8 @@
-// BUNKI Cosmos (宇宙) — Interactive 2026 App Shell & Living World / FSRS-6 Bridge
-// Connects the 3D Three.js Kanji Cosmos + 4-Sided Kyoto Tower directly to:
-//   - Live Bunki D.kanji, D.radInfo, D.dict, D.kanjiWords, S.srs (FSRS-6)
-//   - Gamified Quick Recall Spark (lights up stars with golden shockwaves + real FSRS-6 sync)
-//   - Infinite Recursive Exploration (Meaning Siblings, Shared-Part Cousins, Everyday Words)
-//   - Seamless 1-Tap & Pinch-Through dive straight into our Living World 3D Craft & Shin-Hanga Stories!
+// BUNKI Cosmos (ベロ藍の宇宙) — Unified Woodblock & 3D Spatial App Shell
+// Respects Bunki's native Washi bottom tab bar (Today · Read · Learn · Words · Me),
+// native Ear (耳) voice control, native Theme Seal (藍), and signature vertical right-edge stamp rail,
+// while uniting Bunki main's serene Hokusai sky + floating Japanese words with our 3D Galaxy, Kyoto Tower,
+// volumetric curved silk ribbons, live FSRS-6 Quick Spark, and Living World Shin-Hanga bridge.
 
 import { buildCosmosData } from './cosmos-data.mjs';
 import { CosmosEngine } from './cosmos-engine.mjs';
@@ -41,9 +40,10 @@ export async function mountBunkiCosmos(host) {
 
   const root = document.createElement('section');
   root.id = 'bunki-cosmos-root';
-  root.setAttribute('aria-label', 'Bunki 3D Kanji Cosmos');
+  root.setAttribute('aria-label', 'Bunki Living Sky and 3D Kanji Cosmos');
   root.innerHTML = `
     <canvas class="cs-canvas" data-el="canvas"></canvas>
+
     <div class="cs-hover-tag" data-el="hover-tag" aria-hidden="true">
       <span class="cs-ht-k" data-el="ht-k" lang="ja"></span>
       <span class="cs-ht-r" data-el="ht-r" lang="ja"></span>
@@ -51,34 +51,53 @@ export async function mountBunkiCosmos(host) {
       <span class="cs-ht-lv" data-el="ht-lv"></span>
     </div>
 
-    <header class="cs-top">
-      <div class="cs-brand">
-        <span class="cs-brand-mark">宙</span>
-        <span class="cs-brand-name">Bunki Cosmos</span>
-        <span class="cs-brand-stat" data-el="stat-pill"></span>
+    <!-- Quiet Top-Left Search & Lit Counter (leaves native 試, 耳, 藍 completely intact!) -->
+    <div class="cs-top-left">
+      <div class="cs-search-wrap">
+        ${SEARCH_SVG}
+        <input type="text" class="cs-search" data-el="search" placeholder="Search kanji, word, or romaji…" autocomplete="off" spellcheck="false" />
+        <div class="cs-search-drop is-hidden" data-el="search-drop"></div>
       </div>
+      <span class="cs-lit-chip" data-el="stat-pill" title="Stars illuminated in your Bunki FSRS-6 review schedule">0 / 2,200 lit</span>
+    </div>
 
-      <div class="cs-center-group">
-        <div class="cs-modes" role="tablist" aria-label="Cosmos views">
-          <button type="button" class="cs-mode-btn is-active" data-mode="galaxy">Galaxy</button>
-          <button type="button" class="cs-mode-btn" data-mode="tower">Kyoto Tower</button>
-          <button type="button" class="cs-mode-btn" data-mode="mysky">My Sky</button>
-        </div>
-        <div class="cs-search-wrap">
-          ${SEARCH_SVG}
-          <input type="text" class="cs-search" data-el="search" placeholder="Search kanji, meaning, or romaji…" autocomplete="off" spellcheck="false" />
-          <div class="cs-search-drop is-hidden" data-el="search-drop"></div>
-        </div>
-      </div>
+    <!-- Bunki's Signature Right-Edge Vertical Woodblock Stamp Rail -->
+    <nav class="cs-rail" aria-label="Cosmos views and controls">
+      <button type="button" class="cs-stamp is-active" data-mode="sky" title="Living Hokusai Sky — words and kanji">
+        <span class="cs-stamp-k" lang="ja">宙</span>
+        <span class="cs-stamp-l">Sky</span>
+      </button>
+      <button type="button" class="cs-stamp" data-mode="galaxy" title="8-Arm Mineral Kanji Spiral">
+        <span class="cs-stamp-k" lang="ja">渦</span>
+        <span class="cs-stamp-l">Galaxy</span>
+      </button>
+      <button type="button" class="cs-stamp" data-mode="tower" title="4-Sided Kyoto Kanji Museum Tower">
+        <span class="cs-stamp-k" lang="ja">塔</span>
+        <span class="cs-stamp-l">Tower</span>
+      </button>
+      <button type="button" class="cs-stamp" data-mode="mysky" title="Your FSRS-6 Illuminated Sky">
+        <span class="cs-stamp-k" lang="ja">星</span>
+        <span class="cs-stamp-l">Mine</span>
+      </button>
 
-      <div class="cs-actions">
-        <button type="button" class="cs-btn is-gold is-hidden" data-act="tower-color" data-el="btn-tower-color">Reveal Color Wave</button>
-        <button type="button" class="cs-btn" data-act="sfx" data-el="btn-sfx">SFX Off</button>
-        <button type="button" class="cs-btn" data-act="reset" title="Reset camera view">Reset</button>
-      </div>
-    </header>
+      <span class="cs-rail-sep" aria-hidden="true"></span>
 
-    <aside class="cs-card is-hidden" data-el="card" aria-label="Selected kanji explorer">
+      <button type="button" class="cs-stamp is-gold is-hidden" data-act="tower-color" data-el="btn-tower-color" title="Sweep the Kyoto JLPT Color Wave">
+        <span class="cs-stamp-k" lang="ja">彩</span>
+        <span class="cs-stamp-l" data-el="lbl-tower-color">Color</span>
+      </button>
+      <button type="button" class="cs-stamp" data-act="sfx" data-el="btn-sfx" title="Toggle quiet acoustic koto & woodblock sound">
+        <span class="cs-stamp-k" lang="ja">音</span>
+        <span class="cs-stamp-l" data-el="lbl-sfx">Quiet</span>
+      </button>
+      <button type="button" class="cs-stamp" data-act="reset" title="Reset view">
+        <span class="cs-stamp-k" lang="ja">戻</span>
+        <span class="cs-stamp-l">Reset</span>
+      </button>
+    </nav>
+
+    <!-- Kyoto Lacquer-Indigo & Washi Hairline Inspector Drawer -->
+    <aside class="cs-card is-hidden" data-el="card" aria-label="Selected kanji and word explorer">
       <div class="cs-card-top">
         <div class="cs-hero-wrap">
           <div class="cs-hero-glyph" data-el="c-glyph" lang="ja"></div>
@@ -122,20 +141,27 @@ export async function mountBunkiCosmos(host) {
         <div class="cs-word-list" data-el="c-words"></div>
       </div>
 
-      <button type="button" class="cs-cta-sec" data-act="open-page" style="width:100%;margin-top:auto">Open full Bunki kanji page ›</button>
+      <button type="button" class="cs-cta-sec" data-act="open-page" data-el="btn-open-page" style="width:100%;margin-top:auto">Open full Bunki page ›</button>
     </aside>
 
-    <footer class="cs-bottom">
-      <div class="cs-filters" data-el="filters" role="group" aria-label="Filter stars">
-        <button type="button" class="cs-fbtn is-active" data-filter="all" data-el="btn-all">All ${data.stars.length.toLocaleString()}</button>
+    <!-- Poetic Horizon Footer floating directly over the sunlit Washi Mist (matches Bunki main!) -->
+    <footer class="cs-horizon">
+      <div class="cs-filters" data-el="filters" role="group" aria-label="Filter kanji by level">
+        <button type="button" class="cs-fbtn is-active" data-filter="all">All ${data.stars.length.toLocaleString()}</button>
+        <span class="cs-fdot">·</span>
         <button type="button" class="cs-fbtn" data-filter="N5">N5</button>
+        <span class="cs-fdot">·</span>
         <button type="button" class="cs-fbtn" data-filter="N4">N4</button>
+        <span class="cs-fdot">·</span>
         <button type="button" class="cs-fbtn" data-filter="N3">N3</button>
+        <span class="cs-fdot">·</span>
         <button type="button" class="cs-fbtn" data-filter="N2">N2</button>
+        <span class="cs-fdot">·</span>
         <button type="button" class="cs-fbtn" data-filter="N1">N1</button>
-        <button type="button" class="cs-fbtn is-due" data-filter="due" data-el="btn-due">Lit (0)</button>
+        <span class="cs-fdot">·</span>
+        <button type="button" class="cs-fbtn is-lit-filter" data-filter="lit" data-el="btn-due">Lit (0)</button>
       </div>
-      <div class="cs-guide-pill" data-el="guide">Drag to orbit · Two fingers to glide · Pinch to zoom · Click any star to explore</div>
+      <div class="cs-guide-line" data-el="guide">Drag to orbit · two fingers to glide · pinch to fly closer · touch any word or kanji to open it</div>
     </footer>
   `;
 
@@ -143,34 +169,64 @@ export async function mountBunkiCosmos(host) {
   const el = (n) => root.querySelector(`[data-el="${n}"]`);
 
   let selectedStar = null;
+  let selectedWord = null;
   let towerColorOn = false;
 
   const engine = new CosmosEngine(el('canvas'), data, {
     onHover(hit) {
       const tag = el('hover-tag');
       if (!hit) { tag.classList.remove('is-on'); return; }
-      const s = hit.star;
-      el('ht-k').textContent = s.char;
-      el('ht-r').textContent = s.reading || '—';
-      el('ht-m').textContent = s.meaning;
-      el('ht-lv').textContent = s.level;
+      if (hit.kind === 'word') {
+        const w = hit.wordObj;
+        el('ht-k').textContent = w.word;
+        el('ht-r').textContent = w.reading || '—';
+        el('ht-m').textContent = w.meaning;
+        el('ht-lv').textContent = w.isFlagship ? 'Scene' : w.level;
+      } else {
+        const s = hit.star;
+        el('ht-k').textContent = s.char;
+        el('ht-r').textContent = s.reading || '—';
+        el('ht-m').textContent = s.meaning;
+        el('ht-lv').textContent = s.level;
+      }
       tag.style.left = `${hit.screen.x}px`;
       tag.style.top = `${hit.screen.y}px`;
       tag.classList.add('is-on');
     },
     onSelect(star) {
+      selectedWord = null;
       if (star) {
         audio.playKoto(star.realmIdx % 6, 0.06);
-        showStarCard(star);
+        showStarCard(star, null);
       } else {
         hideStarCard();
       }
     },
+    onSelectWord(wordObj) {
+      selectedWord = wordObj;
+      if (wordObj?.linkedStar) {
+        audio.playKoto(wordObj.linkedStar.realmIdx % 6, 0.06);
+        showStarCard(wordObj.linkedStar, wordObj);
+      }
+    },
     onPinchThrough(star) {
       if (!star) return;
-      openLivingForStar(star);
+      openLivingForStar(star, null);
+    },
+    onPinchWord(wordObj) {
+      if (!wordObj) return;
+      openLivingForStar(wordObj.linkedStar, wordObj);
     },
   });
+
+  function syncThemeLook() {
+    const { theme, paperRgb } = host.getCurrentLook?.() || { theme: 'hokusai', paperRgb: null };
+    const lk = engine.setLook(theme, paperRgb);
+    const isDark = paperRgb
+      ? (paperRgb[0] * 0.299 + paperRgb[1] * 0.587 + paperRgb[2] * 0.114) < 0.45
+      : Boolean(lk?.darkPaper);
+    root.dataset.paperTone = isDark ? 'dark' : 'light';
+  }
 
   function updateStatsUI() {
     const st = data.syncSrs();
@@ -182,58 +238,81 @@ export async function mountBunkiCosmos(host) {
     if (engine.mode === 'mysky') engine.syncMySkyPositions?.();
   }
 
-  function openLivingForStar(star) {
-    const targetText = star.isFlagship && star.flagshipWord ? star.flagshipWord : star.char;
+  function openLivingForStar(star, wordObj = null) {
+    const targetText = wordObj?.word || (star?.isFlagship && star.flagshipWord ? star.flagshipWord : star?.char);
+    if (!targetText) return;
     host.openLivingWorld?.(targetText, () => {
       updateStatsUI();
-      if (selectedStar) showStarCard(selectedStar);
+      if (selectedStar) showStarCard(selectedStar, selectedWord);
     });
   }
 
   function hideStarCard() {
     selectedStar = null;
+    selectedWord = null;
     el('card').classList.add('is-hidden');
     el('spark-box').classList.add('is-hidden');
   }
 
-  function showStarCard(star) {
+  function showStarCard(star, wordObj = null) {
     selectedStar = star;
+    selectedWord = wordObj;
     const card = el('card');
     card.style.setProperty('--cs-accent', star.radMeta.color);
     card.classList.remove('is-hidden');
     el('spark-box').classList.add('is-hidden');
 
-    el('c-glyph').textContent = star.char;
-    el('c-mean').textContent = star.meaning;
-    const rdParts = [];
-    if (star.kun.length) rdParts.push(star.kun.slice(0, 2).join('・'));
-    if (star.on.length) rdParts.push(star.on.slice(0, 2).join('・'));
-    el('c-read').textContent = rdParts.join('  /  ') || '—';
+    const heroGlyph = el('c-glyph');
+    if (wordObj) {
+      heroGlyph.textContent = wordObj.word;
+      heroGlyph.classList.toggle('is-word', wordObj.word.length > 1);
+      el('c-mean').textContent = wordObj.meaning;
+      el('c-read').textContent = wordObj.reading;
+    } else {
+      heroGlyph.textContent = star.char;
+      heroGlyph.classList.remove('is-word');
+      el('c-mean').textContent = star.meaning;
+      const rdParts = [];
+      if (star.on.length) rdParts.push(star.on.slice(0, 2).join('・'));
+      if (star.kun.length) rdParts.push(star.kun.slice(0, 2).join('・'));
+      el('c-read').textContent = rdParts.join('  /  ') || '—';
+    }
 
     const badges = el('c-badges');
     const stateCls = star.mastery === 1.5 ? 'is-due' : star.mastery > 0.2 ? 'is-lit' : '';
     badges.innerHTML = `
-      <span class="cs-badge">${star.level}</span>
+      <span class="cs-badge">${wordObj ? wordObj.level : star.level}</span>
       <span class="cs-badge">${star.strokes} strokes</span>
       <span class="cs-badge ${stateCls}">${star.srsInfo}</span>
     `;
 
-    el('c-anatomy').innerHTML = `
-      <span class="cs-rad-chip"><span class="cs-rad-k" lang="ja">${star.radChar}</span><span>${star.radMeta.name}</span></span>
-      ${star.otherPart ? `<span style="opacity:.5">+</span><span class="cs-badge" lang="ja">${star.otherPart}</span>` : ''}
-      <span style="opacity:.68;margin-left:auto">${star.realm.name}</span>
-    `;
+    if (wordObj && wordObj.kanjiStars?.length > 1) {
+      el('c-anatomy').innerHTML = wordObj.kanjiStars
+        .map((ks) => `<span class="cs-rad-chip"><span class="cs-rad-k" lang="ja">${ks.char}</span><span>${ks.meaning}</span></span>`)
+        .join('<span style="opacity:.45">+</span>');
+    } else {
+      el('c-anatomy').innerHTML = `
+        <span class="cs-rad-chip"><span class="cs-rad-k" lang="ja">${star.radChar}</span><span>${star.radMeta.name}</span></span>
+        ${star.otherPart ? `<span style="opacity:.5">+</span><span class="cs-badge" lang="ja">${star.otherPart}</span>` : ''}
+        <span style="opacity:.68;margin-left:auto">${star.realm.name}</span>
+      `;
+    }
 
-    el('btn-step').textContent = star.isFlagship
-      ? `Step inside · Living Scene (${star.flagshipWord}) →`
-      : `Step inside · 3D Craft World →`;
+    const livingLabel = wordObj?.isFlagship
+      ? `Step inside · Living Scene (${wordObj.word}) →`
+      : star.isFlagship
+        ? `Step inside · Living Scene (${star.flagshipWord}) →`
+        : `Step inside · 3D Craft World →`;
+    el('btn-step').textContent = livingLabel;
     el('btn-spark').textContent = star.mastery === 1.5
       ? '✦ Rekindle due star'
       : star.mastery > 0.2 ? '✦ Quick review' : '✦ Light this star';
+    el('btn-open-page').textContent = wordObj
+      ? `Open full Bunki page for ${wordObj.word} ›`
+      : `Open full Bunki kanji page (${star.char}) ›`;
 
     const { radSiblings, soundCousins, words } = data.getNeighbors(star);
 
-    // 1) Meaning siblings (click flies smoothly across 3D cosmos!)
     el('sec-rad-title').textContent = `Same meaning family (${star.radChar} ${star.radMeta.name})`;
     const radBox = el('c-rad-sibs');
     radBox.innerHTML = '';
@@ -247,12 +326,11 @@ export async function mountBunkiCosmos(host) {
       b.addEventListener('click', () => {
         audio.playKoto(s.realmIdx % 6, 0.06);
         engine.focusStar(s.idx);
-        showStarCard(s);
+        showStarCard(s, null);
       });
       radBox.append(b);
     }
 
-    // 2) Shared-part / sound cousins
     el('sec-sound-title').textContent = star.otherPart ? `Shares part "${star.otherPart}"` : 'Shared shape cousins';
     const sndBox = el('c-sound-sibs');
     sndBox.innerHTML = '';
@@ -266,12 +344,11 @@ export async function mountBunkiCosmos(host) {
       b.addEventListener('click', () => {
         audio.playKoto(4, 0.06);
         engine.focusStar(s.idx);
-        showStarCard(s);
+        showStarCard(s, null);
       });
       sndBox.append(b);
     }
 
-    // 3) Everyday words with this kanji
     const wBox = el('c-words');
     wBox.innerHTML = '';
     el('sec-words').classList.toggle('is-hidden', words.length === 0);
@@ -280,14 +357,11 @@ export async function mountBunkiCosmos(host) {
       b.type = 'button';
       b.className = 'cs-word-btn';
       b.innerHTML = `<span><span class="cs-word-ja" lang="ja">${w.word}</span><span class="cs-word-rd" lang="ja">${w.reading}</span></span><span class="cs-word-en">${w.meaning}</span>`;
-      b.addEventListener('click', () => {
-        host.openEntry?.('word', w.word);
-      });
+      b.addEventListener('click', () => host.openEntry?.('word', w.word));
       wBox.append(b);
     }
   }
 
-  // Gamified 1-Tap Quick Recall Spark -> Celebratory Golden Burst + Real Bunki FSRS-6 Sync!
   function openQuickSpark(star) {
     const box = el('spark-box');
     box.classList.remove('is-hidden');
@@ -322,7 +396,6 @@ export async function mountBunkiCosmos(host) {
           if (selectedStar?.char === star.char) {
             const refreshed = data.byChar.get(star.char);
             if (refreshed) {
-              // Keep spark feedback visible while updating status badges
               el('c-badges').innerHTML = `
                 <span class="cs-badge">${refreshed.level}</span>
                 <span class="cs-badge">${refreshed.strokes} strokes</span>
@@ -343,7 +416,7 @@ export async function mountBunkiCosmos(host) {
     }
   }
 
-  // Search dropdown -> click flies camera cleanly across 3D space!
+  // Search dropdown -> click flies smoothly across 3D sky!
   const searchInput = el('search');
   const searchDrop = el('search-drop');
   searchInput.addEventListener('input', () => {
@@ -351,7 +424,7 @@ export async function mountBunkiCosmos(host) {
     if (!q) { searchDrop.classList.add('is-hidden'); searchDrop.innerHTML = ''; return; }
     const hits = data.search(q);
     if (!hits.length) {
-      searchDrop.innerHTML = `<div style="padding:10px;font-size:12px;opacity:.65;text-align:center">No kanji match "${q}"</div>`;
+      searchDrop.innerHTML = `<div style="padding:10px;font-size:12px;opacity:.68;text-align:center">No kanji match "${q}"</div>`;
       searchDrop.classList.remove('is-hidden');
       return;
     }
@@ -372,7 +445,7 @@ export async function mountBunkiCosmos(host) {
         searchDrop.classList.add('is-hidden');
         searchInput.value = '';
         engine.focusStar(s.idx);
-        showStarCard(s);
+        showStarCard(s, null);
         audio.playKoto(s.realmIdx % 6, 0.06);
       });
       searchDrop.append(row);
@@ -402,11 +475,13 @@ export async function mountBunkiCosmos(host) {
       hideStarCard();
       el('btn-tower-color').classList.toggle('is-hidden', m !== 'tower');
       if (m === 'tower') {
-        el('guide').textContent = 'Drag to orbit all 4 sides · Pinch into any face · Tap Reveal Color Wave for the Kyoto flash';
+        el('guide').textContent = 'Drag to orbit all 4 sides · pinch into any face · touch 彩 Color for the Kyoto wave';
       } else if (m === 'mysky') {
         el('guide').textContent = 'Your illuminated FSRS stars shine in front · N5 → N1 horizons wait behind';
+      } else if (m === 'galaxy') {
+        el('guide').textContent = '8 mineral-pigment arms · drag to orbit · two fingers to glide · touch any star';
       } else {
-        el('guide').textContent = 'Drag to orbit · Two fingers to glide · Pinch to zoom · Click any star to explore';
+        el('guide').textContent = 'Drag to orbit · two fingers to glide · pinch to fly closer · touch any word or kanji to open it';
       }
       audio.playWoodblock(540, 0.06);
       return;
@@ -426,30 +501,32 @@ export async function mountBunkiCosmos(host) {
     if (act === 'tower-color') {
       towerColorOn = !towerColorOn;
       engine.setTowerColor(towerColorOn);
-      el('btn-tower-color').textContent = towerColorOn ? 'Return to Ivory Ink' : 'Reveal Color Wave';
+      el('btn-tower-color').classList.toggle('is-active', towerColorOn);
+      el('lbl-tower-color').textContent = towerColorOn ? 'Ivory' : 'Color';
       audio.playKoto(towerColorOn ? 5 : 1, 0.08);
     } else if (act === 'sfx') {
       const on = audio.setEnabled(!audio.enabled);
-      el('btn-sfx').textContent = on ? 'SFX On' : 'SFX Off';
+      el('btn-sfx').classList.toggle('is-active', on);
+      el('lbl-sfx').textContent = on ? 'On' : 'Quiet';
       if (on) audio.playKoto(3, 0.07);
     } else if (act === 'reset') {
       engine.resetView();
       hideStarCard();
     } else if (act === 'close-card') {
-      engine.focusStar(-1);
+      engine.focusWord(-1);
       hideStarCard();
     } else if (act === 'step-inside' && selectedStar) {
-      openLivingForStar(selectedStar);
+      openLivingForStar(selectedStar, selectedWord);
     } else if (act === 'spark-toggle' && selectedStar) {
       openQuickSpark(selectedStar);
     } else if (act === 'hear-star' && selectedStar) {
-      audio.speak(selectedStar.flagshipWord || selectedStar.reading || selectedStar.char);
+      audio.speak(selectedWord?.word || selectedStar.flagshipWord || selectedStar.reading || selectedStar.char);
     } else if (act === 'open-page' && selectedStar) {
-      host.openEntry?.('kanji', selectedStar.char);
+      if (selectedWord) host.openEntry?.('word', selectedWord.word);
+      else host.openEntry?.('kanji', selectedStar.char);
     }
   });
 
-  // Sync cleanly with Bunki's view router: visible ONLY on first screen (`data-view="drift"`) when no `#sheet` is open!
   function syncVisibility() {
     const isDrift = document.body.dataset.view === 'drift';
     const sheet = document.getElementById('sheet');
@@ -462,17 +539,22 @@ export async function mountBunkiCosmos(host) {
     engine.paused = !active;
     if (active) {
       engine.resize();
+      syncThemeLook();
       updateStatsUI();
     }
   }
 
   const mo = new MutationObserver(() => syncVisibility());
   mo.observe(document.body, { attributes: true, attributeFilter: ['data-view', 'class'], childList: true, subtree: false });
-  mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-lens-open'] });
-  // Also observe #app so opening/closing #sheet immediately pauses/resumes Cosmos
+  mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-lens-open', 'data-theme'] });
   const appEl = document.getElementById('app');
   if (appEl) mo.observe(appEl, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
 
+  // Also listen directly for theme seal updates
+  const themeMo = new MutationObserver(() => syncThemeLook());
+  themeMo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  syncThemeLook();
   updateStatsUI();
   syncVisibility();
 
@@ -481,13 +563,23 @@ export async function mountBunkiCosmos(host) {
     engine,
     data,
     syncVisibility,
+    syncThemeLook,
     updateStatsUI,
     focusChar(ch) {
       const s = data.byChar.get(ch);
-      if (s) { engine.focusStar(s.idx); showStarCard(s); }
+      if (s) { engine.focusStar(s.idx); showStarCard(s, null); }
+    },
+    focusWordText(wText) {
+      const idx = (data.floatingWords || []).findIndex((w) => w.word === wText);
+      if (idx >= 0) {
+        engine.focusWord(idx);
+        const w = data.floatingWords[idx];
+        if (w.linkedStar) showStarCard(w.linkedStar, w);
+      }
     },
     destroy() {
       mo.disconnect();
+      themeMo.disconnect();
       engine.destroy();
       audio.destroy();
       root.remove();

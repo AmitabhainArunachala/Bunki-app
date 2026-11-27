@@ -123,6 +123,8 @@ export function buildCosmosData(host) {
       mastery: 0, // 0=unseen, 0.5=learning, 1.0=mastered, 1.5=due
       srsInfo: '',
       // 3D layout coordinates filled below:
+      skyPos: [0, 0, 0],
+      skyScale: 1,
       galaxyPos: [0, 0, 0],
       galaxyScale: 1,
       towerPos: [0, 0, 0],
@@ -143,6 +145,88 @@ export function buildCosmosData(host) {
       byPart.get(otherPart).push(star);
     }
     return star;
+  });
+
+  // =========================================================================
+  // LAYOUT 0: SERENE HOKUSAI NIGHT SKY VAULT (宙 — Default Blended Arrival!)
+  // All 2,200 Joyo kanji hang gracefully across the 3D Prussian-blue dome
+  // behind the foreground drifting Japanese words, clearing the upper-right Moon!
+  // =========================================================================
+  const skyGolden = Math.PI * (3 - Math.sqrt(5));
+  stars.forEach((s, i) => {
+    const frac = i / Math.max(1, stars.length - 1);
+    // Distribute around a broad 360-degree celestial canopy in true 3D depth
+    const az = i * skyGolden + s.realmIdx * 0.42;
+    // Elevation spans gently above the Washi cloud horizon up into the zenith
+    const el = -0.14 + (hash01(s.idx, 11) - 0.12) * 0.88;
+    const rad = 42.0 + Math.pow(frac, 0.72) * 68.0 + (hash01(s.idx, 12) - 0.5) * 10.0;
+    const x = Math.sin(az) * Math.cos(el) * rad;
+    const y = Math.sin(el) * rad * 0.78 + 7.5;
+    const z = -Math.cos(az) * Math.cos(el) * rad;
+    s.skyPos = [x, y, z];
+    s.skyScale = s.isFlagship ? 1.85 : s.level === 'N5' ? 1.55 : s.level === 'N4' ? 1.32 : s.level === 'N3' ? 1.12 : s.level === 'N2' ? 0.96 : 0.84;
+  });
+
+  // =========================================================================
+  // FLOATING LIVING JAPANESE WORDS (Drifting in the foreground of 宙 Sky!)
+  // Combines learner's own FSRS words + Flagship Living Scenes + Everyday words
+  // =========================================================================
+  const rawLivingWords = host.getLivingWords?.(48) || [];
+  const floatingWords = rawLivingWords.map((w, wi) => {
+    const flagSpec = FLAGSHIP_WORDS[w.word] || null;
+    const primaryChar = flagSpec?.primaryKanji || w.primaryKanji || w.kanjiChars[0];
+    const linkedStar = byChar.get(primaryChar) || null;
+    const kanjiStars = (w.kanjiChars || []).map((c) => byChar.get(c)).filter(Boolean);
+
+    // Arrange foreground living words across a serene, balanced 3D Hokusai panorama:
+    // First 16 iconic words float cleanly in the rich Prussian-blue sky (above the Washi mist, clear of the Moon & right rail!)
+    let x, y, z;
+    if (wi < 16) {
+      const slots = [
+        [-11.0,  7.5, -22], // 0: 感情
+        [  1.5, 11.5, -24], // 1: 晴天
+        [ -4.5,  1.0, -20], // 2: 静か
+        [  9.5,  3.2, -23], // 3: 精神
+        [-19.5,  2.8, -26], // 4: 組織
+        [  3.2, -3.5, -21], // 5: 意識
+        [ -1.5,  6.2, -28], // 6: 知識
+        [ 14.5, -2.8, -25], // 7: 職業
+        [-14.5, -3.8, -23], // 8: 触れる
+        [  8.0, -7.2, -26], // 9: 悔しい
+        [ -7.5, -7.0, -24], // 10: 読み
+        [-18.0, 11.2, -27], // 11: お金
+        [ 17.5,  2.2, -29], // 12: 時間
+        [-22.5, -1.8, -28], // 13: 気持ち
+        [ -9.0, 12.6, -26], // 14: 大切
+        [  5.5,  7.4, -30], // 15: 世界
+      ];
+      [x, y, z] = slots[wi];
+    } else {
+      // Remaining 32 words sweep gracefully around the left, right & back 270-degree panorama
+      // (leaving the front arrival cone clear so ZERO outer words overlap the 16 curated foreground words!)
+      const frac = (wi - 16) / 31;
+      const az = 0.78 + frac * (Math.PI * 2 - 1.56);
+      const r = 42 + (wi % 4) * 9.5;
+      x = Math.sin(az) * r;
+      z = -Math.cos(az) * r;
+      y = -1.5 + (hash01(wi + 31, 24) - 0.30) * 22.0;
+    }
+
+    return {
+      idx: wi,
+      word: w.word,
+      reading: flagSpec?.reading || w.reading,
+      meaning: flagSpec?.meaning || w.meaning,
+      level: w.level || linkedStar?.level || 'N3',
+      isFlagship: Boolean(flagSpec),
+      isUser: Boolean(w.isUser),
+      primaryChar,
+      linkedStar,
+      kanjiStars,
+      skyPos: [x, y, z],
+      scale: (w.isUser || flagSpec) ? 1.18 : 0.94,
+      searchBlob: `${w.word} ${(flagSpec?.reading || w.reading)} ${(flagSpec?.meaning || w.meaning).toLowerCase()}`,
+    };
   });
 
   // =========================================================================
@@ -363,6 +447,7 @@ export function buildCosmosData(host) {
 
   return {
     stars,
+    floatingWords,
     byChar,
     realms: REALMS,
     realmCenters,
