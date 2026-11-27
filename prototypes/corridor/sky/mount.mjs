@@ -192,6 +192,7 @@ const dive = { open: false, out: 0, deeper: 0, char: '', scale: 1 };
  * Only the veil is animated (opacity and one transform): no style of the page is touched. With reduced motion, or if anything it needs is missing, the page opens and
  * closes as it did. */
 const veil = { el: null, hero: null, shut: false };
+try { const h = JSON.parse(sessionStorage.getItem('bunki-sky-hero') || 'null'); if (h && h.key && h.box && h.box.s > 0) veil.hero = h; } catch (e) { /* (not kept: it is measured again at the first page) */ }
 const VEIL_EASE = 'cubic-bezier(0.3, 0, 0.15, 1)';
 const nextLook = () => !!(api && api.W && api.W.next) && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 function veilDrop() { if (veil.el) { veil.el.remove(); veil.el = null; } veil.shut = false; }
@@ -230,7 +231,7 @@ function veilOpen(open, ch, done) {
     try { open(); } catch (err) { veilDrop(); done(null); throw err; }
     done(sky);
     requestAnimationFrame(() => { if (veil.el !== v.el) return;
-      const hero = heroBox(ch); if (hero) veil.hero = { key, box: hero };
+      const hero = heroBox(ch); if (hero) { veil.hero = { key, box: hero }; try { sessionStorage.setItem('bunki-sky-hero', JSON.stringify(veil.hero)); } catch (e) { /* (kept for this page only) */ } }
       if (hero && (!known || Math.hypot(hero.x - known.x, hero.y - known.y) > 1.5 || Math.abs(hero.s - known.s) > 1.5)) { const from = flight ? getComputedStyle(v.cv).transform : v.at(sky, 1); if (flight) flight.cancel(); fly(from, hero); }
       const wait = flight ? Math.max(0, T - (performance.now() - flew)) : 0;
       const clear = v.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: hero ? 200 : 260, delay: wait, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' });
@@ -245,20 +246,21 @@ function veilShut(click, ch, sky) {
   const T = 260, seen = hero.y > -hero.s && hero.y < window.innerHeight + hero.s, from = seen ? v.at(hero, hero.s / sky.s) : v.at(sky, 1);   // (a page scrolled away from its head: the kanji comes up in its place in the sky)
   v.cv.style.transform = from; v.cv.style.opacity = '0';
   v.cv.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 70, fill: 'forwards' });
-  v.bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'ease-out', fill: 'forwards' });
+  v.bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 170, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' });
   const home = v.cv.animate([{ transform: from }, { transform: v.at(sky, 1) }], { duration: T, easing: VEIL_EASE, fill: 'forwards' });
   let left = false;
   const leave = () => { if (left || veil.el !== v.el) return; left = true; try { click(); } catch (err) { veilDrop(); throw err; }
     /* (the page is gone under a full veil and the sky runs again with its paper fully open: the same picture as the veil. Three frames on, the veil is taken away and the
      * sky's own paper is seen closing on the kanji: see the world file) */
-    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { if (veil.el === v.el) veilDrop(); }))); };
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { if (veil.el !== v.el) return; if (!covered()) { veilDrop(); return; }   /* (the page still stands: it went one step back in its own history. The veil clears from it) */
+      const out = v.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' }); out.onfinish = () => { if (veil.el === v.el) veilDrop(); }; }))); };
   home.onfinish = leave; setTimeout(leave, T + 120); setTimeout(() => { if (veil.el === v.el) veilDrop(); }, T + 900);
 }
 function diveShut() {
   dive.open = false;
   for (const id of ['sheet-back', 'sheet-close']) {
     const b = document.getElementById(id);
-    if (b && !b.hidden && b.getClientRects().length > 0) { if (id === 'sheet-close' && dive.sky && nextLook()) veilShut(() => b.click(), dive.char, dive.sky); else b.click(); return; }
+    if (b && !b.hidden && b.getClientRects().length > 0) { if (dive.sky && nextLook()) veilShut(() => b.click(), dive.char, dive.sky); else b.click(); return; }   /* (the veil only where the page still shows the kanji that was entered: see heroBox in veilShut) */
   }
 }
 function diveStep(dz, e) {

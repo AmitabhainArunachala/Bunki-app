@@ -168,7 +168,7 @@
    * trunk; a seal is its character alone, with no box, in the sky's light at two thirds; the chosen one is in full light with a short upright mark beside it (a mark, not a dot:
    * it has to hold against the stars); a soft fall of the sky's own dark lies behind the column so that a bright cloud cannot take the names. Nothing here comes or goes by a clock. */
   .sky.next7 .tools { gap: 7px; }
-  .sky.next7 .tools::before { content: ''; position: absolute; right: -14px; top: -26px; bottom: -64px; width: 150px; background: linear-gradient(to left, color-mix(in srgb, var(--sky-deep) 62%, transparent), color-mix(in srgb, var(--sky-deep) 34%, transparent) 55%, transparent); pointer-events: none; z-index: -1; }
+  .sky.next7 .tools::before { content: ''; position: absolute; right: -14px; top: -90px; bottom: -130px; width: 170px; background: linear-gradient(to left, color-mix(in srgb, var(--sky-deep) 58%, transparent), color-mix(in srgb, var(--sky-deep) 30%, transparent) 55%, transparent); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 74%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 74%, transparent); pointer-events: none; z-index: -1; }
   .sky.next7 .tools button { background: transparent; border-color: transparent; color: color-mix(in srgb, var(--sky-text) 68%, transparent); }
   .sky.next7 .tools button:hover { color: var(--sky-text); border-color: color-mix(in srgb, var(--sky-text) 40%, transparent); background: color-mix(in srgb, var(--sky-deep) 60%, transparent); }
   .sky.next7 .tools button[aria-pressed='true'] { background: transparent; color: var(--sky-text); border-color: transparent; }
