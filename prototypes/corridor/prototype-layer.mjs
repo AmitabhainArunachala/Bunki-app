@@ -55,6 +55,10 @@ function button(cls, text, onClick) {
 /* New in this build: first what changed on the night of 2026-11-23, then the trials that were listed before it. Every
  * line is something that can be opened and seen; "Go" opens it. */
 const NEW = [
+  { id: 'universe7', ja: '手で動かす宇宙', en: 'The sky under the hand',
+    lineJa: '開くと、空のほうから近づいてきます。二本の指で空を運び、つまむと指を開いたぶんだけ近づきます。勢いよく離すと、そのまま少し滑って止まります。字に近づくと読みと意味とことばが並び、さらに開くとその字のページに入ります。Option と二本指で、つかんだ所を軸に空が回ります。空を運んで手を離すと、いま真ん中にある部首の家族が手前に出てきて、両わきの家族も並びます。部首の家族はそれぞれの奥行きにあり、ゆっくり漂います。右の印「壁」「彩」は 5,477 字の壁です。',
+    lineEn: 'The sky comes to meet you when you open it. Two fingers carry it, and a pinch comes nearer by exactly what your fingers spread; let go at speed and it glides on a little and settles. Near a kanji its reading, meaning and words gather round it; spread on and you enter its page. Option and two fingers swing the sky about what you hold. Wherever you carry the sky and let go, the family now in the middle steps forward to meet you, with a family on either side. Each family of kanji stands at its own depth and drifts slowly. The seals 壁 and 彩 are the wall of 5,477 kanji, plain and in colour.',
+    go: './?skydir=star7' },
   { id: 'me-goal', ja: 'あなたの目標', en: 'Your own goal',
     lineJa: '「自分」で、目指す試験とその回を選ぶと、その日までの日数を数えます。並ぶのは、始めたデッキと分野だけです。',
     lineEn: 'On Me, choose the test and the sitting you are working toward and the page counts the days. Only the decks and fields you have begun are listed.',
