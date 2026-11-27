@@ -1,11 +1,15 @@
-// BUNKI Interactive Kanji Wall — High-DPI Spatial Broadsheet Engine (2,136 Jōyō & Full 5,477 Kanji Kentei!)
-// • 3 Architectural Modes:
-//     1. Wall (Uniform museum broadsheet grid, 9 logical orders + spring-physics FLIP morphing)
-//     2. Grouped (Swiss exhibition catalog, 3-column masonry for Radicals & Phonetic Series, live SRS bars)
-//     3. Scale (Kyoto Kanji Museum proportion — Elementary 3×, Secondary Jōyō 2×, Kanken Pre-1/1 1× via wall.B!)
-// • High-DPI Offscreen Sheet Cache: 120fps hover, pan, zoom & X-Ray silk arcs even across ALL 5,477 kanji!
-// • 3-Stage Semantic Zoom: Monumental Ink -> Readings/Meanings -> Full Archival Specimen Cards ON the sheet!
-// • Crisp Direct Hand: trackpad two-finger pan, cursor-centered pinch + Safari gesturechange + 2-finger touch + mouse notch!
+// BUNKI Interactive Kanji Wall — High-DPI Spatial Broadsheet Engine
+// • 3 Coherent, Order-Respecting Architectural Layouts:
+//     1. Wall (Uniform museum broadsheet — calm, crisp monochrome default)
+//     2. Grouped (Swiss exhibition catalog — 3/4-column masonry for Radicals & Verified Sound Families)
+//     3. Scale (Ordered Proportional Strata — respects active Order! Foundational kanji monumental, rare finer — ZERO Unicode confetti!)
+// • ZERO Mystery Cobwebs! Resting clicks select cleanly; explicit 1-at-a-time Connection Lenses:
+//     - 'none' (Clean calm resting wall — default!)
+//     - 'words' (Highlights compound word partners WITH crisp inline Japanese+English word pills like 「文化 culture」 right on the wall!)
+//     - 'sound' (Highlights ONLY verified Keisei sound cousins with shared reading pills + delicate arcs!)
+//     - 'radical' (Highlights ONLY official Kangxi radical family siblings in calm Indigo!)
+//     - 'parts' (Highlights constituent parts inside & kanji built using this visual shape!)
+// • 120fps Offscreen Broadsheet Cache + 3-Stage Semantic Zoom + Direct Trackpad/Safari/Touch Hand!
 
 import { PAPER_STOCKS } from './poster-data.mjs';
 
@@ -41,12 +45,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
   const ctx = canvas.getContext('2d', { alpha: false });
   const mctx = minimapCanvas?.getContext('2d') || null;
 
-  const cam = {
-    x: 0, y: 0, zoom: 1,
-    tx: 0, ty: 0, tZoom: 1,
-    minZoom: 0.35,
-    maxZoom: 7.5,
-  };
+  const cam = { x: 0, y: 0, zoom: 1, tx: 0, ty: 0, tZoom: 1, minZoom: 0.35, maxZoom: 7.5 };
 
   let vw = 1280;
   let vh = 760;
@@ -54,8 +53,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
 
   const sheet = {
     x: 0, y: 0, w: 1520, h: 920,
-    cell: 28, gap: 2,
-    cols: 52,
+    cell: 28, gap: 2, cols: 52,
     padX: 54, gridOffsetX: 54, padTop: 56, padBottom: 46,
     titleJa: '常用漢字一覧表',
     subtitle: '',
@@ -64,39 +62,36 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     groupHeaders: [],
   };
 
-  // Persistent tile registry for spring-physics FLIP morphing
   const tileByChar = new Map();
   let visibleTiles = [];
   let allRenderTiles = [];
   let orderedChars = [];
 
-  // Interaction state
+  // Clean, Explicit Single-Lens State (ZERO hidden cobwebs!)
   let hoverChar = null;
   let selectedChar = null;
-  let xrayMode = 'smart'; // 'smart' | 'sound' | 'radical' | 'off'
+  let relationLens = 'none'; // 'none' | 'words' | 'sound' | 'radical' | 'parts'
   let paper = PAPER_STOCKS[0];
   let colorBy = 'mono';
   let sheetMode = 'wall'; // 'wall' | 'grouped' | 'scale'
   let dataRef = null;
 
-  let xrayFocusChar = null;
-  let xraySoundSet = new Set();
-  let xrayRadSet = new Set();
-  let xrayPartnerSet = new Set();
+  // Computed explicit relation map for selectedChar: Map<char, { kind, label, sub, color }>
+  let relationFocusChar = null;
+  let relationFocusLens = 'none';
+  let relationMap = new Map();
 
   let morphStart = 0;
-  let morphDur = 540;
+  let morphDur = 520;
   let morphing = false;
   let rafId = 0;
   let dirty = true;
   let minimapDirty = true;
 
-  // Offscreen high-DPI resting broadsheet cache so 5,477 kanji pan/hover/X-Ray at 120fps!
   const sheetCache = document.createElement('canvas');
   let sheetCacheScale = 0;
   let sheetCacheValid = false;
 
-  // Touch & drag state
   const ptrs = new Map();
   let drag = null;
   let pinchDist = 0;
@@ -130,53 +125,84 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
   }
 
   function screenToWorld(sx, sy) {
-    return {
-      x: (sx - vw * 0.5) / cam.zoom + cam.x,
-      y: (sy - vh * 0.5) / cam.zoom + cam.y,
-    };
+    return { x: (sx - vw * 0.5) / cam.zoom + cam.x, y: (sy - vh * 0.5) / cam.zoom + cam.y };
   }
 
-  function recomputeXRay() {
-    const focus = hoverChar || selectedChar;
-    if (focus === xrayFocusChar && xrayFocusChar !== null) return;
-    xrayFocusChar = focus;
-    xraySoundSet.clear();
-    xrayRadSet.clear();
-    xrayPartnerSet.clear();
-    if (!focus || !dataRef || xrayMode === 'off') return;
+  // Compute ONLY the explicitly chosen relationship — 100% honest, labeled, zero noise!
+  function recomputeRelations() {
+    const focus = selectedChar;
+    if (focus === relationFocusChar && relationLens === relationFocusLens) return;
+    relationFocusChar = focus;
+    relationFocusLens = relationLens;
+    relationMap.clear();
+    if (!focus || !dataRef || relationLens === 'none') return;
 
     const it = dataRef.byChar.get(focus);
     if (!it) return;
 
-    if (xrayMode === 'smart' || xrayMode === 'sound') {
+    if (relationLens === 'words') {
+      const partners = dataRef.getCompoundPartners?.(focus) || [];
+      for (const p of partners) {
+        if (p.char === focus) continue;
+        relationMap.set(p.char, {
+          kind: 'word',
+          label: p.word,
+          sub: p.meaning.length > 14 ? `${p.meaning.slice(0, 13)}…` : p.meaning,
+          color: paper.accentGold,
+        });
+      }
+    } else if (relationLens === 'sound') {
       const coreKey = it.phoneticCore || (dataRef.phoneticSeriesMap.has(it.char) ? it.char : null);
       if (coreKey) {
         const series = dataRef.phoneticSeriesMap.get(coreKey);
         if (series) {
+          const stemSet = new Set(series.stems || []);
+          const toStem = (h) => {
+            const mp = { が:'か',ぎ:'き',ぐ:'く',げ:'け',ご:'こ',ざ:'さ',じ:'し',ず:'す',ぜ:'せ',ぞ:'そ',だ:'た',ぢ:'ち',づ:'つ',で:'て',ど:'と',ば:'は',び:'ひ',ぶ:'ふ',べ:'へ',ぼ:'ほ',ぱ:'は',ぴ:'ひ',ぷ:'ふ',ぺ:'へ',ぽ:'ほ' };
+            let r = ''; for (const ch of String(h || '')) r += mp[ch] || ch; return r;
+          };
           for (const m of series.members) {
-            if (m.char !== focus) xraySoundSet.add(m.char);
+            if (m.char === focus) continue;
+            const sharedOn = m.on.find((o) => stemSet.has(toStem(o))) || m.on[0] || m.reading || series.sound;
+            relationMap.set(m.char, {
+              kind: 'sound',
+              label: sharedOn,
+              sub: m.meaning.length > 12 ? `${m.meaning.slice(0, 11)}…` : m.meaning,
+              color: paper.accentShu,
+            });
           }
         }
       }
-    }
-
-    if (xrayMode === 'smart' || xrayMode === 'radical') {
-      for (const t of visibleTiles) {
-        if (t.char !== focus && t.item.radNum === it.radNum && it.radNum > 0 && !t.dim) {
-          xrayRadSet.add(t.char);
+    } else if (relationLens === 'radical') {
+      if (it.radNum > 0) {
+        for (const t of visibleTiles) {
+          if (t.char !== focus && t.item.radNum === it.radNum && !t.dim) {
+            relationMap.set(t.char, {
+              kind: 'radical',
+              label: '',
+              sub: '',
+              color: paper.accentAi,
+            });
+          }
         }
       }
-    }
-
-    if (xrayMode === 'smart' && it.inBunki) {
-      const partners = dataRef.getCompoundPartners?.(focus) || [];
-      for (const p of partners) {
-        if (p.char !== focus) xrayPartnerSet.add(p.char);
+    } else if (relationLens === 'parts') {
+      // 1) Constituent parts INSIDE this kanji
+      for (const p of it.parts) {
+        if (p !== focus && dataRef.byChar.has(p)) {
+          relationMap.set(p, { kind: 'part-in', label: `part of ${focus}`, sub: '', color: paper.accentAi });
+        }
+      }
+      // 2) Kanji visually CONTAINING this kanji as a building block
+      for (const hostIt of (it.usedAsPartIn || [])) {
+        if (hostIt.char !== focus && !relationMap.has(hostIt.char)) {
+          relationMap.set(hostIt.char, { kind: 'part-out', label: `uses ${focus}`, sub: '', color: paper.accentTeal });
+        }
       }
     }
   }
 
-  // Compute exact museum broadsheet geometry for Wall / Grouped / Scale (Kyoto Museum Proportion!)
+  // Compute exact broadsheet layout for Wall / Grouped / Ordered Scale (ZERO Unicode scramble!)
   function setLayout({ data, groups, matchSet, colorMode, mode, paperStock, titleJa, subtitle, animate = true, autoFit = false }) {
     dataRef = data;
     colorBy = colorMode;
@@ -191,9 +217,8 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     const isScale = mode === 'scale';
     const isPortrait = vw < 680;
 
-    // Adaptive cell sizing: slightly trimmer unit on 5,477-kanji full wall so sheet fits crisp and fast!
-    const cell = isScale ? 18 : (totalItems > 3000 ? 22 : 28);
-    const gap = isScale ? 1 : (totalItems > 3000 ? 1.5 : 2);
+    const cell = totalItems > 3000 ? 22 : 28;
+    const gap = totalItems > 3000 ? 1.5 : 2;
     const step = cell + gap;
 
     const availW = Math.max(320, vw - (isPortrait ? 20 : 64));
@@ -238,61 +263,49 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     const nextOrdered = [];
     const isDark = Boolean(paper.dark);
 
-    // Flatten items in order
-    const flatItems = [];
-    for (const g of nonEmptyGroups) for (const it of g.items) flatItems.push(it);
-
     let sheetW = 0;
     let cursorY = padTop;
 
-    // Check if we can use Claude's exact wall.B Kyoto Kanji Museum zero-overlap packing (3x / 2x / 1x)!
-    const canUseWallB = isScale && data.wallBLayout && totalItems >= 2000 && flatItems.every((it) => it.scaleBox);
-
-    if (canUseWallB) {
-      const wb = data.wallBLayout;
-      const unit = 12.5;
-      const gridW = wb.cols * unit;
-      const gridH = wb.rows * unit;
-      sheetW = gridW + padX * 2;
+    if (isScale) {
+      // === ORDERED PROPORTIONAL STRATA (Respects active Order! Zero random Unicode confetti!) ===
+      // Every group keeps its exact logical position; tile size scales smoothly with learner leverage:
+      // Elementary G1-G2 (monumental 2.1x) -> G3-G6 (1.5x) -> Secondary Joyo (1.1x) -> Pre-1/1 (0.78x)
+      const baseUnit = totalItems > 3000 ? 18 : totalItems > 800 ? 22 : 28;
+      const innerW = isPortrait ? 330 : (totalItems > 3000 ? 1920 : totalItems > 600 ? 1560 : Math.max(520, Math.min(1300, Math.ceil(Math.sqrt(totalItems * 2.1)) * 34)));
+      sheetW = innerW + padX * 2;
       sheet.gridOffsetX = padX;
-      sheet.cols = Math.round(wb.cols / 2);
 
-      for (let i = 0; i < flatItems.length; i++) {
-        const it = flatItems[i];
-        const sb = it.scaleBox;
-        const sizePx = sb.s * unit - 1.2;
-        const tx = padX + (sb.x + sb.s * 0.5) * unit;
-        const ty = padTop + (sb.y + sb.s * 0.5) * unit;
-        assignTile(it, tx, ty, sizePx, i, totalItems);
-      }
-      cursorY = padTop + gridH + padBottom;
-    } else if (isScale) {
-      // Proportional multi-scale shelf packing for Jōyō 2,136 or any filtered slice (Elementary 2× larger, others 1×)!
-      const shelfW = isPortrait ? 340 : Math.max(600, Math.min(1680, Math.ceil(Math.sqrt(totalItems * 1.9)) * 28));
-      sheetW = shelfW + padX * 2;
-      sheet.gridOffsetX = padX;
-      let cx = 0;
       let cy = padTop;
-      let rowH = 0;
-      const unit = totalItems <= 120 ? 34 : 24;
+      let lastTickY = -999;
 
-      // Sort larger/earlier grades first inside Scale mode so proportion feels architectural!
-      const byTier = [...flatItems].sort((a, b) => a.kankenRank - b.kankenRank || a.freqRank - b.freqRank);
-      for (let i = 0; i < byTier.length; i++) {
-        const it = byTier[i];
-        const mult = it.kr >= 1 && it.kr <= 2 ? 2.0 : it.kr >= 3 && it.kr <= 6 ? 1.45 : it.isJoyo ? 1.12 : 0.85;
-        const sz = Math.round(unit * mult);
-        const box = sz + 3;
-        if (cx + box > shelfW && cx > 0) {
-          cx = 0;
-          cy += rowH + 3;
-          rowH = 0;
+      for (const g of nonEmptyGroups) {
+        if (g.shortMark && cy - lastTickY >= 18 && nonEmptyGroups.length > 1) {
+          sheet.marginTicks.push({ label: g.shortMark, y: cy + baseUnit * 0.65, filterSpec: g.filterSpec });
+          lastTickY = cy;
         }
-        assignTile(it, padX + cx + sz * 0.5, cy + sz * 0.5, sz, i, totalItems);
-        cx += box;
-        if (sz > rowH) rowH = sz;
+        let cx = 0;
+        let rowH = 0;
+        const gItems = g.items;
+        for (let i = 0; i < gItems.length; i++) {
+          const it = gItems[i];
+          const mult = it.kr >= 1 && it.kr <= 2 ? 2.05
+            : it.kr >= 3 && it.kr <= 6 ? 1.48
+            : it.isJoyo ? 1.08
+            : 0.78;
+          const sz = Math.round(baseUnit * mult);
+          const box = sz + 2;
+          if (cx + box > innerW && cx > 0) {
+            cx = 0;
+            cy += rowH + 2;
+            rowH = 0;
+          }
+          assignTile(it, padX + cx + sz * 0.5, cy + sz * 0.5, sz, nextVisible.length, totalItems);
+          cx += box;
+          if (sz > rowH) rowH = sz;
+        }
+        cy += rowH + (nonEmptyGroups.length <= 14 ? 9 : 4);
       }
-      cursorY = cy + rowH + padBottom;
+      cursorY = cy + padBottom - 4;
     } else {
       const rawGridW = cols * step - gap;
       const minPlateW = isPortrait ? 340 : (totalItems <= 60 ? 540 : 420);
@@ -316,9 +329,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
           for (const it of g.items) {
             const col = idx % cols;
             const row = Math.floor(idx / cols);
-            const tx = gridOffsetX + col * step + cell * 0.5;
-            const ty = cursorY + row * step + cell * 0.5;
-            assignTile(it, tx, ty, cell, idx, totalItems);
+            assignTile(it, gridOffsetX + col * step + cell * 0.5, cursorY + row * step + cell * 0.5, cell, idx, totalItems);
             idx++;
           }
         }
@@ -334,13 +345,11 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
 
         for (const g of nonEmptyGroups) {
           let bestC = 0;
-          for (let c = 1; c < catCols; c++) {
-            if (colY[c] < colY[bestC]) bestC = c;
-          }
+          for (let c = 1; c < catCols; c++) if (colY[c] < colY[bestC]) bestC = c;
           const gx = padX + bestC * (colW + colGap);
           const gy = colY[bestC];
           const headH = 24;
-          const knownCount = g.items.filter((x) => x.srsTier !== 'unseen').length;
+          const knownCount = g.items.filter((x) => x.srsTier !== 'unseen' && x.srsTier !== 'frontier').length;
           const gMeta = {
             id: g.id, title: g.title, shortMark: g.shortMark, sub: g.sub,
             y: gy, headH, count: g.items.length, knownCount, filterSpec: g.filterSpec,
@@ -363,7 +372,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       } else {
         for (const g of nonEmptyGroups) {
           const headH = 26;
-          const knownCount = g.items.filter((x) => x.srsTier !== 'unseen').length;
+          const knownCount = g.items.filter((x) => x.srsTier !== 'unseen' && x.srsTier !== 'frontier').length;
           const headRect = { x: gridOffsetX, y: cursorY, w: rawGridW, h: headH };
           const gMeta = {
             id: g.id, title: g.title, shortMark: g.shortMark, sub: g.sub,
@@ -390,8 +399,10 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     function assignTile(it, tx, ty, tSize, orderIdx, total) {
       const dim = Boolean(matchSet && !matchSet.has(it.char));
       const color = data.colorFor(it, colorBy, isDark);
-      const srsDot = it.srsTier !== 'unseen' ? it.srsTierMeta[isDark ? 'darkColor' : 'color'] : null;
+      const isKnown = it.srsTier !== 'unseen' && it.srsTier !== 'frontier';
+      const srsDot = isKnown ? it.srsTierMeta[isDark ? 'darkColor' : 'color'] : null;
       const unseenSrs = colorBy === 'srs' && it.srsTier === 'unseen';
+      const isFrontierSrs = colorBy === 'srs' && it.srsTier === 'frontier';
       let t = tileByChar.get(it.char);
       if (!t) {
         t = {
@@ -400,7 +411,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
           sSize: tSize, size: tSize, tSize,
           sa: 0, a: animate ? 0 : 1, ta: 1,
           delay: 0,
-          color, srsDot, dim, unseenSrs,
+          color, srsDot, dim, unseenSrs, isFrontierSrs,
         };
         tileByChar.set(it.char, t);
       } else {
@@ -408,12 +419,10 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
         t.sx = t.x; t.sy = t.y; t.sa = t.a;
         t.sSize = t.size || tSize;
         t.tx = tx; t.ty = ty; t.tSize = tSize; t.ta = 1;
-        t.color = color; t.srsDot = srsDot; t.dim = dim; t.unseenSrs = unseenSrs;
+        t.color = color; t.srsDot = srsDot; t.dim = dim; t.unseenSrs = unseenSrs; t.isFrontierSrs = isFrontierSrs;
       }
-      t.delay = animate ? (orderIdx / Math.max(1, total)) * (total > 3000 ? 55 : 90) : 0;
-      if (!animate) {
-        t.x = tx; t.y = ty; t.size = tSize; t.a = 1;
-      }
+      t.delay = animate ? (orderIdx / Math.max(1, total)) * (total > 3000 ? 55 : 85) : 0;
+      if (!animate) { t.x = tx; t.y = ty; t.size = tSize; t.a = 1; }
       nextVisible.push(t);
       nextCharSet.add(it.char);
       nextOrdered.push(it.char);
@@ -440,14 +449,14 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
 
     if (animate) {
       morphStart = now;
-      morphDur = totalItems > 3000 ? 400 : 540;
+      morphDur = totalItems > 3000 ? 380 : 520;
       morphing = true;
     } else {
       morphing = false;
     }
 
-    xrayFocusChar = null;
-    recomputeXRay();
+    relationFocusChar = null;
+    recomputeRelations();
     invalidateCache();
 
     if (autoFit) fitToScreen(animate);
@@ -457,7 +466,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
   function fitToScreen(smooth = true) {
     const isPortrait = vw < 680;
     const padW = isPortrait ? 14 : 64;
-    const padH = isPortrait ? 68 : 84;
+    const padH = isPortrait ? 68 : 88;
     const scaleX = (vw - padW) / Math.max(200, sheet.w);
     const scaleY = (vh - padH) / Math.max(180, sheet.h);
     let targetZoom = Math.min(scaleX, scaleY);
@@ -468,13 +477,11 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     } else {
       targetZoom = clamp(targetZoom, 0.36, 2.15);
       cam.tx = sheet.w * 0.5;
-      cam.ty = sheet.h * 0.5 + (isPortrait ? 0 : 12 / targetZoom);
+      cam.ty = sheet.h * 0.5 + (isPortrait ? 0 : 10 / targetZoom);
     }
     cam.tZoom = targetZoom;
     cam.minZoom = Math.min(0.32, targetZoom * 0.72);
-    if (!smooth) {
-      cam.x = cam.tx; cam.y = cam.ty; cam.zoom = cam.tZoom;
-    }
+    if (!smooth) { cam.x = cam.tx; cam.y = cam.ty; cam.zoom = cam.tZoom; }
     scheduleDraw();
   }
 
@@ -486,18 +493,13 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     cam.tZoom = nextZ;
     cam.tx = clamp(afterX, -140, sheet.w + 140);
     cam.ty = clamp(afterY, -140, sheet.h + 140);
-    if (immediate) {
-      cam.zoom = cam.tZoom;
-      cam.x = cam.tx;
-      cam.y = cam.ty;
-    }
+    if (immediate) { cam.zoom = cam.tZoom; cam.x = cam.tx; cam.y = cam.ty; }
     scheduleDraw();
   }
 
   function zoomToKanji(ch, targetZoom = 2.8) {
     const t = tileByChar.get(ch);
     if (!t) return;
-    // Scale target zoom relative to tile size so even tiny 1× Kanken-1 tiles in Scale mode open big & crisp!
     const normZ = targetZoom * (28 / Math.max(11, t.tSize || 28));
     cam.tZoom = clamp(Math.max(cam.tZoom, normZ), cam.minZoom, cam.maxZoom);
     cam.tx = t.tx;
@@ -516,9 +518,9 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       }
     }
     const tickAnchorX = sheet.gridOffsetX || sheet.padX;
-    if (sheetMode === 'wall' && w.x >= tickAnchorX - 42 && w.x <= tickAnchorX - 4) {
+    if ((sheetMode === 'wall' || sheetMode === 'scale') && w.x >= tickAnchorX - 42 && w.x <= tickAnchorX - 4) {
       for (const tk of sheet.marginTicks) {
-        if (tk.filterSpec && Math.abs(w.y - tk.y) <= 10) return { kind: 'tick', tick: tk };
+        if (tk.filterSpec && Math.abs(w.y - tk.y) <= 12) return { kind: 'tick', tick: tk };
       }
     }
     for (let i = visibleTiles.length - 1; i >= 0; i--) {
@@ -531,7 +533,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     return null;
   }
 
-  // === DIRECT CRISP HAND: TRACKPAD PAN + PINCH + SAFARI GESTURE + 2-FINGER TOUCH + MOUSE NOTCH ===
+  // === DIRECT CRISP HAND ===
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
     const rect = canvas.getBoundingClientRect();
@@ -546,7 +548,6 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     } else if (!dx && isNotchedWheel(dy)) {
       zoomBy(Math.exp(-Math.sign(dy) * 0.22), sx, sy, false);
     } else {
-      // Direct 1:1 two-finger trackpad pan — stops cleanly the instant your fingers stop!
       const invZ = 1 / cam.zoom;
       cam.x = cam.tx = clamp(cam.x + dx * invZ, -120, sheet.w + 120);
       cam.y = cam.ty = clamp(cam.y + dy * invZ, -120, sheet.h + 120);
@@ -554,7 +555,6 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     }
   }, { passive: false });
 
-  // Safari native trackpad gesture pinch!
   let gestureScale = 1;
   const onGesture = (e) => {
     e.preventDefault();
@@ -576,10 +576,8 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     const sy = e.clientY - rect.top;
     ptrs.set(e.pointerId, [sx, sy]);
     try { canvas.setPointerCapture(e.pointerId); } catch {}
-
-    if (ptrs.size === 1) {
-      drag = { x: sx, y: sy, x0: sx, y0: sy, moved: 0 };
-    } else if (ptrs.size === 2) {
+    if (ptrs.size === 1) drag = { x: sx, y: sy, x0: sx, y0: sy, moved: 0 };
+    else if (ptrs.size === 2) {
       const [a, b] = [...ptrs.values()];
       pinchDist = Math.hypot(a[0] - b[0], a[1] - b[1]);
       drag = null;
@@ -615,8 +613,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
           cam.y = cam.ty = clamp(cam.y - (sy - drag.y) * invZ, -120, sheet.h + 120);
           scheduleDraw();
         }
-        drag.x = sx;
-        drag.y = sy;
+        drag.x = sx; drag.y = sy;
         return;
       }
     }
@@ -626,12 +623,8 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     canvas.style.cursor = hit ? 'pointer' : 'grab';
     if (nextHover !== hoverChar) {
       hoverChar = nextHover;
-      recomputeXRay();
-      callbacks.onHover?.(hoverChar ? dataRef?.byChar.get(hoverChar) : null, {
-        soundCount: xraySoundSet.size,
-        radCount: xrayRadSet.size,
-        partnerCount: xrayPartnerSet.size,
-      });
+      const rel = hoverChar && relationMap.has(hoverChar) ? relationMap.get(hoverChar) : null;
+      callbacks.onHover?.(hoverChar ? dataRef?.byChar.get(hoverChar) : null, rel);
       scheduleDraw();
     }
   });
@@ -648,8 +641,8 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     const hit = hitTest(d.x0, d.y0);
     if (hit?.kind === 'tile') {
       selectedChar = hit.tile.char;
-      xrayFocusChar = null;
-      recomputeXRay();
+      relationFocusChar = null;
+      recomputeRelations();
       callbacks.onSelect?.(hit.tile.char);
       scheduleDraw();
     } else if (hit?.kind === 'group' && hit.group.filterSpec) {
@@ -676,37 +669,24 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
   canvas.addEventListener('pointerleave', () => {
     if (hoverChar) {
       hoverChar = null;
-      recomputeXRay();
       callbacks.onHover?.(null);
       scheduleDraw();
     }
   });
 
-  // Minimap click & drag navigation
   if (minimapCanvas) {
     const panFromMinimap = (e) => {
       const rect = minimapCanvas.getBoundingClientRect();
-      const nx = clamp((e.clientX - rect.left) / rect.width, 0, 1);
-      const ny = clamp((e.clientY - rect.top) / rect.height, 0, 1);
-      cam.tx = nx * sheet.w;
-      cam.ty = ny * sheet.h;
+      cam.tx = clamp((e.clientX - rect.left) / rect.width, 0, 1) * sheet.w;
+      cam.ty = clamp((e.clientY - rect.top) / rect.height, 0, 1) * sheet.h;
       scheduleDraw();
     };
-    minimapCanvas.addEventListener('pointerdown', (e) => {
-      miniDragging = true;
-      minimapCanvas.setPointerCapture(e.pointerId);
-      panFromMinimap(e);
-    });
+    minimapCanvas.addEventListener('pointerdown', (e) => { miniDragging = true; minimapCanvas.setPointerCapture(e.pointerId); panFromMinimap(e); });
     minimapCanvas.addEventListener('pointermove', (e) => { if (miniDragging) panFromMinimap(e); });
-    minimapCanvas.addEventListener('pointerup', (e) => {
-      miniDragging = false;
-      try { minimapCanvas.releasePointerCapture(e.pointerId); } catch {}
-    });
+    minimapCanvas.addEventListener('pointerup', (e) => { miniDragging = false; try { minimapCanvas.releasePointerCapture(e.pointerId); } catch {} });
   }
 
-  // === HIGH-DPI OFFSCREEN BROADSHEET CACHE (Enables 120fps hover/pan/X-Ray across all 5,477 kanji!) ===
   function ensureSheetCache() {
-    // Cap backing bitmap to safe GPU texture ceiling (~4096px)
     const maxDim = Math.max(sheet.w, sheet.h, 1);
     const scale = Math.min(dpr * 1.4, 3840 / maxDim);
     if (sheetCacheValid && Math.abs(scale - sheetCacheScale) < 0.05) return;
@@ -717,20 +697,16 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     const c = sheetCache.getContext('2d', { alpha: false });
     c.save();
     c.scale(scale, scale);
-
     drawSheetFrame(c, 1);
     drawStaticTiles(c, visibleTiles, 0, -99999, 99999, -99999, 99999, false, false);
-
     c.restore();
     sheetCacheValid = true;
   }
 
-  // === MAIN RENDER LOOP (0% CPU when resting!) ===
   function tick(now) {
     rafId = 0;
     let keepGoing = false;
 
-    // Responsive direct camera settling (fast 0.34 factor so buttons/zoomToKanji snap crisply!)
     const dx = cam.tx - cam.x;
     const dy = cam.ty - cam.y;
     const dz = cam.tZoom - cam.zoom;
@@ -752,7 +728,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
         const e = easeOutCubic(localT);
         const distX = t.tx - t.sx;
         const distY = t.ty - t.sy;
-        const bow = Math.sin(localT * Math.PI) * Math.min(22, Math.hypot(distX, distY) * 0.05);
+        const bow = Math.sin(localT * Math.PI) * Math.min(20, Math.hypot(distX, distY) * 0.05);
         t.x = lerp(t.sx, t.tx, e);
         t.y = lerp(t.sy, t.ty, e) - bow;
         t.size = lerp(t.sSize || sheet.cell, t.tSize || sheet.cell, e);
@@ -777,16 +753,13 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
   }
 
   function drawSheetFrame(c, zoomRef) {
-    // Paper fill
     c.fillStyle = paper.sheet;
     c.fillRect(0, 0, sheet.w, sheet.h);
 
-    // Outer registration hairline
     c.strokeStyle = paper.sheetEdge;
     c.lineWidth = Math.max(0.6, 1 / zoomRef);
     c.strokeRect(0.5, 0.5, sheet.w - 1, sheet.h - 1);
 
-    // 4 corner Swiss crop marks
     c.strokeStyle = paper.marginRule;
     c.beginPath();
     c.moveTo(12, 22); c.lineTo(12, 12); c.lineTo(22, 12);
@@ -795,7 +768,6 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     c.moveTo(sheet.w - 22, sheet.h - 12); c.lineTo(sheet.w - 12, sheet.h - 12); c.lineTo(sheet.w - 12, sheet.h - 22);
     c.stroke();
 
-    // Broadsheet Typographic Colophon (collision-proof at every plate width!)
     const innerW = Math.max(160, sheet.w - sheet.padX * 2);
     c.fillStyle = paper.inkMid;
     c.font = `600 12.5px ${MINCHO_STACK}`;
@@ -803,9 +775,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     c.textBaseline = 'middle';
     let titleStr = sheet.titleJa;
     const maxTitleW = innerW * (sheet.subtitle && innerW >= 620 ? 0.56 : 0.96);
-    while (titleStr.length > 6 && c.measureText(titleStr).width > maxTitleW) {
-      titleStr = `${titleStr.slice(0, -2)}…`;
-    }
+    while (titleStr.length > 6 && c.measureText(titleStr).width > maxTitleW) titleStr = `${titleStr.slice(0, -2)}…`;
     c.fillText(titleStr, sheet.padX, 25);
 
     if (sheet.subtitle) {
@@ -830,7 +800,6 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     c.lineTo(sheet.w - sheet.padX, 45);
     c.stroke();
 
-    // Subtle Kyoto Museum Hanko Seal at bottom-right margin
     if (sheet.w >= 460 && sheet.h >= 240) {
       const hx = sheet.w - sheet.padX - 18;
       const hy = sheet.h - 24;
@@ -850,8 +819,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       c.restore();
     }
 
-    // Wall mode left-margin section ticks
-    if (sheetMode === 'wall' && sheet.marginTicks.length) {
+    if ((sheetMode === 'wall' || sheetMode === 'scale') && sheet.marginTicks.length) {
       const tickX = sheet.gridOffsetX || sheet.padX;
       c.font = `600 9.5px ${MINCHO_STACK}`;
       c.textAlign = 'right';
@@ -867,7 +835,6 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       }
     }
 
-    // Grouped mode Swiss headers + live SRS progress micro-bars
     if (sheetMode === 'grouped') {
       for (const g of sheet.groups) {
         const r = g.headRect;
@@ -917,25 +884,23 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     }
   }
 
-  function drawStaticTiles(c, tileList, semanticStage, visL, visR, visT, visB, applyXRay, skipHover) {
+  function drawStaticTiles(c, tileList, semanticStage, visL, visR, visT, visB, applyFocus, skipHover) {
     const colored = colorBy !== 'mono';
-    const hasXRay = applyXRay && Boolean(xrayFocusChar && xrayMode !== 'off' && (xraySoundSet.size || xrayRadSet.size || xrayPartnerSet.size));
+    const hasRel = applyFocus && relationLens !== 'none' && relationMap.size > 0;
     const z = cam.zoom;
 
     c.textAlign = 'center';
     c.textBaseline = 'middle';
 
-    // Pass A: Tile Backgrounds & Hairline Specimen Frames
+    // Pass A: Tile Backgrounds & Crisp Frames
     for (const t of tileList) {
       if (t.a <= 0.02) continue;
       const sz = t.size || sheet.cell;
       const half = sz * 0.5;
       if (t.x + half < visL || t.x - half > visR || t.y + half < visT || t.y - half > visB) continue;
 
-      const isSel = applyXRay && t.char === selectedChar;
-      const isSound = hasXRay && xraySoundSet.has(t.char);
-      const isRad = hasXRay && xrayRadSet.has(t.char);
-      const isPart = hasXRay && xrayPartnerSet.has(t.char);
+      const isSel = applyFocus && t.char === selectedChar;
+      const rel = hasRel ? relationMap.get(t.char) : null;
       const x0 = t.x - half;
       const y0 = t.y - half;
 
@@ -943,16 +908,14 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
         c.fillStyle = paper.ink;
         c.fillRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
       } else if (isSel && colored && t.color) {
-        c.fillStyle = hexToRgba(t.color, paper.dark ? 0.28 : 0.20);
+        c.fillStyle = hexToRgba(t.color, paper.dark ? 0.30 : 0.22);
         c.fillRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
-      } else if (isSound) {
-        c.fillStyle = hexToRgba(paper.accentShu, paper.dark ? 0.24 : 0.14);
+      } else if (rel) {
+        c.fillStyle = hexToRgba(rel.color, paper.dark ? 0.26 : 0.16);
         c.fillRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
-      } else if (isPart) {
-        c.fillStyle = hexToRgba(paper.accentGold, paper.dark ? 0.22 : 0.15);
-        c.fillRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
-      } else if (isRad) {
-        c.fillStyle = hexToRgba(paper.accentAi, paper.dark ? 0.18 : 0.09);
+      } else if (t.isFrontierSrs && !t.dim) {
+        // Subtle glowing Frontier wash in Mastery & Frontier mode!
+        c.fillStyle = hexToRgba(paper.accentTeal, paper.dark ? 0.20 : 0.13);
         c.fillRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
       } else if (colored && t.color && !t.dim && !t.unseenSrs) {
         c.fillStyle = hexToRgba(t.color, paper.dark ? 0.16 : 0.11);
@@ -960,17 +923,17 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       }
 
       if (isSel) {
-        c.strokeStyle = colored && t.color ? t.color : paper.ink;
-        c.lineWidth = Math.max(1.1, 1.8 / z);
+        c.strokeStyle = colored && t.color ? t.color : paper.accentShu;
+        c.lineWidth = Math.max(1.2, 2.0 / z);
         c.strokeRect(x0 + 0.8, y0 + 0.8, sz - 1.6, sz - 1.6);
-      } else if (isSound) {
-        c.strokeStyle = hexToRgba(paper.accentShu, 0.72);
-        c.lineWidth = Math.max(0.8, 1.1 / z);
+      } else if (rel) {
+        c.strokeStyle = hexToRgba(rel.color, 0.82);
+        c.lineWidth = Math.max(0.9, 1.35 / z);
         c.strokeRect(x0 + 0.6, y0 + 0.6, sz - 1.2, sz - 1.2);
-      } else if (isPart) {
-        c.strokeStyle = hexToRgba(paper.accentGold, 0.72);
-        c.lineWidth = Math.max(0.8, 1.0 / z);
-        c.strokeRect(x0 + 0.6, y0 + 0.6, sz - 1.2, sz - 1.2);
+      } else if (t.isFrontierSrs && !t.dim) {
+        c.strokeStyle = hexToRgba(paper.accentTeal, 0.55);
+        c.lineWidth = Math.max(0.6, 0.85 / z);
+        c.strokeRect(x0 + 0.5, y0 + 0.5, sz - 1, sz - 1);
       } else if (semanticStage >= 1 && !t.dim) {
         c.strokeStyle = paper.gridLine;
         c.lineWidth = Math.max(0.35, 0.6 / z);
@@ -978,7 +941,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       }
     }
 
-    // Pass B: Crisp Vector Kanji Glyphs (minimizing ctx.font switches for blistering speed!)
+    // Pass B: Crisp Vector Kanji Glyphs
     let lastFont = '';
     for (const t of tileList) {
       if (t.a <= 0.02) continue;
@@ -987,28 +950,27 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       const half = sz * 0.5;
       if (t.x + half < visL || t.x - half > visR || t.y + half < visT || t.y - half > visB) continue;
 
-      const isSel = applyXRay && t.char === selectedChar;
-      const isXHit = hasXRay && (xraySoundSet.has(t.char) || xrayRadSet.has(t.char) || xrayPartnerSet.has(t.char));
+      const isSel = applyFocus && t.char === selectedChar;
+      const rel = hasRel ? relationMap.get(t.char) : null;
 
       let alpha = t.a;
       if (t.dim) alpha *= 0.14;
-      else if (t.unseenSrs && !isSel && !isXHit) alpha *= 0.28;
-      else if (hasXRay && !isSel && !isXHit) alpha *= 0.42;
+      else if (hasRel && !isSel && !rel) alpha *= 0.22; // Clear foreground spotlight ONLY when a Connection Lens is turned ON!
+      else if (t.unseenSrs && !isSel && !rel) alpha *= 0.26;
 
       c.globalAlpha = alpha;
 
       if (isSel && !colored) c.fillStyle = paper.sheet;
-      else if (hasXRay && xraySoundSet.has(t.char) && !colored) c.fillStyle = paper.accentShu;
+      else if (rel && !colored) c.fillStyle = rel.color;
       else if (colored && t.color) c.fillStyle = t.color;
       else c.fillStyle = paper.ink;
 
-      // Per-tile semantic zoom stage (handles multi-scale tiles gracefully too!)
       const tileStage = sheetMode === 'scale'
         ? (sz * z >= 82 ? 2 : sz * z >= 46 ? 1 : 0)
         : semanticStage;
 
-      const fontRatio = tileStage === 2 ? 0.45 : tileStage === 1 ? 0.56 : (sheetMode === 'scale' ? 0.78 : 0.685);
-      const weight = isSel || (sheetMode === 'scale' && t.item.kr <= 6) ? 600 : 500;
+      const fontRatio = tileStage === 2 ? 0.45 : tileStage === 1 ? 0.56 : (sheetMode === 'scale' ? 0.76 : 0.685);
+      const weight = isSel || rel || (sheetMode === 'scale' && t.item.kr <= 6) ? 600 : 500;
       const fPx = Math.round(sz * fontRatio * 10) / 10;
       const fontSpec = `${weight} ${fPx}px ${MINCHO_STACK}`;
       if (fontSpec !== lastFont) { c.font = fontSpec; lastFont = fontSpec; }
@@ -1031,8 +993,8 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       }
     }
 
-    // Pass C: Semantic Zoom Micro-Typography (Stage 1: Meaning · Stage 2: Full Specimen Card ON the sheet!)
-    if ((semanticStage >= 1 || (sheetMode === 'scale' && z >= 1.5)) && !morphing) {
+    // Pass C: Semantic Zoom Micro-Typography
+    if ((semanticStage >= 1 || (sheetMode === 'scale' && z >= 1.4)) && !morphing) {
       for (const t of tileList) {
         if (t.a <= 0.2 || t.dim || (skipHover && t.char === hoverChar)) continue;
         const sz = t.size || sheet.cell;
@@ -1044,9 +1006,9 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
           : semanticStage;
         if (tileStage < 1) continue;
 
-        const isSel = applyXRay && t.char === selectedChar;
-        const isXHit = hasXRay && (xraySoundSet.has(t.char) || xrayRadSet.has(t.char) || xrayPartnerSet.has(t.char));
-        c.globalAlpha = hasXRay && !isSel && !isXHit ? 0.35 : (t.unseenSrs ? 0.32 : 0.88);
+        const isSel = applyFocus && t.char === selectedChar;
+        const rel = hasRel ? relationMap.get(t.char) : null;
+        c.globalAlpha = hasRel && !isSel && !rel ? 0.22 : (t.unseenSrs ? 0.28 : 0.88);
 
         if (tileStage === 1) {
           c.textAlign = 'center';
@@ -1081,15 +1043,89 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     c.globalAlpha = 1;
   }
 
+  // Draw crystal-clear inline Word/Reading Callout Pills right beside highlighted tiles (ZERO cobweb ambiguity!)
+  function drawRelationCallouts(c, z) {
+    if (relationLens === 'none' || !relationMap.size || morphing) return;
+    // Draw inline pills for Words (e.g. "文化 · culture"), Sound Family (e.g. "せい · Clear Up"), and Parts (<= 14 items)
+    if (relationLens === 'radical') return; // Radical families can have 80+ kanji — clean Indigo highlighting speaks for itself!
+    if (relationLens === 'parts' && relationMap.size > 16) return;
+
+    c.save();
+    const fontPx = clamp(11 / z, 4.5, 13.5);
+    const subPx = clamp(9.5 / z, 3.8, 11.5);
+    const padX = 5 / z;
+    const padY = 2.5 / z;
+    const pillH = fontPx + padY * 2;
+    const r = 3.5 / z;
+
+    const placed = [];
+    const overlaps = (x, y, w, h) => placed.some((b) => !(x + w + 2 / z < b.x || x > b.x + b.w + 2 / z || y + h + 1 / z < b.y || y > b.y + b.h + 1 / z));
+
+    for (const [ch, rel] of relationMap.entries()) {
+      if (!rel.label) continue;
+      const t = tileByChar.get(ch);
+      if (!t || t.a < 0.5) continue;
+      const sz = t.size || sheet.cell;
+
+      c.font = `700 ${fontPx}px ${MINCHO_STACK}`;
+      const lw = c.measureText(rel.label).width;
+      let sw = 0;
+      if (rel.sub && (relationLens === 'words' || relationLens === 'sound')) {
+        c.font = `500 ${subPx}px ${SANS_STACK}`;
+        sw = c.measureText(` ${rel.sub}`).width;
+      }
+      const totalW = lw + sw + padX * 2;
+      const px = clamp(t.x - totalW * 0.5, 6, sheet.w - totalW - 6);
+      let py = t.y + sz * 0.5 + 2.5 / z;
+      if (overlaps(px, py, totalW, pillH)) {
+        const aboveY = t.y - sz * 0.5 - pillH - 2.5 / z;
+        if (aboveY > 46 && !overlaps(px, aboveY, totalW, pillH)) py = aboveY;
+      }
+      placed.push({ x: px, y: py, w: totalW, h: pillH });
+
+      c.fillStyle = paper.dark ? 'rgba(13, 21, 38, 0.94)' : 'rgba(252, 248, 240, 0.96)';
+      c.strokeStyle = hexToRgba(rel.color, 0.85);
+      c.lineWidth = Math.max(0.7, 1.1 / z);
+      roundRectPath(c, px, py, totalW, pillH, r);
+      c.fill();
+      c.stroke();
+
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.font = `700 ${fontPx}px ${MINCHO_STACK}`;
+      c.fillStyle = rel.color;
+      c.fillText(rel.label, px + padX, py + pillH * 0.52);
+
+      if (sw > 0) {
+        c.font = `500 ${subPx}px ${SANS_STACK}`;
+        c.fillStyle = paper.inkMid;
+        c.fillText(` ${rel.sub}`, px + padX + lw, py + pillH * 0.52);
+      }
+    }
+    c.restore();
+  }
+
+  function roundRectPath(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.lineTo(x + w - r, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r);
+    c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    c.lineTo(x + r, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - r);
+    c.lineTo(x, y + r);
+    c.quadraticCurveTo(x, y, x + r, y);
+    c.closePath();
+  }
+
   function draw() {
     ctx.save();
     ctx.scale(dpr, dpr);
 
-    // 1) Gallery Desk Background
     ctx.fillStyle = paper.desk;
     ctx.fillRect(0, 0, vw, vh);
 
-    // World Transform
     ctx.translate(vw * 0.5, vh * 0.5);
     ctx.scale(cam.zoom, cam.zoom);
     ctx.translate(-cam.x, -cam.y);
@@ -1101,10 +1137,9 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     const visB = cam.y + (vh * 0.5) / z + 60;
 
     const semanticStage = sheetMode === 'scale' ? 0 : (z >= 3.1 ? 2 : z >= 1.75 ? 1 : 0);
-    const hasXRay = Boolean(xrayFocusChar && xrayMode !== 'off' && (xraySoundSet.size || xrayRadSet.size || xrayPartnerSet.size));
-    const canUseCache = !morphing && semanticStage === 0 && z < 1.65 && !hasXRay && !selectedChar;
+    const hasRel = relationLens !== 'none' && relationMap.size > 0;
+    const canUseCache = !morphing && semanticStage === 0 && z < 1.65 && !hasRel && !selectedChar;
 
-    // 2) Broadsheet Paper Shadow
     ctx.save();
     ctx.shadowColor = paper.dark ? 'rgba(0,0,0,0.55)' : 'rgba(18,22,30,0.16)';
     ctx.shadowBlur = 34 / Math.sqrt(Math.max(0.4, z));
@@ -1114,7 +1149,6 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     ctx.restore();
 
     if (canUseCache) {
-      // ULTRA-FAST 0.3ms high-DPI offscreen blit for all 2,136–5,477 resting kanji!
       ensureSheetCache();
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
@@ -1122,37 +1156,25 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     } else {
       drawSheetFrame(ctx, z);
 
-      // Draw relational X-Ray silk arcs BEHIND tiles so glyphs stay 100% crisp!
-      const anchorTile = (hoverChar && tileByChar.get(hoverChar)) || (selectedChar && tileByChar.get(selectedChar));
-      if (anchorTile && hasXRay && !morphing) {
+      // Whisper-thin arcs ONLY when user explicitly selects the small verified Sound Family lens (<= 14 true cousins)!
+      const anchorTile = selectedChar ? tileByChar.get(selectedChar) : null;
+      if (anchorTile && relationLens === 'sound' && relationMap.size > 0 && relationMap.size <= 14 && !morphing) {
         ctx.save();
-        if (xraySoundSet.size > 0) {
-          ctx.strokeStyle = hexToRgba(paper.accentShu, paper.dark ? 0.46 : 0.34);
-          ctx.lineWidth = Math.max(0.7, 1.15 / z);
-          for (const ch of xraySoundSet) {
-            const target = tileByChar.get(ch);
-            if (!target || target.a < 0.5) continue;
-            drawSilkArc(ctx, anchorTile.x, anchorTile.y, target.x, target.y, 0.14);
-          }
-        }
-        if (xrayPartnerSet.size > 0) {
-          ctx.strokeStyle = hexToRgba(paper.accentGold, paper.dark ? 0.52 : 0.42);
-          ctx.lineWidth = Math.max(0.65, 1.0 / z);
-          ctx.setLineDash([3 / z, 3 / z]);
-          for (const ch of xrayPartnerSet) {
-            const target = tileByChar.get(ch);
-            if (!target || target.a < 0.5) continue;
-            drawSilkArc(ctx, anchorTile.x, anchorTile.y, target.x, target.y, -0.10);
-          }
-          ctx.setLineDash([]);
+        ctx.strokeStyle = hexToRgba(paper.accentShu, paper.dark ? 0.36 : 0.26);
+        ctx.lineWidth = Math.max(0.7, 1.05 / z);
+        for (const ch of relationMap.keys()) {
+          const target = tileByChar.get(ch);
+          if (!target || target.a < 0.5) continue;
+          drawSilkArc(ctx, anchorTile.x, anchorTile.y, target.x, target.y, 0.12);
         }
         ctx.restore();
       }
 
       drawStaticTiles(ctx, allRenderTiles, semanticStage, visL, visR, visT, visB, true, true);
+      drawRelationCallouts(ctx, z);
     }
 
-    // 3) Tactile Watchmaker's Optical Loupe on Hovered Kanji!
+    // Crisp Hover Watchmaker's Loupe
     const hoverTile = hoverChar ? tileByChar.get(hoverChar) : null;
     if (hoverTile && hoverTile.a > 0.2) {
       const t = hoverTile;
@@ -1209,12 +1231,10 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     const dx = x2 - x1;
     const dy = y2 - y1;
     const dist = Math.hypot(dx, dy) || 1;
-    const offset = Math.min(85, dist * Math.abs(curveDir)) * Math.sign(curveDir);
-    const cx = mx - (dy / dist) * offset;
-    const cy = my + (dx / dist) * offset;
+    const offset = Math.min(80, dist * Math.abs(curveDir)) * Math.sign(curveDir);
     c.beginPath();
     c.moveTo(x1, y1);
-    c.quadraticCurveTo(cx, cy, x2, y2);
+    c.quadraticCurveTo(mx - (dy / dist) * offset, my + (dx / dist) * offset, x2, y2);
     c.stroke();
   }
 
@@ -1279,9 +1299,8 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
 
   function stepSelection(dir) {
     if (!orderedChars.length) return null;
-    if (!selectedChar) {
-      selectedChar = orderedChars[0];
-    } else {
+    if (!selectedChar) selectedChar = orderedChars[0];
+    else {
       const idx = orderedChars.indexOf(selectedChar);
       if (idx < 0) selectedChar = orderedChars[0];
       else {
@@ -1289,13 +1308,10 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
         selectedChar = orderedChars[clamp(idx + delta, 0, orderedChars.length - 1)];
       }
     }
-    xrayFocusChar = null;
-    recomputeXRay();
+    relationFocusChar = null;
+    recomputeRelations();
     const t = tileByChar.get(selectedChar);
-    if (t && cam.zoom > 1.2) {
-      cam.tx = lerp(cam.tx, t.tx, 0.5);
-      cam.ty = lerp(cam.ty, t.ty, 0.5);
-    }
+    if (t && cam.zoom > 1.2) { cam.tx = lerp(cam.tx, t.tx, 0.5); cam.ty = lerp(cam.ty, t.ty, 0.5); }
     scheduleDraw();
     return selectedChar;
   }
@@ -1310,25 +1326,28 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     stepSelection,
     setSelected(ch) {
       selectedChar = ch;
-      xrayFocusChar = null;
-      recomputeXRay();
+      relationFocusChar = null;
+      recomputeRelations();
       scheduleDraw();
     },
     setPaper(paperStock) {
       paper = paperStock;
+      relationFocusChar = null;
+      recomputeRelations();
       invalidateCache();
       scheduleDraw();
     },
-    setXRayMode(mode) {
-      xrayMode = mode;
-      xrayFocusChar = null;
-      recomputeXRay();
+    setRelationLens(lens) {
+      relationLens = lens || 'none';
+      relationFocusChar = null;
+      recomputeRelations();
       scheduleDraw();
     },
+    getRelationLens: () => relationLens,
+    getRelationCount: () => relationMap.size,
     getZoom: () => cam.tZoom,
     getVisibleCount: () => visibleTiles.length,
     getVisibleChars: () => orderedChars,
-    getXRayCounts: () => ({ sound: xraySoundSet.size, radical: xrayRadSet.size, partner: xrayPartnerSet.size }),
     forceRedraw() { invalidateCache(); scheduleDraw(); },
   };
 }
