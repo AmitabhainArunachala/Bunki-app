@@ -28,6 +28,7 @@
   transition: opacity 220ms ease;
 }
 #bunki-poster-root.is-hidden { display: none !important; }
+#bunki-poster-root .is-hidden { display: none !important; }
 #bunki-poster-root * { box-sizing: border-box; }
 
 /* Paper Stock Themes (Washi · Archival Ivory · Indigo Print · Sumi Night) */

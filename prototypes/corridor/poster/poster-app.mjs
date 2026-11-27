@@ -56,22 +56,28 @@ export async function mountKanjiPoster(host) {
   const audio = new LwAudio();
   audio.init();
 
+  const PAPER_STORAGE_KEY = 'bunki.poster.paper';
+  const savedPaper = (() => { try { return localStorage.getItem(PAPER_STORAGE_KEY) || null; } catch { return null; } })();
+
   const state = {
     open: false,
     orderBy: 'grade',
     colorBy: 'mono',
-    sheetMode: 'wall',          // 'wall' | 'grouped'
+    sheetMode: 'wall',          // 'wall' | 'grouped' | 'scale'
     filterMode: 'isolate',      // 'isolate' | 'highlight'
-    includeBeyondJoyo: false,   // false = 2,133 Jōyō | true = all 2,576 incl. Pre-1 & 1
-    paperOverride: null,        // null (follow Bunki theme) | 'washi' | 'ivory' | 'indigo' | 'sumi'
+    includeBeyondJoyo: false,   // false = 2,136 Jōyō | true = full 5,477 Kanji Kentei!
+    paperOverride: savedPaper,  // null (follow Bunki theme) | 'washi' | 'ivory' | 'indigo' | 'sumi'
     xrayMode: 'smart',          // 'smart' | 'sound' | 'radical' | 'off'
     filters: [],                // Array<{ type, value, label }>
-    filter: { type: 'all', value: null, label: '' }, // backward-compat mirror of filters[0]
+    filter: { type: 'all', value: null, label: '' },
     selectedChar: null,
-    filterTab: 'grades',        // active tab inside unified Filter popover
+    filterTab: 'grades',
     strokeNumbers: false,
-    drill: null,                // { queue: Item[], idx: number, correct: number, done: boolean }
+    drill: null,
   };
+
+  // Eagerly pre-load full 5,477 Kanji Kentei corpus + SKIP + Idioms on idle so frame 0 is already whole!
+  setTimeout(() => { void data.enrichCorpora(() => { if (state.open) renderPoster({ animate: false, autoFit: false }); }); }, 450);
 
   const root = document.createElement('section');
   root.id = 'bunki-poster-root';
@@ -130,11 +136,12 @@ export async function mountKanjiPoster(host) {
           <button type="button" class="kp-btn" data-act="toggle-srs" data-el="btn-srs">My SRS (0)</button>
 
           <div class="kp-seg" role="group" aria-label="Poster layout">
-            <button type="button" class="kp-seg-btn is-active" data-sheet="wall" title="Pure unbroken broadsheet wall">Wall</button>
-            <button type="button" class="kp-seg-btn" data-sheet="grouped" title="Grouped broadsheet with headers">Grouped</button>
+            <button type="button" class="kp-seg-btn is-active" data-sheet="wall" title="Pure unbroken uniform broadsheet wall">Wall</button>
+            <button type="button" class="kp-seg-btn" data-sheet="grouped" title="Grouped exhibition catalog with headers">Grouped</button>
+            <button type="button" class="kp-seg-btn" data-sheet="scale" title="Kyoto Museum proportion — elementary larger, rare finer">Scale</button>
           </div>
 
-          <button type="button" class="kp-btn" data-act="toggle-ext" data-el="btn-ext" title="Toggle Jōyō (2,133) vs All including Kanken Pre-1 & 1">Jōyō</button>
+          <button type="button" class="kp-btn" data-act="toggle-ext" data-el="btn-ext" title="Toggle Jōyō (2,136) vs All Kanji Kentei (5,477)">Jōyō 2,136</button>
         </div>
       </div>
 
@@ -298,6 +305,7 @@ export async function mountKanjiPoster(host) {
     d.style.background = ps.swatch;
     d.addEventListener('click', () => {
       state.paperOverride = ps.id;
+      try { localStorage.setItem(PAPER_STORAGE_KEY, ps.id); } catch {}
       const p = syncPaperDom();
       canvasEngine.setPaper(p);
       renderPoster({ animate: false });
@@ -350,10 +358,11 @@ export async function mountKanjiPoster(host) {
   });
 
   function activePool() {
+    const kankenBase = data.hasFullKanken ? data.items.filter((x) => x.inWall) : data.items;
     const needsExt = state.includeBeyondJoyo || state.filters.some(
       (f) => (f.type === 'kanken' && (f.value === '1級' || f.value === '準1級')) || (f.type === 'grade' && f.value === 'ext'),
     );
-    return needsExt ? data.items : data.items.filter((x) => x.isJoyo);
+    return needsExt ? kankenBase : kankenBase.filter((x) => x.isJoyo);
   }
 
   function closeAllPops() {
@@ -437,15 +446,16 @@ export async function mountKanjiPoster(host) {
     const body = pop.querySelector('.kp-pop-body');
     const isActiveFilter = (type, value) => state.filters.some((f) => f.type === type && String(f.value) === String(value));
 
+    const kankenBase = data.hasFullKanken ? data.items.filter((x) => x.inWall) : data.items;
     if (state.filterTab === 'grades') {
       const grid = document.createElement('div');
       grid.className = 'kp-pop-grid';
       for (const gm of SCHOOL_GRADES) {
-        const cnt = data.items.filter((x) => x.gradeId === gm.id).length;
+        const cnt = kankenBase.filter((x) => x.gradeId === gm.id).length;
         const b = document.createElement('button');
         b.type = 'button';
         b.className = `kp-pop-item${isActiveFilter('grade', gm.id) ? ' is-active' : ''}`;
-        b.innerHTML = `<span>${gm.label} · ${gm.ja}</span><span class="kp-pop-cnt">${cnt}</span>`;
+        b.innerHTML = `<span>${gm.label} · ${gm.ja}</span><span class="kp-pop-cnt">${cnt.toLocaleString()}</span>`;
         b.addEventListener('click', () => {
           if (gm.id === 'ext') state.includeBeyondJoyo = true;
           toggleFilter({ type: 'grade', value: gm.id, label: `${gm.label} (${gm.ja})` });
@@ -458,11 +468,11 @@ export async function mountKanjiPoster(host) {
       const grid = document.createElement('div');
       grid.className = 'kp-pop-grid';
       for (const km of KANKEN_LEVELS) {
-        const cnt = data.items.filter((x) => x.kk === km.id).length;
+        const cnt = kankenBase.filter((x) => x.kk === km.id).length;
         const b = document.createElement('button');
         b.type = 'button';
         b.className = `kp-pop-item${isActiveFilter('kanken', km.id) ? ' is-active' : ''}`;
-        b.innerHTML = `<span>${km.label} (${km.id})</span><span class="kp-pop-cnt">${cnt}</span>`;
+        b.innerHTML = `<span>${km.label} (${km.id})</span><span class="kp-pop-cnt">${cnt.toLocaleString()}</span>`;
         b.addEventListener('click', () => {
           if (km.id === '1級' || km.id === '準1級') state.includeBeyondJoyo = true;
           toggleFilter({ type: 'kanken', value: km.id, label: `${km.label} (${km.id})` });
@@ -765,7 +775,9 @@ export async function mountKanjiPoster(host) {
     srsBtn.classList.toggle('is-srs-on', state.colorBy === 'srs' || state.filters.some((f) => f.type === 'srs'));
 
     const extBtn = el('btn-ext');
-    extBtn.textContent = state.includeBeyondJoyo ? `All ${data.totalCount.toLocaleString()}` : `Jōyō ${data.joyoCount.toLocaleString()}`;
+    extBtn.textContent = state.includeBeyondJoyo
+      ? `All ${(data.kankenTotalCount || data.totalCount).toLocaleString()}`
+      : `Jōyō ${data.joyoCount.toLocaleString()}`;
     extBtn.classList.toggle('is-active', state.includeBeyondJoyo);
 
     const filterBtn = el('btn-filter');
@@ -788,8 +800,9 @@ export async function mountKanjiPoster(host) {
     const groups = data.groupItems(renderList, state.orderBy);
     const titleJa = hasFilter
       ? `漢字一覧表 · ${state.filters.map((f) => f.label).join(' × ')}`
-      : (state.includeBeyondJoyo ? '全漢字一覧表（常用＋漢検準1・1級）' : '常用漢字一覧表');
-    const subtitle = `${renderList.length.toLocaleString()} KANJI · ORDER: ${ordMeta.label.toUpperCase()} · ${colMeta.label.toUpperCase()}`;
+      : (state.includeBeyondJoyo ? '全漢字一覧表（漢検10級〜1級 · 全5,477字）' : '常用漢字一覧表');
+    const modeTag = state.sheetMode === 'scale' ? 'KYOTO SCALE' : ordMeta.label.toUpperCase();
+    const subtitle = `${renderList.length.toLocaleString()} KANJI · ${modeTag} · ${colMeta.label.toUpperCase()}`;
 
     canvasEngine.setLayout({
       data,
@@ -823,8 +836,13 @@ export async function mountKanjiPoster(host) {
       requestAnimationFrame(() => canvasEngine.resize());
     }
 
-    // Load interactive KanjiVG stroke order SVG!
-    void strokeBox.setKanji(it.char, false);
+    // Load interactive KanjiVG stroke order SVG (gracefully hides stroke controls for rare Kanken 1 kanji outside KanjiVG 2,136!)
+    const strokeCtrls = root.querySelector('.kp-stroke-ctrls');
+    void strokeBox.setKanji(it.char, false).then(() => {
+      if (state.selectedChar === it.char && strokeCtrls) {
+        strokeCtrls.style.visibility = strokeBox.hasStrokes(it.char) ? 'visible' : 'hidden';
+      }
+    });
 
     el('d-mean').textContent = it.meaning;
     const rds = [];
@@ -914,6 +932,16 @@ export async function mountKanjiPoster(host) {
       ? `Step inside · Living Scene (${it.flagshipWord}) →`
       : `Step inside · 3D Craft World →`;
     el('btn-spark').textContent = it.srsTier === 'unseen' ? '✦ Add & Quiz SRS' : '✦ Quick SRS Quiz';
+    const skyBtn = root.querySelector('[data-act="open-in-sky"]');
+    const pageBtn = root.querySelector('[data-act="open-page"]');
+    if (skyBtn) {
+      skyBtn.disabled = !it.inBunki;
+      skyBtn.style.opacity = it.inBunki ? '' : '0.45';
+      skyBtn.title = it.inBunki ? 'Fly to this kanji in Bunki Living Sky' : 'Extended Kanji Kentei archive entry (outside Sky 2,136)';
+    }
+    if (pageBtn) {
+      pageBtn.classList.toggle('is-hidden', !it.inBunki);
+    }
 
     // Four-Character Idioms (from share_alike/idioms.json!)
     const idSec = el('sec-idioms');
@@ -1183,6 +1211,10 @@ export async function mountKanjiPoster(host) {
     const sheetBtn = e.target.closest('[data-sheet]');
     if (sheetBtn) {
       state.sheetMode = sheetBtn.dataset.sheet;
+      // Entering Kyoto Scale mode with no filter automatically opens all 5,477 Kanji Kentei so the 3×/2×/1× proportion shines!
+      if (state.sheetMode === 'scale' && state.filters.length === 0 && data.hasFullKanken) {
+        state.includeBeyondJoyo = true;
+      }
       root.querySelectorAll('[data-sheet]').forEach((b) => b.classList.toggle('is-active', b === sheetBtn));
       renderPoster({ animate: true, autoFit: true });
       return;
@@ -1352,10 +1384,10 @@ export async function mountKanjiPoster(host) {
     canvasEngine.resize();
     renderPoster({ animate: false, autoFit: true });
 
-    // Kick off non-blocking enrichment (real SKIP shapes, newspaper frequency ranks, Yojijukugo idioms!)
+    // Kick off non-blocking enrichment (full 5,477 Kanji Kentei wall.json + SKIP shapes + newspaper freq + idioms!)
     void data.enrichCorpora(() => {
       if (state.open) {
-        renderPoster({ animate: false, autoFit: false });
+        renderPoster({ animate: false, autoFit: true });
         if (state.selectedChar) showDetail(state.selectedChar);
       }
     });
@@ -1388,11 +1420,17 @@ export async function mountKanjiPoster(host) {
     setOrderBy(o) { state.orderBy = o; renderPoster({ animate: true, autoFit: false }); },
     setSheetMode(m) {
       state.sheetMode = m;
+      if (m === 'scale' && state.filters.length === 0 && data.hasFullKanken) state.includeBeyondJoyo = true;
       root.querySelectorAll('[data-sheet]').forEach((b) => b.classList.toggle('is-active', b.dataset.sheet === m));
+      renderPoster({ animate: true, autoFit: true });
+    },
+    setScopeAll(on) {
+      state.includeBeyondJoyo = Boolean(on);
       renderPoster({ animate: true, autoFit: true });
     },
     setPaperTone(id) {
       state.paperOverride = id;
+      try { localStorage.setItem(PAPER_STORAGE_KEY, id); } catch {}
       const p = syncPaperDom();
       canvasEngine.setPaper(p);
       renderPoster({ animate: false });
