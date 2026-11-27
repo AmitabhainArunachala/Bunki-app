@@ -5,6 +5,10 @@
  * of clouds, the moon, the eleven looks), its own web of words (../star6/sky-web.js), its own stars, river of kana
  * and radical masks, and the wall of every kanji beside it (./wall.js). `diff ../star6/sky-world.js sky-world.js`
  * shows every change; each is marked "(star7)" where it stands.
+ * SINCE 27 NOVEMBER 2026 THIS FILE IS ITS OWN SOURCE AND IS EDITED DIRECTLY. Until then it was generated from Star Sky
+ * 6's world by 22 patch files of string replacements (kept as history outside the repo); one stray line comment in
+ * one patch kept four orders dead for 18 hours. Many statements here share one line: a note added inside a line is a
+ * block comment, never a line comment, or it swallows the rest of that line.
  *
  * WHAT CHANGED, AND WHY (John, 26 November 2026: "spread my fingers and squeeze into that one kanji ... very 3D";
  * the note of that night: keep everything Star Sky 6 looks like, give it the exact hand, real stages of nearness):
@@ -2733,7 +2737,7 @@
         new MutationObserver((list) => { for (const m of list) { const el = m.target, par = el.closest && el.closest('[id]'), key = (par ? '#' + par.id : '') + '>' + (el.tagName || '').toLowerCase() + (el.classList && el.classList[0] ? '.' + el.classList[0] : '') + '@' + (m.type === 'attributes' ? m.attributeName : 'children'); tally.set(key, (tally.get(key) || 0) + 1); } const t = performance.now(); if (t - tM > 2000 && (nM += 1) < 1500) { ev.push([now(), 'M', [...tally.entries()].sort((p, q) => q[1] - p[1]).slice(0, 8)]); tally.clear(); tM = t; } }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] });   /* (M: every two seconds, which elements of the page had their class, hidden flag, style or children changed, and how often: names of elements only) */
       } catch (err) { /* the log is never in the way */ }
       for (const t of ['gesturestart', 'gesturechange', 'gestureend']) wrap.addEventListener(t, (e) => { lastIn = performance.now(); ev.push([now(), 'g', t.slice(7), r3(e.scale || 0)]); }, { capture: true, passive: true });
-      for (const t of ['pointerdown', 'pointerup', 'pointercancel']) wrap.addEventListener(t, (e) => { lastIn = performance.now(); const q = loc(e); let on = ''; try { const hh = pick(q[0], q[1]); on = hh ? hh.t + ':' + (hh.i != null ? hh.i : hh.id != null ? hh.id : '') : ''; } catch (err) { on = '?'; } ev.push([now(), t === 'pointerdown' ? 'd' : 'u', q[0], q[1], e.pointerType, e.button, on]); }   /* (on: what the sky's own rule finds under the press: s a kanji, sw or w a word, sc a family's name, nothing) */, { capture: true, passive: true });
+      for (const t of ['pointerdown', 'pointerup', 'pointercancel']) wrap.addEventListener(t, (e) => { lastIn = performance.now(); const q = loc(e); let on = ''; try { const hh = pick(q[0], q[1], e.pointerType === 'touch' ? 14 : 8);   /* (with the same forgiveness a click has: without it the rule compares against nothing and every press reads as 'nothing') */ on = hh ? hh.t + ':' + (hh.i != null ? hh.i : hh.id != null ? hh.id : '') : ''; } catch (err) { on = '?'; } ev.push([now(), t === 'pointerdown' ? 'd' : 'u', q[0], q[1], e.pointerType, e.button, on]); }   /* (on: what the sky's own rule finds under the press: s a kanji, sw or w a word, sc a family's name, nothing) */, { capture: true, passive: true });
       wrap.addEventListener('pointermove', (e) => { if (e.buttons) { lastIn = performance.now(); const q = loc(e); ev.push([now(), 'm', q[0], q[1]]); } }, { capture: true, passive: true });
       window.addEventListener('keydown', (e) => { if (['Alt', 'Control', 'Meta', 'Shift', 'Escape', 'Enter'].indexOf(e.key) >= 0 && !e.repeat) ev.push([now(), 'k', e.key]); }, true);
       const hl = [0, 0];
