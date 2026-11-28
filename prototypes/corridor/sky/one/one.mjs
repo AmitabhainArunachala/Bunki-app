@@ -43,7 +43,7 @@ for (const f of FAM) { for (const stroke of f.c.figure || []) for (const pt of s
 for (let it = 0; it < 700; it += 1) { for (let i = 0; i < FAM.length; i += 1) { const a = FAM[i]; for (let j = i + 1; j < FAM.length; j += 1) { const b = FAM[j]; let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); const need = a.r + b.r + 0.5; if (d >= need) continue;
       if (d < 1e-6) { dx = hash(i * 7 + j) - 0.5; dy = hash(i * 13 + j) - 0.5; d = Math.hypot(dx, dy); } const push = (need - d) * 0.5, wa = b.r / (a.r + b.r), wb = 1 - wa; a.x -= dx / d * push * wa * 2; a.y -= dy / d * push * wa * 2; b.x += dx / d * push * wb * 2; b.y += dy / d * push * wb * 2; } }
   const pull = it < 560 ? 0.012 : 0; for (const f of FAM) { f.x += (f.tx - f.x) * pull; f.y += (f.ty - f.y) * pull; const rho = Math.hypot(f.x, f.y), lim = RD - f.r * 0.85; if (rho > lim && rho > 0) { f.x *= lim / rho; f.y *= lim / rho; } } }
-for (let k = 0; k < NK; k += 1) { const f = FOF[k], s = ST.stars[k]; PX[k] = f.x + OX[k]; PY[k] = f.y + OY[k]; PZ[k] = PIN[k] ? f.z : f.z - 0.25 - 0.95 * clamp((s[4] - 0.42) / 0.475, 0, 1); }   /* (a quarter of a unit to 1.2 units behind its figure, the rarer the deeper: at 0.6 to 3 units the figure's own kanji stood huge in the way of a flight to one of them; seen 28 Nov) */
+for (let k = 0; k < NK; k += 1) { const f = FOF[k], s = ST.stars[k]; PX[k] = f.x + OX[k]; PY[k] = f.y + OY[k]; PZ[k] = PIN[k] ? f.z : f.z - 0.15 - 0.6 * clamp((s[4] - 0.42) / 0.475, 0, 1); }   /* (0.15 to 0.75 units behind its figure, the rarer the deeper. At 0.6 to 3 units the figure's own kanji stood huge in the way of a flight to one of them, seen 28 Nov; at 0.25 to 1.2 two critics still named the figure's kanji beside it as a second place to look) */
 /* two kanji of one figure that the file sets on top of each other step apart along the line between them */
 let figureNudges = 0; for (const f of FAM) for (let a = 0; a < f.k.length; a += 1) for (let b = a + 1; b < f.k.length; b += 1) { const i = f.k[a], j = f.k[b]; if (!PIN[i] || !PIN[j]) continue; let dx = PX[j] - PX[i], dy = PY[j] - PY[i], d = Math.hypot(dx, dy); if (d >= 0.86) continue;
   if (d < 1e-6) { dx = 1; dy = 0; d = 1; } const push = (0.9 - d) / 2; PX[i] -= dx / d * push; PY[i] -= dy / d * push; PX[j] += dx / d * push; PY[j] += dy / d * push; figureNudges += 1; }
@@ -96,7 +96,7 @@ const LO = makeSheet([...chars.keys()], 64, 44, 8); lap('small sheet');
 const HI = makeSheet(SK.kanji.map((r) => r[0]), 128, 88, 16); lap('large sheet');   /* the kanji themselves stand up to 420 px tall: their own sheet at twice the grain */
 
 /* ------------------------------------------------------------------ what is drawn: glyphs, each hanging from one fixed place */
-const STR = 14, runs = [];
+const STR = 14, runs = [], threads = [];
 const pushRun = (A, text, o) => { let total = 0; const cells = []; for (const ch of text) { const i = chars.get(ch); if (i === undefined) continue; cells.push(i); total += LO.adv[i]; } let x = o.align === 'left' ? 0 : o.align === 'right' ? -total : -total / 2;
   for (const i of cells) { runs.push(A[0], A[1], A[2], o.px || 0, o.py || 0, x + LO.adv[i] / 2, o.line || 0, i % LO.COLS, Math.floor(i / LO.COLS), o.size, o.kind, o.tone == null ? 1 : o.tone, total, o.room || 0); x += LO.adv[i]; } };
 const KHI = new Float32Array(NK * STR);
@@ -108,12 +108,15 @@ order.forEach((k, n) => { const r = SK.kanji[k], A = [PX[k], PY[k], PZ[k]], S = 
   const free = []; for (let j = 0; j < WORDS_ROUND; j += 1) { const al = (205 - (j + 0.5) * 230 / WORDS_ROUND) * Math.PI / 180; let open = true; around(A[0], A[1], (m) => { if (!open || m === k) return; const dx = PX[m] - A[0], dy = PY[m] - A[1], d = Math.hypot(dx, dy); if (d > 1.2 * (S + SIZE[m]) + 0.1) return;
       let da = Math.abs(Math.atan2(dy, dx) - al) % TAU; if (da > Math.PI) da = TAU - da; if (da < 0.87) open = false; }); if (open) free.push(al); }
   free.sort((a, b) => Math.abs(a - TAU / 4) - Math.abs(b - TAU / 4) || b - a); if (!free.length) stats.kanjiWithNoWordPlace += 1;
-  const ws = (ST.wordsOf[k] || []).slice(0, free.length); stats.wordsShown += ws.length; ws.forEach((wi, j) => { const al = free[j], cs = Math.cos(al), rad = Math.abs(cs) > 0.5 ? 0.72 : 0.80; pushRun(A, SK.words[wi][0], { size: S, kind: 2, px: rad * cs, py: rad * Math.sin(al) + 0.03, align: cs < 0 ? 'right' : 'left' }); }); });
+  const ws = (ST.wordsOf[k] || []).slice(0, free.length); stats.wordsShown += ws.length; ws.forEach((wi, j) => { const al = free[j], cs = Math.cos(al), rad = Math.abs(cs) > 0.9 ? 0.72 : Math.abs(cs) > 0.5 ? 0.86 : 0.80; pushRun(A, SK.words[wi][0], { size: S, kind: 2, px: rad * cs, py: rad * Math.sin(al) + 0.03, align: cs < 0 ? 'right' : 'left' });
+    const sn = Math.sin(al), r0 = 0.52 / Math.max(Math.abs(cs), Math.abs(sn)) + 0.02, r1 = rad - 0.045; if (r1 > r0 + 0.02) threads.push(A[0], A[1], A[2], r0 * cs, r0 * sn + 0.015, r1 * cs, r1 * sn + 0.03, S); }); });   /* a fine thread from the kanji to each of its words (two critics of other families: the words "float ... without links") */
 for (const f of FAM) pushRun([f.x, f.y + f.lo - 1.25, f.z], f.c.key + '  ' + (f.c.gloss || ''), { size: 2 * f.fr, kind: 3, tone: (f.c.tier || 4) <= 2 ? 1 : 0.82 });
-for (const r of ST.realms) { const th = TAU / 4 - TAU * ((r.from + r.to) / 2) / UA, cs = Math.cos(th); pushRun([(RD + 3.4) * cs, (RD + 3.4) * Math.sin(th), 0], r.mark + '  ' + r.name, { size: 1, kind: 4, align: cs > 0.3 ? 'left' : cs < -0.3 ? 'right' : 'centre' }); }
-const RUNS = new Float32Array(runs), NRUN = RUNS.length / STR;
+for (const r of ST.realms) { const th = TAU / 4 - TAU * ((r.from + r.to) / 2) / UA, cs = Math.cos(th); pushRun([(RD + 3.4) * cs, (RD + 3.4) * Math.sin(th), 0], r.mark + '  ' + r.name, { size: 1, kind: 4, align: cs > 0.2 ? 'left' : cs < -0.2 ? 'right' : 'centre' }); }
+const RUNS = new Float32Array(runs), NRUN = RUNS.length / STR, THREADS = new Float32Array(threads), NTHREAD = THREADS.length / 8;
 /* the figures: each family's radical, stroke by stroke through its own kanji, as fine lines */
 const segs = []; for (const f of FAM) for (const stroke of f.c.figure || []) { let prev = null; for (const pt of stroke) { const k = pt[2], p = k >= 0 && k < NK && FOF[k] === f ? [PX[k], PY[k], PZ[k]] : [f.x + wrapX(pt[0] - f.c.at[0]), f.y + pt[1] - f.c.at[1], f.z]; if (prev) segs.push(prev[0], prev[1], prev[2], p[0], p[1], p[2], 2 * f.fr, f.c.tier || 4); prev = p; } }
+/* the eight realms as arcs along the rim, each under its own name (the same critics: the names stood "far from their groups") */
+for (const r of ST.realms) { const a0 = TAU / 4 - TAU * r.from / UA, a1 = TAU / 4 - TAU * r.to / UA, n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / 0.045)), rr = RD + 1.7; for (let i = 0; i < n; i += 1) { const u = a0 + (a1 - a0) * i / n, v = a0 + (a1 - a0) * (i + 1) / n; segs.push(rr * Math.cos(u), rr * Math.sin(u), 0, rr * Math.cos(v), rr * Math.sin(v), 0, RD * 0.9, 1); } }
 const SEGS = new Float32Array(segs), NSEG = SEGS.length / 8;
 /* the stars as points of light (what a kanji is from far), and a dust of far stars that belongs to no one */
 const DOTS = new Float32Array(NK * 6); for (let k = 0; k < NK; k += 1) DOTS.set([PX[k], PY[k], PZ[k], SIZE[k], clamp(ST.stars[k][5], 0, 1.2), PIN[k] ? 0 : 1], k * 6);
@@ -158,12 +161,12 @@ void main(){ float D = uC.z - aA.z; if (D < 0.05) { gl_Position = vec4(2., 2., 2
   if (kind < 0.5) a = smoothstep(8., 12., par)*nearK*big;
   else if (kind < 1.5) { em = min(min(par*0.18, 34.), aR.y*sc/max(aR.x, 1.)); a = smoothstep(60., 96., par)*nearK*smoothstep(7., 11., em); }
   else if (kind < 2.5) { em = min(par*0.15, 26.); a = smoothstep(150., 215., par)*nearK; }
-  else if (kind < 3.5) { em = clamp(par*0.10, 12., 30.); a = smoothstep(60., 110., par)*(1. - smoothstep(1500., 2600., par)); par = 0.; }
+  else if (kind < 3.5) { em = clamp(par*0.10, 12., 30.); a = smoothstep(38., 80., par)*(1. - smoothstep(1500., 2600., par)); par = 0.; }
   else if (kind < 4.5) { em = clamp(sc*1.9, 13., 19.); a = 1. - smoothstep(15., 24., sc); par = 0.; }
   else a = smoothstep(17., 24., par)*nearK*big;
   if (a < 0.004) { gl_Position = vec4(2., 2., 2., 1.); return; }
   vec2 c = (aA.xy - uC.xy)*sc + aP*par + aO*em + aQ*em*${CR};
-  gl_Position = vec4(c*2./uV.xy, 0., 1.); vUV = (aCell + vec2(aQ.x + 0.5, 0.5 - aQ.y))/uGrid; vA = a; vTone = aS.z; vScale = em/uSdf.y; vKind = kind; }`,
+  gl_Position = vec4(c*2./uV.xy, 0., 1.); vUV = (aCell + vec2(aQ.x + 0.5, 0.5 - aQ.y))/uGrid; vA = a; vTone = aS.z*((kind < 0.5 || kind > 4.5) ? 0.93 + 0.07*sin(uV.w*(0.45 + fract(aA.x*12.9898 + aA.y*78.233)*1.1) + aA.x*7.) : 1.); vScale = em/uSdf.y; vKind = kind; }`,   /* (a written kanji keeps its star's slow shimmer in its light: the sky's own life, with nothing changing place) */
 `#version 300 es
 precision highp float; in vec2 vUV; in float vA; in float vTone; in float vScale; flat in float vKind; uniform sampler2D uT; uniform vec2 uSdf; out vec4 o;
 void main(){ float d = texture(uT, vUV).r, w = clamp(0.7/(uSdf.x*vScale), 0.003, 0.24), core = smoothstep(0.75 - w, 0.75 + w, d);
@@ -187,9 +190,16 @@ const pLine = prog(`#version 300 es
 in vec2 aQ; in vec3 aA; in vec3 aB; in vec2 aS; uniform vec3 uC; uniform vec4 uV; out float vA; out float vX;
 void main(){ float Da = uC.z - aA.z, Db = uC.z - aB.z; if (Da < 0.3 || Db < 0.3) { gl_Position = vec4(2., 2., 2., 1.); return; }
   vec2 a = (aA.xy - uC.xy)*uV.z/Da, b = (aB.xy - uC.xy)*uV.z/Db, t = normalize(b - a + vec2(1e-5)), n = vec2(-t.y, t.x); float fam = aS.x*uV.z/((Da + Db)*.5), w = mix(1.0, 1.7, smoothstep(60., 500., fam));
-  vec2 p = mix(a, b, aQ.x + .5) + n*aQ.y*2.*(w + 1.); gl_Position = vec4(p*2./uV.xy, 0., 1.); vX = aQ.y*2.*(w + 1.)/w; vA = smoothstep(22., 60., fam)*(1. - smoothstep(1400., 3000., fam))*mix(0.80, 0.52, step(2.5, aS.y)); }`,
+  vec2 p = mix(a, b, aQ.x + .5) + n*aQ.y*2.*(w + 1.); gl_Position = vec4(p*2./uV.xy, 0., 1.); vX = aQ.y*2.*(w + 1.)/w; vA = smoothstep(13., 36., fam)*(1. - smoothstep(1400., 3000., fam))*mix(0.80, 0.52, step(2.5, aS.y)); }`,
 `#version 300 es
 precision highp float; in float vA; in float vX; out vec4 o; void main(){ float a = (1. - smoothstep(0.55, 1.25, abs(vX)))*vA; o = vec4(vec3(0.96, 0.79, 0.47)*a, a); }`);
+const pThread = prog(`#version 300 es
+in vec2 aQ; in vec3 aA; in vec4 aP; in float aS; uniform vec3 uC; uniform vec4 uV; uniform float uCap; out float vA; out float vX;
+void main(){ float D = uC.z - aA.z; if (D < 0.05) { gl_Position = vec4(2., 2., 2., 1.); return; } float sc = uV.z/D, par = aS*sc, dn = aS*uV.z/(uCap*uV.y), a = smoothstep(150., 215., par)*smoothstep(0.5*dn, 0.94*dn, D);
+  if (a < 0.004) { gl_Position = vec4(2., 2., 2., 1.); return; } vec2 c = (aA.xy - uC.xy)*sc, p0 = c + aP.xy*par, p1 = c + aP.zw*par, t = normalize(p1 - p0 + vec2(1e-5)), n = vec2(-t.y, t.x);
+  vec2 p = mix(p0, p1, aQ.x + .5) + n*aQ.y*4.; gl_Position = vec4(p*2./uV.xy, 0., 1.); vX = aQ.y*4.; vA = a*0.5; }`,
+`#version 300 es
+precision highp float; in float vA; in float vX; out vec4 o; void main(){ float a = (1. - smoothstep(0.5, 1.2, abs(vX)))*vA; o = vec4(vec3(0.72, 0.80, 0.94)*a, a); }`);
 /* the ground of it all: the round sky as one soft body of light with cloud in it, lying far behind the kanji (so it slides and grows slower than they do) */
 const pBack = prog(`#version 300 es
 in vec2 aQ; out vec2 v; void main(){ v = aQ; gl_Position = vec4(aQ*2., 0., 1.); }`,
@@ -207,7 +217,7 @@ const vaoOf = (p, data, stride, attrs, instanced = true, withQuad = true) => { c
   if (data) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); for (const [name, n, off] of attrs) { const l = gl.getAttribLocation(p, name); if (l < 0) continue; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, stride * 4, off * 4); if (instanced && withQuad) gl.vertexAttribDivisor(l, 1); } }
   gl.bindVertexArray(null); return vao; };
 const GA = [['aA', 3, 0], ['aP', 2, 3], ['aO', 2, 5], ['aCell', 2, 7], ['aS', 3, 9], ['aR', 2, 12]];
-const vRuns = vaoOf(pGlyph, RUNS, STR, GA), vKanji = vaoOf(pGlyph, KHI, STR, GA), vLine = vaoOf(pLine, SEGS, 8, [['aA', 3, 0], ['aB', 3, 3], ['aS', 2, 6]]);
+const vRuns = vaoOf(pGlyph, RUNS, STR, GA), vKanji = vaoOf(pGlyph, KHI, STR, GA), vLine = vaoOf(pLine, SEGS, 8, [['aA', 3, 0], ['aB', 3, 3], ['aS', 2, 6]]), vThread = vaoOf(pThread, THREADS, 8, [['aA', 3, 0], ['aP', 4, 3], ['aS', 1, 7]]);
 const vDot = vaoOf(pDot, DOTS, 6, [['aA', 3, 0], ['aS', 3, 3]], false, false), vDust = vaoOf(pDust, DUST, 5, [['aA', 3, 0], ['aS', 2, 3]], false, false), vBack = vaoOf(pBack, null, 0, []);
 const texOf = (sh) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, sh.w, sh.h, 0, gl.RED, gl.UNSIGNED_BYTE, sh.data); gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
@@ -231,6 +241,7 @@ function draw(now) { requestAnimationFrame(draw); const t = (now / 1000) % 3600;
   gl.useProgram(pBack); eyeTo(pBack, t); gl.uniform1f(U(pBack, 'uRD'), RD); gl.bindVertexArray(vBack); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   gl.useProgram(pDust); eyeTo(pDust, t); gl.uniform1f(U(pDust, 'uDpr'), DPR); gl.bindVertexArray(vDust); gl.drawArrays(gl.POINTS, 0, NDUST);
   gl.useProgram(pLine); eyeTo(pLine, t); gl.bindVertexArray(vLine); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, NSEG);
+  gl.useProgram(pThread); eyeTo(pThread, t); gl.uniform1f(U(pThread, 'uCap'), CAP); gl.bindVertexArray(vThread); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, NTHREAD);
   gl.useProgram(pDot); eyeTo(pDot, t); gl.uniform1f(U(pDot, 'uDpr'), DPR); gl.bindVertexArray(vDot); gl.drawArrays(gl.POINTS, 0, NK);
   gl.useProgram(pGlyph); eyeTo(pGlyph, t); gl.uniform1f(U(pGlyph, 'uCap'), CAP); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(U(pGlyph, 'uT'), 0); glyphs(vRuns, LO, tLo, NRUN); glyphs(vKanji, HI, tHi, NK);
   gl.bindVertexArray(null); heroes(); if (dirty) { dirty = false; where(); } }
