@@ -49,7 +49,7 @@ export function mountOne(host, opt = {}) {
   root.querySelector('[data-one="hint"]').textContent = opt.onOpen
     ? 'Spread two fingers on a kanji to come nearer; spread on, or click it, and it opens  ·  slide the sky with two fingers  ·  nothing moves unless you move it'
     : 'A bare study of the hand and the placing  ·  spread two fingers on a kanji to come nearer, slide the sky with two fingers  ·  nothing opens yet, and nothing moves unless you move it';
-  const api = { ok: true, destroyed: false, wrap: root, S: { foot: 0, view: { over: null } }, cleanup: [], setLook() {}, setFront() {},
+  const api = { ok: true, destroyed: false, wrap: root, S: { foot: 0, view: { over: null } }, cleanup: [], front: null, ownShown: 0, setLook() {}, setFront(list) { api.front = list; },
     destroy() { if (api.destroyed) return; api.destroyed = true; api.ok = false; for (const fn of api.cleanup) { try { fn(); } catch (e) { /* going anyway */ } } root.remove(); } };
   run(host, opt, root, api).catch((err) => { api.ok = false; console.error('one sky', err); if (opt.onFail && !api.destroyed) opt.onFail(err); });
   return api;
@@ -147,7 +147,7 @@ order.forEach((k, n) => { const r = SK.kanji[k], A = [PX[k], PY[k], PZ[k]], S = 
   const free = []; for (let j = 0; j < WORDS_ROUND; j += 1) { const al = (205 - (j + 0.5) * 230 / WORDS_ROUND) * Math.PI / 180; let open = true; around(A[0], A[1], (m) => { if (!open || m === k) return; const dx = PX[m] - A[0], dy = PY[m] - A[1], d = Math.hypot(dx, dy); if (d > 1.2 * (S + SIZE[m]) + 0.1) return;
       let da = Math.abs(Math.atan2(dy, dx) - al) % TAU; if (da > Math.PI) da = TAU - da; if (da < 0.87) open = false; }); if (open) free.push(al); }
   free.sort((a, b) => Math.abs(a - TAU / 4) - Math.abs(b - TAU / 4) || b - a); if (!free.length) stats.kanjiWithNoWordPlace += 1;
-  const ws = (ST.wordsOf[k] || []).slice(0, free.length); stats.wordsShown += ws.length; ws.forEach((wi, j) => { const al = free[j], cs = Math.cos(al), rad = Math.abs(cs) > 0.9 ? 0.72 : Math.abs(cs) > 0.5 ? 0.86 : 0.80; const wide = pushRun(A, SK.words[wi][0], { size: S, kind: 2, px: rad * cs, py: rad * Math.sin(al) + 0.03, align: cs < 0 ? 'right' : 'left' }); (WORDS_AT[k] || (WORDS_AT[k] = [])).push([wi, rad * cs, rad * Math.sin(al) + 0.03, wide, cs < 0 ? 1 : 0]);
+  const ws = (ST.wordsOf[k] || []).slice(0, free.length); stats.wordsShown += ws.length; ws.forEach((wi, j) => { const al = free[j], cs = Math.cos(al), rad = Math.abs(cs) > 0.9 ? 0.72 : Math.abs(cs) > 0.5 ? 0.86 : 0.80; const i0 = runs.length / STR, wide = pushRun(A, SK.words[wi][0], { size: S, kind: 2, px: rad * cs, py: rad * Math.sin(al) + 0.03, align: cs < 0 ? 'right' : 'left' }); (WORDS_AT[k] || (WORDS_AT[k] = [])).push([wi, rad * cs, rad * Math.sin(al) + 0.03, wide, cs < 0 ? 1 : 0, i0, runs.length / STR - i0]);
     const sn = Math.sin(al), r0 = 0.52 / Math.max(Math.abs(cs), Math.abs(sn)) + 0.02, r1 = rad - 0.045; if (r1 > r0 + 0.02) threads.push(A[0], A[1], A[2], r0 * cs, r0 * sn + 0.015, r1 * cs, r1 * sn + 0.03, S); }); });   /* a fine thread from the kanji to each of its words (two critics of other families: the words "float ... without links") */
 for (const f of FAM) pushRun([f.x, f.y + f.lo - 1.25, f.z], f.c.key + '  ' + (f.c.gloss || ''), { size: 2 * f.fr, kind: 3, tone: (f.c.tier || 4) <= 2 ? 1 : 0.82 });
 for (const r of ST.realms) { const th = TAU / 4 - TAU * ((r.from + r.to) / 2) / UA, cs = Math.cos(th); pushRun([(RD + 3.4) * cs, (RD + 3.4) * Math.sin(th), 0], r.mark + '  ' + r.name, { size: 1, kind: 4, align: cs > 0.2 ? 'left' : cs < -0.2 ? 'right' : 'centre' }); }
@@ -203,23 +203,23 @@ const ulocs = new Map(), U = (p, n) => { let m = ulocs.get(p); if (!m) ulocs.set
 const CR = (64 / 44).toFixed(5);
 const pGlyph = prog(`#version 300 es
 in vec2 aQ; in vec3 aA; in vec2 aP; in vec2 aO; in vec2 aCell; in vec3 aS; in vec2 aR; uniform vec3 uC; uniform vec4 uV; uniform vec2 uGrid; uniform vec2 uSdf; uniform float uCap;
-out vec2 vUV; out float vA; out float vTone; out float vScale; flat out float vKind;
+out vec2 vUV; out float vA; out float vTone; out float vScale; out float vHere; flat out float vKind;
 void main(){ float D = uC.z - aA.z; if (D < 0.05) { gl_Position = vec4(2., 2., 2., 1.); return; }
-  float sc = uV.z/D, size = aS.x, kind = aS.y, par = size*sc, em = par, a = 0., dn = size*uV.z/(uCap*uV.y), nearK = smoothstep(0.5*dn, 0.94*dn, D), big = 1. - smoothstep(185., 215., par);   /* above 185 px a kanji is written by the browser's own type, laid over this one (see heroes) */
+  float sc = uV.z/D, size = aS.x, kind = aS.y, par = size*sc, em = par, a = 0., dn = size*uV.z/(uCap*uV.y), nearK = smoothstep(0.5*dn, 0.94*dn, D), big = 1. - smoothstep(185., 215., par), here = 0.;   /* above 185 px a kanji is written by the browser's own type, laid over this one (see heroes) */
   if (kind < 0.5) a = smoothstep(8., 12., par)*nearK*big;
   else if (kind < 1.5) { em = min(min(par*0.18, 34.), aR.y*sc/max(aR.x, 1.)); a = smoothstep(60., 96., par)*nearK*smoothstep(7., 11., em); }
   else if (kind < 2.5) { em = min(par*0.15, 26.); a = smoothstep(150., 215., par)*nearK; }
-  else if (kind < 3.5) { em = clamp(par*0.10, 12., 30.); a = smoothstep(38., 80., par)*(1. - smoothstep(1500., 2600., par)); par = 0.; }
+  else if (kind < 3.5) { em = clamp(par*0.10, 12., 30.); a = smoothstep(38., 80., par)*(1. - smoothstep(1500., 2600., par)); here = 1. - smoothstep(0.3, 1.0, length(aA.xy + vec2(0., size*0.5 + 1.) - uC.xy)/(size*0.5 + 2.5)); par = 0.; }   /* (the family the eye stands over: its name turns red, by nearness alone) */
   else if (kind < 4.5) { em = clamp(sc*1.9, 13., 19.); a = 1. - smoothstep(15., 24., sc); par = 0.; }
   else a = smoothstep(17., 24., par)*nearK*big;
   if (a < 0.004) { gl_Position = vec4(2., 2., 2., 1.); return; }
   vec2 c = (aA.xy - uC.xy)*sc + aP*par + aO*em + aQ*em*${CR};
-  gl_Position = vec4(c*2./uV.xy, 0., 1.); vUV = (aCell + vec2(aQ.x + 0.5, 0.5 - aQ.y))/uGrid; vA = a; vTone = aS.z*((kind < 0.5 || kind > 4.5) ? 0.93 + 0.07*sin(uV.w*(0.45 + fract(aA.x*12.9898 + aA.y*78.233)*1.1) + aA.x*7.) : 1.); vScale = em/uSdf.y; vKind = kind; }`,   /* (a written kanji keeps its star's slow shimmer in its light: the sky's own life, with nothing changing place) */
+  gl_Position = vec4(c*2./uV.xy, 0., 1.); vUV = (aCell + vec2(aQ.x + 0.5, 0.5 - aQ.y))/uGrid; vA = a; vTone = aS.z*((kind < 0.5 || kind > 4.5) ? 0.93 + 0.07*sin(uV.w*(0.45 + fract(aA.x*12.9898 + aA.y*78.233)*1.1) + aA.x*7.) : 1.); vScale = em/uSdf.y; vKind = kind; vHere = here; }`,   /* (a written kanji keeps its star's slow shimmer in its light: the sky's own life, with nothing changing place) */
 `#version 300 es
-precision highp float; in vec2 vUV; in float vA; in float vTone; in float vScale; flat in float vKind; uniform sampler2D uT; uniform vec2 uSdf; out vec4 o;
+precision highp float; in vec2 vUV; in float vA; in float vTone; in float vScale; in float vHere; flat in float vKind; uniform sampler2D uT; uniform vec2 uSdf; out vec4 o;
 void main(){ float d = texture(uT, vUV).r, w = clamp(0.7/(uSdf.x*vScale), 0.003, 0.24), core = smoothstep(0.75 - w, 0.75 + w, d);
   bool kanji = vKind < 0.5 || vKind > 4.5;
-  vec3 col = kanji ? mix(vec3(0.60, 0.70, 0.90), vec3(0.985, 0.955, 0.87), vTone) : vKind < 1.5 ? vec3(0.94, 0.90, 0.79)*vTone : vKind < 2.5 ? vec3(0.80, 0.86, 0.96) : vKind < 3.5 ? vec3(0.96, 0.80, 0.50)*vTone : vec3(0.74, 0.82, 0.95);
+  vec3 col = kanji ? mix(vec3(0.60, 0.70, 0.90), vec3(0.985, 0.955, 0.87), vTone) : vKind < 1.5 ? vec3(0.94, 0.90, 0.79)*vTone : vKind < 2.5 ? (vTone > 2.5 ? vec3(0.99, 0.66, 0.46) : vTone > 1.5 ? vec3(0.99, 0.84, 0.50) : vec3(0.80, 0.86, 0.96)) : vKind < 3.5 ? mix(vec3(0.96, 0.80, 0.50)*vTone, vec3(0.97, 0.40, 0.28), vHere) : vec3(0.74, 0.82, 0.95);   /* (a word of the learner's own is gold, one of them that is slipping is warmer still) */
   float halo = kanji ? 0. : smoothstep(0.40, 0.72, d)*0.62;   /* small writing carries its own dark edge, so it reads over a star */
   o = vec4(col*core*vA, max(core, halo)*vA); }`);
 const pDot = prog(`#version 300 es
@@ -262,7 +262,7 @@ void main(){ vec2 P = uC.xy + v*uV.xy*max(uC.z + 26., 4.)/uV.z; float rho = leng
 const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5]), gl.STATIC_DRAW);
 const vaoOf = (p, data, stride, attrs, instanced = true, withQuad = true) => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
   if (withQuad) { gl.bindBuffer(gl.ARRAY_BUFFER, quad); const l = gl.getAttribLocation(p, 'aQ'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); }
-  if (data) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); for (const [name, n, off] of attrs) { const l = gl.getAttribLocation(p, name); if (l < 0) continue; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, stride * 4, off * 4); if (instanced && withQuad) gl.vertexAttribDivisor(l, 1); } }
+  if (data) { const b = gl.createBuffer(); vao.buf = b; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); for (const [name, n, off] of attrs) { const l = gl.getAttribLocation(p, name); if (l < 0) continue; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, stride * 4, off * 4); if (instanced && withQuad) gl.vertexAttribDivisor(l, 1); } }
   gl.bindVertexArray(null); return vao; };
 const GA = [['aA', 3, 0], ['aP', 2, 3], ['aO', 2, 5], ['aCell', 2, 7], ['aS', 3, 9], ['aR', 2, 12]];
 const vRuns = vaoOf(pGlyph, RUNS, STR, GA), vKanji = vaoOf(pGlyph, KHI, STR, GA), vLine = vaoOf(pLine, SEGS, 8, [['aA', 3, 0], ['aB', 3, 3], ['aS', 2, 6]]), vThread = vaoOf(pThread, THREADS, 8, [['aA', 3, 0], ['aP', 4, 3], ['aS', 1, 7]]);
@@ -270,6 +270,10 @@ const vDot = vaoOf(pDot, DOTS, 6, [['aA', 3, 0], ['aS', 3, 3]], false, false), v
 const texOf = (sh) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, sh.w, sh.h, 0, gl.RED, gl.UNSIGNED_BYTE, sh.data); gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
 const tLo = texOf(LO), tHi = texOf(HI); lap('on the card');
+/* THE LEARNER'S OWN WORDS, as the app hands them ([[word, slipping], ...]): where one of them is written round its kanji it is written in gold. Nothing else of a learner is read here. */
+function setFront(list) { const own = new Map(); for (const it of list || []) if (it && it[0]) own.set(it[0], it[1] ? 3 : 2); let n = 0; for (let k = 0; k < NK; k += 1) { const ws = WORDS_AT[k]; if (!ws) continue; for (const w of ws) { const tone = own.get(SK.words[w[0]][0]) || 1; if (tone > 1) n += 1; for (let i = 0; i < w[6]; i += 1) RUNS[(w[5] + i) * STR + 11] = tone; } }
+  gl.bindBuffer(gl.ARRAY_BUFFER, vRuns.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, RUNS); api.ownShown = n; }
+api.setFront = setFront; { const first = Q.get('front') ? Q.get('front').split(',').map((w) => [w, false]) : api.front || opt.front; if (first && first.length) setFront(first); }
 const eyeTo = (p, t) => { gl.uniform3f(U(p, 'uC'), cam.x, cam.y, cam.z); gl.uniform4f(U(p, 'uV'), W, H, F, t); };
 function size() { const box = root.getBoundingClientRect(); if (box.width < 2 || box.height < 2) { asleep = true; return; } asleep = false;   /* (a host that is put away has no size: the sky keeps what it had and waits) */
   DPR = Math.min(2, window.devicePixelRatio || 1); W = box.width; H = box.height; api.S.foot = opt.foot ? Math.max(0, opt.foot() || 0) : 0; $('hint').style.bottom = (18 + api.S.foot) + 'px';
