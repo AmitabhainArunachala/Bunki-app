@@ -600,6 +600,7 @@ function engineChoice() {
   if (asked === 'sky' || asked === 'v3') return 'v3';
   if (asked === 'sky-star7' || asked === 'star7') return 'star7';
   if (asked === 'sky-star6' || asked === 'star6') return 'star6';
+  if (asked === 'one') return 'one';   /* (28 Nov: the bare core, sky/one, a body beside the others; only ever when asked for by name) */
   return navigator.webdriver === true ? 'v3' : 'star7';
 }
 
@@ -810,7 +811,9 @@ async function mountOnce() {
   status.engine = engineKind;
   settle('loading');
   try {
-    const engine = engineKind === 'star7'
+    const engine = engineKind === 'one'
+      ? import(here('one/one.mjs')).then((m) => { window.BunkiSky = { mount: m.mountOne }; })
+      : engineKind === 'star7'
       ? load('star6/sky.js')
         .then(() => load('star7/sky-world.js'))
         .then(() => load('star6/sky-web.js'))
@@ -840,7 +843,7 @@ async function mountOnce() {
       context,
     ]);
     dataUrl = blob(joinSkyData(sky, sem));
-    starsUrl = engineKind === 'star6' || engineKind === 'star7' ? here('star6/sky-stars.json') : null;
+    starsUrl = engineKind === 'star6' || engineKind === 'star7' || engineKind === 'one' ? here('star6/sky-stars.json') : null;
     kanaUrl = engineKind === 'star6' || engineKind === 'star7' ? here('star6/sky-kana.json') : null;
     wallUrl = engineKind === 'star7' ? here('star7/wall.json') : null;
     contextUrl = ctx;

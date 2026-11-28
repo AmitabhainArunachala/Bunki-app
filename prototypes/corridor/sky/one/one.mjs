@@ -19,14 +19,53 @@
  *  5. EVERY GLYPH FROM A SHEET OF DISTANCE FIELDS made when the page loads: sharp at any size, all of them in a few draws.
  * No timers, no thresholds that flip, no state but where the eye is. */
 
-const $ = (id) => document.getElementById(id);
-const cv = $('c'), gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+const STYLE = `
+.one-sky { position: absolute; inset: 0; overflow: hidden; background: #060b18; overscroll-behavior: none; }
+.one-sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: default; }
+.one-sky canvas[data-one="h"] { pointer-events: none; }
+.one-sky .where, .one-sky .hint, .one-sky .meter { position: absolute; left: 50%; transform: translateX(-50%); color: #efe6cf; font: 500 14px/1.4 'Shippori Mincho B1', 'Noto Serif JP', serif; letter-spacing: 0.08em; pointer-events: none; white-space: nowrap; text-shadow: 0 0 8px #060b18, 0 0 2px #060b18; }
+.one-sky .where { top: 12px; opacity: 0.9; padding: 5px 16px 6px; border-radius: 999px; background: rgba(6, 11, 24, 0.62); }
+.one-sky .where:empty { display: none; }
+.one-sky .where b { font-weight: 800; color: #f0563f; }
+.one-sky .hint { bottom: 18px; opacity: 0; transition: opacity 600ms; padding: 6px 18px 7px; border-radius: 999px; background: rgba(6, 11, 24, 0.66); max-width: 94%; overflow: hidden; text-overflow: ellipsis; }
+.one-sky .hint.on { opacity: 0.92; }
+.one-sky .meter { left: auto; right: 14px; top: 14px; transform: none; font: 500 11px/1.3 ui-monospace, Menlo, monospace; opacity: 0.55; letter-spacing: 0; }
+.one-sky .wait { position: absolute; inset: 0; display: grid; place-items: center; color: #c9d6e6; font: 500 15px/1.5 'Shippori Mincho B1', serif; letter-spacing: 0.1em; }
+`;
+const SHELL = '<canvas data-one="c"></canvas><canvas data-one="h"></canvas><div class="where" data-one="where"></div><div class="hint on" data-one="hint"></div><div class="meter" data-one="meter" hidden></div><div class="wait" data-one="wait">一 …</div>';
+
+/** Stand the sky in `host` (an element with a size of its own). It makes its own canvases there and takes nothing from the page but the faces of fonts.css.
+ *  `opt` is what the app's sky/mount.mjs hands every sky body; all of it may be left out (the page sky/one/index.html leaves all of it out):
+ *    starsUrl, dataUrl   where the sky's two files are (else beside this file);
+ *    paused()            true while something lies over the sky: it then draws nothing;
+ *    foot()              px of the host's foot that the app's bar covers;
+ *    canOpen(t), onOpen(t)   the app's own door. t is { kind: 'kanji', char } or { kind: 'word', word, reading }; `dive: true` says the fingers flew into it.
+ *                        Without onOpen nothing opens. What opens, and how one comes back, is the app's and is not touched here;
+ *    onFail(err)         told if the sky cannot stand.
+ *  Gives back at once what mount.mjs asks of a body: { ok, destroy(), setLook(), setFront(), wrap, S }. */
+export function mountOne(host, opt = {}) {
+  if (!document.getElementById('one-sky-style')) { const st = document.createElement('style'); st.id = 'one-sky-style'; st.textContent = STYLE; document.head.appendChild(st); }
+  const root = document.createElement('div'); root.className = 'one-sky'; root.innerHTML = SHELL; host.appendChild(root);
+  root.querySelector('[data-one="hint"]').textContent = opt.onOpen
+    ? 'Spread two fingers on a kanji to come nearer; spread on, or click it, and it opens  ·  slide the sky with two fingers  ·  nothing moves unless you move it'
+    : 'A bare study of the hand and the placing  ·  spread two fingers on a kanji to come nearer, slide the sky with two fingers  ·  nothing opens yet, and nothing moves unless you move it';
+  const api = { ok: true, destroyed: false, wrap: root, S: { foot: 0, view: { over: null } }, cleanup: [], setLook() {}, setFront() {},
+    destroy() { if (api.destroyed) return; api.destroyed = true; api.ok = false; for (const fn of api.cleanup) { try { fn(); } catch (e) { /* going anyway */ } } root.remove(); } };
+  run(host, opt, root, api).catch((err) => { api.ok = false; console.error('one sky', err); if (opt.onFail && !api.destroyed) opt.onFail(err); });
+  return api;
+}
+
+/* (what follows is the whole sky, as one function; it is not indented) */
+async function run(host, opt, root, api) {
+const $ = (id) => root.querySelector(`[data-one="${id}"]`);
+const cv = $('c'), gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('one sky: this browser gives no WebGL2');
 const Q = new URLSearchParams(location.search), times = {}, T0 = performance.now(), lap = (name) => { times[name] = Math.round(performance.now() - T0); };
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const hash = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
 /* ------------------------------------------------------------------ the data: the sky's own files, read and not changed */
-const [ST, SK] = await Promise.all([fetch('../star6/sky-stars.json').then((r) => r.json()), fetch('../../data/share_alike/sky.json').then((r) => r.json())]);
+const [ST, SK] = await Promise.all([fetch(opt.starsUrl || new URL('../star6/sky-stars.json', import.meta.url)).then((r) => r.json()), fetch(opt.dataUrl || new URL('../../data/share_alike/sky.json', import.meta.url)).then((r) => r.json())]);
+if (api.destroyed) return;
 lap('data');
 const UA = ST.unitsAround, UH = ST.unitsHigh, NK = ST.stars.length, RD = Math.sqrt(UA * UH / Math.PI) * 1.04, wrapX = (d) => d - UA * Math.round(d / UA);
 
@@ -96,9 +135,9 @@ const LO = makeSheet([...chars.keys()], 64, 44, 8); lap('small sheet');
 const HI = makeSheet(SK.kanji.map((r) => r[0]), 128, 88, 16); lap('large sheet');   /* the kanji themselves stand up to 420 px tall: their own sheet at twice the grain */
 
 /* ------------------------------------------------------------------ what is drawn: glyphs, each hanging from one fixed place */
-const STR = 14, runs = [], threads = [];
+const STR = 14, runs = [], threads = [], WORDS_AT = new Array(NK);
 const pushRun = (A, text, o) => { let total = 0; const cells = []; for (const ch of text) { const i = chars.get(ch); if (i === undefined) continue; cells.push(i); total += LO.adv[i]; } let x = o.align === 'left' ? 0 : o.align === 'right' ? -total : -total / 2;
-  for (const i of cells) { runs.push(A[0], A[1], A[2], o.px || 0, o.py || 0, x + LO.adv[i] / 2, o.line || 0, i % LO.COLS, Math.floor(i / LO.COLS), o.size, o.kind, o.tone == null ? 1 : o.tone, total, o.room || 0); x += LO.adv[i]; } };
+  for (const i of cells) { runs.push(A[0], A[1], A[2], o.px || 0, o.py || 0, x + LO.adv[i] / 2, o.line || 0, i % LO.COLS, Math.floor(i / LO.COLS), o.size, o.kind, o.tone == null ? 1 : o.tone, total, o.room || 0); x += LO.adv[i]; } return total; };
 const KHI = new Float32Array(NK * STR);
 order.forEach((k, n) => { const r = SK.kanji[k], A = [PX[k], PY[k], PZ[k]], S = SIZE[k], room = NN[k] * 0.94, tone = 0.62 + 0.38 * clamp(ST.stars[k][5], 0, 1);
   KHI.set([A[0], A[1], A[2], 0, 0, 0, 0, k % HI.COLS, Math.floor(k / HI.COLS), S, PIN[k] ? 0 : 5, tone, 1, 0], n * STR);
@@ -108,7 +147,7 @@ order.forEach((k, n) => { const r = SK.kanji[k], A = [PX[k], PY[k], PZ[k]], S = 
   const free = []; for (let j = 0; j < WORDS_ROUND; j += 1) { const al = (205 - (j + 0.5) * 230 / WORDS_ROUND) * Math.PI / 180; let open = true; around(A[0], A[1], (m) => { if (!open || m === k) return; const dx = PX[m] - A[0], dy = PY[m] - A[1], d = Math.hypot(dx, dy); if (d > 1.2 * (S + SIZE[m]) + 0.1) return;
       let da = Math.abs(Math.atan2(dy, dx) - al) % TAU; if (da > Math.PI) da = TAU - da; if (da < 0.87) open = false; }); if (open) free.push(al); }
   free.sort((a, b) => Math.abs(a - TAU / 4) - Math.abs(b - TAU / 4) || b - a); if (!free.length) stats.kanjiWithNoWordPlace += 1;
-  const ws = (ST.wordsOf[k] || []).slice(0, free.length); stats.wordsShown += ws.length; ws.forEach((wi, j) => { const al = free[j], cs = Math.cos(al), rad = Math.abs(cs) > 0.9 ? 0.72 : Math.abs(cs) > 0.5 ? 0.86 : 0.80; pushRun(A, SK.words[wi][0], { size: S, kind: 2, px: rad * cs, py: rad * Math.sin(al) + 0.03, align: cs < 0 ? 'right' : 'left' });
+  const ws = (ST.wordsOf[k] || []).slice(0, free.length); stats.wordsShown += ws.length; ws.forEach((wi, j) => { const al = free[j], cs = Math.cos(al), rad = Math.abs(cs) > 0.9 ? 0.72 : Math.abs(cs) > 0.5 ? 0.86 : 0.80; const wide = pushRun(A, SK.words[wi][0], { size: S, kind: 2, px: rad * cs, py: rad * Math.sin(al) + 0.03, align: cs < 0 ? 'right' : 'left' }); (WORDS_AT[k] || (WORDS_AT[k] = [])).push([wi, rad * cs, rad * Math.sin(al) + 0.03, wide, cs < 0 ? 1 : 0]);
     const sn = Math.sin(al), r0 = 0.52 / Math.max(Math.abs(cs), Math.abs(sn)) + 0.02, r1 = rad - 0.045; if (r1 > r0 + 0.02) threads.push(A[0], A[1], A[2], r0 * cs, r0 * sn + 0.015, r1 * cs, r1 * sn + 0.03, S); }); });   /* a fine thread from the kanji to each of its words (two critics of other families: the words "float ... without links") */
 for (const f of FAM) pushRun([f.x, f.y + f.lo - 1.25, f.z], f.c.key + '  ' + (f.c.gloss || ''), { size: 2 * f.fr, kind: 3, tone: (f.c.tier || 4) <= 2 ? 1 : 0.82 });
 for (const r of ST.realms) { const th = TAU / 4 - TAU * ((r.from + r.to) / 2) / UA, cs = Math.cos(th); pushRun([(RD + 3.4) * cs, (RD + 3.4) * Math.sin(th), 0], r.mark + '  ' + r.name, { size: 1, kind: 4, align: cs > 0.2 ? 'left' : cs < -0.2 ? 'right' : 'centre' }); }
@@ -125,7 +164,7 @@ lap('glyphs laid');
 
 /* ------------------------------------------------------------------ the eye: a place over the sky and a height. It looks straight down; it never turns. */
 const cam = { x: 0, y: 0, z: 45 }, FOV = 36 * Math.PI / 180, CAP = 0.42;   /* CAP: the nearest a kanji comes is 42 % of the window's height, so that its words stand round it inside the window */
-let W = 1, H = 1, DPR = 1, F = 1, ZMAX = 200, dirty = true;
+let W = 1, H = 1, DPR = 1, F = 1, ZMAX = 200, dirty = true, asleep = false;
 const project = (A, o) => { const D = cam.z - A[2]; o[0] = W / 2 + F * (A[0] - cam.x) / D; o[1] = H / 2 - F * (A[1] - cam.y) / D; o[2] = D; return o; };
 /** put the eye where the world's point A stands at the screen's (X, Y), at the height it has */
 const hold = (A, X, Y) => { const D = cam.z - A[2]; cam.x = A[0] - (X - W / 2) * D / F; cam.y = A[1] + (Y - H / 2) * D / F; };
@@ -139,12 +178,21 @@ function under(px, py) { let best = -1, bestD = 1e9, nearK = -1, nearPx = 1e9; f
 const bound = () => { cam.z = Math.min(cam.z, ZMAX); const lim = (RD + 10) * clamp((ZMAX - cam.z) / (0.25 * ZMAX), 0, 1), rho = Math.hypot(cam.x, cam.y); if (rho > lim) { const s = lim / Math.max(rho, 1e-9); cam.x *= s; cam.y *= s; } };
 /* ONE STROKE HOLDS ONE THING. What the fingers took when a pinch or a carry began stays theirs until they rest for a sixth of a second or go to another place (the Mac's own
  * glide after a carry is the same stroke). */
-const stroke = { kind: '', t: 0, px: 0, py: 0, A: [0, 0, 0], X: 0, Y: 0, min: 2.2 }, p0 = [0, 0, 0];
+const stroke = { kind: '', t: 0, px: 0, py: 0, A: [0, 0, 0], X: 0, Y: 0, min: 2.2, k: -1, over: 0 }, p0 = [0, 0, 0];
+/* THE DOOR IS THE APP'S. This sky only says what was picked: a kanji the fingers flew into (a spread that goes on past the nearest it comes), a kanji or a word that was clicked. */
+const openIt = (t) => { if (!opt.onOpen) return false; if (opt.canOpen && !opt.canOpen(t)) return false; opt.onOpen(t); return true; };
 function take(kind, px, py) { const now = performance.now(); if (stroke.kind === kind && now - stroke.t < 170 && Math.hypot(px - stroke.px, py - stroke.py) < 8) { stroke.t = now; return; }
-  const h = under(px, py); stroke.kind = kind; stroke.t = now; stroke.px = px; stroke.py = py; stroke.A[0] = h.A[0]; stroke.A[1] = h.A[1]; stroke.A[2] = h.A[2]; stroke.min = h.min; project(stroke.A, p0); stroke.X = p0[0]; stroke.Y = p0[1]; }
+  const h = under(px, py); stroke.kind = kind; stroke.t = now; stroke.px = px; stroke.py = py; stroke.A[0] = h.A[0]; stroke.A[1] = h.A[1]; stroke.A[2] = h.A[2]; stroke.min = h.min; stroke.k = h.k; stroke.over = 0; project(stroke.A, p0); stroke.X = p0[0]; stroke.Y = p0[1]; }
 const settle = () => { bound(); project(stroke.A, p0); stroke.X = p0[0]; stroke.Y = p0[1]; dirty = true; };   /* (where an edge of the world stopped it, the stroke goes on from where the thing really stands) */
 /** A pinch: what the fingers took grows by exactly s and stays where it is on the screen. */
-function pinchStroke(px, py, s) { take('pinch', px, py); const A = stroke.A, D = cam.z - A[2]; cam.z = Math.min(ZMAX, A[2] + clamp(D / s, Math.min(stroke.min, D), 1e9)); hold(A, stroke.X, stroke.Y); settle(); }
+function pinchStroke(px, py, s) { take('pinch', px, py); const A = stroke.A, D = cam.z - A[2], floor = Math.min(stroke.min, D);
+  if (stroke.k >= 0 && s > 1 && D / s < floor) { stroke.over += Math.log(s * floor / D); if (stroke.over > 0.3) { stroke.over = -1e9; openIt({ kind: 'kanji', char: SK.kanji[stroke.k][0], dive: true }); } }   /* the flight goes on into the kanji: a third more spread than brings it as near as it comes */
+  cam.z = Math.min(ZMAX, A[2] + clamp(D / s, floor, 1e9)); hold(A, stroke.X, stroke.Y); settle(); }
+/** A click: a word if one is written there, else the kanji there if it is large enough to be read (44 px). */
+function clickAt(px, py) { for (let k = 0; k < NK; k += 1) { const ws = WORDS_AT[k]; if (!ws) continue; const D = cam.z - PZ[k]; if (D <= 0) continue; const par = SIZE[k] * F / D; if (par < 170) continue;
+    const sx = W / 2 + F * (PX[k] - cam.x) / D, sy = H / 2 - F * (PY[k] - cam.y) / D; if (sx < -2 * par || sx > W + 2 * par || sy < -2 * par || sy > H + 2 * par) continue; const em = Math.min(par * 0.15, 26);
+    for (const w of ws) { const ax = sx + w[1] * par, ay = sy - w[2] * par, x0 = w[4] ? ax - w[3] * em : ax, x1 = w[4] ? ax : ax + w[3] * em; if (px > x0 - 5 && px < x1 + 5 && Math.abs(py - ay) < em * 0.7 + 4) return openIt({ kind: 'word', word: SK.words[w[0]][0], reading: SK.words[w[0]][1] }); } }
+  const h = under(px, py); if (h.k >= 0 && SIZE[h.k] * F / (cam.z - PZ[h.k]) >= 44) return openIt({ kind: 'kanji', char: SK.kanji[h.k][0] }); return false; }
 /** A carry: what the fingers took follows them by (dx, dy) px. */
 function carryStroke(px, py, dx, dy) { take('carry', px, py); stroke.X += dx; stroke.Y += dy; hold(stroke.A, stroke.X, stroke.Y); settle(); }
 
@@ -223,7 +271,11 @@ const texOf = (sh) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
 const tLo = texOf(LO), tHi = texOf(HI); lap('on the card');
 const eyeTo = (p, t) => { gl.uniform3f(U(p, 'uC'), cam.x, cam.y, cam.z); gl.uniform4f(U(p, 'uV'), W, H, F, t); };
-function size() { DPR = Math.min(2, window.devicePixelRatio || 1); W = window.innerWidth; H = window.innerHeight; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); hv.width = cv.width; hv.height = cv.height; heroDrawn = false; F = (H / 2) / Math.tan(FOV / 2); ZMAX = Math.max(2.28 * RD * F / H, 2.2 * RD * F / W); bound(); dirty = true; }
+function size() { const box = root.getBoundingClientRect(); if (box.width < 2 || box.height < 2) { asleep = true; return; } asleep = false;   /* (a host that is put away has no size: the sky keeps what it had and waits) */
+  DPR = Math.min(2, window.devicePixelRatio || 1); W = box.width; H = box.height; api.S.foot = opt.foot ? Math.max(0, opt.foot() || 0) : 0; $('hint').style.bottom = (18 + api.S.foot) + 'px';
+  /* the line that says where one is stands under whatever of the app lies over the top middle of the sky (its buttons there), never under it */
+  { let top = 12; for (const dx of [-150, 0, 150]) { const el = document.elementsFromPoint(box.left + W / 2 + dx, box.top + 30)[0]; if (el && !root.contains(el) && !el.contains(root)) top = Math.max(top, el.getBoundingClientRect().bottom - box.top + 8); } $('where').style.top = Math.min(top, 140) + 'px'; }
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); hv.width = cv.width; hv.height = cv.height; heroDrawn = false; F = (H / 2) / Math.tan(FOV / 2); ZMAX = Math.max(2.28 * RD * F / H, 2.2 * RD * F / W); bound(); dirty = true; }
 const glyphs = (vao, sheet, tex, count) => { gl.uniform2f(U(pGlyph, 'uGrid'), sheet.COLS, sheet.ROWS); gl.uniform2f(U(pGlyph, 'uSdf'), sheet.RADIUS, sheet.GLYPH); gl.bindTexture(gl.TEXTURE_2D, tex); gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count); };
 /* LARGE KANJI IN THE BROWSER'S OWN TYPE. A distance field rounds every corner once it is drawn at several times its grain (seen 28 Nov: a kanji at 420 px looked melted).
  * So from 150 px a kanji is written by the browser itself on a clear sheet over the sky, at exactly the place and size the sky gives it; the field's copy stays under it
@@ -236,7 +288,8 @@ function heroes() { let any = false; heroCount = 0; for (const k of order) { con
     hx.globalAlpha = a; hx.fillStyle = HCOL[k]; hx.font = `800 ${par.toFixed(2)}px ${FACE}`; hx.fillText(SK.kanji[k][0], sx, sy + 0.36 * par); heroCount += 1; }
   if (!any && heroDrawn) { hx.setTransform(DPR, 0, 0, DPR, 0, 0); hx.clearRect(0, 0, W, H); } heroDrawn = any; }
 const frames = []; let lastT = 0;
-function draw(now) { requestAnimationFrame(draw); const t = (now / 1000) % 3600; if (lastT) { frames.push(now - lastT); if (frames.length > 240) frames.shift(); } lastT = now;
+let tick = 0, resting = false;
+function draw(now) { if (api.destroyed) return; requestAnimationFrame(draw); if ((tick++ & 7) === 0) resting = asleep || !!(opt.paused && opt.paused()); if (resting) { lastT = 0; return; } const t = (now / 1000) % 3600; if (lastT) { frames.push(now - lastT); if (frames.length > 240) frames.shift(); } lastT = now;
   gl.viewport(0, 0, cv.width, cv.height); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.useProgram(pBack); eyeTo(pBack, t); gl.uniform1f(U(pBack, 'uRD'), RD); gl.bindVertexArray(vBack); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   gl.useProgram(pDust); eyeTo(pDust, t); gl.uniform1f(U(pDust, 'uDpr'), DPR); gl.bindVertexArray(vDust); gl.drawArrays(gl.POINTS, 0, NDUST);
@@ -259,13 +312,16 @@ cv.addEventListener('wheel', (e) => { e.preventDefault(); used(); const r = cv.g
   else if (e.deltaMode !== 0) pinchStroke(px, py, Math.exp(-e.deltaY * 0.06));       /* a mouse wheel that counts in lines: nearer and farther */
   else carryStroke(px, py, -e.deltaX, -e.deltaY); }, { passive: false });
 let gs = 1; cv.addEventListener('gesturestart', (e) => { e.preventDefault(); gs = e.scale; }); cv.addEventListener('gesturechange', (e) => { e.preventDefault(); used(); const r = cv.getBoundingClientRect(); pinchStroke(e.clientX - r.left, e.clientY - r.top, e.scale / gs); gs = e.scale; });
-let grab = null; cv.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, h = under(px, py), A = [h.A[0], h.A[1], h.A[2]]; project(A, p0); grab = { A, ox: p0[0] - px, oy: p0[1] - py }; cv.setPointerCapture(e.pointerId); });
-cv.addEventListener('pointermove', (e) => { if (!grab) return; used(); const r = cv.getBoundingClientRect(); hold(grab.A, e.clientX - r.left + grab.ox, e.clientY - r.top + grab.oy); bound(); dirty = true; });
-for (const type of ['pointerup', 'pointercancel']) cv.addEventListener(type, () => { grab = null; });
-window.addEventListener('resize', size);
+let grab = null; cv.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, h = under(px, py), A = [h.A[0], h.A[1], h.A[2]]; project(A, p0); grab = { A, ox: p0[0] - px, oy: p0[1] - py, x0: px, y0: py, t0: performance.now(), moved: false }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', (e) => { if (!grab) return; const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; if (!grab.moved && Math.hypot(px - grab.x0, py - grab.y0) < 5) return; grab.moved = true; used(); hold(grab.A, px + grab.ox, py + grab.oy); bound(); dirty = true; });
+cv.addEventListener('pointerup', (e) => { const g = grab; grab = null; if (g && !g.moved && performance.now() - g.t0 < 600) { const r = cv.getBoundingClientRect(); clickAt(e.clientX - r.left, e.clientY - r.top); } });
+cv.addEventListener('pointercancel', () => { grab = null; });
+const ro = new ResizeObserver(size); ro.observe(root); window.addEventListener('resize', size); api.cleanup.push(() => { ro.disconnect(); window.removeEventListener('resize', size); });
 
 /* ------------------------------------------------------------------ begin: the family 言 in the middle, as the app's own sky opens */
 size(); { const first = FAM.find((f) => f.c.key === '言') || FAM[0]; cam.x = first.x; cam.y = first.y - 0.6; cam.z = first.z + F / 34; bound(); }
 if (Q.get('fps')) { const m = $('meter'); m.hidden = false; setInterval(() => { if (!frames.length) return; const s = frames.slice().sort((a, b) => a - b); m.textContent = 'frame ' + s[s.length >> 1].toFixed(1) + ' ms · worst ' + s[s.length - 1].toFixed(1) + ' ms'; }, 500); }
 $('wait').remove(); lap('ready'); requestAnimationFrame(draw);
-window.__ONE__ = { cam, project, under, pinchStroke, carryStroke, hold, P, SIZE, PIN, NN, kanji: SK.kanji, FAM, frames, stats, times, RD, get F() { return F; }, get ZMAX() { return ZMAX; }, get size() { return [W, H]; }, get heroes() { return heroCount; }, counts: { kanji: NK, writing: NRUN, segments: NSEG, chars: chars.size } };
+window.__ONE__ = { cam, project, under, pinchStroke, carryStroke, hold, P, SIZE, PIN, NN, WORDS_AT, words: SK.words, kanji: SK.kanji, FAM, frames, stats, times, RD, get F() { return F; }, get ZMAX() { return ZMAX; }, get size() { return [W, H]; }, get heroes() { return heroCount; }, counts: { kanji: NK, writing: NRUN, segments: NSEG, chars: chars.size } };
+api.cleanup.push(() => { const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); if (window.__ONE__ && window.__ONE__.cam === cam) delete window.__ONE__; });
+}
