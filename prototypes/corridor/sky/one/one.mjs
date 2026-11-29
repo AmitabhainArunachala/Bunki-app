@@ -64,8 +64,9 @@ const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp 
 const hash = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
 /* ------------------------------------------------------------------ the data: the sky's own files, read and not changed */
-const [ST, SK, KN] = await Promise.all([fetch(opt.starsUrl || new URL('../star6/sky-stars.json', import.meta.url)).then((r) => r.json()), fetch(opt.dataUrl || new URL('../../data/share_alike/sky.json', import.meta.url)).then((r) => r.json()),
-  fetch(opt.kanaUrl || new URL('../star6/sky-kana.json', import.meta.url)).then((r) => r.json()).catch(() => null)]);   /* (without the kana file the sky stands without its river) */
+const [ST, SK, KN, CX] = await Promise.all([fetch(opt.starsUrl || new URL('../star6/sky-stars.json', import.meta.url)).then((r) => r.json()), fetch(opt.dataUrl || new URL('../../data/share_alike/sky.json', import.meta.url)).then((r) => r.json()),
+  fetch(opt.kanaUrl || new URL('../star6/sky-kana.json', import.meta.url)).then((r) => r.json()).catch(() => null),   /* (without the kana file the sky stands without its river) */
+  opt.contextUrl ? fetch(opt.contextUrl).then((r) => r.json()).catch(() => null) : null]);   /* (the app's reading: sentences, and where each word stands in them; without it the sky is silent) */
 if (api.destroyed) return;
 lap('data');
 const UA = ST.unitsAround, UH = ST.unitsHigh, NK = ST.stars.length, RD = Math.sqrt(UA * UH / Math.PI) * 1.04, wrapX = (d) => d - UA * Math.round(d / UA);
@@ -162,6 +163,16 @@ const MARKS = new Float32Array(marks), NMARK = MARKS.length / 8;   /* the kanji 
 const STR = 14, runs = [], threads = [], WORDS_AT = new Array(NK), WORDS = [], WSCALE = 0.07, HEROPX = 150;
 /* A WORD IS A PLACE, at a fourteenth of its kanji's scale (WSCALE): it has one fixed spot in its kanji's ring, and it grows as one comes to it like everything else. It comes as near as HEROPX tall. */
 const heroPx = (w) => Math.min(HEROPX, W / (w.wide + 7.7));
+/* THE SKY SPEAKS. When the hand has been still for five seconds a sentence of the reading passes: a fine light runs from kanji to kanji in the order the sentence is written with them,
+ * and the sentence stands at the foot, each kanji lit as the light reaches it. Nothing changes place; any touch ends it; then the sky is quiet for a quarter of a minute. */
+const KOF = new Map(); SK.kanji.forEach((r, i) => KOF.set(r[0], i)); const SENT = (CX && CX.sentences) || [], SAY = Q.get('say');
+let pass = null, lastHand = performance.now(), nextPass = performance.now() + (SAY ? 1500 : 6000), atWord = -1;
+const touched = () => { lastHand = performance.now(); if (pass && !pass.cut) pass.cut = lastHand; };
+function passStart(now) { let best = null; for (let n = 0; n < 60; n += 1) { const s = SENT[SAY ? (n * 37 + Number(SAY)) % SENT.length : Math.floor(Math.random() * SENT.length)]; if (!s || !s[1] || s[1].length > 46) continue;
+    const text = [...s[1]], stops = []; text.forEach((ch, ci) => { const k = KOF.get(ch); if (k !== undefined) stops.push([k, ci]); }); if (stops.length < 3 || stops.length > 14) continue;
+    let on = 0; for (const [k] of stops) { const D = cam.z - PZ[k]; if (D <= 0.3) continue; const sx = W / 2 + F * (PX[k] - cam.x) / D, sy = H / 2 - F * (PY[k] - cam.y) / D; if (sx > 20 && sx < W - 20 && sy > 20 && sy < H - 20) on += 1; }
+    const score = on / stops.length + (s[0] >= 0 ? 0.15 : 0) + (s[2] ? 0.05 : 0); if (on >= 2 && (!best || score > best.score)) best = { score, text, en: s[2] || '', stops }; }
+  if (best) pass = { ...best, t0: now, cut: 0 }; else nextPass = now + 4000; }
 const pushRun = (A, text, o) => { let total = 0; const cells = []; for (const ch of text) { const i = chars.get(ch); if (i === undefined) continue; cells.push(i); total += LO.adv[i]; } let x = o.align === 'left' ? 0 : o.align === 'right' ? -total : -total / 2;
   for (const i of cells) { runs.push(A[0], A[1], A[2], o.px || 0, o.py || 0, x + LO.adv[i] / 2, o.line || 0, i % LO.COLS, Math.floor(i / LO.COLS), o.size, o.kind, o.tone == null ? 1 : o.tone, total, o.room || 0); x += LO.adv[i]; } return total; };
 const KHI = new Float32Array(NK * STR);
@@ -432,17 +443,38 @@ const glyphs = (vao, sheet, tex, count) => { gl.uniform2f(U(pGlyph, 'uGrid'), sh
  * until the written one is whole (185 px) and then goes. By size alone, as everything here. */
 const hv = $('h'), hx = hv.getContext('2d'), HCOL = new Array(NK); for (let k = 0; k < NK; k += 1) { const t = 0.62 + 0.38 * clamp(ST.stars[k][5], 0, 1); HCOL[k] = 'rgb(252, 244, 221)'; }   /* (a kanji large enough to be written by the browser stands in its full light, however rare) */
 let heroDrawn = false, heroCount = 0;
-function heroes(t) { let any = false; heroCount = 0; const uH = Math.max(0.02, cam.z - holdZ); for (const k of order) { const D = cam.z - PZ[k]; if (D <= 0) continue; const par = SIZE[k] * F / D; if (par < 150) continue; const dn = SIZE[k] * F / (CAP * H), r = D / uH;
+function heroes(t) { let any = false; heroCount = 0; const uH = Math.max(0.02, cam.z - holdZ), begin = () => { if (any) return; hx.setTransform(DPR, 0, 0, DPR, 0, 0); hx.clearRect(0, 0, W, H); hx.textAlign = 'center'; hx.textBaseline = 'alphabetic'; any = true; }; for (const k of order) { const D = cam.z - PZ[k]; if (D <= 0) continue; const par = SIZE[k] * F / D; if (par < 150) continue; const dn = SIZE[k] * F / (CAP * H), r = D / uH;
     /* the same float, the same light and the same stepping back as the field's copy of it (see the glyph shader), so the two are one */
     const amp = 0.0045 * D * smooth(1.03, 1.55, r), ph = (PZ[k] * 7.31 + 0.137 - Math.floor(PZ[k] * 7.31 + 0.137)) * TAU, sx = W / 2 + F * (PX[k] + amp * Math.sin(t * 0.21 + ph) - cam.x) / D, sy = H / 2 - F * (PY[k] + amp * Math.cos(t * 0.17 + ph * 1.7) - cam.y) / D;
     if (sx < -par || sx > W + par || sy < -par || sy > H + par) continue; const aside = smooth(220, 330, par) * smooth(0.8, 1.5, Math.hypot(F * (PX[k] - cam.x) / D, F * (PY[k] - cam.y) / D) / par), tone = (1 - 0.60 * smooth(1.06, 1.75, r)) * lerp(1, 0.42, aside);
     const a = smooth(150, 185, par) * smooth(0.5 * dn, 0.94 * dn, D) * lerp(0.16, 1, smooth(0.50, 0.92, r)) * smooth(0.20, 0.34, r) * lerp(1, 0.36, aside) * (PIN[k] ? 1 : 1 - 0.55 * smooth(1.04, 1.5, r)); if (a < 0.004) continue;
-    if (!any) { hx.setTransform(DPR, 0, 0, DPR, 0, 0); hx.clearRect(0, 0, W, H); hx.textAlign = 'center'; hx.textBaseline = 'alphabetic'; any = true; }
+    begin();
     hx.globalAlpha = a; hx.fillStyle = `rgb(${Math.round(255 * lerp(0.36, 0.99, tone))}, ${Math.round(255 * lerp(0.44, 0.955, tone))}, ${Math.round(255 * lerp(0.62, 0.865, tone))})`; hx.font = `800 ${par.toFixed(2)}px ${FACE}`; hx.shadowColor = 'rgba(1, 3, 9, 0.55)'; hx.shadowBlur = par * 0.045; hx.shadowOffsetY = par * 0.016; hx.fillText(SK.kanji[k][0], sx, sy + 0.36 * par); heroCount += 1; }
   for (let i = 0; i < WORDS.length; i += 1) { const w = WORDS[i], D = cam.z - w.z; if (D <= 0) continue; const em = w.S * F / D; if (em < 112) continue; const dn = w.S * F / (CAP * H), a = smooth(112, 132, em) * smooth(0.5 * dn, 0.94 * dn, D) * smooth(0.50, 0.92, D / uH) * lerp(1, 0.3, smooth(2.6, 4.6, Math.hypot(F * (w.x - cam.x) / D, F * (w.y - cam.y) / D) / em)); if (a < 0.004) continue;
     const sx = W / 2 + F * (w.x - cam.x) / D, sy = H / 2 - F * (w.y - cam.y) / D, half = 0.5 * w.wide * em; if (sx < -half || sx > W + half || sy < -em || sy > H + em) continue;
-    if (!any) { hx.setTransform(DPR, 0, 0, DPR, 0, 0); hx.clearRect(0, 0, W, H); hx.textAlign = 'center'; hx.textBaseline = 'alphabetic'; any = true; }
+    begin();
     hx.globalAlpha = a; hx.fillStyle = w.tone === 3 ? 'rgb(252, 168, 117)' : w.tone === 2 ? 'rgb(252, 214, 128)' : 'rgb(214, 226, 248)'; hx.font = `800 ${em.toFixed(2)}px ${FACE}`; hx.shadowColor = 'rgba(1, 3, 9, 0.55)'; hx.shadowBlur = em * 0.05; hx.shadowOffsetY = em * 0.016; hx.fillText(SK.words[w.wi][0], sx, sy + 0.36 * em); }
+  /* a sentence the word one is at stands in, under it, the word in gold */
+  if (atWord >= 0 && CX && CX.wordSent) { const w = WORDS[atWord], D = cam.z - w.z, em = D > 0 ? w.S * F / D : 0, si = (CX.wordSent[w.wi] || [])[0], a = D > 0 ? smooth(104, 136, em) * (1 - smooth(2.6, 4.6, Math.hypot(F * (w.x - cam.x) / D, F * (w.y - cam.y) / D) / Math.max(em, 1))) : 0;
+    if (a > 0.01 && si !== undefined && SENT[si]) { begin(); const at = (CX.wordSentAt[w.wi] || [])[0] || [0, 0], full = [...SENT[si][1]]; let lo = 0, hi = full.length; if (full.length > 32) { lo = Math.max(0, Math.min(at[0] - 12, full.length - 32)); hi = Math.min(full.length, lo + 32); }
+      const pre = (lo > 0 ? '…' : '') + full.slice(lo, at[0]).join(''), mid = full.slice(at[0], at[0] + at[1]).join(''), post = full.slice(at[0] + at[1], hi).join('') + (hi < full.length ? '…' : ''), fs = clamp(0.15 * em, 13, 23), sx = W / 2 + F * (w.x - cam.x) / D, sy = H / 2 - F * (w.y - cam.y) / D + em * 1.74;
+      hx.font = `600 ${fs.toFixed(1)}px ${FACE}`; hx.textAlign = 'left'; hx.shadowColor = 'rgba(2, 5, 14, 0.9)'; hx.shadowBlur = 8; hx.shadowOffsetY = 0; const w0 = hx.measureText(pre).width, w1 = hx.measureText(mid).width, x0 = sx - (w0 + w1 + hx.measureText(post).width) / 2;
+      hx.globalAlpha = 0.78 * a; hx.fillStyle = 'rgb(232, 226, 208)'; hx.fillText(pre, x0, sy); hx.fillText(post, x0 + w0 + w1, sy); hx.globalAlpha = a; hx.fillStyle = 'rgb(250, 208, 128)'; hx.fillText(mid, x0 + w0, sy);
+      if (SENT[si][2]) { hx.font = `500 ${Math.max(11, fs * 0.62).toFixed(1)}px ${FACE}`; hx.textAlign = 'center'; hx.globalAlpha = 0.5 * a; hx.fillStyle = 'rgb(214, 208, 190)'; hx.fillText(SENT[si][2].length > 96 ? SENT[si][2].slice(0, 94) + '…' : SENT[si][2], sx, sy + fs * 1.15); }
+      hx.textAlign = 'center'; hx.shadowBlur = 0; } }
+  /* the sentence that is passing */
+  if (pass) { const now = performance.now(), per = 420, n = pass.stops.length, age = now - pass.t0, total = n * per + 2600, env = Math.min(1, age / 500) * (pass.cut ? Math.max(0, 1 - (now - pass.cut) / 350) : Math.min(1, Math.max(0, (total - age) / 800)));
+    if (age > total || env <= 0) { pass = null; nextPass = now + 12000 + Math.random() * 9000; }
+    else { begin(); const head = Math.min(n - 1, age / per), hi = Math.floor(head), pts = pass.stops.map(([k]) => { const D = cam.z - PZ[k]; return D > 0.3 ? [W / 2 + F * (PX[k] - cam.x) / D, H / 2 - F * (PY[k] - cam.y) / D, SIZE[k] * F / D] : null; });
+      hx.shadowBlur = 0; hx.shadowOffsetY = 0; hx.lineWidth = 1.3; hx.lineJoin = 'round'; hx.lineCap = 'round'; hx.strokeStyle = 'rgb(240, 200, 120)'; hx.globalAlpha = 0.55 * env; hx.beginPath(); let pen = false;
+      for (let i = 0; i <= hi + 1 && i < n; i += 1) { const q = pts[i]; if (!q) { pen = false; continue; } let x = q[0], y = q[1]; if (i === hi + 1) { const a = pts[hi]; if (!a) break; x = a[0] + (q[0] - a[0]) * (head - hi); y = a[1] + (q[1] - a[1]) * (head - hi); } if (pen) hx.lineTo(x, y); else { hx.moveTo(x, y); pen = true; } }
+      hx.stroke();
+      for (let i = 0; i <= hi; i += 1) { const q = pts[i]; if (!q) continue; const fresh = Math.max(0.35, 1 - (head - i) * 0.22), r = Math.max(9, Math.min(40, q[2] * 0.75)), g = hx.createRadialGradient(q[0], q[1], 0, q[0], q[1], r); g.addColorStop(0, 'rgba(250, 214, 140, 0.55)'); g.addColorStop(1, 'rgba(250, 214, 140, 0)');
+        hx.globalAlpha = env * fresh; hx.fillStyle = g; hx.beginPath(); hx.arc(q[0], q[1], r, 0, TAU); hx.fill(); if (q[2] < 22) { hx.fillStyle = 'rgb(252, 240, 214)'; hx.font = `800 19px ${FACE}`; hx.fillText(SK.kanji[pass.stops[i][0]][0], q[0], q[1] - 12); } }
+      const fs = W < 720 ? 15 : 20, y = H - api.S.foot - (W < 720 ? 76 : 96), str = pass.text.join(''); hx.font = `600 ${fs}px ${FACE}`; hx.textAlign = 'left'; const x0 = (W - hx.measureText(str).width) / 2; hx.shadowColor = 'rgba(2, 5, 14, 0.9)'; hx.shadowBlur = 8;
+      hx.globalAlpha = 0.80 * env; hx.fillStyle = 'rgb(236, 230, 212)'; hx.fillText(str, x0, y); hx.fillStyle = 'rgb(250, 208, 128)'; hx.globalAlpha = env; for (let i = 0; i <= hi; i += 1) { const ci = pass.stops[i][1]; hx.fillText(pass.text[ci], x0 + hx.measureText(pass.text.slice(0, ci).join('')).width, y); }
+      if (pass.en) { hx.font = `500 13px ${FACE}`; hx.textAlign = 'center'; hx.globalAlpha = 0.55 * env; hx.fillStyle = 'rgb(214, 208, 190)'; hx.fillText(pass.en.length > 110 ? pass.en.slice(0, 108) + '…' : pass.en, W / 2, y + 22); }
+      hx.textAlign = 'center'; hx.shadowBlur = 0; } }
   if (!any && heroDrawn) { hx.setTransform(DPR, 0, 0, DPR, 0, 0); hx.clearRect(0, 0, W, H); } heroDrawn = any; }
 const MOON = [Number(Q.get('moonx') || 74.6), Number(Q.get('moony') || 35.9), Number(Q.get('moonr') || 11)], INK = (Q.get('ink') || '0.010,0.016,0.036,0.52').split(',').map(Number);   /* (trial numbers for looking; the defaults are the sky's) */
 const frames = []; let lastT = 0;
@@ -459,6 +491,7 @@ function draw(now) { if (api.destroyed) return; requestAnimationFrame(draw); if 
   gl.useProgram(pDot); eyeTo(pDot, t); gl.uniform1f(U(pDot, 'uDpr'), DPR); gl.bindVertexArray(vDot); gl.drawArrays(gl.POINTS, 0, NDOT);
   gl.useProgram(pGlyph); eyeTo(pGlyph, t); gl.uniform1f(U(pGlyph, 'uCap'), CAP); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(U(pGlyph, 'uT'), 0); glyphs(vRuns, LO, tLo, NRUN); glyphs(vKanji, HI, tHi, NK); if (NWR) glyphs(vWRuns, LO, tLo, NWR); if (NWK) glyphs(vWKan, HI, tHi, NWK);
   gl.useProgram(pSea); gl.uniform4f(U(pSea, 'uV'), W, H, F, t); gl.uniform2f(U(pSea, 'uSea'), seaX, api.S.foot); gl.bindVertexArray(vSea); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  if (!pass && !flight && SENT.length && now - lastHand > (SAY ? 1000 : 5000) && now > nextPass) passStart(now);
   gl.bindVertexArray(null); heroes(t); if (dirty) { dirty = false; where(); } }
 
 /* ------------------------------------------------------------------ where one is, in one line: the realm and the family under the middle of the window */
@@ -468,7 +501,7 @@ function where() { let best = null, bd = 1e9; for (const f of FAM) { const d = M
   const near = []; for (let k = 0; k < NK; k += 1) { const D = cam.z - PZ[k]; if (D <= 0) continue; const par = SIZE[k] * F / D; if (par < 150) continue; const d = Math.hypot(F * (PX[k] - cam.x) / D, F * (PY[k] - cam.y) / D) / par; if (d < 2.6) near.push([d, k, par]); }
   near.sort((a, b) => a[0] - b[0]); const kk = near.length && near[0][0] < 1.3 ? near[0][1] : -1; buildWorlds(near.filter((q) => q[2] >= 300).slice(0, 3).map((q) => q[1]));
   let ww = -1, wd = 1e9; if (kk >= 0) for (const i of WORDS_AT[kk] || []) { const w = WORDS[i], D = cam.z - w.z; if (D <= 0) continue; const em = w.S * F / D; if (em < 56) continue; const d = Math.hypot(F * (w.x - cam.x) / D, F * (w.y - cam.y) / D) / em; if (d < 3.2 && d < wd) { wd = d; ww = i; } }
-  const fam = kk >= 0 ? FOF[kk] : best, far = cam.z > 0.72 * ZMAX, realm = fam ? ST.realms[fam.c.realm] : null, named = kk >= 0 || (best && bd < 1.5 && cam.z < 0.4 * ZMAX), river = !far && kk < 0 && NKA > 0 && Math.hypot(cam.x, cam.y) > RD + 1.2;
+  atWord = ww; const fam = kk >= 0 ? FOF[kk] : best, far = cam.z > 0.72 * ZMAX, realm = fam ? ST.realms[fam.c.realm] : null, named = kk >= 0 || (best && bd < 1.5 && cam.z < 0.4 * ZMAX), river = !far && kk < 0 && NKA > 0 && Math.hypot(cam.x, cam.y) > RD + 1.2;
   const key = (far ? 'all' : river ? 'river' : named ? 'f' + fam.c.i : cam.z > 0.3 * ZMAX ? 'sky' : realm ? 'r' + realm.i : '') + '/' + kk + '/' + ww; if (key === whereKey) return; whereKey = key;
   const parts = far ? [W < 720 ? '宙&ensp;the whole sky' : '宙&ensp;the whole sky: eight realms'] : river ? ['天の川&ensp;the river of kana, in the order of the kana']
     : !named && cam.z > 0.3 * ZMAX ? ['宙&ensp;the sky']
@@ -476,7 +509,7 @@ function where() { let best = null, bd = 1e9; for (const f of FAM) { const d = M
   whereEl.innerHTML = parts.map((q, i) => (i === parts.length - 1 && parts.length > 1 ? '<b>' + q + '</b>' : q)).join('&ensp;›&ensp;'); }
 
 /* ------------------------------------------------------------------ the hand */
-const hint = $('hint'), used = () => { if (hint.classList.contains('on')) hint.classList.remove('on'); };
+const hint = $('hint'), used = () => { touched(); if (hint.classList.contains('on')) hint.classList.remove('on'); };
 cv.addEventListener('wheel', (e) => { e.preventDefault(); used(); flight = null; const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
   if (e.ctrlKey) pinchStroke(px, py, Math.exp(-e.deltaY / 100));
   else if (e.deltaMode !== 0) pinchStroke(px, py, Math.exp(-e.deltaY * 0.06));       /* a mouse wheel that counts in lines: nearer and farther */
@@ -486,7 +519,7 @@ let gs = 1; cv.addEventListener('gesturestart', (e) => { e.preventDefault(); gs 
 const fingers = new Map(); let grab = null, two = null;
 const spot = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 const grabAt = (px, py, fresh) => { const h = under(px, py), A = [h.A[0], h.A[1], h.A[2]]; project(A, p0); return { A, ox: p0[0] - px, oy: p0[1] - py, x0: px, y0: py, t0: fresh ? performance.now() : 0, moved: !fresh }; };
-cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.button !== 0) return; flight = null; const [px, py] = spot(e); fingers.set(e.pointerId, [px, py]); try { cv.setPointerCapture(e.pointerId); } catch (err) { /* it has gone already */ }
+cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.button !== 0) return; flight = null; touched(); const [px, py] = spot(e); fingers.set(e.pointerId, [px, py]); try { cv.setPointerCapture(e.pointerId); } catch (err) { /* it has gone already */ }
   if (fingers.size === 1) { grab = grabAt(px, py, true); two = null; }
   else if (fingers.size === 2) { grab = null; const [a, b] = [...fingers.values()], h = under((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); two = { A: [h.A[0], h.A[1], h.A[2]], min: h.min, k: h.k, d0: Math.max(8, Math.hypot(a[0] - b[0], a[1] - b[1])), D0: cam.z - h.A[2], opened: false }; } });
 cv.addEventListener('pointermove', (e) => { if (!fingers.has(e.pointerId)) return; const [px, py] = spot(e); fingers.set(e.pointerId, [px, py]);
@@ -498,7 +531,7 @@ const lift = (e, click) => { if (!fingers.has(e.pointerId)) return; const [px, p
   if (fingers.size === 1) { const [q] = [...fingers.values()]; grab = grabAt(q[0], q[1], false); }   /* (one finger of two stays: it goes on carrying from where it is, with no jump) */
   else if (click && g && !g.moved && performance.now() - g.t0 < 600) clickAt(px, py); };
 cv.addEventListener('pointerup', (e) => lift(e, true)); cv.addEventListener('pointercancel', (e) => lift(e, false));
-const onKey = (e) => { if (e.key !== 'Escape' || !trail.length || resting) return; const b = trail.pop(); flyTo([b.x, b.y, b.hold], Math.max(0.05, b.z - b.hold), { back: true }); };
+const onKey = (e) => { if (e.key !== 'Escape' || !trail.length || resting) return; touched(); const b = trail.pop(); flyTo([b.x, b.y, b.hold], Math.max(0.05, b.z - b.hold), { back: true }); };
 window.addEventListener('keydown', onKey); api.cleanup.push(() => window.removeEventListener('keydown', onKey));
 const ro = new ResizeObserver(size); ro.observe(root); window.addEventListener('resize', size); api.cleanup.push(() => { ro.disconnect(); window.removeEventListener('resize', size); });
 
@@ -512,6 +545,6 @@ size(); { const at = Q.get('at'), first = at ? FAM.find((f) => f.c.key === at) :
   bound(); stroke.A[0] = cam.x; stroke.A[1] = cam.y; stroke.A[2] = holdZ; seaCam[0] = cam.x; }   /* (34 px to the unit in a wide window, as the app's sky opens; in a narrow one farther off, so the whole figure of 言 stands in it) */
 if (Q.get('fps')) { const m = $('meter'); m.hidden = false; setInterval(() => { if (!frames.length) return; const s = frames.slice().sort((a, b) => a - b); m.textContent = 'frame ' + s[s.length >> 1].toFixed(1) + ' ms · worst ' + s[s.length - 1].toFixed(1) + ' ms'; }, 500); }
 $('wait').remove(); lap('ready'); requestAnimationFrame(draw);
-window.__ONE__ = { cam, project, under, pinchStroke, carryStroke, hold, flyTo, clickAt, trail, WORDS, get items() { return worldItems; }, get flying() { return !!flight; }, P, SIZE, PIN, NN, WORDS_AT, words: SK.words, kanji: SK.kanji, FAM, frames, stats, times, RD, get F() { return F; }, get ZMAX() { return ZMAX; }, get size() { return [W, H]; }, get heroes() { return heroCount; }, get paper() { return !!paperAt; }, get holdZ() { return holdZ; }, PZ, marks: NMARK, KX, KY, KZ, KS, KW, kanaWords: KANA, RK1, counts: { kanji: NK, kana: NKA, writing: NRUN, segments: NSEG, chars: chars.size } };
+window.__ONE__ = { cam, project, under, pinchStroke, carryStroke, hold, flyTo, clickAt, trail, WORDS, get items() { return worldItems; }, get flying() { return !!flight; }, get passing() { return pass ? { text: pass.text.join(''), stops: pass.stops.length } : null; }, sentences: SENT.length, P, SIZE, PIN, NN, WORDS_AT, words: SK.words, kanji: SK.kanji, FAM, frames, stats, times, RD, get F() { return F; }, get ZMAX() { return ZMAX; }, get size() { return [W, H]; }, get heroes() { return heroCount; }, get paper() { return !!paperAt; }, get holdZ() { return holdZ; }, PZ, marks: NMARK, KX, KY, KZ, KS, KW, kanaWords: KANA, RK1, counts: { kanji: NK, kana: NKA, writing: NRUN, segments: NSEG, chars: chars.size } };
 api.cleanup.push(() => { const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); if (window.__ONE__ && window.__ONE__.cam === cam) delete window.__ONE__; });
 }
