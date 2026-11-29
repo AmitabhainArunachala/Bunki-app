@@ -76,7 +76,11 @@
     const sx = (x, q = v) => (x - q.x) * q.k + Wd / 2, sy = (y, q = v) => (y - q.y) * q.k + (Hd - foot) / 2, wx = (px, q = v) => (px - Wd / 2) / q.k + q.x, wy = (py, q = v) => (py - (Hd - foot) / 2) / q.k + q.y;
     function fit(m) { const lay = layOf(m), top = 62, bot = 64, k = Math.min((Wd - 150) / lay.cols, (Hd - foot - top - bot) / lay.rows); return { x: lay.cols / 2 + 30 / k, y: lay.rows / 2 - (top - bot) / 2 / k, k }; }   // (the whole wall, clear of the seals at the right, of the top controls and of the line at the foot)
     const palette = () => { const cs = getComputedStyle(wrap), g = (n, d) => (cs.getPropertyValue(n) || '').trim() || d; return { deep: g('--sky-deep', '#081737'), ink: g('--sky-text', '#efe6cf'), mark: g('--sky-mark', '#f2c14e'), far: g('--sky-textFar', '#9fb0cc') }; };
-    function size() { const r = wrap.getBoundingClientRect(), w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height)), d = Math.min(2.5, window.devicePixelRatio || 1); foot = S.foot || 0; if (w === Wd && h === Hd && d === dpr && cv.width === Math.round(w * d)) return false; Wd = w; Hd = h; dpr = d; cv.width = Math.round(w * d); cv.height = Math.round(h * d); return true; }
+    function size() { const r = wrap.getBoundingClientRect(), w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height)), d = Math.min(2.5, window.devicePixelRatio || 1); foot = opt.foot ? Math.max(0, Math.round(opt.foot() || 0)) : S.foot || 0;
+      /* (the foot is asked of the app itself, in the sky's own rounding. The sky's kept measure S.foot is renewed every 32nd frame only, and stays nought for up to half a second after a kanji's page
+       *  closes over the wall; the two resting pictures are kept under a key that holds the foot, so a switch to colour in that half second painted its picture again: 167 ms in place of 0.2 ms,
+       *  and the wall stood fitted as if the app's bar were not there. Measured: universe-level-up/tools/wall-colour-key.mjs) */
+      if (w === Wd && h === Hd && d === dpr && cv.width === Math.round(w * d)) return false; Wd = w; Hd = h; dpr = d; cv.width = Math.round(w * d); cv.height = Math.round(h * d); return true; }
 
     /* ------------------------------------------------------------ writing the wall */
     function glyphs(g, m, c0, r0, c1, r1, px, ox, oy) { const lay = layOf(m), colour = m === 'colour', w = U.wall; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
