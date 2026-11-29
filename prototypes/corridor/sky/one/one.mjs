@@ -126,7 +126,7 @@ const readingOf = (r) => { const on = (r[2] && r[2][0]) || '', kun = ((r[3] && r
 const WORDS_ROUND = 8, FACE = '"Shippori Mincho B1", "Noto Serif JP", serif';
 for (const r of SK.kanji) { want(r[0]); want(readingOf(r)); want(r[1] || ''); }
 for (const c of ST.constellations) want(c.key + '  ' + (c.gloss || ''));
-for (const pt of SK.parts || []) { want(pt[0] || ''); want(pt[2] || ''); }
+for (const pt of SK.parts || []) { want(pt[0] || ''); want(pt[2] || ''); } want('·');
 for (const r of ST.realms) want(r.mark + '  ' + r.name);
 const glossOf = (w) => (w[1] || '').split(/[,;(]/)[0].trim().slice(0, 26);
 for (const w of KANA) { want(w[0]); want(glossOf(w)); }
@@ -160,13 +160,15 @@ for (const r of ST.realms) { let sx = 0, sy = 0, sw = 0; for (const f of FAM) if
 const MARKS = new Float32Array(marks), NMARK = MARKS.length / 8;   /* the kanji themselves stand up to 420 px tall: their own sheet at twice the grain */
 
 /* ------------------------------------------------------------------ what is drawn: glyphs, each hanging from one fixed place */
-const STR = 14, runs = [], threads = [], WORDS_AT = new Array(NK), WORDS = [], WSCALE = 0.07, HEROPX = 150;
+const STR = 14, runs = [], threads = [], WORDS_AT = new Array(NK), WORDS = [], WSCALE = 0.07, HEROPX = 150, SOUND_AT = new Array(NK), LINE = new Array(NK);
+/* THE SOUND FAMILIES of the sky's own data: kanji that share a written part and the on-reading it carries (吾 gives ゴ to 語 and 悟). At a kanji they are named on its parts line in gold, and a click on one is a flight to it. */
+const SOUNDS = new Map(); for (const row of SK.sound || []) SOUNDS.set(row[0] + '|' + row[1], row[2]);
 /* A WORD IS A PLACE, at a fourteenth of its kanji's scale (WSCALE): it has one fixed spot in its kanji's ring, and it grows as one comes to it like everything else. It comes as near as HEROPX tall. */
 const heroPx = (w) => Math.min(HEROPX, W / (w.wide + 7.7));
 /* THE SKY SPEAKS. When the hand has been still for five seconds a sentence of the reading passes: a fine light runs from kanji to kanji in the order the sentence is written with them,
  * and the sentence stands at the foot, each kanji lit as the light reaches it. Nothing changes place; any touch ends it; then the sky is quiet for a quarter of a minute. */
 const KOF = new Map(); SK.kanji.forEach((r, i) => KOF.set(r[0], i)); const SENT = (CX && CX.sentences) || [], SAY = Q.get('say');
-let pass = null, lastHand = performance.now(), nextPass = performance.now() + (SAY ? 1500 : 6000), atWord = -1;
+let pass = null, lastHand = performance.now(), nextPass = performance.now() + (SAY ? 1500 : 6000), atWord = -1, atKanji = -1;
 const touched = () => { lastHand = performance.now(); if (pass && !pass.cut) pass.cut = lastHand; };
 function passStart(now) { let best = null; for (let n = 0; n < 60; n += 1) { const s = SENT[SAY ? (n * 37 + Number(SAY)) % SENT.length : Math.floor(Math.random() * SENT.length)]; if (!s || !s[1] || s[1].length > 46) continue;
     const text = [...s[1]], stops = []; text.forEach((ch, ci) => { const k = KOF.get(ch); if (k !== undefined) stops.push([k, ci]); }); if (stops.length < 3 || stops.length > 14) continue;
@@ -180,9 +182,11 @@ order.forEach((k, n) => { const r = SK.kanji[k], A = [PX[k], PY[k], PZ[k]], S = 
   KHI.set([A[0], A[1], A[2], 0, 0, 0, 0, k % HI.COLS, Math.floor(k / HI.COLS), S, PIN[k] ? 0 : 5, tone, 1, 0], n * STR);
   pushRun(A, readingOf(r), { size: S, kind: 1, py: -0.66, tone: 0.96, room }); pushRun(A, r[1] || '', { size: S, kind: 1, py: -0.66, line: -1.15, tone: 0.64, room });
   /* its parts under its meaning: the radical in red, the part that gives the sound with that sound ("言 say + 吾 i ゴ"). A third line, written only when the kanji stands large. */
-  { const bits = []; for (const pi of r[5] || []) { const pt = (SK.parts || [])[pi]; if (!pt || !pt[0]) continue; if (bits.length) bits.push(['  +  ', 0.5]); bits.push([pt[0], pi === r[8] ? 2 : 0.92]); if (pt[2]) bits.push([' ' + pt[2], 0.56]); if (pi === r[6] && r[7]) bits.push([' ' + r[7], 0.80]); }
-    let total = 0; const cells = []; for (const [text, tone] of bits) for (const ch of text) { const ci = chars.get(ch); if (ci === undefined) continue; cells.push([ci, tone]); total += LO.adv[ci]; }
-    let x = -total / 2; if (cells.length > 2) for (const [ci, tone] of cells) { runs.push(A[0], A[1], A[2], 0, -0.66, x + LO.adv[ci] / 2, -2.42, ci % LO.COLS, Math.floor(ci / LO.COLS), S, 1, tone, total, room); x += LO.adv[ci]; } }
+  { const bits = [], sibs = r[6] >= 0 && r[7] ? (SOUNDS.get(r[6] + '|' + r[7]) || []).filter((q) => q !== k && q >= 0 && q < NK).slice(0, 4) : [];
+    for (const pi of r[5] || []) { const pt = (SK.parts || [])[pi]; if (!pt || !pt[0]) continue; if (bits.length) bits.push(['  +  ', 0.5]); bits.push([pt[0], pi === r[8] ? 2 : 0.92]); if (pt[2]) bits.push([' ' + pt[2], 0.56]); if (pi === r[6] && r[7] && !sibs.length) bits.push([' ' + r[7], 0.80]); }
+    if (sibs.length && bits.length) { bits.push(['  ·  ' + r[7] + ' as in ', 0.62]); for (const q of sibs) bits.push([SK.kanji[q][0], 1.3, q]); }
+    let total = 0; const cells = []; for (const [text, tone, to] of bits) for (const ch of text) { const ci = chars.get(ch); if (ci === undefined) continue; cells.push([ci, tone, to]); total += LO.adv[ci]; }
+    let x = -total / 2; if (cells.length > 2) { LINE[k] = { total, room }; for (const [ci, tone, to] of cells) { runs.push(A[0], A[1], A[2], 0, -0.66, x + LO.adv[ci] / 2, -2.42, ci % LO.COLS, Math.floor(ci / LO.COLS), S, 1, tone, total, room); if (to !== undefined) (SOUND_AT[k] || (SOUND_AT[k] = [])).push({ k: to, x: x + LO.adv[ci] / 2 }); x += LO.adv[ci]; } } }
   /* its words stand round it, each written outward from the kanji, in the places where no neighbour stands near (a kanji in a crowded stroke of its figure shows fewer);
    * the commonest word takes the place nearest the top */
   const free = []; for (let j = 0; j < WORDS_ROUND; j += 1) { const al = (205 - (j + 0.5) * 230 / WORDS_ROUND) * Math.PI / 180; let open = true; around(A[0], A[1], (m) => { if (!open || m === k || Math.abs(PZ[m] - PZ[k]) > 0.45) return; const dx = PX[m] - A[0], dy = PY[m] - A[1], d = Math.hypot(dx, dy); if (d > 1.2 * (S + SIZE[m]) + 0.1) return;
@@ -190,9 +194,15 @@ order.forEach((k, n) => { const r = SK.kanji[k], A = [PX[k], PY[k], PZ[k]], S = 
   free.sort((a, b) => Math.abs(a - TAU / 4) - Math.abs(b - TAU / 4) || b - a); if (!free.length) stats.kanjiWithNoWordPlace += 1;
   const ws = (ST.wordsOf[k] || []).slice(0, free.length); stats.wordsShown += ws.length; ws.forEach((wi, j) => { const al = free[j], cs = Math.cos(al), sn = Math.sin(al), rad = Math.abs(cs) > 0.9 ? 0.72 : Math.abs(cs) > 0.5 ? 0.86 : 0.80, text = SK.words[wi][0];
     let wide = 0; for (const ch of text) { const ci = chars.get(ch); if (ci !== undefined) wide += LO.adv[ci]; }
-    const Sw = WSCALE * S, wx = A[0] + rad * cs * S + (cs < 0 ? -0.5 : 0.5) * wide * Sw, wy = A[1] + (rad * sn + 0.03) * S, i0 = runs.length / STR; pushRun([wx, wy, A[2]], text, { size: Sw, kind: 2 });
-    (WORDS_AT[k] || (WORDS_AT[k] = [])).push(WORDS.length); WORDS.push({ wi, k, x: wx, y: wy, z: A[2], S: Sw, wide, i0, n: runs.length / STR - i0, tone: 1 });
-    const r0 = 0.52 / Math.max(Math.abs(cs), Math.abs(sn)) + 0.02, r1 = rad - 0.045; if (r1 > r0 + 0.02) threads.push(A[0], A[1], A[2], r0 * cs, r0 * sn + 0.015, r1 * cs, r1 * sn + 0.03, S); }); });   /* a fine thread from the kanji to each of its words */
+    const Sw = WSCALE * S, wx = A[0] + rad * cs * S + (cs < 0 ? -0.5 : 0.5) * wide * Sw, wy = A[1] + (rad * sn + 0.03) * S, i0 = runs.length / STR; pushRun([wx, wy, A[2]], text, { size: Sw, kind: 2, room: 16 });
+    (WORDS_AT[k] || (WORDS_AT[k] = [])).push(WORDS.length); WORDS.push({ wi, k, x: wx, y: wy, z: A[2], S: Sw, wide, i0, n: runs.length / STR - i0, tone: 1, reach: 16 });
+    const r0 = 0.52 / Math.max(Math.abs(cs), Math.abs(sn)) + 0.02, r1 = rad - 0.045; if (r1 > r0 + 0.02) threads.push(A[0], A[1], A[2], r0 * cs, r0 * sn + 0.015, r1 * cs, r1 * sn + 0.03, S); });   /* a fine thread from the kanji to each of its words */
+  /* A SECOND RING, for a kanji with more words than the first ring has places: the next commonest, a little smaller, farther out, in the directions that are open; they are written when one is nearer still */
+  const more = ws.length >= 3 ? (ST.wordsOf[k] || []).slice(ws.length, ws.length + 8) : []; if (more.length) { const free2 = []; for (let j = 0; j < 8; j += 1) { const al = (205 - j * 230 / 7) * Math.PI / 180; let open = true;
+      around(A[0], A[1], (m) => { if (!open || m === k || Math.abs(PZ[m] - PZ[k]) > 0.45) return; const dx = PX[m] - A[0], dy = PY[m] - A[1], d = Math.hypot(dx, dy); if (d > 1.62 * S + 0.6 * SIZE[m]) return; let da = Math.abs(Math.atan2(dy, dx) - al) % TAU; if (da > Math.PI) da = TAU - da; if (da < 0.72) open = false; }); if (open) free2.push(al); }
+    free2.sort((a, b) => Math.abs(a - TAU / 4) - Math.abs(b - TAU / 4) || b - a); more.slice(0, free2.length).forEach((wi, j) => { const al = free2[j], cs = Math.cos(al), sn = Math.sin(al), rad = 1.30, text = SK.words[wi][0]; let wide = 0; for (const ch of text) { const ci = chars.get(ch); if (ci !== undefined) wide += LO.adv[ci]; }
+      const Sw = 0.058 * S, wx = A[0] + rad * cs * S + (cs < 0 ? -0.5 : 0.5) * wide * Sw, wy = A[1] + (rad * sn + 0.03) * S, i0 = runs.length / STR; pushRun([wx, wy, A[2]], text, { size: Sw, kind: 2, room: 30 });
+      WORDS_AT[k].push(WORDS.length); WORDS.push({ wi, k, x: wx, y: wy, z: A[2], S: Sw, wide, i0, n: runs.length / STR - i0, tone: 1, reach: 30 }); stats.wordsShown += 1; threads.push(A[0], A[1], A[2], 1.12 * cs, 1.12 * sn + 0.03, (rad - 0.04) * cs, (rad - 0.04) * sn + 0.03, S); }); } });
 for (const f of FAM) pushRun([f.x, f.y + f.lo - 1.25, f.z], f.c.key + '  ' + (f.c.gloss || ''), { size: 2 * f.fr, kind: 3, tone: (f.c.tier || 4) <= 2 ? 1 : 0.82 });
 for (const r of ST.realms) { const th = TAU / 4 - TAU * ((r.from + r.to) / 2) / UA, cs = Math.cos(th); pushRun([(RK1 + 1.8) * cs, (RK1 + 1.8) * Math.sin(th), ZRIM], r.mark + '  ' + r.name, { size: 1, kind: 4, align: cs > 0.2 ? 'left' : cs < -0.2 ? 'right' : 'centre' }); }
 for (const r of ST.realms) { const th = TAU / 4 - TAU * ((r.from + r.to) / 2) / UA; pushRun([(RK1 + 2.6) * Math.cos(th), (RK1 + 2.6) * Math.sin(th), ZRIM], r.mark, { size: 1, kind: 8 }); }
@@ -262,7 +272,9 @@ function flyStep(now) { const f = flight; if (!f) return; const u = clamp((now -
   dirty = true; if (u >= 1) { flight = null; project(stroke.A, p0); stroke.X = p0[0]; stroke.Y = p0[1]; } }
 const famDist = (f) => Math.max(F / 90, 2.5 * f.fr * F / H, 2.3 * f.fr * F / W), flyKanji = (k) => flyTo([PX[k], PY[k], PZ[k]], SIZE[k] * F / (CAP * H)), flyWord = (i) => flyTo([WORDS[i].x, WORDS[i].y, WORDS[i].z], WORDS[i].S * F / heroPx(WORDS[i]));
 /** A click. On a thing one is not yet at: the eye goes to it. On the thing one stands at (a kanji or a word as near as it comes): the app's own page of it opens. */
-function clickAt(px, py) { const h = under(px, py);
+function clickAt(px, py) { if (atKanji >= 0 && SOUND_AT[atKanji]) { const k = atKanji, D = cam.z - PZ[k], par = SIZE[k] * F / D, L = LINE[k], em = Math.min(par * 0.18, 34, L.room * (F / D) / Math.max(L.total, 1)), sx = W / 2 + F * (PX[k] - cam.x) / D, sy = H / 2 - F * (PY[k] - cam.y) / D + 0.66 * par + 2.42 * em;
+    if (par >= 300 && Math.abs(py - sy) < 0.8 * em) for (const sb of SOUND_AT[k]) if (Math.abs(px - (sx + sb.x * em)) < 0.62 * em) return flyKanji(sb.k); }   /* a kanji that shares the sound part, on the parts line: the eye goes to it */
+  const h = under(px, py);
   if (h.item >= 0) { const it = worldItems[h.item]; if (it.type === 'k') { const from = atWord >= 0 ? WORDS[atWord].wi : -1, by = (WORDS_AT[it.k] || []).find((i) => WORDS[i].wi === from); flyKanji(it.k); cameBy = by === undefined ? -1 : by; return true; } const at = (WORDS_AT[it.home] || []).find((i) => WORDS[i].wi === it.wi); return at !== undefined ? flyWord(at) : flyKanji(it.home); }
   if (h.word >= 0) { const w = WORDS[h.word], em = w.S * F / (cam.z - w.z); if (em >= 0.8 * heroPx(w)) { const wd = SK.words[w.wi]; return openIt({ kind: 'word', word: wd[0], reading: wd[1] }); } return flyWord(h.word); }
   if (h.kana >= 0 && KS[h.kana] * F / (cam.z - KZ[h.kana]) >= 12) return openIt({ kind: 'word', word: KANA[h.kana][0], reading: KANA[h.kana][0] });
@@ -307,10 +319,10 @@ void main(){ float D = uC.z - aA.z; if (D < 0.05) { gl_Position = vec4(2., 2., 2
   /* WHAT STANDS OFF THE EYE'S AXIS STEPS BACK. lat = how far a thing stands from the middle of the window, in its own size. A large kanji beside the one the eye is at dims and loses its
    * reading and words; a word's siblings dim; only the word one is at shows its world. A function of where the eye is and of nothing else: carry the eye to the neighbour and they change places. */
   float px0 = size*sc, lat = length((aA.xy - uC.xy)*sc)/max(px0, 1.), aside = 0.;
-  if (isKanji) { aside = smoothstep(220., 330., px0)*smoothstep(0.8, 1.5, lat); a *= mix(1., 0.36, aside); if (kind > 4.5) a *= 1. - 0.55*smoothstep(1.04, 1.5, D/uHold); }   /* (and a family's rarer kanji are fainter the deeper they lie) */
+  if (isKanji) { aside = smoothstep(220., 330., px0)*smoothstep(0.8, 1.5, lat); a *= mix(1., 0.36, aside); if (kind > 4.5) a *= (1. - 0.55*smoothstep(1.04, 1.5, D/uHold))*(1. - 0.35*smoothstep(120., 260., px0)*smoothstep(1.2, 1.6, D/uHold)); }   /* (and a family's rarer kanji are fainter the deeper they lie) */
   else if (kind < 1.5) a *= (1. - smoothstep(220., 330., px0)*smoothstep(0.8, 1.5, lat))*(aO.y < -2. ? smoothstep(230., 330., px0) : 1.);
-  else if (kind < 2.5) a *= (1. - smoothstep(16., 24., lat))*mix(1., 0.3, smoothstep(60., 100., px0)*smoothstep(2.6, 4.6, lat));
-  else if (kind > 9.5 && kind < 10.5) a *= 1. - smoothstep(16., 24., lat);                     /* (a word's reading goes with the word) */
+  else if (kind < 2.5) a *= (1. - smoothstep(aR.y, aR.y*1.5, lat))*mix(1., 0.3, smoothstep(60., 100., px0)*smoothstep(2.6, 4.6, lat));   /* (aR.y: how far from the middle a word of this ring may stand, in its own em: 16 for the first ring, 30 for the second) */
+  else if (kind > 9.5 && kind < 10.5) a *= (1. - smoothstep(aR.y, aR.y*1.5, lat))*mix(1., 0.3, smoothstep(60., 100., px0)*smoothstep(2.6, 4.6, lat));                     /* (a word's reading goes with the word) */
   else if (kind > 10.5) a *= 1. - smoothstep(2.6, 4.6, lat);
   if (a < 0.004) { gl_Position = vec4(2., 2., 2., 1.); return; }
   vec2 c = (aA.xy + drift(aA.z, D) - uC.xy)*sc + aP*par + aO*em + aQ*em*${CR};
@@ -319,7 +331,7 @@ void main(){ float D = uC.z - aA.z; if (D < 0.05) { gl_Position = vec4(2., 2., 2
 precision highp float; in vec2 vUV; in float vA; in float vTone; in float vScale; in float vHere; flat in float vKind; uniform sampler2D uT; uniform vec2 uSdf; out vec4 o;
 void main(){ float d = texture(uT, vUV).r, w = clamp(0.7/(uSdf.x*vScale), 0.003, 0.24), core = smoothstep(0.75 - w, 0.75 + w, d);
   bool kanji = vKind < 0.5 || (vKind > 4.5 && vKind < 5.5) || (vKind > 11.5 && vKind < 12.5);
-  vec3 col = kanji ? mix(vec3(0.36, 0.44, 0.62), vec3(0.99, 0.955, 0.865), vTone) : vKind < 1.5 ? (vTone > 1.5 ? vec3(0.96, 0.43, 0.30) : vec3(0.94, 0.90, 0.79)*vTone) : vKind < 2.5 ? (vTone > 2.5 ? vec3(0.99, 0.66, 0.46) : vTone > 1.5 ? vec3(0.99, 0.84, 0.50) : vec3(0.80, 0.86, 0.96)) : vKind < 3.5 ? mix(vec3(0.96, 0.80, 0.50)*vTone, vec3(0.97, 0.40, 0.28), vHere) : vKind < 4.5 ? vec3(0.74, 0.82, 0.95) : vKind < 6.5 ? mix(vec3(0.70, 0.80, 0.96), vec3(0.97, 0.93, 0.84), vTone) : vKind < 7.5 ? vec3(0.84, 0.82, 0.76)*vTone : vKind < 8.5 ? vec3(0.80, 0.86, 0.96) : vKind < 10.5 ? vec3(0.95, 0.90, 0.78) : vKind < 11.5 ? vec3(0.66, 0.64, 0.58) : vKind < 13.5 ? vec3(0.80, 0.86, 0.96) : vec3(0.76, 0.73, 0.64);   /* (a word of the learner's own is gold, one of them that is slipping is warmer still) */
+  vec3 col = kanji ? mix(vec3(0.36, 0.44, 0.62), vec3(0.99, 0.955, 0.865), vTone) : vKind < 1.5 ? (vTone > 1.5 ? vec3(0.96, 0.43, 0.30) : vTone > 1.15 ? vec3(0.98, 0.82, 0.50) : vec3(0.94, 0.90, 0.79)*vTone) : vKind < 2.5 ? (vTone > 2.5 ? vec3(0.99, 0.66, 0.46) : vTone > 1.5 ? vec3(0.99, 0.84, 0.50) : vec3(0.80, 0.86, 0.96)) : vKind < 3.5 ? mix(vec3(0.96, 0.80, 0.50)*vTone, vec3(0.97, 0.40, 0.28), vHere) : vKind < 4.5 ? vec3(0.74, 0.82, 0.95) : vKind < 6.5 ? mix(vec3(0.70, 0.80, 0.96), vec3(0.97, 0.93, 0.84), vTone) : vKind < 7.5 ? vec3(0.84, 0.82, 0.76)*vTone : vKind < 8.5 ? vec3(0.80, 0.86, 0.96) : vKind < 10.5 ? vec3(0.95, 0.90, 0.78) : vKind < 11.5 ? vec3(0.66, 0.64, 0.58) : vKind < 13.5 ? vec3(0.80, 0.86, 0.96) : vec3(0.76, 0.73, 0.64);   /* (a word of the learner's own is gold, one of them that is slipping is warmer still) */
   float halo = kanji ? 0. : smoothstep(0.40, 0.72, d)*0.62;   /* small writing carries its own dark edge, so it reads over a star */
   o = vec4(col*core*vA, max(core, halo)*vA); }`);
 const pDot = prog(`#version 300 es
@@ -333,7 +345,7 @@ const pLine = prog(`#version 300 es
 in vec2 aQ; in vec3 aA; in vec3 aB; in vec2 aS; in vec2 aT; uniform vec3 uC; uniform vec4 uV; uniform float uHold; out float vA; out float vX; ${DRIFT}
 void main(){ float Da = uC.z - aA.z, Db = uC.z - aB.z; if (Da < 0.3 || Db < 0.3) { gl_Position = vec4(2., 2., 2., 1.); return; }
   vec2 a = (aA.xy + drift(aA.z, Da) - uC.xy)*uV.z/Da, b = (aB.xy + drift(aB.z, Db) - uC.xy)*uV.z/Db, t = normalize(b - a + vec2(1e-5)), n = vec2(-t.y, t.x); float fam = aS.x*uV.z/((Da + Db)*.5), tt = mix(aT.x, aT.y, aQ.x + .5), w = mix(1.0, 1.7, smoothstep(60., 500., fam))*(aT.x == aT.y ? 1. : (0.50 + 0.95*pow(sin(3.14159*clamp(tt, 0., 1.)), 0.6))*(aS.y < 2.5 ? 1.2 : 1.));
-  vec2 p = mix(a, b, aQ.x + .5) + n*aQ.y*2.*(w + 1.); gl_Position = vec4(p*2./uV.xy, 0., 1.); vX = aQ.y*2.*(w + 1.)/w; vA = smoothstep(13., 36., fam)*(1. - smoothstep(1400., 3000., fam))*mix(0.80, 0.52, step(2.5, aS.y))*front((Da + Db)*.5)*(1. - 0.62*smoothstep(1.06, 1.75, (Da + Db)*.5/uHold)); }`,
+  vec2 p = mix(a, b, aQ.x + .5) + n*aQ.y*2.*(w + 1.); gl_Position = vec4(p*2./uV.xy, 0., 1.); vX = aQ.y*2.*(w + 1.)/w; vA = smoothstep(13., 36., fam)*mix(0.34, 1., 1. - smoothstep(1400., 3000., fam))*mix(0.80, 0.52, step(2.5, aS.y))*front((Da + Db)*.5)*(1. - 0.62*smoothstep(1.06, 1.75, (Da + Db)*.5/uHold)); }`,
 `#version 300 es
 precision highp float; in float vA; in float vX; out vec4 o; void main(){ float a = (1. - smoothstep(0.55, 1.25, abs(vX)))*vA; o = vec4(vec3(0.96, 0.79, 0.47)*a, a); }`);
 const pThread = prog(`#version 300 es
@@ -408,15 +420,15 @@ const WCAP = 3600, WRUNS = new Float32Array(WCAP * STR), WKAN = new Float32Array
 let worldKey = '-', worldItems = [], NWR = 0, NWK = 0, NWT = 0;
 function buildWorlds(ks) { const key = ks.join(','); if (key === worldKey) return; worldKey = key; worldItems = []; let nr = 0, nk = 0, nt = 0;
   const wrun = (A, text, o) => { let total = 0; const cells = []; for (const ch of text) { const i = chars.get(ch); if (i === undefined) continue; cells.push(i); total += LO.adv[i]; } let x = o.align === 'left' ? 0 : o.align === 'right' ? -total : -total / 2;
-    for (const i of cells) { if (nr >= WCAP) break; WRUNS.set([A[0], A[1], A[2], o.px || 0, o.py || 0, x + LO.adv[i] / 2, 0, i % LO.COLS, Math.floor(i / LO.COLS), o.size, o.kind, 1, total, 0], nr * STR); nr += 1; x += LO.adv[i]; } return total; };
+    for (const i of cells) { if (nr >= WCAP) break; WRUNS.set([A[0], A[1], A[2], o.px || 0, o.py || 0, x + LO.adv[i] / 2, 0, i % LO.COLS, Math.floor(i / LO.COLS), o.size, o.kind, 1, total, o.room || 0], nr * STR); nr += 1; x += LO.adv[i]; } return total; };
   for (const k of ks) for (const wIdx of WORDS_AT[k] || []) { const w = WORDS[wIdx], wd = SK.words[w.wi], A = [w.x, w.y, w.z], hw = w.wide / 2;
-    wrun(A, wd[1] || '', { size: w.S, kind: 10, py: 0.76 }); wrun(A, glossW(wd), { size: w.S, kind: 11, py: -0.82 }); if (wd[3] >= 1 && wd[3] <= 5) wrun(A, 'N' + wd[3], { size: w.S, kind: 11, py: -1.14 });
+    wrun(A, wd[1] || '', { size: w.S, kind: 10, py: 0.76, room: w.reach }); wrun(A, glossW(wd), { size: w.S, kind: 11, py: -0.82 }); if (wd[3] >= 1 && wd[3] <= 5) wrun(A, 'N' + wd[3], { size: w.S, kind: 11, py: -1.14 });
     const ks2 = (wd[4] || []).filter((q) => q >= 0 && q < NK).slice(0, 4), n = ks2.length, slots = n === 1 ? [[-1, 0]] : n === 2 ? [[-1, 0], [1, 0]] : n === 3 ? [[-1, 0], [0, -1], [1, 0]] : [[-1, 0.72], [-1, -0.72], [1, 0.72], [1, -0.72]], rows = n === 4 ? 4 : 5;
     ks2.forEach((k2, j) => { const side = slots[j][0], sx = side * (hw + 1.35), sy = side === 0 ? -2.15 : slots[j][1];
       if (nk < 240) { WKAN.set([A[0], A[1], A[2], sx, sy, 0, 0, k2 % HI.COLS, Math.floor(k2 / HI.COLS), w.S, 12, 1, 1, 0], nk * STR); nk += 1; }
       worldItems.push({ type: 'k', k: k2, x: w.x + sx * w.S, y: w.y + sy * w.S, z: w.z, S: 0.8 * w.S, wide: 1 });
       if (nt < 240) { WTHR.set(side === 0 ? [A[0], A[1], A[2], 0, -1.14, 0, sy + 0.5, -w.S] : [A[0], A[1], A[2], side * (hw + 0.14), 0, side * (hw + 0.83), sy, -w.S], nt * 8); nt += 1; }
-      (ST.wordsOf[k2] || []).filter((q) => q !== w.wi).slice(0, rows).forEach((wi2, i) => { const y = sy + 0.28 * ((rows - 1) / 2 - i), x = side < 0 ? sx - 0.64 : sx + 0.64, tot = wrun(A, SK.words[wi2][0], { size: w.S, kind: 13, px: x, py: y, align: side < 0 ? 'right' : 'left' }); wrun(A, SK.words[wi2][1] || '', { size: w.S, kind: 14, px: x, py: y + 0.152, align: side < 0 ? 'right' : 'left' });
+      (ST.wordsOf[k2] || []).filter((q) => q !== w.wi).slice(0, rows).forEach((wi2, i) => { const y = sy + 0.31 * ((rows - 1) / 2 - i), x = side < 0 ? sx - 0.64 : sx + 0.64, tot = wrun(A, SK.words[wi2][0], { size: w.S, kind: 13, px: x, py: y, align: side < 0 ? 'right' : 'left' }); wrun(A, SK.words[wi2][1] || '', { size: w.S, kind: 14, px: x, py: y + 0.158, align: side < 0 ? 'right' : 'left' });
         worldItems.push({ type: 'w', wi: wi2, home: k2, x: w.x + (x + (side < 0 ? -0.1 : 0.1) * tot) * w.S, y: w.y + y * w.S, z: w.z, S: 0.2 * w.S, wide: tot }); }); }); }
   NWR = nr; NWK = nk; NWT = nt; gl.bindBuffer(gl.ARRAY_BUFFER, vWRuns.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, WRUNS, 0, Math.max(STR, nr * STR)); gl.bindBuffer(gl.ARRAY_BUFFER, vWKan.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, WKAN, 0, Math.max(STR, nk * STR));
   gl.bindBuffer(gl.ARRAY_BUFFER, vWThr.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, WTHR, 0, Math.max(8, nt * 8)); }
@@ -447,7 +459,7 @@ function heroes(t) { let any = false; heroCount = 0; const uH = Math.max(0.02, c
     /* the same float, the same light and the same stepping back as the field's copy of it (see the glyph shader), so the two are one */
     const amp = 0.0045 * D * smooth(1.03, 1.55, r), ph = (PZ[k] * 7.31 + 0.137 - Math.floor(PZ[k] * 7.31 + 0.137)) * TAU, sx = W / 2 + F * (PX[k] + amp * Math.sin(t * 0.21 + ph) - cam.x) / D, sy = H / 2 - F * (PY[k] + amp * Math.cos(t * 0.17 + ph * 1.7) - cam.y) / D;
     if (sx < -par || sx > W + par || sy < -par || sy > H + par) continue; const aside = smooth(220, 330, par) * smooth(0.8, 1.5, Math.hypot(F * (PX[k] - cam.x) / D, F * (PY[k] - cam.y) / D) / par), tone = (1 - 0.60 * smooth(1.06, 1.75, r)) * lerp(1, 0.42, aside);
-    const a = smooth(150, 185, par) * smooth(0.5 * dn, 0.94 * dn, D) * lerp(0.16, 1, smooth(0.50, 0.92, r)) * smooth(0.20, 0.34, r) * lerp(1, 0.36, aside) * (PIN[k] ? 1 : 1 - 0.55 * smooth(1.04, 1.5, r)); if (a < 0.004) continue;
+    const a = smooth(150, 185, par) * smooth(0.5 * dn, 0.94 * dn, D) * lerp(0.16, 1, smooth(0.50, 0.92, r)) * smooth(0.20, 0.34, r) * lerp(1, 0.36, aside) * (PIN[k] ? 1 : (1 - 0.55 * smooth(1.04, 1.5, r)) * (1 - 0.35 * smooth(120, 260, par) * smooth(1.2, 1.6, r))); if (a < 0.004) continue;
     begin();
     hx.globalAlpha = a; hx.fillStyle = `rgb(${Math.round(255 * lerp(0.36, 0.99, tone))}, ${Math.round(255 * lerp(0.44, 0.955, tone))}, ${Math.round(255 * lerp(0.62, 0.865, tone))})`; hx.font = `800 ${par.toFixed(2)}px ${FACE}`; hx.shadowColor = 'rgba(1, 3, 9, 0.55)'; hx.shadowBlur = par * 0.045; hx.shadowOffsetY = par * 0.016; hx.fillText(SK.kanji[k][0], sx, sy + 0.36 * par); heroCount += 1; }
   for (let i = 0; i < WORDS.length; i += 1) { const w = WORDS[i], D = cam.z - w.z; if (D <= 0) continue; const em = w.S * F / D; if (em < 112) continue; const dn = w.S * F / (CAP * H), a = smooth(112, 132, em) * smooth(0.5 * dn, 0.94 * dn, D) * smooth(0.50, 0.92, D / uH) * lerp(1, 0.3, smooth(2.6, 4.6, Math.hypot(F * (w.x - cam.x) / D, F * (w.y - cam.y) / D) / em)); if (a < 0.004) continue;
@@ -478,7 +490,7 @@ function heroes(t) { let any = false; heroCount = 0; const uH = Math.max(0.02, c
       if (pass.en) { hx.font = `500 13px ${FACE}`; hx.textAlign = 'center'; hx.globalAlpha = 0.55 * env; hx.fillStyle = 'rgb(214, 208, 190)'; hx.fillText(pass.en.length > 110 ? pass.en.slice(0, 108) + '…' : pass.en, W / 2, y + 22); }
       hx.textAlign = 'center'; hx.shadowBlur = 0; } }
   if (!any && heroDrawn) { hx.setTransform(DPR, 0, 0, DPR, 0, 0); hx.clearRect(0, 0, W, H); } heroDrawn = any; }
-const MOON = [Number(Q.get('moonx') || 74.6), Number(Q.get('moony') || 35.9), Number(Q.get('moonr') || 11)], INK = (Q.get('ink') || '0.010,0.016,0.036,0.52').split(',').map(Number);   /* (trial numbers for looking; the defaults are the sky's) */
+const MOON = [Number(Q.get('moonx') || 74.6), Number(Q.get('moony') || 35.9), Number(Q.get('moonr') || 8.5)], INK = (Q.get('ink') || '0.010,0.016,0.036,0.52').split(',').map(Number);   /* (trial numbers for looking; the defaults are the sky's) */
 const frames = []; let lastT = 0;
 let tick = 0, resting = false;
 function draw(now) { if (api.destroyed) return; requestAnimationFrame(draw); if ((tick++ & 7) === 0) resting = asleep || !!(opt.paused && opt.paused()); if (resting) { lastT = 0; return; } const t = (now / 1000) % 3600; if (lastT) { frames.push(now - lastT); if (frames.length > 240) frames.shift(); } lastT = now;
@@ -504,7 +516,7 @@ function where() { if (flight && !flight.on) { dirty = true; return; }   /* (on 
   const near = []; for (let k = 0; k < NK; k += 1) { const D = cam.z - PZ[k]; if (D <= 0) continue; const par = SIZE[k] * F / D; if (par < 150) continue; const d = Math.hypot(F * (PX[k] - cam.x) / D, F * (PY[k] - cam.y) / D) / par; if (d < 2.6) near.push([d, k, par]); }
   near.sort((a, b) => a[0] - b[0]); const kk = near.length && near[0][0] < 1.3 ? near[0][1] : -1; buildWorlds(near.filter((q) => q[2] >= 300).slice(0, 3).map((q) => q[1]));
   let ww = -1, wd = 1e9; if (kk >= 0) for (const i of WORDS_AT[kk] || []) { const w = WORDS[i], D = cam.z - w.z; if (D <= 0) continue; const em = w.S * F / D; if (em < 56) continue; const d = Math.hypot(F * (w.x - cam.x) / D, F * (w.y - cam.y) / D) / em; if (d < 3.2 && d < wd) { wd = d; ww = i; } }
-  atWord = ww; const fam = kk >= 0 ? FOF[kk] : best, far = cam.z > 0.72 * ZMAX, realm = fam ? ST.realms[fam.c.realm] : null, named = kk >= 0 || (best && bd < 1.5 && cam.z < 0.4 * ZMAX), river = !far && kk < 0 && NKA > 0 && Math.hypot(cam.x, cam.y) > RD + 1.2;
+  atWord = ww; atKanji = kk; const fam = kk >= 0 ? FOF[kk] : best, far = cam.z > 0.72 * ZMAX, realm = fam ? ST.realms[fam.c.realm] : null, named = kk >= 0 || (best && bd < 1.5 && cam.z < 0.4 * ZMAX), river = !far && kk < 0 && NKA > 0 && Math.hypot(cam.x, cam.y) > RD + 1.2;
   const key = (far ? 'all' : river ? 'river' : named ? 'f' + fam.c.i : cam.z > 0.3 * ZMAX ? 'sky' : realm ? 'r' + realm.i : '') + '/' + kk + '/' + ww; if (key === whereKey) return; whereKey = key;
   const parts = far ? [W < 720 ? '宙&ensp;the whole sky' : '宙&ensp;the whole sky: eight realms'] : river ? ['天の川&ensp;the river of kana, in the order of the kana']
     : !named && cam.z > 0.3 * ZMAX ? ['宙&ensp;the sky']
@@ -541,13 +553,13 @@ const ro = new ResizeObserver(size); ro.observe(root); window.addEventListener('
 /* ------------------------------------------------------------------ begin */
 size(); { const at = Q.get('at'), first = at ? FAM.find((f) => f.c.key === at) : null;
   const home = first || FAM.find((f) => f.c.key === '言') || FAM[0];
-  if (Q.get('whole') || Q.get('inside')) { cam.x = 0; cam.y = 0; cam.z = (Q.get('whole') ? 1 : 0.44) * ZMAX; holdZ = 0; } else { cam.x = home.x; cam.y = home.y - 0.6; cam.z = home.z + F / (first ? clamp(W / 19, 40, 90) : clamp(W / 46, 18, 34)); holdZ = home.z; }
+  if (Q.get('whole') || Q.get('inside')) { cam.x = 0; cam.y = 0; cam.z = (Q.get('whole') ? 1 : 0.44) * ZMAX; holdZ = 0; } else { cam.x = home.x; cam.y = home.y - 0.6; cam.z = home.z + F / (first ? clamp(W / 19, 40, 90) : clamp(W / 52, 18, 30)); holdZ = home.z; }
   /* THE SKY OPENS AS AN ARRIVAL at one family (言, as the app's own sky opens), near enough that it is the one bold thing in the window with its sign behind it and its neighbours round it; one spread of the
    * fingers goes into it, one pinch shows the constellations to every edge, another the whole round sky. (A critic of another family, of the opening from the middle of the sky: "the sparse center and faint labels
    * leave the eye searching for a first family to enter".) ?at=水 opens at that family, 90 px to the unit; ?inside=1 from the middle of the sky; ?whole=1 on the whole. Which family a learner's sky opens on is theirs to come. */
   bound(); stroke.A[0] = cam.x; stroke.A[1] = cam.y; stroke.A[2] = holdZ; seaCam[0] = cam.x; }   /* (34 px to the unit in a wide window, as the app's sky opens; in a narrow one farther off, so the whole figure of 言 stands in it) */
 if (Q.get('fps')) { const m = $('meter'); m.hidden = false; setInterval(() => { if (!frames.length) return; const s = frames.slice().sort((a, b) => a - b); m.textContent = 'frame ' + s[s.length >> 1].toFixed(1) + ' ms · worst ' + s[s.length - 1].toFixed(1) + ' ms'; }, 500); }
 $('wait').remove(); lap('ready'); requestAnimationFrame(draw);
-window.__ONE__ = { cam, project, under, pinchStroke, carryStroke, hold, flyTo, clickAt, trail, WORDS, get items() { return worldItems; }, get flying() { return !!flight; }, get passing() { return pass ? { text: pass.text.join(''), stops: pass.stops.length } : null; }, sentences: SENT.length, P, SIZE, PIN, NN, WORDS_AT, words: SK.words, kanji: SK.kanji, FAM, frames, stats, times, RD, get F() { return F; }, get ZMAX() { return ZMAX; }, get size() { return [W, H]; }, get heroes() { return heroCount; }, get paper() { return !!paperAt; }, get holdZ() { return holdZ; }, PZ, marks: NMARK, KX, KY, KZ, KS, KW, kanaWords: KANA, RK1, counts: { kanji: NK, kana: NKA, writing: NRUN, segments: NSEG, chars: chars.size } };
+window.__ONE__ = { cam, project, under, pinchStroke, carryStroke, hold, flyTo, clickAt, trail, WORDS, get items() { return worldItems; }, get flying() { return !!flight; }, SOUND_AT, LINE, get passing() { return pass ? { text: pass.text.join(''), stops: pass.stops.length } : null; }, sentences: SENT.length, P, SIZE, PIN, NN, WORDS_AT, words: SK.words, kanji: SK.kanji, FAM, frames, stats, times, RD, get F() { return F; }, get ZMAX() { return ZMAX; }, get size() { return [W, H]; }, get heroes() { return heroCount; }, get paper() { return !!paperAt; }, get holdZ() { return holdZ; }, PZ, marks: NMARK, KX, KY, KZ, KS, KW, kanaWords: KANA, RK1, counts: { kanji: NK, kana: NKA, writing: NRUN, segments: NSEG, chars: chars.size } };
 api.cleanup.push(() => { const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); if (window.__ONE__ && window.__ONE__.cam === cam) delete window.__ONE__; });
 }
