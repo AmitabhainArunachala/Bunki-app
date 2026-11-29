@@ -172,6 +172,7 @@ export function createPosterPractice({
 }) {
   const overlay = document.createElement('div');
   overlay.className = 'kp-at-overlay is-hidden';
+  overlay.hidden = true;
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   overlay.setAttribute('aria-label', 'Sensei Shibui Atelier — Kanji Practice Studio');
@@ -1495,6 +1496,7 @@ export function createPosterPractice({
     await loadStrokeAtlas();
     resetKanjiSession(target);
     if (opts.step) activeStep = opts.step;
+    overlay.hidden = false;
     overlay.classList.remove('is-hidden');
     render();
   }
@@ -1502,6 +1504,7 @@ export function createPosterPractice({
   function close({ silent = false } = {}) {
     clearTimers();
     openState = false;
+    overlay.hidden = true;
     overlay.classList.add('is-hidden');
     overlay.innerHTML = '';
     if (!silent) onPracticeMutated?.();
