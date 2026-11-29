@@ -197,10 +197,10 @@ order.forEach((k, n) => { const r = SK.kanji[k], A = [PX[k], PY[k], PZ[k]], S = 
     const Sw = WSCALE * S, wx = A[0] + rad * cs * S + (cs < 0 ? -0.5 : 0.5) * wide * Sw, wy = A[1] + (rad * sn + 0.03) * S, i0 = runs.length / STR; pushRun([wx, wy, A[2]], text, { size: Sw, kind: 2, room: 16 });
     (WORDS_AT[k] || (WORDS_AT[k] = [])).push(WORDS.length); WORDS.push({ wi, k, x: wx, y: wy, z: A[2], S: Sw, wide, i0, n: runs.length / STR - i0, tone: 1, reach: 16 });
     const r0 = 0.52 / Math.max(Math.abs(cs), Math.abs(sn)) + 0.02, r1 = rad - 0.045; if (r1 > r0 + 0.02) threads.push(A[0], A[1], A[2], r0 * cs, r0 * sn + 0.015, r1 * cs, r1 * sn + 0.03, S); });   /* a fine thread from the kanji to each of its words */
-  /* A SECOND RING, for a kanji with more words than the first ring has places: the next commonest, a little smaller, farther out, in the directions that are open; they are written when one is nearer still */
-  const more = ws.length >= 3 ? (ST.wordsOf[k] || []).slice(ws.length, ws.length + 8) : []; if (more.length) { const free2 = []; for (let j = 0; j < 8; j += 1) { const al = (205 - j * 230 / 7) * Math.PI / 180; let open = true;
+  /* A SECOND RING, for a kanji with more words than the first ring has places: the next commonest, a little smaller, farther out, in the directions that are open (six: to the sides and aslant, never straight above) */
+  const more = ws.length >= 3 ? (ST.wordsOf[k] || []).slice(ws.length, ws.length + 8) : []; if (more.length) { const free2 = []; for (let j = 0; j < 8; j += 1) { const al = (205 - j * 230 / 7) * Math.PI / 180; let open = true; if (Math.abs(Math.sin(al)) > 0.8) continue;   /* (no place straight above: at the distance at which a kanji is framed it lies outside the window, and its thread would run off the top to nothing) */
       around(A[0], A[1], (m) => { if (!open || m === k || Math.abs(PZ[m] - PZ[k]) > 0.45) return; const dx = PX[m] - A[0], dy = PY[m] - A[1], d = Math.hypot(dx, dy); if (d > 1.62 * S + 0.6 * SIZE[m]) return; let da = Math.abs(Math.atan2(dy, dx) - al) % TAU; if (da > Math.PI) da = TAU - da; if (da < 0.72) open = false; }); if (open) free2.push(al); }
-    free2.sort((a, b) => Math.abs(a - TAU / 4) - Math.abs(b - TAU / 4) || b - a); more.slice(0, free2.length).forEach((wi, j) => { const al = free2[j], cs = Math.cos(al), sn = Math.sin(al), rad = 1.30, text = SK.words[wi][0]; let wide = 0; for (const ch of text) { const ci = chars.get(ch); if (ci !== undefined) wide += LO.adv[ci]; }
+    free2.sort((a, b) => Math.abs(Math.sin(a)) - Math.abs(Math.sin(b)) || b - a); more.slice(0, free2.length).forEach((wi, j) => { const al = free2[j], cs = Math.cos(al), sn = Math.sin(al), rad = 1.30, text = SK.words[wi][0]; let wide = 0; for (const ch of text) { const ci = chars.get(ch); if (ci !== undefined) wide += LO.adv[ci]; }
       const Sw = 0.058 * S, wx = A[0] + rad * cs * S + (cs < 0 ? -0.5 : 0.5) * wide * Sw, wy = A[1] + (rad * sn + 0.03) * S, i0 = runs.length / STR; pushRun([wx, wy, A[2]], text, { size: Sw, kind: 2, room: 30 });
       WORDS_AT[k].push(WORDS.length); WORDS.push({ wi, k, x: wx, y: wy, z: A[2], S: Sw, wide, i0, n: runs.length / STR - i0, tone: 1, reach: 30 }); stats.wordsShown += 1; threads.push(A[0], A[1], A[2], 1.12 * cs, 1.12 * sn + 0.03, (rad - 0.04) * cs, (rad - 0.04) * sn + 0.03, S); }); } });
 for (const f of FAM) pushRun([f.x, f.y + f.lo - 1.25, f.z], f.c.key + '  ' + (f.c.gloss || ''), { size: 2 * f.fr, kind: 3, tone: (f.c.tier || 4) <= 2 ? 1 : 0.82 });
@@ -345,13 +345,16 @@ const pLine = prog(`#version 300 es
 in vec2 aQ; in vec3 aA; in vec3 aB; in vec2 aS; in vec2 aT; uniform vec3 uC; uniform vec4 uV; uniform float uHold; out float vA; out float vX; ${DRIFT}
 void main(){ float Da = uC.z - aA.z, Db = uC.z - aB.z; if (Da < 0.3 || Db < 0.3) { gl_Position = vec4(2., 2., 2., 1.); return; }
   vec2 a = (aA.xy + drift(aA.z, Da) - uC.xy)*uV.z/Da, b = (aB.xy + drift(aB.z, Db) - uC.xy)*uV.z/Db, t = normalize(b - a + vec2(1e-5)), n = vec2(-t.y, t.x); float fam = aS.x*uV.z/((Da + Db)*.5), tt = mix(aT.x, aT.y, aQ.x + .5), w = mix(1.0, 1.7, smoothstep(60., 500., fam))*(aT.x == aT.y ? 1. : (0.50 + 0.95*pow(sin(3.14159*clamp(tt, 0., 1.)), 0.6))*(aS.y < 2.5 ? 1.2 : 1.));
-  vec2 p = mix(a, b, aQ.x + .5) + n*aQ.y*2.*(w + 1.); gl_Position = vec4(p*2./uV.xy, 0., 1.); vX = aQ.y*2.*(w + 1.)/w; vA = smoothstep(13., 36., fam)*mix(0.34, 1., 1. - smoothstep(1400., 3000., fam))*mix(0.80, 0.52, step(2.5, aS.y))*front((Da + Db)*.5)*(1. - 0.62*smoothstep(1.06, 1.75, (Da + Db)*.5/uHold)); }`,
+  vec2 p = mix(a, b, aQ.x + .5) + n*aQ.y*2.*(w + 1.); gl_Position = vec4(p*2./uV.xy, 0., 1.); vX = aQ.y*2.*(w + 1.)/w; vA = smoothstep(13., 36., fam)*(1. - smoothstep(1400., 3000., fam))*mix(0.80, 0.52, step(2.5, aS.y))*front((Da + Db)*.5)*(1. - 0.62*smoothstep(1.06, 1.75, (Da + Db)*.5/uHold)); }`,
 `#version 300 es
 precision highp float; in float vA; in float vX; out vec4 o; void main(){ float a = (1. - smoothstep(0.55, 1.25, abs(vX)))*vA; o = vec4(vec3(0.96, 0.79, 0.47)*a, a); }`);
 const pThread = prog(`#version 300 es
 in vec2 aQ; in vec3 aA; in vec4 aP; in float aS; uniform vec3 uC; uniform vec4 uV; uniform float uCap; uniform float uHold; out float vA; out float vX; ${DRIFT}
 void main(){ float D = uC.z - aA.z; if (D < 0.05) { gl_Position = vec4(2., 2., 2., 1.); return; } float sz = abs(aS), sc = uV.z/D, par = sz*sc, dn = sz*uV.z/(uCap*uV.y), a = (aS < 0. ? smoothstep(64., 104., par) : smoothstep(150., 215., par))*smoothstep(0.5*dn, 0.94*dn, D)*smoothstep(0.50, 0.92, D/uHold);
-  { float lat = length((aA.xy - uC.xy)*sc)/max(par, 1.); a *= aS < 0. ? 1. - smoothstep(2.6, 4.6, lat) : 1. - smoothstep(220., 330., par)*smoothstep(0.8, 1.5, lat); }
+  { vec2 c0 = (aA.xy - uC.xy)*sc; float lat = length(c0)/max(par, 1.); a *= aS < 0. ? 1. - smoothstep(2.6, 4.6, lat) : 1. - smoothstep(220., 330., par)*smoothstep(0.8, 1.5, lat);
+    /* a thread goes where its word goes: the word at its far end is written only within its ring's reach of the middle (16 of its own em for the first ring, 30 for the second), and so is the thread.
+       (Seen by two critics of other families at 英: short strokes at the window's edge with no words attached. They were the threads of a kanji standing outside the window, to words too far off to be written.) */
+    if (aS > 0.) { float ring2 = step(1., length(aP.xy)), reach = mix(16., 30., ring2); a *= 1. - smoothstep(reach, reach*1.5, length(c0 + aP.zw*par)/max(mix(0.07, 0.058, ring2)*par, 1.)); } }
   if (a < 0.004) { gl_Position = vec4(2., 2., 2., 1.); return; } vec2 c = (aA.xy + drift(aA.z, D) - uC.xy)*sc, p0 = c + aP.xy*par, p1 = c + aP.zw*par, t = normalize(p1 - p0 + vec2(1e-5)), n = vec2(-t.y, t.x);
   vec2 p = mix(p0, p1, aQ.x + .5) + n*aQ.y*4.; gl_Position = vec4(p*2./uV.xy, 0., 1.); vX = aQ.y*4.; vA = a*0.5; }`,
 `#version 300 es
@@ -534,7 +537,7 @@ let gs = 1; cv.addEventListener('gesturestart', (e) => { e.preventDefault(); gs 
 const fingers = new Map(); let grab = null, two = null;
 const spot = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 const grabAt = (px, py, fresh) => { const h = under(px, py), A = [h.A[0], h.A[1], h.A[2]]; project(A, p0); return { A, ox: p0[0] - px, oy: p0[1] - py, x0: px, y0: py, t0: fresh ? performance.now() : 0, moved: !fresh }; };
-cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.button !== 0) return; flight = null; touched(); const [px, py] = spot(e); fingers.set(e.pointerId, [px, py]); try { cv.setPointerCapture(e.pointerId); } catch (err) { /* it has gone already */ }
+cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.button !== 0) return; flight = null; used(); const [px, py] = spot(e);   /* (the line of help at the foot goes with the first use of any kind: it had stayed for good under a hand that only clicks) */ fingers.set(e.pointerId, [px, py]); try { cv.setPointerCapture(e.pointerId); } catch (err) { /* it has gone already */ }
   if (fingers.size === 1) { grab = grabAt(px, py, true); two = null; }
   else if (fingers.size === 2) { grab = null; const [a, b] = [...fingers.values()], h = under((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); two = { A: [h.A[0], h.A[1], h.A[2]], min: h.min, k: h.k, d0: Math.max(8, Math.hypot(a[0] - b[0], a[1] - b[1])), D0: cam.z - h.A[2], opened: false }; } });
 cv.addEventListener('pointermove', (e) => { if (!fingers.has(e.pointerId)) return; const [px, py] = spot(e); fingers.set(e.pointerId, [px, py]);
@@ -546,7 +549,7 @@ const lift = (e, click) => { if (!fingers.has(e.pointerId)) return; const [px, p
   if (fingers.size === 1) { const [q] = [...fingers.values()]; grab = grabAt(q[0], q[1], false); }   /* (one finger of two stays: it goes on carrying from where it is, with no jump) */
   else if (click && g && !g.moved && performance.now() - g.t0 < 600) clickAt(px, py); };
 cv.addEventListener('pointerup', (e) => lift(e, true)); cv.addEventListener('pointercancel', (e) => lift(e, false));
-const onKey = (e) => { if (e.key !== 'Escape' || !trail.length || resting) return; touched(); const b = trail.pop(); flyTo([b.x, b.y, b.hold], Math.max(0.05, b.z - b.hold), { back: true }); };
+const onKey = (e) => { if (e.key !== 'Escape' || !trail.length || resting) return; used(); const b = trail.pop(); flyTo([b.x, b.y, b.hold], Math.max(0.05, b.z - b.hold), { back: true }); };
 window.addEventListener('keydown', onKey); api.cleanup.push(() => window.removeEventListener('keydown', onKey));
 const ro = new ResizeObserver(size); ro.observe(root); window.addEventListener('resize', size); api.cleanup.push(() => { ro.disconnect(); window.removeEventListener('resize', size); });
 
