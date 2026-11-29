@@ -308,8 +308,11 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   let s1WrongFlash = 0;
   let s3StartTs = 0;
   let s3Solved = false;
+  let s3WrongCount = 0;
+  let s3Help = [];
   let lastRating = 3;
   let lastElapsed = 0;
+  let lastAnsweredAt = 0;
   let vigTimer = null;
   let vigRunning = false;
 
@@ -744,6 +747,9 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     } else if (step === 3) {
       s3Solved = false;
       s3StartTs = performance.now();
+      s3WrongCount = 0;
+      s3Help = [];
+      lastAnsweredAt = 0;
       const targetHtml = `<span class="lw-plain-target">${cur.term}</span>`;
       const pEl = el('s3-pass');
       // Surrounding hard kanji can keep gentle furigana while TARGET word stays 100% plain uncued ink!
@@ -789,11 +795,18 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     if (accepted.includes(cleaned)) {
       s3Solved = true;
       el('s3-input').disabled = true;
+      const now = Date.now();
+      if (clickedBtn) {
+        s3Help.push({ what: 'multiple-choice-chips', reveals: [], at: now });
+      }
+      lastAnsweredAt = now;
       lastElapsed = Math.max(300, performance.now() - s3StartTs);
-      lastRating = lastElapsed < 2200 ? 4 : lastElapsed < 4800 ? 3 : 2;
+      lastRating = s3WrongCount > 0 ? 1 : (lastElapsed < 2200 ? 4 : lastElapsed < 4800 ? 3 : 2);
       audio.playKoto(5, 0.10);
       enterStep(4);
     } else {
+      s3WrongCount += 1;
+      s3Help.push({ what: 'wrong-attempt', reveals: [], at: Date.now() });
       if (clickedBtn) clickedBtn.classList.add('is-wrong');
       audio.playWoodblock(280, 0.06);
       el('s3-fb').textContent = `Not quite — tap the speaker to hear ${cur.term}, or try another reading.`;
@@ -814,16 +827,14 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       tests: 'reading',
       answer: { rating: lastRating },
       revealed: true,
-      answeredAt: Date.now(),
-      help: [],
+      answeredAt: lastAnsweredAt || Date.now(),
+      help: s3Help.slice(),
     });
   }
 
   async function renderSettledAndSyncFsrs() {
     const sec = (lastElapsed / 1000).toFixed(1);
-    const band = lastRating === 4 ? 'Instant' : lastRating === 3 ? 'Steady' : 'Building';
     el('s4-word').textContent = cur.term;
-    el('s4-summary').textContent = `${band} plain-print recall (${sec}s) — ${cur.term} (${cur.reading} · ${cur.meaning}).`;
 
     const badge = el('s4-fsrs-badge');
     const line = el('s4-fsrs-line');
@@ -831,12 +842,16 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     enrollBtn.classList.add('lw-hidden');
 
     const res = await reportToRealBunkiFsrs();
+    const effectiveRating = res?.write ? res.rating : (s3Help.some((h) => h.reveals.includes('reading')) ? 1 : s3Help.length ? Math.min(lastRating, 2) : lastRating);
+    const band = effectiveRating === 4 ? 'Instant' : effectiveRating === 3 ? 'Steady' : effectiveRating === 2 ? 'Building' : 'Needs another pass';
+    const note = s3Help.length ? ' (assisted)' : '';
+    el('s4-summary').textContent = `${band} plain-print recall${note} (${sec}s) — ${cur.term} (${cur.reading} · ${cur.meaning}).`;
     if (res?.write) {
       const info = host.getSrsSummary?.(cur.kind, cur.kind === 'word' ? cur.term : cur.primaryKanji);
       badge.textContent = 'Recorded in Bunki FSRS-6';
       line.textContent = info
         ? `Saved to your real Bunki schedule (${info}).`
-        : `Saved directly to your Bunki FSRS-6 schedule (rating ${res.rating}/4).`;
+        : `Saved directly to your Bunki FSRS-6 schedule (rating ${res.rating}/4${res.capped ? ', capped for help used' : ''}).`;
       host.onScheduleChanged?.();
     } else if (res?.reason === 'no-schedule') {
       badge.textContent = 'Not on your review shelf yet';
@@ -902,6 +917,9 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       el('sound-lbl').textContent = on ? 'SFX On' : 'SFX Off';
       if (on) audio.playCue(cur.kanjiSpec.effect);
     } else if (act === 'voice' || act === 'voice-kanji') {
+      if (view === 'master' && step === 3 && !s3Solved) {
+        s3Help.push({ what: 'audio-reading', reveals: ['reading'], at: Date.now() });
+      }
       const spoken = (view === 'master' && step === 2)
         ? cur.wordSpec.warmPassage
         : (act === 'voice-kanji' ? (cur.beginnerWord?.word || cur.reading || cur.primaryKanji) : cur.term);
@@ -944,6 +962,9 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     } else if (act === 's2-next') {
       enterStep(3);
     } else if (act === 's3-ear') {
+      if (view === 'master' && step === 3 && !s3Solved) {
+        s3Help.push({ what: 'audio-reading', reveals: ['reading'], at: Date.now() });
+      }
       audio.speak(cur.term);
     } else if (act === 'enroll-srs') {
       actEl.disabled = true;

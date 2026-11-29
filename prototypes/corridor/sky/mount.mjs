@@ -161,9 +161,13 @@ function ownWords() {
     })
     .filter((x) => x[0]);
 }
-/** the sky rests while another view or the app's page is in front of it */
+/** the sky rests while another view, the app's page, the kanji poster, or the living world is in front of it */
+let externalPaused = false;
 function covered() {
+  if (externalPaused) return true;
   if (document.body.dataset.view !== 'drift') return true;
+  if (document.documentElement.getAttribute('data-poster-open') === '1') return true;
+  if (document.documentElement.hasAttribute('data-lens-open')) return true;
   const sheet = document.getElementById('sheet');
   return !!sheet && sheet.getClientRects().length > 0 && getComputedStyle(sheet).visibility !== 'hidden';
 }
@@ -522,8 +526,13 @@ function oldSleep() {
   if (left > 0) { clearTimeout(oldTimer); oldTimer = setTimeout(oldSleep, left + 20); return; }
   oldSettleStop();   // (the time is up, by whichever clock: the early sleep's poll is done)
   if (!layer.classList.contains('active') || layer.inert) return;   // the app itself has put the first screen away: nothing here to keep
+  const prevFocus = document.activeElement;
+  const keepFocus = prevFocus && layer.contains(prevFocus) && typeof prevFocus.focus === 'function';
   D.hide();
   layer.inert = false; layer.classList.add('active');
+  if (keepFocus && document.activeElement !== prevFocus) {
+    try { prevFocus.focus({ preventScroll: true }); } catch { /* ignore */ }
+  }
 }
 function oldWake(ms) {
   const D = window.__DRIFT__;
@@ -733,6 +742,14 @@ function start() {
       else { d.open(t.kind, key); opened(null); }
     },
   });
+  if (api) {
+    const engineSetPaused = typeof api.setPaused === 'function' ? api.setPaused.bind(api) : null;
+    api.setPaused = (on) => {
+      externalPaused = !!on;
+      if (engineSetPaused) engineSetPaused(covered());
+    };
+    if (engineSetPaused && covered()) engineSetPaused(true);
+  }
   window.__SKY__ = api;
   askEarFirst(api);
   sayGround();
@@ -755,10 +772,14 @@ function watch() {
         }
       }, 900);
     }).observe(sky, { childList: true });
-  new MutationObserver(() => {
-    if (api && api.ok) api.setLook(lookOf());
-    sayGround();
-  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  new MutationObserver((records) => {
+    const themeChanged = records.some((r) => r.attributeName === 'data-theme');
+    if (themeChanged) {
+      if (api && api.ok) api.setLook(lookOf());
+      sayGround();
+    }
+    if (api && api.ok && typeof api.setPaused === 'function') api.setPaused(externalPaused);
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-poster-open', 'data-lens-open'] });
   new MutationObserver(() => {
     if (api && langOf() !== lang) start();
   }).observe(document.body, { attributes: true, attributeFilter: ['class'] });

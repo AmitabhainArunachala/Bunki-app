@@ -789,8 +789,7 @@ function applyReadingSize(value) {
 }
 
 function readingSizeRow(inReader = false) {
-  // in Settings it is a row of the Reading and voice sheet, in that sheet's own form: the name and one line at the left,
-  // the three sizes at the right; in the reader it is a dial among the dials
+  // in Settings it lives in Look and language (#settings-general); in the reader it is a dial among the dials
   const row = el('div', inReader ? 'dial' : 'settings-row settings-writing-row');
   const name = el('span', inReader ? 'dial-label' : 'settings-row-name settings-writing-name', tx('文字サイズ', 'Reading size'));
   name.id = inReader ? 'reader-size-label' : 'settings-size-label';
@@ -849,7 +848,6 @@ function renderWritingChoice() {
     return line;
   };
   body.append(
-    readingSizeRow(),
     row('settings-brush', '筆 — 語が自分で書かれる', '筆 — a word writes itself', '語を近くで見ると、筆で書いてみせる', 'Brush strokes when you bring a word close',
       [['first', '初めての語', 'First meeting'], ['always', 'いつも', 'Always'], ['never', '書かない', 'Never']],
       wordBrush(), (value) => setWordPref(WORD_BRUSH_KEY, 'wordBrush', WORD_BRUSH, value)),

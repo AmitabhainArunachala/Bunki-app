@@ -455,7 +455,8 @@
     const wake = () => { if (!S.running || S.dead || document.hidden || performance.now() - (S.seen || -1e9) < 250) return; cancelAnimationFrame(S.raf); S.raf = requestAnimationFrame(frame); };   // (a chain that ran a quarter of a second ago is alive and is left alone)
     document.addEventListener('visibilitychange', wake); window.addEventListener('pageshow', wake); window.addEventListener('focus', wake);
     let ro = null; try { if (window.ResizeObserver) { ro = new ResizeObserver(wake); ro.observe(wrap); } } catch (e) { ro = null; }
-    const api = { ok: true, S, gl, P, wrap, ui, canvas, setLook, mkTex, opt, destroy() { S.dead = true; cancelAnimationFrame(S.raf); document.removeEventListener('visibilitychange', wake); window.removeEventListener('pageshow', wake); window.removeEventListener('focus', wake); if (ro) ro.disconnect(); if (S.unbind) S.unbind(); root.innerHTML = ''; } };
+    const setPaused = (on) => { S.paused = !!on; };
+    const api = { ok: true, S, gl, P, wrap, ui, canvas, setLook, setPaused, mkTex, opt, destroy() { S.dead = true; cancelAnimationFrame(S.raf); document.removeEventListener('visibilitychange', wake); window.removeEventListener('pageshow', wake); window.removeEventListener('focus', wake); if (ro) ro.disconnect(); if (S.unbind) S.unbind(); root.innerHTML = ''; } };
     if (window.BunkiSkyWorld) window.BunkiSkyWorld(api, opt);
     resize(); S.last = performance.now(); S.raf = requestAnimationFrame(frame);
     return api;

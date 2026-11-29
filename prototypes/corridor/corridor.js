@@ -37886,7 +37886,7 @@ function renderSettings(main) {
 
   // 3 · Look and language
   const look = sheet('settings-general', '見た目と言語', 'Look and language');
-  look.body.append(row('表示言語', 'Interface language', '画面の言葉', 'The language of the app’s own words', choices), world);
+  look.body.append(row('表示言語', 'Interface language', '画面の言葉', 'The language of the app’s own words', choices), world, readingSizeRow());
   if (places) look.body.append(renderLayoutChoice());
 
   // 4 · Your data
