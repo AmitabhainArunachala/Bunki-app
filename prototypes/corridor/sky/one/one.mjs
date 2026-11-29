@@ -251,8 +251,8 @@ function pinchStroke(px, py, s) { take('pinch', px, py); const A = stroke.A, D =
   cam.z = Math.min(ZMAX, A[2] + clamp(D / s, floor, 1e9)); hold(A, stroke.X, stroke.Y); settle(); }
 /* A CLICK IS ANSWERED BY A FLIGHT to the thing clicked: under a second, eased, and any touch of the hand ends it where it is. A thing in sight is brought to the middle as it grows.
  * A thing out of sight (the other kanji of a word, far across the sky) is reached by rising until both ends are in view and coming down on it. Escape goes back the way one came. */
-let flight = null; const trail = [];
-function flyTo(A, D1, o = {}) { if (!o.back) { trail.push({ x: cam.x, y: cam.y, z: cam.z, hold: holdZ }); if (trail.length > 32) trail.shift(); }
+let flight = null, cameBy = -1; const trail = [];   /* cameBy: the word one came through to the kanji one is at (its place in THAT kanji's ring), underlined there until one goes on or back */
+function flyTo(A, D1, o = {}) { cameBy = -1; if (!o.back) { trail.push({ x: cam.x, y: cam.y, z: cam.z, hold: holdZ }); if (trail.length > 32) trail.shift(); }
   project(A, p0); const D0 = Math.max(0.02, cam.z - A[2]), on = p0[2] > 0 && p0[0] > -0.15 * W && p0[0] < 1.15 * W && p0[1] > -0.15 * H && p0[1] < 1.15 * H, plan = Math.hypot(A[0] - cam.x, A[1] - cam.y);
   flight = { A: [A[0], A[1], A[2]], on, D0, D1, X0: p0[0], Y0: p0[1], x0: cam.x, y0: cam.y, t0: performance.now(), ms: on ? clamp(420 + 190 * Math.abs(Math.log(D0 / D1)), 480, 900) : clamp(900 + plan * 9, 1000, 1700), bump: on ? 0 : Math.min(plan, 0.7 * ZMAX) };
   stroke.kind = ''; stroke.A[0] = A[0]; stroke.A[1] = A[1]; stroke.A[2] = A[2]; stroke.k = -1; stroke.word = -1; return true; }
@@ -263,7 +263,7 @@ function flyStep(now) { const f = flight; if (!f) return; const u = clamp((now -
 const famDist = (f) => Math.max(F / 90, 2.5 * f.fr * F / H, 2.3 * f.fr * F / W), flyKanji = (k) => flyTo([PX[k], PY[k], PZ[k]], SIZE[k] * F / (CAP * H)), flyWord = (i) => flyTo([WORDS[i].x, WORDS[i].y, WORDS[i].z], WORDS[i].S * F / heroPx(WORDS[i]));
 /** A click. On a thing one is not yet at: the eye goes to it. On the thing one stands at (a kanji or a word as near as it comes): the app's own page of it opens. */
 function clickAt(px, py) { const h = under(px, py);
-  if (h.item >= 0) { const it = worldItems[h.item]; if (it.type === 'k') return flyKanji(it.k); const at = (WORDS_AT[it.home] || []).find((i) => WORDS[i].wi === it.wi); return at !== undefined ? flyWord(at) : flyKanji(it.home); }
+  if (h.item >= 0) { const it = worldItems[h.item]; if (it.type === 'k') { const from = atWord >= 0 ? WORDS[atWord].wi : -1, by = (WORDS_AT[it.k] || []).find((i) => WORDS[i].wi === from); flyKanji(it.k); cameBy = by === undefined ? -1 : by; return true; } const at = (WORDS_AT[it.home] || []).find((i) => WORDS[i].wi === it.wi); return at !== undefined ? flyWord(at) : flyKanji(it.home); }
   if (h.word >= 0) { const w = WORDS[h.word], em = w.S * F / (cam.z - w.z); if (em >= 0.8 * heroPx(w)) { const wd = SK.words[w.wi]; return openIt({ kind: 'word', word: wd[0], reading: wd[1] }); } return flyWord(h.word); }
   if (h.kana >= 0 && KS[h.kana] * F / (cam.z - KZ[h.kana]) >= 12) return openIt({ kind: 'word', word: KANA[h.kana][0], reading: KANA[h.kana][0] });
   if (h.k >= 0) { const par = SIZE[h.k] * F / (cam.z - PZ[h.k]); if (par >= 0.8 * CAP * H) return openIt({ kind: 'kanji', char: SK.kanji[h.k][0] }); if (par >= 16) return flyKanji(h.k); }
@@ -454,6 +454,8 @@ function heroes(t) { let any = false; heroCount = 0; const uH = Math.max(0.02, c
     const sx = W / 2 + F * (w.x - cam.x) / D, sy = H / 2 - F * (w.y - cam.y) / D, half = 0.5 * w.wide * em; if (sx < -half || sx > W + half || sy < -em || sy > H + em) continue;
     begin();
     hx.globalAlpha = a; hx.fillStyle = w.tone === 3 ? 'rgb(252, 168, 117)' : w.tone === 2 ? 'rgb(252, 214, 128)' : 'rgb(214, 226, 248)'; hx.font = `800 ${em.toFixed(2)}px ${FACE}`; hx.shadowColor = 'rgba(1, 3, 9, 0.55)'; hx.shadowBlur = em * 0.05; hx.shadowOffsetY = em * 0.016; hx.fillText(SK.words[w.wi][0], sx, sy + 0.36 * em); }
+  if (cameBy >= 0) { const w = WORDS[cameBy], D = cam.z - w.z, em = D > 0 ? w.S * F / D : 0; if (em >= 12 && em < 110) { begin(); const sx = W / 2 + F * (w.x - cam.x) / D, sy = H / 2 - F * (w.y - cam.y) / D, half = 0.5 * w.wide * em;
+      hx.shadowBlur = 0; hx.shadowOffsetY = 0; hx.globalAlpha = 0.85; hx.strokeStyle = 'rgb(240, 200, 120)'; hx.lineWidth = Math.max(1.2, em * 0.06); hx.lineCap = 'round'; hx.beginPath(); hx.moveTo(sx - half, sy + em * 0.62); hx.lineTo(sx + half, sy + em * 0.62); hx.stroke(); } }   /* (the word one came through: a short gold line under it) */
   /* a sentence the word one is at stands in, under it, the word in gold */
   if (atWord >= 0 && CX && CX.wordSent) { const w = WORDS[atWord], D = cam.z - w.z, em = D > 0 ? w.S * F / D : 0, si = (CX.wordSent[w.wi] || [])[0], a = D > 0 ? smooth(104, 136, em) * (1 - smooth(2.6, 4.6, Math.hypot(F * (w.x - cam.x) / D, F * (w.y - cam.y) / D) / Math.max(em, 1))) : 0;
     if (a > 0.01 && si !== undefined && SENT[si]) { begin(); const at = (CX.wordSentAt[w.wi] || [])[0] || [0, 0], full = [...SENT[si][1]]; let lo = 0, hi = full.length; if (full.length > 32) { lo = Math.max(0, Math.min(at[0] - 12, full.length - 32)); hi = Math.min(full.length, lo + 32); }
@@ -496,7 +498,8 @@ function draw(now) { if (api.destroyed) return; requestAnimationFrame(draw); if 
 
 /* ------------------------------------------------------------------ where one is, in one line: the realm and the family under the middle of the window */
 const whereEl = $('where'); let whereKey = '';
-function where() { let best = null, bd = 1e9; for (const f of FAM) { const d = Math.hypot(f.x - cam.x, f.y - cam.y) / (f.r + 1); if (d < bd) { bd = d; best = f; } }
+function where() { if (flight && !flight.on) { dirty = true; return; }   /* (on a crossing the line waits and says where one lands) */
+  let best = null, bd = 1e9; for (const f of FAM) { const d = Math.hypot(f.x - cam.x, f.y - cam.y) / (f.r + 1); if (d < bd) { bd = d; best = f; } }
   /* the kanji and the word one stands at, if any: the large things nearest the middle of the window */
   const near = []; for (let k = 0; k < NK; k += 1) { const D = cam.z - PZ[k]; if (D <= 0) continue; const par = SIZE[k] * F / D; if (par < 150) continue; const d = Math.hypot(F * (PX[k] - cam.x) / D, F * (PY[k] - cam.y) / D) / par; if (d < 2.6) near.push([d, k, par]); }
   near.sort((a, b) => a[0] - b[0]); const kk = near.length && near[0][0] < 1.3 ? near[0][1] : -1; buildWorlds(near.filter((q) => q[2] >= 300).slice(0, 3).map((q) => q[1]));
