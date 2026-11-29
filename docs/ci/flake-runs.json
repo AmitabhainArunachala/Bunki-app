@@ -3,9 +3,9 @@
     "result": "retry",
     "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
     "startedAt": "2026-11-20T10:49:07Z",
-    "failures": 25,
-    "attemptedAt": "2026-11-28T20:23:28.482Z",
-    "reason": "Observation artifact not yet available: bunki-plan-42431546894-2"
+    "failures": 26,
+    "attemptedAt": "2026-11-29T20:58:39.420Z",
+    "reason": "Command failed: gh api --paginate --slurp repos/AmitabhainArunachala/Bunki-app/actions/runs/42431546894/attempts/2/jobs?per_page=100"
   },
   "42597380709/19": {
     "result": "observed",
@@ -1394,5 +1394,9 @@
   "46290252708/1": {
     "result": "observed",
     "startedAt": "2026-11-29T17:33:23Z"
+  },
+  "45561291448/14": {
+    "result": "observed",
+    "startedAt": "2026-11-29T20:48:18Z"
   }
 }
