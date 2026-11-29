@@ -31,6 +31,30 @@ function pathStartPoint(d) {
   return { x: parseFloat(m[1]), y: parseFloat(m[2]) };
 }
 
+const startPointsCache = new Map();
+
+export function getStrokePaths(ch) {
+  const paths = strokesCache?.[ch];
+  return Array.isArray(paths) && paths.length ? paths : null;
+}
+
+export function getStrokeStartPoints(ch) {
+  if (!strokesCache) return null;
+  if (startPointsCache.has(ch)) return startPointsCache.get(ch);
+  const paths = strokesCache[ch];
+  if (!Array.isArray(paths) || !paths.length) {
+    startPointsCache.set(ch, null);
+    return null;
+  }
+  const pts = [];
+  for (let i = 0; i < paths.length; i++) {
+    const pt = pathStartPoint(paths[i]);
+    if (pt) pts.push({ n: i + 1, x: pt.x, y: pt.y });
+  }
+  startPointsCache.set(ch, pts.length ? pts : null);
+  return pts.length ? pts : null;
+}
+
 export function createStrokeBox(container, opts = {}) {
   let activeChar = '';
   let showNumbers = Boolean(opts.showNumbers);

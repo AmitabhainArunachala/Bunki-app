@@ -32,7 +32,7 @@ function shuffle(arr) {
   return out;
 }
 
-export function createPosterGames({ root, stageEl, data, audio, host, canvasEngine, setWallForHunt, restoreWallAfterHunt, onInspectKanji }) {
+export function createPosterGames({ root, stageEl, data, audio, host, canvasEngine, setWallForHunt, restoreWallAfterHunt, onInspectKanji, onRecordMutated }) {
   // Full modal overlay (used for Launcher, Radical Forge, Compound Chain, Sound Detective, Summary)
   const modal = document.createElement('div');
   modal.className = 'kp-game-modal is-hidden';
@@ -54,7 +54,7 @@ export function createPosterGames({ root, stageEl, data, audio, host, canvasEngi
     if (timerId) { clearInterval(timerId); timerId = 0; }
   }
 
-  function closeAll() {
+  function closeAll({ silent = false } = {}) {
     clearTimer();
     const wasHunt = activeMode === 'hunt';
     activeMode = null;
@@ -65,7 +65,7 @@ export function createPosterGames({ root, stageEl, data, audio, host, canvasEngi
     if (wasHunt) {
       canvasEngine.setHuntHandler(null);
       canvasEngine.setHuntRadar(null);
-      restoreWallAfterHunt?.();
+      if (!silent) restoreWallAfterHunt?.();
     }
   }
 
@@ -175,11 +175,12 @@ export function createPosterGames({ root, stageEl, data, audio, host, canvasEngi
         </div>
 
         ${uniqueItems.length ? `
-          <div class="kp-gm-tray-head">Kanji forged / encountered this round — click any to inspect on Wall, or explicitly save to FSRS:</div>
+          <div class="kp-gm-tray-head">Kanji encountered this round — click any to inspect on Wall, or explicitly Start Review:</div>
           <div class="kp-gm-seen-grid">
             ${uniqueItems.slice(0, 18).map((x) => {
               const it = data.byChar.get(x.char);
-              const inSrs = it && it.srsTier !== 'unseen' && it.srsTier !== 'frontier';
+              const inReview = Boolean(it?.kanjiStudy?.enrolled);
+              const canEnroll = Boolean(it?.kanjiStudy?.canEnroll);
               return `
                 <div class="kp-gm-seen-card">
                   <button type="button" class="kp-gm-seen-jump" data-jump="${x.char}" title="Inspect ${x.char} on the Kanji Wall">
@@ -189,7 +190,7 @@ export function createPosterGames({ root, stageEl, data, audio, host, canvasEngi
                       <span class="kp-gm-seen-sub" lang="ja">${x.reading || it?.reading || ''}</span>
                     </span>
                   </button>
-                  ${it?.inBunki ? `<button type="button" class="kp-gm-save-btn${inSrs ? ' is-saved' : ''}" data-save="${x.char}" title="Add ${x.char} to your Bunki study record (FSRS review schedule)">${inSrs ? '✓ In Study Record' : '+ Add to Study Record'}</button>` : ''}
+                  ${canEnroll ? `<button type="button" class="kp-gm-save-btn${inReview ? ' is-saved' : ''}" data-save="${x.char}" ${inReview ? 'disabled' : ''} title="${inReview ? `${x.char} is already enrolled in Review` : `Explicitly promote ${x.char} to scheduled Bunki Review`}">${inReview ? '✓ In Review' : '+ Start Review'}</button>` : ''}
                 </div>
               `;
             }).join('')}
@@ -218,13 +219,26 @@ export function createPosterGames({ root, stageEl, data, audio, host, canvasEngi
       b.addEventListener('click', async () => {
         const ch = b.dataset.save;
         const it = data.byChar.get(ch);
-        if (!it || b.classList.contains('is-saved')) return;
+        if (!it || !it.kanjiStudy?.canEnroll || b.classList.contains('is-saved')) return;
         b.disabled = true;
-        b.textContent = 'Saving…';
-        await host.lightStarInFsrs?.(ch, it.reading || it.on[0] || it.kun[0] || '');
+        b.textContent = 'Enrolling…';
+        let ok = false;
+        try {
+          const res = await host.lightStarInFsrs?.(ch, it.reading || it.on[0] || it.kun[0] || '');
+          ok = Boolean(res === true || res?.ok === true) && Boolean(host.isKept?.('kanji', ch));
+        } catch {
+          ok = false;
+        }
         data.srsCounts = data.syncSrs();
-        b.classList.add('is-saved');
-        b.textContent = '✓ In Study Record';
+        onRecordMutated?.();
+        if (ok) {
+          b.classList.add('is-saved');
+          b.textContent = '✓ In Review';
+        } else {
+          b.disabled = false;
+          b.textContent = 'Could not enroll';
+          b.title = 'Study record refused or unavailable — retry when ready';
+        }
       });
     });
   }
