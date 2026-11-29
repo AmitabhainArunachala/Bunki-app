@@ -1,5 +1,5 @@
 /** learner seam: split out of corridor.js (G3); now edited here directly. */
-import { $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_MONTHS_EN, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
+import { wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_MONTHS_EN, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
 import { dayKey, helpByMonth } from './drift.mjs';
 import { articleReadChars } from './library.mjs';
 import { VOICE_WORDS } from './voice-lines.mjs';
@@ -776,6 +776,48 @@ function renderLayoutChoice() {
   return section;
 }
 
+// Reading size belongs to the screen in hand, like voice and brush settings.
+const READING_SIZE_KEY = 'kairo-reading-size-v1';
+const READING_SIZES = ['100', '125', '150'];
+
+function applyReadingSize(value) {
+  const size = value === undefined
+    ? wordPref(READING_SIZE_KEY, 'readingSize', READING_SIZES)
+    : setWordPref(READING_SIZE_KEY, 'readingSize', READING_SIZES, value);
+  document.documentElement.dataset.readingSize = size;
+  return size;
+}
+
+function readingSizeRow(inReader = false) {
+  // in Settings it is a row of the Reading and voice sheet, in that sheet's own form: the name and one line at the left,
+  // the three sizes at the right; in the reader it is a dial among the dials
+  const row = el('div', inReader ? 'dial' : 'settings-row settings-writing-row');
+  const name = el('span', inReader ? 'dial-label' : 'settings-row-name settings-writing-name', tx('文字サイズ', 'Reading size'));
+  name.id = inReader ? 'reader-size-label' : 'settings-size-label';
+  const group = el('div', inReader ? 'seg' : 'lang-seg settings-layout-choice settings-writing-choice');
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-labelledby', name.id);
+  const size = applyReadingSize();
+  for (const value of READING_SIZES) {
+    const button = el('button', '', `${value}%`);
+    button.type = 'button';
+    button.dataset.readingSize = value;
+    button.setAttribute('aria-pressed', String(size === value));
+    button.addEventListener('click', () => {
+      applyReadingSize(value);
+      for (const other of group.children) other.setAttribute('aria-pressed', String(other === button));
+    });
+    group.append(button);
+  }
+  if (inReader) row.append(name, group);
+  else {
+    const text = el('div', 'settings-row-text');
+    text.append(name, el('span', 'settings-row-note', tx('読み物、辞書、覚えた語、札の文字', 'Text in readings, lookups, saved words and study')));
+    row.append(text, group);
+  }
+  return row;
+}
+
 function renderWritingChoice() {
   const section = el('section', 'settings-sheet settings-writing');
   section.id = 'settings-writing';
@@ -807,6 +849,7 @@ function renderWritingChoice() {
     return line;
   };
   body.append(
+    readingSizeRow(),
     row('settings-brush', '筆 — 語が自分で書かれる', '筆 — a word writes itself', '語を近くで見ると、筆で書いてみせる', 'Brush strokes when you bring a word close',
       [['first', '初めての語', 'First meeting'], ['always', 'いつも', 'Always'], ['never', '書かない', 'Never']],
       wordBrush(), (value) => setWordPref(WORD_BRUSH_KEY, 'wordBrush', WORD_BRUSH, value)),
@@ -869,4 +912,4 @@ function maintenanceScreenName() {
   } catch { return ''; }
 }
 
-export { mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };
+export { applyReadingSize, readingSizeRow, mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };

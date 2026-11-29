@@ -704,6 +704,53 @@ function learnHead(n, ja, en, count) {
   return head;
 }
 
+// Each summary already applies its own scheduler, limits and authority. Navigation
+// only ranks eligible sittings: due work first, then the learner's last graded deck; between decks this learner has
+// graded equally lately (a learner who has graded none), the deck of the test they are working toward (Me); then the
+// most due, then the most new.
+function nextDeckSitting(rows, goalDeck = '') {
+  return rows.filter(([, , sum]) => sum?.total > 0).sort((a, b) =>
+    Number(b[2].due > 0) - Number(a[2].due > 0) ||
+    (b[2].lastReviewedAt || 0) - (a[2].lastReviewedAt || 0) ||
+    Number(b[0] === goalDeck) - Number(a[0] === goalDeck) ||
+    b[2].due - a[2].due || b[2].fresh - a[2].fresh)[0];
+}
+
+function todayDeckDoor(loadPlayer, choose) {
+  const button = el('button', 'today-deck-door');
+  button.id = 'today-study-deck';
+  button.type = 'button';
+  const label = el('span', 'today-deck-label', tx('デッキを選ぶ', 'Choose a study deck'));
+  button.append(label, el('i', 'today-arrow'));
+  let sitting = null;
+  button.addEventListener('click', () => sitting ? openDeck(sitting[0], { autoStart: true }) : choose());
+  // A new local learner has no deck to resume. Opening Today should not download
+  // untouched deck files. Paired installations read only the shared projection.
+  let candidates = DOJO_DECKS;
+  if (!sharedStudyActive()) {
+    try { candidates = candidates.filter(({ id }) => Object.hasOwn(localStorage, `bunki-cloze:${id}`)); }
+    catch { candidates = []; }
+  }
+  if (candidates.length && window.__CORRIDOR_STANDALONE__ !== true) {
+    void loadPlayer().then(async player => {
+      const rows = await Promise.all(candidates.map(async ({ id, ja, en }) => {
+        try { return [id, tx(ja, en), await player.summary(id)]; }
+        catch { return [id, '', null]; }
+      }));
+      if (!button.isConnected) return;
+      sitting = nextDeckSitting(rows.filter(([, , sum]) => sum?.lastReviewedAt > 0));
+      if (!sitting) return;
+      const [id, title, sum] = sitting;
+      button.dataset.stageDeck = id;
+      label.textContent = tx('デッキを続ける', 'Continue studying');
+      const name = el('span', 'today-deck-title', title);
+      button.insertBefore(name, button.lastChild);
+      if (sum.due) name.append(el('small', 'today-deck-due', tx(`復習 ${sum.due} 枚`, `${sum.due} due`)));
+    }).catch(() => {});
+  }
+  return button;
+}
+
 function renderLearnStage(main, doors) {
   const stage = el('section', 'learn-stage');
   stage.setAttribute('aria-labelledby', 'learn-stage-title');
@@ -722,16 +769,12 @@ function renderLearnStage(main, doors) {
   // and the review stays one quiet line pointing home
   const sums = LEARN_STAGE_DECKS.map(([id, ja, en]) => [id, tx(ja, en), learnDeckSummary(id)]);
   const loaded = sums.filter(([, , sum]) => sum);
-  // between decks with the same number due, the deck of the test the learner is working toward (Me) comes first
+  // the deck of the test the learner is working toward (Me)
   const goalLevel = meGoal()?.level;
   const goalDeck = LEARN_STAGE_DECKS.find(([, , level]) => level === goalLevel)?.[0] || '';
-  // what leads when several decks could: the most due; then the deck of the learner's own goal; then a deck this
-  // learner has begun and has new cards left in today (two cards into N2, the next sitting is the rest of N2, not an
-  // unbegun deck that happens to hold two more new cards); then the most new
-  const going = (row) => (row[2].fresh > 0 && deckWordsBegun(row[0]) > 0 ? 1 : 0);
-  const best = loaded.slice().sort((a, b) => b[2].due - a[2].due || (b[0] === goalDeck) - (a[0] === goalDeck)
-    || going(b) - going(a) || b[2].fresh - a[2].fresh)[0];
-  const sitting = best && (best[2].due || best[2].fresh) ? best : null;
+  const otherStudied = DOJO_DECKS.filter(deck => !LEARN_STAGE_DECKS.some(([id]) => id === deck.id)
+    && deckSummaries[deck.id]?.lastReviewedAt > 0).map(deck => [deck.id, tx(deck.ja, deck.en), deckSummaries[deck.id]]);
+  const sitting = nextDeckSitting([...loaded, ...otherStudied], goalDeck);
   // A learner working toward a test below the levels the decks reach (N5, N4, N3), with nothing due and no deck begun,
   // is offered the next unit of the kanji course, the app's path from the first characters, instead of N2 cards
   const lessonUnit = !due && goalLevel && !goalDeck && !LEARN_STAGE_DECKS.some(([id]) => deckWordsBegun(id)) ? nextCourseUnit() : null;
@@ -757,7 +800,7 @@ function renderLearnStage(main, doors) {
     text.textContent = lessonUnit.targets.map((target) => target.kanji).join('');
   } else if (deckStage) {
     const deck = DOJO_DECKS.find((d) => d.id === sitting[0]);
-    meta.textContent = tx('次の一席 · デッキ', 'next sitting · deck');
+    meta.textContent = sitting[2].lastReviewedAt ? tx('続きのデッキ', 'Continue studying') : tx('次の一席 · デッキ', 'next sitting · deck');
     text.classList.add('is-deck');
     text.textContent = deck ? tx(deck.ja, deck.en) : sitting[1];
   } else if (face?.parts) {
@@ -855,9 +898,12 @@ function deckSittingButton([id, short, sum]) {
   go.type = 'button';
   go.dataset.stageDeck = id;
   const total = sum.total;
-  go.append(el('span', 'learn-go-t', sum.due
-    ? tx(`${short}の ${total} 枚を始める`, `Begin ${total} ${short} card${total === 1 ? '' : 's'}`)
-    : tx(`${short}の新規 ${total} 枚を始める`, `Begin ${total} new ${short} card${total === 1 ? '' : 's'}`)));
+  const label = sum.lastReviewedAt
+    ? tx(`${total} 枚を続ける`, `Continue · ${total} card${total === 1 ? '' : 's'}`)
+    : sum.due
+      ? tx(`${short}の ${total} 枚を始める`, `Begin ${total} ${short} card${total === 1 ? '' : 's'}`)
+      : tx(`${short}の新規 ${total} 枚を始める`, `Begin ${total} new ${short} card${total === 1 ? '' : 's'}`);
+  go.append(el('span', 'learn-go-t', label));
   go.addEventListener('click', () => openDeck(id, { autoStart: true }));
   return go;
 }
@@ -898,4 +944,4 @@ function cardDepth(node, now = Date.now()) {
   return stability >= INK_DEPTH.owned ? 'owned' : stability >= INK_DEPTH.recalled ? 'recalled' : 'again';
 }
 
-export { sharedStudyActive, sharedStudyFence, learnerSourceLabel, gradeTag, focusProseWord, cardInk, markCardMore, focusReturnMarkOnce, srsPresetState, srsPrefValue, srsPrefStep, lessonLaneIds, lessonPlan, lessonMissedLast, lessonPreviousRuns, lessonGloss, lessonChoices, learningEnrollHeldText, practiceIdentity, mockSubjectKey, learnerModel, learningContextRef, learningItemNode, focusSentencePracticeTarget, srsLearnerPolicy, srsWhen, srsForecast, reviewAnswerAvailable, reviewCardBack, presentReviewAnswer, reviewBack, srsCardKind, reviewCounts, deckCounts, srsDecks, renderSrsStats, focusPool, guidedCardStatus, guidedDoorInJlptRoom, learnHead, renderLearnStage, deckSittingButton, deckWordsBegun, renderFocus, cardDepth };
+export { todayDeckDoor, sharedStudyActive, sharedStudyFence, learnerSourceLabel, gradeTag, focusProseWord, cardInk, markCardMore, focusReturnMarkOnce, srsPresetState, srsPrefValue, srsPrefStep, lessonLaneIds, lessonPlan, lessonMissedLast, lessonPreviousRuns, lessonGloss, lessonChoices, learningEnrollHeldText, practiceIdentity, mockSubjectKey, learnerModel, learningContextRef, learningItemNode, focusSentencePracticeTarget, srsLearnerPolicy, srsWhen, srsForecast, reviewAnswerAvailable, reviewCardBack, presentReviewAnswer, reviewBack, srsCardKind, reviewCounts, deckCounts, srsDecks, renderSrsStats, focusPool, guidedCardStatus, guidedDoorInJlptRoom, learnHead, renderLearnStage, deckSittingButton, deckWordsBegun, renderFocus, cardDepth };
