@@ -7,66 +7,6 @@
     "attemptedAt": "2026-11-30T21:10:15.134Z",
     "reason": "Command failed: gh api --paginate --slurp repos/AmitabhainArunachala/Bunki-app/actions/runs/42431546894/attempts/2/jobs?per_page=100"
   },
-  "42418249759/24": {
-    "result": "observed",
-    "startedAt": "2026-11-16T10:02:05Z"
-  },
-  "42780186199/17": {
-    "result": "observed",
-    "startedAt": "2026-11-16T10:01:35Z"
-  },
-  "42407075841/26": {
-    "result": "observed",
-    "startedAt": "2026-11-16T10:02:10Z"
-  },
-  "42489884950/23": {
-    "result": "observed",
-    "startedAt": "2026-11-16T10:01:54Z"
-  },
-  "42597380709/22": {
-    "result": "observed",
-    "startedAt": "2026-11-16T10:01:42Z"
-  },
-  "42400327580/25": {
-    "result": "observed",
-    "startedAt": "2026-11-16T10:02:16Z"
-  },
-  "42406261624/26": {
-    "result": "observed",
-    "startedAt": "2026-11-16T10:02:11Z"
-  },
-  "42418249759/25": {
-    "result": "observed",
-    "startedAt": "2026-11-16T10:12:54Z"
-  },
-  "42431546894/25": {
-    "result": "observed",
-    "startedAt": "2026-11-16T10:01:55Z"
-  },
-  "42593972611/21": {
-    "result": "observed",
-    "startedAt": "2026-11-16T10:01:44Z"
-  },
-  "42770473307/19": {
-    "result": "observed",
-    "startedAt": "2026-11-16T10:01:39Z"
-  },
-  "42400327580/26": {
-    "result": "observed",
-    "startedAt": "2026-11-16T10:13:03Z"
-  },
-  "42407075841/27": {
-    "result": "observed",
-    "startedAt": "2026-11-16T10:12:58Z"
-  },
-  "42489884950/24": {
-    "result": "observed",
-    "startedAt": "2026-11-16T10:12:46Z"
-  },
-  "42780186199/18": {
-    "result": "observed",
-    "startedAt": "2026-11-16T10:12:30Z"
-  },
   "43919758574/1": {
     "result": "observed",
     "startedAt": "2026-11-16T17:34:18Z"
@@ -1406,5 +1346,9 @@
   "45529931717/11": {
     "result": "observed",
     "startedAt": "2026-12-01T05:01:03Z"
+  },
+  "45561291448/19": {
+    "result": "observed",
+    "startedAt": "2026-12-01T13:03:47Z"
   }
 }
