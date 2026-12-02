@@ -3,8 +3,8 @@
     "result": "retry",
     "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
     "startedAt": "2026-11-20T10:49:07Z",
-    "failures": 28,
-    "attemptedAt": "2026-12-01T21:29:55.695Z",
+    "failures": 29,
+    "attemptedAt": "2026-12-02T21:31:34.814Z",
     "reason": "Observation artifact not yet available: bunki-plan-42431546894-2"
   },
   "42780186199/23": {
