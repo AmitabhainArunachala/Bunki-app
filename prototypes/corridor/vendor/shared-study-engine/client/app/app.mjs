@@ -436,8 +436,8 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   if (embedded) {
     root.replaceChildren(...(nav?[nav]:[]),sharedStatus,main,live);
   } else {
-    root.replaceChildren(h('header',{class:'app-header'},h('a',{class:'brand',href:'#',onclick:e=>{e.preventDefault();navigate('today');}},'集中道場',h('span',{},'Nihongo Study')),h('div',{class:'header-controls'},languagePicker(true),themePicker())),
-      h('div',{class:'qa-banner'},corpus?.release3FullCorpus?'全デッキ · 全文英訳付き。':'QAプレビュー · テスト用の記録です。実際の学習履歴には影響しません。'),nav,sharedStatus,main,live,
+    root.replaceChildren(h('header',{class:'app-header'},h('a',{class:'brand',href:'#','aria-label':'Nihongo Study',onclick:e=>{e.preventDefault();navigate('today');}},'集中道場',h('span',{},'Nihongo Study')),h('div',{class:'header-controls'},languagePicker(true),themePicker())),
+      h('aside',{class:'qa-banner','aria-label':'Study data notice'},corpus?.release3FullCorpus?'全デッキ · 全文英訳付き。':'QAプレビュー · テスト用の記録です。実際の学習履歴には影響しません。'),nav,sharedStatus,main,live,
       h('footer',{},h('span',{},'一つずつ、確かに。')));
   }
   const backupAlert=h('aside',{class:'backup-alert',role:'alert','data-backup-alert':'',hidden:true});
@@ -657,8 +657,15 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     return !!(task&&p.effects[task.head]?.root===lastReview.eventId);
   }
   function menuItems(){return [...main.querySelectorAll('#study-help [role^=menuitem]')].filter(node=>!node.disabled&&node.getClientRects().length);}
+  // Time in an app menu or modal is outside the visible recall interval.
+  // Each control can hand off to another, e.g. the menu opens a report.
+  function syncStudyRecallTimer(){
+    if(disposed||screen!=='study'||!current||current.revealed)return;
+    if(current.sessionInfoOpen||root.querySelector('dialog[open]'))current.timer.pause();
+    else current.timer.resume();
+  }
   function setStudyMenu(open){
-    if(!current)return;current.sessionInfoOpen=open;
+    if(!current)return;current.sessionInfoOpen=open;syncStudyRecallTimer();
     const section=main.querySelector('[data-focus]'),toggle=main.querySelector('[data-session-info]');
     if(section)section.dataset.focus=open?'session-info':'simple';toggle?.setAttribute('aria-expanded',String(open));
     if(open){closePopover();menuItems()[0]?.focus({preventScroll:true});}
@@ -933,12 +940,12 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       let result;try{result=await backend.setNewTodayTotal(state.base+state.selected,state.day);}catch{result={kind:'failed',reason:'setting-save-required',preparation:{status:'pending',reason:'setting-save-required'}};}
       customBusy=false;if(disposed)return;state.result=result;const preparation=result.preparation??{status:!result.persisted&&(['invalid','unsupported'].includes(result.kind)||result.reason==='retry-existing-new-override')?'stopped':'pending',reason:result.persisted?'setting-processing-required':result.reason||'setting-save-required'};
       if(allowanceReady(result)){
-        const candidates=new Set(state.eligible),keys=backend.queue().filter(entry=>candidates.has(entry.taskKey)&&!backend.readProjection().introductions[entry.taskKey]).slice(0,state.selected).map(entry=>entry.taskKey);node.close();node.remove();costState=null;if(keys.length)beginNewSession(keys);else{render();message('上限は保存しましたが、今学習できる新規カードはありません。');}return;
+        const candidates=new Set(state.eligible),keys=backend.queue().filter(entry=>candidates.has(entry.taskKey)&&!backend.readProjection().introductions[entry.taskKey]).slice(0,state.selected).map(entry=>entry.taskKey);node.close();node.remove();syncStudyRecallTimer();costState=null;if(keys.length)beginNewSession(keys);else{render();message('上限は保存しましたが、今学習できる新規カードはありません。');}return;
       }
       state.pending=preparation.status==='pending';const [ja,en]=allowanceReason(preparation.reason||result.reason,{current:preparation.current??backend.todayAllowance(),total:state.base+state.selected});renderInterfacePair(status,ja,en,interfaceLanguage);confirm.textContent=state.pending?'準備を再試行':'閉じて確認';confirm.disabled=!state.pending;if(!state.pending)costState=null;render();localize();
     },{class:'primary','data-confirm-new-cards':'',disabled:state.selected===null});
     for(const choice of state.choices.choices.filter(choice=>choice.add<=state.eligible.length)){const input=h('input',{type:'radio',name:'additional-new-cards',value:choice.add,checked:state.selected===choice.add,disabled:state.pending,'data-new-card-choice':choice.add,onchange:()=>{state.selected=choice.add;confirm.disabled=false;}});rows.append(h('label',{},input,copy('span',`＋${choice.add}枚（上限${choice.total}枚）・7日間の復習 約${choice.estimatedReviews}枚増`,`+${choice.add} → limit ${choice.total} · about ${choice.estimatedReviews} more reviews in 7 days`)));}
-    node.append(rows,copy('p',state.choices.source==='history'?`過去の学習記録（${state.choices.cohortCards}枚）に基づく見積もりです。`:'十分な記録がないため、1枚あたり約1.1回の復習を見込んでいます。',state.choices.source==='history'?`Estimated from ${state.choices.cohortCards} completed card histories.`:'With limited history, the estimate uses about 1.1 later reviews per new card.',{class:'secondary','data-new-card-cost-source':''}),status,h('div',{class:'dialog-actions'},button('キャンセル',()=>{if(customBusy)return;node.close();node.remove();if(!state.pending)costState=null;main.querySelector('[data-finish]')?.focus({preventScroll:true});},{'data-cancel-new-cards':''}),confirm));
+    node.append(rows,copy('p',state.choices.source==='history'?`過去の学習記録（${state.choices.cohortCards}枚）に基づく見積もりです。`:'十分な記録がないため、1枚あたり約1.1回の復習を見込んでいます。',state.choices.source==='history'?`Estimated from ${state.choices.cohortCards} completed card histories.`:'With limited history, the estimate uses about 1.1 later reviews per new card.',{class:'secondary','data-new-card-cost-source':''}),status,h('div',{class:'dialog-actions'},button('キャンセル',()=>{if(customBusy)return;node.close();node.remove();syncStudyRecallTimer();if(!state.pending)costState=null;main.querySelector('[data-finish]')?.focus({preventScroll:true});},{'data-cancel-new-cards':''}),confirm));
     if(state.pending){const [ja,en]=allowanceReason(state.result?.preparation?.reason||state.result?.reason,{current:state.result?.preparation?.current??backend.todayAllowance(),total:state.base+state.selected});renderInterfacePair(status,ja,en,interfaceLanguage);}node.addEventListener('cancel',event=>{if(customBusy){event.preventDefault();return;}if(!state.pending)costState=null;});node.addEventListener('close',()=>updateBoundary?.sync());root.append(node);localize();node.showModal();updateBoundary?.sync();
   }
   function beginCustomSession(options,taskKeys=null,source=lastInputSource){
@@ -1014,9 +1021,9 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const rows=[['Space・Return','Space / Return','解答を表示','Show answer'],['Space・Return（解答後）','Space / Return (back)','正解','Good'],['1〜4','1–4','採点：もう一度・難しい・正解・簡単','Grade: Again · Hard · Good · Easy'],['U・⌘Z','U / ⌘Z','最後の採点を元に戻す','Undo last rating'],['E','E','英訳の表示を切り替える','Show or hide the English'],['L','L','耳のオン・オフ','Turn the ear on or off'],['Esc','Esc','学習を終える','End session'],['?','?','この一覧','This list']];
     const node=h('dialog',{class:'key-sheet','data-key-sheet':''},h('h2',{},copy('span','キー操作','Keys')),h('dl',{},...rows.flatMap(([keyJa,keyEn,ja,en])=>[h('dt',{},copy('kbd',keyJa,keyEn)),h('dd',{},copy('span',ja,en))])),
       main.querySelector('[data-card-audio]')?h('p',{class:'grade-rule','data-trial-audio-help':''},copy('span',...VOICE_KEY_HELP[!current?.revealed?'read':sharedAudioDeclared?'clip':cardSpeakBridge?'read':'trial'])):null,
-      h('div',{class:'dialog-actions'},button('閉じる',()=>{node.close();node.remove();focusStudyCard();},{class:'primary'})));
-    node.addEventListener('close',()=>{node.remove();focusStudyCard();updateBoundary?.sync();});
-    root.append(node);node.showModal();localize();updateBoundary?.sync();
+      h('div',{class:'dialog-actions'},button('閉じる',()=>{node.close();node.remove();syncStudyRecallTimer();focusStudyCard();},{class:'primary'})));
+    node.addEventListener('close',()=>{node.remove();focusStudyCard();syncStudyRecallTimer();updateBoundary?.sync();});
+    root.append(node);node.showModal();syncStudyRecallTimer();localize();updateBoundary?.sync();
   }
   function focusStudyCard(){main.querySelector('[data-card]')?.focus({preventScroll:true});}
   function clearCardSelection(){const selection=win.getSelection(),card=main.querySelector('[data-card]');if(selection&&card&&(card.contains(selection.anchorNode)||card.contains(selection.focusNode)))selection.removeAllRanges();}
@@ -1471,6 +1478,10 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     // follows to the new text. Only another card, the other face or other text ends it here.
     if(speakReader&&speakReader.cardKey===c.entry.taskKey&&speakReader.face===face&&speakReader.text===text&&speakReader.word===word){
       if(speakReader.passage!==passage||speakReader.term!==term){speakReader.passage=passage;speakReader.term=term;showSpeaking(null);}
+      if(speakReader.lit!==null){
+        const item=speakReader.sentences[speakReader.lit],host=readHost(speakReader,item);
+        if(item&&host?.isConnected)showSpeaking(rangeFor(host,item.start,item.end),host);
+      }
       return;
     }
     if(speakReader)stopSpeakReader();
@@ -2432,9 +2443,9 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const audioControl=!c.revealed?(frontReadable(c)?frontAudioButton(c):null):sharedAudioDeclared||cardSpeakBridge?trialAudioButton(c):(trialAudioReady(c)?trialAudioButton(c):null);
     if(audioControl)actions.insertBefore(audioControl,remaining);
     const context=h('span',{id:'study-context'},`${MODULES.find(m=>m[0]===e.module)?.[1]||'文法'} · ${c.attempt.learnAhead?'学習ステップ（少し早め） · ':''}${c.attempt.mode==='practice'?'追加練習（採点なし）':e.contractId==='grammar.cloze.v1'?'思い出す':e.contractId==='grammar.meaning.v1'?'意味':'読んで思い出す'}`);
-    const heading=h('div',{class:'study-heading'},actions,context);if(boundaryNotice)heading.append(copy('p',boundaryNotice.ja,boundaryNotice.en,{class:'boundary-notice',role:'status','data-boundary-update':''}));section.append(heading);
+    const heading=h('div',{class:'study-heading'},actions,context);if(boundaryNotice)heading.append(copy('p',boundaryNotice.ja,boundaryNotice.en,{class:'boundary-notice',role:'status','data-boundary-update':''}));section.append(h('h1',{class:'sr-only'},copy('span','学習セッション','Study session')),heading);
     if(sharedAudioDeclared&&c.revealed)section.append(sharedAudioPanel(c));
-    const card=h('article',{class:'study-card','data-card':'',tabindex:'0',
+    const card=h(c.revealed?'article':'div',{class:'study-card','data-card':'',tabindex:'0',
       ...(c.revealed?{role:'region','aria-labelledby':'study-card-term'}:{role:'button','aria-label':'解答を表示',
         'aria-describedby':'study-card-content','aria-keyshortcuts':'Space Enter','data-reveal':''})});
     cardViews.set(card,{current:c,revealed:c.revealed});
@@ -2790,8 +2801,8 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       button('このまま続ける',()=>repair(task,{action:'keep'},()=>render())));
   }
   function dialog(title,body,save) {
-    const node=h('dialog',{},h('form',{method:'dialog'},h('h2',{},title),body,h('div',{class:'dialog-actions'},button('キャンセル',()=>{if(busy)return;node.close();node.remove();if(pendingIntent)render();}),button('記録する',()=>{if(busy||pendingIntent)return;save(()=>{node.close();node.remove();});},{class:'primary'}))));
-    node.addEventListener('close',()=>updateBoundary?.sync());root.append(node);node.showModal();localize();updateBoundary?.sync();return node;
+    const node=h('dialog',{},h('form',{method:'dialog'},h('h2',{},title),body,h('div',{class:'dialog-actions'},button('キャンセル',()=>{if(busy)return;node.close();node.remove();syncStudyRecallTimer();if(pendingIntent)render();}),button('記録する',()=>{if(busy||pendingIntent)return;save(()=>{node.close();node.remove();syncStudyRecallTimer();});},{class:'primary'}))));
+    node.addEventListener('close',()=>{syncStudyRecallTimer();updateBoundary?.sync();});root.append(node);node.showModal();syncStudyRecallTimer();localize();updateBoundary?.sync();return node;
   }
   function hintDialog(task){const input=h('textarea',{'aria-label':'ヒント',required:true});dialog('このカードのヒント',input,close=>{if(input.value.trim())repair(task,{action:'hint',hint:input.value.trim()},()=>{close();message('ヒントを記録しました。');render();});});}
   function correctionDialog(){const input=h('textarea',{'aria-label':'気になったところ',required:true});dialog('気になったところ',input,close=>{
@@ -3101,7 +3112,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   for(const type of ['pointerdown','click','pointermove','keydown'])document.addEventListener(type,earHandlers[type],true);
   document.addEventListener('scroll',earBands.redraw,true);win.addEventListener('resize',earBands.redraw);
   document.documentElement.addEventListener('pointerleave',earHandlers.pointerleave);
-  const escape=event=>{if(updateBoundary?.held||event.defaultPrevented||event.repeat||event.isComposing||event.keyCode===229)return;if(event.key==='Escape'){if(pop){event.preventDefault();closePopover();}else{const modal=root.querySelector('dialog[open]');if(modal){event.preventDefault();if(customBusy&&modal.hasAttribute('data-new-card-sheet'))return;modal.dispatchEvent(new Event('cancel',{cancelable:true}));modal.close();modal.remove();if(pendingIntent)render();}else if(screen==='finish'){event.preventDefault();finishDone();}else if(screen==='study'){event.preventDefault();if(current?.sessionInfoOpen)setStudyMenu(false);else endStudy();}}}};document.addEventListener('keydown',escape);
+  const escape=event=>{if(updateBoundary?.held||event.defaultPrevented||event.repeat||event.isComposing||event.keyCode===229)return;if(event.key==='Escape'){if(pop){event.preventDefault();closePopover();}else{const modal=root.querySelector('dialog[open]');if(modal){event.preventDefault();if(customBusy&&modal.hasAttribute('data-new-card-sheet'))return;modal.dispatchEvent(new Event('cancel',{cancelable:true}));modal.close();modal.remove();syncStudyRecallTimer();if(pendingIntent)render();}else if(screen==='finish'){event.preventDefault();finishDone();}else if(screen==='study'){event.preventDefault();if(current?.sessionInfoOpen)setStudyMenu(false);else endStudy();}}}};document.addEventListener('keydown',escape);
   const unsubscribe=backend.subscribe(()=>{observeSharedActivity();updateStatus({presentation:true}).catch(()=>{});if(!['study','finish'].includes(screen)&&!busy)render();scheduleOutboxSync();});
   if(backend.refreshLocalDayBudget)budgetWatcher=watchLocalDayBudget({refresh:trackBudgetRefresh,getProjection:()=>backend.readProjection(),now,canRefresh:()=>!updateBoundary?.held&&!busy&&!typedBusy&&!customBusy&&!pendingIntent&&!(screen==='study'&&current?.revealed),onRefresh:()=>{if(!['study','finish'].includes(screen))render();},schedule:(fn,delay)=>win.setTimeout(fn,delay),cancel:id=>win.clearTimeout(id)});
   const budgetWake=()=>{if(updateBoundary?.held||document.visibilityState==='hidden')return;if(parkedStudy)render();budgetWatcher?.check();};

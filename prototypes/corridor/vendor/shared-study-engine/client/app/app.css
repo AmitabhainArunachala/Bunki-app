@@ -655,3 +655,4 @@ dialog.key-sheet kbd{font:500 12px/1 system-ui;border:1px solid var(--line-stron
 :root[data-embedded="1"] .shared-status [data-shared-activity]{flex-basis:100%}
 :root[data-embedded="1"] main{padding-top:16px}
 :root[data-embedded="1"] #app:has([data-focus]),:root[data-embedded="1"] #app:has([data-finish]){height:var(--nsrs-embedded-height,100dvh)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}

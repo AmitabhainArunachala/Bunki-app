@@ -12,13 +12,30 @@ export async function prepareOfflineDictionary(input,catalog){
   for(const form of new Set([entry.lemma,...(entry.forms||[])])){if(typeof form!=='string')fail('invalid dictionary form');const list=forms.get(form)||[];list.push(entry);forms.set(form,list);}
  }
  for(const card of catalog.filter(e=>e.contractId==='vocabulary.read.v1'))for(const form of new Set([card.term,card.form].filter(Boolean))){const list=decks.get(form)||[];if(!list.some(e=>e.noteGuid===card.noteGuid))list.push(card);decks.set(form,list);}
- const sources=new Map();
- for(const e of catalog){for(const [field,text]of [['passage',e.ja],['definition',e.defJa]])if(typeof text==='string')sources.set(`${e.taskKey}|${field}`,text);
+ const sources=new Map(),grammarTasks=new Map();
+ for(const e of catalog){
+  if(typeof e.contractId==='string'&&e.contractId.startsWith('grammar.')&&!grammarTasks.has(e.taskKey))grammarTasks.set(e.taskKey,e);
+  for(const [field,text]of [['passage',e.ja],['definition',e.defJa]])if(typeof text==='string')sources.set(`${e.taskKey}|${field}`,text);
   if(e.grammarRecord){for(const text of [e.grammarRecord.pattern,e.grammarRecord.meaning,e.grammarRecord.formation,e.grammarRecord.nuance,...e.grammarRecord.examples.map(x=>x.ja)])if(typeof text==='string')sources.set(`context:${text}`,text);}}
- const texts=new Map();await Promise.all([...new Set(sources.values())].map(async text=>texts.set(await hash(text),text)));
+ // Index only catalog texts for digest-only legacy records. Explicit sourceText
+ // records can supply additional texts; their bytes still need authentication.
+ const catalogTexts=new Set(sources.values()),uniqueTexts=new Set(catalogTexts);
+ for(const [key,record] of Object.entries(input.passages)){
+  if(!sources.has(key)&&typeof record.sourceText==='string')uniqueTexts.add(record.sourceText);
+ }
+ const sourceTexts=[...uniqueTexts],digests=new Map(),texts=new Map();
+ // Bound concurrent WebCrypto jobs on phones and avoid one async boundary per
+ // passage in the validation loop. Digests are computed from exact source text.
+ for(let i=0;i<sourceTexts.length;i+=128){
+  await Promise.all(sourceTexts.slice(i,i+128).map(async text=>{
+   const digest=await hash(text);
+   digests.set(text,digest);
+   if(catalogTexts.has(text))texts.set(digest,text);
+  }));
+ }
  for(const [key,record]of Object.entries(input.passages)){
   const digest=record.sourceSha256||record.source_sha256,text=sources.get(key)??record.sourceText??texts.get(digest);
-  if(typeof text!=='string'||!Array.isArray(record.tokens)||!digest||await hash(text)!==digest)fail(`source mismatch ${key}`);
+  if(typeof text!=='string'||!Array.isArray(record.tokens)||!digest||digests.get(text)!==digest)fail(`source mismatch ${key}`);
   const cp=[...text],boundaries=[0];for(const c of cp)boundaries.push(boundaries.at(-1)+c.length);
   let previous=0;const tokens=[];
   for(const token of record.tokens){
@@ -28,7 +45,7 @@ export async function prepareOfflineDictionary(input,catalog){
   const chunks=[];let chunkEnd=0;
   for(const chunk of record.chunks||[]){if(!Number.isInteger(chunk.start)||!Number.isInteger(chunk.end)||chunk.start<chunkEnd||chunk.end<=chunk.start||chunk.end>cp.length||cp.slice(chunk.start,chunk.end).join('')!==chunk.surface||chunk.entryKey&&!entries.has(chunk.entryKey))fail(`invalid chunk ${key}`);chunkEnd=chunk.end;
    const parts=(chunk.parts||[]).map(part=>{const source=entries.get(part.entryKey);if(part.entryKey&&!source)fail(`missing chunk part ${key}`);return Object.freeze({...part,...(source?{glosses:source.glosses,source:source.source}:{}),deck:chooseDeck(part.lemma,source?.reading||part.reading)});});
-   const grammar=chunk.grammarTaskKey?catalog.find(e=>e.taskKey===chunk.grammarTaskKey&&e.contractId.startsWith('grammar.')):null;if(chunk.grammarTaskKey&&!grammar)fail(`missing chunk grammar ${key}`);
+   const grammar=chunk.grammarTaskKey?grammarTasks.get(chunk.grammarTaskKey):null;if(chunk.grammarTaskKey&&!grammar)fail(`missing chunk grammar ${key}`);
    chunks.push(Object.freeze({...chunk,start:boundaries[chunk.start],end:boundaries[chunk.end],parts:Object.freeze(parts),grammar}));}
   const prepared=Object.freeze(tokens),recordOut={text,tokens:prepared,chunks:Object.freeze(chunks)};passages.set(key,recordOut);byText.set(text,recordOut);
  }

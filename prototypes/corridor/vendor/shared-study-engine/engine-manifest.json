@@ -18,7 +18,7 @@
   },
   "source": {
     "repository": "nihongo-srs",
-    "commit": "6bc2b6e49dd3f464417113bc8297a7ec7762067d",
+    "commit": "35a9bacb9199ea6c46a88744dc2751c97811167a",
     "mode": "committed",
     "changedFiles": []
   },
@@ -63,13 +63,13 @@
     },
     {
       "path": "client/app/app.css",
-      "bytes": 69738,
-      "sha256": "400fd30df5fdec2d699caceac56c938d6ff93b2a435b1062d4c5919b6a44d6a7"
+      "bytes": 69872,
+      "sha256": "359d1a6e8b6bbbe07c3d5606b309a9fcc019bcf8960a77144c48737a2ee294e4"
     },
     {
       "path": "client/app/app.mjs",
-      "bytes": 290925,
-      "sha256": "96961f91a13e63eba7f2069a5e09a063cf47b70dda60b11fb937aeb97a11e060"
+      "bytes": 291943,
+      "sha256": "9b2d002372ccf4a81defe69c75a9fe41ecc2044c50440882262fa7dd14896ba7"
     },
     {
       "path": "client/app/audio-pack-admission.d.mts",
@@ -1658,8 +1658,8 @@
     },
     {
       "path": "client/player/dictionary.mjs",
-      "bytes": 7385,
-      "sha256": "669a59e34789d5a6d85adda65ec583e8211e3a33f4c9fd2757f02e07d248e101"
+      "bytes": 8240,
+      "sha256": "34d78c44fe2b4f4d3a98d1e1d30715dad4a202fa884cb82950aca07d1e7ef64d"
     },
     {
       "path": "client/player/kinsoku.mjs",
@@ -1817,5 +1817,5 @@
       "sha256": "adab18734248871867be9cf62fa25b58cce3f3f37a34a81e714b0b1b26e10dba"
     }
   ],
-  "closureSha256": "a922513ec3ab7681e6172473c4daec4363d689d3692d78d6b75deff5214b3558"
+  "closureSha256": "6475ca62a6511e82ee578be2a2510901482c497de39feb2de9e8681369ce693b"
 }
