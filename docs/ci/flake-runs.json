@@ -7,46 +7,6 @@
     "attemptedAt": "2026-12-02T21:31:34.814Z",
     "reason": "Observation artifact not yet available: bunki-plan-42431546894-2"
   },
-  "42780186199/23": {
-    "result": "observed",
-    "startedAt": "2026-11-18T02:28:03Z"
-  },
-  "42597380709/27": {
-    "result": "observed",
-    "startedAt": "2026-11-18T02:28:12Z"
-  },
-  "42489884950/29": {
-    "result": "observed",
-    "startedAt": "2026-11-18T02:28:24Z"
-  },
-  "42418249759/30": {
-    "result": "observed",
-    "startedAt": "2026-11-18T02:28:33Z"
-  },
-  "42407075841/32": {
-    "result": "observed",
-    "startedAt": "2026-11-18T02:28:39Z"
-  },
-  "42593972611/26": {
-    "result": "observed",
-    "startedAt": "2026-11-18T02:28:13Z"
-  },
-  "42400327580/31": {
-    "result": "observed",
-    "startedAt": "2026-11-18T02:28:46Z"
-  },
-  "42770473307/24": {
-    "result": "observed",
-    "startedAt": "2026-11-18T02:28:08Z"
-  },
-  "42431546894/30": {
-    "result": "observed",
-    "startedAt": "2026-11-18T02:28:25Z"
-  },
-  "42406261624/31": {
-    "result": "observed",
-    "startedAt": "2026-11-18T02:28:41Z"
-  },
   "42780186199/24": {
     "result": "observed",
     "startedAt": "2026-11-18T10:31:01Z"
@@ -1314,5 +1274,9 @@
   "45534312507/25": {
     "result": "observed",
     "startedAt": "2026-12-02T21:16:21Z"
+  },
+  "45561291448/24": {
+    "result": "observed",
+    "startedAt": "2026-12-03T05:19:08Z"
   }
 }
