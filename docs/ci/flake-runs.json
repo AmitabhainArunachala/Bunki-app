@@ -7,86 +7,6 @@
     "attemptedAt": "2026-12-03T21:35:17.249Z",
     "reason": "Observation artifact not yet available: bunki-plan-42431546894-2"
   },
-  "42597380709/30": {
-    "result": "observed",
-    "startedAt": "2026-11-19T02:37:10Z"
-  },
-  "42489884950/32": {
-    "result": "observed",
-    "startedAt": "2026-11-19T02:37:20Z"
-  },
-  "42780186199/26": {
-    "result": "observed",
-    "startedAt": "2026-11-19T02:37:01Z"
-  },
-  "42593972611/29": {
-    "result": "observed",
-    "startedAt": "2026-11-19T02:37:11Z"
-  },
-  "42418249759/33": {
-    "result": "observed",
-    "startedAt": "2026-11-19T02:37:29Z"
-  },
-  "42407075841/35": {
-    "result": "observed",
-    "startedAt": "2026-11-19T02:37:34Z"
-  },
-  "42400327580/34": {
-    "result": "observed",
-    "startedAt": "2026-11-19T02:37:41Z"
-  },
-  "42431546894/33": {
-    "result": "observed",
-    "startedAt": "2026-11-19T02:37:22Z"
-  },
-  "42770473307/27": {
-    "result": "observed",
-    "startedAt": "2026-11-19T02:37:05Z"
-  },
-  "42406261624/34": {
-    "result": "observed",
-    "startedAt": "2026-11-19T02:37:36Z"
-  },
-  "42597380709/31": {
-    "result": "observed",
-    "startedAt": "2026-11-19T10:40:19Z"
-  },
-  "42489884950/33": {
-    "result": "observed",
-    "startedAt": "2026-11-19T10:40:32Z"
-  },
-  "42780186199/27": {
-    "result": "observed",
-    "startedAt": "2026-11-19T10:40:10Z"
-  },
-  "42418249759/34": {
-    "result": "observed",
-    "startedAt": "2026-11-19T10:40:45Z"
-  },
-  "42400327580/35": {
-    "result": "observed",
-    "startedAt": "2026-11-19T10:40:58Z"
-  },
-  "42593972611/30": {
-    "result": "observed",
-    "startedAt": "2026-11-19T10:40:21Z"
-  },
-  "42407075841/36": {
-    "result": "observed",
-    "startedAt": "2026-11-19T10:40:51Z"
-  },
-  "42431546894/34": {
-    "result": "observed",
-    "startedAt": "2026-11-19T10:40:34Z"
-  },
-  "42770473307/28": {
-    "result": "observed",
-    "startedAt": "2026-11-19T10:40:15Z"
-  },
-  "42406261624/35": {
-    "result": "observed",
-    "startedAt": "2026-11-19T10:40:53Z"
-  },
   "44578466380/1": {
     "result": "observed",
     "startedAt": "2026-11-19T17:33:31Z"
@@ -1274,5 +1194,9 @@
   "45529931717/15": {
     "result": "observed",
     "startedAt": "2026-12-03T21:25:30Z"
+  },
+  "45561291448/27": {
+    "result": "observed",
+    "startedAt": "2026-12-04T11:40:30Z"
   }
 }
