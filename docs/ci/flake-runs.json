@@ -7,10 +7,6 @@
     "attemptedAt": "2026-12-03T21:35:17.249Z",
     "reason": "Observation artifact not yet available: bunki-plan-42431546894-2"
   },
-  "44578466380/1": {
-    "result": "observed",
-    "startedAt": "2026-11-19T17:33:31Z"
-  },
   "42597380709/32": {
     "result": "observed",
     "startedAt": "2026-11-19T18:43:12Z"
@@ -1218,5 +1214,9 @@
   "45534312507/29": {
     "result": "observed",
     "startedAt": "2026-12-04T11:40:44Z"
+  },
+  "47388341759/1": {
+    "result": "observed",
+    "startedAt": "2026-12-04T17:33:51Z"
   }
 }
