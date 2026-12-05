@@ -1,36 +1,4 @@
 {
-  "42431546894/2": {
-    "result": "retry",
-    "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
-    "startedAt": "2026-11-20T10:49:07Z",
-    "failures": 31,
-    "attemptedAt": "2026-12-04T22:23:33.153Z",
-    "reason": "Observation artifact not yet available: bunki-plan-42431546894-2"
-  },
-  "42418249759/37": {
-    "result": "observed",
-    "startedAt": "2026-11-20T10:49:18Z"
-  },
-  "42489884950/36": {
-    "result": "observed",
-    "startedAt": "2026-11-20T10:49:06Z"
-  },
-  "42407075841/39": {
-    "result": "observed",
-    "startedAt": "2026-11-20T10:49:23Z"
-  },
-  "42400327580/38": {
-    "result": "observed",
-    "startedAt": "2026-11-20T10:49:29Z"
-  },
-  "42431546894/37": {
-    "result": "observed",
-    "startedAt": "2026-11-20T10:49:07Z"
-  },
-  "42406261624/38": {
-    "result": "observed",
-    "startedAt": "2026-11-20T10:49:24Z"
-  },
   "44747105874/1": {
     "result": "observed",
     "startedAt": "2026-11-20T13:45:26Z"
@@ -1194,5 +1162,9 @@
   "45534312507/31": {
     "result": "observed",
     "startedAt": "2026-12-05T03:46:15Z"
+  },
+  "45561291448/30": {
+    "result": "observed",
+    "startedAt": "2026-12-05T11:49:09Z"
   }
 }
