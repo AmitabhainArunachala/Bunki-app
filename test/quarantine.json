@@ -6,7 +6,7 @@
   "sourceHeadSha": "98e5be2cbf0d3cdec7b7ac6cfe4fc8ddfd3935a7",
   "archiveRef": "refs/archive/pre-consolidation-202612/learner_journey_20261121",
   "verifier": "prototypes/corridor/tools/verify-learner-journey-parity.mjs",
-  "verifierSha256": "94dbb96076ac8e13fe5f035c7c255b646ff7359411c701c77e686b3bdbdf1ca4",
+  "verifierSha256": "94008f7743f05f3d71e84c6ad8903f2d3277912c77958f4a0d640eb0d256b204",
   "expectedFailingIds": [
     "lj-03-reader-save-defaults-unstarted",
     "lj-04-reader-separate-save-and-start",

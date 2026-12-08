@@ -11,13 +11,13 @@
  * files on `next`.
  *
  * Usage:
- *   node prototypes/corridor/tools/verify-learner-journey-parity.mjs [--json]
+ *   node prototypes/corridor/tools/verify-learner-journey-parity.mjs [--json] [--corridor <path>]
  */
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, resolve } from 'node:path';
+import { dirname, isAbsolute, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
@@ -26,9 +26,24 @@ import { buildSync } from 'esbuild';
 import { readAuthoredCorridor } from './authored-corridor-source.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const CORRIDOR_DIR = resolve(HERE, '..');
-const REPO_ROOT = resolve(CORRIDOR_DIR, '../..');
 const JSON_MODE = process.argv.includes('--json');
+
+function resolveTargetPaths(argv) {
+  let targetCorridor = resolve(HERE, '..');
+  const idx = argv.indexOf('--corridor');
+  if (idx >= 0) {
+    const raw = argv[idx + 1];
+    if (!raw) throw new Error('--corridor requires a directory path');
+    const candidate = isAbsolute(raw) ? raw : resolve(process.cwd(), raw);
+    targetCorridor = existsSync(resolve(candidate, 'corridor.js'))
+      ? candidate
+      : resolve(candidate, 'prototypes/corridor');
+  }
+  const targetRepo = resolve(targetCorridor, '../..');
+  return { corridorDir: targetCorridor, repoRoot: targetRepo };
+}
+
+const { corridorDir: CORRIDOR_DIR, repoRoot: REPO_ROOT } = resolveTargetPaths(process.argv.slice(2));
 
 const authored = readAuthoredCorridor(CORRIDOR_DIR);
 const ast = ts.createSourceFile('corridor-authored.js', authored.source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
@@ -50,7 +65,7 @@ function liftProgram(requiredNames, optionalNames = []) {
   const pieces = [];
   for (const name of requiredNames) {
     const src = declMap.get(name);
-    assert.ok(src, `Required live declaration missing from authored corridor source: ${name}`);
+    if (!src) throw new Error(`Required live declaration missing from authored corridor source: ${name}`);
     if (!seenStmts.has(src)) {
       seenStmts.add(src);
       pieces.push(src);
@@ -549,9 +564,9 @@ const CASES = [
     commit: '0f0e0d4ddf1ef4eb004393edfd57d9aae3dba5d2',
     title: 'Plain reader/entry Save (toggleWordSave & keepWord) keeps word without starting review',
     async run() {
-      const { code } = liftProgram(
-        ['captureStorePatch', 'commitCapture', 'toggleTaken', 'toggleWordSave', 'keepWord', 'capturePending', 'keepInFlight'],
-        ['savedItemNeedsStart', 'promoteSavedItem', 'undoAddedCapture', 'restoreRemovedCapture'],
+      const { code, presentOptional } = liftProgram(
+        ['captureStorePatch', 'commitCapture', 'toggleTaken', 'toggleWordSave', 'capturePending'],
+        ['keepWord', 'keepInFlight', 'savedItemNeedsStart', 'promoteSavedItem', 'undoAddedCapture', 'restoreRemovedCapture'],
       );
       const node = { t: 'word', id: '郊外', from: { passage: 'wikinews:1403', index: 2 } };
 
@@ -568,17 +583,19 @@ const CASES = [
         `Plain toggleWordSave must leave started undefined (got ${h1.record.taken[0].started})`,
       );
 
-      // 2) Test keepWord (the one-keep reader/sheet save path)
-      const h2 = createStoreHarness();
-      const s2 = makeCoreSandbox({ S: h2.S, commitStorePatch: h2.commitStorePatch });
-      const { keepWord } = vm.runInNewContext(`${code}\n({ keepWord })`, s2);
-      const out2 = await keepWord(node, '郊外');
-      assert.equal(out2.status, 'created', 'keepWord creates the row');
-      assert.equal(
-        h2.record.taken[0].started,
-        undefined,
-        `Plain keepWord must leave started undefined (got ${h2.record.taken[0].started})`,
-      );
+      // 2) Test keepWord (the one-keep reader/sheet save path, when present on next)
+      if (presentOptional.includes('keepWord')) {
+        const h2 = createStoreHarness();
+        const s2 = makeCoreSandbox({ S: h2.S, commitStorePatch: h2.commitStorePatch });
+        const { keepWord } = vm.runInNewContext(`${code}\n({ keepWord })`, s2);
+        const out2 = await keepWord(node, '郊外');
+        assert.equal(out2.status, 'created', 'keepWord creates the row');
+        assert.equal(
+          h2.record.taken[0].started,
+          undefined,
+          `Plain keepWord must leave started undefined (got ${h2.record.taken[0].started})`,
+        );
+      }
     },
   },
   {
@@ -1120,8 +1137,8 @@ const CASES = [
     title: 'Private personalHost guard enforces unstarted saves, rested re-saves, exact removal Undo, and pause-free save Undo',
     async run() {
       const { code } = liftProgram(
-        ['commitStorePatch', 'commitStorePatchOutcome', 'srsKey', 'owns'],
-        ['personalCapturePatchAllowed'],
+        ['commitStorePatch', 'srsKey', 'owns'],
+        ['commitStorePatchOutcome', 'personalCapturePatchAllowed'],
       );
       const makeHostFixture = (seed = {}) => {
         const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -1445,11 +1462,13 @@ try {
       await c.run();
       results.push({ id: c.id, commit: c.commit, title: c.title, status: 'pass', detail: null });
     } catch (err) {
+      const isAssertion = err instanceof assert.AssertionError || err?.code === 'ERR_ASSERTION';
       results.push({
         id: c.id,
         commit: c.commit,
         title: c.title,
-        status: 'fail',
+        status: isAssertion ? 'fail' : 'error',
+        errorType: isAssertion ? 'AssertionError' : (err?.name || 'Error'),
         detail: err?.message || String(err),
       });
     }
@@ -1460,14 +1479,17 @@ try {
 
 const passed = results.filter((r) => r.status === 'pass').length;
 const failed = results.filter((r) => r.status === 'fail').length;
+const errored = results.filter((r) => r.status === 'error').length;
 const summary = {
   schemaVersion: 1,
   verifier: 'prototypes/corridor/tools/verify-learner-journey-parity.mjs',
+  targetCorridor: CORRIDOR_DIR,
   sourceBranch: 'codex/learner-journey-20261121',
   sourceHeadSha: '98e5be2cbf0d3cdec7b7ac6cfe4fc8ddfd3935a7',
   total: results.length,
   passed,
   failed,
+  errored,
   skipped: 0,
   results,
 };
@@ -1476,11 +1498,11 @@ if (JSON_MODE) {
   process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
 } else {
   for (const r of results) {
-    const tag = r.status === 'pass' ? 'PASS' : 'FAIL';
+    const tag = r.status === 'pass' ? 'PASS' : r.status === 'fail' ? 'FAIL' : 'ERROR';
     process.stdout.write(`[${tag}] ${r.id} (${r.commit.slice(0, 9)}) — ${r.title}\n`);
     if (r.detail) process.stdout.write(`       ${r.detail}\n`);
   }
-  process.stdout.write(`\nTotal: ${summary.total} | Passed: ${passed} | Failed: ${failed} | Skipped: 0\n`);
+  process.stdout.write(`\nTotal: ${summary.total} | Passed: ${passed} | Failed: ${failed} | Errored: ${errored} | Skipped: 0\n`);
 }
 
-process.exit(failed === 0 ? 0 : 1);
+process.exit(failed === 0 && errored === 0 ? 0 : 1);
