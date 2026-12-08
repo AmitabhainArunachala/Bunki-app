@@ -133,7 +133,9 @@ try {
       const pin=await pinTabToTargetBuild();
       if(!pin.controller||!pin.pinned||swDisposed)return;
       const controller=pin.controller;
+      dictOfflineState.offlineReady=false;
       dictOfflineState.status='staging';
+      dictOfflineState.missing=[];
       document.documentElement.dataset.dictionaryOfflineReady='staging';
       const result=await swRpc(controller,{
         type:'nsrs-offline-dict/v2',
@@ -149,14 +151,14 @@ try {
       if(result===null){
         const statusRes=await swRpc(controller,{type:'nsrs-offline-dict/v2',action:'STATUS',buildId:dictBuildId},PIN_RPC_TIMEOUT_MS);
         if(swDisposed)return;
-        const ready=dictOfflineState.offlineReady===true||statusRes?.offlineReady===true;
+        const ready=statusRes?.ok===true&&statusRes?.offlineReady===true;
         dictOfflineState.offlineReady=ready;
-        dictOfflineState.status=ready?'ready':'timeout';
+        dictOfflineState.status=ready?'ready':(statusRes?'failed':'timeout');
         dictOfflineState.missing=ready?[]:(Array.isArray(statusRes?.missing)?statusRes.missing:[]);
         document.documentElement.dataset.dictionaryOfflineReady=ready?'true':'false';
         return;
       }
-      const ready=result?.offlineReady===true;
+      const ready=result?.ok!==false&&result?.offlineReady===true;
       dictOfflineState.offlineReady=ready;
       dictOfflineState.status=ready?'ready':'failed';
       dictOfflineState.missing=Array.isArray(result?.missing)?result.missing:[];

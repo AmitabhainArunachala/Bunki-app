@@ -40,7 +40,8 @@ const DICT_V2_CHANNEL = 'nsrs-offline-dict/v2';
 const DICT_V2_STAGE_LANES = 6;
 const DICT_V2_MAX_SHARD_JSON = 1500000;
 const DICT_V2_MAX_CORE_CHUNK_JSON = 1200000;
-const DICT_V2_ASSET_PATH_RE = /(?:^|\/)(?:manifest\.json|(?:core|shards)\/[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.json\.gz)$/;
+const DICT_V2_ASSET_PATH_RE =
+  /^data\/shared-study\/dictionary-v2\/(?:manifest\.json|(?:core|shards)\/[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.json\.gz)$/;
 const STAMPED = assetVersion !== undefined;
 const IDENTITY_PATH = 'build-identity.json';
 const MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
@@ -675,17 +676,29 @@ function dictV2SerializeControl(buildsMap = dictV2Builds, pinsMap = dictV2TabPin
   return JSON.stringify({ version: 2, builds, pins });
 }
 
+function dictV2CloneBuildRecord(st) {
+  const files = new Map();
+  for (const [url, entry] of st.files) files.set(url, { ...entry });
+  return { ...st, files };
+}
+
+function dictV2RunSerializedControl(fn) {
+  const next = dictV2ControlWriteChain.then(fn);
+  dictV2ControlWriteChain = next.catch(() => {});
+  return next;
+}
+
 /**
  * Atomically serialize and persist control-cache mutations one at a time.
  * Live Maps (`dictV2Builds`, `dictV2TabPins`) are NEVER modified until `cache.put()`
  * resolves, so a failing concurrent `PIN_TAB` can never leak into another write.
  */
 function dictV2MutateControl(mutator) {
-  const next = dictV2ControlWriteChain.then(async () => {
+  return dictV2RunSerializedControl(async () => {
     const nextBuilds = new Map();
-    for (const [id, st] of dictV2Builds) nextBuilds.set(id, { ...st });
+    for (const [id, st] of dictV2Builds) nextBuilds.set(id, dictV2CloneBuildRecord(st));
     const nextPins = new Map(dictV2TabPins);
-    const result = mutator ? mutator(nextBuilds, nextPins) : undefined;
+    const result = mutator ? await mutator(nextBuilds, nextPins) : undefined;
     const body = dictV2SerializeControl(nextBuilds, nextPins);
     const cache = await caches.open(DICT_V2_CONTROL_CACHE);
     await cache.put(
@@ -694,23 +707,12 @@ function dictV2MutateControl(mutator) {
         headers: { 'content-type': 'application/json; charset=utf-8' },
       }),
     );
-    for (const id of [...dictV2Builds.keys()]) {
-      if (!nextBuilds.has(id)) dictV2Builds.delete(id);
-    }
-    for (const [id, st] of nextBuilds) {
-      const existing = dictV2Builds.get(id);
-      if (existing && existing.manifestSha256 === st.manifestSha256 && existing.files === st.files) {
-        Object.assign(existing, st);
-      } else {
-        dictV2Builds.set(id, st);
-      }
-    }
+    dictV2Builds.clear();
+    for (const [id, st] of nextBuilds) dictV2Builds.set(id, st);
     dictV2TabPins.clear();
     for (const [cid, bid] of nextPins) dictV2TabPins.set(cid, bid);
     return result;
   });
-  dictV2ControlWriteChain = next.catch(() => {});
-  return next;
 }
 
 async function dictV2HydrateControl() {
@@ -883,15 +885,35 @@ async function dictV2VerifyBuild(buildId, clientId = null) {
   const nextReady = missing.length === 0 && verifiedCount === state.files.size;
   const wasReady = state.offlineReady;
   if (wasReady !== nextReady) {
-    let persisted = false;
-    try {
-      await dictV2MutateControl((builds) => {
-        const target = builds.get(state.buildId);
-        if (target) target.offlineReady = nextReady;
-      });
-      persisted = true;
-    } catch {}
-    if (!persisted) state.offlineReady = nextReady;
+    if (nextReady) {
+      try {
+        await dictV2MutateControl((builds) => {
+          const target = builds.get(state.buildId);
+          if (target) target.offlineReady = true;
+        });
+        state.offlineReady = true;
+      } catch {
+        return {
+          ok: false,
+          buildId: state.buildId,
+          offlineReady: false,
+          verifiedCount,
+          expectedCount: state.files.size,
+          missing: [],
+          error: 'control-cache-write-failed',
+        };
+      }
+    } else {
+      let persisted = false;
+      try {
+        await dictV2MutateControl((builds) => {
+          const target = builds.get(state.buildId);
+          if (target) target.offlineReady = false;
+        });
+        persisted = true;
+      } catch {}
+      if (!persisted) state.offlineReady = false;
+    }
   }
   if (wasReady && !nextReady) {
     await dictV2Broadcast({
@@ -1213,6 +1235,18 @@ async function dictV2StageBuild(payload, clientId = null) {
       Array.from({ length: Math.min(DICT_V2_STAGE_LANES, Math.max(1, queue.length)) }, worker),
     );
     const verified = await dictV2VerifyBuild(buildId);
+    if (verified.ok === false) {
+      return {
+        ...verified,
+        ok: false,
+        offlineReady: false,
+        contentHash,
+        manifestSha256,
+        reusedCount,
+        fetchedCount,
+        failed,
+      };
+    }
     if (verified.offlineReady === true) {
       await dictV2Broadcast({
         type: DICT_V2_CHANNEL,
@@ -1284,45 +1318,57 @@ async function dictV2UnpinTab(tabId) {
 
 async function dictV2Prune(keepBuildId = null, keepBuildIds = []) {
   await dictV2HydrateControl();
-  let liveIds = null;
-  if (typeof self.clients?.matchAll === 'function') {
-    try {
-      const liveClients = await self.clients.matchAll({ includeUncontrolled: true });
-      liveIds = new Set(liveClients.map((c) => c.id));
-    } catch {}
-  }
-  const staleClientIds = [];
-  if (liveIds) {
-    for (const cid of dictV2TabPins.keys()) {
-      if (!liveIds.has(cid)) staleClientIds.push(cid);
+  return dictV2RunSerializedControl(async () => {
+    let liveIds = null;
+    if (typeof self.clients?.matchAll === 'function') {
+      try {
+        const liveClients = await self.clients.matchAll({ includeUncontrolled: true });
+        liveIds = new Set(liveClients.map((c) => c.id));
+      } catch {}
     }
-  }
-  const pinnedBuilds = new Set();
-  for (const [cid, bid] of dictV2TabPins) {
-    if (!liveIds || liveIds.has(cid)) pinnedBuilds.add(bid);
-  }
-  if (keepBuildId) pinnedBuilds.add(String(keepBuildId));
-  for (const id of Array.isArray(keepBuildIds) ? keepBuildIds : []) {
-    if (id) pinnedBuilds.add(String(id));
-  }
-  const names = await caches.keys();
-  const deleted = [];
-  const pinned = [];
-  for (const name of names) {
-    if (!name.startsWith(DICT_V2_CACHE_PREFIX)) continue;
-    const id = name.slice(DICT_V2_CACHE_PREFIX.length);
-    if (pinnedBuilds.has(id)) {
-      pinned.push(id);
-      continue;
+    const nextBuilds = new Map();
+    for (const [id, st] of dictV2Builds) nextBuilds.set(id, dictV2CloneBuildRecord(st));
+    const nextPins = new Map(dictV2TabPins);
+    if (liveIds) {
+      for (const cid of [...nextPins.keys()]) {
+        if (!liveIds.has(cid)) nextPins.delete(cid);
+      }
     }
-    await caches.delete(name);
-    deleted.push(id);
-  }
-  await dictV2MutateControl((builds, pins) => {
-    for (const cid of staleClientIds) pins.delete(cid);
-    for (const id of deleted) builds.delete(id);
+    const pinnedBuilds = new Set(nextPins.values());
+    if (keepBuildId) pinnedBuilds.add(String(keepBuildId));
+    for (const id of Array.isArray(keepBuildIds) ? keepBuildIds : []) {
+      if (id) pinnedBuilds.add(String(id));
+    }
+    const names = await caches.keys();
+    const deleted = [];
+    const pinned = [];
+    const cachesToDelete = [];
+    for (const name of names) {
+      if (!name.startsWith(DICT_V2_CACHE_PREFIX)) continue;
+      const id = name.slice(DICT_V2_CACHE_PREFIX.length);
+      if (pinnedBuilds.has(id)) {
+        pinned.push(id);
+        continue;
+      }
+      nextBuilds.delete(id);
+      deleted.push(id);
+      cachesToDelete.push(name);
+    }
+    const body = dictV2SerializeControl(nextBuilds, nextPins);
+    const controlCache = await caches.open(DICT_V2_CONTROL_CACHE);
+    await controlCache.put(
+      DICT_V2_CONTROL_URL,
+      new Response(body, {
+        headers: { 'content-type': 'application/json; charset=utf-8' },
+      }),
+    );
+    dictV2Builds.clear();
+    for (const [id, st] of nextBuilds) dictV2Builds.set(id, st);
+    dictV2TabPins.clear();
+    for (const [cid, bid] of nextPins) dictV2TabPins.set(cid, bid);
+    for (const name of cachesToDelete) await caches.delete(name);
+    return { ok: true, deleted, pinned };
   });
-  return { ok: true, deleted, pinned };
 }
 
 async function dictV2ServeCandidate(buildId, state, url) {
@@ -1417,7 +1463,8 @@ self.addEventListener('fetch', (event) => {
   const sharedFrame = url.pathname === new URL('decks/player/shared-frame.html', SCOPE).pathname;
   const task = (async () => {
     const canonicalPath = `${url.origin}${url.pathname}`;
-    const isDictV2Asset = !navigation && DICT_V2_ASSET_PATH_RE.test(url.pathname);
+    const canonicalRelPath = canonicalPath.startsWith(SCOPE) ? canonicalPath.slice(SCOPE.length) : '';
+    const isDictV2Asset = !navigation && DICT_V2_ASSET_PATH_RE.test(canonicalRelPath);
     // Serve from a staged dictionary build cache ONLY when the requesting client is explicitly pinned to that build.
     // Never intercept and serve an older staged build's manifest/shard to a fresh or newer-pinned frame online.
     if (!navigation && (dictV2Builds.size > 0 || isDictV2Asset)) {

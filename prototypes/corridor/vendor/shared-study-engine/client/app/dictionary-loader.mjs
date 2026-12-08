@@ -247,10 +247,12 @@ export async function loadOfflineDictionaryV2({fetch:request=globalThis.fetch,bu
  // unpacked on the V8 heap at boot while resolveKanji(glyph) stays O(1) synchronous.
  const kanjiPacked=new Map();
  for(const [glyph,raw] of Object.entries(parsedKanji.kanji)){
-  if([...glyph].length===1&&raw&&typeof raw==='object'&&Array.isArray(raw.meanings)&&raw.meanings.every(s=>typeof s==='string'&&s.trim())&&Array.isArray(raw.readings)&&raw.readings.every(s=>typeof s==='string'&&s.trim())){
-   kanjiPacked.set(glyph,JSON.stringify(raw));
+  if([...glyph].length!==1||!raw||typeof raw!=='object'||!Array.isArray(raw.meanings)||!raw.meanings.every(s=>typeof s==='string'&&s.trim())||!Array.isArray(raw.readings)||!raw.readings.every(s=>typeof s==='string'&&s.trim())){
+   throw Error(`Offline dictionary core kanji invalid: ${kanjiChunk.id}`);
   }
+  kanjiPacked.set(glyph,JSON.stringify(raw));
  }
+ if(kanjiPacked.size!==kanjiChunk.count)throw Error(`Offline dictionary core kanji invalid: ${kanjiChunk.id}`);
  const attribution=parsedKanji.attribution;
  const source=parsedKanji.source??manifest.source??null;
  const jmdictPin=parsedKanji.jmdictPin??manifest.jmdictPin??null;

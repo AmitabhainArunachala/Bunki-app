@@ -926,5 +926,90 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
     await worker.send({ type: 'nsrs-offline-dict/v2', action: 'UNPIN_TAB' }, 'client-tab-a');
     const prunedAfterUnpin = await worker.send({ type: 'nsrs-offline-dict/v2', action: 'PRUNE', keepBuildId: 'build-v2-beta' });
     expect([...prunedAfterUnpin.deleted]).toEqual(['build-v2-alpha']);
+
+    // 6. Round 5 Item 1: Unstamped SW MUST still serve app's precached data/manifest.json offline with HTTP 200
+    // (isDictV2Asset must strictly match data/shared-study/dictionary-v2/*, NEVER data/manifest.json!)
+    const appManifestBytes = Buffer.from('{"appManifest":true}');
+    const appShellCache = [...worker.stores.keys()].find((k) => k.startsWith(`kairo:${SCOPE}:`)) || `kairo:${SCOPE}:kairo-v17-dev`;
+    if (!worker.stores.has(appShellCache)) worker.stores.set(appShellCache, new Map());
+    worker.stores.get(appShellCache).set(`${SCOPE}data/manifest.json`, new Response(appManifestBytes, { status: 200 }));
+    online = false;
+    const offlineAppManifest = await worker.fetchAs('data/manifest.json', 'client-tab-b');
+    expect(offlineAppManifest.status).toBe(200);
+    expect(Buffer.from(await offlineAppManifest.arrayBuffer()).equals(appManifestBytes)).toBe(true);
+    online = true;
+
+    // 7. Round 5 Item 2: Overlapping PIN_TAB + PRUNE MUST serialize so PRUNE never deletes a build while PIN_TAB is persisting!
+    const raceStores = new Map();
+    let racePinArmed = false;
+    let racePutCount = 0;
+    let markRacePinStarted = null;
+    const racePinStarted = new Promise((r) => {
+      markRacePinStarted = r;
+    });
+    let releaseRacePin = null;
+    const racePinGate = new Promise((r) => {
+      releaseRacePin = r;
+    });
+    const raceWorker = makeManagedWorker(raceStores, {
+      onControlPut: async () => {
+        if (!racePinArmed) return;
+        racePutCount += 1;
+        if (racePutCount === 1) {
+          markRacePinStarted();
+          await racePinGate;
+        }
+      },
+    });
+    const raceStage = await raceWorker.send(
+      { ...stagePayload, buildId: 'build-v2-race' },
+      'client-dead-tab',
+    );
+    expect(raceStage.offlineReady).toBe(true);
+    // Fire PIN_TAB (for live client-tab-a) and overlapping PRUNE concurrently (client-dead-tab is not in liveClients!)
+    racePinArmed = true;
+    const racePinP = raceWorker.send(
+      { type: 'nsrs-offline-dict/v2', action: 'PIN_TAB', buildId: 'build-v2-race' },
+      'client-tab-a',
+    );
+    await racePinStarted;
+    const racePruneP = raceWorker.send({ type: 'nsrs-offline-dict/v2', action: 'PRUNE' }, 'client-tab-a');
+    releaseRacePin();
+    const [racePinRes, racePruneRes] = await Promise.all([racePinP, racePruneP]);
+    expect(racePinRes.ok).toBe(true);
+    expect(racePinRes.pinned).toBe(true);
+    expect([...racePruneRes.deleted]).toEqual([]);
+    expect([...racePruneRes.pinned]).toContain('build-v2-race');
+    // Offline fetch by client-tab-a MUST succeed with 200 (cache was NOT deleted by concurrent PRUNE!)
+    online = false;
+    const raceOfflineResp = await raceWorker.fetchAs('data/shared-study/dictionary-v2/shards/p-001.json.gz', 'client-tab-a');
+    expect(raceOfflineResp.status).toBe(200);
+    expect(Buffer.from(await raceOfflineResp.arrayBuffer()).equals(shard1)).toBe(true);
+    online = true;
+
+    // 8. Round 5 Item 3: Control-cache write failure during readiness commit MUST return ok:false, offlineReady:false
+    // and NEVER broadcast OFFLINE_READY!
+    const failReadyStores = new Map();
+    let failReadyPutCount = 0;
+    const failReadyWorker = makeManagedWorker(failReadyStores, {
+      onControlPut: async () => {
+        failReadyPutCount += 1;
+        // 1st put persists initial manifest state (offlineReady:false); 2nd put commits offlineReady:true -> fail it!
+        if (failReadyPutCount === 2) throw new Error('quota-exceeded-on-readiness-commit');
+      },
+    });
+    const broadcastsBeforeFailReady = broadcasts.length;
+    const failReadyStage = await failReadyWorker.send(
+      { ...stagePayload, buildId: 'build-v2-fail-ready' },
+      'client-tab-a',
+    );
+    expect(failReadyStage.ok).toBe(false);
+    expect(failReadyStage.offlineReady).toBe(false);
+    expect(failReadyStage.error).toBe('control-cache-write-failed');
+    expect(
+      broadcasts
+        .slice(broadcastsBeforeFailReady)
+        .some((m) => m.event === 'OFFLINE_READY' && m.buildId === 'build-v2-fail-ready'),
+    ).toBe(false);
   });
 });
