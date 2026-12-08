@@ -122,7 +122,9 @@ describe('1. Zero duplicate SRS engine / FSRS scheduler copies in source and bui
     expect(existsSync(join(CORRIDOR, CANONICAL_SRS_REL))).toBe(true);
     expect(existsSync(join(CORRIDOR, CANONICAL_FSRS_REL))).toBe(true);
 
-    const corridorFiles = walkFiles(CORRIDOR).map((p) => relative(CORRIDOR, p).split(sep).join('/'));
+    const corridorFiles = walkFiles(CORRIDOR).map((p) =>
+      relative(CORRIDOR, p).split(sep).join('/'),
+    );
     const srsCopies = corridorFiles.filter((p) => /(?:^|\/)srs-core\.mjs$/u.test(p));
     const fsrsCopies = corridorFiles.filter((p) => /(?:^|\/)ts-fsrs\.mjs$/u.test(p));
     expect(srsCopies).toEqual([CANONICAL_SRS_REL]);
@@ -149,10 +151,11 @@ describe('1. Zero duplicate SRS engine / FSRS scheduler copies in source and bui
         process.execPath,
         [join(REPO, 'scripts/build-corridor-site.mjs'), '--out', siteDir],
         {
-        cwd: REPO,
-        encoding: 'utf8',
-        maxBuffer: 32 * 1024 * 1024,
-      });
+          cwd: REPO,
+          encoding: 'utf8',
+          maxBuffer: 32 * 1024 * 1024,
+        },
+      );
       expect(existsSync(join(siteDir, 'srs-core.mjs'))).toBe(false);
       expect(existsSync(join(siteDir, 'vendor/ts-fsrs.mjs'))).toBe(false);
       expect(existsSync(join(siteDir, CANONICAL_SRS_REL))).toBe(true);
@@ -248,7 +251,9 @@ describe('2. Pin / release / manifest provenance agreement & independent closure
     const preloaderSrc = readFileSync(join(VENDOR, 'client/audio/session-preloader.mjs'), 'utf8');
     const preloadDayCalls = appSrc.match(/audioPreloader\.preloadDay\(/gu) || [];
     expect(preloadDayCalls.length).toBe(1);
-    expect(appSrc).toMatch(/function dayPreloadItems\(entries=null\)\{[\s\S]*?backend\.queue\(\{module\}\)/u);
+    expect(appSrc).toMatch(
+      /function dayPreloadItems\(entries=null\)\{[\s\S]*?backend\.queue\(\{module\}\)/u,
+    );
     expect(appSrc).toContain('maxItems:60');
     expect(appSrc).toContain('maxMissesPerMin:6');
     expect(appSrc).toContain('maxRequestsPerMin:30');
@@ -256,6 +261,17 @@ describe('2. Pin / release / manifest provenance agreement & independent closure
     expect(preloaderSrc).toContain('foregroundCooldownMs');
     expect(preloaderSrc).toContain('maxMissesPerMin = 6');
     expect(preloaderSrc).toContain('maxRequestsPerMin = 30');
+    expect(preloaderSrc).toContain('abortedLocally');
+    const abortAllBody = preloaderSrc.match(/function abortAll\(\)\s*\{[\s\S]*?\n {2}\}/u)?.[0];
+    const abortDayBody = preloaderSrc.match(
+      /function abortDayInFlight\(\)\s*\{[\s\S]*?\n {2}\}/u,
+    )?.[0];
+    expect(abortAllBody).toBeTruthy();
+    expect(abortDayBody).toBeTruthy();
+    expect(abortAllBody).not.toContain('inFlight.clear(');
+    expect(abortAllBody).not.toContain('inFlight.delete(');
+    expect(abortDayBody).not.toContain('inFlight.delete(');
+    expect(abortDayBody).not.toContain('inFlight.clear(');
 
     // Verify 65c1339 CSP inline-style hardening is also preserved in vendored app.mjs
     expect(appSrc).toContain("bar.style.setProperty('--forecast-height'");
@@ -288,7 +304,12 @@ describe('3. Frozen FSRS-6 parameter pin and pure Corridor UI copy helper', () =
     const uiCopyPath = join(CORRIDOR, 'modules/srs-ui-copy.mjs');
     const src = readFileSync(uiCopyPath, 'utf8');
     expect(collectModuleSpecifiers(uiCopyPath)).toEqual([]);
-    for (const forbidden of ['createScheduler', 'generatorParameters', 'createEmptyCard', 'decideReview']) {
+    for (const forbidden of [
+      'createScheduler',
+      'generatorParameters',
+      'createEmptyCard',
+      'decideReview',
+    ]) {
       expect(src).not.toContain(forbidden);
     }
     expect(src).toContain('次の学習ステップを少し早めに始める');
@@ -296,19 +317,22 @@ describe('3. Frozen FSRS-6 parameter pin and pure Corridor UI copy helper', () =
   });
 });
 
-describe('4. Static caller audit across prototypes/corridor/, scripts/, decks/, and tools/', () => {
-  test('zero runtime/tool/script imports reference deleted srs-core.mjs or vendor/ts-fsrs.mjs', () => {
+describe('4. Static caller audit across prototypes/corridor/, scripts/, decks/, tools/, and docs/', () => {
+  test('zero runtime/tool/script/docs imports reference deleted srs-core.mjs or vendor/ts-fsrs.mjs', () => {
     const deletedTargets = new Set([
       resolve(CORRIDOR, 'srs-core.mjs'),
       resolve(CORRIDOR, 'vendor/ts-fsrs.mjs'),
     ]);
     const staleImports = [];
-    const scanRoots = ['prototypes/corridor', 'scripts', 'decks', 'tools'].map((dir) =>
+    const scanRoots = ['prototypes/corridor', 'scripts', 'decks', 'tools', 'docs'].map((dir) =>
       join(REPO, dir),
     );
+    const dynamicDeletedExpr =
+      /(?:import|resolve)\s*\([^)\n]*(?:prototypes\/corridor\/(?:srs-core\.mjs|vendor\/ts-fsrs\.mjs)|['"](?:\/|\.\.?\/)?(?:srs-core\.mjs|vendor\/ts-fsrs\.mjs)['"])/u;
     for (const scanRoot of scanRoots) {
       for (const filePath of walkFiles(scanRoot)) {
         if (filePath.startsWith(VENDOR + sep)) continue;
+        if (filePath === resolve(REPO, 'tools/verify-srs-provenance.test.mjs')) continue;
         if (/\.(?:mjs|js|cjs|ts)$/u.test(filePath)) {
           const source = readFileSync(filePath, 'utf8');
           if (!source.includes('srs-core') && !source.includes('ts-fsrs')) continue;
@@ -319,9 +343,9 @@ describe('4. Static caller audit across prototypes/corridor/, scripts/, decks/, 
               staleImports.push(`${relative(REPO, filePath)} -> ${spec}`);
             }
           }
-          // Also check root-relative /srs-core.mjs or /vendor/ts-fsrs.mjs imports
-          if (/import\s*\(\s*['"]\/(?:srs-core\.mjs|vendor\/ts-fsrs\.mjs)['"]\s*\)/u.test(source)) {
-            staleImports.push(`${relative(REPO, filePath)} -> root-relative deleted import`);
+          // Also check root-relative or dynamic template/resolve references to deleted paths
+          if (dynamicDeletedExpr.test(source)) {
+            staleImports.push(`${relative(REPO, filePath)} -> dynamic/resolve deleted SRS path`);
           }
         } else if (filePath.endsWith('.py') || filePath.endsWith('.sh')) {
           const source = readFileSync(filePath, 'utf8');

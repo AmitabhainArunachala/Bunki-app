@@ -7,7 +7,11 @@ import { fileURLToPath } from 'node:url';
 import { format } from 'prettier';
 
 import { DEFAULT_WEIGHTS, forgettingCurve, initialState, nextState } from '../../fsrs-optimize.mjs';
-import { Rating, State, fsrs } from '../../../prototypes/corridor/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
+import {
+  Rating,
+  State,
+  fsrs,
+} from '../../../prototypes/corridor/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DAY_MS = 86_400_000;

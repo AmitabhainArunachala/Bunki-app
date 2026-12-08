@@ -210,7 +210,7 @@ test('learner-state contract · G6a', async (t) => {
     assert.equal(existsSync(join(CORRIDOR, 'vendor', 'ts-fsrs.mjs')), false, 'no duplicate corridor vendor/ts-fsrs.mjs remains');
     assert.equal(existsSync(ENGINE.vendoredSrs), true, 'canonical vendored srs-core.mjs exists');
     assert.equal(existsSync(ENGINE.vendoredFsrs), true, 'canonical vendored ts-fsrs.mjs exists');
-    assert.equal(validAnswerText(ENGINE.srs), validAnswerText(ENGINE.vendoredSrs), 'validAnswer comes solely from the single canonical srs-core.mjs');
+    assert.equal(sha256(validAnswerText(ENGINE.vendoredSrs)), shape.answerUnion.sha256, 'validAnswer comes solely from the single canonical vendored srs-core.mjs');
     assert.deepEqual(shape.answerUnion.forms, [{ key: 'rating', values: [1, 2, 3, 4] }, { key: 'selfCheck', values: ['knew', 'missed'] }, { key: 'claim', values: [true] }]);
     // Compare two executed implementations, including all answer forms and help caps.
     const canonical=await import(pathToFileURL(ENGINE.vendoredSrs));

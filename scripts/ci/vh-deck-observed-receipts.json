@@ -4022,7 +4022,7 @@
           "sha256": "197bcb7435c65ab1db3585ee706432e9c10a397c70a7bfd198e53b3661270400"
         },
         {
-          "path": "../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs",
+          "path": "../vendor/ts-fsrs.mjs",
           "sha256": "837fea3f2553cb0878f53a82ac6238a4ab0adf367e1d571163504d452ff058b2"
         },
         {
@@ -4036,6 +4036,65 @@
         {
           "path": "../../../scripts/corridor-assets.mjs",
           "sha256": "0a67097b7c2a29edd56b64dabdd35c33309b53656cd21132cf9b7c8758702455"
+        }
+      ]
+    }
+  },
+  "personal-collections-contract-canonical-srs": {
+    "observed": "2026-12-08/pr-5a/personal-collections-contract/personal-collections.json",
+    "report": {
+      "schemaVersion": 2,
+      "runId": "d46a83c6-fa70-41d9-ad8e-253be03fe6e8",
+      "suite": "personal-collections",
+      "passed": 15,
+      "checks": [
+        "original collection and exported bundle validate",
+        "answer enrichment binds to original text without changing assessment IDs, hashes or history",
+        "bad readings, changed text, missing kanji coverage and incorrect edition bindings reject atomically",
+        "answer revisions cannot downgrade or silently replace conflicting saved explanations",
+        "reject malformed input, tampering, duplicate identities, unsafe sources and foreign references",
+        "four modalities have stable, independent identities",
+        "view and preview create no evidence; exact due time gates reviews",
+        "related-card burial survives reload and expires on the Japan study day",
+        "undo is append-only, replay restores the prior memory state",
+        "daily new limit is shared across themes and task types",
+        "old or invalid backups cannot erase events; compatible history extends",
+        "invalid ratings, unknown cards, sequence gaps and backwards clocks are blocked",
+        "six failures pause a card, explicit resume permits review",
+        "long history is never truncated and export replay is deterministic",
+        "private route and all module dependencies are packaged and precached"
+      ],
+      "error": null,
+      "completed": true,
+      "verifierSha256": "12e55692ebdbb067ccb86afd6cdbf7afac8c5a5a4187f336840353edc0733c9d",
+      "sources": [
+        {
+          "path": "../decks/personal/engine.mjs",
+          "sha256": "04320f28e37895784212ab313af9f043d09f3b469177f057bac8af48ef39c3a5"
+        },
+        {
+          "path": "../decks/personal/schema.mjs",
+          "sha256": "6bc8079e6d9e080255c8f8c56a1985065f3321ccaad032478752a8036035f6c2"
+        },
+        {
+          "path": "../decks/personal/enrichment.mjs",
+          "sha256": "197bcb7435c65ab1db3585ee706432e9c10a397c70a7bfd198e53b3661270400"
+        },
+        {
+          "path": "../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs",
+          "sha256": "837fea3f2553cb0878f53a82ac6238a4ab0adf367e1d571163504d452ff058b2"
+        },
+        {
+          "path": "./personal-fixture.mjs",
+          "sha256": "edbc93e18f47e512dcb3432a1354093f0b026967a81c4e7c91a3fda932f791c5"
+        },
+        {
+          "path": "../sw.js",
+          "sha256": "cc386bd963453897571cb7fd42daf75361878b4d121d90f04b044b8d7973a0a4"
+        },
+        {
+          "path": "../../../scripts/corridor-assets.mjs",
+          "sha256": "30edcf16883ae5c77b511507e4e5ca37c71cbac2cd9d5f9f4fce88761981765b"
         }
       ]
     }

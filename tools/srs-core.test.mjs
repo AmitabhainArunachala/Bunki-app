@@ -232,20 +232,32 @@ describe('the close counts the sitting', () => {
     expect(early).toEqual(before);
     expect(core.pauseWords({ ...early, at: T.getTime() }, 'ja', T).now).toBe('いま復習する');
     expect(core.pauseWords({ ...early, at: T.getTime() }, 'en', T).now).toBe('Review now');
-    expect(
-      corridorPauseWords(core.pauseWords, { ...early, at: T.getTime() }, 'ja', T).now,
-    ).toBe('いま復習する');
-    expect(
-      corridorPauseWords(core.pauseWords, { ...early, at: T.getTime() }, 'en', T).now,
-    ).toBe('Review now');
+    expect(corridorPauseWords(core.pauseWords, { ...early, at: T.getTime() }, 'ja', T).now).toBe(
+      'いま復習する',
+    );
+    expect(corridorPauseWords(core.pauseWords, { ...early, at: T.getTime() }, 'en', T).now).toBe(
+      'Review now',
+    );
     expect(core.pauseWords({ ...early, canEarly: false }, 'ja', T).now).toBe(null);
     expect(core.pauseWords({ ...early, canEarly: false }, 'en', T).now).toBe(null);
-    expect(
-      corridorPauseWords(core.pauseWords, { ...early, canEarly: false }, 'ja', T).now,
-    ).toBe(null);
-    expect(
-      corridorPauseWords(core.pauseWords, { ...early, canEarly: false }, 'en', T).now,
-    ).toBe(null);
+    expect(corridorPauseWords(core.pauseWords, { ...early, canEarly: false }, 'ja', T).now).toBe(
+      null,
+    );
+    expect(corridorPauseWords(core.pauseWords, { ...early, canEarly: false }, 'en', T).now).toBe(
+      null,
+    );
+  });
+  it('preserves exact left > 0 early-step boundary in both JA and EN (0 ms due vs 1 ms / 29,999 ms / 60,000 ms early)', () => {
+    for (const [offsetMs, expectedJa, expectedEn] of [
+      [0, 'いま復習する', 'Review now'],
+      [1, '次の学習ステップを少し早めに始める', 'Start the next learning step early'],
+      [29_999, '次の学習ステップを少し早めに始める', 'Start the next learning step early'],
+      [60_000, '次の学習ステップを少し早めに始める', 'Start the next learning step early'],
+    ]) {
+      const pause = { count: 1, at: T.getTime() + offsetMs, canEarly: true };
+      expect(corridorPauseWords(core.pauseWords, pause, 'ja', T).now).toBe(expectedJa);
+      expect(corridorPauseWords(core.pauseWords, pause, 'en', T).now).toBe(expectedEn);
+    }
   });
 });
 

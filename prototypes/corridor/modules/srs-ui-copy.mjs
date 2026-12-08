@@ -15,7 +15,7 @@ export const CORRIDOR_EARLY_STEP_LABELS = Object.freeze({
 export function formatCorridorPauseWords(base, pause, lang = 'en', now = new Date()) {
   if (!base || !base.now || !pause?.canEarly) return base;
   const left = Math.max(0, pause.at - now.getTime());
-  if (left < 30000) return base;
+  if (left <= 0) return base;
   return {
     ...base,
     now: lang === 'ja' ? CORRIDOR_EARLY_STEP_LABELS.ja : CORRIDOR_EARLY_STEP_LABELS.en,

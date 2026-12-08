@@ -3,7 +3,9 @@
 import fs from 'node:fs';
 const root = process.cwd();
 const engine = await import(`file://${root}/prototypes/corridor/decks/player/engine.js`);
-const api = await import(`file://${root}/prototypes/corridor/vendor/ts-fsrs.mjs`);
+const api = await import(
+  `file://${root}/prototypes/corridor/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs`
+);
 const pin = JSON.parse(fs.readFileSync(`${root}/prototypes/corridor/data/fsrs-pin.json`));
 const scheduler = engine.createScheduler(api, pin);
 const now = new Date('2026-10-04T09:00:00Z');

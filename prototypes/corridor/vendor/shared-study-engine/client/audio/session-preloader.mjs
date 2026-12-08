@@ -279,16 +279,16 @@ export function createSessionPreloader({
   }
 
   function abortAll() {
-    for (const active of [...inFlight.values()]) {
+    for (const active of inFlight.values()) {
+      active.abortedLocally = true;
       try { active.controller.abort(); } catch {}
     }
-    inFlight.clear();
   }
 
   function abortDayInFlight() {
-    for (const [key, active] of [...inFlight.entries()]) {
+    for (const active of inFlight.values()) {
       if (active.tier !== 'day') continue;
-      inFlight.delete(key);
+      active.abortedLocally = true;
       try { active.controller.abort(); } catch {}
     }
   }
@@ -326,12 +326,14 @@ export function createSessionPreloader({
       if (inFlightWouldExceedBudget()) break;
       const {item, tier} = candidate;
       const controller = new AbortController();
-      inFlight.set(item.key, {controller, tier});
+      const flight = {controller, tier, abortedLocally: false};
+      inFlight.set(item.key, flight);
       launched = true;
 
       Promise.resolve().then(() => prefetch(item.target, item.speechInput, {signal: controller.signal, background: true}))
         .then(reply => {
-          if (inFlight.get(item.key)?.controller === controller) inFlight.delete(item.key);
+          const wasAbortedLocally = flight.abortedLocally === true || controller.signal.aborted === true;
+          if (inFlight.get(item.key) === flight) inFlight.delete(item.key);
           if (disposed) return;
           if (reply?.ok === true) {
             completed.add(item.key);
@@ -348,7 +350,7 @@ export function createSessionPreloader({
                 missTimes.push(now());
               }
             }
-          } else {
+          } else if (!wasAbortedLocally) {
             const code = typeof reply?.error === 'string' && reply.error ? reply.error : 'speak-failed';
             if (code !== 'aborted') {
               if (!OFFLINE_STOPS.has(code)) requestTimes.push(now());
@@ -357,10 +359,13 @@ export function createSessionPreloader({
           }
           pump();
         }, () => {
-          if (inFlight.get(item.key)?.controller === controller) inFlight.delete(item.key);
+          const wasAbortedLocally = flight.abortedLocally === true || controller.signal.aborted === true;
+          if (inFlight.get(item.key) === flight) inFlight.delete(item.key);
           if (!disposed) {
-            failed.add(item.key);
-            lookItems.delete(item.key);
+            if (!wasAbortedLocally) {
+              failed.add(item.key);
+              lookItems.delete(item.key);
+            }
             pump();
           }
         });
@@ -490,6 +495,7 @@ export function createSessionPreloader({
       clearWake();
       clearCooldown();
       abortAll();
+      inFlight.clear();
       dayItems.clear();
       lookItems.clear();
     },
