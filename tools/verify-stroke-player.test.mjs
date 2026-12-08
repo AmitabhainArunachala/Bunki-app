@@ -1,4 +1,4 @@
-/* global process, URL, document, window, getComputedStyle, CustomEvent */
+/* global process, URL, document, window, getComputedStyle, CustomEvent, HTMLCanvasElement, navigator, performance, setTimeout */
 /**
  * Unified Stroke-Order Player & Scoped Stroke Authority Gate Suite (PR-6 / Issue #79).
  *
@@ -427,9 +427,93 @@ describe('3. Singleton caches, primeStrokeAtlas sharing, zero-cycle architecture
       loadAnimcjkEquivalence({ fetch: delayedFetch, baseUrl: 'http://local.test/' }),
     ]);
     expect(eqFetchCount).toBe(1);
-    expect(e1).toBe(e2);
-    expect(e2).toBe(e3);
+    // Every caller receives a fresh defensive Set copy (cannot mutate shared cache)
+    expect(e1).not.toBe(e2);
+    expect(e2).not.toBe(e3);
     expect(e1.has('永')).toBe(true);
+    expect(e2.has('永')).toBe(true);
+    expect(e3.has('永')).toBe(true);
+  });
+
+  test('loadAnimcjkEquivalence returns fresh Set copies and isolates custom URL fetches from canonical cache', async () => {
+    const requestedUrls = [];
+    const mockFetch = async (url) => {
+      const u = String(url);
+      requestedUrls.push(u);
+      if (u.includes('poisoned-manifest.json')) {
+        return { ok: true, status: 200, json: async () => ({ approved: ['経'] }) };
+      }
+      if (u.includes('animcjk-equivalence.json')) {
+        return { ok: true, status: 200, json: async () => ({ approved: ['永'] }) };
+      }
+      if (u.includes('animcjk/')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            経: { strokes: ['M0,0 L10,10'], medians: [[[0, 0], [10, 10]]] },
+            永: { strokes: ['M0,0 L10,10'], medians: [[[0, 0], [10, 10]]] },
+          }),
+        };
+      }
+      return { ok: false, status: 404 };
+    };
+
+    // 1. Custom URL fetch must NEVER populate the shared canonical equivalence cache
+    const customSet = await loadAnimcjkEquivalence({
+      url: 'http://custom.test/poisoned-manifest.json',
+      fetch: mockFetch,
+    });
+    expect(customSet.has('経')).toBe(true);
+
+    // Canonical load must fetch canonical manifest (not the custom URL's result!)
+    const canon1 = await loadAnimcjkEquivalence({ fetch: mockFetch });
+    expect(canon1.has('永')).toBe(true);
+    expect(canon1.has('経')).toBe(false);
+
+    // 2. Mutating a returned Set must NEVER poison subsequent callers or glyph gating
+    canon1.add('経');
+    canon1.delete('永');
+    const canon2 = await loadAnimcjkEquivalence({ fetch: mockFetch });
+    expect(canon2).not.toBe(canon1);
+    expect(canon2.has('永')).toBe(true);
+    expect(canon2.has('経')).toBe(false);
+
+    // 3. loadAnimcjkGlyph ignores custom options.url for equivalence and still rejects 経 with 0 shard fetches
+    const shardRequestsBefore = requestedUrls.filter((u) => u.includes('animcjk/')).length;
+    const keiGlyph = await loadAnimcjkGlyph('経', {
+      url: 'http://custom.test/poisoned-manifest.json',
+      fetch: mockFetch,
+    });
+    expect(keiGlyph).toBeNull();
+    expect(requestedUrls.filter((u) => u.includes('animcjk/')).length).toBe(shardRequestsBefore);
+  });
+
+  test('slow in-flight loadStrokeAtlas() fetch cannot overwrite a later primeStrokeAtlas() call', async () => {
+    let releaseSlowFetch;
+    const slowGate = new Promise((resolve) => {
+      releaseSlowFetch = resolve;
+    });
+    const slowFetch = async () => {
+      await slowGate;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ strokes: { 一: ['M0,50 L100,50'] } }),
+      };
+    };
+
+    const slowPromise = loadStrokeAtlas({ fetch: slowFetch });
+    // Corridor boot finishes and primes the canonical atlas while slowFetch is still in flight
+    primeStrokeAtlas({ 永: ['M45,12 L55,20'] });
+    releaseSlowFetch();
+    await slowPromise;
+
+    const current = await loadStrokeAtlas();
+    expect(getStrokePaths('永', current)).toEqual(['M45,12 L55,20']);
+    expect(getStrokePaths('永')).toEqual(['M45,12 L55,20']);
+    expect(getStrokePaths('一', current)).toBeNull();
+    expect(getStrokePaths('一')).toBeNull();
   });
 
   test('primeStrokeAtlas and window.__BUNKI_STROKE_ATLAS__ reuse Corridor boot atlas with ZERO network fetches', async () => {
@@ -543,6 +627,8 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
     server = createServer(async (req, res) => {
       let pathname = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
       if (pathname === '/__stroke-player-harness.html') {
+        const reqUrl = new URL(req.url, 'http://127.0.0.1');
+        const loadInk = reqUrl.searchParams.get('ink') === '1';
         res.writeHead(200, {
           'cache-control': 'no-store',
           'content-type': 'text/html; charset=utf-8',
@@ -555,6 +641,7 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
 <script type="module">
   import * as sp from '/modules/stroke-player.mjs';
   window.__SP__ = sp;
+  ${loadInk ? "import * as ink from '/corridor-ink.js'; window.__INK__ = ink;" : ''}
 </script>
 </body>
 </html>`);
@@ -1194,6 +1281,402 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
     expect(lifecycle.reducedTierAfterStep1.offsets[2]).toBeGreaterThan(0);
   }, 60000);
 
+  test('Tier 1 handles Pause+Play during pending startInk() without duplicate engines, preserves early done before resolution, and resumes goToStep(2) from stroke 2', async () => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await silenceBrowserAudio(context);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    page.on('pageerror', (e) => errors.push(String(e)));
+
+    await page.addInitScript(() => {
+      let fakeNow = 1000;
+      let nextId = 1;
+      const pending = new Map();
+      window.__CLOCK__ = {
+        advance(ms) {
+          fakeNow += ms;
+          const entries = [...pending.entries()];
+          pending.clear();
+          for (const [, cb] of entries) cb(fakeNow);
+        },
+        pendingCount() {
+          return pending.size;
+        },
+      };
+      performance.now = () => fakeNow;
+      window.requestAnimationFrame = (cb) => {
+        const id = nextId++;
+        pending.set(id, cb);
+        return id;
+      };
+      window.cancelAnimationFrame = (id) => {
+        pending.delete(id);
+      };
+    });
+
+    await page.goto(`${origin}/__stroke-player-harness.html`, { waitUntil: 'load' });
+    await page.waitForFunction(() => Boolean(window.__SP__), null, { timeout: 10000 });
+
+    const res = await page.evaluate(async () => {
+      const { mountStrokePlayer } = window.__SP__;
+      const mount = document.getElementById('mount');
+
+      // --- Part A: Pause + Play while startInk() is still pending spawns ONLY ONE ink engine ---
+      const boxA = document.createElement('div');
+      mount.append(boxA);
+      let startInkCallsA = 0;
+      let pauseCallsA = 0;
+      let stopCallsA = 0;
+      let resolveStartInkA;
+      let capturedSpecA = null;
+
+      const inkModuleA = {
+        deriveStrokes: (s) => s.map((_, i) => ({ id: i })),
+        strokesFromKanjiVG: (p) => p.map((_, i) => ({ id: i })),
+        paintStillFor: () => {},
+        startInk: (_canvas, spec) => {
+          startInkCallsA += 1;
+          capturedSpecA = spec;
+          return new Promise((resolve) => {
+            resolveStartInkA = resolve;
+          });
+        },
+      };
+
+      const pA = mountStrokePlayer(boxA, { char: '川', tier: 'lbm', autoplay: true, inkModule: inkModuleA });
+      // Wait until startInk has been invoked and is pending
+      for (let i = 0; i < 30 && startInkCallsA === 0; i += 1) {
+        await new Promise((r) => setTimeout(r, 5));
+      }
+      pA.pause();
+      const midPause = { playing: pA.isPlaying(), startInkCalls: startInkCallsA };
+      pA.play();
+      const midResume = { playing: pA.isPlaying(), startInkCalls: startInkCallsA };
+      resolveStartInkA({
+        kind: 'stub',
+        ondead: null,
+        setSpeed: () => {},
+        pause: () => {
+          pauseCallsA += 1;
+        },
+        resume: () => {},
+        rewrite: () => {},
+        stop: () => {
+          stopCallsA += 1;
+        },
+      });
+      await pA.ready;
+      const afterStartResolve = {
+        playing: pA.isPlaying(),
+        startInkCalls: startInkCallsA,
+        pauseCalls: pauseCallsA,
+        stopCalls: stopCallsA,
+        hasSpec: Boolean(capturedSpecA),
+      };
+      pA.destroy();
+
+      // --- Part B: Early 'done' notification before startInk() resolves is preserved (not clobbered to playing:true) ---
+      const boxB = document.createElement('div');
+      mount.append(boxB);
+      const inkModuleB = {
+        deriveStrokes: (s) => s.map((_, i) => ({ id: i })),
+        strokesFromKanjiVG: (p) => p.map((_, i) => ({ id: i })),
+        paintStillFor: () => {},
+        startInk: async (_canvas, spec) => {
+          spec.onPhase?.('writing');
+          spec.onStroke?.(0);
+          spec.onStroke?.(1);
+          spec.onStroke?.(2);
+          spec.onPhase?.('done');
+          await Promise.resolve();
+          return {
+            kind: 'stub',
+            ondead: null,
+            setSpeed: () => {},
+            pause: () => {},
+            resume: () => {},
+            rewrite: () => {},
+            stop: () => {},
+          };
+        },
+      };
+      const pB = mountStrokePlayer(boxB, { char: '川', tier: 'lbm', autoplay: true, inkModule: inkModuleB });
+      await pB.ready;
+      const earlyDoneState = {
+        playing: pB.isPlaying(),
+        statePlaying: pB.getState().playing,
+        currentStroke: pB.getState().currentStroke,
+        strokeState: boxB.dataset.strokeState,
+      };
+      pB.destroy();
+
+      // --- Part C: goToStep(2) on a 3-stroke Tier 1 glyph clears lbmPrepared so play() resumes from stroke 2 ---
+      const boxC = document.createElement('div');
+      mount.append(boxC);
+      let startInkCallsC = 0;
+      const inkModuleC = {
+        deriveStrokes: (s) => s.map((_, i) => ({ id: i })),
+        strokesFromKanjiVG: (p) => p.map((_, i) => ({ id: i })),
+        paintStillFor: () => {},
+        startInk: async () => {
+          startInkCallsC += 1;
+          return {
+            kind: 'stub',
+            ondead: null,
+            setSpeed: () => {},
+            pause: () => {},
+            resume: () => {},
+            rewrite: () => {},
+            stop: () => {},
+          };
+        },
+      };
+      const pC = mountStrokePlayer(boxC, { char: '川', tier: 'lbm', autoplay: false, inkModule: inkModuleC });
+      await pC.ready;
+      pC.goToStep(2);
+      const afterStep2 = {
+        tierActive: boxC.dataset.tierActive,
+        currentStroke: pC.getState().currentStroke,
+        canvasCount: boxC.querySelectorAll('canvas').length,
+        offsets: [...boxC.querySelectorAll('.kp-stroke-inks path')].map((el) =>
+          Number.parseFloat(el.style.strokeDashoffset || 'NaN'),
+        ),
+      };
+
+      pC.play();
+      const firstTickPlaying = pC.isPlaying();
+      // Step forward in small increments; stroke must NEVER jump back to 0 or 1 and must advance cleanly into stroke 3
+      const observedStrokes = [pC.getState().currentStroke];
+      let firstTwoStayedComplete = true;
+      for (let i = 0; i < 40 && pC.isPlaying(); i += 1) {
+        window.__CLOCK__.advance(40);
+        observedStrokes.push(pC.getState().currentStroke);
+        const offsets = [...boxC.querySelectorAll('.kp-stroke-inks path')].map((el) =>
+          Number.parseFloat(el.style.strokeDashoffset || 'NaN'),
+        );
+        if (offsets[0] !== 0 || offsets[1] !== 0) firstTwoStayedComplete = false;
+      }
+      const afterStepResumeDone = {
+        startInkCalls: startInkCallsC,
+        tierActive: boxC.dataset.tierActive,
+        firstTickPlaying,
+        playingAtEnd: pC.isPlaying(),
+        minStroke: Math.min(...observedStrokes),
+        maxStroke: Math.max(...observedStrokes),
+        endStroke: pC.getState().currentStroke,
+        firstTwoStayedComplete,
+      };
+      pC.destroy();
+
+      return { midPause, midResume, afterStartResolve, earlyDoneState, afterStep2, afterStepResumeDone };
+    });
+
+    await context.close();
+
+    expect(errors).toEqual([]);
+    // Part A
+    expect(res.midPause).toEqual({ playing: false, startInkCalls: 1 });
+    expect(res.midResume).toEqual({ playing: true, startInkCalls: 1 });
+    expect(res.afterStartResolve).toEqual({
+      playing: true,
+      startInkCalls: 1,
+      pauseCalls: 0,
+      stopCalls: 0,
+      hasSpec: true,
+    });
+    // Part B
+    expect(res.earlyDoneState).toEqual({
+      playing: false,
+      statePlaying: false,
+      currentStroke: 3,
+      strokeState: 'ready',
+    });
+    // Part C
+    expect(res.afterStep2.tierActive).toBe('svg');
+    expect(res.afterStep2.currentStroke).toBe(2);
+    expect(res.afterStep2.canvasCount).toBe(0);
+    expect(res.afterStep2.offsets[0]).toBe(0);
+    expect(res.afterStep2.offsets[1]).toBe(0);
+    expect(res.afterStep2.offsets[2]).toBeGreaterThan(0);
+    expect(res.afterStepResumeDone).toEqual({
+      startInkCalls: 0,
+      tierActive: 'svg',
+      firstTickPlaying: true,
+      playingAtEnd: false,
+      minStroke: 2,
+      maxStroke: 3,
+      endStroke: 3,
+      firstTwoStayedComplete: true,
+    });
+  }, 60000);
+
+  test('startInk() calls handle.stop() and destroys GPU resources when WebGPU validation rejects', async () => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await silenceBrowserAudio(context);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+
+    await page.addInitScript(() => {
+      const stats = {
+        buffersCreated: 0,
+        buffersDestroyed: 0,
+        texturesCreated: 0,
+        texturesDestroyed: 0,
+        submits: 0,
+        frameSubmitsAfterValidationFail: 0,
+        validationFailed: false,
+      };
+      window.__GPU_STATS__ = stats;
+
+      const queuedRafs = [];
+      window.__DRAIN_GPU_RAFS__ = () => {
+        const batch = queuedRafs.splice(0, queuedRafs.length);
+        for (const fn of batch) fn(performance.now());
+        return queuedRafs.length;
+      };
+      window.requestAnimationFrame = (cb) => {
+        queuedRafs.push(cb);
+        return queuedRafs.length;
+      };
+
+      const origGetContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function patchedGetContext(type, ...args) {
+        if (type === 'webgpu') {
+          return {
+            configure: () => {},
+            getCurrentTexture: () => ({ createView: () => ({}) }),
+          };
+        }
+        return origGetContext.call(this, type, ...args);
+      };
+
+      const fakeDevice = {
+        lost: new Promise(() => {}),
+        pushErrorScope: () => {},
+        popErrorScope: async () => {
+          await Promise.resolve();
+          stats.validationFailed = true;
+          return { message: 'synthetic-gpu-validation-failure' };
+        },
+        createBuffer: () => {
+          stats.buffersCreated += 1;
+          return {
+            destroy: () => {
+              stats.buffersDestroyed += 1;
+            },
+          };
+        },
+        createTexture: () => {
+          stats.texturesCreated += 1;
+          return {
+            createView: () => ({}),
+            destroy: () => {
+              stats.texturesDestroyed += 1;
+            },
+          };
+        },
+        createSampler: () => ({}),
+        createShaderModule: () => ({}),
+        createComputePipeline: () => ({ getBindGroupLayout: () => ({}) }),
+        createRenderPipeline: () => ({ getBindGroupLayout: () => ({}) }),
+        createBindGroup: () => ({}),
+        createCommandEncoder: () => ({
+          beginComputePass: () => ({
+            setPipeline: () => {},
+            setBindGroup: () => {},
+            dispatchWorkgroups: () => {},
+            end: () => {},
+          }),
+          beginRenderPass: () => ({
+            setPipeline: () => {},
+            setBindGroup: () => {},
+            draw: () => {},
+            end: () => {},
+          }),
+          finish: () => ({}),
+        }),
+        queue: {
+          writeBuffer: () => {},
+          copyExternalImageToTexture: () => {},
+          submit: () => {
+            stats.submits += 1;
+            if (stats.validationFailed) stats.frameSubmitsAfterValidationFail += 1;
+          },
+        },
+      };
+
+      Object.defineProperty(navigator, 'gpu', {
+        configurable: true,
+        value: {
+          getPreferredCanvasFormat: () => 'bgra8unorm',
+          requestAdapter: async () => ({
+            requestDevice: async () => fakeDevice,
+          }),
+        },
+      });
+    });
+
+    await page.goto(`${origin}/__stroke-player-harness.html?ink=1`, { waitUntil: 'load' });
+    await page.waitForFunction(() => Boolean(window.__SP__ && window.__INK__), null, { timeout: 10000 });
+
+    const gpuResult = await page.evaluate(async () => {
+      const INK = window.__INK__;
+      const strokes = INK.strokesFromKanjiVG(['M10,54 L99,54']);
+      const canvas = document.createElement('canvas');
+      let freshCanvasCalls = 0;
+      const spec = {
+        strokes,
+        gpuN: 64,
+        gl2Sim: 64,
+        pal: { mode: 0, low: [0.1, 0.1, 0.1], high: [0.02, 0.02, 0.02], sheen: [0.2, 0.2, 0.2] },
+        still: '#111',
+        ground: (_r, size) => {
+          const c = document.createElement('canvas');
+          c.width = c.height = size;
+          return c;
+        },
+        freshCanvas: () => {
+          freshCanvasCalls += 1;
+          // Intentionally throw to isolate GPU validation rejection cleanup without starting WebGL2
+          throw new Error('stop-before-gl2-for-test');
+        },
+      };
+
+      let caughtMessage = '';
+      try {
+        await INK.startInk(canvas, spec);
+      } catch (err) {
+        caughtMessage = String(err?.message || err);
+      }
+
+      // Drain any rAF queued by startGPU's begin() before validation rejected
+      const remainingRafsAfterDrain = window.__DRAIN_GPU_RAFS__();
+      return {
+        freshCanvasCalls,
+        caughtMessage,
+        remainingRafsAfterDrain,
+        stats: { ...window.__GPU_STATS__ },
+      };
+    });
+
+    await context.close();
+
+    expect(errors).toEqual([]);
+    expect(gpuResult.freshCanvasCalls).toBe(1);
+    expect(gpuResult.caughtMessage).toBe('stop-before-gl2-for-test');
+    expect(gpuResult.stats.buffersCreated).toBeGreaterThan(0);
+    expect(gpuResult.stats.buffersDestroyed).toBe(gpuResult.stats.buffersCreated);
+    expect(gpuResult.stats.texturesCreated).toBeGreaterThan(0);
+    expect(gpuResult.stats.texturesDestroyed).toBe(gpuResult.stats.texturesCreated);
+    // Draining the queued GPU rAF must NOT submit any frame or re-arm rAF (handle.stop() set alive=false)
+    expect(gpuResult.stats.frameSubmitsAfterValidationFail).toBe(0);
+    expect(gpuResult.remainingRafsAfterDrain).toBe(0);
+  }, 60000);
+
   test('unstroked Wall kanji render honest missing-KanjiVG UI state with zero synthetic paths and glyph >= 28px', async () => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     await silenceBrowserAudio(context);
@@ -1480,6 +1963,34 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
     const eiReopen = await inspectPosterKanji('永');
     expect(eiReopen.strokeState).toBe('ready');
     expect(eiReopen.pathCount).toBe(5);
+
+    // Live prefers-reduced-motion toggle while Poster is open must immediately sync btn-snums aria-pressed
+    await page.locator('#bunki-poster-root [data-act="toggle-stroke-nums"]').click(); // ensure numbers are OFF
+    const beforeLiveRm = await page.evaluate(() => {
+      const btn = document.querySelector('#bunki-poster-root [data-el="btn-snums"]');
+      return {
+        numCount: document.querySelectorAll('#bunki-poster-root .kp-stroke-nums text').length,
+        pressed: btn?.getAttribute('aria-pressed'),
+        active: btn?.classList.contains('is-active'),
+      };
+    });
+    expect(beforeLiveRm).toEqual({ numCount: 0, pressed: 'false', active: false });
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForFunction(
+      () => document.querySelector('#bunki-poster-root [data-el="btn-snums"]')?.getAttribute('aria-pressed') === 'true',
+      null,
+      { timeout: 5000 },
+    );
+    const afterLiveRm = await page.evaluate(() => {
+      const btn = document.querySelector('#bunki-poster-root [data-el="btn-snums"]');
+      return {
+        numCount: document.querySelectorAll('#bunki-poster-root .kp-stroke-nums text').length,
+        pressed: btn?.getAttribute('aria-pressed'),
+        active: btn?.classList.contains('is-active'),
+      };
+    });
+    expect(afterLiveRm).toEqual({ numCount: 5, pressed: 'true', active: true });
 
     await context.close();
 

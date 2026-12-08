@@ -361,15 +361,22 @@ export async function mountKanjiPoster(host) {
   const el = (n) => root.querySelector(`[data-el="${n}"]`);
 
   // Initialize Interactive Stroke Order Box
-  const strokeBox = createStrokeBox(el('stroke-box'), { showNumbers: state.strokeNumbers });
-  const syncStrokeNumBtn = () => {
-    state.strokeNumbers = Boolean(strokeBox.getState().showNumbers);
+  const syncStrokeNumBtn = (snap) => {
+    const shown =
+      snap && typeof snap.showNumbers === 'boolean'
+        ? snap.showNumbers
+        : Boolean(strokeBox.getState().showNumbers);
+    state.strokeNumbers = shown;
     const btn = el('btn-snums');
     if (btn) {
       btn.classList.toggle('is-active', state.strokeNumbers);
       btn.setAttribute('aria-pressed', String(state.strokeNumbers));
     }
   };
+  const strokeBox = createStrokeBox(el('stroke-box'), {
+    showNumbers: state.strokeNumbers,
+    onStateChange: syncStrokeNumBtn,
+  });
   syncStrokeNumBtn();
   el('stroke-box').addEventListener('click', () => strokeBox.replay());
 

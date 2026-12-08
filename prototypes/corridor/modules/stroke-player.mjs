@@ -13,6 +13,7 @@
 //   `modules/worlds.mjs`.
 
 const STROKE_PLAYER_HERE = new URL('.', import.meta.url);
+const DEFAULT_EQUIVALENCE_URL = new URL('../data/original/animcjk-equivalence.json', STROKE_PLAYER_HERE).href;
 const STROKE_SVG_NS = 'http://www.w3.org/2000/svg';
 const STROKE_STYLE_ATTR = 'data-bunki-stroke-player-css';
 
@@ -33,10 +34,12 @@ const STROKE_SPEED_LABELS = Object.freeze({
 
 let strokeAtlasCache = null;
 let strokeAtlasPromise = null;
+let strokeAtlasVersion = 0;
 const strokeStartPointsCache = new Map();
 
 let animcjkApprovedCache = null;
-let animcjkApprovedPromise = null;
+const animcjkApprovedCacheByUrl = new Map();
+const animcjkApprovedPromiseByUrl = new Map();
 const animcjkShardCache = new Map();
 
 let strokeInkModulePromise = null;
@@ -120,6 +123,7 @@ function parseApprovedSet(manifest) {
 export function primeStrokeAtlas(atlasData) {
   const map = normalizeAtlasMap(atlasData);
   if (!map) return null;
+  strokeAtlasVersion += 1;
   strokeAtlasCache = map;
   strokeAtlasPromise = Promise.resolve(map);
   strokeStartPointsCache.clear();
@@ -133,11 +137,13 @@ export function primeStrokeAtlas(atlasData) {
  * Reset all singleton caches. Intended for deterministic unit testing.
  */
 export function resetStrokePlayerCaches() {
+  strokeAtlasVersion += 1;
   strokeAtlasCache = null;
   strokeAtlasPromise = null;
   strokeStartPointsCache.clear();
   animcjkApprovedCache = null;
-  animcjkApprovedPromise = null;
+  animcjkApprovedCacheByUrl.clear();
+  animcjkApprovedPromiseByUrl.clear();
   animcjkShardCache.clear();
   strokeInkModulePromise = null;
   if (typeof globalThis !== 'undefined' && Object.prototype.hasOwnProperty.call(globalThis, '__BUNKI_STROKE_ATLAS__')) {
@@ -154,6 +160,7 @@ export function loadStrokeAtlas(options = {}) {
   const direct = normalizeAtlasMap(options.atlas ?? options.data);
   if (direct) {
     if (options.cache !== false && options.fresh !== true && options.useCache !== false) {
+      strokeAtlasVersion += 1;
       strokeAtlasCache = direct;
       strokeAtlasPromise = Promise.resolve(direct);
       strokeStartPointsCache.clear();
@@ -161,13 +168,15 @@ export function loadStrokeAtlas(options = {}) {
     return Promise.resolve(direct);
   }
 
-  const bypassCache = options.fresh === true || options.useCache === false;
+  const hasCustomUrl = typeof options.url === 'string' && options.url.length > 0;
+  const bypassCache = options.fresh === true || options.useCache === false || hasCustomUrl;
   if (!bypassCache) {
     if (strokeAtlasCache) return Promise.resolve(strokeAtlasCache);
     if (strokeAtlasPromise) return strokeAtlasPromise;
     if (!options.fetch && !options.fetchImpl && !options.url && !options.baseUrl) {
       const preloaded = readPreloadedStrokeAtlas();
       if (preloaded) {
+        strokeAtlasVersion += 1;
         strokeAtlasCache = preloaded;
         strokeAtlasPromise = Promise.resolve(preloaded);
         strokeStartPointsCache.clear();
@@ -182,6 +191,7 @@ export function loadStrokeAtlas(options = {}) {
     return Promise.resolve({});
   }
 
+  const fetchVersion = strokeAtlasVersion;
   const promise = Promise.resolve()
     .then(() => fetcher(url))
     .then((res) => (res && res.ok ? res.json() : null))
@@ -195,8 +205,12 @@ export function loadStrokeAtlas(options = {}) {
         return {};
       }
       if (!bypassCache) {
-        strokeAtlasCache = map;
-        strokeStartPointsCache.clear();
+        if (strokeAtlasPromise === promise && fetchVersion === strokeAtlasVersion) {
+          strokeAtlasCache = map;
+          strokeStartPointsCache.clear();
+          return map;
+        }
+        return strokeAtlasCache || map;
       }
       return map;
     })
@@ -212,17 +226,23 @@ export function loadStrokeAtlas(options = {}) {
 /**
  * Load and cache the canonical AnimCJK equivalence manifest
  * (`data/original/animcjk-equivalence.json`).
- * Returns an exact-match `Set<string>` of approved character forms (fails closed
- * to empty Set; NEVER accepts a caller-supplied override to bypass the manifest).
+ * Always returns a fresh `Set<string>` copy of approved character forms so
+ * callers cannot mutate the shared canonical approval cache. Caller-supplied
+ * custom `url` fetches are never written to or read from the shared cache.
  */
 export function loadAnimcjkEquivalence(options = {}) {
-  const bypassCache = options.fresh === true || options.useCache === false;
+  const hasCustomUrl = typeof options.url === 'string' && options.url.length > 0;
+  const bypassCache = options.fresh === true || options.useCache === false || hasCustomUrl;
+  const url = resolveDataUrl('data/original/animcjk-equivalence.json', options);
+  const isCanonicalDefault = !hasCustomUrl && url === DEFAULT_EQUIVALENCE_URL;
+
   if (!bypassCache) {
-    if (animcjkApprovedCache) return Promise.resolve(animcjkApprovedCache);
-    if (animcjkApprovedPromise) return animcjkApprovedPromise;
+    const cached = animcjkApprovedCacheByUrl.get(url);
+    if (cached) return Promise.resolve(new Set(cached));
+    const pending = animcjkApprovedPromiseByUrl.get(url);
+    if (pending) return pending.then((set) => new Set(set));
   }
 
-  const url = resolveDataUrl('data/original/animcjk-equivalence.json', options);
   const fetcher = options.fetch || options.fetchImpl || globalThis.fetch;
   if (typeof fetcher !== 'function') {
     return Promise.resolve(new Set());
@@ -233,20 +253,27 @@ export function loadAnimcjkEquivalence(options = {}) {
     .then((res) => (res && res.ok ? res.json() : null))
     .then((json) => {
       if (!json || typeof json !== 'object' || !Array.isArray(json.approved)) {
-        if (!bypassCache && animcjkApprovedPromise === promise) animcjkApprovedPromise = null;
+        if (!bypassCache && animcjkApprovedPromiseByUrl.get(url) === promise) {
+          animcjkApprovedPromiseByUrl.delete(url);
+        }
         return new Set();
       }
       const set = parseApprovedSet(json);
-      if (!bypassCache) animcjkApprovedCache = set;
+      if (!bypassCache && animcjkApprovedPromiseByUrl.get(url) === promise) {
+        animcjkApprovedCacheByUrl.set(url, set);
+        if (isCanonicalDefault) animcjkApprovedCache = set;
+      }
       return set;
     })
     .catch(() => {
-      if (!bypassCache && animcjkApprovedPromise === promise) animcjkApprovedPromise = null;
+      if (!bypassCache && animcjkApprovedPromiseByUrl.get(url) === promise) {
+        animcjkApprovedPromiseByUrl.delete(url);
+      }
       return new Set();
     });
 
-  if (!bypassCache) animcjkApprovedPromise = promise;
-  return promise;
+  if (!bypassCache) animcjkApprovedPromiseByUrl.set(url, promise);
+  return promise.then((set) => new Set(set));
 }
 
 /**
@@ -273,7 +300,13 @@ export async function loadAnimcjkGlyph(ch, options = {}) {
   if (!glyph || glyph !== ch) return null;
 
   try {
-    const canonicalApproved = await loadAnimcjkEquivalence(options);
+    const canonicalApproved = await loadAnimcjkEquivalence({
+      baseUrl: options.baseUrl,
+      fetch: options.fetch,
+      fetchImpl: options.fetchImpl,
+      fresh: options.fresh,
+      useCache: options.useCache,
+    });
     if (!isAnimcjkApproved(glyph, canonicalApproved)) return null;
     if (options.approvedSet instanceof Set && !isAnimcjkApproved(glyph, options.approvedSet)) {
       return null;
@@ -700,6 +733,7 @@ export function mountStrokePlayer(container, opts = {}) {
   let lbmPrepared = null; // { ch, paths, strokes, glyphSource, INK, token }
   let lbmState = 'idle'; // 'idle' | 'starting' | 'playing' | 'paused' | 'done'
   let lbmWantPlaying = false;
+  let lbmStartInFlight = false;
   let lbmEngineEpoch = 0;
 
   // Build root DOM once
@@ -789,6 +823,7 @@ export function mountStrokePlayer(container, opts = {}) {
 
   function stopLbm({ clearPrepared = false } = {}) {
     lbmEngineEpoch += 1;
+    lbmStartInFlight = false;
     lbmWantPlaying = false;
     if (lbmHandle) {
       try {
@@ -852,6 +887,9 @@ export function mountStrokePlayer(container, opts = {}) {
       if (counterEl) {
         counterEl.textContent = hasPaths ? `${currentStroke} / ${count}` : '';
       }
+    }
+    if (typeof opts.onStateChange === 'function') {
+      opts.onStateChange(getState());
     }
   }
 
@@ -1177,6 +1215,7 @@ export function mountStrokePlayer(container, opts = {}) {
     const token = prep.token;
     stopLbm();
     const engineEpoch = ++lbmEngineEpoch;
+    let finishedDuringStart = false;
 
     const canvas = document.createElement('canvas');
     canvas.className = 'sp-ink-canvas ink-sheet';
@@ -1187,6 +1226,7 @@ export function mountStrokePlayer(container, opts = {}) {
 
     strokeState = 'ready';
     lbmState = 'starting';
+    lbmStartInFlight = true;
     lbmWantPlaying = true;
     isPlaying = true;
     activeTier = 'lbm';
@@ -1229,8 +1269,10 @@ export function mountStrokePlayer(container, opts = {}) {
         isPlaying = false;
         syncAttributes();
       } else if (phase === 'done') {
-        if (lbmState === 'paused') return;
+        if (lbmState === 'paused' && lbmHandle) return;
+        finishedDuringStart = true;
         lbmState = 'done';
+        lbmWantPlaying = false;
         isPlaying = false;
         currentStroke = prep.paths.length;
         syncAttributes();
@@ -1252,6 +1294,7 @@ export function mountStrokePlayer(container, opts = {}) {
         }
         return;
       }
+      lbmStartInFlight = false;
       strokeState = 'ready';
       lbmHandle = handle;
       activeTier = 'lbm';
@@ -1263,6 +1306,14 @@ export function mountStrokePlayer(container, opts = {}) {
       };
       if (reducedNow()) {
         enterReducedMotionState();
+        return;
+      }
+      if (finishedDuringStart || lbmState === 'done') {
+        lbmState = 'done';
+        lbmWantPlaying = false;
+        isPlaying = false;
+        currentStroke = prep.paths.length;
+        syncAttributes();
         return;
       }
       if (!lbmWantPlaying) {
@@ -1287,6 +1338,7 @@ export function mountStrokePlayer(container, opts = {}) {
       syncAttributes();
     } catch {
       if (destroyed || token !== loadToken || engineEpoch !== lbmEngineEpoch) return;
+      lbmStartInFlight = false;
       // Graceful Tier 0 SVG fallback (always KanjiVG!)
       renderSvgPaths(prep.ch, prep.paths, lbmWantPlaying);
     }
@@ -1400,6 +1452,13 @@ export function mountStrokePlayer(container, opts = {}) {
     if (isPlaying) return;
     if (lbmPrepared && lbmPrepared.token === loadToken) {
       if (lbmState === 'playing' || lbmState === 'starting') return;
+      if (lbmStartInFlight && !lbmHandle) {
+        lbmWantPlaying = true;
+        lbmState = 'starting';
+        isPlaying = true;
+        syncAttributes();
+        return;
+      }
       if (lbmState === 'paused' && lbmHandle && typeof lbmHandle.resume === 'function') {
         lbmWantPlaying = true;
         lbmState = 'playing';
@@ -1500,8 +1559,8 @@ export function mountStrokePlayer(container, opts = {}) {
   function goToStep(step) {
     if (destroyed || !activePaths || !activePaths.length) return;
     cancelRaf();
-    if (lbmHandle || lbmCanvas || activeTier === 'lbm' || activeTier === 'lbm-still') {
-      stopLbm();
+    if (lbmHandle || lbmCanvas || lbmPrepared || activeTier === 'lbm' || activeTier === 'lbm-still') {
+      stopLbm({ clearPrepared: true });
       activeTier = 'svg';
       glyphSource = 'kanjivg';
       if (!inkEls.length) {

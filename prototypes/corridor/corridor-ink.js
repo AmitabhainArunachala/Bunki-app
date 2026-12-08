@@ -1194,11 +1194,15 @@ export function acquireDevice() {
 export async function startInk(canvas, spec) {
   const device = await acquireDevice();
   if (device) {
+    let h = null;
     try {
-      const h = startGPU(canvas, spec, device);
+      h = startGPU(canvas, spec, device);
       await h.ready;
       return h;
     } catch (e) {
+      if (h) {
+        try { h.stop(); } catch { /* already gone */ }
+      }
       console.warn('ink: webgpu path failed, falling back to webgl2 —', e.message);
       canvas = spec.freshCanvas ? spec.freshCanvas() : canvas;
     }
