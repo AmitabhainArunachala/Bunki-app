@@ -1,0 +1,248 @@
+{
+  "schemaVersion": 1,
+  "baseline": "kyoto-v14.1-hand-mends-verified",
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "deviceScaleFactor": 2
+  },
+  "errors": {
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  "canvas": {
+    "cssWidth": 1440,
+    "cssHeight": 900,
+    "bufferWidth": 2880,
+    "bufferHeight": 1800,
+    "renderCalls": 1753,
+    "screenshotWidth": 2880,
+    "screenshotHeight": 1800,
+    "nonClearRatio": 0.9264,
+    "brightRatio": 0.1814,
+    "meanLuma": 31.41,
+    "colorBuckets": 417
+  },
+  "openingCamera": {
+    "pivot": [
+      0,
+      2.25,
+      -14
+    ],
+    "tPivot": [
+      0,
+      2.25,
+      -14
+    ],
+    "dist": 36,
+    "tDist": 36,
+    "yaw": 0,
+    "tYaw": 0,
+    "pitch": -0.015,
+    "tPitch": -0.015,
+    "fov": 44,
+    "eye": [
+      0,
+      1.71,
+      21.996
+    ]
+  },
+  "openingZone": {
+    "activeZone": -1,
+    "zoneOrder": "fractal",
+    "altitudeTier": "street",
+    "order": "galaxy",
+    "lens": "all",
+    "zoneBarHidden": true,
+    "fractalHidden": true,
+    "fractalOpen": false,
+    "dockScale": "KYOTO / TOKYO NIGHT ALLEY",
+    "dockCorpus": "2,035 KANJI · 7,693 WORDS · 194 CONSTELLATIONS · 244 PARTICLES · 29 STREET SIGNS"
+  },
+  "realms": {
+    "count": 8,
+    "list": [
+      {
+        "i": 0,
+        "mark": "人",
+        "name": "people and the body"
+      },
+      {
+        "i": 1,
+        "mark": "言",
+        "name": "speech, heart and mind"
+      },
+      {
+        "i": 2,
+        "mark": "手",
+        "name": "the hand and what it does"
+      },
+      {
+        "i": 3,
+        "mark": "水",
+        "name": "water, fire, earth, sky and colours"
+      },
+      {
+        "i": 4,
+        "mark": "木",
+        "name": "plants and animals"
+      },
+      {
+        "i": 5,
+        "mark": "糸",
+        "name": "thread, cloth and food"
+      },
+      {
+        "i": 6,
+        "mark": "宀",
+        "name": "houses, tools, weapons and roads"
+      },
+      {
+        "i": 7,
+        "mark": "一",
+        "name": "numbers, strokes, sizes and other marks"
+      }
+    ],
+    "constellationCount": 194,
+    "signTargetCount": 29
+  },
+  "corpus": {
+    "kanjiCount": 2035,
+    "wordCount": 7693,
+    "constellationCount": 194,
+    "grammarCount": 244,
+    "partCount": 838,
+    "nearJson": {
+      "loaded": true,
+      "loadedDuringBoot": true,
+      "wordEntries": 3194,
+      "kanjiEntries": 797,
+      "wordsInCorpus": 3194,
+      "kanjiInCorpus": 797
+    },
+    "ijiDokun": {
+      "loaded": true,
+      "loadedDuringBoot": true,
+      "wordEntries": 290,
+      "wordsInCorpus": 290
+    }
+  },
+  "interactive": {
+    "visibleOpeningSignCount": 20,
+    "visibleOpeningSigns": [
+      "蕎麦",
+      "陶器",
+      "名物",
+      "着物",
+      "喫茶店",
+      "薬局",
+      "喫茶",
+      "扇子",
+      "書物",
+      "工芸",
+      "茶",
+      "酒場",
+      "定食",
+      "旅館",
+      "絵画",
+      "織物",
+      "劇場",
+      "職人",
+      "菓子",
+      "寺院"
+    ],
+    "wordSplit": {
+      "signText": "蕎麦",
+      "kind": "w",
+      "id": 2266,
+      "wordText": "蕎 麦",
+      "reading": "そば",
+      "meaning": "soba",
+      "kanjiHubCount": 2,
+      "neighbourCount": 1,
+      "neighbourGlyphs": [
+        "相場"
+      ],
+      "neighbourColumns": [
+        {
+          "headerJa": "1音違い",
+          "headerEn": "ONE SOUND APART",
+          "count": 1
+        }
+      ],
+      "trailSteps": [
+        "詞 蕎麦"
+      ]
+    },
+    "kanjiSplit": {
+      "kind": "k",
+      "id": 1265,
+      "kanjiChar": "蕎",
+      "reading": "キョウ / そば",
+      "meaning": "buckwheat",
+      "strokes": 15,
+      "wordCount": 1,
+      "neighbourCount": 2,
+      "neighbourGlyphs": [
+        "橋",
+        "橋"
+      ],
+      "neighbourColumns": [
+        {
+          "headerJa": "部首だけ違う · 共通「喬」",
+          "headerEn": "LOOK-ALIKES · RADICAL DIFFERS",
+          "count": 1
+        },
+        {
+          "headerJa": "音符の仲間 · 喬 キョウ",
+          "headerEn": "SAME SOUND PART",
+          "count": 1
+        }
+      ],
+      "trailSteps": [
+        "詞 蕎麦",
+        "字 蕎"
+      ]
+    },
+    "afterFirstEscape": {
+      "fractalOpen": true,
+      "currentKind": "w",
+      "currentId": 2266
+    },
+    "restAfterEscape": {
+      "camera": {
+        "pivot": [
+          0,
+          2.25,
+          -14
+        ],
+        "tPivot": [
+          0,
+          2.25,
+          -14
+        ],
+        "dist": 36,
+        "tDist": 36,
+        "yaw": 0,
+        "tYaw": 0,
+        "pitch": -0.015,
+        "tPitch": -0.015,
+        "fov": 44,
+        "eye": [
+          0,
+          1.71,
+          21.996
+        ]
+      },
+      "zone": {
+        "activeZone": -1,
+        "altitudeTier": "street",
+        "zoneBarHidden": true,
+        "fractalHidden": true,
+        "fractalOpen": false,
+        "dockScale": "KYOTO / TOKYO NIGHT ALLEY"
+      },
+      "returnedToOpeningPose": true
+    }
+  }
+}
