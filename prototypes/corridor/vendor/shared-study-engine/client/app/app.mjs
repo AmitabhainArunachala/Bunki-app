@@ -704,24 +704,42 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(screen==='study'&&current)return pauseStudy(next);
     boundaryPreparation=null;current?.timer.dispose();current?.hesitation?.dispose(); current = null; customRun=null; activeSession=null;finishState=null;win.clearTimeout(finishGuardTimer);screen = next; closePopover(); render();
   }
-  // Live per-attempt hesitation-v2 heartbeat tracker: samples monotonic + wall clocks
-  // periodically (~1s) and immediately on visibilitychange/pagehide, freezing at first reveal.
+  // Live per-attempt hesitation-v2 heartbeat tracker: tracks monotonic + wall clock
+  // continuity incrementally in O(1) memory (~500ms heartbeat + visibilitychange/pagehide),
+  // freezing at first reveal so long continuously visible attempts (>600s) stay valid while
+  // any real >1500ms monotonic gap or |Δwall - Δmono| > 1500ms drift immediately invalidates.
   function createHesitationTracker(){
-    const monotonicStartMs=win.performance.now(),wallStartMs=now(),heartbeats=[];
-    let visibilityHidden=document.visibilityState==='hidden',backgroundSuspended=document.visibilityState==='hidden',frozen=false,snapshot=null;
+    const HEARTBEAT_GAP_MS=1500,CLOCK_JUMP_MS=1500;
+    const monotonicStartMs=win.performance.now(),wallStartMs=now();
+    let lastBeatMono=monotonicStartMs,lastBeatWall=wallStartMs,beatCount=0;
+    let visibilityHidden=document.visibilityState==='hidden',backgroundSuspended=visibilityHidden;
+    let invalidReason=visibilityHidden?'background-suspend':null,wallDriftMs=0;
+    let frozen=false,snapshot=null;
     const recordBeat=(hiddenOverride=null)=>{
       if(frozen)return;
       const hidden=hiddenOverride===true||document.visibilityState==='hidden';
-      if(hidden){visibilityHidden=true;backgroundSuspended=true;}
-      const beat={monotonicMs:win.performance.now(),wallMs:now(),hidden,backgroundSuspended:hidden};
-      if(heartbeats.length<600||hidden)heartbeats.push(beat);
-      else heartbeats[heartbeats.length-1]=beat;
+      const mono=win.performance.now(),wall=now();
+      const dMono=mono-lastBeatMono,dWall=wall-lastBeatWall;
+      if(hidden){
+        visibilityHidden=true;backgroundSuspended=true;
+        if(!invalidReason)invalidReason='background-suspend';
+      }else if(!invalidReason){
+        if(dMono<0||dWall<0){
+          invalidReason='clock-jump';wallDriftMs=Math.round(dWall-dMono);
+        }else if(Math.abs(dWall-dMono)>CLOCK_JUMP_MS){
+          invalidReason=dWall>CLOCK_JUMP_MS&&dMono<dWall-CLOCK_JUMP_MS?'background-suspend':'clock-jump';
+          wallDriftMs=Math.round(dWall-dMono);
+        }else if(dMono>HEARTBEAT_GAP_MS||dWall>HEARTBEAT_GAP_MS){
+          invalidReason='background-suspend';wallDriftMs=Math.round(dWall-dMono);
+        }
+      }
+      lastBeatMono=mono;lastBeatWall=wall;beatCount+=1;
     };
     const onVisibility=()=>{if(document.visibilityState==='hidden')recordBeat(true);else recordBeat(false);};
     const onPageHide=()=>recordBeat(true);
     document.addEventListener('visibilitychange',onVisibility);
     win.addEventListener('pagehide',onPageHide);
-    const intervalId=win.setInterval(()=>recordBeat(false),1000);
+    const intervalId=win.setInterval(()=>recordBeat(false),500);
     intervalId?.unref?.();
     const stop=()=>{
       win.clearInterval(intervalId);
@@ -734,8 +752,17 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
         if(frozen)return snapshot;
         frozen=true;stop();
         const firstRevealMs=win.performance.now(),firstRevealWallMs=now();
-        if(document.visibilityState==='hidden'){visibilityHidden=true;backgroundSuspended=true;}
-        snapshot={monotonicStartMs,wallStartMs,firstRevealMs,firstRevealWallMs,monotonicEndMs:firstRevealMs,wallEndMs:firstRevealWallMs,visibilityHidden,backgroundSuspended,heartbeats:[...heartbeats]};
+        if(document.visibilityState==='hidden'){
+          visibilityHidden=true;backgroundSuspended=true;
+          if(!invalidReason)invalidReason='background-suspend';
+        }
+        snapshot={
+          monotonicStartMs,wallStartMs,firstRevealMs,firstRevealWallMs,
+          monotonicEndMs:firstRevealMs,wallEndMs:firstRevealWallMs,
+          visibilityHidden,backgroundSuspended,
+          maxHeartbeatGapMs:HEARTBEAT_GAP_MS,
+          heartbeatSummary:{beatCount,lastBeatMono,lastBeatWall,invalidReason,wallDriftMs},
+        };
         return snapshot;
       },
       dispose(){if(!frozen){frozen=true;stop();}},
@@ -1144,7 +1171,26 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       if(!session&&!preserveRun)customRun=null;
       clearCardSelection();
       current={entry,studyDay:studyDay(),attempt:backend.snapshotAttempt(entry.taskKey,{practice,learnAhead,...(session?{session}:{})}),revealed:!!restore,committed:false,timer:studyTimer(),hesitation:(!practice&&!restore)?createHesitationTracker():null,thinkMs:restore?.thinkMs??null,entrySource:source,revealSource:restore?'key':null,firstInSession:sessionShown++===0,firstEver:!backend.readProjection().reviews.some(row=>!row.undoneAt),remaining:Math.max(1,remaining??(customRun?customRun.remaining.length+1:practice?1:readyCount(backend.queue())))};
-      if(restore){current.timer.freeze();current.revealedAt=win.performance.now();}
+      if(restore){
+        current.timer.freeze();
+        current.revealedAt=win.performance.now();
+        // Post-undo regrades on an already-revealed card are permanently ineligible for
+        // hesitation calibration so they can never synthesize a clean timing sample.
+        if(current.attempt?.mode==='scored'){
+          const restoredWall=now();
+          backend.recordHesitationTiming?.(current.attempt.id,{
+            monotonicStartMs:current.revealedAt-(restore.thinkMs??0),
+            wallStartMs:restoredWall-(restore.thinkMs??0),
+            firstRevealMs:current.revealedAt,
+            firstRevealWallMs:restoredWall,
+            monotonicEndMs:current.revealedAt,
+            wallEndMs:restoredWall,
+            visibilityHidden:false,
+            backgroundSuspended:false,
+            invalidReasonOverride:'post-undo-regrade',
+          });
+        }
+      }
       screen='study';if(noticeOwner!=='native-sync-action'||!nativeSyncNeedsAttention())message('');render();focusStudyCard();win.scrollTo(0,0);
       ensureCardDictionary(entry);
       if(audioPreloader&&speakOnReveal&&online()){
@@ -3185,10 +3231,10 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
                 editingDraftId=isEditing?null:draft.draftId;
                 refreshRows();
               },{class:'quiet','data-draft-edit':draft.draftId}),
-              copyButton('保存のみ','Save',()=>{const payload={draftId:draft.draftId,disposition:'save',taskKey:draft.taskKey??null,contentHash:draft.contentHash??draftContentHash(draft)};appendIntent('draft-confirm',payload);try{platform.submitDraftDisposition?.(payload,draft);}catch{}refreshRows();},{class:'quiet',disabled:needsReReview,'data-draft-action':'save'}),
-              copyButton('学習に追加','Add to study',()=>{const payload={draftId:draft.draftId,disposition:'add-to-study',taskKey:draft.taskKey??null,contentHash:draft.contentHash??draftContentHash(draft)};appendIntent('draft-confirm',payload);try{platform.submitDraftDisposition?.(payload,draft);}catch{}refreshRows();},{class:'quiet',disabled:needsReReview,'data-draft-action':'add-to-study'}),
-              copyButton('保存して次に学ぶ','Save & study next',()=>{const payload={draftId:draft.draftId,disposition:'save-and-study-next',taskKey:draft.taskKey??null,contentHash:draft.contentHash??draftContentHash(draft)};appendIntent('draft-confirm',payload);try{platform.submitDraftDisposition?.(payload,draft);}catch{}refreshRows();},{class:'quiet',disabled:needsReReview,'data-draft-action':'save-and-study-next'}),
-              copyButton('破棄','Discard',()=>{if(editingDraftId===draft.draftId)editingDraftId=null;const payload={draftId:draft.draftId,disposition:'discard',taskKey:draft.taskKey??null,contentHash:draft.contentHash??draftContentHash(draft)};appendIntent('draft-confirm',payload);try{platform.submitDraftDisposition?.(payload,draft);}catch{}refreshRows();},{class:'quiet','data-draft-action':'discard'})));
+              copyButton('保存のみ','Save',()=>{const payload={draftId:draft.draftId,disposition:'save',taskKey:draft.taskKey??null,contentHash:draft.contentHash??draftContentHash(draft)};appendIntent('draft-confirm',payload);try{Promise.resolve(platform.submitDraftDisposition?.(payload,draft)).catch(()=>message('下書きの状態を更新できませんでした。'));}catch{message('下書きの状態を更新できませんでした。');}refreshRows();},{class:'quiet',disabled:needsReReview,'data-draft-action':'save'}),
+              copyButton('学習に追加','Add to study',()=>{const payload={draftId:draft.draftId,disposition:'add-to-study',taskKey:draft.taskKey??null,contentHash:draft.contentHash??draftContentHash(draft)};appendIntent('draft-confirm',payload);try{Promise.resolve(platform.submitDraftDisposition?.(payload,draft)).catch(()=>message('下書きの状態を更新できませんでした。'));}catch{message('下書きの状態を更新できませんでした。');}refreshRows();},{class:'quiet',disabled:needsReReview,'data-draft-action':'add-to-study'}),
+              copyButton('保存して次に学ぶ','Save & study next',()=>{const payload={draftId:draft.draftId,disposition:'save-and-study-next',taskKey:draft.taskKey??null,contentHash:draft.contentHash??draftContentHash(draft)};appendIntent('draft-confirm',payload);try{Promise.resolve(platform.submitDraftDisposition?.(payload,draft)).catch(()=>message('下書きの状態を更新できませんでした。'));}catch{message('下書きの状態を更新できませんでした。');}refreshRows();},{class:'quiet',disabled:needsReReview,'data-draft-action':'save-and-study-next'}),
+              copyButton('破棄','Discard',()=>{if(editingDraftId===draft.draftId)editingDraftId=null;const payload={draftId:draft.draftId,disposition:'discard',taskKey:draft.taskKey??null,contentHash:draft.contentHash??draftContentHash(draft)};appendIntent('draft-confirm',payload);try{Promise.resolve(platform.submitDraftDisposition?.(payload,draft)).catch(()=>message('下書きを破棄できませんでした。'));}catch{message('下書きを破棄できませんでした。');}refreshRows();},{class:'quiet','data-draft-action':'discard'})));
           if(isEditing){
             const wordInput=h('input',{type:'text',value:draft.word||draft.term||'','data-draft-field':'word','aria-label':'言葉'});
             const readingInput=h('input',{type:'text',value:draft.reading||'','data-draft-field':'reading','aria-label':'読み'});
@@ -3217,7 +3263,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
                 contentHash:nextHash,
                 ...(changed&&draft.reviewed?{reviewInvalidated:true}:{}),
               });
-              try{platform.onDraftEdit?.(savedDraft,{changed,previousHash:prevHash,nextHash});}catch{/* optional host bridge */}
+              try{Promise.resolve(platform.onDraftEdit?.(savedDraft,{changed,previousHash:prevHash,nextHash})).catch(()=>message('下書きの編集を反映できませんでした。'));}catch{message('下書きの編集を反映できませんでした。');}
               editingDraftId=null;
               refreshRows();
             };
@@ -3244,7 +3290,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
         ];
         const previewInstallFilter=platform.historicalInstallFilter!==undefined
           ?platform.historicalInstallFilter
-          :(typeof backend.installation==='string'&&backend.installation.startsWith('mac-')?'iphone':null);
+          :'iphone';
         const preview=projectHistoricalCapturePreview({
           captures:p.captures,
           existingRequests:existingFactoryRequests,
@@ -3264,13 +3310,18 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
             }),
             h('div',{class:'row-actions'},
               copyButton('選択した語のカードを依頼','Request selected cards',()=>{
-                const unselected=[];
+                const selectedItems=[],unselected=[];
                 for(const item of preview.items){
                   if(!historicalSelected.has(item.surface)){unselected.push(item.surface);continue;}
-                  appendIntent('card-request',{surface:item.surface,reading:item.reading,contextTaskKey:item.contextTaskKey,contextSentence:item.contextSentence});
+                  selectedItems.push({type:'card-request',data:{surface:item.surface,reading:item.reading,contextTaskKey:item.contextTaskKey,contextSentence:item.contextSentence}});
                   historicalSelected.delete(item.surface);
                 }
-                intentJournal.dismissHistoricalPreview(unselected);
+                if(typeof intentJournal.appendBatch==='function'){
+                  intentJournal.appendBatch(selectedItems,{dismissHistoricalKeys:unselected});
+                }else{
+                  for(const req of selectedItems)appendIntent(req.type,req.data);
+                  intentJournal.dismissHistoricalPreview(unselected);
+                }
                 refreshRows();
               },{class:'quiet','data-historical-submit':''}),
               copyButton('今は閉じる','Dismiss',()=>{

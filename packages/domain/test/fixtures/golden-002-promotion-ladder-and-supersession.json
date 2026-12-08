@@ -319,7 +319,11 @@
         "at": "2026-07-27T08:10:00.000Z",
         "contractId": null,
         "superseded": false,
-        "supersededByEventId": null
+        "supersededByEventId": null,
+        "targetRef": {
+          "targetType": "lexeme",
+          "targetId": "lexeme-buzen"
+        }
       },
       {
         "eventId": "evt-0107",
@@ -346,7 +350,8 @@
         "at": "2026-07-28T07:34:00.000Z",
         "contractId": null,
         "superseded": false,
-        "supersededByEventId": null
+        "supersededByEventId": null,
+        "componentIds": ["kc:憮然", "kc:案の定"]
       },
       {
         "eventId": "evt-0110",

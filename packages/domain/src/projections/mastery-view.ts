@@ -129,17 +129,30 @@ export interface MasteryDomainObservationLike {
 export interface MasteryDomainContractLike {
   readonly contractId?: string;
   readonly targetComponentId?: string;
+  readonly skill?: string;
 }
 
 export interface MasteryDomainEventLike {
   readonly eventId?: string;
   readonly type?: string;
   readonly contractId?: string | null;
+  readonly targetComponentId?: string | null;
+  readonly skill?: string | null;
+  readonly responseModality?: string | null;
+  readonly acceptedAnswers?: readonly string[] | null;
+  readonly rubricId?: string | null;
+  readonly rubricVersion?: string | null;
+  readonly hintPolicy?: { readonly hintsAllowed?: boolean; readonly maxHints?: number } | null;
+  readonly tier?: string | null;
   readonly grade?: string | null;
   readonly effectiveGrade?: string | null;
   readonly userConfirmedEasy?: boolean;
   readonly revealedBeforeRecall?: boolean;
   readonly supersededEventId?: string;
+  readonly threadId?: string | null;
+  readonly text?: string | null;
+  readonly span?: { readonly start?: number; readonly end?: number } | null;
+  readonly to?: string | null;
   readonly occurredAt?: string | number | null;
   readonly ts?: string | number | null;
   readonly targetRef?: { readonly targetType?: string; readonly targetId?: string } | null;
@@ -479,7 +492,9 @@ export function notYetReleased(
         if (saidAtMs === null) {
           return true;
         }
-        if (rowTs !== null ? rowTs > saidAtMs : at >= start) {
+        // Item 7: Never use array position (`at >= start`) to guess temporal order for undated
+        // shared-study rows against a timestamped "Not yet"; require a valid timestamp strictly after `saidAt`.
+        if (rowTs !== null && rowTs > saidAtMs) {
           return true;
         }
       }
@@ -538,17 +553,139 @@ export function notYetReleased(
     }
 
     // Events-only fallback when gateDecisions were not supplied: enforce the same gate rules
-    // (reject revealedBeforeRecall and reject unconfirmed Easy per gate.ts:323).
+    // (require a known, valid scorable contract — rejecting contract_unknown/contract_invalid —
+    // plus thread promotion/tombstone checks when thread events are present, reject tier !== 'A',
+    // reject revealedBeforeRecall, and reject unconfirmed Easy per gate.ts:258-329).
     if (Array.isArray(record.events)) {
+      const validContracts = new Map<string, { targetComponentId: string; skill: string }>();
+      const invalidContractIds = new Set<string>();
+      const componentThreads = new Map<string, Set<string>>();
+      const promotionByThread = new Map<string, string>();
+      const tombstonedThreads = new Set<string>();
+      let sawThreadLifecycleEvents = false;
+
+      const isValidContractEvent = (ev: MasteryDomainEventLike): boolean => {
+        if (!isNonEmptyString(ev.contractId) || !isNonEmptyString(ev.targetComponentId)) {
+          return false;
+        }
+        const compId = ev.targetComponentId.trim();
+        if (!compId.startsWith('kc:') || compId.length <= 3) return false;
+        if (ev.hintPolicy) {
+          const allowed = ev.hintPolicy.hintsAllowed === true;
+          const maxHints = typeof ev.hintPolicy.maxHints === 'number' ? ev.hintPolicy.maxHints : 0;
+          if (allowed && maxHints < 1) return false;
+          if (!allowed && maxHints > 0) return false;
+        }
+        const hasAnswers =
+          Array.isArray(ev.acceptedAnswers) &&
+          ev.acceptedAnswers.length > 0 &&
+          ev.acceptedAnswers.every((a) => isNonEmptyString(a));
+        const hasRubric = isNonEmptyString(ev.rubricId) && isNonEmptyString(ev.rubricVersion);
+        if (hasAnswers === hasRubric) return false;
+        if (ev.responseModality === 'free' && hasAnswers) return false;
+        return true;
+      };
+
+      const seedContracts = new Map<string, { targetComponentId: string; skill: string }>();
+      if (Array.isArray(record.contracts)) {
+        for (const c of record.contracts) {
+          if (!c || !isNonEmptyString(c.contractId) || !isNonEmptyString(c.targetComponentId)) {
+            continue;
+          }
+          const compId = c.targetComponentId.trim();
+          if (compId.startsWith('kc:') && compId.length > 3) {
+            seedContracts.set(c.contractId, {
+              targetComponentId: compId,
+              skill: isNonEmptyString(c.skill) ? c.skill : 'form_to_meaning',
+            });
+          }
+        }
+      }
+
+      const hasEventContracts = record.events.some((ev) => ev?.type === 'ContractCreated');
+      const hasThreadLifecycle = record.events.some(
+        (ev) =>
+          ev?.type === 'EncounterCaptured' ||
+          ev?.type === 'ThreadPromotionChanged' ||
+          ev?.type === 'ThreadTombstoned',
+      );
+
       for (const ev of record.events) {
+        if (!ev) continue;
+        if (ev.type === 'ContractCreated' && isNonEmptyString(ev.contractId)) {
+          if (isValidContractEvent(ev)) {
+            validContracts.set(ev.contractId, {
+              targetComponentId: ev.targetComponentId!.trim(),
+              skill: isNonEmptyString(ev.skill) ? ev.skill : 'form_to_meaning',
+            });
+          } else {
+            invalidContractIds.add(ev.contractId);
+          }
+          continue;
+        }
+        if (ev.type === 'EncounterCaptured' && isNonEmptyString(ev.threadId)) {
+          sawThreadLifecycleEvents = true;
+          if (!promotionByThread.has(ev.threadId)) {
+            promotionByThread.set(ev.threadId, 'captured');
+          }
+          if (
+            isNonEmptyString(ev.text) &&
+            ev.span &&
+            typeof ev.span.start === 'number' &&
+            typeof ev.span.end === 'number' &&
+            ev.span.end > ev.span.start
+          ) {
+            const targetText = ev.text.slice(ev.span.start, ev.span.end).trim();
+            if (targetText.length > 0) {
+              const compId = `kc:${targetText}`;
+              let set = componentThreads.get(compId);
+              if (!set) {
+                set = new Set<string>();
+                componentThreads.set(compId, set);
+              }
+              set.add(ev.threadId);
+            }
+          }
+          continue;
+        }
         if (
-          !ev ||
+          ev.type === 'ThreadPromotionChanged' &&
+          isNonEmptyString(ev.threadId) &&
+          isNonEmptyString(ev.to)
+        ) {
+          sawThreadLifecycleEvents = true;
+          promotionByThread.set(ev.threadId, ev.to);
+          continue;
+        }
+        if (ev.type === 'ThreadTombstoned' && isNonEmptyString(ev.threadId)) {
+          sawThreadLifecycleEvents = true;
+          tombstonedThreads.add(ev.threadId);
+          continue;
+        }
+        if (
           ev.type !== 'ReviewGraded' ||
           ev.contractId !== domainContractId ||
           ev.revealedBeforeRecall === true
         ) {
           continue;
         }
+        if (invalidContractIds.has(domainContractId)) continue;
+        const knownContract =
+          validContracts.get(domainContractId) ??
+          (!hasEventContracts ? (seedContracts.get(domainContractId) ?? null) : null);
+        if (!knownContract) continue;
+        if (hasThreadLifecycle || sawThreadLifecycleEvents) {
+          const linkedThreads = componentThreads.get(knownContract.targetComponentId);
+          if (!linkedThreads || linkedThreads.size !== 1) continue;
+          const threadId = [...linkedThreads][0]!;
+          if (tombstonedThreads.has(threadId)) continue;
+          const promotion = promotionByThread.get(threadId);
+          const skillActive =
+            promotion === 'master' ||
+            (promotion === 'learn' && knownContract.skill !== 'meaning_to_production');
+          if (!skillActive) continue;
+        }
+        if (ev.tier !== undefined && ev.tier !== null && ev.tier !== 'A') continue;
         const effGrade = ev.effectiveGrade ?? ev.grade;
         if (effGrade !== 'good' && effGrade !== 'easy') continue;
         if (effGrade === 'easy' && ev.userConfirmedEasy !== true) continue;

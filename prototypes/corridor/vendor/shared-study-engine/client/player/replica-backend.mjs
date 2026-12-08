@@ -58,6 +58,9 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
       visibilityHidden: recorded?.visibilityHidden === true || event.data.attempt?.foregroundValid === false,
       backgroundSuspended: recorded?.backgroundSuspended === true,
       heartbeats: Array.isArray(recorded?.heartbeats) ? recorded.heartbeats : null,
+      heartbeatSummary: recorded?.heartbeatSummary && typeof recorded.heartbeatSummary === 'object' ? recorded.heartbeatSummary : null,
+      invalidReasonOverride: typeof recorded?.invalidReasonOverride === 'string' ? recorded.invalidReasonOverride : null,
+      ...(Number.isFinite(recorded?.maxHeartbeatGapMs) && recorded.maxHeartbeatGapMs > 0 ? { maxHeartbeatGapMs: recorded.maxHeartbeatGapMs } : {}),
       extra: attemptId ? { attemptId } : null,
     });
     const evaluation = evaluateHesitationV2(sample, hesitationSamples);

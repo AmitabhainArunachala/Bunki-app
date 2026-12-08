@@ -18,7 +18,7 @@
   },
   "source": {
     "repository": "nihongo-srs",
-    "commit": "50f600c8881884169c4f8633d82b9b0114b649ba",
+    "commit": "276aff0c10161894f2ce48f73a20879113dc2b89",
     "mode": "committed",
     "changedFiles": []
   },
@@ -29,7 +29,7 @@
   "behavior": {
     "client/engine.mjs": "418fa127d1d93392f7d712bd0f31ed8764b9a0c2c240f954773eb51b0519df7d",
     "client/replay.mjs": "642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686",
-    "client/player/replica-backend.mjs": "719968e12c263a839fb7a571369dc536c24bc133c40677a318705487b229cbff",
+    "client/player/replica-backend.mjs": "8d4a7dc9a34427b7fbf695141451f1ac8509bba0fbb30bc367d82a41ae9a8329",
     "client/store.mjs": "e7c001db90f4d9bbea75ad898a66675b11463ac5dcee4ba73bd528857e00cffa",
     "client/player/study-sessions.mjs": "e6067b6172fcad7c0d4ec789c9d1284f01be633cdb2f4737a280bd03aadaf91c",
     "client/app/local-budget.mjs": "f561b0f793d160cd5de57f52fca5a52025ae2973de7e8b7333af77c1012d6fbd",
@@ -68,8 +68,8 @@
     },
     {
       "path": "client/app/app.mjs",
-      "bytes": 323618,
-      "sha256": "fe4411c2c00dc0705b77ead95252fbfa7e694b2c9440f4460f77dfa615b8cfb3"
+      "bytes": 326553,
+      "sha256": "e15bdbb7ccb402b5cdec75fcffe605ba443a06efb0fc5c6178ca5756af9d5791"
     },
     {
       "path": "client/app/audio-pack-admission.d.mts",
@@ -1663,13 +1663,13 @@
     },
     {
       "path": "client/player/hesitation-v2.mjs",
-      "bytes": 14175,
-      "sha256": "ec3c3c7eb2687a228777b2787d0564fa981b934dfeb75af87a3e92a2a5a29fea"
+      "bytes": 16139,
+      "sha256": "7dae313ea58bdac4699cb9f6ae8c83196079991f2a1b917334d6a8b92fefc479"
     },
     {
       "path": "client/player/intent-journal.mjs",
-      "bytes": 43114,
-      "sha256": "0229ca559a69fc5e24590ee3b6d693789cd676097938eab28b201f46e639c3b0"
+      "bytes": 55321,
+      "sha256": "92f554a26f6587e1ccd6bb356044c39f1d6233d6c0cc83413ddc58bd75d5b0ec"
     },
     {
       "path": "client/player/kinsoku.mjs",
@@ -1713,8 +1713,8 @@
     },
     {
       "path": "client/player/replica-backend.mjs",
-      "bytes": 45304,
-      "sha256": "719968e12c263a839fb7a571369dc536c24bc133c40677a318705487b229cbff"
+      "bytes": 45710,
+      "sha256": "8d4a7dc9a34427b7fbf695141451f1ac8509bba0fbb30bc367d82a41ae9a8329"
     },
     {
       "path": "client/player/rest-day-evidence.mjs",
@@ -1832,5 +1832,5 @@
       "sha256": "adab18734248871867be9cf62fa25b58cce3f3f37a34a81e714b0b1b26e10dba"
     }
   ],
-  "closureSha256": "f87034c8621a29d6c824810795629ed125cc3fd529a86e39e11a996f9fa4a03e"
+  "closureSha256": "0e90935b2ee09f11a1e84787f8a788170dd2590fe51861d80caa76d2d329c485"
 }

@@ -421,7 +421,11 @@
         "at": "2026-07-27T09:10:00.000Z",
         "contractId": null,
         "superseded": false,
-        "supersededByEventId": null
+        "supersededByEventId": null,
+        "targetRef": {
+          "targetType": "lexeme",
+          "targetId": "lexeme-bunki"
+        }
       },
       {
         "eventId": "evt-0412",
@@ -430,7 +434,8 @@
         "at": "2026-07-27T09:12:00.000Z",
         "contractId": null,
         "superseded": false,
-        "supersededByEventId": null
+        "supersededByEventId": null,
+        "componentIds": ["kc:分岐"]
       },
       {
         "eventId": "evt-0413",

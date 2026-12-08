@@ -23,6 +23,7 @@ import {
   DEPTH_RECALL_R,
   computeFsrsRetrievability,
   masteryView,
+  replay,
 } from '../packages/domain/src/index.ts';
 import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
 import { readAuthoredCorridor } from '../prototypes/corridor/tools/authored-corridor-source.mjs';
@@ -665,7 +666,7 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
           },
         },
         reviews: [
-          { taskKey: 'vocab:shared-release', rawRating: 3, effectiveRating: 3, undoneAt: null },
+          { taskKey: 'vocab:shared-release', rawRating: 3, effectiveRating: 3, undoneAt: null, ts: asOfMs - dayMs },
         ],
       },
       undefined,
@@ -771,6 +772,162 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
     );
     expect(eventsOnlyUnconfirmedEasy?.depth).toBe('again');
     expect(eventsOnlyUnconfirmedEasy?.cap).toBe('not-yet');
+
+    // Round 4 Item 7a: Events-only path MUST reject contract_unknown and contract_invalid even with confirmed Easy!
+    const unknownContractConfirmedEasy = masteryView(
+      { t: 'task', id: '未知契約', contractId: 'contract:never-created' },
+      {
+        met: {
+          v: 1,
+          entries: {
+            'contract:never-created': { days: 2, first: 20790, last: 20795, said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 0 } },
+          },
+        },
+        memoryStates: [
+          {
+            contractId: 'contract:never-created',
+            phase: 'review',
+            stability: 40,
+            dueAt: isoOffset(35),
+            lastReviewedAt: isoOffset(-1),
+            schedulerAnchorAt: isoOffset(-1),
+          },
+        ],
+        events: [
+          { eventId: 'ev-unknown-easy', type: 'ReviewGraded', contractId: 'contract:never-created', grade: 'easy', userConfirmedEasy: true, tier: 'A', occurredAt: isoOffset(-1) },
+        ],
+      },
+      undefined,
+      asOfIso,
+    );
+    expect(unknownContractConfirmedEasy?.depth).toBe('again');
+    expect(unknownContractConfirmedEasy?.cap).toBe('not-yet');
+
+    const invalidContractConfirmedEasy = masteryView(
+      { t: 'task', id: '無効契約', contractId: 'contract:invalid-free' },
+      {
+        met: {
+          v: 1,
+          entries: {
+            'contract:invalid-free': { days: 2, first: 20790, last: 20795, said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 0 } },
+          },
+        },
+        memoryStates: [
+          {
+            contractId: 'contract:invalid-free',
+            phase: 'review',
+            stability: 40,
+            dueAt: isoOffset(35),
+            lastReviewedAt: isoOffset(-1),
+            schedulerAnchorAt: isoOffset(-1),
+          },
+        ],
+        events: [
+          {
+            eventId: 'ev-invalid-contract',
+            type: 'ContractCreated',
+            contractId: 'contract:invalid-free',
+            targetComponentId: 'kc:無効契約',
+            skill: 'meaning_to_production',
+            responseModality: 'free',
+            acceptedAnswers: ['invalid-closed-list-on-free'],
+            occurredAt: isoOffset(-5),
+          },
+          { eventId: 'ev-invalid-easy', type: 'ReviewGraded', contractId: 'contract:invalid-free', grade: 'easy', userConfirmedEasy: true, tier: 'A', occurredAt: isoOffset(-1) },
+        ],
+      },
+      undefined,
+      asOfIso,
+    );
+    expect(invalidContractConfirmedEasy?.depth).toBe('again');
+    expect(invalidContractConfirmedEasy?.cap).toBe('not-yet');
+
+    // Round 4 Item 7b: Shared-study path MUST NEVER use array index to release a timestamped "Not yet" for undated review rows!
+    const undatedSharedReviewStillCapped = masteryView(
+      { t: 'word', taskKey: 'vocab:undated-not-yet', id: '日付無' },
+      {
+        met: {
+          v: 1,
+          entries: {
+            'vocab:undated-not-yet': { days: 2, first: 20790, last: 20795, said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 0 } },
+          },
+        },
+        tasks: {
+          'vocab:undated-not-yet': {
+            card: { state: 2, stability: 40, due: isoOffset(35), last_review: isoOffset(-1) },
+          },
+        },
+        reviews: [{ taskKey: 'vocab:undated-not-yet', rating: 4 }],
+        captures: [],
+      },
+      undefined,
+      asOfIso,
+    );
+    expect(undatedSharedReviewStillCapped?.depth).toBe('again');
+    expect(undatedSharedReviewStillCapped?.cap).toBe('not-yet');
+
+    // Round 4 Item 8: Passing ONLY real `replay(events)` output (NO separate `events` arg!) yields encounterDays === 2!
+    const replayedDerived = replay([
+      {
+        eventId: 'ev-r4-cap-1',
+        v: 1,
+        occurredAt: isoOffset(-6),
+        idempotencyKey: 'cap:r4:1',
+        type: 'EncounterCaptured',
+        encounterId: 'enc-r4-1',
+        threadId: 'thread-r4-1',
+        text: '周囲の状況を静かに観察した。',
+        span: { start: 0, end: 2 },
+        sourceRef: { sourceId: 'src-r4-1', kind: 'text' },
+        provenance: { source: 'user_encounter', license: 'user_owned', modificationStatus: 'unmodified', reviewStatus: 'user_reviewed' },
+      },
+      {
+        eventId: 'ev-r4-contract-1',
+        v: 1,
+        occurredAt: isoOffset(-5),
+        idempotencyKey: 'contract:r4:1',
+        type: 'ContractCreated',
+        contractId: 'contract:r4-obs',
+        contractVersion: 1,
+        targetComponentId: 'kc:周囲',
+        skill: 'form_to_meaning',
+        cueModality: 'text',
+        responseModality: 'choice',
+        acceptedAnswers: ['surroundings'],
+        hintPolicy: { hintsAllowed: false, maxHints: 0 },
+        revealPolicy: { revealAllowed: true, revealIsRecorded: true },
+        promptFamilyVersion: 'pf-meaning-v1',
+      },
+      {
+        eventId: 'ev-r4-lookup-1',
+        v: 1,
+        occurredAt: isoOffset(-4),
+        idempotencyKey: 'lookup:r4:1',
+        type: 'LookupFrictionLogged',
+        targetRef: { targetType: 'component', targetId: 'kc:周囲' },
+        context: 'reading',
+      },
+      {
+        eventId: 'ev-r4-expose-2',
+        v: 1,
+        occurredAt: isoOffset(-1),
+        idempotencyKey: 'expose:r4:2',
+        type: 'ExposureLogged',
+        componentIds: ['kc:周囲', 'kc:状況'],
+        experienceId: 'exp-r4-1',
+        tier: 'D',
+      },
+    ]);
+    // Verify ONLY replay(events) output is passed (zero `events` property!)
+    expect('events' in replayedDerived).toBe(false);
+    const replayOnlyEncounter = masteryView(
+      { t: 'task', id: 'kc:周囲', contractId: 'contract:r4-obs', componentId: 'kc:周囲' },
+      replayedDerived,
+      undefined,
+      asOfIso,
+    );
+    expect(replayOnlyEncounter?.days).toBe(2);
+    expect(replayOnlyEncounter?.depth).toBe('again');
 
     // Round 3 parity bug #5c: Real `@bunki/domain` LookupFrictionLogged & ExposureLogged
     // observations carry `contractId: null` (replay.ts:381,399) and resolve via contracts + events!
@@ -1212,9 +1369,9 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
       const base = seq;
       const event = {
         v: 4,
-        id: 'mac-seed:' + dseq,
+        id: 'iphone-seed:' + dseq,
         learner,
-        install: 'mac-seed',
+        install: 'iphone-seed',
         dseq,
         base,
         ts,
@@ -1780,6 +1937,121 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         sync.dispose();
       }
     } finally {
+      adapter.backend.dispose();
+    }
+  });
+
+  it('Round 4 Item 3: v4-only Worker CORS preflight TypeError never fails first open/v4 sync, and Worker upgrade drains pending intents on reconnect', async () => {
+    const fsrsPin = JSON.parse(readFileSync(join(ENGINE_DIR, 'client/vendor/fsrs-pin.json'), 'utf8'));
+    const t0 = Date.UTC(2026, 11, 9, 4, 0, 0);
+    const k1 = '["nsrs-v-r4-1","vocabulary.read.v1","p1"]';
+    const k2 = '["nsrs-v-r4-2","vocabulary.read.v1","p2"]';
+    const registry = {
+      tasks: [
+        { taskKey: k1, noteGuid: 'nsrs-v-r4-1', contractId: 'vocabulary.read.v1', passageId: 'p1', lexemeId: 'lex-r4-1' },
+        { taskKey: k2, noteGuid: 'nsrs-v-r4-2', contractId: 'vocabulary.read.v1', passageId: 'p2', lexemeId: 'lex-r4-2' },
+      ],
+      notes: ['nsrs-v-r4-1', 'nsrs-v-r4-2'].map((noteGuid) => ({ noteGuid, module: 'n2' })),
+      passages: ['p1', 'p2'].map((passageId) => ({ passageId, sourceJaSha256: `rev-${passageId}` })),
+    };
+    const catalog = [
+      { taskKey: k1, noteGuid: 'nsrs-v-r4-1', contractId: 'vocabulary.read.v1', passageId: 'p1', module: 'n2', term: '一語', reading: 'いちご', meaning: 'word one', ja: '一語を読む。', en: 'Read one.', contentReady: true },
+      { taskKey: k2, noteGuid: 'nsrs-v-r4-2', contractId: 'vocabulary.read.v1', passageId: 'p2', module: 'n2', term: '二語', reading: 'にご', meaning: 'word two', ja: '二語を読む。', en: 'Read two.', contentReady: true },
+    ];
+    const mem = new Map();
+    const intentStorage = {
+      getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+      setItem: (k, v) => { mem.set(k, String(v)); },
+      removeItem: (k) => { mem.delete(k); },
+    };
+    const scope = { environment: 'test-bunki', learner: 'test-bunki-v4-upgrade', installation: 'bunkiweb-upgrade-1' };
+    const adapter = await createBunkiStudyAdapter({
+      content: { registry, pin: fsrsPin, catalog },
+      storage: engine.createMemoryAdapter(),
+      identity: { ...scope, mode: 'fresh' },
+      intentStorage,
+      now: () => t0,
+    });
+    const eventTarget = new globalThis.EventTarget();
+    let workerUpgraded = false;
+    const serverIntents = [];
+    const sync = createSharedStudySync({
+      origin: 'https://sync.example',
+      getCredential: async () => 'tok-bunki',
+      automatic: true,
+      online: () => true,
+      visible: () => true,
+      eventTarget,
+      visibilityTarget: eventTarget,
+      permits: { isPaired: () => true, reserve: async () => ({ granted: 0 }) },
+      fetch: async (url, init = {}) => {
+        const u = new URL(String(url));
+        const jsonRes = (body, status = 200) => {
+          const res = new globalThis.Response(JSON.stringify(body), {
+            status,
+            headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+          });
+          Object.defineProperty(res, 'url', { value: String(url), configurable: true });
+          return res;
+        };
+        if (u.pathname === '/v1/events') {
+          return jsonRes({ scope, events: [], head: 0 });
+        }
+        if (u.pathname === '/v1/intents') {
+          if (!workerUpgraded) {
+            // Simulate browser CORS preflight TypeError on v4-only Worker!
+            throw new TypeError('Failed to fetch');
+          }
+          if (init.method === 'POST') {
+            const body = JSON.parse(String(init.body));
+            const acks = [];
+            for (const entry of body.entries) {
+              const seq = serverIntents.length + 1;
+              serverIntents.push({ ...entry, durability: 'durable', serverSeq: seq });
+              acks.push({ cmdId: entry.cmdId, serverSeq: seq, durability: 'durable' });
+            }
+            return jsonRes({ scope, capability: 'intent-journal-v1', acks, headServerSeq: serverIntents.length });
+          }
+          return jsonRes({
+            scope,
+            capability: 'intent-journal-v1',
+            entries: serverIntents,
+            headServerSeq: serverIntents.length,
+            hasMore: false,
+          });
+        }
+        const nf = new globalThis.Response('not found', { status: 404 });
+        Object.defineProperty(nf, 'url', { value: String(url), configurable: true });
+        return nf;
+      },
+    });
+    try {
+      // 1. First open against v4-only Worker throwing CORS TypeError MUST succeed as up-to-date!
+      const firstOpen = await sync.attach(adapter);
+      expect(firstOpen.state).toBe('up-to-date');
+      expect(firstOpen.error ?? null).toBeNull();
+      expect(sync.getSyncState()).toBe('up-to-date');
+
+      // 2. Pin locally while Worker is still v4-only -> v4 sync STILL stays up-to-date, pin remains pending!
+      adapter.intentJournal.append('queue-pin', { taskKey: k2 });
+      expect(adapter.intentJournal.readProjection().pendingCount).toBe(1);
+      const stillV4 = await sync.synchronize();
+      expect(stillV4.state).toBe('up-to-date');
+      expect(stillV4.error ?? null).toBeNull();
+      expect(adapter.intentJournal.readProjection().pendingCount).toBe(1);
+      expect(serverIntents.length).toBe(0);
+
+      // 3. Upgrade Worker to intent-journal-v1 and trigger normal reconnect (`online`) -> pending pin drains!
+      workerUpgraded = true;
+      eventTarget.dispatchEvent(new globalThis.Event('online'));
+      await new Promise((r) => globalThis.setTimeout(r, 80));
+      await sync.drain();
+      expect(sync.getSyncState()).toBe('up-to-date');
+      expect(adapter.intentJournal.readProjection().pendingCount).toBe(0);
+      expect(serverIntents.length).toBe(1);
+      expect(serverIntents[0].data.taskKey).toBe(k2);
+    } finally {
+      sync.dispose();
       adapter.backend.dispose();
     }
   });

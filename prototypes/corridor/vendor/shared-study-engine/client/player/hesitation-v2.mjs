@@ -48,8 +48,13 @@ function detectTimingInvalidation({
   visibilityHidden = false,
   backgroundSuspended = false,
   heartbeats = null,
+  heartbeatSummary = null,
+  invalidReasonOverride = null,
   maxHeartbeatGapMs = HESITATION_V2_DEFAULT_HEARTBEAT_GAP_MS,
 }) {
+  if (typeof invalidReasonOverride === 'string' && invalidReasonOverride.trim()) {
+    return { valid: false, invalidReason: invalidReasonOverride.trim(), wallDriftMs: null };
+  }
   if (backgroundSuspended === true || visibilityHidden === true) {
     return { valid: false, invalidReason: 'background-suspend', wallDriftMs: null };
   }
@@ -155,6 +160,44 @@ function detectTimingInvalidation({
         wallDriftMs: Math.round(finalWall - finalMono),
       };
     }
+  } else if (heartbeatSummary && typeof heartbeatSummary === 'object') {
+    if (typeof heartbeatSummary.invalidReason === 'string' && heartbeatSummary.invalidReason.trim()) {
+      return {
+        valid: false,
+        invalidReason: heartbeatSummary.invalidReason.trim(),
+        wallDriftMs: finiteNumber(heartbeatSummary.wallDriftMs)
+          ? Math.round(heartbeatSummary.wallDriftMs)
+          : Math.round(totalDrift),
+      };
+    }
+    const prevMono = finiteNumber(heartbeatSummary.lastBeatMono) ? heartbeatSummary.lastBeatMono : monotonicStartMs;
+    const prevWall = finiteNumber(heartbeatSummary.lastBeatWall) ? heartbeatSummary.lastBeatWall : wallStartMs;
+    const finalMono = monotonicBoundMs - prevMono;
+    const finalWall = wallBoundMs - prevWall;
+    if (finalMono < 0 || finalWall < 0) {
+      return {
+        valid: false,
+        invalidReason: 'clock-jump',
+        wallDriftMs: Math.round(finalWall - finalMono),
+      };
+    }
+    if (Math.abs(finalWall - finalMono) > HESITATION_V2_CLOCK_JUMP_MS) {
+      return {
+        valid: false,
+        invalidReason:
+          finalWall > HESITATION_V2_CLOCK_JUMP_MS && finalMono < finalWall - HESITATION_V2_CLOCK_JUMP_MS
+            ? 'background-suspend'
+            : 'clock-jump',
+        wallDriftMs: Math.round(finalWall - finalMono),
+      };
+    }
+    if (finiteNumber(maxHeartbeatGapMs) && maxHeartbeatGapMs > 0 && (finalWall > maxHeartbeatGapMs || finalMono > maxHeartbeatGapMs)) {
+      return {
+        valid: false,
+        invalidReason: 'background-suspend',
+        wallDriftMs: Math.round(finalWall - finalMono),
+      };
+    }
   }
   return { valid: true, invalidReason: null, wallDriftMs: Math.round(totalDrift) };
 }
@@ -178,6 +221,8 @@ export function captureHesitationSample({
   visibilityHidden = false,
   backgroundSuspended = false,
   heartbeats = null,
+  heartbeatSummary = null,
+  invalidReasonOverride = null,
   maxHeartbeatGapMs = HESITATION_V2_DEFAULT_HEARTBEAT_GAP_MS,
   extra = null,
 } = {}) {
@@ -222,6 +267,8 @@ export function captureHesitationSample({
     visibilityHidden,
     backgroundSuspended,
     heartbeats,
+    heartbeatSummary,
+    invalidReasonOverride,
     maxHeartbeatGapMs,
   });
 
