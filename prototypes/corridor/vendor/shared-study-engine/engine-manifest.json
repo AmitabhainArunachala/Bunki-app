@@ -18,7 +18,7 @@
   },
   "source": {
     "repository": "nihongo-srs",
-    "commit": "6155f66096e8646b5409568040efabe5638a6b08",
+    "commit": "7ea23d3f4a1f5215df4b17dc8a226999d149e2ff",
     "mode": "committed",
     "changedFiles": []
   },
@@ -1543,8 +1543,8 @@
     },
     {
       "path": "client/audio/session-preloader.mjs",
-      "bytes": 17005,
-      "sha256": "2798d641c08c27f0e5b525a36d9c8b8de8cb20fe987a251e8a8361869e89ed70"
+      "bytes": 17484,
+      "sha256": "37887d028fc29ec00a929c27a05f33aa6a2d25165c44fc232ac20c909606bd8e"
     },
     {
       "path": "client/audio/speak-join.mjs",
@@ -1817,5 +1817,5 @@
       "sha256": "adab18734248871867be9cf62fa25b58cce3f3f37a34a81e714b0b1b26e10dba"
     }
   ],
-  "closureSha256": "3bb547dd4b7cd25f76d0f5199b6785a45c6e779e2a86b5346ae6e66a94a98ed2"
+  "closureSha256": "87625b24a5ac1b71969b3bc8b850aeac4a6fbcb91c4a73bccce9c3fa4bf02103"
 }

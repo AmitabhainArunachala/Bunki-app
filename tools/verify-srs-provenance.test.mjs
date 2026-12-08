@@ -73,6 +73,151 @@ function walkFiles(dir, { skipDirs = new Set(['node_modules', '.git']) } = {}) {
   return out;
 }
 
+const DELETED_TARGETS = new Set([
+  resolve(CORRIDOR, 'srs-core.mjs'),
+  resolve(CORRIDOR, 'vendor/ts-fsrs.mjs'),
+]);
+
+function isCalleeNamed(expr, names) {
+  if (ts.isIdentifier(expr)) return names.includes(expr.text);
+  if (ts.isPropertyAccessExpression(expr)) return names.includes(expr.name.text);
+  return false;
+}
+
+function isInsideAbsenceCheck(node) {
+  let cur = node.parent;
+  while (cur) {
+    if (ts.isCallExpression(cur) && isCalleeNamed(cur.expression, ['existsSync'])) return true;
+    if (ts.isBlock(cur) || ts.isSourceFile(cur)) break;
+    cur = cur.parent;
+  }
+  return false;
+}
+
+function isDeletedSrsPathCandidate(raw, filePath) {
+  if (typeof raw !== 'string' || !raw || /\s/u.test(raw)) return false;
+  const candidate = raw.replace(/^file:\/\//u, '').replace(/\\/gu, '/');
+  if (/shared-study-engine\/client\/vendor\/(?:srs-core|ts-fsrs)\.mjs$/u.test(candidate)) {
+    return false;
+  }
+  if (candidate.startsWith('.')) {
+    if (DELETED_TARGETS.has(resolve(filePath, '..', candidate))) return true;
+  }
+  if (/(?:^|\/)prototypes\/corridor\/(?:srs-core\.mjs|vendor\/ts-fsrs\.mjs)$/u.test(candidate)) {
+    return true;
+  }
+  if (/^(?:\/)?(?:srs-core\.mjs|vendor\/ts-fsrs\.mjs)$/u.test(candidate)) {
+    return true;
+  }
+  return false;
+}
+
+function collectExprPathCandidates(node, out) {
+  if (ts.isStringLiteralLike(node)) {
+    out.push(node.text);
+    return;
+  }
+  if (ts.isTemplateExpression(node)) {
+    const parts = [node.head.text];
+    if (node.head.text) out.push(node.head.text);
+    for (const span of node.templateSpans) {
+      parts.push('/');
+      parts.push(span.literal.text);
+      if (span.literal.text) out.push(span.literal.text);
+    }
+    out.push(parts.join(''));
+    return;
+  }
+  if (ts.isCallExpression(node) && isCalleeNamed(node.expression, ['resolve', 'join'])) {
+    const literalSegs = [];
+    for (const arg of node.arguments) {
+      if (ts.isStringLiteralLike(arg)) {
+        literalSegs.push(arg.text);
+      } else {
+        if (literalSegs.length > 0) {
+          out.push(literalSegs.join('/'));
+          literalSegs.length = 0;
+        }
+        collectExprPathCandidates(arg, out);
+      }
+    }
+    if (literalSegs.length > 0) out.push(literalSegs.join('/'));
+    return;
+  }
+  ts.forEachChild(node, (child) => collectExprPathCandidates(child, out));
+}
+
+function findDeletedSrsReferences(filePath, source) {
+  const ast = ts.createSourceFile(
+    filePath,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    filePath.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS,
+  );
+  const hits = new Set();
+  const checkCandidates = (candidates, kind) => {
+    for (const candidate of candidates) {
+      if (isDeletedSrsPathCandidate(candidate, filePath)) {
+        hits.add(`${relative(REPO, filePath)} -> ${kind}: ${candidate}`);
+      }
+    }
+  };
+  const visit = (node) => {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier &&
+      ts.isStringLiteralLike(node.moduleSpecifier)
+    ) {
+      checkCandidates([node.moduleSpecifier.text], 'static');
+    } else if (
+      ts.isNewExpression(node) &&
+      node.expression.getText(ast) === 'URL' &&
+      node.arguments?.length === 2 &&
+      node.arguments[1].getText(ast) === 'import.meta.url'
+    ) {
+      const cands = [];
+      collectExprPathCandidates(node.arguments[0], cands);
+      checkCandidates(cands, 'url');
+    } else if (
+      ts.isCallExpression(node) &&
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        isCalleeNamed(node.expression, ['require']))
+    ) {
+      const cands = [];
+      for (const arg of node.arguments) collectExprPathCandidates(arg, cands);
+      checkCandidates(cands, 'dynamic-import');
+    } else if (
+      ts.isCallExpression(node) &&
+      isCalleeNamed(node.expression, ['resolve', 'join']) &&
+      !isInsideAbsenceCheck(node)
+    ) {
+      const cands = [];
+      collectExprPathCandidates(node, cands);
+      checkCandidates(cands, 'path-call');
+    } else if (
+      (ts.isStringLiteralLike(node) || ts.isTemplateExpression(node)) &&
+      !isInsideAbsenceCheck(node)
+    ) {
+      const cands = [];
+      collectExprPathCandidates(node, cands);
+      for (const candidate of cands) {
+        if (
+          !/\s/u.test(candidate) &&
+          /(?:^|\/)prototypes\/corridor\/(?:srs-core\.mjs|vendor\/ts-fsrs\.mjs)$/u.test(
+            candidate.replace(/^file:\/\//u, '').replace(/\\/gu, '/'),
+          )
+        ) {
+          hits.add(`${relative(REPO, filePath)} -> path-literal: ${candidate}`);
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  return [...hits];
+}
+
 function collectModuleSpecifiers(filePath) {
   const source = readFileSync(filePath, 'utf8');
   const ast = ts.createSourceFile(
@@ -262,6 +407,8 @@ describe('2. Pin / release / manifest provenance agreement & independent closure
     expect(preloaderSrc).toContain('maxMissesPerMin = 6');
     expect(preloaderSrc).toContain('maxRequestsPerMin = 30');
     expect(preloaderSrc).toContain('abortedLocally');
+    expect(preloaderSrc).toContain('SERVER_REFUSAL_CODES');
+    expect(preloaderSrc).toContain('refusalCodeOf');
     const abortAllBody = preloaderSrc.match(/function abortAll\(\)\s*\{[\s\S]*?\n {2}\}/u)?.[0];
     const abortDayBody = preloaderSrc.match(
       /function abortDayInFlight\(\)\s*\{[\s\S]*?\n {2}\}/u,
@@ -319,16 +466,10 @@ describe('3. Frozen FSRS-6 parameter pin and pure Corridor UI copy helper', () =
 
 describe('4. Static caller audit across prototypes/corridor/, scripts/, decks/, tools/, and docs/', () => {
   test('zero runtime/tool/script/docs imports reference deleted srs-core.mjs or vendor/ts-fsrs.mjs', () => {
-    const deletedTargets = new Set([
-      resolve(CORRIDOR, 'srs-core.mjs'),
-      resolve(CORRIDOR, 'vendor/ts-fsrs.mjs'),
-    ]);
     const staleImports = [];
     const scanRoots = ['prototypes/corridor', 'scripts', 'decks', 'tools', 'docs'].map((dir) =>
       join(REPO, dir),
     );
-    const dynamicDeletedExpr =
-      /(?:import|resolve)\s*\([^)\n]*(?:prototypes\/corridor\/(?:srs-core\.mjs|vendor\/ts-fsrs\.mjs)|['"](?:\/|\.\.?\/)?(?:srs-core\.mjs|vendor\/ts-fsrs\.mjs)['"])/u;
     for (const scanRoot of scanRoots) {
       for (const filePath of walkFiles(scanRoot)) {
         if (filePath.startsWith(VENDOR + sep)) continue;
@@ -336,17 +477,7 @@ describe('4. Static caller audit across prototypes/corridor/, scripts/, decks/, 
         if (/\.(?:mjs|js|cjs|ts)$/u.test(filePath)) {
           const source = readFileSync(filePath, 'utf8');
           if (!source.includes('srs-core') && !source.includes('ts-fsrs')) continue;
-          for (const spec of collectModuleSpecifiers(filePath)) {
-            if (!spec.startsWith('.')) continue;
-            const resolved = resolve(filePath, '..', spec);
-            if (deletedTargets.has(resolved)) {
-              staleImports.push(`${relative(REPO, filePath)} -> ${spec}`);
-            }
-          }
-          // Also check root-relative or dynamic template/resolve references to deleted paths
-          if (dynamicDeletedExpr.test(source)) {
-            staleImports.push(`${relative(REPO, filePath)} -> dynamic/resolve deleted SRS path`);
-          }
+          staleImports.push(...findDeletedSrsReferences(filePath, source));
         } else if (filePath.endsWith('.py') || filePath.endsWith('.sh')) {
           const source = readFileSync(filePath, 'utf8');
           if (
@@ -361,6 +492,55 @@ describe('4. Static caller audit across prototypes/corridor/, scripts/, decks/, 
     }
     expect(staleImports).toEqual([]);
   }, 30_000);
+
+  test('AST scanner catches restored deleted SRS paths in multiline dynamic imports, pathToFileURL(path.resolve(...)), and template literals', () => {
+    const reproPath = join(
+      REPO,
+      'docs/srs/review-2026-10-04/evidence/scripts/scheduler-repros.mjs',
+    );
+    const realReproSource = readFileSync(reproPath, 'utf8');
+    expect(findDeletedSrsReferences(reproPath, realReproSource)).toEqual([]);
+
+    // 1. Mutate real scheduler-repros.mjs multiline template import back to deleted vendor/ts-fsrs.mjs
+    const revertedFsrs = realReproSource.replace(
+      'prototypes/corridor/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
+      'prototypes/corridor/vendor/ts-fsrs.mjs',
+    );
+    expect(revertedFsrs).not.toBe(realReproSource);
+    expect(findDeletedSrsReferences(reproPath, revertedFsrs).length).toBeGreaterThan(0);
+
+    // 2. Mutate real scheduler-repros.mjs to deleted prototypes/corridor/srs-core.mjs
+    const revertedSrs = realReproSource.replace(
+      'prototypes/corridor/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
+      'prototypes/corridor/srs-core.mjs',
+    );
+    expect(findDeletedSrsReferences(reproPath, revertedSrs).length).toBeGreaterThan(0);
+
+    // 3. Multiline import(pathToFileURL(path.resolve(ROOT, 'prototypes/corridor/vendor/ts-fsrs.mjs')).href)
+    const multilineResolveFsrs = `
+      import path from 'node:path';
+      import { pathToFileURL } from 'node:url';
+      const api = await import(
+        pathToFileURL(
+          path.resolve(
+            ROOT,
+            'prototypes/corridor/vendor/ts-fsrs.mjs',
+          ),
+        ).href,
+      );
+    `;
+    expect(findDeletedSrsReferences(reproPath, multilineResolveFsrs).length).toBeGreaterThan(0);
+
+    // 4. Multi-segment path.resolve(ROOT, 'prototypes', 'corridor', 'srs-core.mjs')
+    const multiSegmentSrs = `
+      const srs = await import(
+        pathToFileURL(
+          path.resolve(ROOT, 'prototypes', 'corridor', 'srs-core.mjs'),
+        ).href,
+      );
+    `;
+    expect(findDeletedSrsReferences(reproPath, multiSegmentSrs).length).toBeGreaterThan(0);
+  });
 });
 
 describe('5. Reciprocal bunki-decks-pin.json cross-repo check when nihongo-srs checkout is present', () => {

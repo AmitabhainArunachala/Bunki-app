@@ -14,8 +14,16 @@ import {cardSpeakTarget, cardVoiceProfile, speechInputFor, cardSpeakEligible} fr
 
 const WINDOW_MS = 60000;
 const BUDGET_STOPS = new Set(['budget-exhausted', 'day-budget']);
-const AUTH_STOPS = new Set(['authentication-required', 'not-paired', 'update-required']);
+const AUTH_STOPS = new Set(['authentication-required', 'auth-required', 'not-paired', 'update-required']);
 const OFFLINE_STOPS = new Set(['offline', 'network-failed']);
+const SERVER_REFUSAL_CODES = new Set([...BUDGET_STOPS, ...AUTH_STOPS, 'request-rate-limit']);
+
+function refusalCodeOf(reply) {
+  const raw = typeof reply?.error === 'string' && reply.error ? reply.error : null;
+  if (raw && raw !== 'speak-failed') return raw;
+  if (reply?.status === 429) return 'request-rate-limit';
+  return raw || 'speak-failed';
+}
 
 function guidOf(entry) {
   if (typeof entry?.guid === 'string' && entry.guid) return entry.guid;
@@ -350,9 +358,12 @@ export function createSessionPreloader({
                 missTimes.push(now());
               }
             }
-          } else if (!wasAbortedLocally) {
-            const code = typeof reply?.error === 'string' && reply.error ? reply.error : 'speak-failed';
-            if (code !== 'aborted') {
+          } else {
+            const code = refusalCodeOf(reply);
+            if (SERVER_REFUSAL_CODES.has(code)) {
+              requestTimes.push(now());
+              applyRefusal(code, item);
+            } else if (!wasAbortedLocally && code !== 'aborted') {
               if (!OFFLINE_STOPS.has(code)) requestTimes.push(now());
               applyRefusal(code, item);
             }
@@ -445,7 +456,7 @@ export function createSessionPreloader({
         }
         return;
       }
-      if (typeof reply.error === 'string') applyRefusal(reply.error, null);
+      if (typeof reply.error === 'string' || reply.status === 429) applyRefusal(refusalCodeOf(reply), null);
       emit();
     },
     /** Network connectivity came back: resume automatically if paused only for offline. */
