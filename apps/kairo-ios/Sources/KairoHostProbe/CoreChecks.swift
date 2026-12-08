@@ -63,8 +63,8 @@ enum CoreChecks {
                 "sw.js": Data(),
                 "manifest.webmanifest": Data("{}".utf8),
                 "audio.m4a": Data((0..<255).map(UInt8.init)),
-                "data/shared-study/dictionary-v2/manifest.json": Data("{\"format\":\"nsrs-offline-dictionary/v2-sharded\",\"version\":2,\"shards\":[{\"id\":\"p-000\",\"path\":\"shards/p-000.json.gz\"}]}".utf8),
-                "data/shared-study/dictionary-v2/core.json.gz": Data([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0xae, 0x05, 0x00, 0x43, 0xbe, 0xb7, 0xe8, 0x02, 0x00, 0x00, 0x00]),
+                "data/shared-study/dictionary-v2/manifest.json": Data("{\"format\":\"nsrs-offline-dictionary/v2-sharded\",\"version\":2,\"core\":{\"chunks\":[{\"id\":\"c-00\",\"path\":\"core/c-00.json.gz\"}]},\"shards\":[{\"id\":\"p-000\",\"path\":\"shards/p-000.json.gz\"}]}".utf8),
+                "data/shared-study/dictionary-v2/core/c-00.json.gz": Data([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0xae, 0x05, 0x00, 0x43, 0xbe, 0xb7, 0xe8, 0x02, 0x00, 0x00, 0x00]),
                 "data/shared-study/dictionary-v2/shards/p-000.json.gz": Data([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0xae, 0x05, 0x00, 0x43, 0xbe, 0xb7, 0xe8, 0x02, 0x00, 0x00, 0x00]),
             ]
             let entries: [[String: Any]] = try values.keys.sorted().map { path in
@@ -98,7 +98,7 @@ enum CoreChecks {
             current = "sharded-dictionary-v2-raw-bytes"
             for rel in [
                 "data/shared-study/dictionary-v2/manifest.json",
-                "data/shared-study/dictionary-v2/core.json.gz",
+                "data/shared-study/dictionary-v2/core/c-00.json.gz",
                 "data/shared-study/dictionary-v2/shards/p-000.json.gz",
             ] {
                 let (data, reply) = try await URLSession.shared.data(from: URL(string: "http://localhost:\(port)/\(rel)")!)
@@ -158,6 +158,19 @@ enum CoreChecks {
 
             current = "navigation-and-export-boundaries"
             try check(HostPolicy.isAppURL(HostPolicy.entryURL) && !HostPolicy.isAppURL(URL(string: "http://127.0.0.1:43187/")))
+            try check(HostPolicy.isAppSubframeURL(URL(string: "http://localhost:43187/decks/player/shared-frame.html")))
+            try check(HostPolicy.isAppSubframeURL(URL(string: "http://localhost:43187/decks/player/shared-frame.html?deck=n2&ui=en")))
+            for badSubframe in [
+                "http://localhost:43187/",
+                "http://localhost:43187/index.html",
+                "http://localhost:43187/decks/player/../index.html",
+                "http://localhost:43187/decks/player/%2e%2e/index.html",
+                "http://127.0.0.1:43187/decks/player/shared-frame.html",
+                "https://example.org/decks/player/shared-frame.html",
+                "file:///decks/player/shared-frame.html",
+            ] {
+                try check(!HostPolicy.isAppSubframeURL(URL(string: badSubframe)))
+            }
             try check(HostPolicy.publisherURL("https://www3.nhk.or.jp/news/easy/") != nil)
             for url in ["file:///etc/passwd", "javascript:alert(1)", "https://127.0.0.1/", "https://2130706433/", "http://private.local/", "https://example.org:8443/", "https://user:secret@example.org/"] { try check(HostPolicy.publisherURL(url) == nil) }
             for name in ["../kairo.json", "/kairo.json", ".kairo.json", "kairo.json\n", "kairo.html"] { try check(HostPolicy.exportFilename(name, mimeType: "application/json") == nil) }

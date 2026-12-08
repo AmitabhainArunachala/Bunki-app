@@ -217,22 +217,38 @@ export async function verifySharedDictionaryArtifact(binding, buildBytes, payloa
       manifest?.format !== 'nsrs-offline-dictionary/v2-sharded' ||
       manifest?.version !== 2 ||
       manifest?.maxShardJsonBytes !== d.maxShardJsonBytes ||
-      manifest?.maxShardJsonBytes > 1572864 ||
+      manifest?.maxShardJsonBytes > 1500000 ||
       manifest?.contentHash !== d.contentHash ||
+      !Array.isArray(manifest?.core?.chunks) ||
+      manifest.core.chunks.length !== d.coreChunkCount ||
+      manifest.core.maxChunkJsonBytes !== d.coreMaxChunkJsonBytes ||
+      manifest.core.maxChunkJsonBytes > 1200000 ||
       !Array.isArray(manifest?.shards) ||
       manifest.shards.length !== d.shardCount
     ) {
       throw Error('shared-dictionary-manifest-invalid');
     }
+    if (
+      manifest.source?.jmdictRelease &&
+      manifest.jmdictPin?.release &&
+      manifest.source.jmdictRelease !== manifest.jmdictPin.release
+    ) {
+      throw Error('shared-dictionary-jmdict-release-mismatch');
+    }
     const canonicalSummary = {
       format: manifest.format,
       version: manifest.version,
       core: {
-        path: manifest.core?.path,
-        gzipBytes: manifest.core?.gzipBytes,
-        gzipSha256: manifest.core?.gzipSha256,
-        jsonBytes: manifest.core?.jsonBytes,
-        jsonSha256: manifest.core?.jsonSha256,
+        chunks: manifest.core.chunks.map((c) => ({
+          id: c.id,
+          kind: c.kind,
+          path: c.path,
+          gzipBytes: c.gzipBytes,
+          gzipSha256: c.gzipSha256,
+          jsonBytes: c.jsonBytes,
+          jsonSha256: c.jsonSha256,
+          count: c.count,
+        })),
       },
       shards: manifest.shards.map((s) => ({
         id: s.id,
@@ -250,30 +266,40 @@ export async function verifySharedDictionaryArtifact(binding, buildBytes, payloa
     if (expectedContentHash !== d.contentHash) {
       throw Error('shared-dictionary-content-hash-mismatch');
     }
-    if (
-      manifest.core?.path !== 'core.json.gz' ||
-      manifest.core.gzipBytes !== d.coreBytes ||
-      manifest.core.gzipSha256 !== d.coreSha256 ||
-      manifest.core.jsonBytes !== d.coreJsonBytes ||
-      manifest.core.jsonSha256 !== d.coreJsonSha256
-    ) {
-      throw Error('shared-dictionary-core-pin-mismatch');
+    if (typeof payloadOrDir === 'string' && existsSync(resolve(payloadOrDir, 'dictionary-v2/core.json.gz'))) {
+      throw Error('shared-dictionary-legacy-core-monolith-present');
     }
-    await verifyGzipPayload(
-      readRel(`dictionary-v2/${manifest.core.path}`),
-      manifest.core.gzipBytes,
-      manifest.core.gzipSha256,
-      manifest.core.jsonBytes,
-      manifest.core.jsonSha256,
-      'core',
-    );
-    let totalGzipBytes = manifest.core.gzipBytes;
-    let totalJsonBytes = manifest.core.jsonBytes;
+    let coreTotalGzip = 0;
+    let coreTotalJson = 0;
+    for (const chunk of manifest.core.chunks) {
+      if (
+        !chunk.path?.startsWith('core/') ||
+        chunk.jsonBytes > manifest.core.maxChunkJsonBytes ||
+        chunk.jsonBytes > 1200000
+      ) {
+        throw Error(`shared-dictionary-core-chunk-bounds:${chunk.id}`);
+      }
+      await verifyGzipPayload(
+        readRel(`dictionary-v2/${chunk.path}`),
+        chunk.gzipBytes,
+        chunk.gzipSha256,
+        chunk.jsonBytes,
+        chunk.jsonSha256,
+        chunk.id,
+      );
+      coreTotalGzip += chunk.gzipBytes;
+      coreTotalJson += chunk.jsonBytes;
+    }
+    if (coreTotalGzip !== d.coreTotalGzipBytes || coreTotalJson !== d.coreJsonBytes) {
+      throw Error('shared-dictionary-core-totals-mismatch');
+    }
+    let totalGzipBytes = coreTotalGzip;
+    let totalJsonBytes = coreTotalJson;
     let prevLastKey = null;
     for (const shard of manifest.shards) {
       if (
         shard.jsonBytes > manifest.maxShardJsonBytes ||
-        shard.jsonBytes > 1572864 ||
+        shard.jsonBytes > 1500000 ||
         typeof shard.firstKey !== 'string' ||
         typeof shard.lastKey !== 'string' ||
         compareCodepoints(shard.firstKey, shard.lastKey) > 0 ||

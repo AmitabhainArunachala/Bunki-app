@@ -34,9 +34,13 @@ const SCOPE = self.registration.scope;
 const CACHE_PREFIX = `kairo:${SCOPE}:`;
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 const DICT_V2_CACHE_PREFIX = `kairo-dict-v2:${SCOPE}:`;
+const DICT_V2_CONTROL_CACHE = `kairo-dict-control-v2:${SCOPE}`;
+const DICT_V2_CONTROL_URL = new URL('__kairo_dict_v2_control__.json', SCOPE).href;
 const DICT_V2_CHANNEL = 'nsrs-offline-dict/v2';
 const DICT_V2_STAGE_LANES = 6;
-const DICT_V2_MAX_SHARD_JSON = 1572864;
+const DICT_V2_MAX_SHARD_JSON = 1500000;
+const DICT_V2_MAX_CORE_CHUNK_JSON = 1200000;
+const DICT_V2_ASSET_PATH_RE = /(?:^|\/)(?:manifest\.json|(?:core|shards)\/[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.json\.gz)$/;
 const STAMPED = assetVersion !== undefined;
 const IDENTITY_PATH = 'build-identity.json';
 const MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
@@ -618,11 +622,18 @@ function updateNeeded() {
 }
 
 // Explicit build-ID offline staging for nsrs-offline-dictionary/v2-sharded.
-// Every manifest, core, and passage shard is verified by exact byte length and
-// SHA-256 before offlineReady becomes true. Active tabs stay pinned to their
-// buildId until closed, and any storage eviction withdraws offlineReady at once.
+// Caller-supplied inventories are forbidden: STAGE authenticates manifest.json
+// by pinned byte-length + SHA-256 + contentHash, derives every core chunk and
+// passage shard solely from that manifest, persists control metadata and tab
+// pins durably in CacheStorage across SW restarts, scopes fetches to each
+// client's pinned buildId, and immediately withdraws offlineReady if any
+// (even unrequested) file is evicted.
 const dictV2Builds = new Map();
 const dictV2TabPins = new Map();
+const dictV2Flights = new Map();
+let dictV2ControlHydrated = false;
+let dictV2HydrateFlight = null;
+let dictV2ControlWriteChain = Promise.resolve();
 
 function dictV2CacheName(buildId) {
   return `${DICT_V2_CACHE_PREFIX}${buildId}`;
@@ -632,71 +643,123 @@ function dictV2SafeRelPath(rel) {
   return (
     typeof rel === 'string' &&
     rel.length > 0 &&
+    rel.length <= 240 &&
     !rel.startsWith('/') &&
     !rel.includes('\\') &&
     !rel.split('/').some((part) => !part || part === '.' || part === '..')
   );
 }
 
-function dictV2Descriptor(payload) {
-  const buildId = typeof payload?.buildId === 'string' ? payload.buildId.trim() : '';
-  if (!/^[A-Za-z0-9._-]{8,128}$/.test(buildId)) throw new Error('invalid-dict-v2-build-id');
-  const rawBase = typeof payload?.base === 'string' && payload.base ? payload.base : 'data/shared-study/dictionary-v2/';
-  const baseUrl = new URL(rawBase.endsWith('/') ? rawBase : `${rawBase}/`, SCOPE).href;
-  if (!baseUrl.startsWith(SCOPE)) throw new Error('invalid-dict-v2-base');
-  const manifest = payload?.manifest;
-  if (
-    !manifest ||
-    manifest.format !== 'nsrs-offline-dictionary/v2-sharded' ||
-    manifest.version !== 2 ||
-    !Array.isArray(manifest.shards) ||
-    !manifest.shards.length
-  ) {
-    throw new Error('invalid-dict-v2-manifest');
+function dictV2SerializeControl() {
+  const builds = {};
+  for (const [id, st] of dictV2Builds) {
+    builds[id] = {
+      buildId: st.buildId,
+      baseUrl: st.baseUrl,
+      manifestPath: st.manifestPath,
+      manifestUrl: st.manifestUrl,
+      manifestBytes: st.manifestBytes,
+      manifestSha256: st.manifestSha256,
+      contentHash: st.contentHash,
+      offlineReady: Boolean(st.offlineReady),
+      files: [...st.files.values()].map((f) => ({
+        path: f.path,
+        url: f.url,
+        bytes: f.bytes,
+        sha256: f.sha256,
+      })),
+    };
   }
-  const manifestRel = typeof payload.manifestPath === 'string' ? payload.manifestPath : 'manifest.json';
-  if (
-    !dictV2SafeRelPath(manifestRel) ||
-    !DIGEST.test(payload.manifestSha256 ?? '') ||
-    !Number.isSafeInteger(payload.manifestBytes) ||
-    payload.manifestBytes < 1
-  ) {
-    throw new Error('invalid-dict-v2-manifest-pin');
-  }
-  const core = manifest.core;
-  if (
-    !core ||
-    !dictV2SafeRelPath(core.path) ||
-    !DIGEST.test(core.gzipSha256 ?? '') ||
-    !Number.isSafeInteger(core.gzipBytes) ||
-    core.gzipBytes < 1
-  ) {
-    throw new Error('invalid-dict-v2-core');
-  }
-  const files = new Map();
-  const addFile = (rel, bytes, sha256) => {
-    const url = new URL(rel, baseUrl).href;
-    if (!url.startsWith(baseUrl) || files.has(url)) throw new Error(`invalid-dict-v2-file:${rel}`);
-    files.set(url, { path: rel, url, bytes, sha256 });
-  };
-  addFile(manifestRel, payload.manifestBytes, payload.manifestSha256);
-  addFile(core.path, core.gzipBytes, core.gzipSha256);
-  for (const shard of manifest.shards) {
-    if (
-      !shard ||
-      !dictV2SafeRelPath(shard.path) ||
-      !DIGEST.test(shard.gzipSha256 ?? '') ||
-      !Number.isSafeInteger(shard.gzipBytes) ||
-      shard.gzipBytes < 1 ||
-      !Number.isSafeInteger(shard.jsonBytes) ||
-      shard.jsonBytes < 1 ||
-      shard.jsonBytes > DICT_V2_MAX_SHARD_JSON
-    ) {
-      throw new Error(`invalid-dict-v2-shard:${shard?.id ?? 'unknown'}`);
-    }
-    addFile(shard.path, shard.gzipBytes, shard.gzipSha256);
-  }
-  return { buildId, baseUrl, files };
+  const pins = {};
+  for (const [clientId, buildId] of dictV2TabPins) pins[clientId] = buildId;
+  return JSON.stringify({ version: 2, builds, pins });
+}
+
+function dictV2PersistControl() {
+  const next = dictV2ControlWriteChain.then(async () => {
+    try {
+      const cache = await caches.open(DICT_V2_CONTROL_CACHE);
+      await cache.put(
+        DICT_V2_CONTROL_URL,
+        new Response(dictV2SerializeControl(), {
+          headers: { 'content-type': 'application/json; charset=utf-8' },
+        }),
+      );
+    } catch {}
+  });
+  dictV2ControlWriteChain = next.catch(() => {});
+  return next;
+}
+
+async function dictV2HydrateControl() {
+  if (dictV2ControlHydrated) return;
+  if (dictV2HydrateFlight) return dictV2HydrateFlight;
+  dictV2HydrateFlight = (async () => {
+    try {
+      const names = await caches.keys().catch(() => []);
+      if (names.includes(DICT_V2_CONTROL_CACHE)) {
+        const cache = await caches.open(DICT_V2_CONTROL_CACHE);
+        const hit = await cache.match(DICT_V2_CONTROL_URL);
+        if (hit && hit.ok) {
+          const raw = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await hit.arrayBuffer()));
+          if (raw?.version === 2 && raw.builds && typeof raw.builds === 'object') {
+            for (const [id, st] of Object.entries(raw.builds)) {
+              if (
+                !/^[A-Za-z0-9._-]{8,128}$/.test(id) ||
+                !st ||
+                st.buildId !== id ||
+                !DIGEST.test(st.manifestSha256 ?? '') ||
+                !DIGEST.test(st.contentHash ?? '') ||
+                !Array.isArray(st.files)
+              ) {
+                continue;
+              }
+              const files = new Map();
+              let valid = true;
+              for (const f of st.files) {
+                if (
+                  !f ||
+                  typeof f.url !== 'string' ||
+                  !dictV2SafeRelPath(f.path) ||
+                  !Number.isSafeInteger(f.bytes) ||
+                  f.bytes < 1 ||
+                  !DIGEST.test(f.sha256 ?? '')
+                ) {
+                  valid = false;
+                  break;
+                }
+                files.set(f.url, { path: f.path, url: f.url, bytes: f.bytes, sha256: f.sha256 });
+              }
+              if (valid && files.size > 0 && !dictV2Builds.has(id)) {
+                dictV2Builds.set(id, {
+                  buildId: id,
+                  baseUrl: st.baseUrl,
+                  manifestPath: st.manifestPath || 'manifest.json',
+                  manifestUrl: st.manifestUrl,
+                  manifestBytes: st.manifestBytes || 0,
+                  manifestSha256: st.manifestSha256,
+                  contentHash: st.contentHash,
+                  files,
+                  offlineReady: Boolean(st.offlineReady),
+                });
+              }
+            }
+          }
+          if (raw?.version === 2 && raw.pins && typeof raw.pins === 'object') {
+            for (const [cid, bid] of Object.entries(raw.pins)) {
+              if (typeof cid === 'string' && cid && typeof bid === 'string' && /^[A-Za-z0-9._-]{8,128}$/.test(bid) && !dictV2TabPins.has(cid)) {
+                dictV2TabPins.set(cid, bid);
+              }
+            }
+          }
+        }
+      }
+    } catch {}
+    dictV2ControlHydrated = true;
+  })().finally(() => {
+    dictV2HydrateFlight = null;
+  });
+  return dictV2HydrateFlight;
 }
 
 async function dictV2Broadcast(message) {
@@ -705,6 +768,21 @@ async function dictV2Broadcast(message) {
     const clients = await self.clients.matchAll({ includeUncontrolled: true });
     for (const client of clients) client.postMessage(message);
   } catch {}
+}
+
+async function dictV2WithdrawOfflineReady(state, missing) {
+  const wasReady = state.offlineReady;
+  state.offlineReady = false;
+  await dictV2PersistControl();
+  if (wasReady) {
+    await dictV2Broadcast({
+      type: DICT_V2_CHANNEL,
+      event: 'OFFLINE_READY_WITHDRAWN',
+      buildId: state.buildId,
+      offlineReady: false,
+      missing,
+    });
+  }
 }
 
 async function dictV2VerifyEntry(cache, entry) {
@@ -718,12 +796,29 @@ async function dictV2VerifyEntry(cache, entry) {
   }
 }
 
-async function dictV2VerifyBuild(buildId) {
-  const state = dictV2Builds.get(buildId);
+async function dictV2DetectEvictedPaths(cache, state) {
+  if (typeof cache.keys !== 'function') return [];
+  try {
+    const reqs = await cache.keys();
+    const present = new Set(reqs.map((r) => (typeof r === 'string' ? r : r.url)));
+    const missing = [];
+    for (const [u, entry] of state.files) {
+      if (!present.has(u)) missing.push(entry.path);
+    }
+    return missing;
+  } catch {
+    return [];
+  }
+}
+
+async function dictV2VerifyBuild(buildId, clientId = null) {
+  await dictV2HydrateControl();
+  const targetId = buildId || (clientId ? dictV2TabPins.get(clientId) : null) || '';
+  const state = dictV2Builds.get(targetId);
   if (!state) {
     return {
       ok: true,
-      buildId,
+      buildId: targetId,
       offlineReady: false,
       verifiedCount: 0,
       expectedCount: 0,
@@ -731,22 +826,13 @@ async function dictV2VerifyBuild(buildId) {
     };
   }
   const cacheNames = await caches.keys().catch(() => []);
-  const cacheName = dictV2CacheName(buildId);
+  const cacheName = dictV2CacheName(state.buildId);
   if (!cacheNames.includes(cacheName)) {
-    const wasReady = state.offlineReady;
-    state.offlineReady = false;
     const missing = [...state.files.values()].map((f) => f.path);
-    if (wasReady) {
-      await dictV2Broadcast({
-        type: DICT_V2_CHANNEL,
-        event: 'OFFLINE_READY_WITHDRAWN',
-        buildId,
-        missing,
-      });
-    }
+    await dictV2WithdrawOfflineReady(state, missing);
     return {
       ok: true,
-      buildId,
+      buildId: state.buildId,
       offlineReady: false,
       verifiedCount: 0,
       expectedCount: state.files.size,
@@ -764,17 +850,19 @@ async function dictV2VerifyBuild(buildId) {
   const nextReady = missing.length === 0 && verifiedCount === state.files.size;
   const wasReady = state.offlineReady;
   state.offlineReady = nextReady;
+  if (wasReady !== nextReady) await dictV2PersistControl();
   if (wasReady && !nextReady) {
     await dictV2Broadcast({
       type: DICT_V2_CHANNEL,
       event: 'OFFLINE_READY_WITHDRAWN',
-      buildId,
+      buildId: state.buildId,
+      offlineReady: false,
       missing,
     });
   }
   return {
     ok: true,
-    buildId,
+    buildId: state.buildId,
     offlineReady: nextReady,
     verifiedCount,
     expectedCount: state.files.size,
@@ -782,84 +870,318 @@ async function dictV2VerifyBuild(buildId) {
   };
 }
 
-async function dictV2StageBuild(payload) {
-  const desc = dictV2Descriptor(payload);
-  const existing = dictV2Builds.get(desc.buildId);
-  const state = existing ?? {
-    buildId: desc.buildId,
-    baseUrl: desc.baseUrl,
-    files: desc.files,
-    offlineReady: false,
-  };
-  state.baseUrl = desc.baseUrl;
-  state.files = desc.files;
-  state.offlineReady = false;
-  dictV2Builds.set(desc.buildId, state);
-
-  const cache = await caches.open(dictV2CacheName(desc.buildId));
-  let releaseEntries = null;
-  if (STAMPED) {
-    const mainCache = await caches.open(CACHE_NAME).catch(() => null);
-    if (mainCache) {
-      const release = await readInstalledRelease(mainCache).catch(() => null);
-      if (release) releaseEntries = release.entries;
-    }
+async function dictV2ParseAuthenticatedManifest(manifestBytes, baseUrl, manifestRel, manifestSha256) {
+  const manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(manifestBytes));
+  if (
+    !manifest ||
+    manifest.format !== 'nsrs-offline-dictionary/v2-sharded' ||
+    manifest.version !== 2 ||
+    !Number.isSafeInteger(manifest.maxShardJsonBytes) ||
+    manifest.maxShardJsonBytes < 512 ||
+    manifest.maxShardJsonBytes > DICT_V2_MAX_SHARD_JSON ||
+    !DIGEST.test(manifest.contentHash ?? '') ||
+    !manifest.core ||
+    !Array.isArray(manifest.core.chunks) ||
+    manifest.core.chunks.length < 1 ||
+    !Array.isArray(manifest.shards) ||
+    manifest.shards.length < 1
+  ) {
+    throw new Error('invalid-dict-v2-manifest');
   }
-  const missing = [];
-  let reusedCount = 0;
-  for (const entry of desc.files.values()) {
+  const normCoreChunks = manifest.core.chunks.map((chunk) => {
+    if (
+      !chunk ||
+      typeof chunk !== 'object' ||
+      !/^[A-Za-z0-9._-]{1,64}$/.test(chunk.id ?? '') ||
+      !['entries', 'kanji'].includes(chunk.kind) ||
+      !dictV2SafeRelPath(chunk.path) ||
+      !Number.isSafeInteger(chunk.gzipBytes) ||
+      chunk.gzipBytes < 1 ||
+      !DIGEST.test(chunk.gzipSha256 ?? '') ||
+      !Number.isSafeInteger(chunk.jsonBytes) ||
+      chunk.jsonBytes < 1 ||
+      chunk.jsonBytes > DICT_V2_MAX_CORE_CHUNK_JSON ||
+      !DIGEST.test(chunk.jsonSha256 ?? '') ||
+      !Number.isSafeInteger(chunk.count) ||
+      chunk.count < 0
+    ) {
+      throw new Error(`invalid-dict-v2-core:${chunk?.id ?? 'unknown'}`);
+    }
+    return {
+      id: chunk.id,
+      kind: chunk.kind,
+      path: chunk.path,
+      gzipBytes: chunk.gzipBytes,
+      gzipSha256: chunk.gzipSha256,
+      jsonBytes: chunk.jsonBytes,
+      jsonSha256: chunk.jsonSha256,
+      count: chunk.count,
+    };
+  });
+  const normShards = manifest.shards.map((shard) => {
+    if (
+      !shard ||
+      typeof shard !== 'object' ||
+      !/^[A-Za-z0-9._-]{1,64}$/.test(shard.id ?? '') ||
+      !dictV2SafeRelPath(shard.path) ||
+      !Number.isSafeInteger(shard.gzipBytes) ||
+      shard.gzipBytes < 1 ||
+      !DIGEST.test(shard.gzipSha256 ?? '') ||
+      !Number.isSafeInteger(shard.jsonBytes) ||
+      shard.jsonBytes < 1 ||
+      shard.jsonBytes > manifest.maxShardJsonBytes ||
+      shard.jsonBytes > DICT_V2_MAX_SHARD_JSON ||
+      !DIGEST.test(shard.jsonSha256 ?? '') ||
+      !Number.isSafeInteger(shard.passageCount) ||
+      shard.passageCount < 1 ||
+      typeof shard.firstKey !== 'string' ||
+      !shard.firstKey ||
+      typeof shard.lastKey !== 'string' ||
+      !shard.lastKey
+    ) {
+      throw new Error(`invalid-dict-v2-shard:${shard?.id ?? 'unknown'}`);
+    }
+    return {
+      id: shard.id,
+      path: shard.path,
+      gzipBytes: shard.gzipBytes,
+      gzipSha256: shard.gzipSha256,
+      jsonBytes: shard.jsonBytes,
+      jsonSha256: shard.jsonSha256,
+      passageCount: shard.passageCount,
+      firstKey: shard.firstKey,
+      lastKey: shard.lastKey,
+    };
+  });
+  const summary = JSON.stringify({
+    format: manifest.format,
+    version: 2,
+    core: { chunks: normCoreChunks },
+    shards: normShards,
+  });
+  if ((await digest(new TextEncoder().encode(summary))) !== manifest.contentHash) {
+    throw new Error('dict-v2-content-hash-mismatch');
+  }
+  const files = new Map();
+  const addFile = (rel, bytes, sha256) => {
+    const url = new URL(rel, baseUrl).href;
+    if (!url.startsWith(baseUrl) || files.has(url)) throw new Error(`invalid-dict-v2-file:${rel}`);
+    files.set(url, { path: rel, url, bytes, sha256 });
+  };
+  addFile(manifestRel, manifestBytes.byteLength, manifestSha256);
+  for (const chunk of normCoreChunks) addFile(chunk.path, chunk.gzipBytes, chunk.gzipSha256);
+  for (const shard of normShards) addFile(shard.path, shard.gzipBytes, shard.gzipSha256);
+  return { contentHash: manifest.contentHash, files };
+}
+
+async function dictV2StageBuild(payload, clientId = null) {
+  if (!payload || typeof payload !== 'object') throw new Error('invalid-dict-v2-stage');
+  if (
+    payload.manifest !== undefined ||
+    payload.files !== undefined ||
+    payload.shards !== undefined ||
+    payload.assets !== undefined ||
+    payload.core !== undefined
+  ) {
+    throw new Error('dict-v2-caller-inventory-forbidden');
+  }
+  const buildId = typeof payload.buildId === 'string' ? payload.buildId.trim() : '';
+  if (!/^[A-Za-z0-9._-]{8,128}$/.test(buildId)) throw new Error('invalid-dict-v2-build-id');
+  const rawBase =
+    typeof payload.base === 'string' && payload.base
+      ? payload.base
+      : 'data/shared-study/dictionary-v2/';
+  const baseUrl = new URL(rawBase.endsWith('/') ? rawBase : `${rawBase}/`, SCOPE).href;
+  if (!baseUrl.startsWith(SCOPE)) throw new Error('invalid-dict-v2-base');
+  const manifestRel = typeof payload.manifestPath === 'string' ? payload.manifestPath : 'manifest.json';
+  const manifestSha256 = payload.manifestSha256;
+  const manifestBytesExpected = payload.manifestBytes;
+  if (
+    !dictV2SafeRelPath(manifestRel) ||
+    !DIGEST.test(manifestSha256 ?? '') ||
+    !Number.isSafeInteger(manifestBytesExpected) ||
+    manifestBytesExpected < 1 ||
+    manifestBytesExpected > 4 * 1024 * 1024
+  ) {
+    throw new Error('invalid-dict-v2-manifest-pin');
+  }
+  const manifestUrl = new URL(manifestRel, baseUrl).href;
+  if (!manifestUrl.startsWith(baseUrl)) throw new Error('invalid-dict-v2-manifest-url');
+
+  await dictV2HydrateControl();
+  const activeFlight = dictV2Flights.get(buildId);
+  if (activeFlight) {
+    if (
+      activeFlight.manifestSha256 !== manifestSha256 ||
+      activeFlight.manifestUrl !== manifestUrl ||
+      activeFlight.manifestBytes !== manifestBytesExpected
+    ) {
+      throw new Error('dict-v2-build-id-conflict');
+    }
+    const result = await activeFlight.promise;
+    const pinKey = clientId || (payload.tabId ? String(payload.tabId) : null);
+    if (pinKey && dictV2TabPins.get(pinKey) !== buildId) {
+      dictV2TabPins.set(pinKey, buildId);
+      await dictV2PersistControl();
+    }
+    return result;
+  }
+
+  const existing = dictV2Builds.get(buildId);
+  if (
+    existing &&
+    (existing.manifestSha256 !== manifestSha256 ||
+      existing.manifestUrl !== manifestUrl ||
+      (existing.manifestBytes && existing.manifestBytes !== manifestBytesExpected))
+  ) {
+    throw new Error('dict-v2-build-id-conflict');
+  }
+
+  const run = (async () => {
+    const cache = await caches.open(dictV2CacheName(buildId));
+    let releaseEntries = null;
+    if (STAMPED) {
+      const mainCache = await caches.open(CACHE_NAME).catch(() => null);
+      if (mainCache) {
+        const release = await readInstalledRelease(mainCache).catch(() => null);
+        if (release) releaseEntries = release.entries;
+      }
+    }
+    const manifestEntry = {
+      path: manifestRel,
+      url: manifestUrl,
+      bytes: manifestBytesExpected,
+      sha256: manifestSha256,
+    };
     if (releaseEntries) {
-      const pinned = releaseEntries.get(entry.url);
-      if (!pinned || pinned.bytes !== entry.bytes || pinned.sha256 !== entry.sha256) {
-        throw new Error(`dict-v2-release-mismatch:${entry.path}`);
+      const pinned = releaseEntries.get(manifestUrl);
+      if (!pinned || pinned.bytes !== manifestEntry.bytes || pinned.sha256 !== manifestEntry.sha256) {
+        throw new Error(`dict-v2-release-mismatch:${manifestRel}`);
       }
     }
-    const already = await dictV2VerifyEntry(cache, entry);
-    if (already) reusedCount += 1;
-    else missing.push(entry);
+    let reusedCount = 0;
+    let fetchedCount = 0;
+    let manifestResponse = await dictV2VerifyEntry(cache, manifestEntry);
+    if (manifestResponse) {
+      reusedCount += 1;
+    } else {
+      const fetched = await verifiedResponse(await networkAsset(manifestUrl), manifestEntry);
+      await cache.put(manifestUrl, fetched.clone());
+      manifestResponse = fetched;
+      fetchedCount += 1;
+    }
+    const manifestBytes = new Uint8Array(await manifestResponse.arrayBuffer());
+    const { contentHash, files } = await dictV2ParseAuthenticatedManifest(
+      manifestBytes,
+      baseUrl,
+      manifestRel,
+      manifestSha256,
+    );
+
+    const state = {
+      buildId,
+      baseUrl,
+      manifestPath: manifestRel,
+      manifestUrl,
+      manifestBytes: manifestBytes.byteLength,
+      manifestSha256,
+      contentHash,
+      files,
+      offlineReady: false,
+    };
+    dictV2Builds.set(buildId, state);
+    const pinKey = clientId || (payload.tabId ? String(payload.tabId) : null);
+    if (pinKey) dictV2TabPins.set(pinKey, buildId);
+    await dictV2PersistControl();
+
+    const missing = [];
+    for (const entry of files.values()) {
+      if (entry.url === manifestUrl) continue;
+      if (releaseEntries) {
+        const pinned = releaseEntries.get(entry.url);
+        if (!pinned || pinned.bytes !== entry.bytes || pinned.sha256 !== entry.sha256) {
+          throw new Error(`dict-v2-release-mismatch:${entry.path}`);
+        }
+      }
+      const already = await dictV2VerifyEntry(cache, entry);
+      if (already) reusedCount += 1;
+      else missing.push(entry);
+    }
+
+    const failed = [];
+    const queue = [...missing];
+    const worker = async () => {
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        try {
+          const response = await verifiedResponse(await networkAsset(next.url), next);
+          await cache.put(next.url, response);
+          fetchedCount += 1;
+        } catch (error) {
+          failed.push({ path: next.path, error: String(error?.message || error) });
+        }
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(DICT_V2_STAGE_LANES, Math.max(1, queue.length)) }, worker),
+    );
+    const verified = await dictV2VerifyBuild(buildId);
+    await dictV2PersistControl();
+    return {
+      ...verified,
+      contentHash,
+      manifestSha256,
+      reusedCount,
+      fetchedCount,
+      failed,
+    };
+  })();
+
+  const flight = {
+    manifestSha256,
+    manifestUrl,
+    manifestBytes: manifestBytesExpected,
+    promise: run,
+  };
+  dictV2Flights.set(buildId, flight);
+  return run.finally(() => {
+    if (dictV2Flights.get(buildId) === flight) dictV2Flights.delete(buildId);
+  });
+}
+
+async function dictV2PinTab(buildId, tabId) {
+  await dictV2HydrateControl();
+  if (typeof buildId !== 'string' || !/^[A-Za-z0-9._-]{8,128}$/.test(buildId) || !tabId) {
+    throw new Error('invalid-dict-v2-pin');
   }
-
-  let fetchedCount = 0;
-  const failed = [];
-  const queue = [...missing];
-  const worker = async () => {
-    for (let next = queue.shift(); next; next = queue.shift()) {
-      try {
-        const response = await verifiedResponse(await networkAsset(next.url), next);
-        await cache.put(next.url, response);
-        fetchedCount += 1;
-      } catch (error) {
-        failed.push({ path: next.path, error: String(error?.message || error) });
-      }
-    }
-  };
-  await Promise.all(
-    Array.from({ length: Math.min(DICT_V2_STAGE_LANES, Math.max(1, queue.length)) }, worker),
-  );
-  const verified = await dictV2VerifyBuild(desc.buildId);
-  return {
-    ...verified,
-    reusedCount,
-    fetchedCount,
-    failed,
-  };
+  dictV2TabPins.set(String(tabId), buildId);
+  await dictV2PersistControl();
+  return { ok: true, buildId, tabId: String(tabId), pinnedTabs: dictV2TabPins.size };
 }
 
-function dictV2PinTab(buildId, tabId) {
-  if (!buildId || !tabId) throw new Error('invalid-dict-v2-pin');
-  dictV2TabPins.set(String(tabId), String(buildId));
-  return { ok: true, buildId: String(buildId), tabId: String(tabId), pinnedTabs: dictV2TabPins.size };
-}
-
-function dictV2UnpinTab(tabId) {
+async function dictV2UnpinTab(tabId) {
+  await dictV2HydrateControl();
   if (!tabId) throw new Error('invalid-dict-v2-unpin');
   dictV2TabPins.delete(String(tabId));
+  await dictV2PersistControl();
   return { ok: true, tabId: String(tabId), pinnedTabs: dictV2TabPins.size };
 }
 
-async function dictV2Prune(keepBuildId = null) {
+async function dictV2Prune(keepBuildId = null, keepBuildIds = []) {
+  await dictV2HydrateControl();
+  if (typeof self.clients?.matchAll === 'function') {
+    try {
+      const liveClients = await self.clients.matchAll({ includeUncontrolled: true });
+      const liveIds = new Set(liveClients.map((c) => c.id));
+      for (const cid of [...dictV2TabPins.keys()]) {
+        if (!liveIds.has(cid)) dictV2TabPins.delete(cid);
+      }
+    } catch {}
+  }
   const pinnedBuilds = new Set(dictV2TabPins.values());
   if (keepBuildId) pinnedBuilds.add(String(keepBuildId));
+  for (const id of Array.isArray(keepBuildIds) ? keepBuildIds : []) {
+    if (id) pinnedBuilds.add(String(id));
+  }
   const names = await caches.keys();
   const deleted = [];
   const pinned = [];
@@ -874,39 +1196,41 @@ async function dictV2Prune(keepBuildId = null) {
     dictV2Builds.delete(id);
     deleted.push(id);
   }
+  await dictV2PersistControl();
   return { ok: true, deleted, pinned };
 }
 
-async function dictV2MatchStaged(url) {
-  for (const [buildId, state] of dictV2Builds) {
+async function dictV2MatchStaged(url, clientId = null) {
+  await dictV2HydrateControl();
+  const pinnedBuildId = clientId ? dictV2TabPins.get(clientId) : null;
+  const candidates = [];
+  if (pinnedBuildId) {
+    const pinnedState = dictV2Builds.get(pinnedBuildId);
+    if (pinnedState?.files.has(url)) candidates.push([pinnedBuildId, pinnedState]);
+  } else {
+    for (const [buildId, state] of dictV2Builds) {
+      if (state.files.has(url)) candidates.push([buildId, state]);
+    }
+    candidates.sort(([, a], [, b]) => Number(b.offlineReady) - Number(a.offlineReady));
+  }
+  for (const [buildId, state] of candidates) {
     const entry = state.files.get(url);
-    if (!entry) continue;
     const cacheNames = await caches.keys().catch(() => []);
     const cacheName = dictV2CacheName(buildId);
     if (!cacheNames.includes(cacheName)) {
-      if (state.offlineReady) {
-        state.offlineReady = false;
-        await dictV2Broadcast({
-          type: DICT_V2_CHANNEL,
-          event: 'OFFLINE_READY_WITHDRAWN',
-          buildId,
-          missing: [entry.path],
-        });
-      }
+      const missing = [...state.files.values()].map((f) => f.path);
+      await dictV2WithdrawOfflineReady(state, missing);
       continue;
     }
     const cache = await caches.open(cacheName);
+    const evicted = await dictV2DetectEvictedPaths(cache, state);
     const hit = await dictV2VerifyEntry(cache, entry);
-    if (hit) return hit;
-    if (state.offlineReady) {
-      state.offlineReady = false;
-      await dictV2Broadcast({
-        type: DICT_V2_CHANNEL,
-        event: 'OFFLINE_READY_WITHDRAWN',
-        buildId,
-        missing: [entry.path],
-      });
+    if (hit) {
+      if (evicted.length > 0) await dictV2WithdrawOfflineReady(state, evicted);
+      return hit;
     }
+    const missing = evicted.includes(entry.path) ? evicted : [entry.path, ...evicted];
+    await dictV2WithdrawOfflineReady(state, missing);
   }
   return null;
 }
@@ -914,6 +1238,7 @@ async function dictV2MatchStaged(url) {
 self.addEventListener('message', (event) => {
   const data = event.data;
   if (!data || data.type !== DICT_V2_CHANNEL) return;
+  const clientId = event.source?.id || null;
   const reply = (payload) => {
     try {
       event.ports?.[0]?.postMessage(payload);
@@ -921,12 +1246,15 @@ self.addEventListener('message', (event) => {
   };
   const run = (async () => {
     try {
-      if (data.action === 'STAGE') reply(await dictV2StageBuild(data));
+      if (data.action === 'STAGE') reply(await dictV2StageBuild(data, clientId));
       else if (data.action === 'STATUS' || data.action === 'VERIFY')
-        reply(await dictV2VerifyBuild(String(data.buildId || '')));
-      else if (data.action === 'PIN_TAB') reply(dictV2PinTab(data.buildId, data.tabId));
-      else if (data.action === 'UNPIN_TAB') reply(dictV2UnpinTab(data.tabId));
-      else if (data.action === 'PRUNE') reply(await dictV2Prune(data.keepBuildId ?? null));
+        reply(await dictV2VerifyBuild(String(data.buildId || ''), clientId));
+      else if (data.action === 'PIN_TAB')
+        reply(await dictV2PinTab(data.buildId, clientId || data.tabId));
+      else if (data.action === 'UNPIN_TAB')
+        reply(await dictV2UnpinTab(clientId || data.tabId));
+      else if (data.action === 'PRUNE')
+        reply(await dictV2Prune(data.keepBuildId ?? null, data.keepBuildIds ?? []));
       else reply({ ok: false, error: 'unknown-dict-v2-action' });
     } catch (error) {
       reply({ ok: false, offlineReady: false, error: String(error?.message || error) });
@@ -953,8 +1281,8 @@ self.addEventListener('fetch', (event) => {
   const sharedFrame = url.pathname === new URL('decks/player/shared-frame.html', SCOPE).pathname;
   const task = (async () => {
     const canonicalPath = `${url.origin}${url.pathname}`;
-    if (!navigation && dictV2Builds.size > 0) {
-      const stagedHit = await dictV2MatchStaged(canonicalPath);
+    if (!navigation && (dictV2Builds.size > 0 || DICT_V2_ASSET_PATH_RE.test(url.pathname))) {
+      const stagedHit = await dictV2MatchStaged(canonicalPath, event.clientId || null);
       if (stagedHit) return { response: stagedHit };
     }
     const cache = await caches.open(CACHE_NAME).catch(() => null);

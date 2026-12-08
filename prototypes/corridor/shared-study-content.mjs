@@ -77,11 +77,13 @@ export function sharedDictionaryBuild(binding,build) {
   if(d?.format==='bunki-shared-dictionary/v2-sharded') {
     if(!hash(d.buildSha256)||d.manifestPath!=='dictionary-v2/manifest.json'||!hash(d.manifestSha256)||
         !Number.isSafeInteger(d.manifestBytes)||d.manifestBytes<1||d.manifestBytes>4*1024*1024||
-        !hash(d.contentHash)||!hash(d.coreSha256)||!hash(d.coreJsonSha256)||
-        !Number.isSafeInteger(d.coreBytes)||d.coreBytes<1||d.coreBytes>16*1024*1024||
+        !hash(d.contentHash)||
+        !Number.isSafeInteger(d.coreChunkCount)||d.coreChunkCount<1||d.coreChunkCount>64||
+        !Number.isSafeInteger(d.coreMaxChunkJsonBytes)||d.coreMaxChunkJsonBytes<512||d.coreMaxChunkJsonBytes>1200000||
+        !Number.isSafeInteger(d.coreTotalGzipBytes)||d.coreTotalGzipBytes<1||d.coreTotalGzipBytes>16*1024*1024||
         !Number.isSafeInteger(d.coreJsonBytes)||d.coreJsonBytes<1||d.coreJsonBytes>16*1024*1024||
         !Number.isSafeInteger(d.shardCount)||d.shardCount<1||d.shardCount>4096||
-        !Number.isSafeInteger(d.maxShardJsonBytes)||d.maxShardJsonBytes<1||d.maxShardJsonBytes>1572864||
+        !Number.isSafeInteger(d.maxShardJsonBytes)||d.maxShardJsonBytes<512||d.maxShardJsonBytes>1500000||
         !Number.isSafeInteger(d.totalGzipBytes)||d.totalGzipBytes<1||d.totalGzipBytes>64*1024*1024||
         !Number.isSafeInteger(d.totalJsonBytes)||d.totalJsonBytes<1||d.totalJsonBytes>256*1024*1024)
       throw Error('shared-dictionary-binding-required');
@@ -94,9 +96,9 @@ export function sharedDictionaryBuild(binding,build) {
         build.files?.[d.manifestPath]!==d.manifestSha256||
         build.dictionaryManifestBytes!==d.manifestBytes||
         build.dictionaryContentHash!==d.contentHash||
-        build.dictionaryCoreSha256!==d.coreSha256||
-        build.dictionaryCoreBytes!==d.coreBytes||
-        build.dictionaryCoreJSONSha256!==d.coreJsonSha256||
+        build.dictionaryCoreChunkCount!==d.coreChunkCount||
+        build.dictionaryCoreMaxChunkJSONBytes!==d.coreMaxChunkJsonBytes||
+        build.dictionaryCoreTotalGzipBytes!==d.coreTotalGzipBytes||
         build.dictionaryCoreJSONBytes!==d.coreJsonBytes||
         build.dictionaryShardCount!==d.shardCount||
         build.dictionaryMaxShardJSONBytes!==d.maxShardJsonBytes||

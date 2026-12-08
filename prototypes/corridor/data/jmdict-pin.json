@@ -57,13 +57,13 @@
     {
       "path": "prototypes/corridor/data/shared-study/dictionary-v2/manifest.json",
       "role": "shared-study-v2-sharded-passage-dictionary",
-      "reconciliation": "PR-5.5 shards the canonical shared-study offline dictionary into 101 deterministic size-bounded shards (<= 1.5 MiB JSON each) and records Bunki's jmdict-pin 3.6.2+20260803141815 alongside the lossless sourcePackRelease 3.6.2+20261005200550 provenance."
+      "reconciliation": "PR-5.5 rebuilt the canonical shared-study offline dictionary directly from the pinned 3.6.2+20260803141815 JMdict/KANJIDIC2 release against the frozen 8,508-card catalog and sharded it into 6 split core chunks (<= 1.2 MB JSON each) and 106 deterministic size-bounded passage shards (<= 1.5 MB decimal JSON each)."
     }
   ],
   "upstreamAlignmentTarget": {
     "repo": "nihongo-srs",
     "targetPr": "PR-5.5",
     "targetRelease": "3.6.2+20260803141815",
-    "note": "Bunki-app is aligned on a single JMdict/KANJIDIC2 release (3.6.2+20260803141815). Upstream nihongo-srs alignment to this same pin is tracked for PR-5.5."
+    "note": "Both Bunki-app and upstream nihongo-srs tools/build_token_dictionary.py are now unified on the single pinned JMdict/KANJIDIC2 release 3.6.2+20260803141815 (zero dual-release drift)."
   }
 }

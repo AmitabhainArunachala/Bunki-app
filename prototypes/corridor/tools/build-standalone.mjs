@@ -220,8 +220,10 @@ function extractJsonRefs(siteDir, rel, abs) {
   if (rel === 'data/shared-study/dictionary-v2/manifest.json') {
     try {
       const v2 = JSON.parse(readFileSync(abs, 'utf8'));
-      if (typeof v2?.core?.path === 'string') {
-        addRef(`data/shared-study/dictionary-v2/${v2.core.path}`, 'json-manifest-ref');
+      for (const chunk of v2?.core?.chunks || []) {
+        if (typeof chunk?.path === 'string') {
+          addRef(`data/shared-study/dictionary-v2/${chunk.path}`, 'json-manifest-ref');
+        }
       }
       for (const shard of v2?.shards || []) {
         if (typeof shard?.path === 'string') {
@@ -594,12 +596,13 @@ function assertOutsideCheckout(targetPath, label) {
   );
 }
 
-const MAX_EMBEDDED_SHARD_JSON_BYTES = 1572864;
+const MAX_EMBEDDED_SHARD_JSON_BYTES = 1500000;
+const MAX_EMBEDDED_CORE_CHUNK_JSON_BYTES = 1200000;
 
 /**
  * Emit individually addressable inert DOM blocks for a v2-sharded offline
- * dictionary (`manifest.json` + `core.json.gz` + every `shards/p-*.json.gz`).
- * Each compressed shard is stored as its own `<script type="application/gzip+base64">`
+ * dictionary (`manifest.json` + split `core/c-*.json.gz` + every `shards/p-*.json.gz`).
+ * Each compressed chunk/shard is stored as its own `<script type="application/gzip+base64">`
  * block so standalone `file://` HTML lazily base64-decodes and gunzips only the
  * active passage shard on demand with zero `fetch('file://')` calls.
  */
@@ -611,6 +614,11 @@ export function embedSharedDictionaryV2Blocks(shardedDir, { prefix = 'nsrs-dict-
   const manifest = JSON.parse(manifestBytes.toString('utf8'));
   assert.equal(manifest?.format, 'nsrs-offline-dictionary/v2-sharded', 'Expected v2-sharded dictionary manifest');
   assert.equal(manifest?.version, 2, 'Expected v2-sharded dictionary manifest version 2');
+  assert(
+    Number.isSafeInteger(manifest.maxShardJsonBytes) && manifest.maxShardJsonBytes <= MAX_EMBEDDED_SHARD_JSON_BYTES,
+    `Manifest maxShardJsonBytes exceeds ${MAX_EMBEDDED_SHARD_JSON_BYTES}`,
+  );
+  assert(Array.isArray(manifest.core?.chunks) && manifest.core.chunks.length > 0, 'Expected split core chunks');
   assert(Array.isArray(manifest.shards) && manifest.shards.length > 0, 'Expected at least one passage shard');
 
   const safeRel = (rel) =>
@@ -620,15 +628,20 @@ export function embedSharedDictionaryV2Blocks(shardedDir, { prefix = 'nsrs-dict-
     !rel.includes('\\') &&
     !rel.split('/').some((part) => !part || part === '.' || part === '..');
 
-  assert(safeRel(manifest.core?.path), 'Invalid core path in v2-sharded manifest');
-  const coreBytes = readFileSync(join(root, manifest.core.path));
-  assert.equal(coreBytes.length, manifest.core.gzipBytes, 'core.json.gz byte length mismatch');
-  assert.equal(sha(coreBytes), manifest.core.gzipSha256, 'core.json.gz SHA-256 mismatch');
-
   const blocks = [
     `<script type="application/json" id="${prefix}manifest">${manifestBytes.toString('utf8').replace(/</g, '\\u003c')}</script>`,
-    `<script type="application/gzip+base64" id="${prefix}core">${coreBytes.toString('base64')}</script>`,
   ];
+  for (const chunk of manifest.core.chunks) {
+    assert(safeRel(chunk?.path), `Invalid core chunk path: ${chunk?.id}`);
+    assert(
+      Number.isSafeInteger(chunk.jsonBytes) && chunk.jsonBytes > 0 && chunk.jsonBytes <= MAX_EMBEDDED_CORE_CHUNK_JSON_BYTES,
+      `Core chunk ${chunk?.id} exceeds ${MAX_EMBEDDED_CORE_CHUNK_JSON_BYTES} uncompressed JSON bytes`,
+    );
+    const chunkBytes = readFileSync(join(root, chunk.path));
+    assert.equal(chunkBytes.length, chunk.gzipBytes, `Core chunk ${chunk.id} byte length mismatch`);
+    assert.equal(sha(chunkBytes), chunk.gzipSha256, `Core chunk ${chunk.id} SHA-256 mismatch`);
+    blocks.push(`<script type="application/gzip+base64" id="${prefix}core-${chunk.id}">${chunkBytes.toString('base64')}</script>`);
+  }
   for (const shard of manifest.shards) {
     assert(safeRel(shard?.path), `Invalid shard path: ${shard?.id}`);
     assert(
@@ -645,6 +658,7 @@ export function embedSharedDictionaryV2Blocks(shardedDir, { prefix = 'nsrs-dict-
     html: blocks.join('\n'),
     manifestSha256,
     contentHash: manifest.contentHash,
+    coreChunkCount: manifest.core.chunks.length,
     shardCount: manifest.shards.length,
     blockCount: blocks.length,
     prefix,
@@ -1100,8 +1114,48 @@ async function runCli(argv) {
     .join('\n');
 
   const embeddedSharedDictionaryV2 = embedSharedDictionaryV2
-    ? embedSharedDictionaryV2Blocks(resolve(CORRIDOR, 'data/shared-study/dictionary-v2'))
+    ? (() => {
+        const blocks = embedSharedDictionaryV2Blocks(resolve(CORRIDOR, 'data/shared-study/dictionary-v2'));
+        const loaderB64 = readFileSync(resolve(CORRIDOR, 'vendor/shared-study-engine/client/app/dictionary-loader.mjs')).toString('base64');
+        const preparerB64 = readFileSync(resolve(CORRIDOR, 'vendor/shared-study-engine/client/player/dictionary.mjs')).toString('base64');
+        return { ...blocks, loaderB64, preparerB64 };
+      })()
     : null;
+  const embeddedSharedDictionaryRuntimeScripts = embeddedSharedDictionaryV2
+    ? `<script type="application/octet-stream" id="standalone-shared-dict-loader">${embeddedSharedDictionaryV2.loaderB64}</script>\n<script type="application/octet-stream" id="standalone-shared-dict-preparer">${embeddedSharedDictionaryV2.preparerB64}</script>`
+    : '';
+  const embeddedSharedDictionaryBootCode = embeddedSharedDictionaryV2
+    ? `// Production lazy v2-sharded dictionary runtime for standalone file:// HTML (zero fetch('file://')).
+{
+  const dictLoaderNode = document.getElementById('standalone-shared-dict-loader');
+  const dictPreparerNode = document.getElementById('standalone-shared-dict-preparer');
+  const dictLoaderUrl = standaloneModuleUrl(dictLoaderNode.textContent);
+  const dictPreparerUrl = standaloneModuleUrl(dictPreparerNode.textContent);
+  dictLoaderNode.remove();
+  dictPreparerNode.remove();
+  let modulesPromise = null;
+  const loadModules = () => (modulesPromise ||= Promise.all([import(dictLoaderUrl), import(dictPreparerUrl)]));
+  const api = Object.freeze({
+    manifestSha256: ${JSON.stringify(embeddedSharedDictionaryV2.manifestSha256)},
+    contentHash: ${JSON.stringify(embeddedSharedDictionaryV2.contentHash)},
+    coreChunkCount: ${embeddedSharedDictionaryV2.coreChunkCount},
+    shardCount: ${embeddedSharedDictionaryV2.shardCount},
+    prefix: ${JSON.stringify(embeddedSharedDictionaryV2.prefix)},
+    async open(catalog = []) {
+      const [loaderMod, dictMod] = await loadModules();
+      const store = loaderMod.createEmbeddedDictionaryStore(document, { prefix: ${JSON.stringify(embeddedSharedDictionaryV2.prefix)} });
+      const loaded = await loaderMod.loadOfflineDictionary({
+        build: { dictionaryManifestSha256: ${JSON.stringify(embeddedSharedDictionaryV2.manifestSha256)} },
+        embeddedStore: store,
+      });
+      const dictionary = await dictMod.prepareOfflineDictionary(loaded, catalog);
+      return { dictionary, store };
+    },
+  });
+  window.__KAIRO_SHARED_DICTIONARY_V2__ = api;
+  window.__NSRS_STANDALONE_DICT_V2__ = api;
+}`
+    : '';
 
   // the drift layer self-mounts and sleeps until the corridor wakes it; its
   // emitter asserts the file carries no "</script" sequence, so inlining is safe
@@ -1131,6 +1185,7 @@ ${tsfsrs}
 window.__TSFSRS__ = { ${EXPORTS.join(', ')} };
 </script>
 <script type="application/octet-stream" id="standalone-record-module">${recordRuntimeBase64}</script>
+${embeddedSharedDictionaryRuntimeScripts}
 <script type="application/json" id="standalone-assessment-assets">${JSON.stringify(assessmentPack).replace(/</g, '\\u003c')}</script>
 <script type="application/octet-stream" id="standalone-guided-sprite">${guidedSprite.toString('base64')}</script>
 <script type="application/octet-stream" id="standalone-shelf-art">${shelfArt.toString('base64')}</script>
@@ -1206,6 +1261,7 @@ window.__KAIRO_GUIDED_STYLE_URL__ = guidedStyleUrl(guidedStyles.session);
 window.__KAIRO_GUIDED_MOMENTS_STYLE_URL__ = guidedStyleUrl(
   guidedStyles.moments.split(${JSON.stringify(GUIDED_SPRITE_REF)}).join("url('" + guidedSpriteUrl + "')"));
 window.__KAIRO_GUIDED_SPRITE_URL__ = guidedSpriteUrl;
+${embeddedSharedDictionaryBootCode}
 ${appScript}
 </script>`;
 
@@ -1327,9 +1383,11 @@ ${BODY}
               embeddedSharedDictionaryV2: {
                 manifestSha256: embeddedSharedDictionaryV2.manifestSha256,
                 contentHash: embeddedSharedDictionaryV2.contentHash,
+                coreChunkCount: embeddedSharedDictionaryV2.coreChunkCount,
                 shardCount: embeddedSharedDictionaryV2.shardCount,
                 blockCount: embeddedSharedDictionaryV2.blockCount,
                 prefix: embeddedSharedDictionaryV2.prefix,
+                wiredRuntime: true,
               },
             }
           : {}),

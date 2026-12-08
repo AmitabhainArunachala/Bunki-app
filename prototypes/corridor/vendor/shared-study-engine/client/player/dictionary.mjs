@@ -158,7 +158,10 @@ async function prepareShardedDictionary(input,catalog,options={}){
  // while activeShard strictly obeys maxActiveShards === 1 (evict-before-load).
  const passageCache=new Map();
  const passageCacheByText=new Map();
- let peakDecodedDictionaryBytes=Math.max(coreJsonBytes,Number.isSafeInteger(input.bootDecodePeakBytes)?input.bootDecodePeakBytes:coreJsonBytes);
+ const bootDecodePeakBytes=Number.isSafeInteger(input.bootDecodePeakBytes)&&input.bootDecodePeakBytes>0?input.bootDecodePeakBytes:coreJsonBytes;
+ const coreChunkCount=Number.isSafeInteger(input.coreChunkCount)?input.coreChunkCount:(Array.isArray(input.manifest.core?.chunks)?input.manifest.core.chunks.length:1);
+ let peakDecodedDictionaryBytes=Math.max(coreJsonBytes,bootDecodePeakBytes);
+ let lastDecodePeakBytes=0;
  const recordPeak=()=>{
   const current=coreJsonBytes+activeShardJsonBytes+passageCacheBytes+decodeScratchBytes;
   if(current>peakDecodedDictionaryBytes)peakDecodedDictionaryBytes=current;
@@ -213,11 +216,17 @@ async function prepareShardedDictionary(input,catalog,options={}){
    const meta=shardById.get(shardId);
    // STRICT EVICT-BEFORE-LOAD: release previous shard before fetching/decoding the next.
    if(evictActiveShard())evictedBeforeLoadCount++;
-   decodeScratchBytes=meta.gzipBytes+meta.jsonBytes;
+   // Account honestly for full transient peak during gunzip (gzip + Uint8Array) or JSON.parse (Uint8Array + decoded UTF-8 string).
+   const estimatedDecodePeak=Math.max(meta.gzipBytes+meta.jsonBytes,meta.jsonBytes*2);
+   decodeScratchBytes=estimatedDecodePeak;
    recordPeak();
    try{
     const raw=await input.loadShard(shardId);
-    // Compressed buffer is now released; count transient raw JSON + parsed structures.
+    const actualDecodePeak=Number.isSafeInteger(raw.decodePeakBytes)&&raw.decodePeakBytes>0?raw.decodePeakBytes:estimatedDecodePeak;
+    lastDecodePeakBytes=actualDecodePeak;
+    decodeScratchBytes=actualDecodePeak;
+    recordPeak();
+    // Raw decode buffers are released; count parsed JSON object + compiled shard map concurrently during compilation.
     decodeScratchBytes=raw.jsonBytes;
     activeShardJsonBytes=raw.jsonBytes;
     recordPeak();
@@ -371,6 +380,9 @@ async function prepareShardedDictionary(input,catalog,options={}){
   return Object.freeze({
    format:V2_SHARDED_FORMAT,
    coreJsonBytes,
+   coreChunkCount,
+   bootDecodePeakBytes,
+   lastDecodePeakBytes,
    activeShardId,
    activeShardJsonBytes,
    passageCacheBytes,

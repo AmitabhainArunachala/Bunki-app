@@ -18,7 +18,7 @@
   },
   "source": {
     "repository": "nihongo-srs",
-    "commit": "6afbc60aaeee3772a1293f46b0380ead4551b476",
+    "commit": "78fe1b6b218c5d7e726a0230bddd38a8866a179e",
     "mode": "committed",
     "changedFiles": []
   },
@@ -158,8 +158,8 @@
     },
     {
       "path": "client/app/dictionary-loader.mjs",
-      "bytes": 13499,
-      "sha256": "5ac01560b434f04b3358f0f48fc76e17818fdb03bf9f0002d992abec0034754d"
+      "bytes": 18345,
+      "sha256": "e63f21c3c06de65f22af04cf7cda9c1a1fef3087f6848eb8f3f85648492e45a8"
     },
     {
       "path": "client/app/ear.mjs",
@@ -1658,8 +1658,8 @@
     },
     {
       "path": "client/player/dictionary.mjs",
-      "bytes": 21067,
-      "sha256": "26aaf39009ceebc1517c80ab193ed7307d7aab54e8bd9ee36a5ca1a385f7bcda"
+      "bytes": 21881,
+      "sha256": "8ddb6ab694279716505e54588a56ab69bb130eaad5942659851e55f723d09f5d"
     },
     {
       "path": "client/player/kinsoku.mjs",
@@ -1817,5 +1817,5 @@
       "sha256": "adab18734248871867be9cf62fa25b58cce3f3f37a34a81e714b0b1b26e10dba"
     }
   ],
-  "closureSha256": "1cc65c45386a8f8c49e1cdd9ba404ddbecd048b155b7fe5b6a68b859cba36c92"
+  "closureSha256": "d2452d26a43d7f7256ae89910fef6925e1a14098db739dfadd794fa39f8701fd"
 }

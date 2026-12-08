@@ -22,28 +22,28 @@
     "reviews.json": "db50c4ae88dc4770605edf3c38f8dc3c280dd8d4c2a79cc58decc82484a23ef3",
     "grammar.json": "a3b576d32bdc08f9424eb96cf40c352cc422a5ef22cfaf78a665bb488de1993f",
     "grammar-reviews.json": "47f47e81e54bb5c348d7c0182803b01e7bbe4672a8014cd345661fdb1f17288a",
-    "dictionary-v2/manifest.json": "b78aff29c312774eb7c54e37696fd9733315cf15f99abbd9d3c4a11129c80433"
+    "dictionary-v2/manifest.json": "a949ba8497696eb5f6ef9e557ce858757b125e4907a916168c8eb23671860290"
   },
   "sourceMasterSha256": "86814c0801e3c77bc34c4be47e4a1c5f6da926b6bc3df90692f77e258136e021",
   "sourcePassageReadingsSha256": "b90a8fe5290163b28258e2d5c84b87795e8a95d59288663aa4bfb085a61fd446",
   "dictionaryFormat": "nsrs-offline-dictionary/v2-sharded",
   "dictionaryManifestPath": "dictionary-v2/manifest.json",
-  "dictionaryManifestSha256": "b78aff29c312774eb7c54e37696fd9733315cf15f99abbd9d3c4a11129c80433",
-  "dictionaryManifestBytes": 79630,
-  "dictionaryContentHash": "2f931aced125e96a8f0395969a827349e7c9a4044d14cdb756957e037478f381",
-  "dictionaryCoreSha256": "a35d9d795e5bb1266d95344b0f12a87c4b7a23bb52cf9d0aa23d9291f6388a67",
-  "dictionaryCoreBytes": 1591117,
-  "dictionaryCoreJSONSha256": "3015145ef60e82342b1365ca8a5776992225e72a7c16b5e0f82db3083ed19150",
-  "dictionaryCoreJSONBytes": 5779295,
-  "dictionaryShardCount": 101,
-  "dictionaryMaxShardJSONBytes": 1572864,
-  "dictionaryTotalGzipBytes": 26104452,
-  "dictionaryJSONBytes": 163460580,
+  "dictionaryManifestSha256": "a949ba8497696eb5f6ef9e557ce858757b125e4907a916168c8eb23671860290",
+  "dictionaryManifestBytes": 85248,
+  "dictionaryContentHash": "e1934caa8fbe2aa652546a83f1c1c243c2de9bfbaea8a38177a0d0aa4931d859",
+  "dictionaryCoreChunkCount": 6,
+  "dictionaryCoreMaxChunkJSONBytes": 1200000,
+  "dictionaryCoreTotalGzipBytes": 1593194,
+  "dictionaryCoreJSONBytes": 5777083,
+  "dictionaryShardCount": 106,
+  "dictionaryMaxShardJSONBytes": 1500000,
+  "dictionaryTotalGzipBytes": 26112746,
+  "dictionaryJSONBytes": 163465031,
   "dictionaryCoverage": {
     "passage": {
-      "content": 371792,
-      "resolved": 365833,
-      "ratio": 0.983972
+      "content": 371806,
+      "resolved": 365848,
+      "ratio": 0.983976
     },
     "definition": {
       "content": 52987,
@@ -51,9 +51,9 @@
       "ratio": 0.992904
     },
     "collocation": {
-      "content": 29499,
-      "resolved": 28050,
-      "ratio": 0.95088
+      "content": 29501,
+      "resolved": 28052,
+      "ratio": 0.950883
     }
   }
 }

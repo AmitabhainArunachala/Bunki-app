@@ -286,14 +286,23 @@ describe('shared canonical v2-sharded dictionary binding (PR-5.5)', () => {
         ja: text,
       },
     ];
-    const coreObj = {
-      format: 'nsrs-offline-dictionary-core/v2',
+    const coreEntriesObj = {
+      format: 'nsrs-offline-dictionary-core-chunk/v2',
       version: 2,
+      chunkId: 'c-00',
+      kind: 'entries',
       entries: {
         nuku: { lemma: '抜く', reading: 'ぬく', glosses: ['to extract'], source: 'JMdict' },
       },
+    };
+    const coreKanjiObj = {
+      format: 'nsrs-offline-dictionary-core-chunk/v2',
+      version: 2,
+      chunkId: 'c-01',
+      kind: 'kanji',
       kanji: { 募: { readings: ['ボ', 'つのる'], meanings: ['recruit'] } },
       attribution: { source: 'EDRDG', license: 'CC BY-SA 4.0' },
+      jmdictPin: { release: '3.6.2+20260803141815' },
     };
     const shardObj = {
       format: 'nsrs-offline-dictionary-shard/v2',
@@ -317,17 +326,36 @@ describe('shared canonical v2-sharded dictionary binding (PR-5.5)', () => {
         },
       },
     };
-    const corePlain = Buffer.from(JSON.stringify(coreObj));
-    const coreGz = gzipSync(corePlain);
+    const core0Plain = Buffer.from(JSON.stringify(coreEntriesObj));
+    const core0Gz = gzipSync(core0Plain);
+    const core1Plain = Buffer.from(JSON.stringify(coreKanjiObj));
+    const core1Gz = gzipSync(core1Plain);
     const shardPlain = Buffer.from(JSON.stringify(shardObj));
     const shardGz = gzipSync(shardPlain);
-    const coreMeta = {
-      path: 'core.json.gz',
-      gzipBytes: coreGz.length,
-      gzipSha256: sha(coreGz),
-      jsonBytes: corePlain.length,
-      jsonSha256: sha(corePlain),
-    };
+    const coreChunks = [
+      {
+        id: 'c-00',
+        kind: 'entries',
+        path: 'core/c-00.json.gz',
+        gzipBytes: core0Gz.length,
+        gzipSha256: sha(core0Gz),
+        jsonBytes: core0Plain.length,
+        jsonSha256: sha(core0Plain),
+        count: 1,
+      },
+      {
+        id: 'c-01',
+        kind: 'kanji',
+        path: 'core/c-01.json.gz',
+        gzipBytes: core1Gz.length,
+        gzipSha256: sha(core1Gz),
+        jsonBytes: core1Plain.length,
+        jsonSha256: sha(core1Plain),
+        count: 1,
+      },
+    ];
+    const coreTotalGzipBytes = core0Gz.length + core1Gz.length;
+    const coreTotalJsonBytes = core0Plain.length + core1Plain.length;
     const shardMeta = {
       id: 'p-000',
       path: 'shards/p-000.json.gz',
@@ -344,7 +372,7 @@ describe('shared canonical v2-sharded dictionary binding (PR-5.5)', () => {
         JSON.stringify({
           format: 'nsrs-offline-dictionary/v2-sharded',
           version: 2,
-          core: coreMeta,
+          core: { chunks: coreChunks },
           shards: [shardMeta],
         }),
       ),
@@ -352,9 +380,14 @@ describe('shared canonical v2-sharded dictionary binding (PR-5.5)', () => {
     const manifest = {
       format: 'nsrs-offline-dictionary/v2-sharded',
       version: 2,
-      maxShardJsonBytes: 1572864,
+      maxShardJsonBytes: 1500000,
       contentHash,
-      core: coreMeta,
+      core: {
+        maxChunkJsonBytes: 1200000,
+        totalGzipBytes: coreTotalGzipBytes,
+        totalJsonBytes: coreTotalJsonBytes,
+        chunks: coreChunks,
+      },
       shards: [shardMeta],
       rangeIndex: [
         {
@@ -368,12 +401,16 @@ describe('shared canonical v2-sharded dictionary binding (PR-5.5)', () => {
         entries: 1,
         kanji: 1,
         passages: 1,
+        coreChunks: 2,
         shards: 1,
-        totalGzipBytes: coreGz.length + shardGz.length,
-        totalJsonBytes: corePlain.length + shardPlain.length,
+        totalGzipBytes: coreTotalGzipBytes + shardGz.length,
+        totalJsonBytes: coreTotalJsonBytes + shardPlain.length,
+        maxCoreChunkJsonBytes: Math.max(core0Plain.length, core1Plain.length),
         maxShardJsonBytes: shardPlain.length,
       },
-      attribution: coreObj.attribution,
+      attribution: coreKanjiObj.attribution,
+      jmdictPin: { release: '3.6.2+20260803141815' },
+      source: { jmdictRelease: '3.6.2+20260803141815' },
     };
     const manifestBytes = Buffer.from(JSON.stringify(manifest) + '\n');
     const build = {
@@ -383,14 +420,14 @@ describe('shared canonical v2-sharded dictionary binding (PR-5.5)', () => {
       dictionaryManifestSha256: sha(manifestBytes),
       dictionaryManifestBytes: manifestBytes.length,
       dictionaryContentHash: contentHash,
-      dictionaryCoreSha256: coreMeta.gzipSha256,
-      dictionaryCoreBytes: coreMeta.gzipBytes,
-      dictionaryCoreJSONSha256: coreMeta.jsonSha256,
-      dictionaryCoreJSONBytes: coreMeta.jsonBytes,
+      dictionaryCoreChunkCount: 2,
+      dictionaryCoreMaxChunkJSONBytes: 1200000,
+      dictionaryCoreTotalGzipBytes: coreTotalGzipBytes,
+      dictionaryCoreJSONBytes: coreTotalJsonBytes,
       dictionaryShardCount: 1,
-      dictionaryMaxShardJSONBytes: 1572864,
-      dictionaryTotalGzipBytes: coreGz.length + shardGz.length,
-      dictionaryJSONBytes: corePlain.length + shardPlain.length,
+      dictionaryMaxShardJSONBytes: 1500000,
+      dictionaryTotalGzipBytes: coreTotalGzipBytes + shardGz.length,
+      dictionaryJSONBytes: coreTotalJsonBytes + shardPlain.length,
       files: {
         'catalog.json': source.catalogSha256,
         'registry.json': source.registrySha256,
@@ -407,25 +444,26 @@ describe('shared canonical v2-sharded dictionary binding (PR-5.5)', () => {
         manifestSha256: sha(manifestBytes),
         manifestBytes: manifestBytes.length,
         contentHash,
-        coreSha256: coreMeta.gzipSha256,
-        coreBytes: coreMeta.gzipBytes,
-        coreJsonSha256: coreMeta.jsonSha256,
-        coreJsonBytes: coreMeta.jsonBytes,
+        coreChunkCount: 2,
+        coreMaxChunkJsonBytes: 1200000,
+        coreTotalGzipBytes,
+        coreJsonBytes: coreTotalJsonBytes,
         shardCount: 1,
-        maxShardJsonBytes: 1572864,
-        totalGzipBytes: coreGz.length + shardGz.length,
-        totalJsonBytes: corePlain.length + shardPlain.length,
+        maxShardJsonBytes: 1500000,
+        totalGzipBytes: coreTotalGzipBytes + shardGz.length,
+        totalJsonBytes: coreTotalJsonBytes + shardPlain.length,
       },
     };
     const files = new Map([
       ['dictionary-v2/manifest.json', manifestBytes],
-      ['dictionary-v2/core.json.gz', coreGz],
+      ['dictionary-v2/core/c-00.json.gz', core0Gz],
+      ['dictionary-v2/core/c-01.json.gz', core1Gz],
       ['dictionary-v2/shards/p-000.json.gz', shardGz],
     ]);
     return { binding, build, buildBytes, files, catalog, text };
   }
 
-  it('authenticates v2-sharded manifest/core/shards and lazily loads passages on demand', async () => {
+  it('authenticates v2-sharded manifest/split-core/shards and lazily loads passages on demand', async () => {
     const f = v2Fixture();
     expect(
       await verifySharedDictionaryArtifact(f.binding, f.buildBytes, {
@@ -442,13 +480,18 @@ describe('shared canonical v2-sharded dictionary binding (PR-5.5)', () => {
         return new Response(f.files.get(rel));
       },
     });
-    expect(requested).toEqual(['dictionary-v2/manifest.json', 'dictionary-v2/core.json.gz']);
+    expect(requested).toEqual([
+      'dictionary-v2/manifest.json',
+      'dictionary-v2/core/c-00.json.gz',
+      'dictionary-v2/core/c-01.json.gz',
+    ]);
     const dict = await prepareOfflineDictionary(loaded, f.catalog);
     expect(dict.memoryStats().shardLoads).toBe(0);
     await dict.ensureCardPassages(f.catalog[0]);
     expect(requested).toEqual([
       'dictionary-v2/manifest.json',
-      'dictionary-v2/core.json.gz',
+      'dictionary-v2/core/c-00.json.gz',
+      'dictionary-v2/core/c-01.json.gz',
       'dictionary-v2/shards/p-000.json.gz',
     ]);
     expect(dict.segments(f.catalog[0], f.text, 'passage')[0]).toMatchObject({
@@ -466,9 +509,9 @@ describe('shared canonical v2-sharded dictionary binding (PR-5.5)', () => {
     ).toMatchObject({ kind: 'dictionary', lemma: '抜く', reading: 'ぬく' });
   });
 
-  it('refuses oversized maxShardJsonBytes and tampered shard bytes fail-closed', async () => {
+  it('refuses oversized maxShardJsonBytes (> 1,500,000 B decimal) and tampered shard bytes fail-closed', async () => {
     const f = v2Fixture();
-    f.binding.dictionary.maxShardJsonBytes = 1572864 + 1;
+    f.binding.dictionary.maxShardJsonBytes = 1500001;
     expect(() => sharedDictionaryBuild(f.binding, f.build)).toThrow(
       'shared-dictionary-binding-required',
     );

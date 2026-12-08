@@ -28,7 +28,7 @@
     "release": "3.6.2+20260803141815",
     "dictionaryDate": "2026-08-03",
     "databaseVersion": "2026-215",
-    "sha256": "d28fd6546a245a00a0facbab7907435f155bc5f9c54fd7d6aad98a7c199fb87b"
+    "sha256": "196264746ff9cf7737784f98744efb30514d25f6a9e66b57d2b8b00d250f7ee5"
   },
   "excludedFromPackagedRuntime": [
     "data/share_alike/parts-graph/bricks.json",

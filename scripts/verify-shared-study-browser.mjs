@@ -479,13 +479,17 @@ try {
     '/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
     '/vendor/shared-study-engine/client/vendor/srs-core.mjs',
   ]);
-  assert.deepEqual(
-    normalRequests.filter(
-      (path) =>
-        !canonicalSchedulerPaths.has(path) &&
-        (path.includes('/vendor/shared-study-engine/') || path.includes('/data/shared-study')),
+  const normalSharedEngineRequests = [
+    ...new Set(
+      normalRequests.filter(
+        (path) => path.includes('/vendor/shared-study-engine/') || path.includes('/data/shared-study'),
+      ),
     ),
-    [],
+  ].sort();
+  assert.deepEqual(
+    normalSharedEngineRequests,
+    [...canonicalSchedulerPaths].sort(),
+    'Normal routes may load ONLY the two PR-5a canonical scheduler files and ZERO other shared-study engine or data files',
   );
   assert.deepEqual(
     normalRequests.filter(
@@ -939,8 +943,14 @@ try {
     'unpaired-preview-phone-controls-use-canonical-presentation',
     'phone-practice-has-no-grade-or-permit-side-effect',
   );
-  // Stage the full sharded v2 dictionary under explicit build-ID offline-ready verification
-  // so a previously unopened passage (一本) works offline after reload.
+  // Await the shipped shared-frame app's OWN automatic SW PIN_TAB + STAGE flow
+  // (zero test-injected STAGE message) so a previously unopened passage (一本)
+  // works offline after reload.
+  await onlineFrame.waitForFunction(
+    () => document.documentElement.dataset.dictionaryOfflineReady === 'true',
+    null,
+    { timeout: 120000 },
+  );
   const stagedOffline = await offlinePage.evaluate(async () => {
     const controller = navigator.serviceWorker.controller;
     if (!controller) throw new Error('service-worker-controller-missing');
@@ -955,15 +965,10 @@ try {
     const bindingJson = await bindingResp.json();
     const manifestResp = await fetch('/data/shared-study/dictionary-v2/manifest.json');
     const manifestJson = await manifestResp.json();
-    const stageResult = await rpc({
+    const statusResult = await rpc({
       type: 'nsrs-offline-dict/v2',
-      action: 'STAGE',
+      action: 'STATUS',
       buildId: bindingJson.dictionary.contentHash,
-      base: '/data/shared-study/dictionary-v2/',
-      manifestPath: 'manifest.json',
-      manifestSha256: bindingJson.dictionary.manifestSha256,
-      manifestBytes: bindingJson.dictionary.manifestBytes,
-      manifest: manifestJson,
     });
     const names = await caches.keys();
     const paths = new Set(
@@ -971,24 +976,27 @@ try {
         .flat()
         .map((request) => new URL(request.url).pathname),
     );
+    const allCoreChunksCached = manifestJson.core.chunks.every((c) =>
+      paths.has(`/data/shared-study/dictionary-v2/${c.path}`),
+    );
     return {
       build: paths.has('/data/shared-study/BUILD.json'),
       manifest: paths.has('/data/shared-study/dictionary-v2/manifest.json'),
-      core: paths.has('/data/shared-study/dictionary-v2/core.json.gz'),
-      offlineReady: stageResult?.offlineReady === true,
-      verifiedCount: stageResult?.verifiedCount ?? 0,
-      expectedCount: manifestJson.shards.length + 2,
+      allCoreChunksCached,
+      offlineReady: statusResult?.offlineReady === true,
+      verifiedCount: statusResult?.verifiedCount ?? 0,
+      expectedCount: manifestJson.core.chunks.length + manifestJson.shards.length + 1,
     };
   });
   assert.deepEqual(stagedOffline, {
     build: true,
     manifest: true,
-    core: true,
+    allCoreChunksCached: true,
     offlineReady: true,
-    verifiedCount: dictionaryBinding.shardCount + 2,
-    expectedCount: dictionaryBinding.shardCount + 2,
+    verifiedCount: dictionaryBinding.coreChunkCount + dictionaryBinding.shardCount + 1,
+    expectedCount: dictionaryBinding.coreChunkCount + dictionaryBinding.shardCount + 1,
   });
-  receipt.checks.push('explicit-shared-use-stages-verified-sharded-dictionary-offline-ready');
+  receipt.checks.push('shipped-shared-frame-auto-stages-verified-sharded-dictionary-offline-ready');
   await offlineContext.setOffline(true);
   await offlinePage.reload({ waitUntil: 'domcontentloaded' });
   await offlinePage.locator('[data-shared-study-frame]').waitFor({ timeout: 60000 });

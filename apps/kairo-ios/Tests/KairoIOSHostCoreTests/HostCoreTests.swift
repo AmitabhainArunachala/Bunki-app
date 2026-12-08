@@ -14,7 +14,7 @@ final class HostCoreTests: XCTestCase, @unchecked Sendable {
             "manifest.webmanifest": Data("{}".utf8),
             "audio.mp3": Data((0..<255).map(UInt8.init)),
             "data/shared-study/dictionary-v2/manifest.json": Data("{\"format\":\"nsrs-offline-dictionary/v2-sharded\",\"version\":2}".utf8),
-            "data/shared-study/dictionary-v2/core.json.gz": Data([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0xae, 0x05, 0x00, 0x43, 0xbe, 0xb7, 0xe8, 0x02, 0x00, 0x00, 0x00]),
+            "data/shared-study/dictionary-v2/core/c-00.json.gz": Data([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0xae, 0x05, 0x00, 0x43, 0xbe, 0xb7, 0xe8, 0x02, 0x00, 0x00, 0x00]),
             "data/shared-study/dictionary-v2/shards/p-000.json.gz": Data([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0xae, 0x05, 0x00, 0x43, 0xbe, 0xb7, 0xe8, 0x02, 0x00, 0x00, 0x00]),
         ]
         let entries: [[String: Any]] = try values.keys.sorted().map { path in
@@ -45,6 +45,18 @@ final class HostCoreTests: XCTestCase, @unchecked Sendable {
         }
         XCTAssertTrue(HostPolicy.isAppBlobURL(URL(string: "blob:http://localhost:43187/abc")))
         XCTAssertFalse(HostPolicy.isAppBlobURL(URL(string: "blob:https://example.org/abc")))
+        XCTAssertTrue(HostPolicy.isAppSubframeURL(URL(string: "http://localhost:43187/decks/player/shared-frame.html")))
+        XCTAssertTrue(HostPolicy.isAppSubframeURL(URL(string: "http://localhost:43187/decks/player/shared-frame.html?deck=n2")))
+        for bad in [
+            "http://localhost:43187/index.html",
+            "http://localhost:43187/decks/player/../index.html",
+            "http://localhost:43187/decks/player/%2e%2e/index.html",
+            "http://127.0.0.1:43187/decks/player/shared-frame.html",
+            "https://example.org/decks/player/shared-frame.html",
+            "file:///decks/player/shared-frame.html",
+        ] {
+            XCTAssertFalse(HostPolicy.isAppSubframeURL(URL(string: bad)), bad)
+        }
     }
 
     func testArtifactIdentityAndMutationFailClosed() throws {

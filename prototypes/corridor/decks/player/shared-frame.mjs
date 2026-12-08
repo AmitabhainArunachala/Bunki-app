@@ -1,6 +1,6 @@
 import {mountStudyApp} from '../../vendor/shared-study-engine/client/app/app.mjs';
 import * as grammar from '../../vendor/shared-study-engine/client/grammar/renderer.mjs';
-import {loadOfflineDictionary} from '../../vendor/shared-study-engine/client/app/dictionary-loader.mjs';
+import {createEmbeddedDictionaryStore,loadOfflineDictionary} from '../../vendor/shared-study-engine/client/app/dictionary-loader.mjs';
 import {prepareOfflineDictionary} from '../../vendor/shared-study-engine/client/player/dictionary.mjs';
 import {bindStudyPresentation,bindSharedStudyViewport} from '../../shared-study-presentation.mjs';
 import {moduleForSharedDeck,sharedDictionaryBuild} from '../../shared-study-content.mjs';
@@ -50,10 +50,14 @@ try {
   // Keep exact frozen source bytes, then attach grammar's local WeakMap records.
   const catalog=structuredClone(adapter.catalog).map(entry=>entry.module==='grammar'?{...entry,grammarRecord:records.get(entry.noteGuid),grammarTask:tasks.get(entry.taskKey)}:entry);
   // Only this explicitly bound shared frame opens the sharded v2 dictionary
-  // (manifest + core at boot; passage shards loaded lazily with evict-before-load).
+  // (manifest + split core chunks at boot; passage shards loaded lazily with evict-before-load).
   openingStatus('辞書を開いています…','Opening the study dictionary…');
+  const embeddedDoc=document.getElementById('nsrs-dict-v2-manifest')?document:(window.parent&&window.parent!==window&&window.parent.document?.getElementById('nsrs-dict-v2-manifest')?window.parent.document:null);
+  const embeddedStore=(location.protocol==='file:'||embeddedDoc)?createEmbeddedDictionaryStore(embeddedDoc||document):null;
   const dictionaryInput=await loadOfflineDictionary({
-    build:sharedDictionaryBuild(binding,build),base:new URL('../../data/shared-study/',import.meta.url).href,
+    build:sharedDictionaryBuild(binding,build),
+    base:new URL('../../data/shared-study/',import.meta.url).href,
+    ...(embeddedStore?{embeddedStore}:{}),
   });
   openingStatus('例文と辞書の対応を確認しています…','Checking dictionary entries against the study passages…');
   const dictionary=await prepareOfflineDictionary(dictionaryInput,catalog);
@@ -175,10 +179,84 @@ try {
   };
   window.addEventListener('resize', onResize);
   if(params.get('start')==='1')root.querySelector('[data-start]')?.click();
-  window.bunkiSharedStudy=Object.freeze({app,backend:adapter.backend,store:adapter.store,catalog,dictionary});
+  // Automatic SW offline-ready staging & tab pinning for sharded v2 dictionaries.
+  // Silent machine state only (DESIGN-LAW.md); no raw IDs or paths are rendered to the learner.
+  const dictBuildId=binding.dictionary?.format==='bunki-shared-dictionary/v2-sharded'?binding.dictionary.contentHash:null;
+  const dictOfflineState={buildId:dictBuildId,offlineReady:Boolean(embeddedStore),status:embeddedStore?'embedded':'idle',missing:[]};
+  document.documentElement.dataset.dictionaryOfflineReady=embeddedStore?'true':'false';
+  let disposeSwDict=()=>{};
+  if(!embeddedStore&&dictBuildId&&location.protocol!=='file:'&&typeof navigator!=='undefined'&&navigator.serviceWorker){
+    const swContainer=navigator.serviceWorker;
+    const swRpc=(controller,payload)=>new Promise((resolveRpc)=>{
+      try{
+        const channel=new MessageChannel();
+        channel.port1.onmessage=(event)=>resolveRpc(event.data);
+        channel.port1.onmessageerror=()=>resolveRpc(null);
+        controller.postMessage(payload,[channel.port2]);
+      }catch{resolveRpc(null);}
+    });
+    const tabNonce=typeof crypto?.randomUUID==='function'?crypto.randomUUID():`tab-${Math.random().toString(16).slice(2)}`;
+    const onSwMessage=(event)=>{
+      const msg=event.data;
+      if(msg?.type==='nsrs-offline-dict/v2'&&msg.event==='OFFLINE_READY_WITHDRAWN'&&msg.buildId===dictBuildId){
+        dictOfflineState.offlineReady=false;
+        dictOfflineState.status='withdrawn';
+        dictOfflineState.missing=Array.isArray(msg.missing)?msg.missing:[];
+        document.documentElement.dataset.dictionaryOfflineReady='false';
+      }
+    };
+    swContainer.addEventListener('message',onSwMessage);
+    let swDisposed=false;
+    let activeController=swContainer.controller||null;
+    const dictBasePath=new URL('../../data/shared-study/dictionary-v2/',import.meta.url).pathname;
+    const startAutoStage=async()=>{
+      if(swDisposed)return;
+      let controller=swContainer.controller||null;
+      if(!controller&&typeof swContainer.getRegistration==='function'){
+        try{
+          const reg=await swContainer.getRegistration();
+          controller=swContainer.controller||reg?.active||null;
+        }catch{}
+      }
+      if(!controller||swDisposed)return;
+      activeController=controller;
+      dictOfflineState.status='staging';
+      document.documentElement.dataset.dictionaryOfflineReady='staging';
+      await swRpc(controller,{type:'nsrs-offline-dict/v2',action:'PIN_TAB',buildId:dictBuildId,tabId:tabNonce});
+      if(swDisposed)return;
+      const result=await swRpc(controller,{
+        type:'nsrs-offline-dict/v2',
+        action:'STAGE',
+        buildId:dictBuildId,
+        base:dictBasePath,
+        manifestPath:'manifest.json',
+        manifestSha256:binding.dictionary.manifestSha256,
+        manifestBytes:binding.dictionary.manifestBytes,
+        tabId:tabNonce,
+      });
+      if(swDisposed)return;
+      const ready=result?.offlineReady===true;
+      dictOfflineState.offlineReady=ready;
+      dictOfflineState.status=ready?'ready':'failed';
+      dictOfflineState.missing=Array.isArray(result?.missing)?result.missing:[];
+      document.documentElement.dataset.dictionaryOfflineReady=ready?'true':'false';
+    };
+    const onControllerChange=()=>{if(!swDisposed)void startAutoStage();};
+    swContainer.addEventListener('controllerchange',onControllerChange);
+    disposeSwDict=()=>{
+      swDisposed=true;
+      swContainer.removeEventListener('message',onSwMessage);
+      swContainer.removeEventListener('controllerchange',onControllerChange);
+      const ctrl=swContainer.controller||activeController;
+      if(ctrl){try{ctrl.postMessage({type:'nsrs-offline-dict/v2',action:'UNPIN_TAB',tabId:tabNonce});}catch{}}
+    };
+    void startAutoStage();
+  }
+  window.bunkiSharedStudy=Object.freeze({app,backend:adapter.backend,store:adapter.store,catalog,dictionary,dictionaryOfflineState:dictOfflineState});
   function onPagehide(event) {
     if (event?.persisted === true) return;
     window.removeEventListener('pagehide', onPagehide);
+    disposeSwDict();
     disposeAppearance();
     voicePort?.abortAll?.();
     window.removeEventListener('resize', onResize);

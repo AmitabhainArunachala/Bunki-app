@@ -58,6 +58,7 @@ const dictionarySummary =
         format: binding.dictionary.format,
         manifestSha256: binding.dictionary.manifestSha256,
         contentHash: binding.dictionary.contentHash,
+        coreChunkCount: binding.dictionary.coreChunkCount,
         shardCount: binding.dictionary.shardCount,
         maxShardJsonBytes: binding.dictionary.maxShardJsonBytes,
         coreJsonBytes: binding.dictionary.coreJsonBytes,

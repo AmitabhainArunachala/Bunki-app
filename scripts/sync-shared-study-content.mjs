@@ -38,10 +38,10 @@ if (isV2Sharded) {
     manifestSha256: hash(resolve(source, manifestRel)),
     manifestBytes: manifestBytes.length,
     contentHash: v2Manifest.contentHash,
-    coreSha256: v2Manifest.core.gzipSha256,
-    coreBytes: v2Manifest.core.gzipBytes,
-    coreJsonSha256: v2Manifest.core.jsonSha256,
-    coreJsonBytes: v2Manifest.core.jsonBytes,
+    coreChunkCount: v2Manifest.core.chunks.length,
+    coreMaxChunkJsonBytes: v2Manifest.core.maxChunkJsonBytes,
+    coreTotalGzipBytes: v2Manifest.core.totalGzipBytes,
+    coreJsonBytes: v2Manifest.core.totalJsonBytes,
     shardCount: v2Manifest.shards.length,
     maxShardJsonBytes: v2Manifest.maxShardJsonBytes,
     totalGzipBytes: v2Manifest.totals.totalGzipBytes,
@@ -49,7 +49,7 @@ if (isV2Sharded) {
   };
   dictionaryFiles = [
     manifestRel,
-    `dictionary-v2/${v2Manifest.core.path}`,
+    ...v2Manifest.core.chunks.map((c) => `dictionary-v2/${c.path}`),
     ...v2Manifest.shards.map((s) => `dictionary-v2/${s.path}`),
   ];
 } else {

@@ -509,49 +509,199 @@ describe('sw.js bundled fonts (R5-19)', () => {
 });
 
 describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
-  it('stages manifest + core + shards with byte-length and SHA-256 verification, resumes, pins tabs, and withdraws on eviction', async () => {
+  it('derives inventory solely from authenticated manifest, rejects caller inventory/conflicts, survives SW restart across PRUNE & client-scoped fetch, and withdraws on unrequested shard eviction', async () => {
     const core = Buffer.from('core-gz-bytes');
     const shard0 = Buffer.from('shard-0-gz-bytes');
     const shard1 = Buffer.from('shard-1-gz-bytes');
+    const coreChunks = [
+      {
+        id: 'c-00',
+        kind: 'kanji',
+        path: 'core/c-00.json.gz',
+        gzipBytes: core.length,
+        gzipSha256: sha(core),
+        jsonBytes: 64,
+        jsonSha256: 'a'.repeat(64),
+        count: 1,
+      },
+    ];
+    const shards = [
+      {
+        id: 'p-000',
+        path: 'shards/p-000.json.gz',
+        gzipBytes: shard0.length,
+        gzipSha256: sha(shard0),
+        jsonBytes: 128,
+        jsonSha256: 'b'.repeat(64),
+        passageCount: 1,
+        firstKey: 'a',
+        lastKey: 'b',
+      },
+      {
+        id: 'p-001',
+        path: 'shards/p-001.json.gz',
+        gzipBytes: shard1.length,
+        gzipSha256: sha(shard1),
+        jsonBytes: 128,
+        jsonSha256: 'c'.repeat(64),
+        passageCount: 1,
+        firstKey: 'c',
+        lastKey: 'd',
+      },
+    ];
+    const contentHash = sha(
+      Buffer.from(
+        JSON.stringify({
+          format: 'nsrs-offline-dictionary/v2-sharded',
+          version: 2,
+          core: { chunks: coreChunks },
+          shards,
+        }),
+      ),
+    );
     const manifestObj = {
       format: 'nsrs-offline-dictionary/v2-sharded',
       version: 2,
-      maxShardJsonBytes: 1572864,
-      core: { path: 'core.json.gz', gzipBytes: core.length, gzipSha256: sha(core) },
-      shards: [
-        { id: 'p-000', path: 'shards/p-000.json.gz', gzipBytes: shard0.length, gzipSha256: sha(shard0), jsonBytes: 128 },
-        { id: 'p-001', path: 'shards/p-001.json.gz', gzipBytes: shard1.length, gzipSha256: sha(shard1), jsonBytes: 128 },
-      ],
+      maxShardJsonBytes: 1500000,
+      contentHash,
+      core: { chunks: coreChunks },
+      shards,
     };
     const manifestBytes = Buffer.from(JSON.stringify(manifestObj));
     const files = new Map([
       ['data/shared-study/dictionary-v2/manifest.json', manifestBytes],
-      ['data/shared-study/dictionary-v2/core.json.gz', core],
+      ['data/shared-study/dictionary-v2/core/c-00.json.gz', core],
       ['data/shared-study/dictionary-v2/shards/p-000.json.gz', shard0],
       ['data/shared-study/dictionary-v2/shards/p-001.json.gz', shard1],
     ]);
     let online = true;
     let failShard1Once = true;
-    const worker = loadWorker([], {
-      network: (path) => {
-        if (!online) throw new TypeError('offline');
-        if (path.endsWith('p-001.json.gz') && failShard1Once) {
-          failShard1Once = false;
-          throw new TypeError('interrupted');
-        }
-        return files.has(path) ? new Response(files.get(path)) : new Response('', { status: 404 });
-      },
-    });
-    const send = (data) =>
-      new Promise((resolveMsg) => {
-        worker.handlers.message({
-          data,
-          ports: [{ postMessage: resolveMsg }],
-          waitUntil: () => {},
-        });
+    const broadcasts = [];
+    const liveClients = [
+      { id: 'client-tab-a', postMessage: (m) => broadcasts.push(m) },
+      { id: 'client-tab-b', postMessage: (m) => broadcasts.push(m) },
+    ];
+    const bootWorker = (sharedStores) => {
+      const w = loadWorker([], {
+        stores: sharedStores,
+        network: (path) => {
+          if (!online) throw new TypeError('offline');
+          if (path.endsWith('p-001.json.gz') && failShard1Once) {
+            failShard1Once = false;
+            throw new TypeError('interrupted');
+          }
+          return files.has(path) ? new Response(files.get(path)) : new Response('', { status: 404 });
+        },
       });
+      // Wire client list for PRUNE and withdrawal broadcast checks
+      const origHandlers = w.handlers;
+      const send = (data, clientId = 'client-tab-a') =>
+        new Promise((resolveMsg) => {
+          origHandlers.message({
+            data,
+            source: { id: clientId },
+            ports: [{ postMessage: resolveMsg }],
+            waitUntil: () => {},
+          });
+        });
+      const fetchAs = async (path, clientId = 'client-tab-a') => {
+        let answered;
+        const holds = [];
+        origHandlers.fetch({
+          clientId,
+          request: { method: 'GET', url: SCOPE + path, mode: 'no-cors' },
+          respondWith: (p) => (answered = p),
+          waitUntil: (p) => holds.push(p),
+        });
+        const resp = await answered;
+        await Promise.all(holds);
+        return resp;
+      };
+      return { ...w, send, fetchAs };
+    };
 
-    const stagePayload = {
+    // Custom boot with clients.matchAll so restart durability + PRUNE + broadcast are tested cleanly
+    const makeManagedWorker = (sharedStores) => {
+      const handlers = {};
+      const stores = sharedStores ?? new Map();
+      const handle = (store) => ({
+        addAll: async () => {},
+        match: async (key) => store.get(key.url ?? key)?.clone(),
+        put: async (key, response) => store.set(key.url ?? key, response.clone()),
+        keys: async () => [...store.keys()].map((url) => ({ url })),
+        delete: async (key) => store.delete(key.url ?? key),
+      });
+      vm.runInNewContext(SW, {
+        self: {
+          addEventListener: (name, fn) => (handlers[name] = fn),
+          skipWaiting: async () => {},
+          clients: {
+            claim: async () => {},
+            matchAll: async () => liveClients,
+          },
+          location: { origin: 'https://example.test' },
+          registration: { scope: SCOPE },
+        },
+        URL,
+        Response,
+        Headers,
+        TextEncoder,
+        TextDecoder,
+        Uint8Array,
+        crypto: webcrypto,
+        fetch: async (request) => {
+          const path = decodeURIComponent((request.url ?? request).slice(SCOPE.length));
+          if (!online) throw new TypeError('offline');
+          if (path.endsWith('p-001.json.gz') && failShard1Once) {
+            failShard1Once = false;
+            throw new TypeError('interrupted');
+          }
+          return files.has(path) ? new Response(files.get(path)) : new Response('', { status: 404 });
+        },
+        Request: class {
+          constructor(url) {
+            this.url = url;
+          }
+        },
+        caches: {
+          open: async (name) => {
+            if (!stores.has(name)) stores.set(name, new Map());
+            return handle(stores.get(name));
+          },
+          keys: async () => [...stores.keys()],
+          delete: async (name) => stores.delete(name),
+        },
+      });
+      const send = (data, clientId = 'client-tab-a') =>
+        new Promise((resolveMsg) => {
+          handlers.message({
+            data,
+            source: { id: clientId },
+            ports: [{ postMessage: resolveMsg }],
+            waitUntil: () => {},
+          });
+        });
+      const fetchAs = async (path, clientId = 'client-tab-a') => {
+        let answered;
+        const holds = [];
+        handlers.fetch({
+          clientId,
+          request: { method: 'GET', url: SCOPE + path, mode: 'no-cors' },
+          respondWith: (p) => (answered = p),
+          waitUntil: (p) => holds.push(p),
+        });
+        const resp = await answered;
+        await Promise.all(holds);
+        return resp;
+      };
+      return { stores, send, fetchAs };
+    };
+    void bootWorker;
+
+    let worker = makeManagedWorker();
+
+    // 1. Caller-supplied manifest/shards inventory MUST be rejected
+    const badInventory = await worker.send({
       type: 'nsrs-offline-dict/v2',
       action: 'STAGE',
       buildId: 'build-v2-alpha',
@@ -560,35 +710,73 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
       manifestSha256: sha(manifestBytes),
       manifestBytes: manifestBytes.length,
       manifest: manifestObj,
+    });
+    expect(badInventory.ok).toBe(false);
+    expect(badInventory.error).toMatch(/caller-inventory-forbidden/);
+
+    // 2. Authenticated STAGE (zero caller inventory) interrupted on shard 1, then resumed
+    const stagePayload = {
+      type: 'nsrs-offline-dict/v2',
+      action: 'STAGE',
+      buildId: 'build-v2-alpha',
+      base: 'data/shared-study/dictionary-v2/',
+      manifestPath: 'manifest.json',
+      manifestSha256: sha(manifestBytes),
+      manifestBytes: manifestBytes.length,
     };
-    const first = await send(stagePayload);
+    const first = await worker.send(stagePayload);
     expect(first.offlineReady).toBe(false);
     expect(first.verifiedCount).toBe(3);
     expect([...first.missing]).toEqual(['shards/p-001.json.gz']);
 
-    const resumed = await send(stagePayload);
+    const resumed = await worker.send(stagePayload);
     expect(resumed.offlineReady).toBe(true);
     expect(resumed.reusedCount).toBe(3);
     expect(resumed.fetchedCount).toBe(1);
 
-    await send({ type: 'nsrs-offline-dict/v2', action: 'PIN_TAB', buildId: 'build-v2-alpha', tabId: 'tab-a' });
-    const prunedPinned = await send({ type: 'nsrs-offline-dict/v2', action: 'PRUNE', keepBuildId: 'build-v2-beta' });
-    expect([...prunedPinned.pinned]).toEqual(['build-v2-alpha']);
-    expect([...prunedPinned.deleted]).toEqual([]);
+    // 3. Conflicting manifestSha256 for the same buildId MUST fail closed
+    const conflict = await worker.send({ ...stagePayload, manifestSha256: 'f'.repeat(64) });
+    expect(conflict.ok).toBe(false);
+    expect(conflict.error).toMatch(/build-id-conflict/);
 
+    // Pin client-tab-b to a different buildId
+    await worker.send({ type: 'nsrs-offline-dict/v2', action: 'PIN_TAB', buildId: 'build-v2-other' }, 'client-tab-b');
+
+    // 4. SIMULATE COMPLETE SW RESTART while OFFLINE (brand new VM, only CacheStorage survives!)
     online = false;
-    const offlineResp = await worker.request('data/shared-study/dictionary-v2/shards/p-001.json.gz');
+    worker = makeManagedWorker(worker.stores);
+
+    // PRUNE after SW restart keeps build-v2-alpha because client-tab-a's pin survived in durable control cache!
+    const prunedAfterRestart = await worker.send({ type: 'nsrs-offline-dict/v2', action: 'PRUNE' });
+    expect([...prunedAfterRestart.pinned]).toContain('build-v2-alpha');
+    expect([...prunedAfterRestart.deleted]).toEqual([]);
+
+    // Offline fetch by pinned client-tab-a succeeds after SW restart
+    const offlineResp = await worker.fetchAs('data/shared-study/dictionary-v2/shards/p-001.json.gz', 'client-tab-a');
     expect(offlineResp.status).toBe(200);
     expect(Buffer.from(await offlineResp.arrayBuffer()).equals(shard1)).toBe(true);
 
+    // Client-scoped fetch: client-tab-b (pinned to build-v2-other) does NOT receive build-v2-alpha's shard
+    const wrongTabResp = await worker.fetchAs('data/shared-study/dictionary-v2/shards/p-001.json.gz', 'client-tab-b');
+    expect(wrongTabResp.status).toBe(503);
+
+    // 5. Evict UNREQUESTED shard p-001, then fetch shard p-000 -> offlineReady withdraws immediately!
     const cacheName = `kairo-dict-v2:${SCOPE}:build-v2-alpha`;
     worker.stores.get(cacheName).delete(`${SCOPE}data/shared-study/dictionary-v2/shards/p-001.json.gz`);
-    const afterEvict = await send({ type: 'nsrs-offline-dict/v2', action: 'VERIFY', buildId: 'build-v2-alpha' });
-    expect(afterEvict.offlineReady).toBe(false);
-    expect([...afterEvict.missing]).toEqual(['shards/p-001.json.gz']);
+    const shard0Resp = await worker.fetchAs('data/shared-study/dictionary-v2/shards/p-000.json.gz', 'client-tab-a');
+    expect(shard0Resp.status).toBe(200);
+    expect(
+      broadcasts.some(
+        (m) =>
+          m.event === 'OFFLINE_READY_WITHDRAWN' &&
+          m.buildId === 'build-v2-alpha' &&
+          m.missing.includes('shards/p-001.json.gz'),
+      ),
+    ).toBe(true);
 
-    await send({ type: 'nsrs-offline-dict/v2', action: 'UNPIN_TAB', tabId: 'tab-a' });
-    const prunedAfterUnpin = await send({ type: 'nsrs-offline-dict/v2', action: 'PRUNE', keepBuildId: 'build-v2-beta' });
+    // Unpin client-tab-a and verify PRUNE now reclaims build-v2-alpha
+    await worker.send({ type: 'nsrs-offline-dict/v2', action: 'UNPIN_TAB' }, 'client-tab-a');
+    const prunedAfterUnpin = await worker.send({ type: 'nsrs-offline-dict/v2', action: 'PRUNE', keepBuildId: 'build-v2-beta' });
     expect([...prunedAfterUnpin.deleted]).toEqual(['build-v2-alpha']);
   });
 });
