@@ -54,19 +54,21 @@ export function createSessionPreloader({
   has = () => false,
   online = () => true,
   canRun = () => true,
-  concurrency = 2,
-  lookAheadCount = 3,
-  maxMissesPerMin = 16,
-  maxRequestsPerMin = 70,
+  concurrency = 1,
+  lookAheadCount = 2,
+  maxMissesPerMin = 6,
+  maxRequestsPerMin = 30,
   rateLimitCooldownMs = 60000,
+  foregroundCooldownMs = 0,
   now = () => Date.now(),
   setTimer = (fn, ms) => setTimeout(fn, ms),
   clearTimer = id => clearTimeout(id),
   onProgress = () => {},
 } = {}) {
   if (typeof prefetch !== 'function') throw new TypeError('prefetch must be a function');
-  const maxConcurrent = Math.max(1, Math.min(4, Number.isInteger(concurrency) ? concurrency : 2));
-  const aheadLimit = Math.max(1, Math.min(8, Number.isInteger(lookAheadCount) ? lookAheadCount : 3));
+  const maxConcurrent = Math.max(1, Math.min(4, Number.isInteger(concurrency) ? concurrency : 1));
+  const aheadLimit = Math.max(1, Math.min(8, Number.isInteger(lookAheadCount) ? lookAheadCount : 2));
+  const fgCooldown = Number.isFinite(foregroundCooldownMs) && foregroundCooldownMs > 0 ? foregroundCooldownMs : 0;
 
   let disposed = false;
   let userPaused = false;
@@ -75,6 +77,9 @@ export function createSessionPreloader({
   let hardReason = null;
   let retryAt = null;
   let wakeTimer = null;
+  let cooldownUntil = 0;
+  let cooldownTimer = null;
+  let rateLimitStrikes = 0;
   let foregroundCount = 0;
 
   const dayItems = new Map();     // key -> item (ordered)
@@ -82,7 +87,7 @@ export function createSessionPreloader({
   const completed = new Set();    // keys confirmed ready (cached or fetched)
   const skipped = new Set();      // keys skipped (e.g., 404 not-in-release)
   const failed = new Set();       // keys with transient errors (retryable on resume)
-  const inFlight = new Map();     // key -> AbortController
+  const inFlight = new Map();     // key -> {controller, tier}
 
   let cachedCount = 0;
   let fetchedCount = 0;
@@ -105,6 +110,13 @@ export function createSessionPreloader({
     }
   };
 
+  const clearCooldown = () => {
+    if (cooldownTimer !== null) {
+      clearTimer(cooldownTimer);
+      cooldownTimer = null;
+    }
+  };
+
   const scheduleWake = targetAt => {
     if (disposed || !Number.isFinite(targetAt)) return;
     if (retryAt === null || targetAt > retryAt) retryAt = targetAt;
@@ -113,6 +125,17 @@ export function createSessionPreloader({
     wakeTimer = setTimer(() => {
       wakeTimer = null;
       if (retryAt !== null && now() >= retryAt) retryAt = null;
+      pump();
+    }, delay);
+  };
+
+  const scheduleCooldown = targetAt => {
+    if (disposed || !Number.isFinite(targetAt)) return;
+    if (targetAt > cooldownUntil) cooldownUntil = targetAt;
+    clearCooldown();
+    const delay = Math.max(10, cooldownUntil - now());
+    cooldownTimer = setTimer(() => {
+      cooldownTimer = null;
       pump();
     }, delay);
   };
@@ -211,6 +234,13 @@ export function createSessionPreloader({
     return wait;
   }
 
+  function inFlightWouldExceedBudget() {
+    if (inFlight.size === 0) return false;
+    if (maxRequestsPerMin > 0 && requestTimes.length + inFlight.size >= maxRequestsPerMin) return true;
+    if (maxMissesPerMin > 0 && missTimes.length + inFlight.size >= maxMissesPerMin) return true;
+    return false;
+  }
+
   function applyRefusal(code, item = null) {
     if (!code) return;
     if (BUDGET_STOPS.has(code)) {
@@ -232,7 +262,9 @@ export function createSessionPreloader({
       return;
     }
     if (code === 'request-rate-limit') {
-      scheduleWake(now() + rateLimitCooldownMs);
+      rateLimitStrikes = Math.min(rateLimitStrikes + 1, 3);
+      abortAll();
+      scheduleWake(now() + rateLimitCooldownMs * (2 ** (rateLimitStrikes - 1)));
       return;
     }
     if (code === 'not-in-release' && item) {
@@ -247,10 +279,18 @@ export function createSessionPreloader({
   }
 
   function abortAll() {
-    for (const controller of [...inFlight.values()]) {
-      try { controller.abort(); } catch {}
+    for (const active of [...inFlight.values()]) {
+      try { active.controller.abort(); } catch {}
     }
     inFlight.clear();
+  }
+
+  function abortDayInFlight() {
+    for (const [key, active] of [...inFlight.entries()]) {
+      if (active.tier !== 'day') continue;
+      inFlight.delete(key);
+      try { active.controller.abort(); } catch {}
+    }
   }
 
   function pump() {
@@ -264,8 +304,14 @@ export function createSessionPreloader({
       emit();
       return;
     }
-    // Always yield to active foreground user presses so the current card gets full bandwidth.
+    // Always yield to active foreground user presses and brief post-speech cooldown so live study has full headroom.
     if (foregroundCount > 0) { emit(); return; }
+    const startAt = now();
+    if (cooldownUntil > startAt) {
+      scheduleCooldown(cooldownUntil);
+      emit();
+      return;
+    }
 
     let launched = false;
     while (inFlight.size < maxConcurrent) {
@@ -277,15 +323,15 @@ export function createSessionPreloader({
         scheduleWake(waitUntil);
         break;
       }
-      const {item} = candidate;
+      if (inFlightWouldExceedBudget()) break;
+      const {item, tier} = candidate;
       const controller = new AbortController();
-      inFlight.set(item.key, controller);
-      requestTimes.push(at);
+      inFlight.set(item.key, {controller, tier});
       launched = true;
 
       Promise.resolve().then(() => prefetch(item.target, item.speechInput, {signal: controller.signal, background: true}))
         .then(reply => {
-          if (inFlight.get(item.key) === controller) inFlight.delete(item.key);
+          if (inFlight.get(item.key)?.controller === controller) inFlight.delete(item.key);
           if (disposed) return;
           if (reply?.ok === true) {
             completed.add(item.key);
@@ -293,6 +339,8 @@ export function createSessionPreloader({
             if (reply.cache === 'local') {
               if (dayItems.has(item.key)) cachedCount += 1;
             } else {
+              rateLimitStrikes = 0;
+              requestTimes.push(now());
               if (dayItems.has(item.key)) fetchedCount += 1;
               if (reply.cache === 'hit') serverHits += 1;
               else if (reply.cache === 'miss') {
@@ -302,11 +350,14 @@ export function createSessionPreloader({
             }
           } else {
             const code = typeof reply?.error === 'string' && reply.error ? reply.error : 'speak-failed';
-            if (code !== 'aborted') applyRefusal(code, item);
+            if (code !== 'aborted') {
+              if (!OFFLINE_STOPS.has(code)) requestTimes.push(now());
+              applyRefusal(code, item);
+            }
           }
           pump();
         }, () => {
-          if (inFlight.get(item.key) === controller) inFlight.delete(item.key);
+          if (inFlight.get(item.key)?.controller === controller) inFlight.delete(item.key);
           if (!disposed) {
             failed.add(item.key);
             lookItems.delete(item.key);
@@ -360,14 +411,19 @@ export function createSessionPreloader({
       pump();
       return snapshot();
     },
-    /** Foreground speak started: hold launching new background requests until it finishes. */
+    /** Foreground speak started: hold launching new background requests and yield any day-tier work. */
     beginForeground() {
       foregroundCount += 1;
+      clearCooldown();
+      abortDayInFlight();
     },
-    /** Foreground speak settled: resume background pumping. */
+    /** Foreground speak settled: resume background pumping after any configured cooldown. */
     endForeground() {
       if (foregroundCount > 0) foregroundCount -= 1;
-      if (foregroundCount === 0 && !disposed) pump();
+      if (foregroundCount === 0 && !disposed) {
+        if (fgCooldown > 0) scheduleCooldown(now() + fgCooldown);
+        else pump();
+      }
     },
     /** Observe a foreground reply so hard refusals/misses keep pacing & stop rules synchronized. */
     observeReply(reply) {
@@ -375,6 +431,7 @@ export function createSessionPreloader({
       if (reply.ok === true) {
         if (reply.cache === 'miss') missTimes.push(now());
         if (reply.cache === 'hit' || reply.cache === 'miss') {
+          rateLimitStrikes = 0;
           requestTimes.push(now());
           if (hardStop === 'unpaired' || hardStop === 'offline') {
             hardStop = null;
@@ -408,6 +465,7 @@ export function createSessionPreloader({
       if (disposed) return snapshot();
       userPaused = true;
       clearWake();
+      clearCooldown();
       abortAll();
       emit();
       return snapshot();
@@ -419,7 +477,10 @@ export function createSessionPreloader({
       failed.clear();
       if (hardStop === 'offline' && online()) { hardStop = null; hardReason = null; }
       retryAt = null;
+      rateLimitStrikes = 0;
+      cooldownUntil = 0;
       clearWake();
+      clearCooldown();
       pump();
       return snapshot();
     },
@@ -427,6 +488,7 @@ export function createSessionPreloader({
     dispose() {
       disposed = true;
       clearWake();
+      clearCooldown();
       abortAll();
       dayItems.clear();
       lookItems.clear();

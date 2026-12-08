@@ -214,8 +214,9 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   const copyButton=(ja,en,action,attrs={})=>copy('button',ja,en,{type:'button',onclick:action,...attrs});
   const online=()=>typeof platform.isOnline==='function'?platform.isOnline():win.navigator.onLine!==false;
   function dayPreloadItems(entries=null){
-    const list=entries??backend.queue({module,backlog:dayView().backlog});
-    return collectSpeechItems(list,{allowDynamic:dynamicSpeech!=='off'});
+    // Bounded to today's normal queue (never sweeps historical backlog) so opt-in preloading stays predictable.
+    const list=entries??backend.queue({module});
+    return collectSpeechItems(list,{allowDynamic:dynamicSpeech!=='off',maxItems:60});
   }
   function upcomingPreloadItems(currentKey){
     const source=customRun?customRun.remaining:backend.queue({module,backlog:activeSession?.backlog===true});
@@ -223,9 +224,9 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     for(const entry of source){
       if(entry?.taskKey===currentKey)continue;
       list.push(entry);
-      if(list.length>=3)break;
+      if(list.length>=2)break;
     }
-    return collectSpeechItems(list,{allowDynamic:dynamicSpeech!=='off',maxItems:3});
+    return collectSpeechItems(list,{allowDynamic:dynamicSpeech!=='off',maxItems:2});
   }
   function paintAudioPreload(){
     if(disposed||!audioPreloader)return;
@@ -283,6 +284,11 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       has:(target,input)=>win.nihongoSpeak.has?.(target,input)===true,
       online,
       canRun:()=>speakOnReveal&&!disposed&&!updateBoundary?.held,
+      concurrency:1,
+      lookAheadCount:2,
+      maxMissesPerMin:6,
+      maxRequestsPerMin:30,
+      foregroundCooldownMs:3000,
       onProgress:()=>{paintAudioPreload();},
     });
   }
@@ -889,7 +895,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     section.append(copy('p',`復習${view.tomorrow.reviews}枚＋新規最大${view.tomorrow.new}枚${view.tomorrow.estimateMinutes>0?`・約${view.tomorrow.estimateMinutes}分`:''}`,`${view.tomorrow.reviews} ${view.tomorrow.reviews===1?'review':'reviews'} + up to ${view.tomorrow.new} new${view.tomorrow.estimateMinutes>0?` · about ${view.tomorrow.estimateMinutes} min`:''}`,{class:'tomorrow-counts'}));
     if(view.tomorrow.carriedReviews>0)section.append(copy('p',`明日の予定${view.tomorrow.scheduledReviews}枚・それ以前の未完了${view.tomorrow.carriedReviews}枚を含みます`,`${view.tomorrow.scheduledReviews} scheduled for tomorrow · ${view.tomorrow.carriedReviews} unfinished earlier reviews included`,{class:'secondary','data-forecast-carried':''}));
     const maximum=Math.max(1,...view.strip.map(day=>day.count)),strip=h('ol',{class:'forecast-strip','data-forecast-strip':''});
-    for(const day of view.strip){const date=new Date(day.startsAt),ja=date.toLocaleDateString('ja-JP',{month:'numeric',day:'numeric',timeZone:view.today.timezone}),en=date.toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:view.today.timezone});strip.append(h('li',{},copy('span',ja,en),h('span',{class:'forecast-bar','aria-hidden':'true',style:`--forecast-height:${day.count/maximum*48}px`}),copy('span',`${day.count}枚`,`${day.count} ${day.count===1?'card':'cards'}`)));}
+    for(const day of view.strip){const date=new Date(day.startsAt),ja=date.toLocaleDateString('ja-JP',{month:'numeric',day:'numeric',timeZone:view.today.timezone}),en=date.toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:view.today.timezone}),bar=h('span',{class:'forecast-bar','aria-hidden':'true'});bar.style.setProperty('--forecast-height',`${day.count/maximum*48}px`);strip.append(h('li',{},copy('span',ja,en),bar,copy('span',`${day.count}枚`,`${day.count} ${day.count===1?'card':'cards'}`)));}
     section.append(strip,h('p',{class:'secondary'},'今後7日間の日付ごとの復習予定（新規カード・前日からの未完了分は含みません）'));parent.append(section);
   }
   function appendStudyOffers(parent,view,offers,{finish=false}={}){
@@ -1006,11 +1012,9 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       current={entry,studyDay:studyDay(),attempt:backend.snapshotAttempt(entry.taskKey,{practice,learnAhead,...(session?{session}:{})}),revealed:!!restore,committed:false,timer:studyTimer(),thinkMs:restore?.thinkMs??null,entrySource:source,revealSource:restore?'key':null,firstInSession:sessionShown++===0,firstEver:!backend.readProjection().reviews.some(row=>!row.undoneAt),remaining:Math.max(1,remaining??(customRun?customRun.remaining.length+1:practice?1:readyCount(backend.queue())))};
       if(restore){current.timer.freeze();current.revealedAt=win.performance.now();}
       screen='study';if(noticeOwner!=='native-sync-action'||!nativeSyncNeedsAttention())message('');render();focusStudyCard();win.scrollTo(0,0);
-      if(audioPreloader){
+      if(audioPreloader&&speakOnReveal&&online()){
+        // Gentle rolling 2-card look-ahead only; full-day preloading stays strictly opt-in via the Today button.
         audioPreloader.lookAhead(upcomingPreloadItems(entry.taskKey));
-        if(beginning&&speakOnReveal&&online()){
-          audioPreloader.preloadDay(dayPreloadItems(customRun?[entry,...customRun.remaining]:null));
-        }
       }
     } catch { message('翻訳・カードの確認が完了していないため、採点を開始できません。'); }
   }
@@ -2472,8 +2476,9 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const chip=(label,checked,fn,attrs={})=>h('button',{type:'button',class:'study-menu-chip',role:'menuitemradio','aria-checked':String(checked),onclick:fn,...attrs},...label);
     const group=(ja,en,...children)=>h('div',{class:'study-menu-group',role:'group','aria-label':ja},copy('p',ja,en,{class:'study-menu-label'}),h('div',{class:'study-menu-chips'},...children));
     const themeChips=()=>[['auto','自動'],...Object.entries(themes.themes).map(([id,t])=>[id,t.name])].map(([id,name])=>{
-      const t=themes.themes[id==='auto'?(dark.matches?'dark':'washi'):id].tokens;
-      return chip([h('i',{style:`background:${t.ground};border-color:${t.accent}`}),name],theme===id,ev=>{applyTheme(id);for(const b of guide.querySelectorAll('[data-menu-theme]'))b.setAttribute('aria-checked',String(b.dataset.menuTheme===theme));ev.currentTarget.focus();},{'data-menu-theme':id});});
+      const t=themes.themes[id==='auto'?(dark.matches?'dark':'washi'):id].tokens,swatch=h('i');
+      swatch.style.setProperty('background',t.ground);swatch.style.setProperty('border-color',t.accent);
+      return chip([swatch,name],theme===id,ev=>{applyTheme(id);for(const b of guide.querySelectorAll('[data-menu-theme]'))b.setAttribute('aria-checked',String(b.dataset.menuTheme===theme));ev.currentTarget.focus();},{'data-menu-theme':id});});
     const setLanguage=async value=>{if(updateBoundary?.held)return;interfaceLanguage=value;for(const picker of root.querySelectorAll('[data-interface-language]'))picker.value=value;const end=beginFlight('preference');try{await preferences.setItem('nihongo.interface-language.v1',value);}catch{message('表示言語を保存できません。');}finally{end();}render();main.querySelector(`[data-menu-language="${value}"]`)?.focus({preventScroll:true});};
     // N6-2: the reading speed, one step away. Fix round 1, C2: only where the read can run (the whole clip does not obey it).
     const speedRow=dynamicSpeechAvailable()?group('読む速さ','Reading speed',...SPEEDS.map(rate=>chip([`${rate}×`],speakRate===rate,event=>{if(updateBoundary?.held)return;setSpeakRate(rate);event.currentTarget.focus();},{'data-menu-speed':String(rate)}))):null;

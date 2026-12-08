@@ -15,8 +15,8 @@ import ts from 'typescript';
 import { chromium, webkit } from 'playwright-core';
 import { verifyBundledArtifact } from '../../bunki-desktop/lib/artifact.cjs';
 import { resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
-import * as fsrsApi from '../vendor/ts-fsrs.mjs';
-import * as srsCore from '../srs-core.mjs';
+import * as fsrsApi from '../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
+import * as srsCore from '../vendor/shared-study-engine/client/vendor/srs-core.mjs';
 // the review face's audio row says its words in the voice's one vocabulary (corridor.js imports it)
 import { VOICE_WORDS, voiceLineOf } from '../modules/voice-lines.mjs';
 
@@ -576,7 +576,7 @@ async function propertyChecks() {
     replayHistory: onlyHistory, minimumCommands: 12, maximumCommands: 64, completedHistories: 0, totalCommands: 0,
     historyLengths: {}, deterministicReplays: 0, sourceSha256: hash(source), selectedProgramSha256: hash(program), testedDefinitions: [...names],
     verifierSha256: hash(readFileSync(fileURLToPath(import.meta.url))),
-    schedulerSha256: hash(readFileSync(resolve(root, 'vendor/ts-fsrs.mjs'))),
+    schedulerSha256: hash(readFileSync(resolve(root, 'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs'))),
     counters, negativeControls: [], failures: [], pass: false };
   const receiptFile = resolve(out, 'learning-properties.json');
   const saveReport = () => writeFileSync(receiptFile, JSON.stringify(report, null, 2) + '\n');
@@ -1028,7 +1028,7 @@ async function referenceChecks() {
   const pin = JSON.parse(pinBytes.toString('utf8'));
   // the receipt is written from finally: an early failure keeps the vectors that ran and the one that failed
   reference = { format: 'kairo-fsrs-reference-vectors', v: 2, pass: false, rows: [],
-    identity: { pinSha256: sha(pinBytes), vendorSha256: sha(readFileSync(resolve(root, 'vendor/ts-fsrs.mjs'))),
+    identity: { pinSha256: sha(pinBytes), vendorSha256: sha(readFileSync(resolve(root, 'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs'))),
       verifierSha256: sha(readFileSync(fileURLToPath(import.meta.url))), sourceSha256: sha(source), programSha256: sha(program),
       parameterSetId: pin.parameterSetId, pinnedVersion: pin.pinnedVersion },
     pending: ['V6-local-midnight (browser time zone)', 'native boot selection of fitted vs default weights (srsParamsProblem/srsCustom), restart, export/restore — browser witness'],

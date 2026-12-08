@@ -1,10 +1,10 @@
 {
   "policy": "w3-help-relevance-r8-v1",
-  "sourceVersion": "d1f8121d24e1f7f9a9af7003a18a5859b5262b82cce8e191cb539bdd7d88e465",
+  "sourceVersion": "38dec488118d627112466c09ca887c8905d0f3f85bd6f1ebb1942922a514cf44",
   "pins": [
     {
-      "path": "prototypes/corridor/srs-core.mjs",
-      "sha256": "b4bb8f6080b209c1d8c8052a09ae00fd7e8a7f00f253d2a39da4b8b09040be45"
+      "path": "prototypes/corridor/vendor/shared-study-engine/client/vendor/srs-core.mjs",
+      "sha256": "e3814b711abc517421674514320d30bf3efd62fdadb68cf6592f71d6a3a3ae9a"
     },
     {
       "path": "prototypes/corridor/data/share_alike/kanji-structure.json",

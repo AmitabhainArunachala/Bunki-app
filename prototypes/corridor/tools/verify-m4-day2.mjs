@@ -25,9 +25,9 @@ const url = (text) => 'data:text/javascript;base64,' + Buffer.from(text).toStrin
 const deepFreeze = (value) => { if (value && typeof value === 'object' && !Object.isFrozen(value)) { Object.values(value).forEach(deepFreeze); Object.freeze(value); } return value; };
 process.env.TZ = 'Asia/Tokyo';
 
-export const TEXTS = Object.freeze({ corridor: read('corridor.js'), course: read('kanji-course.js'), core: read('srs-core.mjs'),
+export const TEXTS = Object.freeze({ corridor: read('corridor.js'), course: read('kanji-course.js'), core: read('vendor/shared-study-engine/client/vendor/srs-core.mjs'),
   relevance: read('help-relevance.mjs'), catalog: read('data/help-relevance-catalog.json'), quest: read('m4-quest.mjs') });
-const fsrsApi = await import(pathToFileURL(join(DIR, 'vendor/ts-fsrs.mjs')));
+const fsrsApi = await import(pathToFileURL(join(DIR, 'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs')));
 const pin = JSON.parse(read('data/fsrs-pin.json'));
 const caller = await import(pathToFileURL(join(DIR, 'review-caller.mjs')));
 // everything-on prototype (integrate/everything-on-20261110): the authored switch is ON on this branch, so the OFF position

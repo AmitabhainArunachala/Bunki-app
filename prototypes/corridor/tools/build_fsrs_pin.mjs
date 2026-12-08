@@ -6,7 +6,7 @@
  *
  * Usage: node build_fsrs_pin.mjs [--check]
  */
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -62,12 +62,15 @@ if (process.argv.includes('--check')) {
     console.error('FSRS pin drift: prototypes/corridor/data/fsrs-pin.json != packages/domain pin');
     process.exit(1);
   }
-  console.log('fsrs pin: in sync with packages/domain');
+  const canonicalFsrs = resolve(CORRIDOR, 'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs');
+  const pkgFsrs = resolve(REPO, 'node_modules/ts-fsrs/dist/index.mjs');
+  if (!existsSync(canonicalFsrs) || readFileSync(canonicalFsrs).compare(readFileSync(pkgFsrs)) !== 0) {
+    console.error('ts-fsrs drift: canonical vendored ts-fsrs.mjs != node_modules/ts-fsrs/dist/index.mjs');
+    process.exit(1);
+  }
+  console.log('fsrs pin: in sync with packages/domain and canonical vendored ts-fsrs');
 } else {
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, rendered);
-  mkdirSync(resolve(CORRIDOR, 'vendor'), { recursive: true });
-  const vendored = resolve(REPO, 'node_modules/ts-fsrs/dist/index.mjs');
-  copyFileSync(vendored, resolve(CORRIDOR, 'vendor/ts-fsrs.mjs'));
-  console.log(`wrote ${outPath} + vendor/ts-fsrs.mjs (ts-fsrs ${pin.pinnedVersion})`);
+  console.log(`wrote ${outPath} (ts-fsrs ${pin.pinnedVersion}; canonical ts-fsrs lives in vendor/shared-study-engine/client/vendor/ts-fsrs.mjs)`);
 }

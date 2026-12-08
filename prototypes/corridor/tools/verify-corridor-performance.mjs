@@ -169,7 +169,7 @@ async function main() {
     'corridor.js',
     'drift-layer.css',
     'drift-layer.js',
-    'vendor/ts-fsrs.mjs',
+    'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
     'data/articles/index.json',
     'data/proprietary_safe/kanken.json',
     'data/proprietary_safe/sem.json',

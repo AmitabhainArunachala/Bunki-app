@@ -50,7 +50,7 @@ const recordImports = new Map([
   ['./record-sync.mjs', 'sync'],
   ['./modules/record-core.mjs', 'core'],
   // the one schedule owner, loaded beside ts-fsrs at boot
-  ['./srs-core.mjs', 'srsCore'],
+  ['./vendor/shared-study-engine/client/vendor/srs-core.mjs', 'srsCore'],
   // HOOKS r8: the one review caller and W3's help-relevance rule, installed right after it
   ['./review-caller.mjs', 'reviewCaller'],
   ['./help-relevance.mjs', 'helpRelevance'],
@@ -83,7 +83,7 @@ const STANDALONE_BUNDLES = {
   'share_alike/kkld': 'data/share_alike/kkld.json',
 };
 const STANDALONE_EXTRA_ROOTS = [
-  'vendor/ts-fsrs.mjs',
+  'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
   'print/ink-hoku-nami.png',
   'guided/samurai-sprites-v2.png',
   'guided/sets/index.json',
@@ -957,7 +957,7 @@ async function runCli(argv) {
   }
   const assessmentPack = Object.fromEntries([...assessmentAssets].map(([path, asset]) =>
     [path, { mimeType: asset.mimeType, base64: asset.base64 }]));
-  const tsfsrs = read('vendor/ts-fsrs.mjs').replace(/\/\/# sourceMappingURL=.*$/m, '');
+  const tsfsrs = read('vendor/shared-study-engine/client/vendor/ts-fsrs.mjs').replace(/\/\/# sourceMappingURL=.*$/m, '');
   const EXPORTS = ['fsrs', 'generatorParameters', 'createEmptyCard', 'Rating'];
 
   // The expanded dictionary stays JSON-inert until search or a full entry asks

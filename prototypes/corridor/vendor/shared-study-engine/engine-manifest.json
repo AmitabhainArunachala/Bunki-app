@@ -18,7 +18,7 @@
   },
   "source": {
     "repository": "nihongo-srs",
-    "commit": "35a9bacb9199ea6c46a88744dc2751c97811167a",
+    "commit": "d7536b6dfd71ddbdc1311c1184d0ac2e9eac1b07",
     "mode": "committed",
     "changedFiles": []
   },
@@ -68,8 +68,8 @@
     },
     {
       "path": "client/app/app.mjs",
-      "bytes": 291943,
-      "sha256": "9b2d002372ccf4a81defe69c75a9fe41ecc2044c50440882262fa7dd14896ba7"
+      "bytes": 292241,
+      "sha256": "f23dd5f1c80fe12927b2b3f6846ff9ff9931489a1e60a93a148cf10ab484ffdf"
     },
     {
       "path": "client/app/audio-pack-admission.d.mts",
@@ -1543,8 +1543,8 @@
     },
     {
       "path": "client/audio/session-preloader.mjs",
-      "bytes": 14602,
-      "sha256": "ecbb6df8d2c873e6e7f5cfd616c4eb797da522b85185f0f3b77efbf02b16ad6a"
+      "bytes": 16665,
+      "sha256": "5584cbb3c99c17caa800ea085f003f6f48733f3cd9c79da5abe423469d9e4558"
     },
     {
       "path": "client/audio/speak-join.mjs",
@@ -1817,5 +1817,5 @@
       "sha256": "adab18734248871867be9cf62fa25b58cce3f3f37a34a81e714b0b1b26e10dba"
     }
   ],
-  "closureSha256": "6475ca62a6511e82ee578be2a2510901482c497de39feb2de9e8681369ce693b"
+  "closureSha256": "cf47db3e6f8e838f8e0aca06197be3f224769301ba4d73feac38c43d121c490a"
 }

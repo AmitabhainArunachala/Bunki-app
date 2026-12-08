@@ -79,7 +79,7 @@ test('Existing continuous preferences recover to the nearest speed; invalid stor
 const tempo = lift('INK_TEMPO', 'inkStrokeMs');
 const depth = lift('INK_DEPTH', 'cardRecall', 'cardDepth', 'inkCeremony');
 async function inkContext({ stored = null, srs = {}, taken = [], reduced = false, brush = 'first' } = {}) {
-  const fsrsApi = await import(new URL('../vendor/ts-fsrs.mjs', import.meta.url));
+  const fsrsApi = await import(new URL('../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs', import.meta.url));
   const memory = new Map(stored == null ? [] : [['kairo-stroke-speed-v1', stored]]);
   const context = {
     S: { srs, taken }, localStorage: { getItem: key => memory.get(key), setItem: (key, value) => memory.set(key, value) },

@@ -7,7 +7,8 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import vm from 'node:vm';
-import * as srsCore from '../srs-core.mjs';
+import * as srsCore from '../vendor/shared-study-engine/client/vendor/srs-core.mjs';
+import { formatCorridorPauseWords } from '../modules/srs-ui-copy.mjs';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
@@ -116,7 +117,7 @@ function reviewFixture() {
   const rv = { queue: [], ix: 0, history: [], done: { again: 1, hard: 0, good: 0, easy: 0 }, t0: Date.now() - 2000 };
   const state = { review: rv, focus: null }; const exits = [];
   const ctx = vm.createContext({
-    S: state, scheduler: {}, fsrsApi: {}, srsCore, Date, el,
+    S: state, scheduler: {}, fsrsApi: {}, srsCore, formatCorridorPauseWords, Date, el,
     tx: (ja) => ja, bi: () => false, biLabel: (tag, cls, ja) => el(tag, cls, ja), withEn: x => x,
     TODAY_JA_WORD: /[一-龯ぁ-んァ-ヶ]/u, todayLearning: el,
     renderReaderTicket() {}, renderAiCoach() {}, renderReviewNext() {}, renderReviewUndo() {},

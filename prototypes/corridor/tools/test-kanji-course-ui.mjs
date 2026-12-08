@@ -14,7 +14,7 @@ import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import vm from 'node:vm';
 import { createCaller } from '../review-caller.mjs';
-import * as srsCoreModule from '../srs-core.mjs';
+import * as srsCoreModule from '../vendor/shared-study-engine/client/vendor/srs-core.mjs';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');

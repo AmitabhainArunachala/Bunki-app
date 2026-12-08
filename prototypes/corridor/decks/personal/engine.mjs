@@ -1,4 +1,4 @@
-import * as srsCore from '../../srs-core.mjs';
+import * as srsCore from '../../vendor/shared-study-engine/client/vendor/srs-core.mjs';
 
 /** pin: data/fsrs-pin.json. The scheduler is built by the app's one schedule owner (srs-core.mjs) from it. PIN below is
  * this ledger format's name for that parameter set (the pin's own numbers since the first event), kept so every stored

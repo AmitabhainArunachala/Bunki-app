@@ -4022,7 +4022,7 @@
           "sha256": "197bcb7435c65ab1db3585ee706432e9c10a397c70a7bfd198e53b3661270400"
         },
         {
-          "path": "../vendor/ts-fsrs.mjs",
+          "path": "../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs",
           "sha256": "837fea3f2553cb0878f53a82ac6238a4ab0adf367e1d571163504d452ff058b2"
         },
         {

@@ -15,7 +15,7 @@ import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { entryId, readingId, senseId, taskId } from '../identity/identity.mjs';
-import * as srs from '../../srs-core.mjs';
+import * as srs from '../../vendor/shared-study-engine/client/vendor/srs-core.mjs';
 import { validateEvent } from '../../vendor/shared-study-engine/client/schema/event.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -23,7 +23,7 @@ const CORRIDOR = resolve(HERE, '..', '..');
 const VENDOR = join(CORRIDOR, 'vendor', 'shared-study-engine');
 const MODULE = join(HERE, 'task-contract.mjs'), SHAPE = join(HERE, 'w4-engine-shape.json'), GENERATOR = join(HERE, 'build-engine-shape.mjs');
 const ENGINE = { event: join(VENDOR, 'client', 'schema', 'event.mjs'), replay: join(VENDOR, 'client', 'replay.mjs'), engine: join(VENDOR, 'client', 'engine.mjs'),
-  manifest: join(VENDOR, 'engine-manifest.json'), pin: join(CORRIDOR, 'data', 'fsrs-pin.json'), srs: join(CORRIDOR, 'srs-core.mjs'), vendoredSrs: join(VENDOR, 'client', 'vendor', 'srs-core.mjs') };
+  manifest: join(VENDOR, 'engine-manifest.json'), pin: join(CORRIDOR, 'data', 'fsrs-pin.json'), srs: join(VENDOR, 'client', 'vendor', 'srs-core.mjs'), vendoredSrs: join(VENDOR, 'client', 'vendor', 'srs-core.mjs'), vendoredFsrs: join(VENDOR, 'client', 'vendor', 'ts-fsrs.mjs') };
 /** Runtime identity follows the independent admitted consumer pin; scheduler/reducer stay fixed.
  * Frozen content producer identity is a separate binding and is not changed here. */
 const runtimePin = JSON.parse(readFileSync(resolve(CORRIDOR, '..', '..', 'scripts', 'shared-study-pin.json'), 'utf8'));
@@ -103,7 +103,7 @@ function pinProblems(shape, e) {
   expect('deviceTypes', shape.deviceTypes, e.deviceTypes); expect('serverTypes', shape.serverTypes, e.serverTypes); expect('eventFields', shape.eventFields, e.eventFields);
   expect('fieldsByType', shape.fieldsByType, e.fieldsByType); expect('scheduledContracts', shape.scheduledContracts, e.scheduledContracts); expect('replay', shape.replay, e.replay);
   expect('answerUnion.sha256', shape.answerUnion?.sha256, sha256(validAnswerText(ENGINE.srs)));
-  for (const [name, file] of Object.entries({ 'client/schema/event.mjs': ENGINE.event, 'client/replay.mjs': ENGINE.replay, 'client/engine.mjs': ENGINE.engine, 'engine-manifest.json': ENGINE.manifest, 'data/fsrs-pin.json': ENGINE.pin, 'srs-core.mjs': ENGINE.srs }))
+  for (const [name, file] of Object.entries({ 'client/schema/event.mjs': ENGINE.event, 'client/replay.mjs': ENGINE.replay, 'client/engine.mjs': ENGINE.engine, 'engine-manifest.json': ENGINE.manifest, 'data/fsrs-pin.json': ENGINE.pin, 'client/vendor/srs-core.mjs': ENGINE.srs }))
     expect(`sources.${name}`, shape.sources?.[name], sha256(readFileSync(file)));
   return problems;
 }
@@ -206,7 +206,11 @@ test('learner-state contract · G6a', async (t) => {
   await t.test('[4] canonical engine match: the answer union is srs-core\'s three forms; graded → review, enrolment → baseline or manual-card, never review; no type outside the engine\'s 15', async () => {
     const item = { kind: 'word', term: '食べる', reading: 'たべる' };
     for (const answer of ANSWERS) assert.equal(m.isAnswer(answer), srs.validAttempt({ item, tests: 'meaning', answer }), `isAnswer(${JSON.stringify(answer)}) agrees with srs-core validAttempt`);
-    assert.equal(validAnswerText(ENGINE.srs), validAnswerText(ENGINE.vendoredSrs), 'validAnswer is the same text in the corridor and the vendored engine');
+    assert.equal(existsSync(join(CORRIDOR, 'srs-core.mjs')), false, 'no duplicate corridor srs-core.mjs remains');
+    assert.equal(existsSync(join(CORRIDOR, 'vendor', 'ts-fsrs.mjs')), false, 'no duplicate corridor vendor/ts-fsrs.mjs remains');
+    assert.equal(existsSync(ENGINE.vendoredSrs), true, 'canonical vendored srs-core.mjs exists');
+    assert.equal(existsSync(ENGINE.vendoredFsrs), true, 'canonical vendored ts-fsrs.mjs exists');
+    assert.equal(validAnswerText(ENGINE.srs), validAnswerText(ENGINE.vendoredSrs), 'validAnswer comes solely from the single canonical srs-core.mjs');
     assert.deepEqual(shape.answerUnion.forms, [{ key: 'rating', values: [1, 2, 3, 4] }, { key: 'selfCheck', values: ['knew', 'missed'] }, { key: 'claim', values: [true] }]);
     // Compare two executed implementations, including all answer forms and help caps.
     const canonical=await import(pathToFileURL(ENGINE.vendoredSrs));

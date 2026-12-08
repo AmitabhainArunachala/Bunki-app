@@ -9,7 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { wordIdentity, itemIdentity } from '../../srs-core.mjs';
+import { wordIdentity, itemIdentity } from '../../vendor/shared-study-engine/client/vendor/srs-core.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DICT = join(HERE, '..', '..', 'data', 'share_alike', 'dict-v2');

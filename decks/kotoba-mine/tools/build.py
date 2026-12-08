@@ -1506,7 +1506,7 @@ def build_study(deck: dict, out: Path | None = None, gloss: dict | None = None) 
     standalone boundary is documented above; ordinary mode calls the exact
     authored render, and shared mode shows a message without writing state."""
     player = CORRIDOR / "decks" / "player"
-    tsfsrs = re.sub(r"//# sourceMappingURL=.*$", "", (CORRIDOR / "vendor" / "ts-fsrs.mjs").read_text("utf-8"), flags=re.M)
+    tsfsrs = re.sub(r"//# sourceMappingURL=.*$", "", (CORRIDOR / "vendor" / "shared-study-engine" / "client" / "vendor" / "ts-fsrs.mjs").read_text("utf-8"), flags=re.M)
     m = re.search(r"export\s*\{([^}]*)\};?\s*$", tsfsrs)
     names = []
     for part in m.group(1).split(","):
@@ -1516,12 +1516,17 @@ def build_study(deck: dict, out: Path | None = None, gloss: dict | None = None) 
             names.append(f"{(alias or src).strip()}: {src.strip()}")
     fsrs_js = "window.__TSFSRS__ = (() => {\n" + tsfsrs[: m.start()] + "\nreturn {" + ", ".join(names) + "};\n})();"
     # the app's one schedule owner, which the engine imports as srsCore
-    core = (CORRIDOR / "srs-core.mjs").read_text("utf-8")
+    core = (CORRIDOR / "vendor" / "shared-study-engine" / "client" / "vendor" / "srs-core.mjs").read_text("utf-8")
     core_names = re.findall(r"^export (?:async )?(?:function|const|let) (\w+)", core, flags=re.M)
     core_js = "const __SRS_CORE__ = (() => {\n" + re.sub(r"^export ", "", core, flags=re.M) + "\nreturn { " + ", ".join(core_names) + " };\n})();"
+    ui_copy = (CORRIDOR / "modules" / "srs-ui-copy.mjs").read_text("utf-8")
+    ui_copy_names = re.findall(r"^export (?:async )?(?:function|const|let) (\w+)", ui_copy, flags=re.M)
+    ui_copy_js = "const __SRS_UI_COPY__ = (() => {\n" + re.sub(r"^export ", "", ui_copy, flags=re.M) + "\nreturn { " + ", ".join(ui_copy_names) + " };\n})();"
     engine = (player / "engine.js").read_text("utf-8")
-    engine, n = re.subn(r"^import \* as srsCore from '\.\./\.\./srs-core\.mjs';\n", "const srsCore = __SRS_CORE__;\n", engine, flags=re.M)
+    engine, n = re.subn(r"^import \* as srsCore from '\.\./\.\./vendor/shared-study-engine/client/vendor/srs-core\.mjs';\n", "const srsCore = __SRS_CORE__;\n", engine, flags=re.M)
     assert n == 1, "the player engine imports srs-core once"
+    engine, n_copy = re.subn(r"^import \{ formatCorridorPauseWords \} from '\.\./\.\./modules/srs-ui-copy\.mjs';\n", "const { formatCorridorPauseWords } = __SRS_UI_COPY__;\n", engine, flags=re.M)
+    assert n_copy == 1, "the player engine imports srs-ui-copy once"
     engine_names = re.findall(r"^export (?:async )?(?:function|const|let) (\w+)", engine, flags=re.M)
     engine_js = "const __KP_ENGINE__ = (() => {\n" + re.sub(r"^export ", "", engine, flags=re.M) + "\nreturn { " + ", ".join(engine_names) + " };\n})();"
     mount = (player / "mount.js").read_text("utf-8")
@@ -1539,13 +1544,13 @@ def build_study(deck: dict, out: Path | None = None, gloss: dict | None = None) 
     replace_once("const sharedPlayer = () => import('./shared-mount.mjs');",
                  "const sharedPlayer = () => { throw new Error('Standalone study: shared study is unavailable in this offline page.'); };",
                  "lazy shared-mount import")
-    replace_once("const fsrsApi = window.__TSFSRS__ || (await import('../../vendor/ts-fsrs.mjs'));",
+    replace_once("const fsrsApi = window.__TSFSRS__ || (await import('../../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs'));",
                  "const fsrsApi = window.__TSFSRS__;", "bundled TS-FSRS fallback")
     assert mount.count("import.meta.url") == 4, "the player mount resolves four module URLs"
     mount = mount.replace("import.meta.url", "location.href")
     mount = re.sub(r"^export ", "", mount, flags=re.M)
     assert not re.search(r"^export\b", mount, flags=re.M), "the player mount exports nothing after inlining"
-    code = "\n".join([fsrs_js, core_js, engine_js, _shared_selectors_js(CORRIDOR), mount])
+    code = "\n".join([fsrs_js, core_js, ui_copy_js, engine_js, _shared_selectors_js(CORRIDOR), mount])
     page = (HERE / "study-shell.html").read_text("utf-8")
     render_call = "render(document.getElementById('app'), { deckId: 'kotoba-mine' });"
     assert page.count(render_call) == 1, "the study shell renders one standalone player"
