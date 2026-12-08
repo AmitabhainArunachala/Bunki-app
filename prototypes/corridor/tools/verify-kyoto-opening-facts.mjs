@@ -6,24 +6,27 @@
  * and verifies (`--against <file>`) the canonical Kyoto Night Alley -> Amanogawa Cosmos
  * v14.1 opening invariants against any served URL (`--base <url>`):
  *   1. Opening viewport (1440x900), zero page errors, zero console errors
- *   2. WebGL canvas rendered with non-clear pixels (not solid black / empty)
- *   3. Opening camera pose, zone, altitude tier, and 8-realm facts from `window.__SKY_LAB__`
- *   4. Loaded corpus facts (kanji, words, constellations, grammar, `near.json`, `iji-dokun`)
+ *   2. Live `#gl-canvas` WebGL2 context with `renderCalls > 0` and non-clear pixels read
+ *      directly from the WebGL2 framebuffer (`gl.readPixels`, zero DOM overlay contamination)
+ *   3. Complete opening camera pose, zone, altitude tier, and 8-realm facts from `window.__SKY_LAB__`
+ *   4. Genuine app-initiated boot loads for `near.json` and `iji-dokun-in-the-sky.json`
+ *      plus corpus counts (kanji, words, constellations, grammar, parts)
  *   5. Interactive opening flow: click a visible shop sign -> Word Beat 1 split ->
  *      constituent Kanji Beat 1 split (non-empty reading, meaning, lexical neighbours) ->
- *      Escape back to opening rest pose cleanly.
+ *      Escape back to exact word identity -> Escape back to complete opening rest pose.
  *
  * Usage:
- *   node prototypes/corridor/tools/verify-kyoto-opening-facts.mjs --base http://127.0.0.1:19741/ --record --out prototypes/corridor/tools/kyoto-v14.1-opening-facts.json
- *   node prototypes/corridor/tools/verify-kyoto-opening-facts.mjs --base http://127.0.0.1:19741/ --against prototypes/corridor/tools/kyoto-v14.1-opening-facts.json
+ *   node prototypes/corridor/tools/verify-kyoto-opening-facts.mjs --base http://127.0.0.1:19743/ --record --out prototypes/corridor/tools/kyoto-v14.1-opening-facts.json
+ *   node prototypes/corridor/tools/verify-kyoto-opening-facts.mjs --base http://127.0.0.1:19743/ --against prototypes/corridor/tools/kyoto-v14.1-opening-facts.json
  */
-/* global console, document, fetch, Image, process, requestAnimationFrame, window */
+/* global console, document, HTMLCanvasElement, process, requestAnimationFrame, WebGL2RenderingContext, window */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { URL } from 'node:url';
 import { chromium } from 'playwright-core';
 import { silenceBrowserAudio } from './browser-audio-silence.mjs';
 
+const SCHEMA_VERSION = 2;
 const VIEWPORT = Object.freeze({ width: 1440, height: 900 });
 const DEVICE_SCALE_FACTOR = 2;
 
@@ -34,9 +37,20 @@ const CANVAS_THRESHOLDS = Object.freeze({
   minColorBuckets: 24,
 });
 
+function requireValue(argv, index, flag) {
+  if (index >= argv.length) {
+    throw new Error(`Missing value for ${flag}`);
+  }
+  const value = argv[index];
+  if (typeof value !== 'string' || !value.trim() || value.startsWith('--')) {
+    throw new Error(`Invalid or missing value for ${flag}: ${JSON.stringify(value)}`);
+  }
+  return value;
+}
+
 function parseArgs(argv) {
   const opts = {
-    base: 'http://127.0.0.1:19741/',
+    base: 'http://127.0.0.1:19743/',
     route: '/',
     record: false,
     out: null,
@@ -45,21 +59,27 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--base') {
-      opts.base = argv[++i];
+      opts.base = requireValue(argv, ++i, '--base');
     } else if (arg === '--path') {
-      opts.route = argv[++i];
+      opts.route = requireValue(argv, ++i, '--path');
     } else if (arg === '--record') {
       opts.record = true;
     } else if (arg === '--out') {
-      opts.out = argv[++i];
+      opts.out = requireValue(argv, ++i, '--out');
     } else if (arg === '--against') {
-      opts.against = argv[++i];
+      opts.against = requireValue(argv, ++i, '--against');
     } else {
       throw new Error(`Unknown argument: ${arg}`);
     }
   }
-  if (!opts.base) {
-    throw new Error('--base <url> is required');
+  let parsedBase;
+  try {
+    parsedBase = new URL(opts.base);
+  } catch {
+    throw new Error(`Invalid --base URL: ${JSON.stringify(opts.base)}`);
+  }
+  if (parsedBase.protocol !== 'http:' && parsedBase.protocol !== 'https:') {
+    throw new Error(`--base URL must use http: or https:, got ${parsedBase.protocol}`);
   }
   if (opts.record && opts.against) {
     throw new Error('Use either --record --out <file> or --against <file>, not both');
@@ -67,14 +87,279 @@ function parseArgs(argv) {
   if (opts.record && !opts.out) {
     throw new Error('--out <file> is required with --record');
   }
+  if (opts.out && !opts.record) {
+    throw new Error('--out <file> requires --record');
+  }
   return opts;
 }
 
-function vecClose(actual, expected, tol = 0.05) {
-  if (!Array.isArray(actual) || !Array.isArray(expected) || actual.length !== expected.length) {
-    return false;
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isFiniteNum(value) {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isVec3(value) {
+  return Array.isArray(value) && value.length === 3 && value.every(isFiniteNum);
+}
+
+function isNonEmptyString(value) {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function validateCameraPoseSchema(cam, prefix, errs) {
+  if (!isPlainObject(cam)) {
+    errs.push(`${prefix} must be an object`);
+    return;
   }
-  return actual.every((v, i) => typeof v === 'number' && Math.abs(v - expected[i]) <= tol);
+  for (const k of ['pivot', 'tPivot', 'eye']) {
+    if (!isVec3(cam[k])) errs.push(`${prefix}.${k} must be a 3-number array`);
+  }
+  for (const k of ['dist', 'tDist', 'yaw', 'tYaw', 'pitch', 'tPitch', 'fov']) {
+    if (!isFiniteNum(cam[k])) errs.push(`${prefix}.${k} must be a finite number`);
+  }
+}
+
+function loadAndValidateBaseline(filePath) {
+  const resolved = resolve(filePath);
+  let raw;
+  try {
+    raw = readFileSync(resolved, 'utf8');
+  } catch (err) {
+    throw new Error(`Failed to read baseline file ${resolved}: ${err.message}`, { cause: err });
+  }
+  let doc;
+  try {
+    doc = JSON.parse(raw);
+  } catch (err) {
+    throw new Error(`Invalid JSON in baseline file ${resolved}: ${err.message}`, { cause: err });
+  }
+
+  const errs = [];
+  if (!isPlainObject(doc)) {
+    throw new Error(`Baseline ${resolved} must be a JSON object`);
+  }
+  if (doc.schemaVersion !== SCHEMA_VERSION) {
+    errs.push(`schemaVersion must be ${SCHEMA_VERSION}, got ${JSON.stringify(doc.schemaVersion)}`);
+  }
+  if (!isPlainObject(doc.viewport) || !isFiniteNum(doc.viewport.width) || !isFiniteNum(doc.viewport.height)) {
+    errs.push('viewport must contain numeric width and height');
+  }
+
+  if (!isPlainObject(doc.canvas)) {
+    errs.push('canvas must be an object');
+  } else {
+    if (doc.canvas.isWebGL2 !== true) errs.push('canvas.isWebGL2 must be true');
+    if (doc.canvas.pixelSource !== 'webgl2-readPixels') {
+      errs.push('canvas.pixelSource must be "webgl2-readPixels"');
+    }
+    for (const k of [
+      'cssWidth',
+      'cssHeight',
+      'bufferWidth',
+      'bufferHeight',
+      'drawingBufferWidth',
+      'drawingBufferHeight',
+      'glDrawCalls',
+      'rendererRenderCalls',
+      'nonClearRatio',
+      'brightRatio',
+      'meanLuma',
+      'colorBuckets',
+    ]) {
+      if (!isFiniteNum(doc.canvas[k])) errs.push(`canvas.${k} must be a finite number`);
+    }
+  }
+
+  validateCameraPoseSchema(doc.openingCamera, 'openingCamera', errs);
+
+  if (!isPlainObject(doc.openingZone)) {
+    errs.push('openingZone must be an object');
+  } else {
+    if (!isFiniteNum(doc.openingZone.activeZone)) errs.push('openingZone.activeZone must be a number');
+    for (const k of ['zoneOrder', 'altitudeTier', 'order', 'lens', 'dockScale', 'dockCorpus']) {
+      if (!isNonEmptyString(doc.openingZone[k])) errs.push(`openingZone.${k} must be a non-empty string`);
+    }
+    for (const k of ['zoneBarHidden', 'fractalHidden', 'fractalOpen']) {
+      if (typeof doc.openingZone[k] !== 'boolean') errs.push(`openingZone.${k} must be a boolean`);
+    }
+  }
+
+  if (!isPlainObject(doc.realms)) {
+    errs.push('realms must be an object');
+  } else {
+    if (!isFiniteNum(doc.realms.count) || !Array.isArray(doc.realms.list)) {
+      errs.push('realms must contain numeric count and array list');
+    }
+    if (!isFiniteNum(doc.realms.constellationCount)) errs.push('realms.constellationCount must be a number');
+    if (!isFiniteNum(doc.realms.signTargetCount)) errs.push('realms.signTargetCount must be a number');
+  }
+
+  if (!isPlainObject(doc.corpus)) {
+    errs.push('corpus must be an object');
+  } else {
+    for (const k of ['kanjiCount', 'wordCount', 'constellationCount', 'grammarCount', 'partCount']) {
+      if (!isFiniteNum(doc.corpus[k])) errs.push(`corpus.${k} must be a finite number`);
+    }
+    if (!isPlainObject(doc.corpus.nearJson)) {
+      errs.push('corpus.nearJson must be an object');
+    } else {
+      if (doc.corpus.nearJson.loaded !== true || doc.corpus.nearJson.loadedDuringBoot !== true) {
+        errs.push('corpus.nearJson.loaded and loadedDuringBoot must be true');
+      }
+      for (const k of ['wordEntries', 'kanjiEntries', 'wordsInCorpus', 'kanjiInCorpus']) {
+        if (!isFiniteNum(doc.corpus.nearJson[k])) errs.push(`corpus.nearJson.${k} must be a finite number`);
+      }
+    }
+    if (!isPlainObject(doc.corpus.ijiDokun)) {
+      errs.push('corpus.ijiDokun must be an object');
+    } else {
+      if (doc.corpus.ijiDokun.loaded !== true || doc.corpus.ijiDokun.loadedDuringBoot !== true) {
+        errs.push('corpus.ijiDokun.loaded and loadedDuringBoot must be true');
+      }
+      for (const k of ['wordEntries', 'wordsInCorpus']) {
+        if (!isFiniteNum(doc.corpus.ijiDokun[k])) errs.push(`corpus.ijiDokun.${k} must be a finite number`);
+      }
+    }
+  }
+
+  if (!isPlainObject(doc.interactive)) {
+    errs.push('interactive must be an object');
+  } else {
+    const ws = doc.interactive.wordSplit;
+    if (!isPlainObject(ws)) {
+      errs.push('interactive.wordSplit must be an object');
+    } else {
+      if (ws.kind !== 'w' || !isFiniteNum(ws.id)) errs.push('interactive.wordSplit must have kind "w" and numeric id');
+      for (const k of ['signText', 'wordText', 'reading', 'meaning']) {
+        if (!isNonEmptyString(ws[k])) errs.push(`interactive.wordSplit.${k} must be a non-empty string`);
+      }
+      if (!isFiniteNum(ws.kanjiHubCount) || !isFiniteNum(ws.neighbourCount)) {
+        errs.push('interactive.wordSplit must contain numeric kanjiHubCount and neighbourCount');
+      }
+      if (!Array.isArray(ws.neighbourGlyphs) || !Array.isArray(ws.neighbourColumns) || !Array.isArray(ws.trailSteps)) {
+        errs.push('interactive.wordSplit must contain neighbourGlyphs, neighbourColumns, trailSteps arrays');
+      }
+    }
+
+    const ks = doc.interactive.kanjiSplit;
+    if (!isPlainObject(ks)) {
+      errs.push('interactive.kanjiSplit must be an object');
+    } else {
+      if (ks.kind !== 'k' || !isFiniteNum(ks.id)) errs.push('interactive.kanjiSplit must have kind "k" and numeric id');
+      for (const k of ['kanjiChar', 'reading', 'meaning']) {
+        if (!isNonEmptyString(ks[k])) errs.push(`interactive.kanjiSplit.${k} must be a non-empty string`);
+      }
+      if (!isFiniteNum(ks.strokes) || !isFiniteNum(ks.wordCount) || !isFiniteNum(ks.neighbourCount)) {
+        errs.push('interactive.kanjiSplit must contain numeric strokes, wordCount, neighbourCount');
+      }
+      if (!Array.isArray(ks.neighbourGlyphs) || !Array.isArray(ks.neighbourColumns) || !Array.isArray(ks.trailSteps)) {
+        errs.push('interactive.kanjiSplit must contain neighbourGlyphs, neighbourColumns, trailSteps arrays');
+      }
+    }
+
+    const esc1 = doc.interactive.afterFirstEscape;
+    if (
+      !isPlainObject(esc1) ||
+      typeof esc1.fractalOpen !== 'boolean' ||
+      !isNonEmptyString(esc1.currentKind) ||
+      !isFiniteNum(esc1.currentId)
+    ) {
+      errs.push('interactive.afterFirstEscape must contain fractalOpen, currentKind, and numeric currentId');
+    }
+
+    const rest = doc.interactive.restAfterEscape;
+    if (!isPlainObject(rest)) {
+      errs.push('interactive.restAfterEscape must be an object');
+    } else {
+      validateCameraPoseSchema(rest.camera, 'interactive.restAfterEscape.camera', errs);
+      if (!isPlainObject(rest.zone)) errs.push('interactive.restAfterEscape.zone must be an object');
+      if (typeof rest.returnedToOpeningPose !== 'boolean') {
+        errs.push('interactive.restAfterEscape.returnedToOpeningPose must be a boolean');
+      }
+    }
+  }
+
+  if (errs.length > 0) {
+    throw new Error(`Invalid baseline schema in ${resolved}:\n  - ${errs.join('\n  - ')}`);
+  }
+  return doc;
+}
+
+function numClose(actual, expected, tol) {
+  return isFiniteNum(actual) && isFiniteNum(expected) && Math.abs(actual - expected) <= tol;
+}
+
+function vecClose(actual, expected, tol = 0.05) {
+  if (!isVec3(actual) || !isVec3(expected)) return false;
+  return actual.every((v, i) => Math.abs(v - expected[i]) <= tol);
+}
+
+function cameraPoseClose(actual, expected) {
+  if (!isPlainObject(actual) || !isPlainObject(expected)) return false;
+  return (
+    vecClose(actual.pivot, expected.pivot, 0.05) &&
+    vecClose(actual.tPivot, expected.tPivot, 0.05) &&
+    numClose(actual.dist, expected.dist, 0.1) &&
+    numClose(actual.tDist, expected.tDist, 0.1) &&
+    numClose(actual.yaw, expected.yaw, 0.01) &&
+    numClose(actual.tYaw, expected.tYaw, 0.01) &&
+    numClose(actual.pitch, expected.pitch, 0.01) &&
+    numClose(actual.tPitch, expected.tPitch, 0.01) &&
+    numClose(actual.fov, expected.fov, 0.01) &&
+    vecClose(actual.eye, expected.eye, 0.1)
+  );
+}
+
+async function installWebGL2Probe(context) {
+  await context.addInitScript(() => {
+    const marker = Symbol.for('bunki.kyoto.webgl2.probe.v1');
+    if (window[marker]) return;
+    window[marker] = true;
+
+    const wrappedContexts = new WeakSet();
+    const probe = (window.__KYOTO_GL_PROBE__ = {
+      canvas: null,
+      gl: null,
+      contextType: null,
+      isWebGL2: false,
+      drawCalls: 0,
+    });
+
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function hookedGetContext(type, attrs) {
+      const isGlRequest = type === 'webgl2' || type === 'webgl' || type === 'experimental-webgl';
+      const effectiveAttrs = isGlRequest ? { ...(attrs || {}), preserveDrawingBuffer: true } : attrs;
+      const ctx = origGetContext.call(this, type, effectiveAttrs);
+      if (isGlRequest && ctx && (this.id === 'gl-canvas' || !probe.gl)) {
+        probe.canvas = this;
+        probe.gl = ctx;
+        probe.contextType = type;
+        probe.isWebGL2 =
+          typeof WebGL2RenderingContext !== 'undefined' && ctx instanceof WebGL2RenderingContext;
+        if (!wrappedContexts.has(ctx)) {
+          wrappedContexts.add(ctx);
+          for (const method of [
+            'drawArrays',
+            'drawElements',
+            'drawArraysInstanced',
+            'drawElementsInstanced',
+          ]) {
+            if (typeof ctx[method] === 'function') {
+              const origMethod = ctx[method].bind(ctx);
+              ctx[method] = (...args) => {
+                probe.drawCalls += 1;
+                return origMethod(...args);
+              };
+            }
+          }
+        }
+      }
+      return ctx;
+    };
+  });
 }
 
 async function waitAnimationFrames(page, count = 20) {
@@ -93,68 +378,76 @@ async function waitAnimationFrames(page, count = 20) {
   );
 }
 
-async function analyzeCanvasScreenshot(page) {
-  const canvasBox = await page.evaluate(() => {
+async function analyzeWebGL2Canvas(page) {
+  return page.evaluate(() => {
     const el = document.getElementById('gl-canvas');
-    if (!el) return null;
+    if (!el) throw new Error('Canvas #gl-canvas not found');
     const rect = el.getBoundingClientRect();
     const lab = window.__SKY_LAB__;
+    const probe = window.__KYOTO_GL_PROBE__;
+    const gl = probe?.gl || lab?._renderer?.getContext?.() || null;
+    if (!gl) throw new Error('WebGL2 context for #gl-canvas not captured');
+
+    const isWebGL2 =
+      Boolean(probe?.isWebGL2) ||
+      (typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext);
+    const preserveDrawingBuffer = Boolean(gl.getContextAttributes?.()?.preserveDrawingBuffer);
+    const drawW = gl.drawingBufferWidth;
+    const drawH = gl.drawingBufferHeight;
+    if (drawW <= 0 || drawH <= 0) {
+      throw new Error(`Invalid WebGL2 drawingBuffer dimensions: ${drawW}x${drawH}`);
+    }
+
+    const prevFb = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+    if (prevFb !== null) gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const pixels = new Uint8Array(drawW * drawH * 4);
+    gl.readPixels(0, 0, drawW, drawH, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    if (prevFb !== null) gl.bindFramebuffer(gl.FRAMEBUFFER, prevFb);
+
+    const sampleW = 360;
+    const sampleH = 225;
+    const total = sampleW * sampleH;
+    let nonClear = 0;
+    let bright = 0;
+    let lumaSum = 0;
+    const buckets = new Set();
+
+    for (let sy = 0; sy < sampleH; sy += 1) {
+      const py = Math.min(drawH - 1, Math.floor(((sy + 0.5) * drawH) / sampleH));
+      const rowOffset = py * drawW;
+      for (let sx = 0; sx < sampleW; sx += 1) {
+        const px = Math.min(drawW - 1, Math.floor(((sx + 0.5) * drawW) / sampleW));
+        const idx = (rowOffset + px) * 4;
+        const r = pixels[idx];
+        const g = pixels[idx + 1];
+        const b = pixels[idx + 2];
+        const a = pixels[idx + 3];
+        if (a > 0 && r + g + b > 15) nonClear += 1;
+        if (a > 0 && Math.max(r, g, b) > 60) bright += 1;
+        lumaSum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        buckets.add(((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4));
+      }
+    }
+
     return {
       cssWidth: Math.round(rect.width),
       cssHeight: Math.round(rect.height),
       bufferWidth: el.width,
       bufferHeight: el.height,
-      renderCalls: lab?._renderer?.info?.render?.calls ?? null,
+      drawingBufferWidth: drawW,
+      drawingBufferHeight: drawH,
+      contextType: probe?.contextType ?? null,
+      isWebGL2,
+      preserveDrawingBuffer,
+      glDrawCalls: probe?.drawCalls ?? 0,
+      rendererRenderCalls: lab?._renderer?.info?.render?.calls ?? null,
+      pixelSource: 'webgl2-readPixels',
+      nonClearRatio: Number((nonClear / total).toFixed(4)),
+      brightRatio: Number((bright / total).toFixed(4)),
+      meanLuma: Number((lumaSum / total).toFixed(2)),
+      colorBuckets: buckets.size,
     };
   });
-  if (!canvasBox) {
-    throw new Error('Canvas #gl-canvas not found');
-  }
-  const pngBuffer = await page.locator('#gl-canvas').screenshot({ type: 'png' });
-  const dataUrl = `data:image/png;base64,${pngBuffer.toString('base64')}`;
-  const pixelStats = await page.evaluate(
-    (src) =>
-      new Promise((resolveStats, rejectStats) => {
-        const img = new Image();
-        img.onload = () => {
-          const sampleW = 360;
-          const sampleH = 225;
-          const cv = document.createElement('canvas');
-          cv.width = sampleW;
-          cv.height = sampleH;
-          const ctx = cv.getContext('2d');
-          ctx.drawImage(img, 0, 0, sampleW, sampleH);
-          const data = ctx.getImageData(0, 0, sampleW, sampleH).data;
-          const total = sampleW * sampleH;
-          let nonClear = 0;
-          let bright = 0;
-          let lumaSum = 0;
-          const buckets = new Set();
-          for (let i = 0; i < data.length; i += 4) {
-            const r = data[i];
-            const g = data[i + 1];
-            const b = data[i + 2];
-            const a = data[i + 3];
-            if (a > 0 && r + g + b > 15) nonClear += 1;
-            if (a > 0 && Math.max(r, g, b) > 60) bright += 1;
-            lumaSum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
-            buckets.add(((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4));
-          }
-          resolveStats({
-            screenshotWidth: img.naturalWidth,
-            screenshotHeight: img.naturalHeight,
-            nonClearRatio: Number((nonClear / total).toFixed(4)),
-            brightRatio: Number((bright / total).toFixed(4)),
-            meanLuma: Number((lumaSum / total).toFixed(2)),
-            colorBuckets: buckets.size,
-          });
-        };
-        img.onerror = () => rejectStats(new Error('Failed to decode canvas PNG screenshot'));
-        img.src = src;
-      }),
-    dataUrl,
-  );
-  return { ...canvasBox, ...pixelStats };
 }
 
 async function readOpeningState(page) {
@@ -214,30 +507,25 @@ async function readOpeningState(page) {
   });
 }
 
-async function readNearAndIjiCoverage(page, networkPayloads) {
-  let nearObj = networkPayloads.near;
-  let ijiObj = networkPayloads.iji;
-  let nearLoadedFromNetwork = Boolean(nearObj);
-  let ijiLoadedFromNetwork = Boolean(ijiObj);
-
-  if (!nearObj || !ijiObj) {
-    const fetched = await page.evaluate(async () => {
-      const getJson = async (path) => {
-        try {
-          const resp = await fetch(path);
-          return resp.ok ? await resp.json() : null;
-        } catch {
-          return null;
-        }
-      };
-      return {
-        near: await getJson('/data/near.json'),
-        iji: await getJson('/data/iji-dokun-in-the-sky.json'),
-      };
-    });
-    if (!nearObj && fetched.near) nearObj = fetched.near;
-    if (!ijiObj && fetched.iji) ijiObj = fetched.iji;
+async function waitForBootPayloads(page, bootPayloads, pendingReads, timeoutMs = 10_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (pendingReads.length > 0) {
+      await Promise.allSettled([...pendingReads]);
+    }
+    if (bootPayloads.near.loaded && bootPayloads.iji.loaded) {
+      return;
+    }
+    await page.waitForTimeout(100);
   }
+  if (pendingReads.length > 0) {
+    await Promise.allSettled([...pendingReads]);
+  }
+}
+
+async function readNearAndIjiCoverage(page, bootPayloads) {
+  const nearObj = bootPayloads.near.loaded ? bootPayloads.near.data : null;
+  const ijiObj = bootPayloads.iji.loaded ? bootPayloads.iji.data : null;
 
   const nearWordKeys = Object.keys(nearObj?.words || {});
   const nearKanjiKeys = Object.keys(nearObj?.kanji || {});
@@ -265,16 +553,16 @@ async function readNearAndIjiCoverage(page, networkPayloads) {
 
   return {
     nearJson: {
-      loaded: Boolean(nearObj),
-      loadedDuringBoot: nearLoadedFromNetwork,
+      loaded: bootPayloads.near.loaded,
+      loadedDuringBoot: bootPayloads.near.loaded,
       wordEntries: nearWordKeys.length,
       kanjiEntries: nearKanjiKeys.length,
       wordsInCorpus: coverage.nearWordsInCorpus,
       kanjiInCorpus: coverage.nearKanjiInCorpus,
     },
     ijiDokun: {
-      loaded: Boolean(ijiObj),
-      loadedDuringBoot: ijiLoadedFromNetwork,
+      loaded: bootPayloads.iji.loaded,
+      loadedDuringBoot: bootPayloads.iji.loaded,
       wordEntries: ijiWordKeys.length,
       wordsInCorpus: coverage.ijiWordsInCorpus,
     },
@@ -421,7 +709,11 @@ async function captureFacts(opts, expectedBaseline = null) {
 
   const pageErrors = [];
   const consoleErrors = [];
-  const networkPayloads = { near: null, iji: null };
+  const bootPayloads = {
+    near: { loaded: false, status: null, url: null, data: null },
+    iji: { loaded: false, status: null, url: null, data: null },
+  };
+  const pendingPayloadReads = [];
 
   try {
     const context = await browser.newContext({
@@ -429,6 +721,7 @@ async function captureFacts(opts, expectedBaseline = null) {
       deviceScaleFactor: DEVICE_SCALE_FACTOR,
     });
     await silenceBrowserAudio(context);
+    await installWebGL2Probe(context);
     await context.route('**/*', (route) => {
       const reqUrl = route.request().url();
       if (reqUrl.startsWith('blob:') || reqUrl.startsWith('data:')) {
@@ -451,18 +744,31 @@ async function captureFacts(opts, expectedBaseline = null) {
         consoleErrors.push(msg.text());
       }
     });
-    page.on('response', async (resp) => {
+    page.on('response', (resp) => {
+      let pathname;
       try {
-        if (resp.status() !== 200) return;
-        const pathname = new URL(resp.url()).pathname;
-        if (pathname.endsWith('/near.json')) {
-          networkPayloads.near = await resp.json();
-        } else if (pathname.endsWith('/iji-dokun-in-the-sky.json')) {
-          networkPayloads.iji = await resp.json();
-        }
+        pathname = new URL(resp.url()).pathname;
       } catch {
-        // Ignore non-JSON or closed-page response reads
+        return;
       }
+      const key = pathname.endsWith('/near.json')
+        ? 'near'
+        : pathname.endsWith('/iji-dokun-in-the-sky.json')
+          ? 'iji'
+          : null;
+      if (!key) return;
+      const task = (async () => {
+        const status = resp.status();
+        bootPayloads[key].status = status;
+        bootPayloads[key].url = resp.url();
+        if (status !== 200) return;
+        const json = await resp.json();
+        bootPayloads[key].data = json;
+        bootPayloads[key].loaded = true;
+      })().catch((err) => {
+        bootPayloads[key].error = String(err);
+      });
+      pendingPayloadReads.push(task);
     });
 
     await page.goto(targetUrl, { waitUntil: 'load', timeout: 30_000 });
@@ -477,12 +783,13 @@ async function captureFacts(opts, expectedBaseline = null) {
       null,
       { timeout: 30_000 },
     );
+    await waitForBootPayloads(page, bootPayloads, pendingPayloadReads, 10_000);
     await waitAnimationFrames(page, 20);
     await page.waitForTimeout(1200);
 
     const opening = await readOpeningState(page);
-    const canvas = await analyzeCanvasScreenshot(page);
-    const coverage = await readNearAndIjiCoverage(page, networkPayloads);
+    const canvas = await analyzeWebGL2Canvas(page);
+    const coverage = await readNearAndIjiCoverage(page, bootPayloads);
 
     const visibleSigns = await scanVisibleOpeningSigns(page);
     if (!visibleSigns.length) {
@@ -534,11 +841,14 @@ async function captureFacts(opts, expectedBaseline = null) {
       await page.waitForTimeout(700);
       kanjiBeat1 = await readFractalBeat1(page);
 
-      // First Escape steps back from Kanji Beat 1 to Word Beat 1
+      // First Escape steps back from Kanji Beat 1 to exact Word Beat 1
       await page.keyboard.press('Escape');
       await page.waitForFunction(
-        () => window.__SKY_LAB__?.fractal?.getCurrent?.()?.kind === 'w',
-        null,
+        (expectedWordId) => {
+          const cur = window.__SKY_LAB__?.fractal?.getCurrent?.();
+          return Boolean(cur && cur.kind === 'w' && cur.id === expectedWordId);
+        },
+        wordBeat1.id,
         { timeout: 10_000 },
       );
       await page.waitForTimeout(400);
@@ -567,7 +877,7 @@ async function captureFacts(opts, expectedBaseline = null) {
     const restAfterEscape = await readOpeningState(page);
 
     return {
-      schemaVersion: 1,
+      schemaVersion: SCHEMA_VERSION,
       baseline: 'kyoto-v14.1-hand-mends-verified',
       viewport: { ...VIEWPORT, deviceScaleFactor: DEVICE_SCALE_FACTOR },
       errors: {
@@ -635,11 +945,7 @@ async function captureFacts(opts, expectedBaseline = null) {
             fractalOpen: restAfterEscape.zone.fractalOpen,
             dockScale: restAfterEscape.zone.dockScale,
           },
-          returnedToOpeningPose:
-            vecClose(restAfterEscape.camera.pivot, opening.camera.pivot, 0.05) &&
-            Math.abs(restAfterEscape.camera.dist - opening.camera.dist) <= 0.1 &&
-            Math.abs(restAfterEscape.camera.yaw - opening.camera.yaw) <= 0.01 &&
-            Math.abs(restAfterEscape.camera.pitch - opening.camera.pitch) <= 0.01,
+          returnedToOpeningPose: cameraPoseClose(restAfterEscape.camera, opening.camera),
         },
       },
     };
@@ -672,20 +978,44 @@ function runChecks(actual, expected = null) {
     actual.errors.consoleErrors,
   );
 
-  // 2. Canvas rendered with non-clear pixels
+  // 2. Live WebGL2 canvas dimensions, draw calls, and framebuffer pixels (zero DOM overlay contamination)
   const c = actual.canvas;
+  const expectedBufW = VIEWPORT.width * DEVICE_SCALE_FACTOR;
+  const expectedBufH = VIEWPORT.height * DEVICE_SCALE_FACTOR;
   assertCheck(
-    'canvas-dimensions',
-    c.cssWidth === 1440 && c.cssHeight === 900 && c.bufferWidth >= 1440 && c.bufferHeight >= 900,
-    { css: [c.cssWidth, c.cssHeight], buffer: [c.bufferWidth, c.bufferHeight] },
+    'canvas-webgl2-context-and-draws',
+    c.isWebGL2 === true &&
+      c.preserveDrawingBuffer === true &&
+      c.pixelSource === 'webgl2-readPixels' &&
+      c.cssWidth === VIEWPORT.width &&
+      c.cssHeight === VIEWPORT.height &&
+      c.bufferWidth === expectedBufW &&
+      c.bufferHeight === expectedBufH &&
+      c.drawingBufferWidth === expectedBufW &&
+      c.drawingBufferHeight === expectedBufH &&
+      c.glDrawCalls > 0 &&
+      isFiniteNum(c.rendererRenderCalls) &&
+      c.rendererRenderCalls > 0,
+    {
+      isWebGL2: c.isWebGL2,
+      contextType: c.contextType,
+      preserveDrawingBuffer: c.preserveDrawingBuffer,
+      css: [c.cssWidth, c.cssHeight],
+      buffer: [c.bufferWidth, c.bufferHeight],
+      drawingBuffer: [c.drawingBufferWidth, c.drawingBufferHeight],
+      glDrawCalls: c.glDrawCalls,
+      rendererRenderCalls: c.rendererRenderCalls,
+      pixelSource: c.pixelSource,
+    },
   );
   assertCheck(
-    'canvas-non-clear-pixels',
+    'canvas-webgl2-non-clear-pixels',
     c.nonClearRatio >= CANVAS_THRESHOLDS.minNonClearRatio &&
       c.brightRatio >= CANVAS_THRESHOLDS.minBrightRatio &&
       c.meanLuma >= CANVAS_THRESHOLDS.minMeanLuma &&
       c.colorBuckets >= CANVAS_THRESHOLDS.minColorBuckets,
     {
+      pixelSource: c.pixelSource,
       nonClearRatio: c.nonClearRatio,
       brightRatio: c.brightRatio,
       meanLuma: c.meanLuma,
@@ -694,15 +1024,17 @@ function runChecks(actual, expected = null) {
     },
   );
 
-  // 3. Corpus liveness invariants
+  // 3. Corpus liveness & genuine app-initiated boot load invariants
   assertCheck(
-    'corpus-loaded-nonempty',
+    'corpus-boot-loaded-nonempty',
     actual.corpus.kanjiCount > 0 &&
       actual.corpus.wordCount > 0 &&
-      actual.corpus.nearJson.loaded &&
+      actual.corpus.nearJson.loaded === true &&
+      actual.corpus.nearJson.loadedDuringBoot === true &&
       actual.corpus.nearJson.wordsInCorpus > 0 &&
       actual.corpus.nearJson.kanjiInCorpus > 0 &&
-      actual.corpus.ijiDokun.loaded &&
+      actual.corpus.ijiDokun.loaded === true &&
+      actual.corpus.ijiDokun.loadedDuringBoot === true &&
       actual.corpus.ijiDokun.wordsInCorpus > 0,
     actual.corpus,
   );
@@ -713,6 +1045,7 @@ function runChecks(actual, expected = null) {
   assertCheck(
     'interactive-word-beat1',
     ws.kind === 'w' &&
+      isFiniteNum(ws.id) &&
       Boolean(ws.wordText) &&
       Boolean(ws.reading) &&
       Boolean(ws.meaning) &&
@@ -720,6 +1053,7 @@ function runChecks(actual, expected = null) {
       ws.neighbourCount >= 1,
     {
       signText: ws.signText,
+      id: ws.id,
       reading: ws.reading,
       meaning: ws.meaning,
       kanjiHubCount: ws.kanjiHubCount,
@@ -730,6 +1064,7 @@ function runChecks(actual, expected = null) {
     'interactive-kanji-beat1',
     Boolean(ks) &&
       ks.kind === 'k' &&
+      isFiniteNum(ks.id) &&
       Boolean(ks.kanjiChar) &&
       Boolean(ks.reading) &&
       Boolean(ks.meaning) &&
@@ -737,6 +1072,7 @@ function runChecks(actual, expected = null) {
     ks
       ? {
           kanjiChar: ks.kanjiChar,
+          id: ks.id,
           reading: ks.reading,
           meaning: ks.meaning,
           neighbourCount: ks.neighbourCount,
@@ -747,11 +1083,15 @@ function runChecks(actual, expected = null) {
     'interactive-escape-to-rest',
     actual.interactive.afterFirstEscape.fractalOpen === true &&
       actual.interactive.afterFirstEscape.currentKind === 'w' &&
+      actual.interactive.afterFirstEscape.currentId === ws.id &&
       actual.interactive.restAfterEscape.zone.fractalOpen === false &&
       actual.interactive.restAfterEscape.zone.fractalHidden === true &&
       actual.interactive.restAfterEscape.zone.activeZone === -1 &&
-      actual.interactive.restAfterEscape.returnedToOpeningPose === true,
+      actual.interactive.restAfterEscape.zone.altitudeTier === 'street' &&
+      actual.interactive.restAfterEscape.returnedToOpeningPose === true &&
+      cameraPoseClose(actual.interactive.restAfterEscape.camera, actual.openingCamera),
     {
+      expectedWordId: ws.id,
       afterFirstEscape: actual.interactive.afterFirstEscape,
       restZone: actual.interactive.restAfterEscape.zone,
       returnedToOpeningPose: actual.interactive.restAfterEscape.returnedToOpeningPose,
@@ -762,13 +1102,7 @@ function runChecks(actual, expected = null) {
   if (expected) {
     assertCheck(
       'baseline-opening-camera-pose',
-      vecClose(actual.openingCamera.pivot, expected.openingCamera.pivot, 0.05) &&
-        vecClose(actual.openingCamera.tPivot, expected.openingCamera.tPivot, 0.05) &&
-        Math.abs(actual.openingCamera.dist - expected.openingCamera.dist) <= 0.1 &&
-        Math.abs(actual.openingCamera.yaw - expected.openingCamera.yaw) <= 0.01 &&
-        Math.abs(actual.openingCamera.pitch - expected.openingCamera.pitch) <= 0.01 &&
-        Math.abs(actual.openingCamera.fov - expected.openingCamera.fov) <= 0.01 &&
-        vecClose(actual.openingCamera.eye, expected.openingCamera.eye, 0.1),
+      cameraPoseClose(actual.openingCamera, expected.openingCamera),
       { actual: actual.openingCamera, expected: expected.openingCamera },
     );
 
@@ -796,10 +1130,14 @@ function runChecks(actual, expected = null) {
         actual.corpus.constellationCount === expected.corpus.constellationCount &&
         actual.corpus.grammarCount === expected.corpus.grammarCount &&
         actual.corpus.partCount === expected.corpus.partCount &&
+        actual.corpus.nearJson.loaded === expected.corpus.nearJson.loaded &&
+        actual.corpus.nearJson.loadedDuringBoot === expected.corpus.nearJson.loadedDuringBoot &&
         actual.corpus.nearJson.wordEntries === expected.corpus.nearJson.wordEntries &&
         actual.corpus.nearJson.kanjiEntries === expected.corpus.nearJson.kanjiEntries &&
         actual.corpus.nearJson.wordsInCorpus === expected.corpus.nearJson.wordsInCorpus &&
         actual.corpus.nearJson.kanjiInCorpus === expected.corpus.nearJson.kanjiInCorpus &&
+        actual.corpus.ijiDokun.loaded === expected.corpus.ijiDokun.loaded &&
+        actual.corpus.ijiDokun.loadedDuringBoot === expected.corpus.ijiDokun.loadedDuringBoot &&
         actual.corpus.ijiDokun.wordEntries === expected.corpus.ijiDokun.wordEntries &&
         actual.corpus.ijiDokun.wordsInCorpus === expected.corpus.ijiDokun.wordsInCorpus,
       { actual: actual.corpus, expected: expected.corpus },
@@ -827,20 +1165,27 @@ function runChecks(actual, expected = null) {
 
     assertCheck(
       'baseline-rest-camera-pose',
-      vecClose(
-        actual.interactive.restAfterEscape.camera.pivot,
-        expected.interactive.restAfterEscape.camera.pivot,
-        0.05,
-      ) &&
-        Math.abs(
-          actual.interactive.restAfterEscape.camera.dist -
-            expected.interactive.restAfterEscape.camera.dist,
-        ) <= 0.1 &&
+      actual.interactive.afterFirstEscape.fractalOpen ===
+        expected.interactive.afterFirstEscape.fractalOpen &&
+        actual.interactive.afterFirstEscape.currentKind ===
+          expected.interactive.afterFirstEscape.currentKind &&
+        actual.interactive.afterFirstEscape.currentId ===
+          expected.interactive.afterFirstEscape.currentId &&
+        cameraPoseClose(
+          actual.interactive.restAfterEscape.camera,
+          expected.interactive.restAfterEscape.camera,
+        ) &&
         JSON.stringify(actual.interactive.restAfterEscape.zone) ===
           JSON.stringify(expected.interactive.restAfterEscape.zone),
       {
-        actual: actual.interactive.restAfterEscape,
-        expected: expected.interactive.restAfterEscape,
+        actual: {
+          afterFirstEscape: actual.interactive.afterFirstEscape,
+          restAfterEscape: actual.interactive.restAfterEscape,
+        },
+        expected: {
+          afterFirstEscape: expected.interactive.afterFirstEscape,
+          restAfterEscape: expected.interactive.restAfterEscape,
+        },
       },
     );
   }
@@ -852,8 +1197,12 @@ function runChecks(actual, expected = null) {
 
 async function main() {
   let opts;
+  let expected = null;
   try {
     opts = parseArgs(process.argv.slice(2));
+    if (opts.against) {
+      expected = loadAndValidateBaseline(opts.against);
+    }
   } catch (err) {
     console.error(`Error: ${err.message}`);
     console.error(
@@ -862,7 +1211,6 @@ async function main() {
     process.exit(2);
   }
 
-  const expected = opts.against ? JSON.parse(readFileSync(resolve(opts.against), 'utf8')) : null;
   const facts = await captureFacts(opts, expected);
   const ok = runChecks(facts, expected);
 

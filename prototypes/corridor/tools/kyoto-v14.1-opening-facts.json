@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "baseline": "kyoto-v14.1-hand-mends-verified",
   "viewport": {
     "width": 1440,
@@ -15,13 +15,18 @@
     "cssHeight": 900,
     "bufferWidth": 2880,
     "bufferHeight": 1800,
-    "renderCalls": 1753,
-    "screenshotWidth": 2880,
-    "screenshotHeight": 1800,
-    "nonClearRatio": 0.9264,
-    "brightRatio": 0.1814,
-    "meanLuma": 31.41,
-    "colorBuckets": 417
+    "drawingBufferWidth": 2880,
+    "drawingBufferHeight": 1800,
+    "contextType": "webgl2",
+    "isWebGL2": true,
+    "preserveDrawingBuffer": true,
+    "glDrawCalls": 163071,
+    "rendererRenderCalls": 1753,
+    "pixelSource": "webgl2-readPixels",
+    "nonClearRatio": 0.9068,
+    "brightRatio": 0.2014,
+    "meanLuma": 34,
+    "colorBuckets": 433
   },
   "openingCamera": {
     "pivot": [
@@ -132,12 +137,10 @@
     "visibleOpeningSigns": [
       "蕎麦",
       "陶器",
-      "名物",
-      "着物",
       "喫茶店",
       "薬局",
+      "名物",
       "喫茶",
-      "扇子",
       "書物",
       "工芸",
       "茶",
@@ -147,9 +150,11 @@
       "絵画",
       "織物",
       "劇場",
+      "扇子",
       "職人",
       "菓子",
-      "寺院"
+      "寺院",
+      "着物"
     ],
     "wordSplit": {
       "signText": "蕎麦",
