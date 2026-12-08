@@ -87,6 +87,7 @@ try {
     });
     const tabNonce=typeof crypto?.randomUUID==='function'?crypto.randomUUID():`tab-${Math.random().toString(16).slice(2)}`;
     const onSwMessage=(event)=>{
+      if(event.source&&event.source!==swContainer.controller)return;
       const msg=event.data;
       if(msg?.type!=='nsrs-offline-dict/v2'||msg.buildId!==dictBuildId)return;
       if(msg.event==='OFFLINE_READY_WITHDRAWN'){
@@ -103,6 +104,7 @@ try {
     };
     swContainer.addEventListener('message',onSwMessage);
     let swDisposed=false;
+    let stageEpoch=0;
     let activeController=swContainer.controller||null;
     const dictBasePath=new URL('../../data/shared-study/dictionary-v2/',import.meta.url).pathname;
     const resolveController=async()=>{
@@ -116,11 +118,12 @@ try {
       if(controller)activeController=controller;
       return controller;
     };
-    const pinTabToTargetBuild=async()=>{
-      if(swDisposed)return {controller:null,pinned:false,failed:false};
+    const pinTabToTargetBuild=async(checkStale=null)=>{
+      if(swDisposed||checkStale?.())return {controller:null,pinned:false,failed:false};
       const controller=await resolveController();
-      if(!controller||swDisposed)return {controller:null,pinned:false,failed:false};
+      if(!controller||swDisposed||checkStale?.())return {controller:null,pinned:false,failed:false};
       const res=await swRpc(controller,{type:'nsrs-offline-dict/v2',action:'PIN_TAB',buildId:dictBuildId,tabId:tabNonce},PIN_RPC_TIMEOUT_MS);
+      if(swDisposed||checkStale?.())return {controller:null,pinned:false,failed:false};
       if(res?.ok===true&&res?.pinned===true)return {controller,pinned:true,failed:false};
       dictOfflineState.offlineReady=false;
       dictOfflineState.status='pin-failed';
@@ -130,9 +133,18 @@ try {
     };
     startAutoStage=async()=>{
       if(swDisposed)return;
-      const pin=await pinTabToTargetBuild();
-      if(!pin.controller||!pin.pinned||swDisposed)return;
+      const myEpoch=++stageEpoch;
+      const pin=await pinTabToTargetBuild(()=>myEpoch!==stageEpoch);
+      if(swDisposed||myEpoch!==stageEpoch||!pin.controller||!pin.pinned)return;
       const controller=pin.controller;
+      const boundToController=swContainer.controller===controller;
+      if(swContainer.controller&&swContainer.controller!==controller)return;
+      const isStale=()=>
+        swDisposed||
+        myEpoch!==stageEpoch||
+        (boundToController
+          ?swContainer.controller!==controller
+          :Boolean(swContainer.controller&&swContainer.controller!==controller));
       dictOfflineState.offlineReady=false;
       dictOfflineState.status='staging';
       dictOfflineState.missing=[];
@@ -147,10 +159,10 @@ try {
         manifestBytes:binding.dictionary.manifestBytes,
         tabId:tabNonce,
       },STAGE_RPC_TIMEOUT_MS);
-      if(swDisposed)return;
+      if(isStale())return;
       if(result===null){
         const statusRes=await swRpc(controller,{type:'nsrs-offline-dict/v2',action:'STATUS',buildId:dictBuildId},PIN_RPC_TIMEOUT_MS);
-        if(swDisposed)return;
+        if(isStale())return;
         const ready=statusRes?.ok===true&&statusRes?.offlineReady===true;
         dictOfflineState.offlineReady=ready;
         dictOfflineState.status=ready?'ready':(statusRes?'failed':'timeout');

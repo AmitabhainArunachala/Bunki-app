@@ -677,6 +677,7 @@ function dictV2SerializeControl(buildsMap = dictV2Builds, pinsMap = dictV2TabPin
 }
 
 function dictV2CloneBuildRecord(st) {
+  if (typeof structuredClone === 'function') return structuredClone(st);
   const files = new Map();
   for (const [url, entry] of st.files) files.set(url, { ...entry });
   return { ...st, files };
@@ -795,8 +796,8 @@ async function dictV2Broadcast(message) {
 }
 
 async function dictV2WithdrawOfflineReady(state, missing) {
-  const live = dictV2Builds.get(state.buildId) || state;
-  const wasReady = live.offlineReady === true || state.offlineReady === true;
+  const initialLive = dictV2Builds.get(state.buildId) || state;
+  const wasReady = initialLive.offlineReady === true || state.offlineReady === true;
   let persisted = false;
   try {
     await dictV2MutateControl((builds) => {
@@ -805,10 +806,11 @@ async function dictV2WithdrawOfflineReady(state, missing) {
     });
     persisted = true;
   } catch {}
-  if (!persisted) {
-    live.offlineReady = false;
-  }
   state.offlineReady = false;
+  if (!persisted) {
+    const currentLive = dictV2Builds.get(state.buildId);
+    if (currentLive) currentLive.offlineReady = false;
+  }
   if (wasReady) {
     await dictV2Broadcast({
       type: DICT_V2_CHANNEL,
@@ -889,10 +891,15 @@ async function dictV2VerifyBuild(buildId, clientId = null) {
       try {
         await dictV2MutateControl((builds) => {
           const target = builds.get(state.buildId);
-          if (target) target.offlineReady = true;
+          if (!target) throw new Error('build-pruned-during-stage');
+          target.offlineReady = true;
         });
         state.offlineReady = true;
-      } catch {
+      } catch (err) {
+        const error =
+          err?.message === 'build-pruned-during-stage'
+            ? 'build-pruned-during-stage'
+            : 'control-cache-write-failed';
         return {
           ok: false,
           buildId: state.buildId,
@@ -900,7 +907,7 @@ async function dictV2VerifyBuild(buildId, clientId = null) {
           verifiedCount,
           expectedCount: state.files.size,
           missing: [],
-          error: 'control-cache-write-failed',
+          error,
         };
       }
     } else {
@@ -912,7 +919,11 @@ async function dictV2VerifyBuild(buildId, clientId = null) {
         });
         persisted = true;
       } catch {}
-      if (!persisted) state.offlineReady = false;
+      state.offlineReady = false;
+      if (!persisted) {
+        const currentLive = dictV2Builds.get(state.buildId);
+        if (currentLive) currentLive.offlineReady = false;
+      }
     }
   }
   if (wasReady && !nextReady) {
@@ -1317,8 +1328,8 @@ async function dictV2UnpinTab(tabId) {
 }
 
 async function dictV2Prune(keepBuildId = null, keepBuildIds = []) {
-  await dictV2HydrateControl();
   return dictV2RunSerializedControl(async () => {
+    await dictV2HydrateControl();
     let liveIds = null;
     if (typeof self.clients?.matchAll === 'function') {
       try {
@@ -1334,7 +1345,7 @@ async function dictV2Prune(keepBuildId = null, keepBuildIds = []) {
         if (!liveIds.has(cid)) nextPins.delete(cid);
       }
     }
-    const pinnedBuilds = new Set(nextPins.values());
+    const pinnedBuilds = new Set([...nextPins.values(), ...dictV2Flights.keys()]);
     if (keepBuildId) pinnedBuilds.add(String(keepBuildId));
     for (const id of Array.isArray(keepBuildIds) ? keepBuildIds : []) {
       if (id) pinnedBuilds.add(String(id));

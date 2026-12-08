@@ -622,7 +622,10 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
     };
 
     // Custom boot with clients.matchAll so restart durability + PRUNE + broadcast are tested cleanly
-    const makeManagedWorker = (sharedStores, { failControlWrite = () => false, onControlPut = null } = {}) => {
+    const makeManagedWorker = (
+      sharedStores,
+      { failControlWrite = () => false, onControlPut = null, onFetch = null, clientsOverride = null } = {},
+    ) => {
       const handlers = {};
       const stores = sharedStores ?? new Map();
       const handle = (name, store) => ({
@@ -644,7 +647,7 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
           skipWaiting: async () => {},
           clients: {
             claim: async () => {},
-            matchAll: async () => liveClients,
+            matchAll: async () => clientsOverride ?? liveClients,
           },
           location: { origin: 'https://example.test' },
           registration: { scope: SCOPE },
@@ -655,9 +658,11 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
         TextEncoder,
         TextDecoder,
         Uint8Array,
+        structuredClone: globalThis.structuredClone,
         crypto: webcrypto,
         fetch: async (request) => {
           const path = decodeURIComponent((request.url ?? request).slice(SCOPE.length));
+          if (onFetch) await onFetch(path);
           if (!online) throw new TypeError('offline');
           if (path.endsWith('p-001.json.gz') && failShard1Once) {
             failShard1Once = false;
@@ -1011,5 +1016,85 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
         .slice(broadcastsBeforeFailReady)
         .some((m) => m.event === 'OFFLINE_READY' && m.buildId === 'build-v2-fail-ready'),
     ).toBe(false);
+
+    // 9. Round 6 Item 1a: PRUNE concurrent with in-flight STAGE must protect the staging build (even with zero live tabs)!
+    const midStageStores = new Map();
+    let midStageShardPaused = false;
+    let markMidStageShard = null;
+    const midStageShardStarted = new Promise((r) => {
+      markMidStageShard = r;
+    });
+    let releaseMidStageShard = null;
+    const midStageShardGate = new Promise((r) => {
+      releaseMidStageShard = r;
+    });
+    const midStageWorker = makeManagedWorker(midStageStores, {
+      clientsOverride: [],
+      onFetch: async (path) => {
+        if (!midStageShardPaused && path.endsWith('p-001.json.gz')) {
+          midStageShardPaused = true;
+          markMidStageShard();
+          await midStageShardGate;
+        }
+      },
+    });
+    const midStageP = midStageWorker.send(
+      { ...stagePayload, buildId: 'build-v2-mid-stage' },
+      'client-ephemeral',
+    );
+    await midStageShardStarted;
+    const midStagePruneRes = await midStageWorker.send({ type: 'nsrs-offline-dict/v2', action: 'PRUNE' });
+    expect([...midStagePruneRes.deleted]).toEqual([]);
+    expect([...midStagePruneRes.pinned]).toContain('build-v2-mid-stage');
+    releaseMidStageShard();
+    const midStageRes = await midStageP;
+    expect(midStageRes.ok).toBe(true);
+    expect(midStageRes.offlineReady).toBe(true);
+
+    // 10. Round 6 Item 1b: Failed withdrawal during STATUS + concurrent PIN_TAB + later UNPIN_TAB MUST keep persisted offlineReady === false!
+    const staleWithdrawStores = new Map();
+    let failWithdrawPutOnce = false;
+    const staleWithdrawWorker = makeManagedWorker(staleWithdrawStores, {
+      onControlPut: async () => {
+        if (failWithdrawPutOnce) {
+          failWithdrawPutOnce = false;
+          throw new Error('transient-withdrawal-write-failed');
+        }
+      },
+    });
+    const swStageOk = await staleWithdrawWorker.send(
+      { ...stagePayload, buildId: 'build-v2-stale-wd' },
+      'client-tab-a',
+    );
+    expect(swStageOk.offlineReady).toBe(true);
+    const swCacheName = `kairo-dict-v2:${SCOPE}:build-v2-stale-wd`;
+    staleWithdrawStores.get(swCacheName).delete(`${SCOPE}data/shared-study/dictionary-v2/shards/p-001.json.gz`);
+    // Concurrent PIN_TAB replaces the live Map entry with a fresh clone before STATUS runs
+    await staleWithdrawWorker.send(
+      { type: 'nsrs-offline-dict/v2', action: 'PIN_TAB', buildId: 'build-v2-stale-wd' },
+      'client-tab-b',
+    );
+    // Fail STATUS withdrawal's cache.put -> live dictV2Builds entry MUST still be cleared to offlineReady=false
+    failWithdrawPutOnce = true;
+    const statusAfterEvict = await staleWithdrawWorker.send(
+      { type: 'nsrs-offline-dict/v2', action: 'STATUS', buildId: 'build-v2-stale-wd' },
+      'client-tab-a',
+    );
+    expect(statusAfterEvict.ok).toBe(true);
+    expect(statusAfterEvict.offlineReady).toBe(false);
+    // Later UNPIN_TAB persists control state -> persisted offlineReady MUST stay false (never resurrect true!)
+    const unpinAfterFailedWd = await staleWithdrawWorker.send(
+      { type: 'nsrs-offline-dict/v2', action: 'UNPIN_TAB' },
+      'client-tab-b',
+    );
+    expect(unpinAfterFailedWd.ok).toBe(true);
+    const swPersistedCtrl = JSON.parse(
+      await staleWithdrawStores
+        .get(`kairo-dict-control-v2:${SCOPE}`)
+        .get(`${SCOPE}__kairo_dict_v2_control__.json`)
+        .clone()
+        .text(),
+    );
+    expect(swPersistedCtrl.builds['build-v2-stale-wd'].offlineReady).toBe(false);
   });
 });

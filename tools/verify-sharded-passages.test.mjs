@@ -802,24 +802,29 @@ describe('PR-5.5 Sharded Passages: Real 31,445-Passage Corpus & True < 10 MB Mem
     const exact = dict.resolveExact('一本', 'いっぽん');
     expect(exact).toMatchObject({ kind: 'dictionary', lemma: '一本', reading: 'いっぽん', source: 'JMdict' });
 
-    // Item 2 (R4) + Item 8 (R5) regression (exact shipped corpus reproduction):
-    // First pin 時間 from a DIFFERENT shard into passageCache/pinnedEntries BEFORE loading p-003,
-    // then load p-003, then evict the earlier passage from passageCache while p-003 stays active,
-    // proving activeShard p-003 NEVER loses a shared entryKey (時間 stays kind: 'dictionary', never 'pending')!
-    const p003Dict = await prepareOfflineDictionary(loaded, fullCatalog, { maxPassageCacheBytes: 1200 });
-    const otherShardJikanCard = fullCatalog.find(
-      (c) =>
-        typeof c.ja === 'string' &&
-        c.ja.includes('時間') &&
-        p003Dict.findShardForKey(`${c.taskKey}|passage`) &&
-        p003Dict.findShardForKey(`${c.taskKey}|passage`) !== 'p-003',
-    );
+    // Item 2 (R4) + Item 8 (R5) + Item 4 (R6) regression (exact shipped corpus reproduction):
+    // First pin a compact 時間 passage from a DIFFERENT shard that genuinely fits into passageCache
+    // (proving passageCacheCount === 1 BEFORE p-003 loads!), then load p-003, then evict the earlier
+    // cross-shard passage from passageCache (proving it was genuinely evicted!) while p-003 stays active,
+    // confirming activeShard p-003 NEVER loses a shared entryKey (時間 stays kind: 'dictionary', never 'pending')!
+    const p003Dict = await prepareOfflineDictionary(loaded, fullCatalog, { maxPassageCacheBytes: 8000 });
+    const otherShardJikanCard = fullCatalog
+      .filter(
+        (c) =>
+          typeof c.ja === 'string' &&
+          c.ja.includes('時間') &&
+          c.ja.length <= 28 &&
+          p003Dict.findShardForKey(`${c.taskKey}|passage`) &&
+          p003Dict.findShardForKey(`${c.taskKey}|passage`) !== 'p-003',
+      )
+      .sort((a, b) => a.ja.length - b.ja.length)[0];
     expect(otherShardJikanCard).toBeTruthy();
     const prePinShardId = p003Dict.findShardForKey(`${otherShardJikanCard.taskKey}|passage`);
     expect(prePinShardId).not.toBe('p-003');
     // Pin 時間 from another shard into passageCache/pinnedEntries BEFORE loading p-003
     const prePinRec = await p003Dict.ensurePassage(`${otherShardJikanCard.taskKey}|passage`);
     expect(prePinRec?.tokens?.some((t) => t.surface === '時間' && t.entryKey)).toBe(true);
+    expect(p003Dict.memoryStats().passageCacheCount).toBe(1);
 
     // Now load shipped shard p-003 (reproducing the R3 bug where ensureShard saw 時間 already in pinnedEntries)
     const p003Shard = await p003Dict.ensureShard('p-003');
@@ -831,10 +836,10 @@ describe('PR-5.5 Sharded Passages: Real 31,445-Passage Corpus & True < 10 MB Mem
       else otherP003Keys.push(k);
     }
     expect(jikanKeys.length).toBeGreaterThanOrEqual(2);
-    expect(otherP003Keys.length).toBeGreaterThanOrEqual(4);
-    // Load several non-時間 p-003 passages to evict the pre-pinned other-shard passage (and its pinnedEntries)
-    // from passageCache while p-003 remains active
-    for (const k of otherP003Keys.slice(0, 6)) await p003Dict.ensurePassage(k);
+    expect(otherP003Keys.length).toBeGreaterThanOrEqual(12);
+    // Load enough non-時間 p-003 passages to genuinely evict the pre-pinned cross-shard passage from passageCache
+    for (const k of otherP003Keys.slice(0, 12)) await p003Dict.ensurePassage(k);
+    expect(p003Dict.segments(otherShardJikanCard, otherShardJikanCard.ja, 'passage')).toBeNull();
     const jikanRec = p003Shard.passages.get(jikanKeys[0]);
     const jikanTok = jikanRec.tokens.find((t) => t.surface === '時間' && t.entryKey);
     const jikanResolved = p003Dict.resolve({
@@ -1370,52 +1375,59 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
         expect(rejectProof.offlineReadyAttr).toBe('false');
         expect(rejectProof.detailsText).toContain('shared-dictionary-pin-failed');
 
-        // Case B (Item 6) + Case C (Round 5 Item 4):
+        // Case B (Item 6 R4) + Case C (Item 4 R5 + Item 2 R6):
         // - Slow STAGE reply (> 5,000 ms, simulating 167-file staging) MUST NOT be discarded!
-        // - Subsequent controllerchange re-staging that times out MUST clear stale offlineReady=true
-        //   and honor STATUS returning { ok: true, offlineReady: false, missing: ['manifest.json'] }!
+        // - Controller swap (controller1 -> controller2): delayed STAGE reply AND late OFFLINE_READY
+        //   broadcast from previous controller1 MUST be ignored (epoch + event.source guard), while
+        //   controller2's STAGE timeout clears stale offlineReady=true and honors STATUS { offlineReady: false, missing: ['manifest.json'] }!
+        // - Controller swap (controller2 -> controller3): STAGE timeout recovers cleanly to offlineReady: true
+        //   when current controller3's STATUS replies { ok: true, offlineReady: true }!
         const ctxSlow = await browser.newContext();
         await ctxSlow.addInitScript(() => {
           if (window === window.top) return;
           const origSetTimeout = window.setTimeout.bind(window);
-          let stageCalls = 0;
           let accelerateNextStageTimeout = false;
           window.setTimeout = (fn, delay, ...args) => {
-            // Keep the 1st STAGE real 120s timeout untouched; accelerate ONLY the 2nd STAGE's 120s deadline so Case C runs in < 1s
             if (accelerateNextStageTimeout && Number(delay) >= 100_000) {
               return origSetTimeout(fn, 80, ...args);
             }
             return origSetTimeout(fn, delay, ...args);
           };
           const listeners = new Map();
-          const fakeSw = {
-            controller: {
-              postMessage: (payload, ports) => {
-                const port = ports?.[0];
-                if (!port) return;
-                if (payload?.action === 'PIN_TAB') {
+          let lastBuildId = null;
+          let staleStagePort = null;
+          const makeController = (mode) => ({
+            mode,
+            postMessage: (payload, ports) => {
+              const port = ports?.[0];
+              if (!port) return;
+              if (payload?.buildId) lastBuildId = payload.buildId;
+              if (payload?.action === 'PIN_TAB') {
+                origSetTimeout(
+                  () => port.postMessage({ ok: true, pinned: true, buildId: payload.buildId, tabId: payload.tabId }),
+                  5,
+                );
+              } else if (payload?.action === 'STAGE') {
+                if (mode === 'c1-slow') {
                   origSetTimeout(
-                    () => port.postMessage({ ok: true, pinned: true, buildId: payload.buildId, tabId: payload.tabId }),
-                    5,
+                    () =>
+                      port.postMessage({
+                        ok: true,
+                        buildId: payload.buildId,
+                        offlineReady: true,
+                        verifiedCount: 167,
+                        expectedCount: 167,
+                        missing: [],
+                      }),
+                    5600,
                   );
-                } else if (payload?.action === 'STAGE') {
-                  stageCalls += 1;
-                  if (stageCalls === 1) {
-                    origSetTimeout(
-                      () =>
-                        port.postMessage({
-                          ok: true,
-                          buildId: payload.buildId,
-                          offlineReady: true,
-                          verifiedCount: 167,
-                          expectedCount: 167,
-                          missing: [],
-                        }),
-                      5600,
-                    );
-                  }
-                  // 2nd STAGE intentionally never replies so shared-frame.mjs hits STAGE timeout & reconciles via STATUS!
-                } else if (payload?.action === 'STATUS') {
+                } else if (mode === 'c1-held') {
+                  // Hold this STAGE reply so it fires AFTER controllerchange to c2!
+                  staleStagePort = port;
+                }
+                // c2-timeout-missing and c3-timeout-ready intentionally hang STAGE to exercise STATUS reconciliation
+              } else if (payload?.action === 'STATUS') {
+                if (mode === 'c2-timeout-missing') {
                   origSetTimeout(
                     () =>
                       port.postMessage({
@@ -1428,9 +1440,29 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
                       }),
                     5,
                   );
+                } else if (mode === 'c3-timeout-ready') {
+                  origSetTimeout(
+                    () =>
+                      port.postMessage({
+                        ok: true,
+                        buildId: payload.buildId,
+                        offlineReady: true,
+                        verifiedCount: 167,
+                        expectedCount: 167,
+                        missing: [],
+                      }),
+                    5,
+                  );
                 }
-              },
+              }
             },
+          });
+          const controller1 = makeController('c1-slow');
+          const controller1Held = makeController('c1-held');
+          const controller2 = makeController('c2-timeout-missing');
+          const controller3 = makeController('c3-timeout-ready');
+          const fakeSw = {
+            controller: controller1,
             addEventListener: (name, fn) => {
               if (!listeners.has(name)) listeners.set(name, new Set());
               listeners.get(name).add(fn);
@@ -1438,9 +1470,45 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
             removeEventListener: (name, fn) => listeners.get(name)?.delete(fn),
             getRegistration: async () => null,
           };
-          window.__TRIGGER_SW_CONTROLLER_CHANGE__ = () => {
-            accelerateNextStageTimeout = true;
-            for (const fn of listeners.get('controllerchange') || []) fn();
+          window.__SW_TEST_CONTROLS__ = {
+            swapToHeldOldController: () => {
+              fakeSw.controller = controller1Held;
+              for (const fn of listeners.get('controllerchange') || []) fn();
+            },
+            swapToController2AndFireStaleFromOld: () => {
+              accelerateNextStageTimeout = true;
+              fakeSw.controller = controller2;
+              for (const fn of listeners.get('controllerchange') || []) fn();
+              // Fire BOTH a late STAGE reply AND a late OFFLINE_READY broadcast from previous controller1Held!
+              origSetTimeout(() => {
+                if (staleStagePort) {
+                  staleStagePort.postMessage({
+                    ok: true,
+                    buildId: lastBuildId,
+                    offlineReady: true,
+                    verifiedCount: 167,
+                    expectedCount: 167,
+                    missing: [],
+                  });
+                }
+                for (const fn of listeners.get('message') || []) {
+                  fn({
+                    source: controller1Held,
+                    data: {
+                      type: 'nsrs-offline-dict/v2',
+                      event: 'OFFLINE_READY',
+                      buildId: lastBuildId,
+                      offlineReady: true,
+                    },
+                  });
+                }
+              }, 120);
+            },
+            swapToController3TimeoutRecoverReady: () => {
+              accelerateNextStageTimeout = true;
+              fakeSw.controller = controller3;
+              for (const fn of listeners.get('controllerchange') || []) fn();
+            },
           };
           Object.defineProperty(window.Navigator.prototype, 'serviceWorker', { get: () => fakeSw, configurable: true });
         });
@@ -1478,16 +1546,48 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
           }
           if (!firstStage) throw new Error('slow-stage-never-became-ready');
 
-          // Case C (Round 5 Item 4): Trigger controllerchange from prior ready state; 2nd STAGE times out
-          // and STATUS reports offlineReady: false + missing: ['manifest.json']. Stale offlineReady MUST NOT win!
-          iframe.contentWindow.__TRIGGER_SW_CONTROLLER_CHANGE__();
+          // Case C-1 (Item 4 R5 + Item 2a R6): Start a STAGE on old controller1Held, swap to controller2
+          // whose STAGE times out and STATUS returns offlineReady=false + missing=['manifest.json'], then
+          // deliver BOTH a delayed STAGE reply AND an OFFLINE_READY broadcast from old controller1Held ->
+          // BOTH stale signals MUST be ignored!
+          iframe.contentWindow.__SW_TEST_CONTROLS__.swapToHeldOldController();
+          await new Promise((r) => setTimeout(r, 30));
+          iframe.contentWindow.__SW_TEST_CONTROLS__.swapToController2AndFireStaleFromOld();
           const cDeadline = Date.now() + 10_000;
-          let afterTimeout = null;
+          let afterController2 = null;
           while (Date.now() < cDeadline) {
             const state = iframe.contentWindow?.bunkiSharedStudy?.dictionaryOfflineState;
             const attr = iframe.contentDocument?.documentElement?.dataset?.dictionaryOfflineReady;
             if (state?.status === 'failed' && attr === 'false') {
-              afterTimeout = {
+              // Wait past the 120ms delayed stale reply + stale broadcast to prove neither overrides controller2!
+              await new Promise((r) => setTimeout(r, 180));
+              const finalState = iframe.contentWindow?.bunkiSharedStudy?.dictionaryOfflineState;
+              const finalAttr = iframe.contentDocument?.documentElement?.dataset?.dictionaryOfflineReady;
+              afterController2 = {
+                status: finalState.status,
+                offlineReady: finalState.offlineReady,
+                missing: [...finalState.missing],
+                attr: finalAttr,
+              };
+              break;
+            }
+            await new Promise((r) => setTimeout(r, 25));
+          }
+          if (!afterController2) {
+            const state = iframe.contentWindow?.bunkiSharedStudy?.dictionaryOfflineState;
+            throw new Error(`timeout-status-reconcile-failed:${JSON.stringify(state)}`);
+          }
+
+          // Case C-2 (Item 2b R6): Controller3 STAGE times out, STATUS replies { ok: true, offlineReady: true } ->
+          // frame MUST cleanly recover to offlineReady: true, status: 'ready'!
+          iframe.contentWindow.__SW_TEST_CONTROLS__.swapToController3TimeoutRecoverReady();
+          const c3Deadline = Date.now() + 10_000;
+          let afterController3 = null;
+          while (Date.now() < c3Deadline) {
+            const state = iframe.contentWindow?.bunkiSharedStudy?.dictionaryOfflineState;
+            const attr = iframe.contentDocument?.documentElement?.dataset?.dictionaryOfflineReady;
+            if (state?.status === 'ready' && state?.offlineReady === true && attr === 'true') {
+              afterController3 = {
                 status: state.status,
                 offlineReady: state.offlineReady,
                 missing: [...state.missing],
@@ -1497,19 +1597,26 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
             }
             await new Promise((r) => setTimeout(r, 25));
           }
-          if (!afterTimeout) {
+          if (!afterController3) {
             const state = iframe.contentWindow?.bunkiSharedStudy?.dictionaryOfflineState;
-            throw new Error(`timeout-status-reconcile-failed:${JSON.stringify(state)}`);
+            throw new Error(`timeout-status-recover-ready-failed:${JSON.stringify(state)}`);
           }
-          return { firstStage, afterTimeout };
+
+          return { firstStage, afterController2, afterController3 };
         }, server.origin);
         await ctxSlow.close();
         expect(slowProof.firstStage).toEqual({ status: 'ready', offlineReady: true, attr: 'true' });
-        expect(slowProof.afterTimeout).toEqual({
+        expect(slowProof.afterController2).toEqual({
           status: 'failed',
           offlineReady: false,
           missing: ['manifest.json'],
           attr: 'false',
+        });
+        expect(slowProof.afterController3).toEqual({
+          status: 'ready',
+          offlineReady: true,
+          missing: [],
+          attr: 'true',
         });
       } finally {
         await browser?.close();
