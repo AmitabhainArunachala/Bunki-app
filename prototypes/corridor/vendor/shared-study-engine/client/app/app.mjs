@@ -816,6 +816,18 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       else parent.append(h('p',attrs,'新規カードを受け取る接続が設定されていません。設定を確認してください。'));
     }
   }
+  function ensureCardDictionary(entry,{rerender=true}={}){
+    if(!entry||typeof dictionary?.ensureCardPassages!=='function')return null;
+    if(typeof dictionary.hasCardPassages==='function'&&dictionary.hasCardPassages(entry))return null;
+    return Promise.resolve(dictionary.ensureCardPassages(entry)).then(()=>{
+      frontCache.delete(entry.taskKey+'|'+(entry.contentRevision||'')+'|'+entry.ja);
+      if(rerender&&!disposed&&screen==='study'&&current?.entry===entry&&!pop){
+        const keepCardFocus=document.activeElement===main.querySelector('[data-card]')||document.activeElement===document.body;
+        render();
+        if(keepCardFocus)focusStudyCard();
+      }
+    }).catch(()=>{});
+  }
   function frontFor(entry){
     const key=entry.taskKey+'|'+(entry.contentRevision||'')+'|'+entry.ja;
     let record=frontCache.get(key);
@@ -1012,6 +1024,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       current={entry,studyDay:studyDay(),attempt:backend.snapshotAttempt(entry.taskKey,{practice,learnAhead,...(session?{session}:{})}),revealed:!!restore,committed:false,timer:studyTimer(),thinkMs:restore?.thinkMs??null,entrySource:source,revealSource:restore?'key':null,firstInSession:sessionShown++===0,firstEver:!backend.readProjection().reviews.some(row=>!row.undoneAt),remaining:Math.max(1,remaining??(customRun?customRun.remaining.length+1:practice?1:readyCount(backend.queue())))};
       if(restore){current.timer.freeze();current.revealedAt=win.performance.now();}
       screen='study';if(noticeOwner!=='native-sync-action'||!nativeSyncNeedsAttention())message('');render();focusStudyCard();win.scrollTo(0,0);
+      ensureCardDictionary(entry);
       if(audioPreloader&&speakOnReveal&&online()){
         // Gentle rolling 2-card look-ahead only; full-day preloading stays strictly opt-in via the Today button.
         audioPreloader.lookAhead(upcomingPreloadItems(entry.taskKey));
@@ -2425,6 +2438,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(updateBoundary?.held||!c||c!==current||c.revealed||c.sessionInfoOpen||busy||pendingIntent||pop||document.querySelector('dialog[open]'))return;
     clearCardSelection();stopSpeakReader();c.thinkMs=c.timer.freeze();c.revealed=true;c.revealSource=source;c.revealedAt=lastCardActionAt=win.performance.now();render();focusStudyCard();
     revealSpeak.reveal(c);
+    ensureCardDictionary(c.entry);
   }
   function passage(text, options = {}) { return renderVocabularyPassage(document,current.entry,text,{...options,onWord:openWord,dictionary}); }
   const fold = (label, ...contents) => h('details',{class:'fold'},h('summary',{},label),...contents);
@@ -2726,13 +2740,31 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     return unique.size===1?[...unique.values()][0]:null;
   }
   function closePopover() { const wasOpen=!!pop;stopSpeakSelection();stopWordSpeech();stopSpeakBlocks();pop?.position?.dispose();pop?.node.remove();pop=null;if(wasOpen&&!disposed&&screen==='study')focusStudyCard();updateBoundary?.sync(); }
+  function needsLookupDictionary(entry,info){
+    const ctxText=info?.source?.context;
+    const needsCard=typeof dictionary?.ensureCardPassages==='function'&&!(typeof dictionary.hasCardPassages==='function'&&dictionary.hasCardPassages(entry));
+    const needsCtx=typeof ctxText==='string'&&ctxText&&typeof dictionary?.ensurePassageByText==='function'&&!(typeof dictionary.hasPassageByText==='function'&&dictionary.hasPassageByText(ctxText));
+    return needsCard||needsCtx;
+  }
+  async function resolveLookupWord(entry,info){
+    const ctxText=info?.source?.context;
+    if(typeof dictionary?.ensureCardPassages==='function'&&!(typeof dictionary.hasCardPassages==='function'&&dictionary.hasCardPassages(entry))){
+      await Promise.resolve(dictionary.ensureCardPassages(entry)).catch(()=>{});
+    }
+    if(typeof ctxText==='string'&&ctxText&&typeof dictionary?.ensurePassageByText==='function'&&!(typeof dictionary.hasPassageByText==='function'&&dictionary.hasPassageByText(ctxText))){
+      await Promise.resolve(dictionary.ensurePassageByText(ctxText)).catch(()=>{});
+    }
+    return dictionary?.resolve(info);
+  }
   async function openWord(info,anchor) {
     if(updateBoundary?.held||!current?.revealed||busy||pendingIntent)return;
     const previous=pop,chained=!!previous&&(!anchor||previous.node.contains(anchor));
     if(chained)anchor=previous.anchor;
     const lastWord=chained?previous.position?.anchorRect:null;
     closePopover();
-    const e=current.entry,resolved=dictionary?.resolve(info),target=info.isTarget&&e.contractId==='vocabulary.read.v1'?e:resolved?resolved.deck||null:resolveWord(info.surface),p=backend.readProjection();
+    const e=current.entry,resolved=needsLookupDictionary(e,info)?await resolveLookupWord(e,info):dictionary?.resolve(info);
+    if(disposed||updateBoundary?.held||!current?.revealed||current.entry!==e||busy||pendingIntent)return;
+    const target=info.isTarget&&e.contractId==='vocabulary.read.v1'?e:resolved?resolved.deck||null:resolveWord(info.surface),p=backend.readProjection();
     const meaning=target?.defJa||(resolved?.kind==='dictionary'?resolved.glosses.join('; '):resolved?.kind==='kanji'?resolved.meanings.join('; '):null);
     const reading=target?.reading||resolved?.reading||(resolved?.kind==='kanji'?resolved.readings.join('・'):null);
     const reviewedEntry=reviewedDictionaryEntry(e,info,dictionary);

@@ -27,8 +27,8 @@ try {
   openingStatus('学習教材を開いています…','Opening study materials…');
   const binding=structuredClone(port.binding);
   if(!/^[a-f0-9]{64}$/.test(binding?.dictionary?.buildSha256??''))throw Error('shared-dictionary-binding-required');
-  // Read the small pinned resources together. Keep the 163 MB dictionary
-  // decode out of grammar preparation's peak memory window.
+  // Read the small pinned resources together. The sharded v2 dictionary only
+  // loads manifest + core at boot and decodes individual passage shards on demand.
   const [registry,module,reviews,themes,{value:build,sha256:buildSha256}]=await Promise.all([
     ...['registry.json','grammar.json','grammar-reviews.json'].map(name=>json(`../../data/shared-study/${name}`,binding.grammarAssets[name])),
     json('../../vendor/shared-study-engine/themes/tokens.json'),
@@ -49,8 +49,8 @@ try {
   // Canonical source planning validates plain records/arrays in this realm.
   // Keep exact frozen source bytes, then attach grammar's local WeakMap records.
   const catalog=structuredClone(adapter.catalog).map(entry=>entry.module==='grammar'?{...entry,grammarRecord:records.get(entry.noteGuid),grammarTask:tasks.get(entry.taskKey)}:entry);
-  // Only this explicitly bound shared frame loads the full dictionary. The
-  // existing stamped SW verifies and lazily caches its compressed asset.
+  // Only this explicitly bound shared frame opens the sharded v2 dictionary
+  // (manifest + core at boot; passage shards loaded lazily with evict-before-load).
   openingStatus('辞書を開いています…','Opening the study dictionary…');
   const dictionaryInput=await loadOfflineDictionary({
     build:sharedDictionaryBuild(binding,build),base:new URL('../../data/shared-study/',import.meta.url).href,

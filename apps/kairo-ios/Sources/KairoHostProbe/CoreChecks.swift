@@ -57,12 +57,21 @@ enum CoreChecks {
         defer { server?.stop(); try? FileManager.default.removeItem(at: root) }
         do {
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-            let values = ["index.html": Data("<!doctype html><title>KAIRO fixture</title>".utf8),
-                          "corridor.js": Data("console.log('fixture')".utf8), "sw.js": Data(),
-                          "manifest.webmanifest": Data("{}".utf8), "audio.m4a": Data((0..<255).map(UInt8.init))]
+            let values: [String: Data] = [
+                "index.html": Data("<!doctype html><title>KAIRO fixture</title>".utf8),
+                "corridor.js": Data("console.log('fixture')".utf8),
+                "sw.js": Data(),
+                "manifest.webmanifest": Data("{}".utf8),
+                "audio.m4a": Data((0..<255).map(UInt8.init)),
+                "data/shared-study/dictionary-v2/manifest.json": Data("{\"format\":\"nsrs-offline-dictionary/v2-sharded\",\"version\":2,\"shards\":[{\"id\":\"p-000\",\"path\":\"shards/p-000.json.gz\"}]}".utf8),
+                "data/shared-study/dictionary-v2/core.json.gz": Data([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0xae, 0x05, 0x00, 0x43, 0xbe, 0xb7, 0xe8, 0x02, 0x00, 0x00, 0x00]),
+                "data/shared-study/dictionary-v2/shards/p-000.json.gz": Data([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0xae, 0x05, 0x00, 0x43, 0xbe, 0xb7, 0xe8, 0x02, 0x00, 0x00, 0x00]),
+            ]
             let entries: [[String: Any]] = try values.keys.sorted().map { path in
                 let data = values[path]!
-                try data.write(to: root.appendingPathComponent(path))
+                let destination = root.appendingPathComponent(path)
+                try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try data.write(to: destination)
                 return ["path": path, "bytes": data.count, "sha256": AssetCatalog.hash(data)]
             }
             let artifact = String(repeating: "a", count: 64)
@@ -84,6 +93,21 @@ enum CoreChecks {
             current = "localhost-over-ipv4-loopback"
             let (localData, localReply) = try await URLSession.shared.data(from: URL(string: "http://localhost:\(port)/")!)
             try check((localReply as? HTTPURLResponse)?.statusCode == 200 && localData == values["index.html"])
+            passed.append(current)
+
+            current = "sharded-dictionary-v2-raw-bytes"
+            for rel in [
+                "data/shared-study/dictionary-v2/manifest.json",
+                "data/shared-study/dictionary-v2/core.json.gz",
+                "data/shared-study/dictionary-v2/shards/p-000.json.gz",
+            ] {
+                let (data, reply) = try await URLSession.shared.data(from: URL(string: "http://localhost:\(port)/\(rel)")!)
+                let http = reply as? HTTPURLResponse
+                try check(http?.statusCode == 200 && data == values[rel])
+                if rel.hasSuffix(".gz") {
+                    try check(http?.value(forHTTPHeaderField: "Content-Encoding") == nil)
+                }
+            }
             passed.append(current)
 
             current = "occupied-port-fails-closed"

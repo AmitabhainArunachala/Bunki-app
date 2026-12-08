@@ -53,6 +53,11 @@
       "path": "prototypes/corridor/data/share_alike/parts-graph/g5-coverage.json",
       "role": "g5-immutable-joyo-coverage-fixture",
       "reconciliation": "Retained immutable G5 inputs (g5-coverage.json and build-only component-selection.json, pinned in g5-inputs.json) reference KANJIDIC2 2026-291; their 2,136-character Jōyō set matches the pinned 3.6.2+20260803141815 (2026-215) release."
+    },
+    {
+      "path": "prototypes/corridor/data/shared-study/dictionary-v2/manifest.json",
+      "role": "shared-study-v2-sharded-passage-dictionary",
+      "reconciliation": "PR-5.5 shards the canonical shared-study offline dictionary into 101 deterministic size-bounded shards (<= 1.5 MiB JSON each) and records Bunki's jmdict-pin 3.6.2+20260803141815 alongside the lossless sourcePackRelease 3.6.2+20261005200550 provenance."
     }
   ],
   "upstreamAlignmentTarget": {

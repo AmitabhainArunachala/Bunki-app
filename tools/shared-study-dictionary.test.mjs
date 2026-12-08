@@ -271,3 +271,215 @@ describe('shared canonical dictionary binding', () => {
     expect(() => buildSharedStudyBinding(invalid)).toThrow('shared-dictionary-source-mismatch');
   });
 });
+
+describe('shared canonical v2-sharded dictionary binding (PR-5.5)', () => {
+  function v2Fixture() {
+    const source = { catalogSha256: 'a'.repeat(64), registrySha256: 'b'.repeat(64) };
+    const text = '𠮷は抜かれた。';
+    const catalog = [
+      {
+        taskKey: 'test-dictionary-card',
+        noteGuid: 'test-guid',
+        contractId: 'vocabulary.read.v1',
+        term: '別',
+        reading: 'べつ',
+        ja: text,
+      },
+    ];
+    const coreObj = {
+      format: 'nsrs-offline-dictionary-core/v2',
+      version: 2,
+      entries: {
+        nuku: { lemma: '抜く', reading: 'ぬく', glosses: ['to extract'], source: 'JMdict' },
+      },
+      kanji: { 募: { readings: ['ボ', 'つのる'], meanings: ['recruit'] } },
+      attribution: { source: 'EDRDG', license: 'CC BY-SA 4.0' },
+    };
+    const shardObj = {
+      format: 'nsrs-offline-dictionary-shard/v2',
+      version: 2,
+      shardId: 'p-000',
+      passages: {
+        'test-dictionary-card|passage': {
+          sourceSha256: sha(text),
+          sourceText: text,
+          tokens: [
+            {
+              start: 2,
+              end: 6,
+              unit: 'codepoint',
+              surface: '抜かれた',
+              lemma: '抜く',
+              reading: 'ぬかれた',
+              entryKey: 'nuku',
+            },
+          ],
+        },
+      },
+    };
+    const corePlain = Buffer.from(JSON.stringify(coreObj));
+    const coreGz = gzipSync(corePlain);
+    const shardPlain = Buffer.from(JSON.stringify(shardObj));
+    const shardGz = gzipSync(shardPlain);
+    const coreMeta = {
+      path: 'core.json.gz',
+      gzipBytes: coreGz.length,
+      gzipSha256: sha(coreGz),
+      jsonBytes: corePlain.length,
+      jsonSha256: sha(corePlain),
+    };
+    const shardMeta = {
+      id: 'p-000',
+      path: 'shards/p-000.json.gz',
+      gzipBytes: shardGz.length,
+      gzipSha256: sha(shardGz),
+      jsonBytes: shardPlain.length,
+      jsonSha256: sha(shardPlain),
+      passageCount: 1,
+      firstKey: 'test-dictionary-card|passage',
+      lastKey: 'test-dictionary-card|passage',
+    };
+    const contentHash = sha(
+      Buffer.from(
+        JSON.stringify({
+          format: 'nsrs-offline-dictionary/v2-sharded',
+          version: 2,
+          core: coreMeta,
+          shards: [shardMeta],
+        }),
+      ),
+    );
+    const manifest = {
+      format: 'nsrs-offline-dictionary/v2-sharded',
+      version: 2,
+      maxShardJsonBytes: 1572864,
+      contentHash,
+      core: coreMeta,
+      shards: [shardMeta],
+      rangeIndex: [
+        {
+          id: 'p-000',
+          firstKey: 'test-dictionary-card|passage',
+          lastKey: 'test-dictionary-card|passage',
+        },
+      ],
+      extraTextIndex: {},
+      totals: {
+        entries: 1,
+        kanji: 1,
+        passages: 1,
+        shards: 1,
+        totalGzipBytes: coreGz.length + shardGz.length,
+        totalJsonBytes: corePlain.length + shardPlain.length,
+        maxShardJsonBytes: shardPlain.length,
+      },
+      attribution: coreObj.attribution,
+    };
+    const manifestBytes = Buffer.from(JSON.stringify(manifest) + '\n');
+    const build = {
+      release3FullCorpus: true,
+      dictionaryFormat: 'nsrs-offline-dictionary/v2-sharded',
+      dictionaryManifestPath: 'dictionary-v2/manifest.json',
+      dictionaryManifestSha256: sha(manifestBytes),
+      dictionaryManifestBytes: manifestBytes.length,
+      dictionaryContentHash: contentHash,
+      dictionaryCoreSha256: coreMeta.gzipSha256,
+      dictionaryCoreBytes: coreMeta.gzipBytes,
+      dictionaryCoreJSONSha256: coreMeta.jsonSha256,
+      dictionaryCoreJSONBytes: coreMeta.jsonBytes,
+      dictionaryShardCount: 1,
+      dictionaryMaxShardJSONBytes: 1572864,
+      dictionaryTotalGzipBytes: coreGz.length + shardGz.length,
+      dictionaryJSONBytes: corePlain.length + shardPlain.length,
+      files: {
+        'catalog.json': source.catalogSha256,
+        'registry.json': source.registrySha256,
+        'dictionary-v2/manifest.json': sha(manifestBytes),
+      },
+    };
+    const buildBytes = Buffer.from(JSON.stringify(build) + '\n');
+    const binding = {
+      source,
+      dictionary: {
+        format: 'bunki-shared-dictionary/v2-sharded',
+        buildSha256: sha(buildBytes),
+        manifestPath: 'dictionary-v2/manifest.json',
+        manifestSha256: sha(manifestBytes),
+        manifestBytes: manifestBytes.length,
+        contentHash,
+        coreSha256: coreMeta.gzipSha256,
+        coreBytes: coreMeta.gzipBytes,
+        coreJsonSha256: coreMeta.jsonSha256,
+        coreJsonBytes: coreMeta.jsonBytes,
+        shardCount: 1,
+        maxShardJsonBytes: 1572864,
+        totalGzipBytes: coreGz.length + shardGz.length,
+        totalJsonBytes: corePlain.length + shardPlain.length,
+      },
+    };
+    const files = new Map([
+      ['dictionary-v2/manifest.json', manifestBytes],
+      ['dictionary-v2/core.json.gz', coreGz],
+      ['dictionary-v2/shards/p-000.json.gz', shardGz],
+    ]);
+    return { binding, build, buildBytes, files, catalog, text };
+  }
+
+  it('authenticates v2-sharded manifest/core/shards and lazily loads passages on demand', async () => {
+    const f = v2Fixture();
+    expect(
+      await verifySharedDictionaryArtifact(f.binding, f.buildBytes, {
+        readFile: (rel) => f.files.get(rel),
+      }),
+    ).toEqual(f.build);
+    const requested = [];
+    const loaded = await loadOfflineDictionary({
+      build: sharedDictionaryBuild(f.binding, f.build),
+      base: 'https://test.invalid/data/shared-study/',
+      fetch: async (url) => {
+        const rel = url.slice('https://test.invalid/data/shared-study/'.length);
+        requested.push(rel);
+        return new Response(f.files.get(rel));
+      },
+    });
+    expect(requested).toEqual(['dictionary-v2/manifest.json', 'dictionary-v2/core.json.gz']);
+    const dict = await prepareOfflineDictionary(loaded, f.catalog);
+    expect(dict.memoryStats().shardLoads).toBe(0);
+    await dict.ensureCardPassages(f.catalog[0]);
+    expect(requested).toEqual([
+      'dictionary-v2/manifest.json',
+      'dictionary-v2/core.json.gz',
+      'dictionary-v2/shards/p-000.json.gz',
+    ]);
+    expect(dict.segments(f.catalog[0], f.text, 'passage')[0]).toMatchObject({
+      surface: '抜かれた',
+      start: 3,
+      end: 7,
+      unit: 'utf16-code-unit',
+    });
+    expect(
+      dict.resolve({
+        surface: '抜かれた',
+        span: { start: 3, end: 7 },
+        source: { context: f.text },
+      }),
+    ).toMatchObject({ kind: 'dictionary', lemma: '抜く', reading: 'ぬく' });
+  });
+
+  it('refuses oversized maxShardJsonBytes and tampered shard bytes fail-closed', async () => {
+    const f = v2Fixture();
+    f.binding.dictionary.maxShardJsonBytes = 1572864 + 1;
+    expect(() => sharedDictionaryBuild(f.binding, f.build)).toThrow(
+      'shared-dictionary-binding-required',
+    );
+    const f2 = v2Fixture();
+    const tampered = Buffer.from(f2.files.get('dictionary-v2/shards/p-000.json.gz'));
+    tampered[tampered.length - 1] ^= 1;
+    f2.files.set('dictionary-v2/shards/p-000.json.gz', tampered);
+    await expect(
+      verifySharedDictionaryArtifact(f2.binding, f2.buildBytes, {
+        readFile: (rel) => f2.files.get(rel),
+      }),
+    ).rejects.toThrow('shared-dictionary-gzip-mismatch:p-000');
+  });
+});

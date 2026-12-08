@@ -2,6 +2,8 @@
  * small reviewed source excerpts can exercise this same builder in CI. */
 /* global structuredClone, TextDecoder */
 import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createGunzip } from 'node:zlib';
 import { Readable } from 'node:stream';
 import { sharedDictionaryBuild } from '../prototypes/corridor/shared-study-content.mjs';
@@ -153,9 +155,40 @@ export function buildSharedStudyBinding({
   return manifest;
 }
 
+function compareCodepoints(a, b) {
+  if (a === b) return 0;
+  const al = Array.from(a);
+  const bl = Array.from(b);
+  const n = Math.min(al.length, bl.length);
+  for (let i = 0; i < n; i += 1) {
+    const ca = al[i].codePointAt(0);
+    const cb = bl[i].codePointAt(0);
+    if (ca !== cb) return ca - cb;
+  }
+  return al.length - bl.length;
+}
+
+async function verifyGzipPayload(gzip, expectedGzipBytes, expectedGzipSha, expectedJsonBytes, expectedJsonSha, label) {
+  const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
+  if (gzip.byteLength !== expectedGzipBytes || hash(gzip) !== expectedGzipSha) {
+    throw Error(`shared-dictionary-gzip-mismatch:${label}`);
+  }
+  const jsonHash = createHash('sha256');
+  let bytes = 0;
+  for await (const chunk of Readable.from([gzip]).pipe(createGunzip())) {
+    bytes += chunk.byteLength;
+    if (bytes > expectedJsonBytes) throw Error(`shared-dictionary-json-byte-limit:${label}`);
+    jsonHash.update(chunk);
+  }
+  if (bytes !== expectedJsonBytes || jsonHash.digest('hex') !== expectedJsonSha) {
+    throw Error(`shared-dictionary-json-mismatch:${label}`);
+  }
+}
+
 /** Streaming artifact check used by generation and the pinned-build verifier.
+ * Supports both legacy v1 monoliths and v2-sharded passage dictionaries.
  * No dictionary model is reimplemented or parsed here; runtime uses canonical JS. */
-export async function verifySharedDictionaryArtifact(binding, buildBytes, gzip) {
+export async function verifySharedDictionaryArtifact(binding, buildBytes, payloadOrDir) {
   const hash = (bytes) => createHash('sha256').update(bytes).digest('hex'),
     d = binding?.dictionary;
   const build = sharedDictionaryBuild(
@@ -163,6 +196,110 @@ export async function verifySharedDictionaryArtifact(binding, buildBytes, gzip) 
     JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(buildBytes)),
   );
   if (hash(buildBytes) !== d.buildSha256) throw Error('shared-dictionary-build-hash');
+
+  if (d.format === 'bunki-shared-dictionary/v2-sharded') {
+    const readRel =
+      typeof payloadOrDir === 'string'
+        ? (rel) => readFileSync(resolve(payloadOrDir, rel))
+        : typeof payloadOrDir?.readFile === 'function'
+          ? (rel) => payloadOrDir.readFile(rel)
+          : null;
+    if (!readRel) throw Error('shared-dictionary-v2-reader-required');
+    if (typeof payloadOrDir === 'string' && existsSync(resolve(payloadOrDir, 'dictionary.json.gz'))) {
+      throw Error('shared-dictionary-legacy-monolith-present');
+    }
+    const manifestBytes = readRel(d.manifestPath);
+    if (manifestBytes.byteLength !== d.manifestBytes || hash(manifestBytes) !== d.manifestSha256) {
+      throw Error('shared-dictionary-manifest-mismatch');
+    }
+    const manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(manifestBytes));
+    if (
+      manifest?.format !== 'nsrs-offline-dictionary/v2-sharded' ||
+      manifest?.version !== 2 ||
+      manifest?.maxShardJsonBytes !== d.maxShardJsonBytes ||
+      manifest?.maxShardJsonBytes > 1572864 ||
+      manifest?.contentHash !== d.contentHash ||
+      !Array.isArray(manifest?.shards) ||
+      manifest.shards.length !== d.shardCount
+    ) {
+      throw Error('shared-dictionary-manifest-invalid');
+    }
+    const canonicalSummary = {
+      format: manifest.format,
+      version: manifest.version,
+      core: {
+        path: manifest.core?.path,
+        gzipBytes: manifest.core?.gzipBytes,
+        gzipSha256: manifest.core?.gzipSha256,
+        jsonBytes: manifest.core?.jsonBytes,
+        jsonSha256: manifest.core?.jsonSha256,
+      },
+      shards: manifest.shards.map((s) => ({
+        id: s.id,
+        path: s.path,
+        gzipBytes: s.gzipBytes,
+        gzipSha256: s.gzipSha256,
+        jsonBytes: s.jsonBytes,
+        jsonSha256: s.jsonSha256,
+        passageCount: s.passageCount,
+        firstKey: s.firstKey,
+        lastKey: s.lastKey,
+      })),
+    };
+    const expectedContentHash = hash(Buffer.from(JSON.stringify(canonicalSummary), 'utf8'));
+    if (expectedContentHash !== d.contentHash) {
+      throw Error('shared-dictionary-content-hash-mismatch');
+    }
+    if (
+      manifest.core?.path !== 'core.json.gz' ||
+      manifest.core.gzipBytes !== d.coreBytes ||
+      manifest.core.gzipSha256 !== d.coreSha256 ||
+      manifest.core.jsonBytes !== d.coreJsonBytes ||
+      manifest.core.jsonSha256 !== d.coreJsonSha256
+    ) {
+      throw Error('shared-dictionary-core-pin-mismatch');
+    }
+    await verifyGzipPayload(
+      readRel(`dictionary-v2/${manifest.core.path}`),
+      manifest.core.gzipBytes,
+      manifest.core.gzipSha256,
+      manifest.core.jsonBytes,
+      manifest.core.jsonSha256,
+      'core',
+    );
+    let totalGzipBytes = manifest.core.gzipBytes;
+    let totalJsonBytes = manifest.core.jsonBytes;
+    let prevLastKey = null;
+    for (const shard of manifest.shards) {
+      if (
+        shard.jsonBytes > manifest.maxShardJsonBytes ||
+        shard.jsonBytes > 1572864 ||
+        typeof shard.firstKey !== 'string' ||
+        typeof shard.lastKey !== 'string' ||
+        compareCodepoints(shard.firstKey, shard.lastKey) > 0 ||
+        (prevLastKey !== null && compareCodepoints(prevLastKey, shard.firstKey) >= 0)
+      ) {
+        throw Error(`shared-dictionary-shard-bounds:${shard.id}`);
+      }
+      prevLastKey = shard.lastKey;
+      await verifyGzipPayload(
+        readRel(`dictionary-v2/${shard.path}`),
+        shard.gzipBytes,
+        shard.gzipSha256,
+        shard.jsonBytes,
+        shard.jsonSha256,
+        shard.id,
+      );
+      totalGzipBytes += shard.gzipBytes;
+      totalJsonBytes += shard.jsonBytes;
+    }
+    if (totalGzipBytes !== d.totalGzipBytes || totalJsonBytes !== d.totalJsonBytes) {
+      throw Error('shared-dictionary-totals-mismatch');
+    }
+    return build;
+  }
+
+  const gzip = payloadOrDir;
   if (gzip.byteLength !== d.bytes || hash(gzip) !== d.sha256)
     throw Error('shared-dictionary-gzip-mismatch');
   const jsonHash = createHash('sha256');

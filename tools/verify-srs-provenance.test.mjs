@@ -33,7 +33,7 @@ import {
   rmSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, relative, resolve, sep } from 'node:path';
+import { basename, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, test } from 'vitest';
@@ -549,6 +549,7 @@ describe('5. Reciprocal bunki-decks-pin.json cross-repo check when nihongo-srs c
       return resolve(process.env.BUNKI_NIHONGO_SRS_ROOT);
     }
     const candidates = [
+      resolve(REPO, '..', '..', 'nihongo-srs', basename(REPO)),
       resolve(REPO, '..', 'nihongo-srs'),
       resolve(REPO, '..', '..', 'nihongo-srs', 'wt-pr-5a'),
       resolve(REPO, '..', '..', 'nihongo-srs', 'v2-sharded-next'),

@@ -201,7 +201,7 @@ function loadWorker(existing, { source = SW, network, stores: shared, beforePut 
     const hit = stores.get(cacheName)?.get(SCOPE + path);
     return hit ? Buffer.from(await hit.clone().arrayBuffer()).toString() : undefined;
   };
-  return { run, dispatch, request, stored, record, stores };
+  return { run, dispatch, request, stored, record, stores, handlers };
 }
 
 describe('sw.js shell', () => {
@@ -505,5 +505,90 @@ describe('sw.js bundled fonts (R5-19)', () => {
     await held;
     expect(await second.stored(cacheName, FONT_A)).toBe(text(FONT_A));
     expect(second.record.fetched).not.toContain(FONT_A);
+  });
+});
+
+describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
+  it('stages manifest + core + shards with byte-length and SHA-256 verification, resumes, pins tabs, and withdraws on eviction', async () => {
+    const core = Buffer.from('core-gz-bytes');
+    const shard0 = Buffer.from('shard-0-gz-bytes');
+    const shard1 = Buffer.from('shard-1-gz-bytes');
+    const manifestObj = {
+      format: 'nsrs-offline-dictionary/v2-sharded',
+      version: 2,
+      maxShardJsonBytes: 1572864,
+      core: { path: 'core.json.gz', gzipBytes: core.length, gzipSha256: sha(core) },
+      shards: [
+        { id: 'p-000', path: 'shards/p-000.json.gz', gzipBytes: shard0.length, gzipSha256: sha(shard0), jsonBytes: 128 },
+        { id: 'p-001', path: 'shards/p-001.json.gz', gzipBytes: shard1.length, gzipSha256: sha(shard1), jsonBytes: 128 },
+      ],
+    };
+    const manifestBytes = Buffer.from(JSON.stringify(manifestObj));
+    const files = new Map([
+      ['data/shared-study/dictionary-v2/manifest.json', manifestBytes],
+      ['data/shared-study/dictionary-v2/core.json.gz', core],
+      ['data/shared-study/dictionary-v2/shards/p-000.json.gz', shard0],
+      ['data/shared-study/dictionary-v2/shards/p-001.json.gz', shard1],
+    ]);
+    let online = true;
+    let failShard1Once = true;
+    const worker = loadWorker([], {
+      network: (path) => {
+        if (!online) throw new TypeError('offline');
+        if (path.endsWith('p-001.json.gz') && failShard1Once) {
+          failShard1Once = false;
+          throw new TypeError('interrupted');
+        }
+        return files.has(path) ? new Response(files.get(path)) : new Response('', { status: 404 });
+      },
+    });
+    const send = (data) =>
+      new Promise((resolveMsg) => {
+        worker.handlers.message({
+          data,
+          ports: [{ postMessage: resolveMsg }],
+          waitUntil: () => {},
+        });
+      });
+
+    const stagePayload = {
+      type: 'nsrs-offline-dict/v2',
+      action: 'STAGE',
+      buildId: 'build-v2-alpha',
+      base: 'data/shared-study/dictionary-v2/',
+      manifestPath: 'manifest.json',
+      manifestSha256: sha(manifestBytes),
+      manifestBytes: manifestBytes.length,
+      manifest: manifestObj,
+    };
+    const first = await send(stagePayload);
+    expect(first.offlineReady).toBe(false);
+    expect(first.verifiedCount).toBe(3);
+    expect([...first.missing]).toEqual(['shards/p-001.json.gz']);
+
+    const resumed = await send(stagePayload);
+    expect(resumed.offlineReady).toBe(true);
+    expect(resumed.reusedCount).toBe(3);
+    expect(resumed.fetchedCount).toBe(1);
+
+    await send({ type: 'nsrs-offline-dict/v2', action: 'PIN_TAB', buildId: 'build-v2-alpha', tabId: 'tab-a' });
+    const prunedPinned = await send({ type: 'nsrs-offline-dict/v2', action: 'PRUNE', keepBuildId: 'build-v2-beta' });
+    expect([...prunedPinned.pinned]).toEqual(['build-v2-alpha']);
+    expect([...prunedPinned.deleted]).toEqual([]);
+
+    online = false;
+    const offlineResp = await worker.request('data/shared-study/dictionary-v2/shards/p-001.json.gz');
+    expect(offlineResp.status).toBe(200);
+    expect(Buffer.from(await offlineResp.arrayBuffer()).equals(shard1)).toBe(true);
+
+    const cacheName = `kairo-dict-v2:${SCOPE}:build-v2-alpha`;
+    worker.stores.get(cacheName).delete(`${SCOPE}data/shared-study/dictionary-v2/shards/p-001.json.gz`);
+    const afterEvict = await send({ type: 'nsrs-offline-dict/v2', action: 'VERIFY', buildId: 'build-v2-alpha' });
+    expect(afterEvict.offlineReady).toBe(false);
+    expect([...afterEvict.missing]).toEqual(['shards/p-001.json.gz']);
+
+    await send({ type: 'nsrs-offline-dict/v2', action: 'UNPIN_TAB', tabId: 'tab-a' });
+    const prunedAfterUnpin = await send({ type: 'nsrs-offline-dict/v2', action: 'PRUNE', keepBuildId: 'build-v2-beta' });
+    expect([...prunedAfterUnpin.deleted]).toEqual(['build-v2-alpha']);
   });
 });

@@ -194,8 +194,10 @@ function configuration(options) {
   const grammarIdentity = digestValue(files['grammar.json'], 'build.grammar');
   const dictionaryIdentity = own(files, 'dictionary.json')
     ? digestValue(files['dictionary.json'], 'build.dictionary')
-    : build.dictionarySha256 === undefined && files['dictionary.json.gz'] === undefined ? 'none'
-      : digestValue(build.dictionarySha256 ?? files['dictionary.json.gz'], 'build.dictionary');
+    : build.dictionaryManifestSha256 !== undefined || files['dictionary-v2/manifest.json'] !== undefined
+      ? digestValue(build.dictionaryManifestSha256 ?? files['dictionary-v2/manifest.json'], 'build.dictionary')
+      : build.dictionarySha256 === undefined && files['dictionary.json.gz'] === undefined ? 'none'
+        : digestValue(build.dictionarySha256 ?? files['dictionary.json.gz'], 'build.dictionary');
 
   const authority = exact(options.authority, AUTHORITY_KEYS, 'authority');
   const identities = exact(authority.identities, IDENTITY_KEYS, 'authority.identities');

@@ -22,13 +22,23 @@
     "reviews.json": "db50c4ae88dc4770605edf3c38f8dc3c280dd8d4c2a79cc58decc82484a23ef3",
     "grammar.json": "a3b576d32bdc08f9424eb96cf40c352cc422a5ef22cfaf78a665bb488de1993f",
     "grammar-reviews.json": "47f47e81e54bb5c348d7c0182803b01e7bbe4672a8014cd345661fdb1f17288a",
-    "dictionary.json.gz": "7f0fcbd2b6cc038b44ed64d1463c673fbad3890ac19f5528bcbde73692faf2db"
+    "dictionary-v2/manifest.json": "b78aff29c312774eb7c54e37696fd9733315cf15f99abbd9d3c4a11129c80433"
   },
   "sourceMasterSha256": "86814c0801e3c77bc34c4be47e4a1c5f6da926b6bc3df90692f77e258136e021",
   "sourcePassageReadingsSha256": "b90a8fe5290163b28258e2d5c84b87795e8a95d59288663aa4bfb085a61fd446",
-  "dictionarySha256": "7f0fcbd2b6cc038b44ed64d1463c673fbad3890ac19f5528bcbde73692faf2db",
-  "dictionaryJSONSha256": "4188f66881ecd727bfbf50c478f9c968b0482ac524c1c9fe92162eb96064bda5",
-  "dictionaryJSONBytes": 163451315,
+  "dictionaryFormat": "nsrs-offline-dictionary/v2-sharded",
+  "dictionaryManifestPath": "dictionary-v2/manifest.json",
+  "dictionaryManifestSha256": "b78aff29c312774eb7c54e37696fd9733315cf15f99abbd9d3c4a11129c80433",
+  "dictionaryManifestBytes": 79630,
+  "dictionaryContentHash": "2f931aced125e96a8f0395969a827349e7c9a4044d14cdb756957e037478f381",
+  "dictionaryCoreSha256": "a35d9d795e5bb1266d95344b0f12a87c4b7a23bb52cf9d0aa23d9291f6388a67",
+  "dictionaryCoreBytes": 1591117,
+  "dictionaryCoreJSONSha256": "3015145ef60e82342b1365ca8a5776992225e72a7c16b5e0f82db3083ed19150",
+  "dictionaryCoreJSONBytes": 5779295,
+  "dictionaryShardCount": 101,
+  "dictionaryMaxShardJSONBytes": 1572864,
+  "dictionaryTotalGzipBytes": 26104452,
+  "dictionaryJSONBytes": 163460580,
   "dictionaryCoverage": {
     "passage": {
       "content": 371792,

@@ -25,6 +25,32 @@ final class Probe: NSObject, WKNavigationDelegate {
             Task { finish(await NativeSyncChecks.run()) }
             return
         }
+        if args.count == 5 && args[0] == "--serve-catalog" {
+            do {
+                guard let port = UInt16(args[4]), port > 0 else { throw HostError.invalidRequest }
+                let root = URL(fileURLWithPath: args[1])
+                let catalog = try AssetCatalog(root: root, expectedArtifactSHA256: args[2], expectedManifestSHA256: args[3])
+                let server = LoopbackServer(catalog: catalog, port: port)
+                self.server = server
+                server.start { [weak self] result in
+                    DispatchQueue.main.async {
+                        switch result {
+                        case .success:
+                            let payload: [String: Any] = ["status": "ready", "origin": "http://localhost:\(port)", "port": Int(port)]
+                            if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]) {
+                                FileHandle.standardOutput.write(data)
+                                FileHandle.standardOutput.write(Data("\n".utf8))
+                            }
+                        case .failure:
+                            self?.finish(["status": "failed", "code": "listener-unavailable"])
+                        }
+                    }
+                }
+            } catch {
+                finish(["status": "failed", "code": "setup-failed"])
+            }
+            return
+        }
 #endif
         if args.count == 2 && args[0] == "--checks" {
             Task { finish(await CoreChecks.run()) }
@@ -130,7 +156,8 @@ final class Probe: NSObject, WKNavigationDelegate {
 
 let arguments = Array(CommandLine.arguments.dropFirst())
 let probe = Probe(arguments)
-if arguments.count == 2 && ["--checks", "--sync-checks", "--intake-checks"].contains(arguments[0]) {
+if (arguments.count == 2 && ["--checks", "--sync-checks", "--intake-checks"].contains(arguments[0])) ||
+   (arguments.count == 5 && arguments[0] == "--serve-catalog") {
     // CLI checks never create NSApplication, activate an app, or open WebKit.
     DispatchQueue.main.async { probe.run() }
     CFRunLoopRun()

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** Headless, fresh browser profile only. No native app, screenshots or live data. */
-/* global window, document, localStorage, structuredClone, frameElement, parent, navigator, fetch, caches, dispatchEvent, Event, URL */
+/* global window, document, localStorage, structuredClone, frameElement, parent, navigator, fetch, caches, dispatchEvent, Event, URL, MessageChannel */
 /* global bunkiSharedStudy, __boundStudyFixture */
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
@@ -142,8 +142,8 @@ try {
   ).dictionary;
   assert.equal(
     dictionaryBinding?.format,
-    'bunki-shared-dictionary/v1',
-    'Built artifact must bind the canonical dictionary',
+    'bunki-shared-dictionary/v2-sharded',
+    'Built artifact must bind the canonical sharded v2 dictionary',
   );
   receipt.dictionary = { ...dictionaryBinding, popups: [] };
   browser = await chromium.launch({
@@ -475,17 +475,24 @@ try {
   await normal.locator('#kp-start').waitFor({ timeout: 60000 });
   assert.equal(await normal.locator('[data-shared-study-frame]').count(), 0);
   assert.equal(await normal.evaluate(() => localStorage.getItem('bunki-cloze:n2')), normalLedger);
+  const canonicalSchedulerPaths = new Set([
+    '/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
+    '/vendor/shared-study-engine/client/vendor/srs-core.mjs',
+  ]);
   assert.deepEqual(
     normalRequests.filter(
       (path) =>
-        path.includes('/vendor/shared-study-engine/') || path.includes('/data/shared-study'),
+        !canonicalSchedulerPaths.has(path) &&
+        (path.includes('/vendor/shared-study-engine/') || path.includes('/data/shared-study')),
     ),
     [],
   );
   assert.deepEqual(
     normalRequests.filter(
       (path) =>
-        path.endsWith('/dictionary.json.gz') || path.endsWith('/data/shared-study/BUILD.json'),
+        path.endsWith('/dictionary.json.gz') ||
+        path.includes('/data/shared-study/dictionary-v2/') ||
+        path.endsWith('/data/shared-study/BUILD.json'),
     ),
     [],
   );
@@ -853,9 +860,14 @@ try {
       )
         .flat()
         .map((request) => new URL(request.url).pathname);
+    const canonicalScheduler = new Set([
+      '/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
+      '/vendor/shared-study-engine/client/vendor/srs-core.mjs',
+    ]);
     return urls.filter(
       (path) =>
-        path.includes('/vendor/shared-study-engine/') || path.includes('/data/shared-study'),
+        !canonicalScheduler.has(path) &&
+        (path.includes('/vendor/shared-study-engine/') || path.includes('/data/shared-study')),
     );
   });
   assert.deepEqual(sharedCached, []);
@@ -927,20 +939,56 @@ try {
     'unpaired-preview-phone-controls-use-canonical-presentation',
     'phone-practice-has-no-grade-or-permit-side-effect',
   );
-  const cachedDictionary = await offlinePage.evaluate(async () => {
-    const names = await caches.keys(),
-      paths = new Set(
-        (await Promise.all(names.map((name) => caches.open(name).then((cache) => cache.keys()))))
-          .flat()
-          .map((request) => new URL(request.url).pathname),
-      );
+  // Stage the full sharded v2 dictionary under explicit build-ID offline-ready verification
+  // so a previously unopened passage (一本) works offline after reload.
+  const stagedOffline = await offlinePage.evaluate(async () => {
+    const controller = navigator.serviceWorker.controller;
+    if (!controller) throw new Error('service-worker-controller-missing');
+    const rpc = (payload) =>
+      new Promise((resolveRpc, rejectRpc) => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = (event) => resolveRpc(event.data);
+        channel.port1.onmessageerror = () => rejectRpc(new Error('sw-message-error'));
+        controller.postMessage(payload, [channel.port2]);
+      });
+    const bindingResp = await fetch('/data/shared-study-content.json');
+    const bindingJson = await bindingResp.json();
+    const manifestResp = await fetch('/data/shared-study/dictionary-v2/manifest.json');
+    const manifestJson = await manifestResp.json();
+    const stageResult = await rpc({
+      type: 'nsrs-offline-dict/v2',
+      action: 'STAGE',
+      buildId: bindingJson.dictionary.contentHash,
+      base: '/data/shared-study/dictionary-v2/',
+      manifestPath: 'manifest.json',
+      manifestSha256: bindingJson.dictionary.manifestSha256,
+      manifestBytes: bindingJson.dictionary.manifestBytes,
+      manifest: manifestJson,
+    });
+    const names = await caches.keys();
+    const paths = new Set(
+      (await Promise.all(names.map((name) => caches.open(name).then((cache) => cache.keys()))))
+        .flat()
+        .map((request) => new URL(request.url).pathname),
+    );
     return {
       build: paths.has('/data/shared-study/BUILD.json'),
-      dictionary: paths.has('/data/shared-study/dictionary.json.gz'),
+      manifest: paths.has('/data/shared-study/dictionary-v2/manifest.json'),
+      core: paths.has('/data/shared-study/dictionary-v2/core.json.gz'),
+      offlineReady: stageResult?.offlineReady === true,
+      verifiedCount: stageResult?.verifiedCount ?? 0,
+      expectedCount: manifestJson.shards.length + 2,
     };
   });
-  assert.deepEqual(cachedDictionary, { build: true, dictionary: true });
-  receipt.checks.push('explicit-shared-use-lazily-caches-pinned-build-and-dictionary');
+  assert.deepEqual(stagedOffline, {
+    build: true,
+    manifest: true,
+    core: true,
+    offlineReady: true,
+    verifiedCount: dictionaryBinding.shardCount + 2,
+    expectedCount: dictionaryBinding.shardCount + 2,
+  });
+  receipt.checks.push('explicit-shared-use-stages-verified-sharded-dictionary-offline-ready');
   await offlineContext.setOffline(true);
   await offlinePage.reload({ waitUntil: 'domcontentloaded' });
   await offlinePage.locator('[data-shared-study-frame]').waitFor({ timeout: 60000 });

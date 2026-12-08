@@ -38,7 +38,9 @@ for (const [key, path] of Object.entries(dictionaryModules))
 await verifySharedDictionaryArtifact(
   binding,
   read('data/shared-study/BUILD.json'),
-  read('data/shared-study/dictionary.json.gz'),
+  binding.dictionary?.format === 'bunki-shared-dictionary/v2-sharded'
+    ? resolve(source, 'data/shared-study')
+    : read('data/shared-study/dictionary.json.gz'),
 );
 for (const [id, row] of Object.entries(binding.packs))
   if (digest(read(`decks/${id}/deck.json`)) !== row.sha256)
@@ -50,6 +52,23 @@ for (const [name, hash] of Object.entries(binding.grammarAssets))
 // Executable mount coverage lives in scripts/verify-shared-study-browser.mjs, which loads the
 // built shared-frame page in a browser and exercises the mounted app; this verifier makes no
 // claim about mounted UI and does not treat any earlier browser receipt as current.
+const dictionarySummary =
+  binding.dictionary.format === 'bunki-shared-dictionary/v2-sharded'
+    ? {
+        format: binding.dictionary.format,
+        manifestSha256: binding.dictionary.manifestSha256,
+        contentHash: binding.dictionary.contentHash,
+        shardCount: binding.dictionary.shardCount,
+        maxShardJsonBytes: binding.dictionary.maxShardJsonBytes,
+        coreJsonBytes: binding.dictionary.coreJsonBytes,
+        totalGzipBytes: binding.dictionary.totalGzipBytes,
+        totalJsonBytes: binding.dictionary.totalJsonBytes,
+      }
+    : {
+        bytes: binding.dictionary.bytes,
+        jsonBytes: binding.dictionary.jsonBytes,
+        sha256: binding.dictionary.sha256,
+      };
 console.log(
   JSON.stringify({
     canonicalFiles: manifest.files.length,
@@ -57,10 +76,6 @@ console.log(
     sourceMode: manifest.source.mode,
     engineClosure: manifest.closureSha256,
     tasks: binding.counts,
-    dictionary: {
-      bytes: binding.dictionary.bytes,
-      jsonBytes: binding.dictionary.jsonBytes,
-      sha256: binding.dictionary.sha256,
-    },
+    dictionary: dictionarySummary,
   }),
 );
