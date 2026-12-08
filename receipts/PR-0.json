@@ -1,0 +1,124 @@
+{
+  "pr": "PR-0",
+  "wave": 0,
+  "lane": "trunk-ops",
+  "specVersion": "v2.2",
+  "base_sha": "576cefe30b93160dd96c9ca7df5ffb834b40e997",
+  "head_sha": "529862b797697319b2c89203ebbdb7bbd13258c1",
+  "merge_sha": "5a8b4c0e9275609966ffae7d6b56e582446f04eb",
+  "files_touched": [
+    "docs/KANJI_STUDY_SUBSYSTEM/ASSESSMENT_AND_REFERENCES.md",
+    "docs/KANJI_STUDY_SUBSYSTEM/CONTEXT.md",
+    "docs/KANJI_STUDY_SUBSYSTEM/MASTERY_AND_BUILD.md",
+    "docs/KANJI_STUDY_SUBSYSTEM/README.md",
+    "docs/KANJI_STUDY_SUBSYSTEM/SURFACES.md",
+    "docs/build-evidence/reading-r5-learning-loop-r5-20260815/residual-storage-callers.json",
+    "package-lock.json",
+    "package.json",
+    "prototypes/corridor/sky/one/one.mjs",
+    "prototypes/corridor/sky/star7/wall.js",
+    "prototypes/corridor/tools/verify-corridor-storage-integrity.mjs",
+    "prototypes/corridor/tools/verify-webkit-shell-smoke.mjs",
+    "scripts/ci/vh-misc-report-contracts.mjs",
+    "scripts/ci/vh-misc-report-contracts.test.mjs"
+  ],
+  "hot_files_touched": [
+    "package-lock.json",
+    "package.json"
+  ],
+  "lockfile_touched": true,
+  "conflicts_resolved": [],
+  "gates": {
+    "commandsRun": [
+      {
+        "cmd": "git diff 576cefe30..HEAD --name-only -- prototypes/corridor/sky/",
+        "exitCode": 0,
+        "note": "2 files only: one.mjs, wall.js"
+      },
+      {
+        "cmd": "readlink sky-lab-vnext/public/data/*",
+        "exitCode": 0,
+        "note": "12/12 resolved, 0/12 universe-trunk_20261127 (10 repointed to next, 2 near-it untouched)"
+      },
+      {
+        "cmd": "node judge-lab-neighbours.mjs sky-lab-vnext",
+        "exitCode": 0,
+        "note": "8273/8273 words, 1880/1880 kanji, 290/290 official, 0 errors"
+      },
+      {
+        "cmd": "PATH=/opt/homebrew/opt/node@22/bin:$PATH npm test -- --maxWorkers=4",
+        "exitCode": 0,
+        "note": "223 passed | 1 skipped, 4074 passed | 12 skipped, 0 failed"
+      },
+      {
+        "cmd": "npm run bunki:web:test",
+        "exitCode": 0,
+        "note": "37 checks PASS, 0 failures, AST directStoreKeyCallSites=7, 0 lineAfterPatch keys"
+      },
+      {
+        "cmd": "npm run verify:corridor-build",
+        "exitCode": 0,
+        "note": "9/9 checks PASS"
+      },
+      {
+        "cmd": "node prototypes/corridor/tools/verify-webkit-shell-smoke.mjs",
+        "exitCode": 0,
+        "note": "WebKit 26.6 Apple GPU live-webgl2: 0 pageErrors, 0 consoleErrors, 0 rAF during explicit & option pause"
+      },
+      {
+        "cmd": "node gold.mjs --against GOLD/facts.json",
+        "exitCode": 0,
+        "note": "34 of 34 facts hold (star7)"
+      },
+      {
+        "cmd": "npm run lint && npm run typecheck",
+        "exitCode": 0,
+        "note": "0 errors across root + 11 workspaces"
+      }
+    ],
+    "quarantine_hash": null,
+    "ratchet_before": null,
+    "ratchet_after": null,
+    "smoke": "webkit-26.6-live-webgl2-pass",
+    "metrics": {
+      "skyDeltaFiles": 2,
+      "symlinksResolved": 12,
+      "symlinksUniverseTrunk": 0,
+      "vitestPassed": 4074,
+      "goldFactsHeld": "34/34",
+      "judgeWords": "8273/8273",
+      "judgeKanji": "1880/1880",
+      "judgeOfficial": "290/290",
+      "webkitRafDuringExplicitPause": 0,
+      "webkitRafDuringOptionPause": 0
+    }
+  },
+  "disposal": {
+    "items": [],
+    "approved_by": null
+  },
+  "crossFamilyReviews": [
+    {
+      "family": "zai-coding-plan/glm-5.4",
+      "verdict": "APPROVE",
+      "blocking": [],
+      "reviewedSha": "f4cd7bf378d55daaf7d9bdb88f835181250bb58a"
+    },
+    {
+      "family": "openai/codex-gpt-6.2-astra",
+      "verdict": "APPROVE",
+      "blocking": [],
+      "reviewedSha": "529862b797697319b2c89203ebbdb7bbd13258c1",
+      "priorBlocksResolved": [
+        "1fd84c727",
+        "f4cd7bf37",
+        "529862b79"
+      ]
+    }
+  ],
+  "designCriticScreenshots": null,
+  "attempts": 3,
+  "flaky_hits": 0,
+  "rollbackPlan": "git revert -m 1 5a8b4c0e9275609966ffae7d6b56e582446f04eb && repoint 10 sky-lab-vnext/public/data symlinks if needed",
+  "worktree_removed": true
+}
