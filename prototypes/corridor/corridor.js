@@ -4521,6 +4521,7 @@ async function boot() {
   D.dictionaryDetails = new Map();
   resetDictionaryCaches();
   D.strokes = strokes.strokes;
+  if (typeof globalThis !== 'undefined') globalThis.__BUNKI_STROKE_ATLAS__ = D.strokes;
   D.kmeta = strokes.meta;
   // Optional reference data settles independently of the core rooms.
   void loadReferenceExtra();
@@ -33549,12 +33550,19 @@ function ensureInkModule() {
  * in the same order as canonical KanjiVG. 経 keeps the canonical hand
  * (AnimCJK carries 經 geometry there); 衷 keeps its canonical nine strokes.
  * A missing or unreadable manifest approves nothing — fail closed. */
+let strokePlayerModulePromise = null;
+function ensureStrokePlayerModule() {
+  return (strokePlayerModulePromise ||= import('./modules/stroke-player.mjs'));
+}
 const animcjkShards = new Map();
 let animcjkApprovedPromise = null;
 function animcjkApproved() {
-  animcjkApprovedPromise ||= fetch('data/original/animcjk-equivalence.json')
-    .then((r) => (r.ok ? r.json() : null))
-    .then((m) => new Set(Array.isArray(m?.approved) ? m.approved : []))
+  animcjkApprovedPromise ||= ensureStrokePlayerModule()
+    .then((mod) =>
+      mod.loadAnimcjkEquivalence({
+        fetchImpl: () => fetch('data/original/animcjk-equivalence.json'),
+      }),
+    )
     .catch(() => new Set());
   return animcjkApprovedPromise;
 }

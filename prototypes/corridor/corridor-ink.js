@@ -842,11 +842,26 @@ function startGPU(canvas, spec, device) {
     setSpeed(speed) {
       if (!alive || !Number.isFinite(speed) || speed <= 0) return;
       const now = performance.now();
-      virtualAnchor += (now - wallAnchor) * writeSpeed;
+      if (writing) virtualAnchor += (now - wallAnchor) * writeSpeed;
       wallAnchor = now;
       writeSpeed = speed;
     },
     rewrite(opts) { if (alive && !dead) begin(opts); },
+    pause() {
+      if (!alive || dead || !writing) return;
+      const now = performance.now();
+      virtualAnchor += (now - wallAnchor) * writeSpeed;
+      wallAnchor = now;
+      writing = false;
+      if (spec.onPhase) spec.onPhase('paused');
+    },
+    resume() {
+      if (!alive || dead || writing || writer.done) return;
+      wallAnchor = performance.now();
+      writing = true;
+      if (!looping) { looping = true; requestAnimationFrame(frame); }
+      if (spec.onPhase) spec.onPhase('resumed');
+    },
     stop() { alive = false; try { engine.destroy(); } catch { /* already gone */ } },
     ready: initCheck,
   };
@@ -1123,11 +1138,26 @@ function startGL2(canvas, spec) {
     setSpeed(speed) {
       if (!alive || !Number.isFinite(speed) || speed <= 0) return;
       const now = performance.now();
-      virtualAnchor += (now - wallAnchor) * writeSpeed;
+      if (writing) virtualAnchor += (now - wallAnchor) * writeSpeed;
       wallAnchor = now;
       writeSpeed = speed;
     },
     rewrite(opts) { if (alive) begin(opts); },
+    pause() {
+      if (!alive || !writing) return;
+      const now = performance.now();
+      virtualAnchor += (now - wallAnchor) * writeSpeed;
+      wallAnchor = now;
+      writing = false;
+      if (spec.onPhase) spec.onPhase('paused');
+    },
+    resume() {
+      if (!alive || writing || writer.done) return;
+      wallAnchor = performance.now();
+      writing = true;
+      if (!looping) { looping = true; requestAnimationFrame(frame); }
+      if (spec.onPhase) spec.onPhase('resumed');
+    },
     stop() {
       alive = false;
       try { gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* gone */ }
@@ -1164,11 +1194,15 @@ export function acquireDevice() {
 export async function startInk(canvas, spec) {
   const device = await acquireDevice();
   if (device) {
+    let h = null;
     try {
-      const h = startGPU(canvas, spec, device);
+      h = startGPU(canvas, spec, device);
       await h.ready;
       return h;
     } catch (e) {
+      if (h) {
+        try { h.stop(); } catch { /* already gone */ }
+      }
       console.warn('ink: webgpu path failed, falling back to webgl2 —', e.message);
       canvas = spec.freshCanvas ? spec.freshCanvas() : canvas;
     }

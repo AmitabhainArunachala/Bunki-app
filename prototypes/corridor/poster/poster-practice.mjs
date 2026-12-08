@@ -3,7 +3,7 @@
 // animated vermilion KanjiVG replay overlay, honest 3-way self-check, and append-only local evidence
 // (bunki.poster.practice.v1). Strictly separate from Quiet Writing Room (#stroke-page) & zero silent FSRS writes.
 
-import { loadStrokeAtlas, getStrokePaths, getStrokeStartPoints } from './poster-strokes.mjs';
+import { loadStrokeAtlas, getStrokePaths, getStrokeStartPoints, MISSING_KANJIVG_MESSAGE } from '../modules/stroke-player.mjs';
 import { kataToHira } from '../living-world/lw-data.mjs';
 import { romajiToHiragana } from '../modules/romaji-kana.mjs';
 
@@ -606,7 +606,7 @@ export function createPosterPractice({
       return `
         <div class="kp-at-card">
           <div class="kp-at-eyebrow">Family B · Stroke Order & Count (画)</div>
-          <p class="kp-at-note">Deterministic KanjiVG vector stroke data covers all 80 Kanken 10級 and all 2,136 Jōyō kanji. 「${it.char}」 is outside the KanjiVG set.</p>
+          <p class="kp-at-note" data-stroke-state="missing-kanjivg" lang="ja">${MISSING_KANJIVG_MESSAGE}</p>
           <div class="kp-at-actions">
             <button type="button" class="kp-at-primary" data-at-step="writing">Continue to 3. 書 Writing →</button>
           </div>

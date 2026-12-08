@@ -12,7 +12,7 @@
 // • 120fps Offscreen Broadsheet Cache + 3-Stage Semantic Zoom + Direct Trackpad/Safari/Touch Hand!
 
 import { PAPER_STOCKS } from './poster-data.mjs';
-import { loadStrokeAtlas, getStrokeStartPoints } from './poster-strokes.mjs';
+import { loadStrokeAtlas, getStrokeStartPoints } from '../modules/stroke-player.mjs';
 
 const MINCHO_STACK = '"Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif';
 const SANS_STACK = '-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif';

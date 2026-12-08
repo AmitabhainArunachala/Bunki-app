@@ -108,6 +108,7 @@ try {
     'modules/teacher.mjs',
     'modules/romaji-kana.mjs',
     'modules/live-voice-bridge.mjs',
+    'modules/stroke-player.mjs',
     'reading-controller.mjs',
     'teacher-context.mjs',
     'teacher-drafts.mjs',

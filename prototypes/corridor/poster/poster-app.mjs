@@ -27,7 +27,7 @@ import {
   KANA_ROWS,
 } from './poster-data.mjs';
 import { createPosterCanvas } from './poster-canvas.mjs';
-import { createStrokeBox } from './poster-strokes.mjs';
+import { createStrokeBox, isReducedMotionPreferred } from '../modules/stroke-player.mjs';
 import { createPosterGames } from './poster-games.mjs';
 import { createPosterPractice } from './poster-practice.mjs';
 import { LwAudio } from '../living-world/lw-foley.mjs';
@@ -94,7 +94,7 @@ export async function mountKanjiPoster(host) {
     enLetter: 'A',
     kkldStart: 1,
     gatherOpen: false,
-    strokeNumbers: false,
+    strokeNumbers: isReducedMotionPreferred(),
     drill: null,
     huntSavedState: null,
     returnSnapshot: null,       // Exact Wall snapshot saved before opening word/kanji entry, Living World, or 筆
@@ -361,7 +361,23 @@ export async function mountKanjiPoster(host) {
   const el = (n) => root.querySelector(`[data-el="${n}"]`);
 
   // Initialize Interactive Stroke Order Box
-  const strokeBox = createStrokeBox(el('stroke-box'), { showNumbers: false });
+  const syncStrokeNumBtn = (snap) => {
+    const shown =
+      snap && typeof snap.showNumbers === 'boolean'
+        ? snap.showNumbers
+        : Boolean(strokeBox.getState().showNumbers);
+    state.strokeNumbers = shown;
+    const btn = el('btn-snums');
+    if (btn) {
+      btn.classList.toggle('is-active', state.strokeNumbers);
+      btn.setAttribute('aria-pressed', String(state.strokeNumbers));
+    }
+  };
+  const strokeBox = createStrokeBox(el('stroke-box'), {
+    showNumbers: state.strokeNumbers,
+    onStateChange: syncStrokeNumBtn,
+  });
+  syncStrokeNumBtn();
   el('stroke-box').addEventListener('click', () => strokeBox.replay());
 
   // Daylight Architectural Counterpoint (META-Q2): Wall defaults to serene daylight Washi (和紙)
@@ -2172,8 +2188,9 @@ export async function mountKanjiPoster(host) {
     // Load interactive KanjiVG stroke order SVG (gracefully hides stroke controls for rare Kanken 1 kanji outside KanjiVG 2,136!)
     const strokeCtrls = root.querySelector('.kp-stroke-ctrls');
     void strokeBox.setKanji(it.char, false).then(() => {
-      if (state.selectedChar === it.char && strokeCtrls) {
-        strokeCtrls.style.visibility = strokeBox.hasStrokes(it.char) ? 'visible' : 'hidden';
+      if (state.selectedChar === it.char) {
+        if (strokeCtrls) strokeCtrls.style.visibility = strokeBox.hasStrokes(it.char) ? 'visible' : 'hidden';
+        syncStrokeNumBtn();
       }
     });
 
@@ -2944,9 +2961,9 @@ export async function mountKanjiPoster(host) {
     } else if (act === 'replay-strokes') {
       strokeBox.replay();
     } else if (act === 'toggle-stroke-nums') {
-      state.strokeNumbers = !state.strokeNumbers;
-      el('btn-snums').classList.toggle('is-active', state.strokeNumbers);
+      state.strokeNumbers = !strokeBox.getState().showNumbers;
       strokeBox.setShowNumbers(state.strokeNumbers);
+      syncStrokeNumBtn();
     } else if (act === 'close-drill') {
       state.drill = null;
       el('drill-card').classList.add('is-hidden');
