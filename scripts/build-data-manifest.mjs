@@ -7,9 +7,10 @@
  *     `articles/*.json`, `share_alike/{words,kanji,idioms}.json`, `proprietary_safe/sem.json`).
  *   - Reads `idiomCap` and `idiomCandidates` directly from `share_alike/idioms.json`, combined
  *     with committed static `grader` and `caps` metadata constants.
- *   - Validates declared pool ownership & structural firewall rules on EVERY JSON file across
+ *   - Validates declared pool ownership & structural firewall rules on EVERY file across
  *     all 5 licence pools (`proprietary_safe`, `share_alike`, `arphic_copyleft`, `gov_cc_by`,
- *     `original`) — catching misplaced or renamed pool payloads even if moved across directories.
+ *     `original`) regardless of file extension — including cross-pool SHA-256 rejection of
+ *     any `proprietary_safe/` byte payload copied into another pool under any filename.
  *   - Records `excludedFromPackagedRuntime` matching `scripts/corridor-assets.mjs`.
  *
  * Usage:
@@ -111,18 +112,61 @@ function walkFiles(baseDir, currentDir = baseDir) {
 }
 
 /**
- * Inspect JSON file contents (not merely its directory path) to enforce strict
- * licence-pool ownership and prevent renamed/misplaced cross-pool contamination.
+ * Inspect EVERY file's bytes and parsed structure (regardless of extension) to enforce
+ * strict licence-pool ownership and prevent renamed/misplaced cross-pool contamination.
  */
-export function validatePoolFileOwnership(pool, relFile, rawBytes) {
-  if (!relFile.endsWith('.json')) return;
-  let doc;
-  try {
-    doc = JSON.parse(rawBytes.toString('utf8'));
-  } catch (err) {
-    throw new Error(`Invalid JSON inside data/${pool}/${relFile}: ${err.message}`, { cause: err });
+export function validatePoolFileOwnership(pool, relFile, rawBytes, { proprietaryDigests = null } = {}) {
+  // 0. Extension-agnostic byte-digest firewall: NO non-proprietary_safe pool may carry
+  //    any file whose bytes match a proprietary_safe/ payload (under any filename/extension).
+  if (pool !== 'proprietary_safe' && proprietaryDigests instanceof Map) {
+    const digest = sha256(rawBytes);
+    if (proprietaryDigests.has(digest)) {
+      throw new Error(
+        `Cross-pool proprietary_safe payload match in data/${pool}/${relFile} (identical SHA-256 to proprietary_safe/${proprietaryDigests.get(digest)})`,
+      );
+    }
   }
-  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return;
+
+  const text = rawBytes.toString('utf8');
+  let doc = null;
+  let parsedJson = false;
+  if (relFile.endsWith('.json')) {
+    try {
+      doc = JSON.parse(text);
+      parsedJson = true;
+    } catch (err) {
+      throw new Error(`Invalid JSON inside data/${pool}/${relFile}: ${err.message}`, { cause: err });
+    }
+  } else {
+    const trimmed = text.trim();
+    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+      try {
+        doc = JSON.parse(trimmed);
+        parsedJson = true;
+      } catch {
+        parsedJson = false;
+      }
+    }
+  }
+
+  if (!parsedJson) {
+    if (pool !== 'proprietary_safe' && /"pool"\s*:\s*"proprietary_safe"/u.test(text)) {
+      throw new Error(
+        `Pool ownership mismatch in non-JSON file data/${pool}/${relFile}: declares pool="proprietary_safe"`,
+      );
+    }
+    if (pool !== 'arphic_copyleft' && text.includes('ARPHIC PUBLIC LICENSE')) {
+      throw new Error(`Arphic copyleft payload forbidden outside arphic_copyleft/: data/${pool}/${relFile}`);
+    }
+    return;
+  }
+
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) {
+    if (pool === 'arphic_copyleft' || pool === 'gov_cc_by') {
+      throw new Error(`Expected JSON metadata object in data/${pool}/${relFile}`);
+    }
+    return;
+  }
 
   // 1. Declared top-level `pool` MUST equal the directory pool.
   if (typeof doc.pool === 'string' && doc.pool !== pool) {
@@ -236,6 +280,19 @@ export function validatePoolFileOwnership(pool, relFile, rawBytes) {
     if (typeof doc.noEndorsement !== 'string' || !doc.noEndorsement.trim()) {
       throw new Error(`Missing required noEndorsement notice in data/${pool}/${relFile}`);
     }
+    if (doc.words && typeof doc.words === 'object' && !Array.isArray(doc.words)) {
+      for (const [word, entry] of Object.entries(doc.words)) {
+        if (
+          entry &&
+          typeof entry === 'object' &&
+          (Object.hasOwn(entry, 'skyReadings') || Object.hasOwn(entry, 'readingMatches'))
+        ) {
+          throw new Error(
+            `share_alike sky.json reading metadata leaked on ${JSON.stringify(word)} in data/${pool}/${relFile}`,
+          );
+        }
+      }
+    }
   }
 
   // 5. Original equivalence manifest must never embed Arphic or KanjiVG stroke geometry.
@@ -305,6 +362,7 @@ export function buildDataManifest(repoRoot = REPO, dataDir = join(repoRoot, 'pro
   const pools = {};
   const poolMetadata = {};
   const poolFileDigests = {};
+  const proprietaryDigests = new Map();
 
   for (const pool of POOL_ORDER) {
     const poolDir = join(dataDir, pool);
@@ -319,8 +377,11 @@ export function buildDataManifest(repoRoot = REPO, dataDir = join(repoRoot, 'pro
     let totalBytes = 0;
     for (const relFile of relFiles) {
       const raw = readFileSync(join(poolDir, relFile));
-      validatePoolFileOwnership(pool, relFile, raw);
       const hash = sha256(raw);
+      validatePoolFileOwnership(pool, relFile, raw, { proprietaryDigests });
+      if (pool === 'proprietary_safe') {
+        proprietaryDigests.set(hash, relFile);
+      }
       digests[relFile] = { bytes: raw.length, sha256: hash };
       digestPairs.push([relFile, hash]);
       totalBytes += raw.length;

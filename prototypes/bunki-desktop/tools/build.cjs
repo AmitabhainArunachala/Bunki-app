@@ -13,6 +13,7 @@ const { externalPath } = require('../lib/paths.cjs');
 const { verifyBundledArtifact } = require('../lib/artifact.cjs');
 const { stageDesktopHost } = require('./host-stage.cjs');
 const { stageNativeHelper } = require('./native-helper-stage.cjs');
+const { BUNDLED_SITE_RELATIVE_PATH, siteExtraResource, stageDesktopSite, verifyStagedDesktopSite } = require('./site-stage.cjs');
 const { readNativeCloudConfiguration } = require('../lib/native-cloud-sync.cjs');
 
 const desktop = path.resolve(__dirname, '..');
@@ -103,6 +104,7 @@ async function build() {
   const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
   const staged = await stageDesktopHost({ root: path.resolve(desktop, '../..'), desktop,
     output: path.join(output, 'host-source') });
+  const stagedSite = stageDesktopSite({ site, destination: path.join(output, 'site-stage/corridor'), verifyArtifact });
   const { hostSource, hostPaths, hostBytes } = staged;
   const nativeHelper = stageNativeHelper({ root: path.resolve(desktop, '../..'), output });
   const textHelper = stageNativeHelper({ root: path.resolve(desktop, '../..'), output, product: 'kairo-text-intake-host' });
@@ -126,7 +128,7 @@ async function build() {
     electronVersion: sourcePackage.devDependencies.electron,
     npmRebuild: false,
     directories: { output: path.join(output, 'package') },
-    extraResources: [{ from: site, to: 'site/corridor', filter: ['**/*'] },
+    extraResources: [siteExtraResource(stagedSite.directory),
       { from: nativeHelper.directory, to: 'native', filter: ['kairo-cloud-sync-host', 'kairo-text-intake-host', ...(cloudConfigBytes ? ['cloud-sync-config.json'] : [])] }],
     mac: { ...packageConfig.mac, target: 'dir', identity: null, icon: localIcon?.path || path.join(site, 'icon-512.png') },
     ...(localElectron ? { electronDist: localElectron.distribution } : {}),
@@ -166,7 +168,7 @@ async function build() {
       metadataSha256: digest(fs.readFileSync(path.join(hostSource, 'package.json'))),
       inputs: staged.inputs, nativeRpc: staged.nativeRpc,
       files: hostPaths.map((name) => ({ path: name, sha256: digest(hostBytes.get(name)) })) };
-    const bundled = path.join(appPath, 'Contents/Resources/site/corridor');
+    const bundled = path.join(appPath, BUNDLED_SITE_RELATIVE_PATH);
     const bundledHelper = path.join(appPath, 'Contents/Resources/native/kairo-cloud-sync-host');
     assert.deepEqual(fs.readFileSync(bundledHelper), fs.readFileSync(nativeHelper.executable), 'Packaged native helper differs');
     nativeHelper.verifyInputs();
@@ -174,15 +176,11 @@ async function build() {
     textHelper.verifyInputs(); textHelper.verifyStaged();
     assert.deepEqual(fs.readFileSync(path.join(path.dirname(bundledHelper), 'kairo-text-intake-host')), fs.readFileSync(textHelper.executable), 'Packaged intake helper differs');
     verifyNativeConfiguration(path.dirname(bundledHelper));
-    const after = verifyArtifact(bundled);
-    assert.equal(after.artifactSha256, before.artifactSha256);
-    verifyBundledArtifact(bundled);
+    verifyStagedDesktopSite({ site, bundled, expectedSha256: before.artifactSha256, verifyArtifact });
     run(process.execPath, [path.join(__dirname, 'add-launch-shim.cjs'), appPath]);
     run('codesign', ['--force', '--deep', '--sign', '-', appPath]);
     run('codesign', ['--verify', '--deep', '--strict', appPath]);
-    assert.equal(verifyArtifact(site).artifactSha256, before.artifactSha256);
-    assert.equal(verifyArtifact(bundled).artifactSha256, before.artifactSha256);
-    assert.equal(verifyBundledArtifact(bundled).artifactSha256, before.artifactSha256);
+    verifyStagedDesktopSite({ site, bundled, expectedSha256: before.artifactSha256, verifyArtifact });
     if (localElectron) localElectron.verify();
     staged.verifyInputs();
     staged.verifyStaged();

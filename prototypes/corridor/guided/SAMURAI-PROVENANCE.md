@@ -5,7 +5,7 @@
 - **Copied unmodified (2026-09-28)** from Codex's guided-session prototype,
   `~/.dharma/bunki_experience/2026-09-23/guided-session/assets/samurai-sprites-v2.png`.
   That copy was itself taken unmodified from
-  `/Users/dhyana/.codex/generated_images/01a0c934-9f23-7793-96ff-aa8025021524/exec-6cb207dd-7fa6-4b82-8dd5-b53c883e41d5.png`.
+  `~/.codex/generated_images/01a0c934-9f23-7793-96ff-aa8025021524/exec-6cb207dd-7fa6-4b82-8dd5-b53c883e41d5.png`.
 - **Used by:** `guided-moments.mjs` / `guided-session.css` (the samurai cut and the rematch in the
   guided session). CSS crops select the four poses; the bytes are never edited.
 
@@ -15,7 +15,7 @@ The note below is the prototype's `SAMURAI-V2-PROVENANCE.md`, verbatim.
 
 # Cinematic samurai artwork
 
-Generated with the built-in image_gen tool. Asset copied unmodified from `/Users/dhyana/.codex/generated_images/01a0c934-9f23-7793-96ff-aa8025021524/exec-6cb207dd-7fa6-4b82-8dd5-b53c883e41d5.png` to `samurai-sprites-v2.png`. Generated illustration of fictional adult characters, not a real person's likeness. CSS selects four poses; no raster editing or external stock service.
+Generated with the built-in image_gen tool. Asset copied unmodified from `~/.codex/generated_images/01a0c934-9f23-7793-96ff-aa8025021524/exec-6cb207dd-7fa6-4b82-8dd5-b53c883e41d5.png` to `samurai-sprites-v2.png`. Generated illustration of fictional adult characters, not a real person's likeness. CSS selects four poses; no raster editing or external stock service.
 
 The user requested higher quality and more cinematic intensity. The assistant stated a non-graphic stage-combat treatment; the four poses show intact, unharmed adults. The blood/gore escalation is not implemented.
 

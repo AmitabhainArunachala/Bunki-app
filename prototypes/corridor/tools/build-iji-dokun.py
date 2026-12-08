@@ -115,7 +115,6 @@ VERIFIED_BY_ID = {row["id"]: row for row in VISUALLY_VERIFIED_ROWS}
 
 FULLWIDTH_DIGITS = str.maketrans("０１２３４５６７８９", "0123456789")
 SURFACE_RE = re.compile(r"^([\u4e00-\u9fff々]+)([\u3040-\u309f]*)$")
-READING_SPLIT_RE = re.compile(r"[;,、；]")
 
 
 def to_hiragana(text: str) -> str:
@@ -126,13 +125,27 @@ def to_hiragana(text: str) -> str:
     return "".join(out).replace("～", "").replace("〜", "").replace(" ", "").strip()
 
 
-def parse_sky_readings(raw_reading: str) -> list[str]:
-    out: list[str] = []
-    for part in READING_SPLIT_RE.split(str(raw_reading or "")):
-        cleaned = part.strip()
-        if cleaned and cleaned not in out:
-            out.append(cleaned)
-    return out
+def official_readings_for_surface(entry: dict, form: dict, surface: str) -> list[str]:
+    """Derive official hiragana reading(s) strictly from 文化庁 entry['readings'] + surface okurigana.
+
+    NEVER reads readings from share_alike/sky.json.
+    """
+    reads = [to_hiragana(r) for r in entry["readings"] if r.strip()]
+    if not reads:
+        raise ValueError(f"Entry {entry['id']} has no official readings")
+    if len(reads) == 1:
+        return reads
+    oku = extract_okurigana(surface)
+    if len(form["surfaces"]) == len(reads):
+        idx = form["surfaces"].index(surface)
+        if reads[idx].endswith(oku):
+            return [reads[idx]]
+    matched = [r for r in reads if (r.endswith(oku) if oku else True)]
+    if not matched:
+        raise ValueError(
+            f"Entry {entry['id']} surface {surface!r} (okurigana={oku!r}) matched no official readings in {reads!r}"
+        )
+    return matched
 
 
 def ascii_id(fullwidth_num: str) -> str:
@@ -300,29 +313,16 @@ def build_in_the_sky(entries_doc: dict, sky_raw: bytes) -> dict:
     sky = json.loads(sky_raw.decode("utf-8"))
     if sky.get("pool") != "share_alike":
         raise ValueError(f"Expected share_alike sky.json, got pool={sky.get('pool')!r}")
-    sky_readings_by_word: dict[str, list[str]] = {}
-    for w in sky["words"]:
-        surf = w[0]
-        bucket = sky_readings_by_word.setdefault(surf, [])
-        for r in parse_sky_readings(w[1]):
-            if r not in bucket:
-                bucket.append(r)
+    # STRICT LICENCE-POOL FIREWALL: membership filter on surface spellings ONLY.
+    # NEVER read or copy sky.json readings (w[1]) or glosses into gov_cc_by.
+    sky_words: set[str] = {w[0] for w in sky["words"]}
 
     mapped: dict[str, dict] = {}
     by_word_reading: dict[str, dict] = {}
     entries_matched: set[str] = set()
     for e in entries_doc["entries"]:
-        entry_readings_hira = {to_hiragana(r) for r in e["readings"] if r.strip()}
-        forms_sky = []
-        for f in e["forms"]:
-            in_sky = [s for s in f["surfaces"] if s in sky_readings_by_word]
-            in_sky_reading_matched = [
-                s
-                for s in in_sky
-                if any(to_hiragana(sr) in entry_readings_hira for sr in sky_readings_by_word[s])
-            ]
-            forms_sky.append((f, in_sky, in_sky_reading_matched))
-        for i, (f, in_sky, _) in enumerate(forms_sky):
+        forms_sky = [(f, [s for s in f["surfaces"] if s in sky_words]) for f in e["forms"]]
+        for i, (f, in_sky) in enumerate(forms_sky):
             others = [
                 {
                     "written": of["surface"],
@@ -335,27 +335,21 @@ def build_in_the_sky(entries_doc: dict, sky_raw: bytes) -> dict:
                     "source_page": of["source_page"],
                     "printed_page": of["printed_page"],
                     "inTheSky": o_in_sky,
-                    "inTheSkyReadingMatched": o_in_sky_rm,
                 }
-                for j, (of, o_in_sky, o_in_sky_rm) in enumerate(forms_sky)
+                for j, (of, o_in_sky) in enumerate(forms_sky)
                 if j != i
             ]
             for w in in_sky:
                 entries_matched.add(e["id"])
-                w_sky_readings = list(sky_readings_by_word[w])
-                matched_hira = [
-                    to_hiragana(sr) for sr in w_sky_readings if to_hiragana(sr) in entry_readings_hira
-                ]
-                reading_matches = len(matched_hira) > 0
+                official_reads = official_readings_for_surface(e, f, w)
                 record = {
                     "id": e["id"],
                     "group": e["group"],
                     "reading": e["reading"],
+                    "officialReadings": official_reads,
                     "number": e["number"],
                     "surface": f["surface"],
                     "okurigana": extract_okurigana(w),
-                    "skyReadings": w_sky_readings,
-                    "readingMatches": reading_matches,
                     "group_source_page": e["source_page"],
                     "group_printed_page": e["printed_page"],
                     "source_page": f["source_page"],
@@ -369,18 +363,16 @@ def build_in_the_sky(entries_doc: dict, sky_raw: bytes) -> dict:
                     "verified_against_pdf": True,
                 }
                 mapped[w] = record
-                for hr in matched_hira:
+                for hr in official_reads:
                     wr_key = f"{w}|{hr}"
                     if wr_key in by_word_reading:
-                        raise ValueError(f"Duplicate reading-verified iji-dokun key: {wr_key}")
+                        raise ValueError(f"Duplicate official iji-dokun key: {wr_key}")
                     by_word_reading[wr_key] = record
 
     words_sorted = {k: mapped[k] for k in sorted(mapped)}
     by_wr_sorted = {k: by_word_reading[k] for k in sorted(by_word_reading)}
     if len(words_sorted) != 290:
         raise ValueError(f"Expected 290 sky word mappings, got {len(words_sorted)}")
-    reading_matched_words = sum(1 for row in words_sorted.values() if row["readingMatches"])
-    homograph_mismatches = len(words_sorted) - reading_matched_words
 
     return {
         "v": 1,
@@ -393,10 +385,10 @@ def build_in_the_sky(entries_doc: dict, sky_raw: bytes) -> dict:
         "what": (
             "For each word of the sky that the Agency for Cultural Affairs' 2014 report "
             "「異字同訓」の漢字の使い分け例（報告） treats: its official usage note, examples, "
-            "reading-group siblings, okurigana, page provenance (group_source_page + form source_page), "
-            "reading-match status, and group-level footnotes. "
-            "The Japanese text is verbatim from the report; structured into JSON without rewriting. "
-            "Use `byWordReading` (keyed by `<surface>|<hiragana>`) for reading-verified lookups."
+            "reading-group siblings, okurigana, official readings, page provenance (group_source_page + form source_page), "
+            "and group-level footnotes. "
+            "The Japanese text and official readings are strictly from the report (zero share_alike readings copied). "
+            "Use `byWordReading` (keyed by `<surface>|<official_hiragana>`) for reading-verified lookups."
         ),
         "source": source_block(),
         "skyJoinSource": {
@@ -404,7 +396,7 @@ def build_in_the_sky(entries_doc: dict, sky_raw: bytes) -> dict:
             "path": SKY_REL,
             "sha256": hashlib.sha256(sky_raw).hexdigest(),
             "bytes": len(sky_raw),
-            "role": "membership-filter-only (no share_alike content copied into gov_cc_by)",
+            "role": "surface-membership-filter-only (zero share_alike readings or glosses copied into gov_cc_by)",
         },
         "verification": {
             "verified_against_pdf": True,
@@ -414,8 +406,6 @@ def build_in_the_sky(entries_doc: dict, sky_raw: bytes) -> dict:
         },
         "counts": {
             "words": len(words_sorted),
-            "readingMatchedWords": reading_matched_words,
-            "homographMismatches": homograph_mismatches,
             "byWordReadingEntries": len(by_wr_sorted),
             "entriesMatched": len(entries_matched),
             "unverified": 0,
@@ -523,6 +513,33 @@ def validate_entries_doc(doc: dict) -> None:
         raise SystemExit(f"FAIL: expected 309 forms, got {total_forms}")
 
 
+def validate_in_the_sky_doc(doc: dict) -> None:
+    if doc.get("pool") != "gov_cc_by" or doc.get("licence") != "CC BY 4.0":
+        raise SystemExit("FAIL: in-the-sky.json missing gov_cc_by / CC BY 4.0 metadata")
+    words = doc.get("words") or {}
+    by_wr = doc.get("byWordReading") or {}
+    if len(words) != 290:
+        raise SystemExit(f"FAIL: in-the-sky.json expected 290 words, got {len(words)}")
+    if len(by_wr) != 294:
+        raise SystemExit(f"FAIL: in-the-sky.json expected 294 byWordReading entries, got {len(by_wr)}")
+    for forbidden_key in ("skyReadings", "readingMatches", "inTheSkyReadingMatched"):
+        for word, row in words.items():
+            if forbidden_key in row:
+                raise SystemExit(f"FAIL: forbidden share_alike-derived key {forbidden_key!r} on {word!r}")
+            for other in row.get("others") or []:
+                if forbidden_key in other:
+                    raise SystemExit(f"FAIL: forbidden share_alike-derived key {forbidden_key!r} in others of {word!r}")
+    hon = words.get("本") or {}
+    if hon.get("officialReadings") != ["もと"] or "ほん" in json.dumps(hon, ensure_ascii=False):
+        raise SystemExit("FAIL: 本 must carry strictly 文化庁 reading もと (never share_alike ほん)")
+    for req_key in ("本|もと", "町|まち", "行く|いく", "行く|ゆく"):
+        if req_key not in by_wr:
+            raise SystemExit(f"FAIL: byWordReading missing required official key {req_key!r}")
+    for bad_key in ("本|ほん", "下|した", "止める|やめる", "臭い|くさい"):
+        if bad_key in by_wr:
+            raise SystemExit(f"FAIL: byWordReading must NOT contain non-matching reading key {bad_key!r}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-dir", type=Path, help="Optional read-only raw iji-dokun directory to ingest entries.json.")
@@ -548,6 +565,7 @@ def main() -> None:
     entries_bytes = encode_compact(entries_doc)
     sky_raw = SKY_PATH.read_bytes()
     in_sky_doc = build_in_the_sky(entries_doc, sky_raw)
+    validate_in_the_sky_doc(in_sky_doc)
     in_sky_bytes = encode_compact(in_sky_doc)
     prov_doc = build_provenance(entries_bytes, in_sky_bytes)
     prov_bytes = encode_json(prov_doc)
@@ -590,8 +608,6 @@ def main() -> None:
                     "forms": entries_doc["counts"]["forms"],
                     "unverified": entries_doc["counts"]["unverified"],
                     "skyWords": in_sky_doc["counts"]["words"],
-                    "readingMatchedWords": in_sky_doc["counts"]["readingMatchedWords"],
-                    "homographMismatches": in_sky_doc["counts"]["homographMismatches"],
                     "byWordReadingEntries": in_sky_doc["counts"]["byWordReadingEntries"],
                     "entriesMatchedInSky": in_sky_doc["counts"]["entriesMatched"],
                 },

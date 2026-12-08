@@ -8,7 +8,7 @@ Strict licence & data firewall:
   - STRICT ALLOWLIST ONLY:
       * dictionaryReferences: edition-specific numeric/code locators ONLY, validated with strict
         per-field numeric/code regexes (zero prose words like "remember").
-      * queryCodes: skip (^\d+-\d+-\d+$) + skipMisclassification, sh_desc (^\d+[a-z]+\d+\.\d+$),
+      * queryCodes: skip (^\d+-\d+-\d+$) + skipMisclassification, sh_desc (^\d+[a-z]\d+\.\d+$),
         four_corner (^\d{4}\.\d$), deroo (^\d{1,4}$) ONLY.
       * structural integers (closed schema): grade (1..10), strokeCounts (non-empty list of
         positive ints), radicals (closed subset of {classical, nelson_c}, ints 1..214),
@@ -87,7 +87,7 @@ DR_REGEXES = {k: re.compile(v) for k, v in DR_PATTERNS.items()}
 
 QC_PATTERNS: dict[str, str] = {
     "skip": r"^\d+-\d+-\d+$",
-    "sh_desc": r"^\d+[a-z]+\d+\.\d+$",
+    "sh_desc": r"^\d+[a-z]\d+\.\d+$",
     "four_corner": r"^\d{4}\.\d$",
     "deroo": r"^\d{1,4}$",
 }
@@ -467,6 +467,9 @@ def validate_doc(doc: dict) -> dict:
         raise ValueError(f"FAIL: licence={doc.get('licence')!r}")
     if doc.get("provenance", {}).get("release") != pin_doc["release"]:
         raise ValueError("FAIL: release does not match data/jmdict-pin.json")
+    patterns_meta = (doc.get("allowlist") or {}).get("locatorPatternsByField") or {}
+    if patterns_meta.get("dictionaryReferences") != DR_PATTERNS or patterns_meta.get("queryCodes") != QC_PATTERNS:
+        raise ValueError("FAIL: allowlist.locatorPatternsByField differs from strict builder patterns")
     sources = doc.get("sources") or []
     if not any("edrdg.org" in (s.get("licenceUrl") or "") for s in sources):
         raise ValueError("FAIL: missing EDRDG CC BY-SA attribution")
