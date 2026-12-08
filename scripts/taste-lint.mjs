@@ -706,6 +706,10 @@ async function inspectGear2Screen(
           els = [...rootEl.querySelectorAll('.c-tower:not(.is-companion)')].filter(isVisible);
           selectorUsed = '.c-tower:not(.is-companion)';
         }
+        if (els.length === 0) {
+          els = [...rootEl.querySelectorAll('.lw-eq-node')].filter(isVisible);
+          selectorUsed = '.lw-eq-node';
+        }
         for (const el of els) {
           const style = getComputedStyle(el);
           const borderTopWidth = parseFloat(style.borderTopWidth) || 0;
@@ -733,7 +737,7 @@ async function inspectGear2Screen(
           let glyphPx = 0;
           const glyphCandidates = [
             ...el.querySelectorAll(
-              '[data-monolith-glyph], .monolith-glyph, .monolith-kanji, .c-kanji-char, h1, h2, h3, span',
+              '[data-monolith-glyph], .monolith-glyph, .monolith-kanji, .c-kanji-char, .lw-eq-k, h1, h2, h3, span',
             ),
             el,
           ];
@@ -756,7 +760,10 @@ async function inspectGear2Screen(
 
           monoliths.push({
             selectorUsed,
-            label: el.dataset.monolith || el.dataset.kanji || el.textContent.trim().slice(0, 12),
+            label:
+              el.dataset.monolith ||
+              el.dataset.kanji ||
+              el.textContent.replace(/\s+/g, ' ').trim().slice(0, 12),
             borderTopWidth,
             borderColor: style.borderTopColor,
             backgroundColor: style.backgroundColor,
@@ -1189,7 +1196,7 @@ async function runGear2Checks({ browser, origin, siteDir, metrics, outDir }) {
             }
             if (
               (sky.state === 'off' || sky.state === 'gave-back') &&
-              sky.reason === 'software drawing'
+              (sky.reason === 'software drawing' || sky.reason === 'no webgl2')
             ) {
               const layer = document.getElementById('drift-layer');
               const words = document.querySelectorAll('#drift-layer #sky > .word').length;
@@ -1225,7 +1232,7 @@ async function runGear2Checks({ browser, origin, siteDir, metrics, outDir }) {
         },
         checkAudioDefault: true,
         requireAudioToggle: true,
-        checkMonoliths: false,
+        checkMonoliths: true,
         checkOverlap: true,
         pixelLife: { requireCrimson: true, requireCyan: true },
       },
@@ -1251,19 +1258,41 @@ async function runGear2Checks({ browser, origin, siteDir, metrics, outDir }) {
             () => document.querySelector('dialog.lw-dialog[open]')?.dataset.theme === 'day',
           );
           if (isDayCraft) {
-            await clickFirstVisible(page, ['dialog.lw-dialog[open] [data-act="toggle-wood"]']);
+            const toggled = await clickFirstVisible(page, [
+              'dialog.lw-dialog[open] [data-act="toggle-wood"]',
+            ]);
+            if (!toggled) return false;
             await page.waitForTimeout(350);
           }
-          await clickFirstVisible(page, ['dialog.lw-dialog[open] [data-act="hold-open"]']);
-          await page.waitForTimeout(400);
-          return page.evaluate(() => {
+          const holdBtn = page.locator('dialog.lw-dialog[open] [data-act="hold-open"]').first();
+          const holdWasVisible = await isElementClickable(holdBtn);
+          if (holdWasVisible) {
+            const held = await clickFirstVisible(page, [
+              'dialog.lw-dialog[open] [data-act="hold-open"]',
+            ]);
+            if (!held) return false;
+            await page.waitForTimeout(400);
+          }
+          return page.evaluate((expectHoldActivated) => {
             const dlg = document.querySelector('dialog.lw-dialog[open]');
             const pane = dlg?.querySelector('[data-pane="craft"]:not(.lw-hidden)');
             const tab = dlg?.querySelector('.lw-tab[data-view="craft"].is-active');
             const canvas = dlg?.querySelector('[data-el="craft-canvas"]');
             const rect = canvas?.getBoundingClientRect();
-            return Boolean(pane && tab && rect && rect.width > 0 && rect.height > 0);
-          });
+            const holdLabel =
+              dlg?.querySelector('[data-act="hold-open"]')?.textContent?.trim() || '';
+            const holdOk = !expectHoldActivated || /snap together/i.test(holdLabel);
+            return Boolean(
+              dlg &&
+                dlg.dataset.theme !== 'day' &&
+                pane &&
+                tab &&
+                rect &&
+                rect.width > 0 &&
+                rect.height > 0 &&
+                holdOk,
+            );
+          }, holdWasVisible);
         },
         checkAudioDefault: false,
         requireAudioToggle: false,
@@ -1293,8 +1322,19 @@ async function runGear2Checks({ browser, origin, siteDir, metrics, outDir }) {
             const pane = dlg?.querySelector('[data-pane="master"]:not(.lw-hidden)');
             const tab = dlg?.querySelector('.lw-tab[data-view="master"].is-active');
             const step1 = dlg?.querySelector('[data-spanel="1"]:not(.lw-hidden)');
-            const choices = dlg?.querySelectorAll('.lw-cbtn').length || 0;
-            return Boolean(pane && tab && step1 && choices > 0);
+            if (!pane || !tab || !step1) return false;
+            const visibleChoices = [...step1.querySelectorAll('.lw-cbtn')].filter((btn) => {
+              const s = getComputedStyle(btn);
+              const r = btn.getBoundingClientRect();
+              return (
+                s.display !== 'none' &&
+                s.visibility !== 'hidden' &&
+                s.opacity !== '0' &&
+                r.width > 0 &&
+                r.height > 0
+              );
+            });
+            return visibleChoices.length > 0;
           });
         },
         checkAudioDefault: false,
