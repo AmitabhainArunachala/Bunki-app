@@ -1,0 +1,94 @@
+{
+  "pr": "PR-1",
+  "wave": 0,
+  "lane": "trunk-ops",
+  "specVersion": "v2.2",
+  "base_sha": "26eed8164d000fdcbfbfacf9d688d80edc39ffa0",
+  "head_sha": "576ec9ba63e121fb9951fdd5c7551bb06fb0b51c",
+  "merge_sha": "53c44345d84feaa8dd4c42efa49d6dd48f59d2ad",
+  "files_touched": [
+    "ARCHIVE_INDEX.md",
+    "prototypes/corridor/tools/verify-learner-journey-parity.mjs",
+    "scripts/ci/verify-quarantine.mjs",
+    "test/quarantine.json"
+  ],
+  "hot_files_touched": [],
+  "lockfile_touched": false,
+  "conflicts_resolved": [],
+  "gates": {
+    "commandsRun": [
+      {
+        "cmd": "shasum -a 256 -c ~/.dharma/bunki/PROGRAM/v2-consolidation/custody/SHA256SUMS.txt",
+        "exitCode": 0,
+        "note": "14/14 OK (4 full-clone bundles, 6 dirty tarballs, 4 manifests/index)"
+      },
+      {
+        "cmd": "clean git clone + fsck --full --strict restore proof (RESTORE_PROOF.json)",
+        "exitCode": 0,
+        "note": "allChecksPassed=true; 4 bundles, 24 archive refs, 5/5 standalone HTML blobs byte-matched, 86/86 dirty files verified"
+      },
+      {
+        "cmd": "readlink ~/.dharma/bunki/sky-lab-vnext/public/data/*",
+        "exitCode": 0,
+        "note": "12/12 resolved, 0/12 universe-trunk_20261127"
+      },
+      {
+        "cmd": "node scripts/ci/verify-quarantine.mjs",
+        "exitCode": 0,
+        "note": "exact-set match: 2 passing, 12 AssertionError quarantined, 0 errored, 0 skipped, 0 dead IDs (owner=PR-7)"
+      },
+      {
+        "cmd": "node prototypes/corridor/tools/verify-learner-journey-parity.mjs --json --corridor .../learner_journey_20261121",
+        "exitCode": 0,
+        "note": "14/14 PASS on archived 98e5be2cb"
+      },
+      {
+        "cmd": "npm run lint && npm run typecheck && npm run bunki:web:test",
+        "exitCode": 0,
+        "note": "0 errors, 37/37 storage-integrity PASS"
+      }
+    ],
+    "quarantine_hash": "896681cdbbc1d298b0a0e852d5ab0f18e72cdf149eee39d375b33876e85f4ded",
+    "ratchet_before": null,
+    "ratchet_after": null,
+    "smoke": "quarantine-exact-set-pass",
+    "metrics": {
+      "custodyBundles": 4,
+      "archiveRefsPinned": 24,
+      "dirtyTarballs": 6,
+      "dirtyFilesVerified": 86,
+      "htmlBlobsCustodied": 5,
+      "quarantinePassingOnNext": 2,
+      "quarantineFailingOnNext": 12,
+      "quarantinePassingOnSource98e5be": 14
+    }
+  },
+  "disposal": {
+    "items": [],
+    "approved_by": null,
+    "note": "Zero worktrees/branches/dirty files pruned; pending operator approval in WAITING_ON_HUMAN.md"
+  },
+  "crossFamilyReviews": [
+    {
+      "family": "openai/codex-gpt-6.2-astra",
+      "verdict": "APPROVE",
+      "blocking": [],
+      "reviewedSha": "576ec9ba63e121fb9951fdd5c7551bb06fb0b51c",
+      "priorBlocksResolved": [
+        "3b69e30ab",
+        "576ec9ba6"
+      ]
+    },
+    {
+      "family": "moonshot/kimi-3.1-pro",
+      "verdict": "APPROVE",
+      "blocking": [],
+      "reviewedSha": "576ec9ba63e121fb9951fdd5c7551bb06fb0b51c"
+    }
+  ],
+  "designCriticScreenshots": null,
+  "attempts": 3,
+  "flaky_hits": 0,
+  "rollbackPlan": "git revert -m 1 53c44345d84feaa8dd4c42efa49d6dd48f59d2ad (custody bundles remain durable under ~/.dharma/bunki/PROGRAM/v2-consolidation/custody/)",
+  "worktree_removed": true
+}
