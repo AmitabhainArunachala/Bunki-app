@@ -202,7 +202,7 @@ export function loadStrokeAtlas(options = {}) {
           : null;
       if (!map) {
         if (!bypassCache && strokeAtlasPromise === promise) strokeAtlasPromise = null;
-        return {};
+        return !bypassCache && strokeAtlasCache ? strokeAtlasCache : {};
       }
       if (!bypassCache) {
         if (strokeAtlasPromise === promise && fetchVersion === strokeAtlasVersion) {
@@ -216,7 +216,7 @@ export function loadStrokeAtlas(options = {}) {
     })
     .catch(() => {
       if (!bypassCache && strokeAtlasPromise === promise) strokeAtlasPromise = null;
-      return {};
+      return !bypassCache && strokeAtlasCache ? strokeAtlasCache : {};
     });
 
   if (!bypassCache) strokeAtlasPromise = promise;
@@ -1309,6 +1309,14 @@ export function mountStrokePlayer(container, opts = {}) {
         return;
       }
       if (finishedDuringStart || lbmState === 'done') {
+        if (lbmWantPlaying && typeof handle.rewrite === 'function') {
+          lbmState = 'playing';
+          isPlaying = true;
+          currentStroke = 0;
+          handle.rewrite({ speed: speedState.value });
+          syncAttributes();
+          return;
+        }
         lbmState = 'done';
         lbmWantPlaying = false;
         isPlaying = false;

@@ -1,4 +1,4 @@
-/* global process, URL, document, window, getComputedStyle, CustomEvent, HTMLCanvasElement, navigator, performance, setTimeout */
+/* global process, URL, document, window, getComputedStyle, CustomEvent, HTMLCanvasElement, navigator, performance */
 /**
  * Unified Stroke-Order Player & Scoped Stroke Authority Gate Suite (PR-6 / Issue #79).
  *
@@ -507,13 +507,45 @@ describe('3. Singleton caches, primeStrokeAtlas sharing, zero-cycle architecture
     // Corridor boot finishes and primes the canonical atlas while slowFetch is still in flight
     primeStrokeAtlas({ 永: ['M45,12 L55,20'] });
     releaseSlowFetch();
-    await slowPromise;
+    const slowResolved = await slowPromise;
 
     const current = await loadStrokeAtlas();
+    expect(getStrokePaths('永', slowResolved)).toEqual(['M45,12 L55,20']);
     expect(getStrokePaths('永', current)).toEqual(['M45,12 L55,20']);
     expect(getStrokePaths('永')).toEqual(['M45,12 L55,20']);
     expect(getStrokePaths('一', current)).toBeNull();
     expect(getStrokePaths('一')).toBeNull();
+
+    // Failing / rejecting older fetch after primeStrokeAtlas() must return primed atlas (never {})
+    resetStrokePlayerCaches();
+    let releaseFailFetch;
+    const failGate = new Promise((resolve) => {
+      releaseFailFetch = resolve;
+    });
+    const failingPromise = loadStrokeAtlas({
+      fetch: async () => {
+        await failGate;
+        return { ok: false, status: 500 };
+      },
+    });
+    primeStrokeAtlas({ 永: ['M45,12 L55,20'] });
+    releaseFailFetch();
+    expect(getStrokePaths('永', await failingPromise)).toEqual(['M45,12 L55,20']);
+
+    resetStrokePlayerCaches();
+    let releaseRejectFetch;
+    const rejectGate = new Promise((resolve) => {
+      releaseRejectFetch = resolve;
+    });
+    const rejectingPromise = loadStrokeAtlas({
+      fetch: async () => {
+        await rejectGate;
+        throw new Error('network-aborted');
+      },
+    });
+    primeStrokeAtlas({ 永: ['M45,12 L55,20'] });
+    releaseRejectFetch();
+    expect(getStrokePaths('永', await rejectingPromise)).toEqual(['M45,12 L55,20']);
   });
 
   test('primeStrokeAtlas and window.__BUNKI_STROKE_ATLAS__ reuse Corridor boot atlas with ZERO network fetches', async () => {
@@ -1331,6 +1363,10 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
       let pauseCallsA = 0;
       let stopCallsA = 0;
       let resolveStartInkA;
+      let signalStartInkEnteredA;
+      const startInkEnteredA = new Promise((resolve) => {
+        signalStartInkEnteredA = resolve;
+      });
       let capturedSpecA = null;
 
       const inkModuleA = {
@@ -1340,6 +1376,7 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
         startInk: (_canvas, spec) => {
           startInkCallsA += 1;
           capturedSpecA = spec;
+          signalStartInkEnteredA();
           return new Promise((resolve) => {
             resolveStartInkA = resolve;
           });
@@ -1347,10 +1384,7 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
       };
 
       const pA = mountStrokePlayer(boxA, { char: '川', tier: 'lbm', autoplay: true, inkModule: inkModuleA });
-      // Wait until startInk has been invoked and is pending
-      for (let i = 0; i < 30 && startInkCallsA === 0; i += 1) {
-        await new Promise((r) => setTimeout(r, 5));
-      }
+      await startInkEnteredA;
       pA.pause();
       const midPause = { playing: pA.isPlaying(), startInkCalls: startInkCallsA };
       pA.play();
@@ -1413,6 +1447,57 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
       };
       pB.destroy();
 
+      // --- Part B2: Early 'done' -> play() BEFORE startInk() resolves triggers rewrite() on resolution ---
+      const boxB2 = document.createElement('div');
+      mount.append(boxB2);
+      let startInkCallsB2 = 0;
+      let rewriteCallsB2 = 0;
+      let resolveStartInkB2;
+      let signalDoneFiredB2;
+      const doneFiredB2 = new Promise((resolve) => {
+        signalDoneFiredB2 = resolve;
+      });
+      const inkModuleB2 = {
+        deriveStrokes: (s) => s.map((_, i) => ({ id: i })),
+        strokesFromKanjiVG: (p) => p.map((_, i) => ({ id: i })),
+        paintStillFor: () => {},
+        startInk: (_canvas, spec) => {
+          startInkCallsB2 += 1;
+          spec.onPhase?.('writing');
+          spec.onStroke?.(0);
+          spec.onStroke?.(1);
+          spec.onStroke?.(2);
+          spec.onPhase?.('done');
+          signalDoneFiredB2();
+          return new Promise((resolve) => {
+            resolveStartInkB2 = resolve;
+          });
+        },
+      };
+      const pB2 = mountStrokePlayer(boxB2, { char: '川', tier: 'lbm', autoplay: true, inkModule: inkModuleB2 });
+      await doneFiredB2;
+      pB2.play();
+      resolveStartInkB2({
+        kind: 'stub',
+        ondead: null,
+        setSpeed: () => {},
+        pause: () => {},
+        resume: () => {},
+        rewrite: () => {
+          rewriteCallsB2 += 1;
+        },
+        stop: () => {},
+      });
+      await pB2.ready;
+      const earlyDoneThenPlayState = {
+        startInkCalls: startInkCallsB2,
+        rewriteCalls: rewriteCallsB2,
+        playing: pB2.isPlaying(),
+        statePlaying: pB2.getState().playing,
+        currentStroke: pB2.getState().currentStroke,
+      };
+      pB2.destroy();
+
       // --- Part C: goToStep(2) on a 3-stroke Tier 1 glyph clears lbmPrepared so play() resumes from stroke 2 ---
       const boxC = document.createElement('div');
       mount.append(boxC);
@@ -1471,7 +1556,15 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
       };
       pC.destroy();
 
-      return { midPause, midResume, afterStartResolve, earlyDoneState, afterStep2, afterStepResumeDone };
+      return {
+        midPause,
+        midResume,
+        afterStartResolve,
+        earlyDoneState,
+        earlyDoneThenPlayState,
+        afterStep2,
+        afterStepResumeDone,
+      };
     });
 
     await context.close();
@@ -1493,6 +1586,14 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
       statePlaying: false,
       currentStroke: 3,
       strokeState: 'ready',
+    });
+    // Part B2 (early 'done' -> play() -> resolve startInk() triggers rewrite without duplicate engine)
+    expect(res.earlyDoneThenPlayState).toEqual({
+      startInkCalls: 1,
+      rewriteCalls: 1,
+      playing: true,
+      statePlaying: true,
+      currentStroke: 0,
     });
     // Part C
     expect(res.afterStep2.tierActive).toBe('svg');
