@@ -341,7 +341,7 @@ export const PERSONAL_SOURCES = Object.freeze([
   '../decks/personal/engine.mjs',
   '../decks/personal/schema.mjs',
   '../decks/personal/enrichment.mjs',
-  '../vendor/ts-fsrs.mjs',
+  '../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
   './personal-fixture.mjs',
   '../sw.js',
   '../../../scripts/corridor-assets.mjs',

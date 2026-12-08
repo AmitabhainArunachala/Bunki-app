@@ -55,7 +55,7 @@ import {
 import {isSharedDeck,isSharedStudyMode} from '../../shared-study-content.mjs';
 const sharedPlayer = () => import('./shared-mount.mjs');
 
-const fsrsApi = window.__TSFSRS__ || (await import('../../vendor/ts-fsrs.mjs'));
+const fsrsApi = window.__TSFSRS__ || (await import('../../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs'));
 const pin = window.__CORRIDOR_BUNDLE__?.['fsrs-pin'] || (await fetchJson(new URL('../../data/fsrs-pin.json', import.meta.url)));
 const scheduler = createScheduler(fsrsApi, pin);
 

@@ -11,8 +11,8 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { REVIEW_EXIT_NAMES, liftCorridor } from './srs-hooks-corridor-layer.mjs';
-import * as fsrs from '../vendor/ts-fsrs.mjs';
-import * as srsCore from '../srs-core.mjs';
+import * as fsrs from '../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
+import * as srsCore from '../vendor/shared-study-engine/client/vendor/srs-core.mjs';
 import { resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
 import { validSaveMemory } from '../modules/save-places.mjs';
 

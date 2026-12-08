@@ -17,7 +17,7 @@ const pin = await fetch(new URL('../../data/fsrs-pin.json', import.meta.url)).th
   if (!response.ok) throw new Error('scheduler pin could not be read');
   return response.json();
 });
-const fsrsApi = await import('../../vendor/ts-fsrs.mjs');
+const fsrsApi = await import('../../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs');
 const problems = validateDeck(deck);
 if (problems.length) throw new Error(problems[0]);
 const scheduler = createScheduler(fsrsApi, pin);

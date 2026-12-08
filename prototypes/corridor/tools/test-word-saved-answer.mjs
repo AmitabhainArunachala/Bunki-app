@@ -56,7 +56,7 @@ import { after, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import ts from 'typescript';
-import * as fsrsApi from '../vendor/ts-fsrs.mjs';
+import * as fsrsApi from '../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 import { resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
 import { readAuthoredCorridor } from './authored-corridor-source.mjs';
 import { INVENTORY, WORD_CONTROLS, applyControl, inventoryReport, runControls, sha256, sourceMarker, stageAssessmentAuthority } from './word-saved-answer-controls.mjs';

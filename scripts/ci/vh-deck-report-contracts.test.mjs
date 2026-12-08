@@ -602,7 +602,7 @@ test('independent observed producer receipts meet the pinned rosters', () => {
   extra.horizontalSamples.push({ ...extra.horizontalSamples[0], width: 1440 });
   assert.equal(validateDeckReport('redesign-foundation', extra, foundation).passed, false);
 
-  const personal = observedReceipts['personal-collections-contract'].report,
+  const personal = observedReceipts['personal-collections-contract-canonical-srs'].report,
     pc = {
       ...context('personal-collections-contract'),
       runId: personal.runId,
@@ -610,6 +610,17 @@ test('independent observed producer receipts meet the pinned rosters', () => {
       sourceFiles: Object.fromEntries(personal.sources.map((x) => [x.path, x.sha256])),
     };
   assert.deepEqual(validateDeckReport('personal-collections-contract', personal, pc).errors, []);
+  const historicalPersonal = observedReceipts['personal-collections-contract'].report;
+  assert.equal(
+    validateDeckReport('personal-collections-contract', historicalPersonal, {
+      ...context('personal-collections-contract'),
+      runId: historicalPersonal.runId,
+      verifierSha256: historicalPersonal.verifierSha256,
+      sourceFiles: Object.fromEntries(historicalPersonal.sources.map((x) => [x.path, x.sha256])),
+    }).passed,
+    false,
+    'untouched historical October receipt using legacy ../vendor/ts-fsrs.mjs must not satisfy current canonical PERSONAL_SOURCES',
+  );
   for (const mutate of [
     (r) => r.checks.pop(),
     (r) => r.checks.push('an undeclared extra completion'),

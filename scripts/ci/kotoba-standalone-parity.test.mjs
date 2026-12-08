@@ -126,7 +126,7 @@ const mount = readFileSync(mountPath, 'utf8');
 const substitutions = [
   "import {isSharedDeck,isSharedStudyMode} from '../../shared-study-content.mjs';",
   "const sharedPlayer = () => import('./shared-mount.mjs');",
-  "const fsrsApi = window.__TSFSRS__ || (await import('../../vendor/ts-fsrs.mjs'));",
+  "const fsrsApi = window.__TSFSRS__ || (await import('../../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs'));",
 ];
 for (const value of substitutions)
   assert.equal(
@@ -216,14 +216,24 @@ test('standalone study HTML rebuild is byte-deterministic and matches pinned dec
     const embeddedDeck = extractBundlePayload(text, 'decks/kotoba-mine');
     const embeddedGloss = extractBundlePayload(text, 'decks/kotoba-mine/gloss');
     const embeddedPin = extractBundlePayload(text, 'fsrs-pin');
-    const shippedDeck = JSON.parse(readFileSync(resolve(site, `decks/${spec.deckId}/deck.json`), 'utf8'));
+    const shippedDeck = JSON.parse(
+      readFileSync(resolve(site, `decks/${spec.deckId}/deck.json`), 'utf8'),
+    );
     delete shippedDeck.tokens;
 
     assert.equal(jsonHash(embeddedDeck), spec.deckHash, `${spec.page}: deckHash pin mismatch`);
-    assert.equal(jsonHash(embeddedDeck), jsonHash(shippedDeck), `${spec.page}: embedded deck diverges from shipped deck.json`);
+    assert.equal(
+      jsonHash(embeddedDeck),
+      jsonHash(shippedDeck),
+      `${spec.page}: embedded deck diverges from shipped deck.json`,
+    );
     assert.equal(jsonHash(embeddedGloss), spec.glossHash, `${spec.page}: glossHash pin mismatch`);
     assert.equal(jsonHash(embeddedPin), spec.pinHash, `${spec.page}: pinHash pin mismatch`);
-    assert.equal(jsonHash(embeddedPin), jsonHash(expectedPin), `${spec.page}: embedded fsrs-pin diverges from site`);
+    assert.equal(
+      jsonHash(embeddedPin),
+      jsonHash(expectedPin),
+      `${spec.page}: embedded fsrs-pin diverges from site`,
+    );
     assert(text.includes(playerCss), `${spec.page}: missing exact built-site player.css`);
     assert(text.includes(motionCss), `${spec.page}: missing exact built-site rooms/motion.css`);
   }

@@ -6,7 +6,8 @@
  * room, the standalone page, a test) supplies time, storage, and FSRS.
  */
 
-import * as srsCore from '../../srs-core.mjs';
+import * as srsCore from '../../vendor/shared-study-engine/client/vendor/srs-core.mjs';
+import { formatCorridorPauseWords } from '../../modules/srs-ui-copy.mjs';
 
 export const DECK_FORMAT = 'bunki-srs-deck';
 export const STATE_FORMAT = 'bunki-srs-deck-state';
@@ -297,7 +298,10 @@ export function createScheduler(fsrsApi, pin, learner = null) {
   return srsCore.createScheduler(fsrsApi, pin, learner);
 }
 /** the sitting rule, the due gate and the close, from the same owner */
-export const { nextStep, servable, sittingTally, closeLines, pauseWords, waitWords, LEARN_AHEAD_MS, buriedWords } = srsCore;
+export const { nextStep, servable, sittingTally, closeLines, waitWords, LEARN_AHEAD_MS, buriedWords } = srsCore;
+export function pauseWords(pause, lang = 'en', now = new Date()) {
+  return formatCorridorPauseWords(srsCore.pauseWords(pause, lang, now), pause, lang, now);
+}
 /** burying across surfaces for today: (card) => true when its word (target and reading) was answered elsewhere today */
 export function buriedToday(storage, now) {
   const answered = srsCore.answeredToday(storage, now);

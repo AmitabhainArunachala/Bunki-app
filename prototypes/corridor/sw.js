@@ -21,7 +21,7 @@
 // The release builder prepends the SHA-256 of its sorted source asset paths
 // and digests. Every packaged change then gets a distinct atomic boot cache.
 // Unstaged development installs retain an explicit manually bumped fallback.
-const DEVELOPMENT_VERSION = 'kairo-v15-dev';
+const DEVELOPMENT_VERSION = 'kairo-v16-dev';
 const assetVersion = self.KAIRO_ASSET_VERSION;
 if (
   assetVersion !== undefined &&
@@ -70,6 +70,7 @@ const SHELL = [
   'modules/teacher.mjs',
   // the one vocabulary of the voice: corridor.js imports it at boot too (its lines show with no voice layer as well)
   'modules/voice-lines.mjs',
+  'modules/srs-ui-copy.mjs',
   'maintenance/report-client.js',
   'maintenance/report-client.css',
   'register.css',
@@ -103,9 +104,9 @@ const SHELL = [
   'source-inbox.mjs',
   'source-processing.mjs',
   'corridor-ink.js',
-  'vendor/ts-fsrs.mjs',
+  'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
   // the one schedule owner every deck, review and practice asks
-  'srs-core.mjs',
+  'vendor/shared-study-engine/client/vendor/srs-core.mjs',
   // HOOKS r8: the one review caller, W3's help-relevance rule and its catalog, installed beside it
   'review-caller.mjs',
   'help-relevance.mjs',
@@ -220,7 +221,7 @@ const BOOT_DATA = [
   'data/share_alike/strokes.json',
   'data/share_alike/radicals214.json',
   'data/original/grammar-v11.json',
-  'vendor/ts-fsrs.mjs',
+  'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
   'modules/reading-core.mjs',
   'modules/feed-core.mjs',
   'modules/assessment-core.mjs',

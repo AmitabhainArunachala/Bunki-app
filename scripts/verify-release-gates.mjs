@@ -1870,7 +1870,7 @@ const STANDALONE_RECORD_MODULES = [
   './record-app.mjs',
   './record-sync.mjs',
   './modules/record-core.mjs',
-  './srs-core.mjs',
+  './vendor/shared-study-engine/client/vendor/srs-core.mjs',
   './review-caller.mjs',
   './help-relevance.mjs',
   './journey-lifecycle.mjs',

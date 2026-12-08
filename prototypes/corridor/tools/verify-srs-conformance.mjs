@@ -52,8 +52,8 @@ import { silenceBrowserAudio } from './browser-audio-silence.mjs';
 import { readAppRecord } from './record-test-support.mjs';
 import { restoreAppFixture } from './record-fixture-support.mjs';
 import { fixture as personalFixture } from './personal-fixture.mjs';
-import * as srsCore from '../srs-core.mjs';
-import * as fsrsApi from '../vendor/ts-fsrs.mjs';
+import * as srsCore from '../vendor/shared-study-engine/client/vendor/srs-core.mjs';
+import * as fsrsApi from '../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 import * as player from '../decks/player/engine.js';
 import * as contextEngine from '../decks/context-dense/engine.js';
 import { createEngine as personalEngine } from '../decks/personal/engine.mjs';
@@ -288,7 +288,7 @@ const MUTANTS = {
   'corridor-silent-ahead': () => mutant('corridor.js', `ahead: !!rv.ahead });`, `ahead: true });`),
   'lookup-stale-save': () => mutant('decks/player/mount.js', `  writeLedger((fresh) => logLookup(fresh, { cardId, where, surface: frame.surface, key: frame.key, depth }, new Date()));\n`,
     `  { const next = logLookup(ctx.state, { cardId, where, surface: frame.surface, key: frame.key, depth }, new Date()); if (save(next)) ctx.state = next; }\n`),
-  'bury-off': () => mutant('srs-core.mjs', `export function buriedHere(answered, term, reading, where) {\n`, `export function buriedHere(answered, term, reading, where) {\n  return false;\n`),
+  'bury-off': () => mutant('vendor/shared-study-engine/client/vendor/srs-core.mjs', `export function buriedHere(answered, term, reading, where) {\n`, `export function buriedHere(answered, term, reading, where) {\n  return false;\n`),
   // a required mark taken away: the presence-checked reads must still report it missing
   'no-step-note': () => mutant('decks/player/mount.js', `if ((!st || st.state !== 2) && pv.good < DAY) bar.append(el('p', 'kp-stepnote',`, `if (false) bar.append(el('p', 'kp-stepnote',`),
   'no-pause-line': () => mutant('decks/player/mount.js', `    line.id = 'kp-pause';\n    box.append(line);\n`, `    line.id = 'kp-pause';\n`),
@@ -1041,7 +1041,7 @@ for (const engine of ENGINES) {
           '  const { fsrs: construct, generatorParameters: parameters } = fsrsApi;\n  construct(parameters({}));\n  return srsCore.createScheduler(fsrsApi, pin, learner);');
         const second = await scenario(`[${engine}] aliased scheduler ownership control`, () => probeSchedulerEngine(browser, BASE, pin, aliased['decks/context-dense/engine.js']));
         control(`[${engine}] a second aliased scheduler construction (context engine)`, 'one owner', second?.owners === false && second.delegated && second.constructors > positive?.constructors, second);
-        const commentOnly = `// import * as srsCore from '../../srs-core.mjs';
+        const commentOnly = `// import * as srsCore from '../../vendor/shared-study-engine/client/vendor/srs-core.mjs';
           export function createScheduler(api) {
             const { fsrs: construct, generatorParameters: parameters } = api;
             return construct(parameters(${JSON.stringify(srsCore.schedulerInput(pin))}));

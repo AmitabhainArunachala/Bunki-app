@@ -787,7 +787,7 @@ try {
       'pinned scheduler imports offline',
       await app.evaluate(async () => {
         try {
-          return typeof (await import('./vendor/ts-fsrs.mjs')).fsrs === 'function';
+          return typeof (await import('./vendor/shared-study-engine/client/vendor/ts-fsrs.mjs')).fsrs === 'function';
         } catch {
           return false;
         }

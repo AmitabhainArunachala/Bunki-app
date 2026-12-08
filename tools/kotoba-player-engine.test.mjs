@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import * as engine from '../prototypes/corridor/decks/player/engine.js';
-import * as fsrsApi from '../prototypes/corridor/vendor/ts-fsrs.mjs';
+import * as fsrsApi from '../prototypes/corridor/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const pin = JSON.parse(

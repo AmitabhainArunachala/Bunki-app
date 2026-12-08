@@ -851,7 +851,7 @@ function standaloneMountForParity(source) {
   const substitutions = [
     ["import {isSharedDeck,isSharedStudyMode} from '../../shared-study-content.mjs';", 'const {isSharedDeck,isSharedStudyMode} = __KP_SHARED_CONTENT__;'],
     ["const sharedPlayer = () => import('./shared-mount.mjs');", "const sharedPlayer = () => { throw new Error('Standalone study: shared study is unavailable in this offline page.'); };"],
-    ["const fsrsApi = window.__TSFSRS__ || (await import('../../vendor/ts-fsrs.mjs'));", 'const fsrsApi = window.__TSFSRS__;'],
+    ["const fsrsApi = window.__TSFSRS__ || (await import('../../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs'));", 'const fsrsApi = window.__TSFSRS__;'],
   ];
   let mount = source;
   for (const [pattern, replacement] of substitutions) {

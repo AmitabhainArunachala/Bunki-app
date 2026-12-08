@@ -19,7 +19,7 @@ export const SOURCES = Object.freeze({
   'client/engine.mjs': join(VENDOR, 'client', 'engine.mjs'),
   'engine-manifest.json': join(VENDOR, 'engine-manifest.json'),
   'data/fsrs-pin.json': join(CORRIDOR, 'data', 'fsrs-pin.json'),
-  'srs-core.mjs': join(CORRIDOR, 'srs-core.mjs'),
+  'client/vendor/srs-core.mjs': join(VENDOR, 'client', 'vendor', 'srs-core.mjs'),
 });
 export const OUTPUT = join(HERE, 'w4-engine-shape.json');
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -95,7 +95,7 @@ function eventFields(sf) {
 }
 
 export function buildEngineShape() {
-  const event = parse(SOURCES['client/schema/event.mjs']); const replay = parse(SOURCES['client/replay.mjs']); const engine = parse(SOURCES['client/engine.mjs']); const srs = parse(SOURCES['srs-core.mjs']);
+  const event = parse(SOURCES['client/schema/event.mjs']); const replay = parse(SOURCES['client/replay.mjs']); const engine = parse(SOURCES['client/engine.mjs']); const srs = parse(SOURCES['client/vendor/srs-core.mjs']);
   const manifest = JSON.parse(readFileSync(SOURCES['engine-manifest.json'], 'utf8')); const pin = JSON.parse(readFileSync(SOURCES['data/fsrs-pin.json'], 'utf8'));
   const arrays = stringArrays(event);
   const deviceTypes = arrays.get('DEVICE_TYPES'), serverTypes = arrays.get('SERVER_TYPES');

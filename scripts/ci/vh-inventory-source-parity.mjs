@@ -45,7 +45,9 @@ const PRODUCER_PINS = Object.freeze({
   // and added runtime dependencyGraph export (--graph); the recordImports map is unchanged (9 rows).
   // 2026-12-08 (PR-2 dead-dirs): rehomed shelf art asset path from design/ink-hoku-nami.png to print/ink-hoku-nami.png;
   // the recordImports map is unchanged (9 rows).
-  [`${P}build-standalone.mjs`]: 'be0f2dae3c5432339f01080b288874a2a426e589365ae8aaf37caa5d5d2398c1',
+  // 2026-12-08 (PR-5a srs-dedup): pointed srs-core.mjs and ts-fsrs.mjs to canonical vendored shared-study-engine paths;
+  // the recordImports map still declares 9 rows.
+  [`${P}build-standalone.mjs`]: 'b9903eaa0f125fde1a6b487d3263cb27554193ad664744b7bca0fb9326ce001f',
   [`${P}verify-sense-truth.mjs`]:
     '315786beb7763d8d847d5eb04a8e399df769aa1a07ece364a15795181c6854f6',
   [`${P}sense-grok-case.mjs`]: 'f968617684b38ece18d40cde2d645ae3f8c2de0eb0e59d5b7f7f0e5e3eaab367',

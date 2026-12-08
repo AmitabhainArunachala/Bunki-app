@@ -4698,7 +4698,7 @@ async function main() {
     const e = record;
     return { rec: e.srs['word:学校'], row: e.revlog[e.revlog.length - 1] };
   })()`);
-  const fsrsVendor = await import(resolve(CORRIDOR_DIR, 'vendor/ts-fsrs.mjs'));
+  const fsrsVendor = await import(resolve(CORRIDOR_DIR, 'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs'));
   const engineR3D = (w) =>
     fsrsVendor.fsrs(fsrsVendor.generatorParameters({
       w,

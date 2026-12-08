@@ -1,6 +1,7 @@
-import * as FSRS from '../../vendor/ts-fsrs.mjs';
+import * as FSRS from '../../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 import {createEngine} from './engine.mjs';
-import {pauseWords} from '../../srs-core.mjs';
+import {pauseWords as canonicalPauseWords} from '../../vendor/shared-study-engine/client/vendor/srs-core.mjs';
+import {formatCorridorPauseWords} from '../../modules/srs-ui-copy.mjs';
 
 // the pin every surface's scheduler is built from (srs-core.mjs)
 const PIN = window.__CORRIDOR_BUNDLE__?.['fsrs-pin'] || await fetch(new URL('../../data/fsrs-pin.json', import.meta.url)).then(r => {
@@ -326,7 +327,10 @@ export async function mount(container, {onLeave, themes = [], currentTheme, onTh
     let html = `<div class="pc-study-meta"><div class="pc-counter"><span><b>${q.due.length}</b>${text("due")}</span><span><b>${Math.max(0,record.progress.settings.newLimit-q.startedToday)}</b>${text("new slots")}</span></div><p class="pc-small">${text("Japan study day")}</p></div>`;
     if (!current) {
       // cards still in a learning step: they come back when due; the learner may review them now, early, within the limit
-      const step = q.pause ? pauseWords({...q.pause,count:q.pause.words}, english ? 'en' : 'ja') : null;
+      const pauseNow = new Date();
+      const pauseLang = english ? 'en' : 'ja';
+      const pauseInput = q.pause ? {...q.pause,count:q.pause.words} : null;
+      const step = pauseInput ? formatCorridorPauseWords(canonicalPauseWords(pauseInput, pauseLang, pauseNow), pauseInput, pauseLang, pauseNow) : null;
       return html + `<section class="pc-panel"><p class="pc-eyebrow">${text("At your pace", "ひと息")}</p><h2>${text("Room to return")}</h2><p>${text("Nothing is due right now.")}${q.nextAt?text(` Next selected review: ${date(q.nextAt)}.`, ` 次の復習：${date(q.nextAt)}。`):''}</p>${step?`<p id="pc-pause">${esc(step.line)}</p>${step.now?`<div class="pc-actions"><button type="button" class="pc-primary" data-action="ahead" id="pc-ahead">${esc(step.now)}</button></div>`:''}`:''}<p>${text(`${q.buried} related cards resting until another study day. ${q.pausedCount} selected cards paused.`, `関連する札 ${q.buried} 枚は翌学習日まで待機、選んだ札 ${q.pausedCount} 枚は休み中です。`)}</p><div class="pc-actions">${button(tx("Read a paragraph"),'data-screen="read"','pc-primary')}${button(tx("Refresh due cards"),'data-action="refresh"')}${button(tx("Undo last grade"),'data-action="undo"')}</div></section>`;
     }
     const l = current.lesson, kind = current.kind;
