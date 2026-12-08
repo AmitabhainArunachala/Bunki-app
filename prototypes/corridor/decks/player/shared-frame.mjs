@@ -96,6 +96,7 @@ try {
         dictOfflineState.missing=Array.isArray(msg.missing)?msg.missing:[];
         document.documentElement.dataset.dictionaryOfflineReady='false';
       }else if(msg.event==='OFFLINE_READY'&&msg.offlineReady===true){
+        activeStageController=swContainer.controller;
         dictOfflineState.offlineReady=true;
         dictOfflineState.status='ready';
         dictOfflineState.missing=[];
@@ -105,6 +106,8 @@ try {
     swContainer.addEventListener('message',onSwMessage);
     let swDisposed=false;
     let stageEpoch=0;
+    let activeStageController=null;
+    let stageInFlight=false;
     let activeController=swContainer.controller||null;
     const dictBasePath=new URL('../../data/shared-study/dictionary-v2/',import.meta.url).pathname;
     const resolveController=async()=>{
@@ -134,18 +137,32 @@ try {
     };
     startAutoStage=async({onlyIfIdle=false}={})=>{
       if(swDisposed)return;
-      if(onlyIfIdle&&stageEpoch>0)return;
+      const currentController=swContainer.controller||null;
+      if(
+        onlyIfIdle&&
+        currentController&&
+        activeStageController===currentController&&
+        (stageInFlight||dictOfflineState.offlineReady===true)
+      )return;
       const myEpoch=++stageEpoch;
       const pin=await pinTabToTargetBuild(()=>myEpoch!==stageEpoch);
       if(swDisposed||myEpoch!==stageEpoch||pin.stale)return;
       if(!pin.controller){
+        activeStageController=null;
+        stageInFlight=false;
         dictOfflineState.offlineReady=false;
         dictOfflineState.status='no-controller';
         dictOfflineState.missing=[];
         document.documentElement.dataset.dictionaryOfflineReady='false';
         return;
       }
-      if(!pin.pinned)return;
+      if(!pin.pinned){
+        if(myEpoch===stageEpoch){
+          activeStageController=null;
+          stageInFlight=false;
+        }
+        return;
+      }
       const controller=pin.controller;
       const boundToController=swContainer.controller===controller;
       if(swContainer.controller&&swContainer.controller!==controller)return;
@@ -155,36 +172,42 @@ try {
         (boundToController
           ?swContainer.controller!==controller
           :Boolean(swContainer.controller&&swContainer.controller!==controller));
+      activeStageController=controller;
+      stageInFlight=true;
       dictOfflineState.offlineReady=false;
       dictOfflineState.status='staging';
       dictOfflineState.missing=[];
       document.documentElement.dataset.dictionaryOfflineReady='staging';
-      const result=await swRpc(controller,{
-        type:'nsrs-offline-dict/v2',
-        action:'STAGE',
-        buildId:dictBuildId,
-        base:dictBasePath,
-        manifestPath:'manifest.json',
-        manifestSha256:binding.dictionary.manifestSha256,
-        manifestBytes:binding.dictionary.manifestBytes,
-        tabId:tabNonce,
-      },STAGE_RPC_TIMEOUT_MS);
-      if(isStale())return;
-      if(result===null){
-        const statusRes=await swRpc(controller,{type:'nsrs-offline-dict/v2',action:'STATUS',buildId:dictBuildId},PIN_RPC_TIMEOUT_MS);
+      try{
+        const result=await swRpc(controller,{
+          type:'nsrs-offline-dict/v2',
+          action:'STAGE',
+          buildId:dictBuildId,
+          base:dictBasePath,
+          manifestPath:'manifest.json',
+          manifestSha256:binding.dictionary.manifestSha256,
+          manifestBytes:binding.dictionary.manifestBytes,
+          tabId:tabNonce,
+        },STAGE_RPC_TIMEOUT_MS);
         if(isStale())return;
-        const ready=statusRes?.ok===true&&statusRes?.offlineReady===true;
+        if(result===null){
+          const statusRes=await swRpc(controller,{type:'nsrs-offline-dict/v2',action:'STATUS',buildId:dictBuildId},PIN_RPC_TIMEOUT_MS);
+          if(isStale())return;
+          const ready=statusRes?.ok===true&&statusRes?.offlineReady===true;
+          dictOfflineState.offlineReady=ready;
+          dictOfflineState.status=ready?'ready':(statusRes?'failed':'timeout');
+          dictOfflineState.missing=ready?[]:(Array.isArray(statusRes?.missing)?statusRes.missing:[]);
+          document.documentElement.dataset.dictionaryOfflineReady=ready?'true':'false';
+          return;
+        }
+        const ready=result?.ok!==false&&result?.offlineReady===true;
         dictOfflineState.offlineReady=ready;
-        dictOfflineState.status=ready?'ready':(statusRes?'failed':'timeout');
-        dictOfflineState.missing=ready?[]:(Array.isArray(statusRes?.missing)?statusRes.missing:[]);
+        dictOfflineState.status=ready?'ready':'failed';
+        dictOfflineState.missing=Array.isArray(result?.missing)?result.missing:[];
         document.documentElement.dataset.dictionaryOfflineReady=ready?'true':'false';
-        return;
+      }finally{
+        if(myEpoch===stageEpoch)stageInFlight=false;
       }
-      const ready=result?.ok!==false&&result?.offlineReady===true;
-      dictOfflineState.offlineReady=ready;
-      dictOfflineState.status=ready?'ready':'failed';
-      dictOfflineState.missing=Array.isArray(result?.missing)?result.missing:[];
-      document.documentElement.dataset.dictionaryOfflineReady=ready?'true':'false';
     };
     const onControllerChange=()=>{if(!swDisposed&&startAutoStage)void startAutoStage();};
     swContainer.addEventListener('controllerchange',onControllerChange);
@@ -196,13 +219,14 @@ try {
       if(ctrl){try{ctrl.postMessage({type:'nsrs-offline-dict/v2',action:'UNPIN_TAB',tabId:tabNonce});}catch{}}
     };
     // MUST await PIN_TAB BEFORE loading manifest.json so SW scopes fetches to this buildId.
-    // Fail closed if the CURRENT active SW controller refuses or times out PIN_TAB, while never
-    // allowing a delayed failure from a replaced controller to unpin the replacement or abort boot.
+    // Fail closed if the CURRENT active SW controller refuses/times out PIN_TAB OR if controller
+    // churn exhausts retries without a confirmed pin on the current controller.
     let initialPinAttempts=0;
+    let initialPin=null;
     while(!swDisposed){
       const initialEpoch=stageEpoch;
       const initialController=swContainer.controller||null;
-      const initialPin=await pinTabToTargetBuild(()=>{
+      initialPin=await pinTabToTargetBuild(()=>{
         if(stageEpoch!==initialEpoch)return true;
         if(initialController&&swContainer.controller!==initialController)return true;
         if(!initialController&&swContainer.controller)return true;
@@ -220,6 +244,17 @@ try {
         throw Error(`shared-dictionary-pin-failed:${initialPin.error}`);
       }
       break;
+    }
+    if(!swDisposed&&swContainer.controller&&!(initialPin?.pinned===true&&initialPin?.controller===swContainer.controller)){
+      dictOfflineState.offlineReady=false;
+      dictOfflineState.status='pin-failed';
+      dictOfflineState.missing=[];
+      document.documentElement.dataset.dictionaryOfflineReady='false';
+      disposeSwDict();
+      throw Error('shared-dictionary-pin-failed:controller-churn');
+    }
+    if(initialPin?.pinned===true&&dictOfflineState.status==='pin-failed'){
+      dictOfflineState.status='idle';
     }
   }
   const dictionaryInput=await loadOfflineDictionary({

@@ -1779,6 +1779,225 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
           replacementUnpins: 0,
           hasApp: true,
         });
+
+        // Case E (Round 8 Item 1): 4 rapid controller swaps exhaust initial PIN_TAB retry loop with stale=true
+        // and final controller rejecting pin -> MUST fail closed with 0 manifest.json fetches & [role="alert"]!
+        const ctxChurn = await browser.newContext();
+        const manifestRequestsChurn = [];
+        await ctxChurn.route('**/dictionary-v2/manifest.json*', (route) => {
+          manifestRequestsChurn.push(route.request().url());
+          return route.continue();
+        });
+        await ctxChurn.addInitScript(() => {
+          if (window === window.top) return;
+          const listeners = new Map();
+          let swapIndex = 0;
+          const makeChurnController = (idx) => ({
+            name: `churn-${idx}`,
+            postMessage: (payload, ports) => {
+              const port = ports?.[0];
+              if (!port || payload?.action !== 'PIN_TAB') return;
+              if (idx < 4) {
+                // Swap to next controller BEFORE replying so initial PIN_TAB sees stale=true on all 4 attempts!
+                setTimeout(() => {
+                  if (swapIndex === idx) {
+                    swapIndex = idx + 1;
+                    fakeSw.controller = controllers[swapIndex];
+                  }
+                  port.postMessage({
+                    ok: false,
+                    pinned: false,
+                    buildId: payload.buildId,
+                    error: `churn-replaced-${idx}`,
+                  });
+                }, 10);
+              } else {
+                // Final controller rejects pin too
+                setTimeout(
+                  () =>
+                    port.postMessage({
+                      ok: false,
+                      pinned: false,
+                      buildId: payload.buildId,
+                      error: 'final-controller-rejected',
+                    }),
+                  10,
+                );
+              }
+            },
+          });
+          const controllers = [0, 1, 2, 3, 4].map(makeChurnController);
+          const fakeSw = {
+            controller: controllers[0],
+            addEventListener: (name, fn) => {
+              if (!listeners.has(name)) listeners.set(name, new Set());
+              listeners.get(name).add(fn);
+            },
+            removeEventListener: (name, fn) => listeners.get(name)?.delete(fn),
+            getRegistration: async () => null,
+          };
+          Object.defineProperty(window.Navigator.prototype, 'serviceWorker', { get: () => fakeSw, configurable: true });
+        });
+        const pageChurn = await ctxChurn.newPage();
+        await pageChurn.goto(`${server.origin}/__sw_blank.html?sharedStudy=preview`, {
+          waitUntil: 'domcontentloaded',
+        });
+        const churnProof = await pageChurn.evaluate(async (origin) => {
+          const nativeImport = new Function('u', 'return import(u)');
+          const { sharedStudyRuntime, sharedPresentationBinding } = await nativeImport(
+            `${origin}/shared-study-runtime.mjs`,
+          );
+          const adapter = await sharedStudyRuntime();
+          const iframe = document.createElement('iframe');
+          iframe.bunkiStudyPort = Object.freeze({
+            adapter,
+            binding: sharedPresentationBinding(adapter),
+            onCardStart: () => {},
+          });
+          iframe.src = `${origin}/decks/player/shared-frame.html?deck=n2&ui=en`;
+          document.body.appendChild(iframe);
+          const deadline = Date.now() + 15_000;
+          while (Date.now() < deadline) {
+            const alertEl = iframe.contentDocument?.querySelector('[role="alert"]');
+            if (alertEl) {
+              return {
+                detailsText: iframe.contentDocument?.querySelector('details p')?.textContent || '',
+                offlineReadyAttr: iframe.contentDocument?.documentElement?.dataset?.dictionaryOfflineReady,
+                hasSharedStudy: Boolean(iframe.contentWindow?.bunkiSharedStudy),
+              };
+            }
+            await new Promise((r) => setTimeout(r, 40));
+          }
+          throw new Error('expected-churn-fail-closed-alert-timeout');
+        }, server.origin);
+        await ctxChurn.close();
+        expect(manifestRequestsChurn).toEqual([]);
+        expect(churnProof.hasSharedStudy).toBe(false);
+        expect(churnProof.offlineReadyAttr).toBe('false');
+        expect(churnProof.detailsText).toContain('shared-dictionary-pin-failed');
+
+        // Case F (Round 8 Item 2): controllerchange triggers startAutoStage() whose PIN_TAB transiently fails
+        // (leaving stageEpoch > 0 and pin-failed), while startup initial-pin retry succeeds on the replacement
+        // controller -> post-mount startAutoStage({ onlyIfIdle: true }) MUST still run STAGE and reach offlineReady: true!
+        const ctxPostMountRecover = await browser.newContext();
+        await ctxPostMountRecover.addInitScript(() => {
+          if (window === window.top) return;
+          const listeners = new Map();
+          let replacementPinCalls = 0;
+          window.__STAGE_CALLS_ON_REPLACEMENT__ = 0;
+          const replacementController = {
+            name: 'replacement-recover',
+            postMessage: (payload, ports) => {
+              const port = ports?.[0];
+              if (!port) return;
+              if (payload?.action === 'PIN_TAB') {
+                replacementPinCalls += 1;
+                // 1st PIN_TAB (from controllerchange's startAutoStage) fails transiently -> sets stageEpoch=1 & pin-failed!
+                // 2nd+ PIN_TAB (from startup retry loop + post-mount startAutoStage) succeeds!
+                if (replacementPinCalls === 1) {
+                  setTimeout(
+                    () =>
+                      port.postMessage({
+                        ok: false,
+                        pinned: false,
+                        buildId: payload.buildId,
+                        error: 'transient-controllerchange-pin-fail',
+                      }),
+                    5,
+                  );
+                } else {
+                  setTimeout(
+                    () => port.postMessage({ ok: true, pinned: true, buildId: payload.buildId, tabId: payload.tabId }),
+                    5,
+                  );
+                }
+              } else if (payload?.action === 'STAGE') {
+                window.__STAGE_CALLS_ON_REPLACEMENT__ += 1;
+                setTimeout(
+                  () =>
+                    port.postMessage({
+                      ok: true,
+                      buildId: payload.buildId,
+                      offlineReady: true,
+                      verifiedCount: 167,
+                      expectedCount: 167,
+                      missing: [],
+                    }),
+                  10,
+                );
+              }
+            },
+          };
+          const oldController = {
+            name: 'old-recover',
+            postMessage: (payload, ports) => {
+              const port = ports?.[0];
+              if (!port || payload?.action !== 'PIN_TAB') return;
+              // Swap to replacementController + fire controllerchange BEFORE replying to oldController's initial PIN_TAB!
+              setTimeout(() => {
+                fakeSw.controller = replacementController;
+                for (const fn of listeners.get('controllerchange') || []) fn();
+              }, 10);
+              setTimeout(() => {
+                port.postMessage({ ok: false, pinned: false, buildId: payload.buildId, error: 'old-replaced' });
+              }, 50);
+            },
+          };
+          const fakeSw = {
+            controller: oldController,
+            addEventListener: (name, fn) => {
+              if (!listeners.has(name)) listeners.set(name, new Set());
+              listeners.get(name).add(fn);
+            },
+            removeEventListener: (name, fn) => listeners.get(name)?.delete(fn),
+            getRegistration: async () => null,
+          };
+          Object.defineProperty(window.Navigator.prototype, 'serviceWorker', { get: () => fakeSw, configurable: true });
+        });
+        const pageRecover = await ctxPostMountRecover.newPage();
+        await pageRecover.goto(`${server.origin}/__sw_blank.html?sharedStudy=preview`, {
+          waitUntil: 'domcontentloaded',
+        });
+        const recoverProof = await pageRecover.evaluate(async (origin) => {
+          const nativeImport = new Function('u', 'return import(u)');
+          const { sharedStudyRuntime, sharedPresentationBinding } = await nativeImport(
+            `${origin}/shared-study-runtime.mjs`,
+          );
+          const adapter = await sharedStudyRuntime();
+          const iframe = document.createElement('iframe');
+          iframe.bunkiStudyPort = Object.freeze({
+            adapter,
+            binding: sharedPresentationBinding(adapter),
+            onCardStart: () => {},
+          });
+          iframe.src = `${origin}/decks/player/shared-frame.html?deck=n2&ui=en`;
+          document.body.appendChild(iframe);
+          const deadline = Date.now() + 20_000;
+          while (Date.now() < deadline) {
+            const alertEl = iframe.contentDocument?.querySelector('[role="alert"]');
+            if (alertEl) throw new Error(`unexpected-abort-recover:${alertEl.textContent}`);
+            const state = iframe.contentWindow?.bunkiSharedStudy?.dictionaryOfflineState;
+            const attr = iframe.contentDocument?.documentElement?.dataset?.dictionaryOfflineReady;
+            if (state?.offlineReady === true && attr === 'true') {
+              return {
+                status: state.status,
+                offlineReady: state.offlineReady,
+                attr,
+                stageCalls: iframe.contentWindow.__STAGE_CALLS_ON_REPLACEMENT__,
+              };
+            }
+            await new Promise((r) => setTimeout(r, 50));
+          }
+          const state = iframe.contentWindow?.bunkiSharedStudy?.dictionaryOfflineState;
+          throw new Error(`post-mount-stage-skipped:${JSON.stringify(state)}`);
+        }, server.origin);
+        await ctxPostMountRecover.close();
+        expect(recoverProof).toEqual({
+          status: 'ready',
+          offlineReady: true,
+          attr: 'true',
+          stageCalls: 1,
+        });
       } finally {
         await browser?.close();
         await server.close();
