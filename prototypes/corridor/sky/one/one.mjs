@@ -502,7 +502,12 @@ const frames = []; let lastT = 0;
 let rafId = 0, ready = false, resting = false, inDraw = false;
 const shouldPause = () => !!(ctrl.externalPaused || asleep || (opt.paused && opt.paused()));
 const stopLoop = () => { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } lastT = 0; };
-const startLoop = () => { if (api.destroyed || !ready || inDraw || rafId || shouldPause()) return; rafId = requestAnimationFrame(draw); };
+const startLoop = () => {
+  if (api.destroyed || !ready || inDraw || rafId) return;
+  const pausedNow = shouldPause();
+  if (pausedNow || api.destroyed || !ready || inDraw || rafId) return;
+  rafId = requestAnimationFrame(draw);
+};
 const syncPause = () => { resting = shouldPause(); api.S.paused = resting; if (api.destroyed || resting) stopLoop(); else startLoop(); };
 ctrl.sync = syncPause; ctrl.rafActive = () => rafId !== 0; ctrl.isPaused = shouldPause;
 api.cleanup.push(stopLoop);
