@@ -19,7 +19,8 @@
  *   prototypes/corridor/depth.css       the five sheets in one, in the order the design layer attaches them (depth,
  *                                       kanji, lead, print, integrity), so the cascade is the preview's; blocks between
  *                                       "@no-fold-start" and "@no-fold-end" are left out (live trials only)
- *   prototypes/corridor/print/<plate>   each named plate, byte for byte; any other file in that folder is removed
+ *   prototypes/corridor/print/<plate>   each named plate, byte for byte; any other file in that folder (other than
+ *                                       ink-hoku-nami.png) is removed
  * Every plate address of the design layer (/design/depth/art/<plate>, served only by the preview) becomes print/<plate>,
  * relative to depth.css, so the app keeps its plates under any path it is served from.
  *
@@ -168,10 +169,10 @@ for (const m of bare.matchAll(/(^|[{};])\s*([^{};@\s][^{};]*)\{/g)) {
 // all checked: write
 writeFileSync(OUT_SHEET, sheet);
 mkdirSync(OUT_PLATES, { recursive: true });
-const keep = new Set(plates.map(({ file }) => file));
+const keep = new Set([...plates.map(({ file }) => file), 'ink-hoku-nami.png']);
 const removed = [];
 for (const file of readdirSync(OUT_PLATES)) {
-  if (keep.has(file) || !file.endsWith('.webp')) continue;
+  if (keep.has(file)) continue;
   rmSync(join(OUT_PLATES, file), { recursive: true, force: true });
   removed.push(file);
 }

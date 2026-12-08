@@ -174,7 +174,7 @@ for (const device of ['phone', 'desktop']) {
     const seen = [];
     await open('');
     if (touch) await openSheet(); else { await page.locator('#prototype-open').focus(); await page.keyboard.press('Enter'); await page.locator('#prototype-sheet[open]').waitFor(); }
-    must(await page.locator('.pl-item').count() === 10, `the first tab lists ${await page.locator('.pl-item').count()} new things`);
+    must(await page.locator('.pl-item').count() === 17, `the first tab lists ${await page.locator('.pl-item').count()} new things`);
     must(await page.locator('.pl-rest li').count() >= 5, 'the "not connected yet" list is missing');
     await shot('layer-sheet-new');
     await page.keyboard.press('Escape');
@@ -221,7 +221,7 @@ await check('go', 'desktop', 'every Go lands on its new thing, which wears the m
       const top = await page.evaluate((selector) => document.querySelector(selector).getBoundingClientRect().top, want.there);
       must(top > 0 && top < 800, `the first candidate is at ${Math.round(top)}px, not in view`);
     }
-    // the button is still on the glass there, and clear of the report entry (the orbit bar keeps that entry at its top)
+    // the button is still on the glass there, and clear of the report entry
     const button = await box(page, '#prototype-open'), bug = await box(page, '#bunki-reports-root .br-rail');
     must(button && button.y >= 0 && button.y + button.h <= 800 && button.x >= 0 && button.x + button.w <= 1280, `at "${id}" the button is off the screen: ${JSON.stringify(button)}`);
     must(!overlap(button, bug), `at "${id}" the button covers the report entry`);
@@ -239,7 +239,7 @@ await check('go', 'desktop', 'every Go lands on its new thing, which wears the m
 await check('go', 'phone', 'on a phone Go lands on the quest word and on the candidates', { dismissed: true }, async (session) => {
   const { page, press, open, openSheet } = session;
   const reached = [];
-  for (const id of ['quests', 'library', 'orbit']) {
+  for (const id of ['quests', 'library']) {
     await open('');
     await openSheet();
     await press(`[data-pl-go="${id}"]`);
