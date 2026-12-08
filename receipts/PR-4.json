@@ -1,0 +1,215 @@
+{
+  "schemaVersion": 1,
+  "pr": "PR-4",
+  "wave": 2,
+  "lane": "builder-data-licence",
+  "branch": "pr/4-licence-firewall",
+  "base_sha": "76ec9cee1c0efd86caff752de11d9004a4788f69",
+  "head_sha": "9e14a1859b07e7352b43fa9733fa059ef2986ba4",
+  "merge_sha": "e727e6ae03b5a7a82384861f9cb8abc8b238fe92",
+  "derived_by": "coordinator",
+  "derived_at": "2026-12-08T13:43:17+00:00",
+  "files_touched": [
+    "docs/worlds/WORLD-MODEL.md",
+    "prototypes/bunki-desktop/tools/build.cjs",
+    "prototypes/bunki-desktop/tools/site-stage.cjs",
+    "prototypes/corridor/contracts/parts/build-parts-graph.mjs",
+    "prototypes/corridor/contracts/parts/parts.contract.test.mjs",
+    "prototypes/corridor/contracts/world/world.contract.test.mjs",
+    "prototypes/corridor/corridor.js",
+    "prototypes/corridor/data/arphic_copyleft/animcjk/00.json",
+    "prototypes/corridor/data/arphic_copyleft/animcjk/01.json",
+    "prototypes/corridor/data/arphic_copyleft/animcjk/02.json",
+    "prototypes/corridor/data/arphic_copyleft/animcjk/03.json",
+    "prototypes/corridor/data/arphic_copyleft/animcjk/04.json",
+    "prototypes/corridor/data/arphic_copyleft/animcjk/05.json",
+    "prototypes/corridor/data/arphic_copyleft/animcjk/06.json",
+    "prototypes/corridor/data/arphic_copyleft/animcjk/07.json",
+    "prototypes/corridor/data/arphic_copyleft/animcjk/08.json",
+    "prototypes/corridor/data/arphic_copyleft/animcjk/09.json",
+    "prototypes/corridor/data/arphic_copyleft/animcjk/0a.json",
+    "prototypes/corridor/data/arphic_copyleft/animcjk/0b.json",
+    "prototypes/corridor/data/arphic_copyleft/animcjk/0c.json",
+    "prototypes/corridor/data/arphic_copyleft/animcjk/0d.json",
+    "prototypes/corridor/data/arphic_copyleft/animcjk/0e.json",
+    "prototypes/corridor/data/arphic_copyleft/animcjk/0f.json",
+    "prototypes/corridor/data/arphic_copyleft/animcjk/ARPHIC-PUBLIC-LICENSE.txt",
+    "prototypes/corridor/data/arphic_copyleft/animcjk/index.json",
+    "prototypes/corridor/data/gov_cc_by/iji-dokun/NOTICE.txt",
+    "prototypes/corridor/data/gov_cc_by/iji-dokun/PROVENANCE.json",
+    "prototypes/corridor/data/gov_cc_by/iji-dokun/entries.json",
+    "prototypes/corridor/data/gov_cc_by/iji-dokun/in-the-sky.json",
+    "prototypes/corridor/data/jmdict-pin.json",
+    "prototypes/corridor/data/manifest.json",
+    "prototypes/corridor/data/original/animcjk-equivalence.json",
+    "prototypes/corridor/data/share_alike/animcjk/00.json",
+    "prototypes/corridor/data/share_alike/animcjk/01.json",
+    "prototypes/corridor/data/share_alike/animcjk/02.json",
+    "prototypes/corridor/data/share_alike/animcjk/03.json",
+    "prototypes/corridor/data/share_alike/animcjk/04.json",
+    "prototypes/corridor/data/share_alike/animcjk/05.json",
+    "prototypes/corridor/data/share_alike/animcjk/06.json",
+    "prototypes/corridor/data/share_alike/animcjk/07.json",
+    "prototypes/corridor/data/share_alike/animcjk/08.json",
+    "prototypes/corridor/data/share_alike/animcjk/09.json",
+    "prototypes/corridor/data/share_alike/animcjk/0a.json",
+    "prototypes/corridor/data/share_alike/animcjk/0b.json",
+    "prototypes/corridor/data/share_alike/animcjk/0c.json",
+    "prototypes/corridor/data/share_alike/animcjk/0d.json",
+    "prototypes/corridor/data/share_alike/animcjk/0e.json",
+    "prototypes/corridor/data/share_alike/animcjk/0f.json",
+    "prototypes/corridor/data/share_alike/animcjk/equivalence.json",
+    "prototypes/corridor/data/share_alike/animcjk/index.json",
+    "prototypes/corridor/data/share_alike/kanji-indexes.json",
+    "prototypes/corridor/data/share_alike/near.json",
+    "prototypes/corridor/data/share_alike/parts-graph/README-G5-INPUTS.md",
+    "prototypes/corridor/data/share_alike/parts-graph/SHA256SUMS",
+    "prototypes/corridor/data/share_alike/parts-graph/bricks.json",
+    "prototypes/corridor/data/share_alike/parts-graph/component-selection.json",
+    "prototypes/corridor/data/share_alike/parts-graph/g5-coverage.json",
+    "prototypes/corridor/data/share_alike/parts-graph/g5-inputs.json",
+    "prototypes/corridor/data/share_alike/parts-graph/graph.json",
+    "prototypes/corridor/data/share_alike/parts-graph/unmapped.json",
+    "prototypes/corridor/data/share_alike/parts-graph/worlds-300.json",
+    "prototypes/corridor/guided/SAMURAI-PROVENANCE.md",
+    "prototypes/corridor/modules/worlds.mjs",
+    "prototypes/corridor/tools/build-animcjk-equivalence.mjs",
+    "prototypes/corridor/tools/build-iji-dokun.py",
+    "prototypes/corridor/tools/build-kanji-indexes.py",
+    "prototypes/corridor/tools/build-near.py",
+    "prototypes/corridor/tools/build_corridor.py",
+    "prototypes/corridor/tools/build_sky_radical_masks.py",
+    "prototypes/corridor/tools/verify-writing-room.mjs",
+    "scripts/build-data-manifest.mjs",
+    "scripts/ci/framework-rosters.json",
+    "scripts/ci/smoke.sh",
+    "scripts/corridor-assets.mjs",
+    "tools/verify-licence-pools.test.mjs"
+  ],
+  "files_touched_count": 75,
+  "hot_files_touched": [
+    "prototypes/corridor/corridor.js",
+    "prototypes/corridor/data/manifest.json",
+    "scripts/ci/framework-rosters.json",
+    "scripts/corridor-assets.mjs"
+  ],
+  "lockfile_touched": false,
+  "conflicts_resolved": [],
+  "gates": {
+    "quarantine_hash": "896681cdbbc1d298b0a0e852d5ab0f18e72cdf149eee39d375b33876e85f4ded",
+    "commandsRun": [
+      {
+        "cmd": "node scripts/build-data-manifest.mjs --check",
+        "exitCode": 0,
+        "summary": "manifest sha256=261cdaea..., 5 pools (44/41/18/4/3 files), counts passages=156/articleFiles=156/words=8407/kanji=2582/radicals=926/idioms=900/semHeads=82, non-circular rebuild verified"
+      },
+      {
+        "cmd": "python3 -I prototypes/corridor/tools/build-near.py --check",
+        "exitCode": 0,
+        "summary": "650,969 bytes, sha256=f3233b27..., 0 meaningLinks, 2,953 words / 797 kanji with neighbours, isolated sky.json-only run verified"
+      },
+      {
+        "cmd": "python3 -I prototypes/corridor/tools/build-iji-dokun.py --check",
+        "exitCode": 0,
+        "summary": "133 entries, 309 forms, 0 unverified (005/023/043 PDF-verified verbatim), 290 skyWords, 294 byWordReading entries (100% pure gov_cc_by, zero share_alike readings)"
+      },
+      {
+        "cmd": "node prototypes/corridor/tools/build-animcjk-equivalence.mjs --check",
+        "exitCode": 0,
+        "summary": "1,947 approved, 187 rejected of 2,134 checked; all 17 Arphic files carry §2(a) + fixed modifiedDate 2026-12-08; ARPHIC-PUBLIC-LICENSE.txt unaltered"
+      },
+      {
+        "cmd": "python3 -I prototypes/corridor/tools/build-kanji-indexes.py --archive .../kanjidic2-en-3.6.2+20260803141815.json.zip --check",
+        "exitCode": 0,
+        "summary": "10,384 entries, 36 CJK compat forms preserved, 2,904/2,904 kkld & 10,384/10,384 skip reconciled, strict per-field DR_PATTERNS/QC_PATTERNS + closed schema + 9 negative rejection tests"
+      },
+      {
+        "cmd": "npx vitest run tools/verify-licence-pools.test.mjs",
+        "exitCode": 0,
+        "summary": "18/18 PASS (110 distributed pool/manifest files path+SHA-256 verified across PWA + iOS --embed + Desktop site-stage.cjs + negative drop-shard/tamper/extras.txt controls + 100% full-site non-binary leak scan + pinned V14 ordered 8,273-edge SHA-256 1ac3716a...)"
+      },
+      {
+        "cmd": "BUNKI_G5_UPSTREAM_ZIP=... node --test prototypes/corridor/contracts/{parts/parts,world/world}.contract.test.mjs",
+        "exitCode": 0,
+        "summary": "15/15 PASS"
+      },
+      {
+        "cmd": "npm --prefix prototypes/bunki-desktop test",
+        "exitCode": 0,
+        "summary": "213/213 PASS"
+      },
+      {
+        "cmd": "node prototypes/corridor/tools/verify-library-prototype-shelf.mjs",
+        "exitCode": 0,
+        "summary": "14/14 PASS"
+      },
+      {
+        "cmd": "npm run verify:corridor-build && npm run bunki:web:test && node scripts/ci/verify-quarantine.mjs",
+        "exitCode": 0,
+        "summary": "9/9 build + 37/37 storage + exact-set quarantine PASS"
+      },
+      {
+        "cmd": "node --test scripts/ci/{gate-roster-coverage,vh-misc-report-contracts,vh-deck-report-contracts,vh-hfix2c-report-contracts,vh-batch3-report-contracts}.test.mjs",
+        "exitCode": 0,
+        "summary": "179/179 PASS"
+      },
+      {
+        "cmd": "KAIRO_SITE_DIR=<ephemeral> verify-offline.mjs + verify-guided-offline.mjs + verify-standalone-webkit-boot.mjs",
+        "exitCode": 0,
+        "summary": "all PASS (14/14 guided-offline, 2/2 WebKit standalone)"
+      },
+      {
+        "cmd": "npm run lint && npm run typecheck",
+        "exitCode": 0,
+        "summary": "0 errors across root + all 11 workspaces"
+      }
+    ],
+    "metrics": {
+      "manifestSha256": "261cdaead19f9ec1550f53e734a6128e5f240aae9909010b7d80b049809c52ae",
+      "nearSha256": "f3233b2767a17e088b9d4bc18e36d582e44c76f614b84bcd8640cb7ecda1b68f",
+      "kanjiIndexesSha256": "ccb9e322a7a3fd09bd5356ab045c24bb45bcf9eb620a5824af36d6002b46df7c",
+      "v14OrderedJoinedWordEdgesSha256": "1ac3716a0b2262c5113168c419387ef9bfe8b74b47e46eac6b54dfc83750f7d1",
+      "v14OrderedJoinedWordEdgesCount": 8273,
+      "ijiDokunEntries": 133,
+      "ijiDokunForms": 309,
+      "ijiDokunUnverified": 0,
+      "ijiDokunSkyWords": 290,
+      "ijiDokunByWordReading": 294,
+      "kanjiIndexEntries": 10384,
+      "compatFormsPreserved": 36,
+      "distributedPoolAndManifestFilesVerified": 110,
+      "skyLabSymlinkDisposition": "10/12 point into v2-consolidation-next (0/12 universe-trunk_20261127); 2 near-it/ symlinks intentionally kept on frozen sky-lab-vnext v14.1 until PR-8a switches Kyoto onto PR-6.5 in-memory joined + reading-aware modules/lexical-relations.mjs (preserving 8,273/8,273 on frozen lab)"
+    }
+  },
+  "disposal": {
+    "items": [],
+    "notes": "Relocated animcjk/ -> arphic_copyleft/animcjk/, equivalence.json -> original/animcjk-equivalence.json, parts-graph/ -> share_alike/parts-graph/; excluded build-only G5 fixtures bricks.json & component-selection.json from packaged distribution while retaining immutable SHA-pinned copies in source."
+  },
+  "crossFamilyReviews": [
+    {
+      "family": "kimi-code-plan-global/k3.1-pro",
+      "role": "lead-verifier",
+      "round": 2,
+      "reviewed_sha": "9e14a1859b07e7352b43fa9733fa059ef2986ba4",
+      "verdict": "APPROVE",
+      "blocking": [],
+      "non_blocking": [
+        "Full electron-builder-emitted app verification remains opt-in via BUNKI_DESKTOP_APP; shared production staging path, digest checks, and fail-closed negative controls are covered."
+      ]
+    },
+    {
+      "family": "openai/gpt-6.2-astra",
+      "role": "independent-auditor",
+      "round": 4,
+      "reviewed_sha": "9e14a1859b07e7352b43fa9733fa059ef2986ba4",
+      "verdict": "AUDIT_COMPLETE_ENV_NOTE",
+      "blocking": [],
+      "notes": "Audited across 4 rounds; all code/legal/firewall/orthography findings resolved (NON_BLOCKING: none on final round); noted only that electron-builder is not installed in root workspace so BUNKI_DESKTOP_APP live app emission was not run on this checkout (enforced in build.cjs via verifyStagedDesktopSite + verifyPackagedLicencePools + fail-closed negative tests)."
+    }
+  ],
+  "designCriticScreenshots": "N/A (non-UI data/licence-pool firewall)",
+  "attempts": 4,
+  "flaky_hits": 0,
+  "rollbackPlan": "git revert -m 1 e727e6ae03b5a7a82384861f9cb8abc8b238fe92",
+  "worktree_removed": true
+}
