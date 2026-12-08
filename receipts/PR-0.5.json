@@ -1,0 +1,121 @@
+{
+  "pr": "PR-0.5",
+  "wave": 0,
+  "lane": "trunk-ops",
+  "specVersion": "v2.2",
+  "base_sha": "9e35ee3929dea86cb9ca907a178252062f4f074b",
+  "head_sha": "223cefff1e31ecb502599c95586cd391168d8098",
+  "merge_sha": "2dbfdcc5682fbfa193ff61820e00c82bc729e2a9",
+  "externalRepoTargets": [
+    {
+      "repo": "/Users/dhyana/.dharma/bunki/sky-lab-vnext",
+      "base_sha": "b1eaef03e2a8ca71285270ffea4c48dc844e4d80",
+      "head_sha": "fd6f82212cf74cc8b3f34a290c1dcda2409781aa",
+      "tag": "v14.1-hand-mends-verified",
+      "tag_sha": "282461742c6a4602aaa6d7c1f5be1d068e42cf4d",
+      "sha256": {
+        "src/camera.js": "5415b7aa30e3817dfc6a3e1472eda14e7da2f0b60df971a3804737e2888eed19",
+        "src/kyoto-engine.js": "6df3e7c71c9c0354fac9af811b7d9f0c5b69258e4edf7e8bd5c5236e84920e42"
+      },
+      "frozenUntil": "PR-8a"
+    }
+  ],
+  "files_touched": [
+    "prototypes/corridor/tools/kyoto-v14.1-opening-facts.json",
+    "prototypes/corridor/tools/verify-kyoto-opening-facts.mjs"
+  ],
+  "hot_files_touched": [],
+  "lockfile_touched": false,
+  "conflicts_resolved": [],
+  "gates": {
+    "commandsRun": [
+      {
+        "cmd": "APPLY-HAND-MENDS-v14.py --check && apply; APPLY-HAND-MENDS-2-v14.py --check && apply",
+        "exitCode": 0,
+        "note": "exact byte-match SHA-256 to HAND-MENDS-2-v14-README.md"
+      },
+      {
+        "cmd": "node neon-v14-round2-cases.mjs <url>",
+        "exitCode": 0,
+        "note": "33 of 33 pass (Coordinator verified)"
+      },
+      {
+        "cmd": "node neon-v14-port-cases.mjs <url>",
+        "exitCode": 0,
+        "note": "4 of 4 pass (Coordinator verified)"
+      },
+      {
+        "cmd": "node neon-review-cases{,-2,-3,-4}.mjs <url>",
+        "exitCode": 0,
+        "note": "31 of 31 pass (8+11+6+6)"
+      },
+      {
+        "cmd": "node neon-swipe-anatomy.mjs && node neon-his-2100.mjs C",
+        "exitCode": 0,
+        "note": "alley swipe-up lag 17 ms (<= 50 ms), 0 framesOver25ms across 13 gestures, spread 0.93"
+      },
+      {
+        "cmd": "node judge-lab-neighbours.mjs sky-lab-vnext",
+        "exitCode": 0,
+        "note": "8273/8273 words, 1880/1880 kanji, 290/290 official, 0 errors"
+      },
+      {
+        "cmd": "node prototypes/corridor/tools/verify-kyoto-opening-facts.mjs --against kyoto-v14.1-opening-facts.json",
+        "exitCode": 0,
+        "note": "16 of 16 pass (direct WebGL2 readPixels, per-context draw counts, loadedDuringBoot=true, 10-field camera pose)"
+      },
+      {
+        "cmd": "negative CLI & malformed schema tests",
+        "exitCode": 2,
+        "note": "missing --against and empty restAfterEscape.zone exit 2 before launching Playwright"
+      },
+      {
+        "cmd": "npm run lint",
+        "exitCode": 0,
+        "note": "0 errors"
+      }
+    ],
+    "quarantine_hash": null,
+    "ratchet_before": null,
+    "ratchet_after": null,
+    "smoke": "kyoto-v14.1-webgl2-readpixels-pass",
+    "metrics": {
+      "round2Cases": "33/33",
+      "portCases": "4/4",
+      "olderReviewCases": "31/31",
+      "swipeUpBehindFingersAt90Ms": 17,
+      "framesOver25Ms": 0,
+      "openingFactsChecks": "16/16",
+      "judgeWords": "8273/8273",
+      "judgeKanji": "1880/1880",
+      "judgeOfficial": "290/290"
+    }
+  },
+  "disposal": {
+    "items": [],
+    "approved_by": null
+  },
+  "crossFamilyReviews": [
+    {
+      "family": "xai/grok-4.7-build-fast",
+      "verdict": "APPROVE",
+      "blocking": [],
+      "reviewedSha": "92ef018f0afa1fa44df8ec423b67a3fe1b07039f"
+    },
+    {
+      "family": "openai/codex-gpt-6.2-astra",
+      "verdict": "APPROVE",
+      "blocking": [],
+      "reviewedSha": "223cefff1e31ecb502599c95586cd391168d8098",
+      "priorBlocksResolved": [
+        "dbd5ac448",
+        "223cefff1"
+      ]
+    }
+  ],
+  "designCriticScreenshots": null,
+  "attempts": 3,
+  "flaky_hits": 0,
+  "rollbackPlan": "git revert -m 1 2dbfdcc5682fbfa193ff61820e00c82bc729e2a9 && git -C ~/.dharma/bunki/sky-lab-vnext reset --hard b1eaef0",
+  "worktree_removed": true
+}
