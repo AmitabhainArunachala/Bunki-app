@@ -49,9 +49,9 @@ export function mountOne(host, opt = {}) {
   root.querySelector('[data-one="hint"]').textContent = opt.onOpen
     ? 'Spread two fingers on anything, or click it, to go into it  ·  again, and its page opens  ·  Esc goes back'
     : 'Spread two fingers on anything, or click it, to go into it  ·  Esc goes back';
-  const ctrl = { paused: !!(opt.paused && opt.paused()), pausedWithOpt: !!(opt.paused && opt.paused()), sync: null, rafActive: () => false, isPaused: () => !!(ctrl.paused || (opt.paused && opt.paused())) };
-  const api = { ok: true, destroyed: false, wrap: root, S: { foot: 0, paused: ctrl.paused, view: { over: null } }, cleanup: [], front: null, ownShown: 0, moon: 1, setLook() {}, setFront(list) { api.front = list; },
-    setPaused(on) { ctrl.paused = !!on; ctrl.pausedWithOpt = ctrl.paused && !!(opt.paused && opt.paused()); api.S.paused = ctrl.paused || !!(opt.paused && opt.paused()); if (ctrl.sync) ctrl.sync(); },
+  const ctrl = { externalPaused: false, sync: null, rafActive: () => false, isPaused: () => !!(ctrl.externalPaused || (opt.paused && opt.paused())) };
+  const api = { ok: true, destroyed: false, wrap: root, S: { foot: 0, paused: ctrl.isPaused(), view: { over: null } }, cleanup: [], front: null, ownShown: 0, moon: 1, setLook() {}, setFront(list) { api.front = list; },
+    setPaused(on) { ctrl.externalPaused = !!on; api.S.paused = ctrl.isPaused(); if (ctrl.sync) ctrl.sync(); },
     isPaused() { return ctrl.isPaused(); },
     rafActive() { return ctrl.rafActive(); },
     destroy() { if (api.destroyed) return; api.destroyed = true; api.ok = false; for (const fn of api.cleanup) { try { fn(); } catch (e) { /* going anyway */ } } root.remove(); } };
@@ -499,32 +499,33 @@ function heroes(t) { let any = false; heroCount = 0; const uH = Math.max(0.02, c
   if (!any && heroDrawn) { hx.setTransform(DPR, 0, 0, DPR, 0, 0); hx.clearRect(0, 0, W, H); } heroDrawn = any; }
 const MOON = [Number(Q.get('moonx') || 74.6), Number(Q.get('moony') || 35.9), Number(Q.get('moonr') || 8.5)], INK = (Q.get('ink') || '0.010,0.016,0.036,0.52').split(',').map(Number);   /* (trial numbers for looking; the defaults are the sky's) */
 const frames = []; let lastT = 0;
-let rafId = 0, ready = false, resting = false;
-const shouldPause = () => {
-  const optNow = !!(opt.paused && opt.paused());
-  if (ctrl.paused && ctrl.pausedWithOpt && !optNow) { ctrl.paused = false; ctrl.pausedWithOpt = false; }
-  return !!(ctrl.paused || asleep || optNow);
-};
+let rafId = 0, ready = false, resting = false, inDraw = false;
+const shouldPause = () => !!(ctrl.externalPaused || asleep || (opt.paused && opt.paused()));
 const stopLoop = () => { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } lastT = 0; };
-const startLoop = () => { if (api.destroyed || !ready || rafId || shouldPause()) return; rafId = requestAnimationFrame(draw); };
+const startLoop = () => { if (api.destroyed || !ready || inDraw || rafId || shouldPause()) return; rafId = requestAnimationFrame(draw); };
 const syncPause = () => { resting = shouldPause(); api.S.paused = resting; if (api.destroyed || resting) stopLoop(); else startLoop(); };
-ctrl.sync = syncPause; ctrl.rafActive = () => rafId !== 0; ctrl.isPaused = () => shouldPause();
+ctrl.sync = syncPause; ctrl.rafActive = () => rafId !== 0; ctrl.isPaused = shouldPause;
 api.cleanup.push(stopLoop);
-function draw(now) { rafId = 0; if (api.destroyed) return; resting = shouldPause(); api.S.paused = resting; if (resting) { lastT = 0; return; } const t = (now / 1000) % 3600; if (lastT) { frames.push(now - lastT); if (frames.length > 240) frames.shift(); } lastT = now;
-  flyStep(now);
-  { const dt = Math.min(0.05, frames.length ? frames[frames.length - 1] / 1000 : 0.016); holdZ += (stroke.A[2] - holdZ) * (1 - Math.exp(-dt * 11)); if (Math.abs(stroke.A[2] - holdZ) < 1e-3) holdZ = stroke.A[2];
-    seaX += (cam.x - seaCam[0]) * F / Math.max(3, cam.z - holdZ); seaCam[0] = cam.x; }
-  gl.viewport(0, 0, cv.width, cv.height); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  gl.useProgram(pBack); eyeTo(pBack, t); gl.uniform1f(U(pBack, 'uRD'), RD); gl.uniform1f(U(pBack, 'uFrame'), RK1); gl.uniform4f(U(pBack, 'uMoon'), MOON[0], MOON[1], MOON[2], api.moon); gl.uniform2f(U(pBack, 'uRiver'), NKA ? RK0 : 1, NKA ? RK1 : 0); gl.uniform1f(U(pBack, 'uPaper'), paperAt ? Math.min(1, (performance.now() - paperAt) / 600) : 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tPaper); gl.uniform1i(U(pBack, 'uP'), 1); gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(vBack); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  gl.useProgram(pMark); eyeTo(pMark, t); gl.uniform2f(U(pMark, 'uGrid'), BR.COLS, BR.ROWS); gl.uniform4f(U(pMark, 'uInk'), INK[0], INK[1], INK[2], INK[3]); gl.bindTexture(gl.TEXTURE_2D, tBr); gl.uniform1i(U(pMark, 'uT'), 0); gl.bindVertexArray(vMark); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, NMARK);
-  gl.useProgram(pLine); eyeTo(pLine, t); gl.bindVertexArray(vLine); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, NSEG);
-  gl.useProgram(pThread); eyeTo(pThread, t); gl.uniform1f(U(pThread, 'uCap'), CAP); gl.bindVertexArray(vThread); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, NTHREAD); if (NWT) { gl.bindVertexArray(vWThr); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, NWT); }
-  gl.useProgram(pDot); eyeTo(pDot, t); gl.uniform1f(U(pDot, 'uDpr'), DPR); gl.bindVertexArray(vDot); gl.drawArrays(gl.POINTS, 0, NDOT);
-  gl.useProgram(pGlyph); eyeTo(pGlyph, t); gl.uniform1f(U(pGlyph, 'uCap'), CAP); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(U(pGlyph, 'uT'), 0); glyphs(vRuns, LO, tLo, NRUN); glyphs(vKanji, HI, tHi, NK); if (NWR) glyphs(vWRuns, LO, tLo, NWR); if (NWK) glyphs(vWKan, HI, tHi, NWK);
-  gl.useProgram(pSea); gl.uniform4f(U(pSea, 'uV'), W, H, F, t); gl.uniform2f(U(pSea, 'uSea'), seaX, api.S.foot); gl.bindVertexArray(vSea); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  if (!pass && !flight && SENT.length && now - lastHand > (SAY ? 1000 : 5000) && now > nextPass) passStart(now);
-  gl.bindVertexArray(null); heroes(t); if (dirty) { dirty = false; where(); }
-  if (!api.destroyed && !shouldPause()) rafId = requestAnimationFrame(draw); }
+function draw(now) { rafId = 0; if (api.destroyed) return; resting = shouldPause(); api.S.paused = resting; if (resting) { lastT = 0; return; }
+  inDraw = true;
+  try {
+    const t = (now / 1000) % 3600; if (lastT) { frames.push(now - lastT); if (frames.length > 240) frames.shift(); } lastT = now;
+    flyStep(now);
+    { const dt = Math.min(0.05, frames.length ? frames[frames.length - 1] / 1000 : 0.016); holdZ += (stroke.A[2] - holdZ) * (1 - Math.exp(-dt * 11)); if (Math.abs(stroke.A[2] - holdZ) < 1e-3) holdZ = stroke.A[2];
+      seaX += (cam.x - seaCam[0]) * F / Math.max(3, cam.z - holdZ); seaCam[0] = cam.x; }
+    gl.viewport(0, 0, cv.width, cv.height); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(pBack); eyeTo(pBack, t); gl.uniform1f(U(pBack, 'uRD'), RD); gl.uniform1f(U(pBack, 'uFrame'), RK1); gl.uniform4f(U(pBack, 'uMoon'), MOON[0], MOON[1], MOON[2], api.moon); gl.uniform2f(U(pBack, 'uRiver'), NKA ? RK0 : 1, NKA ? RK1 : 0); gl.uniform1f(U(pBack, 'uPaper'), paperAt ? Math.min(1, (performance.now() - paperAt) / 600) : 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tPaper); gl.uniform1i(U(pBack, 'uP'), 1); gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(vBack); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.useProgram(pMark); eyeTo(pMark, t); gl.uniform2f(U(pMark, 'uGrid'), BR.COLS, BR.ROWS); gl.uniform4f(U(pMark, 'uInk'), INK[0], INK[1], INK[2], INK[3]); gl.bindTexture(gl.TEXTURE_2D, tBr); gl.uniform1i(U(pMark, 'uT'), 0); gl.bindVertexArray(vMark); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, NMARK);
+    gl.useProgram(pLine); eyeTo(pLine, t); gl.bindVertexArray(vLine); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, NSEG);
+    gl.useProgram(pThread); eyeTo(pThread, t); gl.uniform1f(U(pThread, 'uCap'), CAP); gl.bindVertexArray(vThread); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, NTHREAD); if (NWT) { gl.bindVertexArray(vWThr); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, NWT); }
+    gl.useProgram(pDot); eyeTo(pDot, t); gl.uniform1f(U(pDot, 'uDpr'), DPR); gl.bindVertexArray(vDot); gl.drawArrays(gl.POINTS, 0, NDOT);
+    gl.useProgram(pGlyph); eyeTo(pGlyph, t); gl.uniform1f(U(pGlyph, 'uCap'), CAP); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(U(pGlyph, 'uT'), 0); glyphs(vRuns, LO, tLo, NRUN); glyphs(vKanji, HI, tHi, NK); if (NWR) glyphs(vWRuns, LO, tLo, NWR); if (NWK) glyphs(vWKan, HI, tHi, NWK);
+    gl.useProgram(pSea); gl.uniform4f(U(pSea, 'uV'), W, H, F, t); gl.uniform2f(U(pSea, 'uSea'), seaX, api.S.foot); gl.bindVertexArray(vSea); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    if (!pass && !flight && SENT.length && now - lastHand > (SAY ? 1000 : 5000) && now > nextPass) passStart(now);
+    gl.bindVertexArray(null); heroes(t); if (dirty) { dirty = false; where(); }
+  } finally { inDraw = false; }
+  resting = shouldPause(); api.S.paused = resting;
+  if (!resting) startLoop(); }
 
 /* ------------------------------------------------------------------ where one is, in one line: the realm and the family under the middle of the window */
 const whereEl = $('where'); let whereKey = '';
@@ -567,7 +568,15 @@ cv.addEventListener('pointerup', (e) => lift(e, true)); cv.addEventListener('poi
 const onKey = (e) => { if (e.key !== 'Escape' || !trail.length || resting) return; used(); const b = trail.pop(); flyTo([b.x, b.y, b.hold], Math.max(0.05, b.z - b.hold), { back: true }); };
 window.addEventListener('keydown', onKey); api.cleanup.push(() => window.removeEventListener('keydown', onKey));
 const ro = new ResizeObserver(size); ro.observe(root); window.addEventListener('resize', size); api.cleanup.push(() => { ro.disconnect(); window.removeEventListener('resize', size); });
-if (opt.paused) { const pauseObs = new MutationObserver(syncPause); if (document.body) pauseObs.observe(document.body, { attributes: true, attributeFilter: ['data-view'] }); const sheetEl = document.getElementById('sheet'); if (sheetEl) pauseObs.observe(sheetEl, { attributes: true, attributeFilter: ['class', 'style', 'hidden', 'open'] }); api.cleanup.push(() => pauseObs.disconnect()); }
+if (opt.paused) {
+  const pauseObs = new MutationObserver(syncPause);
+  if (document.documentElement) pauseObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-poster-open', 'data-lens-open'] });
+  if (document.body) pauseObs.observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
+  const sheetEl = document.getElementById('sheet');
+  if (sheetEl) pauseObs.observe(sheetEl, { attributes: true, attributeFilter: ['class', 'style', 'hidden', 'open'] });
+  document.addEventListener('visibilitychange', syncPause);
+  api.cleanup.push(() => { pauseObs.disconnect(); document.removeEventListener('visibilitychange', syncPause); });
+}
 
 /* ------------------------------------------------------------------ begin */
 size(); { const at = Q.get('at'), first = at ? FAM.find((f) => f.c.key === at) : null;

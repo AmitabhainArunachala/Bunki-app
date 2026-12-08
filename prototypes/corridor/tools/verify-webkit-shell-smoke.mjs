@@ -149,6 +149,17 @@ async function verifyOnePauseLifecycle(page, engineLabel) {
 
   await delay(550);
 
+  // While explicit setPaused(true) is still active, toggling an overlay/option cover
+  // (data-poster-open="1" -> removed) must NOT prematurely resume sky/one.
+  await page.evaluate(() => {
+    document.documentElement.setAttribute('data-poster-open', '1');
+  });
+  await delay(50);
+  await page.evaluate(() => {
+    document.documentElement.removeAttribute('data-poster-open');
+  });
+  await delay(300);
+
   const afterPause = await page.evaluate(() => {
     const sky = window.__SKY__;
     const one = window.__ONE__;
@@ -160,7 +171,9 @@ async function verifyOnePauseLifecycle(page, engineLabel) {
       framesAtEndOfPause: one.frames.length,
       oneTotalAtEndOfPause: probe.oneTotalFired,
       pausedAtEnd: one.paused,
+      apiSPausedAtEnd: sky.S.paused,
       rafActiveAtEnd: one.rafActive,
+      pendingOneAtEnd: probe.pendingOneCount(),
     };
     sky.setPaused(false);
     return {
@@ -174,20 +187,22 @@ async function verifyOnePauseLifecycle(page, engineLabel) {
   assert.equal(
     afterPause.oneScheduledDuringPause,
     0,
-    `${engineLabel}: sky/one scheduled ${afterPause.oneScheduledDuringPause} rAF calls while paused`,
+    `${engineLabel}: sky/one scheduled ${afterPause.oneScheduledDuringPause} rAF calls while paused (including cover toggle)`,
   );
   assert.equal(
     afterPause.oneFiredDuringPause,
     0,
-    `${engineLabel}: sky/one fired ${afterPause.oneFiredDuringPause} rAF callbacks while paused`,
+    `${engineLabel}: sky/one fired ${afterPause.oneFiredDuringPause} rAF callbacks while paused (including cover toggle)`,
   );
   assert.equal(
     afterPause.framesAtEndOfPause,
     beforePause.framesBefore,
     `${engineLabel}: sky/one frames array grew while paused`,
   );
-  assert.equal(afterPause.pausedAtEnd, true, `${engineLabel}: expected still paused at end of window`);
-  assert.equal(afterPause.rafActiveAtEnd, false, `${engineLabel}: expected rafActive still false at end of window`);
+  assert.equal(afterPause.pausedAtEnd, true, `${engineLabel}: expected still paused after cover toggle while explicit setPaused(true)`);
+  assert.equal(afterPause.apiSPausedAtEnd, true, `${engineLabel}: expected api.S.paused true after cover toggle`);
+  assert.equal(afterPause.rafActiveAtEnd, false, `${engineLabel}: expected rafActive still false after cover toggle`);
+  assert.equal(afterPause.pendingOneAtEnd, 0, `${engineLabel}: expected 0 pending draw rAF after cover toggle`);
   assert.equal(afterPause.pausedAfterResume, false, `${engineLabel}: expected unpaused after setPaused(false)`);
   assert.equal(afterPause.apiSPausedAfterResume, false, `${engineLabel}: expected api.S.paused false after resume`);
   assert.equal(afterPause.rafActiveAfterResume, true, `${engineLabel}: expected rafActive true after resume`);
@@ -217,16 +232,99 @@ async function verifyOnePauseLifecycle(page, engineLabel) {
   assert.equal(afterResume.rafActiveAfterWait, true);
   assert.equal(afterResume.pausedAfterWait, false);
 
+  // Verify option-only pause (data-poster-open="1" without setPaused(true)) -> 0 rAF -> remove -> resumes.
+  await page.evaluate(() => {
+    document.documentElement.setAttribute('data-poster-open', '1');
+  });
+  await page.waitForFunction(
+    () =>
+      window.__ONE__.paused === true &&
+      window.__SKY__.S.paused === true &&
+      window.__ONE__.rafActive === false &&
+      window.__RAF_PROBE__.pendingOneCount() === 0,
+    null,
+    { timeout: 2_000 },
+  );
+  const beforeOptionPause = await page.evaluate(() => {
+    const probe = window.__RAF_PROBE__;
+    probe.resetPauseWindow();
+    probe.recording = true;
+    return {
+      framesBefore: window.__ONE__.frames.length,
+      oneTotalBefore: probe.oneTotalFired,
+    };
+  });
+
+  await delay(550);
+
+  const afterOptionPause = await page.evaluate(() => {
+    const probe = window.__RAF_PROBE__;
+    probe.recording = false;
+    const stats = {
+      oneScheduledDuringOptionPause: probe.oneScheduledDuringPause,
+      oneFiredDuringOptionPause: probe.oneFiredDuringPause,
+      framesAtEndOfOptionPause: window.__ONE__.frames.length,
+      oneTotalAtEndOfOptionPause: probe.oneTotalFired,
+      pausedAtEnd: window.__ONE__.paused,
+      rafActiveAtEnd: window.__ONE__.rafActive,
+    };
+    document.documentElement.removeAttribute('data-poster-open');
+    return stats;
+  });
+
+  assert.equal(
+    afterOptionPause.oneScheduledDuringOptionPause,
+    0,
+    `${engineLabel}: sky/one scheduled ${afterOptionPause.oneScheduledDuringOptionPause} rAF calls during option-only pause`,
+  );
+  assert.equal(
+    afterOptionPause.oneFiredDuringOptionPause,
+    0,
+    `${engineLabel}: sky/one fired ${afterOptionPause.oneFiredDuringOptionPause} rAF callbacks during option-only pause`,
+  );
+  assert.equal(afterOptionPause.framesAtEndOfOptionPause, beforeOptionPause.framesBefore);
+  assert.equal(afterOptionPause.pausedAtEnd, true);
+  assert.equal(afterOptionPause.rafActiveAtEnd, false);
+
+  const optionResumeTarget = afterOptionPause.oneTotalAtEndOfOptionPause + 4;
+  await page.waitForFunction(
+    (target) =>
+      window.__ONE__.paused === false &&
+      window.__SKY__.S.paused === false &&
+      window.__ONE__.rafActive === true &&
+      window.__RAF_PROBE__.oneTotalFired >= target,
+    optionResumeTarget,
+    { timeout: 10_000 },
+  );
+
+  const afterOptionResume = await page.evaluate(() => ({
+    oneTotalAfterOptionResume: window.__RAF_PROBE__.oneTotalFired,
+    framesAfterOptionResume: window.__ONE__.frames.length,
+    rafActiveAfterOptionResume: window.__ONE__.rafActive,
+    pausedAfterOptionResume: window.__ONE__.paused,
+  }));
+
+  assert(afterOptionResume.oneTotalAfterOptionResume >= optionResumeTarget);
+  assert(afterOptionResume.framesAfterOptionResume > afterOptionPause.framesAtEndOfOptionPause);
+  assert.equal(afterOptionResume.rafActiveAfterOptionResume, true);
+  assert.equal(afterOptionResume.pausedAfterOptionResume, false);
+
   return {
     engine: engineLabel,
     renderer: beforePause.renderer,
-    pauseWindowMs: 550,
+    pauseWindowMs: 900,
     oneScheduledDuringPause: afterPause.oneScheduledDuringPause,
     oneFiredDuringPause: afterPause.oneFiredDuringPause,
+    explicitPauseSurvivedCoverToggle: true,
     framesBefore: beforePause.framesBefore,
     framesAtEndOfPause: afterPause.framesAtEndOfPause,
     framesAfterResume: afterResume.framesAfterResume,
     oneTotalResumedDelta: afterResume.oneTotalAfterResume - afterPause.oneTotalAtEndOfPause,
+    optionPauseWindowMs: 550,
+    oneScheduledDuringOptionPause: afterOptionPause.oneScheduledDuringOptionPause,
+    oneFiredDuringOptionPause: afterOptionPause.oneFiredDuringOptionPause,
+    optionResumeDelta:
+      afterOptionResume.oneTotalAfterOptionResume - afterOptionPause.oneTotalAtEndOfOptionPause,
   };
 }
 
@@ -316,6 +414,7 @@ try {
     );
     assert.match(skyState.reason, /no webgl2|software drawing/u);
     assert.deepEqual(pageErrors, [], `WebKit fallback pageErrors: ${pageErrors.join('; ')}`);
+    assert.deepEqual(consoleErrors, [], `WebKit fallback consoleErrors: ${consoleErrors.join('; ')}`);
     await context.close();
 
     fallbackBrowser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
