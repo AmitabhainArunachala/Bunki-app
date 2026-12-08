@@ -1,5 +1,5 @@
 /** study-host seam: split out of corridor.js (G3); now edited here directly. */
-import { D, DOJO_DECKS, INK_DEPTH, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, bi, cardRecall, deckSummaries, el, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kataToHira, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit } from '../corridor.js';
+import { D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, bi, cardRecall, deckSummaries, el, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kataToHira, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit } from '../corridor.js';
 import { meGoal } from './learner.mjs';
 import { readerCaptureReasonText } from './capture.mjs';
 import { lookup } from './dictionary.mjs';
@@ -932,6 +932,21 @@ function cardDepth(node, now = Date.now()) {
   const card = plainRecord(S.srs) && owns(S.srs, key) && plainRecord(S.srs[key]) ? S.srs[key] : null;
   const kept = (Array.isArray(S.taken) ? S.taken : []).find((row) => row?.t === node.t && row.id === node.id) || null;
   if (!card) return kept ? 'met' : 'unmet';
+  if (typeof domainMasteryView === 'function') {
+    const unified = domainMasteryView({
+      t: node.t,
+      id: node.id,
+      seq: node.seq ?? null,
+      reading: node.reading ?? null,
+      skey: key,
+      stored: card,
+      keptRow: !!kept,
+      hasTakenRow: !!kept,
+      met: null,
+      retrievability: cardRecall(card, now),
+    }, S, undefined, now);
+    if (unified) return unified.depth;
+  }
   const shown = nonEmptyString(node.reading) ? kataToHira(node.reading) : '';
   if ((shown && nonEmptyString(kept?.cueReading) && kataToHira(kept.cueReading) !== shown) ||
     (node.seq != null && node.seq !== '' && nonEmptyString(kept?.entrySeq) && kept.entrySeq !== String(node.seq))) return 'met';

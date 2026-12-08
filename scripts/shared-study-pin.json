@@ -1,7 +1,7 @@
 {
   "format": "bunki-shared-study-pin/v1",
-  "sourceCommit": "b138e0d3f09523814651d5eb69b9b6874d50d39d",
-  "closureSha256": "b7d63827042df819d5ff4fab78dd91941d6c7bcf91ed51bdd521a5cbfd17aa44",
+  "sourceCommit": "63d5f23ce5bc135d6e8a8346ccb1e81f6d9651ef",
+  "closureSha256": "51bb9b36420659ac048d5f1d1c9c5e65c789fb130b83e834069f66d96d05c902",
   "contentBindingSha256": "df718cb8569537086c5379c226b0dc30d7cf262e00a1a245a94fbc228edcf016",
   "verifierSha256": "adab18734248871867be9cf62fa25b58cce3f3f37a34a81e714b0b1b26e10dba"
 }

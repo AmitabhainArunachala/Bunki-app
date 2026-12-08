@@ -21,6 +21,14 @@ export {createIndexedDBAdapter} from './storage/indexeddb.mjs';
 export {createMemoryAdapter} from './storage/memory.mjs';
 export {createSyncTransport} from './sync.mjs';
 export {sharedPermitRequest} from './permit-request.mjs';
+export {HESITATION_V2_FORMAT, HESITATION_V2_MIN_SAMPLES, HESITATION_V2_CLOCK_JUMP_MS, CHOSEN_RATING_POLICY,
+  captureHesitationSample, computeModalityBaseline, evaluateHesitationV2,
+  preserveOpaqueHesitationPayload, serializeHesitationEnvelope, deserializeHesitationEnvelope} from './player/hesitation-v2.mjs';
+export {INTENT_JOURNAL_FORMAT, INTENT_JOURNAL_CAPABILITY, INTENT_TYPES, DRAFT_DISPOSITIONS,
+  normalizeIntentText, sentenceContextHash, cardRequestIdempotencyKey, intentEntryBodyHash,
+  preserveOpaqueIntentEntry, validateIntentEntry, createIntentEntry, acceptIntentEntries,
+  isFsrsTaskAdmitted, projectIntentJournal, orderNewCardQueue, createIntentSyncClient} from './player/intent-journal.mjs';
+export {wordActionEligibility, projectReadingEncounters, projectHistoricalCapturePreview} from './player/reading-encounters.mjs';
 
 export const ENGINE_METADATA = Object.freeze({
   api: 'nihongo-study-engine/v1', eventVersion: EVENT_VERSION, policyId: POLICY_ID,

@@ -5,13 +5,15 @@ import { createSourcePracticePlan, parseSourcePracticePlan, sourcePracticeContra
   createSourceKanjiReadingPlan, parseSourceKanjiReadingPlan, parseSourceKanjiReadingCue,
   checkSourceKanjiReading, gradeSourceKanjiReading,
   SOURCE_PRODUCTION_RUBRIC, SOURCE_LISTENING_RUBRIC,
+  masteryView, DEPTH_ORDER, DEPTH_RECALL_R, DEPTH_RECALLED_S, DEPTH_OWNED_S, DEPTH_NAMES,
   sha256Hex, parseEvent } from './modules/learning-core.mjs';
 import { parseTeacherContext, teacherContextCanonicalText } from './teacher-context.mjs';
 import { parseTeacherDrafts, TEACHER_DRAFT_TEXT_LIMIT } from './teacher-drafts.mjs';
 import { parseSentenceDrafts, parseSentenceDraftIdentity, sameSentenceDraftIdentity,
   consumeSentenceDraft } from './sentence-drafts.mjs';
 
-export { checkSourceCloze, checkSourceKanjiReading, SOURCE_PRODUCTION_RUBRIC, SOURCE_LISTENING_RUBRIC };
+export { checkSourceCloze, checkSourceKanjiReading, SOURCE_PRODUCTION_RUBRIC, SOURCE_LISTENING_RUBRIC,
+  masteryView, DEPTH_ORDER, DEPTH_RECALL_R, DEPTH_RECALLED_S, DEPTH_OWNED_S, DEPTH_NAMES };
 const MAX_ENTRIES = 2000, MAX_RESPONSES = 20000;
 const uuid = (value) => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(value);
 const copy = (value) => JSON.parse(JSON.stringify(value));

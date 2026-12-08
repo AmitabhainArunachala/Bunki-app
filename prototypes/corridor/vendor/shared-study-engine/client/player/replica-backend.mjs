@@ -14,10 +14,12 @@ import { studyDayAllowance } from '../replay.mjs';
 import { servable,nextStep,createScheduler } from '../vendor/engine.js';
 import * as fsrsApi from '../vendor/ts-fsrs.mjs';
 import {orderBacklogReviews} from './backlog-order.mjs';
+import {CHOSEN_RATING_POLICY} from './hesitation-v2.mjs';
+import {orderNewCardQueue} from './intent-journal.mjs';
 const clone = v => structuredClone(v);
 const immutable = v => { if (v && typeof v === 'object') { Object.values(v).forEach(immutable); Object.freeze(v); } return v; };
 
-export async function createReplicaBackend({ store, engine, catalog, pin = null, localAuthority = null, reserveNewPermits = null, checkNewPermits = null, now = Date.now, uuid = () => crypto.randomUUID() }) {
+export async function createReplicaBackend({ store, engine, catalog, pin = null, localAuthority = null, reserveNewPermits = null, checkNewPermits = null, getIntentProjection = null, now = Date.now, uuid = () => crypto.randomUUID() }) {
   let state = await store.readState(), projection = state.projection, disposed = false, lastTs = 0;
   const listeners = new Set(), intents = new Map();
   // Snapshot the host's accepted pin; the first explicit backlog selection
@@ -259,7 +261,7 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
     if(['windowHash','thresholdMs','sampleCount'].some(k=>evidence[k]!==attempt.hesitation[k]))throw Error('stale-attempt');
     const signals = projection.captures.filter(c => c.install === store.scope.installation && c.attemptId === attempt.id &&
       c.contextTaskKey === attempt.taskKey && c.targetTaskKey === attempt.taskKey && ['lookup','unknown','unsure'].includes(c.kind));
-    const data = { ...(attempt.mode==='scored'?{ratingPolicy:'chosen-v1'}:{}),...(attempt.session?{session:clone(attempt.session)}:{}),taskKey: attempt.taskKey, parent: attempt.parent, contentRevision: attempt.contentRevision, rawRating,
+    const data = { ...(attempt.mode==='scored'?{ratingPolicy:CHOSEN_RATING_POLICY}:{}),...(attempt.session?{session:clone(attempt.session)}:{}),taskKey: attempt.taskKey, parent: attempt.parent, contentRevision: attempt.contentRevision, rawRating,
       attempt: { id: attempt.id, mode: attempt.mode, revealed: true, foregroundValid: true, thinkMs, helpBeforeAnswer: false },
       hesitation: { ...evidence, signalIds: signals.map(c => c.id) }, learnAhead: attempt.learnAhead===true };
     const bounds = studyDayAllowance(projection, reviewedAt);
@@ -334,12 +336,21 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
       else if (!servable(t.card, new Date(at), {dayEnd:bounds.endsAt-1})) return false;
       if ((!t.card || t.card.state === 0 || t.card.state === 2) && hasReviewedSibling(t)) return false;
       return true;
-    }).sort((a, b) => {
+    });
+    const sorted=ready.sort((a, b) => {
       const x = projection.tasks[a.taskKey], y = projection.tasks[b.taskKey];
       return Number(!x.card) - Number(!y.card) || Number(y.priority) - Number(x.priority) ||
         (Date.parse(x.card?.due ?? '') || 0) - (Date.parse(y.card?.due ?? '') || 0);
     });
-    return backlog&&!learningOnly?rankedBacklog(ready,at):ready;
+    const intentProj = typeof getIntentProjection === 'function' ? getIntentProjection() : null;
+    let ordered = sorted;
+    if (intentProj && !learningOnly) {
+      const reviewed = sorted.filter(entry => !!projection.tasks[entry.taskKey]?.card || !!projection.introductions[entry.taskKey]);
+      const unseen = sorted.filter(entry => !projection.tasks[entry.taskKey]?.card && !projection.introductions[entry.taskKey]);
+      const tiered = orderNewCardQueue(unseen, intentProj, projection);
+      ordered = [...reviewed, ...tiered.ordered];
+    }
+    return backlog&&!learningOnly?rankedBacklog(ordered,at):ordered;
   }
   function sitting({module='all',ahead=false}={}){
     const ready=queue({module}),learning=queue({module,learningOnly:true}).map(e=>({id:e.taskKey,due:Date.parse(projection.tasks[e.taskKey].card.due)}));
