@@ -124,7 +124,11 @@ enum AssetHTTP {
               let path = AssetCatalog.requestPath(request.target) else { return HTTPResponse(status: 400) }
         do {
             guard let data = try catalog.file(path) else { return HTTPResponse(status: 404) }
-            var reply = HTTPResponse(status: 200, headers: ["Content-Type": mime(path), "Accept-Ranges": "bytes"], body: data)
+            var responseHeaders = ["Content-Type": mime(path), "Accept-Ranges": "bytes"]
+            if path == "decks/player/shared-frame.html" {
+                responseHeaders["Content-Security-Policy"] = "frame-ancestors 'self'"
+            }
+            var reply = HTTPResponse(status: 200, headers: responseHeaders, body: data)
             if request.method == "GET", request.headers["if-range"] == nil, let range = request.headers["range"], range.hasPrefix("bytes="), !range.contains(",") {
                 guard let bounds = byteRange(range, count: data.count) else {
                     return HTTPResponse(status: 416, headers: ["Content-Range": "bytes */\(data.count)"])

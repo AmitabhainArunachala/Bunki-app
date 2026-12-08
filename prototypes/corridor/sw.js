@@ -677,15 +677,13 @@ function dictV2SerializeControl() {
 
 function dictV2PersistControl() {
   const next = dictV2ControlWriteChain.then(async () => {
-    try {
-      const cache = await caches.open(DICT_V2_CONTROL_CACHE);
-      await cache.put(
-        DICT_V2_CONTROL_URL,
-        new Response(dictV2SerializeControl(), {
-          headers: { 'content-type': 'application/json; charset=utf-8' },
-        }),
-      );
-    } catch {}
+    const cache = await caches.open(DICT_V2_CONTROL_CACHE);
+    await cache.put(
+      DICT_V2_CONTROL_URL,
+      new Response(dictV2SerializeControl(), {
+        headers: { 'content-type': 'application/json; charset=utf-8' },
+      }),
+    );
   });
   dictV2ControlWriteChain = next.catch(() => {});
   return next;
@@ -773,7 +771,7 @@ async function dictV2Broadcast(message) {
 async function dictV2WithdrawOfflineReady(state, missing) {
   const wasReady = state.offlineReady;
   state.offlineReady = false;
-  await dictV2PersistControl();
+  await dictV2PersistControl().catch(() => {});
   if (wasReady) {
     await dictV2Broadcast({
       type: DICT_V2_CHANNEL,
@@ -850,7 +848,7 @@ async function dictV2VerifyBuild(buildId, clientId = null) {
   const nextReady = missing.length === 0 && verifiedCount === state.files.size;
   const wasReady = state.offlineReady;
   state.offlineReady = nextReady;
-  if (wasReady !== nextReady) await dictV2PersistControl();
+  if (wasReady !== nextReady) await dictV2PersistControl().catch(() => {});
   if (wasReady && !nextReady) {
     await dictV2Broadcast({
       type: DICT_V2_CHANNEL,
@@ -907,6 +905,33 @@ async function dictV2ParseAuthenticatedManifest(manifestBytes, baseUrl, manifest
     ) {
       throw new Error(`invalid-dict-v2-core:${chunk?.id ?? 'unknown'}`);
     }
+    if (chunk.kind === 'entries') {
+      if (
+        chunk.count === 0
+          ? chunk.firstKey !== null || chunk.lastKey !== null
+          : typeof chunk.firstKey !== 'string' ||
+            !chunk.firstKey ||
+            typeof chunk.lastKey !== 'string' ||
+            !chunk.lastKey
+      ) {
+        throw new Error(`invalid-dict-v2-core:${chunk?.id ?? 'unknown'}`);
+      }
+      return {
+        id: chunk.id,
+        kind: chunk.kind,
+        path: chunk.path,
+        gzipBytes: chunk.gzipBytes,
+        gzipSha256: chunk.gzipSha256,
+        jsonBytes: chunk.jsonBytes,
+        jsonSha256: chunk.jsonSha256,
+        count: chunk.count,
+        firstKey: chunk.firstKey,
+        lastKey: chunk.lastKey,
+      };
+    }
+    if (!Number.isSafeInteger(chunk.reviewedCount) || chunk.reviewedCount < 0) {
+      throw new Error(`invalid-dict-v2-core:${chunk?.id ?? 'unknown'}`);
+    }
     return {
       id: chunk.id,
       kind: chunk.kind,
@@ -916,6 +941,7 @@ async function dictV2ParseAuthenticatedManifest(manifestBytes, baseUrl, manifest
       jsonBytes: chunk.jsonBytes,
       jsonSha256: chunk.jsonSha256,
       count: chunk.count,
+      reviewedCount: chunk.reviewedCount,
     };
   });
   const normShards = manifest.shards.map((shard) => {
@@ -1036,6 +1062,7 @@ async function dictV2StageBuild(payload, clientId = null) {
   ) {
     throw new Error('dict-v2-build-id-conflict');
   }
+  const wasReady = existing?.offlineReady === true;
 
   const run = (async () => {
     const cache = await caches.open(dictV2CacheName(buildId));
@@ -1065,10 +1092,15 @@ async function dictV2StageBuild(payload, clientId = null) {
     if (manifestResponse) {
       reusedCount += 1;
     } else {
-      const fetched = await verifiedResponse(await networkAsset(manifestUrl), manifestEntry);
-      await cache.put(manifestUrl, fetched.clone());
-      manifestResponse = fetched;
-      fetchedCount += 1;
+      try {
+        const fetched = await verifiedResponse(await networkAsset(manifestUrl), manifestEntry);
+        await cache.put(manifestUrl, fetched.clone());
+        manifestResponse = fetched;
+        fetchedCount += 1;
+      } catch (err) {
+        if (wasReady && existing) await dictV2WithdrawOfflineReady(existing, [manifestRel]);
+        throw err;
+      }
     }
     const manifestBytes = new Uint8Array(await manifestResponse.arrayBuffer());
     const { contentHash, files } = await dictV2ParseAuthenticatedManifest(
@@ -1087,7 +1119,7 @@ async function dictV2StageBuild(payload, clientId = null) {
       manifestSha256,
       contentHash,
       files,
-      offlineReady: false,
+      offlineReady: wasReady,
     };
     dictV2Builds.set(buildId, state);
     const pinKey = clientId || (payload.tabId ? String(payload.tabId) : null);
@@ -1100,6 +1132,7 @@ async function dictV2StageBuild(payload, clientId = null) {
       if (releaseEntries) {
         const pinned = releaseEntries.get(entry.url);
         if (!pinned || pinned.bytes !== entry.bytes || pinned.sha256 !== entry.sha256) {
+          if (wasReady) await dictV2WithdrawOfflineReady(state, [entry.path]);
           throw new Error(`dict-v2-release-mismatch:${entry.path}`);
         }
       }
@@ -1125,7 +1158,7 @@ async function dictV2StageBuild(payload, clientId = null) {
       Array.from({ length: Math.min(DICT_V2_STAGE_LANES, Math.max(1, queue.length)) }, worker),
     );
     const verified = await dictV2VerifyBuild(buildId);
-    await dictV2PersistControl();
+    await dictV2PersistControl().catch(() => {});
     return {
       ...verified,
       contentHash,
@@ -1153,17 +1186,34 @@ async function dictV2PinTab(buildId, tabId) {
   if (typeof buildId !== 'string' || !/^[A-Za-z0-9._-]{8,128}$/.test(buildId) || !tabId) {
     throw new Error('invalid-dict-v2-pin');
   }
-  dictV2TabPins.set(String(tabId), buildId);
-  await dictV2PersistControl();
-  return { ok: true, buildId, tabId: String(tabId), pinnedTabs: dictV2TabPins.size };
+  const key = String(tabId);
+  const hadPrev = dictV2TabPins.has(key);
+  const prev = dictV2TabPins.get(key);
+  dictV2TabPins.set(key, buildId);
+  try {
+    await dictV2PersistControl();
+  } catch {
+    if (hadPrev) dictV2TabPins.set(key, prev);
+    else dictV2TabPins.delete(key);
+    return { ok: false, pinned: false, buildId, tabId: key, error: 'control-cache-write-failed' };
+  }
+  return { ok: true, pinned: true, buildId, tabId: key, pinnedTabs: dictV2TabPins.size };
 }
 
 async function dictV2UnpinTab(tabId) {
   await dictV2HydrateControl();
   if (!tabId) throw new Error('invalid-dict-v2-unpin');
-  dictV2TabPins.delete(String(tabId));
-  await dictV2PersistControl();
-  return { ok: true, tabId: String(tabId), pinnedTabs: dictV2TabPins.size };
+  const key = String(tabId);
+  const hadPrev = dictV2TabPins.has(key);
+  const prev = dictV2TabPins.get(key);
+  dictV2TabPins.delete(key);
+  try {
+    await dictV2PersistControl();
+  } catch {
+    if (hadPrev) dictV2TabPins.set(key, prev);
+    return { ok: false, pinned: hadPrev, tabId: key, error: 'control-cache-write-failed' };
+  }
+  return { ok: true, pinned: false, tabId: key, pinnedTabs: dictV2TabPins.size };
 }
 
 async function dictV2Prune(keepBuildId = null, keepBuildIds = []) {
@@ -1200,37 +1250,48 @@ async function dictV2Prune(keepBuildId = null, keepBuildIds = []) {
   return { ok: true, deleted, pinned };
 }
 
-async function dictV2MatchStaged(url, clientId = null) {
+async function dictV2ServeCandidate(buildId, state, url) {
+  const entry = state.files.get(url);
+  if (!entry) return null;
+  const cacheNames = await caches.keys().catch(() => []);
+  const cacheName = dictV2CacheName(buildId);
+  if (!cacheNames.includes(cacheName)) {
+    const missing = [...state.files.values()].map((f) => f.path);
+    await dictV2WithdrawOfflineReady(state, missing);
+    return null;
+  }
+  const cache = await caches.open(cacheName);
+  const evicted = await dictV2DetectEvictedPaths(cache, state);
+  const hit = await dictV2VerifyEntry(cache, entry);
+  if (hit) {
+    if (evicted.length > 0) await dictV2WithdrawOfflineReady(state, evicted);
+    return hit;
+  }
+  const missing = evicted.includes(entry.path) ? evicted : [entry.path, ...evicted];
+  await dictV2WithdrawOfflineReady(state, missing);
+  return null;
+}
+
+async function dictV2MatchPinned(url, clientId = null) {
   await dictV2HydrateControl();
   const pinnedBuildId = clientId ? dictV2TabPins.get(clientId) : null;
+  if (!pinnedBuildId) return null;
+  const pinnedState = dictV2Builds.get(pinnedBuildId);
+  if (!pinnedState?.files.has(url)) return null;
+  return dictV2ServeCandidate(pinnedBuildId, pinnedState, url);
+}
+
+async function dictV2MatchOfflineFallback(url, clientId = null) {
+  await dictV2HydrateControl();
+  const pinnedBuildId = clientId ? dictV2TabPins.get(clientId) : null;
+  if (pinnedBuildId) return null;
   const candidates = [];
-  if (pinnedBuildId) {
-    const pinnedState = dictV2Builds.get(pinnedBuildId);
-    if (pinnedState?.files.has(url)) candidates.push([pinnedBuildId, pinnedState]);
-  } else {
-    for (const [buildId, state] of dictV2Builds) {
-      if (state.files.has(url)) candidates.push([buildId, state]);
-    }
-    candidates.sort(([, a], [, b]) => Number(b.offlineReady) - Number(a.offlineReady));
+  for (const [buildId, state] of dictV2Builds) {
+    if (state.offlineReady && state.files.has(url)) candidates.push([buildId, state]);
   }
   for (const [buildId, state] of candidates) {
-    const entry = state.files.get(url);
-    const cacheNames = await caches.keys().catch(() => []);
-    const cacheName = dictV2CacheName(buildId);
-    if (!cacheNames.includes(cacheName)) {
-      const missing = [...state.files.values()].map((f) => f.path);
-      await dictV2WithdrawOfflineReady(state, missing);
-      continue;
-    }
-    const cache = await caches.open(cacheName);
-    const evicted = await dictV2DetectEvictedPaths(cache, state);
-    const hit = await dictV2VerifyEntry(cache, entry);
-    if (hit) {
-      if (evicted.length > 0) await dictV2WithdrawOfflineReady(state, evicted);
-      return hit;
-    }
-    const missing = evicted.includes(entry.path) ? evicted : [entry.path, ...evicted];
-    await dictV2WithdrawOfflineReady(state, missing);
+    const served = await dictV2ServeCandidate(buildId, state, url);
+    if (served) return served;
   }
   return null;
 }
@@ -1281,9 +1342,12 @@ self.addEventListener('fetch', (event) => {
   const sharedFrame = url.pathname === new URL('decks/player/shared-frame.html', SCOPE).pathname;
   const task = (async () => {
     const canonicalPath = `${url.origin}${url.pathname}`;
-    if (!navigation && (dictV2Builds.size > 0 || DICT_V2_ASSET_PATH_RE.test(url.pathname))) {
-      const stagedHit = await dictV2MatchStaged(canonicalPath, event.clientId || null);
-      if (stagedHit) return { response: stagedHit };
+    const isDictV2Asset = !navigation && DICT_V2_ASSET_PATH_RE.test(url.pathname);
+    // Serve from a staged dictionary build cache ONLY when the requesting client is explicitly pinned to that build.
+    // Never intercept and serve an older staged build's manifest/shard to a fresh or newer-pinned frame online.
+    if (!navigation && (dictV2Builds.size > 0 || isDictV2Asset)) {
+      const pinnedHit = await dictV2MatchPinned(canonicalPath, event.clientId || null);
+      if (pinnedHit) return { response: pinnedHit };
     }
     const cache = await caches.open(CACHE_NAME).catch(() => null);
     if (STAMPED) {
@@ -1300,16 +1364,24 @@ self.addEventListener('fetch', (event) => {
         const response = reused ?? (await verifiedResponse(await networkAsset(canonical), entry));
         return { response, stored: cache.put(canonical, response.clone()).catch(() => {}) };
       } catch {
+        if (isDictV2Asset) {
+          const fallback = await dictV2MatchOfflineFallback(canonicalPath, event.clientId || null);
+          if (fallback) return { response: fallback };
+        }
         return { response: updateNeeded() };
       }
     }
     const cachedRequest = navigation ? new URL(sharedFrame ? 'decks/player/shared-frame.html' : 'index.html', SCOPE).href : request;
     const hit = cache ? await cache.match(cachedRequest).catch(() => undefined) : undefined;
-    const cacheFirst = navigation || PRECACHE_URLS.has(url.href) || isContent;
+    const cacheFirst = !isDictV2Asset && (navigation || PRECACHE_URLS.has(url.href) || isContent);
     if (cacheFirst && hit) return { response: hit };
     try {
       return await fetchAndStore(request, cache);
     } catch {
+      if (isDictV2Asset) {
+        const fallback = await dictV2MatchOfflineFallback(canonicalPath, event.clientId || null);
+        if (fallback) return { response: fallback };
+      }
       if (hit) return { response: hit };
       return { response: updateNeeded() };
     }

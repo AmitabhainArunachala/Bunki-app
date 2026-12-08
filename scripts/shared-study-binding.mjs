@@ -239,16 +239,32 @@ export async function verifySharedDictionaryArtifact(binding, buildBytes, payloa
       format: manifest.format,
       version: manifest.version,
       core: {
-        chunks: manifest.core.chunks.map((c) => ({
-          id: c.id,
-          kind: c.kind,
-          path: c.path,
-          gzipBytes: c.gzipBytes,
-          gzipSha256: c.gzipSha256,
-          jsonBytes: c.jsonBytes,
-          jsonSha256: c.jsonSha256,
-          count: c.count,
-        })),
+        chunks: manifest.core.chunks.map((c) =>
+          c.kind === 'entries'
+            ? {
+                id: c.id,
+                kind: c.kind,
+                path: c.path,
+                gzipBytes: c.gzipBytes,
+                gzipSha256: c.gzipSha256,
+                jsonBytes: c.jsonBytes,
+                jsonSha256: c.jsonSha256,
+                count: c.count,
+                firstKey: c.firstKey,
+                lastKey: c.lastKey,
+              }
+            : {
+                id: c.id,
+                kind: c.kind,
+                path: c.path,
+                gzipBytes: c.gzipBytes,
+                gzipSha256: c.gzipSha256,
+                jsonBytes: c.jsonBytes,
+                jsonSha256: c.jsonSha256,
+                count: c.count,
+                reviewedCount: c.reviewedCount,
+              },
+        ),
       },
       shards: manifest.shards.map((s) => ({
         id: s.id,

@@ -289,7 +289,7 @@ describe('shared canonical v2-sharded dictionary binding (PR-5.5)', () => {
     const coreEntriesObj = {
       format: 'nsrs-offline-dictionary-core-chunk/v2',
       version: 2,
-      chunkId: 'c-00',
+      chunkId: 'e-00',
       kind: 'entries',
       entries: {
         nuku: { lemma: '抜く', reading: 'ぬく', glosses: ['to extract'], source: 'JMdict' },
@@ -298,9 +298,10 @@ describe('shared canonical v2-sharded dictionary binding (PR-5.5)', () => {
     const coreKanjiObj = {
       format: 'nsrs-offline-dictionary-core-chunk/v2',
       version: 2,
-      chunkId: 'c-01',
+      chunkId: 'kanji',
       kind: 'kanji',
       kanji: { 募: { readings: ['ボ', 'つのる'], meanings: ['recruit'] } },
+      reviewedEntries: {},
       attribution: { source: 'EDRDG', license: 'CC BY-SA 4.0' },
       jmdictPin: { release: '3.6.2+20260803141815' },
     };
@@ -334,24 +335,27 @@ describe('shared canonical v2-sharded dictionary binding (PR-5.5)', () => {
     const shardGz = gzipSync(shardPlain);
     const coreChunks = [
       {
-        id: 'c-00',
+        id: 'e-00',
         kind: 'entries',
-        path: 'core/c-00.json.gz',
+        path: 'core/e-00.json.gz',
         gzipBytes: core0Gz.length,
         gzipSha256: sha(core0Gz),
         jsonBytes: core0Plain.length,
         jsonSha256: sha(core0Plain),
         count: 1,
+        firstKey: 'nuku',
+        lastKey: 'nuku',
       },
       {
-        id: 'c-01',
+        id: 'kanji',
         kind: 'kanji',
-        path: 'core/c-01.json.gz',
+        path: 'core/kanji.json.gz',
         gzipBytes: core1Gz.length,
         gzipSha256: sha(core1Gz),
         jsonBytes: core1Plain.length,
         jsonSha256: sha(core1Plain),
         count: 1,
+        reviewedCount: 0,
       },
     ];
     const coreTotalGzipBytes = core0Gz.length + core1Gz.length;
@@ -456,8 +460,8 @@ describe('shared canonical v2-sharded dictionary binding (PR-5.5)', () => {
     };
     const files = new Map([
       ['dictionary-v2/manifest.json', manifestBytes],
-      ['dictionary-v2/core/c-00.json.gz', core0Gz],
-      ['dictionary-v2/core/c-01.json.gz', core1Gz],
+      ['dictionary-v2/core/e-00.json.gz', core0Gz],
+      ['dictionary-v2/core/kanji.json.gz', core1Gz],
       ['dictionary-v2/shards/p-000.json.gz', shardGz],
     ]);
     return { binding, build, buildBytes, files, catalog, text };
@@ -482,17 +486,18 @@ describe('shared canonical v2-sharded dictionary binding (PR-5.5)', () => {
     });
     expect(requested).toEqual([
       'dictionary-v2/manifest.json',
-      'dictionary-v2/core/c-00.json.gz',
-      'dictionary-v2/core/c-01.json.gz',
+      'dictionary-v2/core/kanji.json.gz',
     ]);
     const dict = await prepareOfflineDictionary(loaded, f.catalog);
+    expect(dict.entryCount).toBe(1);
     expect(dict.memoryStats().shardLoads).toBe(0);
+    expect(dict.memoryStats().entryChunkLoads).toBe(0);
     await dict.ensureCardPassages(f.catalog[0]);
     expect(requested).toEqual([
       'dictionary-v2/manifest.json',
-      'dictionary-v2/core/c-00.json.gz',
-      'dictionary-v2/core/c-01.json.gz',
+      'dictionary-v2/core/kanji.json.gz',
       'dictionary-v2/shards/p-000.json.gz',
+      'dictionary-v2/core/e-00.json.gz',
     ]);
     expect(dict.segments(f.catalog[0], f.text, 'passage')[0]).toMatchObject({
       surface: '抜かれた',

@@ -13,8 +13,10 @@ final class HostCoreTests: XCTestCase, @unchecked Sendable {
             "sw.js": Data(),
             "manifest.webmanifest": Data("{}".utf8),
             "audio.mp3": Data((0..<255).map(UInt8.init)),
+            "decks/player/shared-frame.html": Data("<!doctype html><title>Shared Frame</title>".utf8),
             "data/shared-study/dictionary-v2/manifest.json": Data("{\"format\":\"nsrs-offline-dictionary/v2-sharded\",\"version\":2}".utf8),
-            "data/shared-study/dictionary-v2/core/c-00.json.gz": Data([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0xae, 0x05, 0x00, 0x43, 0xbe, 0xb7, 0xe8, 0x02, 0x00, 0x00, 0x00]),
+            "data/shared-study/dictionary-v2/core/e-00.json.gz": Data([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0xae, 0x05, 0x00, 0x43, 0xbe, 0xb7, 0xe8, 0x02, 0x00, 0x00, 0x00]),
+            "data/shared-study/dictionary-v2/core/kanji.json.gz": Data([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0xae, 0x05, 0x00, 0x43, 0xbe, 0xb7, 0xe8, 0x02, 0x00, 0x00, 0x00]),
             "data/shared-study/dictionary-v2/shards/p-000.json.gz": Data([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0xae, 0x05, 0x00, 0x43, 0xbe, 0xb7, 0xe8, 0x02, 0x00, 0x00, 0x00]),
         ]
         let entries: [[String: Any]] = try values.keys.sorted().map { path in
@@ -98,6 +100,10 @@ final class HostCoreTests: XCTestCase, @unchecked Sendable {
         XCTAssertTrue(String(data: head, encoding: .utf8)!.contains("Content-Length: 255"))
         XCTAssertTrue(head.suffix(4) == Data("\r\n\r\n".utf8))
         XCTAssertEqual(try response("POST / HTTP/1.1\r\nHost: localhost:43187\r\n\r\n", catalog: catalog).status, 405)
+        let indexEncoded = String(decoding: try response("GET / HTTP/1.1\r\nHost: localhost:43187\r\n\r\n", catalog: catalog).encoded(), as: UTF8.self)
+        XCTAssertTrue(indexEncoded.contains("Content-Security-Policy: frame-ancestors 'none'\r\n"))
+        let frameEncoded = String(decoding: try response("GET /decks/player/shared-frame.html HTTP/1.1\r\nHost: localhost:43187\r\n\r\n", catalog: catalog).encoded(), as: UTF8.self)
+        XCTAssertTrue(frameEncoded.contains("Content-Security-Policy: frame-ancestors 'self'\r\n"))
     }
 
     func testFilenameCannotChooseFilesystemPath() {

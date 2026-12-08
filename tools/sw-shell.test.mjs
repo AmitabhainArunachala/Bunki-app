@@ -523,6 +523,7 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
         jsonBytes: 64,
         jsonSha256: 'a'.repeat(64),
         count: 1,
+        reviewedCount: 0,
       },
     ];
     const shards = [
@@ -621,13 +622,18 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
     };
 
     // Custom boot with clients.matchAll so restart durability + PRUNE + broadcast are tested cleanly
-    const makeManagedWorker = (sharedStores) => {
+    const makeManagedWorker = (sharedStores, { failControlWrite = () => false } = {}) => {
       const handlers = {};
       const stores = sharedStores ?? new Map();
-      const handle = (store) => ({
+      const handle = (name, store) => ({
         addAll: async () => {},
         match: async (key) => store.get(key.url ?? key)?.clone(),
-        put: async (key, response) => store.set(key.url ?? key, response.clone()),
+        put: async (key, response) => {
+          if (name.startsWith('kairo-dict-control-v2:') && failControlWrite()) {
+            throw new Error('quota-exceeded');
+          }
+          store.set(key.url ?? key, response.clone());
+        },
         keys: async () => [...store.keys()].map((url) => ({ url })),
         delete: async (key) => store.delete(key.url ?? key),
       });
@@ -666,7 +672,7 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
         caches: {
           open: async (name) => {
             if (!stores.has(name)) stores.set(name, new Map());
-            return handle(stores.get(name));
+            return handle(name, stores.get(name));
           },
           keys: async () => [...stores.keys()],
           delete: async (name) => stores.delete(name),
@@ -739,6 +745,56 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
     expect(conflict.ok).toBe(false);
     expect(conflict.error).toMatch(/build-id-conflict/);
 
+    // 3b. Item 4: Fresh frame opening newer build V2 online MUST receive V2 manifest from network, NOT stale V1 manifest!
+    const v2ManifestBytes = Buffer.from(JSON.stringify({ ...manifestObj, releaseTag: 'v2-fresh' }));
+    files.set('data/shared-study/dictionary-v2/manifest.json', v2ManifestBytes);
+    await worker.send({ type: 'nsrs-offline-dict/v2', action: 'PIN_TAB', buildId: 'build-v2-newer' }, 'client-tab-b');
+    const freshV2Resp = await worker.fetchAs('data/shared-study/dictionary-v2/manifest.json', 'client-tab-b');
+    expect(freshV2Resp.status).toBe(200);
+    expect(Buffer.from(await freshV2Resp.arrayBuffer()).equals(v2ManifestBytes)).toBe(true);
+    // Also unpinned fresh tab online must hit network (NOT stale V1)!
+    const unpinnedResp = await worker.fetchAs('data/shared-study/dictionary-v2/manifest.json', 'client-tab-unpinned');
+    expect(unpinnedResp.status).toBe(200);
+    expect(Buffer.from(await unpinnedResp.arrayBuffer()).equals(v2ManifestBytes)).toBe(true);
+    // Restore V1 manifest bytes on server for remaining checks
+    files.set('data/shared-study/dictionary-v2/manifest.json', manifestBytes);
+
+    // 3c. Item 7: Eviction during restage + repair failure MUST preserve wasReady and broadcast OFFLINE_READY_WITHDRAWN
+    const cacheName = `kairo-dict-v2:${SCOPE}:build-v2-alpha`;
+    const broadcastsBeforeRestage = broadcasts.length;
+    worker.stores.get(cacheName).delete(`${SCOPE}data/shared-study/dictionary-v2/shards/p-001.json.gz`);
+    online = false;
+    const failedRestage = await worker.send(stagePayload);
+    expect(failedRestage.offlineReady).toBe(false);
+    expect(
+      broadcasts
+        .slice(broadcastsBeforeRestage)
+        .some(
+          (m) =>
+            m.event === 'OFFLINE_READY_WITHDRAWN' &&
+            m.buildId === 'build-v2-alpha' &&
+            m.missing.includes('shards/p-001.json.gz'),
+        ),
+    ).toBe(true);
+    // Repair back to offlineReady=true online
+    online = true;
+    const repaired = await worker.send(stagePayload);
+    expect(repaired.offlineReady).toBe(true);
+
+    // 3d. Item 6: Control-cache write failure on PIN_TAB fails closed & leaves NO phantom in-memory pin
+    let failCtrl = true;
+    const failPinWorker = makeManagedWorker(worker.stores, { failControlWrite: () => failCtrl });
+    const badPin = await failPinWorker.send(
+      { type: 'nsrs-offline-dict/v2', action: 'PIN_TAB', buildId: 'build-v2-unwritten' },
+      'client-tab-fail',
+    );
+    expect(badPin.ok).toBe(false);
+    expect(badPin.pinned).toBe(false);
+    expect(badPin.error).toBe('control-cache-write-failed');
+    failCtrl = false;
+    const pruneAfterFailPin = await failPinWorker.send({ type: 'nsrs-offline-dict/v2', action: 'PRUNE' });
+    expect([...pruneAfterFailPin.pinned]).not.toContain('build-v2-unwritten');
+
     // Pin client-tab-b to a different buildId
     await worker.send({ type: 'nsrs-offline-dict/v2', action: 'PIN_TAB', buildId: 'build-v2-other' }, 'client-tab-b');
 
@@ -761,17 +817,19 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
     expect(wrongTabResp.status).toBe(503);
 
     // 5. Evict UNREQUESTED shard p-001, then fetch shard p-000 -> offlineReady withdraws immediately!
-    const cacheName = `kairo-dict-v2:${SCOPE}:build-v2-alpha`;
+    const broadcastsBeforeEvict = broadcasts.length;
     worker.stores.get(cacheName).delete(`${SCOPE}data/shared-study/dictionary-v2/shards/p-001.json.gz`);
     const shard0Resp = await worker.fetchAs('data/shared-study/dictionary-v2/shards/p-000.json.gz', 'client-tab-a');
     expect(shard0Resp.status).toBe(200);
     expect(
-      broadcasts.some(
-        (m) =>
-          m.event === 'OFFLINE_READY_WITHDRAWN' &&
-          m.buildId === 'build-v2-alpha' &&
-          m.missing.includes('shards/p-001.json.gz'),
-      ),
+      broadcasts
+        .slice(broadcastsBeforeEvict)
+        .some(
+          (m) =>
+            m.event === 'OFFLINE_READY_WITHDRAWN' &&
+            m.buildId === 'build-v2-alpha' &&
+            m.missing.includes('shards/p-001.json.gz'),
+        ),
     ).toBe(true);
 
     // Unpin client-tab-a and verify PRUNE now reclaims build-v2-alpha

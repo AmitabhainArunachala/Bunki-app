@@ -1118,11 +1118,26 @@ async function runCli(argv) {
         const blocks = embedSharedDictionaryV2Blocks(resolve(CORRIDOR, 'data/shared-study/dictionary-v2'));
         const loaderB64 = readFileSync(resolve(CORRIDOR, 'vendor/shared-study-engine/client/app/dictionary-loader.mjs')).toString('base64');
         const preparerB64 = readFileSync(resolve(CORRIDOR, 'vendor/shared-study-engine/client/player/dictionary.mjs')).toString('base64');
-        return { ...blocks, loaderB64, preparerB64 };
+        const sharedContent = JSON.parse(read('data/shared-study-content.json'));
+        const grammarTasks = (sharedContent.grammar || []).map((item) => {
+          const [noteGuid, contractId] = JSON.parse(item.taskKey);
+          return {
+            taskKey: item.taskKey,
+            noteGuid,
+            contractId,
+            module: 'grammar',
+            term: item.term,
+            form: item.form,
+            reading: item.reading || '',
+            meaning: item.meaning || '',
+          };
+        });
+        const grammarTasksJson = JSON.stringify(grammarTasks).replace(/</g, '\\u003c');
+        return { ...blocks, loaderB64, preparerB64, grammarTasksJson, grammarTaskCount: grammarTasks.length };
       })()
     : null;
   const embeddedSharedDictionaryRuntimeScripts = embeddedSharedDictionaryV2
-    ? `<script type="application/octet-stream" id="standalone-shared-dict-loader">${embeddedSharedDictionaryV2.loaderB64}</script>\n<script type="application/octet-stream" id="standalone-shared-dict-preparer">${embeddedSharedDictionaryV2.preparerB64}</script>`
+    ? `<script type="application/octet-stream" id="standalone-shared-dict-loader">${embeddedSharedDictionaryV2.loaderB64}</script>\n<script type="application/octet-stream" id="standalone-shared-dict-preparer">${embeddedSharedDictionaryV2.preparerB64}</script>\n<script type="application/json" id="standalone-shared-dict-grammar-tasks">${embeddedSharedDictionaryV2.grammarTasksJson}</script>`
     : '';
   const embeddedSharedDictionaryBootCode = embeddedSharedDictionaryV2
     ? `// Production lazy v2-sharded dictionary runtime for standalone file:// HTML (zero fetch('file://')).
@@ -1134,12 +1149,21 @@ async function runCli(argv) {
   dictLoaderNode.remove();
   dictPreparerNode.remove();
   let modulesPromise = null;
+  let embeddedGrammarTasks = null;
   const loadModules = () => (modulesPromise ||= Promise.all([import(dictLoaderUrl), import(dictPreparerUrl)]));
+  const readEmbeddedGrammarTasks = () => {
+    if (embeddedGrammarTasks) return embeddedGrammarTasks;
+    const node = document.getElementById('standalone-shared-dict-grammar-tasks');
+    embeddedGrammarTasks = node ? JSON.parse(node.textContent || '[]') : [];
+    node?.remove();
+    return embeddedGrammarTasks;
+  };
   const api = Object.freeze({
     manifestSha256: ${JSON.stringify(embeddedSharedDictionaryV2.manifestSha256)},
     contentHash: ${JSON.stringify(embeddedSharedDictionaryV2.contentHash)},
     coreChunkCount: ${embeddedSharedDictionaryV2.coreChunkCount},
     shardCount: ${embeddedSharedDictionaryV2.shardCount},
+    grammarTaskCount: ${embeddedSharedDictionaryV2.grammarTaskCount},
     prefix: ${JSON.stringify(embeddedSharedDictionaryV2.prefix)},
     async open(catalog = []) {
       const [loaderMod, dictMod] = await loadModules();
@@ -1148,7 +1172,15 @@ async function runCli(argv) {
         build: { dictionaryManifestSha256: ${JSON.stringify(embeddedSharedDictionaryV2.manifestSha256)} },
         embeddedStore: store,
       });
-      const dictionary = await dictMod.prepareOfflineDictionary(loaded, catalog);
+      const merged = Array.isArray(catalog) ? [...catalog] : [];
+      const seenTaskKeys = new Set(merged.map((item) => item?.taskKey).filter(Boolean));
+      for (const task of readEmbeddedGrammarTasks()) {
+        if (!seenTaskKeys.has(task.taskKey)) {
+          merged.push(task);
+          seenTaskKeys.add(task.taskKey);
+        }
+      }
+      const dictionary = await dictMod.prepareOfflineDictionary(loaded, merged);
       return { dictionary, store };
     },
   });

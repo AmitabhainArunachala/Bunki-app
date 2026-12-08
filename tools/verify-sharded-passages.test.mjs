@@ -1,4 +1,4 @@
-/* global Buffer, Headers, MessageChannel, Response, TextDecoder, TextEncoder, URL, clearTimeout, fetch, navigator, process, setTimeout, window */
+/* global Buffer, Headers, MessageChannel, Response, TextDecoder, TextEncoder, URL, clearTimeout, document, fetch, navigator, process, setTimeout, window */
 /**
  * PR-5.5 Sharded Passages & 3-Transport Offline Proof Suite.
  *
@@ -29,8 +29,10 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:http';
@@ -72,15 +74,41 @@ const SWIFT_PROBE = join(SWIFT_SCRATCH, 'debug/kairo-host-probe');
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
+function computeSwiftSourcesHash(dir) {
+  const h = createHash('sha256');
+  const files = [];
+  const walk = (cur) => {
+    for (const name of readdirSync(cur).sort()) {
+      if (name === '.build' || name === '.swiftpm') continue;
+      const full = join(cur, name);
+      const st = statSync(full);
+      if (st.isDirectory()) walk(full);
+      else if (name.endsWith('.swift') || name === 'Package.swift') files.push(full);
+    }
+  };
+  walk(dir);
+  for (const file of files.sort()) {
+    h.update(file.slice(dir.length));
+    h.update('\0');
+    h.update(readFileSync(file));
+    h.update('\0');
+  }
+  return h.digest('hex');
+}
+
 function ensureSwiftHostProbe() {
   if (process.platform !== 'darwin') return null;
-  if (!existsSync(SWIFT_PROBE)) {
+  const iosDir = join(REPO, 'apps/kairo-ios');
+  const stampPath = join(SWIFT_SCRATCH, '.source-sha256');
+  const currentHash = computeSwiftSourcesHash(iosDir);
+  const existingHash = existsSync(stampPath) ? readFileSync(stampPath, 'utf8').trim() : '';
+  if (!existsSync(SWIFT_PROBE) || existingHash !== currentHash) {
     execFileSync(
       'swift',
       [
         'build',
         '--package-path',
-        join(REPO, 'apps/kairo-ios'),
+        iosDir,
         '--scratch-path',
         SWIFT_SCRATCH,
         '-Xswiftc',
@@ -90,6 +118,8 @@ function ensureSwiftHostProbe() {
       ],
       { cwd: REPO, stdio: 'pipe', timeout: 240_000 },
     );
+    mkdirSync(SWIFT_SCRATCH, { recursive: true });
+    writeFileSync(stampPath, `${currentHash}\n`, 'utf8');
   }
   return SWIFT_PROBE;
 }
@@ -99,7 +129,7 @@ function buildOneChunkFixture(tmpDir) {
   const coreEntriesObj = {
     format: 'nsrs-offline-dictionary-core-chunk/v2',
     version: 2,
-    chunkId: 'c-00',
+    chunkId: 'e-00',
     kind: 'entries',
     entries: {
       ame: { lemma: '雨', reading: 'あめ', glosses: ['rain'], source: 'JMdict', sourceId: '1170650' },
@@ -108,9 +138,10 @@ function buildOneChunkFixture(tmpDir) {
   const coreKanjiObj = {
     format: 'nsrs-offline-dictionary-core-chunk/v2',
     version: 2,
-    chunkId: 'c-01',
+    chunkId: 'kanji',
     kind: 'kanji',
     kanji: { 雨: { readings: ['ウ', 'あめ'], meanings: ['rain'] } },
+    reviewedEntries: {},
     attribution: { source: 'EDRDG', license: 'CC BY-SA 4.0' },
     jmdictPin: { release: '3.6.2+20260803141815' },
   };
@@ -144,24 +175,27 @@ function buildOneChunkFixture(tmpDir) {
   const shardGz = gzipSync(shardJson, { level: 9 });
   const coreChunks = [
     {
-      id: 'c-00',
+      id: 'e-00',
       kind: 'entries',
-      path: 'core/c-00.json.gz',
+      path: 'core/e-00.json.gz',
       gzipBytes: core0Gz.length,
       gzipSha256: sha256(core0Gz),
       jsonBytes: core0Json.length,
       jsonSha256: sha256(core0Json),
       count: 1,
+      firstKey: 'ame',
+      lastKey: 'ame',
     },
     {
-      id: 'c-01',
+      id: 'kanji',
       kind: 'kanji',
-      path: 'core/c-01.json.gz',
+      path: 'core/kanji.json.gz',
       gzipBytes: core1Gz.length,
       gzipSha256: sha256(core1Gz),
       jsonBytes: core1Json.length,
       jsonSha256: sha256(core1Json),
       count: 1,
+      reviewedCount: 0,
     },
   ];
   const shardMeta = {
@@ -220,8 +254,8 @@ function buildOneChunkFixture(tmpDir) {
   mkdirSync(join(dir, 'core'), { recursive: true });
   mkdirSync(join(dir, 'shards'), { recursive: true });
   writeFileSync(join(dir, 'manifest.json'), manifestBytes);
-  writeFileSync(join(dir, 'core/c-00.json.gz'), core0Gz);
-  writeFileSync(join(dir, 'core/c-01.json.gz'), core1Gz);
+  writeFileSync(join(dir, 'core/e-00.json.gz'), core0Gz);
+  writeFileSync(join(dir, 'core/kanji.json.gz'), core1Gz);
   writeFileSync(join(dir, 'shards/p-000.json.gz'), shardGz);
   const catalog = [
     {
@@ -499,8 +533,8 @@ describe('PR-5.5 Sharded Passages: Step 1 (1-Chunk 3-Transport Proof)', () => {
         let failShardOnce = true;
         const filesMap = new Map([
           ['data/shared-study/dictionary-v2/manifest.json', fx.manifestBytes],
-          ['data/shared-study/dictionary-v2/core/c-00.json.gz', fx.core0Gz],
-          ['data/shared-study/dictionary-v2/core/c-01.json.gz', fx.core1Gz],
+          ['data/shared-study/dictionary-v2/core/e-00.json.gz', fx.core0Gz],
+          ['data/shared-study/dictionary-v2/core/kanji.json.gz', fx.core1Gz],
           ['data/shared-study/dictionary-v2/shards/p-000.json.gz', fx.shardGz],
         ]);
         const net = async (path) => {
@@ -563,8 +597,8 @@ describe('PR-5.5 Sharded Passages: Step 1 (1-Chunk 3-Transport Proof)', () => {
           cpSync(fx.dir, join(siteDir, 'data/shared-study/dictionary-v2'), { recursive: true });
           const cat = makeAssetCatalogDir(siteDir, [
             'data/shared-study/dictionary-v2/manifest.json',
-            'data/shared-study/dictionary-v2/core/c-00.json.gz',
-            'data/shared-study/dictionary-v2/core/c-01.json.gz',
+            'data/shared-study/dictionary-v2/core/e-00.json.gz',
+            'data/shared-study/dictionary-v2/core/kanji.json.gz',
             'data/shared-study/dictionary-v2/shards/p-000.json.gz',
           ]);
           swiftServer = await startSwiftLoopback(probePath, siteDir, cat.artifactSha256, cat.manifestSha256, 43231);
@@ -630,7 +664,7 @@ describe('PR-5.5 Sharded Passages: Step 1 (1-Chunk 3-Transport Proof)', () => {
           fetchCalls: 0,
           bootLoads: 0,
           afterLoads: 1,
-          reads: ['manifest.json', 'core/c-00.json.gz', 'core/c-01.json.gz', 'shards/p-000.json.gz'],
+          reads: ['manifest.json', 'core/kanji.json.gz', 'shards/p-000.json.gz', 'core/e-00.json.gz'],
           surface: '雨',
           lemma: '雨',
         });
@@ -662,8 +696,8 @@ describe('PR-5.5 Sharded Passages: Real 31,445-Passage Corpus & True < 10 MB Mem
     expect(manifest.totals.passages).toBe(31445);
     expect(manifest.totals.entries).toBe(23799);
     expect(manifest.totals.kanji).toBe(2400);
-    expect(manifest.core.chunks.length).toBe(6);
-    expect(manifest.shards.length).toBe(106);
+    expect(manifest.core.chunks.length).toBe(7);
+    expect(manifest.shards.length).toBe(159);
 
     for (const chunk of manifest.core.chunks) {
       expect(chunk.jsonBytes).toBeLessThanOrEqual(MAX_CORE_CHUNK_JSON_BYTES);
@@ -691,11 +725,11 @@ describe('PR-5.5 Sharded Passages: Real 31,445-Passage Corpus & True < 10 MB Mem
       readFileSync(join(SHARED_STUDY_DIR, 'BUILD.json')),
       SHARED_STUDY_DIR,
     );
-    expect(verified.dictionaryShardCount).toBe(106);
-    expect(verified.dictionaryCoreChunkCount).toBe(6);
+    expect(verified.dictionaryShardCount).toBe(159);
+    expect(verified.dictionaryCoreChunkCount).toBe(7);
   });
 
-  it('keeps true physical peakDecodedDictionaryBytes strictly < 10,000,000 B (< 10 MB decimal) across boot and multi-shard evict-before-load', { timeout: 60_000 }, async () => {
+  it('keeps true physical peakDecodedDictionaryBytes AND real V8 --expose-gc retained heap strictly < 10,000,000 B across boot, largest shard, and multi-shard swaps', { timeout: 90_000 }, async () => {
     const { binding, build, catalog, registry, grammarMod, reviews } = loadFullBunkiCatalog();
     const preparedGrammar = await grammar.prepareGrammarModule(grammarMod, {
       identityRegistry: registry,
@@ -720,18 +754,16 @@ describe('PR-5.5 Sharded Passages: Real 31,445-Passage Corpus & True < 10 MB Mem
         return new Response(readFileSync(join(SHARED_STUDY_DIR, rel)), { status: 200 });
       },
     });
+    // Boot MUST load ONLY manifest.json + core/kanji.json.gz (ZERO entry chunks & ZERO passage shards at boot!).
     expect(fetched).toEqual([
       'dictionary-v2/manifest.json',
-      'dictionary-v2/core/c-00.json.gz',
-      'dictionary-v2/core/c-01.json.gz',
-      'dictionary-v2/core/c-02.json.gz',
-      'dictionary-v2/core/c-03.json.gz',
-      'dictionary-v2/core/c-04.json.gz',
-      'dictionary-v2/core/c-05.json.gz',
+      'dictionary-v2/core/kanji.json.gz',
     ]);
 
     const dict = await prepareOfflineDictionary(loaded, fullCatalog);
+    expect(dict.entryCount).toBe(23799);
     expect(dict.memoryStats().shardLoads).toBe(0);
+    expect(dict.memoryStats().entryChunkLoads).toBe(0);
     expect(dict.memoryStats().bootDecodePeakBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
     expect(dict.memoryStats().peakDecodedDictionaryBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
 
@@ -761,6 +793,7 @@ describe('PR-5.5 Sharded Passages: Real 31,445-Passage Corpus & True < 10 MB Mem
 
     const finalStats = dict.memoryStats();
     expect(finalStats.shardLoads).toBeGreaterThanOrEqual(5);
+    expect(finalStats.entryChunkLoads).toBeGreaterThanOrEqual(1);
     expect(finalStats.shardEvictions).toBeGreaterThanOrEqual(finalStats.shardLoads - 1);
     expect(finalStats.evictedBeforeLoadCount).toBe(finalStats.shardEvictions);
     expect(finalStats.peakDecodedDictionaryBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
@@ -768,12 +801,78 @@ describe('PR-5.5 Sharded Passages: Real 31,445-Passage Corpus & True < 10 MB Mem
     await dict.ensureCardPassages(ippon);
     const exact = dict.resolveExact('一本', 'いっぽん');
     expect(exact).toMatchObject({ kind: 'dictionary', lemma: '一本', reading: 'いっぽん', source: 'JMdict' });
+
+    // Hard empirical gate: real V8 retained heap delta (node --expose-gc process.memoryUsage().heapUsed after GC)
+    // across boot, largest shard, ippon swap, and last-card swap MUST stay strictly < 10,000,000 B!
+    const heapProbe = `
+      import { readFileSync } from 'node:fs';
+      import { join } from 'node:path';
+      const corridor = ${JSON.stringify(CORRIDOR)};
+      const sharedDir = ${JSON.stringify(SHARED_STUDY_DIR)};
+      const engineDir = ${JSON.stringify(ENGINE_DIR)};
+      const { SHARED_DECKS, decodeSharedContent, sharedDictionaryBuild } = await import(join(corridor, 'shared-study-content.mjs'));
+      const { loadOfflineDictionary, compareCodepoints } = await import(join(engineDir, 'client/app/dictionary-loader.mjs'));
+      const { prepareOfflineDictionary } = await import(join(engineDir, 'client/player/dictionary.mjs'));
+      const binding = JSON.parse(readFileSync(join(corridor, 'data/shared-study-content.json'), 'utf8'));
+      const pin = JSON.parse(readFileSync(join(engineDir, 'client/vendor/fsrs-pin.json'), 'utf8'));
+      const decks = Object.fromEntries(SHARED_DECKS.map(id => [id, JSON.parse(readFileSync(join(corridor, 'decks/' + id + '/deck.json'), 'utf8'))]));
+      const { catalog } = decodeSharedContent(binding, decks, pin);
+      const build = JSON.parse(readFileSync(join(sharedDir, 'BUILD.json'), 'utf8'));
+      const manifest = JSON.parse(readFileSync(join(sharedDir, 'dictionary-v2/manifest.json'), 'utf8'));
+      const largestShard = manifest.shards.reduce((a, b) => (b.jsonBytes > a.jsonBytes ? b : a));
+      const ippon = catalog.find(e => e.noteGuid === 'nsrs-v-ee75dc6b2412');
+      const sortedVocab = catalog.filter(e => e.contractId === 'vocabulary.read.v1').sort((a, b) => compareCodepoints(a.taskKey, b.taskKey));
+      const lastCard = sortedVocab[sortedVocab.length - 1];
+      const gcHeap = () => { global.gc(); global.gc(); global.gc(); return process.memoryUsage().heapUsed; };
+      for (let i = 0; i < 5; i++) JSON.parse('{"warm":1}');
+      const baseHeap = gcHeap();
+      const loaded = await loadOfflineDictionary({
+        build: sharedDictionaryBuild(binding, build),
+        base: 'https://heap.local/data/shared-study/',
+        fetch: async (url) => new Response(readFileSync(join(sharedDir, url.slice('https://heap.local/data/shared-study/'.length))), { status: 200 }),
+      });
+      const dict = await prepareOfflineDictionary(loaded, catalog);
+      const bootHeapDelta = gcHeap() - baseHeap;
+      await dict.ensureShard(largestShard.id);
+      const largestShardHeapDelta = gcHeap() - baseHeap;
+      await dict.ensureCardPassages(ippon);
+      const ipponSwapHeapDelta = gcHeap() - baseHeap;
+      await dict.ensureCardPassages(lastCard);
+      const lastCardSwapHeapDelta = gcHeap() - baseHeap;
+      const stats = dict.memoryStats();
+      console.log(JSON.stringify({
+        entryCount: dict.entryCount,
+        largestShardId: largestShard.id,
+        largestShardJsonBytes: largestShard.jsonBytes,
+        bootHeapDelta,
+        largestShardHeapDelta,
+        ipponSwapHeapDelta,
+        lastCardSwapHeapDelta,
+        peakDecodedDictionaryBytes: stats.peakDecodedDictionaryBytes,
+        shardLoads: stats.shardLoads,
+        shardEvictions: stats.shardEvictions,
+        exactLemma: dict.resolveExact('一本', 'いっぽん')?.lemma ?? null,
+      }));
+    `;
+    const heapOut = execFileSync(
+      process.execPath,
+      ['--expose-gc', '--input-type=module', '-e', heapProbe],
+      { cwd: REPO, encoding: 'utf8', timeout: 60_000 },
+    );
+    const measured = JSON.parse(heapOut.trim().split('\n').pop());
+    expect(measured.entryCount).toBe(23799);
+    expect(measured.exactLemma).toBe('一本');
+    expect(measured.bootHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+    expect(measured.largestShardHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+    expect(measured.ipponSwapHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+    expect(measured.lastCardSwapHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+    expect(measured.peakDecodedDictionaryBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
   });
 });
 
 describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All 3 Transports', () => {
   it(
-    'Transport 1 (PWA SW): stages all 106 shards + 6 core chunks without caller inventory, goes offline, and reads a never-opened passage',
+    'Transport 1 (PWA SW): stages all 159 shards + 7 core chunks without caller inventory, goes offline, and reads a never-opened passage',
     { timeout: 120_000 },
     async () => {
       const server = await startCorridorHttpServer();
@@ -822,7 +921,7 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
           },
         );
         expect(stageResult.offlineReady).toBe(true);
-        expect(stageResult.verifiedCount).toBe(113); // manifest + 6 core chunks + 106 shards
+        expect(stageResult.verifiedCount).toBe(167); // manifest + 7 core chunks + 159 shards
 
         await page.waitForFunction(() => !!window.__LOADER__ && !!window.__DICT_MOD__, null, { timeout: 15_000 });
 
@@ -888,7 +987,7 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
       let swiftServer = null;
       let browser = null;
       try {
-        const { binding, build, catalog } = loadFullBunkiCatalog();
+        const { build, catalog } = loadFullBunkiCatalog();
         const ippon = catalog.find((e) => e.noteGuid === 'nsrs-v-ee75dc6b2412');
         const sortedVocab = catalog
           .filter((e) => e.contractId === 'vocabulary.read.v1')
@@ -910,6 +1009,11 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
         expect(existsSync(join(realSiteDir, 'data/shared-study/dictionary-v2/manifest.json'))).toBe(true);
 
         // Transport 2: serve the REAL built site through compiled Swift LoopbackServer.swift + AssetCatalog
+        // AND mount /decks/player/shared-frame.html inside a real browser <iframe> to prove CSP allows it!
+        browser = await chromium.launch({
+          headless: true,
+          executablePath: process.env.CHROMIUM_PATH || undefined,
+        });
         const probePath = ensureSwiftHostProbe();
         if (probePath) {
           swiftServer = await startSwiftLoopback(
@@ -919,21 +1023,74 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
             sha256(identityBytes),
             43233,
           );
+          const indexResp = await fetch(`${swiftServer.origin}/`);
+          expect(indexResp.status).toBe(200);
+          expect(indexResp.headers.get('content-security-policy')).toBe("frame-ancestors 'none'");
           const sharedFrameResp = await fetch(`${swiftServer.origin}/decks/player/shared-frame.html`);
           expect(sharedFrameResp.status).toBe(200);
-          const loaded = await loadOfflineDictionary({
-            build: sharedDictionaryBuild(binding, build),
-            base: `${swiftServer.origin}/data/shared-study/`,
-            fetch,
+          expect(sharedFrameResp.headers.get('content-security-policy')).toBe("frame-ancestors 'self'");
+
+          const loopbackPage = await browser.newPage();
+          const cspErrors = [];
+          loopbackPage.on('console', (msg) => {
+            if (/frame-ancestors|Content Security Policy/i.test(msg.text())) cspErrors.push(msg.text());
           });
-          const dict = await prepareOfflineDictionary(loaded, catalog);
-          expect(dict.memoryStats().shardLoads).toBe(0);
-          await dict.ensureCardPassages(ippon);
-          const segs = dict.segments(ippon, ippon.ja, 'passage');
-          expect(segs.length).toBeGreaterThan(0);
-          expect(dict.memoryStats().shardLoads).toBe(1);
-          expect(dict.memoryStats().peakDecodedDictionaryBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
-          expect(dict.resolveExact('一本', 'いっぽん')?.lemma).toBe('一本');
+          await loopbackPage.goto(`${swiftServer.origin}/`, { waitUntil: 'domcontentloaded' });
+          const grammarTaskList = catalog
+            .filter((e) => e.module === 'grammar')
+            .map(({ taskKey, noteGuid, contractId, module, ja, en, form, term, reading }) => ({
+              taskKey,
+              noteGuid,
+              contractId,
+              module,
+              ja,
+              en,
+              form,
+              term,
+              reading,
+            }));
+          const iframeProof = await loopbackPage.evaluate(
+            async ({ origin, entry, grammarTasks, buildJson }) => {
+              const iframe = document.createElement('iframe');
+              iframe.src = `${origin}/decks/player/shared-frame.html`;
+              const loadedFrame = new Promise((resolveFrame, rejectFrame) => {
+                iframe.onload = () => resolveFrame(true);
+                iframe.onerror = () => rejectFrame(new Error('iframe-load-failed'));
+              });
+              document.body.appendChild(iframe);
+              await loadedFrame;
+              const frameDoc = iframe.contentDocument;
+              const hasAppRoot = !!frameDoc?.getElementById('app');
+              const nativeImport = new Function('u', 'return import(u)');
+              const loaderMod = await nativeImport(`${origin}/vendor/shared-study-engine/client/app/dictionary-loader.mjs`);
+              const dictMod = await nativeImport(`${origin}/vendor/shared-study-engine/client/player/dictionary.mjs`);
+              const loaded = await loaderMod.loadOfflineDictionary({
+                build: buildJson,
+                base: `${origin}/data/shared-study/`,
+              });
+              const dict = await dictMod.prepareOfflineDictionary(loaded, [entry, ...grammarTasks]);
+              const bootLoads = dict.memoryStats().shardLoads;
+              await dict.ensureCardPassages(entry);
+              const segs = dict.segments(entry, entry.ja, 'passage');
+              return {
+                hasAppRoot,
+                bootLoads,
+                shardLoads: dict.memoryStats().shardLoads,
+                peakBytes: dict.memoryStats().peakDecodedDictionaryBytes,
+                segCount: segs?.length ?? 0,
+                exactLemma: dict.resolveExact('一本', 'いっぽん')?.lemma ?? null,
+              };
+            },
+            { origin: swiftServer.origin, entry: ippon, grammarTasks: grammarTaskList, buildJson: build },
+          );
+          await loopbackPage.close();
+          expect(cspErrors).toEqual([]);
+          expect(iframeProof.hasAppRoot).toBe(true);
+          expect(iframeProof.bootLoads).toBe(0);
+          expect(iframeProof.shardLoads).toBe(1);
+          expect(iframeProof.peakBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+          expect(iframeProof.segCount).toBeGreaterThan(0);
+          expect(iframeProof.exactLemma).toBe('一本');
           swiftServer.stop();
           swiftServer = null;
         }
@@ -956,16 +1113,12 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
         );
         const buildReceipt = JSON.parse(readFileSync(`${standalonePath}.build.json`, 'utf8'));
         expect(buildReceipt.embeddedSharedDictionaryV2).toMatchObject({
-          coreChunkCount: 6,
-          shardCount: 106,
-          blockCount: 113,
+          coreChunkCount: 7,
+          shardCount: 159,
+          blockCount: 167,
           wiredRuntime: true,
         });
 
-        browser = await chromium.launch({
-          headless: true,
-          executablePath: process.env.CHROMIUM_PATH || undefined,
-        });
         const page = await browser.newPage();
         await page.addInitScript(() => {
           window.__FETCH_CALLS__ = 0;
@@ -977,59 +1130,52 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
         await page.goto(pathToFileURL(standalonePath).href, { waitUntil: 'domcontentloaded' });
         await page.waitForFunction(() => !!window.__KAIRO_SHARED_DICTIONARY_V2__, null, { timeout: 30_000 });
 
-        const grammarTaskList = catalog
-          .filter((e) => e.module === 'grammar')
-          .map(({ taskKey, noteGuid, contractId, module, ja, en, form, term, reading }) => ({
-            taskKey,
-            noteGuid,
-            contractId,
-            module,
-            ja,
-            en,
-            form,
-            term,
-            reading,
-          }));
+        // Call window.__KAIRO_SHARED_DICTIONARY_V2__.open() with ZERO checkout-supplied catalog!
+        // Proves both a grammar-chunk shard (p-001, containing grammarTaskKey) AND ippon's vocab shard work self-contained!
+        const grammarChunkKey = '["nsrs-g-afdc3ceac80a","grammar.cloze.v1","nsrs-g-afdc3ceac80a:example:2"]|passage';
+        const ipponKey = `${ippon.taskKey}|passage`;
+        const lastKey = `${lastCard.taskKey}|passage`;
         const result = await page.evaluate(
-          async ({ cardA, cardB, grammarTasks }) => {
-            const { dictionary: dict, store } = await window.__KAIRO_SHARED_DICTIONARY_V2__.open([
-              cardA,
-              cardB,
-              ...grammarTasks,
-            ]);
+          async ({ grammarChunkKey: gKey, ipponKey: iKey, lastKey: lKey }) => {
+            const { dictionary: dict, store } = await window.__KAIRO_SHARED_DICTIONARY_V2__.open();
             const bootStats = dict.memoryStats();
-            await dict.ensureCardPassages(cardA);
-            const segsA = dict.segments(cardA, cardA.ja, 'passage');
-            const statsAfterA = dict.memoryStats();
-            await dict.ensureCardPassages(cardB);
-            const segsB = dict.segments(cardB, cardB.ja, 'passage');
-            const statsAfterB = dict.memoryStats();
+            const bootReads = [...store.stats().reads];
+            const grammarRec = await dict.ensurePassage(gKey);
+            const hasResolvedGrammarChunk = Boolean(grammarRec?.chunks?.some((c) => c.grammarTaskKey && c.grammar));
+            const ipponRec = await dict.ensurePassage(iKey);
+            const statsAfterIppon = dict.memoryStats();
+            const lastRec = await dict.ensurePassage(lKey);
+            const statsAfterLast = dict.memoryStats();
             return {
               protocol: window.location.protocol,
               standaloneFlag: window.__CORRIDOR_STANDALONE__,
               fetchCalls: window.__FETCH_CALLS__,
+              entryCount: dict.entryCount,
               bootLoads: bootStats.shardLoads,
-              reads: store.stats().reads,
-              segsACount: segsA?.length ?? 0,
-              segsBCount: segsB?.length ?? 0,
-              statsAfterA,
-              statsAfterB,
+              bootReads,
+              hasResolvedGrammarChunk,
+              ipponTokens: ipponRec?.tokens?.length ?? 0,
+              lastTokens: lastRec?.tokens?.length ?? 0,
+              statsAfterIppon,
+              statsAfterLast,
               exactLemma: dict.resolveExact('一本', 'いっぽん')?.lemma,
             };
           },
-          { cardA: ippon, cardB: lastCard, grammarTasks: grammarTaskList },
+          { grammarChunkKey, ipponKey, lastKey },
         );
 
         expect(result.protocol).toBe('file:');
         expect(result.standaloneFlag).toBe(true);
         expect(result.fetchCalls).toBe(0);
+        expect(result.entryCount).toBe(23799);
         expect(result.bootLoads).toBe(0);
-        expect(result.reads.length).toBe(9); // manifest + 6 core chunks + 2 distinct shards out of 106
-        expect(result.segsACount).toBeGreaterThan(0);
-        expect(result.segsBCount).toBeGreaterThan(0);
-        expect(result.statsAfterB.shardLoads).toBe(2);
-        expect(result.statsAfterB.shardEvictions).toBe(1);
-        expect(result.statsAfterB.peakDecodedDictionaryBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+        expect(result.bootReads).toEqual(['manifest.json', 'core/kanji.json.gz']);
+        expect(result.hasResolvedGrammarChunk).toBe(true);
+        expect(result.ipponTokens).toBeGreaterThan(0);
+        expect(result.lastTokens).toBeGreaterThan(0);
+        expect(result.statsAfterLast.shardLoads).toBe(3);
+        expect(result.statsAfterLast.shardEvictions).toBe(2);
+        expect(result.statsAfterLast.peakDecodedDictionaryBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
         expect(result.exactLemma).toBe('一本');
       } finally {
         swiftServer?.stop();

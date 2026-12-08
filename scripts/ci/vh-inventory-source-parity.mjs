@@ -49,7 +49,7 @@ const PRODUCER_PINS = Object.freeze({
   // the recordImports map still declares 9 rows.
   // 2026-12-09 (PR-5.5 sharded-passages): added v2-sharded dictionary manifest graph traversal and opt-in inert base64
   // shard embedding helpers for standalone file:// HTML; the recordImports map still declares 9 rows.
-  [`${P}build-standalone.mjs`]: '797927f15a4b6e6e5d4df2e81e523abd97856122fff2db6ce3255c6c1920df89',
+  [`${P}build-standalone.mjs`]: 'bb28f0774331bb84c2f4319f05fda388c428b7d9919fdf85bb322aeeccc3e18b',
   [`${P}verify-sense-truth.mjs`]:
     '315786beb7763d8d847d5eb04a8e399df769aa1a07ece364a15795181c6854f6',
   [`${P}sense-grok-case.mjs`]: 'f968617684b38ece18d40cde2d645ae3f8c2de0eb0e59d5b7f7f0e5e3eaab367',

@@ -63,8 +63,10 @@ enum CoreChecks {
                 "sw.js": Data(),
                 "manifest.webmanifest": Data("{}".utf8),
                 "audio.m4a": Data((0..<255).map(UInt8.init)),
-                "data/shared-study/dictionary-v2/manifest.json": Data("{\"format\":\"nsrs-offline-dictionary/v2-sharded\",\"version\":2,\"core\":{\"chunks\":[{\"id\":\"c-00\",\"path\":\"core/c-00.json.gz\"}]},\"shards\":[{\"id\":\"p-000\",\"path\":\"shards/p-000.json.gz\"}]}".utf8),
-                "data/shared-study/dictionary-v2/core/c-00.json.gz": Data([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0xae, 0x05, 0x00, 0x43, 0xbe, 0xb7, 0xe8, 0x02, 0x00, 0x00, 0x00]),
+                "decks/player/shared-frame.html": Data("<!doctype html><title>Shared Frame</title><div id=\"app\"></div>".utf8),
+                "data/shared-study/dictionary-v2/manifest.json": Data("{\"format\":\"nsrs-offline-dictionary/v2-sharded\",\"version\":2,\"core\":{\"chunks\":[{\"id\":\"e-00\",\"path\":\"core/e-00.json.gz\"},{\"id\":\"kanji\",\"path\":\"core/kanji.json.gz\"}]},\"shards\":[{\"id\":\"p-000\",\"path\":\"shards/p-000.json.gz\"}]}".utf8),
+                "data/shared-study/dictionary-v2/core/e-00.json.gz": Data([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0xae, 0x05, 0x00, 0x43, 0xbe, 0xb7, 0xe8, 0x02, 0x00, 0x00, 0x00]),
+                "data/shared-study/dictionary-v2/core/kanji.json.gz": Data([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0xae, 0x05, 0x00, 0x43, 0xbe, 0xb7, 0xe8, 0x02, 0x00, 0x00, 0x00]),
                 "data/shared-study/dictionary-v2/shards/p-000.json.gz": Data([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0xae, 0x05, 0x00, 0x43, 0xbe, 0xb7, 0xe8, 0x02, 0x00, 0x00, 0x00]),
             ]
             let entries: [[String: Any]] = try values.keys.sorted().map { path in
@@ -92,13 +94,23 @@ enum CoreChecks {
 
             current = "localhost-over-ipv4-loopback"
             let (localData, localReply) = try await URLSession.shared.data(from: URL(string: "http://localhost:\(port)/")!)
-            try check((localReply as? HTTPURLResponse)?.statusCode == 200 && localData == values["index.html"])
+            let localHttp = localReply as? HTTPURLResponse
+            try check(localHttp?.statusCode == 200 && localData == values["index.html"])
+            try check(localHttp?.value(forHTTPHeaderField: "Content-Security-Policy") == "frame-ancestors 'none'")
+            passed.append(current)
+
+            current = "shared-frame-csp-allows-same-origin-iframe-only"
+            let (frameData, frameReply) = try await URLSession.shared.data(from: URL(string: "http://localhost:\(port)/decks/player/shared-frame.html")!)
+            let frameHttp = frameReply as? HTTPURLResponse
+            try check(frameHttp?.statusCode == 200 && frameData == values["decks/player/shared-frame.html"])
+            try check(frameHttp?.value(forHTTPHeaderField: "Content-Security-Policy") == "frame-ancestors 'self'")
             passed.append(current)
 
             current = "sharded-dictionary-v2-raw-bytes"
             for rel in [
                 "data/shared-study/dictionary-v2/manifest.json",
-                "data/shared-study/dictionary-v2/core/c-00.json.gz",
+                "data/shared-study/dictionary-v2/core/e-00.json.gz",
+                "data/shared-study/dictionary-v2/core/kanji.json.gz",
                 "data/shared-study/dictionary-v2/shards/p-000.json.gz",
             ] {
                 let (data, reply) = try await URLSession.shared.data(from: URL(string: "http://localhost:\(port)/\(rel)")!)

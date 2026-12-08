@@ -146,17 +146,33 @@ function normalizeManifest(raw){
  if(!c||typeof c!=='object'||!Array.isArray(c.chunks)||!c.chunks.length)throw Error('Offline dictionary core metadata invalid');
  const maxCoreChunkJsonBytes=c.maxChunkJsonBytes;
  if(!Number.isSafeInteger(maxCoreChunkJsonBytes)||maxCoreChunkJsonBytes<512||maxCoreChunkJsonBytes>MAX_CORE_CHUNK_JSON_BYTES)throw Error('Offline dictionary core chunk byte bound invalid');
- const coreChunks=[],seenCoreIds=new Set();
- let coreTotalGzip=0,coreTotalJson=0,kanjiChunkCount=0;
+ const coreChunks=[],entryChunks=[],seenCoreIds=new Set();
+ let coreTotalGzip=0,coreTotalJson=0,kanjiChunkCount=0,totalEntriesCount=0,prevEntryLast=null;
  for(const chunk of c.chunks){
   if(!chunk||typeof chunk!=='object'||!SAFE_ID.test(chunk.id||'')||seenCoreIds.has(chunk.id)||!['entries','kanji'].includes(chunk.kind)||!SAFE_REL(chunk.path)||!Number.isSafeInteger(chunk.gzipBytes)||chunk.gzipBytes<1||chunk.gzipBytes>MAX_CORE_GZIP||!HEX64.test(chunk.gzipSha256||'')||!Number.isSafeInteger(chunk.jsonBytes)||chunk.jsonBytes<1||chunk.jsonBytes>maxCoreChunkJsonBytes||!HEX64.test(chunk.jsonSha256||'')||!Number.isSafeInteger(chunk.count)||chunk.count<0)throw Error('Offline dictionary core chunk metadata invalid');
   seenCoreIds.add(chunk.id);
   coreTotalGzip+=chunk.gzipBytes;
   coreTotalJson+=chunk.jsonBytes;
-  if(chunk.kind==='kanji')kanjiChunkCount++;
-  coreChunks.push(Object.freeze({id:chunk.id,kind:chunk.kind,path:chunk.path,gzipBytes:chunk.gzipBytes,gzipSha256:chunk.gzipSha256,jsonBytes:chunk.jsonBytes,jsonSha256:chunk.jsonSha256,count:chunk.count}));
+  if(chunk.kind==='entries'){
+   if(chunk.count>0){
+    if(typeof chunk.firstKey!=='string'||!chunk.firstKey||typeof chunk.lastKey!=='string'||!chunk.lastKey)throw Error(`Offline dictionary core entry chunk key range missing: ${chunk.id}`);
+    if(compareCodepoints(chunk.firstKey,chunk.lastKey)>0)throw Error(`Offline dictionary core entry chunk key range inverted: ${chunk.id}`);
+    if(prevEntryLast!==null&&compareCodepoints(prevEntryLast,chunk.firstKey)>=0)throw Error(`Offline dictionary core entry chunk ranges overlap or out of order: ${chunk.id}`);
+    prevEntryLast=chunk.lastKey;
+   }else if(chunk.firstKey!==null||chunk.lastKey!==null){
+    throw Error(`Offline dictionary empty core entry chunk bounds invalid: ${chunk.id}`);
+   }
+   totalEntriesCount+=chunk.count;
+   const norm=Object.freeze({id:chunk.id,kind:chunk.kind,path:chunk.path,gzipBytes:chunk.gzipBytes,gzipSha256:chunk.gzipSha256,jsonBytes:chunk.jsonBytes,jsonSha256:chunk.jsonSha256,count:chunk.count,firstKey:chunk.firstKey,lastKey:chunk.lastKey});
+   coreChunks.push(norm);
+   entryChunks.push(norm);
+  }else{
+   if(!Number.isSafeInteger(chunk.reviewedCount)||chunk.reviewedCount<0)throw Error(`Offline dictionary core kanji reviewedCount invalid: ${chunk.id}`);
+   kanjiChunkCount++;
+   coreChunks.push(Object.freeze({id:chunk.id,kind:chunk.kind,path:chunk.path,gzipBytes:chunk.gzipBytes,gzipSha256:chunk.gzipSha256,jsonBytes:chunk.jsonBytes,jsonSha256:chunk.jsonSha256,count:chunk.count,reviewedCount:chunk.reviewedCount}));
+  }
  }
- if(kanjiChunkCount!==1||coreTotalGzip>MAX_CORE_GZIP||coreTotalJson>MAX_CORE_JSON)throw Error('Offline dictionary core totals invalid');
+ if(kanjiChunkCount!==1||entryChunks.length<1||coreTotalGzip>MAX_CORE_GZIP||coreTotalJson>MAX_CORE_JSON)throw Error('Offline dictionary core totals invalid');
  if(!Array.isArray(raw.shards))throw Error('Offline dictionary shards list missing');
  const shards=[],seenIds=new Set();
  let prevLast=null;
@@ -170,6 +186,8 @@ function normalizeManifest(raw){
  if(!HEX64.test(raw.contentHash||''))throw Error('Offline dictionary contentHash missing');
  return {
   core:Object.freeze({maxChunkJsonBytes:maxCoreChunkJsonBytes,totalGzipBytes:coreTotalGzip,totalJsonBytes:coreTotalJson,chunks:Object.freeze(coreChunks)}),
+  entryChunks:Object.freeze(entryChunks),
+  totalEntriesCount,
   shards:Object.freeze(shards),
  };
 }
@@ -196,48 +214,68 @@ export async function loadOfflineDictionaryV2({fetch:request=globalThis.fetch,bu
  const manifestSha256=await dictionaryHash(manifestBytes);
  if(build?.dictionaryManifestSha256&&manifestSha256!==build.dictionaryManifestSha256)throw Error('Offline dictionary manifest hash mismatch');
  const manifest=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(manifestBytes));
- const {core:coreMeta,shards:shardList}=normalizeManifest(manifest);
+ const {core:coreMeta,entryChunks,totalEntriesCount,shards:shardList}=normalizeManifest(manifest);
  const actualContentHash=await computeShardedManifestContentHash(manifest);
  if(actualContentHash!==manifest.contentHash)throw Error('Offline dictionary manifest contentHash mismatch');
  if(build?.dictionaryContentHash&&manifest.contentHash!==build.dictionaryContentHash)throw Error('Offline dictionary contentHash mismatch');
  if(build?.dictionaryShardCount!==undefined&&shardList.length!==build.dictionaryShardCount)throw Error('Offline dictionary shard count mismatch');
  if(build?.dictionaryCoreChunkCount!==undefined&&coreMeta.chunks.length!==build.dictionaryCoreChunkCount)throw Error('Offline dictionary core chunk count mismatch');
 
- // Boot loads ONLY core chunks sequentially (each <= 1.2 MB JSON, zero chunks[] double-buffering).
- // Zero passage shards are fetched at boot.
- const entries={},kanji={};
- let attribution=null,source=null,jmdictPin=null;
- let coreLoadedJsonBytes=0,bootDecodePeakBytes=0;
+ // Boot loads ONLY the compact kanji/reviewedEntries chunk (<= 1.0 MB JSON).
+ // ZERO JMdict entry chunks (core/e-NN.json.gz) and ZERO passage shards are
+ // fetched or decoded at boot — keeping retained V8 heap well under 10 MB.
  const decoder=new TextDecoder('utf-8',{fatal:true});
+ const kanjiChunk=coreMeta.chunks.find(c=>c.kind==='kanji');
+ if(!kanjiChunk)throw Error('Offline dictionary core kanji chunk missing');
 
- for(const chunk of coreMeta.chunks){
-  let chunkGzip=await readResourceBytes(chunk.path,chunk.gzipBytes,{base:dictBase,request,embeddedStore,expectedBytes:chunk.gzipBytes});
-  if(chunkGzip.byteLength!==chunk.gzipBytes||await dictionaryHash(chunkGzip)!==chunk.gzipSha256)throw Error(`Offline dictionary core compressed hash mismatch: ${chunk.id}`);
-  let chunkJsonBytes=await gunzipBounded(chunkGzip,chunk.jsonBytes,chunk.jsonBytes);
-  bootDecodePeakBytes=Math.max(bootDecodePeakBytes,coreLoadedJsonBytes+chunk.gzipBytes+chunk.jsonBytes);
-  chunkGzip=null;
-  if(chunkJsonBytes.byteLength!==chunk.jsonBytes||await dictionaryHash(chunkJsonBytes)!==chunk.jsonSha256)throw Error(`Offline dictionary core JSON hash mismatch: ${chunk.id}`);
-  // Account honestly for concurrent Uint8Array + decoded UTF-8 string during JSON.parse.
-  let chunkText=decoder.decode(chunkJsonBytes);
-  bootDecodePeakBytes=Math.max(bootDecodePeakBytes,coreLoadedJsonBytes+chunk.jsonBytes*2);
-  const parsed=JSON.parse(chunkText);
-  chunkJsonBytes=null;
-  chunkText=null;
-  if(parsed?.format!==V2_CORE_CHUNK_FORMAT||parsed.version!==2||parsed.chunkId!==chunk.id||parsed.kind!==chunk.kind)throw Error(`Offline dictionary core payload invalid: ${chunk.id}`);
-  if(chunk.kind==='entries'){
-   if(!parsed.entries||typeof parsed.entries!=='object'||Array.isArray(parsed.entries)||Object.keys(parsed.entries).length!==chunk.count)throw Error(`Offline dictionary core entries invalid: ${chunk.id}`);
-   for(const [k,v] of Object.entries(parsed.entries))entries[k]=v;
-  }else{
-   if(!parsed.kanji||typeof parsed.kanji!=='object'||Array.isArray(parsed.kanji)||Object.keys(parsed.kanji).length!==chunk.count||!parsed.attribution)throw Error(`Offline dictionary core kanji invalid: ${chunk.id}`);
-   for(const [k,v] of Object.entries(parsed.kanji))kanji[k]=v;
-   attribution=parsed.attribution;
-   source=parsed.source??manifest.source??null;
-   jmdictPin=parsed.jmdictPin??manifest.jmdictPin??null;
-  }
-  coreLoadedJsonBytes+=chunk.jsonBytes;
-  bootDecodePeakBytes=Math.max(bootDecodePeakBytes,coreLoadedJsonBytes);
+ let kanjiGzip=await readResourceBytes(kanjiChunk.path,kanjiChunk.gzipBytes,{base:dictBase,request,embeddedStore,expectedBytes:kanjiChunk.gzipBytes});
+ if(kanjiGzip.byteLength!==kanjiChunk.gzipBytes||await dictionaryHash(kanjiGzip)!==kanjiChunk.gzipSha256)throw Error(`Offline dictionary core compressed hash mismatch: ${kanjiChunk.id}`);
+ let kanjiJsonBytes=await gunzipBounded(kanjiGzip,kanjiChunk.jsonBytes,kanjiChunk.jsonBytes);
+ let bootDecodePeakBytes=kanjiChunk.gzipBytes+kanjiChunk.jsonBytes;
+ kanjiGzip=null;
+ if(kanjiJsonBytes.byteLength!==kanjiChunk.jsonBytes||await dictionaryHash(kanjiJsonBytes)!==kanjiChunk.jsonSha256)throw Error(`Offline dictionary core JSON hash mismatch: ${kanjiChunk.id}`);
+ let kanjiText=decoder.decode(kanjiJsonBytes);
+ bootDecodePeakBytes=Math.max(bootDecodePeakBytes,kanjiChunk.jsonBytes*2);
+ const parsedKanji=JSON.parse(kanjiText);
+ kanjiJsonBytes=null;
+ kanjiText=null;
+ if(parsedKanji?.format!==V2_CORE_CHUNK_FORMAT||parsedKanji.version!==2||parsedKanji.chunkId!==kanjiChunk.id||parsedKanji.kind!=='kanji')throw Error(`Offline dictionary core payload invalid: ${kanjiChunk.id}`);
+ if(!parsedKanji.kanji||typeof parsedKanji.kanji!=='object'||Array.isArray(parsedKanji.kanji)||Object.keys(parsedKanji.kanji).length!==kanjiChunk.count||!parsedKanji.attribution)throw Error(`Offline dictionary core kanji invalid: ${kanjiChunk.id}`);
+ const reviewedEntries=parsedKanji.reviewedEntries??{};
+ if(!reviewedEntries||typeof reviewedEntries!=='object'||Array.isArray(reviewedEntries)||Object.keys(reviewedEntries).length!==kanjiChunk.reviewedCount)throw Error(`Offline dictionary core reviewed entries invalid: ${kanjiChunk.id}`);
+ const kanji=parsedKanji.kanji;
+ const attribution=parsedKanji.attribution;
+ const source=parsedKanji.source??manifest.source??null;
+ const jmdictPin=parsedKanji.jmdictPin??manifest.jmdictPin??null;
+
+ const entryChunkById=new Map(entryChunks.map(c=>[c.id,c]));
+ async function loadEntryChunk(chunkId){
+  const meta=entryChunkById.get(chunkId);
+  if(!meta)throw Error(`Offline dictionary unknown entry chunk: ${chunkId}`);
+  let gzip=await readResourceBytes(meta.path,meta.gzipBytes,{base:dictBase,request,embeddedStore,expectedBytes:meta.gzipBytes});
+  if(gzip.byteLength!==meta.gzipBytes||await dictionaryHash(gzip)!==meta.gzipSha256)throw Error(`Offline dictionary core compressed hash mismatch: ${chunkId}`);
+  let jsonBytes=await gunzipBounded(gzip,meta.jsonBytes,meta.jsonBytes);
+  const gunzipPeakBytes=meta.gzipBytes+meta.jsonBytes;
+  gzip=null;
+  if(jsonBytes.byteLength!==meta.jsonBytes||await dictionaryHash(jsonBytes)!==meta.jsonSha256)throw Error(`Offline dictionary core JSON hash mismatch: ${chunkId}`);
+  let text=decoder.decode(jsonBytes);
+  const parsePeakBytes=meta.jsonBytes*2;
+  const parsed=JSON.parse(text);
+  jsonBytes=null;
+  text=null;
+  if(parsed?.format!==V2_CORE_CHUNK_FORMAT||parsed.version!==2||parsed.chunkId!==chunkId||parsed.kind!=='entries'||!parsed.entries||typeof parsed.entries!=='object'||Array.isArray(parsed.entries))throw Error(`Offline dictionary core entries invalid: ${chunkId}`);
+  const keys=Object.keys(parsed.entries);
+  if(keys.length!==meta.count)throw Error(`Offline dictionary core entries count mismatch: ${chunkId}`);
+  if(keys.length>0&&(keys[0]!==meta.firstKey||keys[keys.length-1]!==meta.lastKey))throw Error(`Offline dictionary core entries range mismatch: ${chunkId}`);
+  return {
+   chunkId,
+   meta,
+   entries:parsed.entries,
+   gzipBytes:meta.gzipBytes,
+   jsonBytes:meta.jsonBytes,
+   decodePeakBytes:Math.max(gunzipPeakBytes,parsePeakBytes),
+  };
  }
- if(!attribution)throw Error('Offline dictionary core attribution missing');
 
  const shardById=new Map(shardList.map(s=>[s.id,s]));
  async function loadShard(shardId){
@@ -271,15 +309,19 @@ export async function loadOfflineDictionaryV2({fetch:request=globalThis.fetch,bu
   version:2,
   manifest:Object.freeze({...manifest,core:coreMeta,shards:shardList}),
   manifestSha256,
-  entries,
   kanji,
+  reviewedEntries,
+  entryChunks,
+  totalEntriesCount,
   attribution,
   source,
   jmdictPin,
   coreChunkCount:coreMeta.chunks.length,
+  coreBootJsonBytes:kanjiChunk.jsonBytes,
   coreGzipBytes:coreMeta.totalGzipBytes,
   coreJsonBytes:coreMeta.totalJsonBytes,
   bootDecodePeakBytes,
+  loadEntryChunk,
   loadShard,
  });
 }
