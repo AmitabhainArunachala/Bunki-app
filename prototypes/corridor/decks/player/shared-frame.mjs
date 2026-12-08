@@ -87,7 +87,7 @@ try {
     });
     const tabNonce=typeof crypto?.randomUUID==='function'?crypto.randomUUID():`tab-${Math.random().toString(16).slice(2)}`;
     const onSwMessage=(event)=>{
-      if(event.source&&event.source!==swContainer.controller)return;
+      if(!swContainer.controller||event.source!==swContainer.controller)return;
       const msg=event.data;
       if(msg?.type!=='nsrs-offline-dict/v2'||msg.buildId!==dictBuildId)return;
       if(msg.event==='OFFLINE_READY_WITHDRAWN'){
@@ -119,23 +119,33 @@ try {
       return controller;
     };
     const pinTabToTargetBuild=async(checkStale=null)=>{
-      if(swDisposed||checkStale?.())return {controller:null,pinned:false,failed:false};
+      if(swDisposed||checkStale?.())return {controller:null,pinned:false,failed:false,stale:true};
       const controller=await resolveController();
-      if(!controller||swDisposed||checkStale?.())return {controller:null,pinned:false,failed:false};
+      if(swDisposed||checkStale?.())return {controller:null,pinned:false,failed:false,stale:true};
+      if(!controller)return {controller:null,pinned:false,failed:false,stale:false};
       const res=await swRpc(controller,{type:'nsrs-offline-dict/v2',action:'PIN_TAB',buildId:dictBuildId,tabId:tabNonce},PIN_RPC_TIMEOUT_MS);
-      if(swDisposed||checkStale?.())return {controller:null,pinned:false,failed:false};
-      if(res?.ok===true&&res?.pinned===true)return {controller,pinned:true,failed:false};
+      if(swDisposed||checkStale?.())return {controller:null,pinned:false,failed:false,stale:true};
+      if(res?.ok===true&&res?.pinned===true)return {controller,pinned:true,failed:false,stale:false};
       dictOfflineState.offlineReady=false;
       dictOfflineState.status='pin-failed';
       dictOfflineState.missing=[];
       document.documentElement.dataset.dictionaryOfflineReady='false';
-      return {controller,pinned:false,failed:true,error:res?.error||'pin-timeout'};
+      return {controller,pinned:false,failed:true,stale:false,error:res?.error||'pin-timeout'};
     };
-    startAutoStage=async()=>{
+    startAutoStage=async({onlyIfIdle=false}={})=>{
       if(swDisposed)return;
+      if(onlyIfIdle&&stageEpoch>0)return;
       const myEpoch=++stageEpoch;
       const pin=await pinTabToTargetBuild(()=>myEpoch!==stageEpoch);
-      if(swDisposed||myEpoch!==stageEpoch||!pin.controller||!pin.pinned)return;
+      if(swDisposed||myEpoch!==stageEpoch||pin.stale)return;
+      if(!pin.controller){
+        dictOfflineState.offlineReady=false;
+        dictOfflineState.status='no-controller';
+        dictOfflineState.missing=[];
+        document.documentElement.dataset.dictionaryOfflineReady='false';
+        return;
+      }
+      if(!pin.pinned)return;
       const controller=pin.controller;
       const boundToController=swContainer.controller===controller;
       if(swContainer.controller&&swContainer.controller!==controller)return;
@@ -186,12 +196,30 @@ try {
       if(ctrl){try{ctrl.postMessage({type:'nsrs-offline-dict/v2',action:'UNPIN_TAB',tabId:tabNonce});}catch{}}
     };
     // MUST await PIN_TAB BEFORE loading manifest.json so SW scopes fetches to this buildId.
-    // Fail closed if an active SW controller refuses or times out PIN_TAB so this frame never
-    // reads an unpinned stale manifest from a previous SW build.
-    const initialPin=await pinTabToTargetBuild();
-    if(initialPin.failed){
-      disposeSwDict();
-      throw Error(`shared-dictionary-pin-failed:${initialPin.error}`);
+    // Fail closed if the CURRENT active SW controller refuses or times out PIN_TAB, while never
+    // allowing a delayed failure from a replaced controller to unpin the replacement or abort boot.
+    let initialPinAttempts=0;
+    while(!swDisposed){
+      const initialEpoch=stageEpoch;
+      const initialController=swContainer.controller||null;
+      const initialPin=await pinTabToTargetBuild(()=>{
+        if(stageEpoch!==initialEpoch)return true;
+        if(initialController&&swContainer.controller!==initialController)return true;
+        if(!initialController&&swContainer.controller)return true;
+        return false;
+      });
+      if(initialPin.stale){
+        if(swContainer.controller&&initialPinAttempts<3){
+          initialPinAttempts+=1;
+          continue;
+        }
+        break;
+      }
+      if(initialPin.failed){
+        disposeSwDict();
+        throw Error(`shared-dictionary-pin-failed:${initialPin.error}`);
+      }
+      break;
     }
   }
   const dictionaryInput=await loadOfflineDictionary({
@@ -319,7 +347,7 @@ try {
   };
   window.addEventListener('resize', onResize);
   if(params.get('start')==='1')root.querySelector('[data-start]')?.click();
-  if(startAutoStage)void startAutoStage();
+  if(startAutoStage)void startAutoStage({onlyIfIdle:true});
   window.bunkiSharedStudy=Object.freeze({app,backend:adapter.backend,store:adapter.store,catalog,dictionary,dictionaryOfflineState:dictOfflineState});
   function onPagehide(event) {
     if (event?.persisted === true) return;

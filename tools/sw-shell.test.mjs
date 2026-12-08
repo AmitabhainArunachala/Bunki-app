@@ -1051,13 +1051,70 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
     expect(midStageRes.ok).toBe(true);
     expect(midStageRes.offlineReady).toBe(true);
 
-    // 10. Round 6 Item 1b: Failed withdrawal during STATUS + concurrent PIN_TAB + later UNPIN_TAB MUST keep persisted offlineReady === false!
+    // 9b. Round 7 Item 1: STAGE starting while PRUNE's control-cache write is paused MUST NOT have its cache deleted!
+    const pruneStageStores = new Map();
+    let pausePrunePutArmed = false;
+    let markPrunePutPaused = null;
+    const prunePutPaused = new Promise((r) => {
+      markPrunePutPaused = r;
+    });
+    let releasePrunePut = null;
+    const prunePutGate = new Promise((r) => {
+      releasePrunePut = r;
+    });
+    const pruneStageWorker = makeManagedWorker(pruneStageStores, {
+      onControlPut: async () => {
+        if (pausePrunePutArmed) {
+          pausePrunePutArmed = false;
+          markPrunePutPaused();
+          await prunePutGate;
+        }
+      },
+    });
+    const psInit = await pruneStageWorker.send(
+      { ...stagePayload, buildId: 'build-v2-ps-race' },
+      'client-ps-dead',
+    );
+    expect(psInit.offlineReady).toBe(true);
+    pausePrunePutArmed = true;
+    const psPruneP = pruneStageWorker.send({ type: 'nsrs-offline-dict/v2', action: 'PRUNE' }, 'client-tab-a');
+    await prunePutPaused;
+    // Start STAGE for build-v2-ps-race WHILE PRUNE is paused inside its controlCache.put()!
+    const psStageP = pruneStageWorker.send(
+      { ...stagePayload, buildId: 'build-v2-ps-race' },
+      'client-tab-a',
+    );
+    releasePrunePut();
+    const [psPruneRes, psStageRes] = await Promise.all([psPruneP, psStageP]);
+    expect([...psPruneRes.deleted]).toEqual([]);
+    expect(psStageRes.ok).toBe(true);
+    expect(psStageRes.offlineReady).toBe(true);
+    online = false;
+    const psOfflineResp = await pruneStageWorker.fetchAs('data/shared-study/dictionary-v2/shards/p-001.json.gz', 'client-tab-a');
+    expect(psOfflineResp.status).toBe(200);
+    expect(Buffer.from(await psOfflineResp.arrayBuffer()).equals(shard1)).toBe(true);
+    online = true;
+
+    // 10. Round 6 Item 1b + Round 7 Polish 6: Overlap PIN_TAB *during* STATUS verification (PIN_TAB commits fresh clone
+    // while STATUS holds old `state` ref, then STATUS withdrawal fails) -> later UNPIN_TAB MUST persist offlineReady === false!
     const staleWithdrawStores = new Map();
-    let failWithdrawPutOnce = false;
+    let swPhase = 'init';
+    let markSwPinPaused = null;
+    const swPinPaused = new Promise((r) => {
+      markSwPinPaused = r;
+    });
+    let releaseSwPin = null;
+    const swPinGate = new Promise((r) => {
+      releaseSwPin = r;
+    });
     const staleWithdrawWorker = makeManagedWorker(staleWithdrawStores, {
       onControlPut: async () => {
-        if (failWithdrawPutOnce) {
-          failWithdrawPutOnce = false;
+        if (swPhase === 'pause-pin') {
+          swPhase = 'fail-withdraw';
+          markSwPinPaused();
+          await swPinGate;
+        } else if (swPhase === 'fail-withdraw') {
+          swPhase = 'done';
           throw new Error('transient-withdrawal-write-failed');
         }
       },
@@ -1069,17 +1126,22 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
     expect(swStageOk.offlineReady).toBe(true);
     const swCacheName = `kairo-dict-v2:${SCOPE}:build-v2-stale-wd`;
     staleWithdrawStores.get(swCacheName).delete(`${SCOPE}data/shared-study/dictionary-v2/shards/p-001.json.gz`);
-    // Concurrent PIN_TAB replaces the live Map entry with a fresh clone before STATUS runs
-    await staleWithdrawWorker.send(
+    // Pause PIN_TAB inside its control-cache put; while paused, start STATUS so STATUS captures the OLD `state` ref
+    // BEFORE PIN_TAB commits its fresh clone (still offlineReady: true!) into dictV2Builds!
+    swPhase = 'pause-pin';
+    const overlapPinP = staleWithdrawWorker.send(
       { type: 'nsrs-offline-dict/v2', action: 'PIN_TAB', buildId: 'build-v2-stale-wd' },
       'client-tab-b',
     );
-    // Fail STATUS withdrawal's cache.put -> live dictV2Builds entry MUST still be cleared to offlineReady=false
-    failWithdrawPutOnce = true;
-    const statusAfterEvict = await staleWithdrawWorker.send(
+    await swPinPaused;
+    const overlapStatusP = staleWithdrawWorker.send(
       { type: 'nsrs-offline-dict/v2', action: 'STATUS', buildId: 'build-v2-stale-wd' },
       'client-tab-a',
     );
+    await new Promise((r) => setTimeout(r, 15));
+    releaseSwPin();
+    const [overlapPinRes, statusAfterEvict] = await Promise.all([overlapPinP, overlapStatusP]);
+    expect(overlapPinRes.ok).toBe(true);
     expect(statusAfterEvict.ok).toBe(true);
     expect(statusAfterEvict.offlineReady).toBe(false);
     // Later UNPIN_TAB persists control state -> persisted offlineReady MUST stay false (never resurrect true!)

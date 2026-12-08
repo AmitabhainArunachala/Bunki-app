@@ -1142,7 +1142,16 @@ async function dictV2StageBuild(payload, clientId = null) {
   }
   const wasReady = existing?.offlineReady === true;
 
+  const flight = {
+    manifestSha256,
+    manifestUrl,
+    manifestBytes: manifestBytesExpected,
+    promise: null,
+  };
+  dictV2Flights.set(buildId, flight);
   const run = (async () => {
+    // Wait for any active serialized PRUNE/control operation to complete BEFORE opening the build cache.
+    await dictV2ControlWriteChain;
     const cache = await caches.open(dictV2CacheName(buildId));
     let releaseEntries = null;
     if (STAMPED) {
@@ -1278,13 +1287,7 @@ async function dictV2StageBuild(payload, clientId = null) {
     };
   })();
 
-  const flight = {
-    manifestSha256,
-    manifestUrl,
-    manifestBytes: manifestBytesExpected,
-    promise: run,
-  };
-  dictV2Flights.set(buildId, flight);
+  flight.promise = run;
   return run.finally(() => {
     if (dictV2Flights.get(buildId) === flight) dictV2Flights.delete(buildId);
   });
@@ -1377,8 +1380,17 @@ async function dictV2Prune(keepBuildId = null, keepBuildIds = []) {
     for (const [id, st] of nextBuilds) dictV2Builds.set(id, st);
     dictV2TabPins.clear();
     for (const [cid, bid] of nextPins) dictV2TabPins.set(cid, bid);
-    for (const name of cachesToDelete) await caches.delete(name);
-    return { ok: true, deleted, pinned };
+    const actuallyDeleted = [];
+    for (const name of cachesToDelete) {
+      const id = name.slice(DICT_V2_CACHE_PREFIX.length);
+      if (dictV2Flights.has(id) || [...dictV2TabPins.values()].includes(id)) {
+        if (!pinned.includes(id)) pinned.push(id);
+        continue;
+      }
+      await caches.delete(name);
+      actuallyDeleted.push(id);
+    }
+    return { ok: true, deleted: actuallyDeleted, pinned };
   });
 }
 

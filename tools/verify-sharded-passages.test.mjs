@@ -1501,12 +1501,26 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
                       offlineReady: true,
                     },
                   });
+                  // Polish 4: null-source broadcast while controller2 is active MUST also be dropped!
+                  fn({
+                    source: null,
+                    data: {
+                      type: 'nsrs-offline-dict/v2',
+                      event: 'OFFLINE_READY',
+                      buildId: lastBuildId,
+                      offlineReady: true,
+                    },
+                  });
                 }
               }, 120);
             },
             swapToController3TimeoutRecoverReady: () => {
               accelerateNextStageTimeout = true;
               fakeSw.controller = controller3;
+              for (const fn of listeners.get('controllerchange') || []) fn();
+            },
+            dropControllerCompletely: () => {
+              fakeSw.controller = null;
               for (const fn of listeners.get('controllerchange') || []) fn();
             },
           };
@@ -1546,10 +1560,10 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
           }
           if (!firstStage) throw new Error('slow-stage-never-became-ready');
 
-          // Case C-1 (Item 4 R5 + Item 2a R6): Start a STAGE on old controller1Held, swap to controller2
+          // Case C-1 (Item 4 R5 + Item 2a R6 + Polish 4 R7): Start a STAGE on old controller1Held, swap to controller2
           // whose STAGE times out and STATUS returns offlineReady=false + missing=['manifest.json'], then
-          // deliver BOTH a delayed STAGE reply AND an OFFLINE_READY broadcast from old controller1Held ->
-          // BOTH stale signals MUST be ignored!
+          // deliver a delayed STAGE reply, an old-controller OFFLINE_READY broadcast, AND a null-source broadcast ->
+          // ALL stale/unverified signals MUST be ignored!
           iframe.contentWindow.__SW_TEST_CONTROLS__.swapToHeldOldController();
           await new Promise((r) => setTimeout(r, 30));
           iframe.contentWindow.__SW_TEST_CONTROLS__.swapToController2AndFireStaleFromOld();
@@ -1559,7 +1573,7 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
             const state = iframe.contentWindow?.bunkiSharedStudy?.dictionaryOfflineState;
             const attr = iframe.contentDocument?.documentElement?.dataset?.dictionaryOfflineReady;
             if (state?.status === 'failed' && attr === 'false') {
-              // Wait past the 120ms delayed stale reply + stale broadcast to prove neither overrides controller2!
+              // Wait past the 120ms delayed stale reply + stale broadcasts to prove none overrides controller2!
               await new Promise((r) => setTimeout(r, 180));
               const finalState = iframe.contentWindow?.bunkiSharedStudy?.dictionaryOfflineState;
               const finalAttr = iframe.contentDocument?.documentElement?.dataset?.dictionaryOfflineReady;
@@ -1602,7 +1616,31 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
             throw new Error(`timeout-status-recover-ready-failed:${JSON.stringify(state)}`);
           }
 
-          return { firstStage, afterController2, afterController3 };
+          // Case C-3 (Round 7 Item 3): Controller disappears completely (controller = null, no registration) ->
+          // MUST reset offlineReady to false, status to 'no-controller', and data-dictionary-offline-ready to 'false'!
+          iframe.contentWindow.__SW_TEST_CONTROLS__.dropControllerCompletely();
+          const c4Deadline = Date.now() + 5_000;
+          let afterLostController = null;
+          while (Date.now() < c4Deadline) {
+            const state = iframe.contentWindow?.bunkiSharedStudy?.dictionaryOfflineState;
+            const attr = iframe.contentDocument?.documentElement?.dataset?.dictionaryOfflineReady;
+            if (state?.status === 'no-controller' && state?.offlineReady === false && attr === 'false') {
+              afterLostController = {
+                status: state.status,
+                offlineReady: state.offlineReady,
+                missing: [...state.missing],
+                attr,
+              };
+              break;
+            }
+            await new Promise((r) => setTimeout(r, 20));
+          }
+          if (!afterLostController) {
+            const state = iframe.contentWindow?.bunkiSharedStudy?.dictionaryOfflineState;
+            throw new Error(`lost-controller-reset-failed:${JSON.stringify(state)}`);
+          }
+
+          return { firstStage, afterController2, afterController3, afterLostController };
         }, server.origin);
         await ctxSlow.close();
         expect(slowProof.firstStage).toEqual({ status: 'ready', offlineReady: true, attr: 'true' });
@@ -1617,6 +1655,129 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
           offlineReady: true,
           missing: [],
           attr: 'true',
+        });
+        expect(slowProof.afterLostController).toEqual({
+          status: 'no-controller',
+          offlineReady: false,
+          missing: [],
+          attr: 'false',
+        });
+
+        // Case D (Round 7 Item 2): Initial PIN_TAB starts against oldController, controllerchange swaps to
+        // replacementController (which pins & stages cleanly), THEN oldController's delayed PIN_TAB fails ->
+        // delayed failure MUST NOT unpin replacementController or abort startup!
+        const ctxInitSwap = await browser.newContext();
+        await ctxInitSwap.addInitScript(() => {
+          if (window === window.top) return;
+          const listeners = new Map();
+          window.__REPLACEMENT_UNPINS__ = 0;
+          const replacementController = {
+            name: 'replacement',
+            postMessage: (payload, ports) => {
+              const port = ports?.[0];
+              if (payload?.action === 'UNPIN_TAB') {
+                window.__REPLACEMENT_UNPINS__ += 1;
+                return;
+              }
+              if (!port) return;
+              if (payload?.action === 'PIN_TAB') {
+                setTimeout(
+                  () => port.postMessage({ ok: true, pinned: true, buildId: payload.buildId, tabId: payload.tabId }),
+                  5,
+                );
+              } else if (payload?.action === 'STAGE') {
+                setTimeout(
+                  () =>
+                    port.postMessage({
+                      ok: true,
+                      buildId: payload.buildId,
+                      offlineReady: true,
+                      verifiedCount: 167,
+                      expectedCount: 167,
+                      missing: [],
+                    }),
+                  10,
+                );
+              }
+            },
+          };
+          const oldController = {
+            name: 'old',
+            postMessage: (payload, ports) => {
+              const port = ports?.[0];
+              if (!port) return;
+              if (payload?.action === 'PIN_TAB') {
+                // Swap to replacementController BEFORE oldController's delayed failure arrives!
+                setTimeout(() => {
+                  fakeSw.controller = replacementController;
+                  for (const fn of listeners.get('controllerchange') || []) fn();
+                }, 15);
+                setTimeout(() => {
+                  port.postMessage({
+                    ok: false,
+                    pinned: false,
+                    buildId: payload.buildId,
+                    error: 'old-controller-stale-fail',
+                  });
+                }, 60);
+              }
+            },
+          };
+          const fakeSw = {
+            controller: oldController,
+            addEventListener: (name, fn) => {
+              if (!listeners.has(name)) listeners.set(name, new Set());
+              listeners.get(name).add(fn);
+            },
+            removeEventListener: (name, fn) => listeners.get(name)?.delete(fn),
+            getRegistration: async () => null,
+          };
+          Object.defineProperty(window.Navigator.prototype, 'serviceWorker', { get: () => fakeSw, configurable: true });
+        });
+        const pageInitSwap = await ctxInitSwap.newPage();
+        await pageInitSwap.goto(`${server.origin}/__sw_blank.html?sharedStudy=preview`, {
+          waitUntil: 'domcontentloaded',
+        });
+        const initSwapProof = await pageInitSwap.evaluate(async (origin) => {
+          const nativeImport = new Function('u', 'return import(u)');
+          const { sharedStudyRuntime, sharedPresentationBinding } = await nativeImport(
+            `${origin}/shared-study-runtime.mjs`,
+          );
+          const adapter = await sharedStudyRuntime();
+          const iframe = document.createElement('iframe');
+          iframe.bunkiStudyPort = Object.freeze({
+            adapter,
+            binding: sharedPresentationBinding(adapter),
+            onCardStart: () => {},
+          });
+          iframe.src = `${origin}/decks/player/shared-frame.html?deck=n2&ui=en`;
+          document.body.appendChild(iframe);
+          const deadline = Date.now() + 20_000;
+          while (Date.now() < deadline) {
+            const alertEl = iframe.contentDocument?.querySelector('[role="alert"]');
+            if (alertEl) throw new Error(`unexpected-abort-after-swap:${alertEl.textContent}`);
+            const state = iframe.contentWindow?.bunkiSharedStudy?.dictionaryOfflineState;
+            const attr = iframe.contentDocument?.documentElement?.dataset?.dictionaryOfflineReady;
+            if (state?.offlineReady === true && attr === 'true') {
+              return {
+                status: state.status,
+                offlineReady: state.offlineReady,
+                attr,
+                replacementUnpins: iframe.contentWindow.__REPLACEMENT_UNPINS__,
+                hasApp: Boolean(iframe.contentDocument?.getElementById('app')?.children?.length),
+              };
+            }
+            await new Promise((r) => setTimeout(r, 50));
+          }
+          throw new Error('initial-pin-swap-boot-timeout');
+        }, server.origin);
+        await ctxInitSwap.close();
+        expect(initSwapProof).toEqual({
+          status: 'ready',
+          offlineReady: true,
+          attr: 'true',
+          replacementUnpins: 0,
+          hasApp: true,
         });
       } finally {
         await browser?.close();
