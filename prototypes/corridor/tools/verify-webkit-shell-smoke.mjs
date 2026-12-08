@@ -227,6 +227,12 @@ async function verifyOnePauseLifecycle(page, engineLabel) {
     afterResume.oneTotalAfterResume >= targetTotal,
     `${engineLabel}: sky/one did not resume rendering rAF frames after setPaused(false)`,
   );
+  if (afterPause.framesAtEndOfPause < 240) {
+    assert(
+      afterResume.framesAfterResume > afterPause.framesAtEndOfPause,
+      `${engineLabel}: sky/one frames metric did not advance after resume`,
+    );
+  }
   assert.equal(afterResume.rafActiveAfterWait, true);
   assert.equal(afterResume.pausedAfterWait, false);
 
@@ -305,6 +311,9 @@ async function verifyOnePauseLifecycle(page, engineLabel) {
   }));
 
   assert(afterOptionResume.oneTotalAfterOptionResume >= optionResumeTarget);
+  if (afterOptionPause.framesAtEndOfOptionPause < 240) {
+    assert(afterOptionResume.framesAfterOptionResume > afterOptionPause.framesAtEndOfOptionPause);
+  }
   assert.equal(afterOptionResume.rafActiveAfterOptionResume, true);
   assert.equal(afterOptionResume.pausedAfterOptionResume, false);
 

@@ -503,9 +503,9 @@ let rafId = 0, ready = false, resting = false, inDraw = false;
 const shouldPause = () => !!(ctrl.externalPaused || asleep || (opt.paused && opt.paused()));
 const stopLoop = () => { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } lastT = 0; };
 const startLoop = () => {
-  if (api.destroyed || !ready || inDraw || rafId) return;
+  if (api.destroyed || !ready || inDraw || rafId || ctrl.externalPaused || asleep) return;
   const pausedNow = shouldPause();
-  if (pausedNow || api.destroyed || !ready || inDraw || rafId) return;
+  if (pausedNow || ctrl.externalPaused || asleep || api.destroyed || !ready || inDraw || rafId) return;
   rafId = requestAnimationFrame(draw);
 };
 const syncPause = () => { resting = shouldPause(); api.S.paused = resting; if (api.destroyed || resting) stopLoop(); else startLoop(); };
