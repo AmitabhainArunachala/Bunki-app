@@ -22,18 +22,28 @@
     "reviews.json": "db50c4ae88dc4770605edf3c38f8dc3c280dd8d4c2a79cc58decc82484a23ef3",
     "grammar.json": "a3b576d32bdc08f9424eb96cf40c352cc422a5ef22cfaf78a665bb488de1993f",
     "grammar-reviews.json": "47f47e81e54bb5c348d7c0182803b01e7bbe4672a8014cd345661fdb1f17288a",
-    "dictionary.json.gz": "7f0fcbd2b6cc038b44ed64d1463c673fbad3890ac19f5528bcbde73692faf2db"
+    "dictionary-v2/manifest.json": "18e37557676dea02d1f6ae3c7ced1c7ae97e8968efab1ed62c6dd1cae7798856"
   },
   "sourceMasterSha256": "86814c0801e3c77bc34c4be47e4a1c5f6da926b6bc3df90692f77e258136e021",
   "sourcePassageReadingsSha256": "b90a8fe5290163b28258e2d5c84b87795e8a95d59288663aa4bfb085a61fd446",
-  "dictionarySha256": "7f0fcbd2b6cc038b44ed64d1463c673fbad3890ac19f5528bcbde73692faf2db",
-  "dictionaryJSONSha256": "4188f66881ecd727bfbf50c478f9c968b0482ac524c1c9fe92162eb96064bda5",
-  "dictionaryJSONBytes": 163451315,
+  "dictionaryFormat": "nsrs-offline-dictionary/v2-sharded",
+  "dictionaryManifestPath": "dictionary-v2/manifest.json",
+  "dictionaryManifestSha256": "18e37557676dea02d1f6ae3c7ced1c7ae97e8968efab1ed62c6dd1cae7798856",
+  "dictionaryManifestBytes": 126247,
+  "dictionaryContentHash": "71aa1f522cf965e51cb7cc7622b14b7903098bc3c97285b9627152918660cd1a",
+  "dictionaryCoreChunkCount": 7,
+  "dictionaryCoreMaxChunkJSONBytes": 1000000,
+  "dictionaryCoreTotalGzipBytes": 1619259,
+  "dictionaryCoreJSONBytes": 5865430,
+  "dictionaryShardCount": 159,
+  "dictionaryMaxShardJSONBytes": 1000000,
+  "dictionaryTotalGzipBytes": 26204157,
+  "dictionaryJSONBytes": 163558042,
   "dictionaryCoverage": {
     "passage": {
-      "content": 371792,
-      "resolved": 365833,
-      "ratio": 0.983972
+      "content": 371806,
+      "resolved": 365848,
+      "ratio": 0.983976
     },
     "definition": {
       "content": 52987,
@@ -41,9 +51,9 @@
       "ratio": 0.992904
     },
     "collocation": {
-      "content": 29499,
-      "resolved": 28050,
-      "ratio": 0.95088
+      "content": 29501,
+      "resolved": 28052,
+      "ratio": 0.950883
     }
   }
 }

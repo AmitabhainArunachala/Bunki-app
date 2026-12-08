@@ -1,6 +1,6 @@
 import {mountStudyApp} from '../../vendor/shared-study-engine/client/app/app.mjs';
 import * as grammar from '../../vendor/shared-study-engine/client/grammar/renderer.mjs';
-import {loadOfflineDictionary} from '../../vendor/shared-study-engine/client/app/dictionary-loader.mjs';
+import {createEmbeddedDictionaryStore,loadOfflineDictionary} from '../../vendor/shared-study-engine/client/app/dictionary-loader.mjs';
 import {prepareOfflineDictionary} from '../../vendor/shared-study-engine/client/player/dictionary.mjs';
 import {bindStudyPresentation,bindSharedStudyViewport} from '../../shared-study-presentation.mjs';
 import {moduleForSharedDeck,sharedDictionaryBuild} from '../../shared-study-content.mjs';
@@ -27,8 +27,8 @@ try {
   openingStatus('学習教材を開いています…','Opening study materials…');
   const binding=structuredClone(port.binding);
   if(!/^[a-f0-9]{64}$/.test(binding?.dictionary?.buildSha256??''))throw Error('shared-dictionary-binding-required');
-  // Read the small pinned resources together. Keep the 163 MB dictionary
-  // decode out of grammar preparation's peak memory window.
+  // Read the small pinned resources together. The sharded v2 dictionary only
+  // loads manifest + core at boot and decodes individual passage shards on demand.
   const [registry,module,reviews,themes,{value:build,sha256:buildSha256}]=await Promise.all([
     ...['registry.json','grammar.json','grammar-reviews.json'].map(name=>json(`../../data/shared-study/${name}`,binding.grammarAssets[name])),
     json('../../vendor/shared-study-engine/themes/tokens.json'),
@@ -49,11 +49,218 @@ try {
   // Canonical source planning validates plain records/arrays in this realm.
   // Keep exact frozen source bytes, then attach grammar's local WeakMap records.
   const catalog=structuredClone(adapter.catalog).map(entry=>entry.module==='grammar'?{...entry,grammarRecord:records.get(entry.noteGuid),grammarTask:tasks.get(entry.taskKey)}:entry);
-  // Only this explicitly bound shared frame loads the full dictionary. The
-  // existing stamped SW verifies and lazily caches its compressed asset.
+  // Only this explicitly bound shared frame opens the sharded v2 dictionary
+  // (manifest + kanji boot chunk at boot; entry chunks & passage shards loaded lazily with evict-before-load).
   openingStatus('辞書を開いています…','Opening the study dictionary…');
+  const embeddedDoc=document.getElementById('nsrs-dict-v2-manifest')?document:(window.parent&&window.parent!==window&&window.parent.document?.getElementById('nsrs-dict-v2-manifest')?window.parent.document:null);
+  const embeddedStore=(location.protocol==='file:'||embeddedDoc)?createEmbeddedDictionaryStore(embeddedDoc||document):null;
+  // Automatic SW offline-ready tab pinning & staging for sharded v2 dictionaries.
+  // Pin this tab's target buildId BEFORE loading manifest.json so an older staged SW cache
+  // can never answer this fresh frame with a stale release manifest.
+  // Silent machine state only (DESIGN-LAW.md); no raw IDs or paths are rendered to the learner.
+  const dictBuildId=binding.dictionary?.format==='bunki-shared-dictionary/v2-sharded'?binding.dictionary.contentHash:null;
+  const dictOfflineState={buildId:dictBuildId,offlineReady:Boolean(embeddedStore),status:embeddedStore?'embedded':'idle',missing:[]};
+  document.documentElement.dataset.dictionaryOfflineReady=embeddedStore?'true':'false';
+  let disposeSwDict=()=>{};
+  let startAutoStage=null;
+  if(!embeddedStore&&dictBuildId&&location.protocol!=='file:'&&typeof navigator!=='undefined'&&navigator.serviceWorker){
+    const swContainer=navigator.serviceWorker;
+    const PIN_RPC_TIMEOUT_MS=5000;
+    const STAGE_RPC_TIMEOUT_MS=120_000;
+    const swRpc=(controller,payload,timeoutMs=PIN_RPC_TIMEOUT_MS)=>new Promise((resolveRpc)=>{
+      let settled=false;
+      let channel=null;
+      const done=(value)=>{
+        if(!settled){
+          settled=true;
+          try{channel?.port1?.close?.();}catch{}
+          resolveRpc(value);
+        }
+      };
+      const timer=setTimeout(()=>done(null),timeoutMs);
+      try{
+        channel=new MessageChannel();
+        channel.port1.onmessage=(event)=>{clearTimeout(timer);done(event.data);};
+        channel.port1.onmessageerror=()=>{clearTimeout(timer);done(null);};
+        controller.postMessage(payload,[channel.port2]);
+      }catch{clearTimeout(timer);done(null);}
+    });
+    const tabNonce=typeof crypto?.randomUUID==='function'?crypto.randomUUID():`tab-${Math.random().toString(16).slice(2)}`;
+    const onSwMessage=(event)=>{
+      if(!swContainer.controller||event.source!==swContainer.controller)return;
+      const msg=event.data;
+      if(msg?.type!=='nsrs-offline-dict/v2'||msg.buildId!==dictBuildId)return;
+      if(msg.event==='OFFLINE_READY_WITHDRAWN'){
+        dictOfflineState.offlineReady=false;
+        dictOfflineState.status='withdrawn';
+        dictOfflineState.missing=Array.isArray(msg.missing)?msg.missing:[];
+        document.documentElement.dataset.dictionaryOfflineReady='false';
+      }else if(msg.event==='OFFLINE_READY'&&msg.offlineReady===true){
+        activeStageController=swContainer.controller;
+        dictOfflineState.offlineReady=true;
+        dictOfflineState.status='ready';
+        dictOfflineState.missing=[];
+        document.documentElement.dataset.dictionaryOfflineReady='true';
+      }
+    };
+    swContainer.addEventListener('message',onSwMessage);
+    let swDisposed=false;
+    let stageEpoch=0;
+    let activeStageController=null;
+    let stageInFlight=false;
+    let activeController=swContainer.controller||null;
+    const dictBasePath=new URL('../../data/shared-study/dictionary-v2/',import.meta.url).pathname;
+    const resolveController=async()=>{
+      let controller=swContainer.controller||null;
+      if(!controller&&typeof swContainer.getRegistration==='function'){
+        try{
+          const reg=await swContainer.getRegistration();
+          controller=swContainer.controller||reg?.active||null;
+        }catch{}
+      }
+      if(controller)activeController=controller;
+      return controller;
+    };
+    const pinTabToTargetBuild=async(checkStale=null)=>{
+      if(swDisposed||checkStale?.())return {controller:null,pinned:false,failed:false,stale:true};
+      const controller=await resolveController();
+      if(swDisposed||checkStale?.())return {controller:null,pinned:false,failed:false,stale:true};
+      if(!controller)return {controller:null,pinned:false,failed:false,stale:false};
+      const res=await swRpc(controller,{type:'nsrs-offline-dict/v2',action:'PIN_TAB',buildId:dictBuildId,tabId:tabNonce},PIN_RPC_TIMEOUT_MS);
+      if(swDisposed||checkStale?.())return {controller:null,pinned:false,failed:false,stale:true};
+      if(res?.ok===true&&res?.pinned===true)return {controller,pinned:true,failed:false,stale:false};
+      dictOfflineState.offlineReady=false;
+      dictOfflineState.status='pin-failed';
+      dictOfflineState.missing=[];
+      document.documentElement.dataset.dictionaryOfflineReady='false';
+      return {controller,pinned:false,failed:true,stale:false,error:res?.error||'pin-timeout'};
+    };
+    startAutoStage=async({onlyIfIdle=false}={})=>{
+      if(swDisposed)return;
+      const currentController=swContainer.controller||null;
+      if(
+        onlyIfIdle&&
+        currentController&&
+        activeStageController===currentController&&
+        (stageInFlight||dictOfflineState.offlineReady===true)
+      )return;
+      const myEpoch=++stageEpoch;
+      const pin=await pinTabToTargetBuild(()=>myEpoch!==stageEpoch);
+      if(swDisposed||myEpoch!==stageEpoch||pin.stale)return;
+      if(!pin.controller){
+        activeStageController=null;
+        stageInFlight=false;
+        dictOfflineState.offlineReady=false;
+        dictOfflineState.status='no-controller';
+        dictOfflineState.missing=[];
+        document.documentElement.dataset.dictionaryOfflineReady='false';
+        return;
+      }
+      if(!pin.pinned){
+        if(myEpoch===stageEpoch){
+          activeStageController=null;
+          stageInFlight=false;
+        }
+        return;
+      }
+      const controller=pin.controller;
+      const boundToController=swContainer.controller===controller;
+      if(swContainer.controller&&swContainer.controller!==controller)return;
+      const isStale=()=>
+        swDisposed||
+        myEpoch!==stageEpoch||
+        (boundToController
+          ?swContainer.controller!==controller
+          :Boolean(swContainer.controller&&swContainer.controller!==controller));
+      activeStageController=controller;
+      stageInFlight=true;
+      dictOfflineState.offlineReady=false;
+      dictOfflineState.status='staging';
+      dictOfflineState.missing=[];
+      document.documentElement.dataset.dictionaryOfflineReady='staging';
+      try{
+        const result=await swRpc(controller,{
+          type:'nsrs-offline-dict/v2',
+          action:'STAGE',
+          buildId:dictBuildId,
+          base:dictBasePath,
+          manifestPath:'manifest.json',
+          manifestSha256:binding.dictionary.manifestSha256,
+          manifestBytes:binding.dictionary.manifestBytes,
+          tabId:tabNonce,
+        },STAGE_RPC_TIMEOUT_MS);
+        if(isStale())return;
+        if(result===null){
+          const statusRes=await swRpc(controller,{type:'nsrs-offline-dict/v2',action:'STATUS',buildId:dictBuildId},PIN_RPC_TIMEOUT_MS);
+          if(isStale())return;
+          const ready=statusRes?.ok===true&&statusRes?.offlineReady===true;
+          dictOfflineState.offlineReady=ready;
+          dictOfflineState.status=ready?'ready':(statusRes?'failed':'timeout');
+          dictOfflineState.missing=ready?[]:(Array.isArray(statusRes?.missing)?statusRes.missing:[]);
+          document.documentElement.dataset.dictionaryOfflineReady=ready?'true':'false';
+          return;
+        }
+        const ready=result?.ok!==false&&result?.offlineReady===true;
+        dictOfflineState.offlineReady=ready;
+        dictOfflineState.status=ready?'ready':'failed';
+        dictOfflineState.missing=Array.isArray(result?.missing)?result.missing:[];
+        document.documentElement.dataset.dictionaryOfflineReady=ready?'true':'false';
+      }finally{
+        if(myEpoch===stageEpoch)stageInFlight=false;
+      }
+    };
+    const onControllerChange=()=>{if(!swDisposed&&startAutoStage)void startAutoStage();};
+    swContainer.addEventListener('controllerchange',onControllerChange);
+    disposeSwDict=()=>{
+      swDisposed=true;
+      swContainer.removeEventListener('message',onSwMessage);
+      swContainer.removeEventListener('controllerchange',onControllerChange);
+      const ctrl=swContainer.controller||activeController;
+      if(ctrl){try{ctrl.postMessage({type:'nsrs-offline-dict/v2',action:'UNPIN_TAB',tabId:tabNonce});}catch{}}
+    };
+    // MUST await PIN_TAB BEFORE loading manifest.json so SW scopes fetches to this buildId.
+    // Fail closed if the CURRENT active SW controller refuses/times out PIN_TAB OR if controller
+    // churn exhausts retries without a confirmed pin on the current controller.
+    let initialPinAttempts=0;
+    let initialPin=null;
+    while(!swDisposed){
+      const initialEpoch=stageEpoch;
+      const initialController=swContainer.controller||null;
+      initialPin=await pinTabToTargetBuild(()=>{
+        if(stageEpoch!==initialEpoch)return true;
+        if(initialController&&swContainer.controller!==initialController)return true;
+        if(!initialController&&swContainer.controller)return true;
+        return false;
+      });
+      if(initialPin.stale){
+        if(swContainer.controller&&initialPinAttempts<3){
+          initialPinAttempts+=1;
+          continue;
+        }
+        break;
+      }
+      if(initialPin.failed){
+        disposeSwDict();
+        throw Error(`shared-dictionary-pin-failed:${initialPin.error}`);
+      }
+      break;
+    }
+    if(!swDisposed&&swContainer.controller&&!(initialPin?.pinned===true&&initialPin?.controller===swContainer.controller)){
+      dictOfflineState.offlineReady=false;
+      dictOfflineState.status='pin-failed';
+      dictOfflineState.missing=[];
+      document.documentElement.dataset.dictionaryOfflineReady='false';
+      disposeSwDict();
+      throw Error('shared-dictionary-pin-failed:controller-churn');
+    }
+    if(initialPin?.pinned===true&&dictOfflineState.status==='pin-failed'){
+      dictOfflineState.status='idle';
+    }
+  }
   const dictionaryInput=await loadOfflineDictionary({
-    build:sharedDictionaryBuild(binding,build),base:new URL('../../data/shared-study/',import.meta.url).href,
+    build:sharedDictionaryBuild(binding,build),
+    base:new URL('../../data/shared-study/',import.meta.url).href,
+    ...(embeddedStore?{embeddedStore}:{}),
   });
   openingStatus('例文と辞書の対応を確認しています…','Checking dictionary entries against the study passages…');
   const dictionary=await prepareOfflineDictionary(dictionaryInput,catalog);
@@ -175,10 +382,12 @@ try {
   };
   window.addEventListener('resize', onResize);
   if(params.get('start')==='1')root.querySelector('[data-start]')?.click();
-  window.bunkiSharedStudy=Object.freeze({app,backend:adapter.backend,store:adapter.store,catalog,dictionary});
+  if(startAutoStage)void startAutoStage({onlyIfIdle:true});
+  window.bunkiSharedStudy=Object.freeze({app,backend:adapter.backend,store:adapter.store,catalog,dictionary,dictionaryOfflineState:dictOfflineState});
   function onPagehide(event) {
     if (event?.persisted === true) return;
     window.removeEventListener('pagehide', onPagehide);
+    disposeSwDict();
     disposeAppearance();
     voicePort?.abortAll?.();
     window.removeEventListener('resize', onResize);

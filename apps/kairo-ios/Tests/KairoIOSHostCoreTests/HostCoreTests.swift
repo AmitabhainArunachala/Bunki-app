@@ -7,12 +7,23 @@ final class HostCoreTests: XCTestCase, @unchecked Sendable {
     private func fixture() throws -> (URL, AssetCatalog) {
         let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".dharma/bunki/ios-host/fixtures/\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let values = ["index.html": Data("<!doctype html><title>KAIRO fixture</title>".utf8),
-                      "corridor.js": Data("console.log('fixture')".utf8), "sw.js": Data(),
-                      "manifest.webmanifest": Data("{}".utf8), "audio.mp3": Data((0..<255).map(UInt8.init))]
+        let values: [String: Data] = [
+            "index.html": Data("<!doctype html><title>KAIRO fixture</title>".utf8),
+            "corridor.js": Data("console.log('fixture')".utf8),
+            "sw.js": Data(),
+            "manifest.webmanifest": Data("{}".utf8),
+            "audio.mp3": Data((0..<255).map(UInt8.init)),
+            "decks/player/shared-frame.html": Data("<!doctype html><title>Shared Frame</title>".utf8),
+            "data/shared-study/dictionary-v2/manifest.json": Data("{\"format\":\"nsrs-offline-dictionary/v2-sharded\",\"version\":2}".utf8),
+            "data/shared-study/dictionary-v2/core/e-00.json.gz": Data([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0xae, 0x05, 0x00, 0x43, 0xbe, 0xb7, 0xe8, 0x02, 0x00, 0x00, 0x00]),
+            "data/shared-study/dictionary-v2/core/kanji.json.gz": Data([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0xae, 0x05, 0x00, 0x43, 0xbe, 0xb7, 0xe8, 0x02, 0x00, 0x00, 0x00]),
+            "data/shared-study/dictionary-v2/shards/p-000.json.gz": Data([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0xae, 0x05, 0x00, 0x43, 0xbe, 0xb7, 0xe8, 0x02, 0x00, 0x00, 0x00]),
+        ]
         let entries: [[String: Any]] = try values.keys.sorted().map { path in
             let data = values[path]!
-            try data.write(to: root.appendingPathComponent(path))
+            let destination = root.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: destination)
             return ["path": path, "bytes": data.count, "sha256": AssetCatalog.hash(data)]
         }
         let artifact = String(repeating: "a", count: 64)
@@ -36,6 +47,18 @@ final class HostCoreTests: XCTestCase, @unchecked Sendable {
         }
         XCTAssertTrue(HostPolicy.isAppBlobURL(URL(string: "blob:http://localhost:43187/abc")))
         XCTAssertFalse(HostPolicy.isAppBlobURL(URL(string: "blob:https://example.org/abc")))
+        XCTAssertTrue(HostPolicy.isAppSubframeURL(URL(string: "http://localhost:43187/decks/player/shared-frame.html")))
+        XCTAssertTrue(HostPolicy.isAppSubframeURL(URL(string: "http://localhost:43187/decks/player/shared-frame.html?deck=n2")))
+        for bad in [
+            "http://localhost:43187/index.html",
+            "http://localhost:43187/decks/player/../index.html",
+            "http://localhost:43187/decks/player/%2e%2e/index.html",
+            "http://127.0.0.1:43187/decks/player/shared-frame.html",
+            "https://example.org/decks/player/shared-frame.html",
+            "file:///decks/player/shared-frame.html",
+        ] {
+            XCTAssertFalse(HostPolicy.isAppSubframeURL(URL(string: bad)), bad)
+        }
     }
 
     func testArtifactIdentityAndMutationFailClosed() throws {
@@ -77,6 +100,10 @@ final class HostCoreTests: XCTestCase, @unchecked Sendable {
         XCTAssertTrue(String(data: head, encoding: .utf8)!.contains("Content-Length: 255"))
         XCTAssertTrue(head.suffix(4) == Data("\r\n\r\n".utf8))
         XCTAssertEqual(try response("POST / HTTP/1.1\r\nHost: localhost:43187\r\n\r\n", catalog: catalog).status, 405)
+        let indexEncoded = String(decoding: try response("GET / HTTP/1.1\r\nHost: localhost:43187\r\n\r\n", catalog: catalog).encoded(), as: UTF8.self)
+        XCTAssertTrue(indexEncoded.contains("Content-Security-Policy: frame-ancestors 'none'\r\n"))
+        let frameEncoded = String(decoding: try response("GET /decks/player/shared-frame.html HTTP/1.1\r\nHost: localhost:43187\r\n\r\n", catalog: catalog).encoded(), as: UTF8.self)
+        XCTAssertTrue(frameEncoded.contains("Content-Security-Policy: frame-ancestors 'self'\r\n"))
     }
 
     func testFilenameCannotChooseFilesystemPath() {
@@ -101,6 +128,11 @@ final class HostCoreTests: XCTestCase, @unchecked Sendable {
         let (data, reply) = try await URLSession.shared.data(for: request)
         XCTAssertEqual((reply as? HTTPURLResponse)?.statusCode, 206)
         XCTAssertEqual(data, Data([10, 11, 12]))
+        let (shardData, shardReply) = try await URLSession.shared.data(from: URL(string: "http://localhost:\(port)/data/shared-study/dictionary-v2/shards/p-000.json.gz")!)
+        let shardHttp = shardReply as? HTTPURLResponse
+        XCTAssertEqual(shardHttp?.statusCode, 200)
+        XCTAssertNil(shardHttp?.value(forHTTPHeaderField: "Content-Encoding"))
+        XCTAssertEqual(shardData.prefix(2), Data([0x1f, 0x8b]))
         let collision = LoopbackServer(catalog: catalog, port: port)
         let refused = await withCheckedContinuation { continuation in
             collision.start { result in if case .failure = result { continuation.resume(returning: true) } else { continuation.resume(returning: false) } }

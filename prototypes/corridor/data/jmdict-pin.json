@@ -53,12 +53,17 @@
       "path": "prototypes/corridor/data/share_alike/parts-graph/g5-coverage.json",
       "role": "g5-immutable-joyo-coverage-fixture",
       "reconciliation": "Retained immutable G5 inputs (g5-coverage.json and build-only component-selection.json, pinned in g5-inputs.json) reference KANJIDIC2 2026-291; their 2,136-character Jōyō set matches the pinned 3.6.2+20260803141815 (2026-215) release."
+    },
+    {
+      "path": "prototypes/corridor/data/shared-study/dictionary-v2/manifest.json",
+      "role": "shared-study-v2-sharded-passage-dictionary",
+      "reconciliation": "PR-5.5 rebuilt the canonical shared-study offline dictionary directly from the pinned 3.6.2+20260803141815 JMdict/KANJIDIC2 release against the frozen 8,508-card catalog and sharded it into 6 split core chunks (<= 1.2 MB JSON each) and 106 deterministic size-bounded passage shards (<= 1.5 MB decimal JSON each)."
     }
   ],
   "upstreamAlignmentTarget": {
     "repo": "nihongo-srs",
     "targetPr": "PR-5.5",
     "targetRelease": "3.6.2+20260803141815",
-    "note": "Bunki-app is aligned on a single JMdict/KANJIDIC2 release (3.6.2+20260803141815). Upstream nihongo-srs alignment to this same pin is tracked for PR-5.5."
+    "note": "Both Bunki-app and upstream nihongo-srs tools/build_token_dictionary.py are now unified on the single pinned JMdict/KANJIDIC2 release 3.6.2+20260803141815 (zero dual-release drift)."
   }
 }

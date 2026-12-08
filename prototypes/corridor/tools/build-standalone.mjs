@@ -105,8 +105,8 @@ const GRAPH_ENTRYPOINTS = [
   'decks/player/shared-frame.html',
   'decks/context-dense/standalone.html',
 ];
-const ASSET_EXT_RE = /\.(?:mjs|js|cjs|css|html|json|png|jpg|jpeg|webp|svg|woff2|m4a|wav|mp3|webmanifest)$/u;
-const LITERAL_PATH_RE = /^(?:\.{1,2}\/)?[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)*\.(?:mjs|js|cjs|css|html|json|png|jpg|jpeg|webp|svg|woff2|m4a|wav|mp3|webmanifest)$/u;
+const ASSET_EXT_RE = /\.(?:mjs|js|cjs|css|html|json|gz|png|jpg|jpeg|webp|svg|woff2|m4a|wav|mp3|webmanifest)$/u;
+const LITERAL_PATH_RE = /^(?:\.{1,2}\/)?[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)*\.(?:mjs|js|cjs|css|html|json|gz|png|jpg|jpeg|webp|svg|woff2|m4a|wav|mp3|webmanifest)$/u;
 
 function toPosix(path) {
   return path.split(sep).join('/');
@@ -213,6 +213,25 @@ function extractJsonRefs(siteDir, rel, abs) {
       if (file.endsWith('.json') && file !== 'index.json') {
         addRef(`data/share_alike/dict-v2/${file}`, 'json-manifest-ref');
       }
+    }
+    return refs;
+  }
+
+  if (rel === 'data/shared-study/dictionary-v2/manifest.json') {
+    try {
+      const v2 = JSON.parse(readFileSync(abs, 'utf8'));
+      for (const chunk of v2?.core?.chunks || []) {
+        if (typeof chunk?.path === 'string') {
+          addRef(`data/shared-study/dictionary-v2/${chunk.path}`, 'json-manifest-ref');
+        }
+      }
+      for (const shard of v2?.shards || []) {
+        if (typeof shard?.path === 'string') {
+          addRef(`data/shared-study/dictionary-v2/${shard.path}`, 'json-manifest-ref');
+        }
+      }
+    } catch {
+      return refs;
     }
     return refs;
   }
@@ -577,16 +596,135 @@ function assertOutsideCheckout(targetPath, label) {
   );
 }
 
+const MAX_EMBEDDED_SHARD_JSON_BYTES = 1500000;
+const MAX_EMBEDDED_CORE_CHUNK_JSON_BYTES = 1200000;
+
+/**
+ * Emit individually addressable inert DOM blocks for a v2-sharded offline
+ * dictionary (`manifest.json` + split `core/c-*.json.gz` + every `shards/p-*.json.gz`).
+ * Each compressed chunk/shard is stored as its own `<script type="application/gzip+base64">`
+ * block so standalone `file://` HTML lazily base64-decodes and gunzips only the
+ * active passage shard on demand with zero `fetch('file://')` calls.
+ */
+export function embedSharedDictionaryV2Blocks(shardedDir, { prefix = 'nsrs-dict-v2-' } = {}) {
+  const root = resolve(shardedDir);
+  const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
+  const manifestBytes = readFileSync(join(root, 'manifest.json'));
+  const manifestSha256 = sha(manifestBytes);
+  const manifest = JSON.parse(manifestBytes.toString('utf8'));
+  assert.equal(manifest?.format, 'nsrs-offline-dictionary/v2-sharded', 'Expected v2-sharded dictionary manifest');
+  assert.equal(manifest?.version, 2, 'Expected v2-sharded dictionary manifest version 2');
+  assert(
+    Number.isSafeInteger(manifest.maxShardJsonBytes) && manifest.maxShardJsonBytes <= MAX_EMBEDDED_SHARD_JSON_BYTES,
+    `Manifest maxShardJsonBytes exceeds ${MAX_EMBEDDED_SHARD_JSON_BYTES}`,
+  );
+  assert(Array.isArray(manifest.core?.chunks) && manifest.core.chunks.length > 0, 'Expected split core chunks');
+  assert(Array.isArray(manifest.shards) && manifest.shards.length > 0, 'Expected at least one passage shard');
+
+  const safeRel = (rel) =>
+    typeof rel === 'string' &&
+    rel.length > 0 &&
+    !rel.startsWith('/') &&
+    !rel.includes('\\') &&
+    !rel.split('/').some((part) => !part || part === '.' || part === '..');
+
+  const blocks = [
+    `<script type="application/json" id="${prefix}manifest">${manifestBytes.toString('utf8').replace(/</g, '\\u003c')}</script>`,
+  ];
+  for (const chunk of manifest.core.chunks) {
+    assert(safeRel(chunk?.path), `Invalid core chunk path: ${chunk?.id}`);
+    assert(
+      Number.isSafeInteger(chunk.jsonBytes) && chunk.jsonBytes > 0 && chunk.jsonBytes <= MAX_EMBEDDED_CORE_CHUNK_JSON_BYTES,
+      `Core chunk ${chunk?.id} exceeds ${MAX_EMBEDDED_CORE_CHUNK_JSON_BYTES} uncompressed JSON bytes`,
+    );
+    const chunkBytes = readFileSync(join(root, chunk.path));
+    assert.equal(chunkBytes.length, chunk.gzipBytes, `Core chunk ${chunk.id} byte length mismatch`);
+    assert.equal(sha(chunkBytes), chunk.gzipSha256, `Core chunk ${chunk.id} SHA-256 mismatch`);
+    blocks.push(`<script type="application/gzip+base64" id="${prefix}core-${chunk.id}">${chunkBytes.toString('base64')}</script>`);
+  }
+  for (const shard of manifest.shards) {
+    assert(safeRel(shard?.path), `Invalid shard path: ${shard?.id}`);
+    assert(
+      Number.isSafeInteger(shard.jsonBytes) && shard.jsonBytes > 0 && shard.jsonBytes <= MAX_EMBEDDED_SHARD_JSON_BYTES,
+      `Shard ${shard?.id} exceeds ${MAX_EMBEDDED_SHARD_JSON_BYTES} uncompressed JSON bytes`,
+    );
+    const shardBytes = readFileSync(join(root, shard.path));
+    assert.equal(shardBytes.length, shard.gzipBytes, `Shard ${shard.id} byte length mismatch`);
+    assert.equal(sha(shardBytes), shard.gzipSha256, `Shard ${shard.id} SHA-256 mismatch`);
+    blocks.push(`<script type="application/gzip+base64" id="${prefix}shard-${shard.id}">${shardBytes.toString('base64')}</script>`);
+  }
+
+  return {
+    html: blocks.join('\n'),
+    manifestSha256,
+    contentHash: manifest.contentHash,
+    coreChunkCount: manifest.core.chunks.length,
+    shardCount: manifest.shards.length,
+    blockCount: blocks.length,
+    prefix,
+  };
+}
+
+/**
+ * Build a self-contained single-file `file://` HTML harness embedding a
+ * v2-sharded offline dictionary and the canonical loader/preparer modules as
+ * Blob module URLs. Never issues `fetch('file://')`.
+ */
+export function buildStandaloneSharedDictionaryHtml({
+  shardedDir,
+  engineDir = resolve(CORRIDOR_SOURCE, 'vendor/shared-study-engine'),
+  prefix = 'nsrs-dict-v2-',
+  title = 'Bunki Standalone Sharded Dictionary',
+} = {}) {
+  const embedded = embedSharedDictionaryV2Blocks(shardedDir, { prefix });
+  const loaderB64 = readFileSync(join(resolve(engineDir), 'client/app/dictionary-loader.mjs')).toString('base64');
+  const dictB64 = readFileSync(join(resolve(engineDir), 'client/player/dictionary.mjs')).toString('base64');
+  const html = `<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>${title.replace(/</g, '&lt;')}</title>
+</head>
+<body>
+${embedded.html}
+<script type="module">
+const fromB64 = (b64) => URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'text/javascript' }));
+const loader = await import(fromB64(${JSON.stringify(loaderB64)}));
+const dictMod = await import(fromB64(${JSON.stringify(dictB64)}));
+const store = loader.createEmbeddedDictionaryStore(document, { prefix: ${JSON.stringify(prefix)} });
+window.__NSRS_STANDALONE_DICT_V2__ = Object.freeze({
+  manifestSha256: ${JSON.stringify(embedded.manifestSha256)},
+  contentHash: ${JSON.stringify(embedded.contentHash)},
+  shardCount: ${embedded.shardCount},
+  store,
+  async open(catalog = []) {
+    const loaded = await loader.loadOfflineDictionary({
+      build: { dictionaryManifestSha256: ${JSON.stringify(embedded.manifestSha256)} },
+      embeddedStore: store,
+    });
+    return dictMod.prepareOfflineDictionary(loaded, catalog);
+  },
+});
+</script>
+</body>
+</html>
+`;
+  return { ...embedded, html };
+}
+
 function parseCliArgs(argv) {
   let outArg = null;
   let fragment = false;
   let graphOut = null;
   let siteArg = null;
-  const usage = 'Usage: build-standalone.mjs [external-outfile] [--fragment] [--graph <out.json>] [--site <dir>]';
+  let embedSharedDictionaryV2 = false;
+  const usage = 'Usage: build-standalone.mjs [external-outfile] [--fragment] [--embed-shared-dictionary-v2] [--graph <out.json>] [--site <dir>]';
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--fragment') {
       fragment = true;
+    } else if (arg === '--embed-shared-dictionary-v2') {
+      embedSharedDictionaryV2 = true;
     } else if (arg === '--graph') {
       assert(i + 1 < argv.length, usage);
       const val = argv[++i];
@@ -613,7 +751,7 @@ function parseCliArgs(argv) {
     }
   }
   assert(!(siteArg !== null && (outArg !== null || fragment || graphOut === null)), '--site may only be used with graph-only --graph <out.json>');
-  return { outArg, fragment, graphOut, siteArg };
+  return { outArg, fragment, graphOut, siteArg, embedSharedDictionaryV2 };
 }
 
 function canonicalPathKey(targetPath) {
@@ -659,7 +797,7 @@ function writeGraphFile(graphOut, graph, forbiddenPaths = []) {
 }
 
 async function runCli(argv) {
-  const { outArg, fragment, graphOut, siteArg } = parseCliArgs(argv);
+  const { outArg, fragment, graphOut, siteArg, embedSharedDictionaryV2 } = parseCliArgs(argv);
 
   // Graph-only mode: compute and emit the complete Corridor dependency graph without building HTML.
   if (graphOut !== null && outArg === null && !fragment) {
@@ -975,6 +1113,82 @@ async function runCli(argv) {
     })
     .join('\n');
 
+  const embeddedSharedDictionaryV2 = embedSharedDictionaryV2
+    ? (() => {
+        const blocks = embedSharedDictionaryV2Blocks(resolve(CORRIDOR, 'data/shared-study/dictionary-v2'));
+        const loaderB64 = readFileSync(resolve(CORRIDOR, 'vendor/shared-study-engine/client/app/dictionary-loader.mjs')).toString('base64');
+        const preparerB64 = readFileSync(resolve(CORRIDOR, 'vendor/shared-study-engine/client/player/dictionary.mjs')).toString('base64');
+        const sharedContent = JSON.parse(read('data/shared-study-content.json'));
+        const grammarTasks = (sharedContent.grammar || []).map((item) => {
+          const [noteGuid, contractId] = JSON.parse(item.taskKey);
+          return {
+            taskKey: item.taskKey,
+            noteGuid,
+            contractId,
+            module: 'grammar',
+            term: item.term,
+            form: item.form,
+            reading: item.reading || '',
+            meaning: item.meaning || '',
+          };
+        });
+        const grammarTasksJson = JSON.stringify(grammarTasks).replace(/</g, '\\u003c');
+        return { ...blocks, loaderB64, preparerB64, grammarTasksJson, grammarTaskCount: grammarTasks.length };
+      })()
+    : null;
+  const embeddedSharedDictionaryRuntimeScripts = embeddedSharedDictionaryV2
+    ? `<script type="application/octet-stream" id="standalone-shared-dict-loader">${embeddedSharedDictionaryV2.loaderB64}</script>\n<script type="application/octet-stream" id="standalone-shared-dict-preparer">${embeddedSharedDictionaryV2.preparerB64}</script>\n<script type="application/json" id="standalone-shared-dict-grammar-tasks">${embeddedSharedDictionaryV2.grammarTasksJson}</script>`
+    : '';
+  const embeddedSharedDictionaryBootCode = embeddedSharedDictionaryV2
+    ? `// Production lazy v2-sharded dictionary runtime for standalone file:// HTML (zero fetch('file://')).
+{
+  const dictLoaderNode = document.getElementById('standalone-shared-dict-loader');
+  const dictPreparerNode = document.getElementById('standalone-shared-dict-preparer');
+  const dictLoaderUrl = standaloneModuleUrl(dictLoaderNode.textContent);
+  const dictPreparerUrl = standaloneModuleUrl(dictPreparerNode.textContent);
+  dictLoaderNode.remove();
+  dictPreparerNode.remove();
+  let modulesPromise = null;
+  let embeddedGrammarTasks = null;
+  const loadModules = () => (modulesPromise ||= Promise.all([import(dictLoaderUrl), import(dictPreparerUrl)]));
+  const readEmbeddedGrammarTasks = () => {
+    if (embeddedGrammarTasks) return embeddedGrammarTasks;
+    const node = document.getElementById('standalone-shared-dict-grammar-tasks');
+    embeddedGrammarTasks = node ? JSON.parse(node.textContent || '[]') : [];
+    node?.remove();
+    return embeddedGrammarTasks;
+  };
+  const api = Object.freeze({
+    manifestSha256: ${JSON.stringify(embeddedSharedDictionaryV2.manifestSha256)},
+    contentHash: ${JSON.stringify(embeddedSharedDictionaryV2.contentHash)},
+    coreChunkCount: ${embeddedSharedDictionaryV2.coreChunkCount},
+    shardCount: ${embeddedSharedDictionaryV2.shardCount},
+    grammarTaskCount: ${embeddedSharedDictionaryV2.grammarTaskCount},
+    prefix: ${JSON.stringify(embeddedSharedDictionaryV2.prefix)},
+    async open(catalog = []) {
+      const [loaderMod, dictMod] = await loadModules();
+      const store = loaderMod.createEmbeddedDictionaryStore(document, { prefix: ${JSON.stringify(embeddedSharedDictionaryV2.prefix)} });
+      const loaded = await loaderMod.loadOfflineDictionary({
+        build: { dictionaryManifestSha256: ${JSON.stringify(embeddedSharedDictionaryV2.manifestSha256)} },
+        embeddedStore: store,
+      });
+      const merged = Array.isArray(catalog) ? [...catalog] : [];
+      const seenTaskKeys = new Set(merged.map((item) => item?.taskKey).filter(Boolean));
+      for (const task of readEmbeddedGrammarTasks()) {
+        if (!seenTaskKeys.has(task.taskKey)) {
+          merged.push(task);
+          seenTaskKeys.add(task.taskKey);
+        }
+      }
+      const dictionary = await dictMod.prepareOfflineDictionary(loaded, merged);
+      return { dictionary, store };
+    },
+  });
+  window.__KAIRO_SHARED_DICTIONARY_V2__ = api;
+  window.__NSRS_STANDALONE_DICT_V2__ = api;
+}`
+    : '';
+
   // the drift layer self-mounts and sleeps until the corridor wakes it; its
   // emitter asserts the file carries no "</script" sequence, so inlining is safe
   const BODY = `<div id="app"></div>
@@ -990,6 +1204,7 @@ ${read('reference-ui.js')}
 </script>
 <script type="application/json" id="corridor-bundle">${JSON.stringify(bundle).replace(/</g, '\\u003c')}</script>
 ${dictionaryScripts}
+${embeddedSharedDictionaryV2 ? embeddedSharedDictionaryV2.html : ''}
 <script>
 ${driftScript}
 </script>
@@ -1002,6 +1217,7 @@ ${tsfsrs}
 window.__TSFSRS__ = { ${EXPORTS.join(', ')} };
 </script>
 <script type="application/octet-stream" id="standalone-record-module">${recordRuntimeBase64}</script>
+${embeddedSharedDictionaryRuntimeScripts}
 <script type="application/json" id="standalone-assessment-assets">${JSON.stringify(assessmentPack).replace(/</g, '\\u003c')}</script>
 <script type="application/octet-stream" id="standalone-guided-sprite">${guidedSprite.toString('base64')}</script>
 <script type="application/octet-stream" id="standalone-shelf-art">${shelfArt.toString('base64')}</script>
@@ -1077,6 +1293,7 @@ window.__KAIRO_GUIDED_STYLE_URL__ = guidedStyleUrl(guidedStyles.session);
 window.__KAIRO_GUIDED_MOMENTS_STYLE_URL__ = guidedStyleUrl(
   guidedStyles.moments.split(${JSON.stringify(GUIDED_SPRITE_REF)}).join("url('" + guidedSpriteUrl + "')"));
 window.__KAIRO_GUIDED_SPRITE_URL__ = guidedSpriteUrl;
+${embeddedSharedDictionaryBootCode}
 ${appScript}
 </script>`;
 
@@ -1193,6 +1410,19 @@ ${BODY}
         editorialStyleSha256: digest(read('editorial.css')),
         shelfArtSha256: digest(shelfArt),
         guidedSets: guidedIndex.sets.map((entry) => entry.path),
+        ...(embeddedSharedDictionaryV2
+          ? {
+              embeddedSharedDictionaryV2: {
+                manifestSha256: embeddedSharedDictionaryV2.manifestSha256,
+                contentHash: embeddedSharedDictionaryV2.contentHash,
+                coreChunkCount: embeddedSharedDictionaryV2.coreChunkCount,
+                shardCount: embeddedSharedDictionaryV2.shardCount,
+                blockCount: embeddedSharedDictionaryV2.blockCount,
+                prefix: embeddedSharedDictionaryV2.prefix,
+                wiredRuntime: true,
+              },
+            }
+          : {}),
         dependencyGraph,
         compiler: { name: 'esbuild', version },
         selfContainedController: true,
