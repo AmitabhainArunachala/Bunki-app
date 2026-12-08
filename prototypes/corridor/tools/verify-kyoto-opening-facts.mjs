@@ -22,6 +22,7 @@
 /* global console, document, HTMLCanvasElement, process, requestAnimationFrame, WebGL2RenderingContext, window */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { clearTimeout, setTimeout } from 'node:timers';
 import { URL } from 'node:url';
 import { chromium } from 'playwright-core';
 import { silenceBrowserAudio } from './browser-audio-silence.mjs';
@@ -275,7 +276,23 @@ function loadAndValidateBaseline(filePath) {
       errs.push('interactive.restAfterEscape must be an object');
     } else {
       validateCameraPoseSchema(rest.camera, 'interactive.restAfterEscape.camera', errs);
-      if (!isPlainObject(rest.zone)) errs.push('interactive.restAfterEscape.zone must be an object');
+      if (!isPlainObject(rest.zone)) {
+        errs.push('interactive.restAfterEscape.zone must be an object');
+      } else {
+        if (!isFiniteNum(rest.zone.activeZone)) {
+          errs.push('interactive.restAfterEscape.zone.activeZone must be a finite number');
+        }
+        for (const k of ['altitudeTier', 'dockScale']) {
+          if (!isNonEmptyString(rest.zone[k])) {
+            errs.push(`interactive.restAfterEscape.zone.${k} must be a non-empty string`);
+          }
+        }
+        for (const k of ['zoneBarHidden', 'fractalHidden', 'fractalOpen']) {
+          if (typeof rest.zone[k] !== 'boolean') {
+            errs.push(`interactive.restAfterEscape.zone.${k} must be a boolean`);
+          }
+        }
+      }
       if (typeof rest.returnedToOpeningPose !== 'boolean') {
         errs.push('interactive.restAfterEscape.returnedToOpeningPose must be a boolean');
       }
@@ -315,32 +332,32 @@ function cameraPoseClose(actual, expected) {
 
 async function installWebGL2Probe(context) {
   await context.addInitScript(() => {
-    const marker = Symbol.for('bunki.kyoto.webgl2.probe.v1');
+    const marker = Symbol.for('bunki.kyoto.webgl2.probe.v2');
     if (window[marker]) return;
     window[marker] = true;
 
-    const wrappedContexts = new WeakSet();
-    const probe = (window.__KYOTO_GL_PROBE__ = {
-      canvas: null,
-      gl: null,
-      contextType: null,
-      isWebGL2: false,
-      drawCalls: 0,
-    });
+    const byCanvas = new WeakMap();
+    const byContext = new WeakMap();
+    window.__KYOTO_GL_PROBE__ = { byCanvas, byContext };
 
     const origGetContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function hookedGetContext(type, attrs) {
       const isGlRequest = type === 'webgl2' || type === 'webgl' || type === 'experimental-webgl';
       const effectiveAttrs = isGlRequest ? { ...(attrs || {}), preserveDrawingBuffer: true } : attrs;
       const ctx = origGetContext.call(this, type, effectiveAttrs);
-      if (isGlRequest && ctx && (this.id === 'gl-canvas' || !probe.gl)) {
-        probe.canvas = this;
-        probe.gl = ctx;
-        probe.contextType = type;
-        probe.isWebGL2 =
-          typeof WebGL2RenderingContext !== 'undefined' && ctx instanceof WebGL2RenderingContext;
-        if (!wrappedContexts.has(ctx)) {
-          wrappedContexts.add(ctx);
+      if (isGlRequest && ctx) {
+        let rec = byContext.get(ctx);
+        if (!rec) {
+          rec = {
+            gl: ctx,
+            canvas: this,
+            contextType: type,
+            attrs: effectiveAttrs,
+            isWebGL2:
+              typeof WebGL2RenderingContext !== 'undefined' && ctx instanceof WebGL2RenderingContext,
+            drawCalls: 0,
+          };
+          byContext.set(ctx, rec);
           for (const method of [
             'drawArrays',
             'drawElements',
@@ -350,12 +367,13 @@ async function installWebGL2Probe(context) {
             if (typeof ctx[method] === 'function') {
               const origMethod = ctx[method].bind(ctx);
               ctx[method] = (...args) => {
-                probe.drawCalls += 1;
+                rec.drawCalls += 1;
                 return origMethod(...args);
               };
             }
           }
         }
+        byCanvas.set(this, rec);
       }
       return ctx;
     };
@@ -384,13 +402,22 @@ async function analyzeWebGL2Canvas(page) {
     if (!el) throw new Error('Canvas #gl-canvas not found');
     const rect = el.getBoundingClientRect();
     const lab = window.__SKY_LAB__;
-    const probe = window.__KYOTO_GL_PROBE__;
-    const gl = probe?.gl || lab?._renderer?.getContext?.() || null;
-    if (!gl) throw new Error('WebGL2 context for #gl-canvas not captured');
+    const rec = window.__KYOTO_GL_PROBE__?.byCanvas?.get(el) || null;
+    if (!rec || !rec.gl) {
+      throw new Error('WebGL2 probe record for #gl-canvas not captured');
+    }
+    const gl = rec.gl;
+    if (gl.canvas !== el) {
+      throw new Error('Captured WebGL2 context canvas does not match #gl-canvas');
+    }
 
     const isWebGL2 =
-      Boolean(probe?.isWebGL2) ||
-      (typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext);
+      Boolean(rec.isWebGL2) &&
+      typeof WebGL2RenderingContext !== 'undefined' &&
+      gl instanceof WebGL2RenderingContext;
+    if (!isWebGL2) {
+      throw new Error('Captured #gl-canvas context is not a WebGL2RenderingContext');
+    }
     const preserveDrawingBuffer = Boolean(gl.getContextAttributes?.()?.preserveDrawingBuffer);
     const drawW = gl.drawingBufferWidth;
     const drawH = gl.drawingBufferHeight;
@@ -398,11 +425,14 @@ async function analyzeWebGL2Canvas(page) {
       throw new Error(`Invalid WebGL2 drawingBuffer dimensions: ${drawW}x${drawH}`);
     }
 
-    const prevFb = gl.getParameter(gl.FRAMEBUFFER_BINDING);
-    if (prevFb !== null) gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const prevReadFb = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
     const pixels = new Uint8Array(drawW * drawH * 4);
-    gl.readPixels(0, 0, drawW, drawH, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-    if (prevFb !== null) gl.bindFramebuffer(gl.FRAMEBUFFER, prevFb);
+    try {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+      gl.readPixels(0, 0, drawW, drawH, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    } finally {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, prevReadFb);
+    }
 
     const sampleW = 360;
     const sampleH = 225;
@@ -436,10 +466,10 @@ async function analyzeWebGL2Canvas(page) {
       bufferHeight: el.height,
       drawingBufferWidth: drawW,
       drawingBufferHeight: drawH,
-      contextType: probe?.contextType ?? null,
+      contextType: rec.contextType ?? null,
       isWebGL2,
       preserveDrawingBuffer,
-      glDrawCalls: probe?.drawCalls ?? 0,
+      glDrawCalls: rec.drawCalls,
       rendererRenderCalls: lab?._renderer?.info?.render?.calls ?? null,
       pixelSource: 'webgl2-readPixels',
       nonClearRatio: Number((nonClear / total).toFixed(4)),
@@ -507,19 +537,39 @@ async function readOpeningState(page) {
   });
 }
 
+async function awaitWithTimeout(promise, ms) {
+  if (ms <= 0) return;
+  let timerId;
+  try {
+    await Promise.race([
+      promise,
+      new Promise((resolveTimer) => {
+        timerId = setTimeout(resolveTimer, ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timerId);
+  }
+}
+
 async function waitForBootPayloads(page, bootPayloads, pendingReads, timeoutMs = 10_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
     if (pendingReads.length > 0) {
-      await Promise.allSettled([...pendingReads]);
+      await awaitWithTimeout(Promise.allSettled([...pendingReads]), remaining);
     }
     if (bootPayloads.near.loaded && bootPayloads.iji.loaded) {
       return;
     }
-    await page.waitForTimeout(100);
+    const stepMs = Math.min(100, Math.max(0, deadline - Date.now()));
+    if (stepMs <= 0) break;
+    await page.waitForTimeout(stepMs);
   }
-  if (pendingReads.length > 0) {
-    await Promise.allSettled([...pendingReads]);
+  const finalRemaining = deadline - Date.now();
+  if (pendingReads.length > 0 && finalRemaining > 0) {
+    await awaitWithTimeout(Promise.allSettled([...pendingReads]), finalRemaining);
   }
 }
 
