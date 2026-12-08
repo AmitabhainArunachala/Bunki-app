@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 1,
+  "pr": "PR-5a",
+  "wave": 3,
+  "lane": "builder-srs-dedup",
+  "branch": "pr/5a-srs-dedup",
+  "base_sha": "0fa0b86e6af84e0cd001d64f9161f16cf5c8cdff",
+  "head_sha": "b4c036ccc28cd30c4c3109e820e5fa9d2e9e31d8",
+  "merge_sha": "40474894967c33e84c019beae2a8b5c3e1b7b131",
+  "upstream_repo": {
+    "repo": "nihongo-srs",
+    "branch": "integrate/bunki-v2-sharded",
+    "base_sha": "65c13390fc23621aac312129d76f3f459dee1fd8",
+    "head_sha": "7f4eddf86ba7515116b9071e59060be56e5d878d",
+    "merge_mode": "ff-only",
+    "files_touched": [
+      "app/macos/NativeSpeakTransport.swift",
+      "app/macos/test_mac_update2_speak.py",
+      "app/macos/test_native_speak_offline.py",
+      "bunki-decks-pin.json",
+      "client/app/app.mjs",
+      "client/audio/session-preloader.mjs",
+      "client/pwa/public-assets.mjs",
+      "sync/worker/wrangler.prod.jsonc",
+      "tests/audio/voice-latency-preloader.test.mjs",
+      "tests/export/bunki-decks-pin.test.mjs",
+      "tests/worker/speak-dynamic-config.test.mjs",
+      "tools/verify_bunki_decks_pin.mjs"
+    ],
+    "files_touched_count": 12,
+    "folded_hotfix_commit": "24d9db2817e27e58e33196a1df5868b05fa02291"
+  },
+  "derived_by": "coordinator",
+  "derived_at": "2026-12-08T15:34:26+00:00",
+  "files_touched": [
+    "decks/kotoba-mine/tools/build.py",
+    "docs/build-evidence/renkan/optimizer-roundtrip/walk.mjs",
+    "docs/srs/review-2026-10-04/evidence/scripts/scheduler-repros.mjs",
+    "prototypes/corridor/contracts/identity/identity.contract.test.mjs",
+    "prototypes/corridor/contracts/learner-state/build-engine-shape.mjs",
+    "prototypes/corridor/contracts/learner-state/learner-state.contract.test.mjs",
+    "prototypes/corridor/contracts/learner-state/w4-engine-shape.json",
+    "prototypes/corridor/corridor.js",
+    "prototypes/corridor/data/help-relevance-catalog.json",
+    "prototypes/corridor/decks/context-dense/engine.js",
+    "prototypes/corridor/decks/context-dense/engine.test.js",
+    "prototypes/corridor/decks/context-dense/mount.js",
+    "prototypes/corridor/decks/personal/engine.mjs",
+    "prototypes/corridor/decks/personal/mount.mjs",
+    "prototypes/corridor/decks/player/engine.js",
+    "prototypes/corridor/decks/player/mount.js",
+    "prototypes/corridor/modules/srs-ui-copy.mjs",
+    "prototypes/corridor/srs-core.mjs",
+    "prototypes/corridor/sw.js",
+    "prototypes/corridor/tools/build-standalone.mjs",
+    "prototypes/corridor/tools/build_fsrs_pin.mjs",
+    "prototypes/corridor/tools/srs-ownership-probe.mjs",
+    "prototypes/corridor/tools/test-kanji-course-ui.mjs",
+    "prototypes/corridor/tools/test-kanji-family-navigation.mjs",
+    "prototypes/corridor/tools/test-navigation-returns.mjs",
+    "prototypes/corridor/tools/test-personal-collections.mjs",
+    "prototypes/corridor/tools/test-stroke-speed-control.mjs",
+    "prototypes/corridor/tools/test-visual-handover-fixes.mjs",
+    "prototypes/corridor/tools/test-word-saved-answer.mjs",
+    "prototypes/corridor/tools/verify-corridor-performance.mjs",
+    "prototypes/corridor/tools/verify-corridor-storage-integrity.mjs",
+    "prototypes/corridor/tools/verify-corridor.mjs",
+    "prototypes/corridor/tools/verify-hfix2a-item-a.mjs",
+    "prototypes/corridor/tools/verify-journey-corridor.mjs",
+    "prototypes/corridor/tools/verify-kotoba-mine.mjs",
+    "prototypes/corridor/tools/verify-learning-record.mjs",
+    "prototypes/corridor/tools/verify-m4-day2.mjs",
+    "prototypes/corridor/tools/verify-offline.mjs",
+    "prototypes/corridor/tools/verify-srs-conformance.mjs",
+    "prototypes/corridor/tools/verify-srs-hooks.mjs",
+    "prototypes/corridor/vendor/shared-study-engine/client/app/app.mjs",
+    "prototypes/corridor/vendor/shared-study-engine/client/audio/session-preloader.mjs",
+    "prototypes/corridor/vendor/shared-study-engine/engine-manifest.json",
+    "prototypes/corridor/vendor/ts-fsrs.mjs",
+    "scripts/ci/framework-rosters.json",
+    "scripts/ci/kotoba-standalone-parity.test.mjs",
+    "scripts/ci/kotoba-standalone.test.mjs",
+    "scripts/ci/smoke.sh",
+    "scripts/ci/vh-deck-observed-receipts.json",
+    "scripts/ci/vh-deck-report-contracts.mjs",
+    "scripts/ci/vh-deck-report-contracts.test.mjs",
+    "scripts/ci/vh-inventory-source-parity.mjs",
+    "scripts/corridor-assets.mjs",
+    "scripts/shared-study-pin.json",
+    "scripts/shared-study-release.json",
+    "scripts/verify-release-gates.mjs",
+    "tools/fixtures/fsrs/generate-fixtures.mjs",
+    "tools/fixtures/fsrs/vendored-oracle.mjs",
+    "tools/kotoba-player-engine.test.mjs",
+    "tools/kotoba-player-front.test.mjs",
+    "tools/saved-answer-source.test.mjs",
+    "tools/srs-core.test.mjs",
+    "tools/sw-shell.test.mjs",
+    "tools/test-kanji-course-hooks.mjs",
+    "tools/verify-srs-provenance.test.mjs"
+  ],
+  "files_touched_count": 65,
+  "hot_files_touched": [
+    "prototypes/corridor/corridor.js",
+    "prototypes/corridor/sw.js",
+    "scripts/ci/framework-rosters.json",
+    "scripts/corridor-assets.mjs"
+  ],
+  "lockfile_touched": false,
+  "conflicts_resolved": [
+    "scripts/ci/framework-rosters.json (2-line alphabetical union with PR-6)"
+  ],
+  "invariants": {
+    "reducerSha256": "642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686",
+    "fsrsPinPayloadHash": "56099b155f4928fbee57d66e7aaadfc52975698f47bc13f349eda07a75df21c1",
+    "engineClosureSha256": "ec31bde8d7a35194968ab1dc66ab2efeca31dc3fb1135412aa0fafeb208f288a",
+    "canonicalFiles": 355
+  },
+  "gates": {
+    "quarantine_hash": "896681cdbbc1d298b0a0e852d5ab0f18e72cdf149eee39d375b33876e85f4ded",
+    "commandsRun": [
+      {
+        "cmd": "nihongo-srs: node tools/reducer_pin.mjs --check",
+        "exitCode": 0,
+        "summary": "reducerSha256=642ca6b6... unchanged"
+      },
+      {
+        "cmd": "nihongo-srs: node tools/verify_bunki_decks_pin.mjs --check --bunki-root /Users/dhyana/worktrees/Bunki-app/v2-consolidation-next",
+        "exitCode": 0,
+        "summary": "verified:true, crossRepoVerified:true (40-hex commit + 64-hex closure enforced)"
+      },
+      {
+        "cmd": "nihongo-srs: node --test preloader/bunki-decks-pin/speak-dynamic-config/audit-hardening/shell/reducer-pin + xcrun swiftc macOS speak tests",
+        "exitCode": 0,
+        "summary": "38/38 node tests + 15/15 compiled Swift tests PASS; 429/*-rate-limit refusal normalization verified"
+      },
+      {
+        "cmd": "Bunki-app: verify-shared-study + verify:shared-study:release + import-shared-study-engine --check",
+        "exitCode": 0,
+        "summary": "355 files, sourceCommit=7f4eddf8..., closureSha256=ec31bde8..., engineCopyIsNamedRelease:true"
+      },
+      {
+        "cmd": "Bunki-app: npx vitest run tools/verify-srs-provenance.test.mjs tools/srs-core.test.mjs",
+        "exitCode": 0,
+        "summary": "30/30 PASS (9 AST provenance + 21 srs-core incl. srs-ui-copy exact left<=0 boundary)"
+      },
+      {
+        "cmd": "Bunki-app: npm run test:replay && srs-ownership-probe && gate-roster-coverage && verify:corridor-build && bunki:web:test && verify-quarantine && lint && typecheck",
+        "exitCode": 0,
+        "summary": "All green on rebased head b4c036ccc atop PR-6"
+      }
+    ]
+  },
+  "reviews": [
+    {
+      "verifier": "codex-gpt-6.2-astra",
+      "role": "lead-verifier",
+      "verdict": "APPROVE",
+      "blocking": [],
+      "non_blocking": []
+    },
+    {
+      "verifier": "glm-5.4",
+      "role": "cross-family-verifier",
+      "verdict": "APPROVE",
+      "blocking": [],
+      "non_blocking": []
+    }
+  ],
+  "notes": [
+    "Folded operator-directed 429 voice-preloader hotfix (24d9db2817) onto nihongo-srs next (65c1339 -> 7f4eddf86) and further hardened session-preloader.mjs + NativeSpeakTransport.swift (429/*-rate-limit refusal normalization, unabortable native bridge slot safety, foreground abort never flips online device offline).",
+    "Deleted duplicate prototypes/corridor/srs-core.mjs and prototypes/corridor/vendor/ts-fsrs.mjs; extracted pure UI helper prototypes/corridor/modules/srs-ui-copy.mjs; added reciprocal bunki-decks-pin.json + fail-closed verifier and AST-based tools/verify-srs-provenance.test.mjs."
+  ]
+}
