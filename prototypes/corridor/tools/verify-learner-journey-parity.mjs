@@ -1462,7 +1462,7 @@ try {
       await c.run();
       results.push({ id: c.id, commit: c.commit, title: c.title, status: 'pass', detail: null });
     } catch (err) {
-      const isAssertion = err instanceof assert.AssertionError || err?.code === 'ERR_ASSERTION';
+      const isAssertion = err instanceof assert.AssertionError;
       results.push({
         id: c.id,
         commit: c.commit,
