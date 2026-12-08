@@ -30,9 +30,10 @@
  *   node tools/verify-native-readings.mjs --shots DIR --report FILE
  */
 
+import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -88,6 +89,30 @@ const SHOT_IDS = new Set([
 ]);
 
 const fileSha256 = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
+
+function freshStandaloneSha256() {
+  const supplied = process.env.KAIRO_STANDALONE_PATH;
+  if (supplied) return fileSha256(resolve(supplied));
+  const identity = JSON.parse(readFileSync(resolve(CORRIDOR, 'build-identity.json'), 'utf8'));
+  const dir = mkdtempSync(join(DEFAULT_EVIDENCE, 'standalone-hash-'));
+  const out = join(dir, 'corridor-standalone.html');
+  try {
+    execFileSync(process.execPath, [resolve(HERE, 'build-standalone.mjs'), out], {
+      cwd: REPO,
+      env: {
+        ...process.env,
+        KAIRO_SITE_DIR: CORRIDOR,
+        KAIRO_ARTIFACT_SHA256: identity.artifactSha256,
+        KAIRO_EVIDENCE_DIR: dir,
+      },
+      stdio: 'pipe',
+      timeout: 120_000,
+    });
+    return fileSha256(out);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 function startServer(rootDir) {
   const server = createServer((request, response) => {
@@ -1408,7 +1433,7 @@ writeFileSync(
         manifest: fileSha256(resolve(CORRIDOR, 'data/manifest.json')),
         corridorJs: fileSha256(resolve(CORRIDOR, 'corridor.js')),
         corridorCss: fileSha256(resolve(CORRIDOR, 'corridor.css')),
-        standalone: fileSha256(resolve(HERE, '..', 'corridor-standalone.html')),
+        standalone: freshStandaloneSha256(),
         words: fileSha256(resolve(CORRIDOR, 'data/share_alike/words.json')),
         idioms: fileSha256(resolve(CORRIDOR, 'data/share_alike/idioms.json')),
         sem: fileSha256(resolve(CORRIDOR, 'data/proprietary_safe/sem.json')),

@@ -38540,6 +38540,9 @@ const maintenanceNavigation = [];
 let servedBuild = null;
 let servedBuildRead = null;
 function maintenanceServedBuild() {
+  if (window.__CORRIDOR_STANDALONE__ || location.protocol === 'file:') {
+    return Promise.resolve(null);
+  }
   servedBuildRead ||= (async () => {
     try {
       const response = await fetch(new URL('build-identity.json', document.baseURI), { cache: 'no-cache' });

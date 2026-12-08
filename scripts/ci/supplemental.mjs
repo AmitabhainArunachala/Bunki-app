@@ -1,7 +1,8 @@
 /** Unique assertions retained from the consolidated standalone workflows. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildCanonicalFrozenDecks } from './canonical-decks.mjs';
 
@@ -123,12 +124,26 @@ export function frozenDeck(root = process.cwd(), canonicalBuilder = buildCanonic
     .split('\0')
     .filter((file) => file.endsWith('.apkg'))
     .map((file) => [join(root, file), readFileSync(join(root, file))]);
+  const htmlOutDir = mkdtempSync(join(tmpdir(), 'kotoba-frozen-html-'));
   try {
-    for (const args of [[], ['--profile', 'public']])
-      execFileSync('python3', ['decks/kotoba-mine/tools/build.py', '--frozen', ...args], {
-        cwd: root,
-        stdio: 'inherit',
-      });
+    for (const [label, args] of [
+      ['private', []],
+      ['public', ['--profile', 'public']],
+    ])
+      execFileSync(
+        'python3',
+        [
+          'decks/kotoba-mine/tools/build.py',
+          '--frozen',
+          '--html-out-dir',
+          join(htmlOutDir, label),
+          ...args,
+        ],
+        {
+          cwd: root,
+          stdio: 'inherit',
+        },
+      );
     // N2 packs compare fresh external output; the following git check still guards Kotoba output.
     canonicalBuilder(root);
     execFileSync(
@@ -143,6 +158,7 @@ export function frozenDeck(root = process.cwd(), canonicalBuilder = buildCanonic
     ).trim();
     assert.equal(untracked, '', 'Deck build wrote uncommitted outputs');
   } finally {
+    rmSync(htmlOutDir, { recursive: true, force: true });
     for (const [file, bytes] of generated) writeFileSync(file, bytes);
   }
 }

@@ -94,7 +94,7 @@ async function walkRoom(page, label, shots) {
   }
 }
 async function walk(page, label, shots) {
-  await page.locator('#chrome-dojo').click();
+  await page.locator('#chrome-dojo, #tab-learn').click();
   await page.locator('button[data-study-door="guided"]').click();
   const opened = await Promise.race([
     page.waitForSelector('.guided-room .gs-main', { timeout: 20000 }).then(() => 'room'),
@@ -190,8 +190,17 @@ async function main() {
     let file = process.env.GUIDED_STANDALONE;
     if (!file) {
       file = join(RUN, 'corridor-standalone.html');
-      const built = spawnSync(process.execPath, [join(ROOT, 'prototypes/corridor/tools/build-standalone.mjs'), file],
-        { cwd: ROOT, env: process.env, encoding: 'utf8', timeout: 180000 });
+      const built = spawnSync(process.execPath, [join(ROOT, 'prototypes/corridor/tools/build-standalone.mjs'), file], {
+        cwd: ROOT,
+        env: {
+          ...process.env,
+          KAIRO_SITE_DIR: SITE,
+          KAIRO_ARTIFACT_SHA256: identity.artifactSha256,
+          KAIRO_EVIDENCE_DIR: RUN,
+        },
+        encoding: 'utf8',
+        timeout: 180000,
+      });
       if (built.status !== 0) throw new Error(`build-standalone failed: ${(built.stderr || String(built.error)).slice(0, 300)}`);
     }
     report.standalone = file;

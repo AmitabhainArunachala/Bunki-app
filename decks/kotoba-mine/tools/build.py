@@ -26,9 +26,16 @@ Needs: pip install fugashi unidic-lite==1.0.8 genanki; npm install (the existing
        npm dependencies esbuild and acorn close the standalone study page)
 
 Flags
-  --study-only    rebuild only the two private release HTML pages from their existing
-                  deck/gloss payloads and current player, motion and bundled fonts;
-                  update display titles only, never ids, cards, APKG or TSV
+  --study-only    rebuild only the standalone study HTML pages from the shipped
+                  deck/tokens payloads and current player, motion and bundled fonts
+  --study-from-decks
+                  build standalone study HTML pages from shipped deck.json + tokens.json
+                  into --html-out-dir (no fugashi/genanki needed)
+  --html-out-dir <dir>
+                  write generated study*.html files into <dir> instead of release/
+  --corridor <dir>
+                  read player assets (and private deck/tokens JSON) from <dir>
+                  instead of prototypes/corridor/
   --frozen        never write ids.json; fail, naming the key, if a card has no id
   --out <dir>     write only <dir>/<deck id>/deck.json for both decks (no apkg/tsv/html)
   --mcd <path>    read the MCD passages from <path> instead of source/mcd.json
@@ -81,9 +88,12 @@ FROZEN = "--frozen" in sys.argv
 MCD_PATH = Path(_arg("--mcd") or SRC / "mcd.json")
 IDS_PATH = Path(_arg("--ids") or SRC / "ids.json")
 PROFILE = _arg("--profile") or "private"
+if _corridor_arg := _arg("--corridor"):
+    CORRIDOR = Path(_corridor_arg).resolve()
+    PLAYER_DECK = CORRIDOR / "decks" / "kotoba-mine" / "deck.json"
 
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(CORRIDOR / "tools"))
+sys.path.insert(0, str(REPO / "prototypes" / "corridor" / "tools"))
 sys.path.insert(0, str(REPO))
 import check_v2  # noqa: E402
 import rights  # noqa: E402
@@ -1543,25 +1553,34 @@ def build_study(deck: dict, out: Path | None = None, gloss: dict | None = None) 
     (out or RELEASE / "study.html").write_text(page, "utf-8")
 
 
-def rebuild_study_only() -> None:
-    """Export the shipped private study payloads without rebuilding learning content."""
-    decoder = json.JSONDecoder()
+def build_study_from_decks(profile: str, html_out_dir: Path) -> list[Path]:
+    """Build standalone study HTML pages from shipped deck.json + tokens.json into html_out_dir."""
+    html_out_dir.mkdir(parents=True, exist_ok=True)
+    written: list[Path] = []
+    public = profile == "public"
     for spec in DECKS.values():
-        out = RELEASE / spec["out"][2]
-        page = out.read_text("utf-8")
-        bundle = page[page.index("window.__CORRIDOR_BUNDLE__ = {"):]
-        def payload(key):
-            marker = f"'{key}': "
-            return decoder.raw_decode(bundle[bundle.index(marker) + len(marker):])[0]
-        deck = payload("decks/kotoba-mine")
-        gloss = payload("decks/kotoba-mine/gloss")
-        shipped = json.loads((CORRIDOR / "decks" / spec["id"] / "deck.json").read_text("utf-8"))
-        if deck["id"] != spec["id"] or shipped["id"] != spec["id"]:
-            raise SystemExit(f"study export: wrong deck identity in {out}")
-        for key in ("titleJa", "titleEn"):
-            deck[key] = shipped[key]
-        build_study(deck, out, gloss)
-        print(f"· HTML only: {spec['id']} → {out.relative_to(REPO)}")
+        if public:
+            deck_path = RELEASE / "public" / f"deck-{spec['id']}.json"
+            tokens_path = RELEASE / "public" / f"tokens-{spec['id']}.json"
+        else:
+            deck_path = CORRIDOR / "decks" / spec["id"] / "deck.json"
+            tokens_path = CORRIDOR / "decks" / spec["id"] / "tokens.json"
+        deck = json.loads(deck_path.read_text("utf-8"))
+        if deck["id"] != spec["id"]:
+            raise SystemExit(f"study export: wrong deck identity in {deck_path}")
+        deck.pop("tokens", None)
+        side = json.loads(tokens_path.read_text("utf-8"))
+        out = html_out_dir / spec["out"][2]
+        build_study(deck, out, gloss_map(deck, side))
+        written.append(out)
+        print(f"· HTML only ({profile}): {spec['id']} → {out}")
+    return written
+
+
+def rebuild_study_only(html_out_dir: Path | None = None) -> None:
+    """Export the shipped study payloads without rebuilding learning content."""
+    target = html_out_dir or (RELEASE / "public" if PROFILE == "public" else RELEASE)
+    build_study_from_decks(PROFILE, target)
 
 
 # ------------------------------------------------------------------ profiles and attribution
@@ -1643,8 +1662,14 @@ def attribution_md(deck: dict, profile: str) -> str:
 
 
 def main() -> int:
+    html_out_dir = Path(_arg("--html-out-dir")).resolve() if "--html-out-dir" in sys.argv else None
+    if "--study-from-decks" in sys.argv:
+        if html_out_dir is None:
+            raise SystemExit("--study-from-decks requires --html-out-dir <dir>")
+        build_study_from_decks(PROFILE, html_out_dir)
+        return 0
     if "--study-only" in sys.argv:
-        rebuild_study_only()
+        rebuild_study_only(html_out_dir)
         return 0
     mods = load()
     if "--preview" in sys.argv:
@@ -1717,7 +1742,9 @@ def main() -> int:
         build_tsv(deck, spec, release)
         build_anki(deck, spec, release)
         # the study page has no host lexicon and bundles no tokens: only the deck's own words, glossed
-        build_study(study_deck, release / spec["out"][2], gloss_map(study_deck, side if side is not None else tokens_file(study_deck)))
+        study_dir = html_out_dir if html_out_dir is not None else release
+        study_dir.mkdir(parents=True, exist_ok=True)
+        build_study(study_deck, study_dir / spec["out"][2], gloss_map(study_deck, side if side is not None else tokens_file(study_deck)))
         attribution = release / f"ATTRIBUTION-{spec['id']}.md"
         attribution.write_text(attribution_md(deck, PROFILE), "utf-8")
         outs = ", ".join([*spec["out"], attribution.name])

@@ -1,16 +1,38 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import vm from 'node:vm';
 import { parse } from 'acorn';
-const root = resolve('.'),
-  site = process.env.KAIRO_SITE_DIR;
-assert(site, 'Pinned built artifact required; never fall back to source');
-assert.equal(
-  process.env.KAIRO_ARTIFACT_SHA256,
-  'c848fb916f738c22485ba8e41ec4c9350fdf7848fe87cef6461fa6d62d58f1e9',
+import { resolveCorridorSite } from '../resolve-corridor-site.mjs';
+
+const root = resolve('.');
+const python = process.env.BUNKI_CANONICAL_PYTHON || 'python3';
+const site = resolveCorridorSite();
+const studyDir = mkdtempSync(join(tmpdir(), 'kotoba-standalone-parity-'));
+process.once('exit', () => {
+  try {
+    rmSync(studyDir, { recursive: true, force: true });
+  } catch {
+    /* best-effort cleanup */
+  }
+});
+const built = spawnSync(
+  python,
+  [
+    resolve(root, 'decks/kotoba-mine/tools/build.py'),
+    '--study-from-decks',
+    '--corridor',
+    site,
+    '--html-out-dir',
+    studyDir,
+  ],
+  { cwd: root, encoding: 'utf8', timeout: 120000, maxBuffer: 2 * 1024 * 1024 },
 );
+assert.equal(built.status, 0, built.stderr || built.stdout);
+
 const verifier = readFileSync(
   resolve(root, 'prototypes/corridor/tools/verify-kotoba-mine.mjs'),
   'utf8',
@@ -52,6 +74,7 @@ function run(source = mount, alterPage = null) {
   const context = {
     REPO_DIR: root,
     CORRIDOR_DIR: site,
+    STUDY_HTML_DIR: studyDir,
     DECK_PATH: resolve(site, 'decks/kotoba-mcd/deck.json'),
     RULE_TEXT: constant('RULE_TEXT'),
     UI_RULE_TEXT: constant('UI_RULE_TEXT'),
@@ -60,7 +83,7 @@ function run(source = mount, alterPage = null) {
     readFileSync: (path, encoding) => {
       if (resolve(path) === mountPath) return source;
       const value = readFileSync(path, encoding);
-      return alterPage && /\/release\/study(?:-mcd)?\.html$/.test(path) ? alterPage(value) : value;
+      return alterPage && /\/study(?:-mcd)?\.html$/.test(path) ? alterPage(value) : value;
     },
     check: (id, label, passed, detail) => checks.push({ id, passed, detail }),
   };

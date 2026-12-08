@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -42,7 +43,6 @@ MANIFEST = CORRIDOR / "data/manifest.json"
 WORDS = CORRIDOR / "data/share_alike/words.json"
 IDIOMS = CORRIDOR / "data/share_alike/idioms.json"
 SEM = CORRIDOR / "data/proprietary_safe/sem.json"
-STANDALONE = CORRIDOR / "corridor-standalone.html"
 ARCHIVE = ARTICLES / "archive"
 ARCHIVE_INDEX = ARTICLES / "archive-index.json"
 EXAMPLES = CORRIDOR / "data/proprietary_safe/examples"
@@ -184,6 +184,30 @@ def standalone_bundle(path: Path) -> dict:
     if not match:
         raise ValueError("corridor bundle script not found")
     return json.loads(match.group(1))
+
+
+def external_scratch_root() -> Path:
+    if os.environ.get("CI") and os.environ.get("RUNNER_TEMP"):
+        root = Path(os.environ["RUNNER_TEMP"]) / "kairo-verify-native-readings"
+    else:
+        root = Path.home() / ".dharma" / "bunki" / "corridor" / "verify-native-readings-py"
+    root.mkdir(parents=True, exist_ok=True)
+    return root
+
+
+def build_fresh_standalone(out_path: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [
+            "node",
+            str(HERE / "build-standalone.mjs"),
+            str(out_path),
+        ],
+        cwd=REPO,
+        env=env,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
 
 
 def main() -> int:
@@ -484,98 +508,105 @@ def main() -> int:
 
     manifest = json.loads(MANIFEST.read_text("utf-8"))
     check("manifest reports 70 passages and article files", manifest.get("counts", {}).get("passages") == 70 and manifest.get("counts", {}).get("articleFiles") == 70)
-    try:
-        bundle = standalone_bundle(STANDALONE)
-        standalone_index = bundle.get("articles/index", {}).get("articles", [])
-        standalone_ok = len(standalone_index) == 70 and [row["id"] for row in standalone_index] == [row["id"] for row in index["articles"]]
-        standalone_ok &= all(f"articles/{by_row[article_id]['file'][:-5]}" in bundle for article_id in expected_ids)
-        standalone_ok &= "articles/archive-index" not in bundle
-        standalone_ok &= not any(key.startswith("proprietary_safe/examples") for key in bundle)
-    except (OSError, ValueError, json.JSONDecodeError):
-        standalone_ok = False
-    check(
-        "current standalone carries the same 70-entry shelf while excluding archive/examples data",
-        standalone_ok,
-    )
+    with tempfile.TemporaryDirectory(prefix="standalone-", dir=external_scratch_root()) as standalone_tmp:
+        standalone_env = dict(os.environ)
+        standalone_env["KAIRO_EVIDENCE_DIR"] = standalone_tmp
+        fresh_standalone = Path(standalone_tmp) / "corridor-standalone.html"
+        first_build = build_fresh_standalone(fresh_standalone, standalone_env)
+        standalone_site = None
+        standalone_artifact_sha = None
+        if first_build.returncode == 0 and (fresh_standalone.with_name(fresh_standalone.name + ".build.json")).exists():
+            receipt = json.loads(fresh_standalone.with_name(fresh_standalone.name + ".build.json").read_text("utf-8"))
+            standalone_site = receipt.get("site")
+            standalone_artifact_sha = receipt.get("artifactSha256")
+        try:
+            bundle = standalone_bundle(fresh_standalone) if first_build.returncode == 0 and fresh_standalone.exists() else {}
+            standalone_index = bundle.get("articles/index", {}).get("articles", [])
+            standalone_ok = first_build.returncode == 0 and len(standalone_index) == 70 and [row["id"] for row in standalone_index] == [row["id"] for row in index["articles"]]
+            standalone_ok &= all(f"articles/{by_row[article_id]['file'][:-5]}" in bundle for article_id in expected_ids)
+            standalone_ok &= "articles/archive-index" not in bundle
+            standalone_ok &= not any(key.startswith("proprietary_safe/examples") for key in bundle)
+        except (OSError, ValueError, json.JSONDecodeError):
+            standalone_ok = False
+        check(
+            "current standalone carries the same 70-entry shelf while excluding archive/examples data",
+            standalone_ok,
+        )
 
-    normalized = [(row["id"], normalized_text(row["text"])) for row in source]
-    # First enforce the >=90 character near-copy threshold in one pass, then
-    # search below it only to make the evidence report informative.
-    collision = longest_shared_run(normalized, ceiling=90, floor=90)
-    worst = collision if collision[0] else longest_shared_run(normalized)
-    check("cross-article near-copy tripwire", worst[0] < 90, f"longest shared normalized run: {worst[0]} chars ({worst[1]} / {worst[2]})")
+        normalized = [(row["id"], normalized_text(row["text"])) for row in source]
+        # First enforce the >=90 character near-copy threshold in one pass, then
+        # search below it only to make the evidence report informative.
+        collision = longest_shared_run(normalized, ceiling=90, floor=90)
+        worst = collision if collision[0] else longest_shared_run(normalized)
+        check("cross-article near-copy tripwire", worst[0] < 90, f"longest shared normalized run: {worst[0]} chars ({worst[1]} / {worst[2]})")
 
-    if args.rebuild:
-        with tempfile.TemporaryDirectory(prefix="bunki-native-readings-") as tmp:
-            env = dict(**__import__("os").environ)
-            env["CORPUS_DATA_DIR"] = str(Path(tmp) / "empty-corpus-data")
-            rebuilt_standalone = Path(tmp) / "corridor-standalone.html"
-            standalone_process = subprocess.run(
-                [
-                    "node",
-                    str(HERE / "build-standalone.mjs"),
-                    str(rebuilt_standalone),
-                ],
-                cwd=REPO,
-                env=env,
-                text=True,
-                capture_output=True,
-                check=False,
-            )
-            # Record the current data-pipeline boundary without mutating it:
-            # canonical build_articles knows 26 rows, and its established WP9b
-            # wrapper knows 40. Per the work order, this is reported as a gap
-            # rather than solved by porting the old builder consolidation.
-            canonical_out = Path(tmp) / "canonical"
-            canonical_process = subprocess.run(
-                [
-                    sys.executable,
-                    str(HERE / "build_articles.py"),
-                    "--out",
-                    str(canonical_out),
-                ],
-                cwd=REPO,
-                env=env,
-                text=True,
-                capture_output=True,
-                check=False,
-            )
-            wp9b_out = Path(tmp) / "wp9b"
-            wp9b_process = subprocess.run(
-                [
-                    sys.executable,
-                    str(REPO / "docs/build-evidence/kairo-feel-lock/wp9b/build_wp9b_articles.py"),
-                    "--out",
-                    str(wp9b_out),
-                ],
-                cwd=REPO,
-                env=env,
-                text=True,
-                capture_output=True,
-                check=False,
-            )
-            canonical_count = 0
-            wp9b_count = 0
-            if (canonical_out.joinpath("index.json").exists()):
-                canonical_count = len(json.loads(canonical_out.joinpath("index.json").read_text())["articles"])
-            if (wp9b_out.joinpath("index.json").exists()):
-                wp9b_count = len(json.loads(wp9b_out.joinpath("index.json").read_text())["articles"])
-            rebuild_ok = all(
-                [
-                    standalone_process.returncode == 0,
-                    rebuilt_standalone.exists(),
-                    rebuilt_standalone.read_bytes() == STANDALONE.read_bytes(),
-                    canonical_process.returncode == 0,
-                    wp9b_process.returncode == 0,
-                    canonical_count == 26,
-                    wp9b_count == 40,
-                ]
-            )
-            check(
-                "current standalone rebuild is byte-identical and the unpatched 26/40 article-builder gap is measured",
-                rebuild_ok,
-                f"standalone exit {standalone_process.returncode}; canonical={canonical_count}; wp9b={wp9b_count}",
-            )
+        if args.rebuild:
+            with tempfile.TemporaryDirectory(prefix="bunki-native-readings-") as tmp:
+                env = dict(os.environ)
+                env["CORPUS_DATA_DIR"] = str(Path(tmp) / "empty-corpus-data")
+                rebuild_env = dict(standalone_env)
+                if standalone_site:
+                    rebuild_env["KAIRO_SITE_DIR"] = standalone_site
+                if standalone_artifact_sha:
+                    rebuild_env["KAIRO_ARTIFACT_SHA256"] = standalone_artifact_sha
+                rebuilt_standalone = Path(standalone_tmp) / "corridor-standalone-rebuild.html"
+                standalone_process = build_fresh_standalone(rebuilt_standalone, rebuild_env)
+                # Record the current data-pipeline boundary without mutating it:
+                # canonical build_articles knows 26 rows, and its established WP9b
+                # wrapper knows 40. Per the work order, this is reported as a gap
+                # rather than solved by porting the old builder consolidation.
+                canonical_out = Path(tmp) / "canonical"
+                canonical_process = subprocess.run(
+                    [
+                        sys.executable,
+                        str(HERE / "build_articles.py"),
+                        "--out",
+                        str(canonical_out),
+                    ],
+                    cwd=REPO,
+                    env=env,
+                    text=True,
+                    capture_output=True,
+                    check=False,
+                )
+                wp9b_out = Path(tmp) / "wp9b"
+                wp9b_process = subprocess.run(
+                    [
+                        sys.executable,
+                        str(REPO / "docs/build-evidence/kairo-feel-lock/wp9b/build_wp9b_articles.py"),
+                        "--out",
+                        str(wp9b_out),
+                    ],
+                    cwd=REPO,
+                    env=env,
+                    text=True,
+                    capture_output=True,
+                    check=False,
+                )
+                canonical_count = 0
+                wp9b_count = 0
+                if (canonical_out.joinpath("index.json").exists()):
+                    canonical_count = len(json.loads(canonical_out.joinpath("index.json").read_text())["articles"])
+                if (wp9b_out.joinpath("index.json").exists()):
+                    wp9b_count = len(json.loads(wp9b_out.joinpath("index.json").read_text())["articles"])
+                rebuild_ok = all(
+                    [
+                        first_build.returncode == 0,
+                        fresh_standalone.exists(),
+                        standalone_process.returncode == 0,
+                        rebuilt_standalone.exists(),
+                        rebuilt_standalone.read_bytes() == fresh_standalone.read_bytes(),
+                        canonical_process.returncode == 0,
+                        wp9b_process.returncode == 0,
+                        canonical_count == 26,
+                        wp9b_count == 40,
+                    ]
+                )
+                check(
+                    "current standalone rebuild is byte-identical and the unpatched 26/40 article-builder gap is measured",
+                    rebuild_ok,
+                    f"standalone exit {standalone_process.returncode}; canonical={canonical_count}; wp9b={wp9b_count}",
+                )
 
     review_counts = Counter(record.get("humanReviewStatus") for record in editorial)
     publication_ready = review_counts == {"approved": 30}
