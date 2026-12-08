@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "built": "deterministic — no clock, no rng",
+  "release": "3.6.2+20260803141815",
+  "repo": "scriptin/jmdict-simplified",
+  "version": "3.6.2",
+  "dictionaryDate": "2026-08-03",
+  "databaseVersion": "2026-215",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "edrdgLicenceUrl": "https://www.edrdg.org/edrdg/licence.html",
+  "assets": {
+    "jmdict-eng-3.6.2+20260803141815.json.zip": {
+      "sha256": "1806d2817215ebe7ded997c8dac4831a3335d83ed12f321ac869a97e745d3a5c",
+      "url": "https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20260803141815/jmdict-eng-3.6.2%2B20260803141815.json.zip"
+    },
+    "kanjidic2-en-3.6.2+20260803141815.json.zip": {
+      "sha256": "5dfb850ee88c7bccecf4694cc4d7b1338e608440c5edcb8fefc93216b3471fe6",
+      "url": "https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20260803141815/kanjidic2-en-3.6.2%2B20260803141815.json.zip"
+    }
+  },
+  "alignedConsumers": [
+    {
+      "path": "corpus/src/corpus/sources/jmdict/fetch.py",
+      "role": "canonical-upstream-pin"
+    },
+    {
+      "path": "corpus/src/corpus/sources/jmdict/PROVENANCE.yml",
+      "role": "upstream-provenance"
+    },
+    {
+      "path": "prototypes/corridor/data/share_alike/dict-v2/index.json",
+      "role": "jmdict-v2-sharded-dictionary"
+    },
+    {
+      "path": "prototypes/corridor/data/share_alike/reference-extra.json",
+      "role": "kanjidic2-reference-supplement"
+    },
+    {
+      "path": "prototypes/corridor/data/share_alike/skip.json",
+      "role": "kanjidic2-skip-sidecar"
+    },
+    {
+      "path": "prototypes/corridor/data/share_alike/kanji-indexes.json",
+      "role": "kanjidic2-allowlisted-edition-indexes"
+    },
+    {
+      "path": "prototypes/corridor/data/share_alike/kkld.json",
+      "role": "kkld-ed2013-ed1999-sidecar",
+      "reconciliation": "Verified 100% identical across all 2,904 entries (ed2013=halpern_kkld_2ed, ed1999=halpern_kkld) against kanjidic2-en-3.6.2+20260803141815.json.zip; file bytes kept unchanged to preserve existing CI report contract pins."
+    },
+    {
+      "path": "prototypes/corridor/data/share_alike/parts-graph/g5-coverage.json",
+      "role": "g5-immutable-joyo-coverage-fixture",
+      "reconciliation": "Retained immutable G5 inputs (g5-coverage.json and build-only component-selection.json, pinned in g5-inputs.json) reference KANJIDIC2 2026-291; their 2,136-character Jōyō set matches the pinned 3.6.2+20260803141815 (2026-215) release."
+    }
+  ],
+  "upstreamAlignmentTarget": {
+    "repo": "nihongo-srs",
+    "targetPr": "PR-5.5",
+    "targetRelease": "3.6.2+20260803141815",
+    "note": "Bunki-app is aligned on a single JMdict/KANJIDIC2 release (3.6.2+20260803141815). Upstream nihongo-srs alignment to this same pin is tracked for PR-5.5."
+  }
+}

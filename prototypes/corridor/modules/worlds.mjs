@@ -2701,7 +2701,7 @@ async function animcjkGlyphFor(ch) {
     if (!animcjkShards.has(sid)) {
       animcjkShards.set(
         sid,
-        fetch(`data/share_alike/animcjk/${sid}.json`).then((r) => (r.ok ? r.json() : null)),
+        fetch(`data/arphic_copyleft/animcjk/${sid}.json`).then((r) => (r.ok ? r.json() : null)),
       );
     }
     const shard = await animcjkShards.get(sid);

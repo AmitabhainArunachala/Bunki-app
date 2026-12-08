@@ -33539,11 +33539,12 @@ let inkModulePromise = null;
 function ensureInkModule() {
   return (inkModulePromise ||= import('./corridor-ink.js'));
 }
-/* AnimCJK true brush outlines (data/share_alike/animcjk, Arphic Public
+/* AnimCJK true brush outlines (data/arphic_copyleft/animcjk, Arphic Public
  * License) — the gallery-quality glyph corpus, returned to the living hand
  * on the operator's escalation (2026-08-24, 「もう、美しくない！」) WITHOUT
  * repealing the orthographic-authority law of issue #79. It paints only
- * through the equivalence manifest (tools/build-animcjk-equivalence.mjs):
+ * through the equivalence manifest (data/original/animcjk-equivalence.json,
+ * built by tools/build-animcjk-equivalence.mjs):
  * characters proven stroke-by-stroke to be the same Japanese glyph written
  * in the same order as canonical KanjiVG. 経 keeps the canonical hand
  * (AnimCJK carries 經 geometry there); 衷 keeps its canonical nine strokes.
@@ -33551,7 +33552,7 @@ function ensureInkModule() {
 const animcjkShards = new Map();
 let animcjkApprovedPromise = null;
 function animcjkApproved() {
-  animcjkApprovedPromise ||= fetch('data/share_alike/animcjk/equivalence.json')
+  animcjkApprovedPromise ||= fetch('data/original/animcjk-equivalence.json')
     .then((r) => (r.ok ? r.json() : null))
     .then((m) => new Set(Array.isArray(m?.approved) ? m.approved : []))
     .catch(() => new Set());

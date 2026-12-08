@@ -693,14 +693,17 @@ async function main() {
       appSource.includes('if (paths.length && reduced) startStrokeAnimation(page);') &&
         !appSource.includes('if (paths.length) startStrokeAnimation(page);'),
     );
+    const worldsSource = readFileSync(resolve(CORRIDOR_DIR, 'modules/worlds.mjs'), 'utf8');
     check(
       'AnimCJK reaches the renderer only through the equivalence manifest',
       appSource.includes('animcjkApproved()') &&
-        appSource.includes('animcjk/equivalence.json') &&
-        appSource.indexOf('animcjkApproved()') < appSource.indexOf('animcjkShards.has(sid)'),
+        appSource.includes('data/original/animcjk-equivalence.json') &&
+        worldsSource.includes('data/arphic_copyleft/animcjk/') &&
+        worldsSource.indexOf('animcjkApproved()') !== -1 &&
+        worldsSource.indexOf('animcjkApproved()') < worldsSource.indexOf('animcjkShards.has(sid)'),
     );
     const manifest = JSON.parse(
-      readFileSync(resolve(CORRIDOR_DIR, 'data/share_alike/animcjk/equivalence.json'), 'utf8'),
+      readFileSync(resolve(CORRIDOR_DIR, 'data/original/animcjk-equivalence.json'), 'utf8'),
     );
     const approvedSet = new Set(manifest.approved);
     check(

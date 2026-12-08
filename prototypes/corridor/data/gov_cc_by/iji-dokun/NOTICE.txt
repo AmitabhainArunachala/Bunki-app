@@ -1,0 +1,26 @@
+Agency for Cultural Affairs (文化庁) — 「異字同訓」の漢字の使い分け例（報告）
+=====================================================================
+
+Attribution (出典):
+  出典：文化審議会国語分科会「異字同訓」の漢字の使い分け例（報告）（文化庁，平成26年2月21日）を加工して作成
+
+Official Source URL:
+  https://www.bunka.go.jp/seisaku/bunkashingikai/kokugo/hokoku/pdf/ijidokun_140221.pdf
+Official PDF SHA-256:
+  57ad033db96d0d035992c5cc0ffd2703db16ef2e84ccdbdff92d6851c7c0d3fb (924697 bytes, 53 pages; main table PDF pp.8-31 / printed pp.4-27)
+
+Licence & Reuse Terms:
+  Pool: gov_cc_by
+  Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/legalcode)
+  Governing terms: 文部科学省ウェブサイト利用規約 (https://www.mext.go.jp/b_menu/1351168.htm)
+  Annex: https://www.mext.go.jp/b_menu/1366610.htm
+  Agency copyright notice: https://www.bunka.go.jp/bunkacho_homepage/index.html
+  Public Data License v1.0: https://www.digital.go.jp/resources/open_data/public_data_license_v1.0
+
+No-Endorsement Notice:
+  Edited and structured by the Bunki project from the Agency for Cultural Affairs (文化庁) report under the MEXT Website Terms of Use (compatible with CC BY 4.0). This dataset is not published, sponsored, or endorsed by the Government of Japan or the Agency for Cultural Affairs (文化庁).
+
+Visual PDF Verification Log (all 3 previously parser-flagged rows verified verbatim; unverified_count = 0):
+  - 005 (００５) あし [PDF p.9 / printed p.5]: 足 / 脚 + group footnote * — verified verbatim.
+  - 023 (０２３) うたう [PDF pp.11-12 / printed pp.7-8]: 歌う / 謡う (incl. ruby たかさご over 高砂) — verified verbatim.
+  - 043 (０４３) かかる・かける [PDF p.15 / printed p.11]: 掛かる・掛ける / 懸かる・懸ける / 架かる・架ける / 係る / 賭ける + group footnote * — verified verbatim.

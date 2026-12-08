@@ -1,5 +1,14 @@
 import { existsSync, lstatSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
+
+// Immutable G5 build-time provenance inputs pinned in g5-inputs.json for
+// parts.contract.test.mjs (zero browser runtime callers; retain machine-local
+// audit provenance paths so they stay source-only and never ship in packaged sites).
+export const CORRIDOR_BUILD_ONLY_EXCLUDED_ASSETS = Object.freeze([
+  'data/share_alike/parts-graph/bricks.json',
+  'data/share_alike/parts-graph/component-selection.json',
+]);
+const EXCLUDED_RUNTIME_ASSETS = new Set(CORRIDOR_BUILD_ONLY_EXCLUDED_ASSETS);
 
 export const CORRIDOR_REQUIRED_ROOTS = [
   'index.html',
@@ -181,5 +190,8 @@ export function corridorAssetFiles(source) {
     ...CORRIDOR_REQUIRED_ROOTS,
     ...(existsSync(join(source, 'audio')) ? ['audio'] : []),
   ];
-  return roots.flatMap((path) => assetFilesUnder(join(source, path))).sort();
+  return roots
+    .flatMap((path) => assetFilesUnder(join(source, path)))
+    .filter((file) => !EXCLUDED_RUNTIME_ASSETS.has(relative(source, file).split(sep).join('/')))
+    .sort();
 }

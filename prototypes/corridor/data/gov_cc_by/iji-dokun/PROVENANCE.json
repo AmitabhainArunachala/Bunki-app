@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "built": "deterministic — no clock, no rng",
+  "pool": "gov_cc_by",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/legalcode",
+  "attribution": "出典：文化審議会国語分科会「異字同訓」の漢字の使い分け例（報告）（文化庁，平成26年2月21日）を加工して作成",
+  "noEndorsement": "Edited and structured by the Bunki project from the Agency for Cultural Affairs (文化庁) report under the MEXT Website Terms of Use (compatible with CC BY 4.0). This dataset is not published, sponsored, or endorsed by the Government of Japan or the Agency for Cultural Affairs (文化庁).",
+  "source": {
+    "title": "「異字同訓」の漢字の使い分け例（報告）",
+    "by": "文化審議会国語分科会（文化庁）",
+    "date": "平成26年2月21日",
+    "dateIso": "2014-02-21",
+    "url": "https://www.bunka.go.jp/seisaku/bunkashingikai/kokugo/hokoku/pdf/ijidokun_140221.pdf",
+    "sha256": "57ad033db96d0d035992c5cc0ffd2703db16ef2e84ccdbdff92d6851c7c0d3fb",
+    "bytes": 924697,
+    "pages": 53,
+    "mainTablePdfPages": [
+      8,
+      31
+    ],
+    "mainTablePrintedPages": [
+      4,
+      27
+    ],
+    "licence": "CC BY 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/4.0/legalcode",
+    "termsTitle": "文部科学省ウェブサイト利用規約",
+    "termsUrl": "https://www.mext.go.jp/b_menu/1351168.htm",
+    "termsAnnexUrl": "https://www.mext.go.jp/b_menu/1366610.htm",
+    "bunkaCopyrightUrl": "https://www.bunka.go.jp/bunkacho_homepage/index.html",
+    "publicDataLicenceUrl": "https://www.digital.go.jp/resources/open_data/public_data_license_v1.0",
+    "attribution": "出典：文化審議会国語分科会「異字同訓」の漢字の使い分け例（報告）（文化庁，平成26年2月21日）を加工して作成",
+    "noEndorsement": "Edited and structured by the Bunki project from the Agency for Cultural Affairs (文化庁) report under the MEXT Website Terms of Use (compatible with CC BY 4.0). This dataset is not published, sponsored, or endorsed by the Government of Japan or the Agency for Cultural Affairs (文化庁)."
+  },
+  "verification": {
+    "verified_against_pdf": true,
+    "unverified_count": 0,
+    "total_entries": 133,
+    "total_forms": 309,
+    "pdf_sha256": "57ad033db96d0d035992c5cc0ffd2703db16ef2e84ccdbdff92d6851c7c0d3fb",
+    "visually_verified_ids": [
+      "005",
+      "023",
+      "043"
+    ],
+    "visually_verified_entries": [
+      {
+        "id": "005",
+        "number": "００５",
+        "reading": "あし",
+        "pdf_pages": [
+          9
+        ],
+        "printed_pages": [
+          5
+        ],
+        "forms": [
+          "足",
+          "脚"
+        ],
+        "verified_against_pdf": true,
+        "status": "verified_verbatim",
+        "original_parser_flags": [
+          "line with unusual indentation 35 (layout text)"
+        ],
+        "note": "Visually verified 100% verbatim against official PDF page 9 (printed p.5): forms 【足】 and 【脚】 and group-level footnote * match the printed report character-for-character."
+      },
+      {
+        "id": "023",
+        "number": "０２３",
+        "reading": "うたう",
+        "pdf_pages": [
+          11,
+          12
+        ],
+        "printed_pages": [
+          7,
+          8
+        ],
+        "forms": [
+          "歌う",
+          "謡う"
+        ],
+        "ruby": [
+          {
+            "text": "たかさご",
+            "over": "高砂"
+          }
+        ],
+        "verified_against_pdf": true,
+        "status": "verified_verbatim",
+        "original_parser_flags": [
+          "gap inside the definition line (layout text)",
+          "definition of 【謡う】 differs between layout text and xml"
+        ],
+        "note": "Visually verified 100% verbatim against official PDF pages 11-12 (printed pp.7-8): forms 【歌う】 (p.11) and 【謡う】 (p.12), including ruby たかさご over 高砂, match the printed report character-for-character. (Note: 【唄】 appears in entry 022 うた on p.11, not in 023 うたう.)"
+      },
+      {
+        "id": "043",
+        "number": "０４３",
+        "reading": "かかる・かける",
+        "pdf_pages": [
+          15
+        ],
+        "printed_pages": [
+          11
+        ],
+        "forms": [
+          "掛かる・掛ける",
+          "懸かる・懸ける",
+          "架かる・架ける",
+          "係る",
+          "賭ける"
+        ],
+        "verified_against_pdf": true,
+        "status": "verified_verbatim",
+        "original_parser_flags": [
+          "line with unusual indentation 9 (layout text)",
+          "line with unusual indentation 32 (layout text)"
+        ],
+        "note": "Visually verified 100% verbatim against official PDF page 15 (printed p.11): all five forms 【掛かる・掛ける】, 【懸かる・懸ける】, 【架かる・架ける】, 【係る】, 【賭ける】 and group-level footnote * match the printed report character-for-character."
+      }
+    ]
+  },
+  "files": {
+    "entries.json": {
+      "bytes": 207155,
+      "sha256": "5dba658ff0d1f75c9301d4214d9cabe5f236cef3e3a4215936409ba2aaf583f1"
+    },
+    "in-the-sky.json": {
+      "bytes": 717045,
+      "sha256": "84596640448c6ec74b7373b641df415969726b67daebd1093bcd964325d54cb2"
+    }
+  }
+}

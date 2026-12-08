@@ -9,7 +9,7 @@ lays that map over the printed character and writes the radical's strokes in ver
   python3 prototypes/corridor/tools/build_sky_radical_masks.py --upstream /absolute/path/to/upstream.zip [--check]
 
 The archive is the one data/kanjivg/README.md describes (not committed, 24 MB); its bytes are checked against the pin
-in data/parts-graph/g5-inputs.json before any member is read. Nothing is guessed: a character gets a map only where
+in data/share_alike/parts-graph/g5-inputs.json before any member is read. Nothing is guessed: a character gets a map only where
 KanjiVG itself names a group by the radical the sky files it under (by element or by original form, e.g. a group
 written 氵 whose original is 水). Where it does not, the character is left whole in its one colour and is counted.
 --check rebuilds in memory and fails if the committed file differs.
@@ -192,10 +192,10 @@ def mask_bits(strokes, rad):
 
 
 def build(upstream):
-    pins = json.loads((ROOT / 'data' / 'parts-graph' / 'g5-inputs.json').read_text(encoding='utf8'))['upstream']
+    pins = json.loads((ROOT / 'data' / 'share_alike' / 'parts-graph' / 'g5-inputs.json').read_text(encoding='utf8'))['upstream']
     raw = Path(upstream).read_bytes()
     if len(raw) != pins['bytes'] or hashlib.sha256(raw).hexdigest() != pins['sha256']:
-        raise SystemExit('the archive is not the pinned KanjiVG archive (size or sha256 differs from data/parts-graph/g5-inputs.json)')
+        raise SystemExit('the archive is not the pinned KanjiVG archive (size or sha256 differs from data/share_alike/parts-graph/g5-inputs.json)')
     z = zipfile.ZipFile(upstream); prefix = f"kanjivg-{pins['version']}/kanji/"
     sky = json.loads((ROOT / 'data' / 'share_alike' / 'sky.json').read_text(encoding='utf8'))
     stars = json.loads((ROOT / 'sky' / 'star6' / 'sky-stars.json').read_text(encoding='utf8'))

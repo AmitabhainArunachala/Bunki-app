@@ -33,9 +33,16 @@ for path in '' 'apple-touch-icon.png' 'corridor.css' 'fonts.css' 'corridor.js' \
             'data/mock/index.json' 'data/mock/sets/n5-01.json' \
             'data/articles/archive-index.json' \
             'data/share_alike/dict-v2/index.json' \
-            'data/share_alike/animcjk/index.json' \
-            'data/share_alike/animcjk/00.json' \
-            'data/share_alike/animcjk/equivalence.json' \
+            'data/share_alike/near.json' \
+            'data/share_alike/kanji-indexes.json' \
+            'data/share_alike/parts-graph/graph.json' \
+            'data/arphic_copyleft/animcjk/index.json' \
+            'data/arphic_copyleft/animcjk/00.json' \
+            'data/arphic_copyleft/animcjk/ARPHIC-PUBLIC-LICENSE.txt' \
+            'data/gov_cc_by/iji-dokun/in-the-sky.json' \
+            'data/gov_cc_by/iji-dokun/PROVENANCE.json' \
+            'data/original/animcjk-equivalence.json' \
+            'data/jmdict-pin.json' \
             'data/share_alike/dict-v2/00.json' \
             'data/share_alike/dict-v2/0f.json' \
             'decks/context-dense/mount.js' \
