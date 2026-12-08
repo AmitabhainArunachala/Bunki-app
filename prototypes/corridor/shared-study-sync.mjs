@@ -5,7 +5,8 @@
  * visibility / hold policy, the shell's permit authority, and lifecycle
  * observations. It never creates a second durable store or a local permit
  * issuer. */
-import {createSyncTransport, sharedPermitRequest} from './vendor/shared-study-engine/client/engine.mjs';
+import {createIntentSyncClient, createSyncTransport, sharedPermitRequest} from './vendor/shared-study-engine/client/engine.mjs';
+import {compatibilityHeaders} from './vendor/shared-study-engine/client/sync-compatibility.mjs';
 import {syncWithPermits} from './vendor/shared-study-engine/client/app/prod-native-sync.mjs';
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -39,6 +40,7 @@ export function createSharedStudySync(config = {}) {
   let adapter = null;
   let store = null;
   let transport = null;
+  let intentClient = null;
   let attached = false;
   let disposed = false;
   let flight = null;
@@ -310,6 +312,13 @@ export function createSharedStudySync(config = {}) {
     }
     adapter = target;
     store = target.store;
+    intentClient = createIntentSyncClient({
+      origin,
+      scope: target.store.scope,
+      getCredential,
+      compatibilityHeaders: compatibilityHeaders(),
+      fetch: request,
+    });
     transport = Object.freeze({
       sync: () => next.sync(),
       flushOnClose: notify => next.flushOnClose(notify),
@@ -370,14 +379,40 @@ export function createSharedStudySync(config = {}) {
     lastError = null;
   }
 
+  async function syncIntents({entries = [], after = 0, limit = 500} = {}) {
+    if (disposed || !attached || !intentClient || held() || !isOnline()) {
+      return {supported: false, acks: [], entries: [], headServerSeq: after, hasMore: false};
+    }
+    let acks = [];
+    if (Array.isArray(entries) && entries.length > 0) {
+      const pushed = await intentClient.push(entries);
+      if (pushed?.supported === false) {
+        return {supported: false, acks: [], entries: [], headServerSeq: after, hasMore: false};
+      }
+      acks = Array.isArray(pushed?.acks) ? pushed.acks : [];
+    }
+    const pulled = await intentClient.pull({after, limit});
+    if (pulled?.supported === false) {
+      return {supported: false, acks, entries: [], headServerSeq: after, hasMore: false};
+    }
+    return {
+      supported: true,
+      acks,
+      entries: Array.isArray(pulled?.entries) ? pulled.entries : [],
+      headServerSeq: pulled?.headServerSeq ?? after,
+      hasMore: pulled?.hasMore === true,
+    };
+  }
+
   return Object.freeze({
-    hooks: Object.freeze({getSyncState, getSyncError, subscribeSyncState, isPaired, canRequestNewCards:isPaired, isOnline}),
+    hooks: Object.freeze({getSyncState, getSyncError, subscribeSyncState, isPaired, canRequestNewCards:isPaired, isOnline, syncIntents}),
     getSyncState,
     getSyncError,
     subscribeSyncState,
     isPaired,
     attach,
     synchronize,
+    syncIntents,
     reserveNewPermits,
     flushBeforeClose,
     resumeAfterPairing() { if (!disposed) { transport?.resumeAfterPairing();publish('idle'); } },

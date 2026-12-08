@@ -78,11 +78,17 @@ function detectTimingInvalidation({
       wallDriftMs: Math.round(totalDrift),
     };
   }
-  if (Array.isArray(heartbeats) && heartbeats.length > 0) {
+  if (Array.isArray(heartbeats)) {
     let prevMono = monotonicStartMs;
     let prevWall = wallStartMs;
     for (const beat of heartbeats) {
-      if (!beat || typeof beat !== 'object') {
+      if (!beat || typeof beat !== 'object' || !finiteNumber(beat.monotonicMs) || !finiteNumber(beat.wallMs)) {
+        return { valid: false, invalidReason: 'clock-jump', wallDriftMs: Math.round(totalDrift) };
+      }
+      // Ignore heartbeats occurring strictly after the first-reveal/first-answer bound
+      // (including post-reveal hide/suspend transitions), without hiding later in-window beats.
+      if (beat.monotonicMs > monotonicBoundMs) continue;
+      if (beat.monotonicMs < monotonicStartMs || beat.wallMs < wallStartMs) {
         return { valid: false, invalidReason: 'clock-jump', wallDriftMs: Math.round(totalDrift) };
       }
       if (beat.hidden === true || beat.backgroundSuspended === true) {
@@ -92,21 +98,26 @@ function detectTimingInvalidation({
           wallDriftMs: Math.round(totalDrift),
         };
       }
-      if (!finiteNumber(beat.monotonicMs) || !finiteNumber(beat.wallMs)) {
-        return { valid: false, invalidReason: 'clock-jump', wallDriftMs: Math.round(totalDrift) };
-      }
-      // Ignore heartbeats occurring strictly after the first-reveal/first-answer bound.
-      if (beat.monotonicMs > monotonicBoundMs) break;
       const dMono = beat.monotonicMs - prevMono;
       const dWall = beat.wallMs - prevWall;
-      if (dMono < 0 || dWall < 0 || Math.abs(dWall - dMono) > HESITATION_V2_CLOCK_JUMP_MS) {
+      if (dMono < 0 || dWall < 0) {
         return {
           valid: false,
           invalidReason: 'clock-jump',
           wallDriftMs: Math.round(dWall - dMono),
         };
       }
-      if (finiteNumber(maxHeartbeatGapMs) && maxHeartbeatGapMs > 0 && dWall > maxHeartbeatGapMs && dMono <= maxHeartbeatGapMs) {
+      if (Math.abs(dWall - dMono) > HESITATION_V2_CLOCK_JUMP_MS) {
+        return {
+          valid: false,
+          invalidReason:
+            dWall > HESITATION_V2_CLOCK_JUMP_MS && dMono < dWall - HESITATION_V2_CLOCK_JUMP_MS
+              ? 'background-suspend'
+              : 'clock-jump',
+          wallDriftMs: Math.round(dWall - dMono),
+        };
+      }
+      if (finiteNumber(maxHeartbeatGapMs) && maxHeartbeatGapMs > 0 && (dWall > maxHeartbeatGapMs || dMono > maxHeartbeatGapMs)) {
         return {
           valid: false,
           invalidReason: 'background-suspend',
@@ -116,16 +127,31 @@ function detectTimingInvalidation({
       prevMono = beat.monotonicMs;
       prevWall = beat.wallMs;
     }
-    // Final-interval heartbeat check: verify interval between last heartbeat and bound instant.
+    // Final-interval heartbeat check: verify interval between last in-window heartbeat and bound instant
+    // against both clock drift and silent suspend gaps (even when monotonic clock continues during sleep).
     const finalMono = monotonicBoundMs - prevMono;
     const finalWall = wallBoundMs - prevWall;
-    if (finalMono < 0 || finalWall < 0 || Math.abs(finalWall - finalMono) > HESITATION_V2_CLOCK_JUMP_MS) {
+    if (finalMono < 0 || finalWall < 0) {
+      return {
+        valid: false,
+        invalidReason: 'clock-jump',
+        wallDriftMs: Math.round(finalWall - finalMono),
+      };
+    }
+    if (Math.abs(finalWall - finalMono) > HESITATION_V2_CLOCK_JUMP_MS) {
       return {
         valid: false,
         invalidReason:
           finalWall > HESITATION_V2_CLOCK_JUMP_MS && finalMono < finalWall - HESITATION_V2_CLOCK_JUMP_MS
             ? 'background-suspend'
             : 'clock-jump',
+        wallDriftMs: Math.round(finalWall - finalMono),
+      };
+    }
+    if (finiteNumber(maxHeartbeatGapMs) && maxHeartbeatGapMs > 0 && (finalWall > maxHeartbeatGapMs || finalMono > maxHeartbeatGapMs)) {
+      return {
+        valid: false,
+        invalidReason: 'background-suspend',
         wallDriftMs: Math.round(finalWall - finalMono),
       };
     }
@@ -234,19 +260,25 @@ export function computeModalityBaseline(
     throw new TypeError('hesitation-v2-modality-required');
   }
   const seenReviewIds = new Set();
+  const seenAttemptIds = new Set();
   const validValues = [];
   let invalidCount = 0;
 
   for (const raw of Array.isArray(samples) ? samples : []) {
     if (!raw || typeof raw !== 'object') continue;
+    // Strictly require exact hesitation-evidence-v2 format; opaque future formats never calibrate v2.
+    if (raw.format !== HESITATION_V2_FORMAT) continue;
     if (raw.modality !== modality) continue;
-    if (typeof raw.reviewId !== 'string' || !raw.reviewId) continue;
+    if (typeof raw.reviewId !== 'string' || !raw.reviewId.trim()) continue;
+    const reviewId = raw.reviewId.trim();
+    const attemptId = typeof raw.attemptId === 'string' && raw.attemptId.trim() ? raw.attemptId.trim() : null;
     if (raw.valid !== true || raw.permanentlyInvalid === true || !finiteNumber(raw.elapsedMs) || raw.elapsedMs < 0) {
       invalidCount += 1;
       continue;
     }
-    if (seenReviewIds.has(raw.reviewId)) continue;
-    seenReviewIds.add(raw.reviewId);
+    if (seenReviewIds.has(reviewId) || (attemptId && seenAttemptIds.has(attemptId))) continue;
+    seenReviewIds.add(reviewId);
+    if (attemptId) seenAttemptIds.add(attemptId);
     validValues.push(raw.elapsedMs);
   }
 

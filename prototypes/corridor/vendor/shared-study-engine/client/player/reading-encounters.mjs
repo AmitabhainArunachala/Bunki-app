@@ -329,12 +329,30 @@ export function projectHistoricalCapturePreview({
   existingRequests = [],
   intentProjection = null,
   catalog = [],
+  dismissed = false,
 } = {}) {
+  if (dismissed === true) {
+    return deepFreeze({
+      totalCaptures: 0,
+      distinctSurfaces: 0,
+      dismissed: true,
+      items: [],
+    });
+  }
   const catalogTerms = new Set();
   for (const entry of Array.isArray(catalog) ? catalog : []) {
-    if (entry?.contractId !== 'vocabulary.read.v1') continue;
-    if (typeof entry.term === 'string') catalogTerms.add(normalizeIntentText(entry.term));
-    if (typeof entry.form === 'string') catalogTerms.add(normalizeIntentText(entry.form));
+    if (!entry || typeof entry !== 'object') continue;
+    if (entry.contractId && entry.contractId !== 'vocabulary.read.v1') continue;
+    if (typeof entry.term === 'string' && entry.term.trim()) catalogTerms.add(normalizeIntentText(entry.term));
+    if (typeof entry.form === 'string' && entry.form.trim()) catalogTerms.add(normalizeIntentText(entry.form));
+  }
+
+  const knownSurfaces = new Set();
+  for (const cap of Array.isArray(captures) ? captures : []) {
+    if (cap?.kind === 'known' && typeof cap.surface === 'string') {
+      const s = normalizeIntentText(cap.surface);
+      if (s) knownSurfaces.add(s);
+    }
   }
 
   const requestedSurfaces = new Set();
@@ -356,14 +374,18 @@ export function projectHistoricalCapturePreview({
 
   for (const cap of Array.isArray(captures) ? captures : []) {
     if (!cap || typeof cap !== 'object') continue;
-    if (cap.kind === 'correction') continue;
+    // Only explicit unknown/unsure epistemic captures qualify as historical out-of-library card candidates.
+    // Bare 'lookup', 'known', and 'correction' events are never auto-suggested for card creation.
+    if (cap.kind !== 'unknown' && cap.kind !== 'unsure') continue;
     if (cap.targetTaskKey != null) continue;
     if (cap.id && requestedCaptureIds.has(cap.id)) continue;
 
     const surface = normalizeIntentText(cap.surface);
+    const lemma = normalizeIntentText(cap.lemma ?? '');
     if (!surface) continue;
-    if (catalogTerms.has(surface)) continue;
-    if (requestedSurfaces.has(surface)) continue;
+    if (catalogTerms.has(surface) || (lemma && catalogTerms.has(lemma))) continue;
+    if (knownSurfaces.has(surface) || (lemma && knownSurfaces.has(lemma))) continue;
+    if (requestedSurfaces.has(surface) || (lemma && requestedSurfaces.has(lemma))) continue;
 
     totalOutOfLibraryCaptures += 1;
     const ts = Number.isFinite(cap.ts) ? cap.ts : 0;
@@ -372,12 +394,12 @@ export function projectHistoricalCapturePreview({
     if (!existing) {
       bySurface.set(surface, {
         surface,
-        lemma: normalizeIntentText(cap.lemma ?? '') || surface,
+        lemma: lemma || surface,
         reading: normalizeIntentText(cap.reading ?? ''),
         count: 1,
         latestTimestamp: ts,
         latestDate: isoDateUtc(ts),
-        latestSignal: cap.kind || 'lookup',
+        latestSignal: cap.kind,
         contextTaskKey: cap.contextTaskKey ?? null,
         contextSentence,
         captureIds: cap.id ? [cap.id] : [],
@@ -389,7 +411,7 @@ export function projectHistoricalCapturePreview({
       if (ts >= existing.latestTimestamp) {
         existing.latestTimestamp = ts;
         existing.latestDate = isoDateUtc(ts);
-        if (cap.kind && cap.kind !== 'lookup') existing.latestSignal = cap.kind;
+        if (cap.kind) existing.latestSignal = cap.kind;
         if (contextSentence) existing.contextSentence = contextSentence;
         if (cap.contextTaskKey) existing.contextTaskKey = cap.contextTaskKey;
       }
@@ -404,6 +426,7 @@ export function projectHistoricalCapturePreview({
   return deepFreeze({
     totalCaptures: totalOutOfLibraryCaptures,
     distinctSurfaces: items.length,
+    dismissed: false,
     items,
   });
 }

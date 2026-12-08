@@ -383,7 +383,7 @@ try {
   window.addEventListener('resize', onResize);
   if(params.get('start')==='1')root.querySelector('[data-start]')?.click();
   if(startAutoStage)void startAutoStage({onlyIfIdle:true});
-  window.bunkiSharedStudy=Object.freeze({app,backend:adapter.backend,store:adapter.store,catalog,dictionary,dictionaryOfflineState:dictOfflineState});
+  window.bunkiSharedStudy=Object.freeze({app,backend:adapter.backend,intentJournal:adapter.intentJournal??platform.intentJournal??null,store:adapter.store,catalog,dictionary,dictionaryOfflineState:dictOfflineState});
   function onPagehide(event) {
     if (event?.persisted === true) return;
     window.removeEventListener('pagehide', onPagehide);

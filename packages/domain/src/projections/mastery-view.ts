@@ -93,19 +93,55 @@ export interface MasteryTakenRowLike {
 export interface MasterySharedReviewRowLike {
   readonly taskKey?: string;
   readonly rating?: number;
+  readonly effectiveRating?: number;
+  readonly rawRating?: number;
   readonly undoneAt?: string | number | null;
+}
+
+export interface MasteryDomainGateDecisionLike {
+  readonly eventId?: string;
+  readonly type?: string;
+  readonly contractId?: string | null;
+  readonly admitted?: boolean;
+  readonly effectiveGrade?: string | null;
+  readonly at?: string | number | null;
+}
+
+export interface MasteryDomainObservationLike {
+  readonly eventId?: string;
+  readonly type?: string;
+  readonly tier?: string | null;
+  readonly at?: string | number | null;
+  readonly contractId?: string | null;
+  readonly superseded?: boolean;
+}
+
+export interface MasteryDomainEventLike {
+  readonly eventId?: string;
+  readonly type?: string;
+  readonly contractId?: string | null;
+  readonly grade?: string | null;
+  readonly effectiveGrade?: string | null;
+  readonly revealedBeforeRecall?: boolean;
+  readonly supersededEventId?: string;
+  readonly occurredAt?: string | number | null;
+  readonly ts?: string | number | null;
 }
 
 export interface MasterySharedCaptureRowLike {
   readonly targetTaskKey?: string | null;
+  readonly contractId?: string | null;
   readonly surface?: string | null;
   readonly reading?: string | null;
+  readonly ts?: string | number | null;
+  readonly occurredAt?: string | number | null;
   readonly at?: string | number | null;
   readonly createdAt?: string | number | null;
 }
 
 export interface MasteryRecordLike {
   readonly met?: {
+    readonly version?: number;
     readonly v?: number;
     readonly entries?: Readonly<Record<string, MasteryEncounterEntry | null | undefined>>;
   } | null;
@@ -115,7 +151,13 @@ export interface MasteryRecordLike {
   readonly tasks?: Readonly<Record<string, { readonly card?: MasteryCardLike | null } | null | undefined>> | null;
   readonly reviews?: readonly MasterySharedReviewRowLike[] | null;
   readonly captures?: readonly MasterySharedCaptureRowLike[] | null;
-  readonly memoryStates?: Readonly<Record<string, MasteryCardLike | null | undefined>> | null;
+  readonly memoryStates?:
+    | readonly (MasteryCardLike & { readonly contractId?: string })[]
+    | Readonly<Record<string, MasteryCardLike | null | undefined>>
+    | null;
+  readonly gateDecisions?: readonly MasteryDomainGateDecisionLike[] | null;
+  readonly observations?: readonly MasteryDomainObservationLike[] | null;
+  readonly events?: readonly MasteryDomainEventLike[] | null;
 }
 
 export interface MasteryTarget {
@@ -335,16 +377,35 @@ export function computeFsrsRetrievability(
   return Number.isFinite(r) ? r : null;
 }
 
+function findMemoryState(
+  memoryStates: MasteryRecordLike['memoryStates'],
+  contractId: string | undefined,
+): MasteryCardLike | null {
+  if (!memoryStates || !isNonEmptyString(contractId)) return null;
+  if (Array.isArray(memoryStates)) {
+    for (const row of memoryStates) {
+      if (row && row.contractId === contractId) return row;
+    }
+    return null;
+  }
+  if (isPlainRecord(memoryStates) && ownsKey(memoryStates, contractId)) {
+    const candidate = memoryStates[contractId];
+    return isPlainRecord(candidate) ? (candidate as MasteryCardLike) : null;
+  }
+  return null;
+}
+
 /**
- * `"Not yet"` holds until an unrevoked Good (`3`) or Easy (`4`) scheduled review
- * for the same key is appended at or after `cursor`.
- * Hard (`2`), Again (`1`), revoked reviews, and ungraded drills release nothing.
+ * `"Not yet"` holds until an unrevoked Good (`3` / `'good'`) or Easy (`4` / `'easy'`)
+ * scheduled review for the same key is appended at or after `cursor`.
+ * Hard (`2`), Again (`1`), revoked/superseded reviews, and ungraded drills release nothing.
  */
 export function notYetReleased(
   record: MasteryRecordLike | null | undefined,
   skey: string,
   cursor: number,
   taskKey?: string | null,
+  contractId?: string | null,
 ): boolean {
   if (!record) return false;
   const start = Math.max(0, Number.isFinite(cursor) ? Math.floor(cursor) : 0);
@@ -373,11 +434,60 @@ export function notYetReleased(
     const matchKey = taskKey || skey;
     for (let at = start; at < record.reviews.length; at += 1) {
       const row = record.reviews[at];
+      const grade = row?.effectiveRating ?? row?.rating;
       if (
         row &&
         row.taskKey === matchKey &&
-        (row.rating === 3 || row.rating === 4) &&
+        (grade === 3 || grade === 4) &&
         !row.undoneAt
+      ) {
+        return true;
+      }
+    }
+  }
+
+  const domainContractId = contractId ?? taskKey ?? skey;
+  if (Array.isArray(record.gateDecisions) && isNonEmptyString(domainContractId)) {
+    const supersededIds = new Set<string>();
+    if (Array.isArray(record.observations)) {
+      for (const obs of record.observations) {
+        if (obs?.superseded === true && isNonEmptyString(obs.eventId)) {
+          supersededIds.add(obs.eventId);
+        }
+      }
+    }
+    for (let at = start; at < record.gateDecisions.length; at += 1) {
+      const dec = record.gateDecisions[at];
+      if (
+        dec &&
+        dec.type === 'ReviewGraded' &&
+        dec.admitted === true &&
+        dec.contractId === domainContractId &&
+        (dec.effectiveGrade === 'good' || dec.effectiveGrade === 'easy') &&
+        (!isNonEmptyString(dec.eventId) || !supersededIds.has(dec.eventId))
+      ) {
+        return true;
+      }
+    }
+  }
+
+  if (Array.isArray(record.events) && isNonEmptyString(domainContractId)) {
+    const supersededIds = new Set<string>();
+    for (const ev of record.events) {
+      if (ev?.type === 'EvidenceSuperseded' && isNonEmptyString(ev.supersededEventId)) {
+        supersededIds.add(ev.supersededEventId);
+      }
+    }
+    for (let at = start; at < record.events.length; at += 1) {
+      const ev = record.events[at];
+      const effGrade = ev?.effectiveGrade ?? ev?.grade;
+      if (
+        ev &&
+        ev.type === 'ReviewGraded' &&
+        ev.contractId === domainContractId &&
+        ev.revealedBeforeRecall !== true &&
+        (effGrade === 'good' || effGrade === 'easy') &&
+        (!isNonEmptyString(ev.eventId) || !supersededIds.has(ev.eventId))
       ) {
         return true;
       }
@@ -397,47 +507,66 @@ function compareIdentity(
 ): MasteryIdentityMatch {
   if (node.kind === 'unresolved') return 'unknown';
   if (!card || card.kind === 'unresolved') return 'unknown';
+  const nodeReading = isNonEmptyString(node.reading) ? kataToHira(node.reading) : null;
+  const cardReading = isNonEmptyString(card.reading) ? kataToHira(card.reading) : null;
+  const readings: 'same' | 'other' | 'unknown' =
+    nodeReading && cardReading ? (nodeReading === cardReading ? 'same' : 'other') : 'unknown';
+  if (readings === 'other') return 'other';
   if (node.kind === 'seq' && card.kind === 'seq') {
     if (node.seq !== card.seq) return 'other';
-    if (node.reading && card.reading && kataToHira(node.reading) !== kataToHira(card.reading)) {
-      return 'other';
-    }
-    return 'same';
+    // Mirrors Corridor `depthIdentityMatch` (drift.mjs:940): matching seq with a missing reading
+    // is 'compatible' (never 'same'), so scheduled review stays capped until reading is established.
+    return readings === 'same' ? 'same' : 'compatible';
   }
   if (node.kind === 'core' && card.kind === 'core') {
-    if (node.reading && card.reading && kataToHira(node.reading) !== kataToHira(card.reading)) {
-      return 'other';
-    }
     return 'same';
   }
-  if (node.reading && card.reading) {
-    return kataToHira(node.reading) === kataToHira(card.reading) ? 'compatible' : 'other';
+  if (node.kind === 'text' && card.kind === 'text') {
+    return readings === 'same' ? 'same' : 'unknown';
   }
-  return 'unknown';
+  if (readings !== 'same') return 'unknown';
+  return 'compatible';
 }
 
 function deriveCaptureEncounter(
   record: MasteryRecordLike | null | undefined,
   taskKey: string | null,
+  contractId: string | null,
   surface: string | null,
   reading: string | null,
 ): MasteryEncounterEntry | null {
-  if (!Array.isArray(record?.captures) || record.captures.length === 0) return null;
   const readingNorm = reading ? kataToHira(reading) : null;
   const dayOrdinals: number[] = [];
-  for (const cap of record.captures) {
-    if (!cap) continue;
-    const matchesTask = taskKey !== null && cap.targetTaskKey === taskKey;
-    const matchesSurface =
-      surface !== null &&
-      cap.surface === surface &&
-      (!readingNorm || !cap.reading || kataToHira(cap.reading) === readingNorm);
-    if (!matchesTask && !matchesSurface) continue;
-    const ms = parseInstantToEpochMs(cap.at ?? cap.createdAt);
-    if (ms !== null) {
-      dayOrdinals.push(Math.floor(ms / MS_PER_DAY));
+
+  if (Array.isArray(record?.captures) && record.captures.length > 0) {
+    for (const cap of record.captures) {
+      if (!cap) continue;
+      const matchesTask = taskKey !== null && cap.targetTaskKey === taskKey;
+      const matchesContract = contractId !== null && cap.contractId === contractId;
+      const matchesSurface =
+        surface !== null &&
+        cap.surface === surface &&
+        (!readingNorm || !cap.reading || kataToHira(cap.reading) === readingNorm);
+      if (!matchesTask && !matchesContract && !matchesSurface) continue;
+      const ms = parseInstantToEpochMs(cap.ts ?? cap.occurredAt ?? cap.at ?? cap.createdAt);
+      if (ms !== null) {
+        dayOrdinals.push(Math.floor(ms / MS_PER_DAY));
+      }
     }
   }
+
+  if (dayOrdinals.length === 0 && Array.isArray(record?.observations) && contractId !== null) {
+    for (const obs of record.observations) {
+      if (!obs || obs.superseded === true) continue;
+      if (obs.contractId !== contractId) continue;
+      if (obs.type !== 'LookupFrictionLogged' && obs.type !== 'ExposureLogged') continue;
+      const ms = parseInstantToEpochMs(obs.at);
+      if (ms !== null) {
+        dayOrdinals.push(Math.floor(ms / MS_PER_DAY));
+      }
+    }
+  }
+
   if (dayOrdinals.length === 0) return null;
   const uniqueDays = [...new Set(dayOrdinals)].sort((a, b) => a - b);
   return {
@@ -491,9 +620,7 @@ export function masteryView(
           ? (record.srs[skey] as MasteryCardLike)
           : target.taskKey && record?.tasks && ownsKey(record.tasks, target.taskKey)
             ? record.tasks[target.taskKey]?.card ?? null
-            : target.contractId && record?.memoryStates && ownsKey(record.memoryStates, target.contractId)
-              ? record.memoryStates[target.contractId] ?? null
-              : null;
+            : findMemoryState(record?.memoryStates, target.contractId);
     const takenRow =
       (Array.isArray(record?.taken)
         ? record.taken.find((row) => row?.t === 'kanji' && row.id === id)
@@ -605,12 +732,13 @@ export function masteryView(
   if (!id) return null;
 
   const taskKey = isNonEmptyString(target.taskKey) ? target.taskKey : null;
+  const contractId = isNonEmptyString(target.contractId) ? target.contractId : null;
   const identity: MasteryIdentity = target.identity ?? {
     id,
     kind:
       target.seq != null && String(target.seq) !== ''
         ? 'seq'
-        : taskKey
+        : taskKey || contractId
           ? 'task'
           : isNonEmptyString(target.reading)
             ? 'text'
@@ -620,7 +748,7 @@ export function masteryView(
   };
 
   const key = target.key ?? defaultEncounterKey(identity);
-  const skey = target.skey ?? (taskKey ?? `word:${identity.id}`);
+  const skey = target.skey ?? (taskKey ?? contractId ?? `word:${identity.id}`);
 
   const stored =
     target.stored !== undefined
@@ -629,11 +757,7 @@ export function masteryView(
         ? (record.srs[skey] as MasteryCardLike)
         : taskKey && record?.tasks && ownsKey(record.tasks, taskKey)
           ? record.tasks[taskKey]?.card ?? null
-          : target.contractId &&
-              record?.memoryStates &&
-              ownsKey(record.memoryStates, target.contractId)
-            ? record.memoryStates[target.contractId] ?? null
-            : null;
+          : findMemoryState(record?.memoryStates, contractId ?? undefined);
 
   const takenRow =
     Array.isArray(record?.taken)
@@ -641,7 +765,9 @@ export function masteryView(
       : null;
   const hasTakenRow = target.hasTakenRow !== undefined ? target.hasTakenRow : takenRow !== null;
   const keptRow =
-    target.keptRow !== undefined ? target.keptRow : hasTakenRow || Boolean(taskKey && stored);
+    target.keptRow !== undefined
+      ? target.keptRow
+      : hasTakenRow || Boolean((taskKey || contractId) && stored);
   const held =
     target.held !== undefined ? target.held : keptRow || stored !== null;
 
@@ -653,41 +779,43 @@ export function masteryView(
   } else if (target.cardIdentity !== undefined) {
     match = compareIdentity(identity, target.cardIdentity);
   } else if (takenRow) {
-    const shownReading = identity.reading ? kataToHira(identity.reading) : '';
-    const readingMismatch =
-      shownReading !== '' &&
-      isNonEmptyString(takenRow.cueReading) &&
-      kataToHira(takenRow.cueReading) !== shownReading;
-    const seqMismatch =
-      identity.seq !== null &&
-      isNonEmptyString(takenRow.entrySeq) &&
-      takenRow.entrySeq !== identity.seq;
-    match = readingMismatch || seqMismatch ? 'other' : 'same';
+    const takenCardIdentity: MasteryIdentity = {
+      id: identity.id,
+      kind: isNonEmptyString(takenRow.entrySeq)
+        ? 'seq'
+        : isNonEmptyString(takenRow.cueReading)
+          ? 'text'
+          : 'core',
+      seq: isNonEmptyString(takenRow.entrySeq) ? String(takenRow.entrySeq) : null,
+      reading: isNonEmptyString(takenRow.cueReading) ? kataToHira(takenRow.cueReading) : null,
+    };
+    match = compareIdentity(identity, takenCardIdentity);
   } else {
     match = identity.kind === 'unresolved' ? 'unknown' : 'same';
   }
 
   let met: MasteryEncounterEntry | null;
+  const metVersionOk =
+    Boolean(record?.met) &&
+    (record?.met?.version === undefined || record?.met?.version === 1) &&
+    (record?.met?.v === undefined || record?.met?.v === 1) &&
+    isPlainRecord(record?.met?.entries);
   if (target.met !== undefined) {
     met = target.met;
   } else if (
-    record?.met &&
-    (record.met.v === undefined || record.met.v === 1) &&
-    isPlainRecord(record.met.entries) &&
-    ownsKey(record.met.entries, key) &&
-    isPlainRecord(record.met.entries[key])
+    metVersionOk &&
+    ownsKey(record!.met!.entries, key) &&
+    isPlainRecord(record!.met!.entries![key])
   ) {
-    met = record.met.entries[key] as MasteryEncounterEntry;
+    met = record!.met!.entries![key] as MasteryEncounterEntry;
   } else if (
-    record?.met &&
-    (record.met.v === undefined || record.met.v === 1) &&
-    isPlainRecord(record.met.entries) &&
-    ownsKey(record.met.entries, skey) &&
-    isPlainRecord(record.met.entries[skey])
+    metVersionOk &&
+    ownsKey(record!.met!.entries, skey) &&
+    isPlainRecord(record!.met!.entries![skey])
   ) {
-    met = record.met.entries[skey] as MasteryEncounterEntry;
+    met = record!.met!.entries![skey] as MasteryEncounterEntry;
   } else {
-    met = deriveCaptureEncounter(record, taskKey, identity.id, identity.reading);
+    met = deriveCaptureEncounter(record, taskKey, contractId, identity.id, identity.reading);
   }
 
   const days =
@@ -730,7 +858,7 @@ export function masteryView(
   let cap: MasteryCap = null;
   if (
     said?.value === 'not-yet' &&
-    !(match === 'same' && notYetReleased(record, skey, said.cursor, taskKey))
+    !(match === 'same' && notYetReleased(record, skey, said.cursor, taskKey, contractId))
   ) {
     if (depthRank(depth) > depthRank('again')) cap = 'not-yet';
     depth = shallowerDepth(depth, 'again');

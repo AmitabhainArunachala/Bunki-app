@@ -14,14 +14,72 @@ import { studyDayAllowance } from '../replay.mjs';
 import { servable,nextStep,createScheduler } from '../vendor/engine.js';
 import * as fsrsApi from '../vendor/ts-fsrs.mjs';
 import {orderBacklogReviews} from './backlog-order.mjs';
-import {CHOSEN_RATING_POLICY} from './hesitation-v2.mjs';
+import {captureHesitationSample,computeModalityBaseline,evaluateHesitationV2} from './hesitation-v2.mjs';
 import {orderNewCardQueue} from './intent-journal.mjs';
 const clone = v => structuredClone(v);
 const immutable = v => { if (v && typeof v === 'object') { Object.values(v).forEach(immutable); Object.freeze(v); } return v; };
 
-export async function createReplicaBackend({ store, engine, catalog, pin = null, localAuthority = null, reserveNewPermits = null, checkNewPermits = null, getIntentProjection = null, now = Date.now, uuid = () => crypto.randomUUID() }) {
+export async function createReplicaBackend({ store, engine, catalog, pin = null, localAuthority = null, reserveNewPermits = null, checkNewPermits = null, getIntentProjection = null, onHesitationSample = null, now = Date.now, uuid = () => crypto.randomUUID() }) {
   let state = await store.readState(), projection = state.projection, disposed = false, lastTs = 0;
   const listeners = new Set(), intents = new Map();
+  const attemptTimings = new Map(), hesitationSamples = [];
+  const readMonotonic = () => (typeof globalThis.performance?.now === 'function' && Number.isFinite(globalThis.performance.now()) ? globalThis.performance.now() : now());
+  function recordHesitationTiming(attemptId, timing) {
+    if (typeof attemptId !== 'string' || !attemptId || !timing || typeof timing !== 'object') return;
+    const prev = attemptTimings.get(attemptId) ?? {};
+    attemptTimings.set(attemptId, { ...prev, ...clone(timing) });
+    if (attemptTimings.size > 256) attemptTimings.delete(attemptTimings.keys().next().value);
+  }
+  function captureScoredHesitationV2(event) {
+    if (event?.type !== 'review' || event?.data?.attempt?.mode !== 'scored') return;
+    const task = projection.tasks?.[event.data.taskKey];
+    const entry = entries.get(event.data.taskKey);
+    const modality = task?.contract || entry?.contractId || 'vocabulary.read.v1';
+    const attemptId = event.data.attempt?.id;
+    const recorded = (attemptId && attemptTimings.get(attemptId)) || null;
+    const thinkMs = Number.isFinite(event.data.attempt?.thinkMs) && event.data.attempt.thinkMs >= 0 ? event.data.attempt.thinkMs : 0;
+    const wallEndMs = Number.isFinite(recorded?.wallEndMs) ? recorded.wallEndMs : (Number.isFinite(event.ts) ? event.ts : now());
+    const wallStartMs = Number.isFinite(recorded?.wallStartMs) ? recorded.wallStartMs : wallEndMs - thinkMs;
+    const monotonicStartMs = Number.isFinite(recorded?.monotonicStartMs) ? recorded.monotonicStartMs : 0;
+    const firstRevealMs = Number.isFinite(recorded?.firstRevealMs) ? recorded.firstRevealMs : (Number.isFinite(recorded?.firstAnswerMs) ? null : monotonicStartMs + thinkMs);
+    const firstAnswerMs = Number.isFinite(recorded?.firstAnswerMs) ? recorded.firstAnswerMs : null;
+    const sample = captureHesitationSample({
+      reviewId: event.id,
+      taskKey: event.data.taskKey,
+      modality,
+      monotonicStartMs,
+      firstRevealMs,
+      firstAnswerMs,
+      monotonicEndMs: Number.isFinite(recorded?.monotonicEndMs) ? recorded.monotonicEndMs : (firstRevealMs ?? firstAnswerMs ?? monotonicStartMs + thinkMs),
+      wallStartMs,
+      firstRevealWallMs: Number.isFinite(recorded?.firstRevealWallMs) ? recorded.firstRevealWallMs : (firstRevealMs !== null ? wallStartMs + Math.max(0, firstRevealMs - monotonicStartMs) : null),
+      firstAnswerWallMs: Number.isFinite(recorded?.firstAnswerWallMs) ? recorded.firstAnswerWallMs : (firstAnswerMs !== null ? wallStartMs + Math.max(0, firstAnswerMs - monotonicStartMs) : null),
+      wallEndMs,
+      visibilityHidden: recorded?.visibilityHidden === true || event.data.attempt?.foregroundValid === false,
+      backgroundSuspended: recorded?.backgroundSuspended === true,
+      heartbeats: Array.isArray(recorded?.heartbeats) ? recorded.heartbeats : null,
+      extra: attemptId ? { attemptId } : null,
+    });
+    const evaluation = evaluateHesitationV2(sample, hesitationSamples);
+    hesitationSamples.push(sample);
+    if (attemptId) attemptTimings.delete(attemptId);
+    if (typeof onHesitationSample === 'function') {
+      try { onHesitationSample({ sample, evaluation }); } catch { /* evidence-only observer */ }
+    }
+  }
+  function readHesitationV2(modality = null) {
+    if (typeof modality === 'string' && modality.trim()) {
+      return immutable({
+        baseline: computeModalityBaseline(hesitationSamples, { modality }),
+        samples: hesitationSamples.filter(s => s.modality === modality),
+      });
+    }
+    const modalities = [...new Set(hesitationSamples.map(s => s.modality))];
+    return immutable({
+      baselines: Object.fromEntries(modalities.map(m => [m, computeModalityBaseline(hesitationSamples, { modality: m })])),
+      samples: [...hesitationSamples],
+    });
+  }
   // Snapshot the host's accepted pin; the first explicit backlog selection
   // validates it through the canonical engine instead of duplicating pin rules.
   const backlogPin=pin===null?null:clone(pin);let backlogScheduler=null;
@@ -173,6 +231,9 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
         if (projection.error) return remember(immutable({ kind: 'unsupported', persisted: true, commandId: intent.commandId,
           eventId: event.id, dseq: event.dseq, eventTs: event.ts, reason: projection.error.reason, localOnly: true }));
         const outcome = projection.outcomes?.[event.id];
+        if (outcome?.status === 'applied' && event.type === 'review' && event.data?.attempt?.mode === 'scored') {
+          try { captureScoredHesitationV2(event); } catch { /* non-mutating evidence-only */ }
+        }
         const result = { kind: outcome?.status === 'applied' ? 'durable' : outcome?.status === 'observation' ? 'observation-only' : 'unsupported',
           persisted: true, commandId: intent.commandId, eventId: event.id, dseq: event.dseq,eventTs:event.ts, reason: outcome?.reason ?? null,
           outcome, localOnly: true };
@@ -248,7 +309,12 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
   function snapshotAttempt(taskKey, { practice = false,learnAhead=false,session=null } = {}) {
     const task = projection.tasks?.[taskKey], entry = entries.get(taskKey);
     if (!task || typeof task.contentRevision!=='string' || !contentReady(entry)) throw Error('content-not-verified');
-    return immutable({ id: uuid(), taskKey, parent: task.head, contentRevision: task.contentRevision,
+    const attemptId = uuid();
+    if (!practice) {
+      attemptTimings.set(attemptId, { monotonicStartMs: readMonotonic(), wallStartMs: now() });
+      if (attemptTimings.size > 256) attemptTimings.delete(attemptTimings.keys().next().value);
+    }
+    return immutable({ id: attemptId, taskKey, parent: task.head, contentRevision: task.contentRevision,
       base: projection.appliedSeq, module: task.module&&typeof task.module==='object'?clone(task.module):task.module,...(sessionReviewEvidence(session??{})?{session:sessionReviewEvidence(session)}:{}),learnAhead:learnAhead===true, mode: practice ? 'practice' : 'scored',
       hesitation: clone(engine.hesitationEvidence(projection, { module: task.module, base: projection.appliedSeq })) });
   }
@@ -261,7 +327,7 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
     if(['windowHash','thresholdMs','sampleCount'].some(k=>evidence[k]!==attempt.hesitation[k]))throw Error('stale-attempt');
     const signals = projection.captures.filter(c => c.install === store.scope.installation && c.attemptId === attempt.id &&
       c.contextTaskKey === attempt.taskKey && c.targetTaskKey === attempt.taskKey && ['lookup','unknown','unsure'].includes(c.kind));
-    const data = { ...(attempt.mode==='scored'?{ratingPolicy:CHOSEN_RATING_POLICY}:{}),...(attempt.session?{session:clone(attempt.session)}:{}),taskKey: attempt.taskKey, parent: attempt.parent, contentRevision: attempt.contentRevision, rawRating,
+    const data = { ...(attempt.mode==='scored'?{ratingPolicy:'chosen-v1'}:{}),...(attempt.session?{session:clone(attempt.session)}:{}),taskKey: attempt.taskKey, parent: attempt.parent, contentRevision: attempt.contentRevision, rawRating,
       attempt: { id: attempt.id, mode: attempt.mode, revealed: true, foregroundValid: true, thinkMs, helpBeforeAnswer: false },
       hesitation: { ...evidence, signalIds: signals.map(c => c.id) }, learnAhead: attempt.learnAhead===true };
     const bounds = studyDayAllowance(projection, reviewedAt);
@@ -534,7 +600,7 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
     readProjection: () => publicView(projection), subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     status, presentationStatus, refresh, command, submitCommand, snapshotAttempt, reviewData, queue,sitting,
     readReplayDiagnostics:()=>typeof engine.cacheDiagnostics==='function'?immutable(clone(engine.cacheDiagnostics())):null,
-    preview,reviewIntent,captureTyped,captureCommand,resumeCommand,readSharedActivity,readVerifiedRestDays,
+    preview,reviewIntent,captureTyped,captureCommand,resumeCommand,readSharedActivity,readVerifiedRestDays,recordHesitationTiming,readHesitationV2,
     mutate(type, taskKey, data = {}) { const task = projection.tasks[taskKey]; return submitCommand(command(type, { taskKey, parent: task.head, ...data })); },
     capture(attempt,capture){return submitCommand(captureCommand(attempt,capture));},
     async exportBackup() {

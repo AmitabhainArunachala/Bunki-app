@@ -99,6 +99,14 @@ export function validateIntentEntry(entry, { allowOpaqueUnknown = true } = {}) {
   if (!NONEMPTY_STRING(entry.cmdId) || entry.cmdId.length > 256) {
     return { ok: false, opaque: false, reason: 'invalid-cmd-id' };
   }
+  // Preserve unknown future format envelopes opaquely BEFORE enforcing v1-only field rules
+  // (future formats may extend durability/serverSeq/data schemas).
+  const format = entry.format ?? INTENT_JOURNAL_FORMAT;
+  if (format !== INTENT_JOURNAL_FORMAT) {
+    return allowOpaqueUnknown
+      ? { ok: true, opaque: true, reason: null }
+      : { ok: false, opaque: true, reason: 'unsupported-intent-version-or-type' };
+  }
   if (!NONEMPTY_STRING(entry.installId) || entry.installId.length > 128) {
     return { ok: false, opaque: false, reason: 'invalid-install-id' };
   }
@@ -121,8 +129,7 @@ export function validateIntentEntry(entry, { allowOpaqueUnknown = true } = {}) {
     return { ok: false, opaque: false, reason: 'durable-entry-requires-server-seq' };
   }
 
-  const format = entry.format ?? INTENT_JOURNAL_FORMAT;
-  if (format !== INTENT_JOURNAL_FORMAT || !KNOWN_TYPE_SET.has(entry.type)) {
+  if (!KNOWN_TYPE_SET.has(entry.type)) {
     return allowOpaqueUnknown
       ? { ok: true, opaque: true, reason: null }
       : { ok: false, opaque: true, reason: 'unsupported-intent-version-or-type' };
@@ -242,8 +249,11 @@ export function acceptIntentEntries(existingDurableEntries, incomingEntries, { l
       continue;
     }
     headServerSeq += 1;
+    const { durability: _ignoredDurability, serverSeq: _ignoredServerSeq, ...entryBody } = entry;
     const durableEntry = {
-      ...entry,
+      ...entryBody,
+      ...(learner ? { learner } : {}),
+      ...(installId ? { installId } : {}),
       durability: 'durable',
       serverSeq: headServerSeq,
     };
@@ -338,9 +348,10 @@ export function projectIntentJournal(entries = [], fsrsProjection = null) {
   const getTaskState = (taskKey) => taskStates[taskKey] ?? { ...DEFAULT_TASK_STATE };
 
   for (const entry of ordered) {
-    if (entry.durability === 'durable' && SAFE_POS_INT(entry.serverSeq)) {
+    if (SAFE_POS_INT(entry.serverSeq)) {
       if (entry.serverSeq > headServerSeq) headServerSeq = entry.serverSeq;
-    } else {
+    }
+    if (entry.durability === 'pending') {
       pendingCount += 1;
     }
 
@@ -508,10 +519,10 @@ export function projectIntentJournal(entries = [], fsrsProjection = null) {
       let applied = false;
       const targetTaskKey = cmdTargetTask.get(targetCmdId);
       if (targetTaskKey) {
-        // Guarded compare-and-clear: ONLY clear if FSRS has NOT admitted this card
-        // AND the active task state was set by targetCmdId.
+        // Guarded compare-and-clear: ONLY clear to 'default' if FSRS has NOT admitted this card
+        // AND the active task state was set by targetCmdId. NEVER resurrect a superseded skip/pin.
         if (!isFsrsTaskAdmitted(targetTaskKey, fsrsProjection) && taskStates[targetTaskKey]?.cmdId === targetCmdId) {
-          taskStates[targetTaskKey] = previousTaskStateByCmd.get(targetCmdId) ?? { ...DEFAULT_TASK_STATE };
+          taskStates[targetTaskKey] = { ...DEFAULT_TASK_STATE };
           applied = true;
         }
       }
@@ -520,9 +531,7 @@ export function projectIntentJournal(entries = [], fsrsProjection = null) {
         const activeDraft = drafts[targetDraftId];
         const blockedByFsrs = activeDraft?.taskKey && isFsrsTaskAdmitted(activeDraft.taskKey, fsrsProjection);
         if (!blockedByFsrs && activeDraft?.cmdId === targetCmdId) {
-          const priorDraft = previousDraftByCmd.get(targetCmdId);
-          if (priorDraft) drafts[targetDraftId] = priorDraft;
-          else delete drafts[targetDraftId];
+          delete drafts[targetDraftId];
           applied = true;
         }
       }
@@ -668,10 +677,14 @@ export function createIntentSyncClient({
       }
       if (!response.ok) throw new Error(`intent-sync-pull-failed:${response.status}`);
       const payload = await response.json();
+      const entries = Array.isArray(payload.entries) ? payload.entries : [];
+      const headServerSeq = payload.headServerSeq ?? after;
+      const lastReturnedSeq = entries.reduce((max, e) => (SAFE_POS_INT(e?.serverSeq) && e.serverSeq > max ? e.serverSeq : max), after);
       return {
         supported: true,
-        entries: Array.isArray(payload.entries) ? payload.entries : [],
-        headServerSeq: payload.headServerSeq ?? after,
+        entries,
+        headServerSeq,
+        hasMore: payload.hasMore === true || (entries.length > 0 && lastReturnedSeq < headServerSeq),
       };
     },
     async push(entries) {
@@ -701,6 +714,258 @@ export function createIntentSyncClient({
         acks: Array.isArray(payload.acks) ? payload.acks : [],
         headServerSeq: payload.headServerSeq ?? 0,
       };
+    },
+  });
+}
+
+/**
+ * Durable local Intent Journal controller shared across Mac, iPhone PWA, and Bunki.
+ *
+ * - Persists entries, `lastPulledSeq`, local drafts, and one-time historical preview
+ *   dismissal in dedicated learner-scoped storage OUTSIDE `appearance.mjs`.
+ * - Strictly separates `lastPulledSeq` (updated ONLY from `GET /v1/intents` pages)
+ *   from push-ack `serverSeq`, so pushing a local command NEVER skips unread commands
+ *   from another device on partial pages.
+ * - Never swallows storage persistence errors silently: records `lastPersistError`
+ *   and rethrows so callers/tests detect broken storage immediately.
+ */
+export function createLocalIntentJournal({
+  storage = null,
+  storageKey = null,
+  learner,
+  installId,
+  syncClient = null,
+  syncIntents = null,
+  getFsrsProjection = () => null,
+  now = Date.now,
+  initialEntries = null,
+  initialDrafts = null,
+  onEntry = null,
+} = {}) {
+  if (!NONEMPTY_STRING(learner)) throw new TypeError('intent-journal-learner-required');
+  if (!NONEMPTY_STRING(installId)) throw new TypeError('intent-journal-install-required');
+
+  const key = NONEMPTY_STRING(storageKey) ? storageKey : `nihongo.intent-journal.v1:${learner}`;
+  let entries = [];
+  let lastPulledSeq = 0;
+  let drafts = [];
+  let historicalPreviewDismissed = false;
+  let seqLocal = 0;
+  let lastPersistError = null;
+  const listeners = new Set();
+
+  const notify = () => {
+    for (const listener of [...listeners]) {
+      try { listener(); } catch { /* observer isolation */ }
+    }
+  };
+
+  // Load persisted state cleanly (supports both v1 structured envelope and legacy array snapshot).
+  if (storage && typeof storage.getItem === 'function') {
+    const raw = storage.getItem(key);
+    if (typeof raw === 'string' && raw.trim()) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        entries = parsed.filter((e) => e && typeof e === 'object' && NONEMPTY_STRING(e.cmdId)).map(preserveOpaqueIntentEntry);
+      } else if (parsed && typeof parsed === 'object') {
+        if (Array.isArray(parsed.entries)) {
+          entries = parsed.entries.filter((e) => e && typeof e === 'object' && NONEMPTY_STRING(e.cmdId)).map(preserveOpaqueIntentEntry);
+        }
+        if (SAFE_NONNEG_INT(parsed.lastPulledSeq)) {
+          lastPulledSeq = parsed.lastPulledSeq;
+        }
+        if (Array.isArray(parsed.drafts)) {
+          drafts = structuredClone(parsed.drafts);
+        }
+        if (parsed.historicalPreviewDismissed === true) {
+          historicalPreviewDismissed = true;
+        }
+      }
+    }
+  }
+
+  if (Array.isArray(initialEntries) && initialEntries.length > 0) {
+    const byCmd = new Map(entries.map((e) => [e.cmdId, e]));
+    for (const raw of initialEntries) {
+      if (!raw || typeof raw !== 'object' || !NONEMPTY_STRING(raw.cmdId)) continue;
+      if (!byCmd.has(raw.cmdId)) byCmd.set(raw.cmdId, preserveOpaqueIntentEntry(raw));
+    }
+    entries = [...byCmd.values()];
+  }
+  if (Array.isArray(initialDrafts) && initialDrafts.length > 0 && drafts.length === 0) {
+    drafts = structuredClone(initialDrafts);
+  }
+
+  function persist() {
+    if (!storage || typeof storage.setItem !== 'function') return;
+    const payload = JSON.stringify({
+      version: 1,
+      format: INTENT_JOURNAL_FORMAT,
+      learner,
+      lastPulledSeq,
+      entries,
+      drafts,
+      historicalPreviewDismissed,
+    });
+    try {
+      const result = storage.setItem(key, payload);
+      lastPersistError = null;
+      if (result && typeof result.catch === 'function') {
+        result.catch((error) => {
+          lastPersistError = error;
+        });
+      }
+    } catch (error) {
+      lastPersistError = error;
+      throw error;
+    }
+  }
+
+  function append(type, data) {
+    const entry = createIntentEntry({
+      cmdId: `${installId}:intent:${now()}:${++seqLocal}`,
+      installId,
+      learner,
+      type,
+      data,
+      createdAt: now(),
+      durability: 'pending',
+      serverSeq: null,
+    });
+    entries = [...entries, entry];
+    persist();
+    try { onEntry?.(entry); } catch { /* observer only */ }
+    notify();
+    return entry;
+  }
+
+  function mergeRemoteEntries(remoteEntries) {
+    if (!Array.isArray(remoteEntries) || remoteEntries.length === 0) return 0;
+    const byCmd = new Map(entries.map((e) => [e.cmdId, e]));
+    let maxReturnedSeq = lastPulledSeq;
+    for (const raw of remoteEntries) {
+      if (!raw || typeof raw !== 'object' || !NONEMPTY_STRING(raw.cmdId)) continue;
+      const cloned = preserveOpaqueIntentEntry(raw);
+      byCmd.set(cloned.cmdId, cloned);
+      if (SAFE_POS_INT(cloned.serverSeq) && cloned.serverSeq > maxReturnedSeq) {
+        maxReturnedSeq = cloned.serverSeq;
+      }
+    }
+    entries = [...byCmd.values()];
+    return maxReturnedSeq;
+  }
+
+  function applyAcks(acks) {
+    if (!Array.isArray(acks) || acks.length === 0) return;
+    const ackByCmd = new Map(acks.filter((a) => a && NONEMPTY_STRING(a.cmdId) && SAFE_POS_INT(a.serverSeq)).map((a) => [a.cmdId, a]));
+    if (ackByCmd.size === 0) return;
+    entries = entries.map((e) => {
+      const ack = ackByCmd.get(e.cmdId);
+      return ack ? { ...e, durability: 'durable', serverSeq: ack.serverSeq } : e;
+    });
+  }
+
+  async function sync({ limit = 500, maxPages = 20 } = {}) {
+    if (!syncClient && typeof syncIntents !== 'function') {
+      return readProjection();
+    }
+    const pending = entries.filter((e) => e.durability === 'pending');
+
+    if (syncClient) {
+      // 1. Push pending local commands; NEVER advance lastPulledSeq from push acks!
+      if (pending.length > 0) {
+        const pushed = await syncClient.push(pending);
+        if (pushed?.supported === false) return readProjection();
+        applyAcks(pushed?.acks);
+        persist();
+      }
+      // 2. Pull strictly from lastPulledSeq across partial pages until caught up.
+      for (let page = 0; page < maxPages; page += 1) {
+        const pulled = await syncClient.pull({ after: lastPulledSeq, limit });
+        if (pulled?.supported === false) break;
+        const pageEntries = Array.isArray(pulled?.entries) ? pulled.entries : [];
+        if (pageEntries.length === 0) break;
+        const nextPulled = mergeRemoteEntries(pageEntries);
+        if (nextPulled <= lastPulledSeq) break;
+        lastPulledSeq = nextPulled;
+        persist();
+        if (!pulled.hasMore && lastPulledSeq >= (pulled.headServerSeq ?? lastPulledSeq)) break;
+      }
+      notify();
+      return readProjection();
+    }
+
+    // Legacy / custom syncIntents adapter: keep push acks separate from pull cursor!
+    for (let page = 0; page < maxPages; page += 1) {
+      const batchPending = page === 0 ? pending : [];
+      const result = await syncIntents({ entries: batchPending, after: lastPulledSeq, limit });
+      if (result?.supported === false) break;
+      applyAcks(result?.acks);
+      const pageEntries = Array.isArray(result?.entries) ? result.entries : [];
+      if (pageEntries.length > 0) {
+        const nextPulled = mergeRemoteEntries(pageEntries);
+        if (nextPulled > lastPulledSeq) lastPulledSeq = nextPulled;
+      }
+      persist();
+      const head = result?.headServerSeq ?? lastPulledSeq;
+      if (pageEntries.length === 0 || (!result?.hasMore && lastPulledSeq >= head)) break;
+    }
+    notify();
+    return readProjection();
+  }
+
+  function readProjection(fsrsOverride = undefined) {
+    const fsrs = fsrsOverride === undefined ? getFsrsProjection?.() ?? null : fsrsOverride;
+    return projectIntentJournal(entries, fsrs);
+  }
+
+  function readDrafts() {
+    return drafts.map((d) => structuredClone(d));
+  }
+
+  function setDrafts(nextDrafts) {
+    drafts = Array.isArray(nextDrafts) ? structuredClone(nextDrafts) : [];
+    persist();
+    notify();
+    return readDrafts();
+  }
+
+  function updateDraft(draftId, patch) {
+    let updated = null;
+    drafts = drafts.map((draft) => {
+      if (!draft || draft.draftId !== draftId) return draft;
+      updated = { ...draft, ...structuredClone(patch) };
+      return updated;
+    });
+    if (updated) {
+      persist();
+      notify();
+    }
+    return updated ? structuredClone(updated) : null;
+  }
+
+  function dismissHistoricalPreview() {
+    historicalPreviewDismissed = true;
+    persist();
+    notify();
+  }
+
+  return Object.freeze({
+    storageKey: key,
+    readProjection,
+    readEntries: () => entries.map(preserveOpaqueIntentEntry),
+    readLastPulledSeq: () => lastPulledSeq,
+    getPersistError: () => lastPersistError,
+    append,
+    sync,
+    readDrafts,
+    setDrafts,
+    updateDraft,
+    isHistoricalPreviewDismissed: () => historicalPreviewDismissed,
+    dismissHistoricalPreview,
+    subscribe(listener) {
+      if (typeof listener === 'function') listeners.add(listener);
+      return () => { listeners.delete(listener); };
     },
   });
 }

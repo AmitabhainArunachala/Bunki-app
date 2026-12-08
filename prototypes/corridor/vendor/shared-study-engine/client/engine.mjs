@@ -27,7 +27,8 @@ export {HESITATION_V2_FORMAT, HESITATION_V2_MIN_SAMPLES, HESITATION_V2_CLOCK_JUM
 export {INTENT_JOURNAL_FORMAT, INTENT_JOURNAL_CAPABILITY, INTENT_TYPES, DRAFT_DISPOSITIONS,
   normalizeIntentText, sentenceContextHash, cardRequestIdempotencyKey, intentEntryBodyHash,
   preserveOpaqueIntentEntry, validateIntentEntry, createIntentEntry, acceptIntentEntries,
-  isFsrsTaskAdmitted, projectIntentJournal, orderNewCardQueue, createIntentSyncClient} from './player/intent-journal.mjs';
+  isFsrsTaskAdmitted, projectIntentJournal, orderNewCardQueue, createIntentSyncClient,
+  createLocalIntentJournal} from './player/intent-journal.mjs';
 export {wordActionEligibility, projectReadingEncounters, projectHistoricalCapturePreview} from './player/reading-encounters.mjs';
 
 export const ENGINE_METADATA = Object.freeze({
@@ -83,7 +84,7 @@ export function createStudyEngine({content, learner, epoch = 0, timezone = 'Asia
       if (storage?.scope?.learner !== learner) throw Error('engine-store-scope');
       return openStore(options(storage));
     },
-    async connect({store, transport = null, now = Date.now, uuid, localAuthority = null} = {}) {
+    async connect({store, transport = null, now = Date.now, uuid, localAuthority = null, getIntentProjection = null, onHesitationSample = null} = {}) {
       const state = await store?.readState?.();
       if (store?.scope?.learner !== learner || state?.epoch !== epoch) throw Error('engine-store-scope');
       // Bind task identity and policy, without refreshing an old provisional
@@ -97,7 +98,8 @@ export function createStudyEngine({content, learner, epoch = 0, timezone = 'Asia
       if (canonicalStringify(identity(rebuilt)) !== canonicalStringify(identity(state.projection))) throw Error('engine-store-projection');
       if (transport !== null && typeof transport.reserveNewPermits !== 'function') throw Error('engine-transport-adapter');
       return createReplicaBackend({store, engine, catalog: frozen.catalog, pin: frozen.pin, localAuthority, now,
-        ...(uuid ? {uuid} : {}), reserveNewPermits: transport ? () => transport.reserveNewPermits({store}) : null});
+        ...(uuid ? {uuid} : {}), ...(getIntentProjection ? {getIntentProjection} : {}), ...(onHesitationSample ? {onHesitationSample} : {}),
+        reserveNewPermits: transport ? () => transport.reserveNewPermits({store}) : null});
     },
   });
 }

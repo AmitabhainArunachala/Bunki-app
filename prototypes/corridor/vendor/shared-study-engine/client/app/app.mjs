@@ -12,7 +12,7 @@ import { createRecallTimer, createNode } from '../player/presentation.mjs';
 import { renderVocabularyPassage,renderVocabularyBack,renderVocabularyRelated,renderVocabularyEntry } from '../player/vocabulary.mjs';
 import {contentReady} from '../player/content-ready.mjs';
 import {lookupReadingPresentation,reviewedDictionaryEntry,reviewedActionCapture} from '../player/passage-reading-evidence.mjs';
-import { dayBounds } from '../replay.mjs';
+import { dayBounds, payloadHash } from '../replay.mjs';
 import {translateInterfaceText,formatInterfaceText,defaultInterfaceLanguage,renderInterfacePair,formatStudyDate,formatStudyMinutes} from './interface-language.mjs';
 import {createEar,createEarHandlers,createEarMarkHandlers,findEarUnit,earAvailability,buildEarMark,paintEar,aimEarHighlight,earCaretAt,earReadingIndex,earNoVoiceLine,createEarBands} from './ear.mjs';
 import {createOneVoice} from './one-voice.mjs';
@@ -42,7 +42,7 @@ import {speakableText,offsetOf,rangeFor,showSpeaking as markSpeaking} from '../a
 import {createSpeechLight} from '../audio/speech-bands.mjs';
 import {cardSpeakTarget,cardVoiceProfile,speechInputFor,cardSpeakEligible} from '../audio/speak-keys.mjs';
 import {collectSpeechItems,createSessionPreloader} from '../audio/session-preloader.mjs';
-import {createIntentEntry,projectIntentJournal,cardRequestIdempotencyKey,sentenceContextHash} from '../player/intent-journal.mjs';
+import {createLocalIntentJournal,cardRequestIdempotencyKey,sentenceContextHash} from '../player/intent-journal.mjs';
 import {wordActionEligibility,projectReadingEncounters,projectHistoricalCapturePreview} from '../player/reading-encounters.mjs';
 const MODULES = [['all','すべて','すべてのデッキ'],['n2','N2','日本語能力試験'],['n1','N1','日本語能力試験'],['senmon','専門','考えを深める言葉'],['kotoba','わたしの言葉','拾い集めた言葉'],['grammar','文法','意味・思い出す']];
 const GRADES = [[1,'もう一度','Again','再'],[2,'難しい','Hard','難'],[3,'正解','Good','良'],[4,'簡単','Easy','易']];
@@ -165,40 +165,30 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   const h = (tag, attrs, ...children) => createNode(document, tag, attrs, ...children);
   const button = (text, fn, attrs = {}) => h('button', { type:'button', onclick: fn, ...attrs }, text);
   let screen = 'today', module = initialModule, current = null, busy = false, notice = '', pendingIntent = null, pendingAction = null, factoryRetry = null, disposed = false, pop = null, lastReview = null, practiceOnceModal = null;
-  const intentStorageKey=`nihongo.intent-journal.v1:${backend.learner}`;
-  let intentEntries=[];
-  let intentSeqLocal=0;
-  try{
-    const initialEntries=Array.isArray(platform.intentJournal)?platform.intentJournal:JSON.parse(preferences.getItem(intentStorageKey)||'[]');
-    if(Array.isArray(initialEntries))intentEntries=initialEntries.filter(e=>e&&typeof e==='object'&&typeof e.cmdId==='string');
-  }catch{}
-  let localDrafts=Array.isArray(platform.drafts)?structuredClone(platform.drafts):[];
-  const readIntentProjection=()=>projectIntentJournal(intentEntries,backend.readProjection());
-  const persistIntentEntries=()=>{try{const result=preferences.setItem(intentStorageKey,JSON.stringify(intentEntries));trackPreferencePromise(result);}catch{}};
-  const nextIntentCmdId=()=>`${backend.installation}:intent:${now()}:${++intentSeqLocal}`;
-  function appendIntent(type,data){
-    const entry=createIntentEntry({cmdId:nextIntentCmdId(),installId:backend.installation,learner:backend.learner,type,data,createdAt:now(),durability:'pending',serverSeq:null});
-    intentEntries=[...intentEntries,entry];
-    persistIntentEntries();
-    try{platform.onIntentEntry?.(entry);}catch{}
-    return entry;
+  // Dedicated durable Intent Journal storage (strictly outside appearance.mjs whitelist!).
+  const intentJournal=(platform.intentJournal&&typeof platform.intentJournal.readProjection==='function'&&typeof platform.intentJournal.append==='function')
+    ?platform.intentJournal
+    :createLocalIntentJournal({
+      storage:(()=>{try{return platform.intentStorage??win.localStorage??null;}catch{return null;}})(),
+      learner:backend.learner,
+      installId:backend.installation,
+      syncIntents:typeof platform.syncIntents==='function'?platform.syncIntents:null,
+      getFsrsProjection:()=>backend.readProjection(),
+      now,
+      initialEntries:Array.isArray(platform.intentJournal)?platform.intentJournal:null,
+      initialDrafts:Array.isArray(platform.drafts)?platform.drafts:null,
+      onEntry:platform.onIntentEntry??null,
+    });
+  if(Array.isArray(platform.drafts)&&platform.drafts.length&&intentJournal.readDrafts().length===0){
+    try{intentJournal.setDrafts(platform.drafts);}catch{/* read-only/unavailable storage */}
   }
-  async function syncIntentJournal(){
-    if(typeof platform.syncIntents!=='function')return readIntentProjection();
-    const pending=intentEntries.filter(e=>e.durability==='pending');
-    const result=await platform.syncIntents({entries:pending,after:readIntentProjection().headServerSeq});
-    if(Array.isArray(result?.acks)){
-      const ackByCmd=new Map(result.acks.map(a=>[a.cmdId,a]));
-      intentEntries=intentEntries.map(e=>{const ack=ackByCmd.get(e.cmdId);return ack?{...e,durability:'durable',serverSeq:ack.serverSeq}:e;});
-    }
-    if(Array.isArray(result?.entries)&&result.entries.length){
-      const byCmd=new Map(intentEntries.map(e=>[e.cmdId,e]));
-      for(const remote of result.entries){if(remote?.cmdId)byCmd.set(remote.cmdId,remote);}
-      intentEntries=[...byCmd.values()];
-    }
-    persistIntentEntries();
-    return readIntentProjection();
-  }
+  const readIntentProjection=()=>intentJournal.readProjection(backend.readProjection());
+  const readLocalDrafts=()=>intentJournal.readDrafts();
+  const appendIntent=(type,data)=>intentJournal.append(type,data);
+  const syncIntentJournal=async()=>{
+    if(typeof platform.syncIntents==='function'&&platform.intentJournal===intentJournal)return platform.syncIntents();
+    return intentJournal.sync();
+  };
   function closePracticeOnce(){
     if(!practiceOnceModal)return;
     const {dialog:modal,savedWinScrollY,savedMainScrollTop,savedCardScrollTop}=practiceOnceModal;
@@ -2531,7 +2521,9 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   let lastCardActionAt=-Infinity;
   function revealCard(c=current,source=lastInputSource){
     if(updateBoundary?.held||!c||c!==current||c.revealed||c.sessionInfoOpen||busy||pendingIntent||pop||document.querySelector('dialog[open]'))return;
-    clearCardSelection();stopSpeakReader();c.thinkMs=c.timer.freeze();c.revealed=true;c.revealSource=source;c.revealedAt=lastCardActionAt=win.performance.now();render();focusStudyCard();
+    clearCardSelection();stopSpeakReader();c.thinkMs=c.timer.freeze();c.revealed=true;c.revealSource=source;c.revealedAt=lastCardActionAt=win.performance.now();
+    if(c.attempt?.mode==='scored'){backend.recordHesitationTiming?.(c.attempt.id,{firstRevealMs:c.revealedAt,firstRevealWallMs:now(),visibilityHidden:document.visibilityState==='hidden'});}
+    render();focusStudyCard();
     revealSpeak.reveal(c);
     ensureCardDictionary(c.entry);
   }
@@ -2896,7 +2888,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
         contextSentence:contextSentenceText,
         intentProjection:readIntentProjection(),
         fsrsProjection:backend.readProjection(),
-        drafts:localDrafts,
+        drafts:readLocalDrafts(),
         catalog,
       });
       const actions=[];
@@ -3040,6 +3032,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       ...[['all','すべて','All'],['encounters','読書の出会い','Reading Encounters'],['drafts','下書き','Drafts'],['held','作成依頼','Requests']].map(([id,ja,en])=>copyButton(ja,en,()=>{wordFilter=id;filter.value=id;wordPage=0;refreshRows();},{role:'tab','data-words-tab':id,'aria-selected':String(wordFilter===id),class:wordFilter===id?'quiet active':'quiet'})));
     const rows=h('div',{class:'word-list'});
     const historicalSelected=new Set();
+    let editingDraftId=null;
     let visibleCaptures=[];
     function syncWordsTabState(){
       for(const tab of wordsTabs.querySelectorAll('[data-words-tab]')){
@@ -3058,7 +3051,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     function refreshRows(){const p=backend.readProjection();syncWordsTabState();factoryStatuses.leave();rows.replaceChildren();
       if(wordFilter==='encounters'){
         section.querySelector('[data-factory-controls]')?.remove();refreshFactoryRows=()=>{};
-        const encounters=projectReadingEncounters({captures:p.captures,intentProjection:readIntentProjection(),fsrsProjection:p,catalog,dictionary,drafts:localDrafts})
+        const encounters=projectReadingEncounters({captures:p.captures,intentProjection:readIntentProjection(),fsrsProjection:p,catalog,dictionary,drafts:readLocalDrafts()})
           .filter(row=>`${row.surface} ${row.lemma} ${row.reading} ${row.contextSentence}`.toLowerCase().includes(query.toLowerCase()));
         const wrap=h('div',{class:'reading-encounters','data-reading-encounters':''});
         for(const row of encounters){
@@ -3101,31 +3094,78 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
         section.querySelector('[data-factory-controls]')?.remove();refreshFactoryRows=()=>{};
         const intentProj=readIntentProjection();
         const wrap=h('div',{class:'words-drafts','data-words-drafts':''});
-        const visibleDrafts=localDrafts.filter(d=>d&&intentProj.drafts[d.draftId]?.disposition!=='discard'&&`${d.word||d.term||''} ${d.reading||''} ${d.meaning||''}`.toLowerCase().includes(query.toLowerCase()));
+        const draftContentHash=(d)=>payloadHash({
+          term:String(d.term??d.word??'').trim(),
+          word:String(d.word??d.term??'').trim(),
+          reading:String(d.reading??'').trim(),
+          meaning:String(d.meaning??'').trim(),
+          example:String(d.example??d.passage?.ja??'').trim(),
+          note:String(d.note??'').trim(),
+        });
+        const visibleDrafts=readLocalDrafts().filter(d=>d&&intentProj.drafts[d.draftId]?.disposition!=='discard'&&`${d.word||d.term||''} ${d.reading||''} ${d.meaning||''}`.toLowerCase().includes(query.toLowerCase()));
         for(const draft of visibleDrafts){
           const confirmed=intentProj.drafts[draft.draftId]??null;
           const needsReReview=draft.reviewInvalidated===true;
-          wrap.append(h('div',{class:'word-row draft-card','data-draft-card':draft.draftId,'data-review-invalidated':String(needsReReview)},
+          const isEditing=editingDraftId===draft.draftId;
+          const cardNode=h('div',{class:'word-row draft-card','data-draft-card':draft.draftId,'data-review-invalidated':String(needsReReview)},
             h('div',{class:'draft-info'},
               h('strong',{'data-vocabulary-entry':''},draft.word||draft.term||''),
               draft.reading?h('span',{class:'reading','data-vocabulary-entry':''},draft.reading):null,
               draft.meaning?h('small',{},draft.meaning):null,
+              (draft.example||draft.passage?.ja)?h('small',{class:'draft-example','data-vocabulary-source':''},draft.example||draft.passage?.ja):null,
+              draft.note?h('small',{class:'draft-note'},draft.note):null,
               needsReReview?copy('small','編集済み・再確認が必要','Edited — needs re-review',{class:'draft-review-warning','data-edit-invalidated-review':''}):null,
               confirmed?(()=>{const labels={save:['保存済み','Saved'],'add-to-study':['学習に追加済み','Added to study'],'save-and-study-next':['次に学ぶ設定','Study next'],discard:['破棄済み','Discarded']};const [dJa,dEn]=labels[confirmed.disposition]||['記録済み','Recorded'];return copy('small',dJa,dEn,{'data-draft-disposition':confirmed.disposition});})():null),
             h('div',{class:'row-actions draft-actions'},
-              copyButton('編集','Edit',()=>{
-                const nextMeaning=draft.meaning?`${draft.meaning} (edited)`:'edited';
-                draft.meaning=nextMeaning;
-                if(draft.reviewed)draft.reviewInvalidated=true;
+              copyButton(isEditing?'編集を閉じる':'編集',isEditing?'Close editor':'Edit',()=>{
+                editingDraftId=isEditing?null:draft.draftId;
                 refreshRows();
               },{class:'quiet','data-draft-edit':draft.draftId}),
               copyButton('保存のみ','Save',()=>{appendIntent('draft-confirm',{draftId:draft.draftId,disposition:'save',taskKey:draft.taskKey??null});refreshRows();},{class:'quiet',disabled:needsReReview,'data-draft-action':'save'}),
               copyButton('学習に追加','Add to study',()=>{appendIntent('draft-confirm',{draftId:draft.draftId,disposition:'add-to-study',taskKey:draft.taskKey??null});refreshRows();},{class:'quiet',disabled:needsReReview,'data-draft-action':'add-to-study'}),
               copyButton('保存して次に学ぶ','Save & study next',()=>{appendIntent('draft-confirm',{draftId:draft.draftId,disposition:'save-and-study-next',taskKey:draft.taskKey??null});refreshRows();},{class:'quiet',disabled:needsReReview,'data-draft-action':'save-and-study-next'}),
-              copyButton('破棄','Discard',()=>{appendIntent('draft-confirm',{draftId:draft.draftId,disposition:'discard',taskKey:draft.taskKey??null});refreshRows();},{class:'quiet','data-draft-action':'discard'}))));
+              copyButton('破棄','Discard',()=>{if(editingDraftId===draft.draftId)editingDraftId=null;appendIntent('draft-confirm',{draftId:draft.draftId,disposition:'discard',taskKey:draft.taskKey??null});refreshRows();},{class:'quiet','data-draft-action':'discard'})));
+          if(isEditing){
+            const wordInput=h('input',{type:'text',value:draft.word||draft.term||'','data-draft-field':'word','aria-label':'言葉'});
+            const readingInput=h('input',{type:'text',value:draft.reading||'','data-draft-field':'reading','aria-label':'読み'});
+            const meaningInput=h('input',{type:'text',value:draft.meaning||'','data-draft-field':'meaning','aria-label':'意味'});
+            const exampleInput=h('textarea',{'data-draft-field':'example','aria-label':'例文'},draft.example||draft.passage?.ja||'');
+            const noteInput=h('input',{type:'text',value:draft.note||'','data-draft-field':'note','aria-label':'メモ'});
+            const saveEdit=(event)=>{
+              event?.preventDefault?.();
+              const prevHash=draft.reviewedContentHash||draft.contentHash||draftContentHash(draft);
+              const nextPatch={
+                word:wordInput.value.trim(),
+                term:wordInput.value.trim(),
+                reading:readingInput.value.trim(),
+                meaning:meaningInput.value.trim(),
+                example:exampleInput.value.trim(),
+                note:noteInput.value.trim(),
+              };
+              const nextHash=draftContentHash(nextPatch);
+              const changed=nextHash!==prevHash;
+              intentJournal.updateDraft(draft.draftId,{
+                ...nextPatch,
+                contentHash:nextHash,
+                ...(changed&&draft.reviewed?{reviewInvalidated:true}:{}),
+              });
+              editingDraftId=null;
+              refreshRows();
+            };
+            cardNode.append(h('form',{class:'draft-editor','data-draft-editor':draft.draftId,onsubmit:saveEdit},
+              h('label',{},copy('span','言葉','Word'),wordInput),
+              h('label',{},copy('span','読み','Reading'),readingInput),
+              h('label',{},copy('span','意味','Meaning'),meaningInput),
+              h('label',{},copy('span','例文','Example'),exampleInput),
+              h('label',{},copy('span','メモ','Note'),noteInput),
+              h('div',{class:'row-actions'},
+                copyButton('変更を保存','Save edit',saveEdit,{type:'submit',class:'primary','data-draft-save-edit':draft.draftId}),
+                copyButton('キャンセル','Cancel',()=>{editingDraftId=null;refreshRows();},{class:'quiet','data-draft-cancel-edit':draft.draftId}))));
+          }
+          wrap.append(cardNode);
         }
         if(!visibleDrafts.length)wrap.append(copy('p','下書きはまだありません。','No drafts yet.',{class:'empty'}));
-        const preview=projectHistoricalCapturePreview({captures:p.captures,intentProjection:intentProj,catalog});
+        const preview=projectHistoricalCapturePreview({captures:p.captures,intentProjection:intentProj,catalog,dismissed:intentJournal.isHistoricalPreviewDismissed()});
         if(preview.distinctSurfaces>0){
           const previewBox=h('div',{class:'historical-preview','data-historical-preview':''},
             copy('h3',`過去の未収録語（${preview.distinctSurfaces}語 / ${preview.totalCaptures}件）`,`Historical out-of-library words (${preview.distinctSurfaces} words from ${preview.totalCaptures} captures)`),
@@ -3133,14 +3173,21 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
               const cb=h('input',{type:'checkbox',checked:historicalSelected.has(item.surface),'data-historical-select':item.surface,onchange:e=>{if(e.target.checked)historicalSelected.add(item.surface);else historicalSelected.delete(item.surface);}});
               return h('label',{class:'historical-preview-row'},cb,h('strong',{'data-vocabulary-entry':''},item.surface),item.reading?h('span',{class:'reading','data-vocabulary-entry':''},item.reading):null,item.count>1?copy('span',`${item.count}回`,`${item.count}x`,{class:'secondary'}):null);
             }),
-            copyButton('選択した語のカードを依頼','Request selected cards',()=>{
-              for(const item of preview.items){
-                if(!historicalSelected.has(item.surface))continue;
-                appendIntent('card-request',{surface:item.surface,reading:item.reading,contextTaskKey:item.contextTaskKey,contextSentence:item.contextSentence});
-                historicalSelected.delete(item.surface);
-              }
-              refreshRows();
-            },{class:'quiet','data-historical-submit':''}));
+            h('div',{class:'row-actions'},
+              copyButton('選択した語のカードを依頼','Request selected cards',()=>{
+                for(const item of preview.items){
+                  if(!historicalSelected.has(item.surface))continue;
+                  appendIntent('card-request',{surface:item.surface,reading:item.reading,contextTaskKey:item.contextTaskKey,contextSentence:item.contextSentence});
+                  historicalSelected.delete(item.surface);
+                }
+                intentJournal.dismissHistoricalPreview();
+                refreshRows();
+              },{class:'quiet','data-historical-submit':''}),
+              copyButton('今は閉じる','Dismiss',()=>{
+                historicalSelected.clear();
+                intentJournal.dismissHistoricalPreview();
+                refreshRows();
+              },{class:'quiet','data-historical-dismiss':''})));
           wrap.append(previewBox);
         }
         rows.append(wrap);localize();syncScreenSpeakBlocks();return;

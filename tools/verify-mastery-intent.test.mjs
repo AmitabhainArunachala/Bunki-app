@@ -9,8 +9,10 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import vm from 'node:vm';
 
 import { chromium } from 'playwright-core';
+import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
@@ -23,6 +25,8 @@ import {
   masteryView,
 } from '../packages/domain/src/index.ts';
 import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
+import { readAuthoredCorridor } from '../prototypes/corridor/tools/authored-corridor-source.mjs';
+import { createBunkiStudyAdapter } from '../prototypes/corridor/study-engine-adapter.mjs';
 import * as engine from '../prototypes/corridor/vendor/shared-study-engine/client/engine.mjs';
 import * as fsrsApi from '../prototypes/corridor/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 
@@ -440,6 +444,234 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         expect(computeFsrsRetrievability(rawCard, asOfIso)).toBe(oracleR);
       }
     }
+
+    // --- REAL Corridor authored wordDepth + depthIdentityMatch parity (WITHOUT domainMasteryView delegation!) ---
+    const corridorSource = readAuthoredCorridor(join(REPO, 'prototypes/corridor')).source;
+    const corridorAst = ts.createSourceFile('corridor.js', corridorSource, ts.ScriptTarget.Latest, true);
+    const CORRIDOR_G2_NAMES = new Set([
+      'DEPTH_ORDER', 'DEPTH_RECALL_R', 'DEPTH_RECALLED_S', 'DEPTH_OWNED_S',
+      'depthRank', 'deeperDepth', 'shallowerDepth', 'encounterIdentity', 'encounterKey',
+      'depthIdentityMatch', 'depthIndexMemo', 'depthIndex', 'depthRetrievability',
+      'notYetReleased', 'wordDepth', 'MET_KEY_MAX', 'MET_KINDS', 'validMetKey',
+      'validMetEntry', 'validMetRoot', 'metReadable', 'KANA_VOWEL_ROWS', 'kanaReadingKey',
+      'KATA_TO_HIRA_OFFSET', 'kataToHira', 'entryKanaIndex', 'wordCardIdentity',
+      'wordAnswerIdentity', 'savedAnswerFor', 'wordSelection', 'nonBlankMeanings',
+      'srsKey', 'srsSchedulerInstant', 'owns', 'plainRecord', 'nonEmptyString', 'finiteNumber',
+      'safeJsonValue',
+    ]);
+    const corridorG2Code = corridorAst.statements
+      .filter((stmt) => {
+        const names = ts.isFunctionDeclaration(stmt)
+          ? [stmt.name?.text]
+          : ts.isVariableStatement(stmt)
+            ? stmt.declarationList.declarations.map((d) => d.name.getText(corridorAst))
+            : [];
+        return names.some((n) => CORRIDOR_G2_NAMES.has(n));
+      })
+      .map((stmt) => stmt.getText(corridorAst))
+      .join('\n');
+    const corridorRows = new Map([
+      ['1001', [1001, '未見', 'みけん', 'unseen', ['未見'], ['みけん'], ['unseen']]],
+      ['1002', [1002, '出会う', 'であう', 'meet', ['出会う'], ['であう'], ['meet']]],
+      ['1003', [1003, '再会', 'さいかい', 'reunion', ['再会'], ['さいかい'], ['reunion']]],
+      ['1004', [1004, '新語', 'しんご', 'new word', ['新語'], ['しんご'], ['new word']]],
+      ['1005', [1005, '学習', 'がくしゅう', 'study', ['学習'], ['がくしゅう'], ['study']]],
+      ['1006', [1006, '記憶', 'きおく', 'memory', ['記憶'], ['きおく'], ['memory']]],
+      ['1007', [1007, '馴染み', 'なじみ', 'familiar', ['馴染み'], ['なじみ'], ['familiar']]],
+      ['1008', [1008, '確認', 'かくにん', 'confirm', ['確認'], ['かくにん'], ['confirm']]],
+      ['1010', [1010, '既知', 'きち', 'known', ['既知'], ['きち'], ['known']]],
+      ['1538330', [1538330, '訳', 'わけ', 'reason', ['訳'], ['わけ', 'やく'], ['reason', 'translation']]],
+      ['1600000', [1600000, '橋', 'はし', 'bridge', ['橋'], ['はし'], ['bridge']]],
+    ]);
+    const corridorCtx = vm.createContext({
+      S: null, Date, Math, JSON, Set, Map, console: { log() {}, warn() {}, error() {} },
+      D: { dict: {}, words: {}, kanji: {}, passages: [] },
+      scheduler: {
+        get_retrievability: (rawCard, at) => tsScheduler.get_retrievability(
+          { ...rawCard, due: new Date(rawCard.due), last_review: new Date(rawCard.last_review) },
+          at,
+          false,
+        ),
+      },
+      dictionaryRowBySeq: (seq) => corridorRows.get(String(seq)) || null,
+      dictionaryAnsweredForm: () => false,
+      dictionaryRowsReadAs: () => [],
+      // Deliberately omit domainMasteryView so Corridor runs its own independent reference logic!
+    });
+    vm.runInContext(
+      `${corridorG2Code}\n;globalThis.__wordDepth=wordDepth;globalThis.__depthIdentityMatch=depthIdentityMatch;`,
+      corridorCtx,
+    );
+
+    // Compare EVERY word fixture directly against REAL Corridor wordDepth using real Corridor met.version=1 format!
+    const toCorridorMet = (met) => {
+      if (!met || !met.entries) return null;
+      const entries = {};
+      for (const [k, entry] of Object.entries(met.entries)) {
+        if (!entry) continue;
+        const clean = { days: entry.days, first: entry.first, last: entry.last };
+        if (entry.said) clean.said = entry.said;
+        entries[k] = clean;
+      }
+      return { version: 1, entries };
+    };
+    for (const fx of fixtures) {
+      if (fx.target.t !== 'word') continue;
+      // For fixture 11 (訳 read やく beside わけ #1538330), Corridor marks 訳+やく as unresolved (capped at met, no ring)
+      // when #1538330 only has reading わけ; test exact Corridor parity with real met.version=1!
+      const cRecord = {
+        taken: [], lists: {}, srs: {}, revlog: [], obslog: [], stats: {}, suspended: {},
+        deepWords: {}, readDone: {}, ...fx.record,
+        met: toCorridorMet(fx.record.met),
+      };
+      const node = { t: 'word', id: fx.target.id, seq: fx.target.identity.seq, reading: fx.target.identity.reading };
+      const fromCorridor = corridorCtx.__wordDepth(node, cRecord, asOfMs);
+      const fromDomain = masteryView(fx.target, cRecord, undefined, asOfMs);
+      expect(fromDomain?.depth, `Corridor parity depth ${fx.name}`).toBe(fromCorridor?.depth);
+      expect(fromDomain?.kept, `Corridor parity kept ${fx.name}`).toBe(fromCorridor?.kept);
+      expect(fromDomain?.otherKept, `Corridor parity otherKept ${fx.name}`).toBe(fromCorridor?.otherKept);
+      expect(fromDomain?.cap, `Corridor parity cap ${fx.name}`).toBe(fromCorridor?.cap);
+    }
+
+    // Round 2 parity bug #4: matching seq with missing reading MUST report 'compatible' (at most encounter depth, NEVER 'owned')!
+    const seqMissingReadingMatch = corridorCtx.__depthIdentityMatch(
+      { id: '橋', kind: 'seq', seq: '1600000', reading: null },
+      { id: '橋', kind: 'seq', seq: '1600000', reading: 'はし' },
+    );
+    expect(seqMissingReadingMatch).toBe('compatible');
+    const missingReadingDomain = masteryView(
+      {
+        t: 'word',
+        id: '橋',
+        identity: { id: '橋', kind: 'seq', seq: '1600000', reading: null },
+      },
+      {
+        met: {
+          v: 1,
+          entries: {
+            [JSON.stringify([1, 'word', '橋', 'seq', '1600000', null])]: { days: 1, first: 20795, last: 20795, said: null },
+          },
+        },
+        srs: {
+          'word:橋': { state: 2, stability: 45, due: isoOffset(40), last_review: isoOffset(-5) },
+        },
+        taken: [{ t: 'word', id: '橋', entrySeq: '1600000', cueReading: 'はし' }],
+        revlog: [[asOfMs - 5 * dayMs, 'word:橋', 4]],
+      },
+      undefined,
+      asOfMs,
+    );
+    expect(missingReadingDomain?.match).toBe('compatible');
+    expect(missingReadingDomain?.kept).toBe(true);
+    expect(missingReadingDomain?.depth).toBe('met');
+    expect(missingReadingDomain?.review).toBeNull();
+
+    // Round 2 parity bug #1: REAL @bunki/domain DerivedState uses ARRAY `memoryStates: MemoryState[]`!
+    const domainArrayState = masteryView(
+      { t: 'task', id: '構造', contractId: 'contract:vocab:1' },
+      {
+        memoryStates: [
+          {
+            contractId: 'contract:vocab:other',
+            active: true,
+            phase: 'new',
+            stability: 0,
+            dueAt: isoOffset(0),
+            lastReviewedAt: null,
+            schedulerAnchorAt: isoOffset(0),
+          },
+          {
+            contractId: 'contract:vocab:1',
+            active: true,
+            phase: 'review',
+            stability: 42,
+            dueAt: isoOffset(38),
+            lastReviewedAt: isoOffset(-4),
+            schedulerAnchorAt: isoOffset(-4),
+          },
+        ],
+      },
+      undefined,
+      asOfIso,
+    );
+    expect(domainArrayState?.depth).toBe('owned');
+    expect(domainArrayState?.kept).toBe(true);
+    expect(domainArrayState?.review?.stability).toBe(42);
+
+    // Round 2 parity bug #2: REAL captures use `ts` (epoch ms) -> 2 distinct days produces 'again', NOT 'unmet'!
+    const realTsCaptures = masteryView(
+      { t: 'word', taskKey: 'vocab:real-ts', id: '指標' },
+      {
+        tasks: {},
+        reviews: [],
+        captures: [
+          { targetTaskKey: 'vocab:real-ts', surface: '指標', ts: asOfMs - 3 * dayMs },
+          { targetTaskKey: 'vocab:real-ts', surface: '指標', ts: asOfMs - 1 * dayMs },
+        ],
+      },
+      undefined,
+      asOfMs,
+    );
+    expect(realTsCaptures?.days).toBe(2);
+    expect(realTsCaptures?.depth).toBe('again');
+
+    // Round 2 parity bug #3: REAL @bunki/domain `gateDecisions` & shared-study `effectiveRating` release "Not yet"!
+    const domainNotYetReleased = masteryView(
+      { t: 'task', id: '解除語', contractId: 'contract:release:1' },
+      {
+        met: {
+          v: 1,
+          entries: {
+            'contract:release:1': { days: 2, first: 20790, last: 20795, said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 1 } },
+          },
+        },
+        memoryStates: [
+          {
+            contractId: 'contract:release:1',
+            phase: 'review',
+            stability: 40,
+            dueAt: isoOffset(35),
+            lastReviewedAt: isoOffset(-1),
+            schedulerAnchorAt: isoOffset(-1),
+          },
+        ],
+        gateDecisions: [
+          { eventId: 'ev-0', type: 'ReviewGraded', contractId: 'contract:release:1', admitted: true, effectiveGrade: 'hard', at: isoOffset(-3) },
+          { eventId: 'ev-1', type: 'ReviewGraded', contractId: 'contract:release:1', admitted: true, effectiveGrade: 'good', at: isoOffset(-1) },
+        ],
+        observations: [
+          { eventId: 'ev-1', type: 'ReviewGraded', tier: 'A', at: isoOffset(-1), contractId: 'contract:release:1', superseded: false },
+        ],
+      },
+      undefined,
+      asOfIso,
+    );
+    expect(domainNotYetReleased?.depth).toBe('owned');
+    expect(domainNotYetReleased?.cap).toBeNull();
+
+    const sharedNotYetReleased = masteryView(
+      { t: 'word', taskKey: 'vocab:shared-release', id: '回復' },
+      {
+        met: {
+          v: 1,
+          entries: {
+            'vocab:shared-release': { days: 2, first: 20790, last: 20795, said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 0 } },
+          },
+        },
+        tasks: {
+          'vocab:shared-release': {
+            card: { state: 2, stability: 40, due: isoOffset(35), last_review: isoOffset(-1) },
+          },
+        },
+        reviews: [
+          { taskKey: 'vocab:shared-release', rawRating: 3, effectiveRating: 3, undoneAt: null },
+        ],
+      },
+      undefined,
+      asOfIso,
+    );
+    expect(sharedNotYetReleased?.depth).toBe('owned');
+    expect(sharedNotYetReleased?.cap).toBeNull();
 
     // Lapsed card (R < 0.9 despite high stability) drops from owned -> again
     const lapsed = masteryView(
@@ -1248,11 +1480,17 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         expect(draftsCheck.hasPreview).toBe(true);
         expect(draftsCheck.distinctSurfaceCheckboxes).toBe(65);
 
-        // Edit invalidates review and disables save/add/study-next until re-reviewed
+        // Real inline draft editor: open form, edit fields, save edit -> invalidates review & locks actions!
         await page.click('[data-draft-edit="draft-1"]');
+        await page.waitForSelector('[data-draft-editor="draft-1"]');
+        await page.fill('[data-draft-editor="draft-1"] [data-draft-field="meaning"]', 'to take shelter from sudden rain');
+        await page.fill('[data-draft-editor="draft-1"] [data-draft-field="example"]', '急な雨で駅の前で雨宿りした。');
+        await page.click('[data-draft-save-edit="draft-1"]');
         const afterEdit = await page.evaluate(() => {
           const card = document.querySelector('[data-draft-card="draft-1"]');
           return {
+            editorClosed: !document.querySelector('[data-draft-editor="draft-1"]'),
+            updatedText: card?.innerText || '',
             invalidated: card?.dataset.reviewInvalidated === 'true',
             warningShown: Boolean(card?.querySelector('[data-edit-invalidated-review]')),
             saveDisabled: Boolean(card?.querySelector('[data-draft-action="save"]')?.disabled),
@@ -1262,13 +1500,23 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
             ),
           };
         });
-        expect(afterEdit).toEqual({
-          invalidated: true,
-          warningShown: true,
-          saveDisabled: true,
-          addDisabled: true,
-          studyNextDisabled: true,
-        });
+        expect(afterEdit.editorClosed).toBe(true);
+        expect(afterEdit.updatedText).toContain('to take shelter from sudden rain');
+        expect(afterEdit.updatedText).toContain('急な雨で駅の前で雨宿りした。');
+        expect(afterEdit.invalidated).toBe(true);
+        expect(afterEdit.warningShown).toBe(true);
+        expect(afterEdit.saveDisabled).toBe(true);
+        expect(afterEdit.addDisabled).toBe(true);
+        expect(afterEdit.studyNextDisabled).toBe(true);
+
+        // One-time historical preview dismissal persists and does not resurface unselected rows!
+        await page.click('[data-historical-dismiss]');
+        const afterDismiss = await page.evaluate(() => Boolean(document.querySelector('[data-historical-preview]')));
+        expect(afterDismiss).toBe(false);
+        await page.click('[data-words-tab="encounters"]');
+        await page.click('[data-words-tab="drafts"]');
+        const stillDismissed = await page.evaluate(() => Boolean(document.querySelector('[data-historical-preview]')));
+        expect(stillDismissed).toBe(false);
 
         expect(pageErrors).toEqual([]);
       } finally {
@@ -1279,4 +1527,52 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
     },
     30_000,
   );
+
+  it('Bunki createBunkiStudyAdapter wires live Intent Journal directly into backend.queue()', async () => {
+    const fsrsPin = JSON.parse(readFileSync(join(ENGINE_DIR, 'client/vendor/fsrs-pin.json'), 'utf8'));
+    const k1 = '["n-b1","vocabulary.read.v1","p-b1"]';
+    const k2 = '["n-b2","vocabulary.read.v1","p-b2"]';
+    const k3 = '["n-b3","vocabulary.read.v1","p-b3"]';
+    const registry = {
+      tasks: [
+        { taskKey: k1, noteGuid: 'n-b1', contractId: 'vocabulary.read.v1', passageId: 'p-b1', lexemeId: 'lex-b1' },
+        { taskKey: k2, noteGuid: 'n-b2', contractId: 'vocabulary.read.v1', passageId: 'p-b2', lexemeId: 'lex-b2' },
+        { taskKey: k3, noteGuid: 'n-b3', contractId: 'vocabulary.read.v1', passageId: 'p-b3', lexemeId: 'lex-b3' },
+      ],
+      notes: ['n-b1', 'n-b2', 'n-b3'].map((noteGuid) => ({ noteGuid, module: 'n2' })),
+      passages: ['p-b1', 'p-b2', 'p-b3'].map((passageId) => ({ passageId, sourceJaSha256: `rev-${passageId}` })),
+    };
+    const catalog = [
+      { taskKey: k1, noteGuid: 'n-b1', contractId: 'vocabulary.read.v1', passageId: 'p-b1', module: 'n2', term: '一番', reading: 'いちばん', meaning: 'first', ja: '一番。', en: 'First.', contentReady: true },
+      { taskKey: k2, noteGuid: 'n-b2', contractId: 'vocabulary.read.v1', passageId: 'p-b2', module: 'n2', term: '二番', reading: 'にばん', meaning: 'second', ja: '二番。', en: 'Second.', contentReady: true },
+      { taskKey: k3, noteGuid: 'n-b3', contractId: 'vocabulary.read.v1', passageId: 'p-b3', module: 'n2', term: '三番', reading: 'さんばん', meaning: 'third', ja: '三番。', en: 'Third.', contentReady: true },
+    ];
+    const t0 = Date.parse('2026-12-09T09:00:00Z');
+    const backing = new Map();
+    const intentStorage = { getItem: (k) => backing.get(k) ?? null, setItem: (k, v) => backing.set(k, v) };
+    const adapter = await createBunkiStudyAdapter({
+      content: { registry, pin: fsrsPin, catalog },
+      storage: engine.createMemoryAdapter(),
+      identity: { learner: 'test-bunki-live-intent', environment: 'test-bunki', installation: 'bunkiweb-test-1', mode: 'fresh' },
+      intentStorage,
+      now: () => t0,
+      initialize: async ({ store }) => {
+        const grant = {
+          v: 4, id: '@server:1', learner: 'test-bunki-live-intent', install: '@server', dseq: 1, base: 0, ts: t0, epoch: 0,
+          policy: 'nsrs-policy-v1', type: 'permit-grant',
+          data: { install: 'bunkiweb-test-1', permitIds: ['bp-1', 'bp-2'], ...engine.dayBounds(t0, 'Asia/Tokyo') },
+        };
+        await store.reconcile({ events: [{ seq: 1, rt: t0, authority: 'server', event: grant, bodyHash: engine.payloadHash(grant) }], head: 1 });
+      },
+    });
+    try {
+      expect(adapter.backend.queue().map((e) => e.taskKey)).toEqual([k1, k2, k3]);
+      // Pin k3 (Tier 1) and skip k1 (Excluded) -> live backend.queue() immediately updates to [k3, k2]!
+      adapter.intentJournal.append('queue-pin', { taskKey: k3 });
+      adapter.intentJournal.append('new-skip', { taskKey: k1 });
+      expect(adapter.backend.queue().map((e) => e.taskKey)).toEqual([k3, k2]);
+    } finally {
+      adapter.backend.dispose();
+    }
+  });
 });
