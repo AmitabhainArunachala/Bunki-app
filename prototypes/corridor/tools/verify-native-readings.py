@@ -195,6 +195,45 @@ def external_scratch_root() -> Path:
     return root
 
 
+SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def is_sha256_hex(value: object) -> bool:
+    return isinstance(value, str) and bool(SHA256_HEX_RE.fullmatch(value))
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def validate_standalone_receipt(receipt: object, html_bytes: bytes) -> bool:
+    if not isinstance(receipt, dict):
+        return False
+    return (
+        receipt.get("status") == "passed"
+        and is_sha256_hex(receipt.get("standaloneSha256"))
+        and is_sha256_hex(receipt.get("recordRuntimeSha256"))
+        and is_sha256_hex(receipt.get("artifactSha256"))
+        and receipt["standaloneSha256"] == sha256_bytes(html_bytes)
+    )
+
+
+def validate_standalone_receipt_pair(
+    receipt1: object, html1_bytes: bytes, receipt2: object, html2_bytes: bytes
+) -> bool:
+    if not (
+        validate_standalone_receipt(receipt1, html1_bytes)
+        and validate_standalone_receipt(receipt2, html2_bytes)
+    ):
+        return False
+    assert isinstance(receipt1, dict) and isinstance(receipt2, dict)
+    return (
+        receipt1["standaloneSha256"] == receipt2["standaloneSha256"]
+        and receipt1["recordRuntimeSha256"] == receipt2["recordRuntimeSha256"]
+        and receipt1["artifactSha256"] == receipt2["artifactSha256"]
+    )
+
+
 def build_fresh_standalone(out_path: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [
@@ -515,14 +554,18 @@ def main() -> int:
         first_build = build_fresh_standalone(fresh_standalone, standalone_env)
         standalone_site = None
         standalone_artifact_sha = None
-        if first_build.returncode == 0 and (fresh_standalone.with_name(fresh_standalone.name + ".build.json")).exists():
-            receipt = json.loads(fresh_standalone.with_name(fresh_standalone.name + ".build.json").read_text("utf-8"))
-            standalone_site = receipt.get("site")
-            standalone_artifact_sha = receipt.get("artifactSha256")
+        primary_receipt_ok = False
+        primary_receipt_path = fresh_standalone.with_name(fresh_standalone.name + ".build.json")
+        if first_build.returncode == 0 and fresh_standalone.exists() and primary_receipt_path.exists():
+            receipt = json.loads(primary_receipt_path.read_text("utf-8"))
+            primary_receipt_ok = validate_standalone_receipt(receipt, fresh_standalone.read_bytes())
+            if primary_receipt_ok:
+                standalone_site = receipt.get("site")
+                standalone_artifact_sha = receipt.get("artifactSha256")
         try:
-            bundle = standalone_bundle(fresh_standalone) if first_build.returncode == 0 and fresh_standalone.exists() else {}
+            bundle = standalone_bundle(fresh_standalone) if primary_receipt_ok else {}
             standalone_index = bundle.get("articles/index", {}).get("articles", [])
-            standalone_ok = first_build.returncode == 0 and len(standalone_index) == 70 and [row["id"] for row in standalone_index] == [row["id"] for row in index["articles"]]
+            standalone_ok = primary_receipt_ok and len(standalone_index) == 70 and [row["id"] for row in standalone_index] == [row["id"] for row in index["articles"]]
             standalone_ok &= all(f"articles/{by_row[article_id]['file'][:-5]}" in bundle for article_id in expected_ids)
             standalone_ok &= "articles/archive-index" not in bundle
             standalone_ok &= not any(key.startswith("proprietary_safe/examples") for key in bundle)
@@ -594,15 +637,18 @@ def main() -> int:
                 receipt_path_2 = rebuilt_standalone.with_name(rebuilt_standalone.name + ".build.json")
                 receipts_match = False
                 rebuilt_bundle_ok = False
-                if receipt_path_1.exists() and receipt_path_2.exists() and rebuilt_standalone.exists():
+                if (
+                    receipt_path_1.exists()
+                    and receipt_path_2.exists()
+                    and fresh_standalone.exists()
+                    and rebuilt_standalone.exists()
+                ):
                     r1 = json.loads(receipt_path_1.read_text("utf-8"))
                     r2 = json.loads(receipt_path_2.read_text("utf-8"))
-                    receipts_match = (
-                        r1.get("status") == "passed"
-                        and r2.get("status") == "passed"
-                        and r1.get("standaloneSha256") == r2.get("standaloneSha256")
-                        and r1.get("recordRuntimeSha256") == r2.get("recordRuntimeSha256")
-                        and r1.get("artifactSha256") == r2.get("artifactSha256")
+                    primary_bytes = fresh_standalone.read_bytes()
+                    rebuilt_bytes = rebuilt_standalone.read_bytes()
+                    receipts_match = validate_standalone_receipt_pair(
+                        r1, primary_bytes, r2, rebuilt_bytes
                     )
                     rebuilt_bundle = standalone_bundle(rebuilt_standalone)
                     rebuilt_index = rebuilt_bundle.get("articles/index", {}).get("articles", [])

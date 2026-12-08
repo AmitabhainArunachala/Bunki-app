@@ -12,8 +12,8 @@
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, buildSync, version } from 'esbuild';
 import ts from 'typescript';
@@ -149,8 +149,8 @@ function extractHtmlRefs(siteDir, rel, text) {
     const target = resolveSiteFile(siteDir, rel, match[1] || match[2]);
     if (target) refs.push({ to: target, kind: 'html-src' });
   }
-  for (const match of text.matchAll(/\bsrcset\s*=\s*(?:"([^"]*)"|'([^']*)')/giu)) {
-    const rawSet = match[1] ?? match[2] ?? '';
+  for (const match of text.matchAll(/\bsrcset\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/giu)) {
+    const rawSet = match[1] ?? match[2] ?? match[3] ?? '';
     for (const candidate of rawSet.split(',')) {
       const urlToken = candidate.trim().split(/\s+/u, 1)[0];
       const target = resolveSiteFile(siteDir, rel, urlToken);
@@ -218,20 +218,22 @@ function extractJsonRefs(siteDir, rel, abs) {
   }
 
   const size = statSync(abs).size;
-  if (/^decks\/[^/]+\/deck\.json$/u.test(rel)) {
-    let data;
-    try {
-      data = JSON.parse(readFileSync(abs, 'utf8'));
-    } catch {
-      return refs;
-    }
-    if (typeof data?.tokens === 'string') {
-      addRef(data.tokens, 'json-manifest-ref', { preferSiteRoot: false });
-    }
-    return refs;
-  }
+  const isStructuredManifest =
+    rel === 'manifest.webmanifest' ||
+    rel === 'data/manifest.json' ||
+    rel === 'guided/sets/index.json' ||
+    rel === 'data/guided/index.json' ||
+    rel.startsWith('guided/sets/') ||
+    rel.startsWith('data/guided/') ||
+    rel === 'data/assessment/catalog.json' ||
+    rel === 'data/assessment/sources.json' ||
+    rel.startsWith('data/assessment/') ||
+    rel === 'data/articles/index.json' ||
+    rel === 'data/articles/archive-index.json' ||
+    rel === 'data/mock/index.json' ||
+    /^decks\/[^/]+\/deck\.json$/u.test(rel);
 
-  if (size > 2 * 1024 * 1024) return refs;
+  if (!isStructuredManifest && size > 2 * 1024 * 1024) return refs;
 
   let data;
   try {
@@ -240,6 +242,12 @@ function extractJsonRefs(siteDir, rel, abs) {
     return refs;
   }
 
+  if (/^decks\/[^/]+\/deck\.json$/u.test(rel)) {
+    if (typeof data?.tokens === 'string') {
+      addRef(data.tokens, 'json-manifest-ref', { preferSiteRoot: false });
+    }
+    return refs;
+  }
   if (rel === 'manifest.webmanifest') {
     for (const icon of data?.icons || []) addRef(icon?.src, 'json-manifest-ref', { preferSiteRoot: false });
     return refs;
@@ -257,6 +265,7 @@ function extractJsonRefs(siteDir, rel, abs) {
   }
   if (rel.startsWith('guided/sets/') || rel.startsWith('data/guided/')) {
     if (typeof data?.source?.formPath === 'string') addRef(data.source.formPath, 'json-manifest-ref');
+    if (size > 2 * 1024 * 1024) return refs;
   }
   if (rel === 'data/assessment/catalog.json') {
     addRef('data/assessment/sources.json', 'json-manifest-ref');
@@ -297,6 +306,7 @@ function extractJsonRefs(siteDir, rel, abs) {
     return refs;
   }
 
+  if (size > 2 * 1024 * 1024) return refs;
   const literals = [];
   collectJsonPathStrings(data, literals);
   for (const literal of literals) {
@@ -578,28 +588,61 @@ function parseCliArgs(argv) {
     if (arg === '--fragment') {
       fragment = true;
     } else if (arg === '--graph') {
-      assert(i + 1 < argv.length && argv[i + 1] && !argv[i + 1].startsWith('--'), usage);
-      graphOut = argv[++i];
+      assert(i + 1 < argv.length, usage);
+      const val = argv[++i];
+      assert(typeof val === 'string' && val.trim().length > 0 && !val.startsWith('--'), usage);
+      graphOut = val;
+    } else if (arg.startsWith('--graph=')) {
+      const val = arg.slice('--graph='.length);
+      assert(val.trim().length > 0 && !val.startsWith('--'), usage);
+      graphOut = val;
     } else if (arg === '--site') {
-      assert(i + 1 < argv.length && argv[i + 1] && !argv[i + 1].startsWith('--'), usage);
-      siteArg = argv[++i];
+      assert(i + 1 < argv.length, usage);
+      const val = argv[++i];
+      assert(typeof val === 'string' && val.trim().length > 0 && !val.startsWith('--'), usage);
+      siteArg = val;
+    } else if (arg.startsWith('--site=')) {
+      const val = arg.slice('--site='.length);
+      assert(val.trim().length > 0 && !val.startsWith('--'), usage);
+      siteArg = val;
     } else if (arg.startsWith('--')) {
       assert.fail(usage);
     } else {
-      assert(outArg === null, usage);
+      assert(outArg === null && arg.trim().length > 0, usage);
       outArg = arg;
     }
   }
-  assert(!(siteArg && (outArg || fragment || !graphOut)), '--site may only be used with graph-only --graph <out.json>');
+  assert(!(siteArg !== null && (outArg !== null || fragment || graphOut === null)), '--site may only be used with graph-only --graph <out.json>');
   return { outArg, fragment, graphOut, siteArg };
+}
+
+function canonicalPathKey(targetPath) {
+  const abs = resolve(targetPath);
+  const parts = [];
+  let probe = abs;
+  while (!existsSync(probe)) {
+    const parent = dirname(probe);
+    if (parent === probe) break;
+    parts.unshift(basename(probe));
+    probe = parent;
+  }
+  const realBase = existsSync(probe) ? realpathSync(probe) : probe;
+  const canonical = parts.length > 0 ? join(realBase, ...parts) : realBase;
+  return process.platform === 'darwin' || process.platform === 'win32'
+    ? canonical.toLowerCase()
+    : canonical;
 }
 
 function validateGraphDestination(graphOut, forbiddenPaths = []) {
   if (!graphOut || graphOut === '-') return null;
   const dest = resolve(graphOut);
   assertOutsideCheckout(dest, 'Dependency graph output');
+  const destKey = canonicalPathKey(dest);
   for (const forbidden of forbiddenPaths) {
-    assert(dest !== resolve(forbidden), 'Dependency graph output must be distinct from standalone HTML and build receipt.');
+    assert(
+      destKey !== canonicalPathKey(forbidden),
+      'Dependency graph output must be distinct from standalone HTML and build receipt.',
+    );
   }
   assert(!existsSync(dest), 'Dependency graph output already exists; choose a fresh output.');
   return dest;
@@ -619,9 +662,9 @@ async function runCli(argv) {
   const { outArg, fragment, graphOut, siteArg } = parseCliArgs(argv);
 
   // Graph-only mode: compute and emit the complete Corridor dependency graph without building HTML.
-  if (graphOut && !outArg && !fragment) {
+  if (graphOut !== null && outArg === null && !fragment) {
     validateGraphDestination(graphOut);
-    const graphSite = siteArg ? resolve(siteArg) : process.env.KAIRO_SITE_DIR ? resolveCorridorSite() : CORRIDOR_SOURCE;
+    const graphSite = siteArg !== null ? resolve(siteArg) : process.env.KAIRO_SITE_DIR ? resolveCorridorSite() : CORRIDOR_SOURCE;
     const graph = computeCorridorDependencyGraph(graphSite);
     writeGraphFile(graphOut, graph);
     if (graphOut !== '-') {
