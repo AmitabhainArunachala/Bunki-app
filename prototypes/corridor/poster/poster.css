@@ -749,6 +749,31 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
   transition: border-color 140ms;
 }
 .kp-stroke-box:hover { border-color: var(--kp-shu); }
+.kp-stroke-box[data-stroke-state="missing-kanjivg"] {
+  height: auto;
+  min-height: 88px;
+  padding: 6px 4px;
+  cursor: default;
+}
+.kp-stroke-box .sp-stage {
+  border-radius: 0;
+  background: transparent;
+}
+.kp-stroke-box .sp-stage.is-missing {
+  min-height: 0;
+  padding: 0;
+}
+.kp-stroke-box .sp-missing {
+  gap: 3px;
+  padding: 2px;
+}
+.kp-stroke-box .sp-missing-glyph {
+  font: 600 34px/1.05 var(--kp-serif);
+}
+.kp-stroke-box .sp-missing-msg {
+  font: 500 9px/1.25 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  color: var(--kp-ink-soft);
+}
 .kp-stroke-fallback { font: 600 52px/1 var(--kp-serif); }
 .kp-stroke-svg { width: 100%; height: 100%; display: block; }
 .kp-stroke-guide line { stroke: var(--kp-line-strong); stroke-width: 0.9; opacity: 0.55; }

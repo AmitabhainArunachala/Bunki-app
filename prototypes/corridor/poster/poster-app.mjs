@@ -27,7 +27,7 @@ import {
   KANA_ROWS,
 } from './poster-data.mjs';
 import { createPosterCanvas } from './poster-canvas.mjs';
-import { createStrokeBox } from './poster-strokes.mjs';
+import { createStrokeBox } from '../modules/stroke-player.mjs';
 import { createPosterGames } from './poster-games.mjs';
 import { createPosterPractice } from './poster-practice.mjs';
 import { LwAudio } from '../living-world/lw-foley.mjs';

@@ -2696,16 +2696,19 @@ function strokeMissing(page, id, k) {
 async function animcjkGlyphFor(ch) {
   try {
     const approved = await animcjkApproved();
-    if (!approved.has(ch)) return null;
-    const sid = (ch.codePointAt(0) % 16).toString(16).padStart(2, '0');
-    if (!animcjkShards.has(sid)) {
-      animcjkShards.set(
-        sid,
-        fetch(`data/arphic_copyleft/animcjk/${sid}.json`).then((r) => (r.ok ? r.json() : null)),
-      );
-    }
-    const shard = await animcjkShards.get(sid);
-    return (shard && shard.entries && shard.entries[ch]) || null;
+    const { loadAnimcjkGlyph } = await import('./stroke-player.mjs');
+    return await loadAnimcjkGlyph(ch, {
+      approvedSet: approved,
+      fetchShard: (sid) => {
+        if (!animcjkShards.has(sid)) {
+          animcjkShards.set(
+            sid,
+            fetch(`data/arphic_copyleft/animcjk/${sid}.json`).then((r) => (r.ok ? r.json() : null)),
+          );
+        }
+        return animcjkShards.get(sid);
+      },
+    });
   } catch {
     return null;
   }
