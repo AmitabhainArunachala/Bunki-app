@@ -12,20 +12,33 @@
  * that fails on any stroke is rejected whole (経's 經 body, 衷's ten-stroke
  * hand) and the living renderer keeps the KanjiVG-synthesized brush there.
  *
+ * Licence-pool firewall:
+ *   - Reads KanjiVG medians/paths from data/share_alike/strokes.json (CC BY-SA 3.0)
+ *   - Reads AnimCJK brush shards from data/arphic_copyleft/animcjk/{00..0f}.json
+ *     (Arphic Public License)
+ *   - Writes the original derived approval/rejection index to
+ *     data/original/animcjk-equivalence.json (contains no Arphic outlines or
+ *     KanjiVG path geometry; records exact SHA-256 digests of all 17 inputs).
+ *
  * Deterministic: same inputs → byte-identical manifest. No timestamps.
  *
- * Usage:  node prototypes/corridor/tools/build-animcjk-equivalence.mjs [--report]
+ * Usage:  node prototypes/corridor/tools/build-animcjk-equivalence.mjs [--report] [--check]
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CORRIDOR = resolve(HERE, '..');
-const DATA = resolve(CORRIDOR, 'data/share_alike');
-const OUT = resolve(DATA, 'animcjk/equivalence.json');
+const DATA = resolve(CORRIDOR, 'data');
+const STROKES_PATH = resolve(DATA, 'share_alike/strokes.json');
+const ANIMCJK_DIR = resolve(DATA, 'arphic_copyleft/animcjk');
+const OUT = resolve(DATA, 'original/animcjk-equivalence.json');
 
 const { flattenKanjiVGPath } = await import(resolve(CORRIDOR, 'corridor-ink.js'));
+
+const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
 /* Tolerances, in 1024-glyph-space units (the em is 1024). Calibrated against
  * the corridor's own corpus: stylistic font-vs-KanjiVG drift sits well under
@@ -66,11 +79,19 @@ function strokeDistance(a, b) {
   return { mean: sum / RESAMPLE, start: Math.hypot(ra[0][0] - rb[0][0], ra[0][1] - rb[0][1]) };
 }
 
-const kvg = JSON.parse(readFileSync(resolve(DATA, 'strokes.json'), 'utf8')).strokes;
+const strokesRaw = readFileSync(STROKES_PATH);
+const kvg = JSON.parse(strokesRaw.toString('utf8')).strokes;
 const shards = new Map();
+const animcjkShards = {};
 for (let s = 0; s < 16; s += 1) {
   const sid = s.toString(16).padStart(2, '0');
-  shards.set(sid, JSON.parse(readFileSync(resolve(DATA, `animcjk/${sid}.json`), 'utf8')).entries);
+  const shardPath = resolve(ANIMCJK_DIR, `${sid}.json`);
+  const shardRaw = readFileSync(shardPath);
+  animcjkShards[sid] = {
+    path: `prototypes/corridor/data/arphic_copyleft/animcjk/${sid}.json`,
+    sha256: sha256(shardRaw),
+  };
+  shards.set(sid, JSON.parse(shardRaw.toString('utf8')).entries);
 }
 
 const parseMedian = (d) => {
@@ -85,6 +106,7 @@ const approved = [];
 const rejected = {};
 const stats = [];
 const report = process.argv.includes('--report');
+const checkOnly = process.argv.includes('--check');
 
 const chars = Object.keys(kvg).sort();
 for (const ch of chars) {
@@ -132,12 +154,21 @@ if (report) {
 }
 
 const manifest = {
+  pool: 'original',
+  licence: 'Bunki original (derived comparison manifest; contains no Arphic outlines or KanjiVG path geometry)',
   what: 'AnimCJK↔KanjiVG equivalence manifest — the checked list under the orthographic-authority ruling (issue #79). The living renderer may take AnimCJK brush outlines ONLY for characters listed in approved; everything else keeps the canonical KanjiVG hand.',
   law: 'KanjiVG is the canonical Japanese glyph and stroke-order authority; AnimCJK paints only where proven equivalent, stroke by stroke.',
   method: {
     strokeCount: 'must be equal',
     perStroke: `medians resampled to ${RESAMPLE} points; mean point distance ≤ ${MEAN_TOLERANCE} and start-point distance ≤ ${START_TOLERANCE} (1024-glyph-space units)`,
-    generator: 'tools/build-animcjk-equivalence.mjs',
+    generator: 'prototypes/corridor/tools/build-animcjk-equivalence.mjs',
+  },
+  inputs: {
+    strokes: {
+      path: 'prototypes/corridor/data/share_alike/strokes.json',
+      sha256: sha256(strokesRaw),
+    },
+    animcjkShards,
   },
   counts: {
     checked: chars.filter((ch) => shards.get((ch.codePointAt(0) % 16).toString(16).padStart(2, '0'))?.[ch]).length,
@@ -148,7 +179,18 @@ const manifest = {
   rejected,
 };
 
-writeFileSync(OUT, `${JSON.stringify(manifest)}\n`);
-console.log(
-  `equivalence manifest → ${OUT}: ${manifest.counts.approved} approved, ${manifest.counts.rejected} rejected of ${manifest.counts.checked} checked`,
-);
+const encoded = `${JSON.stringify(manifest)}\n`;
+if (checkOnly) {
+  if (!existsSync(OUT) || readFileSync(OUT, 'utf8') !== encoded) {
+    console.error(`FAIL: ${OUT} differs from deterministic build-animcjk-equivalence.mjs output`);
+    process.exit(1);
+  }
+  console.log(
+    `OK equivalence manifest (${OUT}): ${manifest.counts.approved} approved, ${manifest.counts.rejected} rejected of ${manifest.counts.checked} checked`,
+  );
+} else {
+  writeFileSync(OUT, encoded);
+  console.log(
+    `equivalence manifest → ${OUT}: ${manifest.counts.approved} approved, ${manifest.counts.rejected} rejected of ${manifest.counts.checked} checked`,
+  );
+}
