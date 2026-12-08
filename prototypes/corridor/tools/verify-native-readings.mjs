@@ -91,9 +91,39 @@ const SHOT_IDS = new Set([
 const fileSha256 = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
 
 function freshStandaloneSha256() {
-  const supplied = process.env.KAIRO_STANDALONE_PATH;
-  if (supplied) return fileSha256(resolve(supplied));
   const identity = JSON.parse(readFileSync(resolve(CORRIDOR, 'build-identity.json'), 'utf8'));
+  const supplied = process.env.KAIRO_STANDALONE_PATH;
+  if (supplied) {
+    const standalonePath = resolve(supplied);
+    const receiptPath = `${standalonePath}.build.json`;
+    if (!existsSync(standalonePath)) {
+      throw new Error(`KAIRO_STANDALONE_PATH does not exist: ${standalonePath}`);
+    }
+    if (!existsSync(receiptPath)) {
+      throw new Error(`KAIRO_STANDALONE_PATH is missing its build receipt: ${receiptPath}`);
+    }
+    const receipt = JSON.parse(readFileSync(receiptPath, 'utf8'));
+    const actualSha = fileSha256(standalonePath);
+    if (receipt.status !== 'passed') {
+      throw new Error(`KAIRO_STANDALONE_PATH receipt status is not passed: ${receiptPath}`);
+    }
+    if (receipt.artifactSha256 !== identity.artifactSha256) {
+      throw new Error(
+        `KAIRO_STANDALONE_PATH receipt artifactSha256 (${receipt.artifactSha256}) does not match active site (${identity.artifactSha256})`,
+      );
+    }
+    if (!receipt.site || resolve(receipt.site) !== resolve(CORRIDOR)) {
+      throw new Error(
+        `KAIRO_STANDALONE_PATH receipt site (${receipt.site}) does not match active site (${CORRIDOR})`,
+      );
+    }
+    if (receipt.standaloneSha256 !== actualSha) {
+      throw new Error(
+        `KAIRO_STANDALONE_PATH digest (${actualSha}) does not match receipt standaloneSha256 (${receipt.standaloneSha256})`,
+      );
+    }
+    return actualSha;
+  }
   const dir = mkdtempSync(join(DEFAULT_EVIDENCE, 'standalone-hash-'));
   const out = join(dir, 'corridor-standalone.html');
   try {

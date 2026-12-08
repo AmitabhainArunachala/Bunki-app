@@ -545,6 +545,7 @@ def main() -> int:
                 env = dict(os.environ)
                 env["CORPUS_DATA_DIR"] = str(Path(tmp) / "empty-corpus-data")
                 rebuild_env = dict(standalone_env)
+                rebuild_env["CORPUS_DATA_DIR"] = ""
                 if standalone_site:
                     rebuild_env["KAIRO_SITE_DIR"] = standalone_site
                 if standalone_artifact_sha:
@@ -589,6 +590,28 @@ def main() -> int:
                     canonical_count = len(json.loads(canonical_out.joinpath("index.json").read_text())["articles"])
                 if (wp9b_out.joinpath("index.json").exists()):
                     wp9b_count = len(json.loads(wp9b_out.joinpath("index.json").read_text())["articles"])
+                receipt_path_1 = fresh_standalone.with_name(fresh_standalone.name + ".build.json")
+                receipt_path_2 = rebuilt_standalone.with_name(rebuilt_standalone.name + ".build.json")
+                receipts_match = False
+                rebuilt_bundle_ok = False
+                if receipt_path_1.exists() and receipt_path_2.exists() and rebuilt_standalone.exists():
+                    r1 = json.loads(receipt_path_1.read_text("utf-8"))
+                    r2 = json.loads(receipt_path_2.read_text("utf-8"))
+                    receipts_match = (
+                        r1.get("status") == "passed"
+                        and r2.get("status") == "passed"
+                        and r1.get("standaloneSha256") == r2.get("standaloneSha256")
+                        and r1.get("recordRuntimeSha256") == r2.get("recordRuntimeSha256")
+                        and r1.get("artifactSha256") == r2.get("artifactSha256")
+                    )
+                    rebuilt_bundle = standalone_bundle(rebuilt_standalone)
+                    rebuilt_index = rebuilt_bundle.get("articles/index", {}).get("articles", [])
+                    rebuilt_bundle_ok = (
+                        [row["id"] for row in rebuilt_index] == [row["id"] for row in index["articles"]]
+                        and all(f"articles/{by_row[article_id]['file'][:-5]}" in rebuilt_bundle for article_id in expected_ids)
+                        and "articles/archive-index" not in rebuilt_bundle
+                        and not any(key.startswith("proprietary_safe/examples") for key in rebuilt_bundle)
+                    )
                 rebuild_ok = all(
                     [
                         first_build.returncode == 0,
@@ -596,6 +619,8 @@ def main() -> int:
                         standalone_process.returncode == 0,
                         rebuilt_standalone.exists(),
                         rebuilt_standalone.read_bytes() == fresh_standalone.read_bytes(),
+                        receipts_match,
+                        rebuilt_bundle_ok,
                         canonical_process.returncode == 0,
                         wp9b_process.returncode == 0,
                         canonical_count == 26,

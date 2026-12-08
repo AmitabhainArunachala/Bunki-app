@@ -63,6 +63,39 @@ const deviceStoreImports = new Map([
   ['./decks/personal/store.mjs', 'personalStore'],
 ]);
 
+const STANDALONE_BUNDLES = {
+  'proprietary_safe/kanken': 'data/proprietary_safe/kanken.json',
+  'proprietary_safe/sem': 'data/proprietary_safe/sem.json',
+  'share_alike/kanji': 'data/share_alike/kanji.json',
+  'share_alike/words': 'data/share_alike/words.json',
+  'share_alike/idioms': 'data/share_alike/idioms.json',
+  'share_alike/dict': 'data/share_alike/dict.json',
+  'share_alike/strokes': 'data/share_alike/strokes.json',
+  'share_alike/radicals214': 'data/share_alike/radicals214.json',
+  'share_alike/skip': 'data/share_alike/skip.json',
+  'original/grammar-v11': 'data/original/grammar-v11.json',
+  manifest: 'data/manifest.json',
+  'fsrs-pin': 'data/fsrs-pin.json',
+  'help-relevance-catalog': 'data/help-relevance-catalog.json',
+  'share_alike/reference-extra': 'data/share_alike/reference-extra.json',
+  'share_alike/kanji-structure': 'data/share_alike/kanji-structure.json',
+  'share_alike/kanji-family': 'data/share_alike/kanji-family.json',
+  'share_alike/kkld': 'data/share_alike/kkld.json',
+};
+const STANDALONE_EXTRA_ROOTS = [
+  'vendor/ts-fsrs.mjs',
+  'design/ink-hoku-nami.png',
+  'guided/samurai-sprites-v2.png',
+  'guided/sets/index.json',
+  'data/guided/index.json',
+  'data/assessment/catalog.json',
+  'data/assessment/sources.json',
+  'data/articles/index.json',
+  'data/articles/archive-index.json',
+  'data/mock/index.json',
+  'data/share_alike/dict-v2/index.json',
+  'manifest.webmanifest',
+];
 const GRAPH_ENTRYPOINTS = [
   'index.html',
   'sw.js',
@@ -116,9 +149,24 @@ function extractHtmlRefs(siteDir, rel, text) {
     const target = resolveSiteFile(siteDir, rel, match[1] || match[2]);
     if (target) refs.push({ to: target, kind: 'html-src' });
   }
+  for (const match of text.matchAll(/\bsrcset\s*=\s*(?:"([^"]*)"|'([^']*)')/giu)) {
+    const rawSet = match[1] ?? match[2] ?? '';
+    for (const candidate of rawSet.split(',')) {
+      const urlToken = candidate.trim().split(/\s+/u, 1)[0];
+      const target = resolveSiteFile(siteDir, rel, urlToken);
+      if (target) refs.push({ to: target, kind: 'html-srcset' });
+    }
+  }
   for (const match of text.matchAll(/<link\b[^>]*\bhref\s*=\s*(?:["']([^"']+)["']|([^\s>]+))/giu)) {
     const target = resolveSiteFile(siteDir, rel, match[1] || match[2]);
     if (target) refs.push({ to: target, kind: 'html-href' });
+  }
+  for (const match of text.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/giu)) {
+    refs.push(...extractCssRefs(siteDir, rel, match[1]));
+  }
+  for (const match of text.matchAll(/\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/giu)) {
+    const cssText = match[1] ?? match[2] ?? '';
+    if (/url\s*\(/iu.test(cssText)) refs.push(...extractCssRefs(siteDir, rel, cssText));
   }
   for (const match of text.matchAll(/<script\b(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script>/giu)) {
     const inlineBody = match[1];
@@ -129,6 +177,130 @@ function extractHtmlRefs(siteDir, rel, text) {
     if (/\b(?:import|URL)\b/u.test(inlineBody)) {
       refs.push(...extractJsRefs(siteDir, rel, inlineBody));
     }
+  }
+  return refs;
+}
+
+function collectJsonPathStrings(value, out) {
+  if (typeof value === 'string') {
+    if (LITERAL_PATH_RE.test(value)) out.push(value);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectJsonPathStrings(item, out);
+    return;
+  }
+  if (value && typeof value === 'object') {
+    for (const child of Object.values(value)) collectJsonPathStrings(child, out);
+  }
+}
+
+function extractJsonRefs(siteDir, rel, abs) {
+  const refs = [];
+  const addRef = (raw, kind = 'json-manifest-ref', { preferSiteRoot = true } = {}) => {
+    const target = resolveSiteFile(siteDir, rel, raw, { preferSiteRoot });
+    if (target && target !== rel) refs.push({ to: target, kind });
+  };
+  const addAssessmentRef = (raw, kind = 'json-manifest-ref') => {
+    if (typeof raw !== 'string' || !raw.trim()) return;
+    const normalized = raw.startsWith('data/assessment/') ? raw : `data/assessment/${raw}`;
+    addRef(normalized, kind, { preferSiteRoot: true });
+  };
+
+  if (rel === 'data/share_alike/dict-v2/index.json') {
+    const dir = dirname(abs);
+    for (const file of readdirSync(dir).sort()) {
+      if (file.endsWith('.json') && file !== 'index.json') {
+        addRef(`data/share_alike/dict-v2/${file}`, 'json-manifest-ref');
+      }
+    }
+    return refs;
+  }
+
+  const size = statSync(abs).size;
+  if (/^decks\/[^/]+\/deck\.json$/u.test(rel)) {
+    let data;
+    try {
+      data = JSON.parse(readFileSync(abs, 'utf8'));
+    } catch {
+      return refs;
+    }
+    if (typeof data?.tokens === 'string') {
+      addRef(data.tokens, 'json-manifest-ref', { preferSiteRoot: false });
+    }
+    return refs;
+  }
+
+  if (size > 2 * 1024 * 1024) return refs;
+
+  let data;
+  try {
+    data = JSON.parse(readFileSync(abs, 'utf8'));
+  } catch {
+    return refs;
+  }
+
+  if (rel === 'manifest.webmanifest') {
+    for (const icon of data?.icons || []) addRef(icon?.src, 'json-manifest-ref', { preferSiteRoot: false });
+    return refs;
+  }
+  if (rel === 'data/manifest.json') {
+    for (const [pool, files] of Object.entries(data?.pools || {})) {
+      if (!Array.isArray(files)) continue;
+      for (const file of files) addRef(`data/${pool}/${file}`, 'json-manifest-ref');
+    }
+    return refs;
+  }
+  if (rel === 'guided/sets/index.json' || rel === 'data/guided/index.json') {
+    for (const entry of data?.sets || []) addRef(entry?.path, 'json-manifest-ref');
+    return refs;
+  }
+  if (rel.startsWith('guided/sets/') || rel.startsWith('data/guided/')) {
+    if (typeof data?.source?.formPath === 'string') addRef(data.source.formPath, 'json-manifest-ref');
+  }
+  if (rel === 'data/assessment/catalog.json') {
+    addRef('data/assessment/sources.json', 'json-manifest-ref');
+    for (const entry of [...(data?.entries || []), ...(data?.archivedEntries || [])]) {
+      addAssessmentRef(entry?.formPath, 'json-manifest-ref');
+      addAssessmentRef(entry?.deliveryPath, 'json-manifest-ref');
+      addAssessmentRef(entry?.review?.evidencePath, 'json-manifest-ref');
+      for (const media of entry?.mediaAssets || []) {
+        addAssessmentRef(typeof media === 'string' ? media : media?.path, 'json-media-ref');
+      }
+    }
+    return refs;
+  }
+  if (rel.startsWith('data/assessment/')) {
+    for (const asset of data?.assets || []) addAssessmentRef(asset?.path, 'json-media-ref');
+    if (typeof data?.form?.path === 'string') addAssessmentRef(data.form.path, 'json-manifest-ref');
+    return refs;
+  }
+  if (rel === 'data/articles/index.json') {
+    for (const article of data?.articles || []) {
+      if (typeof article?.file === 'string') addRef(`data/articles/${article.file}`, 'json-manifest-ref');
+    }
+    return refs;
+  }
+  if (rel === 'data/articles/archive-index.json') {
+    for (const article of data?.articles || []) {
+      if (typeof article?.file === 'string') {
+        const prefix = article.file.startsWith('archive/') ? 'data/articles/' : 'data/articles/archive/';
+        addRef(`${prefix}${article.file}`, 'json-manifest-ref');
+      }
+    }
+    return refs;
+  }
+  if (rel === 'data/mock/index.json') {
+    for (const entry of data?.sets || []) {
+      if (typeof entry?.file === 'string') addRef(`data/mock/sets/${entry.file}`, 'json-manifest-ref');
+    }
+    return refs;
+  }
+
+  const literals = [];
+  collectJsonPathStrings(data, literals);
+  for (const literal of literals) {
+    addRef(literal, 'json-asset-ref', { preferSiteRoot: !literal.startsWith('.') });
   }
   return refs;
 }
@@ -309,8 +481,11 @@ function extractJsRefs(siteDir, rel, text) {
  * dynamic imports, URL/Worker references, and optional esbuild metafiles.
  */
 export function computeCorridorDependencyGraph(siteDir = CORRIDOR_SOURCE, { esbuildMetafiles = [] } = {}) {
+  assert(typeof siteDir === 'string' && siteDir.trim().length > 0, 'Corridor site directory must be a non-empty path');
   const root = resolve(siteDir);
+  assert(existsSync(root) && statSync(root).isDirectory(), `Corridor site directory does not exist: ${root}`);
   const entrypoints = GRAPH_ENTRYPOINTS.filter((entry) => existsSync(resolve(root, entry)) && statSync(resolve(root, entry)).isFile());
+  assert(entrypoints.length > 0, `No Corridor entrypoints found in site directory: ${root}`);
   const visited = new Set();
   const referencedSet = new Set(entrypoints);
   const reverseRefsMap = new Map();
@@ -330,6 +505,11 @@ export function computeCorridorDependencyGraph(siteDir = CORRIDOR_SOURCE, { esbu
     }
     if (!visited.has(to)) queue.push(to);
   };
+
+  for (const relPath of [...Object.values(STANDALONE_BUNDLES), ...STANDALONE_EXTRA_ROOTS]) {
+    const target = resolveSiteFile(root, 'corridor.js', relPath, { preferSiteRoot: true });
+    if (target) recordEdge('corridor.js', target, 'standalone-embedded');
+  }
 
   for (const { from, metafile } of esbuildMetafiles) {
     for (const inputPath of Object.keys(metafile?.inputs || {})) {
@@ -355,6 +535,8 @@ export function computeCorridorDependencyGraph(siteDir = CORRIDOR_SOURCE, { esbu
       refs = extractCssRefs(root, current, readFileSync(abs, 'utf8'));
     } else if (ext === '.js' || ext === '.mjs' || ext === '.cjs') {
       refs = extractJsRefs(root, current, readFileSync(abs, 'utf8'));
+    } else if (ext === '.json' || ext === '.webmanifest') {
+      refs = extractJsonRefs(root, current, abs);
     }
     for (const ref of refs) recordEdge(current, ref.to, ref.kind);
   }
@@ -412,15 +594,25 @@ function parseCliArgs(argv) {
   return { outArg, fragment, graphOut, siteArg };
 }
 
-function writeGraphFile(graphOut, graph) {
+function validateGraphDestination(graphOut, forbiddenPaths = []) {
+  if (!graphOut || graphOut === '-') return null;
+  const dest = resolve(graphOut);
+  assertOutsideCheckout(dest, 'Dependency graph output');
+  for (const forbidden of forbiddenPaths) {
+    assert(dest !== resolve(forbidden), 'Dependency graph output must be distinct from standalone HTML and build receipt.');
+  }
+  assert(!existsSync(dest), 'Dependency graph output already exists; choose a fresh output.');
+  return dest;
+}
+
+function writeGraphFile(graphOut, graph, forbiddenPaths = []) {
   if (graphOut === '-') {
     process.stdout.write(`${JSON.stringify(graph, null, 2)}\n`);
     return;
   }
-  const dest = resolve(graphOut);
-  assertOutsideCheckout(dest, 'Dependency graph output');
+  const dest = validateGraphDestination(graphOut, forbiddenPaths);
   mkdirSync(dirname(dest), { recursive: true });
-  writeFileSync(dest, `${JSON.stringify(graph, null, 2)}\n`);
+  writeFileSync(dest, `${JSON.stringify(graph, null, 2)}\n`, { flag: 'wx' });
 }
 
 async function runCli(argv) {
@@ -428,6 +620,7 @@ async function runCli(argv) {
 
   // Graph-only mode: compute and emit the complete Corridor dependency graph without building HTML.
   if (graphOut && !outArg && !fragment) {
+    validateGraphDestination(graphOut);
     const graphSite = siteArg ? resolve(siteArg) : process.env.KAIRO_SITE_DIR ? resolveCorridorSite() : CORRIDOR_SOURCE;
     const graph = computeCorridorDependencyGraph(graphSite);
     writeGraphFile(graphOut, graph);
@@ -440,6 +633,7 @@ async function runCli(argv) {
   const out = externalPath(outArg || join(resolveCorridorEvidence(), 'corridor-standalone.html'), { fresh: true });
   assertOutsideCheckout(out, 'Standalone output');
   assert(!existsSync(out + '.build.json'), 'Standalone receipt already exists; choose a fresh output.');
+  if (graphOut) validateGraphDestination(graphOut, [out, out + '.build.json']);
   const CORRIDOR = resolveCorridorSite();
   const read = (p) => readFileSync(resolve(CORRIDOR, p), 'utf8');
 
@@ -641,28 +835,8 @@ async function runCli(argv) {
     'import(window.__KAIRO_RECORD_RUNTIME_URL__).then(module => module.controller)',
   );
 
-  const BUNDLES = {
-    'proprietary_safe/kanken': 'data/proprietary_safe/kanken.json',
-    'proprietary_safe/sem': 'data/proprietary_safe/sem.json',
-    'share_alike/kanji': 'data/share_alike/kanji.json',
-    'share_alike/words': 'data/share_alike/words.json',
-    'share_alike/idioms': 'data/share_alike/idioms.json',
-    'share_alike/dict': 'data/share_alike/dict.json',
-    'share_alike/strokes': 'data/share_alike/strokes.json',
-    'share_alike/radicals214': 'data/share_alike/radicals214.json',
-    'share_alike/skip': 'data/share_alike/skip.json',
-    'original/grammar-v11': 'data/original/grammar-v11.json',
-    manifest: 'data/manifest.json',
-    'fsrs-pin': 'data/fsrs-pin.json',
-    'help-relevance-catalog': 'data/help-relevance-catalog.json',
-    'share_alike/reference-extra': 'data/share_alike/reference-extra.json',
-    'share_alike/kanji-structure': 'data/share_alike/kanji-structure.json',
-    'share_alike/kanji-family': 'data/share_alike/kanji-family.json',
-    'share_alike/kkld': 'data/share_alike/kkld.json',
-  };
-
   const bundle = {};
-  for (const [key, path] of Object.entries(BUNDLES)) bundle[key] = JSON.parse(read(path));
+  for (const [key, path] of Object.entries(STANDALONE_BUNDLES)) bundle[key] = JSON.parse(read(path));
 
   // the article shelf: index + one entry per article file, keyed articles/<slug>
   // (the standalone build embeds what the served build fetches lazily)
@@ -986,7 +1160,7 @@ ${BODY}
     ) + '\n',
     { flag: 'wx' },
   );
-  if (graphOut) writeGraphFile(graphOut, fullGraph);
+  if (graphOut) writeGraphFile(graphOut, fullGraph, [out, out + '.build.json']);
   console.log(`${out}  ${(statSync(out).size / 1024 / 1024).toFixed(2)} MB`);
 }
 

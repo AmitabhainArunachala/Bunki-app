@@ -187,8 +187,32 @@ async function main() {
     await context.close();
 
     // the single-file handoff, opened from file:// with no network at all
-    let file = process.env.GUIDED_STANDALONE;
-    if (!file) {
+    let file = process.env.GUIDED_STANDALONE ? resolve(process.env.GUIDED_STANDALONE) : null;
+    if (file) {
+      const receiptPath = `${file}.build.json`;
+      if (!existsSync(file)) throw new Error(`GUIDED_STANDALONE does not exist: ${file}`);
+      if (!existsSync(receiptPath)) throw new Error(`GUIDED_STANDALONE is missing its build receipt: ${receiptPath}`);
+      const receipt = JSON.parse(readFileSync(receiptPath, 'utf8'));
+      const actualSha = createHash('sha256').update(readFileSync(file)).digest('hex');
+      if (receipt.status !== 'passed') {
+        throw new Error(`GUIDED_STANDALONE receipt status is not passed: ${receiptPath}`);
+      }
+      if (receipt.artifactSha256 !== identity.artifactSha256) {
+        throw new Error(
+          `GUIDED_STANDALONE receipt artifactSha256 (${receipt.artifactSha256}) does not match active site (${identity.artifactSha256})`,
+        );
+      }
+      if (!receipt.site || resolve(receipt.site) !== resolve(SITE)) {
+        throw new Error(
+          `GUIDED_STANDALONE receipt site (${receipt.site}) does not match active site (${SITE})`,
+        );
+      }
+      if (receipt.standaloneSha256 !== actualSha) {
+        throw new Error(
+          `GUIDED_STANDALONE digest (${actualSha}) does not match receipt standaloneSha256 (${receipt.standaloneSha256})`,
+        );
+      }
+    } else {
       file = join(RUN, 'corridor-standalone.html');
       const built = spawnSync(process.execPath, [join(ROOT, 'prototypes/corridor/tools/build-standalone.mjs'), file], {
         cwd: ROOT,

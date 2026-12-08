@@ -6,7 +6,7 @@ Outputs
   prototypes/corridor/decks/kotoba-mine/deck.json   the 集中道場 player deck
   decks/kotoba-mine/release/kotoba-mine.apkg         Anki deck (one note per sentence)
   decks/kotoba-mine/release/kotoba-mine.tsv          plain text export
-  decks/kotoba-mine/release/study.html               the player as one offline file
+  ~/.dharma/bunki/kotoba-mine-html/study.html        the player as one offline file (external default)
 
 Every sentence is tokenised with the corridor's tokeniser (fugashi + UniDic,
 plus the repo's reading-override lexicon) so each kanji word carries its
@@ -28,11 +28,15 @@ Needs: pip install fugashi unidic-lite==1.0.8 genanki; npm install (the existing
 Flags
   --study-only    rebuild only the standalone study HTML pages from the shipped
                   deck/tokens payloads and current player, motion and bundled fonts
+                  into --html-out-dir (defaults outside repo under ~/.dharma or RUNNER_TEMP)
   --study-from-decks
                   build standalone study HTML pages from shipped deck.json + tokens.json
-                  into --html-out-dir (no fugashi/genanki needed)
+                  into --html-out-dir (defaults outside repo; no fugashi/genanki needed)
   --html-out-dir <dir>
-                  write generated study*.html files into <dir> instead of release/
+                  write generated study*.html files into <dir> (must be outside the repo
+                  unless --allow-in-repo-html is also passed)
+  --allow-in-repo-html
+                  explicit opt-in to write generated study*.html inside the repository checkout
   --corridor <dir>
                   read player assets (and private deck/tokens JSON) from <dir>
                   instead of prototypes/corridor/
@@ -59,6 +63,7 @@ import base64
 import hashlib
 import html
 import json
+import os
 import re
 import subprocess
 import sys
@@ -1472,6 +1477,29 @@ def _assert_closed_module(script: str) -> None:
             raise SystemExit("study export: generated module is not closed: " + (result.stderr or result.stdout).strip())
 
 
+def default_html_out_dir(profile: str) -> Path:
+    if os.environ.get("CI") and os.environ.get("RUNNER_TEMP"):
+        base = Path(os.environ["RUNNER_TEMP"]) / "bunki-kotoba-mine-html"
+    else:
+        base = Path.home() / ".dharma" / "bunki" / "kotoba-mine-html"
+    return (base / "public") if profile == "public" else base
+
+
+def resolve_html_out_dir(explicit: Path | None, profile: str, allow_in_repo: bool = False) -> Path:
+    target = explicit.resolve() if explicit is not None else default_html_out_dir(profile).resolve()
+    if not allow_in_repo:
+        try:
+            target.relative_to(REPO.resolve())
+            raise SystemExit(
+                f"study HTML output must be outside the repository checkout ({target}); "
+                f"pass --html-out-dir <external-dir> (default: {default_html_out_dir(profile)}) "
+                "or --allow-in-repo-html"
+            )
+        except ValueError:
+            pass
+    return target
+
+
 def build_study(deck: dict, out: Path | None = None, gloss: dict | None = None) -> None:
     """One offline file: the player's authored modules inlined as plain code
     (no runtime eval, so it also runs under a strict content policy). The
@@ -1550,7 +1578,9 @@ def build_study(deck: dict, out: Path | None = None, gloss: dict | None = None) 
     scripts = re.findall(r"<script\b[^>]*>([\s\S]*?)</script>", page)
     assert len(scripts) == 1, "the standalone page has one module"
     _assert_closed_module(scripts[0])
-    (out or RELEASE / "study.html").write_text(page, "utf-8")
+    dest = out if out is not None else (default_html_out_dir(PROFILE) / "study.html")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(page, "utf-8")
 
 
 def build_study_from_decks(profile: str, html_out_dir: Path) -> list[Path]:
@@ -1577,9 +1607,9 @@ def build_study_from_decks(profile: str, html_out_dir: Path) -> list[Path]:
     return written
 
 
-def rebuild_study_only(html_out_dir: Path | None = None) -> None:
+def rebuild_study_only(html_out_dir: Path | None = None, allow_in_repo: bool = False) -> None:
     """Export the shipped study payloads without rebuilding learning content."""
-    target = html_out_dir or (RELEASE / "public" if PROFILE == "public" else RELEASE)
+    target = resolve_html_out_dir(html_out_dir, PROFILE, allow_in_repo)
     build_study_from_decks(PROFILE, target)
 
 
@@ -1662,14 +1692,14 @@ def attribution_md(deck: dict, profile: str) -> str:
 
 
 def main() -> int:
-    html_out_dir = Path(_arg("--html-out-dir")).resolve() if "--html-out-dir" in sys.argv else None
+    allow_in_repo = "--allow-in-repo-html" in sys.argv
+    explicit_html_dir = Path(_arg("--html-out-dir")).resolve() if "--html-out-dir" in sys.argv else None
     if "--study-from-decks" in sys.argv:
-        if html_out_dir is None:
-            raise SystemExit("--study-from-decks requires --html-out-dir <dir>")
-        build_study_from_decks(PROFILE, html_out_dir)
+        target_html_dir = resolve_html_out_dir(explicit_html_dir, PROFILE, allow_in_repo)
+        build_study_from_decks(PROFILE, target_html_dir)
         return 0
     if "--study-only" in sys.argv:
-        rebuild_study_only(html_out_dir)
+        rebuild_study_only(explicit_html_dir, allow_in_repo)
         return 0
     mods = load()
     if "--preview" in sys.argv:
@@ -1742,14 +1772,15 @@ def main() -> int:
         build_tsv(deck, spec, release)
         build_anki(deck, spec, release)
         # the study page has no host lexicon and bundles no tokens: only the deck's own words, glossed
-        study_dir = html_out_dir if html_out_dir is not None else release
+        study_dir = resolve_html_out_dir(explicit_html_dir, PROFILE, allow_in_repo)
         study_dir.mkdir(parents=True, exist_ok=True)
-        build_study(study_deck, study_dir / spec["out"][2], gloss_map(study_deck, side if side is not None else tokens_file(study_deck)))
+        study_out = study_dir / spec["out"][2]
+        build_study(study_deck, study_out, gloss_map(study_deck, side if side is not None else tokens_file(study_deck)))
         attribution = release / f"ATTRIBUTION-{spec['id']}.md"
         attribution.write_text(attribution_md(deck, PROFILE), "utf-8")
-        outs = ", ".join([*spec["out"], attribution.name])
+        outs = ", ".join([spec["out"][0], spec["out"][1], attribution.name])
         print(f"· {deck['titleJa']}: {len(deck['words'])} words, {n} cards → {path.relative_to(REPO)}; "
-              f"{release.relative_to(DECK_DIR)}/{{{outs}}}")
+              f"{release.relative_to(DECK_DIR)}/{{{outs}}}; HTML → {study_out}")
     return 0
 
 

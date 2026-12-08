@@ -1,6 +1,7 @@
 /** Unique assertions retained from the consolidated standalone workflows. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -125,18 +126,29 @@ export function frozenDeck(root = process.cwd(), canonicalBuilder = buildCanonic
     .filter((file) => file.endsWith('.apkg'))
     .map((file) => [join(root, file), readFileSync(join(root, file))]);
   const htmlOutDir = mkdtempSync(join(tmpdir(), 'kotoba-frozen-html-'));
+  const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
   try {
     for (const [label, args] of [
       ['private', []],
       ['public', ['--profile', 'public']],
-    ])
+    ]) {
+      const frozenDir = join(htmlOutDir, `${label}-frozen`);
+      const fromDecksDir = join(htmlOutDir, `${label}-from-decks`);
+      execFileSync(
+        'python3',
+        ['decks/kotoba-mine/tools/build.py', '--frozen', '--html-out-dir', frozenDir, ...args],
+        {
+          cwd: root,
+          stdio: 'inherit',
+        },
+      );
       execFileSync(
         'python3',
         [
           'decks/kotoba-mine/tools/build.py',
-          '--frozen',
+          '--study-from-decks',
           '--html-out-dir',
-          join(htmlOutDir, label),
+          fromDecksDir,
           ...args,
         ],
         {
@@ -144,6 +156,21 @@ export function frozenDeck(root = process.cwd(), canonicalBuilder = buildCanonic
           stdio: 'inherit',
         },
       );
+      for (const page of ['study.html', 'study-mcd.html']) {
+        const frozenBytes = readFileSync(join(frozenDir, page));
+        const fromDecksBytes = readFileSync(join(fromDecksDir, page));
+        assert.equal(
+          sha256(frozenBytes),
+          sha256(fromDecksBytes),
+          `Frozen build ${label}/${page} diverges from --study-from-decks output`,
+        );
+        assert.equal(
+          frozenBytes.equals(fromDecksBytes),
+          true,
+          `Frozen build ${label}/${page} bytes differ from --study-from-decks output`,
+        );
+      }
+    }
     // N2 packs compare fresh external output; the following git check still guards Kotoba output.
     canonicalBuilder(root);
     execFileSync(

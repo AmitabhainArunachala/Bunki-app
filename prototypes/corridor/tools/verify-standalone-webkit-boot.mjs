@@ -89,9 +89,17 @@ async function probeStandalone(browserEngine, htmlPath, receiptPath, label = 'pr
     const pageErrors = [];
     const consoleErrors = [];
     const blockedRequests = [];
+    const requestFailed = [];
+    const webSockets = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
     page.on('console', (msg) => {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('requestfailed', (request) => {
+      requestFailed.push(`${request.url()} (${request.failure()?.errorText || 'failed'})`);
+    });
+    page.on('websocket', (ws) => {
+      webSockets.push(ws.url());
     });
     await context.route('**/*', (route) => {
       const request = route.request();
@@ -105,8 +113,12 @@ async function probeStandalone(browserEngine, htmlPath, receiptPath, label = 'pr
       blockedRequests.push(url);
       return route.abort();
     });
-    await page.goto(fileUrl.href, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 60_000 });
+    await page.goto(fileUrl.href, { waitUntil: 'load' });
+    await page.waitForFunction(
+      () => document.readyState === 'complete' && document.body.dataset.ready === '1',
+      null,
+      { timeout: 60_000 },
+    );
     const snapshot = await page.evaluate(async () => {
       const runtimeUrl = window.__KAIRO_RECORD_RUNTIME_URL__ || '';
       const inkUrl = window.__KAIRO_INK_URL__ || '';
@@ -154,12 +166,16 @@ async function probeStandalone(browserEngine, htmlPath, receiptPath, label = 'pr
     assert.deepEqual(pageErrors, [], `${browserEngine}: page errors: ${pageErrors.join(' | ')}`);
     assert.deepEqual(consoleErrors, [], `${browserEngine}: console errors: ${consoleErrors.join(' | ')}`);
     assert.deepEqual(blockedRequests, [], `${browserEngine}: blocked external requests: ${blockedRequests.join(' | ')}`);
+    assert.deepEqual(requestFailed, [], `${browserEngine}: failed requests: ${requestFailed.join(' | ')}`);
+    assert.deepEqual(webSockets, [], `${browserEngine}: unexpected websockets: ${webSockets.join(' | ')}`);
     return {
       engine: browserEngine,
       ...snapshot,
       pageErrors: 0,
       consoleErrors: 0,
       blockedRequests: 0,
+      requestFailed: 0,
+      webSockets: 0,
     };
   } finally {
     await context.close();

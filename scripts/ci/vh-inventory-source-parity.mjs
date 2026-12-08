@@ -43,7 +43,7 @@ const PRODUCER_PINS = Object.freeze({
   // the change: not yet read by a second reviewer.
   // 2026-12-08 (PR-3 consolidation): retired the hardcoded 13-seam regex fold in favor of esbuild ESM graph bundling
   // and added runtime dependencyGraph export (--graph); the recordImports map is unchanged (9 rows).
-  [`${P}build-standalone.mjs`]: 'a59a56ac17d9deadf3dbc7236288b03a2a896becfd03aa6407be70ba5176521c',
+  [`${P}build-standalone.mjs`]: 'f75a1b5b30320394ac5afc63f2afa17a2a5c50cdb081edd3b4da5c131f35cb76',
   [`${P}verify-sense-truth.mjs`]:
     '315786beb7763d8d847d5eb04a8e399df769aa1a07ece364a15795181c6854f6',
   [`${P}sense-grok-case.mjs`]: 'f968617684b38ece18d40cde2d645ae3f8c2de0eb0e59d5b7f7f0e5e3eaab367',
