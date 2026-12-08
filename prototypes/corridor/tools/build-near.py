@@ -321,10 +321,11 @@ def encode(doc: dict) -> bytes:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Verify committed near.json matches deterministic build.")
+    parser.add_argument("--input", type=Path, default=SKY_PATH, help="Optional isolated sky.json path (for runtime isolation tests).")
     parser.add_argument("--output", type=Path, default=OUT_PATH)
     args = parser.parse_args()
 
-    sky_raw = SKY_PATH.read_bytes()
+    sky_raw = args.input.read_bytes()
     doc = build(sky_raw)
     encoded = encode(doc)
 

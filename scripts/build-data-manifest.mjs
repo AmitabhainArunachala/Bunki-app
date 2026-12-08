@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 /**
- * Deterministic generator and verifier for prototypes/corridor/data/manifest.json.
+ * Deterministic, self-contained generator and verifier for prototypes/corridor/data/manifest.json.
  *
- * Preserves all existing top-level fields (`built`, `grader`, `counts`, `caps`)
- * while enumerating and SHA-256-digesting all 5 licence pools deterministically:
- *   - proprietary_safe
- *   - share_alike
- *   - arphic_copyleft
- *   - gov_cc_by
- *   - original
+ * Zero circular self-read: NEVER reads existing data/manifest.json.
+ *   - Computes `counts` directly from real committed data files (`articles/index.json`,
+ *     `articles/*.json`, `share_alike/{words,kanji,idioms}.json`, `proprietary_safe/sem.json`).
+ *   - Reads `idiomCap` and `idiomCandidates` directly from `share_alike/idioms.json`, combined
+ *     with committed static `grader` and `caps` metadata constants.
+ *   - Validates declared pool ownership & structural firewall rules on EVERY JSON file across
+ *     all 5 licence pools (`proprietary_safe`, `share_alike`, `arphic_copyleft`, `gov_cc_by`,
+ *     `original`) — catching misplaced or renamed pool payloads even if moved across directories.
+ *   - Records `excludedFromPackagedRuntime` matching `scripts/corridor-assets.mjs`.
  *
  * Usage:
  *   node scripts/build-data-manifest.mjs          # regenerate data/manifest.json
@@ -18,6 +20,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CORRIDOR_BUILD_ONLY_EXCLUDED_ASSETS } from './corridor-assets.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..');
@@ -29,6 +32,22 @@ export const POOL_ORDER = Object.freeze([
   'gov_cc_by',
   'original',
 ]);
+
+// Committed static provenance for the corpus grader & build-time caps (mirrors build_corridor.py).
+// Never read back from existing data/manifest.json.
+const GRADER_META = Object.freeze({
+  package: 'corpus.grading (PR #58)',
+  tokenizer: 'fugashi + unidic-lite (UniDic 2.1.2 lineage)',
+  substrate: 'ninjal-kyoiku-kihon-goi (6,103 words; CC BY 4.0)',
+  substrateSha256: '80f190abebfe5fdfc52aec06a6c9c842eb4b1ff25b6687f135547a81902607af',
+  law: 'three signals, never averaged; disagreement surfaced, never resolved',
+});
+
+const STATIC_CAPS = Object.freeze({
+  kanjiWordCap: 60,
+  radicalKanjiCap: 80,
+  idiomTotalInSource: 4198,
+});
 
 const POOL_SPEC = Object.freeze({
   proprietary_safe: Object.freeze({
@@ -47,7 +66,7 @@ const POOL_SPEC = Object.freeze({
     licence: 'Arphic Public License',
     licenceFile: 'animcjk/ARPHIC-PUBLIC-LICENSE.txt',
     description:
-      'AnimCJK brush stroke shards derived from Arphic PL KaitiM / MingTi2L fonts; isolated in arphic_copyleft with unaltered licence text and per-file Article 3(b) modification notices.',
+      'AnimCJK brush stroke shards derived from Arphic PL KaitiM / MingTi2L fonts; isolated in arphic_copyleft with unaltered licence text and per-file Arphic Public License §2(a) notices.',
   }),
   gov_cc_by: Object.freeze({
     licence: 'CC BY 4.0 (文部科学省ウェブサイト利用規約 compatible)',
@@ -91,16 +110,184 @@ function walkFiles(baseDir, currentDir = baseDir) {
   return files;
 }
 
-export function buildDataManifest(repoRoot = REPO) {
-  const dataDir = join(repoRoot, 'prototypes/corridor/data');
-  const manifestPath = join(dataDir, 'manifest.json');
-  const existing = JSON.parse(readFileSync(manifestPath, 'utf8'));
+/**
+ * Inspect JSON file contents (not merely its directory path) to enforce strict
+ * licence-pool ownership and prevent renamed/misplaced cross-pool contamination.
+ */
+export function validatePoolFileOwnership(pool, relFile, rawBytes) {
+  if (!relFile.endsWith('.json')) return;
+  let doc;
+  try {
+    doc = JSON.parse(rawBytes.toString('utf8'));
+  } catch (err) {
+    throw new Error(`Invalid JSON inside data/${pool}/${relFile}: ${err.message}`, { cause: err });
+  }
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return;
 
+  // 1. Declared top-level `pool` MUST equal the directory pool.
+  if (typeof doc.pool === 'string' && doc.pool !== pool) {
+    throw new Error(
+      `Pool ownership mismatch in data/${pool}/${relFile}: declared pool=${JSON.stringify(doc.pool)} != directory pool=${JSON.stringify(pool)}`,
+    );
+  }
+
+  // 2. Non-proprietary_safe pools must NEVER contain proprietary_safe payloads (even if renamed or stripped of `pool`).
+  if (pool !== 'proprietary_safe') {
+    if (Array.isArray(doc.sem)) {
+      throw new Error(
+        `Proprietary semantic-link payload (top-level "sem" array) forbidden in data/${pool}/${relFile}`,
+      );
+    }
+    if (doc.edges && typeof doc.edges === 'object' && !Array.isArray(doc.edges)) {
+      throw new Error(
+        `Proprietary semantic-edge map (top-level "edges" object) forbidden in data/${pool}/${relFile}`,
+      );
+    }
+    if (
+      doc.levels &&
+      typeof doc.levels === 'object' &&
+      !Array.isArray(doc.levels) &&
+      !Object.hasOwn(doc, 'words')
+    ) {
+      throw new Error(
+        `Proprietary level map (top-level "levels" object) forbidden in data/${pool}/${relFile}`,
+      );
+    }
+    if (Array.isArray(doc.sources)) {
+      for (const src of doc.sources) {
+        if (!src || typeof src !== 'object') continue;
+        if (src.pool === 'proprietary_safe') {
+          throw new Error(
+            `Cross-pool source (pool="proprietary_safe") forbidden in data/${pool}/${relFile}`,
+          );
+        }
+        const srcPath = String(src.path || '');
+        const isAllowedCcByExampleSource =
+          pool === 'share_alike' &&
+          relFile === 'kanji-family.json' &&
+          /^prototypes\/corridor\/data\/proprietary_safe\/examples\/[^/]+\.json$/u.test(srcPath);
+        if (
+          !isAllowedCcByExampleSource &&
+          (srcPath.includes('proprietary_safe/') ||
+            /(?:^|\/)(?:sky-sem|sem|kanken)\.json$/u.test(srcPath))
+        ) {
+          throw new Error(
+            `Cross-pool proprietary source path ${JSON.stringify(srcPath)} forbidden in data/${pool}/${relFile}`,
+          );
+        }
+      }
+    }
+    if (doc.words && typeof doc.words === 'object' && !Array.isArray(doc.words)) {
+      for (const [word, entry] of Object.entries(doc.words)) {
+        if (entry && typeof entry === 'object' && Object.hasOwn(entry, 'meaningLinks')) {
+          throw new Error(
+            `Proprietary meaningLinks leaked on word ${JSON.stringify(word)} in data/${pool}/${relFile}`,
+          );
+        }
+      }
+    }
+  }
+
+  // 3. Arphic copyleft isolation & §2(a) notice enforcement.
+  if (pool === 'arphic_copyleft') {
+    if (doc.pool !== 'arphic_copyleft' || doc.licence !== 'Arphic Public License') {
+      throw new Error(`Missing Arphic Public License pool/licence metadata in data/${pool}/${relFile}`);
+    }
+    if (doc.licenceFile !== 'ARPHIC-PUBLIC-LICENSE.txt') {
+      throw new Error(`Missing licenceFile="ARPHIC-PUBLIC-LICENSE.txt" in data/${pool}/${relFile}`);
+    }
+    if (typeof doc.modifiedDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(doc.modifiedDate)) {
+      throw new Error(`Missing fixed YYYY-MM-DD modifiedDate in data/${pool}/${relFile}`);
+    }
+    if (
+      typeof doc.modificationNotice !== 'string' ||
+      !doc.modificationNotice.includes('§2(a)') ||
+      !doc.modificationNotice.includes(doc.modifiedDate)
+    ) {
+      throw new Error(
+        `Missing Arphic Public License §2(a) how+when modificationNotice in data/${pool}/${relFile}`,
+      );
+    }
+  } else {
+    if (doc.licence === 'Arphic Public License' || doc.licenceFile === 'ARPHIC-PUBLIC-LICENSE.txt') {
+      throw new Error(`Arphic copyleft payload forbidden outside arphic_copyleft/: data/${pool}/${relFile}`);
+    }
+    if (
+      typeof doc.shard === 'string' &&
+      doc.entries &&
+      typeof doc.entries === 'object' &&
+      !Array.isArray(doc.entries)
+    ) {
+      const sample = Object.values(doc.entries)[0];
+      if (sample && typeof sample === 'object' && Array.isArray(sample.strokes) && Array.isArray(sample.medians)) {
+        throw new Error(`AnimCJK glyph shard forbidden outside arphic_copyleft/: data/${pool}/${relFile}`);
+      }
+    }
+  }
+
+  // 4. Gov CC BY enforcement.
+  if (pool === 'gov_cc_by') {
+    if (doc.pool !== 'gov_cc_by' || doc.licence !== 'CC BY 4.0') {
+      throw new Error(`Missing gov_cc_by / CC BY 4.0 metadata in data/${pool}/${relFile}`);
+    }
+    if (typeof doc.attribution !== 'string' || !doc.attribution.trim()) {
+      throw new Error(`Missing required government attribution in data/${pool}/${relFile}`);
+    }
+    if (typeof doc.noEndorsement !== 'string' || !doc.noEndorsement.trim()) {
+      throw new Error(`Missing required noEndorsement notice in data/${pool}/${relFile}`);
+    }
+  }
+
+  // 5. Original equivalence manifest must never embed Arphic or KanjiVG stroke geometry.
+  if (pool === 'original' && relFile === 'animcjk-equivalence.json') {
+    if (doc.pool !== 'original') {
+      throw new Error(`Expected pool="original" in data/original/${relFile}`);
+    }
+    if (Object.hasOwn(doc, 'strokes') || Object.hasOwn(doc, 'medians')) {
+      throw new Error(`Stroke geometry must not appear inside data/original/${relFile}`);
+    }
+  }
+}
+
+function computeCountsAndCaps(dataDir) {
+  const articlesIndex = JSON.parse(readFileSync(join(dataDir, 'articles/index.json'), 'utf8'));
+  const shelf = Array.isArray(articlesIndex.articles) ? articlesIndex.articles : [];
+  const existingArticleFiles = new Set();
+  for (const row of shelf) {
+    const filePath = join(dataDir, 'articles', row.file);
+    if (!existsSync(filePath)) {
+      throw new Error(`articles/index.json references missing file: ${row.file}`);
+    }
+    existingArticleFiles.add(row.file);
+  }
+
+  const wordsJson = JSON.parse(readFileSync(join(dataDir, 'share_alike/words.json'), 'utf8'));
+  const kanjiJson = JSON.parse(readFileSync(join(dataDir, 'share_alike/kanji.json'), 'utf8'));
+  const idiomsJson = JSON.parse(readFileSync(join(dataDir, 'share_alike/idioms.json'), 'utf8'));
+  const semJson = JSON.parse(readFileSync(join(dataDir, 'proprietary_safe/sem.json'), 'utf8'));
+
+  const counts = {
+    passages: shelf.length,
+    articleFiles: existingArticleFiles.size,
+    words: Object.keys(wordsJson.words || {}).length,
+    kanji: Object.keys(kanjiJson.kanji || {}).length,
+    radicals: Object.keys(kanjiJson.radicals || {}).length,
+    idioms: Array.isArray(idiomsJson.idioms) ? idiomsJson.idioms.length : 0,
+    semHeads: Object.keys(semJson.edges || {}).length,
+  };
+  const caps = {
+    kanjiWordCap: STATIC_CAPS.kanjiWordCap,
+    radicalKanjiCap: STATIC_CAPS.radicalKanjiCap,
+    idiomCap: idiomsJson.cap,
+    idiomCandidates: idiomsJson.totalCandidates,
+    idiomTotalInSource: STATIC_CAPS.idiomTotalInSource,
+  };
+  return { counts, caps };
+}
+
+export function buildDataManifest(repoRoot = REPO, dataDir = join(repoRoot, 'prototypes/corridor/data')) {
   // Refuse legacy un-firewalled locations
-  for (const forbidden of [
-    join(dataDir, 'share_alike/animcjk'),
-    join(dataDir, 'parts-graph'),
-  ]) {
+  for (const forbidden of [join(dataDir, 'share_alike/animcjk'), join(dataDir, 'parts-graph')]) {
     if (existsSync(forbidden)) {
       throw new Error(`Legacy un-firewalled path must not exist: ${relative(repoRoot, forbidden)}`);
     }
@@ -112,6 +299,8 @@ export function buildDataManifest(repoRoot = REPO) {
   }
   const pinBytes = readFileSync(pinPath);
   const pinDoc = JSON.parse(pinBytes.toString('utf8'));
+
+  const { counts, caps } = computeCountsAndCaps(dataDir);
 
   const pools = {};
   const poolMetadata = {};
@@ -130,6 +319,7 @@ export function buildDataManifest(repoRoot = REPO) {
     let totalBytes = 0;
     for (const relFile of relFiles) {
       const raw = readFileSync(join(poolDir, relFile));
+      validatePoolFileOwnership(pool, relFile, raw);
       const hash = sha256(raw);
       digests[relFile] = { bytes: raw.length, sha256: hash };
       digestPairs.push([relFile, hash]);
@@ -146,9 +336,9 @@ export function buildDataManifest(repoRoot = REPO) {
 
   return {
     built: 'deterministic — no clock, no rng',
-    grader: existing.grader,
-    counts: existing.counts,
-    caps: existing.caps,
+    grader: GRADER_META,
+    counts,
+    caps,
     jmdictPin: {
       path: 'prototypes/corridor/data/jmdict-pin.json',
       release: pinDoc.release,
@@ -156,6 +346,7 @@ export function buildDataManifest(repoRoot = REPO) {
       databaseVersion: pinDoc.databaseVersion,
       sha256: sha256(pinBytes),
     },
+    excludedFromPackagedRuntime: [...CORRIDOR_BUILD_ONLY_EXCLUDED_ASSETS],
     pools,
     poolMetadata,
     poolFileDigests,
@@ -168,13 +359,19 @@ export function encodeDataManifest(manifest) {
 
 if (resolve(process.argv[1] || '') === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  const checkOnly = args.includes('--check');
-  if (args.some((a) => a !== '--check')) {
-    console.error('Usage: node scripts/build-data-manifest.mjs [--check]');
-    process.exit(2);
+  let checkOnly = false;
+  let customDataDir = null;
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === '--check') checkOnly = true;
+    else if (args[i] === '--data-dir' && args[i + 1]) customDataDir = resolve(args[++i]);
+    else {
+      console.error('Usage: node scripts/build-data-manifest.mjs [--check] [--data-dir <dir>]');
+      process.exit(2);
+    }
   }
-  const manifestPath = join(REPO, 'prototypes/corridor/data/manifest.json');
-  const manifest = buildDataManifest(REPO);
+  const dataDir = customDataDir || join(REPO, 'prototypes/corridor/data');
+  const manifestPath = join(dataDir, 'manifest.json');
+  const manifest = buildDataManifest(REPO, dataDir);
   const encoded = encodeDataManifest(manifest);
 
   if (encoded.includes('/Users/') || encoded.includes('/home/')) {
@@ -205,9 +402,10 @@ if (resolve(process.argv[1] || '') === fileURLToPath(import.meta.url)) {
   console.log(
     JSON.stringify(
       {
-        output: 'prototypes/corridor/data/manifest.json',
+        output: relative(REPO, manifestPath) || manifestPath,
         check: checkOnly,
         sha256: sha256(Buffer.from(encoded, 'utf8')),
+        counts: manifest.counts,
         jmdictRelease: manifest.jmdictPin.release,
         pools: summary,
       },

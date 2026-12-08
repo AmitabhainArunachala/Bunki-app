@@ -8,8 +8,8 @@
     "law": "three signals, never averaged; disagreement surfaced, never resolved"
   },
   "counts": {
-    "passages": 70,
-    "articleFiles": 70,
+    "passages": 156,
+    "articleFiles": 156,
     "words": 8407,
     "kanji": 2582,
     "radicals": 926,
@@ -28,8 +28,12 @@
     "release": "3.6.2+20260803141815",
     "dictionaryDate": "2026-08-03",
     "databaseVersion": "2026-215",
-    "sha256": "15188cef1a2d0ef8e008dd18e436e87c907303861ab5c57329bdb694e0e9c74a"
+    "sha256": "3180fb87a2997c75cda15540a61f35422277663db9519a296fed1f0976c89216"
   },
+  "excludedFromPackagedRuntime": [
+    "data/share_alike/parts-graph/bricks.json",
+    "data/share_alike/parts-graph/component-selection.json"
+  ],
   "pools": {
     "proprietary_safe": [
       "examples/ex-00.json",
@@ -166,16 +170,16 @@
       "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
       "description": "Share-alike linguistic datasets derived from JMdict, KANJIDIC2, SKIP (Jack Halpern CC BY-SA 4.0), RADKFILE/KRADFILE, and KanjiVG (CC BY-SA 3.0).",
       "fileCount": 41,
-      "totalBytes": 63826695,
-      "poolSha256": "001f9e216616ddd42e0fcbc4c30ab2f206547f82359d480d139b223d5ed0c6b7"
+      "totalBytes": 63827595,
+      "poolSha256": "4d2bd4fdf7a997229323b6c0d8d3506a7f76f0e36715dbe060f2148069e8eff7"
     },
     "arphic_copyleft": {
       "licence": "Arphic Public License",
       "licenceFile": "animcjk/ARPHIC-PUBLIC-LICENSE.txt",
-      "description": "AnimCJK brush stroke shards derived from Arphic PL KaitiM / MingTi2L fonts; isolated in arphic_copyleft with unaltered licence text and per-file Article 3(b) modification notices.",
+      "description": "AnimCJK brush stroke shards derived from Arphic PL KaitiM / MingTi2L fonts; isolated in arphic_copyleft with unaltered licence text and per-file Arphic Public License §2(a) notices.",
       "fileCount": 18,
-      "totalBytes": 7528051,
-      "poolSha256": "02360f63d8a97930e3659e652b2fd0eee487eb01272d8c311cd691e480a4bc91"
+      "totalBytes": 7530214,
+      "poolSha256": "1d6db5e57556d838e18f3775a90641cc892c0b9f3c7123b2eded7f7bf687a2fd"
     },
     "gov_cc_by": {
       "licence": "CC BY 4.0 (文部科学省ウェブサイト利用規約 compatible)",
@@ -186,15 +190,15 @@
       "noticeFile": "iji-dokun/NOTICE.txt",
       "description": "Japanese government open-data publications reused under MEXT Website Terms of Use / Public Data License v1.0 (CC BY 4.0 compatible).",
       "fileCount": 4,
-      "totalBytes": 541790,
-      "poolSha256": "9b51c35ce2f7e3f50b51cdb4b61c1b09fb42ee7f9d3bb6eedd7fc744fc626fd2"
+      "totalBytes": 949372,
+      "poolSha256": "3fdccff38b26ff9a14d688f16cdeaed5d9c5a96001f4b14747400b36751b7a74"
     },
     "original": {
       "licence": "Bunki original",
       "description": "Project-original tables and derived comparison manifests containing no third-party copyleft or share-alike geometry.",
       "fileCount": 3,
       "totalBytes": 438235,
-      "poolSha256": "5a0e10575aeb2a8088ae47a910c47ca21491addbb362673fcafef22d81b71015"
+      "poolSha256": "f2be8b226fd49586f37dcddb50c8c270657e1f3cd3292a420c140d17458b7c35"
     }
   },
   "poolFileDigests": {
@@ -458,8 +462,8 @@
         "sha256": "d164ec7b2fe39c5920d7fc05f4731c79db535815c5495aea7c2904b59532499b"
       },
       "kanji-indexes.json": {
-        "bytes": 3334643,
-        "sha256": "02877e7924c7b767fa24a9a46627dc6b6a96654b8f834e84eb0926b61144c5b0"
+        "bytes": 3335543,
+        "sha256": "f43342b8817ab167a037aa2323dda96ff5924f34a8b83eb99c52e652208fc171"
       },
       "kanji-structure.json": {
         "bytes": 43788,
@@ -544,76 +548,76 @@
     },
     "arphic_copyleft": {
       "animcjk/00.json": {
-        "bytes": 441593,
-        "sha256": "8cd25d6b159acf31f6ad699523ed5dbeb27a515a7aeba9013439541277255b17"
+        "bytes": 441720,
+        "sha256": "0d6f2b8028dcb11f71535add3970cace8f945df07876b8ee0deedc44aaaee071"
       },
       "animcjk/01.json": {
-        "bytes": 491724,
-        "sha256": "cf0dc3fc2c168f1d8a90f917ed3e6be7f68508ab69d8c589746b8d3922ae585e"
+        "bytes": 491851,
+        "sha256": "9fa54bdd706705f18eae1165c52615c689b583cf59a310b9d740b1c2d199da40"
       },
       "animcjk/02.json": {
-        "bytes": 504282,
-        "sha256": "986b6e5cf44a8bea3e91cf99d3fca2bb019d24372cab1de9485231ce140e8a06"
+        "bytes": 504409,
+        "sha256": "cb9b240beae83ee85bc68e24d0e950705e17a44f46725a48b0666425f707b8e3"
       },
       "animcjk/03.json": {
-        "bytes": 464679,
-        "sha256": "6c17b03349b6253ee0e19b21b3677a70525e6188cf13edc4840d18874ffc17c2"
+        "bytes": 464806,
+        "sha256": "ae3575fc707b2e658845227f6c98f2f65d2333532cd1afc69efca469e38600da"
       },
       "animcjk/04.json": {
-        "bytes": 488106,
-        "sha256": "e941085c6fffd34f127ffb3aae05e098794dcdd0a0e4187a973c6f0207564fce"
+        "bytes": 488233,
+        "sha256": "c309dfa26ca49a83b810f061df369ac20e1d87418ca045dfa3bb105237614b0d"
       },
       "animcjk/05.json": {
-        "bytes": 433343,
-        "sha256": "a606e6c8e20fbceacb514eaf77eb9c7c54b3cd257a651c31bb3277bcd8cb52c2"
+        "bytes": 433470,
+        "sha256": "5db8db8e4b4f0c7d2628165cf82427de286e0d8ed064367bbeda5fbaf7652fdf"
       },
       "animcjk/06.json": {
-        "bytes": 457705,
-        "sha256": "6c6e740e396ab020d98bdca99936c54290103dcf3da5bc43e575c196a0cc5dec"
+        "bytes": 457832,
+        "sha256": "aeb4e8259816764295022241e7fd21e264982f5b40598bbf4b53290227853f5b"
       },
       "animcjk/07.json": {
-        "bytes": 457356,
-        "sha256": "2e81875ea5d5da349882d0bb5ed217c43053d81a6390fee271422b2725e1cb98"
+        "bytes": 457483,
+        "sha256": "38d4cdf60c44b5531e683246f460e5eb8bdb14933b5ce9e31f79be5acac85c47"
       },
       "animcjk/08.json": {
-        "bytes": 435797,
-        "sha256": "b713ab9f2f257bed4b4d7671999070039e8158dbdd1ee17351555147a5dede0b"
+        "bytes": 435924,
+        "sha256": "744294dde9f6455cb44ff0d5c3620027e7e8ea4b179ae89ec54448a13f301b75"
       },
       "animcjk/09.json": {
-        "bytes": 444724,
-        "sha256": "431b5585b70882e8acd29c7373dd0bcce6f49ce7d1beec3d6d673795acdb7b6a"
+        "bytes": 444851,
+        "sha256": "6706e5c2bf38199aa5d28de41ffb03d27df1a6b482a7bac2f85a1dbb185a48e4"
       },
       "animcjk/0a.json": {
-        "bytes": 481237,
-        "sha256": "1bbd613afe285517b837d25b96a5525589662469b874f358b40316288cb41810"
+        "bytes": 481364,
+        "sha256": "af25447618d903ca78e32f5b9ff94d4403bdf8bc5523f1d880e65ec5dfbebfcc"
       },
       "animcjk/0b.json": {
-        "bytes": 531380,
-        "sha256": "78c61681047d7f596790b21040afbb1953992f952b24769f77846ae733a8a9fe"
+        "bytes": 531507,
+        "sha256": "187f73b833199b0b724e610e9f332ca1cde900709a6b564eb52290c526e48fb4"
       },
       "animcjk/0c.json": {
-        "bytes": 488670,
-        "sha256": "0a5a3af4ffe5176608e34c8564de250d0ef30cd6c5b553406f3f2bb9c2b5b46f"
+        "bytes": 488797,
+        "sha256": "4c0805323b658c13e8079812201381fd07cfcd838da39284001920a40e6f8da8"
       },
       "animcjk/0d.json": {
-        "bytes": 456974,
-        "sha256": "676a2ab13a5054b4ec6cc6b231bd93b47837e003d50556239d2cd12a500ba55c"
+        "bytes": 457101,
+        "sha256": "28ceb950ea2ccdf129b5b49c8777cc5a760116f6c45d4c96601212d7d0bc42a5"
       },
       "animcjk/0e.json": {
-        "bytes": 449515,
-        "sha256": "05175c85cb465203790e8aec7abed2fdd15ad34978a2c21e04499c473f4ae963"
+        "bytes": 449642,
+        "sha256": "09a4a58230dacadb9111f16dfd5eb768f6e8e2ea77b12a061f2da62b9e705891"
       },
       "animcjk/0f.json": {
-        "bytes": 492733,
-        "sha256": "cea68ba3425431715cca56365ae474d8a72f2c8bcf0007361ac638c7655160a3"
+        "bytes": 492860,
+        "sha256": "d1f42101812d4dedb9c6b6543c43d12bf6a26cca25c24927216965ea17560316"
       },
       "animcjk/ARPHIC-PUBLIC-LICENSE.txt": {
         "bytes": 6901,
         "sha256": "3a5e90c0957524a89e48203febcd4492ca4393678abaa7e5b4d70f3ff32b386d"
       },
       "animcjk/index.json": {
-        "bytes": 1332,
-        "sha256": "88c9d9a01cc8a6b8bf3c79de879cbbf3981055127c4f8f585707e2de4cc4c41e"
+        "bytes": 1463,
+        "sha256": "05f4d91a1a3b0797250a89e6c3bbe01a17413270aa71cc8b0ddd0c2fc828b31e"
       }
     },
     "gov_cc_by": {
@@ -623,21 +627,21 @@
       },
       "iji-dokun/PROVENANCE.json": {
         "bytes": 5393,
-        "sha256": "94e89ffe2f6cbc2b80b3c7ecf05033a5309874833498e285e1260b288f34ddad"
+        "sha256": "0a3d53ca6b947d0101bad0e0fd13758bbb2137231d527b0232241c4b888d2744"
       },
       "iji-dokun/entries.json": {
         "bytes": 207155,
         "sha256": "5dba658ff0d1f75c9301d4214d9cabe5f236cef3e3a4215936409ba2aaf583f1"
       },
       "iji-dokun/in-the-sky.json": {
-        "bytes": 327292,
-        "sha256": "a17a95be057a91094d4474c35af30dc77c433693d6fe4826f7468f502066d363"
+        "bytes": 734874,
+        "sha256": "2fa7583830c128d6cfa7fda63251b169d50ce94020de736c791205aeff461774"
       }
     },
     "original": {
       "animcjk-equivalence.json": {
         "bytes": 24028,
-        "sha256": "4e1ed9618bda88eb7f6955df063650f1e8cf3c27afe55274fbd20c314aa2c134"
+        "sha256": "dead5e9d028881dfb17e238f8298fc5f4cfbe520e0f88b14ed6a32d6156bf39a"
       },
       "grammar-v11.json": {
         "bytes": 8280,

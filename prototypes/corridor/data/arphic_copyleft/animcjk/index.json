@@ -2,7 +2,8 @@
   "pool": "arphic_copyleft",
   "licence": "Arphic Public License",
   "licenceFile": "ARPHIC-PUBLIC-LICENSE.txt",
-  "modificationNotice": "Modified by Bunki project from AnimCJK (parsimonhi), derived from Arphic PL KaitiM / MingTi2L fonts: filtered to corridor kanji, converted to y-down 0..1024 JSON shards; governed by ARPHIC-PUBLIC-LICENSE.txt (Arphic Public License Article 3(b) modification notice).",
+  "modifiedDate": "2026-12-08",
+  "modificationNotice": "Modified on 2026-12-08 by the Bunki project from AnimCJK (parsimonhi), derived from Arphic PL KaitiM / MingTi2L fonts: filtered to corridor kanji, converted to y-down 0..1024 JSON shards, and isolated into arphic_copyleft with per-file notices; governed by ARPHIC-PUBLIC-LICENSE.txt (Arphic Public License §2(a) notice stating how and when this file was changed).",
   "what": "AnimCJK stroke graphics for the corridor kanji set — true brush outlines + medians, the living-ink engine's glyph data",
   "sources": [
     {

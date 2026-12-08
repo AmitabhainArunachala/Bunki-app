@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""Build prototypes/corridor/data/share_alike/kanji-indexes.json with a strict locator allowlist.
+r"""Build prototypes/corridor/data/share_alike/kanji-indexes.json with a strict locator allowlist.
 
 Strict licence & data firewall:
   - Input: pinned EDRDG KANJIDIC2 JSON archive (kanjidic2-en-3.6.2+20260803141815.json.zip),
     hash-verified against corpus/src/corpus/sources/jmdict/fetch.py and data/jmdict-pin.json.
   - Output: prototypes/corridor/data/share_alike/kanji-indexes.json (CC BY-SA 4.0).
   - STRICT ALLOWLIST ONLY:
-      * dictionaryReferences: edition-specific numeric/code locators ONLY
-      * queryCodes: skip + skipMisclassification, sh_desc, four_corner, deroo ONLY
-      * structural integers: grade, strokeCounts, radicals (classical, nelson_c), frequency, jlptLevel
+      * dictionaryReferences: edition-specific numeric/code locators ONLY, validated with strict
+        per-field numeric/code regexes (zero prose words like "remember").
+      * queryCodes: skip (^\d+-\d+-\d+$) + skipMisclassification, sh_desc (^\d+[a-z]+\d+\.\d+$),
+        four_corner (^\d{4}\.\d$), deroo (^\d{1,4}$) ONLY.
+      * structural integers (closed schema): grade (1..10), strokeCounts (non-empty list of
+        positive ints), radicals (closed subset of {classical, nelson_c}, ints 1..214),
+        frequency (positive int), jlptLevel (1..4).
       * NEVER emits keywords, mnemonics, glosses, readings, meanings, radicalNames, or prose!
   - HARD GENERATOR REJECTION RULE:
       * Rejects any locator string value longer than 16 characters (len > 16)
-      * Rejects any locator string containing whitespace or prose characters (must match ^[0-9A-Za-z._-]+$)
+      * Rejects any locator string failing its strict per-field numeric/code regex
+      * Rejects any non-integer / out-of-range / unknown key in structural fields or moro objects
       * Keyed by exact Unicode character_form (NO blanket NFC/NFKC folding — preserves CJK Compatibility Ideographs).
   - RECONCILIATION:
       * Verifies 100% exact reconciliation (0 mismatches across all 2,904 entries) with share_alike/kkld.json
@@ -25,7 +30,7 @@ Usage:
   # Full cryptographic verification from pinned archive:
   python3 -I prototypes/corridor/tools/build-kanji-indexes.py --archive /path/to/kanjidic2-en-3.6.2+20260803141815.json.zip --check
 
-  # CI-safe in-place verification (validates committed file, allowlist, <=16 rule, attribution, KKLD & SKIP parity):
+  # CI-safe in-place verification (validates committed file, allowlist, per-field regexes, closed schema, KKLD & SKIP parity):
   python3 -I prototypes/corridor/tools/build-kanji-indexes.py --check
 """
 from __future__ import annotations
@@ -49,40 +54,52 @@ SKIP_PATH = CORRIDOR / "data" / "share_alike" / "skip.json"
 OUT_PATH = CORRIDOR / "data" / "share_alike" / "kanji-indexes.json"
 
 MAX_LOCATOR_LEN = 16
-LOCATOR_RE = re.compile(r"^[0-9A-Za-z._-]+$")
 
-ALLOWED_DR_TYPES = (
-    "busy_people",
-    "crowley",
-    "gakken",
-    "halpern_kkd",
-    "halpern_kkld",
-    "halpern_kkld_2ed",
-    "halpern_njecd",
-    "heisig",
-    "heisig6",
-    "henshall",
-    "henshall3",
-    "jf_cards",
-    "kanji_in_context",
-    "kodansha_compact",
-    "maniette",
-    "moro",
-    "nelson_c",
-    "nelson_n",
-    "oneill_kk",
-    "oneill_names",
-    "sakade",
-    "sh_kk",
-    "sh_kk2",
-    "tutt_cards",
-)
+# Strict per-field numeric/code regexes attested across all 10,384 KANJIDIC2 entries.
+# Rejects any English/Japanese prose word (e.g., "remember") even if short and ASCII.
+DR_PATTERNS: dict[str, str] = {
+    "busy_people": r"^\d+\.(?:\d+|A)$",
+    "crowley": r"^\d{1,5}$",
+    "gakken": r"^\d{1,5}$",
+    "halpern_kkd": r"^\d{1,5}$",
+    "halpern_kkld": r"^\d{1,5}$",
+    "halpern_kkld_2ed": r"^\d{1,5}$",
+    "halpern_njecd": r"^\d{1,5}$",
+    "heisig": r"^\d{1,5}$",
+    "heisig6": r"^\d{1,5}$",
+    "henshall": r"^\d{1,5}$",
+    "henshall3": r"^\d{1,5}$",
+    "jf_cards": r"^\d{1,5}$",
+    "kanji_in_context": r"^\d{1,5}$",
+    "kodansha_compact": r"^\d{1,5}$",
+    "maniette": r"^\d{1,5}$",
+    "moro": r"^\d{1,5}(?:P|X|PX)?$",
+    "nelson_c": r"^\d{1,5}$",
+    "nelson_n": r"^\d{1,5}$",
+    "oneill_kk": r"^\d{1,5}$",
+    "oneill_names": r"^\d{1,4}A?$",
+    "sakade": r"^\d{1,5}$",
+    "sh_kk": r"^\d{1,5}$",
+    "sh_kk2": r"^\d{1,5}$",
+    "tutt_cards": r"^\d{1,5}$",
+}
+DR_REGEXES = {k: re.compile(v) for k, v in DR_PATTERNS.items()}
+
+QC_PATTERNS: dict[str, str] = {
+    "skip": r"^\d+-\d+-\d+$",
+    "sh_desc": r"^\d+[a-z]+\d+\.\d+$",
+    "four_corner": r"^\d{4}\.\d$",
+    "deroo": r"^\d{1,4}$",
+}
+QC_REGEXES = {k: re.compile(v) for k, v in QC_PATTERNS.items()}
+
+ALLOWED_DR_TYPES = tuple(sorted(DR_PATTERNS))
 ALLOWED_DR_SET = frozenset(ALLOWED_DR_TYPES)
-
 ALLOWED_QC_TYPES = ("skip", "sh_desc", "four_corner", "deroo")
 ALLOWED_QC_SET = frozenset(ALLOWED_QC_TYPES)
 ALLOWED_MISCLASS = frozenset(("posn", "stroke_count", "stroke_and_posn", "stroke_diff"))
 ALLOWED_RADICAL_TYPES = frozenset(("classical", "nelson_c"))
+ALLOWED_MORO_KEYS = frozenset(("value", "volume", "page"))
 ALLOWED_ENTRY_KEYS = frozenset(
     ("character_form", "dictionaryReferences", "queryCodes", "grade", "strokeCounts", "radicals", "frequency", "jlptLevel")
 )
@@ -92,16 +109,148 @@ EDRDG_LICENCE_URL = "https://www.edrdg.org/edrdg/licence.html"
 SKIP_PERMISSION_URL = "https://www.kanji.org/dictionaries/skip_permission.htm"
 
 
-def check_locator(char: str, field: str, value: str) -> str:
+def is_strict_int(value: object) -> bool:
+    return type(value) is int
+
+
+def check_locator(char: str, field: str, value: object) -> str:
     if not isinstance(value, str) or not value:
         raise ValueError(f"REJECTED {char}.{field}: empty or non-string locator {value!r}")
     if len(value) > MAX_LOCATOR_LEN:
         raise ValueError(
             f"REJECTED {char}.{field}: locator length {len(value)} exceeds hard cap {MAX_LOCATOR_LEN}: {value!r}"
         )
-    if not LOCATOR_RE.fullmatch(value):
-        raise ValueError(f"REJECTED {char}.{field}: non-code/prose characters in locator: {value!r}")
+    if field.startswith("dictionaryReferences."):
+        sub = field.split(".", 1)[1]
+        regex = DR_REGEXES.get(sub)
+        if regex is None:
+            raise ValueError(f"REJECTED {char}.{field}: unknown dictionaryReferences field {sub!r}")
+    elif field.startswith("queryCodes."):
+        sub = field.split(".", 1)[1]
+        if sub == "skipMisclassification":
+            sub = "skip"
+        regex = QC_REGEXES.get(sub)
+        if regex is None:
+            raise ValueError(f"REJECTED {char}.{field}: unknown queryCodes field {sub!r}")
+    else:
+        raise ValueError(f"REJECTED {char}.{field}: unsupported locator field namespace")
+    if not regex.fullmatch(value):
+        raise ValueError(
+            f"REJECTED {char}.{field}: value {value!r} does not match strict code pattern {regex.pattern}"
+        )
     return value
+
+
+def validate_moro_obj(char: str, obj: object) -> dict:
+    if not isinstance(obj, dict):
+        raise ValueError(f"REJECTED {char}.dictionaryReferences.moro: expected object, got {type(obj).__name__}")
+    extra = set(obj) - ALLOWED_MORO_KEYS
+    if extra or "value" not in obj:
+        raise ValueError(f"REJECTED {char}.dictionaryReferences.moro: invalid keys {sorted(obj)}")
+    check_locator(char, "dictionaryReferences.moro", obj["value"])
+    if "volume" in obj:
+        v = obj["volume"]
+        if not is_strict_int(v) or not (0 <= v <= 99):
+            raise ValueError(f"REJECTED {char}.dictionaryReferences.moro.volume: expected int 0..99, got {v!r}")
+    if "page" in obj:
+        p = obj["page"]
+        if not is_strict_int(p) or not (0 <= p <= 99999):
+            raise ValueError(f"REJECTED {char}.dictionaryReferences.moro.page: expected int 0..99999, got {p!r}")
+    return obj
+
+
+def validate_entry(key: str, rec: object) -> None:
+    if not isinstance(rec, dict):
+        raise ValueError(f"REJECTED {key}: entry must be an object")
+    if not isinstance(key, str) or len(key) != 1 or rec.get("character_form") != key:
+        raise ValueError(f"REJECTED {key!r}: key/character_form mismatch")
+    unknown_keys = set(rec) - ALLOWED_ENTRY_KEYS
+    if unknown_keys:
+        raise ValueError(f"REJECTED {key}: non-allowlisted entry keys {sorted(unknown_keys)}")
+
+    # Closed structural integer schema checks
+    if "grade" in rec and rec["grade"] is not None:
+        g = rec["grade"]
+        if not is_strict_int(g) or not (1 <= g <= 10):
+            raise ValueError(f"REJECTED {key}.grade: expected null or int 1..10, got {g!r}")
+
+    if "strokeCounts" in rec:
+        sc = rec["strokeCounts"]
+        if not isinstance(sc, list) or not sc or not all(is_strict_int(n) and n >= 1 for n in sc):
+            raise ValueError(f"REJECTED {key}.strokeCounts: expected non-empty list of positive ints, got {sc!r}")
+
+    if "radicals" in rec:
+        rads = rec["radicals"]
+        if not isinstance(rads, dict) or not rads:
+            raise ValueError(f"REJECTED {key}.radicals: expected non-empty object, got {rads!r}")
+        extra_rad = set(rads) - ALLOWED_RADICAL_TYPES
+        if extra_rad:
+            raise ValueError(f"REJECTED {key}.radicals: non-allowlisted keys {sorted(extra_rad)}")
+        for rk, rv in rads.items():
+            if not is_strict_int(rv) or not (1 <= rv <= 214):
+                raise ValueError(f"REJECTED {key}.radicals.{rk}: expected int 1..214, got {rv!r}")
+
+    if "frequency" in rec and rec["frequency"] is not None:
+        freq = rec["frequency"]
+        if not is_strict_int(freq) or freq < 1:
+            raise ValueError(f"REJECTED {key}.frequency: expected null or positive int, got {freq!r}")
+
+    if "jlptLevel" in rec and rec["jlptLevel"] is not None:
+        jlpt = rec["jlptLevel"]
+        if not is_strict_int(jlpt) or not (1 <= jlpt <= 4):
+            raise ValueError(f"REJECTED {key}.jlptLevel: expected null or int 1..4, got {jlpt!r}")
+
+    # Strict per-field dictionaryReferences validation
+    if "dictionaryReferences" in rec:
+        drs = rec["dictionaryReferences"]
+        if not isinstance(drs, dict):
+            raise ValueError(f"REJECTED {key}.dictionaryReferences: expected object")
+        for t, val in drs.items():
+            if t not in ALLOWED_DR_SET:
+                raise ValueError(f"REJECTED {key}.dictionaryReferences.{t}: outside allowlist")
+            if t == "moro":
+                items = val if isinstance(val, list) else [val]
+                if not items:
+                    raise ValueError(f"REJECTED {key}.dictionaryReferences.moro: empty list")
+                for item in items:
+                    validate_moro_obj(key, item)
+            else:
+                items = val if isinstance(val, list) else [val]
+                if not items:
+                    raise ValueError(f"REJECTED {key}.dictionaryReferences.{t}: empty list")
+                for item in items:
+                    check_locator(key, f"dictionaryReferences.{t}", item)
+
+    # Strict per-field queryCodes validation
+    if "queryCodes" in rec:
+        qcs = rec["queryCodes"]
+        if not isinstance(qcs, dict):
+            raise ValueError(f"REJECTED {key}.queryCodes: expected object")
+        for t, val in qcs.items():
+            if t == "skip":
+                if not isinstance(val, list) or not val:
+                    raise ValueError(f"REJECTED {key}.queryCodes.skip: expected non-empty list")
+                for item in val:
+                    check_locator(key, "queryCodes.skip", item)
+            elif t == "skipMisclassification":
+                if not isinstance(val, list) or not val:
+                    raise ValueError(f"REJECTED {key}.queryCodes.skipMisclassification: expected non-empty list")
+                for item in val:
+                    if not isinstance(item, dict) or set(item) != {"code", "misclass"}:
+                        raise ValueError(f"REJECTED {key}.queryCodes.skipMisclassification: invalid item {item!r}")
+                    check_locator(key, "queryCodes.skipMisclassification", item["code"])
+                    if item["misclass"] not in ALLOWED_MISCLASS:
+                        raise ValueError(
+                            f"REJECTED {key}.queryCodes.skipMisclassification: unknown category {item['misclass']!r}"
+                        )
+            elif t in ALLOWED_QC_SET:
+                items = val if isinstance(val, list) else [val]
+                if not items:
+                    raise ValueError(f"REJECTED {key}.queryCodes.{t}: empty list")
+                for item in items:
+                    check_locator(key, f"queryCodes.{t}", item)
+            else:
+                raise ValueError(f"REJECTED {key}.queryCodes.{t}: outside allowlist")
 
 
 def read_archive(path: Path) -> dict:
@@ -133,7 +282,7 @@ def build(source: dict) -> dict:
         if unicodedata.normalize("NFC", lit) != lit or unicodedata.normalize("NFKC", lit) != lit:
             compat_forms += 1
 
-        # 1. dictionaryReferences (strict allowlist + <=16 char code-only check)
+        # 1. dictionaryReferences (strict per-field regex + <=16 char check)
         raw_dr: dict[str, list] = {}
         for dr in char.get("dictionaryReferences") or []:
             t = dr["type"]
@@ -145,9 +294,10 @@ def build(source: dict) -> dict:
                 morohashi = dr.get("morohashi")
                 if isinstance(morohashi, dict):
                     if morohashi.get("volume") is not None:
-                        moro_obj["volume"] = int(morohashi["volume"])
+                        moro_obj["volume"] = morohashi["volume"]
                     if morohashi.get("page") is not None:
-                        moro_obj["page"] = int(morohashi["page"])
+                        moro_obj["page"] = morohashi["page"]
+                validate_moro_obj(lit, moro_obj)
                 raw_dr.setdefault(t, []).append(moro_obj)
             else:
                 raw_dr.setdefault(t, []).append(val)
@@ -158,7 +308,7 @@ def build(source: dict) -> dict:
             vals = raw_dr[t]
             dict_refs[t] = vals[0] if len(vals) == 1 else vals
 
-        # 2. queryCodes (strict allowlist + <=16 char code-only check)
+        # 2. queryCodes (strict per-field regex + <=16 char check)
         skip_canon: list[str] = []
         skip_misclass: list[dict] = []
         other_qc: dict[str, list[str]] = {}
@@ -195,30 +345,31 @@ def build(source: dict) -> dict:
             rt = r["type"]
             if rt not in ALLOWED_RADICAL_TYPES:
                 raise ValueError(f"REJECTED {lit}: radical type {rt!r} outside allowlist")
-            rv = int(r["value"])
-            if not (1 <= rv <= 214):
-                raise ValueError(f"REJECTED {lit}: radical value {rv} out of 1..214")
+            rv = r["value"]
+            if not is_strict_int(rv) or not (1 <= rv <= 214):
+                raise ValueError(f"REJECTED {lit}: radical value {rv!r} out of 1..214")
             radicals[rt] = rv
 
         misc = char.get("misc") or {}
-        stroke_counts = [int(s) for s in (misc.get("strokeCounts") or [])]
+        stroke_counts = misc.get("strokeCounts") or []
 
         rec: dict = {"character_form": lit}
         if misc.get("grade") is not None:
-            rec["grade"] = int(misc["grade"])
+            rec["grade"] = misc["grade"]
         if stroke_counts:
             rec["strokeCounts"] = stroke_counts
         if radicals:
             rec["radicals"] = {k: radicals[k] for k in sorted(radicals)}
         if misc.get("frequency") is not None:
-            rec["frequency"] = int(misc["frequency"])
+            rec["frequency"] = misc["frequency"]
         if misc.get("jlptLevel") is not None:
-            rec["jlptLevel"] = int(misc["jlptLevel"])
+            rec["jlptLevel"] = misc["jlptLevel"]
         if dict_refs:
             rec["dictionaryReferences"] = dict_refs
         if query_codes:
             rec["queryCodes"] = query_codes
 
+        validate_entry(lit, rec)
         entries[lit] = rec
 
     doc = {
@@ -235,11 +386,20 @@ def build(source: dict) -> dict:
         ),
         "allowlist": {
             "maxLocatorLength": MAX_LOCATOR_LEN,
-            "locatorPattern": LOCATOR_RE.pattern,
+            "locatorPatternsByField": {
+                "dictionaryReferences": DR_PATTERNS,
+                "queryCodes": QC_PATTERNS,
+            },
             "normalization": "exact-unicode-character-form (no NFC/NFKC folding)",
             "dictionaryReferences": list(ALLOWED_DR_TYPES),
             "queryCodes": ["skip", "skipMisclassification", "sh_desc", "four_corner", "deroo"],
-            "structural": ["grade", "strokeCounts", "radicals.classical", "radicals.nelson_c", "frequency", "jlptLevel"],
+            "structural": {
+                "grade": "null | int 1..10",
+                "strokeCounts": "non-empty list of positive ints",
+                "radicals": "closed object subset of {classical, nelson_c} with ints 1..214",
+                "frequency": "null | positive int",
+                "jlptLevel": "null | int 1..4",
+            },
             "excluded": ["readingMeaning", "readings", "meanings", "nanori", "keywords", "mnemonics", "glosses", "prose", "radicalNames"],
         },
         "sources": [
@@ -302,69 +462,29 @@ def build(source: dict) -> dict:
 def validate_doc(doc: dict) -> dict:
     pin_doc = json.loads(JMDICT_PIN_PATH.read_text("utf-8"))
     if doc.get("pool") != "share_alike":
-        raise SystemExit(f"FAIL: pool={doc.get('pool')!r}")
+        raise ValueError(f"FAIL: pool={doc.get('pool')!r}")
     if doc.get("licence") != "CC BY-SA 4.0":
-        raise SystemExit(f"FAIL: licence={doc.get('licence')!r}")
+        raise ValueError(f"FAIL: licence={doc.get('licence')!r}")
     if doc.get("provenance", {}).get("release") != pin_doc["release"]:
-        raise SystemExit("FAIL: release does not match data/jmdict-pin.json")
+        raise ValueError("FAIL: release does not match data/jmdict-pin.json")
     sources = doc.get("sources") or []
     if not any("edrdg.org" in (s.get("licenceUrl") or "") for s in sources):
-        raise SystemExit("FAIL: missing EDRDG CC BY-SA attribution")
+        raise ValueError("FAIL: missing EDRDG CC BY-SA attribution")
     if not any("kanji.org" in (s.get("url") or "") and s.get("author") == "Jack Halpern" for s in sources):
-        raise SystemExit("FAIL: missing SKIP CC BY-SA + Jack Halpern attribution")
+        raise ValueError("FAIL: missing SKIP CC BY-SA + Jack Halpern attribution")
 
     entries = doc.get("entries") or {}
-    if len(entries) != 10384:
-        raise SystemExit(f"FAIL: expected 10384 entries, got {len(entries)}")
+    if not isinstance(entries, dict) or len(entries) != 10384:
+        raise ValueError(f"FAIL: expected 10384 entries, got {len(entries) if isinstance(entries, dict) else type(entries).__name__}")
 
     compat_count = 0
     for key, rec in entries.items():
-        if key != rec.get("character_form") or len(key) != 1:
-            raise SystemExit(f"FAIL: key/character_form mismatch for {key!r}")
+        validate_entry(key, rec)
         if unicodedata.normalize("NFC", key) != key or unicodedata.normalize("NFKC", key) != key:
             compat_count += 1
-        unknown_keys = set(rec) - ALLOWED_ENTRY_KEYS
-        if unknown_keys:
-            raise SystemExit(f"FAIL: {key} contains non-allowlisted keys: {sorted(unknown_keys)}")
-
-        for t, val in (rec.get("dictionaryReferences") or {}).items():
-            if t not in ALLOWED_DR_SET:
-                raise SystemExit(f"FAIL: {key} dictionaryReferences.{t} outside allowlist")
-            if t == "moro":
-                items = val if isinstance(val, list) else [val]
-                for item in items:
-                    if not isinstance(item, dict) or not set(item).issubset({"value", "volume", "page"}):
-                        raise SystemExit(f"FAIL: {key} invalid moro record: {item!r}")
-                    check_locator(key, "dictionaryReferences.moro", item["value"])
-            else:
-                items = val if isinstance(val, list) else [val]
-                for item in items:
-                    check_locator(key, f"dictionaryReferences.{t}", item)
-
-        for t, val in (rec.get("queryCodes") or {}).items():
-            if t == "skip":
-                if not isinstance(val, list) or not val:
-                    raise SystemExit(f"FAIL: {key} invalid queryCodes.skip")
-                for item in val:
-                    check_locator(key, "queryCodes.skip", item)
-            elif t == "skipMisclassification":
-                if not isinstance(val, list) or not val:
-                    raise SystemExit(f"FAIL: {key} invalid queryCodes.skipMisclassification")
-                for item in val:
-                    if not isinstance(item, dict) or set(item) != {"code", "misclass"}:
-                        raise SystemExit(f"FAIL: {key} invalid skipMisclassification item: {item!r}")
-                    check_locator(key, "queryCodes.skipMisclassification", item["code"])
-                    if item["misclass"] not in ALLOWED_MISCLASS:
-                        raise SystemExit(f"FAIL: {key} unknown skipMisclassification category {item['misclass']!r}")
-            elif t in ALLOWED_QC_SET:
-                items = val if isinstance(val, list) else [val]
-                for item in items:
-                    check_locator(key, f"queryCodes.{t}", item)
-            else:
-                raise SystemExit(f"FAIL: {key} queryCodes.{t} outside allowlist")
 
     if compat_count != 36:
-        raise SystemExit(f"FAIL: expected 36 preserved CJK compatibility forms, found {compat_count}")
+        raise ValueError(f"FAIL: expected 36 preserved CJK compatibility forms, found {compat_count}")
 
     # Reconcile 100% with kkld.json (all 2,904 entries, 0 mismatches)
     kkld = json.loads(KKLD_PATH.read_text("utf-8"))
@@ -380,7 +500,7 @@ def validate_doc(doc: dict) -> dict:
         if pair:
             idx_kkld[key] = pair
     if idx_kkld != kkld_entries:
-        raise SystemExit(
+        raise ValueError(
             f"FAIL: KKLD reconciliation mismatch (kanji-indexes={len(idx_kkld)}, kkld.json={len(kkld_entries)})"
         )
 
@@ -388,14 +508,14 @@ def validate_doc(doc: dict) -> dict:
     skip_doc = json.loads(SKIP_PATH.read_text("utf-8"))
     norm_skip = lambda c: "-".join(str(int(p)) for p in c.split("-"))
     if len(skip_doc["entries"]) != len(entries):
-        raise SystemExit(f"FAIL: SKIP count mismatch ({len(skip_doc['entries'])} vs {len(entries)})")
+        raise ValueError(f"FAIL: SKIP count mismatch ({len(skip_doc['entries'])} vs {len(entries)})")
     for se in skip_doc["entries"]:
         lit = se["literal"]
         qc = entries[lit].get("queryCodes") or {}
         got_canon = [norm_skip(c) for c in qc.get("skip", [])]
         got_alt = [{"code": norm_skip(a["code"]), "misclass": a["misclass"]} for a in qc.get("skipMisclassification", [])]
         if got_canon != se["canonical"] or got_alt != se["alternatives"]:
-            raise SystemExit(f"FAIL: SKIP reconciliation mismatch on {lit}")
+            raise ValueError(f"FAIL: SKIP reconciliation mismatch on {lit}")
 
     return {
         "entries": len(entries),
@@ -416,33 +536,36 @@ def main() -> None:
     parser.add_argument("--check", action="store_true", help="Verify committed kanji-indexes.json deterministically.")
     args = parser.parse_args()
 
-    if args.archive is not None:
-        if not args.archive.exists():
-            parser.error(f"Archive not found: {args.archive}")
-        doc = build(read_archive(args.archive))
-        reconciliation = validate_doc(doc)
-        encoded = encode(doc)
-        if b"/Users/" in encoded or b"/home/" in encoded:
-            raise SystemExit("FAIL: machine-absolute path leaked into kanji-indexes.json")
-        if args.check:
-            if not args.output.exists() or args.output.read_bytes() != encoded:
-                raise SystemExit(f"FAIL: {args.output} differs from deterministic archive build")
+    try:
+        if args.archive is not None:
+            if not args.archive.exists():
+                parser.error(f"Archive not found: {args.archive}")
+            doc = build(read_archive(args.archive))
+            reconciliation = validate_doc(doc)
+            encoded = encode(doc)
+            if b"/Users/" in encoded or b"/home/" in encoded:
+                raise ValueError("FAIL: machine-absolute path leaked into kanji-indexes.json")
+            if args.check:
+                if not args.output.exists() or args.output.read_bytes() != encoded:
+                    raise ValueError(f"FAIL: {args.output} differs from deterministic archive build")
+            else:
+                args.output.parent.mkdir(parents=True, exist_ok=True)
+                args.output.write_bytes(encoded)
         else:
-            args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_bytes(encoded)
-    else:
-        if not args.check:
-            parser.error("--archive is required to build kanji-indexes.json (or pass --check to verify committed file)")
-        if not args.output.exists():
-            raise SystemExit(f"FAIL: {args.output} does not exist")
-        raw = args.output.read_bytes()
-        doc = json.loads(raw.decode("utf-8"))
-        reconciliation = validate_doc(doc)
-        encoded = encode(doc)
-        if raw != encoded:
-            raise SystemExit(f"FAIL: {args.output} is not canonically serialized")
-        if b"/Users/" in raw or b"/home/" in raw:
-            raise SystemExit("FAIL: machine-absolute path leaked into kanji-indexes.json")
+            if not args.check:
+                parser.error("--archive is required to build kanji-indexes.json (or pass --check to verify committed file)")
+            if not args.output.exists():
+                raise ValueError(f"FAIL: {args.output} does not exist")
+            raw = args.output.read_bytes()
+            doc = json.loads(raw.decode("utf-8"))
+            reconciliation = validate_doc(doc)
+            encoded = encode(doc)
+            if raw != encoded:
+                raise ValueError(f"FAIL: {args.output} is not canonically serialized")
+            if b"/Users/" in raw or b"/home/" in raw:
+                raise ValueError("FAIL: machine-absolute path leaked into kanji-indexes.json")
+    except ValueError as err:
+        raise SystemExit(str(err))
 
     print(
         json.dumps(
