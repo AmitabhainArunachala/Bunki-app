@@ -20,8 +20,10 @@ const SERVER_REFUSAL_CODES = new Set([...BUDGET_STOPS, ...AUTH_STOPS, 'request-r
 
 function refusalCodeOf(reply) {
   const raw = typeof reply?.error === 'string' && reply.error ? reply.error : null;
-  if (raw && raw !== 'speak-failed') return raw;
-  if (reply?.status === 429) return 'request-rate-limit';
+  if (raw && (BUDGET_STOPS.has(raw) || AUTH_STOPS.has(raw))) return raw;
+  if (reply?.status === 429 || raw === 'request-rate-limit' || raw?.endsWith('-rate-limit')) {
+    return 'request-rate-limit';
+  }
   return raw || 'speak-failed';
 }
 
