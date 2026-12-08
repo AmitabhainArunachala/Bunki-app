@@ -4,9 +4,9 @@
 // - KanjiVG (`data/share_alike/strokes.json`, CC BY-SA 3.0, 109x109 viewBox) is
 //   the SOLE stroke-order and stroke-geometry authority.
 // - AnimCJK (`data/arphic_copyleft/animcjk/*.json`, Arphic Public License) is
-//   STRICTLY gated by exact Unicode character-form membership in
+//   STRICTLY gated by exact Unicode character-form membership in the canonical
 //   `data/original/animcjk-equivalence.json` (`approved.has(ch)` — ZERO NFC/NFKC
-//   folding, ZERO aliasing, ZERO shard fetches for unapproved characters).
+//   folding, ZERO aliasing, ZERO caller bypass, ZERO shard fetches for unapproved characters).
 // - Unstroked characters (outside KanjiVG) render an honest static missing state
 //   (`MISSING_KANJIVG_MESSAGE`) with zero synthetic strokes.
 // - Zero circular imports: this module imports NOTHING from `corridor.js` or
@@ -43,18 +43,22 @@ let strokeInkModulePromise = null;
 
 /**
  * Return the exact single Unicode scalar string if `ch` consists of exactly one
- * codepoint (properly preserving astral-plane characters such as U+20B9F `𠮟`
- * without UTF-16 splitting or NFC/NFKC folding). Returns '' otherwise.
+ * valid Unicode scalar value (properly preserving astral-plane characters such
+ * as U+20B9F `𠮟` without UTF-16 splitting or NFC/NFKC folding, and rejecting
+ * lone UTF-16 surrogates U+D800..U+DFFF). Returns `null` otherwise.
  */
 export function exactSingleGlyph(ch) {
-  if (typeof ch !== 'string' || !ch) return '';
+  if (typeof ch !== 'string' || !ch) return null;
   const scalars = Array.from(ch);
-  return scalars.length === 1 ? scalars[0] : '';
+  if (scalars.length !== 1) return null;
+  const cp = scalars[0].codePointAt(0);
+  if (typeof cp !== 'number' || (cp >= 0xd800 && cp <= 0xdfff)) return null;
+  return scalars[0];
 }
 
 /**
  * Compute the 2-hex-digit AnimCJK shard ID using exact Unicode `codePointAt(0)`
- * (never UTF-16 `charCodeAt(0)`).
+ * (never UTF-16 surrogate unit lookup).
  */
 export function animcjkShardId(ch) {
   const glyph = exactSingleGlyph(ch);
@@ -73,6 +77,8 @@ function normalizeAtlasMap(raw) {
 }
 
 function readPreloadedStrokeAtlas() {
+  const shared = normalizeAtlasMap(globalThis.__BUNKI_STROKE_ATLAS__);
+  if (shared) return shared;
   const preloaded = globalThis.__CORRIDOR_DATA__;
   if (!preloaded || typeof preloaded !== 'object') return null;
   const candidate =
@@ -107,6 +113,23 @@ function parseApprovedSet(manifest) {
 }
 
 /**
+ * Seed the singleton KanjiVG stroke atlas from an already-loaded runtime source
+ * (such as Corridor boot's `D.strokes`) so downstream surfaces reuse it with
+ * zero duplicate network fetches.
+ */
+export function primeStrokeAtlas(atlasData) {
+  const map = normalizeAtlasMap(atlasData);
+  if (!map) return null;
+  strokeAtlasCache = map;
+  strokeAtlasPromise = Promise.resolve(map);
+  strokeStartPointsCache.clear();
+  if (typeof globalThis !== 'undefined') {
+    globalThis.__BUNKI_STROKE_ATLAS__ = map;
+  }
+  return map;
+}
+
+/**
  * Reset all singleton caches. Intended for deterministic unit testing.
  */
 export function resetStrokePlayerCaches() {
@@ -117,17 +140,22 @@ export function resetStrokePlayerCaches() {
   animcjkApprovedPromise = null;
   animcjkShardCache.clear();
   strokeInkModulePromise = null;
+  if (typeof globalThis !== 'undefined' && Object.prototype.hasOwnProperty.call(globalThis, '__BUNKI_STROKE_ATLAS__')) {
+    delete globalThis.__BUNKI_STROKE_ATLAS__;
+  }
 }
 
 /**
  * Load and cache the canonical KanjiVG stroke atlas (`data/share_alike/strokes.json`).
- * Concurrent callers share a single in-flight fetch.
+ * Concurrent callers share a single in-flight fetch; reuses Corridor's primed
+ * boot atlas when present without making a duplicate request.
  */
 export function loadStrokeAtlas(options = {}) {
   const direct = normalizeAtlasMap(options.atlas ?? options.data);
   if (direct) {
     if (options.cache !== false && options.fresh !== true && options.useCache !== false) {
       strokeAtlasCache = direct;
+      strokeAtlasPromise = Promise.resolve(direct);
       strokeStartPointsCache.clear();
     }
     return Promise.resolve(direct);
@@ -141,8 +169,9 @@ export function loadStrokeAtlas(options = {}) {
       const preloaded = readPreloadedStrokeAtlas();
       if (preloaded) {
         strokeAtlasCache = preloaded;
+        strokeAtlasPromise = Promise.resolve(preloaded);
         strokeStartPointsCache.clear();
-        return Promise.resolve(strokeAtlasCache);
+        return strokeAtlasPromise;
       }
     }
   }
@@ -181,25 +210,12 @@ export function loadStrokeAtlas(options = {}) {
 }
 
 /**
- * Load and cache the exact AnimCJK equivalence manifest (`data/original/animcjk-equivalence.json`).
- * Returns an exact-match `Set<string>` of approved character forms (fails closed to empty Set).
+ * Load and cache the canonical AnimCJK equivalence manifest
+ * (`data/original/animcjk-equivalence.json`).
+ * Returns an exact-match `Set<string>` of approved character forms (fails closed
+ * to empty Set; NEVER accepts a caller-supplied override to bypass the manifest).
  */
 export function loadAnimcjkEquivalence(options = {}) {
-  if (options.approvedSet instanceof Set) {
-    const exact = new Set();
-    for (const item of options.approvedSet) {
-      if (typeof item === 'string' && exactSingleGlyph(item) === item) exact.add(item);
-    }
-    return Promise.resolve(exact);
-  }
-  if (options.manifest && typeof options.manifest === 'object') {
-    const exact = parseApprovedSet(options.manifest);
-    if (options.cache !== false && options.fresh !== true && options.useCache !== false) {
-      animcjkApprovedCache = exact;
-    }
-    return Promise.resolve(exact);
-  }
-
   const bypassCache = options.fresh === true || options.useCache === false;
   if (!bypassCache) {
     if (animcjkApprovedCache) return Promise.resolve(animcjkApprovedCache);
@@ -234,8 +250,9 @@ export function loadAnimcjkEquivalence(options = {}) {
 }
 
 /**
- * Strict exact-codepoint membership check against the AnimCJK equivalence set.
- * NEVER applies NFC/NFKC normalization or variant aliasing; rejects multi-scalar inputs.
+ * Strict exact-codepoint membership check against an AnimCJK equivalence set.
+ * NEVER applies NFC/NFKC normalization or variant aliasing; rejects multi-scalar
+ * inputs and lone surrogates.
  */
 export function isAnimcjkApproved(ch, approvedSet = animcjkApprovedCache) {
   if (!(approvedSet instanceof Set)) return false;
@@ -245,20 +262,22 @@ export function isAnimcjkApproved(ch, approvedSet = animcjkApprovedCache) {
 }
 
 /**
- * Load an AnimCJK brush glyph strictly gated by `approved.has(ch)` FIRST.
+ * Load an AnimCJK brush glyph strictly gated by the canonical equivalence
+ * manifest (`loadAnimcjkEquivalence`) FIRST.
+ * If a caller also passes `options.approvedSet`, it is strictly intersected
+ * with the canonical manifest and can NEVER broaden approval beyond it.
  * Unapproved characters return `null` immediately with ZERO shard fetches.
- * Missing shards or entries fail closed to `null` (KanjiVG fallback).
  */
 export async function loadAnimcjkGlyph(ch, options = {}) {
   const glyph = exactSingleGlyph(ch);
   if (!glyph || glyph !== ch) return null;
 
   try {
-    const approved =
-      options.approvedSet instanceof Set
-        ? options.approvedSet
-        : await loadAnimcjkEquivalence(options);
-    if (!isAnimcjkApproved(glyph, approved)) return null;
+    const canonicalApproved = await loadAnimcjkEquivalence(options);
+    if (!isAnimcjkApproved(glyph, canonicalApproved)) return null;
+    if (options.approvedSet instanceof Set && !isAnimcjkApproved(glyph, options.approvedSet)) {
+      return null;
+    }
 
     const sid = animcjkShardId(glyph);
     if (!sid) return null;
@@ -325,11 +344,23 @@ export function extractStrokeStartPoint(d) {
   return { x: parseFloat(m[1]), y: parseFloat(m[2]) };
 }
 
+function defaultStrokeAtlasSync() {
+  if (strokeAtlasCache) return strokeAtlasCache;
+  const preloaded = readPreloadedStrokeAtlas();
+  if (preloaded) {
+    strokeAtlasCache = preloaded;
+    strokeAtlasPromise = Promise.resolve(preloaded);
+    strokeStartPointsCache.clear();
+    return strokeAtlasCache;
+  }
+  return null;
+}
+
 /**
  * Exact-character lookup of KanjiVG stroke paths (ZERO NFC/NFKC folding).
  */
-export function getStrokePaths(ch, atlas = strokeAtlasCache) {
-  const map = normalizeAtlasMap(atlas);
+export function getStrokePaths(ch, atlas = undefined) {
+  const map = atlas === undefined ? defaultStrokeAtlasSync() : normalizeAtlasMap(atlas);
   if (!map) return null;
   const glyph = exactSingleGlyph(ch);
   if (!glyph || glyph !== ch) return null;
@@ -341,15 +372,15 @@ export function getStrokePaths(ch, atlas = strokeAtlasCache) {
 /**
  * Exact boolean predicate for KanjiVG stroke availability.
  */
-export function hasKanjiVgStrokes(ch, atlas = strokeAtlasCache) {
+export function hasKanjiVgStrokes(ch, atlas = undefined) {
   return Boolean(getStrokePaths(ch, atlas));
 }
 
 /**
  * Return numbered stroke start coordinates `[{ n, x, y }, ...]` for a KanjiVG glyph.
  */
-export function getStrokeStartPoints(ch, atlas = strokeAtlasCache) {
-  const map = normalizeAtlasMap(atlas);
+export function getStrokeStartPoints(ch, atlas = undefined) {
+  const map = atlas === undefined ? defaultStrokeAtlasSync() : normalizeAtlasMap(atlas);
   if (!map) return null;
   const glyph = exactSingleGlyph(ch);
   if (!glyph || glyph !== ch) return null;
@@ -417,7 +448,7 @@ export function isReducedMotionPreferred(options = {}) {
  * Resolve the authoritative glyph source for Tier 1 LBM rendering:
  * 1. KanjiVG is checked FIRST. If KanjiVG lacks the glyph, return `missing-kanjivg`
  *    (AnimCJK is NEVER consulted for unstroked kanji).
- * 2. Otherwise consult `loadAnimcjkGlyph` (strictly gated by `approved.has(ch)`).
+ * 2. Otherwise consult `loadAnimcjkGlyph` (strictly gated by the canonical manifest).
  */
 export async function resolveLbmGlyphSource(ch, options = {}) {
   const glyph = exactSingleGlyph(ch);
@@ -610,10 +641,11 @@ function defaultInkSpec(strokes, customSpec) {
  *
  * Supports:
  * - Tier 0 rAF SVG stroke playback (Play/Pause, Replay, Step Prev/Next, Speed, Numbers)
- * - `prefers-reduced-motion: reduce` static numbered snapshot (0 rAF loops)
+ * - Live & initial `prefers-reduced-motion: reduce` static numbered snapshot (0 rAF loops)
  * - Honest `MISSING_KANJIVG_MESSAGE` state for unstroked kanji (0 synthetic strokes)
  * - Tier 1 `corridor-ink.js` LBM GPU brush rendering (`tier: 'lbm' | 'auto'`),
- *   strictly gated by `animcjk-equivalence.json` (`approved.has(ch)`).
+ *   strictly gated by the canonical `animcjk-equivalence.json` manifest, with
+ *   clean `autoplay: false`, genuine `pause()`/`resume()`, and epoch-guarded switches.
  */
 export function mountStrokePlayer(container, opts = {}) {
   if (!container) {
@@ -623,15 +655,21 @@ export function mountStrokePlayer(container, opts = {}) {
 
   const tier = opts.tier === 'lbm' || opts.tier === 'auto' ? opts.tier : 'svg';
   const showControls = opts.controls !== undefined ? Boolean(opts.controls) : true;
-  const initialReduced = isReducedMotionPreferred(opts);
+  const reducedNumbersDefault =
+    opts.showNumbersWhenReduced !== undefined ? Boolean(opts.showNumbersWhenReduced) : true;
+
+  const reducedMql =
+    typeof opts.reducedMotion !== 'boolean' &&
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)')
+      : null;
 
   let activeChar = '';
   let activePaths = null;
   let activeAtlas = null;
-  let showNumbers = initialReduced
-    ? opts.showNumbersWhenReduced !== undefined
-      ? Boolean(opts.showNumbersWhenReduced)
-      : true
+  let showNumbers = isReducedMotionPreferred(opts)
+    ? reducedNumbersDefault
     : Boolean(opts.showNumbers);
   let speedState = resolveStrokeSpeed(opts.speed ?? 'normal');
 
@@ -642,9 +680,12 @@ export function mountStrokePlayer(container, opts = {}) {
   let currentStroke = 0;
   let destroyed = false;
   let loadToken = 0;
+  let mqlAttached = false;
 
   // Tier 0 rAF state (monotonic virtual clock)
   let rafId = 0;
+  let activeSvg = null;
+  let activeNumG = null;
   let inkEls = [];
   let strokeLengths = [];
   let strokeDurations = [];
@@ -653,9 +694,13 @@ export function mountStrokePlayer(container, opts = {}) {
   let wallAnchor = 0;
   let virtualAnchor = 0;
 
-  // Tier 1 LBM handle
+  // Tier 1 LBM state
   let lbmHandle = null;
   let lbmCanvas = null;
+  let lbmPrepared = null; // { ch, paths, strokes, glyphSource, INK, token }
+  let lbmState = 'idle'; // 'idle' | 'starting' | 'playing' | 'paused' | 'done'
+  let lbmWantPlaying = false;
+  let lbmEngineEpoch = 0;
 
   // Build root DOM once
   const rootEl = document.createElement('div');
@@ -729,6 +774,8 @@ export function mountStrokePlayer(container, opts = {}) {
   container.replaceChildren(rootEl);
 
   function reducedNow() {
+    if (typeof opts.reducedMotion === 'boolean') return opts.reducedMotion;
+    if (reducedMql) return Boolean(reducedMql.matches);
     return isReducedMotionPreferred(opts);
   }
 
@@ -740,7 +787,9 @@ export function mountStrokePlayer(container, opts = {}) {
     isPlaying = false;
   }
 
-  function stopLbm() {
+  function stopLbm({ clearPrepared = false } = {}) {
+    lbmEngineEpoch += 1;
+    lbmWantPlaying = false;
     if (lbmHandle) {
       try {
         lbmHandle.stop();
@@ -756,6 +805,17 @@ export function mountStrokePlayer(container, opts = {}) {
         /* already removed */
       }
       lbmCanvas = null;
+    }
+    lbmState = 'idle';
+    if (clearPrepared) lbmPrepared = null;
+  }
+
+  function syncNumberLayer() {
+    if (!activeSvg || !activeNumG) return;
+    if (showNumbers) {
+      if (!activeNumG.parentNode) activeSvg.append(activeNumG);
+    } else if (activeNumG.parentNode) {
+      activeNumG.remove();
     }
   }
 
@@ -797,7 +857,10 @@ export function mountStrokePlayer(container, opts = {}) {
 
   function renderLoadingGlyph(ch) {
     cancelRaf();
-    stopLbm();
+    stopLbm({ clearPrepared: true });
+    activeSvg = null;
+    activeNumG = null;
+    inkEls = [];
     stageEl.className = 'sp-stage';
     const span = document.createElement('span');
     span.className = 'kp-stroke-fallback sp-missing-glyph';
@@ -813,8 +876,10 @@ export function mountStrokePlayer(container, opts = {}) {
 
   function renderMissingKanjiVg(ch) {
     cancelRaf();
-    stopLbm();
+    stopLbm({ clearPrepared: true });
     activePaths = null;
+    activeSvg = null;
+    activeNumG = null;
     inkEls = [];
     strokeLengths = [];
     strokeDurations = [];
@@ -911,22 +976,22 @@ export function mountStrokePlayer(container, opts = {}) {
       inkG.append(p);
       inkEls.push(p);
 
-      if (showNumbers) {
-        const pt = extractStrokeStartPoint(d);
-        if (pt) {
-          const txt = document.createElementNS(STROKE_SVG_NS, 'text');
-          txt.setAttribute('class', 'sp-stroke-num');
-          txt.dataset.strokeIndex = String(idx + 1);
-          txt.setAttribute('x', String(Math.max(7, Math.min(101, pt.x - 2))));
-          txt.setAttribute('y', String(Math.max(10, Math.min(103, pt.y - 2))));
-          txt.textContent = String(idx + 1);
-          numG.append(txt);
-        }
+      const pt = extractStrokeStartPoint(d);
+      if (pt) {
+        const txt = document.createElementNS(STROKE_SVG_NS, 'text');
+        txt.setAttribute('class', 'sp-stroke-num');
+        txt.dataset.strokeIndex = String(idx + 1);
+        txt.setAttribute('x', String(Math.max(7, Math.min(101, pt.x - 2))));
+        txt.setAttribute('y', String(Math.max(10, Math.min(103, pt.y - 2))));
+        txt.textContent = String(idx + 1);
+        numG.append(txt);
       }
     }
 
     svg.append(guide, ghostG, inkG);
-    if (showNumbers) svg.append(numG);
+    activeSvg = svg;
+    activeNumG = numG;
+    syncNumberLayer();
     return svg;
   }
 
@@ -956,11 +1021,72 @@ export function mountStrokePlayer(container, opts = {}) {
     totalSpan = acc;
   }
 
+  function enterReducedMotionState() {
+    if (destroyed) return;
+    cancelRaf();
+    showNumbers = reducedNumbersDefault;
+    if (activePaths && activePaths.length) {
+      if (lbmHandle || lbmState === 'starting' || lbmState === 'playing' || lbmState === 'paused') {
+        const prep = lbmPrepared;
+        stopLbm();
+        if (prep && prep.token === loadToken && typeof prep.INK?.paintStillFor === 'function') {
+          const canvas = document.createElement('canvas');
+          canvas.className = 'sp-ink-canvas ink-sheet';
+          canvas.setAttribute('aria-hidden', 'true');
+          stageEl.prepend(canvas);
+          lbmCanvas = canvas;
+          prep.INK.paintStillFor(canvas, defaultInkSpec(prep.strokes, opts.inkSpec));
+          activeTier = 'lbm-still';
+          glyphSource = prep.glyphSource;
+        } else {
+          activeTier = 'svg';
+          glyphSource = 'kanjivg';
+        }
+      }
+      syncNumberLayer();
+      virtualAnchor = totalSpan;
+      isPlaying = false;
+      applyStrokeProgress(activePaths.length, 1);
+      return;
+    }
+    syncNumberLayer();
+    syncAttributes();
+  }
+
+  function handleReducedMotionChange() {
+    if (destroyed) return;
+    if (reducedNow()) {
+      enterReducedMotionState();
+    } else {
+      syncAttributes();
+    }
+  }
+
+  function attachReducedMotionListener() {
+    if (!reducedMql || mqlAttached) return;
+    if (typeof reducedMql.addEventListener === 'function') {
+      reducedMql.addEventListener('change', handleReducedMotionChange);
+      mqlAttached = true;
+    } else if (typeof reducedMql.addListener === 'function') {
+      reducedMql.addListener(handleReducedMotionChange);
+      mqlAttached = true;
+    }
+  }
+
+  function detachReducedMotionListener() {
+    if (!reducedMql || !mqlAttached) return;
+    if (typeof reducedMql.removeEventListener === 'function') {
+      reducedMql.removeEventListener('change', handleReducedMotionChange);
+    } else if (typeof reducedMql.removeListener === 'function') {
+      reducedMql.removeListener(handleReducedMotionChange);
+    }
+    mqlAttached = false;
+  }
+
   function startRafFromVirtual(startVirtualMs) {
     if (destroyed || !inkEls.length) return;
     if (reducedNow()) {
-      cancelRaf();
-      applyStrokeProgress(inkEls.length, 1);
+      enterReducedMotionState();
       return;
     }
     cancelRaf();
@@ -976,6 +1102,10 @@ export function mountStrokePlayer(container, opts = {}) {
 
     const stepFrame = () => {
       if (destroyed || !isPlaying) return;
+      if (reducedNow()) {
+        enterReducedMotionState();
+        return;
+      }
       const now = performance.now();
       const t = virtualAnchor + (now - wallAnchor) * speedState.rate;
       if (t >= totalSpan) {
@@ -997,7 +1127,7 @@ export function mountStrokePlayer(container, opts = {}) {
 
   function renderSvgPaths(ch, paths, animate = false) {
     cancelRaf();
-    stopLbm();
+    stopLbm({ clearPrepared: true });
     stageEl.className = 'sp-stage';
     const svg = buildSvg(ch, paths);
     stageEl.replaceChildren(svg);
@@ -1009,6 +1139,10 @@ export function mountStrokePlayer(container, opts = {}) {
 
     const reduced = reducedNow();
     if (reduced || !animate) {
+      if (reduced) {
+        showNumbers = reducedNumbersDefault;
+        syncNumberLayer();
+      }
       virtualAnchor = totalSpan;
       applyStrokeProgress(paths.length, 1);
       return;
@@ -1017,7 +1151,151 @@ export function mountStrokePlayer(container, opts = {}) {
     startRafFromVirtual(0);
   }
 
-  async function mountLbmTier(ch, paths, token) {
+  function paintLbmStillFrame(prep) {
+    stopLbm();
+    const canvas = document.createElement('canvas');
+    canvas.className = 'sp-ink-canvas ink-sheet';
+    canvas.setAttribute('aria-hidden', 'true');
+    stageEl.prepend(canvas);
+    lbmCanvas = canvas;
+    prep.INK.paintStillFor(canvas, defaultInkSpec(prep.strokes, opts.inkSpec));
+    strokeState = 'ready';
+    glyphSource = prep.glyphSource;
+    activeTier = 'lbm-still';
+    lbmState = 'idle';
+    isPlaying = false;
+    virtualAnchor = totalSpan;
+    applyStrokeProgress(prep.paths.length, 1);
+  }
+
+  async function startLbmEngine(prep) {
+    if (!prep || destroyed || prep.token !== loadToken) return;
+    if (reducedNow()) {
+      enterReducedMotionState();
+      return;
+    }
+    const token = prep.token;
+    stopLbm();
+    const engineEpoch = ++lbmEngineEpoch;
+
+    const canvas = document.createElement('canvas');
+    canvas.className = 'sp-ink-canvas ink-sheet';
+    canvas.setAttribute('aria-hidden', 'true');
+    stageEl.prepend(canvas);
+    let mountCanvas = canvas;
+    lbmCanvas = canvas;
+
+    strokeState = 'ready';
+    lbmState = 'starting';
+    lbmWantPlaying = true;
+    isPlaying = true;
+    activeTier = 'lbm';
+    glyphSource = prep.glyphSource;
+    currentStroke = 0;
+    syncAttributes();
+
+    const spec = defaultInkSpec(prep.strokes, opts.inkSpec);
+    spec.first = { speed: speedState.value };
+    spec.freshCanvas = () => {
+      if (destroyed || token !== loadToken || engineEpoch !== lbmEngineEpoch) {
+        throw new Error('stale-stroke-mount');
+      }
+      const next = mountCanvas.cloneNode(false);
+      mountCanvas.replaceWith(next);
+      mountCanvas = next;
+      lbmCanvas = next;
+      return next;
+    };
+    spec.onStroke = (ix) => {
+      if (destroyed || token !== loadToken || engineEpoch !== lbmEngineEpoch) return;
+      if (lbmState === 'paused') return;
+      currentStroke = Math.min(prep.paths.length, ix + 1);
+      syncAttributes();
+    };
+    spec.onPhase = (phase) => {
+      if (destroyed || token !== loadToken || engineEpoch !== lbmEngineEpoch) return;
+      if (phase === 'writing') {
+        if (lbmState === 'paused') return;
+        lbmState = 'playing';
+        isPlaying = true;
+        currentStroke = 0;
+        syncAttributes();
+      } else if (phase === 'resumed') {
+        lbmState = 'playing';
+        isPlaying = true;
+        syncAttributes();
+      } else if (phase === 'paused') {
+        lbmState = 'paused';
+        isPlaying = false;
+        syncAttributes();
+      } else if (phase === 'done') {
+        if (lbmState === 'paused') return;
+        lbmState = 'done';
+        isPlaying = false;
+        currentStroke = prep.paths.length;
+        syncAttributes();
+      }
+    };
+
+    try {
+      const handle = await prep.INK.startInk(mountCanvas, spec);
+      if (destroyed || token !== loadToken || engineEpoch !== lbmEngineEpoch) {
+        try {
+          handle.stop();
+        } catch {
+          /* ignore */
+        }
+        try {
+          mountCanvas.remove();
+        } catch {
+          /* ignore */
+        }
+        return;
+      }
+      strokeState = 'ready';
+      lbmHandle = handle;
+      activeTier = 'lbm';
+      glyphSource = prep.glyphSource;
+      handle.setSpeed(speedState.value);
+      handle.ondead = () => {
+        if (destroyed || token !== loadToken || engineEpoch !== lbmEngineEpoch) return;
+        renderSvgPaths(prep.ch, prep.paths, lbmWantPlaying);
+      };
+      if (reducedNow()) {
+        enterReducedMotionState();
+        return;
+      }
+      if (!lbmWantPlaying) {
+        if (typeof handle.pause === 'function') {
+          handle.pause();
+          lbmState = 'paused';
+          isPlaying = false;
+          syncAttributes();
+        } else {
+          const pausedStep = currentStroke;
+          stopLbm();
+          activeTier = 'svg';
+          glyphSource = 'kanjivg';
+          lbmState = 'paused';
+          isPlaying = false;
+          goToStep(pausedStep);
+        }
+        return;
+      }
+      lbmState = 'playing';
+      isPlaying = true;
+      syncAttributes();
+    } catch {
+      if (destroyed || token !== loadToken || engineEpoch !== lbmEngineEpoch) return;
+      // Graceful Tier 0 SVG fallback (always KanjiVG!)
+      renderSvgPaths(prep.ch, prep.paths, lbmWantPlaying);
+    }
+  }
+
+  async function mountLbmTier(ch, paths, token, animate) {
+    cancelRaf();
+    stopLbm({ clearPrepared: true });
+
     const resolved = await resolveLbmGlyphSource(ch, opts);
     if (destroyed || token !== loadToken) return;
     if (resolved.state !== 'ready' || !resolved.paths) {
@@ -1039,79 +1317,45 @@ export function mountStrokePlayer(container, opts = {}) {
         ? INK.deriveStrokes(resolved.animcjkGlyph.strokes, resolved.animcjkGlyph.medians)
         : INK.strokesFromKanjiVG(resolved.paths);
 
-      const canvas = document.createElement('canvas');
-      canvas.className = 'sp-ink-canvas ink-sheet';
-      canvas.setAttribute('aria-hidden', 'true');
-      stageEl.prepend(canvas);
-      lbmCanvas = canvas;
-
-      const spec = defaultInkSpec(strokes, opts.inkSpec);
-      const reduced = reducedNow();
-
+      const prep = {
+        ch,
+        paths: resolved.paths,
+        strokes,
+        glyphSource: resolved.glyphSource,
+        INK,
+        token,
+      };
+      lbmPrepared = prep;
       strokeState = 'ready';
-      glyphSource = resolved.glyphSource;
 
+      const reduced = reducedNow();
       if (reduced) {
-        INK.paintStillFor(canvas, spec);
-        activeTier = 'lbm-still';
-        applyStrokeProgress(resolved.paths.length, 1);
+        showNumbers = reducedNumbersDefault;
+        syncNumberLayer();
+        paintLbmStillFrame(prep);
         return;
       }
 
-      spec.first = { speed: speedState.value };
-      spec.freshCanvas = () => {
-        const cur = lbmCanvas || canvas;
-        const next = cur.cloneNode(false);
-        cur.replaceWith(next);
-        lbmCanvas = next;
-        return next;
-      };
-      spec.onStroke = (ix) => {
-        if (destroyed || token !== loadToken) return;
-        currentStroke = Math.min(resolved.paths.length, ix + 1);
-        syncAttributes();
-      };
-      spec.onPhase = (phase) => {
-        if (destroyed || token !== loadToken) return;
-        if (phase === 'writing') {
-          isPlaying = true;
-          currentStroke = 0;
-          syncAttributes();
-        } else if (phase === 'done') {
-          isPlaying = false;
-          currentStroke = resolved.paths.length;
-          syncAttributes();
-        }
-      };
-
-      const handle = await INK.startInk(canvas, spec);
-      if (destroyed || token !== loadToken) {
-        try {
-          handle.stop();
-        } catch {
-          /* ignore */
-        }
+      if (!animate) {
+        paintLbmStillFrame(prep);
         return;
       }
-      lbmHandle = handle;
-      activeTier = 'lbm';
-      isPlaying = true;
-      handle.setSpeed(speedState.value);
-      handle.ondead = () => {
-        if (destroyed || token !== loadToken) return;
-        renderSvgPaths(ch, resolved.paths, true);
-      };
-      syncAttributes();
+
+      await startLbmEngine(prep);
     } catch {
       if (destroyed || token !== loadToken) return;
       // Graceful Tier 0 SVG fallback (always KanjiVG!)
-      renderSvgPaths(ch, resolved.paths, true);
+      renderSvgPaths(ch, resolved.paths, animate);
     }
   }
 
   async function setKanji(ch, animate = false) {
     destroyed = false;
+    attachReducedMotionListener();
     const token = ++loadToken;
+    cancelRaf();
+    stopLbm({ clearPrepared: true });
+
     const glyph = exactSingleGlyph(ch);
     activeChar = glyph || String(ch || '');
     activePaths = null;
@@ -1121,7 +1365,7 @@ export function mountStrokePlayer(container, opts = {}) {
       return getState();
     }
 
-    const cachedAtlas = activeAtlas || strokeAtlasCache;
+    const cachedAtlas = activeAtlas || defaultStrokeAtlasSync();
     const cachedPaths = cachedAtlas ? getStrokePaths(glyph, cachedAtlas) : null;
     if (!cachedPaths) {
       renderLoadingGlyph(glyph);
@@ -1139,24 +1383,46 @@ export function mountStrokePlayer(container, opts = {}) {
     activePaths = paths;
 
     if (tier === 'lbm' || tier === 'auto') {
-      await mountLbmTier(glyph, paths, token);
+      await mountLbmTier(glyph, paths, token, Boolean(animate));
       return getState();
     }
 
-    renderSvgPaths(glyph, paths, animate);
+    renderSvgPaths(glyph, paths, Boolean(animate));
     return getState();
   }
 
   function play() {
     if (destroyed || !activePaths || !activePaths.length) return;
     if (reducedNow()) {
-      applyStrokeProgress(activePaths.length, 1);
+      enterReducedMotionState();
       return;
     }
-    if (lbmHandle) {
-      lbmHandle.rewrite({ speed: speedState.value });
-      isPlaying = true;
-      syncAttributes();
+    if (isPlaying) return;
+    if (lbmPrepared && lbmPrepared.token === loadToken) {
+      if (lbmState === 'playing' || lbmState === 'starting') return;
+      if (lbmState === 'paused' && lbmHandle && typeof lbmHandle.resume === 'function') {
+        lbmWantPlaying = true;
+        lbmState = 'playing';
+        isPlaying = true;
+        lbmHandle.resume();
+        syncAttributes();
+        return;
+      }
+      if (lbmState === 'paused' && !lbmHandle && activeTier === 'svg') {
+        // Resuming after pausing a stub handle without .pause()/.resume(): continue from paused step
+        const resumeAt = virtualAnchor >= totalSpan ? 0 : virtualAnchor;
+        startRafFromVirtual(resumeAt);
+        return;
+      }
+      if (lbmState === 'done' && lbmHandle) {
+        lbmWantPlaying = true;
+        lbmState = 'playing';
+        isPlaying = true;
+        lbmHandle.rewrite({ speed: speedState.value });
+        syncAttributes();
+        return;
+      }
+      void startLbmEngine(lbmPrepared);
       return;
     }
     if (isPlaying) return;
@@ -1165,12 +1431,41 @@ export function mountStrokePlayer(container, opts = {}) {
   }
 
   function pause() {
-    if (!isPlaying) return;
-    if (lbmHandle) {
+    if (destroyed) return;
+    if (lbmPrepared && lbmPrepared.token === loadToken && (lbmState === 'playing' || lbmState === 'starting')) {
+      lbmWantPlaying = false;
+      if (lbmHandle) {
+        if (typeof lbmHandle.pause === 'function') {
+          lbmState = 'paused';
+          isPlaying = false;
+          lbmHandle.pause();
+          syncAttributes();
+          return;
+        }
+        // Fallback for ink handles without native pause(): genuinely halt handle & freeze at currentStroke
+        const pausedStep = currentStroke;
+        stopLbm();
+        activeTier = 'svg';
+        glyphSource = 'kanjivg';
+        lbmState = 'paused';
+        isPlaying = false;
+        const target = Math.max(0, Math.min(activePaths.length, pausedStep));
+        virtualAnchor =
+          target <= 0
+            ? 0
+            : target >= activePaths.length
+              ? totalSpan
+              : strokeStarts[target - 1] + strokeDurations[target - 1];
+        applyStrokeProgress(target, target > 0 ? 1 : 0);
+        return;
+      }
+      // Still awaiting INK.startInk: mark paused so resolution pauses immediately
+      lbmState = 'paused';
       isPlaying = false;
       syncAttributes();
       return;
     }
+    if (!isPlaying) return;
     const now = performance.now();
     virtualAnchor = Math.min(totalSpan, virtualAnchor + (now - wallAnchor) * speedState.rate);
     cancelRaf();
@@ -1181,13 +1476,19 @@ export function mountStrokePlayer(container, opts = {}) {
     if (destroyed || !activeChar || strokeState === 'missing-kanjivg') return;
     if (activePaths && activePaths.length) {
       if (reducedNow()) {
-        applyStrokeProgress(activePaths.length, 1);
+        enterReducedMotionState();
         return;
       }
-      if (lbmHandle) {
-        lbmHandle.rewrite({ speed: speedState.value });
-        isPlaying = true;
-        syncAttributes();
+      if (lbmPrepared && lbmPrepared.token === loadToken) {
+        if (lbmHandle) {
+          lbmWantPlaying = true;
+          lbmState = 'playing';
+          isPlaying = true;
+          lbmHandle.rewrite({ speed: speedState.value });
+          syncAttributes();
+          return;
+        }
+        void startLbmEngine(lbmPrepared);
         return;
       }
       renderSvgPaths(activeChar, activePaths, true);
@@ -1199,9 +1500,15 @@ export function mountStrokePlayer(container, opts = {}) {
   function goToStep(step) {
     if (destroyed || !activePaths || !activePaths.length) return;
     cancelRaf();
-    if (lbmHandle) {
+    if (lbmHandle || lbmCanvas || activeTier === 'lbm' || activeTier === 'lbm-still') {
       stopLbm();
-      renderSvgPaths(activeChar, activePaths, false);
+      activeTier = 'svg';
+      glyphSource = 'kanjivg';
+      if (!inkEls.length) {
+        const svg = buildSvg(activeChar, activePaths);
+        stageEl.replaceChildren(svg);
+        measureStrokeTiming();
+      }
     }
     const target = Math.max(0, Math.min(activePaths.length, Math.round(step)));
     virtualAnchor =
@@ -1225,7 +1532,7 @@ export function mountStrokePlayer(container, opts = {}) {
 
   function setSpeed(nextSpeed) {
     const resolved = resolveStrokeSpeed(nextSpeed);
-    if (isPlaying && !lbmHandle) {
+    if (isPlaying && !lbmHandle && activeTier === 'svg') {
       const now = performance.now();
       virtualAnchor = Math.min(totalSpan, virtualAnchor + (now - wallAnchor) * speedState.rate);
       wallAnchor = now;
@@ -1246,26 +1553,7 @@ export function mountStrokePlayer(container, opts = {}) {
 
   function setShowNumbers(on) {
     showNumbers = Boolean(on);
-    if (activeChar && activePaths && activePaths.length) {
-      const wasPlaying = isPlaying;
-      const savedStep = currentStroke;
-      const savedVirtual = virtualAnchor;
-      if (lbmHandle || activeTier === 'lbm-still') {
-        const existingSvg = stageEl.querySelector('svg.sp-svg');
-        const nextSvg = buildSvg(activeChar, activePaths);
-        if (existingSvg) existingSvg.replaceWith(nextSvg);
-        else stageEl.append(nextSvg);
-        measureStrokeTiming();
-        applyStrokeProgress(savedStep || activePaths.length, 1);
-      } else {
-        renderSvgPaths(activeChar, activePaths, false);
-        if (wasPlaying && !reducedNow()) {
-          startRafFromVirtual(savedVirtual);
-        } else {
-          goToStep(savedStep || activePaths.length);
-        }
-      }
-    }
+    syncNumberLayer();
     syncAttributes();
   }
 
@@ -1289,8 +1577,9 @@ export function mountStrokePlayer(container, opts = {}) {
   function destroy() {
     destroyed = true;
     loadToken += 1;
+    detachReducedMotionListener();
     cancelRaf();
-    stopLbm();
+    stopLbm({ clearPrepared: true });
   }
 
   if (ctrlsEl) {
@@ -1315,6 +1604,7 @@ export function mountStrokePlayer(container, opts = {}) {
     });
   }
 
+  attachReducedMotionListener();
   syncAttributes();
 
   const ready = opts.char ? setKanji(opts.char, Boolean(opts.autoplay)) : Promise.resolve(getState());
@@ -1332,7 +1622,7 @@ export function mountStrokePlayer(container, opts = {}) {
     getSpeed: () => speedState.value,
     setShowNumbers,
     isPlaying: () => isPlaying,
-    hasStrokes: (ch) => hasKanjiVgStrokes(ch, activeAtlas || strokeAtlasCache),
+    hasStrokes: (ch) => hasKanjiVgStrokes(ch, activeAtlas || defaultStrokeAtlasSync()),
     getState,
     destroy,
   };

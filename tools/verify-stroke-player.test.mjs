@@ -6,20 +6,28 @@
  *   1. Exact 2,136 Jōyō partition in `animcjk-equivalence.json`:
  *      1,947 approved + 187 rejected + 2 outside checked (`剝` U+525D, `𠮟` U+20B9F) = 2,136.
  *      All 189 unapproved Jōyō characters return false/null with ZERO AnimCJK shard fetches.
+ *      Caller-supplied `approvedSet` can NEVER bypass/broaden the canonical equivalence manifest.
  *   2. Zero NFC/NFKC aliasing across all variant/compatibility pairs
  *      (`剝`/`剥`, `𠮟`/`叱`, `﨑`/`崎`, `者`/`者`, `塚`/`塚`, `塡`/`填`, `頰`/`頬`, `瘦`/`痩`, `麵`/`麺`),
- *      exact astral-plane `codePointAt(0)` sharding (`𠮟` -> `0f`), and fail-closed missing shards.
- *   3. Singleton fetch deduplication, zero circular imports, deletion of `poster-strokes.mjs`
- *      and `prototypes/drift/data/strokes.json`, and clean `readAuthoredCorridor` integrity.
+ *      lone UTF-16 surrogate rejection (`\uD800`/`\uDC00` -> null), exact astral-plane
+ *      `codePointAt(0)` sharding (`𠮟` -> `0f`), and fail-closed missing shards.
+ *   3. Singleton fetch deduplication, `primeStrokeAtlas` sharing with Corridor boot `D.strokes`,
+ *      zero circular imports, deletion of `poster-strokes.mjs` and `prototypes/drift/data/strokes.json`,
+ *      and clean `readAuthoredCorridor` integrity.
  *   4. Real Chromium Playwright verification:
- *      - `prefers-reduced-motion: reduce` static numbered snapshot (`data-reduced-motion="1"`,
- *        `dashoffset === 0`, labels `1..N`, 0 active rAF ticks).
- *      - Full-motion rAF playback, pause, replay, step next/prev, speed presets, numbers, destroy.
- *      - Tier 1 LBM authority gating (`animcjk` only for approved; `kanjivg` for rejected/`剝`/`𠮟`).
+ *      - `prefers-reduced-motion: reduce` initial AND live mid-playback toggle (immediate rAF cancel,
+ *        `playing: false`, all strokes at `dashoffset === 0`, labels `1..N`, 0 further frames).
+ *      - Full-motion rAF playback + non-destructive `setShowNumbers` (zero clock rewind mid-replay
+ *        at stroke 2 of 3, zero jump to complete from step 0).
+ *      - Tier 1 LBM authority gating (`animcjk` only for approved; `kanjivg` for rejected/`剝`/`𠮟`),
+ *        `autoplay: false`, genuine `pause()`/`play()` resume (without restarting mid-character),
+ *        clean character-switch teardown (`一 → 二 → destroy()`) + epoch-guarded delayed GPU fallback,
+ *        and reduced-motion Tier 1 stepping visual sync.
  *      - Unstroked Wall kanji (exact 3,341 / 5,477) honest UI state (`KanjiVG 未収録：書き順アニメーションなし`,
  *        `data-stroke-state="missing-kanjivg"`, 0 synthetic paths, glyph >= 28px).
  *      - Live Kanji Poster (`poster-app.mjs` + `poster-practice.mjs`) smoke walk across approved (`永`),
- *        rejected (`経`), and unstroked Wall (`丑`) kanji with zero console/page errors.
+ *        rejected (`経`), and unstroked Wall (`丑`), proving 0 redundant `strokes.json` fetches after
+ *        Corridor boot (survives aborted post-boot `strokes.json`) and reduced-motion button sync.
  */
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
@@ -41,6 +49,7 @@ import {
   loadAnimcjkEquivalence,
   loadAnimcjkGlyph,
   loadStrokeAtlas,
+  primeStrokeAtlas,
   resetStrokePlayerCaches,
   resolveLbmGlyphSource,
   resolveStrokeSpeed,
@@ -146,23 +155,64 @@ describe('1. Exact Jōyō partition (1,947 + 187 + 2 = 2,136) & strict unapprove
     const unapprovedJoyo = [...rejectedChars, '剝', '𠮟'];
     expect(unapprovedJoyo).toHaveLength(189);
 
+    const { fetcher: localFetch, calls } = makeLocalDataFetch();
     const shardFetches = [];
-    const forbiddenFetch = async (url) => {
-      shardFetches.push(String(url));
-      throw new Error(`Unexpected AnimCJK shard fetch for unapproved char: ${url}`);
+    const guardedFetch = async (url) => {
+      if (String(url).includes('/arphic_copyleft/animcjk/')) {
+        shardFetches.push(String(url));
+        throw new Error(`Unexpected AnimCJK shard fetch for unapproved char: ${url}`);
+      }
+      return localFetch(url);
     };
 
     for (const ch of unapprovedJoyo) {
       expect(isAnimcjkApproved(ch, approvedSet), `${ch} must not be approved`).toBe(false);
       expect(hasKanjiVgStrokes(ch, strokesMap), `${ch} must exist in KanjiVG`).toBe(true);
       const glyph = await loadAnimcjkGlyph(ch, {
-        approvedSet,
-        fetch: forbiddenFetch,
+        fetch: guardedFetch,
         baseUrl: 'http://local.test/',
       });
       expect(glyph, `${ch} must return null from loadAnimcjkGlyph`).toBeNull();
     }
     expect(shardFetches).toEqual([]);
+    // Canonical manifest fetched ONCE across all 189 checks
+    expect(calls).toEqual(['data/original/animcjk-equivalence.json']);
+  });
+
+  test('caller-supplied approvedSet CANNOT bypass the canonical equivalence manifest (only intersect)', async () => {
+    const { fetcher: localFetch, calls } = makeLocalDataFetch();
+    const poisoned = new Set(['経', '衷', '剝', '𠮟']);
+
+    // Even if a caller supplies approvedSet: new Set(['経']), canonical manifest still rejects it with 0 shard fetches
+    for (const ch of ['経', '衷', '剝', '𠮟']) {
+      const glyph = await loadAnimcjkGlyph(ch, {
+        approvedSet: poisoned,
+        fetch: localFetch,
+        baseUrl: 'http://local.test/',
+      });
+      expect(glyph, `poisoned approvedSet must not approve ${ch}`).toBeNull();
+
+      const resolved = await resolveLbmGlyphSource(ch, {
+        atlas: strokesMap,
+        approvedSet: poisoned,
+        fetch: localFetch,
+        baseUrl: 'http://local.test/',
+      });
+      expect(resolved.state, ch).toBe('ready');
+      expect(resolved.glyphSource, ch).toBe('kanjivg');
+      expect(resolved.animcjkGlyph, ch).toBeNull();
+    }
+
+    // Narrowing intersection: canonical-approved '永' is still excluded if caller passes a narrower set {'学'}
+    const narrowed = await loadAnimcjkGlyph('永', {
+      approvedSet: new Set(['学']),
+      fetch: localFetch,
+      baseUrl: 'http://local.test/',
+    });
+    expect(narrowed).toBeNull();
+
+    // Zero AnimCJK shard fetches occurred across every poisoned & narrowed attempt
+    expect(calls.filter((p) => p.includes('arphic_copyleft/animcjk/'))).toEqual([]);
   });
 
   test('approved Jōyō characters load AnimCJK brush geometry cleanly via their exact codepoint shard', async () => {
@@ -176,7 +226,6 @@ describe('1. Exact Jōyō partition (1,947 + 187 + 2 = 2,136) & strict unapprove
     for (const ch of ['永', '学', '滅', '塡', '頰', '痩', '麺']) {
       expect(isAnimcjkApproved(ch, loadedSet)).toBe(true);
       const glyph = await loadAnimcjkGlyph(ch, {
-        approvedSet: loadedSet,
         fetch: fetcher,
         baseUrl: 'http://local.test/',
       });
@@ -188,7 +237,7 @@ describe('1. Exact Jōyō partition (1,947 + 187 + 2 = 2,136) & strict unapprove
   });
 });
 
-describe('2. Zero NFC/NFKC aliasing, astral-plane codePointAt(0) & fail-closed shards', () => {
+describe('2. Zero NFC/NFKC aliasing, lone-surrogate rejection, astral-plane codePointAt(0) & fail-closed shards', () => {
   const strokesMap = readJson(join(DATA, 'share_alike/strokes.json')).strokes;
   const eqDoc = readJson(join(DATA, 'original/animcjk-equivalence.json'));
   const approvedSet = new Set(eqDoc.approved);
@@ -198,14 +247,17 @@ describe('2. Zero NFC/NFKC aliasing, astral-plane codePointAt(0) & fail-closed s
   });
 
   test('variant and CJK Compatibility pairs are NEVER conflated by NFC/NFKC normalization', async () => {
-    // Confirm the real Unicode NFC collisions exist so this test genuinely proves non-folding
     expect('者'.normalize('NFC')).toBe('者');
     expect('塚'.normalize('NFC')).toBe('塚');
 
+    const { fetcher: localFetch } = makeLocalDataFetch();
     const shardFetches = [];
     const trackingFetch = async (url) => {
-      shardFetches.push(String(url));
-      return { ok: false, status: 404, json: async () => null };
+      if (String(url).includes('/arphic_copyleft/animcjk/')) {
+        shardFetches.push(String(url));
+        return { ok: false, status: 404, json: async () => null };
+      }
+      return localFetch(url);
     };
 
     const cases = [
@@ -237,7 +289,6 @@ describe('2. Zero NFC/NFKC aliasing, astral-plane codePointAt(0) & fail-closed s
 
       if (!expectApproved) {
         const res = await loadAnimcjkGlyph(ch, {
-          approvedSet,
           fetch: trackingFetch,
           baseUrl: 'http://local.test/',
         });
@@ -247,31 +298,43 @@ describe('2. Zero NFC/NFKC aliasing, astral-plane codePointAt(0) & fail-closed s
     expect(shardFetches).toEqual([]);
   });
 
-  test('surrogate-pair 𠮟 (U+20B9F) uses codePointAt(0) for sharding and rejects multi-grapheme inputs', async () => {
+  test('rejects lone UTF-16 surrogates (\\uD800, \\uDC00 -> null) while handling astral 𠮟 (U+20B9F) via codePointAt(0)', async () => {
+    expect(exactSingleGlyph('\uD800')).toBeNull();
+    expect(exactSingleGlyph('\uDC00')).toBeNull();
+    expect(exactSingleGlyph('\uDFFF')).toBeNull();
+    expect(animcjkShardId('\uD800')).toBeNull();
+    expect(animcjkShardId('\uDC00')).toBeNull();
+    expect(isAnimcjkApproved('\uD800', new Set(['\uD800']))).toBe(false);
+    expect(getStrokePaths('\uD800', strokesMap)).toBeNull();
+
     expect('𠮟'.length).toBe(2); // UTF-16 surrogate pair
     expect(exactSingleGlyph('𠮟')).toBe('𠮟');
-    expect(exactSingleGlyph('永学')).toBe('');
-    expect(exactSingleGlyph(' 永')).toBe('');
-    expect(exactSingleGlyph('')).toBe('');
-    expect(exactSingleGlyph(null)).toBe('');
+    expect(exactSingleGlyph('永学')).toBeNull();
+    expect(exactSingleGlyph(' 永')).toBeNull();
+    expect(exactSingleGlyph('')).toBeNull();
+    expect(exactSingleGlyph(null)).toBeNull();
 
     // U+20B9F = 134047; 134047 % 16 = 15 = '0f' (charCodeAt(0)=0xD842 would wrongly give '02')
     expect(animcjkShardId('𠮟')).toBe('0f');
     expect(animcjkShardId('永学')).toBeNull();
 
-    // Synthetic approval test proving astral-plane shard URL uses '0f.json' and 404 returns null cleanly
+    // Isolated mock manifest approving 𠮟 proves astral-plane shard URL uses '0f.json' and 404 returns null cleanly
     const requested = [];
-    const syntheticApproved = new Set(['𠮟']);
     const glyph = await loadAnimcjkGlyph('𠮟', {
-      approvedSet: syntheticApproved,
       baseUrl: 'http://local.test/',
       fresh: true,
       fetch: async (url) => {
         requested.push(String(url));
+        if (String(url).endsWith('animcjk-equivalence.json')) {
+          return { ok: true, status: 200, json: async () => ({ approved: ['𠮟'] }) };
+        }
         return { ok: false, status: 404, json: async () => null };
       },
     });
-    expect(requested).toEqual(['http://local.test/data/arphic_copyleft/animcjk/0f.json']);
+    expect(requested).toEqual([
+      'http://local.test/data/original/animcjk-equivalence.json',
+      'http://local.test/data/arphic_copyleft/animcjk/0f.json',
+    ]);
     expect(glyph).toBeNull();
 
     // Reject multi-grapheme / whitespace strings in all predicates
@@ -284,7 +347,6 @@ describe('2. Zero NFC/NFKC aliasing, astral-plane codePointAt(0) & fail-closed s
     const { fetcher: localFetch } = makeLocalDataFetch();
     const atlas = await loadStrokeAtlas({ fetch: localFetch, baseUrl: 'http://local.test/' });
 
-    // Missing 404 shard for approved '永' -> returns null, resolveLbmGlyphSource falls back to 'kanjivg'
     const missingShardFetch = async (url) => {
       if (String(url).includes('animcjk-equivalence.json')) {
         return localFetch(url);
@@ -292,7 +354,6 @@ describe('2. Zero NFC/NFKC aliasing, astral-plane codePointAt(0) & fail-closed s
       return { ok: false, status: 404, json: async () => null };
     };
     const glyph = await loadAnimcjkGlyph('永', {
-      approvedSet,
       fetch: missingShardFetch,
       baseUrl: 'http://local.test/',
       fresh: true,
@@ -301,7 +362,6 @@ describe('2. Zero NFC/NFKC aliasing, astral-plane codePointAt(0) & fail-closed s
 
     const resolved = await resolveLbmGlyphSource('永', {
       atlas,
-      approvedSet,
       fetch: missingShardFetch,
       baseUrl: 'http://local.test/',
       fresh: true,
@@ -311,7 +371,6 @@ describe('2. Zero NFC/NFKC aliasing, astral-plane codePointAt(0) & fail-closed s
     expect(resolved.animcjkGlyph).toBeNull();
     expect(resolved.paths).toHaveLength(5);
 
-    // Missing/404 equivalence manifest approves nothing (fail-closed)
     const deadManifestSet = await loadAnimcjkEquivalence({
       fetch: async () => ({ ok: false, status: 500, json: async () => null }),
       baseUrl: 'http://local.test/',
@@ -329,7 +388,7 @@ describe('2. Zero NFC/NFKC aliasing, astral-plane codePointAt(0) & fail-closed s
   });
 });
 
-describe('3. Singleton caches, zero-cycle architecture & superseded duplicate removal', () => {
+describe('3. Singleton caches, primeStrokeAtlas sharing, zero-cycle architecture & duplicate removal', () => {
   beforeEach(() => {
     resetStrokePlayerCaches();
   });
@@ -373,6 +432,26 @@ describe('3. Singleton caches, zero-cycle architecture & superseded duplicate re
     expect(e1.has('永')).toBe(true);
   });
 
+  test('primeStrokeAtlas and window.__BUNKI_STROKE_ATLAS__ reuse Corridor boot atlas with ZERO network fetches', async () => {
+    const prevFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = async () => {
+        throw new Error('Network unavailable — must not refetch primed stroke atlas');
+      };
+      primeStrokeAtlas({ 永: ['M45,12 L55,20', 'M30,36 L55,36'] });
+      const atlas = await loadStrokeAtlas();
+      expect(getStrokePaths('永', atlas)).toHaveLength(2);
+      expect(getStrokePaths('永')).toHaveLength(2);
+      expect(hasKanjiVgStrokes('永')).toBe(true);
+      expect(getStrokeStartPoints('永')).toEqual([
+        { n: 1, x: 45, y: 12 },
+        { n: 2, x: 30, y: 36 },
+      ]);
+    } finally {
+      globalThis.fetch = prevFetch;
+    }
+  });
+
   test('supports preloaded window.__CORRIDOR_DATA__ injection with zero network fetch', async () => {
     const prev = globalThis.__CORRIDOR_DATA__;
     try {
@@ -388,7 +467,7 @@ describe('3. Singleton caches, zero-cycle architecture & superseded duplicate re
     }
   });
 
-  test('stroke-player.mjs has ZERO circular imports from corridor.js or worlds.mjs', () => {
+  test('stroke-player.mjs has ZERO circular imports from corridor.js or worlds.mjs and corridor-ink.js exposes pause/resume', () => {
     const src = readFileSync(join(CORRIDOR, 'modules/stroke-player.mjs'), 'utf8');
     const ast = parseAcorn(src, { ecmaVersion: 'latest', sourceType: 'module' });
     const specifiers = [];
@@ -416,13 +495,17 @@ describe('3. Singleton caches, zero-cycle architecture & superseded duplicate re
     expect(specifiers.every((s) => !s.includes('corridor.js') && !s.includes('worlds.mjs'))).toBe(true);
     expect(forbiddenCalls).toEqual([]);
     expect(MISSING_KANJIVG_MESSAGE).toBe('KanjiVG 未収録：書き順アニメーションなし');
+
+    // Verify corridor-ink.js exposes pause() and resume() on both GPU & GL2 handles
+    const inkSrc = readFileSync(join(CORRIDOR, 'corridor-ink.js'), 'utf8');
+    expect([...inkSrc.matchAll(/\bpause\(\)\s*\{/gu)]).toHaveLength(2);
+    expect([...inkSrc.matchAll(/\bresume\(\)\s*\{/gu)]).toHaveLength(2);
   });
 
   test('poster-strokes.mjs and prototypes/drift/data/strokes.json are deleted with zero runtime callers', () => {
     expect(existsSync(join(CORRIDOR, 'poster/poster-strokes.mjs'))).toBe(false);
     expect(existsSync(join(REPO, 'prototypes/drift/data/strokes.json'))).toBe(false);
 
-    // Verify all 3 poster callers now import ../modules/stroke-player.mjs
     for (const rel of [
       'poster/poster-app.mjs',
       'poster/poster-canvas.mjs',
@@ -433,7 +516,6 @@ describe('3. Singleton caches, zero-cycle architecture & superseded duplicate re
       expect(text, rel).not.toContain('poster-strokes');
     }
 
-    // Verify zero runtime references across prototypes/corridor
     const runtimeFiles = walkFiles(CORRIDOR).filter((f) => /\.(?:m?js|css|html)$/u.test(f));
     for (const file of runtimeFiles) {
       const text = readFileSync(file, 'utf8');
@@ -441,13 +523,12 @@ describe('3. Singleton caches, zero-cycle architecture & superseded duplicate re
       expect(text, `stale drift/data/strokes ref in ${file}`).not.toContain('drift/data/strokes');
     }
 
-    // Verify corridor authored closure still parses cleanly with zero declaration collisions
     const authored = readAuthoredCorridor(CORRIDOR);
     expect(authored.files.length).toBeGreaterThan(10);
   });
 });
 
-describe('4. Real browser Playwright verification (reduced-motion, unstroked Wall, LBM gating, Poster smoke)', () => {
+describe('4. Real browser Playwright verification (reduced-motion, state machine, LBM lifecycle, unstroked Wall, Poster)', () => {
   const strokesMap = readJson(join(DATA, 'share_alike/strokes.json')).strokes;
   const wallDoc = readJson(join(CORRIDOR, 'sky/star7/wall.json'));
   const wallChars = Object.keys(wallDoc.info);
@@ -590,7 +671,115 @@ describe('4. Real browser Playwright verification (reduced-motion, unstroked Wal
     expect(result.gaku.playing).toBe(false);
   }, 60000);
 
-  test('full-motion rAF playback supports play/pause/replay/step/speed/numbers and clean destroy()', async () => {
+  test('live prefers-reduced-motion toggle mid-playback immediately cancels rAF, shows all strokes + labels 1..N, schedules 0 further frames', async () => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await silenceBrowserAudio(context);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    page.on('pageerror', (e) => errors.push(String(e)));
+
+    await page.goto(`${origin}/__stroke-player-harness.html`, { waitUntil: 'load' });
+    await page.waitForFunction(() => Boolean(window.__SP__), null, { timeout: 10000 });
+
+    const res = await page.evaluate(async () => {
+      let nowMs = 1000;
+      const origNow = window.performance.now.bind(window.performance);
+      window.performance.now = () => nowMs;
+
+      let nextId = 1;
+      const pending = new Map();
+      const cancelled = [];
+      let scheduledAfterToggle = 0;
+      let toggled = false;
+      window.requestAnimationFrame = (cb) => {
+        if (toggled) scheduledAfterToggle += 1;
+        const id = nextId++;
+        pending.set(id, cb);
+        return id;
+      };
+      window.cancelAnimationFrame = (id) => {
+        cancelled.push(id);
+        pending.delete(id);
+      };
+
+      const listeners = new Set();
+      const fakeMql = {
+        matches: false,
+        media: '(prefers-reduced-motion: reduce)',
+        addEventListener: (_type, fn) => listeners.add(fn),
+        removeEventListener: (_type, fn) => listeners.delete(fn),
+      };
+      const origMatchMedia = window.matchMedia.bind(window);
+      window.matchMedia = (q) => (q === '(prefers-reduced-motion: reduce)' ? fakeMql : origMatchMedia(q));
+
+      try {
+        const { mountStrokePlayer } = window.__SP__;
+        const box = document.getElementById('mount');
+        const player = mountStrokePlayer(box, { char: '学', autoplay: true, showNumbers: false });
+        await player.ready;
+
+        // Tick once mid-playback (stroke 1 partially drawn)
+        nowMs += 150;
+        const [firstId, firstCb] = [...pending.entries()][0];
+        pending.delete(firstId);
+        firstCb(nowMs);
+
+        const beforeToggle = {
+          playing: player.isPlaying(),
+          pendingCount: pending.size,
+          reducedAttr: box.dataset.reducedMotion,
+          numLabels: box.querySelectorAll('.kp-stroke-nums text').length,
+          currentStroke: player.getState().currentStroke,
+        };
+
+        // Enable prefers-reduced-motion: reduce live mid-playback
+        toggled = true;
+        fakeMql.matches = true;
+        for (const fn of listeners) fn({ matches: true, media: fakeMql.media });
+
+        const afterToggle = {
+          playing: player.isPlaying(),
+          pendingCount: pending.size,
+          cancelledCount: cancelled.length,
+          scheduledAfterToggle,
+          reducedAttr: box.dataset.reducedMotion,
+          currentStroke: player.getState().currentStroke,
+          offsets: [...box.querySelectorAll('.kp-stroke-inks path')].map((p) =>
+            Number.parseFloat(p.style.strokeDashoffset || 'NaN'),
+          ),
+          labels: [...box.querySelectorAll('.kp-stroke-nums text')].map((t) => t.textContent),
+        };
+        player.destroy();
+        return { beforeToggle, afterToggle, remainingListeners: listeners.size };
+      } finally {
+        window.performance.now = origNow;
+        window.matchMedia = origMatchMedia;
+      }
+    });
+
+    await context.close();
+
+    expect(errors).toEqual([]);
+    expect(res.beforeToggle.playing).toBe(true);
+    expect(res.beforeToggle.pendingCount).toBe(1);
+    expect(res.beforeToggle.reducedAttr).toBe('0');
+    expect(res.beforeToggle.numLabels).toBe(0);
+
+    expect(res.afterToggle.playing).toBe(false);
+    expect(res.afterToggle.pendingCount).toBe(0);
+    expect(res.afterToggle.cancelledCount).toBeGreaterThanOrEqual(1);
+    expect(res.afterToggle.scheduledAfterToggle).toBe(0);
+    expect(res.afterToggle.reducedAttr).toBe('1');
+    expect(res.afterToggle.currentStroke).toBe(8);
+    expect(res.afterToggle.offsets).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(res.afterToggle.labels).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
+    expect(res.remainingListeners).toBe(0);
+  }, 60000);
+
+  test('toggling stroke numbers mid-replay (at stroke 2 of 3) and at step 0 NEVER jumps playback position or clock anchor', async () => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     await silenceBrowserAudio(context);
     const page = await context.newPage();
@@ -605,68 +794,404 @@ describe('4. Real browser Playwright verification (reduced-motion, unstroked Wal
     await page.waitForFunction(() => Boolean(window.__SP__), null, { timeout: 10000 });
 
     const res = await page.evaluate(async () => {
+      let nowMs = 5000;
+      window.performance.now = () => nowMs;
+      let nextId = 1;
+      const pending = new Map();
+      window.requestAnimationFrame = (cb) => {
+        const id = nextId++;
+        pending.set(id, cb);
+        return id;
+      };
+      window.cancelAnimationFrame = (id) => pending.delete(id);
+
+      const tick = (deltaMs) => {
+        nowMs += deltaMs;
+        const entry = [...pending.entries()][0];
+        if (!entry) return false;
+        pending.delete(entry[0]);
+        entry[1](nowMs);
+        return true;
+      };
+
+      const { mountStrokePlayer } = window.__SP__;
+      const box = document.getElementById('mount');
+      // 川 has 3 strokes
+      const player = mountStrokePlayer(box, { char: '川', autoplay: true, showNumbers: false });
+      await player.ready;
+
+      // Advance clock until we are strictly inside stroke 2 (partially drawn)
+      let guard = 0;
+      while (player.getState().currentStroke < 2 && guard < 30) {
+        tick(50);
+        guard += 1;
+      }
+      // Advance slightly inside stroke 2 so it is visibly mid-stroke
+      tick(40);
+      const offsetsNow = () =>
+        [...box.querySelectorAll('.kp-stroke-inks path')].map((p) =>
+          Number.parseFloat(p.style.strokeDashoffset || 'NaN'),
+        );
+      const labelsNow = () => [...box.querySelectorAll('.kp-stroke-nums text')].map((t) => t.textContent);
+
+      const beforeNumToggle = {
+        stroke: player.getState().currentStroke,
+        playing: player.isPlaying(),
+        offsets: offsetsNow(),
+        labels: labelsNow(),
+      };
+
+      // Toggle numbers ON, then OFF, then ON without advancing clock
+      player.setShowNumbers(true);
+      const afterOn = {
+        stroke: player.getState().currentStroke,
+        playing: player.isPlaying(),
+        offsets: offsetsNow(),
+        labels: labelsNow(),
+      };
+      player.setShowNumbers(false);
+      const afterOff = {
+        stroke: player.getState().currentStroke,
+        playing: player.isPlaying(),
+        offsets: offsetsNow(),
+        labels: labelsNow(),
+      };
+      player.setShowNumbers(true);
+
+      // Next frame must continue monotonically forward along stroke 2 (never jump back to stroke 1!)
+      tick(40);
+      const afterNextTick = {
+        stroke: player.getState().currentStroke,
+        offsets: offsetsNow(),
+        labels: labelsNow(),
+      };
+
+      // Part B: At step 0, toggling stroke numbers must STAY at step 0 (never jump to completed glyph!)
+      player.goToStep(0);
+      const atStep0Before = {
+        stroke: player.getState().currentStroke,
+        offsets: offsetsNow(),
+      };
+      player.setShowNumbers(false);
+      const atStep0Off = {
+        stroke: player.getState().currentStroke,
+        offsets: offsetsNow(),
+        labels: labelsNow(),
+      };
+      player.setShowNumbers(true);
+      const atStep0On = {
+        stroke: player.getState().currentStroke,
+        offsets: offsetsNow(),
+        labels: labelsNow(),
+      };
+
+      player.destroy();
+      return { beforeNumToggle, afterOn, afterOff, afterNextTick, atStep0Before, atStep0Off, atStep0On };
+    });
+
+    await context.close();
+
+    expect(errors).toEqual([]);
+    expect(res.beforeNumToggle.stroke).toBe(2);
+    expect(res.beforeNumToggle.playing).toBe(true);
+    expect(res.beforeNumToggle.labels).toEqual([]);
+
+    // Exact same stroke & dashoffsets preserved when toggling numbers ON and OFF
+    expect(res.afterOn.stroke).toBe(2);
+    expect(res.afterOn.playing).toBe(true);
+    expect(res.afterOn.offsets).toEqual(res.beforeNumToggle.offsets);
+    expect(res.afterOn.labels).toEqual(['1', '2', '3']);
+
+    expect(res.afterOff.stroke).toBe(2);
+    expect(res.afterOff.playing).toBe(true);
+    expect(res.afterOff.offsets).toEqual(res.beforeNumToggle.offsets);
+    expect(res.afterOff.labels).toEqual([]);
+
+    // Monotonic forward advance after toggle (stroke >= 2, stroke 2 dashoffset strictly decreased)
+    expect(res.afterNextTick.stroke).toBeGreaterThanOrEqual(2);
+    expect(res.afterNextTick.offsets[1]).toBeLessThan(res.beforeNumToggle.offsets[1]);
+    expect(res.afterNextTick.labels).toEqual(['1', '2', '3']);
+
+    // Step 0 stays strictly at step 0 with all 3 strokes hidden
+    expect(res.atStep0Before.stroke).toBe(0);
+    expect(res.atStep0Before.offsets.every((v) => v > 0)).toBe(true);
+    expect(res.atStep0Off.stroke).toBe(0);
+    expect(res.atStep0Off.offsets).toEqual(res.atStep0Before.offsets);
+    expect(res.atStep0Off.labels).toEqual([]);
+    expect(res.atStep0On.stroke).toBe(0);
+    expect(res.atStep0On.offsets).toEqual(res.atStep0Before.offsets);
+    expect(res.atStep0On.labels).toEqual(['1', '2', '3']);
+  }, 60000);
+
+  test('Tier 1 LBM lifecycle: autoplay:false, genuine pause/resume, switch teardown (一 → 二 → destroy), stale GPU fallback guard, and reduced-motion stepping', async () => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await silenceBrowserAudio(context);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    page.on('pageerror', (e) => errors.push(String(e)));
+
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(`${origin}/__stroke-player-harness.html`, { waitUntil: 'load' });
+    await page.waitForFunction(() => Boolean(window.__SP__), null, { timeout: 10000 });
+
+    const lifecycle = await page.evaluate(async () => {
       const { mountStrokePlayer } = window.__SP__;
       const mount = document.getElementById('mount');
-      const player = mountStrokePlayer(mount, { char: '学', autoplay: true, speed: 'normal' });
-      await player.ready;
-      const playingAtStart = player.isPlaying();
-      await new Promise((r) => window.setTimeout(r, 80));
-      player.pause();
-      const playingAfterPause = player.isPlaying();
 
-      player.goToStep(3);
-      const afterStep3 = {
-        current: player.getState().currentStroke,
-        offsets: [...mount.querySelectorAll('.kp-stroke-inks path')].map((p) =>
-          Number.parseFloat(p.style.strokeDashoffset || '0'),
+      // --- Part A: autoplay:false, pause(), resume() (play without restart), and complete -> play (rewrite) ---
+      const boxA = document.createElement('div');
+      mount.append(boxA);
+      const aLog = { paintStill: 0, startInk: 0, pause: 0, resume: 0, rewrite: 0, stop: 0 };
+      let activeSpecA = null;
+      let pausedA = false;
+
+      const inkModuleA = {
+        deriveStrokes: (s) => s.map((_, i) => ({ id: i })),
+        strokesFromKanjiVG: (p) => p.map((_, i) => ({ id: i })),
+        paintStillFor: () => {
+          aLog.paintStill += 1;
+        },
+        startInk: async (_canvas, spec) => {
+          aLog.startInk += 1;
+          activeSpecA = spec;
+          pausedA = false;
+          spec.onPhase?.('writing');
+          return {
+            kind: 'stub',
+            ondead: null,
+            setSpeed: () => {},
+            pause: () => {
+              aLog.pause += 1;
+              pausedA = true;
+              spec.onPhase?.('paused');
+            },
+            resume: () => {
+              aLog.resume += 1;
+              pausedA = false;
+              spec.onPhase?.('resumed');
+            },
+            rewrite: () => {
+              aLog.rewrite += 1;
+              pausedA = false;
+              spec.onPhase?.('writing');
+            },
+            stop: () => {
+              aLog.stop += 1;
+            },
+          };
+        },
+      };
+
+      const pA = mountStrokePlayer(boxA, {
+        char: '学',
+        tier: 'lbm',
+        autoplay: false,
+        inkModule: inkModuleA,
+      });
+      await pA.ready;
+      const afterAutoplayFalse = {
+        playing: pA.isPlaying(),
+        tierActive: boxA.dataset.tierActive,
+        startInk: aLog.startInk,
+        paintStill: aLog.paintStill,
+      };
+
+      // Play from idle -> launches startInk, advances strokes 1 and 2
+      pA.play();
+      await new Promise((r) => window.setTimeout(r, 20));
+      activeSpecA.onStroke(0);
+      activeSpecA.onStroke(1);
+      const beforePause = {
+        playing: pA.isPlaying(),
+        currentStroke: pA.getState().currentStroke,
+        startInk: aLog.startInk,
+      };
+
+      // Pause genuinely halts brush & counter
+      pA.pause();
+      // Even if a stray stroke callback fires while paused, counter must NOT advance
+      activeSpecA.onStroke(2);
+      const whilePaused = {
+        playing: pA.isPlaying(),
+        pausedFlag: pausedA,
+        pauseCalls: aLog.pause,
+        currentStroke: pA.getState().currentStroke,
+      };
+
+      // Play from paused -> resumes WITHOUT calling rewrite() or resetting stroke to 0!
+      pA.play();
+      const afterResume = {
+        playing: pA.isPlaying(),
+        pausedFlag: pausedA,
+        resumeCalls: aLog.resume,
+        rewriteCalls: aLog.rewrite,
+        currentStroke: pA.getState().currentStroke,
+      };
+      activeSpecA.onStroke(2);
+      const afterContinuedStroke = pA.getState().currentStroke;
+
+      // Finish -> then play() restarts via rewrite()
+      activeSpecA.onPhase('done');
+      const afterDone = { playing: pA.isPlaying(), currentStroke: pA.getState().currentStroke };
+      pA.play();
+      const afterReplayDone = { playing: pA.isPlaying(), rewriteCalls: aLog.rewrite };
+      pA.destroy();
+
+      // --- Part B: Character switch (一 → 二 → destroy) stops BOTH handles & blocks delayed GPU fallback ---
+      const boxB = document.createElement('div');
+      mount.append(boxB);
+      const handles = [];
+      let mountIdx = 0;
+      const inkModuleB = {
+        deriveStrokes: (s) => s.map((_, i) => ({ id: i })),
+        strokesFromKanjiVG: (p) => p.map((_, i) => ({ id: i })),
+        paintStillFor: () => {},
+        startInk: async (_canvas, spec) => {
+          const idx = ++mountIdx;
+          const rec = { idx, stopped: 0, spec };
+          const h = {
+            kind: 'stub',
+            ondead: null,
+            setSpeed: () => {},
+            pause: () => {},
+            resume: () => {},
+            rewrite: () => {},
+            stop: () => {
+              rec.stopped += 1;
+            },
+          };
+          rec.handle = h;
+          handles.push(rec);
+          return h;
+        },
+      };
+
+      const pB = mountStrokePlayer(boxB, { char: '一', tier: 'lbm', autoplay: true, inkModule: inkModuleB });
+      await pB.ready;
+      const firstStoppedBeforeSwitch = handles[0].stopped;
+      await pB.setKanji('二', true);
+      const firstStoppedAfterSwitch = handles[0].stopped;
+      const secondStoppedBeforeDestroy = handles[1].stopped;
+
+      // Fire stale delayed callbacks from 一 (freshCanvas + ondead + onStroke) while 二 is mounted!
+      const liveCanvasTwo = boxB.querySelector('canvas');
+      let staleFreshCanvasThrew = false;
+      try {
+        handles[0].spec.freshCanvas();
+      } catch {
+        staleFreshCanvasThrew = true;
+      }
+      handles[0].handle.ondead?.();
+      handles[0].spec.onStroke?.(0);
+      const canvasTwoPreserved = boxB.querySelector('canvas') === liveCanvasTwo;
+      const tierStillLbm = boxB.dataset.tierActive === 'lbm';
+      const strokeNotClobbered = pB.getState().currentStroke === 0;
+
+      pB.destroy();
+      const bothStoppedAfterDestroy = handles.map((h) => h.stopped);
+
+      // --- Part C: Reduced-motion Tier 1 stepping visibly switches to stepped SVG ---
+      const boxC = document.createElement('div');
+      mount.append(boxC);
+      const pC = mountStrokePlayer(boxC, {
+        char: '川',
+        tier: 'lbm',
+        reducedMotion: true,
+        inkModule: inkModuleB,
+      });
+      await pC.ready;
+      const reducedTierBeforeStep = {
+        tierActive: boxC.dataset.tierActive,
+        canvasCount: boxC.querySelectorAll('canvas').length,
+        currentStroke: pC.getState().currentStroke,
+      };
+      pC.goToStep(1);
+      const reducedTierAfterStep1 = {
+        tierActive: boxC.dataset.tierActive,
+        canvasCount: boxC.querySelectorAll('canvas').length,
+        currentStroke: pC.getState().currentStroke,
+        inkOpacity: getComputedStyle(boxC.querySelector('.kp-stroke-inks')).opacity,
+        offsets: [...boxC.querySelectorAll('.kp-stroke-inks path')].map((p) =>
+          Number.parseFloat(p.style.strokeDashoffset || 'NaN'),
         ),
       };
-      player.stepNext();
-      const afterStepNext = player.getState().currentStroke;
-      player.stepPrev();
-      const afterStepPrev = player.getState().currentStroke;
-
-      player.setSpeed('fast');
-      const speedFast = { speed: player.getSpeed(), attr: mount.dataset.speed };
-      player.setShowNumbers(true);
-      const numLabels = [...mount.querySelectorAll('.kp-stroke-nums text')].map(
-        (t) => t.textContent,
-      );
-
-      player.replay();
-      const playingAfterReplay = player.isPlaying();
-      player.destroy();
-      const playingAfterDestroy = player.isPlaying();
+      pC.destroy();
 
       return {
-        reducedAttr: mount.dataset.reducedMotion,
-        playingAtStart,
-        playingAfterPause,
-        afterStep3,
-        afterStepNext,
-        afterStepPrev,
-        speedFast,
-        numLabels,
-        playingAfterReplay,
-        playingAfterDestroy,
+        afterAutoplayFalse,
+        beforePause,
+        whilePaused,
+        afterResume,
+        afterContinuedStroke,
+        afterDone,
+        afterReplayDone,
+        firstStoppedBeforeSwitch,
+        firstStoppedAfterSwitch,
+        secondStoppedBeforeDestroy,
+        staleFreshCanvasThrew,
+        canvasTwoPreserved,
+        tierStillLbm,
+        strokeNotClobbered,
+        bothStoppedAfterDestroy,
+        reducedTierBeforeStep,
+        reducedTierAfterStep1,
       };
     });
 
     await context.close();
 
     expect(errors).toEqual([]);
-    expect(res.reducedAttr).toBe('0');
-    expect(res.playingAtStart).toBe(true);
-    expect(res.playingAfterPause).toBe(false);
-    expect(res.afterStep3.current).toBe(3);
-    expect(res.afterStep3.offsets.slice(0, 3)).toEqual([0, 0, 0]);
-    expect(res.afterStep3.offsets.slice(3).every((v) => v > 0)).toBe(true);
-    expect(res.afterStepNext).toBe(4);
-    expect(res.afterStepPrev).toBe(3);
-    expect(res.speedFast).toEqual({ speed: 2.2, attr: 'fast' });
-    expect(res.numLabels).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
-    expect(res.playingAfterReplay).toBe(true);
-    expect(res.playingAfterDestroy).toBe(false);
+    // Part A assertions
+    expect(lifecycle.afterAutoplayFalse).toEqual({
+      playing: false,
+      tierActive: 'lbm-still',
+      startInk: 0,
+      paintStill: 1,
+    });
+    expect(lifecycle.beforePause).toEqual({ playing: true, currentStroke: 2, startInk: 1 });
+    expect(lifecycle.whilePaused).toEqual({
+      playing: false,
+      pausedFlag: true,
+      pauseCalls: 1,
+      currentStroke: 2,
+    });
+    expect(lifecycle.afterResume).toEqual({
+      playing: true,
+      pausedFlag: false,
+      resumeCalls: 1,
+      rewriteCalls: 0,
+      currentStroke: 2,
+    });
+    expect(lifecycle.afterContinuedStroke).toBe(3);
+    expect(lifecycle.afterDone).toEqual({ playing: false, currentStroke: 8 });
+    expect(lifecycle.afterReplayDone).toEqual({ playing: true, rewriteCalls: 1 });
+
+    // Part B assertions
+    expect(lifecycle.firstStoppedBeforeSwitch).toBe(0);
+    expect(lifecycle.firstStoppedAfterSwitch).toBe(1);
+    expect(lifecycle.secondStoppedBeforeDestroy).toBe(0);
+    expect(lifecycle.staleFreshCanvasThrew).toBe(true);
+    expect(lifecycle.canvasTwoPreserved).toBe(true);
+    expect(lifecycle.tierStillLbm).toBe(true);
+    expect(lifecycle.strokeNotClobbered).toBe(true);
+    expect(lifecycle.bothStoppedAfterDestroy).toEqual([1, 1]);
+
+    // Part C assertions (reduced-motion Tier 1 stepping updates visible stage)
+    expect(lifecycle.reducedTierBeforeStep).toEqual({
+      tierActive: 'lbm-still',
+      canvasCount: 1,
+      currentStroke: 3,
+    });
+    expect(lifecycle.reducedTierAfterStep1.tierActive).toBe('svg');
+    expect(lifecycle.reducedTierAfterStep1.canvasCount).toBe(0);
+    expect(lifecycle.reducedTierAfterStep1.currentStroke).toBe(1);
+    expect(lifecycle.reducedTierAfterStep1.inkOpacity).toBe('1');
+    expect(lifecycle.reducedTierAfterStep1.offsets[0]).toBe(0);
+    expect(lifecycle.reducedTierAfterStep1.offsets[1]).toBeGreaterThan(0);
+    expect(lifecycle.reducedTierAfterStep1.offsets[2]).toBeGreaterThan(0);
   }, 60000);
 
   test('unstroked Wall kanji render honest missing-KanjiVG UI state with zero synthetic paths and glyph >= 28px', async () => {
@@ -767,6 +1292,8 @@ describe('4. Real browser Playwright verification (reduced-motion, unstroked Wal
               kind: 'stub',
               ondead: null,
               setSpeed: () => {},
+              pause: () => {},
+              resume: () => {},
               rewrite: () => {},
               stop: () => {
                 log.stopped += 1;
@@ -776,7 +1303,6 @@ describe('4. Real browser Playwright verification (reduced-motion, unstroked Wal
         };
       };
 
-      // Probe unapproved chars FIRST to prove zero shard requests happen before '永'
       for (const ch of ['経', '衷', '剝', '𠮟', '丑', '永']) {
         const box = document.createElement('div');
         mount.append(box);
@@ -784,6 +1310,7 @@ describe('4. Real browser Playwright verification (reduced-motion, unstroked Wal
         const player = mountStrokePlayer(box, {
           char: ch,
           tier: 'lbm',
+          autoplay: true,
           inkModule,
         });
         await player.ready;
@@ -822,16 +1349,18 @@ describe('4. Real browser Playwright verification (reduced-motion, unstroked Wal
     expect(byChar['永'].derive).toBe(1);
     expect(byChar['永'].kvg).toBe(0);
 
-    // Only 永's single shard (`'永'.codePointAt(0) % 16 === 0x6c38 % 16 === 8 -> '08'`) was ever fetched!
     expect(shardRequests).toEqual(['/data/arphic_copyleft/animcjk/08.json']);
   }, 60000);
 
-  test('Kanji Poster (poster-app.mjs + poster-practice.mjs) smoke check across approved (永), rejected (経), and unstroked Wall (丑)', async () => {
+  test('Kanji Poster shares Corridor boot strokes.json singleton (0 redundant fetches, survives aborted post-boot fetch), walks 永/経/丑, and syncs reduced-motion toggle', async () => {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     await silenceBrowserAudio(context);
     const page = await context.newPage();
     const errors = [];
     const animcjkRequests = [];
+    const postBootStrokesRequests = [];
+    let bootComplete = false;
+
     page.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text());
     });
@@ -839,17 +1368,22 @@ describe('4. Real browser Playwright verification (reduced-motion, unstroked Wal
     page.on('request', (req) => {
       const p = new URL(req.url()).pathname;
       if (p.includes('/data/arphic_copyleft/animcjk/')) animcjkRequests.push(p);
+      if (bootComplete && p.endsWith('/data/share_alike/strokes.json')) {
+        postBootStrokesRequests.push(p);
+      }
     });
 
     await page.goto(`${origin}/index.html?entry=drift&ui=bi`, { waitUntil: 'load' });
     await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 30000 });
     await page.waitForSelector('#bunki-poster-root', { state: 'attached', timeout: 20000 });
 
-    // Open Kanji Poster via its native event (from its native drift view)
+    // After Corridor boot has primed window.__BUNKI_STROKE_ATLAS__, abort any redundant strokes.json fetch!
+    bootComplete = true;
+    await page.route('**/data/share_alike/strokes.json', (route) => route.abort());
+
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('bunki:open-poster')));
     await page.waitForSelector('#bunki-poster-root:not(.is-hidden)', { timeout: 20000 });
 
-    // Switch corpus scope to All Kanken (5,477 Wall kanji) and wait for wall.json enrichment
     await page.locator('#bunki-poster-root [data-pop="scope"]').click();
     await page.locator('#bunki-poster-root [data-el="pop-scope"] button').nth(2).click();
     await page.waitForFunction(
@@ -899,18 +1433,18 @@ describe('4. Real browser Playwright verification (reduced-motion, unstroked Wal
       });
     };
 
+    // Approved Jōyō (永): renders 5 paths from Corridor's primed boot singleton with 0 redundant fetches!
     const ei = await inspectPosterKanji('永');
     expect(ei.strokeState).toBe('ready');
     expect(ei.glyphSource).toBe('kanjivg');
     expect(ei.pathCount).toBe(5);
     expect(ei.ctrlsVisibility).toBe('visible');
+    expect(postBootStrokesRequests).toEqual([]);
 
-    // Toggle stroke numbers and replay in Poster
     await page.locator('#bunki-poster-root [data-act="toggle-stroke-nums"]').click();
     expect(await page.locator('#bunki-poster-root .kp-stroke-nums text').count()).toBe(5);
     await page.locator('#bunki-poster-root [data-act="replay-strokes"]').click();
 
-    // Open Poster Practice Atelier on 永 -> step 2 (Strokes)
     await page.locator('#bunki-poster-root [data-act="open-practice"]').click();
     await page.waitForSelector('.kp-at-overlay:not(.is-hidden)', { timeout: 10000 });
     await page.locator('.kp-at-overlay .kp-at-step[data-at-step="strokes"]').click();
@@ -932,7 +1466,6 @@ describe('4. Real browser Playwright verification (reduced-motion, unstroked Wal
     expect(ushi.ctrlsVisibility).toBe('hidden');
     expect(ushi.missingGlyphPx).toBeGreaterThanOrEqual(28);
 
-    // Open Poster Practice Atelier on unstroked 丑 -> step 2 (Strokes) shows honest missing message
     await page.locator('#bunki-poster-root [data-act="open-practice"]').click();
     await page.waitForSelector('.kp-at-overlay:not(.is-hidden)', { timeout: 10000 });
     await page.locator('.kp-at-overlay .kp-at-step[data-at-step="strokes"]').click();
@@ -940,7 +1473,7 @@ describe('4. Real browser Playwright verification (reduced-motion, unstroked Wal
     expect(practiceText).toContain('KanjiVG 未収録：書き順アニメーションなし');
     await page.locator('.kp-at-overlay [data-at="close"]').first().click();
 
-    // Close and re-open Poster to confirm strokeBox survives destroy/reopen cycle cleanly
+    // Close and re-open Poster cleanly
     await page.locator('#bunki-poster-root [data-act="close"]').click();
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('bunki:open-poster')));
     await page.waitForSelector('#bunki-poster-root:not(.is-hidden)', { timeout: 10000 });
@@ -950,7 +1483,60 @@ describe('4. Real browser Playwright verification (reduced-motion, unstroked Wal
 
     await context.close();
 
-    // Poster uses Tier 0 SVG only — ZERO AnimCJK shards ever fetched!
+    // Reduced-motion Poster stroke-number button initial state & first-click hide
+    const rmContext = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      reducedMotion: 'reduce',
+    });
+    await silenceBrowserAudio(rmContext);
+    const rmPage = await rmContext.newPage();
+    rmPage.on('console', (m) => {
+      if (m.type() === 'error') errors.push(`rm: ${m.text()}`);
+    });
+    rmPage.on('pageerror', (e) => errors.push(`rm pageerror: ${String(e)}`));
+
+    await rmPage.goto(`${origin}/index.html?entry=drift&ui=bi`, { waitUntil: 'load' });
+    await rmPage.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 30000 });
+    await rmPage.waitForSelector('#bunki-poster-root', { state: 'attached', timeout: 20000 });
+    await rmPage.evaluate(() => window.dispatchEvent(new CustomEvent('bunki:open-poster')));
+    await rmPage.waitForSelector('#bunki-poster-root:not(.is-hidden)', { timeout: 20000 });
+
+    const rmSearch = rmPage.locator('#bunki-poster-root [data-el="search"]');
+    await rmSearch.fill('永');
+    const rmHit = rmPage.locator('#bunki-poster-root [data-el="ac"] .kp-ac-row', { hasText: '永 ·' }).first();
+    await rmHit.waitFor({ state: 'visible', timeout: 10000 });
+    await rmHit.click();
+    await rmPage.waitForFunction(
+      () => document.querySelector('#bunki-poster-root [data-el="stroke-box"]')?.dataset.strokeState === 'ready',
+      null,
+      { timeout: 15000 },
+    );
+
+    const rmInitial = await rmPage.evaluate(() => {
+      const btn = document.querySelector('#bunki-poster-root [data-el="btn-snums"]');
+      return {
+        numCount: document.querySelectorAll('#bunki-poster-root .kp-stroke-nums text').length,
+        pressed: btn?.getAttribute('aria-pressed'),
+        active: btn?.classList.contains('is-active'),
+      };
+    });
+    expect(rmInitial).toEqual({ numCount: 5, pressed: 'true', active: true });
+
+    // Very first click immediately hides stroke numbers!
+    await rmPage.locator('#bunki-poster-root [data-act="toggle-stroke-nums"]').click();
+    const rmAfterFirstClick = await rmPage.evaluate(() => {
+      const btn = document.querySelector('#bunki-poster-root [data-el="btn-snums"]');
+      return {
+        numCount: document.querySelectorAll('#bunki-poster-root .kp-stroke-nums text').length,
+        pressed: btn?.getAttribute('aria-pressed'),
+        active: btn?.classList.contains('is-active'),
+      };
+    });
+    expect(rmAfterFirstClick).toEqual({ numCount: 0, pressed: 'false', active: false });
+
+    await rmContext.close();
+
+    expect(postBootStrokesRequests).toEqual([]);
     expect(animcjkRequests).toEqual([]);
     expect(errors).toEqual([]);
   }, 120000);

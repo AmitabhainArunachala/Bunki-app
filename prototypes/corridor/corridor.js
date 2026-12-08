@@ -4521,6 +4521,7 @@ async function boot() {
   D.dictionaryDetails = new Map();
   resetDictionaryCaches();
   D.strokes = strokes.strokes;
+  if (typeof globalThis !== 'undefined') globalThis.__BUNKI_STROKE_ATLAS__ = D.strokes;
   D.kmeta = strokes.meta;
   // Optional reference data settles independently of the core rooms.
   void loadReferenceExtra();
