@@ -41,6 +41,7 @@ export function createSharedStudySync(config = {}) {
   let store = null;
   let transport = null;
   let intentClient = null;
+  let intentEndpointSupported = true;
   let attached = false;
   let disposed = false;
   let flight = null;
@@ -56,6 +57,7 @@ export function createSharedStudySync(config = {}) {
   let internal = false;
   let changedDuringInternal = false;
   let unsubscribeStore = null;
+  let unsubscribeIntent = null;
   const holds = new Set();
   const listeners = new Set();
   const eventStops = [];
@@ -205,6 +207,18 @@ export function createSharedStudySync(config = {}) {
     let result;
     try {
       result = await transport.sync();
+      if (result?.state === 'up-to-date' && !result.error && intentEndpointSupported && typeof adapter?.intentJournal?.sync === 'function') {
+        const pendingBefore = adapter.intentJournal.readProjection?.().pendingCount ?? 0;
+        try {
+          await adapter.intentJournal.sync({ syncClient: intentClient });
+        } catch (intentError) {
+          // Only downgrade sync status when unsynced local intents actually failed to push;
+          // a v4-only peer returning 404/501 resolves cleanly as { supported: false }.
+          if (pendingBefore > 0 || (adapter.intentJournal.readProjection?.().pendingCount ?? 0) > 0) {
+            throw intentError;
+          }
+        }
+      }
       if (adapter?.backend?.refresh) await adapter.backend.refresh();
     } catch (error) {
       result = snapshot('error', code(error));
@@ -226,7 +240,8 @@ export function createSharedStudySync(config = {}) {
       // error/blocked prefix waits for an explicit action or a fresh event.
       try {
         const status = await store.status();
-        if (!status.upToDate && !status.blocked && status.pending > 0) schedule();
+        const pendingIntents = adapter?.intentJournal?.readProjection?.().pendingCount ?? 0;
+        if ((!status.upToDate && !status.blocked && status.pending > 0) || pendingIntents > 0) schedule();
       } catch { /* status failure remains visible through the sync result */ }
     }
     return result;
@@ -312,12 +327,41 @@ export function createSharedStudySync(config = {}) {
     }
     adapter = target;
     store = target.store;
-    intentClient = createIntentSyncClient({
+    const intentRequest = async (url, init) => {
+      const response = await request(url, init);
+      if (!response.ok) return response;
+      try {
+        const body = await response.clone().json();
+        const validPull = init?.method === 'GET' && Array.isArray(body?.entries);
+        const validPush = init?.method === 'POST' && Array.isArray(body?.acks);
+        if (!validPull && !validPush) {
+          return new Response(null, { status: 501 });
+        }
+      } catch {
+        return new Response(null, { status: 501 });
+      }
+      return response;
+    };
+    const rawIntentClient = createIntentSyncClient({
       origin,
       scope: target.store.scope,
       getCredential,
       compatibilityHeaders: compatibilityHeaders(),
-      fetch: request,
+      fetch: intentRequest,
+    });
+    intentEndpointSupported = true;
+    intentClient = Object.freeze({
+      capability: rawIntentClient.capability,
+      async pull(options) {
+        const reply = await rawIntentClient.pull(options);
+        if (reply?.supported === false) intentEndpointSupported = false;
+        return reply;
+      },
+      async push(entries) {
+        const reply = await rawIntentClient.push(entries);
+        if (reply?.supported === false) intentEndpointSupported = false;
+        return reply;
+      },
     });
     transport = Object.freeze({
       sync: () => next.sync(),
@@ -337,6 +381,16 @@ export function createSharedStudySync(config = {}) {
         if (internal) { changedDuringInternal = true; return; }
         if (state === 'up-to-date') publish(isOnline() ? 'pending' : 'offline');
         schedule();
+      });
+    }
+    if (typeof adapter?.intentJournal?.subscribe === 'function') {
+      unsubscribeIntent = adapter.intentJournal.subscribe(() => {
+        if (internal) { changedDuringInternal = true; return; }
+        const pendingIntents = adapter.intentJournal.readProjection?.().pendingCount ?? 0;
+        if (pendingIntents > 0) {
+          if (state === 'up-to-date') publish(isOnline() ? 'pending' : 'offline');
+          schedule();
+        }
       });
     }
     watchEvents();
@@ -373,6 +427,10 @@ export function createSharedStudySync(config = {}) {
     if (unsubscribeStore) {
       try { unsubscribeStore(); } catch { /* adapter owns subscription cleanup */ }
       unsubscribeStore = null;
+    }
+    if (unsubscribeIntent) {
+      try { unsubscribeIntent(); } catch { /* adapter owns subscription cleanup */ }
+      unsubscribeIntent = null;
     }
     listeners.clear();
     state = 'disposed';
@@ -415,7 +473,7 @@ export function createSharedStudySync(config = {}) {
     syncIntents,
     reserveNewPermits,
     flushBeforeClose,
-    resumeAfterPairing() { if (!disposed) { transport?.resumeAfterPairing();publish('idle'); } },
+    resumeAfterPairing() { if (!disposed) { intentEndpointSupported = true; transport?.resumeAfterPairing();publish('idle'); } },
     hold,
     release,
     drain,

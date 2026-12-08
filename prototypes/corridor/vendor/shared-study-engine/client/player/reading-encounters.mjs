@@ -321,8 +321,9 @@ export function projectReadingEncounters({
 
 /**
  * One-time selectable Historical Out-of-Library Captures Preview.
- * Identifies historical out-of-library capture events (`targetTaskKey == null`, not in catalog,
- * 0 existing factory requests), deduplicated by distinct normalized surface (e.g., 73 captures -> 65 distinct surfaces).
+ * Identifies historical out-of-library capture events (`targetTaskKey == null`,
+ * 0 existing factory requests), deduplicated by distinct normalized surface
+ * (e.g., 73 historical iPhone captures -> 65 distinct surfaces on real profile).
  */
 export function projectHistoricalCapturePreview({
   captures = [],
@@ -330,6 +331,9 @@ export function projectHistoricalCapturePreview({
   intentProjection = null,
   catalog = [],
   dismissed = false,
+  dismissedKeys = [],
+  installFilter = null,
+  currentInstallId = null,
 } = {}) {
   if (dismissed === true) {
     return deepFreeze({
@@ -347,27 +351,63 @@ export function projectHistoricalCapturePreview({
     if (typeof entry.form === 'string' && entry.form.trim()) catalogTerms.add(normalizeIntentText(entry.form));
   }
 
-  const knownSurfaces = new Set();
+  // Track latest unknown/unsure timestamp vs latest known timestamp per surface so an
+  // earlier 'known' mark superseded by a later 'unknown'/'unsure' does NOT hide the word.
+  const latestKnownTsBySurface = new Map();
+  const latestUnknownTsBySurface = new Map();
   for (const cap of Array.isArray(captures) ? captures : []) {
-    if (cap?.kind === 'known' && typeof cap.surface === 'string') {
-      const s = normalizeIntentText(cap.surface);
-      if (s) knownSurfaces.add(s);
+    if (!cap || typeof cap !== 'object' || typeof cap.surface !== 'string') continue;
+    const s = normalizeIntentText(cap.surface);
+    if (!s) continue;
+    const ts = Number.isFinite(cap.ts) ? cap.ts : 0;
+    if (cap.kind === 'known') {
+      if (ts >= (latestKnownTsBySurface.get(s) ?? -Infinity)) latestKnownTsBySurface.set(s, ts);
+    } else if (cap.kind === 'unknown' || cap.kind === 'unsure') {
+      if (ts >= (latestUnknownTsBySurface.get(s) ?? -Infinity)) latestUnknownTsBySurface.set(s, ts);
     }
+  }
+  const supersededByKnown = (surface) => {
+    const knownTs = latestKnownTsBySurface.get(surface);
+    if (knownTs === undefined) return false;
+    const unknownTs = latestUnknownTsBySurface.get(surface);
+    return unknownTs === undefined || knownTs > unknownTs;
+  };
+
+  const dismissedSet = new Set();
+  for (const item of Array.isArray(dismissedKeys) ? dismissedKeys : []) {
+    if (typeof item === 'string' && item.trim()) dismissedSet.add(normalizeIntentText(item));
   }
 
   const requestedSurfaces = new Set();
   const requestedCaptureIds = new Set();
   for (const req of Array.isArray(existingRequests) ? existingRequests : []) {
     if (!req || typeof req !== 'object') continue;
-    if (typeof req.surface === 'string') requestedSurfaces.add(normalizeIntentText(req.surface));
-    if (typeof req.lemma === 'string') requestedSurfaces.add(normalizeIntentText(req.lemma));
-    if (typeof req.captureEventId === 'string') requestedCaptureIds.add(req.captureEventId);
+    if (typeof req.surface === 'string' && req.surface.trim()) requestedSurfaces.add(normalizeIntentText(req.surface));
+    if (typeof req.lemma === 'string' && req.lemma.trim()) requestedSurfaces.add(normalizeIntentText(req.lemma));
+    if (typeof req.captureEventId === 'string' && req.captureEventId.trim()) requestedCaptureIds.add(req.captureEventId);
+    if (typeof req.id === 'string' && req.id.trim()) requestedCaptureIds.add(req.id);
   }
   for (const req of Object.values(intentProjection?.cardRequests ?? {})) {
-    if (req?.status === 'requested' && typeof req.surface === 'string') {
+    if (req?.status === 'requested' && typeof req.surface === 'string' && req.surface.trim()) {
       requestedSurfaces.add(normalizeIntentText(req.surface));
     }
   }
+
+  const matchesInstall = (cap) => {
+    if (!installFilter) return true;
+    const inst = typeof cap.install === 'string' && cap.install
+      ? cap.install
+      : typeof cap.id === 'string' && cap.id.includes(':')
+        ? cap.id.split(':')[0]
+        : '';
+    if (typeof installFilter === 'function') return installFilter(inst, cap) === true;
+    if (installFilter === 'iphone') return inst.startsWith('iphone-');
+    if (installFilter === 'other-installs' && typeof currentInstallId === 'string' && currentInstallId) {
+      return !inst || inst !== currentInstallId;
+    }
+    if (typeof installFilter === 'string') return inst.startsWith(installFilter);
+    return true;
+  };
 
   const bySurface = new Map();
   let totalOutOfLibraryCaptures = 0;
@@ -378,13 +418,20 @@ export function projectHistoricalCapturePreview({
     // Bare 'lookup', 'known', and 'correction' events are never auto-suggested for card creation.
     if (cap.kind !== 'unknown' && cap.kind !== 'unsure') continue;
     if (cap.targetTaskKey != null) continue;
+    if (!matchesInstall(cap)) continue;
     if (cap.id && requestedCaptureIds.has(cap.id)) continue;
 
     const surface = normalizeIntentText(cap.surface);
     const lemma = normalizeIntentText(cap.lemma ?? '');
     if (!surface) continue;
-    if (catalogTerms.has(surface) || (lemma && catalogTerms.has(lemma))) continue;
-    if (knownSurfaces.has(surface) || (lemma && knownSurfaces.has(lemma))) continue;
+    if (dismissedSet.has(surface) || (lemma && dismissedSet.has(lemma))) continue;
+    // If the capture already carries a canonical v4 resolution with targetTaskKey == null,
+    // the v4 resolver already confirmed it is out-of-library (e.g. a compound like 摂氏零度
+    // whose sub-token 摂氏 is in catalog, or an unresolved homograph). Only apply bare
+    // catalog-term exclusion when no v4 resolution object is present.
+    const hasCanonicalOutOfLibraryResolution = cap.resolution != null && typeof cap.resolution === 'object';
+    if (!hasCanonicalOutOfLibraryResolution && (catalogTerms.has(surface) || (lemma && catalogTerms.has(lemma)))) continue;
+    if (supersededByKnown(surface) || (lemma && supersededByKnown(lemma))) continue;
     if (requestedSurfaces.has(surface) || (lemma && requestedSurfaces.has(lemma))) continue;
 
     totalOutOfLibraryCaptures += 1;

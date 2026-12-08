@@ -96,6 +96,9 @@ export interface MasterySharedReviewRowLike {
   readonly effectiveRating?: number;
   readonly rawRating?: number;
   readonly undoneAt?: string | number | null;
+  readonly ts?: string | number | null;
+  readonly occurredAt?: string | number | null;
+  readonly at?: string | number | null;
 }
 
 export interface MasteryDomainGateDecisionLike {
@@ -103,8 +106,10 @@ export interface MasteryDomainGateDecisionLike {
   readonly type?: string;
   readonly contractId?: string | null;
   readonly admitted?: boolean;
+  readonly reason?: string | null;
   readonly effectiveGrade?: string | null;
   readonly at?: string | number | null;
+  readonly occurredAt?: string | number | null;
 }
 
 export interface MasteryDomainObservationLike {
@@ -114,6 +119,16 @@ export interface MasteryDomainObservationLike {
   readonly at?: string | number | null;
   readonly contractId?: string | null;
   readonly superseded?: boolean;
+  readonly targetId?: string | null;
+  readonly targetRef?: { readonly targetType?: string; readonly targetId?: string } | null;
+  readonly componentIds?: readonly string[] | null;
+  readonly surface?: string | null;
+  readonly reading?: string | null;
+}
+
+export interface MasteryDomainContractLike {
+  readonly contractId?: string;
+  readonly targetComponentId?: string;
 }
 
 export interface MasteryDomainEventLike {
@@ -122,10 +137,15 @@ export interface MasteryDomainEventLike {
   readonly contractId?: string | null;
   readonly grade?: string | null;
   readonly effectiveGrade?: string | null;
+  readonly userConfirmedEasy?: boolean;
   readonly revealedBeforeRecall?: boolean;
   readonly supersededEventId?: string;
   readonly occurredAt?: string | number | null;
   readonly ts?: string | number | null;
+  readonly targetRef?: { readonly targetType?: string; readonly targetId?: string } | null;
+  readonly componentIds?: readonly string[] | null;
+  readonly surface?: string | null;
+  readonly reading?: string | null;
 }
 
 export interface MasterySharedCaptureRowLike {
@@ -155,6 +175,7 @@ export interface MasteryRecordLike {
     | readonly (MasteryCardLike & { readonly contractId?: string })[]
     | Readonly<Record<string, MasteryCardLike | null | undefined>>
     | null;
+  readonly contracts?: readonly MasteryDomainContractLike[] | null;
   readonly gateDecisions?: readonly MasteryDomainGateDecisionLike[] | null;
   readonly observations?: readonly MasteryDomainObservationLike[] | null;
   readonly events?: readonly MasteryDomainEventLike[] | null;
@@ -166,6 +187,11 @@ export interface MasteryTarget {
   readonly id?: string;
   readonly taskKey?: string;
   readonly contractId?: string;
+  readonly componentId?: string;
+  readonly targetComponentId?: string;
+  readonly lexemeId?: string;
+  readonly threadId?: string;
+  readonly surface?: string;
   readonly seq?: string | number | null;
   readonly reading?: string | null;
   readonly identity?: MasteryIdentity | null;
@@ -397,8 +423,13 @@ function findMemoryState(
 
 /**
  * `"Not yet"` holds until an unrevoked Good (`3` / `'good'`) or Easy (`4` / `'easy'`)
- * scheduled review for the same key is appended at or after `cursor`.
- * Hard (`2`), Again (`1`), revoked/superseded reviews, and ungraded drills release nothing.
+ * scheduled review for the same key is appended after `said`:
+ * - Corridor `revlog` compares by array index `>= cursor` (exact Corridor parity).
+ * - Shared-study `reviews` and `@bunki/domain` `gateDecisions` / `events` are separate
+ *   logs and compare strictly by timestamp (`occurredAt > saidAt`), NEVER indexing them
+ *   with Corridor's `revlog` cursor.
+ * - Domain evidence requires gate admission (`admitted === true`); unconfirmed `easy`
+ *   (rejected by `gate.ts:323`) or reveal-forced reviews NEVER release `"Not yet"`.
  */
 export function notYetReleased(
   record: MasteryRecordLike | null | undefined,
@@ -406,9 +437,11 @@ export function notYetReleased(
   cursor: number,
   taskKey?: string | null,
   contractId?: string | null,
+  saidAt?: number | string | null,
 ): boolean {
   if (!record) return false;
   const start = Math.max(0, Number.isFinite(cursor) ? Math.floor(cursor) : 0);
+  const saidAtMs = parseInstantToEpochMs(saidAt);
 
   if (Array.isArray(record.revlog)) {
     const revoked = new Set<number>();
@@ -432,7 +465,8 @@ export function notYetReleased(
 
   if (Array.isArray(record.reviews) && (taskKey || skey)) {
     const matchKey = taskKey || skey;
-    for (let at = start; at < record.reviews.length; at += 1) {
+    const revStart = saidAtMs !== null ? 0 : start;
+    for (let at = revStart; at < record.reviews.length; at += 1) {
       const row = record.reviews[at];
       const grade = row?.effectiveRating ?? row?.rating;
       if (
@@ -441,55 +475,88 @@ export function notYetReleased(
         (grade === 3 || grade === 4) &&
         !row.undoneAt
       ) {
-        return true;
+        const rowTs = parseInstantToEpochMs(row.ts ?? row.occurredAt ?? row.at);
+        if (saidAtMs === null) {
+          return true;
+        }
+        if (rowTs !== null ? rowTs > saidAtMs : at >= start) {
+          return true;
+        }
       }
     }
   }
 
   const domainContractId = contractId ?? taskKey ?? skey;
-  if (Array.isArray(record.gateDecisions) && isNonEmptyString(domainContractId)) {
+  if (isNonEmptyString(domainContractId)) {
     const supersededIds = new Set<string>();
+    const timeByEventId = new Map<string, number>();
     if (Array.isArray(record.observations)) {
       for (const obs of record.observations) {
-        if (obs?.superseded === true && isNonEmptyString(obs.eventId)) {
-          supersededIds.add(obs.eventId);
+        if (!obs || !isNonEmptyString(obs.eventId)) continue;
+        if (obs.superseded === true) supersededIds.add(obs.eventId);
+        const ms = parseInstantToEpochMs(obs.at);
+        if (ms !== null) timeByEventId.set(obs.eventId, ms);
+      }
+    }
+    if (Array.isArray(record.events)) {
+      for (const ev of record.events) {
+        if (!ev) continue;
+        if (ev.type === 'EvidenceSuperseded' && isNonEmptyString(ev.supersededEventId)) {
+          supersededIds.add(ev.supersededEventId);
+        }
+        if (isNonEmptyString(ev.eventId)) {
+          const ms = parseInstantToEpochMs(ev.occurredAt ?? ev.ts);
+          if (ms !== null && !timeByEventId.has(ev.eventId)) {
+            timeByEventId.set(ev.eventId, ms);
+          }
         }
       }
     }
-    for (let at = start; at < record.gateDecisions.length; at += 1) {
-      const dec = record.gateDecisions[at];
-      if (
-        dec &&
-        dec.type === 'ReviewGraded' &&
-        dec.admitted === true &&
-        dec.contractId === domainContractId &&
-        (dec.effectiveGrade === 'good' || dec.effectiveGrade === 'easy') &&
-        (!isNonEmptyString(dec.eventId) || !supersededIds.has(dec.eventId))
-      ) {
-        return true;
-      }
-    }
-  }
 
-  if (Array.isArray(record.events) && isNonEmptyString(domainContractId)) {
-    const supersededIds = new Set<string>();
-    for (const ev of record.events) {
-      if (ev?.type === 'EvidenceSuperseded' && isNonEmptyString(ev.supersededEventId)) {
-        supersededIds.add(ev.supersededEventId);
+    // When domain gateDecisions are present, the evidence gate is authoritative:
+    // ONLY admitted Good/Easy decisions (never rejected/unconfirmed Easy) release "Not yet".
+    if (Array.isArray(record.gateDecisions)) {
+      for (const dec of record.gateDecisions) {
+        if (
+          !dec ||
+          dec.type !== 'ReviewGraded' ||
+          dec.admitted !== true ||
+          dec.contractId !== domainContractId ||
+          (dec.effectiveGrade !== 'good' && dec.effectiveGrade !== 'easy')
+        ) {
+          continue;
+        }
+        if (isNonEmptyString(dec.eventId) && supersededIds.has(dec.eventId)) continue;
+        const decMs =
+          parseInstantToEpochMs(dec.occurredAt ?? dec.at) ??
+          (isNonEmptyString(dec.eventId) ? (timeByEventId.get(dec.eventId) ?? null) : null);
+        if (saidAtMs === null || (decMs !== null && decMs > saidAtMs)) {
+          return true;
+        }
       }
+      return false;
     }
-    for (let at = start; at < record.events.length; at += 1) {
-      const ev = record.events[at];
-      const effGrade = ev?.effectiveGrade ?? ev?.grade;
-      if (
-        ev &&
-        ev.type === 'ReviewGraded' &&
-        ev.contractId === domainContractId &&
-        ev.revealedBeforeRecall !== true &&
-        (effGrade === 'good' || effGrade === 'easy') &&
-        (!isNonEmptyString(ev.eventId) || !supersededIds.has(ev.eventId))
-      ) {
-        return true;
+
+    // Events-only fallback when gateDecisions were not supplied: enforce the same gate rules
+    // (reject revealedBeforeRecall and reject unconfirmed Easy per gate.ts:323).
+    if (Array.isArray(record.events)) {
+      for (const ev of record.events) {
+        if (
+          !ev ||
+          ev.type !== 'ReviewGraded' ||
+          ev.contractId !== domainContractId ||
+          ev.revealedBeforeRecall === true
+        ) {
+          continue;
+        }
+        const effGrade = ev.effectiveGrade ?? ev.grade;
+        if (effGrade !== 'good' && effGrade !== 'easy') continue;
+        if (effGrade === 'easy' && ev.userConfirmedEasy !== true) continue;
+        if (isNonEmptyString(ev.eventId) && supersededIds.has(ev.eventId)) continue;
+        const evMs = parseInstantToEpochMs(ev.occurredAt ?? ev.ts);
+        if (saidAtMs === null || (evMs !== null && evMs > saidAtMs)) {
+          return true;
+        }
       }
     }
   }
@@ -534,6 +601,8 @@ function deriveCaptureEncounter(
   contractId: string | null,
   surface: string | null,
   reading: string | null,
+  target?: MasteryTarget | null,
+  identity?: MasteryIdentity | null,
 ): MasteryEncounterEntry | null {
   const readingNorm = reading ? kataToHira(reading) : null;
   const dayOrdinals: number[] = [];
@@ -555,12 +624,103 @@ function deriveCaptureEncounter(
     }
   }
 
-  if (dayOrdinals.length === 0 && Array.isArray(record?.observations) && contractId !== null) {
+  // Collect canonical lexical/component identifiers so real `@bunki/domain`
+  // `LookupFrictionLogged` & `ExposureLogged` observations (which carry `contractId: null`
+  // per replay.ts:381,399) resolve cleanly via contracts, target metadata, or source events.
+  const targetIds = new Set<string>();
+  const addId = (value: unknown) => {
+    if (isNonEmptyString(value)) targetIds.add(value);
+  };
+  addId(surface);
+  addId(contractId);
+  addId(taskKey);
+  addId(identity?.id);
+  if (isNonEmptyString(identity?.seq)) {
+    targetIds.add(identity.seq);
+    targetIds.add(`jmdict:${identity.seq}`);
+  }
+  addId(target?.id);
+  addId(target?.surface);
+  addId(target?.componentId);
+  addId(target?.targetComponentId);
+  addId(target?.lexemeId);
+  addId(target?.threadId);
+  if (contractId !== null && Array.isArray(record?.contracts)) {
+    for (const c of record.contracts) {
+      if (c && c.contractId === contractId) {
+        addId(c.targetComponentId);
+      }
+    }
+  }
+
+  const eventById = new Map<string, MasteryDomainEventLike>();
+  const supersededIds = new Set<string>();
+  if (Array.isArray(record?.events)) {
+    for (const ev of record.events) {
+      if (!ev) continue;
+      if (isNonEmptyString(ev.eventId)) eventById.set(ev.eventId, ev);
+      if (ev.type === 'EvidenceSuperseded' && isNonEmptyString(ev.supersededEventId)) {
+        supersededIds.add(ev.supersededEventId);
+      }
+    }
+  }
+
+  const matchesDomainEncounterPayload = (
+    item: {
+      readonly contractId?: string | null;
+      readonly targetId?: string | null;
+      readonly targetRef?: { readonly targetId?: string } | null;
+      readonly componentIds?: readonly string[] | null;
+      readonly surface?: string | null;
+      readonly reading?: string | null;
+    } | null | undefined,
+  ): boolean => {
+    if (!item) return false;
+    if (contractId !== null && item.contractId === contractId) return true;
+    if (isNonEmptyString(item.targetId) && targetIds.has(item.targetId)) return true;
+    if (isNonEmptyString(item.targetRef?.targetId) && targetIds.has(item.targetRef.targetId)) {
+      return true;
+    }
+    if (Array.isArray(item.componentIds) && item.componentIds.some((cid) => targetIds.has(cid))) {
+      return true;
+    }
+    if (
+      surface !== null &&
+      item.surface === surface &&
+      (!readingNorm || !item.reading || kataToHira(item.reading) === readingNorm)
+    ) {
+      return true;
+    }
+    return false;
+  };
+
+  const seenObsEvents = new Set<string>();
+  if (Array.isArray(record?.observations)) {
     for (const obs of record.observations) {
       if (!obs || obs.superseded === true) continue;
-      if (obs.contractId !== contractId) continue;
       if (obs.type !== 'LookupFrictionLogged' && obs.type !== 'ExposureLogged') continue;
-      const ms = parseInstantToEpochMs(obs.at);
+      if (isNonEmptyString(obs.eventId) && supersededIds.has(obs.eventId)) continue;
+      const linkedEvent = isNonEmptyString(obs.eventId) ? eventById.get(obs.eventId) : undefined;
+      const matched =
+        matchesDomainEncounterPayload(obs) || matchesDomainEncounterPayload(linkedEvent);
+      if (!matched) continue;
+      const ms = parseInstantToEpochMs(obs.at ?? linkedEvent?.occurredAt ?? linkedEvent?.ts);
+      if (ms !== null) {
+        dayOrdinals.push(Math.floor(ms / MS_PER_DAY));
+        if (isNonEmptyString(obs.eventId)) seenObsEvents.add(obs.eventId);
+      }
+    }
+  }
+
+  if (Array.isArray(record?.events)) {
+    for (const ev of record.events) {
+      if (!ev) continue;
+      if (ev.type !== 'LookupFrictionLogged' && ev.type !== 'ExposureLogged') continue;
+      if (isNonEmptyString(ev.eventId) && (supersededIds.has(ev.eventId) || seenObsEvents.has(ev.eventId))) {
+        continue;
+      }
+      if (!matchesDomainEncounterPayload(ev)) continue;
+      const ms = parseInstantToEpochMs(ev.occurredAt ?? ev.ts);
       if (ms !== null) {
         dayOrdinals.push(Math.floor(ms / MS_PER_DAY));
       }
@@ -815,7 +975,7 @@ export function masteryView(
   ) {
     met = record!.met!.entries![skey] as MasteryEncounterEntry;
   } else {
-    met = deriveCaptureEncounter(record, taskKey, contractId, identity.id, identity.reading);
+    met = deriveCaptureEncounter(record, taskKey, contractId, target.surface ?? identity.id, identity.reading, target, identity);
   }
 
   const days =
@@ -858,7 +1018,7 @@ export function masteryView(
   let cap: MasteryCap = null;
   if (
     said?.value === 'not-yet' &&
-    !(match === 'same' && notYetReleased(record, skey, said.cursor, taskKey, contractId))
+    !(match === 'same' && notYetReleased(record, skey, said.cursor, taskKey, contractId, said.at))
   ) {
     if (depthRank(depth) > depthRank('again')) cap = 'not-yet';
     depth = shallowerDepth(depth, 'again');

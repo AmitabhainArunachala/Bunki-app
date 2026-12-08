@@ -27,6 +27,7 @@ import {
 import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
 import { readAuthoredCorridor } from '../prototypes/corridor/tools/authored-corridor-source.mjs';
 import { createBunkiStudyAdapter } from '../prototypes/corridor/study-engine-adapter.mjs';
+import { createSharedStudySync } from '../prototypes/corridor/shared-study-sync.mjs';
 import * as engine from '../prototypes/corridor/vendor/shared-study-engine/client/engine.mjs';
 import * as fsrsApi from '../prototypes/corridor/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 
@@ -672,6 +673,127 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
     );
     expect(sharedNotYetReleased?.depth).toBe('owned');
     expect(sharedNotYetReleased?.cap).toBeNull();
+
+    // Round 3 parity bug #5a: Corridor revlog `cursor > 0` MUST NOT skip earlier-indexed
+    // domain `gateDecisions` when `occurredAt > said.at`!
+    const cursorIndependentDomainRelease = masteryView(
+      { t: 'task', id: '指標語', contractId: 'contract:cursor-bug' },
+      {
+        met: {
+          v: 1,
+          entries: {
+            'contract:cursor-bug': { days: 2, first: 20790, last: 20795, said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 5 } },
+          },
+        },
+        memoryStates: [
+          {
+            contractId: 'contract:cursor-bug',
+            phase: 'review',
+            stability: 40,
+            dueAt: isoOffset(35),
+            lastReviewedAt: isoOffset(-1),
+            schedulerAnchorAt: isoOffset(-1),
+          },
+        ],
+        gateDecisions: [
+          // Index 0 < cursor 5, but occurredAt (-1d) > said.at (-2d) -> MUST release "Not yet"!
+          { eventId: 'ev-after-said', type: 'ReviewGraded', contractId: 'contract:cursor-bug', admitted: true, effectiveGrade: 'good', at: isoOffset(-1) },
+        ],
+        observations: [
+          { eventId: 'ev-after-said', type: 'ReviewGraded', tier: 'A', at: isoOffset(-1), contractId: 'contract:cursor-bug', superseded: false },
+        ],
+      },
+      undefined,
+      asOfIso,
+    );
+    expect(cursorIndependentDomainRelease?.depth).toBe('owned');
+    expect(cursorIndependentDomainRelease?.cap).toBeNull();
+
+    // Round 3 parity bug #5b: Unconfirmed Easy REJECTED by domain evidence gate (`gate.ts:323`)
+    // MUST NEVER release "Not yet" (neither with gateDecisions nor in events-only fallback)!
+    const rejectedEasyStillCapped = masteryView(
+      { t: 'task', id: '未確認簡単', contractId: 'contract:easy-reject' },
+      {
+        met: {
+          v: 1,
+          entries: {
+            'contract:easy-reject': { days: 2, first: 20790, last: 20795, said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 0 } },
+          },
+        },
+        memoryStates: [
+          {
+            contractId: 'contract:easy-reject',
+            phase: 'review',
+            stability: 40,
+            dueAt: isoOffset(35),
+            lastReviewedAt: isoOffset(-1),
+            schedulerAnchorAt: isoOffset(-1),
+          },
+        ],
+        gateDecisions: [
+          { eventId: 'ev-easy-rej', type: 'ReviewGraded', contractId: 'contract:easy-reject', admitted: false, reason: 'easy_requires_user_confirmation', effectiveGrade: 'easy', at: isoOffset(-1) },
+        ],
+        events: [
+          { eventId: 'ev-easy-rej', type: 'ReviewGraded', contractId: 'contract:easy-reject', grade: 'easy', occurredAt: isoOffset(-1) },
+        ],
+      },
+      undefined,
+      asOfIso,
+    );
+    expect(rejectedEasyStillCapped?.depth).toBe('again');
+    expect(rejectedEasyStillCapped?.cap).toBe('not-yet');
+
+    const eventsOnlyUnconfirmedEasy = masteryView(
+      { t: 'task', id: '未確認簡単2', contractId: 'contract:easy-events-only' },
+      {
+        met: {
+          v: 1,
+          entries: {
+            'contract:easy-events-only': { days: 2, first: 20790, last: 20795, said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 0 } },
+          },
+        },
+        memoryStates: [
+          {
+            contractId: 'contract:easy-events-only',
+            phase: 'review',
+            stability: 40,
+            dueAt: isoOffset(35),
+            lastReviewedAt: isoOffset(-1),
+            schedulerAnchorAt: isoOffset(-1),
+          },
+        ],
+        events: [
+          { eventId: 'ev-easy-unconf', type: 'ReviewGraded', contractId: 'contract:easy-events-only', grade: 'easy', occurredAt: isoOffset(-1) },
+        ],
+      },
+      undefined,
+      asOfIso,
+    );
+    expect(eventsOnlyUnconfirmedEasy?.depth).toBe('again');
+    expect(eventsOnlyUnconfirmedEasy?.cap).toBe('not-yet');
+
+    // Round 3 parity bug #5c: Real `@bunki/domain` LookupFrictionLogged & ExposureLogged
+    // observations carry `contractId: null` (replay.ts:381,399) and resolve via contracts + events!
+    const domainNullContractObservations = masteryView(
+      { t: 'task', id: 'comp:lex-obs-1', contractId: 'contract:obs:1', componentId: 'comp:lex-obs-1' },
+      {
+        contracts: [{ contractId: 'contract:obs:1', targetComponentId: 'comp:lex-obs-1' }],
+        observations: [
+          { eventId: 'ev-lookup-1', type: 'LookupFrictionLogged', tier: null, at: isoOffset(-4), contractId: null, superseded: false },
+          { eventId: 'ev-expose-2', type: 'ExposureLogged', tier: 'D', at: isoOffset(-1), contractId: null, superseded: false },
+          { eventId: 'ev-other-word', type: 'LookupFrictionLogged', tier: null, at: isoOffset(-2), contractId: null, superseded: false },
+        ],
+        events: [
+          { eventId: 'ev-lookup-1', type: 'LookupFrictionLogged', occurredAt: isoOffset(-4), targetRef: { targetType: 'component', targetId: 'comp:lex-obs-1' } },
+          { eventId: 'ev-expose-2', type: 'ExposureLogged', occurredAt: isoOffset(-1), componentIds: ['comp:lex-obs-1', 'comp:other'] },
+          { eventId: 'ev-other-word', type: 'LookupFrictionLogged', occurredAt: isoOffset(-2), targetRef: { targetType: 'component', targetId: 'comp:unrelated' } },
+        ],
+      },
+      undefined,
+      asOfIso,
+    );
+    expect(domainNullContractObservations?.days).toBe(2);
+    expect(domainNullContractObservations?.depth).toBe('again');
 
     // Lapsed card (R < 0.9 despite high stability) drops from owned -> again
     const lapsed = masteryView(
@@ -1571,6 +1693,92 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
       adapter.intentJournal.append('queue-pin', { taskKey: k3 });
       adapter.intentJournal.append('new-skip', { taskKey: k1 });
       expect(adapter.backend.queue().map((e) => e.taskKey)).toEqual([k3, k2]);
+
+      // Round 3 fix #2: Normal Bunki reconnect (`createSharedStudySync.synchronize()`) MUST automatically
+      // push local pending intents AND pull remote intents from `/v1/intents`, then refresh the queue!
+      const serverIntents = [
+        {
+          format: 'nsrs-intent-journal/v1',
+          cmdId: 'mac-remote:pin:1',
+          installId: 'mac-1',
+          learner: 'test-bunki-live-intent',
+          type: 'queue-pin',
+          data: { taskKey: k2 },
+          createdAt: t0 - 1000,
+          durability: 'durable',
+          serverSeq: 1,
+        },
+      ];
+      let intentPushCalls = 0;
+      let intentPullCalls = 0;
+      const sync = createSharedStudySync({
+        origin: 'https://sync.example',
+        getCredential: async () => 'tok-bunki',
+        automatic: false,
+        online: () => true,
+        visible: () => true,
+        permits: { isPaired: () => true, reserve: async () => ({ granted: 0 }) },
+        fetch: async (url, init = {}) => {
+          const u = new URL(String(url));
+          const jsonRes = (body, status = 200) => {
+            const res = new globalThis.Response(JSON.stringify(body), {
+              status,
+              headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+            });
+            Object.defineProperty(res, 'url', { value: String(url), configurable: true });
+            return res;
+          };
+          if (u.pathname === '/v1/events') {
+            return jsonRes({
+              scope: { environment: 'test-bunki', learner: 'test-bunki-live-intent', installation: 'bunkiweb-test-1' },
+              events: [],
+              head: 1,
+            });
+          }
+          if (u.pathname === '/v1/intents' && init.method === 'POST') {
+            intentPushCalls += 1;
+            const body = JSON.parse(String(init.body));
+            const acks = [];
+            for (const entry of body.entries) {
+              const seq = serverIntents.length + 1;
+              serverIntents.push({ ...entry, durability: 'durable', serverSeq: seq });
+              acks.push({ cmdId: entry.cmdId, serverSeq: seq, durability: 'durable' });
+            }
+            return jsonRes({
+              scope: body.scope,
+              capability: 'intent-journal-v1',
+              acks,
+              headServerSeq: serverIntents.length,
+            });
+          }
+          if (u.pathname === '/v1/intents') {
+            intentPullCalls += 1;
+            const after = Number(u.searchParams.get('after') || 0);
+            const slice = serverIntents.filter((e) => e.serverSeq > after);
+            return jsonRes({
+              scope: { environment: 'test-bunki', learner: 'test-bunki-live-intent', installation: 'bunkiweb-test-1' },
+              capability: 'intent-journal-v1',
+              entries: slice,
+              headServerSeq: serverIntents.length,
+              hasMore: false,
+            });
+          }
+          const nf = new globalThis.Response('not found', { status: 404 });
+          Object.defineProperty(nf, 'url', { value: String(url), configurable: true });
+          return nf;
+        },
+      });
+      try {
+        const res = await sync.attach(adapter);
+        expect(res.state).toBe('up-to-date');
+        expect(intentPushCalls).toBe(1);
+        expect(intentPullCalls).toBe(1);
+        expect(adapter.intentJournal.readProjection().pendingCount).toBe(0);
+        // Remote Mac pin (seq 1: k2) precedes Bunki pin (seq 2: k3) in Tier-1 FIFO!
+        expect(adapter.backend.queue().map((e) => e.taskKey)).toEqual([k2, k3]);
+      } finally {
+        sync.dispose();
+      }
     } finally {
       adapter.backend.dispose();
     }

@@ -18,7 +18,7 @@
   },
   "source": {
     "repository": "nihongo-srs",
-    "commit": "9c0ff5332827b43b115d06db8349d6daf91caef8",
+    "commit": "50f600c8881884169c4f8633d82b9b0114b649ba",
     "mode": "committed",
     "changedFiles": []
   },
@@ -68,8 +68,8 @@
     },
     {
       "path": "client/app/app.mjs",
-      "bytes": 317399,
-      "sha256": "e57d760e9d397d6fd517f8f109d9c3abf7b2822a5d485cb843dc4246e0258995"
+      "bytes": 323618,
+      "sha256": "fe4411c2c00dc0705b77ead95252fbfa7e694b2c9440f4460f77dfa615b8cfb3"
     },
     {
       "path": "client/app/audio-pack-admission.d.mts",
@@ -1668,8 +1668,8 @@
     },
     {
       "path": "client/player/intent-journal.mjs",
-      "bytes": 35290,
-      "sha256": "911cc66273740cebfba20aa9af634bc14639f32ad384e18faad43b8484f4c43d"
+      "bytes": 43114,
+      "sha256": "0229ca559a69fc5e24590ee3b6d693789cd676097938eab28b201f46e639c3b0"
     },
     {
       "path": "client/player/kinsoku.mjs",
@@ -1708,8 +1708,8 @@
     },
     {
       "path": "client/player/reading-encounters.mjs",
-      "bytes": 15758,
-      "sha256": "ef67079db12177958e682c4df9440bd4a0739d0395f0289aabf72dd920683f92"
+      "bytes": 18401,
+      "sha256": "eba6e056fbf37e7835501d283899f4e8f5a2eba88d95700a8ed3c0ee6198b2e0"
     },
     {
       "path": "client/player/replica-backend.mjs",
@@ -1832,5 +1832,5 @@
       "sha256": "adab18734248871867be9cf62fa25b58cce3f3f37a34a81e714b0b1b26e10dba"
     }
   ],
-  "closureSha256": "9221842f73ec970d890361a521de59738bdf432c705399efc09ce065b9d1a2fc"
+  "closureSha256": "f87034c8621a29d6c824810795629ed125cc3fd529a86e39e11a996f9fa4a03e"
 }
