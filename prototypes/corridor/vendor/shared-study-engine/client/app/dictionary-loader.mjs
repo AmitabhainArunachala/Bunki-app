@@ -243,7 +243,14 @@ export async function loadOfflineDictionaryV2({fetch:request=globalThis.fetch,bu
  if(!parsedKanji.kanji||typeof parsedKanji.kanji!=='object'||Array.isArray(parsedKanji.kanji)||Object.keys(parsedKanji.kanji).length!==kanjiChunk.count||!parsedKanji.attribution)throw Error(`Offline dictionary core kanji invalid: ${kanjiChunk.id}`);
  const reviewedEntries=parsedKanji.reviewedEntries??{};
  if(!reviewedEntries||typeof reviewedEntries!=='object'||Array.isArray(reviewedEntries)||Object.keys(reviewedEntries).length!==kanjiChunk.reviewedCount)throw Error(`Offline dictionary core reviewed entries invalid: ${kanjiChunk.id}`);
- const kanji=parsedKanji.kanji;
+ // Pack kanji entries into compact JSON strings so 2,400 nested objects/arrays do not sit
+ // unpacked on the V8 heap at boot while resolveKanji(glyph) stays O(1) synchronous.
+ const kanjiPacked=new Map();
+ for(const [glyph,raw] of Object.entries(parsedKanji.kanji)){
+  if([...glyph].length===1&&raw&&typeof raw==='object'&&Array.isArray(raw.meanings)&&raw.meanings.every(s=>typeof s==='string'&&s.trim())&&Array.isArray(raw.readings)&&raw.readings.every(s=>typeof s==='string'&&s.trim())){
+   kanjiPacked.set(glyph,JSON.stringify(raw));
+  }
+ }
  const attribution=parsedKanji.attribution;
  const source=parsedKanji.source??manifest.source??null;
  const jmdictPin=parsedKanji.jmdictPin??manifest.jmdictPin??null;
@@ -304,12 +311,12 @@ export async function loadOfflineDictionaryV2({fetch:request=globalThis.fetch,bu
   };
  }
 
- return Object.freeze({
+ const loadedOut={
   format:V2_SHARDED_FORMAT,
   version:2,
   manifest:Object.freeze({...manifest,core:coreMeta,shards:shardList}),
   manifestSha256,
-  kanji,
+  kanjiPacked,
   reviewedEntries,
   entryChunks,
   totalEntriesCount,
@@ -323,7 +330,16 @@ export async function loadOfflineDictionaryV2({fetch:request=globalThis.fetch,bu
   bootDecodePeakBytes,
   loadEntryChunk,
   loadShard,
+ };
+ Object.defineProperty(loadedOut,'kanji',{
+  enumerable:true,
+  get(){
+   const out=Object.create(null);
+   for(const [g,raw] of kanjiPacked)out[g]=JSON.parse(raw);
+   return out;
+  },
  });
+ return Object.freeze(loadedOut);
 }
 
 export async function loadOfflineDictionary({fetch:request=globalThis.fetch,build=null,base='./qa/',embeddedStore=null,manifestPath=null}={}){

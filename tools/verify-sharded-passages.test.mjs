@@ -802,8 +802,37 @@ describe('PR-5.5 Sharded Passages: Real 31,445-Passage Corpus & True < 10 MB Mem
     const exact = dict.resolveExact('一本', 'いっぽん');
     expect(exact).toMatchObject({ kind: 'dictionary', lemma: '一本', reading: 'いっぽん', source: 'JMdict' });
 
-    // Hard empirical gate: real V8 retained heap delta (node --expose-gc process.memoryUsage().heapUsed after GC)
-    // across boot, largest shard, ippon swap, and last-card swap MUST stay strictly < 10,000,000 B!
+    // Item 2 regression (exact shipped corpus reproduction): on shipped shard p-003,
+    // evicting an earlier passage from passageCache MUST NEVER delete a shared entryKey
+    // (such as 時間) still needed by another loaded passage in activeShard p-003!
+    const p003Dict = await prepareOfflineDictionary(loaded, fullCatalog, { maxPassageCacheBytes: 1200 });
+    const p003Shard = await p003Dict.ensureShard('p-003');
+    expect(p003Shard.id).toBe('p-003');
+    const jikanKeys = [];
+    const otherP003Keys = [];
+    for (const [k, rec] of p003Shard.passages) {
+      if (rec.tokens.some((t) => t.surface === '時間' && t.entryKey)) jikanKeys.push(k);
+      else otherP003Keys.push(k);
+    }
+    expect(jikanKeys.length).toBeGreaterThanOrEqual(2);
+    expect(otherP003Keys.length).toBeGreaterThanOrEqual(4);
+    await p003Dict.ensurePassage(jikanKeys[0]);
+    await p003Dict.ensurePassage(jikanKeys[1]);
+    // Load several other p-003 passages to evict jikanKeys[0] (and jikanKeys[1]) from passageCache while p-003 stays active
+    for (const k of otherP003Keys.slice(0, 6)) await p003Dict.ensurePassage(k);
+    const jikanRec = p003Shard.passages.get(jikanKeys[1]);
+    const jikanTok = jikanRec.tokens.find((t) => t.surface === '時間' && t.entryKey);
+    const jikanResolved = p003Dict.resolve({
+      surface: jikanTok.surface,
+      span: { start: jikanTok.start, end: jikanTok.end },
+      source: { context: jikanRec.text },
+    });
+    expect(jikanResolved.kind).toBe('dictionary');
+    expect(jikanResolved.lemma).toBe('時間');
+
+    // Hard empirical gate (Item 1): real V8 retained heap delta (node --expose-gc process.memoryUsage().heapUsed after GC)
+    // across boot, largest shard, 25 ordinary card swaps filling/rotating passage cache, explicit p-023 post-swap,
+    // post-swap largest shard, ippon swap, and last-card swap MUST stay strictly < 10,000,000 B at EVERY checkpoint!
     const heapProbe = `
       import { readFileSync } from 'node:fs';
       import { join } from 'node:path';
@@ -835,6 +864,24 @@ describe('PR-5.5 Sharded Passages: Real 31,445-Passage Corpus & True < 10 MB Mem
       const bootHeapDelta = gcHeap() - baseHeap;
       await dict.ensureShard(largestShard.id);
       const largestShardHeapDelta = gcHeap() - baseHeap;
+      let maxSwapHeapDelta = 0;
+      const swapCount = 25;
+      for (let i = 0; i < swapCount; i++) {
+        const card = sortedVocab[Math.floor((i * (sortedVocab.length - 1)) / (swapCount - 1))];
+        await dict.ensureCardPassages(card);
+        const delta = gcHeap() - baseHeap;
+        if (delta > maxSwapHeapDelta) maxSwapHeapDelta = delta;
+      }
+      // Explicitly measure shipped shard p-023, a real card on p-023, and p-004 (heaviest active-entry shard) AFTER 25 ordinary card swaps
+      await dict.ensureShard('p-023');
+      const p023ShardHeapDelta = gcHeap() - baseHeap;
+      const p023Card = sortedVocab.find(c => dict.findShardForKey(c.taskKey + '|passage') === 'p-023');
+      if (p023Card) await dict.ensureCardPassages(p023Card);
+      const p023CardHeapDelta = gcHeap() - baseHeap;
+      await dict.ensureShard('p-004');
+      const p004ShardHeapDelta = gcHeap() - baseHeap;
+      await dict.ensureShard(largestShard.id);
+      const postSwapLargestShardHeapDelta = gcHeap() - baseHeap;
       await dict.ensureCardPassages(ippon);
       const ipponSwapHeapDelta = gcHeap() - baseHeap;
       await dict.ensureCardPassages(lastCard);
@@ -846,6 +893,12 @@ describe('PR-5.5 Sharded Passages: Real 31,445-Passage Corpus & True < 10 MB Mem
         largestShardJsonBytes: largestShard.jsonBytes,
         bootHeapDelta,
         largestShardHeapDelta,
+        swapCount,
+        maxSwapHeapDelta,
+        p023ShardHeapDelta,
+        p023CardHeapDelta,
+        p004ShardHeapDelta,
+        postSwapLargestShardHeapDelta,
         ipponSwapHeapDelta,
         lastCardSwapHeapDelta,
         peakDecodedDictionaryBytes: stats.peakDecodedDictionaryBytes,
@@ -864,6 +917,11 @@ describe('PR-5.5 Sharded Passages: Real 31,445-Passage Corpus & True < 10 MB Mem
     expect(measured.exactLemma).toBe('一本');
     expect(measured.bootHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
     expect(measured.largestShardHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+    expect(measured.maxSwapHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+    expect(measured.p023ShardHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+    expect(measured.p023CardHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+    expect(measured.p004ShardHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+    expect(measured.postSwapLargestShardHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
     expect(measured.ipponSwapHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
     expect(measured.lastCardSwapHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
     expect(measured.peakDecodedDictionaryBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
@@ -987,7 +1045,7 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
       let swiftServer = null;
       let browser = null;
       try {
-        const { build, catalog } = loadFullBunkiCatalog();
+        const { catalog } = loadFullBunkiCatalog();
         const ippon = catalog.find((e) => e.noteGuid === 'nsrs-v-ee75dc6b2412');
         const sortedVocab = catalog
           .filter((e) => e.contractId === 'vocabulary.read.v1')
@@ -1008,8 +1066,10 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
         expect(existsSync(join(realSiteDir, 'data/shared-study/dictionary.json.gz'))).toBe(false);
         expect(existsSync(join(realSiteDir, 'data/shared-study/dictionary-v2/manifest.json'))).toBe(true);
 
-        // Transport 2: serve the REAL built site through compiled Swift LoopbackServer.swift + AssetCatalog
-        // AND mount /decks/player/shared-frame.html inside a real browser <iframe> to prove CSP allows it!
+        // Transport 2 (Item 7): serve the REAL built site through compiled Swift LoopbackServer.swift + AssetCatalog
+        // AND mount /decks/player/shared-frame.html inside a real browser <iframe> with a genuine bunkiStudyPort
+        // attached BEFORE setting iframe.src; verify zero errors, mounted #app, and unopened shard lookup
+        // directly through iframe.contentWindow.bunkiSharedStudy.dictionary!
         browser = await chromium.launch({
           headless: true,
           executablePath: process.env.CHROMIUM_PATH || undefined,
@@ -1030,50 +1090,61 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
           expect(sharedFrameResp.status).toBe(200);
           expect(sharedFrameResp.headers.get('content-security-policy')).toBe("frame-ancestors 'self'");
 
-          const loopbackPage = await browser.newPage();
-          const cspErrors = [];
+          const loopbackCtx = await browser.newContext({ serviceWorkers: 'block' });
+          const loopbackPage = await loopbackCtx.newPage();
+          const frameErrors = [];
           loopbackPage.on('console', (msg) => {
-            if (/frame-ancestors|Content Security Policy/i.test(msg.text())) cspErrors.push(msg.text());
+            if (msg.type() === 'error' || /frame-ancestors|Content Security Policy/i.test(msg.text())) {
+              frameErrors.push(msg.text());
+            }
           });
-          await loopbackPage.goto(`${swiftServer.origin}/`, { waitUntil: 'domcontentloaded' });
-          const grammarTaskList = catalog
-            .filter((e) => e.module === 'grammar')
-            .map(({ taskKey, noteGuid, contractId, module, ja, en, form, term, reading }) => ({
-              taskKey,
-              noteGuid,
-              contractId,
-              module,
-              ja,
-              en,
-              form,
-              term,
-              reading,
-            }));
+          loopbackPage.on('pageerror', (err) => frameErrors.push(String(err?.message || err)));
+          await loopbackPage.goto(`${swiftServer.origin}/?sharedStudy=preview`, { waitUntil: 'domcontentloaded' });
           const iframeProof = await loopbackPage.evaluate(
-            async ({ origin, entry, grammarTasks, buildJson }) => {
+            async ({ origin, ipponGuid }) => {
+              const nativeImport = new Function('u', 'return import(u)');
+              const { sharedStudyRuntime, sharedPresentationBinding } = await nativeImport(
+                `${origin}/shared-study-runtime.mjs`,
+              );
+              const adapter = await sharedStudyRuntime();
               const iframe = document.createElement('iframe');
-              iframe.src = `${origin}/decks/player/shared-frame.html`;
+              iframe.bunkiStudyPort = Object.freeze({
+                adapter,
+                binding: sharedPresentationBinding(adapter),
+                onCardStart: () => {},
+              });
               const loadedFrame = new Promise((resolveFrame, rejectFrame) => {
                 iframe.onload = () => resolveFrame(true);
                 iframe.onerror = () => rejectFrame(new Error('iframe-load-failed'));
               });
+              iframe.src = `${origin}/decks/player/shared-frame.html?deck=n2&ui=en`;
               document.body.appendChild(iframe);
               await loadedFrame;
+              // Wait for shared-frame.mjs async boot to mount #app and publish bunkiSharedStudy
+              const deadline = Date.now() + 25_000;
+              while (!iframe.contentWindow?.bunkiSharedStudy && Date.now() < deadline) {
+                if (iframe.contentDocument?.querySelector('[role="alert"]')) {
+                  throw new Error(
+                    `shared-frame-alert:${iframe.contentDocument.querySelector('[role="alert"]').textContent}`,
+                  );
+                }
+                await new Promise((r) => setTimeout(r, 50));
+              }
+              const booted = iframe.contentWindow?.bunkiSharedStudy;
+              if (!booted) throw new Error('shared-frame-boot-timeout');
               const frameDoc = iframe.contentDocument;
-              const hasAppRoot = !!frameDoc?.getElementById('app');
-              const nativeImport = new Function('u', 'return import(u)');
-              const loaderMod = await nativeImport(`${origin}/vendor/shared-study-engine/client/app/dictionary-loader.mjs`);
-              const dictMod = await nativeImport(`${origin}/vendor/shared-study-engine/client/player/dictionary.mjs`);
-              const loaded = await loaderMod.loadOfflineDictionary({
-                build: buildJson,
-                base: `${origin}/data/shared-study/`,
-              });
-              const dict = await dictMod.prepareOfflineDictionary(loaded, [entry, ...grammarTasks]);
+              const appEl = frameDoc?.getElementById('app');
+              const hasAlert = !!frameDoc?.querySelector('[role="alert"]');
+              const hasMountedUi = Boolean(appEl && appEl.children.length > 0 && !hasAlert);
+              const dict = booted.dictionary;
               const bootLoads = dict.memoryStats().shardLoads;
-              await dict.ensureCardPassages(entry);
-              const segs = dict.segments(entry, entry.ja, 'passage');
+              const ipponEntry = booted.catalog.find((e) => e.noteGuid === ipponGuid);
+              await dict.ensureCardPassages(ipponEntry);
+              const segs = dict.segments(ipponEntry, ipponEntry.ja, 'passage');
               return {
-                hasAppRoot,
+                hasMountedUi,
+                hasAlert,
+                entryCount: dict.entryCount,
                 bootLoads,
                 shardLoads: dict.memoryStats().shardLoads,
                 peakBytes: dict.memoryStats().peakDecodedDictionaryBytes,
@@ -1081,11 +1152,13 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
                 exactLemma: dict.resolveExact('一本', 'いっぽん')?.lemma ?? null,
               };
             },
-            { origin: swiftServer.origin, entry: ippon, grammarTasks: grammarTaskList, buildJson: build },
+            { origin: swiftServer.origin, ipponGuid: ippon.noteGuid },
           );
-          await loopbackPage.close();
-          expect(cspErrors).toEqual([]);
-          expect(iframeProof.hasAppRoot).toBe(true);
+          await loopbackCtx.close();
+          expect(frameErrors).toEqual([]);
+          expect(iframeProof.hasMountedUi).toBe(true);
+          expect(iframeProof.hasAlert).toBe(false);
+          expect(iframeProof.entryCount).toBe(23799);
           expect(iframeProof.bootLoads).toBe(0);
           expect(iframeProof.shardLoads).toBe(1);
           expect(iframeProof.peakBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
@@ -1181,6 +1254,184 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
         swiftServer?.stop();
         await browser?.close();
         rmSync(tmp, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it(
+    'shared-frame.mjs SW lifecycle (Items 3 & 6): fails closed without fetching manifest on rejected PIN_TAB, and accepts slow >5s STAGE reply',
+    { timeout: 60_000 },
+    async () => {
+      const server = await startCorridorHttpServer();
+      let browser = null;
+      try {
+        browser = await chromium.launch({
+          headless: true,
+          executablePath: process.env.CHROMIUM_PATH || undefined,
+        });
+
+        // Case A (Item 3): Active SW controller rejects PIN_TAB -> shared-frame MUST NOT fetch manifest.json,
+        // sets data-dictionary-offline-ready="false", and renders fail-closed alert UI.
+        const ctxReject = await browser.newContext();
+        const manifestRequestsReject = [];
+        await ctxReject.route('**/dictionary-v2/manifest.json*', (route) => {
+          manifestRequestsReject.push(route.request().url());
+          return route.continue();
+        });
+        await ctxReject.addInitScript(() => {
+          if (window === window.top) return;
+          const listeners = new Map();
+          const fakeSw = {
+            controller: {
+              postMessage: (payload, ports) => {
+                const port = ports?.[0];
+                if (!port) return;
+                if (payload?.action === 'PIN_TAB') {
+                  setTimeout(
+                    () =>
+                      port.postMessage({
+                        ok: false,
+                        pinned: false,
+                        buildId: payload.buildId,
+                        error: 'control-cache-write-failed',
+                      }),
+                    5,
+                  );
+                }
+              },
+            },
+            addEventListener: (name, fn) => {
+              if (!listeners.has(name)) listeners.set(name, new Set());
+              listeners.get(name).add(fn);
+            },
+            removeEventListener: (name, fn) => listeners.get(name)?.delete(fn),
+            getRegistration: async () => null,
+          };
+          Object.defineProperty(window.Navigator.prototype, 'serviceWorker', { get: () => fakeSw, configurable: true });
+        });
+        const pageReject = await ctxReject.newPage();
+        await pageReject.goto(`${server.origin}/__sw_blank.html?sharedStudy=preview`, {
+          waitUntil: 'domcontentloaded',
+        });
+        const rejectProof = await pageReject.evaluate(async (origin) => {
+          const nativeImport = new Function('u', 'return import(u)');
+          const { sharedStudyRuntime, sharedPresentationBinding } = await nativeImport(
+            `${origin}/shared-study-runtime.mjs`,
+          );
+          const adapter = await sharedStudyRuntime();
+          const iframe = document.createElement('iframe');
+          iframe.bunkiStudyPort = Object.freeze({
+            adapter,
+            binding: sharedPresentationBinding(adapter),
+            onCardStart: () => {},
+          });
+          iframe.src = `${origin}/decks/player/shared-frame.html?deck=n2&ui=en`;
+          document.body.appendChild(iframe);
+          const deadline = Date.now() + 15_000;
+          while (Date.now() < deadline) {
+            const alertEl = iframe.contentDocument?.querySelector('[role="alert"]');
+            if (alertEl) {
+              return {
+                alertText: alertEl.textContent,
+                detailsText: iframe.contentDocument?.querySelector('details p')?.textContent || '',
+                offlineReadyAttr: iframe.contentDocument?.documentElement?.dataset?.dictionaryOfflineReady,
+                hasSharedStudy: Boolean(iframe.contentWindow?.bunkiSharedStudy),
+              };
+            }
+            await new Promise((r) => setTimeout(r, 50));
+          }
+          throw new Error(
+            `expected-pin-failed-alert-timeout:${JSON.stringify({
+              href: iframe.contentWindow?.location?.href,
+              body: iframe.contentDocument?.body?.innerHTML?.slice(0, 300),
+              hasSharedStudy: Boolean(iframe.contentWindow?.bunkiSharedStudy),
+              hasFakeSw: Boolean(iframe.contentWindow?.navigator?.serviceWorker?.controller),
+            })}`,
+          );
+        }, server.origin);
+        await ctxReject.close();
+        expect(manifestRequestsReject).toEqual([]);
+        expect(rejectProof.hasSharedStudy).toBe(false);
+        expect(rejectProof.offlineReadyAttr).toBe('false');
+        expect(rejectProof.detailsText).toContain('shared-dictionary-pin-failed');
+
+        // Case B (Item 6): Slow STAGE reply (> 5,000 ms, simulating 167-file staging) MUST NOT be discarded!
+        const ctxSlow = await browser.newContext();
+        await ctxSlow.addInitScript(() => {
+          if (window === window.top) return;
+          const listeners = new Map();
+          const fakeSw = {
+            controller: {
+              postMessage: (payload, ports) => {
+                const port = ports?.[0];
+                if (!port) return;
+                if (payload?.action === 'PIN_TAB') {
+                  setTimeout(
+                    () => port.postMessage({ ok: true, pinned: true, buildId: payload.buildId, tabId: payload.tabId }),
+                    5,
+                  );
+                } else if (payload?.action === 'STAGE') {
+                  setTimeout(
+                    () =>
+                      port.postMessage({
+                        ok: true,
+                        buildId: payload.buildId,
+                        offlineReady: true,
+                        verifiedCount: 167,
+                        expectedCount: 167,
+                        missing: [],
+                      }),
+                    5600,
+                  );
+                }
+              },
+            },
+            addEventListener: (name, fn) => {
+              if (!listeners.has(name)) listeners.set(name, new Set());
+              listeners.get(name).add(fn);
+            },
+            removeEventListener: (name, fn) => listeners.get(name)?.delete(fn),
+            getRegistration: async () => null,
+          };
+          Object.defineProperty(window.Navigator.prototype, 'serviceWorker', { get: () => fakeSw, configurable: true });
+        });
+        const pageSlow = await ctxSlow.newPage();
+        await pageSlow.goto(`${server.origin}/__sw_blank.html?sharedStudy=preview`, {
+          waitUntil: 'domcontentloaded',
+        });
+        const slowProof = await pageSlow.evaluate(async (origin) => {
+          const nativeImport = new Function('u', 'return import(u)');
+          const { sharedStudyRuntime, sharedPresentationBinding } = await nativeImport(
+            `${origin}/shared-study-runtime.mjs`,
+          );
+          const adapter = await sharedStudyRuntime();
+          const iframe = document.createElement('iframe');
+          iframe.bunkiStudyPort = Object.freeze({
+            adapter,
+            binding: sharedPresentationBinding(adapter),
+            onCardStart: () => {},
+          });
+          iframe.src = `${origin}/decks/player/shared-frame.html?deck=n2&ui=en`;
+          document.body.appendChild(iframe);
+          const deadline = Date.now() + 25_000;
+          while (Date.now() < deadline) {
+            const state = iframe.contentWindow?.bunkiSharedStudy?.dictionaryOfflineState;
+            const attr = iframe.contentDocument?.documentElement?.dataset?.dictionaryOfflineReady;
+            if (state?.offlineReady === true && attr === 'true') {
+              return { status: state.status, offlineReady: state.offlineReady, attr };
+            }
+            if (state && (state.status === 'failed' || state.status === 'timeout')) {
+              throw new Error(`slow-stage-discarded:${state.status}`);
+            }
+            await new Promise((r) => setTimeout(r, 100));
+          }
+          throw new Error('slow-stage-never-became-ready');
+        }, server.origin);
+        await ctxSlow.close();
+        expect(slowProof).toEqual({ status: 'ready', offlineReady: true, attr: 'true' });
+      } finally {
+        await browser?.close();
+        await server.close();
       }
     },
   );

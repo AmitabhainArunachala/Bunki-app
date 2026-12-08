@@ -65,12 +65,21 @@ try {
   let startAutoStage=null;
   if(!embeddedStore&&dictBuildId&&location.protocol!=='file:'&&typeof navigator!=='undefined'&&navigator.serviceWorker){
     const swContainer=navigator.serviceWorker;
-    const swRpc=(controller,payload)=>new Promise((resolveRpc)=>{
+    const PIN_RPC_TIMEOUT_MS=5000;
+    const STAGE_RPC_TIMEOUT_MS=120_000;
+    const swRpc=(controller,payload,timeoutMs=PIN_RPC_TIMEOUT_MS)=>new Promise((resolveRpc)=>{
       let settled=false;
-      const done=(value)=>{if(!settled){settled=true;resolveRpc(value);}};
-      const timer=setTimeout(()=>done(null),5000);
+      let channel=null;
+      const done=(value)=>{
+        if(!settled){
+          settled=true;
+          try{channel?.port1?.close?.();}catch{}
+          resolveRpc(value);
+        }
+      };
+      const timer=setTimeout(()=>done(null),timeoutMs);
       try{
-        const channel=new MessageChannel();
+        channel=new MessageChannel();
         channel.port1.onmessage=(event)=>{clearTimeout(timer);done(event.data);};
         channel.port1.onmessageerror=()=>{clearTimeout(timer);done(null);};
         controller.postMessage(payload,[channel.port2]);
@@ -79,11 +88,17 @@ try {
     const tabNonce=typeof crypto?.randomUUID==='function'?crypto.randomUUID():`tab-${Math.random().toString(16).slice(2)}`;
     const onSwMessage=(event)=>{
       const msg=event.data;
-      if(msg?.type==='nsrs-offline-dict/v2'&&msg.event==='OFFLINE_READY_WITHDRAWN'&&msg.buildId===dictBuildId){
+      if(msg?.type!=='nsrs-offline-dict/v2'||msg.buildId!==dictBuildId)return;
+      if(msg.event==='OFFLINE_READY_WITHDRAWN'){
         dictOfflineState.offlineReady=false;
         dictOfflineState.status='withdrawn';
         dictOfflineState.missing=Array.isArray(msg.missing)?msg.missing:[];
         document.documentElement.dataset.dictionaryOfflineReady='false';
+      }else if(msg.event==='OFFLINE_READY'&&msg.offlineReady===true){
+        dictOfflineState.offlineReady=true;
+        dictOfflineState.status='ready';
+        dictOfflineState.missing=[];
+        document.documentElement.dataset.dictionaryOfflineReady='true';
       }
     };
     swContainer.addEventListener('message',onSwMessage);
@@ -102,16 +117,22 @@ try {
       return controller;
     };
     const pinTabToTargetBuild=async()=>{
-      if(swDisposed)return null;
+      if(swDisposed)return {controller:null,pinned:false,failed:false};
       const controller=await resolveController();
-      if(!controller||swDisposed)return null;
-      await swRpc(controller,{type:'nsrs-offline-dict/v2',action:'PIN_TAB',buildId:dictBuildId,tabId:tabNonce});
-      return controller;
+      if(!controller||swDisposed)return {controller:null,pinned:false,failed:false};
+      const res=await swRpc(controller,{type:'nsrs-offline-dict/v2',action:'PIN_TAB',buildId:dictBuildId,tabId:tabNonce},PIN_RPC_TIMEOUT_MS);
+      if(res?.ok===true&&res?.pinned===true)return {controller,pinned:true,failed:false};
+      dictOfflineState.offlineReady=false;
+      dictOfflineState.status='pin-failed';
+      dictOfflineState.missing=[];
+      document.documentElement.dataset.dictionaryOfflineReady='false';
+      return {controller,pinned:false,failed:true,error:res?.error||'pin-timeout'};
     };
     startAutoStage=async()=>{
       if(swDisposed)return;
-      const controller=await pinTabToTargetBuild();
-      if(!controller||swDisposed)return;
+      const pin=await pinTabToTargetBuild();
+      if(!pin.controller||!pin.pinned||swDisposed)return;
+      const controller=pin.controller;
       dictOfflineState.status='staging';
       document.documentElement.dataset.dictionaryOfflineReady='staging';
       const result=await swRpc(controller,{
@@ -123,8 +144,18 @@ try {
         manifestSha256:binding.dictionary.manifestSha256,
         manifestBytes:binding.dictionary.manifestBytes,
         tabId:tabNonce,
-      });
+      },STAGE_RPC_TIMEOUT_MS);
       if(swDisposed)return;
+      if(result===null){
+        const statusRes=await swRpc(controller,{type:'nsrs-offline-dict/v2',action:'STATUS',buildId:dictBuildId},PIN_RPC_TIMEOUT_MS);
+        if(swDisposed)return;
+        const ready=dictOfflineState.offlineReady===true||statusRes?.offlineReady===true;
+        dictOfflineState.offlineReady=ready;
+        dictOfflineState.status=ready?'ready':'timeout';
+        dictOfflineState.missing=ready?[]:(Array.isArray(statusRes?.missing)?statusRes.missing:[]);
+        document.documentElement.dataset.dictionaryOfflineReady=ready?'true':'false';
+        return;
+      }
       const ready=result?.offlineReady===true;
       dictOfflineState.offlineReady=ready;
       dictOfflineState.status=ready?'ready':'failed';
@@ -141,7 +172,13 @@ try {
       if(ctrl){try{ctrl.postMessage({type:'nsrs-offline-dict/v2',action:'UNPIN_TAB',tabId:tabNonce});}catch{}}
     };
     // MUST await PIN_TAB BEFORE loading manifest.json so SW scopes fetches to this buildId.
-    await pinTabToTargetBuild();
+    // Fail closed if an active SW controller refuses or times out PIN_TAB so this frame never
+    // reads an unpinned stale manifest from a previous SW build.
+    const initialPin=await pinTabToTargetBuild();
+    if(initialPin.failed){
+      disposeSwDict();
+      throw Error(`shared-dictionary-pin-failed:${initialPin.error}`);
+    }
   }
   const dictionaryInput=await loadOfflineDictionary({
     build:sharedDictionaryBuild(binding,build),

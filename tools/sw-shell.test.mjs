@@ -622,15 +622,16 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
     };
 
     // Custom boot with clients.matchAll so restart durability + PRUNE + broadcast are tested cleanly
-    const makeManagedWorker = (sharedStores, { failControlWrite = () => false } = {}) => {
+    const makeManagedWorker = (sharedStores, { failControlWrite = () => false, onControlPut = null } = {}) => {
       const handlers = {};
       const stores = sharedStores ?? new Map();
       const handle = (name, store) => ({
         addAll: async () => {},
         match: async (key) => store.get(key.url ?? key)?.clone(),
         put: async (key, response) => {
-          if (name.startsWith('kairo-dict-control-v2:') && failControlWrite()) {
-            throw new Error('quota-exceeded');
+          if (name.startsWith('kairo-dict-control-v2:')) {
+            if (onControlPut) await onControlPut(key, response);
+            if (failControlWrite()) throw new Error('quota-exceeded');
           }
           store.set(key.url ?? key, response.clone());
         },
@@ -735,17 +736,25 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
     expect(first.verifiedCount).toBe(3);
     expect([...first.missing]).toEqual(['shards/p-001.json.gz']);
 
+    const broadcastsBeforeResume = broadcasts.length;
     const resumed = await worker.send(stagePayload);
     expect(resumed.offlineReady).toBe(true);
     expect(resumed.reusedCount).toBe(3);
     expect(resumed.fetchedCount).toBe(1);
+    // Item 6: completing STAGE with offlineReady=true broadcasts OFFLINE_READY so slow clients reconcile live
+    expect(
+      broadcasts
+        .slice(broadcastsBeforeResume)
+        .some((m) => m.event === 'OFFLINE_READY' && m.buildId === 'build-v2-alpha' && m.offlineReady === true),
+    ).toBe(true);
 
     // 3. Conflicting manifestSha256 for the same buildId MUST fail closed
     const conflict = await worker.send({ ...stagePayload, manifestSha256: 'f'.repeat(64) });
     expect(conflict.ok).toBe(false);
     expect(conflict.error).toMatch(/build-id-conflict/);
 
-    // 3b. Item 4: Fresh frame opening newer build V2 online MUST receive V2 manifest from network, NOT stale V1 manifest!
+    // 3b. Item 4 (R3) + Item 3 (R4): Fresh frame opening newer build V2 online MUST receive V2 manifest from network,
+    // NOT stale V1 manifest, and unstamped SW MUST NEVER cache dictionary-v2/* in generic shell cache or fall back to it offline!
     const v2ManifestBytes = Buffer.from(JSON.stringify({ ...manifestObj, releaseTag: 'v2-fresh' }));
     files.set('data/shared-study/dictionary-v2/manifest.json', v2ManifestBytes);
     await worker.send({ type: 'nsrs-offline-dict/v2', action: 'PIN_TAB', buildId: 'build-v2-newer' }, 'client-tab-b');
@@ -756,10 +765,23 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
     const unpinnedResp = await worker.fetchAs('data/shared-study/dictionary-v2/manifest.json', 'client-tab-unpinned');
     expect(unpinnedResp.status).toBe(200);
     expect(Buffer.from(await unpinnedResp.arrayBuffer()).equals(v2ManifestBytes)).toBe(true);
+    // Verify generic unstamped shell cache did NOT store dictionary-v2/manifest.json, AND even if poisoned with V1 manifest,
+    // offline fetch for client-tab-b (pinned to unstaged build-v2-newer) MUST return 503 (never 200 V1 manifest!).
+    const shellCacheName = [...worker.stores.keys()].find((k) => k.startsWith('kairo-v')) || 'kairo-v4';
+    if (!worker.stores.has(shellCacheName)) worker.stores.set(shellCacheName, new Map());
+    expect(worker.stores.get(shellCacheName).has(`${SCOPE}data/shared-study/dictionary-v2/manifest.json`)).toBe(false);
+    worker.stores
+      .get(shellCacheName)
+      .set(`${SCOPE}data/shared-study/dictionary-v2/manifest.json`, new Response(manifestBytes, { status: 200 }));
+    online = false;
+    const offlinePoisonedV2 = await worker.fetchAs('data/shared-study/dictionary-v2/manifest.json', 'client-tab-b');
+    expect(offlinePoisonedV2.status).toBe(503);
+    worker.stores.get(shellCacheName).delete(`${SCOPE}data/shared-study/dictionary-v2/manifest.json`);
+    online = true;
     // Restore V1 manifest bytes on server for remaining checks
     files.set('data/shared-study/dictionary-v2/manifest.json', manifestBytes);
 
-    // 3c. Item 7: Eviction during restage + repair failure MUST preserve wasReady and broadcast OFFLINE_READY_WITHDRAWN
+    // 3c. Item 7 (R3): Eviction during restage + repair failure MUST preserve wasReady and broadcast OFFLINE_READY_WITHDRAWN
     const cacheName = `kairo-dict-v2:${SCOPE}:build-v2-alpha`;
     const broadcastsBeforeRestage = broadcasts.length;
     worker.stores.get(cacheName).delete(`${SCOPE}data/shared-study/dictionary-v2/shards/p-001.json.gz`);
@@ -781,19 +803,87 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
     const repaired = await worker.send(stagePayload);
     expect(repaired.offlineReady).toBe(true);
 
-    // 3d. Item 6: Control-cache write failure on PIN_TAB fails closed & leaves NO phantom in-memory pin
-    let failCtrl = true;
-    const failPinWorker = makeManagedWorker(worker.stores, { failControlWrite: () => failCtrl });
-    const badPin = await failPinWorker.send(
-      { type: 'nsrs-offline-dict/v2', action: 'PIN_TAB', buildId: 'build-v2-unwritten' },
-      'client-tab-fail',
+    // 3c-2. Item 5 (R4): Manifest eviction + offline restage MUST withdraw offlineReady, persist false, and emit OFFLINE_READY_WITHDRAWN
+    const broadcastsBeforeManifestEvict = broadcasts.length;
+    worker.stores.get(cacheName).delete(`${SCOPE}data/shared-study/dictionary-v2/manifest.json`);
+    online = false;
+    const failedManifestRestage = await worker.send(stagePayload);
+    expect(failedManifestRestage.ok).toBe(false);
+    expect(failedManifestRestage.offlineReady).toBe(false);
+    expect(
+      broadcasts
+        .slice(broadcastsBeforeManifestEvict)
+        .some(
+          (m) =>
+            m.event === 'OFFLINE_READY_WITHDRAWN' &&
+            m.buildId === 'build-v2-alpha' &&
+            m.missing.includes('manifest.json'),
+        ),
+    ).toBe(true);
+    // Confirm withdrawal persisted across SW restart
+    const restartedAfterManifestEvict = makeManagedWorker(worker.stores);
+    const statusAfterManifestEvict = await restartedAfterManifestEvict.send({
+      type: 'nsrs-offline-dict/v2',
+      action: 'STATUS',
+      buildId: 'build-v2-alpha',
+    });
+    expect(statusAfterManifestEvict.offlineReady).toBe(false);
+    // Repair back to offlineReady=true online
+    online = true;
+    worker = makeManagedWorker(worker.stores);
+    const repairedAfterManifest = await worker.send(stagePayload);
+    expect(repairedAfterManifest.offlineReady).toBe(true);
+
+    // 3d. Item 6 (R3) + Item 4 (R4): Control-cache write failure on PIN_TAB fails closed & overlapping concurrent PIN_TAB
+    // writes MUST NEVER serialize or persist a rejected second pin!
+    let ctrlPutSeq = 0;
+    let releaseFirstPut = null;
+    const firstPutStarted = new Promise((res) => {
+      releaseFirstPut = res;
+    });
+    let unblockFirstPut = null;
+    const firstPutGate = new Promise((res) => {
+      unblockFirstPut = res;
+    });
+    const concurrentPinWorker = makeManagedWorker(worker.stores, {
+      onControlPut: async () => {
+        ctrlPutSeq += 1;
+        if (ctrlPutSeq === 1) {
+          releaseFirstPut();
+          await firstPutGate;
+        } else if (ctrlPutSeq === 2) {
+          throw new Error('quota-exceeded-second-write');
+        }
+      },
+    });
+    const pin1Promise = concurrentPinWorker.send(
+      { type: 'nsrs-offline-dict/v2', action: 'PIN_TAB', buildId: 'build-v2-concurrent-ok' },
+      'client-pin-1',
     );
-    expect(badPin.ok).toBe(false);
-    expect(badPin.pinned).toBe(false);
-    expect(badPin.error).toBe('control-cache-write-failed');
-    failCtrl = false;
-    const pruneAfterFailPin = await failPinWorker.send({ type: 'nsrs-offline-dict/v2', action: 'PRUNE' });
-    expect([...pruneAfterFailPin.pinned]).not.toContain('build-v2-unwritten');
+    await firstPutStarted;
+    // Fire overlapping second PIN_TAB while Write 1 is still in flight; Write 2 will fail!
+    const pin2Promise = concurrentPinWorker.send(
+      { type: 'nsrs-offline-dict/v2', action: 'PIN_TAB', buildId: 'build-v2-concurrent-bad' },
+      'client-pin-2',
+    );
+    unblockFirstPut();
+    const [pin1Res, pin2Res] = await Promise.all([pin1Promise, pin2Promise]);
+    expect(pin1Res.ok).toBe(true);
+    expect(pin1Res.pinned).toBe(true);
+    expect(pin2Res.ok).toBe(false);
+    expect(pin2Res.pinned).toBe(false);
+    expect(pin2Res.error).toBe('control-cache-write-failed');
+    // Restart SW from CacheStorage and verify ONLY pin1 survived; rejected pin2 was NEVER persisted!
+    const afterConcurrentRestart = makeManagedWorker(worker.stores);
+    const controlCacheKey = `kairo-dict-control-v2:${SCOPE}`;
+    const persistedCtrl = JSON.parse(
+      await worker.stores.get(controlCacheKey).get(`${SCOPE}__kairo_dict_v2_control__.json`).clone().text(),
+    );
+    expect(persistedCtrl.pins['client-pin-1']).toBe('build-v2-concurrent-ok');
+    expect(persistedCtrl.pins['client-pin-2']).toBeUndefined();
+    const pruneAfterFailPin = await afterConcurrentRestart.send({ type: 'nsrs-offline-dict/v2', action: 'PRUNE' });
+    expect([...pruneAfterFailPin.pinned]).not.toContain('build-v2-concurrent-bad');
+    worker = makeManagedWorker(worker.stores);
 
     // Pin client-tab-b to a different buildId
     await worker.send({ type: 'nsrs-offline-dict/v2', action: 'PIN_TAB', buildId: 'build-v2-other' }, 'client-tab-b');

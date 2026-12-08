@@ -3,7 +3,9 @@ const fail=message=>{throw Error(`Offline dictionary: ${message}`);};
 const strings=value=>Array.isArray(value)&&value.every(s=>typeof s==='string'&&s.trim());
 const hira=s=>(s||'').normalize('NFKC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
 const hash=async text=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))].map(b=>b.toString(16).padStart(2,'0')).join('');
-const DEFAULT_MAX_PASSAGE_CACHE_BYTES=256*1024;
+const DEFAULT_MAX_PASSAGE_CACHE_BYTES=24*1024;
+const MAX_RETAINED_PASSAGES=8;
+const ACTIVE_ENTRY_LRU_LIMIT=64;
 const encoder=new TextEncoder();
 function compareCodepoints(a,b){
  if(a===b)return 0;
@@ -142,7 +144,16 @@ function estimateRecordBytes(key,record){
 function validateEntry(raw){
  if(!raw||typeof raw!=='object'||typeof raw.lemma!=='string'||!raw.lemma||typeof raw.reading!=='string'||!strings(raw.glosses)||!['JMdict','KANJIDIC2','deck'].includes(raw.source))fail('invalid JMdict entry');
  if(raw.forms!==undefined&&(!Array.isArray(raw.forms)||!raw.forms.every(f=>typeof f==='string')))fail('invalid dictionary form');
- return Object.freeze({...raw,glosses:Object.freeze([...raw.glosses])});
+ Object.freeze(raw.glosses);
+ if(Array.isArray(raw.forms))Object.freeze(raw.forms);
+ return Object.freeze(raw);
+}
+
+function addFormKey(map,form,entryKey){
+ const existing=map.get(form);
+ if(existing===undefined)map.set(form,entryKey);
+ else if(typeof existing==='string'){if(existing!==entryKey)map.set(form,[existing,entryKey]);}
+ else if(!existing.includes(entryKey))existing.push(entryKey);
 }
 
 function addEntryForms(formsMap,entryKey,entry){
@@ -175,13 +186,13 @@ function binarySearchEntryChunk(entryChunks,key){
  return null;
 }
 
-function compileShardedPassageRecord(key,record,text,digest,computedDigest,{getEntry,grammarTasks,chooseDeck}){
+function compileShardedPassageRecord(key,record,text,digest,computedDigest,{hasEntry,getEntry,grammarTasks,chooseDeck}){
  if(typeof text!=='string'||!Array.isArray(record.tokens)||!digest||computedDigest!==digest)fail(`source mismatch ${key}`);
  const cp=[...text],boundaries=[0];for(const c of cp)boundaries.push(boundaries.at(-1)+c.length);
  let previous=0;const tokens=record.tokens;
  for(let i=0;i<tokens.length;i++){
   const token=tokens[i];
-  if(!Number.isInteger(token.start)||!Number.isInteger(token.end)||token.start<previous||token.end<=token.start||token.end>cp.length||cp.slice(token.start,token.end).join('')!==token.surface||token.entryKey&&!getEntry(token.entryKey))fail(`invalid token ${key}`);
+  if(!Number.isInteger(token.start)||!Number.isInteger(token.end)||token.start<previous||token.end<=token.start||token.end>cp.length||cp.slice(token.start,token.end).join('')!==token.surface||token.entryKey&&!hasEntry(token.entryKey))fail(`invalid token ${key}`);
   previous=token.end;
   token.start=boundaries[token.start];
   token.end=boundaries[token.end];
@@ -194,7 +205,7 @@ function compileShardedPassageRecord(key,record,text,digest,computedDigest,{getE
  let chunkEnd=0;
  for(let i=0;i<rawChunks.length;i++){
   const chunk=rawChunks[i];
-  if(!Number.isInteger(chunk.start)||!Number.isInteger(chunk.end)||chunk.start<chunkEnd||chunk.end<=chunk.start||chunk.end>cp.length||cp.slice(chunk.start,chunk.end).join('')!==chunk.surface||chunk.entryKey&&!getEntry(chunk.entryKey))fail(`invalid chunk ${key}`);
+  if(!Number.isInteger(chunk.start)||!Number.isInteger(chunk.end)||chunk.start<chunkEnd||chunk.end<=chunk.start||chunk.end>cp.length||cp.slice(chunk.start,chunk.end).join('')!==chunk.surface||chunk.entryKey&&!hasEntry(chunk.entryKey))fail(`invalid chunk ${key}`);
   chunkEnd=chunk.end;
   const parts=(chunk.parts||[]).map(part=>{
    const source=part.entryKey?getEntry(part.entryKey):null;
@@ -222,7 +233,7 @@ function collectRecordEntryKeys(record,out){
 }
 
 async function prepareShardedDictionary(input,catalog,options={}){
- if(!input.manifest||!Array.isArray(input.manifest.shards)||!input.kanji||!input.attribution||typeof input.loadShard!=='function')fail('missing sharded manifest or loader');
+ if(!input.manifest||!Array.isArray(input.manifest.shards)||(!input.kanjiPacked&&!input.kanji)||!input.attribution||typeof input.loadShard!=='function')fail('missing sharded manifest or loader');
  const shards=input.manifest.shards;
  const shardById=new Map(shards.map(s=>[s.id,s]));
  const entryChunks=Array.isArray(input.entryChunks)?input.entryChunks:(Array.isArray(input.manifest.core?.chunks)?input.manifest.core.chunks.filter(c=>c.kind==='entries'):[]);
@@ -252,11 +263,22 @@ async function prepareShardedDictionary(input,catalog,options={}){
   if(e.ja&&!binarySearchShard(shards,`${e.taskKey}|passage`))fail(`missing passage ${e.taskKey}`);
  }
 
- // Validate kanji in-place without cloning 2,400 objects into a redundant Map at boot.
- const kanjiRaw=Object.create(null);
- for(const [glyph,raw] of Object.entries(input.kanji)){
-  if([...glyph].length===1&&strings(raw.meanings)&&strings(raw.readings))kanjiRaw[glyph]=raw;
+ // Use packed kanji map from loadOfflineDictionaryV2 directly so 2,400 nested
+ // kanji objects are never inflated onto the V8 heap at boot.
+ const kanjiPacked=input.kanjiPacked instanceof Map?input.kanjiPacked:null;
+ const kanjiRaw=kanjiPacked?null:Object.create(null);
+ if(!kanjiPacked){
+  for(const [glyph,raw] of Object.entries(input.kanji)){
+   if([...glyph].length===1&&strings(raw.meanings)&&strings(raw.readings))kanjiRaw[glyph]=raw;
+  }
  }
+ const lookupKanji=glyph=>{
+  if(kanjiPacked){
+   const packed=kanjiPacked.get(glyph);
+   return packed?JSON.parse(packed):null;
+  }
+  return kanjiRaw[glyph]||null;
+ };
 
  // Boot reviewedEntries (or legacy eager input.entries when loadEntryChunk is not provided).
  const reviewedEntries=new Map(),reviewedForms=new Map();
@@ -270,9 +292,37 @@ async function prepareShardedDictionary(input,catalog,options={}){
   ?input.totalEntriesCount
   :(entryChunks.length>0?entryChunks.reduce((sum,c)=>sum+(Number.isSafeInteger(c.count)?c.count:0),0):reviewedEntries.size);
 
- const activeEntries=new Map();
+ // Pack active shard JMdict entries as compact JSON strings (plus a lean form->entryKey
+ // index and tiny 64-entry parsed LRU) so large shards never retain ~1,500 full JS entry objects.
+ const activeEntriesPacked=new Map();
+ const activeFormKeys=new Map();
+ const activeEntryLru=new Map();
  const pinnedEntries=new Map();
- const getEntry=key=>activeEntries.get(key)??reviewedEntries.get(key)??pinnedEntries.get(key)??null;
+ const pinnedEntryRefCounts=new Map();
+ const hasEntry=key=>activeEntriesPacked.has(key)||reviewedEntries.has(key)||pinnedEntries.has(key);
+ function getEntry(key){
+  const reviewed=reviewedEntries.get(key);
+  if(reviewed)return reviewed;
+  const pinned=pinnedEntries.get(key);
+  if(pinned)return pinned;
+  const cached=activeEntryLru.get(key);
+  if(cached)return cached;
+  const packed=activeEntriesPacked.get(key);
+  if(!packed)return null;
+  const parsed=validateEntry(JSON.parse(packed));
+  if(activeEntryLru.size>=ACTIVE_ENTRY_LRU_LIMIT){
+   activeEntryLru.delete(activeEntryLru.keys().next().value);
+  }
+  activeEntryLru.set(key,parsed);
+  return parsed;
+ }
+ function putActiveEntry(entryKey,entry){
+  activeEntriesPacked.set(entryKey,JSON.stringify(entry));
+  addFormKey(activeFormKeys,entry.lemma,entryKey);
+  if(Array.isArray(entry.forms)){
+   for(const f of entry.forms)addFormKey(activeFormKeys,f,entryKey);
+  }
+ }
  const getDeckList=form=>{const v=decks.get(form);return v===undefined?null:Array.isArray(v)?v:[v];};
  function choose(list,reading){if(!list?.length)return null;const exact=reading?list.filter(e=>hira(e.reading)===hira(reading)):list;return exact.length===1?exact[0]:null;}
  function chooseDeck(lemma,reading){return choose(getDeckList(lemma),reading);}
@@ -284,7 +334,16 @@ async function prepareShardedDictionary(input,catalog,options={}){
  function getFormEntries(surface){
   const merged=new Map();
   collectFormMatches(reviewedForms,surface,merged);
-  for(const [k,v] of activeEntries)if(matchesForm(v,surface))merged.set(k,v);
+  const activeHit=activeFormKeys.get(surface);
+  if(typeof activeHit==='string'){
+   const e=getEntry(activeHit);
+   if(e)merged.set(activeHit,e);
+  }else if(Array.isArray(activeHit)){
+   for(const ek of activeHit){
+    const e=getEntry(ek);
+    if(e)merged.set(ek,e);
+   }
+  }
   for(const [k,v] of pinnedEntries)if(matchesForm(v,surface))merged.set(k,v);
   return merged.size?[...merged.values()]:null;
  }
@@ -296,7 +355,7 @@ async function prepareShardedDictionary(input,catalog,options={}){
  }
  function resolveKanji(glyph){
   if(typeof glyph!=='string'||[...glyph].length!==1||!/^\p{Script=Han}$/u.test(glyph)||['々','〻'].includes(glyph))return null;
-  const value=kanjiRaw[glyph];
+  const value=lookupKanji(glyph);
   return value?Object.freeze({...value,source:'KANJIDIC2',kind:'kanji',lemma:glyph}):null;
  }
  function resolveFromContext(info,context){
@@ -307,7 +366,7 @@ async function prepareShardedDictionary(input,catalog,options={}){
   const lemma=token?.lemma||entry?.lemma||info.surface,reading=entry?.reading||token?.reading||info.reading;
   const deck=choose(getDeckList(lemma),reading)||choose(getDeckList(info.surface),reading);
   if(deck)return Object.freeze({kind:'deck',lemma:deck.term,reading:deck.reading,glosses:[deck.meaning],deck,entry});
-  const glyph=kanjiRaw[info.surface];if(glyph&&(!entry||entry.source==='KANJIDIC2'))return Object.freeze({kind:'kanji',lemma:info.surface,...glyph,source:'KANJIDIC2'});
+  const glyph=lookupKanji(info.surface);if(glyph&&(!entry||entry.source==='KANJIDIC2'))return Object.freeze({kind:'kanji',lemma:info.surface,...glyph,source:'KANJIDIC2'});
   if(entry&&entry.source!=='deck')return Object.freeze({kind:'dictionary',...entry});
   return Object.freeze({kind:'pending',lemma,reading:reading||null});
  }
@@ -367,14 +426,40 @@ async function prepareShardedDictionary(input,catalog,options={}){
  };
  recordPeak();
 
- function rebuildPassageCacheIndexes(){
-  passageCacheByText.clear();
-  const stillNeeded=new Set();
-  for(const item of passageCache.values()){
-   passageCacheByText.set(item.record.text,item.record);
-   for(const k of item.entryKeys)stillNeeded.add(k);
+ function clearPassageCache(keepKeys=null){
+  if(!keepKeys||keepKeys.size===0){
+   passageCache.clear();
+   passageCacheByText.clear();
+   pinnedEntries.clear();
+   pinnedEntryRefCounts.clear();
+   passageCacheBytes=0;
+   return;
   }
-  for(const k of [...pinnedEntries.keys()])if(!stillNeeded.has(k))pinnedEntries.delete(k);
+  for(const [k,item] of [...passageCache.entries()]){
+   if(keepKeys.has(k))continue;
+   passageCache.delete(k);
+   passageCacheBytes-=item.bytes;
+   for(const ek of item.entryKeys){
+    const next=(pinnedEntryRefCounts.get(ek)??0)-1;
+    if(next<=0){pinnedEntryRefCounts.delete(ek);pinnedEntries.delete(ek);}
+    else pinnedEntryRefCounts.set(ek,next);
+   }
+  }
+  passageCacheByText.clear();
+  for(const item of passageCache.values())passageCacheByText.set(item.record.text,item.record);
+ }
+
+ function evictOldestPinnedPassage(){
+  const oldestKey=passageCache.keys().next().value;
+  if(oldestKey===undefined)return;
+  const oldest=passageCache.get(oldestKey);
+  passageCache.delete(oldestKey);
+  passageCacheBytes-=oldest.bytes;
+  for(const ek of oldest.entryKeys){
+   const next=(pinnedEntryRefCounts.get(ek)??0)-1;
+   if(next<=0){pinnedEntryRefCounts.delete(ek);pinnedEntries.delete(ek);}
+   else pinnedEntryRefCounts.set(ek,next);
+  }
  }
 
  function pinPassage(key,record){
@@ -388,23 +473,25 @@ async function prepareShardedDictionary(input,catalog,options={}){
   }
   const size=estimateRecordBytes(key,record);
   if(size>maxPassageCacheBytes)return;
-  while(passageCache.size>0&&passageCacheBytes+size>maxPassageCacheBytes){
-   const oldestKey=passageCache.keys().next().value;
-   const oldest=passageCache.get(oldestKey);
-   passageCache.delete(oldestKey);
-   passageCacheBytes-=oldest.bytes;
+  while(passageCache.size>0&&(passageCache.size>=MAX_RETAINED_PASSAGES||passageCacheBytes+size>maxPassageCacheBytes)){
+   evictOldestPinnedPassage();
   }
   const entryKeys=new Set();
   collectRecordEntryKeys(record,entryKeys);
+  const trackedKeys=new Set();
   for(const ek of entryKeys){
-   if(!reviewedEntries.has(ek)&&!pinnedEntries.has(ek)){
-    const e=activeEntries.get(ek);
-    if(e)pinnedEntries.set(ek,e);
+   if(reviewedEntries.has(ek))continue;
+   const e=getEntry(ek);
+   if(e){
+    trackedKeys.add(ek);
+    pinnedEntries.set(ek,e);
+    pinnedEntryRefCounts.set(ek,(pinnedEntryRefCounts.get(ek)??0)+1);
    }
   }
-  passageCache.set(key,{record,bytes:size,entryKeys});
+  passageCache.set(key,{record,bytes:size,entryKeys:trackedKeys});
   passageCacheBytes+=size;
-  rebuildPassageCacheIndexes();
+  passageCacheByText.clear();
+  for(const item of passageCache.values())passageCacheByText.set(item.record.text,item.record);
   recordPeak();
  }
 
@@ -412,7 +499,9 @@ async function prepareShardedDictionary(input,catalog,options={}){
   if(!activeShard)return false;
   activeShard.passages.clear();
   activeShard.byText.clear();
-  activeEntries.clear();
+  activeEntriesPacked.clear();
+  activeFormKeys.clear();
+  activeEntryLru.clear();
   activeShard=null;
   activeShardId=null;
   activeShardJsonBytes=0;
@@ -445,13 +534,23 @@ async function prepareShardedDictionary(input,catalog,options={}){
 
     const entriesList=Object.entries(raw.passages);
     // Stream ONLY the entry chunks containing keys referenced by this shard, one chunk at a time.
+    // ALWAYS populate activeEntries for every key referenced by this shard (reusing already-frozen
+    // objects from pinnedEntries when available) so passageCache eviction can NEVER drop an entry
+    // still referenced by the currently active shard.
     if(lazyEntries){
      const neededKeys=new Set();
+     let retainedEntryBytes=0;
+     const requireKey=ek=>{
+      if(!ek||reviewedEntries.has(ek)||activeEntriesPacked.has(ek))return;
+      const pinned=pinnedEntries.get(ek);
+      if(pinned){putActiveEntry(ek,pinned);retainedEntryBytes+=256;return;}
+      neededKeys.add(ek);
+     };
      for(const [,record] of entriesList){
-      for(const t of record.tokens||[])if(t.entryKey&&!reviewedEntries.has(t.entryKey)&&!pinnedEntries.has(t.entryKey))neededKeys.add(t.entryKey);
+      for(const t of record.tokens||[])requireKey(t.entryKey);
       for(const c of record.chunks||[]){
-       if(c.entryKey&&!reviewedEntries.has(c.entryKey)&&!pinnedEntries.has(c.entryKey))neededKeys.add(c.entryKey);
-       for(const p of c.parts||[])if(p.entryKey&&!reviewedEntries.has(p.entryKey)&&!pinnedEntries.has(p.entryKey))neededKeys.add(p.entryKey);
+       requireKey(c.entryKey);
+       for(const p of c.parts||[])requireKey(p.entryKey);
       }
      }
      const byChunk=new Map();
@@ -462,7 +561,7 @@ async function prepareShardedDictionary(input,catalog,options={}){
       if(!list){list=[];byChunk.set(chunkMeta.id,list);}
       list.push(ek);
      }
-     let retainedEntryBytes=0;
+     activeEntriesJsonBytes=retainedEntryBytes;
      for(const [chunkId,keys] of byChunk){
       const chunkMeta=entryChunks.find(c=>c.id===chunkId);
       const chunkEstPeak=Math.max(chunkMeta.gzipBytes+chunkMeta.jsonBytes,chunkMeta.jsonBytes*2);
@@ -475,7 +574,7 @@ async function prepareShardedDictionary(input,catalog,options={}){
       for(const ek of keys){
        if(!Object.hasOwn(chunkRaw.entries,ek))fail(`missing dictionary entry ${ek}`);
        const entry=validateEntry(chunkRaw.entries[ek]);
-       activeEntries.set(ek,entry);
+       putActiveEntry(ek,entry);
        retainedEntryBytes+=256;
       }
       activeEntriesJsonBytes=retainedEntryBytes;
@@ -499,7 +598,7 @@ async function prepareShardedDictionary(input,catalog,options={}){
      await Promise.all(textList.slice(i,i+64).map(async text=>{digests.set(text,await hash(text));}));
     }
     const shardPassages=new Map(),shardByText=new Map();
-    const compileCtx={getEntry,grammarTasks,chooseDeck};
+    const compileCtx={hasEntry,getEntry,grammarTasks,chooseDeck};
     for(const [key,record] of entriesList){
      const digest=record.sourceSha256||record.source_sha256;
      const text=expectedTextForKey(key)??record.sourceText;
@@ -514,7 +613,9 @@ async function prepareShardedDictionary(input,catalog,options={}){
     recordPeak();
     return activeShard;
    }catch(error){
-    activeEntries.clear();
+    activeEntriesPacked.clear();
+    activeFormKeys.clear();
+    activeEntryLru.clear();
     activeShard=null;activeShardId=null;activeShardJsonBytes=0;activeEntriesJsonBytes=0;
     throw error;
    }finally{
@@ -586,6 +687,9 @@ async function prepareShardedDictionary(input,catalog,options={}){
 
  async function ensureCardPassages(entry){
   const keys=keysForCatalogEntry(entry);
+  // Drop stale prior-card passages so passageCache retains only the active card's
+  // passages (supporting cross-shard cards without accumulating old cards in heap).
+  clearPassageCache(new Set(keys));
   const byShard=new Map();
   for(const key of keys){
    const cached=lookupPassage(key);
@@ -642,7 +746,7 @@ async function prepareShardedDictionary(input,catalog,options={}){
    lastDecodePeakBytes,
    activeShardId,
    activeShardJsonBytes,
-   activeEntriesCount:activeEntries.size,
+   activeEntriesCount:activeEntriesPacked.size,
    reviewedEntriesCount:reviewedEntries.size,
    activeEntriesJsonBytes,
    passageCacheBytes,
