@@ -171,7 +171,7 @@ mkdirSync(OUT_PLATES, { recursive: true });
 const keep = new Set(plates.map(({ file }) => file));
 const removed = [];
 for (const file of readdirSync(OUT_PLATES)) {
-  if (keep.has(file)) continue;
+  if (keep.has(file) || !file.endsWith('.webp')) continue;
   rmSync(join(OUT_PLATES, file), { recursive: true, force: true });
   removed.push(file);
 }

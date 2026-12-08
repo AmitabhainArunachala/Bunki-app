@@ -467,32 +467,6 @@ for (const [name, kanji] of [['passage-shiki', '識'], ['passage-ori', '織']]) 
   });
 }
 
-await door('orbit', 'the orbit word field opens from the galaxy menu and returns', async ({ page }) => {
-  const label = await throughDoor(page, 'orbit');
-  await page.locator('#ginga-symbol').click();
-  const bubble = page.locator('#orbit-preview-door');
-  await bubble.waitFor();
-  const words = (await bubble.innerText()).replace(/\s+/g, ' ').trim();
-  // since the gate (2026-11-10) Orbit is a row of the gate's panel: it names Orbit and wears the new mark, drawn by the
-  // prototype layer's stylesheet after the row's name (the word "preview" left the door; the dialog's bar still says it)
-  const mark = await bubble.evaluate((row) => {
-    const name = row.querySelector('.nav-station-t');
-    return name ? getComputedStyle(name, '::after').content : '';
-  });
-  must(/Orbit|廻/.test(words) && /new|新/.test(mark), `the orbit door reads "${words}" and wears the mark ${mark || 'none'}`);
-  await bubble.click();
-  await page.locator('dialog#orbit-preview[open]').waitFor();
-  const bar = await text(page, '.orbit-preview-bar', 120);
-  must(/preview/.test(bar), `the orbit bar reads "${bar}"`);
-  const frame = page.frameLocator('.orbit-preview-frame');
-  await frame.locator('body').waitFor({ timeout: 20000 });
-  await page.waitForTimeout(2500);
-  await shot(page, 'orbit');
-  await page.locator('#orbit-preview-back').click();
-  await page.locator('dialog#orbit-preview').waitFor({ state: 'detached', timeout: 10000 });
-  return `"${label}" → the galaxy symbol → "${words}" → "${bar}" → Back → view "${await view(page)}"`;
-});
-
 await door('moments', 'guided practice shows its moments, style and sound choices', async ({ page }) => {
   const label = await throughDoor(page, 'moments');
   must(await view(page) === 'dojo', `the door opened "${await view(page)}"`);

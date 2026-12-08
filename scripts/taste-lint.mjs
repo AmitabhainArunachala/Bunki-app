@@ -595,9 +595,14 @@ async function inspectGear2AudioDefault(page) {
   });
 }
 
-async function inspectGear2Screen(page, { checkMonoliths = false, checkOverlap = false } = {}) {
+async function inspectGear2Screen(
+  page,
+  { checkMonoliths = false, checkOverlap = false, rootSelector = 'body' } = {},
+) {
   return page.evaluate(
-    ({ shouldCheckMonoliths, shouldCheckOverlap }) => {
+    ({ shouldCheckMonoliths, shouldCheckOverlap, selector }) => {
+      const rootEl = document.querySelector(selector) || document.body;
+      const skyMounted = document.documentElement.getAttribute('data-bunki-sky') === '1';
       const parseAlpha = (color) => {
         if (!color || color === 'transparent') return 0;
         const rgba = color.match(/rgba?\(([^)]+)\)/i);
@@ -631,7 +636,7 @@ async function inspectGear2Screen(page, { checkMonoliths = false, checkOverlap =
 
       // 1. All visible kanji legibility
       const kanjiSizes = [];
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT);
       let node = walker.nextNode();
       while (node) {
         const text = (node.nodeValue || '').trim();
@@ -641,6 +646,7 @@ async function inspectGear2Screen(page, { checkMonoliths = false, checkOverlap =
             parent &&
             !parent.closest('script, style, noscript, template') &&
             !parent.closest('details:not([open])') &&
+            !(skyMounted && parent.closest('#drift-layer #sky')) &&
             isVisible(parent)
           ) {
             const fs = parseFloat(getComputedStyle(parent).fontSize);
@@ -824,7 +830,7 @@ async function inspectGear2Screen(page, { checkMonoliths = false, checkOverlap =
         duplicateChoiceIssues,
       };
     },
-    { shouldCheckMonoliths: checkMonoliths, shouldCheckOverlap: checkOverlap },
+    { shouldCheckMonoliths: checkMonoliths, shouldCheckOverlap: checkOverlap, selector: rootSelector },
   );
 }
 
@@ -1018,7 +1024,7 @@ async function runGear1Checks({ browser, origin, metrics, outDir }) {
 }
 
 // ---------------------------------------------------------------------------
-// Gear 2 Audit Runner (/sakai/)
+// Gear 2 Audit Runner (/?sky=1 & Living World)
 // ---------------------------------------------------------------------------
 
 async function isElementClickable(locator) {
@@ -1070,64 +1076,16 @@ async function clickFirstVisible(page, selectors, textPattern = null) {
   return false;
 }
 
-const PROBE_STEP2_SELECTOR =
-  '[data-probe-choice], [data-probe-input], #probe-input, #recall-kana-input, #forge-probe-panel:not(.is-hidden), #forge-print-panel:not(.is-hidden), [data-recall-phase="probe"], [data-recall-stage="probe"]';
-
-async function advanceRecallToStep2(page) {
-  // Already on Step 2?
-  const probeAlreadyVisible = await page
-    .locator(PROBE_STEP2_SELECTOR)
-    .first()
-    .isVisible()
-    .catch(() => false);
-  if (probeAlreadyVisible) return true;
-
-  // Direct Step 2 button?
-  const clickedDirect = await clickFirstVisible(
-    page,
-    ['#btn-to-plain-print', '#btn-to-plain-probe', '[data-recall-step="2"]', '[data-to-probe]'],
-    /plain[- ](?:type|print)|step\s*2|proceed/i,
-  );
-  if (clickedDirect) {
-    await page.waitForTimeout(350);
-    return true;
-  }
-
-  // Otherwise solve Step 1 by trying radical choices until Step 2 unlocks
-  const choices = page.locator('[data-radical-choice], [data-encode-choice], .vessel-btn');
-  const count = await choices.count();
-  for (let i = 0; i < count; i += 1) {
-    const btn = choices.nth(i);
-    if (!(await btn.isVisible())) continue;
-    await btn.click();
-    await page.waitForTimeout(950);
-
-    const probeNow = await page
-      .locator(PROBE_STEP2_SELECTOR)
-      .first()
-      .isVisible()
-      .catch(() => false);
-    if (probeNow) return true;
-
-    const proceedClicked = await clickFirstVisible(
-      page,
-      ['#btn-to-plain-print', '#btn-to-plain-probe', '[data-to-probe]', '[data-next-step]'],
-      /plain[- ](?:type|print)|proceed|step\s*2/i,
-    );
-    if (proceedClicked) {
-      await page.waitForTimeout(350);
-      return true;
-    }
-  }
-
-  return false;
-}
-
 async function runGear2Checks({ browser, origin, siteDir, metrics, outDir, required }) {
-  const sakaiIndex = path.join(siteDir, 'sakai', 'index.html');
-  if (!existsSync(sakaiIndex)) {
+  const requiredGear2Assets = [
+    path.join(siteDir, 'index.html'),
+    path.join(siteDir, 'sky', 'mount.mjs'),
+    path.join(siteDir, 'living-world', 'lw-modal.mjs'),
+  ];
+  const missingGear2 = requiredGear2Assets.find((filePath) => !existsSync(filePath));
+  if (missingGear2) {
     if (required) {
-      const reason = `Gear 2 entry not found at ${path.join(siteDir, 'sakai', 'index.html')}`;
+      const reason = `Gear 2 entry asset not found at ${missingGear2}`;
       return {
         skipped: false,
         screens: [],
@@ -1136,7 +1094,7 @@ async function runGear2Checks({ browser, origin, siteDir, metrics, outDir, requi
     }
     return {
       skipped: true,
-      reason: 'sakai/index.html not present in site',
+      reason: `Gear 2 entry asset not present in site (${path.relative(siteDir, missingGear2)})`,
       screens: [],
       blockers: [],
     };
@@ -1157,104 +1115,63 @@ async function runGear2Checks({ browser, origin, siteDir, metrics, outDir, requi
     });
     page.on('pageerror', (err) => pageErrors.push(String(err)));
 
-    const sakaiUrl = `${origin}/sakai/`;
-    await page.goto(sakaiUrl, { waitUntil: 'domcontentloaded' });
+    const skyUrl = `${origin}/?sky=1&ui=en`;
+    await page.goto(skyUrl, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 20000 });
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(500);
 
-    // Silent-by-default check before any clicks
+    // Silent-by-default check before any clicks on the active Gear 2 entry
     const audioDefault = await inspectGear2AudioDefault(page);
     if (!audioDefault.silentByDefault) {
       blockers.push({
         gear: 'gear2',
-        screen: `gear2-prose-${vpName}`,
+        screen: `gear2-sky-${vpName}`,
         reason: `audio toggle is ON by default (aria-pressed=${audioDefault.ariaPressed}, label="${audioDefault.labelText}")`,
       });
     }
 
     const views = [
       {
-        id: 'prose',
+        id: 'sky',
         enter: async () => true,
+        checkAudioDefault: false,
         checkMonoliths: false,
         checkOverlap: false,
         pixelLife: null,
       },
       {
-        id: 'avenue',
-        enter: async () =>
-          clickFirstVisible(
-            page,
-            ['[data-view="avenue"]', '[data-nav-depth="1"]', '#btn-enter-frontier'],
-            /avenue/i,
-          ),
-        checkMonoliths: true,
-        checkOverlap: true,
-        pixelLife: { requireCrimson: true, requireCyan: true },
-      },
-      {
-        id: 'unravel',
+        id: 'living-world-story',
         enter: async () => {
-          const entered = await clickFirstVisible(
-            page,
-            [
-              '[data-monolith="織"]',
-              '[data-kanji="織"]',
-              '[data-view="unravel"]',
-              '[data-nav-depth="2"]',
-            ],
-            /unravel|織/i,
-          );
-          if (entered) {
-            await page.waitForTimeout(350);
-            // Pull open slightly if an Unravel action button exists to reveal cyan cavity + crimson threads
-            await clickFirstVisible(page, [
-              '#btn-toggle-hold',
-              '#btn-part-kanji',
-              '[data-action="unravel"]',
-            ]);
-            await page.waitForTimeout(450);
-          }
-          return entered;
+          const kanjiUrl = `${origin}/?room=search&kanji=${encodeURIComponent('織')}&ui=en`;
+          await page.goto(kanjiUrl, { waitUntil: 'domcontentloaded' });
+          await page.waitForSelector('button[data-living-world]', { timeout: 15000 });
+          const clicked = await clickFirstVisible(page, ['button[data-living-world]']);
+          if (!clicked) return false;
+          await page.waitForSelector('dialog.lw-dialog[open]', { timeout: 15000 });
+          return true;
         },
-        checkMonoliths: false,
-        checkOverlap: false,
-        pixelLife: { requireCrimson: true, requireCyan: true },
-      },
-      {
-        id: 'recall-step1',
-        enter: async () =>
-          clickFirstVisible(
-            page,
-            [
-              '[data-view="recall"]',
-              '[data-nav-depth="3"]',
-              '#btn-arch-forge',
-              '#btn-launch-forge',
-            ],
-            /recall|probe|forge/i,
-          ),
+        checkAudioDefault: true,
         checkMonoliths: false,
         checkOverlap: false,
         pixelLife: null,
       },
       {
-        id: 'recall-step2',
-        enter: async () => advanceRecallToStep2(page),
+        id: 'living-world-parts',
+        enter: async () =>
+          clickFirstVisible(page, ['dialog.lw-dialog[open] [data-act="to-craft"]'], /parts/i),
+        checkAudioDefault: false,
         checkMonoliths: false,
         checkOverlap: false,
         pixelLife: null,
       },
       {
-        id: 'atlas',
+        id: 'living-world-practice',
         enter: async () =>
-          clickFirstVisible(
-            page,
-            ['[data-view="atlas"]', '[data-nav-depth="4"]', '#btn-open-atlas', '[data-open-atlas]'],
-            /atlas|territory/i,
-          ),
+          clickFirstVisible(page, ['dialog.lw-dialog[open] [data-act="to-master"]'], /practice/i),
+        checkAudioDefault: false,
         checkMonoliths: false,
-        checkOverlap: true,
+        checkOverlap: false,
         pixelLife: null,
       },
     ];
@@ -1272,12 +1189,24 @@ async function runGear2Checks({ browser, origin, siteDir, metrics, outDir, requi
         screenBlockers.push(`could not navigate to Gear 2 view "${view.id}"`);
       }
 
+      let viewAudioDefault = view.id === 'sky' ? audioDefault : undefined;
+      if (entered && view.checkAudioDefault) {
+        viewAudioDefault = await inspectGear2AudioDefault(page);
+        if (!viewAudioDefault.silentByDefault) {
+          screenBlockers.push(
+            `audio toggle is ON by default (aria-pressed=${viewAudioDefault.ariaPressed}, label="${viewAudioDefault.labelText}")`,
+          );
+        }
+      }
+
       const overflowPx = await measureHorizontalOverflow(page);
-      const visibleText = await extractVisibleText(page);
+      const rootSelector = view.id.startsWith('living-world') ? 'dialog.lw-dialog[open]' : 'body';
+      const visibleText = await extractVisibleText(page, rootSelector);
       const bannedHits = scanBannedText(visibleText, metrics.bannedSubstrings);
       const dom = await inspectGear2Screen(page, {
         checkMonoliths: view.checkMonoliths,
         checkOverlap: view.checkOverlap,
+        rootSelector,
       });
 
       const pngBuffer = await page.screenshot();
@@ -1367,7 +1296,7 @@ async function runGear2Checks({ browser, origin, siteDir, metrics, outDir, requi
         screen: screenId,
         view: view.id,
         viewport: vpName,
-        audioDefault: view.id === 'prose' ? audioDefault : undefined,
+        audioDefault: viewAudioDefault,
         overflowPx,
         consoleErrorCount: consoleErrors.length,
         pageErrorCount: pageErrors.length,

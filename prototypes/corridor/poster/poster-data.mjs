@@ -3,7 +3,7 @@
 // 100% real linguistic signals from D.kanji, D.radInfo, D.words, S.srs, star7/wall.json, skip.json & idioms.json.
 
 import { kataToHira, FLAGSHIP_KANJI, FLAGSHIP_WORDS, radicalMeta } from '../living-world/lw-data.mjs';
-import { romajiToHiragana } from '../sakai/engine/romaji-kana.mjs';
+import { romajiToHiragana } from '../modules/romaji-kana.mjs';
 
 const HERE = new URL('.', import.meta.url);
 

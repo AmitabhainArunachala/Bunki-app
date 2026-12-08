@@ -84,7 +84,7 @@ const STANDALONE_BUNDLES = {
 };
 const STANDALONE_EXTRA_ROOTS = [
   'vendor/ts-fsrs.mjs',
-  'design/ink-hoku-nami.png',
+  'print/ink-hoku-nami.png',
   'guided/samurai-sprites-v2.png',
   'guided/sets/index.json',
   'data/guided/index.json',
@@ -804,7 +804,7 @@ async function runCli(argv) {
     'linear-gradient(transparent, transparent)',
   );
   assert.deepEqual(cssSiblingRefs(depthStyles), [], 'Standalone depth stylesheet gained an unhandled sibling reference');
-  const shelfArt = readFileSync(resolve(CORRIDOR, 'design/ink-hoku-nami.png'));
+  const shelfArt = readFileSync(resolve(CORRIDOR, 'print/ink-hoku-nami.png'));
 
   function moduleUrlExpression(dataUrl) {
     const prefix = 'data:text/javascript;base64,';

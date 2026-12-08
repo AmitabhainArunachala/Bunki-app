@@ -21,7 +21,7 @@
 // The release builder prepends the SHA-256 of its sorted source asset paths
 // and digests. Every packaged change then gets a distinct atomic boot cache.
 // Unstaged development installs retain an explicit manually bumped fallback.
-const DEVELOPMENT_VERSION = 'kairo-v14-dev';
+const DEVELOPMENT_VERSION = 'kairo-v15-dev';
 const assetVersion = self.KAIRO_ASSET_VERSION;
 if (
   assetVersion !== undefined &&
@@ -54,7 +54,7 @@ const SHELL = [
   'rooms/cards.css',
   'tighten.css',
   'depth.css',
-  'design/ink-hoku-nami.png',
+  'print/ink-hoku-nami.png',
   'corridor.js',
   // G3 — the eleven seams corridor.js imports at boot
   'modules/dictionary.mjs',
@@ -623,7 +623,7 @@ self.addEventListener('fetch', (event) => {
   // API traffic (the report service) is live by nature: never a release asset, never answered
   // from the installed version — it goes to the network, or fails as the network fails
   if (/^api\//.test(relativePath)) return;
-  const isContent = /^(data|vendor|design|modules|fonts)\//.test(relativePath);
+  const isContent = /^(data|vendor|print|modules|fonts)\//.test(relativePath);
   const navigation = request.mode === 'navigate';
   // The canonical study UI is an actual document inside Bunki, not an app route.
   // Preserve its own document under control; other navigations keep the shell.

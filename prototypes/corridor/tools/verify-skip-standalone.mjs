@@ -105,7 +105,7 @@ try {
   assert.equal(await page.locator('.skip-wheel-parts[data-role="left-parts"]').count(),1);
   checks.push('skip-grid-wheels-and-filters');
   assert.equal(requests.filter(u=>u.includes('skip')).length,0);
-  assert.equal(requests.filter(u=>/editorial\.css|design\//u.test(u)).length,0,JSON.stringify(requests));
+  assert.equal(requests.filter(u=>/editorial\.css|design\/|print\//u.test(u)).length,0,JSON.stringify(requests));
   checks.push('no-skip-or-editorial-requests');
   await page.click('#back');
   await openShelfTools(page);

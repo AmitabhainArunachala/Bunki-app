@@ -101,10 +101,6 @@ const NEW = [
     lineJa: '職から織まで七つの字をたどり、字と字のつながりを見ます。',
     lineEn: 'Walk seven stops from 職 to 織 and see how each character leads to the next.',
     go: './?room=search&kanji=%E8%AD%98' },
-  { id: 'orbit', ja: '廻 めぐり', en: 'Orbit word field',
-    lineJa: 'ことばが五つの輪をめぐり、通るたびに中心へ近づきます。',
-    lineEn: 'Words circle on five rings, and each pass pulls one toward the centre.',
-    go: () => import('./modules/orbit-preview.mjs').then((orbit) => orbit.openOrbitPreview({ tx: host.tx })) },
   { id: 'library', ja: '候補の読みもの 107', en: '107 candidate readings',
     lineJa: '本棚の終わりに、候補の読みものが107あります。選ばれるのを待っています。',
     lineEn: '107 more things to read at the end of the bookshelf, each tagged candidate, waiting for your choice.',
@@ -196,7 +192,7 @@ function describe(node, offset = { x: 0, y: 0 }, prefix = '') {
   return { text, path: prefix + cssPath(node),
     rect: { x: Math.round(r.left + offset.x), y: Math.round(r.top + offset.y), w: Math.round(r.width), h: Math.round(r.height) } };
 }
-/** the element at a point, under this layer; one step into a same-origin frame (the study frame, the orbit page) */
+/** the element at a point, under this layer; one step into a same-origin frame (the study frame) */
 function elementAt(x, y) {
   let node = document.elementsFromPoint(x, y).find((n) => !root.contains(n));
   if (!node) return null;
@@ -258,7 +254,7 @@ function appUnder(box) {
 /** above the report bug, wherever that stands now; one step further up while a floating control of the app is under the spot */
 function place() {
   const bug = document.querySelector('#bunki-reports-root .br-rail')?.getBoundingClientRect();
-  // where a screen keeps the report entry at its top (the writing room, the orbit bar, the study card) this button stands
+  // where a screen keeps the report entry at its top (the writing room, the study card) this button stands
   // to its left; where that spot covers the app's own text or a control (the study card's count, 試 over "1/15"), it
   // steps left past it, its left edge less a small gap, at most three times. Where the third step still covers the app
   // (an open chooser fills the top: the writing room's palette, where 試 stood on a stone and its first-open note's OK on

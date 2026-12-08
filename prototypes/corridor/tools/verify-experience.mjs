@@ -90,7 +90,7 @@ try{
   await openShelfTools(page);await page.locator('#search').fill('<img src=x onerror=alert(1)>');await sleep(600);await shot('search-literal-empty','Malformed-looking input is harmless literal text with honest no-results feedback');
   await check('E02-literal','Search treats markup-looking text literally',async()=>{
    const images=await page.locator('main img').evaluateAll(nodes=>nodes.map(n=>({className:n.className,src:n.getAttribute('src'),alt:n.getAttribute('alt'),width:n.getAttribute('width'),height:n.getAttribute('height'),hidden:n.getAttribute('aria-hidden'),parent:n.parentElement?.className})));
-   const owned=images.filter(n=>n.className==='shelf-art'&&n.src==='design/ink-hoku-nami.png'&&n.alt===''&&n.width==='640'&&n.height==='640'&&n.hidden==='true'&&n.parent==='shelf-mast-name');
+   const owned=images.filter(n=>n.className==='shelf-art'&&n.src==='print/ink-hoku-nami.png'&&n.alt===''&&n.width==='640'&&n.height==='640'&&n.hidden==='true'&&n.parent==='shelf-mast-name');
    assert.equal(owned.length,1,'The only allowed image is the exact owned fixed masthead decoration');
    assert.equal(images.length-owned.length,0,'No unexpected or input-created image may enter main');
    assert.equal(await page.locator('#search').inputValue(),'<img src=x onerror=alert(1)>');return (await text()).slice(-700);

@@ -6414,9 +6414,9 @@ function renderShelfBody(search = null) {
   const title = el('div', 'shelf-mast-title');
   // the bookshelf's own small seal, set with its name — never a picture apart. It is 読 (yomu, "read"),
   // the Read tab's own kanji, brushed white on 藍 (round 4, John T3: the old 永 read as 水 and said
-  // nothing about reading). The file keeps its path: the offline gates and the worker pin the path.
+  // nothing about reading). The file lives at print/ink-hoku-nami.png; offline gates and the worker pin the path.
   // The standalone build inlines the artwork and names it here; a literal path would break it.
-  const art = el('img', 'shelf-art'); art.src = window.__KAIRO_SHELF_ART_URL__ || 'design/ink-hoku-nami.png'; art.alt = ''; art.width = 640; art.height = 640;
+  const art = el('img', 'shelf-art'); art.src = window.__KAIRO_SHELF_ART_URL__ || 'print/ink-hoku-nami.png'; art.alt = ''; art.width = 640; art.height = 640;
   art.setAttribute('aria-hidden', 'true');
   const name = el('div', 'shelf-mast-name');
   // in the layout under test the room is called what its tab is called: 本棚 / Bookshelf, John's own word
@@ -37134,15 +37134,6 @@ function buildGateMenu(root, over = false) {
   sensei.classList.add('bubble-sensei');
   if (!placesLayout()) more.append(review);
   more.append(dojo, sensei);
-  // 廻 Orbit word field (Meguri), a labelled preview: its host is modules/orbit-preview.mjs; its row keeps the door's id.
-  // A trial door (trialDoors)
-  if (trialDoors() && window.__CORRIDOR_STANDALONE__ !== true) {
-    const orbit = navStation('orbit-preview-door', ['廻 めぐり', 'Orbit'], ['つながる言葉の輪', 'A field of related words'], () => {
-      import('./modules/orbit-preview.mjs').then((m) => m.openOrbitPreview({ tx })).catch((err) => console.warn('orbit preview unavailable', err));
-    });
-    orbit.setAttribute('aria-label', tx('廻 めぐり、ことばの輪。プレビュー', 'Orbit word field, preview'));
-    more.append(orbit);
-  }
   // the look: the bar's seal is one row here, opening the same stones
   const seal = el('span', 'theme-seal', THEME_UI[themeIx()].seal);
   seal.id = 'theme-seal';

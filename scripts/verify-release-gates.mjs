@@ -1219,7 +1219,7 @@ const OFFLINE_GATE_CASES = [
   'install caches a boot core before any app page opens',
   // the editorial layer and the shelf art are precached and served offline byte-for-byte
   'install precaches editorial.css before any app page opens',
-  'install precaches design/ink-hoku-nami.png before any app page opens',
+  'install precaches print/ink-hoku-nami.png before any app page opens',
   'activation preserves other applications caches',
   'a second KAIRO installation activates',
   'second installation preserves first installation boot entries',
@@ -1231,7 +1231,7 @@ const OFFLINE_GATE_CASES = [
   'cold offline lookup words retain their packaged inline styles',
   'cold offline style fixture returns to active English before the remaining journey',
   'offline editorial.css bytes match the installed artifact',
-  'offline design/ink-hoku-nami.png bytes match the installed artifact',
+  'offline print/ink-hoku-nami.png bytes match the installed artifact',
   'uncached network request really fails offline',
   'pinned scheduler imports offline',
   'compiled shared reading core and authored controller execute after cold offline boot',
@@ -4845,7 +4845,7 @@ async function verifyRunner(out) {
   );
 
   // Execute the real shell entry point; reject tracked output before any gate.
-  const wrapper = spawnSync('bash', ['docs/build-evidence/renkan/battery.sh', ROOT], {
+  const wrapper = spawnSync('bash', ['scripts/ci/battery.sh', ROOT], {
     cwd: ROOT,
     encoding: 'utf8',
     timeout: 10_000,

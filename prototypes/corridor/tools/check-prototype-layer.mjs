@@ -132,7 +132,6 @@ const GO = {
   quests: { there: '#kanji-quest-door', wears: '#kanji-quest-door' },
   worldcraft: { there: '#worldcraft-door', wears: '#worldcraft-door' },
   passage: { there: '#passage-door', wears: '#passage-door' },
-  orbit: { there: 'dialog#orbit-preview[open] .orbit-preview-tag', wears: '.orbit-preview-bar .orbit-preview-tag' },
   library: { there: '.shelf-item .library-candidate-tag', wears: '.shelf-item .library-candidate-tag', inView: true },
   sakura: { there: '#listen-open', wears: null, then: async ({ page, press }) => {
     if (await page.locator('#mini').waitFor({ timeout: 2500 }).then(() => true, () => false)) { await page.keyboard.press('Escape'); await page.waitForTimeout(400); }

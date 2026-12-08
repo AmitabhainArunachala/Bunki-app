@@ -3034,19 +3034,6 @@ html[data-live-depth='1'][data-theme='yoru']:not(#\#):not(#\#) body:not(.zen) :i
 }
 
 /* =====================================================================================
-   25 · Orbit's frame (a preview reached from the gate's menu: modules/orbit-preview.mjs 25 to 39)
-   Its frame was its own black with a vermilion tag and a cream bar in every look. The frame is the look's own night
-   stage, the bar the stage's light ink, the tag and the ring the stage's red. What Orbit draws inside its own window
-   (an iframe of its own page) is Orbit's, and is not touched. */
-html[data-live-depth='1'] dialog.orbit-preview { background: var(--zen-stage); color: var(--zen-text); }
-html[data-live-depth='1'] dialog.orbit-preview::backdrop { background: var(--zen-stage); }
-html[data-live-depth='1'] .orbit-preview-back { border-color: color-mix(in srgb, var(--zen-text) 32%, transparent); }
-html[data-live-depth='1'] .orbit-preview-back:focus-visible { outline-color: var(--zen-red); }
-html[data-live-depth='1'] .orbit-preview-tag,
-html[data-live-depth='1'] .orbit-preview-bar .orbit-preview-tag::after { border-color: var(--zen-red); color: color-mix(in oklab, var(--zen-red) 55%, var(--zen-text)); }
-html[data-live-depth='1'] dialog.orbit-preview[open] #bunki-reports-root .br-rail .br-bug:not(:hover, :focus-visible) { color: color-mix(in srgb, var(--zen-text) 78%, transparent); }
-
-/* =====================================================================================
    26 · the glass in the bookshelf's search field (editorial.css 907)
    A small magnifier drawn in the field's ground as a picture, its stroke one grey (#767680) in every look. A picture
    drawn in code cannot read a token, so it is drawn again per look, stroke for stroke, in the look's second ink

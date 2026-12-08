@@ -10,7 +10,7 @@ import { LwBackdropGL, LwReliefGL } from './lw-gl.mjs';
 import { LwAudio } from './lw-foley.mjs';
 import { LwTensionOverlay } from './lw-particles.mjs';
 import { resolveLivingEntry, FLAGSHIP_KANJI, radicalMeta } from './lw-data.mjs';
-import { romajiToHiragana, normalizeReadingAnswer } from '../sakai/engine/romaji-kana.mjs';
+import { romajiToHiragana, normalizeReadingAnswer } from '../modules/romaji-kana.mjs';
 
 const HERE = new URL('.', import.meta.url);
 const EFFECT_INDEX = { water: 0, sun: 1, heart: 2, grain: 3, still: 4 };
