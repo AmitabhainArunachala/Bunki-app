@@ -41,7 +41,9 @@ const PRODUCER_PINS = Object.freeze({
   // 2026-11-13 (the voice's one vocabulary): thirteen seams (modules/voice-lines.mjs is the thirteenth: it imports
   // nothing); the recordImports map is unchanged (9 rows). Re-pin of the producer bytes only, by the builder that made
   // the change: not yet read by a second reviewer.
-  [`${P}build-standalone.mjs`]: '24be1f8a5a7830d13febf418091365aee00df4e15042247c1799e992868e35e5',
+  // 2026-12-08 (PR-3 consolidation): retired the hardcoded 13-seam regex fold in favor of esbuild ESM graph bundling
+  // and added runtime dependencyGraph export (--graph); the recordImports map is unchanged (9 rows).
+  [`${P}build-standalone.mjs`]: '47ba350b0432a70f5f3b765b194f93a51437cc5a1f565ae490da0d1977f3a4d3',
   [`${P}verify-sense-truth.mjs`]:
     '315786beb7763d8d847d5eb04a8e399df769aa1a07ece364a15795181c6854f6',
   [`${P}sense-grok-case.mjs`]: 'f968617684b38ece18d40cde2d645ae3f8c2de0eb0e59d5b7f7f0e5e3eaab367',
