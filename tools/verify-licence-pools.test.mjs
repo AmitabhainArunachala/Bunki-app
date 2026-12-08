@@ -49,6 +49,8 @@ const { stageDesktopHost } = require('../prototypes/bunki-desktop/tools/host-sta
 const {
   BUNDLED_SITE_RELATIVE_PATH,
   stageDesktopSite,
+  verifyPackagedLicencePools,
+  verifyStagedDesktopSite,
 } = require('../prototypes/bunki-desktop/tools/site-stage.cjs');
 
 const REPO = resolve(fileURLToPath(new globalThis.URL('..', import.meta.url)));
@@ -80,6 +82,10 @@ const PINNED_SHARED_STUDY_REGISTRY_SHA256 =
 const PINNED_LIBRARY_CANDIDATES_INDEX_SHA256 =
   'f85df648220176015518dbb2d6171c8e5d9353af5034913f1ada2d376969ba8f';
 const BINARY_PACKAGED_EXT_RE = /\.(?:m4a|png|webp|woff2|jpg|jpeg|gz|ico|icns)$/iu;
+// Exact canonical SHA-256 of the ordered 7,693-word / 8,273-edge V14 joined neighbor map
+// (cross-verified with 0 mismatches against frozen sky-lab-vnext/src/lexical-relations.js).
+const PINNED_V14_ORDERED_WORD_EDGES_SHA256 =
+  '1ac3716a0b2262c5113168c419387ef9bfe8b74b47e46eac6b54dfc83750f7d1';
 
 const ARPHIC_LICENSE_SHA256 =
   '3a5e90c0957524a89e48203febcd4492ca4393678abaa7e5b4d70f3ff32b386d';
@@ -422,6 +428,7 @@ describe('2. share_alike/near.json — strict licence-pool firewall, isolated ru
     let displayedShareAlikeEdges = 0;
     let wordsWithMeaningLinks = 0;
     const orderedByWordIdx = new Map();
+    const canonicalOrderedRows = [];
 
     for (let wi = 0; wi < sky.words.length; wi += 1) {
       const word = sky.words[wi][0];
@@ -493,6 +500,7 @@ describe('2. share_alike/near.json — strict licence-pool firewall, isolated ru
       }
 
       orderedByWordIdx.set(wi, { sameNative, soundsSame, similarSound, synonyms });
+      canonicalOrderedRows.push([wi, word, sameNative, soundsSame, similarSound, synonyms]);
     }
 
     expect(joinedWordsCount).toBe(3194);
@@ -503,6 +511,9 @@ describe('2. share_alike/near.json — strict licence-pool firewall, isolated ru
     expect(displayedSemEdges).toBe(809);
     expect(displayedShareAlikeEdges).toBe(7464);
     expect(displayedSemEdges + displayedShareAlikeEdges).toBe(8273);
+
+    // Unconditional CI-wide exact ordered 8,273-edge digest pin (holds even without local sky-lab-vnext!)
+    expect(sha256(JSON.stringify(canonicalOrderedRows))).toBe(PINNED_V14_ORDERED_WORD_EDGES_SHA256);
 
     // Explicit ordered regression guard: 歩く's REL_PRIO-sorted semantic neighbours preserve 立ち止まる first
     const walkIdx = wIdxByText.get('歩く');
@@ -1214,7 +1225,20 @@ describe('7. Complete packaged outputs — full-digest parity across PWA, real i
       expect(desktopBuildSrc).toContain("require('./site-stage.cjs')");
       expect(desktopBuildSrc).toContain('stageDesktopSite(');
       expect(desktopBuildSrc).toContain('siteExtraResource(stagedSite.directory)');
-      expect(desktopBuildSrc).toContain('verifyStagedDesktopSite(');
+      expect(desktopBuildSrc).toContain('const bundled = path.join(appPath, BUNDLED_SITE_RELATIVE_PATH);');
+      // build.cjs MUST invoke verifyStagedDesktopSite on Bunki.app/Contents/Resources/site/corridor
+      // TWICE: immediately after electron-builder emits Bunki.app AND again after codesign.
+      const verifyCalls = desktopBuildSrc.match(
+        /verifyStagedDesktopSite\(\{\s*site,\s*bundled,\s*expectedSha256:\s*before\.artifactSha256,\s*verifyArtifact\s*\}\)/gu,
+      );
+      expect(verifyCalls).toHaveLength(2);
+      const builderPos = desktopBuildSrc.indexOf("require.resolve('electron-builder/cli.js')");
+      const codesignPos = desktopBuildSrc.indexOf("run('codesign', ['--verify'");
+      const firstVerifyPos = desktopBuildSrc.indexOf('verifyStagedDesktopSite({ site, bundled');
+      const lastVerifyPos = desktopBuildSrc.lastIndexOf('verifyStagedDesktopSite({ site, bundled');
+      expect(firstVerifyPos).toBeGreaterThan(builderPos);
+      expect(firstVerifyPos).toBeLessThan(codesignPos);
+      expect(lastVerifyPos).toBeGreaterThan(codesignPos);
 
       const stagedHost = await stageDesktopHost({ root: REPO, output: desktopHostDir });
       stagedHost.verifyInputs();
@@ -1230,7 +1254,55 @@ describe('7. Complete packaged outputs — full-digest parity across PWA, real i
         to: 'site/corridor',
         filter: ['**/*'],
       });
+      const poolSummary = verifyPackagedLicencePools(stagedSite.directory);
+      expect(poolSummary.verifiedDistributedFiles).toBe(110);
       assertCompletePackagedSite(stagedSite.directory, 'Desktop-staged');
+
+      // Negative fail-closed proofs on Bunki.app/Contents/Resources/site/corridor:
+      // (a) Tampering 1 byte of a pool file MUST make BOTH verifyPackagedLicencePools & verifyStagedDesktopSite THROW
+      const targetPoolFile = join(stagedSite.directory, 'data/gov_cc_by/iji-dokun/in-the-sky.json');
+      const origBytes = readFileSync(targetPoolFile);
+      const mutatedBytes = Buffer.from(origBytes);
+      mutatedBytes[mutatedBytes.length - 1] = mutatedBytes[mutatedBytes.length - 1] === 0x0a ? 0x20 : 0x0a;
+      writeFileSync(targetPoolFile, mutatedBytes);
+      expect(() => verifyPackagedLicencePools(stagedSite.directory)).toThrow(
+        /Licence-pool asset SHA-256 mismatch in bundled desktop site: data\/gov_cc_by\/iji-dokun\/in-the-sky\.json/u,
+      );
+      expect(() =>
+        verifyStagedDesktopSite({
+          site: pwaSite,
+          bundled: stagedSite.directory,
+          expectedSha256: pwaIdentity.artifactSha256,
+          verifyArtifact,
+        }),
+      ).toThrow();
+      writeFileSync(targetPoolFile, origBytes);
+
+      // (b) Dropping a single Arphic shard (07.json) MUST make BOTH verifyPackagedLicencePools & verifyStagedDesktopSite THROW
+      rmSync(join(stagedSite.directory, 'data/arphic_copyleft/animcjk/07.json'));
+      expect(() => verifyPackagedLicencePools(stagedSite.directory)).toThrow(
+        /Missing licence-pool asset in bundled desktop site: data\/arphic_copyleft\/animcjk\/07\.json/u,
+      );
+      expect(() =>
+        verifyStagedDesktopSite({
+          site: pwaSite,
+          bundled: stagedSite.directory,
+          expectedSha256: pwaIdentity.artifactSha256,
+          verifyArtifact,
+        }),
+      ).toThrow();
+
+      // (c) Optional hook for release/CI runs with a freshly emitted Bunki.app bundle
+      if (process.env.BUNKI_DESKTOP_APP) {
+        const emittedBundledSite = join(process.env.BUNKI_DESKTOP_APP, BUNDLED_SITE_RELATIVE_PATH);
+        verifyStagedDesktopSite({
+          site: pwaSite,
+          bundled: emittedBundledSite,
+          expectedSha256: pwaIdentity.artifactSha256,
+          verifyArtifact,
+        });
+        assertCompletePackagedSite(emittedBundledSite, 'Desktop-emitted-app');
+      }
     } finally {
       rmSync(tmpBase, { recursive: true, force: true });
     }
