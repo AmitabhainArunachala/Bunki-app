@@ -106,6 +106,8 @@ try {
     'modules/drift.mjs',
     'modules/library.mjs',
     'modules/teacher.mjs',
+    'modules/romaji-kana.mjs',
+    'modules/live-voice-bridge.mjs',
     'reading-controller.mjs',
     'teacher-context.mjs',
     'teacher-drafts.mjs',

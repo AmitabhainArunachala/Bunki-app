@@ -88,15 +88,12 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'kanji-world-encounter.mjs',
   'kanji-world-encounter.css',
   'kanji-world',
-  'sakai',
   // the lens: a character seen from close (the carved block, and the painted plates where they exist)
   'lens',
   // unified 3-tier Living World (Day Woodblock / Night Lacquer 3D craft, Shin-Hanga scenes, zero-spoiler build + real FSRS)
   'living-world',
   // Interactive Kanji Poster (表 — monochrome Joyo poster, logical remixes, grades/Kanken/radicals & live FSRS confidence)
   'poster',
-  // 2026 Three.js + UnrealBloomPass 3D Kanji Cosmos + 4-Sided Kyoto Tower
-  'cosmos',
   'reference-ui.css',
   'drift-layer.css',
   'drift-layer.js',
@@ -162,7 +159,6 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'decks/kotoba-master/tokens.json',
   'data',
   'vendor',
-  'design',
 ];
 
 export function assetFilesUnder(path) {

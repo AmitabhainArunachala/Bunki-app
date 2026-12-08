@@ -103,12 +103,11 @@
     <script defer src="drift-layer.js"></script>
     <!-- 宙, the first screen's sky (2026-11-11): puts itself over #drift-layer and keeps the old layer
          unseen beneath it; a driven browser keeps the old screen unless the address says ?sky=1 -->
-    <!-- 宙 Bunki 2026 3D Cosmos takes first-screen command unless ?skydir= explicitly requests a legacy sky -->
     <script type="module" src="sky/mount.mjs"></script>
     <!-- the print look (depth.css) reads two things from the page: an article's two pigments from its picture, and the
-         ink of each word on the old first screen from the printed sky under it (folded from the design layer's live.js) -->
+         ink of each word on the old first screen from the printed sky under it -->
     <script type="module" src="print-look.mjs"></script>
-    <!-- the look seal on every page and the re-inked Bookshelf seal (folded from the design layer's theme/look-seal.js) -->
+    <!-- the look seal on every page and the re-inked Bookshelf seal -->
     <script defer src="look-seal.js"></script>
     <!-- Optional lookup lens: its JSON sidecar is fetched only on demand. -->
     <script defer src="skip-core.js"></script>

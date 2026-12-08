@@ -1346,7 +1346,7 @@ export const PLACES_CASES = Object.freeze([
   'door · its one button says Review · 57 cards',
   'door · the button opens Review',
   'door · the menu: each place with a line saying what is inside',
-  'door · then Focus, Tutor, Orbit and Look, and no second Review',
+  'door · then Focus, Tutor and Look, and no second Review',
   'door · review opens its room',
   'door · bookshelf opens its room',
   'door · dictionary opens its room',

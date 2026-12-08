@@ -173,7 +173,7 @@ npm run test:replay   # golden replay equality (packages/domain)
 npm run verify:export # export→replay equality (packages/export)
 npm run test:e2e:build && npm run test:e2e   # Playwright suite on the exported web bundle
 
-bash docs/build-evidence/renkan/battery.sh <outdir>   # the full gate battery
+bash scripts/ci/battery.sh <outdir>   # the full gate battery
 
 # Assemble the same static product that release checks exercise.
 # The output must be a new absolute directory outside the checkout.

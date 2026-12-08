@@ -6414,9 +6414,9 @@ function renderShelfBody(search = null) {
   const title = el('div', 'shelf-mast-title');
   // the bookshelf's own small seal, set with its name — never a picture apart. It is 読 (yomu, "read"),
   // the Read tab's own kanji, brushed white on 藍 (round 4, John T3: the old 永 read as 水 and said
-  // nothing about reading). The file keeps its path: the offline gates and the worker pin the path.
+  // nothing about reading). The file lives at print/ink-hoku-nami.png; offline gates and the worker pin the path.
   // The standalone build inlines the artwork and names it here; a literal path would break it.
-  const art = el('img', 'shelf-art'); art.src = window.__KAIRO_SHELF_ART_URL__ || 'design/ink-hoku-nami.png'; art.alt = ''; art.width = 640; art.height = 640;
+  const art = el('img', 'shelf-art'); art.src = window.__KAIRO_SHELF_ART_URL__ || 'print/ink-hoku-nami.png'; art.alt = ''; art.width = 640; art.height = 640;
   art.setAttribute('aria-hidden', 'true');
   const name = el('div', 'shelf-mast-name');
   // in the layout under test the room is called what its tab is called: 本棚 / Bookshelf, John's own word
@@ -33043,7 +33043,7 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
       host: livingWorldHost(),
     })).catch((err) => console.warn('living-world unavailable', err));
   });
-  // Allow pinch-through dive events from Cosmos or legacy Sky into the Living World
+  // Allow pinch-through dive events from the Sky into the Living World
   window.addEventListener('bunki:sky-dive', (event) => {
     const d = event?.detail || {};
     // The sky's own pinch sends { kind, char, stage }: stage 'page' is the kanji's page opening (the sky's own
@@ -35927,9 +35927,9 @@ const PUBLIC_THEME_IDS = [
 const THEME_STORE = 'kairo-theme';
 /* The interface language (Japanese with English, or Japanese only) is the learner's choice and stays chosen: it is
  * kept on the device beside the look. Until 2026-11-24 it was held in memory only and every reload reset it. */
-/* Trial doors. Three features were built as trials and each leads to one fixed item: quests (one word, 職業), the
- * kanji rooms (one unit) and the Orbit word field (a preview). Their doors are shown, as they always were. The notes
- * sheet (試) carries one switch that takes the three doors out of a learner's path, kept on the device, so the app
+/* Trial doors. Two features were built as trials and each leads to one fixed item: quests (one word, 職業) and the
+ * kanji rooms (one unit). Their doors are shown, as they always were. The notes
+ * sheet (試) carries one switch that takes these doors out of a learner's path, kept on the device, so the app
  * can be looked at without them before anyone decides to remove them. */
 const TRIAL_DOORS_STORE = 'bunki-trial-doors';
 function trialDoors() {
@@ -35938,7 +35938,7 @@ function trialDoors() {
 if (typeof window !== 'undefined') {
   (window.__bunkiPrototypeRows ||= []).push({
     id: 'trial-doors',
-    name: ['試作の入口（クエスト・字の部屋・廻）', 'Trial doors: quests, kanji rooms, Orbit'],
+    name: ['試作の入口（クエスト・字の部屋）', 'Trial doors: quests, kanji rooms'],
     on: trialDoors,
     set: (on) => {
       try { if (on) localStorage.removeItem(TRIAL_DOORS_STORE); else localStorage.setItem(TRIAL_DOORS_STORE, '0'); } catch { /* no storage */ }
@@ -37134,15 +37134,6 @@ function buildGateMenu(root, over = false) {
   sensei.classList.add('bubble-sensei');
   if (!placesLayout()) more.append(review);
   more.append(dojo, sensei);
-  // 廻 Orbit word field (Meguri), a labelled preview: its host is modules/orbit-preview.mjs; its row keeps the door's id.
-  // A trial door (trialDoors)
-  if (trialDoors() && window.__CORRIDOR_STANDALONE__ !== true) {
-    const orbit = navStation('orbit-preview-door', ['廻 めぐり', 'Orbit'], ['つながる言葉の輪', 'A field of related words'], () => {
-      import('./modules/orbit-preview.mjs').then((m) => m.openOrbitPreview({ tx })).catch((err) => console.warn('orbit preview unavailable', err));
-    });
-    orbit.setAttribute('aria-label', tx('廻 めぐり、ことばの輪。プレビュー', 'Orbit word field, preview'));
-    more.append(orbit);
-  }
   // the look: the bar's seal is one row here, opening the same stones
   const seal = el('span', 'theme-seal', THEME_UI[themeIx()].seal);
   seal.id = 'theme-seal';
@@ -37244,7 +37235,7 @@ function closeGateMenu({ restoreFocus = true } = {}) {
   gateOpener = null;
   syncWalkSentinel();
 }
-// Escape closes the menu wherever the keyboard is; the look's stones and an open dialog (orbit) take theirs first
+// Escape closes the menu wherever the keyboard is; the look's stones and an open dialog take theirs first
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape' || !S.navOpen || worldPickerEls || document.querySelector('dialog[open]')) return;
   event.preventDefault();

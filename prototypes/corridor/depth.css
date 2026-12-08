@@ -2194,7 +2194,7 @@ html[data-live-depth='1']:not(#\#) .dictionary-sense-body > ul.dictionary-glosse
    with a meaning re-tuned per look (14); 赤's one dark (15); the level control on the first screen (16); Learn's card
    at night (17); the sheets of understanding (18); the read-along highlight (19); veils and shadows (20); the idiom
    chip's own character (21); the prototype's buttons (22); the city under the first screen in 浪 and 殻 (23); 金's gold
-   leaf (24); Orbit's frame (25); the glass in the bookshelf's search field (26). Colours only, as everywhere here.
+   leaf (24); the glass in the bookshelf's search field (26). Colours only, as everywhere here.
 
    THE STUDY CARD (colour round of 2026-11-14, his words: "need colors fixed and coordianted end to end"): the study
    card, its deck page and a review now take the chosen look's colours too. Rounds one and two left their room
@@ -3032,19 +3032,6 @@ html[data-live-depth='1'][data-theme='yoru']:not(#\#):not(#\#) body:not(.zen) :i
     url('print/washi-soft.webp') 0 0 / 3000px auto,
     var(--bar-bg);
 }
-
-/* =====================================================================================
-   25 · Orbit's frame (a preview reached from the gate's menu: modules/orbit-preview.mjs 25 to 39)
-   Its frame was its own black with a vermilion tag and a cream bar in every look. The frame is the look's own night
-   stage, the bar the stage's light ink, the tag and the ring the stage's red. What Orbit draws inside its own window
-   (an iframe of its own page) is Orbit's, and is not touched. */
-html[data-live-depth='1'] dialog.orbit-preview { background: var(--zen-stage); color: var(--zen-text); }
-html[data-live-depth='1'] dialog.orbit-preview::backdrop { background: var(--zen-stage); }
-html[data-live-depth='1'] .orbit-preview-back { border-color: color-mix(in srgb, var(--zen-text) 32%, transparent); }
-html[data-live-depth='1'] .orbit-preview-back:focus-visible { outline-color: var(--zen-red); }
-html[data-live-depth='1'] .orbit-preview-tag,
-html[data-live-depth='1'] .orbit-preview-bar .orbit-preview-tag::after { border-color: var(--zen-red); color: color-mix(in oklab, var(--zen-red) 55%, var(--zen-text)); }
-html[data-live-depth='1'] dialog.orbit-preview[open] #bunki-reports-root .br-rail .br-bug:not(:hover, :focus-visible) { color: color-mix(in srgb, var(--zen-text) 78%, transparent); }
 
 /* =====================================================================================
    26 · the glass in the bookshelf's search field (editorial.css 907)

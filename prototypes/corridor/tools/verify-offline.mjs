@@ -671,7 +671,7 @@ try {
       initialInventory.length > 0,
       `${totalBytes} bytes`,
     );
-    for (const path of ['editorial.css', 'design/ink-hoku-nami.png']) {
+    for (const path of ['editorial.css', 'print/ink-hoku-nami.png']) {
       check(`install precaches ${path} before any app page opens`,
         initialInventory.some(cache => cache.entries.some(entry => entry.url === `${base}${APP}${path}` &&
           entry.bytes === INITIAL.entries.get(path).bytes)));
@@ -768,7 +768,7 @@ try {
     check('cold offline style fixture returns to active English before the remaining journey',
       await currentLanguage.innerText() === 'EN' && await app.locator('#tab-read').innerText() === 'Read' &&
         await app.locator('body').evaluate(body => body.classList.contains('ui-bi')));
-    for (const path of ['editorial.css', 'design/ink-hoku-nami.png']) {
+    for (const path of ['editorial.css', 'print/ink-hoku-nami.png']) {
       const cached = await fetchOutcome(app, `${base}${APP}${path}`);
       check(`offline ${path} bytes match the installed artifact`,
         cached.status === 200 && cached.sha256 === INITIAL.entries.get(path).sha256, JSON.stringify(cached));

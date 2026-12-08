@@ -1,7 +1,7 @@
 // BUNKI Living World — Silent-by-Default Japanese Foley & Voice Bridge
 // Uses Bunki's paired voice / LiveVoiceBridge when available, gracefully falling back to ja-JP SpeechSynthesis.
 
-import { LiveVoiceBridge } from '../sakai/engine/live-voice-bridge.mjs';
+import { LiveVoiceBridge } from '../modules/live-voice-bridge.mjs';
 
 export class LwAudio {
   constructor() {

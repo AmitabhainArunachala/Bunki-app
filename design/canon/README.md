@@ -1,6 +1,6 @@
 # Bunki Design Canon & Executable Taste Harness
 
-This directory holds the machine-readable thresholds and independent vision-critic rubric that enforce `DESIGN-LAW.md` across both **Gear 1** (calm book-like Reading, Dictionary, and SRS) and **Gear 2** (spatial World / Dive Mode at `/sakai/`).
+This directory holds the machine-readable thresholds and independent vision-critic rubric that enforce `DESIGN-LAW.md` across both **Gear 1** (calm book-like Reading, Dictionary, and SRS) and **Gear 2** (spatial World / Dive Mode via `/?sky=1` and the Living World modal).
 
 ## Files in This Directory
 
@@ -31,7 +31,7 @@ This directory holds the machine-readable thresholds and independent vision-crit
 # Unit tests for pure-Node PNG decoding, pixel life metrics, and banned-text scanner
 npx vitest run tools/taste-lint.test.mjs
 
-# Full Taste Lint gate (Gear 1 + Gear 2 when <site>/sakai/index.html is present)
+# Full Taste Lint gate (Gear 1 + Gear 2 via /?sky=1 and Living World)
 node scripts/taste-lint.mjs --site <built-site-dir> --out <report-and-screenshots-dir> --only all
 
 # Gear 1 only or Gear 2 only

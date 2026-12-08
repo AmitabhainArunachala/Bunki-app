@@ -335,7 +335,7 @@ try {
         // the gate's one panel (frame, 2026-11-10): after the places, the doors that are not places; Review is a place here.
         // No Language row since the lean pass (2026-11-22): the language is set in Settings and by the top bar's EN
         const more = await page.locator('.gate-panel .nav-more .nav-station .nav-station-t').allTextContents();
-        check('door · then Focus, Tutor, Orbit and Look, and no second Review', more.join() === 'Focus,Tutor,Orbit,Look', more.join());
+        check('door · then Focus, Tutor and Look, and no second Review', more.join() === 'Focus,Tutor,Look', more.join());
       }
       await page.locator(`#nav-${tab}`).click();
       await wait(900);

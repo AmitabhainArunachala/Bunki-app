@@ -5,7 +5,7 @@
 
 import { loadStrokeAtlas, getStrokePaths, getStrokeStartPoints } from './poster-strokes.mjs';
 import { kataToHira } from '../living-world/lw-data.mjs';
-import { romajiToHiragana } from '../sakai/engine/romaji-kana.mjs';
+import { romajiToHiragana } from '../modules/romaji-kana.mjs';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ITEM_VERSION = 'atelier-10kyu-v1';

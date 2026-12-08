@@ -373,7 +373,7 @@
   function barSoon() { setTimeout(function () { requestAnimationFrame(barColour); }, 90); setTimeout(barColour, 480); }
 
   /* 2 · the 読 seal beside "Bookshelf" (round two).
-   * The app draws one picture there in every look: design/ink-hoku-nami.png, a brushed white 読 in a white frame on
+   * The app draws one picture there in every look: print/ink-hoku-nami.png, a brushed white 読 in a white frame on
    * a navy tile (corridor.js 6398). A stylesheet cannot re-ink a picture. Here the same picture is read once and
    * printed again in two inks of the chosen look, tone for tone, so its shape and its brush marks are the same and
    * only the two colours change:
@@ -384,7 +384,7 @@
    * so the Read list is drawn with it from the start, and it is put on a seal that is already on the page.
    * 藍 keeps the app's own file: that navy is 藍's own. With the 深 switch off the app's own file is back.
    * If the picture cannot be read, or another picture has been handed to the app by someone else, nothing is done. */
-  var SHELF_FILE = 'design/ink-hoku-nami.png';
+  var SHELF_FILE = 'print/ink-hoku-nami.png';
   var NIGHT = { rokusho: 1, yoru: 1, nami: 1, hakuu: 1, kaku: 1 };
   var shelf = { base: null, asked: false, made: {}, mine: '', px: null };
   function inkOf(name) {

@@ -1,4 +1,4 @@
-// Real Paired Preloaded Voice Bridge for BUNKI · 境 (SAKAI)
+// Real Paired Preloaded Voice Bridge for Bunki (Living World & voice-enabled modules)
 // Connects natively to Bunki's shared-study-voice.mjs when paired on the same origin.
 // Unpaired: 100% silent, zero network calls, zero fake speechSynthesis, zero synth tones.
 
@@ -36,10 +36,10 @@ export class LiveVoiceBridge {
   async init() {
     try {
       const [voiceMod, inputMod, keysMod, textMod] = await Promise.all([
-        import('../../modules/shared-study-voice.mjs'),
-        import('../../modules/nihongo-speech/audio/speech-input.mjs'),
-        import('../../modules/nihongo-speech/audio/speak-keys.mjs'),
-        import('../../modules/nihongo-speech/audio/speech-text.mjs')
+        import('./shared-study-voice.mjs'),
+        import('./nihongo-speech/audio/speech-input.mjs'),
+        import('./nihongo-speech/audio/speak-keys.mjs'),
+        import('./nihongo-speech/audio/speech-text.mjs')
       ]);
 
       this.createSpeechInput = inputMod.createSpeechInput;

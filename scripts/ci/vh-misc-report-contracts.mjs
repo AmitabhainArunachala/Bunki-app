@@ -650,7 +650,7 @@ defs['skip-standalone'] = {
       nonempty(r.browser) &&
       r.errors?.length === 0 &&
       Array.isArray(r.requests) &&
-      !r.requests.some((url) => /editorial\.css|design\/|decks\/personal/u.test(url)) &&
+      !r.requests.some((url) => /editorial\.css|design\/|print\/|decks\/personal/u.test(url)) &&
       r.shelfLook?.art > 0 &&
       r.shelfLook.artSource === 'blob:';
     return {

@@ -1,4 +1,4 @@
-// Live Romaji -> Hiragana engine for BUNKI · 境 (SAKAI)
+// Live Romaji -> Hiragana engine for Bunki (Living World & Kanji Poster)
 // Supports Hepburn, Kunrei-shiki, double-consonant sokuon (っ), syllabic ん, and native Japanese IME passthrough.
 
 const DIGRAPHS_3 = {
