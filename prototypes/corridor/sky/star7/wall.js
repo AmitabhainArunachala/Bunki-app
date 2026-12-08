@@ -76,7 +76,11 @@
     const sx = (x, q = v) => (x - q.x) * q.k + Wd / 2, sy = (y, q = v) => (y - q.y) * q.k + (Hd - foot) / 2, wx = (px, q = v) => (px - Wd / 2) / q.k + q.x, wy = (py, q = v) => (py - (Hd - foot) / 2) / q.k + q.y;
     function fit(m) { const lay = layOf(m), top = 62, bot = 64, k = Math.min((Wd - 150) / lay.cols, (Hd - foot - top - bot) / lay.rows); return { x: lay.cols / 2 + 30 / k, y: lay.rows / 2 - (top - bot) / 2 / k, k }; }   // (the whole wall, clear of the seals at the right, of the top controls and of the line at the foot)
     const palette = () => { const cs = getComputedStyle(wrap), g = (n, d) => (cs.getPropertyValue(n) || '').trim() || d; return { deep: g('--sky-deep', '#081737'), ink: g('--sky-text', '#efe6cf'), mark: g('--sky-mark', '#f2c14e'), far: g('--sky-textFar', '#9fb0cc') }; };
-    function size() { const r = wrap.getBoundingClientRect(), w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height)), d = Math.min(2.5, window.devicePixelRatio || 1); foot = S.foot || 0; if (w === Wd && h === Hd && d === dpr && cv.width === Math.round(w * d)) return false; Wd = w; Hd = h; dpr = d; cv.width = Math.round(w * d); cv.height = Math.round(h * d); return true; }
+    function size() { const r = wrap.getBoundingClientRect(), w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height)), d = Math.min(2.5, window.devicePixelRatio || 1); foot = opt.foot ? Math.max(0, Math.round(opt.foot() || 0)) : S.foot || 0;
+      /* (the foot is asked of the app itself, in the sky's own rounding. The sky's kept measure S.foot is renewed every 32nd frame only, and stays nought for up to half a second after a kanji's page
+       *  closes over the wall; the two resting pictures are kept under a key that holds the foot, so a switch to colour in that half second painted its picture again: 167 ms in place of 0.2 ms,
+       *  and the wall stood fitted as if the app's bar were not there. Measured: universe-level-up/tools/wall-colour-key.mjs) */
+      if (w === Wd && h === Hd && d === dpr && cv.width === Math.round(w * d)) return false; Wd = w; Hd = h; dpr = d; cv.width = Math.round(w * d); cv.height = Math.round(h * d); return true; }
 
     /* ------------------------------------------------------------ writing the wall */
     function glyphs(g, m, c0, r0, c1, r1, px, ox, oy) { const lay = layOf(m), colour = m === 'colour', w = U.wall; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
@@ -125,9 +129,9 @@
     function scrims() { const c = rgbOf(P.deep).join(','), tb = S.toolsBox, x0 = tb ? Math.min(Wd - 240, tb[0] - tb[2] - 150) : Wd - 330, g1 = ctx.createLinearGradient(x0, 0, x0 + 140, 0); g1.addColorStop(0, 'rgba(' + c + ',0)'); g1.addColorStop(0.7, 'rgba(' + c + ',0.82)'); g1.addColorStop(1, 'rgba(' + c + ',0.97)'); ctx.fillStyle = g1; ctx.fillRect(x0, 0, Wd - x0, Hd);
       const g2 = ctx.createLinearGradient(0, 0, 0, 92); g2.addColorStop(0, 'rgba(' + c + ',0.94)'); g2.addColorStop(0.6, 'rgba(' + c + ',0.7)'); g2.addColorStop(1, 'rgba(' + c + ',0)'); ctx.fillStyle = g2; ctx.fillRect(0, 0, Wd, 92);
       const y1 = Hd - foot - 74, g3 = ctx.createLinearGradient(0, y1, 0, Hd - foot); g3.addColorStop(0, 'rgba(' + c + ',0)'); g3.addColorStop(1, 'rgba(' + c + ',0.9)'); ctx.fillStyle = g3; ctx.fillRect(0, y1, Wd, 74); }
-    function frame(now) { raf = 0; if (!mode || !U) return; if (size()) { home.key = ''; dirty = true; } if (sharpDue && resting(now)) { sharpDue = false; dirty = true; }
-      if (dirty) { dirty = false; draw(now); } if (sharpDue || dirty) raf = requestAnimationFrame(frame); }
-    const wake = () => { dirty = true; if (!raf && mode) raf = requestAnimationFrame(frame); };
+    function frame(now) { raf = 0; if (!mode || !U || S.paused || S.dead) return; if (size()) { home.key = ''; dirty = true; } if (sharpDue && resting(now)) { sharpDue = false; dirty = true; }
+      if (dirty) { dirty = false; draw(now); } if ((sharpDue || dirty) && !S.paused && !S.dead) raf = requestAnimationFrame(frame); }
+    const wake = () => { dirty = true; if (!raf && mode && !S.paused && !S.dead) raf = requestAnimationFrame(frame); };
 
     /* ------------------------------------------------------------ the hand */
     const KMAX = 420, bound = () => { const lay = layOf(mode), q = fit(mode); v.k = clamp(v.k, q.k * 0.6, KMAX); v.x = clamp(v.x, -lay.cols * 0.1, lay.cols * 1.1); v.y = clamp(v.y, -lay.rows * 0.1, lay.rows * 1.1); };
@@ -163,8 +167,10 @@
         ownSet(); lastInput = -1e9; draw(performance.now()); cv.hidden = false; shownAt = performance.now(); hint.hidden = false; hint.classList.remove('gone'); setTimeout(() => hint.classList.add('gone'), 5200); S.running = false; wrap.classList.add('wall-up'); dirty = false; };   // (the wall is painted before it is shown: its first frame is whole)
       if (U) go(); else load().then(go).catch(() => { /* the sky stands without the wall */ }); }
     /* while the sky is idle after arriving: fetch the wall and paint both resting pictures, so the switch has nothing to wait for */
-    const prep = () => { load().then(() => { if (mode) return; P = palette(); size(); const idle = window.requestIdleCallback || ((f) => setTimeout(f, 60)); idle(() => { if (!mode && U) { const keep = v; homeOf('wall'); idle(() => { if (!mode && U) homeOf('colour'); }); v = keep; } }); }).catch(() => { /* the sky stands without the wall */ }); };
+    const prep = () => { if (S.paused || S.dead) return; load().then(() => { if (mode || S.paused || S.dead) return; P = palette(); size(); const idle = window.requestIdleCallback || ((f) => setTimeout(f, 60)); idle(() => { if (!mode && U && !S.paused && !S.dead) { const keep = v; homeOf('wall'); idle(() => { if (!mode && U && !S.paused && !S.dead) homeOf('colour'); }); v = keep; } }); }).catch(() => { /* the sky stands without the wall */ }); };
     setTimeout(prep, 2400);
+    const prevSetPaused = typeof api.setPaused === 'function' ? api.setPaused.bind(api) : null;
+    api.setPaused = (on) => { if (prevSetPaused) prevSetPaused(on); else S.paused = !!on; if (S.paused) { if (raf) { cancelAnimationFrame(raf); raf = 0; } } else if (mode && (dirty || sharpDue) && !raf && !S.dead) raf = requestAnimationFrame(frame); };
     api.wall = { show, mode: () => mode, ready: () => !!U, view: () => ({ x: v.x, y: v.y, k: v.k }), fit: (m) => fit(m || mode), at: (ch) => { if (!U || !mode) return null; const i = U.wall.at.get(ch); if (i == null) return null; const b = boxOf(mode, i); return { i, x: sx(b[0] + b[2] / 2), y: sy(b[1] + b[2] / 2), px: b[2] * v.k }; }, under: (px, py) => [wx(px), wy(py)], shownAt: () => shownAt, picked: () => picked, n: () => (U ? U.wall.n : 0), prepared: () => ({ wall: !!home.wall, colour: !!home.colour }) };
   };
 })();

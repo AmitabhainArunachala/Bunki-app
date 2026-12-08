@@ -179,6 +179,7 @@ export const MISC_CASES = Object.freeze({
     'global-alert-css-is-above-every-numeric-layer',
     'zen-grade-controls-retain-sticky-safe-area-layout',
     'javascript-syntax',
+    'direct-store-key-callers-match-ast-ledger',
     'reader-completion-is-acknowledged-double-input-safe-and-merges-latest',
     'deep-capture-context-and-promotion-cross-one-acknowledged-boundary',
     'd23-explicit-core-capture-and-its-answer-cross-one-acknowledged-boundary',
