@@ -60,6 +60,7 @@ const loadPairing = () => (pairingModule ||= import('./shared-study-pairing.mjs'
 function createLazyHost() {
   let opening = null, live = null, gone = false;
   let cachedIdentity = null;
+  let identityReadSeq = 0;
   /** Why this page's host has stopped ({ code, line }), or null. It does not start again: the page is reopened. */
   let closed = null;
   const listeners = new Set(), closers = new Set();
@@ -80,6 +81,7 @@ function createLazyHost() {
       tell();
     });
     live = host;
+    identityReadSeq += 1;
     if (host?.identity) {
       cachedIdentity = Object.freeze({
         ...host.identity,
@@ -113,13 +115,18 @@ function createLazyHost() {
     resolveIdentity() {
       if (closed || gone) return Promise.resolve(null);
       // Every authoritative resolveIdentity() call gets its own fresh IndexedDB read
-      // (zero cross-caller coalescing) so an overlapping Alice/G1 -> Bob/G2 swap never
-      // hands back a stale in-flight result!
+      // (zero cross-caller coalescing), AND a monotonic sequence guard ensures a delayed
+      // older read (Alice/G1) finishing AFTER a newer read (Bob/G2) NEVER overwrites
+      // cached `host.identity` back to stale Alice/G1!
+      const mySeq = (identityReadSeq += 1);
       return loadPairing()
         .then((pairing) => pairing.studyPairingIdentity(env))
         .then((scope) => {
-          if (!closed && !gone) cachedIdentity = scope || null;
-          return closed || gone ? null : (scope || null);
+          const result = closed || gone ? null : (scope || null);
+          if (!closed && !gone && mySeq === identityReadSeq) {
+            cachedIdentity = result;
+          }
+          return result;
         })
         .catch(() => null);
     },

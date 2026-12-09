@@ -582,6 +582,67 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   const savedWindowX = typeof globalThis.scrollX === 'number' ? globalThis.scrollX : 0;
   const savedWindowY = typeof globalThis.scrollY === 'number' ? globalThis.scrollY : 0;
   const invoker = ctx.invoker || doc.activeElement || null;
+  const invokerCardEl =
+    invoker && typeof invoker.closest === 'function'
+      ? invoker.closest('[data-draft-id], [data-encounter-row]')
+      : null;
+  const invokerDraftId = invokerCardEl?.dataset?.draftId || invoker?.dataset?.draftId || null;
+  const invokerEncounterRow = invokerCardEl?.dataset?.encounterRow || null;
+  const invokerInboxAction = invoker?.dataset?.inboxAction || null;
+  const invokerWordAction = invoker?.dataset?.wordAction || null;
+  const invokerPracticeOnce = invoker?.dataset?.practiceOnce || null;
+  const findReplacementInvoker = () => {
+    if (invokerDraftId) {
+      const cards = [...doc.querySelectorAll('[data-draft-id]')].filter(
+        (el) => el.dataset?.draftId === invokerDraftId,
+      );
+      for (const c of cards) {
+        if (invokerInboxAction) {
+          const hit = [...c.querySelectorAll('[data-inbox-action]')].find(
+            (el) => el.dataset?.inboxAction === invokerInboxAction,
+          );
+          if (hit) return hit;
+        }
+        if (invokerWordAction) {
+          const hit = [...c.querySelectorAll('[data-word-action]')].find(
+            (el) => el.dataset?.wordAction === invokerWordAction,
+          );
+          if (hit) return hit;
+        }
+        if (invokerInboxAction && c.dataset?.inboxAction === invokerInboxAction) return c;
+        if (invokerWordAction && c.dataset?.wordAction === invokerWordAction) return c;
+      }
+    }
+    if (invokerEncounterRow) {
+      const card = [...doc.querySelectorAll('[data-encounter-row]')].find(
+        (el) => el.dataset?.encounterRow === invokerEncounterRow,
+      );
+      if (card && invokerInboxAction) {
+        const hit = [...card.querySelectorAll('[data-inbox-action]')].find(
+          (el) => el.dataset?.inboxAction === invokerInboxAction,
+        );
+        if (hit) return hit;
+      }
+    }
+    if (invokerInboxAction) {
+      return (
+        [...doc.querySelectorAll('[data-inbox-action]')].find(
+          (el) => el.dataset?.inboxAction === invokerInboxAction,
+        ) || null
+      );
+    }
+    if (invokerWordAction) {
+      return (
+        [...doc.querySelectorAll('[data-word-action]')].find(
+          (el) => el.dataset?.wordAction === invokerWordAction,
+        ) || null
+      );
+    }
+    if (invokerPracticeOnce) {
+      return doc.querySelector('[data-practice-once="true"]');
+    }
+    return null;
+  };
 
   const hasTransfer = Boolean(ctx.transferSentence?.ja);
   const mode = hasTransfer ? 'transfer' : 'rehearsal';
@@ -700,6 +761,11 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
     overlay.remove();
     if (invoker?.isConnected && typeof invoker.focus === 'function') {
       invoker.focus({ preventScroll: true });
+    } else {
+      const replacement = findReplacementInvoker();
+      if (replacement && typeof replacement.focus === 'function') {
+        replacement.focus({ preventScroll: true });
+      }
     }
     restoreScrollExact();
     if (typeof globalThis.requestAnimationFrame === 'function') {
@@ -711,6 +777,13 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
       restoredWindowX: savedWindowX,
       restoredWindowY: savedWindowY,
     });
+    try {
+      if (typeof globalThis.dispatchEvent === 'function' && typeof globalThis.CustomEvent === 'function') {
+        globalThis.dispatchEvent(new globalThis.CustomEvent('bunki-practice-once-closed', { detail: { mode } }));
+      }
+    } catch {
+      /* best-effort observer notification */
+    }
   };
 
   const getFocusable = () =>

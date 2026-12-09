@@ -50,7 +50,7 @@ function hasWildcardField(source) {
   return false;
 }
 
-function parseStrictFiveTuple(val, { requireMode = true } = {}) {
+function parseStrictFiveTuple(val, { requireMode = true, requireGeneration = false } = {}) {
   let arr = val;
   if (typeof val === 'string') {
     try {
@@ -64,10 +64,24 @@ function parseStrictFiveTuple(val, { requireMode = true } = {}) {
   if (!nonEmptyNonWildcard(env) || !nonEmptyNonWildcard(learner) || !nonEmptyNonWildcard(inst)) {
     return null;
   }
-  if (gen !== null && !nonEmptyNonWildcard(gen)) return null;
-  if (mode !== null && !nonEmptyNonWildcard(mode)) return null;
-  if (requireMode && !nonEmptyNonWildcard(mode)) return null;
+  if (requireGeneration) {
+    if (!nonEmptyNonWildcard(gen)) return null;
+  } else if (gen !== null && !nonEmptyNonWildcard(gen)) {
+    return null;
+  }
+  if (requireMode) {
+    if (!nonEmptyNonWildcard(mode)) return null;
+  } else if (mode !== null && !nonEmptyNonWildcard(mode)) {
+    return null;
+  }
   return [env, learner, inst, gen, mode];
+}
+
+function tuplesEqualAllFive(a, b, { allowNullModeInA = false } = {}) {
+  if (!Array.isArray(a) || a.length !== 5 || !Array.isArray(b) || b.length !== 5) return false;
+  if (a[0] !== b[0] || a[1] !== b[1] || a[2] !== b[2] || a[3] !== b[3]) return false;
+  if (allowNullModeInA && a[4] === null) return true;
+  return a[4] === b[4];
 }
 
 function bindingIdentityTuple(source) {
@@ -175,6 +189,7 @@ function validateLiveOwnerAndBindingSync({
   initialDeclaredRef = null,
   initialHostHadGenProp = false,
   bindingSource = null,
+  initialBindingTuple = null,
   initialBindingDeclaredGen = null,
   initialResolvedTuple = null,
   liveResolvedTuple = undefined,
@@ -195,12 +210,21 @@ function validateLiveOwnerAndBindingSync({
   if (hasWildcardField(expectedHost) || hasWildcardField(adapter) || (bindingSource && hasWildcardField(bindingSource))) {
     throw Error('shared-host-superseded');
   }
-  const expTuple = parseStrictFiveTuple(expectedBindingKey, { requireMode: true });
+  const hasDeclaredGen = Boolean(
+    initialDeclaredGen !== null ||
+      initialBindingDeclaredGen !== null ||
+      (initialHostTuple && initialHostTuple[3] !== null) ||
+      (initialBindingTuple && initialBindingTuple[3] !== null) ||
+      (initialResolvedTuple && initialResolvedTuple[3] !== null),
+  );
+  const expTuple = parseStrictFiveTuple(expectedBindingKey, {
+    requireMode: true,
+    requireGeneration: hasDeclaredGen,
+  });
   if (!expTuple) {
     throw Error('shared-host-superseded');
   }
-  // Reject removal or mutation of previously declared generation/pairingRef EVEN on callback-only
-  // hosts that omit `host.identity`!
+  // Reject removal or mutation of ANY previously declared field on host or callback binding!
   const liveHostGen = extractDeclaredGen(expectedHost);
   if (initialDeclaredGen !== null && liveHostGen !== initialDeclaredGen) {
     throw Error('shared-host-superseded');
@@ -217,18 +241,23 @@ function validateLiveOwnerAndBindingSync({
   if (bindingSource && initialBindingDeclaredGen !== null && extractDeclaredGen(bindingSource) !== initialBindingDeclaredGen) {
     throw Error('shared-host-superseded');
   }
-  if (liveResolvedTuple !== undefined) {
-    const parsedRes = parseStrictFiveTuple(liveResolvedTuple, { requireMode: false });
-    if (!parsedRes) throw Error('shared-host-superseded');
-    if (
-      parsedRes[0] !== expTuple[0] ||
-      parsedRes[1] !== expTuple[1] ||
-      parsedRes[2] !== expTuple[2] ||
-      parsedRes[3] !== expTuple[3]
-    ) {
+  // Snapshot check on FULL callback binding tuple (catches deletion/mutation of learner,
+  // environment, installation, generation, OR mode during onReady!).
+  if (bindingSource && initialBindingTuple) {
+    const liveBindingTuple = parseStrictFiveTuple(bindingIdentityTuple(bindingSource), {
+      requireMode: true,
+      requireGeneration: initialBindingTuple[3] !== null,
+    });
+    if (!liveBindingTuple || !tuplesEqualAllFive(liveBindingTuple, initialBindingTuple)) {
       throw Error('shared-host-superseded');
     }
-    if (parsedRes[4] !== null && parsedRes[4] !== expTuple[4]) {
+  }
+  if (liveResolvedTuple !== undefined) {
+    const parsedRes = parseStrictFiveTuple(liveResolvedTuple, {
+      requireMode: false,
+      requireGeneration: hasDeclaredGen,
+    });
+    if (!parsedRes || !tuplesEqualAllFive(parsedRes, expTuple, { allowNullModeInA: true })) {
       throw Error('shared-host-superseded');
     }
     if (initialResolvedTuple) {
@@ -249,40 +278,36 @@ function validateLiveOwnerAndBindingSync({
     }
   }
   if (liveHostTuple) {
-    if (
-      liveHostTuple[0] !== expTuple[0] ||
-      liveHostTuple[1] !== expTuple[1] ||
-      liveHostTuple[2] !== expTuple[2] ||
-      liveHostTuple[3] !== expTuple[3]
-    ) {
-      throw Error('shared-host-superseded');
-    }
-    if (liveHostTuple[4] !== null && liveHostTuple[4] !== expTuple[4]) {
+    const parsedHost = parseStrictFiveTuple(liveHostTuple, {
+      requireMode: false,
+      requireGeneration: hasDeclaredGen,
+    });
+    if (!parsedHost || !tuplesEqualAllFive(parsedHost, expTuple, { allowNullModeInA: true })) {
       throw Error('shared-host-superseded');
     }
   }
   // Adapter itself MUST carry exact non-wildcard 5-field match against expTuple!
-  const adapterTuple = parseStrictFiveTuple(bindingIdentityTuple(adapter), { requireMode: true });
-  if (
-    !adapterTuple ||
-    adapterTuple[0] !== expTuple[0] ||
-    adapterTuple[1] !== expTuple[1] ||
-    adapterTuple[2] !== expTuple[2] ||
-    adapterTuple[3] !== expTuple[3] ||
-    adapterTuple[4] !== expTuple[4]
-  ) {
+  const adapterTuple = parseStrictFiveTuple(bindingIdentityTuple(adapter), {
+    requireMode: true,
+    requireGeneration: hasDeclaredGen,
+  });
+  if (!adapterTuple || !tuplesEqualAllFive(adapterTuple, expTuple)) {
     throw Error('shared-host-superseded');
   }
-  // Enforce publication epoch & active-global agreement on EVERY path (never returning a
-  // stale Alice adapter after Bob published on the same host!).
+  // Enforce publication epoch & active-global agreement on EVERY path!
   const liveEpoch = hostPublishEpoch.get(expectedHost) || 0;
   const curPub = publishedByHost.get(expectedHost) || null;
+  const curPubTuple = curPub
+    ? parseStrictFiveTuple(curPub.key, { requireMode: true, requireGeneration: hasDeclaredGen })
+    : null;
   if (expectAlreadyPublished) {
     if (
-      (expectedEpoch !== null && liveEpoch !== expectedEpoch) ||
+      expectedEpoch === null ||
+      liveEpoch !== expectedEpoch ||
       !curPub ||
       curPub.adapter !== adapter ||
-      curPub.key !== expectedBindingKey ||
+      !curPubTuple ||
+      !tuplesEqualAllFive(curPubTuple, expTuple) ||
       globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ !== adapter
     ) {
       throw Error('shared-host-superseded');
@@ -291,7 +316,8 @@ function validateLiveOwnerAndBindingSync({
     if (
       !curPub ||
       curPub.adapter !== adapter ||
-      curPub.key !== expectedBindingKey ||
+      !curPubTuple ||
+      !tuplesEqualAllFive(curPubTuple, expTuple) ||
       globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ !== adapter
     ) {
       throw Error('shared-host-superseded');
@@ -347,36 +373,38 @@ export function sharedStudyRuntime() {
     ctx = {},
   ) => {
     const liveResolvedTuple = await validateLiveOwnerAndBindingAsync({
+      ...ctx,
       adapter,
       expectedHost,
       expectedBindingKey,
       expectedEpoch,
       expectAlreadyPublished: false,
-      ...ctx,
     });
-    // Final purely SYNCHRONOUS re-check in the EXACT same continuation as global assignment!
+    // Final purely SYNCHRONOUS re-check in the EXACT same continuation as global assignment
+    // (spreading `...ctx` FIRST so caller context can NEVER overwrite authoritative guards!).
     validateLiveOwnerAndBindingSync({
+      ...ctx,
       adapter,
       expectedHost,
       expectedBindingKey,
       expectedEpoch,
       expectAlreadyPublished: false,
       liveResolvedTuple,
-      ...ctx,
     });
     if (expectedHost) {
       const liveEpoch = hostPublishEpoch.get(expectedHost) || 0;
       const curPub = publishedByHost.get(expectedHost) || null;
       if (expectedEpoch !== null && liveEpoch !== expectedEpoch) {
-        // Same-adapter epoch mismatch: re-validate with `expectAlreadyPublished: true` synchronously!
+        // Same-adapter epoch mismatch: re-validate synchronously with `expectAlreadyPublished: true`
+        // BEFORE returning or writing `publishedByHost`/`hostPublishEpoch`!
         validateLiveOwnerAndBindingSync({
+          ...ctx,
           adapter,
           expectedHost,
           expectedBindingKey,
           expectedEpoch: liveEpoch,
           expectAlreadyPublished: true,
           liveResolvedTuple,
-          ...ctx,
         });
         return adapter;
       }
@@ -492,19 +520,46 @@ export function sharedStudyRuntime() {
       let rejectOwnerDone = null;
       let ownerSettled = false;
       let bindingSource = null;
+      let initialBindingTuple = null;
       let initialBindingDeclaredGen = null;
 
       const settleOwnerSuccess = (val) => {
-        if (!ownerSettled && resolveOwnerDone) {
+        if (!ownerSettled && ownedInFlightEntry && resolveOwnerDone) {
           ownerSettled = true;
           resolveOwnerDone(val);
         }
       };
       const settleOwnerError = (err) => {
-        if (!ownerSettled && rejectOwnerDone) {
+        if (!ownerSettled && ownedInFlightEntry && rejectOwnerDone) {
           ownerSettled = true;
           rejectOwnerDone(err);
         }
+      };
+
+      const isAdapterOwnedByOtherInFlight = (cand) => {
+        if (!cand) return false;
+        for (const entry of inFlightPrepMap.values()) {
+          if (entry && entry !== ownedInFlightEntry && entry.adapter === cand) return true;
+        }
+        return false;
+      };
+
+      const isUnsharedAttemptAdapter = (cand) => {
+        if (!cand) return false;
+        if (publishedByHost.get(host)?.adapter === cand) return false;
+        if (isAdapterOwnedByOtherInFlight(cand)) return false;
+        return true;
+      };
+
+      const installOwnedInFlight = (key, initialAdapter = null) => {
+        const completionPromise = new Promise((res, rej) => {
+          resolveOwnerDone = res;
+          rejectOwnerDone = rej;
+        });
+        completionPromise.catch(() => {});
+        ownedInFlightKey = key;
+        ownedInFlightEntry = { completionPromise, adapter: initialAdapter };
+        inFlightPrepMap.set(key, ownedInFlightEntry);
       };
 
       const validationCtx = () => ({
@@ -513,6 +568,7 @@ export function sharedStudyRuntime() {
         initialDeclaredRef,
         initialHostHadGenProp,
         bindingSource,
+        initialBindingTuple,
         initialBindingDeclaredGen,
         initialResolvedTuple,
       });
@@ -525,13 +581,15 @@ export function sharedStudyRuntime() {
             adapter=await host.withAdapter(async hostBinding=>{
               callbackInvoked = true;
               if (hasWildcardField(hostBinding)) throw Error('shared-host-superseded');
-              bindingSource = hostBinding;
-              initialBindingDeclaredGen = extractDeclaredGen(hostBinding);
               const k = bindingIdentityKey(hostBinding);
-              if (k) resolvedKey = k;
+              const parsedBindingTuple = parseStrictFiveTuple(k, { requireMode: true });
+              if (!k || !parsedBindingTuple) throw Error('shared-host-superseded');
+              bindingSource = hostBinding;
+              initialBindingTuple = parsedBindingTuple;
+              initialBindingDeclaredGen = extractDeclaredGen(hostBinding);
+              resolvedKey = k;
               const curPub = publishedByHost.get(host);
               if (
-                k &&
                 curPub &&
                 curPub.key === k &&
                 globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ === curPub.adapter &&
@@ -542,23 +600,19 @@ export function sharedStudyRuntime() {
                 prepared = curPub.adapter;
                 return curPub.adapter;
               }
-              if (k && preparedMap.has(k)) {
-                const cached = preparedMap.get(k);
-                if (!isAdapterDisposed(cached, host)) {
-                  usedPreparedKey = k;
-                  usedPreparedAdapter = cached;
-                  prepared = cached;
-                  return cached;
-                }
-                preparedMap.delete(k);
-              }
-              // Coalesce concurrent callback-only preparations for the SAME exact binding key:
-              // joiners await the FULL owning `hostRun` completion (withAdapter + onReady + publish)
-              // so a joiner NEVER publishes before the owner's first-sync succeeds or hides an error!
-              if (k && inFlightPrepMap.has(k)) {
+              // ALWAYS consult `inFlightPrepMap` BEFORE `preparedMap` so a concurrent caller
+              // arriving while an owner is in `withAdapter` OR pending `onReady` awaits the
+              // owner's `completionPromise` instead of reusing `preparedMap` and running a 2nd `onReady`!
+              if (inFlightPrepMap.has(k)) {
                 const ownerEntry = inFlightPrepMap.get(k);
                 const finished = await ownerEntry.completionPromise;
-                if (finished && !isAdapterDisposed(finished, host)) {
+                const liveCurPub = publishedByHost.get(host);
+                if (
+                  finished &&
+                  !isAdapterDisposed(finished, host) &&
+                  liveCurPub?.adapter === finished &&
+                  globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ === finished
+                ) {
                   reusedPublished = true;
                   reusedEpoch = hostPublishEpoch.get(host) || 0;
                   prepared = finished;
@@ -566,35 +620,45 @@ export function sharedStudyRuntime() {
                 }
                 throw Error('shared-host-superseded');
               }
+              if (preparedMap.has(k)) {
+                const cached = preparedMap.get(k);
+                if (!isAdapterDisposed(cached, host)) {
+                  // Install an owned in-flight entry for THIS retry too so concurrent joiners
+                  // await THIS attempt's `onReady` + publish!
+                  installOwnedInFlight(k, cached);
+                  usedPreparedKey = k;
+                  usedPreparedAdapter = cached;
+                  prepared = cached;
+                  return cached;
+                }
+                preparedMap.delete(k);
+              }
               // Register `inFlightPrepMap` SYNCHRONOUSLY before awaiting `loadSharedContent()` or
               // `createBunkiStudyAdapter` so concurrent callers for the same frozen `fresh` binding
               // always coalesce onto this owner!
-              let completionPromise = null;
-              if (k) {
-                completionPromise = new Promise((res, rej) => {
-                  resolveOwnerDone = res;
-                  rejectOwnerDone = rej;
-                });
-                completionPromise.catch(() => {});
-                ownedInFlightKey = k;
-                ownedInFlightEntry = { completionPromise };
-                inFlightPrepMap.set(k, ownedInFlightEntry);
-              }
+              installOwnedInFlight(k, null);
               const { content, pins } = await loadNewAdapterDeps();
               const raw = await createBunkiStudyAdapter({ ...hostBinding, content });
               const enriched = enrichAdapterBindingFields(raw, hostBinding);
               const built = await prepare(enriched, pins);
               ownedBuiltAdapter = built;
-              if (k) verifiedKeyByAdapter.set(built, k);
+              if (ownedInFlightEntry) ownedInFlightEntry.adapter = built;
+              verifiedKeyByAdapter.set(built, k);
               prepared = built;
               return built;
             });
           } catch (err) {
             // Evict cached prepared adapter supplied to a failed binding attempt, and ONLY mark
-            // THIS attempt's own built adapter disposed (NEVER a reused published or sibling adapter!).
-            if (usedPreparedKey) preparedMap.delete(usedPreparedKey);
-            if (usedPreparedAdapter) disposedAdapters.add(usedPreparedAdapter);
-            if (ownedBuiltAdapter) disposedAdapters.add(ownedBuiltAdapter);
+            // THIS attempt's own unshared adapter disposed (NEVER a live published or sibling adapter!).
+            if (usedPreparedKey && preparedMap.get(usedPreparedKey) === usedPreparedAdapter) {
+              preparedMap.delete(usedPreparedKey);
+            }
+            if (usedPreparedAdapter && isUnsharedAttemptAdapter(usedPreparedAdapter)) {
+              disposedAdapters.add(usedPreparedAdapter);
+            }
+            if (ownedBuiltAdapter && isUnsharedAttemptAdapter(ownedBuiltAdapter)) {
+              disposedAdapters.add(ownedBuiltAdapter);
+            }
             if (ownedInFlightKey && inFlightPrepMap.get(ownedInFlightKey) === ownedInFlightEntry) {
               inFlightPrepMap.delete(ownedInFlightKey);
             }
@@ -611,6 +675,8 @@ export function sharedStudyRuntime() {
             const knownKey = verifiedKeyByAdapter.get(adapter) || bindingIdentityKey(adapter);
             if (knownKey && parseStrictFiveTuple(knownKey, { requireMode: true })) {
               resolvedKey = knownKey;
+            } else {
+              resolvedKey = null;
             }
             const curPub = publishedByHost.get(host);
             if (
@@ -625,7 +691,11 @@ export function sharedStudyRuntime() {
             }
           }
           if (!parseStrictFiveTuple(resolvedKey, { requireMode: true })) {
-            resolvedKey = verifiedKeyByAdapter.get(adapter) || bindingIdentityKey(adapter);
+            const fallbackKey = verifiedKeyByAdapter.get(adapter) || bindingIdentityKey(adapter);
+            resolvedKey = fallbackKey && parseStrictFiveTuple(fallbackKey, { requireMode: true }) ? fallbackKey : null;
+          }
+          if (!resolvedKey) {
+            throw Error('shared-host-superseded');
           }
           // A paired host guards write operations before publishing its adapter.
           // Associate that facade only with the catalog and replica we prepared.
@@ -635,18 +705,24 @@ export function sharedStudyRuntime() {
             if (preparedPins) presentationBindings.set(adapter, preparedPins);
             facadeBackingAdapter.set(adapter, prepared);
           }
-          if (resolvedKey && parseStrictFiveTuple(resolvedKey, { requireMode: true })) {
-            verifiedKeyByAdapter.set(adapter, resolvedKey);
-          }
+          verifiedKeyByAdapter.set(adapter, resolvedKey);
           // Cache live prepared adapter ONLY AFTER `host.withAdapter` resolved cleanly!
           const cacheable = prepared || adapter;
-          if (!reusedPublished && resolvedKey && !isAdapterDisposed(adapter, host) && !isAdapterDisposed(cacheable, host)) {
+          if (
+            !reusedPublished &&
+            parseStrictFiveTuple(resolvedKey, { requireMode: true }) &&
+            !isAdapterDisposed(adapter, host) &&
+            !isAdapterDisposed(cacheable, host)
+          ) {
             preparedMap.set(resolvedKey, cacheable);
           }
         } else {
           const k = bindingIdentityKey(host);
-          if (k) resolvedKey = k;
-          if (k && preparedMap.has(k)) {
+          if (!k || !parseStrictFiveTuple(k, { requireMode: true })) {
+            throw Error('shared-host-superseded');
+          }
+          resolvedKey = k;
+          if (preparedMap.has(k)) {
             const cached = preparedMap.get(k);
             if (!isAdapterDisposed(cached, host)) {
               adapter = cached;
@@ -659,28 +735,28 @@ export function sharedStudyRuntime() {
             const raw = await createBunkiStudyAdapter({ ...host, content });
             const enriched = enrichAdapterBindingFields(raw, host);
             adapter = await prepare(enriched, pins);
-            if (k && parseStrictFiveTuple(k, { requireMode: true })) verifiedKeyByAdapter.set(adapter, k);
-            if (k && !isAdapterDisposed(adapter, host)) preparedMap.set(k, adapter);
+            verifiedKeyByAdapter.set(adapter, k);
+            if (!isAdapterDisposed(adapter, host)) preparedMap.set(k, adapter);
           }
         }
         if (reusedPublished) {
           const liveResolvedTuple = await validateLiveOwnerAndBindingAsync({
+            ...validationCtx(),
             adapter,
             expectedHost: host,
             expectedBindingKey: resolvedKey,
             expectedEpoch: reusedEpoch,
             expectAlreadyPublished: true,
-            ...validationCtx(),
           });
           // Final synchronous verification in the exact return continuation!
           validateLiveOwnerAndBindingSync({
+            ...validationCtx(),
             adapter,
             expectedHost: host,
             expectedBindingKey: resolvedKey,
             expectedEpoch: reusedEpoch,
             expectAlreadyPublished: true,
             liveResolvedTuple,
-            ...validationCtx(),
           });
           return adapter;
         }
@@ -689,7 +765,18 @@ export function sharedStudyRuntime() {
         }
         if (typeof host.onReady==='function') await host.onReady(adapter);
         await publishAdapter(adapter, host, resolvedKey, startEpoch, validationCtx());
-        // Delete prepared entry ONLY AFTER publishAdapter succeeds!
+        // Final purely SYNCHRONOUS re-validation in the EXACT continuation that settles joiners
+        // and returns `adapter` — catches any disposal or host swap triggered by ready observers!
+        const postPubEpoch = hostPublishEpoch.get(host) || 0;
+        validateLiveOwnerAndBindingSync({
+          ...validationCtx(),
+          adapter,
+          expectedHost: host,
+          expectedBindingKey: resolvedKey,
+          expectedEpoch: postPubEpoch,
+          expectAlreadyPublished: true,
+        });
+        // Delete prepared entry ONLY AFTER publishAdapter AND post-publish fence succeed!
         if (resolvedKey) preparedMap.delete(resolvedKey);
         if (ownedInFlightKey && inFlightPrepMap.get(ownedInFlightKey) === ownedInFlightEntry) {
           inFlightPrepMap.delete(ownedInFlightKey);
@@ -697,6 +784,12 @@ export function sharedStudyRuntime() {
         settleOwnerSuccess(adapter);
         return adapter;
       } catch (err) {
+        if (resolvedKey && preparedMap.get(resolvedKey) === adapter && isAdapterDisposed(adapter, host)) {
+          preparedMap.delete(resolvedKey);
+        }
+        if (globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ === adapter && isAdapterDisposed(adapter, host)) {
+          globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ = null;
+        }
         settleOwnerError(err);
         throw err;
       } finally {

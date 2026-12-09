@@ -962,17 +962,21 @@ async function journey(browser, browserName, viewport) {
       JSON.stringify(counts),
     );
     const dueBefore = await dueKeys(page);
+    const expectedDueBefore = ['word:専門家', 'word:支障'].sort();
+    const actualDueBefore = [...dueBefore].sort();
     await page.getByRole('button', { name: 'start learning 受付', exact: true }).click();
     await page.waitForFunction(
       () => window.__KAIRO_SRS__.dueKeys().includes('word:受付'),
+      null,
       { timeout: 10_000 },
     );
     await page.waitForFunction(
       () => /\b3\s*cards?\b/iu.test(document.querySelector('#review-start')?.textContent || ''),
+      null,
       { timeout: 10_000 },
     );
     const dueAfter = await dueKeys(page);
-    const expectedDueAfter = [...new Set([...dueBefore, 'word:受付'])].sort();
+    const expectedDueAfter = ['word:受付', 'word:専門家', 'word:支障'].sort();
     const actualDueAfter = [...dueAfter].sort();
     const countsAfter = await page.evaluate(() => {
       const all = document.querySelector('#deck-table .deck-row.deck-all');
@@ -984,7 +988,9 @@ async function journey(browser, browserName, viewport) {
     });
     check(
       'S13 starting one saved follow-up adds only that card to review',
-      countsAfter.newCount === 3 &&
+      actualDueBefore.length === 2 &&
+        actualDueBefore.join('|') === expectedDueBefore.join('|') &&
+        countsAfter.newCount === 3 &&
         countsAfter.disabled === false &&
         /\b3\s*cards?\b/iu.test(countsAfter.start) &&
         actualDueAfter.length === 3 &&

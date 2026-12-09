@@ -59,6 +59,20 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
     getFsrsProjection:()=>backendRef?.readProjection?.()??null,
     now,
   });
+  const journalBackingMeta = (globalThis.__BUNKI_JOURNAL_BACKING_META__ ||= new WeakMap());
+  if (!intentJournal) {
+    journalBackingMeta.set(activeIntentJournal, {
+      storage: resolvedIntentStorage,
+      learner,
+      storageKey: activeIntentJournal.storageKey,
+    });
+  } else if (intentStorage !== null) {
+    journalBackingMeta.set(activeIntentJournal, {
+      storage: intentStorage,
+      learner,
+      storageKey: activeIntentJournal.storageKey,
+    });
+  }
   const rawBackend = await engine.connect({store,transport:transport?{reserveNewPermits:reserve}:null,now,uuid,
     getIntentProjection:()=>getIntentProjection?getIntentProjection():activeIntentJournal.readProjection()});
   const backend = Object.freeze({
