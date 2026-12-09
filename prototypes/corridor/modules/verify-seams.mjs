@@ -946,6 +946,7 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
   }
 
   function hoistNestedVarBindings(nodeOrStatements, varEnv, { shadowNames = true } = {}) {
+    const isSeparateBodyEnv = varEnv.ownerKey.startsWith('body:');
     const visit = (n) => {
       if (!n) return;
       if (
@@ -976,6 +977,13 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
             }
             if (!varEnv.bindings.has(id.text)) {
               varEnv.bindings.set(id.text, key);
+              // ECMA-262 §10.2.11 step 28: in a separate body VariableEnvironment, a body
+              // `var` redeclaring a parameter gets its OWN binding key initialized with the
+              // parameter's current value (so later body writes never mutate the param!).
+              if (isSeparateBodyEnv && varEnv.parent?.bindings.has(id.text)) {
+                const paramKey = varEnv.parent.bindings.get(id.text);
+                unionValues(key, getBucketEntries(paramKey));
+              }
             }
           }
         }
@@ -1302,33 +1310,48 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     return found;
   }
 
-  function hasNonSimpleParameters(fn) {
-    return Boolean(
-      fn?.parameters?.some(
-        (param) =>
-          param.initializer ||
-          param.dotDotDotToken ||
-          ts.isObjectBindingPattern(param.name) ||
-          ts.isArrayBindingPattern(param.name),
-      ),
-    );
+  /**
+   * ECMA-262 §10.2.11 `ContainsExpression(FormalParameters)`: returns true iff any parameter
+   * has a default initializer, nested binding-pattern default, or computed property name
+   * (bare `...rest` or destructuring without defaults/computed keys does NOT create a
+   * separate body VariableEnvironment).
+   */
+  function hasParameterExpressions(fn) {
+    if (!fn?.parameters?.length) return false;
+    let found = false;
+    const scanPattern = (node) => {
+      if (found || !node) return;
+      if (ts.isObjectBindingPattern(node) || ts.isArrayBindingPattern(node)) {
+        for (const el of node.elements) {
+          if (ts.isOmittedExpression(el)) continue;
+          if (el.initializer || (el.propertyName && ts.isComputedPropertyName(el.propertyName))) {
+            found = true;
+            return;
+          }
+          scanPattern(el.name);
+        }
+      }
+    };
+    for (const param of fn.parameters) {
+      if (param.initializer) return true;
+      scanPattern(param.name);
+      if (found) return true;
+    }
+    return false;
   }
 
   /**
-   * ECMA-262 §10.2.11: When a function/constructor has non-simple parameters (defaults,
-   * destructuring, or rest), body `var` declarations hoist into a child VariableEnvironment
-   * separate from the parameter scope so parameter-default closures never see body `var`s.
+   * ECMA-262 §10.2.11: When `ContainsExpression(FormalParameters)` is true, body `var`
+   * declarations hoist into a child VariableEnvironment separate from the parameter scope
+   * so parameter-default closures never see body `var`s (and body `var` redeclaring a param
+   * gets its own key initialized from the param's current value in `hoistNestedVarBindings`).
    */
   function createBodyVarEnv(paramEnv, fn) {
-    if (!hasNonSimpleParameters(fn)) return paramEnv;
-    const bodyVarEnv = createScopeEnv(paramEnv, {
+    if (!hasParameterExpressions(fn)) return paramEnv;
+    return createScopeEnv(paramEnv, {
       isVarScope: true,
       ownerKey: `body:${fn.pos}:${fn.end}`,
     });
-    for (const [paramName, paramKey] of paramEnv.bindings.entries()) {
-      bodyVarEnv.bindings.set(paramName, paramKey);
-    }
-    return bodyVarEnv;
   }
 
   function captureSuppliedArgTargets(flatArgs, callerEnv) {

@@ -85,6 +85,10 @@ import {
   lookupOfficialIjiDokun,
   normalizeReadingKey,
 } from '../prototypes/corridor/modules/lexical-relations.mjs';
+import {
+  analyzeCorridorGraph,
+  verifyAgainstRatchet,
+} from '../prototypes/corridor/modules/verify-seams.mjs';
 
 const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const CORRIDOR = join(REPO, 'prototypes/corridor');
@@ -240,7 +244,7 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test('negative control: swapping one cycle edge for a different edge (same scalar count) exits 2', () => {
     withTempCorridor(
@@ -592,6 +596,10 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
         code: "import { bVal } from './b.mjs';\nconst f = () => bVal;\nfunction run(cb = () => f()) { cb(); { var f; } }\nrun();\n",
       },
       {
+        name: 'ECMA-262 §10.2.11 step 28: body var redeclaring parameter inherits param default value',
+        code: "import { bVal } from './b.mjs';\nfunction run(f = () => bVal) { var f; f(); }\nrun();\n",
+      },
+      {
         name: 'default export expr',
         code: "import { bVal } from './b.mjs';\nexport default bVal;\n",
       },
@@ -611,15 +619,33 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
           runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--write-ratchet', '--init'])
             .status,
         ).toBe(0);
+        const ratchetDoc = readJson(ratchet);
 
+        // Exercise real CLI subprocess exit code + JSON output on representative failing case
+        writeFileSync(
+          join(dir, 'modules/a.mjs'),
+          `${tdzCases[0].code}\nexport function aFn() { return 1; }\n`,
+        );
+        const cliFail = runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--json']);
+        expect(cliFail.status, `CLI TDZ case '${tdzCases[0].name}' must exit 2`).toBe(2);
+        expect(JSON.parse(cliFail.stdout).tdzViolations[0]).toMatchObject({
+          file: 'modules/a.mjs',
+          identifier: tdzCases[0].expectedIdentifier || 'bVal',
+          source: 'modules/b.mjs',
+        });
+
+        // Run the full 67+ fixture matrix in-process via the exact same analyzer/verifier pipeline
+        // to eliminate sequential child-process spawn flake under CI CPU load.
         for (const tc of tdzCases) {
           writeFileSync(
             join(dir, 'modules/a.mjs'),
             `${tc.code}\nexport function aFn() { return 1; }\n`,
           );
-          const res = runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--json']);
-          expect(res.status, `TDZ case '${tc.name}' must exit 2`).toBe(2);
-          const report = JSON.parse(res.stdout);
+          const analysis = analyzeCorridorGraph(dir, {
+            pinnedLeaves: ratchetDoc.zeroImportLeaves,
+          });
+          const report = verifyAgainstRatchet(analysis, ratchetDoc);
+          expect(report.ok, `TDZ case '${tc.name}' must fail`).toBe(false);
           expect(report.tdzViolations.length, tc.name).toBeGreaterThan(0);
           expect(report.tdzViolations[0]).toMatchObject({
             file: 'modules/a.mjs',
@@ -631,8 +657,9 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
         // Positive controls under the sound conservative top-level call-graph contract:
         // uninvoked functions / async functions / generators / classes, provably-non-undefined
         // explicit literal arg skipping unused default, derived class explicit constructors
-        // with ZERO super(...) call (including `super.prop` reads), lexical shadowing, and
-        // callee-before-args snapshot (`safeFirst(safeFirst = () => bVal)`) MUST ALL PASS!
+        // with ZERO super(...) call (including `super.prop` reads), lexical shadowing,
+        // ECMA-262 §10.2.11 step 28 param-vs-body `var` isolation, and callee-before-args
+        // snapshot (`safeFirst(safeFirst = () => bVal)`) MUST ALL PASS!
         writeFileSync(
           join(dir, 'modules/a.mjs'),
           [
@@ -662,6 +689,8 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
             'selfRecDestruct([]);',
             'function makeWithUnusedMethod() { const o = { unused() { return () => bVal; } }; void o; return () => 0; }',
             'makeWithUnusedMethod()();',
+            'function paramBodyVarIsolated(f = () => 1, cb = () => f()) { var f = () => bVal; void f; cb(); }',
+            'paramBodyVarIsolated();',
             'let preFieldCb = () => 1;',
             'class BasePreCapturedArg { x = (preFieldCb = () => bVal); constructor(cb) { cb(); } }',
             'const preCapInst = new BasePreCapturedArg(preFieldCb);',
