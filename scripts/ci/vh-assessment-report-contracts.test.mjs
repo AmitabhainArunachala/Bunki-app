@@ -779,7 +779,7 @@ test('observed controller receipts pass the real consumer only while every decla
     for (const file of [
       ...CONTROLLER_SOURCES[name],
       'packages/assessment/src/attempt-v2.ts',
-      'packages/assessment/node_modules/zod/v4/core/core.js',
+      'node_modules/zod/v4/core/core.js',
       'package-lock.json',
     ])
       assert.throws(

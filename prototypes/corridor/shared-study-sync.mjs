@@ -5,7 +5,8 @@
  * visibility / hold policy, the shell's permit authority, and lifecycle
  * observations. It never creates a second durable store or a local permit
  * issuer. */
-import {createSyncTransport, sharedPermitRequest} from './vendor/shared-study-engine/client/engine.mjs';
+import {createIntentSyncClient, createSyncTransport, sharedPermitRequest} from './vendor/shared-study-engine/client/engine.mjs';
+import {compatibilityHeaders} from './vendor/shared-study-engine/client/sync-compatibility.mjs';
 import {syncWithPermits} from './vendor/shared-study-engine/client/app/prod-native-sync.mjs';
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -39,6 +40,10 @@ export function createSharedStudySync(config = {}) {
   let adapter = null;
   let store = null;
   let transport = null;
+  let intentClient = null;
+  let intentEndpointSupported = true;
+  let intentReprobeRequested = false;
+  let scheduledMaintenance = false;
   let attached = false;
   let disposed = false;
   let flight = null;
@@ -54,6 +59,7 @@ export function createSharedStudySync(config = {}) {
   let internal = false;
   let changedDuringInternal = false;
   let unsubscribeStore = null;
+  let unsubscribeIntent = null;
   const holds = new Set();
   const listeners = new Set();
   const eventStops = [];
@@ -94,6 +100,7 @@ export function createSharedStudySync(config = {}) {
 
   const clearWake = () => {
     if (timer !== null) { clearTimeout(timer); timer = null; }
+    scheduledMaintenance = false;
   };
 
   const clearMaintenance = () => {
@@ -117,20 +124,25 @@ export function createSharedStudySync(config = {}) {
     } else return;
     maintenanceTimer = setTimeout(() => {
       maintenanceTimer = null;
-      schedule();
+      schedule({ maintenance: true });
     }, Math.min(delay, 2147483647));
     maintenanceTimer?.unref?.();
   }
 
-  function schedule() {
-    if (!automatic || disposed || !attached || held() || departure || !isOnline() || !isVisible() ||
-        timer !== null) return;
+  function schedule(options = {}) {
+    const isMaintenance = options?.maintenance === true;
+    if (!automatic || disposed || !attached || held() || departure || !isOnline() || !isVisible()) return;
+    if (!isMaintenance) scheduledMaintenance = false;
+    if (timer !== null) return;
     if(flight){wakeAfterFlight=true;return;}
+    scheduledMaintenance = isMaintenance;
     timer = setTimeout(() => {
+      const runMaintenance = scheduledMaintenance;
       timer = null;
+      scheduledMaintenance = false;
       if (disposed || !attached || held() || departure || !isOnline() || !isVisible()) return;
       if(flight){wakeAfterFlight=true;return;}
-      synchronize().catch(error => publish('error', code(error)));
+      synchronize({ maintenance: runMaintenance }).catch(error => publish('error', code(error)));
     }, 25);
     // Background work must never keep a Node test process alive.
     if (typeof timer?.unref === 'function') timer.unref();
@@ -170,6 +182,9 @@ export function createSharedStudySync(config = {}) {
     const wake = () => {
       if (!isVisible()) return;
       departure = null;
+      // Re-probe /v1/intents on reconnect/foreground wakes so a Worker upgrade
+      // from v4-only to intent-journal-v1 automatically drains queued intents.
+      intentReprobeRequested = true;
       schedule();
     };
     const visibility = () => { if (isVisible()) wake(); else void flushBeforeClose(false); };
@@ -190,7 +205,8 @@ export function createSharedStudySync(config = {}) {
     return result;
   };
 
-  async function perform() {
+  async function perform(options = {}) {
+    const isMaintenance = options?.maintenance === true;
     if (disposed) return snapshot('disposed', 'disposed');
     if (!attached || !transport) return snapshot('idle', 'shared-sync-not-attached');
     if (held()) { publish('paused', null); return snapshot('paused'); }
@@ -203,6 +219,28 @@ export function createSharedStudySync(config = {}) {
     let result;
     try {
       result = await transport.sync();
+      const pendingBefore = adapter?.intentJournal?.readProjection?.().pendingCount ?? 0;
+      const shouldSyncIntents =
+        result?.state === 'up-to-date' &&
+        !result.error &&
+        typeof adapter?.intentJournal?.sync === 'function' &&
+        (intentEndpointSupported || intentReprobeRequested || (!isMaintenance && pendingBefore > 0));
+      if (shouldSyncIntents) {
+        intentReprobeRequested = false;
+        try {
+          const intentReply = await adapter.intentJournal.sync({ syncClient: intentClient });
+          if (intentReply?.supported === false) {
+            intentEndpointSupported = false;
+          } else if (intentReply?.supported === true) {
+            intentEndpointSupported = true;
+          }
+        } catch {
+          // Strictly best-effort after v4 sync succeeds: a v4-only Worker (CORS preflight
+          // TypeError / 404 / 405 / 501) or optional intent-endpoint error MUST NEVER fail
+          // v4 sync or first open. Pending local intents stay queued and retry on reconnect.
+          intentEndpointSupported = false;
+        }
+      }
       if (adapter?.backend?.refresh) await adapter.backend.refresh();
     } catch (error) {
       result = snapshot('error', code(error));
@@ -224,13 +262,19 @@ export function createSharedStudySync(config = {}) {
       // error/blocked prefix waits for an explicit action or a fresh event.
       try {
         const status = await store.status();
-        if (!status.upToDate && !status.blocked && status.pending > 0) schedule();
+        const pendingIntents = adapter?.intentJournal?.readProjection?.().pendingCount ?? 0;
+        if ((!status.upToDate && !status.blocked && status.pending > 0) ||
+            (intentEndpointSupported && pendingIntents > 0)) {
+          schedule();
+        }
       } catch { /* status failure remains visible through the sync result */ }
     }
     return result;
   }
 
-  function synchronize() {
+  function synchronize(options = {}) {
+    const isMaintenance = options?.maintenance === true;
+    if (!isMaintenance) intentReprobeRequested = true;
     if (disposed) return Promise.resolve(snapshot('disposed', 'disposed'));
     if (!attached || !transport) return Promise.resolve(snapshot('idle', 'shared-sync-not-attached'));
     if (held()) {
@@ -242,7 +286,7 @@ export function createSharedStudySync(config = {}) {
       return Promise.resolve(snapshot('offline'));
     }
     if (flight) return flight;
-    const settled = Promise.resolve().then(perform).finally(() => {
+    const settled = Promise.resolve().then(() => perform({ maintenance: isMaintenance })).finally(() => {
       if (flight === settled) flight = null;
       if(wakeAfterFlight){wakeAfterFlight=false;schedule();}
     });
@@ -310,6 +354,54 @@ export function createSharedStudySync(config = {}) {
     }
     adapter = target;
     store = target.store;
+    const intentRequest = async (url, init) => {
+      let response;
+      try {
+        response = await request(url, init);
+      } catch {
+        // Browser CORS preflight rejection (TypeError) on a v4-only Worker that does not
+        // yet allow X-NSRS-Capabilities or /v1/intents: normalize to 501 unsupported so
+        // v4 sync never fails and later reconnects can re-probe cleanly after upgrade.
+        return new Response(null, { status: 501 });
+      }
+      if (response.status === 404 || response.status === 405 || response.status === 501) {
+        return new Response(null, { status: 501 });
+      }
+      if (!response.ok) return response;
+      try {
+        const body = await response.clone().json();
+        const validPull = init?.method === 'GET' && Array.isArray(body?.entries);
+        const validPush = init?.method === 'POST' && Array.isArray(body?.acks);
+        if (!validPull && !validPush) {
+          return new Response(null, { status: 501 });
+        }
+      } catch {
+        return new Response(null, { status: 501 });
+      }
+      return response;
+    };
+    const rawIntentClient = createIntentSyncClient({
+      origin,
+      scope: target.store.scope,
+      getCredential,
+      compatibilityHeaders: compatibilityHeaders(),
+      fetch: intentRequest,
+    });
+    intentEndpointSupported = true;
+    intentReprobeRequested = false;
+    intentClient = Object.freeze({
+      capability: rawIntentClient.capability,
+      async pull(options) {
+        const reply = await rawIntentClient.pull(options);
+        intentEndpointSupported = reply?.supported !== false;
+        return reply;
+      },
+      async push(entries) {
+        const reply = await rawIntentClient.push(entries);
+        intentEndpointSupported = reply?.supported !== false;
+        return reply;
+      },
+    });
     transport = Object.freeze({
       sync: () => next.sync(),
       flushOnClose: notify => next.flushOnClose(notify),
@@ -328,6 +420,17 @@ export function createSharedStudySync(config = {}) {
         if (internal) { changedDuringInternal = true; return; }
         if (state === 'up-to-date') publish(isOnline() ? 'pending' : 'offline');
         schedule();
+      });
+    }
+    if (typeof adapter?.intentJournal?.subscribe === 'function') {
+      unsubscribeIntent = adapter.intentJournal.subscribe(() => {
+        if (internal) { changedDuringInternal = true; return; }
+        const pendingIntents = adapter.intentJournal.readProjection?.().pendingCount ?? 0;
+        if (pendingIntents > 0) {
+          intentReprobeRequested = true;
+          if (state === 'up-to-date') publish(isOnline() ? 'pending' : 'offline');
+          schedule();
+        }
       });
     }
     watchEvents();
@@ -365,22 +468,52 @@ export function createSharedStudySync(config = {}) {
       try { unsubscribeStore(); } catch { /* adapter owns subscription cleanup */ }
       unsubscribeStore = null;
     }
+    if (unsubscribeIntent) {
+      try { unsubscribeIntent(); } catch { /* adapter owns subscription cleanup */ }
+      unsubscribeIntent = null;
+    }
     listeners.clear();
     state = 'disposed';
     lastError = null;
   }
 
+  async function syncIntents({entries = [], after = 0, limit = 500} = {}) {
+    if (disposed || !attached || !intentClient || held() || !isOnline()) {
+      return {supported: false, acks: [], entries: [], headServerSeq: after, hasMore: false};
+    }
+    let acks = [];
+    if (Array.isArray(entries) && entries.length > 0) {
+      const pushed = await intentClient.push(entries);
+      if (pushed?.supported === false) {
+        return {supported: false, acks: [], entries: [], headServerSeq: after, hasMore: false};
+      }
+      acks = Array.isArray(pushed?.acks) ? pushed.acks : [];
+    }
+    const pulled = await intentClient.pull({after, limit});
+    if (pulled?.supported === false) {
+      return {supported: false, acks, entries: [], headServerSeq: after, hasMore: false};
+    }
+    return {
+      supported: true,
+      acks,
+      entries: Array.isArray(pulled?.entries) ? pulled.entries : [],
+      headServerSeq: pulled?.headServerSeq ?? after,
+      hasMore: pulled?.hasMore === true,
+    };
+  }
+
   return Object.freeze({
-    hooks: Object.freeze({getSyncState, getSyncError, subscribeSyncState, isPaired, canRequestNewCards:isPaired, isOnline}),
+    hooks: Object.freeze({getSyncState, getSyncError, subscribeSyncState, isPaired, canRequestNewCards:isPaired, isOnline, syncIntents}),
     getSyncState,
     getSyncError,
     subscribeSyncState,
     isPaired,
     attach,
     synchronize,
+    syncIntents,
     reserveNewPermits,
     flushBeforeClose,
-    resumeAfterPairing() { if (!disposed) { transport?.resumeAfterPairing();publish('idle'); } },
+    resumeAfterPairing() { if (!disposed) { intentEndpointSupported = true; intentReprobeRequested = true; transport?.resumeAfterPairing();publish('idle'); } },
     hold,
     release,
     drain,

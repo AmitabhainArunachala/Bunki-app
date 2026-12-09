@@ -1,11 +1,11 @@
 /** Host adapters only. The generated canonical distribution owns all scheduling,
  * admission, event construction, history replay, budget and durable store logic. */
-import {createStudyEngine,studyDayAllowance} from './vendor/shared-study-engine/client/engine.mjs';
+import {createLocalIntentJournal,createStudyEngine,studyDayAllowance} from './vendor/shared-study-engine/client/engine.mjs';
 import {isSharedDeck,moduleForSharedDeck} from './shared-study-content.mjs';
 
 export {isSharedStudyMode} from './shared-study-content.mjs';
 
-export async function createBunkiStudyAdapter({content, storage, identity, transport=null, canRequestNewCards=false, isOnline=()=>globalThis.navigator?.onLine!==false, presentation, audio=null, isPaired=false, startedOffline=null, activitySince=null, getSyncState=null, getSyncError=null, subscribeSyncState=null, labelForInstallation=null, now=Date.now, uuid, initialize=null, readPreviousRegistry=null}) {
+export async function createBunkiStudyAdapter({content, storage, identity, transport=null, canRequestNewCards=false, isOnline=()=>globalThis.navigator?.onLine!==false, presentation, audio=null, isPaired=false, startedOffline=null, activitySince=null, getSyncState=null, getSyncError=null, subscribeSyncState=null, labelForInstallation=null, intentJournal=null, intentStorage=null, getIntentProjection=null, syncIntents=null, now=Date.now, uuid, initialize=null, readPreviousRegistry=null}) {
   if (!storage || !identity || !['open','fresh'].includes(identity.mode)) throw Error('shared-host-binding-required');
   const {learner,environment,installation,epoch=0,timezone='Asia/Tokyo',mode} = identity;
   if (![learner,environment,installation].every(v=>typeof v==='string'&&v)) throw Error('shared-host-identity-required');
@@ -26,7 +26,7 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
   if (presentation!==undefined&&!['phone','desktop'].includes(presentation) ||
       !['boolean','function'].includes(typeof isPaired) || startedOffline!==null&&typeof startedOffline!=='boolean' ||
       activitySince!==null&&(!Number.isSafeInteger(activitySince)||activitySince<0) ||
-      [getSyncState,getSyncError,subscribeSyncState,labelForInstallation].some(value=>value!==null&&typeof value!=='function')) throw Error('shared-presentation-adapter');
+      [getSyncState,getSyncError,subscribeSyncState,labelForInstallation,getIntentProjection,syncIntents].some(value=>value!==null&&typeof value!=='function')) throw Error('shared-presentation-adapter');
   const online=()=>isOnline()===true;
   const offlineAtOpen=startedOffline??!online();
   const canRequest=()=>!!transport&&(typeof canRequestNewCards==='function'?canRequestNewCards()===true:canRequestNewCards===true);
@@ -47,10 +47,26 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
   // Only an explicit shell/fixture authority can reconcile grants. No defaults,
   // local permit issuer, legacy-ledger reader, or migration are hidden here.
   if (initialize) await initialize({store,engine});
-  const backend = await engine.connect({store,transport:transport?{reserveNewPermits:reserve}:null,now,uuid});
+  let backendRef=null;
+  const resolvedIntentStorage=(()=>{if(intentStorage)return intentStorage;try{return globalThis.localStorage??null;}catch{return null;}})();
+  const resolvedSyncIntents=syncIntents??(typeof transport?.syncIntents==='function'?transport.syncIntents:null);
+  const activeIntentJournal=intentJournal??createLocalIntentJournal({
+    storage:resolvedIntentStorage,
+    storageKey:`bunki-shared-study:intent-journal:v1:${environment}:${learner}`,
+    learner,
+    installId:installation,
+    syncIntents:resolvedSyncIntents,
+    getFsrsProjection:()=>backendRef?.readProjection?.()??null,
+    now,
+  });
+  const backend = await engine.connect({store,transport:transport?{reserveNewPermits:reserve}:null,now,uuid,
+    getIntentProjection:()=>getIntentProjection?getIntentProjection():activeIntentJournal.readProjection()});
+  backendRef=backend;
   const activityStart=activitySince??backend.readProjection().appliedSeq;
   if(activityStart>backend.readProjection().appliedSeq){backend.dispose();throw Error('shared-activity-prefix');}
   const platform=Object.freeze({storageKind:'bunki-shared',isOnline:online,startedOffline:offlineAtOpen,activitySince:activityStart,
+    intentJournal:activeIntentJournal,
+    ...(resolvedSyncIntents?{syncIntents:()=>activeIntentJournal.sync()}:{}),
     ...(audio!==null&&audio!==undefined?{audio}:{}),
     ...(presentation===undefined?{}:{presentation}),
     isPaired:()=>typeof isPaired==='function'?isPaired()===true:isPaired===true,canRequestNewCards:canRequest,
@@ -60,7 +76,7 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
   const entries = new Map(content.catalog.map(entry=>[entry.taskKey,entry]));
   const inDeck = (entry,deckId) => deckId === 'shared-grammar' ? entry.module === 'grammar' : entry.player?.deckId === deckId;
   function supported(deckId) { if (!isSharedDeck(deckId) && deckId !== 'shared-grammar') throw Error('unmapped-shared-contract'); }
-  return Object.freeze({engine,store,backend,catalog:content.catalog,identity:Object.freeze({...identity}),platform,now,
+  return Object.freeze({engine,store,backend,intentJournal:activeIntentJournal,catalog:content.catalog,identity:Object.freeze({...identity}),platform,now,
     entry:key=>entries.get(key),
     entries(deckId) { supported(deckId); return content.catalog.filter(entry=>inDeck(entry,deckId)); },
     sitting(deckId,options={}) { supported(deckId); return backend.sitting({module:moduleForSharedDeck(deckId),...options}); },
