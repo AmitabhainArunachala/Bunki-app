@@ -103,13 +103,13 @@ const IJI_SOURCE_URL =
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 const readJson = (absPath) => JSON.parse(readFileSync(absPath, 'utf8'));
 
-function resolveTrustedBaseGitRef() {
+function resolveTrustedBaseGitRef(repoDir = REPO, env = process.env) {
   // 1. Explicit CI PR base ref: MUST resolve cleanly via merge-base (never fall back to HEAD~1!).
-  if (process.env.GITHUB_BASE_REF) {
-    const base = process.env.GITHUB_BASE_REF;
+  if (env.GITHUB_BASE_REF) {
+    const base = env.GITHUB_BASE_REF;
     for (const ref of [`origin/${base}`, base]) {
       const res = spawnSync('git', ['merge-base', 'HEAD', ref], {
-        cwd: REPO,
+        cwd: repoDir,
         encoding: 'utf8',
       });
       if (res.status === 0 && res.stdout.trim()) return res.stdout.trim();
@@ -117,44 +117,44 @@ function resolveTrustedBaseGitRef() {
     throw new Error(`Failed to resolve merge-base for GITHUB_BASE_REF=${base}`);
   }
 
-  // 2. Local execution: check if HEAD is a trunk tip vs a PR/feature branch.
-  const headSha = spawnSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], {
-    cwd: REPO,
+  // 2. Local execution: identify trunk checkout ONLY by symbolic branch name (NEVER commit equality!).
+  const branchRes = spawnSync('git', ['symbolic-ref', '--quiet', '--short', 'HEAD'], {
+    cwd: repoDir,
     encoding: 'utf8',
-  }).stdout.trim();
+  });
+  const currentBranch = branchRes.status === 0 ? branchRes.stdout.trim() : '';
+  const isTrunkBranch =
+    currentBranch === 'integrate/bunki-v2-consolidation' || currentBranch === 'main';
+
+  if (isTrunkBranch) {
+    const headSha = spawnSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], {
+      cwd: repoDir,
+      encoding: 'utf8',
+    }).stdout.trim();
+    const isMerge =
+      spawnSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD^2^{commit}'], {
+        cwd: repoDir,
+        encoding: 'utf8',
+      }).status === 0;
+    if (isMerge) {
+      return spawnSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD^1^{commit}'], {
+        cwd: repoDir,
+        encoding: 'utf8',
+      }).stdout.trim();
+    }
+    return headSha;
+  }
+
+  // 3. On any non-trunk branch (or detached PR checkout): REQUIRE merge-base against a real trunk ref.
   const trunkRefs = [
     'integrate/bunki-v2-consolidation',
     'origin/integrate/bunki-v2-consolidation',
     'main',
     'origin/main',
   ];
-
-  // If HEAD is currently checked out directly at a trunk tip, compare against HEAD^1 (if merge) or HEAD.
-  for (const ref of trunkRefs) {
-    const tipRes = spawnSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], {
-      cwd: REPO,
-      encoding: 'utf8',
-    });
-    if (tipRes.status === 0 && tipRes.stdout.trim() && tipRes.stdout.trim() === headSha) {
-      const isMerge =
-        spawnSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD^2^{commit}'], {
-          cwd: REPO,
-          encoding: 'utf8',
-        }).status === 0;
-      if (isMerge) {
-        return spawnSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD^1^{commit}'], {
-          cwd: REPO,
-          encoding: 'utf8',
-        }).stdout.trim();
-      }
-      return headSha;
-    }
-  }
-
-  // On any PR/feature branch: REQUIRE merge-base against a real trunk ref (NEVER fall back to HEAD~1!).
   for (const ref of trunkRefs) {
     const res = spawnSync('git', ['merge-base', 'HEAD', ref], {
-      cwd: REPO,
+      cwd: repoDir,
       encoding: 'utf8',
     });
     if (res.status === 0 && res.stdout.trim()) return res.stdout.trim();
@@ -452,6 +452,46 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
         code: "import { bVal } from './b.mjs';\nclass Base { x = bVal; }\nclass Sub extends Base { constructor() { (() => super())(); } }\nexport const inst = new Sub();\n",
       },
       {
+        name: 'super() inside constructor parameter binding pattern runs superclass fields & ctor',
+        code: "import { bVal } from './b.mjs';\nclass Base { x = bVal; }\nclass Sub extends Base { constructor({ x = super() } = {}) { void x; } }\nexport const inst = new Sub();\n",
+      },
+      {
+        name: 'super() inside constructor IIFE parameter default runs superclass fields & ctor',
+        code: "import { bVal } from './b.mjs';\nclass Base { x = bVal; }\nclass Sub extends Base { constructor() { ((x = super()) => x)(); } }\nexport const inst = new Sub();\n",
+      },
+      {
+        name: 'shared mutable iterator state on const alias catches second yield',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield 0; yield bVal; }\nconst it = g();\nconst alias = it;\nit.next();\nalias.next();\n",
+      },
+      {
+        name: 'shared mutable iterator state on reassigned alias catches second yield',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield 0; yield bVal; }\nconst it = g();\nlet alias;\n{ alias = it; }\nit.next();\nalias.next();\n",
+      },
+      {
+        name: 'generator try/return executes finally on completion advance',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { try { yield 0; return; } finally { void bVal; } }\nconst it = g();\nit.next();\nit.next();\n",
+      },
+      {
+        name: 'generator paused at yield inside finally resumes on subsequent .next()',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { try { yield 0; } finally { yield 1; void bVal; } }\nconst it = g();\nit.next();\nit.return();\nit.next();\n",
+      },
+      {
+        name: 'empty array binding destructuring const [] = it closes started generator and runs finally',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { try { yield 0; } finally { void bVal; } }\nconst it = g();\nit.next();\nconst [] = it;\n",
+      },
+      {
+        name: 'empty array assignment destructuring [] = it closes started generator and runs finally',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { try { yield 0; } finally { void bVal; } }\nconst it = g();\nit.next();\n[] = it;\n",
+      },
+      {
+        name: 'yield* static array literal [0] followed by 2-element destructuring reaches second yield',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield* [0]; yield bVal; }\nconst [x, y] = g();\nvoid x; void y;\n",
+      },
+      {
+        name: 'yield* static array literal evaluates element expressions eagerly',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield* [0, bVal]; }\nexport const first = g().next();\n",
+      },
+      {
         name: 'default export expr',
         code: "import { bVal } from './b.mjs';\nexport default bVal;\n",
       },
@@ -520,6 +560,28 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
             'void singleDestructured;',
             'const [constSingleDestructured] = twoStepGen();',
             'void constSingleDestructured;',
+            'const closedAfterDestruct = twoStepGen();',
+            'const [closedFirst] = closedAfterDestruct;',
+            'void closedFirst;',
+            'closedAfterDestruct.next();',
+            'const closedUnstarted = deferredGen();',
+            'const [] = closedUnstarted;',
+            'closedUnstarted.next();',
+            'function* tryReturnFinallyGen() { try { yield 0; return; } finally { void bVal; } }',
+            'const suspendedBeforeReturn = tryReturnFinallyGen();',
+            'suspendedBeforeReturn.next();',
+            'function* finallyYieldGen() { try { yield 0; } finally { yield 1; void bVal; } }',
+            'const pausedInFinally = finallyYieldGen();',
+            'pausedInFinally.next();',
+            'pausedInFinally.return();',
+            'const closedInFinally = finallyYieldGen();',
+            'closedInFinally.next();',
+            'closedInFinally.return();',
+            'closedInFinally.return();',
+            'closedInFinally.next();',
+            'function* staticArrayYieldStarGen() { yield* [0]; yield bVal; }',
+            'const [fromStaticArray] = staticArrayYieldStarGen();',
+            'void fromStaticArray;',
             'class BaseWithField { x = bVal; constructor() { void bVal; } }',
             'class SubNoSuper extends BaseWithField { y = bVal; constructor() { return {}; } }',
             'const noSuperInst = new SubNoSuper();',
@@ -812,6 +874,53 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
       },
     );
   }, 30_000);
+
+  test('resolveTrustedBaseGitRef identifies trunk ONLY by symbolic branch name (never commit equality)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bunki-base-ref-test-'));
+    try {
+      const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+      git('init', '-q');
+      git('config', 'user.email', 'test@example.com');
+      git('config', 'user.name', 'Test');
+      git('checkout', '-q', '-B', 'main');
+      writeFileSync(join(dir, 'a.txt'), 'base\n', 'utf8');
+      git('add', 'a.txt');
+      git('commit', '-q', '-m', 'base');
+
+      // Create side branch + merge commit M on main (parents P1, P2)
+      git('checkout', '-q', '-b', 'side');
+      writeFileSync(join(dir, 'side.txt'), 'side\n', 'utf8');
+      git('add', 'side.txt');
+      git('commit', '-q', '-m', 'side');
+
+      git('checkout', '-q', 'main');
+      writeFileSync(join(dir, 'p1.txt'), 'p1\n', 'utf8');
+      git('add', 'p1.txt');
+      git('commit', '-q', '-m', 'p1');
+      const p1Sha = git('rev-parse', 'HEAD');
+
+      git('merge', '-q', '--no-ff', 'side', '-m', 'merge side into main');
+      const mergeSha = git('rev-parse', 'HEAD');
+
+      // On symbolic branch `main` at a merge commit -> returns HEAD^1 (p1Sha)
+      expect(resolveTrustedBaseGitRef(dir, {})).toBe(p1Sha);
+
+      // New PR branch sitting at the EXACT same commit SHA as `main` MUST NOT be misclassified as trunk!
+      git('checkout', '-q', '-b', 'pr/at-main-tip');
+      expect(git('rev-parse', 'HEAD')).toBe(mergeSha);
+      expect(resolveTrustedBaseGitRef(dir, {})).toBe(mergeSha);
+
+      // Detached HEAD at the exact same commit SHA as `main` MUST also resolve via merge-base (mergeSha)
+      git('checkout', '-q', '--detach', mergeSha);
+      expect(resolveTrustedBaseGitRef(dir, {})).toBe(mergeSha);
+
+      // Detached HEAD with NO trunk ref MUST throw (never silently fall back to HEAD~1!)
+      git('branch', '-D', 'main');
+      expect(() => resolveTrustedBaseGitRef(dir, {})).toThrow(/Failed to resolve merge-base/u);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 
   test('bounded polynomial failure on dense 15-node clique SCC regression (no exponential hang)', () => {
     const files = {
