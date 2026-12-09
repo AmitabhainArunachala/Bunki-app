@@ -5065,6 +5065,36 @@ async function main() {
     afterOne.taken.length === 1 && chosenWord === savedLessonWord.id && afterOne.taken[0][0] === chosenWord &&
       afterOne.taken[0][1] === true && afterOne.taken[0][2] === savedLessonWord.ts && afterOne.srsKeys === 0,
     `${JSON.stringify(afterOne.taken)} for choice ${chosenWord}`);
+  // Also exercise individual enrollment of a brand-new UNSAVED lesson word (distinct from savedLessonWord)!
+  const newWordChoice = await page.evaluate(
+    `[...document.querySelectorAll('[data-enroll]')].find((b) => b.dataset.enroll && b.dataset.enroll !== ${JSON.stringify(savedLessonWord.id)})?.dataset.enroll ?? null`,
+  );
+  await page.evaluate(
+    `[...document.querySelectorAll('[data-enroll]')].find((b) => b.dataset.enroll === ${JSON.stringify(newWordChoice)})?.click()`,
+  );
+  await page.waitForSelector('#vocabulary-list-popover #mini-review', { timeout: 8000 });
+  await page.evaluate(`document.querySelector('#vocabulary-list-popover #mini-review').click()`);
+  await page.waitForTimeout(250);
+  await waitForAppRecord(
+    page,
+    (r) => (r.taken || []).length === 2 && r.taken.every((t) => Number.isFinite(t.started)),
+    { timeout: 8000 },
+  ).catch(() => {});
+  const afterTwo = await evaluateAppRecord(page, `(() => {
+    const e = record;
+    return {
+      taken: (e.taken || []).map((t) => [t.id, Number.isFinite(t.started), t.ts]),
+      srsKeys: Object.keys(e.srs || {}).length,
+      revlog: (e.revlog || []).length,
+    };
+  })()`);
+  const promotedSavedRow = afterTwo.taken.find(([id]) => id === savedLessonWord.id);
+  const enrolledNewRow = afterTwo.taken.find(([id]) => id === newWordChoice);
+  check('R4-B · one newly enrolled unsaved word adds one started deck row with zero grades',
+    Boolean(newWordChoice) && newWordChoice !== savedLessonWord.id && afterTwo.taken.length === 2 &&
+      Boolean(promotedSavedRow) && promotedSavedRow[1] === true && promotedSavedRow[2] === savedLessonWord.ts &&
+      Boolean(enrolledNewRow) && enrolledNewRow[1] === true && afterTwo.srsKeys === 0 && afterTwo.revlog === 0,
+    `${JSON.stringify(afterTwo.taken)} for brand-new choice ${newWordChoice}`);
   await shoot(page, shotsDir, '23-r4b-lesson-enroll-choice');
   await page.evaluate(`document.querySelector('#lesson-enroll-all').click()`);
   // SAVE (2026-11-11): "Save all" asks for its one place, Review, and keeps the words only on that pick

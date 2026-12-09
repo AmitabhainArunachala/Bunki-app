@@ -59,8 +59,17 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
     getFsrsProjection:()=>backendRef?.readProjection?.()??null,
     now,
   });
-  const backend = await engine.connect({store,transport:transport?{reserveNewPermits:reserve}:null,now,uuid,
+  const rawBackend = await engine.connect({store,transport:transport?{reserveNewPermits:reserve}:null,now,uuid,
     getIntentProjection:()=>getIntentProjection?getIntentProjection():activeIntentJournal.readProjection()});
+  const backend = Object.freeze({
+    ...rawBackend,
+    dispose(...args) {
+      const disposedSet = (globalThis.__BUNKI_DISPOSED_ADAPTERS__ ||= new WeakSet());
+      disposedSet.add(rawBackend);
+      disposedSet.add(backend);
+      return rawBackend.dispose(...args);
+    },
+  });
   backendRef=backend;
   const activityStart=activitySince??backend.readProjection().appliedSeq;
   if(activityStart>backend.readProjection().appliedSeq){backend.dispose();throw Error('shared-activity-prefix');}

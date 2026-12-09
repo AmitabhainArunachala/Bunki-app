@@ -603,9 +603,42 @@ describe('2. All 5,477 Wall kanji unlock, reading verification & fail-closed qua
     });
     expect(qOut).toContain('[quarantine:PASS]');
 
-    // Negative controls: PASS 0/0 AND missing lj-14 MUST fail closed (exit non-zero)
+    // Negative controls:
+    //  (a) Tampered verifier claiming all 14/14 PASS MUST fail closed on SHA-256 mismatch!
+    //  (b) PASS 0/0 AND missing lj-14 (with matching test SHA) MUST fail closed on exact-ID checks!
     const tmp = mkdtempSync(join(tmpdir(), 'bunki-quarantine-neg-'));
     try {
+      const shaHex = (filePath) => createHash('sha256').update(readFileSync(filePath)).digest('hex');
+
+      const tampered14Verifier = join(tmp, 'tampered-14-verifier.mjs');
+      writeFileSync(
+        tampered14Verifier,
+        `console.log(${JSON.stringify(
+          JSON.stringify({
+            total: report.results.length,
+            passed: report.results.length,
+            failed: 0,
+            errored: 0,
+            skipped: 0,
+            results: report.results,
+          }),
+        )});\n`,
+      );
+      let tamperedExit = 0;
+      let tamperedStderr = '';
+      try {
+        execFileSync(
+          process.execPath,
+          [join(REPO, 'scripts/ci/verify-quarantine.mjs'), '--verifier', tampered14Verifier],
+          { cwd: REPO, stdio: 'pipe', encoding: 'utf8' },
+        );
+      } catch (err) {
+        tamperedExit = err.status;
+        tamperedStderr = String(err.stderr || err.stdout || '');
+      }
+      expect(tamperedExit).not.toBe(0);
+      expect(tamperedStderr).toMatch(/verifierSha256 mismatch/u);
+
       const zeroVerifier = join(tmp, 'zero-verifier.mjs');
       writeFileSync(
         zeroVerifier,
@@ -615,7 +648,13 @@ describe('2. All 5,477 Wall kanji unlock, reading verification & fail-closed qua
       try {
         execFileSync(
           process.execPath,
-          [join(REPO, 'scripts/ci/verify-quarantine.mjs'), '--verifier', zeroVerifier],
+          [
+            join(REPO, 'scripts/ci/verify-quarantine.mjs'),
+            '--verifier',
+            zeroVerifier,
+            '--expected-verifier-sha256',
+            shaHex(zeroVerifier),
+          ],
           { cwd: REPO, stdio: 'pipe' },
         );
       } catch (err) {
@@ -635,7 +674,13 @@ describe('2. All 5,477 Wall kanji unlock, reading verification & fail-closed qua
       try {
         execFileSync(
           process.execPath,
-          [join(REPO, 'scripts/ci/verify-quarantine.mjs'), '--verifier', missingOneVerifier],
+          [
+            join(REPO, 'scripts/ci/verify-quarantine.mjs'),
+            '--verifier',
+            missingOneVerifier,
+            '--expected-verifier-sha256',
+            shaHex(missingOneVerifier),
+          ],
           { cwd: REPO, stdio: 'pipe' },
         );
       } catch (err) {
@@ -5097,17 +5142,50 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         await mainAdapter.backend.refresh();
         const g14SoloActiveAfterSave = mainAdapter.backend.queue({ module: 'kotoba' }).some((e) => e.taskKey === tk14S);
 
-        // Guard 15: Exact high-volume delivery counts (501 + restart recovery, 502 exact same-ms unique IDs)
-        //           AND pinning the actual created canonical manual task key against authoritative adapter!
-        const r15 = await br13.dispatchIntentAction({ type: 'card-request', surface: '正規ピン語', reading: 'せいきぴんご', contextSentence: '文', generateDraft: false });
-        const d15 = 'draft:' + r15.cmdId;
-        await mainAdapter.intentJournal.updateDraftAsync(d15, {
-          draftId: d15, requestCmdId: r15.cmdId, word: '正規ピン語', surface: '正規ピン語', reading: 'せいきぴんご', meaning: 'canonical pin', sentenceJa: '文', status: 'ready',
-        });
-        const c15 = await br13.dispatchIntentAction({ type: 'draft-confirm', draftId: d15, disposition: 'add-to-study' });
-        const canonicalCreatedTk = c15.data.taskKey;
-        await br13.dispatchIntentAction({ type: 'queue-pin', taskKey: canonicalCreatedTk });
-        const g15PinnedCanonical = mainAdapter.intentJournal.readProjection().pinnedTaskKeys.includes(canonicalCreatedTk);
+        // Guard 15 (Fix #13): Exact high-volume delivery counts (501 + restart recovery, 502 exact
+        //           same-ms unique IDs with fixed clock injected AT adapter construction & exact sorted
+        //           ID/surface equality) AND real WordSheet footer click pinning the exact tuple read
+        //           independently from backend.catalogEntries()!
+        await window.__BUNKI_STUDY_BRIDGE__.adoptSharedStudyAdapter(mainAdapter, null);
+        // Ensure we are back on drift view (Guard 6 clicked #tab-words -> S.view === 'search'!)
+        for (let step = 0; step < 3 && document.body.dataset.view !== 'drift'; step += 1) {
+          document.getElementById('back')?.click();
+          await new Promise((r) => setTimeout(r, 60));
+        }
+        const independentCatalogEntry = mainAdapter.backend
+          .catalogEntries()
+          .find(
+            (e) =>
+              e?.term &&
+              e.contractId === 'vocabulary.read.v1' &&
+              window.__BUNKI_OPEN_ENTRY.has('word', e.term) &&
+              !mainAdapter.intentJournal.readProjection().pinnedTaskKeys.includes(e.taskKey),
+          );
+        const expectedCanonicalAuTaskKey = independentCatalogEntry?.taskKey || null;
+        const g15DebugBefore = {
+          view: document.body.dataset.view,
+          term: independentCatalogEntry?.term || null,
+          reading: independentCatalogEntry?.reading || null,
+          resolved: independentCatalogEntry
+            ? window.__BUNKI_STUDY_BRIDGE__.getBridge().resolveTargetTaskKey(independentCatalogEntry.term, independentCatalogEntry.reading || '')
+            : null,
+        };
+        if (independentCatalogEntry) {
+          window.__BUNKI_OPEN_ENTRY.open('word', independentCatalogEntry.term);
+        }
+        // Wait past __BUNKI_OPEN_ENTRY.open's 700ms ghost-click guard before clicking the real footer button!
+        await new Promise((r) => setTimeout(r, 760));
+        const pinBtn15 = document.querySelector('#sheet [data-word-action="study-next"]');
+        const hadPinBtn15 = Boolean(pinBtn15);
+        const g15Actions = [...document.querySelectorAll('#sheet [data-word-action]')].map((b) => b.dataset.wordAction);
+        pinBtn15?.click();
+        await new Promise((r) => setTimeout(r, 150));
+        const g15PinnedCanonical = Boolean(
+          expectedCanonicalAuTaskKey &&
+            mainAdapter.intentJournal.readProjection().pinnedTaskKeys.includes(expectedCanonicalAuTaskKey),
+        );
+        document.getElementById('sheet-back')?.click();
+        await new Promise((r) => setTimeout(r, 40));
 
         // 501 captures + reopen storage from scratch (restart recovery) -> exact 501 durable captures!
         const hvDbName = 'bunki-shared-study-r8-hv-' + Date.now();
@@ -5134,28 +5212,40 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         const g15ReopenedCount = hvAdapter2.backend.readProjection().captures.length;
         hvAdapter2.backend.dispose();
 
-        // 502 captures in EXACT SAME millisecond -> exact 502 unique delivered captures!
+        // 502 captures with fixed clock injected AT adapter/backend construction -> exact 502 unique
+        // recovered IDs AND exact sorted surfaces!
         const sameMsDbName = 'bunki-shared-study-r8-ms-' + Date.now();
+        const fixedClock = () => 1765000000000;
         const msAdapter = await ssa.createBunkiStudyAdapter({
           content,
           storage: sss.createSharedStudyStorage({ databaseName: sameMsDbName }),
           identity: { environment: 'test-r8-ms', learner: 'test-r8-ms', installation: 'inst-ms1', mode: 'fresh' },
+          now: fixedClock,
         });
         await window.__BUNKI_STUDY_BRIDGE__.adoptSharedStudyAdapter(msAdapter, null);
         const msBridge = window.__BUNKI_STUDY_BRIDGE__.getBridge();
-        const origNow = Date.now;
-        Date.now = () => 1765000000000;
-        const sameMsEventIds = new Set();
-        try {
-          for (let i = 1; i <= 502; i += 1) {
-            const res = await msBridge.addCapture({ kind: 'lookup', surface: '同刻語' + i, reading: 'どうこくご' });
-            sameMsEventIds.add(res.eventId);
-          }
-        } finally {
-          Date.now = origNow;
+        const expectedMsIds = [];
+        const expectedMsSurfaces = [];
+        for (let i = 1; i <= 502; i += 1) {
+          const surf = '同刻語' + String(i).padStart(3, '0');
+          const res = await msBridge.addCapture({ kind: 'lookup', surface: surf, reading: 'どうこくご' });
+          expectedMsIds.push(res.eventId);
+          expectedMsSurfaces.push(surf);
         }
         await msAdapter.backend.refresh();
-        const g15SameMsDelivered = msAdapter.backend.readProjection().captures.length;
+        const msRecovered = msAdapter.backend.readProjection().captures;
+        const recoveredMsIdsSorted = msRecovered.map((c) => c.id).sort();
+        const expectedMsIdsSorted = [...expectedMsIds].sort();
+        const recoveredMsSurfacesSorted = msRecovered.map((c) => c.surface).sort();
+        const expectedMsSurfacesSorted = [...expectedMsSurfaces].sort();
+        const g15SameMsExactIdsMatch =
+          recoveredMsIdsSorted.length === 502 &&
+          recoveredMsIdsSorted.every((id, idx) => id === expectedMsIdsSorted[idx]);
+        const g15SameMsExactSurfacesMatch =
+          recoveredMsSurfacesSorted.length === 502 &&
+          recoveredMsSurfacesSorted.every((s, idx) => s === expectedMsSurfacesSorted[idx]);
+        const sameMsEventIds = new Set(expectedMsIds);
+        const g15SameMsDelivered = msRecovered.length;
         msAdapter.backend.dispose();
         mainAdapter.backend.dispose();
         localStorage.removeItem(jKey);
@@ -5179,11 +5269,17 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
           g14ActiveAfterASave,
           g14ActiveAfterUndoB,
           g14SoloActiveAfterSave,
+          hadPinBtn15,
+          g15DebugBefore,
+          g15Actions,
+          expectedCanonicalAuTaskKey,
           g15PinnedCanonical,
           g15Unique501: hvIds501.size,
           g15ReopenedCount,
           g15SameMsUnique: sameMsEventIds.size,
           g15SameMsDelivered,
+          g15SameMsExactIdsMatch,
+          g15SameMsExactSurfacesMatch,
         };
       })()`);
       expect(guards9To15.tab1Res).toBeNull();
@@ -5202,17 +5298,848 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       expect(guards9To15.g14ActiveAfterASave).toBe(true);
       expect(guards9To15.g14ActiveAfterUndoB).toBe(false);
       expect(guards9To15.g14SoloActiveAfterSave).toBe(false);
+      expect(guards9To15.hadPinBtn15).toBe(true);
+      expect(guards9To15.expectedCanonicalAuTaskKey).toBeTruthy();
       expect(guards9To15.g15PinnedCanonical).toBe(true);
       expect(guards9To15.g15Unique501).toBe(501);
       expect(guards9To15.g15ReopenedCount).toBe(501);
       expect(guards9To15.g15SameMsUnique).toBe(502);
       expect(guards9To15.g15SameMsDelivered).toBe(502);
+      expect(guards9To15.g15SameMsExactIdsMatch).toBe(true);
+      expect(guards9To15.g15SameMsExactSurfacesMatch).toBe(true);
 
       expect(errors).toEqual([]);
     } finally {
       await context.close();
     }
   }, 240000);
+
+  it('Round 9 final closure: paired-host 2nd call, strict 5-field & live IDB checks, locked owner validation, shared disposal, Words search repaint, and cross-tab lock atomicity', async () => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
+    });
+    try {
+      await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(
+        () => Boolean(window.__BUNKI_STUDY_BRIDGE__ && window.__BUNKI_OPEN_ENTRY?.has('word', '会う')),
+        null,
+        { timeout: 25000 },
+      );
+
+      // Part A: Fixes #1, #2, #3, #4, #5, #6, #7 (runtime, paired-host, disposal, warming WordSheet & Words repaint)
+      const partA = await page.evaluate(`(async () => {
+        const ssr = await import('./shared-study-runtime.mjs');
+        const sph = await import('./shared-study-paired-host.mjs');
+        const ssc = await import('./shared-study-content.mjs');
+        const ssa = await import('./study-engine-adapter.mjs');
+        const sss = await import('./shared-study-storage.mjs');
+        const ij = await import('./vendor/shared-study-engine/client/player/intent-journal.mjs');
+        const { content } = await ssc.loadSharedContent();
+        const prevHost = window.bunkiSharedStudyHost;
+        const prevAdapter = window.__BUNKI_ACTIVE_STUDY_ADAPTER__;
+        const prevLoader = window.__BUNKI_SHARED_STUDY_RUNTIME_LOADER__;
+
+        // R9-1: Production shared-study-paired-host called TWICE via sharedStudyRuntime() -> BOTH succeed!
+        const r9Inst = 'bunkiweb-' + String(Date.now()).padStart(32, 'a').slice(-32);
+        const r9Scope = { environment: 'dev', learner: 'test-r9-paired', installation: r9Inst };
+        const r9B64 = btoa(JSON.stringify([r9Scope.environment, r9Scope.learner, r9Scope.installation]))
+          .replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');
+        const r9Token = 'nsrs_dev_' + r9B64 + '.' + 'c'.repeat(64);
+        let r9Device = {
+          format: 'bunki-study-device/v1',
+          server: 'http://127.0.0.1:8787',
+          scope: r9Scope,
+          generation: 'gen-r9-1',
+          phase: 'allocated',
+          pairedAt: Date.now(),
+          ended: null,
+        };
+        const r9CredStore = {
+          read: async () => ({ device: { ...r9Device }, token: r9Token }),
+          markReady: async (ref) => {
+            if (r9Device.generation !== ref.generation) return false;
+            r9Device = { ...r9Device, phase: 'ready' };
+            return true;
+          },
+          synced: async () => {},
+          end: async () => {},
+        };
+        const r9Fetch = async (url, init = {}) => {
+          const method = (init.method || 'GET').toUpperCase();
+          const makeResp = (body) => {
+            const resp = new Response(JSON.stringify(body), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            });
+            Object.defineProperty(resp, 'url', { value: String(url), configurable: true });
+            return resp;
+          };
+          if (method === 'GET' && String(url).includes('/v1/events')) {
+            return makeResp({ scope: r9Scope, events: [], head: 0 });
+          }
+          if (method === 'POST' && String(url).includes('/v1/events')) {
+            const parsed = init.body ? JSON.parse(init.body) : { events: [] };
+            return makeResp({
+              scope: r9Scope,
+              head: (parsed.events || []).length,
+              acks: (parsed.events || []).map((row, idx) => ({
+                id: row.event?.id,
+                bodyHash: row.bodyHash,
+                seq: idx + 1,
+              })),
+            });
+          }
+          return makeResp({ ok: true });
+        };
+        const pairedHost = await sph.openPairedStudyHost({
+          store: r9CredStore,
+          fetch: r9Fetch,
+          endedMark: { get: () => null, set: () => {}, clear: () => {} },
+          announce: () => {},
+          storageFactory: (opts) => sss.createSharedStudyStorage({ ...opts, databaseName: 'bunki-shared-study-r9-paired-' + Date.now() }),
+        });
+        window.bunkiSharedStudyHost = pairedHost;
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = null;
+        const pCall1 = await ssr.sharedStudyRuntime();
+        const pCall2 = await ssr.sharedStudyRuntime();
+        const r9_1SameAdapter = pCall1 === pCall2 && Boolean(pCall1?.backend);
+        const r9_1HealthyClosedNull = pairedHost.status().closed === null;
+        const r9_1Cap = await pCall2.backend.capture(null, { surface: '健全語', reading: 'けんぜんご', kind: 'lookup', location: 'typed', source: { venue: 'bunki-corridor' } });
+        await pairedHost.dispose();
+
+        // R9-2: Generation removed during onReady + wildcard '*' rejected BEFORE global assignment!
+        const dbR92 = 'bunki-shared-study-r9-2-' + Date.now();
+        let readyEventsR92 = 0;
+        const onReadyEvR92 = () => { readyEventsR92 += 1; };
+        window.addEventListener('bunki-shared-study-adapter-ready', onReadyEvR92);
+        const genDropHost = {
+          identity: { environment: 'test-r9-2', learner: 'alice-r9-2', installation: 'inst-r9-2', mode: 'fresh' },
+          generation: 'gen-initial',
+          storage: sss.createSharedStudyStorage({ databaseName: dbR92 }),
+          onReady: async () => {
+            genDropHost.generation = null;
+          },
+        };
+        window.bunkiSharedStudyHost = genDropHost;
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = null;
+        const r9_2DropErr = await ssr.sharedStudyRuntime().then(() => null, (e) => e?.message || 'err');
+        const r9_2GlobalUnsetAfterDrop = window.__BUNKI_ACTIVE_STUDY_ADAPTER__ === null;
+        const r9_2ZeroReadyEvents = readyEventsR92 === 0;
+        const wildcardHost = {
+          identity: { environment: 'test-r9-2', learner: 'alice-r9-2', installation: 'inst-r9-2w', mode: 'fresh' },
+          generation: '*',
+          storage: sss.createSharedStudyStorage({ databaseName: dbR92 + '-w' }),
+        };
+        window.bunkiSharedStudyHost = wildcardHost;
+        const r9_2WildcardErr = await ssr.sharedStudyRuntime().then(() => null, (e) => e?.message || 'err');
+        window.removeEventListener('bunki-shared-study-adapter-ready', onReadyEvR92);
+
+        // R9-3: Held journal Web Lock host switch A->B + resolver-only host switch + card-request hook captured before await!
+        const jKeyR93 = 'bunki-shared-study:intent-journal:v1:test-r9-3:alice-r9-3:' + Date.now();
+        localStorage.removeItem(jKeyR93);
+        const jR93 = ij.createLocalIntentJournal({
+          storage: localStorage,
+          storageKey: jKeyR93,
+          learner: 'alice-r9-3',
+          installId: 'inst-r9-3a',
+        });
+        const aR93 = await ssa.createBunkiStudyAdapter({
+          content,
+          storage: sss.createSharedStudyStorage({ databaseName: 'bunki-shared-study-r9-3a-' + Date.now() }),
+          identity: { environment: 'test-r9-3', learner: 'alice-r9-3', installation: 'inst-r9-3a', mode: 'fresh' },
+          intentJournal: jR93,
+        });
+        const hostR93A = {
+          identity: { environment: 'test-r9-3', learner: 'alice-r9-3', installation: 'inst-r9-3a' },
+        };
+        let hostR93BHookCalls = 0;
+        const hostR93B = {
+          identity: { environment: 'test-r9-3', learner: 'bob-r9-3', installation: 'inst-r9-3b' },
+          requestCardDraft: async () => { hostR93BHookCalls += 1; return { status: 'ready', meaning: 'leaked' }; },
+        };
+        window.bunkiSharedStudyHost = hostR93A;
+        await window.__BUNKI_STUDY_BRIDGE__.adoptSharedStudyAdapter(aR93, hostR93A);
+        const brR93A = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+        let releaseLockR93;
+        let lockHeldResolve;
+        const lockHeldP = new Promise((r) => { lockHeldResolve = r; });
+        const lockP = navigator.locks.request('nsrs-intent-journal:' + jKeyR93, async () => {
+          lockHeldResolve();
+          await new Promise((r) => { releaseLockR93 = r; });
+        });
+        await lockHeldP;
+        const lockedPinP = brR93A.dispatchIntentAction({ type: 'queue-pin', taskKey: 'word:ロック競合' });
+        const lockedReqP = brR93A.dispatchIntentAction({ type: 'card-request', surface: '機密文', reading: 'きみつぶん', contextSentence: 'Aの秘密文' });
+        await new Promise((r) => setTimeout(r, 20));
+        // Switch host A -> B while lock is held!
+        window.bunkiSharedStudyHost = hostR93B;
+        releaseLockR93();
+        await lockP;
+        const r9_3LockPinErr = await lockedPinP.then(() => null, (e) => e?.message || 'err');
+        const r9_3LockReqErr = await lockedReqP.then(() => null, (e) => e?.message || 'err');
+        await new Promise((r) => setTimeout(r, 30));
+        const r9_3PinsOnA = jR93.readEntries().filter((e) => e.type === 'queue-pin').length;
+        const r9_3HookCallsOnB = hostR93BHookCalls;
+
+        // Resolver-only host switching Alice -> Bob rejects pin with 0 writes!
+        let resLearner = 'alice-r9-3';
+        const resolverOnlyHost = {
+          resolveIdentity: async () => ({ environment: 'test-r9-3', learner: resLearner, installation: 'inst-r9-3a' }),
+        };
+        window.bunkiSharedStudyHost = resolverOnlyHost;
+        await window.__BUNKI_STUDY_BRIDGE__.adoptSharedStudyAdapter(aR93, resolverOnlyHost);
+        const brRes = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+        resLearner = 'bob-r9-3';
+        const r9_3ResolverErr = await brRes.dispatchIntentAction({ type: 'queue-pin', taskKey: 'word:リゾルバ競合' }).then(() => null, (e) => e?.message || 'err');
+        const r9_3ResolverPins = jR93.readEntries().filter((e) => e.type === 'queue-pin').length;
+        aR93.backend.dispose();
+        localStorage.removeItem(jKeyR93);
+
+        // R9-4: Shared disposal WeakSet rejects real disposed adapter + removing host drops bridge +
+        //       replacing host A with sync host B warms B cleanly past stale A!
+        const dbR94A = 'bunki-shared-study-r9-4a-' + Date.now();
+        const dbR94B = 'bunki-shared-study-r9-4b-' + Date.now();
+        const hostR94A = {
+          identity: { environment: 'test-r9-4', learner: 'alice-r9-4', installation: 'inst-r9-4a', mode: 'fresh' },
+          storage: sss.createSharedStudyStorage({ databaseName: dbR94A }),
+        };
+        window.bunkiSharedStudyHost = hostR94A;
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = null;
+        window.__BUNKI_SHARED_STUDY_RUNTIME_LOADER__ = undefined;
+        const realA4 = await ssr.sharedStudyRuntime();
+        await window.__BUNKI_STUDY_BRIDGE__.adoptSharedStudyAdapter(realA4, hostR94A);
+        const brA4 = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+        realA4.backend.dispose();
+        const r9_4DisposedFlag = ssr.isSharedAdapterDisposed(realA4);
+        const r9_4DisposedPinErr = await brA4.dispatchIntentAction({ type: 'queue-pin', taskKey: 'word:破棄後' }).then(() => null, (e) => e?.message || 'err');
+        // Removing host A immediately drops A's bridge from getBridge()!
+        const liveA4 = await ssa.createBunkiStudyAdapter({
+          content,
+          storage: sss.createSharedStudyStorage({ databaseName: dbR94A + '-2' }),
+          identity: { environment: 'test-r9-4', learner: 'alice-r9-4', installation: 'inst-r9-4a2', mode: 'fresh' },
+        });
+        window.bunkiSharedStudyHost = hostR94A;
+        await window.__BUNKI_STUDY_BRIDGE__.adoptSharedStudyAdapter(liveA4, hostR94A);
+        window.bunkiSharedStudyHost = null;
+        const brAfterRemove = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+        const r9_4DroppedOnHostRemove = brAfterRemove.adapter === null;
+        // Replacing host A with sync host B while stale liveA4 sits in global warms B cleanly!
+        const hostR94B = {
+          identity: { environment: 'test-r9-4', learner: 'bob-r9-4', installation: 'inst-r9-4b', mode: 'fresh' },
+          storage: sss.createSharedStudyStorage({ databaseName: dbR94B }),
+        };
+        window.bunkiSharedStudyHost = hostR94B;
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = liveA4;
+        const brWarmB = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+        const r9_4PinB = await brWarmB.dispatchIntentAction({ type: 'queue-pin', taskKey: 'word:交代後B' });
+        const r9_4BActiveLearner = window.__BUNKI_ACTIVE_STUDY_ADAPTER__?.identity?.learner || null;
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__?.backend?.dispose?.();
+        liveA4.backend.dispose();
+
+        // R9-5: Warming WordSheet footer click with BOTH local S.taken (entrySeq) AND replica tuple
+        //       pins the REAL replica tuple (NOT 'word:<term>')!
+        const r95Adapter = await ssa.createBunkiStudyAdapter({
+          content,
+          storage: sss.createSharedStudyStorage({ databaseName: 'bunki-shared-study-r9-5-' + Date.now() }),
+          identity: { environment: 'test-r9-5', learner: 'alice-r9-5', installation: 'inst-r9-5', mode: 'fresh' },
+        });
+        const r95Entry = r95Adapter.backend
+          .catalogEntries()
+          .find((e) => e?.term && e.contractId === 'vocabulary.read.v1' && window.__BUNKI_OPEN_ENTRY.has('word', e.term));
+        const r95Term = r95Entry?.term || '';
+        const r95ExpectedTuple = r95Entry?.taskKey || null;
+        await window.__BUNKI_STUDY_BRIDGE__.keepWord({ t: 'word', id: r95Term, cueReading: r95Entry?.reading || '' }, r95Term);
+        let releaseWarm5;
+        const warmHost5 = { identity: { environment: 'test-r9-5', learner: 'alice-r9-5', installation: 'inst-r9-5' } };
+        window.bunkiSharedStudyHost = warmHost5;
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = null;
+        window.__BUNKI_SHARED_STUDY_RUNTIME_LOADER__ = () => new Promise((r) => { releaseWarm5 = () => r(r95Adapter); });
+        window.__BUNKI_OPEN_ENTRY.open('word', r95Term);
+        // Wait past __BUNKI_OPEN_ENTRY.open's 700ms ghost-click guard before clicking!
+        await new Promise((r) => setTimeout(r, 760));
+        const warmPinBtn5 = document.querySelector('#sheet [data-word-action="study-next"]');
+        const r9_5HadBtn = Boolean(warmPinBtn5);
+        warmPinBtn5?.click();
+        await new Promise((r) => setTimeout(r, 30));
+        releaseWarm5?.();
+        await new Promise((r) => setTimeout(r, 200));
+        const r9_5PinnedKeys = r95Adapter.intentJournal.readProjection().pinnedTaskKeys;
+        const r9_5PinnedRealTuple = Boolean(
+          r95ExpectedTuple &&
+            r9_5PinnedKeys.includes(r95ExpectedTuple) &&
+            !r9_5PinnedKeys.includes('word:' + r95Term),
+        );
+        document.getElementById('sheet-back')?.click();
+        r95Adapter.backend.dispose();
+
+        // R9-6: Words screen (S.view === 'search') automatically repaints when warmup finishes!
+        const r96Adapter = await ssa.createBunkiStudyAdapter({
+          content,
+          storage: sss.createSharedStudyStorage({ databaseName: 'bunki-shared-study-r9-6-' + Date.now() }),
+          identity: { environment: 'test-r9-6', learner: 'alice-r9-6', installation: 'inst-r9-6', mode: 'fresh' },
+        });
+        await r96Adapter.backend.capture(null, {
+          surface: '自動再描画語',
+          reading: 'じどうさいびょうがご',
+          kind: 'unknown',
+          location: 'typed',
+          source: { venue: 'bunki-corridor', context: '自動再描画語を確認する。' },
+        });
+        await r96Adapter.backend.refresh();
+        let releaseWarm6;
+        const warmHost6 = { identity: { environment: 'test-r9-6', learner: 'alice-r9-6', installation: 'inst-r9-6' } };
+        window.bunkiSharedStudyHost = warmHost6;
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = null;
+        window.__BUNKI_SHARED_STUDY_RUNTIME_LOADER__ = () => new Promise((r) => { releaseWarm6 = () => r(r96Adapter); });
+        // Navigate into the real Words room (S.view === 'search') while warmup is still held!
+        if (!document.querySelector('#tab-words, #tab-dictionary')) {
+          document.getElementById('enter-shelf')?.click();
+          await new Promise((r) => setTimeout(r, 80));
+        }
+        document.querySelector('#tab-words, #tab-dictionary')?.click();
+        await new Promise((r) => setTimeout(r, 120));
+        const r9_6ViewIsSearch = document.body.dataset.view === 'search';
+        const r9_6BeforeText = document.querySelector('[data-words-inbox="true"]')?.textContent || '';
+        releaseWarm6?.();
+        await new Promise((r) => setTimeout(r, 250));
+        const r9_6AfterText = document.querySelector('[data-words-inbox="true"]')?.textContent || '';
+        r96Adapter.backend.dispose();
+
+        // R9-7: Callback-only held withAdapter coalescing (2 concurrent calls, 0 installation-exists)
+        //       AND delayed cached Alice call rejects after Bob publishes on the same host!
+        const dbR97A = 'bunki-shared-study-r9-7a-' + Date.now();
+        const dbR97B = 'bunki-shared-study-r9-7b-' + Date.now();
+        const frozenFreshA = Object.freeze({
+          identity: Object.freeze({ environment: 'test-r9-7', learner: 'alice-r9-7', installation: 'inst-r9-7a', mode: 'fresh' }),
+          storage: sss.createSharedStudyStorage({ databaseName: dbR97A }),
+        });
+        const frozenFreshB = Object.freeze({
+          identity: Object.freeze({ environment: 'test-r9-7', learner: 'bob-r9-7', installation: 'inst-r9-7b', mode: 'fresh' }),
+          storage: sss.createSharedStudyStorage({ databaseName: dbR97B }),
+        });
+        let holdFirstWithAdapter = true;
+        let firstReadyInCb;
+        const firstInCbP = new Promise((r) => { firstReadyInCb = r; });
+        let releaseFirstWithAdapter;
+        let currentCbBinding = frozenFreshA;
+        let pauseReusedAlice = false;
+        let reusedAlicePaused;
+        const reusedAlicePausedP = new Promise((r) => { reusedAlicePaused = r; });
+        let releaseReusedAlice;
+        const cbHost7 = {
+          withAdapter: async (cb) => {
+            const b = currentCbBinding;
+            const out = await cb(b);
+            if (holdFirstWithAdapter && b === frozenFreshA) {
+              holdFirstWithAdapter = false;
+              firstReadyInCb();
+              await new Promise((r) => { releaseFirstWithAdapter = r; });
+            } else if (pauseReusedAlice && b === frozenFreshA) {
+              pauseReusedAlice = false;
+              reusedAlicePaused();
+              await new Promise((r) => { releaseReusedAlice = r; });
+            }
+            return out;
+          },
+        };
+        window.bunkiSharedStudyHost = cbHost7;
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = null;
+        window.__BUNKI_SHARED_STUDY_RUNTIME_LOADER__ = undefined;
+        const c7_1P = ssr.sharedStudyRuntime();
+        await firstInCbP;
+        const c7_2P = ssr.sharedStudyRuntime();
+        await new Promise((r) => setTimeout(r, 30));
+        releaseFirstWithAdapter();
+        const [c7_1, c7_2] = await Promise.all([c7_1P, c7_2P]);
+        const r9_7CoalescedSame = c7_1 === c7_2 && c7_1?.identity?.learner === 'alice-r9-7';
+
+        // Delayed cached Alice rejects after Bob publishes on the SAME callback-only host!
+        pauseReusedAlice = true;
+        const delayedAliceP = ssr.sharedStudyRuntime();
+        await reusedAlicePausedP;
+        currentCbBinding = frozenFreshB;
+        const bob7 = await ssr.sharedStudyRuntime();
+        releaseReusedAlice();
+        const r9_7DelayedAliceErr = await delayedAliceP.then(() => null, (e) => e?.message || 'err');
+        const r9_7ActiveRemainsBob = window.__BUNKI_ACTIVE_STUDY_ADAPTER__ === bob7 && bob7?.identity?.learner === 'bob-r9-7';
+        c7_1?.backend?.dispose?.();
+        bob7?.backend?.dispose?.();
+
+        window.bunkiSharedStudyHost = prevHost;
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = prevAdapter;
+        window.__BUNKI_SHARED_STUDY_RUNTIME_LOADER__ = prevLoader;
+        return {
+          r9_1SameAdapter,
+          r9_1HealthyClosedNull,
+          r9_1CapKind: r9_1Cap?.kind || null,
+          r9_2DropErr,
+          r9_2GlobalUnsetAfterDrop,
+          r9_2ZeroReadyEvents,
+          r9_2WildcardErr,
+          r9_3LockPinErr,
+          r9_3LockReqErr,
+          r9_3PinsOnA,
+          r9_3HookCallsOnB,
+          r9_3ResolverErr,
+          r9_3ResolverPins,
+          r9_4DisposedFlag,
+          r9_4DisposedPinErr,
+          r9_4DroppedOnHostRemove,
+          r9_4PinBHasCmd: Boolean(r9_4PinB?.cmdId),
+          r9_4BActiveLearner,
+          r9_5HadBtn,
+          r9_5PinnedRealTuple,
+          r9_6ViewIsSearch,
+          r9_6BeforeHasWord: r9_6BeforeText.includes('自動再描画語'),
+          r9_6AfterHasWord: r9_6AfterText.includes('自動再描画語'),
+          r9_7CoalescedSame,
+          r9_7DelayedAliceErr,
+          r9_7ActiveRemainsBob,
+        };
+      })()`);
+      expect(partA.r9_1SameAdapter).toBe(true);
+      expect(partA.r9_1HealthyClosedNull).toBe(true);
+      expect(partA.r9_1CapKind).toBe('durable');
+      expect(partA.r9_2DropErr).toBe('shared-host-superseded');
+      expect(partA.r9_2GlobalUnsetAfterDrop).toBe(true);
+      expect(partA.r9_2ZeroReadyEvents).toBe(true);
+      expect(partA.r9_2WildcardErr).toBe('shared-host-superseded');
+      expect(partA.r9_3LockPinErr).toBe('shared-host-superseded');
+      expect(partA.r9_3LockReqErr).toBe('shared-host-superseded');
+      expect(partA.r9_3PinsOnA).toBe(0);
+      expect(partA.r9_3HookCallsOnB).toBe(0);
+      expect(partA.r9_3ResolverErr).toBe('shared-host-superseded');
+      expect(partA.r9_3ResolverPins).toBe(0);
+      expect(partA.r9_4DisposedFlag).toBe(true);
+      expect(partA.r9_4DisposedPinErr).toBe('shared-host-superseded');
+      expect(partA.r9_4DroppedOnHostRemove).toBe(true);
+      expect(partA.r9_4PinBHasCmd).toBe(true);
+      expect(partA.r9_4BActiveLearner).toBe('bob-r9-4');
+      expect(partA.r9_5HadBtn).toBe(true);
+      expect(partA.r9_5PinnedRealTuple).toBe(true);
+      expect(partA.r9_6ViewIsSearch).toBe(true);
+      expect(partA.r9_6BeforeHasWord).toBe(false);
+      expect(partA.r9_6AfterHasWord).toBe(true);
+      expect(partA.r9_7CoalescedSame).toBe(true);
+      expect(partA.r9_7DelayedAliceErr).toBe('shared-host-superseded');
+      expect(partA.r9_7ActiveRemainsBob).toBe(true);
+
+      // Part B: Fixes #8, #9, #10, #11, #12 (atomic cross-tab discard/compensation, consistent snapshot,
+      //         post-append metadata retry for reused card + Add->Save, stale-parent suspend, serialized Undo)
+      const partB = await page.evaluate(`(async () => {
+        const ssc = await import('./shared-study-content.mjs');
+        const ssa = await import('./study-engine-adapter.mjs');
+        const sss = await import('./shared-study-storage.mjs');
+        const eng = await import('./vendor/shared-study-engine/client/engine.mjs');
+        const ij = await import('./vendor/shared-study-engine/client/player/intent-journal.mjs');
+        const { content } = await ssc.loadSharedContent();
+        const prevHost = window.bunkiSharedStudyHost;
+        const prevAdapter = window.__BUNKI_ACTIVE_STUDY_ADAPTER__;
+        window.bunkiSharedStudyHost = null;
+
+        const jKeyB = 'bunki-shared-study:intent-journal:v1:test-r9-b:alice:' + Date.now();
+        localStorage.removeItem(jKeyB);
+        const tB = Date.now();
+        const mainB = await ssa.createBunkiStudyAdapter({
+          content,
+          storage: sss.createSharedStudyStorage({ databaseName: 'bunki-shared-study-r9-b-' + Date.now() }),
+          identity: { environment: 'test-r9-b', learner: 'test-r9-b', installation: 'inst-r9-b1', mode: 'fresh' },
+          initialize: async ({ store }) => {
+            const event = {
+              v: 4, id: '@server:1', learner: 'test-r9-b', install: '@server', dseq: 1, base: 0,
+              ts: tB, epoch: 0, policy: 'nsrs-policy-v1', type: 'permit-grant',
+              data: { install: 'inst-r9-b1', permitIds: ['pb1', 'pb2', 'pb3', 'pb4', 'pb5', 'pb6', 'pb7', 'pb8'], ...eng.dayBounds(tB, 'Asia/Tokyo') },
+            };
+            await store.reconcile({ events: [{ seq: 1, rt: tB, authority: 'server', event, bodyHash: eng.payloadHash(event) }], head: 1 });
+          },
+          intentJournal: ij.createLocalIntentJournal({
+            storage: localStorage,
+            storageKey: jKeyB,
+            learner: 'test-r9-b',
+            installId: 'inst-r9-b1',
+          }),
+        });
+
+        // R9-8: Cross-tab discard during createManualCard + failed withdrawal compensation
+        //       MUST throw AND retain canonical taskKey & ownership on the draft!
+        let pause8 = false;
+        let entered8;
+        const entered8P = new Promise((r) => { entered8 = r; });
+        let release8;
+        let failSuspend8 = false;
+        const origCreate8 = mainB.backend.createManualCard.bind(mainB.backend);
+        const origMut8 = mainB.backend.mutate.bind(mainB.backend);
+        const adapter8 = {
+          ...mainB,
+          backend: {
+            ...mainB.backend,
+            createManualCard: async (p) => {
+              if (pause8) {
+                pause8 = false;
+                entered8();
+                await new Promise((r) => { release8 = r; });
+              }
+              return origCreate8(p);
+            },
+            mutate: async (type, tk, data) => {
+              if (failSuspend8 && type === 'suspend' && data?.on === true) {
+                return { kind: 'failed', reason: 'comp-offline-fail' };
+              }
+              return origMut8(type, tk, data);
+            },
+          },
+        };
+        await window.__BUNKI_STUDY_BRIDGE__.adoptSharedStudyAdapter(adapter8, null);
+        const br8 = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+        const r8 = await br8.dispatchIntentAction({ type: 'card-request', surface: '補償失敗語', reading: 'ほしょうしっぱいご', contextSentence: '文', generateDraft: false });
+        const d8 = 'draft:' + r8.cmdId;
+        await mainB.intentJournal.updateDraftAsync(d8, {
+          draftId: d8, requestCmdId: r8.cmdId, word: '補償失敗語', surface: '補償失敗語', reading: 'ほしょうしっぱいご', meaning: 'comp fail', sentenceJa: '文', status: 'ready',
+        });
+        const tab2J8 = ij.createLocalIntentJournal({
+          storage: localStorage,
+          storageKey: jKeyB,
+          learner: 'test-r9-b',
+          installId: 'inst-r9-b2',
+        });
+        pause8 = true;
+        failSuspend8 = true;
+        const add8P = br8.dispatchIntentAction({ type: 'draft-confirm', draftId: d8, disposition: 'add-to-study' });
+        await entered8P;
+        await tab2J8.appendAsync('draft-confirm', { draftId: d8, disposition: 'discard' });
+        release8();
+        const r9_8CompErr = await add8P.then(() => null, (e) => e?.message || 'err');
+        const d8After = mainB.intentJournal.readDrafts().find((d) => d.draftId === d8);
+        const r9_8RetainedCanonicalKey = Boolean(d8After?.taskKey && !String(d8After.taskKey).startsWith('word:') && d8After.backendIntroducedEligibility === true);
+        failSuspend8 = false;
+        tab2J8.dispose();
+
+        // R9-9: Consistent disk snapshot inside lock — stale Bridge 2 (no storage event) discarding
+        //       draft confirmed by Bridge 1 sees canonical taskKey & withdraws card; independently
+        //       registered card stays in backend.queue()!
+        await window.__BUNKI_STUDY_BRIDGE__.adoptSharedStudyAdapter(mainB, null);
+        const br9_1 = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+        const r9 = await br9_1.dispatchIntentAction({ type: 'card-request', surface: '一貫読込語', reading: 'いっかんよみこみご', contextSentence: '文', generateDraft: false });
+        const d9 = 'draft:' + r9.cmdId;
+        await mainB.intentJournal.updateDraftAsync(d9, {
+          draftId: d9, requestCmdId: r9.cmdId, word: '一貫読込語', surface: '一貫読込語', reading: 'いっかんよみこみご', meaning: 'consistent snap', sentenceJa: '文', status: 'ready',
+        });
+        // Stale tab 2 journal created BEFORE Bridge 1 confirms (eventTarget: null so zero storage events arrive!)
+        const staleTab2J = ij.createLocalIntentJournal({
+          storage: localStorage,
+          storageKey: jKeyB,
+          eventTarget: null,
+          learner: 'test-r9-b',
+          installId: 'inst-r9-stale2',
+        });
+        const c9 = await br9_1.dispatchIntentAction({ type: 'draft-confirm', draftId: d9, disposition: 'add-to-study' });
+        const tk9 = c9.data.taskKey;
+        const staleAdapter2 = { ...mainB, intentJournal: staleTab2J };
+        await window.__BUNKI_STUDY_BRIDGE__.adoptSharedStudyAdapter(staleAdapter2, null);
+        const br9_2 = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+        await br9_2.dispatchIntentAction({ type: 'draft-confirm', draftId: d9, disposition: 'discard' });
+        await mainB.backend.refresh();
+        const r9_9StaleDiscardWithdrew = !mainB.backend.queue({ module: 'kotoba' }).some((e) => e.taskKey === tk9);
+        staleTab2J.dispose();
+
+        // Independently registered card arriving before discard is protected from exclusion!
+        await window.__BUNKI_STUDY_BRIDGE__.adoptSharedStudyAdapter(mainB, null);
+        const br9Ind = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+        const indCard = await mainB.backend.createManualCard({ word: '独立登録語', reading: 'どくりつとうろくご', meaning: 'ind', example: '文', note: '' });
+        const r9Ind = await br9Ind.dispatchIntentAction({ type: 'card-request', surface: '独立登録語', reading: 'どくりつとうろくご', contextSentence: '文', generateDraft: false });
+        const d9Ind = 'draft:' + r9Ind.cmdId;
+        await mainB.intentJournal.updateDraftAsync(d9Ind, {
+          draftId: d9Ind, requestCmdId: r9Ind.cmdId, word: '独立登録語', surface: '独立登録語', reading: 'どくりつとうろくご', meaning: 'ind', sentenceJa: '文', status: 'ready',
+        });
+        await br9Ind.dispatchIntentAction({ type: 'draft-confirm', draftId: d9Ind, disposition: 'discard' });
+        await mainB.backend.refresh();
+        const r9_9IndependentCardKept = mainB.backend.queue({ module: 'kotoba' }).some((e) => e.taskKey === indCard.taskKey);
+
+        // R9-10: Post-append metadata retry recovery on BOTH reused card AND Add -> Save keeps count = 1!
+        const origUpd10 = mainB.intentJournal.updateDraftAsync.bind(mainB.intentJournal);
+        let failReusedOnce = false;
+        let failSaveMetaOnce = false;
+        const adapter10 = {
+          ...mainB,
+          intentJournal: {
+            ...mainB.intentJournal,
+            updateDraftAsync: async (did, patch) => {
+              if (failReusedOnce && patch && Object.prototype.hasOwnProperty.call(patch, 'backendEligibleByConfirmCmdId')) {
+                failReusedOnce = false;
+                throw new Error('reused-meta-fail-once');
+              }
+              if (failSaveMetaOnce && patch && patch.backendIntroducedEligibility === false) {
+                failSaveMetaOnce = false;
+                throw new Error('save-meta-fail-once');
+              }
+              return origUpd10(did, patch);
+            },
+          },
+        };
+        await window.__BUNKI_STUDY_BRIDGE__.adoptSharedStudyAdapter(adapter10, null);
+        const br10 = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+        // (a) Reused existing card
+        const r10R = await br10.dispatchIntentAction({ type: 'card-request', surface: '独立登録語', reading: 'どくりつとうろくご', contextSentence: '文', generateDraft: false });
+        const d10R = 'draft:' + r10R.cmdId;
+        await mainB.intentJournal.updateDraftAsync(d10R, {
+          draftId: d10R, requestCmdId: r10R.cmdId, word: '独立登録語', surface: '独立登録語', reading: 'どくりつとうろくご', meaning: 'ind', sentenceJa: '文', taskKey: indCard.taskKey, status: 'ready',
+        });
+        failReusedOnce = true;
+        const r9_10ReusedErr = await br10.dispatchIntentAction({ type: 'draft-confirm', draftId: d10R, disposition: 'add-to-study' }).then(() => null, (e) => e?.message || 'err');
+        await br10.dispatchIntentAction({ type: 'draft-confirm', draftId: d10R, disposition: 'add-to-study' });
+        const r9_10ReusedConfirmCount = mainB.intentJournal.readEntries().filter((e) => e.type === 'draft-confirm' && e.data?.draftId === d10R).length;
+        // (b) Add -> Save transition post-append metadata failure
+        const r10S = await br10.dispatchIntentAction({ type: 'card-request', surface: '遷移語', reading: 'せんいご', contextSentence: '文', generateDraft: false });
+        const d10S = 'draft:' + r10S.cmdId;
+        await mainB.intentJournal.updateDraftAsync(d10S, {
+          draftId: d10S, requestCmdId: r10S.cmdId, word: '遷移語', surface: '遷移語', reading: 'せんいご', meaning: 'trans', sentenceJa: '文', status: 'ready',
+        });
+        const c10S = await br10.dispatchIntentAction({ type: 'draft-confirm', draftId: d10S, disposition: 'add-to-study' });
+        failSaveMetaOnce = true;
+        const r9_10SaveErr = await br10.dispatchIntentAction({ type: 'draft-confirm', draftId: d10S, disposition: 'save', taskKey: c10S.data.taskKey }).then(() => null, (e) => e?.message || 'err');
+        await br10.dispatchIntentAction({ type: 'draft-confirm', draftId: d10S, disposition: 'save', taskKey: c10S.data.taskKey });
+        const r9_10SaveConfirmCount = mainB.intentJournal.readEntries().filter((e) => e.type === 'draft-confirm' && e.data?.draftId === d10S && e.data?.disposition === 'save').length;
+        const r9_10SaveOwnerCleared = mainB.intentJournal.readDrafts().find((d) => d.draftId === d10S)?.backendIntroducedEligibility === false;
+
+        // R9-11: Learner's own suspension wins race ('observation-only' / 'stale-parent') ->
+        //        failed Undo append MUST NEVER unsuspend the learner's card!
+        let unsuspendCalls11 = 0;
+        let simStaleParent11 = false;
+        let failUndo11 = false;
+        const origApp11 = mainB.intentJournal.appendAsync.bind(mainB.intentJournal);
+        const adapter11 = {
+          ...mainB,
+          backend: {
+            ...mainB.backend,
+            mutate: async (type, tk, data) => {
+              if (type === 'suspend' && data?.on === false) unsuspendCalls11 += 1;
+              if (simStaleParent11 && type === 'suspend' && data?.on === true) {
+                simStaleParent11 = false;
+                // Learner's own suspension applied first -> our suspend resolves as observation-only/stale-parent!
+                await origMut8('suspend', tk, { on: true });
+                return { kind: 'observation-only', reason: 'stale-parent', eventId: 'our-stale-ev', persisted: true, outcome: { status: 'observation', reason: 'stale-parent' } };
+              }
+              return origMut8(type, tk, data);
+            },
+          },
+          intentJournal: {
+            ...mainB.intentJournal,
+            appendAsync: async (t, d) => {
+              if (t === 'undo' && failUndo11) {
+                failUndo11 = false;
+                throw new Error('undo-11-stale-fail');
+              }
+              return origApp11(t, d);
+            },
+          },
+        };
+        await window.__BUNKI_STUDY_BRIDGE__.adoptSharedStudyAdapter(adapter11, null);
+        const br11 = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+        const r11 = await br11.dispatchIntentAction({ type: 'card-request', surface: '学習者停止語', reading: 'がくしゅうしゃていしご', contextSentence: '文', generateDraft: false });
+        const d11 = 'draft:' + r11.cmdId;
+        await mainB.intentJournal.updateDraftAsync(d11, {
+          draftId: d11, requestCmdId: r11.cmdId, word: '学習者停止語', surface: '学習者停止語', reading: 'がくしゅうしゃていしご', meaning: 'stale', sentenceJa: '文', status: 'ready',
+        });
+        const c11 = await br11.dispatchIntentAction({ type: 'draft-confirm', draftId: d11, disposition: 'add-to-study' });
+        const tk11 = c11.data.taskKey;
+        unsuspendCalls11 = 0;
+        simStaleParent11 = true;
+        failUndo11 = true;
+        const r9_11UndoErr = await br11.dispatchIntentAction({ type: 'undo', targetCmdId: c11.cmdId }).then(() => null, (e) => e?.message || 'err');
+        await mainB.backend.refresh();
+        const r9_11StillSuspended = mainB.backend.readProjection().tasks[tk11]?.suspended === true;
+        const r9_11ZeroUnsuspends = unsuspendCalls11 === 0;
+
+        // R9-12: Concurrent Undo A paused inside suspend vs Bridge 2 confirm B serializes under the
+        //        exact same cross-tab lock -> B finishes active, card queued, B owns eligibility!
+        await window.__BUNKI_STUDY_BRIDGE__.adoptSharedStudyAdapter(mainB, null);
+        let pauseUndo12 = false;
+        let undo12Entered;
+        const undo12EnteredP = new Promise((r) => { undo12Entered = r; });
+        let releaseUndo12;
+        const adapter12A = {
+          ...mainB,
+          backend: {
+            ...mainB.backend,
+            mutate: async (type, tk, data) => {
+              if (pauseUndo12 && type === 'suspend' && data?.on === true) {
+                pauseUndo12 = false;
+                undo12Entered();
+                await new Promise((r) => { releaseUndo12 = r; });
+              }
+              return origMut8(type, tk, data);
+            },
+          },
+        };
+        await window.__BUNKI_STUDY_BRIDGE__.adoptSharedStudyAdapter(adapter12A, null);
+        const br12A = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+        const r12A = await br12A.dispatchIntentAction({ type: 'card-request', surface: '直列取消語', reading: 'ちょくれつとりけしご', contextSentence: '文', generateDraft: false });
+        const d12A = 'draft:' + r12A.cmdId;
+        await mainB.intentJournal.updateDraftAsync(d12A, {
+          draftId: d12A, requestCmdId: r12A.cmdId, word: '直列取消語', surface: '直列取消語', reading: 'ちょくれつとりけしご', meaning: 'ser', sentenceJa: '文', status: 'ready',
+        });
+        const c12A = await br12A.dispatchIntentAction({ type: 'draft-confirm', draftId: d12A, disposition: 'add-to-study' });
+        const tk12 = c12A.data.taskKey;
+        // Second draft B for the exact same word (unconfirmed yet)
+        const r12B = await br12A.dispatchIntentAction({ type: 'card-request', surface: '直列取消語', reading: 'ちょくれつとりけしご', contextSentence: '別文', generateDraft: false });
+        const d12B = 'draft:' + r12B.cmdId;
+        await mainB.intentJournal.updateDraftAsync(d12B, {
+          draftId: d12B, requestCmdId: r12B.cmdId, word: '直列取消語', surface: '直列取消語', reading: 'ちょくれつとりけしご', meaning: 'ser', sentenceJa: '別文', taskKey: tk12, status: 'ready',
+        });
+        // Pause Undo A inside suspend (holding nsrs-intent-journal lock!), then launch BOTH
+        // a 2nd independent tab journal (j12B.appendAsync) AND confirm12B concurrently!
+        const j12B = ij.createLocalIntentJournal({
+          storage: localStorage,
+          storageKey: jKeyB,
+          learner: 'test-r9-b',
+          installId: 'inst-r9-12b',
+        });
+        pauseUndo12 = true;
+        const undo12P = br12A.dispatchIntentAction({ type: 'undo', targetCmdId: c12A.cmdId });
+        await undo12EnteredP;
+        let tab2DoneBeforeUndoRelease = false;
+        const tab2RaceP = j12B
+          .appendAsync('queue-pin', { taskKey: 'word:並走検証' })
+          .then((res) => {
+            tab2DoneBeforeUndoRelease = true;
+            return res;
+          });
+        const confirm12BP = br12A.dispatchIntentAction({ type: 'draft-confirm', draftId: d12B, disposition: 'add-to-study', taskKey: tk12 });
+        await new Promise((r) => setTimeout(r, 40));
+        const r9_12Tab2BlockedWhileUndoHeld = !tab2DoneBeforeUndoRelease;
+        releaseUndo12();
+        await Promise.all([undo12P, tab2RaceP, confirm12BP]);
+        await mainB.backend.refresh();
+        const r9_12BActive = mainB.intentJournal.readProjection().drafts[d12B]?.disposition === 'add-to-study';
+        const r9_12CardQueued = mainB.backend.queue({ module: 'kotoba' }).some((e) => e.taskKey === tk12);
+        const r9_12BOwnsEligibility = mainB.intentJournal.readDrafts().find((d) => d.draftId === d12B)?.backendIntroducedEligibility === true;
+        j12B.dispose();
+
+        mainB.backend.dispose();
+        localStorage.removeItem(jKeyB);
+        window.bunkiSharedStudyHost = prevHost;
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = prevAdapter;
+        return {
+          r9_8CompErr,
+          r9_8RetainedCanonicalKey,
+          r9_9StaleDiscardWithdrew,
+          r9_9IndependentCardKept,
+          r9_10ReusedErr,
+          r9_10ReusedConfirmCount,
+          r9_10SaveErr,
+          r9_10SaveConfirmCount,
+          r9_10SaveOwnerCleared,
+          r9_11UndoErr,
+          r9_11StillSuspended,
+          r9_11ZeroUnsuspends,
+          r9_12Tab2BlockedWhileUndoHeld,
+          r9_12BActive,
+          r9_12CardQueued,
+          r9_12BOwnsEligibility,
+        };
+      })()`);
+      expect(partB.r9_8CompErr).toBe('comp-offline-fail');
+      expect(partB.r9_8RetainedCanonicalKey).toBe(true);
+      expect(partB.r9_9StaleDiscardWithdrew).toBe(true);
+      expect(partB.r9_9IndependentCardKept).toBe(true);
+      expect(partB.r9_10ReusedErr).toBe('reused-meta-fail-once');
+      expect(partB.r9_10ReusedConfirmCount).toBe(1);
+      expect(partB.r9_10SaveErr).toBe('save-meta-fail-once');
+      expect(partB.r9_10SaveConfirmCount).toBe(1);
+      expect(partB.r9_10SaveOwnerCleared).toBe(true);
+      expect(partB.r9_11UndoErr).toBe('undo-11-stale-fail');
+      expect(partB.r9_11StillSuspended).toBe(true);
+      expect(partB.r9_11ZeroUnsuspends).toBe(true);
+      expect(partB.r9_12Tab2BlockedWhileUndoHeld).toBe(true);
+      expect(partB.r9_12BActive).toBe(true);
+      expect(partB.r9_12CardQueued).toBe(true);
+      expect(partB.r9_12BOwnsEligibility).toBe(true);
+
+      // Part C (Fix #2a): Isolated context proving `shared-study-boot.mjs` resolveIdentity()
+      // ALWAYS re-reads the live IndexedDB pairing row when generation changes out-of-band!
+      const bootCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      const bootPage = await bootCtx.newPage();
+      try {
+        await bootPage.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
+        await bootPage.evaluate(async () => {
+          const putRow = (gen) =>
+            new Promise((resolve, reject) => {
+              const req = window.indexedDB.open('bunki-study-device', 1);
+              req.onupgradeneeded = () => {
+                const db = req.result;
+                if (!db.objectStoreNames.contains('pairing')) db.createObjectStore('pairing');
+              };
+              req.onsuccess = () => {
+                const db = req.result;
+                const tx = db.transaction('pairing', 'readwrite');
+                const inst = 'bunkiweb-' + 'f'.repeat(32);
+                tx.objectStore('pairing').put(
+                  {
+                    format: 'bunki-study-device/v1',
+                    server: 'http://127.0.0.1:8787',
+                    scope: { environment: 'dev', learner: 'boot-r9', installation: inst },
+                    generation: gen,
+                    phase: 'ready',
+                    pairedAt: Date.now(),
+                    ended: null,
+                  },
+                  'device',
+                );
+                tx.oncomplete = () => { db.close(); resolve(); };
+                tx.onerror = () => { db.close(); reject(tx.error); };
+              };
+              req.onerror = () => reject(req.error);
+            });
+          await putRow('gen-boot-1');
+          window.localStorage.setItem('bunki-shared-study:paired:v1', '1');
+          window.localStorage.removeItem('bunki-shared-study:ended:v1');
+        });
+        await bootPage.reload({ waitUntil: 'domcontentloaded' });
+        await bootPage.waitForFunction(() => Boolean(window.bunkiSharedStudyHost?.resolveIdentity), null, { timeout: 15000 });
+        const bootLiveCheck = await bootPage.evaluate(async () => {
+          const id1 = await window.bunkiSharedStudyHost.resolveIdentity();
+          // Update IndexedDB pairing row to generation 'gen-boot-2' without touching page cache!
+          await new Promise((resolve, reject) => {
+            const req = window.indexedDB.open('bunki-study-device', 1);
+            req.onsuccess = () => {
+              const db = req.result;
+              const tx = db.transaction('pairing', 'readwrite');
+              const inst = 'bunkiweb-' + 'f'.repeat(32);
+              tx.objectStore('pairing').put(
+                {
+                  format: 'bunki-study-device/v1',
+                  server: 'http://127.0.0.1:8787',
+                  scope: { environment: 'dev', learner: 'boot-r9', installation: inst },
+                  generation: 'gen-boot-2',
+                  phase: 'ready',
+                  pairedAt: Date.now(),
+                  ended: null,
+                },
+                'device',
+              );
+              tx.oncomplete = () => { db.close(); resolve(); };
+              tx.onerror = () => { db.close(); reject(tx.error); };
+            };
+            req.onerror = () => reject(req.error);
+          });
+          const id2 = await window.bunkiSharedStudyHost.resolveIdentity();
+          return { gen1: id1?.generation || null, gen2: id2?.generation || null };
+        });
+        expect(bootLiveCheck.gen1).toBe('gen-boot-1');
+        expect(bootLiveCheck.gen2).toBe('gen-boot-2');
+      } finally {
+        await bootCtx.close();
+      }
+
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  }, 180000);
 });
 
 describe('5. Packaged standalone `file://` & warmed offline PWA canonical sheet proofs', () => {

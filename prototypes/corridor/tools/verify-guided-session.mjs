@@ -962,11 +962,27 @@ async function journey(browser, browserName, viewport) {
       JSON.stringify(counts),
     );
     await page.getByRole('button', { name: 'start learning 受付', exact: true }).click();
-    await page.waitForFunction(() => window.__KAIRO_SRS__.dueKeys().includes('word:受付'));
+    await page.waitForFunction(
+      () =>
+        window.__KAIRO_SRS__.dueKeys().includes('word:受付') &&
+        /3/u.test(document.querySelector('#review-start')?.textContent || ''),
+      { timeout: 10_000 },
+    ).catch(() => {});
+    const countsAfter = await page.evaluate(() => {
+      const all = document.querySelector('#deck-table .deck-row.deck-all');
+      return {
+        newCount: Number(all?.querySelector('.c-new')?.textContent || 0),
+        start: document.querySelector('#review-start')?.textContent || '',
+        disabled: document.querySelector('#review-start')?.disabled,
+      };
+    });
     check(
       'S13 starting one saved follow-up adds only that card to review',
-      counts.disabled === false && /2/u.test(counts.start) && (await dueKeys(page)).length === 3,
-      JSON.stringify(counts),
+      countsAfter.newCount === 3 &&
+        countsAfter.disabled === false &&
+        /3/u.test(countsAfter.start) &&
+        (await dueKeys(page)).length === 3,
+      JSON.stringify({ before: counts, after: countsAfter }),
     );
     await shot(page, dir, '21-srs-lists', { full: true });
     await page.locator('#review-start').click();

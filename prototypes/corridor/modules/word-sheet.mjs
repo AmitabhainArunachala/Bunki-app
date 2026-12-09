@@ -1199,6 +1199,7 @@ function appendCanonicalWordSheetLayers(sheet, node, wordInfo = {}, deps = {}) {
       surface,
       lemma: wordInfo.lemma || surface,
       reading,
+      entrySeq: wordInfo.entrySeq ?? node?.seq ?? null,
       gloss,
       targetTaskKey: wordInfo.targetTaskKey || latestEncounter?.targetTaskKey || null,
       contextTaskKey: wordInfo.contextTaskKey || latestEncounter?.contextTaskKey || null,
@@ -1292,8 +1293,12 @@ function renderCanonicalWordSheet(sheet, node, deps = {}) {
       surface: rec?.head || surface,
       lemma: surface,
       reading,
+      entrySeq: node?.seq ?? rec?.seq ?? null,
       gloss: meanings[0] || '',
-      targetTaskKey: node?.targetTaskKey || deps.resolveTargetTaskKey?.(surface, reading) || null,
+      targetTaskKey:
+        node?.targetTaskKey ||
+        deps.resolveTargetTaskKey?.(surface, reading, node?.seq ?? rec?.seq ?? null) ||
+        null,
       contextTaskKey: node?.contextTaskKey || null,
       contextSentence: node?.contextSentence || '',
       contextSentenceEn: node?.contextSentenceEn || '',

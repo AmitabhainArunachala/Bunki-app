@@ -112,15 +112,8 @@ function createLazyHost() {
     },
     resolveIdentity() {
       if (closed || gone) return Promise.resolve(null);
-      if (live?.identity && live?.generation && live?.pairingRef) {
-        return Promise.resolve(
-          Object.freeze({
-            ...live.identity,
-            generation: live.generation,
-            pairingRef: live.pairingRef,
-          }),
-        );
-      }
+      // Always re-read the live pairing row from IndexedDB rather than returning a stale
+      // cached/opened snapshot so cross-tab unpair/re-pair generation changes are seen immediately!
       return (identityFlight ||= loadPairing()
         .then((pairing) => pairing.studyPairingIdentity(env))
         .then((scope) => {

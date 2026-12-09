@@ -27,6 +27,9 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '../..');
 
+const RETIRED_VERIFIER_SHA256 =
+  '17c7057e0605dbec6fa99b4b698f4fe141f24d0239985590a70bb575ca737950';
+
 const RETIRED_EXPECTED_PARITY_IDS = Object.freeze([
   'lj-01-unstarted-capture-rests-retained-schedule',
   'lj-02-tray-start-promotes-unstarted-row',
@@ -48,6 +51,7 @@ function parseArgs(argv) {
   let quarantinePath = resolve(REPO_ROOT, 'test/quarantine.json');
   let explicitPath = false;
   let verifierOverride = null;
+  let expectedVerifierSha256 = null;
   let jsonMode = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -64,11 +68,18 @@ function parseArgs(argv) {
       if (!next) throw new Error('--verifier requires a file path');
       verifierOverride = isAbsolute(next) ? next : resolve(process.cwd(), next);
       i += 1;
+    } else if (arg === '--expected-verifier-sha256') {
+      const next = argv[i + 1];
+      if (!next || !/^[a-f0-9]{64}$/iu.test(next)) {
+        throw new Error('--expected-verifier-sha256 requires a 64-char hex digest');
+      }
+      expectedVerifierSha256 = next.toLowerCase();
+      i += 1;
     } else {
       throw new Error(`Unknown argument: ${arg}`);
     }
   }
-  return { quarantinePath, explicitPath, verifierOverride, jsonMode };
+  return { quarantinePath, explicitPath, verifierOverride, expectedVerifierSha256, jsonMode };
 }
 
 function sha256File(filePath) {
@@ -109,6 +120,21 @@ function main() {
   if (!opts.explicitPath && !existsSync(opts.quarantinePath)) {
     const verifierRel = 'prototypes/corridor/tools/verify-learner-journey-parity.mjs';
     const verifierPath = opts.verifierOverride || resolve(REPO_ROOT, verifierRel);
+    const expectedVerifierSha =
+      opts.verifierOverride && opts.expectedVerifierSha256
+        ? opts.expectedVerifierSha256
+        : RETIRED_VERIFIER_SHA256;
+    if (!existsSync(verifierPath)) {
+      fail(`Retired quarantine verifier missing at ${verifierPath}`, null, opts.jsonMode);
+    }
+    const actualVerifierSha = sha256File(verifierPath);
+    if (actualVerifierSha !== expectedVerifierSha) {
+      fail(
+        `verifierSha256 mismatch on retired quarantine path: expected ${expectedVerifierSha}, got ${actualVerifierSha}.`,
+        { verifierPath, expected: expectedVerifierSha, actual: actualVerifierSha },
+        opts.jsonMode,
+      );
+    }
     const run = spawnSync(process.execPath, [verifierPath, '--json'], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
@@ -165,6 +191,7 @@ function main() {
       status: 'PASS',
       quarantineRetired: true,
       verifier: verifierRel,
+      verifierSha256: actualVerifierSha,
       total: report.total,
       passed: report.passed,
       expectedIds,
