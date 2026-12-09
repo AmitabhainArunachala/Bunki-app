@@ -173,25 +173,62 @@ function projectReceivedAssessments({ snapshot, resolveForm, resolveSubject, at 
       !views.learning.followups.length && !views.learning.suppressions.length) return { record, views, changed: false };
   const prior = record.assessmentReceived == null ? null : parseAssessmentReceived(record.assessmentReceived, scope);
   const learning = record.assessmentLearning == null ? createAssessmentLearning(scope) : parseAssessmentLearning(record.assessmentLearning, scope);
+  const normalizeAt = (value) => {
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    if (typeof value === 'string' && value) {
+      const parsed = Date.parse(value);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+    return NaN;
+  };
+  const clearedById = new Set();
+  const clearedLegacyAt = new Set();
+  const clearedAnyAt = new Set();
+  for (const row of learning.clearedSuppressions || []) {
+    if (!row || row.reason !== 'removed') continue;
+    const atMs = normalizeAt(row.at);
+    if (typeof row.suppressionId === 'string' && row.suppressionId) {
+      clearedById.add(`${row.key}|${row.suppressionId}`);
+    } else if (Number.isFinite(atMs)) {
+      clearedLegacyAt.add(`${row.key}|${atMs}|removed`);
+    }
+    if (Number.isFinite(atMs)) {
+      clearedAnyAt.add(`${row.key}|${atMs}|removed`);
+    }
+  }
+  const isClearedRemoval = (key, atValue, reason, suppressionId = null) => {
+    if (reason !== 'removed') return false;
+    const atMs = normalizeAt(atValue);
+    if (typeof suppressionId === 'string' && suppressionId) {
+      if (clearedById.has(`${key}|${suppressionId}`)) return true;
+      return Number.isFinite(atMs) && clearedLegacyAt.has(`${key}|${atMs}|removed`);
+    }
+    return Number.isFinite(atMs) && clearedAnyAt.has(`${key}|${atMs}|removed`);
+  };
+  // Splice any already-stored suppression matching an undone removal before re-evaluating replica ops,
+  // rebuilding key maps so cleared rows never linger in learning.suppressions.
+  learning.suppressions = learning.suppressions.filter(
+    (row) => !isClearedRemoval(row.key, row.at, row.reason, row.suppressionId || null),
+  );
   const suppressionsByKey = new Map(learning.suppressions.map((row) => [row.key, row]));
   const suppressionKeys = new Set(learning.suppressions.map((row) => row.key));
-  const clearedRemovalSet = new Set(
-    (learning.clearedSuppressions || []).map((row) => `${row.key}|${row.at}|${row.reason}`),
-  );
   for (const row of views.learning.suppressions) {
     const key = keyOf(row.target);
-    const rowAt = Date.parse(row.at);
-    if (row.reason === 'removed' && clearedRemovalSet.has(`${key}|${rowAt}|removed`)) {
+    const rowAt = normalizeAt(row.at);
+    const rowSuppId = typeof row.suppressionId === 'string' && row.suppressionId ? row.suppressionId : null;
+    if (isClearedRemoval(key, rowAt, row.reason, rowSuppId)) {
       continue;
     }
     const existing = suppressionsByKey.get(key);
     if (!existing) {
-      const suppression = { key, at: rowAt, reason: row.reason };
+      const suppression = { key, at: rowAt, reason: row.reason, ...(rowSuppId ? { suppressionId: rowSuppId } : {}) };
       learning.suppressions.push(suppression); suppressionsByKey.set(key, suppression); suppressionKeys.add(key);
     } else if (existing.reason === 'undo-auto-add' && row.reason === 'removed') {
       // An explicit removal remains authoritative if an earlier undo for the
       // same card also arrives, regardless of transport order.
       existing.reason = 'removed'; existing.at = rowAt;
+      if (rowSuppId) existing.suppressionId = rowSuppId;
+      else delete existing.suppressionId;
     }
   }
   let taken = copy(record.taken || []);

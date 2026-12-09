@@ -18,6 +18,15 @@ const same = (a, b) => hash(a) === hash(b);
 const TYPES = new Set(['word', 'kanji', 'grammar', 'particle', 'sentence', 'question']);
 const fail = reason => { throw new TypeError(`Assessment learning: ${reason}`); };
 const keyOf = target => `${target.t}:${target.id}`;
+const normalizeSuppressionAt = at => {
+  if (typeof at === 'number' && Number.isFinite(at)) return at;
+  if (typeof at === 'string' && at) {
+    const parsed = Date.parse(at);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return NaN;
+};
+const validSuppressionId = value => value === undefined || (typeof value === 'string' && value.length > 0 && value.length <= 200);
 const canonicalSubjects = item => item.subjects.filter(subject => /^(word|kanji|grammar|particle):/u.test(subject));
 
 /** A missing dictionary entry is unresolved lexical work, not permission to
@@ -77,7 +86,8 @@ export function parseAssessmentLearning(raw, scope) {
   }
   for (const suppression of raw.suppressions) {
     if (!suppression || typeof suppression.key !== 'string' || !suppression.key.includes(':') ||
-        !Number.isFinite(suppression.at) || !['removed', 'undo-auto-add'].includes(suppression.reason))
+        !Number.isFinite(suppression.at) || !['removed', 'undo-auto-add'].includes(suppression.reason) ||
+        !validSuppressionId(suppression.suppressionId))
       fail('invalid-suppression');
   }
   if (raw.clearedSuppressions !== undefined) {
@@ -86,12 +96,18 @@ export function parseAssessmentLearning(raw, scope) {
     }
     for (const cleared of raw.clearedSuppressions) {
       if (!cleared || typeof cleared.key !== 'string' || !cleared.key.includes(':') ||
-          !Number.isFinite(cleared.at) || cleared.reason !== 'removed') {
+          !Number.isFinite(cleared.at) || cleared.reason !== 'removed' ||
+          !validSuppressionId(cleared.suppressionId)) {
         fail('invalid-cleared-suppression');
       }
     }
   }
-  return copy(raw);
+  const normalized = copy(raw);
+  // Canonical form omits empty clearedSuppressions so digests stay byte-identical to legacy records.
+  if (Array.isArray(normalized.clearedSuppressions) && normalized.clearedSuppressions.length === 0) {
+    delete normalized.clearedSuppressions;
+  }
+  return normalized;
 }
 
 /** Imported learning evidence must still describe the exact retained sitting.
@@ -263,11 +279,19 @@ export function applyAssessmentLearningEnrichment(record, planned) {
   return patch;
 }
 
-export function suppressAssessmentLearning(record, key, at, reason = 'removed') {
+export function suppressAssessmentLearning(record, key, at, reason = 'removed', suppressionId = null) {
   if (!record.assessmentLearning) return {};
+  const atMs = normalizeSuppressionAt(at);
+  if (!Number.isFinite(atMs)) fail('invalid-suppression');
+  const suppId = typeof suppressionId === 'string' && suppressionId ? suppressionId : null;
   const root = parseAssessmentLearning(record.assessmentLearning);
+  const matchesEntry = (row) => {
+    if (row.key !== key || row.reason !== reason) return false;
+    if (suppId && row.suppressionId) return row.suppressionId === suppId;
+    return normalizeSuppressionAt(row.at) === atMs;
+  };
   const priorCleared = Array.isArray(root.clearedSuppressions)
-    ? root.clearedSuppressions.filter((row) => !(row.key === key && row.at === at && row.reason === reason))
+    ? root.clearedSuppressions.filter((row) => !matchesEntry(row))
     : null;
   if (root.suppressions.some(row => row.key === key)) {
     if (priorCleared && priorCleared.length !== root.clearedSuppressions.length) {
@@ -278,7 +302,8 @@ export function suppressAssessmentLearning(record, key, at, reason = 'removed') 
     }
     return {};
   }
-  const next = { ...root, suppressions: [...root.suppressions, { key, at, reason }] };
+  const entry = { key, at: atMs, reason, ...(suppId ? { suppressionId: suppId } : {}) };
+  const next = { ...root, suppressions: [...root.suppressions, entry] };
   if (priorCleared) {
     if (priorCleared.length) next.clearedSuppressions = priorCleared;
     else delete next.clearedSuppressions;
@@ -287,23 +312,37 @@ export function suppressAssessmentLearning(record, key, at, reason = 'removed') 
 }
 
 /** Undo ONLY the specific `removed` suppression created by an explicit card Remove,
- * recording it in `clearedSuppressions` so later received-assessment reconciliation
- * does not re-apply that undone removal from append-only replica operations. */
+ * recording its exact identity (`suppressionId` when present, plus normalized `at`) in
+ * `clearedSuppressions` so later received-assessment reconciliation does not re-apply
+ * that undone removal while leaving distinct same-millisecond suppressions intact. */
 export function clearRemovedSuppression(record, suppression, { preserveExisting = false } = {}) {
-  if (!record.assessmentLearning || !suppression || !suppression.key || !Number.isFinite(suppression.at)) return {};
+  const atMs = normalizeSuppressionAt(suppression?.at);
+  if (!record.assessmentLearning || !suppression || !suppression.key || !Number.isFinite(atMs)) return {};
+  const suppId = typeof suppression.suppressionId === 'string' && suppression.suppressionId
+    ? suppression.suppressionId
+    : null;
   const root = parseAssessmentLearning(record.assessmentLearning);
+  const matchesTarget = (row) => {
+    if (!row || row.key !== suppression.key || row.reason !== 'removed') return false;
+    if (suppId && row.suppressionId) return row.suppressionId === suppId;
+    return normalizeSuppressionAt(row.at) === atMs;
+  };
   const nextSuppressions = preserveExisting
     ? root.suppressions
-    : root.suppressions.filter(
-        (row) => !(row.key === suppression.key && row.at === suppression.at && row.reason === 'removed'),
-      );
+    : root.suppressions.filter((row) => !matchesTarget(row));
   const existingCleared = Array.isArray(root.clearedSuppressions) ? root.clearedSuppressions : [];
-  const alreadyCleared = existingCleared.some(
-    (row) => row.key === suppression.key && row.at === suppression.at && row.reason === 'removed',
-  );
-  const nextCleared = alreadyCleared
-    ? existingCleared
-    : [...existingCleared, { key: suppression.key, at: suppression.at, reason: 'removed' }];
+  const alreadyCleared = existingCleared.some((row) => {
+    if (row.key !== suppression.key || row.reason !== 'removed') return false;
+    if (suppId || row.suppressionId) return suppId && row.suppressionId === suppId;
+    return normalizeSuppressionAt(row.at) === atMs;
+  });
+  const clearedEntry = {
+    key: suppression.key,
+    at: atMs,
+    reason: 'removed',
+    ...(suppId ? { suppressionId: suppId } : {}),
+  };
+  const nextCleared = alreadyCleared ? existingCleared : [...existingCleared, clearedEntry];
   return {
     assessmentLearning: parseAssessmentLearning({
       ...root,

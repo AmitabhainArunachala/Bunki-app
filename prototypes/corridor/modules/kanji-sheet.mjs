@@ -93,6 +93,17 @@ function ksEl(doc, tag, cls = '', text = null) {
   return node;
 }
 
+function ksExternalLink(doc, href, label) {
+  const safe = /^https:\/\//u.test(String(href || '')) ? String(href) : '';
+  if (!safe) return doc.createTextNode(label || '');
+  const a = doc.createElement('a');
+  a.href = safe;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.textContent = label || safe;
+  return a;
+}
+
 function ksTx(deps, ja, en) {
   if (typeof deps?.tx === 'function') return deps.tx(ja, en);
   if (typeof deps?.bi === 'function') return deps.bi() ? en : ja;
@@ -310,15 +321,15 @@ function registerKanjiStrokeHandle(sheet, handle) {
   if (!sheet || !handle) return;
   destroyKanjiSheetResources(sheet);
   activeStrokePlayersBySheet.set(sheet, handle);
-  const parent = sheet.parentNode;
-  if (parent && typeof MutationObserver === 'function') {
+  const root = sheet.ownerDocument?.body || sheet.ownerDocument?.documentElement || sheet.parentNode;
+  if (root && typeof MutationObserver === 'function') {
     const observer = new MutationObserver(() => {
       if (!sheet.isConnected) {
         destroyKanjiSheetResources(sheet);
       }
     });
     try {
-      observer.observe(parent, { childList: true });
+      observer.observe(root, { childList: true, subtree: true });
       activeStrokeObserversBySheet.set(sheet, observer);
     } catch {
       /* jsdom or non-node parent */
@@ -804,15 +815,23 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
         Promise.resolve(deps.loadMissingKanjiData(ch))
           .then(() => {
             if (!pending.isConnected) return;
-            // Never claim "not in this layer" if the lookup datasets actually failed to load!
-            const lookupReady =
+            const resolvedNow = buildWallKanjiRecord(ch, {
+              retained: deps.retainedKanjiRecord?.(ch) || null,
+              coreKanji: deps.D?.kanji?.[ch] || null,
+              referenceRecord: deps.kanjiReference?.(ch) || null,
+              wallData: deps.wallData || deps.D?.wall || null,
+              kanjiIndexes: deps.kanjiIndexes || deps.D?.kanjiIndexes || null,
+              skipRecord: deps.getSkipKanji?.(ch) || null,
+            });
+            // Never claim "not in this layer" while ANY lookup catalog still failed to load!
+            const lookupComplete =
               typeof deps.isKanjiLookupReady === 'function' ? Boolean(deps.isKanjiLookupReady()) : true;
-            if (!lookupReady) {
+            if (!resolvedNow && !lookupComplete) {
               showRetry();
               return;
             }
             pending.remove();
-            renderCanonicalKanjiSheet(sheet, node, { ...deps, kanjiDataLoaded: true });
+            renderCanonicalKanjiSheet(sheet, node, { ...deps, kanjiDataLoaded: lookupComplete });
             deps.refreshSaveButton?.();
           })
           .catch(() => {
@@ -1073,7 +1092,12 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       return handle;
     };
     activeStrokeRemountersBySheet.set(sheet, mountFreshPlayer);
-    mountFreshPlayer();
+    // Defer mounting on detached prebuilt sheets so discarded prebuilds NEVER leak
+    // matchMedia reduced-motion listeners; mountPageEffects calls remountKanjiSheetResources
+    // immediately upon attachment.
+    if (sheet.isConnected || !deps.deferStrokePlayerUntilConnected) {
+      mountFreshPlayer();
+    }
     if (typeof deps.openStrokePage === 'function') {
       const fullDoor = ksEl(doc, 'button', 'kj-stroke-practice-btn');
       fullDoor.type = 'button';
@@ -1653,20 +1677,22 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
   }
   if (officialIjiRecords.length) {
     const firstIji = officialIjiRecords[0];
+    const licLabel = firstIji.licence || 'CC BY 4.0';
     const licUrl = firstIji.licenceUrl || 'https://creativecommons.org/licenses/by/4.0/legalcode';
+    const pdfUrl = firstIji.source?.url || KS_IJI_DEFAULT_URL;
     const termsUrl = firstIji.source?.termsUrl || 'https://www.mext.go.jp/b_menu/1351168.htm';
     const termsTitle = firstIji.source?.termsTitle || '文部科学省ウェブサイト利用規約';
-    sourceNotes.push(
-      ksEl(
-        doc,
-        'p',
-        'fine',
-        `${firstIji.attribution || ''} (${firstIji.licence || 'CC BY 4.0'} · ${licUrl}) · ${firstIji.source?.url || KS_IJI_DEFAULT_URL}`,
-      ),
+    const attrP = ksEl(doc, 'p', 'fine');
+    attrP.append(
+      doc.createTextNode(`${firstIji.attribution || ''} (`),
+      ksExternalLink(doc, licUrl, licLabel),
+      doc.createTextNode(') · '),
+      ksExternalLink(doc, pdfUrl, pdfUrl),
     );
-    sourceNotes.push(
-      ksEl(doc, 'p', 'fine', `${termsTitle}: ${termsUrl}`),
-    );
+    sourceNotes.push(attrP);
+    const termsP = ksEl(doc, 'p', 'fine');
+    termsP.append(doc.createTextNode(`${termsTitle}: `), ksExternalLink(doc, termsUrl, termsUrl));
+    sourceNotes.push(termsP);
     if (firstIji.noEndorsement) {
       sourceNotes.push(ksEl(doc, 'p', 'fine', firstIji.noEndorsement));
     }

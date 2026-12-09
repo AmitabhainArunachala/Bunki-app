@@ -674,6 +674,9 @@ async function journey(browser, browserName, viewport) {
     await shot(page, dir, '11-summary', { full: true });
 
     // S · results and Learn: missed and flagged targets go into the real deck
+    const takenBeforeFinishKeys = new Set(
+      (await readAppRecord(page)).taken.map((card) => `${card.t}:${card.id}`),
+    );
     await act(page, 'finish').click();
     await waitNoPending(page);
     const finished = await stored(page);
@@ -701,21 +704,23 @@ async function journey(browser, browserName, viewport) {
         .count()) === 1,
     );
     const due = await dueKeys(page);
-    const expectedFollowupKeys = ['word:点検', 'grammar:n2-mono-no', 'word:受付', 'word:済ませる'];
-    const followups = (await readAppRecord(page)).taken.filter((card) =>
-      expectedFollowupKeys.includes(`${card.t}:${card.id}`),
+    const expectedFollowupKeys = ['word:点検', 'grammar:n2-mono-no', 'word:受付', 'word:済ませる'].sort();
+    const afterFinishTaken = (await readAppRecord(page)).taken;
+    // Complete before/after typed deck diff — ZERO pre-filtering by expected keys!
+    const newlyAdded = afterFinishTaken.filter(
+      (card) => !takenBeforeFinishKeys.has(`${card.t}:${card.id}`),
     );
-    const followupKeys = [...new Set(followups.map((card) => `${card.t}:${card.id}`))].sort();
+    const newlyAddedKeys = newlyAdded.map((card) => `${card.t}:${card.id}`).sort();
     check(
       'S7 every automatic follow-up is saved without becoming due',
-      followups.length === expectedFollowupKeys.length &&
-        followupKeys.length === expectedFollowupKeys.length &&
-        expectedFollowupKeys.every((key) => followupKeys.includes(key)) &&
-        followups.every((card) => card.started === undefined) &&
+      afterFinishTaken.length === takenBeforeFinishKeys.size + expectedFollowupKeys.length &&
+        newlyAdded.length === expectedFollowupKeys.length &&
+        JSON.stringify(newlyAddedKeys) === JSON.stringify(expectedFollowupKeys) &&
+        newlyAdded.every((card) => card.started === undefined) &&
         due.length === 2 &&
         due.includes('word:専門家') &&
         due.includes('word:支障'),
-      JSON.stringify({ followupKeys, due }),
+      JSON.stringify({ newlyAddedKeys, due }),
     );
     check(
       'S8 the results rows read the real deck',
@@ -752,7 +757,9 @@ async function journey(browser, browserName, viewport) {
         ).learn.find((row) => row.id === id)?.removed,
       Q[4],
     );
-    const removedIds = (await readAppRecord(page)).taken.map((row) => row.id);
+    const afterRemoveTaken = (await readAppRecord(page)).taken;
+    const removedIds = afterRemoveTaken.map((row) => row.id);
+    const afterRemoveTypedKeys = new Set(afterRemoveTaken.map((row) => `${row.t}:${row.id}`));
     check(
       'S9 Remove takes the session’s own cards out of the deck',
       !removedIds.includes('受付') && !removedIds.includes('済ませる'),
@@ -767,16 +774,18 @@ async function journey(browser, browserName, viewport) {
       Q[4],
     );
     await waitNoPending(page);
-    const expectedRestoredKeys = ['word:受付', 'word:済ませる'];
-    const restored = (await readAppRecord(page)).taken.filter((row) =>
-      expectedRestoredKeys.includes(`${row.t}:${row.id}`),
+    const expectedRestoredKeys = ['word:受付', 'word:済ませる'].sort();
+    const afterRestoreTaken = (await readAppRecord(page)).taken;
+    // Complete before/after typed deck diff — an unexpected kanji:受付 MUST fail S10!
+    const restored = afterRestoreTaken.filter(
+      (row) => !afterRemoveTypedKeys.has(`${row.t}:${row.id}`),
     );
-    const restoredKeys = [...new Set(restored.map((row) => `${row.t}:${row.id}`))].sort();
+    const restoredKeys = restored.map((row) => `${row.t}:${row.id}`).sort();
     check(
       'S10 Restore keeps the same follow-ups without starting reviews',
-      restored.length === expectedRestoredKeys.length &&
-        restoredKeys.length === expectedRestoredKeys.length &&
-        expectedRestoredKeys.every((key) => restoredKeys.includes(key)) &&
+      afterRestoreTaken.length === afterRemoveTaken.length + expectedRestoredKeys.length &&
+        restored.length === expectedRestoredKeys.length &&
+        JSON.stringify(restoredKeys) === JSON.stringify(expectedRestoredKeys) &&
         restored.every((row) => row.started === undefined),
       JSON.stringify({ restoredKeys, restored }),
     );

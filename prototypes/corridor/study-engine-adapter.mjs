@@ -77,10 +77,10 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
   const inDeck = (entry,deckId) => deckId === 'shared-grammar' ? entry.module === 'grammar' : entry.player?.deckId === deckId;
   function supported(deckId) { if (!isSharedDeck(deckId) && deckId !== 'shared-grammar') throw Error('unmapped-shared-contract'); }
   return Object.freeze({engine,store,backend,intentJournal:activeIntentJournal,catalog:content.catalog,identity:Object.freeze({...identity}),platform,now,
-    entry:key=>entries.get(key),
+    entry:key=>entries.get(key)??backend.catalogEntries().find(entry=>entry.taskKey===key),
     entries(deckId) { supported(deckId); return content.catalog.filter(entry=>inDeck(entry,deckId)); },
     sitting(deckId,options={}) { supported(deckId); return backend.sitting({module:moduleForSharedDeck(deckId),...options}); },
-    begin(taskKey,options) { if (!entries.has(taskKey)) throw Error('unmapped-shared-task'); return backend.snapshotAttempt(taskKey,options); },
+    begin(taskKey,options) { if (!entries.has(taskKey)&&!backend.catalogEntries().some(entry=>entry.taskKey===taskKey)) throw Error('unmapped-shared-task'); return backend.snapshotAttempt(taskKey,options); },
     preview:(attempt,thinkMs)=>backend.preview(attempt,thinkMs),
     submit:intent=>backend.submitCommand(intent),
     resume:intent=>backend.resumeCommand(intent),

@@ -59,11 +59,12 @@ export function sharedStudyRuntime() {
           if (adapter?.catalog!==prepared.catalog || adapter.store!==prepared.store) throw Error('shared-host-frame-binding-required');
           presentationBindings.set(adapter,pins);
         }
-        publishAdapter(adapter);
         if (typeof host.onReady==='function') await host.onReady(adapter);
-        return adapter;
+        return publishAdapter(adapter);
       }
-      return publishAdapter(await prepare(await createBunkiStudyAdapter({...host,content})));
+      const adapter=await prepare(await createBunkiStudyAdapter({...host,content}));
+      if (typeof host.onReady==='function') await host.onReady(adapter);
+      return publishAdapter(adapter);
     }
     // Deliberately isolated preview, never a migration or a production authority.
     if(!globalThis.navigator?.locks)throw Error('shared-preview-profile-lock-required');

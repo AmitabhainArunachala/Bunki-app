@@ -2109,22 +2109,45 @@ function renderKanjiNode(sheet, node) {
     refreshSaveButton: () => {
       document.getElementById('sheet-take')?.saveOnePaint?.();
     },
+    deferStrokePlayerUntilConnected: true,
     kanjiDataLoaded: Boolean(
-      D.wall?.wall?.chars && D.kanjiIndexes?.entries && (!window.BunkiSkipUI || skipState().data),
+      typeof D.wall?.wall?.chars === 'string' &&
+        D.wall.wall.chars.length > 0 &&
+        D.kanjiIndexes?.entries &&
+        Object.keys(D.kanjiIndexes.entries).length > 0 &&
+        (!window.BunkiSkipUI || skipState().data),
     ),
     isKanjiLookupReady: () =>
-      Boolean(D.wall?.wall?.chars || D.kanjiIndexes?.entries || (window.BunkiSkipUI && skipState().data)),
-    loadMissingKanjiData: async () => {
+      Boolean(
+        typeof D.wall?.wall?.chars === 'string' &&
+          D.wall.wall.chars.length > 0 &&
+          D.kanjiIndexes?.entries &&
+          Object.keys(D.kanjiIndexes.entries).length > 0 &&
+          (!window.BunkiSkipUI || skipState().data),
+      ),
+    loadMissingKanjiData: async (glyph) => {
       await Promise.all([
         ensureCanonicalSheetData({ needPartsGraph: false, rerender: false }),
         window.BunkiSkipUI && !skipState().data
           ? window.BunkiSkipUI.ensureData(skipState()).catch(() => null)
           : null,
       ]);
-      const anyReady = Boolean(
-        D.wall?.wall?.chars || D.kanjiIndexes?.entries || (window.BunkiSkipUI && skipState().data),
+      const allReady = Boolean(
+        typeof D.wall?.wall?.chars === 'string' &&
+          D.wall.wall.chars.length > 0 &&
+          D.kanjiIndexes?.entries &&
+          Object.keys(D.kanjiIndexes.entries).length > 0 &&
+          (!window.BunkiSkipUI || skipState().data),
       );
-      if (!anyReady) throw new Error('kanji-lookup-unavailable');
+      const resolvedNow = Boolean(
+        glyph &&
+          (D.kanji?.[glyph] ||
+            D.wall?.info?.[glyph] ||
+            D.kanjiIndexes?.entries?.[glyph] ||
+            kanjiReference(glyph) ||
+            window.BunkiSkipUI?.getKanji(S.skipUi, glyph)),
+      );
+      if (!resolvedNow && !allReady) throw new Error('kanji-lookup-incomplete');
       return D;
     },
     ensureEnrichmentData: () => {

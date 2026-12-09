@@ -13035,7 +13035,7 @@ function sensePatch(slip, token, door, anchor = null) {
   const node = SLIP_NODE.get(slip);
   if (node?.t === 'word' && (node.seq == null || String(node.seq) === sense.seq)) {
     node.sense = sense;
-    if (pagePrebuilt?.node === node && anchor) { pagePrebuilt = null; schedulePagePrebuild(node, anchor); }
+    if (pagePrebuilt?.node === node && anchor) { discardPagePrebuilt(); schedulePagePrebuild(node, anchor); }
   }
   return true;
 }
@@ -19236,10 +19236,21 @@ async function performAssessmentSuppression(command, guard = null, access = null
       if (outcome.status !== 'active') { recordFailure(outcome.reason, true); return false; }
       assessmentSuppressionRetries.delete(retryKey);
       if (command.kind === 'remove' && typeof onCommitted === 'function') {
+        const opId = outcome?.learningSuppression?.operations?.[0]?.opId || null;
+        const ops = recordApp?.current?.()?.snapshot?.replica?.operations;
+        const op = opId && Array.isArray(ops) ? ops.find((entry) => entry?.opId === opId) : null;
+        const suppressionId =
+          (typeof op?.payload?.suppressionId === 'string' && op.payload.suppressionId) ||
+          (typeof recordCoreModule !== 'undefined' &&
+          typeof recordCoreModule?.encodeLocalJson === 'function' &&
+          request.input?.scope
+            ? `assessment-suppression:${recordCoreModule.encodeLocalJson([request.input.scope, request.meta.changeId, command.key]).sha256}`
+            : null);
         onCommitted({
           key: command.key,
           at: Date.parse(request.meta.occurredAt),
           reason: 'removed',
+          ...(suppressionId ? { suppressionId } : {}),
         });
       }
       remaining = outcome.learningSuppression.remaining;
@@ -22715,7 +22726,7 @@ function fetchOptionalCanonicalJson(url, bundleKey = null) {
 const hasNonEmptyRecord = (v) =>
   Boolean(v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0);
 const CANONICAL_SHEET_SPECS = [
-  { key: 'wall', url: 'sky/star7/wall.json', bundleKey: 'sky/wall', valid: (v) => Boolean(v?.wall?.chars && String(v.wall.chars).length > 0) },
+  { key: 'wall', url: 'sky/star7/wall.json', bundleKey: 'sky/wall', valid: (v) => typeof v?.wall?.chars === 'string' && v.wall.chars.length > 0 },
   { key: 'kanjiIndexes', url: 'data/share_alike/kanji-indexes.json', bundleKey: 'share_alike/kanji-indexes', valid: (v) => hasNonEmptyRecord(v?.entries) },
   { key: 'near', url: 'data/share_alike/near.json', bundleKey: 'share_alike/near', valid: (v) => hasNonEmptyRecord(v?.words) && hasNonEmptyRecord(v?.kanji) },
   { key: 'sky', url: 'data/share_alike/sky.json', bundleKey: 'share_alike/sky', valid: (v) => Array.isArray(v?.kanji) && v.kanji.length > 0 && Array.isArray(v?.words) && v.words.length > 0 },
@@ -22836,10 +22847,36 @@ function kanjiMasteryLabel(ch) {
  *    `S.srs` / `S.revlog` so frozen FSRS `reducerSha256` is NEVER mutated by familiarity taps,
  *    intent actions, or ungraded `Practice once`). */
 const CORRIDOR_ENCOUNTERS_STORAGE_PREFIX = 'bunki.reading-encounters.v1:';
+const CORRIDOR_WARMUP_SESSION_ID = `warmup:${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 10)}`;
 let corridorStudyBridgeCache = null;
 let corridorStudyBridgeScopeKey = null;
 let sharedStudyAdapterWarmupPromise = null;
-const migratedPreWarmupCmdIds = new Set();
+let claimedAnonymousWarmupLearner = null;
+const preWarmupCmdIdMap = new Map();
+const preWarmupDraftIdMap = new Map();
+const migratingCaptureIds = new Set();
+
+function getBridgeSafeStorage() {
+  try {
+    const testKey = '__bunki_intent_probe__';
+    globalThis.localStorage?.setItem(testKey, '1');
+    globalThis.localStorage?.removeItem(testKey);
+    return globalThis.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function canonicalFallbackWordTaskKey(surface, reading = '') {
+  const s = String(surface || '').trim();
+  if (!s) return null;
+  const r = normalizeMatchReading(reading);
+  return r ? `word:${s}|${r}` : `word:${s}`;
+}
+
+function isAnonymousPreWarmupLearner(learner) {
+  return !learner || learner === 'local' || learner === 'local:local';
+}
 
 function isReplicaTaskKey(value) {
   if (typeof value !== 'string') return false;
@@ -22883,11 +22920,17 @@ function buildReplicaCapturePayload(capture) {
     capture.source && typeof capture.source === 'object' && !Array.isArray(capture.source)
       ? capture.source
       : {};
+  const corridorContextKey =
+    !hasValidContext && typeof capture.contextTaskKey === 'string' && capture.contextTaskKey.trim()
+      ? capture.contextTaskKey.trim()
+      : null;
+  // Pin `venue` AFTER `...extraSource` so callers cannot spoof venue; carry non-replica
+  // Corridor article keys cleanly in `corridorContextKey` (never polluting `passage`).
   const sourceObj = {
-    venue: 'bunki-corridor',
     ...extraSource,
+    venue: 'bunki-corridor',
     ...(capture.contextSentence ? { context: String(capture.contextSentence) } : {}),
-    ...(capture.contextTaskKey && !hasValidContext ? { passage: String(capture.contextTaskKey) } : {}),
+    ...(corridorContextKey ? { corridorContextKey } : {}),
   };
 
   return {
@@ -22913,62 +22956,301 @@ function buildReplicaCapturePayload(capture) {
   };
 }
 
+function readWarmupMetaStore(storage, metaKey, memRef) {
+  if (storage) {
+    try {
+      const raw = storage.getItem(metaKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return {
+            entries: parsed.entries && typeof parsed.entries === 'object' ? parsed.entries : {},
+            drafts: parsed.drafts && typeof parsed.drafts === 'object' ? parsed.drafts : {},
+            cmdIdMap: parsed.cmdIdMap && typeof parsed.cmdIdMap === 'object' ? parsed.cmdIdMap : {},
+            draftIdMap: parsed.draftIdMap && typeof parsed.draftIdMap === 'object' ? parsed.draftIdMap : {},
+          };
+        }
+      }
+    } catch { /* fall back to memory */ }
+  }
+  return memRef || { entries: {}, drafts: {}, cmdIdMap: {}, draftIdMap: {} };
+}
+
+function writeWarmupMetaStore(storage, metaKey, meta) {
+  if (!storage) return;
+  try {
+    const empty =
+      !Object.keys(meta.entries || {}).length &&
+      !Object.keys(meta.drafts || {}).length &&
+      !Object.keys(meta.cmdIdMap || {}).length &&
+      !Object.keys(meta.draftIdMap || {}).length;
+    if (empty) storage.removeItem(metaKey);
+    else storage.setItem(metaKey, JSON.stringify(meta));
+  } catch { /* ignore quota errors */ }
+}
+
+function readPendingReplicaCapturesStore(storage, key, memList) {
+  if (storage) {
+    try {
+      const raw = storage.getItem(key);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch { /* fall back to memory */ }
+  }
+  return Array.isArray(memList) ? [...memList] : [];
+}
+
+function writePendingReplicaCapturesStore(storage, key, list) {
+  if (!storage) return;
+  try {
+    if (!list.length) storage.removeItem(key);
+    else storage.setItem(key, JSON.stringify(list.slice(-500)));
+  } catch { /* ignore quota errors */ }
+}
+
 function migratePreWarmupBridgeToAdapter(prevBridge, adapter) {
   if (!prevBridge || prevBridge.adapter || !adapter) return;
+  const destLearner = adapter.identity?.learner || adapter.backend?.learner || '';
+  const destEnv = adapter.identity?.environment || 'shared';
+  const destKey = `${destEnv}:${destLearner}`;
+  if (!destLearner) return;
+
+  const meta = prevBridge._readWarmupMeta?.() || { entries: {}, drafts: {}, cmdIdMap: {}, draftIdMap: {} };
+  const destCmdMap = meta.cmdIdMap[destKey] && typeof meta.cmdIdMap[destKey] === 'object'
+    ? { ...meta.cmdIdMap[destKey] }
+    : {};
+  const destDraftMap = meta.draftIdMap[destKey] && typeof meta.draftIdMap[destKey] === 'object'
+    ? { ...meta.draftIdMap[destKey] }
+    : {};
+  for (const [k, v] of Object.entries(destCmdMap)) preWarmupCmdIdMap.set(k, v);
+  for (const [k, v] of Object.entries(destDraftMap)) preWarmupDraftIdMap.set(k, v);
+
+  let usedAnonymousClaim = false;
+  const canMigrateItem = (itemMeta, itemLearner = '') => {
+    // Hard learner isolation: NEVER transfer entries belonging to another explicit learner!
+    if (itemMeta?.expectedLearner) {
+      return itemMeta.expectedLearner === destLearner;
+    }
+    if (itemLearner && !isAnonymousPreWarmupLearner(itemLearner)) {
+      return itemLearner === destLearner;
+    }
+    // Anonymous pre-boot work may transfer ONLY within the exact same warm-up session
+    // and ONLY to the first confirmed learner claiming that session.
+    if (itemMeta?.sessionId === CORRIDOR_WARMUP_SESSION_ID) {
+      if (claimedAnonymousWarmupLearner === null || claimedAnonymousWarmupLearner === destLearner) {
+        usedAnonymousClaim = true;
+        return true;
+      }
+    }
+    return false;
+  };
+
   const prevJournal = prevBridge.intentJournal;
   const nextJournal = adapter.intentJournal;
+  const succeededCmdIds = new Set();
+  const failedCmdIds = new Set();
+  const succeededDraftIds = new Set();
+  const failedDraftIds = new Set();
+
   if (prevJournal && nextJournal && prevJournal !== nextJournal) {
     const existingCmdIds = new Set(
       (nextJournal.readEntries?.() || []).map((e) => e?.cmdId).filter(Boolean),
     );
-    const cmdIdMap = new Map();
-    const prevEntries = (prevJournal.readEntries?.() || []).filter(
-      (e) => e && e.durability === 'pending' && !existingCmdIds.has(e.cmdId) && !migratedPreWarmupCmdIds.has(e.cmdId),
-    );
-    for (const entry of prevEntries) {
+    const eligibleEntries = (prevJournal.readEntries?.() || []).filter((e) => {
+      if (!e || e.durability !== 'pending' || !e.cmdId) return false;
+      if (existingCmdIds.has(e.cmdId)) return false;
+      return canMigrateItem(meta.entries?.[e.cmdId] || null, e.learner || '');
+    });
+
+    const pass1Entries = eligibleEntries.filter((e) => e.type !== 'draft-confirm' && e.type !== 'undo');
+    const pass2ConfirmEntries = eligibleEntries.filter((e) => e.type === 'draft-confirm');
+    const pass2UndoEntries = eligibleEntries.filter((e) => e.type === 'undo');
+
+    // Pass 1: append base commands (pins, skips, card-requests) and persist old->new cmdId map.
+    for (const entry of pass1Entries) {
+      if (destCmdMap[entry.cmdId]) {
+        succeededCmdIds.add(entry.cmdId);
+        continue;
+      }
       try {
         const nextData = entry.data && typeof entry.data === 'object' ? { ...entry.data } : entry.data;
-        if (entry.type === 'undo' && nextData?.targetCmdId && cmdIdMap.has(nextData.targetCmdId)) {
-          nextData.targetCmdId = cmdIdMap.get(nextData.targetCmdId);
-        }
         const appended = nextJournal.append(entry.type, nextData);
-        migratedPreWarmupCmdIds.add(entry.cmdId);
-        if (appended?.cmdId && entry.cmdId) cmdIdMap.set(entry.cmdId, appended.cmdId);
-      } catch { /* ignore invalid pre-warmup entry */ }
-    }
-    const prevDrafts = prevJournal.readDrafts?.() || [];
-    if (prevDrafts.length && typeof nextJournal.updateDraft === 'function') {
-      for (const draft of prevDrafts) {
-        if (!draft?.draftId) continue;
-        const mappedReqCmd =
-          draft.requestCmdId && cmdIdMap.has(draft.requestCmdId)
-            ? cmdIdMap.get(draft.requestCmdId)
-            : draft.requestCmdId;
-        const nextDraftId =
-          mappedReqCmd && draft.draftId === `draft:${draft.requestCmdId}`
-            ? `draft:${mappedReqCmd}`
-            : draft.draftId;
-        nextJournal.updateDraft(nextDraftId, {
-          ...draft,
-          draftId: nextDraftId,
-          ...(mappedReqCmd ? { requestCmdId: mappedReqCmd } : {}),
-        });
+        if (appended?.cmdId) {
+          destCmdMap[entry.cmdId] = appended.cmdId;
+          preWarmupCmdIdMap.set(entry.cmdId, appended.cmdId);
+          succeededCmdIds.add(entry.cmdId);
+        } else {
+          failedCmdIds.add(entry.cmdId);
+        }
+      } catch {
+        failedCmdIds.add(entry.cmdId);
       }
     }
-    prevBridge._clearPreWarmupEntries?.();
-    if (typeof adapter.platform?.syncIntents === 'function') {
+
+    // Pass 1.5: migrate eligible drafts, preserving oldDraftId -> newDraftId mapping.
+    const eligibleDrafts = (prevJournal.readDrafts?.() || []).filter((d) => {
+      if (!d?.draftId) return false;
+      const dMeta = meta.drafts?.[d.draftId] || (d.requestCmdId ? meta.entries?.[d.requestCmdId] : null) || null;
+      return canMigrateItem(dMeta, prevBridge.scope?.learner || '');
+    });
+    if (eligibleDrafts.length) {
+      if (typeof nextJournal.updateDraft !== 'function') {
+        for (const d of eligibleDrafts) failedDraftIds.add(d.draftId);
+      } else {
+        for (const draft of eligibleDrafts) {
+          if (draft.requestCmdId && failedCmdIds.has(draft.requestCmdId)) {
+            failedDraftIds.add(draft.draftId);
+            continue;
+          }
+          const existingMappedDraftId = destDraftMap[draft.draftId] || null;
+          if (
+            existingMappedDraftId &&
+            (nextJournal.readDrafts?.() || []).some((d) => d?.draftId === existingMappedDraftId)
+          ) {
+            succeededDraftIds.add(draft.draftId);
+            continue;
+          }
+          const mappedReqCmd =
+            (draft.requestCmdId && (destCmdMap[draft.requestCmdId] || preWarmupCmdIdMap.get(draft.requestCmdId))) ||
+            draft.requestCmdId;
+          const nextDraftId =
+            destDraftMap[draft.draftId] ||
+            (mappedReqCmd && draft.draftId === `draft:${draft.requestCmdId}`
+              ? `draft:${mappedReqCmd}`
+              : draft.draftId);
+          try {
+            nextJournal.updateDraft(nextDraftId, {
+              ...draft,
+              draftId: nextDraftId,
+              ...(mappedReqCmd ? { requestCmdId: mappedReqCmd } : {}),
+            });
+            destDraftMap[draft.draftId] = nextDraftId;
+            preWarmupDraftIdMap.set(draft.draftId, nextDraftId);
+            succeededDraftIds.add(draft.draftId);
+          } catch {
+            failedDraftIds.add(draft.draftId);
+          }
+        }
+      }
+    }
+
+    // Pass 2a: append draft-confirm entries, rewriting draftId to the migrated draftId.
+    for (const entry of pass2ConfirmEntries) {
+      if (destCmdMap[entry.cmdId]) {
+        succeededCmdIds.add(entry.cmdId);
+        continue;
+      }
+      const origDraftId = entry.data?.draftId;
+      if (origDraftId && failedDraftIds.has(origDraftId)) {
+        failedCmdIds.add(entry.cmdId);
+        continue;
+      }
+      try {
+        const nextData = entry.data && typeof entry.data === 'object' ? { ...entry.data } : {};
+        if (origDraftId) {
+          nextData.draftId = destDraftMap[origDraftId] || preWarmupDraftIdMap.get(origDraftId) || origDraftId;
+        }
+        const appended = nextJournal.append('draft-confirm', nextData);
+        if (appended?.cmdId) {
+          destCmdMap[entry.cmdId] = appended.cmdId;
+          preWarmupCmdIdMap.set(entry.cmdId, appended.cmdId);
+          succeededCmdIds.add(entry.cmdId);
+        } else {
+          failedCmdIds.add(entry.cmdId);
+        }
+      } catch {
+        failedCmdIds.add(entry.cmdId);
+      }
+    }
+
+    // Pass 2b: append undo entries, rewriting targetCmdId from Pass 1 and Pass 2a maps.
+    for (const entry of pass2UndoEntries) {
+      if (destCmdMap[entry.cmdId]) {
+        succeededCmdIds.add(entry.cmdId);
+        continue;
+      }
+      const origTarget = entry.data?.targetCmdId;
+      if (origTarget && failedCmdIds.has(origTarget)) {
+        failedCmdIds.add(entry.cmdId);
+        continue;
+      }
+      try {
+        const nextData = entry.data && typeof entry.data === 'object' ? { ...entry.data } : {};
+        if (origTarget) {
+          nextData.targetCmdId = destCmdMap[origTarget] || preWarmupCmdIdMap.get(origTarget) || origTarget;
+        }
+        const appended = nextJournal.append('undo', nextData);
+        if (appended?.cmdId) {
+          destCmdMap[entry.cmdId] = appended.cmdId;
+          preWarmupCmdIdMap.set(entry.cmdId, appended.cmdId);
+          succeededCmdIds.add(entry.cmdId);
+        } else {
+          failedCmdIds.add(entry.cmdId);
+        }
+      } catch {
+        failedCmdIds.add(entry.cmdId);
+      }
+    }
+
+    if (usedAnonymousClaim && (succeededCmdIds.size > 0 || succeededDraftIds.size > 0)) {
+      claimedAnonymousWarmupLearner = destLearner;
+    }
+
+    // Persist ID maps & prune ONLY individual entries/drafts whose destination write succeeded!
+    if (Object.keys(destCmdMap).length) meta.cmdIdMap[destKey] = destCmdMap;
+    if (Object.keys(destDraftMap).length) meta.draftIdMap[destKey] = destDraftMap;
+    prevBridge._pruneMigratedPreWarmupState?.(succeededCmdIds, succeededDraftIds, meta);
+
+    if (succeededCmdIds.size > 0 && typeof adapter.platform?.syncIntents === 'function') {
       void Promise.resolve(adapter.platform.syncIntents()).catch(() => {});
     }
   }
-  const bufferedCaptures = prevBridge._takeBufferedCaptures?.() || [];
-  if (bufferedCaptures.length && typeof adapter.backend?.capture === 'function') {
-    for (const cap of bufferedCaptures) {
-      const payload = buildReplicaCapturePayload(cap);
-      if (payload) {
-        void Promise.resolve(adapter.backend.capture(null, payload)).catch(() => {});
-      }
+
+  // Ack-gated forwarding of persisted pre-warmup captures: NEVER drop a capture before replica accepts it!
+  const pendingCaptures = prevBridge._peekPendingReplicaCaptures?.() || [];
+  if (pendingCaptures.length && typeof adapter.backend?.capture === 'function') {
+    for (const item of pendingCaptures) {
+      if (!item?.id || !item.capture || migratingCaptureIds.has(item.id)) continue;
+      if (!canMigrateItem(item, item.scopeLearner || '')) continue;
+      const payload = buildReplicaCapturePayload(item.capture);
+      if (!payload) continue;
+      migratingCaptureIds.add(item.id);
+      void Promise.resolve(adapter.backend.capture(item.capture.attempt || null, payload))
+        .then((res) => {
+          if (res?.persisted && res.eventId && ['durable', 'observation-only'].includes(res.kind)) {
+            if (usedAnonymousClaim) claimedAnonymousWarmupLearner = destLearner;
+            prevBridge._ackPendingReplicaCapture?.(item.id, res.eventId);
+          }
+        })
+        .catch(() => { /* keep in persistent pending queue for retry */ })
+        .finally(() => {
+          migratingCaptureIds.delete(item.id);
+        });
     }
   }
+}
+
+function migratePersistedPreWarmupForAdapter(adapter) {
+  if (!adapter?.identity?.learner) return;
+  const env = adapter.identity.environment || 'shared';
+  const learner = adapter.identity.learner;
+  const preScopeKey = `prewarmup:${env}:${learner}`;
+  const storage = getBridgeSafeStorage();
+  if (!storage) return;
+  const intentKey = `bunki.intent-journal.v1:${preScopeKey}`;
+  const pendingCapKey = `${CORRIDOR_ENCOUNTERS_STORAGE_PREFIX}${preScopeKey}:pending-replica`;
+  if (!storage.getItem(intentKey) && !storage.getItem(pendingCapKey)) return;
+  const tempBridge = createCorridorBridgeForScope({
+    scopeKey: preScopeKey,
+    environment: env,
+    learner,
+    expectedLearner: learner,
+    installId: adapter.identity.installation || `bunki-corridor:${env}`,
+    adapter: null,
+  });
+  migratePreWarmupBridgeToAdapter(tempBridge, adapter);
 }
 
 function adoptSharedStudyAdapter(ready) {
@@ -22977,6 +23259,10 @@ function adoptSharedStudyAdapter(ready) {
   globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ = ready;
   if (prevBridge && !prevBridge.adapter) {
     migratePreWarmupBridgeToAdapter(prevBridge, ready);
+  }
+  // Also recover any persisted same-learner warm-up buffer from before a reload!
+  if (!prevBridge || prevBridge.scope?.scopeKey !== `prewarmup:${ready.identity?.environment || 'shared'}:${ready.identity?.learner || ''}`) {
+    migratePersistedPreWarmupForAdapter(ready);
   }
   corridorStudyBridgeCache = null;
   corridorStudyBridgeScopeKey = null;
@@ -23025,8 +23311,42 @@ function activeCorridorLearnerScope() {
       scopeKey: `shared:${env}:${learner}:${installId}`,
       environment: env,
       learner,
+      expectedLearner: learner,
       installId,
       adapter,
+    };
+  }
+  const hostActive = Boolean(
+    globalThis.bunkiSharedStudyHost ||
+      (typeof location !== 'undefined' && new URLSearchParams(location.search).get('sharedStudy') === 'preview'),
+  );
+  const hostIdentity = globalThis.bunkiSharedStudyHost?.identity || null;
+  if (nonEmptyString(hostIdentity?.learner)) {
+    const env = nonEmptyString(hostIdentity.environment) ? hostIdentity.environment : 'shared';
+    const learner = hostIdentity.learner;
+    const installId = nonEmptyString(hostIdentity.installation)
+      ? hostIdentity.installation
+      : `bunki-corridor:${env}`;
+    return {
+      scopeKey: `prewarmup:${env}:${learner}`,
+      environment: env,
+      learner,
+      expectedLearner: learner,
+      installId,
+      adapter: null,
+    };
+  }
+  if (hostActive) {
+    // Shared-study host is warming up without a pre-declared identity yet: isolate
+    // anonymous pre-boot work strictly to THIS session so it forwards cleanly once the
+    // host's adapter arrives without mixing with Corridor's local record or prior sessions.
+    return {
+      scopeKey: `prewarmup:session:${CORRIDOR_WARMUP_SESSION_ID}`,
+      environment: 'shared',
+      learner: 'local:local',
+      expectedLearner: null,
+      installId: 'bunki-corridor:prewarmup',
+      adapter: null,
     };
   }
   const identity = recordApp?.current?.()?.snapshot?.identity || null;
@@ -23037,6 +23357,7 @@ function activeCorridorLearnerScope() {
     scopeKey,
     environment: accountId,
     learner: `${accountId}:${learnerId}`,
+    expectedLearner: accountId === 'local' && learnerId === 'local' ? null : `${accountId}:${learnerId}`,
     installId: `bunki-corridor:${accountId}`,
     adapter: null,
   };
@@ -23071,12 +23392,16 @@ function buildCorridorFsrsProjection(adapter = null) {
 function buildCorridorCatalog(adapter = null, intentJournal = null) {
   const entries = [];
   const seen = new Set();
-  if (Array.isArray(adapter?.catalog)) {
-    for (const entry of adapter.catalog) {
-      if (!entry?.taskKey || seen.has(entry.taskKey)) continue;
-      seen.add(entry.taskKey);
-      entries.push(entry);
-    }
+  const adapterEntries =
+    typeof adapter?.backend?.catalogEntries === 'function'
+      ? adapter.backend.catalogEntries()
+      : Array.isArray(adapter?.catalog)
+        ? adapter.catalog
+        : [];
+  for (const entry of adapterEntries) {
+    if (!entry?.taskKey || seen.has(entry.taskKey)) continue;
+    seen.add(entry.taskKey);
+    entries.push(entry);
   }
   for (const row of S.taken || []) {
     if (row?.t !== 'word' || !row.id) continue;
@@ -23095,9 +23420,8 @@ function buildCorridorCatalog(adapter = null, intentJournal = null) {
       en: rec?.m?.[0] || '',
     });
   }
-  // Include confirmed studyable drafts (`add-to-study` / `save-and-study-next`) as real
-  // studyable catalog entries so `Save & study next` pins a real task in `orderNewCardQueue`
-  // and `Undo(confirmCmdId)` immediately removes it from the studyable queue!
+  // Include confirmed studyable drafts (`add-to-study` / `save-and-study-next`) using reading-preserving
+  // task keys (when not already present in the shared backend's manualCards catalog).
   const projDrafts = intentJournal?.readProjection?.()?.drafts || {};
   const rawDrafts = intentJournal?.readDrafts?.() || [];
   const rawById = new Map(rawDrafts.filter((d) => d?.draftId).map((d) => [d.draftId, d]));
@@ -23105,7 +23429,8 @@ function buildCorridorCatalog(adapter = null, intentJournal = null) {
     if (!proj || !['add-to-study', 'save-and-study-next'].includes(proj.disposition)) continue;
     const raw = rawById.get(draftId) || null;
     const surface = String(raw?.surface || raw?.word || '').trim();
-    const taskKey = proj.taskKey || raw?.taskKey || (surface ? `word:${surface}` : null);
+    const reading = String(raw?.reading || '').trim();
+    const taskKey = proj.taskKey || raw?.taskKey || canonicalFallbackWordTaskKey(surface, reading);
     if (!taskKey || seen.has(taskKey)) continue;
     seen.add(taskKey);
     entries.push({
@@ -23113,7 +23438,7 @@ function buildCorridorCatalog(adapter = null, intentJournal = null) {
       contractId: 'vocabulary.read.v1',
       term: surface || taskKey,
       form: surface || taskKey,
-      reading: raw?.reading || '',
+      reading,
       entrySeq: raw?.entrySeq || null,
       ja: raw?.sentenceJa || '',
       en: raw?.meaning || '',
@@ -23131,10 +23456,11 @@ function ownsActiveCardRequest(intentProjection, cmdId) {
 function projectDraftsWithIntent(rawDrafts, intentProjection) {
   const projectedMap = intentProjection?.drafts || {};
   const cardRequests = Object.values(intentProjection?.cardRequests || {});
+  const activeRequestCmdIds = new Set();
   const inactiveOrDuplicateCmdIds = new Set();
   for (const r of cardRequests) {
     if (!r) continue;
-    // The intent journal sets undone card-requests to `'cancelled'` (any non-`'requested'` status).
+    if (r.cmdId && r.status === 'requested') activeRequestCmdIds.add(r.cmdId);
     if (r.cmdId && r.status !== 'requested') inactiveOrDuplicateCmdIds.add(r.cmdId);
     if (Array.isArray(r.duplicateCmdIds)) {
       for (const dupCmdId of r.duplicateCmdIds) inactiveOrDuplicateCmdIds.add(dupCmdId);
@@ -23142,12 +23468,21 @@ function projectDraftsWithIntent(rawDrafts, intentProjection) {
   }
   const list = Array.isArray(rawDrafts) ? rawDrafts : [];
   return list
-    .filter((draft) => !(draft?.requestCmdId && inactiveOrDuplicateCmdIds.has(draft.requestCmdId)))
+    .filter((draft) => {
+      if (!draft || typeof draft !== 'object') return false;
+      // Persisted cancellation tombstones stay hidden across reloads and storage union-merges!
+      if (draft.status === 'cancelled') return false;
+      if (draft.requestCmdId) {
+        if (inactiveOrDuplicateCmdIds.has(draft.requestCmdId)) return false;
+        // If a re-request replaced this idempotencyKey with a newer cmdId, any stale draft
+        // linked to the superseded requestCmdId MUST stay hidden!
+        const hasActiveConfirm = Boolean(draft.draftId && projectedMap[draft.draftId]);
+        if (!activeRequestCmdIds.has(draft.requestCmdId) && !hasActiveConfirm) return false;
+      }
+      return true;
+    })
     .map((draft) => {
-      if (!draft || typeof draft !== 'object') return draft;
       const proj = draft.draftId ? projectedMap[draft.draftId] || null : null;
-      // Derive displayed disposition strictly from the intent journal projection —
-      // never trust a mutated shadow `disposition` or `status: 'confirmed'` on the draft.
       const { disposition: _shadowDisp, ...rest } = draft;
       const generationStatus = rest.status === 'confirmed' ? 'ready' : rest.status || 'ready';
       return {
@@ -23162,27 +23497,16 @@ function projectDraftsWithIntent(rawDrafts, intentProjection) {
     });
 }
 
-function getCorridorStudyBridge() {
-  if (globalThis.__BUNKI_SHARED_INTENT_BRIDGE__) return globalThis.__BUNKI_SHARED_INTENT_BRIDGE__;
-  const scope = activeCorridorLearnerScope();
-  if (corridorStudyBridgeCache && corridorStudyBridgeScopeKey === scope.scopeKey) {
-    return corridorStudyBridgeCache;
-  }
-
-  const safeStorage = (() => {
-    try {
-      const testKey = '__bunki_intent_probe__';
-      globalThis.localStorage?.setItem(testKey, '1');
-      globalThis.localStorage?.removeItem(testKey);
-      return globalThis.localStorage;
-    } catch {
-      return null;
-    }
-  })();
-
+function createCorridorBridgeForScope(scope) {
+  const safeStorage = getBridgeSafeStorage();
   const capturesStorageKey = `${CORRIDOR_ENCOUNTERS_STORAGE_PREFIX}${scope.scopeKey}`;
+  const pendingCapturesStorageKey = `${capturesStorageKey}:pending-replica`;
+  const intentStorageKey = `bunki.intent-journal.v1:${scope.scopeKey}`;
+  const warmupMetaStorageKey = `${intentStorageKey}:warmup-meta`;
   let memCaptures = [];
-  let bufferedPreWarmupCaptures = [];
+  let memPendingReplicaCaptures = [];
+  let memWarmupMeta = { entries: {}, drafts: {}, cmdIdMap: {}, draftIdMap: {} };
+
   const readLocalCaptures = () => {
     if (!safeStorage) return [...memCaptures];
     try {
@@ -23206,17 +23530,68 @@ function getCorridorStudyBridge() {
     }
   };
 
+  const readPendingReplicaCaptures = () => {
+    const list = readPendingReplicaCapturesStore(safeStorage, pendingCapturesStorageKey, memPendingReplicaCaptures);
+    memPendingReplicaCaptures = list;
+    return list;
+  };
+  const writePendingReplicaCaptures = (list) => {
+    memPendingReplicaCaptures = list.slice(-500);
+    writePendingReplicaCapturesStore(safeStorage, pendingCapturesStorageKey, memPendingReplicaCaptures);
+  };
+
+  const readWarmupMeta = () => {
+    const loaded = readWarmupMetaStore(safeStorage, warmupMetaStorageKey, memWarmupMeta);
+    memWarmupMeta = loaded;
+    return loaded;
+  };
+  const writeWarmupMeta = (meta) => {
+    memWarmupMeta = meta;
+    writeWarmupMetaStore(safeStorage, warmupMetaStorageKey, meta);
+  };
+  const tagWarmupEntry = (cmdId) => {
+    if (scope.adapter || !cmdId) return;
+    const meta = readWarmupMeta();
+    meta.entries[cmdId] = {
+      sessionId: CORRIDOR_WARMUP_SESSION_ID,
+      expectedLearner: scope.expectedLearner || null,
+      scopeLearner: scope.learner,
+    };
+    writeWarmupMeta(meta);
+  };
+  const tagWarmupDraft = (draftId, requestCmdId = null) => {
+    if (scope.adapter || !draftId) return;
+    const meta = readWarmupMeta();
+    meta.drafts[draftId] = {
+      sessionId: CORRIDOR_WARMUP_SESSION_ID,
+      expectedLearner: scope.expectedLearner || null,
+      scopeLearner: scope.learner,
+      requestCmdId,
+    };
+    writeWarmupMeta(meta);
+  };
+
   const readCaptures = () => {
     const local = readLocalCaptures();
+    const localById = new Map(local.filter((c) => c?.id).map((c) => [c.id, c]));
     const replicaCaptures = scope.adapter?.backend?.readProjection?.()?.captures;
     if (!Array.isArray(replicaCaptures) || !replicaCaptures.length) return local;
     const byId = new Map();
-    for (const c of replicaCaptures) if (c?.id) byId.set(c.id, c);
+    for (const c of replicaCaptures) {
+      if (!c?.id) continue;
+      const localMatch = localById.get(c.id) || null;
+      const restoredContextKey =
+        c.contextTaskKey ||
+        c.source?.corridorContextKey ||
+        c.source?.passage ||
+        localMatch?.contextTaskKey ||
+        null;
+      byId.set(c.id, restoredContextKey && !c.contextTaskKey ? { ...c, contextTaskKey: restoredContextKey } : c);
+    }
     for (const c of local) if (c?.id && !byId.has(c.id)) byId.set(c.id, c);
     return [...byId.values()].sort((a, b) => (a.ts || 0) - (b.ts || 0));
   };
 
-  const intentStorageKey = `bunki.intent-journal.v1:${scope.scopeKey}`;
   const intentJournal =
     scope.adapter?.intentJournal ||
     createLocalIntentJournal({
@@ -23249,9 +23624,15 @@ function getCorridorStudyBridge() {
       const r = normalizeMatchReading(entryReading || '');
       return !r || r === normReading;
     };
+    const seqCompatible = (entry) => {
+      if (!normSeq) return true;
+      const s = entry?.entrySeq ?? entry?.seq ?? null;
+      return s == null || s === '' || String(s) === normSeq;
+    };
 
-    // 1. Check active catalog (shared-study adapter + confirmed drafts) with strict
-    //    (surface/lemma, reading, entrySeq) agreement — an entrySeq NEVER overrides a conflicting reading!
+    // 1. Check active catalog (shared-study adapter + manual cards + confirmed drafts) with strict
+    //    (surface/lemma, reading, entrySeq) agreement — an explicit entrySeq NEVER matches a
+    //    conflicting entrySeq or overrides a conflicting reading!
     const activeCatalog = buildCorridorCatalog(scope.adapter, intentJournal);
     if (activeCatalog.length) {
       const surfaceMatches = activeCatalog.filter(
@@ -23265,21 +23646,22 @@ function getCorridorStudyBridge() {
           if (seqHits.length) {
             const seqAndReading = seqHits.find((entry) => readingCompatible(entry.reading));
             if (seqAndReading) return seqAndReading.taskKey;
-            // All candidates with this entrySeq carry a DIFFERENT explicit reading: reject!
             return null;
           }
         }
-        if (normReading) {
-          const readHit = surfaceMatches.find((entry) => {
-            const r = normalizeMatchReading(entry.reading || '');
-            return r && r === normReading;
-          });
-          if (readHit) return readHit.taskKey;
-          // If all matching catalog entries carry a different explicit reading, NEVER collide!
-          const unspecified = surfaceMatches.find((entry) => !normalizeMatchReading(entry.reading || ''));
-          if (unspecified) return unspecified.taskKey;
-        } else {
-          return surfaceMatches[0].taskKey;
+        const compatibleMatches = surfaceMatches.filter(seqCompatible);
+        if (compatibleMatches.length) {
+          if (normReading) {
+            const readHit = compatibleMatches.find((entry) => {
+              const r = normalizeMatchReading(entry.reading || '');
+              return r && r === normReading;
+            });
+            if (readHit) return readHit.taskKey;
+            const unspecified = compatibleMatches.find((entry) => !normalizeMatchReading(entry.reading || ''));
+            if (unspecified) return unspecified.taskKey;
+          } else {
+            return compatibleMatches[0].taskKey;
+          }
         }
       }
     }
@@ -23287,8 +23669,9 @@ function getCorridorStudyBridge() {
     // 2. Check Corridor's saved `S.taken` with strict reading & entrySeq compatibility
     const takenCandidates = (S.taken || []).filter((row) => row.t === 'word' && row.id === normSurface);
     for (const row of takenCandidates) {
-      if (normSeq && row.entrySeq && String(row.entrySeq) !== normSeq) continue;
       const rowRec = lookup(row.id, row.entrySeq, row.cueReading);
+      const rowSeq = row.entrySeq ?? rowRec?.seq ?? null;
+      if (normSeq && rowSeq && String(rowSeq) !== normSeq) continue;
       const rowReading = normalizeMatchReading(row.cueReading || rowRec?.r || '');
       if (normReading && rowReading && rowReading !== normReading) continue;
       return `word:${row.id}`;
@@ -23297,17 +23680,19 @@ function getCorridorStudyBridge() {
   };
 
   const resolveCanonicalDraftTaskKey = (draft, fallbackTaskKey = null) => {
-    if (nonEmptyString(fallbackTaskKey) && !String(fallbackTaskKey).startsWith('draft:')) {
-      return fallbackTaskKey;
-    }
-    if (nonEmptyString(draft?.taskKey) && !String(draft.taskKey).startsWith('draft:')) {
-      return draft.taskKey;
-    }
     const surface = String(draft?.surface || draft?.word || '').trim();
     const reading = String(draft?.reading || '').trim();
+    if (nonEmptyString(fallbackTaskKey) && !String(fallbackTaskKey).startsWith('draft:')) {
+      // Avoid collapsing reading-differentiated drafts onto a bare `word:<surface>` key when a reading is known.
+      if (!reading || fallbackTaskKey !== `word:${surface}`) return fallbackTaskKey;
+    }
+    if (nonEmptyString(draft?.taskKey) && !String(draft.taskKey).startsWith('draft:')) {
+      if (!reading || draft.taskKey !== `word:${surface}`) return draft.taskKey;
+    }
     const matched = surface ? resolveTargetTaskKey(surface, reading, draft?.entrySeq || null) : null;
     if (matched) return matched;
-    if (surface) return `word:${surface}`;
+    const fallbackWordKey = canonicalFallbackWordTaskKey(surface, reading);
+    if (fallbackWordKey) return fallbackWordKey;
     if (nonEmptyString(fallbackTaskKey)) return fallbackTaskKey;
     if (nonEmptyString(draft?.taskKey)) return draft.taskKey;
     if (nonEmptyString(draft?.draftId)) return `draft:${draft.draftId}`;
@@ -23320,21 +23705,17 @@ function getCorridorStudyBridge() {
     if (!ownsActiveCardRequest(intentJournal.readProjection(), entry?.cmdId)) {
       return;
     }
-    const draftId = `draft:${entry.cmdId}`;
+    const initialDraftId = `draft:${entry.cmdId}`;
     const surface = String(action.surface || '').trim();
     const reading = String(action.reading || '').trim();
     const contextSentence = String(action.contextSentence || '').trim();
-    const requestHook =
-      scope.adapter?.requestCardDraft ||
-      globalThis.bunkiSharedStudyHost?.requestCardDraft ||
-      null;
     const initialTaskKey =
-      resolveTargetTaskKey(surface, reading) || (surface ? `word:${surface}` : `draft:${entry.cmdId}`);
+      resolveTargetTaskKey(surface, reading) ||
+      canonicalFallbackWordTaskKey(surface, reading) ||
+      initialDraftId;
 
-    // Non-blocking per-job draft lifecycle: create pending job immediately, then resolve
-    // asynchronously without blocking any other ready draft.
-    intentJournal.updateDraft(draftId, {
-      draftId,
+    intentJournal.updateDraft(initialDraftId, {
+      draftId: initialDraftId,
       requestCmdId: entry.cmdId,
       word: surface,
       surface,
@@ -23344,33 +23725,71 @@ function getCorridorStudyBridge() {
       taskKey: initialTaskKey,
       status: 'pending',
     });
+    tagWarmupDraft(initialDraftId, entry.cmdId);
 
-    const isRequestStillOwned = () => ownsActiveCardRequest(intentJournal.readProjection(), entry.cmdId);
-    const pruneInactiveDraft = () => {
-      const current = intentJournal.readDrafts();
-      if (current.some((d) => d?.draftId === draftId || d?.requestCmdId === entry.cmdId)) {
-        intentJournal.setDrafts(current.filter((d) => d?.draftId !== draftId && d?.requestCmdId !== entry.cmdId));
+    // Dynamically resolve the CURRENT active journal if the pre-warmup request migrated to an
+    // adopted same-learner adapter, while NEVER routing unmigrated work into another learner!
+    const resolveLiveTarget = () => {
+      const migratedCmdId = preWarmupCmdIdMap.get(entry.cmdId) || null;
+      if (migratedCmdId) {
+        const liveBridge = getCorridorStudyBridge();
+        const liveJournal = liveBridge.intentJournal || intentJournal;
+        const liveDraftId = preWarmupDraftIdMap.get(initialDraftId) || `draft:${migratedCmdId}`;
+        return {
+          liveBridge,
+          liveJournal,
+          liveCmdId: migratedCmdId,
+          liveDraftId,
+        };
+      }
+      return {
+        liveBridge: bridge,
+        liveJournal: intentJournal,
+        liveCmdId: entry.cmdId,
+        liveDraftId: initialDraftId,
+      };
+    };
+
+    const isRequestStillOwned = (target) =>
+      ownsActiveCardRequest(target.liveJournal.readProjection(), target.liveCmdId);
+    const persistCancelledTombstone = (target) => {
+      const current = target.liveJournal.readDrafts();
+      const matching = current.filter(
+        (d) => d && (d.draftId === target.liveDraftId || d.requestCmdId === target.liveCmdId),
+      );
+      for (const d of matching) {
+        if (d.status !== 'cancelled') {
+          target.liveJournal.updateDraft(d.draftId, { status: 'cancelled', cancelledAt: Date.now() });
+        }
       }
     };
 
     const resolveDraft = async () => {
       try {
-        if (!isRequestStillOwned()) {
-          pruneInactiveDraft();
+        let target = resolveLiveTarget();
+        if (!isRequestStillOwned(target)) {
+          persistCancelledTombstone(target);
           return;
         }
+        const requestHook =
+          target.liveBridge?.adapter?.requestCardDraft ||
+          scope.adapter?.requestCardDraft ||
+          globalThis.bunkiSharedStudyHost?.requestCardDraft ||
+          null;
         if (typeof requestHook === 'function') {
           const generated = await requestHook({
-            draftId,
-            cmdId: entry.cmdId,
+            draftId: target.liveDraftId,
+            cmdId: target.liveCmdId,
             surface,
             reading,
             contextTaskKey: action.contextTaskKey || null,
             sentenceHash: action.sentenceHash || null,
             contextSentence,
           });
-          if (!isRequestStillOwned()) {
-            pruneInactiveDraft();
+          // Re-resolve AFTER await in case shared-study adapter arrived while the job was in flight!
+          target = resolveLiveTarget();
+          if (!isRequestStillOwned(target)) {
+            persistCancelledTombstone(target);
             return;
           }
           if (generated && typeof generated === 'object') {
@@ -23378,12 +23797,13 @@ function getCorridorStudyBridge() {
             const genRead = generated.reading ?? reading;
             const genTaskKey =
               generated.taskKey ||
-              resolveTargetTaskKey(genSurf, genRead) ||
-              (genSurf ? `word:${genSurf}` : initialTaskKey);
-            intentJournal.updateDraft(draftId, {
+              target.liveBridge.resolveTargetTaskKey?.(genSurf, genRead) ||
+              canonicalFallbackWordTaskKey(genSurf, genRead) ||
+              initialTaskKey;
+            target.liveJournal.updateDraft(target.liveDraftId, {
               ...generated,
-              draftId,
-              requestCmdId: entry.cmdId,
+              draftId: target.liveDraftId,
+              requestCmdId: target.liveCmdId,
               word: generated.word || surface,
               surface: genSurf,
               reading: genRead,
@@ -23391,6 +23811,7 @@ function getCorridorStudyBridge() {
               taskKey: genTaskKey,
               status: generated.status || 'ready',
             });
+            if (target.liveJournal === intentJournal) tagWarmupDraft(target.liveDraftId, target.liveCmdId);
             notifySheetOrWords();
             return;
           }
@@ -23398,16 +23819,19 @@ function getCorridorStudyBridge() {
         const dictRec = lookup(surface, null, reading || null);
         const resolvedReading = reading || dictRec?.r || '';
         const resolvedMeaning = Array.isArray(dictRec?.m) && dictRec.m.length ? dictRec.m[0] : '';
-        if (!isRequestStillOwned()) {
-          pruneInactiveDraft();
+        target = resolveLiveTarget();
+        if (!isRequestStillOwned(target)) {
+          persistCancelledTombstone(target);
           return;
         }
         const resolvedTaskKey =
-          resolveTargetTaskKey(surface, resolvedReading) || (surface ? `word:${surface}` : initialTaskKey);
+          target.liveBridge.resolveTargetTaskKey?.(surface, resolvedReading) ||
+          canonicalFallbackWordTaskKey(surface, resolvedReading) ||
+          initialTaskKey;
         if (dictRec || contextSentence) {
-          intentJournal.updateDraft(draftId, {
-            draftId,
-            requestCmdId: entry.cmdId,
+          target.liveJournal.updateDraft(target.liveDraftId, {
+            draftId: target.liveDraftId,
+            requestCmdId: target.liveCmdId,
             word: surface,
             surface,
             reading: resolvedReading,
@@ -23417,9 +23841,9 @@ function getCorridorStudyBridge() {
             status: 'ready',
           });
         } else {
-          intentJournal.updateDraft(draftId, {
-            draftId,
-            requestCmdId: entry.cmdId,
+          target.liveJournal.updateDraft(target.liveDraftId, {
+            draftId: target.liveDraftId,
+            requestCmdId: target.liveCmdId,
             word: surface,
             surface,
             reading: resolvedReading,
@@ -23429,16 +23853,18 @@ function getCorridorStudyBridge() {
             status: 'failed',
           });
         }
+        if (target.liveJournal === intentJournal) tagWarmupDraft(target.liveDraftId, target.liveCmdId);
         notifySheetOrWords();
       } catch {
-        if (!isRequestStillOwned()) {
-          pruneInactiveDraft();
+        const target = resolveLiveTarget();
+        if (!isRequestStillOwned(target)) {
+          persistCancelledTombstone(target);
           return;
         }
         try {
-          intentJournal.updateDraft(draftId, {
-            draftId,
-            requestCmdId: entry.cmdId,
+          target.liveJournal.updateDraft(target.liveDraftId, {
+            draftId: target.liveDraftId,
+            requestCmdId: target.liveCmdId,
             word: surface,
             surface,
             reading,
@@ -23458,15 +23884,50 @@ function getCorridorStudyBridge() {
     adapter: scope.adapter,
     intentJournal,
     readCaptures,
-    _clearPreWarmupEntries() {
-      if (safeStorage) {
-        try { safeStorage.removeItem(intentStorageKey); } catch { /* ignore */ }
+    _readWarmupMeta: readWarmupMeta,
+    _pruneMigratedPreWarmupState(succeededCmdIds, succeededDraftIds, nextMeta) {
+      if (succeededCmdIds?.size) {
+        for (const id of succeededCmdIds) delete nextMeta.entries[id];
+      }
+      if (succeededDraftIds?.size) {
+        for (const id of succeededDraftIds) delete nextMeta.drafts[id];
+      }
+      writeWarmupMeta(nextMeta);
+      if (safeStorage && (succeededCmdIds?.size || succeededDraftIds?.size)) {
+        try {
+          const raw = safeStorage.getItem(intentStorageKey);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+              if (Array.isArray(parsed.entries) && succeededCmdIds?.size) {
+                parsed.entries = parsed.entries.filter((e) => !(e?.cmdId && succeededCmdIds.has(e.cmdId)));
+              }
+              if (Array.isArray(parsed.drafts) && succeededDraftIds?.size) {
+                parsed.drafts = parsed.drafts.filter((d) => !(d?.draftId && succeededDraftIds.has(d.draftId)));
+              }
+              const stillHasEntries = Array.isArray(parsed.entries) && parsed.entries.length > 0;
+              const stillHasDrafts = Array.isArray(parsed.drafts) && parsed.drafts.length > 0;
+              if (!stillHasEntries && !stillHasDrafts) safeStorage.removeItem(intentStorageKey);
+              else safeStorage.setItem(intentStorageKey, JSON.stringify(parsed));
+            }
+          }
+        } catch { /* ignore storage errors */ }
       }
     },
-    _takeBufferedCaptures() {
-      const taken = bufferedPreWarmupCaptures;
-      bufferedPreWarmupCaptures = [];
-      return taken;
+    _peekPendingReplicaCaptures() {
+      return readPendingReplicaCaptures();
+    },
+    _ackPendingReplicaCapture(provisionalId, acceptedEventId) {
+      const remaining = readPendingReplicaCaptures().filter((item) => item?.id !== provisionalId);
+      writePendingReplicaCaptures(remaining);
+      if (acceptedEventId) {
+        const cur = readLocalCaptures();
+        const idx = cur.findIndex((c) => c?.id === provisionalId);
+        if (idx >= 0) {
+          cur[idx] = { ...cur[idx], id: acceptedEventId };
+          writeLocalCaptures(cur);
+        }
+      }
     },
     addCapture(capture) {
       if (!capture || typeof capture !== 'object' || !capture.surface) return null;
@@ -23494,8 +23955,6 @@ function getCorridorStudyBridge() {
           )
             .then((res) => {
               if (res?.persisted && res.eventId && ['durable', 'observation-only'].includes(res.kind)) {
-                // Reconcile the provisional local capture to the replica's accepted eventId
-                // so readCaptures() deduplicates cleanly by accepted event ID!
                 const cur = readLocalCaptures();
                 const idx = cur.findIndex((c) => c?.id === provisionalId);
                 if (idx >= 0) {
@@ -23514,7 +23973,15 @@ function getCorridorStudyBridge() {
           });
         }
       } else if (!scope.adapter) {
-        bufferedPreWarmupCaptures.push({ ...capture });
+        const pending = readPendingReplicaCaptures();
+        pending.push({
+          id: provisionalId,
+          sessionId: CORRIDOR_WARMUP_SESSION_ID,
+          expectedLearner: scope.expectedLearner || null,
+          scopeLearner: scope.learner,
+          capture: { ...capture, id: provisionalId },
+        });
+        writePendingReplicaCaptures(pending);
       }
       return entry;
     },
@@ -23525,21 +23992,25 @@ function getCorridorStudyBridge() {
       if (!action?.type) return null;
       if (action.type === 'queue-pin' && action.taskKey) {
         const entry = intentJournal.append('queue-pin', { taskKey: action.taskKey });
+        tagWarmupEntry(entry?.cmdId);
         triggerSync();
         return entry;
       }
       if (action.type === 'queue-unpin' && action.taskKey) {
         const entry = intentJournal.append('queue-unpin', { taskKey: action.taskKey });
+        tagWarmupEntry(entry?.cmdId);
         triggerSync();
         return entry;
       }
       if (action.type === 'new-skip' && action.taskKey) {
         const entry = intentJournal.append('new-skip', { taskKey: action.taskKey });
+        tagWarmupEntry(entry?.cmdId);
         triggerSync();
         return entry;
       }
       if (action.type === 'new-unskip' && action.taskKey) {
         const entry = intentJournal.append('new-unskip', { taskKey: action.taskKey });
+        tagWarmupEntry(entry?.cmdId);
         triggerSync();
         return entry;
       }
@@ -23554,6 +24025,7 @@ function getCorridorStudyBridge() {
           ...(resolvedSentenceHash ? { sentenceHash: resolvedSentenceHash } : {}),
           contextSentence: action.contextSentence || '',
         });
+        tagWarmupEntry(entry?.cmdId);
         if (action.generateDraft !== false) {
           runPerJobDraftGeneration(entry, { ...action, sentenceHash: resolvedSentenceHash });
         }
@@ -23563,11 +24035,47 @@ function getCorridorStudyBridge() {
       if (action.type === 'draft-confirm' && action.draftId && action.disposition) {
         const rawDraft = intentJournal.readDrafts().find((d) => d && d.draftId === action.draftId) || null;
         const resolvedTaskKey = resolveCanonicalDraftTaskKey(rawDraft, action.taskKey);
+        const isStudyableDisposition =
+          action.disposition === 'add-to-study' || action.disposition === 'save-and-study-next';
+        const hasRealBackendCreate =
+          isStudyableDisposition && typeof scope.adapter?.backend?.createManualCard === 'function';
+        const backendCatalog =
+          typeof scope.adapter?.backend?.catalogEntries === 'function'
+            ? scope.adapter.backend.catalogEntries()
+            : [];
+        const alreadyRegisteredInBackend = Boolean(
+          resolvedTaskKey && backendCatalog.some((e) => e?.taskKey === resolvedTaskKey),
+        );
+        if (hasRealBackendCreate && !alreadyRegisteredInBackend && rawDraft) {
+          const surface = String(rawDraft.surface || rawDraft.word || '').trim();
+          const reading = String(rawDraft.reading || surface).trim();
+          const meaning = String(rawDraft.meaning || rawDraft.gloss || surface).trim();
+          const example = String(rawDraft.sentenceJa || rawDraft.example || surface).trim();
+          const note = String(rawDraft.note || '').trim();
+          return Promise.resolve(
+            scope.adapter.backend.createManualCard({ word: surface, reading, meaning, example, note }),
+          ).then((created) => {
+            if (!created?.taskKey || !['durable', 'observation-only'].includes(created.kind)) {
+              return null;
+            }
+            const realTaskKey = created.taskKey;
+            intentJournal.updateDraft(action.draftId, { taskKey: realTaskKey });
+            const entry = intentJournal.append('draft-confirm', {
+              draftId: action.draftId,
+              disposition: action.disposition,
+              taskKey: realTaskKey,
+            });
+            triggerSync();
+            notifySheetOrWords();
+            return entry;
+          });
+        }
         const entry = intentJournal.append('draft-confirm', {
           draftId: action.draftId,
           disposition: action.disposition,
           ...(resolvedTaskKey ? { taskKey: resolvedTaskKey } : {}),
         });
+        tagWarmupEntry(entry?.cmdId);
         // NEVER mutate a shadow `status: 'confirmed'` or `disposition` on the stored draft object —
         // displayed disposition MUST derive strictly from `intentJournal.readProjection().drafts`
         // so guarded `Undo(cmdId)` immediately restores the draft to undisposed `ready`.
@@ -23576,9 +24084,14 @@ function getCorridorStudyBridge() {
       }
       if (action.type === 'undo' && action.targetCmdId) {
         const entry = intentJournal.append('undo', { targetCmdId: action.targetCmdId });
+        tagWarmupEntry(entry?.cmdId);
+        // Persist a cancellation tombstone on request-linked drafts so storage union-merges
+        // NEVER resurrect cancelled drafts after reload or identical re-request!
         const currentDrafts = intentJournal.readDrafts();
-        if (currentDrafts.some((d) => d?.requestCmdId === action.targetCmdId)) {
-          intentJournal.setDrafts(currentDrafts.filter((d) => d?.requestCmdId !== action.targetCmdId));
+        for (const d of currentDrafts) {
+          if (d?.requestCmdId === action.targetCmdId && d.status !== 'cancelled') {
+            intentJournal.updateDraft(d.draftId, { status: 'cancelled', cancelledAt: Date.now() });
+          }
         }
         triggerSync();
         return entry;
@@ -23587,6 +24100,16 @@ function getCorridorStudyBridge() {
     },
   };
 
+  return bridge;
+}
+
+function getCorridorStudyBridge() {
+  if (globalThis.__BUNKI_SHARED_INTENT_BRIDGE__) return globalThis.__BUNKI_SHARED_INTENT_BRIDGE__;
+  const scope = activeCorridorLearnerScope();
+  if (corridorStudyBridgeCache && corridorStudyBridgeScopeKey === scope.scopeKey) {
+    return corridorStudyBridgeCache;
+  }
+  const bridge = createCorridorBridgeForScope(scope);
   corridorStudyBridgeCache = bridge;
   corridorStudyBridgeScopeKey = scope.scopeKey;
   return bridge;
@@ -23595,14 +24118,9 @@ function getCorridorStudyBridge() {
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('bunki-shared-study-adapter-ready', () => {
     const ready = globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ || null;
-    if (ready?.intentJournal && ready?.backend && corridorStudyBridgeCache && !corridorStudyBridgeCache.adapter) {
-      migratePreWarmupBridgeToAdapter(corridorStudyBridgeCache, ready);
+    if (ready?.intentJournal && ready?.backend) {
+      adoptSharedStudyAdapter(ready);
     }
-    corridorStudyBridgeCache = null;
-    corridorStudyBridgeScopeKey = null;
-    const top = S.stack?.[S.stack.length - 1] || null;
-    if (top?.t === 'word') refreshWordSheet(top);
-    else if (S.view === 'words') render();
   });
 }
 
@@ -23627,6 +24145,12 @@ if (typeof window !== 'undefined') {
     getPosterHost: posterHost,
     getDeckHost: () => loadDeckHost().then(() => deckHost()),
     buildReplicaCapturePayload,
+    adoptSharedStudyAdapter,
+    migratePreWarmupBridgeToAdapter,
+    projectDraftsWithIntent,
+    buildPage,
+    discardPagePrebuilt,
+    destroyKanjiSheetResources,
     keepWord,
     saveWord,
     commitStorePatch,
@@ -33139,7 +33663,7 @@ function refreshWordSheet(node) {
   // G1 · a page built ahead and not yet shown is built again with what arrived, at idle
   if (pagePrebuilt?.node === node) {
     const anchor = miniAnchor;
-    pagePrebuilt = null;
+    discardPagePrebuilt();
     schedulePagePrebuild(node, anchor);
     return;
   }
@@ -33659,8 +34183,12 @@ function renderWordNode(sheet, node) {
           repaintSheetPreservingScroll();
         },
         onIntentAction: (action) => {
-          bridge.dispatchIntentAction(action);
-          repaintSheetPreservingScroll();
+          const result = bridge.dispatchIntentAction(action);
+          if (result && typeof result.then === 'function') {
+            void result.then(() => repaintSheetPreservingScroll());
+          } else {
+            repaintSheetPreservingScroll();
+          }
         },
         onPracticeOnce: (practiceCtx) => {
           launchUngradedPracticeOnce(
@@ -34578,6 +35106,11 @@ function posterHost() {
     async lightStarInFsrs(ch) {
       try {
         if (!ch || !recordWritable()) return false;
+        // Cold Poster enrollment MUST load Wall & kanji-indexes for non-core Wall kanji (e.g. 丐)
+        // before attempting capture!
+        if (!D.kanji?.[ch] && (!D.wallChars?.has(ch) || !D.kanjiIndexes?.entries)) {
+          await ensureCanonicalSheetData({ needPartsGraph: false, rerender: false });
+        }
         const key = srsKey('kanji', ch);
         if (capturePending.has(key)) return false;
         const existing = (S.taken || []).find((r) => r.t === 'kanji' && r.id === ch) || null;
@@ -36934,6 +37467,12 @@ const PREBUILD_AFTER_MS = 360; // after the slip's own arrival, so the two never
 let pagePrebuilt = null; // { key, node, page }
 let pagePrebuildCancel = null;
 let pageEpoch = 0; // bumped by every render(): a page built or kept against an older state is not used
+function discardPagePrebuilt() {
+  if (pagePrebuilt?.page && typeof destroyKanjiSheetResources === 'function') {
+    destroyKanjiSheetResources(pagePrebuilt.page);
+  }
+  pagePrebuilt = null;
+}
 function pageKey(node, depth) {
   const lists = Object.entries(S.lists || {}).map(([name, rows]) => `${name}:${rows?.length || 0}`).join(',');
   return JSON.stringify([node.t, node.id, String(node.seq ?? ''), node.reading || '', node.from?.passage || '',
@@ -36979,6 +37518,7 @@ function prebuildPage(node, anchor) {
   const depth = S.stack.length + 1;
   const key = pageKey(node, depth);
   if (pagePrebuilt?.key === key) return;
+  discardPagePrebuilt();
   const page = buildPage(node, { path: [...S.stack, node] });
   page.dataset.built = 'ahead'; // the verifier's witness that the tap only mounted it
   page.dataset.builtWith = builtWith(node);
@@ -37002,7 +37542,11 @@ function takePrebuiltPage(node, depth) {
   pagePrebuildCancel = null;
   const ready = pagePrebuilt;
   pagePrebuilt = null;
-  return ready && ready.key === pageKey(node, depth) ? ready : null;
+  if (ready && ready.key === pageKey(node, depth)) return ready;
+  if (ready?.page && typeof destroyKanjiSheetResources === 'function') {
+    destroyKanjiSheetResources(ready.page);
+  }
+  return null;
 }
 
 /* ---------------------------------------------- G1 · the phone's own truth (BRIEF Added 2)
@@ -39523,8 +40067,12 @@ function renderWordsDoors(main) {
           render();
         },
         onIntentAction: (action) => {
-          bridge.dispatchIntentAction(action);
-          render();
+          const result = bridge.dispatchIntentAction(action);
+          if (result && typeof result.then === 'function') {
+            void result.then(() => render());
+          } else {
+            render();
+          }
         },
         onPracticeOnce: (practiceCtx) => {
           launchUngradedPracticeOnce(document.body, practiceCtx, { tx, bi });

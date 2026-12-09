@@ -323,36 +323,46 @@ function lrTrailingHiragana(surface) {
   return scalars.slice(i).join('');
 }
 
-function lrDeriveSiblingReadingsMap(groupReadings, surfaces, okuriList, extraSurfaces = []) {
+function lrDeriveSiblingReadingsMap(groupReadings, surfaces, okuriList, extraSurfaces = [], preferredReading = '') {
   const map = {};
+  const allBySurface = {};
   const reads = (Array.isArray(groupReadings) ? groupReadings : [])
     .map(normalizeReadingKey)
     .filter(Boolean);
+  const normPref = normalizeReadingKey(preferredReading);
   const surfList = Array.isArray(surfaces) ? surfaces : [];
   const okuList = Array.isArray(okuriList) ? okuriList : [];
+  const pickPreferred = (list) => (normPref && list.includes(normPref) ? normPref : list[0] || '');
   for (let si = 0; si < surfList.length; si += 1) {
     const s = surfList[si];
     if (!s) continue;
     const derived = lrDeriveOfficialReadingsForSurface(reads, surfList, okuList, si);
-    if (derived.length) map[s] = derived[0];
+    if (derived.length) {
+      allBySurface[s] = derived;
+      map[s] = pickPreferred(derived);
+    }
   }
   for (const extra of extraSurfaces) {
     const s = String(extra || '').trim();
     if (!s || map[s]) continue;
     if (reads.length === 1) {
+      allBySurface[s] = [reads[0]];
       map[s] = reads[0];
       continue;
     }
     const trailing = normalizeReadingKey(lrTrailingHiragana(s));
     if (trailing) {
-      const hit = reads.find((r) => r.endsWith(trailing));
-      if (hit) map[s] = hit;
+      const hits = reads.filter((r) => r.endsWith(trailing));
+      if (hits.length) {
+        allBySurface[s] = hits;
+        map[s] = pickPreferred(hits);
+      }
     }
   }
-  return map;
+  return { readingBySurface: map, readingsBySurface: allBySurface };
 }
 
-function lrBuildOfficialRecordFromSkyRow(row, meta, surfaceFallback = '') {
+function lrBuildOfficialRecordFromSkyRow(row, meta, surfaceFallback = '', preferredReading = '') {
   const surface = row.surface || surfaceFallback;
   const groupReadings = String(row.reading || String(row.group || '').replace(/^\d+:/u, ''))
     .split('・')
@@ -361,11 +371,13 @@ function lrBuildOfficialRecordFromSkyRow(row, meta, surfaceFallback = '') {
   const officialReadings = Array.isArray(row.officialReadings)
     ? [...row.officialReadings]
     : [...groupReadings];
+  const normPref = normalizeReadingKey(preferredReading);
 
   return {
     id: row.id || '',
     group: row.group || '',
     reading: row.reading || '',
+    ...(normPref ? { selectedReading: normPref } : {}),
     officialReadings,
     surface,
     okurigana: row.okurigana ?? '',
@@ -382,11 +394,12 @@ function lrBuildOfficialRecordFromSkyRow(row, meta, surfaceFallback = '') {
           const okurigana = Array.isArray(o.okurigana) ? [...o.okurigana] : [String(o.okurigana ?? '')];
           const inTheSky = Array.isArray(o.inTheSky) ? [...o.inTheSky] : [];
           const splitSurfaces = lrSplitSurfaceTokens(written);
-          const readingBySurface = lrDeriveSiblingReadingsMap(
+          const { readingBySurface, readingsBySurface } = lrDeriveSiblingReadingsMap(
             groupReadings,
             splitSurfaces,
             okurigana,
             inTheSky,
+            normPref,
           );
           return {
             written,
@@ -401,6 +414,7 @@ function lrBuildOfficialRecordFromSkyRow(row, meta, surfaceFallback = '') {
             printed_page: o.printed_page ?? null,
             inTheSky,
             readingBySurface,
+            readingsBySurface,
           };
         })
       : [],
@@ -448,7 +462,7 @@ function lrBuildEntriesLookup(ijiDokunEntries, meta) {
               ? other.surfaces
               : lrSplitSurfaceTokens(other.surface || other.kanji || '');
           const otherOkuri = Array.isArray(other.okurigana) ? [...other.okurigana] : [''];
-          const readingBySurface = lrDeriveSiblingReadingsMap(
+          const { readingBySurface, readingsBySurface } = lrDeriveSiblingReadingsMap(
             entryReadings,
             otherSurfaces,
             otherOkuri,
@@ -466,6 +480,7 @@ function lrBuildEntriesLookup(ijiDokunEntries, meta) {
             printed_page: other.printed_page ?? entry.printed_page ?? null,
             inTheSky: [],
             readingBySurface,
+            readingsBySurface,
           };
         });
 
@@ -532,18 +547,31 @@ function lrCreateIjiDokunIndex(ijiDokunSky, ijiDokunEntries) {
       if (!normReading) return null;
       const key = `${surface}|${normReading}`;
       if (skyByWordReading && lrOwns(skyByWordReading, key)) {
-        return lrBuildOfficialRecordFromSkyRow(skyByWordReading[key], meta, surface);
+        return lrBuildOfficialRecordFromSkyRow(skyByWordReading[key], meta, surface, normReading);
       }
       if (entriesIdx.bySurfaceReading.has(key)) {
         const hit = entriesIdx.bySurfaceReading.get(key);
         return {
           ...hit,
+          selectedReading: normReading,
           officialReadings: [...hit.officialReadings],
-          others: hit.others.map((o) => ({
-            ...o,
-            okurigana: [...o.okurigana],
-            inTheSky: [...o.inTheSky],
-          })),
+          others: hit.others.map((o) => {
+            const preferredMap = { ...(o.readingBySurface || {}) };
+            if (o.readingsBySurface) {
+              for (const [surf, reads] of Object.entries(o.readingsBySurface)) {
+                if (Array.isArray(reads) && reads.includes(normReading)) {
+                  preferredMap[surf] = normReading;
+                }
+              }
+            }
+            return {
+              ...o,
+              okurigana: [...o.okurigana],
+              inTheSky: [...o.inTheSky],
+              readingBySurface: preferredMap,
+              readingsBySurface: o.readingsBySurface ? { ...o.readingsBySurface } : {},
+            };
+          }),
           footnotes: [...hit.footnotes],
           source: { ...hit.source },
         };

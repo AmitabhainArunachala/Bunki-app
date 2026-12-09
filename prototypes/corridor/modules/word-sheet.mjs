@@ -73,6 +73,9 @@ function wsIsFsrsAdmitted(taskKey, fsrsProjection) {
 }
 
 function wsResolveOfficialSiblingReading(formWord, other, officialIji, forms, idx) {
+  const preferred = normalizeReadingKey(officialIji?.selectedReading || '');
+  const attested = other?.readingsBySurface?.[formWord];
+  if (preferred && Array.isArray(attested) && attested.includes(preferred)) return preferred;
   if (other?.readingBySurface?.[formWord]) return other.readingBySurface[formWord];
   if (Array.isArray(other?.readings) && other.readings[idx]) return other.readings[idx];
   const groupReads = String(
@@ -92,10 +95,29 @@ function wsResolveOfficialSiblingReading(formWord, other, officialIji, forms, id
   }
   const trailing = normalizeReadingKey(scalars.slice(i).join(''));
   if (trailing) {
-    const hit = groupReads.find((r) => r.endsWith(trailing));
-    if (hit) return hit;
+    const hits = groupReads.filter((r) => r.endsWith(trailing));
+    if (preferred && hits.includes(preferred)) return preferred;
+    if (hits.length) return hits[0];
   }
   return '';
+}
+
+function wsFallbackDraftTaskKey(draft) {
+  const surf = String(draft?.surface || draft?.word || '').trim();
+  if (!surf) return draft?.draftId ? `draft:${draft.draftId}` : null;
+  const read = normalizeReadingKey(draft?.reading || '');
+  return read ? `word:${surf}|${read}` : `word:${surf}`;
+}
+
+function wsExternalLink(doc, href, label) {
+  const safe = /^https:\/\//u.test(String(href || '')) ? String(href) : '';
+  if (!safe) return doc.createTextNode(label || '');
+  const a = doc.createElement('a');
+  a.href = safe;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.textContent = label || safe;
+  return a;
 }
 
 function wsEl(doc, tag, cls = '', text = null) {
@@ -916,11 +938,7 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
     projectedDraft?.taskKey ||
     matchedDraft?.taskKey ||
     ctx.targetTaskKey ||
-    (matchedDraft?.surface || matchedDraft?.word
-      ? `word:${matchedDraft.surface || matchedDraft.word}`
-      : matchedDraft?.draftId
-        ? `draft:${matchedDraft.draftId}`
-        : null);
+    wsFallbackDraftTaskKey(matchedDraft);
 
   if (draftReadyAndUndisposed) {
     addAction('ws-act-primary', 'draft-save', '保存', 'Save', () => {
@@ -1092,20 +1110,22 @@ function appendCanonicalWordSheetLayers(sheet, node, wordInfo = {}, deps = {}) {
     );
   }
   if (officialIji) {
+    const licLabel = officialIji.licence || 'CC BY 4.0';
     const licUrl = officialIji.licenceUrl || 'https://creativecommons.org/licenses/by/4.0/legalcode';
+    const pdfUrl = officialIji.source?.url || WS_IJI_DEFAULT_URL;
     const termsUrl = officialIji.source?.termsUrl || 'https://www.mext.go.jp/b_menu/1351168.htm';
     const termsTitle = officialIji.source?.termsTitle || '文部科学省ウェブサイト利用規約';
-    sourceNotes.push(
-      wsEl(
-        doc,
-        'p',
-        'fine',
-        `${officialIji.attribution || '文化庁「異字同訓」の漢字の使い分け例'} (${officialIji.licence || 'CC BY 4.0'} · ${licUrl}) · ${officialIji.source?.url || WS_IJI_DEFAULT_URL}`,
-      ),
+    const attrP = wsEl(doc, 'p', 'fine');
+    attrP.append(
+      doc.createTextNode(`${officialIji.attribution || '文化庁「異字同訓」の漢字の使い分け例'} (`),
+      wsExternalLink(doc, licUrl, licLabel),
+      doc.createTextNode(') · '),
+      wsExternalLink(doc, pdfUrl, pdfUrl),
     );
-    sourceNotes.push(
-      wsEl(doc, 'p', 'fine', `${termsTitle}: ${termsUrl}`),
-    );
+    sourceNotes.push(attrP);
+    const termsP = wsEl(doc, 'p', 'fine');
+    termsP.append(doc.createTextNode(`${termsTitle}: `), wsExternalLink(doc, termsUrl, termsUrl));
+    sourceNotes.push(termsP);
     if (officialIji.noEndorsement) {
       sourceNotes.push(wsEl(doc, 'p', 'fine', officialIji.noEndorsement));
     }
@@ -1485,11 +1505,7 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
         const canonicalTaskKey =
           proj?.taskKey ||
           draft.taskKey ||
-          (draft.surface || draft.word
-            ? `word:${draft.surface || draft.word}`
-            : draft.draftId
-              ? `draft:${draft.draftId}`
-              : null);
+          wsFallbackDraftTaskKey(draft);
         const card = wsEl(doc, 'article', 'ws-inbox-card ws-draft-card');
         card.dataset.draftId = draft.draftId || '';
         card.dataset.draftStatus = effectiveDisposition ? 'confirmed' : genStatus;
