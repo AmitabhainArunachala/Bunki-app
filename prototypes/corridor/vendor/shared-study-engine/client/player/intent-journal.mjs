@@ -1172,10 +1172,10 @@ export function createLocalIntentJournal({
     if (!Array.isArray(list)) return;
     for (const e of list) {
       if (typeof e?.cmdId !== 'string') continue;
-      const m = /:intent:\d+:(\d{1,8}):/.exec(e.cmdId);
+      const m = /:intent:\d+:(\d+):/.exec(e.cmdId);
       if (!m) continue;
       const parsed = Number(m[1]);
-      if (Number.isSafeInteger(parsed) && parsed > seqLocal && parsed < 99_999_999) {
+      if (Number.isSafeInteger(parsed) && parsed > seqLocal && parsed < Number.MAX_SAFE_INTEGER) {
         seqLocal = parsed;
       }
     }
@@ -1556,18 +1556,25 @@ export function createLocalIntentJournal({
     // Number.MAX_SAFE_INTEGER instead of wrapping back to wall-clock if an earlier valid v1
     // pending entry reached MAX_SAFE_INTEGER), while still ignoring non-v1 opaque entries.
     let maxPendingTs = -1;
+    let maxCmdAtCeil = null;
+    const existingCmdIds = new Set();
     if (Array.isArray(baseEntries)) {
       for (const e of baseEntries) {
+        if (typeof e?.cmdId === 'string') existingCmdIds.add(e.cmdId);
         if (
           e &&
           (e.format === undefined || e.format === INTENT_JOURNAL_FORMAT) &&
           e.durability === 'pending' &&
           Number.isSafeInteger(e.createdAt) &&
           e.createdAt >= 0 &&
-          e.createdAt <= Number.MAX_SAFE_INTEGER &&
-          e.createdAt > maxPendingTs
+          e.createdAt <= Number.MAX_SAFE_INTEGER
         ) {
-          maxPendingTs = e.createdAt;
+          if (e.createdAt > maxPendingTs) maxPendingTs = e.createdAt;
+          if (e.createdAt === Number.MAX_SAFE_INTEGER && typeof e.cmdId === 'string') {
+            if (maxCmdAtCeil === null || e.cmdId > maxCmdAtCeil) {
+              maxCmdAtCeil = e.cmdId;
+            }
+          }
         }
       }
     }
@@ -1581,8 +1588,41 @@ export function createLocalIntentJournal({
       ts = Math.min(Number.MAX_SAFE_INTEGER, maxPendingTs + 1);
     }
     syncSeqLocalFromEntries(baseEntries);
+    const seqStr = String(++seqLocal).padStart(8, '0');
+    const nonce = nextNonce();
+    let cmdId = `${activeInstallId}:intent:${ts}:${seqStr}:${nonce}`;
+    if (ts === Number.MAX_SAFE_INTEGER && maxCmdAtCeil !== null && cmdId <= maxCmdAtCeil) {
+      // At timestamp ceiling saturation (e.g. seq >= 99,999,999 OR installation rebind z-old -> a-new),
+      // derive a valid <= 256 UTF-16 code-unit cmdId strictly greater than maxCmdAtCeil in JS UTF-16 order.
+      const suffix = `~${seqStr}:${nonce}`;
+      if (maxCmdAtCeil.length + suffix.length <= 256 && !existingCmdIds.has(`${maxCmdAtCeil}${suffix}`)) {
+        cmdId = `${maxCmdAtCeil}${suffix}`;
+      } else if (maxCmdAtCeil.length < 256 && !existingCmdIds.has(`${maxCmdAtCeil}~`)) {
+        cmdId = `${maxCmdAtCeil}~`;
+      } else {
+        let bumped = null;
+        for (let i = maxCmdAtCeil.length - 1; i >= 0; i -= 1) {
+          const code = maxCmdAtCeil.charCodeAt(i);
+          if (code >= 0x20 && code < 0x7e) {
+            const prefix = maxCmdAtCeil.slice(0, i) + String.fromCharCode(code + 1);
+            const withUnique =
+              prefix.length + 1 + seqStr.length + 1 + nonce.length <= 256
+                ? `${prefix}:${seqStr}:${nonce}`
+                : prefix;
+            if (withUnique.trim().length > 0 && withUnique > maxCmdAtCeil && !existingCmdIds.has(withUnique)) {
+              bumped = withUnique;
+              break;
+            }
+          }
+        }
+        if (bumped === null) {
+          throw new Error('intent-journal-ceiling-cmd-id-exhausted');
+        }
+        cmdId = bumped;
+      }
+    }
     return createIntentEntry({
-      cmdId: `${activeInstallId}:intent:${ts}:${String(++seqLocal).padStart(8, '0')}:${nextNonce()}`,
+      cmdId,
       installId: activeInstallId,
       learner,
       type,
