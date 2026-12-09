@@ -296,6 +296,7 @@ export const RETAINED_CASES = Object.freeze({
     'R4-B · lesson completion alone creates ZERO deck rows — the score and the evidence, nothing else',
     "R4-B · the run's words land as practice-evidence rows, one per word, named by the run",
     'R4-B · one chosen word starts its saved row without a new capture or grade',
+    'R4-B · one newly enrolled unsaved word adds one started deck row with zero grades',
     'R4-B · ぜんぶ覚える enrolls exactly the rest — ten rows, no duplicates, every one started',
     'R4-B · the due-mode copy says what the refill does — then extra rounds',
     'R4-B · lap one grades for real — honest intervals, no practice stamp',

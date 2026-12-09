@@ -495,5 +495,5 @@ if (isMain) {
       );
     }
   }
-  process.exit(report.exitCode);
+  process.exitCode = report.exitCode;
 }

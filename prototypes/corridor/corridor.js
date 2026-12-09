@@ -22850,8 +22850,9 @@ let previewActionChain = null;
 const warmupPromiseByHost = new WeakMap();
 const hostActionChains = new WeakMap();
 const adapterOwnerHost = new WeakMap();
+const adapterAdoptedMeta = new WeakMap();
 const bridgeByAdapter = new WeakMap();
-const localStorageBackedJournalCache = new WeakMap();
+const localStorageJournalModeCache = new WeakMap();
 const unpersistedLocalCapturesByScope = new Map();
 
 function getAdapterOwnerHost(adapter) {
@@ -22997,25 +22998,37 @@ async function verifyWithdrawBackendEligibility(backend, taskKey) {
   if (stillInQueue || (taskAfter && taskAfter.suspended !== true)) {
     return { ok: false, changed: false, eventId: null, reason: 'suspend-not-effective' };
   }
-  // Only mark `changed: true` when OUR suspend event actually applied (never when a learner's
-  // own suspension won the race and ours resolved as `observation-only` / `stale-parent`!).
+  // Only mark `changed: true` when OUR suspend event actually applied with a non-empty eventId
+  // that matches `taskAfter.head` (never when `observation-only`/`stale-parent` or missing IDs!).
   const isObservation =
     res.kind === 'observation-only' ||
     res.reason === 'stale-parent' ||
     res.outcome?.status === 'observation';
-  const headOwned = !res.eventId || !taskAfter?.head || taskAfter.head === res.eventId;
+  const hasAppliedEventId = typeof res.eventId === 'string' && res.eventId.length > 0;
+  const headOwned = hasAppliedEventId && typeof taskAfter?.head === 'string' && taskAfter.head === res.eventId;
   const changed = !isObservation && res.kind === 'durable' && headOwned;
-  return { ok: true, changed, eventId: changed ? res.eventId || null : null };
+  return { ok: true, changed, eventId: changed ? res.eventId : null };
 }
 
 async function verifyCompensateUnsuspend(backend, taskKey, withdrawResult) {
-  if (!withdrawResult?.changed || !taskKey || typeof backend?.mutate !== 'function') return;
+  if (
+    !withdrawResult?.changed ||
+    typeof withdrawResult.eventId !== 'string' ||
+    !withdrawResult.eventId.length ||
+    !taskKey ||
+    typeof backend?.mutate !== 'function'
+  ) {
+    return;
+  }
   await backend.refresh?.().catch(() => {});
   const curTask = backend.readProjection?.()?.tasks?.[taskKey] || null;
   if (!curTask || curTask.suspended !== true) return;
-  // NEVER reverse a suspension if another event (such as a learner's own suspension) moved `head`!
-  if (withdrawResult.eventId && curTask.head && curTask.head !== withdrawResult.eventId) return;
-  const compRes = await backend.mutate('suspend', taskKey, { on: false }).catch(() => null);
+  // Require exact head === our applied suspend eventId AND pass `parent: eventId` (schema-valid
+  // field in event.mjs) so the frozen reducer atomically rejects with `stale-parent` if raced!
+  if (curTask.head !== withdrawResult.eventId) return;
+  const compRes = await backend
+    .mutate('suspend', taskKey, { on: false, parent: withdrawResult.eventId })
+    .catch(() => null);
   if (compRes && ['durable', 'observation-only'].includes(compRes.kind)) {
     await backend.refresh?.().catch(() => {});
   }
@@ -23252,23 +23265,10 @@ function refreshBridgeUiSurfaces() {
   if (top?.t === 'word') {
     refreshWordSheet(top);
   } else if (S.view === 'search' || S.view === 'words') {
-    const prevX = typeof window !== 'undefined' ? window.scrollX : 0;
-    const prevY = typeof window !== 'undefined' ? window.scrollY : 0;
-    const activeId = typeof document !== 'undefined' ? document.activeElement?.id || null : null;
-    const activeTab = typeof document !== 'undefined' ? document.activeElement?.dataset?.inboxTab || null : null;
+    // Refresh ONLY #words-inbox-slot in place when mounted so an active Practice once
+    // overlay, typed search input, and .reader-toast are NEVER wiped by full render()!
+    if (refreshWordsInboxSlot()) return;
     render();
-    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
-      window.scrollTo(prevX, prevY);
-    }
-    if (typeof document !== 'undefined') {
-      const toFocus =
-        (activeTab && document.querySelector(`[data-inbox-tab="${activeTab}"]`)) ||
-        (activeId && document.getElementById(activeId)) ||
-        null;
-      if (toFocus && typeof toFocus.focus === 'function') {
-        try { toFocus.focus({ preventScroll: true }); } catch { toFocus.focus(); }
-      }
-    }
   }
 }
 
@@ -23345,19 +23345,53 @@ async function readLiveHostIdentity(host) {
   return { identity, pairingRef };
 }
 
+function captureAdoptedBindingMeta(ready, ownerHost) {
+  const gen =
+    (nonEmptyString(ready?.identity?.generation) ? ready.identity.generation : null) ||
+    (nonEmptyString(ready?.generation) ? ready.generation : null) ||
+    (nonEmptyString(ownerHost?.identity?.generation) ? ownerHost.identity.generation : null) ||
+    (nonEmptyString(ownerHost?.generation) ? ownerHost.generation : null) ||
+    null;
+  const pairingRef = hostPairingRef(ready) || hostPairingRef(ownerHost) || null;
+  return {
+    environment: nonEmptyString(ready?.identity?.environment) ? ready.identity.environment : null,
+    learner:
+      (nonEmptyString(ready?.identity?.learner) ? ready.identity.learner : null) ||
+      (nonEmptyString(ready?.backend?.learner) ? ready.backend.learner : null) ||
+      null,
+    installation: nonEmptyString(ready?.identity?.installation) ? ready.identity.installation : null,
+    generation: gen,
+    pairingRef,
+    mode: nonEmptyString(ready?.identity?.mode) ? ready.identity.mode : null,
+    hostHadGenProp: Boolean(
+      ownerHost &&
+        (Object.hasOwn(ownerHost, 'generation') ||
+          nonEmptyString(ownerHost.identity?.generation) ||
+          nonEmptyString(ownerHost.generation)),
+    ),
+  };
+}
+
 function adoptSharedStudyAdapter(ready, ownerHost = undefined) {
   if (!ready?.intentJournal || !ready?.backend) return Promise.resolve(null);
+  let resolvedOwnerHost = null;
   if (ownerHost !== undefined) {
-    if (ownerHost) adapterOwnerHost.set(ready, ownerHost);
-    else adapterOwnerHost.delete(ready);
+    if (ownerHost) {
+      adapterOwnerHost.set(ready, ownerHost);
+      resolvedOwnerHost = ownerHost;
+    } else {
+      adapterOwnerHost.delete(ready);
+    }
   } else {
     const curHost = globalThis.bunkiSharedStudyHost || null;
     if (curHost && adapterMatchesHostIdentity(ready, curHost.identity || null, hostPairingRef(curHost))) {
       adapterOwnerHost.set(ready, curHost);
+      resolvedOwnerHost = curHost;
     } else if (!curHost) {
       adapterOwnerHost.delete(ready);
     }
   }
+  adapterAdoptedMeta.set(ready, captureAdoptedBindingMeta(ready, resolvedOwnerHost || globalThis.bunkiSharedStudyHost || null));
   globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ = ready;
   corridorStudyBridgeCache = null;
   corridorStudyBridgeScopeKey = null;
@@ -23419,13 +23453,17 @@ function ensureSharedStudyAdapterWarmup(
     const liveOwnedHost = getAdapterOwnerHost(liveNow);
     const liveReusable =
       !isAdapterClosedForHost(liveNow, capturedHost) &&
-      (!capturedHost || !liveOwnedHost || liveOwnedHost === capturedHost) &&
+      (capturedHost
+        ? (!liveOwnedHost || liveOwnedHost === capturedHost)
+        : !liveOwnedHost &&
+          liveNow.identity?.environment === 'test-bunki-shared-preview' &&
+          liveNow.identity?.learner === 'test-bunki-shared-preview') &&
       adapterMatchesHostIdentity(liveNow, effectiveIdInit, effectiveRefInit);
     if (liveReusable) {
       return Promise.resolve(liveNow);
     }
-    // Stale/disposed/previous-host adapter sitting on globalThis MUST NOT block replacement
-    // host B from loading cleanly via `loader()`!
+    // Stale/disposed/detached/previous-host adapter sitting on globalThis MUST NOT block
+    // replacement host B or preview mode from loading cleanly via `loader()`!
     if (globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ === liveNow) {
       globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ = null;
       corridorStudyBridgeCache = null;
@@ -23743,9 +23781,9 @@ function projectDraftsWithIntent(rawDrafts, intentProjection) {
     });
 }
 
-function resolveTargetTaskKeyFor(adapter, intentJournal, surface, reading = '', entrySeq = null) {
+function resolveTargetTaskKeyDetailedFor(adapter, intentJournal, surface, reading = '', entrySeq = null) {
   const normSurface = String(surface || '').trim();
-  if (!normSurface) return null;
+  if (!normSurface) return { taskKey: null, conflict: false };
   const normReading = normalizeMatchReading(reading);
   const normSeq = entrySeq != null && entrySeq !== '' ? String(entrySeq) : '';
   const readingCompatible = (entryReading) => {
@@ -23785,11 +23823,12 @@ function resolveTargetTaskKeyFor(adapter, intentJournal, surface, reading = '', 
         if (readHit) return { found: true, conflict: false, taskKey: readHit.taskKey };
         const unspecified = compatibleMatches.find((entry) => !normalizeMatchReading(entry.reading || ''));
         if (unspecified) return { found: true, conflict: false, taskKey: unspecified.taskKey };
-      } else {
-        return { found: true, conflict: false, taskKey: compatibleMatches[0].taskKey };
+        return { found: false, conflict: true, taskKey: null };
       }
+      return { found: true, conflict: false, taskKey: compatibleMatches[0].taskKey };
     }
-    return { found: false, conflict: false, taskKey: null };
+    // Surface matched in live catalog, but every candidate had a conflicting entrySeq!
+    return { found: false, conflict: true, taskKey: null };
   };
 
   // 1. Check live replica catalog FIRST so compatible replica task tuples ALWAYS take priority
@@ -23802,8 +23841,8 @@ function resolveTargetTaskKeyFor(adapter, intentJournal, surface, reading = '', 
         ? adapter.catalog
         : [];
   const replicaMatch = matchList(replicaEntries);
-  if (replicaMatch.found) return replicaMatch.taskKey;
-  if (replicaMatch.conflict) return null;
+  if (replicaMatch.found) return { taskKey: replicaMatch.taskKey, conflict: false };
+  if (replicaMatch.conflict) return { taskKey: null, conflict: true };
 
   // 2. Check confirmed studyable drafts from the intent journal.
   if (intentJournal) {
@@ -23827,8 +23866,8 @@ function resolveTargetTaskKeyFor(adapter, intentJournal, surface, reading = '', 
       });
     }
     const draftMatch = matchList(draftEntries);
-    if (draftMatch.found) return draftMatch.taskKey;
-    if (draftMatch.conflict) return null;
+    if (draftMatch.found) return { taskKey: draftMatch.taskKey, conflict: false };
+    if (draftMatch.conflict) return { taskKey: null, conflict: true };
   }
 
   // 3. Fall back to Corridor's saved `S.taken` with strict reading & entrySeq compatibility.
@@ -23839,9 +23878,13 @@ function resolveTargetTaskKeyFor(adapter, intentJournal, surface, reading = '', 
     if (normSeq && rowSeq && String(rowSeq) !== normSeq) continue;
     const rowReading = normalizeMatchReading(row.cueReading || rowRec?.r || '');
     if (normReading && rowReading && rowReading !== normReading) continue;
-    return `word:${row.id}`;
+    return { taskKey: `word:${row.id}`, conflict: false };
   }
-  return null;
+  return { taskKey: null, conflict: false };
+}
+
+function resolveTargetTaskKeyFor(adapter, intentJournal, surface, reading = '', entrySeq = null) {
+  return resolveTargetTaskKeyDetailedFor(adapter, intentJournal, surface, reading, entrySeq).taskKey;
 }
 
 function createWarmingHostBridge(scope) {
@@ -23943,6 +23986,13 @@ function createWarmingHostBridge(scope) {
     },
     dispatchIntentAction(action) {
       if (!action?.type) return null;
+      // Capture originating host's `requestCardDraft` hook & receiver SYNCHRONOUSLY at public
+      // dispatch entry BEFORE queueing or awaiting warmup so a replacement hook never receives it!
+      const originatingHost = scope.host || globalThis.bunkiSharedStudyHost || null;
+      const syncHostHook =
+        action.type === 'card-request' && typeof originatingHost?.requestCardDraft === 'function'
+          ? originatingHost.requestCardDraft.bind(originatingHost)
+          : null;
       return runAfterWarmup((liveBridge) => {
         if (['queue-pin', 'queue-unpin', 'new-skip', 'new-unskip'].includes(action.type)) {
           const inferredSurface =
@@ -23951,12 +24001,34 @@ function createWarmingHostBridge(scope) {
               : typeof action.taskKey === 'string' && action.taskKey.startsWith('word:')
                 ? action.taskKey.slice(5).split('|')[0]
                 : '';
-          const resolved = inferredSurface
-            ? liveBridge.resolveTargetTaskKey(inferredSurface, action.reading || '', action.entrySeq ?? null)
-            : null;
-          if (resolved) {
-            return liveBridge._dispatchDirect({ ...action, taskKey: resolved });
+          const detailed = inferredSurface
+            ? liveBridge._resolveTargetTaskKeyDetailed(inferredSurface, action.reading || '', action.entrySeq ?? null)
+            : { taskKey: null, conflict: false };
+          if (detailed.conflict) {
+            throw new Error('target-task-conflict');
           }
+          if (detailed.taskKey) {
+            return liveBridge._dispatchDirect({ ...action, taskKey: detailed.taskKey });
+          }
+        }
+        if (action.type === 'card-request') {
+          const boundAdapter = liveBridge.adapter || null;
+          const adapterEnv = nonEmptyString(boundAdapter?.identity?.environment) ? boundAdapter.identity.environment : '';
+          const adapterLearner = nonEmptyString(boundAdapter?.identity?.learner)
+            ? boundAdapter.identity.learner
+            : nonEmptyString(boundAdapter?.backend?.learner)
+              ? boundAdapter.backend.learner
+              : '';
+          const hasVerifiedBound = isVerifiedScopeIdentity(adapterEnv, adapterLearner);
+          const adapterHook =
+            hasVerifiedBound && typeof boundAdapter?.requestCardDraft === 'function'
+              ? boundAdapter.requestCardDraft.bind(boundAdapter)
+              : null;
+          const verifiedBinding = {
+            boundAdapter,
+            boundRequestHook: hasVerifiedBound ? (adapterHook || syncHostHook) : null,
+          };
+          return liveBridge._dispatchDirect({ ...action, _capturedDraftBinding: verifiedBinding });
         }
         return liveBridge._dispatchDirect(action);
       });
@@ -23972,6 +24044,18 @@ function createCorridorBridgeForScope(scope) {
   let memCaptures = [];
   let draftMutationChain = null;
 
+  const extractDeclaredGen = (obj) => {
+    if (!obj || typeof obj !== 'object') return null;
+    if (nonEmptyString(obj.identity?.generation)) return obj.identity.generation;
+    if (nonEmptyString(obj.generation)) return obj.generation;
+    const ref = hostPairingRef(obj);
+    if (ref) {
+      const seg = String(ref).split('|')[3] || '';
+      if (nonEmptyString(seg)) return seg;
+    }
+    return null;
+  };
+
   const assertLiveAdapterWritable = () => {
     if (!scope.adapter) return;
     const owningHost = getAdapterOwnerHost(scope.adapter) || scope.host || null;
@@ -23986,6 +24070,41 @@ function createCorridorBridgeForScope(scope) {
     }
     if (owningHost && !adapterMatchesHostIdentity(scope.adapter, owningHost.identity || null, hostPairingRef(owningHost))) {
       throw new Error('shared-host-superseded');
+    }
+    // Enforce adopted binding fields (including removal of a previously declared generation!).
+    const adopted = adapterAdoptedMeta.get(scope.adapter) || null;
+    if (adopted) {
+      const aEnv = nonEmptyString(scope.adapter.identity?.environment) ? scope.adapter.identity.environment : null;
+      const aLearner =
+        (nonEmptyString(scope.adapter.identity?.learner) ? scope.adapter.identity.learner : null) ||
+        (nonEmptyString(scope.adapter.backend?.learner) ? scope.adapter.backend.learner : null) ||
+        null;
+      const aInst =
+        (nonEmptyString(scope.adapter.pairingId) ? scope.adapter.pairingId : null) ||
+        (nonEmptyString(scope.adapter.identity?.installation) ? scope.adapter.identity.installation : null) ||
+        null;
+      const aGen = extractDeclaredGen(scope.adapter);
+      const aMode = nonEmptyString(scope.adapter.identity?.mode) ? scope.adapter.identity.mode : null;
+      if (adopted.environment && aEnv !== adopted.environment) throw new Error('shared-host-superseded');
+      if (adopted.learner && aLearner !== adopted.learner) throw new Error('shared-host-superseded');
+      if (adopted.installation && aInst !== adopted.installation) throw new Error('shared-host-superseded');
+      if (adopted.generation && aGen !== adopted.generation) throw new Error('shared-host-superseded');
+      if (adopted.mode && aMode !== adopted.mode) throw new Error('shared-host-superseded');
+
+      const liveHost = owningHost || currentHost;
+      if (liveHost && adopted.generation) {
+        const hostCarriesSyncIdentity =
+          Boolean(liveHost.identity) ||
+          Object.hasOwn(liveHost, 'generation') ||
+          nonEmptyString(liveHost.pairingRef) ||
+          adopted.hostHadGenProp;
+        if (hostCarriesSyncIdentity) {
+          const liveGen = extractDeclaredGen(liveHost);
+          if (!liveGen || liveGen !== adopted.generation) {
+            throw new Error('shared-host-superseded');
+          }
+        }
+      }
     }
     if (isAdapterClosedForHost(scope.adapter, owningHost || currentHost)) {
       throw new Error('shared-host-superseded');
@@ -24013,6 +24132,19 @@ function createCorridorBridgeForScope(scope) {
         : hostPairingRef({ identity: resolved });
       if (!adapterMatchesHostIdentity(scope.adapter, resolved, resolvedRef)) {
         throw new Error('shared-host-superseded');
+      }
+      const adopted = adapterAdoptedMeta.get(scope.adapter) || null;
+      if (adopted?.generation) {
+        const resolvedGen = extractDeclaredGen({ identity: resolved, pairingRef: resolvedRef });
+        if (!resolvedGen || resolvedGen !== adopted.generation) {
+          throw new Error('shared-host-superseded');
+        }
+      }
+      if (adopted?.installation && !nonEmptyString(resolved.installation)) {
+        const seg = resolvedRef ? String(resolvedRef).split('|')[2] || '' : '';
+        if (!nonEmptyString(seg) || seg !== adopted.installation) {
+          throw new Error('shared-host-superseded');
+        }
       }
     }
   };
@@ -24133,10 +24265,12 @@ function createCorridorBridgeForScope(scope) {
     refreshBridgeUiSurfaces();
   };
 
-  const isJournalBackedByLocalStorage = () => {
-    if (!storageHandle || !intentJournal?.storageKey || !Object.isFrozen(intentJournal)) return false;
-    if (localStorageBackedJournalCache.has(intentJournal)) {
-      return localStorageBackedJournalCache.get(intentJournal);
+  const resolveLocalStorageJournalMode = () => {
+    if (!storageHandle || !intentJournal?.storageKey || !Object.isFrozen(intentJournal)) {
+      return 'delegate-journal';
+    }
+    if (localStorageJournalModeCache.has(intentJournal)) {
+      return localStorageJournalModeCache.get(intentJournal);
     }
     let heard = false;
     try {
@@ -24164,17 +24298,48 @@ function createCorridorBridgeForScope(scope) {
     } catch {
       heard = false;
     }
-    localStorageBackedJournalCache.set(intentJournal, heard);
-    return heard;
+    if (heard) {
+      localStorageJournalModeCache.set(intentJournal, 'storage-event');
+      return 'storage-event';
+    }
+    // If the journal already holds in-memory entries or drafts while localStorage has nothing
+    // under its key, it is not backed by globalThis.localStorage (`storage: null` or custom).
+    let diskRaw = null;
+    try {
+      diskRaw = storageHandle.getItem(intentJournal.storageKey);
+    } catch {
+      diskRaw = null;
+    }
+    if (diskRaw === null && (intentJournal.readEntries().length > 0 || intentJournal.readDrafts().length > 0)) {
+      localStorageJournalModeCache.set(intentJournal, 'delegate-journal');
+      return 'delegate-journal';
+    }
+    // Real localStorage journal with `eventTarget: null` (or fresh empty journal): use the
+    // canonical `nsrs-intent-journal:${storageKey}` lock + direct storage writer, then absorb
+    // into in-memory state via `appendBatchAsync([])` immediately after releasing the lock!
+    return 'post-lock-sync-probe';
   };
 
   /** Cross-tab atomic journal transaction serialized directly on `nsrs-intent-journal:${storageKey}`
-   *  (identical lock name to intent-journal.mjs) so another tab or held lock can NEVER interleave
-   *  between live owner/binding validation, snapshot reads, and durable commits! */
-  const withAtomicJournalTransaction = (fn) => {
+   *  (identical lock name to intent-journal.mjs) for ALL real localStorage journals (including
+   *  `eventTarget: null`), so another tab or held lock can NEVER interleave between live
+   *  owner/binding validation, snapshot reads, and durable commits! */
+  const withAtomicJournalTransaction = async (fn) => {
     const storageKey = intentJournal?.storageKey || null;
     const locks = globalThis.navigator?.locks || null;
-    const useDirectStorageWriter = isJournalBackedByLocalStorage();
+    const mode = resolveLocalStorageJournalMode();
+    const useDirectStorageWriter = mode !== 'delegate-journal';
+    let hadPriorDiskRaw = false;
+    let hadDirectDiskWrite = false;
+    const directWrites = [];
+
+    if (useDirectStorageWriter && storageHandle && storageKey) {
+      try {
+        hadPriorDiskRaw = storageHandle.getItem(storageKey) !== null;
+      } catch {
+        hadPriorDiskRaw = false;
+      }
+    }
 
     const makeTx = () => {
       const readSnapshot = () => {
@@ -24224,7 +24389,7 @@ function createCorridorBridgeForScope(scope) {
       };
 
       const syncInMemoryFromDisk = () => {
-        if (!useDirectStorageWriter || !storageHandle || !storageKey) return;
+        if (mode !== 'storage-event' || !storageHandle || !storageKey) return;
         const raw = storageHandle.getItem(storageKey);
         if (typeof globalThis.dispatchEvent === 'function' && typeof globalThis.StorageEvent === 'function') {
           globalThis.dispatchEvent(new globalThis.StorageEvent('storage', { key: storageKey, newValue: raw }));
@@ -24276,6 +24441,7 @@ function createCorridorBridgeForScope(scope) {
             }
           }
           const result = op(writer);
+          hadDirectDiskWrite = true;
           syncInMemoryFromDisk();
           return result;
         } finally {
@@ -24286,7 +24452,9 @@ function createCorridorBridgeForScope(scope) {
       const append = async (type, data) => {
         await assertLiveAdapterWritableAsync();
         if (useDirectStorageWriter) {
-          return withDirectWriter((w) => w.append(type, data), { isDraft: false });
+          const res = withDirectWriter((w) => w.append(type, data), { isDraft: false });
+          directWrites.push({ kind: 'append', type, data, cmdId: res?.cmdId || null });
+          return res;
         }
         return appendDestDurable(intentJournal, type, data);
       };
@@ -24294,7 +24462,9 @@ function createCorridorBridgeForScope(scope) {
       const updateDraft = async (draftId, patch) => {
         await assertLiveAdapterWritableAsync();
         if (useDirectStorageWriter) {
-          return withDirectWriter((w) => w.updateDraft(draftId, patch), { isDraft: true });
+          const res = withDirectWriter((w) => w.updateDraft(draftId, patch), { isDraft: true });
+          directWrites.push({ kind: 'updateDraft', draftId, patch, updatedAt: res?.updatedAt || null });
+          return res;
         }
         return updateDestDraftDurable(intentJournal, draftId, patch);
       };
@@ -24307,33 +24477,98 @@ function createCorridorBridgeForScope(scope) {
       return fn(makeTx());
     };
 
-    if (storageKey && locks && typeof locks.request === 'function') {
-      const lockName = useDirectStorageWriter
-        ? `nsrs-intent-journal:${storageKey}`
-        : `bunki-draft-confirm:${storageKey}`;
-      return locks.request(lockName, runBody);
+    let bodyResult;
+    let bodyErr = null;
+    let hasBodyErr = false;
+    try {
+      if (storageKey && locks && typeof locks.request === 'function') {
+        const lockName = useDirectStorageWriter
+          ? `nsrs-intent-journal:${storageKey}`
+          : `bunki-draft-confirm:${storageKey}`;
+        bodyResult = await locks.request(lockName, runBody);
+      } else {
+        bodyResult = await runBody();
+      }
+    } catch (err) {
+      bodyErr = err;
+      hasBodyErr = true;
     }
-    return Promise.resolve().then(runBody);
+
+    if (hadDirectDiskWrite && (mode === 'post-lock-sync' || mode === 'post-lock-sync-probe')) {
+      // Absorb our committed disk writes into `intentJournal`'s in-memory state AFTER releasing
+      // `nsrs-intent-journal:${storageKey}` (zero deadlock!).
+      if (typeof intentJournal.appendBatchAsync === 'function') {
+        await intentJournal.appendBatchAsync([]).catch(() => {});
+      }
+      if (mode === 'post-lock-sync-probe') {
+        const inMemEntries = intentJournal.readEntries();
+        const inMemDrafts = intentJournal.readDrafts();
+        const entryHit = directWrites.some(
+          (w) => w.kind === 'append' && w.cmdId && inMemEntries.some((e) => e?.cmdId === w.cmdId),
+        );
+        const draftHit = directWrites.some(
+          (w) =>
+            w.kind === 'updateDraft' &&
+            inMemDrafts.some((d) => d?.draftId === w.draftId && (!w.updatedAt || d.updatedAt >= w.updatedAt)),
+        );
+        if (entryHit || draftHit) {
+          localStorageJournalModeCache.set(intentJournal, 'post-lock-sync');
+        } else if (!hadPriorDiskRaw && storageHandle && storageKey) {
+          // Brand-new non-localStorage journal (`storage: null` or custom): clean up temporary
+          // localStorage key and replay onto `intentJournal` directly.
+          try {
+            storageHandle.removeItem(storageKey);
+          } catch {
+            /* best effort */
+          }
+          localStorageJournalModeCache.set(intentJournal, 'delegate-journal');
+          if (!hasBodyErr) {
+            let replayedLastEntry = null;
+            for (const w of directWrites) {
+              if (w.kind === 'append') {
+                replayedLastEntry = await appendDestDurable(intentJournal, w.type, w.data);
+              } else if (w.kind === 'updateDraft') {
+                await updateDestDraftDurable(intentJournal, w.draftId, w.patch);
+              }
+            }
+            if (bodyResult && typeof bodyResult === 'object' && bodyResult.cmdId && replayedLastEntry) {
+              bodyResult = replayedLastEntry;
+            }
+          }
+        }
+      }
+    }
+
+    if (hasBodyErr) throw bodyErr;
+    return bodyResult;
   };
 
   const resolveTargetTaskKey = (surface, reading = '', entrySeq = null) =>
     resolveTargetTaskKeyFor(scope.adapter, intentJournal, surface, reading, entrySeq);
 
-  const resolveCanonicalDraftTaskKey = (draft, fallbackTaskKey = null) => {
+  const resolveCanonicalDraftTaskKey = (draft, fallbackTaskKey = null, projDraft = null) => {
     const surface = String(draft?.surface || draft?.word || '').trim();
     const reading = String(draft?.reading || '').trim();
-    if (nonEmptyString(fallbackTaskKey) && !String(fallbackTaskKey).startsWith('draft:')) {
-      if (!reading || fallbackTaskKey !== `word:${surface}`) return fallbackTaskKey;
-    }
-    if (nonEmptyString(draft?.taskKey) && !String(draft.taskKey).startsWith('draft:')) {
-      if (!reading || draft.taskKey !== `word:${surface}`) return draft.taskKey;
+    const isSpecificKey = (k) =>
+      nonEmptyString(k) &&
+      !String(k).startsWith('draft:') &&
+      (!reading || k !== `word:${surface}`);
+    // Prefer durable projected taskKey -> durable non-provisional raw draft taskKey -> live
+    // catalog resolution -> durable raw draft taskKey -> caller-supplied UI hint (`fallbackTaskKey`).
+    // A stale UI `action.taskKey` MUST NEVER override a durable canonical key!
+    if (isSpecificKey(projDraft?.taskKey)) return projDraft.taskKey;
+    if (isSpecificKey(draft?.taskKey) && !String(draft.taskKey).startsWith('word:')) {
+      return draft.taskKey;
     }
     const matched = surface ? resolveTargetTaskKey(surface, reading, draft?.entrySeq || null) : null;
     if (matched) return matched;
+    if (isSpecificKey(draft?.taskKey)) return draft.taskKey;
+    if (isSpecificKey(fallbackTaskKey)) return fallbackTaskKey;
     const fallbackWordKey = canonicalFallbackWordTaskKey(surface, reading);
     if (fallbackWordKey) return fallbackWordKey;
-    if (nonEmptyString(fallbackTaskKey)) return fallbackTaskKey;
+    if (nonEmptyString(projDraft?.taskKey)) return projDraft.taskKey;
     if (nonEmptyString(draft?.taskKey)) return draft.taskKey;
+    if (nonEmptyString(fallbackTaskKey)) return fallbackTaskKey;
     if (nonEmptyString(draft?.draftId)) return `draft:${draft.draftId}`;
     return null;
   };
@@ -24361,10 +24596,10 @@ function createCorridorBridgeForScope(scope) {
       hostIdentityNow.learner === ownerLearner;
     const hook =
       (adapterMatchesOwner && typeof boundAdapter?.requestCardDraft === 'function'
-        ? boundAdapter.requestCardDraft
+        ? boundAdapter.requestCardDraft.bind(boundAdapter)
         : null) ||
       (hostMatchesScopeAtRequestTime && typeof currentHost?.requestCardDraft === 'function'
-        ? currentHost.requestCardDraft
+        ? currentHost.requestCardDraft.bind(currentHost)
         : null);
     return { boundAdapter, boundRequestHook: hook };
   };
@@ -24572,26 +24807,28 @@ function createCorridorBridgeForScope(scope) {
       return Promise.reject(err);
     }
     if (['queue-pin', 'queue-unpin', 'new-skip', 'new-unskip'].includes(action.type) && action.taskKey) {
-      return withAtomicJournalTransaction(async (tx) => {
-        const entry = await tx.append(action.type, { taskKey: action.taskKey });
-        triggerSync();
-        return entry;
-      });
+      return withAtomicJournalTransaction(async (tx) => tx.append(action.type, { taskKey: action.taskKey })).then(
+        (entry) => {
+          triggerSync();
+          return entry;
+        },
+      );
     }
     if (action.type === 'card-request' && action.surface) {
-      // Capture verified draft-generation binding synchronously BEFORE awaiting persistence!
-      const capturedBinding = captureBoundDraftHookSync();
+      // Use the verified draft-generation binding captured synchronously at public dispatch entry!
+      const capturedBinding = action._capturedDraftBinding || captureBoundDraftHookSync();
       const resolvedSentenceHash =
         action.sentenceHash ||
         (action.contextSentence ? sentenceContextHash(action.contextSentence) : null);
-      return withAtomicJournalTransaction(async (tx) => {
-        const entry = await tx.append('card-request', {
+      return withAtomicJournalTransaction(async (tx) =>
+        tx.append('card-request', {
           surface: action.surface,
           reading: action.reading || '',
           contextTaskKey: action.contextTaskKey || null,
           ...(resolvedSentenceHash ? { sentenceHash: resolvedSentenceHash } : {}),
           contextSentence: action.contextSentence || '',
-        });
+        }),
+      ).then((entry) => {
         if (action.generateDraft !== false) {
           runPerJobDraftGeneration(entry, { ...action, sentenceHash: resolvedSentenceHash }, capturedBinding);
         }
@@ -24614,39 +24851,51 @@ function createCorridorBridgeForScope(scope) {
           }
           const rawDraft = snap.drafts.find((d) => d && d.draftId === action.draftId) || null;
           const committedTaskKey =
-            projDraft.taskKey || rawDraft?.taskKey || resolveCanonicalDraftTaskKey(rawDraft, action.taskKey);
+            projDraft.taskKey || resolveCanonicalDraftTaskKey(rawDraft, action.taskKey, projDraft);
           if (expectedDisposition === 'save' || expectedDisposition === 'discard') {
-            if (rawDraft && (rawDraft.backendIntroducedEligibility || rawDraft.backendEligibleByConfirmCmdId != null)) {
-              if (
-                rawDraft.backendIntroducedEligibility === true &&
-                committedTaskKey &&
-                typeof scope.adapter?.backend?.mutate === 'function' &&
-                !isBackendTaskAdmitted(scope.adapter.backend, committedTaskKey)
-              ) {
-                const { otherActive } = hasExternalTaskOwnership({
-                  intentJournal,
-                  taskKey: committedTaskKey,
-                  excludeDraftId: action.draftId,
-                  liveRawDraft: rawDraft,
-                  liveCatalog: snap.catalog,
-                  projOverride: snap.projection,
-                  rawDraftsOverride: snap.drafts,
+            // Only withdraw when an explicit uncompleted cross-tab discard compensation flag
+            // (`backendPendingWithdrawTaskKey`) was persisted! For ordinary `save`/`discard`
+            // whose pre-append withdrawal already ran before `draft-confirm` committed, repair
+            // ONLY the stale draft metadata so a learner's subsequent manual unsuspend is NEVER
+            // overwritten!
+            if (
+              expectedDisposition === 'discard' &&
+              nonEmptyString(rawDraft?.backendPendingWithdrawTaskKey) &&
+              typeof scope.adapter?.backend?.mutate === 'function' &&
+              !isBackendTaskAdmitted(scope.adapter.backend, rawDraft.backendPendingWithdrawTaskKey)
+            ) {
+              const pendingTk = rawDraft.backendPendingWithdrawTaskKey;
+              const { otherActive } = hasExternalTaskOwnership({
+                intentJournal,
+                taskKey: pendingTk,
+                excludeDraftId: action.draftId,
+                liveRawDraft: rawDraft,
+                liveCatalog: snap.catalog,
+                projOverride: snap.projection,
+                rawDraftsOverride: snap.drafts,
+              });
+              if (otherActive) {
+                await tx.updateDraft(otherActive.draftId, {
+                  draftId: otherActive.draftId,
+                  taskKey: pendingTk,
+                  backendIntroducedEligibility: true,
+                  backendEligibleByConfirmCmdId: otherActive.confirmCmdId,
                 });
-                if (otherActive) {
-                  await tx.updateDraft(otherActive.draftId, {
-                    draftId: otherActive.draftId,
-                    taskKey: committedTaskKey,
-                    backendIntroducedEligibility: true,
-                    backendEligibleByConfirmCmdId: otherActive.confirmCmdId,
-                  });
-                } else {
-                  const wd = await verifyWithdrawBackendEligibility(scope.adapter.backend, committedTaskKey);
-                  if (!wd.ok) throw new Error(wd.reason || `${expectedDisposition}-withdraw-failed`);
-                }
+              } else {
+                const wd = await verifyWithdrawBackendEligibility(scope.adapter.backend, pendingTk);
+                if (!wd.ok) throw new Error(wd.reason || 'discard-withdraw-failed');
               }
+            }
+            if (
+              rawDraft &&
+              (rawDraft.backendIntroducedEligibility ||
+                rawDraft.backendEligibleByConfirmCmdId != null ||
+                rawDraft.backendPendingWithdrawTaskKey != null)
+            ) {
               await tx.updateDraft(action.draftId, {
                 backendEligibleByConfirmCmdId: null,
                 backendIntroducedEligibility: false,
+                backendPendingWithdrawTaskKey: null,
               });
             }
           } else if (rawDraft) {
@@ -24655,6 +24904,7 @@ function createCorridorBridgeForScope(scope) {
               ...(committedTaskKey ? { taskKey: committedTaskKey } : {}),
               backendEligibleByConfirmCmdId: ownsElig ? projDraft.cmdId : null,
               backendIntroducedEligibility: ownsElig,
+              backendPendingWithdrawTaskKey: null,
             });
           }
           await scope.adapter?.backend?.refresh?.().catch(() => {});
@@ -24680,8 +24930,9 @@ function createCorridorBridgeForScope(scope) {
             const recovered = await tryRecoverCommittedConfirm(tx, snap, 'discard');
             if (recovered) return recovered;
 
+            const latestDraftProj = snap.projection?.drafts?.[action.draftId] || null;
             const freshRawDraft = snap.drafts.find((d) => d && d.draftId === action.draftId) || null;
-            const tk = resolveCanonicalDraftTaskKey(freshRawDraft, action.taskKey);
+            const tk = resolveCanonicalDraftTaskKey(freshRawDraft, action.taskKey, latestDraftProj);
             const { otherActive, externalOwned } = hasExternalTaskOwnership({
               intentJournal,
               taskKey: tk,
@@ -24740,15 +24991,18 @@ function createCorridorBridgeForScope(scope) {
               throw appendErr;
             }
 
-            if (freshRawDraft && (withdrawRes?.changed || transferredTo || freshRawDraft.backendIntroducedEligibility)) {
+            if (freshRawDraft && (withdrawRes?.changed || transferredTo || freshRawDraft.backendIntroducedEligibility || freshRawDraft.backendPendingWithdrawTaskKey != null)) {
               await tx.updateDraft(action.draftId, {
                 backendEligibleByConfirmCmdId: null,
                 backendIntroducedEligibility: false,
+                backendPendingWithdrawTaskKey: null,
               });
             }
+            return entry;
+          }).then((res) => {
             triggerSync();
             notifySheetOrWords();
-            return entry;
+            return res;
           });
         }
 
@@ -24768,7 +25022,7 @@ function createCorridorBridgeForScope(scope) {
             return { done: true, result: recovered };
           }
           const freshRawDraft = snap.drafts.find((d) => d && d.draftId === action.draftId) || null;
-          const liveTaskKey = resolveCanonicalDraftTaskKey(freshRawDraft, action.taskKey);
+          const liveTaskKey = resolveCanonicalDraftTaskKey(freshRawDraft, action.taskKey, latestDraftProj);
           const liveAlreadyRegistered = Boolean(
             liveTaskKey && snap.catalog.some((e) => e?.taskKey === liveTaskKey),
           );
@@ -24837,14 +25091,22 @@ function createCorridorBridgeForScope(scope) {
               realTaskKey &&
               !findOtherActiveStudyableDraftForTask(snap.drafts, realTaskKey, action.draftId, snap.projection)
             ) {
-              const wd = await verifyWithdrawBackendEligibility(scope.adapter.backend, realTaskKey);
-              if (!wd.ok) {
-                // Retain canonical key & ownership on the draft so retry can withdraw cleanly!
+              let wd = null;
+              let withdrawErr = null;
+              try {
+                wd = await verifyWithdrawBackendEligibility(scope.adapter.backend, realTaskKey);
+              } catch (err) {
+                withdrawErr = err;
+              }
+              if (withdrawErr || !wd?.ok) {
+                // Retain canonical key & pending withdrawal flag on the draft WITHOUT swallowing
+                // persistence failures, then propagate the error cleanly!
                 await tx.updateDraft(action.draftId, {
                   taskKey: realTaskKey,
                   backendIntroducedEligibility: true,
-                }).catch(() => {});
-                throw new Error(wd.reason || 'cross-tab-discard-withdraw-failed');
+                  backendPendingWithdrawTaskKey: realTaskKey,
+                });
+                throw withdrawErr || new Error(wd?.reason || 'cross-tab-discard-withdraw-failed');
               }
             }
             return null;
@@ -24854,7 +25116,22 @@ function createCorridorBridgeForScope(scope) {
           if (recovered) return recovered;
 
           const freshRawDraft = snap.drafts.find((d) => d && d.draftId === action.draftId) || pre.liveRawDraft;
-          if (!realTaskKey) realTaskKey = resolveCanonicalDraftTaskKey(freshRawDraft, action.taskKey);
+          if (!realTaskKey) realTaskKey = resolveCanonicalDraftTaskKey(freshRawDraft, action.taskKey, latestDraftProj);
+
+          // Re-check live backend suspended state INSIDE the commit lock so a concurrent Undo
+          // from another bridge that suspended `realTaskKey` between pre-check and commit is
+          // cleanly unsuspended and owned by THIS confirmation!
+          if (isStudyableDisposition && realTaskKey && typeof scope.adapter?.backend?.mutate === 'function') {
+            await scope.adapter.backend.refresh?.().catch(() => {});
+            const liveTaskInLock = scope.adapter.backend.readProjection?.()?.tasks?.[realTaskKey] || null;
+            if (liveTaskInLock?.suspended === true) {
+              const unRes = await scope.adapter.backend.mutate('suspend', realTaskKey, { on: false });
+              if (!unRes || !['durable', 'observation-only'].includes(unRes.kind)) {
+                throw new Error(unRes?.reason || 'manual-card-unsuspend-failed');
+              }
+              introducedEligibility = true;
+            }
+          }
           const { otherActive, externalOwned } = hasExternalTaskOwnership({
             intentJournal,
             taskKey: realTaskKey,
@@ -24947,10 +25224,11 @@ function createCorridorBridgeForScope(scope) {
             throw appendErr;
           }
 
-          if (action.disposition === 'save' && freshRawDraft && (saveWithdrawRes?.changed || transferredToForSave || freshRawDraft.backendIntroducedEligibility)) {
+          if (action.disposition === 'save' && freshRawDraft && (saveWithdrawRes?.changed || transferredToForSave || freshRawDraft.backendIntroducedEligibility || freshRawDraft.backendPendingWithdrawTaskKey != null)) {
             await tx.updateDraft(action.draftId, {
               backendEligibleByConfirmCmdId: null,
               backendIntroducedEligibility: false,
+              backendPendingWithdrawTaskKey: null,
             });
           }
           // Rebind owner confirmCmdId on every studyable confirmation so any stale prior Undo
@@ -24960,13 +25238,16 @@ function createCorridorBridgeForScope(scope) {
               taskKey: realTaskKey,
               backendEligibleByConfirmCmdId: ownsEligibility ? entry.cmdId : null,
               backendIntroducedEligibility: ownsEligibility,
+              backendPendingWithdrawTaskKey: null,
             });
           }
 
           await scope.adapter?.backend?.refresh?.().catch(() => {});
+          return entry;
+        }).then((res) => {
           triggerSync();
           notifySheetOrWords();
-          return entry;
+          return res;
         });
       });
     }
@@ -25059,9 +25340,11 @@ function createCorridorBridgeForScope(scope) {
               backendIntroducedEligibility: false,
             });
           }
+          return entry;
+        }).then((res) => {
           triggerSync();
           notifySheetOrWords();
-          return entry;
+          return res;
         }),
       );
     }
@@ -25076,6 +25359,8 @@ function createCorridorBridgeForScope(scope) {
     getFsrsProjection: () => buildCorridorFsrsProjection(scope.adapter),
     getCatalog: () => buildCorridorCatalog(scope.adapter, intentJournal),
     resolveTargetTaskKey,
+    _resolveTargetTaskKeyDetailed: (surface, reading = '', entrySeq = null) =>
+      resolveTargetTaskKeyDetailedFor(scope.adapter, intentJournal, surface, reading, entrySeq),
     _addCaptureDirect: addCaptureDirect,
     _dispatchDirect: dispatchDirect,
     addCapture(capture) {
@@ -25088,11 +25373,17 @@ function createCorridorBridgeForScope(scope) {
     },
     dispatchIntentAction(action) {
       if (!action?.type) return null;
+      // Capture verified draft-generation hook & receiver SYNCHRONOUSLY at public dispatch entry
+      // BEFORE queueing or awaiting any host queue!
+      const effectiveAction =
+        action.type === 'card-request' && !action._capturedDraftBinding
+          ? { ...action, _capturedDraftBinding: captureBoundDraftHookSync() }
+          : action;
       const host = scope.adapter ? (getAdapterOwnerHost(scope.adapter) || globalThis.bunkiSharedStudyHost || null) : null;
       if (scope.adapter && hasPendingHostQueue(host)) {
-        return enqueueHostAction(host, () => dispatchDirect(action));
+        return enqueueHostAction(host, () => dispatchDirect(effectiveAction));
       }
-      return dispatchDirect(action);
+      return dispatchDirect(effectiveAction);
     },
   };
 
@@ -25119,6 +25410,9 @@ function getBridgeForAdapter(adapter) {
   const effectiveHost =
     ownedHost ||
     (curHost && adapterMatchesHostIdentity(adapter, curHost.identity || null, hostPairingRef(curHost)) ? curHost : null);
+  if (!adapterAdoptedMeta.has(adapter)) {
+    adapterAdoptedMeta.set(adapter, captureAdoptedBindingMeta(adapter, effectiveHost));
+  }
   b = createCorridorBridgeForScope({
     scopeKey: `shared:${env || 'shared'}:${learner || 'learner'}:${installId}`,
     environment: env || 'shared',
@@ -25188,6 +25482,7 @@ if (typeof window !== 'undefined') {
     getDeckHost: () => loadDeckHost().then(() => deckHost()),
     buildReplicaCapturePayload,
     adoptSharedStudyAdapter,
+    getBridgeForAdapter,
     ensureSharedStudyAdapterWarmup,
     projectDraftsWithIntent,
     buildPage,
@@ -41074,6 +41369,164 @@ function recentLookups(limit = 5) {
   }
   return out;
 }
+function mountWordsInboxSection(host, existingSection = null) {
+  if (personalHost || typeof renderWordsInboxTabs !== 'function') return false;
+  if (!existingSection && !host) return false;
+  const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+  const focusWasInside = Boolean(existingSection && activeEl && existingSection.contains(activeEl));
+  const esc = (v) =>
+    typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+      ? CSS.escape(String(v))
+      : String(v).replace(/["\\]/gu, '\\$&');
+  let focusSelector = null;
+  if (focusWasInside && activeEl) {
+    if (activeEl.dataset?.inboxTab) {
+      focusSelector = `[data-inbox-tab="${esc(activeEl.dataset.inboxTab)}"]`;
+    } else if (activeEl.dataset?.draftConfirm && activeEl.dataset?.draftId) {
+      focusSelector = `[data-draft-confirm="${esc(activeEl.dataset.draftConfirm)}"][data-draft-id="${esc(activeEl.dataset.draftId)}"]`;
+    } else if (activeEl.dataset?.draftUndo && activeEl.dataset?.draftId) {
+      focusSelector = `[data-draft-undo="${esc(activeEl.dataset.draftUndo)}"][data-draft-id="${esc(activeEl.dataset.draftId)}"]`;
+    } else if (activeEl.id) {
+      focusSelector = `#${esc(activeEl.id)}`;
+    }
+  }
+  const bridge = getCorridorStudyBridge();
+  const fsrsProjection = bridge.getFsrsProjection();
+  const catalog = bridge.getCatalog();
+  const intentProjection = bridge.intentJournal.readProjection();
+  const drafts = projectDraftsWithIntent(bridge.intentJournal.readDrafts(), intentProjection);
+  const captures = bridge.readCaptures();
+  const encounters = projectReadingEncounters({
+    captures,
+    intentProjection,
+    fsrsProjection,
+    catalog,
+    drafts,
+  });
+  const historicalPreview = projectHistoricalCapturePreview({
+    captures,
+    intentProjection,
+    catalog,
+    dismissed: bridge.intentJournal.isHistoricalPreviewDismissed(),
+    dismissedKeys: bridge.intentJournal.readDismissedHistoricalKeys(),
+  });
+  const orderedResult = orderNewCardQueue(
+    catalog.map((c) => ({ taskKey: c.taskKey, term: c.term, surface: c.form || c.term })),
+    intentProjection,
+    fsrsProjection,
+  );
+  const pinnedSet = new Set(intentProjection.pinnedTaskKeys || []);
+  const queuedNewOrder = (orderedResult?.ordered || []).map((item) => ({ ...item, pinned: pinnedSet.has(item.taskKey) }));
+  const refreshInbox = () => {
+    if (!refreshWordsInboxSlot()) render();
+  };
+  const frag = document.createDocumentFragment();
+  renderWordsInboxTabs(
+    frag,
+    {
+      activeTab: S.wordsInboxTab || 'encounters',
+      encounters,
+      drafts,
+      intentProjection,
+      fsrsProjection,
+      historicalPreview,
+      queuedNewOrder,
+    },
+    {
+      tx,
+      bi,
+      go,
+      onSelectTab: (tabId) => {
+        S.wordsInboxTab = tabId;
+        refreshInbox();
+      },
+      onIntentAction: (action) => {
+        const handleErr = () => {
+          showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
+          refreshInbox();
+        };
+        try {
+          const result = bridge.dispatchIntentAction(action);
+          if (result && typeof result.then === 'function') {
+            void result.then(() => refreshInbox(), handleErr);
+          } else {
+            refreshInbox();
+          }
+        } catch {
+          handleErr();
+        }
+      },
+      onPracticeOnce: (practiceCtx) => {
+        launchUngradedPracticeOnce(document.body, practiceCtx, { tx, bi });
+      },
+      onHistoricalRequest: (items) => {
+        const handleHistErr = () => {
+          showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
+          refreshInbox();
+        };
+        const runs = [];
+        for (const item of items || []) {
+          try {
+            const res = bridge.dispatchIntentAction({
+              type: 'card-request',
+              surface: item.surface,
+              reading: item.reading || '',
+              contextTaskKey: item.contextTaskKey || null,
+              contextSentence: item.contextSentence || '',
+            });
+            if (res && typeof res.then === 'function') runs.push(res);
+          } catch {
+            handleHistErr();
+          }
+        }
+        if (runs.length) {
+          void Promise.all(runs).then(() => refreshInbox(), handleHistErr);
+        } else {
+          refreshInbox();
+        }
+      },
+      onHistoricalDismiss: (keys) => {
+        const handleDismissErr = () => {
+          showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
+          refreshInbox();
+        };
+        try {
+          const res = bridge.intentJournal.dismissHistoricalPreview(keys);
+          if (res && typeof res.then === 'function') {
+            void res.then(() => refreshInbox(), handleDismissErr);
+          } else {
+            refreshInbox();
+          }
+        } catch {
+          handleDismissErr();
+        }
+      },
+    },
+  );
+  const nextSec = frag.firstElementChild;
+  if (!nextSec) return false;
+  nextSec.id = 'words-inbox-slot';
+  if (existingSection && existingSection.isConnected) {
+    existingSection.replaceWith(nextSec);
+  } else if (host) {
+    host.append(nextSec);
+  }
+  if (focusWasInside && focusSelector) {
+    const nextFocus = nextSec.querySelector(focusSelector);
+    if (nextFocus && typeof nextFocus.focus === 'function') {
+      nextFocus.focus({ preventScroll: true });
+    }
+  }
+  return true;
+}
+
+function refreshWordsInboxSlot() {
+  if (typeof document === 'undefined') return false;
+  const existing = document.getElementById('words-inbox-slot');
+  if (!existing || !existing.isConnected) return false;
+  return mountWordsInboxSection(existing.parentElement, existing);
+}
+
 function renderWordsDoors(main) {
   const host = main.querySelector(':scope > .words-book') || main;
   // Recent · this learner's last lookups, left out until there is one
@@ -41102,117 +41555,9 @@ function renderWordsDoors(main) {
   }
   // SAVE · what he saved (renderSavedShelf)
   renderSavedShelf(main);
-  // PR-7 · Shared PR-5b Words → Reading Encounters & Drafts inbox tabs
+  // PR-7 · Shared PR-5b Words → Reading Encounters & Drafts inbox tabs (in-place refresh slot!)
   if (!personalHost && typeof renderWordsInboxTabs === 'function') {
-    const bridge = getCorridorStudyBridge();
-    const fsrsProjection = bridge.getFsrsProjection();
-    const catalog = bridge.getCatalog();
-    const intentProjection = bridge.intentJournal.readProjection();
-    const drafts = projectDraftsWithIntent(bridge.intentJournal.readDrafts(), intentProjection);
-    const captures = bridge.readCaptures();
-    const encounters = projectReadingEncounters({
-      captures,
-      intentProjection,
-      fsrsProjection,
-      catalog,
-      drafts,
-    });
-    const historicalPreview = projectHistoricalCapturePreview({
-      captures,
-      intentProjection,
-      catalog,
-      dismissed: bridge.intentJournal.isHistoricalPreviewDismissed(),
-      dismissedKeys: bridge.intentJournal.readDismissedHistoricalKeys(),
-    });
-    const orderedResult = orderNewCardQueue(
-      catalog.map((c) => ({ taskKey: c.taskKey, term: c.term, surface: c.form || c.term })),
-      intentProjection,
-      fsrsProjection,
-    );
-    const pinnedSet = new Set(intentProjection.pinnedTaskKeys || []);
-    const queuedNewOrder = (orderedResult?.ordered || []).map((item) => ({ ...item, pinned: pinnedSet.has(item.taskKey) }));
-    renderWordsInboxTabs(
-      host,
-      {
-        activeTab: S.wordsInboxTab || 'encounters',
-        encounters,
-        drafts,
-        intentProjection,
-        fsrsProjection,
-        historicalPreview,
-        queuedNewOrder,
-      },
-      {
-        tx,
-        bi,
-        go,
-        onSelectTab: (tabId) => {
-          S.wordsInboxTab = tabId;
-          render();
-        },
-        onIntentAction: (action) => {
-          const handleErr = () => {
-            showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
-            render();
-          };
-          try {
-            const result = bridge.dispatchIntentAction(action);
-            if (result && typeof result.then === 'function') {
-              void result.then(() => render(), handleErr);
-            } else {
-              render();
-            }
-          } catch {
-            handleErr();
-          }
-        },
-        onPracticeOnce: (practiceCtx) => {
-          launchUngradedPracticeOnce(document.body, practiceCtx, { tx, bi });
-        },
-        onHistoricalRequest: (items) => {
-          const handleHistErr = () => {
-            showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
-            render();
-          };
-          const runs = [];
-          for (const item of items || []) {
-            try {
-              const res = bridge.dispatchIntentAction({
-                type: 'card-request',
-                surface: item.surface,
-                reading: item.reading || '',
-                contextTaskKey: item.contextTaskKey || null,
-                contextSentence: item.contextSentence || '',
-              });
-              if (res && typeof res.then === 'function') runs.push(res);
-            } catch {
-              handleHistErr();
-            }
-          }
-          if (runs.length) {
-            void Promise.all(runs).then(() => render(), handleHistErr);
-          } else {
-            render();
-          }
-        },
-        onHistoricalDismiss: (keys) => {
-          const handleDismissErr = () => {
-            showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
-            render();
-          };
-          try {
-            const res = bridge.intentJournal.dismissHistoricalPreview(keys);
-            if (res && typeof res.then === 'function') {
-              void res.then(() => render(), handleDismissErr);
-            } else {
-              render();
-            }
-          } catch {
-            handleDismissErr();
-          }
-        },
-      },
-    );
+    mountWordsInboxSection(host, null);
   }
   // the layout under test: the day's word, large, with its reading and the part its kanji share
   if (placesLayout()) {

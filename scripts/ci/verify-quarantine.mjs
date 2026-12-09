@@ -27,10 +27,10 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '../..');
 
-const RETIRED_VERIFIER_SHA256 =
+export const RETIRED_VERIFIER_SHA256 =
   '17c7057e0605dbec6fa99b4b698f4fe141f24d0239985590a70bb575ca737950';
 
-const RETIRED_EXPECTED_PARITY_IDS = Object.freeze([
+export const RETIRED_EXPECTED_PARITY_IDS = Object.freeze([
   'lj-01-unstarted-capture-rests-retained-schedule',
   'lj-02-tray-start-promotes-unstarted-row',
   'lj-03-reader-save-defaults-unstarted',
@@ -47,11 +47,52 @@ const RETIRED_EXPECTED_PARITY_IDS = Object.freeze([
   'lj-14-reading-check-miss-saves-without-starting',
 ]);
 
+/** Pure validator for the retired-quarantine parity report (exported for synthetic negative-control unit tests). */
+export function validateRetiredParityReport(report, exitStatus = 0) {
+  const results = Array.isArray(report?.results) ? report.results : null;
+  const expectedIds = sortedUnique(RETIRED_EXPECTED_PARITY_IDS);
+  const observedIds = results ? results.map((r) => r?.id) : [];
+  const uniqueObservedIds = results ? sortedUnique(observedIds.filter((v) => typeof v === 'string')) : [];
+  const duplicateIds = results ? observedIds.length !== uniqueObservedIds.length : true;
+  const missingIds = expectedIds.filter((id) => !uniqueObservedIds.includes(id));
+  const unexpectedIds = uniqueObservedIds.filter((id) => !expectedIds.includes(id));
+  const nonPassing = results
+    ? results.filter((r) => r?.status !== 'pass').map((r) => ({ id: r?.id, status: r?.status, detail: r?.detail }))
+    : [];
+  const ok =
+    exitStatus === 0 &&
+    Boolean(results) &&
+    report.total === expectedIds.length &&
+    report.passed === expectedIds.length &&
+    report.failed === 0 &&
+    report.errored === 0 &&
+    report.skipped === 0 &&
+    !duplicateIds &&
+    missingIds.length === 0 &&
+    unexpectedIds.length === 0 &&
+    nonPassing.length === 0;
+  return {
+    ok,
+    expectedIds,
+    details: {
+      expectedCount: expectedIds.length,
+      observedTotal: report?.total,
+      observedPassed: report?.passed,
+      observedFailed: report?.failed,
+      observedErrored: report?.errored,
+      observedSkipped: report?.skipped,
+      duplicateIds,
+      missingIds,
+      unexpectedIds,
+      nonPassing,
+    },
+  };
+}
+
 function parseArgs(argv) {
   let quarantinePath = resolve(REPO_ROOT, 'test/quarantine.json');
   let explicitPath = false;
   let verifierOverride = null;
-  let expectedVerifierSha256 = null;
   let jsonMode = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -68,18 +109,11 @@ function parseArgs(argv) {
       if (!next) throw new Error('--verifier requires a file path');
       verifierOverride = isAbsolute(next) ? next : resolve(process.cwd(), next);
       i += 1;
-    } else if (arg === '--expected-verifier-sha256') {
-      const next = argv[i + 1];
-      if (!next || !/^[a-f0-9]{64}$/iu.test(next)) {
-        throw new Error('--expected-verifier-sha256 requires a 64-char hex digest');
-      }
-      expectedVerifierSha256 = next.toLowerCase();
-      i += 1;
     } else {
       throw new Error(`Unknown argument: ${arg}`);
     }
   }
-  return { quarantinePath, explicitPath, verifierOverride, expectedVerifierSha256, jsonMode };
+  return { quarantinePath, explicitPath, verifierOverride, jsonMode };
 }
 
 function sha256File(filePath) {
@@ -119,19 +153,17 @@ function main() {
 
   if (!opts.explicitPath && !existsSync(opts.quarantinePath)) {
     const verifierRel = 'prototypes/corridor/tools/verify-learner-journey-parity.mjs';
-    const verifierPath = opts.verifierOverride || resolve(REPO_ROOT, verifierRel);
-    const expectedVerifierSha =
-      opts.verifierOverride && opts.expectedVerifierSha256
-        ? opts.expectedVerifierSha256
-        : RETIRED_VERIFIER_SHA256;
+    const canonicalVerifierPath = resolve(REPO_ROOT, verifierRel);
+    const verifierPath = opts.verifierOverride || canonicalVerifierPath;
     if (!existsSync(verifierPath)) {
       fail(`Retired quarantine verifier missing at ${verifierPath}`, null, opts.jsonMode);
     }
+    // Canonical CLI path ALWAYS pins the fixed RETIRED_VERIFIER_SHA256 with ZERO override!
     const actualVerifierSha = sha256File(verifierPath);
-    if (actualVerifierSha !== expectedVerifierSha) {
+    if (actualVerifierSha !== RETIRED_VERIFIER_SHA256) {
       fail(
-        `verifierSha256 mismatch on retired quarantine path: expected ${expectedVerifierSha}, got ${actualVerifierSha}.`,
-        { verifierPath, expected: expectedVerifierSha, actual: actualVerifierSha },
+        `verifierSha256 mismatch on retired quarantine path: expected ${RETIRED_VERIFIER_SHA256}, got ${actualVerifierSha}.`,
+        { verifierPath, expected: RETIRED_VERIFIER_SHA256, actual: actualVerifierSha },
         opts.jsonMode,
       );
     }
@@ -147,43 +179,11 @@ function main() {
     } catch (error) {
       fail(`Verifier did not emit valid JSON: ${error.message}`, { stdout: run.stdout, stderr: run.stderr }, opts.jsonMode);
     }
-    const results = Array.isArray(report?.results) ? report.results : null;
-    const expectedIds = sortedUnique(RETIRED_EXPECTED_PARITY_IDS);
-    const observedIds = results ? results.map((r) => r?.id) : [];
-    const uniqueObservedIds = results ? sortedUnique(observedIds.filter((v) => typeof v === 'string')) : [];
-    const duplicateIds = results ? observedIds.length !== uniqueObservedIds.length : true;
-    const missingIds = expectedIds.filter((id) => !uniqueObservedIds.includes(id));
-    const unexpectedIds = uniqueObservedIds.filter((id) => !expectedIds.includes(id));
-    const nonPassing = results
-      ? results.filter((r) => r?.status !== 'pass').map((r) => ({ id: r?.id, status: r?.status, detail: r?.detail }))
-      : [];
-    if (
-      run.status !== 0 ||
-      !results ||
-      report.total !== expectedIds.length ||
-      report.passed !== expectedIds.length ||
-      report.failed !== 0 ||
-      report.errored !== 0 ||
-      report.skipped !== 0 ||
-      duplicateIds ||
-      missingIds.length > 0 ||
-      unexpectedIds.length > 0 ||
-      nonPassing.length > 0
-    ) {
+    const check = validateRetiredParityReport(report, run.status);
+    if (!check.ok) {
       fail(
-        `test/quarantine.json is retired, so all ${expectedIds.length}/${expectedIds.length} exact learner-journey parity IDs must pass (zero vacuous/missing/failed cases)`,
-        {
-          expectedCount: expectedIds.length,
-          observedTotal: report?.total,
-          observedPassed: report?.passed,
-          observedFailed: report?.failed,
-          observedErrored: report?.errored,
-          observedSkipped: report?.skipped,
-          duplicateIds,
-          missingIds,
-          unexpectedIds,
-          nonPassing,
-        },
+        `test/quarantine.json is retired, so all ${check.expectedIds.length}/${check.expectedIds.length} exact learner-journey parity IDs must pass (zero vacuous/missing/failed cases)`,
+        check.details,
         opts.jsonMode,
       );
     }
@@ -194,7 +194,7 @@ function main() {
       verifierSha256: actualVerifierSha,
       total: report.total,
       passed: report.passed,
-      expectedIds,
+      expectedIds: check.expectedIds,
       quarantinedExpectedFailures: 0,
       errored: 0,
       skipped: 0,
@@ -442,4 +442,5 @@ function main() {
   }
 }
 
-main();
+const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) main();

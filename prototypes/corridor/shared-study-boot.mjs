@@ -59,7 +59,7 @@ const loadPairing = () => (pairingModule ||= import('./shared-study-pairing.mjs'
 
 function createLazyHost() {
   let opening = null, live = null, gone = false;
-  let cachedIdentity = null, identityFlight = null;
+  let cachedIdentity = null;
   /** Why this page's host has stopped ({ code, line }), or null. It does not start again: the page is reopened. */
   let closed = null;
   const listeners = new Set(), closers = new Set();
@@ -112,16 +112,16 @@ function createLazyHost() {
     },
     resolveIdentity() {
       if (closed || gone) return Promise.resolve(null);
-      // Always re-read the live pairing row from IndexedDB rather than returning a stale
-      // cached/opened snapshot so cross-tab unpair/re-pair generation changes are seen immediately!
-      return (identityFlight ||= loadPairing()
+      // Every authoritative resolveIdentity() call gets its own fresh IndexedDB read
+      // (zero cross-caller coalescing) so an overlapping Alice/G1 -> Bob/G2 swap never
+      // hands back a stale in-flight result!
+      return loadPairing()
         .then((pairing) => pairing.studyPairingIdentity(env))
         .then((scope) => {
           if (!closed && !gone) cachedIdentity = scope || null;
-          return closed || gone ? null : cachedIdentity;
+          return closed || gone ? null : (scope || null);
         })
-        .catch(() => null)
-        .finally(() => { identityFlight = null; }));
+        .catch(() => null);
     },
     async withAdapter(callback) {
       if (closed) throw refusal();

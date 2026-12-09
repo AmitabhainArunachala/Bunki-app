@@ -961,13 +961,19 @@ async function journey(browser, browserName, viewport) {
       counts.newCount === 2,
       JSON.stringify(counts),
     );
+    const dueBefore = await dueKeys(page);
     await page.getByRole('button', { name: 'start learning 受付', exact: true }).click();
     await page.waitForFunction(
-      () =>
-        window.__KAIRO_SRS__.dueKeys().includes('word:受付') &&
-        /3/u.test(document.querySelector('#review-start')?.textContent || ''),
+      () => window.__KAIRO_SRS__.dueKeys().includes('word:受付'),
       { timeout: 10_000 },
-    ).catch(() => {});
+    );
+    await page.waitForFunction(
+      () => /\b3\s*cards?\b/iu.test(document.querySelector('#review-start')?.textContent || ''),
+      { timeout: 10_000 },
+    );
+    const dueAfter = await dueKeys(page);
+    const expectedDueAfter = [...new Set([...dueBefore, 'word:受付'])].sort();
+    const actualDueAfter = [...dueAfter].sort();
     const countsAfter = await page.evaluate(() => {
       const all = document.querySelector('#deck-table .deck-row.deck-all');
       return {
@@ -980,9 +986,10 @@ async function journey(browser, browserName, viewport) {
       'S13 starting one saved follow-up adds only that card to review',
       countsAfter.newCount === 3 &&
         countsAfter.disabled === false &&
-        /3/u.test(countsAfter.start) &&
-        (await dueKeys(page)).length === 3,
-      JSON.stringify({ before: counts, after: countsAfter }),
+        /\b3\s*cards?\b/iu.test(countsAfter.start) &&
+        actualDueAfter.length === 3 &&
+        actualDueAfter.join('|') === expectedDueAfter.join('|'),
+      JSON.stringify({ before: counts, after: countsAfter, dueBefore, dueAfter }),
     );
     await shot(page, dir, '21-srs-lists', { full: true });
     await page.locator('#review-start').click();
