@@ -8,9 +8,12 @@ let previewRuntime=null;
 const presentationBindings=new WeakMap();
 const preparedByHost=new WeakMap(); // host -> Map<bindingKey, adapter>
 const inFlightByHost=new WeakMap(); // host -> { key: string | null, promise: Promise }
+const inFlightPrepareByHost=new WeakMap(); // host -> Map<bindingKey, Promise<adapter>>
 const publishedByHost=new WeakMap(); // host -> { key: string | null, adapter: object }
+const hostPublishEpoch=new WeakMap(); // host -> number
+const disposedAdapters=new WeakSet();
 
-function bindingIdentityKey(source) {
+function bindingIdentityTuple(source) {
   const id = source?.identity;
   if (!id || typeof id.environment !== 'string' || !id.environment ||
       typeof id.learner !== 'string' || !id.learner ||
@@ -22,13 +25,30 @@ function bindingIdentityKey(source) {
       ? id.generation
       : typeof source?.generation === 'string' && source.generation
         ? source.generation
-        : '*';
-  const mode = typeof id.mode === 'string' && id.mode ? id.mode : '*';
-  return `${id.environment}|${id.learner}|${id.installation}|${gen}|${mode}`;
+        : null;
+  const mode = typeof id.mode === 'string' && id.mode ? id.mode : null;
+  return [id.environment, id.learner, id.installation, gen, mode];
+}
+
+function bindingIdentityKey(source) {
+  const tuple = bindingIdentityTuple(source);
+  return tuple ? JSON.stringify(tuple) : null;
+}
+
+function tuplesStrictlyCompatible(expectedTuple, liveTuple) {
+  if (!expectedTuple || !liveTuple) return true;
+  if (expectedTuple[0] !== liveTuple[0] || expectedTuple[1] !== liveTuple[1] || expectedTuple[2] !== liveTuple[2]) {
+    return false;
+  }
+  // Never tolerate conflicting generation or mode; if live host declares generation/mode it must match exactly!
+  if (liveTuple[3] !== null && expectedTuple[3] !== liveTuple[3]) return false;
+  if (liveTuple[4] !== null && expectedTuple[4] !== liveTuple[4]) return false;
+  return true;
 }
 
 function isAdapterDisposed(adapter, host = null) {
   if (!adapter) return true;
+  if (disposedAdapters.has(adapter) || (adapter.backend && disposedAdapters.has(adapter.backend))) return true;
   if (adapter.isDisposed === true || adapter.disposed === true) return true;
   if (adapter.backend?.isDisposed === true || adapter.backend?.disposed === true) return true;
   if (adapter.store?.isDisposed === true || adapter.store?.disposed === true) return true;
@@ -37,11 +57,31 @@ function isAdapterDisposed(adapter, host = null) {
   return false;
 }
 
-function getHostPreparedMap(host) {
-  let map = preparedByHost.get(host);
+function trackAdapterDisposal(adapter) {
+  if (!adapter || typeof adapter !== 'object' || !adapter.backend || typeof adapter.backend.dispose !== 'function') {
+    return adapter;
+  }
+  const origDispose = adapter.backend.dispose.bind(adapter.backend);
+  let wrappedRef = null;
+  const wrappedBackend = Object.freeze({
+    ...adapter.backend,
+    dispose(...args) {
+      disposedAdapters.add(adapter);
+      disposedAdapters.add(adapter.backend);
+      disposedAdapters.add(wrappedBackend);
+      if (wrappedRef) disposedAdapters.add(wrappedRef);
+      return origDispose(...args);
+    },
+  });
+  wrappedRef = Object.freeze({ ...adapter, backend: wrappedBackend });
+  return wrappedRef;
+}
+
+function getHostMap(weakMap, host) {
+  let map = weakMap.get(host);
   if (!map) {
     map = new Map();
-    preparedByHost.set(host, map);
+    weakMap.set(host, map);
   }
   return map;
 }
@@ -59,22 +99,46 @@ export function sharedStudyRuntime() {
   const preview=new URLSearchParams(globalThis.location?.search||'').get('sharedStudy')==='preview';
   if (!host && !preview) return Promise.reject(Error('shared-profile-not-bound'));
 
-  const publishAdapter = (adapter, expectedHost = null, expectedBindingKey = null) => {
+  const publishAdapter = (adapter, expectedHost = null, expectedBindingKey = null, expectedEpoch = null) => {
     if (expectedHost && globalThis.bunkiSharedStudyHost !== expectedHost) {
       throw Error('shared-host-superseded');
     }
-    if (expectedHost && expectedBindingKey) {
-      const liveKey = bindingIdentityKey(expectedHost);
-      if (liveKey && liveKey !== expectedBindingKey) {
-        const [e1, l1, i1, g1] = liveKey.split('|');
-        const [e2, l2, i2, g2] = expectedBindingKey.split('|');
-        if (e1 !== e2 || l1 !== l2 || i1 !== i2 || (g1 !== '*' && g2 !== '*' && g1 !== g2)) {
-          throw Error('shared-host-superseded');
+    if (expectedHost && isAdapterDisposed(adapter, expectedHost)) {
+      throw Error('shared-host-superseded');
+    }
+    if (expectedHost && expectedEpoch !== null) {
+      const liveEpoch = hostPublishEpoch.get(expectedHost) || 0;
+      if (liveEpoch !== expectedEpoch) {
+        const curPub = publishedByHost.get(expectedHost);
+        if (
+          curPub &&
+          curPub.adapter === adapter &&
+          curPub.key === expectedBindingKey &&
+          globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ === adapter &&
+          !isAdapterDisposed(adapter, expectedHost)
+        ) {
+          return adapter;
         }
+        throw Error('shared-host-superseded');
+      }
+    }
+    if (expectedHost && expectedBindingKey) {
+      let expTuple = null;
+      try { expTuple = JSON.parse(expectedBindingKey); } catch { expTuple = null; }
+      const liveHostTuple = bindingIdentityTuple(expectedHost);
+      if (expTuple && liveHostTuple && !tuplesStrictlyCompatible(expTuple, liveHostTuple)) {
+        throw Error('shared-host-superseded');
+      }
+      const adapterTuple = bindingIdentityTuple(adapter);
+      if (expTuple && adapterTuple && !tuplesStrictlyCompatible(expTuple, adapterTuple)) {
+        throw Error('shared-host-superseded');
       }
     }
     if (adapter) {
       globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ = adapter;
+      if (expectedHost) {
+        hostPublishEpoch.set(expectedHost, (hostPublishEpoch.get(expectedHost) || 0) + 1);
+      }
       try {
         if (typeof globalThis.dispatchEvent === 'function' && typeof globalThis.CustomEvent === 'function') {
           globalThis.dispatchEvent(new globalThis.CustomEvent('bunki-shared-study-adapter-ready', { detail: { adapter } }));
@@ -104,6 +168,7 @@ export function sharedStudyRuntime() {
         return Promise.resolve(existingPublished.adapter);
       }
     }
+    const startEpoch = hostPublishEpoch.get(host) || 0;
     const hostRun = (async () => {
       const {content,binding}=await loadSharedContent();
       const {source,grammarAssets,dictionary,counts}=binding;
@@ -114,44 +179,85 @@ export function sharedStudyRuntime() {
           const {attachSharedStudyAudioPacks}=await import('./shared-study-audio-packs.mjs');
           prepared=attachSharedStudyAudioPacks({adapter:prepared,binding:pins,configuration:host.audioPackConfiguration});
         }
+        prepared=trackAdapterDisposal(prepared);
         presentationBindings.set(prepared,pins);
         return prepared;
       };
-      const preparedMap = getHostPreparedMap(host);
+      const preparedMap = getHostMap(preparedByHost, host);
+      const inFlightPrepMap = getHostMap(inFlightPrepareByHost, host);
       let resolvedKey = requestedKey;
       let adapter;
       let reusedPublished = false;
+      let usedPreparedKey = null;
+      let usedPreparedAdapter = null;
       if (typeof host.withAdapter==='function') {
         let prepared = null;
-        adapter=await host.withAdapter(async hostBinding=>{
-          const k = bindingIdentityKey(hostBinding);
-          if (k) resolvedKey = k;
-          const curPub = publishedByHost.get(host);
-          if (
-            k &&
-            curPub &&
-            curPub.key === k &&
-            globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ === curPub.adapter &&
-            !isAdapterDisposed(curPub.adapter, host)
-          ) {
-            reusedPublished = true;
-            prepared = curPub.adapter;
-            return curPub.adapter;
-          }
-          if (k && preparedMap.has(k)) {
-            const cached = preparedMap.get(k);
-            if (!isAdapterDisposed(cached, host)) {
-              prepared = cached;
-              return cached;
+        try {
+          adapter=await host.withAdapter(async hostBinding=>{
+            const k = bindingIdentityKey(hostBinding);
+            if (k) resolvedKey = k;
+            const curPub = publishedByHost.get(host);
+            if (
+              k &&
+              curPub &&
+              curPub.key === k &&
+              globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ === curPub.adapter &&
+              !isAdapterDisposed(curPub.adapter, host)
+            ) {
+              reusedPublished = true;
+              prepared = curPub.adapter;
+              return curPub.adapter;
             }
-            preparedMap.delete(k);
-          }
-          // NEVER insert into `preparedMap` BEFORE `host.withAdapter` resolves cleanly:
-          // if first-sync inside `withAdapter` fails and disposes this adapter, retry MUST
-          // create a fresh live adapter rather than reusing a closed one!
-          prepared=await prepare(await createBunkiStudyAdapter({...hostBinding,content}));
-          return prepared;
-        });
+            if (k && preparedMap.has(k)) {
+              const cached = preparedMap.get(k);
+              if (!isAdapterDisposed(cached, host)) {
+                usedPreparedKey = k;
+                usedPreparedAdapter = cached;
+                prepared = cached;
+                return cached;
+              }
+              preparedMap.delete(k);
+            }
+            // Coalesce concurrent callback-only preparations for the SAME exact binding key so
+            // two concurrent cold calls on a frozen `fresh` binding share one initialization!
+            if (k && inFlightPrepMap.has(k)) {
+              const shared = await inFlightPrepMap.get(k);
+              if (shared && !isAdapterDisposed(shared, host)) {
+                prepared = shared;
+                return shared;
+              }
+            }
+            // NEVER insert into `preparedMap` BEFORE `host.withAdapter` resolves cleanly:
+            // if first-sync inside `withAdapter` fails and disposes this adapter, retry MUST
+            // create a fresh live adapter rather than reusing a closed one!
+            const buildPromise = (async () => {
+              const raw = await createBunkiStudyAdapter({...hostBinding,content});
+              const enriched =
+                hostBinding?.generation && !raw.generation
+                  ? Object.freeze({
+                      ...raw,
+                      generation: hostBinding.generation,
+                      ...(hostBinding.pairingRef ? { pairingRef: hostBinding.pairingRef } : {}),
+                    })
+                  : raw;
+              return prepare(enriched);
+            })();
+            if (k) {
+              inFlightPrepMap.set(k, buildPromise);
+              buildPromise.then(
+                () => { if (inFlightPrepMap.get(k) === buildPromise) inFlightPrepMap.delete(k); },
+                () => { if (inFlightPrepMap.get(k) === buildPromise) inFlightPrepMap.delete(k); },
+              );
+            }
+            prepared = await buildPromise;
+            return prepared;
+          });
+        } catch (err) {
+          // Evict any cached prepared adapter supplied to a failed binding attempt!
+          if (usedPreparedKey) preparedMap.delete(usedPreparedKey);
+          if (usedPreparedAdapter) disposedAdapters.add(usedPreparedAdapter);
+          throw err;
+        }
         if (!resolvedKey) resolvedKey = bindingIdentityKey(adapter);
         // A paired host guards write operations before publishing its adapter.
         // Associate that facade only with the catalog and replica we prepared.
@@ -183,7 +289,7 @@ export function sharedStudyRuntime() {
       if (reusedPublished) return adapter;
       if (globalThis.bunkiSharedStudyHost !== host) throw Error('shared-host-superseded');
       if (typeof host.onReady==='function') await host.onReady(adapter);
-      publishAdapter(adapter, host, resolvedKey);
+      publishAdapter(adapter, host, resolvedKey, startEpoch);
       // Delete prepared entry ONLY AFTER publishAdapter succeeds!
       if (resolvedKey) preparedMap.delete(resolvedKey);
       publishedByHost.set(host, { key: resolvedKey, adapter });

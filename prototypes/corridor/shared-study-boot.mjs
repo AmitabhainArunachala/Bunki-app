@@ -81,12 +81,10 @@ function createLazyHost() {
     });
     live = host;
     if (host?.identity) {
-      const sameInst = cachedIdentity?.installation === host.identity.installation;
       cachedIdentity = Object.freeze({
         ...host.identity,
-        ...(sameInst && cachedIdentity?.generation
-          ? { generation: cachedIdentity.generation, pairingRef: cachedIdentity.pairingRef }
-          : {}),
+        ...(host.generation ? { generation: host.generation } : {}),
+        ...(host.pairingRef ? { pairingRef: host.pairingRef } : {}),
       });
     }
     return host;
@@ -100,24 +98,34 @@ function createLazyHost() {
       return live?.identity?.installation ?? cachedIdentity?.installation ?? null;
     },
     get generation() {
-      return cachedIdentity?.generation ?? live?.identity?.generation ?? null;
+      return live?.generation ?? live?.identity?.generation ?? cachedIdentity?.generation ?? null;
     },
     get pairingRef() {
-      if (cachedIdentity?.pairingRef) return cachedIdentity.pairingRef;
-      const id = live?.identity;
-      if (id?.environment && id?.learner && id?.installation) {
-        return `${id.environment}|${id.learner}|${id.installation}|${id.generation || '*'}`;
+      if (live?.pairingRef) return live.pairingRef;
+      const liveId = live?.identity;
+      const liveGen = live?.generation ?? liveId?.generation ?? null;
+      if (liveId?.environment && liveId?.learner && liveId?.installation && liveGen) {
+        return `${liveId.environment}|${liveId.learner}|${liveId.installation}|${liveGen}`;
       }
+      if (cachedIdentity?.pairingRef) return cachedIdentity.pairingRef;
       return null;
     },
     resolveIdentity() {
       if (closed || gone) return Promise.resolve(null);
-      if (cachedIdentity?.pairingRef) return Promise.resolve(cachedIdentity);
+      if (live?.identity && live?.generation && live?.pairingRef) {
+        return Promise.resolve(
+          Object.freeze({
+            ...live.identity,
+            generation: live.generation,
+            pairingRef: live.pairingRef,
+          }),
+        );
+      }
       return (identityFlight ||= loadPairing()
         .then((pairing) => pairing.studyPairingIdentity(env))
         .then((scope) => {
-          if (!closed && !gone && scope) cachedIdentity = scope;
-          return cachedIdentity;
+          if (!closed && !gone) cachedIdentity = scope || null;
+          return closed || gone ? null : cachedIdentity;
         })
         .catch(() => null)
         .finally(() => { identityFlight = null; }));

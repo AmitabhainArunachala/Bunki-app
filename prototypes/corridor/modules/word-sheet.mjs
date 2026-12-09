@@ -906,21 +906,45 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
 
   if (eligibility.canStudyNext && ctx.targetTaskKey) {
     addAction('ws-act-primary', 'study-next', '次に学ぶ', 'Study next', () => {
-      deps.onIntentAction?.({ type: 'queue-pin', taskKey: ctx.targetTaskKey, surface: ctx.surface });
+      deps.onIntentAction?.({
+        type: 'queue-pin',
+        taskKey: ctx.targetTaskKey,
+        surface: ctx.surface,
+        reading: ctx.reading || '',
+        entrySeq: ctx.entrySeq ?? null,
+      });
     });
   } else if (eligibility.canUnpin && ctx.targetTaskKey) {
     addAction('ws-act-secondary', 'unpin', '優先を戻す', 'Unpin', () => {
-      deps.onIntentAction?.({ type: 'queue-unpin', taskKey: ctx.targetTaskKey, surface: ctx.surface });
+      deps.onIntentAction?.({
+        type: 'queue-unpin',
+        taskKey: ctx.targetTaskKey,
+        surface: ctx.surface,
+        reading: ctx.reading || '',
+        entrySeq: ctx.entrySeq ?? null,
+      });
     });
   }
 
   if (eligibility.canSkip && ctx.targetTaskKey) {
     addAction('ws-act-secondary', 'skip', 'スキップ', 'Skip', () => {
-      deps.onIntentAction?.({ type: 'new-skip', taskKey: ctx.targetTaskKey, surface: ctx.surface });
+      deps.onIntentAction?.({
+        type: 'new-skip',
+        taskKey: ctx.targetTaskKey,
+        surface: ctx.surface,
+        reading: ctx.reading || '',
+        entrySeq: ctx.entrySeq ?? null,
+      });
     });
   } else if (eligibility.canUnskip && ctx.targetTaskKey) {
     addAction('ws-act-secondary', 'unskip', 'スキップ解除', 'Unskip', () => {
-      deps.onIntentAction?.({ type: 'new-unskip', taskKey: ctx.targetTaskKey, surface: ctx.surface });
+      deps.onIntentAction?.({
+        type: 'new-unskip',
+        taskKey: ctx.targetTaskKey,
+        surface: ctx.surface,
+        reading: ctx.reading || '',
+        entrySeq: ctx.entrySeq ?? null,
+      });
     });
   }
 
