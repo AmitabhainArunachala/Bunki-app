@@ -18,7 +18,7 @@
   },
   "source": {
     "repository": "nihongo-srs",
-    "commit": "7c305e2d83d319c26db85a540ea2f259e159b1b2",
+    "commit": "c66c7c857ceafd251f48082c8ac2a4aa0a7eea9e",
     "mode": "committed",
     "changedFiles": []
   },
@@ -1668,8 +1668,8 @@
     },
     {
       "path": "client/player/intent-journal.mjs",
-      "bytes": 80739,
-      "sha256": "e478c7280e87761821418be8ed988fb5552949230d5c6b42648dc8524ac2e071"
+      "bytes": 80952,
+      "sha256": "1028a2e253503041e672c67882097f5d97ca12e69a7990f411ce98815ad6baba"
     },
     {
       "path": "client/player/kinsoku.mjs",
@@ -1832,5 +1832,5 @@
       "sha256": "adab18734248871867be9cf62fa25b58cce3f3f37a34a81e714b0b1b26e10dba"
     }
   ],
-  "closureSha256": "602c4118c6c8fba7b38a7555eac76dbd1c4f560f55840ca4e3dcf8aef5ea0b66"
+  "closureSha256": "ee638e06d8a95c73b262cecbb7e8429d233c78f55474372c2ed26e3bf37573d7"
 }

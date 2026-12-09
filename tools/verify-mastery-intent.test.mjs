@@ -2479,6 +2479,39 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
       );
       expect(roundTrippedBare?.depth, `${label}: round-tripped bare contractId 123 MUST stay unmet`).toBe('unmet');
       expect(roundTrippedBare?.days, `${label}: round-tripped bare contractId 123 days`).toBe(0);
+
+      // (g) Round 11 Item 5a: passing a returned `{ identity: { id: '123', kind: 'task', seq: null, reading: null } }`
+      //     by itself STILL resolves its identity & stored task-key encounter days (never returning null)!
+      const standaloneTaskKey = JSON.stringify([1, 'word', '123', 'task', null, null]);
+      const standaloneTaskRecord = {
+        met: { version: 1, entries: { [standaloneTaskKey]: { days: 1, first: 20400, last: 20400 } } },
+      };
+      const standaloneTaskView = fn(
+        { identity: { id: '123', kind: 'task', seq: null, reading: null } },
+        standaloneTaskRecord,
+        undefined,
+        asOfIso,
+      );
+      expect(standaloneTaskView, `${label}: standalone task identity must not return null`).not.toBeNull();
+      expect(standaloneTaskView?.key, `${label}: standalone task identity key`).toBe(standaloneTaskKey);
+      expect(standaloneTaskView?.depth, `${label}: standalone task identity depth`).toBe('met');
+      expect(standaloneTaskView?.days, `${label}: standalone task identity days`).toBe(1);
+
+      // (h) Round 11 Item 5b: `{ contractId: '123', seq: '999' }` returning `{ id: '123', kind: 'seq', seq: '999' }`
+      //     MUST stay `unmet`, `0` days on a lexeme `'123'` lookup on BOTH direct and round-trip!
+      const tContractWithSeq = { contractId: '123', seq: '999' };
+      const directSeq = fn(tContractWithSeq, replayedContractCollision, undefined, asOfIso);
+      expect(directSeq?.depth, `${label}: direct {contractId:123, seq:999} depth`).toBe('unmet');
+      expect(directSeq?.days, `${label}: direct {contractId:123, seq:999} days`).toBe(0);
+      expect(directSeq?.identity?.kind, `${label}: direct {contractId:123, seq:999} identity.kind`).toBe('seq');
+      const roundTrippedSeq = fn(
+        { ...tContractWithSeq, identity: directSeq.identity },
+        replayedContractCollision,
+        undefined,
+        asOfIso,
+      );
+      expect(roundTrippedSeq?.depth, `${label}: round-tripped {contractId:123, seq:999} MUST stay unmet`).toBe('unmet');
+      expect(roundTrippedSeq?.days, `${label}: round-tripped {contractId:123, seq:999} days`).toBe(0);
     }
   });
 });

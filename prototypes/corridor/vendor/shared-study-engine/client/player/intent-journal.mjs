@@ -514,6 +514,7 @@ export function projectIntentJournal(entries = [], fsrsProjection = null) {
   const drafts = Object.create(null);
   const previousDraftByCmd = new Map();
   const cmdTargetDraft = new Map();
+  const discardCmdIds = new Set();
   const undoneCmdIds = new Set();
   const opaqueEntries = [...opaqueNoCmd];
   let headServerSeq = 0;
@@ -651,6 +652,7 @@ export function projectIntentJournal(entries = [], fsrsProjection = null) {
       const priorDraft = drafts[draftId] ? { ...drafts[draftId] } : null;
       previousDraftByCmd.set(cmdId, priorDraft);
       cmdTargetDraft.set(cmdId, draftId);
+      if (disposition === 'discard') discardCmdIds.add(cmdId);
       drafts[draftId] = {
         draftId,
         disposition,
@@ -701,9 +703,9 @@ export function projectIntentJournal(entries = [], fsrsProjection = null) {
       const targetCmdId = data.targetCmdId;
       let applied = false;
       const targetDraftId = cmdTargetDraft.get(targetCmdId);
-      const activeTargetDraft = targetDraftId ? drafts[targetDraftId] : null;
-      const isTerminalDiscardUndo =
-        activeTargetDraft?.cmdId === targetCmdId && activeTargetDraft.disposition === 'discard';
+      // Block undo whenever the target command ITSELF is a terminal discard (even if a later
+      // discard command superseded it on drafts[draftId]), keeping its task state discarded.
+      const isTerminalDiscardUndo = discardCmdIds.has(targetCmdId);
       const targetTaskKey = cmdTargetTask.get(targetCmdId);
       if (targetTaskKey && !isTerminalDiscardUndo) {
         // Guarded compare-and-clear: ONLY clear to 'default' if FSRS has NOT admitted this card
@@ -1535,11 +1537,9 @@ export function createLocalIntentJournal({
   }
 
   function buildLocalEntry(type, data, baseEntries = entries) {
-    // Guarantee strictly monotonic createdAt across all valid v1 pending entries (< Number.MAX_SAFE_INTEGER)
-    // even if wall-clock rolls back or stays in the same millisecond across an app restart, so a later
-    // local action (e.g. Retry discard after Save & study next) ALWAYS orders after prior pending actions.
-    // Ignore non-v1 opaque entries and Number.MAX_SAFE_INTEGER itself so an opaque max-timestamp entry
-    // can never break local appends.
+    // Guarantee strictly monotonic createdAt across all valid v1 pending entries (clamping at
+    // Number.MAX_SAFE_INTEGER instead of wrapping back to wall-clock if an earlier valid v1
+    // pending entry reached MAX_SAFE_INTEGER), while still ignoring non-v1 opaque entries.
     let maxPendingTs = -1;
     if (Array.isArray(baseEntries)) {
       for (const e of baseEntries) {
@@ -1549,7 +1549,7 @@ export function createLocalIntentJournal({
           e.durability === 'pending' &&
           Number.isSafeInteger(e.createdAt) &&
           e.createdAt >= 0 &&
-          e.createdAt < Number.MAX_SAFE_INTEGER &&
+          e.createdAt <= Number.MAX_SAFE_INTEGER &&
           e.createdAt > maxPendingTs
         ) {
           maxPendingTs = e.createdAt;
@@ -1557,9 +1557,16 @@ export function createLocalIntentJournal({
       }
     }
     const rawTs = now();
-    const ts = rawTs > maxPendingTs ? rawTs : maxPendingTs + 1;
+    let ts;
+    if (maxPendingTs >= Number.MAX_SAFE_INTEGER) {
+      ts = Number.MAX_SAFE_INTEGER;
+    } else if (rawTs > maxPendingTs && rawTs <= Number.MAX_SAFE_INTEGER) {
+      ts = rawTs;
+    } else {
+      ts = Math.min(Number.MAX_SAFE_INTEGER, maxPendingTs + 1);
+    }
     return createIntentEntry({
-      cmdId: `${activeInstallId}:intent:${ts}:${++seqLocal}:${nextNonce()}`,
+      cmdId: `${activeInstallId}:intent:${ts}:${String(++seqLocal).padStart(8, '0')}:${nextNonce()}`,
       installId: activeInstallId,
       learner,
       type,
@@ -1613,7 +1620,7 @@ export function createLocalIntentJournal({
     const createdKeys = [];
     for (const item of list) {
       if (!item || typeof item !== 'object') continue;
-      const entry = buildLocalEntry(item.type, item.data, created.length > 0 ? created : entries);
+      const entry = buildLocalEntry(item.type, item.data, created.length > 0 ? [...entries, ...created] : entries);
       created.push(entry);
       const idKey = entryIdentityKey(entry);
       createdKeys.push(idKey);
