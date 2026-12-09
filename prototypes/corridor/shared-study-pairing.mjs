@@ -374,10 +374,19 @@ export const isLiveStudyDevice = (device, mark) => !!device && !device.ended && 
 export async function studyPairingLive(env = globalThis) {
   return isLiveStudyDevice((await createStudyCredentialStore(env).read()).device, studyEndedMark(env).get());
 }
-/** Non-credential scope ({ environment, learner, installation }) of this device's live pairing, or null. */
+/** Non-credential identity ({ environment, learner, installation, generation, pairingRef }) of this device's live pairing, or null. */
 export async function studyPairingIdentity(env = globalThis) {
   const { device } = await createStudyCredentialStore(env).read();
-  return isLiveStudyDevice(device, studyEndedMark(env).get()) ? device.scope : null;
+  if (!isLiveStudyDevice(device, studyEndedMark(env).get())) return null;
+  const { environment, learner, installation } = device.scope;
+  const generation = device.generation;
+  return Object.freeze({
+    environment,
+    learner,
+    installation,
+    generation,
+    pairingRef: `${environment}|${learner}|${installation}|${generation}`,
+  });
 }
 
 /** Pairing and unpairing. `voiceAddress` answers the address the voice client keeps (or null); `compatibility` the

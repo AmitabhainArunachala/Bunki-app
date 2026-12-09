@@ -401,14 +401,14 @@ function renderWordOfficialIjiFold(doc, officialIji, deps = {}) {
       wsEl(doc, 'p', 'official-iji-siblings-head', wsTx(deps, '同じ見出し群の表記', 'Other forms in this official group')),
     );
     const list = wsEl(doc, 'div', 'official-iji-siblings-list');
-    for (const other of officialIji.others) {
-      const forms = wsSplitOfficialForms(other);
-      if (!forms.length) continue;
+    const renderedSiblings = extractRenderedOfficialSiblingLinks(officialIji);
+    for (let sIdx = 0; sIdx < renderedSiblings.length; sIdx += 1) {
+      const other = officialIji.others[sIdx];
+      const links = renderedSiblings[sIdx]?.links || [];
+      if (!links.length) continue;
       const item = wsEl(doc, 'div', 'official-iji-card');
       const btnLine = wsEl(doc, 'div', 'official-iji-surface-line');
-      for (let idx = 0; idx < forms.length; idx += 1) {
-        const formWord = forms[idx];
-        const formReading = wsResolveOfficialSiblingReading(formWord, other, officialIji, forms, idx);
+      for (const [formWord, formReading] of links) {
         const btn = wsEl(doc, 'button', 'official-iji-link-btn');
         btn.type = 'button';
         btn.dataset.ijiSibling = formWord;
@@ -416,7 +416,7 @@ function renderWordOfficialIjiFold(doc, officialIji, deps = {}) {
         const g = wsEl(doc, 'span', 'official-iji-surface', formWord);
         g.lang = 'ja';
         btn.append(g);
-        if (forms.length === 1 && other.okurigana && other.okurigana !== formWord) {
+        if (links.length === 1 && other?.okurigana && other.okurigana !== formWord) {
           const oku = wsEl(doc, 'span', 'official-iji-okurigana', `（${other.okurigana}）`);
           oku.lang = 'ja';
           btn.append(oku);

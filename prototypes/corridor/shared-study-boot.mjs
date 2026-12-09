@@ -80,7 +80,15 @@ function createLazyHost() {
       tell();
     });
     live = host;
-    if (host?.identity) cachedIdentity = host.identity;
+    if (host?.identity) {
+      const sameInst = cachedIdentity?.installation === host.identity.installation;
+      cachedIdentity = Object.freeze({
+        ...host.identity,
+        ...(sameInst && cachedIdentity?.generation
+          ? { generation: cachedIdentity.generation, pairingRef: cachedIdentity.pairingRef }
+          : {}),
+      });
+    }
     return host;
   }).catch((error) => { opening = null; throw error; }));
   const lazy = Object.freeze({
@@ -91,10 +99,20 @@ function createLazyHost() {
     get pairingId() {
       return live?.identity?.installation ?? cachedIdentity?.installation ?? null;
     },
+    get generation() {
+      return cachedIdentity?.generation ?? live?.identity?.generation ?? null;
+    },
+    get pairingRef() {
+      if (cachedIdentity?.pairingRef) return cachedIdentity.pairingRef;
+      const id = live?.identity;
+      if (id?.environment && id?.learner && id?.installation) {
+        return `${id.environment}|${id.learner}|${id.installation}|${id.generation || '*'}`;
+      }
+      return null;
+    },
     resolveIdentity() {
       if (closed || gone) return Promise.resolve(null);
-      if (live?.identity) return Promise.resolve(live.identity);
-      if (cachedIdentity) return Promise.resolve(cachedIdentity);
+      if (cachedIdentity?.pairingRef) return Promise.resolve(cachedIdentity);
       return (identityFlight ||= loadPairing()
         .then((pairing) => pairing.studyPairingIdentity(env))
         .then((scope) => {
