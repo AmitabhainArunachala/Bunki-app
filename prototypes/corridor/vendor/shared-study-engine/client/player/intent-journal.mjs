@@ -1168,6 +1168,19 @@ export function createLocalIntentJournal({
     return next;
   }
 
+  function syncSeqLocalFromEntries(list) {
+    if (!Array.isArray(list)) return;
+    for (const e of list) {
+      if (typeof e?.cmdId !== 'string') continue;
+      const m = /:intent:\d+:(\d{1,8}):/.exec(e.cmdId);
+      if (!m) continue;
+      const parsed = Number(m[1]);
+      if (Number.isSafeInteger(parsed) && parsed > seqLocal && parsed < 99_999_999) {
+        seqLocal = parsed;
+      }
+    }
+  }
+
   function mergeFromParsedSnapshot(parsed) {
     if (!parsed) return;
     const merged = mergeStateWithParsed(
@@ -1179,6 +1192,7 @@ export function createLocalIntentJournal({
     drafts = merged.drafts;
     historicalPreviewDismissed = merged.historicalPreviewDismissed;
     dismissedHistoricalKeys = merged.dismissedHistoricalKeys;
+    syncSeqLocalFromEntries(entries);
   }
 
   function mergeFromStorageSnapshot() {
@@ -1221,6 +1235,7 @@ export function createLocalIntentJournal({
   if (Array.isArray(initialEntries) && initialEntries.length > 0) {
     entries = mergeEntryLists(entries, initialEntries, { preferIncomingPending: false });
   }
+  syncSeqLocalFromEntries(entries);
   if (Array.isArray(initialDrafts) && initialDrafts.length > 0 && drafts.length === 0) {
     drafts = structuredClone(initialDrafts);
   }
@@ -1565,6 +1580,7 @@ export function createLocalIntentJournal({
     } else {
       ts = Math.min(Number.MAX_SAFE_INTEGER, maxPendingTs + 1);
     }
+    syncSeqLocalFromEntries(baseEntries);
     return createIntentEntry({
       cmdId: `${activeInstallId}:intent:${ts}:${String(++seqLocal).padStart(8, '0')}:${nextNonce()}`,
       installId: activeInstallId,

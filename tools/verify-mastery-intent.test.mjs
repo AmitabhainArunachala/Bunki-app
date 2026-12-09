@@ -2497,13 +2497,14 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
       expect(standaloneTaskView?.depth, `${label}: standalone task identity depth`).toBe('met');
       expect(standaloneTaskView?.days, `${label}: standalone task identity days`).toBe(1);
 
-      // (h) Round 11 Item 5b: `{ contractId: '123', seq: '999' }` returning `{ id: '123', kind: 'seq', seq: '999' }`
-      //     MUST stay `unmet`, `0` days on a lexeme `'123'` lookup on BOTH direct and round-trip!
+      // (h) Round 12 Item 7: `{ contractId: '123', seq: '999' }` (NO lexical entity ID) emits `kind: 'task'`
+      //     and stays `unmet`, `0` days on a lexeme `'123'` lookup on BOTH direct and round-trip!
       const tContractWithSeq = { contractId: '123', seq: '999' };
       const directSeq = fn(tContractWithSeq, replayedContractCollision, undefined, asOfIso);
       expect(directSeq?.depth, `${label}: direct {contractId:123, seq:999} depth`).toBe('unmet');
       expect(directSeq?.days, `${label}: direct {contractId:123, seq:999} days`).toBe(0);
-      expect(directSeq?.identity?.kind, `${label}: direct {contractId:123, seq:999} identity.kind`).toBe('seq');
+      expect(directSeq?.identity?.kind, `${label}: direct {contractId:123, seq:999} identity.kind`).toBe('task');
+      expect(directSeq?.identity?.seq, `${label}: direct {contractId:123, seq:999} identity.seq`).toBe('999');
       const roundTrippedSeq = fn(
         { ...tContractWithSeq, identity: directSeq.identity },
         replayedContractCollision,
@@ -2512,6 +2513,20 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
       );
       expect(roundTrippedSeq?.depth, `${label}: round-tripped {contractId:123, seq:999} MUST stay unmet`).toBe('unmet');
       expect(roundTrippedSeq?.days, `${label}: round-tripped {contractId:123, seq:999} days`).toBe(0);
+
+      // (i) Round 12 Item 7: genuine lexical `{ identity: { id: '橋', kind: 'seq', seq: 's1', reading: null },
+      //     contractId: 'contract:reading-bridge' }` with capture for `'橋'` MUST return `met`, `1` day!
+      const bridgeCaptureRecord = {
+        captures: [{ surface: '橋', ts: '2026-12-08T10:00:00.000Z' }],
+      };
+      const lexicalSeqView = fn(
+        { identity: { id: '橋', kind: 'seq', seq: 's1', reading: null }, contractId: 'contract:reading-bridge' },
+        bridgeCaptureRecord,
+        undefined,
+        asOfIso,
+      );
+      expect(lexicalSeqView?.depth, `${label}: lexical seq identity {id:橋, kind:seq} MUST match capture for 橋`).toBe('met');
+      expect(lexicalSeqView?.days, `${label}: lexical seq identity {id:橋, kind:seq} days`).toBe(1);
     }
   });
 });

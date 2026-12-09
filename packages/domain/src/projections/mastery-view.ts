@@ -681,12 +681,12 @@ function deriveCaptureEncounter(
   addId(surface);
   // Build lookup entity targetIds strictly from explicit entity fields (NEVER adding contractId or taskKey,
   // and NEVER stripping an explicit target.id or lexical target.identity.id whose value equals contractId!).
-  // Only include target.identity.id when target.identity.kind is a lexical entity kind ('core' | 'text' | 'kanji' | 'word' | 'grammar'),
-  // NEVER 'task', 'seq', or 'unresolved' (since { contractId: '123', seq: '999' } synthesizes { id: '123', kind: 'seq' }!).
-  const isLexicalIdentityKind = (k: unknown): boolean =>
-    k === 'core' || k === 'text' || k === 'kanji' || k === 'word' || k === 'grammar';
-  if (isLexicalIdentityKind(target?.identity?.kind)) {
-    addId(target?.identity?.id);
+  // Exclude only synthetic non-lexical identities ('task' | 'unresolved'); 'seq' now ONLY represents
+  // genuine lexical entity IDs since bare { contractId, seq } emits kind: 'task'.
+  const isNonLexicalIdentityKind = (k: unknown): boolean =>
+    k === 'task' || k === 'unresolved';
+  if (target?.identity && !isNonLexicalIdentityKind(target.identity.kind)) {
+    addId(target.identity.id);
   }
   if (isNonEmptyString(identity?.seq)) {
     targetIds.add(identity.seq);
@@ -995,13 +995,14 @@ export function masteryView(
   }
 
   // --- Word / Shared-Study Task path (exact G2 `深さ` law) ---
-  // Only treat target.identity.id as a lexical entity ID when target.identity.kind is a lexical entity kind
-  // (NEVER 'task', 'seq', or 'unresolved'), while still falling back to target.identity.id for `id` so
-  // passing a returned `{ identity: { id: '123', kind: 'task' } }` by itself STILL resolves stored task encounter days!
-  const isLexicalIdentityKind = (k: unknown): boolean =>
-    k === 'core' || k === 'text' || k === 'kanji' || k === 'word' || k === 'grammar';
+  // Exclude only synthetic non-lexical identities ('task' | 'unresolved') when resolving explicitEntityId
+  // so genuine lexical `{ id: '橋', kind: 'seq', seq: 's1' }` and kind-less `identity.id` resolve normally,
+  // while bare `{ contractId: '123', seq: '999' }` emits `kind: 'task'` and standalone task identities
+  // still resolve stored task-key encounter days (never returning null).
+  const isNonLexicalIdentityKind = (k: unknown): boolean =>
+    k === 'task' || k === 'unresolved';
   const explicitEntityId =
-    isLexicalIdentityKind(target.identity?.kind) && isNonEmptyString(target.identity?.id)
+    target.identity && !isNonLexicalIdentityKind(target.identity.kind) && isNonEmptyString(target.identity.id)
       ? target.identity.id
       : isNonEmptyString(target.id)
         ? target.id
@@ -1030,13 +1031,15 @@ export function masteryView(
   const identity: MasteryIdentity = target.identity ?? {
     id,
     kind:
-      target.seq != null && String(target.seq) !== ''
-        ? 'seq'
-        : taskKey || contractId
-          ? 'task'
-          : isNonEmptyString(target.reading)
-            ? 'text'
-            : 'core',
+      explicitEntityId === null && (taskKey || contractId)
+        ? 'task'
+        : target.seq != null && String(target.seq) !== ''
+          ? 'seq'
+          : taskKey || contractId
+            ? 'task'
+            : isNonEmptyString(target.reading)
+              ? 'text'
+              : 'core',
     seq: target.seq != null && String(target.seq) !== '' ? String(target.seq) : null,
     reading: isNonEmptyString(target.reading) ? kataToHira(target.reading) : null,
   };

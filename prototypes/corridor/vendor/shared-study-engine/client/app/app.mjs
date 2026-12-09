@@ -754,10 +754,10 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const onPageHide=()=>recordBeat(true);
     document.addEventListener('visibilitychange',onVisibility);
     win.addEventListener('pagehide',onPageHide);
-    const intervalId=win.setInterval(()=>recordBeat(false),500);
+    const intervalId=typeof win.setInterval==='function'?win.setInterval(()=>recordBeat(false),500):null;
     intervalId?.unref?.();
     const stop=()=>{
-      win.clearInterval(intervalId);
+      if(intervalId!==null&&typeof win.clearInterval==='function')win.clearInterval(intervalId);
       document.removeEventListener('visibilitychange',onVisibility);
       win.removeEventListener('pagehide',onPageHide);
     };
