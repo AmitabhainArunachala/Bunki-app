@@ -70,6 +70,11 @@ export function chunkIntentPushBatches(
     maxCount = INTENT_JOURNAL_MAX_PUSH_BATCH,
     maxBytes = INTENT_JOURNAL_MAX_PUSH_BYTES,
     maxEntryBytes = INTENT_JOURNAL_MAX_ENTRY_BYTES,
+    scope = null,
+    learner = undefined,
+    installId = undefined,
+    installation = undefined,
+    environment = undefined,
     envelopeOverheadBytes = undefined,
     onOversized = null,
   } = {},
@@ -80,9 +85,40 @@ export function chunkIntentPushBatches(
   // Honor caller's exact maxBytes (never clamp small maxBytes like 1500 up to 4096).
   const byteCap = Math.min(INTENT_JOURNAL_MAX_PUSH_BYTES, SAFE_POS_INT(maxBytes) ? maxBytes : INTENT_JOURNAL_MAX_PUSH_BYTES);
   const entryCap = Math.min(INTENT_JOURNAL_MAX_ENTRY_BYTES, SAFE_POS_INT(maxEntryBytes) ? maxEntryBytes : INTENT_JOURNAL_MAX_ENTRY_BYTES);
-  const overhead = SAFE_NONNEG_INT(envelopeOverheadBytes)
-    ? envelopeOverheadBytes
-    : (byteCap >= 1024 ? 512 : Math.min(256, Math.floor(byteCap / 3)));
+  let overhead;
+  if (SAFE_NONNEG_INT(envelopeOverheadBytes)) {
+    overhead = envelopeOverheadBytes;
+  } else {
+    let resolvedScope = scope && typeof scope === 'object' ? scope : null;
+    if (!resolvedScope) {
+      let inferredLearner = NONEMPTY_STRING(learner) ? learner : '';
+      let inferredInstall = NONEMPTY_STRING(installId)
+        ? installId
+        : (NONEMPTY_STRING(installation) ? installation : '');
+      if (!inferredLearner || !inferredInstall) {
+        for (const item of list) {
+          if (!inferredLearner && NONEMPTY_STRING(item?.learner)) inferredLearner = item.learner;
+          if (!inferredInstall && NONEMPTY_STRING(item?.installId)) inferredInstall = item.installId;
+          if (inferredLearner && inferredInstall) break;
+        }
+      }
+      resolvedScope = {
+        environment: NONEMPTY_STRING(environment) ? environment : 'standalone-local',
+        learner: inferredLearner,
+        installation: inferredInstall,
+      };
+    }
+    // Exact serialized UTF-8 byte length of the POST /v1/intents envelope with empty entries:[]
+    // so even 128-char learner + 128-char installation IDs stay strictly <= maxBytes on the wire.
+    overhead = UTF8_ENCODER.encode(
+      JSON.stringify({
+        format: INTENT_JOURNAL_FORMAT,
+        capability: INTENT_JOURNAL_CAPABILITY,
+        scope: resolvedScope,
+        entries: [],
+      }),
+    ).byteLength;
+  }
   const maxBatchEntryBytes = Math.max(0, byteCap - overhead);
   const effectiveSingleEntryCap = Math.min(entryCap, maxBatchEntryBytes);
   const chunks = [];
@@ -90,23 +126,22 @@ export function chunkIntentPushBatches(
   let currentBytes = overhead;
   for (const entry of list) {
     const rawEntryBytes = UTF8_ENCODER.encode(JSON.stringify(entry)).byteLength;
-    const entryBytes = rawEntryBytes + 1;
-    // Enforce BOTH INTENT_JOURNAL_MAX_ENTRY_BYTES (64 KiB) AND caller's maxBytes on every entry
-    // (including the first entry of a chunk) so a persisted oversized entry (e.g. 90,000-char
-    // ASCII card request at ~90 KB) is quarantined instead of blocking ordinary pins behind it.
-    if (rawEntryBytes > entryCap || entryBytes > maxBatchEntryBytes) {
+    // Enforce BOTH INTENT_JOURNAL_MAX_ENTRY_BYTES (64 KiB) AND exact wire POST body <= maxBytes
+    // on every entry (including the first entry of a chunk, where no leading comma is added).
+    if (rawEntryBytes > entryCap || overhead + rawEntryBytes > byteCap) {
       if (typeof onOversized === 'function') {
         onOversized(entry, rawEntryBytes, effectiveSingleEntryCap);
       }
       continue;
     }
-    if (current.length > 0 && (current.length >= countCap || currentBytes + entryBytes > byteCap)) {
+    const addedBytes = current.length === 0 ? rawEntryBytes : rawEntryBytes + 1;
+    if (current.length > 0 && (current.length >= countCap || currentBytes + addedBytes > byteCap)) {
       chunks.push(current);
       current = [];
       currentBytes = overhead;
     }
+    currentBytes += current.length === 0 ? rawEntryBytes : rawEntryBytes + 1;
     current.push(entry);
-    currentBytes += entryBytes;
   }
   if (current.length > 0) chunks.push(current);
   return chunks;
@@ -807,6 +842,7 @@ export function createIntentSyncClient({
 
   return Object.freeze({
     capability: INTENT_JOURNAL_CAPABILITY,
+    scope,
     async pull({ after = 0, limit = 500 } = {}) {
       const response = await request(
         `${origin}/v1/intents?after=${after}&limit=${limit}`,
@@ -958,24 +994,35 @@ export function createLocalIntentJournal({
       const nextDurable = isDurableEntry(cloned);
       const hasStringCmdId = NONEMPTY_STRING(cloned.cmdId);
       const unscopedHash = hasStringCmdId ? null : entryUnscopedBodyHash(cloned);
+      const installScopedUnscopedKey = unscopedHash
+        ? (nextDurable
+            ? (NONEMPTY_STRING(cloned.installId) ? `${cloned.installId}:${unscopedHash}` : null)
+            : `${NONEMPTY_STRING(cloned.installId) ? cloned.installId : activeInstallId}:${unscopedHash}`)
+        : null;
 
       // If this is a stale pending scopeless cmdId-less opaque row whose durable server-bound
-      // counterpart is already present, drop the pre-scope pending duplicate.
-      if (!nextDurable && unscopedHash && isScopelessOpaque(cloned) && durableOpaqueByUnscoped.has(unscopedHash)) {
+      // counterpart FOR THIS SAME INSTALLATION is already present, drop the pre-scope pending duplicate.
+      // Never drop this installation's pending entry because a different device (e.g. iPhone) has a durable copy!
+      if (
+        !nextDurable &&
+        installScopedUnscopedKey &&
+        isScopelessOpaque(cloned) &&
+        durableOpaqueByUnscoped.has(installScopedUnscopedKey)
+      ) {
         return;
       }
 
-      // If this is a durable cmdId-less opaque row, remove any pre-scope pending copies that
-      // share the same unscoped body so push+pull yields a single durable row (0 re-posts).
-      if (nextDurable && unscopedHash) {
-        const stalePendingKeys = pendingScopelessOpaqueByUnscoped.get(unscopedHash);
+      // If this is a durable cmdId-less opaque row, remove any pre-scope pending copies from
+      // the SAME installation that share the same unscoped body so push+pull yields 1 durable row.
+      if (nextDurable && installScopedUnscopedKey) {
+        const stalePendingKeys = pendingScopelessOpaqueByUnscoped.get(installScopedUnscopedKey);
         if (stalePendingKeys) {
           for (const staleKey of stalePendingKeys) {
             if (staleKey !== id) byKey.delete(staleKey);
           }
-          pendingScopelessOpaqueByUnscoped.delete(unscopedHash);
+          pendingScopelessOpaqueByUnscoped.delete(installScopedUnscopedKey);
         }
-        durableOpaqueByUnscoped.set(unscopedHash, id);
+        durableOpaqueByUnscoped.set(installScopedUnscopedKey, id);
       }
 
       if (nextDurable) {
@@ -1004,11 +1051,11 @@ export function createLocalIntentJournal({
         byKey.set(id, cloned);
         if (nextDurable) {
           byServerSeq.set(cloned.serverSeq, id);
-        } else if (unscopedHash && isScopelessOpaque(cloned)) {
-          let set = pendingScopelessOpaqueByUnscoped.get(unscopedHash);
+        } else if (installScopedUnscopedKey && isScopelessOpaque(cloned)) {
+          let set = pendingScopelessOpaqueByUnscoped.get(installScopedUnscopedKey);
           if (!set) {
             set = new Set();
-            pendingScopelessOpaqueByUnscoped.set(unscopedHash, set);
+            pendingScopelessOpaqueByUnscoped.set(installScopedUnscopedKey, set);
           }
           set.add(id);
         }
@@ -1206,11 +1253,13 @@ export function createLocalIntentJournal({
   }
 
   function trackWritePromise(promise) {
-    const record = { promise, error: null };
-    pendingWriteOps.push(record);
+    const record = { promise: null, error: null };
     const settled = Promise.resolve(promise).then(
       () => {
         lastPersistError = null;
+        // Release completed write records immediately so idle/long-lived sessions never retain heap.
+        const idx = pendingWriteOps.indexOf(record);
+        if (idx !== -1) pendingWriteOps.splice(idx, 1);
       },
       (error) => {
         const err = error instanceof Error ? error : new Error(String(error || 'intent-journal-persist-failed'));
@@ -1219,7 +1268,14 @@ export function createLocalIntentJournal({
         try { onPersistError?.(err); } catch { /* observer isolation */ }
       },
     );
-    writeChain = writeChain.then(() => settled);
+    // Store the void-resolving settled promise so payload snapshots returned by mutations are never retained.
+    record.promise = settled;
+    pendingWriteOps.push(record);
+    const nextWriteChain = writeChain.then(() => settled);
+    writeChain = nextWriteChain;
+    nextWriteChain.then(() => {
+      if (writeChain === nextWriteChain) writeChain = Promise.resolve();
+    });
     return promise;
   }
 
@@ -1342,32 +1398,35 @@ export function createLocalIntentJournal({
 
   async function flush() {
     assertWritable();
-    let drained = null;
-    while (drained !== mutationChain) {
-      drained = mutationChain;
-      await drained;
-    }
-    await writeChain;
-    const ops = pendingWriteOps;
-    pendingWriteOps = [];
     let firstError = null;
-    if (ops.length > 0) {
-      const settled = await Promise.allSettled(ops.map((op) => op.promise));
-      for (let i = 0; i < settled.length; i += 1) {
-        const outcome = settled[i];
-        if (outcome.status === 'rejected' && !firstError) {
-          firstError = outcome.reason instanceof Error ? outcome.reason : new Error(String(outcome.reason));
-        } else if (!firstError && ops[i].error) {
-          firstError = ops[i].error;
+    for (let pass = 0; pass < 16; pass += 1) {
+      let drained = null;
+      while (drained !== mutationChain) {
+        drained = mutationChain;
+        await drained;
+      }
+      await writeChain;
+      const ops = pendingWriteOps;
+      pendingWriteOps = [];
+      if (ops.length > 0) {
+        const settled = await Promise.allSettled(ops.map((op) => op.promise));
+        for (let i = 0; i < settled.length; i += 1) {
+          const outcome = settled[i];
+          if (outcome.status === 'rejected' && !firstError) {
+            firstError = outcome.reason instanceof Error ? outcome.reason : new Error(String(outcome.reason));
+          } else if (!firstError && ops[i].error) {
+            firstError = ops[i].error;
+          }
         }
       }
-    }
-    if (storage && typeof storage.flush === 'function') {
-      try {
-        await storage.flush();
-      } catch (error) {
-        if (!firstError) firstError = error instanceof Error ? error : new Error(String(error));
+      if (storage && typeof storage.flush === 'function') {
+        try {
+          await storage.flush();
+        } catch (error) {
+          if (!firstError) firstError = error instanceof Error ? error : new Error(String(error));
+        }
       }
+      if (drained === mutationChain && pendingWriteOps.length === 0) break;
     }
     if (firstError) {
       lastPersistError = firstError;
@@ -1429,7 +1488,11 @@ export function createLocalIntentJournal({
         throw err;
       }
     });
-    mutationChain = run.then(() => {}, () => {});
+    const nextMutationChain = run.then(() => {}, () => {});
+    mutationChain = nextMutationChain;
+    nextMutationChain.then(() => {
+      if (mutationChain === nextMutationChain) mutationChain = Promise.resolve();
+    });
     return run;
   }
 
@@ -1672,31 +1735,36 @@ export function createLocalIntentJournal({
     }
     // Serialize initial storage absorption & install rebind through mutationChain so
     // overlapping native appends and sync pulls NEVER clobber each other without Web Locks.
+    const filterPending = (list) =>
+      list.filter(
+        (e) =>
+          e &&
+          e.durability === 'pending' &&
+          (e.serverSeq === null || e.serverSeq === undefined) &&
+          (!e.learner || e.learner === learner),
+      );
     const initialSnapshot = await enqueueAsyncMutation((base) => {
       const rebound = rebindEntriesList(base.entries);
       if (!rebound.changed) {
         return {
           nextState: base,
           skipPersist: true,
-          result: { entries: base.entries, lastPulledSeq: base.lastPulledSeq },
+          result: { pending: filterPending(base.entries), lastPulledSeq: base.lastPulledSeq },
         };
       }
       return {
         nextState: { ...base, entries: rebound.entries },
-        result: { entries: rebound.entries, lastPulledSeq: base.lastPulledSeq },
+        result: { pending: filterPending(rebound.entries), lastPulledSeq: base.lastPulledSeq },
       };
     });
-    const pending = initialSnapshot.entries.filter(
-      (e) =>
-        e &&
-        e.durability === 'pending' &&
-        (e.serverSeq === null || e.serverSeq === undefined) &&
-        (!e.learner || e.learner === learner),
-    );
+    const pending = initialSnapshot.pending;
     const oversizedThisSync = [];
     const pushChunks = chunkIntentPushBatches(pending, {
       maxCount: pushBatchSize,
       maxBytes: maxPushBytes,
+      scope: activeClient?.scope ?? null,
+      learner,
+      installId: activeInstallId,
       onOversized: (entry, bytes, maxSingleBytes) => {
         oversizedThisSync.push({
           cmdId: NONEMPTY_STRING(entry?.cmdId) ? entry.cmdId : null,

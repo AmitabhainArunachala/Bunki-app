@@ -2358,4 +2358,64 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
       adapter.backend.dispose();
     }
   });
+
+  it('Round 7 Item 4: lookup mastery excludes contractId from entity targetIds AND defaults omitted t/kind to word (both TS and compiled learning-core.mjs)', () => {
+    const asOfIso = '2026-12-09T12:00:00.000Z';
+    const replayedContractCollision = replay([
+      {
+        eventId: 'ev-r7-lex-123',
+        schemaVersion: 1,
+        type: 'LookupFrictionLogged',
+        occurredAt: '2026-12-08T10:00:00.000Z',
+        source: 'reader',
+        targetRef: { targetType: 'lexeme', targetId: '123' },
+        frictionType: 'dictionary',
+      },
+    ]);
+    const replayedKanjiDay = replay([
+      {
+        eventId: 'ev-r7-kanji-hi',
+        schemaVersion: 1,
+        type: 'LookupFrictionLogged',
+        occurredAt: '2026-12-08T10:00:00.000Z',
+        source: 'reader',
+        targetRef: { targetType: 'kanji', targetId: '日' },
+        frictionType: 'dictionary',
+      },
+    ]);
+
+    for (const [label, fn] of [
+      ['source TS masteryView', masteryView],
+      ['compiled learning-core.mjs masteryView', learningCoreMod.masteryView],
+    ]) {
+      // (a) `{ lexemeId: '456', contractId: '123' }` and `{ contractId: '123' }` MUST NOT match lexeme `123` lookup!
+      const contractCollision = fn(
+        { lexemeId: '456', contractId: '123' },
+        replayedContractCollision,
+        undefined,
+        asOfIso,
+      );
+      expect(contractCollision?.depth, `${label}: contractId 123 must not match lexeme 123`).toBe('unmet');
+      expect(contractCollision?.days, `${label}: contractId 123 days`).toBe(0);
+
+      const bareContractCollision = fn(
+        { contractId: '123' },
+        replayedContractCollision,
+        undefined,
+        asOfIso,
+      );
+      expect(bareContractCollision?.depth, `${label}: bare contractId 123 must not match lexeme 123`).toBe('unmet');
+      expect(bareContractCollision?.days, `${label}: bare contractId 123 days`).toBe(0);
+
+      // (b) `{ id: '日', componentId: '日' }` (omitting both t and kind -> defaults to 'word') MUST NOT match kanji `日` lookup!
+      const defaultWordKind = fn(
+        { id: '日', componentId: '日' },
+        replayedKanjiDay,
+        undefined,
+        asOfIso,
+      );
+      expect(defaultWordKind?.depth, `${label}: default word kind must isolate kanji 日 lookup`).toBe('unmet');
+      expect(defaultWordKind?.days, `${label}: default word kind days`).toBe(0);
+    }
+  });
 });

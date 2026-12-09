@@ -3110,6 +3110,8 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       reviewed:item.reviewed===true,
       reviewedContentHash:item.reviewedContentHash||item.contentSha256||null,
       ...(item.reviewInvalidated===true?{reviewInvalidated:true}:{}),
+      ...(item.discardPendingSync===true||item.status==='discarded-pending-journal'?{discardPendingSync:true,nativeRevoked:true}:{}),
+      ...(item.nativeRevoked===true?{nativeRevoked:true}:{}),
       source:'factory',
     }):null;
     if(Array.isArray(platform.factoryDrafts))factoryDraftRows=platform.factoryDrafts.map(normalizeFactoryDraft).filter(Boolean);
@@ -3242,13 +3244,18 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
           const confirmed=intentProj.drafts[draft.draftId]??null;
           const needsReReview=draft.reviewInvalidated===true;
           const hasTaskKey=typeof draft.taskKey==='string'&&draft.taskKey.trim().length>0;
-          const canStudyNext=!needsReReview&&hasTaskKey;
           const discardFailure=failedDiscardDrafts.get(draft.draftId)??null;
-          const discardError=discardFailure?.message??null;
+          const isDiscardPendingSync=draft.discardPendingSync===true||draft.nativeRevoked===true||discardFailure?.draft?.nativeRevoked===true;
+          const discardError=discardFailure?.message??(isDiscardPendingSync?'端末から破棄済みです。記録を完了するため再試行してください。':null);
+          const actionsBlocked=needsReReview||isDiscardPendingSync;
+          const canStudyNext=!actionsBlocked&&hasTaskKey;
           const editError=failedEditDrafts.get(draft.draftId)??null;
-          const isEditing=editingDraftId===draft.draftId;
+          const isEditing=!isDiscardPendingSync&&editingDraftId===draft.draftId;
           const submitNonDiscard=async(disposition)=>{
-            if(needsReReview)return;
+            if(needsReReview||isDiscardPendingSync){
+              if(isDiscardPendingSync)message('この下書きはすでに破棄処理中です。再試行して破棄を完了してください。');
+              return;
+            }
             if(disposition==='save-and-study-next'&&!hasTaskKey){
               message('この下書きはまだ学習カードに対応付けられていません。');
               return;
@@ -3266,11 +3273,12 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
           };
           const submitDiscard=async()=>{
             const payload={draftId:draft.draftId,disposition:'discard',taskKey:hasTaskKey?draft.taskKey.trim():null,contentHash:draft.contentHash??draftContentHash(draft)};
-            let nativeRevoked=discardFailure?.draft?.nativeRevoked===true;
+            let nativeRevoked=draft.nativeRevoked===true||draft.discardPendingSync===true||discardFailure?.draft?.nativeRevoked===true;
             try{
               // Await native revocation BEFORE recording discard & hiding the row.
-              // If native revocation already succeeded on a prior attempt and only journal persistence
-              // failed (e.g. ENOSPC), retry journal persistence directly without re-revoking.
+              // If native revocation already succeeded on a prior attempt (or before app restart via
+              // durable revoked tombstone) and only journal persistence failed (e.g. ENOSPC),
+              // retry journal persistence directly without re-revoking.
               if(!nativeRevoked&&typeof platform.submitDraftDisposition==='function'){
                 const res=await Promise.resolve(platform.submitDraftDisposition(payload,draft));
                 assertRevokeSucceeded(res);
@@ -3283,14 +3291,14 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
               if(editingDraftId===draft.draftId)editingDraftId=null;
             }catch{
               failedDiscardDrafts.set(draft.draftId,{
-                draft:{...draft,nativeRevoked},
+                draft:{...draft,nativeRevoked,...(nativeRevoked?{discardPendingSync:true}:{})},
                 message:'下書きを破棄できませんでした。再試行できます。',
               });
               message('下書きを破棄できませんでした。');
             }
             if(!disposed)refreshRows();
           };
-          const cardNode=h('div',{class:'word-row draft-card','data-draft-card':draft.draftId,'data-review-invalidated':String(needsReReview)},
+          const cardNode=h('div',{class:'word-row draft-card','data-draft-card':draft.draftId,'data-review-invalidated':String(needsReReview),'data-discard-pending-sync':String(isDiscardPendingSync)},
             h('div',{class:'draft-info'},
               h('strong',{'data-vocabulary-entry':''},draft.word||draft.term||''),
               draft.reading?h('span',{class:'reading','data-vocabulary-entry':''},draft.reading):null,
@@ -3302,6 +3310,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
               confirmed?(()=>{const labels={save:['保存済み','Saved'],'add-to-study':['学習に追加済み','Added to study'],'save-and-study-next':['次に学ぶ設定','Study next'],discard:['破棄済み','Discarded']};const [dJa,dEn]=labels[confirmed.disposition]||['記録済み','Recorded'];return copy('small',dJa,dEn,{'data-draft-disposition':confirmed.disposition});})():null),
             h('div',{class:'row-actions draft-actions'},
               copyButton(isEditing?'編集を閉じる':'編集',isEditing?'Close editor':'Edit',()=>{
+                if(isDiscardPendingSync)return;
                 if(isEditing){
                   editingDraftId=null;
                   failedEditDrafts.delete(draft.draftId);
@@ -3310,12 +3319,12 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
                   editingDraftId=draft.draftId;
                 }
                 refreshRows();
-              },{class:'quiet','data-draft-edit':draft.draftId}),
-              copyButton('保存のみ','Save',()=>{void submitNonDiscard('save');},{class:'quiet',disabled:needsReReview,'data-draft-action':'save'}),
-              copyButton('学習に追加','Add to study',()=>{void submitNonDiscard('add-to-study');},{class:'quiet',disabled:needsReReview,'data-draft-action':'add-to-study'}),
+              },{class:'quiet',disabled:isDiscardPendingSync,'data-draft-edit':draft.draftId}),
+              copyButton('保存のみ','Save',()=>{void submitNonDiscard('save');},{class:'quiet',disabled:actionsBlocked,'data-draft-action':'save'}),
+              copyButton('学習に追加','Add to study',()=>{void submitNonDiscard('add-to-study');},{class:'quiet',disabled:actionsBlocked,'data-draft-action':'add-to-study'}),
               copyButton('保存して次に学ぶ','Save & study next',()=>{void submitNonDiscard('save-and-study-next');},{class:'quiet',disabled:!canStudyNext,'data-draft-action':'save-and-study-next'}),
               discardError?copyButton('再試行','Retry discard',()=>{void submitDiscard();},{class:'quiet','data-draft-retry':draft.draftId}):null,
-              copyButton('破棄','Discard',()=>{void submitDiscard();},{class:'quiet','data-draft-action':'discard'})));
+              !isDiscardPendingSync?copyButton('破棄','Discard',()=>{void submitDiscard();},{class:'quiet','data-draft-action':'discard'}):null));
           if(isEditing){
             const formSeed=draftEditValues.get(draft.draftId)??null;
             const wordInput=h('input',{type:'text',value:formSeed?formSeed.word:(draft.word||draft.term||''),'data-draft-field':'word','aria-label':'言葉'});

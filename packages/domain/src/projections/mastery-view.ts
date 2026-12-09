@@ -206,6 +206,8 @@ export interface MasteryTarget {
   readonly componentId?: string;
   readonly targetComponentId?: string;
   readonly lexemeId?: string;
+  readonly wordId?: string;
+  readonly kanjiId?: string;
   readonly threadId?: string;
   readonly surface?: string;
   readonly seq?: string | number | null;
@@ -677,9 +679,13 @@ function deriveCaptureEncounter(
     }
   };
   addId(surface);
-  addId(contractId);
-  addId(taskKey);
-  addId(identity?.id);
+  if (
+    isNonEmptyString(identity?.id) &&
+    identity.id !== contractId &&
+    identity.id !== taskKey
+  ) {
+    addId(identity.id);
+  }
   if (isNonEmptyString(identity?.seq)) {
     targetIds.add(identity.seq);
     targetIds.add(`jmdict:${identity.seq}`);
@@ -689,6 +695,8 @@ function deriveCaptureEncounter(
   addComponentId(target?.componentId);
   addComponentId(target?.targetComponentId);
   addId(target?.lexemeId);
+  addId(target?.wordId);
+  addId(target?.kanjiId);
   addThreadId(target?.threadId);
   if (contractId !== null && Array.isArray(record?.contracts)) {
     for (const c of record.contracts) {
@@ -698,8 +706,13 @@ function deriveCaptureEncounter(
     }
   }
 
+  // Match the public API's default kind ('word' when t/kind are omitted and not a task/kanji target)
+  // so e.g. `{ id: '日', componentId: '日' }` is never credited by a `kanji` `'日'` lookup!
   const normalizedKind =
-    target?.t ?? target?.kind ?? identity?.kind ?? (target?.taskKey ? 'task' : null);
+    target?.t ??
+    target?.kind ??
+    (identity?.kind === 'kanji' || identity?.kind === 'task' ? identity.kind : null) ??
+    (target?.taskKey ? 'task' : 'word');
   const isKanjiTarget = normalizedKind === 'kanji';
   const isWordTarget = normalizedKind === 'word';
   const matchesTargetRef = (
@@ -985,11 +998,19 @@ export function masteryView(
     ? target.identity.id
     : isNonEmptyString(target.id)
       ? target.id
-      : isNonEmptyString(target.taskKey)
-        ? target.taskKey
-        : isNonEmptyString(target.contractId)
-          ? target.contractId
-          : '';
+      : isNonEmptyString(target.lexemeId)
+        ? target.lexemeId
+        : isNonEmptyString(target.wordId)
+          ? target.wordId
+          : isNonEmptyString(target.kanjiId)
+            ? target.kanjiId
+            : isNonEmptyString(target.surface)
+              ? target.surface
+              : isNonEmptyString(target.taskKey)
+                ? target.taskKey
+                : isNonEmptyString(target.contractId)
+                  ? target.contractId
+                  : '';
   if (!id) return null;
 
   const taskKey = isNonEmptyString(target.taskKey) ? target.taskKey : null;
@@ -1076,7 +1097,12 @@ export function masteryView(
   ) {
     met = record!.met!.entries![skey] as MasteryEncounterEntry;
   } else {
-    met = deriveCaptureEncounter(record, taskKey, contractId, target.surface ?? identity.id, identity.reading, target, identity);
+    const entitySurface = isNonEmptyString(target.surface)
+      ? target.surface
+      : identity.id !== contractId && identity.id !== taskKey
+        ? identity.id
+        : null;
+    met = deriveCaptureEncounter(record, taskKey, contractId, entitySurface, identity.reading, target, identity);
   }
 
   const days =
