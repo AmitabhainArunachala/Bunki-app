@@ -3110,8 +3110,8 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       reviewed:item.reviewed===true,
       reviewedContentHash:item.reviewedContentHash||item.contentSha256||null,
       ...(item.reviewInvalidated===true?{reviewInvalidated:true}:{}),
-      ...(item.discardPendingSync===true||item.status==='discarded-pending-journal'?{discardPendingSync:true,nativeRevoked:true}:{}),
-      ...(item.nativeRevoked===true?{nativeRevoked:true}:{}),
+      ...(item.discardPendingSync===true||item.status==='discarded-pending-journal'?{discardPendingSync:true,nativeRevoked:item.nativeRevoked===true}:{}),
+      ...(typeof item.nativeRevoked==='boolean'?{nativeRevoked:item.nativeRevoked}:{}),
       source:'factory',
     }):null;
     if(Array.isArray(platform.factoryDrafts))factoryDraftRows=platform.factoryDrafts.map(normalizeFactoryDraft).filter(Boolean);

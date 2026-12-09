@@ -1616,13 +1616,14 @@ export function createLocalIntentJournal({
         code === 0x202f ||
         code === 0x205f ||
         code === 0x3000 ||
-        code >= 0xfeff;
+        code === 0xfeff ||
+        code >= 0xfffe;
 
       let chosen = null;
       if (maxCmdAtCeil.length <= 240) {
         for (let attempt = 0; attempt < 64; attempt += 1) {
-          const n4 = attempt === 0 ? nonce.slice(0, 4) : randomNonceHex(2, instanceEntropy);
-          const cand = `${maxCmdAtCeil}~${installHash4}${n4}`;
+          const n8 = attempt === 0 ? nonce.slice(0, 8) : randomNonceHex(4, instanceEntropy);
+          const cand = `${maxCmdAtCeil}~${installHash4}${n8}`;
           if (cand.length <= 256 && cand > maxCmdAtCeil && !existingCmdIds.has(cand)) {
             chosen = cand;
             break;
@@ -1630,7 +1631,15 @@ export function createLocalIntentJournal({
         }
       }
       if (chosen === null) {
-        for (let i = maxCmdAtCeil.length - 1; i >= 0 && chosen === null; i -= 1) {
+        // Prefer incrementing at the rightmost index <= 243 first so indices i+1..255 carry >= 12
+        // full characters of installHash4 + nonce8 entropy; fall back to 244..length-1 only if
+        // every character in 0..243 is already saturated at U+FFFD.
+        const preferStart = Math.min(maxCmdAtCeil.length - 1, 243);
+        const indexOrder = [];
+        for (let i = preferStart; i >= 0; i -= 1) indexOrder.push(i);
+        for (let i = maxCmdAtCeil.length - 1; i > preferStart; i -= 1) indexOrder.push(i);
+        for (const i of indexOrder) {
+          if (chosen !== null) break;
           // Never orphan a preceding high surrogate by mutating its low surrogate in place.
           if (i > 0) {
             const prevCode = maxCmdAtCeil.charCodeAt(i - 1);
@@ -1644,10 +1653,10 @@ export function createLocalIntentJournal({
             rangeTop = 0xd7ff;
           } else if (c < 0xe000) {
             base = 0xe000;
-            rangeTop = 0xfffe;
-          } else if (c < 0xfffe) {
-            base = c + 1;
-            rangeTop = 0xfffe;
+            rangeTop = 0xfffd;
+          } else if (c < 0xfffd) {
+            base = c + 1 === 0xfeff ? 0xff00 : c + 1;
+            rangeTop = 0xfffd;
           } else {
             continue;
           }
@@ -1658,9 +1667,10 @@ export function createLocalIntentJournal({
             const prefix = maxCmdAtCeil.slice(0, i) + String.fromCharCode(nextCode);
             const room = 256 - prefix.length;
             let cand = prefix;
-            if (room >= 2) {
-              const tag = `${installHash4}${attempt === 0 ? nonce : randomNonceHex(4, instanceEntropy)}`;
-              cand = `${prefix}:${tag.slice(0, room - 1)}`;
+            if (room >= 1) {
+              const tailNonce = attempt === 0 && room <= 12 ? nonce : randomNonceHex(Math.max(4, Math.ceil(room / 2)), instanceEntropy);
+              const tag = `${installHash4}${tailNonce}`;
+              cand = `${prefix}${tag.slice(0, room)}`;
             }
             if (cand.length <= 256 && cand.trim().length > 0 && cand > maxCmdAtCeil && !existingCmdIds.has(cand)) {
               chosen = cand;
