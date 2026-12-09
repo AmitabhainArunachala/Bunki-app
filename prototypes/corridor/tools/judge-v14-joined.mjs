@@ -39,8 +39,12 @@ export const PINNED_V14_KANJI_SAME_KUN = 510;
 export const PINNED_V14_KANJI_CONFUSED = 582;
 export const PINNED_V14_KANJI_SIMILAR_SOUND = 788;
 export const PINNED_V14_KANJI_TOTAL = 1880;
+export const PINNED_V14_KANJI_EDGES_SHA256 =
+  'c1839bc3fc38810ff61c79e532b330a90ede1d52a9f767992180e5a3ca6500c5';
 export const PINNED_IJI_WORDS_COUNT = 290;
 export const PINNED_IJI_BY_WORD_READING_COUNT = 294;
+export const PINNED_IJI_BY_WORD_READING_SHA256 =
+  'f3e5ec133ed12fe0c84bc11efce9ff502c51b38d74a46043c6f8c90107493028';
 export const EXPECTED_IJI_SOURCE_URL =
   'https://www.bunka.go.jp/seisaku/bunkashingikai/kokugo/hokoku/pdf/ijidokun_140221.pdf';
 
@@ -199,19 +203,29 @@ export function runV14JoinedJudge({ dataDir = DEFAULT_DATA, corridorDir = null }
     `actual=${actualWordEdgesSha} expected=${PINNED_V14_WORD_EDGES_SHA256}`,
   );
 
-  // 3. Exact 1,880 / 1,880 kanji edges + field integrity
+  // 3. Exact 1,880 / 1,880 kanji edges + pinned SHA-256 + field integrity
   let kSame = 0;
   let kConf = 0;
   let kSnd = 0;
   let kanjiSynonymLeak = 0;
+  const canonicalKanjiRows = [];
   for (let ki = 0; ki < (sky.kanji || []).length; ki += 1) {
+    const ch = sky.kanji[ki]?.[0];
+    if (!ch) continue;
     const kr = resolver.getKanjiRelations(ki);
     kSame += kr.sameReading.length;
     kConf += kr.confused.length;
     kSnd += kr.similarSound.length;
     if (kr.synonyms.length > 0) kanjiSynonymLeak += kr.synonyms.length;
+    const sameKun = kr.sameReading.map((x) => [x.text, x.id, x.reading || '', x.gloss || '', x.reason || '']);
+    const confused = kr.confused.map((x) => [x.text, x.id, x.radical || '', x.gloss || '', x.reason || '', x.note || '']);
+    const similarSound = kr.similarSound.map((x) => [x.text, x.id, x.reading || '', x.gloss || '', x.reason || '']);
+    if (sameKun.length || confused.length || similarSound.length) {
+      canonicalKanjiRows.push([ki, ch, sameKun, confused, similarSound]);
+    }
   }
   const kTotal = kSame + kConf + kSnd;
+  const actualKanjiEdgesSha = sha256(JSON.stringify(canonicalKanjiRows));
   recordCheck(
     'v14_kanji_edges_count',
     kSame === PINNED_V14_KANJI_SAME_KUN &&
@@ -220,6 +234,11 @@ export function runV14JoinedJudge({ dataDir = DEFAULT_DATA, corridorDir = null }
       kTotal === PINNED_V14_KANJI_TOTAL &&
       kanjiSynonymLeak === 0,
     `total=${kTotal}/${PINNED_V14_KANJI_TOTAL} (sameKun=${kSame}/${PINNED_V14_KANJI_SAME_KUN}, confused=${kConf}/${PINNED_V14_KANJI_CONFUSED}, similarSound=${kSnd}/${PINNED_V14_KANJI_SIMILAR_SOUND}, synonymLeak=${kanjiSynonymLeak})`,
+  );
+  recordCheck(
+    'v14_kanji_edges_sha256',
+    actualKanjiEdgesSha === PINNED_V14_KANJI_EDGES_SHA256,
+    `actual=${actualKanjiEdgesSha} expected=${PINNED_V14_KANJI_EDGES_SHA256}`,
   );
 
   const kaiToKei = resolver.getKanjiRelationsByChar('開')?.confused.find((c) => c.text === '形');
@@ -269,15 +288,34 @@ export function runV14JoinedJudge({ dataDir = DEFAULT_DATA, corridorDir = null }
       : `missing or invalid top-level CC BY 4.0 / URL / noEndorsement metadata`,
   );
 
+  const entriesById = new Map((ijiEntries.entries || []).map((e) => [e.id, e]));
   const unverifiedIjiWords = [];
   const brokenIjiKeys = [];
-  for (const key of ijiByWordReadingKeys) {
+  const authMismatchKeys = [];
+  const canonicalIjiRows = [];
+  const sortedIjiKeys = [...ijiByWordReadingKeys].sort();
+  for (const key of sortedIjiKeys) {
     const sep = key.indexOf('|');
     const surface = sep >= 0 ? key.slice(0, sep) : key;
     const reading = sep >= 0 ? key.slice(sep + 1) : '';
     const rec = resolver.getOfficialIjiDokun({ surface, reading });
     const rawRow = ijiSky.byWordReading[key];
     if (!rawRow?.verified_against_pdf) unverifiedIjiWords.push(key);
+    const authEntry = rawRow?.id ? entriesById.get(rawRow.id) : null;
+    const authOk = Boolean(
+      authEntry &&
+        authEntry.group === rawRow?.group &&
+        Array.isArray(authEntry.readings) &&
+        authEntry.readings.includes(reading) &&
+        authEntry.source_page === rawRow?.group_source_page &&
+        (authEntry.forms || []).some(
+          (f) =>
+            Array.isArray(f.surfaces) &&
+            f.surfaces.includes(surface) &&
+            f.source_page === rawRow?.source_page,
+        ),
+    );
+    if (!authOk) authMismatchKeys.push(key);
     const recOk = Boolean(
       rec &&
         rec.verified_against_pdf === true &&
@@ -290,13 +328,33 @@ export function runV14JoinedJudge({ dataDir = DEFAULT_DATA, corridorDir = null }
         typeof rec.source_page === 'number',
     );
     if (!recOk) brokenIjiKeys.push(key);
+    if (rec) {
+      canonicalIjiRows.push([
+        key,
+        rec.id,
+        rec.group,
+        rec.surface,
+        rec.reading,
+        rec.source_page,
+        rec.note_scope || '',
+        rec.examples || '',
+        rec.note || '',
+        rec.means || '',
+      ]);
+    }
   }
+  const actualIjiSha = sha256(JSON.stringify(canonicalIjiRows));
   recordCheck(
     'iji_dokun_pdf_verified_and_resolved',
-    unverifiedIjiWords.length === 0 && brokenIjiKeys.length === 0,
-    unverifiedIjiWords.length === 0 && brokenIjiKeys.length === 0
-      ? `all ${ijiByWordReadingKeys.length} byWordReading keys PDF-verified with full CC BY 4.0 + URL + noEndorsement`
-      : `unverified=${unverifiedIjiWords.length}, broken=${brokenIjiKeys.length} (e.g. ${[...unverifiedIjiWords, ...brokenIjiKeys].slice(0, 5).join(', ')})`,
+    unverifiedIjiWords.length === 0 && brokenIjiKeys.length === 0 && authMismatchKeys.length === 0,
+    unverifiedIjiWords.length === 0 && brokenIjiKeys.length === 0 && authMismatchKeys.length === 0
+      ? `all ${ijiByWordReadingKeys.length} byWordReading keys PDF-verified & cross-checked against authoritative entries.json with full CC BY 4.0 + URL + noEndorsement`
+      : `unverified=${unverifiedIjiWords.length}, broken=${brokenIjiKeys.length}, authMismatch=${authMismatchKeys.length} (e.g. ${[...unverifiedIjiWords, ...brokenIjiKeys, ...authMismatchKeys].slice(0, 5).join(', ')})`,
+  );
+  recordCheck(
+    'iji_dokun_by_word_reading_sha256',
+    actualIjiSha === PINNED_IJI_BY_WORD_READING_SHA256,
+    `actual=${actualIjiSha} expected=${PINNED_IJI_BY_WORD_READING_SHA256}`,
   );
 
   // Reading-mismatch rejection
@@ -378,10 +436,12 @@ export function runV14JoinedJudge({ dataDir = DEFAULT_DATA, corridorDir = null }
         sameKun: kSame,
         confused: kConf,
         similarSound: kSnd,
+        sha256: actualKanjiEdgesSha,
       },
       ijiDokun: {
         words: ijiWordsKeys.length,
         byWordReading: ijiByWordReadingKeys.length,
+        byWordReadingSha256: actualIjiSha,
         ijiOnlyWordCount,
       },
     },

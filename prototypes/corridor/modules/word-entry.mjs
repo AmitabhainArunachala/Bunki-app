@@ -515,6 +515,7 @@ async function unsaveEverywhere(node) {
         throw Object.assign(new Error('word-identity-conflict'), { code: 'word-identity-conflict' });
       }
     };
+    const answer = node.t === 'word' ? canonicalRecordJson(S.deepWords?.[node.id] ?? null) : null;
     if (S.assessmentLearning && ['word', 'kanji', 'grammar', 'particle', 'sentence', 'question'].includes(node.t)) {
       const rows = S.taken.map((row, index) => ({ row, index })).filter(({ row }) => same(row));
       if (!await suppressAssessmentCards({ kind: 'remove', key }, expected ? holds : null)) return null;
@@ -524,14 +525,19 @@ async function unsaveEverywhere(node) {
         memberships = out.memberships;
         return memberships.length ? { lists: out.lists } : {};
       });
-      return listed ? { assessment: true, rows, memberships } : null;
+      return listed ? { assessment: true, rows, memberships, answer } : null;
     }
     let took = null;
     const ok = await commitStorePatch((latest) => {
       holds(latest);
       const rows = latest.taken.map((row, index) => ({ row, index })).filter(({ row }) => same(row));
       const out = listsWithout(latest, node);
-      took = { assessment: false, rows, memberships: out.memberships };
+      took = {
+        assessment: false,
+        rows,
+        memberships: out.memberships,
+        answer: node.t === 'word' ? canonicalRecordJson(latest.deepWords?.[node.id] ?? null) : null,
+      };
       return { taken: latest.taken.filter((row) => !same(row)), ...(out.memberships.length ? { lists: out.lists } : {}) };
     });
     return ok ? took : null;
@@ -974,13 +980,13 @@ function wordDepth(node, record = S, now = Date.now()) {
 function noteSlipDepth(mini, token, kind, { arriving = true, from = null } = {}) {
   if (kind !== 'word' || !nonEmptyString(token?.b)) return;
   const node = { t: 'word', id: token.b, ...(token.seq != null && token.seq !== '' ? { seq: String(token.seq) } : {}),
-    reading: String(token.r || '') };
+    reading: String(token.r || ''), ...(from ? { from } : {}), ...(token.s ? { surface: token.s } : {}) };
   mini.dataset.depthNode = JSON.stringify({ id: node.id, ...(node.seq ? { seq: node.seq } : {}), reading: node.reading });
   if (mini.dataset.demo === 'true') return;
   const identity = encounterIdentity(node);
   if (identity?.kind === 'unresolved' && !dictionaryAnsweredForm(node.id) && D.dictionaryState !== 'error') return;
   if (!arriving && identity?.kind === 'unresolved') return;
-  void noteEncounter(node, { article: from?.passage && from.passage === S.passageId ? from.passage : null });
+  void noteEncounter(node, { article: from?.passage && from.passage === S.passageId ? from.passage : null, from });
 }
 
 function savedNodeRecord(node, record = S) {

@@ -2071,6 +2071,8 @@ function renderKanjiNode(sheet, node) {
     confusablesFor,
     strokePathsFor,
     strokeDoor,
+    openStrokePage,
+    interaction,
     animcjkApproved,
     retainedKanjiRecord,
     kanjiReference,
@@ -2083,6 +2085,8 @@ function renderKanjiNode(sheet, node) {
     joyoOnNote,
     loadReferenceExtra,
     renderKanjiClassifications,
+    renderKanjiStructure,
+    renderKanjiFamily,
     renderSourceKanjiDoor,
     kanjiWorldEligible,
     openKanjiWorldEncounter,
@@ -2098,8 +2102,13 @@ function renderKanjiNode(sheet, node) {
     lexicalResolver: D.lexicalResolver || null,
     wallData: D.wall || null,
     kanjiIndexes: D.kanjiIndexes || null,
+    ijiDokunEntries: D.ijiDokunEntries || null,
+    ijiDokunSky: D.ijiDokunSky || null,
     radicals214: D.radInfo || D.radicals214 || null,
     strokesAtlas: D.strokes || null,
+    refreshSaveButton: () => {
+      document.getElementById('sheet-take')?.saveOnePaint?.();
+    },
     kanjiDataLoaded: !!D.canonicalSheetLoaded && (!window.BunkiSkipUI || !!skipState().data),
     loadMissingKanjiData: () =>
       Promise.all([

@@ -7,6 +7,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {chromium,webkit} from 'playwright-core';
+import { openToday } from './navigation-runtime-support.mjs';
 import {fixture,enrichmentFixture} from './personal-fixture.mjs';
 import {waitForAppRecord} from './record-test-support.mjs';
 import {resolveCorridorEvidence,resolveCorridorSite} from '../../../scripts/resolve-corridor-site.mjs';
@@ -149,7 +150,7 @@ async function sharedRecord(page) {
  if(await page.locator('#ginga-symbol').isVisible()){
   await page.locator('#ginga-symbol').press('Enter');await page.locator('.bubble-shelf').click();
  }
- await page.locator('#tray').click();
+ await openToday(page);
  await page.locator('[data-srs-start="word:図書館"]').first().click();
  await page.locator('#review-start:not([disabled])').click();
  await page.locator('#reveal').click();await page.locator('.grade.g-easy').click();
@@ -162,8 +163,9 @@ async function sharedRecord(page) {
  await page.locator('#sheet-take[aria-pressed="true"]').click();
  await page.locator('#vocabulary-list-popover.is-drawer #save-chooser-remove').click();
  await waitForAppRecord(page,r=>!r.taken.some(row=>row.id==='図書館'));
- await page.locator('#reader-toast-action').click();
+ await page.locator('#reader-toast-action').evaluate(button=>{button.click();button.click();});
  const restored=await waitForAppRecord(page,r=>r.taken.some(row=>row.id==='図書館'));
+ await page.waitForFunction(()=>document.querySelector('#reader-toast')?.textContent.includes('Undone'));
  assert.deepEqual(restored.taken.find(row=>row.id==='図書館'),word,'Undo restores the exact original card');
  assert.deepEqual(restored.srs,graded.srs);assert.deepEqual(restored.revlog,graded.revlog);assert.deepEqual(restored.suspended,graded.suspended);
  await page.waitForTimeout(650);
@@ -177,6 +179,12 @@ async function sharedRecord(page) {
  assert.equal(resaved.taken.find(row=>row.id==='図書館').started,undefined);
  assert(Number.isFinite(resaved.suspended['word:図書館']),'An ordinary re-save keeps the retained schedule rested');
  assert.deepEqual(resaved.srs,graded.srs);assert.deepEqual(resaved.revlog,graded.revlog);
+ await page.locator('#reader-toast-action').click();
+ const undoResave=await waitForAppRecord(page,r=>!r.taken.some(row=>row.id==='図書館'));
+ assert.deepEqual(undoResave.taken,removed.taken);
+ assert.deepEqual(undoResave.suspended,removed.suspended,'Undo of Save clears the pause added by that Save');
+ assert.deepEqual(undoResave.deepWords,removed.deepWords);
+ assert.deepEqual(undoResave.srs,removed.srs);assert.deepEqual(undoResave.revlog,removed.revlog);
  assert(reqs.every(r=>r.method==='GET'));assert(reqs.every(r=>r.url.startsWith(origin)||r.url.startsWith('data:')));assert.deepEqual(errors,[]);
  receiptResult={status:'PASS',realCoreDictionary:true,sharedRememberAndNamedList:true,oneTapSave:true,optionalListPopover:true,addToListPointerToggle:true,dictionaryRefreshPreservesListDraft:true,saveLeavesReviewUnstarted:true,undoRestoresPriorSchedule:true,resaveLeavesPriorScheduleRested:true,recursiveKanjiBack:true,privateRootAndAssessmentPreserved:true,englishDeliberateReveal:true,frontLoadsNoDictionary:true,requestsAllSameOriginGet:true,deviceBackClosesHost:true,sharedGrammarCapture:true,errors};
 }catch(error){receiptError=String(error.stack||error);process.exitCode=1;}finally{

@@ -8295,3 +8295,72 @@ body[data-view='drift'] .sky-edge { display: block; }
   font-size: 1.15rem;
   font-family: var(--font-display, var(--serif));
 }
+
+/* --- PR-7 Round 2 Craft Polish & Mobile Sticky Footer Clearance (DESIGN-LAW.md) --- */
+/* Suppress red prototype "[new]" badge on Gear 1 canonical sheets */
+#sheet :is(.lens-door, #kanji-world-door)::after {
+  content: none !important;
+}
+
+/* Scope < Back outline strictly to keyboard :focus-visible */
+#sheet-back:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Keep KUN/ON reading speaker icons inline without orphan wrapping */
+.canonical-kanji-sheet .kj-readings dd {
+  display: block;
+}
+.canonical-kanji-sheet .kj-readings dd .speak-inline {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: 6px;
+  white-space: nowrap;
+}
+
+/* Calm full-practice writing button (no duplicate 96x96 SVG stroke box) */
+.canonical-kanji-sheet .kj-stroke-practice-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-rule, var(--line));
+  border-radius: var(--radius-control, 6px);
+  background: color-mix(in srgb, var(--color-surface, var(--ground-2)) 65%, transparent);
+  color: var(--color-ink, var(--ink));
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.canonical-kanji-sheet .kj-stroke-practice-btn:hover {
+  border-color: var(--color-accent, var(--red));
+}
+.canonical-kanji-sheet .kj-stroke-practice-btn .kj-count {
+  font-size: 0.82rem;
+  color: var(--color-muted, var(--ink-2));
+}
+
+/* Ensure .ws-sticky-footer sits flush at bottom (zero text peeking beneath) and Sources stays cleanly reachable above it */
+body #sheet.sheet:has(.ws-sticky-footer),
+body.v-depth-layered #sheet.sheet:has(.ws-sticky-footer) {
+  padding-bottom: 0;
+}
+#sheet:has(.ws-sticky-footer) > details.entry-sources {
+  margin-bottom: 16px;
+  scroll-margin-bottom: 132px;
+}
+
+/* Tuck floating 試 and 🪲 into the empty breadcrumb bar clear of BOTH .ws-sticky-footer and body prose on <= 960px */
+@media (max-width: 960px) {
+  body:has(#sheet .ws-sticky-footer) #bunki-prototype-root .pl-rail {
+    inset: calc(50px + env(safe-area-inset-top, 0px)) 54px auto auto;
+  }
+  body:has(#sheet .ws-sticky-footer) #bunki-reports-root .br-rail {
+    top: calc(50px + env(safe-area-inset-top, 0px));
+    right: 98px;
+    bottom: auto;
+  }
+}

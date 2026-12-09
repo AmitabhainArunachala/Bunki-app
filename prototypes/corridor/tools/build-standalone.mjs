@@ -81,6 +81,15 @@ const STANDALONE_BUNDLES = {
   'share_alike/kanji-structure': 'data/share_alike/kanji-structure.json',
   'share_alike/kanji-family': 'data/share_alike/kanji-family.json',
   'share_alike/kkld': 'data/share_alike/kkld.json',
+  // PR-7 canonical KanjiSheet (5,477 Wall + Books & Dictionaries) & WordSheet (V14 Near + Official 文化庁)
+  'sky/wall': 'sky/star7/wall.json',
+  'share_alike/kanji-indexes': 'data/share_alike/kanji-indexes.json',
+  'share_alike/near': 'data/share_alike/near.json',
+  'share_alike/sky': 'data/share_alike/sky.json',
+  'proprietary_safe/sky-sem': 'data/proprietary_safe/sky-sem.json',
+  'gov_cc_by/iji-dokun/in-the-sky': 'data/gov_cc_by/iji-dokun/in-the-sky.json',
+  'gov_cc_by/iji-dokun/entries': 'data/gov_cc_by/iji-dokun/entries.json',
+  'sky/sky-stars': 'sky/star6/sky-stars.json',
 };
 const STANDALONE_EXTRA_ROOTS = [
   'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',

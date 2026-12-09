@@ -27,9 +27,27 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '../..');
 
+const RETIRED_EXPECTED_PARITY_IDS = Object.freeze([
+  'lj-01-unstarted-capture-rests-retained-schedule',
+  'lj-02-tray-start-promotes-unstarted-row',
+  'lj-03-reader-save-defaults-unstarted',
+  'lj-04-reader-separate-save-and-start',
+  'lj-05-tutor-cards-require-confirmation',
+  'lj-06-tutor-proposal-clears-on-leave-and-recovers',
+  'lj-07-guided-followups-save-without-starting',
+  'lj-08-guided-explicit-start-announces-review-started',
+  'lj-09-assessment-followups-saved-unstarted',
+  'lj-10-undo-restores-removed-card-identity-and-state',
+  'lj-11-private-host-undo-unstarted-save-zero-debt',
+  'lj-12-lesson-end-starts-previously-saved-word',
+  'lj-13-tutor-reading-starts-previously-saved-word',
+  'lj-14-reading-check-miss-saves-without-starting',
+]);
+
 function parseArgs(argv) {
   let quarantinePath = resolve(REPO_ROOT, 'test/quarantine.json');
   let explicitPath = false;
+  let verifierOverride = null;
   let jsonMode = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -41,11 +59,16 @@ function parseArgs(argv) {
       quarantinePath = isAbsolute(next) ? next : resolve(process.cwd(), next);
       explicitPath = true;
       i += 1;
+    } else if (arg === '--verifier') {
+      const next = argv[i + 1];
+      if (!next) throw new Error('--verifier requires a file path');
+      verifierOverride = isAbsolute(next) ? next : resolve(process.cwd(), next);
+      i += 1;
     } else {
       throw new Error(`Unknown argument: ${arg}`);
     }
   }
-  return { quarantinePath, explicitPath, jsonMode };
+  return { quarantinePath, explicitPath, verifierOverride, jsonMode };
 }
 
 function sha256File(filePath) {
@@ -85,7 +108,7 @@ function main() {
 
   if (!opts.explicitPath && !existsSync(opts.quarantinePath)) {
     const verifierRel = 'prototypes/corridor/tools/verify-learner-journey-parity.mjs';
-    const verifierPath = resolve(REPO_ROOT, verifierRel);
+    const verifierPath = opts.verifierOverride || resolve(REPO_ROOT, verifierRel);
     const run = spawnSync(process.execPath, [verifierPath, '--json'], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
@@ -98,16 +121,43 @@ function main() {
     } catch (error) {
       fail(`Verifier did not emit valid JSON: ${error.message}`, { stdout: run.stdout, stderr: run.stderr }, opts.jsonMode);
     }
+    const results = Array.isArray(report?.results) ? report.results : null;
+    const expectedIds = sortedUnique(RETIRED_EXPECTED_PARITY_IDS);
+    const observedIds = results ? results.map((r) => r?.id) : [];
+    const uniqueObservedIds = results ? sortedUnique(observedIds.filter((v) => typeof v === 'string')) : [];
+    const duplicateIds = results ? observedIds.length !== uniqueObservedIds.length : true;
+    const missingIds = expectedIds.filter((id) => !uniqueObservedIds.includes(id));
+    const unexpectedIds = uniqueObservedIds.filter((id) => !expectedIds.includes(id));
+    const nonPassing = results
+      ? results.filter((r) => r?.status !== 'pass').map((r) => ({ id: r?.id, status: r?.status, detail: r?.detail }))
+      : [];
     if (
       run.status !== 0 ||
+      !results ||
+      report.total !== expectedIds.length ||
+      report.passed !== expectedIds.length ||
       report.failed !== 0 ||
       report.errored !== 0 ||
       report.skipped !== 0 ||
-      report.passed !== report.total
+      duplicateIds ||
+      missingIds.length > 0 ||
+      unexpectedIds.length > 0 ||
+      nonPassing.length > 0
     ) {
       fail(
-        'test/quarantine.json is retired, so all learner-journey parity checks must pass',
-        { report },
+        `test/quarantine.json is retired, so all ${expectedIds.length}/${expectedIds.length} exact learner-journey parity IDs must pass (zero vacuous/missing/failed cases)`,
+        {
+          expectedCount: expectedIds.length,
+          observedTotal: report?.total,
+          observedPassed: report?.passed,
+          observedFailed: report?.failed,
+          observedErrored: report?.errored,
+          observedSkipped: report?.skipped,
+          duplicateIds,
+          missingIds,
+          unexpectedIds,
+          nonPassing,
+        },
         opts.jsonMode,
       );
     }
@@ -117,6 +167,7 @@ function main() {
       verifier: verifierRel,
       total: report.total,
       passed: report.passed,
+      expectedIds,
       quarantinedExpectedFailures: 0,
       errored: 0,
       skipped: 0,

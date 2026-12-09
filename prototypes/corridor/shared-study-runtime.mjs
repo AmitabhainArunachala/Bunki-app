@@ -32,6 +32,17 @@ export function sharedStudyRuntime() {
       presentationBindings.set(prepared,pins);
       return prepared;
     };
+    const publishAdapter = (adapter) => {
+      if (adapter) {
+        globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ = adapter;
+        try {
+          if (typeof globalThis.dispatchEvent === 'function' && typeof globalThis.CustomEvent === 'function') {
+            globalThis.dispatchEvent(new globalThis.CustomEvent('bunki-shared-study-adapter-ready', { detail: { adapter } }));
+          }
+        } catch { /* best-effort observer notification */ }
+      }
+      return adapter;
+    };
     if (host) {
       // Isolated QA hosts own profile create/open serialization and bind the
       // exact created adapter (including any sync lifecycle). Never create a
@@ -48,10 +59,11 @@ export function sharedStudyRuntime() {
           if (adapter?.catalog!==prepared.catalog || adapter.store!==prepared.store) throw Error('shared-host-frame-binding-required');
           presentationBindings.set(adapter,pins);
         }
+        publishAdapter(adapter);
         if (typeof host.onReady==='function') await host.onReady(adapter);
         return adapter;
       }
-      return prepare(await createBunkiStudyAdapter({...host,content}));
+      return publishAdapter(await prepare(await createBunkiStudyAdapter({...host,content})));
     }
     // Deliberately isolated preview, never a migration or a production authority.
     if(!globalThis.navigator?.locks)throw Error('shared-preview-profile-lock-required');
@@ -71,7 +83,7 @@ export function sharedStudyRuntime() {
       await store.reconcile({events:[{seq:1,rt:ts,authority:'server',event,bodyHash:payloadHash(event)}],head:1});
     }});
     if (!existing) localStorage.setItem(key,installation);
-    return prepare(adapter);
+    return publishAdapter(await prepare(adapter));
     });
   })().catch(error=>{runtime=null;throw error;});
   return runtime;

@@ -10,6 +10,7 @@
    resolveTeacherSource, assertLearningSource, enrichAssessmentCards, assessmentV2Notice,
    allAssessmentEvidence, assessmentReviewContext, startReview, render, captureRetryRoute, assessmentV2Pending */
 import { openShelfDoor } from './shelf-tools-support.mjs';
+import { openToday } from './navigation-runtime-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -443,7 +444,7 @@ async function run(engine, name, body, { assessmentRetry = false } = {}) {
   } finally { await context.close(); }
 }
 async function startAssessmentCards(page, cards) {
-  if (await page.locator('body').getAttribute('data-view') !== 'tray') await page.locator('#tray').click();
+  if (await page.locator('body').getAttribute('data-view') !== 'tray') await openToday(page);
   const keys = cards.map(({ t, id }) => `${t}:${id}`);
   for (const key of keys) {
     await page.locator(`[data-srs-start=${JSON.stringify(key)}]`).click();
@@ -491,6 +492,8 @@ try {
         await page.locator('.grade.g-good').click();
         await page.waitForFunction(() => S.revlog.length === 1 && S.review.ix === 1);
         await page.locator('#assessment-question-skip').click();
+        const intro = page.locator('.pl-intro-ok');
+        if (await intro.isVisible().catch(() => false)) await intro.click();
         const more = page.locator('#zen-more');
         if (await more.count() && !await page.locator('.review-undo').isVisible()) await more.click();
         await page.locator('.review-undo').click();
@@ -594,7 +597,7 @@ try {
           // An idle pending flag alone does not establish that the action ran.
           if (gradeDiagnostics) await page.waitForFunction(() => window.__assessmentGradeDiagnostic.entered > 0 &&
             window.__assessmentGradeDiagnostic.settled === window.__assessmentGradeDiagnostic.entered);
-          await page.waitForFunction(() => !S.review.pending);
+          await page.waitForFunction(() => !S.review.pending && !S.review.admitting);
           const result = await page.evaluate(() => ({ writable: recordWritable(), srs: S.srs, revlog: S.revlog,
             sidecar: JSON.stringify(S.assessmentQuestionPractice), error: S.review.questionError }));
           diagnostic.result = result;
@@ -743,7 +746,7 @@ try {
         assert(word.ok, 'fixture word saved with the Sensei context');
         // A saved row has no review debt until the learner explicitly starts it.
         assert.equal(await page.evaluate(id => window.__KAIRO_SRS__.dueKeys().includes(`word:${id}`), word.id), false);
-        await page.locator('#tray').click();
+        await openToday(page);
         await page.locator(`[data-srs-start=${JSON.stringify(`word:${word.id}`)}]`).click();
         const started = await waitForAppRecord(page, record => Number.isFinite(record.taken.find(row => row.t === 'word' && row.id === word.id)?.started));
         assert.equal(started.srs[`word:${word.id}`], undefined, 'explicit start makes the word eligible without grading it');

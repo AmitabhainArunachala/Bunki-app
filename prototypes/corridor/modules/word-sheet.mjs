@@ -75,6 +75,35 @@ function wsDoc(target, deps) {
   return target?.ownerDocument || deps?.document || globalThis.document;
 }
 
+function wsFormatExamples(examples) {
+  if (Array.isArray(examples)) {
+    return examples
+      .map((item) => String(item || '').trim())
+      .filter(Boolean)
+      .join('・');
+  }
+  if (typeof examples === 'string') return examples.trim();
+  return '';
+}
+
+function wsSplitOfficialForms(other) {
+  const forms = [];
+  if (Array.isArray(other?.inTheSky) && other.inTheSky.length) {
+    for (const s of other.inTheSky) {
+      const clean = String(s || '').trim();
+      if (clean && !forms.includes(clean)) forms.push(clean);
+    }
+  }
+  const rawSurface = String(other?.surface || other?.written || '').trim();
+  if (rawSurface) {
+    for (const part of rawSurface.split(/[・、／/]/u)) {
+      const clean = part.replace(/[（(][^）)]*[）)]/gu, '').trim();
+      if (clean && !forms.includes(clean)) forms.push(clean);
+    }
+  }
+  return forms;
+}
+
 function wsResolveWordLexical(surface, reading, deps) {
   let resolver = deps?.lexicalResolver || null;
   if (!resolver && deps?.D?.sky && deps?.D?.near) {
@@ -89,15 +118,37 @@ function wsResolveWordLexical(surface, reading, deps) {
     });
   }
   const wordRel = resolver?.getWordRelationsBySurface?.(surface, reading || '') || null;
-  let officialIji = wordRel?.officialIjiDokun || null;
-  if (!officialIji && (deps?.D?.ijiDokunSky || deps?.D?.ijiDokunEntries)) {
+  const normReading = normalizeReadingKey(reading || '');
+  const ijiSky = deps?.ijiDokunSky || deps?.D?.ijiDokunSky || null;
+  const ijiEntries = deps?.ijiDokunEntries || deps?.D?.ijiDokunEntries || null;
+
+  // Strictly verify official 文化庁 record against the displayed (surface, reading) —
+  // NEVER fall back across mismatched readings (e.g. 乗る／のせる must return null, NEVER のる!).
+  let officialIji = null;
+  if (ijiSky || ijiEntries) {
     officialIji =
       lookupOfficialIjiDokun({
         surface,
         reading: reading || '',
-        ijiDokunSky: deps.D.ijiDokunSky || null,
-        ijiDokunEntries: deps.D.ijiDokunEntries || null,
+        ijiDokunSky: ijiSky,
+        ijiDokunEntries: ijiEntries,
+        fallbackUnfiltered: false,
       }) || null;
+  } else if (wordRel?.officialIjiDokun) {
+    const candidate = wordRel.officialIjiDokun;
+    if (!normReading) {
+      officialIji = candidate;
+    } else {
+      const validReadings = [
+        candidate.reading,
+        ...(Array.isArray(candidate.officialReadings) ? candidate.officialReadings : []),
+      ]
+        .map((r) => normalizeReadingKey(r || ''))
+        .filter(Boolean);
+      if (validReadings.includes(normReading)) {
+        officialIji = candidate;
+      }
+    }
   }
   return { wordRel, officialIji };
 }
@@ -207,7 +258,7 @@ function renderWordOfficialIjiFold(doc, officialIji, deps = {}) {
     doc,
     'span',
     'official-iji-sub',
-    wsTx(deps, '文化庁・国語分科会 公式資料', 'Official guide · Agency for Cultural Affairs'),
+    wsTx(deps, '文化庁「異字同訓」', 'Agency for Cultural Affairs'),
   );
   summary.append(titleSpan, subSpan);
   fold.append(summary);
@@ -231,7 +282,7 @@ function renderWordOfficialIjiFold(doc, officialIji, deps = {}) {
     body.append(metaRow);
   }
 
-  // Primary entry card preserving exact surface, okurigana, examples, note
+  // Primary entry card preserving exact surface, okurigana, examples (string or array), note
   const mainCard = wsEl(doc, 'div', 'official-iji-card official-iji-card-current');
   const surfaceLine = wsEl(doc, 'div', 'official-iji-surface-line');
   const surfSpan = wsEl(doc, 'span', 'official-iji-surface', officialIji.surface || '');
@@ -244,59 +295,79 @@ function renderWordOfficialIjiFold(doc, officialIji, deps = {}) {
   }
   mainCard.append(surfaceLine);
 
-  if (Array.isArray(officialIji.examples) && officialIji.examples.length) {
-    const exList = wsEl(doc, 'p', 'official-iji-examples');
+  const primaryExamples = wsFormatExamples(officialIji.examples);
+  if (primaryExamples) {
+    const exList = wsEl(doc, 'p', 'official-iji-examples', primaryExamples);
     exList.lang = 'ja';
-    exList.textContent = officialIji.examples.join('・');
     mainCard.append(exList);
   }
-  if (officialIji.note) {
-    const noteEl = wsEl(doc, 'p', 'official-iji-note', officialIji.note);
+  const primaryNote = officialIji.note || officialIji.means || '';
+  if (primaryNote) {
+    const noteEl = wsEl(doc, 'p', 'official-iji-note', primaryNote);
     noteEl.lang = 'ja';
     mainCard.append(noteEl);
   }
   body.append(mainCard);
 
-  // Sibling official entries in the same 文化庁 group
+  // Sibling official entries in the same 文化庁 group — split grouped labels (e.g. 載せる・載る)
+  // into individual clickable attested forms, each opening with its exact reading!
   if (Array.isArray(officialIji.others) && officialIji.others.length) {
     const siblingsWrap = wsEl(doc, 'div', 'official-iji-siblings');
     siblingsWrap.append(
       wsEl(doc, 'p', 'official-iji-siblings-head', wsTx(deps, '同じ見出し群の表記', 'Other forms in this official group')),
     );
     const list = wsEl(doc, 'div', 'official-iji-siblings-list');
+    const groupReading =
+      officialIji.reading ||
+      (Array.isArray(officialIji.officialReadings) ? officialIji.officialReadings[0] || '' : '');
     for (const other of officialIji.others) {
-      if (!other?.surface) continue;
+      const forms = wsSplitOfficialForms(other);
+      if (!forms.length) continue;
       const item = wsEl(doc, 'div', 'official-iji-card');
-      const btn = wsEl(doc, 'button', 'official-iji-link-btn');
-      btn.type = 'button';
-      btn.dataset.ijiSibling = other.surface;
-      const g = wsEl(doc, 'span', 'official-iji-surface', other.surface);
-      g.lang = 'ja';
-      btn.append(g);
-      if (other.okurigana && other.okurigana !== other.surface) {
-        const oku = wsEl(doc, 'span', 'official-iji-okurigana', `（${other.okurigana}）`);
-        oku.lang = 'ja';
-        btn.append(oku);
+      const btnLine = wsEl(doc, 'div', 'official-iji-surface-line');
+      const formReadings = Array.isArray(other.readings) ? other.readings : [];
+      for (let idx = 0; idx < forms.length; idx += 1) {
+        const formWord = forms[idx];
+        const formReading =
+          other.readingBySurface?.[formWord] ||
+          formReadings[idx] ||
+          (forms.length === 1 ? other.reading || groupReading : '') ||
+          '';
+        const btn = wsEl(doc, 'button', 'official-iji-link-btn');
+        btn.type = 'button';
+        btn.dataset.ijiSibling = formWord;
+        if (formReading) btn.dataset.ijiSiblingReading = formReading;
+        const g = wsEl(doc, 'span', 'official-iji-surface', formWord);
+        g.lang = 'ja';
+        btn.append(g);
+        if (forms.length === 1 && other.okurigana && other.okurigana !== formWord) {
+          const oku = wsEl(doc, 'span', 'official-iji-okurigana', `（${other.okurigana}）`);
+          oku.lang = 'ja';
+          btn.append(oku);
+        }
+        btn.addEventListener('click', () => {
+          deps.go?.(
+            {
+              t: 'word',
+              id: formWord,
+              ...(formReading ? { reading: formReading } : {}),
+              from: deps.from || null,
+            },
+            { invoker: btn },
+          );
+        });
+        btnLine.append(btn);
       }
-      btn.addEventListener('click', () => {
-        deps.go?.(
-          {
-            t: 'word',
-            id: other.surface,
-            ...(officialIji.reading ? { reading: officialIji.reading } : {}),
-            from: deps.from || null,
-          },
-          { invoker: btn },
-        );
-      });
-      item.append(btn);
-      if (Array.isArray(other.examples) && other.examples.length) {
-        const ex = wsEl(doc, 'p', 'official-iji-examples', other.examples.join('・'));
+      item.append(btnLine);
+      const otherExamples = wsFormatExamples(other.examples);
+      if (otherExamples) {
+        const ex = wsEl(doc, 'p', 'official-iji-examples', otherExamples);
         ex.lang = 'ja';
         item.append(ex);
       }
-      if (other.note) {
-        const nt = wsEl(doc, 'p', 'official-iji-note', other.note);
+      const otherNote = other.note || other.means || '';
+      if (otherNote) {
+        const nt = wsEl(doc, 'p', 'official-iji-note', otherNote);
         nt.lang = 'ja';
         item.append(nt);
       }
@@ -316,20 +387,6 @@ function renderWordOfficialIjiFold(doc, officialIji, deps = {}) {
     }
     if (fnList.childElementCount) body.append(fnList);
   }
-
-  // Mandatory CC BY 4.0 + source URL + no-endorsement citation
-  const cite = wsEl(doc, 'p', 'official-iji-cite');
-  const url = officialIji.source?.url || WS_IJI_DEFAULT_URL;
-  cite.append(doc.createTextNode(`${officialIji.attribution || '文化庁「異字同訓」の漢字の使い分け例'} · `));
-  const link = wsEl(doc, 'a', 'official-iji-link', officialIji.licence || 'CC BY 4.0');
-  link.href = url;
-  link.target = '_blank';
-  link.rel = 'noreferrer';
-  cite.append(link);
-  if (officialIji.noEndorsement) {
-    cite.append(doc.createTextNode(` — ${officialIji.noEndorsement}`));
-  }
-  body.append(cite);
 
   fold.append(body);
   return fold;
@@ -386,8 +443,8 @@ function renderWordEncountersSection(doc, encounters, deps = {}) {
         'button',
         'ws-encounter-practice-btn',
         row.transferSentence
-          ? wsTx(deps, '別の文で1回練習', 'Practice once (transfer)')
-          : wsTx(deps, 'この文で1回練習', 'Practice once'),
+          ? wsTx(deps, '別の文で練習', 'Practice another sentence')
+          : wsTx(deps, 'この文で練習', 'Practice this sentence'),
       );
       practiceBtn.type = 'button';
       practiceBtn.dataset.encounterPracticeOnce = row.id || 'true';
@@ -418,15 +475,28 @@ function renderWordEncountersSection(doc, encounters, deps = {}) {
  *  - Restores exact scroll position (both sheet scrollTop and window.scrollY)
  *    and invoker focus on close.
  */
+let activePracticeOnceClose = null;
+
+function closeActivePracticeOnce() {
+  const fn = activePracticeOnceClose;
+  if (typeof fn === 'function') {
+    activePracticeOnceClose = null;
+    fn();
+  }
+}
+
 function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   const doc = wsDoc(hostEl, deps);
   const root = hostEl || doc.body;
   if (!root) return null;
 
-  // Remove any previously open Practice once dialog cleanly
+  // Idempotently close any previously open Practice once dialog (tearing down its
+  // document capture keydown listener & observer before mounting the replacement!).
+  closeActivePracticeOnce();
   doc.querySelector('[data-practice-once-modal="true"]')?.remove();
 
   const scrollHost =
+    ctx.scrollContainer ||
     deps.scrollContainer ||
     root.closest?.('#sheet') ||
     doc.getElementById('sheet') ||
@@ -526,11 +596,8 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   doneBtn.dataset.practiceOnceReturn = 'true';
 
   let closed = false;
-  const close = () => {
-    if (closed) return;
-    closed = true;
-    doc.removeEventListener?.('keydown', onKey, true);
-    overlay.remove();
+  let unmountObserver = null;
+  const restoreScrollExact = () => {
     if (scrollHost) scrollHost.scrollTop = savedScrollTop;
     if (typeof globalThis.scrollTo === 'function') {
       try {
@@ -539,17 +606,63 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
         /* ignore in jsdom */
       }
     }
+  };
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    if (activePracticeOnceClose === close) activePracticeOnceClose = null;
+    if (unmountObserver) {
+      try {
+        unmountObserver.disconnect();
+      } catch {
+        /* ignore */
+      }
+      unmountObserver = null;
+    }
+    doc.removeEventListener?.('keydown', onKey, true);
+    overlay.remove();
     if (invoker?.isConnected && typeof invoker.focus === 'function') {
       invoker.focus({ preventScroll: true });
     }
+    restoreScrollExact();
+    if (typeof globalThis.requestAnimationFrame === 'function') {
+      globalThis.requestAnimationFrame(restoreScrollExact);
+    }
     deps.onClose?.({ mode, restoredScrollTop: savedScrollTop, restoredWindowY: savedWindowY });
   };
+
+  const getFocusable = () =>
+    [
+      ...card.querySelectorAll(
+        'button:not([hidden]):not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    ].filter((el) => !el.hidden && el.offsetParent !== null);
 
   const onKey = (ev) => {
     // Suppress review 1-4 rating keys while Practice once overlay is open
     if (['1', '2', '3', '4'].includes(ev.key)) {
       ev.stopPropagation();
       ev.preventDefault();
+      return;
+    }
+    if (ev.key === 'Tab') {
+      const focusable = getFocusable();
+      if (!focusable.length) {
+        ev.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = doc.activeElement;
+      if (ev.shiftKey) {
+        if (!card.contains(active) || active === first) {
+          ev.preventDefault();
+          last.focus?.({ preventScroll: true });
+        }
+      } else if (!card.contains(active) || active === last) {
+        ev.preventDefault();
+        first.focus?.({ preventScroll: true });
+      }
       return;
     }
     if (ev.key === 'Escape') {
@@ -559,6 +672,7 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
     }
   };
   doc.addEventListener?.('keydown', onKey, true);
+  activePracticeOnceClose = close;
 
   closeBtn.addEventListener('click', close);
   doneBtn.addEventListener('click', close);
@@ -573,11 +687,25 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
     doc,
     'p',
     'ws-practice-once-note',
-    wsTx(deps, '任意の1回練習です。FSRS 復習記録や今日のキューには追加されません。', 'Voluntary and ungraded — makes no SRS writes and does not add to Today.'),
+    wsTx(
+      deps,
+      '気楽な1回練習です。復習スケジュールには影響しません。',
+      'Quick extra practice — does not change your review schedule.',
+    ),
   );
   card.append(noteEl);
   overlay.append(card);
   root.append(overlay);
+  if (typeof MutationObserver === 'function') {
+    unmountObserver = new MutationObserver(() => {
+      if (!overlay.isConnected) close();
+    });
+    try {
+      unmountObserver.observe(root, { childList: true });
+    } catch {
+      unmountObserver = null;
+    }
+  }
   revealBtn.focus?.({ preventScroll: true });
 
   return {
@@ -727,29 +855,53 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
     });
   }
 
-  if (eligibility.existingDraftId) {
+  const draftList = Array.isArray(ctx.drafts)
+    ? ctx.drafts
+    : ctx.drafts && typeof ctx.drafts === 'object'
+      ? Object.values(ctx.drafts)
+      : [];
+  const matchedDraft = eligibility.existingDraftId
+    ? draftList.find((d) => d && d.draftId === eligibility.existingDraftId) || null
+    : null;
+  const projectedDraft = matchedDraft?.draftId
+    ? ctx.intentProjection?.drafts?.[matchedDraft.draftId] || null
+    : null;
+  const draftGenerationStatus = matchedDraft
+    ? matchedDraft.status === 'confirmed'
+      ? 'ready'
+      : matchedDraft.status || 'ready'
+    : null;
+  const draftReadyAndUndisposed = Boolean(
+    matchedDraft && draftGenerationStatus === 'ready' && !projectedDraft?.disposition,
+  );
+  const draftCanonicalTaskKey =
+    matchedDraft?.taskKey ||
+    ctx.targetTaskKey ||
+    (matchedDraft?.draftId ? `draft:${matchedDraft.draftId}` : null);
+
+  if (draftReadyAndUndisposed) {
     addAction('ws-act-primary', 'draft-save', '保存', 'Save', () => {
       deps.onIntentAction?.({
         type: 'draft-confirm',
-        draftId: eligibility.existingDraftId,
+        draftId: matchedDraft.draftId,
         disposition: 'save',
-        taskKey: ctx.targetTaskKey || null,
+        taskKey: draftCanonicalTaskKey,
       });
     });
     addAction('ws-act-secondary', 'draft-add-to-study', '学習に追加', 'Add to study', () => {
       deps.onIntentAction?.({
         type: 'draft-confirm',
-        draftId: eligibility.existingDraftId,
+        draftId: matchedDraft.draftId,
         disposition: 'add-to-study',
-        taskKey: ctx.targetTaskKey || null,
+        taskKey: draftCanonicalTaskKey,
       });
     });
     addAction('ws-act-secondary', 'draft-save-study-next', '保存して次に学ぶ', 'Save & study next', () => {
       deps.onIntentAction?.({
         type: 'draft-confirm',
-        draftId: eligibility.existingDraftId,
+        draftId: matchedDraft.draftId,
         disposition: 'save-and-study-next',
-        taskKey: ctx.targetTaskKey || null,
+        taskKey: draftCanonicalTaskKey,
       });
     });
   }
@@ -780,7 +932,12 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
     );
   }
 
-  if (eligibility.canUndo && eligibility.undoTargetCmdId) {
+  const draftUndoCmdId =
+    projectedDraft && projectedDraft.disposition !== 'discard' && projectedDraft.cmdId && !eligibility.fsrsAdmitted
+      ? projectedDraft.cmdId
+      : null;
+  const undoCmdId = (eligibility.canUndo && eligibility.undoTargetCmdId) || draftUndoCmdId || null;
+  if (undoCmdId) {
     addAction(
       'ws-act-undo',
       'undo',
@@ -789,11 +946,11 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
       () => {
         deps.onIntentAction?.({
           type: 'undo',
-          targetCmdId: eligibility.undoTargetCmdId,
-          taskKey: ctx.targetTaskKey || null,
+          targetCmdId: undoCmdId,
+          taskKey: draftCanonicalTaskKey || ctx.targetTaskKey || null,
         });
       },
-      { 'data-undo-cmd-id': eligibility.undoTargetCmdId },
+      { 'data-undo-cmd-id': undoCmdId },
     );
   }
 
@@ -865,35 +1022,8 @@ function appendCanonicalWordSheetLayers(sheet, node, wordInfo = {}, deps = {}) {
   });
   if (encountersSec) sheet.append(encountersSec);
 
-  // Persistent sticky familiarity & contextual action footer
-  const latestEncounter = matchingEncounters[0] || null;
-  const stickyFooter = renderStickyWordFooter(
-    doc,
-    {
-      surface,
-      lemma: wordInfo.lemma || surface,
-      reading,
-      gloss,
-      targetTaskKey: wordInfo.targetTaskKey || latestEncounter?.targetTaskKey || null,
-      contextTaskKey: wordInfo.contextTaskKey || latestEncounter?.contextTaskKey || null,
-      contextSentence: wordInfo.contextSentence || latestEncounter?.contextSentence || '',
-      contextSentenceEn: wordInfo.contextSentenceEn || '',
-      transferSentence: wordInfo.transferSentence || latestEncounter?.transferSentence || null,
-      currentSignal: wordInfo.currentSignal || (latestEncounter?.signal !== 'lookup' ? latestEncounter?.signal : null),
-      eligibility: wordInfo.eligibility || null,
-      intentProjection: wordInfo.intentProjection || null,
-      fsrsProjection: wordInfo.fsrsProjection || null,
-      drafts: wordInfo.drafts || null,
-      catalog: wordInfo.catalog || null,
-    },
-    {
-      ...deps,
-      onPracticeOnce: practiceHandler,
-    },
-  );
-  sheet.append(stickyFooter);
-
   // Layer 4: Fold attribution lines into the ONE collapsed Sources disclosure
+  // (placed BEFORE the sticky footer in DOM order so Sources is always reachable above the footer!)
   const sourceNotes = [];
   if (wordRel) {
     sourceNotes.push(
@@ -936,6 +1066,39 @@ function appendCanonicalWordSheetLayers(sheet, node, wordInfo = {}, deps = {}) {
       box.append(...sourceNotes);
     }
   }
+
+  // Persistent sticky familiarity & contextual action footer — ALWAYS last child of #sheet
+  const latestEncounter = matchingEncounters[0] || null;
+  const stickyFooter = renderStickyWordFooter(
+    doc,
+    {
+      surface,
+      lemma: wordInfo.lemma || surface,
+      reading,
+      gloss,
+      targetTaskKey: wordInfo.targetTaskKey || latestEncounter?.targetTaskKey || null,
+      contextTaskKey: wordInfo.contextTaskKey || latestEncounter?.contextTaskKey || null,
+      sentenceHash: wordInfo.sentenceHash || latestEncounter?.sentenceHash || null,
+      contextSentence: wordInfo.contextSentence || latestEncounter?.contextSentence || '',
+      contextSentenceEn: wordInfo.contextSentenceEn || '',
+      transferSentence: wordInfo.transferSentence || latestEncounter?.transferSentence || null,
+      currentSignal: wordInfo.currentSignal || (latestEncounter?.signal !== 'lookup' ? latestEncounter?.signal : null),
+      eligibility: wordInfo.eligibility || null,
+      intentProjection: wordInfo.intentProjection || null,
+      fsrsProjection: wordInfo.fsrsProjection || null,
+      drafts: wordInfo.drafts || null,
+      catalog: wordInfo.catalog || null,
+    },
+    {
+      ...deps,
+      onPracticeOnce: practiceHandler,
+    },
+  );
+  // Keep the ONE collapsed Sources disclosure cleanly at the foot of the sheet, right above stickyFooter
+  const footSources = sheet.querySelector(':scope > details.entry-sources');
+  if (footSources) sheet.append(footSources);
+
+  sheet.append(stickyFooter);
 
   return { nearSec, officialFold, encountersSec, stickyFooter };
 }
@@ -1061,7 +1224,23 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
     return btn;
   };
 
-  const activeDraftCount = drafts.filter((d) => d && d.disposition !== 'discard' && d.status !== 'confirmed').length;
+  const projectedDraftsMap = opts.intentProjection?.drafts || {};
+  const resolveDraftProjection = (d) => {
+    if (!d?.draftId) return null;
+    return projectedDraftsMap[d.draftId] || (d.projectedDisposition ? {
+      disposition: d.projectedDisposition,
+      cmdId: d.projectedCmdId || null,
+      durability: d.projectedDurability || null,
+      taskKey: d.projectedTaskKey || d.taskKey || null,
+    } : null);
+  };
+  const draftGenStatus = (d) => (!d?.status || d.status === 'confirmed' ? 'ready' : d.status);
+
+  const activeDraftCount = drafts.filter((d) => {
+    if (!d) return false;
+    const proj = resolveDraftProjection(d);
+    return !proj?.disposition;
+  }).length;
   tabBar.append(
     makeTab('encounters', '読書の出会い', 'Reading Encounters', encounters.length),
     makeTab('drafts', '下書き', 'Drafts', activeDraftCount + (historicalPreview?.items?.length || 0)),
@@ -1073,12 +1252,18 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
   panel.dataset.wordsInboxPanel = activeTab;
 
   if (activeTab === 'encounters') {
-    if (queuedNewOrder.length) {
+    const labelledQueue = queuedNewOrder
+      .map((item) => ({
+        ...item,
+        displayLabel: String(item?.term || item?.surface || '').trim(),
+      }))
+      .filter((item) => item.displayLabel.length > 0);
+    if (labelledQueue.length) {
       const qBar = wsEl(doc, 'div', 'ws-queue-strip');
       qBar.dataset.intentQueueStrip = 'true';
       qBar.append(wsEl(doc, 'span', 'ws-queue-label', wsTx(deps, '次の学習順:', 'Next up:')));
-      for (const item of queuedNewOrder.slice(0, 6)) {
-        const chip = wsEl(doc, 'span', `ws-queue-chip${item.pinned ? ' is-pinned' : ''}`, item.term || item.surface || item.taskKey);
+      for (const item of labelledQueue.slice(0, 6)) {
+        const chip = wsEl(doc, 'span', `ws-queue-chip${item.pinned ? ' is-pinned' : ''}`, item.displayLabel);
         chip.lang = 'ja';
         chip.dataset.queueTaskKey = item.taskKey || '';
         if (item.pinned) chip.dataset.queuePinned = 'true';
@@ -1225,15 +1410,25 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
       panel.append(list);
     }
   } else {
-    // Drafts tab: per-job non-blocking draft confirmation + Historical Out-of-Library Preview
-    const liveDrafts = drafts.filter((d) => d && d.disposition !== 'discard');
+    // Drafts tab: per-job non-blocking draft confirmation + Historical Out-of-Library Preview.
+    // Disposition ALWAYS derives strictly from `intentProjection.drafts[draftId]` (never a stale shadow flag!).
+    const liveDrafts = drafts.filter((d) => {
+      if (!d) return false;
+      const proj = resolveDraftProjection(d);
+      return proj?.disposition !== 'discard';
+    });
     if (liveDrafts.length) {
       const draftList = wsEl(doc, 'div', 'ws-drafts-list');
       draftList.dataset.wordsDraftsList = 'true';
       for (const draft of liveDrafts) {
+        const proj = resolveDraftProjection(draft);
+        const genStatus = draftGenStatus(draft);
+        const effectiveDisposition = proj?.disposition || null;
+        const canonicalTaskKey = proj?.taskKey || draft.taskKey || (draft.draftId ? `draft:${draft.draftId}` : null);
         const card = wsEl(doc, 'article', 'ws-inbox-card ws-draft-card');
         card.dataset.draftId = draft.draftId || '';
-        card.dataset.draftStatus = draft.status || 'ready';
+        card.dataset.draftStatus = effectiveDisposition ? 'confirmed' : genStatus;
+        if (effectiveDisposition) card.dataset.draftDispositionState = effectiveDisposition;
 
         const top = wsEl(doc, 'div', 'ws-inbox-card-top');
         const head = wsEl(doc, 'span', 'ws-inbox-word', draft.word || draft.term || draft.surface || '');
@@ -1245,12 +1440,12 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
           top.append(rd);
         }
         const badgeText =
-          draft.status === 'pending'
+          genStatus === 'pending'
             ? wsTx(deps, '生成中', 'Generating')
-            : draft.status === 'failed'
+            : genStatus === 'failed'
               ? wsTx(deps, '生成エラー', 'Failed')
-              : draft.disposition
-                ? wsTx(deps, '確定済み', `Confirmed (${draft.disposition})`)
+              : effectiveDisposition
+                ? wsTx(deps, '確定済み', `Confirmed (${effectiveDisposition})`)
                 : wsTx(deps, '確認待ち', 'Ready to confirm');
         top.append(wsEl(doc, 'span', 'ws-inbox-meta', badgeText));
         card.append(top);
@@ -1264,8 +1459,8 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
           card.append(wsEl(doc, 'p', 'ws-inbox-gloss', draft.meaning));
         }
 
-        // Per-job non-blocking confirmation actions (other pending/failed jobs never block a ready draft!)
-        if (!draft.disposition && draft.status !== 'pending' && draft.status !== 'failed') {
+        // Per-job non-blocking confirmation actions ONLY for ready, undisposed drafts
+        if (!effectiveDisposition && genStatus === 'ready') {
           const actRow = wsEl(doc, 'div', 'ws-inbox-actions');
           const choices = [
             ['save', 'ws-act-secondary', '保存', 'Save'],
@@ -1282,11 +1477,26 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
                 type: 'draft-confirm',
                 draftId: draft.draftId,
                 disposition: disp,
-                taskKey: draft.taskKey || null,
+                taskKey: canonicalTaskKey,
               });
             });
             actRow.append(btn);
           }
+          card.append(actRow);
+        } else if (effectiveDisposition && effectiveDisposition !== 'discard' && proj?.cmdId) {
+          const actRow = wsEl(doc, 'div', 'ws-inbox-actions');
+          const undoBtn = wsEl(doc, 'button', 'ws-act-btn ws-act-undo', wsTx(deps, '取り消す', 'Undo'));
+          undoBtn.type = 'button';
+          undoBtn.dataset.draftUndo = 'true';
+          undoBtn.dataset.undoCmdId = proj.cmdId;
+          undoBtn.addEventListener('click', () => {
+            deps.onIntentAction?.({
+              type: 'undo',
+              targetCmdId: proj.cmdId,
+              taskKey: canonicalTaskKey,
+            });
+          });
+          actRow.append(undoBtn);
           card.append(actRow);
         }
         draftList.append(card);
@@ -1393,6 +1603,7 @@ export {
   WS_IJI_DEFAULT_URL,
   WS_SIGNAL_LABELS,
   WS_STATUS_LABELS,
+  closeActivePracticeOnce,
   renderWordNearSection,
   renderWordOfficialIjiFold,
   renderWordEncountersSection,

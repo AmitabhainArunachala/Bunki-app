@@ -421,6 +421,17 @@ html #sheet .kj-hero dl.kv dd {
   letter-spacing: 0.04em;
   color: var(--color-lacquer-ink);
 }
+html #sheet .kj-hero dl.kv dd:has(> .voice-say) {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) auto;
+  align-items: baseline;
+  justify-content: start;
+  gap: 0 8px;
+}
+html #sheet .kj-hero dl.kv dd > .voice-say {
+  align-self: start;
+  flex-shrink: 0;
+}
 html #sheet .kj-hero dl.kv :is(.on, .reading-item) { color: var(--color-lacquer-ink); }
 html #sheet .kj-hero dl.kv .reading-official-mark { color: inherit; }
 html #sheet .kj-hero .kj-facts {
@@ -1175,7 +1186,11 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ai-tutor .ai-ask { 
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(.dictionary-full-door, .conj-table, .dictionary-credit) { order: 12; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .study-fold { order: 50; margin-top: var(--space-6); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(#word-capture-note, .context-picker) { order: 55; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):has(> .ws-sticky-footer) {
+  padding-bottom: 0;
+}
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-sources { order: 90; margin-top: var(--space-4); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):has(> .ws-sticky-footer) > .entry-sources { margin-bottom: var(--space-4); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ws-near { order: 36; margin-top: var(--space-5); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .official-iji-dokun-fold { order: 37; margin-top: var(--space-4); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ws-encounters { order: 48; margin-top: var(--space-5); }

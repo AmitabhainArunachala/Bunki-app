@@ -200,12 +200,13 @@ function fixture(name, engine = 'chromium') {
 }
 test('independent media rosters preserve every full journey and dynamically expanded case', () => {
   // INT-VH (2026-10-19): + Hfix-1B's J1b and J1c (each journey width) and J1d (the moments run)
-  assert.equal(MEDIA_CASES['guided-journey'].length, 82);
-  assert.equal(mediaReportContracts['guided-session'].expectedCases('chromium').length, 220);
-  assert.equal(mediaReportContracts['guided-session'].expectedCases('all').length, 440);
+  // PR-7 (learner_journey_20261121): +1 guided-journey explicit start case (82 → 83; 220 → 222 / 440 → 444) and +5 corridor-ai proposal/reading start cases (59 → 64)
+  assert.equal(MEDIA_CASES['guided-journey'].length, 83);
+  assert.equal(mediaReportContracts['guided-session'].expectedCases('chromium').length, 222);
+  assert.equal(mediaReportContracts['guided-session'].expectedCases('all').length, 444);
   assert.equal(MEDIA_CASES.playback.length, 23);
   assert.equal(MEDIA_CASES['import-provider'].length, 25);
-  assert.equal(MEDIA_CASES['corridor-ai'].length, 59);
+  assert.equal(MEDIA_CASES['corridor-ai'].length, 64);
   assert.equal(mediaReportContracts['type-ruby'].expectedCases('chromium').length, 19);
   assert.equal(mediaReportContracts['type-ruby'].expectedCases('webkit').length, 19);
   assert.equal(mediaReportContracts['type-ruby'].expectedCases('all').length, 36);
