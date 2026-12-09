@@ -1619,66 +1619,83 @@ export function createLocalIntentJournal({
         code === 0xfeff ||
         code >= 0xfffe;
 
-      let chosen = null;
-      if (maxCmdAtCeil.length <= 240) {
+      const bumpRangeForChar = (c) => {
+        if (c < 0xd7ff) return { base: c + 1, rangeTop: 0xd7ff };
+        if (c < 0xe000) return { base: 0xe000, rangeTop: 0xfffd };
+        if (c < 0xfffd) return { base: c + 1 === 0xfeff ? 0xff00 : c + 1, rangeTop: 0xfffd };
+        return null;
+      };
+      const isOrphanLowSurrogate = (idx) => {
+        if (idx <= 0) return false;
+        const prevCode = maxCmdAtCeil.charCodeAt(idx - 1);
+        return prevCode >= 0xd800 && prevCode <= 0xdbff;
+      };
+      const makeTail = (tailLen, attempt) => {
+        const nLen = tailLen - 4;
+        const tailNonce = attempt === 0 && nLen <= nonce.length
+          ? nonce.slice(0, nLen)
+          : randomNonceHex(Math.ceil(nLen / 2), instanceEntropy).slice(0, nLen);
+        return `${installHash4}${tailNonce}`;
+      };
+      const tryExtend = (tailLen) => {
+        if (tailLen < 8 || maxCmdAtCeil.length + 1 + tailLen > 256) return null;
         for (let attempt = 0; attempt < 64; attempt += 1) {
-          const n8 = attempt === 0 ? nonce.slice(0, 8) : randomNonceHex(4, instanceEntropy);
-          const cand = `${maxCmdAtCeil}~${installHash4}${n8}`;
-          if (cand.length <= 256 && cand > maxCmdAtCeil && !existingCmdIds.has(cand)) {
-            chosen = cand;
-            break;
+          const cand = `${maxCmdAtCeil}~${makeTail(tailLen, attempt)}`;
+          if (cand.length <= 256 && cand.trim().length > 0 && cand > maxCmdAtCeil && !existingCmdIds.has(cand)) {
+            return cand;
           }
         }
+        return null;
+      };
+      const tryBumpAt = (idx) => {
+        const room = 256 - (idx + 1);
+        if (room < 8 || isOrphanLowSurrogate(idx)) return null;
+        const range = bumpRangeForChar(maxCmdAtCeil.charCodeAt(idx));
+        if (!range) return null;
+        const span = Math.min(4096, range.rangeTop - range.base + 1);
+        for (let attempt = 0; attempt < 64; attempt += 1) {
+          const nextCode = range.base + (nextRand16(attempt) % span);
+          if (isUnsafeStepUnit(nextCode)) continue;
+          const prefix = maxCmdAtCeil.slice(0, idx) + String.fromCharCode(nextCode);
+          const cand = `${prefix}${makeTail(room, attempt)}`;
+          if (cand.length <= 256 && cand.trim().length > 0 && cand > maxCmdAtCeil && !existingCmdIds.has(cand)) {
+            return cand;
+          }
+        }
+        return null;
+      };
+
+      let chosen = null;
+      // Step 1: Prefer >= 12 full chars of installHash4 + nonce entropy (extend if len <= 243,
+      // else bump rightmost bumpable index in 0..243).
+      if (maxCmdAtCeil.length <= 243) {
+        chosen = tryExtend(12);
+      } else {
+        for (let i = 243; i >= 0 && chosen === null; i -= 1) {
+          chosen = tryBumpAt(i);
+        }
       }
+      // Step 2: If 0..243 are all saturated at U+FFFD, maximize remaining tail entropy (>= 8 chars)
+      // across extension (len <= 247) and leftmost bumpable indices in 244..247.
       if (chosen === null) {
-        // Prefer incrementing at the rightmost index <= 243 first so indices i+1..255 carry >= 12
-        // full characters of installHash4 + nonce8 entropy; fall back to 244..length-1 only if
-        // every character in 0..243 is already saturated at U+FFFD.
-        const preferStart = Math.min(maxCmdAtCeil.length - 1, 243);
-        const indexOrder = [];
-        for (let i = preferStart; i >= 0; i -= 1) indexOrder.push(i);
-        for (let i = maxCmdAtCeil.length - 1; i > preferStart; i -= 1) indexOrder.push(i);
-        for (const i of indexOrder) {
+        const step2 = [];
+        if (maxCmdAtCeil.length <= 247) {
+          const extendTail = 256 - maxCmdAtCeil.length - 1;
+          if (extendTail >= 8) step2.push({ tail: extendTail, run: () => tryExtend(extendTail) });
+        }
+        const bumpMax = Math.min(247, maxCmdAtCeil.length - 1);
+        for (let i = 244; i <= bumpMax; i += 1) {
+          if (isOrphanLowSurrogate(i) || !bumpRangeForChar(maxCmdAtCeil.charCodeAt(i))) continue;
+          const bumpTail = 256 - (i + 1);
+          if (bumpTail >= 8) step2.push({ tail: bumpTail, run: () => tryBumpAt(i) });
+        }
+        step2.sort((a, b) => b.tail - a.tail);
+        for (const opt of step2) {
+          chosen = opt.run();
           if (chosen !== null) break;
-          // Never orphan a preceding high surrogate by mutating its low surrogate in place.
-          if (i > 0) {
-            const prevCode = maxCmdAtCeil.charCodeAt(i - 1);
-            if (prevCode >= 0xd800 && prevCode <= 0xdbff) continue;
-          }
-          const c = maxCmdAtCeil.charCodeAt(i);
-          let base;
-          let rangeTop;
-          if (c < 0xd7ff) {
-            base = c + 1;
-            rangeTop = 0xd7ff;
-          } else if (c < 0xe000) {
-            base = 0xe000;
-            rangeTop = 0xfffd;
-          } else if (c < 0xfffd) {
-            base = c + 1 === 0xfeff ? 0xff00 : c + 1;
-            rangeTop = 0xfffd;
-          } else {
-            continue;
-          }
-          const span = Math.min(4096, rangeTop - base + 1);
-          for (let attempt = 0; attempt < 64; attempt += 1) {
-            const nextCode = base + (nextRand16(attempt) % span);
-            if (isUnsafeStepUnit(nextCode)) continue;
-            const prefix = maxCmdAtCeil.slice(0, i) + String.fromCharCode(nextCode);
-            const room = 256 - prefix.length;
-            let cand = prefix;
-            if (room >= 1) {
-              const tailNonce = attempt === 0 && room <= 12 ? nonce : randomNonceHex(Math.max(4, Math.ceil(room / 2)), instanceEntropy);
-              const tag = `${installHash4}${tailNonce}`;
-              cand = `${prefix}${tag.slice(0, room)}`;
-            }
-            if (cand.length <= 256 && cand.trim().length > 0 && cand > maxCmdAtCeil && !existingCmdIds.has(cand)) {
-              chosen = cand;
-              break;
-            }
-          }
         }
       }
+      // Step 3: Genuine exhaustion (0..247 all U+FFFD and len >= 248 -> fail closed rather than emit a colliding ID).
       if (chosen === null) {
         throw new Error('intent-journal-ceiling-cmd-id-exhausted');
       }
