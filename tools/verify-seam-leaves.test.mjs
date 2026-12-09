@@ -104,28 +104,62 @@ const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 const readJson = (absPath) => JSON.parse(readFileSync(absPath, 'utf8'));
 
 function resolveTrustedBaseGitRef() {
-  const candidates = [];
+  // 1. Explicit CI PR base ref: MUST resolve cleanly via merge-base (never fall back to HEAD~1!).
   if (process.env.GITHUB_BASE_REF) {
-    candidates.push(`origin/${process.env.GITHUB_BASE_REF}`, process.env.GITHUB_BASE_REF);
+    const base = process.env.GITHUB_BASE_REF;
+    for (const ref of [`origin/${base}`, base]) {
+      const res = spawnSync('git', ['merge-base', 'HEAD', ref], {
+        cwd: REPO,
+        encoding: 'utf8',
+      });
+      if (res.status === 0 && res.stdout.trim()) return res.stdout.trim();
+    }
+    throw new Error(`Failed to resolve merge-base for GITHUB_BASE_REF=${base}`);
   }
-  candidates.push(
+
+  // 2. Local execution: check if HEAD is a trunk tip vs a PR/feature branch.
+  const headSha = spawnSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], {
+    cwd: REPO,
+    encoding: 'utf8',
+  }).stdout.trim();
+  const trunkRefs = [
     'integrate/bunki-v2-consolidation',
     'origin/integrate/bunki-v2-consolidation',
-    'origin/main',
     'main',
-  );
-  for (const ref of candidates) {
+    'origin/main',
+  ];
+
+  // If HEAD is currently checked out directly at a trunk tip, compare against HEAD^1 (if merge) or HEAD.
+  for (const ref of trunkRefs) {
+    const tipRes = spawnSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], {
+      cwd: REPO,
+      encoding: 'utf8',
+    });
+    if (tipRes.status === 0 && tipRes.stdout.trim() && tipRes.stdout.trim() === headSha) {
+      const isMerge =
+        spawnSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD^2^{commit}'], {
+          cwd: REPO,
+          encoding: 'utf8',
+        }).status === 0;
+      if (isMerge) {
+        return spawnSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD^1^{commit}'], {
+          cwd: REPO,
+          encoding: 'utf8',
+        }).stdout.trim();
+      }
+      return headSha;
+    }
+  }
+
+  // On any PR/feature branch: REQUIRE merge-base against a real trunk ref (NEVER fall back to HEAD~1!).
+  for (const ref of trunkRefs) {
     const res = spawnSync('git', ['merge-base', 'HEAD', ref], {
       cwd: REPO,
       encoding: 'utf8',
     });
     if (res.status === 0 && res.stdout.trim()) return res.stdout.trim();
   }
-  const parentRes = spawnSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD~1^{commit}'], {
-    cwd: REPO,
-    encoding: 'utf8',
-  });
-  return parentRes.status === 0 && parentRes.stdout.trim() ? parentRes.stdout.trim() : null;
+  throw new Error('Failed to resolve merge-base against integrate/bunki-v2-consolidation or main');
 }
 
 function runVerifySeams(args = [], extraEnv = null) {
@@ -183,15 +217,26 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
     expect(report.unresolvedImports).toEqual([]);
     expect(report.current.cycleEdgeCount).toBeLessThanOrEqual(ratchet.cycleEdges.length);
 
-    // Negative control (#5): mutating uncapped elementaryCycleCount (199674 -> 49 witness count) on live ratchet MUST FAIL exit 2!
+    // Negative controls (#5 & R5 #2): mutating uncapped elementaryCycleCount (199674 -> 49 OR null/null) on live ratchet MUST FAIL exit 2!
     const tmp = mkdtempSync(join(tmpdir(), 'bunki-live-ratchet-tamper-'));
     try {
-      const tampered = { ...ratchet, elementaryCycleCount: ratchet.cycles.length };
-      const tamperedPath = join(tmp, 'tampered-ratchet.json');
-      writeFileSync(tamperedPath, JSON.stringify(tampered, null, 2), 'utf8');
-      const tamperRes = runVerifySeams(['--ratchet', tamperedPath, '--json']);
-      expect(tamperRes.status).toBe(2);
-      expect(JSON.parse(tamperRes.stdout).schemaErrors.length).toBeGreaterThan(0);
+      const tamperedCount = { ...ratchet, elementaryCycleCount: ratchet.cycles.length };
+      const tamperedCountPath = join(tmp, 'tampered-count-ratchet.json');
+      writeFileSync(tamperedCountPath, JSON.stringify(tamperedCount, null, 2), 'utf8');
+      const tamperCountRes = runVerifySeams(['--ratchet', tamperedCountPath, '--json']);
+      expect(tamperCountRes.status).toBe(2);
+      expect(JSON.parse(tamperCountRes.stdout).schemaErrors.length).toBeGreaterThan(0);
+
+      const tamperedNull = {
+        ...ratchet,
+        elementaryCycleCount: null,
+        elementaryCyclesSha256: null,
+      };
+      const tamperedNullPath = join(tmp, 'tampered-null-ratchet.json');
+      writeFileSync(tamperedNullPath, JSON.stringify(tamperedNull, null, 2), 'utf8');
+      const tamperNullRes = runVerifySeams(['--ratchet', tamperedNullPath, '--json']);
+      expect(tamperNullRes.status).toBe(2);
+      expect(JSON.parse(tamperNullRes.stdout).schemaErrors.length).toBeGreaterThan(0);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
@@ -375,6 +420,38 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
         expectedIdentifier: 'Set',
       },
       {
+        name: 'yield* delegation continues past empty iterable to next yield',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield* []; yield bVal; }\nexport const first = g().next();\n",
+      },
+      {
+        name: 'per-iterator second .next() reaches second yield',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield 0; yield bVal; }\nconst it = g();\nit.next();\nit.next();\n",
+      },
+      {
+        name: 'resumed iterator .return() executes active finally block',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { try { yield 0; } finally { void bVal; } }\nconst it = g();\nit.next();\nit.return();\n",
+      },
+      {
+        name: 'array destructuring [x, y] = g() reaches second yield',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield 0; yield bVal; }\nlet x, y;\n[x, y] = g();\nvoid x; void y;\n",
+      },
+      {
+        name: 'array destructuring [x] = g() runs active finally block on iterator close',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { try { yield 0; yield 1; } finally { void bVal; } }\nconst [x] = g();\nvoid x;\n",
+      },
+      {
+        name: 'non-provably-defined identifier argument still walks default parameter',
+        code: "import { bVal } from './b.mjs';\nfunction f(x = bVal) { return x; }\nlet maybeUndef;\nexport const out = f(maybeUndef);\n",
+      },
+      {
+        name: 'super() inside constructor parameter default runs superclass fields & ctor',
+        code: "import { bVal } from './b.mjs';\nclass Base { x = bVal; }\nclass Sub extends Base { constructor(a = super()) { void a; } }\nexport const inst = new Sub();\n",
+      },
+      {
+        name: 'super() inside constructor IIFE arrow runs superclass fields & ctor',
+        code: "import { bVal } from './b.mjs';\nclass Base { x = bVal; }\nclass Sub extends Base { constructor() { (() => super())(); } }\nexport const inst = new Sub();\n",
+      },
+      {
         name: 'default export expr',
         code: "import { bVal } from './b.mjs';\nexport default bVal;\n",
       },
@@ -437,7 +514,12 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
             'void explicitArg;',
             'function* genWithDefault(x = bVal) { yield x; }',
             'const genExplicitArg = genWithDefault(1);',
-            'void genExplicitArg;',
+            'genExplicitArg.next();',
+            'let singleDestructured;',
+            '[singleDestructured] = twoStepGen();',
+            'void singleDestructured;',
+            'const [constSingleDestructured] = twoStepGen();',
+            'void constSingleDestructured;',
             'class BaseWithField { x = bVal; constructor() { void bVal; } }',
             'class SubNoSuper extends BaseWithField { y = bVal; constructor() { return {}; } }',
             'const noSuperInst = new SubNoSuper();',
@@ -1859,6 +1941,30 @@ describe('5. modules/lexical-relations.mjs — V14 exact parity & reading-aware 
       expect(
         Object.prototype.hasOwnProperty.call(sparseJoined.words['町'].meaningLinks[0][2], 1),
       ).toBe(true);
+    } finally {
+      delete Array.prototype[0];
+    }
+
+    // Own-property array assignment under READ-ONLY Array.prototype[0] MUST NOT throw!
+    Object.defineProperty(Array.prototype, 0, {
+      value: 'read-only-proto-slot-0',
+      writable: false,
+      configurable: true,
+    });
+    try {
+      const roJoined = joinNearAndSkySem({
+        nearData: {
+          words: { 町: { sameNativeReadingOtherKanji: [['街', 'まち', 'street', 5, true]] } },
+          kanji: {},
+        },
+        skySemData: { sem: [['町', '街', 'syn', ['note-slot-0']]] },
+        wordRows: [
+          ['町', 'まち', 'town'],
+          ['街', 'まち', 'street'],
+        ],
+      });
+      expect(roJoined.words['町'].sameNativeReadingOtherKanji[0][0]).toBe('街');
+      expect(roJoined.words['町'].meaningLinks[0][2][0]).toBe('note-slot-0');
     } finally {
       delete Array.prototype[0];
     }

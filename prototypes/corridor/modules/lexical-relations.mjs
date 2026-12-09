@@ -109,13 +109,27 @@ function lrFormatStepReason(raw) {
   return s;
 }
 
+function lrDefinePush(arr, item) {
+  Object.defineProperty(arr, arr.length, {
+    value: item,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
+}
+
 function lrCloneValue(value) {
   if (value === null || typeof value !== 'object') return value;
   if (Array.isArray(value)) {
     const out = new Array(value.length);
     for (let i = 0; i < value.length; i += 1) {
       if (lrOwns(value, i)) {
-        out[i] = lrCloneValue(value[i]);
+        Object.defineProperty(out, i, {
+          value: lrCloneValue(value[i]),
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
       }
     }
     return out;
@@ -160,7 +174,7 @@ export function joinNearAndSkySem({ nearData = null, skySemData = null, wordRows
       list = [];
       semByWord.set(word, list);
     }
-    list.push(edge);
+    lrDefinePush(list, edge);
   };
 
   if (skySemData && Array.isArray(skySemData.sem)) {
@@ -200,7 +214,7 @@ export function joinNearAndSkySem({ nearData = null, skySemData = null, wordRows
       }
     }
     Object.defineProperty(merged, 'meaningLinks', {
-      value: ml.map((edge) => lrCloneValue(edge)),
+      value: lrCloneValue(ml),
       enumerable: true,
       writable: true,
       configurable: true,
