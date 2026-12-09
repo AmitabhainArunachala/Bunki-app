@@ -198,6 +198,8 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     return op;
   };
   const failedDiscardDrafts=new Map();
+  const failedEditDrafts=new Map();
+  const draftEditValues=new Map();
   const syncIntentJournal=async()=>{
     if(typeof platform.syncIntents==='function'&&platform.intentJournal===intentJournal)return platform.syncIntents();
     return intentJournal.sync();
@@ -3107,6 +3109,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       taskKey:item.taskKey??null,
       reviewed:item.reviewed===true,
       reviewedContentHash:item.reviewedContentHash||item.contentSha256||null,
+      ...(item.reviewInvalidated===true?{reviewInvalidated:true}:{}),
       source:'factory',
     }):null;
     if(Array.isArray(platform.factoryDrafts))factoryDraftRows=platform.factoryDrafts.map(normalizeFactoryDraft).filter(Boolean);
@@ -3224,13 +3227,25 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
           const base=mergedDraftMap.get(ld.draftId);
           mergedDraftMap.set(ld.draftId,base?{...base,...ld}:ld);
         }
+        // Keep any factory-only draft whose discard failed (e.g. journal ENOSPC after native removal)
+        // visible with its error banner and Retry control until discard durably succeeds.
+        for(const [failedId,rec] of failedDiscardDrafts.entries()){
+          if(!mergedDraftMap.has(failedId)&&rec?.draft)mergedDraftMap.set(failedId,rec.draft);
+        }
+        const assertRevokeSucceeded=(res)=>{
+          if(res&&typeof res==='object'&&(res.status==='unknown'||res.ok===false)){
+            throw Error('factory-draft-revoke-failed');
+          }
+        };
         const visibleDrafts=[...mergedDraftMap.values()].filter(d=>d&&intentProj.drafts[d.draftId]?.disposition!=='discard'&&`${d.word||d.term||''} ${d.reading||''} ${d.meaning||''}`.toLowerCase().includes(query.toLowerCase()));
         for(const draft of visibleDrafts){
           const confirmed=intentProj.drafts[draft.draftId]??null;
           const needsReReview=draft.reviewInvalidated===true;
           const hasTaskKey=typeof draft.taskKey==='string'&&draft.taskKey.trim().length>0;
           const canStudyNext=!needsReReview&&hasTaskKey;
-          const discardError=failedDiscardDrafts.get(draft.draftId)??null;
+          const discardFailure=failedDiscardDrafts.get(draft.draftId)??null;
+          const discardError=discardFailure?.message??null;
+          const editError=failedEditDrafts.get(draft.draftId)??null;
           const isEditing=editingDraftId===draft.draftId;
           const submitNonDiscard=async(disposition)=>{
             if(needsReReview)return;
@@ -3240,7 +3255,8 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
             }
             const payload={draftId:draft.draftId,disposition,taskKey:hasTaskKey?draft.taskKey.trim():null,contentHash:draft.contentHash??draftContentHash(draft)};
             try{
-              await Promise.resolve(platform.submitDraftDisposition?.(payload,draft));
+              const res=await Promise.resolve(platform.submitDraftDisposition?.(payload,draft));
+              assertRevokeSucceeded(res);
               await appendIntent('draft-confirm',payload);
               failedDiscardDrafts.delete(draft.draftId);
             }catch{
@@ -3250,14 +3266,26 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
           };
           const submitDiscard=async()=>{
             const payload={draftId:draft.draftId,disposition:'discard',taskKey:hasTaskKey?draft.taskKey.trim():null,contentHash:draft.contentHash??draftContentHash(draft)};
+            let nativeRevoked=discardFailure?.draft?.nativeRevoked===true;
             try{
               // Await native revocation BEFORE recording discard & hiding the row.
-              await Promise.resolve(platform.submitDraftDisposition?.(payload,draft));
+              // If native revocation already succeeded on a prior attempt and only journal persistence
+              // failed (e.g. ENOSPC), retry journal persistence directly without re-revoking.
+              if(!nativeRevoked&&typeof platform.submitDraftDisposition==='function'){
+                const res=await Promise.resolve(platform.submitDraftDisposition(payload,draft));
+                assertRevokeSucceeded(res);
+                nativeRevoked=true;
+              }
               await appendIntent('draft-confirm',payload);
               failedDiscardDrafts.delete(draft.draftId);
+              failedEditDrafts.delete(draft.draftId);
+              draftEditValues.delete(draft.draftId);
               if(editingDraftId===draft.draftId)editingDraftId=null;
             }catch{
-              failedDiscardDrafts.set(draft.draftId,'下書きを破棄できませんでした。再試行できます。');
+              failedDiscardDrafts.set(draft.draftId,{
+                draft:{...draft,nativeRevoked},
+                message:'下書きを破棄できませんでした。再試行できます。',
+              });
               message('下書きを破棄できませんでした。');
             }
             if(!disposed)refreshRows();
@@ -3274,7 +3302,13 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
               confirmed?(()=>{const labels={save:['保存済み','Saved'],'add-to-study':['学習に追加済み','Added to study'],'save-and-study-next':['次に学ぶ設定','Study next'],discard:['破棄済み','Discarded']};const [dJa,dEn]=labels[confirmed.disposition]||['記録済み','Recorded'];return copy('small',dJa,dEn,{'data-draft-disposition':confirmed.disposition});})():null),
             h('div',{class:'row-actions draft-actions'},
               copyButton(isEditing?'編集を閉じる':'編集',isEditing?'Close editor':'Edit',()=>{
-                editingDraftId=isEditing?null:draft.draftId;
+                if(isEditing){
+                  editingDraftId=null;
+                  failedEditDrafts.delete(draft.draftId);
+                  draftEditValues.delete(draft.draftId);
+                }else{
+                  editingDraftId=draft.draftId;
+                }
                 refreshRows();
               },{class:'quiet','data-draft-edit':draft.draftId}),
               copyButton('保存のみ','Save',()=>{void submitNonDiscard('save');},{class:'quiet',disabled:needsReReview,'data-draft-action':'save'}),
@@ -3283,11 +3317,12 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
               discardError?copyButton('再試行','Retry discard',()=>{void submitDiscard();},{class:'quiet','data-draft-retry':draft.draftId}):null,
               copyButton('破棄','Discard',()=>{void submitDiscard();},{class:'quiet','data-draft-action':'discard'})));
           if(isEditing){
-            const wordInput=h('input',{type:'text',value:draft.word||draft.term||'','data-draft-field':'word','aria-label':'言葉'});
-            const readingInput=h('input',{type:'text',value:draft.reading||'','data-draft-field':'reading','aria-label':'読み'});
-            const meaningInput=h('input',{type:'text',value:draft.meaning||'','data-draft-field':'meaning','aria-label':'意味'});
-            const exampleInput=h('textarea',{'data-draft-field':'example','aria-label':'例文'},draft.example||draft.passage?.ja||'');
-            const noteInput=h('input',{type:'text',value:draft.note||'','data-draft-field':'note','aria-label':'メモ'});
+            const formSeed=draftEditValues.get(draft.draftId)??null;
+            const wordInput=h('input',{type:'text',value:formSeed?formSeed.word:(draft.word||draft.term||''),'data-draft-field':'word','aria-label':'言葉'});
+            const readingInput=h('input',{type:'text',value:formSeed?formSeed.reading:(draft.reading||''),'data-draft-field':'reading','aria-label':'読み'});
+            const meaningInput=h('input',{type:'text',value:formSeed?formSeed.meaning:(draft.meaning||''),'data-draft-field':'meaning','aria-label':'意味'});
+            const exampleInput=h('textarea',{'data-draft-field':'example','aria-label':'例文'},formSeed?formSeed.example:(draft.example||draft.passage?.ja||''));
+            const noteInput=h('input',{type:'text',value:formSeed?formSeed.note:(draft.note||''),'data-draft-field':'note','aria-label':'メモ'});
             const saveEdit=async(event)=>{
               event?.preventDefault?.();
               const prevHash=draft.reviewedContentHash||draft.contentHash||draftContentHash(draft);
@@ -3310,21 +3345,47 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
                 contentHash:nextHash,
                 ...(changed&&draft.reviewed?{reviewInvalidated:true}:{}),
               };
-              let savedDraft=null;
+              const candidateDraft={...draft,...draftUpdate};
+              // Await native factory revocation FIRST for changed drafts BEFORE writing to the
+              // Intent Journal or closing the editor — keeping pre-edit state honest on timeout/error.
+              if(typeof platform.onDraftEdit==='function'){
+                try{
+                  const revokeRes=await Promise.resolve(platform.onDraftEdit(candidateDraft,{changed,previousHash:prevHash,nextHash}));
+                  if(changed)assertRevokeSucceeded(revokeRes);
+                }catch{
+                  if(changed){
+                    draftEditValues.set(draft.draftId,nextPatch);
+                    failedEditDrafts.set(draft.draftId,'下書きの編集を反映できませんでした。もう一度お試しください。');
+                    if(!disposed){
+                      message('下書きの編集を反映できませんでした。もう一度お試しください。');
+                      refreshRows();
+                    }
+                    return;
+                  }
+                }
+              }
               try{
-                savedDraft=typeof intentJournal.updateDraftAsync==='function'
-                  ?await intentJournal.updateDraftAsync(draft.draftId,draftUpdate)
-                  :intentJournal.updateDraft(draft.draftId,draftUpdate);
+                if(typeof intentJournal.updateDraftAsync==='function'){
+                  await intentJournal.updateDraftAsync(draft.draftId,draftUpdate);
+                }else{
+                  intentJournal.updateDraft(draft.draftId,draftUpdate);
+                }
               }catch{
-                if(!disposed)message('下書きの編集を保存できませんでした。');
+                draftEditValues.set(draft.draftId,nextPatch);
+                failedEditDrafts.set(draft.draftId,'下書きの編集を保存できませんでした。もう一度お試しください。');
+                if(!disposed){
+                  message('下書きの編集を保存できませんでした。');
+                  refreshRows();
+                }
                 return;
               }
-              try{await Promise.resolve(platform.onDraftEdit?.(savedDraft,{changed,previousHash:prevHash,nextHash}));}
-              catch{if(!disposed)message('下書きの編集を反映できませんでした。');}
+              failedEditDrafts.delete(draft.draftId);
+              draftEditValues.delete(draft.draftId);
               editingDraftId=null;
               if(!disposed)refreshRows();
             };
             cardNode.append(h('form',{class:'draft-editor','data-draft-editor':draft.draftId,onsubmit:saveEdit},
+              editError?copy('small','編集を反映できませんでした。もう一度試してください。','Could not apply draft edit — try again.',{class:'draft-review-warning','data-draft-edit-error':draft.draftId}):null,
               h('label',{},copy('span','言葉','Word'),wordInput),
               h('label',{},copy('span','読み','Reading'),readingInput),
               h('label',{},copy('span','意味','Meaning'),meaningInput),
@@ -3332,7 +3393,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
               h('label',{},copy('span','メモ','Note'),noteInput),
               h('div',{class:'row-actions'},
                 copyButton('変更を保存','Save edit',saveEdit,{type:'submit',class:'primary','data-draft-save-edit':draft.draftId}),
-                copyButton('キャンセル','Cancel',()=>{editingDraftId=null;refreshRows();},{class:'quiet','data-draft-cancel-edit':draft.draftId}))));
+                copyButton('キャンセル','Cancel',()=>{editingDraftId=null;failedEditDrafts.delete(draft.draftId);draftEditValues.delete(draft.draftId);refreshRows();},{class:'quiet','data-draft-cancel-edit':draft.draftId}))));
           }
           wrap.append(cardNode);
         }

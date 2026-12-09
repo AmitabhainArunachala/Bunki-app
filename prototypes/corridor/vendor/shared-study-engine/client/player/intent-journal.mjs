@@ -28,9 +28,12 @@ export const INTENT_CARD_REQUEST_MAX_CONTEXT_TASK_KEY = 512;
 export const INTENT_CARD_REQUEST_MAX_CONTEXT_SENTENCE_CHARS = 4000;
 export const INTENT_CARD_REQUEST_MAX_CONTEXT_SENTENCE_BYTES = 16000;
 const UTF8_ENCODER = new TextEncoder();
+const PROCESS_BOOT_ENTROPY = `${Math.random().toString(36).slice(2)}:${Math.random().toString(36).slice(2)}:${
+  typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : 0
+}`;
 let fallbackNonceSeq = 0;
 
-function randomNonceHex(byteCount = 6) {
+function randomNonceHex(byteCount = 6, instanceEntropy = '') {
   if (globalThis.crypto && typeof globalThis.crypto.getRandomValues === 'function') {
     const bytes = new Uint8Array(byteCount);
     globalThis.crypto.getRandomValues(bytes);
@@ -39,9 +42,14 @@ function randomNonceHex(byteCount = 6) {
   if (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') {
     return globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, byteCount * 2);
   }
-  // Cryptographic-hash fallback if WebCrypto is completely unavailable (never Math.random).
+  // Fallback when WebCrypto is unavailable: mix per-tab boot entropy, per-instance entropy,
+  // high-resolution timer, sequence, and per-call Math.random() so two fresh tabs in the
+  // exact same millisecond never generate colliding cmdIds.
   fallbackNonceSeq += 1;
-  return sha256(`nsrs-nonce:${Date.now()}:${fallbackNonceSeq}`).slice(0, byteCount * 2);
+  const hr = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : 0;
+  return sha256(
+    `nsrs-nonce:${PROCESS_BOOT_ENTROPY}:${instanceEntropy}:${Date.now()}:${hr}:${fallbackNonceSeq}:${Math.random()}:${Math.random()}`,
+  ).slice(0, byteCount * 2);
 }
 
 function entryBodyHash(entry) {
@@ -50,37 +58,52 @@ function entryBodyHash(entry) {
   return sha256(canonicalStringify(body));
 }
 
+function entryUnscopedBodyHash(entry) {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return '';
+  const { durability: _d, serverSeq: _s, learner: _l, installId: _i, ...body } = entry;
+  return sha256(canonicalStringify(body));
+}
+
 export function chunkIntentPushBatches(
   pending,
   {
     maxCount = INTENT_JOURNAL_MAX_PUSH_BATCH,
     maxBytes = INTENT_JOURNAL_MAX_PUSH_BYTES,
-    envelopeOverheadBytes = 1024,
+    maxEntryBytes = INTENT_JOURNAL_MAX_ENTRY_BYTES,
+    envelopeOverheadBytes = undefined,
     onOversized = null,
   } = {},
 ) {
   const list = Array.isArray(pending) ? pending : [];
   if (list.length === 0) return [];
   const countCap = Math.max(1, Math.min(INTENT_JOURNAL_MAX_PUSH_BATCH, SAFE_POS_INT(maxCount) ? maxCount : INTENT_JOURNAL_MAX_PUSH_BATCH));
-  const byteCap = Math.max(4096, Math.min(INTENT_JOURNAL_MAX_PUSH_BYTES, SAFE_POS_INT(maxBytes) ? maxBytes : INTENT_JOURNAL_MAX_PUSH_BYTES));
-  const maxSingleEntryBytes = Math.max(0, byteCap - envelopeOverheadBytes);
+  // Honor caller's exact maxBytes (never clamp small maxBytes like 1500 up to 4096).
+  const byteCap = Math.min(INTENT_JOURNAL_MAX_PUSH_BYTES, SAFE_POS_INT(maxBytes) ? maxBytes : INTENT_JOURNAL_MAX_PUSH_BYTES);
+  const entryCap = Math.min(INTENT_JOURNAL_MAX_ENTRY_BYTES, SAFE_POS_INT(maxEntryBytes) ? maxEntryBytes : INTENT_JOURNAL_MAX_ENTRY_BYTES);
+  const overhead = SAFE_NONNEG_INT(envelopeOverheadBytes)
+    ? envelopeOverheadBytes
+    : (byteCap >= 1024 ? 512 : Math.min(256, Math.floor(byteCap / 3)));
+  const maxBatchEntryBytes = Math.max(0, byteCap - overhead);
+  const effectiveSingleEntryCap = Math.min(entryCap, maxBatchEntryBytes);
   const chunks = [];
   let current = [];
-  let currentBytes = envelopeOverheadBytes;
+  let currentBytes = overhead;
   for (const entry of list) {
-    const entryBytes = UTF8_ENCODER.encode(JSON.stringify(entry)).byteLength + 1;
-    // Enforce byteCap on the FIRST entry of a chunk as well so one oversized entry
-    // never causes a 413 loop that blocks ordinary pins behind it.
-    if (entryBytes > maxSingleEntryBytes) {
+    const rawEntryBytes = UTF8_ENCODER.encode(JSON.stringify(entry)).byteLength;
+    const entryBytes = rawEntryBytes + 1;
+    // Enforce BOTH INTENT_JOURNAL_MAX_ENTRY_BYTES (64 KiB) AND caller's maxBytes on every entry
+    // (including the first entry of a chunk) so a persisted oversized entry (e.g. 90,000-char
+    // ASCII card request at ~90 KB) is quarantined instead of blocking ordinary pins behind it.
+    if (rawEntryBytes > entryCap || entryBytes > maxBatchEntryBytes) {
       if (typeof onOversized === 'function') {
-        onOversized(entry, entryBytes, maxSingleEntryBytes);
+        onOversized(entry, rawEntryBytes, effectiveSingleEntryCap);
       }
       continue;
     }
     if (current.length > 0 && (current.length >= countCap || currentBytes + entryBytes > byteCap)) {
       chunks.push(current);
       current = [];
-      currentBytes = envelopeOverheadBytes;
+      currentBytes = overhead;
     }
     current.push(entry);
     currentBytes += entryBytes;
@@ -882,7 +905,8 @@ export function createLocalIntentJournal({
     eventTarget === undefined
       ? (storage && storage === globalThis.localStorage ? globalThis : null)
       : eventTarget;
-  const nextNonce = typeof randomHex === 'function' ? () => String(randomHex()) : () => randomNonceHex(6);
+  const instanceEntropy = `${Math.random().toString(36).slice(2)}:${Math.random().toString(36).slice(2)}`;
+  const nextNonce = typeof randomHex === 'function' ? () => String(randomHex()) : () => randomNonceHex(6, instanceEntropy);
   let activeInstallId = installId;
   let entries = [];
   let lastPulledSeq = 0;
@@ -919,6 +943,10 @@ export function createLocalIntentJournal({
   function mergeEntryLists(baseList, incomingList, { preferIncomingPending = false } = {}) {
     const byKey = new Map();
     const byServerSeq = new Map();
+    const durableOpaqueByUnscoped = new Map();
+    const pendingScopelessOpaqueByUnscoped = new Map();
+    const isScopelessOpaque = (entry) =>
+      !NONEMPTY_STRING(entry?.cmdId) && (!NONEMPTY_STRING(entry?.learner) || !NONEMPTY_STRING(entry?.installId));
     const ingest = (raw, isIncoming) => {
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
       const format = raw.format ?? INTENT_JOURNAL_FORMAT;
@@ -928,12 +956,42 @@ export function createLocalIntentJournal({
       const cloned = preserveOpaqueIntentEntry(raw);
       const id = entryIdentityKey(cloned);
       const nextDurable = isDurableEntry(cloned);
+      const hasStringCmdId = NONEMPTY_STRING(cloned.cmdId);
+      const unscopedHash = hasStringCmdId ? null : entryUnscopedBodyHash(cloned);
+
+      // If this is a stale pending scopeless cmdId-less opaque row whose durable server-bound
+      // counterpart is already present, drop the pre-scope pending duplicate.
+      if (!nextDurable && unscopedHash && isScopelessOpaque(cloned) && durableOpaqueByUnscoped.has(unscopedHash)) {
+        return;
+      }
+
+      // If this is a durable cmdId-less opaque row, remove any pre-scope pending copies that
+      // share the same unscoped body so push+pull yields a single durable row (0 re-posts).
+      if (nextDurable && unscopedHash) {
+        const stalePendingKeys = pendingScopelessOpaqueByUnscoped.get(unscopedHash);
+        if (stalePendingKeys) {
+          for (const staleKey of stalePendingKeys) {
+            if (staleKey !== id) byKey.delete(staleKey);
+          }
+          pendingScopelessOpaqueByUnscoped.delete(unscopedHash);
+        }
+        durableOpaqueByUnscoped.set(unscopedHash, id);
+      }
+
       if (nextDurable) {
         const existingSeqKey = byServerSeq.get(cloned.serverSeq);
         if (existingSeqKey && existingSeqKey !== id) {
-          // Coalesce duplicate durable entries sharing the same serverSeq into one canonical row
-          // (e.g., an opaque v2 entry whose scope was bound by the server on push+pull).
-          if (isIncoming || !byKey.has(existingSeqKey)) {
+          // Coalesce duplicate durable entries sharing the same serverSeq into one canonical row.
+          // Always prefer a scope-bound entry (has learner) over a learner-less legacy entry
+          // regardless of load order (oldest-first reload included).
+          const existingEntry = byKey.get(existingSeqKey);
+          const existingHasScope = NONEMPTY_STRING(existingEntry?.learner);
+          const nextHasScope = NONEMPTY_STRING(cloned.learner);
+          const shouldReplace =
+            !existingEntry ||
+            (nextHasScope && !existingHasScope) ||
+            (nextHasScope === existingHasScope && isIncoming);
+          if (shouldReplace) {
             byKey.delete(existingSeqKey);
             byKey.set(id, cloned);
             byServerSeq.set(cloned.serverSeq, id);
@@ -944,19 +1002,32 @@ export function createLocalIntentJournal({
       const prev = byKey.get(id);
       if (!prev) {
         byKey.set(id, cloned);
-        if (nextDurable) byServerSeq.set(cloned.serverSeq, id);
+        if (nextDurable) {
+          byServerSeq.set(cloned.serverSeq, id);
+        } else if (unscopedHash && isScopelessOpaque(cloned)) {
+          let set = pendingScopelessOpaqueByUnscoped.get(unscopedHash);
+          if (!set) {
+            set = new Set();
+            pendingScopelessOpaqueByUnscoped.set(unscopedHash, set);
+          }
+          set.add(id);
+        }
         return;
       }
       const prevDurable = isDurableEntry(prev);
       if (!prevDurable && nextDurable) {
         byKey.set(id, cloned);
         byServerSeq.set(cloned.serverSeq, id);
-      } else if (prevDurable && nextDurable && isIncoming && cloned.serverSeq >= prev.serverSeq) {
-        if (prev.serverSeq !== cloned.serverSeq && byServerSeq.get(prev.serverSeq) === id) {
-          byServerSeq.delete(prev.serverSeq);
+      } else if (prevDurable && nextDurable) {
+        const prevHasScope = NONEMPTY_STRING(prev.learner);
+        const nextHasScope = NONEMPTY_STRING(cloned.learner);
+        if ((nextHasScope && !prevHasScope) || (nextHasScope === prevHasScope && isIncoming && cloned.serverSeq >= prev.serverSeq)) {
+          if (prev.serverSeq !== cloned.serverSeq && byServerSeq.get(prev.serverSeq) === id) {
+            byServerSeq.delete(prev.serverSeq);
+          }
+          byKey.set(id, cloned);
+          byServerSeq.set(cloned.serverSeq, id);
         }
-        byKey.set(id, cloned);
-        byServerSeq.set(cloned.serverSeq, id);
       } else if (!prevDurable && !nextDurable && isIncoming && preferIncomingPending) {
         byKey.set(id, cloned);
       }
@@ -1271,7 +1342,11 @@ export function createLocalIntentJournal({
 
   async function flush() {
     assertWritable();
-    await mutationChain;
+    let drained = null;
+    while (drained !== mutationChain) {
+      drained = mutationChain;
+      await drained;
+    }
     await writeChain;
     const ops = pendingWriteOps;
     pendingWriteOps = [];
@@ -1316,13 +1391,14 @@ export function createLocalIntentJournal({
         const {
           nextState,
           result,
+          skipPersist = false,
           addedCreatedKeys = [],
           addedDismissedKeys = [],
           addedDirtyDraftIds = [],
           createdEntries = [],
         } = planned;
-        const payload = serializeStateObject(nextState);
-        if (storage && typeof storage.setItem === 'function') {
+        if (!skipPersist && storage && typeof storage.setItem === 'function') {
+          const payload = serializeStateObject(nextState);
           await Promise.resolve(storage.setItem(key, payload));
         }
         // Commit strictly AFTER durable persistence succeeds (zero phantom pins on ENOSPC or concurrent rejections).
@@ -1334,11 +1410,11 @@ export function createLocalIntentJournal({
         for (const idKey of addedCreatedKeys) locallyCreatedKeys.add(idKey);
         for (const dk of addedDismissedKeys) locallyDismissedKeys.add(dk);
         for (const dId of addedDirtyDraftIds) dirtyDraftIds.add(dId);
-        lastPersistError = null;
+        if (!skipPersist) lastPersistError = null;
         for (const created of createdEntries) {
           try { onEntry?.(created); } catch { /* observer only */ }
         }
-        notify();
+        if (!skipPersist) notify();
         return result;
       };
       try {
@@ -1507,9 +1583,29 @@ export function createLocalIntentJournal({
     });
   }
 
-  function mergeRemoteEntries(remoteEntries) {
-    if (!Array.isArray(remoteEntries) || remoteEntries.length === 0) return lastPulledSeq;
-    let maxReturnedSeq = lastPulledSeq;
+  function rebindEntriesList(list) {
+    let changed = false;
+    const next = list.map((e) => {
+      if (
+        e &&
+        e.durability === 'pending' &&
+        (e.serverSeq === null || e.serverSeq === undefined) &&
+        e.learner === learner &&
+        e.installId !== activeInstallId
+      ) {
+        changed = true;
+        return { ...e, installId: activeInstallId };
+      }
+      return e;
+    });
+    return { entries: next, changed };
+  }
+
+  function mergeRemoteEntriesIntoList(baseEntries, remoteEntries, prevLastPulledSeq) {
+    if (!Array.isArray(remoteEntries) || remoteEntries.length === 0) {
+      return { entries: baseEntries, maxReturnedSeq: prevLastPulledSeq };
+    }
+    let maxReturnedSeq = prevLastPulledSeq;
     const validRemote = [];
     for (const raw of remoteEntries) {
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
@@ -1527,12 +1623,14 @@ export function createLocalIntentJournal({
         maxReturnedSeq = cloned.serverSeq;
       }
     }
-    entries = mergeEntryLists(entries, validRemote, { preferIncomingPending: false });
-    return maxReturnedSeq;
+    return {
+      entries: mergeEntryLists(baseEntries, validRemote, { preferIncomingPending: false }),
+      maxReturnedSeq,
+    };
   }
 
-  function applyAcks(acks) {
-    if (!Array.isArray(acks) || acks.length === 0) return;
+  function applyAcksToEntryList(baseEntries, acks) {
+    if (!Array.isArray(acks) || acks.length === 0) return baseEntries;
     const ackByCmd = new Map();
     const ackByBodyHash = new Map();
     for (const a of acks) {
@@ -1541,8 +1639,8 @@ export function createLocalIntentJournal({
       if (NONEMPTY_STRING(a.bodyHash)) ackByBodyHash.set(a.bodyHash, a);
       if (NONEMPTY_STRING(a.clientBodyHash)) ackByBodyHash.set(a.clientBodyHash, a);
     }
-    if (ackByCmd.size === 0 && ackByBodyHash.size === 0) return;
-    entries = entries.map((e) => {
+    if (ackByCmd.size === 0 && ackByBodyHash.size === 0) return baseEntries;
+    const updated = baseEntries.map((e) => {
       const ack =
         (NONEMPTY_STRING(e?.cmdId) ? ackByCmd.get(e.cmdId) : null) ??
         (ackByBodyHash.size > 0 ? ackByBodyHash.get(entryBodyHash(e)) : null);
@@ -1555,6 +1653,7 @@ export function createLocalIntentJournal({
         serverSeq: ack.serverSeq,
       };
     });
+    return mergeEntryLists(updated, [], { preferIncomingPending: false });
   }
 
   async function sync({
@@ -1571,12 +1670,23 @@ export function createLocalIntentJournal({
     if (!activeClient && typeof activeSyncFn !== 'function') {
       return readProjection();
     }
-    // Absorb any offline commands written by another tab before pushing.
-    try { mergeFromStorageSnapshot(); } catch { /* handled on persist */ }
-    if (rebindPendingOutboxToActiveInstall()) {
-      await Promise.resolve(persist());
-    }
-    const pending = entries.filter(
+    // Serialize initial storage absorption & install rebind through mutationChain so
+    // overlapping native appends and sync pulls NEVER clobber each other without Web Locks.
+    const initialSnapshot = await enqueueAsyncMutation((base) => {
+      const rebound = rebindEntriesList(base.entries);
+      if (!rebound.changed) {
+        return {
+          nextState: base,
+          skipPersist: true,
+          result: { entries: base.entries, lastPulledSeq: base.lastPulledSeq },
+        };
+      }
+      return {
+        nextState: { ...base, entries: rebound.entries },
+        result: { entries: rebound.entries, lastPulledSeq: base.lastPulledSeq },
+      };
+    });
+    const pending = initialSnapshot.entries.filter(
       (e) =>
         e &&
         e.durability === 'pending' &&
@@ -1612,8 +1722,15 @@ export function createLocalIntentJournal({
               serverUnsupported = true;
               break;
             }
-            applyAcks(pushed?.acks);
-            await Promise.resolve(persist());
+            if (Array.isArray(pushed?.acks) && pushed.acks.length > 0) {
+              await enqueueAsyncMutation((base) => ({
+                nextState: {
+                  ...base,
+                  entries: applyAcksToEntryList(base.entries, pushed.acks),
+                },
+                result: null,
+              }));
+            }
           }
         } catch (error) {
           pushError = error;
@@ -1622,18 +1739,26 @@ export function createLocalIntentJournal({
       // 2. Always pull strictly from lastPulledSeq across partial pages even if a push batch failed!
       if (!serverUnsupported) {
         for (let page = 0; page < maxPages; page += 1) {
-          const pulled = await activeClient.pull({ after: lastPulledSeq, limit });
+          const cursorBefore = lastPulledSeq;
+          const pulled = await activeClient.pull({ after: cursorBefore, limit });
           if (pulled?.supported === false) break;
           const pageEntries = Array.isArray(pulled?.entries) ? pulled.entries : [];
           if (pageEntries.length === 0) break;
-          const nextPulled = mergeRemoteEntries(pageEntries);
-          if (nextPulled > lastPulledSeq) {
-            lastPulledSeq = nextPulled;
-          }
-          await Promise.resolve(persist());
+          const commitResult = await enqueueAsyncMutation((base) => {
+            const merged = mergeRemoteEntriesIntoList(base.entries, pageEntries, base.lastPulledSeq);
+            const nextCursor = merged.maxReturnedSeq > base.lastPulledSeq ? merged.maxReturnedSeq : base.lastPulledSeq;
+            return {
+              nextState: {
+                ...base,
+                entries: merged.entries,
+                lastPulledSeq: nextCursor,
+              },
+              result: { nextPulled: merged.maxReturnedSeq, nextCursor },
+            };
+          });
           if (pulled.hasMore === false) break;
-          if (nextPulled <= lastPulledSeq && pulled.hasMore !== true) break;
-          if (pulled.hasMore !== true && lastPulledSeq >= (pulled.headServerSeq ?? lastPulledSeq)) break;
+          if (commitResult.nextPulled <= cursorBefore && pulled.hasMore !== true) break;
+          if (pulled.hasMore !== true && commitResult.nextCursor >= (pulled.headServerSeq ?? commitResult.nextCursor)) break;
         }
       }
       notify();
@@ -1641,31 +1766,46 @@ export function createLocalIntentJournal({
       return readProjection();
     }
 
-    // Legacy / custom syncIntents adapter: chunk push by count & bytes AND keep push acks separate from pull cursor!
+    // Legacy / custom syncIntents adapter: chunk push by count & bytes AND serialize commits on mutationChain!
     let pushError = null;
     let chunkIndex = 0;
     for (let page = 0; page < maxPages; page += 1) {
       const batchPending = !pushError && chunkIndex < pushChunks.length ? pushChunks[chunkIndex++] : [];
+      const cursorBefore = lastPulledSeq;
       let result;
       try {
-        result = await activeSyncFn({ entries: batchPending, after: lastPulledSeq, limit });
+        result = await activeSyncFn({ entries: batchPending, after: cursorBefore, limit });
       } catch (error) {
         if (batchPending.length > 0) {
           pushError = error;
           // Retry pull-only once even when push failed.
-          result = await activeSyncFn({ entries: [], after: lastPulledSeq, limit });
+          result = await activeSyncFn({ entries: [], after: cursorBefore, limit });
         } else {
           throw error;
         }
       }
       if (result?.supported === false) break;
-      applyAcks(result?.acks);
       const pageEntries = Array.isArray(result?.entries) ? result.entries : [];
-      if (pageEntries.length > 0) {
-        const nextPulled = mergeRemoteEntries(pageEntries);
-        if (nextPulled > lastPulledSeq) lastPulledSeq = nextPulled;
+      const acks = Array.isArray(result?.acks) ? result.acks : [];
+      if (acks.length > 0 || pageEntries.length > 0) {
+        await enqueueAsyncMutation((base) => {
+          let nextEntries = applyAcksToEntryList(base.entries, acks);
+          let nextCursor = base.lastPulledSeq;
+          if (pageEntries.length > 0) {
+            const merged = mergeRemoteEntriesIntoList(nextEntries, pageEntries, base.lastPulledSeq);
+            nextEntries = merged.entries;
+            if (merged.maxReturnedSeq > nextCursor) nextCursor = merged.maxReturnedSeq;
+          }
+          return {
+            nextState: {
+              ...base,
+              entries: nextEntries,
+              lastPulledSeq: nextCursor,
+            },
+            result: null,
+          };
+        });
       }
-      await Promise.resolve(persist());
       const moreToPush = !pushError && chunkIndex < pushChunks.length;
       const head = result?.headServerSeq ?? lastPulledSeq;
       const moreToPull = result?.hasMore === true || (result?.hasMore !== false && pageEntries.length > 0 && lastPulledSeq < head);

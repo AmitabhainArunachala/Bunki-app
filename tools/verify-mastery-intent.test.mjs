@@ -1184,6 +1184,52 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
     expect(kanjiHiFromKanjiLookup?.depth).toBe('met');
     expect(kanjiHiFromKanjiLookup?.days).toBe(1);
 
+    // Round 6 Item 5: Normalize target.kind alongside target.t AND match lexeme lookups strictly against entity IDs (never threadId)!
+    const wordHiWithKindAndComponent = masteryView(
+      { kind: 'word', id: '日', reading: 'ひ', componentId: '日' },
+      kanjiLookupReplayed,
+      undefined,
+      asOfIso,
+    );
+    expect(wordHiWithKindAndComponent?.depth).toBe('unmet');
+    expect(wordHiWithKindAndComponent?.days).toBe(0);
+    const builtWordHiWithKindAndComponent = learningCoreMod.masteryView(
+      { kind: 'word', id: '日', reading: 'ひ', componentId: '日' },
+      kanjiLookupReplayed,
+      undefined,
+      asOfIso,
+    );
+    expect(builtWordHiWithKindAndComponent?.depth).toBe('unmet');
+    expect(builtWordHiWithKindAndComponent?.days).toBe(0);
+
+    const lexeme123LookupReplayed = replay([
+      {
+        eventId: 'ev-r6-lexeme-123-lookup',
+        v: 1,
+        occurredAt: isoOffset(-1),
+        idempotencyKey: 'r6:lexeme:lookup:123',
+        type: 'LookupFrictionLogged',
+        targetRef: { targetType: 'lexeme', targetId: '123' },
+        context: 'reading',
+      },
+    ]);
+    const unrelatedWordWithThread123 = masteryView(
+      { kind: 'word', id: '猫', surface: '猫', reading: 'ねこ', threadId: '123' },
+      lexeme123LookupReplayed,
+      undefined,
+      asOfIso,
+    );
+    expect(unrelatedWordWithThread123?.depth).toBe('unmet');
+    expect(unrelatedWordWithThread123?.days).toBe(0);
+    const builtUnrelatedWordWithThread123 = learningCoreMod.masteryView(
+      { kind: 'word', id: '猫', surface: '猫', reading: 'ねこ', threadId: '123' },
+      lexeme123LookupReplayed,
+      undefined,
+      asOfIso,
+    );
+    expect(builtUnrelatedWordWithThread123?.depth).toBe('unmet');
+    expect(builtUnrelatedWordWithThread123?.days).toBe(0);
+
     // Round 3 parity bug #5c: Real `@bunki/domain` LookupFrictionLogged & ExposureLogged
     // observations carry `contractId: null` (replay.ts:381,399) and resolve via contracts + events!
     const domainNullContractObservations = masteryView(

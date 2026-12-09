@@ -669,13 +669,11 @@ function deriveCaptureEncounter(
   const addComponentId = (value: unknown) => {
     if (isNonEmptyString(value)) {
       componentTargetIds.add(value);
-      targetIds.add(value);
     }
   };
   const addThreadId = (value: unknown) => {
     if (isNonEmptyString(value)) {
       threadTargetIds.add(value);
-      targetIds.add(value);
     }
   };
   addId(surface);
@@ -700,8 +698,10 @@ function deriveCaptureEncounter(
     }
   }
 
-  const isKanjiTarget = target?.t === 'kanji' || identity?.kind === 'kanji';
-  const isWordTarget = target?.t === 'word';
+  const normalizedKind =
+    target?.t ?? target?.kind ?? identity?.kind ?? (target?.taskKey ? 'task' : null);
+  const isKanjiTarget = normalizedKind === 'kanji';
+  const isWordTarget = normalizedKind === 'word';
   const matchesTargetRef = (
     ref: { readonly targetType?: string; readonly targetId?: string } | null | undefined,
   ): boolean => {
@@ -717,10 +717,11 @@ function deriveCaptureEncounter(
       return componentTargetIds.has(refId);
     }
     if (isKanjiTarget) {
-      return refType === 'kanji' && targetIds.has(refId);
+      return refType === 'kanji' && (targetIds.has(refId) || componentTargetIds.has(refId));
     }
     if (isWordTarget) {
-      // Strictly isolate kanji and grammar lookups from word targets.
+      // Strictly isolate kanji and grammar lookups from word targets; match lexeme/sense/expression/reading
+      // strictly against entity IDs (never unrelated threadId or componentId).
       if (refType === 'kanji' || refType === 'grammar_construction') {
         return false;
       }
@@ -732,7 +733,7 @@ function deriveCaptureEncounter(
         targetIds.has(refId)
       );
     }
-    // Task / generic target: match lexical/grammar refs against targetIds;
+    // Task / generic target: match lexical/grammar refs against entity targetIds;
     // only match kanji refs if explicitly linked via componentTargetIds.
     if (refType === 'kanji') {
       return componentTargetIds.has(refId);
@@ -768,7 +769,10 @@ function deriveCaptureEncounter(
       return matchesTargetRef(item.targetRef);
     }
     if (isNonEmptyString(item.targetId) && targetIds.has(item.targetId)) return true;
-    if (Array.isArray(item.componentIds) && item.componentIds.some((cid) => targetIds.has(cid))) {
+    if (
+      Array.isArray(item.componentIds) &&
+      item.componentIds.some((cid) => componentTargetIds.has(cid) || targetIds.has(cid))
+    ) {
       return true;
     }
     if (
