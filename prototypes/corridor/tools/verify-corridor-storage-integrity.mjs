@@ -15,6 +15,7 @@ import * as fsrs from '../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 import * as srsCore from '../vendor/shared-study-engine/client/vendor/srs-core.mjs';
 import { resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
 import { validSaveMemory } from '../modules/save-places.mjs';
+import { owns } from '../modules/host.mjs';
 
 const corridorPath = fileURLToPath(new URL('../corridor.js', import.meta.url));
 const source = readFileSync(corridorPath, 'utf8');
@@ -208,7 +209,7 @@ function fakeDocument() {
 const legacySchemaBlock = between("const STORE_KEY = 'kairo-corridor-v1';", '// Only acknowledged changed roots') + '\n' + definitions('storeEnvelope');
 const document = fakeDocument();
 // SAVE · the record root saveMemory is validated by its own module (modules/save-places.mjs), imported by corridor.js
-const storeContext = vm.createContext({ S: state(), document, localStorage: storage(), validSaveMemory,
+const storeContext = vm.createContext({ S: state(), document, localStorage: storage(), validSaveMemory, owns,
   tx: (_ja, en) => en, window: {}, crypto: webcrypto, recordWritable: () => false,
   recordApp: null, recordInstallation: null, recordEpoch: 1, recordDeparted: false, staleTab: false, storeSealed: false, queueMicrotask,
   el: (tag, cls, text) => { const node = document.createElement(tag); node.className = cls || ''; node.textContent = text || ''; return node; } });
@@ -670,7 +671,7 @@ verified('alert-layout-failure-stays-isolated-and-retryable', () => {
 function noticeAlertFixture(bytes = source, kind = 'legacy') {
   const doc = fakeDocument();
   doc.querySelector = () => null;
-  const ctx = vm.createContext({ S: state(), document: doc, localStorage: storage(), tx: (_ja, en) => en, validSaveMemory,
+  const ctx = vm.createContext({ S: state(), document: doc, localStorage: storage(), tx: (_ja, en) => en, validSaveMemory, owns,
     window: { scrollY: 100 }, innerWidth: 390, innerHeight: 844, crypto: webcrypto,
     recordApp: {}, recordInstallation: { policy: { binding: { sessionId: 'fixture', accountId: 'a', learnerId: 'b' } }, assertCurrent: () => true },
     recordEpoch: 1, recordDeparted: false, staleTab: false, storeSealed: false, queueMicrotask,
@@ -872,6 +873,7 @@ verified('due-queue-overdueness-order-no-debt-daily-caps-and-today-queue', () =>
   const dueContext = vm.createContext({
     S: {},
     validSaveMemory,
+    owns,
     // the queue's burying across surfaces (srs-core): the real module, with nothing answered today in this storage
     srsCore,
     D: { dict: {} },
@@ -1305,13 +1307,14 @@ function actionContext({ dict = {}, dictionaryIndex = null, rows = [] } = {}) {
     // write-boundary probe below): an owned, current epoch is writable; nothing else
     recordEpoch: 1, writable: true,
     recordWritable: (epoch) => context.writable && epoch === context.recordEpoch,
+    owns,
   });
   const seal = () => {
     for (const key of ['taken', 'deepWords', 'readDone', 'obslog', 'srs', 'revlog', 'stats']) freezeJson(context.S[key]);
   };
   seal();
   vm.runInContext(definitions('readDonePending', 'commitReadDone', 'captureStorePatch', 'commitCapture',
-    'setOwnRecordValue', 'owns', 'obsLog', 'srsParamNotePending', 'noteIgnoredSrsParams',
+    'setOwnRecordValue', 'obsLog', 'srsParamNotePending', 'noteIgnoredSrsParams',
     // D23: the word capture plan and what it reads (the saved answer and the explicit-cue validation)
     'plainRecord', 'nonEmptyString', 'srsKey', 'nonBlankMeanings', 'wordSelection', 'savedAnswerFor', 'wordAnswerIdentity',
     'sameWordIdentity', 'wordStudied', 'wordCardIdentity', 'explicitWordSnapshot', 'wordCapturePlan', 'dictionaryRowBySeq',
