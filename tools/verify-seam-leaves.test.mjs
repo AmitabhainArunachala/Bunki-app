@@ -520,6 +520,54 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
         code: "import { bVal } from './b.mjs';\nfunction* g() { try { try { yield 0; } finally { yield 1; } } finally { yield 2; void bVal; } }\nconst it = g();\nit.next();\nit.return();\nconst [] = it;\nit.next();\n",
       },
       {
+        name: 'super() inside constructor local arrow helper runs superclass fields & ctor',
+        code: "import { bVal } from './b.mjs';\nclass Base { x = bVal; }\nclass Sub extends Base { constructor() { const init = () => super(); init(); } }\nexport const inst = new Sub();\n",
+      },
+      {
+        name: 'var redeclaration in untaken branch unions generator targets (keeps g)',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nfunction* h() { yield 1; }\nvar alias = g();\nif (false) var alias = h();\nalias.next();\n",
+      },
+      {
+        name: 'var redeclaration inside block in untaken branch unions generator targets (keeps g)',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nfunction* h() { yield 1; }\nvar alias = g();\nif (false) { var alias = h(); }\nalias.next();\n",
+      },
+      {
+        name: 'logical assignment ??= tracks generator target',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nlet alias;\nalias ??= g();\nalias.next();\n",
+      },
+      {
+        name: 'logical assignment ||= tracks generator target',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nlet alias;\nalias ||= g();\nalias.next();\n",
+      },
+      {
+        name: 'for loop fixpoint catches iterator assigned later in loop body',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nlet alias;\nfor (let i = 0; i < 2; i++) {\n  if (alias) alias.next();\n  alias = g();\n}\n",
+      },
+      {
+        name: 'for loop evaluates statement before incrementor',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nlet alias;\nfor (let i = 0; i < 1; alias.next()) {\n  alias = g();\n}\n",
+      },
+      {
+        name: 'destructuring binding const [x = it.next()] = outer() consumes outer() before LHS default',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nlet it;\nfunction* outer() { it = g(); yield undefined; }\nconst [x = it.next()] = outer();\nvoid x;\n",
+      },
+      {
+        name: 'destructuring assignment [x = it.next()] = outer() consumes outer() before LHS default',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nlet it;\nfunction* outer() { it = g(); yield undefined; }\nlet x;\n[x = it.next()] = outer();\nvoid x;\n",
+      },
+      {
+        name: 'propagates generator argument into generator parameter (outer(g()).next())',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nfunction* outer(it) { yield* it; }\nouter(g()).next();\n",
+      },
+      {
+        name: 'propagates generator argument into stored generator parameter (const o = outer(g()); o.next())',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nfunction* outer(it) { yield* it; }\nconst o = outer(g());\no.next();\n",
+      },
+      {
+        name: 'propagates generator argument into sync function parameter (run(g()))',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nfunction run(it) { it.next(); }\nrun(g());\n",
+      },
+      {
         name: 'default export expr',
         code: "import { bVal } from './b.mjs';\nexport default bVal;\n",
       },
@@ -557,19 +605,29 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
         }
 
         // Positive controls under the sound conservative static contract:
-        // lexical shadowing, deferred functions/classes, uniterated generators,
-        // fresh unstarted .return()/.throw()/empty destructuring, provably-non-undefined
-        // explicit literal arg (without re-checking params on .next()), and derived
-        // class explicit constructor with ZERO syntactic super() MUST ALL PASS!
+        // lexical shadowing, module-level shadowed Array/Set/Map globals, reverse receiver
+        // snapshot (`alias = h(); alias.next(alias = g())`), deferred functions/classes,
+        // uniterated generators, fresh unstarted .return()/.throw()/empty destructuring,
+        // provably-non-undefined explicit literal arg (without re-checking params on .next()),
+        // and derived class explicit constructor with ZERO syntactic super MUST ALL PASS!
         writeFileSync(
           join(dir, 'modules/a.mjs'),
           [
             "import { bVal } from './b.mjs';",
+            'const Array = { from() {} };',
+            'class Set { constructor() {} }',
+            'const Map = function () {};',
             'if (true) { const bVal = 99; void bVal; }',
             '{ const bVal = 99; const f = () => bVal; f(); }',
             'const shadowedIife = ((bVal) => bVal + 1)(10);',
             'void shadowedIife;',
             'function* deferredGen() { yield bVal; }',
+            'function* safeGen() { yield 1; }',
+            'Array.from(deferredGen());',
+            'new Set(deferredGen());',
+            'new Map(deferredGen());',
+            'let snapAlias = safeGen();',
+            'snapAlias.next(snapAlias = deferredGen());',
             'const genIter = deferredGen();',
             'void genIter;',
             'const neverStartedRet = deferredGen().return();',
