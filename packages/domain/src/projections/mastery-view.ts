@@ -681,7 +681,11 @@ function deriveCaptureEncounter(
   addId(surface);
   // Build lookup entity targetIds strictly from explicit entity fields (NEVER adding contractId or taskKey,
   // and NEVER stripping an explicit target.id or target.identity.id whose value happens to equal contractId!).
-  addId(target?.identity?.id);
+  // Only include target.identity.id when target.identity.kind !== 'task', because masteryView synthesizes
+  // { id: contractId, kind: 'task' } when only contractId was supplied.
+  if (target?.identity?.kind !== 'task') {
+    addId(target?.identity?.id);
+  }
   if (isNonEmptyString(identity?.seq)) {
     targetIds.add(identity.seq);
     targetIds.add(`jmdict:${identity.seq}`);
@@ -989,19 +993,22 @@ export function masteryView(
   }
 
   // --- Word / Shared-Study Task path (exact G2 `深さ` law) ---
-  const explicitEntityId = isNonEmptyString(target.identity?.id)
-    ? target.identity.id
-    : isNonEmptyString(target.id)
-      ? target.id
-      : isNonEmptyString(target.lexemeId)
-        ? target.lexemeId
-        : isNonEmptyString(target.wordId)
-          ? target.wordId
-          : isNonEmptyString(target.kanjiId)
-            ? target.kanjiId
-            : isNonEmptyString(target.surface)
-              ? target.surface
-              : null;
+  // Only treat target.identity.id as an explicit entity ID when target.identity.kind !== 'task',
+  // because masteryView synthesizes { id: contractId, kind: 'task' } when only contractId was supplied.
+  const explicitEntityId =
+    target.identity?.kind !== 'task' && isNonEmptyString(target.identity?.id)
+      ? target.identity.id
+      : isNonEmptyString(target.id)
+        ? target.id
+        : isNonEmptyString(target.lexemeId)
+          ? target.lexemeId
+          : isNonEmptyString(target.wordId)
+            ? target.wordId
+            : isNonEmptyString(target.kanjiId)
+              ? target.kanjiId
+              : isNonEmptyString(target.surface)
+                ? target.surface
+                : null;
   const id =
     explicitEntityId ??
     (isNonEmptyString(target.taskKey)

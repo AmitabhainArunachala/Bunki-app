@@ -700,17 +700,21 @@ export function projectIntentJournal(entries = [], fsrsProjection = null) {
     } else if (type === 'undo') {
       const targetCmdId = data.targetCmdId;
       let applied = false;
+      const targetDraftId = cmdTargetDraft.get(targetCmdId);
+      const activeTargetDraft = targetDraftId ? drafts[targetDraftId] : null;
+      const isTerminalDiscardUndo =
+        activeTargetDraft?.cmdId === targetCmdId && activeTargetDraft.disposition === 'discard';
       const targetTaskKey = cmdTargetTask.get(targetCmdId);
-      if (targetTaskKey) {
+      if (targetTaskKey && !isTerminalDiscardUndo) {
         // Guarded compare-and-clear: ONLY clear to 'default' if FSRS has NOT admitted this card
-        // AND the active task state was set by targetCmdId. NEVER resurrect a superseded skip/pin.
+        // AND the active task state was set by targetCmdId. NEVER resurrect a superseded skip/pin
+        // or undo a terminal discard.
         if (!isFsrsTaskAdmitted(targetTaskKey, fsrsProjection) && taskStates[targetTaskKey]?.cmdId === targetCmdId) {
           taskStates[targetTaskKey] = { ...DEFAULT_TASK_STATE };
           applied = true;
         }
       }
-      const targetDraftId = cmdTargetDraft.get(targetCmdId);
-      if (targetDraftId) {
+      if (targetDraftId && !isTerminalDiscardUndo) {
         const activeDraft = drafts[targetDraftId];
         const blockedByFsrs = activeDraft?.taskKey && isFsrsTaskAdmitted(activeDraft.taskKey, fsrsProjection);
         if (!blockedByFsrs && activeDraft?.cmdId === targetCmdId) {
@@ -1531,12 +1535,11 @@ export function createLocalIntentJournal({
   }
 
   function buildLocalEntry(type, data, baseEntries = entries) {
-    // Guarantee strictly monotonic createdAt across local pending v1 entries even if wall-clock
-    // rolls back or stays in the same millisecond across an app restart, so a later local action
-    // (e.g. Retry discard after Save & study next) ALWAYS orders after prior pending actions.
-    // Ignore opaque/non-v1 entries and absurd/unsafe timestamps (>= MAX_SAFE_INTEGER - 1_000_000)
-    // so a future opaque entry with Number.MAX_SAFE_INTEGER can never break local appends.
-    const MAX_MONOTONIC_TS = Number.MAX_SAFE_INTEGER - 1_000_000;
+    // Guarantee strictly monotonic createdAt across all valid v1 pending entries (< Number.MAX_SAFE_INTEGER)
+    // even if wall-clock rolls back or stays in the same millisecond across an app restart, so a later
+    // local action (e.g. Retry discard after Save & study next) ALWAYS orders after prior pending actions.
+    // Ignore non-v1 opaque entries and Number.MAX_SAFE_INTEGER itself so an opaque max-timestamp entry
+    // can never break local appends.
     let maxPendingTs = -1;
     if (Array.isArray(baseEntries)) {
       for (const e of baseEntries) {
@@ -1546,7 +1549,7 @@ export function createLocalIntentJournal({
           e.durability === 'pending' &&
           Number.isSafeInteger(e.createdAt) &&
           e.createdAt >= 0 &&
-          e.createdAt < MAX_MONOTONIC_TS &&
+          e.createdAt < Number.MAX_SAFE_INTEGER &&
           e.createdAt > maxPendingTs
         ) {
           maxPendingTs = e.createdAt;

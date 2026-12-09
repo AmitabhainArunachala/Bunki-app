@@ -2463,6 +2463,22 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
       );
       expect(roundTripped?.depth, `${label}: round-tripped identity.kind=task MUST stay unmet on kanji 日 lookup`).toBe('unmet');
       expect(roundTripped?.days, `${label}: round-tripped identity.kind=task days`).toBe(0);
+
+      // (f) Round 10 Item 3: `{ contractId: '123' }` + lexeme `'123'` lookup MUST stay `unmet`, `0` days
+      //     across `{ ...t, identity: direct.identity }` (synthesized task identity MUST NEVER promote contractId to lexeme entity ID!).
+      const tBareContract = { contractId: '123' };
+      const directBare = fn(tBareContract, replayedContractCollision, undefined, asOfIso);
+      expect(directBare?.depth, `${label}: direct bare contractId 123 depth`).toBe('unmet');
+      expect(directBare?.days, `${label}: direct bare contractId 123 days`).toBe(0);
+      expect(directBare?.identity?.kind, `${label}: direct bare contractId identity.kind`).toBe('task');
+      const roundTrippedBare = fn(
+        { ...tBareContract, identity: directBare.identity },
+        replayedContractCollision,
+        undefined,
+        asOfIso,
+      );
+      expect(roundTrippedBare?.depth, `${label}: round-tripped bare contractId 123 MUST stay unmet`).toBe('unmet');
+      expect(roundTrippedBare?.days, `${label}: round-tripped bare contractId 123 days`).toBe(0);
     }
   });
 });
