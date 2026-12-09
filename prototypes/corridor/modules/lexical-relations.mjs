@@ -708,7 +708,7 @@ export function collectKanjiOfficialIjiGroups(
         ? primaryForm.surfaces
         : lrSplitSurfaceTokens(primaryForm.surface || primaryForm.kanji || '');
     const primaryOkuri = Array.isArray(primaryForm.okurigana) ? [...primaryForm.okurigana] : [''];
-    const primaryReadingBySurface = lrDeriveSiblingReadingsMap(
+    const primaryReadingsMaps = lrDeriveSiblingReadingsMap(
       entryReadings,
       primarySurfaces,
       primaryOkuri,
@@ -722,6 +722,7 @@ export function collectKanjiOfficialIjiGroups(
             ? other.surfaces
             : lrSplitSurfaceTokens(other.surface || other.kanji || '');
         const otherOkuri = Array.isArray(other.okurigana) ? [...other.okurigana] : [''];
+        const otherReadingsMaps = lrDeriveSiblingReadingsMap(entryReadings, otherSurfaces, otherOkuri);
         return {
           written: other.surface || other.kanji || '',
           surface: other.surface || other.kanji || '',
@@ -734,7 +735,7 @@ export function collectKanjiOfficialIjiGroups(
           source_page: other.source_page ?? entry.source_page ?? null,
           printed_page: other.printed_page ?? entry.printed_page ?? null,
           inTheSky: [],
-          readingBySurface: lrDeriveSiblingReadingsMap(entryReadings, otherSurfaces, otherOkuri),
+          ...otherReadingsMaps,
         };
       });
 
@@ -745,7 +746,7 @@ export function collectKanjiOfficialIjiGroups(
       officialReadings: [...entryReadings],
       surface: primaryForm.surface || primaryForm.kanji || primarySurfaces[0] || '',
       surfaces: [...primarySurfaces],
-      readingBySurface: primaryReadingBySurface,
+      ...primaryReadingsMaps,
       okurigana: primaryOkuri.filter(Boolean).join('・'),
       examples: primaryForm.examples || '',
       note: primaryForm.note || primaryForm.means || '',

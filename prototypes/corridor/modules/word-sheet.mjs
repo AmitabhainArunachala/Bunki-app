@@ -166,6 +166,28 @@ function wsSplitOfficialForms(other) {
   return forms;
 }
 
+/**
+ * Compute the exact ordered `(surface, reading)` sibling links that WordSheet renders
+ * for an official 文化庁 record (used both by WordSheet and the V14 CI judge).
+ */
+function extractRenderedOfficialSiblingLinks(officialIji) {
+  const rendered = [];
+  for (const other of officialIji?.others || []) {
+    const forms = wsSplitOfficialForms(other);
+    const links = forms.map((formWord, idx) => [
+      formWord,
+      wsResolveOfficialSiblingReading(formWord, other, officialIji, forms, idx),
+    ]);
+    rendered.push({
+      surface: other?.surface || '',
+      written: other?.written || '',
+      inTheSky: Array.isArray(other?.inTheSky) ? [...other.inTheSky] : [],
+      links,
+    });
+  }
+  return rendered;
+}
+
 function wsResolveWordLexical(surface, reading, deps) {
   let resolver = deps?.lexicalResolver || null;
   if (!resolver && deps?.D?.sky && deps?.D?.near) {
@@ -1697,6 +1719,7 @@ export {
   WS_SIGNAL_LABELS,
   WS_STATUS_LABELS,
   closeActivePracticeOnce,
+  extractRenderedOfficialSiblingLinks,
   renderWordNearSection,
   renderWordOfficialIjiFold,
   renderWordEncountersSection,

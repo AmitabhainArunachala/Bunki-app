@@ -59,6 +59,7 @@ const loadPairing = () => (pairingModule ||= import('./shared-study-pairing.mjs'
 
 function createLazyHost() {
   let opening = null, live = null, gone = false;
+  let cachedIdentity = null, identityFlight = null;
   /** Why this page's host has stopped ({ code, line }), or null. It does not start again: the page is reopened. */
   let closed = null;
   const listeners = new Set(), closers = new Set();
@@ -79,10 +80,30 @@ function createLazyHost() {
       tell();
     });
     live = host;
+    if (host?.identity) cachedIdentity = host.identity;
     return host;
   }).catch((error) => { opening = null; throw error; }));
   const lazy = Object.freeze({
     kind: KIND,
+    get identity() {
+      return live?.identity ?? cachedIdentity ?? null;
+    },
+    get pairingId() {
+      return live?.identity?.installation ?? cachedIdentity?.installation ?? null;
+    },
+    resolveIdentity() {
+      if (closed || gone) return Promise.resolve(null);
+      if (live?.identity) return Promise.resolve(live.identity);
+      if (cachedIdentity) return Promise.resolve(cachedIdentity);
+      return (identityFlight ||= loadPairing()
+        .then((pairing) => pairing.studyPairingIdentity(env))
+        .then((scope) => {
+          if (!closed && !gone && scope) cachedIdentity = scope;
+          return cachedIdentity;
+        })
+        .catch(() => null)
+        .finally(() => { identityFlight = null; }));
+    },
     async withAdapter(callback) {
       if (closed) throw refusal();
       let host;

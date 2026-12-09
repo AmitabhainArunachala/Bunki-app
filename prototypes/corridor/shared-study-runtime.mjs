@@ -4,9 +4,32 @@ import {loadSharedContent} from './shared-study-content.mjs';
 import {createSharedStudyStorage} from './shared-study-storage.mjs';
 import {dayBounds,payloadHash} from './vendor/shared-study-engine/client/engine.mjs';
 
-let runtime=null;
+let previewRuntime=null;
 const presentationBindings=new WeakMap();
-const preparedAdaptersByHost=new WeakMap();
+const preparedByHost=new WeakMap(); // host -> Map<bindingKey, adapter>
+const inFlightByHost=new WeakMap(); // host -> { key: string | null, promise: Promise }
+const publishedByHost=new WeakMap(); // host -> { key: string | null, adapter: object }
+
+function bindingIdentityKey(source) {
+  const id = source?.identity;
+  if (!id || typeof id.environment !== 'string' || !id.environment ||
+      typeof id.learner !== 'string' || !id.learner ||
+      typeof id.installation !== 'string' || !id.installation) {
+    return null;
+  }
+  const mode = typeof id.mode === 'string' && id.mode ? id.mode : '*';
+  return `${id.environment}|${id.learner}|${id.installation}|${mode}`;
+}
+
+function getHostPreparedMap(host) {
+  let map = preparedByHost.get(host);
+  if (!map) {
+    map = new Map();
+    preparedByHost.set(host, map);
+  }
+  return map;
+}
+
 /** Only expose the content pins used to build this particular adapter. */
 export function sharedPresentationBinding(adapter) {
   const binding=presentationBindings.get(adapter);
@@ -16,61 +39,120 @@ export function sharedPresentationBinding(adapter) {
 /** The product shell supplies an authenticated identity/storage/transport binding.
  * Existing Bunki schedules cannot be guessed into that binding. */
 export function sharedStudyRuntime() {
-  if (runtime) return runtime;
   const host=globalThis.bunkiSharedStudyHost;
   const preview=new URLSearchParams(globalThis.location?.search||'').get('sharedStudy')==='preview';
   if (!host && !preview) return Promise.reject(Error('shared-profile-not-bound'));
-  runtime=(async()=>{
+
+  const publishAdapter = (adapter, expectedHost = null, expectedBindingKey = null) => {
+    if (expectedHost && globalThis.bunkiSharedStudyHost !== expectedHost) {
+      throw Error('shared-host-superseded');
+    }
+    if (expectedHost && expectedBindingKey) {
+      const liveKey = bindingIdentityKey(expectedHost);
+      if (liveKey && liveKey !== expectedBindingKey) {
+        const [e1, l1, i1] = liveKey.split('|');
+        const [e2, l2, i2] = expectedBindingKey.split('|');
+        if (e1 !== e2 || l1 !== l2 || i1 !== i2) throw Error('shared-host-superseded');
+      }
+    }
+    if (adapter) {
+      globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ = adapter;
+      try {
+        if (typeof globalThis.dispatchEvent === 'function' && typeof globalThis.CustomEvent === 'function') {
+          globalThis.dispatchEvent(new globalThis.CustomEvent('bunki-shared-study-adapter-ready', { detail: { adapter } }));
+        }
+      } catch { /* best-effort observer notification */ }
+    }
+    return adapter;
+  };
+
+  if (host) {
+    const requestedKey = bindingIdentityKey(host);
+    const existingFlight = inFlightByHost.get(host);
+    if (existingFlight && (!requestedKey || !existingFlight.key || existingFlight.key === requestedKey)) {
+      return existingFlight.promise;
+    }
+    const existingPublished = publishedByHost.get(host);
+    if (
+      existingPublished &&
+      globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ === existingPublished.adapter &&
+      (!requestedKey || !existingPublished.key || existingPublished.key === requestedKey)
+    ) {
+      return Promise.resolve(existingPublished.adapter);
+    }
+    const hostRun = (async () => {
+      const {content,binding}=await loadSharedContent();
+      const {source,grammarAssets,dictionary,counts}=binding;
+      const pins={source,grammarAssets,dictionary,counts};
+      const prepare=async adapter=>{
+        let prepared=attachSharedStudyAudioPreparation({adapter,binding:pins});
+        if (host?.audioPackConfiguration) {
+          const {attachSharedStudyAudioPacks}=await import('./shared-study-audio-packs.mjs');
+          prepared=attachSharedStudyAudioPacks({adapter:prepared,binding:pins,configuration:host.audioPackConfiguration});
+        }
+        presentationBindings.set(prepared,pins);
+        return prepared;
+      };
+      const preparedMap = getHostPreparedMap(host);
+      let resolvedKey = requestedKey;
+      let adapter;
+      if (typeof host.withAdapter==='function') {
+        let prepared = null;
+        adapter=await host.withAdapter(async hostBinding=>{
+          const k = bindingIdentityKey(hostBinding);
+          if (k) resolvedKey = k;
+          if (k && preparedMap.has(k)) {
+            prepared = preparedMap.get(k);
+            return prepared;
+          }
+          prepared=await prepare(await createBunkiStudyAdapter({...hostBinding,content}));
+          if (k) preparedMap.set(k, prepared);
+          return prepared;
+        });
+        if (!resolvedKey) resolvedKey = bindingIdentityKey(adapter);
+        // A paired host guards write operations before publishing its adapter.
+        // Associate that facade only with the catalog and replica we prepared.
+        if (prepared && adapter!==prepared) {
+          if (adapter?.catalog!==prepared.catalog || adapter.store!==prepared.store) throw Error('shared-host-frame-binding-required');
+          presentationBindings.set(adapter,pins);
+        }
+      } else {
+        const k = bindingIdentityKey(host);
+        if (k) resolvedKey = k;
+        if (k && preparedMap.has(k)) {
+          adapter = preparedMap.get(k);
+        } else {
+          adapter=await prepare(await createBunkiStudyAdapter({...host,content}));
+          if (k) preparedMap.set(k, adapter);
+        }
+      }
+      if (globalThis.bunkiSharedStudyHost !== host) throw Error('shared-host-superseded');
+      if (typeof host.onReady==='function') await host.onReady(adapter);
+      publishAdapter(adapter, host, resolvedKey);
+      // Delete prepared entry ONLY AFTER publishAdapter succeeds!
+      if (resolvedKey) preparedMap.delete(resolvedKey);
+      publishedByHost.set(host, { key: resolvedKey, adapter });
+      return adapter;
+    })();
+    const tracked = hostRun.finally(() => {
+      if (inFlightByHost.get(host)?.promise === tracked) {
+        inFlightByHost.delete(host);
+      }
+    });
+    inFlightByHost.set(host, { key: requestedKey, promise: tracked });
+    return tracked;
+  }
+
+  if (previewRuntime) return previewRuntime;
+  previewRuntime=(async()=>{
     const {content,binding}=await loadSharedContent();
     const {source,grammarAssets,dictionary,counts}=binding;
     const pins={source,grammarAssets,dictionary,counts};
     const prepare=async adapter=>{
-      let prepared=attachSharedStudyAudioPreparation({adapter,binding:pins});
-      if (host?.audioPackConfiguration) {
-        const {attachSharedStudyAudioPacks}=await import('./shared-study-audio-packs.mjs');
-        prepared=attachSharedStudyAudioPacks({adapter:prepared,binding:pins,configuration:host.audioPackConfiguration});
-      }
+      const prepared=attachSharedStudyAudioPreparation({adapter,binding:pins});
       presentationBindings.set(prepared,pins);
       return prepared;
     };
-    const publishAdapter = (adapter) => {
-      if (adapter) {
-        globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ = adapter;
-        try {
-          if (typeof globalThis.dispatchEvent === 'function' && typeof globalThis.CustomEvent === 'function') {
-            globalThis.dispatchEvent(new globalThis.CustomEvent('bunki-shared-study-adapter-ready', { detail: { adapter } }));
-          }
-        } catch { /* best-effort observer notification */ }
-      }
-      return adapter;
-    };
-    if (host) {
-      // Retain a privately prepared (unpublished) adapter per host object across transient
-      // host.onReady failures so retrying with an immutable `mode:'fresh'` binding reuses the
-      // prepared adapter instead of failing with `installation-exists`.
-      let adapter = preparedAdaptersByHost.get(host) || null;
-      if (!adapter) {
-        if (typeof host.withAdapter==='function') {
-          let prepared;
-          adapter=await host.withAdapter(async hostBinding=>{
-            prepared=await prepare(await createBunkiStudyAdapter({...hostBinding,content}));
-            return prepared;
-          });
-          // A paired host guards write operations before publishing its adapter.
-          // Associate that facade only with the catalog and replica we prepared.
-          if (prepared && adapter!==prepared) {
-            if (adapter?.catalog!==prepared.catalog || adapter.store!==prepared.store) throw Error('shared-host-frame-binding-required');
-            presentationBindings.set(adapter,pins);
-          }
-        } else {
-          adapter=await prepare(await createBunkiStudyAdapter({...host,content}));
-        }
-        preparedAdaptersByHost.set(host, adapter);
-      }
-      if (typeof host.onReady==='function') await host.onReady(adapter);
-      preparedAdaptersByHost.delete(host);
-      return publishAdapter(adapter);
-    }
     // Deliberately isolated preview, never a migration or a production authority.
     if(!globalThis.navigator?.locks)throw Error('shared-preview-profile-lock-required');
     return navigator.locks.request('bunki-shared-study-preview-profile-v1',async()=>{
@@ -91,6 +173,6 @@ export function sharedStudyRuntime() {
     if (!existing) localStorage.setItem(key,installation);
     return publishAdapter(await prepare(adapter));
     });
-  })().catch(error=>{runtime=null;throw error;});
-  return runtime;
+  })().catch(error=>{previewRuntime=null;throw error;});
+  return previewRuntime;
 }

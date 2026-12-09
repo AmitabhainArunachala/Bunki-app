@@ -374,6 +374,11 @@ export const isLiveStudyDevice = (device, mark) => !!device && !device.ended && 
 export async function studyPairingLive(env = globalThis) {
   return isLiveStudyDevice((await createStudyCredentialStore(env).read()).device, studyEndedMark(env).get());
 }
+/** Non-credential scope ({ environment, learner, installation }) of this device's live pairing, or null. */
+export async function studyPairingIdentity(env = globalThis) {
+  const { device } = await createStudyCredentialStore(env).read();
+  return isLiveStudyDevice(device, studyEndedMark(env).get()) ? device.scope : null;
+}
 
 /** Pairing and unpairing. `voiceAddress` answers the address the voice client keeps (or null); `compatibility` the
  * engine's own header naming the replica it runs, which the server checks before it pairs. */

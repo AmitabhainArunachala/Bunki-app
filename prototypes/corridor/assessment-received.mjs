@@ -186,25 +186,26 @@ function projectReceivedAssessments({ snapshot, resolveForm, resolveSubject, at 
     return NaN;
   };
   const clearedById = new Set();
-  const clearedAnyAt = new Set();
+  const clearedLegacyAt = new Set();
   for (const row of learning.clearedSuppressions || []) {
     if (!row || row.reason !== 'removed') continue;
     const atMs = normalizeAt(row.at);
     if (typeof row.suppressionId === 'string' && row.suppressionId) {
       clearedById.add(`${row.key}|${row.suppressionId}`);
-    }
-    if (Number.isFinite(atMs)) {
-      clearedAnyAt.add(`${row.key}|${atMs}|removed`);
+    } else if (Number.isFinite(atMs)) {
+      // Timestamp fallback applies ONLY when BOTH the clear tombstone AND the suppression row lack suppressionId!
+      clearedLegacyAt.add(`${row.key}|${atMs}|removed`);
     }
   }
   const isClearedRemoval = (key, atValue, reason, suppressionId = null) => {
     if (reason !== 'removed') return false;
-    // Exclusive suppressionId match when an explicit ID is present (zero fallthrough to legacy key|at!).
+    // Exclusive suppressionId match when an explicit ID is present on the suppression row;
+    // timestamp fallback applies ONLY when BOTH sides lack suppressionId!
     if (typeof suppressionId === 'string' && suppressionId) {
       return clearedById.has(`${key}|${suppressionId}`);
     }
     const atMs = normalizeAt(atValue);
-    return Number.isFinite(atMs) && clearedAnyAt.has(`${key}|${atMs}|removed`);
+    return Number.isFinite(atMs) && clearedLegacyAt.has(`${key}|${atMs}|removed`);
   };
   // Splice any already-stored suppression matching an undone removal before re-evaluating replica ops,
   // rebuilding key maps so cleared rows never linger in learning.suppressions.

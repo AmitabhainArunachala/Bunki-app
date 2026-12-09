@@ -332,7 +332,9 @@ export function clearRemovedSuppression(record, suppression, { preserveExisting 
   const root = parseAssessmentLearning(record.assessmentLearning);
   const matchesTarget = (row) => {
     if (!row || row.key !== suppression.key || row.reason !== 'removed') return false;
-    if (suppId && row.suppressionId) return row.suppressionId === suppId;
+    // When an explicit suppressionId is supplied, match EXCLUSIVELY by suppressionId
+    // (never clearing an unrelated ID-less row at the same timestamp!).
+    if (suppId) return typeof row.suppressionId === 'string' && row.suppressionId === suppId;
     return normalizeSuppressionAt(row.at) === atMs;
   };
   const matchedRows = root.suppressions.filter(matchesTarget);
