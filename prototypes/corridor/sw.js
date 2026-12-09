@@ -80,6 +80,10 @@ const SHELL = [
   // the one vocabulary of the voice: corridor.js imports it at boot too (its lines show with no voice layer as well)
   'modules/voice-lines.mjs',
   'modules/srs-ui-copy.mjs',
+  // PR-6.5 zero-import leaves (host, kanji-parts, lexical-relations)
+  'modules/host.mjs',
+  'modules/kanji-parts.mjs',
+  'modules/lexical-relations.mjs',
   'maintenance/report-client.js',
   'maintenance/report-client.css',
   'register.css',
