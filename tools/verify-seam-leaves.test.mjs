@@ -568,6 +568,22 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
         code: "import { bVal } from './b.mjs';\nfunction makeObj() { return { run() { return bVal; } }; }\nmakeObj().run();\n",
       },
       {
+        name: 'ECMA-262 base class initializes instance fields BEFORE constructor parameters',
+        code: "import { bVal } from './b.mjs';\nlet f = () => 1;\nclass Base { x = (f = () => bVal); constructor(y = f()) { void y; } }\nclass Sub extends Base { constructor() { super(); } }\nexport const inst = new Sub();\n",
+      },
+      {
+        name: 'object property visited key distinguishes different properties on same object (o.safe vs o.run)',
+        code: "import { bVal } from './b.mjs';\nconst o = { safe() {}, run() { return bVal; } };\nfunction pick(x) { return x ? o.safe : o.run; }\npick(false)();\n",
+      },
+      {
+        name: 'nested var inside block hoists across enclosing function scope before assignment',
+        code: "import { bVal } from './b.mjs';\nlet f = () => 1;\nfunction run() { f = () => bVal; { var f; } f(); }\nrun();\n",
+      },
+      {
+        name: 'nested binding pattern evaluates outer default initializer before inner pattern default',
+        code: "import { bVal } from './b.mjs';\nlet f = () => 1;\nconst [[x = f()] = (f = () => bVal, [])] = [];\nvoid x;\n",
+      },
+      {
         name: 'default export expr',
         code: "import { bVal } from './b.mjs';\nexport default bVal;\n",
       },
@@ -634,6 +650,10 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
             'var hoistedLater = () => 1;',
             'hoistedLater();',
             'var hoistedLater = () => bVal;',
+            'function selfRecDestruct([x = selfRecDestruct([1])]) { return x; }',
+            'selfRecDestruct([]);',
+            'function makeWithUnusedMethod() { const o = { unused() { return () => bVal; } }; void o; return () => 0; }',
+            'makeWithUnusedMethod()();',
             'class BaseWithField { x = bVal; constructor() { void bVal; } }',
             'class SubNoSuper extends BaseWithField { y = bVal; constructor() { return {}; } }',
             'class SubSuperPropOnly extends BaseWithField { y = bVal; constructor() { void super.prop; return {}; } }',

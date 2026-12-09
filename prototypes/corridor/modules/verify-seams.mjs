@@ -945,8 +945,53 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     }
   }
 
+  function hoistNestedVarBindings(nodeOrStatements, varEnv, { shadowNames = true } = {}) {
+    const visit = (n) => {
+      if (!n) return;
+      if (
+        ts.isFunctionDeclaration(n) ||
+        ts.isFunctionExpression(n) ||
+        ts.isArrowFunction(n) ||
+        ts.isMethodDeclaration(n) ||
+        ts.isGetAccessorDeclaration(n) ||
+        ts.isSetAccessorDeclaration(n) ||
+        ts.isConstructorDeclaration(n) ||
+        ts.isClassStaticBlockDeclaration(n) ||
+        ts.isClassDeclaration(n) ||
+        ts.isClassExpression(n)
+      ) {
+        return;
+      }
+      if (
+        ts.isVariableDeclarationList(n) &&
+        (n.flags & (ts.NodeFlags.Let | ts.NodeFlags.Const)) === 0
+      ) {
+        for (const decl of n.declarations) {
+          const idents = [];
+          collectBindingIdentifiers(decl.name, idents);
+          for (const id of idents) {
+            const key = `var:${varEnv.ownerKey}:${id.text}`;
+            if (shadowNames && varEnv.parent) {
+              varEnv.shadowed.add(id.text);
+            }
+            if (!varEnv.bindings.has(id.text)) {
+              varEnv.bindings.set(id.text, key);
+            }
+          }
+        }
+      }
+      ts.forEachChild(n, visit);
+    };
+    if (Array.isArray(nodeOrStatements)) {
+      for (const st of nodeOrStatements) visit(st);
+    } else {
+      visit(nodeOrStatements);
+    }
+  }
+
   const rootEnv = createScopeEnv(null, { isVarScope: true, ownerKey: 'module' });
   registerHoistedScopeDeclarations(sf.statements, rootEnv, { shadowNames: false });
+  hoistNestedVarBindings(sf.statements, rootEnv, { shadowNames: false });
 
   function recordViolation(node, source, identifierOverride = null) {
     const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
@@ -976,8 +1021,9 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     if (!propName || objEntries.length === 0) return [];
     const results = [];
     for (const objEntry of objEntries) {
-      if (objEntry.kind !== 'obj' || visitedObjs.has(objEntry.key)) continue;
-      visitedObjs.add(objEntry.key);
+      const visitKey = `${objEntry.key}#${propName}`;
+      if (objEntry.kind !== 'obj' || visitedObjs.has(visitKey)) continue;
+      visitedObjs.add(visitKey);
       for (const prop of objEntry.node.properties) {
         if (ts.isSpreadAssignment(prop)) {
           const nested = resolveValueTargets(
@@ -1037,6 +1083,7 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     if (!ts.isBlock(fn.body)) {
       return resolveValueTargets(fn.body, fnEnv, visitedReturnFns, visitedObjs);
     }
+    hoistNestedVarBindings(fn.body, fnEnv, { shadowNames: true });
     const returned = [];
     const scanBlock = (blockNode, parentEnv) => {
       const bEnv = createScopeEnv(parentEnv, { ownerKey: `${blockNode.pos}:${blockNode.end}` });
@@ -1050,6 +1097,10 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
           ts.isFunctionDeclaration(n) ||
           ts.isFunctionExpression(n) ||
           ts.isArrowFunction(n) ||
+          ts.isMethodDeclaration(n) ||
+          ts.isGetAccessorDeclaration(n) ||
+          ts.isSetAccessorDeclaration(n) ||
+          ts.isConstructorDeclaration(n) ||
           ts.isClassDeclaration(n) ||
           ts.isClassExpression(n)
         ) {
@@ -1212,8 +1263,8 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
         if (el.propertyName && ts.isComputedPropertyName(el.propertyName)) {
           walk(el.propertyName.expression, env);
         }
-        walkBindingPatternExtras(el.name, env);
         if (el.initializer) walk(el.initializer, env);
+        walkBindingPatternExtras(el.name, env);
       }
     }
   }
@@ -1272,19 +1323,20 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
         const paramKey = `param:${param.name.pos}:${param.name.end}`;
         unionValues(paramKey, resolveValueTargets(flatArgs[idx].expr, callerEnv));
       }
-      walkBindingPatternExtras(param.name, targetEnv);
-      if (param.initializer && !isProvablyNonUndefinedArg(flatArgs, idx)) {
-        if (!activeParamInits.has(param)) {
-          activeParamInits.add(param);
-          try {
+      const paramGuardKey = `${param.pos}:${param.end}`;
+      if (!activeParamInits.has(paramGuardKey)) {
+        activeParamInits.add(paramGuardKey);
+        try {
+          if (param.initializer && !isProvablyNonUndefinedArg(flatArgs, idx)) {
             walk(param.initializer, targetEnv);
             if (ts.isIdentifier(param.name)) {
               const paramKey = `param:${param.name.pos}:${param.name.end}`;
               unionValues(paramKey, resolveValueTargets(param.initializer, targetEnv));
             }
-          } finally {
-            activeParamInits.delete(param);
           }
+          walkBindingPatternExtras(param.name, targetEnv);
+        } finally {
+          activeParamInits.delete(paramGuardKey);
         }
       }
       for (const id of idents) {
@@ -1320,6 +1372,7 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
       unionValues(selfKey, [makeTargetEntry('fn', fn, declEnv)]);
     }
     const paramSig = bindCallableParameters(fn, fnEnv, flatArgs, callerEnv);
+    hoistNestedVarBindings(fn.body, fnEnv, { shadowNames: true });
     const bodyKey = `fn:${fn.pos}:${fn.end}:${paramSig}`;
     if (activeBodies.has(bodyKey)) return;
     activeBodies.add(bodyKey);
@@ -1377,22 +1430,13 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
       unionValues(selfKey, [makeTargetEntry('cls', cls, declEnv)]);
     }
 
-    const ctx = hasExtends ? { cls, declEnv, clsEnv, walked: false } : null;
-    let ctorEnv = null;
-    let paramSig = '';
-    if (ctx && ctor && ctor.body) {
-      superContextStack.push(ctx);
-    }
-    try {
-      if (ctor && ctor.body) {
-        ctorEnv = createScopeEnv(clsEnv, { isVarScope: true, ownerKey: `${ctor.pos}:${ctor.end}` });
-        paramSig = bindCallableParameters(ctor, ctorEnv, flatArgs, callerEnv);
-      }
-      const bodyKey = `cls:${cls.pos}:${cls.end}:${paramSig}`;
-      if (activeBodies.has(bodyKey)) return;
-      activeBodies.add(bodyKey);
-      try {
-        if (!hasExtends) {
+    // ECMA-262 §10.2.2: Base classes (`!hasExtends`) initialize instance fields BEFORE
+    // evaluating constructor parameters and constructor body!
+    if (!hasExtends) {
+      const fieldsKey = `clsfields:${cls.pos}:${cls.end}`;
+      if (!activeBodies.has(fieldsKey)) {
+        activeBodies.add(fieldsKey);
+        try {
           for (const member of cls.members) {
             const isStatic = Boolean(
               member.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.StaticKeyword),
@@ -1401,12 +1445,45 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
               walk(member.initializer, clsEnv);
             }
           }
-          if (ctor && ctor.body) {
-            walkBlock(ctor.body, ctorEnv);
-          }
-          return;
+        } finally {
+          activeBodies.delete(fieldsKey);
         }
+      }
+      if (ctor && ctor.body) {
+        const ctorEnv = createScopeEnv(clsEnv, {
+          isVarScope: true,
+          ownerKey: `${ctor.pos}:${ctor.end}`,
+        });
+        const paramSig = bindCallableParameters(ctor, ctorEnv, flatArgs, callerEnv);
+        hoistNestedVarBindings(ctor.body, ctorEnv, { shadowNames: true });
+        const bodyKey = `cls:${cls.pos}:${cls.end}:${paramSig}`;
+        if (activeBodies.has(bodyKey)) return;
+        activeBodies.add(bodyKey);
+        try {
+          walkBlock(ctor.body, ctorEnv);
+        } finally {
+          activeBodies.delete(bodyKey);
+        }
+      }
+      return;
+    }
 
+    const ctx = { cls, declEnv, clsEnv, walked: false };
+    let ctorEnv = null;
+    let paramSig = '';
+    if (ctor && ctor.body) {
+      superContextStack.push(ctx);
+    }
+    try {
+      if (ctor && ctor.body) {
+        ctorEnv = createScopeEnv(clsEnv, { isVarScope: true, ownerKey: `${ctor.pos}:${ctor.end}` });
+        paramSig = bindCallableParameters(ctor, ctorEnv, flatArgs, callerEnv);
+        hoistNestedVarBindings(ctor.body, ctorEnv, { shadowNames: true });
+      }
+      const bodyKey = `cls:${cls.pos}:${cls.end}:${paramSig}`;
+      if (activeBodies.has(bodyKey)) return;
+      activeBodies.add(bodyKey);
+      try {
         if (!ctor || !ctor.body) {
           // Implicit `constructor(...args) { super(...args); }`: forward args directly to Base!
           runSuperAndDerivedFields(ctx, flatArgs, callerEnv);
@@ -1424,7 +1501,7 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
         activeBodies.delete(bodyKey);
       }
     } finally {
-      if (ctx && ctor && ctor.body) {
+      if (ctor && ctor.body) {
         superContextStack.pop();
       }
     }
