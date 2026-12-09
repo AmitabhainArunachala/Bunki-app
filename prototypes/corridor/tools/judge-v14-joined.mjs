@@ -44,7 +44,7 @@ export const PINNED_V14_KANJI_EDGES_SHA256 =
 export const PINNED_IJI_WORDS_COUNT = 290;
 export const PINNED_IJI_BY_WORD_READING_COUNT = 294;
 export const PINNED_IJI_BY_WORD_READING_SHA256 =
-  'f3e5ec133ed12fe0c84bc11efce9ff502c51b38d74a46043c6f8c90107493028';
+  '603e7a3ad9a111ae7e5e3e9539b619aa8eeea93d3052da288923d6a50aecd465';
 export const EXPECTED_IJI_SOURCE_URL =
   'https://www.bunka.go.jp/seisaku/bunkashingikai/kokugo/hokoku/pdf/ijidokun_140221.pdf';
 
@@ -340,6 +340,11 @@ export function runV14JoinedJudge({ dataDir = DEFAULT_DATA, corridorDir = null }
         rec.examples || '',
         rec.note || '',
         rec.means || '',
+        (rec.others || []).map((o) => [
+          o.written || o.surface || '',
+          Object.entries(o.readingBySurface || {}).sort(([a], [b]) => a.localeCompare(b)),
+          Object.entries(o.readingsBySurface || {}).sort(([a], [b]) => a.localeCompare(b)),
+        ]),
       ]);
     }
   }

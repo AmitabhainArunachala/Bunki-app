@@ -6,6 +6,7 @@ import {dayBounds,payloadHash} from './vendor/shared-study-engine/client/engine.
 
 let runtime=null;
 const presentationBindings=new WeakMap();
+const preparedAdaptersByHost=new WeakMap();
 /** Only expose the content pins used to build this particular adapter. */
 export function sharedPresentationBinding(adapter) {
   const binding=presentationBindings.get(adapter);
@@ -44,26 +45,30 @@ export function sharedStudyRuntime() {
       return adapter;
     };
     if (host) {
-      // Isolated QA hosts own profile create/open serialization and bind the
-      // exact created adapter (including any sync lifecycle). Never create a
-      // second adapter behind their back.
-      if (typeof host.withAdapter==='function') {
-        let prepared;
-        const adapter=await host.withAdapter(async hostBinding=>{
-          prepared=await prepare(await createBunkiStudyAdapter({...hostBinding,content}));
-          return prepared;
-        });
-        // A paired host guards write operations before publishing its adapter.
-        // Associate that facade only with the catalog and replica we prepared.
-        if (prepared && adapter!==prepared) {
-          if (adapter?.catalog!==prepared.catalog || adapter.store!==prepared.store) throw Error('shared-host-frame-binding-required');
-          presentationBindings.set(adapter,pins);
+      // Retain a privately prepared (unpublished) adapter per host object across transient
+      // host.onReady failures so retrying with an immutable `mode:'fresh'` binding reuses the
+      // prepared adapter instead of failing with `installation-exists`.
+      let adapter = preparedAdaptersByHost.get(host) || null;
+      if (!adapter) {
+        if (typeof host.withAdapter==='function') {
+          let prepared;
+          adapter=await host.withAdapter(async hostBinding=>{
+            prepared=await prepare(await createBunkiStudyAdapter({...hostBinding,content}));
+            return prepared;
+          });
+          // A paired host guards write operations before publishing its adapter.
+          // Associate that facade only with the catalog and replica we prepared.
+          if (prepared && adapter!==prepared) {
+            if (adapter?.catalog!==prepared.catalog || adapter.store!==prepared.store) throw Error('shared-host-frame-binding-required');
+            presentationBindings.set(adapter,pins);
+          }
+        } else {
+          adapter=await prepare(await createBunkiStudyAdapter({...host,content}));
         }
-        if (typeof host.onReady==='function') await host.onReady(adapter);
-        return publishAdapter(adapter);
+        preparedAdaptersByHost.set(host, adapter);
       }
-      const adapter=await prepare(await createBunkiStudyAdapter({...host,content}));
       if (typeof host.onReady==='function') await host.onReady(adapter);
+      preparedAdaptersByHost.delete(host);
       return publishAdapter(adapter);
     }
     // Deliberately isolated preview, never a migration or a production authority.

@@ -21,6 +21,10 @@ const keyOf = target => `${target.t}:${target.id}`;
 const normalizeSuppressionAt = at => {
   if (typeof at === 'number' && Number.isFinite(at)) return at;
   if (typeof at === 'string' && at) {
+    if (/^\d+$/u.test(at.trim())) {
+      const asNum = Number(at.trim());
+      if (Number.isFinite(asNum)) return asNum;
+    }
     const parsed = Date.parse(at);
     if (Number.isFinite(parsed)) return parsed;
   }
@@ -84,25 +88,29 @@ export function parseAssessmentLearning(raw, scope) {
       actionIds.add(action.id);
     }
   }
-  for (const suppression of raw.suppressions) {
+  const normalized = copy(raw);
+  for (const suppression of normalized.suppressions) {
+    const atMs = normalizeSuppressionAt(suppression?.at);
     if (!suppression || typeof suppression.key !== 'string' || !suppression.key.includes(':') ||
-        !Number.isFinite(suppression.at) || !['removed', 'undo-auto-add'].includes(suppression.reason) ||
+        !Number.isFinite(atMs) || !['removed', 'undo-auto-add'].includes(suppression.reason) ||
         !validSuppressionId(suppression.suppressionId))
       fail('invalid-suppression');
+    suppression.at = atMs;
   }
-  if (raw.clearedSuppressions !== undefined) {
-    if (!Array.isArray(raw.clearedSuppressions) || raw.clearedSuppressions.length > 10_000) {
+  if (normalized.clearedSuppressions !== undefined) {
+    if (!Array.isArray(normalized.clearedSuppressions) || normalized.clearedSuppressions.length > 10_000) {
       fail('invalid-cleared-suppressions');
     }
-    for (const cleared of raw.clearedSuppressions) {
+    for (const cleared of normalized.clearedSuppressions) {
+      const atMs = normalizeSuppressionAt(cleared?.at);
       if (!cleared || typeof cleared.key !== 'string' || !cleared.key.includes(':') ||
-          !Number.isFinite(cleared.at) || cleared.reason !== 'removed' ||
+          !Number.isFinite(atMs) || cleared.reason !== 'removed' ||
           !validSuppressionId(cleared.suppressionId)) {
         fail('invalid-cleared-suppression');
       }
+      cleared.at = atMs;
     }
   }
-  const normalized = copy(raw);
   // Canonical form omits empty clearedSuppressions so digests stay byte-identical to legacy records.
   if (Array.isArray(normalized.clearedSuppressions) && normalized.clearedSuppressions.length === 0) {
     delete normalized.clearedSuppressions;
@@ -327,20 +335,23 @@ export function clearRemovedSuppression(record, suppression, { preserveExisting 
     if (suppId && row.suppressionId) return row.suppressionId === suppId;
     return normalizeSuppressionAt(row.at) === atMs;
   };
+  const matchedRows = root.suppressions.filter(matchesTarget);
+  const matchedIds = [...new Set(matchedRows.map((r) => r?.suppressionId).filter((id) => typeof id === 'string' && id))];
+  const resolvedSuppId = suppId || (matchedIds.length === 1 ? matchedIds[0] : null);
   const nextSuppressions = preserveExisting
     ? root.suppressions
     : root.suppressions.filter((row) => !matchesTarget(row));
   const existingCleared = Array.isArray(root.clearedSuppressions) ? root.clearedSuppressions : [];
   const alreadyCleared = existingCleared.some((row) => {
     if (row.key !== suppression.key || row.reason !== 'removed') return false;
-    if (suppId || row.suppressionId) return suppId && row.suppressionId === suppId;
+    if (resolvedSuppId || row.suppressionId) return Boolean(resolvedSuppId && row.suppressionId === resolvedSuppId);
     return normalizeSuppressionAt(row.at) === atMs;
   });
   const clearedEntry = {
     key: suppression.key,
     at: atMs,
     reason: 'removed',
-    ...(suppId ? { suppressionId: suppId } : {}),
+    ...(resolvedSuppId ? { suppressionId: resolvedSuppId } : {}),
   };
   const nextCleared = alreadyCleared ? existingCleared : [...existingCleared, clearedEntry];
   return {

@@ -176,21 +176,22 @@ function projectReceivedAssessments({ snapshot, resolveForm, resolveSubject, at 
   const normalizeAt = (value) => {
     if (typeof value === 'number' && Number.isFinite(value)) return value;
     if (typeof value === 'string' && value) {
+      if (/^\d+$/u.test(value.trim())) {
+        const asNum = Number(value.trim());
+        if (Number.isFinite(asNum)) return asNum;
+      }
       const parsed = Date.parse(value);
       if (Number.isFinite(parsed)) return parsed;
     }
     return NaN;
   };
   const clearedById = new Set();
-  const clearedLegacyAt = new Set();
   const clearedAnyAt = new Set();
   for (const row of learning.clearedSuppressions || []) {
     if (!row || row.reason !== 'removed') continue;
     const atMs = normalizeAt(row.at);
     if (typeof row.suppressionId === 'string' && row.suppressionId) {
       clearedById.add(`${row.key}|${row.suppressionId}`);
-    } else if (Number.isFinite(atMs)) {
-      clearedLegacyAt.add(`${row.key}|${atMs}|removed`);
     }
     if (Number.isFinite(atMs)) {
       clearedAnyAt.add(`${row.key}|${atMs}|removed`);
@@ -198,11 +199,11 @@ function projectReceivedAssessments({ snapshot, resolveForm, resolveSubject, at 
   }
   const isClearedRemoval = (key, atValue, reason, suppressionId = null) => {
     if (reason !== 'removed') return false;
-    const atMs = normalizeAt(atValue);
+    // Exclusive suppressionId match when an explicit ID is present (zero fallthrough to legacy key|at!).
     if (typeof suppressionId === 'string' && suppressionId) {
-      if (clearedById.has(`${key}|${suppressionId}`)) return true;
-      return Number.isFinite(atMs) && clearedLegacyAt.has(`${key}|${atMs}|removed`);
+      return clearedById.has(`${key}|${suppressionId}`);
     }
+    const atMs = normalizeAt(atValue);
     return Number.isFinite(atMs) && clearedAnyAt.has(`${key}|${atMs}|removed`);
   };
   // Splice any already-stored suppression matching an undone removal before re-evaluating replica ops,
@@ -212,6 +213,7 @@ function projectReceivedAssessments({ snapshot, resolveForm, resolveSubject, at 
   );
   const suppressionsByKey = new Map(learning.suppressions.map((row) => [row.key, row]));
   const suppressionKeys = new Set(learning.suppressions.map((row) => row.key));
+  const effectiveViewSuppressedKeys = new Set();
   for (const row of views.learning.suppressions) {
     const key = keyOf(row.target);
     const rowAt = normalizeAt(row.at);
@@ -219,6 +221,7 @@ function projectReceivedAssessments({ snapshot, resolveForm, resolveSubject, at 
     if (isClearedRemoval(key, rowAt, row.reason, rowSuppId)) {
       continue;
     }
+    effectiveViewSuppressedKeys.add(key);
     const existing = suppressionsByKey.get(key);
     if (!existing) {
       const suppression = { key, at: rowAt, reason: row.reason, ...(rowSuppId ? { suppressionId: rowSuppId } : {}) };
@@ -296,6 +299,11 @@ function projectReceivedAssessments({ snapshot, resolveForm, resolveSubject, at 
       if (!derived || keyOf(derived) !== keyOf(action.target)) return false;
       derivedTargets.set(action.id, derived); return true;
     })) { entry.status = 'ineligible'; continue; }
+    const effectiveSuppressedActionIds = new Set(
+      followup.actions
+        .filter((action) => effectiveViewSuppressedKeys.has(keyOf(action.target)))
+        .map((action) => action.id),
+    );
     for (const action of followup.actions) {
       const evidence = followup.evidence.find((row) => row.id === action.evidenceId);
       const item = trusted.form.items.find((row) => row.id === evidence?.item.id);
@@ -306,7 +314,7 @@ function projectReceivedAssessments({ snapshot, resolveForm, resolveSubject, at 
       const row = { id, followupId: followup.followupId, actionId: action.id, key,
         status: 'pending-target', at: before?.at ?? Date.parse(result.endedAt) };
       actionRows.set(id, row);
-      if (suppressionKeys.has(key) || view.suppressedActionIds.includes(action.id) || action.status === 'suppressed' || record.suspended?.[key]) {
+      if (suppressionKeys.has(key) || effectiveSuppressedActionIds.has(action.id) || action.status === 'suppressed' || record.suspended?.[key]) {
         row.status = studied(record, key) && taken.some((target) => keyOf(target) === key) ? 'retained-history' : 'suppressed'; continue;
       }
       const claim = { projectionId: id, followupId: followup.followupId, evidenceId: action.evidenceId,

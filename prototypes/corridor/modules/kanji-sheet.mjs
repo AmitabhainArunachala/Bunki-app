@@ -250,6 +250,7 @@ function isWallOrCatalogKanji(
     kanjiIndexes = null,
     referenceRecords = null,
     skipRecord = null,
+    skipLoaded = null,
     allowUnloadedSingleHan = false,
   } = {},
 ) {
@@ -262,7 +263,14 @@ function isWallOrCatalogKanji(
     return true;
   }
   if (skipRecord) return true;
-  if (allowUnloadedSingleHan && !wallData && !kanjiIndexes && ksIsSingleHan(key)) return true;
+  // Admit unresolved single Han characters whenever ANY lookup catalog (wall, kanjiIndexes, or SKIP)
+  // is not yet loaded so the sheet opens and offers a live Retry instead of failing closed early!
+  const allCatalogsLoaded = Boolean(
+    wallData &&
+      kanjiIndexes?.entries &&
+      (skipLoaded === null ? true : Boolean(skipLoaded)),
+  );
+  if (allowUnloadedSingleHan && !allCatalogsLoaded && ksIsSingleHan(key)) return true;
   return false;
 }
 
@@ -279,6 +287,7 @@ function ksSanitizeComponentLiteral(lit, selfChar) {
 const activeStrokePlayersBySheet = new WeakMap();
 const activeStrokeObserversBySheet = new WeakMap();
 const activeStrokeRemountersBySheet = new WeakMap();
+const pendingLoadRemountersBySheet = new WeakMap();
 
 function destroyKanjiSheetResources(sheet) {
   if (!sheet || typeof sheet !== 'object') return;
@@ -308,6 +317,10 @@ function destroyKanjiSheetResources(sheet) {
  */
 function remountKanjiSheetResources(sheet) {
   if (!sheet || typeof sheet !== 'object') return false;
+  const finalizePendingLoad = pendingLoadRemountersBySheet.get(sheet);
+  if (typeof finalizePendingLoad === 'function') {
+    finalizePendingLoad();
+  }
   if (activeStrokePlayersBySheet.has(sheet)) return true;
   const remount = activeStrokeRemountersBySheet.get(sheet);
   if (typeof remount === 'function') {
@@ -798,6 +811,7 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
     if (typeof deps.loadMissingKanjiData === 'function' && !deps.kanjiDataLoaded) {
       const pending = ksEl(doc, 'div', 'skip-entry-pending');
       sheet.append(pending);
+      let settledState = null; // null | { ok: true } | { ok: false }
       const showRetry = () => {
         if (!pending.isConnected) return;
         const retry = ksEl(doc, 'button', 'skip-retry', ksTx(deps, '漢字の項目を再読込', 'Retry this kanji entry'));
@@ -808,34 +822,47 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
           retry,
         );
       };
+      const applySettled = () => {
+        if (!settledState || !pending.isConnected) return;
+        pendingLoadRemountersBySheet.delete(sheet);
+        if (!settledState.ok) {
+          showRetry();
+          return;
+        }
+        const resolvedNow = buildWallKanjiRecord(ch, {
+          retained: deps.retainedKanjiRecord?.(ch) || null,
+          coreKanji: deps.D?.kanji?.[ch] || null,
+          referenceRecord: deps.kanjiReference?.(ch) || null,
+          wallData: deps.wallData || deps.D?.wall || null,
+          kanjiIndexes: deps.kanjiIndexes || deps.D?.kanjiIndexes || null,
+          skipRecord: deps.getSkipKanji?.(ch) || null,
+        });
+        const lookupComplete =
+          typeof deps.isKanjiLookupReady === 'function' ? Boolean(deps.isKanjiLookupReady()) : true;
+        if (!resolvedNow && !lookupComplete) {
+          showRetry();
+          return;
+        }
+        pending.remove();
+        renderCanonicalKanjiSheet(sheet, node, { ...deps, kanjiDataLoaded: lookupComplete });
+        deps.refreshSaveButton?.();
+      };
       const load = () => {
+        settledState = null;
+        pendingLoadRemountersBySheet.delete(sheet);
         pending.replaceChildren(
           ksEl(doc, 'p', 'skip-status', ksTx(deps, '漢字の項目を読み込み中…', 'Loading this kanji entry…')),
         );
         Promise.resolve(deps.loadMissingKanjiData(ch))
           .then(() => {
-            if (!pending.isConnected) return;
-            const resolvedNow = buildWallKanjiRecord(ch, {
-              retained: deps.retainedKanjiRecord?.(ch) || null,
-              coreKanji: deps.D?.kanji?.[ch] || null,
-              referenceRecord: deps.kanjiReference?.(ch) || null,
-              wallData: deps.wallData || deps.D?.wall || null,
-              kanjiIndexes: deps.kanjiIndexes || deps.D?.kanjiIndexes || null,
-              skipRecord: deps.getSkipKanji?.(ch) || null,
-            });
-            // Never claim "not in this layer" while ANY lookup catalog still failed to load!
-            const lookupComplete =
-              typeof deps.isKanjiLookupReady === 'function' ? Boolean(deps.isKanjiLookupReady()) : true;
-            if (!resolvedNow && !lookupComplete) {
-              showRetry();
-              return;
-            }
-            pending.remove();
-            renderCanonicalKanjiSheet(sheet, node, { ...deps, kanjiDataLoaded: lookupComplete });
-            deps.refreshSaveButton?.();
+            settledState = { ok: true };
+            if (pending.isConnected) applySettled();
+            else pendingLoadRemountersBySheet.set(sheet, applySettled);
           })
           .catch(() => {
-            showRetry();
+            settledState = { ok: false };
+            if (pending.isConnected) applySettled();
+            else pendingLoadRemountersBySheet.set(sheet, applySettled);
           });
       };
       load();
@@ -1729,6 +1756,7 @@ function createKanjiSheetController(deps = {}) {
         kanjiIndexes: deps.kanjiIndexes || deps.D?.kanjiIndexes || null,
         referenceRecords: deps.kanjiReferenceRows?.()?.records || null,
         skipRecord: deps.getSkipKanji?.(key) || null,
+        skipLoaded: deps.skipLoaded ?? null,
         allowUnloadedSingleHan: true,
       });
     },

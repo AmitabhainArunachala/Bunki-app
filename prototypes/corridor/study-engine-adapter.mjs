@@ -74,19 +74,27 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
     ...(subscribeSyncState?{subscribeSyncState}:{}),...(labelForInstallation?{labelForInstallation}:{}),
     ...(transport?{requestNewCards:()=>reserve({store})}:{})});
   const entries = new Map(content.catalog.map(entry=>[entry.taskKey,entry]));
-  const inDeck = (entry,deckId) => deckId === 'shared-grammar' ? entry.module === 'grammar' : entry.player?.deckId === deckId;
+  const liveCatalog = () => backend.catalogEntries();
+  const liveEntry = key => entries.get(key) ?? liveCatalog().find(entry => entry.taskKey === key);
+  const inDeck = (entry,deckId) => {
+    if (deckId === 'shared-grammar') return entry.module === 'grammar';
+    if (entry.player?.deckId) return entry.player.deckId === deckId;
+    // Learner-created manual cards belong to the kotoba module -> kotoba-master deck.
+    if (entry.manual && entry.module === 'kotoba') return deckId === 'kotoba-master';
+    return false;
+  };
   function supported(deckId) { if (!isSharedDeck(deckId) && deckId !== 'shared-grammar') throw Error('unmapped-shared-contract'); }
   return Object.freeze({engine,store,backend,intentJournal:activeIntentJournal,catalog:content.catalog,identity:Object.freeze({...identity}),platform,now,
-    entry:key=>entries.get(key)??backend.catalogEntries().find(entry=>entry.taskKey===key),
-    entries(deckId) { supported(deckId); return content.catalog.filter(entry=>inDeck(entry,deckId)); },
+    entry:key=>liveEntry(key),
+    entries(deckId) { supported(deckId); return liveCatalog().filter(entry=>inDeck(entry,deckId)); },
     sitting(deckId,options={}) { supported(deckId); return backend.sitting({module:moduleForSharedDeck(deckId),...options}); },
-    begin(taskKey,options) { if (!entries.has(taskKey)&&!backend.catalogEntries().some(entry=>entry.taskKey===taskKey)) throw Error('unmapped-shared-task'); return backend.snapshotAttempt(taskKey,options); },
+    begin(taskKey,options) { if (!liveEntry(taskKey)) throw Error('unmapped-shared-task'); return backend.snapshotAttempt(taskKey,options); },
     preview:(attempt,thinkMs)=>backend.preview(attempt,thinkMs),
     submit:intent=>backend.submitCommand(intent),
     resume:intent=>backend.resumeCommand(intent),
     async summary(deckId) {
       supported(deckId); await backend.refresh();
-      const projection=backend.readProjection(),all=content.catalog.filter(e=>inDeck(e,deckId));
+      const projection=backend.readProjection(),all=liveCatalog().filter(e=>inDeck(e,deckId));
       const queue=backend.queue({module:moduleForSharedDeck(deckId)}).filter(e=>inDeck(e,deckId));
       const unseen=queue.filter(e=>!projection.introductions[e.taskKey]).length,due=queue.length-unseen;
       const at=now(),day=studyDayAllowance(projection,at),permits=Object.values(projection.permits);
@@ -95,7 +103,7 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
       const fresh=Math.min(unseen,held,Math.max(0,day.limit-spent));
       let lastReviewedAt = 0;
       for (const review of projection.reviews) {
-        const entry = entries.get(review.taskKey);
+        const entry = liveEntry(review.taskKey);
         if (entry && !review.undoneAt && inDeck(entry, deckId)) lastReviewedAt = Math.max(lastReviewedAt, review.at);
       }
       return {lastReviewedAt,due,fresh,total:due+fresh,words:new Set(all.map(e=>e.noteGuid)).size,
@@ -104,7 +112,7 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
     async missedTerms(deckId,since=0) {
       supported(deckId); await backend.refresh(); const latest=new Map();
       for (const review of backend.readProjection().reviews) {
-        const entry=entries.get(review.taskKey);
+        const entry=liveEntry(review.taskKey);
         if (!entry || !inDeck(entry,deckId) || review.undoneAt || review.effectiveRating!==1 || review.at<since) continue;
         if (!latest.has(entry.term) || latest.get(entry.term).at<review.at) latest.set(entry.term,{term:entry.term,reading:entry.reading||'',at:review.at,deck:deckId});
       }
