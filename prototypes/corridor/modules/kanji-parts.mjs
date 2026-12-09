@@ -2210,17 +2210,28 @@ function kpInferPositionalFormForKanji({
           return { ...spec, visualStrokes: 4, unknown: false };
         }
       }
-      // For equal-stroke positional variants (亻 #9, 刂 #18, 灬 #86, etc.), confirm SKIP
-      // placement agrees before choosing the positional form over the standalone radical.
+      // For equal-stroke positional variants (亻 #9, 刂 #18, 灬 #86, etc.):
+      // ONLY defer to the full canonical radical if KanjiVG explicitly attests the full
+      // radical glyph AND whole-character SKIP disagrees with the variant's position
+      // (e.g. 燃 = 火 + 然 has left 火 in pgComponents and SKIP 1-4-12, NOT bottom 灬).
+      // Otherwise (e.g. 点/無/煎 with 灬, 前 with 刂, 似 with 亻), PRESERVE the attested positional form!
       if (
         !KP_SHORTENED_VARIANT_RADICALS.has(radicalNumber) &&
+        pgSet.has(radRec.glyph) &&
         !kpSkipCompatibleWithSpecPosition(skips, spec.position, spec.visualStrokes)
       ) {
         continue;
       }
       const skipPos = kpInferPositionFromSkips(skips, spec.visualStrokes, spec.position);
       const finalPos =
-        skipPos ?? (skips.length === 0 ? spec.position : spec.position === 'wrap' ? 'wrap' : null);
+        skipPos ??
+        (spec.form === '灬' && skips.some((s) => s.pat === 2)
+          ? 'bottom'
+          : skips.length === 0
+            ? spec.position
+            : spec.position === 'wrap'
+              ? 'wrap'
+              : null);
       return { ...spec, position: finalPos, unknown: false };
     }
   }

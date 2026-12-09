@@ -103,11 +103,37 @@ const IJI_SOURCE_URL =
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 const readJson = (absPath) => JSON.parse(readFileSync(absPath, 'utf8'));
 
-function runVerifySeams(args = []) {
+function resolveTrustedBaseGitRef() {
+  const candidates = [];
+  if (process.env.GITHUB_BASE_REF) {
+    candidates.push(`origin/${process.env.GITHUB_BASE_REF}`, process.env.GITHUB_BASE_REF);
+  }
+  candidates.push(
+    'integrate/bunki-v2-consolidation',
+    'origin/integrate/bunki-v2-consolidation',
+    'origin/main',
+    'main',
+  );
+  for (const ref of candidates) {
+    const res = spawnSync('git', ['merge-base', 'HEAD', ref], {
+      cwd: REPO,
+      encoding: 'utf8',
+    });
+    if (res.status === 0 && res.stdout.trim()) return res.stdout.trim();
+  }
+  const parentRes = spawnSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD~1^{commit}'], {
+    cwd: REPO,
+    encoding: 'utf8',
+  });
+  return parentRes.status === 0 && parentRes.stdout.trim() ? parentRes.stdout.trim() : null;
+}
+
+function runVerifySeams(args = [], extraEnv = null) {
   return spawnSync(process.execPath, [VERIFY_SEAMS, ...args], {
     cwd: REPO,
     encoding: 'utf8',
     timeout: 30_000,
+    ...(extraEnv ? { env: { ...process.env, ...extraEnv } } : {}),
   });
 }
 
@@ -143,16 +169,32 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
     expect(ratchet.zeroImportLeaves).toContain('modules/srs-ui-copy.mjs');
     expect(ratchet.zeroImportLeaves).toContain('modules/voice-lines.mjs');
 
-    const res = runVerifySeams(['--json']);
+    const baseRef = resolveTrustedBaseGitRef();
+    expect(baseRef).toBeTruthy();
+    const res = runVerifySeams(['--json', '--base-git-ref', baseRef]);
     expect(res.status, res.stderr || res.stdout).toBe(0);
     const report = JSON.parse(res.stdout);
     expect(report.ok).toBe(true);
+    expect(report.baseRatchetViolations).toEqual([]);
     expect(report.offendingCycleEdges).toEqual([]);
     expect(report.offendingCycles).toEqual([]);
     expect(report.leafViolations).toEqual([]);
     expect(report.tdzViolations).toEqual([]);
     expect(report.unresolvedImports).toEqual([]);
     expect(report.current.cycleEdgeCount).toBeLessThanOrEqual(ratchet.cycleEdges.length);
+
+    // Negative control (#5): mutating uncapped elementaryCycleCount (199674 -> 49 witness count) on live ratchet MUST FAIL exit 2!
+    const tmp = mkdtempSync(join(tmpdir(), 'bunki-live-ratchet-tamper-'));
+    try {
+      const tampered = { ...ratchet, elementaryCycleCount: ratchet.cycles.length };
+      const tamperedPath = join(tmp, 'tampered-ratchet.json');
+      writeFileSync(tamperedPath, JSON.stringify(tampered, null, 2), 'utf8');
+      const tamperRes = runVerifySeams(['--ratchet', tamperedPath, '--json']);
+      expect(tamperRes.status).toBe(2);
+      expect(JSON.parse(tamperRes.stdout).schemaErrors.length).toBeGreaterThan(0);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 
   test('negative control: swapping one cycle edge for a different edge (same scalar count) exits 2', () => {
@@ -320,6 +362,19 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
         code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nexport const arr = Array.from(g());\n",
       },
       {
+        name: 'array destructuring assignment [x] = g() consumes generator',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nlet x;\n[x] = g();\nvoid x;\n",
+      },
+      {
+        name: 'generator default parameter with explicit undefined argument',
+        code: "import { bVal } from './b.mjs';\nfunction* g(x = bVal) { yield x; }\nexport const it = g(undefined);\n",
+      },
+      {
+        name: 'cyclic imported Set callee in new Set([]) checked before built-in fast path',
+        code: "import { Set } from './b.mjs';\nexport const s = new Set([]);\n",
+        expectedIdentifier: 'Set',
+      },
+      {
         name: 'default export expr',
         code: "import { bVal } from './b.mjs';\nexport default bVal;\n",
       },
@@ -331,7 +386,7 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
         'modules/a.mjs':
           "import { bVal } from './b.mjs';\nexport function aFn() { return bVal; }\n",
         'modules/b.mjs':
-          "import { aFn } from './a.mjs';\nexport const bVal = 42;\nexport function useA() { return aFn(); }\n",
+          "import { aFn } from './a.mjs';\nexport const bVal = 42;\nexport class Set {}\nexport function useA() { return aFn(); }\n",
       },
       (dir) => {
         const ratchet = join(dir, 'ratchet.json');
@@ -351,12 +406,14 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
           expect(report.tdzViolations.length, tc.name).toBeGreaterThan(0);
           expect(report.tdzViolations[0]).toMatchObject({
             file: 'modules/a.mjs',
-            identifier: 'bVal',
+            identifier: tc.expectedIdentifier || 'bVal',
             source: 'modules/b.mjs',
           });
         }
 
-        // Positive control: lexical shadowing, deferred functions, and UNITERATED generator bodies MUST PASS
+        // Positive controls: lexical shadowing, deferred bodies, uniterated generators,
+        // single .next() stopping at first yield, fresh .return()/.throw(), explicit non-undefined arg,
+        // and derived class constructor returning without super() MUST ALL PASS!
         writeFileSync(
           join(dir, 'modules/a.mjs'),
           [
@@ -368,6 +425,23 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
             'function* deferredGen() { yield bVal; }',
             'const genIter = deferredGen();',
             'void genIter;',
+            'function* twoStepGen() { yield 0; yield bVal; }',
+            'const firstOnly = twoStepGen().next();',
+            'void firstOnly;',
+            'const neverStartedRet = deferredGen().return();',
+            'void neverStartedRet;',
+            'function* freshThrowGen() { yield bVal; }',
+            'try { freshThrowGen().throw(new Error("e")); } catch {}',
+            'function withDefault(x = bVal) { return x; }',
+            'const explicitArg = withDefault(1);',
+            'void explicitArg;',
+            'function* genWithDefault(x = bVal) { yield x; }',
+            'const genExplicitArg = genWithDefault(1);',
+            'void genExplicitArg;',
+            'class BaseWithField { x = bVal; constructor() { void bVal; } }',
+            'class SubNoSuper extends BaseWithField { y = bVal; constructor() { return {}; } }',
+            'const noSuperInst = new SubNoSuper();',
+            'void noSuperInst;',
             'class DeferredClass { x = bVal; }',
             'void DeferredClass;',
             'export const deferred = () => bVal;',
@@ -487,6 +561,18 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
           { ...baseDoc, elementaryCyclesSha256: 'not-a-sha' },
           { ...baseDoc, cycleEdges: [...baseDoc.cycleEdges].reverse() }, // unsorted
           { ...baseDoc, cycles: [baseDoc.cycles[0]] }, // leaves cycleEdges uncovered
+          // Non-elementary double walk visiting vertices twice MUST be rejected!
+          (() => {
+            const badWalk =
+              'corridor.js -> modules/a.mjs -> corridor.js -> modules/a.mjs -> corridor.js';
+            const badCycles = [...baseDoc.cycles, badWalk].sort();
+            return {
+              ...baseDoc,
+              elementaryCycleCount: badCycles.length,
+              elementaryCyclesSha256: sha256(badCycles.map((c) => `${c}\n`).join('')),
+              cycles: badCycles,
+            };
+          })(),
         ];
         for (const badDoc of malformedVariants) {
           const badPath = join(dir, 'bad-ratchet.json');
@@ -625,6 +711,22 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
         ]);
         expect(widenedPr.status).toBe(2);
         expect(JSON.parse(widenedPr.stdout).baseRatchetViolations.length).toBeGreaterThan(0);
+
+        // Git I/O failure on `git ls-tree` MUST fail closed (exit 2), NEVER masquerade as initial-migration absent!
+        const fakeBin = join(dir, 'fake-bin');
+        mkdirSync(fakeBin, { recursive: true });
+        const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+        writeFileSync(
+          join(fakeBin, 'git'),
+          `#!/bin/sh\nif [ "$1" = "ls-tree" ]; then echo "fatal: simulated git I/O error" >&2; exit 128; fi\nexec "${realGit}" "$@"\n`,
+          { mode: 0o755 },
+        );
+        const ioErrRes = runVerifySeams(
+          ['--corridor', dir, '--ratchet', ratchet, '--base-git-ref', 'HEAD', '--json'],
+          { PATH: `${fakeBin}:${process.env.PATH}` },
+        );
+        expect(ioErrRes.status).toBe(2);
+        expect(JSON.parse(ioErrRes.stdout).baseRatchetViolations[0]).toMatch(/ls-tree failed/iu);
       },
     );
   }, 30_000);
@@ -1334,6 +1436,47 @@ describe('4. modules/kanji-parts.mjs — 4 identities, explicit directed variant
       total_strokes: 9,
       residual_strokes: 5,
     });
+    // 5c. Attested positional forms preserved even when whole-character SKIP doesn't isolate them!
+    expect(index.disambiguateRadical('点')).toMatchObject({
+      radical_number: 86,
+      radical_form_used: '灬',
+      position: 'bottom',
+      radical_visual_strokes: 4,
+      total_strokes: 9,
+      residual_strokes: 5,
+    });
+    expect(index.disambiguateRadical('無')).toMatchObject({
+      radical_number: 86,
+      radical_form_used: '灬',
+      position: 'bottom',
+      radical_visual_strokes: 4,
+      total_strokes: 12,
+      residual_strokes: 8,
+    });
+    expect(index.disambiguateRadical('煎')).toMatchObject({
+      radical_number: 86,
+      radical_form_used: '灬',
+      position: 'bottom',
+      radical_visual_strokes: 4,
+      total_strokes: 13,
+      residual_strokes: 9,
+    });
+    expect(index.disambiguateRadical('前')).toMatchObject({
+      radical_number: 18,
+      radical_form_used: '刂',
+      radical_visual_strokes: 2,
+      total_strokes: 9,
+      residual_strokes: 7,
+    });
+    // Control: 燃 = 火 + 然 keeps left 火 (NOT nested 灬 inside phonetic 然!)
+    expect(index.disambiguateRadical('燃')).toMatchObject({
+      radical_number: 86,
+      radical_form_used: '火',
+      position: 'left',
+      radical_visual_strokes: 4,
+      total_strokes: 16,
+      residual_strokes: 12,
+    });
 
     expect(index.disambiguateRadical('写')).toMatchObject({
       radical_number: 14,
@@ -1472,6 +1615,7 @@ describe('4. modules/kanji-parts.mjs — 4 identities, explicit directed variant
     const allEntries = Object.entries(kanjiIndexes.entries);
     expect(allEntries.length).toBe(10384);
 
+    let totalEmittedRecords = 0;
     let negativeResiduals = 0;
     let strokeEquationMismatches = 0;
     let emptyLocators = 0;
@@ -1480,6 +1624,7 @@ describe('4. modules/kanji-parts.mjs — 4 identities, explicit directed variant
 
     for (const [ch, rawIdx] of allEntries) {
       const records = index.getDictionaryIndexEntries(ch);
+      totalEmittedRecords += records.length;
       for (const rec of records) {
         if (rec.residual_strokes !== null && rec.residual_strokes < 0) negativeResiduals += 1;
         if (
@@ -1503,19 +1648,21 @@ describe('4. modules/kanji-parts.mjs — 4 identities, explicit directed variant
       }
     }
 
+    expect(totalEmittedRecords).toBe(101416);
     expect(negativeResiduals).toBe(0);
     expect(strokeEquationMismatches).toBe(0);
     expect(emptyLocators).toBe(0);
     expect(expectedNelsonCross).toBe(721);
     expect(emittedNelsonCross).toBe(expectedNelsonCross);
 
-    // 艹 KANJIDIC2 total=6 vs visual=3 mismatch leaves visual/residual null rather than 6 === 3 + 0!
-    const kusaClassical = index
-      .getDictionaryIndexEntries('艹')
-      .find((r) => r.edition === 'kanjidic2-classical');
-    expect(kusaClassical?.total_strokes).toBe(6);
-    expect(kusaClassical?.radical_visual_strokes).toBeNull();
-    expect(kusaClassical?.residual_strokes).toBeNull();
+    // ALL FIVE 艹 edition records leave visual/residual null rather than contradicting 6 === 3 + 0!
+    const kusaAll = index.getDictionaryIndexEntries('艹');
+    expect(kusaAll).toHaveLength(5);
+    for (const rec of kusaAll) {
+      expect(rec.total_strokes).toBe(6);
+      expect(rec.radical_visual_strokes).toBeNull();
+      expect(rec.residual_strokes).toBeNull();
+    }
 
     // Specific regression checks: 罓 classical & 亀 Nelson never emit negative residuals
     const amikashira = index
@@ -1674,6 +1821,47 @@ describe('5. modules/lexical-relations.mjs — V14 exact parity & reading-aware 
     });
     semJoined.words['町'].meaningLinks[0][2].tag = 'MUTATED';
     expect(structuredSem.sem[0][3].tag).toBe('orig');
+
+    // Own-index-only array cloning: sparse array with prototype-defined index 0 NEVER acquires own index 0!
+    const sparseWordArr = new Array(2);
+    sparseWordArr[1] = ['街', 'まち', 'street', 5, true];
+    const sparseNoteArr = new Array(2);
+    sparseNoteArr[1] = 'own-note-item';
+    Object.defineProperty(Array.prototype, 0, {
+      value: ['PROTO_INJECTED', 'まち', 'injected', 9, true],
+      configurable: true,
+      writable: true,
+    });
+    try {
+      const sparseJoined = joinNearAndSkySem({
+        nearData: { words: { 町: { sameNativeReadingOtherKanji: sparseWordArr } }, kanji: {} },
+        skySemData: { sem: [['町', '街', 'syn', sparseNoteArr]] },
+        wordRows: [
+          ['町', 'まち', 'town'],
+          ['街', 'まち', 'street'],
+        ],
+      });
+      expect(
+        Object.prototype.hasOwnProperty.call(
+          sparseJoined.words['町'].sameNativeReadingOtherKanji,
+          0,
+        ),
+      ).toBe(false);
+      expect(
+        Object.prototype.hasOwnProperty.call(
+          sparseJoined.words['町'].sameNativeReadingOtherKanji,
+          1,
+        ),
+      ).toBe(true);
+      expect(
+        Object.prototype.hasOwnProperty.call(sparseJoined.words['町'].meaningLinks[0][2], 0),
+      ).toBe(false);
+      expect(
+        Object.prototype.hasOwnProperty.call(sparseJoined.words['町'].meaningLinks[0][2], 1),
+      ).toBe(true);
+    } finally {
+      delete Array.prototype[0];
+    }
 
     const resolver = createLexicalRelationsResolver({
       sky,

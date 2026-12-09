@@ -111,7 +111,15 @@ function lrFormatStepReason(raw) {
 
 function lrCloneValue(value) {
   if (value === null || typeof value !== 'object') return value;
-  if (Array.isArray(value)) return value.map((item) => lrCloneValue(item));
+  if (Array.isArray(value)) {
+    const out = new Array(value.length);
+    for (let i = 0; i < value.length; i += 1) {
+      if (lrOwns(value, i)) {
+        out[i] = lrCloneValue(value[i]);
+      }
+    }
+    return out;
+  }
   const out = Object.create(null);
   for (const k of Object.keys(value)) {
     Object.defineProperty(out, k, {
