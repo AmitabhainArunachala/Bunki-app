@@ -19,13 +19,14 @@
  *   3. Enforces the pinned ZERO-IMPORT LEAF LIST (`zeroImportLeaves`):
  *      - Every listed leaf must have 0 static imports, 0 `export ... from`, 0 dynamic `import()`.
  *   4. Enforces AST ZERO-TOP-LEVEL-TDZ on every file participating in a cycle using a
- *      **sound conservative top-level call-graph contract**:
- *      - Tracks lexical environments (`declEnv`) with finite may-point-to sets for module-level
- *        and block-local functions, arrows, and classes (`var` hoists to nearest function/module
- *        scope; redeclarations and `=` / `??=` / `||=` / `&&=` assignments union targets, never
- *        erasing untaken-branch targets).
+ *      **sound conservative 0-CFA top-level call-graph contract**:
+ *      - Uses persistent per-AST-declaration 0-CFA binding buckets (`bindingStore`) for local
+ *        functions, arrows, classes, and object literals (`var` hoists for shadowing/binding
+ *        only — never pre-installing initializers before execution; redeclarations and
+ *        `=` / `??=` / `||=` / `&&=` assignments union targets, never erasing untaken branches).
  *      - Loops (`for` statement-before-incrementor, `while`, `do-while`, `for-in`, `for-of`)
- *        iterate to a true finite-lattice fixed point (failing closed if a safety bound is ever hit).
+ *        iterate to a true finite-lattice fixed point over persistent buckets (failing closed
+ *        if the theoretical lattice upper bound is ever exceeded).
  *      - Deferred (body NOT walked):
  *        - Uninvoked `function`, `async function`, `function*`, arrow functions, and uninstantiated
  *          `class` instance fields/methods/constructors.
@@ -33,14 +34,19 @@
  *          contains ZERO `super(...)` call expression (e.g. `constructor() { return {}; }` or
  *          `constructor() { void super.m; return {}; }`).
  *      - Walked IN FULL during module evaluation (in declaration scope `declEnv`, never masked by
- *        caller shadows, with callee snapshots before argument evaluation):
+ *        caller shadows, with exact JS evaluation order: callee expression before snapshot before
+ *        arguments, RHS before LHS destructuring defaults, explicit `super(...)` at call site):
  *        - Every top-level statement/expression, `await`, IIFE, comma-IIFE `(0, () => ...)()`,
- *          `.call`/`.apply`, tagged template, computed property key, class `extends`, class static
- *          fields/blocks, default export expression, and `new Class(...)` instantiation.
+ *          `.call`/`.apply` (unwrapping static array-literal spreads/apply args), tagged template,
+ *          directly invoked object-literal methods (`o.run()`, `o['run']()`), returned callables
+ *          (`make()()`), computed property key, class `extends`, class static fields/blocks,
+ *          default export expression, and `new Class(...)` instantiation (forwarding implicit
+ *          `super(...args)` and explicit `super(...)` args).
  *        - Every synchronously invoked local function, arrow, `async function`, or `function*`
  *          generator (`f()`, `g()`, `const it = g()`, `outer(g())`, `f.call(...)`, `f.apply(...)`)
- *          — walks non-suppressed parameter defaults (skipping `param.initializer` only for
- *          provably non-`undefined` positional args with no prior spread) AND its entire body.
+ *          — evaluates non-suppressed parameter defaults BEFORE body recursion guards (skipping
+ *          `param.initializer` only for provably non-`undefined` positional args with no prior
+ *          unknown spread) AND walks its entire body.
  *   5. CLI modes:
  *      - default: verify current graph against ratchet (exit 0 pass, exit 2 fail)
  *      - `--base-ratchet <path>` / `--base-git-ref <ref>`: enforce monotonic shrinkage vs base
@@ -629,27 +635,13 @@ function unwrapCalleeWithSideEffects(expr) {
   return { callee: current, sideEffects };
 }
 
-function collectBindingNames(nameNode, out) {
-  if (!nameNode) return;
-  if (ts.isIdentifier(nameNode)) {
-    out.add(nameNode.text);
-    return;
-  }
-  if (ts.isObjectBindingPattern(nameNode) || ts.isArrayBindingPattern(nameNode)) {
-    for (const el of nameNode.elements) {
-      if (ts.isOmittedExpression(el)) continue;
-      collectBindingNames(el.name, out);
-    }
-  }
-}
-
-function createScopeEnv(parent = null, { isVarScope = false } = {}) {
+function createScopeEnv(parent = null, { isVarScope = false, ownerKey = 'module' } = {}) {
   return {
     parent,
     isVarScope,
+    ownerKey,
     shadowed: new Set(),
-    functions: new Map(), // name -> Map<key, { key, node, declEnv }>
-    classes: new Map(), // name -> Map<key, { key, node, declEnv }>
+    bindings: new Map(), // local identifier name -> persistent bindingKey in bindingStore
   };
 }
 
@@ -660,35 +652,12 @@ function isNameShadowed(env, name) {
   return false;
 }
 
-function lookupLocalFunctionEntries(env, name) {
+function lookupBindingKey(env, name) {
   for (let cur = env; cur; cur = cur.parent) {
-    if (cur.functions.has(name)) return [...cur.functions.get(name).values()];
-    if (cur.shadowed.has(name)) return [];
+    if (cur.bindings.has(name)) return cur.bindings.get(name);
+    if (cur.shadowed.has(name)) return null;
   }
-  return [];
-}
-
-function lookupLocalClassEntries(env, name) {
-  for (let cur = env; cur; cur = cur.parent) {
-    if (cur.classes.has(name)) return [...cur.classes.get(name).values()];
-    if (cur.shadowed.has(name)) return [];
-  }
-  return [];
-}
-
-function makeTargetEntry(node, declEnv) {
-  return { key: `${node.pos}:${node.end}`, node, declEnv };
-}
-
-function addTargetToMap(map, name, entry) {
-  let bucket = map.get(name);
-  if (!bucket) {
-    bucket = new Map();
-    map.set(name, bucket);
-  }
-  if (bucket.has(entry.key)) return false;
-  bucket.set(entry.key, entry);
-  return true;
+  return null;
 }
 
 function findVarScopeEnv(env) {
@@ -699,34 +668,28 @@ function findVarScopeEnv(env) {
   return cur;
 }
 
-function populateScopeDeclarations(statements, scopeEnv, { shadowNames = true } = {}) {
-  for (const st of statements) {
-    if (ts.isFunctionDeclaration(st) && st.name) {
-      if (shadowNames) scopeEnv.shadowed.add(st.name.text);
-      addTargetToMap(scopeEnv.functions, st.name.text, makeTargetEntry(st, scopeEnv));
-    } else if (ts.isClassDeclaration(st) && st.name) {
-      if (shadowNames) scopeEnv.shadowed.add(st.name.text);
-      addTargetToMap(scopeEnv.classes, st.name.text, makeTargetEntry(st, scopeEnv));
-    } else if (ts.isVariableStatement(st)) {
-      const isLexical = (st.declarationList.flags & (ts.NodeFlags.Let | ts.NodeFlags.Const)) !== 0;
-      const targetEnv = isLexical ? scopeEnv : findVarScopeEnv(scopeEnv);
-      for (const decl of st.declarationList.declarations) {
-        if (shadowNames) {
-          if (isLexical) {
-            collectBindingNames(decl.name, scopeEnv.shadowed);
-          } else if (targetEnv.parent) {
-            collectBindingNames(decl.name, targetEnv.shadowed);
-          }
-        }
-        if (ts.isIdentifier(decl.name) && decl.initializer) {
-          const { callee } = unwrapCalleeWithSideEffects(decl.initializer);
-          if (callee && (ts.isArrowFunction(callee) || ts.isFunctionExpression(callee))) {
-            addTargetToMap(targetEnv.functions, decl.name.text, makeTargetEntry(callee, scopeEnv));
-          } else if (callee && ts.isClassExpression(callee)) {
-            addTargetToMap(targetEnv.classes, decl.name.text, makeTargetEntry(callee, scopeEnv));
-          }
-        }
-      }
+function makeTargetEntry(kind, node, declEnv) {
+  return { kind, key: `${kind}:${node.pos}:${node.end}`, node, declEnv };
+}
+
+function dedupeTargetEntries(entries) {
+  const seen = new Map();
+  for (const e of entries) {
+    if (!seen.has(e.key)) seen.set(e.key, e);
+  }
+  return [...seen.values()];
+}
+
+function collectBindingIdentifiers(nameNode, out) {
+  if (!nameNode) return;
+  if (ts.isIdentifier(nameNode)) {
+    out.push(nameNode);
+    return;
+  }
+  if (ts.isObjectBindingPattern(nameNode) || ts.isArrayBindingPattern(nameNode)) {
+    for (const el of nameNode.elements) {
+      if (ts.isOmittedExpression(el)) continue;
+      collectBindingIdentifiers(el.name, out);
     }
   }
 }
@@ -766,131 +729,75 @@ function isValueAssignmentOp(op) {
   );
 }
 
-function dedupeTargetEntries(entries) {
-  const seen = new Map();
-  for (const e of entries) {
-    if (!seen.has(e.key)) seen.set(e.key, e);
-  }
-  return [...seen.values()];
-}
-
-function resolveFunctionTargets(expr, env) {
-  if (!expr) return [];
-  if (ts.isParenthesizedExpression(expr)) {
-    return resolveFunctionTargets(expr.expression, env);
-  }
-  if (ts.isBinaryExpression(expr)) {
-    const op = expr.operatorToken.kind;
-    if (op === ts.SyntaxKind.CommaToken || op === ts.SyntaxKind.EqualsToken) {
-      return resolveFunctionTargets(expr.right, env);
-    }
-    if (
-      op === ts.SyntaxKind.BarBarToken ||
-      op === ts.SyntaxKind.QuestionQuestionToken ||
-      op === ts.SyntaxKind.AmpersandAmpersandToken ||
-      op === ts.SyntaxKind.QuestionQuestionEqualsToken ||
-      op === ts.SyntaxKind.BarBarEqualsToken ||
-      op === ts.SyntaxKind.AmpersandAmpersandEqualsToken
-    ) {
-      return dedupeTargetEntries([
-        ...resolveFunctionTargets(expr.left, env),
-        ...resolveFunctionTargets(expr.right, env),
-      ]);
-    }
-    return [];
-  }
-  if (ts.isConditionalExpression(expr)) {
-    return dedupeTargetEntries([
-      ...resolveFunctionTargets(expr.whenTrue, env),
-      ...resolveFunctionTargets(expr.whenFalse, env),
-    ]);
-  }
-  if (ts.isArrowFunction(expr) || ts.isFunctionExpression(expr)) {
-    return [makeTargetEntry(expr, env)];
-  }
-  if (ts.isIdentifier(expr)) {
-    return lookupLocalFunctionEntries(env, expr.text);
-  }
-  return [];
-}
-
-function resolveClassTargets(expr, env) {
-  if (!expr) return [];
-  if (ts.isParenthesizedExpression(expr)) {
-    return resolveClassTargets(expr.expression, env);
-  }
-  if (ts.isBinaryExpression(expr)) {
-    const op = expr.operatorToken.kind;
-    if (op === ts.SyntaxKind.CommaToken || op === ts.SyntaxKind.EqualsToken) {
-      return resolveClassTargets(expr.right, env);
-    }
-    if (
-      op === ts.SyntaxKind.BarBarToken ||
-      op === ts.SyntaxKind.QuestionQuestionToken ||
-      op === ts.SyntaxKind.AmpersandAmpersandToken ||
-      op === ts.SyntaxKind.QuestionQuestionEqualsToken ||
-      op === ts.SyntaxKind.BarBarEqualsToken ||
-      op === ts.SyntaxKind.AmpersandAmpersandEqualsToken
-    ) {
-      return dedupeTargetEntries([
-        ...resolveClassTargets(expr.left, env),
-        ...resolveClassTargets(expr.right, env),
-      ]);
-    }
-    return [];
-  }
-  if (ts.isConditionalExpression(expr)) {
-    return dedupeTargetEntries([
-      ...resolveClassTargets(expr.whenTrue, env),
-      ...resolveClassTargets(expr.whenFalse, env),
-    ]);
-  }
-  if (ts.isClassExpression(expr)) {
-    return [makeTargetEntry(expr, env)];
-  }
-  if (ts.isIdentifier(expr)) {
-    return lookupLocalClassEntries(env, expr.text);
-  }
-  return [];
-}
-
-/**
- * Resolve all statically known callable local targets for a CallExpression in `env`
- * (including inline arrows/functions, comma-IIFEs, `.call`/`.apply`, conditionals,
- * and may-point-to local function bindings).
- */
-function resolveCallTargets(callExpr, env) {
-  const { callee } = unwrapCalleeWithSideEffects(callExpr.expression);
-  if (!callee) return { entries: [], mode: 'direct' };
-
+function getStaticPropertyKey(nameNode) {
+  if (!nameNode) return null;
+  if (ts.isIdentifier(nameNode)) return nameNode.text;
   if (
-    ts.isPropertyAccessExpression(callee) &&
-    (callee.name.text === 'call' || callee.name.text === 'apply')
+    ts.isStringLiteral(nameNode) ||
+    ts.isNoSubstitutionTemplateLiteral(nameNode) ||
+    ts.isNumericLiteral(nameNode)
   ) {
-    return {
-      entries: resolveFunctionTargets(callee.expression, env),
-      mode: callee.name.text,
-    };
+    return nameNode.text;
   }
-  return {
-    entries: resolveFunctionTargets(callee, env),
-    mode: 'direct',
-  };
+  if (ts.isComputedPropertyName(nameNode)) {
+    const { callee } = unwrapCalleeWithSideEffects(nameNode.expression);
+    if (
+      callee &&
+      (ts.isStringLiteral(callee) ||
+        ts.isNoSubstitutionTemplateLiteral(callee) ||
+        ts.isNumericLiteral(callee))
+    ) {
+      return callee.text;
+    }
+  }
+  return null;
 }
 
 /**
- * Returns true ONLY when the argument at `paramIndex` (with no preceding `...spread`)
+ * Expand static non-nested `SpreadElement` over an `ArrayLiteralExpression` (`...[a, b]` -> `[a, b]`).
+ * Any non-literal spread becomes `{ unknownSpread: true }`, which conservatively prevents skipping
+ * subsequent parameter defaults and stops positional value binding past that spread.
+ */
+function flattenCallArgs(argNodes) {
+  if (!Array.isArray(argNodes)) return null;
+  const flat = [];
+  for (const arg of argNodes) {
+    if (ts.isSpreadElement(arg)) {
+      const { callee } = unwrapCalleeWithSideEffects(arg.expression);
+      if (callee && ts.isArrayLiteralExpression(callee)) {
+        for (const el of callee.elements) {
+          if (ts.isSpreadElement(el)) {
+            flat.push({ unknownSpread: true });
+          } else if (ts.isOmittedExpression(el)) {
+            flat.push({ omitted: true });
+          } else {
+            flat.push({ expr: el });
+          }
+        }
+      } else {
+        flat.push({ unknownSpread: true });
+      }
+    } else {
+      flat.push({ expr: arg });
+    }
+  }
+  return flat;
+}
+
+/**
+ * Returns true ONLY when the flattened argument at `paramIndex` (with no preceding unknown spread)
  * is a provably non-`undefined` expression (literal, null, object/array literal,
  * function/arrow/class expression, `new` expression, or unary numeric/boolean/bitwise op).
- * Any identifier (e.g. `let arg; g(arg)`), member access, call expression, or `undefined`
+ * Any identifier (e.g. `let arg; g(arg)`), member access, call expression, hole, or `undefined`
  * conservatively returns `false` so `param.initializer` IS walked!
  */
-function isProvablyNonUndefinedArg(callArgs, paramIndex) {
-  if (!Array.isArray(callArgs) || paramIndex >= callArgs.length) return false;
+function isProvablyNonUndefinedArg(flatArgs, paramIndex) {
+  if (!Array.isArray(flatArgs) || paramIndex >= flatArgs.length) return false;
   for (let i = 0; i <= paramIndex; i += 1) {
-    if (ts.isSpreadElement(callArgs[i])) return false;
+    if (flatArgs[i].unknownSpread) return false;
   }
-  const { callee } = unwrapCalleeWithSideEffects(callArgs[paramIndex]);
+  if (flatArgs[paramIndex].omitted || !flatArgs[paramIndex].expr) return false;
+  const { callee } = unwrapCalleeWithSideEffects(flatArgs[paramIndex].expr);
   if (!callee) return false;
   if (
     ts.isNumericLiteral(callee) ||
@@ -924,24 +831,32 @@ function isProvablyNonUndefinedArg(callArgs, paramIndex) {
 }
 
 function countFileLatticeBounds(sf) {
-  let varCount = 0;
+  let bindingCount = 0;
   let defCount = 0;
   const count = (n) => {
     if (
       ts.isFunctionDeclaration(n) ||
       ts.isFunctionExpression(n) ||
       ts.isArrowFunction(n) ||
+      ts.isMethodDeclaration(n) ||
       ts.isClassDeclaration(n) ||
-      ts.isClassExpression(n)
+      ts.isClassExpression(n) ||
+      ts.isObjectLiteralExpression(n)
     ) {
       defCount += 1;
-    } else if (ts.isVariableDeclaration(n) || ts.isParameter(n)) {
-      varCount += 1;
+    }
+    if (
+      ts.isVariableDeclaration(n) ||
+      ts.isParameter(n) ||
+      ts.isFunctionDeclaration(n) ||
+      ts.isClassDeclaration(n)
+    ) {
+      bindingCount += 1;
     }
     ts.forEachChild(n, count);
   };
   count(sf);
-  return Math.max(64, Math.max(1, varCount) * Math.max(1, defCount) + 4);
+  return Math.max(64, Math.max(1, bindingCount) * Math.max(1, defCount) + 4);
 }
 
 export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclicNodeSet) {
@@ -953,14 +868,85 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
   }
   if (cyclicImports.size === 0) return [];
 
-  const rootEnv = createScopeEnv(null, { isVarScope: true });
-  populateScopeDeclarations(sf.statements, rootEnv, { shadowNames: false });
-
+  // Persistent per-AST-declaration 0-CFA value store: bindingKey -> Map<targetKey, ValueEntry>.
+  const bindingStore = new Map();
   const violations = [];
   const violationKeys = new Set();
-  const activeInvocations = new Set();
+  const activeBodies = new Set();
+  const activeParamInits = new Set();
+  const superContextStack = [];
   const maxLoopFixpointPasses = countFileLatticeBounds(sf);
   let stateVersion = 0;
+
+  function getBucketEntries(bindingKey) {
+    const bucket = bindingStore.get(bindingKey);
+    return bucket ? [...bucket.values()] : [];
+  }
+
+  function unionValues(bindingKey, entries) {
+    if (!bindingKey || !entries || entries.length === 0) return;
+    let bucket = bindingStore.get(bindingKey);
+    if (!bucket) {
+      bucket = new Map();
+      bindingStore.set(bindingKey, bucket);
+    }
+    for (const entry of entries) {
+      if (!bucket.has(entry.key)) {
+        bucket.set(entry.key, entry);
+        stateVersion += 1;
+      }
+    }
+  }
+
+  function registerHoistedScopeDeclarations(
+    statements,
+    scopeEnv,
+    { shadowNames = true, hoistFuncValues = true } = {},
+  ) {
+    const varEnv = findVarScopeEnv(scopeEnv);
+    for (const st of statements) {
+      if (ts.isFunctionDeclaration(st) && st.name) {
+        const key = `lex:${scopeEnv.ownerKey}:${st.name.text}`;
+        if (shadowNames) scopeEnv.shadowed.add(st.name.text);
+        scopeEnv.bindings.set(st.name.text, key);
+        if (hoistFuncValues) {
+          unionValues(key, [makeTargetEntry('fn', st, scopeEnv)]);
+        }
+      } else if (ts.isClassDeclaration(st) && st.name) {
+        const key = `lex:${scopeEnv.ownerKey}:${st.name.text}`;
+        if (shadowNames) scopeEnv.shadowed.add(st.name.text);
+        scopeEnv.bindings.set(st.name.text, key);
+      } else if (ts.isVariableStatement(st)) {
+        const isLexical =
+          (st.declarationList.flags & (ts.NodeFlags.Let | ts.NodeFlags.Const)) !== 0;
+        const targetEnv = isLexical ? scopeEnv : varEnv;
+        for (const decl of st.declarationList.declarations) {
+          const idents = [];
+          collectBindingIdentifiers(decl.name, idents);
+          for (const id of idents) {
+            const key = isLexical
+              ? `lex:${scopeEnv.ownerKey}:${id.text}`
+              : `var:${varEnv.ownerKey}:${id.text}`;
+            // Hoist `var` names for shadowing & persistent binding keys ONLY — NEVER pre-install
+            // `var` initializers before execution actually reaches the VariableDeclaration!
+            if (shadowNames) {
+              if (isLexical) {
+                scopeEnv.shadowed.add(id.text);
+              } else if (varEnv.parent) {
+                varEnv.shadowed.add(id.text);
+              }
+            }
+            if (!targetEnv.bindings.has(id.text)) {
+              targetEnv.bindings.set(id.text, key);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const rootEnv = createScopeEnv(null, { isVarScope: true, ownerKey: 'module' });
+  registerHoistedScopeDeclarations(sf.statements, rootEnv, { shadowNames: false });
 
   function recordViolation(node, source, identifierOverride = null) {
     const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
@@ -976,44 +962,246 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     });
   }
 
-  function findAssignmentTargetEnv(env, name) {
-    let targetEnv = env;
-    while (
-      targetEnv.parent &&
-      !targetEnv.shadowed.has(name) &&
-      !targetEnv.functions.has(name) &&
-      !targetEnv.classes.has(name)
-    ) {
-      targetEnv = targetEnv.parent;
-    }
-    return targetEnv;
-  }
-
-  function unionFunctionTargets(targetEnv, name, entries) {
-    for (const entry of entries) {
-      if (addTargetToMap(targetEnv.functions, name, entry)) {
-        stateVersion += 1;
-      }
-    }
-  }
-
-  function unionClassTargets(targetEnv, name, entries) {
-    for (const entry of entries) {
-      if (addTargetToMap(targetEnv.classes, name, entry)) {
-        stateVersion += 1;
-      }
-    }
-  }
-
   function runLoopFixpoint(loopNode, walkIteration) {
     for (let pass = 0; pass < maxLoopFixpointPasses; pass += 1) {
       const before = stateVersion;
       walkIteration();
       if (stateVersion === before) return;
     }
-    // Fail closed if finite-lattice fixpoint somehow exceeded its theoretical upper bound.
     const [firstIdent, firstSource] = cyclicImports.entries().next().value;
     recordViolation(loopNode, firstSource, firstIdent);
+  }
+
+  function resolveObjectPropertyValues(objEntries, propName, visitedReturnFns, visitedObjs) {
+    if (!propName || objEntries.length === 0) return [];
+    const results = [];
+    for (const objEntry of objEntries) {
+      if (objEntry.kind !== 'obj' || visitedObjs.has(objEntry.key)) continue;
+      visitedObjs.add(objEntry.key);
+      for (const prop of objEntry.node.properties) {
+        if (ts.isSpreadAssignment(prop)) {
+          const nested = resolveValueTargets(
+            prop.expression,
+            objEntry.declEnv,
+            visitedReturnFns,
+            visitedObjs,
+          ).filter((e) => e.kind === 'obj');
+          results.push(
+            ...resolveObjectPropertyValues(nested, propName, visitedReturnFns, visitedObjs),
+          );
+          continue;
+        }
+        const key = getStaticPropertyKey(prop.name);
+        if (key !== propName) continue;
+        if (ts.isMethodDeclaration(prop)) {
+          results.push(makeTargetEntry('fn', prop, objEntry.declEnv));
+        } else if (ts.isPropertyAssignment(prop)) {
+          results.push(
+            ...resolveValueTargets(
+              prop.initializer,
+              objEntry.declEnv,
+              visitedReturnFns,
+              visitedObjs,
+            ),
+          );
+        } else if (ts.isShorthandPropertyAssignment(prop)) {
+          results.push(
+            ...resolveValueTargets(prop.name, objEntry.declEnv, visitedReturnFns, visitedObjs),
+          );
+        }
+      }
+    }
+    return dedupeTargetEntries(results);
+  }
+
+  function collectReturnedValues(fnEntry, visitedReturnFns, visitedObjs) {
+    if (visitedReturnFns.has(fnEntry.key) || !fnEntry.node?.body) return [];
+    visitedReturnFns.add(fnEntry.key);
+    const fn = fnEntry.node;
+    const fnEnv = createScopeEnv(fnEntry.declEnv, {
+      isVarScope: true,
+      ownerKey: `${fn.pos}:${fn.end}`,
+    });
+    if ((ts.isFunctionExpression(fn) || ts.isFunctionDeclaration(fn)) && fn.name) {
+      fnEnv.shadowed.add(fn.name.text);
+      fnEnv.bindings.set(fn.name.text, `self:${fn.pos}:${fn.end}`);
+    }
+    for (const param of fn.parameters || []) {
+      const idents = [];
+      collectBindingIdentifiers(param.name, idents);
+      for (const id of idents) {
+        fnEnv.shadowed.add(id.text);
+        fnEnv.bindings.set(id.text, `param:${id.pos}:${id.end}`);
+      }
+    }
+    if (!ts.isBlock(fn.body)) {
+      return resolveValueTargets(fn.body, fnEnv, visitedReturnFns, visitedObjs);
+    }
+    const returned = [];
+    const scanBlock = (blockNode, parentEnv) => {
+      const bEnv = createScopeEnv(parentEnv, { ownerKey: `${blockNode.pos}:${blockNode.end}` });
+      registerHoistedScopeDeclarations(blockNode.statements, bEnv, {
+        shadowNames: true,
+        hoistFuncValues: false,
+      });
+      const scanNode = (n) => {
+        if (!n) return;
+        if (
+          ts.isFunctionDeclaration(n) ||
+          ts.isFunctionExpression(n) ||
+          ts.isArrowFunction(n) ||
+          ts.isClassDeclaration(n) ||
+          ts.isClassExpression(n)
+        ) {
+          return;
+        }
+        if (ts.isReturnStatement(n)) {
+          if (n.expression) {
+            returned.push(
+              ...resolveValueTargets(n.expression, bEnv, visitedReturnFns, visitedObjs),
+            );
+          }
+          return;
+        }
+        if (ts.isBlock(n)) {
+          scanBlock(n, bEnv);
+          return;
+        }
+        ts.forEachChild(n, scanNode);
+      };
+      for (const st of blockNode.statements) scanNode(st);
+    };
+    scanBlock(fn.body, fnEnv);
+    return dedupeTargetEntries(returned);
+  }
+
+  function resolveValueTargets(expr, env, visitedReturnFns = new Set(), visitedObjs = new Set()) {
+    if (!expr) return [];
+    if (ts.isParenthesizedExpression(expr)) {
+      return resolveValueTargets(expr.expression, env, visitedReturnFns, visitedObjs);
+    }
+    if (ts.isBinaryExpression(expr)) {
+      const op = expr.operatorToken.kind;
+      if (op === ts.SyntaxKind.CommaToken || op === ts.SyntaxKind.EqualsToken) {
+        return resolveValueTargets(expr.right, env, visitedReturnFns, visitedObjs);
+      }
+      if (
+        op === ts.SyntaxKind.BarBarToken ||
+        op === ts.SyntaxKind.QuestionQuestionToken ||
+        op === ts.SyntaxKind.AmpersandAmpersandToken ||
+        op === ts.SyntaxKind.QuestionQuestionEqualsToken ||
+        op === ts.SyntaxKind.BarBarEqualsToken ||
+        op === ts.SyntaxKind.AmpersandAmpersandEqualsToken
+      ) {
+        return dedupeTargetEntries([
+          ...resolveValueTargets(expr.left, env, visitedReturnFns, visitedObjs),
+          ...resolveValueTargets(expr.right, env, visitedReturnFns, visitedObjs),
+        ]);
+      }
+      return [];
+    }
+    if (ts.isConditionalExpression(expr)) {
+      return dedupeTargetEntries([
+        ...resolveValueTargets(expr.whenTrue, env, visitedReturnFns, visitedObjs),
+        ...resolveValueTargets(expr.whenFalse, env, visitedReturnFns, visitedObjs),
+      ]);
+    }
+    if (ts.isArrowFunction(expr) || ts.isFunctionExpression(expr)) {
+      return [makeTargetEntry('fn', expr, env)];
+    }
+    if (ts.isClassExpression(expr)) {
+      return [makeTargetEntry('cls', expr, env)];
+    }
+    if (ts.isObjectLiteralExpression(expr)) {
+      return [makeTargetEntry('obj', expr, env)];
+    }
+    if (ts.isIdentifier(expr)) {
+      const key = lookupBindingKey(env, expr.text);
+      return key ? getBucketEntries(key) : [];
+    }
+    if (ts.isPropertyAccessExpression(expr)) {
+      const objTargets = resolveValueTargets(
+        expr.expression,
+        env,
+        visitedReturnFns,
+        visitedObjs,
+      ).filter((e) => e.kind === 'obj');
+      return resolveObjectPropertyValues(objTargets, expr.name.text, visitedReturnFns, visitedObjs);
+    }
+    if (ts.isElementAccessExpression(expr)) {
+      const { callee: keyExpr } = unwrapCalleeWithSideEffects(expr.argumentExpression);
+      const staticKey =
+        keyExpr &&
+        (ts.isStringLiteral(keyExpr) ||
+          ts.isNoSubstitutionTemplateLiteral(keyExpr) ||
+          ts.isNumericLiteral(keyExpr))
+          ? keyExpr.text
+          : null;
+      if (!staticKey) return [];
+      const objTargets = resolveValueTargets(
+        expr.expression,
+        env,
+        visitedReturnFns,
+        visitedObjs,
+      ).filter((e) => e.kind === 'obj');
+      return resolveObjectPropertyValues(objTargets, staticKey, visitedReturnFns, visitedObjs);
+    }
+    if (ts.isCallExpression(expr)) {
+      const callTarget = resolveCallTargets(expr, env, visitedReturnFns, visitedObjs);
+      const returned = [];
+      for (const fnEntry of callTarget.entries) {
+        returned.push(...collectReturnedValues(fnEntry, visitedReturnFns, visitedObjs));
+      }
+      return dedupeTargetEntries(returned);
+    }
+    return [];
+  }
+
+  function resolveCallTargets(
+    callExpr,
+    env,
+    visitedReturnFns = new Set(),
+    visitedObjs = new Set(),
+  ) {
+    const { callee } = unwrapCalleeWithSideEffects(callExpr.expression);
+    if (!callee) return { entries: [], mode: 'direct' };
+
+    if (
+      ts.isPropertyAccessExpression(callee) &&
+      (callee.name.text === 'call' || callee.name.text === 'apply')
+    ) {
+      const innerEntries = resolveValueTargets(
+        callee.expression,
+        env,
+        visitedReturnFns,
+        visitedObjs,
+      ).filter((e) => e.kind === 'fn');
+      if (innerEntries.length > 0) {
+        return { entries: innerEntries, mode: callee.name.text };
+      }
+    }
+    return {
+      entries: resolveValueTargets(callee, env, visitedReturnFns, visitedObjs).filter(
+        (e) => e.kind === 'fn',
+      ),
+      mode: 'direct',
+    };
+  }
+
+  function extractCallArgsForCall(node, mode) {
+    const rawArgs = [...(node.arguments || [])];
+    if (mode === 'apply') {
+      if (rawArgs.length < 2) return [];
+      const { callee } = unwrapCalleeWithSideEffects(rawArgs[1]);
+      if (callee && ts.isArrayLiteralExpression(callee)) {
+        return flattenCallArgs([...callee.elements]);
+      }
+      return null;
+    }
+    if (mode === 'call') {
+      return flattenCallArgs(rawArgs.slice(1));
+    }
+    return flattenCallArgs(rawArgs);
   }
 
   function walkBindingPatternExtras(nameNode, env) {
@@ -1062,143 +1250,189 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     return found;
   }
 
-  function bindCallableParameters(fn, targetEnv, callArgs, callerEnv) {
-    let seenSpread = false;
+  function bindCallableParameters(fn, targetEnv, flatArgs, callerEnv) {
+    let seenUnknownSpread = false;
+    const paramBucketSigs = [];
     for (let idx = 0; idx < fn.parameters.length; idx += 1) {
       const param = fn.parameters[idx];
-      if (Array.isArray(callArgs) && idx < callArgs.length && ts.isSpreadElement(callArgs[idx])) {
-        seenSpread = true;
+      if (Array.isArray(flatArgs) && idx < flatArgs.length && flatArgs[idx].unknownSpread) {
+        seenUnknownSpread = true;
       }
+      const idents = [];
+      collectBindingIdentifiers(param.name, idents);
       if (
         !param.dotDotDotToken &&
         ts.isIdentifier(param.name) &&
-        Array.isArray(callArgs) &&
+        Array.isArray(flatArgs) &&
         callerEnv &&
-        !seenSpread &&
-        idx < callArgs.length
+        !seenUnknownSpread &&
+        idx < flatArgs.length &&
+        flatArgs[idx].expr
       ) {
-        unionFunctionTargets(
-          targetEnv,
-          param.name.text,
-          resolveFunctionTargets(callArgs[idx], callerEnv),
-        );
-        unionClassTargets(
-          targetEnv,
-          param.name.text,
-          resolveClassTargets(callArgs[idx], callerEnv),
-        );
+        const paramKey = `param:${param.name.pos}:${param.name.end}`;
+        unionValues(paramKey, resolveValueTargets(flatArgs[idx].expr, callerEnv));
       }
       walkBindingPatternExtras(param.name, targetEnv);
-      if (param.initializer && !isProvablyNonUndefinedArg(callArgs, idx)) {
-        walk(param.initializer, targetEnv);
-        if (ts.isIdentifier(param.name)) {
-          unionFunctionTargets(
-            targetEnv,
-            param.name.text,
-            resolveFunctionTargets(param.initializer, targetEnv),
-          );
-          unionClassTargets(
-            targetEnv,
-            param.name.text,
-            resolveClassTargets(param.initializer, targetEnv),
-          );
+      if (param.initializer && !isProvablyNonUndefinedArg(flatArgs, idx)) {
+        if (!activeParamInits.has(param)) {
+          activeParamInits.add(param);
+          try {
+            walk(param.initializer, targetEnv);
+            if (ts.isIdentifier(param.name)) {
+              const paramKey = `param:${param.name.pos}:${param.name.end}`;
+              unionValues(paramKey, resolveValueTargets(param.initializer, targetEnv));
+            }
+          } finally {
+            activeParamInits.delete(param);
+          }
         }
       }
-      collectBindingNames(param.name, targetEnv.shadowed);
+      for (const id of idents) {
+        const paramKey = `param:${id.pos}:${id.end}`;
+        targetEnv.shadowed.add(id.text);
+        targetEnv.bindings.set(id.text, paramKey);
+        paramBucketSigs.push(
+          `${paramKey}=[${getBucketEntries(paramKey)
+            .map((e) => e.key)
+            .sort()
+            .join(',')}]`,
+        );
+      }
     }
+    return paramBucketSigs.join(';');
   }
 
   /**
-   * Walk synchronous execution of ANY invoked local function, arrow, `async function`,
+   * Walk synchronous execution of ANY invoked local function, arrow, method, `async function`,
    * or `function*` generator in its DECLARATION scope `declEnv`:
-   *   - Walks parameter binding extras and non-suppressed default initializers.
-   *   - Conservatively walks the ENTIRE body in full (including generator bodies).
+   *   - ALWAYS binds arguments into persistent param buckets & walks non-suppressed parameter
+   *     defaults BEFORE checking the body recursion guard (catches recursive default reads
+   *     like `function f(x = bVal) { if (x === 1) f(); } f(1)`!).
+   *   - Conservatively walks the ENTIRE body in full (including invoked generator bodies).
    */
-  function walkExecutedFunction(fn, declEnv, { callArgs = null, callerEnv = null } = {}) {
+  function walkExecutedFunction(fn, declEnv, { flatArgs = null, callerEnv = null } = {}) {
     if (!fn || !fn.body) return;
-    const fnEnv = createScopeEnv(declEnv, { isVarScope: true });
+    const fnEnv = createScopeEnv(declEnv, { isVarScope: true, ownerKey: `${fn.pos}:${fn.end}` });
     if ((ts.isFunctionExpression(fn) || ts.isFunctionDeclaration(fn)) && fn.name) {
+      const selfKey = `self:${fn.pos}:${fn.end}`;
       fnEnv.shadowed.add(fn.name.text);
-      addTargetToMap(fnEnv.functions, fn.name.text, makeTargetEntry(fn, declEnv));
+      fnEnv.bindings.set(fn.name.text, selfKey);
+      unionValues(selfKey, [makeTargetEntry('fn', fn, declEnv)]);
     }
-    const argSig = Array.isArray(callArgs)
-      ? callArgs
-          .map((arg) =>
-            callerEnv
-              ? [
-                  ...resolveFunctionTargets(arg, callerEnv).map((t) => `f:${t.key}`),
-                  ...resolveClassTargets(arg, callerEnv).map((t) => `c:${t.key}`),
-                ]
-                  .sort()
-                  .join(',')
-              : '',
-          )
-          .join('|')
-      : 'u';
-    const invocationKey = `fn:${fn.pos}:${fn.end}:${argSig}`;
-    if (activeInvocations.has(invocationKey)) return;
-    activeInvocations.add(invocationKey);
+    const paramSig = bindCallableParameters(fn, fnEnv, flatArgs, callerEnv);
+    const bodyKey = `fn:${fn.pos}:${fn.end}:${paramSig}`;
+    if (activeBodies.has(bodyKey)) return;
+    activeBodies.add(bodyKey);
     try {
-      bindCallableParameters(fn, fnEnv, callArgs, callerEnv);
       if (ts.isBlock(fn.body)) {
         walkBlock(fn.body, fnEnv);
       } else {
         walk(fn.body, fnEnv);
       }
     } finally {
-      activeInvocations.delete(invocationKey);
+      activeBodies.delete(bodyKey);
     }
   }
 
-  function walkClassInstantiation(cls, declEnv, callArgs = null, callerEnv = null) {
-    if (!cls || activeInvocations.has(cls)) return;
-    activeInvocations.add(cls);
-    try {
-      const hasExtends = Boolean(
-        cls.heritageClauses?.some((hc) => hc.token === ts.SyntaxKind.ExtendsKeyword),
+  function runSuperAndDerivedFields(ctx, superFlatArgs, superCallerEnv) {
+    ctx.walked = true;
+    const { cls, declEnv, clsEnv } = ctx;
+    for (const hc of cls.heritageClauses || []) {
+      if (hc.token !== ts.SyntaxKind.ExtendsKeyword) continue;
+      for (const typeExpr of hc.types) {
+        const superTargets = resolveValueTargets(typeExpr.expression, declEnv).filter(
+          (e) => e.kind === 'cls',
+        );
+        for (const superClass of superTargets) {
+          walkClassInstantiation(
+            superClass.node,
+            superClass.declEnv,
+            superFlatArgs,
+            superCallerEnv,
+          );
+        }
+      }
+    }
+    for (const member of cls.members) {
+      const isStatic = Boolean(
+        member.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.StaticKeyword),
       );
-      const ctor = cls.members.find((m) => ts.isConstructorDeclaration(m));
-      const invokesSuper = constructorInvokesSuper(ctor);
+      if (!isStatic && ts.isPropertyDeclaration(member) && member.initializer) {
+        walk(member.initializer, clsEnv);
+      }
+    }
+  }
 
-      if (hasExtends && invokesSuper) {
-        for (const hc of cls.heritageClauses) {
-          if (hc.token !== ts.SyntaxKind.ExtendsKeyword) continue;
-          for (const typeExpr of hc.types) {
-            for (const superClass of resolveClassTargets(typeExpr.expression, declEnv)) {
-              walkClassInstantiation(superClass.node, superClass.declEnv, null, null);
+  function walkClassInstantiation(cls, declEnv, flatArgs = null, callerEnv = null) {
+    if (!cls) return;
+    const hasExtends = Boolean(
+      cls.heritageClauses?.some((hc) => hc.token === ts.SyntaxKind.ExtendsKeyword),
+    );
+    const ctor = cls.members.find((m) => ts.isConstructorDeclaration(m));
+    const clsEnv = createScopeEnv(declEnv, { ownerKey: `cls:${cls.pos}:${cls.end}` });
+    if (cls.name) {
+      const selfKey = `self:${cls.pos}:${cls.end}`;
+      clsEnv.shadowed.add(cls.name.text);
+      clsEnv.bindings.set(cls.name.text, selfKey);
+      unionValues(selfKey, [makeTargetEntry('cls', cls, declEnv)]);
+    }
+
+    const ctx = hasExtends ? { cls, declEnv, clsEnv, walked: false } : null;
+    let ctorEnv = null;
+    let paramSig = '';
+    if (ctx && ctor && ctor.body) {
+      superContextStack.push(ctx);
+    }
+    try {
+      if (ctor && ctor.body) {
+        ctorEnv = createScopeEnv(clsEnv, { isVarScope: true, ownerKey: `${ctor.pos}:${ctor.end}` });
+        paramSig = bindCallableParameters(ctor, ctorEnv, flatArgs, callerEnv);
+      }
+      const bodyKey = `cls:${cls.pos}:${cls.end}:${paramSig}`;
+      if (activeBodies.has(bodyKey)) return;
+      activeBodies.add(bodyKey);
+      try {
+        if (!hasExtends) {
+          for (const member of cls.members) {
+            const isStatic = Boolean(
+              member.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.StaticKeyword),
+            );
+            if (!isStatic && ts.isPropertyDeclaration(member) && member.initializer) {
+              walk(member.initializer, clsEnv);
             }
           }
-        }
-      }
-
-      const clsEnv = createScopeEnv(declEnv);
-      if (cls.name) {
-        clsEnv.shadowed.add(cls.name.text);
-        addTargetToMap(clsEnv.classes, cls.name.text, makeTargetEntry(cls, declEnv));
-      }
-      if (!hasExtends || invokesSuper) {
-        for (const member of cls.members) {
-          const isStatic = Boolean(
-            member.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.StaticKeyword),
-          );
-          if (!isStatic && ts.isPropertyDeclaration(member) && member.initializer) {
-            walk(member.initializer, clsEnv);
+          if (ctor && ctor.body) {
+            walkBlock(ctor.body, ctorEnv);
           }
+          return;
         }
-      }
-      if (ctor && ctor.body) {
-        const ctorEnv = createScopeEnv(clsEnv, { isVarScope: true });
-        bindCallableParameters(ctor, ctorEnv, callArgs, callerEnv);
+
+        if (!ctor || !ctor.body) {
+          // Implicit `constructor(...args) { super(...args); }`: forward args directly to Base!
+          runSuperAndDerivedFields(ctx, flatArgs, callerEnv);
+          return;
+        }
+
+        // Explicit derived constructor: trigger superclass ctor + fields at actual `super(...)`
+        // call site so statements before `super()` execute first; fall back conservatively if
+        // syntactic `super(...)` exists inside a pattern not directly executed during the walk.
         walkBlock(ctor.body, ctorEnv);
+        if (!ctx.walked && constructorInvokesSuper(ctor)) {
+          runSuperAndDerivedFields(ctx, null, null);
+        }
+      } finally {
+        activeBodies.delete(bodyKey);
       }
     } finally {
-      activeInvocations.delete(cls);
+      if (ctx && ctor && ctor.body) {
+        superContextStack.pop();
+      }
     }
   }
 
   function walkBlock(blockNode, parentEnv) {
-    const blockEnv = createScopeEnv(parentEnv);
-    populateScopeDeclarations(blockNode.statements, blockEnv, { shadowNames: true });
+    const blockEnv = createScopeEnv(parentEnv, { ownerKey: `${blockNode.pos}:${blockNode.end}` });
+    registerHoistedScopeDeclarations(blockNode.statements, blockEnv, { shadowNames: true });
     for (const st of blockNode.statements) {
       walk(st, blockEnv);
     }
@@ -1214,10 +1448,18 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
         }
       }
     }
-    const clsEnv = createScopeEnv(env);
+    if (ts.isClassDeclaration(node) && node.name) {
+      const bindingKey = lookupBindingKey(env, node.name.text);
+      if (bindingKey) {
+        unionValues(bindingKey, [makeTargetEntry('cls', node, env)]);
+      }
+    }
+    const clsEnv = createScopeEnv(env, { ownerKey: `clsdef:${node.pos}:${node.end}` });
     if (node.name) {
+      const selfKey = `self:${node.pos}:${node.end}`;
       clsEnv.shadowed.add(node.name.text);
-      addTargetToMap(clsEnv.classes, node.name.text, makeTargetEntry(node, env));
+      clsEnv.bindings.set(node.name.text, selfKey);
+      unionValues(selfKey, [makeTargetEntry('cls', node, env)]);
     }
     for (const member of node.members) {
       if (member.name && ts.isComputedPropertyName(member.name)) {
@@ -1278,12 +1520,14 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
             (declFlags & (ts.NodeFlags.Let | ts.NodeFlags.Const)) === 0 &&
             ts.isVariableDeclarationList(node.parent);
           const bindEnv = isVarDecl ? findVarScopeEnv(env) : env;
-          unionFunctionTargets(
-            bindEnv,
-            node.name.text,
-            resolveFunctionTargets(node.initializer, env),
-          );
-          unionClassTargets(bindEnv, node.name.text, resolveClassTargets(node.initializer, env));
+          let bindingKey = bindEnv.bindings.get(node.name.text);
+          if (!bindingKey) {
+            bindingKey = isVarDecl
+              ? `var:${bindEnv.ownerKey}:${node.name.text}`
+              : `lex:${bindEnv.ownerKey}:${node.name.text}`;
+            bindEnv.bindings.set(node.name.text, bindingKey);
+          }
+          unionValues(bindingKey, resolveValueTargets(node.initializer, env));
         }
         walkBindingPatternExtras(node.name, env);
       } else {
@@ -1292,8 +1536,20 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
       return;
     }
 
-    // Reassignment (`=`, `??=`, `||=`, `&&=`) UNIONS local function/class targets into
-    // the variable's may-point-to set (never erases targets from untaken branches!).
+    // Destructuring assignment (`[x = f()] = rhs` / `({ a = f() } = rhs)`):
+    // evaluate RHS FIRST, then LHS defaults!
+    if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      (ts.isArrayLiteralExpression(node.left) || ts.isObjectLiteralExpression(node.left))
+    ) {
+      walk(node.right, env);
+      walk(node.left, env);
+      return;
+    }
+
+    // Reassignment (`=`, `??=`, `||=`, `&&=`) UNIONS local targets into the variable's
+    // persistent 0-CFA bucket (never erases targets from untaken branches!).
     if (
       ts.isBinaryExpression(node) &&
       isValueAssignmentOp(node.operatorToken.kind) &&
@@ -1301,12 +1557,15 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     ) {
       walk(node.left, env);
       walk(node.right, env);
-      const fnTargets = resolveFunctionTargets(node.right, env);
-      const clsTargets = resolveClassTargets(node.right, env);
-      if (fnTargets.length > 0 || clsTargets.length > 0) {
-        const targetEnv = findAssignmentTargetEnv(env, node.left.text);
-        unionFunctionTargets(targetEnv, node.left.text, fnTargets);
-        unionClassTargets(targetEnv, node.left.text, clsTargets);
+      const targets = resolveValueTargets(node.right, env);
+      if (targets.length > 0) {
+        let bindingKey = lookupBindingKey(env, node.left.text);
+        if (!bindingKey) {
+          const varEnv = findVarScopeEnv(env);
+          bindingKey = `var:${varEnv.ownerKey}:${node.left.text}`;
+          varEnv.bindings.set(node.left.text, bindingKey);
+        }
+        unionValues(bindingKey, targets);
       }
       return;
     }
@@ -1317,20 +1576,30 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     }
 
     if (ts.isCallExpression(node)) {
-      // Snapshot callee targets BEFORE evaluating call arguments (exact JS callee-before-args order).
-      const target = resolveCallTargets(node, env);
+      // Explicit `super(...)` inside a derived constructor: evaluate args, then immediately
+      // run superclass constructor (with forwarded args) and derived instance fields!
+      if (node.expression.kind === ts.SyntaxKind.SuperKeyword) {
+        for (const arg of node.arguments || []) walk(arg, env);
+        if (superContextStack.length > 0) {
+          const ctx = superContextStack[superContextStack.length - 1];
+          runSuperAndDerivedFields(ctx, flattenCallArgs([...(node.arguments || [])]), env);
+        }
+        return;
+      }
+
+      // Exact JS evaluation order:
+      //   1. Evaluate callee expression (e.g. `(f = () => bVal, f)()`)
+      //   2. Snapshot callee targets BEFORE walking call arguments (`safe(safe = () => bVal)`)
+      //   3. Evaluate call arguments
+      //   4. Invoke snapshotted targets
       walk(node.expression, env);
+      const target = resolveCallTargets(node, env);
       for (const arg of node.arguments || []) walk(arg, env);
       if (target.entries.length > 0) {
-        const callArgs =
-          target.mode === 'apply'
-            ? null
-            : target.mode === 'call'
-              ? [...(node.arguments || [])].slice(1)
-              : [...(node.arguments || [])];
+        const flatArgs = extractCallArgsForCall(node, target.mode);
         for (const entry of target.entries) {
           walkExecutedFunction(entry.node, entry.declEnv, {
-            callArgs,
+            flatArgs,
             callerEnv: env,
           });
         }
@@ -1339,30 +1608,30 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     }
 
     if (ts.isNewExpression(node)) {
-      const classTargets = resolveClassTargets(node.expression, env);
-      const fnTargets = resolveFunctionTargets(node.expression, env);
       walk(node.expression, env);
+      const targets = resolveValueTargets(node.expression, env);
       for (const arg of node.arguments || []) walk(arg, env);
-      const callArgs = [...(node.arguments || [])];
-      for (const clsEntry of classTargets) {
-        walkClassInstantiation(clsEntry.node, clsEntry.declEnv, callArgs, env);
-      }
-      for (const fnEntry of fnTargets) {
-        walkExecutedFunction(fnEntry.node, fnEntry.declEnv, {
-          callArgs,
-          callerEnv: env,
-        });
+      const flatArgs = flattenCallArgs([...(node.arguments || [])]);
+      for (const entry of targets) {
+        if (entry.kind === 'cls') {
+          walkClassInstantiation(entry.node, entry.declEnv, flatArgs, env);
+        } else if (entry.kind === 'fn') {
+          walkExecutedFunction(entry.node, entry.declEnv, {
+            flatArgs,
+            callerEnv: env,
+          });
+        }
       }
       return;
     }
 
     if (ts.isTaggedTemplateExpression(node)) {
-      const fnTargets = resolveFunctionTargets(node.tag, env);
       walk(node.tag, env);
+      const fnTargets = resolveValueTargets(node.tag, env).filter((e) => e.kind === 'fn');
       walk(node.template, env);
       for (const fnEntry of fnTargets) {
         walkExecutedFunction(fnEntry.node, fnEntry.declEnv, {
-          callArgs: null,
+          flatArgs: null,
           callerEnv: env,
         });
       }
@@ -1375,12 +1644,25 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     }
 
     if (ts.isForStatement(node)) {
-      const loopEnv = createScopeEnv(env);
+      const loopEnv = createScopeEnv(env, { ownerKey: `for:${node.pos}:${node.end}` });
       if (node.initializer && ts.isVariableDeclarationList(node.initializer)) {
         const isLexical = (node.initializer.flags & (ts.NodeFlags.Let | ts.NodeFlags.Const)) !== 0;
-        if (isLexical) {
-          for (const decl of node.initializer.declarations) {
-            collectBindingNames(decl.name, loopEnv.shadowed);
+        const bindEnv = isLexical ? loopEnv : findVarScopeEnv(loopEnv);
+        for (const decl of node.initializer.declarations) {
+          const idents = [];
+          collectBindingIdentifiers(decl.name, idents);
+          for (const id of idents) {
+            const key = isLexical
+              ? `lex:${loopEnv.ownerKey}:${id.text}`
+              : `var:${bindEnv.ownerKey}:${id.text}`;
+            if (isLexical) {
+              loopEnv.shadowed.add(id.text);
+            } else if (bindEnv.parent) {
+              bindEnv.shadowed.add(id.text);
+            }
+            if (!bindEnv.bindings.has(id.text)) {
+              bindEnv.bindings.set(id.text, key);
+            }
           }
         }
       }
@@ -1410,12 +1692,25 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     }
 
     if (ts.isForInStatement(node) || ts.isForOfStatement(node)) {
-      const loopEnv = createScopeEnv(env);
+      const loopEnv = createScopeEnv(env, { ownerKey: `forx:${node.pos}:${node.end}` });
       if (ts.isVariableDeclarationList(node.initializer)) {
         const isLexical = (node.initializer.flags & (ts.NodeFlags.Let | ts.NodeFlags.Const)) !== 0;
-        if (isLexical) {
-          for (const decl of node.initializer.declarations) {
-            collectBindingNames(decl.name, loopEnv.shadowed);
+        const bindEnv = isLexical ? loopEnv : findVarScopeEnv(loopEnv);
+        for (const decl of node.initializer.declarations) {
+          const idents = [];
+          collectBindingIdentifiers(decl.name, idents);
+          for (const id of idents) {
+            const key = isLexical
+              ? `lex:${loopEnv.ownerKey}:${id.text}`
+              : `var:${bindEnv.ownerKey}:${id.text}`;
+            if (isLexical) {
+              loopEnv.shadowed.add(id.text);
+            } else if (bindEnv.parent) {
+              bindEnv.shadowed.add(id.text);
+            }
+            if (!bindEnv.bindings.has(id.text)) {
+              bindEnv.bindings.set(id.text, key);
+            }
           }
         }
       }
@@ -1428,10 +1723,15 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     }
 
     if (ts.isCatchClause(node)) {
-      const catchEnv = createScopeEnv(env);
+      const catchEnv = createScopeEnv(env, { ownerKey: `catch:${node.pos}:${node.end}` });
       if (node.variableDeclaration) {
         walkBindingPatternExtras(node.variableDeclaration.name, catchEnv);
-        collectBindingNames(node.variableDeclaration.name, catchEnv.shadowed);
+        const idents = [];
+        collectBindingIdentifiers(node.variableDeclaration.name, idents);
+        for (const id of idents) {
+          catchEnv.shadowed.add(id.text);
+          catchEnv.bindings.set(id.text, `lex:${catchEnv.ownerKey}:${id.text}`);
+        }
       }
       walkBlock(node.block, catchEnv);
       return;
@@ -1439,9 +1739,9 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
 
     if (ts.isSwitchStatement(node)) {
       walk(node.expression, env);
-      const switchEnv = createScopeEnv(env);
+      const switchEnv = createScopeEnv(env, { ownerKey: `switch:${node.pos}:${node.end}` });
       for (const clause of node.caseBlock.clauses) {
-        populateScopeDeclarations(clause.statements, switchEnv, { shadowNames: true });
+        registerHoistedScopeDeclarations(clause.statements, switchEnv, { shadowNames: true });
       }
       for (const clause of node.caseBlock.clauses) {
         if (ts.isCaseClause(clause)) walk(clause.expression, switchEnv);

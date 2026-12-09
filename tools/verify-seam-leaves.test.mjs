@@ -14,7 +14,7 @@
  *      - Enforces AST Zero-Top-Level-TDZ on cyclic modules (direct reads, IIFEs, comma IIFEs,
  *        named local sync calls, `new C()` / `new class {}()` instance fields, computed keys,
  *        class `extends`, static fields, default exports exit 2; lexical shadowing, deferred
- *        function bodies, and uniterated generators pass).
+ *        function bodies, and uninvoked generators pass).
  *      - Uses real ESM URL resolution (query/hash stripping + fail-closed unresolved relative
  *        imports) and bounded polynomial failure on dense SCC regressions.
  *      - Fails closed on `--init` overwrite (`EEXIST`), malformed ratchets, and `--base-ratchet`
@@ -500,6 +500,74 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
         code: "import { bVal } from './b.mjs';\nconst safe = () => 1;\nlet f0 = () => bVal;\nlet f1 = safe, f2 = safe, f3 = safe, f4 = safe, f5 = safe, f6 = safe, f7 = safe, f8 = safe, f9 = safe;\nfor (let i = 0; i < 10; i++) {\n  f9();\n  f9 = f8; f8 = f7; f7 = f6; f6 = f5; f5 = f4; f4 = f3; f3 = f2; f2 = f1; f1 = f0;\n}\n",
       },
       {
+        name: 'callee expression side effect runs before callee snapshot ((f = () => bVal, f)())',
+        code: "import { bVal } from './b.mjs';\nlet f = () => 1;\n(f = () => bVal, f)();\n",
+      },
+      {
+        name: 'persistent 0-CFA param bucket preserves closure union across repeated calls',
+        code: "import { bVal } from './b.mjs';\nlet saved;\nfunction store(f) { saved = () => f(); }\nstore(() => 0);\nstore(() => bVal);\nsaved();\n",
+      },
+      {
+        name: 'literal spread unwrapping propagates callback (run(...[() => bVal]))',
+        code: "import { bVal } from './b.mjs';\nfunction run(f) { f(); }\nrun(...[() => bVal]);\n",
+      },
+      {
+        name: 'apply static array literal propagates callback (run.apply(null, [() => bVal]))',
+        code: "import { bVal } from './b.mjs';\nfunction run(f) { f(); }\nrun.apply(null, [() => bVal]);\n",
+      },
+      {
+        name: 'implicit super(...args) forwards arguments into Base constructor',
+        code: "import { bVal } from './b.mjs';\nclass Base { constructor(f) { f(); } }\nclass Sub extends Base {}\nexport const inst = new Sub(() => bVal);\n",
+      },
+      {
+        name: 'explicit super() executes after prior constructor statements (f = () => bVal; super())',
+        code: "import { bVal } from './b.mjs';\nlet f = () => 1;\nclass Base { x = f(); }\nclass Sub extends Base { constructor() { f = () => bVal; super(); } }\nexport const inst = new Sub();\n",
+      },
+      {
+        name: 'explicit super(() => bVal) forwards arguments into Base constructor',
+        code: "import { bVal } from './b.mjs';\nclass Base { constructor(f) { f(); } }\nclass Sub extends Base { constructor() { super(() => bVal); } }\nexport const inst = new Sub();\n",
+      },
+      {
+        name: 'recursive call evaluates default parameter BEFORE body recursion guard',
+        code: "import { bVal } from './b.mjs';\nfunction f(x = bVal) { if (x === 1) f(); }\nf(1);\n",
+      },
+      {
+        name: 'array destructuring assignment evaluates RHS before LHS default ([x = f()] = (f = () => bVal, [undefined]))',
+        code: "import { bVal } from './b.mjs';\nlet f = () => 1;\nlet x;\n[x = f()] = (f = () => bVal, [undefined]);\nvoid x;\n",
+      },
+      {
+        name: 'array destructuring binding evaluates RHS before LHS default (const [x = f()] = (f = () => bVal, [undefined]))',
+        code: "import { bVal } from './b.mjs';\nlet f = () => 1;\nconst [x = f()] = (f = () => bVal, [undefined]);\nvoid x;\n",
+      },
+      {
+        name: 'inline object-literal method invocation (({ run() { return bVal; } }).run())',
+        code: "import { bVal } from './b.mjs';\n({ run() { return bVal; } }).run();\n",
+      },
+      {
+        name: 'named object-literal method invocation (o.run())',
+        code: "import { bVal } from './b.mjs';\nconst o = { run() { return bVal; } };\no.run();\n",
+      },
+      {
+        name: 'bracket object-literal property callable invocation (o["run"]())',
+        code: "import { bVal } from './b.mjs';\nconst o = { run: () => bVal };\no['run']();\n",
+      },
+      {
+        name: 'returned callable invoked immediately (make()())',
+        code: "import { bVal } from './b.mjs';\nfunction make() { return () => bVal; }\nmake()();\n",
+      },
+      {
+        name: 'concise arrow returning callable invoked immediately',
+        code: "import { bVal } from './b.mjs';\nconst make = () => () => bVal;\nmake()();\n",
+      },
+      {
+        name: 'passthrough wrapper returning parameter callable (wrap(() => bVal)())',
+        code: "import { bVal } from './b.mjs';\nfunction wrap(f) { return f; }\nwrap(() => bVal)();\n",
+      },
+      {
+        name: 'returned object literal method invoked immediately (makeObj().run())',
+        code: "import { bVal } from './b.mjs';\nfunction makeObj() { return { run() { return bVal; } }; }\nmakeObj().run();\n",
+      },
+      {
         name: 'default export expr',
         code: "import { bVal } from './b.mjs';\nexport default bVal;\n",
       },
@@ -561,6 +629,11 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
             'void genExplicitArg;',
             'let safeFirst = () => 1;',
             'safeFirst(safeFirst = () => bVal);',
+            'const safeLoopFn = () => 1;',
+            'for (let i = 0; i < 3; i++) { const copy = safeLoopFn; copy(); }',
+            'var hoistedLater = () => 1;',
+            'hoistedLater();',
+            'var hoistedLater = () => bVal;',
             'class BaseWithField { x = bVal; constructor() { void bVal; } }',
             'class SubNoSuper extends BaseWithField { y = bVal; constructor() { return {}; } }',
             'class SubSuperPropOnly extends BaseWithField { y = bVal; constructor() { void super.prop; return {}; } }',
