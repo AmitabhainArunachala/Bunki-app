@@ -779,7 +779,21 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
     });
     try {
       if (typeof globalThis.dispatchEvent === 'function' && typeof globalThis.CustomEvent === 'function') {
-        globalThis.dispatchEvent(new globalThis.CustomEvent('bunki-practice-once-closed', { detail: { mode } }));
+        globalThis.dispatchEvent(
+          new globalThis.CustomEvent('bunki-practice-once-closed', {
+            detail: {
+              mode,
+              invokerFocus: {
+                wordAction: invokerWordAction,
+                practiceOnce: invokerPracticeOnce,
+                familiarityTap: invoker?.dataset?.familiarityTap || null,
+                draftId: invokerDraftId,
+                draftDisposition: invoker?.dataset?.draftDisposition || null,
+                draftUndo: invoker?.dataset?.draftUndo || null,
+              },
+            },
+          }),
+        );
       }
     } catch {
       /* best-effort observer notification */
