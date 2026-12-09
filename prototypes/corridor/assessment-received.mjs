@@ -292,7 +292,7 @@ function projectReceivedAssessments({ snapshot, resolveForm, resolveSubject, at 
         assessmentQuestionPractice = acceptAssessmentQuestionPractice(assessmentQuestionPractice, target.question);
         sourceFields = { kind: '設問の復習', kindEn: 'question review' }; hasQuestion = true;
       }
-      taken.push({ t, id: targetId, label, ts: row.at, started: row.at, from: null, by: 'assessment',
+      taken.push({ t, id: targetId, label, ts: row.at, from: null, by: 'assessment',
         ...sourceFields,
         assessmentReceivedRef: claim });
       if (t === 'word' && dictionary) deepWords[targetId] ||= dictionary;

@@ -7,8 +7,7 @@
  *   J  the journey: arrival → six questions → explanation, word and grammar branches that
  *      return to the same place → results and Learn → a fresh context → a sentence of
  *      one's own → the return field; progress survives a reload
- *   S  覚える is real: the session's words and targets land in the learner's deck, show on
- *      the lists page (#deck-table / #review-start) and in the app's own due queue
+ *   S  Session follow-ups are saved in the deck. A separate learner action starts review.
  *   M  moments: the samurai cut, the rematch (block and bow), the crane, quiet · playful ·
  *      dramatic, the off switch, reduced motion, Escape/Skip, no stacking, report reachable
  *   R  restart and restore keep sessions exact and leave other storage alone
@@ -28,8 +27,10 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { chromium, webkit } from 'playwright-core';
 import AxeBuilder from '@axe-core/playwright';
+import { readAppRecord, waitForAppRecord } from './record-test-support.mjs';
 import { loadGuidedIndex, loadGuidedSet } from '../guided-session-content.mjs';
 import { setUpDeviceTutor } from './tutor-fixture-support.mjs';
 import {
@@ -59,7 +60,7 @@ const FAULTS = {
   // the bridge claims a card it never wrote: the session says 'added', the deck stays empty
   'deck-lies': {
     file: 'corridor.js',
-    from: "const saved = await toggleTaken(node, label);\n        return saved && guidedTaken(node) ? 'added' : 'failed';",
+    from: "const saved = await commitCapture(node, label, Date.now(), { promote: shouldPromote });\n        syncTrayCount();\n        return saved && guidedTaken(node) ? 'added' : 'failed';",
     to: "return 'added';",
   },
   // progress is never written: a reload must lose it
@@ -572,13 +573,33 @@ async function journey(browser, browserName, viewport) {
     await page.waitForFunction(
       () => document.querySelector('#sheet #sheet-take')?.getAttribute('aria-pressed') === 'true',
     );
+    const savedOutside = await readAppRecord(page);
+    const savedWord = savedOutside.taken.find((row) => row.id === '支障');
     check(
-      'S0 the app’s own entry sheet adds 支障 while the room waits underneath',
-      (await dueKeys(page)).includes('word:支障'),
+      'S0 entry sheet Save keeps 支障 without starting its review',
+      !!savedWord && savedWord.started === undefined && !(await dueKeys(page)).includes('word:支障'),
     );
     await page.locator('#sheet-back').click();
     await page.locator('#sheet').waitFor({ state: 'detached', timeout: 5_000 });
     await page.locator('#mini[data-from="guided"] #mini-take').waitFor({ timeout: 5_000 });
+    await page.locator('#mini #mini-take').click();
+    await page.locator('#mini #mini-review').click();
+    await page.waitForFunction(() => document.getElementById('guided-announcement')?.textContent.includes('支障'));
+    const promoted = await waitForAppRecord(page, (record) =>
+      record.taken.some((row) => row.id === '支障' && Number.isFinite(row.started)),
+    );
+    const startedWord = promoted.taken.find((row) => row.id === '支障');
+    check(
+      'S0a Guided Learn starts that exact row and announces the change without a grade',
+      (await page.locator('#guided-announcement').textContent()) === '支障 · review started' &&
+        (await dueKeys(page)).includes('word:支障') &&
+        !!savedWord &&
+        promoted.taken.filter((row) => row.id === '支障').length === 1 &&
+        isDeepStrictEqual(startedWord, { ...savedWord, started: startedWord.started }) &&
+        isDeepStrictEqual(promoted.srs, savedOutside.srs) &&
+        isDeepStrictEqual(promoted.revlog, savedOutside.revlog) &&
+        (await stored(page)).savedWords.find((row) => row.wordId === 'word_58')?.status === 'existing',
+    );
     check(
       'S0b the word’s slip reads that card as already saved: Saved ✓, live, its lists menu one press away',
       !(await page.locator('#mini #mini-take').isDisabled()) &&
@@ -650,7 +671,7 @@ async function journey(browser, browserName, viewport) {
       finished.learn.flatMap((row) => row.cards.map((card) => [card.key, card.status])),
     );
     check(
-      'S5 each enrolable target was added to the deck',
+      'S5 each supported target was saved in the deck',
       statuses['word:点検'] === 'added' &&
         statuses['grammar:n2-mono-no'] === 'added' &&
         statuses['word:受付'] === 'added' &&
@@ -664,21 +685,20 @@ async function journey(browser, browserName, viewport) {
         .count()) === 1,
     );
     const due = await dueKeys(page);
-    const expected = [
-      'word:専門家',
-      'word:点検',
-      'grammar:n2-mono-no',
-      'word:受付',
-      'word:済ませる',
-    ];
+    const followupIds = ['点検', 'n2-mono-no', '受付', '済ませる'];
+    const followups = (await readAppRecord(page)).taken.filter((card) => followupIds.includes(card.id));
     check(
-      'S7 every session card is new and waiting in the app’s due queue',
-      expected.every((key) => due.includes(key)),
+      'S7 every automatic follow-up is saved without becoming due',
+      followups.length === followupIds.length &&
+        followups.every((card) => card.started === undefined) &&
+        due.length === 2 &&
+        due.includes('word:専門家') &&
+        due.includes('word:支障'),
       JSON.stringify(due),
     );
     check(
       'S8 the results rows read the real deck',
-      (await page.locator('.guided-room .gs-card[data-deck="ready"]').count()) >= 4,
+      (await page.locator('.guided-room .gs-card[data-deck="held-in-deck"]').count()) >= 4,
     );
     await shot(page, dir, '12-results', { full: true });
     await axeClean(page, 'results');
@@ -711,11 +731,11 @@ async function journey(browser, browserName, viewport) {
         ).learn.find((row) => row.id === id)?.removed,
       Q[4],
     );
-    const removedDue = await dueKeys(page);
+    const removedIds = (await readAppRecord(page)).taken.map((row) => row.id);
     check(
       'S9 Remove takes the session’s own cards out of the deck',
-      !removedDue.includes('word:受付') && !removedDue.includes('word:済ませる'),
-      JSON.stringify(removedDue),
+      !removedIds.includes('受付') && !removedIds.includes('済ませる'),
+      JSON.stringify(removedIds),
     );
     await act(page, 'undo', `[data-id="${Q[4]}"]`).click();
     await page.waitForFunction(
@@ -726,11 +746,11 @@ async function journey(browser, browserName, viewport) {
       Q[4],
     );
     await waitNoPending(page);
-    const restoredDue = await dueKeys(page);
+    const restored = (await readAppRecord(page)).taken.filter((row) => ['受付', '済ませる'].includes(row.id));
     check(
-      'S10 Restore puts them back',
-      restoredDue.includes('word:受付') && restoredDue.includes('word:済ませる'),
-      JSON.stringify(restoredDue),
+      'S10 Restore keeps the same follow-ups without starting reviews',
+      restored.length === 2 && restored.every((row) => row.started === undefined),
+      JSON.stringify(restored),
     );
     await page.locator('.guided-room [data-action="nav"][data-view="learn"]').click();
     await shot(page, dir, '13-learn', { full: true });
@@ -826,8 +846,8 @@ async function journey(browser, browserName, viewport) {
     const field = await stored(page);
     check('J18 the practised target is marked practised', field.reviewed.includes(Q[0]));
     check(
-      'J19 the field reads the real deck: 5 session cards and 支障 from the sheet are ready',
-      /review what is ready · 6/u.test(await act(page, 'review').innerText()),
+      'J19 the field offers only the two deliberately started cards',
+      /review what is ready · 2/u.test(await act(page, 'review').innerText()),
       await act(page, 'review').innerText(),
     );
     check(
@@ -886,13 +906,15 @@ async function journey(browser, browserName, viewport) {
       };
     });
     check(
-      'S12 #deck-table counts the six new cards (five from the session, 支障 from the sheet)',
-      counts.newCount === 6,
+      'S12 #deck-table counts the two cards explicitly started',
+      counts.newCount === 2,
       JSON.stringify(counts),
     );
+    await page.getByRole('button', { name: 'start learning 受付', exact: true }).click();
+    await page.waitForFunction(() => window.__KAIRO_SRS__.dueKeys().includes('word:受付'));
     check(
-      'S13 #review-start offers them for review',
-      counts.disabled === false && /6/u.test(counts.start),
+      'S13 starting one saved follow-up adds only that card to review',
+      counts.disabled === false && /2/u.test(counts.start) && (await dueKeys(page)).length === 3,
       JSON.stringify(counts),
     );
     await shot(page, dir, '21-srs-lists', { full: true });

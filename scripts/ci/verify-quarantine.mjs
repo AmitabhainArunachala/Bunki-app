@@ -20,7 +20,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -29,6 +29,7 @@ const REPO_ROOT = resolve(HERE, '../..');
 
 function parseArgs(argv) {
   let quarantinePath = resolve(REPO_ROOT, 'test/quarantine.json');
+  let explicitPath = false;
   let jsonMode = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -38,12 +39,13 @@ function parseArgs(argv) {
       const next = argv[i + 1];
       if (!next) throw new Error('--quarantine requires a file path');
       quarantinePath = isAbsolute(next) ? next : resolve(process.cwd(), next);
+      explicitPath = true;
       i += 1;
     } else {
       throw new Error(`Unknown argument: ${arg}`);
     }
   }
-  return { quarantinePath, jsonMode };
+  return { quarantinePath, explicitPath, jsonMode };
 }
 
 function sha256File(filePath) {
@@ -79,6 +81,49 @@ function main() {
     opts = parseArgs(process.argv.slice(2));
   } catch (error) {
     fail(error.message);
+  }
+
+  if (!opts.explicitPath && !existsSync(opts.quarantinePath)) {
+    const verifierRel = 'prototypes/corridor/tools/verify-learner-journey-parity.mjs';
+    const verifierPath = resolve(REPO_ROOT, verifierRel);
+    const run = spawnSync(process.execPath, [verifierPath, '--json'], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    if (run.error) fail(`Failed to execute verifier: ${run.error.message}`, null, opts.jsonMode);
+    let report;
+    try {
+      report = JSON.parse(run.stdout);
+    } catch (error) {
+      fail(`Verifier did not emit valid JSON: ${error.message}`, { stdout: run.stdout, stderr: run.stderr }, opts.jsonMode);
+    }
+    if (
+      run.status !== 0 ||
+      report.failed !== 0 ||
+      report.errored !== 0 ||
+      report.skipped !== 0 ||
+      report.passed !== report.total
+    ) {
+      fail(
+        'test/quarantine.json is retired, so all learner-journey parity checks must pass',
+        { report },
+        opts.jsonMode,
+      );
+    }
+    const out = {
+      status: 'PASS',
+      quarantineRetired: true,
+      verifier: verifierRel,
+      total: report.total,
+      passed: report.passed,
+      quarantinedExpectedFailures: 0,
+      errored: 0,
+      skipped: 0,
+    };
+    if (opts.jsonMode) process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
+    else console.log(`[quarantine:PASS] Quarantine retired (${out.passed}/${out.total} parity checks passing, 0 quarantined)`);
+    return;
   }
 
   let manifest;

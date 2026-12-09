@@ -1176,6 +1176,15 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(.dictionary-full
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .study-fold { order: 50; margin-top: var(--space-6); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(#word-capture-note, .context-picker) { order: 55; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-sources { order: 90; margin-top: var(--space-4); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ws-near { order: 36; margin-top: var(--space-5); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .official-iji-dokun-fold { order: 37; margin-top: var(--space-4); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ws-encounters { order: 48; margin-top: var(--space-5); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ws-sticky-footer {
+  order: 100;
+  margin-top: var(--space-5);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  border-inline: 1px solid var(--color-rule, var(--line));
+}
 
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses { display: flex; flex-direction: column; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses > .dictionary-homographs { order: 5; margin: 0; padding: 0; background: none; box-shadow: none; }

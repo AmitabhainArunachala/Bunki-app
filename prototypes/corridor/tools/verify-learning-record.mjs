@@ -86,6 +86,7 @@ const names = new Set([
   'reviewCounts', 'srsCardKind', 'SRS_KINDS',
   'aiQuizPending', 'aiQuizStarting', 'aiQuizParse', 'aiQuizCommit', 'aiQuizStart', 'renderAiQuiz',
   'learningEnrollmentPending', 'commitLearningEnrollment', 'captureStorePatch', 'commitCapture',
+  'savedItemNeedsStart', 'promoteSavedItem',
   'srsPrefsPending', 'NODE_KIND', 'YOMI_RT_LABEL', 'dayKey', 'renderMockItem', 'kankenGradeLabel',
   'NEW_PER_DAY_MAX', 'REVIEW_LIMIT_MIN', 'REVIEW_LIMIT_MAX',
   // card-system slice 1: the preset buttons, the pacing steppers and the optional break
@@ -511,6 +512,7 @@ await check('probe-mint-and-evidence-wait-together-and-double-input-cannot-mint-
   assert.equal(f.queue.length, 1); assert.equal(probe.ix, 0); f.ack(false); await promise; assert.deepEqual(f.durable(), before);
   promise = byClass(f.render('renderProbe'), 'g-again').fire(); f.ack(); await promise;
   assert.equal(probe.ix, 1); assert.equal(probe.minted, 1); assert.equal(f.S.taken.length, 2); assert.equal(f.S.obslog[0][4], 1);
+  assert.equal(f.S.taken.find((row) => row.id === word.w)?.started, undefined);
   assert.deepEqual(f.S.srs, before.srs); assert.deepEqual(f.S.revlog, before.revlog);
 });
 await check('preference-step-merges-latest-pacing-without-publishing-unacknowledged-value', async () => {
@@ -1383,7 +1385,10 @@ async function browserChecks() {
           await page.locator('#probe-reveal').click(); const word = await page.locator('.review-front').textContent(); const before = await disk(page);
           await page.locator('[data-probe="wrong"]').evaluate((node) => { node.click(); node.click(); });
           const after = await pollDisk(page, (state) => state.obslog.some((row) => row[1] === 'probe'));
-          assert.equal(after.taken.filter((row) => row.t === 'word' && row.id === word).length, 1);
+          const captures = after.taken.filter((row) => row.t === 'word' && row.id === word);
+          assert.equal(captures.length, 1);
+          assert.equal(captures[0].started, undefined);
+          assert(!await page.evaluate((key) => window.__KAIRO_SRS__.today().keys.includes(key), 'word:' + word));
           assert.equal(after.obslog.filter((row) => row[1] === 'probe' && row[2] === 'word:' + word).length, 1);
           assert.equal(after.taken.length, before.taken.length + 1); assert.deepEqual(after.srs, before.srs); assert.deepEqual(after.revlog, before.revlog);
         });

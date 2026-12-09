@@ -1,0 +1,1478 @@
+/**
+ * Canonical Dependency-Injected KanjiSheet (PR-7).
+ *
+ * Strict invariants:
+ *   - ZERO imports from `../corridor.js` or any cyclic seam (imports ONLY from
+ *     zero-import / acyclic sibling leaves: `./kanji-parts.mjs`, `./lexical-relations.mjs`,
+ *     `./stroke-player.mjs`).
+ *   - ZERO UTF-16 code-unit slicing on kanji surfaces (astral & IVS safe).
+ *   - Strict 4-layer calm progressive disclosure (`DESIGN-LAW.md`):
+ *       Layer 1 — Hero (`Read / Mean`): primary kanji >= 28px, readings, core meaning,
+ *                 calm facts & mastery status. ZERO hero index numbers, ZERO raw internal IDs,
+ *                 ZERO inline legalistic disclaimers.
+ *       Layer 2 — `Write`: unified `stroke-player.mjs` (KanjiVG Tier 0 + approved AnimCJK
+ *                 Tier 1); exact `"KanjiVG 未収録：書き順アニメーションなし"` for unstroked
+ *                 Wall kanji with zero broken controls.
+ *       Layer 3 — `Built / Near` + visually separate Official 文化庁 fold
+ *                 `「同じ訓読みの漢字の使い分け」`: ONE deduplicated visual breakdown
+ *                 via `kanji-parts.mjs` (honest visual/residual strokes, positional radical
+ *                 clarity, directed variants), V14 `Near` via `lexical-relations.mjs`
+ *                 (all interactive secondary kanji >= 18px), strictly separate official fold.
+ *       Layer 4 — `Use` (real compounds/idioms) + collapsed `Books & Dictionaries` fold
+ *                 (edition-scoped `DictionaryIndexEntry` records, Kodansha, SKIP, Nelson,
+ *                 Morohashi) + ONE collapsed `Sources` disclosure at the foot.
+ *   - Unlocks ALL 5,477 Wall kanji cleanly via layered fallback resolution.
+ */
+
+import {
+  createKanjiPartsIndex,
+  disambiguateRadical,
+  getVariantRelations,
+} from './kanji-parts.mjs';
+import {
+  createLexicalRelationsResolver,
+  lookupOfficialIjiDokun,
+} from './lexical-relations.mjs';
+import {
+  MISSING_KANJIVG_MESSAGE,
+  hasKanjiVgStrokes,
+  mountStrokePlayer,
+} from './stroke-player.mjs';
+
+const KS_EDITION_LABELS = Object.freeze({
+  'kanjidic2-classical': ['康熙部首（KANJIDIC2）', 'Classical Kangxi (KANJIDIC2)'],
+  'nelson-classic': ['ネルソン漢英辞典', 'Classic Nelson'],
+  'nelson-new': ['新ネルソン漢英辞典', 'New Nelson'],
+  'halpern-njecd': ['ハルパーン新漢英辞典', 'Halpern NJECD'],
+  'halpern-kkd': ['ハルパーン漢字学習辞典', 'Halpern KKD'],
+  'halpern-kkld': ['講談社 漢字学習字典 (1999)', 'Kodansha KKLD (1999)'],
+  'halpern-kkld-2ed': ['講談社 漢字学習字典 (2013)', 'Kodansha KKLD (2013)'],
+  'heisig-5ed': ['Remembering the Kanji (5th ed.)', 'Heisig RTK (5th ed.)'],
+  'heisig-6ed': ['Remembering the Kanji (6th ed.)', 'Heisig RTK (6th ed.)'],
+  'morohashi-daikanwajiten': ['大漢和辞典（諸橋）', 'Morohashi Daikanwajiten'],
+  'henshall': ['Henshall 漢字ガイド', 'Henshall'],
+  'sh-kk': ['Spahn & Hadamitzky (1989)', 'Spahn & Hadamitzky (1989)'],
+  'sh-kk2': ['Spahn & Hadamitzky (2011)', 'Spahn & Hadamitzky (2011)'],
+  'halpern-skip': ['SKIP 索引', 'Halpern SKIP'],
+  'spahn-hadamitzky-desc': ['S&H 部首画数コード', 'Spahn & Hadamitzky Code'],
+  'four-corner': ['四角号碼', 'Four-Corner Code'],
+  'deroo': ['DeRoo 索引', 'DeRoo Code'],
+});
+
+const KS_INTERNAL_ID_RE = /^(?:kvg:|kanjivg-|example-shard-|kanjidic2:|kanji:U\+|part:)/iu;
+
+const KS_IJI_DEFAULT_URL =
+  'https://www.bunka.go.jp/seisaku/bunkashingikai/kokugo/hokoku/pdf/ijidokun_140221.pdf';
+
+function ksOwns(obj, key) {
+  return obj !== null && obj !== undefined && Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+function ksEl(doc, tag, cls = '', text = null) {
+  const node = doc.createElement(tag);
+  if (cls) node.className = cls;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+function ksTx(deps, ja, en) {
+  if (typeof deps?.tx === 'function') return deps.tx(ja, en);
+  if (typeof deps?.bi === 'function') return deps.bi() ? en : ja;
+  return en;
+}
+
+function ksIsSingleHan(value) {
+  if (typeof value !== 'string' || !value) return false;
+  const scalars = Array.from(value);
+  if (scalars.length !== 1) return false;
+  const cp = scalars[0].codePointAt(0);
+  if (cp == null || (cp >= 0xd800 && cp <= 0xdfff)) return false;
+  return (
+    (cp >= 0x3400 && cp <= 0x4dbf) ||
+    (cp >= 0x4e00 && cp <= 0x9fff) ||
+    (cp >= 0xf900 && cp <= 0xfaff) ||
+    (cp >= 0x20000 && cp <= 0x323af) ||
+    (cp >= 0x2f800 && cp <= 0x2fa1f)
+  );
+}
+
+function ksSplitWallReadings(raw) {
+  return String(raw || '')
+    .trim()
+    .split(/\s+/u)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function ksExtractKanjidicSourceVersion(kanjiIndexes) {
+  const prov = kanjiIndexes?.provenance;
+  const srcWithHash = Array.isArray(kanjiIndexes?.sources)
+    ? kanjiIndexes.sources.find((s) => typeof s?.sha256 === 'string' && /^[0-9a-f]{64}$/u.test(s.sha256))
+    : null;
+  if (!prov?.release || !prov?.dictionaryDate || !prov?.databaseVersion || !srcWithHash?.sha256) {
+    return null;
+  }
+  return {
+    schemaVersion: 1,
+    release: prov.release,
+    archiveSha256: srcWithHash.sha256,
+    dictionaryDate: prov.dictionaryDate,
+    databaseVersion: prov.databaseVersion,
+  };
+}
+
+/**
+ * Resolve a canonical display/saveable kanji record across ALL 5,477 Wall kanji
+ * plus core `D.kanji`, `reference-extra.json`, `kanji-indexes.json`, and `BunkiSkipUI`.
+ * Never mutates input sources.
+ */
+function buildWallKanjiRecord(
+  id,
+  {
+    retained = null,
+    coreKanji = null,
+    referenceRecord = null,
+    wallData = null,
+    kanjiIndexes = null,
+    skipRecord = null,
+  } = {},
+) {
+  if (retained) return retained;
+  if (coreKanji) return coreKanji;
+
+  const idxEntries = kanjiIndexes?.entries || null;
+  const idxEntry = idxEntries && ksOwns(idxEntries, id) ? idxEntries[id] : null;
+  const wallTuple = wallData?.info && ksOwns(wallData.info, id) ? wallData.info[id] : null;
+
+  if (!referenceRecord && !idxEntry && !wallTuple && !skipRecord) return null;
+
+  const on = referenceRecord?.on?.length
+    ? [...referenceRecord.on]
+    : skipRecord?.on?.length
+      ? [...skipRecord.on]
+      : wallTuple
+        ? ksSplitWallReadings(wallTuple[0])
+        : [];
+  const kun = referenceRecord?.kun?.length
+    ? [...referenceRecord.kun]
+    : skipRecord?.kun?.length
+      ? [...skipRecord.kun]
+      : wallTuple
+        ? ksSplitWallReadings(wallTuple[1])
+        : [];
+  const wallMeanings = wallTuple?.[2]
+    ? String(wallTuple[2])
+        .split(/[;,]/u)
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+  const meanings = referenceRecord?.meanings?.length
+    ? [...referenceRecord.meanings]
+    : skipRecord?.meanings?.length
+      ? [...skipRecord.meanings]
+      : wallMeanings;
+  const m =
+    referenceRecord?.m ||
+    skipRecord?.m ||
+    (wallTuple?.[2] ? String(wallTuple[2]).trim() : meanings.join('; '));
+  const st =
+    referenceRecord?.st ??
+    idxEntry?.strokeCounts?.[0] ??
+    skipRecord?.st ??
+    null;
+  const rad =
+    referenceRecord?.rad ??
+    idxEntry?.radicals?.classical ??
+    skipRecord?.rad ??
+    null;
+  const sourceVersion =
+    skipRecord?.sourceVersion || ksExtractKanjidicSourceVersion(kanjiIndexes) || null;
+
+  return {
+    c: id,
+    on,
+    kun,
+    completeOn: referenceRecord?.completeOn || on,
+    completeKun: referenceRecord?.completeKun || kun,
+    m,
+    meanings,
+    st,
+    rad,
+    parts: [],
+    officialReadings: referenceRecord?.officialReadings || [],
+    readingsState: referenceRecord?.readingsState || 'complete',
+    joyoOutsideCore: Boolean(referenceRecord?.joyoOutsideCore),
+    wallUnlocked: Boolean(wallTuple || idxEntry),
+    skipFallback: Boolean(skipRecord?.skipFallback || (!coreKanji && (wallTuple || idxEntry))),
+    ...(sourceVersion ? { sourceVersion } : {}),
+  };
+}
+
+/**
+ * Determine whether a key is a valid unlockable kanji (in D.kanji, 5,477 Wall set,
+ * kanji-indexes.json, reference-extra, or SKIP index).
+ */
+function isWallOrCatalogKanji(
+  key,
+  {
+    coreKanjiMap = null,
+    wallData = null,
+    wallCharsSet = null,
+    kanjiIndexes = null,
+    referenceRecords = null,
+    skipRecord = null,
+    allowUnloadedSingleHan = false,
+  } = {},
+) {
+  if (typeof key !== 'string' || !key) return false;
+  if (coreKanjiMap && ksOwns(coreKanjiMap, key)) return true;
+  if (wallCharsSet && wallCharsSet.has(key)) return true;
+  if (wallData?.info && ksOwns(wallData.info, key)) return true;
+  if (kanjiIndexes?.entries && ksOwns(kanjiIndexes.entries, key)) return true;
+  if (referenceRecords && typeof referenceRecords.has === 'function' && referenceRecords.has(key)) {
+    return true;
+  }
+  if (skipRecord) return true;
+  if (allowUnloadedSingleHan && !wallData && !kanjiIndexes && ksIsSingleHan(key)) return true;
+  return false;
+}
+
+function ksSanitizeComponentLiteral(lit, selfChar) {
+  if (typeof lit !== 'string') return '';
+  const trimmed = lit.trim();
+  if (!trimmed || trimmed === selfChar) return '';
+  if (KS_INTERNAL_ID_RE.test(trimmed)) return '';
+  const scalars = Array.from(trimmed);
+  if (scalars.length > 2) return '';
+  return trimmed;
+}
+
+function ksCollectKanjiIjiEntries(ch, kanjiRel, deps) {
+  const results = [];
+  const seen = new Set();
+  const pushUnique = (rec) => {
+    if (!rec) return;
+    const key = `${rec.id || ''}|${rec.group || ''}|${rec.surface || ''}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    results.push(rec);
+  };
+
+  if (kanjiRel?.officialIjiDokun) {
+    pushUnique(kanjiRel.officialIjiDokun);
+  }
+  if (typeof deps?.getKanjiOfficialIjiEntries === 'function') {
+    for (const rec of deps.getKanjiOfficialIjiEntries(ch) || []) {
+      pushUnique(rec);
+    }
+  } else if (deps?.ijiDokunEntries?.entries && Array.isArray(deps.ijiDokunEntries.entries)) {
+    for (const entry of deps.ijiDokunEntries.entries) {
+      const forms = Array.isArray(entry.forms) ? entry.forms : [];
+      for (const form of forms) {
+        const surfaces = Array.isArray(form.surfaces) ? form.surfaces : [];
+        const matchedSurface = surfaces.find((s) => Array.from(String(s || '')).includes(ch));
+        if (!matchedSurface) continue;
+        const primaryReading = Array.isArray(entry.readings) ? entry.readings[0] || '' : '';
+        const rec =
+          deps.lexicalResolver?.getOfficialIjiDokun?.({
+            surface: matchedSurface,
+            reading: primaryReading,
+            fallbackUnfiltered: true,
+          }) ||
+          lookupOfficialIjiDokun({
+            surface: matchedSurface,
+            reading: primaryReading,
+            ijiDokunSky: deps.ijiDokunSky || null,
+            ijiDokunEntries: deps.ijiDokunEntries,
+            fallbackUnfiltered: true,
+          });
+        if (rec) pushUnique(rec);
+      }
+    }
+  }
+  return results;
+}
+
+/**
+ * Visually Separate Official 文化庁 Fold — `「同じ訓読みの漢字の使い分け」`.
+ * Strictly distinct from app-generated `Near` neighbours; preserves official
+ * `group`, `surface`, `okurigana`, `examples`, `note`, `note_scope`, `source_page`,
+ * CC BY 4.0 licence, official source URL, and no-endorsement attribution.
+ */
+function renderKanjiOfficialIjiFold(doc, records, deps) {
+  if (!Array.isArray(records) || !records.length) return null;
+  const fold = ksEl(doc, 'details', 'kj-sec kj-fold official-iji-dokun-fold');
+  fold.dataset.officialIjiDokun = 'kanji';
+  const summary = ksEl(doc, 'summary', 'official-iji-summary');
+  const title = ksEl(doc, 'span', 'kj-fold-title', '「同じ訓読みの漢字の使い分け」');
+  title.lang = 'ja';
+  const sub = ksEl(
+    doc,
+    'span',
+    'official-iji-badge',
+    ksTx(deps, '文化庁 公式資料', 'Official Agency for Cultural Affairs (文化庁)'),
+  );
+  summary.append(title, sub);
+  fold.append(summary);
+
+  const body = ksEl(doc, 'div', 'kj-fold-body official-iji-body');
+  let primaryMeta = null;
+
+  for (const rec of records) {
+    if (!primaryMeta) primaryMeta = rec;
+    const card = ksEl(doc, 'article', 'official-iji-card');
+    card.dataset.ijiGroup = rec.group || '';
+    if (rec.note_scope) card.dataset.noteScope = rec.note_scope;
+
+    const head = ksEl(doc, 'div', 'official-iji-head');
+    const surf = ksEl(doc, 'span', 'official-iji-surface', rec.surface || '');
+    surf.lang = 'ja';
+    const readingText = rec.reading || (rec.officialReadings || []).join('・');
+    head.append(surf);
+    if (readingText) {
+      const readEl = ksEl(doc, 'span', 'official-iji-reading', readingText);
+      readEl.lang = 'ja';
+      head.append(readEl);
+    }
+    const metaParts = [];
+    const cleanGroup = String(rec.group || '').replace(/^\d+:/u, '');
+    if (cleanGroup) metaParts.push(cleanGroup);
+    if (rec.okurigana) metaParts.push(ksTx(deps, `送り仮名: ${rec.okurigana}`, `okurigana: ${rec.okurigana}`));
+    if (rec.note_scope) metaParts.push(ksTx(deps, `注記範囲: ${rec.note_scope}`, `scope: ${rec.note_scope}`));
+    if (rec.source_page != null) metaParts.push(`p.${rec.source_page}`);
+    if (metaParts.length) {
+      head.append(ksEl(doc, 'span', 'official-iji-meta', metaParts.join(' · ')));
+    }
+    card.append(head);
+
+    const noteText = rec.note || rec.means || '';
+    if (noteText) {
+      const noteEl = ksEl(doc, 'p', 'official-iji-note', noteText);
+      noteEl.lang = 'ja';
+      card.append(noteEl);
+    }
+
+    if (rec.examples) {
+      const exEl = ksEl(doc, 'p', 'official-iji-examples', rec.examples);
+      exEl.lang = 'ja';
+      card.append(exEl);
+    }
+
+    if (Array.isArray(rec.others) && rec.others.length) {
+      const siblings = ksEl(doc, 'div', 'official-iji-others');
+      for (const other of rec.others) {
+        const row = ksEl(doc, 'div', 'official-iji-other-row');
+        const labelText = other.surface || other.written || '';
+        const targetWord =
+          (Array.isArray(other.inTheSky) && other.inTheSky[0]) ||
+          String(labelText).split('・')[0].trim();
+        if (targetWord && typeof deps?.go === 'function') {
+          const btn = ksEl(doc, 'button', 'official-iji-other-btn', labelText);
+          btn.type = 'button';
+          btn.lang = 'ja';
+          btn.addEventListener('click', () => deps.go({ t: 'word', id: targetWord }, { invoker: btn }));
+          row.append(btn);
+        } else {
+          const span = ksEl(doc, 'span', 'official-iji-other-label', labelText);
+          span.lang = 'ja';
+          row.append(span);
+        }
+        if (other.means) {
+          const mSpan = ksEl(doc, 'span', 'official-iji-other-means', other.means);
+          mSpan.lang = 'ja';
+          row.append(mSpan);
+        }
+        siblings.append(row);
+      }
+      card.append(siblings);
+    }
+
+    if (Array.isArray(rec.footnotes) && rec.footnotes.length) {
+      const fnList = ksEl(doc, 'ul', 'official-iji-footnotes');
+      for (const fn of rec.footnotes) {
+        const li = ksEl(doc, 'li', '', String(fn));
+        li.lang = 'ja';
+        fnList.append(li);
+      }
+      card.append(fnList);
+    }
+    body.append(card);
+  }
+
+  if (primaryMeta) {
+    const credit = ksEl(doc, 'div', 'official-iji-credit');
+    const attrLine = ksEl(
+      doc,
+      'p',
+      'fine',
+      `${primaryMeta.attribution || '出典：文化審議会国語分科会「異字同訓」の漢字の使い分け例（報告）（文化庁，平成26年2月21日）を加工して作成'} (${primaryMeta.licence || 'CC BY 4.0'})`,
+    );
+    credit.append(attrLine);
+    const linkWrap = ksEl(doc, 'p', 'fine');
+    const link = ksEl(doc, 'a', 'official-iji-source-link', primaryMeta.source?.url || KS_IJI_DEFAULT_URL);
+    link.href = primaryMeta.source?.url || KS_IJI_DEFAULT_URL;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    linkWrap.append(link);
+    credit.append(linkWrap);
+    if (primaryMeta.noEndorsement) {
+      credit.append(ksEl(doc, 'p', 'fine official-iji-no-endorsement', primaryMeta.noEndorsement));
+    }
+    body.append(credit);
+  }
+
+  fold.append(body);
+  return fold;
+}
+
+/**
+ * Collapsed `Books & Dictionaries` fold (Layer 4).
+ * Holds ALL dictionary index numbers (Kodansha KKLD, Nelson Classic cross-listings,
+ * Morohashi, Halpern SKIP, Heisig, Spahn-Hadamitzky, Four-Corner, DeRoo) with honest
+ * visual/residual stroke counts — ZERO index noise in the hero!
+ */
+function renderKanjiBooksFold(doc, ch, node, { dictEntries = [], kkld = null, readingNotesEl = null }, deps) {
+  const fold = ksEl(doc, 'details', 'kj-sec kj-fold kj-books-fold kj-reference');
+  fold.id = 'kanji-books';
+  fold.dataset.kanjiBooksFold = 'true';
+  fold.open = Boolean(node?.booksOpen);
+  fold.addEventListener('toggle', () => {
+    if (node) node.booksOpen = fold.open;
+  });
+
+  const summary = ksEl(doc, 'summary', 'kj-books-summary');
+  summary.append(
+    ksEl(doc, 'span', 'kj-fold-title', ksTx(deps, '辞書索引', 'Books & Dictionaries')),
+  );
+  const count = dictEntries.length + (kkld ? 1 : 0);
+  if (count > 0) {
+    summary.append(ksEl(doc, 'span', 'kj-fold-count', String(dictEntries.length || count)));
+  }
+  fold.append(summary);
+
+  const body = ksEl(doc, 'div', 'kj-fold-body kj-books-body');
+
+  // Kodansha interactive neighbours + map door (preserved from hero into this calm collapsed fold)
+  if (kkld && (kkld.ed2013 || kkld.ed1999)) {
+    const [ed, number] = kkld.ed2013 ? ['ed2013', kkld.ed2013] : ['ed1999', kkld.ed1999];
+    const kkldWrap = ksEl(doc, 'div', 'kj-books-kkld');
+    const steps = ksEl(doc, 'div', 'kanji-kkld-steps');
+    const near = typeof deps?.kkldNeighbours === 'function' ? deps.kkldNeighbours(ed, number) : null;
+    const makeStep = (id, at, text, ja, en) => {
+      const b = ksEl(doc, 'button', 'kanji-fact kanji-kkld-step', text);
+      b.type = 'button';
+      b.id = id;
+      b.setAttribute('aria-label', ksTx(deps, `${ja} ${at[0]} ${at[1]}`, `${en} ${at[0]}, ${at[1]}`));
+      b.addEventListener('click', () => deps.go?.({ t: 'kanji', id: at[1], from: node?.from }, { invoker: b }));
+      return b;
+    };
+    if (near?.prev) {
+      steps.append(makeStep('kanji-kkld-prev', near.prev, `‹ ${near.prev[0]} ${near.prev[1]}`, '講談社の前の字', 'Previous in Kodansha order:'));
+    }
+    const door = ksEl(
+      doc,
+      'button',
+      'kanji-fact',
+      ed === 'ed2013'
+        ? ksTx(deps, `講談社 ${number}`, `Kodansha ${number}`)
+        : ksTx(deps, `講談社 1999年版 ${number}`, `Kodansha 1999 ${number}`),
+    );
+    door.type = 'button';
+    door.id = 'kanji-kkld-door';
+    door.setAttribute(
+      'aria-label',
+      ksTx(
+        deps,
+        `講談社の番号 ${number} をひらく（番号順のすべての字の中で）`,
+        `Open Kodansha number ${number}, among every kanji in Kodansha order`,
+      ),
+    );
+    door.addEventListener('click', () => deps.openKodanshaLookup?.(ed, number, door));
+    steps.append(door);
+    if (near?.next) {
+      steps.append(makeStep('kanji-kkld-next', near.next, `${near.next[0]} ${near.next[1]} ›`, '講談社の次の字', 'Next in Kodansha order:'));
+    }
+    kkldWrap.append(steps);
+    if (typeof deps?.kkldLine === 'function') {
+      const line = ksEl(doc, 'p', 'fine kkld-chip', `Kodansha ${deps.kkldLine(ch)}`);
+      line.id = 'kanji-kkld';
+      line.title = ksTx(
+        deps,
+        '講談社 漢字学習字典の番号（版ごと）',
+        "Kodansha Kanji Learner's Dictionary entry number, by edition",
+      );
+      kkldWrap.append(line);
+    }
+    body.append(kkldWrap);
+  }
+
+  // Edition-scoped DictionaryIndexEntry table from kanji-parts.mjs
+  if (dictEntries.length) {
+    const list = ksEl(doc, 'dl', 'kj-books-list');
+    for (const entry of dictEntries) {
+      const labelPair = KS_EDITION_LABELS[entry.edition] || [entry.edition, entry.edition];
+      const dt = ksEl(doc, 'dt', 'kj-book-edition', ksTx(deps, labelPair[0], labelPair[1]));
+      if (entry.cross_listed) {
+        dt.append(
+          ksEl(doc, 'span', 'kj-book-cross', ksTx(deps, ' 併載', ' cross-listed')),
+        );
+      }
+      const dd = ksEl(doc, 'dd', 'kj-book-locator');
+      const bits = [];
+      if (entry.locator) bits.push(String(entry.locator));
+      if (entry.radical_glyph != null) {
+        const formText =
+          entry.radical_form_used && entry.radical_form_used !== entry.radical_glyph
+            ? `${entry.radical_form_used} (${entry.radical_glyph})`
+            : entry.radical_glyph;
+        const radPart = ksTx(
+          deps,
+          `部首 ${formText}`,
+          `radical ${formText}`,
+        );
+        if (entry.radical_visual_strokes != null && entry.residual_strokes != null) {
+          bits.push(`${radPart} · ${entry.radical_visual_strokes}+${entry.residual_strokes}`);
+        } else {
+          bits.push(radPart);
+        }
+      }
+      dd.textContent = bits.join(' · ') || '—';
+      if (entry.notes) {
+        dd.append(ksEl(doc, 'span', 'kj-book-note', ` — ${entry.notes}`));
+      }
+      list.append(dt, dd);
+    }
+    body.append(list);
+  }
+
+  if (readingNotesEl && readingNotesEl.childElementCount > 0) {
+    body.append(readingNotesEl);
+  }
+
+  if (typeof deps?.hasSkipLookup === 'function' ? deps.hasSkipLookup() : Boolean(deps?.hasSkipLookup)) {
+    const shapeDoor =
+      typeof deps.entryRow === 'function'
+        ? deps.entryRow(
+            'kj-row',
+            () => deps.go?.({ t: 'skip', id: 'skip:*', from: node?.from }, { invoker: shapeDoor }),
+            ksEl(doc, 'span', 'row-main', ksTx(deps, '形と画数で引く', 'Look up by shape and strokes')),
+          )
+        : ksEl(doc, 'button', 'kj-row', ksTx(deps, '形と画数で引く', 'Look up by shape and strokes'));
+    shapeDoor.id = 'kanji-shape-lookup';
+    body.append(shapeDoor);
+  }
+
+  if (!body.childElementCount) return null;
+  fold.append(body);
+  return fold;
+}
+
+/**
+ * Render the canonical 4-layer KanjiSheet into `sheet` for `node` (`{ t: 'kanji', id }`).
+ * All host state, data tables, and navigation callbacks arrive via `deps` (0 cycles!).
+ */
+function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
+  const doc = deps.document || sheet.ownerDocument || document;
+  const ch = node?.id || '';
+  const retained = deps.retainedKanjiRecord?.(ch) || null;
+  const coreKanji = deps.D?.kanji?.[ch] || null;
+  const referenceRecord = deps.kanjiReference?.(ch) || null;
+  const skipRecord = deps.getSkipKanji?.(ch) || null;
+
+  const k = buildWallKanjiRecord(ch, {
+    retained,
+    coreKanji,
+    referenceRecord,
+    wallData: deps.wallData || deps.D?.wall || null,
+    kanjiIndexes: deps.kanjiIndexes || deps.D?.kanjiIndexes || null,
+    skipRecord,
+  });
+
+  if (!k) {
+    if (typeof deps.loadMissingKanjiData === 'function' && !deps.kanjiDataLoaded) {
+      const pending = ksEl(doc, 'div', 'skip-entry-pending');
+      sheet.append(pending);
+      const load = () => {
+        pending.replaceChildren(
+          ksEl(doc, 'p', 'skip-status', ksTx(deps, '漢字の項目を読み込み中…', 'Loading this kanji entry…')),
+        );
+        Promise.resolve(deps.loadMissingKanjiData(ch))
+          .then(() => {
+            if (!pending.isConnected) return;
+            pending.remove();
+            renderCanonicalKanjiSheet(sheet, node, { ...deps, kanjiDataLoaded: true });
+          })
+          .catch(() => {
+            if (!pending.isConnected) return;
+            const retry = ksEl(doc, 'button', 'skip-retry', ksTx(deps, '漢字の項目を再読込', 'Retry this kanji entry'));
+            retry.type = 'button';
+            retry.addEventListener('click', load);
+            pending.replaceChildren(
+              ksEl(doc, 'p', 'skip-error', ksTx(deps, '項目を読み込めませんでした。', 'This entry could not load.')),
+              retry,
+            );
+          });
+      };
+      load();
+      return;
+    }
+    sheet.append(
+      ksEl(doc, 'div', 'sem-empty', ksTx(deps, 'この字はこの層にない。', 'This kanji is not in this layer.')),
+    );
+    return;
+  }
+
+  // Trigger non-blocking background enrichment if lexical/index datasets haven't arrived yet
+  if (typeof deps.ensureEnrichmentData === 'function') {
+    deps.ensureEnrichmentData(sheet, node);
+  }
+
+  const display = deps.kanjiEntryRecord?.(ch, node?.referenceEntry) || k;
+  const referenceView = deps.kanjiReferenceView?.(ch, display) || {
+    meanings: display.meanings?.length ? display.meanings : display.m ? [display.m] : [],
+    state: 'complete',
+  };
+
+  // Obtain or construct parts index & lexical resolver purely from injected data
+  const partsIndex =
+    deps.partsIndex ||
+    createKanjiPartsIndex({
+      partsGraph: deps.partsGraph || deps.D?.partsGraph || null,
+      radicals214: deps.radicals214 || deps.D?.radicals214 || deps.D?.radInfo || null,
+      kanjiIndexes: deps.kanjiIndexes || deps.D?.kanjiIndexes || null,
+      kanjiStructure: deps.kanjiStructure || deps.D?.kanjiStructure || null,
+      kanjiData: deps.D?.kanji || null,
+    });
+
+  let inspection = null;
+  try {
+    inspection = partsIndex.inspectKanji(ch);
+  } catch {
+    inspection = null;
+  }
+
+  const lexResolver =
+    deps.lexicalResolver ||
+    (deps.D?.sky && deps.D?.near
+      ? createLexicalRelationsResolver({
+          sky: deps.D.sky,
+          wordsOf: deps.D.skyStars?.wordsOf || null,
+          nearData: deps.D.near,
+          skySemData: deps.D.skySem || null,
+          ijiDokunSky: deps.D.ijiDokunSky || null,
+          ijiDokunEntries: deps.D.ijiDokunEntries || null,
+          hideWordSet: deps.D.skyStars?.hide ? new Set(deps.D.skyStars.hide) : null,
+        })
+      : null);
+
+  const kanjiRel = lexResolver?.getKanjiRelationsByChar?.(ch) || null;
+
+  const book = ksEl(doc, 'div', 'kj-book canonical-kanji-sheet');
+  book.dataset.canonicalKanjiSheet = ch;
+
+  // =========================================================================
+  // LAYER 1 — HERO (`Read / Mean`): Calm, >= 28px primary kanji, ZERO index noise
+  // =========================================================================
+  const hero = ksEl(doc, 'div', 'kj-hero');
+  const glyphEl = ksEl(doc, 'div', 'kj-glyph hero-glyph', k.c);
+  glyphEl.lang = 'ja';
+  glyphEl.dataset.uiContent = 'learning';
+  hero.append(glyphEl);
+
+  const meta = ksEl(doc, 'div', 'kj-hero-meta');
+  const meaningText =
+    referenceView.meanings?.length
+      ? referenceView.meanings.join('; ')
+      : k.m || ksTx(deps, '語義は未収録です。', 'Meaning not supplied.');
+  meta.append(ksEl(doc, 'div', 'kj-mean hero-mean', meaningText));
+
+  // Calm hero facts line: strokes · Kanken · JLPT · Radical · Mastery status (ZERO book/index numbers!)
+  const facts = [];
+  const totalStrokes = k.st ?? inspection?.radical?.total_strokes ?? null;
+  if (Number.isInteger(totalStrokes) && totalStrokes > 0) {
+    if (typeof deps.catalogChip === 'function') {
+      facts.push(
+        deps.catalogChip(
+          `${totalStrokes} 画`,
+          `${totalStrokes} ${totalStrokes === 1 ? 'stroke' : 'strokes'}`,
+          'strokes',
+          totalStrokes,
+          node?.from,
+        ),
+      );
+    } else {
+      facts.push(
+        ksEl(
+          doc,
+          'span',
+          'kanji-fact',
+          ksTx(deps, `${totalStrokes} 画`, `${totalStrokes} ${totalStrokes === 1 ? 'stroke' : 'strokes'}`),
+        ),
+      );
+    }
+  }
+  const kkGrade = deps.D?.kanken?.[k.c]?.kk;
+  if (kkGrade) {
+    const gradeLabel = deps.kankenGradeLabel?.(kkGrade) || String(kkGrade);
+    if (typeof deps.catalogChip === 'function') {
+      const kankenChip = deps.catalogChip(`漢検 ${kkGrade}`, `Kanji Kentei ${gradeLabel}`, 'kanken', kkGrade, node?.from);
+      kankenChip.textContent = ksTx(
+        deps,
+        `漢検 ${kkGrade}`,
+        gradeLabel.startsWith('grade ') ? `Kanken ${gradeLabel.slice(6)}` : gradeLabel,
+      );
+      facts.push(kankenChip);
+    } else {
+      facts.push(ksEl(doc, 'span', 'kanji-fact', ksTx(deps, `漢検 ${kkGrade}`, `Kanken ${gradeLabel}`)));
+    }
+  }
+  const jlptLevel = deps.D?.kmeta?.[k.c]?.jlpt;
+  if (jlptLevel) {
+    if (typeof deps.catalogChip === 'function') {
+      facts.push(deps.catalogChip(`JLPT ${jlptLevel}`, `JLPT ${jlptLevel}`, 'jlpt', jlptLevel, node?.from));
+    } else {
+      facts.push(ksEl(doc, 'span', 'kanji-fact', `JLPT ${jlptLevel}`));
+    }
+  }
+
+  const radicalClass = deps.renderKanjiClassifications?.(sheet, ch, node, { fact: true }) || null;
+  if (radicalClass?.door) radicalClass.door.classList.add('kj-fact-radical');
+
+  const statusLabel = typeof deps.kanjiMasteryLabel === 'function' ? deps.kanjiMasteryLabel(ch) : '';
+  if (statusLabel) {
+    const statusPill = ksEl(doc, 'span', 'kj-status-cue', statusLabel);
+    statusPill.dataset.kanjiMastery = statusLabel;
+    facts.push(statusPill);
+  }
+
+  if (facts.length || radicalClass?.door) {
+    const line = ksEl(doc, 'p', 'kj-facts entry-facts');
+    facts.forEach((fact, idx) => {
+      if (idx > 0) line.append(ksEl(doc, 'span', 'kj-dot', '·'));
+      line.append(fact);
+    });
+    if (radicalClass?.door) {
+      line.append(radicalClass.door);
+    }
+    const inside = deps.lensDoor?.(k.c);
+    if (inside) line.append(inside);
+    meta.append(line);
+  }
+
+  hero.append(meta);
+
+  // Readings (on / kun) inside Hero
+  const kv = ksEl(doc, 'dl', 'kv kj-readings');
+  const readingsState = display.readingsState || (retained ? 'saved' : 'complete');
+  kv.dataset.kanjiReadings = readingsState;
+  if (retained && typeof deps.kanjiReadingsState === 'function') {
+    kv.dataset.currentJoyoKunState = deps.kanjiReadingsState();
+  }
+  const officialOnly = new Set(display.officialReadings || []);
+  const buildReadingLine = (list) => {
+    const span = ksEl(doc, 'span', 'on');
+    if (!list?.length) {
+      span.textContent = '—';
+      return span;
+    }
+    list.forEach((reading, idx) => {
+      const item = ksEl(doc, 'span', 'reading-item', reading);
+      if (officialOnly.has(reading)) item.append(ksEl(doc, 'sup', 'reading-official-mark', '*'));
+      if (idx < list.length - 1) item.append(doc.createTextNode('・'));
+      span.append(item);
+    });
+    return span;
+  };
+
+  const dtOn = typeof deps.withEn === 'function' ? deps.withEn(ksEl(doc, 'dt', '', '音'), 'on') : ksEl(doc, 'dt', '', ksTx(deps, '音', 'on'));
+  const ddOn = ksEl(doc, 'dd', 'kj-reading-on');
+  ddOn.append(buildReadingLine(display.on));
+  const dtKun = typeof deps.withEn === 'function' ? deps.withEn(ksEl(doc, 'dt', '', '訓'), 'kun') : ksEl(doc, 'dt', '', ksTx(deps, '訓', 'kun'));
+  const ddKun = ksEl(doc, 'dd');
+  ddKun.append(buildReadingLine(display.kun));
+  kv.append(dtOn, ddOn, dtKun, ddKun);
+  hero.append(kv);
+  book.append(hero);
+
+  if (readingsState === 'pending' || readingsState === 'failed') {
+    const line = ksEl(
+      doc,
+      'p',
+      'fine reading-source-note',
+      readingsState === 'failed'
+        ? ksTx(deps, 'すべての読みを読み込めなかった。いま見えているのはレッスン用に選んだ読みだけ。', 'Every reading could not be loaded — these are only the readings chosen for lessons.')
+        : ksTx(deps, 'いま見えているのはレッスン用に選んだ読み。すべての読みを読み込み中…', 'These are the readings chosen for lessons — loading every reading…'),
+    );
+    line.id = 'kanji-readings-status';
+    line.setAttribute('role', 'status');
+    book.append(line);
+    if (readingsState === 'failed' && typeof deps.loadReferenceExtra === 'function') {
+      const retry =
+        typeof deps.biLabel === 'function'
+          ? deps.biLabel('button', 'chip', '再試行', 'Try again')
+          : ksEl(doc, 'button', 'chip', ksTx(deps, '再試行', 'Try again'));
+      retry.type = 'button';
+      retry.id = 'kanji-readings-retry';
+      retry.addEventListener('click', () => {
+        void deps.loadReferenceExtra();
+        deps.render?.();
+      });
+      book.append(retry);
+    }
+  }
+
+  // Helper to create section containers
+  const makeSection = (cls, ja, en) => {
+    const sec = ksEl(doc, 'section', `kj-sec ${cls}`);
+    sec.append(ksEl(doc, 'h2', 'eyebrow kj-label', ksTx(deps, ja, en)));
+    return sec;
+  };
+
+  // =========================================================================
+  // LAYER 2 — WRITE: Unified stroke-player.mjs (Tier 0 SVG + approved Tier 1 LBM)
+  // =========================================================================
+  const writeSec = makeSection('kj-write', '書く', 'Write');
+  const strokesAtlas = deps.strokesAtlas || deps.D?.strokes || null;
+  const strokePaths =
+    typeof deps.strokePathsFor === 'function'
+      ? deps.strokePathsFor(k.c)
+      : strokesAtlas && ksOwns(strokesAtlas, k.c)
+        ? strokesAtlas[k.c]
+        : [];
+  const hasStrokes =
+    (Array.isArray(strokePaths) && strokePaths.length > 0) ||
+    (strokesAtlas ? hasKanjiVgStrokes(k.c, strokesAtlas) : false);
+
+  const playerWrap = ksEl(doc, 'div', 'kj-write-stage');
+  playerWrap.dataset.kanjiWrite = hasStrokes ? 'stroked' : 'unstroked';
+
+  if (hasStrokes) {
+    const playerMount = ksEl(doc, 'div', 'kj-stroke-player-mount');
+    playerWrap.append(playerMount);
+    mountStrokePlayer(playerMount, {
+      char: k.c,
+      atlas: strokesAtlas || { [k.c]: strokePaths },
+      approvedSet: deps.animcjkApproved || undefined,
+      baseUrl: deps.baseUrl || undefined,
+      speed: 'normal',
+      showNumbers: true,
+      mode: 'svg',
+      compact: true,
+      enableLbm: true,
+    });
+    if (typeof deps.strokeDoor === 'function') {
+      const fullDoor = deps.strokeDoor(k);
+      fullDoor.classList.add('kj-stroke');
+      fullDoor.append(
+        ksEl(doc, 'span', 'kj-stroke-text', ksTx(deps, '書き取り室で練習', 'Practice writing')),
+        ksEl(
+          doc,
+          'span',
+          'kj-count',
+          Number.isInteger(totalStrokes)
+            ? ksTx(deps, `${totalStrokes} 画`, `${totalStrokes} ${totalStrokes === 1 ? 'stroke' : 'strokes'}`)
+            : '',
+        ),
+      );
+      playerWrap.append(fullDoor);
+    }
+  } else {
+    // Unstroked Wall kanji (3,341 chars): exact calm KanjiVG missing message, ZERO broken controls!
+    const emptyBox = ksEl(doc, 'div', 'kj-stroke-missing');
+    emptyBox.dataset.kanjiStrokeMissing = 'true';
+    const msg = ksEl(doc, 'p', 'kj-stroke-missing-msg', MISSING_KANJIVG_MESSAGE);
+    msg.lang = 'ja';
+    emptyBox.append(msg);
+    playerWrap.append(emptyBox);
+  }
+  writeSec.append(playerWrap);
+
+  // =========================================================================
+  // LAYER 3 — BUILT / NEAR + VISUALLY SEPARATE OFFICIAL 文化庁 FOLD
+  // =========================================================================
+  const builtSec = makeSection('kj-built', '字のなりたち', 'Built');
+  const radInfo = inspection?.radical || (() => {
+    try {
+      return disambiguateRadical(k.c, {
+        radicals214: deps.radicals214 || deps.D?.radicals214 || deps.D?.radInfo || null,
+        kanjiIndexes: deps.kanjiIndexes || deps.D?.kanjiIndexes || null,
+        kanjiData: deps.D?.kanji || null,
+      });
+    } catch {
+      return null;
+    }
+  })();
+
+  if (radInfo && (radInfo.radical_glyph || radInfo.radical_form_used)) {
+    const radCard = ksEl(doc, 'div', 'kj-radical-card');
+    const formGlyph = radInfo.radical_form_used || radInfo.radical_glyph;
+    const radBtn = ksEl(doc, 'button', 'kj-part-tile kj-radical-tile');
+    radBtn.type = 'button';
+    radBtn.dataset.radical = formGlyph;
+    const gSpan = ksEl(doc, 'span', 'kj-tile-glyph', formGlyph);
+    gSpan.lang = 'ja';
+    radBtn.append(gSpan);
+    const radMeta = ksEl(doc, 'span', 'kj-tile-meta');
+    const radName =
+      radInfo.radical_name_ja ||
+      deps.D?.radicals?.[formGlyph]?.name ||
+      deps.D?.radicals?.[radInfo.radical_glyph]?.name ||
+      '';
+    const radMeaning =
+      radInfo.radical_meaning_en ||
+      deps.partGloss?.(null, formGlyph) ||
+      deps.partGloss?.(null, radInfo.radical_glyph) ||
+      '';
+    const titleBits = [
+      ksTx(deps, '部首', 'Radical'),
+      radName || radMeaning,
+      radName && radMeaning && ksTx(deps, '', radMeaning) ? radMeaning : '',
+    ].filter(Boolean);
+    radMeta.append(ksEl(doc, 'span', 'kj-tile-title', titleBits.join(' · ')));
+
+    const strokeDetailBits = [];
+    if (radInfo.radical_form_used && radInfo.radical_glyph && radInfo.radical_form_used !== radInfo.radical_glyph) {
+      strokeDetailBits.push(
+        ksTx(
+          deps,
+          `元の形: ${radInfo.radical_glyph}`,
+          `canonical: ${radInfo.radical_glyph}`,
+        ),
+      );
+    }
+    if (radInfo.radical_visual_strokes != null && radInfo.residual_strokes != null) {
+      strokeDetailBits.push(
+        ksTx(
+          deps,
+          `部首 ${radInfo.radical_visual_strokes}画 ＋ 残り ${radInfo.residual_strokes}画`,
+          `${radInfo.radical_visual_strokes} visual + ${radInfo.residual_strokes} residual`,
+        ),
+      );
+    } else if (radInfo.radical_visual_strokes != null) {
+      strokeDetailBits.push(
+        ksTx(deps, `部首 ${radInfo.radical_visual_strokes}画`, `${radInfo.radical_visual_strokes} visual strokes`),
+      );
+    }
+    if (radInfo.disambiguation_note) {
+      strokeDetailBits.push(radInfo.disambiguation_note);
+    }
+    if (strokeDetailBits.length) {
+      radMeta.append(ksEl(doc, 'span', 'kj-tile-sub', strokeDetailBits.join(' · ')));
+    }
+    radBtn.append(radMeta);
+    radBtn.addEventListener('click', () => {
+      deps.go?.({ t: 'radical', id: formGlyph, from: node?.from }, { invoker: radBtn });
+    });
+    radCard.append(radBtn);
+    builtSec.append(radCard);
+  }
+
+  // Directed variant badges (explicit edges only — zero silent folding!)
+  const variants = inspection?.variant_relations || (() => {
+    try {
+      return getVariantRelations(k.c);
+    } catch {
+      return [];
+    }
+  })();
+  if (Array.isArray(variants) && variants.length > 0) {
+    const varRow = ksEl(doc, 'div', 'kj-variant-row');
+    varRow.dataset.kanjiVariants = 'true';
+    for (const v of variants) {
+      const target = v.to;
+      if (!target || target === k.c) continue;
+      const badge = ksEl(doc, 'button', 'kj-variant-badge');
+      badge.type = 'button';
+      badge.dataset.variantTarget = target;
+      const g = ksEl(doc, 'span', 'kj-tile-glyph', target);
+      g.lang = 'ja';
+      const relLabel = v.relation === 'kyujitai_to_shinjitai'
+        ? ksTx(deps, '新字体', 'shinjitai')
+        : v.relation === 'shinjitai_to_kyujitai'
+          ? ksTx(deps, '旧字体', 'kyūjitai')
+          : v.relation === 'jis2004_pair'
+            ? ksTx(deps, 'JIS2004 対応字', 'JIS2004 pair')
+            : ksTx(deps, '異体字', 'variant');
+      badge.append(g, ksEl(doc, 'span', 'kj-variant-label', `${relLabel}${v.strokeDelta ? ` (${v.strokeDelta > 0 ? '+' : ''}${v.strokeDelta})` : ''}`));
+      badge.addEventListener('click', () => deps.go?.({ t: 'kanji', id: target, from: node?.from }, { invoker: badge }));
+      varRow.append(badge);
+    }
+    if (varRow.childElementCount) builtSec.append(varRow);
+  }
+
+  // ONE deduplicated component breakdown (NEVER 3-4x duplicated lists!)
+  const uniqueParts = [];
+  const seenParts = new Set([k.c]);
+  const addPartCandidate = (rawLit) => {
+    const clean = ksSanitizeComponentLiteral(rawLit, k.c);
+    if (!clean || seenParts.has(clean)) return;
+    seenParts.add(clean);
+    uniqueParts.push(clean);
+  };
+  for (const c of inspection?.components?.components || []) addPartCandidate(c?.literal);
+  for (const c of inspection?.components?.kanji_parts || []) addPartCandidate(c);
+  if (typeof deps.mainParts === 'function') {
+    for (const c of deps.mainParts(k.c) || []) addPartCandidate(c);
+  }
+
+  if (uniqueParts.length) {
+    const partsWrap = ksEl(doc, 'div', 'kj-parts-wrap');
+    partsWrap.dataset.kanjiComponentsSingle = 'true';
+    const partsRow = ksEl(doc, 'div', 'kj-parts-row');
+    for (const partGlyph of uniqueParts) {
+      const radEntry = deps.D?.radicals?.[partGlyph];
+      const kanjiEntry = deps.D?.kanji?.[partGlyph];
+      const shortGloss =
+        (typeof deps.bi === 'function' && deps.bi() ? deps.partGloss?.(null, partGlyph) : radEntry?.name) ||
+        radEntry?.name ||
+        kanjiEntry?.m?.split(/[;,]/u)[0]?.trim() ||
+        '';
+      const tile = ksEl(doc, 'button', 'entry-row kj-part-tile');
+      tile.type = 'button';
+      tile.dataset.component = partGlyph;
+      const gSpan = ksEl(doc, 'span', 'kj-tile-glyph', partGlyph);
+      gSpan.lang = 'ja';
+      tile.append(gSpan);
+      if (shortGloss) tile.append(ksEl(doc, 'span', 'kj-tile-sub', shortGloss));
+      const targetType = radEntry ? 'radical' : 'kanji';
+      tile.addEventListener('click', () => deps.go?.({ t: targetType, id: partGlyph, from: node?.from }, { invoker: tile }));
+      partsRow.append(tile);
+    }
+    partsWrap.append(partsRow);
+    builtSec.append(partsWrap);
+  } else if (!radInfo?.radical_glyph && !radInfo?.radical_form_used) {
+    builtSec.append(
+      ksEl(doc, 'p', 'fine', ksTx(deps, 'この字は単独の基本字形です。', 'This character stands as a single base form.')),
+    );
+  }
+
+  // NEAR section (V14 same-kun, look-alikes differsInTheRadicalOnly, sound family sameSoundPart)
+  const nearSec = makeSection('kj-near', '近い字', 'Near');
+  const nearGroups = [];
+
+  if (kanjiRel?.sameReading?.length) {
+    nearGroups.push({
+      key: 'same-kun',
+      label: ksTx(
+        deps,
+        kanjiRel.sameKunReading ? `同じ訓読み（${kanjiRel.sameKunReading}）` : '同じ訓読み',
+        kanjiRel.sameKunReading ? `Same kun reading (${kanjiRel.sameKunReading})` : 'Same kun reading',
+      ),
+      items: kanjiRel.sameReading,
+    });
+  }
+
+  const lookalikeItems =
+    kanjiRel?.confused?.length
+      ? kanjiRel.confused
+      : (deps.confusablesFor?.(k.c) || []).map((c) => ({
+          kind: 'k',
+          text: c,
+          reading: deps.D?.kanji?.[c]?.on?.[0] || '',
+          reason: '',
+          gloss: deps.D?.kanji?.[c]?.m?.split(/[;,]/u)[0]?.trim() || '',
+          note: deps.D?.kanji?.[c]?.m?.split(/[;,]/u)[0]?.trim() || '',
+        }));
+  if (lookalikeItems.length) {
+    nearGroups.push({
+      key: 'lookalike',
+      label: ksTx(
+        deps,
+        kanjiRel?.sharedLookalikePart ? `形が似ている字（共通「${kanjiRel.sharedLookalikePart}」）` : '形が似ている字',
+        kanjiRel?.sharedLookalikePart ? `Look-alikes (shared ${kanjiRel.sharedLookalikePart})` : 'Look-alikes',
+      ),
+      items: lookalikeItems,
+      confusable: true,
+    });
+  }
+
+  if (kanjiRel?.similarSound?.length) {
+    const sp = kanjiRel.soundPartMeta;
+    nearGroups.push({
+      key: 'sound-family',
+      label: ksTx(
+        deps,
+        sp?.part ? `音の仲間（${sp.part} · ${sp.reading}）` : '音の仲間',
+        sp?.part ? `Sound family (${sp.part} · ${sp.reading})` : 'Sound family',
+      ),
+      items: kanjiRel.similarSound,
+    });
+  }
+
+  for (const group of nearGroups) {
+    const sub = ksEl(doc, 'div', 'kj-near-group');
+    sub.dataset.nearGroup = group.key;
+    sub.append(ksEl(doc, 'h3', 'kj-near-subhead', group.label));
+    const grid = ksEl(doc, 'div', 'kj-near-grid');
+    for (const item of group.items) {
+      const tile = ksEl(doc, 'button', 'kj-near-tile');
+      tile.type = 'button';
+      tile.dataset.nearKanji = item.text;
+      if (group.confusable) tile.dataset.confusable = item.text;
+      const g = ksEl(doc, 'span', 'kj-tile-glyph', item.text);
+      g.lang = 'ja';
+      const info = ksEl(doc, 'span', 'kj-tile-meta');
+      const topLine = [item.reading, item.gloss].filter(Boolean).join(' · ');
+      if (topLine) info.append(ksEl(doc, 'span', 'kj-tile-title', topLine));
+      if (item.reason && item.reason !== item.reading) {
+        info.append(ksEl(doc, 'span', 'kj-tile-sub', item.reason));
+      }
+      tile.append(g, info);
+      tile.addEventListener('click', () => deps.go?.({ t: 'kanji', id: item.text, from: node?.from }, { invoker: tile }));
+      grid.append(tile);
+    }
+    sub.append(grid);
+    nearSec.append(sub);
+  }
+
+  // Visually separate Official 文化庁 fold
+  const officialIjiRecords = ksCollectKanjiIjiEntries(k.c, kanjiRel, deps);
+  const officialFold = renderKanjiOfficialIjiFold(doc, officialIjiRecords, deps);
+
+  // =========================================================================
+  // LAYER 4 — USE + COLLAPSED BOOKS & DICTIONARIES + ONE COLLAPSED SOURCES
+  // =========================================================================
+  const wordsSec = makeSection('kj-words', 'この字を含む語', 'Use');
+  const coreWords = deps.D?.kanjiWords?.[k.c] || [];
+  const listedSet = new Set(coreWords);
+  const alternates = (deps.D?.kanjiAltWords?.get?.(k.c) || []).filter(([id]) => !listedSet.has(id));
+  const refWords =
+    !coreWords.length && !alternates.length ? deps.kanjiReferenceRows?.()?.words?.get(k.c) || [] : [];
+  const items = [
+    ...coreWords.map((id) => ({ id })),
+    ...alternates.map(([id, form]) => ({ id, form })),
+    ...refWords.map(([seq, form, reading, gloss, tags]) => ({
+      id: form,
+      form,
+      seq: String(seq),
+      reading,
+      gloss,
+      tags,
+    })),
+  ];
+
+  // Fallback to sky.json words containing this kanji if still empty
+  if (!items.length && Array.isArray(deps.D?.sky?.words)) {
+    for (const row of deps.D.sky.words) {
+      const wText = row?.[0];
+      if (wText && Array.from(wText).includes(k.c)) {
+        items.push({ id: wText, reading: row[1] || '', gloss: row[2] || '' });
+        if (items.length >= 10) break;
+      }
+    }
+  }
+
+  wordsSec.querySelector('.kj-label').textContent = items.length
+    ? refWords.length
+      ? ksTx(deps, `この字を含む語 — ${items.length} 語`, 'words that contain it')
+      : ksTx(deps, `よく使う語 — ${items.length} 語`, 'common compounds')
+    : ksTx(deps, 'この字を含む語', 'words that contain it');
+
+  if (items.length) {
+    const rows = ksEl(doc, 'div', 'entry-rows');
+    const makeRow = (item) => {
+      const g = item.seq
+        ? { r: item.reading, m: [item.gloss] }
+        : deps.lookup?.(item.id) || (item.reading || item.gloss ? { r: item.reading, m: [item.gloss] } : null);
+      const main = ksEl(doc, 'span', 'row-stack');
+      const top = ksEl(doc, 'span', 'row-word');
+      top.lang = 'ja';
+      top.append(doc.createTextNode(item.form || item.id));
+      if (g?.r) top.append(ksEl(doc, 'span', 'row-reading', g.r));
+      main.append(top);
+      const gloss = [g?.m?.[0], deps.writtenFormNote?.(item.tags)].filter(Boolean).join(' — ');
+      if (gloss) main.append(ksEl(doc, 'span', 'row-gloss', gloss));
+      const openNode = item.seq
+        ? { t: 'word', id: item.form, seq: item.seq, reading: item.reading, from: node?.from }
+        : { t: 'word', id: item.id, from: node?.from };
+      const row =
+        typeof deps.entryRow === 'function'
+          ? deps.entryRow('entry-row compound', (invoker) => deps.go?.(openNode, { invoker }), main)
+          : (() => {
+              const btn = ksEl(doc, 'button', 'entry-row compound');
+              btn.type = 'button';
+              btn.append(main);
+              btn.addEventListener('click', () => deps.go?.(openNode, { invoker: btn }));
+              return btn;
+            })();
+      if (item.form) row.dataset.wordSpelling = item.form;
+      if (item.seq) row.dataset.jmdictSeq = item.seq;
+      return typeof deps.dimSelf === 'function' ? deps.dimSelf(row, k.c) : row;
+    };
+    const FIRST = 6;
+    for (const item of node?.compoundsExpanded ? items : items.slice(0, FIRST)) rows.append(makeRow(item));
+    wordsSec.append(rows);
+    if (items.length > FIRST && !node?.compoundsExpanded) {
+      const more =
+        typeof deps.showAllRow === 'function'
+          ? deps.showAllRow(
+              items.length,
+              FIRST,
+              null,
+              () => {
+                if (node) node.compoundsExpanded = true;
+                for (const item of items.slice(FIRST)) rows.append(makeRow(item));
+              },
+              'compounds',
+            )
+          : (() => {
+              const btn = ksEl(doc, 'button', 'more-row kj-more', ksTx(deps, `すべて見る · ${items.length} 語`, `All ${items.length} words`));
+              btn.type = 'button';
+              btn.addEventListener('click', () => {
+                if (node) node.compoundsExpanded = true;
+                for (const item of items.slice(FIRST)) rows.append(makeRow(item));
+                btn.remove();
+              });
+              return btn;
+            })();
+      more.textContent = ksTx(deps, `すべて見る · ${items.length} 語`, `All ${items.length} words`);
+      more.classList.add('kj-more');
+      wordsSec.append(more);
+    }
+  } else {
+    const none = deps.kanjiReferenceRows?.()?.wordless?.has?.(k.c);
+    const empty = ksEl(
+      doc,
+      'div',
+      'sem-empty',
+      none
+        ? ksTx(deps, 'この字を含む語は、このアプリの辞書にはない。', 'No word in this app’s dictionaries contains this kanji.')
+        : ksTx(deps, 'この字を含む語はまだ収録されていません。部品から辿れます。', 'No listed word contains this kanji yet — continue through its parts.'),
+    );
+    if (none) empty.dataset.wordless = 'checked';
+    wordsSec.append(empty);
+  }
+
+  // Idioms & set phrases
+  const idiomSec = ksEl(doc, 'section', 'kj-sec kj-idioms');
+  const idioms = deps.D?.idiomsByKanji?.[k.c] || [];
+  if (idioms.length && typeof deps.chipsFor === 'function') {
+    idiomSec.append(
+      ksEl(doc, 'h2', 'eyebrow kj-label', ksTx(deps, `熟語・慣用句 — ${idioms.length}`, `${idioms.length} idioms and set phrases`)),
+    );
+    const FIRST_IDIOMS = 24;
+    const chipOf = (w) => ({ label: w, sub: deps.D?.idioms?.[w]?.r || '' });
+    const openIdiom = (item, invoker) => deps.go?.({ t: 'idiom', id: item.label, from: node?.from }, { invoker });
+    const wrapDim = (elNode) => (typeof deps.dimSelf === 'function' ? deps.dimSelf(elNode, k.c) : elNode);
+    const chips = wrapDim(
+      deps.chipsFor((node?.idiomsExpanded ? idioms : idioms.slice(0, FIRST_IDIOMS)).map(chipOf), openIdiom, null, 'idiom'),
+    );
+    idiomSec.append(chips);
+    if (idioms.length > FIRST_IDIOMS && !node?.idiomsExpanded && typeof deps.showAllRow === 'function') {
+      idiomSec.append(
+        deps.showAllRow(
+          idioms.length,
+          FIRST_IDIOMS,
+          'kanji-idioms-more',
+          () => {
+            if (node) node.idiomsExpanded = true;
+            chips.append(...wrapDim(deps.chipsFor(idioms.slice(FIRST_IDIOMS).map(chipOf), openIdiom, null, 'idiom')).children);
+          },
+          'idioms',
+        ),
+      );
+    }
+  }
+
+  // Practice doors (source sentence, Rajōmon, Kanji Course, study fold)
+  const practiceSec = makeSection('kj-practice', '練習', 'Practice');
+  const doors = ksEl(doc, 'div', 'kanji-doors kj-doors');
+  deps.renderSourceKanjiDoor?.(doors, node);
+  const world = deps.kanjiWorldEligible?.(ch);
+  if (world && typeof deps.entryRow === 'function') {
+    const worldMain = ksEl(doc, 'span', 'row-stack');
+    worldMain.append(ksEl(doc, 'span', 'row-title', ksTx(deps, '羅城門へ', 'Visit Rajōmon')));
+    worldMain.append(
+      ksEl(
+        doc,
+        'span',
+        'row-gloss',
+        world === ch
+          ? ksTx(deps, '羅城門で漢字の練習', 'Kanji practice at the gate')
+          : ksTx(deps, `「${ch}」の中の「${world}」の場面`, `The scene of ${world}, the part inside ${ch}`),
+      ),
+    );
+    const worldDoor = deps.entryRow(
+      world === ch ? 'kj-row kj-row-world kanji-world-door' : 'kj-row kj-row-world kanji-world-door kanji-world-door-held',
+      () => deps.openKanjiWorldEncounter?.(worldDoor, node),
+      worldMain,
+    );
+    worldDoor.id = 'kanji-world-door';
+    doors.append(worldDoor);
+  }
+  deps.renderKanjiCourseDoor?.(doors, node);
+  if (doors.childElementCount) practiceSec.append(doors);
+  deps.renderStudyFold?.(practiceSec, node, null);
+
+  // Reading notes (inside collapsed Books & Dictionaries fold)
+  const readingNotes = ksEl(doc, 'div', 'kj-reading-notes');
+  const currentKun = deps.currentJoyoKunNote?.(ch);
+  if (currentKun) readingNotes.append(currentKun);
+  const tableStatus = deps.joyoOnNote?.(ch, display.on);
+  if (tableStatus) readingNotes.append(tableStatus);
+  if (officialOnly.size) {
+    const official = ksEl(
+      doc,
+      'p',
+      'fine reading-source-note',
+      ksTx(deps, '* 常用漢字表（2010年）にある読み', '* a reading from the official Jōyō kanji table (2010)'),
+    );
+    official.id = 'kanji-reading-official';
+    readingNotes.append(official);
+  }
+
+  // Collapsed `Books & Dictionaries` fold
+  const kkld = deps.kkldOf?.(k.c) || null;
+  const booksFold = renderKanjiBooksFold(
+    doc,
+    k.c,
+    node,
+    {
+      dictEntries: inspection?.dictionary_index_entries || [],
+      kkld,
+      readingNotesEl: readingNotes,
+    },
+    deps,
+  );
+
+  // Assemble the 4 calm layers in exact order
+  book.append(writeSec, builtSec);
+  if (nearGroups.length) book.append(nearSec);
+  if (officialFold) book.append(officialFold);
+  book.append(wordsSec);
+  if (idiomSec.childElementCount) book.append(idiomSec);
+  if (practiceSec.childElementCount > 1) book.append(practiceSec);
+  if (booksFold) book.append(booksFold);
+
+  sheet.append(book);
+
+  // =========================================================================
+  // ONE Collapsed `Sources` Disclosure at the Foot (DESIGN-LAW.md:33)
+  // =========================================================================
+  const sourceNotes = [];
+  if (referenceView.state === 'complete' && referenceView.referenceSource?.dictionaryDate) {
+    const srcEl = ksEl(
+      doc,
+      'p',
+      'fine',
+      ksTx(
+        deps,
+        `辞書語義・索引 — KANJIDIC2 ${referenceView.referenceSource.dictionaryDate} (CC BY-SA 4.0)`,
+        `Dictionary meanings & indexes — KANJIDIC2 ${referenceView.referenceSource.dictionaryDate} (CC BY-SA 4.0)`,
+      ),
+    );
+    srcEl.dataset.kanjiMeaningsSource = referenceView.referenceSource.release || '';
+    sourceNotes.push(srcEl);
+  } else if (k.sourceVersion?.dictionaryDate) {
+    sourceNotes.push(
+      ksEl(
+        doc,
+        'p',
+        'fine',
+        ksTx(
+          deps,
+          `漢字索引・読み — KANJIDIC2 ${k.sourceVersion.dictionaryDate} (CC BY-SA 4.0)`,
+          `Kanji indexes & readings — KANJIDIC2 ${k.sourceVersion.dictionaryDate} (CC BY-SA 4.0)`,
+        ),
+      ),
+    );
+  }
+  sourceNotes.push(
+    ksEl(
+      doc,
+      'p',
+      'fine',
+      hasStrokes
+        ? ksTx(deps, '筆順 — KanjiVG (CC BY-SA 3.0)', 'Stroke order — KanjiVG (CC BY-SA 3.0)')
+        : ksTx(deps, '筆順 — KanjiVG 未収録 (CC BY-SA 3.0)', 'Stroke order — not in KanjiVG (CC BY-SA 3.0)'),
+    ),
+  );
+  if (radicalClass?.notes?.length) sourceNotes.push(...radicalClass.notes);
+  if (retained?.sourceVersion?.dictionaryDate) {
+    sourceNotes.push(
+      ksEl(
+        doc,
+        'p',
+        'fine',
+        ksTx(
+          deps,
+          `保存した回答の版: KANJIDIC2 ${retained.sourceVersion.dictionaryDate}`,
+          `Saved answer edition: KANJIDIC2 ${retained.sourceVersion.dictionaryDate}`,
+        ),
+      ),
+    );
+  }
+  if (officialIjiRecords.length) {
+    const firstIji = officialIjiRecords[0];
+    sourceNotes.push(
+      ksEl(
+        doc,
+        'p',
+        'fine',
+        `${firstIji.attribution || ''} (${firstIji.licence || 'CC BY 4.0'}) · ${firstIji.source?.url || KS_IJI_DEFAULT_URL}`,
+      ),
+    );
+    if (firstIji.noEndorsement) {
+      sourceNotes.push(ksEl(doc, 'p', 'fine', firstIji.noEndorsement));
+    }
+  }
+
+  if (typeof deps.toSources === 'function') {
+    deps.toSources(sheet, ...sourceNotes);
+  } else if (sourceNotes.length) {
+    const existing = sheet.querySelector('details.entry-sources');
+    const fold = existing || ksEl(doc, 'details', 'entry-sources');
+    if (!existing) {
+      fold.append(ksEl(doc, 'summary', '', ksTx(deps, '出典・ライセンス', 'Sources')));
+      sheet.append(fold);
+    }
+    const body = fold.querySelector('.sources-body') || (() => {
+      const b = ksEl(doc, 'div', 'sources-body');
+      fold.append(b);
+      return b;
+    })();
+    body.append(...sourceNotes);
+  }
+}
+
+/**
+ * Dependency-injected KanjiSheet controller factory.
+ */
+function createKanjiSheetController(deps = {}) {
+  return {
+    hasKanji(key) {
+      return isWallOrCatalogKanji(key, {
+        coreKanjiMap: deps.D?.kanji || null,
+        wallData: deps.wallData || deps.D?.wall || null,
+        wallCharsSet: deps.wallCharsSet || deps.D?.wallChars || null,
+        kanjiIndexes: deps.kanjiIndexes || deps.D?.kanjiIndexes || null,
+        referenceRecords: deps.kanjiReferenceRows?.()?.records || null,
+        skipRecord: deps.getSkipKanji?.(key) || null,
+        allowUnloadedSingleHan: true,
+      });
+    },
+    resolveRecord(key) {
+      return buildWallKanjiRecord(key, {
+        retained: deps.retainedKanjiRecord?.(key) || null,
+        coreKanji: deps.D?.kanji?.[key] || null,
+        referenceRecord: deps.kanjiReference?.(key) || null,
+        wallData: deps.wallData || deps.D?.wall || null,
+        kanjiIndexes: deps.kanjiIndexes || deps.D?.kanjiIndexes || null,
+        skipRecord: deps.getSkipKanji?.(key) || null,
+      });
+    },
+    render(sheet, node, extraDeps = {}) {
+      return renderCanonicalKanjiSheet(sheet, node, { ...deps, ...extraDeps });
+    },
+  };
+}
+
+export {
+  KS_EDITION_LABELS,
+  buildWallKanjiRecord,
+  isWallOrCatalogKanji,
+  renderKanjiOfficialIjiFold,
+  renderKanjiBooksFold,
+  renderCanonicalKanjiSheet,
+  createKanjiSheetController,
+};

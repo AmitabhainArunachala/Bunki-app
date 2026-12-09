@@ -1356,8 +1356,8 @@ export function createAssessmentView(host) {
         const historical = followup.actions.filter(row => row.status === 'added').length;
         const { currentCount, removableCount } = host.removableAdditions?.(followup) ||
           { currentCount: historical, removableCount: historical };
-        main.append(node('p', 'exam-followup', currentCount ? tx(`${currentCount}件が覚えるリストに入っています。復習はいつものペースで始まります。`,
-          `${currentCount} items from this test are in Learn. They’ll enter review at your usual pace.`) : official
+        main.append(node('p', 'exam-followup', currentCount ? tx(`${currentCount}件を保存しました。「今日」で復習する項目を選べます。`,
+          `${currentCount} follow-ups saved. Choose which ones to start from Today.`) : official
           ? tx('結果をこの端末に保存しました。', 'Results saved on this device.')
           : tx('結果を保存しました。先生との学習にも引き継がれます。', 'Results saved for your next study session with Sensei.')));
         if (followup.status === 'pending-mapping') main.append(node('p', '', tx('\u4E00部の復習カードを準備中です。結果は保存済みです。', 'Some review cards still need preparation. Your results are safely saved.')));

@@ -1,5 +1,5 @@
 /** word-entry seam: split out of corridor.js (G3); now edited here directly. */
-import { $, barSavedVerb, domainMasteryView, savedInParts, savedPlace, AI_DEVICE_STORE, AI_KEY_STORE, D, DEPTH_OWNED_S, DEPTH_RECALLED_S, DEPTH_RECALL_R, GESTURE, NODE_KIND, NOTE_TEXT, REPORT_RELAY_STORE, S, SAVE_PRESS_MS, SLIP_NODE, SLIP_OWN_MEANING, TODAY_SKY_MISS_DAYS, VOICE_LOCK, activateWordLadder, anchorBox, bi, biLabel, capturePending, closeSealStrip, commitCapture, commitStorePatch, deeperDepth, depthRank, depthRetrievability, dictionaryRowBySeq, diveFromSlip, el, encounterKey, ensureArchiveIndex, ensureArticle, entryKanaIndex, explicitWordSnapshot, finiteNumber, fitChromeKeep, glyphBox, go, heldWordCardNode, hideReaderToast, holdPageUnderDrawer, kanaReadingKey, kataToHira, metReadable, motionEase, motionMs, nonEmptyString, notYetReleased, noteEncounter, openPlainSaveMenu, openSealStrip, openVocabularyListPopover, owns, pageCutAllowed, placeFloating, plainRecord, recordWritable, relayServiceUrl, removeMini, render, revalidateTutorRequests, revealFloatingFocus, rubyNode, sameItem, sameWordIdentity, savedAnswerFor, setOwnRecordValue, shallowerDepth, sheetActionLine, sheetActionLineKeys, showMini, srsKey, suppressAssessmentCards, tx, validInstant, wordCardIdentity, wordNodeIdentity, wordStudied } from '../corridor.js';
+import { $, barSavedVerb, domainMasteryView, savedInParts, savedPlace, AI_DEVICE_STORE, AI_KEY_STORE, D, DEPTH_OWNED_S, DEPTH_RECALLED_S, DEPTH_RECALL_R, GESTURE, NODE_KIND, NOTE_TEXT, REPORT_RELAY_STORE, S, SAVE_PRESS_MS, SLIP_NODE, SLIP_OWN_MEANING, TODAY_SKY_MISS_DAYS, VOICE_LOCK, activateWordLadder, anchorBox, bi, biLabel, canonicalRecordJson, capturePending, closeSealStrip, commitCapture, commitStorePatch, deeperDepth, depthRank, depthRetrievability, dictionaryRowBySeq, dismissTutorCardRequest, diveFromSlip, el, encounterKey, ensureArchiveIndex, ensureArticle, entryKanaIndex, explicitWordSnapshot, finiteNumber, fitChromeKeep, glyphBox, go, heldWordCardNode, hideReaderToast, holdPageUnderDrawer, kanaReadingKey, kataToHira, metReadable, motionEase, motionMs, nonEmptyString, notYetReleased, noteEncounter, openPlainSaveMenu, openSealStrip, openVocabularyListPopover, owns, pageCutAllowed, placeFloating, plainRecord, recordWritable, relayServiceUrl, removeMini, render, revalidateTutorRequests, revealFloatingFocus, rubyNode, sameItem, sameWordIdentity, savedAnswerFor, setOwnRecordValue, shallowerDepth, sheetActionLine, sheetActionLineKeys, showMini, srsKey, suppressAssessmentCards, tx, validInstant, wordCardIdentity, wordNodeIdentity, wordStudied } from '../corridor.js';
 import { encounterIdentity, readerQuickRecord } from './capture.mjs';
 import { dictionaryAnsweredForm, inlineWordReading, lookup, partGloss, readyTokenReading, senseNameHeldText, senseRecord, teFormRecord } from './dictionary.mjs';
 import { dayKey, depthIdentityMatch, depthIndex, notYetMarks, todaySkyWhy } from './drift.mjs';
@@ -1015,25 +1015,33 @@ function drawSheetActionLine(note, key) {
   note.textContent = sheetActionLine(key);
 }
 
-async function toggleTaken(node, label) {
+async function toggleTaken(node, label, options) {
   const key = srsKey(node.t, node.id);
   if (capturePending.has(key)) return false;
   capturePending.add(key);
   try {
     const taking = !S.taken.some((entry) => entry.t === node.t && entry.id === node.id);
-    if (taking) return await commitCapture(node, label);
+    if (taking) return options?.expectedRemoval ? false : await commitCapture(node, label, Date.now(), options);
     // D23: a word's removal names the card this control stood for when it was painted.
     // The latest record must still hold that card, or nothing is removed or suppressed:
     // a stale door, or another entry's door on the same spelling (the core mini on a
     // 上手#1580400 card).
     const expected = node.t === 'word' ? wordNodeIdentity(node, S) : null;
     const holds = (record) => {
+      if (options?.expectedRemoval) {
+        const row = record.taken.find((entry) => entry.t === node.t && entry.id === node.id);
+        if (!row || canonicalRecordJson(row) !== canonicalRecordJson(options.expectedRemoval)) {
+          throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
+        }
+      }
       if (expected && !sameWordIdentity(expected, wordCardIdentity(record, node.id))) {
         throw Object.assign(new Error('word-identity-conflict'), { code: 'word-identity-conflict' });
       }
     };
-    if (S.assessmentLearning && ['word', 'kanji', 'grammar', 'particle', 'sentence', 'question'].includes(node.t))
+    if (S.assessmentLearning && ['word', 'kanji', 'grammar', 'particle', 'sentence', 'question'].includes(node.t)) {
+      if (options?.expectedRemoval) return await suppressAssessmentCards({ kind: 'remove', key }, holds);
       return await suppressAssessmentCards({ kind: 'remove', key }, expected ? holds : null);
+    }
     return await commitStorePatch((latest) => {
       holds(latest);
       return { taken: latest.taken.filter((entry) => entry.t !== node.t || entry.id !== node.id) };
@@ -1045,8 +1053,10 @@ async function replaceWordCard(node, label) {
   const key = srsKey(node.t, node.id);
   if (capturePending.has(key)) return false;
   capturePending.add(key);
-  try { return await commitCapture(node, label, Date.now(), { replace: true }); }
-  finally { capturePending.delete(key); }
+  try {
+    const replaced = S.taken.find((row) => row.t === node.t && row.id === node.id);
+    return await commitCapture(node, label, Date.now(), { replace: true, promote: Number.isFinite(replaced?.started) });
+  } finally { capturePending.delete(key); }
 }
 
 function wordCaptureState(node, record = S) {
@@ -1218,6 +1228,7 @@ function saveAiDeviceConfig(baseUrl, model, key) {
   // The atomic settings write is authoritative even if legacy cleanup fails.
   // A key removal saves an empty credential rather than reviving this fallback.
   try { localStorage.removeItem(AI_KEY_STORE); } catch { /* inert legacy bytes */ }
+  dismissTutorCardRequest();
   revalidateTutorRequests();
   return true;
 }

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {readAuthoredCorridor} from '../../../tools/authored-corridor-source.mjs';
 import {createHash,webcrypto} from 'node:crypto';
 import vm from 'node:vm';
 import {createHostBridge} from '../host-bridge.mjs';
@@ -86,26 +88,32 @@ test('a missing packaged dictionary can be retried after reconnecting',async () 
   assert.equal(attempts,2);
 });
 
-function hostWriteFixture({paused = false} = {}) {
-  const source = readFileSync(new URL('../../../corridor.js',import.meta.url),'utf8');
+function hostWriteFixture({paused = false, seed = {}} = {}) {
+  const source = readAuthoredCorridor(fileURLToPath(new URL('../../..',import.meta.url))).source;
   // Execute the actual writer and its boolean wrapper together: omitting the
   // outcome helper or its refusal constant would bypass the boundary under test.
-  const definitions = ['commitStorePatch','commitStorePatchOutcome'].map(name => {
-    const matches = [...source.matchAll(new RegExp(`^async function ${name}\\(`,'gm'))];
+  const definitions = ['commitStorePatch','commitStorePatchOutcome','personalCapturePatchAllowed'].map(name => {
+    const matches = [...source.matchAll(new RegExp(`^(?:async )?function ${name}\\(`,'gm'))];
     assert.equal(matches.length,1,`The shared host must define ${name} exactly once`);
     const start = matches[0].index, end = source.indexOf('\n}\n',start);
     assert.notEqual(end,-1,`Missing end of host function ${name}`);
     return source.slice(start,end + 2);
   });
+  const bindings = ['srsKey'].map(name => {
+    const definition = source.match(new RegExp(`^const ${name} = .*;$`, 'm'))?.[0];
+    assert.ok(definition, `Missing host binding ${name}`);
+    return definition;
+  });
   const declined = [...source.matchAll(/^const PRODUCER_DECLINED = [^\n]+;$/gm)];
   assert.equal(declined.length,1,'The shared host must define PRODUCER_DECLINED exactly once');
   const clone = value => JSON.parse(JSON.stringify(value));
-  const state = {taken:[],lists:{},deepWords:{},srs:{original:true},revlog:[['original']],obslog:[]};
+  const state = {taken:[],lists:{},deepWords:{},srs:{original:true},suspended:{},revlog:[['original']],obslog:[],...seed};
   let record = clone(state), allowed = true, visit = 1, writes = 0, queued = 0, release;
   const failures = [];
   const barrier = paused ? new Promise(resolve => {release = resolve;}) : null;
-  const commit = vm.runInNewContext([declined[0][0],...definitions,'commitStorePatch'].join('\n'), {
+  const commit = vm.runInNewContext([declined[0][0],...bindings,...definitions,'commitStorePatch'].join('\n'), {
     S:state, personalHost:{allowed:() => allowed,captureAccess() {const own = visit; return () => own === visit && allowed;}}, recordEpoch:1,
+    owns:(obj,key) => obj != null && Object.prototype.hasOwnProperty.call(obj,key),
     recordWritable:() => true, publishedRecord:clone(state), DEFAULT_LEARNER_RECORD:{},
     canonicalRecordJson:JSON.stringify, safelySyncStoreAlert() {}, recordFailure(reason) {failures.push(reason);},
     recordApp:{async write(produce) {
@@ -154,6 +162,63 @@ test('host producers cannot smuggle assessment/history roots or archive appends'
   assert.deepEqual(f.state.srs,{original:true}); assert.deepEqual(f.state.revlog,[['original']]);
 });
 
+test('private re-save of a removed reviewed card retains its schedule and rests the card', async () => {
+  const key = 'word:本';
+  const card = {t:'word', id:'本', ts:20};
+  const srs = {[key]:{reps:3}};
+  const f = hostWriteFixture({seed:{srs, suspended:{'word:海':10}}});
+  assert.equal(await f.commit(() => ({taken:[card]})), false, 'A re-save must not wake a retained schedule');
+  assert.equal(await f.commit(() => ({taken:[card], suspended:{[key]:20}})), false, 'A re-save must preserve unrelated pauses');
+  assert.equal(await f.commit(latest => ({taken:[card], suspended:{...latest.suspended, [key]:card.ts}})), true);
+  assert.deepEqual(f.record.taken, [card]);
+  assert.deepEqual(f.record.suspended, {'word:海':10, [key]:20});
+  assert.deepEqual(f.record.srs, srs);
+  assert.deepEqual(f.record.revlog, [['original']]);
+});
+
+test('private capture cannot start new or previously saved cards', async () => {
+  const card = {t:'word', id:'本', ts:20};
+  const f = hostWriteFixture();
+  assert.equal(await f.commit(() => ({taken:[{...card, started:21}]})), false);
+  assert.equal(await f.commit(() => ({taken:[card]})), true);
+  assert.equal(await f.commit(latest => ({taken:[{...latest.taken[0], started:21}]})), false);
+  assert.deepEqual(f.record.taken, [card]);
+  assert.equal(f.writes, 1);
+});
+
+test('private removal Undo restores the exact reviewed capture and its eligibility', async () => {
+  const card = {t:'word', id:'本', ts:4, started:8, entrySeq:'123'};
+  const srs = {'word:本':{reps:3}};
+  const f = hostWriteFixture({seed:{srs, taken:[card]}});
+  assert.equal(await f.commit(() => ({taken:[]})), true);
+  assert.equal(await f.commit(() => ({taken:[{...card}]}), [], {restoringCapture:card}), false);
+  assert.equal(await f.commit(() => ({taken:[card]}), [], {restoringCapture:card}), true);
+  assert.deepEqual(f.record.taken, [card]);
+  assert.deepEqual(f.record.srs, srs);
+  assert.deepEqual(f.record.suspended, {});
+  assert.deepEqual(f.record.revlog, [['original']]);
+});
+
+test('private save Undo removes only the pause added by that exact capture', async () => {
+  const card = {t:'word', id:'本', ts:20};
+  const key = 'word:本';
+  const srs = {[key]:{reps:3}};
+  const unrelated = {'word:海':12};
+  const undoing = {undoingCapture:card};
+  const before = hostWriteFixture({seed:{taken:[card], srs, suspended:{...unrelated, [key]:19}}});
+  const removeCapture = () => ({taken:[], suspended:unrelated});
+  assert.equal(await before.commit(removeCapture, [], undoing), false, 'Undo must preserve a pause that predates the save');
+  const f = hostWriteFixture({seed:{taken:[card], srs, suspended:{...unrelated, [key]:20}}});
+  assert.equal(await f.commit(removeCapture), false, 'Only that capture’s Undo can lift its pause');
+  assert.equal(await f.commit(() => ({taken:[card], suspended:unrelated}), [], undoing), false);
+  assert.equal(await f.commit(() => ({taken:[], suspended:{}}), [], undoing), false);
+  assert.equal(await f.commit(removeCapture, [], undoing), true);
+  assert.deepEqual(f.record.taken, []);
+  assert.deepEqual(f.record.suspended, unrelated);
+  assert.deepEqual(f.record.srs, srs);
+  assert.deepEqual(f.record.revlog, [['original']]);
+});
+
 test('queued personal capture rechecks access before evaluating its producer or writing',async () => {
   const f = hostWriteFixture({paused:true});
   let produced = 0;
@@ -198,7 +263,7 @@ test('opening another personal overlay cannot revive a capture queued in an earl
 });
 
 function suppressionFixture({holdAssessment = false,personal = true} = {}) {
-  const source = readFileSync(new URL('../../../corridor.js',import.meta.url),'utf8');
+  const source = readAuthoredCorridor(fileURLToPath(new URL('../../..',import.meta.url))).source;
   const definitions = ['toggleTaken','suppressAssessmentCards','performAssessmentSuppression','queueAssessmentWork'].map(name => {
     const match = new RegExp(`(?:async )?function ${name}\\(`).exec(source);
     assert.ok(match,`Missing host function ${name}`);

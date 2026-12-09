@@ -80,10 +80,13 @@ const SHELL = [
   // the one vocabulary of the voice: corridor.js imports it at boot too (its lines show with no voice layer as well)
   'modules/voice-lines.mjs',
   'modules/srs-ui-copy.mjs',
-  // PR-6.5 zero-import leaves (host, kanji-parts, lexical-relations)
+  // PR-6 & PR-6.5 & PR-7 canonical sheet & stroke leaves
   'modules/host.mjs',
   'modules/kanji-parts.mjs',
   'modules/lexical-relations.mjs',
+  'modules/stroke-player.mjs',
+  'modules/kanji-sheet.mjs',
+  'modules/word-sheet.mjs',
   'maintenance/report-client.js',
   'maintenance/report-client.css',
   'register.css',
@@ -120,6 +123,10 @@ const SHELL = [
   'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
   // the one schedule owner every deck, review and practice asks
   'vendor/shared-study-engine/client/vendor/srs-core.mjs',
+  // PR-5b / PR-7 shared reading encounters & synced intent journal leaves
+  'vendor/shared-study-engine/client/schema/event.mjs',
+  'vendor/shared-study-engine/client/player/intent-journal.mjs',
+  'vendor/shared-study-engine/client/player/reading-encounters.mjs',
   // HOOKS r8: the one review caller, W3's help-relevance rule and its catalog, installed beside it
   'review-caller.mjs',
   'help-relevance.mjs',

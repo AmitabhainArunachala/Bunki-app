@@ -185,8 +185,8 @@ export function planAssessmentLearning({ scope, form, attempt, outcomes, resolve
   return followup;
 }
 
-/** Preserve every existing card/schedule/suspension. New cards enter the same
- * capped new-card queue as other captures; no fabricated reviews are added. */
+/** Preserve existing cards and schedules. Save new follow-ups without starting
+ * review so the learner can choose which material to practise. */
 export function applyAssessmentLearning(record, followup) {
   const root = record.assessmentLearning == null ? createAssessmentLearning(followup.scope)
     : parseAssessmentLearning(record.assessmentLearning, followup.scope);
@@ -219,7 +219,7 @@ export function applyAssessmentLearning(record, followup) {
       assessmentQuestionPractice = acceptAssessmentQuestionPractice(assessmentQuestionPractice, action.target.question);
       sourceFields = { kind: '設問の復習', kindEn: 'question review' }; hasQuestion = true;
     }
-    taken.push({ t, id, label, ts: now, started: now, from: null, by: 'assessment',
+    taken.push({ t, id, label, ts: now, from: null, by: 'assessment',
       ...sourceFields,
       assessmentRef: { followupId: next.id, evidenceId: action.evidenceId, actionId: action.id } });
     if (t === 'word' && dictionary) deepWords[id] ||= copy(dictionary);

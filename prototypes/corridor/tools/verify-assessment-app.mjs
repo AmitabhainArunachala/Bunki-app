@@ -442,6 +442,15 @@ async function run(engine, name, body, { assessmentRetry = false } = {}) {
     await page.screenshot({ path: resolve(evidence, `${engine}-${name}.png`), fullPage: true }).catch(() => {});
   } finally { await context.close(); }
 }
+async function startAssessmentCards(page, cards) {
+  if (await page.locator('body').getAttribute('data-view') !== 'tray') await page.locator('#tray').click();
+  const keys = cards.map(({ t, id }) => `${t}:${id}`);
+  for (const key of keys) {
+    await page.locator(`[data-srs-start=${JSON.stringify(key)}]`).click();
+    await page.waitForFunction(id => window.__KAIRO_SRS__.dueKeys().includes(id), key);
+  }
+}
+
 async function finishQuestionFixture(page) {
   const result = await page.evaluate(async () => {
     const catalog = await loadAssessmentCatalog();
@@ -452,13 +461,16 @@ async function finishQuestionFixture(page) {
       if (!await applyAssessmentV2({ kind: 'answer', itemId: item.id, response: { kind: 'selected', optionId: 'b' } })) throw new Error('Question fixture answer');
     }
     if (!await applyAssessmentV2({ kind: 'submit' })) throw new Error('Question fixture submit');
-    const cards = S.taken.filter(row => row.t === 'question'); startReview(cards);
+    const cards = S.taken.filter(row => row.t === 'question');
     return { cards, srs: S.srs, revlog: S.revlog, deepWords: S.deepWords,
       sidecar: S.assessmentQuestionPractice, writable: recordWritable() };
   });
   assert.equal(result.cards.length, 2); assert.equal(result.sidecar.plans.length, 2);
+  assert(result.cards.every(card => card.started === undefined), 'Submitting saves questions without starting review');
   assert.deepEqual(result.srs, {}); assert.deepEqual(result.revlog, []); assert.deepEqual(result.deepWords, {});
   assert.equal(result.sidecar.responses.length, 0); assert.equal(result.sidecar.grades.length, 0); assert(result.writable);
+  await startAssessmentCards(page, result.cards);
+  await page.evaluate(cards => startReview(cards), result.cards);
   await page.locator('#assessment-question-check').waitFor(); return result;
 }
 async function checkQuestionAnswer(page, option = 'a') {
@@ -612,11 +624,14 @@ try {
           const card = S.taken.find(row => row.t === 'word' && row.id === 'assessment-fixture-word');
           if (!card) throw new Error('Expected a durable auto-added canonical word');
           const context = assessmentReviewContext(card);
-          startReview([{ t: card.t, id: card.id }]);
-          return { context, srs: S.srs, revlog: S.revlog, deepWord: S.deepWords[card.id] };
+          return { card, context, srs: S.srs, revlog: S.revlog, deepWord: S.deepWords[card.id], due: window.__KAIRO_SRS__.dueKeys() };
         });
+        assert.equal(before.card.started, undefined);
+        assert(!before.due.includes('word:assessment-fixture-word'));
         assert.equal(before.context.prompt, item.prompt); assert.equal(before.context.rationale, item.rationale);
         assert.equal(before.deepWord.m[0], 'Synthetic dictionary sense differs from test context');
+        await startAssessmentCards(page, [before.card]);
+        await page.evaluate(card => startReview([card]), before.card);
         await page.locator('#reveal').waitFor();
         assert.equal(await page.locator('.assessment-review-context').count(), 0, 'No assessed explanation before recall declaration');
         await page.locator('#reveal').click(); await page.locator('.assessment-review-context').waitFor();
@@ -669,6 +684,7 @@ try {
         for (const card of cards) assert.deepEqual(card, { t: card.t, id: card.id,
           local: source !== 'received', received: source === 'received', assisted: true,
           origin: source === 'received' ? 'received' : 'local', kind: assistedKind[source] });
+        await startAssessmentCards(page, cards);
         await page.evaluate(() => startReview([{ t: 'word', id: 'assessment-fixture-word' }]));
         await page.locator('#reveal').click(); await page.locator('.assessment-review-context').waitFor();
         const word = await page.locator('.review-face .assessment-review-assisted').allInnerTexts();

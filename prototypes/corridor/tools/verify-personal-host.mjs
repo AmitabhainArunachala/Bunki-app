@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {chromium,webkit} from 'playwright-core';
 import {fixture,enrichmentFixture} from './personal-fixture.mjs';
+import {waitForAppRecord} from './record-test-support.mjs';
 import {resolveCorridorEvidence,resolveCorridorSite} from '../../../scripts/resolve-corridor-site.mjs';
 const root=resolveCorridorSite();
 const evidence=resolveCorridorEvidence(),runId=process.env.KAIRO_GATE_RUN_ID||randomUUID();
@@ -82,7 +83,7 @@ async function sharedRecord(page) {
  await page.locator('#vocabulary-list-popover').waitFor({state:'detached'});
  const savedWord=(await sharedRecord(page)).taken.find(t=>t.t==='word'&&t.id==='図書館');
  assert(savedWord,'one tap saves the canonical word to the shared learner record');
- assert(Number.isFinite(savedWord.started),'one-tap 覚える keeps the host explicit-review enrollment contract');
+ assert.equal(savedWord.started,undefined,'the host dictionary saves without starting reviews');
  assert.equal(savedWord.from,null);assert.equal(savedWord.ctx,undefined);assert.equal(savedWord.sourceContextRef,undefined);
  // S · the lists live in the one Save's menu (it pinned the foot's "Add to list…", #personal-add-list): Saved ✓ opens it,
  // and its New list… asks the name once (after the Save's breath, SAVE_PRESS_MS: a second press within it is the same press)
@@ -102,7 +103,7 @@ async function sharedRecord(page) {
  const canonical=await sharedRecord(page);
  assert(canonical.taken.some(t=>t.id==='図書館'));assert(canonical.lists['Synthetic host list'].some(t=>t.id==='図書館'));
  assert.equal(canonical.taken.filter(t=>t.t==='word'&&t.id==='図書館').length,1,'adding a list does not duplicate the saved card');
- assert.deepEqual(canonical.taken.find(t=>t.t==='word'&&t.id==='図書館'),savedWord,'list membership preserves the enrolled card');
+ assert.deepEqual(canonical.taken.find(t=>t.t==='word'&&t.id==='図書館'),savedWord,'list membership preserves the saved card');
  assert.deepEqual(canonical.srs,{});assert.deepEqual(canonical.revlog,[]);
  // S · this pressed Escape in the old popover's always-open name field. SAVE (2026-11-11): the pick closes the chooser and
  // gives the keyboard back to the Save that asked
@@ -123,7 +124,7 @@ async function sharedRecord(page) {
  for(let i=0;i<120&&!((await sharedRecord(page)).lists?.['Synthetic host list']||[]).some(t=>t.t==='grammar'&&t.id===grammarId);i++)await page.waitForTimeout(250);
  const grammarSaved=await sharedRecord(page);
  const grammarCard=grammarSaved.taken.find(t=>t.t==='grammar'&&t.id===grammarId);
- assert(grammarCard);assert(Number.isFinite(grammarCard.started));assert.equal(grammarCard.from,null);
+ assert(grammarCard);assert.equal(grammarCard.started,undefined);assert.equal(grammarCard.from,null);
  assert(grammarSaved.lists['Synthetic host list'].some(t=>t.t==='grammar'&&t.id===grammarId));
  assert.deepEqual(grammarSaved.srs,{});assert.deepEqual(grammarSaved.revlog,[]);
  // SAVE (2026-11-11): the pick closed the chooser and the keyboard is back on the Save (the name field was never opened)
@@ -142,8 +143,42 @@ async function sharedRecord(page) {
  const finalProgress=await page.evaluate(async id=>{const {openStore}=await import('./decks/personal/store.mjs');const store=await openStore();try{return JSON.stringify((await store.get(id)).progress);}finally{store.close();}},data.id);
  assert.equal(finalProgress,before.progress,'word, grammar and list capture leave personal assessment history unchanged');
  assert.equal(reqs.filter(r=>/\/data\/articles\/index\.json$/u.test(new URL(r.url).pathname)).length,0,'the private deck loads no article index');
+ // Start and grade the shared word through Today, then revisit the private collection.
+ await page.goto(origin+'/?entry=shelf&ui=bi');
+ await page.waitForFunction(()=>document.body.dataset.ready==='1');
+ if(await page.locator('#ginga-symbol').isVisible()){
+  await page.locator('#ginga-symbol').press('Enter');await page.locator('.bubble-shelf').click();
+ }
+ await page.locator('#tray').click();
+ await page.locator('[data-srs-start="word:図書館"]').first().click();
+ await page.locator('#review-start:not([disabled])').click();
+ await page.locator('#reveal').click();await page.locator('.grade.g-easy').click();
+ const graded=await waitForAppRecord(page,r=>r.revlog.length===1);
+ const word=graded.taken.find(row=>row.id==='図書館');
+ await page.goto(origin+'/?deck=personal');
+ await page.locator(`[data-open=${JSON.stringify(data.id)}]`).click();
+ await page.locator('[data-action="reveal"]').click();
+ await page.locator('.pc-answer-tools [data-lookup]').filter({hasText:'図書館'}).first().click();
+ await page.locator('#sheet-take[aria-pressed="true"]').click();
+ await page.locator('#vocabulary-list-popover.is-drawer #save-chooser-remove').click();
+ await waitForAppRecord(page,r=>!r.taken.some(row=>row.id==='図書館'));
+ await page.locator('#reader-toast-action').click();
+ const restored=await waitForAppRecord(page,r=>r.taken.some(row=>row.id==='図書館'));
+ assert.deepEqual(restored.taken.find(row=>row.id==='図書館'),word,'Undo restores the exact original card');
+ assert.deepEqual(restored.srs,graded.srs);assert.deepEqual(restored.revlog,graded.revlog);assert.deepEqual(restored.suspended,graded.suspended);
+ await page.waitForTimeout(650);
+ await page.locator('#sheet-take[aria-pressed="true"]').click();
+ await page.locator('#vocabulary-list-popover.is-drawer #save-chooser-remove').click();
+ const removed=await waitForAppRecord(page,r=>!r.taken.some(row=>row.id==='図書館'));
+ await page.waitForTimeout(650);
+ await page.locator('#sheet-take[aria-pressed="false"]').click();
+ await page.locator('#vocabulary-list-popover.is-drawer #mini-review').click();
+ const resaved=await waitForAppRecord(page,r=>r.taken.some(row=>row.id==='図書館'));
+ assert.equal(resaved.taken.find(row=>row.id==='図書館').started,undefined);
+ assert(Number.isFinite(resaved.suspended['word:図書館']),'An ordinary re-save keeps the retained schedule rested');
+ assert.deepEqual(resaved.srs,graded.srs);assert.deepEqual(resaved.revlog,graded.revlog);
  assert(reqs.every(r=>r.method==='GET'));assert(reqs.every(r=>r.url.startsWith(origin)||r.url.startsWith('data:')));assert.deepEqual(errors,[]);
- receiptResult={status:'PASS',realCoreDictionary:true,sharedRememberAndNamedList:true,oneTapSave:true,optionalListPopover:true,addToListPointerToggle:true,dictionaryRefreshPreservesListDraft:true,explicitReviewEnrollment:true,recursiveKanjiBack:true,privateRootAndAssessmentPreserved:true,englishDeliberateReveal:true,frontLoadsNoDictionary:true,requestsAllSameOriginGet:true,deviceBackClosesHost:true,sharedGrammarCapture:true,errors};
+ receiptResult={status:'PASS',realCoreDictionary:true,sharedRememberAndNamedList:true,oneTapSave:true,optionalListPopover:true,addToListPointerToggle:true,dictionaryRefreshPreservesListDraft:true,saveLeavesReviewUnstarted:true,undoRestoresPriorSchedule:true,resaveLeavesPriorScheduleRested:true,recursiveKanjiBack:true,privateRootAndAssessmentPreserved:true,englishDeliberateReveal:true,frontLoadsNoDictionary:true,requestsAllSameOriginGet:true,deviceBackClosesHost:true,sharedGrammarCapture:true,errors};
 }catch(error){receiptError=String(error.stack||error);process.exitCode=1;}finally{
  const receipt={...receiptResult,schemaVersion:2,runId,status:receiptError?'FAIL':receiptResult?.status||'FAIL',error:receiptError,completed:!!receiptResult&&!receiptError,
   engine:browserName,browserVersion:browser?.version()||null,artifactSha256:identity.artifactSha256,gitSha:identity.gitSha,

@@ -555,10 +555,14 @@ function landOnKeptWords() {
 function trayLine(item, dueKeys, captured) {
   const currentSurface = recordViewSurface();
   const line = el('div', 'tray-line');
-  line.tabIndex = 0;
-  line.setAttribute('role', 'button');
   const key = srsKey(item.t, item.id);
   const same = sameItem(item);
+  const needsStart = !!captured && !S.srs[key] && !finiteNumber(captured.started) && !S.suspended[key];
+  const canOpen = item.t !== 'question' || (!!captured && !needsStart && !S.suspended[key]);
+  if (canOpen) {
+    line.tabIndex = 0;
+    line.setAttribute('role', 'button');
+  }
   line.dataset.keptKey = key;
   line.append(el('span', 'w', item.label));
   // G2 · the saved word's dot, for the entry and reading it was saved as
@@ -579,7 +583,7 @@ function trayLine(item, dueKeys, captured) {
   // red is for NOW — a whole column of red "due" was noise wearing urgency
   if (dueKeys.has(key)) when.classList.add('due-now');
   line.append(when);
-  if (captured && !S.srs[key] && !finiteNumber(captured.started) && !S.suspended[key]) {
+  if (needsStart) {
     // a no-debt row (legacy or imported) wakes by hand: one quiet
     // affordance in the row itself, and only this press mints the card
     // into the review cycle — 始める is the explicit promotion
@@ -647,6 +651,7 @@ function trayLine(item, dueKeys, captured) {
     });
     line.append(rest);
   }
+  if (!canOpen) return line;
   const openRow = () => item.t === 'question' ? openAssessmentQuestionReview(item) : item.t === 'sentence' ? openSentencePractice(item.id) : go(learningItemNode(item));
   line.setAttribute('aria-label', tx(`${item.label} の全項目`, `${item.label} — full entry`));
   line.addEventListener('click', openRow);

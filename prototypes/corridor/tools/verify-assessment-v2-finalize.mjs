@@ -285,7 +285,8 @@ try {
         const record = value.retry.snapshot.record;
         const followup = record.assessmentLearning.followups.find((row) => row.attemptId === 'attempt:lost-why');
         assert.deepEqual(followup.evidence.find((row) => row.item.id === 'two').assistance, value.mark);
-        assert.deepEqual(record.taken.filter((row) => row.id === 'two').map((row) => [row.by, row.started]), [['assessment', followup.completedAt]]);
+        assert.deepEqual(record.taken.filter((row) => row.id === 'two').map((row) => [row.by, row.ts, row.started]),
+          [['assessment', followup.completedAt, undefined]]);
         assert.deepEqual(record.srs, { 'word:one': { due: 999, stability: 12 } }); assert.deepEqual(record.revlog, [[111, 'word:one', 3]]);
       });
       // G1 F2 at the host: assisted enrollment never overrides earlier study state. 'one' (correct, assisted)

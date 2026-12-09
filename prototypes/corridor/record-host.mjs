@@ -558,7 +558,7 @@ class RecordHost {
     // The journey's authority from the same confirmed state: #read checked every receipt, and the projection keeps the
     // ones authority reads (restores and journey creations), so it stays small as the journal grows. Plain JSON objects,
     // as the lifecycle's plain-data checks expect
-    this.#journey = deepFreeze(JSON.parse(encodeLocalJson({ status: 'active', migrationId: state.outcome.migrationId, scope: scopeOf(this.#binding),
+    this.#journey = deepFreeze(JSON.parse(encodeLocalJson({ status: 'active', migrationId: state.outcome.migrationId ?? null, scope: scopeOf(this.#binding),
       revision: state.snapshot.revision, commands: [...state.receipts.values()].filter((row) => row.type === 'host.restore/1' ||
         row.type === 'host.restore/2' || (row.type === JOURNEY_LIFECYCLE && JOURNEY_CREATION.has(row.journey.action))),
       record: own(state.record, 'm4Journey') ? { m4Journey: state.record.m4Journey } : {} }).text));

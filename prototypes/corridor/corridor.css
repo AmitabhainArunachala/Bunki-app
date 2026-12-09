@@ -7621,3 +7621,677 @@ body[data-view='drift'] .sky-edge { display: block; }
   background: none;
   box-shadow: none;
 }
+
+/* ==========================================================================
+   PR-7 · Canonical KanjiSheet & WordSheet (`DESIGN-LAW.md` · `batch-r5` craft)
+   4-layer calm progressive disclosure, >= 28px primary kanji, >= 18px
+   interactive secondary kanji/words, visually separate official 文化庁 fold,
+   persistent sticky WordSheet familiarity & action footer (390px overflow-free).
+   ========================================================================== */
+
+/* --- Canonical KanjiSheet --- */
+.canonical-kanji-sheet .kj-glyph.hero-glyph {
+  font-size: clamp(3.4rem, 9vw, 4.75rem);
+  line-height: 1.05;
+  font-family: var(--font-display, var(--serif));
+  color: var(--color-ink, var(--ink));
+}
+.canonical-kanji-sheet .kj-status-cue {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--color-accent, var(--red)) 35%, transparent);
+  background: color-mix(in srgb, var(--color-accent, var(--red)) 9%, transparent);
+  color: var(--color-accent, var(--red));
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.canonical-kanji-sheet .kj-write-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+  max-width: 100%;
+}
+.canonical-kanji-sheet .kj-stroke-player-mount {
+  width: 100%;
+  max-width: 240px;
+}
+.canonical-kanji-sheet .kj-stroke-missing {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--color-rule, var(--line));
+  border-radius: var(--radius-card, 8px);
+  background: color-mix(in srgb, var(--color-surface, var(--ground-2)) 55%, transparent);
+}
+.canonical-kanji-sheet .kj-stroke-missing-msg {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--color-muted, var(--ink-2));
+  line-height: 1.5;
+}
+
+/* Layer 3 — Built: ONE radical disambiguation card + ONE deduplicated component row */
+.canonical-kanji-sheet .kj-radical-card {
+  margin-bottom: 10px;
+}
+.canonical-kanji-sheet .kj-parts-row,
+.canonical-kanji-sheet .kj-variant-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.canonical-kanji-sheet .kj-near-group {
+  margin-top: 12px;
+}
+.canonical-kanji-sheet .kj-near-subhead,
+.ws-near-subhead {
+  margin: 0 0 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-muted, var(--ink-2));
+  letter-spacing: 0.02em;
+}
+.canonical-kanji-sheet .kj-near-grid,
+.ws-near-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 8px;
+}
+.canonical-kanji-sheet .kj-part-tile,
+.canonical-kanji-sheet .kj-part-tile.entry-row,
+.canonical-kanji-sheet .kj-near-tile,
+.canonical-kanji-sheet .kj-variant-badge,
+.ws-near-tile,
+.ws-kanji-tile {
+  display: inline-flex;
+  width: auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-rule, var(--line));
+  border-radius: var(--radius-card, 8px);
+  background: color-mix(in srgb, var(--color-surface, var(--ground-2)) 48%, transparent);
+  color: var(--color-ink, var(--ink));
+  text-align: left;
+  cursor: pointer;
+  max-width: 100%;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.canonical-kanji-sheet .kj-part-tile:hover,
+.canonical-kanji-sheet .kj-near-tile:hover,
+.canonical-kanji-sheet .kj-variant-badge:hover,
+.ws-near-tile:hover,
+.ws-kanji-tile:hover {
+  border-color: var(--color-accent, var(--red));
+  background: color-mix(in srgb, var(--color-accent, var(--red)) 7%, var(--color-surface, var(--ground-2)));
+}
+.canonical-kanji-sheet .kj-radical-tile {
+  width: 100%;
+}
+/* DESIGN-LAW.md: interactive secondary kanji MUST be >= 18px */
+.canonical-kanji-sheet .kj-tile-glyph,
+.ws-tile-word,
+.ws-tile-kanji,
+.official-iji-surface,
+.ws-inbox-word,
+#sheet .entry-row .row-glyph {
+  font-size: 1.375rem;
+  line-height: 1.15;
+  font-family: var(--font-display, var(--serif));
+  font-weight: 600;
+  color: var(--color-ink, var(--ink));
+  flex-shrink: 0;
+}
+.ws-tile-word,
+.official-iji-surface,
+.ws-inbox-word {
+  font-size: 1.2rem;
+}
+.canonical-kanji-sheet .kj-tile-meta,
+.ws-tile-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.canonical-kanji-sheet .kj-tile-title,
+.ws-tile-title {
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--color-ink, var(--ink));
+  overflow-wrap: anywhere;
+}
+.canonical-kanji-sheet .kj-tile-sub,
+.canonical-kanji-sheet .kj-variant-label,
+.ws-tile-sub {
+  font-size: 0.78rem;
+  color: var(--color-muted, var(--ink-2));
+  overflow-wrap: anywhere;
+}
+
+/* Layer 4 — Collapsed Books & Dictionaries fold */
+.canonical-kanji-sheet .kj-books-fold {
+  margin-top: 20px;
+  border-top: 1px solid var(--color-rule, var(--line));
+  border-bottom: 1px solid var(--color-rule, var(--line));
+  padding: 6px 0;
+}
+.canonical-kanji-sheet .kj-books-fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--color-ink, var(--ink));
+}
+.canonical-kanji-sheet .kj-books-dl {
+  display: grid;
+  grid-template-columns: minmax(120px, auto) 1fr;
+  gap: 6px 14px;
+  margin: 10px 0;
+  font-size: 0.88rem;
+}
+.canonical-kanji-sheet .kj-books-dl dt {
+  color: var(--color-muted, var(--ink-2));
+  font-weight: 500;
+}
+.canonical-kanji-sheet .kj-books-dl dd {
+  margin: 0;
+  color: var(--color-ink, var(--ink));
+  overflow-wrap: anywhere;
+}
+.canonical-kanji-sheet .kj-books-code {
+  font-family: var(--font-data, ui-monospace, monospace);
+  font-weight: 600;
+}
+.canonical-kanji-sheet .kj-books-extra {
+  color: var(--color-muted, var(--ink-2));
+  font-size: 0.82rem;
+}
+
+/* --- Visually Separate Official 文化庁 Fold (KanjiSheet & WordSheet) --- */
+.official-iji-dokun-fold {
+  margin: 22px 0 16px;
+  border: 1px solid var(--color-rule, var(--line));
+  border-left: 3px solid var(--color-accent, var(--red));
+  border-radius: var(--radius-card, 8px);
+  background: color-mix(in srgb, var(--color-surface, var(--ground-2)) 64%, transparent);
+  padding: 4px 14px;
+}
+.official-iji-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 44px;
+  padding: 8px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.official-iji-title {
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--color-ink, var(--ink));
+}
+.official-iji-sub {
+  font-size: 0.78rem;
+  color: var(--color-muted, var(--ink-2));
+}
+.official-iji-body {
+  padding: 6px 0 12px;
+  border-top: 1px solid var(--color-rule, var(--line));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.official-iji-meta {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--color-muted, var(--ink-2));
+}
+.official-iji-card {
+  padding: 10px 12px;
+  border: 1px solid var(--color-rule, var(--line));
+  border-radius: var(--radius-control, 6px);
+  background: color-mix(in srgb, var(--color-ground, var(--ground)) 65%, transparent);
+}
+.official-iji-card-current {
+  border-color: color-mix(in srgb, var(--color-accent, var(--red)) 45%, var(--color-rule, var(--line)));
+}
+.official-iji-surface-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.official-iji-link-btn {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink, var(--ink));
+  cursor: pointer;
+  text-align: left;
+}
+.official-iji-link-btn:hover .official-iji-surface {
+  color: var(--color-accent, var(--red));
+}
+.official-iji-okurigana {
+  font-size: 0.88rem;
+  color: var(--color-muted, var(--ink-2));
+}
+.official-iji-examples {
+  margin: 6px 0 0;
+  font-size: 0.92rem;
+  color: var(--color-ink, var(--ink));
+  line-height: 1.55;
+}
+.official-iji-note {
+  margin: 6px 0 0;
+  font-size: 0.84rem;
+  color: var(--color-muted, var(--ink-2));
+  line-height: 1.5;
+}
+.official-iji-siblings-head {
+  margin: 0 0 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-muted, var(--ink-2));
+}
+.official-iji-siblings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.official-iji-footnotes {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.8rem;
+  color: var(--color-muted, var(--ink-2));
+}
+.official-iji-cite {
+  margin: 4px 0 0;
+  font-size: 0.76rem;
+  color: var(--color-muted, var(--ink-2));
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.official-iji-link {
+  color: var(--color-accent, var(--red));
+  text-decoration: underline;
+}
+
+/* --- Canonical WordSheet Sections & Shared Reading Encounters --- */
+#sheet:has(> h2.headword) > .ws-near { order: 36; }
+#sheet:has(> h2.headword) > .official-iji-dokun-fold { order: 37; }
+#sheet:has(> h2.headword) > .ws-encounters { order: 48; }
+#sheet:has(> h2.headword) > details.entry-sources { order: 95; }
+#sheet:has(> h2.headword) > .ws-sticky-footer { order: 100; }
+
+.ws-sec {
+  margin-top: 22px;
+}
+.ws-kanji-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.ws-encounters-list,
+.ws-inbox-list,
+.ws-drafts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ws-encounter-row,
+.ws-inbox-card {
+  padding: 12px 14px;
+  border: 1px solid var(--color-rule, var(--line));
+  border-radius: var(--radius-card, 8px);
+  background: color-mix(in srgb, var(--color-surface, var(--ground-2)) 52%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ws-encounter-meta,
+.ws-inbox-meta {
+  font-size: 0.8rem;
+  color: var(--color-muted, var(--ink-2));
+}
+.ws-encounter-sentence,
+.ws-inbox-sentence {
+  margin: 0;
+  font-size: 0.96rem;
+  line-height: 1.6;
+  color: var(--color-ink, var(--ink));
+  overflow-wrap: anywhere;
+}
+.ws-inbox-gloss {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--color-muted, var(--ink-2));
+}
+.ws-encounter-practice-btn {
+  align-self: flex-start;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-rule, var(--line));
+  border-radius: var(--radius-control, 6px);
+  background: transparent;
+  color: var(--color-accent, var(--red));
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* --- Persistent Sticky Familiarity & Action Footer (390px overflow-free) --- */
+.ws-sticky-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 12;
+  margin-top: 24px;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--color-rule, var(--line));
+  background: color-mix(in srgb, var(--color-ground, var(--ground)) 94%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ws-footer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  max-width: 100%;
+}
+.ws-fam-btn,
+.ws-act-btn {
+  min-height: 38px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-edge-strong, var(--line));
+  border-radius: var(--radius-control, 6px);
+  background: transparent;
+  color: var(--color-ink, var(--ink));
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.ws-fam-btn.is-active {
+  border-color: var(--color-accent, var(--red));
+  background: color-mix(in srgb, var(--color-accent, var(--red)) 14%, transparent);
+  color: var(--color-accent, var(--red));
+}
+.ws-act-primary {
+  border-color: var(--color-accent, var(--red));
+  background: var(--color-accent, var(--red));
+  color: var(--color-paper, #f7f2e8);
+}
+.ws-act-practice {
+  border-style: dashed;
+  color: var(--color-ink, var(--ink));
+}
+.ws-act-undo {
+  border-color: transparent;
+  color: var(--color-accent, var(--red));
+  padding-inline: 8px;
+}
+.ws-footer-status {
+  margin-left: auto;
+  font-size: 0.76rem;
+  color: var(--color-muted, var(--ink-2));
+  white-space: nowrap;
+}
+@media (max-width: 440px) {
+  .ws-sticky-footer {
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+  .ws-fam-btn,
+  .ws-act-btn {
+    padding: 6px 10px;
+    font-size: 0.8rem;
+  }
+  .ws-footer-status {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
+/* --- Voluntary Ungraded `Practice once` Overlay --- */
+.ws-practice-once-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 125;
+  background: rgba(15, 20, 28, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.ws-practice-once-card {
+  width: 100%;
+  max-width: 520px;
+  padding: 20px;
+  border-radius: var(--radius-card, 10px);
+  border: 1px solid var(--color-rule, var(--line));
+  background: var(--color-ground, var(--ground));
+  color: var(--color-ink, var(--ink));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
+}
+.ws-practice-once-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ws-practice-once-badge {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-accent, var(--red));
+}
+.ws-practice-once-close {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-rule, var(--line));
+  border-radius: var(--radius-control, 6px);
+  background: transparent;
+  color: var(--color-ink, var(--ink));
+  cursor: pointer;
+}
+.ws-practice-once-sentence {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.7;
+  font-family: var(--font-display, var(--serif));
+}
+.ws-practice-once-target {
+  background: color-mix(in srgb, var(--color-accent, var(--red)) 16%, transparent);
+  color: inherit;
+  padding: 0 3px;
+  border-radius: 4px;
+}
+.ws-practice-once-answer {
+  padding: 12px;
+  border-radius: var(--radius-control, 6px);
+  border: 1px solid var(--color-rule, var(--line));
+  background: color-mix(in srgb, var(--color-surface, var(--ground-2)) 65%, transparent);
+}
+.ws-practice-once-word {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.ws-practice-once-gloss,
+.ws-practice-once-en {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  color: var(--color-muted, var(--ink-2));
+}
+.ws-practice-once-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ws-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--color-edge-strong, var(--line));
+  border-radius: var(--radius-control, 6px);
+  background: transparent;
+  color: var(--color-ink, var(--ink));
+  font-weight: 600;
+  cursor: pointer;
+}
+.ws-btn-primary {
+  border-color: var(--color-accent, var(--red));
+  background: var(--color-accent, var(--red));
+  color: var(--color-paper, #f7f2e8);
+}
+.ws-practice-once-note {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--color-muted, var(--ink-2));
+}
+
+/* --- Shared Words → Reading Encounters & Drafts Inbox Tabs --- */
+.ws-inbox {
+  margin-top: 20px;
+  scroll-margin-top: 84px;
+}
+.ws-inbox-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--color-rule, var(--line));
+  margin-bottom: 12px;
+}
+.ws-inbox-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-muted, var(--ink-2));
+  font-weight: 600;
+  cursor: pointer;
+}
+.ws-inbox-tab.is-active {
+  color: var(--color-ink, var(--ink));
+  border-bottom-color: var(--color-accent, var(--red));
+}
+.ws-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-accent, var(--red)) 14%, transparent);
+  color: var(--color-accent, var(--red));
+  font-size: 0.75rem;
+}
+.ws-queue-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-control, 6px);
+  border: 1px solid var(--color-rule, var(--line));
+}
+.ws-queue-label {
+  font-size: 0.78rem;
+  color: var(--color-muted, var(--ink-2));
+}
+.ws-queue-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  border: 1px solid var(--color-rule, var(--line));
+}
+.ws-queue-chip.is-pinned {
+  border-color: var(--color-accent, var(--red));
+  color: var(--color-accent, var(--red));
+  font-weight: 600;
+}
+.ws-inbox-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+.ws-inbox-word-btn {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink, var(--ink));
+  cursor: pointer;
+  text-align: left;
+}
+.ws-inbox-reading {
+  font-size: 0.86rem;
+  color: var(--color-muted, var(--ink-2));
+}
+.ws-inbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.ws-inbox-empty {
+  margin: 8px 0;
+  font-size: 0.9rem;
+  color: var(--color-muted, var(--ink-2));
+}
+.ws-historical-preview {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-rule, var(--line));
+  border-radius: var(--radius-card, 8px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ws-historical-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ws-historical-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-rule, var(--line));
+  border-radius: var(--radius-control, 6px);
+  cursor: pointer;
+}
+.ws-historical-word {
+  font-size: 1.15rem;
+  font-family: var(--font-display, var(--serif));
+}
