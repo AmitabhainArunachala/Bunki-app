@@ -1,14 +1,14 @@
 {
   "generatedBy": "prototypes/corridor/contracts/learner-state/build-engine-shape.mjs",
   "engine": {
-    "sourceCommit": "e565681f715cea25cbeba9b9f85ecffcf24d93b9",
+    "sourceCommit": "a3c7a28bf8cc266b7d6145f8a33a4facf37e9b2c",
     "sourceRepository": "nihongo-srs",
     "api": "nihongo-study-engine/v1",
     "eventVersion": 4,
     "policyId": "nsrs-policy-v1",
     "reducerPin": "642ca6b",
     "reducerSha256": "642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686",
-    "closureSha256": "ab6f9e5d1cbf09dc5d0135a51524b2c059d9fc652c2898eadc80eba434b8ad48",
+    "closureSha256": "db8cd6b2a0f7bb9db365efe0a5d64f1105752ec0e9bfde152e2393799e426727",
     "sharedFiles": 358
   },
   "scheduler": {
@@ -230,7 +230,7 @@
     "client/schema/event.mjs": "cc0204a7f93ae29312b77e13bab68719b14f489f5d4c2e78f84162659ec4928e",
     "client/replay.mjs": "642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686",
     "client/engine.mjs": "418fa127d1d93392f7d712bd0f31ed8764b9a0c2c240f954773eb51b0519df7d",
-    "engine-manifest.json": "23f4c2029d979094834d514297992c2fbfe399ff16de3edb8866da06de9ac356",
+    "engine-manifest.json": "b0fab2f6393d5ccddd97ce190872d26cb054df6777f2a51fe246d8bed5e51211",
     "data/fsrs-pin.json": "550f96c24b706b834938f772dc8ac28d93a4d8a578a8cd62f72cbf61c847bda0",
     "client/vendor/srs-core.mjs": "e3814b711abc517421674514320d30bf3efd62fdadb68cf6592f71d6a3a3ae9a"
   }

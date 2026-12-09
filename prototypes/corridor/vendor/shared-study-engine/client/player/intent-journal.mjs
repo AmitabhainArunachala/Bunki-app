@@ -1563,7 +1563,7 @@ export function createLocalIntentJournal({
         if (typeof e?.cmdId === 'string') existingCmdIds.add(e.cmdId);
         if (
           e &&
-          (e.format === undefined || e.format === INTENT_JOURNAL_FORMAT) &&
+          (e.format == null || e.format === INTENT_JOURNAL_FORMAT) &&
           e.durability === 'pending' &&
           Number.isSafeInteger(e.createdAt) &&
           e.createdAt >= 0 &&
@@ -1592,34 +1592,87 @@ export function createLocalIntentJournal({
     const nonce = nextNonce();
     let cmdId = `${activeInstallId}:intent:${ts}:${seqStr}:${nonce}`;
     if (ts === Number.MAX_SAFE_INTEGER && maxCmdAtCeil !== null && cmdId <= maxCmdAtCeil) {
-      // At timestamp ceiling saturation (e.g. seq >= 99,999,999 OR installation rebind z-old -> a-new),
-      // derive a valid <= 256 UTF-16 code-unit cmdId strictly greater than maxCmdAtCeil in JS UTF-16 order.
-      const suffix = `~${seqStr}:${nonce}`;
-      if (maxCmdAtCeil.length + suffix.length <= 256 && !existingCmdIds.has(`${maxCmdAtCeil}${suffix}`)) {
-        cmdId = `${maxCmdAtCeil}${suffix}`;
-      } else if (maxCmdAtCeil.length < 256 && !existingCmdIds.has(`${maxCmdAtCeil}~`)) {
-        cmdId = `${maxCmdAtCeil}~`;
-      } else {
-        let bumped = null;
-        for (let i = maxCmdAtCeil.length - 1; i >= 0; i -= 1) {
-          const code = maxCmdAtCeil.charCodeAt(i);
-          if (code >= 0x20 && code < 0x7e) {
-            const prefix = maxCmdAtCeil.slice(0, i) + String.fromCharCode(code + 1);
-            const withUnique =
-              prefix.length + 1 + seqStr.length + 1 + nonce.length <= 256
-                ? `${prefix}:${seqStr}:${nonce}`
-                : prefix;
-            if (withUnique.trim().length > 0 && withUnique > maxCmdAtCeil && !existingCmdIds.has(withUnique)) {
-              bumped = withUnique;
+      // At timestamp ceiling saturation (seq >= 99,999,999, z-old -> a-new rebind, or 256-char BMP cmdId),
+      // derive a unique, non-colliding <= 256 UTF-16 code-unit successor strictly > maxCmdAtCeil in JS UTF-16 order.
+      const installHash4 = sha256(activeInstallId).slice(0, 4);
+      const installXor = Number.parseInt(installHash4, 16);
+      const nextRand16 = (attempt) => {
+        if (globalThis.crypto && typeof globalThis.crypto.getRandomValues === 'function') {
+          const buf = new Uint16Array(1);
+          globalThis.crypto.getRandomValues(buf);
+          return buf[0] ^ installXor;
+        }
+        const h = sha256(`${activeInstallId}:${seqStr}:${nonce}:${attempt}:${instanceEntropy}:${Math.random()}`);
+        return Number.parseInt(h.slice(0, 4), 16) ^ installXor;
+      };
+      const isUnsafeStepUnit = (code) =>
+        code <= 0x0020 ||
+        (code >= 0x007f && code <= 0x00a0) ||
+        (code >= 0xd800 && code <= 0xdfff) ||
+        code === 0x1680 ||
+        (code >= 0x2000 && code <= 0x200a) ||
+        code === 0x2028 ||
+        code === 0x2029 ||
+        code === 0x202f ||
+        code === 0x205f ||
+        code === 0x3000 ||
+        code >= 0xfeff;
+
+      let chosen = null;
+      if (maxCmdAtCeil.length <= 240) {
+        for (let attempt = 0; attempt < 64; attempt += 1) {
+          const n4 = attempt === 0 ? nonce.slice(0, 4) : randomNonceHex(2, instanceEntropy);
+          const cand = `${maxCmdAtCeil}~${installHash4}${n4}`;
+          if (cand.length <= 256 && cand > maxCmdAtCeil && !existingCmdIds.has(cand)) {
+            chosen = cand;
+            break;
+          }
+        }
+      }
+      if (chosen === null) {
+        for (let i = maxCmdAtCeil.length - 1; i >= 0 && chosen === null; i -= 1) {
+          // Never orphan a preceding high surrogate by mutating its low surrogate in place.
+          if (i > 0) {
+            const prevCode = maxCmdAtCeil.charCodeAt(i - 1);
+            if (prevCode >= 0xd800 && prevCode <= 0xdbff) continue;
+          }
+          const c = maxCmdAtCeil.charCodeAt(i);
+          let base;
+          let rangeTop;
+          if (c < 0xd7ff) {
+            base = c + 1;
+            rangeTop = 0xd7ff;
+          } else if (c < 0xe000) {
+            base = 0xe000;
+            rangeTop = 0xfffe;
+          } else if (c < 0xfffe) {
+            base = c + 1;
+            rangeTop = 0xfffe;
+          } else {
+            continue;
+          }
+          const span = Math.min(4096, rangeTop - base + 1);
+          for (let attempt = 0; attempt < 64; attempt += 1) {
+            const nextCode = base + (nextRand16(attempt) % span);
+            if (isUnsafeStepUnit(nextCode)) continue;
+            const prefix = maxCmdAtCeil.slice(0, i) + String.fromCharCode(nextCode);
+            const room = 256 - prefix.length;
+            let cand = prefix;
+            if (room >= 2) {
+              const tag = `${installHash4}${attempt === 0 ? nonce : randomNonceHex(4, instanceEntropy)}`;
+              cand = `${prefix}:${tag.slice(0, room - 1)}`;
+            }
+            if (cand.length <= 256 && cand.trim().length > 0 && cand > maxCmdAtCeil && !existingCmdIds.has(cand)) {
+              chosen = cand;
               break;
             }
           }
         }
-        if (bumped === null) {
-          throw new Error('intent-journal-ceiling-cmd-id-exhausted');
-        }
-        cmdId = bumped;
       }
+      if (chosen === null) {
+        throw new Error('intent-journal-ceiling-cmd-id-exhausted');
+      }
+      cmdId = chosen;
     }
     return createIntentEntry({
       cmdId,
@@ -1718,7 +1771,7 @@ export function createLocalIntentJournal({
       const addedCreatedKeys = [];
       for (const item of list) {
         if (!item || typeof item !== 'object') continue;
-        const entry = buildLocalEntry(item.type, item.data, created.length > 0 ? created : base.entries);
+        const entry = buildLocalEntry(item.type, item.data, created.length > 0 ? [...base.entries, ...created] : base.entries);
         created.push(entry);
         addedCreatedKeys.push(entryIdentityKey(entry));
       }
