@@ -21,6 +21,8 @@ function kpOwns(obj, key) {
   return obj !== null && obj !== undefined && Object.prototype.hasOwnProperty.call(obj, key);
 }
 
+const KP_ANY_VARIATION_SELECTOR_RE = /\p{Variation_Selector}/u;
+
 function kpIsVariationSelector(cp) {
   return (cp >= 0xfe00 && cp <= 0xfe0f) || (cp >= 0xe0100 && cp <= 0xe01ef);
 }
@@ -62,7 +64,7 @@ function kpParseRawGlyph(raw) {
     }
     codePoints.push(cp);
   }
-  if (kpIsVariationSelector(codePoints[0])) {
+  if (KP_ANY_VARIATION_SELECTOR_RE.test(scalars[0])) {
     throw new TypeError(
       `Lone variation selector rejected without base glyph: ${kpHexCodePoint(codePoints[0])}`,
     );
@@ -2088,20 +2090,58 @@ function kpParseSkipTriples(idxEntry) {
   return out;
 }
 
+function kpInferPositionFromSkips(skips, visualStrokes, preferredPosition = null) {
+  if (!Array.isArray(skips) || skips.length === 0 || !Number.isInteger(visualStrokes)) {
+    return null;
+  }
+  const candidates = new Set();
+  for (const s of skips) {
+    if (s.pat === 1) {
+      if (s.a === visualStrokes) candidates.add('left');
+      if (s.b === visualStrokes) candidates.add('right');
+    } else if (s.pat === 2) {
+      if (s.a === visualStrokes) candidates.add('top');
+      if (s.b === visualStrokes) candidates.add('bottom');
+    } else if (s.pat === 3) {
+      if (s.a === visualStrokes) candidates.add('enclosure');
+    }
+  }
+  if (candidates.size === 1) return [...candidates][0];
+  if (candidates.size > 1 && preferredPosition && candidates.has(preferredPosition)) {
+    return preferredPosition;
+  }
+  return null;
+}
+
+function kpSkipCompatibleWithSpecPosition(skips, specPosition, visualStrokes) {
+  if (!Array.isArray(skips) || skips.length === 0) return true;
+  if (specPosition === 'left') return skips.some((s) => s.pat === 1 && s.a === visualStrokes);
+  if (specPosition === 'right') return skips.some((s) => s.pat === 1 && s.b === visualStrokes);
+  if (specPosition === 'top') return skips.some((s) => s.pat === 2 && s.a === visualStrokes);
+  if (specPosition === 'bottom') return skips.some((s) => s.pat === 2 && s.b === visualStrokes);
+  if (specPosition === 'enclosure' || specPosition === 'wrap') {
+    return skips.some((s) => s.pat === 3 && s.a === visualStrokes);
+  }
+  return true;
+}
+
 /**
  * Character-evidence-driven positional radical form inference.
  *
- * Rules (ZERO blind guessing of shortened forms!):
+ * Rules (ZERO blind guessing of shortened forms or positions!):
  *   1. If `raw === radRec.glyph` (standalone radical itself, e.g. 心, 手, 水, 示, 衣):
  *      return standalone full radical (`position: 'standalone'`, `visualStrokes: kangxiStrokes`).
- *   2. For radicals with shortened positional variants (`KP_SHORTENED_VARIANT_RADICALS`),
- *      require explicit character-specific component (`kanjiRow.parts`, `pgComponents`) or
- *      matching SKIP pattern evidence before claiming either the shortened OR full form!
- *      If evidence is absent/ambiguous, return `{ unknown: true }` so callers emit `null`
- *      residual + explicit warning instead of fabricating a wrong residual.
- *   3. For radicals without shortened positional variants, verify `totalStrokes >= kangxiStrokes`;
- *      if `totalStrokes < kangxiStrokes` (e.g. simplified shinjitai under archaic #210-#213),
- *      do not pretend full Kangxi strokes fit — return `{ unknown: true }` so residual stays `null`.
+ *   2. Match explicit positional variant glyphs (`RADICAL_POSITIONAL_FORMS`) whenever attested
+ *      in `kanjiRow.parts` / `pgComponents` — including equal-stroke positional variants
+ *      (`亻` #9, `刂` #18, `灬` #86) as well as shortened variants (`忄`, `扌`, `氵`, `犭`, `王`,
+ *      `礻`, `衤`, `⻌`, `辶`, `艹`, `阝`, `月`/`⺼`, `罒`, `耂`) — deriving placement strictly
+ *      from character-specific SKIP/structural evidence (never blindly stamping `left` onto
+ *      bottom `月` in `胃`/`背`!).
+ *   3. For shortened-variant radicals (`KP_SHORTENED_VARIANT_RADICALS`), if neither variant nor
+ *      full form is attested by character-specific evidence, return `{ unknown: true }` so callers
+ *      emit `null` residual + explicit warning instead of fabricating a wrong residual.
+ *   4. For radicals without shortened positional variants, verify `totalStrokes >= kangxiStrokes`;
+ *      derive placement from SKIP evidence or `null` when uncertain.
  */
 function kpInferPositionalFormForKanji({
   raw,
@@ -2133,47 +2173,60 @@ function kpInferPositionalFormForKanji({
   const kdSet = new Set(kdParts);
   const skips = kpParseSkipTriples(idxEntry);
 
-  // 2. Radicals that have shortened positional variants: require explicit character evidence!
-  if (KP_SHORTENED_VARIANT_RADICALS.has(radicalNumber)) {
-    // 2a. Explicit shortened glyph in kanji.json parts or parts-graph components
-    const shortenedSpecs = RADICAL_POSITIONAL_FORMS.filter(
-      (spec) => spec.radicalNumber === radicalNumber && spec.form !== radRec.glyph,
-    );
-    for (const spec of shortenedSpecs) {
-      if (spec.form === '月' && radicalNumber === 130) {
-        if (
-          (kdSet.has('月') || pgSet.has('月') || kdSet.has('⺼') || pgSet.has('⺼')) &&
-          !pgSet.has('肉')
-        ) {
-          return { ...spec, unknown: false };
-        }
-        continue;
+  // 2a. Explicit positional variant glyph in kanji.json parts or parts-graph components
+  //     (covers BOTH equal-stroke positional forms like 亻/刂/灬 AND shortened forms!).
+  const variantSpecs = RADICAL_POSITIONAL_FORMS.filter(
+    (spec) => spec.radicalNumber === radicalNumber && spec.form !== radRec.glyph,
+  );
+  for (const spec of variantSpecs) {
+    if (spec.form === '月' && radicalNumber === 130) {
+      if (
+        (kdSet.has('月') || pgSet.has('月') || kdSet.has('⺼') || pgSet.has('⺼')) &&
+        !pgSet.has('肉')
+      ) {
+        const inferredPos = kpInferPositionFromSkips(skips, spec.visualStrokes, null);
+        return { ...spec, position: inferredPos, unknown: false };
       }
-      if (kdSet.has(spec.form) || pgSet.has(spec.form)) {
-        // For radical #162, kdParts uses '辶' generically for modern 1-dot 3-stroke shinnyō too;
-        // check SKIP `3-3-*` vs `3-4-*` when available!
-        if (radicalNumber === 162) {
-          if (skips.some((s) => s.pat === 3 && s.a === 3)) {
-            return { ...kpFindPositionalFormSpec(162, '⻌'), unknown: false };
-          }
-          if (skips.some((s) => s.pat === 3 && s.a === 4)) {
-            return { ...kpFindPositionalFormSpec(162, '辶'), unknown: false };
-          }
+      continue;
+    }
+    if (kdSet.has(spec.form) || pgSet.has(spec.form)) {
+      // For radical #162, kdParts uses '辶' generically for modern 1-dot 3-stroke shinnyō too;
+      // check SKIP `3-3-*` vs `3-4-*` when available!
+      if (radicalNumber === 162) {
+        if (skips.some((s) => s.pat === 3 && s.a === 3)) {
           return { ...kpFindPositionalFormSpec(162, '⻌'), unknown: false };
         }
-        // For radical #140 艹, distinguish 3-stroke modern vs 4-stroke traditional via SKIP
-        if (radicalNumber === 140 && spec.form === '艹') {
-          if (
-            skips.some((s) => s.pat === 2 && s.a === 4) &&
-            !skips.some((s) => s.pat === 2 && s.a === 3)
-          ) {
-            return { ...spec, visualStrokes: 4, unknown: false };
-          }
+        if (skips.some((s) => s.pat === 3 && s.a === 4)) {
+          return { ...kpFindPositionalFormSpec(162, '辶'), unknown: false };
         }
-        return { ...spec, unknown: false };
+        return { ...kpFindPositionalFormSpec(162, '⻌'), unknown: false };
       }
+      // For radical #140 艹, distinguish 3-stroke modern vs 4-stroke traditional via SKIP
+      if (radicalNumber === 140 && spec.form === '艹') {
+        if (
+          skips.some((s) => s.pat === 2 && s.a === 4) &&
+          !skips.some((s) => s.pat === 2 && s.a === 3)
+        ) {
+          return { ...spec, visualStrokes: 4, unknown: false };
+        }
+      }
+      // For equal-stroke positional variants (亻 #9, 刂 #18, 灬 #86, etc.), confirm SKIP
+      // placement agrees before choosing the positional form over the standalone radical.
+      if (
+        !KP_SHORTENED_VARIANT_RADICALS.has(radicalNumber) &&
+        !kpSkipCompatibleWithSpecPosition(skips, spec.position, spec.visualStrokes)
+      ) {
+        continue;
+      }
+      const skipPos = kpInferPositionFromSkips(skips, spec.visualStrokes, spec.position);
+      const finalPos =
+        skipPos ?? (skips.length === 0 ? spec.position : spec.position === 'wrap' ? 'wrap' : null);
+      return { ...spec, position: finalPos, unknown: false };
     }
+  }
 
+  // 2. Radicals that have shortened positional variants: require explicit character evidence!
+  if (KP_SHORTENED_VARIANT_RADICALS.has(radicalNumber)) {
     // 2b. Unambiguous SKIP positional evidence for shortened form (only if full radical is NOT a pgComponent)
     const fullInPg = pgSet.has(radRec.glyph);
     if (!fullInPg && skips.length > 0) {
@@ -2201,11 +2254,15 @@ function kpInferPositionalFormForKanji({
       if (radicalNumber === 125 && skips.some((s) => s.pat === 2 && s.a === 4)) {
         return { ...kpFindPositionalFormSpec(125, '耂'), unknown: false };
       }
-      if (
-        radicalNumber === 130 &&
-        skips.some((s) => (s.pat === 1 && s.a === 4) || (s.pat === 2 && s.b === 4))
-      ) {
-        return { ...kpFindPositionalFormSpec(130, '⺼'), unknown: false };
+      if (radicalNumber === 130) {
+        const skipPos130 = kpInferPositionFromSkips(skips, 4, null);
+        if (skipPos130 === 'left' || skipPos130 === 'bottom') {
+          return {
+            ...kpFindPositionalFormSpec(130, '⺼'),
+            position: skipPos130,
+            unknown: false,
+          };
+        }
       }
       if (radicalNumber === 140) {
         if (skips.some((s) => s.pat === 2 && s.a === 3)) {
@@ -2239,21 +2296,17 @@ function kpInferPositionalFormForKanji({
       (fullInPg || kdSet.has(radRec.glyph)) &&
       (totalStrokes == null || totalStrokes >= kangxiStrokes)
     ) {
-      let inferredPosition = 'integrated';
-      if (skips.some((s) => s.pat === 2 && s.b === kangxiStrokes)) {
-        inferredPosition = 'bottom';
-      } else if (skips.some((s) => s.pat === 2 && s.a === kangxiStrokes)) {
-        inferredPosition = 'top';
-      } else if (skips.some((s) => s.pat === 1 && s.a === kangxiStrokes)) {
-        inferredPosition = 'left';
-      } else if (skips.some((s) => s.pat === 1 && s.b === kangxiStrokes)) {
-        inferredPosition = 'right';
-      } else if (skips.some((s) => s.pat === 2)) {
-        // e.g. 掌 (2-5-7 with bottom 手) vs 表 (2-4-4 split 衣)
-        inferredPosition =
-          radicalNumber === 145 && skips.some((s) => s.pat === 2 && s.b < kangxiStrokes)
-            ? 'integrated'
-            : 'bottom';
+      let inferredPosition = kpInferPositionFromSkips(skips, kangxiStrokes, null);
+      if (!inferredPosition) {
+        if (skips.some((s) => s.pat === 2)) {
+          // e.g. 掌 (2-5-7 with bottom 手) vs 表 (2-4-4 split 衣)
+          inferredPosition =
+            radicalNumber === 145 && skips.some((s) => s.pat === 2 && s.b < kangxiStrokes)
+              ? 'integrated'
+              : 'bottom';
+        } else {
+          inferredPosition = 'integrated';
+        }
       }
       return {
         form: radRec.glyph,
@@ -2291,9 +2344,14 @@ function kpInferPositionalFormForKanji({
     };
   }
   const directSpec = kpFindPositionalFormSpec(radicalNumber, radRec.glyph);
+  const inferredPos = kpInferPositionFromSkips(
+    skips,
+    directSpec?.visualStrokes ?? kangxiStrokes,
+    directSpec?.position || radRec.position || null,
+  );
   return {
     form: directSpec?.form || radRec.glyph,
-    position: directSpec?.position || radRec.position,
+    position: inferredPos,
     name: directSpec?.name || radRec.name,
     visualStrokes: directSpec?.visualStrokes ?? kangxiStrokes,
     lookalikeWith: directSpec?.lookalikeWith || null,
@@ -2534,7 +2592,7 @@ export function disambiguateRadical(kanjiOrForm, context = {}) {
     radical_glyph: radRec.glyph,
     radical_name: inferred.name || radRec.name,
     radical_form_used: inferred.form || radRec.glyph,
-    position: inferred.position || radRec.position,
+    position: inferred.position ?? null,
     radical_visual_strokes: strokeCalc.visualRadicalStrokes,
     kangxi_radical_strokes: strokeCalc.kangxiRadicalStrokes,
     total_strokes: totalStrokes,
@@ -2724,9 +2782,24 @@ export function createKanjiPartsIndex({
         ? `Alternate attested stroke counts: ${idxEntry.strokeCounts.join(', ')}.`
         : '';
 
+    const classicalConsistent =
+      totalStrokes != null &&
+      disambig.radical_visual_strokes != null &&
+      disambig.residual_strokes != null &&
+      totalStrokes === disambig.radical_visual_strokes + disambig.residual_strokes;
+    const classicalVisual = classicalConsistent ? disambig.radical_visual_strokes : null;
+    const classicalResidual = classicalConsistent ? disambig.residual_strokes : null;
+    const classicalMismatchNote =
+      !classicalConsistent &&
+      totalStrokes != null &&
+      disambig.radical_visual_strokes != null &&
+      disambig.residual_strokes != null
+        ? `Attested edition total strokes (${totalStrokes}) disagrees with visual radical form '${disambig.radical_form_used}' (${disambig.radical_visual_strokes} + ${disambig.residual_strokes}); residual left unresolved to preserve total === visual + residual.`
+        : '';
+
     const entries = [];
 
-    // Helper for computing cross-listed Nelson radical strokes/residual without ever emitting negative values
+    // Helper for computing cross-listed Nelson radical strokes/residual without ever emitting negative or inconsistent values
     const computeEditionRadicalMetrics = (editionRad, editionLabel) => {
       const altRec = kpGetRadicalRecord(editionRad, radicals214);
       const altInferred = kpInferPositionalFormForKanji({
@@ -2758,18 +2831,21 @@ export function createKanjiPartsIndex({
         variantStrokeCount: altInferred.visualStrokes,
       });
       if (calc.warning) noteParts.push(calc.warning);
+      const consistent =
+        calc.residualStrokes !== null &&
+        calc.visualRadicalStrokes !== null &&
+        totalStrokes === calc.visualRadicalStrokes + calc.residualStrokes;
       return {
         radGlyph: altRec.glyph,
         radForm: altInferred.form || altRec.glyph,
-        radVisual: calc.residualStrokes === null ? null : calc.visualRadicalStrokes,
-        residual: calc.residualStrokes,
+        radVisual: consistent ? calc.visualRadicalStrokes : null,
+        residual: consistent ? calc.residualStrokes : null,
         noteParts,
       };
     };
 
     // 1. KANJIDIC2 classical radical entry
     if (classicalRad != null) {
-      const classicalResidual = disambig.residual_strokes;
       entries.push({
         character_form: raw,
         edition: 'kanjidic2-classical',
@@ -2777,14 +2853,17 @@ export function createKanjiPartsIndex({
         radical_glyph:
           disambig.radical_glyph || kpGetRadicalRecord(classicalRad, radicals214).glyph,
         radical_form_used: disambig.radical_form_used,
-        radical_visual_strokes: disambig.radical_visual_strokes,
+        radical_visual_strokes: classicalVisual,
         residual_strokes: classicalResidual,
         total_strokes: totalStrokes,
         cross_listed: false,
         locator:
           classicalResidual !== null ? `${classicalRad}.${classicalResidual}` : `${classicalRad}.?`,
         locator_system: 'kanjidic2_classical',
-        notes: [disambig.residual_warning, altStrokesNote].filter(Boolean).join(' ') || null,
+        notes:
+          [disambig.residual_warning, classicalMismatchNote, altStrokesNote]
+            .filter(Boolean)
+            .join(' ') || null,
       });
     }
 
@@ -2804,8 +2883,8 @@ export function createKanjiPartsIndex({
 
       let radGlyph = disambig.radical_glyph;
       let radForm = disambig.radical_form_used;
-      let radVisual = disambig.radical_visual_strokes;
-      let residual = disambig.residual_strokes;
+      let radVisual = classicalVisual;
+      let residual = classicalResidual;
       const noteParts = [];
 
       if (crossListed && editionRad != null) {
@@ -2815,6 +2894,8 @@ export function createKanjiPartsIndex({
         radVisual = metrics.radVisual;
         residual = metrics.residual;
         noteParts.push(...metrics.noteParts);
+      } else if (classicalMismatchNote) {
+        noteParts.push(classicalMismatchNote);
       }
       if (altStrokesNote) noteParts.push(altStrokesNote);
 
@@ -2876,13 +2957,13 @@ export function createKanjiPartsIndex({
           radical_number: classicalRad,
           radical_glyph: disambig.radical_glyph,
           radical_form_used: disambig.radical_form_used,
-          radical_visual_strokes: disambig.radical_visual_strokes,
-          residual_strokes: disambig.residual_strokes,
+          radical_visual_strokes: classicalVisual,
+          residual_strokes: classicalResidual,
           total_strokes: totalStrokes,
           cross_listed: false,
           locator: code,
           locator_system: 'skip',
-          notes: misclassNote,
+          notes: [misclassNote, classicalMismatchNote].filter(Boolean).join(' ') || null,
         });
       }
     }
@@ -2901,13 +2982,13 @@ export function createKanjiPartsIndex({
           radical_number: classicalRad,
           radical_glyph: disambig.radical_glyph,
           radical_form_used: disambig.radical_form_used,
-          radical_visual_strokes: disambig.radical_visual_strokes,
-          residual_strokes: disambig.residual_strokes,
+          radical_visual_strokes: classicalVisual,
+          residual_strokes: classicalResidual,
           total_strokes: totalStrokes,
           cross_listed: false,
           locator: String(val),
           locator_system: qcKey,
-          notes: null,
+          notes: classicalMismatchNote || null,
         });
       }
     }

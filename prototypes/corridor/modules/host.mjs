@@ -506,6 +506,7 @@ function hostCreateMemoryStorage() {
 export function createSafeStorage(backingStorage) {
   const fallback = hostCreateMemoryStorage();
   const fallbackKeys = new Set();
+  const deletedKeys = new Set();
 
   const resolveBacking = () => {
     if (backingStorage !== undefined) return backingStorage;
@@ -522,6 +523,9 @@ export function createSafeStorage(backingStorage) {
   return {
     getItem(key) {
       const k = String(key);
+      if (deletedKeys.has(k)) {
+        return null;
+      }
       if (fallbackKeys.has(k)) {
         return fallback.getItem(k);
       }
@@ -538,6 +542,7 @@ export function createSafeStorage(backingStorage) {
     setItem(key, value) {
       const k = String(key);
       const v = String(value);
+      deletedKeys.delete(k);
       const ls = resolveBacking();
       if (ls) {
         try {
@@ -560,9 +565,13 @@ export function createSafeStorage(backingStorage) {
       if (ls) {
         try {
           ls.removeItem(k);
+          deletedKeys.delete(k);
         } catch {
-          /* ignore backing removal failure */
+          /* backing removal failed → record tombstone so stale disk value is never read back */
+          deletedKeys.add(k);
         }
+      } else {
+        deletedKeys.delete(k);
       }
     },
   };
@@ -667,6 +676,11 @@ export function createCorridorHost(deps = {}) {
       HOST_ANY_SCHEME_RE.test(withoutLeadingSlash)
     ) {
       throw new TypeError(`Disguised URL scheme in resolved URL: ${candidate}`);
+    }
+    if (baseMeta) {
+      const baseWithSlash = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+      const resolvedAgainstBase = new globalThis.URL(candidate, baseWithSlash).href;
+      return validateFinalResolvedUrl(resolvedAgainstBase);
     }
     return candidate;
   }

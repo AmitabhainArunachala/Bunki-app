@@ -112,9 +112,14 @@ function lrFormatStepReason(raw) {
 function lrCloneValue(value) {
   if (value === null || typeof value !== 'object') return value;
   if (Array.isArray(value)) return value.map((item) => lrCloneValue(item));
-  const out = {};
-  for (const [k, v] of Object.entries(value)) {
-    out[k] = lrCloneValue(v);
+  const out = Object.create(null);
+  for (const k of Object.keys(value)) {
+    Object.defineProperty(out, k, {
+      value: lrCloneValue(value[k]),
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   }
   return out;
 }
@@ -154,34 +159,54 @@ export function joinNearAndSkySem({ nearData = null, skySemData = null, wordRows
     for (const row of skySemData.sem) {
       if (!Array.isArray(row) || row.length < 3) continue;
       const [a, b, rel, note = ''] = row;
-      pushSem(a, [b, rel, note, 'from here']);
+      pushSem(a, [b, rel, lrCloneValue(note), 'from here']);
       if (wIdxByText.has(b) && LR_SYMMETRIC_SEM_RELS.has(rel)) {
-        pushSem(b, [a, rel, note, 'to here']);
+        pushSem(b, [a, rel, lrCloneValue(note), 'to here']);
       }
     }
   }
 
   const joinedWords = Object.create(null);
   const srcWords = nearData?.words || {};
-  for (const [word, entry] of Object.entries(srcWords)) {
-    // Deep-copy every word record so mutating returned arrays/objects NEVER mutates nearData.
-    const copy = lrCloneValue(entry && typeof entry === 'object' ? entry : {});
+  for (const word of Object.keys(srcWords)) {
+    const entry = srcWords[word];
+    // Deep-copy every word record into a null-prototype object so mutating returned
+    // arrays/objects NEVER mutates nearData and inherited prototype properties never leak.
+    const copy = lrCloneValue(entry && typeof entry === 'object' ? entry : Object.create(null));
     // UNCONDITIONAL firewall: `meaningLinks` may ONLY originate from `skySemData.sem`.
     delete copy.meaningLinks;
     joinedWords[word] = copy;
   }
 
   for (const [word, ml] of semByWord) {
-    joinedWords[word] = {
-      ...(lrOwns(joinedWords, word) ? joinedWords[word] : {}),
-      meaningLinks: ml.map((edge) => [...edge]),
-    };
+    const merged = Object.create(null);
+    if (lrOwns(joinedWords, word)) {
+      const existing = joinedWords[word];
+      for (const k of Object.keys(existing)) {
+        Object.defineProperty(merged, k, {
+          value: existing[k],
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
+      }
+    }
+    Object.defineProperty(merged, 'meaningLinks', {
+      value: ml.map((edge) => lrCloneValue(edge)),
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+    joinedWords[word] = merged;
   }
 
   const joinedKanji = Object.create(null);
   const srcKanji = nearData?.kanji || {};
-  for (const [ch, entry] of Object.entries(srcKanji)) {
-    joinedKanji[ch] = lrCloneValue(entry && typeof entry === 'object' ? entry : {});
+  for (const ch of Object.keys(srcKanji)) {
+    const entry = srcKanji[ch];
+    joinedKanji[ch] = lrCloneValue(
+      entry && typeof entry === 'object' ? entry : Object.create(null),
+    );
   }
 
   return {
@@ -769,7 +794,9 @@ export function createLexicalRelationsResolver({
     // 3. App-generated semantic links STRICTLY from sky-sem.json (NEVER populated from iji-dokun!)
     const synonyms = [];
     const seenSem = new Set([wi]);
-    const sortedLinks = [...(entry.meaningLinks || [])].sort(
+    const ownMeaningLinks =
+      lrOwns(entry, 'meaningLinks') && Array.isArray(entry.meaningLinks) ? entry.meaningLinks : [];
+    const sortedLinks = [...ownMeaningLinks].sort(
       (a, b) =>
         (REL_PRIO[a[1]] ?? 9) - (REL_PRIO[b[1]] ?? 9) ||
         (a[3] === 'from here' ? 0 : 1) - (b[3] === 'from here' ? 0 : 1),

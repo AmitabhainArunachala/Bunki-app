@@ -1,53 +1,77 @@
 #!/usr/bin/env node
 /**
- * Corridor Module-Graph Cycle Ratchet & AST Zero-Top-Level-TDZ Verifier (PR-6.5).
+ * Corridor Static Seam & Sorted-Set Cycle Ratchet Verifier (PR-6.5).
  *
- * Enforces three strict static invariants over `prototypes/corridor/corridor.js`
- * and `prototypes/corridor/modules/**`:
+ * Replaces the obsolete G3 pure-move freeze (`seams-baseline.json`) with a
+ * strict static module-graph gate backed by `seams-cycle-ratchet.json`:
  *
- *   1. Sorted-Set Cycle Ratchet (`post ⊆ pre`, NEVER a scalar count):
- *      - Resolves relative ESM specifiers with real URL semantics (stripping `?query`
- *        and `#hash`, decoding percent-escapes) and fails closed on unresolved internal
- *        relative imports.
- *      - Computes SCCs and `post.cycleEdges` in O(V + E) FIRST; rejects any new cycle
- *        edge immediately with shortest witness cycles without exponential blowup.
- *      - Validates baseline schema strictly (sorted/unique edges, complete witness
- *        coverage, required zero-import leaves, valid SHA-256 digest); `--init` fails
- *        closed (`EEXIST`) if a ratchet file already exists; optional `--base-ratchet`
- *        enforces monotonic shrinkage (`post ⊆ base`).
- *
- *   2. Zero-Import Leaf Enforcement (`zeroImportLeaves`):
- *      - Every pinned leaf module must exist and have ZERO static `import`,
- *        ZERO `export ... from`, and ZERO dynamic `import(...)` expressions.
- *
- *   3. AST Zero-Top-Level-TDZ Check:
- *      - For every module participating in a cycle, no top-level evaluation path may
- *        read a value-imported binding from another cyclic module (respecting lexical
- *        shadowing): direct initializers, expression/control-flow statements, computed
- *        property names, class `extends` & static fields/blocks, default exports,
- *        direct/comma-expression IIFEs, statically resolvable local synchronous function
- *        calls (excluding uniterated generator bodies), and immediately constructed
- *        local/anonymous class instance fields & constructors.
- *
- * Usage:
- *   node prototypes/corridor/modules/verify-seams.mjs
- *   node prototypes/corridor/modules/verify-seams.mjs --json
- *   node prototypes/corridor/modules/verify-seams.mjs --write-ratchet --shrink
- *   node prototypes/corridor/modules/verify-seams.mjs --write-ratchet --init
- *   node prototypes/corridor/modules/verify-seams.mjs --base-ratchet <base.json>
- *   node prototypes/corridor/modules/verify-seams.mjs --corridor <dir> --ratchet <file>
+ *   1. Parses `corridor.js` and every `.mjs`/`.js` under `modules/` (recursively)
+ *      via TypeScript's AST parser (`ts.createSourceFile`), resolving relative static
+ *      `import` / `export ... from` declarations and static-literal dynamic `import(...)`
+ *      using strict ESM URL semantics (stripping `?search` and `#hash`, NO extension or
+ *      `/index` probing, and failing closed on unresolved internal relative imports).
+ *   2. Enforces STRICT SORTED-SET SUBSET RATIFICATION (`post ⊆ pre`, NEVER scalar count):
+ *      - Computes SCCs and `post.cycleEdges ⊆ pre.cycleEdges` in O(V+E) FIRST, so dense
+ *        regressions (e.g. K_15) fail immediately in polynomial time without exponential DFS.
+ *      - Any edge in `post.cycleEdges \ pre.cycleEdges` -> FAIL (exit 2) with shortest witness.
+ *      - Any elementary cycle in `post.cycles \ pre.cycles` (exact mode) -> FAIL (exit 2).
+ *      - Swapping one cycle edge for a different edge (same count) -> FAIL (exit 2).
+ *   3. Enforces the pinned ZERO-IMPORT LEAF LIST (`zeroImportLeaves`):
+ *      - Every listed leaf must have 0 static imports, 0 `export ... from`, 0 dynamic `import()`.
+ *   4. Enforces AST ZERO-TOP-LEVEL-TDZ on every file participating in a cycle:
+ *      - Tracks lexical environments (`declEnv`) for module-level AND block-local functions,
+ *        arrows, classes, and generator iterators.
+ *      - Evaluates called functions/arrows in their DECLARATION scope (not caller's shadows).
+ *      - Follows IIFEs, comma-expression IIFEs `(0, () => cyclic)()`, `.call`/`.apply`,
+ *        local sync calls, class instantiation (`new C()`, `new class { x = cyclic }()`)
+ *        including inherited superclass instance fields & constructors, computed property keys,
+ *        class `extends` / static fields / static blocks, and default exports.
+ *      - Evaluates generator parameter defaults synchronously at call time, keeps uniterated
+ *        generator bodies deferred, and walks directly consumed generators (`g().next()`,
+ *        `[...g()]`, `for (const x of g())`, `Array.from(g())`, destructuring).
+ *   5. CLI modes:
+ *      - default: verify current graph against ratchet (exit 0 pass, exit 2 fail)
+ *      - `--base-ratchet <path>` / `--base-git-ref <ref>`: enforce monotonic shrinkage vs base
+ *        in BOTH verify and `--shrink` modes (fails closed on missing/invalid `--base-ratchet`).
+ *      - `--write-ratchet --init`: create initial ratchet atomically (`flag: 'wx'`, fails
+ *        closed with `EEXIST` if ratchet already exists).
+ *      - `--write-ratchet --shrink`: check O(V+E) `post ⊆ pre` FIRST, then update ratchet.
+ *      - `--json`: machine-readable JSON report on stdout.
  */
-/* global process, console, URL */
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
-export const RATCHET_SCHEMA = 'bunki.corridor.cycle-ratchet/1';
-export const MAX_EXPLICIT_CYCLES = 512;
-export const MAX_ENUMERATION_STEPS = 2_000_000;
-export const REQUIRED_ZERO_IMPORT_LEAVES = Object.freeze([
+const HERE = dirname(fileURLToPath(import.meta.url));
+const DEFAULT_CORRIDOR = resolve(HERE, '..');
+const DEFAULT_RATCHET = join(HERE, 'seams-cycle-ratchet.json');
+const RATCHET_SCHEMA = 'bunki.corridor.cycle-ratchet/1';
+const MAX_EXPLICIT_CYCLES = 512;
+const MAX_ENUMERATION_STEPS = 2_000_000;
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/u;
+
+// Build-generated compiled core modules produced by `scripts/build-corridor-site.mjs`
+// outside the raw source tree (not authored under `prototypes/corridor/modules/`).
+const BUILD_GENERATED_CORRIDOR_MODULES = new Set([
+  'modules/reading-core.mjs',
+  'modules/feed-core.mjs',
+  'modules/assessment-core.mjs',
+  'modules/learning-core.mjs',
+  'modules/record-core.mjs',
+]);
+
+// Core zero-import leaves that must always remain pinned in the repo ratchet.
+const REQUIRED_ZERO_IMPORT_LEAVES = Object.freeze([
   'modules/host.mjs',
   'modules/kanji-parts.mjs',
   'modules/lexical-relations.mjs',
@@ -56,26 +80,26 @@ export const REQUIRED_ZERO_IMPORT_LEAVES = Object.freeze([
   'modules/voice-lines.mjs',
 ]);
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const DEFAULT_CORRIDOR = resolve(HERE, '..');
-const DEFAULT_RATCHET = join(HERE, 'seams-cycle-ratchet.json');
-const SHA256_HEX_RE = /^[0-9a-f]{64}$/u;
-
 const lexCompare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-const toPosixRel = (base, target) => relative(base, target).split(sep).join('/');
+const toPosixRel = (root, absPath) => relative(root, absPath).split(sep).join('/');
 
-function isInsideDir(parent, child) {
-  const rel = relative(parent, child);
-  return rel === '' || (!rel.startsWith(`..${sep}`) && rel !== '..' && !isAbsolute(rel));
+function isInsideDir(parent, target) {
+  const rel = relative(parent, target);
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 }
 
 function parseSourceFile(filePath, sourceText) {
-  const kind = filePath.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS;
-  const sf = ts.createSourceFile(filePath, sourceText, ts.ScriptTarget.Latest, true, kind);
+  const sf = ts.createSourceFile(
+    filePath,
+    sourceText,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.JS,
+  );
   if (sf.parseDiagnostics && sf.parseDiagnostics.length > 0) {
     const first = sf.parseDiagnostics[0];
     const msg = ts.flattenDiagnosticMessageText(first.messageText, '\n');
-    throw new Error(`Failed to parse ${filePath}: ${msg}`);
+    throw new Error(`Parse error in ${filePath}: ${msg}`);
   }
   return sf;
 }
@@ -96,31 +120,25 @@ function walkJsFiles(dir, out = []) {
 }
 
 /**
- * Resolve a relative ESM specifier using real URL semantics:
+ * Resolve a relative ESM specifier using strict browser/Node ESM URL semantics:
  *   - resolves relative to `pathToFileURL(fromFile)`
  *   - strips `?search` and `#hash`
  *   - decodes percent-encoded path characters via `fileURLToPath`
- *   - reports whether the target lies inside the scanned corridor scope (`corridor.js` or `modules/**`)
- *     and whether it exists as a regular file on disk.
+ *   - NO extension or `/index` fallback probing: exact target file must exist!
  */
 function resolveEsmRelativeTarget(fromFile, specifier, corridorDir) {
   const baseUrl = pathToFileURL(resolve(fromFile));
   const resolvedUrl = new URL(specifier, baseUrl);
   resolvedUrl.search = '';
   resolvedUrl.hash = '';
-  const absBase = fileURLToPath(resolvedUrl);
+  const finalAbs = fileURLToPath(resolvedUrl);
 
-  const candidates = [
-    absBase,
-    `${absBase}.mjs`,
-    `${absBase}.js`,
-    join(absBase, 'index.mjs'),
-    join(absBase, 'index.js'),
-  ];
-  const matched = candidates.find(
-    (candidate) => existsSync(candidate) && statSync(candidate).isFile(),
-  );
-  const finalAbs = matched || absBase;
+  let exists = false;
+  try {
+    exists = existsSync(finalAbs) && statSync(finalAbs).isFile();
+  } catch {
+    exists = false;
+  }
   const rel = toPosixRel(corridorDir, finalAbs);
   const modulesDir = join(corridorDir, 'modules');
   const corridorEntry = join(corridorDir, 'corridor.js');
@@ -132,7 +150,7 @@ function resolveEsmRelativeTarget(fromFile, specifier, corridorDir) {
   const inCorridor = isInsideDir(corridorDir, finalAbs);
   return {
     targetRel: rel,
-    exists: Boolean(matched),
+    exists,
     inCorridor,
     inScannedScope,
   };
@@ -160,83 +178,104 @@ function extractModuleImports(sf, filePath, relPath, corridorDir) {
           line,
           kind,
           specifier,
-          reason: `invalid ESM URL (${err.message})`,
+          reason: `invalid-url: ${err.message}`,
         });
-        allImports.push({ kind, specifier, resolved: null, line, isTypeOnly });
+        allImports.push({ kind, specifier, targetRel: null, line, isTypeOnly });
         return null;
       }
-      allImports.push({ kind, specifier, resolved: resolved.targetRel, line, isTypeOnly });
-      if (!resolved.exists && resolved.inCorridor && !isTypeOnly) {
-        // Generated compiled cores (modules/{reading,feed,assessment,learning,record}-core.mjs) exist only after build-corridor-site.mjs
-        const isGeneratedBuildCore =
-          /^modules\/(?:reading|feed|assessment|learning|record)-core\.mjs$/u.test(
-            resolved.targetRel,
-          );
-        if (!isGeneratedBuildCore) {
+
+      if (!resolved.exists) {
+        if (resolved.inCorridor && !BUILD_GENERATED_CORRIDOR_MODULES.has(resolved.targetRel)) {
           unresolvedImports.push({
             file: relPath,
             line,
             kind,
             specifier,
-            resolved: resolved.targetRel,
-            reason: 'target file does not exist',
+            targetRel: resolved.targetRel,
+            reason: 'missing-target-file',
           });
         }
+        allImports.push({ kind, specifier, targetRel: null, line, isTypeOnly });
+        return null;
       }
-      if (!isTypeOnly && resolved.exists) {
-        internalTargets.add(resolved.targetRel);
+
+      const targetRel = resolved.inScannedScope ? resolved.targetRel : null;
+      allImports.push({ kind, specifier, targetRel, line, isTypeOnly });
+      if (targetRel && !isTypeOnly) {
+        internalTargets.add(targetRel);
       }
-      return resolved.targetRel;
+      return targetRel;
     }
-    allImports.push({ kind, specifier, resolved: null, line, isTypeOnly });
+
+    allImports.push({ kind, specifier, targetRel: null, line, isTypeOnly });
     return null;
   };
 
   const visit = (node) => {
-    if (
-      ts.isImportDeclaration(node) &&
-      node.moduleSpecifier &&
-      ts.isStringLiteralLike(node.moduleSpecifier)
-    ) {
-      const isTypeOnly = Boolean(node.importClause?.isTypeOnly);
-      const targetRel = recordEdge(node.moduleSpecifier.text, 'static-import', node, isTypeOnly);
-      if (targetRel && node.importClause && !isTypeOnly) {
-        const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
-        if (node.importClause.name) {
-          valueImportBindings.push({ localName: node.importClause.name.text, targetRel, line });
-        }
-        const named = node.importClause.namedBindings;
-        if (named && ts.isNamespaceImport(named)) {
-          valueImportBindings.push({ localName: named.name.text, targetRel, line });
-        } else if (named && ts.isNamedImports(named)) {
-          for (const el of named.elements) {
-            if (!el.isTypeOnly) {
-              valueImportBindings.push({ localName: el.name.text, targetRel, line });
+    if (ts.isImportDeclaration(node)) {
+      const specNode = node.moduleSpecifier;
+      if (ts.isStringLiteralLike(specNode)) {
+        const isTypeOnly = Boolean(node.importClause?.isTypeOnly);
+        const targetRel = recordEdge(specNode.text, 'static-import', node, isTypeOnly);
+        if (targetRel && !isTypeOnly && node.importClause) {
+          const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+          if (node.importClause.name) {
+            valueImportBindings.push({
+              localName: node.importClause.name.text,
+              targetRel,
+              line,
+            });
+          }
+          const nb = node.importClause.namedBindings;
+          if (nb && ts.isNamespaceImport(nb)) {
+            valueImportBindings.push({
+              localName: nb.name.text,
+              targetRel,
+              line,
+            });
+          } else if (nb && ts.isNamedImports(nb)) {
+            for (const el of nb.elements) {
+              if (!el.isTypeOnly) {
+                valueImportBindings.push({
+                  localName: el.name.text,
+                  targetRel,
+                  line,
+                });
+              }
             }
           }
         }
       }
-    } else if (
-      ts.isExportDeclaration(node) &&
-      node.moduleSpecifier &&
-      ts.isStringLiteralLike(node.moduleSpecifier)
-    ) {
-      const isTypeOnly = Boolean(node.isTypeOnly);
-      recordEdge(node.moduleSpecifier.text, 're-export', node, isTypeOnly);
-    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
-      if (node.arguments.length >= 1 && ts.isStringLiteralLike(node.arguments[0])) {
-        recordEdge(node.arguments[0].text, 'dynamic-import', node, false);
+      return;
+    }
+
+    if (ts.isExportDeclaration(node) && node.moduleSpecifier) {
+      const specNode = node.moduleSpecifier;
+      if (ts.isStringLiteralLike(specNode)) {
+        const isTypeOnly = Boolean(node.isTypeOnly);
+        recordEdge(specNode.text, 're-export', node, isTypeOnly);
+      }
+      return;
+    }
+
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const arg = node.arguments[0];
+      if (arg && ts.isStringLiteralLike(arg)) {
+        recordEdge(arg.text, 'dynamic-import', node, false);
+      } else if (arg && ts.isNoSubstitutionTemplateLiteral(arg)) {
+        recordEdge(arg.text, 'dynamic-import', node, false);
       } else {
+        const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
         allImports.push({
           kind: 'dynamic-import-non-literal',
-          specifier: node.getText(sf).slice(0, 120),
-          resolved: null,
+          specifier: arg ? arg.getText(sf) : '<empty>',
+          targetRel: null,
           line,
           isTypeOnly: false,
         });
       }
     }
+
     ts.forEachChild(node, visit);
   };
 
@@ -249,10 +288,10 @@ function extractModuleImports(sf, filePath, relPath, corridorDir) {
   };
 }
 
-/**
- * Compute all non-trivial Strongly Connected Components (Tarjan's algorithm):
- * any SCC with >= 2 vertices OR a single vertex with a self-loop.
- */
+// ============================================================================
+// Tarjan SCC + Bounded Elementary Cycle Analysis
+// ============================================================================
+
 function computeCyclicSccs(nodes, adj) {
   let index = 0;
   const indices = new Map();
@@ -261,7 +300,7 @@ function computeCyclicSccs(nodes, adj) {
   const stack = [];
   const cyclicSccs = [];
 
-  function strongconnect(v) {
+  function strongConnect(v) {
     indices.set(v, index);
     lowlink.set(v, index);
     index += 1;
@@ -270,7 +309,7 @@ function computeCyclicSccs(nodes, adj) {
 
     for (const w of adj.get(v) || []) {
       if (!indices.has(w)) {
-        strongconnect(w);
+        strongConnect(w);
         lowlink.set(v, Math.min(lowlink.get(v), lowlink.get(w)));
       } else if (onStack.has(w)) {
         lowlink.set(v, Math.min(lowlink.get(v), indices.get(w)));
@@ -286,35 +325,36 @@ function computeCyclicSccs(nodes, adj) {
         if (w === v) break;
       }
       comp.sort(lexCompare);
-      if (comp.length > 1 || (adj.get(v) || []).includes(v)) {
+      if (comp.length > 1) {
         cyclicSccs.push(comp);
+      } else if (comp.length === 1) {
+        const only = comp[0];
+        if ((adj.get(only) || []).includes(only)) {
+          cyclicSccs.push(comp);
+        }
       }
     }
   }
 
   for (const node of nodes) {
-    if (!indices.has(node)) strongconnect(node);
+    if (!indices.has(node)) strongConnect(node);
   }
   cyclicSccs.sort((a, b) => lexCompare(a[0], b[0]));
   return cyclicSccs;
 }
 
-export function formatCanonicalCycle(nodeSequence) {
-  if (!nodeSequence.length) return '';
+function canonicalizeCycleNodes(cycleNodes) {
   let minIdx = 0;
-  for (let i = 1; i < nodeSequence.length; i += 1) {
-    if (lexCompare(nodeSequence[i], nodeSequence[minIdx]) < 0) minIdx = i;
+  for (let i = 1; i < cycleNodes.length; i += 1) {
+    if (lexCompare(cycleNodes[i], cycleNodes[minIdx]) < 0) minIdx = i;
   }
-  const rotated = [
-    ...nodeSequence.slice(minIdx),
-    ...nodeSequence.slice(0, minIdx),
-    nodeSequence[minIdx],
-  ];
+  const rotated = [...cycleNodes.slice(minIdx), ...cycleNodes.slice(0, minIdx)];
+  rotated.push(rotated[0]);
   return rotated.join(' -> ');
 }
 
-function cycleEdgesOfFormattedCycle(cycleStr) {
-  const parts = String(cycleStr || '').split(' -> ');
+function cycleEdgesOfFormattedCycle(formatted) {
+  const parts = String(formatted || '').split(' -> ');
   if (parts.length < 2 || parts[0] !== parts[parts.length - 1]) return [];
   const edges = [];
   for (let i = 0; i < parts.length - 1; i += 1) {
@@ -324,40 +364,38 @@ function cycleEdgesOfFormattedCycle(cycleStr) {
 }
 
 function shortestWitnessCycleForEdge(uIdx, vIdx, comp, g) {
-  if (uIdx === vIdx) return formatCanonicalCycle([comp[uIdx]]);
-  const prev = new Array(comp.length).fill(-1);
-  const seen = new Array(comp.length).fill(false);
+  if (uIdx === vIdx) return canonicalizeCycleNodes([comp[uIdx]]);
+  const parent = new Int32Array(comp.length).fill(-1);
+  const visited = new Uint8Array(comp.length);
   const queue = [vIdx];
-  seen[vIdx] = true;
+  visited[vIdx] = 1;
   let head = 0;
-  let found = false;
+
   while (head < queue.length) {
     const cur = queue[head++];
-    if (cur === uIdx) {
-      found = true;
-      break;
-    }
+    if (cur === uIdx) break;
     for (const nxt of g[cur]) {
-      if (!seen[nxt]) {
-        seen[nxt] = true;
-        prev[nxt] = cur;
+      if (!visited[nxt]) {
+        visited[nxt] = 1;
+        parent[nxt] = cur;
         queue.push(nxt);
       }
     }
   }
-  if (!found) return null;
-  const seq = [];
-  for (let x = uIdx; x !== -1; x = prev[x]) seq.push(x);
-  seq.reverse();
-  return formatCanonicalCycle(seq.map((idx) => comp[idx]));
+
+  if (!visited[uIdx]) return null;
+  const path = [];
+  let cur = uIdx;
+  while (cur !== -1) {
+    path.push(comp[cur]);
+    cur = parent[cur];
+  }
+  path.reverse();
+  return canonicalizeCycleNodes(path);
 }
 
-/**
- * Polynomial O(E * (V + E)) witness computation: shortest canonical elementary
- * witness cycle covering every cycle edge in the cyclic SCCs.
- */
 function computeShortestWitnessCycles(cyclicSccs, adj) {
-  const witnessCycles = new Set();
+  const witnessSet = new Set();
   for (const comp of cyclicSccs) {
     const compSet = new Set(comp);
     const idxByName = new Map(comp.map((name, idx) => [name, idx]));
@@ -367,21 +405,26 @@ function computeShortestWitnessCycles(cyclicSccs, adj) {
     for (let u = 0; u < comp.length; u += 1) {
       for (const v of g[u]) {
         const witness = shortestWitnessCycleForEdge(u, v, comp, g);
-        if (witness) witnessCycles.add(witness);
+        if (witness) witnessSet.add(witness);
       }
     }
   }
-  return [...witnessCycles].sort(lexCompare);
+  return [...witnessSet].sort(lexCompare);
 }
 
 /**
- * Bounded elementary-cycle enumeration.
- * - If `exactOnly` is true, aborts as soon as `totalCount > MAX_EXPLICIT_CYCLES`
- *   (so verification of large graphs stays strictly O(V + E) / sub-millisecond!).
- * - When `exactOnly` is false (e.g. `--write-ratchet`), bounds total DFS steps by
- *   `MAX_ENUMERATION_STEPS` so an adversarial dense SCC can NEVER hang the process;
- *   if the step budget is exceeded, falls back deterministically to the witness-set
- *   digest (`elementaryCyclesMode: 'edge-closure-with-witnesses'`).
+ * Enumerate canonical elementary cycles in sorted cyclic SCCs with hard caps.
+ *
+ * Honesty guarantee:
+ *   - Small graphs (`<= MAX_EXPLICIT_CYCLES` cycles, uncapped):
+ *     `elementaryCyclesMode: 'exact'`, exact `elementaryCycleCount === cycles.length`, exact SHA-256.
+ *   - Medium graphs (`> MAX_EXPLICIT_CYCLES` cycles, within `MAX_ENUMERATION_STEPS`):
+ *     `elementaryCyclesMode: 'edge-closure-with-witnesses'`, exact `elementaryCycleCount`,
+ *     streaming SHA-256 over all elementary cycles, shortest witness list covering every edge.
+ *   - Huge/dense graphs (hits `MAX_ENUMERATION_STEPS`):
+ *     `elementaryCyclesMode: 'edge-closure-with-witnesses'`, `elementaryCycleCount: null`,
+ *     `elementaryCyclesSha256: null` (NEVER writes witness count as elementaryCycleCount!),
+ *     shortest witness list covering every edge.
  */
 function summarizeElementaryCycles(cyclicSccs, adj, { exactOnly = false } = {}) {
   const witnessCycles = computeShortestWitnessCycles(cyclicSccs, adj);
@@ -454,17 +497,20 @@ function summarizeElementaryCycles(cyclicSccs, adj, { exactOnly = false } = {}) 
     };
   }
 
-  const digest =
-    exceededStepCap || exactOnly
-      ? createHash('sha256').update(witnessCycles.join('\n')).digest('hex')
-      : streamHash.digest('hex');
+  if (exceededStepCap || exactOnly) {
+    return {
+      elementaryCyclesMode: 'edge-closure-with-witnesses',
+      elementaryCycleCount: null,
+      elementaryCyclesSha256: null,
+      cycles: witnessCycles,
+    };
+  }
 
   return {
     elementaryCyclesMode: 'edge-closure-with-witnesses',
-    elementaryCycleCount: exceededStepCap || exactOnly ? witnessCycles.length : totalCount,
-    elementaryCyclesSha256: digest,
+    elementaryCycleCount: totalCount,
+    elementaryCyclesSha256: streamHash.digest('hex'),
     cycles: witnessCycles,
-    countIsExact: !exceededStepCap && !exactOnly,
   };
 }
 
@@ -537,7 +583,7 @@ function findOffendingElementaryCycles(
 }
 
 // ============================================================================
-// AST Zero-Top-Level-TDZ Check for Cyclic Modules (with Local Call & Class Following)
+// AST Zero-Top-Level-TDZ Check with Lexical Scope Environments
 // ============================================================================
 
 /**
@@ -581,16 +627,67 @@ function collectBindingNames(nameNode, out) {
   }
 }
 
-function collectBlockDeclarations(statements, out) {
+function createScopeEnv(parent = null) {
+  return {
+    parent,
+    shadowed: new Set(),
+    functions: new Map(), // name -> { node, declEnv }
+    classes: new Map(), // name -> { node, declEnv }
+    generators: new Map(), // local iterator variable -> { node, declEnv }
+  };
+}
+
+function isNameShadowed(env, name) {
+  for (let cur = env; cur; cur = cur.parent) {
+    if (cur.shadowed.has(name)) return true;
+  }
+  return false;
+}
+
+function lookupLocalFunction(env, name) {
+  for (let cur = env; cur; cur = cur.parent) {
+    if (cur.functions.has(name)) return cur.functions.get(name);
+    if (cur.shadowed.has(name)) return null;
+  }
+  return null;
+}
+
+function lookupLocalClass(env, name) {
+  for (let cur = env; cur; cur = cur.parent) {
+    if (cur.classes.has(name)) return cur.classes.get(name);
+    if (cur.shadowed.has(name)) return null;
+  }
+  return null;
+}
+
+function lookupLocalGenerator(env, name) {
+  for (let cur = env; cur; cur = cur.parent) {
+    if (cur.generators.has(name)) return cur.generators.get(name);
+    if (cur.shadowed.has(name)) return null;
+  }
+  return null;
+}
+
+function populateScopeDeclarations(statements, scopeEnv, { shadowNames = true } = {}) {
   for (const st of statements) {
-    if (ts.isVariableStatement(st)) {
-      for (const decl of st.declarationList.declarations) {
-        collectBindingNames(decl.name, out);
-      }
-    } else if (ts.isFunctionDeclaration(st) && st.name) {
-      out.add(st.name.text);
+    if (ts.isFunctionDeclaration(st) && st.name) {
+      if (shadowNames) scopeEnv.shadowed.add(st.name.text);
+      scopeEnv.functions.set(st.name.text, { node: st, declEnv: scopeEnv });
     } else if (ts.isClassDeclaration(st) && st.name) {
-      out.add(st.name.text);
+      if (shadowNames) scopeEnv.shadowed.add(st.name.text);
+      scopeEnv.classes.set(st.name.text, { node: st, declEnv: scopeEnv });
+    } else if (ts.isVariableStatement(st)) {
+      for (const decl of st.declarationList.declarations) {
+        if (shadowNames) collectBindingNames(decl.name, scopeEnv.shadowed);
+        if (ts.isIdentifier(decl.name) && decl.initializer) {
+          const { callee } = unwrapCalleeWithSideEffects(decl.initializer);
+          if (callee && (ts.isArrowFunction(callee) || ts.isFunctionExpression(callee))) {
+            scopeEnv.functions.set(decl.name.text, { node: callee, declEnv: scopeEnv });
+          } else if (callee && ts.isClassExpression(callee)) {
+            scopeEnv.classes.set(decl.name.text, { node: callee, declEnv: scopeEnv });
+          }
+        }
+      }
     }
   }
 }
@@ -622,48 +719,23 @@ function isIdentifierReference(node) {
 }
 
 /**
- * Collect top-level statically resolvable local functions and classes so top-level
- * calls (`f()`) and instantiations (`new C()`) are followed accurately.
+ * Resolve a callable target for a CallExpression in lexical environment `env`:
+ *   - inline arrow/function IIFEs (declEnv = caller `env`)
+ *   - comma-expression IIFEs `(0, () => ...)()`
+ *   - `.call` / `.apply`
+ *   - statically known local functions/arrows in module OR nested block scopes
+ *     (returns their original `declEnv` so caller shadows never hide closure reads!)
  */
-function collectModuleLocalDefinitions(sf) {
-  const localFunctions = new Map(); // name -> FunctionDeclaration | FunctionExpression | ArrowFunction
-  const localClasses = new Map(); // name -> ClassDeclaration | ClassExpression
-
-  for (const st of sf.statements) {
-    if (ts.isFunctionDeclaration(st) && st.name) {
-      localFunctions.set(st.name.text, st);
-    } else if (ts.isClassDeclaration(st) && st.name) {
-      localClasses.set(st.name.text, st);
-    } else if (ts.isVariableStatement(st)) {
-      for (const decl of st.declarationList.declarations) {
-        if (!ts.isIdentifier(decl.name) || !decl.initializer) continue;
-        const { callee } = unwrapCalleeWithSideEffects(decl.initializer);
-        if (!callee) continue;
-        if (ts.isArrowFunction(callee) || ts.isFunctionExpression(callee)) {
-          localFunctions.set(decl.name.text, callee);
-        } else if (ts.isClassExpression(callee)) {
-          localClasses.set(decl.name.text, callee);
-        }
-      }
-    }
-  }
-  return { localFunctions, localClasses };
-}
-
-/**
- * Resolve an immediately-invoked or statically-named callable target for a CallExpression,
- * including direct IIFEs, comma-expression IIFEs `(0, () => ...)()`, `.call`/`.apply`,
- * and top-level local functions (`const f = () => cyclic; f();`).
- */
-function resolveCallTarget(callExpr, shadowed, localFunctions) {
+function resolveCallTarget(callExpr, env) {
   const { callee, sideEffects } = unwrapCalleeWithSideEffects(callExpr.expression);
-  if (!callee) return { fn: null, sideEffects };
+  if (!callee) return { entry: null, sideEffects };
 
   if (ts.isArrowFunction(callee) || ts.isFunctionExpression(callee)) {
-    return { fn: callee, sideEffects };
+    return { entry: { node: callee, declEnv: env }, sideEffects };
   }
-  if (ts.isIdentifier(callee) && !shadowed.has(callee.text) && localFunctions.has(callee.text)) {
-    return { fn: localFunctions.get(callee.text), sideEffects };
+  if (ts.isIdentifier(callee)) {
+    const found = lookupLocalFunction(env, callee.text);
+    if (found) return { entry: found, sideEffects };
   }
   if (
     ts.isPropertyAccessExpression(callee) &&
@@ -675,18 +747,32 @@ function resolveCallTarget(callExpr, shadowed, localFunctions) {
       inner.callee &&
       (ts.isArrowFunction(inner.callee) || ts.isFunctionExpression(inner.callee))
     ) {
-      return { fn: inner.callee, sideEffects: mergedSide };
+      return { entry: { node: inner.callee, declEnv: env }, sideEffects: mergedSide };
     }
-    if (
-      inner.callee &&
-      ts.isIdentifier(inner.callee) &&
-      !shadowed.has(inner.callee.text) &&
-      localFunctions.has(inner.callee.text)
-    ) {
-      return { fn: localFunctions.get(inner.callee.text), sideEffects: mergedSide };
+    if (inner.callee && ts.isIdentifier(inner.callee)) {
+      const found = lookupLocalFunction(env, inner.callee.text);
+      if (found) return { entry: found, sideEffects: mergedSide };
     }
   }
-  return { fn: null, sideEffects };
+  return { entry: null, sideEffects };
+}
+
+/**
+ * Resolve an expression that produces a generator iterator — either a direct generator
+ * call (`g()` / `(function*(){})()`) or a local variable bound to a generator iterator
+ * (`const it = g()`).
+ */
+function resolveGeneratorProducer(expr, env) {
+  const { callee } = unwrapCalleeWithSideEffects(expr);
+  if (!callee) return null;
+  if (ts.isCallExpression(callee)) {
+    const { entry } = resolveCallTarget(callee, env);
+    if (entry && isGeneratorFunction(entry.node)) return entry;
+  }
+  if (ts.isIdentifier(callee)) {
+    return lookupLocalGenerator(env, callee.text);
+  }
+  return null;
 }
 
 export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclicNodeSet) {
@@ -698,7 +784,9 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
   }
   if (cyclicImports.size === 0) return [];
 
-  const { localFunctions, localClasses } = collectModuleLocalDefinitions(sf);
+  const rootEnv = createScopeEnv(null);
+  populateScopeDeclarations(sf.statements, rootEnv, { shadowNames: false });
+
   const violations = [];
   const violationKeys = new Set();
   const activeInvocations = new Set();
@@ -716,120 +804,158 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     });
   }
 
-  function walkBindingPatternExtras(nameNode, shadowed) {
+  function walkBindingPatternExtras(nameNode, env) {
     if (!nameNode) return;
     if (ts.isObjectBindingPattern(nameNode) || ts.isArrayBindingPattern(nameNode)) {
       for (const el of nameNode.elements) {
         if (ts.isOmittedExpression(el)) continue;
         if (el.propertyName && ts.isComputedPropertyName(el.propertyName)) {
-          walk(el.propertyName.expression, shadowed);
+          walk(el.propertyName.expression, env);
         }
-        walkBindingPatternExtras(el.name, shadowed);
-        if (el.initializer) walk(el.initializer, shadowed);
+        walkBindingPatternExtras(el.name, env);
+        if (el.initializer) walk(el.initializer, env);
       }
     }
   }
 
   /**
-   * Walk a synchronous function body executed at top level.
-   * - Uniterated generator functions (`function* g()`) do NOT execute their body on call — skip!
-   * - Async functions execute synchronously up to the first `await` expression (whose operand
-   *   itself executes synchronously); statements after an `await` run in a microtask.
+   * Walk synchronous execution of `fn` in its DECLARATION scope `declEnv`:
+   *   - ALWAYS walks parameter computed destructuring & default initializers synchronously
+   *     (including for generator functions: `function* g(x = bVal) { yield 1; } g();`!).
+   *   - For generator functions, skips `fn.body` UNLESS `consumeGenerator === true`
+   *     (e.g. `g().next()`, `[...g()]`, `for (const x of g())`, `Array.from(g())`).
    */
-  function walkExecutedFunction(fn, outerShadow) {
+  function walkExecutedFunction(fn, declEnv, { consumeGenerator = false } = {}) {
     if (!fn || !fn.body) return;
-    if (isGeneratorFunction(fn)) return; // Calling a generator returns an iterator without running body!
-    if (activeInvocations.has(fn)) return;
-    activeInvocations.add(fn);
+    const invocationKey = consumeGenerator ? `gen:${fn.pos}:${fn.end}` : fn;
+    if (activeInvocations.has(invocationKey)) return;
+    activeInvocations.add(invocationKey);
     try {
-      const fnShadow = new Set(outerShadow);
+      const fnEnv = createScopeEnv(declEnv);
       if ((ts.isFunctionExpression(fn) || ts.isFunctionDeclaration(fn)) && fn.name) {
-        fnShadow.add(fn.name.text);
+        fnEnv.shadowed.add(fn.name.text);
+        fnEnv.functions.set(fn.name.text, { node: fn, declEnv });
       }
       for (const param of fn.parameters) {
-        walkBindingPatternExtras(param.name, fnShadow);
-        if (param.initializer) walk(param.initializer, fnShadow);
-        collectBindingNames(param.name, fnShadow);
+        walkBindingPatternExtras(param.name, fnEnv);
+        if (param.initializer) walk(param.initializer, fnEnv);
+        collectBindingNames(param.name, fnEnv.shadowed);
+      }
+      if (isGeneratorFunction(fn) && !consumeGenerator) {
+        return;
       }
       if (ts.isBlock(fn.body)) {
-        walkBlock(fn.body, fnShadow);
+        walkBlock(fn.body, fnEnv);
       } else {
-        walk(fn.body, fnShadow);
+        walk(fn.body, fnEnv);
       }
     } finally {
-      activeInvocations.delete(fn);
+      activeInvocations.delete(invocationKey);
     }
   }
 
   /**
-   * Walk runtime construction of a class (`new C()` or `new class { x = cyclic }()`):
-   * executes instance property initializers AND constructor body synchronously!
+   * Walk runtime construction of a class (`new C()`, `new Sub()`, `new class { x = cyclic }()`):
+   *   - Recursively follows statically known superclass `Base` instance fields & constructor!
+   *   - Evaluates own non-static instance property initializers & constructor in `declEnv`.
    */
-  function walkClassInstantiation(cls, outerShadow) {
+  function walkClassInstantiation(cls, declEnv) {
     if (!cls || activeInvocations.has(cls)) return;
     activeInvocations.add(cls);
     try {
-      const clsShadow = new Set(outerShadow);
-      if (cls.name) clsShadow.add(cls.name.text);
+      // 1. Follow inherited superclass instance fields & constructor first (JS super() semantics)
+      if (cls.heritageClauses) {
+        for (const hc of cls.heritageClauses) {
+          if (hc.token !== ts.SyntaxKind.ExtendsKeyword) continue;
+          for (const typeExpr of hc.types) {
+            const { callee } = unwrapCalleeWithSideEffects(typeExpr.expression);
+            if (!callee) continue;
+            if (ts.isClassExpression(callee)) {
+              walkClassInstantiation(callee, declEnv);
+            } else if (ts.isIdentifier(callee)) {
+              const superClass = lookupLocalClass(declEnv, callee.text);
+              if (superClass) {
+                walkClassInstantiation(superClass.node, superClass.declEnv);
+              }
+            }
+          }
+        }
+      }
+
+      const clsEnv = createScopeEnv(declEnv);
+      if (cls.name) {
+        clsEnv.shadowed.add(cls.name.text);
+        clsEnv.classes.set(cls.name.text, { node: cls, declEnv });
+      }
       for (const member of cls.members) {
         const isStatic = Boolean(
           member.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.StaticKeyword),
         );
         if (!isStatic && ts.isPropertyDeclaration(member) && member.initializer) {
-          walk(member.initializer, clsShadow);
+          walk(member.initializer, clsEnv);
         }
       }
       const ctor = cls.members.find((m) => ts.isConstructorDeclaration(m));
       if (ctor && ctor.body) {
-        const ctorShadow = new Set(clsShadow);
+        const ctorEnv = createScopeEnv(clsEnv);
         for (const param of ctor.parameters) {
-          walkBindingPatternExtras(param.name, ctorShadow);
-          if (param.initializer) walk(param.initializer, ctorShadow);
-          collectBindingNames(param.name, ctorShadow);
+          walkBindingPatternExtras(param.name, ctorEnv);
+          if (param.initializer) walk(param.initializer, ctorEnv);
+          collectBindingNames(param.name, ctorEnv.shadowed);
         }
-        walkBlock(ctor.body, ctorShadow);
+        walkBlock(ctor.body, ctorEnv);
       }
     } finally {
       activeInvocations.delete(cls);
     }
   }
 
-  function walkBlock(blockNode, outerShadow) {
-    const blockShadow = new Set(outerShadow);
-    collectBlockDeclarations(blockNode.statements, blockShadow);
+  function walkBlock(blockNode, parentEnv) {
+    const blockEnv = createScopeEnv(parentEnv);
+    populateScopeDeclarations(blockNode.statements, blockEnv, { shadowNames: true });
     for (const st of blockNode.statements) {
-      walk(st, blockShadow);
+      walk(st, blockEnv);
     }
   }
 
-  function walkClassDefinition(node, shadowed) {
+  function walkClassDefinition(node, env) {
     if (node.heritageClauses) {
       for (const hc of node.heritageClauses) {
         if (hc.token === ts.SyntaxKind.ExtendsKeyword) {
           for (const typeExpr of hc.types) {
-            walk(typeExpr.expression, shadowed);
+            walk(typeExpr.expression, env);
           }
         }
       }
     }
-    const classShadow = new Set(shadowed);
-    if (node.name) classShadow.add(node.name.text);
+    const clsEnv = createScopeEnv(env);
+    if (node.name) {
+      clsEnv.shadowed.add(node.name.text);
+      clsEnv.classes.set(node.name.text, { node, declEnv: env });
+    }
     for (const member of node.members) {
       if (member.name && ts.isComputedPropertyName(member.name)) {
-        walk(member.name.expression, classShadow);
+        walk(member.name.expression, clsEnv);
       }
       const isStatic = Boolean(
         member.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.StaticKeyword),
       );
       if (ts.isClassStaticBlockDeclaration(member)) {
-        walkBlock(member.body, classShadow);
+        walkBlock(member.body, clsEnv);
       } else if (isStatic && ts.isPropertyDeclaration(member) && member.initializer) {
-        walk(member.initializer, classShadow);
+        walk(member.initializer, clsEnv);
       }
     }
   }
 
-  function walk(node, shadowed) {
+  function consumeIfGenerator(expr, env) {
+    const genEntry = resolveGeneratorProducer(expr, env);
+    if (genEntry) {
+      walkExecutedFunction(genEntry.node, genEntry.declEnv, { consumeGenerator: true });
+    }
+  }
+
+  function walk(node, env) {
     if (!node) return;
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return;
     if (ts.isFunctionDeclaration(node)) return;
@@ -843,42 +969,90 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
       ts.isConstructorDeclaration(node)
     ) {
       if (node.name && ts.isComputedPropertyName(node.name)) {
-        walk(node.name.expression, shadowed);
+        walk(node.name.expression, env);
       }
       return;
     }
 
     if (ts.isPropertyAssignment(node)) {
       if (ts.isComputedPropertyName(node.name)) {
-        walk(node.name.expression, shadowed);
+        walk(node.name.expression, env);
       }
-      walk(node.initializer, shadowed);
+      walk(node.initializer, env);
       return;
     }
 
     if (ts.isShorthandPropertyAssignment(node)) {
-      walk(node.name, shadowed);
-      if (node.objectAssignmentInitializer) walk(node.objectAssignmentInitializer, shadowed);
+      walk(node.name, env);
+      if (node.objectAssignmentInitializer) walk(node.objectAssignmentInitializer, env);
       return;
     }
 
     if (ts.isVariableDeclaration(node)) {
-      walkBindingPatternExtras(node.name, shadowed);
-      if (node.initializer) walk(node.initializer, shadowed);
+      walkBindingPatternExtras(node.name, env);
+      if (node.initializer) {
+        // Track local generator iterator bindings (`const it = g()`) so `it.next()` / `[...it]` is caught!
+        if (ts.isIdentifier(node.name)) {
+          const genProd = resolveGeneratorProducer(node.initializer, env);
+          if (genProd) env.generators.set(node.name.text, genProd);
+        }
+        walk(node.initializer, env);
+        // Array destructuring (`const [x] = g()` / `const [x] = it`) synchronously consumes iterators!
+        if (ts.isArrayBindingPattern(node.name)) {
+          consumeIfGenerator(node.initializer, env);
+        }
+      }
+      return;
+    }
+
+    if (ts.isSpreadElement(node)) {
+      walk(node.expression, env);
+      consumeIfGenerator(node.expression, env);
       return;
     }
 
     if (ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
-      walkClassDefinition(node, shadowed);
+      walkClassDefinition(node, env);
       return;
     }
 
     if (ts.isCallExpression(node)) {
-      const target = resolveCallTarget(node, shadowed, localFunctions);
-      if (target.fn) {
-        for (const se of target.sideEffects) walk(se, shadowed);
-        for (const arg of node.arguments || []) walk(arg, shadowed);
-        walkExecutedFunction(target.fn, shadowed);
+      // Detect direct generator iteration methods: `g().next()`, `it.next()`, `.throw()`, `.return()`
+      const unwrapped = unwrapCalleeWithSideEffects(node.expression);
+      if (
+        unwrapped.callee &&
+        ts.isPropertyAccessExpression(unwrapped.callee) &&
+        (unwrapped.callee.name.text === 'next' ||
+          unwrapped.callee.name.text === 'throw' ||
+          unwrapped.callee.name.text === 'return')
+      ) {
+        for (const se of unwrapped.sideEffects) walk(se, env);
+        walk(unwrapped.callee.expression, env);
+        for (const arg of node.arguments || []) walk(arg, env);
+        consumeIfGenerator(unwrapped.callee.expression, env);
+        return;
+      }
+
+      // Detect `Array.from(g())` / `Array.from(it)` synchronous iterator consumption
+      if (
+        unwrapped.callee &&
+        ts.isPropertyAccessExpression(unwrapped.callee) &&
+        ts.isIdentifier(unwrapped.callee.expression) &&
+        unwrapped.callee.expression.text === 'Array' &&
+        unwrapped.callee.name.text === 'from' &&
+        node.arguments?.length >= 1
+      ) {
+        for (const se of unwrapped.sideEffects) walk(se, env);
+        for (const arg of node.arguments) walk(arg, env);
+        consumeIfGenerator(node.arguments[0], env);
+        return;
+      }
+
+      const target = resolveCallTarget(node, env);
+      if (target.entry) {
+        for (const se of target.sideEffects) walk(se, env);
+        for (const arg of node.arguments || []) walk(arg, env);
+        walkExecutedFunction(target.entry.node, target.entry.declEnv, { consumeGenerator: false });
         return;
       }
     }
@@ -886,37 +1060,44 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     if (ts.isNewExpression(node)) {
       const { callee, sideEffects } = unwrapCalleeWithSideEffects(node.expression);
       if (callee) {
-        if (ts.isClassExpression(callee)) {
-          for (const se of sideEffects) walk(se, shadowed);
-          walkClassDefinition(callee, shadowed);
-          for (const arg of node.arguments || []) walk(arg, shadowed);
-          walkClassInstantiation(callee, shadowed);
-          return;
-        }
+        // `new Set(g())` / `new Map(g())` synchronously consume iterators!
         if (
           ts.isIdentifier(callee) &&
-          !shadowed.has(callee.text) &&
-          localClasses.has(callee.text)
+          (callee.text === 'Set' || callee.text === 'Map') &&
+          node.arguments?.length >= 1
         ) {
-          for (const se of sideEffects) walk(se, shadowed);
-          for (const arg of node.arguments || []) walk(arg, shadowed);
-          walkClassInstantiation(localClasses.get(callee.text), shadowed);
+          for (const se of sideEffects) walk(se, env);
+          for (const arg of node.arguments) walk(arg, env);
+          consumeIfGenerator(node.arguments[0], env);
           return;
+        }
+        if (ts.isClassExpression(callee)) {
+          for (const se of sideEffects) walk(se, env);
+          walkClassDefinition(callee, env);
+          for (const arg of node.arguments || []) walk(arg, env);
+          walkClassInstantiation(callee, env);
+          return;
+        }
+        if (ts.isIdentifier(callee)) {
+          const clsEntry = lookupLocalClass(env, callee.text);
+          if (clsEntry) {
+            for (const se of sideEffects) walk(se, env);
+            for (const arg of node.arguments || []) walk(arg, env);
+            walkClassInstantiation(clsEntry.node, clsEntry.declEnv);
+            return;
+          }
+          const fnEntry = lookupLocalFunction(env, callee.text);
+          if (fnEntry) {
+            for (const se of sideEffects) walk(se, env);
+            for (const arg of node.arguments || []) walk(arg, env);
+            walkExecutedFunction(fnEntry.node, fnEntry.declEnv, { consumeGenerator: false });
+            return;
+          }
         }
         if (ts.isFunctionExpression(callee)) {
-          for (const se of sideEffects) walk(se, shadowed);
-          for (const arg of node.arguments || []) walk(arg, shadowed);
-          walkExecutedFunction(callee, shadowed);
-          return;
-        }
-        if (
-          ts.isIdentifier(callee) &&
-          !shadowed.has(callee.text) &&
-          localFunctions.has(callee.text)
-        ) {
-          for (const se of sideEffects) walk(se, shadowed);
-          for (const arg of node.arguments || []) walk(arg, shadowed);
-          walkExecutedFunction(localFunctions.get(callee.text), shadowed);
+          for (const se of sideEffects) walk(se, env);
+          for (const arg of node.arguments || []) walk(arg, env);
+          walkExecutedFunction(callee, env, { consumeGenerator: false });
           return;
         }
       }
@@ -925,95 +1106,103 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     if (ts.isTaggedTemplateExpression(node)) {
       const { callee, sideEffects } = unwrapCalleeWithSideEffects(node.tag);
       if (callee) {
-        const fn =
+        const entry =
           ts.isArrowFunction(callee) || ts.isFunctionExpression(callee)
-            ? callee
-            : ts.isIdentifier(callee) && !shadowed.has(callee.text)
-              ? localFunctions.get(callee.text) || null
+            ? { node: callee, declEnv: env }
+            : ts.isIdentifier(callee)
+              ? lookupLocalFunction(env, callee.text)
               : null;
-        if (fn) {
-          for (const se of sideEffects) walk(se, shadowed);
-          walk(node.template, shadowed);
-          walkExecutedFunction(fn, shadowed);
+        if (entry) {
+          for (const se of sideEffects) walk(se, env);
+          walk(node.template, env);
+          walkExecutedFunction(entry.node, entry.declEnv, { consumeGenerator: false });
           return;
         }
       }
     }
 
     if (ts.isBlock(node)) {
-      walkBlock(node, shadowed);
+      walkBlock(node, env);
       return;
     }
 
     if (ts.isForStatement(node)) {
-      const loopShadow = new Set(shadowed);
+      const loopEnv = createScopeEnv(env);
       if (node.initializer && ts.isVariableDeclarationList(node.initializer)) {
         for (const decl of node.initializer.declarations) {
-          collectBindingNames(decl.name, loopShadow);
+          collectBindingNames(decl.name, loopEnv.shadowed);
         }
       }
-      if (node.initializer) walk(node.initializer, loopShadow);
-      if (node.condition) walk(node.condition, loopShadow);
-      if (node.incrementor) walk(node.incrementor, loopShadow);
-      walk(node.statement, loopShadow);
+      if (node.initializer) walk(node.initializer, loopEnv);
+      if (node.condition) walk(node.condition, loopEnv);
+      if (node.incrementor) walk(node.incrementor, loopEnv);
+      walk(node.statement, loopEnv);
       return;
     }
 
     if (ts.isForInStatement(node) || ts.isForOfStatement(node)) {
-      const loopShadow = new Set(shadowed);
+      const loopEnv = createScopeEnv(env);
       if (ts.isVariableDeclarationList(node.initializer)) {
         for (const decl of node.initializer.declarations) {
-          collectBindingNames(decl.name, loopShadow);
+          collectBindingNames(decl.name, loopEnv.shadowed);
         }
       }
-      walk(node.expression, shadowed);
-      walk(node.initializer, loopShadow);
-      walk(node.statement, loopShadow);
+      walk(node.expression, env);
+      // Synchronous `for (const x of g())` consumes the generator immediately!
+      if (ts.isForOfStatement(node) && !node.awaitModifier) {
+        consumeIfGenerator(node.expression, env);
+      }
+      walk(node.initializer, loopEnv);
+      walk(node.statement, loopEnv);
       return;
     }
 
     if (ts.isCatchClause(node)) {
-      const catchShadow = new Set(shadowed);
+      const catchEnv = createScopeEnv(env);
       if (node.variableDeclaration) {
-        walkBindingPatternExtras(node.variableDeclaration.name, catchShadow);
-        collectBindingNames(node.variableDeclaration.name, catchShadow);
+        walkBindingPatternExtras(node.variableDeclaration.name, catchEnv);
+        collectBindingNames(node.variableDeclaration.name, catchEnv.shadowed);
       }
-      walkBlock(node.block, catchShadow);
+      walkBlock(node.block, catchEnv);
       return;
     }
 
     if (ts.isSwitchStatement(node)) {
-      walk(node.expression, shadowed);
-      const switchShadow = new Set(shadowed);
+      walk(node.expression, env);
+      const switchEnv = createScopeEnv(env);
       for (const clause of node.caseBlock.clauses) {
-        collectBlockDeclarations(clause.statements, switchShadow);
+        populateScopeDeclarations(clause.statements, switchEnv, { shadowNames: true });
       }
       for (const clause of node.caseBlock.clauses) {
-        if (ts.isCaseClause(clause)) walk(clause.expression, switchShadow);
-        for (const st of clause.statements) walk(st, switchShadow);
+        if (ts.isCaseClause(clause)) walk(clause.expression, switchEnv);
+        for (const st of clause.statements) walk(st, switchEnv);
       }
       return;
     }
 
     if (ts.isIdentifier(node)) {
-      if (isIdentifierReference(node) && cyclicImports.has(node.text) && !shadowed.has(node.text)) {
+      if (
+        isIdentifierReference(node) &&
+        cyclicImports.has(node.text) &&
+        !isNameShadowed(env, node.text)
+      ) {
         recordViolation(node, cyclicImports.get(node.text));
       }
       return;
     }
 
-    ts.forEachChild(node, (child) => walk(child, shadowed));
+    ts.forEachChild(node, (child) => walk(child, env));
   }
 
   for (const st of sf.statements) {
-    walk(st, new Set());
+    walk(st, rootEnv);
   }
 
   return violations;
 }
 
 // ============================================================================
-// Ratchet Schema Validation & Graph Analysis
+// Strict Ratchet Schema Validation & Graph Analysis
 // ============================================================================
 
 function isSortedUniqueStringArray(arr) {
@@ -1033,6 +1222,9 @@ export function validateRatchetDocument(ratchet, { requireCoreLeaves = false } =
   if (ratchet.schema !== RATCHET_SCHEMA) {
     errors.push(`invalid schema: expected '${RATCHET_SCHEMA}', got '${String(ratchet.schema)}'`);
   }
+  if (!isSortedUniqueStringArray(ratchet.cycleNodes)) {
+    errors.push('cycleNodes must be a sorted, duplicate-free array of non-empty strings');
+  }
   if (!isSortedUniqueStringArray(ratchet.cycleEdges)) {
     errors.push('cycleEdges must be a sorted, duplicate-free array of non-empty strings');
   }
@@ -1050,14 +1242,78 @@ export function validateRatchetDocument(ratchet, { requireCoreLeaves = false } =
       `elementaryCyclesMode must be 'exact' or 'edge-closure-with-witnesses' (got '${String(ratchet.elementaryCyclesMode)}')`,
     );
   }
-  if (!Number.isInteger(ratchet.elementaryCycleCount) || ratchet.elementaryCycleCount < 0) {
-    errors.push('elementaryCycleCount must be a non-negative integer');
+
+  // Bidirectional consistency: cycleNodes MUST equal exact sorted set of endpoints in cycleEdges
+  if (Array.isArray(ratchet.cycleEdges) && Array.isArray(ratchet.cycleNodes)) {
+    const endpointSet = new Set();
+    for (const edge of ratchet.cycleEdges) {
+      const parts = typeof edge === 'string' ? edge.split(' -> ') : [];
+      if (parts.length !== 2 || !parts[0] || !parts[1]) {
+        errors.push(`malformed cycleEdge: '${String(edge)}'`);
+      } else {
+        endpointSet.add(parts[0]);
+        endpointSet.add(parts[1]);
+      }
+    }
+    const expectedNodes = [...endpointSet].sort(lexCompare);
+    if (
+      ratchet.cycleNodes.length !== expectedNodes.length ||
+      ratchet.cycleNodes.some((n, idx) => n !== expectedNodes[idx])
+    ) {
+      errors.push('cycleNodes must equal the exact sorted set of endpoints in cycleEdges');
+    }
   }
-  if (
-    typeof ratchet.elementaryCyclesSha256 !== 'string' ||
-    !SHA256_HEX_RE.test(ratchet.elementaryCyclesSha256)
-  ) {
-    errors.push('elementaryCyclesSha256 must be a 64-character lowercase hex SHA-256');
+
+  // Validate elementaryCyclesMode / elementaryCycleCount / elementaryCyclesSha256 consistency
+  if (ratchet.elementaryCyclesMode === 'exact') {
+    if (!Number.isInteger(ratchet.elementaryCycleCount) || ratchet.elementaryCycleCount < 0) {
+      errors.push("elementaryCycleCount must be a non-negative integer in 'exact' mode");
+    } else if (
+      Array.isArray(ratchet.cycles) &&
+      ratchet.elementaryCycleCount !== ratchet.cycles.length
+    ) {
+      errors.push(
+        `elementaryCycleCount (${ratchet.elementaryCycleCount}) must equal cycles.length (${ratchet.cycles.length}) in 'exact' mode`,
+      );
+    }
+    if (
+      typeof ratchet.elementaryCyclesSha256 !== 'string' ||
+      !SHA256_HEX_RE.test(ratchet.elementaryCyclesSha256)
+    ) {
+      errors.push("elementaryCyclesSha256 must be a 64-char hex SHA-256 in 'exact' mode");
+    } else if (Array.isArray(ratchet.cycles)) {
+      const exactHash = createHash('sha256');
+      for (const cyc of ratchet.cycles) exactHash.update(`${cyc}\n`);
+      const expectedSha = exactHash.digest('hex');
+      if (ratchet.elementaryCyclesSha256 !== expectedSha) {
+        errors.push("elementaryCyclesSha256 does not match ratchet.cycles in 'exact' mode");
+      }
+    }
+  } else if (ratchet.elementaryCyclesMode === 'edge-closure-with-witnesses') {
+    const bothNull =
+      ratchet.elementaryCycleCount === null && ratchet.elementaryCyclesSha256 === null;
+    if (!bothNull) {
+      if (!Number.isInteger(ratchet.elementaryCycleCount) || ratchet.elementaryCycleCount <= 0) {
+        errors.push(
+          "elementaryCycleCount must be a positive integer or null (capped) in 'edge-closure-with-witnesses' mode",
+        );
+      } else if (
+        Array.isArray(ratchet.cycles) &&
+        ratchet.elementaryCycleCount < ratchet.cycles.length
+      ) {
+        errors.push(
+          `elementaryCycleCount (${ratchet.elementaryCycleCount}) cannot be smaller than witness cycles.length (${ratchet.cycles.length})`,
+        );
+      }
+      if (
+        typeof ratchet.elementaryCyclesSha256 !== 'string' ||
+        !SHA256_HEX_RE.test(ratchet.elementaryCyclesSha256)
+      ) {
+        errors.push(
+          'elementaryCyclesSha256 must be a 64-char hex SHA-256 when elementaryCycleCount is non-null (or both null if capped)',
+        );
+      }
+    }
   }
 
   if (Array.isArray(ratchet.cycleEdges) && Array.isArray(ratchet.cycles)) {
@@ -1066,21 +1322,27 @@ export function validateRatchetDocument(ratchet, { requireCoreLeaves = false } =
       if (ratchet.elementaryCycleCount !== 0) {
         errors.push('elementaryCycleCount must be 0 when cycleEdges is empty');
       }
+      if (ratchet.elementaryCyclesMode !== 'exact') {
+        errors.push("elementaryCyclesMode must be 'exact' when cycleEdges is empty");
+      }
     } else {
       if (ratchet.cycles.length === 0) {
         errors.push('cycles must be non-empty when cycleEdges is non-empty');
       }
-      if (ratchet.elementaryCycleCount <= 0) {
-        errors.push('elementaryCycleCount must be positive when cycleEdges is non-empty');
-      }
-      // Every declared cycle edge must be covered by at least one witness/exact cycle in `cycles`
+      const edgeSet = new Set(ratchet.cycleEdges);
       const coveredEdges = new Set();
       for (const cyc of ratchet.cycles) {
         const edges = cycleEdgesOfFormattedCycle(cyc);
         if (edges.length === 0) {
           errors.push(`malformed cycle entry: '${cyc}'`);
+          continue;
         }
-        for (const edge of edges) coveredEdges.add(edge);
+        for (const edge of edges) {
+          coveredEdges.add(edge);
+          if (!edgeSet.has(edge)) {
+            errors.push(`cycle '${cyc}' references edge '${edge}' absent from ratchet.cycleEdges`);
+          }
+        }
       }
       for (const edge of ratchet.cycleEdges) {
         if (!coveredEdges.has(edge)) {
@@ -1171,8 +1433,6 @@ export function analyzeCorridorGraph(
     tdzViolations.push(...hits);
   }
 
-  // Only perform full bounded cycle enumeration when explicitly writing a ratchet;
-  // verification checks O(V+E) edge subset FIRST and never hangs on dense regressions!
   const cycleSummary = enumerateAllCycles
     ? summarizeElementaryCycles(cyclicSccs, adj, { exactOnly: false })
     : null;
@@ -1226,7 +1486,7 @@ export function buildRatchetDocument(analysis, pinnedLeaves = null) {
 export function verifyAgainstRatchet(
   analysis,
   ratchet,
-  { requireCoreLeaves = false, baseRatchet = null } = {},
+  { requireCoreLeaves = false, baseRatchet = null, hasBaseRatchet = false } = {},
 ) {
   const schemaErrors = validateRatchetDocument(ratchet, { requireCoreLeaves });
   if (schemaErrors.length > 0) {
@@ -1246,7 +1506,7 @@ export function verifyAgainstRatchet(
   }
 
   const baseRatchetViolations = [];
-  if (baseRatchet) {
+  if (hasBaseRatchet || baseRatchet !== null) {
     const baseErrors = validateRatchetDocument(baseRatchet, { requireCoreLeaves: false });
     if (baseErrors.length > 0) {
       baseRatchetViolations.push(...baseErrors.map((e) => `base ratchet invalid: ${e}`));
@@ -1278,7 +1538,6 @@ export function verifyAgainstRatchet(
   let currentSummary = null;
 
   if (offendingEdgeSet.size > 0) {
-    // Fast polynomial witness extraction for every offending edge (never exponential!)
     offendingCycles = findOffendingElementaryCycles(
       analysis.cyclicSccs,
       analysis.adj,
@@ -1292,7 +1551,6 @@ export function verifyAgainstRatchet(
       cycles: computeShortestWitnessCycles(analysis.cyclicSccs, analysis.adj),
     };
   } else if (ratchet.elementaryCyclesMode === 'exact') {
-    // Exact mode: enumerate strictly up to MAX_EXPLICIT_CYCLES and verify cycle-by-cycle subset
     currentSummary = summarizeElementaryCycles(analysis.cyclicSccs, analysis.adj, {
       exactOnly: true,
     });
@@ -1308,8 +1566,6 @@ export function verifyAgainstRatchet(
       );
     }
   } else {
-    // Mathematical edge-subset theorem: post.cycleEdges ⊆ pre.cycleEdges => ElementaryCycles(post) ⊆ ElementaryCycles(pre).
-    // If post.cycleEdges == pre.cycleEdges we already know exact count/digest match baseline; otherwise compute fast witnesses.
     const unchanged = retiredCycleEdges.length === 0;
     const witnesses = computeShortestWitnessCycles(analysis.cyclicSccs, analysis.adj);
     currentSummary = {
@@ -1353,7 +1609,7 @@ export function verifyAgainstRatchet(
     baseRatchetViolations,
     unresolvedImports: analysis.unresolvedImports,
     baseline: {
-      cycleNodeCount: (ratchet.cycleNodes || []).length,
+      cycleNodeCount: ratchet.cycleNodes.length,
       cycleEdgeCount: ratchet.cycleEdges.length,
       elementaryCycleCount: ratchet.elementaryCycleCount,
       elementaryCyclesMode: ratchet.elementaryCyclesMode,
@@ -1375,11 +1631,144 @@ export function verifyAgainstRatchet(
   };
 }
 
+function loadStrictBaseRatchet(opts) {
+  if (opts.baseRatchet && opts.baseGitRef) {
+    return {
+      error: '--base-ratchet and --base-git-ref are mutually exclusive',
+      baseRatchet: null,
+      hasBaseRatchet: false,
+    };
+  }
+
+  if (opts.baseRatchet) {
+    if (!existsSync(opts.baseRatchet)) {
+      return {
+        error: `missing base ratchet ${opts.baseRatchet}`,
+        baseRatchet: null,
+        hasBaseRatchet: true,
+      };
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(readFileSync(opts.baseRatchet, 'utf8'));
+    } catch (err) {
+      return {
+        error: `invalid JSON in base ratchet ${opts.baseRatchet}: ${err.message}`,
+        baseRatchet: null,
+        hasBaseRatchet: true,
+      };
+    }
+    const baseErrors = validateRatchetDocument(parsed, { requireCoreLeaves: false });
+    if (baseErrors.length > 0) {
+      return {
+        error: `invalid base ratchet ${opts.baseRatchet}: ${baseErrors.join('; ')}`,
+        baseRatchet: parsed,
+        hasBaseRatchet: true,
+      };
+    }
+    return { error: null, baseRatchet: parsed, hasBaseRatchet: true };
+  }
+
+  if (opts.baseGitRef) {
+    let gitRoot;
+    try {
+      gitRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], {
+        cwd: dirname(opts.ratchet),
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }).trim();
+    } catch (err) {
+      return {
+        error: `failed to resolve git repository for --base-git-ref: ${err.message}`,
+        baseRatchet: null,
+        hasBaseRatchet: true,
+      };
+    }
+    try {
+      execFileSync('git', ['rev-parse', '--verify', '--quiet', `${opts.baseGitRef}^{commit}`], {
+        cwd: gitRoot,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    } catch {
+      return {
+        error: `git ref '${opts.baseGitRef}' does not resolve to a commit`,
+        baseRatchet: null,
+        hasBaseRatchet: true,
+      };
+    }
+    const realGitRoot = realpathSync(gitRoot);
+    const realRatchetDir = realpathSync(dirname(opts.ratchet));
+    const realRatchetPath = join(realRatchetDir, basename(opts.ratchet));
+    if (!isInsideDir(realGitRoot, realRatchetPath)) {
+      return {
+        error: `ratchet path ${opts.ratchet} lies outside git repository ${realGitRoot}`,
+        baseRatchet: null,
+        hasBaseRatchet: true,
+      };
+    }
+    const repoRel = toPosixRel(realGitRoot, realRatchetPath);
+    let existsAtRef = true;
+    try {
+      execFileSync('git', ['cat-file', '-e', `${opts.baseGitRef}:${repoRel}`], {
+        cwd: realGitRoot,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    } catch {
+      existsAtRef = false;
+    }
+    if (!existsAtRef) {
+      // Initial migration case: ratchet file did not yet exist at `<baseGitRef>`!
+      return {
+        error: null,
+        baseRatchet: null,
+        hasBaseRatchet: false,
+        initialMigrationAbsent: true,
+      };
+    }
+    let rawBase;
+    try {
+      rawBase = execFileSync('git', ['show', `${opts.baseGitRef}:${repoRel}`], {
+        cwd: realGitRoot,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    } catch (err) {
+      return {
+        error: `failed to read ${opts.baseGitRef}:${repoRel}: ${err.message}`,
+        baseRatchet: null,
+        hasBaseRatchet: true,
+      };
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(rawBase);
+    } catch (err) {
+      return {
+        error: `invalid JSON in ${opts.baseGitRef}:${repoRel}: ${err.message}`,
+        baseRatchet: null,
+        hasBaseRatchet: true,
+      };
+    }
+    const baseErrors = validateRatchetDocument(parsed, { requireCoreLeaves: false });
+    if (baseErrors.length > 0) {
+      return {
+        error: `invalid base ratchet at ${opts.baseGitRef}:${repoRel}: ${baseErrors.join('; ')}`,
+        baseRatchet: parsed,
+        hasBaseRatchet: true,
+      };
+    }
+    return { error: null, baseRatchet: parsed, hasBaseRatchet: true };
+  }
+
+  return { error: null, baseRatchet: null, hasBaseRatchet: false };
+}
+
 function parseCliArgs(argv) {
   const opts = {
     corridor: DEFAULT_CORRIDOR,
     ratchet: DEFAULT_RATCHET,
     baseRatchet: null,
+    baseGitRef: null,
     writeRatchet: false,
     init: false,
     shrink: false,
@@ -1394,6 +1783,7 @@ function parseCliArgs(argv) {
     else if (arg === '--corridor' && argv[i + 1]) opts.corridor = resolve(argv[++i]);
     else if (arg === '--ratchet' && argv[i + 1]) opts.ratchet = resolve(argv[++i]);
     else if (arg === '--base-ratchet' && argv[i + 1]) opts.baseRatchet = resolve(argv[++i]);
+    else if (arg === '--base-git-ref' && argv[i + 1]) opts.baseGitRef = argv[++i];
     else throw new Error(`Unknown argument: ${arg}`);
   }
   return opts;
@@ -1449,8 +1839,18 @@ export function runCli(argv = process.argv.slice(2)) {
     return 2;
   }
 
+  // Always load & strictly validate --base-ratchet / --base-git-ref BEFORE verify or --shrink!
+  const baseLoad = loadStrictBaseRatchet(opts);
+  if (baseLoad.error) {
+    const payload = { ok: false, baseRatchetViolations: [baseLoad.error] };
+    if (opts.json) console.log(JSON.stringify(payload, null, 2));
+    else console.error(`verify-seams: FAIL ${baseLoad.error}`);
+    return 2;
+  }
+
   const writing = opts.writeRatchet || opts.shrink;
-  const analysis = analyzeCorridorGraph(opts.corridor, { enumerateAllCycles: writing });
+  // NEVER enumerate all cycles before checking O(V+E) edge subset on --shrink or verify!
+  const analysis = analyzeCorridorGraph(opts.corridor, { enumerateAllCycles: false });
 
   if (writing) {
     if (analysis.unresolvedImports.length > 0 || analysis.tdzViolations.length > 0) {
@@ -1466,19 +1866,6 @@ export function runCli(argv = process.argv.slice(2)) {
     }
 
     if (opts.init) {
-      if (existsSync(opts.ratchet)) {
-        const msg = `verify-seams: FAIL --init refused (EEXIST): ratchet already exists at ${opts.ratchet}`;
-        if (opts.json)
-          console.log(
-            JSON.stringify(
-              { ok: false, action: 'init-refused', code: 'EEXIST', ratchet: opts.ratchet },
-              null,
-              2,
-            ),
-          );
-        else console.error(msg);
-        return 2;
-      }
       const requiredPresent = REQUIRED_ZERO_IMPORT_LEAVES.filter((leaf) =>
         analysis.scannedFiles.includes(leaf),
       );
@@ -1492,14 +1879,39 @@ export function runCli(argv = process.argv.slice(2)) {
         return 2;
       }
       const doc = buildRatchetDocument(analysis, analysis.discoveredZeroImportLeaves);
-      writeFileSync(opts.ratchet, `${JSON.stringify(doc, null, 2)}\n`, 'utf8');
+      // Atomic O_CREAT | O_EXCL creation prevents TOCTOU overwrite races!
+      try {
+        writeFileSync(opts.ratchet, `${JSON.stringify(doc, null, 2)}\n`, {
+          encoding: 'utf8',
+          flag: 'wx',
+        });
+      } catch (err) {
+        if (err && err.code === 'EEXIST') {
+          const msg = `verify-seams: FAIL --init refused (EEXIST): ratchet already exists at ${opts.ratchet}`;
+          if (opts.json) {
+            console.log(
+              JSON.stringify(
+                { ok: false, action: 'init-refused', code: 'EEXIST', ratchet: opts.ratchet },
+                null,
+                2,
+              ),
+            );
+          } else {
+            console.error(msg);
+          }
+          return 2;
+        }
+        throw err;
+      }
       if (opts.json) {
         console.log(
           JSON.stringify({ ok: true, action: 'init', ratchet: opts.ratchet, doc }, null, 2),
         );
       } else {
+        const countLabel =
+          doc.elementaryCycleCount === null ? 'capped' : String(doc.elementaryCycleCount);
         console.log(
-          `verify-seams: INIT · ${doc.cycleEdges.length} cycle edges (${doc.cycleNodes.length} nodes, ${doc.elementaryCycleCount} elementary cycles, ${doc.cycles.length} ${doc.elementaryCyclesMode === 'exact' ? 'exact' : 'witness'} cycles) · ${doc.zeroImportLeaves.length} zero-import leaves → ${opts.ratchet}`,
+          `verify-seams: INIT · ${doc.cycleEdges.length} cycle edges (${doc.cycleNodes.length} nodes, ${countLabel} elementary cycles, ${doc.cycles.length} ${doc.elementaryCyclesMode === 'exact' ? 'exact' : 'witness'} cycles) · ${doc.zeroImportLeaves.length} zero-import leaves → ${opts.ratchet}`,
         );
       }
       return 0;
@@ -1511,9 +1923,20 @@ export function runCli(argv = process.argv.slice(2)) {
       );
       return 2;
     }
-    const existing = JSON.parse(readFileSync(opts.ratchet, 'utf8'));
+    let existing;
+    try {
+      existing = JSON.parse(readFileSync(opts.ratchet, 'utf8'));
+    } catch (err) {
+      console.error(`verify-seams: FAIL invalid JSON in ratchet ${opts.ratchet}: ${err.message}`);
+      return 2;
+    }
     const requireCoreLeaves = opts.corridor === DEFAULT_CORRIDOR;
-    const check = verifyAgainstRatchet(analysis, existing, { requireCoreLeaves });
+    // Polynomial O(V+E) check FIRST — never enumerates cycles when graph widened!
+    const check = verifyAgainstRatchet(analysis, existing, {
+      requireCoreLeaves,
+      baseRatchet: baseLoad.baseRatchet,
+      hasBaseRatchet: baseLoad.hasBaseRatchet,
+    });
     if (!check.ok) {
       if (opts.json) console.log(JSON.stringify({ ...check, action: 'shrink-refused' }, null, 2));
       else console.error(`verify-seams: REFUSED to widen ratchet\n${formatFailureReport(check)}`);
@@ -1530,7 +1953,7 @@ export function runCli(argv = process.argv.slice(2)) {
       );
     } else {
       console.log(
-        `verify-seams: SHRUNK · cycleEdges ${existing.cycleEdges.length} → ${shrunk.cycleEdges.length} (retired ${check.retiredCycleEdges.length}) · elementaryCycles ${existing.elementaryCycleCount} → ${shrunk.elementaryCycleCount} · leaves ${shrunk.zeroImportLeaves.length}`,
+        `verify-seams: SHRUNK · cycleEdges ${existing.cycleEdges.length} → ${shrunk.cycleEdges.length} (retired ${check.retiredCycleEdges.length}) · elementaryCycles ${existing.elementaryCycleCount ?? 'capped'} → ${shrunk.elementaryCycleCount ?? 'capped'} · leaves ${shrunk.zeroImportLeaves.length}`,
       );
     }
     return 0;
@@ -1547,24 +1970,13 @@ export function runCli(argv = process.argv.slice(2)) {
     console.error(`verify-seams: FAIL invalid JSON in ratchet ${opts.ratchet}: ${err.message}`);
     return 2;
   }
-  let baseRatchet = null;
-  if (opts.baseRatchet) {
-    if (!existsSync(opts.baseRatchet)) {
-      console.error(`verify-seams: FAIL missing base ratchet ${opts.baseRatchet}`);
-      return 2;
-    }
-    try {
-      baseRatchet = JSON.parse(readFileSync(opts.baseRatchet, 'utf8'));
-    } catch (err) {
-      console.error(
-        `verify-seams: FAIL invalid JSON in base ratchet ${opts.baseRatchet}: ${err.message}`,
-      );
-      return 2;
-    }
-  }
 
   const requireCoreLeaves = opts.corridor === DEFAULT_CORRIDOR;
-  const result = verifyAgainstRatchet(analysis, ratchet, { requireCoreLeaves, baseRatchet });
+  const result = verifyAgainstRatchet(analysis, ratchet, {
+    requireCoreLeaves,
+    baseRatchet: baseLoad.baseRatchet,
+    hasBaseRatchet: baseLoad.hasBaseRatchet,
+  });
   if (opts.json) {
     console.log(JSON.stringify(result, null, 2));
   } else if (!result.ok) {
@@ -1572,7 +1984,7 @@ export function runCli(argv = process.argv.slice(2)) {
   } else {
     const cycLabel =
       result.current.elementaryCycleCount === null
-        ? `subset-of-${result.baseline.elementaryCycleCount}`
+        ? `subset-of-${result.baseline.elementaryCycleCount ?? 'capped'}`
         : String(result.current.elementaryCycleCount);
     console.log(
       `verify-seams: PASS · ${result.scannedFileCount} files · cycleEdges ${result.current.cycleEdgeCount}/${result.baseline.cycleEdgeCount} (retired ${result.retiredCycleEdges.length}) · elementaryCycles ${cycLabel} · zeroImportLeaves ${result.baseline.zeroImportLeafCount} · tdz 0`,
@@ -1581,7 +1993,6 @@ export function runCli(argv = process.argv.slice(2)) {
   return result.ok ? 0 : 2;
 }
 
-const isMain = process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
-if (isMain) {
-  process.exit(runCli(process.argv.slice(2)));
+if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
+  process.exit(runCli());
 }
