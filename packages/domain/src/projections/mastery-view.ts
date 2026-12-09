@@ -22,6 +22,9 @@
  * Pure kernel module: zero ambient clock/RNG/Date/platform imports.
  */
 
+import type { DomainEvent } from '../events/catalog.ts';
+import { replay } from '../replay/replay.ts';
+
 export const DEPTH_ORDER = Object.freeze([
   'unmet',
   'met',
@@ -528,10 +531,20 @@ export function notYetReleased(
       }
     }
 
-    // When domain gateDecisions are present, the evidence gate is authoritative:
-    // ONLY admitted Good/Easy decisions (never rejected/unconfirmed Easy) release "Not yet".
-    if (Array.isArray(record.gateDecisions)) {
-      for (const dec of record.gateDecisions) {
+    const hasAdmittedReviewDecision = (
+      decisions: readonly {
+        readonly eventId?: string | null;
+        readonly type?: string | null;
+        readonly contractId?: string | null;
+        readonly admitted?: boolean | null;
+        readonly effectiveGrade?: string | null;
+        readonly occurredAt?: string | number | null;
+        readonly at?: string | number | null;
+      }[],
+      obsTimeByEventId: Map<string, number>,
+      obsSupersededIds: Set<string>,
+    ): boolean => {
+      for (const dec of decisions) {
         if (
           !dec ||
           dec.type !== 'ReviewGraded' ||
@@ -541,159 +554,41 @@ export function notYetReleased(
         ) {
           continue;
         }
-        if (isNonEmptyString(dec.eventId) && supersededIds.has(dec.eventId)) continue;
+        if (isNonEmptyString(dec.eventId) && obsSupersededIds.has(dec.eventId)) continue;
         const decMs =
           parseInstantToEpochMs(dec.occurredAt ?? dec.at) ??
-          (isNonEmptyString(dec.eventId) ? (timeByEventId.get(dec.eventId) ?? null) : null);
+          (isNonEmptyString(dec.eventId) ? (obsTimeByEventId.get(dec.eventId) ?? null) : null);
         if (saidAtMs === null || (decMs !== null && decMs > saidAtMs)) {
           return true;
         }
       }
       return false;
+    };
+
+    // When domain gateDecisions are present, the evidence gate is authoritative:
+    // ONLY admitted Good/Easy decisions (never rejected/unconfirmed Easy) release "Not yet".
+    if (Array.isArray(record.gateDecisions)) {
+      return hasAdmittedReviewDecision(record.gateDecisions, timeByEventId, supersededIds);
     }
 
-    // Events-only fallback when gateDecisions were not supplied: enforce the same gate rules
-    // (require a known, valid scorable contract — rejecting contract_unknown/contract_invalid —
-    // plus thread promotion/tombstone checks when thread events are present, reject tier !== 'A',
-    // reject revealedBeforeRecall, and reject unconfirmed Easy per gate.ts:258-329).
+    // Events-only path when gateDecisions were not supplied: delegate directly to real `replay()`
+    // so "Not yet" release agrees 100% with the authoritative evidence gate (thread capture &
+    // promotion-skill activation, whole-text capture without span, contract validation,
+    // tier-A requirement, revealedBeforeRecall, unconfirmed Easy, and supersession).
     if (Array.isArray(record.events)) {
-      const validContracts = new Map<string, { targetComponentId: string; skill: string }>();
-      const invalidContractIds = new Set<string>();
-      const componentThreads = new Map<string, Set<string>>();
-      const promotionByThread = new Map<string, string>();
-      const tombstonedThreads = new Set<string>();
-      let sawThreadLifecycleEvents = false;
-
-      const isValidContractEvent = (ev: MasteryDomainEventLike): boolean => {
-        if (!isNonEmptyString(ev.contractId) || !isNonEmptyString(ev.targetComponentId)) {
-          return false;
+      try {
+        const replayed = replay(record.events as readonly DomainEvent[]);
+        const replayedSuperseded = new Set<string>(supersededIds);
+        const replayedTimes = new Map<string, number>(timeByEventId);
+        for (const obs of replayed.observations) {
+          if (obs.superseded) replayedSuperseded.add(obs.eventId);
+          const ms = parseInstantToEpochMs(obs.at);
+          if (ms !== null) replayedTimes.set(obs.eventId, ms);
         }
-        const compId = ev.targetComponentId.trim();
-        if (!compId.startsWith('kc:') || compId.length <= 3) return false;
-        if (ev.hintPolicy) {
-          const allowed = ev.hintPolicy.hintsAllowed === true;
-          const maxHints = typeof ev.hintPolicy.maxHints === 'number' ? ev.hintPolicy.maxHints : 0;
-          if (allowed && maxHints < 1) return false;
-          if (!allowed && maxHints > 0) return false;
-        }
-        const hasAnswers =
-          Array.isArray(ev.acceptedAnswers) &&
-          ev.acceptedAnswers.length > 0 &&
-          ev.acceptedAnswers.every((a) => isNonEmptyString(a));
-        const hasRubric = isNonEmptyString(ev.rubricId) && isNonEmptyString(ev.rubricVersion);
-        if (hasAnswers === hasRubric) return false;
-        if (ev.responseModality === 'free' && hasAnswers) return false;
-        return true;
-      };
-
-      const seedContracts = new Map<string, { targetComponentId: string; skill: string }>();
-      if (Array.isArray(record.contracts)) {
-        for (const c of record.contracts) {
-          if (!c || !isNonEmptyString(c.contractId) || !isNonEmptyString(c.targetComponentId)) {
-            continue;
-          }
-          const compId = c.targetComponentId.trim();
-          if (compId.startsWith('kc:') && compId.length > 3) {
-            seedContracts.set(c.contractId, {
-              targetComponentId: compId,
-              skill: isNonEmptyString(c.skill) ? c.skill : 'form_to_meaning',
-            });
-          }
-        }
-      }
-
-      const hasEventContracts = record.events.some((ev) => ev?.type === 'ContractCreated');
-      const hasThreadLifecycle = record.events.some(
-        (ev) =>
-          ev?.type === 'EncounterCaptured' ||
-          ev?.type === 'ThreadPromotionChanged' ||
-          ev?.type === 'ThreadTombstoned',
-      );
-
-      for (const ev of record.events) {
-        if (!ev) continue;
-        if (ev.type === 'ContractCreated' && isNonEmptyString(ev.contractId)) {
-          if (isValidContractEvent(ev)) {
-            validContracts.set(ev.contractId, {
-              targetComponentId: ev.targetComponentId!.trim(),
-              skill: isNonEmptyString(ev.skill) ? ev.skill : 'form_to_meaning',
-            });
-          } else {
-            invalidContractIds.add(ev.contractId);
-          }
-          continue;
-        }
-        if (ev.type === 'EncounterCaptured' && isNonEmptyString(ev.threadId)) {
-          sawThreadLifecycleEvents = true;
-          if (!promotionByThread.has(ev.threadId)) {
-            promotionByThread.set(ev.threadId, 'captured');
-          }
-          if (
-            isNonEmptyString(ev.text) &&
-            ev.span &&
-            typeof ev.span.start === 'number' &&
-            typeof ev.span.end === 'number' &&
-            ev.span.end > ev.span.start
-          ) {
-            const targetText = ev.text.slice(ev.span.start, ev.span.end).trim();
-            if (targetText.length > 0) {
-              const compId = `kc:${targetText}`;
-              let set = componentThreads.get(compId);
-              if (!set) {
-                set = new Set<string>();
-                componentThreads.set(compId, set);
-              }
-              set.add(ev.threadId);
-            }
-          }
-          continue;
-        }
-        if (
-          ev.type === 'ThreadPromotionChanged' &&
-          isNonEmptyString(ev.threadId) &&
-          isNonEmptyString(ev.to)
-        ) {
-          sawThreadLifecycleEvents = true;
-          promotionByThread.set(ev.threadId, ev.to);
-          continue;
-        }
-        if (ev.type === 'ThreadTombstoned' && isNonEmptyString(ev.threadId)) {
-          sawThreadLifecycleEvents = true;
-          tombstonedThreads.add(ev.threadId);
-          continue;
-        }
-        if (
-          ev.type !== 'ReviewGraded' ||
-          ev.contractId !== domainContractId ||
-          ev.revealedBeforeRecall === true
-        ) {
-          continue;
-        }
-        if (invalidContractIds.has(domainContractId)) continue;
-        const knownContract =
-          validContracts.get(domainContractId) ??
-          (!hasEventContracts ? (seedContracts.get(domainContractId) ?? null) : null);
-        if (!knownContract) continue;
-        if (hasThreadLifecycle || sawThreadLifecycleEvents) {
-          const linkedThreads = componentThreads.get(knownContract.targetComponentId);
-          if (!linkedThreads || linkedThreads.size !== 1) continue;
-          const threadId = [...linkedThreads][0]!;
-          if (tombstonedThreads.has(threadId)) continue;
-          const promotion = promotionByThread.get(threadId);
-          const skillActive =
-            promotion === 'master' ||
-            (promotion === 'learn' && knownContract.skill !== 'meaning_to_production');
-          if (!skillActive) continue;
-        }
-        if (ev.tier !== undefined && ev.tier !== null && ev.tier !== 'A') continue;
-        const effGrade = ev.effectiveGrade ?? ev.grade;
-        if (effGrade !== 'good' && effGrade !== 'easy') continue;
-        if (effGrade === 'easy' && ev.userConfirmedEasy !== true) continue;
-        if (isNonEmptyString(ev.eventId) && supersededIds.has(ev.eventId)) continue;
-        const evMs = parseInstantToEpochMs(ev.occurredAt ?? ev.ts);
-        if (saidAtMs === null || (evMs !== null && evMs > saidAtMs)) {
-          return true;
-        }
+        return hasAdmittedReviewDecision(replayed.gateDecisions, replayedTimes, replayedSuperseded);
+      } catch {
+        // Fail closed if the supplied event log is incomplete or fails replay invariants.
+        return false;
       }
     }
   }
@@ -761,12 +656,27 @@ function deriveCaptureEncounter(
     }
   }
 
-  // Collect canonical lexical/component identifiers so real `@bunki/domain`
+  // Collect typed canonical identifiers so real `@bunki/domain`
   // `LookupFrictionLogged` & `ExposureLogged` observations (which carry `contractId: null`
-  // per replay.ts:381,399) resolve cleanly via contracts, target metadata, or source events.
+  // per replay.ts:381,399) match BOTH targetType AND targetId cleanly — ensuring e.g.
+  // a kanji lookup `{ targetType: 'kanji', targetId: '日' }` NEVER credits word `日`/`ひ`.
   const targetIds = new Set<string>();
+  const componentTargetIds = new Set<string>();
+  const threadTargetIds = new Set<string>();
   const addId = (value: unknown) => {
     if (isNonEmptyString(value)) targetIds.add(value);
+  };
+  const addComponentId = (value: unknown) => {
+    if (isNonEmptyString(value)) {
+      componentTargetIds.add(value);
+      targetIds.add(value);
+    }
+  };
+  const addThreadId = (value: unknown) => {
+    if (isNonEmptyString(value)) {
+      threadTargetIds.add(value);
+      targetIds.add(value);
+    }
   };
   addId(surface);
   addId(contractId);
@@ -778,17 +688,57 @@ function deriveCaptureEncounter(
   }
   addId(target?.id);
   addId(target?.surface);
-  addId(target?.componentId);
-  addId(target?.targetComponentId);
+  addComponentId(target?.componentId);
+  addComponentId(target?.targetComponentId);
   addId(target?.lexemeId);
-  addId(target?.threadId);
+  addThreadId(target?.threadId);
   if (contractId !== null && Array.isArray(record?.contracts)) {
     for (const c of record.contracts) {
       if (c && c.contractId === contractId) {
-        addId(c.targetComponentId);
+        addComponentId(c.targetComponentId);
       }
     }
   }
+
+  const isKanjiTarget = target?.t === 'kanji' || identity?.kind === 'kanji';
+  const isWordTarget = target?.t === 'word';
+  const matchesTargetRef = (
+    ref: { readonly targetType?: string; readonly targetId?: string } | null | undefined,
+  ): boolean => {
+    if (!ref || !isNonEmptyString(ref.targetId) || !isNonEmptyString(ref.targetType)) {
+      return false;
+    }
+    const refType = ref.targetType;
+    const refId = ref.targetId;
+    if (refType === 'thread') {
+      return threadTargetIds.has(refId);
+    }
+    if (refType === 'component') {
+      return componentTargetIds.has(refId);
+    }
+    if (isKanjiTarget) {
+      return refType === 'kanji' && targetIds.has(refId);
+    }
+    if (isWordTarget) {
+      // Strictly isolate kanji and grammar lookups from word targets.
+      if (refType === 'kanji' || refType === 'grammar_construction') {
+        return false;
+      }
+      return (
+        (refType === 'lexeme' ||
+          refType === 'sense' ||
+          refType === 'expression' ||
+          refType === 'reading') &&
+        targetIds.has(refId)
+      );
+    }
+    // Task / generic target: match lexical/grammar refs against targetIds;
+    // only match kanji refs if explicitly linked via componentTargetIds.
+    if (refType === 'kanji') {
+      return componentTargetIds.has(refId);
+    }
+    return targetIds.has(refId);
+  };
 
   const eventById = new Map<string, MasteryDomainEventLike>();
   const supersededIds = new Set<string>();
@@ -806,7 +756,7 @@ function deriveCaptureEncounter(
     item: {
       readonly contractId?: string | null;
       readonly targetId?: string | null;
-      readonly targetRef?: { readonly targetId?: string } | null;
+      readonly targetRef?: { readonly targetType?: string; readonly targetId?: string } | null;
       readonly componentIds?: readonly string[] | null;
       readonly surface?: string | null;
       readonly reading?: string | null;
@@ -814,10 +764,10 @@ function deriveCaptureEncounter(
   ): boolean => {
     if (!item) return false;
     if (contractId !== null && item.contractId === contractId) return true;
-    if (isNonEmptyString(item.targetId) && targetIds.has(item.targetId)) return true;
-    if (isNonEmptyString(item.targetRef?.targetId) && targetIds.has(item.targetRef.targetId)) {
-      return true;
+    if (item.targetRef) {
+      return matchesTargetRef(item.targetRef);
     }
+    if (isNonEmptyString(item.targetId) && targetIds.has(item.targetId)) return true;
     if (Array.isArray(item.componentIds) && item.componentIds.some((cid) => targetIds.has(cid))) {
       return true;
     }
@@ -941,17 +891,27 @@ export function masteryView(
         isNonEmptyString(takenRow?.entrySeq) &&
         takenRow.entrySeq !== String(target.seq));
 
+    const kanjiEncounter = deriveCaptureEncounter(record, null, null, id, identity.reading, target, identity);
+    const kanjiDays = kanjiEncounter?.days ?? 0;
+
     if (!stored) {
+      const depth: MasteryDepth = keptRow
+        ? 'met'
+        : kanjiDays >= 2
+          ? 'again'
+          : kanjiDays >= 1
+            ? 'met'
+            : 'unmet';
       return {
-        depth: keptRow ? 'met' : 'unmet',
+        depth,
         kept: keptRow && !identityMismatch,
         otherKept: keptRow && identityMismatch,
         match: keptRow ? (identityMismatch ? 'other' : 'same') : 'none',
         identity,
         key,
-        days: 0,
-        first: null,
-        last: null,
+        days: kanjiDays,
+        first: kanjiEncounter?.first ?? null,
+        last: kanjiEncounter?.last ?? null,
         said: null,
         review: null,
         cap: null,

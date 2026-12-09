@@ -21,7 +21,14 @@ export const INTENT_JOURNAL_FORMAT = 'nsrs-intent-journal/v1';
 export const INTENT_JOURNAL_CAPABILITY = 'intent-journal-v1';
 export const INTENT_JOURNAL_MAX_PUSH_BATCH = 200;
 export const INTENT_JOURNAL_MAX_PUSH_BYTES = 192 * 1024;
+export const INTENT_JOURNAL_MAX_ENTRY_BYTES = 64 * 1024;
+export const INTENT_CARD_REQUEST_MAX_SURFACE = 256;
+export const INTENT_CARD_REQUEST_MAX_READING = 256;
+export const INTENT_CARD_REQUEST_MAX_CONTEXT_TASK_KEY = 512;
+export const INTENT_CARD_REQUEST_MAX_CONTEXT_SENTENCE_CHARS = 4000;
+export const INTENT_CARD_REQUEST_MAX_CONTEXT_SENTENCE_BYTES = 16000;
 const UTF8_ENCODER = new TextEncoder();
+let fallbackNonceSeq = 0;
 
 function randomNonceHex(byteCount = 6) {
   if (globalThis.crypto && typeof globalThis.crypto.getRandomValues === 'function') {
@@ -32,7 +39,9 @@ function randomNonceHex(byteCount = 6) {
   if (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') {
     return globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, byteCount * 2);
   }
-  return Math.floor(Math.random() * 0xffffffffffff).toString(16).padStart(byteCount * 2, '0');
+  // Cryptographic-hash fallback if WebCrypto is completely unavailable (never Math.random).
+  fallbackNonceSeq += 1;
+  return sha256(`nsrs-nonce:${Date.now()}:${fallbackNonceSeq}`).slice(0, byteCount * 2);
 }
 
 function entryBodyHash(entry) {
@@ -47,17 +56,27 @@ export function chunkIntentPushBatches(
     maxCount = INTENT_JOURNAL_MAX_PUSH_BATCH,
     maxBytes = INTENT_JOURNAL_MAX_PUSH_BYTES,
     envelopeOverheadBytes = 1024,
+    onOversized = null,
   } = {},
 ) {
   const list = Array.isArray(pending) ? pending : [];
   if (list.length === 0) return [];
   const countCap = Math.max(1, Math.min(INTENT_JOURNAL_MAX_PUSH_BATCH, SAFE_POS_INT(maxCount) ? maxCount : INTENT_JOURNAL_MAX_PUSH_BATCH));
   const byteCap = Math.max(4096, Math.min(INTENT_JOURNAL_MAX_PUSH_BYTES, SAFE_POS_INT(maxBytes) ? maxBytes : INTENT_JOURNAL_MAX_PUSH_BYTES));
+  const maxSingleEntryBytes = Math.max(0, byteCap - envelopeOverheadBytes);
   const chunks = [];
   let current = [];
   let currentBytes = envelopeOverheadBytes;
   for (const entry of list) {
     const entryBytes = UTF8_ENCODER.encode(JSON.stringify(entry)).byteLength + 1;
+    // Enforce byteCap on the FIRST entry of a chunk as well so one oversized entry
+    // never causes a 413 loop that blocks ordinary pins behind it.
+    if (entryBytes > maxSingleEntryBytes) {
+      if (typeof onOversized === 'function') {
+        onOversized(entry, entryBytes, maxSingleEntryBytes);
+      }
+      continue;
+    }
     if (current.length > 0 && (current.length >= countCap || currentBytes + entryBytes > byteCap)) {
       chunks.push(current);
       current = [];
@@ -197,14 +216,42 @@ export function validateIntentEntry(entry, { allowOpaqueUnknown = true } = {}) {
     if (!NONEMPTY_STRING(data.surface)) {
       return { ok: false, opaque: false, reason: 'card-request-surface-required' };
     }
+    if (data.surface.length > INTENT_CARD_REQUEST_MAX_SURFACE) {
+      return { ok: false, opaque: false, reason: 'card-request-field-too-large' };
+    }
+    if (data.reading !== undefined && data.reading !== null && (typeof data.reading !== 'string' || data.reading.length > INTENT_CARD_REQUEST_MAX_READING)) {
+      return { ok: false, opaque: false, reason: 'card-request-field-too-large' };
+    }
+    if (
+      data.contextTaskKey !== undefined &&
+      data.contextTaskKey !== null &&
+      (typeof data.contextTaskKey !== 'string' || data.contextTaskKey.length > INTENT_CARD_REQUEST_MAX_CONTEXT_TASK_KEY)
+    ) {
+      return { ok: false, opaque: false, reason: 'card-request-field-too-large' };
+    }
+    if (
+      data.contextSentence !== undefined &&
+      data.contextSentence !== null &&
+      (typeof data.contextSentence !== 'string' ||
+        data.contextSentence.length > INTENT_CARD_REQUEST_MAX_CONTEXT_SENTENCE_CHARS ||
+        UTF8_ENCODER.encode(data.contextSentence).byteLength > INTENT_CARD_REQUEST_MAX_CONTEXT_SENTENCE_BYTES)
+    ) {
+      return { ok: false, opaque: false, reason: 'card-request-field-too-large' };
+    }
   } else if (entry.type === 'draft-confirm') {
     if (!NONEMPTY_STRING(data.draftId) || !DISPOSITION_SET.has(data.disposition)) {
       return { ok: false, opaque: false, reason: 'invalid-draft-confirm' };
+    }
+    if (data.disposition === 'save-and-study-next' && !NONEMPTY_STRING(data.taskKey)) {
+      return { ok: false, opaque: false, reason: 'draft-confirm-task-key-required' };
     }
   } else if (entry.type === 'undo') {
     if (!NONEMPTY_STRING(data.targetCmdId)) {
       return { ok: false, opaque: false, reason: 'undo-target-cmd-id-required' };
     }
+  }
+  if (UTF8_ENCODER.encode(JSON.stringify(entry)).byteLength > INTENT_JOURNAL_MAX_ENTRY_BYTES) {
+    return { ok: false, opaque: false, reason: 'intent-entry-too-large' };
   }
   return { ok: true, opaque: false, reason: null };
 }
@@ -277,14 +324,21 @@ export function acceptIntentEntries(existingDurableEntries, incomingEntries, { l
     if (!checked.ok) {
       throw Object.assign(new Error(checked.reason), { code: checked.reason, status: 400 });
     }
-    const isFutureFormat = (entry.format ?? INTENT_JOURNAL_FORMAT) !== INTENT_JOURNAL_FORMAT;
-    if (learner && (entry.learner !== undefined || !isFutureFormat) && entry.learner !== learner) {
+    // Enforce learner & installId scope checks consistently across ALL formats
+    // (including future formats — omitted scope MUST NEVER bypass scope checks).
+    if (learner && entry.learner !== learner) {
       throw Object.assign(new Error('scope-mismatch'), { code: 'scope-mismatch', status: 409 });
     }
-    if (installId && (entry.installId !== undefined || !isFutureFormat) && entry.installId !== installId) {
+    if (installId && entry.installId !== installId) {
       throw Object.assign(new Error('scope-mismatch'), { code: 'scope-mismatch', status: 409 });
     }
-    const bodyHash = intentEntryBodyHash(entry);
+    const { durability: _ignoredDurability, serverSeq: _ignoredServerSeq, ...entryBody } = entry;
+    const storedBody = {
+      ...entryBody,
+      ...(learner ? { learner } : {}),
+      ...(installId ? { installId } : {}),
+    };
+    const bodyHash = sha256(canonicalStringify(storedBody));
     const hasCmdId = NONEMPTY_STRING(entry.cmdId);
     const storageKey = hasCmdId ? entry.cmdId : `opaque:${bodyHash}`;
     const existing = byCmdId.get(storageKey);
@@ -304,11 +358,8 @@ export function acceptIntentEntries(existingDurableEntries, incomingEntries, { l
       continue;
     }
     headServerSeq += 1;
-    const { durability: _ignoredDurability, serverSeq: _ignoredServerSeq, ...entryBody } = entry;
     const durableEntry = {
-      ...entryBody,
-      ...(learner ? { learner } : {}),
-      ...(installId ? { installId } : {}),
+      ...storedBody,
       durability: 'durable',
       serverSeq: headServerSeq,
     };
@@ -842,7 +893,9 @@ export function createLocalIntentJournal({
   let quarantinedError = loadError ? (loadError instanceof Error ? loadError : new Error(String(loadError))) : null;
   let lastPersistError = quarantinedError;
   let writeChain = Promise.resolve();
+  let mutationChain = Promise.resolve();
   let pendingWriteOps = [];
+  let quarantinedOversizedEntries = [];
   const locallyCreatedKeys = new Set();
   const locallyDismissedKeys = new Set();
   const dirtyDraftIds = new Set();
@@ -865,23 +918,45 @@ export function createLocalIntentJournal({
 
   function mergeEntryLists(baseList, incomingList, { preferIncomingPending = false } = {}) {
     const byKey = new Map();
+    const byServerSeq = new Map();
     const ingest = (raw, isIncoming) => {
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
       const format = raw.format ?? INTENT_JOURNAL_FORMAT;
       if (format === INTENT_JOURNAL_FORMAT && !NONEMPTY_STRING(raw.cmdId)) return;
+      // Reject foreign-learner rows from ever merging into this learner's journal.
+      if (raw.learner !== undefined && raw.learner !== learner) return;
       const cloned = preserveOpaqueIntentEntry(raw);
       const id = entryIdentityKey(cloned);
+      const nextDurable = isDurableEntry(cloned);
+      if (nextDurable) {
+        const existingSeqKey = byServerSeq.get(cloned.serverSeq);
+        if (existingSeqKey && existingSeqKey !== id) {
+          // Coalesce duplicate durable entries sharing the same serverSeq into one canonical row
+          // (e.g., an opaque v2 entry whose scope was bound by the server on push+pull).
+          if (isIncoming || !byKey.has(existingSeqKey)) {
+            byKey.delete(existingSeqKey);
+            byKey.set(id, cloned);
+            byServerSeq.set(cloned.serverSeq, id);
+          }
+          return;
+        }
+      }
       const prev = byKey.get(id);
       if (!prev) {
         byKey.set(id, cloned);
+        if (nextDurable) byServerSeq.set(cloned.serverSeq, id);
         return;
       }
       const prevDurable = isDurableEntry(prev);
-      const nextDurable = isDurableEntry(cloned);
       if (!prevDurable && nextDurable) {
         byKey.set(id, cloned);
+        byServerSeq.set(cloned.serverSeq, id);
       } else if (prevDurable && nextDurable && isIncoming && cloned.serverSeq >= prev.serverSeq) {
+        if (prev.serverSeq !== cloned.serverSeq && byServerSeq.get(prev.serverSeq) === id) {
+          byServerSeq.delete(prev.serverSeq);
+        }
         byKey.set(id, cloned);
+        byServerSeq.set(cloned.serverSeq, id);
       } else if (!prevDurable && !nextDurable && isIncoming && preferIncomingPending) {
         byKey.set(id, cloned);
       }
@@ -891,7 +966,7 @@ export function createLocalIntentJournal({
     return [...byKey.values()];
   }
 
-  function mergeDraftLists(storedDrafts, localDrafts) {
+  function mergeDraftLists(storedDrafts, localDrafts, extraDirtyIds = null) {
     const byId = new Map();
     for (const d of Array.isArray(storedDrafts) ? storedDrafts : []) {
       if (d && typeof d === 'object' && NONEMPTY_STRING(d.draftId)) {
@@ -907,7 +982,8 @@ export function createLocalIntentJournal({
       }
       const prevTs = Number.isFinite(prev.updatedAt) ? prev.updatedAt : 0;
       const nextTs = Number.isFinite(d.updatedAt) ? d.updatedAt : 0;
-      if (nextTs > prevTs || (nextTs === prevTs && dirtyDraftIds.has(d.draftId))) {
+      const isDirty = dirtyDraftIds.has(d.draftId) || (extraDirtyIds ? extraDirtyIds.has(d.draftId) : false);
+      if (nextTs > prevTs || (nextTs === prevTs && isDirty)) {
         byId.set(d.draftId, structuredClone(d));
       }
     }
@@ -924,27 +1000,44 @@ export function createLocalIntentJournal({
     return parsed;
   }
 
-  function mergeFromParsedSnapshot(parsed) {
-    if (!parsed) return;
-    if (Array.isArray(parsed.entries)) {
-      entries = mergeEntryLists(parsed.entries, entries, { preferIncomingPending: true });
-    }
-    if (SAFE_NONNEG_INT(parsed.lastPulledSeq) && parsed.lastPulledSeq > lastPulledSeq) {
-      lastPulledSeq = parsed.lastPulledSeq;
-    }
-    if (Array.isArray(parsed.drafts)) {
-      drafts = mergeDraftLists(parsed.drafts, drafts);
-    }
-    if (parsed.historicalPreviewDismissed === true) {
-      historicalPreviewDismissed = true;
-    }
+  function mergeStateWithParsed(state, parsed, extraDirtyIds = null) {
+    if (!parsed) return state;
+    const next = {
+      entries: Array.isArray(parsed.entries)
+        ? mergeEntryLists(parsed.entries, state.entries, { preferIncomingPending: true })
+        : state.entries,
+      lastPulledSeq:
+        SAFE_NONNEG_INT(parsed.lastPulledSeq) && parsed.lastPulledSeq > state.lastPulledSeq
+          ? parsed.lastPulledSeq
+          : state.lastPulledSeq,
+      drafts: Array.isArray(parsed.drafts)
+        ? mergeDraftLists(parsed.drafts, state.drafts, extraDirtyIds)
+        : state.drafts,
+      historicalPreviewDismissed:
+        state.historicalPreviewDismissed || parsed.historicalPreviewDismissed === true,
+      dismissedHistoricalKeys: state.dismissedHistoricalKeys,
+    };
     if (Array.isArray(parsed.dismissedHistoricalKeys)) {
-      const merged = new Set(dismissedHistoricalKeys);
+      const merged = new Set(state.dismissedHistoricalKeys);
       for (const item of parsed.dismissedHistoricalKeys) {
         if (NONEMPTY_STRING(item)) merged.add(normalizeIntentText(item));
       }
-      dismissedHistoricalKeys = [...merged].sort();
+      next.dismissedHistoricalKeys = [...merged].sort();
     }
+    return next;
+  }
+
+  function mergeFromParsedSnapshot(parsed) {
+    if (!parsed) return;
+    const merged = mergeStateWithParsed(
+      { entries, lastPulledSeq, drafts, historicalPreviewDismissed, dismissedHistoricalKeys },
+      parsed,
+    );
+    entries = merged.entries;
+    lastPulledSeq = merged.lastPulledSeq;
+    drafts = merged.drafts;
+    historicalPreviewDismissed = merged.historicalPreviewDismissed;
+    dismissedHistoricalKeys = merged.dismissedHistoricalKeys;
   }
 
   function mergeFromStorageSnapshot() {
@@ -1018,13 +1111,23 @@ export function createLocalIntentJournal({
     dismissedHistoricalKeys = snap.dismissedHistoricalKeys;
   }
 
-  function serializeState() {
+  function serializeStateObject(state) {
     return JSON.stringify({
       version: 1,
       format: INTENT_JOURNAL_FORMAT,
       learner,
-      lastPulledSeq,
+      lastPulledSeq: state.lastPulledSeq,
+      entries: state.entries,
+      drafts: state.drafts,
+      historicalPreviewDismissed: state.historicalPreviewDismissed,
+      dismissedHistoricalKeys: state.dismissedHistoricalKeys,
+    });
+  }
+
+  function serializeState() {
+    return serializeStateObject({
       entries,
+      lastPulledSeq,
       drafts,
       historicalPreviewDismissed,
       dismissedHistoricalKeys,
@@ -1068,8 +1171,14 @@ export function createLocalIntentJournal({
   function persist({ skipLockedReconcile = false } = {}) {
     assertWritable();
     if (!storage || typeof storage.setItem !== 'function') return null;
-    // Multi-tab web merge: re-read current stored snapshot and union-merge before writing
-    // so concurrent tabs never overwrite each other's offline commands or dismissals.
+    // When navigator.locks is available, put EVERY localStorage read-modify-union-write
+    // (including the very first write!) strictly INSIDE the lock so a tab with a stale
+    // snapshot can NEVER clobber another tab's newly saved commands or drafts.
+    if (!skipLockedReconcile && activeLocks && typeof activeLocks.request === 'function') {
+      return enqueueLockedReconcile();
+    }
+    // Fallback without Web Locks (e.g. Node unit tests or native file-backed bridge):
+    // re-read current stored snapshot and union-merge before writing.
     mergeFromStorageSnapshot();
     const payload = serializeState();
     try {
@@ -1077,9 +1186,6 @@ export function createLocalIntentJournal({
       lastPersistError = null;
       if (result && typeof result.then === 'function') {
         return trackWritePromise(Promise.resolve(result));
-      }
-      if (!skipLockedReconcile && activeLocks && typeof activeLocks.request === 'function') {
-        return enqueueLockedReconcile();
       }
       return null;
     } catch (error) {
@@ -1093,13 +1199,18 @@ export function createLocalIntentJournal({
   const onStorageEvent = (event) => {
     if (!event || event.key !== key || quarantinedError) return;
     let remoteParsed = null;
+    let diskRawBefore = null;
     try {
+      if (storage && typeof storage.getItem === 'function') {
+        diskRawBefore = storage.getItem(key);
+      }
       remoteParsed = typeof event.newValue === 'string' ? parseStoredRaw(event.newValue) : mergeFromStorageSnapshot();
       if (typeof event.newValue === 'string') mergeFromParsedSnapshot(remoteParsed);
     } catch {
       return;
     }
-    // Check if an interleaved write from another tab dropped any command or dismissal created by this tab.
+    // Check if an interleaved write or delayed storage event dropped any command, dismissal, or draft,
+    // OR brought in remote entries/drafts missing from current storage.
     const remoteEntryKeys = new Set(
       (Array.isArray(remoteParsed?.entries) ? remoteParsed.entries : []).map((e) => entryIdentityKey(e)),
     );
@@ -1108,22 +1219,43 @@ export function createLocalIntentJournal({
         normalizeIntentText(k),
       ),
     );
-    let lostLocalUpdate = false;
+    const remoteDraftById = new Map(
+      (Array.isArray(remoteParsed?.drafts) ? remoteParsed.drafts : [])
+        .filter((d) => d && typeof d === 'object' && NONEMPTY_STRING(d.draftId))
+        .map((d) => [d.draftId, d]),
+    );
+    let needsPersist = false;
     for (const id of locallyCreatedKeys) {
       if (!remoteEntryKeys.has(id)) {
-        lostLocalUpdate = true;
+        needsPersist = true;
         break;
       }
     }
-    if (!lostLocalUpdate) {
+    if (!needsPersist) {
       for (const dk of locallyDismissedKeys) {
         if (!remoteDismissed.has(dk)) {
-          lostLocalUpdate = true;
+          needsPersist = true;
           break;
         }
       }
     }
-    if (lostLocalUpdate) {
+    if (!needsPersist) {
+      for (const draftId of dirtyDraftIds) {
+        const localDraft = drafts.find((d) => d && d.draftId === draftId);
+        if (!localDraft) continue;
+        const remoteDraft = remoteDraftById.get(draftId);
+        const localTs = Number.isFinite(localDraft.updatedAt) ? localDraft.updatedAt : 0;
+        const remoteTs = Number.isFinite(remoteDraft?.updatedAt) ? remoteDraft.updatedAt : -1;
+        if (!remoteDraft || localTs > remoteTs) {
+          needsPersist = true;
+          break;
+        }
+      }
+    }
+    if (!needsPersist && typeof diskRawBefore === 'string' && serializeState() !== diskRawBefore) {
+      needsPersist = true;
+    }
+    if (needsPersist) {
       try {
         persist();
       } catch {
@@ -1139,17 +1271,21 @@ export function createLocalIntentJournal({
 
   async function flush() {
     assertWritable();
+    await mutationChain;
     await writeChain;
     const ops = pendingWriteOps;
     pendingWriteOps = [];
     let firstError = null;
-    for (const op of ops) {
-      try {
-        await op.promise;
-      } catch (error) {
-        if (!firstError) firstError = error instanceof Error ? error : new Error(String(error));
+    if (ops.length > 0) {
+      const settled = await Promise.allSettled(ops.map((op) => op.promise));
+      for (let i = 0; i < settled.length; i += 1) {
+        const outcome = settled[i];
+        if (outcome.status === 'rejected' && !firstError) {
+          firstError = outcome.reason instanceof Error ? outcome.reason : new Error(String(outcome.reason));
+        } else if (!firstError && ops[i].error) {
+          firstError = ops[i].error;
+        }
       }
-      if (!firstError && op.error) firstError = op.error;
     }
     if (storage && typeof storage.flush === 'function') {
       try {
@@ -1165,6 +1301,60 @@ export function createLocalIntentJournal({
     if (lastPersistError) {
       throw lastPersistError;
     }
+  }
+
+  function enqueueAsyncMutation(buildMutation) {
+    const run = mutationChain.then(async () => {
+      assertWritable();
+      const execute = async () => {
+        assertWritable();
+        const base = snapshotState();
+        const diskRaw = storage && typeof storage.getItem === 'function' ? storage.getItem(key) : null;
+        const mergedBase = mergeStateWithParsed(base, parseStoredRaw(diskRaw));
+        const planned = buildMutation(mergedBase);
+        if (!planned) return null;
+        const {
+          nextState,
+          result,
+          addedCreatedKeys = [],
+          addedDismissedKeys = [],
+          addedDirtyDraftIds = [],
+          createdEntries = [],
+        } = planned;
+        const payload = serializeStateObject(nextState);
+        if (storage && typeof storage.setItem === 'function') {
+          await Promise.resolve(storage.setItem(key, payload));
+        }
+        // Commit strictly AFTER durable persistence succeeds (zero phantom pins on ENOSPC or concurrent rejections).
+        entries = nextState.entries;
+        lastPulledSeq = nextState.lastPulledSeq;
+        drafts = nextState.drafts;
+        historicalPreviewDismissed = nextState.historicalPreviewDismissed;
+        dismissedHistoricalKeys = nextState.dismissedHistoricalKeys;
+        for (const idKey of addedCreatedKeys) locallyCreatedKeys.add(idKey);
+        for (const dk of addedDismissedKeys) locallyDismissedKeys.add(dk);
+        for (const dId of addedDirtyDraftIds) dirtyDraftIds.add(dId);
+        lastPersistError = null;
+        for (const created of createdEntries) {
+          try { onEntry?.(created); } catch { /* observer only */ }
+        }
+        notify();
+        return result;
+      };
+      try {
+        if (activeLocks && typeof activeLocks.request === 'function' && storage && typeof storage.setItem === 'function') {
+          return await trackWritePromise(activeLocks.request(`nsrs-intent-journal:${key}`, execute));
+        }
+        return await trackWritePromise(execute());
+      } catch (error) {
+        const err = error instanceof Error ? error : new Error(String(error || 'intent-journal-persist-failed'));
+        lastPersistError = err;
+        try { onPersistError?.(err); } catch { /* observer isolation */ }
+        throw err;
+      }
+    });
+    mutationChain = run.then(() => {}, () => {});
+    return run;
   }
 
   function rebindInstallation(nextInstallId) {
@@ -1217,27 +1407,20 @@ export function createLocalIntentJournal({
     return entry;
   }
 
-  async function appendAsync(type, data) {
-    assertWritable();
-    const prev = snapshotState();
-    const entry = buildLocalEntry(type, data);
-    entries = [...entries, entry];
-    const idKey = entryIdentityKey(entry);
-    locallyCreatedKeys.add(idKey);
-    try {
-      const writeOp = persist();
-      if (writeOp && typeof writeOp.then === 'function') {
-        await writeOp;
-      }
-    } catch (error) {
-      locallyCreatedKeys.delete(idKey);
-      restoreState(prev);
-      notify();
-      throw error;
-    }
-    try { onEntry?.(entry); } catch { /* observer only */ }
-    notify();
-    return entry;
+  function appendAsync(type, data) {
+    return enqueueAsyncMutation((base) => {
+      const entry = buildLocalEntry(type, data);
+      const idKey = entryIdentityKey(entry);
+      return {
+        nextState: {
+          ...base,
+          entries: [...base.entries, entry],
+        },
+        result: entry,
+        addedCreatedKeys: [idKey],
+        createdEntries: [entry],
+      };
+    });
   }
 
   function appendBatch(items, { dismissHistoricalKeys: extraDismissKeys = null } = {}) {
@@ -1283,6 +1466,47 @@ export function createLocalIntentJournal({
     return created;
   }
 
+  function appendBatchAsync(items, { dismissHistoricalKeys: extraDismissKeys = null } = {}) {
+    const list = Array.isArray(items) ? items : [];
+    return enqueueAsyncMutation((base) => {
+      const created = [];
+      const addedCreatedKeys = [];
+      for (const item of list) {
+        if (!item || typeof item !== 'object') continue;
+        const entry = buildLocalEntry(item.type, item.data);
+        created.push(entry);
+        addedCreatedKeys.push(entryIdentityKey(entry));
+      }
+      let nextDismissedFlag = base.historicalPreviewDismissed;
+      let nextDismissedKeys = base.dismissedHistoricalKeys;
+      const addedDismissedKeys = [];
+      if (Array.isArray(extraDismissKeys)) {
+        nextDismissedFlag = true;
+        const merged = new Set(base.dismissedHistoricalKeys);
+        for (const item of extraDismissKeys) {
+          if (NONEMPTY_STRING(item)) {
+            const norm = normalizeIntentText(item);
+            merged.add(norm);
+            addedDismissedKeys.push(norm);
+          }
+        }
+        nextDismissedKeys = [...merged].sort();
+      }
+      return {
+        nextState: {
+          ...base,
+          entries: created.length > 0 ? [...base.entries, ...created] : base.entries,
+          historicalPreviewDismissed: nextDismissedFlag,
+          dismissedHistoricalKeys: nextDismissedKeys,
+        },
+        result: created,
+        addedCreatedKeys,
+        addedDismissedKeys,
+        createdEntries: created,
+      };
+    });
+  }
+
   function mergeRemoteEntries(remoteEntries) {
     if (!Array.isArray(remoteEntries) || remoteEntries.length === 0) return lastPulledSeq;
     let maxReturnedSeq = lastPulledSeq;
@@ -1291,7 +1515,13 @@ export function createLocalIntentJournal({
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
       const format = raw.format ?? INTENT_JOURNAL_FORMAT;
       if (format === INTENT_JOURNAL_FORMAT && !NONEMPTY_STRING(raw.cmdId)) continue;
+      // Enforce learner scope consistently on pulled rows too; reject mismatched learners
+      // and bind scopeless future rows to the authenticated learner scope.
+      if (raw.learner !== undefined && raw.learner !== learner) continue;
       const cloned = preserveOpaqueIntentEntry(raw);
+      if (cloned.learner === undefined) {
+        cloned.learner = learner;
+      }
       validRemote.push(cloned);
       if (cloned.durability === 'durable' && SAFE_POS_INT(cloned.serverSeq) && cloned.serverSeq > maxReturnedSeq) {
         maxReturnedSeq = cloned.serverSeq;
@@ -1309,13 +1539,21 @@ export function createLocalIntentJournal({
       if (!a || !SAFE_POS_INT(a.serverSeq)) continue;
       if (NONEMPTY_STRING(a.cmdId)) ackByCmd.set(a.cmdId, a);
       if (NONEMPTY_STRING(a.bodyHash)) ackByBodyHash.set(a.bodyHash, a);
+      if (NONEMPTY_STRING(a.clientBodyHash)) ackByBodyHash.set(a.clientBodyHash, a);
     }
     if (ackByCmd.size === 0 && ackByBodyHash.size === 0) return;
     entries = entries.map((e) => {
       const ack =
         (NONEMPTY_STRING(e?.cmdId) ? ackByCmd.get(e.cmdId) : null) ??
         (ackByBodyHash.size > 0 ? ackByBodyHash.get(entryBodyHash(e)) : null);
-      return ack ? { ...e, durability: 'durable', serverSeq: ack.serverSeq } : e;
+      if (!ack) return e;
+      return {
+        ...e,
+        ...(e.learner === undefined && NONEMPTY_STRING(ack.learner) ? { learner: ack.learner } : {}),
+        ...(e.installId === undefined && NONEMPTY_STRING(ack.installId) ? { installId: ack.installId } : {}),
+        durability: 'durable',
+        serverSeq: ack.serverSeq,
+      };
     });
   }
 
@@ -1336,7 +1574,7 @@ export function createLocalIntentJournal({
     // Absorb any offline commands written by another tab before pushing.
     try { mergeFromStorageSnapshot(); } catch { /* handled on persist */ }
     if (rebindPendingOutboxToActiveInstall()) {
-      persist();
+      await Promise.resolve(persist());
     }
     const pending = entries.filter(
       (e) =>
@@ -1345,10 +1583,21 @@ export function createLocalIntentJournal({
         (e.serverSeq === null || e.serverSeq === undefined) &&
         (!e.learner || e.learner === learner),
     );
+    const oversizedThisSync = [];
     const pushChunks = chunkIntentPushBatches(pending, {
       maxCount: pushBatchSize,
       maxBytes: maxPushBytes,
+      onOversized: (entry, bytes, maxSingleBytes) => {
+        oversizedThisSync.push({
+          cmdId: NONEMPTY_STRING(entry?.cmdId) ? entry.cmdId : null,
+          bodyHash: entryBodyHash(entry),
+          bytes,
+          maxBytes: maxSingleBytes,
+          reason: 'intent-entry-exceeds-push-byte-cap',
+        });
+      },
     });
+    quarantinedOversizedEntries = oversizedThisSync;
 
     if (activeClient) {
       let pushError = null;
@@ -1364,7 +1613,7 @@ export function createLocalIntentJournal({
               break;
             }
             applyAcks(pushed?.acks);
-            persist();
+            await Promise.resolve(persist());
           }
         } catch (error) {
           pushError = error;
@@ -1381,7 +1630,7 @@ export function createLocalIntentJournal({
           if (nextPulled > lastPulledSeq) {
             lastPulledSeq = nextPulled;
           }
-          persist();
+          await Promise.resolve(persist());
           if (pulled.hasMore === false) break;
           if (nextPulled <= lastPulledSeq && pulled.hasMore !== true) break;
           if (pulled.hasMore !== true && lastPulledSeq >= (pulled.headServerSeq ?? lastPulledSeq)) break;
@@ -1416,7 +1665,7 @@ export function createLocalIntentJournal({
         const nextPulled = mergeRemoteEntries(pageEntries);
         if (nextPulled > lastPulledSeq) lastPulledSeq = nextPulled;
       }
-      persist();
+      await Promise.resolve(persist());
       const moreToPush = !pushError && chunkIndex < pushChunks.length;
       const head = result?.headServerSeq ?? lastPulledSeq;
       const moreToPull = result?.hasMore === true || (result?.hasMore !== false && pageEntries.length > 0 && lastPulledSeq < head);
@@ -1489,6 +1738,34 @@ export function createLocalIntentJournal({
     return updated ? structuredClone(updated) : null;
   }
 
+  function updateDraftAsync(draftId, patch) {
+    return enqueueAsyncMutation((base) => {
+      let updated = null;
+      const stampedAt = now();
+      let nextDrafts = base.drafts;
+      const exists = base.drafts.some((d) => d && d.draftId === draftId);
+      if (exists) {
+        nextDrafts = base.drafts.map((draft) => {
+          if (!draft || draft.draftId !== draftId) return draft;
+          updated = { ...draft, ...structuredClone(patch), updatedAt: stampedAt };
+          return updated;
+        });
+      } else if (NONEMPTY_STRING(draftId) && patch && typeof patch === 'object') {
+        updated = { draftId, ...structuredClone(patch), updatedAt: stampedAt };
+        nextDrafts = [...base.drafts, updated];
+      }
+      if (!updated) return null;
+      return {
+        nextState: {
+          ...base,
+          drafts: nextDrafts,
+        },
+        result: structuredClone(updated),
+        addedDirtyDraftIds: [draftId],
+      };
+    });
+  }
+
   function dismissHistoricalPreview(keys = []) {
     assertWritable();
     const prev = snapshotState();
@@ -1516,6 +1793,31 @@ export function createLocalIntentJournal({
     notify();
   }
 
+  function dismissHistoricalPreviewAsync(keys = []) {
+    return enqueueAsyncMutation((base) => {
+      const merged = new Set(base.dismissedHistoricalKeys);
+      const addedDismissedKeys = [];
+      if (Array.isArray(keys) && keys.length > 0) {
+        for (const item of keys) {
+          if (NONEMPTY_STRING(item)) {
+            const norm = normalizeIntentText(item);
+            merged.add(norm);
+            addedDismissedKeys.push(norm);
+          }
+        }
+      }
+      return {
+        nextState: {
+          ...base,
+          historicalPreviewDismissed: true,
+          dismissedHistoricalKeys: [...merged].sort(),
+        },
+        result: true,
+        addedDismissedKeys,
+      };
+    });
+  }
+
   function dispose() {
     if (activeEventTarget && typeof activeEventTarget.removeEventListener === 'function') {
       activeEventTarget.removeEventListener('storage', onStorageEvent);
@@ -1533,17 +1835,21 @@ export function createLocalIntentJournal({
     getLoadError: () => quarantinedError,
     isReadOnly: () => quarantinedError !== null,
     getPersistError: () => lastPersistError,
+    getOversizedEntries: () => quarantinedOversizedEntries.map((item) => ({ ...item })),
     flush,
     append,
     appendAsync,
     appendBatch,
+    appendBatchAsync,
     sync,
     readDrafts,
     setDrafts,
     updateDraft,
+    updateDraftAsync,
     isHistoricalPreviewDismissed: () => historicalPreviewDismissed,
     readDismissedHistoricalKeys: () => [...dismissedHistoricalKeys],
     dismissHistoricalPreview,
+    dismissHistoricalPreviewAsync,
     dispose,
     subscribe(listener) {
       if (typeof listener === 'function') listeners.add(listener);

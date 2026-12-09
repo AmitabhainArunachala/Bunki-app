@@ -929,6 +929,261 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
     expect(replayOnlyEncounter?.days).toBe(2);
     expect(replayOnlyEncounter?.depth).toBe('again');
 
+    // Round 5 Item 5: Events-only `masteryView` delegates directly to real `replay()` and MUST match
+    // `replay()`-backed `masteryView` on all 3 edge cases:
+    // (a) Good review with NO captured thread -> rejected (cap stays 'not-yet')
+    // (b) Discrimination review on a 'learn' thread -> rejected (cap stays 'not-yet')
+    // (c) Valid whole-text capture WITHOUT explicit span -> admitted (releases 'not-yet' cap!)
+    const makeOwnedMemState = (contractId) => ({
+      contractId,
+      phase: 'review',
+      stability: 40,
+      dueAt: isoOffset(35),
+      lastReviewedAt: isoOffset(-1),
+      schedulerAnchorAt: isoOffset(-1),
+    });
+    const makeNotYetMet = (contractId) => ({
+      v: 1,
+      entries: {
+        [contractId]: { days: 2, first: 20790, last: 20795, said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 0 } },
+      },
+    });
+    const r5EventsNoThread = [
+      {
+        eventId: 'ev-r5-nt-contract',
+        v: 1,
+        occurredAt: isoOffset(-5),
+        idempotencyKey: 'r5:nt:contract',
+        type: 'ContractCreated',
+        contractId: 'contract:r5-no-thread',
+        contractVersion: 1,
+        targetComponentId: 'kc:孤立語',
+        skill: 'form_to_meaning',
+        cueModality: 'text',
+        responseModality: 'choice',
+        acceptedAnswers: ['isolated'],
+        hintPolicy: { hintsAllowed: false, maxHints: 0 },
+        revealPolicy: { revealAllowed: true, revealIsRecorded: true },
+        promptFamilyVersion: 'pf-v1',
+      },
+      {
+        eventId: 'ev-r5-nt-review',
+        v: 1,
+        occurredAt: isoOffset(-1),
+        idempotencyKey: 'r5:nt:review',
+        type: 'ReviewGraded',
+        contractId: 'contract:r5-no-thread',
+        grade: 'good',
+        effectiveGrade: 'good',
+        tier: 'A',
+        context: 'standalone',
+        revealedBeforeRecall: false,
+        userConfirmedEasy: false,
+        hintsUsed: 0,
+        latencyMs: 1100,
+      },
+    ];
+    const r5ReplayedNoThread = replay(r5EventsNoThread);
+    const r5TargetNoThread = { t: 'task', id: 'kc:孤立語', contractId: 'contract:r5-no-thread', componentId: 'kc:孤立語' };
+    const r5ViewNoThreadEvents = masteryView(
+      r5TargetNoThread,
+      { met: makeNotYetMet('contract:r5-no-thread'), memoryStates: [makeOwnedMemState('contract:r5-no-thread')], events: r5EventsNoThread },
+      undefined,
+      asOfIso,
+    );
+    const r5ViewNoThreadReplayed = masteryView(
+      r5TargetNoThread,
+      { ...r5ReplayedNoThread, met: makeNotYetMet('contract:r5-no-thread'), memoryStates: [makeOwnedMemState('contract:r5-no-thread')] },
+      undefined,
+      asOfIso,
+    );
+    expect(r5ViewNoThreadEvents).toEqual(r5ViewNoThreadReplayed);
+    expect(r5ViewNoThreadEvents?.depth).toBe('again');
+    expect(r5ViewNoThreadEvents?.cap).toBe('not-yet');
+
+    const r5EventsDiscLearn = [
+      {
+        eventId: 'ev-r5-dl-cap',
+        v: 1,
+        occurredAt: isoOffset(-6),
+        idempotencyKey: 'r5:dl:cap',
+        type: 'EncounterCaptured',
+        encounterId: 'enc-r5-dl',
+        threadId: 'thread-r5-dl',
+        text: '区別',
+        sourceRef: { sourceId: 'src-r5-dl', kind: 'text' },
+        provenance: { source: 'user_encounter', license: 'user_owned', modificationStatus: 'unmodified', reviewStatus: 'user_reviewed' },
+      },
+      {
+        eventId: 'ev-r5-dl-prom',
+        v: 1,
+        occurredAt: isoOffset(-5),
+        idempotencyKey: 'r5:dl:prom',
+        type: 'ThreadPromotionChanged',
+        threadId: 'thread-r5-dl',
+        from: 'captured',
+        to: 'learn',
+        origin: 'user',
+      },
+      {
+        eventId: 'ev-r5-dl-contract',
+        v: 1,
+        occurredAt: isoOffset(-4),
+        idempotencyKey: 'r5:dl:contract',
+        type: 'ContractCreated',
+        contractId: 'contract:r5-disc-learn',
+        contractVersion: 1,
+        targetComponentId: 'kc:区別',
+        skill: 'discrimination',
+        cueModality: 'text',
+        responseModality: 'choice',
+        acceptedAnswers: ['distinction'],
+        hintPolicy: { hintsAllowed: false, maxHints: 0 },
+        revealPolicy: { revealAllowed: true, revealIsRecorded: true },
+        promptFamilyVersion: 'pf-v1',
+      },
+      {
+        eventId: 'ev-r5-dl-review',
+        v: 1,
+        occurredAt: isoOffset(-1),
+        idempotencyKey: 'r5:dl:review',
+        type: 'ReviewGraded',
+        contractId: 'contract:r5-disc-learn',
+        grade: 'good',
+        effectiveGrade: 'good',
+        tier: 'A',
+        context: 'standalone',
+        revealedBeforeRecall: false,
+        userConfirmedEasy: false,
+        hintsUsed: 0,
+        latencyMs: 1200,
+      },
+    ];
+    const r5ReplayedDiscLearn = replay(r5EventsDiscLearn);
+    const r5TargetDiscLearn = { t: 'task', id: 'kc:区別', contractId: 'contract:r5-disc-learn', componentId: 'kc:区別' };
+    const r5ViewDiscLearnEvents = masteryView(
+      r5TargetDiscLearn,
+      { met: makeNotYetMet('contract:r5-disc-learn'), memoryStates: [makeOwnedMemState('contract:r5-disc-learn')], events: r5EventsDiscLearn },
+      undefined,
+      asOfIso,
+    );
+    const r5ViewDiscLearnReplayed = masteryView(
+      r5TargetDiscLearn,
+      { ...r5ReplayedDiscLearn, met: makeNotYetMet('contract:r5-disc-learn'), memoryStates: [makeOwnedMemState('contract:r5-disc-learn')] },
+      undefined,
+      asOfIso,
+    );
+    expect(r5ViewDiscLearnEvents).toEqual(r5ViewDiscLearnReplayed);
+    expect(r5ViewDiscLearnEvents?.depth).toBe('again');
+    expect(r5ViewDiscLearnEvents?.cap).toBe('not-yet');
+
+    const r5EventsWholeText = [
+      {
+        eventId: 'ev-r5-wt-cap',
+        v: 1,
+        occurredAt: isoOffset(-6),
+        idempotencyKey: 'r5:wt:cap',
+        type: 'EncounterCaptured',
+        encounterId: 'enc-r5-wt',
+        threadId: 'thread-r5-wt',
+        text: '余韻',
+        // Whole-text capture WITHOUT explicit span!
+        sourceRef: { sourceId: 'src-r5-wt', kind: 'text' },
+        provenance: { source: 'user_encounter', license: 'user_owned', modificationStatus: 'unmodified', reviewStatus: 'user_reviewed' },
+      },
+      {
+        eventId: 'ev-r5-wt-prom',
+        v: 1,
+        occurredAt: isoOffset(-5),
+        idempotencyKey: 'r5:wt:prom',
+        type: 'ThreadPromotionChanged',
+        threadId: 'thread-r5-wt',
+        from: 'captured',
+        to: 'learn',
+        origin: 'user',
+      },
+      {
+        eventId: 'ev-r5-wt-contract',
+        v: 1,
+        occurredAt: isoOffset(-4),
+        idempotencyKey: 'r5:wt:contract',
+        type: 'ContractCreated',
+        contractId: 'contract:r5-whole-text',
+        contractVersion: 1,
+        targetComponentId: 'kc:余韻',
+        skill: 'form_to_meaning',
+        cueModality: 'text',
+        responseModality: 'choice',
+        acceptedAnswers: ['lingering resonance'],
+        hintPolicy: { hintsAllowed: false, maxHints: 0 },
+        revealPolicy: { revealAllowed: true, revealIsRecorded: true },
+        promptFamilyVersion: 'pf-v1',
+      },
+      {
+        eventId: 'ev-r5-wt-review',
+        v: 1,
+        occurredAt: isoOffset(-1),
+        idempotencyKey: 'r5:wt:review',
+        type: 'ReviewGraded',
+        contractId: 'contract:r5-whole-text',
+        grade: 'good',
+        effectiveGrade: 'good',
+        tier: 'A',
+        context: 'standalone',
+        revealedBeforeRecall: false,
+        userConfirmedEasy: false,
+        hintsUsed: 0,
+        latencyMs: 900,
+      },
+    ];
+    const r5ReplayedWholeText = replay(r5EventsWholeText);
+    const r5TargetWholeText = { t: 'task', id: 'kc:余韻', contractId: 'contract:r5-whole-text', componentId: 'kc:余韻' };
+    const r5ViewWholeTextEvents = masteryView(
+      r5TargetWholeText,
+      { met: makeNotYetMet('contract:r5-whole-text'), memoryStates: [makeOwnedMemState('contract:r5-whole-text')], events: r5EventsWholeText },
+      undefined,
+      asOfIso,
+    );
+    const r5ViewWholeTextReplayed = masteryView(
+      r5TargetWholeText,
+      { ...r5ReplayedWholeText, met: makeNotYetMet('contract:r5-whole-text'), memoryStates: [makeOwnedMemState('contract:r5-whole-text')] },
+      undefined,
+      asOfIso,
+    );
+    expect(r5ViewWholeTextEvents).toEqual(r5ViewWholeTextReplayed);
+    expect(r5ViewWholeTextEvents?.depth).toBe('owned');
+    expect(r5ViewWholeTextEvents?.cap).toBeNull();
+
+    // Round 5 Item 6: Lookup mastery target-type isolation — replayed lookup of kanji 日 (`targetType: 'kanji'`)
+    // MUST NEVER credit word 日/ひ (`targetType: 'word'`) as met!
+    const kanjiLookupReplayed = replay([
+      {
+        eventId: 'ev-r5-kanji-lookup',
+        v: 1,
+        occurredAt: isoOffset(-2),
+        idempotencyKey: 'r5:kanji:lookup:hi',
+        type: 'LookupFrictionLogged',
+        targetRef: { targetType: 'kanji', targetId: '日' },
+        context: 'reading',
+      },
+    ]);
+    const wordHiFromKanjiLookup = masteryView(
+      { t: 'word', id: '日', surface: '日', reading: 'ひ' },
+      kanjiLookupReplayed,
+      undefined,
+      asOfIso,
+    );
+    expect(wordHiFromKanjiLookup?.depth).toBe('unmet');
+    expect(wordHiFromKanjiLookup?.days).toBe(0);
+    const kanjiHiFromKanjiLookup = masteryView(
+      { t: 'kanji', id: '日' },
+      kanjiLookupReplayed,
+      undefined,
+      asOfIso,
+    );
+    expect(kanjiHiFromKanjiLookup?.depth).toBe('met');
+    expect(kanjiHiFromKanjiLookup?.days).toBe(1);
+
     // Round 3 parity bug #5c: Real `@bunki/domain` LookupFrictionLogged & ExposureLogged
     // observations carry `contractId: null` (replay.ts:381,399) and resolve via contracts + events!
     const domainNullContractObservations = masteryView(
@@ -1765,6 +2020,7 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         await page.fill('[data-draft-editor="draft-1"] [data-draft-field="meaning"]', 'to take shelter from sudden rain');
         await page.fill('[data-draft-editor="draft-1"] [data-draft-field="example"]', '急な雨で駅の前で雨宿りした。');
         await page.click('[data-draft-save-edit="draft-1"]');
+        await page.waitForSelector('[data-draft-editor="draft-1"]', { state: 'detached' });
         const afterEdit = await page.evaluate(() => {
           const card = document.querySelector('[data-draft-card="draft-1"]');
           return {
@@ -1790,6 +2046,7 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
 
         // One-time historical preview dismissal persists and does not resurface unselected rows!
         await page.click('[data-historical-dismiss]');
+        await page.waitForSelector('[data-historical-preview]', { state: 'detached' });
         const afterDismiss = await page.evaluate(() => Boolean(document.querySelector('[data-historical-preview]')));
         expect(afterDismiss).toBe(false);
         await page.click('[data-words-tab="encounters"]');

@@ -184,7 +184,20 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   }
   const readIntentProjection=()=>intentJournal.readProjection(backend.readProjection());
   const readLocalDrafts=()=>intentJournal.readDrafts();
-  const appendIntent=(type,data)=>intentJournal.append(type,data);
+  const appendIntent=(type,data)=>typeof intentJournal.appendAsync==='function'
+    ?intentJournal.appendAsync(type,data)
+    :Promise.resolve().then(()=>intentJournal.append(type,data));
+  const commitIntent=(type,data,after=null)=>{
+    const op=appendIntent(type,data);
+    void op.then(()=>{if(!disposed&&typeof after==='function')after();},()=>{
+      if(!disposed){
+        message('変更を保存できませんでした。保存領域を確認してください。');
+        if(typeof after==='function')after();
+      }
+    });
+    return op;
+  };
+  const failedDiscardDrafts=new Map();
   const syncIntentJournal=async()=>{
     if(typeof platform.syncIntents==='function'&&platform.intentJournal===intentJournal)return platform.syncIntents();
     return intentJournal.sync();
@@ -2977,14 +2990,14 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       });
       const actions=[];
       if(elig.canStudyNext){
-        actions.push(copyButton('次に学ぶ','Study next',()=>{appendIntent('queue-pin',{taskKey:lookupTarget.taskKey});renderWordFooter();},{class:'quiet','data-word-action':'study-next'}));
+        actions.push(copyButton('次に学ぶ','Study next',()=>{commitIntent('queue-pin',{taskKey:lookupTarget.taskKey},renderWordFooter);},{class:'quiet','data-word-action':'study-next'}));
       }else if(elig.canUnpin){
-        actions.push(copyButton('固定を外す','Unpin',()=>{appendIntent('queue-unpin',{taskKey:lookupTarget.taskKey});renderWordFooter();},{class:'quiet','data-word-action':'unpin'}));
+        actions.push(copyButton('固定を外す','Unpin',()=>{commitIntent('queue-unpin',{taskKey:lookupTarget.taskKey},renderWordFooter);},{class:'quiet','data-word-action':'unpin'}));
       }
       if(elig.canSkip){
-        actions.push(copyButton('スキップ','Skip',()=>{appendIntent('new-skip',{taskKey:lookupTarget.taskKey});renderWordFooter();},{class:'quiet','data-word-action':'skip'}));
+        actions.push(copyButton('スキップ','Skip',()=>{commitIntent('new-skip',{taskKey:lookupTarget.taskKey},renderWordFooter);},{class:'quiet','data-word-action':'skip'}));
       }else if(elig.canUnskip){
-        actions.push(copyButton('スキップ解除','Unskip',()=>{appendIntent('new-unskip',{taskKey:lookupTarget.taskKey});renderWordFooter();},{class:'quiet','data-word-action':'unskip'}));
+        actions.push(copyButton('スキップ解除','Unskip',()=>{commitIntent('new-unskip',{taskKey:lookupTarget.taskKey},renderWordFooter);},{class:'quiet','data-word-action':'unskip'}));
       }
       if(elig.canPracticeOnce){
         actions.push(copyButton('1回だけ練習','Practice once',()=>{
@@ -3000,12 +3013,11 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       if(elig.canMakeCard){
         actions.push(copyButton('カードを作る','Make a card',()=>{
           const reqData={surface:info.surface,reading:reading||'',contextTaskKey:e.taskKey,sentenceHash:sentenceContextHash(contextSentenceText),contextSentence:contextSentenceText,idempotencyKey:cardRequestIdempotencyKey({surface:info.surface,reading:reading||'',contextTaskKey:e.taskKey,contextSentence:contextSentenceText})};
-          appendIntent('card-request',reqData);
-          renderWordFooter();
+          commitIntent('card-request',reqData,renderWordFooter);
         },{class:'quiet','data-word-action':'make-card'}));
       }
       if(elig.canUndo&&elig.undoTargetCmdId){
-        actions.push(copyButton('元に戻す','Undo',()=>{appendIntent('undo',{targetCmdId:elig.undoTargetCmdId});renderWordFooter();},{class:'quiet','data-word-action':'undo-intent'}));
+        actions.push(copyButton('元に戻す','Undo',()=>{commitIntent('undo',{targetCmdId:elig.undoTargetCmdId},renderWordFooter);},{class:'quiet','data-word-action':'undo-intent'}));
       }
       const badge=elig.durability?copy('span',elig.durability==='durable'?'保存済み':'同期待ち',elig.durability==='durable'?'Saved':'Pending',{class:'intent-durability-badge','data-intent-durability':elig.durability}):null;
       footerEl.replaceChildren(h('div',{class:'word-popover-footer-actions'},...actions),...(badge?[badge]:[]));
@@ -3164,20 +3176,20 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
             actionButtons.push(copyButton('1回だけ練習','Practice once',()=>openPracticeOnce({surface:row.surface,reading:row.reading,meaning:catalog.find(e=>e.taskKey===row.targetTaskKey)?.meaning||'',contextSentence:row.contextSentence,transferSentence:row.transferSentence}),{class:'quiet','data-encounter-action':'practice-once'}));
           }
           if(row.eligibility.canStudyNext&&row.targetTaskKey){
-            actionButtons.push(copyButton('次に学ぶ','Study next',()=>{appendIntent('queue-pin',{taskKey:row.targetTaskKey});refreshRows();},{class:'quiet','data-encounter-action':'study-next'}));
+            actionButtons.push(copyButton('次に学ぶ','Study next',()=>{commitIntent('queue-pin',{taskKey:row.targetTaskKey},refreshRows);},{class:'quiet','data-encounter-action':'study-next'}));
           }else if(row.eligibility.canUnpin&&row.targetTaskKey){
-            actionButtons.push(copyButton('固定を外す','Unpin',()=>{appendIntent('queue-unpin',{taskKey:row.targetTaskKey});refreshRows();},{class:'quiet','data-encounter-action':'unpin'}));
+            actionButtons.push(copyButton('固定を外す','Unpin',()=>{commitIntent('queue-unpin',{taskKey:row.targetTaskKey},refreshRows);},{class:'quiet','data-encounter-action':'unpin'}));
           }
           if(row.eligibility.canSkip&&row.targetTaskKey){
-            actionButtons.push(copyButton('スキップ','Skip',()=>{appendIntent('new-skip',{taskKey:row.targetTaskKey});refreshRows();},{class:'quiet','data-encounter-action':'skip'}));
+            actionButtons.push(copyButton('スキップ','Skip',()=>{commitIntent('new-skip',{taskKey:row.targetTaskKey},refreshRows);},{class:'quiet','data-encounter-action':'skip'}));
           }else if(row.eligibility.canUnskip&&row.targetTaskKey){
-            actionButtons.push(copyButton('スキップ解除','Unskip',()=>{appendIntent('new-unskip',{taskKey:row.targetTaskKey});refreshRows();},{class:'quiet','data-encounter-action':'unskip'}));
+            actionButtons.push(copyButton('スキップ解除','Unskip',()=>{commitIntent('new-unskip',{taskKey:row.targetTaskKey},refreshRows);},{class:'quiet','data-encounter-action':'unskip'}));
           }
           if(row.eligibility.canMakeCard){
-            actionButtons.push(copyButton('カードを作る','Make a card',()=>{appendIntent('card-request',{surface:row.surface,reading:row.reading,contextTaskKey:row.contextTaskKey,contextSentence:row.contextSentence});refreshRows();},{class:'quiet','data-encounter-action':'make-card'}));
+            actionButtons.push(copyButton('カードを作る','Make a card',()=>{commitIntent('card-request',{surface:row.surface,reading:row.reading,contextTaskKey:row.contextTaskKey,contextSentence:row.contextSentence},refreshRows);},{class:'quiet','data-encounter-action':'make-card'}));
           }
           if(row.eligibility.canUndo&&row.eligibility.undoTargetCmdId){
-            actionButtons.push(copyButton('元に戻す','Undo',()=>{appendIntent('undo',{targetCmdId:row.eligibility.undoTargetCmdId});refreshRows();},{class:'quiet','data-encounter-action':'undo-intent'}));
+            actionButtons.push(copyButton('元に戻す','Undo',()=>{commitIntent('undo',{targetCmdId:row.eligibility.undoTargetCmdId},refreshRows);},{class:'quiet','data-encounter-action':'undo-intent'}));
           }
           wrap.append(h('div',{class:'word-row encounter-row','data-encounter-row':'','data-encounter-surface':row.surface,'data-encounter-count':String(row.count)},
             h('div',{class:'encounter-info'},
@@ -3216,7 +3228,40 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
         for(const draft of visibleDrafts){
           const confirmed=intentProj.drafts[draft.draftId]??null;
           const needsReReview=draft.reviewInvalidated===true;
+          const hasTaskKey=typeof draft.taskKey==='string'&&draft.taskKey.trim().length>0;
+          const canStudyNext=!needsReReview&&hasTaskKey;
+          const discardError=failedDiscardDrafts.get(draft.draftId)??null;
           const isEditing=editingDraftId===draft.draftId;
+          const submitNonDiscard=async(disposition)=>{
+            if(needsReReview)return;
+            if(disposition==='save-and-study-next'&&!hasTaskKey){
+              message('この下書きはまだ学習カードに対応付けられていません。');
+              return;
+            }
+            const payload={draftId:draft.draftId,disposition,taskKey:hasTaskKey?draft.taskKey.trim():null,contentHash:draft.contentHash??draftContentHash(draft)};
+            try{
+              await Promise.resolve(platform.submitDraftDisposition?.(payload,draft));
+              await appendIntent('draft-confirm',payload);
+              failedDiscardDrafts.delete(draft.draftId);
+            }catch{
+              message('下書きの状態を更新できませんでした。');
+            }
+            if(!disposed)refreshRows();
+          };
+          const submitDiscard=async()=>{
+            const payload={draftId:draft.draftId,disposition:'discard',taskKey:hasTaskKey?draft.taskKey.trim():null,contentHash:draft.contentHash??draftContentHash(draft)};
+            try{
+              // Await native revocation BEFORE recording discard & hiding the row.
+              await Promise.resolve(platform.submitDraftDisposition?.(payload,draft));
+              await appendIntent('draft-confirm',payload);
+              failedDiscardDrafts.delete(draft.draftId);
+              if(editingDraftId===draft.draftId)editingDraftId=null;
+            }catch{
+              failedDiscardDrafts.set(draft.draftId,'下書きを破棄できませんでした。再試行できます。');
+              message('下書きを破棄できませんでした。');
+            }
+            if(!disposed)refreshRows();
+          };
           const cardNode=h('div',{class:'word-row draft-card','data-draft-card':draft.draftId,'data-review-invalidated':String(needsReReview)},
             h('div',{class:'draft-info'},
               h('strong',{'data-vocabulary-entry':''},draft.word||draft.term||''),
@@ -3225,23 +3270,25 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
               (draft.example||draft.passage?.ja)?h('small',{class:'draft-example','data-vocabulary-source':''},draft.example||draft.passage?.ja):null,
               draft.note?h('small',{class:'draft-note'},draft.note):null,
               needsReReview?copy('small','編集済み・再確認が必要','Edited — needs re-review',{class:'draft-review-warning','data-edit-invalidated-review':''}):null,
+              discardError?copy('small','破棄できませんでした。もう一度試してください。','Could not discard draft — try again.',{class:'draft-review-warning','data-draft-discard-error':draft.draftId}):null,
               confirmed?(()=>{const labels={save:['保存済み','Saved'],'add-to-study':['学習に追加済み','Added to study'],'save-and-study-next':['次に学ぶ設定','Study next'],discard:['破棄済み','Discarded']};const [dJa,dEn]=labels[confirmed.disposition]||['記録済み','Recorded'];return copy('small',dJa,dEn,{'data-draft-disposition':confirmed.disposition});})():null),
             h('div',{class:'row-actions draft-actions'},
               copyButton(isEditing?'編集を閉じる':'編集',isEditing?'Close editor':'Edit',()=>{
                 editingDraftId=isEditing?null:draft.draftId;
                 refreshRows();
               },{class:'quiet','data-draft-edit':draft.draftId}),
-              copyButton('保存のみ','Save',()=>{const payload={draftId:draft.draftId,disposition:'save',taskKey:draft.taskKey??null,contentHash:draft.contentHash??draftContentHash(draft)};appendIntent('draft-confirm',payload);try{Promise.resolve(platform.submitDraftDisposition?.(payload,draft)).catch(()=>message('下書きの状態を更新できませんでした。'));}catch{message('下書きの状態を更新できませんでした。');}refreshRows();},{class:'quiet',disabled:needsReReview,'data-draft-action':'save'}),
-              copyButton('学習に追加','Add to study',()=>{const payload={draftId:draft.draftId,disposition:'add-to-study',taskKey:draft.taskKey??null,contentHash:draft.contentHash??draftContentHash(draft)};appendIntent('draft-confirm',payload);try{Promise.resolve(platform.submitDraftDisposition?.(payload,draft)).catch(()=>message('下書きの状態を更新できませんでした。'));}catch{message('下書きの状態を更新できませんでした。');}refreshRows();},{class:'quiet',disabled:needsReReview,'data-draft-action':'add-to-study'}),
-              copyButton('保存して次に学ぶ','Save & study next',()=>{const payload={draftId:draft.draftId,disposition:'save-and-study-next',taskKey:draft.taskKey??null,contentHash:draft.contentHash??draftContentHash(draft)};appendIntent('draft-confirm',payload);try{Promise.resolve(platform.submitDraftDisposition?.(payload,draft)).catch(()=>message('下書きの状態を更新できませんでした。'));}catch{message('下書きの状態を更新できませんでした。');}refreshRows();},{class:'quiet',disabled:needsReReview,'data-draft-action':'save-and-study-next'}),
-              copyButton('破棄','Discard',()=>{if(editingDraftId===draft.draftId)editingDraftId=null;const payload={draftId:draft.draftId,disposition:'discard',taskKey:draft.taskKey??null,contentHash:draft.contentHash??draftContentHash(draft)};appendIntent('draft-confirm',payload);try{Promise.resolve(platform.submitDraftDisposition?.(payload,draft)).catch(()=>message('下書きを破棄できませんでした。'));}catch{message('下書きを破棄できませんでした。');}refreshRows();},{class:'quiet','data-draft-action':'discard'})));
+              copyButton('保存のみ','Save',()=>{void submitNonDiscard('save');},{class:'quiet',disabled:needsReReview,'data-draft-action':'save'}),
+              copyButton('学習に追加','Add to study',()=>{void submitNonDiscard('add-to-study');},{class:'quiet',disabled:needsReReview,'data-draft-action':'add-to-study'}),
+              copyButton('保存して次に学ぶ','Save & study next',()=>{void submitNonDiscard('save-and-study-next');},{class:'quiet',disabled:!canStudyNext,'data-draft-action':'save-and-study-next'}),
+              discardError?copyButton('再試行','Retry discard',()=>{void submitDiscard();},{class:'quiet','data-draft-retry':draft.draftId}):null,
+              copyButton('破棄','Discard',()=>{void submitDiscard();},{class:'quiet','data-draft-action':'discard'})));
           if(isEditing){
             const wordInput=h('input',{type:'text',value:draft.word||draft.term||'','data-draft-field':'word','aria-label':'言葉'});
             const readingInput=h('input',{type:'text',value:draft.reading||'','data-draft-field':'reading','aria-label':'読み'});
             const meaningInput=h('input',{type:'text',value:draft.meaning||'','data-draft-field':'meaning','aria-label':'意味'});
             const exampleInput=h('textarea',{'data-draft-field':'example','aria-label':'例文'},draft.example||draft.passage?.ja||'');
             const noteInput=h('input',{type:'text',value:draft.note||'','data-draft-field':'note','aria-label':'メモ'});
-            const saveEdit=(event)=>{
+            const saveEdit=async(event)=>{
               event?.preventDefault?.();
               const prevHash=draft.reviewedContentHash||draft.contentHash||draftContentHash(draft);
               const nextPatch={
@@ -3254,7 +3301,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
               };
               const nextHash=draftContentHash(nextPatch);
               const changed=nextHash!==prevHash;
-              const savedDraft=intentJournal.updateDraft(draft.draftId,{
+              const draftUpdate={
                 ...(draft.jobId?{jobId:draft.jobId}:{}),
                 ...(draft.source?{source:draft.source}:{}),
                 ...(draft.taskKey?{taskKey:draft.taskKey}:{}),
@@ -3262,10 +3309,20 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
                 ...nextPatch,
                 contentHash:nextHash,
                 ...(changed&&draft.reviewed?{reviewInvalidated:true}:{}),
-              });
-              try{Promise.resolve(platform.onDraftEdit?.(savedDraft,{changed,previousHash:prevHash,nextHash})).catch(()=>message('下書きの編集を反映できませんでした。'));}catch{message('下書きの編集を反映できませんでした。');}
+              };
+              let savedDraft=null;
+              try{
+                savedDraft=typeof intentJournal.updateDraftAsync==='function'
+                  ?await intentJournal.updateDraftAsync(draft.draftId,draftUpdate)
+                  :intentJournal.updateDraft(draft.draftId,draftUpdate);
+              }catch{
+                if(!disposed)message('下書きの編集を保存できませんでした。');
+                return;
+              }
+              try{await Promise.resolve(platform.onDraftEdit?.(savedDraft,{changed,previousHash:prevHash,nextHash}));}
+              catch{if(!disposed)message('下書きの編集を反映できませんでした。');}
               editingDraftId=null;
-              refreshRows();
+              if(!disposed)refreshRows();
             };
             cardNode.append(h('form',{class:'draft-editor','data-draft-editor':draft.draftId,onsubmit:saveEdit},
               h('label',{},copy('span','言葉','Word'),wordInput),
@@ -3309,26 +3366,40 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
               return h('label',{class:'historical-preview-row'},cb,h('strong',{'data-vocabulary-entry':''},item.surface),item.reading?h('span',{class:'reading','data-vocabulary-entry':''},item.reading):null,item.count>1?copy('span',`${item.count}回`,`${item.count}x`,{class:'secondary'}):null);
             }),
             h('div',{class:'row-actions'},
-              copyButton('選択した語のカードを依頼','Request selected cards',()=>{
+              copyButton('選択した語のカードを依頼','Request selected cards',async()=>{
                 const selectedItems=[],unselected=[];
                 for(const item of preview.items){
                   if(!historicalSelected.has(item.surface)){unselected.push(item.surface);continue;}
                   selectedItems.push({type:'card-request',data:{surface:item.surface,reading:item.reading,contextTaskKey:item.contextTaskKey,contextSentence:item.contextSentence}});
-                  historicalSelected.delete(item.surface);
                 }
-                if(typeof intentJournal.appendBatch==='function'){
-                  intentJournal.appendBatch(selectedItems,{dismissHistoricalKeys:unselected});
-                }else{
-                  for(const req of selectedItems)appendIntent(req.type,req.data);
-                  intentJournal.dismissHistoricalPreview(unselected);
+                try{
+                  if(typeof intentJournal.appendBatchAsync==='function'){
+                    await intentJournal.appendBatchAsync(selectedItems,{dismissHistoricalKeys:unselected});
+                  }else if(typeof intentJournal.appendBatch==='function'){
+                    intentJournal.appendBatch(selectedItems,{dismissHistoricalKeys:unselected});
+                  }else{
+                    for(const req of selectedItems)await appendIntent(req.type,req.data);
+                    intentJournal.dismissHistoricalPreview(unselected);
+                  }
+                  for(const req of selectedItems)historicalSelected.delete(req.data.surface);
+                }catch{
+                  if(!disposed)message('カードの依頼を保存できませんでした。');
                 }
-                refreshRows();
+                if(!disposed)refreshRows();
               },{class:'quiet','data-historical-submit':''}),
-              copyButton('今は閉じる','Dismiss',()=>{
+              copyButton('今は閉じる','Dismiss',async()=>{
                 const allSurfaces=preview.items.map(item=>item.surface);
-                historicalSelected.clear();
-                intentJournal.dismissHistoricalPreview(allSurfaces);
-                refreshRows();
+                try{
+                  if(typeof intentJournal.dismissHistoricalPreviewAsync==='function'){
+                    await intentJournal.dismissHistoricalPreviewAsync(allSurfaces);
+                  }else{
+                    intentJournal.dismissHistoricalPreview(allSurfaces);
+                  }
+                  historicalSelected.clear();
+                }catch{
+                  if(!disposed)message('変更を保存できませんでした。');
+                }
+                if(!disposed)refreshRows();
               },{class:'quiet','data-historical-dismiss':''})));
           wrap.append(previewBox);
         }
