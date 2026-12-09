@@ -1083,7 +1083,8 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     if (!ts.isBlock(fn.body)) {
       return resolveValueTargets(fn.body, fnEnv, visitedReturnFns, visitedObjs);
     }
-    hoistNestedVarBindings(fn.body, fnEnv, { shadowNames: true });
+    const bodyVarEnv = createBodyVarEnv(fnEnv, fn);
+    hoistNestedVarBindings(fn.body, bodyVarEnv, { shadowNames: true });
     const returned = [];
     const scanBlock = (blockNode, parentEnv) => {
       const bEnv = createScopeEnv(parentEnv, { ownerKey: `${blockNode.pos}:${blockNode.end}` });
@@ -1122,7 +1123,7 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
       };
       for (const st of blockNode.statements) scanNode(st);
     };
-    scanBlock(fn.body, fnEnv);
+    scanBlock(fn.body, bodyVarEnv);
     return dedupeTargetEntries(returned);
   }
 
@@ -1301,7 +1302,61 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     return found;
   }
 
-  function bindCallableParameters(fn, targetEnv, flatArgs, callerEnv) {
+  function hasNonSimpleParameters(fn) {
+    return Boolean(
+      fn?.parameters?.some(
+        (param) =>
+          param.initializer ||
+          param.dotDotDotToken ||
+          ts.isObjectBindingPattern(param.name) ||
+          ts.isArrayBindingPattern(param.name),
+      ),
+    );
+  }
+
+  /**
+   * ECMA-262 §10.2.11: When a function/constructor has non-simple parameters (defaults,
+   * destructuring, or rest), body `var` declarations hoist into a child VariableEnvironment
+   * separate from the parameter scope so parameter-default closures never see body `var`s.
+   */
+  function createBodyVarEnv(paramEnv, fn) {
+    if (!hasNonSimpleParameters(fn)) return paramEnv;
+    const bodyVarEnv = createScopeEnv(paramEnv, {
+      isVarScope: true,
+      ownerKey: `body:${fn.pos}:${fn.end}`,
+    });
+    for (const [paramName, paramKey] of paramEnv.bindings.entries()) {
+      bodyVarEnv.bindings.set(paramName, paramKey);
+    }
+    return bodyVarEnv;
+  }
+
+  function captureSuppliedArgTargets(flatArgs, callerEnv) {
+    if (!Array.isArray(flatArgs) || !callerEnv) return null;
+    const captured = [];
+    let seenUnknownSpread = false;
+    for (let i = 0; i < flatArgs.length; i += 1) {
+      if (flatArgs[i].unknownSpread) {
+        seenUnknownSpread = true;
+        captured.push([]);
+        continue;
+      }
+      if (!seenUnknownSpread && flatArgs[i].expr) {
+        captured.push(resolveValueTargets(flatArgs[i].expr, callerEnv));
+      } else {
+        captured.push([]);
+      }
+    }
+    return captured;
+  }
+
+  function bindCallableParameters(
+    fn,
+    targetEnv,
+    flatArgs,
+    callerEnv,
+    preCapturedArgTargets = null,
+  ) {
     let seenUnknownSpread = false;
     const paramBucketSigs = [];
     for (let idx = 0; idx < fn.parameters.length; idx += 1) {
@@ -1315,28 +1370,42 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
         !param.dotDotDotToken &&
         ts.isIdentifier(param.name) &&
         Array.isArray(flatArgs) &&
-        callerEnv &&
         !seenUnknownSpread &&
         idx < flatArgs.length &&
         flatArgs[idx].expr
       ) {
         const paramKey = `param:${param.name.pos}:${param.name.end}`;
-        unionValues(paramKey, resolveValueTargets(flatArgs[idx].expr, callerEnv));
+        const suppliedTargets = Array.isArray(preCapturedArgTargets)
+          ? preCapturedArgTargets[idx]
+          : callerEnv
+            ? resolveValueTargets(flatArgs[idx].expr, callerEnv)
+            : [];
+        unionValues(paramKey, suppliedTargets);
       }
-      const paramGuardKey = `${param.pos}:${param.end}`;
-      if (!activeParamInits.has(paramGuardKey)) {
-        activeParamInits.add(paramGuardKey);
+      const initGuardKey = `init:${param.pos}:${param.end}`;
+      if (
+        param.initializer &&
+        !isProvablyNonUndefinedArg(flatArgs, idx) &&
+        !activeParamInits.has(initGuardKey)
+      ) {
+        activeParamInits.add(initGuardKey);
         try {
-          if (param.initializer && !isProvablyNonUndefinedArg(flatArgs, idx)) {
-            walk(param.initializer, targetEnv);
-            if (ts.isIdentifier(param.name)) {
-              const paramKey = `param:${param.name.pos}:${param.name.end}`;
-              unionValues(paramKey, resolveValueTargets(param.initializer, targetEnv));
-            }
+          walk(param.initializer, targetEnv);
+          if (ts.isIdentifier(param.name)) {
+            const paramKey = `param:${param.name.pos}:${param.name.end}`;
+            unionValues(paramKey, resolveValueTargets(param.initializer, targetEnv));
           }
+        } finally {
+          activeParamInits.delete(initGuardKey);
+        }
+      }
+      const patGuardKey = `pat:${param.pos}:${param.end}`;
+      if (!activeParamInits.has(patGuardKey)) {
+        activeParamInits.add(patGuardKey);
+        try {
           walkBindingPatternExtras(param.name, targetEnv);
         } finally {
-          activeParamInits.delete(paramGuardKey);
+          activeParamInits.delete(patGuardKey);
         }
       }
       for (const id of idents) {
@@ -1372,15 +1441,16 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
       unionValues(selfKey, [makeTargetEntry('fn', fn, declEnv)]);
     }
     const paramSig = bindCallableParameters(fn, fnEnv, flatArgs, callerEnv);
-    hoistNestedVarBindings(fn.body, fnEnv, { shadowNames: true });
+    const bodyVarEnv = createBodyVarEnv(fnEnv, fn);
+    hoistNestedVarBindings(fn.body, bodyVarEnv, { shadowNames: true });
     const bodyKey = `fn:${fn.pos}:${fn.end}:${paramSig}`;
     if (activeBodies.has(bodyKey)) return;
     activeBodies.add(bodyKey);
     try {
       if (ts.isBlock(fn.body)) {
-        walkBlock(fn.body, fnEnv);
+        walkBlock(fn.body, bodyVarEnv);
       } else {
-        walk(fn.body, fnEnv);
+        walk(fn.body, bodyVarEnv);
       }
     } finally {
       activeBodies.delete(bodyKey);
@@ -1430,9 +1500,11 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
       unionValues(selfKey, [makeTargetEntry('cls', cls, declEnv)]);
     }
 
-    // ECMA-262 §10.2.2: Base classes (`!hasExtends`) initialize instance fields BEFORE
-    // evaluating constructor parameters and constructor body!
+    // ECMA-262 §10.2.2: Base classes (`!hasExtends`) evaluate caller arguments BEFORE
+    // entering `[[Construct]]`, then initialize base instance fields BEFORE evaluating
+    // constructor parameter defaults and constructor body!
     if (!hasExtends) {
+      const preCapturedArgTargets = captureSuppliedArgTargets(flatArgs, callerEnv);
       const fieldsKey = `clsfields:${cls.pos}:${cls.end}`;
       if (!activeBodies.has(fieldsKey)) {
         activeBodies.add(fieldsKey);
@@ -1454,13 +1526,20 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
           isVarScope: true,
           ownerKey: `${ctor.pos}:${ctor.end}`,
         });
-        const paramSig = bindCallableParameters(ctor, ctorEnv, flatArgs, callerEnv);
-        hoistNestedVarBindings(ctor.body, ctorEnv, { shadowNames: true });
+        const paramSig = bindCallableParameters(
+          ctor,
+          ctorEnv,
+          flatArgs,
+          callerEnv,
+          preCapturedArgTargets,
+        );
+        const ctorBodyVarEnv = createBodyVarEnv(ctorEnv, ctor);
+        hoistNestedVarBindings(ctor.body, ctorBodyVarEnv, { shadowNames: true });
         const bodyKey = `cls:${cls.pos}:${cls.end}:${paramSig}`;
         if (activeBodies.has(bodyKey)) return;
         activeBodies.add(bodyKey);
         try {
-          walkBlock(ctor.body, ctorEnv);
+          walkBlock(ctor.body, ctorBodyVarEnv);
         } finally {
           activeBodies.delete(bodyKey);
         }
@@ -1469,16 +1548,20 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     }
 
     const ctx = { cls, declEnv, clsEnv, walked: false };
-    let ctorEnv = null;
+    let ctorBodyVarEnv = null;
     let paramSig = '';
     if (ctor && ctor.body) {
       superContextStack.push(ctx);
     }
     try {
       if (ctor && ctor.body) {
-        ctorEnv = createScopeEnv(clsEnv, { isVarScope: true, ownerKey: `${ctor.pos}:${ctor.end}` });
+        const ctorEnv = createScopeEnv(clsEnv, {
+          isVarScope: true,
+          ownerKey: `${ctor.pos}:${ctor.end}`,
+        });
         paramSig = bindCallableParameters(ctor, ctorEnv, flatArgs, callerEnv);
-        hoistNestedVarBindings(ctor.body, ctorEnv, { shadowNames: true });
+        ctorBodyVarEnv = createBodyVarEnv(ctorEnv, ctor);
+        hoistNestedVarBindings(ctor.body, ctorBodyVarEnv, { shadowNames: true });
       }
       const bodyKey = `cls:${cls.pos}:${cls.end}:${paramSig}`;
       if (activeBodies.has(bodyKey)) return;
@@ -1493,7 +1576,7 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
         // Explicit derived constructor: trigger superclass ctor + fields at actual `super(...)`
         // call site so statements before `super()` execute first; fall back conservatively if
         // syntactic `super(...)` exists inside a pattern not directly executed during the walk.
-        walkBlock(ctor.body, ctorEnv);
+        walkBlock(ctor.body, ctorBodyVarEnv);
         if (!ctx.walked && constructorInvokesSuper(ctor)) {
           runSuperAndDerivedFields(ctx, null, null);
         }

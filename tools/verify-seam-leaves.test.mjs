@@ -584,6 +584,14 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
         code: "import { bVal } from './b.mjs';\nlet f = () => 1;\nconst [[x = f()] = (f = () => bVal, [])] = [];\nvoid x;\n",
       },
       {
+        name: 'separate init/pat parameter guards catch param.initializer during destructured default recursion',
+        code: "import { bVal } from './b.mjs';\nfunction run([x = run()] = (bVal, [1])) { return x; }\nrun([]);\n",
+      },
+      {
+        name: 'ECMA-262 non-simple parameter default closure sees outer binding instead of body hoisted var',
+        code: "import { bVal } from './b.mjs';\nconst f = () => bVal;\nfunction run(cb = () => f()) { cb(); { var f; } }\nrun();\n",
+      },
+      {
         name: 'default export expr',
         code: "import { bVal } from './b.mjs';\nexport default bVal;\n",
       },
@@ -654,6 +662,10 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
             'selfRecDestruct([]);',
             'function makeWithUnusedMethod() { const o = { unused() { return () => bVal; } }; void o; return () => 0; }',
             'makeWithUnusedMethod()();',
+            'let preFieldCb = () => 1;',
+            'class BasePreCapturedArg { x = (preFieldCb = () => bVal); constructor(cb) { cb(); } }',
+            'const preCapInst = new BasePreCapturedArg(preFieldCb);',
+            'void preCapInst;',
             'class BaseWithField { x = bVal; constructor() { void bVal; } }',
             'class SubNoSuper extends BaseWithField { y = bVal; constructor() { return {}; } }',
             'class SubSuperPropOnly extends BaseWithField { y = bVal; constructor() { void super.prop; return {}; } }',
