@@ -2,6 +2,9 @@ import { createDeviceVoice, REASONS as DEVICE_VOICE_REASONS } from './device-voi
 import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, withBoxOpened, withListDropped, withListRenamed, withListUsed } from './modules/save-places.mjs';
 import { VOICE_NOTES, VOICE_WORDS, voiceLineOf, voiceShortOf } from './modules/voice-lines.mjs';
 import { formatCorridorPauseWords } from './modules/srs-ui-copy.mjs';
+import { owns, isSharedStudyUrlActive, createCorridorHost, parseGlyphCluster, graphemeLength, splitGraphemes, extractHanClusters, isHanCodePoint } from './modules/host.mjs';
+import { createKanjiPartsIndex, disambiguateRadical, computeResidualStrokes, buildGlyphIdentity } from './modules/kanji-parts.mjs';
+import { createLexicalRelationsResolver, joinNearAndSkySem, lookupOfficialIjiDokun, normalizeReadingKey } from './modules/lexical-relations.mjs';
 import { activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureSense, exampleFnv, exampleOrder, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
 import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, setSaveDrawerPush, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, travelSlip, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts } from './modules/word-entry.mjs';
 import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, touchReading } from './modules/capture.mjs';
@@ -662,7 +665,6 @@ const SENSEI_OBS_CODES = new Set([
   'collocation', // reached for the wrong partner word/kanji (図り知れない)
   'form-miss', // a grammatical form failed (potential, passive, …)
 ]);
-const owns = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 const finiteNumber = (value) => typeof value === 'number' && Number.isFinite(value);
 const nonEmptyString = (value) => typeof value === 'string' && value.length > 0;
 const validInstant = (value) => typeof value === 'string' && Number.isFinite(Date.parse(value));
@@ -4330,7 +4332,6 @@ async function installLibraryCandidates() {
 }
 
 async function boot() {
-  syncSharedStudyDojoDecks();
   const params = new URLSearchParams(location.search);
   // A reload cannot reconstruct the entry sheet until data has booted, so the
   // stroke room's marker goes: it names a room this boot cannot restore.
@@ -29733,12 +29734,7 @@ function renderTests(main) {
 /* 集中道場 › デッキ — the SRS decks the learner can sit. Each deck keeps its
  * own schedule (its own localStorage ledger); 覚えるの札 is the corridor's
  * own word queue, opened as a plain review. */
-const DOJO_DECKS = [{ id: 'n2', ja: 'N2の語・短い文章で', en: 'N2 words · in short passages' }, { id: 'n1', ja: 'N1の語・短い文章で', en: 'N1 words · in short passages' }, { id: 'senmon', ja: '専門・あなたの分野', en: 'Your fields · master\'s level' }, { id: 'kotoba-master', ja: 'わたしの言葉', en: 'My own words' }, { id: 'kotoba-mcd', ja: '調べた言葉・長文', en: 'Words you looked up · passages' }, { id: 'kotoba-mine', ja: '調べた言葉・例文', en: 'Words you looked up · sentences' }];
-function syncSharedStudyDojoDecks() {
-  if (sharedStudyActive() && !DOJO_DECKS.some((d) => d.id === 'shared-grammar')) {
-    DOJO_DECKS.splice(4, 0, { id: 'shared-grammar', ja: '文法・意味と穴埋め', en: 'Grammar · meaning and recall' });
-  }
-}
+const DOJO_DECKS = [{ id: 'n2', ja: 'N2の語・短い文章で', en: 'N2 words · in short passages' }, { id: 'n1', ja: 'N1の語・短い文章で', en: 'N1 words · in short passages' }, { id: 'senmon', ja: '専門・あなたの分野', en: 'Your fields · master\'s level' }, { id: 'kotoba-master', ja: 'わたしの言葉', en: 'My own words' }, ...(isSharedStudyUrlActive() ? [{ id: 'shared-grammar', ja: '文法・意味と穴埋め', en: 'Grammar · meaning and recall' }] : []), { id: 'kotoba-mcd', ja: '調べた言葉・長文', en: 'Words you looked up · passages' }, { id: 'kotoba-mine', ja: '調べた言葉・例文', en: 'Words you looked up · sentences' }];
 // r4 (John, T2: "*Real Sentences read and recall.. is just very confusing, obtuse and way to generic
 // to mean anyhting at all"): the two 言葉の鉱脈 decks are the words he looked up in his Japanese app,
 // and this list names them exactly as their own deck homes do (the cards lane's titles, so a row and
@@ -38783,8 +38779,34 @@ function mountMaintenanceReports() {
   });
 }
 
+if (typeof window !== 'undefined' && Object.isExtensible(window)) {
+  window.__KAIRO_SEAM_LEAVES__ = Object.freeze({
+    host: Object.freeze({
+      owns,
+      isSharedStudyUrlActive,
+      createCorridorHost,
+      parseGlyphCluster,
+      graphemeLength,
+      splitGraphemes,
+      extractHanClusters,
+      isHanCodePoint,
+    }),
+    kanjiParts: Object.freeze({
+      createKanjiPartsIndex,
+      disambiguateRadical,
+      computeResidualStrokes,
+      buildGlyphIdentity,
+    }),
+    lexicalRelations: Object.freeze({
+      createLexicalRelationsResolver,
+      joinNearAndSkySem,
+      lookupOfficialIjiDokun,
+      normalizeReadingKey,
+    }),
+  });
+}
+
 function bootCorridor() {
-  syncSharedStudyDojoDecks();
   mountMaintenanceReports();
   boot().catch((err) => {
     document.body.dataset.error = String(err);

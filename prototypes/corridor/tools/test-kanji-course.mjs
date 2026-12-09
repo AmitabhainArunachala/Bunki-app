@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import vm from 'node:vm';
+import { owns } from '../modules/host.mjs';
 
 const require = createRequire(import.meta.url);
 const course = require('../kanji-course.js');
@@ -38,9 +39,9 @@ assert.ok(roots && ts.isObjectLiteralExpression(roots.initializer), 'actual nati
 const rootProperties = roots.initializer.properties.filter(property =>
   ['obslog', 'lessonsDone'].includes(property.name.getText(ast)));
 assert.equal(rootProperties.length, 2);
-const names = ['plainRecord', 'finiteNumber', 'nonEmptyString', 'owns', 'optional',
+const names = ['plainRecord', 'finiteNumber', 'nonEmptyString', 'optional',
   'safeJsonValue', 'validObservationRow', 'validLessonResult'];
-const context = vm.createContext({});
+const context = vm.createContext({ owns });
 vm.runInContext(`${names.map(name => {
   assert.ok(declarations.has(name), `native function ${name}`);
   return declarations.get(name);

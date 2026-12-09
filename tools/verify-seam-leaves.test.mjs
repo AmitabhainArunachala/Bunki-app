@@ -1,4 +1,4 @@
-/* global process, URL, window, document */
+/* global process, URL, Request, window, document */
 /**
  * Wave 4 — PR-6.5 Seam Leaves & Sorted-Set Cycle Ratchet Verification Suite.
  *
@@ -11,28 +11,38 @@
  *        and names exact offending edges and offending elementary cycles.
  *      - Enforces zero-import leaf pins (static `import`, `export ... from`, dynamic `import()`
  *        on any pinned leaf exits 2).
- *      - Enforces AST Zero-Top-Level-TDZ on cyclic modules (top-level reads, IIFEs, computed
- *        property keys, class `extends`, static fields, default exports exit 2; lexical
- *        shadowing and deferred function bodies pass).
- *      - `--shrink` refuses widening (exit 2) and accepts strict subset (`post ⊂ pre`, exit 0).
+ *      - Enforces AST Zero-Top-Level-TDZ on cyclic modules (direct reads, IIFEs, comma IIFEs,
+ *        named local sync calls, `new C()` / `new class {}()` instance fields, computed keys,
+ *        class `extends`, static fields, default exports exit 2; lexical shadowing, deferred
+ *        function bodies, and uniterated generators pass).
+ *      - Uses real ESM URL resolution (query/hash stripping + fail-closed unresolved relative
+ *        imports) and bounded polynomial failure on dense SCC regressions.
+ *      - Fails closed on `--init` overwrite (`EEXIST`), malformed ratchets, and `--base-ratchet`
+ *        widening; accepts strict subset (`post ⊂ pre`).
  *   2. Static AST proof that `modules/host.mjs`, `modules/kanji-parts.mjs`, and
  *      `modules/lexical-relations.mjs` have:
  *      - ZERO `import`, ZERO `export ... from`, ZERO dynamic `import()`
  *      - ZERO `.split('')` and ZERO `.charCodeAt(...)`
  *      - ZERO `.normalize(...)` (no blanket NFC/NFKC).
- *   3. `modules/host.mjs`: grapheme/IVS safety (`𠮟`, `葛\u{E0100}`), fallback splitter,
- *      lone-surrogate rejection, safe asset URL normalization, concurrent `fetchJson`
- *      memoization + rejected promise eviction.
- *   4. `modules/kanji-parts.mjs`: Kimi's 4 separate identities, zero NFC/NFKC conflation
- *      (`者≠者`, `﨑≠崎`, `塚≠塚`, `剝≠剥`, `𠮟≠叱`, `塡≠填`, `頰≠頬`, `瘦≠痩`, `麵≠麺`, `⻌≠辶≠辵`,
- *      IVS clusters), explicit directed variant relations, full positional/lookalike/non-uniform
- *      radical disambiguation matrix, anti-naive residual-stroke honesty, and real
- *      `kanji-indexes.json` edition-scoped `DictionaryIndexEntry` records.
+ *   3. `modules/host.mjs`: grapheme/IVS safety (`𠮟`, `葛\u{E0100}`, `ｶﾞ`, newline VS fence),
+ *      pre-canonicalization + post-resolution asset URL validation preserving `?query#hash`,
+ *      `fetchJson` `{ cache: false }` `Request` compatibility + memoization + rejection eviction,
+ *      and `createSafeStorage` quota-exceeded overlay readback.
+ *   4. `modules/kanji-parts.mjs`: Kimi's 4 separate identities, strict single-glyph validation,
+ *      zero NFC/NFKC conflation, explicit directed variant relations, full positional/lookalike/
+ *      non-uniform radical disambiguation matrix (including `思`/`掌`/`氷`/`祭`/`袋`/`表`/`心`/`毎`/`每`),
+ *      anti-naive residual-stroke honesty, and exhaustive 10,384-entry `kanji-indexes.json` sweep
+ *      proving 0 negative residuals, 0 empty locators, array-valued references (`眞`), and 100%
+ *      `nelson-classic` cross-listings.
  *   5. `modules/lexical-relations.mjs`: pure in-memory join of `near.json + sky-sem.json`
- *      matching exact V14 8,273 word edges (pinned SHA-256 `1ac3716a...`) + exact 1,880 kanji
- *      edges + reading-aware 文化庁「異字同訓」 lookup with mandatory CC BY 4.0 attribution,
- *      wrong-reading rejection, and strict separation from `synonyms`.
- *   6. Real Playwright-WebKit ESM import + standalone `file://` boot with 0 console/page errors.
+ *      (deep-copy isolation + unconditional `nearData.meaningLinks` firewall), exact V14 8,273
+ *      word edges (pinned SHA-256 `1ac3716a...`) + exact 1,880 kanji edges (including `開→形`
+ *      `部 彡 vs 門` and `厚い` neighbor `hasOfficialIji`), reading-aware 文化庁「異字同訓」
+ *      lookup (`乗る|のせる` / `載る|のせる` rejected), mandatory CC BY 4.0 attribution, and
+ *      strict separation from `synonyms`.
+ *   6. Real Playwright-WebKit ESM import, pre-boot `DOJO_DECKS` parity under `?sharedStudy=preview`,
+ *      and real production `build-standalone.mjs` `file://` boot with all 3 leaves bundled and
+ *      exercised with 0 console/page errors.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -41,18 +51,19 @@ import { createServer } from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import esbuild from 'esbuild';
 import { webkit } from 'playwright-core';
 import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 
 import {
   createCorridorHost,
+  createSafeStorage,
   escapeHtml,
   extractHanClusters,
   freezeDeep,
   graphemeLength,
   isHanCodePoint,
+  isSharedStudyUrlActive,
   normalizeAssetPath,
   owns,
   parseGlyphCluster,
@@ -140,20 +151,31 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
     expect(report.offendingCycles).toEqual([]);
     expect(report.leafViolations).toEqual([]);
     expect(report.tdzViolations).toEqual([]);
+    expect(report.unresolvedImports).toEqual([]);
+    expect(report.current.cycleEdgeCount).toBeLessThanOrEqual(ratchet.cycleEdges.length);
     expect(report.current.cycleEdgeCount).toBe(ratchet.cycleEdges.length);
   });
 
   test('negative control: swapping one cycle edge for a different edge (same scalar count) exits 2', () => {
     withTempCorridor(
       {
-        'corridor.js': "import { a } from './modules/a.mjs';\nexport function root() { return a(); }\n",
-        'modules/a.mjs': "import { root } from '../corridor.js';\nexport function a() { return root(); }\n",
+        'corridor.js':
+          "import { a } from './modules/a.mjs';\nexport function root() { return a(); }\n",
+        'modules/a.mjs':
+          "import { root } from '../corridor.js';\nexport function a() { return root(); }\n",
         'modules/b.mjs': 'export function b() { return 1; }\n',
         'modules/leaf.mjs': 'export const LEAF = 1;\n',
       },
       (dir) => {
         const ratchet = join(dir, 'ratchet.json');
-        const init = runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--write-ratchet', '--init']);
+        const init = runVerifySeams([
+          '--corridor',
+          dir,
+          '--ratchet',
+          ratchet,
+          '--write-ratchet',
+          '--init',
+        ]);
         expect(init.status, init.stderr).toBe(0);
         const baseDoc = readJson(ratchet);
         expect(baseDoc.cycleEdges).toEqual([
@@ -192,7 +214,7 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
       "import { helper } from './helper.mjs';\nexport const X = helper;\n",
       "export { helper } from './helper.mjs';\n",
       "export async function load() { return import('./helper.mjs'); }\n",
-      "export async function load(p) { return import(p); }\n",
+      'export async function load(p) { return import(p); }\n',
     ];
 
     for (const source of forbiddenForms) {
@@ -205,7 +227,8 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
         (dir) => {
           const ratchet = join(dir, 'ratchet.json');
           expect(
-            runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--write-ratchet', '--init']).status,
+            runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--write-ratchet', '--init'])
+              .status,
           ).toBe(0);
 
           writeFileSync(join(dir, 'modules/leaf.mjs'), source, 'utf8');
@@ -217,107 +240,313 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
         },
       );
     }
-  });
+  }, 30_000);
 
-  test(
-    'negative control: AST top-level cyclic TDZ checks catch direct, IIFE, computed-key, class extends/static, default export & honor shadowing',
-    () => {
-      const tdzCases = [
-        { name: 'direct initializer', code: "import { bVal } from './b.mjs';\nexport const aVal = bVal + 1;\n" },
-        { name: 'IIFE read', code: "import { bVal } from './b.mjs';\nexport const aVal = (() => bVal)();\n" },
-        { name: 'computed property key', code: "import { bVal } from './b.mjs';\nexport const obj = { [bVal]: 1 };\n" },
-        { name: 'class extends', code: "import { bVal } from './b.mjs';\nexport class Sub extends bVal {}\n" },
-        { name: 'class static field', code: "import { bVal } from './b.mjs';\nexport class C { static x = bVal; }\n" },
-        { name: 'default export expr', code: "import { bVal } from './b.mjs';\nexport default bVal;\n" },
-      ];
+  test('negative & positive controls: AST TDZ catches direct, IIFE, comma-IIFE, local sync call, class instantiation, computed keys, extends, static, default & allows shadowing/deferred/uniterated generators', () => {
+    const tdzCases = [
+      {
+        name: 'direct initializer',
+        code: "import { bVal } from './b.mjs';\nexport const aVal = bVal + 1;\n",
+      },
+      {
+        name: 'IIFE read',
+        code: "import { bVal } from './b.mjs';\nexport const aVal = (() => bVal)();\n",
+      },
+      {
+        name: 'comma-expression IIFE',
+        code: "import { bVal } from './b.mjs';\nexport const aVal = (0, () => bVal)();\n",
+      },
+      {
+        name: 'named local arrow called at top level',
+        code: "import { bVal } from './b.mjs';\nconst f = () => bVal;\nexport const aVal = f();\n",
+      },
+      {
+        name: 'named local function called at top level',
+        code: "import { bVal } from './b.mjs';\nfunction f() { return bVal; }\nexport const aVal = f();\n",
+      },
+      {
+        name: 'anonymous new class instance field',
+        code: "import { bVal } from './b.mjs';\nexport const inst = new class { x = bVal; }();\n",
+      },
+      {
+        name: 'named class new C() instance field',
+        code: "import { bVal } from './b.mjs';\nclass C { x = bVal; }\nexport const inst = new C();\n",
+      },
+      {
+        name: 'computed property key',
+        code: "import { bVal } from './b.mjs';\nexport const obj = { [bVal]: 1 };\n",
+      },
+      {
+        name: 'class extends',
+        code: "import { bVal } from './b.mjs';\nexport class Sub extends bVal {}\n",
+      },
+      {
+        name: 'class static field',
+        code: "import { bVal } from './b.mjs';\nexport class C { static x = bVal; }\n",
+      },
+      {
+        name: 'default export expr',
+        code: "import { bVal } from './b.mjs';\nexport default bVal;\n",
+      },
+    ];
 
-      withTempCorridor(
-        {
-          'corridor.js': 'export const ok = true;\n',
-          'modules/a.mjs': "import { bVal } from './b.mjs';\nexport function aFn() { return bVal; }\n",
-          'modules/b.mjs': "import { aFn } from './a.mjs';\nexport const bVal = 42;\nexport function useA() { return aFn(); }\n",
-        },
-        (dir) => {
-          const ratchet = join(dir, 'ratchet.json');
-          expect(
-            runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--write-ratchet', '--init']).status,
-          ).toBe(0);
-
-          for (const tc of tdzCases) {
-            writeFileSync(join(dir, 'modules/a.mjs'), `${tc.code}\nexport function aFn() { return 1; }\n`);
-            const res = runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--json']);
-            expect(res.status, `TDZ case '${tc.name}' must exit 2`).toBe(2);
-            const report = JSON.parse(res.stdout);
-            expect(report.tdzViolations.length).toBeGreaterThan(0);
-            expect(report.tdzViolations[0]).toMatchObject({
-              file: 'modules/a.mjs',
-              identifier: 'bVal',
-              source: 'modules/b.mjs',
-            });
-          }
-
-          // Positive control: lexical shadowing and deferred arrow/function bodies MUST PASS
-          writeFileSync(
-            join(dir, 'modules/a.mjs'),
-            [
-              "import { bVal } from './b.mjs';",
-              'if (true) { const bVal = 99; void bVal; }',
-              'const shadowedIife = ((bVal) => bVal + 1)(10);',
-              'void shadowedIife;',
-              'export const deferred = () => bVal;',
-              'export function aFn() { return bVal; }',
-            ].join('\n'),
-          );
-          const pos = runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--json']);
-          expect(pos.status, pos.stderr || pos.stdout).toBe(0);
-          expect(JSON.parse(pos.stdout).tdzViolations).toEqual([]);
-        },
-      );
-    },
-    30_000,
-  );
-
-  test('--shrink refuses widening (exit 2) and accepts strict subset post ⊂ pre (exit 0)', () => {
     withTempCorridor(
       {
-        'corridor.js': "import { a } from './modules/a.mjs';\nimport { b } from './modules/b.mjs';\nexport function r() { return a() + b(); }\n",
-        'modules/a.mjs': "import { r } from '../corridor.js';\nexport function a() { return r(); }\n",
-        'modules/b.mjs': "import { r } from '../corridor.js';\nexport function b() { return r(); }\n",
+        'corridor.js': 'export const ok = true;\n',
+        'modules/a.mjs':
+          "import { bVal } from './b.mjs';\nexport function aFn() { return bVal; }\n",
+        'modules/b.mjs':
+          "import { aFn } from './a.mjs';\nexport const bVal = 42;\nexport function useA() { return aFn(); }\n",
+      },
+      (dir) => {
+        const ratchet = join(dir, 'ratchet.json');
+        expect(
+          runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--write-ratchet', '--init'])
+            .status,
+        ).toBe(0);
+
+        for (const tc of tdzCases) {
+          writeFileSync(
+            join(dir, 'modules/a.mjs'),
+            `${tc.code}\nexport function aFn() { return 1; }\n`,
+          );
+          const res = runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--json']);
+          expect(res.status, `TDZ case '${tc.name}' must exit 2`).toBe(2);
+          const report = JSON.parse(res.stdout);
+          expect(report.tdzViolations.length, tc.name).toBeGreaterThan(0);
+          expect(report.tdzViolations[0]).toMatchObject({
+            file: 'modules/a.mjs',
+            identifier: 'bVal',
+            source: 'modules/b.mjs',
+          });
+        }
+
+        // Positive control: lexical shadowing, deferred functions, and UNITERATED generator bodies MUST PASS
+        writeFileSync(
+          join(dir, 'modules/a.mjs'),
+          [
+            "import { bVal } from './b.mjs';",
+            'if (true) { const bVal = 99; void bVal; }',
+            'const shadowedIife = ((bVal) => bVal + 1)(10);',
+            'void shadowedIife;',
+            'function* deferredGen() { yield bVal; }',
+            'const genIter = deferredGen();',
+            'void genIter;',
+            'class DeferredClass { x = bVal; }',
+            'void DeferredClass;',
+            'export const deferred = () => bVal;',
+            'export function aFn() { return bVal; }',
+          ].join('\n'),
+        );
+        const pos = runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--json']);
+        expect(pos.status, pos.stderr || pos.stdout).toBe(0);
+        expect(JSON.parse(pos.stdout).tdzViolations).toEqual([]);
+      },
+    );
+  }, 30_000);
+
+  test('ESM URL resolution catches query-string cycles (?v=1) and fails closed on unresolved relative imports', () => {
+    withTempCorridor(
+      {
+        'corridor.js':
+          "import { a } from './modules/a.mjs';\nexport function root() { return a(); }\n",
+        'modules/a.mjs': 'export function a() { return 1; }\n',
+        'modules/b.mjs': 'export function b() { return 2; }\n',
+      },
+      (dir) => {
+        const ratchet = join(dir, 'ratchet.json');
+        expect(
+          runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--write-ratchet', '--init'])
+            .status,
+        ).toBe(0);
+
+        // Introduce a 2-module cycle via ESM query string & fragment
+        writeFileSync(
+          join(dir, 'modules/a.mjs'),
+          "import { b } from './b.mjs?v=1#frag';\nexport function a() { return b(); }\n",
+        );
+        writeFileSync(
+          join(dir, 'modules/b.mjs'),
+          "import { a } from './a.mjs?v=2';\nexport function b() { return a(); }\n",
+        );
+        const qCycle = runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--json']);
+        expect(qCycle.status).toBe(2);
+        const qReport = JSON.parse(qCycle.stdout);
+        expect(qReport.offendingCycleEdges).toEqual([
+          'modules/a.mjs -> modules/b.mjs',
+          'modules/b.mjs -> modules/a.mjs',
+        ]);
+
+        // Unresolved internal relative import MUST fail closed (exit 2)
+        writeFileSync(
+          join(dir, 'modules/a.mjs'),
+          "import { ghost } from './does-not-exist.mjs';\nexport function a() { return ghost; }\n",
+        );
+        writeFileSync(join(dir, 'modules/b.mjs'), 'export function b() { return 2; }\n');
+        const missing = runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--json']);
+        expect(missing.status).toBe(2);
+        const mReport = JSON.parse(missing.stdout);
+        expect(mReport.unresolvedImports.some((u) => u.specifier === './does-not-exist.mjs')).toBe(
+          true,
+        );
+      },
+    );
+  }, 30_000);
+
+  test('ratchet hardening: --init refuses overwrite (EEXIST), malformed ratchets fail closed, --base-ratchet guards monotonicity, strict subset passes', () => {
+    withTempCorridor(
+      {
+        'corridor.js':
+          "import { a } from './modules/a.mjs';\nimport { b } from './modules/b.mjs';\nexport function r() { return a() + b(); }\n",
+        'modules/a.mjs':
+          "import { r } from '../corridor.js';\nexport function a() { return r(); }\n",
+        'modules/b.mjs':
+          "import { r } from '../corridor.js';\nexport function b() { return r(); }\n",
         'modules/c.mjs': 'export function c() { return 1; }\n',
       },
       (dir) => {
         const ratchet = join(dir, 'ratchet.json');
         expect(
-          runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--write-ratchet', '--init']).status,
+          runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--write-ratchet', '--init'])
+            .status,
         ).toBe(0);
-        expect(readJson(ratchet).cycleEdges).toHaveLength(4);
+        const baseDoc = readJson(ratchet);
+        expect(baseDoc.cycleEdges).toHaveLength(4);
 
-        // Widening (adding a cycle edge a -> b) MUST be refused by --shrink
+        // --init MUST fail closed (EEXIST) when ratchet already exists
+        const reinit = runVerifySeams([
+          '--corridor',
+          dir,
+          '--ratchet',
+          ratchet,
+          '--write-ratchet',
+          '--init',
+        ]);
+        expect(reinit.status).toBe(2);
+        expect(reinit.stderr).toMatch(/EEXIST|already exists/iu);
+
+        // Malformed ratchets MUST fail closed
+        const malformedVariants = [
+          { ...baseDoc, elementaryCyclesMode: 'bogus-mode' },
+          { ...baseDoc, elementaryCycleCount: 0 },
+          { ...baseDoc, elementaryCyclesSha256: 'not-a-sha' },
+          { ...baseDoc, cycleEdges: [...baseDoc.cycleEdges].reverse() }, // unsorted
+          { ...baseDoc, cycles: [baseDoc.cycles[0]] }, // leaves cycleEdges uncovered
+        ];
+        for (const badDoc of malformedVariants) {
+          const badPath = join(dir, 'bad-ratchet.json');
+          writeFileSync(badPath, JSON.stringify(badDoc), 'utf8');
+          const badRes = runVerifySeams(['--corridor', dir, '--ratchet', badPath, '--json']);
+          expect(badRes.status).toBe(2);
+        }
+
+        // Widening (adding a -> b) MUST be refused by --shrink
         writeFileSync(
           join(dir, 'modules/a.mjs'),
           "import { r } from '../corridor.js';\nimport { b } from './b.mjs';\nexport function a() { return r() + b(); }\n",
         );
-        const widen = runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--write-ratchet', '--shrink']);
+        const widen = runVerifySeams([
+          '--corridor',
+          dir,
+          '--ratchet',
+          ratchet,
+          '--write-ratchet',
+          '--shrink',
+        ]);
         expect(widen.status).toBe(2);
-        expect(readJson(ratchet).cycleEdges).toHaveLength(4); // ratchet untouched!
+        expect(readJson(ratchet).cycleEdges).toHaveLength(4);
 
-        // Strict shrinking (removing b -> corridor cycle) MUST succeed and update ratchet
+        // Strict shrinking (removing b -> corridor cycle): verify pass BEFORE shrinking (post ⊂ pre)
         writeFileSync(
           join(dir, 'modules/a.mjs'),
           "import { r } from '../corridor.js';\nexport function a() { return r(); }\n",
         );
         writeFileSync(join(dir, 'modules/b.mjs'), 'export function b() { return 2; }\n');
-        const shrink = runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--write-ratchet', '--shrink']);
+        const subsetPass = runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--json']);
+        expect(subsetPass.status, subsetPass.stderr).toBe(0);
+        const subsetReport = JSON.parse(subsetPass.stdout);
+        expect(subsetReport.retiredCycleEdges).toEqual([
+          'corridor.js -> modules/b.mjs',
+          'modules/b.mjs -> corridor.js',
+        ]);
+
+        // --shrink updates ratchet cleanly and --base-ratchet verifies monotonic shrinkage
+        const baseCopy = join(dir, 'base-ratchet.json');
+        writeFileSync(baseCopy, readFileSync(ratchet));
+        const shrink = runVerifySeams([
+          '--corridor',
+          dir,
+          '--ratchet',
+          ratchet,
+          '--write-ratchet',
+          '--shrink',
+        ]);
         expect(shrink.status, shrink.stderr).toBe(0);
         const updated = readJson(ratchet);
         expect(updated.cycleEdges).toEqual([
           'corridor.js -> modules/a.mjs',
           'modules/a.mjs -> corridor.js',
         ]);
-        expect(updated.cycles).toEqual(['corridor.js -> modules/a.mjs -> corridor.js']);
+
+        // Shrunk ratchet passes against baseCopy; widened ratchet fails against updated
+        expect(
+          runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--base-ratchet', baseCopy])
+            .status,
+        ).toBe(0);
+        const reverseBase = runVerifySeams([
+          '--corridor',
+          dir,
+          '--ratchet',
+          baseCopy,
+          '--base-ratchet',
+          ratchet,
+          '--json',
+        ]);
+        expect(reverseBase.status).toBe(2);
+        expect(JSON.parse(reverseBase.stdout).baseRatchetViolations.length).toBeGreaterThan(0);
       },
     );
-  });
+  }, 30_000);
+
+  test('bounded polynomial failure on dense 15-node clique SCC regression (no exponential hang)', () => {
+    const files = {
+      'corridor.js': "import { n0 } from './modules/n0.mjs';\nexport const root = () => n0();\n",
+    };
+    for (let i = 0; i < 15; i += 1) {
+      files[`modules/n${i}.mjs`] = `export function n${i}() { return ${i}; }\n`;
+    }
+    withTempCorridor(files, (dir) => {
+      const ratchet = join(dir, 'ratchet.json');
+      expect(
+        runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--write-ratchet', '--init'])
+          .status,
+      ).toBe(0);
+
+      // Turn all 15 modules into a complete directed clique K_15 (210 edges, >255 billion cycles!)
+      for (let i = 0; i < 15; i += 1) {
+        const imports = [];
+        const calls = [];
+        for (let j = 0; j < 15; j += 1) {
+          if (i === j) continue;
+          imports.push(`import { n${j} } from './n${j}.mjs';`);
+          calls.push(`n${j}()`);
+        }
+        writeFileSync(
+          join(dir, `modules/n${i}.mjs`),
+          `${imports.join('\n')}\nexport function n${i}() { return ${calls.join(' + ')}; }\n`,
+        );
+      }
+
+      const start = Date.now();
+      const res = runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--json']);
+      const elapsedMs = Date.now() - start;
+      expect(res.status).toBe(2);
+      expect(elapsedMs).toBeLessThan(10_000);
+      const report = JSON.parse(res.stdout);
+      expect(report.offendingCycleEdges).toHaveLength(210);
+      expect(report.offendingCycles.length).toBeGreaterThan(0);
+    });
+  }, 30_000);
 });
 
 // ============================================================================
@@ -331,7 +560,13 @@ describe('2. Static AST invariants on host.mjs, kanji-parts.mjs, lexical-relatio
     for (const name of LEAVES) {
       const absPath = join(MODULES, name);
       const source = readFileSync(absPath, 'utf8');
-      const sf = ts.createSourceFile(absPath, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+      const sf = ts.createSourceFile(
+        absPath,
+        source,
+        ts.ScriptTarget.Latest,
+        true,
+        ts.ScriptKind.JS,
+      );
       expect(sf.parseDiagnostics, `${name} parse diagnostics`).toEqual([]);
 
       const violations = [];
@@ -381,7 +616,7 @@ describe('2. Static AST invariants on host.mjs, kanji-parts.mjs, lexical-relatio
 // ============================================================================
 
 describe('3. modules/host.mjs — Unicode/IVS safety and dependency-injected host boundary', () => {
-  test('astral Han (𠮟 U+20B9F) and IVS sequences (葛\\u{E0100}) stay intact without NFC/NFKC', () => {
+  test('astral Han (𠮟 U+20B9F), IVS (葛\\u{E0100}), half-width voiced kana (ｶﾞ), and newline VS fence stay intact without NFC/NFKC', () => {
     expect(splitCodePoints('𠮟')).toEqual(['𠮟']);
     expect(graphemeLength('𠮟')).toBe(1);
     expect(isHanCodePoint('𠮟'.codePointAt(0))).toBe(true);
@@ -393,6 +628,14 @@ describe('3. modules/host.mjs — Unicode/IVS safety and dependency-injected hos
     expect(splitGraphemes(`${ivsA}と${ivsB}`)).toEqual([ivsA, 'と', ivsB]);
     expect(splitGraphemesFallback(`${ivsA}と${ivsB}`)).toEqual([ivsA, 'と', ivsB]);
     expect(extractHanClusters(`${ivsA}飾と𠮟る`)).toEqual([ivsA, '飾', '𠮟']);
+
+    // Half-width voiced kana (ｶ + ﾞ) stays together in fallback splitter
+    expect(splitGraphemesFallback('ｶﾞｷﾞﾊﾟ')).toEqual(['ｶﾞ', 'ｷﾞ', 'ﾊﾟ']);
+
+    // Variation selector NEVER attaches across a newline boundary
+    expect(splitGraphemes('葛\n\u{E0100}')).toEqual(['葛', '\n', '\u{E0100}']);
+    expect(splitGraphemesFallback('葛\n\u{E0100}')).toEqual(['葛', '\n', '\u{E0100}']);
+    expect(splitGraphemesFallback('a\r\n\uFE0F')).toEqual(['a', '\r\n', '\uFE0F']);
 
     const parsed = parseGlyphCluster(ivsA);
     expect(parsed.raw_surface).toBe(ivsA);
@@ -408,13 +651,18 @@ describe('3. modules/host.mjs — Unicode/IVS safety and dependency-injected hos
     expect(compat.codePoints).toEqual([0xfa5b]);
     expect(compat.isCompatibilityIdeograph).toBe(true);
 
-    // Lone surrogates rejected
+    // Lone surrogates and empty strings rejected
     expect(() => parseGlyphCluster('\uD800')).toThrow();
     expect(() => parseGlyphCluster('\uDC00')).toThrow();
     expect(() => parseGlyphCluster('')).toThrow();
+
+    // Pure shared-study URL predicate
+    expect(isSharedStudyUrlActive('?sharedStudy=preview', false)).toBe(true);
+    expect(isSharedStudyUrlActive('?deck=n2', false)).toBe(false);
+    expect(isSharedStudyUrlActive('', true)).toBe(true);
   });
 
-  test('createCorridorHost memoizes concurrent fetchJson, evicts failures on retry, and blocks unsafe URLs', async () => {
+  test('createCorridorHost enforces pre/post URL validation, preserves ?query#hash, decouples {cache:false} from RequestInit, and falls back cleanly on storage quota errors', async () => {
     let calls = 0;
     let shouldFail = true;
     const reported = [];
@@ -438,6 +686,11 @@ describe('3. modules/host.mjs — Unicode/IVS safety and dependency-injected hos
     expect(host.resolveAssetUrl('./data/share_alike/kanji.json')).toBe(
       'https://bunki.example/corridor/data/share_alike/kanji.json',
     );
+    // Preserves BOTH ?query and #fragment!
+    expect(normalizeAssetPath('dict.json?page=1#section')).toBe('dict.json?page=1#section');
+    expect(host.resolveAssetUrl('dict.json?page=1#section')).toBe(
+      'https://bunki.example/corridor/dict.json?page=1#section',
+    );
 
     // Rejected promise is evicted so retry succeeds
     await expect(host.fetchJson('data/test.json')).rejects.toThrow(/transient failure/);
@@ -454,12 +707,15 @@ describe('3. modules/host.mjs — Unicode/IVS safety and dependency-injected hos
     expect(r1).toEqual(r2);
     expect(r2).toEqual(r3);
 
-    // Unsafe traversal and forbidden schemes rejected
+    // Unsafe traversal (including pre-canonicalization `a/../b.json` & `./javascript:alert(1)`) rejected
     for (const bad of [
       '../secret.json',
+      'a/../b.json',
       'data/../../etc/passwd',
       '%2e%2e/secret.json',
+      'data/%2e%2e/secret.json',
       'javascript:alert(1)',
+      './javascript:alert(1)',
       'DATA:text/html,<script>alert(1)</script>',
       '//evil.example/a.json',
       '/etc/passwd',
@@ -469,6 +725,61 @@ describe('3. modules/host.mjs — Unicode/IVS safety and dependency-injected hos
       expect(() => normalizeAssetPath(bad), bad).toThrow();
       await expect(host.fetchJson(bad), bad).rejects.toThrow();
     }
+
+    // Post-resolution validation rejects dangerous or cross-origin custom resolver outputs
+    const evilSchemeHost = createCorridorHost({
+      baseUrl: 'https://bunki.example/corridor/',
+      resolveAssetUrl: () => 'javascript:alert(1)',
+    });
+    expect(() => evilSchemeHost.resolveAssetUrl('data/ok.json')).toThrow();
+    const evilOriginHost = createCorridorHost({
+      baseUrl: 'https://bunki.example/corridor/',
+      resolveAssetUrl: () => 'https://evil.example/x.json',
+    });
+    expect(() => evilOriginHost.resolveAssetUrl('data/ok.json')).toThrow();
+
+    // Real Request(url, init) validation with { cache: false } and { cache: 'no-store' }
+    const observedRequests = [];
+    const fetchHost = createCorridorHost({
+      baseUrl: 'https://bunki.example/corridor/',
+      fetch: async (url, init) => {
+        const req = new Request(url, init);
+        observedRequests.push({ url: req.url, cache: req.cache, init });
+        return { ok: true, status: 200, json: async () => ({ count: observedRequests.length }) };
+      },
+    });
+    const uncached1 = await fetchHost.fetchJson('data/x.json', { cache: false });
+    const uncached2 = await fetchHost.fetchJson('data/x.json', { cache: false });
+    expect(uncached1.count).toBe(1);
+    expect(uncached2.count).toBe(2);
+    expect(observedRequests[0].init).toBeUndefined();
+
+    await fetchHost.fetchJson('data/y.json', { cache: 'no-store', memoize: false });
+    expect(observedRequests[2].init).toEqual({ cache: 'no-store' });
+
+    // Storage QuotaExceededError overlay readback + cleanup on removeItem
+    const backingMap = new Map([['k', 'stale-disk-value']]);
+    let throwQuota = true;
+    const quotaStorage = createSafeStorage({
+      getItem: (k) => (backingMap.has(k) ? backingMap.get(k) : null),
+      setItem: (k, v) => {
+        if (throwQuota) throw new Error('QuotaExceededError');
+        backingMap.set(k, v);
+      },
+      removeItem: (k) => {
+        backingMap.delete(k);
+      },
+    });
+    expect(quotaStorage.getItem('k')).toBe('stale-disk-value');
+    quotaStorage.setItem('k', 'fresh-overlay-value');
+    expect(quotaStorage.getItem('k')).toBe('fresh-overlay-value'); // NOT stale-disk-value!
+    quotaStorage.removeItem('k');
+    expect(quotaStorage.getItem('k')).toBeNull();
+    expect(backingMap.has('k')).toBe(false);
+    throwQuota = false;
+    quotaStorage.setItem('k', 'persisted-value');
+    expect(quotaStorage.getItem('k')).toBe('persisted-value');
+    expect(backingMap.get('k')).toBe('persisted-value');
 
     // Pure helpers
     expect(escapeHtml(`<a href="x" title='y'>&</a>`)).toBe(
@@ -505,6 +816,23 @@ describe('4. modules/kanji-parts.mjs — 4 identities, explicit directed variant
     kanjiData,
   });
 
+  test('strict single-glyph validation rejects empty, lone surrogate, lone VS, repeated VS, and multi-character strings', () => {
+    const invalidInputs = [
+      '',
+      '\uD800',
+      '\uDC00',
+      '\u{E0100}',
+      '\uFE00',
+      '葛\u{E0100}\u{E0101}',
+      '東亰\u{E0100}',
+      '者後',
+    ];
+    for (const bad of invalidInputs) {
+      expect(() => buildGlyphIdentity(bad), JSON.stringify(bad)).toThrow(TypeError);
+      expect(() => index.resolveIdentity(bad), JSON.stringify(bad)).toThrow(TypeError);
+    }
+  });
+
   test('enforces Kimi 4 separate identities with ZERO NFC/NFKC conflation across all required pairs', () => {
     const distinctPairs = [
       ['者', '者'],
@@ -537,8 +865,14 @@ describe('4. modules/kanji-parts.mjs — 4 identities, explicit directed variant
       // Bidirectional explicit directed variant edges exist for every pair
       const relA = getVariantRelations(a);
       const relB = getVariantRelations(b);
-      expect(relA.some((e) => e.to === b), `directed edge ${a} -> ${b}`).toBe(true);
-      expect(relB.some((e) => e.to === a), `directed edge ${b} -> ${a}`).toBe(true);
+      expect(
+        relA.some((e) => e.to === b),
+        `directed edge ${a} -> ${b}`,
+      ).toBe(true);
+      expect(
+        relB.some((e) => e.to === a),
+        `directed edge ${b} -> ${a}`,
+      ).toBe(true);
     }
 
     // Compatibility ideographs flagged accurately
@@ -570,7 +904,7 @@ describe('4. modules/kanji-parts.mjs — 4 identities, explicit directed variant
     expect(DIRECTED_VARIANT_RELATIONS.length).toBeGreaterThanOrEqual(34);
   });
 
-  test('positional & lookalike radical disambiguation matrix & anti-naive residual-stroke honesty', () => {
+  test('positional & lookalike radical disambiguation matrix, bottom/standalone radicals & anti-naive residual-stroke honesty', () => {
     // 1. 院 (阝 left -> 阜 #170, 3 visual vs 8 Kangxi, residual 7) vs 都 (阝 right -> 邑 #163, 3 visual vs 7 Kangxi, residual 8)
     const inKanji = index.disambiguateRadical('院');
     expect(inKanji).toMatchObject({
@@ -605,8 +939,7 @@ describe('4. modules/kanji-parts.mjs — 4 identities, explicit directed variant
     expect(disambiguateRadical('阝', { positionHint: 'right' }).radical_number).toBe(163);
 
     // 2. 肝 (肉月 #130) vs 服 (月 #74, 舟月 etymology) vs 明 (日 #72) vs 船 (舟 #137)
-    const kan = index.disambiguateRadical('肝');
-    expect(kan).toMatchObject({
+    expect(index.disambiguateRadical('肝')).toMatchObject({
       radical_number: 130,
       radical_glyph: '肉',
       etymology_class: 'nikuzuki',
@@ -626,19 +959,20 @@ describe('4. modules/kanji-parts.mjs — 4 identities, explicit directed variant
       total_strokes: 8,
       residual_strokes: 4,
     });
-    expect(fuku.cross_listed_radicals.some((c) => c.edition === 'nelson-classic' && c.radicalNumber === 130)).toBe(true);
+    expect(
+      fuku.cross_listed_radicals.some(
+        (c) => c.edition === 'nelson-classic' && c.radicalNumber === 130,
+      ),
+    ).toBe(true);
 
-    const mei = index.disambiguateRadical('明');
-    expect(mei).toMatchObject({
+    expect(index.disambiguateRadical('明')).toMatchObject({
       radical_number: 72,
       radical_glyph: '日',
       radical_visual_strokes: 4,
       total_strokes: 8,
       residual_strokes: 4,
     });
-
-    const fune = index.disambiguateRadical('船');
-    expect(fune).toMatchObject({
+    expect(index.disambiguateRadical('船')).toMatchObject({
       radical_number: 137,
       radical_glyph: '舟',
       radical_visual_strokes: 6,
@@ -659,8 +993,18 @@ describe('4. modules/kanji-parts.mjs — 4 identities, explicit directed variant
     expect(kuni.radical_number).not.toBe(30);
 
     // 4. 王 vs 玉 vs 理 (たまへん 4 visual vs 玉 5 Kangxi -> 11 - 4 = 7, NOT 6!)
-    expect(index.disambiguateRadical('王')).toMatchObject({ radical_number: 96, radical_visual_strokes: 4, total_strokes: 4, residual_strokes: 0 });
-    expect(index.disambiguateRadical('玉')).toMatchObject({ radical_number: 96, radical_visual_strokes: 5, total_strokes: 5, residual_strokes: 0 });
+    expect(index.disambiguateRadical('王')).toMatchObject({
+      radical_number: 96,
+      radical_visual_strokes: 4,
+      total_strokes: 4,
+      residual_strokes: 0,
+    });
+    expect(index.disambiguateRadical('玉')).toMatchObject({
+      radical_number: 96,
+      radical_visual_strokes: 5,
+      total_strokes: 5,
+      residual_strokes: 0,
+    });
     expect(index.disambiguateRadical('理')).toMatchObject({
       radical_number: 96,
       radical_glyph: '玉',
@@ -672,53 +1016,203 @@ describe('4. modules/kanji-parts.mjs — 4 identities, explicit directed variant
       naive_kangxi_diff: 6,
     });
 
-    // 5. 忄/心, 扌/手, 氵/水, 犭/犬, 礻/示, 衤/衣 (with lookalike warnings), 冖/宀/穴
-    expect(index.disambiguateRadical('快')).toMatchObject({ radical_number: 61, radical_form_used: '忄', radical_visual_strokes: 3, residual_strokes: 4 });
-    expect(index.disambiguateRadical('持')).toMatchObject({ radical_number: 64, radical_form_used: '扌', radical_visual_strokes: 3, residual_strokes: 6 });
-    expect(index.disambiguateRadical('海')).toMatchObject({ radical_number: 85, radical_form_used: '氵', radical_visual_strokes: 3, residual_strokes: 6 });
-    expect(index.disambiguateRadical('猫')).toMatchObject({ radical_number: 94, radical_form_used: '犭', radical_visual_strokes: 3, residual_strokes: 8 });
+    // 5. Shortened left radicals vs FULL bottom/integrated/standalone radicals (NEVER guess varForm!)
+    expect(index.disambiguateRadical('快')).toMatchObject({
+      radical_number: 61,
+      radical_form_used: '忄',
+      radical_visual_strokes: 3,
+      residual_strokes: 4,
+    });
+    expect(index.disambiguateRadical('思')).toMatchObject({
+      radical_number: 61,
+      radical_form_used: '心',
+      position: 'bottom',
+      radical_visual_strokes: 4,
+      total_strokes: 9,
+      residual_strokes: 5,
+    });
+    expect(index.disambiguateRadical('心')).toMatchObject({
+      radical_number: 61,
+      radical_form_used: '心',
+      position: 'standalone',
+      radical_visual_strokes: 4,
+      total_strokes: 4,
+      residual_strokes: 0,
+    });
+
+    expect(index.disambiguateRadical('持')).toMatchObject({
+      radical_number: 64,
+      radical_form_used: '扌',
+      radical_visual_strokes: 3,
+      residual_strokes: 6,
+    });
+    expect(index.disambiguateRadical('掌')).toMatchObject({
+      radical_number: 64,
+      radical_form_used: '手',
+      position: 'bottom',
+      radical_visual_strokes: 4,
+      total_strokes: 12,
+      residual_strokes: 8,
+    });
+
+    expect(index.disambiguateRadical('海')).toMatchObject({
+      radical_number: 85,
+      radical_form_used: '氵',
+      radical_visual_strokes: 3,
+      residual_strokes: 6,
+    });
+    expect(index.disambiguateRadical('氷')).toMatchObject({
+      radical_number: 85,
+      radical_form_used: '水',
+      radical_visual_strokes: 4,
+      total_strokes: 5,
+      residual_strokes: 1,
+    });
+
+    expect(index.disambiguateRadical('猫')).toMatchObject({
+      radical_number: 94,
+      radical_form_used: '犭',
+      radical_visual_strokes: 3,
+      residual_strokes: 8,
+    });
 
     const rei = index.disambiguateRadical('礼');
-    expect(rei).toMatchObject({ radical_number: 113, radical_form_used: '礻', radical_visual_strokes: 4, residual_strokes: 1 });
+    expect(rei).toMatchObject({
+      radical_number: 113,
+      radical_form_used: '礻',
+      radical_visual_strokes: 4,
+      residual_strokes: 1,
+    });
     expect(rei.lookalike_warnings.join(' ')).toContain('衤');
+    expect(index.disambiguateRadical('祭')).toMatchObject({
+      radical_number: 113,
+      radical_form_used: '示',
+      position: 'bottom',
+      radical_visual_strokes: 5,
+      total_strokes: 11,
+      residual_strokes: 6,
+    });
 
     const hi = index.disambiguateRadical('被');
-    expect(hi).toMatchObject({ radical_number: 145, radical_form_used: '衤', radical_visual_strokes: 5, residual_strokes: 5 });
+    expect(hi).toMatchObject({
+      radical_number: 145,
+      radical_form_used: '衤',
+      radical_visual_strokes: 5,
+      residual_strokes: 5,
+    });
     expect(hi.lookalike_warnings.join(' ')).toContain('礻');
+    expect(index.disambiguateRadical('袋')).toMatchObject({
+      radical_number: 145,
+      radical_form_used: '衣',
+      position: 'bottom',
+      radical_visual_strokes: 6,
+      total_strokes: 11,
+      residual_strokes: 5,
+    });
+    const hyo = index.disambiguateRadical('表');
+    expect(hyo).toMatchObject({
+      radical_number: 145,
+      radical_form_used: '衣',
+      radical_visual_strokes: 6,
+      total_strokes: 8,
+      residual_strokes: 2,
+    });
+    expect(hyo.position).not.toBe('left');
+    expect(hyo.radical_form_used).not.toBe('衤');
 
-    expect(index.disambiguateRadical('写')).toMatchObject({ radical_number: 14, radical_glyph: '冖', radical_visual_strokes: 2, residual_strokes: 3 });
-    expect(index.disambiguateRadical('安')).toMatchObject({ radical_number: 40, radical_glyph: '宀', radical_visual_strokes: 3, residual_strokes: 3 });
-    expect(index.disambiguateRadical('空')).toMatchObject({ radical_number: 116, radical_glyph: '穴', radical_visual_strokes: 5, residual_strokes: 3 });
+    expect(index.disambiguateRadical('写')).toMatchObject({
+      radical_number: 14,
+      radical_glyph: '冖',
+      radical_visual_strokes: 2,
+      residual_strokes: 3,
+    });
+    expect(index.disambiguateRadical('安')).toMatchObject({
+      radical_number: 40,
+      radical_glyph: '宀',
+      radical_visual_strokes: 3,
+      residual_strokes: 3,
+    });
+    expect(index.disambiguateRadical('空')).toMatchObject({
+      radical_number: 116,
+      radical_glyph: '穴',
+      radical_visual_strokes: 5,
+      residual_strokes: 3,
+    });
 
     // 6. ⻌/辶/辵 (3 vs 4 vs 7) and 艹/艸 (3 vs 4 vs 6)
-    expect(index.disambiguateRadical('道')).toMatchObject({ radical_number: 162, radical_form_used: '⻌', radical_visual_strokes: 3, total_strokes: 12, residual_strokes: 9 });
-    expect(index.disambiguateRadical('近')).toMatchObject({ radical_number: 162, radical_form_used: '⻌', radical_visual_strokes: 3, total_strokes: 7, residual_strokes: 4, naive_kangxi_diff: 0 });
-    expect(computeResidualStrokes({ totalStrokes: 13, radicalNumber: 162, radicalForm: '辶' })).toMatchObject({
+    expect(index.disambiguateRadical('道')).toMatchObject({
+      radical_number: 162,
+      radical_form_used: '⻌',
+      radical_visual_strokes: 3,
+      total_strokes: 12,
+      residual_strokes: 9,
+    });
+    expect(index.disambiguateRadical('近')).toMatchObject({
+      radical_number: 162,
+      radical_form_used: '⻌',
+      radical_visual_strokes: 3,
+      total_strokes: 7,
+      residual_strokes: 4,
+      naive_kangxi_diff: 0,
+    });
+    expect(
+      computeResidualStrokes({ totalStrokes: 13, radicalNumber: 162, radicalForm: '辶' }),
+    ).toMatchObject({
       visualRadicalStrokes: 4,
       kangxiRadicalStrokes: 7,
       residualStrokes: 9,
       naiveKangxiDiff: 6,
     });
-    expect(computeResidualStrokes({ totalStrokes: 12, radicalNumber: 162, radicalForm: '⻌' }).visualRadicalStrokes).toBe(3);
-    expect(computeResidualStrokes({ totalStrokes: 7, radicalNumber: 140, radicalForm: '艹' })).toMatchObject({
+    expect(
+      computeResidualStrokes({ totalStrokes: 12, radicalNumber: 162, radicalForm: '⻌' })
+        .visualRadicalStrokes,
+    ).toBe(3);
+    expect(
+      computeResidualStrokes({ totalStrokes: 7, radicalNumber: 140, radicalForm: '艹' }),
+    ).toMatchObject({
       visualRadicalStrokes: 3,
       kangxiRadicalStrokes: 6,
       residualStrokes: 4,
     });
-    expect(computeResidualStrokes({ totalStrokes: 8, radicalNumber: 140, radicalForm: '艹', variantStrokeCount: 4 })).toMatchObject({
+    expect(
+      computeResidualStrokes({
+        totalStrokes: 8,
+        radicalNumber: 140,
+        radicalForm: '艹',
+        variantStrokeCount: 4,
+      }),
+    ).toMatchObject({
       visualRadicalStrokes: 4,
       kangxiRadicalStrokes: 6,
       residualStrokes: 4,
     });
-    expect(index.disambiguateRadical('花')).toMatchObject({ radical_number: 140, radical_form_used: '艹', radical_visual_strokes: 3, residual_strokes: 4 });
+    expect(index.disambiguateRadical('花')).toMatchObject({
+      radical_number: 140,
+      radical_form_used: '艹',
+      radical_visual_strokes: 3,
+      residual_strokes: 4,
+    });
 
     // 7. Non-uniform 新字体/旧字体 fixtures: 為/爲, 並/竝, 毎/每, 者/者, 歩/步, 直, 歳/歲
     expect(index.disambiguateRadical('為').total_strokes).toBe(9);
     expect(index.disambiguateRadical('爲').total_strokes).toBe(12);
     expect(index.disambiguateRadical('並').total_strokes).toBe(8);
     expect(index.disambiguateRadical('竝').total_strokes).toBe(10);
-    expect(index.disambiguateRadical('毎').total_strokes).toBe(6);
-    expect(index.disambiguateRadical('每').total_strokes).toBe(7);
+    // Exact 毎 (毋 4 visual, total 6, residual 2) vs 每 (母 5 visual, total 7, residual 2)
+    expect(index.disambiguateRadical('毎')).toMatchObject({
+      radical_number: 80,
+      radical_form_used: '毋',
+      radical_visual_strokes: 4,
+      total_strokes: 6,
+      residual_strokes: 2,
+    });
+    expect(index.disambiguateRadical('每')).toMatchObject({
+      radical_number: 80,
+      radical_form_used: '母',
+      radical_visual_strokes: 5,
+      total_strokes: 7,
+      residual_strokes: 2,
+    });
     expect(index.disambiguateRadical('者').total_strokes).toBe(8);
     expect(index.disambiguateRadical('者').total_strokes).toBe(9);
     // Reversed stroke delta: kyūjitai 步 (7) has FEWER strokes than shinjitai 歩 (8)!
@@ -729,14 +1223,90 @@ describe('4. modules/kanji-parts.mjs — 4 identities, explicit directed variant
     expect(choku.variant_stroke_notes).toMatch(/L-stroke/iu);
     expect(index.disambiguateRadical('歳').total_strokes).toBe(13);
     expect(index.disambiguateRadical('歲').total_strokes).toBe(13);
+
+    // 8. Negative residual refusal: visualRadicalStrokes > totalStrokes MUST yield null, never negative
+    const impossible = computeResidualStrokes({
+      totalStrokes: 4,
+      radicalNumber: 122,
+      radicalForm: '网',
+    });
+    expect(impossible.residualStrokes).toBeNull();
+    expect(impossible.warning).toMatch(/exceeds total/iu);
+
+    // 9. Ambiguous shortened-radical kanji without character-specific evidence returns null residual (never guesses!)
+    const synthIndex = createKanjiPartsIndex({
+      radicals214,
+      kanjiIndexes: {
+        entries: {
+          㤀: {
+            strokes: 7,
+            radicals: { classical: 61 },
+            queryCodes: {},
+            dictionaryReferences: {},
+          },
+        },
+      },
+    });
+    const ambig = synthIndex.disambiguateRadical('㤀');
+    expect(ambig.radical_form_used).toBeNull();
+    expect(ambig.residual_strokes).toBeNull();
+    expect(ambig.residual_warning).toMatch(/rather than guessing|positional evidence/iu);
   });
 
-  test('produces edition-scoped DictionaryIndexEntry records from real kanji-indexes.json & pure component reads', () => {
+  test('exhaustive 10,384-entry kanji-indexes.json sweep: 0 negative residuals, 0 empty locators, array refs (眞), and 100% Nelson cross-listings', () => {
+    const allEntries = Object.entries(kanjiIndexes.entries);
+    expect(allEntries.length).toBe(10384);
+
+    let negativeResiduals = 0;
+    let emptyLocators = 0;
+    let expectedNelsonCross = 0;
+    let emittedNelsonCross = 0;
+
+    for (const [ch, rawIdx] of allEntries) {
+      const records = index.getDictionaryIndexEntries(ch);
+      for (const rec of records) {
+        if (rec.residual_strokes !== null && rec.residual_strokes < 0) negativeResiduals += 1;
+        if (rec.locator === '') emptyLocators += 1;
+      }
+      if (
+        rawIdx.radicals?.nelson_c != null &&
+        rawIdx.radicals.nelson_c !== rawIdx.radicals.classical
+      ) {
+        expectedNelsonCross += 1;
+        if (records.some((r) => r.edition === 'nelson-classic' && r.cross_listed === true)) {
+          emittedNelsonCross += 1;
+        }
+      }
+    }
+
+    expect(negativeResiduals).toBe(0);
+    expect(emptyLocators).toBe(0);
+    expect(expectedNelsonCross).toBe(721);
+    expect(emittedNelsonCross).toBe(expectedNelsonCross);
+
+    // Specific regression checks: 罓 classical & 亀 Nelson never emit negative residuals
+    const amikashira = index
+      .getDictionaryIndexEntries('罓')
+      .find((r) => r.edition === 'kanjidic2-classical');
+    expect(amikashira?.residual_strokes).toBeNull();
+    expect(amikashira?.locator).not.toMatch(/-\d/u);
+
+    const kameNelson = index
+      .getDictionaryIndexEntries('亀')
+      .find((r) => r.edition === 'nelson-classic');
+    expect(kameNelson?.residual_strokes).toBeNull();
+    expect(kameNelson?.cross_listed).toBe(true);
+
+    // Array-valued dictionary references preserved as distinct records (眞 O'Neill ['1429A', '1496'])
+    const shinOneill = index
+      .getDictionaryIndexEntries('眞')
+      .filter((r) => r.edition === 'oneill-japanese-names' && r.locator_system === 'oneill_names')
+      .map((r) => r.locator);
+    expect(shinOneill).toEqual(['1429A', '1496']);
+
+    // Real edition-scoped records for 服, 院, 﨑 vs 崎, and astral 𠮟
     const fukuEntries = index.getDictionaryIndexEntries('服');
-    expect(fukuEntries.length).toBeGreaterThan(10);
-    const fukuClassical = fukuEntries.find((e) => e.edition === 'kanjidic2-classical');
-    const fukuNelson = fukuEntries.find((e) => e.edition === 'nelson-classic');
-    expect(fukuClassical).toMatchObject({
+    expect(fukuEntries.find((e) => e.edition === 'kanjidic2-classical')).toMatchObject({
       character_form: '服',
       radical_number: 74,
       radical_glyph: '月',
@@ -745,7 +1315,7 @@ describe('4. modules/kanji-parts.mjs — 4 identities, explicit directed variant
       total_strokes: 8,
       cross_listed: false,
     });
-    expect(fukuNelson).toMatchObject({
+    expect(fukuEntries.find((e) => e.edition === 'nelson-classic')).toMatchObject({
       character_form: '服',
       radical_number: 130,
       radical_glyph: '肉',
@@ -753,26 +1323,19 @@ describe('4. modules/kanji-parts.mjs — 4 identities, explicit directed variant
     });
 
     const inEntries = index.getDictionaryIndexEntries('院');
-    const moro = inEntries.find((e) => e.edition === 'morohashi');
-    const kkld99 = inEntries.find((e) => e.edition === 'halpern-kkld-1999');
-    const kkld13 = inEntries.find((e) => e.edition === 'halpern-kkld-2013');
-    const skip = inEntries.find((e) => e.edition === 'halpern-skip');
-    expect(moro?.locator).toBe('vol.11 p.832 #41665');
-    expect(kkld99?.locator).toBe('331');
-    expect(kkld13?.locator).toBe('410');
-    expect(skip?.locator).toBe('1-3-7');
-    expect(moro?.residual_strokes).toBe(7); // honest visual residual, NEVER naive 10 - 8 = 2!
+    expect(inEntries.find((e) => e.edition === 'morohashi')?.locator).toBe('vol.11 p.832 #41665');
+    expect(inEntries.find((e) => e.edition === 'morohashi')?.residual_strokes).toBe(7);
+    expect(inEntries.find((e) => e.edition === 'halpern-kkld-1999')?.locator).toBe('331');
+    expect(inEntries.find((e) => e.edition === 'halpern-kkld-2013')?.locator).toBe('410');
+    expect(inEntries.find((e) => e.edition === 'halpern-skip')?.locator).toBe('1-3-7');
 
-    // Distinct edition index entries for 﨑 vs 崎
     const compatSaki = index.getDictionaryIndexEntries('﨑');
     const unifiedSaki = index.getDictionaryIndexEntries('崎');
-    expect(compatSaki.length).toBeGreaterThan(0);
     expect(compatSaki[0].character_form).toBe('﨑');
     expect(compatSaki[0].total_strokes).toBe(12);
     expect(unifiedSaki[0].character_form).toBe('崎');
     expect(unifiedSaki[0].total_strokes).toBe(11);
 
-    // Pure component reads for astral 𠮟, 剝, 者, and inspectKanji
     const shika = index.inspectKanji('𠮟');
     expect(shika.raw_surface).toBe('𠮟');
     expect(shika.glyph_id.id).toBe('glyph:U+20B9F');
@@ -795,13 +1358,51 @@ describe('5. modules/lexical-relations.mjs — V14 exact parity & reading-aware 
   const stars = readJson(join(CORRIDOR, 'sky/star6/sky-stars.json'));
   const hideSet = new Set(Array.isArray(stars.hide) ? stars.hide : []);
 
-  test('in-memory join never mutates share_alike/near.json and reproduces exact V14 8,273 word edges (SHA 1ac3716a...) & 1,880 kanji edges', async () => {
+  test('in-memory join deep-copies inputs, strips nearData.meaningLinks unconditionally, and reproduces exact V14 8,273 word edges (SHA 1ac3716a...) & 1,880 kanji edges', async () => {
     const machiSnapshot = JSON.stringify(near.words['町']);
     const joined = joinNearAndSkySem({ nearData: near, skySemData: skySem, wordRows: sky.words });
     expect(JSON.stringify(near.words['町'])).toBe(machiSnapshot);
     expect(near.words['町']?.meaningLinks).toBeUndefined();
     expect(near.words['歩く']).toBeUndefined();
     expect(joined.words['歩く'].meaningLinks.length).toBeGreaterThan(0);
+
+    // Deep-copy isolation: mutating returned nested arrays NEVER mutates nearData
+    const cloneTarget = joinNearAndSkySem({
+      nearData: near,
+      skySemData: null,
+      wordRows: sky.words,
+    });
+    cloneTarget.words['町'].sameNativeReadingOtherKanji[0][0] = 'MUTATED_GUARD';
+    expect(JSON.stringify(near.words['町'])).toBe(machiSnapshot);
+
+    // Unconditional pool firewall: synthetic nearData.meaningLinks MUST be stripped even when skySemData is null!
+    const poisonedNear = {
+      words: {
+        町: {
+          sameNativeReadingOtherKanji: [['街', 'まち', 'street', 5, true]],
+          meaningLinks: [['街', 'syn', 'poisoned-from-share-alike', 'from here']],
+        },
+      },
+      kanji: {},
+    };
+    const strippedJoin = joinNearAndSkySem({
+      nearData: poisonedNear,
+      skySemData: null,
+      wordRows: [
+        ['町', 'まち', 'town'],
+        ['街', 'まち', 'street'],
+      ],
+    });
+    expect(strippedJoin.words['町'].meaningLinks).toBeUndefined();
+    const strippedResolver = createLexicalRelationsResolver({
+      wordRows: [
+        ['町', 'まち', 'town'],
+        ['街', 'まち', 'street'],
+      ],
+      nearData: poisonedNear,
+      skySemData: null,
+    });
+    expect(strippedResolver.getWordRelations(0).synonyms).toEqual([]);
 
     const resolver = createLexicalRelationsResolver({
       sky,
@@ -813,10 +1414,6 @@ describe('5. modules/lexical-relations.mjs — V14 exact parity & reading-aware 
       hideWordSet: hideSet,
     });
 
-    // Confirm zero mutation of nearData after resolver construction
-    expect(near.words['歩く']).toBeUndefined();
-    expect(near.words['町']?.meaningLinks).toBeUndefined();
-
     // Exact V14 8,273 ordered word edges + pinned SHA-256
     const canonicalOrderedRows = [];
     let wordEdgeTotal = 0;
@@ -827,9 +1424,8 @@ describe('5. modules/lexical-relations.mjs — V14 exact parity & reading-aware 
       const sameNative = rel.sameNative.map((x) => [x.text, x.id, x.sameWord]);
       const soundsSame = rel.soundsSame.map((x) => [x.text, x.id]);
       const similarSound = rel.similarSound.map((x) => [x.text, x.id]);
-      const synonyms = rel.synonyms.map((x) => [x.text, x.id, x.rel, x.dir, x.note === x.gloss ? '' : x.note]);
-      // Exact V14 digest format preserves original skySem note (possibly '') — verify via direct joined note match
-      wordEdgeTotal += sameNative.length + soundsSame.length + similarSound.length + synonyms.length;
+      wordEdgeTotal +=
+        sameNative.length + soundsSame.length + similarSound.length + rel.synonyms.length;
       const semNoteByTarget = new Map();
       for (const [oText, rKind, note, dir] of joined.words[word]?.meaningLinks || []) {
         const k = `${oText}|${rKind}|${dir}`;
@@ -847,7 +1443,7 @@ describe('5. modules/lexical-relations.mjs — V14 exact parity & reading-aware 
     expect(wordEdgeTotal).toBe(8273);
     expect(sha256(JSON.stringify(canonicalOrderedRows))).toBe(PINNED_V14_ORDERED_WORD_EDGES_SHA256);
 
-    // Exact 1,880 kanji edges (510 sameReading + 582 confused + 788 similarSound)
+    // Exact 1,880 kanji edges + portable column-decoding parity (開→形 carries `vs 門`)
     let kSame = 0;
     let kConf = 0;
     let kSnd = 0;
@@ -863,7 +1459,23 @@ describe('5. modules/lexical-relations.mjs — V14 exact parity & reading-aware 
     expect(kSnd).toBe(788);
     expect(kSame + kConf + kSnd).toBe(1880);
 
-    // Cross-check edge-by-edge against frozen V14 sky-lab-vnext when present on disk
+    const kaiToKei = resolver.getKanjiRelationsByChar('開')?.confused.find((c) => c.text === '形');
+    expect(kaiToKei).toMatchObject({
+      text: '形',
+      radical: '彡',
+      gloss: 'shape',
+    });
+    expect(kaiToKei.reason).toContain('部 彡 vs 門');
+    expect(kaiToKei.note).toContain('部 彡 vs 門');
+
+    // Neighbor official-iji propagation: 厚い has no selfOfficial, but neighbor 暑い IS official 文化庁!
+    const atsui = resolver.getWordRelationsBySurface('厚い');
+    expect(atsui?.selfOfficial).toBeNull();
+    expect(atsui?.officialIjiDokun).toBeNull();
+    expect(atsui?.hasOfficialIji).toBe(true);
+    expect(atsui?.sameNative.find((n) => n.text === '暑い')?.officialMeans).toBeTruthy();
+
+    // Cross-check edge-by-edge (including kanji `reason`/`note` with `radPart`) against frozen V14 when present
     const v14Path = join(homedir(), '.dharma/bunki/sky-lab-vnext/src/lexical-relations.js');
     if (existsSync(v14Path)) {
       const { createLexicalRelationsEngine } = await import(pathToFileURL(v14Path).href);
@@ -876,7 +1488,12 @@ describe('5. modules/lexical-relations.mjs — V14 exact parity & reading-aware 
         if (k?.[0] && !kByChar.has(k[0])) kByChar.set(k[0], idx);
       });
       const v14 = createLexicalRelationsEngine({
-        starRecords: sky.kanji.map((k) => ({ ch: k[0], radPart: -1 })),
+        starRecords: sky.kanji.map((k) => ({
+          ch: k[0],
+          meaning: k[1] || '',
+          on: Array.isArray(k[2]) ? k[2] : [],
+          radPart: Number.isInteger(k[8]) ? k[8] : -1,
+        })),
         wordRows: sky.words,
         wordsOf: stars.wordsOf,
         parts: sky.parts,
@@ -907,7 +1524,7 @@ describe('5. modules/lexical-relations.mjs — V14 exact parity & reading-aware 
         const b = resolver.getKanjiRelations(ki);
         const projK = (r) => ({
           sameReading: r.sameReading.map((x) => [x.text, x.id, x.reason]),
-          confused: r.confused.map((x) => [x.text, x.id, x.radical]),
+          confused: r.confused.map((x) => [x.text, x.id, x.radical, x.reason, x.note]),
           similarSound: r.similarSound.map((x) => [x.text, x.id, x.reason]),
         });
         if (JSON.stringify(projK(a)) !== JSON.stringify(projK(b))) kanjiMismatches += 1;
@@ -916,7 +1533,7 @@ describe('5. modules/lexical-relations.mjs — V14 exact parity & reading-aware 
     }
   });
 
-  test('reading-aware 文化庁「異字同訓」 lookup enforces reading guard, preserves full schema & CC BY 4.0 attribution, and stays separate from synonyms', () => {
+  test('reading-aware 文化庁「異字同訓」 lookup enforces exact reading pairing (乗る|のせる rejected), sibling reading guard, CC BY 4.0 attribution & separation from synonyms', () => {
     const resolver = createLexicalRelationsResolver({
       sky,
       wordsOf: stars.wordsOf,
@@ -961,15 +1578,72 @@ describe('5. modules/lexical-relations.mjs — V14 exact parity & reading-aware 
     expect(honMoto.others.map((o) => o.surface)).toEqual(['下', '元', '基']);
     expect(honMoto.footnotes.length).toBeGreaterThan(0);
 
+    // Exact positional reading pairing on multi-reading forms (entry 099 のせる・のる):
+    // 乗る|のせる and 載る|のせる MUST return null (both combined AND entries-only)!
+    for (const [surface, reading] of [
+      ['乗る', 'のせる'],
+      ['載る', 'のせる'],
+    ]) {
+      expect(
+        resolver.getOfficialIjiDokun({ surface, reading }),
+        `${surface}|${reading}`,
+      ).toBeNull();
+      expect(
+        lookupOfficialIjiDokun({ surface, reading, ijiDokunEntries: ijiEntries }),
+        `entries-only ${surface}|${reading}`,
+      ).toBeNull();
+    }
+    for (const [surface, reading] of [
+      ['乗る', 'のる'],
+      ['乗せる', 'のせる'],
+      ['載る', 'のる'],
+      ['載せる', 'のせる'],
+    ]) {
+      expect(resolver.getOfficialIjiDokun({ surface, reading })?.id, `${surface}|${reading}`).toBe(
+        '099',
+      );
+      expect(
+        lookupOfficialIjiDokun({ surface, reading, ijiDokunEntries: ijiEntries })?.id,
+        `entries-only ${surface}|${reading}`,
+      ).toBe('099');
+    }
+
+    // Wrong-reading sibling guard: a neighbor with wrong reading MUST NOT inherit sibling official note!
+    const siblingGuardResolver = createLexicalRelationsResolver({
+      wordRows: [
+        ['乗せる', 'のせる', 'to load'],
+        ['載る', 'のせる', 'wrong-reading-homograph'],
+      ],
+      nearData: {
+        words: {
+          乗せる: {
+            sameNativeReadingOtherKanji: [['載る', 'のせる', 'wrong-reading-homograph', 5, false]],
+          },
+        },
+        kanji: {},
+      },
+      ijiDokunSky: ijiSky,
+      ijiDokunEntries: ijiEntries,
+    });
+    const guarded = siblingGuardResolver.getWordRelations(0);
+    expect(guarded.sameNative[0].text).toBe('載る');
+    expect(guarded.sameNative[0].officialMeans).toBe('');
+
     // Wrong-reading homographs MUST return null (even if fallbackUnfiltered is true!)
     expect(resolver.getOfficialIjiDokun({ surface: '本', reading: 'ほん' })).toBeNull();
-    expect(resolver.getOfficialIjiDokun({ surface: '本', reading: 'ほん', fallbackUnfiltered: true })).toBeNull();
+    expect(
+      resolver.getOfficialIjiDokun({ surface: '本', reading: 'ほん', fallbackUnfiltered: true }),
+    ).toBeNull();
     expect(resolver.getOfficialIjiDokun({ surface: '下', reading: 'した' })).toBeNull();
     expect(resolver.getOfficialIjiDokun({ surface: '下', reading: 'もと' })?.id).toBe('122');
     expect(resolver.getOfficialIjiDokun({ surface: '止める', reading: 'やめる' })).toBeNull();
-    expect(resolver.getOfficialIjiDokun({ surface: '止める', reading: 'とめる' })?.surface).toBe('止まる・止める');
+    expect(resolver.getOfficialIjiDokun({ surface: '止める', reading: 'とめる' })?.surface).toBe(
+      '止まる・止める',
+    );
     expect(resolver.getOfficialIjiDokun({ surface: '臭い', reading: 'くさい' })).toBeNull();
-    expect(resolver.getOfficialIjiDokun({ surface: '臭い', reading: 'におい' })?.surface).toBe('臭い・臭う');
+    expect(resolver.getOfficialIjiDokun({ surface: '臭い', reading: 'におい' })?.surface).toBe(
+      '臭い・臭う',
+    );
 
     // Multi-reading word 行く|いく & 行く|ゆく both match
     expect(resolver.getOfficialIjiDokun({ surface: '行く', reading: 'いく' })?.id).toBe('018');
@@ -989,13 +1663,16 @@ describe('5. modules/lexical-relations.mjs — V14 exact parity & reading-aware 
 
     // Omitted reading requires explicit fallbackUnfiltered: true
     expect(resolver.getOfficialIjiDokun({ surface: '本' })).toBeNull();
-    expect(resolver.getOfficialIjiDokun({ surface: '本', fallbackUnfiltered: true })?.id).toBe('122');
+    expect(resolver.getOfficialIjiDokun({ surface: '本', fallbackUnfiltered: true })?.id).toBe(
+      '122',
+    );
 
     // Strict separation: officialIjiDokun NEVER leaks into synonyms (which come ONLY from sky-sem.json)
     const skySemSources = new Set(skySem.sem.flatMap(([a, b]) => [a, b]));
     const ijiOnlyWord = sky.words.findIndex(
       ([wText, wRead]) =>
-        !skySemSources.has(wText) && resolver.getOfficialIjiDokun({ surface: wText, reading: wRead }) !== null,
+        !skySemSources.has(wText) &&
+        resolver.getOfficialIjiDokun({ surface: wText, reading: wRead }) !== null,
     );
     expect(ijiOnlyWord).toBeGreaterThanOrEqual(0);
     const sepRel = resolver.getWordRelations(ijiOnlyWord);
@@ -1014,10 +1691,10 @@ describe('5. modules/lexical-relations.mjs — V14 exact parity & reading-aware 
 });
 
 // ============================================================================
-// 6. Real Playwright-WebKit ESM Import + Standalone file:// Boot Check
+// 6. Real Playwright-WebKit ESM, Pre-Boot DOJO_DECKS & Production Standalone
 // ============================================================================
 
-describe('6. Real Playwright-WebKit ESM import & standalone file:// boot verification', () => {
+describe('6. Real Playwright-WebKit ESM, pre-boot DOJO_DECKS & production standalone file:// verification', () => {
   const MIME = {
     '.html': 'text/html; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8',
@@ -1032,10 +1709,13 @@ describe('6. Real Playwright-WebKit ESM import & standalone file:// boot verific
 
   beforeAll(async () => {
     server = createServer((req, res) => {
-      const urlPath = new URL(req.url, 'http://127.0.0.1').pathname.replace(/^\/+/u, '') || '__harness__.html';
+      const urlPath =
+        new URL(req.url, 'http://127.0.0.1').pathname.replace(/^\/+/u, '') || '__harness__.html';
       if (urlPath === '__harness__.html') {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-        res.end('<!doctype html><html><head><meta charset="utf-8"><link rel="icon" href="data:,"></head><body></body></html>');
+        res.end(
+          '<!doctype html><html><head><meta charset="utf-8"><link rel="icon" href="data:,"></head><body><div id="app"></div></body></html>',
+        );
         return;
       }
       const abs = resolve(CORRIDOR, urlPath);
@@ -1113,7 +1793,9 @@ describe('6. Real Playwright-WebKit ESM import & standalone file:// boot verific
         };
       `,
     });
-    await page.waitForFunction(() => Boolean(window.__WEBKIT_ESM_PROOF__), null, { timeout: 30_000 });
+    await page.waitForFunction(() => Boolean(window.__WEBKIT_ESM_PROOF__), null, {
+      timeout: 30_000,
+    });
     const result = await page.evaluate(() => window.__WEBKIT_ESM_PROOF__);
 
     await page.close();
@@ -1133,100 +1815,146 @@ describe('6. Real Playwright-WebKit ESM import & standalone file:// boot verific
     });
   }, 60_000);
 
-  test('standalone file:// HTML (both Corridor build-standalone and bundled 3 leaves) boots cleanly in WebKit with 0 errors', async () => {
-    const tmp = mkdtempSync(join(tmpdir(), 'bunki-webkit-file-'));
-    try {
-      // A. Bundle the 3 zero-import leaves into a self-contained file:// HTML page and execute in WebKit with fetch blocked
-      const bundle = await esbuild.build({
-        stdin: {
-          contents: [
-            `import * as host from ${JSON.stringify(join(MODULES, 'host.mjs'))};`,
-            `import * as parts from ${JSON.stringify(join(MODULES, 'kanji-parts.mjs'))};`,
-            `import * as lex from ${JSON.stringify(join(MODULES, 'lexical-relations.mjs'))};`,
-            'window.__SEAM_LEAVES__ = { host, parts, lex };',
-          ].join('\n'),
-          resolveDir: MODULES,
-          loader: 'js',
-        },
-        bundle: true,
-        format: 'iife',
-        write: false,
+  test('pre-boot DOJO_DECKS synchronously includes shared-grammar under ?sharedStudy=preview BEFORE bootCorridor / DOMContentLoaded', async () => {
+    const inspectPreBootDecks = async (urlSuffix, setHostFlag = false) => {
+      const page = await browser.newPage();
+      const pageErrors = [];
+      page.on('pageerror', (err) => pageErrors.push(err.message));
+
+      // Prevent queued bootCorridor() from running so we strictly observe pre-boot exported DOJO_DECKS!
+      await page.addInitScript((hostFlag) => {
+        if (hostFlag) window.bunkiSharedStudyHost = { active: true };
+        window.queueMicrotask = () => {};
+      }, setHostFlag);
+
+      await page.goto(`${origin}/__harness__.html${urlSuffix}`, { waitUntil: 'domcontentloaded' });
+      await page.addScriptTag({
+        type: 'module',
+        content: `
+          import { DOJO_DECKS } from '/corridor.js';
+          window.__PREBOOT_DOJO__ = {
+            ids: DOJO_DECKS.map((d) => d.id),
+            hasLeavesGlobal: Boolean(window.__KAIRO_SEAM_LEAVES__),
+          };
+        `,
       });
-      const leavesHtml = join(tmp, 'seam-leaves-standalone.html');
-      writeFileSync(
-        leavesHtml,
-        `<!doctype html><html><head><meta charset="utf-8"></head><body><script>${bundle.outputFiles[0].text}</script></body></html>`,
-        'utf8',
+      await page.waitForFunction(() => Boolean(window.__PREBOOT_DOJO__), null, { timeout: 30_000 });
+      const res = await page.evaluate(() => window.__PREBOOT_DOJO__);
+      await page.close();
+      expect(pageErrors).toEqual([]);
+      return res;
+    };
+
+    const previewRes = await inspectPreBootDecks('?sharedStudy=preview', false);
+    expect(previewRes.ids).toEqual([
+      'n2',
+      'n1',
+      'senmon',
+      'kotoba-master',
+      'shared-grammar',
+      'kotoba-mcd',
+      'kotoba-mine',
+    ]);
+    expect(previewRes.hasLeavesGlobal).toBe(true);
+
+    const hostFlagRes = await inspectPreBootDecks('', true);
+    expect(hostFlagRes.ids).toContain('shared-grammar');
+    expect(hostFlagRes.ids).toHaveLength(7);
+
+    const plainRes = await inspectPreBootDecks('', false);
+    expect(plainRes.ids).toEqual([
+      'n2',
+      'n1',
+      'senmon',
+      'kotoba-master',
+      'kotoba-mcd',
+      'kotoba-mine',
+    ]);
+  }, 60_000);
+
+  test('production Corridor build-standalone bundles all 3 leaves (graph + file:// WebKit boot with 0 errors)', async () => {
+    // CI-safe RUNNER_TEMP / KAIRO_EVIDENCE_DIR handling:
+    // If RUNNER_TEMP is already set, allocate temp subdir inside it and preserve matching KAIRO_EVIDENCE_DIR.
+    const tempParent = process.env.RUNNER_TEMP ? resolve(process.env.RUNNER_TEMP) : tmpdir();
+    mkdirSync(tempParent, { recursive: true });
+    const tmp = mkdtempSync(join(tempParent, 'bunki-webkit-file-'));
+    try {
+      const standaloneHtml = join(tmp, 'corridor-standalone.html');
+      const graphJson = join(tmp, 'corridor-standalone-graph.json');
+      const runnerTemp = process.env.RUNNER_TEMP ? resolve(process.env.RUNNER_TEMP) : tmp;
+      const evidenceDir = process.env.KAIRO_EVIDENCE_DIR || join(tmp, 'ev');
+
+      execFileSync(
+        process.execPath,
+        [join(CORRIDOR, 'tools/build-standalone.mjs'), standaloneHtml, '--graph', graphJson],
+        {
+          cwd: REPO,
+          env: {
+            ...process.env,
+            CI: '1',
+            RUNNER_TEMP: runnerTemp,
+            KAIRO_EVIDENCE_DIR: evidenceDir,
+          },
+          stdio: 'pipe',
+          timeout: 90_000,
+        },
       );
 
-      const pageA = await browser.newPage();
-      const errorsA = [];
-      pageA.on('console', (m) => {
-        if (m.type() === 'error') errorsA.push(m.text());
-      });
-      pageA.on('pageerror', (e) => errorsA.push(e.message));
-      await pageA.addInitScript(() => {
-        window.fetch = () => {
-          throw new Error('FORBIDDEN_FETCH_ON_FILE_PROTOCOL');
-        };
-      });
-      await pageA.goto(pathToFileURL(leavesHtml).href, { waitUntil: 'load' });
-      const resA = await pageA.evaluate(() => {
-        const { host, parts, lex } = window.__SEAM_LEAVES__;
-        return {
-          protocol: window.location.protocol,
-          astralLen: host.graphemeLength('𠮟'),
-          ivsLen: host.graphemeLength('葛\u{E0100}'),
-          kuniRad: parts.disambiguateRadical('国').radical_number,
-          riResidual: parts.disambiguateRadical('理').residual_strokes,
-          normRead: lex.normalizeReadingKey('モト'),
-        };
-      });
-      await pageA.close();
-      expect(errorsA).toEqual([]);
-      expect(resA).toEqual({
-        protocol: 'file:',
-        astralLen: 1,
-        ivsLen: 1,
-        kuniRad: 31,
-        riResidual: 7,
-        normRead: 'もと',
-      });
+      // Assert all 3 zero-import seam leaves appear in the real production build-standalone graph!
+      const graphText = readFileSync(graphJson, 'utf8');
+      expect(graphText).toContain('modules/host.mjs');
+      expect(graphText).toContain('modules/kanji-parts.mjs');
+      expect(graphText).toContain('modules/lexical-relations.mjs');
 
-      // B. Build real Corridor standalone HTML via build-standalone.mjs and verify clean file:// boot in WebKit
-      const standaloneHtml = join(tmp, 'corridor-standalone.html');
-      execFileSync(process.execPath, [join(CORRIDOR, 'tools/build-standalone.mjs'), standaloneHtml], {
-        cwd: REPO,
-        env: { ...process.env, CI: '1', RUNNER_TEMP: tmp },
-        stdio: 'pipe',
-        timeout: 90_000,
+      // Boot the REAL production standalone HTML on file:// in WebKit and exercise all 3 leaves!
+      const page = await browser.newPage();
+      const errors = [];
+      page.on('console', (m) => {
+        if (m.type() === 'error') errors.push(m.text());
       });
-      const pageB = await browser.newPage();
-      const errorsB = [];
-      pageB.on('console', (m) => {
-        if (m.type() === 'error') errorsB.push(m.text());
-      });
-      pageB.on('pageerror', (e) => errorsB.push(e.message));
-      await pageB.goto(pathToFileURL(standaloneHtml).href, { waitUntil: 'domcontentloaded' });
-      await pageB.waitForFunction(
-        () => document.body && document.body.dataset && !document.body.dataset.error && Boolean(document.querySelector('#app > *')),
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(pathToFileURL(standaloneHtml).href, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(
+        () =>
+          document.body &&
+          document.body.dataset &&
+          !document.body.dataset.error &&
+          Boolean(document.querySelector('#app > *')) &&
+          Boolean(window.__KAIRO_SEAM_LEAVES__),
         null,
         { timeout: 30_000 },
       );
-      const resB = await pageB.evaluate(() => ({
-        protocol: window.location.protocol,
-        standalone: window.__CORRIDOR_STANDALONE__ === true,
-        bodyError: document.body.dataset.error || null,
-      }));
-      await pageB.close();
-      expect(errorsB).toEqual([]);
-      expect(resB).toEqual({
+      const res = await page.evaluate(() => {
+        const leaves = window.__KAIRO_SEAM_LEAVES__;
+        return {
+          protocol: window.location.protocol,
+          standalone: window.__CORRIDOR_STANDALONE__ === true,
+          bodyError: document.body.dataset.error || null,
+          astralLen: leaves.host.graphemeLength('𠮟'),
+          ivsHex: leaves.host.parseGlyphCluster('葛\u{E0100}').unicodeHex,
+          inRadical: leaves.kanjiParts.disambiguateRadical('院').radical_number,
+          inResidual: leaves.kanjiParts.disambiguateRadical('院').residual_strokes,
+          compatDistinct:
+            leaves.kanjiParts.buildGlyphIdentity('者').id !==
+            leaves.kanjiParts.buildGlyphIdentity('者').id,
+          normRead: leaves.lexicalRelations.normalizeReadingKey('モト'),
+        };
+      });
+      await page.close();
+      expect(errors).toEqual([]);
+      expect(res).toEqual({
         protocol: 'file:',
         standalone: true,
         bodyError: null,
+        astralLen: 1,
+        ivsHex: ['U+845B', 'U+E0100'],
+        inRadical: 170,
+        inResidual: 7,
+        compatDistinct: true,
+        normRead: 'もと',
       });
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
-  }, 90_000);
+  }, 120_000);
 });

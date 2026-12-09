@@ -8,24 +8,24 @@
  *   - NEVER applies NFC or NFKC normalization to Japanese glyph surfaces.
  */
 
-const FORBIDDEN_SCHEME_RE = /^\s*(?:javascript|data|vbscript|blob|about)\s*:/iu;
-const ANY_SCHEME_RE = /^\s*([a-z][a-z0-9+.-]*)\s*:/iu;
+const HOST_FORBIDDEN_SCHEME_RE = /^\s*(?:javascript|data|vbscript|blob|about)\s*:/iu;
+const HOST_ANY_SCHEME_RE = /^\s*([a-z][a-z0-9+.-]*)\s*:/iu;
 
-let cachedSegmenter;
-let segmenterChecked = false;
+let hostCachedSegmenter;
+let hostSegmenterChecked = false;
 
-function getGraphemeSegmenter() {
-  if (!segmenterChecked) {
-    segmenterChecked = true;
+function hostGetGraphemeSegmenter() {
+  if (!hostSegmenterChecked) {
+    hostSegmenterChecked = true;
     try {
       if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
-        cachedSegmenter = new Intl.Segmenter('ja', { granularity: 'grapheme' });
+        hostCachedSegmenter = new Intl.Segmenter('ja', { granularity: 'grapheme' });
       }
     } catch {
-      cachedSegmenter = null;
+      hostCachedSegmenter = null;
     }
   }
-  return cachedSegmenter || null;
+  return hostCachedSegmenter || null;
 }
 
 /** Own-property check safe against prototype pollution and null-prototype objects. */
@@ -63,6 +63,41 @@ export function freezeDeep(value, seen = new WeakSet()) {
   return value;
 }
 
+/**
+ * Pure, acyclic predicate checking whether Corridor is running in shared-study
+ * mode (either via an injected `bunkiSharedStudyHost` or `?sharedStudy=preview`).
+ * Safe to invoke during module evaluation without touching cyclic imports.
+ */
+export function isSharedStudyUrlActive(searchOverride, hostActiveOverride) {
+  if (hostActiveOverride !== undefined || searchOverride !== undefined) {
+    if (hostActiveOverride) return true;
+    try {
+      return (
+        new globalThis.URLSearchParams(String(searchOverride || '')).get('sharedStudy') ===
+        'preview'
+      );
+    } catch {
+      return false;
+    }
+  }
+  try {
+    if (typeof globalThis !== 'undefined') {
+      if (globalThis.bunkiSharedStudyHost || globalThis.window?.bunkiSharedStudyHost) return true;
+      const search =
+        typeof globalThis.location?.search === 'string'
+          ? globalThis.location.search
+          : typeof globalThis.window?.location?.search === 'string'
+            ? globalThis.window.location.search
+            : '';
+      if (!search) return false;
+      return new globalThis.URLSearchParams(search).get('sharedStudy') === 'preview';
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 /** True for UTF-16 lone surrogate code units (not valid Unicode scalar values). */
 export function isSurrogateCodePoint(cp) {
   return Number.isInteger(cp) && cp >= 0xd800 && cp <= 0xdfff;
@@ -74,8 +109,26 @@ export function isVariationSelectorCodePoint(cp) {
   return (cp >= 0xfe00 && cp <= 0xfe0f) || (cp >= 0xe0100 && cp <= 0xe01ef);
 }
 
+function hostIsLineBreakCodePoint(cp) {
+  return cp === 0x0a || cp === 0x0d || cp === 0x2028 || cp === 0x2029;
+}
+
+function hostEndsWithLineBreak(cluster) {
+  const cps = Array.from(cluster);
+  if (cps.length === 0) return false;
+  return hostIsLineBreakCodePoint(cps[cps.length - 1].codePointAt(0));
+}
+
+function hostIsHalfwidthKanaBase(cp) {
+  return cp >= 0xff66 && cp <= 0xff9d;
+}
+
+function hostIsHalfwidthSoundMark(cp) {
+  return cp === 0xff9e || cp === 0xff9f;
+}
+
 /** True for combining marks that attach to a preceding base scalar in fallback segmentation. */
-function isCombiningExtendCodePoint(cp) {
+function hostIsCombiningExtendCodePoint(cp) {
   if (!Number.isInteger(cp)) return false;
   return (
     isVariationSelectorCodePoint(cp) ||
@@ -135,8 +188,9 @@ export function splitCodePoints(str) {
 
 /**
  * Deterministic grapheme splitter fallback that keeps Variation Selectors
- * (U+FE00..U+FE0F), IVS (U+E0100..U+E01EF), combining marks, and ZWJ sequences
- * attached to their base scalar without relying on `Intl.Segmenter`.
+ * (U+FE00..U+FE0F), IVS (U+E0100..U+E01EF), combining marks, half-width voiced
+ * kana marks (`ｶﾞ`), and ZWJ sequences attached to their base scalar without
+ * crossing line breaks or relying on `Intl.Segmenter`.
  */
 export function splitGraphemesFallback(str) {
   const cps = splitCodePoints(str);
@@ -151,20 +205,36 @@ export function splitGraphemesFallback(str) {
       joinNext = cp === 0x200d;
       continue;
     }
-    if (joinNext) {
+    const prevCluster = out[out.length - 1];
+    // Preserve CRLF as one line-break cluster
+    if (cp === 0x0a && prevCluster === '\r') {
+      out[out.length - 1] += ch;
+      joinNext = false;
+      continue;
+    }
+    if (joinNext && !hostIsLineBreakCodePoint(cp)) {
       out[out.length - 1] += ch;
       joinNext = cp === 0x200d;
       continue;
     }
-    if (cp === 0x200d) {
+    if (cp === 0x200d && !hostEndsWithLineBreak(prevCluster)) {
       out[out.length - 1] += ch;
       joinNext = true;
       continue;
     }
-    if (isCombiningExtendCodePoint(cp)) {
+    if (hostIsCombiningExtendCodePoint(cp) && !hostEndsWithLineBreak(prevCluster)) {
       out[out.length - 1] += ch;
       continue;
     }
+    if (hostIsHalfwidthSoundMark(cp) && !hostEndsWithLineBreak(prevCluster)) {
+      const prevScalars = Array.from(prevCluster);
+      const lastPrevCp = prevScalars[prevScalars.length - 1].codePointAt(0);
+      if (hostIsHalfwidthKanaBase(lastPrevCp)) {
+        out[out.length - 1] += ch;
+        continue;
+      }
+    }
+    joinNext = false;
     out.push(ch);
   }
   return out;
@@ -172,25 +242,31 @@ export function splitGraphemesFallback(str) {
 
 /**
  * Split a string into grapheme clusters, keeping Variation Selectors and IVS
- * sequences attached to their base scalar across Node, Chromium, and WebKit.
+ * sequences attached to their base scalar (never across line breaks) across
+ * Node, Chromium, and WebKit.
  */
 export function splitGraphemes(str) {
   if (str === null || str === undefined) return [];
   const text = String(str);
   if (text.length === 0) return [];
-  const segmenter = getGraphemeSegmenter();
+  const segmenter = hostGetGraphemeSegmenter();
   if (!segmenter) return splitGraphemesFallback(text);
 
   const raw = [];
   for (const part of segmenter.segment(text)) {
     raw.push(part.segment);
   }
-  // Post-pass guarantee: never leave a Variation Selector or IVS detached.
+  // Post-pass guarantee: keep a Variation Selector / IVS attached to a non-linebreak base.
   const merged = [];
   for (const seg of raw) {
     const segCps = Array.from(seg);
     const firstCp = segCps[0]?.codePointAt(0);
-    if (merged.length > 0 && segCps.length === 1 && isVariationSelectorCodePoint(firstCp)) {
+    if (
+      merged.length > 0 &&
+      segCps.length === 1 &&
+      isVariationSelectorCodePoint(firstCp) &&
+      !hostEndsWithLineBreak(merged[merged.length - 1])
+    ) {
       merged[merged.length - 1] += seg;
     } else {
       merged.push(seg);
@@ -217,7 +293,9 @@ export function parseGlyphCluster(raw) {
   for (const scalar of scalars) {
     const cp = scalar.codePointAt(0);
     if (isSurrogateCodePoint(cp)) {
-      throw new TypeError(`Lone UTF-16 surrogate rejected in glyph cluster: ${formatUnicodeHex(cp)}`);
+      throw new TypeError(
+        `Lone UTF-16 surrogate rejected in glyph cluster: ${formatUnicodeHex(cp)}`,
+      );
     }
     codePoints.push(cp);
   }
@@ -265,7 +343,7 @@ export function extractHanClusters(str) {
 // Safe Asset Path / URL Normalization & Dependency-Injected Host Boundary
 // ============================================================================
 
-function hasControlCodePoint(str) {
+function hostHasControlCodePoint(str) {
   for (const ch of splitCodePoints(str)) {
     const cp = ch.codePointAt(0);
     if (cp < 0x20 || cp === 0x7f) return true;
@@ -273,72 +351,137 @@ function hasControlCodePoint(str) {
   return false;
 }
 
+function hostSplitPathAndSuffix(str) {
+  const idx = str.search(/[?#]/u);
+  if (idx === -1) return { pathOnly: str, suffix: '' };
+  return { pathOnly: str.slice(0, idx), suffix: str.slice(idx) };
+}
+
+function hostHasUnsafeRawSegments(rawPathPortion) {
+  if (rawPathPortion.includes('\\')) return true;
+  const rawSegs = rawPathPortion.split('/');
+  if (rawSegs.some((seg) => seg === '..')) return true;
+  // Also reject percent-encoded slashes/backslashes/dot-dots in any segment
+  for (const seg of rawSegs) {
+    let decodedSeg;
+    try {
+      decodedSeg = decodeURIComponent(seg);
+    } catch {
+      return true;
+    }
+    if (
+      decodedSeg === '..' ||
+      decodedSeg.includes('/') ||
+      decodedSeg.includes('\\') ||
+      hostHasControlCodePoint(decodedSeg)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Normalize and validate a relative asset path (or explicit http/https URL when
- * `allowHttpOrigin` is true). Always rejects `..` traversal (raw or encoded),
- * backslashes, control characters, protocol-relative `//`, and `javascript:`/`data:` schemes.
+ * `allowHttpOrigin` is true).
+ *
+ * Pre-canonicalization checks run BEFORE any `new URL(...)` normalization:
+ *   - Rejects `..` traversal (including `a/../b.json` and `%2e%2e`)
+ *   - Rejects encoded `/` or `\`, raw `\`, control chars, protocol-relative `//`
+ *   - Rejects dangerous schemes (`javascript:`, `data:`, `vbscript:`, `blob:`, `about:`),
+ *     including disguised forms like `./javascript:alert(1)`
+ *   - Preserves BOTH `?query` AND `#fragment` cleanly.
  */
-export function normalizeAssetPath(rawPath, { allowHttpOrigin = false } = {}) {
+export function normalizeAssetPath(
+  rawPath,
+  { allowHttpOrigin = false, allowFileOrigin = false } = {},
+) {
   if (typeof rawPath !== 'string' || rawPath.trim().length === 0) {
     throw new TypeError('Asset path must be a non-empty string');
   }
   const trimmed = rawPath.trim();
-  if (hasControlCodePoint(trimmed) || trimmed.includes('\\')) {
+  if (hostHasControlCodePoint(trimmed) || trimmed.includes('\\')) {
     throw new TypeError(`Unsafe asset path rejected: ${trimmed}`);
   }
-  if (FORBIDDEN_SCHEME_RE.test(trimmed)) {
+  if (HOST_FORBIDDEN_SCHEME_RE.test(trimmed)) {
     throw new TypeError(`Forbidden URL scheme in asset path: ${trimmed}`);
   }
   if (trimmed.startsWith('//')) {
     throw new TypeError(`Protocol-relative asset URL rejected: ${trimmed}`);
   }
 
-  let decodedCheck = trimmed;
+  let decodedCheck;
   try {
     decodedCheck = decodeURIComponent(trimmed);
   } catch {
     throw new TypeError(`Malformed percent-encoding in asset path: ${trimmed}`);
   }
-  if (hasControlCodePoint(decodedCheck) || decodedCheck.includes('\\') || FORBIDDEN_SCHEME_RE.test(decodedCheck)) {
+  if (
+    hostHasControlCodePoint(decodedCheck) ||
+    decodedCheck.includes('\\') ||
+    HOST_FORBIDDEN_SCHEME_RE.test(decodedCheck)
+  ) {
     throw new TypeError(`Unsafe encoded asset path rejected: ${trimmed}`);
   }
 
-  const schemeMatch = trimmed.match(ANY_SCHEME_RE);
+  const schemeMatch = trimmed.match(HOST_ANY_SCHEME_RE);
   if (schemeMatch) {
     const scheme = schemeMatch[1].toLowerCase();
-    if (!allowHttpOrigin || (scheme !== 'http' && scheme !== 'https')) {
+    const schemeAllowed =
+      (allowHttpOrigin && (scheme === 'http' || scheme === 'https')) ||
+      (allowFileOrigin && scheme === 'file');
+    if (!schemeAllowed) {
       throw new TypeError(`Unsupported URL scheme '${scheme}:' in asset path`);
     }
+    // Check raw path portion BEFORE `new URL(...)` collapses `a/../b`!
+    const afterScheme = trimmed.slice(schemeMatch[0].length);
+    const { pathOnly: afterSchemePath } = hostSplitPathAndSuffix(afterScheme);
+    if (scheme === 'http' || scheme === 'https') {
+      if (!afterSchemePath.startsWith('//')) {
+        throw new TypeError(`Malformed ${scheme} asset URL: ${trimmed}`);
+      }
+      const slashIdx = afterSchemePath.indexOf('/', 2);
+      const rawUrlPath = slashIdx === -1 ? '' : afterSchemePath.slice(slashIdx);
+      if (rawUrlPath && hostHasUnsafeRawSegments(rawUrlPath)) {
+        throw new TypeError(`Path traversal rejected in URL: ${trimmed}`);
+      }
+    } else if (hostHasUnsafeRawSegments(afterSchemePath)) {
+      throw new TypeError(`Path traversal rejected in file URL: ${trimmed}`);
+    }
     const parsed = new globalThis.URL(trimmed);
-    const decodedPath = decodeURIComponent(parsed.pathname);
-    if (decodedPath.split('/').some((seg) => seg === '..')) {
+    if (hostHasUnsafeRawSegments(parsed.pathname)) {
       throw new TypeError(`Path traversal rejected in URL: ${trimmed}`);
     }
     return parsed.href;
   }
 
-  const [pathOnly, suffix = ''] = trimmed.split(/(?=[?#])/u);
-  const rawSegments = pathOnly.split('/');
-  const decodedSegments = decodeURIComponent(pathOnly).split('/');
-  if (rawSegments.some((seg) => seg === '..') || decodedSegments.some((seg) => seg === '..')) {
-    throw new TypeError(`Path traversal '..' rejected in asset path: ${trimmed}`);
-  }
+  const { pathOnly, suffix } = hostSplitPathAndSuffix(trimmed);
   if (pathOnly.startsWith('/')) {
-    throw new TypeError(`Absolute filesystem/root path rejected; use relative asset path: ${trimmed}`);
+    throw new TypeError(
+      `Absolute filesystem/root path rejected; use relative asset path: ${trimmed}`,
+    );
+  }
+  if (hostHasUnsafeRawSegments(pathOnly)) {
+    throw new TypeError(`Path traversal '..' rejected in asset path: ${trimmed}`);
   }
 
   const cleanSegments = [];
-  for (const seg of rawSegments) {
+  for (const seg of pathOnly.split('/')) {
     if (!seg || seg === '.') continue;
     cleanSegments.push(seg);
   }
   if (cleanSegments.length === 0) {
     throw new TypeError(`Asset path resolves to empty target: ${trimmed}`);
   }
-  return `${cleanSegments.join('/')}${suffix}`;
+  const normalizedPath = cleanSegments.join('/');
+  // Catch disguised schemes after stripping leading `./` (e.g. `./javascript:alert(1)`)
+  if (HOST_FORBIDDEN_SCHEME_RE.test(normalizedPath) || HOST_ANY_SCHEME_RE.test(normalizedPath)) {
+    throw new TypeError(`Disguised URL scheme rejected in relative asset path: ${trimmed}`);
+  }
+  return `${normalizedPath}${suffix}`;
 }
 
-function createMemoryStorage() {
+function hostCreateMemoryStorage() {
   const store = new Map();
   return {
     getItem(key) {
@@ -354,9 +497,18 @@ function createMemoryStorage() {
   };
 }
 
-function defaultStorageAdapter() {
-  const fallback = createMemoryStorage();
-  const tryLocal = () => {
+/**
+ * Create a quota-resilient storage adapter wrapping an optional backing store
+ * (defaulting lazily to `globalThis.localStorage`). When `setItem` throws
+ * (e.g. `QuotaExceededError`), writes are stored in an in-memory overlay and
+ * subsequent `getItem` calls read the overlay instead of stale backing data.
+ */
+export function createSafeStorage(backingStorage) {
+  const fallback = hostCreateMemoryStorage();
+  const fallbackKeys = new Set();
+
+  const resolveBacking = () => {
+    if (backingStorage !== undefined) return backingStorage;
     try {
       if (typeof globalThis !== 'undefined' && globalThis.localStorage) {
         return globalThis.localStorage;
@@ -366,43 +518,64 @@ function defaultStorageAdapter() {
     }
     return null;
   };
+
   return {
     getItem(key) {
-      const ls = tryLocal();
+      const k = String(key);
+      if (fallbackKeys.has(k)) {
+        return fallback.getItem(k);
+      }
+      const ls = resolveBacking();
       if (ls) {
         try {
-          return ls.getItem(key);
+          return ls.getItem(k);
         } catch {
-          return fallback.getItem(key);
+          return fallback.getItem(k);
         }
       }
-      return fallback.getItem(key);
+      return fallback.getItem(k);
     },
     setItem(key, value) {
-      const ls = tryLocal();
+      const k = String(key);
+      const v = String(value);
+      const ls = resolveBacking();
       if (ls) {
         try {
-          ls.setItem(key, value);
+          ls.setItem(k, v);
+          fallbackKeys.delete(k);
+          fallback.removeItem(k);
           return;
         } catch {
-          /* fall through to in-memory fallback */
+          /* quota exceeded / private mode → persist in overlay */
         }
       }
-      fallback.setItem(key, value);
+      fallback.setItem(k, v);
+      fallbackKeys.add(k);
     },
     removeItem(key) {
-      const ls = tryLocal();
+      const k = String(key);
+      fallbackKeys.delete(k);
+      fallback.removeItem(k);
+      const ls = resolveBacking();
       if (ls) {
         try {
-          ls.removeItem(key);
-          return;
+          ls.removeItem(k);
         } catch {
-          /* fall through */
+          /* ignore backing removal failure */
         }
       }
-      fallback.removeItem(key);
     },
   };
+}
+
+function hostParseBaseUrlOrigin(baseUrl) {
+  if (!baseUrl || !HOST_ANY_SCHEME_RE.test(baseUrl)) return null;
+  try {
+    const parsed = new globalThis.URL(baseUrl);
+    return { protocol: parsed.protocol, origin: parsed.origin };
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -412,12 +585,17 @@ function defaultStorageAdapter() {
 export function createCorridorHost(deps = {}) {
   const baseUrl = typeof deps.baseUrl === 'string' ? deps.baseUrl : '';
   const allowHttpOrigin = Boolean(deps.allowHttpOrigin);
+  const allowCrossOrigin = Boolean(deps.allowCrossOrigin);
+  const baseMeta = hostParseBaseUrlOrigin(baseUrl);
+  const baseIsFile = baseMeta?.protocol === 'file:';
+  const baseIsHttp = baseMeta?.protocol === 'http:' || baseMeta?.protocol === 'https:';
+
   const customResolve = typeof deps.resolveAssetUrl === 'function' ? deps.resolveAssetUrl : null;
   const customFetchJson = typeof deps.fetchJson === 'function' ? deps.fetchJson : null;
   const rawFetch = typeof deps.fetch === 'function' ? deps.fetch : null;
   const nowFn = typeof deps.now === 'function' ? deps.now : () => Date.now();
   const onErrorFn = typeof deps.onError === 'function' ? deps.onError : null;
-  const storageAdapter = deps.storage || defaultStorageAdapter();
+  const storageAdapter = deps.storage || createSafeStorage();
 
   const prefersReducedMotionFn =
     typeof deps.prefersReducedMotion === 'function'
@@ -441,22 +619,70 @@ export function createCorridorHost(deps = {}) {
           }
         };
 
-  function resolveAssetUrl(rawPath) {
-    const normalized = normalizeAssetPath(rawPath, { allowHttpOrigin });
-    if (customResolve) {
-      const resolved = customResolve(normalized);
-      if (typeof resolved !== 'string' || resolved.length === 0) {
-        throw new TypeError('resolveAssetUrl returned an invalid URL');
-      }
-      if (FORBIDDEN_SCHEME_RE.test(resolved)) {
-        throw new TypeError(`Forbidden resolved URL scheme: ${resolved}`);
-      }
-      return resolved;
+  function validateFinalResolvedUrl(resolved) {
+    if (typeof resolved !== 'string' || resolved.trim().length === 0) {
+      throw new TypeError('resolveAssetUrl returned an invalid URL');
     }
-    if (!baseUrl) return normalized;
-    if (ANY_SCHEME_RE.test(normalized)) return normalized;
+    const candidate = resolved.trim();
+    if (hostHasControlCodePoint(candidate) || candidate.includes('\\')) {
+      throw new TypeError(`Unsafe resolved URL rejected: ${candidate}`);
+    }
+    if (HOST_FORBIDDEN_SCHEME_RE.test(candidate) || candidate.startsWith('//')) {
+      throw new TypeError(`Forbidden resolved URL scheme: ${candidate}`);
+    }
+    const schemeMatch = candidate.match(HOST_ANY_SCHEME_RE);
+    if (schemeMatch) {
+      const scheme = schemeMatch[1].toLowerCase();
+      if (scheme === 'http' || scheme === 'https') {
+        if (!allowHttpOrigin && !baseIsHttp) {
+          throw new TypeError(`Cross-origin/absolute HTTP URL rejected: ${candidate}`);
+        }
+        const normalizedHttp = normalizeAssetPath(candidate, { allowHttpOrigin: true });
+        if (baseIsHttp && !allowCrossOrigin) {
+          const parsed = new globalThis.URL(normalizedHttp);
+          if (parsed.origin !== baseMeta.origin) {
+            throw new TypeError(
+              `Cross-origin resolved URL rejected (${parsed.origin} !== ${baseMeta.origin})`,
+            );
+          }
+        }
+        return normalizedHttp;
+      }
+      if (scheme === 'file') {
+        if (!baseIsFile) {
+          throw new TypeError(`Unexpected file: scheme in resolved URL: ${candidate}`);
+        }
+        return normalizeAssetPath(candidate, { allowFileOrigin: true });
+      }
+      throw new TypeError(`Unsupported resolved URL scheme '${scheme}:'`);
+    }
+    // Relative or root-relative URL (e.g. '/data/...' when baseUrl === '/')
+    const { pathOnly } = hostSplitPathAndSuffix(candidate);
+    if (hostHasUnsafeRawSegments(pathOnly)) {
+      throw new TypeError(`Path traversal rejected in resolved URL: ${candidate}`);
+    }
+    const withoutLeadingSlash = pathOnly.replace(/^\/+/u, '');
+    if (
+      HOST_FORBIDDEN_SCHEME_RE.test(withoutLeadingSlash) ||
+      HOST_ANY_SCHEME_RE.test(withoutLeadingSlash)
+    ) {
+      throw new TypeError(`Disguised URL scheme in resolved URL: ${candidate}`);
+    }
+    return candidate;
+  }
+
+  function resolveAssetUrl(rawPath) {
+    const normalized = normalizeAssetPath(rawPath, {
+      allowHttpOrigin,
+      allowFileOrigin: baseIsFile,
+    });
+    if (customResolve) {
+      return validateFinalResolvedUrl(customResolve(normalized));
+    }
+    if (!baseUrl) return validateFinalResolvedUrl(normalized);
+    if (HOST_ANY_SCHEME_RE.test(normalized)) return validateFinalResolvedUrl(normalized);
     const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
-    return `${base}${normalized}`;
+    return validateFinalResolvedUrl(`${base}${normalized}`);
   }
 
   function reportError(error, context = {}) {
@@ -471,12 +697,26 @@ export function createCorridorHost(deps = {}) {
 
   const jsonCache = new Map();
 
-  async function defaultLoadJson(url, options) {
+  function buildFetchInit(options) {
+    if (!options || typeof options !== 'object') return undefined;
+    const init = {};
+    let hasKeys = false;
+    for (const [key, value] of Object.entries(options)) {
+      if (key === 'memoize') continue;
+      // Boolean `cache` is our host-memoization flag, NOT Fetch's string RequestCache mode!
+      if (key === 'cache' && typeof value === 'boolean') continue;
+      init[key] = value;
+      hasKeys = true;
+    }
+    return hasKeys ? init : undefined;
+  }
+
+  async function defaultLoadJson(url, fetchInit) {
     const fetcher = rawFetch || (typeof globalThis.fetch === 'function' ? globalThis.fetch : null);
     if (!fetcher) {
       throw new Error(`No fetch implementation available to load ${url}`);
     }
-    const response = await fetcher(url, options);
+    const response = fetchInit === undefined ? await fetcher(url) : await fetcher(url, fetchInit);
     if (!response || !response.ok) {
       const status = response ? response.status : 'no-response';
       throw new Error(`Failed to fetch JSON ${url} (${status})`);
@@ -493,24 +733,31 @@ export function createCorridorHost(deps = {}) {
       return Promise.reject(err);
     }
 
-    const useCache = options.cache !== false;
-    if (useCache && jsonCache.has(url)) {
+    const useMemo =
+      typeof options.memoize === 'boolean'
+        ? options.memoize
+        : typeof options.cache === 'boolean'
+          ? options.cache
+          : true;
+    const fetchInit = buildFetchInit(options);
+
+    if (useMemo && jsonCache.has(url)) {
       return jsonCache.get(url);
     }
 
     const loader = customFetchJson
-      ? Promise.resolve().then(() => customFetchJson(url, options))
-      : defaultLoadJson(url, options);
+      ? Promise.resolve().then(() => customFetchJson(url, fetchInit))
+      : defaultLoadJson(url, fetchInit);
 
     const tracked = loader.catch((err) => {
-      if (useCache && jsonCache.get(url) === tracked) {
+      if (useMemo && jsonCache.get(url) === tracked) {
         jsonCache.delete(url);
       }
       reportError(err, { phase: 'fetchJson', url, rawPath });
       throw err;
     });
 
-    if (useCache) jsonCache.set(url, tracked);
+    if (useMemo) jsonCache.set(url, tracked);
     return tracked;
   }
 
