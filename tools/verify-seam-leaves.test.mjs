@@ -492,6 +492,34 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
         code: "import { bVal } from './b.mjs';\nfunction* g() { yield* [0, bVal]; }\nexport const first = g().next();\n",
       },
       {
+        name: 'sound conservative whole-body: single .next() catches later yield bVal',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield 0; yield bVal; }\nexport const first = g().next();\n",
+      },
+      {
+        name: 'sound conservative whole-body: single destructuring [x] = g() catches later yield bVal',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield 0; yield bVal; }\nlet x;\n[x] = g();\nvoid x;\n",
+      },
+      {
+        name: 'sound conservative may-point-to: untaken branch reassignment alias = h() never erases g',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nfunction* h() { yield 1; }\nlet alias = g();\nif (false) alias = h();\nalias.next();\n",
+      },
+      {
+        name: 'sound conservative may-point-to: untaken branch reassignment alias = null never erases g',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nlet alias = g();\nif (false) alias = null;\nalias.next();\n",
+      },
+      {
+        name: 'sound conservative receiver snapshot: alias.next(alias = h()) consumes pre-argument receiver g',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nfunction* h() { yield 1; }\nlet alias = g();\nalias.next(alias = h());\n",
+      },
+      {
+        name: 'sound conservative whole-body: yield inside if-block reaches subsequent void bVal',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { if (true) { yield 0; void bVal; } }\nconst it = g();\nit.next();\nit.next();\n",
+      },
+      {
+        name: 'sound conservative whole-body: nested try/finally with yielding finally catches outer finally void bVal',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { try { try { yield 0; } finally { yield 1; } } finally { yield 2; void bVal; } }\nconst it = g();\nit.next();\nit.return();\nconst [] = it;\nit.next();\n",
+      },
+      {
         name: 'default export expr',
         code: "import { bVal } from './b.mjs';\nexport default bVal;\n",
       },
@@ -528,9 +556,11 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
           });
         }
 
-        // Positive controls: lexical shadowing, deferred bodies, uniterated generators,
-        // single .next() stopping at first yield, fresh .return()/.throw(), explicit non-undefined arg,
-        // and derived class constructor returning without super() MUST ALL PASS!
+        // Positive controls under the sound conservative static contract:
+        // lexical shadowing, deferred functions/classes, uniterated generators,
+        // fresh unstarted .return()/.throw()/empty destructuring, provably-non-undefined
+        // explicit literal arg (without re-checking params on .next()), and derived
+        // class explicit constructor with ZERO syntactic super() MUST ALL PASS!
         writeFileSync(
           join(dir, 'modules/a.mjs'),
           [
@@ -542,11 +572,12 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
             'function* deferredGen() { yield bVal; }',
             'const genIter = deferredGen();',
             'void genIter;',
-            'function* twoStepGen() { yield 0; yield bVal; }',
-            'const firstOnly = twoStepGen().next();',
-            'void firstOnly;',
             'const neverStartedRet = deferredGen().return();',
             'void neverStartedRet;',
+            'const unstartedVar = deferredGen();',
+            'unstartedVar.return();',
+            'const [] = unstartedVar;',
+            '[] = deferredGen();',
             'function* freshThrowGen() { yield bVal; }',
             'try { freshThrowGen().throw(new Error("e")); } catch {}',
             'function withDefault(x = bVal) { return x; }',
@@ -555,33 +586,6 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
             'function* genWithDefault(x = bVal) { yield x; }',
             'const genExplicitArg = genWithDefault(1);',
             'genExplicitArg.next();',
-            'let singleDestructured;',
-            '[singleDestructured] = twoStepGen();',
-            'void singleDestructured;',
-            'const [constSingleDestructured] = twoStepGen();',
-            'void constSingleDestructured;',
-            'const closedAfterDestruct = twoStepGen();',
-            'const [closedFirst] = closedAfterDestruct;',
-            'void closedFirst;',
-            'closedAfterDestruct.next();',
-            'const closedUnstarted = deferredGen();',
-            'const [] = closedUnstarted;',
-            'closedUnstarted.next();',
-            'function* tryReturnFinallyGen() { try { yield 0; return; } finally { void bVal; } }',
-            'const suspendedBeforeReturn = tryReturnFinallyGen();',
-            'suspendedBeforeReturn.next();',
-            'function* finallyYieldGen() { try { yield 0; } finally { yield 1; void bVal; } }',
-            'const pausedInFinally = finallyYieldGen();',
-            'pausedInFinally.next();',
-            'pausedInFinally.return();',
-            'const closedInFinally = finallyYieldGen();',
-            'closedInFinally.next();',
-            'closedInFinally.return();',
-            'closedInFinally.return();',
-            'closedInFinally.next();',
-            'function* staticArrayYieldStarGen() { yield* [0]; yield bVal; }',
-            'const [fromStaticArray] = staticArrayYieldStarGen();',
-            'void fromStaticArray;',
             'class BaseWithField { x = bVal; constructor() { void bVal; } }',
             'class SubNoSuper extends BaseWithField { y = bVal; constructor() { return {}; } }',
             'const noSuperInst = new SubNoSuper();',

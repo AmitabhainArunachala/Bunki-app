@@ -18,17 +18,34 @@
  *      - Swapping one cycle edge for a different edge (same count) -> FAIL (exit 2).
  *   3. Enforces the pinned ZERO-IMPORT LEAF LIST (`zeroImportLeaves`):
  *      - Every listed leaf must have 0 static imports, 0 `export ... from`, 0 dynamic `import()`.
- *   4. Enforces AST ZERO-TOP-LEVEL-TDZ on every file participating in a cycle:
+ *   4. Enforces AST ZERO-TOP-LEVEL-TDZ on every file participating in a cycle using an
+ *      explicitly **sound conservative (over-approximating) static contract**:
  *      - Tracks lexical environments (`declEnv`) for module-level AND block-local functions,
- *        arrows, classes, and generator iterators.
- *      - Evaluates called functions/arrows in their DECLARATION scope (not caller's shadows).
+ *        arrows, classes, and may-point-to generator iterator sets (`Set<{ node, declEnv, started }>`).
+ *      - Evaluates called functions/arrows in their DECLARATION scope (never masked by caller shadows).
  *      - Follows IIFEs, comma-expression IIFEs `(0, () => cyclic)()`, `.call`/`.apply`,
- *        local sync calls, class instantiation (`new C()`, `new class { x = cyclic }()`)
- *        including inherited superclass instance fields & constructors, computed property keys,
- *        class `extends` / static fields / static blocks, and default exports.
- *      - Evaluates generator parameter defaults synchronously at call time, keeps uniterated
- *        generator bodies deferred, and walks directly consumed generators (`g().next()`,
- *        `[...g()]`, `for (const x of g())`, `Array.from(g())`, destructuring).
+ *        local sync calls, computed property keys, class `extends` / static fields / static blocks,
+ *        and default exports.
+ *      - Class instantiation (`new C()`, `new Sub()`, `new class { x = cyclic }()`):
+ *        - Any derived class with no explicit constructor (implicit `super()`) or any syntactic
+ *          `super(...)` in constructor parameter binding patterns, non-suppressed defaults,
+ *          body, or constructor IIFEs conservatively walks superclass instance fields & constructor
+ *          (no runtime object-destructuring partial evaluation).
+ *        - An explicit derived constructor with ZERO syntactic `super(...)` (e.g., `constructor() { return {}; }`)
+ *          skips superclass instance fields & constructor.
+ *      - Generators & iterators (sound whole-body over-approximation — no fragile yield-step simulation):
+ *        - Variable bindings map to may-point-to sets; reassignments UNION targets (never erasing
+ *          targets from untaken branches), and `receiver.next/return(args)` snapshots the receiver's
+ *          may-point-to set BEFORE walking call arguments.
+ *        - Deferred (body NOT walked): uninvoked functions/arrows/classes, uniterated generator
+ *          creation (`const it = g()` — checks parameter defaults with provably-non-undefined
+ *          literal skipping, skips body), and fresh unstarted `g().return()` / `g().throw()` /
+ *          `const [] = unstartedIt`.
+ *        - Consumed (ENTIRE generator body conservatively walked in full — all branches,
+ *          `try`/`catch`/`finally`, all `yield` and `yield*` expressions, without re-checking
+ *          already-evaluated creation parameters): ANY `.next()`, `[...g()]`, `for..of`,
+ *          non-empty array destructuring `[x] = g()` / `const [x] = g()`, `Array.from(g())`,
+ *          `new Set(g())`, `new Map(g())`, or `.return()` / `[] = it` on a started iterator.
  *   5. CLI modes:
  *      - default: verify current graph against ratchet (exit 0 pass, exit 2 fail)
  *      - `--base-ratchet <path>` / `--base-git-ref <ref>`: enforce monotonic shrinkage vs base
@@ -641,7 +658,7 @@ function createScopeEnv(parent = null) {
     shadowed: new Set(),
     functions: new Map(), // name -> { node, declEnv }
     classes: new Map(), // name -> { node, declEnv }
-    generators: new Map(), // local iterator variable -> { node, declEnv }
+    generators: new Map(), // local iterator variable -> Set<{ node, declEnv, started }>
   };
 }
 
@@ -668,7 +685,7 @@ function lookupLocalClass(env, name) {
   return null;
 }
 
-function lookupLocalGenerator(env, name) {
+function lookupLocalGeneratorSet(env, name) {
   for (let cur = env; cur; cur = cur.parent) {
     if (cur.generators.has(name)) return cur.generators.get(name);
     if (cur.shadowed.has(name)) return null;
@@ -766,33 +783,56 @@ function resolveCallTarget(callExpr, env) {
 }
 
 /**
- * Resolve an expression that produces a generator iterator — either a direct generator
- * call (`g()` / `(function*(){})()`) or a local variable bound to a generator iterator
- * (`const it = g()`).
+ * Resolve the conservative may-point-to set of generator iterator states produced by `expr`:
+ *   - direct generator calls (`g()` / `(function*(){})()`) -> fresh `{ node, declEnv, started: false }`
+ *   - tracked local iterator variables (`it`) -> all elements in its may-point-to `Set`
+ *   - conditionals (`cond ? a : b`), logical expressions (`a || b`, `a ?? b`, `a && b`),
+ *     sequence expressions (`(0, expr)`), and assignments (`(alias = expr)`) -> union of targets.
  */
-function resolveGeneratorProducer(expr, env) {
-  const { callee } = unwrapCalleeWithSideEffects(expr);
-  if (!callee) return null;
-  if (ts.isCallExpression(callee)) {
-    const { entry } = resolveCallTarget(callee, env);
-    if (entry && isGeneratorFunction(entry.node)) {
-      return {
-        node: entry.node,
-        declEnv: entry.declEnv,
-        started: false,
-        closed: false,
-        advances: 0,
-        closing: false,
-        finallyAdvances: 0,
-        inFinallyYield: false,
-        isVar: false,
-      };
+function resolveGeneratorTargets(expr, env) {
+  if (!expr) return [];
+  if (ts.isParenthesizedExpression(expr)) {
+    return resolveGeneratorTargets(expr.expression, env);
+  }
+  if (ts.isBinaryExpression(expr)) {
+    const op = expr.operatorToken.kind;
+    if (op === ts.SyntaxKind.CommaToken || op === ts.SyntaxKind.EqualsToken) {
+      return resolveGeneratorTargets(expr.right, env);
     }
+    if (
+      op === ts.SyntaxKind.BarBarToken ||
+      op === ts.SyntaxKind.QuestionQuestionToken ||
+      op === ts.SyntaxKind.AmpersandAmpersandToken
+    ) {
+      return [
+        ...new Set([
+          ...resolveGeneratorTargets(expr.left, env),
+          ...resolveGeneratorTargets(expr.right, env),
+        ]),
+      ];
+    }
+    return [];
   }
-  if (ts.isIdentifier(callee)) {
-    return lookupLocalGenerator(env, callee.text);
+  if (ts.isConditionalExpression(expr)) {
+    return [
+      ...new Set([
+        ...resolveGeneratorTargets(expr.whenTrue, env),
+        ...resolveGeneratorTargets(expr.whenFalse, env),
+      ]),
+    ];
   }
-  return null;
+  if (ts.isCallExpression(expr)) {
+    const { entry } = resolveCallTarget(expr, env);
+    if (entry && isGeneratorFunction(entry.node)) {
+      return [{ node: entry.node, declEnv: entry.declEnv, started: false }];
+    }
+    return [];
+  }
+  if (ts.isIdentifier(expr)) {
+    const set = lookupLocalGeneratorSet(env, expr.text);
+    return set ? [...set] : [];
+  }
+  return [];
 }
 
 export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclicNodeSet) {
@@ -884,10 +924,14 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
   }
 
   /**
-   * Detect synchronous `super(...)` calls inside a constructor's parameter binding patterns
-   * (`constructor({ x = super() } = {})`), parameter defaults (`constructor(x = super())`),
-   * body, and immediately-invoked arrows/functions including their parameter subtrees
-   * (`constructor() { ((x = super()) => x)(); }`).
+   * Sound syntactic `super(...)` over-approximation for derived class constructors:
+   *   - Returns `true` if `ctor` is absent (implicit `super()`) OR if ANY syntactic `super(...)`
+   *     appears inside constructor parameter binding patterns (`constructor({ x = super() } = {})`),
+   *     non-suppressed parameter defaults (`constructor(x = super())`), body, or synchronously
+   *     invoked constructor IIFEs including their parameter subtrees (`((x = super()) => x)()`).
+   *   - Returns `false` ONLY when an explicit constructor has ZERO syntactic `super(...)` calls
+   *     (e.g. `constructor() { return {}; }`). We intentionally do NOT attempt runtime
+   *     object-destructuring evaluation (e.g. `new Sub({ x: 1 })`).
    */
   function constructorInvokesSuper(ctor, callArgs) {
     if (!ctor || !ctor.body) return true;
@@ -955,46 +999,24 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     return found;
   }
 
-  function isYieldStopped(yieldState) {
-    return Boolean(
-      yieldState && (yieldState.suspended || yieldState.returned || yieldState.finallySuspended),
-    );
-  }
-
   /**
    * Walk synchronous execution of `fn` in its DECLARATION scope `declEnv`:
    *   - Walks parameter computed destructuring & default initializers synchronously
    *     unless `skipParams === true` (already checked at generator creation) or the
    *     positional argument is provably non-`undefined`.
    *   - For generator functions:
-   *       - `yieldBudget === 0 && !closing`: skips body (uniterated iterator).
-   *       - finite `yieldBudget >= 1`: walks up to `yieldBudget` yields (counting static
-   *         array literals in `yield* [a, b]` by element count, while unknown `yield*`
-   *         consumes 0 static slots), distinguishing suspension (`suspended`) from
-   *         completion (`returned` / fall-through) so `try { ... } finally { ... }`
-   *         runs on completion AND runs active `finally` with a `finallyBudget` yield
-   *         pause budget when `closing === true`.
-   *       - `yieldBudget === Infinity`: drains entire body (`[...g()]`, `for..of`, `Array.from`).
+   *       - `consumeGeneratorBody === false`: skips body (uniterated iterator).
+   *       - `consumeGeneratorBody === true`: conservatively walks the ENTIRE generator
+   *         body in full (all branches, `try`/`catch`/`finally`, all `yield`/`yield*`).
    */
   function walkExecutedFunction(
     fn,
     declEnv,
-    {
-      yieldBudget = 0,
-      closing = false,
-      finallyBudget = 0,
-      finallyClosing = false,
-      callArgs = null,
-      skipParams = false,
-    } = {},
+    { consumeGeneratorBody = false, callArgs = null, skipParams = false } = {},
   ) {
-    if (!fn || !fn.body) return { suspended: false, finallySuspended: false };
-    const budgetTag = yieldBudget === Infinity ? 'full' : String(yieldBudget);
-    const finTag = finallyBudget === Infinity ? 'full' : String(finallyBudget);
-    const invocationKey = `${budgetTag}:${closing ? 'c' : 'n'}:${finTag}:${finallyClosing ? 'fc' : 'fn'}:${skipParams ? 's' : 'p'}:${fn.pos}:${fn.end}:${Array.isArray(callArgs) ? callArgs.length : 'u'}`;
-    if (activeInvocations.has(invocationKey)) {
-      return { suspended: false, finallySuspended: false };
-    }
+    if (!fn || !fn.body) return;
+    const invocationKey = `${consumeGeneratorBody ? 'gen' : 'fn'}:${skipParams ? 's' : 'p'}:${fn.pos}:${fn.end}:${Array.isArray(callArgs) ? callArgs.length : 'u'}`;
+    if (activeInvocations.has(invocationKey)) return;
     activeInvocations.add(invocationKey);
     try {
       const fnEnv = createScopeEnv(declEnv);
@@ -1012,30 +1034,14 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
         }
         collectBindingNames(param.name, fnEnv.shadowed);
       }
-      if (isGeneratorFunction(fn) && yieldBudget <= 0 && !closing) {
-        return { suspended: false, finallySuspended: false };
+      if (isGeneratorFunction(fn) && !consumeGeneratorBody) {
+        return;
       }
-      const yieldState = isGeneratorFunction(fn)
-        ? {
-            maxYields: yieldBudget,
-            yieldedCount: 0,
-            suspended: false,
-            returned: false,
-            closing,
-            finallyBudget,
-            finallyClosing,
-            finallySuspended: false,
-          }
-        : null;
       if (ts.isBlock(fn.body)) {
-        walkBlock(fn.body, fnEnv, yieldState);
+        walkBlock(fn.body, fnEnv);
       } else {
-        walk(fn.body, fnEnv, yieldState);
+        walk(fn.body, fnEnv);
       }
-      return {
-        suspended: Boolean(yieldState?.suspended),
-        finallySuspended: Boolean(yieldState?.finallySuspended),
-      };
     } finally {
       activeInvocations.delete(invocationKey);
     }
@@ -1108,12 +1114,11 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     }
   }
 
-  function walkBlock(blockNode, parentEnv, yieldState = null) {
+  function walkBlock(blockNode, parentEnv) {
     const blockEnv = createScopeEnv(parentEnv);
     populateScopeDeclarations(blockNode.statements, blockEnv, { shadowNames: true });
     for (const st of blockNode.statements) {
-      if (isYieldStopped(yieldState)) break;
-      walk(st, blockEnv, yieldState);
+      walk(st, blockEnv);
     }
   }
 
@@ -1147,196 +1152,42 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     }
   }
 
-  function getArrayDestructuringCount(patternOrLiteral) {
-    if (ts.isArrayBindingPattern(patternOrLiteral)) {
-      for (const el of patternOrLiteral.elements) {
-        if (!ts.isOmittedExpression(el) && el.dotDotDotToken) return Infinity;
-      }
-      return patternOrLiteral.elements.length;
-    }
-    if (ts.isArrayLiteralExpression(patternOrLiteral)) {
-      for (const el of patternOrLiteral.elements) {
-        if (ts.isSpreadElement(el)) return Infinity;
-      }
-      return patternOrLiteral.elements.length;
-    }
-    return Infinity;
-  }
-
   /**
-   * Advance or close a generator producer (`g()` or tracked local iterator variable `it`):
-   *   - Already-closed iterators (`genState.closed === true`) are strict no-ops.
-   *   - `advanceBy`: number of elements pulled (`1` for `.next()`, `k` for `[a, b] = g()`,
-   *     `Infinity` for `[...g()]` / `for..of` / `Array.from(g())`).
-   *   - `closeAfter`: whether IteratorClose / `.return()` runs active enclosing `finally`
-   *     blocks (with 1-yield pause semantics if `finally` yields) and closes the iterator.
-   *   - `onlyIfStarted`: for `.return()` and `const [] = it` — unstarted generators transition
-   *     directly to `closed = true` without executing body or `finally`.
+   * Sound conservative whole-body consumption of snapshotted generator targets:
+   *   - `onlyIfStarted: true` (for `.return()` and empty destructuring `[] = it`):
+   *     fresh unstarted generators never run their body; started generators conservatively
+   *     walk their entire body in full.
+   *   - `onlyIfStarted: false` (for `.next()`, `[...g()]`, `for..of`, `[x] = g()`,
+   *     `Array.from(g())`, `new Set(g())`, `new Map(g())`, `yield* g()`): marks every target
+   *     `started = true` and conservatively walks its entire body in full (without re-checking
+   *     creation-time parameter defaults).
    */
-  function consumeIfGenerator(
-    expr,
-    env,
-    { advanceBy = Infinity, closeAfter = false, onlyIfStarted = false } = {},
-  ) {
-    const genState = resolveGeneratorProducer(expr, env);
-    if (!genState || genState.closed) return;
-    if (onlyIfStarted && !genState.started) {
-      if (closeAfter) genState.closed = true;
-      return;
-    }
-    if (advanceBy === 0 && !closeAfter) return;
-
-    if (genState.inFinallyYield) {
-      if (advanceBy > 0) {
-        genState.finallyAdvances =
-          advanceBy === Infinity || genState.finallyAdvances === Infinity
-            ? Infinity
-            : genState.finallyAdvances + advanceBy;
-      }
-      const res = walkExecutedFunction(genState.node, genState.declEnv, {
-        yieldBudget: genState.advances,
-        closing: true,
-        finallyBudget: genState.finallyAdvances,
-        finallyClosing: closeAfter,
+  function consumeGeneratorTargets(targets, { onlyIfStarted = false } = {}) {
+    for (const target of targets) {
+      if (onlyIfStarted && !target.started) continue;
+      target.started = true;
+      walkExecutedFunction(target.node, target.declEnv, {
+        consumeGeneratorBody: true,
         skipParams: true,
       });
-      if (res?.finallySuspended) {
-        genState.inFinallyYield = true;
-        genState.closed = false;
-      } else {
-        genState.inFinallyYield = false;
-        genState.closed = true;
-      }
-      return;
-    }
-
-    if (advanceBy > 0) {
-      genState.started = true;
-      genState.advances =
-        advanceBy === Infinity || genState.advances === Infinity
-          ? Infinity
-          : genState.advances + advanceBy;
-    }
-    if (closeAfter) {
-      genState.closing = true;
-      genState.finallyAdvances = Math.max(genState.finallyAdvances, 1);
-    }
-
-    // Parameters were ALWAYS already walked when `g(...)` was evaluated (either in this
-    // statement's `walk(expr)` or when `const it = g(...)` was declared), so pass `skipParams: true`.
-    const res = walkExecutedFunction(genState.node, genState.declEnv, {
-      yieldBudget: genState.advances,
-      closing: genState.closing,
-      finallyBudget: genState.closing ? genState.finallyAdvances : 0,
-      finallyClosing: false,
-      skipParams: true,
-    });
-    if (res?.finallySuspended) {
-      genState.inFinallyYield = true;
-      genState.closed = false;
-    } else if (genState.closing || !res?.suspended) {
-      genState.inFinallyYield = false;
-      genState.closed = true;
     }
   }
 
-  function walk(node, env, yieldState = null) {
-    if (!node || isYieldStopped(yieldState)) return;
+  function walk(node, env) {
+    if (!node) return;
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return;
     if (ts.isFunctionDeclaration(node)) return;
     if (ts.isFunctionExpression(node) || ts.isArrowFunction(node)) return;
     if (ts.isTypeNode(node)) return;
 
     if (ts.isYieldExpression(node)) {
-      if (node.asteriskToken) {
-        if (node.expression) {
-          const { callee, sideEffects } = unwrapCalleeWithSideEffects(node.expression);
-          if (
-            callee &&
-            ts.isArrayLiteralExpression(callee) &&
-            !callee.elements.some((el) => ts.isSpreadElement(el))
-          ) {
-            for (const se of sideEffects) walk(se, env, yieldState);
-            for (const el of callee.elements) walk(el, env, yieldState);
-            if (yieldState) {
-              yieldState.yieldedCount += callee.elements.length;
-              if (yieldState.yieldedCount >= yieldState.maxYields) {
-                yieldState.suspended = true;
-              }
-            }
-            return;
-          }
-          walk(node.expression, env, yieldState);
-          consumeIfGenerator(node.expression, env, { advanceBy: Infinity });
+      if (node.expression) {
+        walk(node.expression, env);
+        if (node.asteriskToken) {
+          consumeGeneratorTargets(resolveGeneratorTargets(node.expression, env), {
+            onlyIfStarted: false,
+          });
         }
-        return;
-      }
-      if (node.expression) walk(node.expression, env, yieldState);
-      if (yieldState) {
-        yieldState.yieldedCount += 1;
-        if (yieldState.yieldedCount >= yieldState.maxYields) {
-          yieldState.suspended = true;
-        }
-      }
-      return;
-    }
-
-    if (ts.isReturnStatement(node)) {
-      if (node.expression) walk(node.expression, env, yieldState);
-      if (yieldState) {
-        yieldState.returned = true;
-      }
-      return;
-    }
-
-    if (ts.isTryStatement(node) && yieldState) {
-      walkBlock(node.tryBlock, env, yieldState);
-      if (node.catchClause && !isYieldStopped(yieldState)) {
-        const catchState = { ...yieldState };
-        walk(node.catchClause, env, catchState);
-      }
-      if (node.finallyBlock) {
-        if (!yieldState.suspended && !yieldState.finallySuspended) {
-          // Normal completion or explicit `return` inside `try`: run `finally` with remaining budget!
-          const savedReturned = yieldState.returned;
-          yieldState.returned = false;
-          walkBlock(node.finallyBlock, env, yieldState);
-          if (!yieldState.suspended) {
-            yieldState.returned = savedReturned || yieldState.returned;
-          }
-        } else if (yieldState.suspended && yieldState.closing && !yieldState.finallySuspended) {
-          // Resumed `.return()` or IteratorClose: run active `finally` with `finallyBudget` pause semantics!
-          const finState = {
-            maxYields: yieldState.finallyBudget,
-            yieldedCount: 0,
-            suspended: false,
-            returned: false,
-            closing: yieldState.finallyClosing,
-            finallyBudget: yieldState.finallyClosing ? 1 : 0,
-            finallyClosing: false,
-            finallySuspended: false,
-          };
-          walkBlock(node.finallyBlock, env, finState);
-          if (finState.finallySuspended || (!finState.closing && finState.suspended)) {
-            yieldState.finallySuspended = true;
-          }
-        }
-      }
-      return;
-    }
-
-    if (ts.isIfStatement(node) && yieldState) {
-      walk(node.expression, env, yieldState);
-      if (isYieldStopped(yieldState)) return;
-      const thenState = { ...yieldState };
-      walk(node.thenStatement, env, thenState);
-      if (node.elseStatement) {
-        const elseState = { ...yieldState };
-        walk(node.elseStatement, env, elseState);
-        yieldState.yieldedCount = Math.min(thenState.yieldedCount, elseState.yieldedCount);
-        yieldState.suspended = thenState.suspended && elseState.suspended;
-        yieldState.returned = thenState.returned && elseState.returned;
-        yieldState.finallySuspended = thenState.finallySuspended && elseState.finallySuspended;
       }
       return;
     }
@@ -1348,97 +1199,95 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
       ts.isConstructorDeclaration(node)
     ) {
       if (node.name && ts.isComputedPropertyName(node.name)) {
-        walk(node.name.expression, env, yieldState);
+        walk(node.name.expression, env);
       }
       return;
     }
 
     if (ts.isPropertyAssignment(node)) {
       if (ts.isComputedPropertyName(node.name)) {
-        walk(node.name.expression, env, yieldState);
+        walk(node.name.expression, env);
       }
-      walk(node.initializer, env, yieldState);
+      walk(node.initializer, env);
       return;
     }
 
     if (ts.isShorthandPropertyAssignment(node)) {
-      walk(node.name, env, yieldState);
+      walk(node.name, env);
       if (node.objectAssignmentInitializer) {
-        walk(node.objectAssignmentInitializer, env, yieldState);
+        walk(node.objectAssignmentInitializer, env);
       }
       return;
     }
 
     if (ts.isVariableDeclaration(node)) {
-      walkBindingPatternExtras(node.name, env);
       if (node.initializer) {
-        if (ts.isIdentifier(node.name)) {
-          const genProd = resolveGeneratorProducer(node.initializer, env);
-          if (genProd) {
-            // Preserve the EXACT shared mutable `genState` object across aliases (`const alias = it`)!
-            genProd.isVar = true;
-            env.generators.set(node.name.text, genProd);
-          }
+        walk(node.initializer, env);
+        const initTargets = resolveGeneratorTargets(node.initializer, env);
+        walkBindingPatternExtras(node.name, env);
+        if (ts.isIdentifier(node.name) && initTargets.length > 0) {
+          env.generators.set(node.name.text, new Set(initTargets));
         }
-        walk(node.initializer, env, yieldState);
         if (ts.isArrayBindingPattern(node.name)) {
-          const k = getArrayDestructuringCount(node.name);
-          consumeIfGenerator(node.initializer, env, {
-            advanceBy: k,
-            closeAfter: Number.isFinite(k),
-            onlyIfStarted: k === 0,
+          consumeGeneratorTargets(initTargets, {
+            onlyIfStarted: node.name.elements.length === 0,
           });
         }
+      } else {
+        walkBindingPatternExtras(node.name, env);
       }
       return;
     }
 
-    // Track alias reassignments (`alias = it`) to the same shared mutable iterator state.
+    // Reassignment (`alias = h()`) UNIONS targets into `alias`'s may-point-to set (never erases
+    // prior targets from untaken branches!).
     if (
       ts.isBinaryExpression(node) &&
       node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
       ts.isIdentifier(node.left)
     ) {
-      walk(node.left, env, yieldState);
-      walk(node.right, env, yieldState);
-      let targetEnv = env;
-      while (
-        targetEnv.parent &&
-        !targetEnv.shadowed.has(node.left.text) &&
-        !targetEnv.generators.has(node.left.text)
-      ) {
-        targetEnv = targetEnv.parent;
-      }
-      const genProd = resolveGeneratorProducer(node.right, env);
-      if (genProd) {
-        genProd.isVar = true;
-        targetEnv.generators.set(node.left.text, genProd);
-      } else if (targetEnv.generators.has(node.left.text)) {
-        targetEnv.generators.delete(node.left.text);
+      walk(node.left, env);
+      walk(node.right, env);
+      const targets = resolveGeneratorTargets(node.right, env);
+      if (targets.length > 0) {
+        let targetEnv = env;
+        while (
+          targetEnv.parent &&
+          !targetEnv.shadowed.has(node.left.text) &&
+          !targetEnv.generators.has(node.left.text)
+        ) {
+          targetEnv = targetEnv.parent;
+        }
+        let genSet = targetEnv.generators.get(node.left.text);
+        if (!genSet) {
+          genSet = new Set();
+          targetEnv.generators.set(node.left.text, genSet);
+        }
+        for (const t of targets) genSet.add(t);
       }
       return;
     }
 
-    // Array destructuring assignment `[x] = g()` / `[] = it` pulls exact element count `k` + IteratorClose!
+    // Array destructuring assignment `[x] = g()` / `[] = it`: snapshot RHS before LHS defaults!
     if (
       ts.isBinaryExpression(node) &&
       node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
       ts.isArrayLiteralExpression(node.left)
     ) {
-      walk(node.left, env, yieldState);
-      walk(node.right, env, yieldState);
-      const k = getArrayDestructuringCount(node.left);
-      consumeIfGenerator(node.right, env, {
-        advanceBy: k,
-        closeAfter: Number.isFinite(k),
-        onlyIfStarted: k === 0,
+      walk(node.right, env);
+      const rhsTargets = resolveGeneratorTargets(node.right, env);
+      walk(node.left, env);
+      consumeGeneratorTargets(rhsTargets, {
+        onlyIfStarted: node.left.elements.length === 0,
       });
       return;
     }
 
     if (ts.isSpreadElement(node)) {
-      walk(node.expression, env, yieldState);
-      consumeIfGenerator(node.expression, env, { advanceBy: Infinity });
+      walk(node.expression, env);
+      consumeGeneratorTargets(resolveGeneratorTargets(node.expression, env), {
+        onlyIfStarted: false,
+      });
       return;
     }
 
@@ -1449,28 +1298,20 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
 
     if (ts.isCallExpression(node)) {
       const unwrapped = unwrapCalleeWithSideEffects(node.expression);
-      // `.next()` advances generator by 1 plain yield; `.return()` runs active `finally` ONLY if already started!
+      // `.next()` / `.return()`: snapshot receiver may-point-to set BEFORE walking call arguments!
       if (
         unwrapped.callee &&
         ts.isPropertyAccessExpression(unwrapped.callee) &&
         (unwrapped.callee.name.text === 'next' || unwrapped.callee.name.text === 'return')
       ) {
         const method = unwrapped.callee.name.text;
-        for (const se of unwrapped.sideEffects) walk(se, env, yieldState);
-        walk(unwrapped.callee.expression, env, yieldState);
-        for (const arg of node.arguments || []) walk(arg, env, yieldState);
-        if (method === 'next') {
-          consumeIfGenerator(unwrapped.callee.expression, env, {
-            advanceBy: 1,
-            closeAfter: false,
-          });
-        } else {
-          consumeIfGenerator(unwrapped.callee.expression, env, {
-            advanceBy: 0,
-            closeAfter: true,
-            onlyIfStarted: true,
-          });
-        }
+        for (const se of unwrapped.sideEffects) walk(se, env);
+        walk(unwrapped.callee.expression, env);
+        const receiverTargets = resolveGeneratorTargets(unwrapped.callee.expression, env);
+        for (const arg of node.arguments || []) walk(arg, env);
+        consumeGeneratorTargets(receiverTargets, {
+          onlyIfStarted: method === 'return',
+        });
         return;
       }
 
@@ -1483,22 +1324,24 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
         unwrapped.callee.name.text === 'from' &&
         node.arguments?.length >= 1
       ) {
-        walk(unwrapped.callee.expression, env, yieldState);
-        for (const se of unwrapped.sideEffects) walk(se, env, yieldState);
-        for (const arg of node.arguments) walk(arg, env, yieldState);
+        walk(unwrapped.callee.expression, env);
+        for (const se of unwrapped.sideEffects) walk(se, env);
+        walk(node.arguments[0], env);
+        const argTargets = resolveGeneratorTargets(node.arguments[0], env);
+        for (let i = 1; i < node.arguments.length; i += 1) walk(node.arguments[i], env);
         if (
           !cyclicImports.has(unwrapped.callee.expression.text) &&
           !isNameShadowed(env, unwrapped.callee.expression.text)
         ) {
-          consumeIfGenerator(node.arguments[0], env, { advanceBy: Infinity });
+          consumeGeneratorTargets(argTargets, { onlyIfStarted: false });
         }
         return;
       }
 
       const target = resolveCallTarget(node, env);
       if (target.entry) {
-        for (const se of target.sideEffects) walk(se, env, yieldState);
-        for (const arg of node.arguments || []) walk(arg, env, yieldState);
+        for (const se of target.sideEffects) walk(se, env);
+        for (const arg of node.arguments || []) walk(arg, env);
         const isDotCall =
           unwrapped.callee &&
           ts.isPropertyAccessExpression(unwrapped.callee) &&
@@ -1513,7 +1356,7 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
             ? [...(node.arguments || [])].slice(1)
             : [...(node.arguments || [])];
         walkExecutedFunction(target.entry.node, target.entry.declEnv, {
-          yieldBudget: 0,
+          consumeGeneratorBody: false,
           callArgs,
         });
         return;
@@ -1529,45 +1372,47 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
           (callee.text === 'Set' || callee.text === 'Map') &&
           node.arguments?.length >= 1
         ) {
-          walk(callee, env, yieldState);
-          for (const se of sideEffects) walk(se, env, yieldState);
-          for (const arg of node.arguments) walk(arg, env, yieldState);
+          walk(callee, env);
+          for (const se of sideEffects) walk(se, env);
+          walk(node.arguments[0], env);
+          const argTargets = resolveGeneratorTargets(node.arguments[0], env);
+          for (let i = 1; i < node.arguments.length; i += 1) walk(node.arguments[i], env);
           if (!cyclicImports.has(callee.text) && !isNameShadowed(env, callee.text)) {
-            consumeIfGenerator(node.arguments[0], env, { advanceBy: Infinity });
+            consumeGeneratorTargets(argTargets, { onlyIfStarted: false });
           }
           return;
         }
         if (ts.isClassExpression(callee)) {
-          for (const se of sideEffects) walk(se, env, yieldState);
+          for (const se of sideEffects) walk(se, env);
           walkClassDefinition(callee, env);
-          for (const arg of node.arguments || []) walk(arg, env, yieldState);
+          for (const arg of node.arguments || []) walk(arg, env);
           walkClassInstantiation(callee, env, [...(node.arguments || [])]);
           return;
         }
         if (ts.isIdentifier(callee)) {
           const clsEntry = lookupLocalClass(env, callee.text);
           if (clsEntry) {
-            for (const se of sideEffects) walk(se, env, yieldState);
-            for (const arg of node.arguments || []) walk(arg, env, yieldState);
+            for (const se of sideEffects) walk(se, env);
+            for (const arg of node.arguments || []) walk(arg, env);
             walkClassInstantiation(clsEntry.node, clsEntry.declEnv, [...(node.arguments || [])]);
             return;
           }
           const fnEntry = lookupLocalFunction(env, callee.text);
           if (fnEntry) {
-            for (const se of sideEffects) walk(se, env, yieldState);
-            for (const arg of node.arguments || []) walk(arg, env, yieldState);
+            for (const se of sideEffects) walk(se, env);
+            for (const arg of node.arguments || []) walk(arg, env);
             walkExecutedFunction(fnEntry.node, fnEntry.declEnv, {
-              yieldBudget: 0,
+              consumeGeneratorBody: false,
               callArgs: [...(node.arguments || [])],
             });
             return;
           }
         }
         if (ts.isFunctionExpression(callee)) {
-          for (const se of sideEffects) walk(se, env, yieldState);
-          for (const arg of node.arguments || []) walk(arg, env, yieldState);
+          for (const se of sideEffects) walk(se, env);
+          for (const arg of node.arguments || []) walk(arg, env);
           walkExecutedFunction(callee, env, {
-            yieldBudget: 0,
+            consumeGeneratorBody: false,
             callArgs: [...(node.arguments || [])],
           });
           return;
@@ -1585,10 +1430,10 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
               ? lookupLocalFunction(env, callee.text)
               : null;
         if (entry) {
-          for (const se of sideEffects) walk(se, env, yieldState);
-          walk(node.template, env, yieldState);
+          for (const se of sideEffects) walk(se, env);
+          walk(node.template, env);
           walkExecutedFunction(entry.node, entry.declEnv, {
-            yieldBudget: 0,
+            consumeGeneratorBody: false,
             callArgs: null,
           });
           return;
@@ -1597,7 +1442,7 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     }
 
     if (ts.isBlock(node)) {
-      walkBlock(node, env, yieldState);
+      walkBlock(node, env);
       return;
     }
 
@@ -1608,10 +1453,10 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
           collectBindingNames(decl.name, loopEnv.shadowed);
         }
       }
-      if (node.initializer) walk(node.initializer, loopEnv, yieldState);
-      if (node.condition) walk(node.condition, loopEnv, yieldState);
-      if (node.incrementor) walk(node.incrementor, loopEnv, yieldState);
-      walk(node.statement, loopEnv, yieldState);
+      if (node.initializer) walk(node.initializer, loopEnv);
+      if (node.condition) walk(node.condition, loopEnv);
+      if (node.incrementor) walk(node.incrementor, loopEnv);
+      walk(node.statement, loopEnv);
       return;
     }
 
@@ -1622,12 +1467,14 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
           collectBindingNames(decl.name, loopEnv.shadowed);
         }
       }
-      walk(node.expression, env, yieldState);
+      walk(node.expression, env);
       if (ts.isForOfStatement(node) && !node.awaitModifier) {
-        consumeIfGenerator(node.expression, env, { advanceBy: Infinity });
+        consumeGeneratorTargets(resolveGeneratorTargets(node.expression, env), {
+          onlyIfStarted: false,
+        });
       }
-      walk(node.initializer, loopEnv, yieldState);
-      walk(node.statement, loopEnv, yieldState);
+      walk(node.initializer, loopEnv);
+      walk(node.statement, loopEnv);
       return;
     }
 
@@ -1637,22 +1484,20 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
         walkBindingPatternExtras(node.variableDeclaration.name, catchEnv);
         collectBindingNames(node.variableDeclaration.name, catchEnv.shadowed);
       }
-      walkBlock(node.block, catchEnv, yieldState);
+      walkBlock(node.block, catchEnv);
       return;
     }
 
     if (ts.isSwitchStatement(node)) {
-      walk(node.expression, env, yieldState);
+      walk(node.expression, env);
       const switchEnv = createScopeEnv(env);
       for (const clause of node.caseBlock.clauses) {
         populateScopeDeclarations(clause.statements, switchEnv, { shadowNames: true });
       }
       for (const clause of node.caseBlock.clauses) {
-        if (isYieldStopped(yieldState)) break;
-        if (ts.isCaseClause(clause)) walk(clause.expression, switchEnv, yieldState);
+        if (ts.isCaseClause(clause)) walk(clause.expression, switchEnv);
         for (const st of clause.statements) {
-          if (isYieldStopped(yieldState)) break;
-          walk(st, switchEnv, yieldState);
+          walk(st, switchEnv);
         }
       }
       return;
@@ -1670,7 +1515,7 @@ export function checkTopLevelTdzForFile(sf, relPath, valueImportBindings, cyclic
     }
 
     ts.forEachChild(node, (child) => {
-      if (!isYieldStopped(yieldState)) walk(child, env, yieldState);
+      walk(child, env);
     });
   }
 
