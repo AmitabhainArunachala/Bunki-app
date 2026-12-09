@@ -328,7 +328,7 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
     }
   }, 30_000);
 
-  test('negative & positive controls: AST TDZ catches direct, IIFE, comma-IIFE, local sync call, class instantiation, computed keys, extends, static, default & allows shadowing/deferred/uniterated generators', () => {
+  test('negative & positive controls: AST TDZ catches direct, IIFE, comma-IIFE, local call, invoked generator, class instantiation, computed keys, extends, static, default & allows shadowing/uninvoked defs', () => {
     const tdzCases = [
       {
         name: 'direct initializer',
@@ -371,6 +371,22 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
         code: "import { bVal } from './b.mjs';\nexport class C { static x = bVal; }\n",
       },
       {
+        name: 'class static block',
+        code: "import { bVal } from './b.mjs';\nexport class C { static { void bVal; } }\n",
+      },
+      {
+        name: 'top-level await reading cyclic binding',
+        code: "import { bVal } from './b.mjs';\nexport const awaited = await bVal;\n",
+      },
+      {
+        name: 'function.call() invoking local arrow',
+        code: "import { bVal } from './b.mjs';\nconst f = () => bVal;\nexport const aVal = f.call(null);\n",
+      },
+      {
+        name: 'function.apply() invoking local function',
+        code: "import { bVal } from './b.mjs';\nfunction f() { return bVal; }\nexport const aVal = f.apply(null, []);\n",
+      },
+      {
         name: 'caller shadow cannot mask declaration-scope closure',
         code: "import { bVal } from './b.mjs';\nconst f = () => bVal;\n{ const bVal = 1; void bVal; f(); }\n",
       },
@@ -385,63 +401,6 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
       {
         name: 'inherited superclass constructor on new Sub()',
         code: "import { bVal } from './b.mjs';\nclass Base { constructor() { void bVal; } }\nclass Sub extends Base {}\nexport const inst = new Sub();\n",
-      },
-      {
-        name: 'generator default parameter evaluated at call time',
-        code: "import { bVal } from './b.mjs';\nfunction* g(x = bVal) { yield x; }\nexport const it = g();\n",
-      },
-      {
-        name: 'directly consumed generator via .next()',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nexport const first = g().next();\n",
-      },
-      {
-        name: 'directly consumed generator via spread [...g()]',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nexport const items = [...g()];\n",
-      },
-      {
-        name: 'directly consumed generator via for..of',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nfor (const x of g()) { void x; }\n",
-      },
-      {
-        name: 'directly consumed generator via Array.from(g())',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nexport const arr = Array.from(g());\n",
-      },
-      {
-        name: 'array destructuring assignment [x] = g() consumes generator',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nlet x;\n[x] = g();\nvoid x;\n",
-      },
-      {
-        name: 'generator default parameter with explicit undefined argument',
-        code: "import { bVal } from './b.mjs';\nfunction* g(x = bVal) { yield x; }\nexport const it = g(undefined);\n",
-      },
-      {
-        name: 'cyclic imported Set callee in new Set([]) checked before built-in fast path',
-        code: "import { Set } from './b.mjs';\nexport const s = new Set([]);\n",
-        expectedIdentifier: 'Set',
-      },
-      {
-        name: 'yield* delegation continues past empty iterable to next yield',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield* []; yield bVal; }\nexport const first = g().next();\n",
-      },
-      {
-        name: 'per-iterator second .next() reaches second yield',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield 0; yield bVal; }\nconst it = g();\nit.next();\nit.next();\n",
-      },
-      {
-        name: 'resumed iterator .return() executes active finally block',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { try { yield 0; } finally { void bVal; } }\nconst it = g();\nit.next();\nit.return();\n",
-      },
-      {
-        name: 'array destructuring [x, y] = g() reaches second yield',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield 0; yield bVal; }\nlet x, y;\n[x, y] = g();\nvoid x; void y;\n",
-      },
-      {
-        name: 'array destructuring [x] = g() runs active finally block on iterator close',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { try { yield 0; yield 1; } finally { void bVal; } }\nconst [x] = g();\nvoid x;\n",
-      },
-      {
-        name: 'non-provably-defined identifier argument still walks default parameter',
-        code: "import { bVal } from './b.mjs';\nfunction f(x = bVal) { return x; }\nlet maybeUndef;\nexport const out = f(maybeUndef);\n",
       },
       {
         name: 'super() inside constructor parameter default runs superclass fields & ctor',
@@ -460,112 +419,85 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
         code: "import { bVal } from './b.mjs';\nclass Base { x = bVal; }\nclass Sub extends Base { constructor() { ((x = super()) => x)(); } }\nexport const inst = new Sub();\n",
       },
       {
-        name: 'shared mutable iterator state on const alias catches second yield',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield 0; yield bVal; }\nconst it = g();\nconst alias = it;\nit.next();\nalias.next();\n",
-      },
-      {
-        name: 'shared mutable iterator state on reassigned alias catches second yield',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield 0; yield bVal; }\nconst it = g();\nlet alias;\n{ alias = it; }\nit.next();\nalias.next();\n",
-      },
-      {
-        name: 'generator try/return executes finally on completion advance',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { try { yield 0; return; } finally { void bVal; } }\nconst it = g();\nit.next();\nit.next();\n",
-      },
-      {
-        name: 'generator paused at yield inside finally resumes on subsequent .next()',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { try { yield 0; } finally { yield 1; void bVal; } }\nconst it = g();\nit.next();\nit.return();\nit.next();\n",
-      },
-      {
-        name: 'empty array binding destructuring const [] = it closes started generator and runs finally',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { try { yield 0; } finally { void bVal; } }\nconst it = g();\nit.next();\nconst [] = it;\n",
-      },
-      {
-        name: 'empty array assignment destructuring [] = it closes started generator and runs finally',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { try { yield 0; } finally { void bVal; } }\nconst it = g();\nit.next();\n[] = it;\n",
-      },
-      {
-        name: 'yield* static array literal [0] followed by 2-element destructuring reaches second yield',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield* [0]; yield bVal; }\nconst [x, y] = g();\nvoid x; void y;\n",
-      },
-      {
-        name: 'yield* static array literal evaluates element expressions eagerly',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield* [0, bVal]; }\nexport const first = g().next();\n",
-      },
-      {
-        name: 'sound conservative whole-body: single .next() catches later yield bVal',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield 0; yield bVal; }\nexport const first = g().next();\n",
-      },
-      {
-        name: 'sound conservative whole-body: single destructuring [x] = g() catches later yield bVal',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield 0; yield bVal; }\nlet x;\n[x] = g();\nvoid x;\n",
-      },
-      {
-        name: 'sound conservative may-point-to: untaken branch reassignment alias = h() never erases g',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nfunction* h() { yield 1; }\nlet alias = g();\nif (false) alias = h();\nalias.next();\n",
-      },
-      {
-        name: 'sound conservative may-point-to: untaken branch reassignment alias = null never erases g',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nlet alias = g();\nif (false) alias = null;\nalias.next();\n",
-      },
-      {
-        name: 'sound conservative receiver snapshot: alias.next(alias = h()) consumes pre-argument receiver g',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nfunction* h() { yield 1; }\nlet alias = g();\nalias.next(alias = h());\n",
-      },
-      {
-        name: 'sound conservative whole-body: yield inside if-block reaches subsequent void bVal',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { if (true) { yield 0; void bVal; } }\nconst it = g();\nit.next();\nit.next();\n",
-      },
-      {
-        name: 'sound conservative whole-body: nested try/finally with yielding finally catches outer finally void bVal',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { try { try { yield 0; } finally { yield 1; } } finally { yield 2; void bVal; } }\nconst it = g();\nit.next();\nit.return();\nconst [] = it;\nit.next();\n",
-      },
-      {
         name: 'super() inside constructor local arrow helper runs superclass fields & ctor',
         code: "import { bVal } from './b.mjs';\nclass Base { x = bVal; }\nclass Sub extends Base { constructor() { const init = () => super(); init(); } }\nexport const inst = new Sub();\n",
       },
       {
-        name: 'var redeclaration in untaken branch unions generator targets (keeps g)',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nfunction* h() { yield 1; }\nvar alias = g();\nif (false) var alias = h();\nalias.next();\n",
+        name: 'cyclic imported Set callee in new Set([]) triggers TDZ naturally',
+        code: "import { Set } from './b.mjs';\nexport const s = new Set([]);\n",
+        expectedIdentifier: 'Set',
       },
       {
-        name: 'var redeclaration inside block in untaken branch unions generator targets (keeps g)',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nfunction* h() { yield 1; }\nvar alias = g();\nif (false) { var alias = h(); }\nalias.next();\n",
+        name: 'generator default parameter evaluated at call time',
+        code: "import { bVal } from './b.mjs';\nfunction* g(x = bVal) { yield x; }\nexport const it = g();\n",
       },
       {
-        name: 'logical assignment ??= tracks generator target',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nlet alias;\nalias ??= g();\nalias.next();\n",
+        name: 'generator default parameter with explicit undefined argument',
+        code: "import { bVal } from './b.mjs';\nfunction* g(x = bVal) { yield x; }\nexport const it = g(undefined);\n",
       },
       {
-        name: 'logical assignment ||= tracks generator target',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nlet alias;\nalias ||= g();\nalias.next();\n",
+        name: 'non-provably-defined identifier argument still walks default parameter',
+        code: "import { bVal } from './b.mjs';\nfunction f(x = bVal) { return x; }\nlet maybeUndef;\nexport const out = f(maybeUndef);\n",
       },
       {
-        name: 'for loop fixpoint catches iterator assigned later in loop body',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nlet alias;\nfor (let i = 0; i < 2; i++) {\n  if (alias) alias.next();\n  alias = g();\n}\n",
+        name: 'invoked generator at module top level (const it = g()) walks body conservatively',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nexport const it = g();\n",
+      },
+      {
+        name: 'invoked generator via g().next()',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nexport const first = g().next();\n",
+      },
+      {
+        name: 'invoked generator passed into outer(g())',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nfunction* outer(it) { yield* it; }\nexport const out = outer(g());\n",
+      },
+      {
+        name: 'invoked generator in array destructuring [x] = g()',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nlet x;\n[x] = g();\nvoid x;\n",
+      },
+      {
+        name: 'invoked generator in spread argument outer(...[g()])',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nfunction outer(...args) { return args; }\nexport const out = outer(...[g()]);\n",
+      },
+      {
+        name: 'invoked generator in run.apply(null, [g()])',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nfunction run(it) { return it; }\nexport const out = run.apply(null, [g()]);\n",
+      },
+      {
+        name: 'invoked generator in new Sub(g())',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nclass Sub { constructor(it) { void it; } }\nexport const inst = new Sub(g());\n",
+      },
+      {
+        name: 'invoked generator in 9-hop copy loop',
+        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nlet a0 = g(), a1, a2, a3, a4, a5, a6, a7, a8, a9;\nfor (let i = 0; i < 10; i++) {\n  if (a9) a9.next();\n  a9 = a8; a8 = a7; a7 = a6; a6 = a5; a5 = a4; a4 = a3; a3 = a2; a2 = a1; a1 = a0;\n}\n",
+      },
+      {
+        name: 'var function redeclaration in untaken branch unions targets (keeps cyclic arrow)',
+        code: "import { bVal } from './b.mjs';\nvar fn = () => bVal;\nif (false) var fn = () => 1;\nfn();\n",
+      },
+      {
+        name: 'var function redeclaration inside block in untaken branch unions targets',
+        code: "import { bVal } from './b.mjs';\nvar fn = () => bVal;\nif (false) { var fn = () => 1; }\nfn();\n",
+      },
+      {
+        name: 'logical assignment ??= tracks function target',
+        code: "import { bVal } from './b.mjs';\nlet fn;\nfn ??= () => bVal;\nfn();\n",
+      },
+      {
+        name: 'logical assignment ||= tracks function target',
+        code: "import { bVal } from './b.mjs';\nlet fn;\nfn ||= () => bVal;\nfn();\n",
       },
       {
         name: 'for loop evaluates statement before incrementor',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nlet alias;\nfor (let i = 0; i < 1; alias.next()) {\n  alias = g();\n}\n",
+        code: "import { bVal } from './b.mjs';\nlet fn;\nfor (let i = 0; i < 1; fn()) {\n  fn = () => bVal;\n}\n",
       },
       {
-        name: 'destructuring binding const [x = it.next()] = outer() consumes outer() before LHS default',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nlet it;\nfunction* outer() { it = g(); yield undefined; }\nconst [x = it.next()] = outer();\nvoid x;\n",
+        name: 'callee snapshot before argument mutation catches pre-argument cyclic function',
+        code: "import { bVal } from './b.mjs';\nlet fn = () => bVal;\nfn(fn = () => 1);\n",
       },
       {
-        name: 'destructuring assignment [x = it.next()] = outer() consumes outer() before LHS default',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nlet it;\nfunction* outer() { it = g(); yield undefined; }\nlet x;\n[x = it.next()] = outer();\nvoid x;\n",
-      },
-      {
-        name: 'propagates generator argument into generator parameter (outer(g()).next())',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nfunction* outer(it) { yield* it; }\nouter(g()).next();\n",
-      },
-      {
-        name: 'propagates generator argument into stored generator parameter (const o = outer(g()); o.next())',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nfunction* outer(it) { yield* it; }\nconst o = outer(g());\no.next();\n",
-      },
-      {
-        name: 'propagates generator argument into sync function parameter (run(g()))',
-        code: "import { bVal } from './b.mjs';\nfunction* g() { yield bVal; }\nfunction run(it) { it.next(); }\nrun(g());\n",
+        name: 'true finite-lattice fixpoint catches 9-hop function copy chain in loop',
+        code: "import { bVal } from './b.mjs';\nconst safe = () => 1;\nlet f0 = () => bVal;\nlet f1 = safe, f2 = safe, f3 = safe, f4 = safe, f5 = safe, f6 = safe, f7 = safe, f8 = safe, f9 = safe;\nfor (let i = 0; i < 10; i++) {\n  f9();\n  f9 = f8; f8 = f7; f7 = f6; f6 = f5; f5 = f4; f4 = f3; f3 = f2; f2 = f1; f1 = f0;\n}\n",
       },
       {
         name: 'default export expr',
@@ -604,50 +536,37 @@ describe('1. verify-seams.mjs — sorted-set cycle ratchet, zero-import leaves &
           });
         }
 
-        // Positive controls under the sound conservative static contract:
-        // lexical shadowing, module-level shadowed Array/Set/Map globals, reverse receiver
-        // snapshot (`alias = h(); alias.next(alias = g())`), deferred functions/classes,
-        // uniterated generators, fresh unstarted .return()/.throw()/empty destructuring,
-        // provably-non-undefined explicit literal arg (without re-checking params on .next()),
-        // and derived class explicit constructor with ZERO syntactic super MUST ALL PASS!
+        // Positive controls under the sound conservative top-level call-graph contract:
+        // uninvoked functions / async functions / generators / classes, provably-non-undefined
+        // explicit literal arg skipping unused default, derived class explicit constructors
+        // with ZERO super(...) call (including `super.prop` reads), lexical shadowing, and
+        // callee-before-args snapshot (`safeFirst(safeFirst = () => bVal)`) MUST ALL PASS!
         writeFileSync(
           join(dir, 'modules/a.mjs'),
           [
             "import { bVal } from './b.mjs';",
-            'const Array = { from() {} };',
-            'class Set { constructor() {} }',
-            'const Map = function () {};',
             'if (true) { const bVal = 99; void bVal; }',
             '{ const bVal = 99; const f = () => bVal; f(); }',
             'const shadowedIife = ((bVal) => bVal + 1)(10);',
             'void shadowedIife;',
+            'function deferredFn() { return bVal; }',
+            'async function deferredAsyncFn() { return bVal; }',
             'function* deferredGen() { yield bVal; }',
-            'function* safeGen() { yield 1; }',
-            'Array.from(deferredGen());',
-            'new Set(deferredGen());',
-            'new Map(deferredGen());',
-            'let snapAlias = safeGen();',
-            'snapAlias.next(snapAlias = deferredGen());',
-            'const genIter = deferredGen();',
-            'void genIter;',
-            'const neverStartedRet = deferredGen().return();',
-            'void neverStartedRet;',
-            'const unstartedVar = deferredGen();',
-            'unstartedVar.return();',
-            'const [] = unstartedVar;',
-            '[] = deferredGen();',
-            'function* freshThrowGen() { yield bVal; }',
-            'try { freshThrowGen().throw(new Error("e")); } catch {}',
+            'void deferredFn; void deferredAsyncFn; void deferredGen;',
             'function withDefault(x = bVal) { return x; }',
             'const explicitArg = withDefault(1);',
             'void explicitArg;',
             'function* genWithDefault(x = bVal) { yield x; }',
             'const genExplicitArg = genWithDefault(1);',
-            'genExplicitArg.next();',
+            'void genExplicitArg;',
+            'let safeFirst = () => 1;',
+            'safeFirst(safeFirst = () => bVal);',
             'class BaseWithField { x = bVal; constructor() { void bVal; } }',
             'class SubNoSuper extends BaseWithField { y = bVal; constructor() { return {}; } }',
+            'class SubSuperPropOnly extends BaseWithField { y = bVal; constructor() { void super.prop; return {}; } }',
             'const noSuperInst = new SubNoSuper();',
-            'void noSuperInst;',
+            'const superPropInst = new SubSuperPropOnly();',
+            'void noSuperInst; void superPropInst;',
             'class DeferredClass { x = bVal; }',
             'void DeferredClass;',
             'export const deferred = () => bVal;',
