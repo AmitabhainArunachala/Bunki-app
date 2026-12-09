@@ -3272,7 +3272,10 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
             if(!disposed)refreshRows();
           };
           const submitDiscard=async()=>{
-            const resolvedDiscardTaskKey=hasTaskKey?draft.taskKey.trim():(typeof confirmed?.taskKey==='string'&&confirmed.taskKey.trim().length>0?confirmed.taskKey.trim():null);
+            // Prefer the Intent Journal's actually-recorded confirmed taskKey first so if restaging
+            // changed the passage from task A to task B, Retry discard unpins the actual pinned task A.
+            const confirmedTaskKey=typeof confirmed?.taskKey==='string'&&confirmed.taskKey.trim().length>0?confirmed.taskKey.trim():null;
+            const resolvedDiscardTaskKey=confirmedTaskKey??(hasTaskKey?draft.taskKey.trim():null);
             const payload={draftId:draft.draftId,disposition:'discard',taskKey:resolvedDiscardTaskKey,contentHash:draft.contentHash??draftContentHash(draft)};
             let nativeRevoked=draft.nativeRevoked===true||draft.discardPendingSync===true||discardFailure?.draft?.nativeRevoked===true;
             try{

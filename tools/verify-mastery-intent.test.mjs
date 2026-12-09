@@ -2447,6 +2447,22 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
       );
       expect(explicitIdMatchingContract?.depth, `${label}: explicit target.id === contractId must match lexeme 123`).toBe('met');
       expect(explicitIdMatchingContract?.days, `${label}: explicit target.id === contractId days`).toBe(1);
+
+      // (e) Round 9 Item 2: idempotency — passing `{ ...t, identity: direct.identity }` (where direct.identity.kind is 'task'
+      //     because contractId is present) MUST return the EXACT same `unmet`, `0` days on kanji `日` lookup!
+      const tWordWithContract = { id: '日', componentId: '日', contractId: 'contract:日' };
+      const direct = fn(tWordWithContract, replayedKanjiDay, undefined, asOfIso);
+      expect(direct?.depth, `${label}: direct depth`).toBe('unmet');
+      expect(direct?.days, `${label}: direct days`).toBe(0);
+      expect(direct?.identity?.kind, `${label}: direct identity.kind`).toBe('task');
+      const roundTripped = fn(
+        { ...tWordWithContract, identity: direct.identity },
+        replayedKanjiDay,
+        undefined,
+        asOfIso,
+      );
+      expect(roundTripped?.depth, `${label}: round-tripped identity.kind=task MUST stay unmet on kanji 日 lookup`).toBe('unmet');
+      expect(roundTripped?.days, `${label}: round-tripped identity.kind=task days`).toBe(0);
     }
   });
 });

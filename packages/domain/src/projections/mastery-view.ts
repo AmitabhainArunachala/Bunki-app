@@ -702,15 +702,16 @@ function deriveCaptureEncounter(
     }
   }
 
-  // Match the public API's default kind ('word' when t/kind are omitted, even when contractId is present!)
-  // so e.g. `{ id: '日', componentId: '日', contractId: 'contract:日' }` stays 'word' and never credits kanji `'日'` lookup!
-  const normalizedKind =
-    target?.t ??
-    target?.kind ??
-    (target?.identity?.kind === 'kanji' || target?.identity?.kind === 'task'
-      ? target.identity.kind
-      : null) ??
-    (target?.taskKey ? 'task' : 'word');
+  // Only accept explicit entity kinds ('kanji' | 'word' | 'grammar'); treat 'task' (which
+  // masteryView itself emits on result.identity.kind when contractId is present!) identically
+  // to an omitted kind -> default 'word', guaranteeing idempotency across `{ ...t, identity: direct.identity }`.
+  const explicitEntityKind = (k: unknown): 'kanji' | 'word' | 'grammar' | null =>
+    k === 'kanji' || k === 'word' || k === 'grammar' ? k : null;
+  const normalizedKind: 'kanji' | 'word' | 'grammar' =
+    explicitEntityKind(target?.t) ??
+    explicitEntityKind(target?.kind) ??
+    explicitEntityKind(target?.identity?.kind) ??
+    'word';
   const isKanjiTarget = normalizedKind === 'kanji';
   const isWordTarget = normalizedKind === 'word';
   const matchesTargetRef = (
@@ -744,12 +745,8 @@ function deriveCaptureEncounter(
         targetIds.has(refId)
       );
     }
-    // Task / generic target: match lexical/grammar refs against entity targetIds;
-    // only match kanji refs if explicitly linked via componentTargetIds.
-    if (refType === 'kanji') {
-      return componentTargetIds.has(refId);
-    }
-    return targetIds.has(refId);
+    // Grammar target: strictly isolate kanji lookups from grammar targets.
+    return refType === 'grammar_construction' && targetIds.has(refId);
   };
 
   const eventById = new Map<string, MasteryDomainEventLike>();

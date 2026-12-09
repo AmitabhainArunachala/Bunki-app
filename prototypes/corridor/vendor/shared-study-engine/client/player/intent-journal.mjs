@@ -1038,15 +1038,18 @@ export function createLocalIntentJournal({
         const existingSeqKey = byServerSeq.get(cloned.serverSeq);
         if (existingSeqKey && existingSeqKey !== id) {
           // Coalesce duplicate durable entries sharing the same serverSeq into one canonical row.
-          // Always prefer a scope-bound entry (has learner) over a learner-less legacy entry
-          // regardless of load order (oldest-first reload included).
+          // Rank scope completeness by BOTH learner AND installId so a fully scoped copy
+          // (learner + installId, score 2) ALWAYS wins over a half-scoped (learner only, score 1)
+          // or unscoped (score 0) legacy row regardless of load order.
           const existingEntry = byKey.get(existingSeqKey);
-          const existingHasScope = NONEMPTY_STRING(existingEntry?.learner);
-          const nextHasScope = NONEMPTY_STRING(cloned.learner);
+          const scopeScore = (e) =>
+            (NONEMPTY_STRING(e?.learner) ? 1 : 0) + (NONEMPTY_STRING(e?.installId) ? 1 : 0);
+          const existingScopeScore = scopeScore(existingEntry);
+          const nextScopeScore = scopeScore(cloned);
           const shouldReplace =
             !existingEntry ||
-            (nextHasScope && !existingHasScope) ||
-            (nextHasScope === existingHasScope && isIncoming);
+            nextScopeScore > existingScopeScore ||
+            (nextScopeScore === existingScopeScore && isIncoming);
           if (shouldReplace) {
             byKey.delete(existingSeqKey);
             byKey.set(id, cloned);
@@ -1075,9 +1078,14 @@ export function createLocalIntentJournal({
         byKey.set(id, cloned);
         byServerSeq.set(cloned.serverSeq, id);
       } else if (prevDurable && nextDurable) {
-        const prevHasScope = NONEMPTY_STRING(prev.learner);
-        const nextHasScope = NONEMPTY_STRING(cloned.learner);
-        if ((nextHasScope && !prevHasScope) || (nextHasScope === prevHasScope && isIncoming && cloned.serverSeq >= prev.serverSeq)) {
+        const scopeScore = (e) =>
+          (NONEMPTY_STRING(e?.learner) ? 1 : 0) + (NONEMPTY_STRING(e?.installId) ? 1 : 0);
+        const prevScopeScore = scopeScore(prev);
+        const nextScopeScore = scopeScore(cloned);
+        if (
+          (nextScopeScore > prevScopeScore && cloned.serverSeq >= prev.serverSeq) ||
+          (nextScopeScore === prevScopeScore && isIncoming && cloned.serverSeq >= prev.serverSeq)
+        ) {
           if (prev.serverSeq !== cloned.serverSeq && byServerSeq.get(prev.serverSeq) === id) {
             byServerSeq.delete(prev.serverSeq);
           }
@@ -1523,13 +1531,24 @@ export function createLocalIntentJournal({
   }
 
   function buildLocalEntry(type, data, baseEntries = entries) {
-    // Guarantee strictly monotonic createdAt across local pending entries even if wall-clock
+    // Guarantee strictly monotonic createdAt across local pending v1 entries even if wall-clock
     // rolls back or stays in the same millisecond across an app restart, so a later local action
     // (e.g. Retry discard after Save & study next) ALWAYS orders after prior pending actions.
+    // Ignore opaque/non-v1 entries and absurd/unsafe timestamps (>= MAX_SAFE_INTEGER - 1_000_000)
+    // so a future opaque entry with Number.MAX_SAFE_INTEGER can never break local appends.
+    const MAX_MONOTONIC_TS = Number.MAX_SAFE_INTEGER - 1_000_000;
     let maxPendingTs = -1;
     if (Array.isArray(baseEntries)) {
       for (const e of baseEntries) {
-        if (e && e.durability === 'pending' && Number.isSafeInteger(e.createdAt) && e.createdAt > maxPendingTs) {
+        if (
+          e &&
+          (e.format === undefined || e.format === INTENT_JOURNAL_FORMAT) &&
+          e.durability === 'pending' &&
+          Number.isSafeInteger(e.createdAt) &&
+          e.createdAt >= 0 &&
+          e.createdAt < MAX_MONOTONIC_TS &&
+          e.createdAt > maxPendingTs
+        ) {
           maxPendingTs = e.createdAt;
         }
       }
@@ -1725,6 +1744,11 @@ export function createLocalIntentJournal({
     }
     if (ackByCmd.size === 0 && ackByBodyHash.size === 0) return baseEntries;
     const updated = baseEntries.map((e) => {
+      // ONLY apply push acks to pending entries; NEVER rewrite an already-durable row
+      // (e.g. an iPhone seq-1 row sharing the same scopeless body hash as a new Mac push).
+      if (!e || e.durability === 'durable' || (e.serverSeq !== null && e.serverSeq !== undefined)) {
+        return e;
+      }
       const ack =
         (VALID_CMD_ID(e?.cmdId) ? ackByCmd.get(e.cmdId) : null) ??
         (ackByBodyHash.size > 0 ? ackByBodyHash.get(entryBodyHash(e)) : null);
