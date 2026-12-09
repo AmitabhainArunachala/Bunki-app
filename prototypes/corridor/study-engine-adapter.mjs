@@ -5,7 +5,86 @@ import {isSharedDeck,moduleForSharedDeck} from './shared-study-content.mjs';
 
 export {isSharedStudyMode} from './shared-study-content.mjs';
 
-export async function createBunkiStudyAdapter({content, storage, identity, transport=null, canRequestNewCards=false, isOnline=()=>globalThis.navigator?.onLine!==false, presentation, audio=null, isPaired=false, startedOffline=null, activitySince=null, getSyncState=null, getSyncError=null, subscribeSyncState=null, labelForInstallation=null, intentJournal=null, intentStorage=null, getIntentProjection=null, syncIntents=null, now=Date.now, uuid, initialize=null, readPreviousRegistry=null}) {
+function createScopedStorageEventTarget({ storage, storageKey, learner }) {
+  const realTarget = typeof globalThis.addEventListener === 'function' ? globalThis : null;
+  if (!realTarget || !storage) return null;
+  const isRealLS = (() => {
+    try {
+      return storage === globalThis.localStorage;
+    } catch {
+      return false;
+    }
+  })();
+  // Custom non-localStorage stores MUST NEVER listen to window's global localStorage `storage` events!
+  if (!isRealLS) return null;
+  const wrapped = new Map();
+  return {
+    addEventListener(type, fn) {
+      if (type !== 'storage' || typeof fn !== 'function') return;
+      const guard = (ev) => {
+        if (!ev || ev.key !== storageKey) return;
+        if (ev.storageArea && ev.storageArea !== storage) return;
+        const raw =
+          typeof ev.newValue === 'string'
+            ? ev.newValue
+            : (() => {
+                try {
+                  return storage.getItem(storageKey);
+                } catch {
+                  return null;
+                }
+              })();
+        if (typeof raw === 'string' && raw.trim()) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+              const pLearner = typeof parsed.learner === 'string' ? parsed.learner.trim() : '';
+              if (pLearner && learner && pLearner !== learner) return;
+            }
+          } catch {
+            return;
+          }
+        }
+        fn(ev);
+      };
+      wrapped.set(fn, guard);
+      realTarget.addEventListener('storage', guard);
+    },
+    removeEventListener(type, fn) {
+      const guard = wrapped.get(fn);
+      if (guard) {
+        wrapped.delete(fn);
+        realTarget.removeEventListener(type, guard);
+      }
+    },
+  };
+}
+
+function trackJournalHandle(journal, meta) {
+  if (!journal || typeof journal !== 'object') return;
+  const handles = (globalThis.__BUNKI_JOURNAL_HANDLES__ ||= new Set());
+  for (const rec of handles) {
+    const cur = rec.ref?.deref?.();
+    if (!cur) {
+      handles.delete(rec);
+    } else if (cur === journal) {
+      rec.storage = meta.storage;
+      rec.learner = meta.learner;
+      rec.storageKey = meta.storageKey;
+      return;
+    }
+  }
+  if (typeof globalThis.WeakRef === 'function') {
+    handles.add({
+      ref: new globalThis.WeakRef(journal),
+      storage: meta.storage,
+      learner: meta.learner,
+      storageKey: meta.storageKey,
+    });
+  }
+}
+
+export async function createBunkiStudyAdapter({content, storage, identity, transport=null, canRequestNewCards=false, isOnline=()=>globalThis.navigator?.onLine!==false, presentation, audio=null, isPaired=false, startedOffline=null, activitySince=null, getSyncState=null, getSyncError=null, subscribeSyncState=null, labelForInstallation=null, intentJournal=null, intentStorage=undefined, getIntentProjection=null, syncIntents=null, now=Date.now, uuid, initialize=null, readPreviousRegistry=null}) {
   if (!storage || !identity || !['open','fresh'].includes(identity.mode)) throw Error('shared-host-binding-required');
   const {learner,environment,installation,epoch=0,timezone='Asia/Tokyo',mode} = identity;
   if (![learner,environment,installation].every(v=>typeof v==='string'&&v)) throw Error('shared-host-identity-required');
@@ -48,11 +127,17 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
   // local permit issuer, legacy-ledger reader, or migration are hidden here.
   if (initialize) await initialize({store,engine});
   let backendRef=null;
-  const resolvedIntentStorage=(()=>{if(intentStorage)return intentStorage;try{return globalThis.localStorage??null;}catch{return null;}})();
+  const resolvedIntentStorage=(()=>{if(intentStorage!==undefined)return intentStorage;try{return globalThis.localStorage??null;}catch{return null;}})();
   const resolvedSyncIntents=syncIntents??(typeof transport?.syncIntents==='function'?transport.syncIntents:null);
+  const defaultIntentKey=`bunki-shared-study:intent-journal:v1:${environment}:${learner}`;
   const activeIntentJournal=intentJournal??createLocalIntentJournal({
     storage:resolvedIntentStorage,
-    storageKey:`bunki-shared-study:intent-journal:v1:${environment}:${learner}`,
+    storageKey:defaultIntentKey,
+    eventTarget:createScopedStorageEventTarget({
+      storage:resolvedIntentStorage,
+      storageKey:defaultIntentKey,
+      learner,
+    }),
     learner,
     installId:installation,
     syncIntents:resolvedSyncIntents,
@@ -61,17 +146,31 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
   });
   const journalBackingMeta = (globalThis.__BUNKI_JOURNAL_BACKING_META__ ||= new WeakMap());
   if (!intentJournal) {
-    journalBackingMeta.set(activeIntentJournal, {
+    const meta = {
       storage: resolvedIntentStorage,
       learner,
       storageKey: activeIntentJournal.storageKey,
-    });
-  } else if (intentStorage !== null) {
-    journalBackingMeta.set(activeIntentJournal, {
+    };
+    journalBackingMeta.set(activeIntentJournal, meta);
+    trackJournalHandle(activeIntentJournal, meta);
+  } else if (journalBackingMeta.has(activeIntentJournal)) {
+    const existingMeta = journalBackingMeta.get(activeIntentJournal);
+    const mergedMeta = {
+      ...existingMeta,
+      ...(intentStorage !== undefined ? { storage: intentStorage } : {}),
+      learner: existingMeta.learner || learner,
+      storageKey: existingMeta.storageKey || activeIntentJournal.storageKey,
+    };
+    journalBackingMeta.set(activeIntentJournal, mergedMeta);
+    trackJournalHandle(activeIntentJournal, mergedMeta);
+  } else if (intentStorage !== undefined) {
+    const meta = {
       storage: intentStorage,
       learner,
       storageKey: activeIntentJournal.storageKey,
-    });
+    };
+    journalBackingMeta.set(activeIntentJournal, meta);
+    trackJournalHandle(activeIntentJournal, meta);
   }
   const rawBackend = await engine.connect({store,transport:transport?{reserveNewPermits:reserve}:null,now,uuid,
     getIntentProjection:()=>getIntentProjection?getIntentProjection():activeIntentJournal.readProjection()});
