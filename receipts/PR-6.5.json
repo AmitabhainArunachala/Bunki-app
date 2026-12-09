@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "pr": "PR-6.5",
+  "wave": 4,
+  "lane": "builder-seam-leaves",
+  "branch": "pr/6.5-seam-leaves",
+  "base_sha": "398565f70c93429fdc0d254c45d11b0b49ce2f67",
+  "head_sha": "4341e2aa598f51190996d856e09c991575d97032",
+  "merge_sha": "3f4ea4ed29c08036ecca6288a9a29dd48608f5c6",
+  "derived_by": "coordinator",
+  "derived_at": "2026-12-09T10:18:00+00:00",
+  "files_touched_count": 14,
+  "files_touched": [
+    "prototypes/corridor/corridor.js",
+    "prototypes/corridor/modules/host.mjs",
+    "prototypes/corridor/modules/kanji-parts.mjs",
+    "prototypes/corridor/modules/lexical-relations.mjs",
+    "prototypes/corridor/modules/seams-baseline.json",
+    "prototypes/corridor/modules/seams-cycle-ratchet.json",
+    "prototypes/corridor/modules/verify-seams.mjs",
+    "prototypes/corridor/sw.js",
+    "prototypes/corridor/tools/test-kanji-course.mjs",
+    "prototypes/corridor/tools/verify-corridor-storage-integrity.mjs",
+    "scripts/build-corridor-site.mjs",
+    "scripts/ci/framework-rosters.json",
+    "tools/saved-answer-source.test.mjs",
+    "tools/verify-seam-leaves.test.mjs"
+  ],
+  "hot_files_touched": [
+    "prototypes/corridor/corridor.js",
+    "prototypes/corridor/sw.js",
+    "scripts/build-corridor-site.mjs",
+    "scripts/ci/framework-rosters.json"
+  ],
+  "lockfile_touched": false,
+  "conflicts_resolved": [],
+  "worktree_removed": true,
+  "invariants": {
+    "cycleRatchetSchema": "bunki.corridor.cycle-ratchet/1",
+    "cycleRatchetSha256": "1da8371101535f14a3a9b399cc8e8370301c0d53c0e7414373224c728b5471f3",
+    "scannedFiles": 39,
+    "cycleEdgeCount": 79,
+    "elementaryCycleCount": 199674,
+    "elementaryCyclesSha256": "6f84b8c9e3dbccb2b41b31a47bf693c1da0fcc4f69ebabfb9e47b5ac45a221d7",
+    "zeroImportLeavesCount": 17,
+    "topLevelTdzViolations": 0,
+    "v14OrderedWordEdgesCount": 8273,
+    "v14OrderedWordEdgesSha256": "1ac3716a0b2262c5113168c419387ef9bfe8b74b47e46eac6b54dfc83750f7d1",
+    "v14KanjiEdgesCount": 1880,
+    "kanjiIndexesSweepEntries": 10384,
+    "kanjiIndexesSweepEmittedRecords": 101416,
+    "kanjiIndexesNegativeResiduals": 0,
+    "kanjiIndexesStrokeEquationMismatches": 0,
+    "nelsonCrossListingsVerified": 721,
+    "savedAnswerClosurePins": 25
+  },
+  "gates": {
+    "quarantine_hash": "896681cdbbc1d298b0a0e852d5ab0f18e72cdf149eee39d375b33876e85f4ded",
+    "commandsRun": [
+      {
+        "cmd": "node prototypes/corridor/modules/verify-seams.mjs",
+        "exitCode": 0,
+        "summary": "39 files · cycleEdges 79/79 (retired 0) · elementaryCycles 199674 · zeroImportLeaves 17 · tdz 0"
+      },
+      {
+        "cmd": "CI=1 RUNNER_TEMP=... KAIRO_EVIDENCE_DIR=... npx vitest run tools/verify-seam-leaves.test.mjs --maxWorkers=4",
+        "exitCode": 0,
+        "summary": "20/20 tests PASS (incl. 67 TDZ negative controls + positive controls, K15 polynomial bound, 10,384-entry / 101,416-record kanji-indexes sweep, V14 8,273 word + 1,880 kanji parity, reading-aware iji-dokun, Playwright WebKit ESM + pre-boot DOJO_DECKS + production standalone file:// boot)"
+      },
+      {
+        "cmd": "npm run verify:corridor-build && npm run bunki:web:test && node scripts/ci/vh-inventory-source-parity.mjs && node scripts/ci/verify-quarantine.mjs",
+        "exitCode": 0,
+        "summary": "9/9 corridor-build, 37/37 storage-integrity, vh-inventory parity PASS, exact-set quarantine 12/12 preserved"
+      },
+      {
+        "cmd": "npx prettier --check && npm run lint && npm run typecheck",
+        "exitCode": 0,
+        "summary": "0 Prettier diffs, 0 ESLint errors, 0 TypeScript errors across root + all 11 workspaces"
+      }
+    ]
+  },
+  "reviews": [
+    {
+      "verifier": "codex-gpt-6.2-astra",
+      "role": "lead-verifier",
+      "round": 13,
+      "verdict": "APPROVE",
+      "blocking": [],
+      "non_blocking": [
+        "tools/verify-seam-leaves.test.mjs:645 passes unused pinnedLeaves option to analyzeCorridorGraph"
+      ]
+    },
+    {
+      "verifier": "grok-4.7-build-fast",
+      "role": "cross-family-verifier",
+      "round": 13,
+      "verdict": "APPROVE",
+      "blocking": [],
+      "non_blocking": []
+    }
+  ],
+  "notes": [
+    "Replaced obsolete G3 pure-move freeze (seams-baseline.json) with sorted-set cycle ratchet (seams-cycle-ratchet.json, post <= pre, atomic wx --init, strict schema & --base-git-ref merge-base guard, polynomial O(V+E) edge-subset check before enumeration) and sound 0-CFA AST Zero-Top-Level-TDZ verifier (catching and fixing 2 real pre-existing TDZ reads in corridor.js while preserving pre-boot DOJO_DECKS under ?sharedStudy=preview).",
+    "Extracted three zero-import, zero-.split('')/charCodeAt(), zero-NFC/NFKC leaf modules statically bundled into production Corridor & standalone builds: modules/host.mjs (astral/IVS-safe Unicode + safe URL/Fetch/Storage host), modules/kanji-parts.mjs (Kimi 4 separate identities, explicit directed variants, full positional/lookalike/new-old radical disambiguation & 101,416-record stroke-equation-consistent edition entries), and modules/lexical-relations.mjs (pure own-property-only in-memory near.json + sky-sem.json join matching V14 8,273 word + 1,880 kanji edges and reading-aware gov_cc_by/iji-dokun attribution strictly separate from synonyms)."
+  ]
+}
