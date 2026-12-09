@@ -518,14 +518,28 @@ async function unsaveEverywhere(node) {
     const answer = node.t === 'word' ? canonicalRecordJson(S.deepWords?.[node.id] ?? null) : null;
     if (S.assessmentLearning && ['word', 'kanji', 'grammar', 'particle', 'sentence', 'question'].includes(node.t)) {
       const rows = S.taken.map((row, index) => ({ row, index })).filter(({ row }) => same(row));
-      if (!await suppressAssessmentCards({ kind: 'remove', key }, expected ? holds : null)) return null;
+      const hadPriorSuppression = (S.assessmentLearning.suppressions || []).some((row) => row.key === key);
+      let removedSuppression = null;
+      if (
+        !(await suppressAssessmentCards(
+          { kind: 'remove', key },
+          expected ? holds : null,
+          (committed) => {
+            removedSuppression = committed;
+          },
+        ))
+      ) {
+        return null;
+      }
       let memberships = [];
       const listed = await commitStorePatch((latest) => {
         const out = listsWithout(latest, node);
         memberships = out.memberships;
         return memberships.length ? { lists: out.lists } : {};
       });
-      return listed ? { assessment: true, rows, memberships, answer } : null;
+      return listed
+        ? { assessment: true, rows, memberships, answer, removedSuppression, hadPriorSuppression }
+        : null;
     }
     let took = null;
     const ok = await commitStorePatch((latest) => {
@@ -1045,7 +1059,11 @@ async function toggleTaken(node, label, options) {
       }
     };
     if (S.assessmentLearning && ['word', 'kanji', 'grammar', 'particle', 'sentence', 'question'].includes(node.t)) {
-      if (options?.expectedRemoval) return await suppressAssessmentCards({ kind: 'remove', key }, holds);
+      const hadPriorSuppression = (S.assessmentLearning.suppressions || []).some((row) => row.key === key);
+      const notify = (committed) => {
+        options?.onSuppression?.({ suppression: committed, hadPriorSuppression });
+      };
+      if (options?.expectedRemoval) return await suppressAssessmentCards({ kind: 'remove', key }, holds, notify);
       return await suppressAssessmentCards({ kind: 'remove', key }, expected ? holds : null);
     }
     return await commitStorePatch((latest) => {

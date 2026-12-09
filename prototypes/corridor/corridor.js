@@ -5,7 +5,7 @@ import { formatCorridorPauseWords } from './modules/srs-ui-copy.mjs';
 import { owns, isSharedStudyUrlActive, createCorridorHost, parseGlyphCluster, graphemeLength, splitGraphemes, extractHanClusters, isHanCodePoint } from './modules/host.mjs';
 import { createKanjiPartsIndex, disambiguateRadical, computeResidualStrokes, buildGlyphIdentity } from './modules/kanji-parts.mjs';
 import { createLexicalRelationsResolver, joinNearAndSkySem, lookupOfficialIjiDokun, normalizeReadingKey } from './modules/lexical-relations.mjs';
-import { buildWallKanjiRecord, destroyKanjiSheetResources, isWallOrCatalogKanji } from './modules/kanji-sheet.mjs';
+import { buildWallKanjiRecord, destroyKanjiSheetResources, isWallOrCatalogKanji, remountKanjiSheetResources } from './modules/kanji-sheet.mjs';
 import { appendCanonicalWordSheetLayers, closeActivePracticeOnce, launchUngradedPracticeOnce, renderWordsInboxTabs } from './modules/word-sheet.mjs';
 import { projectReadingEncounters, wordActionEligibility, projectHistoricalCapturePreview } from './vendor/shared-study-engine/client/player/reading-encounters.mjs';
 import { createLocalIntentJournal, orderNewCardQueue, sentenceContextHash } from './vendor/shared-study-engine/client/player/intent-journal.mjs';
@@ -3204,8 +3204,8 @@ window.addEventListener('storage', (e) => {
 /** Persist copied learner roots as one envelope, then make them visible.
  * Patch values must be constructed off-side; mutating a live nested value
  * before this call would defeat the write-before-publish boundary. */
-async function commitStorePatch(patch, appendArchive = [], { restoringCapture = null, undoingCapture = null } = {}) {
-  const result = await commitStorePatchOutcome(patch, appendArchive, { restoringCapture, undoingCapture });
+async function commitStorePatch(patch, appendArchive = [], { restoringCapture = null, undoingCapture = null, restoringSuppression = null } = {}) {
+  const result = await commitStorePatchOutcome(patch, appendArchive, { restoringCapture, undoingCapture, restoringSuppression });
   return result.outcome === 'published' && result.acknowledged;
 }
 
@@ -3223,7 +3223,7 @@ export { declineWrite, recordEpoch, dismissTutorCardRequest, savedItemNeedsStart
  *                     when this window still owns the record and the UI replay ran;
  *   'uncertain'     — the write's own outcome is unknown (recovery without a durable target receipt).
  * commitStorePatch is its boolean view: published and acknowledged, exactly as before. */
-async function commitStorePatchOutcome(patch, appendArchive = [], { restoringCapture = null, undoingCapture = null } = {}) {
+async function commitStorePatchOutcome(patch, appendArchive = [], { restoringCapture = null, undoingCapture = null, restoringSuppression = null } = {}) {
   // Private lookup can capture canonical entries, but cannot grade or rewrite learning evidence.
   const host = typeof personalHost === 'undefined' ? null : personalHost;
   const allowed = host?.captureAccess?.() || (() => !host || host.allowed());
@@ -3245,7 +3245,7 @@ async function commitStorePatchOutcome(patch, appendArchive = [], { restoringCap
           throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
       }
       const nextPatch = typeof proposed === 'function' ? proposed({ ...DEFAULT_LEARNER_RECORD, ...record }, snapshot) : proposed;
-      if (host && (!allowed() || !personalCapturePatchAllowed(record, nextPatch, restoringCapture, undoingCapture)))
+      if (host && (!allowed() || !personalCapturePatchAllowed(record, nextPatch, restoringCapture, undoingCapture, restoringSuppression)))
         throw new Error('personal-capture-not-allowed');
       return { patch: nextPatch,
         ...(appendArchive.length ? { appendArchive } : {}) };
@@ -10018,6 +10018,7 @@ async function toggleWordSave(node, label) {
   const existing = S.taken.find((row) => row.t === node.t && row.id === node.id);
   const answer = node.t === 'word' ? canonicalRecordJson(S.deepWords?.[node.id] ?? null) : null;
   let addition = null;
+  let removedSuppressionInfo = null;
   const saved = await toggleTaken(node, label, {
     promote: false,
     start: false,
@@ -10034,6 +10035,9 @@ async function toggleWordSave(node, label) {
           : null,
       };
     },
+    onSuppression: (info) => {
+      removedSuppressionInfo = info;
+    },
   });
   if (!recordReady(epoch) || !allowed()) return saved;
   if (!saved) {
@@ -10049,7 +10053,9 @@ async function toggleWordSave(node, label) {
       capturePending.add(key);
       let undone;
       try {
-        undone = taking ? await undoAddedCapture(addition) : await restoreRemovedCapture(kept, answer);
+        undone = taking
+          ? await undoAddedCapture(addition)
+          : await restoreRemovedCapture(kept, answer, removedSuppressionInfo);
       } finally { capturePending.delete(key); }
       if (!recordReady(epoch) || !allowed()) return;
       if (undone) refreshWordSaveControls(node, label);
@@ -10059,8 +10065,24 @@ async function toggleWordSave(node, label) {
   return true;
 }
 
-function personalCapturePatchAllowed(record, patch, restoringCapture, undoingCapture) {
-  if (Object.keys(patch).some((key) => !['taken', 'lists', 'deepWords', 'suspended'].includes(key))) return false;
+function personalCapturePatchAllowed(record, patch, restoringCapture, undoingCapture, restoringSuppression = null) {
+  const allowedKeys = restoringSuppression
+    ? ['taken', 'lists', 'deepWords', 'suspended', 'assessmentLearning']
+    : ['taken', 'lists', 'deepWords', 'suspended'];
+  if (Object.keys(patch).some((key) => !allowedKeys.includes(key))) return false;
+  if (patch.assessmentLearning !== undefined) {
+    if (!restoringSuppression?.suppression || !record.assessmentLearning ||
+        typeof assessmentLearningModule === 'undefined' || !assessmentLearningModule?.clearRemovedSuppression) {
+      return false;
+    }
+    const expected = assessmentLearningModule.clearRemovedSuppression(record, restoringSuppression.suppression, {
+      preserveExisting: Boolean(restoringSuppression.hadPriorSuppression),
+    });
+    if (!expected.assessmentLearning ||
+        canonicalRecordJson(patch.assessmentLearning) !== canonicalRecordJson(expected.assessmentLearning)) {
+      return false;
+    }
+  }
   if (!patch.taken) return !patch.suspended;
   // A private dictionary Save can keep a removed card without waking its
   // old schedule. No existing card's pause or schedule can be changed here.
@@ -10106,14 +10128,26 @@ function undoAddedCapture({ item, paused, answer }) {
   }, [], { undoingCapture: paused ? item : null });
 }
 
-function restoreRemovedCapture(item, savedAnswer) {
+function restoreRemovedCapture(item, savedAnswer, removedSuppressionInfo = null) {
   return commitStorePatch((latest) => {
     if (latest.taken.some((row) => row.t === item.t && row.id === item.id) ||
         (item.t === 'word' && canonicalRecordJson(latest.deepWords?.[item.id] ?? null) !== savedAnswer)) {
       throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
     }
-    return { taken: [...latest.taken, item] };
-  }, [], { restoringCapture: item });
+    const clearPatch =
+      removedSuppressionInfo?.suppression &&
+      latest.assessmentLearning &&
+      typeof assessmentLearningModule !== 'undefined' &&
+      assessmentLearningModule?.clearRemovedSuppression
+        ? assessmentLearningModule.clearRemovedSuppression(latest, removedSuppressionInfo.suppression, {
+            preserveExisting: Boolean(removedSuppressionInfo.hadPriorSuppression),
+          })
+        : {};
+    return {
+      taken: [...latest.taken, item],
+      ...clearPatch,
+    };
+  }, [], { restoringCapture: item, restoringSuppression: removedSuppressionInfo });
 }
 
 function savedItemNeedsStart(item, record = S) {
@@ -12114,7 +12148,13 @@ async function keepWord(node, label) {
   let ok;
   try { ok = await write; } finally { keepInFlight.delete(key); }
   if (!allowed()) return { status: 'held', key };
-  return { status: ok && keptState(node) === 'taken' ? 'created' : 'failed', key, addition };
+  if (!ok) return { status: 'failed', key, addition: null };
+  // If a concurrent Save won before this transaction committed, `onCapture` did not
+  // record a new addition: report `'already-kept'` so Undo NEVER wipes another writer's card!
+  if (keptState(node) === 'taken') {
+    return { status: addition ? 'created' : 'already-kept', key, addition };
+  }
+  return { status: 'failed', key, addition: null };
 }
 /** The one Save's keep (the stage's Save ▾, a deck card's Save): the one keep, then the toast and its Undo. Never a
  * removal: a Save on a word that is already kept only says so (saveOne opens its menu for a kept word before this). */
@@ -12135,28 +12175,26 @@ async function saveWord(node, label) {
     return false;
   }
   refreshWordSaveControls(node, label);
-  // SAVE · the news names the place a keep puts the word: Review (John, 2026-11-11: "still don't know where it went?"), in
-  // the bar's row where it covers nothing; a keep picked in a chooser whose Save names the place says nothing (P2-5)
-  if (outcome.status === 'created' && !saveNewsQuiet) {
+  // SAVE · offer Undo ONLY when THIS Save actually recorded its own addition (never fall back
+  // to broad `removeKept`, which could wipe a concurrent writer's card or later list memberships).
+  if (outcome.status === 'created' && outcome.addition && !saveNewsQuiet) {
     const epoch = recordEpoch;
-    const undo = outcome.addition
-      ? async () => {
-          if (!recordWritable(epoch) || !allowed() || capturePending.has(outcome.key)) return false;
-          capturePending.add(outcome.key);
-          let ok;
-          try { ok = await undoAddedCapture(outcome.addition); } finally { capturePending.delete(outcome.key); }
-          if (!recordReady(epoch) || !allowed()) return false;
-          if (ok) {
-            refreshWordSaveControls(node, label);
-            if (S.stack?.length) S.roomStale = true;
-            else if (S.view === 'tray') render();
-            saySaveNews(tx('元に戻しました', 'Undone'));
-          } else {
-            showReaderToast(tx('変更を元に戻せませんでした。', 'Could not undo the change.'));
-          }
-          return !!ok;
-        }
-      : () => allowed() && removeKept(node, label);
+    const undo = async () => {
+      if (!recordWritable(epoch) || !allowed() || capturePending.has(outcome.key)) return false;
+      capturePending.add(outcome.key);
+      let ok;
+      try { ok = await undoAddedCapture(outcome.addition); } finally { capturePending.delete(outcome.key); }
+      if (!recordReady(epoch) || !allowed()) return false;
+      if (ok) {
+        refreshWordSaveControls(node, label);
+        if (S.stack?.length) S.roomStale = true;
+        else if (S.view === 'tray') render();
+        saySaveNews(tx('元に戻しました', 'Undone'));
+      } else {
+        showReaderToast(tx('変更を元に戻せませんでした。', 'Could not undo the change.'));
+      }
+      return !!ok;
+    };
     saySaveNews(tx('復習に保存しました', 'Saved in Review'), [tx('元に戻す', 'Undo'), undo]);
   }
   return true;
@@ -12203,10 +12241,14 @@ async function restoreKept(node, label, took) {
   };
   let ok = false;
   capturePending.add(key);
+  const restoringSuppression = took.removedSuppression
+    ? { suppression: took.removedSuppression, hadPriorSuppression: Boolean(took.hadPriorSuppression) }
+    : null;
   try {
     // Restore the exact removed card row (preserving original ts, started, entrySeq,
-    // cueReading, assessmentRef, and prior schedule without injecting any suspension)
-    // plus any list memberships removed alongside it — even when assessmentLearning exists.
+    // cueReading, assessmentRef, and prior schedule without injecting any suspension),
+    // any list memberships removed alongside it, AND undo ONLY the specific `removed`
+    // suppression created by Remove so received-assessment reconciliation keeps the card.
     ok = await commitStorePatch((latest) => {
       if (latest.taken.some(same)) {
         throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
@@ -12217,8 +12259,24 @@ async function restoreKept(node, label, took) {
       }
       let taken = latest.taken;
       for (const { row, index } of took.rows) taken = putAt(taken, index, row);
-      return { taken, ...(took.memberships.length ? { lists: listsBack(latest) } : {}) };
-    }, [], { restoringCapture: took.rows.length === 1 ? took.rows[0].row : null });
+      const clearPatch =
+        restoringSuppression?.suppression &&
+        latest.assessmentLearning &&
+        typeof assessmentLearningModule !== 'undefined' &&
+        assessmentLearningModule?.clearRemovedSuppression
+          ? assessmentLearningModule.clearRemovedSuppression(latest, restoringSuppression.suppression, {
+              preserveExisting: Boolean(restoringSuppression.hadPriorSuppression),
+            })
+          : {};
+      return {
+        taken,
+        ...(took.memberships.length ? { lists: listsBack(latest) } : {}),
+        ...clearPatch,
+      };
+    }, [], {
+      restoringCapture: took.rows.length === 1 ? took.rows[0].row : null,
+      restoringSuppression,
+    });
   } catch { ok = false; }
   finally { capturePending.delete(key); }
   if (!allowed()) return false;
@@ -19141,16 +19199,16 @@ async function performAssessmentEnrichment() {
   finally { assessmentEnrichmentPending = false; }
 }
 const assessmentSuppressionRetries = new Map();
-function suppressAssessmentCards(command, guard = null) {
+function suppressAssessmentCards(command, guard = null, onCommitted = null) {
   const host = typeof personalHost === 'undefined' ? null : personalHost;
   const access = host ? host.captureAccess?.() || (() => host.allowed()) : null;
   // A personal dictionary can remove this capture, never undo an assessment's additions.
   if (host && (command.kind !== 'remove' || !access())) return Promise.resolve(false);
-  return queueAssessmentWork(() => performAssessmentSuppression(command, guard, access));
+  return queueAssessmentWork(() => performAssessmentSuppression(command, guard, access, onCommitted));
 }
 /** guard (D23): an optional check of the latest learner record, run in the producer before any
  * suppression input exists; a throw writes nothing (a word door that no longer names the card). */
-async function performAssessmentSuppression(command, guard = null, access = null) {
+async function performAssessmentSuppression(command, guard = null, access = null, onCommitted = null) {
   const retryKey = JSON.stringify(command);
   const epoch = recordEpoch;
   const allowed = () => !access || access();
@@ -19177,6 +19235,13 @@ async function performAssessmentSuppression(command, guard = null, access = null
       }));
       if (outcome.status !== 'active') { recordFailure(outcome.reason, true); return false; }
       assessmentSuppressionRetries.delete(retryKey);
+      if (command.kind === 'remove' && typeof onCommitted === 'function') {
+        onCommitted({
+          key: command.key,
+          at: Date.parse(request.meta.occurredAt),
+          reason: 'removed',
+        });
+      }
       remaining = outcome.learningSuppression.remaining;
     } while (remaining > 0 && recordWritable(epoch) && allowed());
     return recordWritable(epoch) && allowed() && remaining === 0;
@@ -22647,15 +22712,17 @@ function fetchOptionalCanonicalJson(url, bundleKey = null) {
     .catch(() => null);
 }
 
+const hasNonEmptyRecord = (v) =>
+  Boolean(v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0);
 const CANONICAL_SHEET_SPECS = [
-  { key: 'wall', url: 'sky/star7/wall.json', bundleKey: 'sky/wall', valid: (v) => Boolean(v?.wall?.chars) },
-  { key: 'kanjiIndexes', url: 'data/share_alike/kanji-indexes.json', bundleKey: 'share_alike/kanji-indexes', valid: (v) => Boolean(v?.entries) },
-  { key: 'near', url: 'data/share_alike/near.json', bundleKey: 'share_alike/near', valid: (v) => Boolean(v && typeof v === 'object') },
-  { key: 'sky', url: 'data/share_alike/sky.json', bundleKey: 'share_alike/sky', valid: (v) => Boolean(v && typeof v === 'object') },
-  { key: 'skySem', url: 'data/proprietary_safe/sky-sem.json', bundleKey: 'proprietary_safe/sky-sem', valid: (v) => Boolean(v && typeof v === 'object') },
-  { key: 'ijiDokunSky', url: 'data/gov_cc_by/iji-dokun/in-the-sky.json', bundleKey: 'gov_cc_by/iji-dokun/in-the-sky', valid: (v) => Boolean(v && typeof v === 'object') },
-  { key: 'ijiDokunEntries', url: 'data/gov_cc_by/iji-dokun/entries.json', bundleKey: 'gov_cc_by/iji-dokun/entries', valid: (v) => Boolean(v && typeof v === 'object') },
-  { key: 'skyStars', url: 'sky/star6/sky-stars.json', bundleKey: 'sky/sky-stars', valid: (v) => Boolean(v && typeof v === 'object') },
+  { key: 'wall', url: 'sky/star7/wall.json', bundleKey: 'sky/wall', valid: (v) => Boolean(v?.wall?.chars && String(v.wall.chars).length > 0) },
+  { key: 'kanjiIndexes', url: 'data/share_alike/kanji-indexes.json', bundleKey: 'share_alike/kanji-indexes', valid: (v) => hasNonEmptyRecord(v?.entries) },
+  { key: 'near', url: 'data/share_alike/near.json', bundleKey: 'share_alike/near', valid: (v) => hasNonEmptyRecord(v?.words) && hasNonEmptyRecord(v?.kanji) },
+  { key: 'sky', url: 'data/share_alike/sky.json', bundleKey: 'share_alike/sky', valid: (v) => Array.isArray(v?.kanji) && v.kanji.length > 0 && Array.isArray(v?.words) && v.words.length > 0 },
+  { key: 'skySem', url: 'data/proprietary_safe/sky-sem.json', bundleKey: 'proprietary_safe/sky-sem', valid: (v) => Array.isArray(v?.sem) && v.sem.length > 0 },
+  { key: 'ijiDokunSky', url: 'data/gov_cc_by/iji-dokun/in-the-sky.json', bundleKey: 'gov_cc_by/iji-dokun/in-the-sky', valid: (v) => hasNonEmptyRecord(v?.byWordReading) },
+  { key: 'ijiDokunEntries', url: 'data/gov_cc_by/iji-dokun/entries.json', bundleKey: 'gov_cc_by/iji-dokun/entries', valid: (v) => Array.isArray(v?.entries) && v.entries.length > 0 },
+  { key: 'skyStars', url: 'sky/star6/sky-stars.json', bundleKey: 'sky/sky-stars', valid: (v) => Array.isArray(v?.wordsOf) && v.wordsOf.length > 0 },
 ];
 
 function allCanonicalSheetDatasetsLoaded() {
@@ -22772,6 +22839,152 @@ const CORRIDOR_ENCOUNTERS_STORAGE_PREFIX = 'bunki.reading-encounters.v1:';
 let corridorStudyBridgeCache = null;
 let corridorStudyBridgeScopeKey = null;
 let sharedStudyAdapterWarmupPromise = null;
+const migratedPreWarmupCmdIds = new Set();
+
+function isReplicaTaskKey(value) {
+  if (typeof value !== 'string') return false;
+  try {
+    const tuple = JSON.parse(value);
+    return (
+      Array.isArray(tuple) &&
+      tuple.length === 3 &&
+      tuple.every((x) => typeof x === 'string' && x.length > 0) &&
+      JSON.stringify(tuple) === value
+    );
+  } catch {
+    return false;
+  }
+}
+
+function buildReplicaCapturePayload(capture) {
+  const surface = String(capture?.surface || '').trim();
+  if (!surface) return null;
+  const allowedKinds = ['lookup', 'unknown', 'unsure', 'known', 'correction'];
+  const kind = allowedKinds.includes(capture.kind) ? capture.kind : 'lookup';
+  const lemma = String(capture.lemma || surface).trim();
+  const reading = String(capture.reading || '').trim();
+  const hasValidTarget = isReplicaTaskKey(capture.targetTaskKey);
+  const hasValidContext =
+    capture.location &&
+    capture.location !== 'typed' &&
+    ['passage', 'definition', 'sheet'].includes(capture.location) &&
+    isReplicaTaskKey(capture.contextTaskKey) &&
+    typeof capture.contentRevision === 'string' &&
+    capture.contentRevision.length > 0 &&
+    capture.revealed === true &&
+    capture.span &&
+    ['unicode-codepoint', 'utf16-code-unit'].includes(capture.span.unit) &&
+    Number.isSafeInteger(capture.span.start) &&
+    capture.span.start >= 0 &&
+    Number.isSafeInteger(capture.span.end) &&
+    capture.span.end > capture.span.start;
+
+  const extraSource =
+    capture.source && typeof capture.source === 'object' && !Array.isArray(capture.source)
+      ? capture.source
+      : {};
+  const sourceObj = {
+    venue: 'bunki-corridor',
+    ...extraSource,
+    ...(capture.contextSentence ? { context: String(capture.contextSentence) } : {}),
+    ...(capture.contextTaskKey && !hasValidContext ? { passage: String(capture.contextTaskKey) } : {}),
+  };
+
+  return {
+    surface,
+    ...(lemma ? { lemma } : {}),
+    ...(reading ? { reading } : {}),
+    kind,
+    location: hasValidContext ? capture.location : 'typed',
+    ...(hasValidTarget ? { targetTaskKey: capture.targetTaskKey } : {}),
+    ...(hasValidContext
+      ? {
+          contextTaskKey: capture.contextTaskKey,
+          contentRevision: capture.contentRevision,
+          revealed: true,
+          span: {
+            unit: capture.span.unit,
+            start: capture.span.start,
+            end: capture.span.end,
+          },
+        }
+      : {}),
+    source: sourceObj,
+  };
+}
+
+function migratePreWarmupBridgeToAdapter(prevBridge, adapter) {
+  if (!prevBridge || prevBridge.adapter || !adapter) return;
+  const prevJournal = prevBridge.intentJournal;
+  const nextJournal = adapter.intentJournal;
+  if (prevJournal && nextJournal && prevJournal !== nextJournal) {
+    const existingCmdIds = new Set(
+      (nextJournal.readEntries?.() || []).map((e) => e?.cmdId).filter(Boolean),
+    );
+    const cmdIdMap = new Map();
+    const prevEntries = (prevJournal.readEntries?.() || []).filter(
+      (e) => e && e.durability === 'pending' && !existingCmdIds.has(e.cmdId) && !migratedPreWarmupCmdIds.has(e.cmdId),
+    );
+    for (const entry of prevEntries) {
+      try {
+        const nextData = entry.data && typeof entry.data === 'object' ? { ...entry.data } : entry.data;
+        if (entry.type === 'undo' && nextData?.targetCmdId && cmdIdMap.has(nextData.targetCmdId)) {
+          nextData.targetCmdId = cmdIdMap.get(nextData.targetCmdId);
+        }
+        const appended = nextJournal.append(entry.type, nextData);
+        migratedPreWarmupCmdIds.add(entry.cmdId);
+        if (appended?.cmdId && entry.cmdId) cmdIdMap.set(entry.cmdId, appended.cmdId);
+      } catch { /* ignore invalid pre-warmup entry */ }
+    }
+    const prevDrafts = prevJournal.readDrafts?.() || [];
+    if (prevDrafts.length && typeof nextJournal.updateDraft === 'function') {
+      for (const draft of prevDrafts) {
+        if (!draft?.draftId) continue;
+        const mappedReqCmd =
+          draft.requestCmdId && cmdIdMap.has(draft.requestCmdId)
+            ? cmdIdMap.get(draft.requestCmdId)
+            : draft.requestCmdId;
+        const nextDraftId =
+          mappedReqCmd && draft.draftId === `draft:${draft.requestCmdId}`
+            ? `draft:${mappedReqCmd}`
+            : draft.draftId;
+        nextJournal.updateDraft(nextDraftId, {
+          ...draft,
+          draftId: nextDraftId,
+          ...(mappedReqCmd ? { requestCmdId: mappedReqCmd } : {}),
+        });
+      }
+    }
+    prevBridge._clearPreWarmupEntries?.();
+    if (typeof adapter.platform?.syncIntents === 'function') {
+      void Promise.resolve(adapter.platform.syncIntents()).catch(() => {});
+    }
+  }
+  const bufferedCaptures = prevBridge._takeBufferedCaptures?.() || [];
+  if (bufferedCaptures.length && typeof adapter.backend?.capture === 'function') {
+    for (const cap of bufferedCaptures) {
+      const payload = buildReplicaCapturePayload(cap);
+      if (payload) {
+        void Promise.resolve(adapter.backend.capture(null, payload)).catch(() => {});
+      }
+    }
+  }
+}
+
+function adoptSharedStudyAdapter(ready) {
+  if (!ready?.intentJournal || !ready?.backend) return null;
+  const prevBridge = corridorStudyBridgeCache;
+  globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ = ready;
+  if (prevBridge && !prevBridge.adapter) {
+    migratePreWarmupBridgeToAdapter(prevBridge, ready);
+  }
+  corridorStudyBridgeCache = null;
+  corridorStudyBridgeScopeKey = null;
+  const top = S.stack?.[S.stack.length - 1] || null;
+  if (top?.t === 'word') refreshWordSheet(top);
+  else if (S.view === 'words') render();
+  return ready;
+}
 
 function activeSharedStudyAdapter() {
   const adapter = globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ || null;
@@ -22781,20 +22994,23 @@ function activeSharedStudyAdapter() {
       (typeof location !== 'undefined' && new URLSearchParams(location.search).get('sharedStudy') === 'preview'),
   );
   if (hostActive && !sharedStudyAdapterWarmupPromise && !window.__CORRIDOR_BUNDLE__) {
-    sharedStudyAdapterWarmupPromise = import('./shared-study-runtime.mjs')
-      .then((mod) => mod.sharedStudyRuntime())
+    const loader =
+      typeof globalThis.__BUNKI_SHARED_STUDY_RUNTIME_LOADER__ === 'function'
+        ? globalThis.__BUNKI_SHARED_STUDY_RUNTIME_LOADER__
+        : () => import('./shared-study-runtime.mjs').then((mod) => mod.sharedStudyRuntime());
+    sharedStudyAdapterWarmupPromise = Promise.resolve()
+      .then(() => loader())
       .then((ready) => {
-        if (ready) {
-          globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ = ready;
-          corridorStudyBridgeCache = null;
-          corridorStudyBridgeScopeKey = null;
-          const top = S.stack?.[S.stack.length - 1] || null;
-          if (top?.t === 'word') refreshWordSheet(top);
-          else if (S.view === 'words') render();
+        if (ready?.intentJournal && ready?.backend) {
+          return adoptSharedStudyAdapter(ready);
         }
-        return ready;
+        sharedStudyAdapterWarmupPromise = null;
+        return null;
       })
-      .catch(() => null);
+      .catch(() => {
+        sharedStudyAdapterWarmupPromise = null;
+        return null;
+      });
   }
   return null;
 }
@@ -22852,7 +23068,7 @@ function buildCorridorFsrsProjection(adapter = null) {
   };
 }
 
-function buildCorridorCatalog(adapter = null) {
+function buildCorridorCatalog(adapter = null, intentJournal = null) {
   const entries = [];
   const seen = new Set();
   if (Array.isArray(adapter?.catalog)) {
@@ -22879,18 +23095,54 @@ function buildCorridorCatalog(adapter = null) {
       en: rec?.m?.[0] || '',
     });
   }
+  // Include confirmed studyable drafts (`add-to-study` / `save-and-study-next`) as real
+  // studyable catalog entries so `Save & study next` pins a real task in `orderNewCardQueue`
+  // and `Undo(confirmCmdId)` immediately removes it from the studyable queue!
+  const projDrafts = intentJournal?.readProjection?.()?.drafts || {};
+  const rawDrafts = intentJournal?.readDrafts?.() || [];
+  const rawById = new Map(rawDrafts.filter((d) => d?.draftId).map((d) => [d.draftId, d]));
+  for (const [draftId, proj] of Object.entries(projDrafts)) {
+    if (!proj || !['add-to-study', 'save-and-study-next'].includes(proj.disposition)) continue;
+    const raw = rawById.get(draftId) || null;
+    const surface = String(raw?.surface || raw?.word || '').trim();
+    const taskKey = proj.taskKey || raw?.taskKey || (surface ? `word:${surface}` : null);
+    if (!taskKey || seen.has(taskKey)) continue;
+    seen.add(taskKey);
+    entries.push({
+      taskKey,
+      contractId: 'vocabulary.read.v1',
+      term: surface || taskKey,
+      form: surface || taskKey,
+      reading: raw?.reading || '',
+      entrySeq: raw?.entrySeq || null,
+      ja: raw?.sentenceJa || '',
+      en: raw?.meaning || '',
+    });
+  }
   return entries;
+}
+
+function ownsActiveCardRequest(intentProjection, cmdId) {
+  if (!cmdId) return false;
+  const reqs = Object.values(intentProjection?.cardRequests || {});
+  return reqs.some((r) => r && r.cmdId === cmdId && r.status === 'requested');
 }
 
 function projectDraftsWithIntent(rawDrafts, intentProjection) {
   const projectedMap = intentProjection?.drafts || {};
   const cardRequests = Object.values(intentProjection?.cardRequests || {});
-  const undoneRequestCmdIds = new Set(
-    cardRequests.filter((r) => r?.cmdId && r.status === 'undone').map((r) => r.cmdId),
-  );
+  const inactiveOrDuplicateCmdIds = new Set();
+  for (const r of cardRequests) {
+    if (!r) continue;
+    // The intent journal sets undone card-requests to `'cancelled'` (any non-`'requested'` status).
+    if (r.cmdId && r.status !== 'requested') inactiveOrDuplicateCmdIds.add(r.cmdId);
+    if (Array.isArray(r.duplicateCmdIds)) {
+      for (const dupCmdId of r.duplicateCmdIds) inactiveOrDuplicateCmdIds.add(dupCmdId);
+    }
+  }
   const list = Array.isArray(rawDrafts) ? rawDrafts : [];
   return list
-    .filter((draft) => !(draft?.requestCmdId && undoneRequestCmdIds.has(draft.requestCmdId)))
+    .filter((draft) => !(draft?.requestCmdId && inactiveOrDuplicateCmdIds.has(draft.requestCmdId)))
     .map((draft) => {
       if (!draft || typeof draft !== 'object') return draft;
       const proj = draft.draftId ? projectedMap[draft.draftId] || null : null;
@@ -22930,6 +23182,7 @@ function getCorridorStudyBridge() {
 
   const capturesStorageKey = `${CORRIDOR_ENCOUNTERS_STORAGE_PREFIX}${scope.scopeKey}`;
   let memCaptures = [];
+  let bufferedPreWarmupCaptures = [];
   const readLocalCaptures = () => {
     if (!safeStorage) return [...memCaptures];
     try {
@@ -22963,11 +23216,12 @@ function getCorridorStudyBridge() {
     return [...byId.values()].sort((a, b) => (a.ts || 0) - (b.ts || 0));
   };
 
+  const intentStorageKey = `bunki.intent-journal.v1:${scope.scopeKey}`;
   const intentJournal =
     scope.adapter?.intentJournal ||
     createLocalIntentJournal({
       storage: safeStorage,
-      storageKey: `bunki.intent-journal.v1:${scope.scopeKey}`,
+      storageKey: intentStorageKey,
       learner: scope.learner,
       installId: scope.installId,
       getFsrsProjection: () => buildCorridorFsrsProjection(scope.adapter),
@@ -22985,7 +23239,75 @@ function getCorridorStudyBridge() {
     else if (S.view === 'words') render();
   };
 
+  const resolveTargetTaskKey = (surface, reading = '', entrySeq = null) => {
+    const normSurface = String(surface || '').trim();
+    if (!normSurface) return null;
+    const normReading = normalizeMatchReading(reading);
+    const normSeq = entrySeq != null && entrySeq !== '' ? String(entrySeq) : '';
+    const readingCompatible = (entryReading) => {
+      if (!normReading) return true;
+      const r = normalizeMatchReading(entryReading || '');
+      return !r || r === normReading;
+    };
+
+    // 1. Check active catalog (shared-study adapter + confirmed drafts) with strict
+    //    (surface/lemma, reading, entrySeq) agreement — an entrySeq NEVER overrides a conflicting reading!
+    const activeCatalog = buildCorridorCatalog(scope.adapter, intentJournal);
+    if (activeCatalog.length) {
+      const surfaceMatches = activeCatalog.filter(
+        (entry) => entry && (entry.term === normSurface || entry.form === normSurface),
+      );
+      if (surfaceMatches.length) {
+        if (normSeq) {
+          const seqHits = surfaceMatches.filter(
+            (entry) => String(entry.entrySeq || entry.seq || '') === normSeq,
+          );
+          if (seqHits.length) {
+            const seqAndReading = seqHits.find((entry) => readingCompatible(entry.reading));
+            if (seqAndReading) return seqAndReading.taskKey;
+            // All candidates with this entrySeq carry a DIFFERENT explicit reading: reject!
+            return null;
+          }
+        }
+        if (normReading) {
+          const readHit = surfaceMatches.find((entry) => {
+            const r = normalizeMatchReading(entry.reading || '');
+            return r && r === normReading;
+          });
+          if (readHit) return readHit.taskKey;
+          // If all matching catalog entries carry a different explicit reading, NEVER collide!
+          const unspecified = surfaceMatches.find((entry) => !normalizeMatchReading(entry.reading || ''));
+          if (unspecified) return unspecified.taskKey;
+        } else {
+          return surfaceMatches[0].taskKey;
+        }
+      }
+    }
+
+    // 2. Check Corridor's saved `S.taken` with strict reading & entrySeq compatibility
+    const takenCandidates = (S.taken || []).filter((row) => row.t === 'word' && row.id === normSurface);
+    for (const row of takenCandidates) {
+      if (normSeq && row.entrySeq && String(row.entrySeq) !== normSeq) continue;
+      const rowRec = lookup(row.id, row.entrySeq, row.cueReading);
+      const rowReading = normalizeMatchReading(row.cueReading || rowRec?.r || '');
+      if (normReading && rowReading && rowReading !== normReading) continue;
+      return `word:${row.id}`;
+    }
+    return null;
+  };
+
   const resolveCanonicalDraftTaskKey = (draft, fallbackTaskKey = null) => {
+    if (nonEmptyString(fallbackTaskKey) && !String(fallbackTaskKey).startsWith('draft:')) {
+      return fallbackTaskKey;
+    }
+    if (nonEmptyString(draft?.taskKey) && !String(draft.taskKey).startsWith('draft:')) {
+      return draft.taskKey;
+    }
+    const surface = String(draft?.surface || draft?.word || '').trim();
+    const reading = String(draft?.reading || '').trim();
+    const matched = surface ? resolveTargetTaskKey(surface, reading, draft?.entrySeq || null) : null;
+    if (matched) return matched;
+    if (surface) return `word:${surface}`;
     if (nonEmptyString(fallbackTaskKey)) return fallbackTaskKey;
     if (nonEmptyString(draft?.taskKey)) return draft.taskKey;
     if (nonEmptyString(draft?.draftId)) return `draft:${draft.draftId}`;
@@ -22993,6 +23315,11 @@ function getCorridorStudyBridge() {
   };
 
   const runPerJobDraftGeneration = (entry, action) => {
+    // Only start a draft job when `entry.cmdId` actually owns the active `'requested'`
+    // card request (prevents duplicate identical requests from creating two ready drafts!).
+    if (!ownsActiveCardRequest(intentJournal.readProjection(), entry?.cmdId)) {
+      return;
+    }
     const draftId = `draft:${entry.cmdId}`;
     const surface = String(action.surface || '').trim();
     const reading = String(action.reading || '').trim();
@@ -23001,6 +23328,8 @@ function getCorridorStudyBridge() {
       scope.adapter?.requestCardDraft ||
       globalThis.bunkiSharedStudyHost?.requestCardDraft ||
       null;
+    const initialTaskKey =
+      resolveTargetTaskKey(surface, reading) || (surface ? `word:${surface}` : `draft:${entry.cmdId}`);
 
     // Non-blocking per-job draft lifecycle: create pending job immediately, then resolve
     // asynchronously without blocking any other ready draft.
@@ -23012,18 +23341,24 @@ function getCorridorStudyBridge() {
       reading,
       sentenceJa: contextSentence,
       meaning: '',
-      taskKey: `draft:${entry.cmdId}`,
+      taskKey: initialTaskKey,
       status: 'pending',
     });
 
-    const isRequestStillActive = () => {
-      const reqs = Object.values(intentJournal.readProjection()?.cardRequests || {});
-      return !reqs.some((r) => r?.cmdId === entry.cmdId && r.status === 'undone');
+    const isRequestStillOwned = () => ownsActiveCardRequest(intentJournal.readProjection(), entry.cmdId);
+    const pruneInactiveDraft = () => {
+      const current = intentJournal.readDrafts();
+      if (current.some((d) => d?.draftId === draftId || d?.requestCmdId === entry.cmdId)) {
+        intentJournal.setDrafts(current.filter((d) => d?.draftId !== draftId && d?.requestCmdId !== entry.cmdId));
+      }
     };
 
     const resolveDraft = async () => {
       try {
-        if (!isRequestStillActive()) return;
+        if (!isRequestStillOwned()) {
+          pruneInactiveDraft();
+          return;
+        }
         if (typeof requestHook === 'function') {
           const generated = await requestHook({
             draftId,
@@ -23034,17 +23369,26 @@ function getCorridorStudyBridge() {
             sentenceHash: action.sentenceHash || null,
             contextSentence,
           });
-          if (!isRequestStillActive()) return;
+          if (!isRequestStillOwned()) {
+            pruneInactiveDraft();
+            return;
+          }
           if (generated && typeof generated === 'object') {
+            const genSurf = generated.surface || generated.word || surface;
+            const genRead = generated.reading ?? reading;
+            const genTaskKey =
+              generated.taskKey ||
+              resolveTargetTaskKey(genSurf, genRead) ||
+              (genSurf ? `word:${genSurf}` : initialTaskKey);
             intentJournal.updateDraft(draftId, {
               ...generated,
               draftId,
               requestCmdId: entry.cmdId,
               word: generated.word || surface,
-              surface: generated.surface || surface,
-              reading: generated.reading ?? reading,
+              surface: genSurf,
+              reading: genRead,
               sentenceJa: generated.sentenceJa ?? contextSentence,
-              taskKey: generated.taskKey || `draft:${entry.cmdId}`,
+              taskKey: genTaskKey,
               status: generated.status || 'ready',
             });
             notifySheetOrWords();
@@ -23054,7 +23398,12 @@ function getCorridorStudyBridge() {
         const dictRec = lookup(surface, null, reading || null);
         const resolvedReading = reading || dictRec?.r || '';
         const resolvedMeaning = Array.isArray(dictRec?.m) && dictRec.m.length ? dictRec.m[0] : '';
-        if (!isRequestStillActive()) return;
+        if (!isRequestStillOwned()) {
+          pruneInactiveDraft();
+          return;
+        }
+        const resolvedTaskKey =
+          resolveTargetTaskKey(surface, resolvedReading) || (surface ? `word:${surface}` : initialTaskKey);
         if (dictRec || contextSentence) {
           intentJournal.updateDraft(draftId, {
             draftId,
@@ -23064,7 +23413,7 @@ function getCorridorStudyBridge() {
             reading: resolvedReading,
             meaning: resolvedMeaning,
             sentenceJa: contextSentence,
-            taskKey: `draft:${entry.cmdId}`,
+            taskKey: resolvedTaskKey,
             status: 'ready',
           });
         } else {
@@ -23076,12 +23425,16 @@ function getCorridorStudyBridge() {
             reading: resolvedReading,
             meaning: '',
             sentenceJa: contextSentence,
-            taskKey: `draft:${entry.cmdId}`,
+            taskKey: resolvedTaskKey,
             status: 'failed',
           });
         }
         notifySheetOrWords();
       } catch {
+        if (!isRequestStillOwned()) {
+          pruneInactiveDraft();
+          return;
+        }
         try {
           intentJournal.updateDraft(draftId, {
             draftId,
@@ -23090,7 +23443,7 @@ function getCorridorStudyBridge() {
             surface,
             reading,
             sentenceJa: contextSentence,
-            taskKey: `draft:${entry.cmdId}`,
+            taskKey: initialTaskKey,
             status: 'failed',
           });
           notifySheetOrWords();
@@ -23105,11 +23458,22 @@ function getCorridorStudyBridge() {
     adapter: scope.adapter,
     intentJournal,
     readCaptures,
+    _clearPreWarmupEntries() {
+      if (safeStorage) {
+        try { safeStorage.removeItem(intentStorageKey); } catch { /* ignore */ }
+      }
+    },
+    _takeBufferedCaptures() {
+      const taken = bufferedPreWarmupCaptures;
+      bufferedPreWarmupCaptures = [];
+      return taken;
+    },
     addCapture(capture) {
       if (!capture || typeof capture !== 'object' || !capture.surface) return null;
       const list = readLocalCaptures();
+      const provisionalId = capture.id || `bunki:${Date.now()}:${list.length + 1}`;
       const entry = {
-        id: capture.id || `bunki:${Date.now()}:${list.length + 1}`,
+        id: provisionalId,
         ts: Number.isFinite(capture.ts) ? capture.ts : Date.now(),
         kind: capture.kind || 'lookup',
         surface: String(capture.surface).trim(),
@@ -23123,57 +23487,40 @@ function getCorridorStudyBridge() {
       list.push(entry);
       writeLocalCaptures(list);
       if (typeof scope.adapter?.backend?.capture === 'function') {
-        void Promise.resolve(scope.adapter.backend.capture(entry)).catch(() => {});
+        const replicaPayload = buildReplicaCapturePayload(capture);
+        if (replicaPayload) {
+          const replicaPromise = Promise.resolve(
+            scope.adapter.backend.capture(capture.attempt || null, replicaPayload),
+          )
+            .then((res) => {
+              if (res?.persisted && res.eventId && ['durable', 'observation-only'].includes(res.kind)) {
+                // Reconcile the provisional local capture to the replica's accepted eventId
+                // so readCaptures() deduplicates cleanly by accepted event ID!
+                const cur = readLocalCaptures();
+                const idx = cur.findIndex((c) => c?.id === provisionalId);
+                if (idx >= 0) {
+                  cur[idx] = { ...cur[idx], id: res.eventId };
+                  writeLocalCaptures(cur);
+                }
+                entry.id = res.eventId;
+              }
+              return res;
+            })
+            .catch(() => null);
+          Object.defineProperty(entry, 'replicaPromise', {
+            value: replicaPromise,
+            enumerable: false,
+            configurable: true,
+          });
+        }
+      } else if (!scope.adapter) {
+        bufferedPreWarmupCaptures.push({ ...capture });
       }
       return entry;
     },
     getFsrsProjection: () => buildCorridorFsrsProjection(scope.adapter),
-    getCatalog: () => buildCorridorCatalog(scope.adapter),
-    resolveTargetTaskKey(surface, reading = '', entrySeq = null) {
-      const normSurface = String(surface || '').trim();
-      if (!normSurface) return null;
-      const normReading = normalizeMatchReading(reading);
-      const normSeq = entrySeq != null && entrySeq !== '' ? String(entrySeq) : '';
-
-      // 1. Check active shared-study catalog with strict (surface/lemma, reading, entrySeq) matching
-      const activeCatalog = Array.isArray(scope.adapter?.catalog) ? scope.adapter.catalog : [];
-      if (activeCatalog.length) {
-        const surfaceMatches = activeCatalog.filter(
-          (entry) => entry && (entry.term === normSurface || entry.form === normSurface),
-        );
-        if (surfaceMatches.length) {
-          if (normSeq) {
-            const seqHit = surfaceMatches.find(
-              (entry) => String(entry.entrySeq || entry.seq || '') === normSeq,
-            );
-            if (seqHit) return seqHit.taskKey;
-          }
-          if (normReading) {
-            const readHit = surfaceMatches.find((entry) => {
-              const r = normalizeMatchReading(entry.reading || '');
-              return r && r === normReading;
-            });
-            if (readHit) return readHit.taskKey;
-            // If all matching catalog entries carry a different explicit reading, NEVER collide!
-            const unspecified = surfaceMatches.find((entry) => !normalizeMatchReading(entry.reading || ''));
-            if (unspecified) return unspecified.taskKey;
-          } else {
-            return surfaceMatches[0].taskKey;
-          }
-        }
-      }
-
-      // 2. Check Corridor's saved `S.taken` with strict reading & entrySeq compatibility
-      const takenCandidates = (S.taken || []).filter((row) => row.t === 'word' && row.id === normSurface);
-      for (const row of takenCandidates) {
-        if (normSeq && row.entrySeq && String(row.entrySeq) !== normSeq) continue;
-        const rowRec = lookup(row.id, row.entrySeq, row.cueReading);
-        const rowReading = normalizeMatchReading(row.cueReading || rowRec?.r || '');
-        if (normReading && rowReading && rowReading !== normReading) continue;
-        return `word:${row.id}`;
-      }
-      return null;
-    },
+    getCatalog: () => buildCorridorCatalog(scope.adapter, intentJournal),
+    resolveTargetTaskKey,
     dispatchIntentAction(action) {
       if (!action?.type) return null;
       if (action.type === 'queue-pin' && action.taskKey) {
@@ -23247,8 +23594,15 @@ function getCorridorStudyBridge() {
 
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('bunki-shared-study-adapter-ready', () => {
+    const ready = globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ || null;
+    if (ready?.intentJournal && ready?.backend && corridorStudyBridgeCache && !corridorStudyBridgeCache.adapter) {
+      migratePreWarmupBridgeToAdapter(corridorStudyBridgeCache, ready);
+    }
     corridorStudyBridgeCache = null;
     corridorStudyBridgeScopeKey = null;
+    const top = S.stack?.[S.stack.length - 1] || null;
+    if (top?.t === 'word') refreshWordSheet(top);
+    else if (S.view === 'words') render();
   });
 }
 
@@ -23260,6 +23614,29 @@ if (typeof window !== 'undefined') {
     projectHistoricalCapturePreview,
     orderNewCardQueue,
     launchUngradedPracticeOnce,
+    ensureCanonicalSheetData,
+    getCanonicalDataState: () => ({
+      loaded: Boolean(D.canonicalSheetLoaded),
+      datasets: Object.fromEntries(CANONICAL_SHEET_SPECS.map((spec) => [spec.key, spec.valid(D[spec.key])])),
+    }),
+    resetCanonicalDataset: (key) => {
+      delete D[key];
+      if (key === 'wall') D.wallChars = new Set();
+      D.canonicalSheetLoaded = allCanonicalSheetDatasetsLoaded();
+    },
+    getPosterHost: posterHost,
+    getDeckHost: () => loadDeckHost().then(() => deckHost()),
+    buildReplicaCapturePayload,
+    keepWord,
+    saveWord,
+    commitStorePatch,
+    readCorridorState: () => ({
+      taken: S.taken,
+      lists: S.lists,
+      srs: S.srs,
+      revlog: S.revlog,
+      suspended: S.suspended,
+    }),
   };
 }
 /** One edition's kanji in the book's order, [number, kanji] (2013: 2,904 between 1 and 3,002; 1999: 2,230). */
@@ -34164,6 +34541,16 @@ function posterHost() {
     isKept(kind, id) {
       try { return keptState({ t: kind, id }) === 'taken'; } catch { return false; }
     },
+    getKanjiStanding(ch) {
+      const key = srsKey('kanji', ch);
+      const row = (S.taken || []).find((r) => r.t === 'kanji' && r.id === ch) || null;
+      const srs = S.srs?.[key] || null;
+      const suspended = Boolean(S.suspended?.[key]);
+      const started = Boolean(row && (finiteNumber(row.started) || srs));
+      const dueMs = srs?.due ? Date.parse(srs.due) : NaN;
+      const servableDue = Boolean(row && started && !suspended && Number.isFinite(dueMs) && dueMs <= Date.now());
+      return { kept: Boolean(row), started, suspended, srs, servableDue };
+    },
     getWordsForKanji(ch, limit = 6) {
       const words = D.kanjiWords?.[ch] || [];
       const out = [];
@@ -34190,8 +34577,25 @@ function posterHost() {
     },
     async lightStarInFsrs(ch) {
       try {
-        const res = await keepWord({ t: 'kanji', id: ch }, ch);
-        const ok = res?.status === 'created' || res?.status === 'already-kept';
+        if (!ch || !recordWritable()) return false;
+        const key = srsKey('kanji', ch);
+        if (capturePending.has(key)) return false;
+        const existing = (S.taken || []).find((r) => r.t === 'kanji' && r.id === ch) || null;
+        if (existing) {
+          if (savedItemNeedsStart(existing, S)) {
+            capturePending.add(key);
+            try { await startSavedItem(existing); } finally { capturePending.delete(key); }
+          }
+        } else {
+          capturePending.add(key);
+          try {
+            await commitCapture({ t: 'kanji', id: ch }, ch, Date.now(), { promote: true, start: true });
+          } finally {
+            capturePending.delete(key);
+          }
+        }
+        const persisted = (S.taken || []).find((r) => r.t === 'kanji' && r.id === ch) || null;
+        const ok = Boolean(persisted && (finiteNumber(persisted.started) || S.srs?.[key]));
         if (ok && S.view === 'tray') render();
         return ok;
       } catch {
@@ -36205,6 +36609,9 @@ function mountPageEffects(sheet, node) {
   activatePendingLookupReadings(sheet);
   activateKanjiStructure(sheet);
   activateKanjiFamily(sheet);
+  if (node?.t === 'kanji' && typeof remountKanjiSheetResources === 'function') {
+    remountKanjiSheetResources(sheet);
+  }
   adoptSaveMenuOwner();
   // FULL-R1 · and its doors' lines, against the visit standing now (reconcileSheetActionLines)
   reconcileSheetActionLines(sheet);
@@ -39103,6 +39510,7 @@ function renderWordsDoors(main) {
         encounters,
         drafts,
         intentProjection,
+        fsrsProjection,
         historicalPreview,
         queuedNewOrder,
       },
@@ -39992,11 +40400,15 @@ else queueMicrotask(bootCorridor);
 let deckHostModule = null;
 let deckHostAdapter = null;
 function loadDeckHost() {
-  if (deckHostModule || window.__CORRIDOR_STANDALONE__ === true) return Promise.resolve(deckHostModule);
-  return import('./decks/player/host.js').then(
-    (mod) => (deckHostModule = mod),
-    () => null, // the deck still opens, with furigana only
-  );
+  if (window.__CORRIDOR_STANDALONE__ === true) return Promise.resolve(deckHostModule);
+  const ensureWall = D.wallChars?.size
+    ? Promise.resolve()
+    : ensureCanonicalSheetData({ needPartsGraph: false, rerender: false }).catch(() => null);
+  if (deckHostModule) return ensureWall.then(() => deckHostModule);
+  return Promise.all([
+    import('./decks/player/host.js').then((mod) => (deckHostModule = mod), () => null),
+    ensureWall,
+  ]).then(([mod]) => mod);
 }
 
 function deckHost() {
@@ -40006,7 +40418,12 @@ function deckHost() {
     deckHostAdapter = deckHostModule.createHost({
       word: (id, reading) => lookup(id, null, reading),
       kanji: (glyph) => D.kanji?.[glyph] || kanjiDisplayRecord(glyph) || null,
-      component: (glyph) => D.radicals?.[glyph] ? { t: 'radical', id: glyph } : D.kanji?.[glyph] ? { t: 'kanji', id: glyph } : null,
+      component: (glyph) =>
+        D.radicals?.[glyph]
+          ? { t: 'radical', id: glyph }
+          : (D.kanji?.[glyph] || D.wallChars?.has(glyph) || kanjiDisplayRecord(glyph))
+            ? { t: 'kanji', id: glyph }
+            : null,
       grammar: (id, pattern) =>
         GRAMMARS().find((g) => g.id === id) || (pattern ? GRAMMARS().find((g) => norm(g.p) === norm(pattern)) : null) || null,
       open: (node) => go(node),

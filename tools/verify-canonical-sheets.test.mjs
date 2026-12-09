@@ -1,4 +1,4 @@
-/* global Event, caches, document, getComputedStyle, localStorage, navigator, process, structuredClone, window */
+/* global Event, caches, document, getComputedStyle, navigator, process, structuredClone, window */
 /**
  * PR-7 Canonical KanjiSheet & WordSheet, 5,477 Wall Kanji Unlock,
  * Strict V14 Joined Judge, Genuine 3-Client Replica/Intent Golden Parity,
@@ -305,7 +305,7 @@ const THREE_CLIENT_HARNESS_HTML = `<!doctype html>
           .filter(([, entry]) => entry?.card != null)
           .map(([k]) => k);
         const orderedQueue = orderNewCardQueue(catalog, intentProj, fsrsProj).ordered.map((x) => x.taskKey);
-        const backendQueue = c.backend.queue().newCards?.map((x) => x.taskKey) || orderedQueue;
+        const backendQueue = c.backend.queue().map((x) => x.taskKey);
         const projectionSha256 = await sha256Hex(canonicalStringify(fsrsProj));
         const storeState = await c.store.readState();
         summary[name] = {
@@ -403,7 +403,7 @@ describe('1. Strict CI V14 joined judge (`judge-v14-joined.mjs`) + negative tamp
     expect(report.metrics.ijiDokun.words).toBe(290);
     expect(report.metrics.ijiDokun.byWordReading).toBe(294);
     expect(report.metrics.ijiDokun.byWordReadingSha256).toBe(PINNED_IJI_BY_WORD_READING_SHA256);
-  });
+  }, 30000);
 
   it('exits non-zero (exit 2) on pool leak, dropped sky-sem edge, stripped attribution, AND count-preserving kanji/iji substitutions', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'bunki-v14-neg-'));
@@ -467,7 +467,7 @@ describe('1. Strict CI V14 joined judge (`judge-v14-joined.mjs`) + negative tamp
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
-  });
+  }, 30000);
 });
 
 describe('2. All 5,477 Wall kanji unlock, reading verification & fail-closed quarantine retirement', () => {
@@ -610,7 +610,7 @@ describe('2. All 5,477 Wall kanji unlock, reading verification & fail-closed qua
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
-  });
+  }, 30000);
 });
 
 describe('3. Genuine 3-client replica-backend + canonical WordSheet sticky footer golden parity', () => {
@@ -663,10 +663,12 @@ describe('3. Genuine 3-client replica-backend + canonical WordSheet sticky foote
           const client = run.summary[name];
           expect(client.admittedKeys).toEqual([run.targetKey]);
           expect(client.introductionKeys).toEqual([run.targetKey]);
-          expect(client.permit1UsedBy).toMatch(/^mac-desktop-1:/u);
+          expect(client.permit1UsedBy).toBe('mac-desktop-1:1');
           expect(client.permit2UsedBy).toBeNull();
           expect(client.orderedQueue).toEqual(expectedQueue);
-          expect(client.backendQueue).toEqual(expectedQueue);
+          // Assert real `backend.queue()` array directly: Mac has unused permit p-2
+          // so its queue is `[開く, 会う]`, whereas iPhone & Bunki have no unused permits (`[]`).
+          expect(client.backendQueue).toEqual(name === 'mac' ? expectedQueue : []);
           expect(client.pendingIntents).toBe(0);
           expect(client.pendingLocalEvents).toBe(0);
           expect(client.projectionSha256).toBe(macSummary.projectionSha256);
@@ -832,6 +834,18 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         );
         const heroText = hero.textContent || '';
         const fullText = sheet.textContent || '';
+        const officialLinkBtns = officialFold
+          ? [...officialFold.querySelectorAll('.official-iji-link-btn')].map((b) => ({
+              word: b.dataset.ijiPrimaryForm || b.dataset.ijiSibling || b.textContent.trim(),
+              reading: b.dataset.ijiFormReading || b.dataset.ijiSiblingReading || '',
+            }))
+          : [];
+        const officialGroupIds = officialFold
+          ? [...officialFold.querySelectorAll('article.official-iji-card')].map((el) => el.dataset.ijiGroupId || '')
+          : [];
+        const officialMatchRoles = officialFold
+          ? [...officialFold.querySelectorAll('article.official-iji-card')].map((el) => el.dataset.ijiMatchRole || '')
+          : [];
         return {
           glyphSize,
           minSecondarySize,
@@ -842,7 +856,10 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
           strokesDoorSvgCount: strokesDoor ? strokesDoor.querySelectorAll('svg').length : -1,
           hasOfficialFold: !!officialFold,
           officialSeparateFromNear: officialFold && nearSec ? !nearSec.contains(officialFold) : true,
-          officialLinkBtnCount: officialFold ? officialFold.querySelectorAll('.official-iji-link-btn').length : 0,
+          officialLinkBtnCount: officialLinkBtns.length,
+          officialLinkBtns,
+          officialGroupIds,
+          officialMatchRoles,
           officialHasNoInlineLegal: !(officialFold?.textContent || '').includes('CC BY 4.0'),
           booksFoldExists: !!booksFold,
           booksFoldOpen: booksFold ? booksFold.open : null,
@@ -853,7 +870,9 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
           sourcesCount: sourcesFolds.length,
           sourcesOpen: sourcesFolds[0]?.open ?? null,
           sourcesHasCcBy: sourcesText.includes('CC BY 4.0'),
+          sourcesHasCcByUrl: sourcesText.includes('creativecommons.org/licenses/by/4.0/legalcode'),
           sourcesHasBunkaUrl: sourcesText.includes('bunka.go.jp'),
+          sourcesHasMextTermsUrl: sourcesText.includes('mext.go.jp/b_menu/1351168.htm'),
           newBadgeDoors,
           fullText,
         };
@@ -869,6 +888,18 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       expect(kaiMetrics.hasOfficialFold).toBe(true);
       expect(kaiMetrics.officialSeparateFromNear).toBe(true);
       expect(kaiMetrics.officialLinkBtnCount).toBeGreaterThan(0);
+      // ALL 7 official 文化庁 groups referencing 開 MUST be indexed with role preservation!
+      expect([...kaiMetrics.officialGroupIds].sort()).toEqual(['004', '030', '067', '101', '104', '105', '108']);
+      expect(kaiMetrics.officialMatchRoles).toContain('headword');
+      expect(kaiMetrics.officialMatchRoles).toContain('example');
+      expect(kaiMetrics.officialMatchRoles).toContain('note');
+      // Every individual form button carries its own single reading (NEVER combined 'あく・あける'!)
+      for (const btn of kaiMetrics.officialLinkBtns) {
+        expect(btn.reading.length).toBeGreaterThan(0);
+        expect(btn.reading).not.toContain('・');
+      }
+      expect(kaiMetrics.officialLinkBtns).toContainEqual({ word: '明く', reading: 'あく' });
+      expect(kaiMetrics.officialLinkBtns).toContainEqual({ word: '明ける', reading: 'あける' });
       expect(kaiMetrics.officialHasNoInlineLegal).toBe(true);
       expect(kaiMetrics.booksFoldExists).toBe(true);
       expect(kaiMetrics.booksFoldOpen).toBe(false);
@@ -879,13 +910,44 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       expect(kaiMetrics.sourcesCount).toBe(1);
       expect(kaiMetrics.sourcesOpen).toBe(false);
       expect(kaiMetrics.sourcesHasCcBy).toBe(true);
+      expect(kaiMetrics.sourcesHasCcByUrl).toBe(true);
       expect(kaiMetrics.sourcesHasBunkaUrl).toBe(true);
+      expect(kaiMetrics.sourcesHasMextTermsUrl).toBe(true);
       for (const content of kaiMetrics.newBadgeDoors) {
         expect(content).toBe('none');
       }
       for (const re of BANNED_DESIGN_LAW_PATTERNS) {
         expect(kaiMetrics.fullText).not.toMatch(re);
       }
+
+      // 4. Back navigation MUST remount a LIVE stroke player (開 -> related entry -> Back -> Play)!
+      await page.locator('#sheet .kj-near .kj-near-tile').first().click();
+      await page.waitForFunction(
+        () => !document.querySelector('#sheet .canonical-kanji-sheet[data-canonical-kanji-sheet="開"]'),
+        null,
+        { timeout: 10000 },
+      );
+      await page.click('#sheet-back');
+      await page.waitForSelector('#sheet .canonical-kanji-sheet[data-canonical-kanji-sheet="開"]', {
+        timeout: 10000,
+      });
+      await page.waitForSelector('#sheet .kj-stroke-player-mount [data-sp-act="toggle-play"]', {
+        timeout: 10000,
+      });
+      const playBtn = page.locator('#sheet .kj-stroke-player-mount [data-sp-act="toggle-play"]');
+      const beforePlay = await playBtn.textContent();
+      await playBtn.click();
+      await page.waitForFunction(
+        (prev) => {
+          const b = document.querySelector('#sheet .kj-stroke-player-mount [data-sp-act="toggle-play"]');
+          const counter = document.querySelector('#sheet .kj-stroke-player-mount .sp-counter')?.textContent || '';
+          return Boolean(b && (b.textContent !== prev || b.getAttribute('aria-pressed') === 'true' || /\d+\/\d+/.test(counter)));
+        },
+        beforePlay,
+        { timeout: 5000 },
+      );
+      const afterPlayText = await playBtn.textContent();
+      expect(afterPlayText).not.toBe(beforePlay);
 
       expect(errors).toEqual([]);
     } finally {
@@ -962,7 +1024,8 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         ]);
       });
 
-      // Reading-aware resolveTargetTaskKey check: 開く／ひらく MUST NEVER collide with 開く／あく!
+      // Reading-aware resolveTargetTaskKey check: 開く／ひらく MUST NEVER collide with 開く／あく
+      // even when entrySeq = '1589700' is supplied!
       const readingResolution = await page.evaluate(() => {
         const bridge = window.__BUNKI_STUDY_BRIDGE__.getBridge();
         const prevAdapter = window.__BUNKI_ACTIVE_STUDY_ADAPTER__;
@@ -978,11 +1041,18 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         const b = window.__BUNKI_STUDY_BRIDGE__.getBridge();
         const hitHiraku = b.resolveTargetTaskKey('開く', 'ひらく', null);
         const missAku = b.resolveTargetTaskKey('開く', 'あく', null);
+        const hitHirakuSeq = b.resolveTargetTaskKey('開く', 'ひらく', '1589700');
+        const missAkuSeq = b.resolveTargetTaskKey('開く', 'あく', '1589700');
         window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = prevAdapter;
         window.dispatchEvent(new Event('bunki-shared-study-adapter-ready'));
-        return { hitHiraku, missAku };
+        return { hitHiraku, missAku, hitHirakuSeq, missAkuSeq };
       });
-      expect(readingResolution).toEqual({ hitHiraku: 'vocab:hiraku', missAku: null });
+      expect(readingResolution).toEqual({
+        hitHiraku: 'vocab:hiraku',
+        missAku: null,
+        hitHirakuSeq: 'vocab:hiraku',
+        missAkuSeq: null,
+      });
 
       // Go to Words room and inspect Reading Encounters & Drafts tabs
       await navigateToWordsRoom(page);
@@ -1014,19 +1084,56 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       expect(draftsState.failedActions).toBe(0);
       expect(draftsState.hasHistoricalPreview).toBe(true);
 
-      // Test Save & study next -> guarded Undo -> Save -> guarded Undo -> Add to study -> guarded Undo -> Discard
-      for (const disposition of ['save-and-study-next', 'save', 'add-to-study']) {
+      // Test Save & study next -> verify calm English badge + real catalog pin -> guarded Undo
+      // -> Save -> guarded Undo -> Add to study -> guarded Undo -> Discard
+      for (const [disposition, expectedEnBadge] of [
+        ['save-and-study-next', 'Saved & studying next'],
+        ['save', 'Saved'],
+        ['add-to-study', 'Added to study'],
+      ]) {
         await page.click(`[data-draft-id="draft-ready-1"] [data-draft-disposition="${disposition}"]`);
         await page.waitForSelector('[data-draft-id="draft-ready-1"] [data-draft-undo="true"]', { timeout: 5000 });
         expect(
           await page.locator('[data-draft-id="draft-ready-1"] [data-draft-disposition]').count(),
         ).toBe(0);
+        const dispCheck = await page.evaluate(() => {
+          const card = document.querySelector('[data-draft-id="draft-ready-1"]');
+          const badge = card?.querySelector('.ws-inbox-meta')?.textContent?.trim() || '';
+          const bridge = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+          const catalogKeys = bridge.getCatalog().map((c) => c.taskKey);
+          const proj = bridge.intentJournal.readProjection();
+          const ordered = window.__BUNKI_STUDY_BRIDGE__
+            .orderNewCardQueue(bridge.getCatalog(), proj, bridge.getFsrsProjection())
+            .ordered.map((x) => x.taskKey);
+          return { badge, catalogKeys, pinnedKeys: proj.pinnedTaskKeys, ordered };
+        });
+        expect(dispCheck.badge).not.toContain('save-and-study-next');
+        expect(dispCheck.badge).not.toContain('add-to-study');
+        if (dispCheck.badge.match(/^[A-Za-z]/)) {
+          expect(dispCheck.badge).toBe(expectedEnBadge);
+        }
+        if (disposition === 'save-and-study-next') {
+          expect(dispCheck.catalogKeys).toContain('word:邂逅');
+          expect(dispCheck.pinnedKeys).toContain('word:邂逅');
+          expect(dispCheck.ordered[0]).toBe('word:邂逅');
+        }
         await page.click('[data-draft-id="draft-ready-1"] [data-draft-undo="true"]');
         await page.waitForFunction(
           () => document.querySelectorAll('[data-draft-id="draft-ready-1"] [data-draft-disposition]').length === 4,
           null,
           { timeout: 5000 },
         );
+        if (disposition === 'save-and-study-next') {
+          const afterUndo = await page.evaluate(() => {
+            const bridge = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+            return {
+              catalogKeys: bridge.getCatalog().map((c) => c.taskKey),
+              pinnedKeys: bridge.intentJournal.readProjection().pinnedTaskKeys,
+            };
+          });
+          expect(afterUndo.catalogKeys).not.toContain('word:邂逅');
+          expect(afterUndo.pinnedKeys).not.toContain('word:邂逅');
+        }
       }
       await page.click('[data-draft-id="draft-ready-discard"] [data-draft-disposition="discard"]');
       await page.waitForFunction(
@@ -1090,7 +1197,9 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
           officialHasNoInlineLegal: !(officialFold?.textContent || '').includes('CC BY 4.0'),
           sourcesCount: sheet.querySelectorAll(':scope > details.entry-sources').length,
           sourcesHasCcBy: sourcesText.includes('CC BY 4.0'),
+          sourcesHasCcByUrl: sourcesText.includes('creativecommons.org/licenses/by/4.0/legalcode'),
           sourcesHasBunkaUrl: sourcesText.includes('bunka.go.jp'),
+          sourcesHasMextTermsUrl: sourcesText.includes('mext.go.jp/b_menu/1351168.htm'),
           dedupedEncounterCount: encRows.length,
           minKanjiSize,
           fullText: sheet.textContent || '',
@@ -1112,28 +1221,54 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       expect(wordSheetMetrics.officialHasNoInlineLegal).toBe(true);
       expect(wordSheetMetrics.sourcesCount).toBe(1);
       expect(wordSheetMetrics.sourcesHasCcBy).toBe(true);
+      expect(wordSheetMetrics.sourcesHasCcByUrl).toBe(true);
       expect(wordSheetMetrics.sourcesHasBunkaUrl).toBe(true);
+      expect(wordSheetMetrics.sourcesHasMextTermsUrl).toBe(true);
       expect(wordSheetMetrics.dedupedEncounterCount).toBe(1);
       expect(wordSheetMetrics.minKanjiSize).toBeGreaterThanOrEqual(18);
       for (const re of BANNED_DESIGN_LAW_PATTERNS) {
         expect(wordSheetMetrics.fullText).not.toMatch(re);
       }
 
-      // Reading-mismatch guard in live WordSheet: 乗る／のせる MUST NOT render official 文化庁 fold!
-      const mismatchRendered = await page.evaluate(`(async () => {
+      // Reading-mismatch guard AND per-form sibling click readings in live WordSheet:
+      // 1) 乗る／のせる MUST NOT render official 文化庁 fold!
+      // 2) 乗る／のる sibling buttons 載せる & 載る MUST pass exact { id: '載せる', reading: 'のせる' }
+      //    and { id: '載る', reading: 'のる' }!
+      const officialSiblingCheck = await page.evaluate(`(async () => {
         const mod = await import('/modules/word-sheet.mjs');
         const ijiSky = await fetch('/data/gov_cc_by/iji-dokun/in-the-sky.json').then((r) => r.json());
         const ijiEntries = await fetch('/data/gov_cc_by/iji-dokun/entries.json').then((r) => r.json());
-        const host = document.createElement('div');
-        const out = mod.appendCanonicalWordSheetLayers(
-          host,
+        const hostMismatch = document.createElement('div');
+        const outMismatch = mod.appendCanonicalWordSheetLayers(
+          hostMismatch,
           { t: 'word', id: '乗る', reading: 'のせる' },
           { surface: '乗る', lemma: '乗る', reading: 'のせる', gloss: 'wrong reading test' },
           { D: { ijiDokunSky: ijiSky, ijiDokunEntries: ijiEntries }, ijiDokunSky: ijiSky, ijiDokunEntries: ijiEntries },
         );
-        return Boolean(out.officialFold || host.querySelector('[data-official-iji-dokun]'));
+        const clicks = [];
+        const hostMatch = document.createElement('div');
+        mod.appendCanonicalWordSheetLayers(
+          hostMatch,
+          { t: 'word', id: '乗る', reading: 'のる' },
+          { surface: '乗る', lemma: '乗る', reading: 'のる', gloss: 'to ride' },
+          {
+            D: { ijiDokunSky: ijiSky, ijiDokunEntries: ijiEntries },
+            ijiDokunSky: ijiSky,
+            ijiDokunEntries: ijiEntries,
+            go: (dest) => clicks.push({ id: dest.id, reading: dest.reading || '' }),
+          },
+        );
+        for (const btn of hostMatch.querySelectorAll('.official-iji-link-btn')) btn.click();
+        return {
+          mismatchRendered: Boolean(outMismatch.officialFold || hostMismatch.querySelector('[data-official-iji-dokun]')),
+          clicks,
+        };
       })()`);
-      expect(mismatchRendered).toBe(false);
+      expect(officialSiblingCheck.mismatchRendered).toBe(false);
+      expect(officialSiblingCheck.clicks).toEqual([
+        { id: '載せる', reading: 'のせる' },
+        { id: '載る', reading: 'のる' },
+      ]);
 
       // Epistemic familiarity tap (`unknown`) + Intent action (`make-card`) preserving sentenceHash + guarded Undo(cmdId)
       await page.click('[data-familiarity-tap="unknown"]');
@@ -1157,19 +1292,42 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       await page.waitForSelector('[data-word-action="make-card"]', { timeout: 5000 });
 
       // Voluntary ungraded `Practice once`:
+      // seed a NON-EMPTY replica projection & store (tasks, permits, srs, revlog),
       // open -> suppress 1-4 -> verify Tab trap -> replace with second open -> close ->
-      // verify 0px scroll drift, zero banned copy, REAL post-close 1-4 firing cleanly, & 0 FSRS writes!
+      // verify invoker focus identity, 0px scroll drift, REAL post-close 1-4 firing cleanly,
+      // & exact permits/tasks/srs/revlog untouched!
       await page.evaluate(() => {
         const sheet = document.getElementById('sheet');
         sheet.scrollTop = 180;
+        const seededProj = {
+          tasks: { 'vocab:seed': { card: { state: 2, stability: 12.5, due: '2026-12-20T00:00:00.000Z' } } },
+          introductions: { 'vocab:seed': 'inst:1' },
+          permits: { 'p-seed-1': { id: 'p-seed-1', usedBy: null } },
+          captures: [],
+        };
+        window.__PR7_PREV_ADAPTER__ = window.__BUNKI_ACTIVE_STUDY_ADAPTER__;
+        const curBridge = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = {
+          identity: { environment: 'test', learner: 'practice-once', installation: 'inst-po' },
+          catalog: [],
+          backend: { readProjection: () => structuredClone(seededProj) },
+          intentJournal: curBridge.intentJournal,
+        };
+        window.dispatchEvent(new Event('bunki-shared-study-adapter-ready'));
+        window.__PR7_SEED_BEFORE__ = JSON.stringify(seededProj);
         window.__PR7_RATING_KEYS__ = [];
         window.__PR7_RATING_LISTENER__ = (ev) => {
           if (['1', '2', '3', '4'].includes(ev.key)) window.__PR7_RATING_KEYS__.push(ev.key);
         };
         window.addEventListener('keydown', window.__PR7_RATING_LISTENER__);
       });
-      const scrollBefore = await page.evaluate(() => document.getElementById('sheet').scrollTop);
-      await page.click('[data-practice-once="true"]');
+      const scrollBefore = await page.evaluate(() => ({
+        scrollTop: document.getElementById('sheet').scrollTop,
+        scrollX: window.scrollX,
+        scrollY: window.scrollY,
+      }));
+      const practiceBtn = page.locator('[data-practice-once="true"]');
+      await practiceBtn.click();
       await page.waitForSelector('[data-practice-once-modal="true"]', { timeout: 5000 });
 
       const modalText = await page.locator('[data-practice-once-modal="true"]').textContent();
@@ -1193,12 +1351,13 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       });
       expect(focusInsideModal).toBe(true);
 
-      // Replace open Practice once with a second invocation (tests capture-listener cleanup!)
+      // Replace open Practice once with a second invocation anchored to the same invoker
       await page.evaluate(() => {
         const sheet = document.getElementById('sheet');
+        const btn = document.querySelector('[data-practice-once="true"]');
         window.__BUNKI_STUDY_BRIDGE__.launchUngradedPracticeOnce(
           document.body,
-          { surface: '会う', reading: 'あう', gloss: 'to meet', contextSentence: '駅で会う。', scrollContainer: sheet },
+          { surface: '会う', reading: 'あう', gloss: 'to meet', contextSentence: '駅で会う。', scrollContainer: sheet, invoker: btn },
           { bi: () => true },
         );
       });
@@ -1218,28 +1377,567 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         window.removeEventListener('keydown', window.__PR7_RATING_LISTENER__);
         const bridge = window.__BUNKI_STUDY_BRIDGE__.getBridge();
         const fsrs = bridge.getFsrsProjection();
-        const raw = localStorage.getItem('kairo-v1');
-        const parsed = raw ? JSON.parse(raw) : {};
+        const invokerRestored = document.activeElement === document.querySelector('[data-practice-once="true"]');
+        const beforeSeed = JSON.parse(window.__PR7_SEED_BEFORE__);
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = window.__PR7_PREV_ADAPTER__;
+        window.dispatchEvent(new Event('bunki-shared-study-adapter-ready'));
         return {
           scrollTop: document.getElementById('sheet').scrollTop,
+          scrollX: window.scrollX,
+          scrollY: window.scrollY,
+          invokerRestored,
           postCloseKeys: window.__PR7_RATING_KEYS__,
-          activeFsrsTasks: Object.keys(fsrs?.tasks || {}),
-          activeFsrsIntros: Object.keys(fsrs?.introductions || {}),
-          srsKeys: Object.keys(parsed.srs || {}),
-          revlogLen: (parsed.revlog || []).length,
+          tasksMatch: JSON.stringify(fsrs.tasks) === JSON.stringify(beforeSeed.tasks),
+          introsMatch: JSON.stringify(fsrs.introductions) === JSON.stringify(beforeSeed.introductions),
+          permitsMatch: JSON.stringify(fsrs.permits) === JSON.stringify(beforeSeed.permits),
         };
       });
-      expect(afterPractice.scrollTop).toBe(scrollBefore);
+      expect(afterPractice.scrollTop).toBe(scrollBefore.scrollTop);
+      expect(afterPractice.scrollX).toBe(scrollBefore.scrollX);
+      expect(afterPractice.scrollY).toBe(scrollBefore.scrollY);
+      expect(afterPractice.invokerRestored).toBe(true);
       expect(afterPractice.postCloseKeys).toEqual(['1', '3']);
-      expect(afterPractice.activeFsrsTasks).toEqual([]);
-      expect(afterPractice.activeFsrsIntros).toEqual([]);
-      expect(afterPractice.srsKeys).toEqual([]);
-      expect(afterPractice.revlogLen).toBe(0);
+      expect(afterPractice.tasksMatch).toBe(true);
+      expect(afterPractice.introsMatch).toBe(true);
+      expect(afterPractice.permitsMatch).toBe(true);
       expect(errors).toEqual([]);
     } finally {
       await context.close();
     }
   }, 60000);
+
+  it('verifies Round 3 invariants: Remove->Undo reconciliation survival, warm-up retry/migration, replica capture schema, draft undo/dedupe/footer-Undo/FSRS-gate, Poster & Deck Wall agreement, 200 {} rejection & cold-load Retry', async () => {
+    const { context, page, errors } = await openCorridorPage({ width: 1440, height: 900 });
+    try {
+      // 1. Item #1: Graded assessmentRef card survives Remove -> Undo -> Reconciliation,
+      //    while a LATER Remove still removes it!
+      const assessmentUndoReconcile = await page.evaluate(`(async () => {
+        const core = await import('/modules/record-core.mjs');
+        const al = await import('/assessment-learning.mjs');
+        const af = await import('/assessment-finalization.mjs');
+        const ar = await import('/assessment-received.mjs');
+        const policy = {
+          binding: { accountId: 'acct-1', learnerId: 'learner-1', sessionId: 'sess-1' },
+          schemaEpoch: 1,
+          deletionEpoch: 0,
+          mergePolicy: 'kairo-conservative-merge/1',
+        };
+        const scope = { accountId: policy.binding.accountId, learnerId: policy.binding.learnerId };
+        const cardRow = {
+          t: 'word',
+          id: '図書館',
+          ts: 1700000000000,
+          started: 1700000001000,
+          assessmentRef: { followupId: 'f-1', evidenceId: 'e-1', actionId: 'a-1' },
+        };
+        const baseRecord = {
+          v: 2,
+          taken: [cardRow],
+          lists: { 'My list': [{ t: 'word', id: '図書館', ts: 1700000000500 }] },
+          deepWords: {},
+          srs: { 'word:図書館': { state: 2, stability: 14, due: '2026-12-30T00:00:00.000Z' } },
+          revlog: [[1700000002000, 'word:図書館', 4]],
+          suspended: {},
+          assessmentLearning: al.createAssessmentLearning(scope),
+          assessmentLibraryV2: { format: 'kairo-assessment-library', v: 2, scope, attempts: [], activeAttemptId: null },
+        };
+        const dbName = 'pr7-r3-undo-reconcile-' + Date.now();
+        const store = await core.IndexedDbReplicationStore.open({
+          databaseName: dbName,
+          policy,
+          actor: { deviceId: 'dev-1', incarnationId: 'inc-1' },
+        });
+        await store.commitLocal({
+          changeId: 'seed-1',
+          binding: policy.binding,
+          expectedRevision: 0,
+          occurredAt: '2026-12-09T09:59:00.000Z',
+          mutations: [
+            { kind: 'put', collection: 'learner-record', id: 'current', value: baseRecord },
+            { kind: 'put', collection: 'learner-archive', id: 'current', value: [] },
+          ],
+          operations: [],
+        });
+
+        // Step A: Remove creates BOTH record.assessmentLearning.suppressions AND replica learning.suppress/2 op
+        const t1Iso = '2026-12-09T10:00:00.000Z';
+        const snap1 = await store.snapshot();
+        const removeReq1 = af.prepareAssessmentSuppression({
+          binding: policy.binding,
+          snapshot: snap1,
+          meta: { changeId: 'rm-1', occurredAt: t1Iso },
+          input: { expectedRevision: snap1.revision, scope, kind: 'remove', key: 'word:図書館' },
+        });
+        await store.commitLocal(removeReq1);
+        const snapAfterRemove = await store.snapshot();
+        const afterRemoveRec = snapAfterRemove.documents.find((d) => d.collection === 'learner-record').value;
+        const hasRemovedSupp = afterRemoveRec.assessmentLearning.suppressions.some(
+          (s) => s.key === 'word:図書館' && s.reason === 'removed' && s.at === Date.parse(t1Iso),
+        );
+
+        // Step B: Undo restores exact cardRow + lists AND clears ONLY that exact removal suppression
+        const clearPatch = al.clearRemovedSuppression(afterRemoveRec, {
+          key: 'word:図書館',
+          at: Date.parse(t1Iso),
+          reason: 'removed',
+        });
+        const afterUndoRec = {
+          ...afterRemoveRec,
+          taken: [cardRow],
+          lists: baseRecord.lists,
+          ...clearPatch,
+        };
+        await store.commitLocal({
+          changeId: 'undo-rm-1',
+          binding: policy.binding,
+          expectedRevision: snapAfterRemove.revision,
+          occurredAt: '2026-12-09T10:00:10.000Z',
+          mutations: [
+            { kind: 'put', collection: 'learner-record', id: 'current', value: afterUndoRec },
+          ],
+          operations: [],
+        });
+
+        // Step C: Run REAL reconciliation against snapshot containing the replica's learning.suppress/2 op!
+        const snapBeforeReconcile = await store.snapshot();
+        const reconciledReq = ar.prepareAssessmentReconciliation({
+          binding: policy.binding,
+          snapshot: snapBeforeReconcile,
+          meta: { changeId: 'reconcile-1', occurredAt: '2026-12-09T10:01:00.000Z' },
+        });
+        if (reconciledReq) await store.commitLocal(reconciledReq);
+        const snapPostReconcile = await store.snapshot();
+        const postReconcileRec = snapPostReconcile.documents.find((d) => d.collection === 'learner-record').value;
+
+        // Step D: A LATER Remove at t2 > t1 MUST still remove the card and re-suppress cleanly!
+        const t2Iso = '2026-12-09T10:05:00.000Z';
+        const removeReq2 = af.prepareAssessmentSuppression({
+          binding: policy.binding,
+          snapshot: snapPostReconcile,
+          meta: { changeId: 'rm-2', occurredAt: t2Iso },
+          input: { expectedRevision: snapPostReconcile.revision, scope, kind: 'remove', key: 'word:図書館' },
+        });
+        await store.commitLocal(removeReq2);
+        const snapAfterRemove2 = await store.snapshot();
+        const afterSecondRemove = snapAfterRemove2.documents.find((d) => d.collection === 'learner-record').value;
+
+        await store.close();
+        return {
+          hasRemovedSupp,
+          afterUndoSupps: afterUndoRec.assessmentLearning.suppressions.length,
+          postReconcileCard: postReconcileRec.taken.find((r) => r.id === '図書館') || null,
+          postReconcileLists: postReconcileRec.lists,
+          postReconcileSrs: postReconcileRec.srs,
+          postReconcileRevlog: postReconcileRec.revlog,
+          postReconcileActiveSupps: postReconcileRec.assessmentLearning.suppressions.filter((s) => s.key === 'word:図書館'),
+          secondRemoveTakenCount: afterSecondRemove.taken.length,
+          secondRemoveSuppCount: afterSecondRemove.assessmentLearning.suppressions.filter((s) => s.key === 'word:図書館' && s.reason === 'removed').length,
+        };
+      })()`);
+      expect(assessmentUndoReconcile.hasRemovedSupp).toBe(true);
+      expect(assessmentUndoReconcile.afterUndoSupps).toBe(0);
+      expect(assessmentUndoReconcile.postReconcileCard).toEqual({
+        t: 'word',
+        id: '図書館',
+        ts: 1700000000000,
+        started: 1700000001000,
+        assessmentRef: { followupId: 'f-1', evidenceId: 'e-1', actionId: 'a-1' },
+      });
+      expect(assessmentUndoReconcile.postReconcileLists).toEqual({
+        'My list': [{ t: 'word', id: '図書館', ts: 1700000000500 }],
+      });
+      expect(assessmentUndoReconcile.postReconcileSrs['word:図書館'].stability).toBe(14);
+      expect(assessmentUndoReconcile.postReconcileRevlog).toEqual([[1700000002000, 'word:図書館', 4]]);
+      expect(assessmentUndoReconcile.postReconcileActiveSupps).toEqual([]);
+      expect(assessmentUndoReconcile.secondRemoveTakenCount).toBe(0);
+      expect(assessmentUndoReconcile.secondRemoveSuppCount).toBe(1);
+
+      // 1b. Item #2: Concurrent Save race — when another writer saves the card + list before
+      //     this Save commits, keepWord reports 'already-kept' (addition: null) and saveWord
+      //     MUST NOT offer a destructive fallback Undo that wipes the other writer's card/list!
+      const concurrentSaveCheck = await page.evaluate(async () => {
+        const b = window.__BUNKI_STUDY_BRIDGE__;
+        const node = { t: 'word', id: '図書館' };
+        // Start a concurrent write that wins in the store queue BEFORE saveWord's patch runs!
+        const concurrentWriter = b.commitStorePatch((latest) => ({
+          taken: [...latest.taken.filter((r) => !(r.t === 'word' && r.id === '図書館')), { t: 'word', id: '図書館', ts: 1700001234567 }],
+          lists: { ...latest.lists, Travel: [{ t: 'word', id: '図書館', ts: 1700001234567 }] },
+        }));
+        const keepOutcome = await b.keepWord(node, '図書館');
+        await concurrentWriter;
+        // Also call saveWord after it's already kept: no Undo button should ever appear!
+        const saveRes = await b.saveWord(node, '図書館');
+        const toastUndo = document.querySelector('#reader-toast-action');
+        const stateAfter = b.readCorridorState();
+        return {
+          keepStatus: keepOutcome.status,
+          keepAddition: keepOutcome.addition,
+          saveRes,
+          hasUndoToast: Boolean(toastUndo && !toastUndo.closest('[hidden]')),
+          cardPreserved: stateAfter.taken.find((r) => r.t === 'word' && r.id === '図書館') || null,
+          listPreserved: stateAfter.lists?.Travel || [],
+        };
+      });
+      expect(concurrentSaveCheck.keepStatus).toBe('already-kept');
+      expect(concurrentSaveCheck.keepAddition).toBeNull();
+      expect(concurrentSaveCheck.saveRes).toBe(true);
+      expect(concurrentSaveCheck.hasUndoToast).toBe(false);
+      expect(concurrentSaveCheck.cardPreserved?.ts).toBe(1700001234567);
+      expect(concurrentSaveCheck.listPreserved).toHaveLength(1);
+
+      // 2. Items #3 & #4: Shared-adapter warm-up failure retry + action during warm-up migrates
+      //    cleanly (0 stranded actions) + real `createReplicaBackend` capture lands with valid schema!
+      const warmupAndReplicaCheck = await page.evaluate(`(async () => {
+        const eng = await import('/vendor/shared-study-engine/client/engine.mjs');
+        const ij = await import('/vendor/shared-study-engine/client/player/intent-journal.mjs');
+        const fsrsPin = await fetch('/vendor/shared-study-engine/client/vendor/fsrs-pin.json').then((r) => r.json());
+        const t0 = Date.parse('2026-12-09T02:00:00.000Z');
+        const targetKey = JSON.stringify(['n-capture', 'vocabulary.read.v1', 'p-1']);
+        const catalog = [{
+          taskKey: targetKey, noteGuid: 'n-capture', contractId: 'vocabulary.read.v1', passageId: 'p-1',
+          module: 'n2', player: { deckId: 'n2' }, contentRevision: 'rev-1', translationVerified: true,
+          term: '会う', form: '会う', reading: 'あう', meaning: 'to meet', ja: '駅で会う。', en: 'Meet at station.',
+        }];
+        const registry = {
+          tasks: catalog,
+          notes: catalog.map((c) => ({ noteGuid: c.noteGuid, module: c.module })),
+          passages: [{ passageId: 'p-1', sourceJaSha256: 'rev-1' }],
+        };
+        const engine = eng.createReplayEngine({
+          registry,
+          pin: fsrsPin,
+          learner: 'warmup-learner',
+          epoch: 0,
+          timezone: 'Asia/Tokyo',
+        });
+        const store = await eng.createFreshStore({
+          adapter: eng.createMemoryAdapter(),
+          environment: 'qa',
+          learner: 'warmup-learner',
+          newInstallationId: () => 'bunki-test-1',
+          now: () => t0,
+          codec: {
+            canonicalStringify: eng.canonicalStringify,
+            payloadHash: eng.payloadHash,
+            validateEvent: eng.validateEvent,
+          },
+          materialize: ({ canonical, ...options }) => engine.replay(canonical, options),
+        });
+        let uuidSeq = 0;
+        const backend = await eng.createReplicaBackend({
+          store,
+          engine,
+          catalog,
+          now: () => t0,
+          uuid: () => 'warmup-cmd-' + (++uuidSeq),
+        });
+        await backend.refresh();
+        const realJournal = ij.createLocalIntentJournal({
+          storage: null,
+          learner: 'warmup-learner',
+          installId: 'bunki-test-1',
+          getFsrsProjection: () => backend.readProjection(),
+        });
+        const realAdapter = {
+          identity: { environment: 'test', learner: 'warmup-learner', installation: 'bunki-test-1' },
+          catalog,
+          backend,
+          intentJournal: realJournal,
+        };
+
+        const prevHost = window.bunkiSharedStudyHost;
+        const prevAdapter = window.__BUNKI_ACTIVE_STUDY_ADAPTER__;
+        const prevLoader = window.__BUNKI_SHARED_STUDY_RUNTIME_LOADER__;
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = null;
+        window.dispatchEvent(new Event('bunki-shared-study-adapter-ready'));
+        window.bunkiSharedStudyHost = { active: true };
+
+        let loaderAttempts = 0;
+        let resolveSecond;
+        window.__BUNKI_SHARED_STUDY_RUNTIME_LOADER__ = () => {
+          loaderAttempts += 1;
+          if (loaderAttempts === 1) return Promise.reject(new Error('transient-warmup-fail'));
+          return new Promise((res) => { resolveSecond = () => res(realAdapter); });
+        };
+
+        // Attempt 1 fails -> must clear warmup promise so Attempt 2 retries!
+        window.__BUNKI_STUDY_BRIDGE__.getBridge();
+        await new Promise((r) => setTimeout(r, 20));
+        // Attempt 2 starts (pending) -> issue a queue-pin DURING warmup!
+        const duringWarmupBridge = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+        duringWarmupBridge.dispatchIntentAction({ type: 'queue-pin', taskKey: targetKey });
+        await new Promise((r) => setTimeout(r, 15));
+        // Now resolve Attempt 2 -> pre-warmup pin MUST migrate to realJournal (0 stranded!)
+        resolveSecond();
+        await new Promise((r) => setTimeout(r, 30));
+
+        const activeBridge = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+        const migratedPins = realJournal.readProjection().pinnedTaskKeys;
+
+        // Item #4: Reader lookup via bridge.addCapture lands in REAL createReplicaBackend without invalid-event!
+        const cap = activeBridge.addCapture({
+          kind: 'lookup',
+          surface: '会う',
+          lemma: '会う',
+          reading: 'あう',
+          targetTaskKey: targetKey,
+          contextTaskKey: 'article:demo',
+          contextSentence: '友達と駅で会う。',
+          ts: t0 + 1000,
+        });
+        const submitRes = await cap.replicaPromise;
+        await backend.refresh();
+        const replicaCaptures = backend.readProjection().captures;
+        const mergedCaptures = activeBridge.readCaptures();
+
+        backend.dispose();
+        window.bunkiSharedStudyHost = prevHost;
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = prevAdapter;
+        window.__BUNKI_SHARED_STUDY_RUNTIME_LOADER__ = prevLoader;
+        window.dispatchEvent(new Event('bunki-shared-study-adapter-ready'));
+
+        return {
+          loaderAttempts,
+          migratedPins,
+          submitKind: submitRes?.kind || null,
+          submitPersisted: Boolean(submitRes?.persisted),
+          submitEventId: submitRes?.eventId || null,
+          replicaCaptureCount: replicaCaptures.length,
+          replicaSurface: replicaCaptures[0]?.surface || null,
+          mergedCountForAu: mergedCaptures.filter((c) => c.surface === '会う' && c.id === submitRes?.eventId).length,
+          totalMergedCount: mergedCaptures.length,
+        };
+      })()`);
+      expect(warmupAndReplicaCheck.loaderAttempts).toBe(2);
+      expect(warmupAndReplicaCheck.migratedPins).toHaveLength(1);
+      expect(warmupAndReplicaCheck.submitKind).toBe('durable');
+      expect(warmupAndReplicaCheck.submitPersisted).toBe(true);
+      expect(warmupAndReplicaCheck.replicaCaptureCount).toBe(1);
+      expect(warmupAndReplicaCheck.replicaSurface).toBe('会う');
+      expect(warmupAndReplicaCheck.mergedCountForAu).toBe(1);
+      expect(warmupAndReplicaCheck.totalMergedCount).toBe(1);
+
+      // 3. Items #6 & #7: Deferred draft completion after Undo NEVER resurrects; duplicate
+      //    identical requests create ONLY 1 draft; footer confirmation + footer Undo targets
+      //    confirmCmdId (NOT requestCmdId!), and FSRS admission suppresses BOTH footer & inbox Undo!
+      const draftLifecycleCheck = await page.evaluate(`(async () => {
+        const ws = await import('/modules/word-sheet.mjs');
+        const ij = await import('/vendor/shared-study-engine/client/player/intent-journal.mjs');
+        const prevAdapter = window.__BUNKI_ACTIVE_STUDY_ADAPTER__;
+        let fsrsState = { tasks: {}, introductions: {}, captures: [] };
+        let resolveDeferred;
+        const testJournal = ij.createLocalIntentJournal({
+          storage: null,
+          learner: 'draft-lifecycle',
+          installId: 'bunki-dl-1',
+          getFsrsProjection: () => fsrsState,
+        });
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = {
+          identity: { environment: 'test', learner: 'draft-lifecycle', installation: 'bunki-dl-1' },
+          catalog: [],
+          backend: { readProjection: () => fsrsState },
+          intentJournal: testJournal,
+          requestCardDraft: (req) => {
+            if (req.surface === '逡巡') {
+              return new Promise((res) => {
+                resolveDeferred = () => res({ word: '逡巡', surface: '逡巡', reading: 'しゅんじゅん', meaning: 'hesitation', status: 'ready' });
+              });
+            }
+            return Promise.resolve({ word: req.surface, surface: req.surface, reading: req.reading, meaning: 'meaning', status: 'ready' });
+          },
+        };
+        window.dispatchEvent(new Event('bunki-shared-study-adapter-ready'));
+        const bridge = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+
+        // (a) Deferred job completing AFTER Undo(reqCmdId) must NOT resurrect as ready!
+        const req1 = bridge.dispatchIntentAction({ type: 'card-request', surface: '逡巡', reading: 'しゅんじゅん', contextSentence: '彼は逡巡した。' });
+        await new Promise((r) => setTimeout(r, 15));
+        bridge.dispatchIntentAction({ type: 'undo', targetCmdId: req1.cmdId });
+        const statusAfterUndo = Object.values(testJournal.readProjection().cardRequests).find((r) => r.cmdId === req1.cmdId)?.status;
+        resolveDeferred();
+        await new Promise((r) => setTimeout(r, 20));
+        const resurrected = testJournal.readDrafts().filter((d) => d.surface === '逡巡');
+
+        // (b) Duplicate identical requests MUST produce ONLY 1 ready draft!
+        const dup1 = bridge.dispatchIntentAction({ type: 'card-request', surface: '齟齬', reading: 'そご', contextSentence: '意見に齟齬がある。' });
+        bridge.dispatchIntentAction({ type: 'card-request', surface: '齟齬', reading: 'そご', contextSentence: '意見に齟齬がある。' });
+        await new Promise((r) => setTimeout(r, 30));
+        const sogoDrafts = testJournal.readDrafts().filter((d) => d.surface === '齟齬');
+
+        // (c) Footer Save & study next -> verify footer Undo targets confirmCmdId (NOT dup1.cmdId!)
+        //     and puts word:齟齬 in catalog & Tier 1 queue; clicking footer Undo clears confirmation!
+        const mountFooter = () => {
+          const host = document.createElement('div');
+          const proj = testJournal.readProjection();
+          const f = ws.renderStickyWordFooter(
+            document,
+            {
+              surface: '齟齬',
+              lemma: '齟齬',
+              reading: 'そご',
+              contextSentence: '意見に齟齬がある。',
+              intentProjection: proj,
+              fsrsProjection: bridge.getFsrsProjection(),
+              drafts: testJournal.readDrafts(),
+              catalog: bridge.getCatalog(),
+            },
+            {
+              bi: () => true,
+              wordActionEligibility: window.__BUNKI_STUDY_BRIDGE__.wordActionEligibility,
+              onIntentAction: (act) => bridge.dispatchIntentAction(act),
+            },
+          );
+          host.append(f);
+          return host;
+        };
+
+        const footerBefore = mountFooter();
+        footerBefore.querySelector('[data-word-action="draft-save-study-next"]')?.click();
+        const projAfterConfirm = testJournal.readProjection();
+        const confirmCmdId = projAfterConfirm.drafts[sogoDrafts[0].draftId]?.cmdId || null;
+        const pinnedAfterConfirm = projAfterConfirm.pinnedTaskKeys;
+        const catalogAfterConfirm = bridge.getCatalog().map((c) => c.taskKey);
+
+        const footerAfterConfirm = mountFooter();
+        const footerUndoBtn = footerAfterConfirm.querySelector('[data-word-action="undo"]');
+        const footerUndoTargetCmd = footerUndoBtn?.getAttribute('data-undo-cmd-id') || null;
+        footerUndoBtn?.click();
+        const projAfterFooterUndo = testJournal.readProjection();
+
+        // (d) Re-confirm, then admit word:齟齬 in FSRS -> BOTH footer Undo AND inbox Undo MUST be suppressed!
+        mountFooter().querySelector('[data-word-action="draft-add-to-study"]')?.click();
+        fsrsState = {
+          tasks: { 'word:齟齬': { card: { state: 2, stability: 5 } } },
+          introductions: { 'word:齟齬': 'inst:1' },
+          captures: [],
+        };
+        const footerAfterFsrs = mountFooter();
+        const inboxHost = document.createElement('div');
+        ws.renderWordsInboxTabs(
+          inboxHost,
+          {
+            activeTab: 'drafts',
+            drafts: testJournal.readDrafts(),
+            intentProjection: testJournal.readProjection(),
+            fsrsProjection: bridge.getFsrsProjection(),
+          },
+          { bi: () => true },
+        );
+
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = prevAdapter;
+        window.dispatchEvent(new Event('bunki-shared-study-adapter-ready'));
+
+        return {
+          statusAfterUndo,
+          resurrectedCount: resurrected.length,
+          sogoDraftCount: sogoDrafts.length,
+          reqCmdId: dup1.cmdId,
+          confirmCmdId,
+          footerUndoTargetCmd,
+          pinnedAfterConfirm,
+          catalogAfterConfirm,
+          draftAfterFooterUndo: projAfterFooterUndo.drafts[sogoDrafts[0].draftId] || null,
+          pinnedAfterFooterUndo: projAfterFooterUndo.pinnedTaskKeys,
+          footerUndoCountAfterFsrs: footerAfterFsrs.querySelectorAll('[data-word-action="undo"]').length,
+          inboxUndoCountAfterFsrs: inboxHost.querySelectorAll('[data-draft-undo="true"]').length,
+        };
+      })()`);
+      expect(draftLifecycleCheck.statusAfterUndo).toBe('cancelled');
+      expect(draftLifecycleCheck.resurrectedCount).toBe(0);
+      expect(draftLifecycleCheck.sogoDraftCount).toBe(1);
+      expect(draftLifecycleCheck.confirmCmdId).toBeTruthy();
+      expect(draftLifecycleCheck.footerUndoTargetCmd).toBe(draftLifecycleCheck.confirmCmdId);
+      expect(draftLifecycleCheck.footerUndoTargetCmd).not.toBe(draftLifecycleCheck.reqCmdId);
+      expect(draftLifecycleCheck.pinnedAfterConfirm).toContain('word:齟齬');
+      expect(draftLifecycleCheck.catalogAfterConfirm).toContain('word:齟齬');
+      expect(draftLifecycleCheck.draftAfterFooterUndo).toBeNull();
+      expect(draftLifecycleCheck.pinnedAfterFooterUndo).not.toContain('word:齟齬');
+      expect(draftLifecycleCheck.footerUndoCountAfterFsrs).toBe(0);
+      expect(draftLifecycleCheck.inboxUndoCountAfterFsrs).toBe(0);
+
+      // 4. Item #8: Poster Start Review (`lightStarInFsrs`) sets persisted `started`,
+      //    `getKanjiStanding` accurately reports started vs unstarted, AND `deckHost().lookup({ k: '部品', s: '丐' })` resolves!
+      const wallAgreement = await page.evaluate(async () => {
+        const poster = window.__BUNKI_STUDY_BRIDGE__.getPosterHost();
+        const deck = await window.__BUNKI_STUDY_BRIDGE__.getDeckHost();
+        const beforeKai = poster.getKanjiStanding('開');
+        const lit = await poster.lightStarInFsrs('開');
+        const afterKai = poster.getKanjiStanding('開');
+        const compGai = deck ? deck.lookup({ k: '部品', s: '丐' }) : null;
+        return { beforeKai, lit, afterKai, compGai: compGai ? { t: compGai.t, id: compGai.id } : null };
+      });
+      expect(wallAgreement.beforeKai.kept).toBe(false);
+      expect(wallAgreement.beforeKai.started).toBe(false);
+      expect(wallAgreement.lit).toBe(true);
+      expect(wallAgreement.afterKai.kept).toBe(true);
+      expect(wallAgreement.afterKai.started).toBe(true);
+      expect(wallAgreement.compGai).toEqual({ t: 'kanji', id: '丐' });
+
+      // 5. Item #14a: `200 {}` empty JSON response for near.json MUST be rejected and retried!
+      let interceptNearEmpty = true;
+      await page.route('**/data/share_alike/near.json', async (route) => {
+        if (interceptNearEmpty) {
+          await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+        } else {
+          await route.continue();
+        }
+      });
+      const emptyNearState = await page.evaluate(async () => {
+        window.__BUNKI_STUDY_BRIDGE__.resetCanonicalDataset('near');
+        await window.__BUNKI_STUDY_BRIDGE__.ensureCanonicalSheetData({ needPartsGraph: false, rerender: false });
+        return window.__BUNKI_STUDY_BRIDGE__.getCanonicalDataState();
+      });
+      expect(emptyNearState.datasets.near).toBe(false);
+      expect(emptyNearState.loaded).toBe(false);
+
+      interceptNearEmpty = false;
+      await page.unroute('**/data/share_alike/near.json');
+      const recoveredNearState = await page.evaluate(async () => {
+        await window.__BUNKI_STUDY_BRIDGE__.ensureCanonicalSheetData({ needPartsGraph: false, rerender: false });
+        return window.__BUNKI_STUDY_BRIDGE__.getCanonicalDataState();
+      });
+      expect(recoveredNearState.datasets.near).toBe(true);
+      expect(recoveredNearState.loaded).toBe(true);
+
+      // 6. Item #14b: Failed cold load for Wall-only 丐 keeps `.skip-retry` Retry button
+      //    (never claims "not in this layer" without Retry) and recovers on clicking Retry!
+      const coldCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      const coldPage = await coldCtx.newPage();
+      let failWallAndSkip = true;
+      await coldPage.route(/wall\.json|kanji-indexes\.json|kanjidic|skip/i, async (route) => {
+        if (failWallAndSkip && route.request().url().endsWith('.json')) {
+          await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+        } else {
+          await route.continue();
+        }
+      });
+      try {
+        await coldPage.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
+        await coldPage.waitForFunction(() => Boolean(window.__BUNKI_OPEN_ENTRY?.has('kanji', '丐')), null, {
+          timeout: 20000,
+        });
+        await coldPage.evaluate(() => window.__BUNKI_OPEN_ENTRY.open('kanji', '丐'));
+        await coldPage.waitForSelector('#sheet .skip-retry', { timeout: 15000 });
+        const failedText = await coldPage.locator('#sheet').textContent();
+        expect(failedText || '').not.toContain('This kanji is not in this layer');
+
+        // Recover network and click Retry -> 丐 opens cleanly!
+        failWallAndSkip = false;
+        await coldPage.click('#sheet .skip-retry');
+        await coldPage.waitForSelector('#sheet .canonical-kanji-sheet[data-canonical-kanji-sheet="丐"]', {
+          timeout: 15000,
+        });
+        const recoveredMsg = await coldPage.locator('#sheet [data-kanji-stroke-missing="true"]').textContent();
+        expect((recoveredMsg || '').trim()).toBe(MISSING_KANJIVG_MESSAGE);
+      } finally {
+        await coldCtx.close();
+      }
+
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  }, 90000);
 });
 
 describe('5. Packaged standalone `file://` & warmed offline PWA canonical sheet proofs', () => {

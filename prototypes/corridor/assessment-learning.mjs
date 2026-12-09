@@ -80,6 +80,17 @@ export function parseAssessmentLearning(raw, scope) {
         !Number.isFinite(suppression.at) || !['removed', 'undo-auto-add'].includes(suppression.reason))
       fail('invalid-suppression');
   }
+  if (raw.clearedSuppressions !== undefined) {
+    if (!Array.isArray(raw.clearedSuppressions) || raw.clearedSuppressions.length > 10_000) {
+      fail('invalid-cleared-suppressions');
+    }
+    for (const cleared of raw.clearedSuppressions) {
+      if (!cleared || typeof cleared.key !== 'string' || !cleared.key.includes(':') ||
+          !Number.isFinite(cleared.at) || cleared.reason !== 'removed') {
+        fail('invalid-cleared-suppression');
+      }
+    }
+  }
   return copy(raw);
 }
 
@@ -255,9 +266,51 @@ export function applyAssessmentLearningEnrichment(record, planned) {
 export function suppressAssessmentLearning(record, key, at, reason = 'removed') {
   if (!record.assessmentLearning) return {};
   const root = parseAssessmentLearning(record.assessmentLearning);
-  if (root.suppressions.some(row => row.key === key)) return {};
+  const priorCleared = Array.isArray(root.clearedSuppressions)
+    ? root.clearedSuppressions.filter((row) => !(row.key === key && row.at === at && row.reason === reason))
+    : null;
+  if (root.suppressions.some(row => row.key === key)) {
+    if (priorCleared && priorCleared.length !== root.clearedSuppressions.length) {
+      const cleaned = { ...root };
+      if (priorCleared.length) cleaned.clearedSuppressions = priorCleared;
+      else delete cleaned.clearedSuppressions;
+      return { assessmentLearning: parseAssessmentLearning(cleaned) };
+    }
+    return {};
+  }
   const next = { ...root, suppressions: [...root.suppressions, { key, at, reason }] };
+  if (priorCleared) {
+    if (priorCleared.length) next.clearedSuppressions = priorCleared;
+    else delete next.clearedSuppressions;
+  }
   return { assessmentLearning: parseAssessmentLearning(next) };
+}
+
+/** Undo ONLY the specific `removed` suppression created by an explicit card Remove,
+ * recording it in `clearedSuppressions` so later received-assessment reconciliation
+ * does not re-apply that undone removal from append-only replica operations. */
+export function clearRemovedSuppression(record, suppression, { preserveExisting = false } = {}) {
+  if (!record.assessmentLearning || !suppression || !suppression.key || !Number.isFinite(suppression.at)) return {};
+  const root = parseAssessmentLearning(record.assessmentLearning);
+  const nextSuppressions = preserveExisting
+    ? root.suppressions
+    : root.suppressions.filter(
+        (row) => !(row.key === suppression.key && row.at === suppression.at && row.reason === 'removed'),
+      );
+  const existingCleared = Array.isArray(root.clearedSuppressions) ? root.clearedSuppressions : [];
+  const alreadyCleared = existingCleared.some(
+    (row) => row.key === suppression.key && row.at === suppression.at && row.reason === 'removed',
+  );
+  const nextCleared = alreadyCleared
+    ? existingCleared
+    : [...existingCleared, { key: suppression.key, at: suppression.at, reason: 'removed' }];
+  return {
+    assessmentLearning: parseAssessmentLearning({
+      ...root,
+      suppressions: nextSuppressions,
+      clearedSuppressions: nextCleared,
+    }),
+  };
 }
 
 /** Removing automatic additions never erases the exam or existing study work. */

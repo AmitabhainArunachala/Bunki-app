@@ -175,16 +175,23 @@ function projectReceivedAssessments({ snapshot, resolveForm, resolveSubject, at 
   const learning = record.assessmentLearning == null ? createAssessmentLearning(scope) : parseAssessmentLearning(record.assessmentLearning, scope);
   const suppressionsByKey = new Map(learning.suppressions.map((row) => [row.key, row]));
   const suppressionKeys = new Set(learning.suppressions.map((row) => row.key));
+  const clearedRemovalSet = new Set(
+    (learning.clearedSuppressions || []).map((row) => `${row.key}|${row.at}|${row.reason}`),
+  );
   for (const row of views.learning.suppressions) {
     const key = keyOf(row.target);
+    const rowAt = Date.parse(row.at);
+    if (row.reason === 'removed' && clearedRemovalSet.has(`${key}|${rowAt}|removed`)) {
+      continue;
+    }
     const existing = suppressionsByKey.get(key);
     if (!existing) {
-      const suppression = { key, at: Date.parse(row.at), reason: row.reason };
+      const suppression = { key, at: rowAt, reason: row.reason };
       learning.suppressions.push(suppression); suppressionsByKey.set(key, suppression); suppressionKeys.add(key);
     } else if (existing.reason === 'undo-auto-add' && row.reason === 'removed') {
       // An explicit removal remains authoritative if an earlier undo for the
       // same card also arrives, regardless of transport order.
-      existing.reason = 'removed'; existing.at = Date.parse(row.at);
+      existing.reason = 'removed'; existing.at = rowAt;
     }
   }
   let taken = copy(record.taken || []);

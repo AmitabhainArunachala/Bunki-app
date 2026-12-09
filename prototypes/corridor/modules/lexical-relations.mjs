@@ -279,7 +279,7 @@ function lrDeriveOfficialReadingsForSurface(entryReadings, surfaces, okuriList, 
 
 function lrExtractIjiAttribution(ijiDokunSky, ijiDokunEntries) {
   const doc = ijiDokunSky || ijiDokunEntries || {};
-  const src = doc.source || {};
+  const src = doc.source || ijiDokunEntries?.source || ijiDokunSky?.source || {};
   return {
     pool: doc.pool || 'gov_cc_by',
     attribution: doc.attribution || src.attribution || DEFAULT_IJI_DOKUN_ATTRIBUTION,
@@ -298,19 +298,69 @@ function lrExtractIjiAttribution(ijiDokunSky, ijiDokunEntries) {
       url:
         src.url ||
         'https://www.bunka.go.jp/seisaku/bunkashingikai/kokugo/hokoku/pdf/ijidokun_140221.pdf',
+      termsTitle: src.termsTitle || '文部科学省ウェブサイト利用規約',
+      termsUrl: src.termsUrl || 'https://www.mext.go.jp/b_menu/1351168.htm',
       ...(src.sha256 ? { sha256: src.sha256 } : {}),
     },
   };
 }
 
+function lrSplitSurfaceTokens(text) {
+  return String(text || '')
+    .split(/[・、／/]/u)
+    .map((part) => part.replace(/[（(][^）)]*[）)]/gu, '').replace(/[*＊]+$/gu, '').trim())
+    .filter(Boolean);
+}
+
+function lrTrailingHiragana(surface) {
+  const scalars = Array.from(String(surface || ''));
+  let i = scalars.length;
+  while (i > 0) {
+    const cp = scalars[i - 1].codePointAt(0);
+    if (cp >= 0x3041 && cp <= 0x3096) i -= 1;
+    else break;
+  }
+  return scalars.slice(i).join('');
+}
+
+function lrDeriveSiblingReadingsMap(groupReadings, surfaces, okuriList, extraSurfaces = []) {
+  const map = {};
+  const reads = (Array.isArray(groupReadings) ? groupReadings : [])
+    .map(normalizeReadingKey)
+    .filter(Boolean);
+  const surfList = Array.isArray(surfaces) ? surfaces : [];
+  const okuList = Array.isArray(okuriList) ? okuriList : [];
+  for (let si = 0; si < surfList.length; si += 1) {
+    const s = surfList[si];
+    if (!s) continue;
+    const derived = lrDeriveOfficialReadingsForSurface(reads, surfList, okuList, si);
+    if (derived.length) map[s] = derived[0];
+  }
+  for (const extra of extraSurfaces) {
+    const s = String(extra || '').trim();
+    if (!s || map[s]) continue;
+    if (reads.length === 1) {
+      map[s] = reads[0];
+      continue;
+    }
+    const trailing = normalizeReadingKey(lrTrailingHiragana(s));
+    if (trailing) {
+      const hit = reads.find((r) => r.endsWith(trailing));
+      if (hit) map[s] = hit;
+    }
+  }
+  return map;
+}
+
 function lrBuildOfficialRecordFromSkyRow(row, meta, surfaceFallback = '') {
   const surface = row.surface || surfaceFallback;
+  const groupReadings = String(row.reading || String(row.group || '').replace(/^\d+:/u, ''))
+    .split('・')
+    .map((r) => normalizeReadingKey(r))
+    .filter(Boolean);
   const officialReadings = Array.isArray(row.officialReadings)
     ? [...row.officialReadings]
-    : String(row.reading || '')
-        .split('・')
-        .map((r) => normalizeReadingKey(r))
-        .filter(Boolean);
+    : [...groupReadings];
 
   return {
     id: row.id || '',
@@ -327,19 +377,32 @@ function lrBuildOfficialRecordFromSkyRow(row, meta, surfaceFallback = '') {
     group_source_page: row.group_source_page ?? row.source_page ?? null,
     printed_page: row.printed_page ?? null,
     others: Array.isArray(row.others)
-      ? row.others.map((o) => ({
-          written: o.written || o.surface || '',
-          surface: o.surface || o.written || '',
-          okurigana: Array.isArray(o.okurigana) ? [...o.okurigana] : [String(o.okurigana ?? '')],
-          note: o.note || o.means || '',
-          means: o.means || o.note || '',
-          note_scope: o.note_scope || 'form',
-          examples: o.examples || '',
-          group_source_page: o.group_source_page ?? row.group_source_page ?? null,
-          source_page: o.source_page ?? null,
-          printed_page: o.printed_page ?? null,
-          inTheSky: Array.isArray(o.inTheSky) ? [...o.inTheSky] : [],
-        }))
+      ? row.others.map((o) => {
+          const written = o.written || o.surface || '';
+          const okurigana = Array.isArray(o.okurigana) ? [...o.okurigana] : [String(o.okurigana ?? '')];
+          const inTheSky = Array.isArray(o.inTheSky) ? [...o.inTheSky] : [];
+          const splitSurfaces = lrSplitSurfaceTokens(written);
+          const readingBySurface = lrDeriveSiblingReadingsMap(
+            groupReadings,
+            splitSurfaces,
+            okurigana,
+            inTheSky,
+          );
+          return {
+            written,
+            surface: o.surface || written,
+            okurigana,
+            note: o.note || o.means || '',
+            means: o.means || o.note || '',
+            note_scope: o.note_scope || 'form',
+            examples: o.examples || '',
+            group_source_page: o.group_source_page ?? row.group_source_page ?? null,
+            source_page: o.source_page ?? null,
+            printed_page: o.printed_page ?? null,
+            inTheSky,
+            readingBySurface,
+          };
+        })
       : [],
     footnotes: Array.isArray(row.footnotes) ? [...row.footnotes] : [],
     footnote_scope: row.footnote_scope || 'entry',
@@ -379,19 +442,32 @@ function lrBuildEntriesLookup(ijiDokunEntries, meta) {
 
       const others = forms
         .filter((_, idx) => idx !== fi)
-        .map((other) => ({
-          written: other.surface || other.kanji || '',
-          surface: other.surface || other.kanji || '',
-          okurigana: Array.isArray(other.okurigana) ? [...other.okurigana] : [''],
-          note: other.note || other.means || '',
-          means: other.means || other.note || '',
-          note_scope: other.note_scope || 'form',
-          examples: other.examples || '',
-          group_source_page: entry.source_page ?? null,
-          source_page: other.source_page ?? entry.source_page ?? null,
-          printed_page: other.printed_page ?? entry.printed_page ?? null,
-          inTheSky: [],
-        }));
+        .map((other) => {
+          const otherSurfaces =
+            Array.isArray(other.surfaces) && other.surfaces.length
+              ? other.surfaces
+              : lrSplitSurfaceTokens(other.surface || other.kanji || '');
+          const otherOkuri = Array.isArray(other.okurigana) ? [...other.okurigana] : [''];
+          const readingBySurface = lrDeriveSiblingReadingsMap(
+            entryReadings,
+            otherSurfaces,
+            otherOkuri,
+          );
+          return {
+            written: other.surface || other.kanji || '',
+            surface: other.surface || other.kanji || '',
+            okurigana: otherOkuri,
+            note: other.note || other.means || '',
+            means: other.means || other.note || '',
+            note_scope: other.note_scope || 'form',
+            examples: other.examples || '',
+            group_source_page: entry.source_page ?? null,
+            source_page: other.source_page ?? entry.source_page ?? null,
+            printed_page: other.printed_page ?? entry.printed_page ?? null,
+            inTheSky: [],
+            readingBySurface,
+          };
+        });
 
       for (let si = 0; si < surfaces.length; si += 1) {
         const surface = surfaces[si];
@@ -519,6 +595,154 @@ export function lookupOfficialIjiDokun({
     reading,
     fallbackUnfiltered,
   });
+}
+
+/**
+ * Index ALL official 文化庁「異字同訓」 source groups referencing kanji `ch`
+ * (whether `ch` appears in a headword form, an official example, a usage note,
+ * or an entry footnote), grouped cleanly by source group ID with per-form
+ * `readingBySurface` preserved on every clickable form.
+ */
+export function collectKanjiOfficialIjiGroups(
+  ch,
+  { ijiDokunEntries = null, ijiDokunSky = null } = {},
+) {
+  if (typeof ch !== 'string' || !ch) return [];
+  const hasChar = (text) => Array.from(String(text || '')).includes(ch);
+  const meta = lrExtractIjiAttribution(ijiDokunSky, ijiDokunEntries);
+  const entries = Array.isArray(ijiDokunEntries?.entries) ? ijiDokunEntries.entries : [];
+  const results = [];
+
+  for (const entry of entries) {
+    const forms = Array.isArray(entry.forms) ? entry.forms : [];
+    const entryReadings = Array.isArray(entry.readings)
+      ? entry.readings.map(normalizeReadingKey).filter(Boolean)
+      : String(entry.reading || '')
+          .split('・')
+          .map(normalizeReadingKey)
+          .filter(Boolean);
+
+    let primaryIdx = -1;
+    let rolePriority = 99;
+    const matchRoles = [];
+    const addRole = (role) => {
+      if (!matchRoles.includes(role)) matchRoles.push(role);
+    };
+
+    for (let fi = 0; fi < forms.length; fi += 1) {
+      const form = forms[fi];
+      const surfaces =
+        Array.isArray(form.surfaces) && form.surfaces.length
+          ? form.surfaces
+          : lrSplitSurfaceTokens(form.surface || form.kanji || '');
+      const inHeadword =
+        surfaces.some(hasChar) || hasChar(form.surface) || hasChar(form.kanji);
+      const inExample = hasChar(form.examples);
+      const inNote = hasChar(form.note || form.means);
+
+      if (inHeadword) {
+        addRole('headword');
+        if (rolePriority > 0) {
+          rolePriority = 0;
+          primaryIdx = fi;
+        }
+      }
+      if (inExample) {
+        addRole('example');
+        if (rolePriority > 1) {
+          rolePriority = 1;
+          primaryIdx = fi;
+        }
+      }
+      if (inNote) {
+        addRole('note');
+        if (rolePriority > 2) {
+          rolePriority = 2;
+          primaryIdx = fi;
+        }
+      }
+    }
+
+    const footnotes = Array.isArray(entry.footnotes) ? [...entry.footnotes] : [];
+    if (footnotes.some(hasChar)) {
+      addRole('footnote');
+      if (primaryIdx < 0 && forms.length > 0) {
+        rolePriority = 3;
+        primaryIdx = 0;
+      }
+    }
+
+    if (!matchRoles.length || primaryIdx < 0) continue;
+
+    const primaryForm = forms[primaryIdx];
+    const primarySurfaces =
+      Array.isArray(primaryForm.surfaces) && primaryForm.surfaces.length
+        ? primaryForm.surfaces
+        : lrSplitSurfaceTokens(primaryForm.surface || primaryForm.kanji || '');
+    const primaryOkuri = Array.isArray(primaryForm.okurigana) ? [...primaryForm.okurigana] : [''];
+    const primaryReadingBySurface = lrDeriveSiblingReadingsMap(
+      entryReadings,
+      primarySurfaces,
+      primaryOkuri,
+    );
+
+    const others = forms
+      .filter((_, idx) => idx !== primaryIdx)
+      .map((other) => {
+        const otherSurfaces =
+          Array.isArray(other.surfaces) && other.surfaces.length
+            ? other.surfaces
+            : lrSplitSurfaceTokens(other.surface || other.kanji || '');
+        const otherOkuri = Array.isArray(other.okurigana) ? [...other.okurigana] : [''];
+        return {
+          written: other.surface || other.kanji || '',
+          surface: other.surface || other.kanji || '',
+          okurigana: otherOkuri,
+          note: other.note || other.means || '',
+          means: other.means || other.note || '',
+          note_scope: other.note_scope || 'form',
+          examples: other.examples || '',
+          group_source_page: entry.source_page ?? null,
+          source_page: other.source_page ?? entry.source_page ?? null,
+          printed_page: other.printed_page ?? entry.printed_page ?? null,
+          inTheSky: [],
+          readingBySurface: lrDeriveSiblingReadingsMap(entryReadings, otherSurfaces, otherOkuri),
+        };
+      });
+
+    results.push({
+      id: entry.id || '',
+      group: entry.group || '',
+      reading: entry.reading || entryReadings.join('・'),
+      officialReadings: [...entryReadings],
+      surface: primaryForm.surface || primaryForm.kanji || primarySurfaces[0] || '',
+      surfaces: [...primarySurfaces],
+      readingBySurface: primaryReadingBySurface,
+      okurigana: primaryOkuri.filter(Boolean).join('・'),
+      examples: primaryForm.examples || '',
+      note: primaryForm.note || primaryForm.means || '',
+      means: primaryForm.means || primaryForm.note || '',
+      note_scope: primaryForm.note_scope || 'form',
+      source_page: primaryForm.source_page ?? entry.source_page ?? null,
+      group_source_page: entry.source_page ?? null,
+      printed_page: primaryForm.printed_page ?? entry.printed_page ?? null,
+      matchRole: matchRoles[0],
+      matchRoles,
+      _rolePriority: rolePriority,
+      others,
+      footnotes,
+      footnote_scope: 'entry',
+      verified_against_pdf: Boolean(entry.verified_against_pdf),
+      attribution: meta.attribution,
+      licence: meta.licence,
+      licenceUrl: meta.licenceUrl,
+      noEndorsement: meta.noEndorsement,
+      source: { ...meta.source },
+    });
+  }
+
+  results.sort((a, b) => a._rolePriority - b._rolePriority || String(a.id).localeCompare(String(b.id)));
+  return results.map(({ _rolePriority: _ignored, ...rec }) => rec);
 }
 
 // ============================================================================

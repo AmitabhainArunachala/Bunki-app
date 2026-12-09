@@ -2109,12 +2109,24 @@ function renderKanjiNode(sheet, node) {
     refreshSaveButton: () => {
       document.getElementById('sheet-take')?.saveOnePaint?.();
     },
-    kanjiDataLoaded: !!D.canonicalSheetLoaded && (!window.BunkiSkipUI || !!skipState().data),
-    loadMissingKanjiData: () =>
-      Promise.all([
+    kanjiDataLoaded: Boolean(
+      D.wall?.wall?.chars && D.kanjiIndexes?.entries && (!window.BunkiSkipUI || skipState().data),
+    ),
+    isKanjiLookupReady: () =>
+      Boolean(D.wall?.wall?.chars || D.kanjiIndexes?.entries || (window.BunkiSkipUI && skipState().data)),
+    loadMissingKanjiData: async () => {
+      await Promise.all([
         ensureCanonicalSheetData({ needPartsGraph: false, rerender: false }),
-        window.BunkiSkipUI && !skipState().data ? window.BunkiSkipUI.ensureData(skipState()).catch(() => null) : null,
-      ]),
+        window.BunkiSkipUI && !skipState().data
+          ? window.BunkiSkipUI.ensureData(skipState()).catch(() => null)
+          : null,
+      ]);
+      const anyReady = Boolean(
+        D.wall?.wall?.chars || D.kanjiIndexes?.entries || (window.BunkiSkipUI && skipState().data),
+      );
+      if (!anyReady) throw new Error('kanji-lookup-unavailable');
+      return D;
+    },
     ensureEnrichmentData: () => {
       if (!D.canonicalSheetLoaded) {
         void ensureCanonicalSheetData({ needPartsGraph: false, rerender: true });

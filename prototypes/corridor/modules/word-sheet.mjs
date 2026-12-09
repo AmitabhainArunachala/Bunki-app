@@ -58,6 +58,46 @@ const WS_DURABILITY_LABELS = Object.freeze({
   durable: ['同期済み', 'Synced'],
 });
 
+const WS_DRAFT_DISPOSITION_LABELS = Object.freeze({
+  save: ['保存済み', 'Saved'],
+  'add-to-study': ['学習に追加済み', 'Added to study'],
+  'save-and-study-next': ['保存済み・次に学ぶ', 'Saved & studying next'],
+  discard: ['破棄済み', 'Dismissed'],
+});
+
+function wsIsFsrsAdmitted(taskKey, fsrsProjection) {
+  if (!taskKey || !fsrsProjection || typeof fsrsProjection !== 'object') return false;
+  if (fsrsProjection.tasks?.[taskKey]?.card != null) return true;
+  if (fsrsProjection.introductions?.[taskKey] != null) return true;
+  return false;
+}
+
+function wsResolveOfficialSiblingReading(formWord, other, officialIji, forms, idx) {
+  if (other?.readingBySurface?.[formWord]) return other.readingBySurface[formWord];
+  if (Array.isArray(other?.readings) && other.readings[idx]) return other.readings[idx];
+  const groupReads = String(
+    officialIji?.reading || String(officialIji?.group || '').replace(/^\d+:/u, ''),
+  )
+    .split('・')
+    .map((r) => normalizeReadingKey(r))
+    .filter(Boolean);
+  if (groupReads.length === 1) return groupReads[0];
+  if (forms.length === groupReads.length && groupReads[idx]) return groupReads[idx];
+  const scalars = Array.from(String(formWord || ''));
+  let i = scalars.length;
+  while (i > 0) {
+    const cp = scalars[i - 1].codePointAt(0);
+    if (cp >= 0x3041 && cp <= 0x3096) i -= 1;
+    else break;
+  }
+  const trailing = normalizeReadingKey(scalars.slice(i).join(''));
+  if (trailing) {
+    const hit = groupReads.find((r) => r.endsWith(trailing));
+    if (hit) return hit;
+  }
+  return '';
+}
+
 function wsEl(doc, tag, cls = '', text = null) {
   const node = doc.createElement(tag);
   if (cls) node.className = cls;
@@ -317,22 +357,14 @@ function renderWordOfficialIjiFold(doc, officialIji, deps = {}) {
       wsEl(doc, 'p', 'official-iji-siblings-head', wsTx(deps, '同じ見出し群の表記', 'Other forms in this official group')),
     );
     const list = wsEl(doc, 'div', 'official-iji-siblings-list');
-    const groupReading =
-      officialIji.reading ||
-      (Array.isArray(officialIji.officialReadings) ? officialIji.officialReadings[0] || '' : '');
     for (const other of officialIji.others) {
       const forms = wsSplitOfficialForms(other);
       if (!forms.length) continue;
       const item = wsEl(doc, 'div', 'official-iji-card');
       const btnLine = wsEl(doc, 'div', 'official-iji-surface-line');
-      const formReadings = Array.isArray(other.readings) ? other.readings : [];
       for (let idx = 0; idx < forms.length; idx += 1) {
         const formWord = forms[idx];
-        const formReading =
-          other.readingBySurface?.[formWord] ||
-          formReadings[idx] ||
-          (forms.length === 1 ? other.reading || groupReading : '') ||
-          '';
+        const formReading = wsResolveOfficialSiblingReading(formWord, other, officialIji, forms, idx);
         const btn = wsEl(doc, 'button', 'official-iji-link-btn');
         btn.type = 'button';
         btn.dataset.ijiSibling = formWord;
@@ -503,6 +535,7 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
     doc.scrollingElement ||
     null;
   const savedScrollTop = scrollHost ? scrollHost.scrollTop : 0;
+  const savedWindowX = typeof globalThis.scrollX === 'number' ? globalThis.scrollX : 0;
   const savedWindowY = typeof globalThis.scrollY === 'number' ? globalThis.scrollY : 0;
   const invoker = ctx.invoker || doc.activeElement || null;
 
@@ -601,7 +634,7 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
     if (scrollHost) scrollHost.scrollTop = savedScrollTop;
     if (typeof globalThis.scrollTo === 'function') {
       try {
-        globalThis.scrollTo(0, savedWindowY);
+        globalThis.scrollTo(savedWindowX, savedWindowY);
       } catch {
         /* ignore in jsdom */
       }
@@ -628,7 +661,12 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
     if (typeof globalThis.requestAnimationFrame === 'function') {
       globalThis.requestAnimationFrame(restoreScrollExact);
     }
-    deps.onClose?.({ mode, restoredScrollTop: savedScrollTop, restoredWindowY: savedWindowY });
+    deps.onClose?.({
+      mode,
+      restoredScrollTop: savedScrollTop,
+      restoredWindowX: savedWindowX,
+      restoredWindowY: savedWindowY,
+    });
   };
 
   const getFocusable = () =>
@@ -713,7 +751,7 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
     mode,
     close,
     reveal: () => revealBtn.click(),
-    getSavedScroll: () => ({ scrollTop: savedScrollTop, windowY: savedWindowY }),
+    getSavedScroll: () => ({ scrollTop: savedScrollTop, windowX: savedWindowX, windowY: savedWindowY }),
   };
 }
 
@@ -875,9 +913,14 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
     matchedDraft && draftGenerationStatus === 'ready' && !projectedDraft?.disposition,
   );
   const draftCanonicalTaskKey =
+    projectedDraft?.taskKey ||
     matchedDraft?.taskKey ||
     ctx.targetTaskKey ||
-    (matchedDraft?.draftId ? `draft:${matchedDraft.draftId}` : null);
+    (matchedDraft?.surface || matchedDraft?.word
+      ? `word:${matchedDraft.surface || matchedDraft.word}`
+      : matchedDraft?.draftId
+        ? `draft:${matchedDraft.draftId}`
+        : null);
 
   if (draftReadyAndUndisposed) {
     addAction('ws-act-primary', 'draft-save', '保存', 'Save', () => {
@@ -932,11 +975,20 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
     );
   }
 
-  const draftUndoCmdId =
-    projectedDraft && projectedDraft.disposition !== 'discard' && projectedDraft.cmdId && !eligibility.fsrsAdmitted
+  const fsrsProjForUndo = ctx.fsrsProjection || deps.getFsrsProjection?.() || null;
+  const draftFsrsAdmitted = Boolean(
+    eligibility.fsrsAdmitted || wsIsFsrsAdmitted(projectedDraft?.taskKey || draftCanonicalTaskKey, fsrsProjForUndo),
+  );
+  // When a draft has a projected confirmation, Undo MUST target the confirmation's
+  // cmdId (never the earlier card-request cmdId!) and MUST suppress Undo if discarded
+  // or if FSRS has already admitted the task.
+  const undoCmdId = projectedDraft
+    ? projectedDraft.disposition !== 'discard' && projectedDraft.cmdId && !draftFsrsAdmitted
       ? projectedDraft.cmdId
+      : null
+    : eligibility.canUndo && !eligibility.fsrsAdmitted && eligibility.undoTargetCmdId
+      ? eligibility.undoTargetCmdId
       : null;
-  const undoCmdId = (eligibility.canUndo && eligibility.undoTargetCmdId) || draftUndoCmdId || null;
   if (undoCmdId) {
     addAction(
       'ws-act-undo',
@@ -1040,13 +1092,19 @@ function appendCanonicalWordSheetLayers(sheet, node, wordInfo = {}, deps = {}) {
     );
   }
   if (officialIji) {
+    const licUrl = officialIji.licenceUrl || 'https://creativecommons.org/licenses/by/4.0/legalcode';
+    const termsUrl = officialIji.source?.termsUrl || 'https://www.mext.go.jp/b_menu/1351168.htm';
+    const termsTitle = officialIji.source?.termsTitle || '文部科学省ウェブサイト利用規約';
     sourceNotes.push(
       wsEl(
         doc,
         'p',
         'fine',
-        `${officialIji.attribution || '文化庁「異字同訓」の漢字の使い分け例'} (${officialIji.licence || 'CC BY 4.0'}) · ${officialIji.source?.url || WS_IJI_DEFAULT_URL}`,
+        `${officialIji.attribution || '文化庁「異字同訓」の漢字の使い分け例'} (${officialIji.licence || 'CC BY 4.0'} · ${licUrl}) · ${officialIji.source?.url || WS_IJI_DEFAULT_URL}`,
       ),
+    );
+    sourceNotes.push(
+      wsEl(doc, 'p', 'fine', `${termsTitle}: ${termsUrl}`),
     );
     if (officialIji.noEndorsement) {
       sourceNotes.push(wsEl(doc, 'p', 'fine', officialIji.noEndorsement));
@@ -1424,7 +1482,14 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
         const proj = resolveDraftProjection(draft);
         const genStatus = draftGenStatus(draft);
         const effectiveDisposition = proj?.disposition || null;
-        const canonicalTaskKey = proj?.taskKey || draft.taskKey || (draft.draftId ? `draft:${draft.draftId}` : null);
+        const canonicalTaskKey =
+          proj?.taskKey ||
+          draft.taskKey ||
+          (draft.surface || draft.word
+            ? `word:${draft.surface || draft.word}`
+            : draft.draftId
+              ? `draft:${draft.draftId}`
+              : null);
         const card = wsEl(doc, 'article', 'ws-inbox-card ws-draft-card');
         card.dataset.draftId = draft.draftId || '';
         card.dataset.draftStatus = effectiveDisposition ? 'confirmed' : genStatus;
@@ -1439,13 +1504,16 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
           rd.lang = 'ja';
           top.append(rd);
         }
+        const dispLabels = effectiveDisposition ? WS_DRAFT_DISPOSITION_LABELS[effectiveDisposition] : null;
         const badgeText =
           genStatus === 'pending'
             ? wsTx(deps, '生成中', 'Generating')
             : genStatus === 'failed'
               ? wsTx(deps, '生成エラー', 'Failed')
               : effectiveDisposition
-                ? wsTx(deps, '確定済み', `Confirmed (${effectiveDisposition})`)
+                ? dispLabels
+                  ? wsTx(deps, dispLabels[0], dispLabels[1])
+                  : wsTx(deps, '確定済み', 'Saved')
                 : wsTx(deps, '確認待ち', 'Ready to confirm');
         top.append(wsEl(doc, 'span', 'ws-inbox-meta', badgeText));
         card.append(top);
@@ -1459,6 +1527,10 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
           card.append(wsEl(doc, 'p', 'ws-inbox-gloss', draft.meaning));
         }
 
+        const draftAdmittedInFsrs = wsIsFsrsAdmitted(
+          canonicalTaskKey,
+          opts.fsrsProjection || deps.getFsrsProjection?.() || null,
+        );
         // Per-job non-blocking confirmation actions ONLY for ready, undisposed drafts
         if (!effectiveDisposition && genStatus === 'ready') {
           const actRow = wsEl(doc, 'div', 'ws-inbox-actions');
@@ -1483,7 +1555,12 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
             actRow.append(btn);
           }
           card.append(actRow);
-        } else if (effectiveDisposition && effectiveDisposition !== 'discard' && proj?.cmdId) {
+        } else if (
+          effectiveDisposition &&
+          effectiveDisposition !== 'discard' &&
+          proj?.cmdId &&
+          !draftAdmittedInFsrs
+        ) {
           const actRow = wsEl(doc, 'div', 'ws-inbox-actions');
           const undoBtn = wsEl(doc, 'button', 'ws-act-btn ws-act-undo', wsTx(deps, '取り消す', 'Undo'));
           undoBtn.type = 'button';

@@ -204,8 +204,23 @@ async function shot(page, dir, name, { full = false } = {}) {
   if (full) await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: join(dir, `${name}.png`), fullPage: full });
 }
-async function openRoomFromHall(page) {
+async function traySummary(page) {
+  return page.evaluate(() => {
+    const tray = document.getElementById('tray');
+    const tab = document.getElementById('tab-today');
+    return `${tray?.textContent?.trim() || ''}|${tab?.getAttribute('aria-label') || ''}`;
+  });
+}
+async function openLearnDoor(page) {
+  const tab = page.locator('#tab-learn');
+  if (await tab.isVisible().catch(() => false)) {
+    await tab.click();
+    return;
+  }
   await page.locator('#chrome-dojo').click();
+}
+async function openRoomFromHall(page) {
+  await openLearnDoor(page);
   await page.locator('button[data-study-door="guided"]').click();
   await room(page).waitFor({ timeout: 20_000 });
   await page.waitForSelector('.guided-room .gs-main', { timeout: 20_000 });
@@ -268,7 +283,7 @@ async function journey(browser, browserName, viewport) {
     await page.evaluate(() => localStorage.setItem('unrelated-data', 'keep'));
 
     // D · two doors, one tap each
-    await page.locator('#chrome-dojo').click();
+    await openLearnDoor(page);
     const hallDoor = page.locator('button[data-study-door="guided"]');
     await hallDoor.waitFor({ state: 'visible', timeout: 20_000 });
     check('D1 the study hall lists the guided session as a door', await hallDoor.isVisible());
@@ -442,7 +457,7 @@ async function journey(browser, browserName, viewport) {
         && await page.locator('#mini .mini-word').textContent() === '専門家'
         && JSON.stringify(await stored(page)) === JSON.stringify(beforeEntry),
     );
-    const trayBefore = await page.locator('#tray').innerText();
+    const trayBefore = await traySummary(page);
     const answersBeforeSave = JSON.stringify((await stored(page)).answers);
     await page.locator('#mini[data-from="guided"] #mini-take').waitFor({ timeout: 5_000 });
     const keptBeforeSave = (await stored(page)).savedWords.length;
@@ -500,10 +515,11 @@ async function journey(browser, browserName, viewport) {
       'S2 saving never changes a recorded answer',
       JSON.stringify(afterSave.answers) === answersBeforeSave,
     );
+    const trayAfter = await traySummary(page);
     check(
       'S3 覚える reached the real deck (the 覚 count moved)',
-      (await page.locator('#tray').innerText()) !== trayBefore,
-      `${trayBefore} → ${await page.locator('#tray').innerText()}`,
+      trayAfter !== trayBefore,
+      `${trayBefore} → ${trayAfter}`,
     );
     check(
       'S4 the word is in the app’s own review queue',
@@ -685,16 +701,21 @@ async function journey(browser, browserName, viewport) {
         .count()) === 1,
     );
     const due = await dueKeys(page);
-    const followupIds = ['点検', 'n2-mono-no', '受付', '済ませる'];
-    const followups = (await readAppRecord(page)).taken.filter((card) => followupIds.includes(card.id));
+    const expectedFollowupKeys = ['word:点検', 'grammar:n2-mono-no', 'word:受付', 'word:済ませる'];
+    const followups = (await readAppRecord(page)).taken.filter((card) =>
+      expectedFollowupKeys.includes(`${card.t}:${card.id}`),
+    );
+    const followupKeys = [...new Set(followups.map((card) => `${card.t}:${card.id}`))].sort();
     check(
       'S7 every automatic follow-up is saved without becoming due',
-      followups.length === followupIds.length &&
+      followups.length === expectedFollowupKeys.length &&
+        followupKeys.length === expectedFollowupKeys.length &&
+        expectedFollowupKeys.every((key) => followupKeys.includes(key)) &&
         followups.every((card) => card.started === undefined) &&
         due.length === 2 &&
         due.includes('word:専門家') &&
         due.includes('word:支障'),
-      JSON.stringify(due),
+      JSON.stringify({ followupKeys, due }),
     );
     check(
       'S8 the results rows read the real deck',
@@ -746,11 +767,18 @@ async function journey(browser, browserName, viewport) {
       Q[4],
     );
     await waitNoPending(page);
-    const restored = (await readAppRecord(page)).taken.filter((row) => ['受付', '済ませる'].includes(row.id));
+    const expectedRestoredKeys = ['word:受付', 'word:済ませる'];
+    const restored = (await readAppRecord(page)).taken.filter((row) =>
+      expectedRestoredKeys.includes(`${row.t}:${row.id}`),
+    );
+    const restoredKeys = [...new Set(restored.map((row) => `${row.t}:${row.id}`))].sort();
     check(
       'S10 Restore keeps the same follow-ups without starting reviews',
-      restored.length === 2 && restored.every((row) => row.started === undefined),
-      JSON.stringify(restored),
+      restored.length === expectedRestoredKeys.length &&
+        restoredKeys.length === expectedRestoredKeys.length &&
+        expectedRestoredKeys.every((key) => restoredKeys.includes(key)) &&
+        restored.every((row) => row.started === undefined),
+      JSON.stringify({ restoredKeys, restored }),
     );
     await page.locator('.guided-room [data-action="nav"][data-view="learn"]').click();
     await shot(page, dir, '13-learn', { full: true });
