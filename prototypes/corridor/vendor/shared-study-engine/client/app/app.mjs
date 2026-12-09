@@ -3272,7 +3272,8 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
             if(!disposed)refreshRows();
           };
           const submitDiscard=async()=>{
-            const payload={draftId:draft.draftId,disposition:'discard',taskKey:hasTaskKey?draft.taskKey.trim():null,contentHash:draft.contentHash??draftContentHash(draft)};
+            const resolvedDiscardTaskKey=hasTaskKey?draft.taskKey.trim():(typeof confirmed?.taskKey==='string'&&confirmed.taskKey.trim().length>0?confirmed.taskKey.trim():null);
+            const payload={draftId:draft.draftId,disposition:'discard',taskKey:resolvedDiscardTaskKey,contentHash:draft.contentHash??draftContentHash(draft)};
             let nativeRevoked=draft.nativeRevoked===true||draft.discardPendingSync===true||discardFailure?.draft?.nativeRevoked===true;
             try{
               // Await native revocation BEFORE recording discard & hiding the row.

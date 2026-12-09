@@ -2416,6 +2416,37 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
       );
       expect(defaultWordKind?.depth, `${label}: default word kind must isolate kanji 日 lookup`).toBe('unmet');
       expect(defaultWordKind?.days, `${label}: default word kind days`).toBe(0);
+
+      // (c) Round 8 Item 4a: `{ id: '日', componentId: '日', contractId: 'contract:日' }` (omitting t/kind WITH contractId)
+      //     MUST STILL default to 'word' and isolate kanji `日` lookup!
+      const defaultWordWithContract = fn(
+        { id: '日', componentId: '日', contractId: 'contract:日' },
+        replayedKanjiDay,
+        undefined,
+        asOfIso,
+      );
+      expect(defaultWordWithContract?.depth, `${label}: omitted t/kind with contractId must stay word`).toBe('unmet');
+      expect(defaultWordWithContract?.days, `${label}: omitted t/kind with contractId days`).toBe(0);
+
+      // (d) Round 8 Item 4b: explicit `target.id` or `target.identity.id` whose value equals `contractId`
+      //     MUST NOT be suppressed — it still matches lexeme `'123'` lookup!
+      const explicitIdentityMatchingContract = fn(
+        { identity: { id: '123', kind: 'core', seq: null, reading: null }, contractId: '123' },
+        replayedContractCollision,
+        undefined,
+        asOfIso,
+      );
+      expect(explicitIdentityMatchingContract?.depth, `${label}: explicit identity.id === contractId must match lexeme 123`).toBe('met');
+      expect(explicitIdentityMatchingContract?.days, `${label}: explicit identity.id === contractId days`).toBe(1);
+
+      const explicitIdMatchingContract = fn(
+        { id: '123', contractId: '123' },
+        replayedContractCollision,
+        undefined,
+        asOfIso,
+      );
+      expect(explicitIdMatchingContract?.depth, `${label}: explicit target.id === contractId must match lexeme 123`).toBe('met');
+      expect(explicitIdMatchingContract?.days, `${label}: explicit target.id === contractId days`).toBe(1);
     }
   });
 });

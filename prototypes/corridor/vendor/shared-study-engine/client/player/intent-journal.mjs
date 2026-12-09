@@ -28,6 +28,8 @@ export const INTENT_CARD_REQUEST_MAX_CONTEXT_TASK_KEY = 512;
 export const INTENT_CARD_REQUEST_MAX_CONTEXT_SENTENCE_CHARS = 4000;
 export const INTENT_CARD_REQUEST_MAX_CONTEXT_SENTENCE_BYTES = 16000;
 const UTF8_ENCODER = new TextEncoder();
+// Exact Worker sync/worker/ledger.mjs:311 cmdId string/length rule (<= 256 chars)
+const VALID_CMD_ID = (value) => typeof value === 'string' && value.trim().length > 0 && value.length <= 256;
 const PROCESS_BOOT_ENTROPY = `${Math.random().toString(36).slice(2)}:${Math.random().toString(36).slice(2)}:${
   typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : 0
 }`;
@@ -369,7 +371,7 @@ export function acceptIntentEntries(existingDurableEntries, incomingEntries, { l
   let headServerSeq = 0;
   for (const row of rows) {
     const rowHash = intentEntryBodyHash(row);
-    const rowKey = NONEMPTY_STRING(row.cmdId) ? row.cmdId : `opaque:${rowHash}`;
+    const rowKey = VALID_CMD_ID(row.cmdId) ? row.cmdId : `opaque:${rowHash}`;
     byCmdId.set(rowKey, { row, hash: rowHash });
     if (SAFE_POS_INT(row.serverSeq) && row.serverSeq > headServerSeq) headServerSeq = row.serverSeq;
   }
@@ -397,7 +399,7 @@ export function acceptIntentEntries(existingDurableEntries, incomingEntries, { l
       ...(installId ? { installId } : {}),
     };
     const bodyHash = sha256(canonicalStringify(storedBody));
-    const hasCmdId = NONEMPTY_STRING(entry.cmdId);
+    const hasCmdId = VALID_CMD_ID(entry.cmdId);
     const storageKey = hasCmdId ? entry.cmdId : `opaque:${bodyHash}`;
     const existing = byCmdId.get(storageKey);
     if (existing) {
@@ -484,7 +486,7 @@ export function projectIntentJournal(entries = [], fsrsProjection = null) {
   const opaqueNoCmd = [];
   for (const raw of Array.isArray(entries) ? entries : []) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
-    if (!NONEMPTY_STRING(raw.cmdId)) {
+    if (!VALID_CMD_ID(raw.cmdId)) {
       const format = raw.format ?? INTENT_JOURNAL_FORMAT;
       if (format !== INTENT_JOURNAL_FORMAT) {
         opaqueNoCmd.push(preserveOpaqueIntentEntry(raw));
@@ -968,8 +970,14 @@ export function createLocalIntentJournal({
   };
 
   function entryIdentityKey(entry) {
-    if (NONEMPTY_STRING(entry?.cmdId)) return `cmd:${entry.cmdId}`;
-    return `opaque:${entryBodyHash(entry)}`;
+    if (VALID_CMD_ID(entry?.cmdId)) return `cmd:${entry.cmdId}`;
+    const bodyHash = entryBodyHash(entry);
+    // Isolate pending scopeless opaque rows from legacy unscoped durable rows so an unscoped
+    // durable row (missing installId) can NEVER collide on byKey and drop a pending Mac row!
+    if (!isDurableEntry(entry) && (!NONEMPTY_STRING(entry?.learner) || !NONEMPTY_STRING(entry?.installId))) {
+      return `opaque-pending:${NONEMPTY_STRING(entry?.installId) ? entry.installId : activeInstallId}:${bodyHash}`;
+    }
+    return `opaque:${bodyHash}`;
   }
 
   function isDurableEntry(entry) {
@@ -982,18 +990,19 @@ export function createLocalIntentJournal({
     const durableOpaqueByUnscoped = new Map();
     const pendingScopelessOpaqueByUnscoped = new Map();
     const isScopelessOpaque = (entry) =>
-      !NONEMPTY_STRING(entry?.cmdId) && (!NONEMPTY_STRING(entry?.learner) || !NONEMPTY_STRING(entry?.installId));
+      !VALID_CMD_ID(entry?.cmdId) && (!NONEMPTY_STRING(entry?.learner) || !NONEMPTY_STRING(entry?.installId));
     const ingest = (raw, isIncoming) => {
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
       const format = raw.format ?? INTENT_JOURNAL_FORMAT;
-      if (format === INTENT_JOURNAL_FORMAT && !NONEMPTY_STRING(raw.cmdId)) return;
+      if (format === INTENT_JOURNAL_FORMAT && !VALID_CMD_ID(raw.cmdId)) return;
       // Reject foreign-learner rows from ever merging into this learner's journal.
       if (raw.learner !== undefined && raw.learner !== learner) return;
       const cloned = preserveOpaqueIntentEntry(raw);
       const id = entryIdentityKey(cloned);
       const nextDurable = isDurableEntry(cloned);
-      const hasStringCmdId = NONEMPTY_STRING(cloned.cmdId);
-      const unscopedHash = hasStringCmdId ? null : entryUnscopedBodyHash(cloned);
+      const hasValidCmdId = VALID_CMD_ID(cloned.cmdId);
+      const unscopedHash = hasValidCmdId ? null : entryUnscopedBodyHash(cloned);
+      // Strictly require a non-empty explicit installId on durable rows before matching any pending row.
       const installScopedUnscopedKey = unscopedHash
         ? (nextDurable
             ? (NONEMPTY_STRING(cloned.installId) ? `${cloned.installId}:${unscopedHash}` : null)
@@ -1513,8 +1522,20 @@ export function createLocalIntentJournal({
     return activeInstallId;
   }
 
-  function buildLocalEntry(type, data) {
-    const ts = now();
+  function buildLocalEntry(type, data, baseEntries = entries) {
+    // Guarantee strictly monotonic createdAt across local pending entries even if wall-clock
+    // rolls back or stays in the same millisecond across an app restart, so a later local action
+    // (e.g. Retry discard after Save & study next) ALWAYS orders after prior pending actions.
+    let maxPendingTs = -1;
+    if (Array.isArray(baseEntries)) {
+      for (const e of baseEntries) {
+        if (e && e.durability === 'pending' && Number.isSafeInteger(e.createdAt) && e.createdAt > maxPendingTs) {
+          maxPendingTs = e.createdAt;
+        }
+      }
+    }
+    const rawTs = now();
+    const ts = rawTs > maxPendingTs ? rawTs : maxPendingTs + 1;
     return createIntentEntry({
       cmdId: `${activeInstallId}:intent:${ts}:${++seqLocal}:${nextNonce()}`,
       installId: activeInstallId,
@@ -1530,7 +1551,7 @@ export function createLocalIntentJournal({
   function append(type, data) {
     assertWritable();
     const prev = snapshotState();
-    const entry = buildLocalEntry(type, data);
+    const entry = buildLocalEntry(type, data, entries);
     entries = [...entries, entry];
     const idKey = entryIdentityKey(entry);
     locallyCreatedKeys.add(idKey);
@@ -1548,7 +1569,7 @@ export function createLocalIntentJournal({
 
   function appendAsync(type, data) {
     return enqueueAsyncMutation((base) => {
-      const entry = buildLocalEntry(type, data);
+      const entry = buildLocalEntry(type, data, base.entries);
       const idKey = entryIdentityKey(entry);
       return {
         nextState: {
@@ -1570,7 +1591,7 @@ export function createLocalIntentJournal({
     const createdKeys = [];
     for (const item of list) {
       if (!item || typeof item !== 'object') continue;
-      const entry = buildLocalEntry(item.type, item.data);
+      const entry = buildLocalEntry(item.type, item.data, created.length > 0 ? created : entries);
       created.push(entry);
       const idKey = entryIdentityKey(entry);
       createdKeys.push(idKey);
@@ -1612,7 +1633,7 @@ export function createLocalIntentJournal({
       const addedCreatedKeys = [];
       for (const item of list) {
         if (!item || typeof item !== 'object') continue;
-        const entry = buildLocalEntry(item.type, item.data);
+        const entry = buildLocalEntry(item.type, item.data, created.length > 0 ? created : base.entries);
         created.push(entry);
         addedCreatedKeys.push(entryIdentityKey(entry));
       }
@@ -1705,7 +1726,7 @@ export function createLocalIntentJournal({
     if (ackByCmd.size === 0 && ackByBodyHash.size === 0) return baseEntries;
     const updated = baseEntries.map((e) => {
       const ack =
-        (NONEMPTY_STRING(e?.cmdId) ? ackByCmd.get(e.cmdId) : null) ??
+        (VALID_CMD_ID(e?.cmdId) ? ackByCmd.get(e.cmdId) : null) ??
         (ackByBodyHash.size > 0 ? ackByBodyHash.get(entryBodyHash(e)) : null);
       if (!ack) return e;
       return {

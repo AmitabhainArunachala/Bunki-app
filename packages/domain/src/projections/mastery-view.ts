@@ -679,13 +679,9 @@ function deriveCaptureEncounter(
     }
   };
   addId(surface);
-  if (
-    isNonEmptyString(identity?.id) &&
-    identity.id !== contractId &&
-    identity.id !== taskKey
-  ) {
-    addId(identity.id);
-  }
+  // Build lookup entity targetIds strictly from explicit entity fields (NEVER adding contractId or taskKey,
+  // and NEVER stripping an explicit target.id or target.identity.id whose value happens to equal contractId!).
+  addId(target?.identity?.id);
   if (isNonEmptyString(identity?.seq)) {
     targetIds.add(identity.seq);
     targetIds.add(`jmdict:${identity.seq}`);
@@ -706,12 +702,14 @@ function deriveCaptureEncounter(
     }
   }
 
-  // Match the public API's default kind ('word' when t/kind are omitted and not a task/kanji target)
-  // so e.g. `{ id: '日', componentId: '日' }` is never credited by a `kanji` `'日'` lookup!
+  // Match the public API's default kind ('word' when t/kind are omitted, even when contractId is present!)
+  // so e.g. `{ id: '日', componentId: '日', contractId: 'contract:日' }` stays 'word' and never credits kanji `'日'` lookup!
   const normalizedKind =
     target?.t ??
     target?.kind ??
-    (identity?.kind === 'kanji' || identity?.kind === 'task' ? identity.kind : null) ??
+    (target?.identity?.kind === 'kanji' || target?.identity?.kind === 'task'
+      ? target.identity.kind
+      : null) ??
     (target?.taskKey ? 'task' : 'word');
   const isKanjiTarget = normalizedKind === 'kanji';
   const isWordTarget = normalizedKind === 'word';
@@ -994,7 +992,7 @@ export function masteryView(
   }
 
   // --- Word / Shared-Study Task path (exact G2 `深さ` law) ---
-  const id = isNonEmptyString(target.identity?.id)
+  const explicitEntityId = isNonEmptyString(target.identity?.id)
     ? target.identity.id
     : isNonEmptyString(target.id)
       ? target.id
@@ -1006,11 +1004,14 @@ export function masteryView(
             ? target.kanjiId
             : isNonEmptyString(target.surface)
               ? target.surface
-              : isNonEmptyString(target.taskKey)
-                ? target.taskKey
-                : isNonEmptyString(target.contractId)
-                  ? target.contractId
-                  : '';
+              : null;
+  const id =
+    explicitEntityId ??
+    (isNonEmptyString(target.taskKey)
+      ? target.taskKey
+      : isNonEmptyString(target.contractId)
+        ? target.contractId
+        : '');
   if (!id) return null;
 
   const taskKey = isNonEmptyString(target.taskKey) ? target.taskKey : null;
@@ -1097,11 +1098,7 @@ export function masteryView(
   ) {
     met = record!.met!.entries![skey] as MasteryEncounterEntry;
   } else {
-    const entitySurface = isNonEmptyString(target.surface)
-      ? target.surface
-      : identity.id !== contractId && identity.id !== taskKey
-        ? identity.id
-        : null;
+    const entitySurface = isNonEmptyString(target.surface) ? target.surface : explicitEntityId;
     met = deriveCaptureEncounter(record, taskKey, contractId, entitySurface, identity.reading, target, identity);
   }
 
