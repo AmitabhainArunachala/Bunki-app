@@ -1,44 +1,4 @@
 {
-  "45529876391/1": {
-    "result": "observed",
-    "startedAt": "2026-11-25T02:00:50Z"
-  },
-  "45530015627/1": {
-    "result": "observed",
-    "startedAt": "2026-11-25T02:01:55Z"
-  },
-  "45529931717/1": {
-    "result": "observed",
-    "startedAt": "2026-11-25T02:01:16Z"
-  },
-  "45530503430/1": {
-    "result": "observed",
-    "startedAt": "2026-11-25T02:05:58Z"
-  },
-  "45531336262/1": {
-    "result": "observed",
-    "startedAt": "2026-11-25T02:13:00Z"
-  },
-  "45534830122/1": {
-    "result": "observed",
-    "startedAt": "2026-11-25T02:42:09Z"
-  },
-  "45534312507/1": {
-    "result": "observed",
-    "startedAt": "2026-11-25T02:37:43Z"
-  },
-  "45534044097/1": {
-    "result": "observed",
-    "startedAt": "2026-11-25T02:35:27Z"
-  },
-  "45535491261/1": {
-    "result": "observed",
-    "startedAt": "2026-11-25T02:47:51Z"
-  },
-  "45536803674/1": {
-    "result": "observed",
-    "startedAt": "2026-11-25T02:59:33Z"
-  },
   "45553829288/1": {
     "result": "observed",
     "startedAt": "2026-11-25T05:28:32Z"
@@ -70,18 +30,6 @@
   "45556583530/1": {
     "result": "observed",
     "startedAt": "2026-11-25T05:52:37Z"
-  },
-  "45536024187/1": {
-    "result": "rejected",
-    "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
-    "startedAt": "2026-11-25T02:52:32Z",
-    "reason": "Producer verification policy differs from trusted default branch"
-  },
-  "45540654234/1": {
-    "result": "rejected",
-    "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
-    "startedAt": "2026-11-25T03:32:11Z",
-    "reason": "Producer verification policy differs from trusted default branch"
   },
   "45535491261/2": {
     "result": "observed",
@@ -1298,5 +1246,9 @@
   "45529931717/23": {
     "result": "observed",
     "startedAt": "2026-12-09T20:38:14Z"
+  },
+  "45561291448/44": {
+    "result": "observed",
+    "startedAt": "2026-12-10T04:40:53Z"
   }
 }
