@@ -60,6 +60,7 @@ const loadPairing = () => (pairingModule ||= import('./shared-study-pairing.mjs'
 function createLazyHost() {
   let opening = null, live = null, gone = false;
   let cachedIdentity = null;
+  let activeBinding = null;
   let identityReadSeq = 0;
   /** Why this page's host has stopped ({ code, line }), or null. It does not start again: the page is reopened. */
   let closed = null;
@@ -68,6 +69,7 @@ function createLazyHost() {
   const shut = (code, line) => {
     if (closed) return;
     closed = Object.freeze({ code, line });
+    activeBinding = null;
     for (const listener of [...closers]) { try { listener(closed); } catch { /* same */ } }
     tell();
   };
@@ -122,7 +124,17 @@ function createLazyHost() {
       return loadPairing()
         .then((pairing) => pairing.studyPairingIdentity(env))
         .then((scope) => {
-          const result = closed || gone ? null : (scope || null);
+          if (closed || gone || !scope) return null;
+          let result = scope;
+          if (activeBinding) {
+            const sameInst = scope.installation === activeBinding.installation;
+            const sameGen = !activeBinding.generation || scope.generation === activeBinding.generation;
+            if (sameInst && sameGen) {
+              result = Object.freeze({ ...scope, mode: activeBinding.mode });
+            } else {
+              activeBinding = null;
+            }
+          }
           if (!closed && !gone && mySeq === identityReadSeq) {
             cachedIdentity = result;
           }
@@ -139,7 +151,18 @@ function createLazyHost() {
         if (error?.code === 'study-pairing-missing' || error?.code === 'study-pairing-ended') unbind(lazy);
         throw error;
       }
-      return host.withAdapter(callback);
+      return host.withAdapter((binding) => {
+        const id = binding?.identity;
+        const gen = binding?.generation ?? id?.generation ?? host?.generation ?? null;
+        if (id?.installation && id?.mode) {
+          activeBinding = Object.freeze({
+            installation: id.installation,
+            generation: gen,
+            mode: id.mode,
+          });
+        }
+        return callback(binding);
+      });
     },
     status: () => (live ? live.status() : { started: false, ended: closed !== null, closed: closed?.code ?? null, state: 'idle', error: null, unsent: null }),
     /** Why study has stopped on this page ({ code, line: [ja, en] }), or null. */
@@ -163,6 +186,7 @@ function createLazyHost() {
     flushBeforeClose: () => live?.flushBeforeClose() ?? Promise.resolve(false),
     async dispose() {
       gone = true;
+      activeBinding = null;
       listeners.clear();
       const host = live; live = null;
       if (host) await host.dispose();

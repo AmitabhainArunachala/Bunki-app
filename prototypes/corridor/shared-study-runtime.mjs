@@ -307,20 +307,14 @@ function validateLiveOwnerAndBindingSync({
     }
   }
 
-  // Verify async resolveIdentity() result matches strict 5-tuple and kept all initial fields.
-  if (typeof expectedHost.resolveIdentity === 'function' && liveResolvedTuple === undefined) {
-    throw Error('shared-host-superseded');
-  }
-  if (liveResolvedTuple !== undefined) {
-    const requireResMode = Boolean(
-      (initialResolvedTuple && initialResolvedTuple[4] !== null) ||
-        (Array.isArray(liveResolvedTuple) && liveResolvedTuple[4] !== null),
-    );
+  // Verify async resolveIdentity() result matches strict 5-tuple (requireMode: true, NO allowNullModeInA!).
+  if (typeof expectedHost.resolveIdentity === 'function') {
+    if (liveResolvedTuple === undefined) throw Error('shared-host-superseded');
     const parsedRes = parseStrictFiveTuple(liveResolvedTuple, {
-      requireMode: requireResMode,
+      requireMode: true,
       requireGeneration: hasDeclaredGen,
     });
-    if (!parsedRes || !tuplesEqualAllFive(parsedRes, expTuple, { allowNullModeInA: !requireResMode })) {
+    if (!parsedRes || !tuplesEqualAllFive(parsedRes, expTuple)) {
       throw Error('shared-host-superseded');
     }
     if (initialResolvedTuple) {
@@ -378,7 +372,7 @@ function validateLiveOwnerAndBindingSync({
     }
   }
 
-  // Verify publication epoch & global active adapter agreement.
+  // Verify publication epoch & global active adapter agreement (strict 5-tuple, zero allowNullModeInA).
   const liveEpoch = hostPublishEpoch.get(expectedHost) || 0;
   const curPub = publishedByHost.get(expectedHost) || null;
   const curPubTuple = curPub
@@ -397,7 +391,7 @@ function validateLiveOwnerAndBindingSync({
       globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ === adapter,
   );
   if (expectAlreadyPublished) {
-    if (expectedEpoch === null || liveEpoch !== expectedEpoch || !isPublishedMatch) {
+    if (!curPub || curPub.adapter !== adapter || expectedEpoch === null || liveEpoch !== expectedEpoch || !isPublishedMatch) {
       throw Error('shared-host-superseded');
     }
   } else if (expectedEpoch !== null && liveEpoch !== expectedEpoch && !isPublishedMatch) {
@@ -432,17 +426,31 @@ async function validateLiveOwnerAndBindingAsync(params) {
 }
 
 function retractPublishedAdapter(adapter, expectedHost) {
-  if (globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ === adapter) {
-    globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ = null;
-  }
   if (expectedHost) {
-    if (publishedByHost.get(expectedHost)?.adapter === adapter) {
+    const ownedPub = publishedByHost.get(expectedHost) || null;
+    const ownerRec = adapter ? adapterOwnership.get(adapter) || null : null;
+    const hostOwnsThis = Boolean(
+      (ownedPub && ownedPub.adapter === adapter) ||
+        (ownerRec && ownerRec.host === expectedHost) ||
+        (adapter && ownerHostByAdapter.get(adapter) === expectedHost),
+    );
+    if (ownedPub && ownedPub.adapter === adapter) {
       publishedByHost.delete(expectedHost);
     }
     if (lastPreparedByHost.get(expectedHost)?.adapter === adapter) {
       lastPreparedByHost.delete(expectedHost);
     }
-  } else if (previewRuntimeAdapter === adapter) {
+    if (hostOwnsThis && globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ === adapter) {
+      globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ = null;
+    }
+    return;
+  }
+  // Preview path (`expectedHost === null`): NEVER clear a host-owned global publication!
+  const isHostOwned = Boolean(adapter && (ownerHostByAdapter.has(adapter) || adapterOwnership.has(adapter)));
+  if (!isHostOwned && globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ === adapter) {
+    globalThis.__BUNKI_ACTIVE_STUDY_ADAPTER__ = null;
+  }
+  if (previewRuntimeAdapter === adapter) {
     previewRuntime = null;
     previewRuntimeAdapter = null;
   }
@@ -642,19 +650,6 @@ export function sharedStudyRuntime() {
 
     return (async () => {
       let initialResolvedTuple = null;
-      if (typeof host.resolveIdentity === 'function') {
-        const initRes = await host.resolveIdentity().catch(() => null);
-        if (
-          !initRes ||
-          typeof initRes !== 'object' ||
-          hasWildcardField({ identity: initRes, generation: initRes.generation, pairingRef: initRes.pairingRef })
-        ) {
-          throw Error('shared-host-superseded');
-        }
-        initialResolvedTuple = bindingIdentityTuple({ identity: initRes, generation: initRes.generation });
-        if (!initialResolvedTuple) throw Error('shared-host-superseded');
-      }
-
       // Lazy content loader: ONLY invoked when constructing a brand-new adapter (ZERO fetches on reuse!).
       let loadedContentPromise = null;
       const loadNewAdapterDeps = async () => {
@@ -695,6 +690,18 @@ export function sharedStudyRuntime() {
       };
       const isUnsharedAttemptAdapter = (cand) =>
         Boolean(cand && publishedByHost.get(host)?.adapter !== cand && !isHeldByOtherActive(cand));
+      const disposeUnsharedAttemptCandidate = (cand, { callDispose = false, respectPreparedSlot = false } = {}) => {
+        if (!cand || !isUnsharedAttemptAdapter(cand)) return;
+        if (respectPreparedSlot && lastPreparedByHost.get(host)?.adapter === cand) return;
+        disposedAdapters.add(cand);
+        if (cand.backend) disposedAdapters.add(cand.backend);
+        if (cand.store) disposedAdapters.add(cand.store);
+        if (callDispose && typeof cand.backend?.dispose === 'function') {
+          try {
+            cand.backend.dispose();
+          } catch { /* best-effort cleanup */ }
+        }
+      };
 
       const openAttempt = (key, initialAdapter = null) => {
         let resolve;
@@ -826,7 +833,24 @@ export function sharedStudyRuntime() {
 
       let finalError = null;
       let succeeded = false;
+      let earlyResolveFailed = false;
       try {
+        if (typeof host.resolveIdentity === 'function') {
+          const initRes = await host.resolveIdentity().catch(() => null);
+          if (
+            !initRes ||
+            typeof initRes !== 'object' ||
+            hasWildcardField({ identity: initRes, generation: initRes.generation, pairingRef: initRes.pairingRef })
+          ) {
+            earlyResolveFailed = true;
+            throw Error('shared-host-superseded');
+          }
+          initialResolvedTuple = bindingIdentityTuple({ identity: initRes, generation: initRes.generation });
+          if (!initialResolvedTuple) {
+            earlyResolveFailed = true;
+            throw Error('shared-host-superseded');
+          }
+        }
         if (typeof host.withAdapter === 'function') {
           let prepared = null;
           let callbackInvoked = false;
@@ -838,14 +862,10 @@ export function sharedStudyRuntime() {
               return res;
             });
           } catch (err) {
-            // Clear retry slot on withAdapter failure and dispose ONLY adapters owned by THIS attempt.
+            // Clear retry slot on withAdapter failure and dispose ONLY unshared adapters owned by THIS attempt.
             lastPreparedByHost.delete(host);
-            if (usedPreparedAdapter && isUnsharedAttemptAdapter(usedPreparedAdapter)) {
-              disposedAdapters.add(usedPreparedAdapter);
-            }
-            if (ownedBuiltAdapter && isUnsharedAttemptAdapter(ownedBuiltAdapter)) {
-              disposedAdapters.add(ownedBuiltAdapter);
-            }
+            disposeUnsharedAttemptCandidate(usedPreparedAdapter, { callDispose: false });
+            disposeUnsharedAttemptCandidate(ownedBuiltAdapter, { callDispose: true });
             throw err;
           }
 
@@ -1009,11 +1029,12 @@ export function sharedStudyRuntime() {
         return adapter;
       } catch (err) {
         finalError = err;
-        // Retract any invalid/disposed/mutated global publication for `host` on rejection!
+        // Retract any invalid/disposed/mutated global publication OWNED by `host` on rejection!
         const livePubOnErr = publishedByHost.get(host);
         if (
           livePubOnErr &&
-          (livePubOnErr.adapter === adapter ||
+          (earlyResolveFailed ||
+            livePubOnErr.adapter === adapter ||
             !validateRuntimeAdapterOwnership(livePubOnErr.adapter, host) ||
             isAdapterDisposed(livePubOnErr.adapter, host))
         ) {
@@ -1023,10 +1044,17 @@ export function sharedStudyRuntime() {
           if (lastPreparedByHost.get(host)?.adapter === adapter) lastPreparedByHost.delete(host);
           retractPublishedAdapter(adapter, host);
         }
+        disposeUnsharedAttemptCandidate(usedPreparedAdapter, { callDispose: false, respectPreparedSlot: true });
+        disposeUnsharedAttemptCandidate(ownedBuiltAdapter, { callDispose: true, respectPreparedSlot: true });
         closeAllOwnedAttempts({ ok: false, error: err });
         throw err;
       } finally {
         if (!succeeded) {
+          for (const rec of ownedAttempts) {
+            if (!rec.settled && rec.entry.adapter) {
+              disposeUnsharedAttemptCandidate(rec.entry.adapter, { callDispose: false, respectPreparedSlot: true });
+            }
+          }
           closeAllOwnedAttempts({ ok: false, error: finalError || Error('shared-host-superseded') });
         }
       }

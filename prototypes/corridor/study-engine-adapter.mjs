@@ -5,9 +5,79 @@ import {isSharedDeck,moduleForSharedDeck} from './shared-study-content.mjs';
 
 export {isSharedStudyMode} from './shared-study-content.mjs';
 
-function createScopedStorageEventTarget({ storage, storageKey, learner }) {
+function isStoredEnvelopeMatchingLearner(raw, learner) {
+  if (typeof raw !== 'string' || !raw.trim()) return true;
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return false;
+  }
+  if (Array.isArray(parsed)) return true;
+  if (!parsed || typeof parsed !== 'object') return false;
+  const pLearner = typeof parsed.learner === 'string' ? parsed.learner.trim() : '';
+  if (pLearner && learner && pLearner !== learner) return false;
+  return true;
+}
+
+function assertStoredEnvelopeLearner(raw, learner) {
+  if (typeof raw !== 'string' || !raw.trim()) return;
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return;
+  }
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    const pLearner = typeof parsed.learner === 'string' ? parsed.learner.trim() : '';
+    if (pLearner && learner && pLearner !== learner) {
+      throw new Error('intent-journal-learner-mismatch');
+    }
+  }
+}
+
+function createLearnerScopedStorageProxy(rawStorage, storageKey, learner) {
+  if (!rawStorage || typeof rawStorage.getItem !== 'function' || typeof rawStorage.setItem !== 'function') {
+    return rawStorage ?? null;
+  }
+  const proxy = {
+    getItem(k) {
+      const raw = rawStorage.getItem(k);
+      if (k === storageKey) assertStoredEnvelopeLearner(raw, learner);
+      return raw;
+    },
+    setItem(k, val) {
+      if (k === storageKey) {
+        const cur = rawStorage.getItem(k);
+        assertStoredEnvelopeLearner(cur, learner);
+      }
+      return rawStorage.setItem(k, val);
+    },
+  };
+  if (typeof rawStorage.removeItem === 'function') {
+    proxy.removeItem = (k) => {
+      if (k === storageKey) {
+        const cur = rawStorage.getItem(k);
+        assertStoredEnvelopeLearner(cur, learner);
+      }
+      return rawStorage.removeItem(k);
+    };
+  }
+  if (typeof rawStorage.flush === 'function') {
+    proxy.flush = (...args) => rawStorage.flush(...args);
+  }
+  if (typeof rawStorage.clear === 'function') {
+    proxy.clear = () => rawStorage.clear();
+  }
+  if (typeof rawStorage.key === 'function') {
+    proxy.key = (i) => rawStorage.key(i);
+  }
+  return Object.freeze(proxy);
+}
+
+function createScopedStorageEventTarget({ storage, storageKey, learner, onListener = null }) {
+  if (!storage) return null;
   const realTarget = typeof globalThis.addEventListener === 'function' ? globalThis : null;
-  if (!realTarget || !storage) return null;
   const isRealLS = (() => {
     try {
       return storage === globalThis.localStorage;
@@ -15,35 +85,39 @@ function createScopedStorageEventTarget({ storage, storageKey, learner }) {
       return false;
     }
   })();
-  // Custom non-localStorage stores MUST NEVER listen to window's global localStorage `storage` events!
-  if (!isRealLS) return null;
   const wrapped = new Map();
   return {
     addEventListener(type, fn) {
       if (type !== 'storage' || typeof fn !== 'function') return;
+      onListener?.(fn);
+      // Custom non-localStorage stores MUST NEVER listen to window's global localStorage `storage` events!
+      if (!isRealLS || !realTarget) return;
       const guard = (ev) => {
-        if (!ev || ev.key !== storageKey) return;
-        if (ev.storageArea && ev.storageArea !== storage) return;
-        const raw =
-          typeof ev.newValue === 'string'
-            ? ev.newValue
-            : (() => {
-                try {
-                  return storage.getItem(storageKey);
-                } catch {
-                  return null;
-                }
-              })();
-        if (typeof raw === 'string' && raw.trim()) {
-          try {
-            const parsed = JSON.parse(raw);
-            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-              const pLearner = typeof parsed.learner === 'string' ? parsed.learner.trim() : '';
-              if (pLearner && learner && pLearner !== learner) return;
-            }
-          } catch {
-            return;
-          }
+        if (!ev || ev.key !== storageKey || ev.storageArea !== storage) return;
+        if (typeof ev.newValue === 'string' && !isStoredEnvelopeMatchingLearner(ev.newValue, learner)) return;
+        let diskRaw;
+        try {
+          diskRaw = storage.getItem(storageKey);
+        } catch {
+          return;
+        }
+        if (typeof diskRaw === 'string' && !isStoredEnvelopeMatchingLearner(diskRaw, learner)) return;
+        const locks = globalThis.navigator?.locks;
+        if (locks && typeof locks.request === 'function') {
+          void locks
+            .request(`nsrs-intent-journal:${storageKey}`, () => {
+              let lockedRaw;
+              try {
+                lockedRaw = storage.getItem(storageKey);
+              } catch {
+                return;
+              }
+              if (typeof lockedRaw === 'string' && !isStoredEnvelopeMatchingLearner(lockedRaw, learner)) return;
+              if (typeof ev.newValue === 'string' && !isStoredEnvelopeMatchingLearner(ev.newValue, learner)) return;
+              fn(ev);
+            })
+            .catch(() => {});
+          return;
         }
         fn(ev);
       };
@@ -52,12 +126,20 @@ function createScopedStorageEventTarget({ storage, storageKey, learner }) {
     },
     removeEventListener(type, fn) {
       const guard = wrapped.get(fn);
-      if (guard) {
+      if (guard && realTarget) {
         wrapped.delete(fn);
         realTarget.removeEventListener(type, guard);
       }
     },
   };
+}
+
+function tagCanonicalJournalMethods(journal) {
+  if (!journal || typeof journal !== 'object') return;
+  const set = (globalThis.__BUNKI_CANONICAL_JOURNAL_METHODS__ ||= new WeakSet());
+  for (const name of ['appendAsync', 'updateDraftAsync', 'dismissHistoricalPreviewAsync', 'appendBatchAsync']) {
+    if (typeof journal[name] === 'function') set.add(journal[name]);
+  }
 }
 
 function trackJournalHandle(journal, meta) {
@@ -68,19 +150,18 @@ function trackJournalHandle(journal, meta) {
     if (!cur) {
       handles.delete(rec);
     } else if (cur === journal) {
-      rec.storage = meta.storage;
-      rec.learner = meta.learner;
-      rec.storageKey = meta.storageKey;
       return;
     }
   }
   if (typeof globalThis.WeakRef === 'function') {
-    handles.add({
-      ref: new globalThis.WeakRef(journal),
-      storage: meta.storage,
-      learner: meta.learner,
-      storageKey: meta.storageKey,
-    });
+    handles.add(
+      Object.freeze({
+        ref: new globalThis.WeakRef(journal),
+        storage: meta.storage,
+        learner: meta.learner,
+        storageKey: meta.storageKey,
+      }),
+    );
   }
 }
 
@@ -130,13 +211,18 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
   const resolvedIntentStorage=(()=>{if(intentStorage!==undefined)return intentStorage;try{return globalThis.localStorage??null;}catch{return null;}})();
   const resolvedSyncIntents=syncIntents??(typeof transport?.syncIntents==='function'?transport.syncIntents:null);
   const defaultIntentKey=`bunki-shared-study:intent-journal:v1:${environment}:${learner}`;
+  let capturedStorageListener = null;
+  const scopedStorageProxy = !intentJournal
+    ? createLearnerScopedStorageProxy(resolvedIntentStorage, defaultIntentKey, learner)
+    : null;
   const activeIntentJournal=intentJournal??createLocalIntentJournal({
-    storage:resolvedIntentStorage,
+    storage:scopedStorageProxy,
     storageKey:defaultIntentKey,
     eventTarget:createScopedStorageEventTarget({
       storage:resolvedIntentStorage,
       storageKey:defaultIntentKey,
       learner,
+      onListener: (fn) => { capturedStorageListener = fn; },
     }),
     learner,
     installId:installation,
@@ -145,30 +231,39 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
     now,
   });
   const journalBackingMeta = (globalThis.__BUNKI_JOURNAL_BACKING_META__ ||= new WeakMap());
+  const scopedStorageListeners = (globalThis.__BUNKI_SCOPED_STORAGE_LISTENERS__ ||= new WeakMap());
   if (!intentJournal) {
-    const meta = {
+    const meta = Object.freeze({
       storage: resolvedIntentStorage,
       learner,
       storageKey: activeIntentJournal.storageKey,
-    };
+      delegateWrites: false,
+      baseJournal: null,
+    });
     journalBackingMeta.set(activeIntentJournal, meta);
+    if (capturedStorageListener) scopedStorageListeners.set(activeIntentJournal, capturedStorageListener);
+    tagCanonicalJournalMethods(activeIntentJournal);
     trackJournalHandle(activeIntentJournal, meta);
   } else if (journalBackingMeta.has(activeIntentJournal)) {
     const existingMeta = journalBackingMeta.get(activeIntentJournal);
-    const mergedMeta = {
-      ...existingMeta,
-      ...(intentStorage !== undefined ? { storage: intentStorage } : {}),
-      learner: existingMeta.learner || learner,
-      storageKey: existingMeta.storageKey || activeIntentJournal.storageKey,
-    };
-    journalBackingMeta.set(activeIntentJournal, mergedMeta);
-    trackJournalHandle(activeIntentJournal, mergedMeta);
+    if (existingMeta.learner && existingMeta.learner !== learner) {
+      throw Error('intent-journal-learner-mismatch');
+    }
+    if (existingMeta.storageKey && activeIntentJournal.storageKey && existingMeta.storageKey !== activeIntentJournal.storageKey) {
+      throw Error('intent-journal-backing-conflict');
+    }
+    if (intentStorage !== undefined && existingMeta.storage !== intentStorage) {
+      throw Error('intent-journal-backing-conflict');
+    }
+    trackJournalHandle(activeIntentJournal, existingMeta);
   } else if (intentStorage !== undefined) {
-    const meta = {
+    const meta = Object.freeze({
       storage: intentStorage,
       learner,
       storageKey: activeIntentJournal.storageKey,
-    };
+      delegateWrites: false,
+      baseJournal: null,
+    });
     journalBackingMeta.set(activeIntentJournal, meta);
     trackJournalHandle(activeIntentJournal, meta);
   }

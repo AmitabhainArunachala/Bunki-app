@@ -4349,12 +4349,12 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         let failUndoAppendOnce = false;
         const undoCompJournal = {
             ...liveAdapter.intentJournal,
-            appendAsync: async (type, data) => {
+            appendAsync: async (type, data, lockedWriter) => {
               if (type === 'undo' && failUndoAppendOnce) {
                 failUndoAppendOnce = false;
                 throw new Error('undo-append-quota');
               }
-              return origAppendAsync(type, data);
+              return lockedWriter ? lockedWriter.appendAsync(type, data) : origAppendAsync(type, data);
             },
           };
         window.__BUNKI_STUDY_BRIDGE__.registerIntentJournalBacking(undoCompJournal, {
@@ -4362,6 +4362,7 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
           learner: liveAdapter.identity.learner,
           storageKey: liveAdapter.intentJournal.storageKey,
           delegateWrites: true,
+          baseJournal: liveAdapter.intentJournal,
         });
         const undoCompAdapter = {
           ...liveAdapter,
@@ -4387,12 +4388,12 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         let failLiveConfirmOnce = true;
         const compJournal = {
             ...liveAdapter.intentJournal,
-            appendAsync: async (type, data) => {
+            appendAsync: async (type, data, lockedWriter) => {
               if (type === 'draft-confirm' && failLiveConfirmOnce) {
                 failLiveConfirmOnce = false;
                 throw new Error('confirm-append-failed');
               }
-              return origAppendAsync(type, data);
+              return lockedWriter ? lockedWriter.appendAsync(type, data) : origAppendAsync(type, data);
             },
           };
         window.__BUNKI_STUDY_BRIDGE__.registerIntentJournalBacking(compJournal, {
@@ -4400,6 +4401,7 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
           learner: liveAdapter.identity.learner,
           storageKey: liveAdapter.intentJournal.storageKey,
           delegateWrites: true,
+          baseJournal: liveAdapter.intentJournal,
         });
         const compAdapter = {
           ...liveAdapter,
@@ -4454,12 +4456,12 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         let failDiscardOnce = true;
         const recDiscJournal = {
             ...liveAdapter.intentJournal,
-            appendAsync: async (type, data) => {
+            appendAsync: async (type, data, lockedWriter) => {
               if (type === 'draft-confirm' && data?.disposition === 'discard' && failDiscardOnce) {
                 failDiscardOnce = false;
                 throw new DOMException('Quota exceeded', 'QuotaExceededError');
               }
-              return origAppendAsync(type, data);
+              return lockedWriter ? lockedWriter.appendAsync(type, data) : origAppendAsync(type, data);
             },
           };
         window.__BUNKI_STUDY_BRIDGE__.registerIntentJournalBacking(recDiscJournal, {
@@ -4467,6 +4469,7 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
           learner: liveAdapter.identity.learner,
           storageKey: liveAdapter.intentJournal.storageKey,
           delegateWrites: true,
+          baseJournal: liveAdapter.intentJournal,
         });
         const recDiscAdapter = {
           ...liveAdapter,
@@ -5046,12 +5049,12 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         let failPostOwnOnce = true;
         const ownRetryJournal = {
             ...mainAdapter.intentJournal,
-            updateDraftAsync: async (did, patch) => {
+            updateDraftAsync: async (did, patch, lockedWriter) => {
               if (patch?.backendEligibleByConfirmCmdId && failPostOwnOnce) {
                 failPostOwnOnce = false;
                 throw new Error('post-own-fail-once');
               }
-              return origUpdAsync(did, patch);
+              return lockedWriter ? lockedWriter.updateDraftAsync(did, patch) : origUpdAsync(did, patch);
             },
           };
         window.__BUNKI_STUDY_BRIDGE__.registerIntentJournalBacking(ownRetryJournal, {
@@ -5059,6 +5062,7 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
           learner: mainAdapter.identity.learner,
           storageKey: mainAdapter.intentJournal.storageKey,
           delegateWrites: true,
+          baseJournal: mainAdapter.intentJournal,
         });
         const ownRetryAdapter = {
           ...mainAdapter,
@@ -5112,12 +5116,12 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         let failUndo12Once = false;
         const preSuspJournal = {
             ...mainAdapter.intentJournal,
-            appendAsync: async (type, data) => {
+            appendAsync: async (type, data, lockedWriter) => {
               if (type === 'undo' && failUndo12Once) {
                 failUndo12Once = false;
                 throw new Error('undo-12-fail');
               }
-              return origAppAsync(type, data);
+              return lockedWriter ? lockedWriter.appendAsync(type, data) : origAppAsync(type, data);
             },
           };
         window.__BUNKI_STUDY_BRIDGE__.registerIntentJournalBacking(preSuspJournal, {
@@ -5125,6 +5129,7 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
           learner: mainAdapter.identity.learner,
           storageKey: mainAdapter.intentJournal.storageKey,
           delegateWrites: true,
+          baseJournal: mainAdapter.intentJournal,
         });
         const preSuspAdapter = {
           ...mainAdapter,
@@ -5975,7 +5980,7 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         let failSaveMetaOnce = false;
         const j10Wrap = {
             ...mainB.intentJournal,
-            updateDraftAsync: async (did, patch) => {
+            updateDraftAsync: async (did, patch, lockedWriter) => {
               if (failReusedOnce && patch && Object.prototype.hasOwnProperty.call(patch, 'backendEligibleByConfirmCmdId')) {
                 failReusedOnce = false;
                 throw new Error('reused-meta-fail-once');
@@ -5984,7 +5989,7 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
                 failSaveMetaOnce = false;
                 throw new Error('save-meta-fail-once');
               }
-              return origUpd10(did, patch);
+              return lockedWriter ? lockedWriter.updateDraftAsync(did, patch) : origUpd10(did, patch);
             },
           };
         window.__BUNKI_STUDY_BRIDGE__.registerIntentJournalBacking(j10Wrap, {
@@ -5992,6 +5997,7 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
           learner: mainB.identity.learner,
           storageKey: mainB.intentJournal.storageKey,
           delegateWrites: true,
+          baseJournal: mainB.intentJournal,
         });
         const adapter10 = {
           ...mainB,
@@ -6030,12 +6036,12 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         const origApp11 = mainB.intentJournal.appendAsync.bind(mainB.intentJournal);
         const j11Wrap = {
             ...mainB.intentJournal,
-            appendAsync: async (t, d) => {
+            appendAsync: async (t, d, lockedWriter) => {
               if (t === 'undo' && failUndo11) {
                 failUndo11 = false;
                 throw new Error('undo-11-stale-fail');
               }
-              return origApp11(t, d);
+              return lockedWriter ? lockedWriter.appendAsync(t, d) : origApp11(t, d);
             },
           };
         window.__BUNKI_STUDY_BRIDGE__.registerIntentJournalBacking(j11Wrap, {
@@ -6043,6 +6049,7 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
           learner: mainB.identity.learner,
           storageKey: mainB.intentJournal.storageKey,
           delegateWrites: true,
+          baseJournal: mainB.intentJournal,
         });
         const adapter11 = {
           ...mainB,
@@ -6973,12 +6980,12 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         let failSaveClearOnce14 = false;
         const j14Wrap = {
             ...j12,
-            updateDraftAsync: async (did, patch) => {
+            updateDraftAsync: async (did, patch, lockedWriter) => {
               if (failSaveClearOnce14 && patch && patch.backendIntroducedEligibility === false) {
                 failSaveClearOnce14 = false;
                 throw new Error('save-clear-fail-once-14');
               }
-              return origUpd14(did, patch);
+              return lockedWriter ? lockedWriter.updateDraftAsync(did, patch) : origUpd14(did, patch);
             },
           };
         window.__BUNKI_STUDY_BRIDGE__.registerIntentJournalBacking(j14Wrap, {
@@ -6986,6 +6993,7 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
           learner: main12.identity.learner,
           storageKey: j12.storageKey,
           delegateWrites: true,
+          baseJournal: j12,
         });
         const adapter14 = {
           ...main12,
@@ -7019,7 +7027,7 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         let unsuspendCalls15 = 0;
         const j15Wrap = {
             ...j12,
-            appendAsync: async (t, d) => {
+            appendAsync: async (t, d, lockedWriter) => {
               if (t === 'undo' && failUndo15) {
                 failUndo15 = false;
                 if (mode15 === 'move-head') {
@@ -7029,7 +7037,7 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
                 }
                 throw new Error('undo-15-fail');
               }
-              return origApp15(t, d);
+              return lockedWriter ? lockedWriter.appendAsync(t, d) : origApp15(t, d);
             },
           };
         window.__BUNKI_STUDY_BRIDGE__.registerIntentJournalBacking(j15Wrap, {
@@ -7037,6 +7045,7 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
           learner: main12.identity.learner,
           storageKey: j12.storageKey,
           delegateWrites: true,
+          baseJournal: j12,
         });
         const adapter15 = {
           ...main12,
@@ -9004,16 +9013,16 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         let failReceiptWrite13a = true;
         const j13aWrap = {
           ...j9,
-          updateDraftAsync: async (did, patch) => {
+          updateDraftAsync: async (did, patch, lockedWriter) => {
             if (failReceiptWrite13a && patch?.pendingUnsuspendEventId) {
               failReceiptWrite13a = false;
               throw new Error('r13-13a-receipt-fail');
             }
-            return j9.updateDraftAsync(did, patch);
+            return lockedWriter ? lockedWriter.updateDraftAsync(did, patch) : j9.updateDraftAsync(did, patch);
           },
         };
         window.__BUNKI_STUDY_BRIDGE__.registerIntentJournalBacking(j13aWrap, {
-          storage: window.localStorage, learner: 'test-alice-r13', storageKey: key9, delegateWrites: true,
+          storage: window.localStorage, learner: 'test-alice-r13', storageKey: key9, delegateWrites: true, baseJournal: j9,
         });
         const br13a = window.__BUNKI_STUDY_BRIDGE__.getBridgeForAdapter({ ...baseR13, intentJournal: j13aWrap });
         await j9.updateDraftAsync('draft:r13-13a', {
@@ -9165,6 +9174,771 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       expect(res.r13_13bAddErr).toBe('r13-13b-refresh-fail');
       expect(res.r13_13bSaveWithdrewReceiptCard).toBe(true);
       expect(res.r13_14CreatorCardActiveInQueue).toBe(true);
+
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  }, 180000);
+
+  it('Round 14 architectural closure: learner-scoped storage proxy & delayed event isolation, read-only post-commit delivery preserving installId, immutable backing conflict, single canonical delegateWrites lock, background draft binding revalidation & retry UI, strict 5-tuple runtime & host-owned retraction, first-adoption snapshot integrity, per-task backendObligations map, exact refresh-before-catalog order, WAL-before-unsuspend & atomic conversion, independent per-task Undo, and live non-suspended Add recovery', async () => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
+    });
+    try {
+      await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => Boolean(window.__BUNKI_STUDY_BRIDGE__?.registerIntentJournalBacking), null, {
+        timeout: 20000,
+      });
+
+      const res = await page.evaluate(`(async () => {
+        const ssr = await import('./shared-study-runtime.mjs');
+        const ssa = await import('./study-engine-adapter.mjs');
+        const ssc = await import('./shared-study-content.mjs');
+        const sss = await import('./shared-study-storage.mjs');
+        const ij = await import('./vendor/shared-study-engine/client/player/intent-journal.mjs');
+        const eng = await import('./vendor/shared-study-engine/client/engine.mjs');
+        const { content } = await ssc.loadSharedContent();
+        const prevHost = window.bunkiSharedStudyHost;
+        const prevAdapter = window.__BUNKI_ACTIVE_STUDY_ADAPTER__;
+        const t0 = Date.now();
+        const initPermits = async ({ store }) => {
+          const ev = {
+            v: 4, id: '@server:1', learner: store.scope.learner, install: '@server', dseq: 1, base: 0, ts: t0,
+            epoch: 0, policy: 'nsrs-policy-v1', type: 'permit-grant',
+            data: { install: store.scope.installation, permitIds: Array.from({ length: 12 }, (_, i) => 'r14-p-' + (i + 1)), ...eng.dayBounds(t0, 'Asia/Tokyo') },
+          };
+          await store.reconcile({ events: [{ seq: 1, rt: t0, authority: 'server', event: ev, bodyHash: eng.payloadHash(ev) }], head: 1 });
+        };
+
+        // R14-1 (Codex #1): Delayed Alice StorageEvent arriving AFTER Bob wrote to same localStorage key
+        //       MUST NOT overwrite Bob's disk bytes, and Alice's learner-scoped proxy MUST reject mismatch!
+        const aliceAd1 = await ssa.createBunkiStudyAdapter({
+          content,
+          storage: sss.createSharedStudyStorage({ databaseName: 'bunki-shared-study-r14-1-' + t0 }),
+          identity: { environment: 'test-r14-1', learner: 'alice-r14-1', installation: 'inst-a14-1', mode: 'fresh' },
+        });
+        const key1 = aliceAd1.intentJournal.storageKey;
+        await aliceAd1.intentJournal.appendAsync('queue-pin', { taskKey: 'word:アリス遅延ピン' });
+        const aliceStaleRaw1 = window.localStorage.getItem(key1);
+        const bobDiskRaw1 = JSON.stringify({
+          version: 1,
+          format: 'nsrs-intent-journal/v1',
+          learner: 'bob-r14-1',
+          lastPulledSeq: 0,
+          entries: [{ format: 'nsrs-intent-journal/v1', cmdId: 'bob-r14-cmd-1', learner: 'bob-r14-1', installId: 'inst-b14-1', type: 'queue-pin', data: { taskKey: 'word:ボブ保護ピン' }, createdAt: t0, durability: 'pending', serverSeq: null }],
+          drafts: [],
+          historicalPreviewDismissed: false,
+          dismissedHistoricalKeys: [],
+        });
+        window.localStorage.setItem(key1, bobDiskRaw1);
+        window.dispatchEvent(new StorageEvent('storage', { key: key1, newValue: aliceStaleRaw1, storageArea: window.localStorage }));
+        await new Promise((r) => setTimeout(r, 40));
+        const aliceWriteErr1 = await aliceAd1.intentJournal.appendAsync('queue-pin', { taskKey: 'word:アリス書込阻止' }).then(() => null, (e) => e?.message || 'err');
+        const r14_1BobUntouched = window.localStorage.getItem(key1) === bobDiskRaw1 && aliceWriteErr1 === 'intent-journal-learner-mismatch';
+        aliceAd1.intentJournal.dispose();
+        aliceAd1.backend.dispose();
+        window.localStorage.removeItem(key1);
+
+        // R14-2 (Codex #2): Post-commit delivery preserves pending command installId, calls 0 transport/sync,
+        //       triggers 0 clean-peer setItem calls, and delivers A's commit to peer B!
+        const key2 = 'bunki-shared-study:intent-journal:v1:test-r14-2:alice-r14-2';
+        window.localStorage.removeItem(key2);
+        const ad2A = await ssa.createBunkiStudyAdapter({
+          content,
+          storage: sss.createSharedStudyStorage({ databaseName: 'bunki-shared-study-r14-2a-' + t0 }),
+          identity: { environment: 'test-r14-2', learner: 'alice-r14-2', installation: 'inst-writer-a', mode: 'fresh' },
+        });
+        const ad2B = await ssa.createBunkiStudyAdapter({
+          content,
+          storage: sss.createSharedStudyStorage({ databaseName: 'bunki-shared-study-r14-2b-' + t0 }),
+          identity: { environment: 'test-r14-2', learner: 'alice-r14-2', installation: 'inst-peer-b', mode: 'fresh' },
+        });
+        // Seed a pending entry from an external installation 'inst-other-device' directly into disk!
+        const seededOtherCmd = {
+          format: 'nsrs-intent-journal/v1',
+          cmdId: 'inst-other-device:intent:1:1:abcdef',
+          learner: 'alice-r14-2',
+          installId: 'inst-other-device',
+          type: 'queue-pin',
+          data: { taskKey: 'word:他端末ピン' },
+          createdAt: t0,
+          durability: 'pending',
+          serverSeq: null,
+        };
+        window.localStorage.setItem(key2, JSON.stringify({
+          version: 1, format: 'nsrs-intent-journal/v1', learner: 'alice-r14-2',
+          lastPulledSeq: 0, entries: [seededOtherCmd], drafts: [],
+          historicalPreviewDismissed: false, dismissedHistoricalKeys: [],
+        }));
+        let syncCalls2 = 0;
+        const origSyncA = ad2A.intentJournal.sync;
+        const origSyncB = ad2B.intentJournal.sync;
+        ad2A.intentJournal.sync = async (...args) => { syncCalls2 += 1; return origSyncA(...args); };
+        ad2B.intentJournal.sync = async (...args) => { syncCalls2 += 1; return origSyncB(...args); };
+        let setItemCalls2 = 0;
+        const origSetItem2 = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (k, v) {
+          if (k === key2) setItemCalls2 += 1;
+          return origSetItem2.call(this, k, v);
+        };
+        window.bunkiSharedStudyHost = null;
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = null;
+        const br2A = window.__BUNKI_STUDY_BRIDGE__.getBridgeForAdapter(ad2A);
+        try {
+          await br2A.dispatchIntentAction({ type: 'queue-pin', taskKey: 'word:配信確認ピン' });
+        } finally {
+          Storage.prototype.setItem = origSetItem2;
+        }
+        const diskEntries2 = JSON.parse(window.localStorage.getItem(key2) || '{}').entries || [];
+        const otherAfter2 = diskEntries2.find((e) => e.cmdId === seededOtherCmd.cmdId);
+        const r14_2PreservedInstallAndZeroSync =
+          syncCalls2 === 0 &&
+          setItemCalls2 === 1 &&
+          otherAfter2?.installId === 'inst-other-device' &&
+          ad2B.intentJournal.readProjection().pinnedTaskKeys.includes('word:配信確認ピン') &&
+          ad2A.intentJournal.readProjection().pinnedTaskKeys.includes('word:配信確認ピン');
+        ad2A.intentJournal.dispose();
+        ad2B.intentJournal.dispose();
+        ad2A.backend.dispose();
+        ad2B.backend.dispose();
+        window.localStorage.removeItem(key2);
+
+        // R14-3 (Codex #3): Immutable frozen journalBackingMeta, conflict rejection, and adapter/journal learner verification!
+        const j3 = ij.createLocalIntentJournal({ storage: null, storageKey: 'k-r14-3', learner: 'alice-r14-3', installId: 'inst-3' });
+        window.__BUNKI_STUDY_BRIDGE__.registerIntentJournalBacking(j3, { storage: null, learner: 'alice-r14-3', storageKey: 'k-r14-3' });
+        const meta3 = globalThis.__BUNKI_JOURNAL_BACKING_META__.get(j3);
+        const r14_3Frozen = Object.isFrozen(meta3);
+        let r14_3ConflictErr = null;
+        try {
+          window.__BUNKI_STUDY_BRIDGE__.registerIntentJournalBacking(j3, { storage: window.localStorage, learner: 'alice-r14-3', storageKey: 'k-r14-3' });
+        } catch (e) { r14_3ConflictErr = e?.message || 'err'; }
+        let r14_3LearnerRegErr = null;
+        try {
+          window.__BUNKI_STUDY_BRIDGE__.registerIntentJournalBacking(j3, { storage: null, learner: 'bob-r14-3', storageKey: 'k-r14-3' });
+        } catch (e) { r14_3LearnerRegErr = e?.message || 'err'; }
+        let r14_3AdapterCreateErr = null;
+        try {
+          await ssa.createBunkiStudyAdapter({
+            content,
+            storage: sss.createSharedStudyStorage({ databaseName: 'bunki-shared-study-r14-3-' + t0 }),
+            identity: { environment: 'test-r14-3', learner: 'bob-r14-3', installation: 'inst-b3', mode: 'fresh' },
+            intentJournal: j3,
+          });
+        } catch (e) { r14_3AdapterCreateErr = e?.message || 'err'; }
+        let r14_3BridgeMismatchErr = null;
+        try {
+          window.__BUNKI_STUDY_BRIDGE__.getBridgeForAdapter({
+            identity: { environment: 'test-r14-3', learner: 'bob-r14-3', installation: 'inst-b3' },
+            backend: { learner: 'bob-r14-3', readProjection: () => ({ tasks: {}, introductions: {}, captures: [] }) },
+            intentJournal: j3,
+          });
+        } catch (e) { r14_3BridgeMismatchErr = e?.message || 'err'; }
+        j3.dispose();
+
+        // R14-4 (Codex #4): ONE canonical nsrs-intent-journal:<key> lock for delegateWrites (ZERO bunki-draft-confirm:)
+        //       AND blocked by held canonical lock!
+        const key4 = 'bunki-shared-study:intent-journal:v1:test-r14-4:alice-r14-4';
+        window.localStorage.removeItem(key4);
+        const ad4 = await ssa.createBunkiStudyAdapter({
+          content,
+          storage: sss.createSharedStudyStorage({ databaseName: 'bunki-shared-study-r14-4-' + t0 }),
+          identity: { environment: 'test-r14-4', learner: 'alice-r14-4', installation: 'inst-4', mode: 'fresh' },
+        });
+        const lockNames4 = [];
+        const origLock4 = navigator.locks.request.bind(navigator.locks);
+        let overrideHit4 = 0;
+        const j4Wrap = {
+          ...ad4.intentJournal,
+          appendAsync: async (t, d, lockedWriter) => {
+            overrideHit4 += 1;
+            return lockedWriter ? lockedWriter.appendAsync(t, d) : ad4.intentJournal.appendAsync(t, d);
+          },
+        };
+        window.__BUNKI_STUDY_BRIDGE__.registerIntentJournalBacking(j4Wrap, {
+          storage: window.localStorage, learner: 'alice-r14-4', storageKey: key4, delegateWrites: true, baseJournal: ad4.intentJournal,
+        });
+        const br4 = window.__BUNKI_STUDY_BRIDGE__.getBridgeForAdapter({ ...ad4, intentJournal: j4Wrap });
+        await br4.reconcilePendingWithdrawals();
+        navigator.locks.request = (name, ...rest) => {
+          lockNames4.push(name);
+          return origLock4(name, ...rest);
+        };
+        let r14_4BlockedWhileHeld = false;
+        try {
+          let held4, release4;
+          const held4P = new Promise((r) => { held4 = r; });
+          const hold4P = origLock4('nsrs-intent-journal:' + key4, async () => {
+            held4();
+            await new Promise((r) => { release4 = r; });
+          });
+          await held4P;
+          let pin4Done = false;
+          const pin4P = br4.dispatchIntentAction({ type: 'queue-pin', taskKey: 'word:統一ロック' }).then((r) => { pin4Done = true; return r; });
+          await new Promise((r) => setTimeout(r, 25));
+          r14_4BlockedWhileHeld = !pin4Done;
+          release4();
+          await hold4P;
+          await pin4P;
+          await br4.dismissHistoricalPreview(['hist-key-4']);
+        } finally {
+          navigator.locks.request = origLock4;
+        }
+        const r14_4OnlyCanonicalLock =
+          overrideHit4 === 1 &&
+          r14_4BlockedWhileHeld &&
+          lockNames4.length >= 2 &&
+          lockNames4.every((n) => n === 'nsrs-intent-journal:' + key4) &&
+          !lockNames4.some((n) => String(n).startsWith('bunki-draft-confirm:'));
+        ad4.intentJournal.dispose();
+        ad4.backend.dispose();
+        window.localStorage.removeItem(key4);
+
+        // R14-5 (Codex #5): Background draft job revalidates captured binding on write AND surfaces
+        //       retryable persistence failures in getFailedDraftJobs() + Words -> Drafts UI Retry button!
+        const key5 = 'bunki-shared-study:intent-journal:v1:test-r14-5:alice-r14-5';
+        window.localStorage.removeItem(key5);
+        const ad5Base = await ssa.createBunkiStudyAdapter({
+          content,
+          storage: sss.createSharedStudyStorage({ databaseName: 'bunki-shared-study-r14-5-' + t0 }),
+          identity: { environment: 'test-r14-5', learner: 'alice-r14-5', installation: 'inst-5', generation: 'G1-5', mode: 'fresh' },
+        });
+        let hook5Entered, releaseHook5;
+        const hook5EnteredP = new Promise((r) => { hook5Entered = r; });
+        const host5 = {
+          identity: { environment: 'test-r14-5', learner: 'alice-r14-5', installation: 'inst-5', generation: 'G1-5', mode: 'fresh' },
+          generation: 'G1-5',
+          requestCardDraft: async (req) => {
+            hook5Entered();
+            await new Promise((r) => { releaseHook5 = r; });
+            return { word: req.surface, surface: req.surface, reading: req.reading, meaning: 'generated', status: 'ready' };
+          },
+        };
+        window.bunkiSharedStudyHost = host5;
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = null;
+        await window.__BUNKI_STUDY_BRIDGE__.adoptSharedStudyAdapter(ad5Base, host5);
+        const br5 = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+        const req5 = await br5.dispatchIntentAction({ type: 'card-request', surface: '検証背景語', reading: 'けんしょうはいけいご', contextSentence: '背景文。' });
+        await hook5EnteredP;
+        // Tamper captured host binding generation BEFORE generator finishes!
+        host5.identity.generation = 'G-TAMPERED-5';
+        host5.generation = 'G-TAMPERED-5';
+        releaseHook5();
+        const jobRes5 = await req5.draftJobPromise;
+        const d5AfterTamper = ad5Base.intentJournal.readDrafts().find((d) => d.draftId === 'draft:' + req5.cmdId);
+        const failedJobs5 = br5.getFailedDraftJobs();
+        const r14_5TamperRejectedAndTracked =
+          jobRes5?.ok === false &&
+          jobRes5?.error?.message === 'shared-host-superseded' &&
+          d5AfterTamper?.status !== 'ready' &&
+          failedJobs5.some((j) => j.draftId === 'draft:' + req5.cmdId && j.retryable === true);
+
+        // (5b) Transient persistence failure surfaces Retry button in Words -> Drafts -> click Retry succeeds!
+        host5.identity.generation = 'G1-5';
+        host5.generation = 'G1-5';
+        host5.requestCardDraft = async (req) => ({ word: req.surface, surface: req.surface, reading: req.reading, meaning: '再試行成功', status: 'ready' });
+        let failDraftPersistOnce5 = true;
+        const j5Wrap = {
+          ...ad5Base.intentJournal,
+          updateDraftAsync: async (did, patch, lockedWriter) => {
+            if (failDraftPersistOnce5 && patch?.status === 'ready') {
+              failDraftPersistOnce5 = false;
+              throw new Error('transient-draft-quota-5');
+            }
+            return lockedWriter ? lockedWriter.updateDraftAsync(did, patch) : ad5Base.intentJournal.updateDraftAsync(did, patch);
+          },
+        };
+        window.__BUNKI_STUDY_BRIDGE__.registerIntentJournalBacking(j5Wrap, {
+          storage: window.localStorage, learner: 'alice-r14-5', storageKey: key5, delegateWrites: true, baseJournal: ad5Base.intentJournal,
+        });
+        const ad5Retry = { ...ad5Base, intentJournal: j5Wrap };
+        await window.__BUNKI_STUDY_BRIDGE__.adoptSharedStudyAdapter(ad5Retry, host5);
+        const br5Retry = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+        const req5b = await br5Retry.dispatchIntentAction({ type: 'card-request', surface: '再試行語', reading: 'さいしこうご', contextSentence: '再試行の文。' });
+        const jobRes5b = await req5b.draftJobPromise;
+        // Open Words -> Drafts tab and verify Retry button renders & works!
+        if (!document.querySelector('#tab-words, #tab-dictionary')) {
+          document.getElementById('enter-shelf')?.click();
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        document.querySelector('#tab-words, #tab-dictionary')?.click();
+        for (let i = 0; i < 20 && !document.getElementById('words-tab-drafts'); i += 1) await new Promise((r) => setTimeout(r, 40));
+        document.getElementById('words-tab-drafts')?.click();
+        for (let i = 0; i < 20 && !document.querySelector('[data-draft-retry="true"]'); i += 1) await new Promise((r) => setTimeout(r, 40));
+        const retryBtn5 = document.querySelector('[data-draft-retry="true"][data-draft-id="draft:' + req5b.cmdId + '"]');
+        const r14_5bRetryUiShown = Boolean(retryBtn5 && jobRes5b?.ok === false);
+        retryBtn5?.click();
+        for (let i = 0; i < 25; i += 1) {
+          const dNow = ad5Base.intentJournal.readDrafts().find((d) => d.draftId === 'draft:' + req5b.cmdId);
+          if (dNow?.status === 'ready') break;
+          await new Promise((r) => setTimeout(r, 40));
+        }
+        const r14_5bRetryRecovered =
+          ad5Base.intentJournal.readDrafts().find((d) => d.draftId === 'draft:' + req5b.cmdId)?.status === 'ready' &&
+          br5Retry.getFailedDraftJobs().length === 0;
+        document.getElementById('back')?.click();
+        await new Promise((r) => setTimeout(r, 40));
+        ad5Base.intentJournal.dispose();
+        ad5Base.backend.dispose();
+        window.localStorage.removeItem(key5);
+
+        // R14-6 (Grok #1): Host-path strict 5-tuple rejects resolveIdentity() missing mode (zero allowNullModeInA)!
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = null;
+        const host6NoMode = {
+          storage: sss.createSharedStudyStorage({ databaseName: 'bunki-shared-study-r14-6-' + t0 }),
+          identity: { environment: 'test-r14-6', learner: 'alice-r14-6', installation: 'inst-6', generation: 'G1-6', mode: 'fresh' },
+          resolveIdentity: async () => ({ environment: 'test-r14-6', learner: 'alice-r14-6', installation: 'inst-6', generation: 'G1-6' }),
+        };
+        window.bunkiSharedStudyHost = host6NoMode;
+        const r14_6NoModeErr = await ssr.sharedStudyRuntime().then(() => null, (e) => e?.message || 'err');
+
+        // R14-7 (Grok #2): Unshared candidate disposal ONLY — failed 3rd attempt NEVER disposes live published adapter!
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = null;
+        const db7 = sss.createSharedStudyStorage({ databaseName: 'bunki-shared-study-r14-7-' + t0 });
+        let step7 = 0;
+        const host7 = {
+          withAdapter: async (cb) => {
+            step7 += 1;
+            const ad = await cb({
+              storage: db7,
+              identity: { environment: 'test-r14-7', learner: 'alice-r14-7', installation: 'inst-7', generation: 'G1-7', mode: 'fresh' },
+            });
+            return ad;
+          },
+          onReady: async () => {
+            if (step7 === 1) throw new Error('r14-7-transient-onready');
+          },
+        };
+        window.bunkiSharedStudyHost = host7;
+        const err7_1 = await ssr.sharedStudyRuntime().then(() => null, (e) => e?.message || 'err');
+        const pub7 = await ssr.sharedStudyRuntime();
+        // Force a 3rd failing attempt with a bad binding -> published adapter MUST stay alive!
+        const origWith7 = host7.withAdapter;
+        host7.withAdapter = async () => { throw new Error('r14-7-third-fail'); };
+        const err7_3 = await ssr.sharedStudyRuntime().then(() => null, (e) => e?.message || 'err');
+        host7.withAdapter = origWith7;
+        const cap7 = await pub7.backend.capture(null, {
+          surface: '生存語', lemma: '生存語', reading: 'せいぞんご', kind: 'lookup', location: 'typed', source: { venue: 'bunki-corridor' },
+        });
+        const r14_7PublishedAlive = err7_1 === 'r14-7-transient-onready' && err7_3 === 'r14-7-third-fail' && cap7?.kind === 'durable';
+        pub7.backend.dispose();
+
+        // R14-8 (Codex #6): Early-validation failure retracts host's OWN stale publication,
+        //       while Host A returning Host B's valid adapter NEVER retracts Host B's global publication!
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = null;
+        const host8B = {
+          storage: sss.createSharedStudyStorage({ databaseName: 'bunki-shared-study-r14-8b-' + t0 }),
+          identity: { environment: 'test-r14-8', learner: 'bob-r14-8', installation: 'inst-8b', generation: 'GB', mode: 'fresh' },
+        };
+        window.bunkiSharedStudyHost = host8B;
+        const ad8B = await ssr.sharedStudyRuntime();
+        const host8A = {
+          withAdapter: async () => ad8B,
+        };
+        window.bunkiSharedStudyHost = host8A;
+        const err8Cross = await ssr.sharedStudyRuntime().then(() => null, (e) => e?.message || 'err');
+        const r14_8HostBPreserved = err8Cross === 'shared-host-superseded' && window.__BUNKI_ACTIVE_STUDY_ADAPTER__ === ad8B;
+        // Now test early resolveIdentity failure retracting host's OWN stale publication!
+        let valid8Self = true;
+        const host8Self = {
+          storage: sss.createSharedStudyStorage({ databaseName: 'bunki-shared-study-r14-8s-' + t0 }),
+          identity: { environment: 'test-r14-8s', learner: 'self-8', installation: 'inst-8s', generation: 'GS', mode: 'fresh' },
+          resolveIdentity: async () => (valid8Self ? { environment: 'test-r14-8s', learner: 'self-8', installation: 'inst-8s', generation: 'GS', mode: 'fresh' } : null),
+        };
+        window.bunkiSharedStudyHost = host8Self;
+        const ad8Self = await ssr.sharedStudyRuntime();
+        valid8Self = false;
+        const err8Early = await ssr.sharedStudyRuntime().then(() => null, (e) => e?.message || 'err');
+        const r14_8EarlyRetractedOwn = err8Early === 'shared-host-superseded' && window.__BUNKI_ACTIVE_STUDY_ADAPTER__ === null;
+        ad8B.backend.dispose();
+        ad8Self.backend.dispose();
+
+        // R14-9 (Codex #7): getBridgeForAdapter does NOT pre-capture adapterAdoptedMeta;
+        //       rejected null re-adoption leaves adapterOwnerHost uncorrupted!
+        const ad9 = await ssa.createBunkiStudyAdapter({
+          content,
+          storage: sss.createSharedStudyStorage({ databaseName: 'bunki-shared-study-r14-9-' + t0 }),
+          identity: { environment: 'test-r14-9', learner: 'alice-r14-9', installation: 'inst-9', generation: 'G1-9', mode: 'fresh' },
+        });
+        window.bunkiSharedStudyHost = null;
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = null;
+        // Call getBridgeForAdapter BEFORE first adoptSharedStudyAdapter!
+        window.__BUNKI_STUDY_BRIDGE__.getBridgeForAdapter(ad9);
+        const host9 = {
+          identity: { environment: 'test-r14-9', learner: 'alice-r14-9', installation: 'inst-9', generation: 'G1-9', mode: 'fresh' },
+          generation: 'G1-9',
+        };
+        window.bunkiSharedStudyHost = host9;
+        await window.__BUNKI_STUDY_BRIDGE__.adoptSharedStudyAdapter(ad9, host9);
+        // Attempt invalid null re-adoption -> MUST reject AND preserve host9 as owner!
+        const err9Null = await window.__BUNKI_STUDY_BRIDGE__.adoptSharedStudyAdapter(ad9, null).then(() => null, (e) => e?.message || 'err');
+        // Re-adopting with host9 MUST still succeed; mutating host9.identity.generation MUST reject!
+        const readopt9Ok = await window.__BUNKI_STUDY_BRIDGE__.adoptSharedStudyAdapter(ad9, host9).then((r) => r === ad9, () => false);
+        host9.identity.generation = 'G2-MUTATED';
+        host9.generation = 'G2-MUTATED';
+        const err9Mut = await window.__BUNKI_STUDY_BRIDGE__.getBridgeForAdapter(ad9).dispatchIntentAction({ type: 'queue-pin', taskKey: 'word:改竄拒否' }).then(() => null, (e) => e?.message || 'err');
+        const r14_9FirstAdoptIntact = err9Null === 'shared-host-superseded' && readopt9Ok && err9Mut === 'shared-host-superseded';
+        ad9.intentJournal.dispose();
+        ad9.backend.dispose();
+
+        // --- GROUP C: Per-Task backendObligations + WAL + Refresh-Before-Catalog (Items #10–#16) ---
+        const keyC = 'bunki-shared-study:intent-journal:v1:test-r14-c:test-alice-r14-c';
+        window.localStorage.removeItem(keyC);
+        const baseC = await ssa.createBunkiStudyAdapter({
+          content,
+          storage: sss.createSharedStudyStorage({ databaseName: 'bunki-shared-study-r14-c-' + t0 }),
+          identity: { environment: 'test-r14-c', learner: 'test-alice-r14-c', installation: 'inst-r14-c', mode: 'fresh' },
+          initialize: initPermits,
+        });
+        window.bunkiSharedStudyHost = null;
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = null;
+        const brC = window.__BUNKI_STUDY_BRIDGE__.getBridgeForAdapter(baseC);
+        await brC.reconcilePendingWithdrawals();
+
+        // R14-10 (Codex #8): Independent per-task obligations A (withdraw), B (suspend-compensate), C (created)
+        //        NEVER overwrite or drop each other!
+        const c10A = await baseC.backend.createManualCard({ word: '独立義務A', reading: 'どくりつぎむえー', meaning: 'A', example: '文', note: '' });
+        const c10B = await baseC.backend.createManualCard({ word: '独立義務B', reading: 'どくりつぎむびー', meaning: 'B', example: '文', note: '' });
+        const c10C = await baseC.backend.createManualCard({ word: '独立義務C', reading: 'どくりつぎむしー', meaning: 'C', example: '文', note: '' });
+        const req10 = await brC.dispatchIntentAction({ type: 'card-request', surface: '独立義務B', reading: 'どくりつぎむびー', contextSentence: '文', generateDraft: false });
+        const d10 = 'draft:' + req10.cmdId;
+        await baseC.intentJournal.updateDraftAsync(d10, {
+          draftId: d10, requestCmdId: req10.cmdId, word: '独立義務B', surface: '独立義務B', reading: 'どくりつぎむびー',
+          taskKey: c10B.taskKey, backendIntroducedEligibility: true, status: 'ready',
+          backendObligations: {
+            [c10A.taskKey]: { kind: 'withdraw', eventId: null, preHead: null, installId: null },
+            [c10C.taskKey]: { kind: 'created', eventId: null, preHead: null, installId: null },
+          },
+        });
+        await baseC.intentJournal.appendAsync('draft-confirm', { draftId: d10, disposition: 'add-to-study', taskKey: c10B.taskKey });
+        // Now settle B via Save -> ONLY B cleared, BOTH A and C preserved!
+        await brC.dispatchIntentAction({ type: 'draft-confirm', draftId: d10, disposition: 'save', taskKey: c10B.taskKey });
+        const obsAfterSaveB = baseC.intentJournal.readDrafts().find((d) => d.draftId === d10)?.backendObligations || {};
+        const r14_10PreservedAC =
+          obsAfterSaveB[c10A.taskKey]?.kind === 'withdraw' &&
+          obsAfterSaveB[c10C.taskKey]?.kind === 'created' &&
+          !obsAfterSaveB[c10B.taskKey];
+        await brC.reconcilePendingWithdrawals();
+        await baseC.backend.refresh();
+        const obsAfterRec10 = baseC.intentJournal.readDrafts().find((d) => d.draftId === d10)?.backendObligations || {};
+        const r14_10ReconciledAll =
+          Object.keys(obsAfterRec10).length === 0 &&
+          !baseC.backend.queue({ module: 'kotoba' }).some((e) => [c10A.taskKey, c10B.taskKey, c10C.taskKey].includes(e.taskKey));
+
+        // R14-11 (Codex #9): Exact ['refresh', 'catalog'] call order (0 catalog before refresh) on Save & Discard!
+        const callLog11 = [];
+        const ad11 = {
+          ...baseC,
+          backend: {
+            ...baseC.backend,
+            refresh: async () => { callLog11.push('refresh'); return baseC.backend.refresh(); },
+            catalogEntries: () => { callLog11.push('catalog'); return baseC.backend.catalogEntries(); },
+          },
+        };
+        const br11 = window.__BUNKI_STUDY_BRIDGE__.getBridgeForAdapter(ad11);
+        await br11.reconcilePendingWithdrawals();
+        await baseC.intentJournal.updateDraftAsync('draft:r14-11-save', {
+          draftId: 'draft:r14-11-save', word: '順序保存語', surface: '順序保存語', reading: 'じゅんじょほぞんご', status: 'ready',
+        });
+        callLog11.length = 0;
+        await br11.dispatchIntentAction({ type: 'draft-confirm', draftId: 'draft:r14-11-save', disposition: 'save' });
+        const saveFirstIdxRef = callLog11.indexOf('refresh');
+        const saveFirstIdxCat = callLog11.indexOf('catalog');
+        const r14_11SaveRefreshFirst = saveFirstIdxRef === 0 && (saveFirstIdxCat === -1 || saveFirstIdxCat > saveFirstIdxRef);
+        await baseC.intentJournal.updateDraftAsync('draft:r14-11-disc', {
+          draftId: 'draft:r14-11-disc', word: '順序破棄語', surface: '順序破棄語', reading: 'じゅんじょはきご', status: 'ready',
+        });
+        callLog11.length = 0;
+        await br11.dispatchIntentAction({ type: 'draft-confirm', draftId: 'draft:r14-11-disc', disposition: 'discard' });
+        const discFirstIdxRef = callLog11.indexOf('refresh');
+        const discFirstIdxCat = callLog11.indexOf('catalog');
+        const r14_11DiscRefreshFirst = discFirstIdxRef === 0 && (discFirstIdxCat === -1 || discFirstIdxCat > discFirstIdxRef);
+
+        // R14-12 (Codex #10): Persist created-card obligation A BEFORE terminal discard & transfer to otherActive!
+        let pause12 = false;
+        let entered12, release12;
+        const entered12P = new Promise((r) => { entered12 = r; });
+        let createdTk12 = null;
+        const ad12 = {
+          ...baseC,
+          backend: {
+            ...baseC.backend,
+            createManualCard: async (p) => {
+              const r = await baseC.backend.createManualCard(p);
+              createdTk12 = r.taskKey;
+              if (pause12) {
+                pause12 = false;
+                entered12();
+                await new Promise((res) => { release12 = res; });
+              }
+              return r;
+            },
+          },
+        };
+        const br12 = window.__BUNKI_STUDY_BRIDGE__.getBridgeForAdapter(ad12);
+        const req12_1 = await br12.dispatchIntentAction({ type: 'card-request', surface: '移譲作成語', reading: 'いじょうさくせいご', contextSentence: '文1', generateDraft: false });
+        const d12_1 = 'draft:' + req12_1.cmdId;
+        await baseC.intentJournal.updateDraftAsync(d12_1, {
+          draftId: d12_1, requestCmdId: req12_1.cmdId, word: '移譲作成語', surface: '移譲作成語', reading: 'いじょうさくせいご', meaning: 'tr', sentenceJa: '文1', status: 'ready',
+        });
+        pause12 = true;
+        const add12P = br12.dispatchIntentAction({ type: 'draft-confirm', draftId: d12_1, disposition: 'add-to-study' });
+        await entered12P;
+        // Commit terminal discard on d12_1 AND active studyable draft d12_2 reusing createdTk12!
+        await baseC.intentJournal.appendAsync('draft-confirm', { draftId: d12_1, disposition: 'discard' });
+        const c12_2 = await baseC.intentJournal.appendAsync('draft-confirm', { draftId: 'draft:r14-12-other', disposition: 'add-to-study', taskKey: createdTk12 });
+        release12();
+        await add12P;
+        await baseC.backend.refresh();
+        const d12_2Owned = baseC.intentJournal.readDrafts().find((d) => d.draftId === 'draft:r14-12-other')?.backendIntroducedEligibility === true;
+        const d12_1Cleared = Object.keys(baseC.intentJournal.readDrafts().find((d) => d.draftId === d12_1)?.backendObligations || {}).length === 0;
+        const tk12StillQueued = baseC.backend.queue({ module: 'kotoba' }).some((e) => e.taskKey === createdTk12);
+        await brC.dispatchIntentAction({ type: 'undo', targetCmdId: c12_2.cmdId });
+        await baseC.backend.refresh();
+        const r14_12WithdrewOnUndo = !baseC.backend.queue({ module: 'kotoba' }).some((e) => e.taskKey === createdTk12);
+        const r14_12TransferredAndWithdrewOnUndo = d12_2Owned && d12_1Cleared && tk12StillQueued && r14_12WithdrewOnUndo;
+
+        // R14-13 (Codex #11): Independent per-task Undo NEVER suspends B to settle obligations[A],
+        //        and NEVER deletes obligations[A] when withdrawing A fails!
+        const c13A = await baseC.backend.createManualCard({ word: '独立取消A', reading: 'どくりつとりけしえー', meaning: 'A13', example: '文', note: '' });
+        const c13B = await baseC.backend.createManualCard({ word: '外部既存B', reading: 'がいぶきぞんびー', meaning: 'B13', example: '文', note: '' });
+        let failSuspendA13 = true;
+        const ad13 = {
+          ...baseC,
+          backend: {
+            ...baseC.backend,
+            mutate: async (t, tk, d) => {
+              if (t === 'suspend' && d?.on === true && tk === c13A.taskKey && failSuspendA13) {
+                failSuspendA13 = false;
+                throw new Error('fail-suspend-A-13');
+              }
+              return baseC.backend.mutate(t, tk, d);
+            },
+          },
+        };
+        const br13 = window.__BUNKI_STUDY_BRIDGE__.getBridgeForAdapter(ad13);
+        const req13 = await br13.dispatchIntentAction({ type: 'card-request', surface: '外部既存B', reading: 'がいぶきぞんびー', contextSentence: '文', generateDraft: false });
+        const d13 = 'draft:' + req13.cmdId;
+        await baseC.intentJournal.updateDraftAsync(d13, {
+          draftId: d13, requestCmdId: req13.cmdId, word: '外部既存B', surface: '外部既存B', reading: 'がいぶきぞんびー',
+          taskKey: c13B.taskKey, backendIntroducedEligibility: false, status: 'ready',
+          backendObligations: { [c13A.taskKey]: { kind: 'created', eventId: null, preHead: null, installId: null } },
+        });
+        const c13ConfirmB = await baseC.intentJournal.appendAsync('draft-confirm', { draftId: d13, disposition: 'add-to-study', taskKey: c13B.taskKey });
+        await br13.dispatchIntentAction({ type: 'undo', targetCmdId: c13ConfirmB.cmdId });
+        await baseC.backend.refresh();
+        const bStillQueued13 = baseC.backend.queue({ module: 'kotoba' }).some((e) => e.taskKey === c13B.taskKey);
+        const aObStillKept13 = Boolean(baseC.intentJournal.readDrafts().find((d) => d.draftId === d13)?.backendObligations?.[c13A.taskKey]);
+        await brC.reconcilePendingWithdrawals();
+        await baseC.backend.refresh();
+        const r14_13IndependentUndoOk =
+          bStillQueued13 &&
+          aObStillKept13 &&
+          !baseC.backend.queue({ module: 'kotoba' }).some((e) => e.taskKey === c13A.taskKey) &&
+          baseC.backend.queue({ module: 'kotoba' }).some((e) => e.taskKey === c13B.taskKey);
+
+        // R14-14 (Codex #12) + R14-16 (Codex #14):
+        //        Verification refresh fails AND post-compensation refresh ALSO fails ->
+        //        persists obligations[tk] = { kind: 'suspend-compensate', eventId };
+        //        retrying Add while compensation fails REJECTS & preserves obligation;
+        //        once compensation succeeds, retrying Add verifies suspended === false and clears obligation!
+        let failTwoRefreshes14 = 0;
+        let sawSusp14 = false;
+        let failCompMut16 = false;
+        const ad14 = {
+          ...baseC,
+          backend: {
+            ...baseC.backend,
+            mutate: async (t, tk, d) => {
+              if (t === 'suspend' && d?.on === false && failCompMut16) {
+                throw new Error('comp-blocked-16');
+              }
+              const r = await baseC.backend.mutate(t, tk, d);
+              if (t === 'suspend' && d?.on === true && failTwoRefreshes14 > 0) sawSusp14 = true;
+              return r;
+            },
+            refresh: async () => {
+              if (sawSusp14 && failTwoRefreshes14 > 0) {
+                failTwoRefreshes14 -= 1;
+                throw new Error('post-comp-refresh-fail-14');
+              }
+              return baseC.backend.refresh();
+            },
+          },
+        };
+        const br14 = window.__BUNKI_STUDY_BRIDGE__.getBridgeForAdapter(ad14);
+        const req14 = await br14.dispatchIntentAction({ type: 'card-request', surface: '補償検証語', reading: 'ほしょうけんしょうご', contextSentence: '文', generateDraft: false });
+        const d14 = 'draft:' + req14.cmdId;
+        await baseC.intentJournal.updateDraftAsync(d14, {
+          draftId: d14, requestCmdId: req14.cmdId, word: '補償検証語', surface: '補償検証語', reading: 'ほしょうけんしょうご', meaning: 'comp', sentenceJa: '文', status: 'ready',
+        });
+        const c14Add = await br14.dispatchIntentAction({ type: 'draft-confirm', draftId: d14, disposition: 'add-to-study' });
+        const tk14 = c14Add.data.taskKey;
+        failTwoRefreshes14 = 2; // Fails BOTH verify refresh AND post-compensation refresh!
+        const r14_14UndoErr = await br14.dispatchIntentAction({ type: 'undo', targetCmdId: c14Add.cmdId }).then(() => null, (e) => e?.message || 'err');
+        const ob14AfterUndo = baseC.intentJournal.readDrafts().find((d) => d.draftId === d14)?.backendObligations?.[tk14] || null;
+        // Also simulate tk14 left suspended while Add is still committed (e.g. compensation mutate itself failed) ->
+        await baseC.backend.mutate('suspend', tk14, { on: true });
+        await baseC.backend.refresh();
+        const suspendedHead16 = baseC.backend.readProjection().tasks[tk14]?.head || null;
+        await baseC.intentJournal.updateDraftAsync(d14, {
+          backendObligations: { [tk14]: { kind: 'suspend-compensate', eventId: suspendedHead16, preHead: null, installId: null } },
+          backendPendingWithdrawTaskKey: tk14,
+          pendingWithdrawEventId: suspendedHead16,
+        });
+        failCompMut16 = true;
+        const r14_16RetryAddBlockedErr = await br14.dispatchIntentAction({ type: 'draft-confirm', draftId: d14, disposition: 'add-to-study' }).then(() => null, (e) => e?.message || 'err');
+        const ob16StillKept = baseC.intentJournal.readDrafts().find((d) => d.draftId === d14)?.backendObligations?.[tk14]?.kind === 'suspend-compensate';
+        failCompMut16 = false;
+        await br14.dispatchIntentAction({ type: 'draft-confirm', draftId: d14, disposition: 'add-to-study' });
+        await baseC.backend.refresh();
+        const r14_16RecoveredLive =
+          baseC.backend.readProjection().tasks[tk14]?.suspended === false &&
+          baseC.backend.queue({ module: 'kotoba' }).some((e) => e.taskKey === tk14) &&
+          !baseC.intentJournal.readDrafts().find((d) => d.draftId === d14)?.backendObligations?.[tk14];
+
+        // R14-15 (Codex #13): WAL persisted BEFORE unsuspend mutate -> failing BOTH eventId write AND
+        //        re-suspend leaves pre-mutation WAL -> Save proves WAL & ATOMICALLY converts
+        //        unsuspend-intent -> withdraw BEFORE attempting withdrawal (surviving withdrawal failure)!
+        const c15 = await baseC.backend.createManualCard({ word: '先行記録語', reading: 'せんこうきろくご', meaning: 'wal', example: '文', note: '' });
+        await baseC.backend.mutate('suspend', c15.taskKey, { on: true });
+        await baseC.backend.refresh();
+        let sawWalBeforeMutate15 = false;
+        let failResuspend15 = true;
+        let failSaveWithdrawOnce15 = false;
+        const j15Wrap = {
+          ...baseC.intentJournal,
+          updateDraftAsync: async (did, patch, lockedWriter) => {
+            if (patch?.pendingUnsuspendEventId) {
+              throw new Error('fail-ev-receipt-15');
+            }
+            return lockedWriter ? lockedWriter.updateDraftAsync(did, patch) : baseC.intentJournal.updateDraftAsync(did, patch);
+          },
+        };
+        window.__BUNKI_STUDY_BRIDGE__.registerIntentJournalBacking(j15Wrap, {
+          storage: window.localStorage, learner: 'test-alice-r14-c', storageKey: keyC, delegateWrites: true, baseJournal: baseC.intentJournal,
+        });
+        const ad15 = {
+          ...baseC,
+          intentJournal: j15Wrap,
+          backend: {
+            ...baseC.backend,
+            mutate: async (t, tk, d) => {
+              if (t === 'suspend' && d?.on === false && tk === c15.taskKey) {
+                const diskNow15 = JSON.parse(window.localStorage.getItem(keyC) || '{}');
+                const draftOnDisk15 = (diskNow15.drafts || []).find((x) => x.draftId === 'draft:r14-15');
+                sawWalBeforeMutate15 =
+                  draftOnDisk15?.backendObligations?.[c15.taskKey]?.kind === 'unsuspend-intent' &&
+                  draftOnDisk15?.backendObligations?.[c15.taskKey]?.eventId === null &&
+                  Boolean(draftOnDisk15?.backendObligations?.[c15.taskKey]?.preHead);
+              }
+              if (t === 'suspend' && d?.on === true && tk === c15.taskKey && failResuspend15) {
+                failResuspend15 = false;
+                throw new Error('resuspend-down-15');
+              }
+              if (t === 'suspend' && d?.on === true && tk === c15.taskKey && failSaveWithdrawOnce15) {
+                failSaveWithdrawOnce15 = false;
+                throw new Error('save-withdraw-down-15');
+              }
+              return baseC.backend.mutate(t, tk, d);
+            },
+          },
+        };
+        const br15 = window.__BUNKI_STUDY_BRIDGE__.getBridgeForAdapter(ad15);
+        await baseC.intentJournal.updateDraftAsync('draft:r14-15', {
+          draftId: 'draft:r14-15', word: '先行記録語', surface: '先行記録語', reading: 'せんこうきろくご', taskKey: c15.taskKey, status: 'ready',
+        });
+        const err15Add = await br15.dispatchIntentAction({ type: 'draft-confirm', draftId: 'draft:r14-15', disposition: 'add-to-study' }).then(() => null, (e) => e?.message || 'err');
+        // Now ONLY pre-mutation WAL (eventId: null, preHead, installId) is on disk while c15 is unsuspended!
+        failSaveWithdrawOnce15 = true;
+        const err15Save = await br15.dispatchIntentAction({ type: 'draft-confirm', draftId: 'draft:r14-15', disposition: 'save', taskKey: c15.taskKey }).then(() => null, (e) => e?.message || 'err');
+        const ob15AfterFailedSave = baseC.intentJournal.readDrafts().find((d) => d.draftId === 'draft:r14-15')?.backendObligations?.[c15.taskKey] || null;
+        await brC.dispatchIntentAction({ type: 'draft-confirm', draftId: 'draft:r14-15', disposition: 'save', taskKey: c15.taskKey });
+        await baseC.backend.refresh();
+        const r14_15WalAtomicOk =
+          sawWalBeforeMutate15 &&
+          err15Add === 'fail-ev-receipt-15' &&
+          err15Save === 'save-withdraw-down-15' &&
+          ob15AfterFailedSave?.kind === 'withdraw' &&
+          !baseC.backend.queue({ module: 'kotoba' }).some((e) => e.taskKey === c15.taskKey);
+
+        baseC.intentJournal.dispose();
+        baseC.backend.dispose();
+        window.localStorage.removeItem(keyC);
+        window.bunkiSharedStudyHost = prevHost;
+        window.__BUNKI_ACTIVE_STUDY_ADAPTER__ = prevAdapter;
+
+        return {
+          r14_1BobUntouched,
+          r14_2PreservedInstallAndZeroSync,
+          r14_3Frozen,
+          r14_3ConflictErr,
+          r14_3LearnerRegErr,
+          r14_3AdapterCreateErr,
+          r14_3BridgeMismatchErr,
+          r14_4OnlyCanonicalLock,
+          r14_5TamperRejectedAndTracked,
+          r14_5bRetryUiShown,
+          r14_5bRetryRecovered,
+          r14_6NoModeErr,
+          r14_7PublishedAlive,
+          r14_8HostBPreserved,
+          r14_8EarlyRetractedOwn,
+          r14_9FirstAdoptIntact,
+          r14_10PreservedAC,
+          r14_10ReconciledAll,
+          r14_11SaveRefreshFirst,
+          r14_11DiscRefreshFirst,
+          r14_12Detail: { d12_2Owned, d12_1Cleared, tk12StillQueued, r14_12WithdrewOnUndo },
+          r14_12TransferredAndWithdrewOnUndo,
+          r14_13IndependentUndoOk,
+          r14_14UndoErr,
+          r14_14PersistedCompOb: ob14AfterUndo?.kind === 'suspend-compensate' && Boolean(ob14AfterUndo?.eventId),
+          r14_16RetryAddBlockedErr,
+          r14_16ObStillKept: ob16StillKept,
+          r14_16RecoveredLive,
+          r14_15WalAtomicOk,
+        };
+      })()`);
+
+      expect(res.r14_1BobUntouched).toBe(true);
+      expect(res.r14_2PreservedInstallAndZeroSync).toBe(true);
+      expect(res.r14_3Frozen).toBe(true);
+      expect(res.r14_3ConflictErr).toBe('intent-journal-backing-conflict');
+      expect(res.r14_3LearnerRegErr).toBe('intent-journal-learner-mismatch');
+      expect(res.r14_3AdapterCreateErr).toBe('intent-journal-learner-mismatch');
+      expect(res.r14_3BridgeMismatchErr).toBe('intent-journal-learner-mismatch');
+      expect(res.r14_4OnlyCanonicalLock).toBe(true);
+      expect(res.r14_5TamperRejectedAndTracked).toBe(true);
+      expect(res.r14_5bRetryUiShown).toBe(true);
+      expect(res.r14_5bRetryRecovered).toBe(true);
+      expect(res.r14_6NoModeErr).toBe('shared-host-superseded');
+      expect(res.r14_7PublishedAlive).toBe(true);
+      expect(res.r14_8HostBPreserved).toBe(true);
+      expect(res.r14_8EarlyRetractedOwn).toBe(true);
+      expect(res.r14_9FirstAdoptIntact).toBe(true);
+      expect(res.r14_10PreservedAC).toBe(true);
+      expect(res.r14_10ReconciledAll).toBe(true);
+      expect(res.r14_11SaveRefreshFirst).toBe(true);
+      expect(res.r14_11DiscRefreshFirst).toBe(true);
+      expect(res.r14_12Detail).toEqual({
+        d12_2Owned: true,
+        d12_1Cleared: true,
+        tk12StillQueued: true,
+        r14_12WithdrewOnUndo: true,
+      });
+      expect(res.r14_12TransferredAndWithdrewOnUndo).toBe(true);
+      expect(res.r14_13IndependentUndoOk).toBe(true);
+      expect(res.r14_14UndoErr).toBe('post-comp-refresh-fail-14');
+      expect(res.r14_14PersistedCompOb).toBe(true);
+      expect(res.r14_16RetryAddBlockedErr).toBe('comp-blocked-16');
+      expect(res.r14_16ObStillKept).toBe(true);
+      expect(res.r14_16RecoveredLive).toBe(true);
+      expect(res.r14_15WalAtomicOk).toBe(true);
 
       expect(errors).toEqual([]);
     } finally {

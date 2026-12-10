@@ -1729,6 +1729,29 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
           });
           actRow.append(undoBtn);
           card.append(actRow);
+        } else if (!effectiveDisposition && genStatus === 'failed' && draft.retryable === true && typeof deps.onRetryDraftJob === 'function') {
+          card.append(
+            wsEl(
+              doc,
+              'p',
+              'ws-inbox-gloss',
+              wsTx(
+                deps,
+                '下書きを保存できませんでした。もう一度試してください。',
+                'Could not save this draft. Please try again.',
+              ),
+            ),
+          );
+          const actRow = wsEl(doc, 'div', 'ws-inbox-actions');
+          const retryBtn = wsEl(doc, 'button', 'ws-act-btn ws-act-secondary', wsTx(deps, 'もう一度試す', 'Retry'));
+          retryBtn.type = 'button';
+          retryBtn.dataset.draftRetry = 'true';
+          retryBtn.dataset.draftId = draft.draftId || '';
+          retryBtn.addEventListener('click', () => {
+            deps.onRetryDraftJob(draft.draftId);
+          });
+          actRow.append(retryBtn);
+          card.append(actRow);
         }
         draftList.append(card);
       }
