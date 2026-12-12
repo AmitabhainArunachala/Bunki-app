@@ -26207,7 +26207,12 @@ function explicitWordSnapshot(node, record = S) {
  *            cue, if it has one, is that reading, a door that reads the same fills the
  *            meaning in. The row, its reading and its history stay as they are. With
  *            the row taken out since and no review history, the same door's keep is a
- *            new row on that answer, filled in the same way. */
+ *            new row on that answer, filled in the same way.
+ * A saved reading is never written over by a different one. An answer kept by the
+ * reading its door gave is that reading's alone, row or no row: where no dictionary
+ * answers the spelling, a capture whose door reads otherwise throws
+ * 'word-identity-conflict', whatever the page's own record shows (lookup reads the page,
+ * and the latest record may hold an answer another tab kept since). */
 function wordCapturePlan(latest, node, { replace = false, doorReading = false, doorMeaning = '' } = {}) {
   const id = node.id;
   const snapshots = plainRecord(latest.deepWords) ? latest.deepWords : {};
@@ -26225,12 +26230,23 @@ function wordCapturePlan(latest, node, { replace = false, doorReading = false, d
     identity = { kind: 'core' };
   } else {
     const kept = savedAnswerFor({ t: 'word', id }, { taken: [], deepWords: snapshots });
+    // the answer the latest record holds was kept by the reading its door gave (that reading alone, or with the door's
+    // meaning and the door mark: wordNodeIdentity), and this door reads otherwise. Such an answer is its reading's alone
+    const otherReading = !!saved && !nonEmptyString(saved.seq) && nonEmptyString(saved.r) &&
+      (!nonBlankMeanings(saved.m).length || (plainRecord(saved.door) && saved.door.v === 1 && saved.door.r === saved.r)) &&
+      nonEmptyString(node.reading) && kanaReadingKey(node.reading) !== kanaReadingKey(saved.r);
     if (saved && kept?.status === 'available') {
       snapshot = saved;
       identity = wordAnswerIdentity(kept);
     } else {
       // today's path: the answer lookup gives this spelling
       const rec = lookup(id);
+      // lookup reads the page's record, which may be older than `latest` (another tab kept the word since). Where no
+      // dictionary answers the spelling (lookup gives nothing, or only the page record's own snapshot back), the saved
+      // reading in `latest` stands: a door that reads otherwise keeps nothing and writes over nothing
+      if (otherReading && (!rec || (!rec.seq && !D.words?.[id]))) {
+        throw Object.assign(new Error('word-identity-conflict'), { code: 'word-identity-conflict' });
+      }
       if (rec) {
         snapshot = {
           r: rec.r || '',
