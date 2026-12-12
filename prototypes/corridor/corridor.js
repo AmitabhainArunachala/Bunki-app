@@ -23007,13 +23007,17 @@ function refreshBridgeUiSurfaces() {
   }
 }
 
+/** The sheet refresh that waited for Practice once or a kanji-world encounter to close, made now if its page is
+ *  still on top. */
+function flushDeferredWordSheetRefresh(options) {
+  const pending = deferredWordSheetRefreshNode;
+  deferredWordSheetRefreshNode = null;
+  if (pending && S.stack?.[S.stack.length - 1] === pending) refreshWordSheet(pending, options);
+}
+
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('bunki-practice-once-closed', (ev) => {
-    const pending = deferredWordSheetRefreshNode;
-    deferredWordSheetRefreshNode = null;
-    if (pending && S.stack?.[S.stack.length - 1] === pending) {
-      refreshWordSheet(pending, { actionFocusOverride: ev?.detail?.invokerFocus || null });
-    }
+    flushDeferredWordSheetRefresh({ actionFocusOverride: ev?.detail?.invokerFocus || null });
   });
   // back online: a surface drawn without the engine asks for it again
   window.addEventListener('online', () => {
@@ -33471,6 +33475,12 @@ function refreshWordSheet(node, { actionFocusOverride = null } = {}) {
     deferredWordSheetRefreshNode = node;
     return;
   }
+  // An open kanji-world encounter keeps the sheet it was entered from: drawing the sheet again takes its door
+  // away, and the encounter then ends at the learner's next press. The sheet takes what arrived on the return.
+  if (kanjiWorldVisit) {
+    deferredWordSheetRefreshNode = node;
+    return;
+  }
   const live = document.getElementById('sheet');
   S.sheetScrollRestore = live?.scrollTop || 0;
   const activeEl = document.activeElement;
@@ -34609,6 +34619,8 @@ function renderKanjiStructure(sheet, node) {
 // owns no record or schedule capability; any host render invalidates it.
 // So the door waits while the sheet's readings are still on their way: their
 // arrival draws the sheet again, and that render would close an open encounter.
+// What lands later still (the canonical sheet data, the study bridge) asks only
+// for the sheet to be drawn again: refreshWordSheet holds that until the return.
 let kanjiWorldVisit = null;
 /** EVERYTHING-ON PROTOTYPE (inventory block 26): the kanji pages that lead to a kanji world, each with the character whose
  * scene it is. Only 門 has a scene and a picture. The five others hold 門 inside them (kanji.json parts) and lead to 門's
@@ -34651,6 +34663,8 @@ function openKanjiWorldEncounter(invoker, node) {
     if (restore && ownsOrigin) {
       window.scrollTo(origin.x, origin.y); invoker.focus({ preventScroll: true });
     }
+    // back on the sheet, it takes what arrived meanwhile (a host render, which closes with false, draws it afresh)
+    if (restore) flushDeferredWordSheetRefresh();
   }
   kanjiWorldVisit = { dialog, close };
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
