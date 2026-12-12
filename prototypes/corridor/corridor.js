@@ -25932,7 +25932,10 @@ function wordSelection(snap) {
  *                                                            no non-blank meaning → unavailable ·
  *                                                            answer-empty; else the snapshot
  *   4 a core spelling (its row names no entry)             → the core record
- *   5 a snapshot without seq                               → saved-legacy, else unavailable · answer-empty
+ *   5 a snapshot without seq                               → a present cueReading unlike the
+ *                                                            snapshot's, on a snapshot with a non-blank
+ *                                                            meaning → mismatch · reading-conflict; else
+ *                                                            saved-legacy, else unavailable · answer-empty
  *   6 the legacy word layer's gloss                        → words-layer
  *   7 nothing                                              → unavailable · no-record
  * A missing optional cueReading is not contrary evidence. A present one is compared as
@@ -25943,7 +25946,10 @@ function wordSelection(snap) {
  * its identity (wordAnswerIdentity) and for a hook's reading check. A row cue that
  * reads otherwise withholds it. Kept with the meaning its door gave as well (the Living
  * World room's Add), such a snapshot has a meaning and answers like any other under
- * rule 5: it is shown and graded. */
+ * rule 5: it is shown and graded. Under rule 5 too a present cueReading is compared as
+ * it is: a row whose cue reads otherwise than a snapshot that would answer is a card that
+ * contradicts its saved answer (清水 with the cue きよみず beside the answer しみず), so it
+ * is a mismatch, shown as one and never graded. */
 function savedAnswerFor(item, record = S) {
   if (item?.t !== 'word' || !nonEmptyString(item.id)) return null;
   const id = item.id;
@@ -25978,8 +25984,10 @@ function savedAnswerFor(item, record = S) {
   }
   if (snap) {
     const kept = saved(null);
-    return kept.status !== 'available' && nonEmptyString(snap.r) &&
-      (!nonEmptyString(row?.cueReading) || row.cueReading === snap.r) ? { ...kept, reading: snap.r } : kept;
+    const cue = nonEmptyString(row?.cueReading) ? row.cueReading : null;
+    // the row's cue and the snapshot disagree about the reading (a restored or merged record): no answer to show or grade
+    if (kept.status === 'available') return cue != null && cue !== snap.r ? answer('mismatch', 'reading-conflict') : kept;
+    return nonEmptyString(snap.r) && (cue == null || cue === snap.r) ? { ...kept, reading: snap.r } : kept;
   }
   const old = D.words?.[id];
   if (typeof old?.g === 'string' && old.g.trim()) {
