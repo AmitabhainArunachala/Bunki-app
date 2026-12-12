@@ -31928,6 +31928,9 @@ export function toSources(sheet, ...lines) {
   if (!box) {
     box = el('details', 'entry-sources');
     box.id = 'entry-sources';
+    // attributions and licences are fine print, not text to study (DESIGN-LAW §4.2): none of the disclosure's words
+    // becomes a tap-to-look-up control
+    box.dataset.japaneseLookup = 'off';
     box.append(el('summary', null, tx('出典', 'Sources')));
     sheet.append(box);
   }
@@ -31960,10 +31963,15 @@ export function creditSources(sheet, credits) {
     line.dataset.japaneseLookup = 'off';
     line.append(document.createTextNode(`${tx('用例', 'Examples')}: `));
     if (/^https:\/\//u.test(credit.url || '')) {
-      const link = el('a', null, credit.attribution);
+      // a name written in kanji stays plain text and its address is the link (DESIGN-LAW §4.5: no kanji inside a
+      // control at fine-print size); a name in Latin letters is the link itself, as before
+      const named = !/\p{Script=Han}/u.test(credit.attribution);
+      const link = named ? el('a', null, credit.attribution)
+        : el('a', null, credit.url.replace(/^https:\/\//u, '').replace(/\/$/u, ''));
       link.href = credit.url;
       link.target = '_blank';
       link.rel = 'noreferrer';
+      if (!named) line.append(document.createTextNode(`${credit.attribution} · `));
       line.append(link);
     } else line.append(document.createTextNode(credit.attribution));
     if (credit.licence && !credit.attribution.includes(credit.licence)) line.append(document.createTextNode(` · ${credit.licence}`));
@@ -34735,7 +34743,14 @@ function lensDoor(text) {
   const label = isFlagship
     ? tx('景 中に入る・情景', '景 Step inside · Living Scene')
     : tx('版 中に入る・立体字', '版 Step inside · 3D Craft');
-  const door = el('button', 'lens-door', label);
+  // the seal (版 / 景) is a span of its own so it keeps a legible size beside the small label (DESIGN-LAW §4.5); a
+  // label written in kanji takes that size whole
+  const [seal, ...rest] = label.split(' ');
+  const door = el('button', 'lens-door');
+  const mark = el('span', 'lens-door-mark', seal);
+  mark.lang = 'ja';
+  door.append(mark, ' ', el('span', 'lens-door-label', rest.join(' ')));
+  if (/\p{Script=Han}/u.test(rest.join(' '))) door.classList.add('lens-door-kanji');
   door.type = 'button';
   door.dataset.lens = clean;
   door.dataset.livingWorld = clean;
