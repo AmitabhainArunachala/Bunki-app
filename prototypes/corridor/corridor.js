@@ -25939,8 +25939,9 @@ function wordSelection(snap) {
  *                                                            answer-empty; else the snapshot
  *   4 a core spelling (its row names no entry)             → the core record
  *   5 a snapshot without seq                               → a present cueReading unlike the
- *                                                            snapshot's, on a snapshot with a non-blank
- *                                                            meaning → mismatch · reading-conflict; else
+ *                                                            snapshot's, on a snapshot that would
+ *                                                            answer and carries the door mark →
+ *                                                            mismatch · reading-conflict; else
  *                                                            saved-legacy, else unavailable · answer-empty
  *   6 the legacy word layer's gloss                        → words-layer
  *   7 nothing                                              → unavailable · no-record
@@ -25952,10 +25953,12 @@ function wordSelection(snap) {
  * its identity (wordAnswerIdentity) and for a hook's reading check. A row cue that
  * reads otherwise withholds it. Kept with the meaning its door gave as well (the Living
  * World room's Add), such a snapshot has a meaning and answers like any other under
- * rule 5: it is shown and graded. Under rule 5 too a present cueReading is compared as
- * it is: a row whose cue reads otherwise than a snapshot that would answer is a card that
- * contradicts its saved answer (清水 with the cue きよみず beside the answer しみず), so it
- * is a mismatch, shown as one and never graded. */
+ * rule 5: it is shown and graded. Such a snapshot carries the door mark and is its
+ * reading's alone, so for it a present cueReading is compared as it is: a row whose cue
+ * reads otherwise contradicts its saved answer (清水 with the cue きよみず beside the
+ * answer しみず), which is a mismatch, shown as one and never graded. Saved text without
+ * the mark is no reading's alone (any door stands for its card: wordNodeIdentity) and
+ * answers whatever the row's cue, as before. */
 function savedAnswerFor(item, record = S) {
   if (item?.t !== 'word' || !nonEmptyString(item.id)) return null;
   const id = item.id;
@@ -25991,8 +25994,13 @@ function savedAnswerFor(item, record = S) {
   if (snap) {
     const kept = saved(null);
     const cue = nonEmptyString(row?.cueReading) ? row.cueReading : null;
-    // the row's cue and the snapshot disagree about the reading (a restored or merged record): no answer to show or grade
-    if (kept.status === 'available') return cue != null && cue !== snap.r ? answer('mismatch', 'reading-conflict') : kept;
+    if (kept.status === 'available') {
+      // an answer kept with the meaning its door gave carries the door mark and is its reading's alone (wordNodeIdentity).
+      // A row whose cue reads otherwise contradicts it (a restored or merged record): no answer to show or grade. Saved
+      // text without the mark answers whatever the row's cue, as it always has
+      const doorKept = plainRecord(snap.door) && snap.door.v === 1 && nonEmptyString(snap.r) && snap.door.r === snap.r;
+      return doorKept && cue != null && cue !== snap.r ? answer('mismatch', 'reading-conflict') : kept;
+    }
     return nonEmptyString(snap.r) && (cue == null || cue === snap.r) ? { ...kept, reading: snap.r } : kept;
   }
   const old = D.words?.[id];
