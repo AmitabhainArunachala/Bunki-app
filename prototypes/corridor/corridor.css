@@ -8019,7 +8019,7 @@ body[data-view='drift'] .sky-edge { display: block; }
 }
 .ws-fam-btn,
 .ws-act-btn {
-  min-height: 38px;
+  min-height: 44px;
   padding: 6px 12px;
   border: 1px solid var(--color-edge-strong, var(--line));
   border-radius: var(--radius-control, 6px);
@@ -8068,6 +8068,13 @@ body[data-view='drift'] .sky-edge { display: block; }
   .ws-footer-status {
     margin-left: 0;
     width: 100%;
+  }
+}
+/* 320 wide: the three familiarity controls keep one line (at 10px they missed it by a pixel and the last stood alone) */
+@media (max-width: 340px) {
+  .ws-fam-btn,
+  .ws-act-btn {
+    padding-inline: 8px;
   }
 }
 
