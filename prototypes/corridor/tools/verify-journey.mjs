@@ -347,7 +347,8 @@ try {
   });
 
   await step('8 tray → review → summary', async () => {
-    await page.click('#tray');
+    await page.click('#tab-today');
+    await page.waitForSelector('body[data-view="tray"]', { timeout: 5000 });
     await page.waitForSelector('#review-start', { timeout: 5000 });
     const savedKey = `word:${savedEncounter.id}`;
     assert(!(await page.evaluate(() => window.__KAIRO_SRS__.today().keys)).includes(savedKey));
@@ -402,21 +403,35 @@ try {
 
   await step('9 review trace on the tray', async () => {
     await page.getByRole('button', { name: /リストへ|back to lists|今日へ|Back to Today/ }).click();
-    await page.waitForTimeout(300);
+    await page.waitForSelector('#today-record', { timeout: 5000 });
+    if (await page.locator('#today-record:not([open])').count()) await page.click('#today-record > summary');
+    const decks = page.locator('#today-detail > button[aria-expanded="false"]');
+    if (await decks.count()) await decks.click();
+    await page.waitForSelector('.srs-trace', { timeout: 5000 });
     const tr = await page.evaluate(() => document.querySelector('.srs-trace')?.textContent);
     if (!tr) throw new Error('no trace line');
     if (!(await page.$('#export-store')) || !(await page.$('#import-store'))) throw new Error('carry doors missing');
   });
 
   await step('10 levels · grammar(100+) · thesaurus · 字引', async () => {
-    await page.click('#back');
-    await page.waitForTimeout(300);
+    await page.click('#tab-read');
+    await page.waitForSelector('.shelf-item', { timeout: 5000 });
     await openShelfDoor(page, '#levels-link');
     await page.waitForTimeout(400);
     await page.click('#back');
     await page.waitForTimeout(300);
     await openShelfDoor(page, '#grammar-link');
-    await page.waitForTimeout(400);
+    // db798d0eb paginates the index. Expand it via the learner's control and require progress each time.
+    await page.waitForSelector('[data-grammar]');
+    const moreGrammar = page.locator('#grammar-show-more');
+    const grammarDeadline = Date.now() + 30000;
+    while (await moreGrammar.count()) {
+      assert(Date.now() < grammarDeadline, 'grammar pagination must reach the end of the index');
+      const before = await page.locator('[data-grammar]').count();
+      await moreGrammar.click({ timeout: 5000 });
+      await page.waitForFunction(n => document.querySelectorAll('[data-grammar]').length > n, before, { timeout: 5000 });
+    }
+    assert.equal(await moreGrammar.count(), 0, 'all grammar pages are open');
     const g = await page.evaluate(() => document.querySelectorAll('[data-grammar]').length);
     if (g < 100) throw new Error('grammar rows: ' + g);
     await page.click('#back');
