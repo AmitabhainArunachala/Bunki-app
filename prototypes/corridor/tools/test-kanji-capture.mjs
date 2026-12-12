@@ -27,7 +27,7 @@ function app() {
     commitReviewAction: async (_rv, _item, producer) => producer(context.latest),
   });
   const validators = source.slice(source.indexOf('function plainRecord('), source.indexOf('\nfunction validListItem('));
-  vm.runInContext(validators + '\n' + ['captureStorePatch', 'reviewBack', 'commitDrillGrade', 'commitStandardGrade'].map(actualFunction).join('\n'), context);
+  vm.runInContext(validators + '\n' + ['owns', 'captureStorePatch', 'reviewBack', 'commitDrillGrade', 'commitStandardGrade'].map(actualFunction).join('\n'), context);
   return context;
 }
 const literal = '㐆';

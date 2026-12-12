@@ -331,6 +331,70 @@ test('study voice bridge arbitrates parent voice, caches locally, handles 401/fo
   assert.deepEqual(await bridge.speak('word:中断テスト', input), { ok: false, error: 'aborted' });
 });
 
+test('foreground speech replaces a cancelled day preload for the same clip', async () => {
+  const { createSessionPreloader } =
+    await import('../prototypes/corridor/vendor/shared-study-engine/client/audio/session-preloader.mjs');
+  const clips = createClipStore({ storage: createMemoryClipStorage() });
+  const target = 'nsrs-v-0000000000aa';
+  const speechInput = createSpeechInput({
+    segments: [{ language: 'ja', text: '朝の学習をすぐに始める。', pronunciationDirectives: [] }],
+    profile: SPEAK_PROFILE,
+  });
+  const key = clipKeyForSpeak(target, speechInput);
+  await clips.ready();
+  assert.ok(clips.isReady());
+  assert.equal(clips.has(key), false);
+
+  const wav = silentWavBytes();
+  let started;
+  const pending = new Promise((resolve) => {
+    started = resolve;
+  });
+  let calls = 0;
+  let aborts = 0;
+  const bridge = createStudyVoiceBridge({
+    origin: 'http://127.0.0.1:19999',
+    clips,
+    online: () => true,
+    getCredential: async () => 'local-fixture',
+    fetch: async (_url, { signal }) => {
+      if (++calls === 1) {
+        return new Promise((_, reject) => {
+          signal.addEventListener(
+            'abort',
+            () => {
+              aborts += 1;
+              reject(new Error('day preload cancelled'));
+            },
+            { once: true },
+          );
+          started();
+        });
+      }
+      return {
+        status: 200,
+        headers: { get: (name) => (name === 'Content-Type' ? 'audio/wav' : null) },
+        arrayBuffer: async () => wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength),
+      };
+    },
+  });
+  const queue = createSessionPreloader({ prefetch: bridge.prefetch, has: bridge.has });
+  try {
+    queue.preloadDay([{ key, target, speechInput, allowlisted: true }], { manual: true });
+    await pending;
+    // The actual speaker starts in the same turn, before the aborted flight settles.
+    queue.beginForeground();
+    const reply = await bridge.speak(target, speechInput);
+    assert.equal(aborts, 1);
+    assert.equal(reply.ok, true, reply.error);
+    assert.equal(calls, 2);
+    assert.deepEqual(reply.rawBytes, wav);
+  } finally {
+    queue.dispose();
+    bridge.abortAll();
+  }
+});
+
 test('study voice bridge prefetch is silent, coalesces in-flight fetches, exposes rawBytes, and bounds hung store at 250ms', async () => {
   const wav = silentWavBytes();
   const clips = createClipStore({ storage: createMemoryClipStorage() });

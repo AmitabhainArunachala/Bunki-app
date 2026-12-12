@@ -4616,6 +4616,9 @@ async function boot() {
   if (srsCore) await installHelpRelevance();
   // everything-on prototype: the record opened before the core loaded, so its journey is adopted here (see openAppRecord)
   if (srsCore && recordApp) void adoptJourney(recordEpoch, recordApp);
+  // a standalone learner's earlier Study next and Skip: the engine that reads them is asked for now, beside the rest of
+  // the start, and never waited on
+  wakeStandaloneIntents();
 
   // A kept word's projection includes its core dictionary identity. Publish
   // only after that catalog is hydrated, so loading it cannot change the
@@ -12124,7 +12127,13 @@ async function keepWord(node, label) {
   for (let waited = 0; capturePending.has(key) && waited < 8000; waited += 40) await new Promise((done) => setTimeout(done, 40));
   const before = keptState(node);
   if (before === 'taken') return { status: 'already-kept', key };
-  if (before === 'conflict' || before === 'unavailable') return { status: 'held', key };
+  // a stranded word row (an earlier keep of a word no dictionary answers left it with no answer at all) is no door's
+  // card, so it reads as a conflict with every door. The plan alone says whether this keep completes it (complete)
+  let completes = false;
+  if (before === 'conflict' && node.t === 'word') {
+    try { completes = wordCapturePlan(S, node, { doorReading: true }).complete === true; } catch { completes = false; }
+  }
+  if ((before === 'conflict' && !completes) || before === 'unavailable') return { status: 'held', key };
   if (!recordWritable()) return { status: 'failed', key, reason: 'not-ready' };
   if (capturePending.has(key)) return { status: 'failed', key, reason: 'busy' };
   capturePending.add(key);
@@ -12132,9 +12141,13 @@ async function keepWord(node, label) {
   const write = commitCapture(node, label, Date.now(), {
     promote: false,
     start: false,
+    // the one keep may keep a word no dictionary at hand answers by the reading its door carries (wordCapturePlan)
+    doorReading: true,
     onCapture: (latest, patch) => {
       const item = patch.taken?.find((row) => row.t === node.t && row.id === node.id);
       if (!item) return;
+      // a completed row was kept before this keep: it is no addition of this keep's, and Undo is not offered for it
+      if (latest.taken.some((row) => row.t === node.t && row.id === node.id)) return;
       addition = {
         item,
         paused: !!patch.suspended,
@@ -23874,8 +23887,58 @@ function getCorridorStudyBridge() {
     getFsrsProjection: () => buildCorridorFsrsProjection(null),
   });
   const bridge = createBridgeForScope({ scopeKey, intentJournal });
-  standaloneBridgeState = { scopeKey, bridge };
+  standaloneBridgeState = { scopeKey, bridge, storageKey };
   return bridge;
+}
+
+/** Shared study takes Study next and Skip into its own queue, and fences this app's review off (sharedStudyActive). */
+function sharedStudyOwnsIntents() {
+  return Boolean(globalThis.bunkiSharedStudyHost) || isSharedStudyPreviewActive();
+}
+
+/** A standalone learner's journal is read by the engine, and the engine arrives on first need. A journal already in
+ *  storage holds choices made on an earlier visit, and the sitting follows them too (srsNewCards), so the engine is
+ *  asked for here, once for each learner, by boot() and by the first count. Nothing waits on it: a page drawn before
+ *  it lands counted by the started rule, and is drawn again when those choices change what waits. */
+function wakeStandaloneIntents() {
+  if (studyEngine || studyEngineUnavailable || sharedStudyOwnsIntents()) return;
+  let state = null;
+  let stored = null;
+  try {
+    if (getCorridorStudyBridge() === standaloneBridgeState.bridge) state = standaloneBridgeState;
+    if (!state || state.woken) return;
+    state.woken = true;
+    stored = getBridgeStorageHandle()?.getItem(state.storageKey);
+  } catch { /* storage refused: no journal to read */ }
+  if (!stored) return;
+  ensureStudyEngine()
+    .then(() => {
+      const intents = S.ready ? standaloneNewCardIntents() : null;
+      if (intents?.pinnedTaskKeys.length || intents?.excludedTaskKeys.length) render();
+    })
+    .catch(() => {
+      // out of reach: asked for again once the engine may be had (the `online` listener above)
+      state.woken = false;
+    });
+}
+
+/** What a standalone learner chose with Study next and Skip, as the sitting reads it: the projection the Words inbox
+ *  reads, from the same journal. Null when there is none to read: under shared study, while the engine that reads the
+ *  journal is not here, and for a journal with nothing in it. The sitting then keeps the started rule alone. */
+function standaloneNewCardIntents() {
+  if (sharedStudyOwnsIntents()) return null;
+  if (!studyEngine) {
+    wakeStandaloneIntents();
+    return null;
+  }
+  try {
+    const bridge = getCorridorStudyBridge();
+    if (bridge !== standaloneBridgeState.bridge) return null;
+    // every count asks: an empty journal is answered before the projection (and the schedule it reads) is built
+    return bridge.intentJournal.readEntries().length ? bridge.intentJournal.readProjection() : null;
+  } catch {
+    return null;
+  }
 }
 
 if (typeof window !== 'undefined') {
@@ -25864,7 +25927,12 @@ function wordSelection(snap) {
  *   6 the legacy word layer's gloss                        → words-layer
  *   7 nothing                                              → unavailable · no-record
  * A missing optional cueReading is not contrary evidence. A present one is compared as
- * it is: a snapshot without a reading does not match it (reading-conflict). */
+ * it is: a snapshot without a reading does not match it (reading-conflict).
+ * Under rule 5 a snapshot that keeps a reading and no meaning (a word no dictionary at
+ * hand answers, kept by the reading its door gave: wordCapturePlan) is still no answer
+ * to show or grade, but its answer carries that reading: it is how the card reads, for
+ * its identity (wordAnswerIdentity) and for a hook's reading check. A row cue that
+ * reads otherwise withholds it. */
 function savedAnswerFor(item, record = S) {
   if (item?.t !== 'word' || !nonEmptyString(item.id)) return null;
   const id = item.id;
@@ -25897,7 +25965,11 @@ function savedAnswerFor(item, record = S) {
       ? answer('available', null, { reading: core.r || '', meanings, source: 'core' })
       : answer('unavailable', 'answer-empty');
   }
-  if (snap) return saved(null);
+  if (snap) {
+    const kept = saved(null);
+    return kept.status !== 'available' && nonEmptyString(snap.r) &&
+      (!nonEmptyString(row?.cueReading) || row.cueReading === snap.r) ? { ...kept, reading: snap.r } : kept;
+  }
   const old = D.words?.[id];
   if (typeof old?.g === 'string' && old.g.trim()) {
     return answer('available', null, { reading: old.r || '', meanings: [old.g], source: 'words-layer' });
@@ -25909,8 +25981,14 @@ function savedAnswerFor(item, record = S) {
  * number, so it is the core record, never equated with an entry by its reading or
  * gloss: a matching cue does not recover missing provenance. Saved text without an
  * entry number is its exact reading and first meaning. An answer that is not
- * available has no identity to match. */
+ * available has no identity to match, with one exception: saved text that keeps a
+ * reading and no meaning (savedAnswerFor, rule 5) is that reading with no gloss, so a
+ * word kept by the reading its door gave is a card that door stands for, and no door
+ * that reads otherwise (wordNodeIdentity). */
 function wordAnswerIdentity(answer) {
+  if (answer?.status === 'unavailable' && answer.reason === 'answer-empty' && !answer.seq && nonEmptyString(answer.reading)) {
+    return { kind: 'text', reading: answer.reading, gloss: null };
+  }
   if (answer?.status !== 'available') return { kind: 'unknown' };
   if (answer.seq) return { kind: 'seq', seq: answer.seq, reading: answer.reading || null };
   if (answer.source === 'core') return { kind: 'core' };
@@ -25971,7 +26049,10 @@ function wordCardIdentity(record, id) {
  * exact reading. A door that names no entry stands for the core record on a core
  * spelling. On any other spelling it stands for the card, history or saved answer
  * the record already holds (as its cold display does); failing those, for what the
- * capture would store from lookup, which is today's path. */
+ * capture would store from lookup, which is today's path. One card is not borrowed:
+ * a card kept by a reading alone (text with no gloss) is only that reading, so a door
+ * that carries another reading stands for its own (清水 kept as しみず is not a door
+ * read べつ); readings are compared with their script set aside (kanaReadingKey). */
 function wordNodeIdentity(node, record = S) {
   if (node?.t !== 'word') return null;
   if (node.seq != null && node.seq !== '') {
@@ -25982,7 +26063,10 @@ function wordNodeIdentity(node, record = S) {
   const snapshots = plainRecord(record.deepWords) ? record.deepWords : null;
   if ((record.taken || []).some((entry) => entry.t === 'word' && entry.id === node.id) ||
     wordStudied(record, node.id) || (snapshots && owns(snapshots, node.id))) {
-    return wordCardIdentity(record, node.id);
+    const card = wordCardIdentity(record, node.id);
+    return card.kind === 'text' && card.gloss == null && nonEmptyString(node.reading) &&
+      kanaReadingKey(node.reading) !== kanaReadingKey(card.reading)
+      ? { kind: 'text', reading: node.reading, gloss: null } : card;
   }
   const rec = lookup(node.id);
   if (rec?.seq) return { kind: 'seq', seq: String(rec.seq), reading: nonEmptyString(rec.r) ? rec.r : null };
@@ -26087,8 +26171,20 @@ function explicitWordSnapshot(node, record = S) {
  *   replace  only on request, and only while the other entry's card has never been
  *            studied.
  * Any other difference throws 'word-identity-conflict'. An explicit selection with no
- * validated answer throws 'word-answer-unavailable'. */
-function wordCapturePlan(latest, node, { replace = false } = {}) {
+ * validated answer throws 'word-answer-unavailable'.
+ * doorReading (the one keep, keepWord, asks for it): a capture that names no entry, on a
+ * spelling neither the core nor lookup answers at all, keeps the kana reading its door
+ * carries as the saved answer, with no meaning (the Living World room's 清水, read
+ * しみず), instead of a row with no answer. Where lookup gives anything, that stands.
+ *   complete in that same case only (the door's reading is the answer kept): the
+ *            spelling's row was left stranded by an earlier keep, before a door's reading
+ *            was kept. It names no entry, has no cue reading, no snapshot and no answer
+ *            from anywhere (savedAnswerFor: no-record), and was never studied. No reading
+ *            was ever recorded for it, so none is contradicted and it protects nothing.
+ *            It is not a conflict: the row stays where it stands and gains the cue
+ *            reading and the snapshot (captureStorePatch). A row with a cue reading, an
+ *            entry, a snapshot or review history is never completed. */
+function wordCapturePlan(latest, node, { replace = false, doorReading = false } = {}) {
   const id = node.id;
   const snapshots = plainRecord(latest.deepWords) ? latest.deepWords : {};
   const saved = owns(snapshots, id) && plainRecord(snapshots[id]) ? snapshots[id] : null;
@@ -26096,6 +26192,7 @@ function wordCapturePlan(latest, node, { replace = false } = {}) {
   const studied = wordStudied(latest, id);
   let identity;
   let snapshot = null;
+  let complete = false;
   if (node.seq != null && node.seq !== '') {
     snapshot = explicitWordSnapshot(node, latest);
     if (!snapshot) throw Object.assign(new Error('word-answer-unavailable'), { code: 'word-answer-unavailable' });
@@ -26122,12 +26219,18 @@ function wordCapturePlan(latest, node, { replace = false } = {}) {
       }
       identity = rec?.seq ? { kind: 'seq', seq: String(rec.seq), reading: nonEmptyString(rec.r) ? rec.r : null }
         : rec ? { kind: 'text', reading: rec.r || '', gloss: nonBlankMeanings(rec.m)[0] ?? null } : { kind: 'unknown' };
+      if (doorReading && !rec && nonEmptyString(node.reading) && READER_KANA.test(node.reading)) {
+        snapshot = { r: node.reading, m: [] };
+        identity = { kind: 'text', reading: node.reading, gloss: null };
+        complete = !!row && !studied && !nonEmptyString(row.entrySeq) && !nonEmptyString(row.cueReading) &&
+          !owns(snapshots, id) && savedAnswerFor(row, latest)?.reason === 'no-record';
+      }
     }
   }
   const guarded = !!row || studied;
   const same = guarded && sameWordIdentity(identity, wordCardIdentity(latest, id));
   if (row && same) return { dedupe: true };
-  if (guarded && !same && !(replace && row && !studied)) {
+  if (guarded && !same && !complete && !(replace && row && !studied)) {
     throw Object.assign(new Error('word-identity-conflict'), { code: 'word-identity-conflict' });
   }
   let deepWords = null;
@@ -26140,12 +26243,13 @@ function wordCapturePlan(latest, node, { replace = false } = {}) {
   return {
     entrySeq: nonEmptyString(bound?.seq) ? bound.seq : null,
     cueReading: nonEmptyString(bound?.r) ? bound.r : null,
-    replaceRow: !!row && !same,
+    replaceRow: !!row && !same && !complete,
+    complete,
     deepWords,
   };
 }
 
-function captureStorePatch(latest, node, label, now = Date.now(), sourceContext = null, { replace = false, start = undefined, promote = undefined } = {}) {
+function captureStorePatch(latest, node, label, now = Date.now(), sourceContext = null, { replace = false, start = undefined, promote = undefined, doorReading = false } = {}) {
   const shouldStart = promote !== undefined ? !!promote : start !== undefined ? !!start : !replace;
   const item = {
     t: node.t,
@@ -26201,8 +26305,14 @@ function captureStorePatch(latest, node, label, now = Date.now(), sourceContext 
   let deepWords = null;
   const existing = taken.find((entry) => entry.t === node.t && entry.id === node.id);
   if (node.t === 'word') {
-    const plan = wordCapturePlan(latest, node, { replace });
+    const plan = wordCapturePlan(latest, node, { replace, doorReading });
     if (plan.dedupe) return shouldStart ? promoteSavedItem(latest, existing, now) : {};
+    if (plan.complete) {
+      // the stranded row keeps its place, its time and every field it has; only the cue reading it lacked is added,
+      // with the snapshot that reading is bound to. Nothing is started, scheduled or graded here
+      return { taken: latest.taken.map((entry) => (entry === existing ? { ...existing, cueReading: plan.cueReading } : entry)),
+        deepWords: plan.deepWords };
+    }
     if (replace && !plan.replaceRow) throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
     if (plan.entrySeq) item.entrySeq = plan.entrySeq;
     if (plan.cueReading) item.cueReading = plan.cueReading;
@@ -28918,7 +29028,10 @@ async function commitStandardGrade({ rv, item, key, skey, rating, now, day, answ
     }
     const prevRec = latest.srs[skey];
     const taken = latest.taken.find((row) => row.t === item.t && row.id === item.id);
-    if (!taken || (prevRec === undefined && !finiteNumber(taken.started)) || latest.suspended[skey]) {
+    // a cardless row is graded once its learner started it, or while the sitting takes it by Study next (srsNewCards;
+    // typeof, because the verifiers that lift this function out of the file carry no queue)
+    const taking = () => typeof srsNewCards === 'function' && srsNewCards([taken]).length > 0;
+    if (!taken || (prevRec === undefined && !finiteNumber(taken.started) && !taking()) || latest.suspended[skey]) {
       throw new Error('Review card is no longer enrolled');
     }
     // srs-core's gate: a card that is not due now (a learning step within the learn-ahead limit at most) is never
@@ -29164,9 +29277,28 @@ function srsWordRests(item, answered) {
 function srsWordAnswerIdentity(item) {
   return item.t === 'word' && srsCore ? srsCore.wordIdentity(item.id, D.dict?.[item.id]?.r) : null;
 }
+/** The new cards a sitting may take, in its order, out of the saved rows that have no card yet (`cardless`, in the order
+ * they were saved). No-debt migration (PR70-P1-1): a cardless row joins the queue only when the learner explicitly
+ * asked for it. Legacy and imported rows carry no `started` mark and wait for 始める — capture, import, and migration
+ * never schedule anything by themselves. A standalone learner also asks in the Words inbox, and the sitting reads
+ * those choices through the inbox's own ordering (orderNewCardQueue over the same projection): a word chosen with
+ * Study next comes first, in the order chosen, started or not; the started rows follow as saved; a word that
+ * ordering leaves out (Skip, a draft saved without study or discarded) stays out. A saved word with neither a start
+ * nor Study next stays out as before, though the inbox lists it. */
+function srsNewCards(cardless) {
+  const started = (item) => finiteNumber(item.started);
+  // (typeof: the verifiers that lift this block or these functions out of the file carry no bridge; they keep the started rule)
+  const intents = cardless.length && typeof standaloneNewCardIntents === 'function' ? standaloneNewCardIntents() : null;
+  if (!intents) return cardless.filter(started);
+  // a word row's task key is the one the inbox's catalog gives it (buildCorridorCatalog); no other kind has one there
+  const rows = new Map(cardless.map((item) => [item.t === 'word' ? `word:${item.id}` : `corridor:${srsKey(item.t, item.id)}`, item]));
+  // every row here is cardless, so FSRS has admitted none of them: the tiers need no schedule to tell
+  const tiers = studyEngine.orderNewCardQueue([...rows.keys()], intents, null);
+  return [...tiers.tier1, ...tiers.tier2.filter((key) => started(rows.get(key)))].map((key) => rows.get(key));
+}
 function srsDueItems(now = new Date()) {
   const reviews = [];
-  const fresh = [];
+  const cardless = [];
   const answered = srsCore ? srsCore.answeredToday(globalThis.localStorage, now) : {};
   // one row per card: a duplicated type:id row (an old import) is one card with one schedule, asked once
   const keys = new Set();
@@ -29176,15 +29308,8 @@ function srsDueItems(now = new Date()) {
     keys.add(key);
     const rec = S.srs[key];
     if ((!rec || rec.state === 2) && srsWordRests(item, answered)) continue;
-    if (!rec) {
-      // no-debt migration (PR70-P1-1): a cardless row joins the queue only
-      // when the learner explicitly started it. Legacy and imported rows
-      // carry no `started` mark and wait for 始める — capture, import, and
-      // migration never schedule anything by themselves.
-      if (finiteNumber(item.started)) fresh.push(item);
-    } else if (new Date(rec.due) <= now) {
-      reviews.push(item);
-    }
+    if (!rec) cardless.push(item);
+    else if (new Date(rec.due) <= now) reviews.push(item);
   }
   // Most overdue first — the same total order the domain planner uses
   // (plan.ts compareDueContracts): the earliest due instant wins and the
@@ -29200,7 +29325,7 @@ function srsDueItems(now = new Date()) {
   });
   const introducedToday = S.stats[dayKey(now)]?.nnew || 0;
   const room = Math.max(0, srsNewPerDay() - introducedToday);
-  return [...reviews, ...fresh.slice(0, room)];
+  return [...reviews, ...srsNewCards(cardless).slice(0, room)];
 }
 /** Review-state grades already given today (revlog stBefore = 2, undone rows excluded): what
  * the day's review room has spent. */
@@ -29230,6 +29355,7 @@ function srsReviewsDoneToday(now = new Date()) {
 function todayQueue(now = new Date(), scope = null) {
   const inScope = Array.isArray(scope) ? new Set(scope.map((i) => srsKey(i.t, i.id))) : null;
   const due = [];
+  const cardless = [];
   const fresh = [];
   const ahead = [];
   const nowMs = now.getTime();
@@ -29241,17 +29367,22 @@ function todayQueue(now = new Date(), scope = null) {
     if (S.suspended[key] || (inScope && !inScope.has(key)) || keys.has(key)) continue;
     keys.add(key);
     const rec = S.srs[key];
-    if ((!rec || rec.state === 2) && (!rec ? finiteNumber(item.started) : Date.parse(rec.due) <= nowMs) && srsWordRests(item, answered)) {
-      buried += 1;
+    if (!rec) {
+      cardless.push(item);
       continue;
     }
-    if (!rec) {
-      if (finiteNumber(item.started)) fresh.push(item);
+    if (rec.state === 2 && Date.parse(rec.due) <= nowMs && srsWordRests(item, answered)) {
+      buried += 1;
       continue;
     }
     const dueMs = Date.parse(rec.due);
     if (dueMs <= nowMs) due.push(item);
     else if (rec.state !== 2 && dueMs <= nowMs + SRS_LEARN_AHEAD_MS) ahead.push(item);
+  }
+  // the new cards the sitting may take (srsNewCards); one answered on another surface today rests like a review
+  for (const item of srsNewCards(cardless)) {
+    if (srsWordRests(item, answered)) buried += 1;
+    else fresh.push(item);
   }
   // most overdue first, the scheduler key breaking ties — srsDueItems' own total order
   const byDue = (a, b) => {
@@ -34814,8 +34945,12 @@ function livingWorldHost() {
     findExamples(term, limit = 2) {
       try {
         const rows = typeof findExamples === 'function' ? findExamples(term, limit * 3) : [];
+        // the dictionary answers in tokens ({ tokens, source, passage, start }; a bank row carries its translation in
+        // en, a reader sentence has none): the sentence is its tokens' written forms joined, never a token's reading.
+        // The older text and tuple shapes are still read.
         return (rows || []).map((r) => ({
-          ja: r.ja || r.jp || r.text || (Array.isArray(r[0]) ? r[0].map((t) => t[0]).join('') : ''),
+          ja: r.ja || r.jp || r.text || (Array.isArray(r.tokens) ? r.tokens.map((t) => t.s).join('')
+            : Array.isArray(r[0]) ? r[0].map((t) => t[0]).join('') : ''),
           en: r.en || r.english || r[1] || '',
         })).filter((x) => x.ja && x.ja.length <= 46).sort((a, b) => a.ja.length - b.ja.length).slice(0, limit);
       } catch { return []; }

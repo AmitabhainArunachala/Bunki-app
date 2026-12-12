@@ -6,6 +6,8 @@
 //     Woodblock/Lacquer 3D craft, beginner-sorted radical siblings, zero-spoiler build probes,
 //     and beginner-friendly sentences & pure-hiragana recall for ANY of Bunki's 2,136+ kanji!
 
+import { normalizeReadingAnswer } from '../modules/romaji-kana.mjs';
+
 export const CANONICAL_PIGMENTS = {
   糸: '#c0392b', 言: '#c98a2b', 耳: '#3f7fb5', 氵: '#2f8a9e', 水: '#2f8a9e',
   木: '#4f8a4b', 火: '#d0602a', 灬: '#d0602a', 日: '#d4a019', 月: '#8f9bb8',
@@ -361,6 +363,48 @@ export function cardIdentity(entry) {
     : { kind: 'word', id: entry.term };
 }
 
+const LATIN_WORD = /[A-Za-z][A-Za-z'-]*/g;
+
+// Whether a line prints, in Latin letters, something the answer check takes as typed: a word as it stands (on'yomi),
+// a part of a hyphenated word (Yourou-gawa), a piece between apostrophes (Bussan's, I'll), or neighbouring words
+// with their spaces, which the check drops from a typed answer (Mai Hime for まいひめ).
+function printsTypedAnswer(line, answers) {
+  const text = String(line || '').replace(/[‘’]/g, "'");
+  const longest = Math.max(...answers.map((answer) => answer.length));
+  const taken = (typed) => answers.includes(normalizeReadingAnswer(typed));
+  const words = [...text.matchAll(LATIN_WORD)].map((found) => ({ text: found[0], from: found.index, to: found.index + found[0].length }));
+  return words.some((word, at) => {
+    if ([...word.text.split('-'), ...word.text.split(/['-]/)].some((piece) => piece && taken(piece))) return true;
+    for (let last = at; last < words.length; last += 1) {
+      if (last > at && /\S/.test(text.slice(words[last - 1].to, words[last].from))) return false;
+      const typed = text.slice(word.from, words[last].to);
+      if (taken(typed)) return true;
+      // every further word makes the typed answer longer: past the longest reading nothing can match
+      if (normalizeReadingAnswer(typed).length > longest) return false;
+    }
+    return false;
+  });
+}
+
+/**
+ * Whether an example sentence would print the answer of the recall step. `answers` are the accepted readings as the
+ * answer check holds them (acceptedReadings, each through normalizeReadingAnswer), so the guard and the check read
+ * one list in one way.
+ * In kana: the sentence, read as a typed answer is read (katakana as hiragana; spaces and ・。、 dropped), holds an
+ * accepted reading anywhere, also inside a longer word (こと inside あること): a chance match costs one sentence, a
+ * printed answer costs the recall. In Latin letters: the sentence or its English line prints what the answer check
+ * takes as typed (Bussan for ぶっさん). The English line is read word by word, never as one string: read as one typed
+ * answer, "because" would hold あう.
+ */
+function printsRecallAnswer(example, answers) {
+  if (!answers.length) return false;
+  const ja = String(example?.ja || '');
+  const en = String(example?.en || '');
+  const holds = (typed) => answers.some((answer) => typed.includes(answer));
+  return holds(normalizeReadingAnswer(ja)) || holds(normalizeReadingAnswer(en.replace(LATIN_WORD, ' ')))
+    || printsTypedAnswer(ja, answers) || printsTypedAnswer(en, answers);
+}
+
 export function resolveLivingEntry(text, host) {
   const clean = String(text || '').trim();
   if (!clean) return null;
@@ -428,13 +472,22 @@ export function resolveLivingEntry(text, host) {
     ? wRec.altReadings.map((x) => kataToHira(x).trim())
     : [];
   const wordMeaning = wRec?.meaning || kMean || clean;
+  // The first kanji's on and kun readings answer a single-kanji prompt only; a word takes the alternates its own
+  // record lists and nothing else.
+  const altReadings = isSingleKanji
+    ? [...onArr, ...kunArr, ...(kRec?.kun || []).map((x) => String(x).replace(/\..*$/, ''))].filter(Boolean)
+    : wordAltReadings.filter(Boolean);
 
   const distractorRads = DISTRACTOR_POOL.filter((r) => r !== rad.char && RADICAL_INFO[r]?.name !== rad.name).slice(0, 4);
 
   const lookupTerm = isSingleKanji ? (beginnerWord?.word || primaryChar) : clean;
   const examples = host.findExamples?.(lookupTerm, 2) || [];
   const warmEx = examples[0] || null;
-  const coldEx = examples[1] || examples[0] || null;
+  // Step 2 shows the reading anyway and takes the first sentence as it comes. Recall takes the first sentence that
+  // does not print its answer: the second, a later one, else the first again; with none the generic prompt stands.
+  const answers = [...new Set(acceptedReadings({ reading: wordReading, altReadings }).map(normalizeReadingAnswer))]
+    .filter(Boolean);
+  const coldEx = [...examples.slice(1), examples[0]].find((ex) => ex && !printsRecallAnswer(ex, answers)) || null;
 
   // Pick a genuine companion part if available (NEVER invent fake "形"!)
   const partList = (kRec?.parts || []).filter((p) => p && p !== primaryChar && p !== rad.char);
@@ -471,12 +524,7 @@ export function resolveLivingEntry(text, host) {
 
   return {
     tier: 1, kind: isSingleKanji ? 'kanji' : 'word', term: clean, primaryKanji: primaryChar,
-    reading: wordReading,
-    // The first kanji's on and kun readings answer a single-kanji prompt only; a word takes the alternates its own
-    // record lists and nothing else.
-    altReadings: isSingleKanji
-      ? [...onArr, ...kunArr, ...(kRec?.kun || []).map((x) => String(x).replace(/\..*$/, ''))].filter(Boolean)
-      : wordAltReadings.filter(Boolean),
+    reading: wordReading, altReadings,
     meaning: wordMeaning, beginnerWord,
     hasScene: false, hasBlender3D: false,
     radical: rad, familyId: `rad:${rad.char}`, familyChars,

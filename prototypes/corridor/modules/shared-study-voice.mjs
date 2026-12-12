@@ -191,7 +191,8 @@ export function createStudyVoiceBridge({
   let storeOff = false;
   const inflight = new Set();
   const saving = new Map();
-  const flights = new Map(); // key -> in-flight network promise (coalesces prefetch + foreground speak)
+  // key -> { key, reply, cancelled }: the one live request per clip, shared by prefetch + foreground speak.
+  const flights = new Map();
 
   function keep(key, bytes, contentType, voiceId) {
     if (!clips || storeOff || !key) return;
@@ -326,7 +327,16 @@ export function createStudyVoiceBridge({
     const needBase64 = !background;
     const controller = new AbortController();
     inflight.add(controller);
+    let flight = null; // the shared request this call produces, once it has one
     const onExternalAbort = () => {
+      // The caller gave this request up (a day preload yielding to a tapped speech does exactly that).
+      // Its failure says nothing about the network, so nobody may join it from here on and whoever
+      // already shares it asks again for themselves. A request that has already answered has left
+      // the map and keeps its answer.
+      if (flight && flights.get(flight.key) === flight) {
+        flight.cancelled = true;
+        flights.delete(flight.key);
+      }
       try {
         controller.abort();
       } catch {
@@ -346,6 +356,9 @@ export function createStudyVoiceBridge({
     const deadline = new Promise((resolve) => {
       end = watchDeadline({ ms: timeoutMs, now, setTimer, clearTimer, onWake }, () => {
         late = true;
+        // Out of time: callers already sharing this request time out with it, but nobody new
+        // joins a request that is being given up (its credential read may never answer).
+        if (flight && flights.get(flight.key) === flight) flights.delete(flight.key);
         try {
           controller.abort();
         } catch {
@@ -407,35 +420,42 @@ export function createStudyVoiceBridge({
       }
       if (disposed || externalSignal?.aborted) return failure('aborted');
       // Join an existing in-flight request (e.g. background prefetch just started for this card).
-      if (key && flights.has(key)) {
-        const joined = await flights.get(key);
+      // A request cancelled by its own caller is never inherited: it has left the map, and a caller
+      // that was already waiting on it joins what is live now or asks for itself below.
+      while (key && flights.has(key)) {
+        const shared = flights.get(key);
+        const joined = await shared.reply;
         if (disposed || externalSignal?.aborted) return failure('aborted');
         if (over()) return failure('voice-timeout');
-        return formatReply(joined, needBase64);
+        if (joined?.ok === true || !shared.cancelled) return formatReply(joined, needBase64);
       }
       if (!online()) return failure('offline');
-      let credential = null;
-      try {
-        credential = await getCredential();
-      } catch {
-        return failure(disposed ? 'aborted' : over() ? 'voice-timeout' : 'not-paired');
-      }
-      if (disposed || externalSignal?.aborted) return failure('aborted');
-      if (over()) return failure('voice-timeout');
-      if (typeof credential !== 'string' || !credential) return failure('not-paired');
-      const reqPromise = ask(target, speechInput, key, credential, {
-        signal: controller.signal,
-        over,
-        needBase64,
-      });
-      if (key) {
-        const tracked = reqPromise.finally(() => {
-          if (flights.get(key) === tracked) flights.delete(key);
+      const produce = async () => {
+        let credential = null;
+        try {
+          credential = await getCredential();
+        } catch {
+          return failure(disposed ? 'aborted' : over() ? 'voice-timeout' : 'not-paired');
+        }
+        if (disposed || externalSignal?.aborted) return failure('aborted');
+        if (over()) return failure('voice-timeout');
+        if (typeof credential !== 'string' || !credential) return failure('not-paired');
+        return ask(target, speechInput, key, credential, {
+          signal: controller.signal,
+          over,
+          needBase64,
         });
-        flights.set(key, tracked);
-        return tracked;
-      }
-      return reqPromise;
+      };
+      if (!key) return produce();
+      // Registered before the first await, so callers that find no live request in the same turn
+      // (two speeches released by one cancelled preload) still send one request, not one each.
+      const mine = { key, cancelled: false, reply: null };
+      flight = mine;
+      flights.set(key, mine);
+      mine.reply = produce().finally(() => {
+        if (flights.get(key) === mine) flights.delete(key);
+      });
+      return mine.reply;
     })();
     return Promise.race([work, deadline]).finally(() => {
       end();
