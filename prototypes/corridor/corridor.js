@@ -4616,6 +4616,9 @@ async function boot() {
   if (srsCore) await installHelpRelevance();
   // everything-on prototype: the record opened before the core loaded, so its journey is adopted here (see openAppRecord)
   if (srsCore && recordApp) void adoptJourney(recordEpoch, recordApp);
+  // a standalone learner's earlier Study next and Skip: the engine that reads them is asked for now, beside the rest of
+  // the start, and never waited on
+  wakeStandaloneIntents();
 
   // A kept word's projection includes its core dictionary identity. Publish
   // only after that catalog is hydrated, so loading it cannot change the
@@ -23874,8 +23877,58 @@ function getCorridorStudyBridge() {
     getFsrsProjection: () => buildCorridorFsrsProjection(null),
   });
   const bridge = createBridgeForScope({ scopeKey, intentJournal });
-  standaloneBridgeState = { scopeKey, bridge };
+  standaloneBridgeState = { scopeKey, bridge, storageKey };
   return bridge;
+}
+
+/** Shared study takes Study next and Skip into its own queue, and fences this app's review off (sharedStudyActive). */
+function sharedStudyOwnsIntents() {
+  return Boolean(globalThis.bunkiSharedStudyHost) || isSharedStudyPreviewActive();
+}
+
+/** A standalone learner's journal is read by the engine, and the engine arrives on first need. A journal already in
+ *  storage holds choices made on an earlier visit, and the sitting follows them too (srsNewCards), so the engine is
+ *  asked for here, once for each learner, by boot() and by the first count. Nothing waits on it: a page drawn before
+ *  it lands counted by the started rule, and is drawn again when those choices change what waits. */
+function wakeStandaloneIntents() {
+  if (studyEngine || studyEngineUnavailable || sharedStudyOwnsIntents()) return;
+  let state = null;
+  let stored = null;
+  try {
+    if (getCorridorStudyBridge() === standaloneBridgeState.bridge) state = standaloneBridgeState;
+    if (!state || state.woken) return;
+    state.woken = true;
+    stored = getBridgeStorageHandle()?.getItem(state.storageKey);
+  } catch { /* storage refused: no journal to read */ }
+  if (!stored) return;
+  ensureStudyEngine()
+    .then(() => {
+      const intents = S.ready ? standaloneNewCardIntents() : null;
+      if (intents?.pinnedTaskKeys.length || intents?.excludedTaskKeys.length) render();
+    })
+    .catch(() => {
+      // out of reach: asked for again once the engine may be had (the `online` listener above)
+      state.woken = false;
+    });
+}
+
+/** What a standalone learner chose with Study next and Skip, as the sitting reads it: the projection the Words inbox
+ *  reads, from the same journal. Null when there is none to read: under shared study, while the engine that reads the
+ *  journal is not here, and for a journal with nothing in it. The sitting then keeps the started rule alone. */
+function standaloneNewCardIntents() {
+  if (sharedStudyOwnsIntents()) return null;
+  if (!studyEngine) {
+    wakeStandaloneIntents();
+    return null;
+  }
+  try {
+    const bridge = getCorridorStudyBridge();
+    if (bridge !== standaloneBridgeState.bridge) return null;
+    // every count asks: an empty journal is answered before the projection (and the schedule it reads) is built
+    return bridge.intentJournal.readEntries().length ? bridge.intentJournal.readProjection() : null;
+  } catch {
+    return null;
+  }
 }
 
 if (typeof window !== 'undefined') {
@@ -28918,7 +28971,10 @@ async function commitStandardGrade({ rv, item, key, skey, rating, now, day, answ
     }
     const prevRec = latest.srs[skey];
     const taken = latest.taken.find((row) => row.t === item.t && row.id === item.id);
-    if (!taken || (prevRec === undefined && !finiteNumber(taken.started)) || latest.suspended[skey]) {
+    // a cardless row is graded once its learner started it, or while the sitting takes it by Study next (srsNewCards;
+    // typeof, because the verifiers that lift this function out of the file carry no queue)
+    const taking = () => typeof srsNewCards === 'function' && srsNewCards([taken]).length > 0;
+    if (!taken || (prevRec === undefined && !finiteNumber(taken.started) && !taking()) || latest.suspended[skey]) {
       throw new Error('Review card is no longer enrolled');
     }
     // srs-core's gate: a card that is not due now (a learning step within the learn-ahead limit at most) is never
@@ -29164,9 +29220,28 @@ function srsWordRests(item, answered) {
 function srsWordAnswerIdentity(item) {
   return item.t === 'word' && srsCore ? srsCore.wordIdentity(item.id, D.dict?.[item.id]?.r) : null;
 }
+/** The new cards a sitting may take, in its order, out of the saved rows that have no card yet (`cardless`, in the order
+ * they were saved). No-debt migration (PR70-P1-1): a cardless row joins the queue only when the learner explicitly
+ * asked for it. Legacy and imported rows carry no `started` mark and wait for 始める — capture, import, and migration
+ * never schedule anything by themselves. A standalone learner also asks in the Words inbox, and the sitting reads
+ * those choices through the inbox's own ordering (orderNewCardQueue over the same projection): a word chosen with
+ * Study next comes first, in the order chosen, started or not; the started rows follow as saved; a word that
+ * ordering leaves out (Skip, a draft saved without study or discarded) stays out. A saved word with neither a start
+ * nor Study next stays out as before, though the inbox lists it. */
+function srsNewCards(cardless) {
+  const started = (item) => finiteNumber(item.started);
+  // (typeof: the verifiers that lift this block or these functions out of the file carry no bridge; they keep the started rule)
+  const intents = cardless.length && typeof standaloneNewCardIntents === 'function' ? standaloneNewCardIntents() : null;
+  if (!intents) return cardless.filter(started);
+  // a word row's task key is the one the inbox's catalog gives it (buildCorridorCatalog); no other kind has one there
+  const rows = new Map(cardless.map((item) => [item.t === 'word' ? `word:${item.id}` : `corridor:${srsKey(item.t, item.id)}`, item]));
+  // every row here is cardless, so FSRS has admitted none of them: the tiers need no schedule to tell
+  const tiers = studyEngine.orderNewCardQueue([...rows.keys()], intents, null);
+  return [...tiers.tier1, ...tiers.tier2.filter((key) => started(rows.get(key)))].map((key) => rows.get(key));
+}
 function srsDueItems(now = new Date()) {
   const reviews = [];
-  const fresh = [];
+  const cardless = [];
   const answered = srsCore ? srsCore.answeredToday(globalThis.localStorage, now) : {};
   // one row per card: a duplicated type:id row (an old import) is one card with one schedule, asked once
   const keys = new Set();
@@ -29176,15 +29251,8 @@ function srsDueItems(now = new Date()) {
     keys.add(key);
     const rec = S.srs[key];
     if ((!rec || rec.state === 2) && srsWordRests(item, answered)) continue;
-    if (!rec) {
-      // no-debt migration (PR70-P1-1): a cardless row joins the queue only
-      // when the learner explicitly started it. Legacy and imported rows
-      // carry no `started` mark and wait for 始める — capture, import, and
-      // migration never schedule anything by themselves.
-      if (finiteNumber(item.started)) fresh.push(item);
-    } else if (new Date(rec.due) <= now) {
-      reviews.push(item);
-    }
+    if (!rec) cardless.push(item);
+    else if (new Date(rec.due) <= now) reviews.push(item);
   }
   // Most overdue first — the same total order the domain planner uses
   // (plan.ts compareDueContracts): the earliest due instant wins and the
@@ -29200,7 +29268,7 @@ function srsDueItems(now = new Date()) {
   });
   const introducedToday = S.stats[dayKey(now)]?.nnew || 0;
   const room = Math.max(0, srsNewPerDay() - introducedToday);
-  return [...reviews, ...fresh.slice(0, room)];
+  return [...reviews, ...srsNewCards(cardless).slice(0, room)];
 }
 /** Review-state grades already given today (revlog stBefore = 2, undone rows excluded): what
  * the day's review room has spent. */
@@ -29230,6 +29298,7 @@ function srsReviewsDoneToday(now = new Date()) {
 function todayQueue(now = new Date(), scope = null) {
   const inScope = Array.isArray(scope) ? new Set(scope.map((i) => srsKey(i.t, i.id))) : null;
   const due = [];
+  const cardless = [];
   const fresh = [];
   const ahead = [];
   const nowMs = now.getTime();
@@ -29241,17 +29310,22 @@ function todayQueue(now = new Date(), scope = null) {
     if (S.suspended[key] || (inScope && !inScope.has(key)) || keys.has(key)) continue;
     keys.add(key);
     const rec = S.srs[key];
-    if ((!rec || rec.state === 2) && (!rec ? finiteNumber(item.started) : Date.parse(rec.due) <= nowMs) && srsWordRests(item, answered)) {
-      buried += 1;
+    if (!rec) {
+      cardless.push(item);
       continue;
     }
-    if (!rec) {
-      if (finiteNumber(item.started)) fresh.push(item);
+    if (rec.state === 2 && Date.parse(rec.due) <= nowMs && srsWordRests(item, answered)) {
+      buried += 1;
       continue;
     }
     const dueMs = Date.parse(rec.due);
     if (dueMs <= nowMs) due.push(item);
     else if (rec.state !== 2 && dueMs <= nowMs + SRS_LEARN_AHEAD_MS) ahead.push(item);
+  }
+  // the new cards the sitting may take (srsNewCards); one answered on another surface today rests like a review
+  for (const item of srsNewCards(cardless)) {
+    if (srsWordRests(item, answered)) buried += 1;
+    else fresh.push(item);
   }
   // most overdue first, the scheduler key breaking ties — srsDueItems' own total order
   const byDue = (a, b) => {
