@@ -12127,7 +12127,13 @@ async function keepWord(node, label) {
   for (let waited = 0; capturePending.has(key) && waited < 8000; waited += 40) await new Promise((done) => setTimeout(done, 40));
   const before = keptState(node);
   if (before === 'taken') return { status: 'already-kept', key };
-  if (before === 'conflict' || before === 'unavailable') return { status: 'held', key };
+  // a stranded word row (an earlier keep of a word no dictionary answers left it with no answer at all) is no door's
+  // card, so it reads as a conflict with every door. The plan alone says whether this keep completes it (complete)
+  let completes = false;
+  if (before === 'conflict' && node.t === 'word') {
+    try { completes = wordCapturePlan(S, node, { doorReading: true }).complete === true; } catch { completes = false; }
+  }
+  if ((before === 'conflict' && !completes) || before === 'unavailable') return { status: 'held', key };
   if (!recordWritable()) return { status: 'failed', key, reason: 'not-ready' };
   if (capturePending.has(key)) return { status: 'failed', key, reason: 'busy' };
   capturePending.add(key);
@@ -12135,9 +12141,13 @@ async function keepWord(node, label) {
   const write = commitCapture(node, label, Date.now(), {
     promote: false,
     start: false,
+    // the one keep may keep a word no dictionary at hand answers by the reading its door carries (wordCapturePlan)
+    doorReading: true,
     onCapture: (latest, patch) => {
       const item = patch.taken?.find((row) => row.t === node.t && row.id === node.id);
       if (!item) return;
+      // a completed row was kept before this keep: it is no addition of this keep's, and Undo is not offered for it
+      if (latest.taken.some((row) => row.t === node.t && row.id === node.id)) return;
       addition = {
         item,
         paused: !!patch.suspended,
@@ -25917,7 +25927,12 @@ function wordSelection(snap) {
  *   6 the legacy word layer's gloss                        → words-layer
  *   7 nothing                                              → unavailable · no-record
  * A missing optional cueReading is not contrary evidence. A present one is compared as
- * it is: a snapshot without a reading does not match it (reading-conflict). */
+ * it is: a snapshot without a reading does not match it (reading-conflict).
+ * Under rule 5 a snapshot that keeps a reading and no meaning (a word no dictionary at
+ * hand answers, kept by the reading its door gave: wordCapturePlan) is still no answer
+ * to show or grade, but its answer carries that reading: it is how the card reads, for
+ * its identity (wordAnswerIdentity) and for a hook's reading check. A row cue that
+ * reads otherwise withholds it. */
 function savedAnswerFor(item, record = S) {
   if (item?.t !== 'word' || !nonEmptyString(item.id)) return null;
   const id = item.id;
@@ -25950,7 +25965,11 @@ function savedAnswerFor(item, record = S) {
       ? answer('available', null, { reading: core.r || '', meanings, source: 'core' })
       : answer('unavailable', 'answer-empty');
   }
-  if (snap) return saved(null);
+  if (snap) {
+    const kept = saved(null);
+    return kept.status !== 'available' && nonEmptyString(snap.r) &&
+      (!nonEmptyString(row?.cueReading) || row.cueReading === snap.r) ? { ...kept, reading: snap.r } : kept;
+  }
   const old = D.words?.[id];
   if (typeof old?.g === 'string' && old.g.trim()) {
     return answer('available', null, { reading: old.r || '', meanings: [old.g], source: 'words-layer' });
@@ -25962,8 +25981,14 @@ function savedAnswerFor(item, record = S) {
  * number, so it is the core record, never equated with an entry by its reading or
  * gloss: a matching cue does not recover missing provenance. Saved text without an
  * entry number is its exact reading and first meaning. An answer that is not
- * available has no identity to match. */
+ * available has no identity to match, with one exception: saved text that keeps a
+ * reading and no meaning (savedAnswerFor, rule 5) is that reading with no gloss, so a
+ * word kept by the reading its door gave is a card that door stands for, and no door
+ * that reads otherwise (wordNodeIdentity). */
 function wordAnswerIdentity(answer) {
+  if (answer?.status === 'unavailable' && answer.reason === 'answer-empty' && !answer.seq && nonEmptyString(answer.reading)) {
+    return { kind: 'text', reading: answer.reading, gloss: null };
+  }
   if (answer?.status !== 'available') return { kind: 'unknown' };
   if (answer.seq) return { kind: 'seq', seq: answer.seq, reading: answer.reading || null };
   if (answer.source === 'core') return { kind: 'core' };
@@ -26024,7 +26049,10 @@ function wordCardIdentity(record, id) {
  * exact reading. A door that names no entry stands for the core record on a core
  * spelling. On any other spelling it stands for the card, history or saved answer
  * the record already holds (as its cold display does); failing those, for what the
- * capture would store from lookup, which is today's path. */
+ * capture would store from lookup, which is today's path. One card is not borrowed:
+ * a card kept by a reading alone (text with no gloss) is only that reading, so a door
+ * that carries another reading stands for its own (清水 kept as しみず is not a door
+ * read べつ); readings are compared with their script set aside (kanaReadingKey). */
 function wordNodeIdentity(node, record = S) {
   if (node?.t !== 'word') return null;
   if (node.seq != null && node.seq !== '') {
@@ -26035,7 +26063,10 @@ function wordNodeIdentity(node, record = S) {
   const snapshots = plainRecord(record.deepWords) ? record.deepWords : null;
   if ((record.taken || []).some((entry) => entry.t === 'word' && entry.id === node.id) ||
     wordStudied(record, node.id) || (snapshots && owns(snapshots, node.id))) {
-    return wordCardIdentity(record, node.id);
+    const card = wordCardIdentity(record, node.id);
+    return card.kind === 'text' && card.gloss == null && nonEmptyString(node.reading) &&
+      kanaReadingKey(node.reading) !== kanaReadingKey(card.reading)
+      ? { kind: 'text', reading: node.reading, gloss: null } : card;
   }
   const rec = lookup(node.id);
   if (rec?.seq) return { kind: 'seq', seq: String(rec.seq), reading: nonEmptyString(rec.r) ? rec.r : null };
@@ -26140,8 +26171,20 @@ function explicitWordSnapshot(node, record = S) {
  *   replace  only on request, and only while the other entry's card has never been
  *            studied.
  * Any other difference throws 'word-identity-conflict'. An explicit selection with no
- * validated answer throws 'word-answer-unavailable'. */
-function wordCapturePlan(latest, node, { replace = false } = {}) {
+ * validated answer throws 'word-answer-unavailable'.
+ * doorReading (the one keep, keepWord, asks for it): a capture that names no entry, on a
+ * spelling neither the core nor lookup answers at all, keeps the kana reading its door
+ * carries as the saved answer, with no meaning (the Living World room's 清水, read
+ * しみず), instead of a row with no answer. Where lookup gives anything, that stands.
+ *   complete in that same case only (the door's reading is the answer kept): the
+ *            spelling's row was left stranded by an earlier keep, before a door's reading
+ *            was kept. It names no entry, has no cue reading, no snapshot and no answer
+ *            from anywhere (savedAnswerFor: no-record), and was never studied. No reading
+ *            was ever recorded for it, so none is contradicted and it protects nothing.
+ *            It is not a conflict: the row stays where it stands and gains the cue
+ *            reading and the snapshot (captureStorePatch). A row with a cue reading, an
+ *            entry, a snapshot or review history is never completed. */
+function wordCapturePlan(latest, node, { replace = false, doorReading = false } = {}) {
   const id = node.id;
   const snapshots = plainRecord(latest.deepWords) ? latest.deepWords : {};
   const saved = owns(snapshots, id) && plainRecord(snapshots[id]) ? snapshots[id] : null;
@@ -26149,6 +26192,7 @@ function wordCapturePlan(latest, node, { replace = false } = {}) {
   const studied = wordStudied(latest, id);
   let identity;
   let snapshot = null;
+  let complete = false;
   if (node.seq != null && node.seq !== '') {
     snapshot = explicitWordSnapshot(node, latest);
     if (!snapshot) throw Object.assign(new Error('word-answer-unavailable'), { code: 'word-answer-unavailable' });
@@ -26175,12 +26219,18 @@ function wordCapturePlan(latest, node, { replace = false } = {}) {
       }
       identity = rec?.seq ? { kind: 'seq', seq: String(rec.seq), reading: nonEmptyString(rec.r) ? rec.r : null }
         : rec ? { kind: 'text', reading: rec.r || '', gloss: nonBlankMeanings(rec.m)[0] ?? null } : { kind: 'unknown' };
+      if (doorReading && !rec && nonEmptyString(node.reading) && READER_KANA.test(node.reading)) {
+        snapshot = { r: node.reading, m: [] };
+        identity = { kind: 'text', reading: node.reading, gloss: null };
+        complete = !!row && !studied && !nonEmptyString(row.entrySeq) && !nonEmptyString(row.cueReading) &&
+          !owns(snapshots, id) && savedAnswerFor(row, latest)?.reason === 'no-record';
+      }
     }
   }
   const guarded = !!row || studied;
   const same = guarded && sameWordIdentity(identity, wordCardIdentity(latest, id));
   if (row && same) return { dedupe: true };
-  if (guarded && !same && !(replace && row && !studied)) {
+  if (guarded && !same && !complete && !(replace && row && !studied)) {
     throw Object.assign(new Error('word-identity-conflict'), { code: 'word-identity-conflict' });
   }
   let deepWords = null;
@@ -26193,12 +26243,13 @@ function wordCapturePlan(latest, node, { replace = false } = {}) {
   return {
     entrySeq: nonEmptyString(bound?.seq) ? bound.seq : null,
     cueReading: nonEmptyString(bound?.r) ? bound.r : null,
-    replaceRow: !!row && !same,
+    replaceRow: !!row && !same && !complete,
+    complete,
     deepWords,
   };
 }
 
-function captureStorePatch(latest, node, label, now = Date.now(), sourceContext = null, { replace = false, start = undefined, promote = undefined } = {}) {
+function captureStorePatch(latest, node, label, now = Date.now(), sourceContext = null, { replace = false, start = undefined, promote = undefined, doorReading = false } = {}) {
   const shouldStart = promote !== undefined ? !!promote : start !== undefined ? !!start : !replace;
   const item = {
     t: node.t,
@@ -26254,8 +26305,14 @@ function captureStorePatch(latest, node, label, now = Date.now(), sourceContext 
   let deepWords = null;
   const existing = taken.find((entry) => entry.t === node.t && entry.id === node.id);
   if (node.t === 'word') {
-    const plan = wordCapturePlan(latest, node, { replace });
+    const plan = wordCapturePlan(latest, node, { replace, doorReading });
     if (plan.dedupe) return shouldStart ? promoteSavedItem(latest, existing, now) : {};
+    if (plan.complete) {
+      // the stranded row keeps its place, its time and every field it has; only the cue reading it lacked is added,
+      // with the snapshot that reading is bound to. Nothing is started, scheduled or graded here
+      return { taken: latest.taken.map((entry) => (entry === existing ? { ...existing, cueReading: plan.cueReading } : entry)),
+        deepWords: plan.deepWords };
+    }
     if (replace && !plan.replaceRow) throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
     if (plan.entrySeq) item.entrySeq = plan.entrySeq;
     if (plan.cueReading) item.cueReading = plan.cueReading;

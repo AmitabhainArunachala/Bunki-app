@@ -2868,6 +2868,137 @@ describe('5. Packaged standalone `file://` & warmed offline PWA canonical sheet 
     if (tmpRoot) rmSync(tmpRoot, { recursive: true, force: true });
   });
 
+  it.each([
+    ['清水', 'しみず'],
+    ['晴天', 'せいてん'],
+    ['感情', 'かんじょう'],
+  ])(
+    'standalone keepWord preserves the Living World reading for %s across reload',
+    async (term, reading) => {
+      const context = await browser.newContext({ offline: true, serviceWorkers: 'block' });
+      try {
+        await context.addInitScript(() => {
+          window.HTMLMediaElement.prototype.play = async () => {};
+          if (window.speechSynthesis) window.speechSynthesis.speak = () => {};
+        });
+        const page = await context.newPage();
+        const ready = () => page.waitForFunction(() => document.body.dataset.ready === '1');
+        await page.goto(pathToFileURL(standaloneHtmlPath).href);
+        await ready();
+        const keep = (answer) =>
+          page.evaluate(
+            async ([id, reading]) => {
+              const node = { t: 'word', id, reading };
+              return (await window.__BUNKI_STUDY_BRIDGE__.keepWord(node, id)).status;
+            },
+            [term, answer],
+          );
+        const report = (answer) =>
+          page.evaluate(
+            async ([term, reading]) => {
+              const { write, reason } = await window.__KAIRO_HOOKS__.report({
+                kind: 'attempt',
+                surface: 'world:living-world',
+                item: { kind: 'word', term, reading },
+                tests: 'reading',
+                answer: { rating: 3 },
+                revealed: true,
+                answeredAt: Date.now(),
+                help: [],
+              });
+              return { write, reason };
+            },
+            [term, answer],
+          );
+
+        const practice = { write: false, reason: 'no-schedule' };
+        expect(await report(reading)).toEqual(practice);
+        const first = await keep(reading);
+        const retry = await keep(reading);
+        const saved = await readAppRecord(page);
+        expect(saved.taken).toEqual([
+          expect.objectContaining({ t: 'word', id: term, label: term }),
+        ]);
+        expect(saved.taken[0].started).toBeUndefined();
+        expect(saved.srs).toEqual({});
+        expect(saved.revlog).toEqual([]);
+
+        await page.reload();
+        await ready();
+        const nextVisit = await report(reading);
+        // A different reading must still be refused and must never replace the saved word.
+        expect(await keep('べつ')).toBe('held');
+        expect(await report('べつ')).toEqual({ write: false, reason: 'target-mismatch' });
+        expect(await readAppRecord(page)).toEqual(saved);
+        expect({ first, retry, nextVisit }).toEqual({
+          first: 'created',
+          retry: 'already-kept',
+          nextVisit: practice,
+        });
+      } finally {
+        await context.close();
+      }
+    },
+    60000,
+  );
+
+  it('standalone keepWord repairs a stranded 清水 without replacing or starting it', async () => {
+    const context = await browser.newContext({ offline: true, serviceWorkers: 'block' });
+    try {
+      await context.addInitScript(() => {
+        window.HTMLMediaElement.prototype.play = async () => {};
+        if (window.speechSynthesis) window.speechSynthesis.speak = () => {};
+      });
+      const page = await context.newPage();
+      const ready = () => page.waitForFunction(() => document.body.dataset.ready === '1');
+      await page.goto(pathToFileURL(standaloneHtmlPath).href);
+      await ready();
+
+      // The exact row left by Add in 02137f3b3, before the word had a saved answer.
+      const stranded = {
+        from: null,
+        id: '清水',
+        kind: '語',
+        kindEn: 'word',
+        label: '清水',
+        t: 'word',
+        ts: 1797107098895,
+      };
+      const seeded = await page.evaluate(
+        (row) => window.__BUNKI_STUDY_BRIDGE__.commitStorePatch(() => ({ taken: [row] })),
+        stranded,
+      );
+      expect(seeded).toBe(true);
+      await page.reload();
+      await ready();
+      const before = await readAppRecord(page);
+      expect(before.taken).toStrictEqual([stranded]);
+      expect(before.deepWords?.清水).toBeUndefined();
+      const keep = (reading) =>
+        page.evaluate(async (reading) => {
+          const node = { t: 'word', id: '清水', reading };
+          return (await window.__BUNKI_STUDY_BRIDGE__.keepWord(node, node.id)).status;
+        }, reading);
+
+      expect(await keep('しみず')).toBe('already-kept');
+      const repaired = await readAppRecord(page);
+      expect(repaired.taken).toStrictEqual([{ ...stranded, cueReading: 'しみず' }]);
+      expect(repaired.taken[0].started).toBeUndefined();
+      expect(repaired.srs).toEqual({});
+      expect(repaired.revlog).toEqual([]);
+
+      await page.reload();
+      await ready();
+      expect(await readAppRecord(page)).toEqual(repaired);
+      expect(await keep('しみず')).toBe('already-kept');
+      expect(await keep('シミズ')).toBe('already-kept');
+      expect(await keep('べつ')).toBe('held');
+      expect(await readAppRecord(page)).toEqual(repaired);
+    } finally {
+      await context.close();
+    }
+  }, 60000);
+
   it('opens unstroked Wall kanji (丐) and canonical WordSheet (会う) cleanly in packaged standalone `file://`', async () => {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
