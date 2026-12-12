@@ -7,10 +7,6 @@ import { createKanjiPartsIndex, disambiguateRadical, computeResidualStrokes, bui
 import { createLexicalRelationsResolver, joinNearAndSkySem, lookupOfficialIjiDokun, normalizeReadingKey } from './modules/lexical-relations.mjs';
 import { buildWallKanjiRecord, destroyKanjiSheetResources, isWallOrCatalogKanji, remountKanjiSheetResources } from './modules/kanji-sheet.mjs';
 import { appendCanonicalWordSheetLayers, closeActivePracticeOnce, launchUngradedPracticeOnce, renderWordsInboxTabs } from './modules/word-sheet.mjs';
-import { projectReadingEncounters, wordActionEligibility, projectHistoricalCapturePreview } from './vendor/shared-study-engine/client/player/reading-encounters.mjs';
-import { orderNewCardQueue, projectIntentJournal, sentenceContextHash } from './vendor/shared-study-engine/client/player/intent-journal.mjs';
-import { payloadHash } from './vendor/shared-study-engine/client/engine.mjs';
-import { createStandaloneIntentJournal } from './study-engine-adapter.mjs';
 import { activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureSense, exampleFnv, exampleOrder, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
 import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, setSaveDrawerPush, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, travelSlip, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts } from './modules/word-entry.mjs';
 import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, touchReading } from './modules/capture.mjs';
@@ -22850,6 +22846,120 @@ let corridorCaptureSeq = 0;
 const activeDraftJobs = new Map();
 let deferredWordSheetRefreshNode = null;
 
+/* The shared engine arrives on first need: a surface that shows the bridge (Word page, Words inbox), an intent,
+ * a reader look-up or the paired host. A normal route asks for no engine file but the two scheduler files, and an
+ * install precaches none: scripts/verify-shared-study-browser.mjs holds both. */
+let studyEngine = null;
+let studyEngineFlight = null;
+let studyEngineUnavailable = false;
+let studySurfacesWaiting = false;
+
+function ensureStudyEngine() {
+  if (studyEngine) return Promise.resolve(studyEngine);
+  studyEngineFlight ||= Promise.all([
+    import('./vendor/shared-study-engine/client/engine.mjs'),
+    import('./study-engine-adapter.mjs'),
+  ])
+    .then(
+      ([engine, adapter]) => {
+        studyEngineUnavailable = false;
+        studyEngine = {
+          payloadHash: engine.payloadHash,
+          sentenceContextHash: engine.sentenceContextHash,
+          orderNewCardQueue: engine.orderNewCardQueue,
+          projectReadingEncounters: engine.projectReadingEncounters,
+          wordActionEligibility: engine.wordActionEligibility,
+          projectHistoricalCapturePreview: engine.projectHistoricalCapturePreview,
+          createStandaloneIntentJournal: adapter.createStandaloneIntentJournal,
+        };
+        return studyEngine;
+      },
+      (err) => {
+        studyEngineUnavailable = true;
+        throw err;
+      },
+    )
+    .finally(() => {
+      studyEngineFlight = null;
+      if (!studySurfacesWaiting) return;
+      // a task later: the calls that waited for the journal are made on it first
+      setTimeout(() => {
+        studySurfacesWaiting = false;
+        redrawStudySurfaces();
+      }, 0);
+    });
+  return studyEngineFlight;
+}
+
+/** The surfaces that wait for the engine are drawn again in place, and nothing else: the Words inbox in its slot,
+ *  the Word page on top. */
+function redrawStudySurfaces() {
+  refreshWordsInboxSlot();
+  const top = S.stack?.[S.stack.length - 1] || null;
+  if (top?.t === 'word') refreshWordSheet(top);
+}
+
+/** Runs `use` once the engine has answered: with it, or without it when it is out of reach. */
+function whenStudyEngineSettled(use) {
+  if (studyEngine || studyEngineUnavailable) use();
+  else void ensureStudyEngine().then(use, use);
+}
+
+/** Whether a surface that shows the bridge may draw now: the engine is here, or it is out of reach and the surface
+ *  shows what it can without it. While the engine is on its way the surface waits and is drawn again when it lands,
+ *  so it never shows an answer the engine has not given. */
+function studySurfaceReady() {
+  if (studyEngine || studyEngineUnavailable) return true;
+  studySurfacesWaiting = true;
+  void ensureStudyEngine().catch(() => {});
+  return false;
+}
+
+const emptyIntentProjection = () => ({
+  pinnedTaskKeys: [],
+  skippedTaskKeys: [],
+  excludedTaskKeys: [],
+  taskStates: {},
+  cardRequests: {},
+  drafts: {},
+});
+const EMPTY_JOURNAL_READS = {
+  readEntries: () => [],
+  readDrafts: () => [],
+  readProjection: emptyIntentProjection,
+  isHistoricalPreviewDismissed: () => false,
+  readDismissedHistoricalKeys: () => [],
+};
+
+/** The standalone journal, opened when the engine is here. Before that its reads answer empty, a listener waits
+ *  for it, and any other call is made on the real journal once it exists and answers with a promise for the result. */
+function lazyStandaloneJournal(options) {
+  let journal = null;
+  const listeners = [];
+  const open = (engine) => {
+    if (!journal) {
+      journal = engine.createStandaloneIntentJournal(options);
+      for (const listener of listeners) journal.subscribe(listener);
+    }
+    return journal;
+  };
+  return new Proxy(
+    {},
+    {
+      get(_target, name) {
+        if (typeof name !== 'string' || name === 'then') return undefined;
+        if (studyEngine) {
+          const value = open(studyEngine)[name];
+          return typeof value === 'function' ? value.bind(journal) : value;
+        }
+        if (name === 'subscribe') return (listener) => void listeners.push(listener);
+        if (owns(EMPTY_JOURNAL_READS, name)) return EMPTY_JOURNAL_READS[name];
+        return (...args) => ensureStudyEngine().then((engine) => open(engine)[name](...args));
+      },
+    },
+  );
+}
+
 function getBridgeStorageHandle() {
   try {
     const ls = globalThis.localStorage;
@@ -22905,6 +23015,12 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
       refreshWordSheet(pending, { actionFocusOverride: ev?.detail?.invokerFocus || null });
     }
   });
+  // back online: a surface drawn without the engine asks for it again
+  window.addEventListener('online', () => {
+    if (!studyEngineUnavailable) return;
+    studyEngineUnavailable = false;
+    redrawStudySurfaces();
+  });
 }
 
 function normalizeMatchReading(reading) {
@@ -22934,7 +23050,7 @@ function isReplicaTaskKey(value) {
 }
 
 function draftContentHash(d) {
-  return payloadHash({
+  return studyEngine.payloadHash({
     term: String(d?.term ?? d?.word ?? d?.surface ?? '').trim(),
     word: String(d?.word ?? d?.term ?? d?.surface ?? '').trim(),
     reading: String(d?.reading ?? '').trim(),
@@ -23252,7 +23368,8 @@ function ensureSharedAdapter(capturedHost, previewMode) {
     return sharedHostState.flight;
   }
   sharedHostState = { host: capturedHost, preview: previewMode, adapter: null, bridge: null, flight: null };
-  const flight = import('./shared-study-runtime.mjs')
+  const flight = ensureStudyEngine()
+    .then(() => import('./shared-study-runtime.mjs'))
     .then((m) => m.sharedStudyRuntime())
     .then(
       (adapter) => {
@@ -23490,6 +23607,7 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
     },
     async retryDraftJob(draftId) {
       assertWritable();
+      if (!studyEngine) await ensureStudyEngine();
       const proj = intentJournal.readProjection();
       const drafts = projectDraftsWithRecovery(intentJournal.readDrafts(), proj);
       const draft = drafts.find((d) => d.draftId === draftId);
@@ -23563,6 +23681,7 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
     async dispatchIntentAction(action) {
       if (!action?.type) return null;
       assertWritable();
+      if (!studyEngine) await ensureStudyEngine();
       const customGen =
         action.type === 'card-request'
           ? typeof adapter?.requestCardDraft === 'function'
@@ -23599,7 +23718,7 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
           const reading = String(action.reading || '').trim();
           const contextTaskKey = action.contextTaskKey || null;
           const contextSentence = String(action.contextSentence || '').trim();
-          const sentenceHash = action.sentenceHash || (contextSentence ? sentenceContextHash(contextSentence) : null);
+          const sentenceHash = action.sentenceHash || (contextSentence ? studyEngine.sentenceContextHash(contextSentence) : null);
           const entry = await appendIntent('card-request', {
             surface,
             reading,
@@ -23677,14 +23796,6 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
 }
 
 function createWarmingBridge(host, preview) {
-  const emptyProjection = () => ({
-    pinnedTaskKeys: [],
-    skippedTaskKeys: [],
-    excludedTaskKeys: [],
-    taskStates: {},
-    cardRequests: {},
-    drafts: {},
-  });
   const afterReady = async (fn) => {
     await ensureSharedAdapter(host, preview);
     assertSharedHostActive(host, preview);
@@ -23698,7 +23809,7 @@ function createWarmingBridge(host, preview) {
     intentJournal: {
       readEntries: () => [],
       readDrafts: () => [],
-      readProjection: emptyProjection,
+      readProjection: emptyIntentProjection,
       isHistoricalPreviewDismissed: () => false,
       readDismissedHistoricalKeys: () => [],
       dismissHistoricalPreview: (keys = []) => afterReady((b) => b.dismissHistoricalPreview(keys)),
@@ -23751,7 +23862,7 @@ function getCorridorStudyBridge() {
   if (standaloneBridgeState.bridge && standaloneBridgeState.scopeKey === scopeKey) {
     return standaloneBridgeState.bridge;
   }
-  const intentJournal = createStandaloneIntentJournal({
+  const intentJournal = lazyStandaloneJournal({
     storage: getBridgeStorageHandle(),
     storageKey,
     learner,
@@ -23777,10 +23888,11 @@ if (typeof window !== 'undefined') {
       ),
     resolveTargetTaskKeyFor,
     draftContentHash,
-    projectReadingEncounters,
-    wordActionEligibility,
-    projectHistoricalCapturePreview,
-    orderNewCardQueue,
+    // the engine's own functions, here once it has arrived (loadAdapter, or a surface that shows the bridge)
+    projectReadingEncounters: (...args) => studyEngine.projectReadingEncounters(...args),
+    wordActionEligibility: (...args) => studyEngine.wordActionEligibility(...args),
+    projectHistoricalCapturePreview: (...args) => studyEngine.projectHistoricalCapturePreview(...args),
+    orderNewCardQueue: (...args) => studyEngine.orderNewCardQueue(...args),
     launchUngradedPracticeOnce,
     ensureCanonicalSheetData,
     getCanonicalDataState: () => ({
@@ -26298,37 +26410,40 @@ function noteEncounter(node, { article = null, from = null, now = Date.now() } =
   // Feed ordinary reader word lookups into the shared PR-5b Reading Encounters capture stream
   // (strictly outside S.srs / S.revlog so FSRS state is untouched).
   if (node?.t === 'word' && nonEmptyString(node.id) && typeof window !== 'undefined') {
-    try {
-      const bridge = getCorridorStudyBridge();
-      const lookupNode = from && !node.from ? { ...node, from } : node;
-      const rec = lookup(node.id, node.seq, node.reading);
-      const shownReading = nonEmptyString(node.reading) ? node.reading : rec?.r || '';
-      const ex = lookupNode.from ? ownSentenceExample(lookupNode) : null;
-      const contextSentence = ex?.tokens ? ex.tokens.map((t) => t.s || '').join('') : '';
-      const targetTaskKey = bridge.resolveTargetTaskKey?.(node.id, shownReading, node.seq) || null;
-      const capRes = bridge.addCapture({
-        kind: 'lookup',
-        surface: nonEmptyString(node.surface) ? node.surface : node.id,
-        lemma: node.id,
-        reading: shownReading,
-        targetTaskKey,
-        contextTaskKey: article || lookupNode.from?.passage || null,
-        contextSentence,
-        ts: now,
-      });
-      if (capRes && typeof capRes.then === 'function') {
-        void capRes.then(
-          (res) => {
-            if (res?.persistError) {
-              showReaderToast(tx('記録を保存できませんでした。', 'Could not save that lookup.'));
-            }
-          },
-          () => { /* warming host superseded or unavailable: never block encounter recording */ },
-        );
-      } else if (capRes?.persistError) {
-        showReaderToast(tx('記録を保存できませんでした。', 'Could not save that lookup.'));
-      }
-    } catch { /* capture logging never blocks durable encounter recording */ }
+    // resolved against the journal: it waits for the engine's first answer, and goes ahead without it when out of reach
+    whenStudyEngineSettled(() => {
+      try {
+        const bridge = getCorridorStudyBridge();
+        const lookupNode = from && !node.from ? { ...node, from } : node;
+        const rec = lookup(node.id, node.seq, node.reading);
+        const shownReading = nonEmptyString(node.reading) ? node.reading : rec?.r || '';
+        const ex = lookupNode.from ? ownSentenceExample(lookupNode) : null;
+        const contextSentence = ex?.tokens ? ex.tokens.map((t) => t.s || '').join('') : '';
+        const targetTaskKey = bridge.resolveTargetTaskKey?.(node.id, shownReading, node.seq) || null;
+        const capRes = bridge.addCapture({
+          kind: 'lookup',
+          surface: nonEmptyString(node.surface) ? node.surface : node.id,
+          lemma: node.id,
+          reading: shownReading,
+          targetTaskKey,
+          contextTaskKey: article || lookupNode.from?.passage || null,
+          contextSentence,
+          ts: now,
+        });
+        if (capRes && typeof capRes.then === 'function') {
+          void capRes.then(
+            (res) => {
+              if (res?.persistError) {
+                showReaderToast(tx('記録を保存できませんでした。', 'Could not save that lookup.'));
+              }
+            },
+            () => { /* warming host superseded or unavailable: never block encounter recording */ },
+          );
+        } else if (capRes?.persistError) {
+          showReaderToast(tx('記録を保存できませんでした。', 'Could not save that lookup.'));
+        }
+      } catch { /* capture logging never blocks durable encounter recording */ }
+    });
   }
   const identity = encounterIdentity(node);
   if (!identity) return Promise.resolve(false);
@@ -33801,14 +33916,14 @@ function renderWordNode(sheet, node) {
     practiceLabel.dataset.sec = 'practice';
     sheet.append(practiceLabel);
   }
-  if (!personalHost && typeof appendCanonicalWordSheetLayers === 'function') {
+  if (!personalHost && typeof appendCanonicalWordSheetLayers === 'function' && studySurfaceReady()) {
     const bridge = getCorridorStudyBridge();
     const fsrsProjection = bridge.getFsrsProjection();
     const catalog = bridge.getCatalog();
     const intentProjection = bridge.intentJournal.readProjection();
     const drafts = typeof bridge.getDraftsWithRecovery === 'function' ? bridge.getDraftsWithRecovery() : projectDraftsWithIntent(bridge.intentJournal.readDrafts(), intentProjection);
     const captures = bridge.readCaptures();
-    const encounters = projectReadingEncounters({
+    const encounters = !studyEngine ? [] : studyEngine.projectReadingEncounters({
       captures,
       intentProjection,
       fsrsProjection,
@@ -33865,7 +33980,7 @@ function renderWordNode(sheet, node) {
         go,
         toSources,
         lexicalResolver: D.lexicalResolver || null,
-        wordActionEligibility,
+        wordActionEligibility: studyEngine?.wordActionEligibility,
         encounters,
         ensureEnrichmentData: () => {
           if (!D.canonicalSheetLoaded) void ensureCanonicalSheetData({ needPartsGraph: false, rerender: true });
@@ -37301,10 +37416,12 @@ function prebuildPage(node, anchor) {
   page.dataset.builtWith = builtWith(node);
   pagePrebuilt = { key, node, page };
 }
-/** What a page built ahead knew of its node's data when it was built: its senses, its entry, its reader choice, the bank. */
+/** What a page built ahead knew of its node's data when it was built: its senses, its entry, its reader choice, the bank,
+ * and for a word whether the study engine had answered (its bridge layers wait for it). */
 function builtWith(node) {
   return [node.dictionaryReady ? 1 : 0, node.dictionaryError ? 1 : 0, String(node.seq ?? ''), node.dictionaryResolvedSeq || '',
-    node.readerChoice?.state || '', D.exampleBank?.has(node.id) ? 1 : 0].join('|');
+    node.readerChoice?.state || '', D.exampleBank?.has(node.id) ? 1 : 0,
+    node.t === 'word' ? (studyEngine ? 1 : studyEngineUnavailable ? 2 : 0) : ''].join('|');
 }
 /** Shown at last, a page built ahead takes what settled since it was built (painted once its cut ends), and a reader
  * choice that waited while its page was not on top asks again now that it is (resolveReaderChoice settles on top only). */
@@ -39770,6 +39887,16 @@ function recentLookups(limit = 5) {
 function mountWordsInboxSection(host, existingSection = null) {
   if (personalHost || typeof renderWordsInboxTabs !== 'function') return false;
   if (!existingSection && !host) return false;
+  if (!studySurfaceReady()) {
+    // the inbox keeps its place and is filled there when the engine lands (refreshWordsInboxSlot)
+    if (!existingSection) {
+      const slot = document.createElement('section');
+      slot.id = 'words-inbox-slot';
+      slot.hidden = true;
+      host.append(slot);
+    }
+    return true;
+  }
   const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
   const focusWasInside = Boolean(existingSection && activeEl && existingSection.contains(activeEl));
   const esc = (v) =>
@@ -39796,21 +39923,21 @@ function mountWordsInboxSection(host, existingSection = null) {
     ? bridge.getDraftsWithRecovery()
     : projectDraftsWithIntent(bridge.intentJournal.readDrafts(), intentProjection);
   const captures = bridge.readCaptures();
-  const encounters = projectReadingEncounters({
+  const encounters = !studyEngine ? [] : studyEngine.projectReadingEncounters({
     captures,
     intentProjection,
     fsrsProjection,
     catalog,
     drafts,
   });
-  const historicalPreview = projectHistoricalCapturePreview({
+  const historicalPreview = !studyEngine ? null : studyEngine.projectHistoricalCapturePreview({
     captures,
     intentProjection,
     catalog,
     dismissed: bridge.intentJournal.isHistoricalPreviewDismissed(),
     dismissedKeys: bridge.intentJournal.readDismissedHistoricalKeys(),
   });
-  const orderedResult = orderNewCardQueue(
+  const orderedResult = !studyEngine ? null : studyEngine.orderNewCardQueue(
     catalog.map((c) => ({ taskKey: c.taskKey, term: c.term, surface: c.form || c.term })),
     intentProjection,
     fsrsProjection,

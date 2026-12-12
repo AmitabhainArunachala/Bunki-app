@@ -51,6 +51,9 @@ const recordImports = new Map([
   ['./modules/record-core.mjs', 'core'],
   // the one schedule owner, loaded beside ts-fsrs at boot
   ['./vendor/shared-study-engine/client/vendor/srs-core.mjs', 'srsCore'],
+  // the shared engine and its host adapter, which corridor.js asks for on first need (ensureStudyEngine)
+  ['./vendor/shared-study-engine/client/engine.mjs', 'studyEngine'],
+  ['./study-engine-adapter.mjs', 'studyEngineAdapter'],
   // HOOKS r8: the one review caller and W3's help-relevance rule, installed right after it
   ['./review-caller.mjs', 'reviewCaller'],
   ['./help-relevance.mjs', 'helpRelevance'],

@@ -123,10 +123,6 @@ const SHELL = [
   'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
   // the one schedule owner every deck, review and practice asks
   'vendor/shared-study-engine/client/vendor/srs-core.mjs',
-  // PR-5b / PR-7 shared reading encounters & synced intent journal leaves
-  'vendor/shared-study-engine/client/schema/event.mjs',
-  'vendor/shared-study-engine/client/player/intent-journal.mjs',
-  'vendor/shared-study-engine/client/player/reading-encounters.mjs',
   // HOOKS r8: the one review caller, W3's help-relevance rule and its catalog, installed beside it
   'review-caller.mjs',
   'help-relevance.mjs',
