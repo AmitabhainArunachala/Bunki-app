@@ -29346,15 +29346,26 @@ function isLeech(item) {
 }
 /** Burying across surfaces (lead's ruling 10-19, srs-core): a saved word: card whose word (lemma and reading) was
  * answered in a deck or the context deck today rests until tomorrow; kanji:, sentence and question cards are other
- * skills and never rest, and a card in its learning steps keeps them. answered: srsCore.answeredToday(...). */
+ * skills and never rest, and a card in its learning steps keeps them. answered: srsCore.answeredToday(...).
+ * The card's reading is the one its grade reserves (srsWordAnswerIdentity): the core dictionary's or, for a spelling the
+ * core does not hold, its saved answer's, so another reading's mark does not rest it (a deck's 清水|きよみず leaves the
+ * card kept as しみず in the sitting). With no reading from either, any reading's mark rests it, as before. */
 function srsWordRests(item, answered) {
   if (item.t !== 'word' || !srsCore) return false;
-  return srsCore.buriedHere(answered, item.id, D.dict?.[item.id]?.r ?? null, 'corridor');
+  const core = D.dict?.[item.id]?.r;
+  if (core) return srsCore.buriedHere(answered, item.id, core, 'corridor');
+  // no surface marked this spelling today under any reading: nothing rests it, and the saved answer is not read (the
+  // queue asks this of every saved row)
+  if (!srsCore.buriedHere(answered, item.id, null, 'corridor')) return false;
+  return srsCore.buriedHere(answered, item.id, savedAnswerFor(item)?.reading || null, 'corridor');
 }
-/** a saved word card's answered-today identity (its lemma and dictionary reading): what its grade reserves under the
- * shared answer admission before it is published (never practice); null for kanji, sentence and question cards */
+/** a saved word card's answered-today identity (its lemma and its reading): what its grade reserves under the shared
+ * answer admission before it is published (never practice); null for kanji, sentence and question cards. The reading is
+ * the core dictionary's; for a spelling the core does not hold it is the reading of the card's saved answer, which is
+ * what a hook reads for the same card (hookCardFacts) and what a deck names for the same word (清水|しみず). With no
+ * reading from either, the lemma stands in for it, as before. */
 function srsWordAnswerIdentity(item) {
-  return item.t === 'word' && srsCore ? srsCore.wordIdentity(item.id, D.dict?.[item.id]?.r) : null;
+  return item.t === 'word' && srsCore ? srsCore.wordIdentity(item.id, D.dict?.[item.id]?.r || savedAnswerFor(item)?.reading) : null;
 }
 /** The new cards a sitting may take, in its order, out of the saved rows that have no card yet (`cardless`, in the order
  * they were saved). No-debt migration (PR70-P1-1): a cardless row joins the queue only when the learner explicitly
