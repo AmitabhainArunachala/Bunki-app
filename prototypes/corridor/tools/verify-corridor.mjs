@@ -165,6 +165,45 @@ async function tap(page, selector, index = 0) {
   await touchAt(page, selector, index, 0);
 }
 
+// 81480a673 moved Today and Learn to the primary tabs and added the gate to sheet headers.
+// Keep checking the saved-word count, not the separate number of cards due today.
+const todayDoor = '#tab-today:visible, #tray:visible';
+async function todayStatus(page) {
+  return page.evaluate(() => {
+    const tab = document.querySelector('#tab-today');
+    const tray = document.querySelector('#tray');
+    const label = tab?.querySelector('.primary-tab-label')?.textContent.trim() ?? tray?.querySelector('.tray-word')?.textContent.trim();
+    const name = (tab ?? tray)?.getAttribute('aria-label') ?? '';
+    const match = name.match(/(?:^| · )(\d+) saved words?$/u);
+    const kept = tab ? (match ? Number(match[1]) : !name || /^Today · \d+ cards?$/u.test(name) ? 0 : NaN)
+      : Number(tray?.dataset.count ?? NaN);
+    return { label, name, kept };
+  });
+}
+
+async function openToday(page) {
+  await page.waitForSelector(todayDoor);
+  await tap(page, todayDoor);
+  await page.waitForFunction(() => document.body.dataset.view === 'tray');
+}
+
+async function openRecord(page) {
+  await openToday(page);
+  await page.waitForSelector('#today-record');
+  if (await page.locator('#today-record:not([open])').count()) await page.locator('#today-record > summary').click();
+}
+
+async function checkSheetKeyboard(page, name) {
+  const expected = ['sheet-back', 'sheet-gate', 'ear', 'sheet-search', 'sheet-take', 'sheet-close'];
+  await page.locator('#sheet-back').focus();
+  const actual = [];
+  for (let i = 0; i < expected.length; i++) {
+    if (i) await page.keyboard.press('Tab');
+    actual.push(await page.evaluate(() => document.activeElement?.matches('#sheet .sheet-bar button.ear-mark') ? 'ear' : document.activeElement?.id));
+  }
+  check(name, actual.join(',') === expected.join(','), actual.join(' → '));
+}
+
 async function chooseDial(page, key, value) {
   await page.locator(`[data-dial="${key}:${value}"]`).click();
   await waitForAppRecord(page, (record) => record.dials?.[key] === value,
@@ -413,7 +452,7 @@ async function measureChromeTargets(page) {
       const r = n.getBoundingClientRect();
       const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
       const inBar = !!bar && bar.contains(n);
-      return { id: n.id || n.textContent.trim(), x: r.x, y: r.y, width: r.width, height: r.height,
+      return { id: n.id || (n.matches('.ear-mark') ? 'ear' : n.textContent.trim()), x: r.x, y: r.y, width: r.width, height: r.height,
         reachable: !!hit && (hit === n || n.contains(hit)), right: r.right, bottom: r.bottom, bar: inBar,
         whole: r.x >= 0 && r.right <= innerWidth && r.y >= 0 && r.bottom <= innerHeight
           && (!inBar || (!!port && r.x >= port.left && r.right <= port.right)) };
@@ -428,7 +467,9 @@ async function measureChromeTargets(page) {
       && (!popupOpen || (!!popupSave && popupSave.checkVisibility({ visibilityProperty: true })
       && rows.some(row => row.id === 'mini-take' && row.reachable && row.width >= 44 && row.height >= 44)));
     return { width: innerWidth, rows, overlaps, barSaves: barSaves.length, popupOpen, saveOwnership, port, page: pageState,
-      valid: saveOwnership && rows.length >= 7 && !overlaps.length &&
+      valid: saveOwnership && rows.length === 6 &&
+      ['back', 'bar-gate', 'ear', 'chrome-search', 'EN', popupOpen ? 'mini-take' : 'chrome-keep'].every(id => rows.some(r => r.id === id)) &&
+      !overlaps.length &&
       rows.every(r => r.width >= 44 && r.height >= 44 && r.x >= 0 && r.right <= innerWidth && r.y >= 0 && r.bottom <= innerHeight && r.reachable) };
   });
 }
@@ -566,7 +607,7 @@ async function standChrome(page, width, { selected = false } = {}) {
   });
   // Hfix-1A (item 4, the lead's ruling: one Save on screen) · while a word's stage stands, the bar's Save steps aside: it
   // keeps its slot (no door moves) but is neither seen nor reached, and the stage's Save is the one. So a selected bar
-  // stands six doors around that kept slot; an unselected bar, seven
+  // has five buttons around that kept slot. Learn and Today are now in tabs at both widths (81480a673).
   const keep = await page.evaluate(() => {
     const k = document.querySelector('#app > .chrome #chrome-keep');
     if (!k) return null;
@@ -574,12 +615,12 @@ async function standChrome(page, width, { selected = false } = {}) {
     return { aside: k.hasAttribute('data-aside'), inert: !!k.inert, hidden: getComputedStyle(k).visibility === 'hidden', x: r.x, right: r.right };
   });
   const doors = at.rows.filter(r => r.bar).map(r => r.id);
-  const count = selected ? 6 : 7;
-  const search = at.rows.find(r => r.id === 'chrome-search'), tray = at.rows.find(r => r.id === 'tray');
+  const count = selected ? 5 : 6;
+  const language = at.rows.find(r => r.id === 'EN');
   const keepAside = !selected || (!!keep && keep.aside && keep.inert && keep.hidden && !doors.includes('chrome-keep')
-    && keep.right - keep.x >= 44 && !!search && !!tray && keep.x >= search.right - 1 && keep.right <= tray.x + 1);
+    && keep.right - keep.x >= 44 && !!language && keep.x >= language.right - 1 && keep.right <= width);
   const verdict = {
-    sevenDistinctDoors: doors.length === count && new Set(doors).size === count && keepAside,
+    distinctDoors: at.valid && doors.length === count && new Set(doors).size === count && keepAside,
     learnInTabBar: !learn.door && learn.tab,
     everyDoorWhole: at.rows.every(r => r.whole),
     toolbarFits: !!at.port && at.port.scrollMax <= 0,
@@ -1250,7 +1291,9 @@ async function main() {
   // the full-length story: ごん狐 ships whole, paragraphs intact
   const gonIndex = shelfTitles.findIndex((t) => t.includes('ごん狐'));
   check('Phase 1 · ごん狐 stands on the shelf', gonIndex >= 0, `shelf index ${gonIndex}`);
-  await tap(page, '.shelf-item:not([data-recommendation])', gonIndex);
+  // Today's shelf can reorder between visits. Tap the named article itself, not a stale row index.
+  const gon = SHELF_INDEX.articles.find(article => article.title === 'ごん狐');
+  await page.locator(`${shelfText(gon.id)} .shelf-open`).click();
   await page.waitForSelector('#reader .tok', { timeout: 15000 });
   const gonText = await page.locator('#reader').innerText();
   check('Phase 1 · the story ships full-length — no 520-char excerpt',
@@ -1501,7 +1544,7 @@ async function main() {
 
   // press and hold → the seal and its strip (John #11: "right click and choose save"; G5 hold = seal): the word is kept,
   // the strip opens beside it with the word's acts; a tap anywhere else puts it away
-  const keptBefore = await page.evaluate(`Number(document.getElementById('tray')?.dataset.count ?? NaN)`);
+  const keptBefore = (await todayStatus(page)).kept;
   const takenBeforeHold = (await readAppRecord(page)).taken.length;
   await touchAt(page, '#reader .tok.content', 6, 700);
   await page.waitForSelector('#seal-strip', { timeout: 6000 }).catch(() => {});
@@ -1520,9 +1563,9 @@ async function main() {
     return m ? { role: m.getAttribute('role'), status: document.getElementById('seal-strip-status')?.textContent.trim() ?? '',
       items: [...m.querySelectorAll('[data-strip-action]')].filter((n) => !n.hidden).map((n) => n.dataset.stripAction),
       // Remove stands in the first row (lead's ruling, 2026-10-18), after Saved in Review ✓ · Show · Move… (SAVE)
-      removeBesideSaved: !!m.querySelector('.seal-strip-lists > #seal-strip-move + [data-strip-action="remove"]'),
-      kept: Number(document.getElementById('tray')?.dataset.count ?? NaN) } : null;
+      removeBesideSaved: !!m.querySelector('.seal-strip-lists > #seal-strip-move + [data-strip-action="remove"]') } : null;
   })()`);
+  if (menu) menu.kept = (await todayStatus(page)).kept;
   check('grammar · a press and hold seals the word and opens its strip', !!menu && menu.role === 'dialog' && /^Saved/u.test(menu.status) &&
     asked.mode === 'choose' && asked.review && takenWhileAsking === takenBeforeHold && takenAfterPick === takenBeforeHold + 1 &&
     // Hfix-1B (item 11): no tutor is set up on this device, so the strip carries no "Ask the tutor" (verify-hfix-rooms holds
@@ -1679,10 +1722,7 @@ async function main() {
   report.steps.push({ step: 4, name: 'kanji', shot: '04-kanji-page.png', kanjiPage });
 
   // Reach the close with a keyboard, then use the actual pointer control.
-  await page.locator('#sheet-back').focus();
-  for (let step = 0; step < 3; step++) await page.keyboard.press('Tab');
-  check('phone kanji header keeps its close in keyboard order',
-    await page.evaluate(() => document.activeElement?.id === 'sheet-close'));
+  await checkSheetKeyboard(page, 'phone kanji header keeps its close in keyboard order');
   await page.locator(await entryCloseSelector(page)).click();
   await page.waitForSelector('#sheet', { state: 'detached' });
   check('phone kanji close dismisses the full entry', await page.locator('#sheet').count() === 0);
@@ -1716,10 +1756,7 @@ async function main() {
       desktopSheet.close.right <= 1280,
       JSON.stringify(desktopSheet));
     await shoot(desktopPage, shotsDir, '04b-kanji-desktop-settled');
-    await desktopPage.locator('#sheet-back').focus();
-    for (let step = 0; step < 3; step++) await desktopPage.keyboard.press('Tab');
-    check('desktop kanji close remains keyboard reachable',
-      await desktopPage.evaluate(() => document.activeElement?.id === 'sheet-close'));
+    await checkSheetKeyboard(desktopPage, 'desktop kanji close remains keyboard reachable');
     await desktopPage.keyboard.press('Enter');
     await desktopPage.waitForSelector('#sheet', { state: 'detached' });
     check('desktop kanji keyboard close dismisses the entry', await desktopPage.locator('#sheet').count() === 0);
@@ -1760,7 +1797,7 @@ async function main() {
 
   // kanji → radical
   const markPartChip = async () => page.evaluate(`(() => {
-    const first = document.querySelector('#sheet .entry-row[data-component]');
+    const first = document.querySelector('#sheet button[data-component]');
     if (!first) return 0;
     first.dataset.probe = 'partchip';
     return 1;
@@ -1787,22 +1824,23 @@ async function main() {
   report.steps.push({ step: 4.1, name: 'radical', shot: '04b-radical-page.png', radicalPage });
 
   // radical → back out to another kanji that uses it
-  const markFamilyChip = async () => page.evaluate(`(() => {
+  const markFamilyChip = async () => page.evaluate(original => {
     const heads = [...document.querySelectorAll('#sheet .eyebrow')];
     const h = heads.find((x) => x.textContent.startsWith('kanji that contain this part'));
     if (!h) return 0;
     const chips = [...(h.nextElementSibling?.querySelectorAll('.chip') ?? [])];
-    const pick = chips[chips.length > 1 ? 1 : 0];
+    const pick = chips.find(chip => !chip.textContent.includes(original));
     if (!pick) return 0;
     pick.dataset.probe = 'familychip';
     return 1;
-  })()`);
+  }, kanjiPage.glyph);
   if (await markFamilyChip()) {
     await tap(page, '#sheet .chip[data-probe="familychip"]');
     await page.waitForTimeout(160);
   }
   hops.push(await nodeNow());
-  check('radical → another kanji that uses it', (await nodeNow()).startsWith('kanji:'), await nodeNow());
+  check('radical → another kanji that uses it', radicalPage.node.startsWith('radical:') &&
+    (await nodeNow()).startsWith('kanji:') && (await nodeNow()) !== kanjiPage.node, await nodeNow());
   await shoot(page, shotsDir, '04c-radical-to-kanji');
   report.hops = hops;
 
@@ -1815,8 +1853,9 @@ async function main() {
   await page.waitForSelector('#vocabulary-list-popover.is-drawer #mini-review', { timeout: 5000 }).catch(() => {});
   await tap(page, '#vocabulary-list-popover.is-drawer #mini-review');
   await page.waitForSelector('#vocabulary-list-popover', { state: 'detached', timeout: 5000 }).catch(() => {});
-  const taken = await page.locator('#tray').textContent();
-  check('any node can be taken into study', /^Today\s+[1-9][0-9]*$/u.test(taken.trim()), `chrome reads "${taken.trim()}"`);
+  const taken = await todayStatus(page);
+  check('any node can be taken into study', taken.label === 'Today' && taken.kept > 0 &&
+    taken.kept === (await readAppRecord(page)).taken.length, JSON.stringify(taken));
   // once saved, a press opens the same chooser to move it: Review carries the tick (aria-current), the lists follow
   await tap(page, '#sheet-take');
   await page.waitForSelector('#vocabulary-list-popover.is-drawer', { timeout: 5000 }).catch(() => {});
@@ -2062,7 +2101,7 @@ async function main() {
   await open('?entry=shelf');
   await tap(page, FIRST_TEXT);
   await settleReader(page);
-  // At 320 the bar's seven doors fit the phone whole (Learn waits in the tab bar under 360 px); at 390 its eight do.
+  // At both widths, six controls including the one visible Save must fit alongside the primary tabs.
   const chromeGeometry = [];
   for (const selected of [false, true]) {
     if (selected) {
@@ -2077,7 +2116,7 @@ async function main() {
       if (width === 320) {
         const stand = await standChrome(page, width, { selected });
         chromeGeometry.push({ selected, width, ...stand });
-        check(`reader navigation · ${width}px ${selected ? 'selected' : 'unselected'}: ${selected ? 'six doors stand whole around the bar\'s Save, which steps aside in its own slot while the stage\'s Save is the one' : 'seven doors stand whole'}, each 44 px and its own target, Learn in the tab bar, the page ${width} wide`,
+        check(`reader navigation · ${width}px ${selected ? 'selected' : 'unselected'}: ${selected ? 'five doors stand whole around the bar\'s Save, which steps aside in its own slot while the stage\'s Save is the one' : 'six doors stand whole'}, each 44 px and its own target, Learn in the tab bar, the page ${width} wide`,
           stand.valid, JSON.stringify(stand));
         continue;
       }
@@ -2086,18 +2125,25 @@ async function main() {
       check(`reader navigation · ${width}px ${selected ? 'selected' : 'unselected'} controls remain reachable`,
         geometry.valid, JSON.stringify(geometry));
       if (!selected) {
-        const learnDoor = await page.evaluate(() => !!document.querySelector('#app > .chrome > #chrome-dojo')?.checkVisibility());
-        check(`reader navigation · ${width}px the Learn door stands in the bar: it yields to the tab bar only under 360 px`, learnDoor, String(learnDoor));
+        const learn = await page.evaluate(() => !document.querySelector('#chrome-dojo')?.checkVisibility() &&
+          !!document.querySelector('#tab-learn')?.checkVisibility() && !!document.querySelector('#tab-today')?.checkVisibility());
+        check(`reader navigation · ${width}px Learn and Today remain reachable in the tab bar`, learn, String(learn));
       }
     }
   }
   report.measurements.readerChrome = chromeGeometry;
-  // the negative control: the Learn door given back at 320 px crowds the bar past the phone. Its last door no longer
-  // stands whole, while the toolbar's own scroller (G6's safety net) still keeps the page 320 wide.
-  const learnBack = await page.addStyleTag({ content: 'body.has-primary-tabs:not(.zen) #app > .chrome > #chrome-dojo { display: inline-flex !important; }' });
+  // The former duplicate Learn button no longer exists. Inject a real extra-wide one for the overflow control.
+  const learnBack = await page.evaluateHandle(() => {
+    const extra = document.createElement('button');
+    extra.id = 'chrome-dojo';
+    extra.textContent = 'Learn';
+    extra.style.cssText = 'display:inline-flex !important;min-width:220px !important';
+    document.querySelector('#chrome-keep').before(extra);
+    return extra;
+  });
   // (the walk left the word's stage standing: the bar is measured as a selected one)
   const crowded = await standChrome(page, 320, { selected: true });
-  check('reader navigation · a 320px bar given its Learn door back no longer stands whole, and the page stays 320 wide',
+  check('reader navigation · a 320px bar crowded by an extra Learn button no longer stands whole, and the page stays 320 wide',
     !crowded.valid && !crowded.verdict.learnInTabBar && !crowded.verdict.toolbarFits && !crowded.verdict.everyDoorWhole
       && crowded.verdict.viewportWidth, JSON.stringify(crowded));
   await learnBack.evaluate(n => n.remove());
@@ -2168,7 +2214,7 @@ async function main() {
   await page.waitForSelector('#stroke-page:not([data-minimal="on"]) .stroke-bar');
   await barCheck('writing room', '#stroke-page .stroke-bar');
   await open('?entry=shelf');
-  await tap(page, '#chrome-dojo');
+  await tap(page, '#tab-learn');
   await page.waitForSelector('[data-study-door="guided"]');
   await tap(page, '[data-study-door="guided"]');
   await page.waitForSelector('.guided-room .gs-bar');
@@ -2249,7 +2295,7 @@ async function main() {
   // The month of real use speaks through the tray: a note commits through the
   // guarded boundary as an obslog row, survives a reload, and rides the record.
   await open('?entry=shelf');
-  await tap(page, '#tray');
+  await openRecord(page);
   await page.waitForSelector('#note-input', { timeout: 5000 });
   await page.fill('#note-input', '読み物のふりがなが小さい');
   await tap(page, '#note-send');
@@ -2265,7 +2311,7 @@ async function main() {
     noteRow.count >= 1 && noteRow.kind === 'note' && noteRow.key === 'op' && noteRow.text === '読み物のふりがなが小さい',
     JSON.stringify(noteRow));
   await open('?entry=shelf');
-  await tap(page, '#tray');
+  await openRecord(page);
   await page.waitForSelector('#note-input', { timeout: 5000 });
   const noteBack = await page.evaluate(
     `[...document.querySelectorAll('.note-log .note-row')].some((n) => n.textContent.includes('読み物のふりがなが小さい'))`,
@@ -2279,12 +2325,17 @@ async function main() {
   // path — the sound itself is judged by ears, not by this suite.
   await open('?entry=shelf');
   await tap(page, FIRST_TEXT);
-  // 2026-09-30: the voice is locked (Kore; Charon second). F (the lead's ruling, 2026-10-18; was: the bar folds to its
-  // one mark, dimmed, its note — out of sight — the description naming the locked voices): with no Kore clip for this
-  // article the reader draws no listen mark at all — no dead control, nothing to press, nothing to focus, no device
-  // voice offered. The row stays only as an empty hidden place (a late manifest can arm it in place)
-  await page.waitForSelector('.listen-row.is-pending', { state: 'attached', timeout: 15000 });
-  const listenBefore = await page.evaluate(`({
+  // 4f324b65e adds live narration to unrecorded articles. Check the shipped control first,
+  // then independently test the no-layer fallback on the same unrecorded article.
+  await page.waitForSelector('#listen-open');
+  check('reader · the voice layer offers a single listen control', await page.locator('#listen-open:visible').count() === 1);
+  const fallback = await context.newPage();
+  await fallback.route('**/modules/voice-layer.mjs', route => route.abort('failed'));
+  await fallback.goto(`${base}/index.html?entry=shelf`);
+  await fallback.waitForFunction(() => document.body.dataset.ready === '1');
+  await tap(fallback, FIRST_TEXT);
+  await fallback.waitForSelector('.listen-row.is-pending', { state: 'attached', timeout: 15000 });
+  const listenBefore = await fallback.evaluate(`({
     controls: document.querySelectorAll('#listen-open, #listen-toggle, #listen-voice, #listen-note').length,
     hidden: !!document.querySelector('.listen-row.is-pending')?.hidden,
     drawn: [...document.querySelectorAll('.listen-row')].some((row) => row.checkVisibility()),
@@ -2292,8 +2343,9 @@ async function main() {
     // the voice's own places: the listen row and the instrument line it would end (the article's text is not a voice)
     text: [...document.querySelectorAll('.listen-row, .reader-head')].map((node) => node.textContent).join(' '),
   })`);
+  await fallback.close();
   // D13b (2026-09-25): no device voice and no automatic voice — and now nothing to press where there is nothing to hear
-  check('reader · with no approved recording no listen mark is drawn and nothing offers to play',
+  check('reader · with no voice layer or approved recording no listen mark is drawn and nothing offers to play',
     listenBefore.controls === 0 && listenBefore.hidden && !listenBefore.drawn && listenBefore.stops === 0 &&
       !/device voice|端末の声|F1/u.test(listenBefore.text),
     JSON.stringify({ ...listenBefore, text: listenBefore.text.slice(0, 80) }));
@@ -2328,31 +2380,33 @@ async function main() {
   // ------------------------------------------------- v1.1 operator feedback
   console.log('\n— v1.1 · bilingual chrome and layered depth');
   await open('?entry=shelf');
+  const todayEn = await todayStatus(page);
   const biChrome = await page.evaluate(`(() => ({
     backEn: /back/i.test(document.querySelector('#back')?.textContent ?? ''),
-    trayEn: /^Today [0-9]+$/u.test(document.querySelector('#tray')?.textContent ?? ''),
-    chromeCjk: /[\\u3040-\\u30ff\\u3400-\\u9fff]/u.test(['#back', '#tray'].map((sel) => document.querySelector(sel)?.textContent ?? '').join(' ')),
+    chromeCjk: /[\\u3040-\\u30ff\\u3400-\\u9fff]/u.test(['#back', '#tab-today', '#tray'].map((sel) => document.querySelector(sel)?.textContent ?? '').join(' ')),
     segEn: document.querySelector('#lang [data-lang="bi"]')?.textContent === 'EN',
-    segJa: document.querySelector('#lang [data-lang="ja"]')?.textContent === '日本語',
-    active: document.querySelector('#lang [data-lang="bi"]')?.getAttribute('aria-pressed'),
+    active: document.querySelector('#lang button')?.dataset.lang,
   }))()`);
   check('language law · navigation is English by default (a learner can steer)',
-    biChrome.backEn && biChrome.trayEn && !biChrome.chromeCjk && biChrome.active === 'true',
-    `back carries "back", lists keeps its count, chrome CJK=${biChrome.chromeCjk}, EN active=${biChrome.active}`);
-  check('v1.2 · the language toggle reads exactly EN | 日本語',
-    biChrome.segEn && biChrome.segJa, `EN=${biChrome.segEn} 日本語=${biChrome.segJa}`);
+    biChrome.backEn && todayEn.label === 'Today' && todayEn.kept === (await readAppRecord(page)).taken.length &&
+      !biChrome.chromeCjk && biChrome.active === 'bi', JSON.stringify({ ...biChrome, todayEn }));
 
-  await page.locator('#lang [data-lang="ja"]').click();
-  await page.waitForTimeout(200);
-  const jaChrome = await page.evaluate(`(() => {
-    const latin = (sel) => /[a-z]/i.test(document.querySelector(sel)?.textContent ?? '');
-    return { back: latin('#back'), tray: latin('#tray'), active: document.querySelector('#lang [data-lang="ja"]')?.getAttribute('aria-pressed') };
-  })()`);
+  // 81480a673 replaced the two simultaneous segments with a single current-language button.
+  await page.locator('#lang button[data-lang="bi"]').click();
+  await page.waitForSelector('#lang button[data-lang="ja"]');
+  const jaChrome = await page.evaluate(() => ({
+    back: document.querySelector('#back')?.textContent,
+    today: document.querySelector('#tab-today .primary-tab-label, #tray .tray-word')?.textContent,
+    segJa: document.querySelector('#lang [data-lang="ja"]')?.textContent === '日本語',
+    active: document.querySelector('#lang button')?.dataset.lang,
+  }));
+  check('v1.2 · the language toggle reads exactly EN | 日本語',
+    biChrome.segEn && jaChrome.segJa, `EN=${biChrome.segEn} 日本語=${jaChrome.segJa}`);
   check('v1.1 · 日本語のみ strips the chrome back to immersion mode',
-    !jaChrome.back && !jaChrome.tray && jaChrome.active === 'true',
-    `after toggling: back latin=${jaChrome.back}, lists latin=${jaChrome.tray}`);
-  await page.locator('#lang [data-lang="bi"]').click();
-  await page.waitForTimeout(200);
+    jaChrome.back?.includes('戻る') && jaChrome.today === '今日' && !/[a-z]/i.test(jaChrome.back) && jaChrome.active === 'ja',
+    JSON.stringify(jaChrome));
+  await page.locator('#lang button[data-lang="ja"]').click();
+  await page.waitForSelector('#lang button[data-lang="bi"]');
 
   const layered = await page.evaluate(`(() => ({
     layered: document.body.classList.contains('v-depth-layered'),
@@ -2375,7 +2429,14 @@ async function main() {
   await open('?entry=shelf');
   await openShelfTools(page);
   await tap(page, '#grammar-link');
-  await page.waitForTimeout(250);
+  // db798d0eb paginates the index. Expand it via the learner's control and require progress each time.
+  await page.waitForSelector('[data-grammar]');
+  const moreGrammar = page.locator('#grammar-show-more');
+  while (await moreGrammar.count()) {
+    const before = await page.locator('[data-grammar]').count();
+    await moreGrammar.click();
+    await page.waitForFunction(n => document.querySelectorAll('[data-grammar]').length > n, before);
+  }
   const grammarIndex = await page.locator('[data-grammar]').count();
   check('v1.2 · the grammar dictionary stands (original content, N5/N4 backbone)',
     grammarIndex >= 55, `${grammarIndex} entries in the index`);
@@ -2417,8 +2478,10 @@ async function main() {
     .catch(() => {});
   await page.waitForTimeout(800);
   await tap(page, '#sheet [data-kanjirow]');
-  await page.waitForSelector('#strokes path', { timeout: 6000 }).catch(() => {});
-  const strokeCount = await page.locator('#strokes path').count();
+  await page.locator('#strokes-door').click();
+  const strokes = page.locator('#stroke-page .stroke-ink path');
+  await strokes.first().waitFor({ state: 'attached' });
+  const strokeCount = await strokes.count();
   check('v1.2 · the kanji page draws its stroke order (KanjiVG)',
     strokeCount >= 3, `${strokeCount} strokes rendered`);
   await shoot(page, shotsDir, '11-v12-kanji-strokes');
@@ -2993,7 +3056,7 @@ async function main() {
   await page.waitForSelector('#archive-link');
   await tap(page, '#archive-link');
   await page.waitForSelector('.archive-year', { timeout: 15000 });
-  const archiveSub = await page.locator('.shelf-snippet.intro').textContent();
+  const archiveSub = await page.locator('.shelf-archive .shelf-title-line').textContent();
   check('the stack opens: hundreds of articles, year-folded, rights named',
     /\d{3}/.test(archiveSub) && /CC BY 2.5/.test(archiveSub) && (await page.locator('.archive-year').count()) >= 15,
     archiveSub.trim().slice(0, 70));
@@ -3258,13 +3321,20 @@ async function main() {
   await page.locator('[data-dial="furigana:1"]').dispatchEvent('click'); // restore the baseline
   await page.waitForTimeout(200);
 
+  // Keep the captured sentence in the sitting. A generic Start can schedule an unrelated card instead.
+  const sentenceCard = (await readAppRecord(page)).taken.find(t => t.t === 'word' && t.ctx?.scope === 'sent');
+  assert(sentenceCard, 'the word saved with its sentence must still be in Today');
   // into the review room: the queue may open on a kanji card from an
   // earlier step — grade through to the first WORD card, whose answer face
   // must carry living sentences (chosen context via its article's async
   // load, or bank via its shard)
   await tap(page, '#back');
-  await page.waitForSelector('#tray');
-  await tap(page, '#tray');
+  await openToday(page);
+  if (!Number.isFinite(sentenceCard.started)) {
+    const key = `word:${sentenceCard.id}`;
+    await page.locator(`[data-srs-start=${JSON.stringify(key)}]`).click();
+    await waitForAppRecord(page, record => record.taken.some(t => t.t === 'word' && t.id === sentenceCard.id && Number.isFinite(t.started)));
+  }
   await page.waitForSelector('#review-start');
   await tap(page, '#review-start');
   await page.waitForSelector('#reveal, .review-cloze', { timeout: 10000 });
@@ -3364,12 +3434,12 @@ async function main() {
     JSON.stringify(afterUntake));
   await page.locator(await entryCloseSelector(page)).dispatchEvent('click');
   await page.waitForTimeout(200);
-  await tap(page, '#tray');
+  await openToday(page);
   await page.waitForTimeout(200);
   check('R2-B · the deck no longer offers the card — the tray stands honestly empty',
     (await page.locator('.sem-empty').count()) === 1 && (await page.locator('#review-start').count()) === 0,
     'no review door on an empty deck');
-  await tap(page, '#back');
+  await tap(page, '#tab-read');
   await page.waitForTimeout(200);
   await openShelfTools(page);
   await page.fill('#search', '学校');
@@ -3395,7 +3465,7 @@ async function main() {
   // lists are born, renamed and deleted on the lists surface itself
   await page.locator(await entryCloseSelector(page)).dispatchEvent('click');
   await page.waitForTimeout(200);
-  await tap(page, '#tray');
+  await openToday(page);
   await page.waitForSelector('#list-maker-field');
   await page.locator('#list-maker-make').click();
   await page.waitForTimeout(150);
@@ -3418,7 +3488,7 @@ async function main() {
     emptyErr === 'true' && dupeState.lists.length === 1 && dupeState.lists[0] === '読書' && dupeState.invalid === 'true' && dupeState.hint.length > 0,
     `lists=${JSON.stringify(dupeState.lists)} · dupe hint "${dupeState.hint}"`);
   await open('?entry=shelf');
-  await tap(page, '#tray');
+  await openToday(page);
   await page.waitForSelector('.list-op');
   const persisted = await evaluateAppRecord(page, `(() => {
     const e = record;
@@ -3748,8 +3818,7 @@ async function main() {
   check('R2-A · real dues come most-overdue first; started fresh after; legacy absent',
     JSON.stringify(dueOrder) === JSON.stringify(['word:電話', 'word:手帳', 'word:学校', 'word:大人']),
     dueOrder.join(' → '));
-  await page.waitForSelector('#tray');
-  await tap(page, '#tray');
+  await openToday(page);
   await page.waitForSelector('#review-start');
   const trayBefore = await page.evaluate(`(() => ({
     button: document.getElementById('review-start').textContent,
@@ -3791,8 +3860,7 @@ async function main() {
     };
   })()`));
   await open('?entry=shelf');
-  await page.waitForSelector('#tray');
-  await tap(page, '#tray');
+  await openToday(page);
   await page.waitForSelector('#review-start');
   const anchorIso = await evaluateAppRecord(page,
     `record.srs['word:学校'].last_review`,
@@ -3846,8 +3914,7 @@ async function main() {
   })()`);
   await restoreAppFixture(page, await r2aFixture());
   await open('?entry=shelf');
-  await page.waitForSelector('#tray');
-  await tap(page, '#tray');
+  await openToday(page);
   await page.waitForSelector('#review-start');
   const truthBtn = await page.locator('#review-start').textContent();
   const truthCounts = await page.evaluate(`[...document.querySelectorAll('#deck-counts .deck-count-n')].map((n) => Number(n.textContent))`);
@@ -3881,8 +3948,9 @@ async function main() {
   // rule today's queue after a full reboot — reviews a day caps the button
   await restoreAppFixture(page, await r2aFixture());
   await open('?entry=shelf');
-  await page.waitForSelector('#tray');
-  await tap(page, '#tray');
+  await openRecord(page);
+  const detail = page.locator('#today-detail > button[aria-expanded="false"]');
+  if (await detail.count()) await detail.click();
   await page.waitForSelector('#srs-prefs-toggle');
   await page.locator('#srs-prefs-toggle').click();
   await page.waitForSelector('[data-pref-down="reviewsPerDay"]');
@@ -3918,8 +3986,7 @@ async function main() {
   const prefsAfterReload = await page.evaluate(`window.__KAIRO_SRS__.prefs()`);
   const todayAfterReload = await page.evaluate(`window.__KAIRO_SRS__.today()`);
   const dueWithZeroNew = await page.evaluate(`window.__KAIRO_SRS__.dueKeys()`);
-  await page.waitForSelector('#tray');
-  await tap(page, '#tray');
+  await openToday(page);
   await page.waitForSelector('#review-start');
   const cappedBtn = await page.locator('#review-start').textContent();
   check('R2-A · the chosen pacing survives reboot and rules today\'s queue',
@@ -3956,8 +4023,7 @@ async function main() {
     };
   })()`));
   await open('?entry=shelf');
-  await page.waitForSelector('#tray');
-  await tap(page, '#tray');
+  await openToday(page);
   await page.waitForSelector('#review-start');
   await tap(page, '#review-start');
   await page.waitForSelector('#reveal', { timeout: 10000 });
@@ -4078,7 +4144,7 @@ async function main() {
   // A protected record requires a reload; the next explicit sitting presents
   // the same ungraded card face down again.
   await open('?entry=shelf');
-  await tap(page, '#tray');
+  await openToday(page);
   await page.waitForSelector('#review-start');
   await tap(page, '#review-start');
   await page.waitForSelector('#reveal');
@@ -4138,7 +4204,8 @@ async function main() {
   // A reverted build rebuilds <main> and loses the marker set here.
   await open('?entry=shelf');
   await page.evaluate(`(document.querySelector('main').dataset.renderProbe = 'kept')`);
-  await page.locator('#theme-seal').click();
+  await page.locator('#bar-gate').click();
+  await page.locator('#nav-look').click();
   await page.waitForSelector('.world-picker');
   await page.locator('.world-stone', { hasText: '墨' }).click();
   await page.waitForTimeout(250);
@@ -4152,7 +4219,7 @@ async function main() {
     sumiSwap.theme === 'sumi' && sumiSwap.kept === 'kept' &&
       sumiSwap.seal === '墨' && sumiSwap.stored === 'sumi',
     JSON.stringify(sumiSwap));
-  await page.locator('#theme-seal').click();
+  await page.locator('#nav-look').click();
   await page.waitForSelector('.world-picker');
   await page.locator('.world-stone', { hasText: '藍' }).click();
   await page.waitForTimeout(250);
@@ -4251,8 +4318,7 @@ async function main() {
     return e;
   })()`));
   await open('?entry=shelf');
-  await page.waitForSelector('#tray');
-  await tap(page, '#tray');
+  await openToday(page);
   await page.waitForSelector('#review-start');
   const trayTruth = await page.evaluate(`(() => {
     const btn = document.querySelector('#review-start');
@@ -4268,9 +4334,9 @@ async function main() {
   check('the tray never contradicts itself — a closed review door names its when',
     trayTruth.disabled &&
       (trayTruth.todayN === 0
-        ? /予定なし|nothing due yet/.test(trayTruth.label)
+        ? /予定なし|Nothing due yet/u.test(trayTruth.label)
         : /このあと|later today/.test(trayTruth.forecast) &&
-          /いまは予定なし|nothing due right now/.test(trayTruth.label)),
+          /いまは予定なし|Nothing due right now/u.test(trayTruth.label)),
     JSON.stringify(trayTruth));
   await shoot(page, shotsDir, '19-tray-later-today');
 
@@ -4287,10 +4353,7 @@ async function main() {
   // (a) from a word sheet: one press closes the sheet and hands the reader
   // back its exact place
   await open('?entry=shelf');
-  const gonIx3b = await page.evaluate(
-    `[...document.querySelectorAll('.shelf-item:not([data-recommendation]) .shelf-title')].findIndex((n) => n.textContent.includes('ごん狐'))`,
-  );
-  await tap(page, '.shelf-item:not([data-recommendation])', Math.max(gonIx3b, 0));
+  await page.locator(`${shelfText(gon.id)} .shelf-open`).click();
   await settleReader(page);
   await page.evaluate('window.scrollTo(0, 600)');
   await page.waitForTimeout(200);
@@ -4500,10 +4563,10 @@ async function main() {
   await page.waitForTimeout(200);
   const shelfYKept = await page.evaluate('Math.round(window.scrollY)');
   await page.evaluate(`document.getElementById('archive-link').click()`);
-  await page.waitForTimeout(400);
+  await page.waitForSelector('.archive-year');
   await page.evaluate(`(() => {
     const toggles = [...document.querySelectorAll('.archive-year')];
-    const num = (t) => Number((t.textContent.match(/·\\s*([0-9]+)/) || [0, 0])[1]);
+    const num = (t) => Number(t.querySelector('.shelf-row-count').textContent);
     let best = toggles[0];
     for (const t of toggles) if (num(t) > num(best)) best = t;
     best.click();
@@ -4625,7 +4688,7 @@ async function main() {
   const paramsBefore = await page.evaluate(`window.__KAIRO_SRS__.params()`);
   // import the full dry-run REPORT: the door unwraps candidatePin and keeps
   // the training-review count as honest provenance
-  await tap(page, '#tray');
+  await openRecord(page);
   await page.waitForSelector('#import-file', { state: 'attached' });
   // A successful parameter import reloads the document after committing.
   // Observe that load before starting a native read in the replacement page.
@@ -4645,7 +4708,7 @@ async function main() {
       paramsAfter.basedOnReviews === 500 &&
       String(paramsAfter.source).startsWith(candidateR3D.parameterSetId),
     `custom=${paramsAfter.custom} · basedOnReviews=${paramsAfter.basedOnReviews} · ${paramsAfter.source}`);
-  await tap(page, '#tray');
+  await openToday(page);
   await page.waitForSelector('.tray-line');
   await page.locator('.tray-line').first().click();
   await page.waitForSelector('#sheet');
@@ -4665,7 +4728,7 @@ async function main() {
   const badPathR3D = join(badDirR3D, 'bad-params.json');
   writeFileSync(badPathR3D, JSON.stringify({ ...candidateR3D, w: candidateR3D.w.slice(0, 20) }));
   await open('?entry=shelf');
-  await tap(page, '#tray');
+  await openRecord(page);
   await page.waitForSelector('#import-file', { state: 'attached' });
   const beforeBadPrefsR3D = (await readAppRecord(page)).srsPrefs;
   await page.setInputFiles('#import-file', badPathR3D);
@@ -4834,13 +4897,13 @@ async function main() {
     trailWordsOnly.srs === 0 && trailWordsOnly.revlog === 0, JSON.stringify(trailWordsOnly));
   await page.locator(await entryCloseSelector(page)).dispatchEvent('click');
   await page.waitForTimeout(200);
-  await tap(page, '#tray');
-  await page.waitForSelector('.rest-toggle');
+  await openToday(page);
+  await page.waitForSelector('.tray-line[data-kept-key="word:学校"] .rest-toggle:not(.srs-start)');
   // The rest row can sit below the fold; place its hit region before measuring.
-  await page.locator('.rest-toggle').first()
+  await page.locator('.tray-line[data-kept-key="word:学校"] .rest-toggle:not(.srs-start)').first()
     .evaluate((button) => button.scrollIntoView({ block: 'center' }));
   const restBox = await page.evaluate(`(() => {
-    const b = document.querySelector('.rest-toggle');
+    const b = document.querySelector('.tray-line[data-kept-key="word:学校"] .rest-toggle:not(.srs-start)');
     const r = b.getBoundingClientRect();
     const before = getComputedStyle(b, '::before');
     return { w: Math.round(r.width), h: Math.round(r.height),
@@ -4859,7 +4922,7 @@ async function main() {
     edgeY >= 0 && edgeY < restViewport.height,
   `rest edge must be inside viewport: ${JSON.stringify({ x: restBox.cx, y: edgeY, viewport: restViewport })}`);
   assert(await page.evaluate(({ x, y }) => {
-    const target = document.querySelector('.rest-toggle');
+    const target = document.querySelector('.tray-line[data-kept-key="word:学校"] .rest-toggle:not(.srs-start)');
     return target !== null && document.elementFromPoint(x, y) === target;
   }, { x: restBox.cx, y: edgeY }), 'rest edge must hit the intended rest button');
   await page.mouse.click(restBox.cx, edgeY);
@@ -4989,7 +5052,7 @@ async function main() {
   await tap(page, '#lessons-link');
   await page.waitForSelector('.lesson-row');
   const lessonBreadth = await page.evaluate(`({
-    jlptHeads: [...document.querySelectorAll('.list-head')].filter((n) => /^N[1-5]/.test(n.textContent.trim())).length,
+    jlptHeads: [...document.querySelectorAll('.lesson-lane[data-lesson-section^="word:"] .learn-head .learn-h')].filter((n) => /^N[1-5]/.test(n.textContent.trim())).length,
     kanken: [...document.querySelectorAll('.eyebrow')].some((n) => n.textContent.includes('Kanji Kentei')),
   })`);
   check('R4-B · the lesson lanes keep their breadth — JLPT levels and the 漢検 grades',
@@ -5184,8 +5247,7 @@ async function main() {
     },
   })`));
   await open('?entry=shelf');
-  await page.waitForSelector('#tray');
-  await tap(page, '#tray');
+  await openToday(page);
   await page.waitForSelector('#aiq-resume');
   await page.evaluate(`document.querySelector('#aiq-resume').click()`);
   await page.waitForSelector('.aiq-q');
@@ -5199,8 +5261,7 @@ async function main() {
   await page.evaluate(`[...document.querySelectorAll('.lesson-option')][1].click()`);
   await page.waitForSelector('#aiq-next:not([disabled])', { state: 'attached', timeout: 15000 });
   await open('?entry=shelf');
-  await page.waitForSelector('#tray');
-  await tap(page, '#tray');
+  await openToday(page);
   await page.waitForSelector('#aiq-resume');
   await page.evaluate(`document.querySelector('#aiq-resume').click()`);
   await page.waitForSelector('#aiq-next');
