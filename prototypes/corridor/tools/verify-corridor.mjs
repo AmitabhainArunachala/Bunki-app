@@ -1570,6 +1570,7 @@ async function main() {
     asked.mode === 'choose' && asked.review && takenWhileAsking === takenBeforeHold && takenAfterPick === takenBeforeHold + 1 &&
     // Hfix-1B (item 11): no tutor is set up on this device, so the strip carries no "Ask the tutor" (verify-hfix-rooms holds
     // the strip with a tutor set up, where it returns)
+    keptBefore === takenBeforeHold && menu.kept === takenAfterPick &&
     menu.kept === keptBefore + 1 && menu.items.join(',') === 'remove,entry,sentence,copy' && menu.removeBesideSaved,
     JSON.stringify({ keptBefore, asked, takenBeforeHold, takenWhileAsking, takenAfterPick, ...menu }));
   // "anywhere else": a point on the page's own margin, beside the text, that carries no control
@@ -2329,8 +2330,15 @@ async function main() {
   // then independently test the no-layer fallback on the same unrecorded article.
   await page.waitForSelector('#listen-open');
   check('reader · the voice layer offers a single listen control', await page.locator('#listen-open:visible').count() === 1);
-  const fallback = await context.newPage();
-  await fallback.route('**/modules/voice-layer.mjs', route => route.abort('failed'));
+  const fallbackContext = await browser.newContext(contextOptions);
+  await silenceBrowserAudio(fallbackContext);
+  await fallbackContext.addInitScript(() => { localStorage.setItem('kairo-word-ladder-demo-v1', '1'); });
+  const fallback = await fallbackContext.newPage();
+  let voiceBlocked = false;
+  await fallback.route('**/modules/voice-layer.mjs', async route => {
+    await route.abort('failed');
+    voiceBlocked = true;
+  });
   await fallback.goto(`${base}/index.html?entry=shelf`);
   await fallback.waitForFunction(() => document.body.dataset.ready === '1');
   await tap(fallback, FIRST_TEXT);
@@ -2343,10 +2351,10 @@ async function main() {
     // the voice's own places: the listen row and the instrument line it would end (the article's text is not a voice)
     text: [...document.querySelectorAll('.listen-row, .reader-head')].map((node) => node.textContent).join(' '),
   })`);
-  await fallback.close();
+  await fallbackContext.close();
   // D13b (2026-09-25): no device voice and no automatic voice — and now nothing to press where there is nothing to hear
   check('reader · with no voice layer or approved recording no listen mark is drawn and nothing offers to play',
-    listenBefore.controls === 0 && listenBefore.hidden && !listenBefore.drawn && listenBefore.stops === 0 &&
+    voiceBlocked && listenBefore.controls === 0 && listenBefore.hidden && !listenBefore.drawn && listenBefore.stops === 0 &&
       !/device voice|端末の声|F1/u.test(listenBefore.text),
     JSON.stringify({ ...listenBefore, text: listenBefore.text.slice(0, 80) }));
 
@@ -2432,11 +2440,14 @@ async function main() {
   // db798d0eb paginates the index. Expand it via the learner's control and require progress each time.
   await page.waitForSelector('[data-grammar]');
   const moreGrammar = page.locator('#grammar-show-more');
+  const grammarDeadline = Date.now() + 30000;
   while (await moreGrammar.count()) {
+    assert(Date.now() < grammarDeadline, 'grammar pagination must reach the end of the index');
     const before = await page.locator('[data-grammar]').count();
-    await moreGrammar.click();
-    await page.waitForFunction(n => document.querySelectorAll('[data-grammar]').length > n, before);
+    await moreGrammar.click({ timeout: 5000 });
+    await page.waitForFunction(n => document.querySelectorAll('[data-grammar]').length > n, before, { timeout: 5000 });
   }
+  assert.equal(await moreGrammar.count(), 0, 'all grammar pages are open');
   const grammarIndex = await page.locator('[data-grammar]').count();
   check('v1.2 · the grammar dictionary stands (original content, N5/N4 backbone)',
     grammarIndex >= 55, `${grammarIndex} entries in the index`);
@@ -4512,7 +4523,7 @@ async function main() {
     await page.evaluate(() => { window.__r3bDocument = 'private-dive'; });
     const before = await r3bState();
     assert(!before.dived && before.depth === '' && !before.mini && !before.sheet, 'Private dive starts at bare depth zero');
-    const hub = await page.waitForFunction(() => {
+    const freshHub = () => {
       const now = performance.now(), seen = new Set(), options = [];
       const rects = [...document.querySelectorAll('#drift-layer .word,#drift-layer .glyph,#drift-layer .part')]
         .map(n => n.getBoundingClientRect());
@@ -4531,8 +4542,49 @@ async function main() {
         }
       }
       return options.sort((a, b) => b.clearance - a.clearance).find(h => h.clearance >= 12) || null;
-    }, null, { timeout: 6000 });
-    const point = await hub.jsonValue();
+    };
+    // The near words mask the hub ink (hubFar). If the opening view has no
+    // clear sun, pan on bare water, then read only fresh paint. A tap is
+    // delivered exactly once, after staging, never repeated on a miss.
+    const panWater = async (direction) => {
+      const origin = await page.evaluate((sign) => {
+        const rects = [...document.querySelectorAll('#drift-layer .word,#drift-layer .glyph,#drift-layer .part')]
+          .map(n => n.getBoundingClientRect());
+        let best = null;
+        for (let y = 330; y <= 620; y += 12) for (let inset = 52; inset <= 132; inset += 12) {
+          const x = sign > 0 ? inset : innerWidth - inset;
+          if (document.elementFromPoint(x, y)?.id !== 'sky') continue;
+          const clearance = Math.min(...rects.map(r => Math.hypot(Math.max(r.left-x, 0, x-r.right), Math.max(r.top-y, 0, y-r.bottom))));
+          if (!best || clearance > best.clearance) best = { x, y, clearance };
+        }
+        window.__r3bPan = null;
+        addEventListener('pointerdown', event => {
+          window.__r3bPan = { trusted: event.isTrusted, type: event.pointerType, target: event.target.id };
+        }, { capture: true, once: true });
+        return best && { x: best.x - visualViewport.offsetLeft, y: best.y - visualViewport.offsetTop, clearance: best.clearance };
+      }, direction);
+      assert(origin?.clearance >= 12, 'Private dive has open water for a native pan');
+      const cdp = await context.newCDPSession(page);
+      try {
+        for (const dx of [0, 32, 64, 96, 128, 160, 192, 193]) {
+          await cdp.send('Input.dispatchTouchEvent', { type: dx ? 'touchMove' : 'touchStart', touchPoints: [
+            { x: origin.x + direction * dx, y: origin.y - dx, radiusX: 6, radiusY: 6, force: 1 },
+          ] });
+          await page.waitForTimeout(32);
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      } finally { await cdp.detach(); }
+      const contact = await page.evaluate(() => window.__r3bPan);
+      assert(contact?.trusted && contact.type === 'touch' && contact.target === 'sky', `Native sky pan: ${JSON.stringify(contact)}`);
+      await page.waitForTimeout(1000);
+    };
+    let point = await page.evaluate(freshHub);
+    for (const direction of [1, -1]) {
+      if (point) break;
+      await panWater(direction);
+      point = await page.evaluate(freshHub);
+    }
+    assert(point, 'A freshly painted native canvas hub is clear after at most two pans');
     await page.evaluate(() => {
       window.__r3bPointer = null;
       addEventListener('pointerdown', event => { window.__r3bPointer = {
