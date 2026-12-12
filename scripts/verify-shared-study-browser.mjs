@@ -337,23 +337,40 @@ try {
       await narrowFrame.locator('[data-reveal]').tap();
       await narrowFrame.locator('[data-study=back]').waitFor();
       assert.equal(await narrowFrame.locator('[data-grade]').count(), 4);
-      const passage = narrowFrame.locator('[data-passage=passage]').first();
-      const glyphSize = (node) => parseFloat(window.getComputedStyle(node).fontSize);
-      const baseSize = await passage.evaluate(glyphSize);
-      const currentTask = await narrowFrame.evaluate(
-        () => bunkiSharedStudy.app.read().current.entry.taskKey,
-      );
+      // Re-query on every poll: the passage node can be replaced while a
+      // sample is pending, so a cached handle may read detached layout.
+      const readPassage = async (multiplier) => {
+        const handle = await narrowFrame.waitForFunction(
+          (expected) => {
+            const multiplierStyle = window.getComputedStyle(document.documentElement);
+            if (multiplierStyle.getPropertyValue('--reading-multiplier').trim() !== expected) {
+              return false;
+            }
+            const node = document.querySelector('[data-study=back] [data-passage=passage]');
+            if (!node?.isConnected) return false;
+            const size = parseFloat(window.getComputedStyle(node).fontSize);
+            if (!Number.isFinite(size) || size <= 0) return false;
+            if (!node.isConnected) return false;
+            const taskKey = bunkiSharedStudy.app.read().current?.entry?.taskKey;
+            if (!taskKey) return false;
+            return { size, taskKey };
+          },
+          multiplier,
+          { timeout: 10000 },
+        );
+        try {
+          return await handle.jsonValue();
+        } finally {
+          await handle.dispose();
+        }
+      };
+      const { size: baseSize, taskKey: currentTask } = await readPassage('1');
       await narrowPage.evaluate(() => {
         document.documentElement.dataset.readingSize = '150';
       });
-      await narrowFrame.waitForFunction(
-        () =>
-          window
-            .getComputedStyle(document.documentElement)
-            .getPropertyValue('--reading-multiplier')
-            .trim() === '1.5',
-      );
-      assert.equal(await passage.evaluate(glyphSize), baseSize * 1.5);
+      const enlarged = await readPassage('1.5');
+      assert.equal(enlarged.size, baseSize * 1.5);
+      assert.equal(enlarged.taskKey, currentTask);
       assert.equal(
         await narrowFrame.evaluate(() => bunkiSharedStudy.app.read().current.entry.taskKey),
         currentTask,

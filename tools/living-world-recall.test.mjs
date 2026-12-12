@@ -131,10 +131,11 @@ describe('Living World plain recall', () => {
       return;
     await action('to-master').click();
     for (const choice of await page.locator('[data-el="s1-choices"] button').all()) {
-      if (await action('s1-next').isVisible()) break;
+      if ((await action('s1-next').isVisible()) || (await action('s2-next').isVisible())) break;
       await choice.click();
     }
-    await action('s1-next').click();
+    // Step 1 advances automatically after 1.5 seconds and can disappear before a click lands.
+    await action('s2-next').waitFor({ state: 'visible' });
     if (
       text !== '学校' &&
       (!(await action('s2-next').isVisible()) || !(await action('s2-next').isEnabled()))
