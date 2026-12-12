@@ -8601,6 +8601,11 @@ html:not(#\#):not(#\#):not(#\#) #sheet .lens-door.lens-door-kanji {
   font-size: 0.95rem;
   line-height: 1.4;
 }
+/* with no Kodansha block between them, the head of the shelf and its rows are parted by one rule */
+.canonical-kanji-sheet :is(.kj-books-radical, .kj-books-note) + .kj-books-dl {
+  margin-top: 12px;
+  border-top: 1px solid var(--color-line, var(--line));
+}
 .canonical-kanji-sheet .kj-book-row {
   display: flex;
   flex-wrap: wrap;
