@@ -1001,7 +1001,7 @@ const CORRIDOR_MUTANTS = {
   'corridor-no-reservation': [["        if (!reserve(item.kind === 'word' ? srsCore.itemIdentity(item) : null)) {", '        if (false) {']],
   'corridor-false-ack': [["    if (!recordWritable(epoch) || outcome.replayUiEffects !== true) return { outcome: 'published', acknowledged: false };", "    if (!recordWritable(epoch) || outcome.replayUiEffects !== true) return { outcome: 'not-published', acknowledged: false };"]],
   'corridor-durable-unknown': [["outcome.targetCommitDurable === true ? 'published' : 'uncertain'", "'uncertain'"]],
-  'corridor-declined-alerts': [["    if (error?.code === PRODUCER_DECLINED) return { outcome: 'not-published', acknowledged: false, reason: error.reason };\n", '']],
+  'corridor-declined-alerts': [["    if (error?.code === 'producer-declined') return { outcome: 'not-published', acknowledged: false, reason: error.reason };\n", '']],
   'review-no-recheck': [["    if (answered && item.t === 'word' && (!prevRec || prevRec.state === srsCore.REVIEW) && srsWordRests(item, answered)) decline('answered-elsewhere');\n", '']],
   'review-unlocked': [["      locks: globalThis.navigator?.locks || null,\n      clock: () => new Date(),\n      storage: globalThis.localStorage,\n      where: 'corridor',", "      locks: { request: (name, run) => run() },\n      clock: () => new Date(),\n      storage: globalThis.localStorage,\n      where: 'corridor',"]],
   'review-stale-clock': [["      clock: () => new Date(),\n      storage: globalThis.localStorage,\n      where: 'corridor',", "      clock: ((sampled) => () => sampled)(new Date()),\n      storage: globalThis.localStorage,\n      where: 'corridor',"]],
