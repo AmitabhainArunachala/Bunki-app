@@ -8698,3 +8698,8 @@ html #sheet .kj-book details.official-iji-dokun-fold[data-official-iji-dokun='ka
 .canonical-kanji-sheet .official-iji-meta {
   margin-bottom: 4px;
 }
+
+/* --- Sources: a source whose whole name is written in kanji is still a link a hand must be able to read --- */
+#sheet .entry-sources a.credit-link-kanji {
+  font-size: max(18px, 1em);
+}

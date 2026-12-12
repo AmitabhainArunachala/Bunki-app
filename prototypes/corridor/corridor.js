@@ -31963,16 +31963,20 @@ export function creditSources(sheet, credits) {
     line.dataset.japaneseLookup = 'off';
     line.append(document.createTextNode(`${tx('用例', 'Examples')}: `));
     if (/^https:\/\//u.test(credit.url || '')) {
-      // a name written in kanji stays plain text and its address is the link (DESIGN-LAW §4.5: no kanji inside a
-      // control at fine-print size); a name in Latin letters is the link itself, as before
-      const named = !/\p{Script=Han}/u.test(credit.attribution);
-      const link = named ? el('a', null, credit.attribution)
-        : el('a', null, credit.url.replace(/^https:\/\//u, '').replace(/\/$/u, ''));
+      // DESIGN-LAW §4.5 · no kanji inside a control at fine-print size, and the line reads as it always did: a name
+      // that opens in Latin letters links by that opening, the rest following as text; a name written in kanji from
+      // its first character is the link whole, at the study size (.credit-link-kanji)
+      const kanji = /\p{Script=Han}/u.test(credit.attribution);
+      const japaneseFrom = credit.attribution.search(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      const lead = kanji && japaneseFrom > 0 ? credit.attribution.slice(0, japaneseFrom).trimEnd() : '';
+      const linked = kanji && lead ? lead : credit.attribution;
+      const link = el('a', null, linked);
       link.href = credit.url;
       link.target = '_blank';
       link.rel = 'noreferrer';
-      if (!named) line.append(document.createTextNode(`${credit.attribution} · `));
+      if (kanji && !lead) link.classList.add('credit-link-kanji');
       line.append(link);
+      if (linked !== credit.attribution) line.append(document.createTextNode(credit.attribution.slice(linked.length)));
     } else line.append(document.createTextNode(credit.attribution));
     if (credit.licence && !credit.attribution.includes(credit.licence)) line.append(document.createTextNode(` · ${credit.licence}`));
     lines.push(line);
