@@ -44,7 +44,8 @@ const EVIDENCE_DIR = resolveCorridorEvidence();
 // since 2026-09-28 the shelf leads with the newest news. "The first text" is
 // the index's own first row, addressed by id, never by shelf position.
 const SHELF_INDEX = JSON.parse(readFileSync(resolve(CORRIDOR_DIR, 'data/articles/index.json'), 'utf8'));
-const shelfText = (id) => `.shelf-item[data-passage="${id}"]:not([data-recommendation])`;
+// Continue repeats a bookmarked story. Its collection row can instead be in today’s six.
+const shelfText = (id) => `.shelf-item[data-passage="${id}"]:not(.shelf-continue *)`;
 const FIRST_TEXT = shelfText(SHELF_INDEX.articles[0].id);
 
 const VIEWPORT = { width: 390, height: 844 };
@@ -4396,21 +4397,21 @@ async function main() {
 
   // (b) Hosted taps use the shared reading/stage/page visit. Device Back
   // must fold every rung on the SAME occurrence without leaving this document.
-  const r3bState = () => page.evaluate(() => ({
+  const r3bState = (tab = page) => tab.evaluate(() => ({
     stamp: window.__r3bDocument, view: document.body.dataset.view, history: history.state,
     active: document.getElementById('drift-layer')?.classList.contains('active'),
     mini: document.querySelector('#mini .mini-word')?.textContent ?? null,
     sheet: document.querySelector('#sheet')?.dataset.node ?? null,
     dived: document.body.classList.contains('drift-dived'), depth: document.getElementById('depth')?.textContent,
   }));
-  const r3bTouch = async (point) => {
-    const offset = await page.evaluate(() => ({ x: visualViewport?.offsetLeft || 0, y: visualViewport?.offsetTop || 0 }));
-    const cdp = await context.newCDPSession(page);
+  const r3bTouch = async (point, tab = page) => {
+    const offset = await tab.evaluate(() => ({ x: visualViewport?.offsetLeft || 0, y: visualViewport?.offsetTop || 0 }));
+    const cdp = await tab.context().newCDPSession(tab);
     try {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [
         { x: point.x - offset.x, y: point.y - offset.y, radiusX: 6, radiusY: 6, force: 1 },
       ] });
-      await page.waitForTimeout(60);
+      await tab.waitForTimeout(60);
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     } finally { await cdp.detach(); }
   };
@@ -4499,7 +4500,12 @@ async function main() {
   // (b2) The retained PRIVATE sky dive is still a separate Back obligation.
   // Observe real hub-sprite paint calls (as verify-drift-hunt does), then one
   // native touch enters the rendered hub. No app-state/API dive or tap loop.
-  await context.addInitScript(() => {
+  // The private journey has its own existing-device profile. Hosted rungs,
+  // prior zoom and reader bookmarks must not determine the camera for this test.
+  const diveContext = await browser.newContext(contextOptions);
+  await silenceBrowserAudio(diveContext);
+  await diveContext.addInitScript(() => { localStorage.setItem('kairo-word-ladder-demo-v1', '1'); });
+  await diveContext.addInitScript(() => {
     window.__r3bHubs = [];
     const symbols = new WeakMap(), proto = window.CanvasRenderingContext2D.prototype;
     const fillText = proto.fillText, drawImage = proto.drawImage;
@@ -4517,11 +4523,15 @@ async function main() {
     };
   });
   try {
-    await open('?entry=drift');
-    await page.waitForSelector('#drift-layer[data-record-state="active"]');
-    await page.waitForTimeout(2200);
-    await page.evaluate(() => { window.__r3bDocument = 'private-dive'; });
-    const before = await r3bState();
+    const divePage = await diveContext.newPage();
+    divePage.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+    divePage.on('pageerror', (e) => consoleErrors.push(`pageerror: ${e.message}`));
+    await divePage.goto(`${base}/index.html?entry=drift`, { waitUntil: 'load' });
+    await divePage.waitForFunction('document.body.dataset.ready === "1"', null, { timeout: 30000 });
+    await divePage.waitForSelector('#drift-layer[data-record-state="active"]');
+    await divePage.waitForTimeout(2200);
+    await divePage.evaluate(() => { window.__r3bDocument = 'private-dive'; });
+    const before = await r3bState(divePage);
     assert(!before.dived && before.depth === '' && !before.mini && !before.sheet, 'Private dive starts at bare depth zero');
     const freshHub = () => {
       const now = performance.now(), seen = new Set(), options = [];
@@ -4547,7 +4557,7 @@ async function main() {
     // clear sun, pan on bare water, then read only fresh paint. A tap is
     // delivered exactly once, after staging, never repeated on a miss.
     const panWater = async (direction) => {
-      const origin = await page.evaluate((sign) => {
+      const origin = await divePage.evaluate((sign) => {
         const rects = [...document.querySelectorAll('#drift-layer .word,#drift-layer .glyph,#drift-layer .part')]
           .map(n => n.getBoundingClientRect());
         // Touch adjustment can snap a contact outside the level rail onto it.
@@ -4568,48 +4578,50 @@ async function main() {
         return best && { x: best.x - visualViewport.offsetLeft, y: best.y - visualViewport.offsetTop, clearance: best.clearance };
       }, direction);
       assert(origin?.clearance >= 12, 'Private dive has open water for a native pan');
-      const cdp = await context.newCDPSession(page);
+      const cdp = await diveContext.newCDPSession(divePage);
       try {
         for (const dx of [0, 32, 64, 96, 128, 160, 192, 193]) {
           await cdp.send('Input.dispatchTouchEvent', { type: dx ? 'touchMove' : 'touchStart', touchPoints: [
             { x: origin.x + direction * dx, y: origin.y - dx, radiusX: 6, radiusY: 6, force: 1 },
           ] });
-          await page.waitForTimeout(32);
+          await divePage.waitForTimeout(32);
         }
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       } finally { await cdp.detach(); }
-      const contact = await page.evaluate(() => window.__r3bPan);
+      const contact = await divePage.evaluate(() => window.__r3bPan);
       assert(contact?.trusted && contact.type === 'touch' && contact.target === 'sky', `Native sky pan: ${JSON.stringify(contact)}`);
-      await page.waitForTimeout(1000);
+      await divePage.waitForTimeout(1000);
     };
-    let point = await page.evaluate(freshHub);
+    let point = await divePage.evaluate(freshHub);
     for (const direction of [1, -1]) {
       if (point) break;
       await panWater(direction);
-      point = await page.evaluate(freshHub);
+      point = await divePage.evaluate(freshHub);
     }
     assert(point, 'A freshly painted native canvas hub is clear after at most two pans');
-    await page.evaluate(() => {
+    await divePage.evaluate(() => {
       window.__r3bPointer = null;
       addEventListener('pointerdown', event => { window.__r3bPointer = {
         trusted: event.isTrusted, type: event.pointerType, node: event.target.closest('.word,.glyph,.part')?.className ?? null,
       }; }, { capture: true, once: true });
     });
-    await r3bTouch(point);
-    const actual = await page.evaluate(() => window.__r3bPointer);
+    await r3bTouch(point, divePage);
+    const actual = await divePage.evaluate(() => window.__r3bPointer);
     assert(actual?.trusted && actual.type === 'touch' && !actual.node, `Native canvas hub target: ${JSON.stringify(actual)}`);
-    await page.waitForFunction(label => document.body.classList.contains('drift-dived') &&
+    await divePage.waitForFunction(label => document.body.classList.contains('drift-dived') &&
       document.getElementById('depth')?.textContent === label, point.label, { timeout: 5000 });
-    const dived = await r3bState();
+    const dived = await r3bState(divePage);
     const entered = dived.stamp === before.stamp && dived.dived && dived.depth === point.label && dived.history?.bunkiWalk?.v === 1;
     check('R3-B · native canvas hub enters exactly one private sky level', entered, JSON.stringify({ point, actual, dived }));
-    await page.goBack(); await page.waitForTimeout(800);
-    const returned = await r3bState();
+    await divePage.goBack(); await divePage.waitForTimeout(800);
+    const returned = await r3bState(divePage);
     check('R3-B · device Back from a private dive surfaces one level, never leaves the water',
       entered && returned.stamp === before.stamp && returned.view === 'drift' && returned.active &&
       !returned.dived && returned.depth === '' && !returned.mini && !returned.sheet, JSON.stringify(returned));
   } catch (error) {
     check('R3-B · private dive native setup and return complete', false, error.stack || String(error));
+  } finally {
+    await diveContext.close();
   }
 
   // (c) the archive keeps BOTH scroll contexts across Back — the year list
