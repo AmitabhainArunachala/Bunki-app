@@ -230,7 +230,7 @@ export const FLAGSHIP_WORDS = {
     distractors: ['かんじょう', 'せいてん', 'しずか'],
   },
   静か: {
-    word: '静か', reading: 'しずか', altReadings: ['せい'],
+    word: '静か', reading: 'しずか', altReadings: [],
     meaning: 'quiet, peaceful', primaryKanji: '静', radical: '争',
     parts: [{ char: '静', role: 'still · calm' }, { char: 'か', role: 'descriptive ending' }],
     slotBefore: '', slotAfter: 'か',
@@ -338,6 +338,16 @@ function inferRadPos(radChar) {
   return 'left';
 }
 
+/**
+ * The readings a typed answer is judged against: those of the term the prompt SHOWS, and only ones attested for it.
+ * A single kanji answers to its own on and kun readings. A word answers to its whole-word reading and to the
+ * alternates its own record lists, never to the readings of one of its kanji. An empty list means the shown term
+ * has no attested reading: it is then looked at, never judged, and nothing about it reaches the schedule.
+ */
+export function acceptedReadings(entry) {
+  return [entry?.reading, ...(entry?.altReadings || [])].filter(Boolean);
+}
+
 export function resolveLivingEntry(text, host) {
   const clean = String(text || '').trim();
   if (!clean) return null;
@@ -360,7 +370,11 @@ export function resolveLivingEntry(text, host) {
     return {
       tier: 2, kind: 'kanji', term: w ? w.word : k.char, primaryKanji: k.char,
       reading: w ? w.reading : kataToHira(k.kunyomi !== '—' ? k.kunyomi : k.onyomi.split('・')[0]),
-      altReadings: [...(w?.altReadings || []), ...k.onyomi.split('・'), k.kunyomi].filter((x) => x && x !== '—'),
+      // The prompt shows the flagship WORD (清 shows 清水), so the answer is judged on that word's readings;
+      // the kanji's own readings answer only when the kanji itself is what is shown.
+      altReadings: w
+        ? [...(w.altReadings || [])]
+        : [...k.onyomi.split('・'), k.kunyomi].filter((x) => x && x !== '—'),
       meaning: w ? w.meaning : k.meaning,
       wordSpec: w, kanjiSpec: k, familyId: k.familyId,
       familyChars: FAMILY_MEMBERS[k.familyId] || [k.char],
@@ -393,7 +407,12 @@ export function resolveLivingEntry(text, host) {
 
   // For single kanji, prefer pure hiragana reading!
   const rawKanjiRead = kataToHira(kRec?.kun?.[0] || kRec?.on?.[0] || '').replace(/\..*$/, '');
-  const wordReading = kataToHira(wRec?.reading || rawKanjiRead);
+  // A word is read by its own record or not at all: with no attested whole-word reading nothing is borrowed from
+  // its first kanji, the reading stays empty and the entry is never judged (acceptedReadings).
+  const wordReading = isSingleKanji ? rawKanjiRead : kataToHira(wRec?.reading || '').trim();
+  const wordAltReadings = !isSingleKanji && wordReading && Array.isArray(wRec?.altReadings)
+    ? wRec.altReadings.map((x) => kataToHira(x).trim())
+    : [];
   const wordMeaning = wRec?.meaning || kMean || clean;
 
   const distractorRads = DISTRACTOR_POOL.filter((r) => r !== rad.char && RADICAL_INFO[r]?.name !== rad.name).slice(0, 4);
@@ -411,7 +430,9 @@ export function resolveLivingEntry(text, host) {
   const slotBefore = slotIdx > 0 ? clean.slice(0, slotIdx) : '';
   const slotAfter = slotIdx >= 0 ? clean.slice(slotIdx + 1) : '';
 
-  const distractorReadings = host.findReadingDistractors?.(wordReading, 3, isSingleKanji) || ['かん', 'しん', 'せい'];
+  const distractorReadings = wordReading
+    ? host.findReadingDistractors?.(wordReading, 3, isSingleKanji) || ['かん', 'しん', 'せい']
+    : [];
 
   // Clean beginner sentence fallback using a real everyday word when no short example exists!
   const exWord = beginnerWord ? `${beginnerWord.word}（${beginnerWord.reading}）` : clean;
@@ -420,18 +441,28 @@ export function resolveLivingEntry(text, host) {
     : `きょうは「${clean}」をゆっくりおぼえよう。`);
   const warmEn = warmEx?.en || (beginnerWord
     ? `You see ${primaryChar} (${kMean || wordMeaning}) inside the everyday word ${beginnerWord.word} (${beginnerWord.reading} · ${beginnerWord.meaning}).`
-    : `${clean} (${wordReading}) means "${wordMeaning}".`);
+    : wordReading
+      ? `${clean} (${wordReading}) means "${wordMeaning}".`
+      : `Bunki has no confirmed reading for ${clean} yet.`);
   const coldJa = coldEx?.ja || (beginnerWord
     ? `「${beginnerWord.word}」は「${beginnerWord.meaning}」という意味です。`
-    : `「${clean}」のよみかたをこたえてみよう。`);
+    : wordReading
+      ? `「${clean}」のよみかたをこたえてみよう。`
+      : `「${clean}」をそのまま見てみよう。`);
   const coldEn = coldEx?.en || (beginnerWord
     ? `${beginnerWord.word} means "${beginnerWord.meaning}".`
-    : `Read ${clean} directly from plain ink.`);
+    : wordReading
+      ? `Read ${clean} directly from plain ink.`
+      : `Look at ${clean} in plain ink.`);
 
   return {
     tier: 1, kind: isSingleKanji ? 'kanji' : 'word', term: clean, primaryKanji: primaryChar,
     reading: wordReading,
-    altReadings: [...onArr, ...kunArr, ...(kRec?.kun || []).map((x) => String(x).replace(/\..*$/, ''))].filter(Boolean),
+    // The first kanji's on and kun readings answer a single-kanji prompt only; a word takes the alternates its own
+    // record lists and nothing else.
+    altReadings: isSingleKanji
+      ? [...onArr, ...kunArr, ...(kRec?.kun || []).map((x) => String(x).replace(/\..*$/, ''))].filter(Boolean)
+      : wordAltReadings.filter(Boolean),
     meaning: wordMeaning, beginnerWord,
     hasScene: false, hasBlender3D: false,
     radical: rad, familyId: `rad:${rad.char}`, familyChars,
