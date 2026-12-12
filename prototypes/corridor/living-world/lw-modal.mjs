@@ -9,7 +9,7 @@
 import { LwBackdropGL, LwReliefGL } from './lw-gl.mjs';
 import { LwAudio } from './lw-foley.mjs';
 import { LwTensionOverlay } from './lw-particles.mjs';
-import { resolveLivingEntry, FLAGSHIP_KANJI, radicalMeta } from './lw-data.mjs';
+import { resolveLivingEntry, acceptedReadings, FLAGSHIP_KANJI, radicalMeta } from './lw-data.mjs';
 import { romajiToHiragana, normalizeReadingAnswer } from '../modules/romaji-kana.mjs';
 
 const HERE = new URL('.', import.meta.url);
@@ -223,13 +223,13 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
             <div class="lw-s4-acts">
               <button type="button" class="lw-pill" data-act="s2-hear">${SPK_SVG}<span>Hear sentence</span></button>
               <button type="button" class="lw-pill" data-act="toggle-furi" data-el="btn-furi"><span>Furigana: On</span></button>
-              <button type="button" class="lw-cta" data-act="s2-next"><span>Try plain recall →</span></button>
+              <button type="button" class="lw-cta" data-act="s2-next"><span data-el="s2-next-lbl">Try plain recall →</span></button>
             </div>
           </div>
 
           <!-- Step 3: Uncued Plain Print Recall (Zero Spoilers, Pure Hiragana!) -->
           <div class="lw-spanel lw-hidden" data-spanel="3">
-            <div class="lw-skicker">Step 3 of 3 · Recall From Plain Print</div>
+            <div class="lw-skicker" data-el="s3-kicker">Step 3 of 3 · Recall From Plain Print</div>
             <p class="lw-passage" data-el="s3-pass" lang="ja"></p>
             <p class="lw-en" data-el="s3-en"></p>
             <div class="lw-plain-row">
@@ -239,11 +239,20 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
               <button type="button" class="lw-ear" data-act="s3-ear" title="Hear pronunciation" aria-label="Hear pronunciation">${SPK_SVG}</button>
             </div>
             <form class="lw-form" data-el="s3-form" autocomplete="off">
-              <input type="text" class="lw-input" data-el="s3-input" placeholder="Type romaji or tap below" autocapitalize="off" autocorrect="off" spellcheck="false">
+              <input type="text" class="lw-input" data-el="s3-input" placeholder="Type in romaji or kana" autocapitalize="off" autocorrect="off" spellcheck="false">
               <button type="submit" class="lw-cta-ink">Check</button>
             </form>
-            <div class="lw-chips" data-el="s3-chips"></div>
+            <!-- The choices hold the answer: they stay out of the page until the learner asks, and asking is help -->
+            <div class="lw-hint-row" data-el="s3-help-row">
+              <button type="button" class="lw-link-btn" data-act="s3-choices">Show choices (counts as help)</button>
+            </div>
+            <div class="lw-chips lw-hidden" data-el="s3-chips"></div>
             <p class="lw-fb" data-el="s3-fb">Read the underlined Japanese with no color hints — your answer updates Bunki’s real review schedule.</p>
+            <!-- A term with no attested reading is only looked at: nothing to answer, nothing recorded -->
+            <div class="lw-s4-acts lw-hidden" data-el="s3-look-acts">
+              <button type="button" class="lw-cta-ink" data-act="close"><span>Done — back to page</span></button>
+              <button type="button" class="lw-pill" data-act="to-craft"><span>Review parts again</span></button>
+            </div>
           </div>
 
           <!-- Settled Result + Real Bunki FSRS-6 Sync (ONLY reachable after genuine Step 3 recall!) -->
@@ -310,6 +319,18 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   let s3Solved = false;
   let s3WrongCount = 0;
   let s3Help = [];
+  // Only a term with an attested reading of its own is judged (lw-data acceptedReadings); any other is looked at.
+  const isJudged = () => acceptedReadings(cur).length > 0;
+  // Reading help the learner asked for on the recall step, kept by entry for as long as this room is open: stepping
+  // back into the step, or over to another entry and back, does not unsay that the answer was shown.
+  const s3Given = new Map();
+  const s3Key = () => cur.term; // the term the prompt shows: 清 and 清水 both show 清水 and share its answer
+  const s3ChoicesGiven = () => (s3Given.get(s3Key()) || []).some((row) => row.what === 'multiple-choice-chips');
+  function noteReadingHelp(what) {
+    const row = { what, reveals: ['reading'], at: Date.now() };
+    s3Given.set(s3Key(), [...(s3Given.get(s3Key()) || []), row]);
+    s3Help.push({ ...row });
+  }
   let lastRating = 3;
   let lastElapsed = 0;
   let lastAnsweredAt = 0;
@@ -431,6 +452,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       historyStack.push({ term: cur.kind === 'kanji' ? cur.primaryKanji : cur.term, view, step });
     }
     cur = next;
+    s3Solved = false; // an answer belongs to the entry it was given for
     anim.pullLocked = false; anim.pullTarget = 0;
     el('btn-hold').textContent = 'Pull Apart';
     el('drawer').classList.add('lw-hidden');
@@ -445,6 +467,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     const restored = resolveLivingEntry(prev.term, host);
     if (!restored) { close(); return; }
     cur = restored;
+    s3Solved = false;
     anim.pullLocked = false; anim.pullTarget = 0;
     el('btn-hold').textContent = 'Pull Apart';
     el('drawer').classList.add('lw-hidden');
@@ -633,6 +656,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     const w = cur.wordSpec;
     const r = cur.radical;
     const radPos = k.radPos || 'left';
+    dialog.querySelector('.lw-sbtn[data-step="3"]').textContent = isJudged() ? '3 · Recall' : '3 · Look';
 
     if (step === 1) {
       s1Solved = false; s1PreviewSlug = null; s1WrongFlash = 0;
@@ -734,12 +758,15 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
         chBox.append(b);
       }
     } else if (step === 2) {
-      const targetHtml = `<span class="lw-trace" data-live-trace style="--trace-c:${r.color};--trace-a:0.95"><ruby>${cur.term}<rt>${cur.reading}</rt></ruby></span>`;
+      // no attested reading: the term stands bare, with no reading borrowed for it
+      const traced = cur.reading ? `<ruby>${cur.term}<rt>${cur.reading}</rt></ruby>` : cur.term;
+      const targetHtml = `<span class="lw-trace" data-live-trace style="--trace-c:${r.color};--trace-a:0.95">${traced}</span>`;
       const pEl = el('s2-pass');
       pEl.innerHTML = renderPassageHtml(cur.term, w.warmRuby, w.warmPassage, targetHtml);
       pEl.classList.toggle('no-furi', !showFurigana);
       el('btn-furi').textContent = showFurigana ? 'Furigana: On' : 'Furigana: Off';
       el('s2-en').textContent = w.warmEnglish || '';
+      el('s2-next-lbl').textContent = isJudged() ? 'Try plain recall →' : 'See it in plain print →';
       setTimeout(() => {
         const sp = dialog.querySelector('[data-live-trace]');
         if (sp) sp.style.setProperty('--trace-a', '0.18');
@@ -748,8 +775,9 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       s3Solved = false;
       s3StartTs = performance.now();
       s3WrongCount = 0;
-      s3Help = [];
+      s3Help = (s3Given.get(s3Key()) || []).map((row) => ({ ...row }));
       lastAnsweredAt = 0;
+      const judged = isJudged();
       const targetHtml = `<span class="lw-plain-target">${cur.term}</span>`;
       const pEl = el('s3-pass');
       // Surrounding hard kanji can keep gentle furigana while TARGET word stays 100% plain uncued ink!
@@ -758,27 +786,25 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       el('s3-en').textContent = w.coldEnglish || '';
       el('s3-word').textContent = cur.term;
       el('s3-mean').textContent = cur.meaning;
+      el('s3-kicker').textContent = judged ? 'Step 3 of 3 · Recall From Plain Print' : 'Step 3 of 3 · Plain Print';
 
+      // A term with no attested reading of its own is shown to be looked at: no field, no verdict, no schedule.
       const inp = el('s3-input');
-      inp.value = ''; inp.disabled = false;
-      inp.placeholder = 'Type romaji or tap below';
-      el('s3-fb').textContent = 'Read the underlined Japanese in plain ink — your answer updates Bunki’s real review schedule.';
+      inp.value = ''; inp.disabled = !judged;
+      el('s3-form').classList.toggle('lw-hidden', !judged);
+      el('s3-help-row').classList.toggle('lw-hidden', !judged);
+      el('s3-look-acts').classList.toggle('lw-hidden', judged);
+      el('s3-fb').textContent = judged
+        ? 'Read the underlined Japanese in plain ink — your answer updates Bunki’s real review schedule.'
+        : `Bunki has no confirmed reading for ${cur.term}, so there is nothing to check here. Look at it in plain print; your review schedule is not changed.`;
 
+      // The choices hold the answer, so uncued recall starts without them: they enter the page only when the
+      // learner asks (showS3Choices), and asking is recorded as help. Once asked for, they stay for this entry.
       const chipsBox = el('s3-chips');
       chipsBox.innerHTML = '';
-      const chips = [cur.reading, ...(w.distractors || [])].filter(Boolean);
-      const uniqueChips = [...new Set(chips)].sort(
-        (a, b) => ((a.charCodeAt(0) + cur.term.charCodeAt(0)) % 7) - ((b.charCodeAt(0) + cur.term.charCodeAt(0)) % 7),
-      );
-      for (const rd of uniqueChips) {
-        const cb = document.createElement('button');
-        cb.type = 'button';
-        cb.className = 'lw-chip';
-        cb.textContent = rd;
-        cb.addEventListener('click', () => { inp.value = rd; submitPlain(rd, cb); });
-        chipsBox.append(cb);
-      }
-      setTimeout(() => { try { inp.focus(); } catch { /* ignore */ } }, 90);
+      chipsBox.classList.add('lw-hidden');
+      if (judged && s3ChoicesGiven()) renderS3Choices();
+      if (judged) setTimeout(() => { try { inp.focus(); } catch { /* ignore */ } }, 90);
     } else if (step === 4) {
       void renderSettledAndSyncFsrs();
     }
@@ -787,18 +813,48 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     resizeAll();
   }
 
+  // Asking for the choices is help that shows the answer. The exposure is recorded first, in the scheduler's own
+  // terms (srs-core decideReview: help revealing the tested facet before the answer grades Again), and only then
+  // do the choices enter the page. What follows, typing what is now visible or pressing the right choice, is an
+  // assisted answer and never a recall.
+  function showS3Choices() {
+    if (view !== 'master' || step !== 3 || s3Solved || s3ChoicesGiven() || !isJudged()) return;
+    noteReadingHelp('multiple-choice-chips');
+    renderS3Choices();
+    try { el('s3-input').focus(); } catch { /* ignore */ }
+  }
+
+  function renderS3Choices() {
+    const inp = el('s3-input');
+    const chipsBox = el('s3-chips');
+    chipsBox.innerHTML = '';
+    const chips = [cur.reading, ...(cur.wordSpec.distractors || [])].filter(Boolean);
+    const uniqueChips = [...new Set(chips)].sort(
+      (a, b) => ((a.charCodeAt(0) + cur.term.charCodeAt(0)) % 7) - ((b.charCodeAt(0) + cur.term.charCodeAt(0)) % 7),
+    );
+    for (const rd of uniqueChips) {
+      const cb = document.createElement('button');
+      cb.type = 'button';
+      cb.className = 'lw-chip';
+      cb.textContent = rd;
+      cb.addEventListener('click', () => { inp.value = rd; submitPlain(rd, cb); });
+      chipsBox.append(cb);
+    }
+    chipsBox.classList.remove('lw-hidden');
+    el('s3-help-row').classList.add('lw-hidden');
+    el('s3-fb').textContent = 'Choices shown. This now counts as an assisted answer: it is recorded as help, not as a recall.';
+  }
+
   function submitPlain(raw, clickedBtn = null) {
-    if (s3Solved) return;
+    if (s3Solved || !isJudged()) return;
     const cleaned = normalizeReadingAnswer(raw);
     if (!cleaned) return;
-    const accepted = [cur.reading, ...(cur.altReadings || [])].filter(Boolean).map(normalizeReadingAnswer);
+    const accepted = acceptedReadings(cur).map(normalizeReadingAnswer);
     if (accepted.includes(cleaned)) {
       s3Solved = true;
       el('s3-input').disabled = true;
       const now = Date.now();
-      if (clickedBtn) {
-        s3Help.push({ what: 'multiple-choice-chips', reveals: [], at: now });
-      }
+      // no row is added for a pressed choice: the choices were recorded as reading help when they were shown
       lastAnsweredAt = now;
       lastElapsed = Math.max(300, performance.now() - s3StartTs);
       lastRating = s3WrongCount > 0 ? 1 : (lastElapsed < 2200 ? 4 : lastElapsed < 4800 ? 3 : 2);
@@ -814,6 +870,10 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   }
 
   async function reportToRealBunkiFsrs() {
+    // only an answer that was judged, for the entry it was given for, is ever reported
+    if (!s3Solved || !isJudged()) {
+      return { write: false, reason: 'not-judged', line: 'Nothing was checked, so your review schedule is unchanged.' };
+    }
     if (!window.__KAIRO_HOOKS__?.report) {
       return { write: false, reason: 'unavailable', line: 'Standalone preview — FSRS hook not attached.' };
     }
@@ -918,7 +978,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       if (on) audio.playCue(cur.kanjiSpec.effect);
     } else if (act === 'voice' || act === 'voice-kanji') {
       if (view === 'master' && step === 3 && !s3Solved) {
-        s3Help.push({ what: 'audio-reading', reveals: ['reading'], at: Date.now() });
+        noteReadingHelp('audio-reading');
       }
       const spoken = (view === 'master' && step === 2)
         ? cur.wordSpec.warmPassage
@@ -961,9 +1021,11 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       audio.speak(cur.wordSpec.warmPassage);
     } else if (act === 's2-next') {
       enterStep(3);
+    } else if (act === 's3-choices') {
+      showS3Choices();
     } else if (act === 's3-ear') {
       if (view === 'master' && step === 3 && !s3Solved) {
-        s3Help.push({ what: 'audio-reading', reveals: ['reading'], at: Date.now() });
+        noteReadingHelp('audio-reading');
       }
       audio.speak(cur.term);
     } else if (act === 'enroll-srs') {
