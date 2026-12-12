@@ -920,7 +920,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       badge.textContent = 'Not on your review shelf yet';
       line.textContent = res.line || 'Add this item to Bunki Review so plain-print recall updates your real FSRS schedule.';
       if (host.enrollItem) {
-        enrollBtn.textContent = `Add "${cur.term}" to Bunki Review & Record`;
+        enrollBtn.textContent = `Add "${cur.term}" to Bunki Review`;
         enrollBtn.disabled = false;
         enrollBtn.classList.remove('lw-hidden');
       }
@@ -1043,7 +1043,9 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
         el('s4-fsrs-badge').textContent = res2?.write ? 'Enrolled & Graded in Bunki FSRS-6' : 'Added to Bunki Review';
         el('s4-fsrs-line').textContent = info
           ? `Added to your Bunki Review shelf (${info}).`
-          : `Added to your Bunki Review shelf and synced with FSRS-6.`;
+          : res2?.write
+            ? 'Added to your Bunki Review shelf, and this answer was recorded.'
+            : 'Added to your Bunki Review shelf. No review was recorded: the card has not been started yet.';
         actEl.classList.add('lw-hidden');
         host.onScheduleChanged?.();
       } else {
