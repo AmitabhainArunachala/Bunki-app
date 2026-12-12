@@ -23323,8 +23323,10 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
       resolveTargetTaskKeyFor(adapter, intentJournal, surface, reading, entrySeq),
     ].filter(nonEmptyString);
     if (adapter) {
-      // Discard withdraws the key the journal recorded for this draft, as the vendor's submitDiscard does.
-      if (action?.disposition === 'discard' && isReplicaTaskKey(projDraft?.taskKey)) return projDraft.taskKey;
+      // Save and Discard carry the key the journal recorded for this draft even when the catalog has
+      // dropped the card: the reducer replaces that key's earlier pin only when the confirm names it.
+      const withdraws = action?.disposition === 'save' || action?.disposition === 'discard';
+      if (withdraws && isReplicaTaskKey(projDraft?.taskKey)) return projDraft.taskKey;
       return candidates.find(isRealAdapterTaskKey) || null;
     }
     return candidates[0] || null;
