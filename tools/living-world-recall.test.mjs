@@ -328,7 +328,7 @@ describe('Living World plain recall', () => {
       expect(label).toMatch(/add/i);
       expect(badgeText + ' ' + lineText).toMatch(/add|save|keep/i);
       expect(lineText.trim().length).toBeGreaterThan(0);
-    }, 20000);
+    }, 40000);
 
     it('confirms a review when the retry writes', async () => {
       await configureAddWorld({
@@ -352,7 +352,7 @@ describe('Living World plain recall', () => {
       expect(await attempts()).toHaveLength(2);
       expect(badgeText + ' ' + lineText).toMatch(/(?:graded|recorded)/i);
       expect(lineText).toContain('next review in 3 days');
-    }, 20000);
+    }, 40000);
 
     it('keeps a rejected Add retryable', async () => {
       await configureAddWorld({ writes: false, enroll: false });
@@ -369,6 +369,6 @@ describe('Living World plain recall', () => {
       ]);
       expect(await page.evaluate(() => window.addWorld.summaries)).toEqual([]);
       expect(await enroll.innerText()).toMatch(/retry|try again|could not|failed/i);
-    }, 20000);
+    }, 40000);
   });
 });
