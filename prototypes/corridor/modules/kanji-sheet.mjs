@@ -120,8 +120,8 @@ function ksEditionLabel(deps, edition) {
 /**
  * What a book's row says beyond its number, in a learner's words. The parts index writes its notes for the
  * people who maintain it ("naive 8 - 6 = 2 is wrong", an edition id, a misclassification code); the shelf says
- * only the two things a reader looking the kanji up can use, and the radical a book files it under (set beside
- * the number, where it differs) covers the rest (DESIGN-LAW §4.1, §4.2).
+ * only the two things a reader looking the kanji up can use, and the radical a book files it under (set under
+ * the book's name, where it differs) covers the rest (DESIGN-LAW §4.1, §4.2).
  */
 function ksLearnerBookNotes(deps, entry) {
   const note = String(entry?.notes || '');
