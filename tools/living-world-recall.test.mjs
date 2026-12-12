@@ -116,6 +116,96 @@ describe('Living World example sentences', () => {
   });
 });
 
+describe('Living World recall example guard', () => {
+  const shippedRow = (shard, index) => {
+    const [tokens, en] = JSON.parse(
+      readFileSync(
+        new URL(
+          '../prototypes/corridor/data/proprietary_safe/examples/s-' + shard + '.json',
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    )[index];
+    return { ja: tokens.map((token) => token[0]).join(''), en };
+  };
+
+  const hostFor = (term, reading, examples) => ({
+    getKanji: (ch) => (ch === '丑' ? { on: ['チュウ'], kun: ['うし'], m: 'ox' } : null),
+    getWord: (word) => (word === term ? { reading } : null),
+    findExamples: () => examples,
+  });
+
+  const clean = { ja: '今日は静かに本を読む。', en: 'I read quietly today.' };
+
+  it.each([
+    ['拙速', 'せっそく', 'せっそく', 19, 1812],
+    ['短波', 'たんぱ', 'たんぱ', 18, 101],
+    ['双葉', 'ふたば', 'フタバ', 19, 863],
+    ['丑', 'うし', 'うし', 17, 1398],
+  ])('hides the accepted kana reading of %s at recall', (term, reading, printed, shard, index) => {
+    const row = shippedRow(shard, index);
+    expect(row.ja).toContain(term);
+    expect(row.ja).toContain(printed);
+    const entry = resolveLivingEntry(term, hostFor(term, reading, [row]));
+    expect(entry.term).toBe(term);
+    if (term === '丑') expect(entry.kind).toBe('kanji');
+    expect(answers(entry).has(normalizeReadingAnswer(printed))).toBe(true);
+    const generic = resolveLivingEntry(term, hostFor(term, reading, []));
+    expect(entry.wordSpec.coldPassage).toBe(generic.wordSpec.coldPassage);
+    expect(entry.wordSpec.coldEnglish).toBe(generic.wordSpec.coldEnglish);
+    const second = resolveLivingEntry(term, hostFor(term, reading, [clean, row]));
+    expect(normalizeReadingAnswer(second.wordSpec.coldPassage)).not.toContain(
+      normalizeReadingAnswer(reading),
+    );
+  });
+
+  it('hides an accepted romaji answer from the English line', () => {
+    const row = shippedRow(16, 356);
+    expect(row.ja).toContain('物産');
+    expect(row.en).toContain('Bussan');
+    const entry = resolveLivingEntry('物産', hostFor('物産', 'ぶっさん', [row]));
+    expect(entry.term).toBe('物産');
+    expect(answers(entry).has(normalizeReadingAnswer('Bussan'))).toBe(true);
+    expect(entry.wordSpec.coldEnglish).not.toMatch(/\bBussan\b/i);
+  });
+
+  it('keeps an ordinary sentence at recall', () => {
+    const row = { ja: '学校へ行く。', en: 'I go to school.' };
+    const entry = resolveLivingEntry('学校', hostFor('学校', 'がっこう', [row]));
+    expect(entry.wordSpec.warmPassage).toBe(row.ja);
+    expect(entry.wordSpec.warmEnglish).toBe(row.en);
+    expect(entry.wordSpec.coldPassage).toBe(row.ja);
+    expect(entry.wordSpec.coldEnglish).toBe(row.en);
+  });
+
+  it('leaves step 2 untouched', () => {
+    const haste = shippedRow(19, 1812);
+    const trade = shippedRow(16, 356);
+    const hasteEntry = resolveLivingEntry('拙速', hostFor('拙速', 'せっそく', [haste]));
+    expect(hasteEntry.wordSpec.warmPassage).toBe(haste.ja);
+    expect(hasteEntry.wordSpec.warmPassage).toContain('せっそく');
+    const tradeEntry = resolveLivingEntry('物産', hostFor('物産', 'ぶっさん', [trade]));
+    expect(tradeEntry.wordSpec.warmEnglish).toBe(trade.en);
+    expect(tradeEntry.wordSpec.warmEnglish).toContain('Bussan');
+  });
+
+  it('uses the next clean sentence at recall', () => {
+    const leak = shippedRow(19, 1812);
+    const next = { ja: '拙速は仕事の質を下げる。', en: 'Haste lowers the quality of work.' };
+    const entry = resolveLivingEntry('拙速', hostFor('拙速', 'せっそく', [leak, next]));
+    expect(entry.wordSpec.warmPassage).toBe(leak.ja);
+    expect(entry.wordSpec.coldPassage).toBe(next.ja);
+    expect(entry.wordSpec.coldEnglish).toBe(next.en);
+  });
+
+  it('keeps the generic prompt without examples', () => {
+    const entry = resolveLivingEntry('拙速', hostFor('拙速', 'せっそく', []));
+    expect(entry.wordSpec.coldPassage).toBe('「拙速」のよみかたをこたえてみよう。');
+    expect(entry.wordSpec.coldEnglish).toBe('Read 拙速 directly from plain ink.');
+  });
+});
+
 describe('Living World reading evidence', () => {
   it('accepts only whole-word readings of 学校', () => {
     const entry = resolveLivingEntry('学校', host);
