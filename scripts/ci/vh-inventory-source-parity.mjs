@@ -51,7 +51,8 @@ const PRODUCER_PINS = Object.freeze({
   // shard embedding helpers for standalone file:// HTML; the recordImports map still declares 9 rows.
   // 2026-12-09 (PR-7 canonical-sheets): embedded canonical Wall/V14/iji-dokun JSON pools for standalone file:// sheets;
   // the recordImports map still declares 9 rows.
-  [`${P}build-standalone.mjs`]: '0615c89b754d52cea276af6e0ca02fb432b6354c02bc79ea30c23f5da7a96a79',
+  // 372becef6 added the shared study engine and its adapter after srs-core, expanding 9 rows to 11.
+  [`${P}build-standalone.mjs`]: '4bb52bca3fdd281ec8cb00f9c4fb26d13fb7923e069d800866fe2869bac7589d',
   [`${P}verify-sense-truth.mjs`]:
     '315786beb7763d8d847d5eb04a8e399df769aa1a07ece364a15795181c6854f6',
   [`${P}sense-grok-case.mjs`]: 'f968617684b38ece18d40cde2d645ae3f8c2de0eb0e59d5b7f7f0e5e3eaab367',
@@ -218,7 +219,7 @@ export function standaloneModuleSourceInventory(root) {
   const receiver = parse(readFileSync(resolve(root, 'scripts/verify-release-gates.mjs'), 'utf8'));
   const expected = literal(initializer(receiver, 'STANDALONE_RECORD_MODULES'), receiver);
   compareInventory(expected, rows, 'ordered', 'standalone record modules');
-  assert.equal(rows.length, 9);
+  assert.equal(rows.length, 11);
   return { rows, ordering: 'ordered', sourceSha256: digest(source) };
 }
 export function senseShardEntry(shards, sequence) {

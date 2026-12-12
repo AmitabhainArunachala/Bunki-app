@@ -800,14 +800,18 @@ put('lane-admission.json',admission);
 
 test('standalone module inventory independently equals the builder ordered map', () => {
   const actual = standaloneModuleSourceInventory(root);
-  assert.equal(actual.rows.length, 9);
+  assert.equal(actual.rows.length, 11);
+  assert.deepEqual(actual.rows.slice(6, 8), [
+    './vendor/shared-study-engine/client/engine.mjs',
+    './study-engine-adapter.mjs',
+  ]);
   assert.deepEqual(actual.rows.slice(-3), [
     './review-caller.mjs',
     './help-relevance.mjs',
     './journey-lifecycle.mjs',
   ]);
 });
-test('standalone coherent receipt and build sidecar reject old6/missing/duplicate/reordered/extra modules', () => {
+test('standalone coherent receipt and build sidecar reject old6/old9/missing/duplicate/reordered/extra modules', () => {
   const parent = join(homedir(), '.dharma/bunki/verifier-receipts/W3-INVENTORY-01-standalone');
   mkdirSync(parent, { recursive: true });
   const output = mkdtempSync(join(parent, 'controls-'));
@@ -817,6 +821,7 @@ test('standalone coherent receipt and build sidecar reject old6/missing/duplicat
   );
   for (const name of [
     'old-six-record-modules',
+    'old-nine-record-modules',
     'missing-record-module',
     'duplicate-record-module',
     'reordered-record-modules',

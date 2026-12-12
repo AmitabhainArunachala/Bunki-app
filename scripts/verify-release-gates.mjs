@@ -1871,6 +1871,8 @@ const STANDALONE_RECORD_MODULES = [
   './record-sync.mjs',
   './modules/record-core.mjs',
   './vendor/shared-study-engine/client/vendor/srs-core.mjs',
+  './vendor/shared-study-engine/client/engine.mjs',
+  './study-engine-adapter.mjs',
   './review-caller.mjs',
   './help-relevance.mjs',
   './journey-lifecycle.mjs',
@@ -7011,6 +7013,12 @@ window.__KAIRO_INK_URL__ = standaloneModuleUrl("${inkBytes.toString('base64')}")
       'old-six-record-modules',
       (v) => {
         v.standalone.inlinedRecordModules = v.standalone.inlinedRecordModules.slice(0, 6);
+      },
+    ],
+    [
+      'old-nine-record-modules',
+      (v) => {
+        v.standalone.inlinedRecordModules.splice(6, 2);
       },
     ],
     [
