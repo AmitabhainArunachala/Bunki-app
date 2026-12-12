@@ -12130,13 +12130,17 @@ async function keepWord(node, label, { doorMeaning = '' } = {}) {
   const before = keptState(node);
   // a stranded word row (an earlier keep of a word no dictionary answers left it with no answer at all) is no door's
   // card, so it reads as a conflict with every door; and a kept word whose answer has its reading and no meaning is this
-  // door's card already. The plan alone says whether this keep completes either (complete)
+  // door's card already. The plan alone says whether this keep completes either (complete). A word with no row and no
+  // history reads as free to take, and the plan may still refuse it: the answer a removed card left is another
+  // reading's. A keep the plan refuses is held here, before anything is written (refused)
   let completes = false;
-  if (node.t === 'word' && (before === 'conflict' || (before === 'taken' && doorMeaning))) {
-    try { completes = wordCapturePlan(S, node, { doorReading: true, doorMeaning }).complete === true; } catch { completes = false; }
+  let refused = false;
+  if (node.t === 'word' && (before === 'take' || before === 'conflict' || (before === 'taken' && doorMeaning))) {
+    try { completes = wordCapturePlan(S, node, { doorReading: true, doorMeaning }).complete === true; }
+    catch (error) { completes = false; refused = error?.code === 'word-identity-conflict'; }
   }
   if (before === 'taken' && !completes) return { status: 'already-kept', key };
-  if ((before === 'conflict' && !completes) || before === 'unavailable') return { status: 'held', key };
+  if ((before === 'conflict' && !completes) || before === 'unavailable' || (before === 'take' && refused)) return { status: 'held', key };
   if (!recordWritable()) return { status: 'failed', key, reason: 'not-ready' };
   if (capturePending.has(key)) return { status: 'failed', key, reason: 'busy' };
   capturePending.add(key);
@@ -26212,7 +26216,9 @@ function explicitWordSnapshot(node, record = S) {
  * reading its door gave is that reading's alone, row or no row: where no dictionary
  * answers the spelling, a capture whose door reads otherwise throws
  * 'word-identity-conflict', whatever the page's own record shows (lookup reads the page,
- * and the latest record may hold an answer another tab kept since). */
+ * and the latest record may hold an answer another tab kept since). So such an answer
+ * is neither resumed nor deduped through another reading's door: 清水 kept as しみず and
+ * taken out again is not brought back by a door read きよみず. */
 function wordCapturePlan(latest, node, { replace = false, doorReading = false, doorMeaning = '' } = {}) {
   const id = node.id;
   const snapshots = plainRecord(latest.deepWords) ? latest.deepWords : {};
@@ -26236,6 +26242,9 @@ function wordCapturePlan(latest, node, { replace = false, doorReading = false, d
       (!nonBlankMeanings(saved.m).length || (plainRecord(saved.door) && saved.door.v === 1 && saved.door.r === saved.r)) &&
       nonEmptyString(node.reading) && kanaReadingKey(node.reading) !== kanaReadingKey(saved.r);
     if (saved && kept?.status === 'available') {
+      // a usable saved answer is the identity a capture resumes or dedupes on. One a door's reading keeps is not lent
+      // to a door that reads otherwise, with its row there or taken out: no dictionary answered it when it was kept
+      if (otherReading) throw Object.assign(new Error('word-identity-conflict'), { code: 'word-identity-conflict' });
       snapshot = saved;
       identity = wordAnswerIdentity(kept);
     } else {
