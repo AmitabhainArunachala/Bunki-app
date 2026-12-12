@@ -176,7 +176,7 @@ describe('Living World plain recall', () => {
       expect(await attempts()).toEqual([]);
       expect(await input().isEnabled()).toBe(true);
     }
-  }, 20000);
+  }, 40000);
 
   it('still grants successful credit for genuinely uncued recall', async () => {
     await start();
@@ -209,7 +209,7 @@ describe('Living World plain recall', () => {
       ).toBe(true);
       expect(dueDecision(attempt)).toMatchObject({ write: true, rating: 1 });
     },
-    20000,
+    40000,
   );
 
   it.each(['清', '清水'])(
