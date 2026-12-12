@@ -129,7 +129,7 @@ describe.each(['adapter', 'standalone'])('%s journal', kind => {
     expect(storage.getItem(key)).toBe(raw);
   });
 
-  it.each([['truncated', '{"entries":['], ['whitespace-only', '  \n\t']])(
+  it.each([['truncated', '{"entries":[']])(
     'preserves %s storage at startup and when it appears beneath a live journal', async (_label, raw) => {
       const observed = [];
       for (const phase of ['cold', 'live']) {
@@ -151,6 +151,26 @@ describe.each(['adapter', 'standalone'])('%s journal', kind => {
       ]);
     },
   );
+
+  it('treats whitespace-only storage as empty at startup and when it appears beneath a live journal', async () => {
+    const raw = '  \n\t';
+    for (const phase of ['cold', 'live']) {
+      const storage = memoryStorage();
+      const key = journalKey(kind);
+      if (phase === 'cold') storage.setItem(key, raw);
+      const journal = await openJournal(kind, storage);
+      if (phase === 'live') storage.setItem(key, raw);
+      expect(journal.isReadOnly(), phase).toBe(false);
+      expect(journal.readEntries(), phase).toEqual([]);
+      expect(journal.readDrafts(), phase).toEqual([]);
+
+      const pin = await journal.appendAsync('queue-pin', { taskKey: 'mine' });
+      expect(pin, phase).toMatchObject({ type: 'queue-pin', data: { taskKey: 'mine' } });
+      expect(journal.isReadOnly(), phase).toBe(false);
+      expect(journal.readEntries(), phase).toStrictEqual([pin]);
+      expect(JSON.parse(storage.getItem(key)).entries, phase).toStrictEqual([pin]);
+    }
+  });
 
   it('separates Alice and Bob and ignores window events for a custom store', async () => {
     const local = memoryStorage();
