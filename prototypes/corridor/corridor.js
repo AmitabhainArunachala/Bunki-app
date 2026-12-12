@@ -12117,14 +12117,20 @@ async function sendSentenceToTutor(node, discuss, currentSurface, say, { sayKept
  * the seal, the count and the ring are consequences of durable success, never a guess. */
 const keepInFlight = new Map(); // srsKey → Promise<boolean>
 /* doorMeaning: the meaning of the entry a door itself holds, for a word nothing in the app answers (wordCapturePlan). Only
- * the Living World room's Add gives one (livingWorldHost.enrollItem); every other keep gives none. */
+ * the Living World room's Add gives one (livingWorldHost.enrollItem); every other keep gives none. A keep that gives one
+ * and joins another keep's write still sees its meaning saved: after the joined write it completes the answer itself. */
 async function keepWord(node, label, { doorMeaning = '' } = {}) {
   const key = srsKey(node.t, node.id);
   const allowed = personalHost?.captureAccess?.() || (() => true);
   if (!allowed()) return { status: 'held', key };
-  if (keepInFlight.has(key)) {
+  // a keep already on its way for the same card is joined, and its outcome is this keep's. A keep that carries its door's
+  // meaning (the room's Add) does not stop there once the card is kept: the keep it joined may have kept the reading
+  // alone, so it goes on, and the plan below says whether the saved answer still lacks the meaning (complete)
+  while (keepInFlight.has(key)) {
     await keepInFlight.get(key);
-    return { status: keptState(node) === 'taken' ? 'already-kept' : 'failed', key };
+    if (!(doorMeaning && node.t === 'word' && keptState(node) === 'taken')) {
+      return { status: keptState(node) === 'taken' ? 'already-kept' : 'failed', key };
+    }
   }
   for (let waited = 0; capturePending.has(key) && waited < 8000; waited += 40) await new Promise((done) => setTimeout(done, 40));
   const before = keptState(node);
