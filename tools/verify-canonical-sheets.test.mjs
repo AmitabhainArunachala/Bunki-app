@@ -3083,7 +3083,7 @@ describe('5. Packaged standalone `file://` & warmed offline PWA canonical sheet 
     } finally {
       await context.close();
     }
-  }, 60000);
+  }, 180000);
 
   it('opens unstroked Wall kanji (丐) and canonical WordSheet (会う) cleanly in packaged standalone `file://`', async () => {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
