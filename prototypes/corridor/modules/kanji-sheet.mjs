@@ -40,42 +40,121 @@ import {
   mountStrokePlayer,
 } from './stroke-player.mjs';
 
+// The Books shelf's display names, keyed by the edition id `kanji-parts.mjs` emits (DESIGN-LAW §4.1: an id is
+// never a learner's label). Each is the book's own title, with its author where the title alone does not place
+// it; the titles are the ones KANJIDIC2 documents for its dictionary references. Older ids keep their names.
+const KS_KKLD_TITLE = Object.freeze(['講談社 漢英学習字典', "The Kodansha Kanji Learner's Dictionary"]);
 const KS_EDITION_LABELS = Object.freeze({
-  'kanjidic2-classical': ['康熙部首（KANJIDIC2）', 'Classical Kangxi (KANJIDIC2)'],
+  'kanjidic2-classical': ['康熙部首', 'Classical radical (Kangxi)'],
   'nelson-classic': ['ネルソン漢英辞典', 'Classic Nelson'],
   'nelson-new': ['新ネルソン漢英辞典', 'New Nelson'],
-  'halpern-njecd': ['ハルパーン新漢英辞典', 'Halpern NJECD'],
-  'halpern-kkd': ['ハルパーン漢字学習辞典', 'Halpern KKD'],
-  'halpern-kkld': ['講談社 漢字学習字典 (1999)', 'Kodansha KKLD (1999)'],
-  'halpern-kkld-2ed': ['講談社 漢字学習字典 (2013)', 'Kodansha KKLD (2013)'],
-  'heisig-5ed': ['Remembering the Kanji (5th ed.)', 'Heisig RTK (5th ed.)'],
-  'heisig-6ed': ['Remembering the Kanji (6th ed.)', 'Heisig RTK (6th ed.)'],
-  'heisig-rtk': ['Remembering the Kanji (1st–5th ed.)', 'Heisig RTK (1st–5th ed.)'],
-  'heisig-rtk6': ['Remembering the Kanji (6th ed.)', 'Heisig RTK (6th ed.)'],
-  'morohashi': ['大漢和辞典（諸橋）', 'Morohashi Daikanwajiten'],
-  'morohashi-daikanwajiten': ['大漢和辞典（諸橋）', 'Morohashi Daikanwajiten'],
-  'henshall': ['Henshall 漢字ガイド', 'Henshall'],
-  'henshall-3ed': ['Henshall 漢字ガイド (3rd ed.)', 'Henshall (3rd ed.)'],
-  'gakken': ['学研 新漢和大字典', 'Gakken Kanji Dictionary'],
-  'crowley': ['Crowley 漢字辞典', 'Crowley'],
-  'japan-foundation-cards': ['国際交流基金 漢字カード', 'Japan Foundation Kanji Cards'],
+  'halpern-njecd': ['新漢英字典（ハルペン）', 'New Japanese–English Character Dictionary (Halpern)'],
+  'halpern-kkd': ['The Kodansha Kanji Dictionary（ハルペン）', 'The Kodansha Kanji Dictionary (Halpern)'],
+  'halpern-kkld': [`${KS_KKLD_TITLE[0]}（1999年版）`, `${KS_KKLD_TITLE[1]}, 1999 edition`],
+  'halpern-kkld-1999': [`${KS_KKLD_TITLE[0]}（1999年版）`, `${KS_KKLD_TITLE[1]}, 1999 edition`],
+  'halpern-kkld-2ed': [`${KS_KKLD_TITLE[0]}（2013年版）`, `${KS_KKLD_TITLE[1]}, 2013 edition`],
+  'halpern-kkld-2013': [`${KS_KKLD_TITLE[0]}（2013年版）`, `${KS_KKLD_TITLE[1]}, 2013 edition`],
+  'heisig-5ed': ['Remembering the Kanji（第1〜5版）', 'Remembering the Kanji (Heisig), 1st–5th editions'],
+  'heisig-6ed': ['Remembering the Kanji（第6版）', 'Remembering the Kanji (Heisig), 6th edition'],
+  'heisig-rtk': ['Remembering the Kanji（第1〜5版）', 'Remembering the Kanji (Heisig), 1st–5th editions'],
+  'heisig-rtk6': ['Remembering the Kanji（第6版）', 'Remembering the Kanji (Heisig), 6th edition'],
+  'morohashi': ['大漢和辞典（諸橋）', 'Dai Kan-Wa Jiten (Morohashi)'],
+  'morohashi-daikanwajiten': ['大漢和辞典（諸橋）', 'Dai Kan-Wa Jiten (Morohashi)'],
+  'henshall': [
+    'A Guide to Remembering Japanese Characters（Henshall）',
+    'A Guide to Remembering Japanese Characters (Henshall)',
+  ],
+  'henshall-3ed': [
+    'A Guide to Reading and Writing Japanese 第3版（Henshall）',
+    'A Guide to Reading and Writing Japanese, 3rd edition (Henshall)',
+  ],
+  'gakken': ['A New Dictionary of Kanji Usage（学研）', 'A New Dictionary of Kanji Usage (Gakken)'],
+  'crowley': [
+    'The Kanji Way to Japanese Language Power（Crowley）',
+    'The Kanji Way to Japanese Language Power (Crowley)',
+  ],
+  // KANJIDIC2's jf_cards is "Japanese Kanji Flashcards" (Hodges and Okazaki), not a Japan Foundation set.
+  'japan-foundation-cards': [
+    'Japanese Kanji Flashcards（Hodges・Okazaki）',
+    'Japanese Kanji Flashcards (Hodges & Okazaki)',
+  ],
   'kanji-in-context': ['Kanji in Context', 'Kanji in Context'],
   'kodansha-compact': ['講談社 コンパクト漢字ガイド', 'Kodansha Compact Kanji Guide'],
-  'maniette': ['Maniette フランス語 RTK', 'Maniette (Les Kanjis dans la tête)'],
-  'oneill-essential-kanji': ["O'Neill 常用漢字", "O'Neill Essential Kanji"],
-  'oneill-japanese-names': ["O'Neill 人名地名漢字", "O'Neill Japanese Names"],
-  'sakade': ['Sakade 常用漢字', 'Sakade Essential Kanji'],
-  'sh-kk': ['Spahn & Hadamitzky (1989)', 'Spahn & Hadamitzky (1989)'],
-  'sh-kk2': ['Spahn & Hadamitzky (2011)', 'Spahn & Hadamitzky (2011)'],
-  'spahn-hadamitzky-1ed': ['Spahn & Hadamitzky (1st ed.)', 'Spahn & Hadamitzky (1st ed.)'],
-  'spahn-hadamitzky-2ed': ['Spahn & Hadamitzky (2nd ed.)', 'Spahn & Hadamitzky (2nd ed.)'],
+  'maniette': ['Les Kanjis dans la tête（Maniette）', 'Les Kanjis dans la tête (Maniette)'],
+  'oneill-essential-kanji': ["Essential Kanji（O'Neill）", "Essential Kanji (O'Neill)"],
+  'oneill-japanese-names': ["Japanese Names（O'Neill）", "Japanese Names (O'Neill)"],
+  'sakade': [
+    'A Guide to Reading and Writing Japanese（Sakade）',
+    'A Guide to Reading and Writing Japanese (Sakade)',
+  ],
+  'sh-kk': ['Kanji & Kana（Spahn・Hadamitzky）', 'Kanji & Kana (Spahn & Hadamitzky)'],
+  'sh-kk2': ['Kanji & Kana 2011年版（Spahn・Hadamitzky）', 'Kanji & Kana, 2011 edition (Spahn & Hadamitzky)'],
+  'spahn-hadamitzky-1ed': ['Kanji & Kana（Spahn・Hadamitzky）', 'Kanji & Kana (Spahn & Hadamitzky)'],
+  'spahn-hadamitzky-2ed': [
+    'Kanji & Kana 2011年版（Spahn・Hadamitzky）',
+    'Kanji & Kana, 2011 edition (Spahn & Hadamitzky)',
+  ],
   'tuttle-cards': ['Tuttle 漢字カード', 'Tuttle Kanji Cards'],
   'busy-people': ['Japanese for Busy People', 'Japanese for Busy People'],
-  'halpern-skip': ['SKIP 索引', 'Halpern SKIP'],
-  'spahn-hadamitzky-desc': ['S&H 部首画数コード', 'Spahn & Hadamitzky Code'],
-  'four-corner': ['四角号碼', 'Four-Corner Code'],
-  'deroo': ['DeRoo 索引', 'DeRoo Code'],
+  'japanese-for-busy-people': ['Japanese for Busy People', 'Japanese for Busy People'],
+  'halpern-skip': ['SKIP コード（ハルペン）', 'SKIP code (Halpern)'],
+  'spahn-hadamitzky-desc': [
+    'The Kanji Dictionary（Spahn・Hadamitzky）',
+    'The Kanji Dictionary (Spahn & Hadamitzky)',
+  ],
+  'four-corner': ['四角号碼', 'Four-Corner code'],
+  'deroo': ['2001 Kanji（De Roo）', '2001 Kanji (De Roo)'],
 });
+
+/** A book's display name. An id the table does not know is still never shown as it is spelt. */
+function ksEditionLabel(deps, edition) {
+  const pair = ksOwns(KS_EDITION_LABELS, edition) ? KS_EDITION_LABELS[edition] : null;
+  if (pair) return ksTx(deps, pair[0], pair[1]);
+  const words = String(edition || '')
+    .split(/[-_\s]+/u)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1));
+  return words.join(' ') || ksTx(deps, '辞書', 'Dictionary');
+}
+
+/**
+ * What a book's row says beyond its number, in a learner's words. The parts index writes its notes for the
+ * people who maintain it ("naive 8 - 6 = 2 is wrong", an edition id, a misclassification code); the shelf says
+ * only the two things a reader looking the kanji up can use, and the radical a book files it under (set beside
+ * the number, where it differs) covers the rest (DESIGN-LAW §4.1, §4.2).
+ */
+function ksLearnerBookNotes(deps, entry) {
+  const note = String(entry?.notes || '');
+  if (!note) return [];
+  const listed = (items) =>
+    items.length > 1 ? `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}` : String(items[0]);
+  const out = [];
+  const counts = /Alternate attested stroke counts: ([\d,\s]+)\./u.exec(note);
+  if (counts) {
+    const total = Number(entry.total_strokes);
+    const others = counts[1]
+      .split(',')
+      .map((n) => Number(n.trim()))
+      .filter((n) => Number.isInteger(n) && n > 0 && n !== total);
+    if (others.length) {
+      out.push(
+        ksTx(
+          deps,
+          `${others.join('画・')}画と数えることもある`,
+          `Also counted as ${listed(others)} strokes`,
+        ),
+      );
+    }
+  }
+  const skip = /SKIP misclassifications noted: ([^.]+)\./u.exec(note);
+  if (skip) {
+    const codes = [...skip[1].matchAll(/\d+-\d+-\d+/gu)].map((m) => m[0]);
+    if (codes.length) {
+      out.push(ksTx(deps, `${codes.join('・')} で引かれることもある`, `Often looked up as ${listed(codes)}`));
+    }
+  }
+  return out;
+}
 
 const KS_INTERNAL_ID_RE = /^(?:kvg:|kanjivg-|example-shard-|kanjidic2:|kanji:U\+|part:)/iu;
 
@@ -453,7 +532,8 @@ const KS_IJI_ROLE_LABELS = Object.freeze({
 /**
  * Visually Separate Official 文化庁 Fold — `「同じ訓読みの漢字の使い分け」`.
  * Strictly distinct from app-generated `Near` neighbours; preserves official
- * `group`, `surface`, `okurigana`, `examples`, `note`, `note_scope`, `source_page`.
+ * `group`, `surface`, `okurigana`, `examples`, `note`, `source_page` (a note stands in the card of the
+ * form it belongs to, so its scope is never printed as a field).
  * Full CC BY 4.0 + MEXT URL + Terms of Use + no-endorsement legal attribution
  * lives in the ONE collapsed `Sources` disclosure at the foot (DESIGN-LAW.md §4.2, §5).
  */
@@ -491,15 +571,11 @@ function renderKanjiOfficialIjiFold(doc, records, deps) {
       metaParts.push(ksTx(deps, rJa, rEn));
     }
     if (rec.source_page != null) metaParts.push(`p. ${rec.source_page}`);
-    if (rec.note_scope) {
-      metaParts.push(
-        rec.note_scope === 'group'
-          ? ksTx(deps, '注記範囲: 見出し群全体', 'Note scope: group')
-          : ksTx(deps, '注記範囲: この項目', 'Note scope: entry'),
-      );
-    }
     if (metaParts.length) {
-      card.append(ksEl(doc, 'p', 'official-iji-meta', metaParts.join(' · ')));
+      // which group, why it is here and the report's page: a label line, outside the tap-to-look-up layer
+      const metaEl = ksEl(doc, 'p', 'official-iji-meta', metaParts.join(' · '));
+      metaEl.dataset.japaneseLookup = 'off';
+      card.append(metaEl);
     }
 
     const head = ksEl(doc, 'div', 'official-iji-surface-line');
@@ -639,6 +715,77 @@ function renderKanjiOfficialIjiFold(doc, records, deps) {
   return fold;
 }
 
+/** A tile's second line that is written with kanji is study text: marked `lang="ja"`, it takes the study size
+ * (DESIGN-LAW §4.5) where a Latin gloss keeps the small one. */
+function ksMarkJapanese(node) {
+  if (/\p{Script=Han}/u.test(node.textContent || '')) node.lang = 'ja';
+  return node;
+}
+
+/** Text that names kanji inside a Latin line ("The scene of 門, the part inside 開"): each run of Han is a span
+ * of its own (`.kj-inline-kanji`), so the glyph keeps a legible size where the words around it are small. A line
+ * with no Latin letters is Japanese throughout and is set as one piece, at its element's own size. */
+function ksAppendWithKanji(doc, parent, text) {
+  const line = String(text ?? '');
+  if (!/[A-Za-z]/u.test(line)) {
+    parent.append(doc.createTextNode(line));
+    return parent;
+  }
+  for (const piece of line.split(/(\p{Script=Han}+)/u)) {
+    if (!piece) continue;
+    if (/^\p{Script=Han}+$/u.test(piece)) {
+      const span = ksEl(doc, 'span', 'kj-inline-kanji', piece);
+      span.lang = 'ja';
+      parent.append(span);
+    } else {
+      parent.append(doc.createTextNode(piece));
+    }
+  }
+  return parent;
+}
+
+/** The radical a book files the kanji under, with its stroke split; `key` tells two filings apart. */
+function ksBookRadical(entry) {
+  if (!entry || entry.radical_glyph == null) return null;
+  const glyph = String(entry.radical_glyph);
+  const form =
+    entry.radical_form_used && String(entry.radical_form_used) !== glyph ? String(entry.radical_form_used) : '';
+  const strokes =
+    entry.radical_visual_strokes != null && entry.residual_strokes != null
+      ? [entry.radical_visual_strokes, entry.residual_strokes]
+      : null;
+  if (!glyph && !form && !strokes) return null;
+  return { glyph, form, strokes, key: `${form}|${glyph}|${strokes ? strokes.join('+') : ''}` };
+}
+
+/** "門 · 8 strokes + 4 more" at the head of the shelf (`words`), "肉 · 4+2" in a row that differs. The glyph
+ * is a span of its own so it stays legible beside the small Latin text. */
+function ksAppendBookRadical(doc, deps, parent, radical, { words = false } = {}) {
+  const glyphSpan = (text) => {
+    const span = ksEl(doc, 'span', 'kj-books-glyph', text);
+    span.lang = 'ja';
+    return span;
+  };
+  if (radical.form) {
+    parent.append(glyphSpan(radical.form));
+    if (radical.glyph) parent.append(doc.createTextNode(' ('), glyphSpan(radical.glyph), doc.createTextNode(')'));
+  } else if (radical.glyph) {
+    parent.append(glyphSpan(radical.glyph));
+  }
+  if (radical.strokes) {
+    const [own, rest] = radical.strokes;
+    const split = words
+      ? ksTx(
+          deps,
+          `${own}画 ＋ 残り ${rest}画`,
+          `${own} ${own === 1 ? 'stroke' : 'strokes'} + ${rest} more`,
+        )
+      : `${own}+${rest}`;
+    parent.append(doc.createTextNode(`${radical.glyph || radical.form ? ' · ' : ''}${split}`));
+  }
+  return parent;
+}
+
 /**
  * Collapsed `Books & Dictionaries` fold (Layer 4).
  * Holds ALL dictionary index numbers (Kodansha KKLD, Nelson Classic cross-listings,
@@ -666,31 +813,38 @@ function renderKanjiBooksFold(doc, ch, node, { dictEntries = [], kkld = null, re
 
   const body = ksEl(doc, 'div', 'kj-fold-body kj-books-body');
 
-  // Kodansha interactive neighbours + map door (preserved from hero into this calm collapsed fold)
+  // The radical and its stroke split are the same for nearly every book, and so is a note about the character
+  // itself: each is said once at the head of the shelf (DESIGN-LAW §4.3). A row says its own only where its
+  // book files the kanji differently.
+  const headEntry = dictEntries.find((entry) => entry?.edition === 'kanjidic2-classical') || dictEntries[0] || null;
+  const headRadical = ksBookRadical(headEntry);
+  const headNotes = ksLearnerBookNotes(deps, headEntry);
+  if (headRadical) {
+    const line = ksEl(doc, 'p', 'kj-books-radical');
+    line.dataset.kanjiBooksRadical = 'true';
+    line.dataset.japaneseLookup = 'off';
+    line.append(doc.createTextNode(`${ksTx(deps, '部首', 'Radical')} `));
+    ksAppendBookRadical(doc, deps, line, headRadical, { words: true });
+    body.append(line);
+  }
+  if (headNotes.length) {
+    const note = ksEl(doc, 'p', 'kj-books-note', headNotes.join(' · '));
+    note.dataset.japaneseLookup = 'off';
+    body.append(note);
+  }
+
+  // Kodansha: its two edition numbers stated once, the book's own order opened from its name, and the kanji
+  // before and after this one in that order.
+  const kkldStated = new Map();
   if (kkld && (kkld.ed2013 || kkld.ed1999)) {
     const [ed, number] = kkld.ed2013 ? ['ed2013', kkld.ed2013] : ['ed1999', kkld.ed1999];
     const kkldWrap = ksEl(doc, 'div', 'kj-books-kkld');
-    const steps = ksEl(doc, 'div', 'kanji-kkld-steps');
     const near = typeof deps?.kkldNeighbours === 'function' ? deps.kkldNeighbours(ed, number) : null;
-    const makeStep = (id, at, text, ja, en) => {
-      const b = ksEl(doc, 'button', 'kanji-fact kanji-kkld-step', text);
-      b.type = 'button';
-      b.id = id;
-      b.setAttribute('aria-label', ksTx(deps, `${ja} ${at[0]} ${at[1]}`, `${en} ${at[0]}, ${at[1]}`));
-      b.addEventListener('click', () => deps.go?.({ t: 'kanji', id: at[1], from: node?.from }, { invoker: b }));
-      return b;
-    };
-    if (near?.prev) {
-      steps.append(makeStep('kanji-kkld-prev', near.prev, `‹ ${near.prev[0]} ${near.prev[1]}`, '講談社の前の字', 'Previous in Kodansha order:'));
-    }
-    const door = ksEl(
-      doc,
-      'button',
-      'kanji-fact',
-      ed === 'ed2013'
-        ? ksTx(deps, `講談社 ${number}`, `Kodansha ${number}`)
-        : ksTx(deps, `講談社 1999年版 ${number}`, `Kodansha 1999 ${number}`),
-    );
+
+    const line = ksEl(doc, 'div', 'kkld-chip kj-kkld-entry');
+    line.id = 'kanji-kkld';
+    line.dataset.japaneseLookup = 'off';
+    const door = ksEl(doc, 'button', 'kj-kkld-door');
     door.type = 'button';
     door.id = 'kanji-kkld-door';
     door.setAttribute(
@@ -701,31 +855,65 @@ function renderKanjiBooksFold(doc, ch, node, { dictEntries = [], kkld = null, re
         `Open Kodansha number ${number}, among every kanji in Kodansha order`,
       ),
     );
+    door.append(
+      ksEl(doc, 'span', 'kj-kkld-title', ksTx(deps, KS_KKLD_TITLE[0], KS_KKLD_TITLE[1])),
+      ksEl(doc, 'span', 'row-go', '›'),
+    );
+    door.lastChild.setAttribute('aria-hidden', 'true');
     door.addEventListener('click', () => deps.openKodanshaLookup?.(ed, number, door));
-    steps.append(door);
+    const numbersText =
+      typeof deps?.kkldLine === 'function'
+        ? deps.kkldLine(ch)
+        : [
+            kkld.ed2013 ? ksTx(deps, `2013年版 #${kkld.ed2013}`, `2013 ed. #${kkld.ed2013}`) : '',
+            kkld.ed1999 ? ksTx(deps, `1999年版 #${kkld.ed1999}`, `1999 ed. #${kkld.ed1999}`) : '',
+          ]
+            .filter(Boolean)
+            .join(' · ');
+    line.append(door);
+    if (numbersText) {
+      line.append(doc.createTextNode(' '), ksEl(doc, 'span', 'kj-kkld-numbers', numbersText));
+      if (kkld.ed2013) kkldStated.set('halpern-kkld-2013', String(kkld.ed2013));
+      if (kkld.ed1999) kkldStated.set('halpern-kkld-1999', String(kkld.ed1999));
+    }
+    kkldWrap.append(line);
+
+    const steps = ksEl(doc, 'div', 'kanji-kkld-steps');
+    const makeStep = (id, at, forward, ja, en) => {
+      const b = ksEl(doc, 'button', 'kanji-kkld-step');
+      b.type = 'button';
+      b.id = id;
+      b.setAttribute('aria-label', ksTx(deps, `${ja} ${at[0]} ${at[1]}`, `${en} ${at[0]}, ${at[1]}`));
+      const arrow = ksEl(doc, 'span', 'kj-kkld-arrow', forward ? '›' : '‹');
+      arrow.setAttribute('aria-hidden', 'true');
+      const glyph = ksEl(doc, 'span', 'kj-tile-glyph', at[1]);
+      glyph.lang = 'ja';
+      const num = ksEl(doc, 'span', 'kj-kkld-number', String(at[0]));
+      if (forward) b.append(num, glyph, arrow);
+      else b.append(arrow, num, glyph);
+      b.addEventListener('click', () => deps.go?.({ t: 'kanji', id: at[1], from: node?.from }, { invoker: b }));
+      return b;
+    };
+    if (near?.prev) {
+      steps.append(makeStep('kanji-kkld-prev', near.prev, false, '講談社の前の字', 'Previous in Kodansha order:'));
+    }
     if (near?.next) {
-      steps.append(makeStep('kanji-kkld-next', near.next, `${near.next[0]} ${near.next[1]} ›`, '講談社の次の字', 'Next in Kodansha order:'));
+      steps.append(makeStep('kanji-kkld-next', near.next, true, '講談社の次の字', 'Next in Kodansha order:'));
     }
-    kkldWrap.append(steps);
-    if (typeof deps?.kkldLine === 'function') {
-      const line = ksEl(doc, 'p', 'fine kkld-chip', `Kodansha ${deps.kkldLine(ch)}`);
-      line.id = 'kanji-kkld';
-      line.title = ksTx(
-        deps,
-        '講談社 漢字学習字典の番号（版ごと）',
-        "Kodansha Kanji Learner's Dictionary entry number, by edition",
-      );
-      kkldWrap.append(line);
-    }
+    if (steps.childElementCount) kkldWrap.append(steps);
     body.append(kkldWrap);
   }
 
   // Edition-scoped DictionaryIndexEntry table from kanji-parts.mjs
-  if (dictEntries.length) {
+  const rows = dictEntries.filter(
+    (entry) => !(kkldStated.has(entry?.edition) && kkldStated.get(entry.edition) === String(entry.locator)),
+  );
+  if (rows.length) {
     const list = ksEl(doc, 'dl', 'kj-books-dl');
-    for (const entry of dictEntries) {
-      const labelPair = KS_EDITION_LABELS[entry.edition] || [entry.edition, entry.edition];
-      const dt = ksEl(doc, 'dt', 'kj-book-edition', ksTx(deps, labelPair[0], labelPair[1]));
+    // index numbers and book names, not prose to study: outside the tap-to-look-up layer
+    list.dataset.japaneseLookup = 'off';
+    for (const entry of rows) {
+      const dt = ksEl(doc, 'dt', 'kj-book-edition', ksEditionLabel(deps, entry.edition));
       if (entry.cross_listed) {
         dt.append(
           ksEl(doc, 'span', 'kj-books-extra', ksTx(deps, ' 併載', ' cross-listed')),
@@ -735,36 +923,32 @@ function renderKanjiBooksFold(doc, ch, node, { dictEntries = [], kkld = null, re
       if (entry.locator) {
         dd.append(ksEl(doc, 'span', 'kj-books-code', String(entry.locator)));
       }
-      const extraBits = [];
-      if (entry.radical_glyph != null) {
-        const formText =
-          entry.radical_form_used && entry.radical_form_used !== entry.radical_glyph
-            ? `${entry.radical_form_used} (${entry.radical_glyph})`
-            : entry.radical_glyph;
-        const radPart = ksTx(
-          deps,
-          `部首 ${formText}`,
-          `radical ${formText}`,
-        );
-        if (entry.radical_visual_strokes != null && entry.residual_strokes != null) {
-          extraBits.push(`${radPart} · ${entry.radical_visual_strokes}+${entry.residual_strokes}`);
-        } else {
-          extraBits.push(radPart);
-        }
+      // a row's own line under its name: the radical this book files the kanji under, where that is not the
+      // shelf's, and what else a reader looking it up can use
+      const extra = ksEl(doc, 'dd', 'kj-books-extra kj-book-note');
+      const radical = ksBookRadical(entry);
+      if (radical && radical.key !== headRadical?.key) {
+        extra.append(doc.createTextNode(`${ksTx(deps, '部首', 'radical')} `));
+        ksAppendBookRadical(doc, deps, extra, radical, { words: false });
       }
-      if (entry.notes) extraBits.push(entry.notes);
-      if (extraBits.length) {
-        if (entry.locator) dd.append(doc.createTextNode(' · '));
-        dd.append(ksEl(doc, 'span', 'kj-books-extra', extraBits.join(' — ')));
-      } else if (!entry.locator) {
-        dd.textContent = '—';
+      for (const line of ksLearnerBookNotes(deps, entry)) {
+        if (headNotes.includes(line)) continue;
+        if (extra.childNodes.length) extra.append(doc.createTextNode(' · '));
+        extra.append(doc.createTextNode(line));
       }
-      list.append(dt, dd);
+      if (!entry.locator) dd.textContent = '—';
+      // one ruled row a book: its name takes the width its own number leaves
+      const row = ksEl(doc, 'div', 'kj-book-row');
+      row.append(dt, dd);
+      if (extra.childNodes.length) row.append(extra);
+      list.append(row);
     }
     body.append(list);
   }
 
   if (readingNotesEl && readingNotesEl.childElementCount > 0) {
+    // which table a reading comes from: source fine print, outside the tap-to-look-up layer
+    readingNotesEl.dataset.japaneseLookup = 'off';
     body.append(readingNotesEl);
   }
 
@@ -1242,7 +1426,7 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       strokeDetailBits.push(radInfo.disambiguation_note);
     }
     if (strokeDetailBits.length) {
-      radMeta.append(ksEl(doc, 'span', 'kj-tile-sub', strokeDetailBits.join(' · ')));
+      radMeta.append(ksMarkJapanese(ksEl(doc, 'span', 'kj-tile-sub', strokeDetailBits.join(' · '))));
     }
     radBtn.append(radMeta);
     radBtn.addEventListener('click', () => {
@@ -1319,7 +1503,7 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       const gSpan = ksEl(doc, 'span', 'kj-tile-glyph', partGlyph);
       gSpan.lang = 'ja';
       tile.append(gSpan);
-      if (shortGloss) tile.append(ksEl(doc, 'span', 'kj-tile-sub', shortGloss));
+      if (shortGloss) tile.append(ksMarkJapanese(ksEl(doc, 'span', 'kj-tile-sub', shortGloss)));
       const targetType = radEntry ? 'radical' : 'kanji';
       tile.addEventListener('click', () => deps.go?.({ t: targetType, id: partGlyph, from: node?.from }, { invoker: tile }));
       partsRow.append(tile);
@@ -1379,7 +1563,7 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       label: ksTx(
         deps,
         kanjiRel?.sharedLookalikePart ? `形が似ている字（共通「${kanjiRel.sharedLookalikePart}」）` : '形が似ている字',
-        kanjiRel?.sharedLookalikePart ? `Look-alikes (shared ${kanjiRel.sharedLookalikePart})` : 'Look-alikes',
+        kanjiRel?.sharedLookalikePart ? `Look-alikes · shared ${kanjiRel.sharedLookalikePart}` : 'Look-alikes',
       ),
       items: lookalikeItems,
       confusable: true,
@@ -1393,7 +1577,7 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       label: ksTx(
         deps,
         sp?.part ? `音の仲間（${sp.part} · ${sp.reading}）` : '音の仲間',
-        sp?.part ? `Sound family (${sp.part} · ${sp.reading})` : 'Sound family',
+        sp?.part ? `Sound family · ${sp.part} ${sp.reading}` : 'Sound family',
       ),
       items: kanjiRel.similarSound,
     });
@@ -1402,7 +1586,10 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
   for (const group of nearGroups) {
     const sub = ksEl(doc, 'div', 'kj-near-group');
     sub.dataset.nearGroup = group.key;
-    sub.append(ksEl(doc, 'h3', 'kj-near-subhead', group.label));
+    const subhead = ksAppendWithKanji(doc, ksEl(doc, 'h3', 'kj-near-subhead'), group.label);
+    // a label over its tiles (the tiles are the doors), outside the tap-to-look-up layer
+    subhead.dataset.japaneseLookup = 'off';
+    sub.append(subhead);
     const grid = ksEl(doc, 'div', 'kj-near-grid');
     for (const item of group.items) {
       const tile = ksEl(doc, 'button', 'kj-near-tile');
@@ -1415,7 +1602,7 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       const topLine = [item.reading, item.gloss].filter(Boolean).join(' · ');
       if (topLine) info.append(ksEl(doc, 'span', 'kj-tile-title', topLine));
       if (item.reason && item.reason !== item.reading) {
-        info.append(ksEl(doc, 'span', 'kj-tile-sub', item.reason));
+        info.append(ksMarkJapanese(ksEl(doc, 'span', 'kj-tile-sub', item.reason)));
       }
       tile.append(g, info);
       tile.addEventListener('click', () => deps.go?.({ t: 'kanji', id: item.text, from: node?.from }, { invoker: tile }));
@@ -1583,10 +1770,9 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
     const worldMain = ksEl(doc, 'span', 'row-stack');
     worldMain.append(ksEl(doc, 'span', 'row-title', ksTx(deps, '羅城門へ', 'Visit Rajōmon')));
     worldMain.append(
-      ksEl(
+      ksAppendWithKanji(
         doc,
-        'span',
-        'row-gloss',
+        ksEl(doc, 'span', 'row-gloss'),
         world === ch
           ? ksTx(deps, '羅城門で漢字の練習', 'Kanji practice at the gate')
           : ksTx(deps, `「${ch}」の中の「${world}」の場面`, `The scene of ${world}, the part inside ${ch}`),
@@ -1725,11 +1911,15 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
     }
   }
 
+  // Attributions and licences are fine print, not text to study (DESIGN-LAW §4.2): the whole disclosure stays
+  // outside the tap-to-look-up layer, so none of its words becomes a small control.
   if (typeof deps.toSources === 'function') {
-    deps.toSources(sheet, ...sourceNotes);
+    const box = deps.toSources(sheet, ...sourceNotes);
+    if (box?.dataset) box.dataset.japaneseLookup = 'off';
   } else if (sourceNotes.length) {
     const existing = sheet.querySelector('details.entry-sources');
     const fold = existing || ksEl(doc, 'details', 'entry-sources');
+    fold.dataset.japaneseLookup = 'off';
     if (!existing) {
       fold.append(ksEl(doc, 'summary', '', ksTx(deps, '出典・ライセンス', 'Sources')));
       sheet.append(fold);

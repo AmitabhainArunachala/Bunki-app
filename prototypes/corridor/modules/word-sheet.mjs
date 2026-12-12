@@ -281,7 +281,10 @@ function renderWordNearSection(doc, wordRel, deps = {}) {
   for (const group of groups) {
     const block = wsEl(doc, 'div', 'ws-near-group');
     block.dataset.nearGroup = group.key;
-    block.append(wsEl(doc, 'h3', 'ws-near-subhead', group.label));
+    const subhead = wsEl(doc, 'h3', 'ws-near-subhead', group.label);
+    // a label over its tiles (the tiles are the doors), outside the tap-to-look-up layer
+    subhead.dataset.japaneseLookup = 'off';
+    block.append(subhead);
     const grid = wsEl(doc, 'div', 'ws-near-grid');
     for (const item of group.items) {
       if (!item?.text) continue;
@@ -295,7 +298,10 @@ function renderWordNearSection(doc, wordRel, deps = {}) {
       const top = [item.reading, item.gloss].filter(Boolean).join(' · ');
       if (top) meta.append(wsEl(doc, 'span', 'ws-tile-title', top));
       if (item.note && item.note !== item.gloss) {
-        meta.append(wsEl(doc, 'span', 'ws-tile-sub', item.note));
+        const sub = wsEl(doc, 'span', 'ws-tile-sub', item.note);
+        // a definition written in Japanese is study text and takes the study size (DESIGN-LAW §4.5)
+        if (/\p{Script=Han}/u.test(item.note)) sub.lang = 'ja';
+        meta.append(sub);
       }
       tile.append(head, meta);
       tile.addEventListener('click', () => {
@@ -354,14 +360,10 @@ function renderWordOfficialIjiFold(doc, officialIji, deps = {}) {
   const cleanGroup = String(officialIji.group || '').replace(/^\d+:/u, '');
   if (cleanGroup) bits.push(`${wsTx(deps, '見出し語', 'Group')}: ${cleanGroup}`);
   if (officialIji.source_page != null) bits.push(`p. ${officialIji.source_page}`);
-  if (officialIji.note_scope) {
-    bits.push(
-      officialIji.note_scope === 'group'
-        ? wsTx(deps, '注記範囲: 見出し群全体', 'Note scope: group')
-        : wsTx(deps, '注記範囲: この項目', 'Note scope: entry'),
-    );
-  }
   if (bits.length) {
+    // which group and the report's page: a label line, outside the tap-to-look-up layer. A note stands in the
+    // card of the form it belongs to, so its scope is never printed as a field.
+    metaRow.dataset.japaneseLookup = 'off';
     metaRow.textContent = bits.join(' · ');
     body.append(metaRow);
   }
@@ -1277,6 +1279,10 @@ function appendCanonicalWordSheetLayers(sheet, node, wordInfo = {}, deps = {}) {
       box.append(...sourceNotes);
     }
   }
+  // Attributions and licences are fine print, not text to study (DESIGN-LAW §4.2): the whole disclosure, whoever
+  // wrote its lines, stays outside the tap-to-look-up layer, so none of its words becomes a small control.
+  const sourcesBox = sheet.querySelector(':scope > details.entry-sources');
+  if (sourcesBox) sourcesBox.dataset.japaneseLookup = 'off';
 
   // Persistent sticky familiarity & contextual action footer — ALWAYS last child of #sheet
   const latestEncounter = matchingEncounters[0] || null;

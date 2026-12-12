@@ -8364,3 +8364,337 @@ body.v-depth-layered #sheet.sheet:has(.ws-sticky-footer) {
     bottom: auto;
   }
 }
+
+/* ==========================================================================
+   PR-7 · DESIGN-LAW §4 on the canonical Kanji and Word pages
+   §4.5: Japanese a learner taps is never under 18px. §4.3: what every book shares is said once at the head of
+   the shelf. §4.2: Sources are quiet fine print, outside the tap-to-look-up layer (set where they are built).
+   Sizes that the law fixes in pixels are floored in pixels, so a smaller text setting cannot go under them.
+   ========================================================================== */
+
+/* every tap-to-look-up word on an entry page, whatever line it stands in; its own leading never opens a line */
+#sheet .japanese-lookup-word {
+  font-size: max(18px, 1em);
+  line-height: 1.3;
+}
+/* a kanji named inside a Latin line (a label, a row's second line) keeps a legible size */
+#sheet .kj-inline-kanji {
+  font-size: max(18px, 1em);
+  line-height: 1;
+}
+
+/* --- hero: the radical and its name, a line of its own; the Living World door's seal --- */
+html:not(#\#):not(#\#) #sheet .kj-hero .kj-facts > .kj-fact-radical {
+  font-size: max(18px, 1.125rem);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+html:not(#\#):not(#\#):not(#\#) #sheet .lens-door .lens-door-mark,
+html:not(#\#):not(#\#):not(#\#) #sheet .lens-door.lens-door-kanji {
+  font-size: max(18px, 1.125rem);
+  line-height: 1;
+}
+
+/* --- Write: the stroke player's controls are one row of six full tap targets under the stage --- */
+.canonical-kanji-sheet .kj-stroke-player-mount {
+  max-width: 288px;
+}
+.canonical-kanji-sheet .kj-stroke-player-mount .sp-ctrls {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.canonical-kanji-sheet .kj-stroke-player-mount .sp-ctrls[hidden] {
+  display: none;
+}
+.canonical-kanji-sheet .kj-stroke-player-mount .sp-btn {
+  min-height: 44px;
+  padding: 0;
+  font-size: 18px;
+}
+/* the counter stands on the sheet, not on the player's paper: it takes the look's own quiet ink */
+.canonical-kanji-sheet .kj-stroke-player-mount .sp-counter {
+  grid-column: 1 / -1;
+  justify-self: end;
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--color-muted, var(--ink-2));
+}
+
+/* --- Near: a tile is a row wide enough for a Japanese second line at the study size --- */
+.canonical-kanji-sheet .kj-near-grid,
+.ws-near-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+}
+.canonical-kanji-sheet .kj-near-tile,
+.ws-near-tile {
+  gap: 14px;
+  padding: 10px 14px;
+}
+.canonical-kanji-sheet .kj-tile-title,
+.ws-tile-title {
+  font-size: 1rem;
+  line-height: 1.35;
+}
+.canonical-kanji-sheet .kj-tile-sub[lang='ja'],
+.ws-tile-sub[lang='ja'] {
+  font-size: max(18px, 1.125rem);
+  line-height: 1.5;
+}
+
+/* --- Official 文化庁 fold: its title, examples, notes and footnotes are text to study --- */
+.official-iji-title {
+  font-size: max(18px, 1.125rem);
+  line-height: 1.45;
+}
+.official-iji-surface {
+  font-size: 1.375rem;
+}
+.official-iji-examples,
+.official-iji-note,
+.official-iji-footnotes {
+  font-size: max(18px, 1.125rem);
+  line-height: 1.75;
+}
+.official-iji-examples {
+  margin-top: 8px;
+}
+.official-iji-note {
+  margin-top: 4px;
+}
+/* each footnote opens with its own * or **: no second marker, no indent */
+.official-iji-footnotes {
+  display: grid;
+  gap: 10px;
+  padding-left: 0;
+  list-style: none;
+}
+/* the other forms inside a group's card are ruled blocks of that card, not cards inside a card */
+.official-iji-card .official-iji-siblings {
+  margin-top: 12px;
+}
+.official-iji-card .official-iji-siblings-list {
+  gap: 0;
+}
+.official-iji-card .official-iji-siblings-list > .official-iji-card {
+  padding: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--color-line, var(--line));
+  border-radius: 0;
+  background: none;
+}
+.official-iji-card .official-iji-siblings-list > .official-iji-card:last-child {
+  padding-bottom: 0;
+}
+.official-iji-card > .official-iji-footnotes {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-line, var(--line));
+}
+
+/* --- Books & Dictionaries: the radical once, Kodansha once, then one ruled row a book --- */
+.canonical-kanji-sheet .kj-books-radical {
+  margin: 10px 0 0;
+  font: 400 1rem/1.5 var(--font-ui, var(--sans));
+  color: var(--color-ink, var(--ink));
+}
+.canonical-kanji-sheet .kj-books-glyph {
+  font-size: max(18px, 1.25em);
+  line-height: 1;
+}
+.canonical-kanji-sheet .kj-books-radical .kj-books-glyph {
+  font-family: var(--font-headword, var(--serif));
+  font-weight: 600;
+  font-size: 1.375rem;
+}
+.canonical-kanji-sheet .kj-books-note {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--color-muted, var(--ink-2));
+}
+.canonical-kanji-sheet .kj-books-kkld {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 4px;
+  padding: 6px 0 16px;
+  border-top: 1px solid var(--color-line, var(--line));
+  border-bottom: 1px solid var(--color-line, var(--line));
+}
+.canonical-kanji-sheet .kj-kkld-entry {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+.canonical-kanji-sheet .kj-kkld-door {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--color-ink, var(--ink));
+  font: 700 var(--type-lead, 1.125rem) / 1.3 var(--font-headword, var(--serif));
+  text-align: left;
+  cursor: pointer;
+}
+.canonical-kanji-sheet .kj-kkld-door .row-go {
+  flex: none;
+  color: var(--color-muted, var(--ink-2));
+}
+.canonical-kanji-sheet .kj-kkld-door:hover .kj-kkld-title {
+  color: var(--color-accent, var(--red));
+}
+.canonical-kanji-sheet .kj-kkld-numbers {
+  font: 400 0.95rem/1.4 var(--font-ui, var(--sans));
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted, var(--ink-2));
+}
+.canonical-kanji-sheet .kanji-kkld-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 420px;
+}
+/* the kanji before and after in the book's order: the sheet's quiet tile, as the Near tiles are */
+.canonical-kanji-sheet .kanji-kkld-step {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-rule, var(--line));
+  border-radius: var(--radius-card, 8px);
+  background: color-mix(in srgb, var(--color-surface, var(--ground-2)) 48%, transparent);
+  box-shadow: none;
+  color: var(--color-ink, var(--ink));
+  font: 400 1rem/1.2 var(--font-ui, var(--sans));
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.canonical-kanji-sheet .kanji-kkld-step:hover {
+  border-color: var(--color-accent, var(--red));
+  background: color-mix(in srgb, var(--color-accent, var(--red)) 7%, var(--color-surface, var(--ground-2)));
+}
+.canonical-kanji-sheet #kanji-kkld-next {
+  grid-column: 2;
+  justify-content: flex-end;
+}
+.canonical-kanji-sheet .kj-kkld-number {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted, var(--ink-2));
+}
+.canonical-kanji-sheet .kj-kkld-arrow {
+  color: var(--color-muted, var(--ink-2));
+}
+.canonical-kanji-sheet .kj-books-dl {
+  display: block;
+  margin: 4px 0 10px;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+.canonical-kanji-sheet .kj-book-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-line, var(--line));
+}
+.canonical-kanji-sheet .kj-books-dl dt {
+  flex: 1 1 0;
+  min-width: 40%;
+  color: var(--color-ink, var(--ink));
+  font-weight: 400;
+}
+/* a number is never broken inside itself; a long locator (volume, page, number) may take two lines */
+.canonical-kanji-sheet .kj-books-dl dd.kj-book-locator {
+  flex: 0 1 auto;
+  max-width: 58%;
+  overflow-wrap: normal;
+  text-align: right;
+}
+/* a row's own line (the radical this book files it under, a second stroke count) runs under its name */
+.canonical-kanji-sheet .kj-books-dl dd.kj-book-note {
+  flex: 1 0 100%;
+  max-width: none;
+  text-align: left;
+}
+
+/* the fold's summary, on both pages: its title over its source, one chevron at the right that turns when open */
+html #sheet details.official-iji-dokun-fold[data-official-iji-dokun] > summary.official-iji-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  min-height: 44px;
+  padding: 10px 0;
+  list-style: none;
+  letter-spacing: 0;
+  text-transform: none;
+}
+html #sheet details.official-iji-dokun-fold[data-official-iji-dokun] > summary.official-iji-summary::-webkit-details-marker {
+  display: none;
+}
+html #sheet details.official-iji-dokun-fold[data-official-iji-dokun] > summary.official-iji-summary > .official-iji-title,
+html #sheet details.official-iji-dokun-fold[data-official-iji-dokun] > summary.official-iji-summary > .official-iji-sub {
+  grid-column: 1;
+}
+html #sheet details.official-iji-dokun-fold[data-official-iji-dokun] > summary.official-iji-summary > .official-iji-title {
+  font-family: var(--font-ui, var(--sans));
+}
+html #sheet details.official-iji-dokun-fold[data-official-iji-dokun] > summary.official-iji-summary > .official-iji-sub {
+  font: 400 var(--type-label, 0.8125rem) / 1.4 var(--font-ui, var(--sans));
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-muted, var(--ink-2));
+}
+html #sheet details.official-iji-dokun-fold[data-official-iji-dokun] > summary.official-iji-summary::after {
+  content: '›';
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  font: 400 var(--type-lead, 1.125rem) / 1 var(--font-ui, var(--sans));
+  color: var(--color-muted, var(--ink-2));
+  transition: transform var(--motion-short, 160ms) var(--ease-ink, ease);
+}
+html #sheet details.official-iji-dokun-fold[data-official-iji-dokun][open] > summary.official-iji-summary::after {
+  transform: rotate(90deg);
+}
+
+/* --- Meaning: a usage note that names words is read with them; the Latin around them is not fine print --- */
+#sheet .dictionary-sense-body :is(.dictionary-info, .dictionary-restriction) {
+  font-size: var(--type-control, 0.9375rem);
+  line-height: 1.6;
+}
+
+/* Kanji page: the fold holds several groups. Each is a ruled block of the fold, with the fold's own inset,
+   not a card inside a card: one box fewer, the same line length. */
+html #sheet .kj-book details.official-iji-dokun-fold[data-official-iji-dokun='kanji'] {
+  padding: 0 14px;
+}
+.canonical-kanji-sheet .official-iji-body {
+  gap: 0;
+  padding: 0;
+}
+.canonical-kanji-sheet .official-iji-body > .official-iji-card {
+  padding: 16px 0 18px;
+  border: 0;
+  border-top: 1px solid var(--color-edge-strong, var(--line));
+  border-radius: 0;
+  background: none;
+}
+.canonical-kanji-sheet .official-iji-body > .official-iji-card:first-child {
+  border-top: 0;
+}
+.canonical-kanji-sheet .official-iji-meta {
+  margin-bottom: 4px;
+}
