@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { createKanjiPartsIndex } from '../prototypes/corridor/modules/kanji-parts.mjs';
 import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -203,15 +204,30 @@ async function openAllFolds(page, entry) {
   return sheet;
 }
 
+// The shelf uses edition IDs from kanji-parts, while the source data uses
+// dictionary reference keys. Locators (including SKIP codes) are learner text.
+function dictionaryIds() {
+  const file = join(CORRIDOR, 'data/share_alike/kanji-indexes.json');
+  const kanjiIndexes = JSON.parse(readFileSync(file, 'utf8'));
+  const index = createKanjiPartsIndex({ kanjiIndexes });
+  const editions = new Set();
+  for (const ch of Object.keys(kanjiIndexes.entries)) {
+    for (const { edition } of index.getDictionaryIndexEntries(ch)) editions.add(edition);
+  }
+  if (!editions.size) throw new Error('Missing dictionary edition IDs in kanji index');
+  return [...editions, ...kanjiIndexes.allowlist.dictionaryReferences];
+}
+
 // Runs in the page. In Corridor the canonical Kanji body, Word sections,
 // Sources and sticky footer are siblings under #sheet. Its two navigation
 // rows are shared chrome. Keep every control in the remaining content.
-function measureSheet(sheet, entry) {
+function measureSheet(sheet, { entry, ids }) {
   const chrome = '#sheet > [data-bar="sheet"], #sheet > nav[data-drift-chrome]';
   const controls =
     'button, a[href], summary, [role="button"], [role="tab"], [tabindex]:not([tabindex="-1"])';
   const han = /\p{Script=Han}/u;
-  const key = /^[a-z0-9]+(-[a-z0-9]+)+$/;
+  const registry = new Set(ids);
+  const checkedLabels = new Set();
   const heading = sheet.querySelector(entry === '会う' ? 'h2.headword' : '.kj-glyph.hero-glyph');
   const books = sheet.querySelector('#kanji-books');
   const path = (el) => {
@@ -252,16 +268,16 @@ function measureSheet(sheet, entry) {
     if (![...range.getClientRects()].some((r) => r.width > 0 && r.height > 0)) continue;
 
     visible.push(text);
-    // A label may also be split over inline markup or a <wbr>.
-    if (text.includes('-')) {
-      for (const line of text.split('\n')) {
-        const label = line.trim();
-        if (key.test(label)) keys.add(label);
-      }
-      for (let label = el; label && label !== sheet; label = label.parentElement) {
-        const rendered = label.innerText?.trim();
-        if (rendered && key.test(rendered)) keys.add(rendered);
-      }
+    for (const line of text.split('\n')) {
+      const label = line.trim();
+      if (registry.has(label)) keys.add(label);
+    }
+    // A label may be split over inline markup or a <wbr>. Read each ancestor once.
+    for (let label = el; label && label !== sheet; label = label.parentElement) {
+      if (checkedLabels.has(label)) break;
+      checkedLabels.add(label);
+      const rendered = label.innerText?.trim();
+      if (registry.has(rendered)) keys.add(rendered);
     }
     if (books?.contains(el)) {
       const digits = text.match(/\d+/g) || [];
@@ -378,9 +394,11 @@ describe('DESIGN-LAW §4 — live Kanji and Word sheets', () => {
   let baseUrl;
   let browser;
   let references;
+  let ids;
 
   beforeAll(async () => {
     references = kodanshaNumbers();
+    ids = dictionaryIds();
     ({ server, baseUrl } = await startCorridorServer());
     browser = await chromium.launch({ headless: true, args: ['--mute-audio'] });
   }, 120000);
@@ -417,7 +435,7 @@ describe('DESIGN-LAW §4 — live Kanji and Word sheets', () => {
       async function checkSheet(page, entry) {
         const label = `${entry === '会う' ? 'Word' : 'Kanji'} ${entry} ${variant}`;
         const sheet = await openAllFolds(page, entry);
-        const m = await sheet.evaluate(measureSheet, entry);
+        const m = await sheet.evaluate(measureSheet, { entry, ids });
         expect.soft(m.theme, `${label} active look`).toBe(theme === 'yoru' ? 'yoru' : '');
         expect.soft(m.closed, `${label} unopened folds`).toEqual([]);
         expect.soft(m.title, `${label} visible headline`).toContain(entry);
