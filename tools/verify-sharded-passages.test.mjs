@@ -31,11 +31,13 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
@@ -69,7 +71,8 @@ const ENGINE_DIR = join(CORRIDOR, 'vendor/shared-study-engine');
 const MAX_SHARD_JSON_BYTES = 1_500_000;
 const MAX_CORE_CHUNK_JSON_BYTES = 1_200_000;
 const PEAK_MEMORY_BUDGET_BYTES = 10_000_000; // Strict 10 MB decimal ceiling
-const SWIFT_SCRATCH = '/private/tmp/kairo-ios-build';
+const TEMP_ROOT = realpathSync(tmpdir());
+const SWIFT_SCRATCH = join(TEMP_ROOT, 'kairo-ios-build');
 const SWIFT_PROBE = join(SWIFT_SCRATCH, 'debug/kairo-host-probe');
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -96,8 +99,13 @@ function computeSwiftSourcesHash(dir) {
   return h.digest('hex');
 }
 
-function ensureSwiftHostProbe() {
-  if (process.platform !== 'darwin') return null;
+function ensureSwiftHostProbe(scenario) {
+  if (process.platform !== 'darwin') {
+    process.stderr.write(
+      `[kairo] ${scenario}: Swift LoopbackServer + AssetCatalog not run on ${process.platform}\n`,
+    );
+    return null;
+  }
   const iosDir = join(REPO, 'apps/kairo-ios');
   const stampPath = join(SWIFT_SCRATCH, '.source-sha256');
   const currentHash = computeSwiftSourcesHash(iosDir);
@@ -530,7 +538,7 @@ describe('PR-5.5 Sharded Passages: Step 1 (1-Chunk 3-Transport Proof)', () => {
     'proves 1-chunk v2-sharded delivery across PWA SW, Swift LoopbackServer, and file:// standalone HTML',
     { timeout: 120_000 },
     async () => {
-      const tmp = mkdtempSync('/private/tmp/pr55-step1-');
+      const tmp = mkdtempSync(join(TEMP_ROOT, 'pr55-step1-'));
       let swiftServer = null;
       let browser = null;
       try {
@@ -607,7 +615,7 @@ describe('PR-5.5 Sharded Passages: Step 1 (1-Chunk 3-Transport Proof)', () => {
         expect(sw.broadcasts.some((m) => m.event === 'OFFLINE_READY_WITHDRAWN')).toBe(true);
 
         // 2) Transport 2: Compiled Swift LoopbackServer.swift + AssetCatalog over 127.0.0.1
-        const probePath = ensureSwiftHostProbe();
+        const probePath = ensureSwiftHostProbe('Step 1 one-chunk');
         if (probePath) {
           const siteDir = join(tmp, 'ios-site');
           cpSync(fx.dir, join(siteDir, 'data/shared-study/dictionary-v2'), { recursive: true });
@@ -1110,7 +1118,7 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
     'Transport 2 (iOS Swift LoopbackServer) + Transport 3 (REAL build-standalone.mjs --embed-shared-dictionary-v2 HTML): full built site & production file:// proof < 10 MB',
     { timeout: 180_000 },
     async () => {
-      const tmp = mkdtempSync('/private/tmp/pr55-real-transports-');
+      const tmp = mkdtempSync(join(TEMP_ROOT, 'pr55-real-transports-'));
       let swiftServer = null;
       let browser = null;
       try {
@@ -1124,7 +1132,12 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
 
         // Build the REAL canonical corridor site (build-corridor-site.mjs)
         const realSiteDir = join(tmp, 'site');
-        const ciEnv = { ...process.env, CI: '1', RUNNER_TEMP: tmp };
+        const ciEnv = {
+          ...process.env,
+          CI: '1',
+          RUNNER_TEMP: tmp,
+          KAIRO_EVIDENCE_DIR: join(tmp, 'evidence'),
+        };
         execFileSync(
           process.execPath,
           [join(REPO, 'scripts/build-corridor-site.mjs'), '--out', realSiteDir],
@@ -1145,7 +1158,7 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
           headless: true,
           executablePath: process.env.CHROMIUM_PATH || undefined,
         });
-        const probePath = ensureSwiftHostProbe();
+        const probePath = ensureSwiftHostProbe('Full corpus');
         if (probePath) {
           swiftServer = await startSwiftLoopback(
             probePath,
