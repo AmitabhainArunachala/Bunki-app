@@ -16,11 +16,16 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parse } from 'acorn';
 import { chromium } from 'playwright-core';
+
 const root = resolve('.');
 const python = process.env.BUNKI_CANONICAL_PYTHON || 'python3';
 const pins = [
   {
-    path: 'decks/kotoba-mine/release/study.html',
+    name: 'private/study.html',
+    profile: 'private',
+    filename: 'study.html',
+    deckPath: 'prototypes/corridor/decks/kotoba-mine/deck.json',
+    tokensPath: 'prototypes/corridor/decks/kotoba-mine/tokens.json',
     deckId: 'kotoba-mine',
     deckHash: 'b4a17ba4485be4ed1f25ebd24883c4faea331501c6111f0ca2cc6d65a6b0ea8e',
     glossHash: 'c1f8fe807a1ce1c52c303564a468950a320067946877001749580ab9e471ca48',
@@ -28,7 +33,11 @@ const pins = [
     cards: 503,
   },
   {
-    path: 'decks/kotoba-mine/release/study-mcd.html',
+    name: 'private/study-mcd.html',
+    profile: 'private',
+    filename: 'study-mcd.html',
+    deckPath: 'prototypes/corridor/decks/kotoba-mcd/deck.json',
+    tokensPath: 'prototypes/corridor/decks/kotoba-mcd/tokens.json',
     deckId: 'kotoba-mcd',
     deckHash: '6b80d10f4bf8f61dff72db881d6a3d1d21e230a698aaf40d099f92b477c10f43',
     glossHash: '8d36b53579765c26cc17e5609cd00a6611689f5918318e0ff0e3dfdc51123f0b',
@@ -36,7 +45,11 @@ const pins = [
     cards: 2435,
   },
   {
-    path: 'decks/kotoba-mine/release/public/study.html',
+    name: 'public/study.html',
+    profile: 'public',
+    filename: 'study.html',
+    deckPath: 'decks/kotoba-mine/release/public/deck-kotoba-mine.json',
+    tokensPath: 'decks/kotoba-mine/release/public/tokens-kotoba-mine.json',
     deckId: 'kotoba-mine',
     deckHash: 'f075c037e67e7f79e6752c551e754fd7891cff5ac2428b39f7e2a495aa96fff6',
     glossHash: '145e1ca3150d1b525b0a742404203b72482f3e098e8dd225f0a38c47883fdfc6',
@@ -44,7 +57,11 @@ const pins = [
     cards: 88,
   },
   {
-    path: 'decks/kotoba-mine/release/public/study-mcd.html',
+    name: 'public/study-mcd.html',
+    profile: 'public',
+    filename: 'study-mcd.html',
+    deckPath: 'decks/kotoba-mine/release/public/deck-kotoba-mcd.json',
+    tokensPath: 'decks/kotoba-mine/release/public/tokens-kotoba-mcd.json',
     deckId: 'kotoba-mcd',
     deckHash: '9b285df1de7993dfe3d27c990cf7872c843845f4b29b0aeb6a770107169dc596',
     glossHash: '1a05a487b6584d885bcc08b47f816c9978249e7e91a9a9545f45a1c64beeb72b',
@@ -53,6 +70,7 @@ const pins = [
   },
 ];
 const hash = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
 function payload(text, key) {
   const marker = `'${key}': `;
   const at = text.indexOf(marker, text.indexOf('window.__CORRIDOR_BUNDLE__ = {'));
@@ -73,6 +91,7 @@ function payload(text, key) {
   }
   throw Error(key);
 }
+
 const buildCode = `import sys,json\nfrom pathlib import Path\nsys.path.insert(0,str(Path(sys.argv[1])/'decks/kotoba-mine/tools'))\nimport build\nplan=json.loads(Path(sys.argv[2]).read_text())\nif plan.get('corridor'): build.CORRIDOR=Path(plan['corridor'])\nfor row in plan['pages']:\n build.build_study(row['deck'],Path(row['out']),row['gloss'])\n`;
 function runBuild(directory, pages, corridor) {
   const plan = join(directory, 'plan.json');
@@ -84,16 +103,38 @@ function runBuild(directory, pages, corridor) {
     maxBuffer: 2 * 1024 * 1024,
   });
 }
-function published(pin) {
-  const text = readFileSync(join(root, pin.path), 'utf8');
-  const deck = payload(text, 'decks/kotoba-mine'),
-    gloss = payload(text, 'decks/kotoba-mine/gloss');
+
+function buildAllFourFresh(directory) {
+  for (const profile of ['private', 'public']) {
+    const outDir = join(directory, profile);
+    const result = spawnSync(
+      python,
+      [
+        join(root, 'decks/kotoba-mine/tools/build.py'),
+        '--study-from-decks',
+        '--profile',
+        profile,
+        '--html-out-dir',
+        outDir,
+      ],
+      { cwd: root, encoding: 'utf8', timeout: 120000, maxBuffer: 2 * 1024 * 1024 },
+    );
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+  }
+}
+
+function builtVariant(directory, pin) {
+  const filePath = join(directory, pin.profile, pin.filename);
+  const text = readFileSync(filePath, 'utf8');
+  const deck = payload(text, 'decks/kotoba-mine');
+  const gloss = payload(text, 'decks/kotoba-mine/gloss');
   assert.equal(hash(deck), pin.deckHash);
   assert.equal(hash(gloss), pin.glossHash);
   assert.equal(hash(payload(text, 'fsrs-pin')), pin.pinHash);
   assert.equal(deck.words.flatMap((w) => w.cards).length, pin.cards);
-  return { text, deck, gloss };
+  return { filePath, text, deck, gloss };
 }
+
 function assertClosed(page) {
   const scripts = [...page.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)];
   assert.equal(scripts.length, 1);
@@ -120,6 +161,7 @@ function assertClosed(page) {
     ),
   );
 }
+
 function fixture(directory) {
   const target = join(directory, 'corridor');
   for (const rel of [
@@ -127,9 +169,10 @@ function fixture(directory) {
     'decks/player/engine.js',
     'decks/player/player.css',
     'decks/player/shared-mount.mjs',
-    'srs-core.mjs',
+    'modules/srs-ui-copy.mjs',
+    'vendor/shared-study-engine/client/vendor/srs-core.mjs',
     'shared-study-content.mjs',
-    'vendor/ts-fsrs.mjs',
+    'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
     'data/fsrs-pin.json',
     'fonts.css',
     'fonts',
@@ -145,9 +188,10 @@ function fixture(directory) {
 test('four generated standalone pages preserve all published payloads and close every module', () => {
   const directory = mkdtempSync(join(tmpdir(), 'kotoba-export-'));
   try {
+    buildAllFourFresh(directory);
     const pages = pins.map((pin, i) => ({
-      ...published(pin),
-      out: join(directory, `${i}.html`),
+      ...builtVariant(directory, pin),
+      out: join(directory, `rebuilt-${i}.html`),
     }));
     const result = runBuild(directory, pages);
     assert.equal(result.status, 0, result.stderr);
@@ -157,7 +201,7 @@ test('four generated standalone pages preserve all published payloads and close 
       assert.equal(hash(payload(text, 'decks/kotoba-mine')), pins[i].deckHash);
       assert.equal(hash(payload(text, 'decks/kotoba-mine/gloss')), pins[i].glossHash);
       assert.equal(hash(payload(text, 'fsrs-pin')), pins[i].pinHash);
-      assert.equal(text, pages[i].text, `${pins[i].path} must be regenerated exactly`);
+      assert.equal(text, pages[i].text, `${pins[i].name} must be regenerated deterministically`);
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -181,7 +225,9 @@ for (const kind of ['missing', 'unknown-static', 'unknown-dynamic'])
             readFileSync(mount, 'utf8'),
         );
       }
-      const { deck, gloss } = published(pins[0]);
+      const deck = JSON.parse(readFileSync(join(root, pins[0].deckPath), 'utf8'));
+      delete deck.tokens;
+      const gloss = { format: 'bunki-cloze-gloss', version: 1, deck: deck.id, cards: {}, defs: {} };
       const out = join(directory, 'page.html');
       const result = runBuild(directory, [{ deck, gloss, out }], corridor);
       assert.notEqual(result.status, 0, `must refuse ${kind}`);
@@ -192,9 +238,12 @@ for (const kind of ['missing', 'unknown-static', 'unknown-dynamic'])
   });
 
 test('all four real offline pages reveal, grade, undo, reload and refuse shared mode without writes', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'kotoba-offline-browser-'));
   const browser = await chromium.launch({ headless: true });
   try {
+    buildAllFourFresh(directory);
     for (const pin of pins) {
+      const { filePath } = builtVariant(directory, pin);
       const context = await browser.newContext({
         offline: true,
         reducedMotion: 'reduce',
@@ -206,7 +255,7 @@ test('all four real offline pages reveal, grade, undo, reload and refuse shared 
       page.on('request', (r) => {
         if (!r.url().startsWith('file:') && !r.url().startsWith('data:')) requests.push(r.url());
       });
-      const url = pathToFileURL(join(root, pin.path)).href;
+      const url = pathToFileURL(filePath).href;
       await page.goto(url);
       await page.locator('#kp-start').click();
       await page.locator('#kp-reveal').waitFor();
@@ -282,5 +331,6 @@ test('all four real offline pages reveal, grade, undo, reload and refuse shared 
     }
   } finally {
     await browser.close();
+    rmSync(directory, { recursive: true, force: true });
   }
 });

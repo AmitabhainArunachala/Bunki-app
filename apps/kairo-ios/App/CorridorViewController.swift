@@ -368,7 +368,14 @@ final class CorridorViewController: UIViewController, WKNavigationDelegate, WKUI
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         let url = navigationAction.request.url
-        guard navigationAction.targetFrame?.isMainFrame != false else { decisionHandler(.cancel); return }
+        if navigationAction.targetFrame?.isMainFrame == false {
+            if HostPolicy.isAppSubframeURL(url) {
+                decisionHandler(.allow)
+            } else {
+                decisionHandler(.cancel)
+            }
+            return
+        }
         if navigationAction.shouldPerformDownload && HostPolicy.isAppBlobURL(url) && recentGesture(within: 30) {
             decisionHandler(.download); return
         }

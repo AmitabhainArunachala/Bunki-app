@@ -24,7 +24,12 @@
  * conclusion (REQ-UI-06).
  */
 
-import type { EvidenceTier, Grade, SessionCompletionState } from '../events/shared.ts';
+import type {
+  EvidenceTier,
+  Grade,
+  LookupTargetRef,
+  SessionCompletionState,
+} from '../events/shared.ts';
 import type { EventId, IsoInstant } from '../primitives.ts';
 import type { GateRejectionReason } from '../evidence/gate.ts';
 import type { MemoryState } from '../reducers/memory-state.ts';
@@ -59,6 +64,10 @@ export interface ObservationRecord {
   readonly contractId: string | null;
   readonly superseded: boolean;
   readonly supersededByEventId: EventId | null;
+  /** Preserved on `LookupFrictionLogged` so encounter projections need only `DerivedState`. */
+  readonly targetRef?: LookupTargetRef;
+  /** Preserved on `ExposureLogged` so encounter projections need only `DerivedState`. */
+  readonly componentIds?: readonly string[];
 }
 
 /**
@@ -166,9 +175,14 @@ export function freezeDerivedState(state: DerivedState): DerivedState {
     Object.freeze(thread.promotionHistory);
     Object.freeze(thread);
   });
+  state.observations.forEach((observation) => {
+    if (observation.targetRef !== undefined) Object.freeze(observation.targetRef);
+    if (observation.componentIds !== undefined) Object.freeze(observation.componentIds);
+    Object.freeze(observation);
+  });
+  Object.freeze(state.observations);
   [
     state.contracts,
-    state.observations,
     state.gateDecisions,
     state.memoryStates,
     state.sessions,

@@ -74,10 +74,12 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
   /* bokashi: urushi — the Learn stage at night — depth: lantern gold held inside the world's lacquer coats, let go over
      the ellipse's whole reach (a midway stop at half its gold), so at the stage's height under F's ladder no 24 px of it
      steps more than once (contrast-sweep C4, yoru in WebKit; the lead's ruling 2026-10-19) */
+  /* a lighter lacquer wash and a hairline edge, so the one dark block reads as a block against the dark ground */
   background:
+    linear-gradient(color-mix(in srgb, var(--color-lacquer-ink) 8%, transparent), color-mix(in srgb, var(--color-lacquer-ink) 8%, transparent)),
     radial-gradient(56% 46% at 50% 36%, color-mix(in srgb, var(--tone-gold) 16%, transparent), color-mix(in srgb, var(--tone-gold) 8%, transparent) 50%, transparent 100%),
     linear-gradient(180deg, var(--color-lacquer-2), var(--color-lacquer));
-  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 6%), 0 1px 0 color-mix(in srgb, var(--color-seal) 55%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-lacquer-ink) 22%, transparent), 0 1px 0 color-mix(in srgb, var(--color-seal) 55%, transparent);
 }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-stage-eyebrow {
   margin: 0 0 4px;
@@ -95,7 +97,7 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
 /* the fan: two ghost cards behind the lit one */
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-fan {
   position: relative;
-  margin: 18px 0 20px;
+  margin: var(--space-4) 0 var(--space-5);
   padding: 10px 12px 6px;
 }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-ghost {
@@ -161,39 +163,6 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
   background: color-mix(in srgb, var(--color-live) 6%, transparent);
   line-height: 1.4;
 }
-/* the count and the split */
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-stage-row {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  margin: 0 2px 16px;
-}
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-due { display: flex; align-items: baseline; gap: 10px; margin: 0; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-due-n {
-  font: 800 calc(var(--type-headword) * 1.25)/0.9 var(--font-headword);
-  color: var(--color-lacquer-ink);
-  font-variant-numeric: tabular-nums;
-}
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-due-u { font: 500 var(--type-chrome)/1.25 var(--font-ui); color: var(--learn-stage-quiet); max-width: 5.6em; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-split {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 5px;
-  text-align: right;
-}
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-split-h {
-  font: 600 var(--type-caption)/1.2 var(--font-ui);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--learn-stage-quiet);
-}
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-split-line { display: flex; gap: 10px; font: 400 var(--type-caption)/1.2 var(--font-data); color: var(--learn-stage-quiet); }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-split-cell { display: inline-flex; gap: 5px; align-items: baseline; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-split-n { font: 700 var(--type-label)/1 var(--font-data); color: var(--learn-stage-ink); font-variant-numeric: tabular-nums; }
 
 /* ONE primary: washi on lacquer, a 2px under-edge that presses away */
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-stage :is(.learn-go, .learn-go-quiet) {
@@ -257,86 +226,73 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-card-text.is-deck { font: 800 var(--type-section)/1.4 var(--font-headword, var(--font-display)); letter-spacing: 0.01em; }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-card:has(.is-deck) { min-height: 120px; }
 
-/* ---- the numbered blocks ---- */
+/* ---- the sections under the stage: a small caps label, then rows on one sheet ---- */
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app #study-hall.learn-hall { display: block; margin: 0; padding: 0; }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-section {
   display: block;
   margin: 0;
-  padding: 18px 0 24px var(--learn-gutter);
+  padding: var(--space-4) var(--space-2) var(--space-2);
   border: 0;
   border-top: var(--stroke-hairline) solid var(--color-separator);
   background: none;
   box-shadow: none;
 }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-section:first-child { border-top: 0; padding-top: 4px; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-head {
-  position: relative;
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin: 0 0 10px;
-}
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-n {
-  position: absolute;
-  left: calc(-1 * var(--learn-gutter));
-  top: 7px;
-  font: 500 var(--type-caption)/1 var(--font-data);
-  letter-spacing: 0.04em;
-  color: var(--color-seal);
-}
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-section:first-child { border-top: 0; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-head { display: flex; align-items: baseline; gap: var(--space-2); margin: 0 0 var(--space-1); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-n { display: none; }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-h {
   margin: 0;
   flex: 1;
-  font: 800 var(--type-reading)/1.25 var(--font-headword);
-  color: var(--color-ink);
-  letter-spacing: 0.01em;
-}
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-count {
-  font: 500 var(--type-caption)/1.2 var(--font-data);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
+  font: 600 var(--type-caption)/1.3 var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
   color: var(--color-muted);
-  white-space: nowrap;
 }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-count { font: 500 var(--type-caption)/1.2 var(--font-data); font-variant-numeric: tabular-nums; color: var(--color-muted); white-space: nowrap; }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-gloss {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
   max-width: 34em;
   font: 400 var(--type-chrome)/1.55 var(--font-ui);
   color: var(--color-ink-2);
   overflow-wrap: normal;
-  /* Q · its words come from the app's one rule (corridor.js jaFlow: .ja-flow); auto-phrase was Chromium's alone */
   line-break: strict;
   text-wrap: pretty;
 }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-label {
-  margin: 14px 0 6px;
+  margin: var(--space-4) 0 var(--space-2);
   font: 600 var(--type-caption)/1.2 var(--font-ui);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--color-muted);
 }
 
-/* the slips (01 guided, 04 the JLPT door): raised paper with a hairline chevron */
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app #study-hall .study-door {
+/* the one row component: Practice, Tests, Reference, and the lessons and tests rooms */
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-more-list { display: block; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app :is(#study-hall, #tests-hall) .study-door,
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-more-list .study-door {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  justify-content: center;
+  gap: 2px;
   width: 100%;
-  min-height: 64px;
+  min-height: 60px;
   margin: 0;
-  padding: 12px 34px 12px 16px;
+  padding: var(--space-2) 30px var(--space-2) 0;
   text-align: left;
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  border: 1px solid color-mix(in srgb, var(--color-ink) 26%, transparent);
-  box-shadow: var(--elevation-card);
+  border: 0;
+  border-top: var(--stroke-hairline) solid var(--color-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
 }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app #study-hall .study-door::after {
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-more-list > .study-door:first-child { border-top: 0; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app :is(#study-hall, #tests-hall) .study-door::after,
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-more-list .study-door::after {
   content: '';
   position: absolute;
-  right: 16px;
+  right: 4px;
   top: 50%;
   width: 7px;
   height: 7px;
@@ -344,21 +300,26 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
   border-right: 1.25px solid var(--color-quiet);
   transform: translateY(-50%) rotate(45deg);
 }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app #study-hall .study-door-t { font: 800 var(--type-lead)/1.25 var(--font-headword); color: var(--color-ink); }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app #study-hall .study-door-sub { font: 400 var(--type-label)/1.45 var(--font-ui); color: var(--color-ink-2); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app :is(#study-hall, #tests-hall) .study-door.learn-timed-row[aria-expanded='true']::after { transform: translateY(-70%) rotate(135deg); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app :is(#study-hall, #tests-hall) .study-door-t,
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-more-list .study-door-t { font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app :is(#study-hall, #tests-hall) .study-door-sub,
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-more-list .study-door-sub { font: 400 var(--type-label)/1.4 var(--font-ui); color: var(--color-muted); }
 
-/* 02 the ledger: name and words left, due/new right, a slim hairline of words begun */
+/* the decks: name and words left, one quiet numeral right (zeros are hidden) */
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-decks { display: block; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck {
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app :is(.dojo-deck, .dojo-more > summary) {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto 12px;
+  grid-template-rows: auto auto;
   align-items: center;
-  column-gap: 12px;
+  column-gap: var(--space-3);
+  row-gap: 2px;
   width: 100%;
-  min-height: 58px;
+  min-height: 60px;
   margin: 0;
-  padding: 10px 0 13px;
+  padding: var(--space-2) 0;
   text-align: left;
   border: 0;
   border-top: var(--stroke-hairline) solid var(--color-line);
@@ -368,50 +329,41 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
   color: var(--color-ink);
 }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck:first-child { border-top: 0; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck::after {
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app :is(.dojo-deck, .dojo-more > summary)::after {
   content: '';
   grid-column: 3;
+  grid-row: 1 / span 2;
   width: 7px;
   height: 7px;
   border-top: 1.25px solid var(--color-quiet);
   border-right: 1.25px solid var(--color-quiet);
   transform: rotate(45deg);
 }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck { row-gap: 4px; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck::after { grid-row: 1 / span 2; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-name { display: contents; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-t { grid-column: 1 / 3; grid-row: 1; font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink); }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-sub { grid-column: 1; grid-row: 2; min-width: 0; font: 400 var(--type-caption)/1.35 var(--font-ui); color: var(--color-muted); }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck:not(:has(.dojo-deck-n)) .dojo-deck-sub { grid-column: 1 / 3; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-n { grid-column: 2; grid-row: 2; display: flex; gap: 12px; align-items: baseline; font: 500 var(--type-caption)/1 var(--font-ui); color: var(--color-muted); white-space: nowrap; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-n b { margin-right: 2px; font: 800 var(--type-reading)/1 var(--font-headword); color: var(--color-ink); font-variant-numeric: tabular-nums; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-due:not(.is-due) b { color: var(--color-muted); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app :is(.dojo-deck, .dojo-more > summary) .dojo-deck-name { display: contents; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app :is(.dojo-deck, .dojo-more > summary) .dojo-deck-t { grid-column: 1; grid-row: 1; font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app :is(.dojo-deck, .dojo-more > summary) .dojo-deck-sub { grid-column: 1 / 3; grid-row: 2; min-width: 0; font: 400 var(--type-label)/1.4 var(--font-ui); color: var(--color-muted); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app :is(.dojo-deck, .dojo-more > summary):has(.dojo-deck-n) .dojo-deck-sub { grid-column: 1; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-n { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; margin-right: var(--space-2); font: 400 var(--type-caption)/1.2 var(--font-ui); color: var(--color-muted); white-space: nowrap; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-n span[hidden] { display: none; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-n b { margin-right: 3px; font: 600 var(--type-label)/1.2 var(--font-data); color: var(--color-ink); font-variant-numeric: tabular-nums; }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-due.is-due b { color: var(--color-seal); }
-/* tighten pass: a deck with nothing due and nothing new today reads quiet (its zero counts are not printed) */
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck.is-quiet .dojo-deck-t { font-weight: 500; color: var(--color-muted); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck.is-quiet .dojo-deck-t { font-weight: 500; color: var(--color-ink-2); }
+/* a begun deck's hairline: how far into the deck this learner is (as before the night; a deck not begun has none) */
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-bar {
-  position: absolute;
-  left: 0;
-  right: 24px;
-  bottom: 5px;
-  height: 2px;
-  background: var(--color-line-soft);
-  overflow: hidden;
+  position: absolute; left: 0; right: 24px; bottom: 5px; height: 2px;
+  background: var(--color-line-soft); overflow: hidden;
 }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-deck-bar::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--color-accent);
-  transform-origin: left center;
-  transform: scaleX(var(--begun, 0));
+  content: ''; position: absolute; inset: 0;
+  background: var(--color-accent); transform-origin: left center; transform: scaleX(var(--begun, 0));
 }
 
-/* 03 the sitting: hairline length chips, three mode cards, one secondary begin */
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .focus-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0; }
+/* the timed practice chooser, open in place under its row */
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-timed-panel { padding: var(--space-1) 0 var(--space-4); border-top: var(--stroke-hairline) solid var(--color-line); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .focus-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); margin: 0; }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .focus-chip { min-height: 48px; margin: 0; border-radius: var(--radius-control); }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .focus-chip-n { font: 700 var(--type-lead)/1 var(--font-data); font-variant-numeric: tabular-nums; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .focus-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 0 14px; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .focus-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0 0 var(--space-4); }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .focus-mode {
   display: flex;
   flex-direction: column;
@@ -421,7 +373,7 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
   min-width: 0;
   min-height: 76px;
   margin: 0;
-  padding: 10px;
+  padding: var(--space-2);
   text-align: left;
   border-radius: var(--radius-control);
   background: transparent;
@@ -430,56 +382,31 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
 }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .focus-mode.on { border-color: var(--color-accent); background: var(--color-tint-wash); box-shadow: inset 3px 0 0 var(--color-accent); }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .focus-mode-t { font: 700 var(--type-chrome)/1.25 var(--font-ui); color: var(--color-ink); }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .focus-mode-sub { font: 400 var(--type-caption)/1.35 var(--font-ui); color: var(--color-muted); text-wrap: pretty; max-width: 100%; } /* Q · words from the one rule (.ja-flow), not auto-phrase and anywhere: 保存していな｜い */
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .focus-mode-sub { font: 400 var(--type-caption)/1.35 var(--font-ui); color: var(--color-muted); text-wrap: pretty; max-width: 100%; }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .take.focus-start {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
   min-height: 48px;
-  width: auto;
+  width: 100%;
   margin: 0;
-  padding: 0 22px;
+  padding: 0 var(--space-5);
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--color-accent);
   border: 1px solid var(--color-accent);
-  box-shadow: 0 2px 0 color-mix(in srgb, var(--color-accent) 30%, transparent);
+  box-shadow: none;
   font: 600 var(--type-control)/1 var(--font-ui);
 }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .take.focus-start .l-ja { color: inherit; }
 
-/* 04 the three lengths */
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-lengths { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 12px; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-length {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
-  padding: 9px 2px 4px;
-  border-top: 1.5px solid var(--color-ink);
-  min-width: 0;
-}
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-length-t { font: 700 var(--type-chrome)/1.2 var(--font-ui); color: var(--color-ink); }
+/* the lengths a test comes in: one quiet line of three */
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-lengths { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); margin: var(--space-3) 0; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-length { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: var(--space-2) 0 0; border-top: var(--stroke-hairline) solid var(--color-line); min-width: 0; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-length-t { font: 600 var(--type-chrome)/1.2 var(--font-ui); color: var(--color-ink); }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-length-m { font: 400 var(--type-caption)/1.2 var(--font-data); color: var(--color-ink-2); font-variant-numeric: tabular-nums; }
 html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-length-n { font: 400 var(--type-caption)/1.3 var(--font-ui); color: var(--color-muted); }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .study-hall-note { margin: 0; font: 400 var(--type-label)/1.5 var(--font-ui); color: var(--color-muted); text-wrap: pretty; }
-
-/* 05 the index: plain rows, no paper */
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-more-list { display: block; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app #study-hall .learn-more-list .study-door {
-  min-height: 56px;
-  padding: 10px 30px 10px 0;
-  gap: 2px;
-  border: 0;
-  border-top: var(--stroke-hairline) solid var(--color-line);
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-}
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app #study-hall .learn-more-list .study-door:first-child { border-top: 0; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app #study-hall .learn-more-list .study-door::after { right: 4px; }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app #study-hall .learn-more-list .study-door-t { font: 600 var(--type-control)/1.3 var(--font-ui); }
-html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app #study-hall .learn-more-list .study-door-sub { font-size: var(--type-label); color: var(--color-muted); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .study-hall-note { margin: var(--space-2) 0 0; font: 400 var(--type-label)/1.5 var(--font-ui); color: var(--color-muted); text-wrap: pretty; }
 
 /* ---- the card floats on the lacquer (ambient; the room arrives by the one view transition) ---- */
 @keyframes learn-float { from { transform: rotate(-0.5deg); } to { transform: translateY(-3px) rotate(-0.25deg); } }
@@ -489,7 +416,18 @@ html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) 
 
 /* 2026-10-13 · the Tests room: the Learn room's tests, guided practice and more practice, under
    their own name; its head is plain paper (the lacquer stage belongs to Review's next sitting) */
-html[data-room='tests'] body:not([data-view='drift']) #app > main > .tests-head { margin: 4px 0 26px; }
+html[data-room='tests'] body:not([data-view='drift']) #app > main > .tests-head {
+  margin: var(--space-1) 0 var(--space-5);
+  padding: var(--space-5) var(--space-4);
+  border-radius: var(--radius-card);
+  color: var(--color-lacquer-ink);
+  background: linear-gradient(180deg, var(--color-lacquer-2), var(--color-lacquer));
+}
+@media (max-width: 520px) {
+  html[data-room='tests'] body:not(.zen):not([data-view='drift']) #app > main > .tests-head { margin: -24px -18px var(--space-5); padding: var(--space-5) var(--space-4) var(--space-5); border-radius: 0; }
+}
+html[data-room='tests'] .tests-head .eyebrow { color: color-mix(in srgb, var(--color-lacquer-ink) 78%, transparent); }
+html[data-room='tests'] .tests-head .view-title { color: var(--color-lacquer-ink); font: 800 var(--type-display)/1.1 var(--font-headword); }
 html[data-room='tests'] .tests-head .eyebrow { margin: 0 0 6px; }
 html[data-room='tests'] .tests-head .view-title { margin: 0; }
 /* Review's backup reminder: a quiet line with its door, under the saved words */
@@ -509,3 +447,869 @@ html[data-room='learn'] body:not(.zen) #app .store-nudge-go {
   text-underline-offset: 3px;
   cursor: pointer;
 }
+
+/* the tests room: the same sections, each on its own sheet */
+html[data-room='tests'] body:not([data-view='drift']) #app #tests-hall .learn-section {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--elevation-card);
+}
+html[data-room='tests'] body:not([data-view='drift']) #app #tests-hall .learn-lengths { margin: var(--space-2) 0 var(--space-3); }
+
+/* the lessons menu: each level is one sheet of rows under a small caps label */
+html[data-room='lessons'] body:not([data-view='drift']) #app .learn-section.lesson-lane {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-1);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--elevation-card);
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app .lesson-lane .learn-head { display: flex; align-items: baseline; gap: var(--space-2); margin: 0 0 var(--space-1); }
+html[data-room='lessons'] body:not([data-view='drift']) #app .lesson-lane .learn-n { display: none; }
+html[data-room='lessons'] body:not([data-view='drift']) #app .lesson-lane .learn-h {
+  margin: 0;
+  flex: 1;
+  font: 600 var(--type-caption)/1.3 var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app .lesson-lane .learn-count { font: 500 var(--type-caption)/1.2 var(--font-data); font-variant-numeric: tabular-nums; color: var(--color-muted); white-space: nowrap; }
+html[data-room='lessons'] body:not([data-view='drift']) #app .lesson-lane .lesson-row {
+  min-height: 56px;
+  border-radius: 0;
+  background: none;
+  border: 0;
+  border-top: var(--stroke-hairline) solid var(--color-line);
+  box-shadow: none;
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app .lesson-lane .learn-head + .lesson-row { border-top: 0; }
+html[data-room='lessons'] body:not([data-view='drift']) #app .lesson-lane .lesson-all {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: var(--stroke-hairline) solid var(--color-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font: 600 var(--type-label)/1.3 var(--font-ui);
+  color: var(--color-accent);
+}
+
+
+/* ==========================================================================
+   The kanji course (Lessons room): the unit list, the intro, the teach card, the checks and the end screen.
+   One subject per screen (the character or the word), one filled button, everything else a quiet row or link.
+   ========================================================================== */
+/* the unit list: one sheet, one row per unit */
+html[data-room='lessons'] body:not([data-view='drift']) #app #kanji-course-menu {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-1);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--elevation-card);
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app #kanji-course-menu > .list-head {
+  margin: 0 0 var(--space-1);
+  padding: 0;
+  border: 0;
+  font: 600 var(--type-caption)/1.3 var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app #kanji-course-menu > .gloss {
+  margin: 0 0 var(--space-2);
+  font: 400 var(--type-label)/1.5 var(--font-ui);
+  color: var(--color-ink-2);
+}
+/* the course's own caveat (a pilot, not yet reviewed): one quiet line under the introduction */
+html[data-room='lessons'] body:not([data-view='drift']) #app #kanji-course-menu > .fine {
+  margin: 0 0 var(--space-3); font: 400 var(--type-caption)/1.5 var(--font-ui); letter-spacing: 0; color: var(--color-muted);
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app #kanji-course-menu > .kc-unit {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: 'chars go' 'sub go';
+  align-items: center;
+  column-gap: var(--space-2);
+  width: 100%;
+  min-height: 64px;
+  margin: 0;
+  padding: var(--space-2) 0;
+  border: 0;
+  border-top: var(--stroke-hairline) solid var(--color-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  text-align: start;
+  color: var(--color-ink);
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app #kanji-course-menu > .kc-unit .row-main {
+  grid-area: chars;
+  font: 600 var(--type-section)/1.25 var(--font-headword, var(--font-display));
+  letter-spacing: 0.18em;
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app #kanji-course-menu > .kc-unit .lesson-score {
+  grid-area: sub;
+  white-space: normal;
+  font: 400 var(--type-caption)/1.4 var(--font-ui);
+  color: var(--color-muted);
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app #kanji-course-menu > .kc-unit .row-go { grid-area: go; color: var(--color-muted); }
+html[data-room='lessons'] body:not([data-view='drift']) #app #kanji-course-menu > #kanji-course-other-lessons {
+  min-height: 44px; margin: 0 0 var(--space-2); padding: 0; border: 0; background: none; box-shadow: none;
+  font: 600 var(--type-label)/1.3 var(--font-ui); color: var(--color-accent);
+}
+
+/* a unit's own screens: K is the page that holds the unit's title */
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); }
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > #kanji-course-title {
+  order: 1;
+  margin: 0;
+  font: 600 var(--type-section)/1.25 var(--font-headword, var(--font-display));
+  letter-spacing: 0.04em;
+  color: var(--color-ink-2);
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > :is(#kanji-course-leave, #kanji-quest-leave, #kanji-room-chooser, #kanji-room-return) {
+  order: 0;
+  align-self: flex-start;
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font: 600 var(--type-label)/1.3 var(--font-ui);
+  color: var(--color-accent);
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > :is(#kanji-course-leave, #kanji-quest-leave)::before { content: '‹ '; }
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > * { order: 2; }
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > #kanji-course-title { order: 1; }
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > :is(#kanji-course-leave, #kanji-quest-leave, #kanji-room-chooser, #kanji-room-return) { order: 0; }
+
+/* the label above a question or a teach card */
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > .card-kind {
+  margin: 0;
+  font: 600 var(--type-caption)/1.3 var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+/* the question, plain; and the one-line answers and notes */
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > .gloss { margin: 0; font: 400 var(--type-chrome)/1.5 var(--font-ui); color: var(--color-ink-2); }
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > .fine { margin: 0; font: 400 var(--type-caption)/1.5 var(--font-ui); color: var(--color-muted); }
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > .gloss[role='status'] { font-weight: 600; color: var(--color-ink); }
+
+/* the subject: one character or word, large, on its own sheet */
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > .review-front {
+  margin: 0;
+  padding: var(--space-5) var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--elevation-card);
+  text-align: center;
+  font: 600 clamp(56px, 18vw, 88px)/1.15 var(--font-headword, var(--font-display));
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > .review-sense {
+  margin: 0; text-align: center; font: 400 var(--type-chrome)/1.5 var(--font-ui); font-style: normal; color: var(--color-ink-2);
+}
+
+/* the options: one sheet, one row each */
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > .lesson-options {
+  display: block;
+  margin: 0;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--elevation-card);
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > .lesson-options > .lesson-option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-2) 0;
+  border: 0;
+  border-top: var(--stroke-hairline) solid var(--color-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font: 500 var(--type-chrome)/1.35 var(--font-ui);
+  color: var(--color-ink);
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > .lesson-options > .lesson-option:first-child { border-top: 0; }
+
+/* the typed answer: one calm field with its label above and the one primary under it */
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > form { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; }
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > form > .reference-field-label {
+  font: 600 var(--type-caption)/1.3 var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-muted);
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > form > #kanji-course-answer {
+  width: 100%;
+  min-height: 56px;
+  padding: 0 var(--space-3);
+  border: var(--stroke-hairline) solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  box-shadow: var(--elevation-card);
+  font: 500 var(--type-section)/1.2 var(--font-headword, var(--font-display));
+  color: var(--color-ink);
+}
+
+/* the one primary */
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) :is(.take, .kanji-course-actions > .take) {
+  width: 100%;
+  min-height: 52px;
+  margin: 0;
+}
+
+/* every other action: a quiet row or a text link */
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > .chip:not(#kanji-course-leave):not(#kanji-quest-leave):not(#kanji-room-chooser):not(#kanji-room-return),
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) .kanji-course-actions > .chip:not(.take),
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) .review-face .chip {
+  align-self: center;
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 var(--space-3);
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font: 600 var(--type-label)/1.3 var(--font-ui);
+  color: var(--color-accent);
+}
+
+/* the intro: the units' characters, one line of what it is, the choices */
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > .kanji-course-intro {
+  max-width: none;
+  margin: 0;
+  padding: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--elevation-card);
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > .kanji-course-intro > .gloss {
+  margin: 0 0 var(--space-3); font: 400 var(--type-chrome)/1.5 var(--font-ui); color: var(--color-ink-2);
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) .kanji-course-actions { flex-direction: column; align-items: stretch; gap: var(--space-1); }
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title):has(> .kanji-course-intro) > #kanji-course-title {
+  font-size: var(--type-display); color: var(--color-ink); letter-spacing: 0.12em;
+}
+
+/* the teach card: the one dark focal block */
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > .review-face {
+  --ink: var(--color-lacquer-ink);
+  --ink-2: color-mix(in srgb, var(--color-lacquer-ink) 78%, transparent);
+  --red: color-mix(in srgb, var(--color-lacquer-ink) 78%, transparent);
+  margin: 0;
+  padding: var(--space-5) var(--space-4);
+  gap: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: linear-gradient(180deg, var(--color-lacquer-2), var(--color-lacquer));
+  color: var(--color-lacquer-ink);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--color-seal) 70%, #000), 0 3px 0 var(--color-lacquer);
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > .review-face .review-front {
+  font: 600 var(--type-display)/1.2 var(--font-headword, var(--font-display));
+  color: var(--color-lacquer-ink);
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > .review-face .review-front:first-child { font-size: clamp(64px, 22vw, 96px); }
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > .review-face .review-reading { font: 500 var(--type-chrome)/1.3 var(--font-headword, var(--font-display)); letter-spacing: 0.1em; }
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > .review-face .review-sense {
+  font: 400 var(--type-label)/1.45 var(--font-ui); font-style: normal; color: var(--color-lacquer-ink); opacity: 0.85;
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > section > .list-head {
+  margin: 0; font: 600 var(--type-caption)/1.3 var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-muted);
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > section > .gloss { margin: var(--space-1) 0 0; font: 400 var(--type-chrome)/1.5 var(--font-ui); }
+html[data-room='lessons'] body:not([data-view='drift']) #app:not(#\#):not(#\#):not(#\#) > main:has(> #kanji-course-title) > [id^='kanji-course-result-'] {
+  align-self: stretch;
+  justify-content: space-between;
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding: 0 var(--space-1);
+  border-top: var(--stroke-hairline) solid var(--color-line);
+  border-radius: 0;
+  font: 600 var(--type-section)/1.2 var(--font-headword, var(--font-display));
+  color: var(--color-ink);
+}
+html[data-room='lessons'] body:not([data-view='drift']) #app:not(#\#):not(#\#):not(#\#) > main:has(> #kanji-course-title) > [id^='kanji-course-result-']::after { content: '›'; color: var(--color-muted); font: 400 var(--type-chrome)/1 var(--font-ui); }
+
+/* ==========================================================================
+   The JLPT tests room (html[data-room='jlpt']): one page of the book. A title block, a level
+   switch, then one sheet of raised paper per group (written tests, mock tests, practice by skill,
+   older sets, real papers). A test is one row: name, one quiet line, what you did last at the right.
+   ========================================================================== */
+html[data-room='jlpt'] body:not(.zen):not([data-view='entry']):not([data-view='drift']) #app > main.assessment-room {
+  width: 100%; max-width: 640px; margin: 0 auto; padding: var(--space-4) var(--space-4) var(--space-8);
+}
+html[data-room='jlpt'] body #app > main.assessment-room > h1.view-title {
+  margin: 0 0 var(--space-2); font: 800 var(--type-hero)/1.08 var(--font-headword); letter-spacing: -0.01em; color: var(--color-ink);
+}
+html[data-room='jlpt'] body:not(.ui-bi) #app > main.assessment-room > h1.view-title { letter-spacing: 0.04em; }
+html[data-room='jlpt'] body #app > main.assessment-room > .exam-intro {
+  margin: 0 0 var(--space-4); font: 400 var(--type-chrome)/1.55 var(--font-ui); color: var(--color-ink-2);
+}
+/* the level switch and the length switch: one segmented control each, the chosen one in lacquer */
+html[data-room='jlpt'] body #app main.assessment-room :is(.exam-levels, .exam-lengths) {
+  display: flex; gap: 0; margin: 0 0 var(--space-3); padding: 2px; border-radius: var(--radius-card);
+  background: var(--color-fill); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line);
+}
+html[data-room='jlpt'] body #app main.assessment-room :is(.exam-level-card, .exam-length) {
+  flex: 1 1 0; min-width: 0; min-height: 44px; margin: 0; padding: 0 var(--space-1);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  border: 0; border-radius: calc(var(--radius-card) - 2px); background: transparent; box-shadow: none; transform: none;
+  font: 600 var(--type-control)/1.2 var(--font-ui); color: var(--color-ink-2); text-align: center;
+}
+html[data-room='jlpt'] body #app main.assessment-room .exam-level-card .exam-level-name { font: 700 var(--type-control)/1.2 var(--font-ui); color: inherit; }
+html[data-room='jlpt'] body #app main.assessment-room .exam-level-card :is(.exam-level-tests, .exam-level-progress) { display: none; }
+/* a level this learner has sat a test at says so under its name (their last result, or one in progress); a level not
+   yet sat says nothing. Each length says how long it is. One caption line each, in the control's own ink. */
+html[data-room='jlpt'] body #app main.assessment-room .exam-level-card .exam-level-last { display: none; }
+html[data-room='jlpt'] body #app main.assessment-room .exam-level-card:is([data-last='score'], [data-last='in-progress']) .exam-level-last,
+html[data-room='jlpt'] body #app main.assessment-room .exam-length-time {
+  display: block; font: 400 var(--type-caption)/1.2 var(--font-ui); letter-spacing: 0; color: inherit; opacity: 0.78; white-space: nowrap;
+}
+html[data-room='jlpt'] body #app main.assessment-room .exam-length { min-height: 52px; }
+html[data-room='jlpt'] body #app main.assessment-room :is(.exam-level-card, .exam-length)[aria-pressed='true'] {
+  background: var(--color-lacquer); color: var(--color-lacquer-ink); box-shadow: none;
+}
+html[data-room='jlpt'] body #app main.assessment-room .exam-lengths { margin-bottom: var(--space-5); }
+html[data-room='jlpt'] body #app main.assessment-room .exam-length[aria-pressed='true'] {
+  background: var(--tone-raised); color: var(--color-ink); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+/* the one primary: only when the learner's own record points at a next test */
+html[data-room='jlpt'] body #app main.assessment-room .exam-next {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; margin: 0 0 var(--space-5); padding: 0 var(--space-4);
+  border: 0; border-radius: var(--radius-card); background: var(--color-lacquer); color: var(--color-lacquer-ink);
+  font: 700 var(--type-lead)/1.25 var(--font-ui); box-shadow: var(--elevation-card);
+}
+/* a sheet: small caps label, then raised paper holding the rows */
+html[data-room='jlpt'] body #app main.assessment-room section:is(.exam-written, .exam-length-group, .exam-skill-group, .exam-older, .exam-official) {
+  margin: 0 0 var(--space-5); padding: 0; border: 0; background: none;
+}
+html[data-room='jlpt'] body #app main.assessment-room h2.exam-section-heading {
+  margin: 0 0 var(--space-2) var(--space-1); padding: 0; border: 0; box-shadow: none; background: transparent;
+  font: 600 var(--type-caption)/1.2 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--color-muted);
+}
+html[data-room='jlpt'] body:not(.ui-bi) #app main.assessment-room h2.exam-section-heading { text-transform: none; letter-spacing: 0.1em; }
+html[data-room='jlpt'] body #app main.assessment-room h2.exam-section-heading::before { content: none; }
+html[data-room='jlpt'] body #app main.assessment-room .exam-sheet-body {
+  padding: 0 var(--space-4); border-radius: var(--radius-card); background: var(--tone-raised);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+html[data-room='jlpt'] body #app main.assessment-room .exam-sheet-body > * + * { border-top: var(--stroke-hairline) solid var(--color-line); }
+html[data-room='jlpt'] body #app main.assessment-room .exam-form { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+/* the one row component, as Learn's: name, one line, a quiet value, a chevron */
+html[data-room='jlpt'] body:not(#\#):not(#\#) #app main.assessment-room :is(.exam-row, .exam-older-set, .exam-records > #exam-history, .exam-records > #exam-legacy) {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); row-gap: 2px;
+  width: 100%; min-height: 60px; margin: 0; padding: var(--space-2) var(--space-5) var(--space-2) 0; text-align: start;
+  border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--color-ink);
+  font: 600 var(--type-control)/1.3 var(--font-ui); letter-spacing: 0; text-decoration: none;
+}
+html[data-room='jlpt'] body #app main.assessment-room :is(button.exam-row, .exam-older-set, .exam-records > #exam-history, .exam-records > #exam-legacy)::after {
+  content: ''; position: absolute; right: 4px; top: 50%; width: 7px; height: 7px;
+  border-top: 1.25px solid var(--color-quiet); border-right: 1.25px solid var(--color-quiet); transform: translateY(-50%) rotate(45deg);
+}
+html[data-room='jlpt'] body #app main.assessment-room .exam-row-title { grid-column: 1; font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink); overflow-wrap: anywhere; }
+html[data-room='jlpt'] body #app main.assessment-room .exam-row-line {
+  grid-column: 1; min-width: 0; font: 400 var(--type-label)/1.4 var(--font-ui); color: var(--color-muted);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+html[data-room='jlpt'] body #app main.assessment-room .exam-row-aside,
+html[data-room='jlpt'] body #app main.assessment-room .exam-older-meta {
+  grid-column: 2; grid-row: 1 / span 2; font: 500 var(--type-chrome)/1.2 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--color-muted); white-space: nowrap;
+}
+html[data-room='jlpt'] body #app main.assessment-room div.exam-row { padding-right: 0; color: var(--color-muted); }
+html[data-room='jlpt'] body #app main.assessment-room :is(.exam-row, .exam-older-set):disabled { opacity: 0.55; }
+html[data-room='jlpt'] body #app main.assessment-room .exam-older-set { grid-template-columns: minmax(0, 1fr) auto; }
+html[data-room='jlpt'] body #app main.assessment-room .exam-older-set .exam-older-meta { grid-row: 1; }
+/* glosses under a label, the status lines, and the page's one Sources fold */
+html[data-room='jlpt'] body #app main.assessment-room :is(.exam-older, .exam-official) > p {
+  margin: 0 0 var(--space-2) var(--space-1); font: 400 var(--type-label)/1.5 var(--font-ui); color: var(--color-ink-2);
+}
+html[data-room='jlpt'] body #app main.assessment-room > p.exam-status { margin: 0 0 var(--space-4); font: 400 var(--type-chrome)/1.5 var(--font-ui); color: var(--color-ink-2); }
+html[data-room='jlpt'] body #app main.assessment-room > .exam-sources { margin: var(--space-2) var(--space-1) 0; font: 400 var(--type-label)/1.6 var(--font-ui); color: var(--color-muted); }
+html[data-room='jlpt'] body #app main.assessment-room > .exam-sources > summary { min-height: 44px; display: flex; align-items: center; font: 600 var(--type-caption)/1.2 var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-muted); }
+html[data-room='jlpt'] body #app main.assessment-room > .exam-sources > p { color: var(--color-ink-2); }
+html[data-room='jlpt'] body #app main.assessment-room > .exam-sources a { padding: var(--space-1) 0; color: var(--color-ink-2); }
+/* real papers: the import is one quiet row on the sheet */
+html[data-room='jlpt'] body:not(#\#):not(#\#) #app main.assessment-room .exam-official-import {
+  display: flex; align-items: center; min-height: 52px; margin: 0; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-card);
+  background: var(--tone-raised); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+  font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink);
+}
+html[data-room='jlpt'] body #app main.assessment-room .exam-official-form {
+  margin: 0 0 var(--space-2); padding: var(--space-3) var(--space-4); border: 0; border-radius: var(--radius-card);
+  background: var(--tone-raised); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+/* a guided practice row in this room sits on its own sheet */
+html[data-room='jlpt'] body #app main.assessment-room .guided-entry {
+  display: block; margin: 0 0 var(--space-5); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-card);
+  background: var(--tone-raised); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+html[data-room='jlpt'] body:not(#\#):not(#\#) #app main.assessment-room .guided-entry .study-door {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; width: 100%; min-height: 60px;
+  margin: 0; padding: var(--space-2) var(--space-5) var(--space-2) 0; text-align: start; border: 0; border-radius: 0; background: none; box-shadow: none;
+}
+html[data-room='jlpt'] body #app main.assessment-room .guided-entry .study-door::after {
+  content: ''; position: absolute; right: 4px; top: 50%; width: 7px; height: 7px;
+  border-top: 1.25px solid var(--color-quiet); border-right: 1.25px solid var(--color-quiet); transform: translateY(-50%) rotate(45deg);
+}
+html[data-room='jlpt'] body #app main.assessment-room .guided-entry .study-door-t { font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink); }
+html[data-room='jlpt'] body #app main.assessment-room .guided-entry .study-door-sub { font: 400 var(--type-label)/1.4 var(--font-ui); color: var(--color-muted); }
+
+/* The threshold of a test (data-register='threshold'): one sheet, the rule stated plainly, one filled button to start,
+   the timed mode and Back as quiet rows under it. */
+html[data-room='jlpt'] body #app main.assessment-room > section.exam-confirm {
+  margin: var(--space-2) 0 0; padding: var(--space-5) var(--space-4); border-radius: var(--radius-card); background: var(--tone-raised);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+html[data-room='jlpt'] body #app main.assessment-room .exam-confirm > h2 { margin: 0 0 var(--space-3); font: 800 var(--type-title)/1.2 var(--font-headword); color: var(--color-ink); }
+html[data-room='jlpt'] body #app main.assessment-room .exam-confirm :is(p, li) {
+  margin: 0 0 var(--space-3); font: 400 var(--type-chrome)/1.6 var(--font-ui); color: var(--color-ink-2); max-width: none; padding: 0; border: 0; background: none;
+}
+html[data-room='jlpt'] body #app main.assessment-room .exam-confirm .exam-papers { margin: 0 0 var(--space-3); padding: var(--space-3) 0; border-block: var(--stroke-hairline) solid var(--color-line); }
+html[data-room='jlpt'] body #app main.assessment-room .exam-confirm .exam-papers > p { margin-bottom: var(--space-2); }
+html[data-room='jlpt'] body #app main.assessment-room .exam-confirm .exam-paper-list { margin: 0 0 var(--space-2); padding: 0; list-style: none; }
+html[data-room='jlpt'] body #app main.assessment-room .exam-confirm .exam-paper-name { font: 600 var(--type-chrome)/1.6 var(--font-ui); color: var(--color-ink); }
+html[data-room='jlpt'] body #app main.assessment-room .exam-confirm .exam-papers > .exam-paper-note { margin: 0; font-size: var(--type-label); color: var(--color-muted); }
+html[data-room='jlpt'] body #app main.assessment-room .exam-confirm > button {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; margin: var(--space-2) 0 0; padding: 0 var(--space-4);
+  border: 0; border-radius: var(--radius-card); box-shadow: none; font: 600 var(--type-control)/1.2 var(--font-ui); letter-spacing: 0;
+}
+html[data-room='jlpt'] body:not(#\#):not(#\#) #app main.assessment-room .exam-confirm > button.take {
+  background: var(--color-lacquer); color: var(--color-lacquer-ink); font-weight: 700; box-shadow: var(--elevation-card);
+}
+html[data-room='jlpt'] body:not(#\#):not(#\#) #app main.assessment-room .exam-confirm > button:not(.take) {
+  background: none; color: var(--color-ink); min-height: 48px; border-width: 0; border-top: var(--stroke-hairline) solid var(--color-line); border-radius: 0; box-shadow: none;
+}
+html[data-room='jlpt'] body:not(#\#):not(#\#) #app main.assessment-room .exam-confirm > button#exam-confirm-back { color: var(--color-muted); }
+
+/* Inside a test (data-register='attempt'): the question on one sheet, calm and exact. The answer options are the one row
+   component (a number, the choice, hairlines between); the actions around the sheet are quiet; Next is the one filled button. */
+html[data-room='jlpt'][data-register='attempt'] body #app main.assessment-room > h1.exam-heading {
+  display: flex; align-items: baseline; gap: var(--space-2); margin: 0 0 var(--space-2); font: 800 var(--type-title)/1.2 var(--font-headword); color: var(--color-ink);
+}
+html[data-room='jlpt'][data-register='attempt'] body:not(#\#):not(#\#) #app main.assessment-room .exam-level-chip {
+  padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; min-height: 0;
+}
+html[data-room='jlpt'][data-register='attempt'] body:not(#\#) #app main.assessment-room :is(.exam-mode-badge, .exam-scope-note) {
+  display: block; margin: 0 0 var(--space-1); padding: 0; border: 0; background: none; box-shadow: none;
+  font: 400 var(--type-chrome)/1.5 var(--font-ui); letter-spacing: 0; color: var(--color-muted);
+}
+html[data-room='jlpt'][data-register='attempt'] body:not(#\#) #app main.assessment-room .exam-mode-badge { font-weight: 600; color: var(--color-ink-2); }
+html[data-room='jlpt'][data-register='attempt'] body:not(#\#) #app main.assessment-room .exam-progress {
+  margin: var(--space-3) 0 var(--space-2); padding: var(--space-2) 0; border: 0; border-block: var(--stroke-hairline) solid var(--color-line); background: none; box-shadow: none;
+  font: 600 var(--type-caption)/1.2 var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-muted);
+}
+html[data-room='jlpt'][data-register='attempt'] body #app main.assessment-room .exam-timer { min-height: 0; padding: 0; background: none; color: var(--color-ink); font-size: var(--type-chrome); letter-spacing: 0; text-transform: none; }
+html[data-room='jlpt'][data-register='attempt'] body #app main.assessment-room .exam-paper {
+  padding: var(--space-4); border-radius: var(--radius-card); background: var(--tone-raised);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+html[data-room='jlpt'][data-register='attempt'] body #app main.assessment-room .exam-study-help {
+  margin: 0 0 var(--space-2); padding: 0; background: none; border: 0; font: 400 var(--type-label)/1.5 var(--font-ui); color: var(--color-muted);
+}
+html[data-room='jlpt'][data-register='attempt'] body #app main.assessment-room .mock-opts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin: var(--space-2) 0 0; padding: 0; }
+html[data-room='jlpt'][data-register='attempt'] body #app main.assessment-room .exam-option-row {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: var(--space-3); min-height: 60px; margin: 0; padding: var(--space-2) 0;
+  border: 0; border-top: var(--stroke-hairline) solid var(--color-line); border-radius: 0; background: none;
+}
+html[data-room='jlpt'][data-register='attempt'] body #app main.assessment-room .exam-option-row:first-child { border-top: 0; }
+html[data-room='jlpt'][data-register='attempt'] body #app main.assessment-room .exam-option-text { font: 400 var(--type-reading)/1.7 var(--serif); color: var(--color-ink); }
+html[data-room='jlpt'][data-register='attempt'] body:not(#\#):not(#\#) #app main.assessment-room .exam-option-number:is([aria-checked='true'], [aria-pressed='true']) {
+  background: var(--color-lacquer); border-color: var(--color-lacquer); color: var(--color-lacquer-ink);
+}
+html[data-room='jlpt'][data-register='attempt'] body:not(#\#):not(#\#) #app main.assessment-room .exam-option-row[data-selected='true'] { background: none; }
+/* the actions around the sheet: quiet text, Next filled */
+html[data-room='jlpt'][data-register='attempt'] body:not(#\#):not(#\#) #app main.assessment-room :is(#exam-flag, .exam-leave-controls .chip, .exam-question-map > summary) {
+  min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--color-ink-2);
+  font: 600 var(--type-chrome)/1.3 var(--font-ui); letter-spacing: 0; text-transform: none; text-decoration: underline; text-underline-offset: 0.25em;
+}
+html[data-room='jlpt'][data-register='attempt'] body #app main.assessment-room .exam-leave-controls { gap: var(--space-5); margin: var(--space-2) 0 0; }
+html[data-room='jlpt'][data-register='attempt'] body:not(#\#):not(#\#) #app main.assessment-room .mock-nav .take {
+  min-height: 52px; border: 0; border-radius: var(--radius-card); background: var(--color-lacquer); color: var(--color-lacquer-ink); font: 700 var(--type-lead)/1.2 var(--font-ui); box-shadow: var(--elevation-card);
+}
+
+/* The result: the number as the title block, the breakdown on one sheet of rows, the answers as hairline rows, one way back. */
+html[data-room='jlpt'][data-register='results'] body #app main.assessment-room > h1.view-title { margin: 0 0 var(--space-1); font: 600 var(--type-caption)/1.2 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--color-muted); }
+html[data-room='jlpt'][data-register='results'] body #app main.assessment-room .exam-score { margin: 0 0 var(--space-2); font: 800 var(--type-hero)/1.1 var(--font-headword); color: var(--color-ink); }
+html[data-room='jlpt'][data-register='results'] body #app main.assessment-room :is(.exam-score-note, .exam-independence, .exam-bookmark-note, .exam-followup) { margin: 0 0 var(--space-3); font: 400 var(--type-chrome)/1.55 var(--font-ui); color: var(--color-ink-2); }
+html[data-room='jlpt'][data-register='results'] body:not(#\#) #app main.assessment-room :is(.exam-counts, .exam-results-skills) {
+  margin: 0 0 var(--space-4); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-card); background: var(--tone-raised);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+html[data-room='jlpt'][data-register='results'] body #app main.assessment-room .exam-counts { padding-block: var(--space-3); }
+html[data-room='jlpt'][data-register='results'] body #app main.assessment-room .exam-results-skills > p { margin: 0; padding: var(--space-3) 0; font: 500 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink); }
+html[data-room='jlpt'][data-register='results'] body #app main.assessment-room .exam-results-skills > p + p { border-top: var(--stroke-hairline) solid var(--color-line); }
+html[data-room='jlpt'][data-register='results'] body:not(#\#):not(#\#) #app main.assessment-room :is(#exam-sensei, #exam-undo-additions) {
+  display: inline-flex; align-items: center; min-height: 44px; margin: 0 var(--space-4) var(--space-2) 0; padding: 0; border: 0; background: none; box-shadow: none;
+  font: 600 var(--type-chrome)/1.3 var(--font-ui); color: var(--color-ink-2); text-decoration: underline; text-underline-offset: 0.25em;
+}
+html[data-room='jlpt'][data-register='results'] body:not(#\#):not(#\#) #app main.assessment-room #exam-done {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; margin-top: var(--space-4); border: 0; border-radius: var(--radius-card);
+  background: var(--color-lacquer); color: var(--color-lacquer-ink); font: 700 var(--type-lead)/1.2 var(--font-ui); box-shadow: var(--elevation-card);
+}
+
+/* ==========================================================================================
+   Tutor (先生): one title, one line that says what to ask, one calm field on a sheet of paper, suggestions and
+   tools as rows. Not connected: the same page, one plain line, and one row that opens the connection.
+   ========================================================================================== */
+html[data-room='tutor'] body:not([data-view='drift']) main > .view-title {
+  /* a little air above, so the title's box starts below the bar's edge in every look (the sweep could not read it in one) */
+  margin: var(--space-2) 0 var(--space-3);
+  font: 800 var(--type-hero)/1.08 var(--font-headword);
+  letter-spacing: -0.01em;
+}
+html[data-room='tutor'] body:not(.ui-bi):not([data-view='drift']) main > .view-title { letter-spacing: 0.04em; }
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-log { margin: 0 0 var(--space-4); }
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-empty {
+  margin: 0;
+  font: 400 var(--type-control)/1.6 var(--font-reading);
+  color: var(--color-ink-2);
+}
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-turn { font: 400 var(--type-control)/1.75 var(--font-reading); color: var(--color-ink); }
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-turn.me {
+  padding: 0 0 0 var(--space-3);
+  border-left: 2px solid var(--color-line);
+  color: var(--color-ink-2);
+}
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-earlier { min-height: 44px; margin: 0 0 var(--space-3); }
+
+/* the field: the sheet itself; the question is written on the paper, the one filled button sits under it */
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-row {
+  display: grid;
+  /* the field, and Send beside it at the field's foot, as the room had them before the night. With Send on a row of its
+     own the sheet was 60 px taller, and on a first visit the key form's button lay under the note button's first-open
+     line (verify-contrast-sweep C1 read it there in six looks). */
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--tone-raised);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-row .chat-field,
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-row .chat-field:not(:focus) {
+  width: 100%;
+  min-height: 84px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font: 400 var(--type-lead)/1.6 var(--font-reading);
+  color: var(--color-ink);
+  resize: none;
+}
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-row .chat-field:focus-visible { outline: none; }
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-row:focus-within { box-shadow: inset 0 0 0 var(--stroke-focus) var(--color-accent), var(--elevation-card); }
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-row .chat-field::placeholder { color: var(--color-muted); }
+html[data-room='tutor'] body:not([data-view='drift']) main .chat-row .chat-send {
+  justify-self: end;
+  min-width: 88px;
+  min-height: 48px;
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-lacquer);
+  color: var(--color-lacquer-ink);
+  font: 700 var(--type-control)/1 var(--font-ui);
+  box-shadow: none;
+}
+/* At rest (nothing to send yet) the button keeps the shared resting fill, and its word is set in the second ink: the
+   button now stands on the sheet's raised paper, which is lighter than the page in the night looks, and the shared muted
+   grey read 4.3 to 1 there (verify-contrast-sweep C1, nami). The second ink reads 5.5 to 1. The prefix is what it takes
+   to stand above the depth layer's own resting rule. */
+html[data-room='tutor']:not(#\#):not(#\#):not(#\#) body:not([data-view='drift']) main .chat-row .chat-send:disabled {
+  color: var(--color-ink-2);
+  box-shadow: none;
+}
+/* one status line is enough: a saved-draft line stands in for the connection line */
+html[data-room='tutor'] body:not([data-view='drift']) main :is(#teacher-draft-status, #chat-status) {
+  margin: 0 var(--space-1) var(--space-4);
+  font: 400 var(--type-label)/1.55 var(--font-ui);
+  color: var(--color-ink-2);
+}
+html[data-room='tutor'] body:not([data-view='drift']) main #teacher-draft-status:not(:empty) ~ #chat-status { display: none; }
+
+/* the sentence or conversation being discussed (earlier conversations) */
+html[data-room='tutor'] body:not([data-view='drift']) main .teacher-context-label {
+  margin: 0 0 var(--space-2) var(--space-1);
+  font: 600 var(--type-caption)/1.2 var(--font-ui);
+  letter-spacing: 0.1em;
+  color: var(--color-muted);
+}
+html[data-room='tutor'] body:not([data-view='drift']) main .teacher-context-select { margin: 0 0 var(--space-4); border-radius: var(--radius-control); }
+
+/* sheets of rows */
+html[data-room='tutor'] body main .tutor-sheet { margin: 0 0 var(--space-5); padding: 0; }
+html[data-room='tutor'] body main .tutor-label {
+  margin: 0 0 var(--space-2) var(--space-1);
+  padding: 0;
+  box-shadow: none;
+  background: transparent;
+  font: 600 var(--type-caption)/1.2 var(--font-ui);
+  letter-spacing: 0.1em;
+  color: var(--color-muted);
+}
+html[data-room='tutor'] body.ui-bi main .tutor-label { letter-spacing: 0.16em; text-transform: uppercase; }
+html[data-room='tutor'] body main .tutor-label::before { content: none; }
+html[data-room='tutor'] body main .tutor-sheet-body {
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--tone-raised);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+html[data-room='tutor'] body main .tutor-sheet-body > * + * { border-top: var(--stroke-hairline) solid var(--color-line); }
+html[data-room='tutor'] body:not([data-view='drift']) main :is(button.tutor-row, details.tutor-row > summary) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: var(--space-2) 28px var(--space-2) 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+  list-style: none;
+  cursor: pointer;
+  font: 500 var(--type-control)/1.35 var(--font-ui);
+  color: var(--color-ink);
+}
+html[data-room='tutor'] main details.tutor-row > summary::-webkit-details-marker { display: none; }
+html[data-room='tutor'] main :is(button.tutor-row, details.tutor-row > summary)::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-top: 1.25px solid var(--color-quiet);
+  border-right: 1.25px solid var(--color-quiet);
+  transform: translateY(-50%) rotate(45deg);
+}
+html[data-room='tutor'] main details.tutor-row[open] > summary::after { transform: translateY(-70%) rotate(135deg); }
+html[data-room='tutor'] main details.tutor-row { padding: 0; }
+html[data-room='tutor'] main details.tutor-row > :not(summary) { margin-left: 0; margin-right: 0; }
+html[data-room='tutor'] main details.tutor-row > :last-child { margin-bottom: var(--space-4); }
+html[data-room='tutor'] main details.tutor-row .gloss { margin: 0 0 var(--space-3); font: 400 var(--type-label)/1.55 var(--font-ui); color: var(--color-ink-2); }
+html[data-room='tutor'] main details.tutor-row .key-head {
+  display: block;
+  margin: var(--space-3) 0 var(--space-1);
+  font: 600 var(--type-caption)/1.2 var(--font-ui);
+  letter-spacing: 0.1em;
+  color: var(--color-muted);
+}
+html[data-room='tutor'] main details.tutor-row .search-field { width: 100%; margin: 0; }
+html[data-room='tutor'] main details.tutor-row .take {
+  min-height: 48px;
+  margin: var(--space-3) 0 0;
+  border-radius: var(--radius-control);
+}
+html[data-room='tutor'] main details.tutor-row .take.taken { background: transparent; color: var(--color-ink-2); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line); }
+html[data-room='tutor'] main details.tutor-row .ai-connection { margin-top: var(--space-3); }
+html[data-room='tutor'] main details.tutor-row .ai-connection > summary { min-height: 44px; display: flex; align-items: center; color: var(--color-ink-2); font: 500 var(--type-chrome)/1.3 var(--font-ui); }
+html[data-room='tutor'] main .tutor-sheet-body > .airead-note { margin: 0; padding: 0 0 var(--space-3); font: 400 var(--type-label)/1.5 var(--font-ui); color: var(--color-ink-2); }
+html[data-room='tutor'] main .tutor-sheet-body > .airead-note:empty { display: none; }
+html[data-room='tutor'] body:not([data-view='drift']) main details.tutor-row .search-field:not(:focus) {
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-fill);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line);
+  color: var(--color-ink);
+}
+
+/* ==========================================================================================
+   Sentence practice: the sentence is the subject, on one sheet; the choices and each way of practising are
+   labelled sheets of rows; the one filled button is the one thing to do next.
+   ========================================================================================== */
+html[data-room='sentence-practice'] body:not([data-view='drift']) main { padding-bottom: var(--space-6); }
+html[data-room='sentence-practice'] body:not(#\#):not(#\#) main #sentence-practice-back {
+  min-height: 44px;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font: 600 var(--type-chrome)/1.3 var(--font-ui);
+  color: var(--color-accent);
+}
+html[data-room='sentence-practice'] body main > .eyebrow {
+  margin: 0 0 var(--space-2);
+  font: 600 var(--type-caption)/1.2 var(--font-ui);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+html[data-room='sentence-practice'] body main > .view-title {
+  margin: 0 0 var(--space-2);
+  font: 800 var(--type-hero)/1.08 var(--font-headword);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+html[data-room='sentence-practice'] body:not(.ui-bi) main > .view-title { letter-spacing: 0.04em; }
+html[data-room='sentence-practice'] body main > .intro { margin: 0 0 var(--space-4); font: 400 var(--type-control)/1.6 var(--font-reading); color: var(--color-ink-2); }
+html[data-room='sentence-practice'] body main .teacher-source-credit { margin: 0 0 var(--space-4); font: 400 var(--type-label)/1.5 var(--font-ui); color: var(--color-muted); }
+html[data-room='sentence-practice'] body main .teacher-note { margin: var(--space-2) 0 0; font: 400 var(--type-label)/1.55 var(--font-ui); color: var(--color-ink-2); }
+html[data-room='sentence-practice'] body main .teacher-note:empty { display: none; }
+
+/* the subject: the sentence, set large in the headword face on paper */
+html[data-room='sentence-practice'] body main blockquote.sentence-original {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--tone-raised);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+  font: 500 var(--type-lead)/1.9 var(--font-headword);
+  color: var(--color-ink);
+}
+html[data-room='sentence-practice'] body main .sentence-cloze-preview { margin: var(--space-3) 0 var(--space-2); font: 400 var(--type-lead)/1.9 var(--font-reading); color: var(--color-ink-2); }
+html[data-room='sentence-practice'] body main .sentence-gap { color: var(--color-accent); border-bottom: var(--stroke-hairline) solid currentColor; }
+
+/* the choices: a sheet of two rows, then the one filled button */
+html[data-room='sentence-practice'] body main .sentence-choices { margin: var(--space-4) 0; padding: 0; border: 0; }
+html[data-room='sentence-practice'] body main .sentence-choices legend {
+  margin: 0 0 var(--space-2) var(--space-1);
+  padding: 0;
+  font: 600 var(--type-caption)/1.2 var(--font-ui);
+  letter-spacing: 0.1em;
+  color: var(--color-muted);
+}
+html[data-room='sentence-practice'] body main .sentence-option {
+  gap: var(--space-3);
+  min-height: 64px;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--tone-raised);
+  align-items: center;
+}
+html[data-room='sentence-practice'] body main .sentence-option:first-of-type { border-radius: var(--radius-card) var(--radius-card) 0 0; }
+html[data-room='sentence-practice'] body main .sentence-option:last-of-type { border-radius: 0 0 var(--radius-card) var(--radius-card); }
+html[data-room='sentence-practice'] body main .sentence-option:only-of-type { border-radius: var(--radius-card); }
+html[data-room='sentence-practice'] body main .sentence-option + .sentence-option { border-top: var(--stroke-hairline) solid var(--color-line); }
+html[data-room='sentence-practice'] body main .sentence-option input { flex: none; min-width: 24px; min-height: 24px; margin: 0; accent-color: var(--color-lacquer); }
+html[data-room='sentence-practice'] body main .sentence-option strong { font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink); }
+html[data-room='sentence-practice'] body main .sentence-option small { margin-top: 2px; font: 400 var(--type-label)/1.45 var(--font-ui); color: var(--color-ink-2); }
+html[data-room='sentence-practice'] body:not([data-view='drift']) main #sentence-practice-confirm {
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-lacquer);
+  color: var(--color-lacquer-ink);
+  font: 700 var(--type-lead)/1.2 var(--font-ui);
+  box-shadow: none;
+}
+html[data-room='sentence-practice'] body:not([data-view='drift']) main #sentence-practice-confirm:disabled { background: var(--color-fill); color: var(--color-muted); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line); }
+
+/* each way of practising: a labelled sheet */
+html[data-room='sentence-practice'] body main :is(.sentence-practice-section, .sentence-practice-history, .sentence-reading-suggestions) {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--tone-raised);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+html[data-room='sentence-practice'] body main :is(.sentence-practice-section, .sentence-practice-history, .sentence-reading-suggestions) > h2 {
+  margin: 0 0 var(--space-2);
+  font: 600 var(--type-caption)/1.2 var(--font-ui);
+  letter-spacing: 0.1em;
+  color: var(--color-muted);
+}
+html[data-room='sentence-practice'] body.ui-bi main :is(.sentence-practice-section, .sentence-practice-history, .sentence-reading-suggestions) > h2 { letter-spacing: 0.16em; text-transform: uppercase; }
+html[data-room='sentence-practice'] body main .sentence-production-prompt { margin: 0 0 var(--space-2); font: 500 var(--type-lead)/1.6 var(--font-reading); color: var(--color-ink); }
+html[data-room='sentence-practice'] body main .sentence-practice-section .sentence-cloze-preview { margin-top: 0; }
+html[data-room='sentence-practice'] body main .sentence-practice-section label:not(.sentence-option) { display: block; margin: var(--space-3) 0 var(--space-1); font: 600 var(--type-label)/1.3 var(--font-ui); color: var(--color-ink-2); }
+html[data-room='sentence-practice'] body main .sentence-response {
+  max-width: none;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-fill);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line);
+  font: 400 var(--type-lead)/1.7 var(--font-reading);
+  color: var(--color-ink);
+}
+/* the buttons inside a sheet are quiet rows; saving what you wrote is the one filled button */
+html[data-room='sentence-practice'] body:not(#\#):not(#\#) main :is(.sentence-practice-section, .sentence-practice-history, .sentence-reading-suggestions) button.chip {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 52px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: var(--stroke-hairline) solid var(--color-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+  font: 600 var(--type-control)/1.3 var(--font-ui);
+  color: var(--color-accent);
+}
+html[data-room='sentence-practice'] body:not(#\#):not(#\#) main button.chip:disabled { color: var(--color-muted); }
+html[data-room='sentence-practice'] body:not(#\#):not(#\#) main #sentence-production-save {
+  justify-content: center;
+  min-height: 52px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-lacquer);
+  color: var(--color-lacquer-ink);
+  font-weight: 700;
+}
+html[data-room='sentence-practice'] body:not(#\#):not(#\#) main #sentence-production-save:disabled { background: var(--color-fill); color: var(--color-muted); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line); }
+html[data-room='sentence-practice'] body main .sentence-practice-section .teacher-actions { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
+html[data-room='sentence-practice'] body main .sentence-response-row { padding: var(--space-3) 0; border-bottom: var(--stroke-hairline) solid var(--color-line); }
+html[data-room='sentence-practice'] body main .sentence-response-text { margin: 0; font: 400 var(--type-control)/1.7 var(--font-reading); }
+
+/* the library of saved sentences: rows */
+html[data-room='sentence-practice'] body main .sentence-library { margin: 0 0 var(--space-4); padding: 0 var(--space-4); border-radius: var(--radius-card); background: var(--tone-raised); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card); }
+html[data-room='sentence-practice'] body main .sentence-library > summary { min-height: 52px; display: flex; align-items: center; font: 600 var(--type-caption)/1.2 var(--font-ui); letter-spacing: 0.1em; color: var(--color-muted); }
+html[data-room='sentence-practice'] body main .sentence-library-entry { min-height: 60px; padding: var(--space-3) 0; border: 0; border-top: var(--stroke-hairline) solid var(--color-line); background: none; }
+html[data-room='sentence-practice'] body main .sentence-library-entry span { font: 500 var(--type-control)/1.5 var(--font-headword); color: var(--color-ink); }
+html[data-room='sentence-practice'] body main .sentence-library-entry small { font: 400 var(--type-label)/1.4 var(--font-ui); color: var(--color-muted); opacity: 1; }
+html[data-room='sentence-practice'] body:not(#\#):not(#\#) main > button.chip:not(#sentence-practice-back) {
+  min-height: 44px;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font: 600 var(--type-chrome)/1.3 var(--font-ui);
+  color: var(--color-accent);
+}
+
+/* the fold of decks made from the learner's own lookups: closed, one row, the same row component */
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-more > summary { position: relative; cursor: pointer; list-style: none; border-top: var(--stroke-hairline) solid var(--color-line); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-more > summary::-webkit-details-marker { display: none; }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-more[open] > summary::after { transform: rotate(135deg); }
+html:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .dojo-more > summary .dojo-deck-sub { grid-column: 1; }

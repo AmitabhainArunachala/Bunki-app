@@ -21,7 +21,7 @@
 // The release builder prepends the SHA-256 of its sorted source asset paths
 // and digests. Every packaged change then gets a distinct atomic boot cache.
 // Unstaged development installs retain an explicit manually bumped fallback.
-const DEVELOPMENT_VERSION = 'kairo-v13-dev';
+const DEVELOPMENT_VERSION = 'kairo-v17-dev';
 const assetVersion = self.KAIRO_ASSET_VERSION;
 if (
   assetVersion !== undefined &&
@@ -33,6 +33,15 @@ const VERSION = assetVersion === undefined ? DEVELOPMENT_VERSION : `kairo-${asse
 const SCOPE = self.registration.scope;
 const CACHE_PREFIX = `kairo:${SCOPE}:`;
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
+const DICT_V2_CACHE_PREFIX = `kairo-dict-v2:${SCOPE}:`;
+const DICT_V2_CONTROL_CACHE = `kairo-dict-control-v2:${SCOPE}`;
+const DICT_V2_CONTROL_URL = new URL('__kairo_dict_v2_control__.json', SCOPE).href;
+const DICT_V2_CHANNEL = 'nsrs-offline-dict/v2';
+const DICT_V2_STAGE_LANES = 6;
+const DICT_V2_MAX_SHARD_JSON = 1500000;
+const DICT_V2_MAX_CORE_CHUNK_JSON = 1200000;
+const DICT_V2_ASSET_PATH_RE =
+  /^data\/shared-study\/dictionary-v2\/(?:manifest\.json|(?:core|shards)\/[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.json\.gz)$/;
 const STAMPED = assetVersion !== undefined;
 const IDENTITY_PATH = 'build-identity.json';
 const MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
@@ -54,7 +63,7 @@ const SHELL = [
   'rooms/cards.css',
   'tighten.css',
   'depth.css',
-  'design/ink-hoku-nami.png',
+  'print/ink-hoku-nami.png',
   'corridor.js',
   // G3 — the eleven seams corridor.js imports at boot
   'modules/dictionary.mjs',
@@ -70,6 +79,14 @@ const SHELL = [
   'modules/teacher.mjs',
   // the one vocabulary of the voice: corridor.js imports it at boot too (its lines show with no voice layer as well)
   'modules/voice-lines.mjs',
+  'modules/srs-ui-copy.mjs',
+  // PR-6 & PR-6.5 & PR-7 canonical sheet & stroke leaves
+  'modules/host.mjs',
+  'modules/kanji-parts.mjs',
+  'modules/lexical-relations.mjs',
+  'modules/stroke-player.mjs',
+  'modules/kanji-sheet.mjs',
+  'modules/word-sheet.mjs',
   'maintenance/report-client.js',
   'maintenance/report-client.css',
   'register.css',
@@ -103,9 +120,9 @@ const SHELL = [
   'source-inbox.mjs',
   'source-processing.mjs',
   'corridor-ink.js',
-  'vendor/ts-fsrs.mjs',
+  'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
   // the one schedule owner every deck, review and practice asks
-  'srs-core.mjs',
+  'vendor/shared-study-engine/client/vendor/srs-core.mjs',
   // HOOKS r8: the one review caller, W3's help-relevance rule and its catalog, installed beside it
   'review-caller.mjs',
   'help-relevance.mjs',
@@ -186,6 +203,15 @@ const SHELL = [
   'data/share_alike/strokes.json',
   'data/share_alike/radicals214.json',
   'data/original/grammar-v11.json',
+  // PR-7 canonical KanjiSheet (5,477 Wall + Books & Dictionaries) & WordSheet (V14 Near + Official 文化庁) offline data
+  'sky/star7/wall.json',
+  'data/share_alike/kanji-indexes.json',
+  'data/share_alike/near.json',
+  'data/share_alike/sky.json',
+  'data/proprietary_safe/sky-sem.json',
+  'data/gov_cc_by/iji-dokun/in-the-sky.json',
+  'data/gov_cc_by/iji-dokun/entries.json',
+  'sky/star6/sky-stars.json',
   'decks/kotoba-mine/deck.json',
   'decks/kotoba-mcd/deck.json',
   'decks/n2/deck.json',
@@ -220,7 +246,16 @@ const BOOT_DATA = [
   'data/share_alike/strokes.json',
   'data/share_alike/radicals214.json',
   'data/original/grammar-v11.json',
-  'vendor/ts-fsrs.mjs',
+  // PR-7 canonical KanjiSheet (5,477 Wall + Books & Dictionaries) & WordSheet (V14 Near + Official 文化庁) offline data
+  'sky/star7/wall.json',
+  'data/share_alike/kanji-indexes.json',
+  'data/share_alike/near.json',
+  'data/share_alike/sky.json',
+  'data/proprietary_safe/sky-sem.json',
+  'data/gov_cc_by/iji-dokun/in-the-sky.json',
+  'data/gov_cc_by/iji-dokun/entries.json',
+  'sky/star6/sky-stars.json',
+  'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
   'modules/reading-core.mjs',
   'modules/feed-core.mjs',
   'modules/assessment-core.mjs',
@@ -612,6 +647,852 @@ function updateNeeded() {
   );
 }
 
+// Explicit build-ID offline staging for nsrs-offline-dictionary/v2-sharded.
+// Caller-supplied inventories are forbidden: STAGE authenticates manifest.json
+// by pinned byte-length + SHA-256 + contentHash, derives every core chunk and
+// passage shard solely from that manifest, persists control metadata and tab
+// pins durably in CacheStorage across SW restarts, scopes fetches to each
+// client's pinned buildId, and immediately withdraws offlineReady if any
+// (even unrequested) file is evicted.
+const dictV2Builds = new Map();
+const dictV2TabPins = new Map();
+const dictV2Flights = new Map();
+let dictV2ControlHydrated = false;
+let dictV2HydrateFlight = null;
+let dictV2ControlWriteChain = Promise.resolve();
+
+function dictV2CacheName(buildId) {
+  return `${DICT_V2_CACHE_PREFIX}${buildId}`;
+}
+
+function dictV2SafeRelPath(rel) {
+  return (
+    typeof rel === 'string' &&
+    rel.length > 0 &&
+    rel.length <= 240 &&
+    !rel.startsWith('/') &&
+    !rel.includes('\\') &&
+    !rel.split('/').some((part) => !part || part === '.' || part === '..')
+  );
+}
+
+function dictV2SerializeControl(buildsMap = dictV2Builds, pinsMap = dictV2TabPins) {
+  const builds = {};
+  for (const [id, st] of buildsMap) {
+    builds[id] = {
+      buildId: st.buildId,
+      baseUrl: st.baseUrl,
+      manifestPath: st.manifestPath,
+      manifestUrl: st.manifestUrl,
+      manifestBytes: st.manifestBytes,
+      manifestSha256: st.manifestSha256,
+      contentHash: st.contentHash,
+      offlineReady: Boolean(st.offlineReady),
+      files: [...st.files.values()].map((f) => ({
+        path: f.path,
+        url: f.url,
+        bytes: f.bytes,
+        sha256: f.sha256,
+      })),
+    };
+  }
+  const pins = {};
+  for (const [clientId, buildId] of pinsMap) pins[clientId] = buildId;
+  return JSON.stringify({ version: 2, builds, pins });
+}
+
+function dictV2CloneBuildRecord(st) {
+  if (typeof structuredClone === 'function') return structuredClone(st);
+  const files = new Map();
+  for (const [url, entry] of st.files) files.set(url, { ...entry });
+  return { ...st, files };
+}
+
+function dictV2RunSerializedControl(fn) {
+  const next = dictV2ControlWriteChain.then(fn);
+  dictV2ControlWriteChain = next.catch(() => {});
+  return next;
+}
+
+/**
+ * Atomically serialize and persist control-cache mutations one at a time.
+ * Live Maps (`dictV2Builds`, `dictV2TabPins`) are NEVER modified until `cache.put()`
+ * resolves, so a failing concurrent `PIN_TAB` can never leak into another write.
+ */
+function dictV2MutateControl(mutator) {
+  return dictV2RunSerializedControl(async () => {
+    const nextBuilds = new Map();
+    for (const [id, st] of dictV2Builds) nextBuilds.set(id, dictV2CloneBuildRecord(st));
+    const nextPins = new Map(dictV2TabPins);
+    const result = mutator ? await mutator(nextBuilds, nextPins) : undefined;
+    const body = dictV2SerializeControl(nextBuilds, nextPins);
+    const cache = await caches.open(DICT_V2_CONTROL_CACHE);
+    await cache.put(
+      DICT_V2_CONTROL_URL,
+      new Response(body, {
+        headers: { 'content-type': 'application/json; charset=utf-8' },
+      }),
+    );
+    dictV2Builds.clear();
+    for (const [id, st] of nextBuilds) dictV2Builds.set(id, st);
+    dictV2TabPins.clear();
+    for (const [cid, bid] of nextPins) dictV2TabPins.set(cid, bid);
+    return result;
+  });
+}
+
+async function dictV2HydrateControl() {
+  if (dictV2ControlHydrated) return;
+  if (dictV2HydrateFlight) return dictV2HydrateFlight;
+  dictV2HydrateFlight = (async () => {
+    try {
+      const names = await caches.keys().catch(() => []);
+      if (names.includes(DICT_V2_CONTROL_CACHE)) {
+        const cache = await caches.open(DICT_V2_CONTROL_CACHE);
+        const hit = await cache.match(DICT_V2_CONTROL_URL);
+        if (hit && hit.ok) {
+          const raw = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await hit.arrayBuffer()));
+          if (raw?.version === 2 && raw.builds && typeof raw.builds === 'object') {
+            for (const [id, st] of Object.entries(raw.builds)) {
+              if (
+                !/^[A-Za-z0-9._-]{8,128}$/.test(id) ||
+                !st ||
+                st.buildId !== id ||
+                !DIGEST.test(st.manifestSha256 ?? '') ||
+                !DIGEST.test(st.contentHash ?? '') ||
+                !Array.isArray(st.files)
+              ) {
+                continue;
+              }
+              const files = new Map();
+              let valid = true;
+              for (const f of st.files) {
+                if (
+                  !f ||
+                  typeof f.url !== 'string' ||
+                  !dictV2SafeRelPath(f.path) ||
+                  !Number.isSafeInteger(f.bytes) ||
+                  f.bytes < 1 ||
+                  !DIGEST.test(f.sha256 ?? '')
+                ) {
+                  valid = false;
+                  break;
+                }
+                files.set(f.url, { path: f.path, url: f.url, bytes: f.bytes, sha256: f.sha256 });
+              }
+              if (valid && files.size > 0 && !dictV2Builds.has(id)) {
+                dictV2Builds.set(id, {
+                  buildId: id,
+                  baseUrl: st.baseUrl,
+                  manifestPath: st.manifestPath || 'manifest.json',
+                  manifestUrl: st.manifestUrl,
+                  manifestBytes: st.manifestBytes || 0,
+                  manifestSha256: st.manifestSha256,
+                  contentHash: st.contentHash,
+                  files,
+                  offlineReady: Boolean(st.offlineReady),
+                });
+              }
+            }
+          }
+          if (raw?.version === 2 && raw.pins && typeof raw.pins === 'object') {
+            for (const [cid, bid] of Object.entries(raw.pins)) {
+              if (typeof cid === 'string' && cid && typeof bid === 'string' && /^[A-Za-z0-9._-]{8,128}$/.test(bid) && !dictV2TabPins.has(cid)) {
+                dictV2TabPins.set(cid, bid);
+              }
+            }
+          }
+        }
+      }
+    } catch {}
+    dictV2ControlHydrated = true;
+  })().finally(() => {
+    dictV2HydrateFlight = null;
+  });
+  return dictV2HydrateFlight;
+}
+
+async function dictV2Broadcast(message) {
+  if (typeof self.clients?.matchAll !== 'function') return;
+  try {
+    const clients = await self.clients.matchAll({ includeUncontrolled: true });
+    for (const client of clients) client.postMessage(message);
+  } catch {}
+}
+
+async function dictV2WithdrawOfflineReady(state, missing) {
+  const initialLive = dictV2Builds.get(state.buildId) || state;
+  const wasReady = initialLive.offlineReady === true || state.offlineReady === true;
+  let persisted = false;
+  try {
+    await dictV2MutateControl((builds) => {
+      const target = builds.get(state.buildId);
+      if (target) target.offlineReady = false;
+    });
+    persisted = true;
+  } catch {}
+  state.offlineReady = false;
+  if (!persisted) {
+    const currentLive = dictV2Builds.get(state.buildId);
+    if (currentLive) currentLive.offlineReady = false;
+  }
+  if (wasReady) {
+    await dictV2Broadcast({
+      type: DICT_V2_CHANNEL,
+      event: 'OFFLINE_READY_WITHDRAWN',
+      buildId: state.buildId,
+      offlineReady: false,
+      missing,
+    });
+  }
+}
+
+async function dictV2VerifyEntry(cache, entry) {
+  const hit = await cache.match(entry.url).catch(() => undefined);
+  if (!hit) return null;
+  try {
+    return await verifiedResponse(hit, entry);
+  } catch {
+    await cache.delete(entry.url).catch(() => {});
+    return null;
+  }
+}
+
+async function dictV2DetectEvictedPaths(cache, state) {
+  if (typeof cache.keys !== 'function') return [];
+  try {
+    const reqs = await cache.keys();
+    const present = new Set(reqs.map((r) => (typeof r === 'string' ? r : r.url)));
+    const missing = [];
+    for (const [u, entry] of state.files) {
+      if (!present.has(u)) missing.push(entry.path);
+    }
+    return missing;
+  } catch {
+    return [];
+  }
+}
+
+async function dictV2VerifyBuild(buildId, clientId = null) {
+  await dictV2HydrateControl();
+  const targetId = buildId || (clientId ? dictV2TabPins.get(clientId) : null) || '';
+  const state = dictV2Builds.get(targetId);
+  if (!state) {
+    return {
+      ok: true,
+      buildId: targetId,
+      offlineReady: false,
+      verifiedCount: 0,
+      expectedCount: 0,
+      missing: [],
+    };
+  }
+  const cacheNames = await caches.keys().catch(() => []);
+  const cacheName = dictV2CacheName(state.buildId);
+  if (!cacheNames.includes(cacheName)) {
+    const missing = [...state.files.values()].map((f) => f.path);
+    await dictV2WithdrawOfflineReady(state, missing);
+    return {
+      ok: true,
+      buildId: state.buildId,
+      offlineReady: false,
+      verifiedCount: 0,
+      expectedCount: state.files.size,
+      missing,
+    };
+  }
+  const cache = await caches.open(cacheName);
+  const missing = [];
+  let verifiedCount = 0;
+  for (const entry of state.files.values()) {
+    const ok = await dictV2VerifyEntry(cache, entry);
+    if (ok) verifiedCount += 1;
+    else missing.push(entry.path);
+  }
+  const nextReady = missing.length === 0 && verifiedCount === state.files.size;
+  const wasReady = state.offlineReady;
+  if (wasReady !== nextReady) {
+    if (nextReady) {
+      try {
+        await dictV2MutateControl((builds) => {
+          const target = builds.get(state.buildId);
+          if (!target) throw new Error('build-pruned-during-stage');
+          target.offlineReady = true;
+        });
+        state.offlineReady = true;
+      } catch (err) {
+        const error =
+          err?.message === 'build-pruned-during-stage'
+            ? 'build-pruned-during-stage'
+            : 'control-cache-write-failed';
+        return {
+          ok: false,
+          buildId: state.buildId,
+          offlineReady: false,
+          verifiedCount,
+          expectedCount: state.files.size,
+          missing: [],
+          error,
+        };
+      }
+    } else {
+      let persisted = false;
+      try {
+        await dictV2MutateControl((builds) => {
+          const target = builds.get(state.buildId);
+          if (target) target.offlineReady = false;
+        });
+        persisted = true;
+      } catch {}
+      state.offlineReady = false;
+      if (!persisted) {
+        const currentLive = dictV2Builds.get(state.buildId);
+        if (currentLive) currentLive.offlineReady = false;
+      }
+    }
+  }
+  if (wasReady && !nextReady) {
+    await dictV2Broadcast({
+      type: DICT_V2_CHANNEL,
+      event: 'OFFLINE_READY_WITHDRAWN',
+      buildId: state.buildId,
+      offlineReady: false,
+      missing,
+    });
+  }
+  return {
+    ok: true,
+    buildId: state.buildId,
+    offlineReady: nextReady,
+    verifiedCount,
+    expectedCount: state.files.size,
+    missing,
+  };
+}
+
+async function dictV2ParseAuthenticatedManifest(manifestBytes, baseUrl, manifestRel, manifestSha256) {
+  const manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(manifestBytes));
+  if (
+    !manifest ||
+    manifest.format !== 'nsrs-offline-dictionary/v2-sharded' ||
+    manifest.version !== 2 ||
+    !Number.isSafeInteger(manifest.maxShardJsonBytes) ||
+    manifest.maxShardJsonBytes < 512 ||
+    manifest.maxShardJsonBytes > DICT_V2_MAX_SHARD_JSON ||
+    !DIGEST.test(manifest.contentHash ?? '') ||
+    !manifest.core ||
+    !Array.isArray(manifest.core.chunks) ||
+    manifest.core.chunks.length < 1 ||
+    !Array.isArray(manifest.shards) ||
+    manifest.shards.length < 1
+  ) {
+    throw new Error('invalid-dict-v2-manifest');
+  }
+  const normCoreChunks = manifest.core.chunks.map((chunk) => {
+    if (
+      !chunk ||
+      typeof chunk !== 'object' ||
+      !/^[A-Za-z0-9._-]{1,64}$/.test(chunk.id ?? '') ||
+      !['entries', 'kanji'].includes(chunk.kind) ||
+      !dictV2SafeRelPath(chunk.path) ||
+      !Number.isSafeInteger(chunk.gzipBytes) ||
+      chunk.gzipBytes < 1 ||
+      !DIGEST.test(chunk.gzipSha256 ?? '') ||
+      !Number.isSafeInteger(chunk.jsonBytes) ||
+      chunk.jsonBytes < 1 ||
+      chunk.jsonBytes > DICT_V2_MAX_CORE_CHUNK_JSON ||
+      !DIGEST.test(chunk.jsonSha256 ?? '') ||
+      !Number.isSafeInteger(chunk.count) ||
+      chunk.count < 0
+    ) {
+      throw new Error(`invalid-dict-v2-core:${chunk?.id ?? 'unknown'}`);
+    }
+    if (chunk.kind === 'entries') {
+      if (
+        chunk.count === 0
+          ? chunk.firstKey !== null || chunk.lastKey !== null
+          : typeof chunk.firstKey !== 'string' ||
+            !chunk.firstKey ||
+            typeof chunk.lastKey !== 'string' ||
+            !chunk.lastKey
+      ) {
+        throw new Error(`invalid-dict-v2-core:${chunk?.id ?? 'unknown'}`);
+      }
+      return {
+        id: chunk.id,
+        kind: chunk.kind,
+        path: chunk.path,
+        gzipBytes: chunk.gzipBytes,
+        gzipSha256: chunk.gzipSha256,
+        jsonBytes: chunk.jsonBytes,
+        jsonSha256: chunk.jsonSha256,
+        count: chunk.count,
+        firstKey: chunk.firstKey,
+        lastKey: chunk.lastKey,
+      };
+    }
+    if (!Number.isSafeInteger(chunk.reviewedCount) || chunk.reviewedCount < 0) {
+      throw new Error(`invalid-dict-v2-core:${chunk?.id ?? 'unknown'}`);
+    }
+    return {
+      id: chunk.id,
+      kind: chunk.kind,
+      path: chunk.path,
+      gzipBytes: chunk.gzipBytes,
+      gzipSha256: chunk.gzipSha256,
+      jsonBytes: chunk.jsonBytes,
+      jsonSha256: chunk.jsonSha256,
+      count: chunk.count,
+      reviewedCount: chunk.reviewedCount,
+    };
+  });
+  const normShards = manifest.shards.map((shard) => {
+    if (
+      !shard ||
+      typeof shard !== 'object' ||
+      !/^[A-Za-z0-9._-]{1,64}$/.test(shard.id ?? '') ||
+      !dictV2SafeRelPath(shard.path) ||
+      !Number.isSafeInteger(shard.gzipBytes) ||
+      shard.gzipBytes < 1 ||
+      !DIGEST.test(shard.gzipSha256 ?? '') ||
+      !Number.isSafeInteger(shard.jsonBytes) ||
+      shard.jsonBytes < 1 ||
+      shard.jsonBytes > manifest.maxShardJsonBytes ||
+      shard.jsonBytes > DICT_V2_MAX_SHARD_JSON ||
+      !DIGEST.test(shard.jsonSha256 ?? '') ||
+      !Number.isSafeInteger(shard.passageCount) ||
+      shard.passageCount < 1 ||
+      typeof shard.firstKey !== 'string' ||
+      !shard.firstKey ||
+      typeof shard.lastKey !== 'string' ||
+      !shard.lastKey
+    ) {
+      throw new Error(`invalid-dict-v2-shard:${shard?.id ?? 'unknown'}`);
+    }
+    return {
+      id: shard.id,
+      path: shard.path,
+      gzipBytes: shard.gzipBytes,
+      gzipSha256: shard.gzipSha256,
+      jsonBytes: shard.jsonBytes,
+      jsonSha256: shard.jsonSha256,
+      passageCount: shard.passageCount,
+      firstKey: shard.firstKey,
+      lastKey: shard.lastKey,
+    };
+  });
+  const summary = JSON.stringify({
+    format: manifest.format,
+    version: 2,
+    core: { chunks: normCoreChunks },
+    shards: normShards,
+  });
+  if ((await digest(new TextEncoder().encode(summary))) !== manifest.contentHash) {
+    throw new Error('dict-v2-content-hash-mismatch');
+  }
+  const files = new Map();
+  const addFile = (rel, bytes, sha256) => {
+    const url = new URL(rel, baseUrl).href;
+    if (!url.startsWith(baseUrl) || files.has(url)) throw new Error(`invalid-dict-v2-file:${rel}`);
+    files.set(url, { path: rel, url, bytes, sha256 });
+  };
+  addFile(manifestRel, manifestBytes.byteLength, manifestSha256);
+  for (const chunk of normCoreChunks) addFile(chunk.path, chunk.gzipBytes, chunk.gzipSha256);
+  for (const shard of normShards) addFile(shard.path, shard.gzipBytes, shard.gzipSha256);
+  return { contentHash: manifest.contentHash, files };
+}
+
+async function dictV2StageBuild(payload, clientId = null) {
+  if (!payload || typeof payload !== 'object') throw new Error('invalid-dict-v2-stage');
+  if (
+    payload.manifest !== undefined ||
+    payload.files !== undefined ||
+    payload.shards !== undefined ||
+    payload.assets !== undefined ||
+    payload.core !== undefined
+  ) {
+    throw new Error('dict-v2-caller-inventory-forbidden');
+  }
+  const buildId = typeof payload.buildId === 'string' ? payload.buildId.trim() : '';
+  if (!/^[A-Za-z0-9._-]{8,128}$/.test(buildId)) throw new Error('invalid-dict-v2-build-id');
+  const rawBase =
+    typeof payload.base === 'string' && payload.base
+      ? payload.base
+      : 'data/shared-study/dictionary-v2/';
+  const baseUrl = new URL(rawBase.endsWith('/') ? rawBase : `${rawBase}/`, SCOPE).href;
+  if (!baseUrl.startsWith(SCOPE)) throw new Error('invalid-dict-v2-base');
+  const manifestRel = typeof payload.manifestPath === 'string' ? payload.manifestPath : 'manifest.json';
+  const manifestSha256 = payload.manifestSha256;
+  const manifestBytesExpected = payload.manifestBytes;
+  if (
+    !dictV2SafeRelPath(manifestRel) ||
+    !DIGEST.test(manifestSha256 ?? '') ||
+    !Number.isSafeInteger(manifestBytesExpected) ||
+    manifestBytesExpected < 1 ||
+    manifestBytesExpected > 4 * 1024 * 1024
+  ) {
+    throw new Error('invalid-dict-v2-manifest-pin');
+  }
+  const manifestUrl = new URL(manifestRel, baseUrl).href;
+  if (!manifestUrl.startsWith(baseUrl)) throw new Error('invalid-dict-v2-manifest-url');
+
+  await dictV2HydrateControl();
+  const activeFlight = dictV2Flights.get(buildId);
+  if (activeFlight) {
+    if (
+      activeFlight.manifestSha256 !== manifestSha256 ||
+      activeFlight.manifestUrl !== manifestUrl ||
+      activeFlight.manifestBytes !== manifestBytesExpected
+    ) {
+      throw new Error('dict-v2-build-id-conflict');
+    }
+    const result = await activeFlight.promise;
+    const pinKey = clientId || (payload.tabId ? String(payload.tabId) : null);
+    if (pinKey && dictV2TabPins.get(pinKey) !== buildId) {
+      await dictV2MutateControl((_builds, pins) => {
+        pins.set(pinKey, buildId);
+      });
+    }
+    return result;
+  }
+
+  const existing = dictV2Builds.get(buildId);
+  if (
+    existing &&
+    (existing.manifestSha256 !== manifestSha256 ||
+      existing.manifestUrl !== manifestUrl ||
+      (existing.manifestBytes && existing.manifestBytes !== manifestBytesExpected))
+  ) {
+    throw new Error('dict-v2-build-id-conflict');
+  }
+  const wasReady = existing?.offlineReady === true;
+
+  const flight = {
+    manifestSha256,
+    manifestUrl,
+    manifestBytes: manifestBytesExpected,
+    promise: null,
+  };
+  dictV2Flights.set(buildId, flight);
+  const run = (async () => {
+    // Wait for any active serialized PRUNE/control operation to complete BEFORE opening the build cache.
+    await dictV2ControlWriteChain;
+    const cache = await caches.open(dictV2CacheName(buildId));
+    let releaseEntries = null;
+    if (STAMPED) {
+      const mainCache = await caches.open(CACHE_NAME).catch(() => null);
+      if (mainCache) {
+        const release = await readInstalledRelease(mainCache).catch(() => null);
+        if (release) releaseEntries = release.entries;
+      }
+    }
+    const manifestEntry = {
+      path: manifestRel,
+      url: manifestUrl,
+      bytes: manifestBytesExpected,
+      sha256: manifestSha256,
+    };
+    if (releaseEntries) {
+      const pinned = releaseEntries.get(manifestUrl);
+      if (!pinned || pinned.bytes !== manifestEntry.bytes || pinned.sha256 !== manifestEntry.sha256) {
+        if (wasReady && existing) await dictV2WithdrawOfflineReady(existing, [manifestRel]);
+        throw new Error(`dict-v2-release-mismatch:${manifestRel}`);
+      }
+    }
+    let reusedCount = 0;
+    let fetchedCount = 0;
+    let manifestResponse = await dictV2VerifyEntry(cache, manifestEntry);
+    if (manifestResponse) {
+      reusedCount += 1;
+    } else {
+      try {
+        const fetched = await verifiedResponse(await networkAsset(manifestUrl), manifestEntry);
+        await cache.put(manifestUrl, fetched.clone());
+        manifestResponse = fetched;
+        fetchedCount += 1;
+      } catch (err) {
+        if (wasReady && existing) await dictV2WithdrawOfflineReady(existing, [manifestRel]);
+        throw err;
+      }
+    }
+    let manifestBytes;
+    let contentHash;
+    let files;
+    try {
+      manifestBytes = new Uint8Array(await manifestResponse.arrayBuffer());
+      ({ contentHash, files } = await dictV2ParseAuthenticatedManifest(
+        manifestBytes,
+        baseUrl,
+        manifestRel,
+        manifestSha256,
+      ));
+    } catch (err) {
+      if (wasReady && existing) await dictV2WithdrawOfflineReady(existing, [manifestRel]);
+      throw err;
+    }
+
+    const state = {
+      buildId,
+      baseUrl,
+      manifestPath: manifestRel,
+      manifestUrl,
+      manifestBytes: manifestBytes.byteLength,
+      manifestSha256,
+      contentHash,
+      files,
+      offlineReady: wasReady,
+    };
+    const pinKey = clientId || (payload.tabId ? String(payload.tabId) : null);
+    await dictV2MutateControl((builds, pins) => {
+      builds.set(buildId, state);
+      if (pinKey) pins.set(pinKey, buildId);
+    });
+
+    const missing = [];
+    for (const entry of files.values()) {
+      if (entry.url === manifestUrl) continue;
+      if (releaseEntries) {
+        const pinned = releaseEntries.get(entry.url);
+        if (!pinned || pinned.bytes !== entry.bytes || pinned.sha256 !== entry.sha256) {
+          if (wasReady) await dictV2WithdrawOfflineReady(state, [entry.path]);
+          throw new Error(`dict-v2-release-mismatch:${entry.path}`);
+        }
+      }
+      const already = await dictV2VerifyEntry(cache, entry);
+      if (already) reusedCount += 1;
+      else missing.push(entry);
+    }
+
+    const failed = [];
+    const queue = [...missing];
+    const worker = async () => {
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        try {
+          const response = await verifiedResponse(await networkAsset(next.url), next);
+          await cache.put(next.url, response);
+          fetchedCount += 1;
+        } catch (error) {
+          failed.push({ path: next.path, error: String(error?.message || error) });
+        }
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(DICT_V2_STAGE_LANES, Math.max(1, queue.length)) }, worker),
+    );
+    const verified = await dictV2VerifyBuild(buildId);
+    if (verified.ok === false) {
+      return {
+        ...verified,
+        ok: false,
+        offlineReady: false,
+        contentHash,
+        manifestSha256,
+        reusedCount,
+        fetchedCount,
+        failed,
+      };
+    }
+    if (verified.offlineReady === true) {
+      await dictV2Broadcast({
+        type: DICT_V2_CHANNEL,
+        event: 'OFFLINE_READY',
+        buildId,
+        offlineReady: true,
+        verifiedCount: verified.verifiedCount,
+        expectedCount: verified.expectedCount,
+      });
+    }
+    return {
+      ...verified,
+      contentHash,
+      manifestSha256,
+      reusedCount,
+      fetchedCount,
+      failed,
+    };
+  })();
+
+  flight.promise = run;
+  return run.finally(() => {
+    if (dictV2Flights.get(buildId) === flight) dictV2Flights.delete(buildId);
+  });
+}
+
+async function dictV2PinTab(buildId, tabId) {
+  await dictV2HydrateControl();
+  if (typeof buildId !== 'string' || !/^[A-Za-z0-9._-]{8,128}$/.test(buildId) || !tabId) {
+    throw new Error('invalid-dict-v2-pin');
+  }
+  const key = String(tabId);
+  try {
+    const pinnedTabs = await dictV2MutateControl((_builds, pins) => {
+      pins.set(key, buildId);
+      return pins.size;
+    });
+    return { ok: true, pinned: true, buildId, tabId: key, pinnedTabs };
+  } catch {
+    return { ok: false, pinned: false, buildId, tabId: key, error: 'control-cache-write-failed' };
+  }
+}
+
+async function dictV2UnpinTab(tabId) {
+  await dictV2HydrateControl();
+  if (!tabId) throw new Error('invalid-dict-v2-unpin');
+  const key = String(tabId);
+  try {
+    const pinnedTabs = await dictV2MutateControl((_builds, pins) => {
+      pins.delete(key);
+      return pins.size;
+    });
+    return { ok: true, pinned: false, tabId: key, pinnedTabs };
+  } catch {
+    return {
+      ok: false,
+      pinned: dictV2TabPins.has(key),
+      tabId: key,
+      error: 'control-cache-write-failed',
+    };
+  }
+}
+
+async function dictV2Prune(keepBuildId = null, keepBuildIds = []) {
+  return dictV2RunSerializedControl(async () => {
+    await dictV2HydrateControl();
+    let liveIds = null;
+    if (typeof self.clients?.matchAll === 'function') {
+      try {
+        const liveClients = await self.clients.matchAll({ includeUncontrolled: true });
+        liveIds = new Set(liveClients.map((c) => c.id));
+      } catch {}
+    }
+    const nextBuilds = new Map();
+    for (const [id, st] of dictV2Builds) nextBuilds.set(id, dictV2CloneBuildRecord(st));
+    const nextPins = new Map(dictV2TabPins);
+    if (liveIds) {
+      for (const cid of [...nextPins.keys()]) {
+        if (!liveIds.has(cid)) nextPins.delete(cid);
+      }
+    }
+    const pinnedBuilds = new Set([...nextPins.values(), ...dictV2Flights.keys()]);
+    if (keepBuildId) pinnedBuilds.add(String(keepBuildId));
+    for (const id of Array.isArray(keepBuildIds) ? keepBuildIds : []) {
+      if (id) pinnedBuilds.add(String(id));
+    }
+    const names = await caches.keys();
+    const deleted = [];
+    const pinned = [];
+    const cachesToDelete = [];
+    for (const name of names) {
+      if (!name.startsWith(DICT_V2_CACHE_PREFIX)) continue;
+      const id = name.slice(DICT_V2_CACHE_PREFIX.length);
+      if (pinnedBuilds.has(id)) {
+        pinned.push(id);
+        continue;
+      }
+      nextBuilds.delete(id);
+      deleted.push(id);
+      cachesToDelete.push(name);
+    }
+    const body = dictV2SerializeControl(nextBuilds, nextPins);
+    const controlCache = await caches.open(DICT_V2_CONTROL_CACHE);
+    await controlCache.put(
+      DICT_V2_CONTROL_URL,
+      new Response(body, {
+        headers: { 'content-type': 'application/json; charset=utf-8' },
+      }),
+    );
+    dictV2Builds.clear();
+    for (const [id, st] of nextBuilds) dictV2Builds.set(id, st);
+    dictV2TabPins.clear();
+    for (const [cid, bid] of nextPins) dictV2TabPins.set(cid, bid);
+    const actuallyDeleted = [];
+    for (const name of cachesToDelete) {
+      const id = name.slice(DICT_V2_CACHE_PREFIX.length);
+      if (dictV2Flights.has(id) || [...dictV2TabPins.values()].includes(id)) {
+        if (!pinned.includes(id)) pinned.push(id);
+        continue;
+      }
+      await caches.delete(name);
+      actuallyDeleted.push(id);
+    }
+    return { ok: true, deleted: actuallyDeleted, pinned };
+  });
+}
+
+async function dictV2ServeCandidate(buildId, state, url) {
+  const entry = state.files.get(url);
+  if (!entry) return null;
+  const cacheNames = await caches.keys().catch(() => []);
+  const cacheName = dictV2CacheName(buildId);
+  if (!cacheNames.includes(cacheName)) {
+    const missing = [...state.files.values()].map((f) => f.path);
+    await dictV2WithdrawOfflineReady(state, missing);
+    return null;
+  }
+  const cache = await caches.open(cacheName);
+  const evicted = await dictV2DetectEvictedPaths(cache, state);
+  const hit = await dictV2VerifyEntry(cache, entry);
+  if (hit) {
+    if (evicted.length > 0) await dictV2WithdrawOfflineReady(state, evicted);
+    return hit;
+  }
+  const missing = evicted.includes(entry.path) ? evicted : [entry.path, ...evicted];
+  await dictV2WithdrawOfflineReady(state, missing);
+  return null;
+}
+
+async function dictV2MatchPinned(url, clientId = null) {
+  await dictV2HydrateControl();
+  const pinnedBuildId = clientId ? dictV2TabPins.get(clientId) : null;
+  if (!pinnedBuildId) return null;
+  const pinnedState = dictV2Builds.get(pinnedBuildId);
+  if (!pinnedState?.files.has(url)) return null;
+  return dictV2ServeCandidate(pinnedBuildId, pinnedState, url);
+}
+
+async function dictV2MatchOfflineFallback(url, clientId = null) {
+  await dictV2HydrateControl();
+  const pinnedBuildId = clientId ? dictV2TabPins.get(clientId) : null;
+  if (pinnedBuildId) return null;
+  const candidates = [];
+  for (const [buildId, state] of dictV2Builds) {
+    if (state.offlineReady && state.files.has(url)) candidates.push([buildId, state]);
+  }
+  for (const [buildId, state] of candidates) {
+    const served = await dictV2ServeCandidate(buildId, state, url);
+    if (served) return served;
+  }
+  return null;
+}
+
+self.addEventListener('message', (event) => {
+  const data = event.data;
+  if (!data || data.type !== DICT_V2_CHANNEL) return;
+  const clientId = event.source?.id || null;
+  const reply = (payload) => {
+    try {
+      event.ports?.[0]?.postMessage(payload);
+    } catch {}
+  };
+  const run = (async () => {
+    try {
+      if (data.action === 'STAGE') reply(await dictV2StageBuild(data, clientId));
+      else if (data.action === 'STATUS' || data.action === 'VERIFY')
+        reply(await dictV2VerifyBuild(String(data.buildId || ''), clientId));
+      else if (data.action === 'PIN_TAB')
+        reply(await dictV2PinTab(data.buildId, clientId || data.tabId));
+      else if (data.action === 'UNPIN_TAB')
+        reply(await dictV2UnpinTab(clientId || data.tabId));
+      else if (data.action === 'PRUNE')
+        reply(await dictV2Prune(data.keepBuildId ?? null, data.keepBuildIds ?? []));
+      else reply({ ok: false, error: 'unknown-dict-v2-action' });
+    } catch (error) {
+      reply({ ok: false, offlineReady: false, error: String(error?.message || error) });
+    }
+  })();
+  if (typeof event.waitUntil === 'function') event.waitUntil(run);
+});
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -623,12 +1504,21 @@ self.addEventListener('fetch', (event) => {
   // API traffic (the report service) is live by nature: never a release asset, never answered
   // from the installed version — it goes to the network, or fails as the network fails
   if (/^api\//.test(relativePath)) return;
-  const isContent = /^(data|vendor|design|modules|fonts)\//.test(relativePath);
+  const isContent = /^(data|vendor|print|modules|fonts)\//.test(relativePath);
   const navigation = request.mode === 'navigate';
   // The canonical study UI is an actual document inside Bunki, not an app route.
   // Preserve its own document under control; other navigations keep the shell.
   const sharedFrame = url.pathname === new URL('decks/player/shared-frame.html', SCOPE).pathname;
   const task = (async () => {
+    const canonicalPath = `${url.origin}${url.pathname}`;
+    const canonicalRelPath = canonicalPath.startsWith(SCOPE) ? canonicalPath.slice(SCOPE.length) : '';
+    const isDictV2Asset = !navigation && DICT_V2_ASSET_PATH_RE.test(canonicalRelPath);
+    // Serve from a staged dictionary build cache ONLY when the requesting client is explicitly pinned to that build.
+    // Never intercept and serve an older staged build's manifest/shard to a fresh or newer-pinned frame online.
+    if (!navigation && (dictV2Builds.size > 0 || isDictV2Asset)) {
+      const pinnedHit = await dictV2MatchPinned(canonicalPath, event.clientId || null);
+      if (pinnedHit) return { response: pinnedHit };
+    }
     const cache = await caches.open(CACHE_NAME).catch(() => null);
     if (STAMPED) {
       if (!cache) return { response: updateNeeded() };
@@ -644,16 +1534,27 @@ self.addEventListener('fetch', (event) => {
         const response = reused ?? (await verifiedResponse(await networkAsset(canonical), entry));
         return { response, stored: cache.put(canonical, response.clone()).catch(() => {}) };
       } catch {
+        if (isDictV2Asset) {
+          const fallback = await dictV2MatchOfflineFallback(canonicalPath, event.clientId || null);
+          if (fallback) return { response: fallback };
+        }
         return { response: updateNeeded() };
       }
     }
     const cachedRequest = navigation ? new URL(sharedFrame ? 'decks/player/shared-frame.html' : 'index.html', SCOPE).href : request;
     const hit = cache ? await cache.match(cachedRequest).catch(() => undefined) : undefined;
-    const cacheFirst = navigation || PRECACHE_URLS.has(url.href) || isContent;
+    const cacheFirst = !isDictV2Asset && (navigation || PRECACHE_URLS.has(url.href) || isContent);
     if (cacheFirst && hit) return { response: hit };
     try {
-      return await fetchAndStore(request, cache);
+      // Never write sharded dictionary v2 assets into the generic unstamped shell cache:
+      // dictionary v2 assets are exclusively served via authenticated build-ID caches.
+      return await fetchAndStore(request, isDictV2Asset ? null : cache);
     } catch {
+      if (isDictV2Asset) {
+        const fallback = await dictV2MatchOfflineFallback(canonicalPath, event.clientId || null);
+        if (fallback) return { response: fallback };
+        return { response: updateNeeded() };
+      }
       if (hit) return { response: hit };
       return { response: updateNeeded() };
     }

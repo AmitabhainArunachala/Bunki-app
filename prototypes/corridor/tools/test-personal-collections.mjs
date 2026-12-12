@@ -6,7 +6,7 @@ import {resolveCorridorEvidence} from '../../../scripts/resolve-corridor-site.mj
 import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
 import {CORRIDOR_REQUIRED_ROOTS,corridorAssetFiles} from '../../../scripts/corridor-assets.mjs';
-import * as api from '../vendor/ts-fsrs.mjs';
+import * as api from '../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 import {createEngine} from '../decks/personal/engine.mjs';
 import {validateCollection,validateEnrichment,parseImport,backup,digest,safeURL} from '../decks/personal/schema.mjs';
 import {mergeEnrichment} from '../decks/personal/enrichment.mjs';
@@ -129,14 +129,14 @@ await test('private route and all module dependencies are packaged and precached
     URL,Request,Response,Headers,TextEncoder,TextDecoder,crypto:webcrypto});
   vm.runInContext(readFileSync(new URL('../sw.js',import.meta.url),'utf8'),worker);
   const precached=new Set(vm.runInContext('[...SHELL,...BOOT_DATA,...GUIDED_ROOM,...SPEAK_ROOM]',worker));
-  for(const path of [...['mount.mjs','engine.mjs','schema.mjs','store.mjs','enrichment.mjs','host-bridge.mjs','personal.css'].map(file=>`decks/personal/${file}`),'vendor/ts-fsrs.mjs','fonts.css']) {
+  for(const path of [...['mount.mjs','engine.mjs','schema.mjs','store.mjs','enrichment.mjs','host-bridge.mjs','personal.css'].map(file=>`decks/personal/${file}`),'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs','fonts.css']) {
     assert(CORRIDOR_REQUIRED_ROOTS.some(root=>path===root||path.startsWith(`${root}/`)),`${path} is a required release asset`);
     assert(assembled.has(path),`${path} is assembled into the release`);
     assert(precached.has(path),`${path} is precached by the service worker`);
   }
 });
 } catch(error) { receiptError=String(error.stack||error); process.exitCode=1; } finally {
- const paths=['../decks/personal/engine.mjs','../decks/personal/schema.mjs','../decks/personal/enrichment.mjs','../vendor/ts-fsrs.mjs','./personal-fixture.mjs','../sw.js','../../../scripts/corridor-assets.mjs'];
+ const paths=['../decks/personal/engine.mjs','../decks/personal/schema.mjs','../decks/personal/enrichment.mjs','../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs','./personal-fixture.mjs','../sw.js','../../../scripts/corridor-assets.mjs'];
  const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
  const receipt={schemaVersion:2,runId,suite:'personal-collections',passed:checks.length,checks,error:receiptError,completed:!receiptError,
   verifierSha256:sha(readFileSync(fileURLToPath(import.meta.url))),sources:paths.map(path=>({path,sha256:sha(readFileSync(new URL(path,import.meta.url)))}))};

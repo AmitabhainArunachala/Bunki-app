@@ -173,7 +173,7 @@ const drawn = () => {
   const W = window.__SKY__?.W;
   if (!W?.ready || !W.fonts) return false;
   const labels = W.stats?.labels || 0;
-  if (window.__bunkiSkyApp?.engine === 'star6')
+  if (['star6', 'star7'].includes(window.__bunkiSkyApp?.engine))
     return !!W.star?.ok && W.lens === 'star' && labels >= 100;
   return labels >= 300;
 };
@@ -1112,7 +1112,7 @@ describe.each(engines)('the sky (宙) as the app’s first screen, in %s', (engi
             starOk: !!window.__SKY__.W.star?.ok,
             labels: window.__SKY__.W.stats?.labels || 0,
           }));
-          expect(seen).toMatchObject({ marked: '1', engine: 'star6', lens: 'star', starOk: true });
+          expect(seen).toMatchObject({ marked: '1', engine: 'star7', lens: 'star', starOk: true });
           expect(seen.labels).toBeGreaterThanOrEqual(100);
           expect(errors).toEqual([]);
         } finally {

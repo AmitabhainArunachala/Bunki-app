@@ -690,7 +690,9 @@ async function backupWalk(browser) {
       await chooser.setFiles(file);
       await page.waitForFunction(
         () =>
-          /1 card/.test(document.querySelector('#home-review')?.textContent || '') ||
+          /\b1 card\b/.test(
+            document.querySelector('#home-review')?.getAttribute('aria-label') || '',
+          ) ||
           /1 saved word/.test(
             (document.querySelector('#tray') || document.querySelector('#tab-today'))?.getAttribute(
               'aria-label',
@@ -833,6 +835,8 @@ async function soundWalk(browser) {
     await press('#mini-review');
     await sleep(page, 900);
     await toTab(session, 'today');
+    // keeping a word leaves it unstarted; only its own Start press schedules it
+    await press(page.locator('button[data-srs-start]'));
     await press('#review-start');
     await page.locator('#reveal').waitFor();
     await press('#reveal');

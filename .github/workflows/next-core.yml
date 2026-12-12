@@ -34,6 +34,8 @@ jobs:
           echo "CORE_OUT=$RUNNER_TEMP/next-core" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/next-core"
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: ./.github/actions/ci-setup
         with:
           browsers: chromium webkit

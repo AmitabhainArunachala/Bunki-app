@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 1,
+  "pr": "PR-5.5",
+  "wave": 3,
+  "lane": "builder-sharded-passages",
+  "branch": "pr/5.5-sharded-passages",
+  "base_sha": "6afddd6468746f9475939a9e9ea023381c036d70",
+  "head_sha": "0a5e80e0ab439c608acb06e7a61ad70d9eadb726",
+  "merge_sha": "8801d024e8b6f8adb43327f9df1f1e8ea23e4641",
+  "upstream_repo": {
+    "repo": "nihongo-srs",
+    "branch": "integrate/bunki-v2-sharded",
+    "base_sha": "7f4eddf86ba7515116b9071e59060be56e5d878d",
+    "head_sha": "b138e0d3f09523814651d5eb69b9b6874d50d39d",
+    "merge_mode": "ff-only",
+    "files_touched": [
+      "app/macos/NativeResources.swift",
+      "app/macos/build_app.py",
+      "app/macos/test_native_resources.py",
+      "app/macos/test_packaging.py",
+      "bunki-decks-pin.json",
+      "client/app/app.mjs",
+      "client/app/audio-pack-source.mjs",
+      "client/app/dictionary-loader.mjs",
+      "client/player/dictionary.mjs",
+      "client/pwa/bootstrap.mjs",
+      "client/pwa/module-cache.mjs",
+      "client/pwa/public-assets.mjs",
+      "client/pwa/service-worker.mjs",
+      "tests/dictionary/test_builder.py",
+      "tests/dictionary/test_v2_pipeline.py",
+      "tests/export/bunki-decks-pin.test.mjs",
+      "tests/player/dictionary-sharded.test.mjs",
+      "tests/pwa/module-cache.test.mjs",
+      "tools/audio_pipeline/release.py",
+      "tools/audio_pipeline/release_bridge.mjs",
+      "tools/audio_pipeline/source_pins.mjs",
+      "tools/build_pwa_release.py",
+      "tools/build_token_dictionary.py",
+      "tools/card_factory/delivery.py",
+      "tools/card_factory/native_candidate.py",
+      "tools/card_factory/provision_runtime.py",
+      "tools/mnow_corpus.py",
+      "tools/prepare_shell_revision.py",
+      "tools/shard_token_dictionary.py",
+      "tools/stage_study_audio.mjs",
+      "tools/verify_bunki_decks_pin.mjs"
+    ],
+    "files_touched_count": 31
+  },
+  "derived_by": "coordinator",
+  "derived_at": "2026-12-08T20:04:08+00:00",
+  "files_touched_count": 201,
+  "files_touched_non_shard": [
+    "apps/kairo-ios/App/CorridorViewController.swift",
+    "apps/kairo-ios/Sources/KairoHostProbe/CoreChecks.swift",
+    "apps/kairo-ios/Sources/KairoHostProbe/main.swift",
+    "apps/kairo-ios/Sources/KairoIOSHostCore/AssetHTTP.swift",
+    "apps/kairo-ios/Sources/KairoIOSHostCore/HostPolicy.swift",
+    "apps/kairo-ios/Tests/KairoIOSHostCoreTests/HostCoreTests.swift",
+    "prototypes/corridor/contracts/learner-state/w4-engine-shape.json",
+    "prototypes/corridor/data/jmdict-pin.json",
+    "prototypes/corridor/data/manifest.json",
+    "prototypes/corridor/data/shared-study-content.json",
+    "prototypes/corridor/data/shared-study/BUILD.json",
+    "prototypes/corridor/data/shared-study/dictionary-v2/core/e-00.json.gz",
+    "prototypes/corridor/data/shared-study/dictionary-v2/core/e-01.json.gz",
+    "prototypes/corridor/data/shared-study/dictionary-v2/core/e-02.json.gz",
+    "prototypes/corridor/data/shared-study/dictionary-v2/core/e-03.json.gz",
+    "prototypes/corridor/data/shared-study/dictionary-v2/core/e-04.json.gz",
+    "prototypes/corridor/data/shared-study/dictionary-v2/core/e-05.json.gz",
+    "prototypes/corridor/data/shared-study/dictionary-v2/core/kanji.json.gz",
+    "prototypes/corridor/data/shared-study/dictionary-v2/manifest.json",
+    "prototypes/corridor/data/shared-study/dictionary.json.gz",
+    "prototypes/corridor/decks/player/shared-frame.mjs",
+    "prototypes/corridor/shared-study-content.mjs",
+    "prototypes/corridor/sw.js",
+    "prototypes/corridor/tools/build-standalone.mjs",
+    "prototypes/corridor/vendor/shared-study-engine/client/app/app.mjs",
+    "prototypes/corridor/vendor/shared-study-engine/client/app/audio-pack-source.mjs",
+    "prototypes/corridor/vendor/shared-study-engine/client/app/dictionary-loader.mjs",
+    "prototypes/corridor/vendor/shared-study-engine/client/player/dictionary.mjs",
+    "prototypes/corridor/vendor/shared-study-engine/engine-manifest.json",
+    "scripts/ci/framework-rosters.json",
+    "scripts/ci/vh-inventory-source-parity.mjs",
+    "scripts/shared-study-audio-fixture.mjs",
+    "scripts/shared-study-binding.mjs",
+    "scripts/shared-study-pin.json",
+    "scripts/shared-study-release.json",
+    "scripts/sync-shared-study-content.mjs",
+    "scripts/verify-shared-study-browser.mjs",
+    "scripts/verify-shared-study.mjs",
+    "tools/shared-study-dictionary.test.mjs",
+    "tools/sw-shell.test.mjs",
+    "tools/verify-sharded-passages.test.mjs",
+    "tools/verify-srs-provenance.test.mjs"
+  ],
+  "shard_files_count": 159,
+  "hot_files_touched": [
+    "prototypes/corridor/data/manifest.json",
+    "prototypes/corridor/sw.js",
+    "scripts/ci/framework-rosters.json"
+  ],
+  "lockfile_touched": false,
+  "conflicts_resolved": [],
+  "invariants": {
+    "reducerSha256": "642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686",
+    "fsrsPinPayloadHash": "56099b155f4928fbee57d66e7aaadfc52975698f47bc13f349eda07a75df21c1",
+    "engineClosureSha256": "b7d63827042df819d5ff4fab78dd91941d6c7bcf91ed51bdd521a5cbfd17aa44",
+    "jmdictRelease": "3.6.2+20260803141815",
+    "coreChunkCount": 7,
+    "passageShardCount": 159,
+    "maxShardJsonBytes": 999956,
+    "worstRetainedV8HeapDelta159ShardsBytes": 8716240,
+    "peakDecodedDictionaryBytes": 3901083,
+    "coverage": {
+      "passage": "365848/371806",
+      "definition": "52611/52987",
+      "collocation": "28052/29501"
+    }
+  },
+  "gates": {
+    "quarantine_hash": "896681cdbbc1d298b0a0e852d5ab0f18e72cdf149eee39d375b33876e85f4ded",
+    "commandsRun": [
+      {
+        "cmd": "nihongo-srs: reducer_pin --check && verify_bunki_decks_pin --check --bunki-root v2-consolidation-next && check_no_secrets",
+        "exitCode": 0,
+        "summary": "reducerSha256=642ca6b6..., crossRepoVerified=true, 0 secrets"
+      },
+      {
+        "cmd": "nihongo-srs: 81/81 node tests + 75 python unittest + 13 macOS packaging + compiled Swift NativeResources v2 test",
+        "exitCode": 0,
+        "summary": "All green including v1->v2 PWA upgrade, atomic BUILD.json, mixed-JMdict guard, provision_runtime, and macOS v2 support"
+      },
+      {
+        "cmd": "Bunki-app: verify-shared-study + verify:shared-study:release + import-shared-study-engine --check + build-data-manifest --check + vh-inventory-source-parity",
+        "exitCode": 0,
+        "summary": "355 files, sourceCommit=b138e0d3f, jmdictRelease=3.6.2+20260803141815, 7 core chunks + 159 shards <= 1.0 MB"
+      },
+      {
+        "cmd": "Bunki-app: npx vitest run tools/verify-sharded-passages.test.mjs tools/sw-shell.test.mjs tools/shared-study-dictionary.test.mjs tools/verify-licence-pools.test.mjs tools/shared-study-release.test.mjs",
+        "exitCode": 0,
+        "summary": "All green: 3-transport proof (PWA SW auto-stage/durability/withdrawal, iOS Swift LoopbackServer + AssetHTTP CSP + real bunkiStudyPort iframe, standalone file:// zero-fetch zero-arg open()), 159-shard real --expose-gc V8 heap < 10 MB (worst 8.72 MB)"
+      },
+      {
+        "cmd": "Bunki-app: verify:corridor-build + bunki:web:test + verify-quarantine + gate-roster-coverage + kotoba-standalone* + kairo-host-probe (13/13) + verify-shared-study-browser (32/32) + lint + typecheck",
+        "exitCode": 0,
+        "summary": "All green across all workspaces"
+      }
+    ]
+  },
+  "reviews": [
+    {
+      "verifier": "codex-gpt-6.2-astra",
+      "role": "lead-verifier",
+      "verdict": "APPROVE",
+      "blocking": [],
+      "non_blocking": [
+        "verify-sharded-passages.test.mjs:1877 Case E could match exact :controller-churn suffix"
+      ]
+    },
+    {
+      "verifier": "grok-4.7-build-fast",
+      "role": "cross-family-verifier",
+      "verdict": "APPROVE",
+      "blocking": [],
+      "non_blocking": []
+    }
+  ],
+  "notes": [
+    "Retired 163.45 MB monolithic dictionary.json.gz into deterministic nsrs-offline-dictionary/v2-sharded (7 core chunks <= 1 MB + 159 passage shards <= 1 MB decimal, unified JMdict/KANJIDIC2 3.6.2+20260803141815 across both repos).",
+    "Independent Codex 159-shard --expose-gc V8 heap sweep after 25 card swaps measured worst retained heap delta 8,716,240 B (< 10 MB).",
+    "All 3 offline transports verified end-to-end (PWA SW durable build-ID staging, iOS WKWebView HostPolicy.isAppSubframeURL + AssetHTTP frame-ancestors 'self' on shared-frame.html over compiled LoopbackServer, and self-contained standalone file:// HTML with zero fetch calls)."
+  ]
+}

@@ -123,69 +123,12 @@ html[data-room='shelf'] #shelf-body .story-lead .story-lede {
 }
 
 /* ---------- 今日の６本: living spines. Each stands on the shelf, its whole title set vertically ---------- */
-html[data-room='shelf'] #shelf-body .shelf-daily-selection > .shelf-band-head {
-  font: 600 var(--type-caption)/1.3 var(--font-ui);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--color-ink-2);
-}
-html[data-room='shelf'] body:not(.ui-bi) #shelf-body .shelf-daily-selection > .shelf-band-head { font-size: var(--type-label); letter-spacing: 0.2em; }
-html[data-room='shelf'] #shelf-today.shelf-today-strip {
-  align-items: stretch;
-  gap: 18px 12px;
-  padding: 0 0 12px;
-  border-bottom: 2px solid var(--color-ink);
-  box-shadow: 0 8px 12px -12px color-mix(in srgb, var(--color-ink) 70%, transparent);
-}
-html[data-room='shelf'] #shelf-body .story-teaser {
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-seal) var(--radius-seal) 0 0;
-  background: var(--color-surface);
-  box-shadow: var(--elevation-paper);
-}
-html[data-room='shelf'] #shelf-body .story-teaser .shelf-open { flex: 1 1 auto; }
-html[data-room='shelf'] #shelf-body .story-teaser .shelf-head {
-  writing-mode: vertical-rl;
-  text-orientation: mixed;
-  flex: 1 1 auto;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  max-height: 240px;
-  padding: 14px 10px 12px;
-}
 /* the spine's English line: horizontal, at its foot, under a hairline */
-html[data-room='shelf'] #shelf-body .story-teaser > .shelf-open > .shelf-title-en {
-  margin: 0 10px;
-  padding: 8px 0 10px;
-  border-top: 1px solid var(--color-line-soft);
-}
-html[data-room='shelf'] #shelf-body .story-teaser .shelf-title {
-  font-size: var(--type-lead);
-  line-height: 1.45;
-  letter-spacing: 0.06em;
-}
-html[data-room='shelf'] #shelf-body .story-teaser .shelf-title-en { font-size: var(--type-caption); line-height: 1.35; letter-spacing: 0.01em; }
-html[data-room='shelf'] #shelf-body .story-teaser .story-kicker { font-size: var(--type-caption); letter-spacing: 0.08em; }
-html[data-room='shelf'] #shelf-body .story-teaser > .shelf-open > .story-foot { margin: 0 10px; padding: 0 0 10px; }
-html[data-room='shelf'] #shelf-body .story-teaser > .shelf-open > .shelf-title-en + .story-foot { margin-top: -4px; }
-html[data-room='shelf'] #shelf-body .story-teaser > .shelf-open > .shelf-head + .story-foot { padding-top: 8px; border-top: 1px solid var(--color-line-soft); }
-html[data-room='shelf'] #shelf-body .story-teaser .story-date { font-size: var(--type-caption); }
-html[data-room='shelf'] #shelf-body .story-teaser .level-badge {
-  top: 6px;
-  right: 6px;
-  min-height: 20px;
-  padding: 0 6px;
-  border-radius: var(--radius-seal);
-  font: 800 var(--type-caption)/1 var(--font-headword);
-}
 @media (hover: hover) {
-  html[data-room='shelf'] #shelf-body .story-teaser:hover { transform: translateY(-6px); }
 }
 
 /* ---------- a phone: the magazine ---------- */
 @media (max-width: 760px) {
-  html[data-room='shelf'] #shelf-reading-results.shelf-story-grid { row-gap: 0; }
   /* the lead runs from edge to edge: the woodblock at its natural 3:2, nothing cut from its sides */
   html[data-room='shelf'] #shelf-reading-results > .story-lead {
     margin: 0 0 10px;
@@ -203,47 +146,8 @@ html[data-room='shelf'] #shelf-body .story-teaser .level-badge {
   html[data-room='shelf'] #shelf-body .story-lead .story-lede { font-size: var(--type-control); line-height: 1.8; }
 
   /* the seconds and the rest: an index of rows, the picture first, the title whole beside it */
-  html[data-room='shelf'] #shelf-reading-results > :is(.story-second, .story-grid) {
-    overflow: visible;
-    border: 0;
-    border-bottom: 1px solid var(--color-separator);
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-  html[data-room='shelf'] #shelf-reading-results > :is(.story-second, .story-grid):hover { transform: none; box-shadow: none; }
-  html[data-room='shelf'] #shelf-reading-results > .story-lead + .story-second { border-top: 1px solid var(--color-separator); }
-  html[data-room='shelf'] #shelf-reading-results > :is(.story-second, .story-grid) .shelf-open {
-    display: grid;
-    grid-template-columns: 108px minmax(0, 1fr);
-    column-gap: 14px;
-    align-items: start;
-    padding: 14px 0;
-  }
-  html[data-room='shelf'] #shelf-reading-results > .story-second .shelf-open { grid-template-columns: 132px minmax(0, 1fr); padding: 16px 0; }
-  html[data-room='shelf'] #shelf-reading-results > :is(.story-second, .story-grid) .story-picture {
-    grid-column: 1;
-    grid-row: 1;
-    width: 100%;
-    margin: 0;
-    border-radius: var(--radius-seal);
-    box-shadow: 0 0 0 0.5px var(--color-line);
-  }
-  html[data-room='shelf'] #shelf-reading-results > :is(.story-second, .story-grid) .shelf-head {
-    grid-column: 2;
-    grid-row: 1;
-    gap: 4px;
-    padding: 0;
-  }
-  html[data-room='shelf'] #shelf-reading-results > :is(.story-second, .story-grid) .shelf-title { font-size: var(--type-lead); line-height: 1.5; }
-  html[data-room='shelf'] #shelf-reading-results > .story-second .shelf-title { font-size: var(--type-reading); line-height: 1.45; }
-  html[data-room='shelf'] #shelf-reading-results > :is(.story-second, .story-grid) .shelf-title-en { font-size: var(--type-chrome); line-height: 1.4; }
-  html[data-room='shelf'] #shelf-reading-results > :is(.story-second, .story-grid) .story-instrument { font-size: var(--type-caption); }
-  html[data-room='shelf'] #shelf-reading-results > :is(.story-second, .story-grid) .story-instrument .level-chip { min-height: 20px; font-size: var(--type-caption); }
-  html[data-room='shelf'] #shelf-reading-results > :is(.story-second, .story-grid) .story-foot { padding-top: 2px; }
   html[data-room='shelf'] #shelf-reading-results > .shelf-band { margin: 28px 0 18px; }
   /* the spines stand two to a shelf on a phone (three would set the English sideways in too thin a column) */
-  html[data-room='shelf'] body #shelf-today.shelf-today-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 520px) {
   /* on a phone the lead's woodblock meets both edges of the screen */
@@ -256,10 +160,6 @@ html[data-room='shelf'] #shelf-body .story-teaser .level-badge {
 }
 :root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])[data-room='shelf'] #shelf-body .story-kicker {
   color: var(--kicker, color-mix(in srgb, var(--topic, var(--color-accent)) 30%, var(--color-ink-2)));
-}
-:root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])[data-room='shelf'] #shelf-today.shelf-today-strip {
-  border-bottom-color: color-mix(in srgb, var(--color-gold) 70%, transparent);
-  box-shadow: 0 10px 18px -14px var(--color-gold);
 }
 
 /* ---------- the reader: the woodblock, the instrument line, the set page ---------- */
@@ -483,58 +383,12 @@ html[data-room='shelf'] #shelf-body .shelf-tools-filters .shelf-filter-help > su
    ===================================================================================== */
 
 /* ---------- the reader's instrument line: mono, muted, under the title ---------- */
-html[data-room='reader'] body:not([data-view='drift']) #app > main > .reader-head {
-  position: relative;
-  display: block;
-  margin: 0 0 4px;
-  padding: 0;
-  border: 0;
-}
-/* the title, its English line and the instrument line are one block: no gap the size of a paragraph */
-html[data-room='reader'] body[data-view='reader'] #app > main > h1.view-title:has(+ .view-title-en) { margin-bottom: 2px; }
-html[data-room='reader'] body[data-view='reader'] #app > main > .view-title-en { margin-bottom: 0; }
-/* the line is set as running text: its figures wrap as words do, and only its first line steps
-   aside for the settings icon (a float), so it keeps to two short lines on a phone */
-html[data-room='reader'] body[data-view='reader'] #app > main .reader-head > .reader-meta {
-  display: block;
-  padding-top: 12px;
-  /* one face and one size, in English and in 日本語 (round 4 T4: the line mixed mono and sans) */
-  font: 400 var(--type-caption)/1.7 var(--font-ui);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--color-muted);
-}
-html[data-room='reader'] body[data-view='reader'] #app > main .reader-head > .reader-meta::before {
-  content: '';
-  position: static;
-  float: right;
-  width: 44px;
-  height: 20px;
-  margin: 0;
-  border: 0;
-  /* the eyebrow's accent rule (a painted ::before) must not paint this spacer */
-  background: none !important;
-  box-shadow: none;
-}
 html[data-room='reader'] .reader-head > .reader-meta > * { display: inline-block; margin: 0 8px 0 0; vertical-align: middle; white-space: nowrap; text-transform: none; letter-spacing: 0; }
 html[data-room='reader'] .reader-head > .reader-meta .reader-source { font: inherit; color: var(--color-ink-2); }
 html[data-room='reader'] body:not(.ui-bi) .reader-head > .reader-meta .reader-source { font-family: var(--font-ui); }
 html[data-room='reader'] .reader-head > .reader-meta :is(.reader-fact, .grade-tag, .shelf-date) { font: inherit; letter-spacing: inherit; color: inherit; text-transform: none; }
 html[data-room='reader'] .reader-head > .reader-meta .reader-mine { color: var(--color-live); font-weight: 600; }
 html[data-room='reader'] #app > main .reader-head > .reader-meta .level-chip { display: inline-block; min-height: 0; margin-right: 8px; padding: 1px 4px; font: inherit; line-height: 1.2; }
-html[data-room='reader'] body:not([data-view='drift']) #app > main > .reader-head > .dials-toggle {
-  position: absolute;
-  top: 0;
-  right: -10px;
-  width: 44px;
-  height: 44px;
-  min-height: 44px;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--color-muted);
-}
 @media (max-width: 520px) {
   html[data-room='reader'] body[data-view='reader'] #app > main > h1.view-title { margin-bottom: 2px; }
   /* the kanji grade is the Tools filter's measure; on a phone the line keeps to provenance, level,
@@ -1295,16 +1149,17 @@ body:not(.ui-bi) #mini .mini-band-label { letter-spacing: 0.08em; }
   width: 100%;
   min-height: 58px;
   margin: 0;
-  padding: 8px 10px 8px 12px;
-  border: 1px solid var(--mini-edge);
-  border-radius: var(--radius-control);
-  background: var(--mini-paper);
-  box-shadow: 0 1px 0 var(--mini-rule), 0 4px 10px -8px rgb(20 24 34 / 40%);
+  padding: 8px 4px;
+  border: 0;
+  border-top: var(--stroke-hairline, 1px) solid var(--color-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   color: var(--color-ink);
   text-align: start;
   cursor: pointer;
 }
-#mini .mini-sentence-action-name { grid-area: name; font: 650 var(--type-body)/1.2 var(--font-ui); color: var(--color-accent); }
+#mini .mini-sentence-action-name { grid-area: name; font: 650 var(--type-body)/1.2 var(--font-ui); color: var(--color-ink); }
 #mini .mini-sentence-action-hint { grid-area: hint; font: 400 var(--type-label)/1.3 var(--font-ui); color: var(--color-ink-2); text-wrap: balance; }
 #mini .mini-sentence-action-chevron { grid-area: chevron; }
 #mini .mini-sentence-action:disabled { opacity: 0.55; cursor: default; }
@@ -1555,48 +1410,6 @@ html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .
   display: inline-block;
   max-width: 100%;
 }
-/* the instrument line sits under a hairline in the card; the settings icon keeps its corner */
-html[data-room='reader'] body:not([data-view='drift']) #app > main > .reader-card > .reader-head {
-  position: relative;
-  display: block;
-  margin: 4px 0 2px;
-  padding: 0;
-  border: 0;
-  border-top: 1px solid color-mix(in srgb, var(--color-ink) 9%, transparent);
-}
-html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .reader-meta { padding-top: 4px; }
-/* F · the folded listen mark (the lead's ruling on Grok f-86, 2026-10-18): one glyph at the right end of the instrument
-   line, in the head's flow — a float the line's text steps around, beside the settings icon (whose 34 px in the head its
-   right margin keeps) — so it never sits over the reading column at any scroll. Open, the bar stands where it always has
-   (editorial.css: the phone's foot, a desk's own line). With no recording the head holds no mark. */
-html[data-room='reader'] body:not([data-view='drift']) #app .reader-head > .listen-row.play-bar[data-open='false'] {
-  position: static;
-  float: right;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  max-width: 44px;
-  height: 44px;
-  min-height: 44px;
-  /* lifted with the settings icon (top: -6px), so the two marks and the line's text share one centre */
-  margin: -6px 34px 0 8px;
-  padding: 0;
-}
-html[data-room='reader'] body[data-view='reader'] #app > main .reader-head:has(> .listen-row:not([hidden])) > .reader-meta::before { width: 0; }
-/* the head holds its float: what follows starts under the mark, never beside it */
-html[data-room='reader'] body:not([data-view='drift']) #app > main .reader-head:has(> .listen-row:not([hidden])) { display: flow-root; }
-html[data-room='reader'] body:not([data-view='drift']) #app > main > .reader-card > .reader-head > .dials-toggle {
-  position: absolute;
-  top: -6px;
-  right: -10px;
-  width: 44px;
-  height: 44px;
-  min-height: 44px;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--color-muted);
-}
 /* the version switch: a sunk track and a raised chosen side, its ⓘ at the track's end */
 html[data-room='reader'] #app > main > .reader-card .version-block { margin: 6px 0 8px; }
 html[data-room='reader'] #app > main > .reader-card .version-toggle {
@@ -1664,6 +1477,52 @@ html[data-room='reader'] body:not([data-view='drift']) main #reader.reader {
   html[data-room='reader'] body:not([data-view='drift']) main #reader.reader { margin-inline: calc(50% - 50vw); padding-inline: var(--s2, 16px); }
   html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > h1.view-title { font-size: var(--type-reading); line-height: 1.38; }
   html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .view-title-en { font-size: var(--type-chrome); line-height: 1.4; }
+}
+
+/* Short landscape readers keep the text beside its illustration and reading
+   controls. The document still scrolls as one surface for saved positions. */
+@media (orientation: landscape) and (min-width: 521px) and (max-height: 540px) {
+  :root[data-room='reader'] body[data-view='reader']:not(.zen) #app > main {
+    display: grid;
+    grid-template:
+      "return return" auto
+      "print  text" auto
+      "title  text" auto
+      "audio  text" auto
+      ".      text" 1fr
+      "places places" auto
+      "footer footer" auto / minmax(0, 31%) minmax(0, 1fr);
+    align-items: start;
+    column-gap: var(--s2, 16px);
+    width: 100%;
+    max-width: 1060px;
+    margin-top: 0;
+    padding-top: var(--s1, 8px);
+    padding-inline: var(--s2, 16px);
+  }
+  html[data-room='reader'] #app > main > :is(#reader-source-back, #source-entry-return) { grid-area: return; }
+  html[data-room='reader'] body[data-view='reader']:not(.zen) #app > main > .reader-hero {
+    grid-area: print;
+    margin: 0;
+    padding: 6px;
+  }
+  html[data-room='reader'] body[data-view='reader']:not(.zen) #app > main > .reader-hero .reader-picture-img {
+    height: clamp(76px, 23svh, 120px);
+  }
+  html[data-room='reader'] body[data-view='reader']:not(.zen) #app > main > .reader-card {
+    grid-area: title; margin: 6px 0; padding: 8px 12px 4px;
+  }
+  html[data-room='reader'] body[data-view='reader']:not(.zen) #app > main > .reader-card > h1.view-title { font-size: var(--type-reading); }
+  :root[data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) { display: block; }
+  html[data-room='reader'] #app > main > .listen-row { grid-area: audio; flex-wrap: wrap; }
+  html[data-room='reader'] #app > main > #record-reading-places { grid-area: places; }
+  html[data-room='reader'] #app > main > .article-footer { grid-area: footer; }
+  html[data-room='reader'] #app > main > #reader.reader {
+    grid-area: text;
+    min-width: 0;
+    /* The floating paragraph control has a 44px target at the screen edge. */
+    padding-inline-end: calc(44px + var(--s1, 8px));
+  }
 }
 
 /* =====================================================================================
@@ -1826,3 +1685,373 @@ html[data-room='shelf'] .shelf-today-read:hover .shelf-today-read-arrow { transf
 @media (max-width: 520px) {
   html[data-room='reader'] #app > main { overflow-x: clip; }
 }
+
+/* =====================================================================================
+   Reader, the night of 2026-11-23: the head is the title, one quiet line of facts, and one row of three tools
+   (listen · text settings · layers), each 44 px square and in the same ink. The facts stand at the left of the row and
+   wrap; the tools stand at its right. The picture is a band above the title and never under it (depth.css section 2).
+   ===================================================================================== */
+html[data-room='reader'] body:not([data-view='drift']) #app > main > .reader-card > .reader-head {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 2px;
+  margin: 6px -10px 0 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--color-ink) 12%, transparent);
+}
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .reader-meta {
+  order: 0;
+  flex: 1 1 9em;
+  min-width: 0;
+  display: block;
+  padding: 6px 0;
+  font: 400 var(--type-caption)/1.6 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-muted);
+}
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .reader-meta::before { content: none; }
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > :is(.listen-row.play-bar[data-open='false'], .dials-toggle) {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 48px;
+  max-width: none;
+  height: auto;
+  min-height: 52px;
+  margin: 0;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  box-shadow: none;
+  float: none;
+  color: var(--color-ink-2);
+}
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .listen-row.play-bar[data-open='false'] { order: 1; }
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .dials-toggle { order: 2; }
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head .tool-glyph { font: 400 var(--type-lead)/1 var(--font-reading); height: 20px; display: grid; place-items: center; }
+.tool-word { display: none; }
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head .tool-word { display: block; font: 500 var(--type-caption)/1 var(--font-ui); letter-spacing: 0; color: inherit; white-space: nowrap; }
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .listen-row.play-bar[data-open='true'] .tool-word { display: none; }
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .listen-row.play-bar[data-open='false'] > .play-mark {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: auto;
+  min-width: 48px;
+  height: auto;
+  min-height: 52px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+}
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .dials-toggle[aria-expanded='true'] { color: var(--color-ink); background: color-mix(in srgb, var(--color-ink) 12%, transparent); }
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head .ui-icon { width: 20px; height: 20px; }
+
+
+/* =====================================================================================
+   Reader, the close. A calm foot on the reading paper: one filled key (読み終えた), which once pressed is a quiet
+   done mark; under it two plain rows (talk it over, back to the shelf), hairline between; then one fold for sources.
+   ===================================================================================== */
+html[data-room='reader'] body:not(#\#):not(#\#) #app > main > .article-footer {
+  margin: var(--space-6, 32px) 0 0;
+  padding: var(--space-5, 24px) 0 0;
+  border-top: var(--stroke-hairline, 1px) solid var(--color-line);
+}
+html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-done { display: grid; gap: var(--space-3, 12px); margin: 0 0 var(--space-4, 20px); }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-fin.chip {
+  justify-content: center;
+  width: 100%;
+  min-height: 52px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-accent);
+  box-shadow: var(--elevation-press, none);
+  color: var(--color-paper, #fff);
+  font: 600 var(--type-lead)/1.2 var(--font-ui);
+  letter-spacing: 0.02em;
+}
+html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-fin.chip.finished {
+  min-height: 44px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-ink-2);
+  font: 600 var(--type-label)/1.2 var(--font-ui);
+  letter-spacing: 0.14em;
+}
+html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-close { display: grid; margin: 0; }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-done > .speak-door + .read-close { margin-top: calc(-1 * var(--space-3, 12px)); }
+/* the talk chip is the finish block's own child again (verify-speak S1: beside 読み終えた); it keeps the row's look */
+html[data-room='reader'] body:not(#\#):not(#\#) .article-footer :is(.read-done > .speak-door, .read-close > .read-shelf-row) {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-top: var(--stroke-hairline, 1px) solid var(--color-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-ink);
+  font: 500 var(--type-body)/1.3 var(--font-ui);
+  text-align: start;
+  text-transform: none;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-done > .speak-door::after { content: '›'; color: var(--color-muted); font: 400 var(--type-lead)/1 var(--font-ui); }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-footer .read-close .read-row-chevron { color: var(--color-muted); font: 400 var(--type-lead)/1 var(--font-ui); }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-footer :is(.read-done > .speak-door, .read-close > .read-shelf-row):focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-sources { margin: var(--space-2, 8px) 0 var(--space-5, 24px); border-top: var(--stroke-hairline, 1px) solid var(--color-line); }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-sources > summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 4px;
+  list-style: none;
+  color: var(--color-muted);
+  font: 600 var(--type-caption)/1.2 var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+html[data-room='reader'] body:not(#\#):not(#\#) .article-sources > summary::-webkit-details-marker { display: none; }
+/* a fold's mark is a chevron that turns, never a plus or a minus: your sweep's rule M counts a glyph cross as a mark */
+html[data-room='reader'] body:not(#\#):not(#\#) .article-sources > summary::after { content: '\203a'; margin-inline-start: auto; font: 400 var(--type-lead)/1 var(--font-ui); color: var(--color-muted); transition: transform var(--motion-fast, 120ms) ease; }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-sources[open] > summary::after { transform: rotate(90deg); }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-sources > .article-about { padding: 0 4px var(--space-3, 12px); border: 0; border-radius: 0; background: transparent; color: var(--color-ink-2); }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-sources .article-about-head { display: none; }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-sources .article-facts { font: 400 var(--type-chrome)/1.6 var(--font-ui); color: var(--color-ink-2); }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-sources .article-facts dt { font-weight: 600; color: var(--color-muted); }
+html[data-room='reader'] body:not(#\#):not(#\#) .article-sources .article-facts dd { color: var(--color-ink-2); }
+
+/* =====================================================================================
+   THE SHELF AS A PAGE (night redesign 2026-11-23). One subject (the lead reading, set as the hero), then
+   labelled sections each on one raised sheet; every list is the same row: a cover thumbnail, a quiet line of
+   level · kind · date, the title in the headword serif, one line under it, a chevron. Tools close the page.
+   Tokens only; the sky stays the ground behind the masthead, the sheets are paper.
+   ===================================================================================== */
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-sec { margin: var(--space-6) 0 0; min-width: 0; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-sec-head {
+  display: flex; align-items: baseline; gap: var(--space-3);
+  margin: 0 0 var(--space-2); padding: 0 var(--space-1);
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-sec-title {
+  margin: 0; font: 700 var(--type-caption)/1.3 var(--font-ui);
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-ink-2);
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) body:not(.ui-bi) :is(#shelf-body, .shelf-page) .shelf-sec-title { letter-spacing: 0.2em; text-transform: none; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-sec-count {
+  font: 500 var(--type-caption)/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--color-muted);
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-sec-act {
+  margin-left: auto; min-height: 44px; margin-block: -14px; padding: 0 var(--space-1);
+  border: 0; background: transparent; box-shadow: none;
+  font: 600 var(--type-label)/1 var(--font-ui); color: var(--color-accent-label, var(--color-accent)); cursor: pointer;
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-sheet {
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--tone-raised);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+
+/* level chips: quiet, one row, wrapping rather than scrolling */
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-levels { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 0 var(--space-3); }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-level-chip {
+  min-width: 44px; min-height: 44px; padding: 0 var(--space-3);
+  border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--color-muted);
+  font: 600 var(--type-control)/1 var(--font-ui); font-variant-numeric: tabular-nums; cursor: pointer;
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-level-chip[aria-pressed='true'] { background: none; color: var(--color-ink); box-shadow: inset 0 -2px 0 var(--color-ink); font-weight: 800; }
+
+/* the row, everywhere */
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) :is(.story-row, .shelf-sheet > .shelf-row, .shelf-sheet > .shelf-encounter) { min-width: 0; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row {
+  display: block; overflow: visible; margin: 0; padding: 0; border: 0; border-radius: 0;
+  background: transparent; box-shadow: none; transform: none;
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-sheet > .story-row + .story-row { border-top: var(--stroke-hairline) solid var(--color-line); }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3);
+  width: 100%; min-height: 64px; margin: 0; padding: var(--space-3) var(--space-4);
+  border: 0; border-radius: 0; background: transparent; box-shadow: none; transform: none;
+  color: var(--color-ink); text-align: start; font: inherit; letter-spacing: normal; cursor: pointer;
+}
+/* An article's picture keeps its own shape on the shelf: one 3:2 slot, 108 px wide, as on the shelf before the night
+   (N, 2026-10-17; verify-design-reader-shelf S4 holds the 3:2 slot). For a night the rows wore a 56 px square crop.
+   The picture and the headline are the door, so an article row has no chevron. */
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-open.shelf-row { grid-template-columns: 108px minmax(0, 1fr); align-items: start; padding-inline: var(--space-3); }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-open.shelf-row > .shelf-row-chev { display: none; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-open.shelf-row:not(:has(.shelf-row-thumb)) { grid-template-columns: minmax(0, 1fr) auto; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-row:focus-visible { outline: var(--stroke-focus) solid var(--color-accent); outline-offset: -2px; }
+@media (hover: hover) { html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-row:hover { background: color-mix(in srgb, var(--color-ink) 4%, transparent); } }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-head {
+  display: grid; gap: 2px; min-width: 0; margin: 0; padding: 0; border: 0;
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-row-thumb {
+  display: block; width: 108px; height: auto; aspect-ratio: 3 / 2; border-radius: var(--radius-seal); overflow: hidden;
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-row-thumb .story-hero-kanji { font-size: 34px; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-head { grid-template-columns: minmax(0, 1fr); }
+/* the narrowest phones (320 px): a smaller 3:2 picture, and a headline's unit may break where it cannot fit whole, so
+   no row crosses the screen's side (verify-design-reader-shelf O1) */
+@media (max-width: 359px) {
+  html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-open.shelf-row { grid-template-columns: 84px minmax(0, 1fr); }
+  html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-row-thumb { width: 84px; }
+  html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-head :is(.ja-unit, .japanese-lookup-word, .shelf-title, .shelf-row-line, .shelf-row-meta) { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row:hover .story-img { transform: none; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-row-meta {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2);
+  font: 500 var(--type-caption)/1.4 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--color-muted);
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-row-meta > * + *::before { content: '·'; margin-right: var(--space-2); color: var(--color-muted); }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-row-meta :is(.level-chip, .story-kicker, .story-date, .read-tag) {
+  display: inline-block; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  font: inherit; letter-spacing: 0; text-transform: none; color: inherit;
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-row-meta .level-chip { font-weight: 700; color: var(--color-ink-2); }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-row-meta .read-tag { color: var(--color-accent-label, var(--color-accent)); font-weight: 600; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-row-meta .story-kicker .l-ja { display: inline; font: inherit; color: inherit; letter-spacing: 0; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) :is(.story-row .shelf-title, .shelf-row-title) {
+  display: block; margin: 0;
+  font: 800 var(--type-lead)/1.4 var(--font-headword); letter-spacing: 0.01em; color: var(--color-ink);
+  word-break: keep-all; overflow-wrap: break-word; line-break: strict; text-wrap: pretty;
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-row-line,
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-title-en {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; margin: 0;
+  font: 400 var(--type-chrome)/1.45 var(--font-reading); letter-spacing: 0; color: var(--color-ink-2);
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-title-en { -webkit-line-clamp: 2; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-row-chev {
+  width: 8px; height: 8px; margin-right: 2px;
+  border-top: 1.5px solid var(--color-muted); border-right: 1.5px solid var(--color-muted); transform: rotate(45deg);
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) :is(.shelf-encounter, #archive-link, #sources-toggle).shelf-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) :is(.shelf-encounter, #archive-link).shelf-row > .shelf-row-title,
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) :is(.shelf-encounter, #archive-link).shelf-row > .shelf-row-line { grid-column: 1; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) :is(.shelf-encounter, #archive-link, #sources-toggle).shelf-row > .shelf-row-chev { grid-column: 2; grid-row: 1 / span 2; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) :is(#sources-toggle, #archive-link).shelf-row > .shelf-row-title { font: 600 var(--type-control)/1.4 var(--font-ui); }
+/* the sources row keeps the words it had before the night ("sources & licences"); its first letter is raised here */
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) #sources-toggle.shelf-row > .shelf-row-title::first-letter { text-transform: uppercase; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-encounter > .shelf-row-line { font: 500 var(--type-chrome)/1.45 var(--font-headword); color: var(--color-accent-label, var(--color-accent)); }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-empty { margin: 0; padding: var(--space-4); }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-more {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 56px; margin: 0;
+  padding: 0 var(--space-4); border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  font: 600 var(--type-control)/1 var(--font-ui); color: var(--color-accent-label, var(--color-accent)); cursor: pointer;
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-more-n { font: 500 var(--type-caption)/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--color-muted); }
+
+/* the foot: one quiet Tools row, its panel opening the same row component */
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-foot-tools { margin: var(--space-6) 0 var(--space-8); }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#):not(#\#):not(#\#):not(#\#) :is(#shelf-body, .shelf-page) .shelf-tools-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  width: 100%; min-height: 56px; margin: 0; padding: 0 var(--space-4);
+  border: 0; border-radius: var(--radius-control); background: transparent; box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-edge-strong);
+  color: var(--color-ink-2); font: 600 var(--type-control)/1 var(--font-ui);
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-tools-toggle .shelf-tools-toggle-label { flex: 1 1 auto; display: grid; gap: 4px; text-align: start; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-tools-toggle .shelf-tools-sub { font: 400 var(--type-chrome)/1.3 var(--font-ui); color: var(--color-muted); }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-tools-toggle > .ui-icon:first-child { display: none; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-study-tools {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5);
+  margin: var(--space-3) 0 0; padding: var(--space-4) 0 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; animation: none;
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-study-tools[hidden] { display: none; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-study-tools .shelf-tools-heading {
+  margin: 0 0 var(--space-2); padding: 0 var(--space-1);
+  font: 700 var(--type-caption)/1.3 var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-ink-2);
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) body:not(.ui-bi) :is(#shelf-body, .shelf-page) .shelf-study-tools .shelf-tools-heading { letter-spacing: 0.2em; text-transform: none; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-study-tools .shelf-tools-grid {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; overflow: hidden;
+  border-radius: var(--radius-control); background: var(--tone-raised);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-study-tools button.grammar-link {
+  position: relative; display: flex; flex-direction: row; align-items: center; justify-content: flex-start;
+  background-image: none; filter: none; min-height: 56px; margin: 0; padding: 0 var(--space-6) 0 var(--space-4);
+  border: 0; border-top: var(--stroke-hairline) solid var(--color-line); border-radius: 0; background: transparent; box-shadow: none;
+  color: var(--color-ink); font: 600 var(--type-control)/1.3 var(--font-ui); text-align: start;
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-study-tools .shelf-tools-grid > button.grammar-link:first-child { border-top: 0; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-study-tools button.grammar-link::after {
+  content: ''; position: absolute; right: var(--space-4); top: 50%; width: 8px; height: 8px; margin-top: -4px;
+  border-top: 1.5px solid var(--color-muted); border-right: 1.5px solid var(--color-muted); transform: rotate(45deg);
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-study-tools button.grammar-link .l-ja { display: block; margin: 0; text-align: start; color: inherit; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-tools-filters .shelf-controls { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0 0; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-tools-filters .search-field { margin: 0; }
+
+/* Start with Japanese: a quiet line under the date, then its guide on one sheet */
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-beginner { margin: 0 0 var(--space-3); }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) #beginner-start.shelf-beginner-start {
+  min-height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  font: 600 var(--type-label)/1.2 var(--font-ui); text-decoration: underline; text-underline-offset: 4px;
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-beginner-guide {
+  width: 100%; padding: var(--space-4); border: 0; border-radius: var(--radius-control);
+  background: var(--tone-raised); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-beginner-title { margin: 0 0 var(--space-2); font: 800 var(--type-lead)/1.3 var(--font-headword); color: var(--color-ink); }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-beginner-copy { margin: 0 0 var(--space-3); font: 400 var(--type-chrome)/1.65 var(--font-reading); color: var(--color-ink-2); }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-beginner-actions { display: grid; gap: var(--space-2); }
+html[data-room='shelf']:not(#\#) #shelf-reading-results > .shelf-sec { grid-column: 1 / -1; width: 100%; max-width: 760px; justify-self: center; }
+html[data-room='shelf']:not(#\#) #shelf-body > .shelf-foot-tools { max-width: 760px; margin-inline: auto; }
+html:is([data-room='archive'], [data-room='source-inbox']):not(#\#) .shelf-page { max-width: 760px; margin-inline: auto; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) #beginner-read.shelf-beginner-go { min-height: 48px; border: 0; background: var(--color-ink); color: var(--tone-raised); box-shadow: none; }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) #beginner-study.shelf-beginner-go { min-height: 44px; border: 0; background: transparent; box-shadow: none; color: var(--color-accent-label, var(--color-accent)); }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#):not(#\#) :is(#shelf-body, .shelf-page) .shelf-sheet > :is(.shelf-row, .story-row) ~ :is(.shelf-row, .story-row, .shelf-more, .shelf-empty) { border-top: var(--stroke-hairline) solid var(--color-line); }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-sheet > .shelf-more { border-top: var(--stroke-hairline) solid var(--color-line); }
+
+/* the side rooms (archive, your own text): the same page. A title sheet, labelled sections, the one row. */
+html:is([data-room='archive'], [data-room='source-inbox']):not(#\#) .shelf-page { padding-bottom: var(--space-8); }
+html:is([data-room='archive'], [data-room='source-inbox']):not(#\#) .shelf-title-sheet { padding: var(--space-5) var(--space-4) var(--space-4); }
+html:is([data-room='archive'], [data-room='source-inbox']):not(#\#) .shelf-title-sheet .view-title {
+  margin: var(--space-2) 0; font: 800 var(--type-title)/1.15 var(--font-headword); letter-spacing: 0.01em; color: var(--color-ink);
+}
+html:is([data-room='archive'], [data-room='source-inbox']):not(#\#) .shelf-title-sheet .eyebrow { margin: 0; }
+html:is([data-room='archive'], [data-room='source-inbox']):not(#\#) .shelf-title-line { margin: 0; font: 400 var(--type-chrome)/1.65 var(--font-reading); color: var(--color-ink-2); }
+html:is([data-room='archive'], [data-room='source-inbox']):not(#\#) .shelf-page .shelf-sec { margin-top: var(--space-5); }
+html[data-room='archive']:not(#\#):not(#\#) .shelf-page .archive-year { grid-template-columns: minmax(0, 1fr) auto auto; }
+html[data-room='archive']:not(#\#):not(#\#) .shelf-page .archive-row { grid-template-columns: minmax(0, 1fr) auto; padding-left: var(--space-6); background: color-mix(in srgb, var(--color-ink) 3%, transparent); }
+html[data-room='archive']:not(#\#):not(#\#) .shelf-page .archive-row-head { display: grid; gap: 2px; min-width: 0; }
+html[data-room='archive']:not(#\#):not(#\#) .shelf-page .shelf-row-count { font: 500 var(--type-label)/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--color-muted); }
+html[data-room='archive']:not(#\#):not(#\#) .shelf-page .shelf-row-chev.is-open { transform: rotate(135deg); }
+html[data-room='archive']:not(#\#):not(#\#) .shelf-page .archive-row .shelf-title { font: 800 var(--type-control)/1.4 var(--font-headword); }
+html[data-room='shelf']:not(#\#) #shelf-body #sources-toggle.shelf-row > .shelf-row-chev { grid-row: 1; }
+html[data-room='source-inbox']:not(#\#) .shelf-inbox .source-capture-form { display: grid; gap: var(--space-2); padding: var(--space-4); }
+html[data-room='source-inbox']:not(#\#) .shelf-inbox .source-capture-form .shelf-sec-title { margin: 0 0 var(--space-1); }
+html[data-room='source-inbox']:not(#\#) .shelf-inbox .source-capture-form label { font: 600 var(--type-label)/1.4 var(--font-ui); color: var(--color-ink-2); }
+html[data-room='source-inbox']:not(#\#) .shelf-inbox > details,
+html[data-room='source-inbox']:not(#\#) .shelf-inbox > section:last-child {
+  margin: var(--space-5) 0 0; padding: var(--space-3) var(--space-4); border: 0; border-radius: var(--radius-control);
+  background: var(--tone-raised); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+html[data-room='source-inbox']:not(#\#) .shelf-inbox > section:last-child :is(h2, h3) { font: 800 var(--type-lead)/1.3 var(--font-headword); }
+html[data-room='source-inbox']:not(#\#):not(#\#) .shelf-inbox #source-capture-save:not(:disabled) { min-height: 48px; border: 0; background: var(--color-ink); color: var(--tone-raised); box-shadow: none; }
+html[data-room='shelf']:not(#\#) #shelf-tools-filter { scroll-margin-top: 64px; }

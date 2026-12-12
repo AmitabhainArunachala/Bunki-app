@@ -281,6 +281,8 @@ export function createVoiceClient({ fetch: fetchFn = globalThis.fetch?.bind(glob
   return {
     /** True once this device has been given a voice server's address. */
     configured: () => !!server,
+    /** Server origin (never the token), for advisory preconnect hints. */
+    origin: () => server || null,
     ready,
     paired: () => !!pairing,
     /** Whether the server ended this device's pairing (a 401) since it was last paired. */

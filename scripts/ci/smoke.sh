@@ -28,14 +28,22 @@ port=$(cat "$port_file")
 for path in '' 'apple-touch-icon.png' 'corridor.css' 'fonts.css' 'corridor.js' \
             'corridor-ink.js' 'dictionary-worker.js' 'reading-controller.mjs' 'feed-controller.mjs' 'assessment-controller.mjs' 'record-controller.mjs' 'record-host.mjs' 'record-app.mjs' 'record-binding.mjs' 'publisher-controller.mjs' 'modules/reading-core.mjs' 'modules/feed-core.mjs' 'modules/assessment-core.mjs' 'modules/record-core.mjs' \
             'manifest.webmanifest' 'sw.js' 'icon-192.png' 'icon-512.png' 'build-identity.json' \
-            'drift-layer.css' 'drift-layer.js' 'vendor/ts-fsrs.mjs' \
+            'drift-layer.css' 'drift-layer.js' 'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs' \
+            'vendor/shared-study-engine/client/vendor/srs-core.mjs' 'modules/srs-ui-copy.mjs' \
             'data/manifest.json' 'data/articles/index.json' \
             'data/mock/index.json' 'data/mock/sets/n5-01.json' \
             'data/articles/archive-index.json' \
             'data/share_alike/dict-v2/index.json' \
-            'data/share_alike/animcjk/index.json' \
-            'data/share_alike/animcjk/00.json' \
-            'data/share_alike/animcjk/equivalence.json' \
+            'data/share_alike/near.json' \
+            'data/share_alike/kanji-indexes.json' \
+            'data/share_alike/parts-graph/graph.json' \
+            'data/arphic_copyleft/animcjk/index.json' \
+            'data/arphic_copyleft/animcjk/00.json' \
+            'data/arphic_copyleft/animcjk/ARPHIC-PUBLIC-LICENSE.txt' \
+            'data/gov_cc_by/iji-dokun/in-the-sky.json' \
+            'data/gov_cc_by/iji-dokun/PROVENANCE.json' \
+            'data/original/animcjk-equivalence.json' \
+            'data/jmdict-pin.json' \
             'data/share_alike/dict-v2/00.json' \
             'data/share_alike/dict-v2/0f.json' \
             'decks/context-dense/mount.js' \

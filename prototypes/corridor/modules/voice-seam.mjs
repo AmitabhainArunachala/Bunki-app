@@ -52,7 +52,7 @@ export function sentencesOf(text) {
  * review's F2: hidden, the retry goes at once; shown, after 2 s as before). Without it the seam's own `sleep` is both.
  * `after(ms, run)` is the clock of the device store's wait (storeWaitMs); the page gives one that a hidden page's held
  * timers cannot hold (reader-pocket.mjs, pageTimer); it returns a cancel. */
-export function createVoiceSeam({ client, player, recorded = null, store = null, storeWaitMs = 1500, quiet = () => {},
+export function createVoiceSeam({ client, player, recorded = null, store = null, storeWaitMs = 250, quiet = () => {},
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), gapSleep = null, now = () => Date.now(),
   after = (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer); },
   online = () => globalThis.navigator?.onLine !== false, onStatus = () => {} } = {}) {
@@ -160,6 +160,12 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     const near = cache.get(key);
     if (near) { remember(key, near); if (storeOn()) quietly(() => store.touch?.(key)); return near; }
     if (!storeOn()) return null;
+    const peeked = typeof store.peek === 'function' ? store.peek(key) : null;
+    if (peeked?.bytes instanceof Uint8Array && peeked.bytes.length) {
+      const kept = { bytes: peeked.bytes, contentType: peeked.contentType || 'audio/mpeg', voiceId: peeked.voiceId ?? null, inputKey: null, source: 'server', kept: true, key };
+      remember(key, kept);
+      return kept;
+    }
     let cancel = null;
     let clip = null;
     try {
@@ -179,16 +185,9 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     const key = `${voiceKey}|${text}`;
     const kept = cache.get(key);
     if (kept) return kept;
-    let clip;
-    try {
-      clip = await client.speak({ text, voiceKey, signal });
-    } catch (error) {
-      if (error?.code !== 'voice-unavailable') throw error;
-      // once more, after 2 s; on the page's gap, so a hidden page asks again at once instead of waiting on a held timer
-      await (gapSleep || sleep)(2000);
-      aborted(signal);
-      clip = await client.speak({ text, voiceKey, signal });
-    }
+    // Fail fast on 503 voice-unavailable: no 2 s blind sleep and no automatic regeneration.
+    // The UI immediately offers a plain-language retry on tap (matching Nihongo Study).
+    const clip = await client.speak({ text, voiceKey, signal });
     const served = { ...clip, source: 'server', key };
     remember(key, served);
     // only a successful audio answer reaches here (the client throws every error): it is kept on the device
@@ -472,8 +471,27 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     tell();
     return budget;
   }
+  /** Silently warm one sentence into memory and device storage ahead of reveal/press.
+   * Respects all server blocks/rate limits, joins any in-flight request, never stops playback,
+   * and never emits UI failure lines. Resolves true if cached/warmed, false otherwise. */
+  async function warm({ text, voiceKey, signal = null } = {}) {
+    let normal = '';
+    try { normal = normaliseSpeechText(String(text ?? '')); } catch { return false; }
+    if (!normal || !isJapaneseEnough(normal) || !isVoiceKey(voiceKey)) return false;
+    const key = `${voiceKey}|${normal}`;
+    if (cache.has(key) || (storeOn() && store.has?.(key))) return true;
+    if (serverSkips(voiceKey)) return false;
+    const existing = flights.get(key);
+    const flight = existing || launch(key, normal, voiceKey);
+    flight.kept = true;
+    if (signal?.aborted) return false;
+    try {
+      const answer = await join(flight, signal, { keep: true, over: false });
+      return !!answer?.clip;
+    } catch { return false; }
+  }
   return {
-    read, stop, status, refreshBudget,
+    read, stop, warm, status, refreshBudget,
     /** Why a sentence could not be voiced right now ('not-paired', 'offline', 'day-budget', …), or null when the
      * server may be asked. Asking is free: a read that would start by itself looks here first, and when there is no
      * voice to be had it does not start, so it stops no other sound. Given the sentence's `text`, a clip this device

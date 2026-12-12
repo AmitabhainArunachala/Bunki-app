@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const DATA = new URL('../../data/parts-graph/', import.meta.url);
+const DATA = new URL('../../data/share_alike/parts-graph/', import.meta.url);
 const ROOT = new URL('../../../../', import.meta.url);
 const INPUT_SHA = '768cb830e8fc4106ad1ae5b7dc78148ef73e17dc7e820f0dfb07aed1e42b7c12';
 const VERSION = '70a0b7ae0c18ceb5cb358274b029cce0234a43bc';

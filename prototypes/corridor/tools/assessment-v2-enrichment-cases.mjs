@@ -167,7 +167,7 @@ export async function runAssessmentEnrichmentCases(browser, engine, runCase) {
     assert.deepEqual(record.taken.slice(0, before.taken.length), before.taken);
     const card = record.taken.slice(before.taken.length);
     assert.deepEqual(card.map((row) => [row.t, row.id, row.by, row.started, row.ts]),
-      [['word', 'two', 'assessment', followup.completedAt, followup.completedAt]]);
+      [['word', 'two', 'assessment', undefined, followup.completedAt]]);
     assert.deepEqual(card[0].assessmentRef, { followupId: followup.id, evidenceId: added[0].evidenceId, actionId: added[0].id });
     assert.deepEqual(record.srs, before.srs); assert.deepEqual(record.revlog, before.revlog); assert.deepEqual(record.obslog, before.obslog);
     const operations = value.disk.outbox.toSorted((a, b) => a.actor.sequence - b.actor.sequence);

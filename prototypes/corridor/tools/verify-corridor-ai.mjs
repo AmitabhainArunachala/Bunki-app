@@ -93,9 +93,8 @@ const OVERRIDE_BASE_URL = 'https://stub.invalid';
 const OVERRIDE_MODEL = 'claude-test-probe';
 const MARKER = 'MARKER-TURN-ONE 昔の言葉';
 
-// A valid learner envelope: five memorized N5 words, all with due review
-// state, so the tray offers both the quiz (≥4 words) and a review session
-// whose end screen carries the coach. Provider authority is separate below.
+// Five scheduled N5 words make the quiz and review coach available.
+// One saved word has never been started. Provider authority is separate.
 function seedEnvelope() {
   const words = ['学校', '電話', '先生', '時間', '天気'];
   const due = new Date(Date.now() - 86400000).toISOString();
@@ -117,7 +116,7 @@ function seedEnvelope() {
   }
   return {
     v: 1,
-    taken: words.map((w, i) => ({ t: 'word', id: w, label: w, ts: 1755000000000 + i })),
+    taken: [...words, '猫'].map((w, i) => ({ t: 'word', id: w, label: w, ts: 1755000000000 + i })),
     srs,
   };
 }
@@ -507,7 +506,8 @@ async function main() {
   };
   check(
     'reading · generating a passage leaves suggestions without creating review debt',
-    afterReading.dog.length === 0 && afterReading.cat.length === 0 && afterReading.made === null,
+    afterReading.dog.length === 0 && afterReading.cat.length === 1 &&
+      !Number.isFinite(afterReading.cat[0].started) && afterReading.made === null,
     `犬×${afterReading.dog.length} 猫×${afterReading.cat.length}`,
   );
   check(
@@ -535,31 +535,61 @@ async function main() {
   const explicitReadingTake = { dog: wordCaptures(takenRecord, '犬'), cat: wordCaptures(takenRecord, '猫'),
     revlog: takenRecord.revlog || [], srs: takenRecord.srs || {} };
   check('one explicit reading suggestion adds only that word without inventing a recall grade',
-    explicitReadingTake.dog.length === 1 && Number.isFinite(explicitReadingTake.dog[0].started) && explicitReadingTake.cat.length === 0 &&
+    explicitReadingTake.dog.length === 1 && Number.isFinite(explicitReadingTake.dog[0].started) &&
+    isDeepStrictEqual(explicitReadingTake.cat, afterReading.cat) &&
     JSON.stringify(explicitReadingTake.revlog) === JSON.stringify(scheduleBeforeTake.revlog) &&
     JSON.stringify(explicitReadingTake.srs) === JSON.stringify(scheduleBeforeTake.srs), JSON.stringify(explicitReadingTake));
+  const startSavedSuggestion = page.locator('[data-airead-take="猫"]');
+  check('a saved, unstarted reading suggestion still offers explicit review',
+    await startSavedSuggestion.isVisible() &&
+      await startSavedSuggestion.getAttribute('aria-pressed') === 'false' &&
+      await page.locator('[data-airead-take="天気"]').getAttribute('aria-pressed') === 'true');
+  if (await startSavedSuggestion.isVisible()) {
+    await startSavedSuggestion.click();
+    await page.click('#vocabulary-list-popover #mini-review');
+    const startedRecord = await waitForAppRecord(page, (record) => Number.isFinite(wordCaptures(record, '猫')[0]?.started),
+      { description: 'explicitly start the saved reading suggestion' });
+    const started = wordCaptures(startedRecord, '猫');
+    check('explicitly starting a saved reading suggestion preserves the original row and records no grade',
+      isDeepStrictEqual(started, [{ ...afterReading.cat[0], started: started[0].started }]) &&
+      isDeepStrictEqual(startedRecord.srs || {}, scheduleBeforeTake.srs) &&
+      isDeepStrictEqual(startedRecord.revlog || [], scheduleBeforeTake.revlog));
+  }
 
   // ---------------------------- the 札を頼む door: curation on demand
   console.log('\n— the tutor curates cards on demand');
   await open('?entry=shelf');
   await openShelfDoor(page, '#ai-link');
   await page.waitForSelector('#ai-cards-make', { timeout: 8000 });
+  const beforeCuration = await readAppRecord(page);
   await page.click('#ai-cards-make');
-  await page.waitForFunction(
-    () => /先生が\d+枚作った|The tutor made \d+ card/.test(document.body.textContent),
-    null,
-    { timeout: 8000 },
+  const suggestions = page.locator('#ai-card-proposal [data-ai-card-confirm]');
+  await suggestions.first().waitFor();
+  const proposed = await readAppRecord(page);
+  const words = await suggestions.evaluateAll((nodes) => nodes.map((node) => node.dataset.aiCardConfirm));
+  check(
+    '札 door · a reply proposes only distinct dictionary words and leaves review untouched',
+    isDeepStrictEqual(words, ['散歩', '音楽']) && isDeepStrictEqual(proposed.taken, beforeCuration.taken) &&
+      isDeepStrictEqual(proposed.srs, beforeCuration.srs) && isDeepStrictEqual(proposed.revlog, beforeCuration.revlog),
+    JSON.stringify(words),
   );
+  await page.locator('[data-ai-card-confirm="散歩"]').click();
+  await waitForAppRecord(page, (record) => wordCaptures(record, '散歩').length === 1);
+  await page.locator('#ai-card-dismiss').click();
+  await page.locator('#ai-card-proposal').waitFor({ state: 'detached' });
   const curationRecord = await readAppRecord(page);
   const afterDoor = { walk: wordCaptures(curationRecord, '散歩'), music: wordCaptures(curationRecord, '音楽'),
     weather: wordCaptures(curationRecord, '天気'), ghost: wordCaptures(curationRecord, 'ゾロメ語') };
   check(
-    '札 door · new words become provenance-marked cards; known and unconfirmable do not',
+    '札 door · confirming one word starts only that card; dismissing keeps the rest out',
     afterDoor.walk.length === 1 &&
       afterDoor.walk[0].by === 'sensei' &&
-      afterDoor.music.length === 1 &&
+      Number.isFinite(afterDoor.walk[0].started) &&
+      afterDoor.music.length === 0 &&
       afterDoor.weather.length === 1 &&
-      afterDoor.ghost.length === 0,
+      afterDoor.ghost.length === 0 &&
+      isDeepStrictEqual(curationRecord.srs, beforeCuration.srs) &&
+      isDeepStrictEqual(curationRecord.revlog, beforeCuration.revlog),
     `散歩×${afterDoor.walk.length} 音楽×${afterDoor.music.length} 天気×${afterDoor.weather.length}`,
   );
   const cardsRows = await waitRows(page, 'cards', 2);
@@ -568,6 +598,28 @@ async function main() {
     exchangeShape(cardsRows, 'cards', OVERRIDE_MODEL),
     `${cardsRows.length} rows`,
   );
+  await page.evaluate(() => localStorage.setItem('__ai_stub_mode', 'hang'));
+  const callsBeforeCancel = await page.evaluate(() => window.__AI_STUB.calls);
+  await page.locator('#ai-cards-make').click();
+  await page.waitForFunction((count) => window.__AI_STUB.calls === count + 1, callsBeforeCancel);
+  await page.locator('#ai-card-dismiss').click();
+  await page.locator('#ai-card-proposal').waitFor({ state: 'detached' });
+  check('札 door · cancelling a dispatched request re-enables retry without writing cards',
+    await page.locator('#ai-cards-make').isEnabled() && isDeepStrictEqual((await readAppRecord(page)).taken, curationRecord.taken));
+  const callsBeforeBack = await page.evaluate(() => window.__AI_STUB.calls);
+  await page.locator('#ai-cards-make').click();
+  await page.waitForFunction((count) => window.__AI_STUB.calls === count + 1, callsBeforeBack);
+  await page.locator('#back').click();
+  await page.waitForFunction(() => document.body.dataset.view !== 'ai');
+  await page.evaluate(() => localStorage.removeItem('__ai_stub_mode'));
+  await openShelfDoor(page, '#ai-link');
+  const previousProposalCleared = await page.locator('#ai-card-proposal').count() === 0;
+  await page.locator('#ai-cards-make').click();
+  await suggestions.first().waitFor();
+  check('札 door · Back clears the old request and retry offers only remaining words',
+    previousProposalCleared && isDeepStrictEqual(await suggestions.evaluateAll((nodes) => nodes.map((node) => node.dataset.aiCardConfirm)), ['音楽']) &&
+    isDeepStrictEqual((await readAppRecord(page)).taken, curationRecord.taken));
+  await page.locator('#ai-card-dismiss').click();
   check('tutor-authored surfaces do not create mining exchanges', (await logAll(page, 'mine')).length === 0);
 
   // ------------------------- surface 6 · chat, and the end of the 24-turn cap

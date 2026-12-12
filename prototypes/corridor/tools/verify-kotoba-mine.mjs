@@ -125,9 +125,10 @@ import { openShelfTools } from './shelf-tools-support.mjs';
  */
 
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, extname, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -160,6 +161,29 @@ const SENTENCE_DECK_PATH = resolve(CORRIDOR_DIR, 'decks/kotoba-mine/deck.json');
 const IDS_PATH = resolve(REPO_DIR, 'decks/kotoba-mine/source/ids.json');
 const PILOT_PATH = resolve(REPO_DIR, 'decks/kotoba-mine/source/mcd/pilot-2026-10-04.json');
 const RUBY_FIXTURES_PATH = resolve(REPO_DIR, 'tools/kotoba-deck-ruby.fixtures.json');
+const STUDY_HTML_DIR = resolve(evidence, 'kotoba-study-html');
+let studyHtmlReady = false;
+
+/** Build fresh standalone study.html and study-mcd.html from the built Corridor site into external evidence. */
+function ensureStudyHtmlDir() {
+  if (studyHtmlReady) return STUDY_HTML_DIR;
+  mkdirSync(STUDY_HTML_DIR, { recursive: true });
+  const python = process.env.BUNKI_CANONICAL_PYTHON || 'python3';
+  execFileSync(
+    python,
+    [
+      resolve(REPO_DIR, 'decks/kotoba-mine/tools/build.py'),
+      '--study-from-decks',
+      '--corridor',
+      CORRIDOR_DIR,
+      '--html-out-dir',
+      STUDY_HTML_DIR,
+    ],
+    { cwd: REPO_DIR, encoding: 'utf8', timeout: 120_000, stdio: 'pipe' },
+  );
+  studyHtmlReady = true;
+  return STUDY_HTML_DIR;
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -827,7 +851,7 @@ function standaloneMountForParity(source) {
   const substitutions = [
     ["import {isSharedDeck,isSharedStudyMode} from '../../shared-study-content.mjs';", 'const {isSharedDeck,isSharedStudyMode} = __KP_SHARED_CONTENT__;'],
     ["const sharedPlayer = () => import('./shared-mount.mjs');", "const sharedPlayer = () => { throw new Error('Standalone study: shared study is unavailable in this offline page.'); };"],
-    ["const fsrsApi = window.__TSFSRS__ || (await import('../../vendor/ts-fsrs.mjs'));", 'const fsrsApi = window.__TSFSRS__;'],
+    ["const fsrsApi = window.__TSFSRS__ || (await import('../../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs'));", 'const fsrsApi = window.__TSFSRS__;'],
   ];
   let mount = source;
   for (const [pattern, replacement] of substitutions) {
@@ -880,9 +904,10 @@ function verifyBackParity() {
   const playerCss = readFileSync(resolve(CORRIDOR_DIR, 'decks/player/player.css'), 'utf8');
   const roomMotion = readFileSync(resolve(CORRIDOR_DIR, 'rooms/motion.css'), 'utf8');
   const mount = standaloneMountForParity(readFileSync(resolve(CORRIDOR_DIR, 'decks/player/mount.js'), 'utf8'));
+  const studyDir = typeof ensureStudyHtmlDir === 'function' ? ensureStudyHtmlDir() : STUDY_HTML_DIR;
   const releaseParity = [];
   for (const page of ['study.html', 'study-mcd.html']) {
-    const html = readFileSync(resolve(release, page), 'utf8');
+    const html = readFileSync(resolve(studyDir, page), 'utf8');
     releaseParity.push({ page, css: html.includes(playerCss), mount: html.includes(mount), roomMotion: html.includes(roomMotion), fonts: (html.match(/@font-face\s*\{/gu) || []).length });
     // Hfix-1B: the rule and the eyebrow say it unmistakably (Kimi KH1-1, KH1-2); the old wording is gone
   }
@@ -947,7 +972,9 @@ async function verifyHost(browser, base) {
     })()`);
     const wordId = o.word?.id, kanjiId = o.kanji?.id;
     const recordAfter = await waitForAppRecord(page, (r) => r.taken.some((t) => t.id === wordId) && r.taken.some((t) => t.id === kanjiId), { description: 'deck host captures' });
-    o.rows = recordAfter.taken.filter((t) => t.id === wordId || t.id === kanjiId).map((t) => t.t + ':' + t.id);
+    const takenRows = recordAfter.taken.filter((t) => t.id === wordId || t.id === kanjiId);
+    o.rows = takenRows.map((t) => t.t + ':' + t.id);
+    o.unstarted = takenRows.every((t) => t.started === undefined);
     o.obs = (recordAfter.obslog || []).length - (recordBefore.obslog || []).length;
     o.srsSame = JSON.stringify(recordAfter.srs || {}) === JSON.stringify(recordBefore.srs || {});
     const loaded = fetched.filter((p) => p.endsWith('/tokens.json')).length - before;
@@ -963,11 +990,9 @@ async function verifyHost(browser, base) {
       JSON.stringify({ word: o.word && { id: o.word.id, label: o.word.label, reading: o.word.reading, gloss: o.word.gloss }, kanji: o.kanji, grammar: o.grammar, other: o.other, particle: o.particle }),
     );
     check(
-      "K035", 'host: take() is the corridor’s one-tap save (A51) — the word and a 字 land in the shared review pool (覚えるの札) of the durable record at once, with no chooser; a second take writes nothing; isTaken() then says so; the deck ledger, the observation log and the schedule are untouched',
-      // S · the toast said what Save says (保存しました · Saved). SAVE (2026-11-11): a save's news names its place and moves to
-      // the bar's own row; the record is the proof here (the news it said stays in the detail below)
-      !o.takenBefore && o.took && o.again && o.kanjiTook && o.takenAfter && o.kanjiTaken && o.rows.length === 2 && o.chooser === 0 && o.obs === 0 && o.srsSame && ledgerAfter === ledgerBefore,
-      JSON.stringify({ rows: o.rows, toast: o.toast, undo: o.undo, chooser: o.chooser, obs: o.obs, srsSame: o.srsSame, ledgerSame: ledgerAfter === ledgerBefore }),
+      "K035", 'host: take() is the corridor’s one-tap save (A51) — the word and a 字 land in the shared record without starting review, with no chooser; a second take writes nothing; isTaken() then says so; the deck ledger, the observation log and the schedule are untouched',
+      !o.takenBefore && o.took && o.again && o.kanjiTook && o.takenAfter && o.kanjiTaken && o.rows.length === 2 && o.unstarted && o.chooser === 0 && o.obs === 0 && o.srsSame && ledgerAfter === ledgerBefore,
+      JSON.stringify({ rows: o.rows, unstarted: o.unstarted, toast: o.toast, undo: o.undo, chooser: o.chooser, obs: o.obs, srsSame: o.srsSame, ledgerSame: ledgerAfter === ledgerBefore }),
     );
     await page.evaluate(`(async () => {
       const m = await import(new URL('decks/player/mount.js', location.href).href);
@@ -983,7 +1008,8 @@ async function verifyHost(browser, base) {
   } finally {
     await context.close();
   }
-  const release = await startServer(resolve(REPO_DIR, 'decks/kotoba-mine/release'));
+  const studyDir = ensureStudyHtmlDir();
+  const release = await startServer(studyDir);
   const seen = [];
   try {
     for (const page of ['study-mcd.html', 'study.html']) {
@@ -1001,7 +1027,7 @@ async function verifyHost(browser, base) {
   } finally {
     release.server.close();
   }
-  const html = ['study.html', 'study-mcd.html'].map((f) => readFileSync(resolve(REPO_DIR, 'decks/kotoba-mine/release', f), 'utf8'));
+  const html = ['study.html', 'study-mcd.html'].map((f) => readFileSync(resolve(studyDir, f), 'utf8'));
   check(
     "K038", 'host: the standalone study pages mount with a null adapter (data-host none), bundle no host.js and no tokens, and fetch none',
     seen.every((x) => x.host === 'none' && x.tokens === 0) && html.every((t) => !t.includes('createHost') && !t.includes('bunki-cloze-tokens","version') && !/"tokens":"tokens/.test(t) && t.includes('function hostAdapter')),
@@ -1510,7 +1536,7 @@ async function verifyTap(browser, base) {
   }
 
   // 2. the standalone study pages: furigana, this deck's words only, a popover with no 覚える
-  const release = await startServer(resolve(REPO_DIR, 'decks/kotoba-mine/release'));
+  const release = await startServer(ensureStudyHtmlDir());
   try {
     const seen = [];
     // a due card whose passage names another word of the deck: 返済 in km-109-m01 (金利), km-114-1 (元金)
@@ -1908,7 +1934,7 @@ async function verifyBack(browser, base) {
   // pins itself: after the reveal it stays on screen on a short passage (km-064-m01, due) and on a
   // word's long contract-v2 first passage (A49) alike, and tier one rests between it and the bar.
   {
-    const release = await startServer(resolve(REPO_DIR, 'decks/kotoba-mine/release'));
+    const release = await startServer(ensureStudyHtmlDir());
     const seen = [];
     try {
       for (const [page, deck, state, short] of [
@@ -3043,6 +3069,9 @@ async function main() {
     await page.click('#ginga-symbol');
     await page.waitForSelector('.nav-dojo');
     await page.click('.nav-dojo');
+    await page.waitForSelector('.dojo-decks', { timeout: 8000 });
+    const moreSummary = page.locator('.dojo-more:not([open]) > summary');
+    if (await moreSummary.count()) await moreSummary.first().click();
     await page.waitForSelector('[data-deck="kotoba-mine"]', { timeout: 8000 });
     const rows = await page.evaluate(`[...document.querySelectorAll('.dojo-deck')].map((b) => b.dataset.deck)`);
     check("K145", '集中道場 lists 私の文脈, N2, N1, 専門, わたしの言葉, 言葉の鉱脈・MCD and ・文, 文脈札, and the saved-word queue', JSON.stringify(rows) === JSON.stringify(['personal', 'n2', 'n1', 'senmon', 'kotoba-master', 'kotoba-mcd', 'kotoba-mine', 'context', 'mine']), rows.join(', '));

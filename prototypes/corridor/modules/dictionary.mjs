@@ -1,5 +1,5 @@
 /** dictionary seam: split out of corridor.js (G3); now edited here directly. */
-import { ANNOTATION_DIGITS, D, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, EXAMPLE_DIR, GLOSS_LEAD, GLOSS_MESSY, GODAN_ROW, GODAN_TE, JOYO_MARKS, KATA_TO_HIRA_OFFSET, LEMMA_NIDAN, LEMMA_ONBIN, LOOKUP_HELPER_POS, PARTICLE_BY_SURFACE, PART_WRITTEN, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, READER_KANA, REL, ROMAJI, ROOM_NAMES, S, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SHORT_EXAMPLE_CHARS, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, TE_FORM_AUXILIARY, TE_FORM_NOTE, THES_RELS, TOKEN_CONTEXT, YOMI_DAKUTEN, YOMI_HANDAKU, afterPressLands, annotationKana, bi, boxLeadGloss, cacheDictionaryFormRows, cacheDictionaryRow, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, diveFromMini, el, ensureDictionaryIndex, ensureDictionaryShard, ensureSenseSidecar, fetchData, findLookupOccurrence, go, heroSource, installProseWordRoving, jaGroupSegments, kataToHira, lookupWordKey, nonEmptyString, openJapaneseLookup, ownSentenceExample, placeKinsoku, proseWordRovers, quietUsageTags, readerReadingFits, readerTokenLead, refreshWordSheet, renderWordWeb, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, setGlossLine, setLookupStop, tx, waitForLookupNameReadings, wireReaderWordMenu, withEn, yomiVariantCache } from '../corridor.js';
+import { ANNOTATION_DIGITS, D, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, EXAMPLE_DIR, GLOSS_LEAD, GLOSS_MESSY, GODAN_ROW, GODAN_TE, JOYO_MARKS, KATA_TO_HIRA_OFFSET, LEMMA_NIDAN, LEMMA_ONBIN, LOOKUP_HELPER_POS, PARTICLE_BY_SURFACE, PART_WRITTEN, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, READER_KANA, REL, ROMAJI, ROOM_NAMES, S, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SHORT_EXAMPLE_CHARS, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, TE_FORM_AUXILIARY, TE_FORM_NOTE, THES_RELS, TOKEN_CONTEXT, YOMI_DAKUTEN, YOMI_HANDAKU, afterPressLands, annotationKana, bi, boxLeadGloss, cacheDictionaryFormRows, cacheDictionaryRow, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, diveFromMini, el, ensureDictionaryIndex, ensureDictionaryShard, ensureSenseSidecar, fetchData, findLookupOccurrence, go, heroSource, installProseWordRoving, jaGroupSegments, kataToHira, lookupWordKey, nonEmptyString, openJapaneseLookup, ownSentenceExample, placeKinsoku, proseWordRovers, quietUsageTags, readerReadingFits, readerTokenLead, refreshWordSheet, render, renderWordWeb, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, setGlossLine, setLookupStop, tx, waitForLookupNameReadings, wireReaderWordMenu, withEn, yomiVariantCache } from '../corridor.js';
 import { readerQuickRecord, readerQuickRecordAsRead, readerTakeCurrent, seatGlossRow, seatInlineGloss, setTouchReadingShown } from './capture.mjs';
 import { readerReadingMissText } from './library.mjs';
 import { learnerSourceLabel } from './study-host.mjs';
@@ -1771,18 +1771,19 @@ function renderThesaurus(main) {
   // the word-web room: the plate first (window.openWordWeb lands here), the
   // paper thesaurus beneath it as the room's index of hand-written clusters
   main.append(el('h1', 'view-title ww-room-title', tx(...ROOM_NAMES.rooms.thesaurus)));
-  const web = renderWordWeb();
+  const web = renderWordWeb({ room: true });
   if (web) main.append(web);
-  main.append(withEn(el('p', 'eyebrow thes-eyebrow', '類語 · 使い分け'), 'synonyms — and how they differ', 'en-inline'));
-  main.append(el('h2', 'view-title thes-title', tx('類語辞典', 'Thesaurus')));
+  main.append(el('h2', 'eyebrow thes-title', tx('類語辞典', 'Thesaurus')));
   const clusters = thesClusters();
   const sub = el('p', 'shelf-snippet intro');
   sub.textContent = tx(
     `${clusters.length} 語群。どの語もそのまま項目へひらく。`,
-    `${clusters.length} clusters, every note hand-written. Any word opens its full entry.`,
+    `${clusters.length} groups of near words and how they differ. Any word opens its full entry.`,
   );
   main.append(sub);
-  for (const { w, near } of clusters) {
+  const PAGE = 12;
+  const limit = Math.max(PAGE, S.thesShown || PAGE);
+  for (const { w, near } of clusters.slice(0, limit)) {
     const block = el('div', 'thes-block');
     const rec = lookup(w);
     const head = el('button', 'thes-head');
@@ -1804,6 +1805,13 @@ function renderThesaurus(main) {
       block.append(row);
     }
     main.append(block);
+  }
+  if (clusters.length > limit) {
+    const more = el('button', 'more-row list-more', tx(`さらに ${Math.min(PAGE, clusters.length - limit)} 群を見る · 残り ${clusters.length - limit}`, `Show more · ${clusters.length - limit} left`));
+    more.type = 'button';
+    more.id = 'thes-show-more';
+    more.addEventListener('click', () => { S.thesShown = limit + PAGE; render(); });
+    main.append(more);
   }
 }
 
@@ -2116,7 +2124,32 @@ function bankExamplesFor(id, node = null) {
   return banked.filter((ex) => exampleHoldsWord(ex.tokens, identity));
 }
 
-function findExamples(id, cap = 4, node = null) {
+// A review asks for the reading the learner saved. The shelf and bank may file
+// homographs together, and a bank example may spell this entry another way.
+function reviewTokenMatcher(id, answer) {
+  if (answer?.status !== 'available' || !answer.reading) return () => false;
+  const reading = kataToHira(answer.reading);
+  const forms = new Set([id, answer.head]);
+  if (answer.source === 'core') {
+    for (const form of exampleIdentity(id).forms) forms.add(form);
+  } else if (answer.seq) {
+    const row = dictionaryRowBySeq(answer.seq);
+    for (const form of row?.[4] || []) {
+      if (dictionaryReadingSupportsForm(row, reading, form)) forms.add(form);
+    }
+  }
+  const kana = new Set([...forms].filter(form => form && READER_KANA.test(form)).map(kataToHira));
+  return token => {
+    if (!token?.c || !token.b) return false;
+    if (!forms.has(token.b) && !(kana.size && READER_KANA.test(token.b) && kana.has(kataToHira(token.b)))) return false;
+    const entry = token.sense?.seq || token.seq;
+    if (answer.seq && entry && String(entry) !== String(answer.seq)) return false;
+    const spoken = tokenReading(token) || (token.s === token.b && READER_KANA.test(token.s) ? token.s : '');
+    return !!spoken && kataToHira(spoken) === reading;
+  };
+}
+
+function findExamples(id, cap = 4, node = null, matches = null) {
   const out = [];
   const identity = node ? exampleIdentity(id, node) : null;
   for (const p of D.passages) {
@@ -2126,7 +2159,7 @@ function findExamples(id, cap = 4, node = null) {
     let hit = false;
     for (const [index, t] of p.tokens.entries()) {
       sentence.push(t);
-      if (t.c && t.b === id && (!identity || exampleTokenIsWord(t, identity))) hit = true;
+      if (!hit && (matches ? matches(t) : t.c && t.b === id && (!identity || exampleTokenIsWord(t, identity)))) hit = true;
       if ('。！？'.includes(t.s)) {
         if (hit) out.push({ tokens: sentence, source: learnerSourceLabel(p), passage: p.id, start });
         sentence = [];
@@ -2140,7 +2173,7 @@ function findExamples(id, cap = 4, node = null) {
   }
   // the bank fills what the shelf cannot — already-fetched sentences only
   // (ensureBankExamples warms this cache; callers refresh once it lands), and only the word's own (KT-6)
-  const banked = bankExamplesFor(id, node);
+  const banked = matches ? (D.exampleBank?.get(id) || []).filter(ex => ex.tokens.some(matches)) : bankExamplesFor(id, node);
   if (banked.length) {
     const seen = new Set(out.map((ex) => ex.tokens.map((t) => t.s).join('')));
     for (const ex of banked) {
@@ -2267,7 +2300,9 @@ function conjugations(word, pos) {
 function renderConjugation(sheet, word, pos) {
   const rows = conjugations(word, pos);
   if (!rows) return;
-  sheet.append(withEn(el('p', 'eyebrow', '活用'), 'conjugation', 'en-inline'));
+  const formsLabel = withEn(el('p', 'eyebrow', '活用'), 'conjugation', 'en-inline');
+  formsLabel.dataset.sec = 'forms';
+  sheet.append(formsLabel);
   const table = el('div', 'conj-table');
   for (const [ja, en, form] of rows) {
     const row = el('div', 'conj-row');
@@ -2604,4 +2639,4 @@ function displayKunReading(reading) {
   return dot < 0 ? value : `${value.slice(0, dot)}（${value.slice(dot + 1)}）`;
 }
 
-export { lookup, joyoDialChanges, embeddedDictionaryJson, loadDictionaryJson, hasEmbeddedDictionaryIndex, dictionaryCoreMatch, dictionaryGlossSummary, dictionaryReadingSupportsForm, dictionarySummaryFor, validDictionaryRow, dictionaryRowsForForm, ensureDictionaryRowBySeq, ensureDictionaryRowsForForm, ensureDictionaryRowsForNode, dictionaryRowsFor, dictionaryDetailRowsFor, dictionaryShardNumber, dictionaryShardId, ensureDictionaryDetails, dictionaryDetailsFor, dictionaryTag, posCode, posLine, kanjiReadingsInWord, displayPairs, inlineWordReading, inlineGlossLine, inlineWordGloss, inlineTokenGloss, tokenGlossLine, readingLine, japaneseLookupRecord, japaneseLookupEntryRecord, lookupBlockWords, japaneseLookupHelpId, lookupOccurrence, lookupItemBlocks, annotationPieceReadings, annotationReadsAs, phoneticAnnotationCandidates, phoneticAnnotationRanges, phoneticAnnotationIndices, appendJapaneseLookup, inlineGloss, readerWordNote, readerGlossMissText, tokenReading, lemmaTakesForm, lemmaReading, kanaIru, readingForm, teFormSenseGlosses, teFormAnswer, ensureTeFormAnswer, teFormRecord, senseNeighbours, sidecarSense, senseNegation, senseSpelledReading, senseMustRun, senseExpression, senseChoice, senseDoor, senseIsQuick, senseRecord, senseNameHeldText, senseMoreElement, senseMoreLine, ensureSense, senseRefine, senseFillInPlace, senseWithin, narrowLemmaEntries, dictionaryRowsReadAs, alternateLemmaDoor, soundChangeReadings, kanjiReadingsOf, soundChangeDoor, readerLookupAnswer, readingAsksIndex, readyTokenReading, readingToken, readingTokenEntry, readerTokenAtIndex, readerCompoundEnd, readerJoinedToken, readerRenderedTokens, dictionaryAnsweredForm, readerDoorGloss, readerDoorLead, readerGlossLine, tapLadderHint, readerWordHint, readerTokenState, nameReaderToken, readerHelp, glossaryCrossRefPlan, readerLayerParagraph, readerLayerReading, readingExpected, readingPlaceFailure, thesClusters, renderThesaurus, hiraToKata, normalizeGloss, dictionarySearchContext, dictionaryQueryKey, dictionaryQueryError, dictionaryQueryToken, activeDictionaryQuery, readerTokenAt, readerTokenNode, dictionaryEpoch, yomiVariantsOf, yomiReadingType, exampleIdentity, exampleKanji, exampleSenseKey, exampleOwnRows, exampleTokenIsWord, exampleHoldsWord, bankExamplesFor, findExamples, exampleFnv, fetchExampleJson, readingTargets, conjugations, renderConjugation, relationTarget, relationReadingQualifier, dictionaryRelationRoute, renderDictionaryRelations, renderDictionaryDetails, dictionaryHomographChoices, homographLines, dictionaryLoneDoor, renderDictionaryHomographs, requestDictionaryDetails, exampleOrder, partGloss, partMeaning, displayKunReading };
+export { lookup, joyoDialChanges, embeddedDictionaryJson, loadDictionaryJson, hasEmbeddedDictionaryIndex, dictionaryCoreMatch, dictionaryGlossSummary, dictionaryReadingSupportsForm, dictionarySummaryFor, validDictionaryRow, dictionaryRowsForForm, ensureDictionaryRowBySeq, ensureDictionaryRowsForForm, ensureDictionaryRowsForNode, dictionaryRowsFor, dictionaryDetailRowsFor, dictionaryShardNumber, dictionaryShardId, ensureDictionaryDetails, dictionaryDetailsFor, dictionaryTag, posCode, posLine, kanjiReadingsInWord, displayPairs, inlineWordReading, inlineGlossLine, inlineWordGloss, inlineTokenGloss, tokenGlossLine, readingLine, japaneseLookupRecord, japaneseLookupEntryRecord, lookupBlockWords, japaneseLookupHelpId, lookupOccurrence, lookupItemBlocks, annotationPieceReadings, annotationReadsAs, phoneticAnnotationCandidates, phoneticAnnotationRanges, phoneticAnnotationIndices, appendJapaneseLookup, inlineGloss, readerWordNote, readerGlossMissText, tokenReading, lemmaTakesForm, lemmaReading, kanaIru, readingForm, teFormSenseGlosses, teFormAnswer, ensureTeFormAnswer, teFormRecord, senseNeighbours, sidecarSense, senseNegation, senseSpelledReading, senseMustRun, senseExpression, senseChoice, senseDoor, senseIsQuick, senseRecord, senseNameHeldText, senseMoreElement, senseMoreLine, ensureSense, senseRefine, senseFillInPlace, senseWithin, narrowLemmaEntries, dictionaryRowsReadAs, alternateLemmaDoor, soundChangeReadings, kanjiReadingsOf, soundChangeDoor, readerLookupAnswer, readingAsksIndex, readyTokenReading, readingToken, readingTokenEntry, readerTokenAtIndex, readerCompoundEnd, readerJoinedToken, readerRenderedTokens, dictionaryAnsweredForm, readerDoorGloss, readerDoorLead, readerGlossLine, tapLadderHint, readerWordHint, readerTokenState, nameReaderToken, readerHelp, glossaryCrossRefPlan, readerLayerParagraph, readerLayerReading, readingExpected, readingPlaceFailure, thesClusters, renderThesaurus, hiraToKata, normalizeGloss, dictionarySearchContext, dictionaryQueryKey, dictionaryQueryError, dictionaryQueryToken, activeDictionaryQuery, readerTokenAt, readerTokenNode, dictionaryEpoch, yomiVariantsOf, yomiReadingType, exampleIdentity, exampleKanji, exampleSenseKey, exampleOwnRows, exampleTokenIsWord, exampleHoldsWord, bankExamplesFor, reviewTokenMatcher, findExamples, exampleFnv, fetchExampleJson, readingTargets, conjugations, renderConjugation, relationTarget, relationReadingQualifier, dictionaryRelationRoute, renderDictionaryRelations, renderDictionaryDetails, dictionaryHomographChoices, homographLines, dictionaryLoneDoor, renderDictionaryHomographs, requestDictionaryDetails, exampleOrder, partGloss, partMeaning, displayKunReading };

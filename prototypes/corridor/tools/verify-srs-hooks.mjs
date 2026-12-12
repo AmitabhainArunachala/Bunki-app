@@ -30,9 +30,10 @@ import * as r8 from './srs-hooks-r8-cases.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CORRIDOR = join(HERE, '..');
-const CORE_PATH = join(CORRIDOR, 'srs-core.mjs');
+const CORE_PATH = join(CORRIDOR, 'vendor/shared-study-engine/client/vendor/srs-core.mjs');
 const CORE_SOURCE = readFileSync(CORE_PATH, 'utf8');
-const fsrsApi = await import(pathToFileURL(join(CORRIDOR, 'vendor/ts-fsrs.mjs')));
+const UI_COPY_SOURCE = readFileSync(join(CORRIDOR, 'modules/srs-ui-copy.mjs'), 'utf8');
+const fsrsApi = await import(pathToFileURL(join(CORRIDOR, 'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs')));
 const pin = JSON.parse(readFileSync(join(CORRIDOR, 'data/fsrs-pin.json'), 'utf8'));
 const args = process.argv.slice(2);
 const outPath = args.includes('--out') ? args[args.indexOf('--out') + 1] : null;
@@ -556,15 +557,22 @@ const ENGINE_SOURCES = {
   context: readFileSync(join(CORRIDOR, 'decks/context-dense/engine.js'), 'utf8'),
 };
 const CORRIDOR_SOURCE = readFileSync(join(CORRIDOR, 'corridor.js'), 'utf8');
-const CORE_IMPORT = "import * as srsCore from '../../srs-core.mjs';";
+const CORE_IMPORT = "import * as srsCore from '../../vendor/shared-study-engine/client/vendor/srs-core.mjs';";
+const UI_COPY_IMPORT = "import { formatCorridorPauseWords } from '../../modules/srs-ui-copy.mjs';";
 /** the actual engines, importing the given srs-core source (a control's edit reaches them too) */
 async function loadEngines(coreSource, edits = {}) {
   const coreUrl = `data:text/javascript;base64,${Buffer.from(coreSource).toString('base64')}`;
+  const uiCopyUrl = `data:text/javascript;base64,${Buffer.from(UI_COPY_SOURCE).toString('base64')}`;
   const out = {};
   for (const [name, original] of Object.entries(ENGINE_SOURCES)) {
     const text = mutate(original, edits[name] || [], name);
     if (text.split(CORE_IMPORT).length !== 2) throw new Error(`${name} engine: its srs-core import changed`);
-    out[name] = await importSource(text.replace(CORE_IMPORT, `import * as srsCore from '${coreUrl}';`));
+    if (text.split(UI_COPY_IMPORT).length !== 2) throw new Error(`${name} engine: its srs-ui-copy import changed`);
+    out[name] = await importSource(
+      text
+        .replace(CORE_IMPORT, `import * as srsCore from '${coreUrl}';`)
+        .replace(UI_COPY_IMPORT, `import { formatCorridorPauseWords } from '${uiCopyUrl}';`),
+    );
   }
   return out;
 }
@@ -993,7 +1001,7 @@ const CORRIDOR_MUTANTS = {
   'corridor-no-reservation': [["        if (!reserve(item.kind === 'word' ? srsCore.itemIdentity(item) : null)) {", '        if (false) {']],
   'corridor-false-ack': [["    if (!recordWritable(epoch) || outcome.replayUiEffects !== true) return { outcome: 'published', acknowledged: false };", "    if (!recordWritable(epoch) || outcome.replayUiEffects !== true) return { outcome: 'not-published', acknowledged: false };"]],
   'corridor-durable-unknown': [["outcome.targetCommitDurable === true ? 'published' : 'uncertain'", "'uncertain'"]],
-  'corridor-declined-alerts': [["    if (error?.code === PRODUCER_DECLINED) return { outcome: 'not-published', acknowledged: false, reason: error.reason };\n", '']],
+  'corridor-declined-alerts': [["    if (error?.code === 'producer-declined') return { outcome: 'not-published', acknowledged: false, reason: error.reason };\n", '']],
   'review-no-recheck': [["    if (answered && item.t === 'word' && (!prevRec || prevRec.state === srsCore.REVIEW) && srsWordRests(item, answered)) decline('answered-elsewhere');\n", '']],
   'review-unlocked': [["      locks: globalThis.navigator?.locks || null,\n      clock: () => new Date(),\n      storage: globalThis.localStorage,\n      where: 'corridor',", "      locks: { request: (name, run) => run() },\n      clock: () => new Date(),\n      storage: globalThis.localStorage,\n      where: 'corridor',"]],
   'review-stale-clock': [["      clock: () => new Date(),\n      storage: globalThis.localStorage,\n      where: 'corridor',", "      clock: ((sampled) => () => sampled)(new Date()),\n      storage: globalThis.localStorage,\n      where: 'corridor',"]],
@@ -1040,8 +1048,8 @@ const baseline = await everything(core, engines, corridorProgram);
 const report = {
   format: 'kairo-srs-hooks-verification',
   spec: { path: 'one-hand/SRS/HOOKS-SPEC.md', sha256: '4fae8c1b14f844e6d6491fe4c3e7b520280f568f12ad1260ed4a02c902198a20', verdict: 'W2 PASS (design model), 2026-10-21T02:01' },
-  sources: { 'srs-core.mjs': sha(CORE_SOURCE), 'corridor.js': sha(CORRIDOR_SOURCE), 'decks/player/engine.js': sha(ENGINE_SOURCES.deck),
-    'decks/context-dense/engine.js': sha(ENGINE_SOURCES.context), 'vendor/ts-fsrs.mjs': sha(readFileSync(join(CORRIDOR, 'vendor/ts-fsrs.mjs'))),
+  sources: { 'vendor/shared-study-engine/client/vendor/srs-core.mjs': sha(CORE_SOURCE), 'corridor.js': sha(CORRIDOR_SOURCE), 'decks/player/engine.js': sha(ENGINE_SOURCES.deck),
+    'decks/context-dense/engine.js': sha(ENGINE_SOURCES.context), 'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs': sha(readFileSync(join(CORRIDOR, 'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs'))),
     'data/fsrs-pin.json': sha(readFileSync(join(CORRIDOR, 'data/fsrs-pin.json'))), 'kanji-course.js': sha(R8_SOURCES.course),
     'help-relevance.mjs': sha(R8_SOURCES.relevance), 'review-caller.mjs': sha(R8_SOURCES.caller), 'data/help-relevance-catalog.json': sha(R8_SOURCES.catalog) },
   scope: 'product code in three layers: srs-core (P), the deck engines (E), corridor.js lifted into a vm (C); test doubles for ledgers, the record app, storage and the Web Lock; the refusal UI and the phone-walk origin need a browser (§7 items 9, 11)',

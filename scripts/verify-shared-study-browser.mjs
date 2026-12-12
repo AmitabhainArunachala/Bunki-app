@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** Headless, fresh browser profile only. No native app, screenshots or live data. */
-/* global window, document, localStorage, structuredClone, frameElement, parent, navigator, fetch, caches, dispatchEvent, Event, URL */
+/* global window, document, localStorage, structuredClone, frameElement, parent, navigator, fetch, caches, dispatchEvent, Event, URL, MessageChannel */
 /* global bunkiSharedStudy, __boundStudyFixture */
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
@@ -142,8 +142,8 @@ try {
   ).dictionary;
   assert.equal(
     dictionaryBinding?.format,
-    'bunki-shared-dictionary/v1',
-    'Built artifact must bind the canonical dictionary',
+    'bunki-shared-dictionary/v2-sharded',
+    'Built artifact must bind the canonical sharded v2 dictionary',
   );
   receipt.dictionary = { ...dictionaryBinding, popups: [] };
   browser = await chromium.launch({
@@ -165,6 +165,13 @@ try {
     narrowPage.on('pageerror', (error) => receipt.errors.push(error.message));
     for (const width of [320, 375]) {
       await narrowPage.setViewportSize({ width, height: 852 });
+      if (width === 320) {
+        await narrowPage.route(
+          '**/data/shared-study/BUILD.json',
+          (route) => route.fulfill({ contentType: 'application/json', body: '{}' }),
+          { times: 1 },
+        );
+      }
       await narrowPage.goto(`${host.origin}/?deck=n2&sharedStudy=preview&ui=en`, {
         waitUntil: 'domcontentloaded',
       });
@@ -172,6 +179,14 @@ try {
       let narrowFrame = await (
         await narrowPage.locator('[data-shared-study-frame]').elementHandle()
       ).contentFrame();
+      if (width === 320) {
+        await narrowFrame.getByRole('alert').waitFor();
+        assert.equal(await narrowFrame.locator('[data-grade]').count(), 0);
+        const reason = await narrowFrame.locator('details').textContent();
+        assert.match(reason, /shared-ui-content-hash/);
+        await narrowFrame.getByRole('button', { name: /Try opening again|もう一度開く/ }).click();
+        receipt.checks.push('tampered-materials-block-and-retry-in-the-same-bound-frame');
+      }
       await narrowFrame.waitForFunction(() => !!window.bunkiSharedStudy, null, {
         timeout: 60000,
       });
@@ -322,6 +337,46 @@ try {
       await narrowFrame.locator('[data-reveal]').tap();
       await narrowFrame.locator('[data-study=back]').waitFor();
       assert.equal(await narrowFrame.locator('[data-grade]').count(), 4);
+      // Re-query on every poll: the passage node can be replaced while a
+      // sample is pending, so a cached handle may read detached layout.
+      const readPassage = async (multiplier) => {
+        const handle = await narrowFrame.waitForFunction(
+          (expected) => {
+            const multiplierStyle = window.getComputedStyle(document.documentElement);
+            if (multiplierStyle.getPropertyValue('--reading-multiplier').trim() !== expected) {
+              return false;
+            }
+            const node = document.querySelector('[data-study=back] [data-passage=passage]');
+            if (!node?.isConnected) return false;
+            const size = parseFloat(window.getComputedStyle(node).fontSize);
+            if (!Number.isFinite(size) || size <= 0) return false;
+            if (!node.isConnected) return false;
+            const taskKey = bunkiSharedStudy.app.read().current?.entry?.taskKey;
+            if (!taskKey) return false;
+            return { size, taskKey };
+          },
+          multiplier,
+          { timeout: 10000 },
+        );
+        try {
+          return await handle.jsonValue();
+        } finally {
+          await handle.dispose();
+        }
+      };
+      const { size: baseSize, taskKey: currentTask } = await readPassage('1');
+      await narrowPage.evaluate(() => {
+        document.documentElement.dataset.readingSize = '150';
+      });
+      const enlarged = await readPassage('1.5');
+      assert.equal(enlarged.size, baseSize * 1.5);
+      assert.equal(enlarged.taskKey, currentTask);
+      assert.equal(
+        await narrowFrame.evaluate(() => bunkiSharedStudy.app.read().current.entry.taskKey),
+        currentTask,
+      );
+      assert.equal(await narrowFrame.locator('[data-study=back] [data-grade]:enabled').count(), 4);
+
       await assertWidth();
       assert.equal(
         await narrowPage.evaluate(() => window.__KAIRO_RECORD_SAFETY__.state().notSaving),
@@ -437,17 +492,29 @@ try {
   await normal.locator('#kp-start').waitFor({ timeout: 60000 });
   assert.equal(await normal.locator('[data-shared-study-frame]').count(), 0);
   assert.equal(await normal.evaluate(() => localStorage.getItem('bunki-cloze:n2')), normalLedger);
-  assert.deepEqual(
-    normalRequests.filter(
-      (path) =>
-        path.includes('/vendor/shared-study-engine/') || path.includes('/data/shared-study'),
+  const canonicalSchedulerPaths = new Set([
+    '/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
+    '/vendor/shared-study-engine/client/vendor/srs-core.mjs',
+  ]);
+  const normalSharedEngineRequests = [
+    ...new Set(
+      normalRequests.filter(
+        (path) =>
+          path.includes('/vendor/shared-study-engine/') || path.includes('/data/shared-study'),
+      ),
     ),
-    [],
+  ].sort();
+  assert.deepEqual(
+    normalSharedEngineRequests,
+    [...canonicalSchedulerPaths].sort(),
+    'Normal routes may load ONLY the two PR-5a canonical scheduler files and ZERO other shared-study engine or data files',
   );
   assert.deepEqual(
     normalRequests.filter(
       (path) =>
-        path.endsWith('/dictionary.json.gz') || path.endsWith('/data/shared-study/BUILD.json'),
+        path.endsWith('/dictionary.json.gz') ||
+        path.includes('/data/shared-study/dictionary-v2/') ||
+        path.endsWith('/data/shared-study/BUILD.json'),
     ),
     [],
   );
@@ -815,9 +882,14 @@ try {
       )
         .flat()
         .map((request) => new URL(request.url).pathname);
+    const canonicalScheduler = new Set([
+      '/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
+      '/vendor/shared-study-engine/client/vendor/srs-core.mjs',
+    ]);
     return urls.filter(
       (path) =>
-        path.includes('/vendor/shared-study-engine/') || path.includes('/data/shared-study'),
+        !canonicalScheduler.has(path) &&
+        (path.includes('/vendor/shared-study-engine/') || path.includes('/data/shared-study')),
     );
   });
   assert.deepEqual(sharedCached, []);
@@ -889,20 +961,60 @@ try {
     'unpaired-preview-phone-controls-use-canonical-presentation',
     'phone-practice-has-no-grade-or-permit-side-effect',
   );
-  const cachedDictionary = await offlinePage.evaluate(async () => {
-    const names = await caches.keys(),
-      paths = new Set(
-        (await Promise.all(names.map((name) => caches.open(name).then((cache) => cache.keys()))))
-          .flat()
-          .map((request) => new URL(request.url).pathname),
-      );
+  // Await the shipped shared-frame app's OWN automatic SW PIN_TAB + STAGE flow
+  // (zero test-injected STAGE message) so a previously unopened passage (一本)
+  // works offline after reload.
+  await onlineFrame.waitForFunction(
+    () => document.documentElement.dataset.dictionaryOfflineReady === 'true',
+    null,
+    { timeout: 120000 },
+  );
+  const stagedOffline = await offlinePage.evaluate(async () => {
+    const controller = navigator.serviceWorker.controller;
+    if (!controller) throw new Error('service-worker-controller-missing');
+    const rpc = (payload) =>
+      new Promise((resolveRpc, rejectRpc) => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = (event) => resolveRpc(event.data);
+        channel.port1.onmessageerror = () => rejectRpc(new Error('sw-message-error'));
+        controller.postMessage(payload, [channel.port2]);
+      });
+    const bindingResp = await fetch('/data/shared-study-content.json');
+    const bindingJson = await bindingResp.json();
+    const manifestResp = await fetch('/data/shared-study/dictionary-v2/manifest.json');
+    const manifestJson = await manifestResp.json();
+    const statusResult = await rpc({
+      type: 'nsrs-offline-dict/v2',
+      action: 'STATUS',
+      buildId: bindingJson.dictionary.contentHash,
+    });
+    const names = await caches.keys();
+    const paths = new Set(
+      (await Promise.all(names.map((name) => caches.open(name).then((cache) => cache.keys()))))
+        .flat()
+        .map((request) => new URL(request.url).pathname),
+    );
+    const allCoreChunksCached = manifestJson.core.chunks.every((c) =>
+      paths.has(`/data/shared-study/dictionary-v2/${c.path}`),
+    );
     return {
       build: paths.has('/data/shared-study/BUILD.json'),
-      dictionary: paths.has('/data/shared-study/dictionary.json.gz'),
+      manifest: paths.has('/data/shared-study/dictionary-v2/manifest.json'),
+      allCoreChunksCached,
+      offlineReady: statusResult?.offlineReady === true,
+      verifiedCount: statusResult?.verifiedCount ?? 0,
+      expectedCount: manifestJson.core.chunks.length + manifestJson.shards.length + 1,
     };
   });
-  assert.deepEqual(cachedDictionary, { build: true, dictionary: true });
-  receipt.checks.push('explicit-shared-use-lazily-caches-pinned-build-and-dictionary');
+  assert.deepEqual(stagedOffline, {
+    build: true,
+    manifest: true,
+    allCoreChunksCached: true,
+    offlineReady: true,
+    verifiedCount: dictionaryBinding.coreChunkCount + dictionaryBinding.shardCount + 1,
+    expectedCount: dictionaryBinding.coreChunkCount + dictionaryBinding.shardCount + 1,
+  });
+  receipt.checks.push('shipped-shared-frame-auto-stages-verified-sharded-dictionary-offline-ready');
   await offlineContext.setOffline(true);
   await offlinePage.reload({ waitUntil: 'domcontentloaded' });
   await offlinePage.locator('[data-shared-study-frame]').waitFor({ timeout: 60000 });

@@ -9,7 +9,7 @@
  *
  * What is real here
  *   - 覚える: every card the room adds or removes goes through host.deck, which corridor.js
- *     implements with toggleTaken — the reader's own 覚える door. The room never writes the
+ *     implements with the shared capture and explicit learning actions. The room never writes the
  *     learner record itself.
  *   - Learn and the return field read the learner's real deck rows back (in the deck, new,
  *     ready to review, removed), not a local copy.
@@ -203,7 +203,7 @@ export function createGuidedSession(host) {
             (row) => !row.removed && row.cards.some((card) => card.status === 'pending'),
           )
         ) {
-          void enrolPending();
+          void savePendingCards();
         }
         after = { top: true };
         host.render();
@@ -338,7 +338,7 @@ export function createGuidedSession(host) {
    * started with never saw a later change, and a call made while a walk runs was dropped — the
    * rows a later FINISH gathered stayed "adding to your deck…" until a reload. Each card is tried
    * once per walk. 外す waits while the walk runs (toggleRow), so no card lands on a removed row. */
-  async function enrolPending() {
+  async function savePendingCards() {
     const tried = new Set();
     const nextPending = () => {
       for (const row of state.learn) {
@@ -367,8 +367,8 @@ export function createGuidedSession(host) {
     if (added)
       announce(
         t(
-          `覚えるデッキに${added}枚入れた。`,
-          `${added} card${added === 1 ? '' : 's'} added to your review deck.`,
+          `あとで学べる札を${added}枚保存した。`,
+          `${added} card${added === 1 ? '' : 's'} saved for later.`,
         ),
       );
     host.render();
@@ -454,19 +454,25 @@ export function createGuidedSession(host) {
     notice = '';
     let status;
     try {
-      status = await host.deck.add(node, word.surface);
+      status = await host.deck.add(node, word.surface, { promote: true });
     } finally {
       deckBusy = false;
     }
-    if (status === 'added' || status === 'existing') {
-      emit('SAVE_WORD', { wordId: key, id: sourceId, status });
+    if (status === 'added' || status === 'started' || status === 'existing') {
+      emit('SAVE_WORD', {
+        wordId: key,
+        id: sourceId,
+        status: status === 'started' ? 'existing' : status,
+      });
       const text =
         status === 'added'
           ? t(
               `${word.surface} · 覚えるデッキに入れた`,
               `${word.surface} · added to your review deck`,
             )
-          : t(`${word.surface} · もうデッキにある`, `${word.surface} · already in your deck`);
+          : status === 'started'
+            ? t(`${word.surface} · 復習を始めた`, `${word.surface} · review started`)
+            : t(`${word.surface} · もうデッキにある`, `${word.surface} · already in your deck`);
       announce(text);
       if (status === 'added')
         setTimeout(() => {
@@ -496,7 +502,11 @@ export function createGuidedSession(host) {
         // back out through the host deck
         menu: true,
         untake: () => host.deck.remove(node),
-        saved: () => status().state === 'taken',
+        saved: () => {
+          if (status().state !== 'taken') return false;
+          const info = cardInfo([keyOf(node)]).get(keyOf(node));
+          return !info?.startable;
+        },
         held: () =>
           status().state === 'held'
             ? status().reason || t('この語はここでは覚えられない。', 'This word can’t be learned here.')
@@ -510,7 +520,7 @@ export function createGuidedSession(host) {
                 'This window couldn’t save it. Try again, or reload.',
               ),
             );
-          return result === 'added' || result === 'existing';
+          return result === 'added' || result === 'started' || result === 'existing';
         },
       },
     });
@@ -634,8 +644,8 @@ export function createGuidedSession(host) {
     const returning = state.finished;
     const infos = cardInfo(fieldKeys());
     const inDeck = [...infos.values()].filter((info) => info?.taken).length;
-    return `<section class="gs-arrival"><div class="gs-intro"><span class="gs-eyebrow"><span class="gs-brand-mark" lang="ja">回廊</span> KAIRO <span class="gs-dot">/</span> ${bi('案内つきの練習', 'guided practice')}</span>
-      <h1 class="gs-title gs-hero" tabindex="-1">${returning ? t('糸の続きを、<br>たどろう。', 'Pick up<br>your thread.') : t('十五分、<br>日本語と<br>ともに。', 'Spend fifteen<br>minutes with<br>Japanese.')}</h1>
+    return `<section class="gs-arrival"><div class="gs-intro"><span class="gs-eyebrow">${bi('案内つきの練習', 'guided practice')}</span>
+      <h1 class="gs-title gs-hero" tabindex="-1">${returning ? t('糸の続きを、<br>たどろう。', 'Pick up<br>your thread.') : t(`${set.minutes}分、<br>日本語と<br>ともに。`, `Spend ${set.minutes} minutes<br>with Japanese.`)}</h1>
       <p class="gs-lede">${
         returning
           ? t(
@@ -643,12 +653,12 @@ export function createGuidedSession(host) {
               'The words you met are still here. Return to a question, practise what needs attention, or begin with the sentence you made your own.',
             )
           : t(
-              '六つの問題に答え、その奥にある考え方をひらき、ひとつを次の稽古へ持ち帰る。',
-              'Try six questions, open the ideas behind them, and carry one into your next visit.',
+              `${Q.length}つの問題に答え、その奥にある考え方をひらき、ひとつを次の稽古へ持ち帰る。`,
+              `Try ${Q.length} questions, open the ideas behind them, and carry one into your next visit.`,
             )
       }</p>
       ${returning ? returnDoor(infos) : ''}
-      <div class="gs-actions">${btn(returning ? bi('場へ', 'explore your field') : state.started ? bi('続きへ', 'continue your session') : bi('はじめる', 'begin a guided session'), returning ? 'field' : state.started ? 'resume' : 'setup', 'primary')}</div>
+      <div class="gs-actions">${btn(returning ? bi('場へ', 'Explore your field') : state.started ? bi('続きへ', 'Continue') : bi('はじめる', 'Begin'), returning ? 'field' : state.started ? 'resume' : 'setup', 'primary')}</div>
       <p class="gs-meta">${
         returning
           ? t(
@@ -667,7 +677,7 @@ export function createGuidedSession(host) {
 
   function setup() {
     const perKind = Q.length / 3;
-    return `<section class="gs-narrow"><span class="gs-eyebrow">${levelChip(set.level)} ${bi('案内つきの稽古', 'a guided session')}</span><h1 class="gs-title" tabindex="-1">${t('わかるための、<br>小さな部屋。', 'A little room<br>to understand.')}</h1><p class="gs-lede">${t('言葉、文法、短いお知らせ。先に答えても、必要なときに解説をひらいてもいい。', 'Words, grammar, and a short notice. Answer first, or ask for an explanation whenever you need one.')}</p><div class="gs-facts"><div><strong>${t(`${Q.length}問`, `${Q.length} questions`)}</strong><span>${Number.isInteger(perKind) ? t(`各分野${perKind}問`, `${perKind === 2 ? 'Two' : perKind} of each kind`) : t('三つの分野', 'Three kinds')}</span></div><div><strong>${t(`${set.minutes}分`, `${set.minutes} minutes`)}</strong><span>${t('目安で、時間制限ではない', 'A guide, not a timer')}</span></div><div><strong>${t('一本の糸', 'One thread')}</strong><span>${t('次へ持っていく', 'To carry forward')}</span></div></div><p>${t('終わると、間違えた問題と旗を立てた問題が「覚」に入り、その言葉は実際の覚えるデッキの札になる。外すことも、元の問題に戻ることも、新しい例で試すこともできる。', 'At the end, missed and flagged questions go into Learn, and their words become cards in your real review deck. You can remove them, revisit the source, or try a new example.')}</p><details class="gs-details"><summary>${bi('この問題について', 'about these questions')}</summary><p>${esc(t(set.sourceNote.ja, set.sourceNote.en))}</p></details><div class="gs-actions">${btn(bi('最初の問題へ', 'start with the first question'), 'start', 'primary')}${textBtn(bi('戻る', 'back'), 'home')}</div></section>`;
+    return `<section class="gs-narrow"><span class="gs-eyebrow">${levelChip(set.level)} ${bi('案内つきの稽古', 'a guided session')}</span><h1 class="gs-title" tabindex="-1">${t('わかるための、<br>小さな部屋。', 'A little room<br>to understand.')}</h1><p class="gs-lede">${t('言葉、文法、短いお知らせ。先に答えても、必要なときに解説をひらいてもいい。', 'Words, grammar, and a short notice. Answer first, or ask for an explanation whenever you need one.')}</p><div class="gs-facts"><div><strong>${t(`${Q.length}問`, `${Q.length} questions`)}</strong><span>${Number.isInteger(perKind) ? t(`各分野${perKind}問`, `${perKind === 2 ? 'Two' : perKind} of each kind`) : t('三つの分野', 'Three kinds')}</span></div><div><strong>${t(`${set.minutes}分`, `${set.minutes} minutes`)}</strong><span>${t('目安で、時間制限ではない', 'A guide, not a timer')}</span></div><div><strong>${t('一本の糸', 'One thread')}</strong><span>${t('次へ持っていく', 'To carry forward')}</span></div></div><p>${t('終わると、間違えた問題と旗を立てた問題が「覚」に入り、関連する札が保存される。復習は「今日」で始められる。', 'After the session, Learn keeps missed and flagged questions and saves their cards. Start the cards you want to review from Today.')}</p><details class="gs-details"><summary>${bi('この問題について', 'about these questions')}</summary><p>${esc(t(set.sourceNote.ja, set.sourceNote.en))}</p></details><div class="gs-actions">${btn(bi('最初の問題へ', 'start with the first question'), 'start', 'primary')}${textBtn(bi('戻る', 'back'), 'home')}</div></section>`;
   }
 
   function rail(phase) {
@@ -856,7 +866,7 @@ export function createGuidedSession(host) {
                   (card.status === 'failed' ||
                     (!info?.taken && ['added', 'existing'].includes(card.status)))
                     ? textBtn(
-                        bi('もう一度覚える', 'learn it again'),
+                        bi('もう一度保存', 'save it again'),
                         'retry-card',
                         `data-id="${esc(row.id)}" data-card="${esc(card.key)}"`,
                       )
@@ -915,7 +925,7 @@ export function createGuidedSession(host) {
   }
 
   function learn() {
-    return `<section class="gs-narrow"><span class="gs-eyebrow">${bi('覚', 'learn')} <span class="gs-dot">/</span> ${bi('覚える', 'oboeru')}</span><h1 class="gs-title" tabindex="-1">${bi('もう一度、会いに行く。', 'worth another visit')}</h1><p class="gs-lede">${t('間違えた問題と旗を立てた問題は、最初に出会った場所とつながったまま。', 'Missed questions and the ones you flagged stay connected to where you first met them.')}</p>${notice ? `<p class="gs-notice" role="status">${esc(notice)}</p>` : ''}<div class="gs-spaced"><h2 class="gs-sr-only">${t('見直す問題', 'Questions to revisit')}</h2>${followups()}</div>${savedWordsView()}${deckSummary()}<p class="gs-side-note gs-spaced">${t('ここで加えた札は、ほかの札と同じ覚えるデッキに入る。行を外すと、この稽古で加え、まだ復習していない札だけが抜ける。', 'Cards added here join your review deck with every other card. Removing a row takes out only a card this session added and you have not reviewed yet.')}</p><div class="gs-actions">${btn(bi('場へ戻る', 'back to your field'), 'field', 'primary')}${!state.finished ? textBtn(state.started ? bi('続きへ', 'continue session') : bi('はじめる', 'begin session'), state.started ? 'resume' : 'setup') : textBtn(bi('結果へ', 'session results'), 'results')}</div></section>`;
+    return `<section class="gs-narrow"><span class="gs-eyebrow">${bi('覚', 'learn')} <span class="gs-dot">/</span> ${bi('覚える', 'oboeru')}</span><h1 class="gs-title" tabindex="-1">${bi('もう一度、会いに行く。', 'worth another visit')}</h1><p class="gs-lede">${t('間違えた問題と旗を立てた問題は、最初に出会った場所とつながったまま。', 'Missed questions and the ones you flagged stay connected to where you first met them.')}</p>${notice ? `<p class="gs-notice" role="status">${esc(notice)}</p>` : ''}<div class="gs-spaced"><h2 class="gs-sr-only">${t('見直す問題', 'Questions to revisit')}</h2>${followups()}</div>${savedWordsView()}${deckSummary()}<p class="gs-side-note gs-spaced">${t('ここで保存した札は「今日」で復習を始められる。行を外すと、この稽古で保存し、まだ復習していない札だけが抜ける。', 'Start saved cards from Today. Removing a row removes only cards this session saved that you have yet to review.')}</p><div class="gs-actions">${btn(bi('場へ戻る', 'back to your field'), 'field', 'primary')}${!state.finished ? textBtn(state.started ? bi('続きへ', 'continue session') : bi('はじめる', 'begin session'), state.started ? 'resume' : 'setup') : textBtn(bi('結果へ', 'session results'), 'results')}</div></section>`;
   }
 
   function freshView() {
@@ -973,8 +983,11 @@ export function createGuidedSession(host) {
     const on = moments.enabled();
     return `<div class="gs-moments"><span class="gs-footer-label">${bi('動き', 'moments')}</span>${textBtn(on ? bi('あり', 'on') : bi('なし', 'off'), 'moments-toggle', `aria-pressed="${on}" aria-label="${esc(on ? t('動き: あり', 'Moments: on') : t('動き: なし', 'Moments: off'))}"`)}<label class="gs-effect">${bi('型', 'style')} <select data-moment-mode aria-label="${esc(t('動きの型', 'Moment style'))}">${moments.modes.map((mode) => `<option value="${mode}" ${moments.mode() === mode ? 'selected' : ''}>${esc(t(...MODE_LABELS[mode]))}</option>`).join('')}</select></label><label class="gs-effect"><input type="checkbox" data-moment-sound ${moments.soundEnabled() ? 'checked' : ''}> ${bi('音', 'sound')}</label>${reduced ? `<small class="gs-footer-note">${t('端末の設定で、動きを止めています', 'Motion is off in your device settings')}</small>` : ''}<span class="gs-footer-demos">${textBtn(bi('侍を見る', 'see the samurai'), 'samurai-demo')}${textBtn(bi('再戦を見る', 'see the rematch'), 'samurai-rematch-demo')}</span></div>`;
   }
+  let settingsOpen = false;
+  // the room's settings, folded into one fold: moments, their style and sound, then the session's own controls
   function footer() {
-    return `<footer class="gs-footer">${momentControls()}<div class="gs-session-controls">${textBtn(bi('最初から', 'start again'), 'restart')}${previousSession ? textBtn(bi('前の回に戻す', 'restore previous session'), 'restore-session') : ''}<span id="guided-save-status" class="gs-save-status ${saveError ? 'gs-error' : ''}">${saveText()}</span></div></footer>`;
+    const controls = `<div class="gs-session-controls">${textBtn(bi('最初から', 'start again'), 'restart')}${previousSession ? textBtn(bi('前の回に戻す', 'restore previous session'), 'restore-session') : ''}</div>`;
+    return `<footer class="gs-footer"><details class="gs-settings" ${settingsOpen ? 'open' : ''}><summary>${bi('設定', 'Settings')}</summary>${momentControls()}${controls}</details><span id="guided-save-status" class="gs-save-status ${saveError ? 'gs-error' : ''}">${saveText()}</span></footer>`;
   }
 
   /* ----------------------------------------------------------------- render */
@@ -1150,6 +1163,7 @@ export function createGuidedSession(host) {
 
   function onClick(event) {
     if (!roomInteractive()) return;
+    if (event.target.closest('.gs-settings > summary')) settingsOpen = !settingsOpen;
     const b = event.target.closest('[data-action]');
     if (!b || b.disabled || !root.contains(b)) return;
     const action = b.dataset.action;
@@ -1274,7 +1288,7 @@ export function createGuidedSession(host) {
             cards: entry.cards.map(keyOf),
           })),
         });
-        void enrolPending();
+        void savePendingCards();
         redraw({ top: true });
         return;
       case 'undo':

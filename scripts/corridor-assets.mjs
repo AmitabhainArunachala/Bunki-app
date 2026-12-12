@@ -1,5 +1,14 @@
 import { existsSync, lstatSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
+
+// Immutable G5 build-time provenance inputs pinned in g5-inputs.json for
+// parts.contract.test.mjs (zero browser runtime callers; retain machine-local
+// audit provenance paths so they stay source-only and never ship in packaged sites).
+export const CORRIDOR_BUILD_ONLY_EXCLUDED_ASSETS = Object.freeze([
+  'data/share_alike/parts-graph/bricks.json',
+  'data/share_alike/parts-graph/component-selection.json',
+]);
+const EXCLUDED_RUNTIME_ASSETS = new Set(CORRIDOR_BUILD_ONLY_EXCLUDED_ASSETS);
 
 export const CORRIDOR_REQUIRED_ROOTS = [
   'index.html',
@@ -88,12 +97,17 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'kanji-world-encounter.mjs',
   'kanji-world-encounter.css',
   'kanji-world',
+  // the lens: a character seen from close (the carved block, and the painted plates where they exist)
+  'lens',
+  // unified 3-tier Living World (Day Woodblock / Night Lacquer 3D craft, Shin-Hanga scenes, zero-spoiler build + real FSRS)
+  'living-world',
+  // Interactive Kanji Poster (表 — monochrome Joyo poster, logical remixes, grades/Kanken/radicals & live FSRS confidence)
+  'poster',
   'reference-ui.css',
   'drift-layer.css',
   'drift-layer.js',
   // 宙, the first screen's sky over the drift layer: its mount, loaded by index.html, and the engine it loads
   'sky',
-  'srs-core.mjs',
   'study-engine-adapter.mjs',
   'shared-study-content.mjs',
   'shared-study-storage.mjs',
@@ -153,7 +167,6 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'decks/kotoba-master/tokens.json',
   'data',
   'vendor',
-  'design',
 ];
 
 export function assetFilesUnder(path) {
@@ -176,5 +189,8 @@ export function corridorAssetFiles(source) {
     ...CORRIDOR_REQUIRED_ROOTS,
     ...(existsSync(join(source, 'audio')) ? ['audio'] : []),
   ];
-  return roots.flatMap((path) => assetFilesUnder(join(source, path))).sort();
+  return roots
+    .flatMap((path) => assetFilesUnder(join(source, path)))
+    .filter((file) => !EXCLUDED_RUNTIME_ASSETS.has(relative(source, file).split(sep).join('/')))
+    .sort();
 }

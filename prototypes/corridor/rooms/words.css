@@ -2,31 +2,6 @@
    Owns html[data-room] identity for this room only. Change values through Tokens v2 roles
    (--color-* --type-* --space-* --radius-* --elevation-* --motion-* --ease-*) on body. */
 
-/* ---- Skin frame (Skin lane): Words is a drafting plate: vellum over a 10/50px 罫線 grid,
-   even and shadowless; at night a blueprint of phosphor wires. Values only. ---- */
-html:is([data-room='search'], [data-room='kanji'], [data-room='grammar'], [data-room='word-web'], [data-room='idioms'], [data-room='reference']) body:not([data-view='drift']) {
-  /* drawn: the drafting plate's 罫線 — half-pixel rules every 50 and 10 px in the world's 藍, hard-edged */
-  --skin-ground:
-    linear-gradient(90deg, var(--color-rule-soft) 0.5px, transparent 0.5px) 0 0 / 50px 50px,
-    linear-gradient(0deg, var(--color-rule-soft) 0.5px, transparent 0.5px) 0 0 / 50px 50px,
-    linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 5%, transparent) 0.5px, transparent 0.5px) 0 0 / 10px 10px,
-    linear-gradient(0deg, color-mix(in srgb, var(--color-accent) 5%, transparent) 0.5px, transparent 0.5px) 0 0 / 10px 10px;
-  --skin-light: none;
-}
-:root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku']):is([data-room='search'], [data-room='kanji'], [data-room='grammar'], [data-room='word-web'], [data-room='idioms'], [data-room='reference']) body:not([data-view='drift']) {
-  /* Material II: the night blueprint is drawn in the world's own light (its lit accent), not a teal of the house's */
-  --color-rule: color-mix(in srgb, var(--color-accent) 40%, transparent);
-  --color-rule-soft: color-mix(in srgb, var(--color-accent) 12%, transparent);
-  /* drawn: the blueprint's wires — half-pixel rules in the world's lit accent, hard-edged */
-  --skin-ground:
-    linear-gradient(90deg, var(--color-rule-soft) 0.5px, transparent 0.5px) 0 0 / 50px 50px,
-    linear-gradient(0deg, var(--color-rule-soft) 0.5px, transparent 0.5px) 0 0 / 50px 50px,
-    linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 4%, transparent) 0.5px, transparent 0.5px) 0 0 / 10px 10px,
-    linear-gradient(0deg, color-mix(in srgb, var(--color-accent) 4%, transparent) 0.5px, transparent 0.5px) 0 0 / 10px 10px;
-  /* bokashi: urushi — the blueprint's glow — light: the world's lit accent held under the coat at the plate's heart */
-  --skin-light: radial-gradient(80% 40% at 50% 30%, color-mix(in srgb, var(--color-accent) 6%, transparent), transparent 70%);
-}
-
 /* ==========================================================================
    Words lane · THE WORD WEB (renderWordWeb, after renderThesaurus in corridor.js)
    A drafting plate: vellum + 10/50 罫線 by day, a phosphor blueprint at night.
@@ -53,12 +28,6 @@ html:is([data-room='search'], [data-room='word-web']) body:not([data-view='drift
 
 /* ---- the section: the walk, the plate, the detail plate ---- */
 html:is([data-room='search'], [data-room='word-web']) .ww { position: relative; margin: var(--space-6, 32px) 0 0; contain: layout style; }
-@media (max-width: 520px) {
-  /* the plate is the room's one wide object: it takes the gutters (10px a side) */
-  html:is([data-room='search'], [data-room='word-web']) body:not(.zen) #app > main > .ww { margin-inline: -8px; }
-}
-/* searching is one job: while rows, a finder lens or the SKIP wheel show, the web steps away */
-html[data-room='search'] #app > main > .search-page.search-page-busy ~ .ww { display: none; }
 
 html:is([data-room='search'], [data-room='word-web']) .ww-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 0 8px 4px; }
 html:is([data-room='search'], [data-room='word-web']) .ww-eyebrow { margin: 0; }
@@ -298,28 +267,10 @@ html:is([data-room='search'], [data-room='word-web']) .ww-leaving .ww-fam.ww-cho
 @keyframes ww-wire { from { opacity: 0.01; transform: scale(0.5); } to { opacity: 1; transform: none; } }
 @keyframes ww-node { from { opacity: 0.01; transform: translate(-50%, -50%) scale(0.6); } to { opacity: 1; transform: translate(-50%, -50%); } }
 
-/* ---- the search field above the web: the lenses ride one ruled strip on phones ---- */
-@media (max-width: 520px) {
-  html[data-room='search'] .search-page .kdx-lenses.search-lenses {
-    flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
-    margin: 10px 0 8px; padding-bottom: 2px;
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
-  }
-  html[data-room='search'] .search-page .kdx-lenses.search-lenses::-webkit-scrollbar { display: none; }
-  html[data-room='search'] .search-page .kdx-lenses.search-lenses > .kdx-lens { flex: none; }
-  html[data-room='search'] .search-page .search-page-hint { margin: 4px 0 8px; font-size: var(--type-label); line-height: 1.45; }
-}
-
-/* ---- the quiet index under the web: four doors, two by two ---- */
-html[data-room='search'] .words-index { margin-top: 40px; }
-html[data-room='search'] .words-index .foundation-doors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-html[data-room='search'] .words-index .foundation-door { min-height: 52px; font-size: var(--type-control); }
-
 /* ---- the word-web room (thesaurus view) ---- */
 html[data-room='word-web'] .ww-room-title { margin-bottom: var(--space-2, 8px); }
 html[data-room='word-web'] .ww { margin-top: var(--space-3, 12px); }
-html[data-room='word-web'] .thes-eyebrow { margin-top: var(--space-8, 48px); }
+html[data-room='word-web'] #app > main > h2.thes-title { margin-top: var(--space-5); padding-top: var(--space-4); border-top: var(--stroke-hairline) solid var(--color-edge-strong); }
 html:is([data-room='search'], [data-room='word-web']) .ww-quiet :is(.ww-wire, .ww-node, .ww-c-glyph) { animation: none; }
 html[data-room='word-web'] .ww-eyebrow { display: none; }
 body:not(.ui-bi) .ww-n-word.ww-rel .ww-cap { font-style: normal; }
@@ -357,67 +308,6 @@ html:is([data-room='search'], [data-room='word-web']) .ww-lg-st { width: auto; h
 /* the centre's reading and gloss break the ring line behind them, like lettering on a drawing */
 html:is([data-room='search'], [data-room='word-web']) :is(.ww-c-r, .ww-c-m) { position: relative; padding: 0 4px; background: var(--ww-solid); }
 
-/* ---- polish lane (2026-10-08): the web stands in the first screen on a phone. The search card
-   keeps its field, lenses and SKIP door; its long hint stays the field's description for a
-   screen reader (aria-describedby) while the placeholder already names the inputs. ---- */
-@media (max-width: 520px) {
-  html[data-room='search'] body:not(.zen) #app > main > p.eyebrow { margin-top: 0; margin-bottom: 8px; }
-  html[data-room='search'] .search-page:not(.search-page-busy) .search-page-hint { display: none; }
-  html[data-room='search'] .search-page .kdx-lenses.search-lenses { margin: 8px 0 4px; }
-  html[data-room='search'] .search-page:not(.search-page-busy) .skip-search-opener { margin: 4px 0 0; }
-  html[data-room='search'] #app > main > .ww { margin-top: 14px; }
-}
-
-/* ---- round 3 (r3-rooms): the search card is a field and one strip, and the web is the room.
-   The strip snaps lens to lens and fades out under its right edge (a lens is never cut hard
-   mid-word); the SKIP wheel's door is a quiet text link under the strip, not a grey slab. ---- */
-@media (max-width: 520px) {
-  html[data-room='search'] .search-page .kdx-lenses.search-lenses {
-    gap: 6px;
-    margin: 8px -12px 0 0;
-    padding: 0 12px 2px 0;
-    scroll-snap-type: x proximity;
-    scroll-padding-inline: 0 12px;
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 64px), rgb(0 0 0 / 0.06) calc(100% - 6px), transparent);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 64px), rgb(0 0 0 / 0.06) calc(100% - 6px), transparent);
-  }
-  html[data-room='search'] .search-page .kdx-lenses.search-lenses > .kdx-lens { scroll-snap-align: start; }
-  html[data-room='search'] .search-page .kdx-lenses.search-lenses > .kdx-lens:last-child { margin-right: 52px; }
-  /* Q · a lens is whole or it is not shown (corridor.js wireLensStrip): the fade that left "radica" cut at the strip's
-     edge gives way to lenses that fade out whole, and a quiet ‹ · › where more wait */
-  html[data-room='search'] .search-page .kdx-lenses.search-lenses { -webkit-mask-image: none; mask-image: none; }
-  html[data-room='search'] .search-page .kdx-lenses.search-lenses > .kdx-lens { transition: opacity var(--motion-quick, 120ms) linear; }
-  html[data-room='search'] .search-page .kdx-lenses.search-lenses > .kdx-lens[data-out] { opacity: 0; pointer-events: none; }
-  html[data-room='search'] .search-page .kdx-lenses.search-lenses::before,
-  html[data-room='search'] .search-page .kdx-lenses.search-lenses::after {
-    position: sticky; z-index: 1; flex: none; display: none; align-items: center; justify-content: center;
-    width: 22px; min-height: 44px; margin: 0; color: var(--color-muted); font: 500 var(--type-lead)/1 var(--font-ui); pointer-events: none;
-  }
-  /* each mark takes no room of its own (its width and the strip's 6 px gap given back), so no lens moves when it shows */
-  html[data-room='search'] .search-page .kdx-lenses.search-lenses::before { content: '‹'; left: 0; order: -1; margin-right: -28px; }
-  html[data-room='search'] .search-page .kdx-lenses.search-lenses::after { content: '›'; right: 0; margin-left: -28px; }
-  html[data-room='search'] .search-page .kdx-lenses.search-lenses[data-more~='left']::before,
-  html[data-room='search'] .search-page .kdx-lenses.search-lenses[data-more~='right']::after { display: flex; }
-}
-html[data-room='search'] body .search-page .skip-search-opener:not([aria-expanded='true']) {
-  display: flex;
-  align-items: center;
-  width: auto;
-  margin: 0 0 -6px auto;
-  text-decoration-thickness: 0.5px;
-  text-underline-offset: 4px;
-}
-/* on a phone the link rides the search eyebrow's line, so the field and its strip are the card */
-@media (min-width: 360px) and (max-width: 520px) {
-  html[data-room='search'] body #app > main > .search-page { position: relative; }
-  html[data-room='search'] body #app > main > p.eyebrow + .search-page:not(.search-page-busy) > .skip-search-opener:not([aria-expanded='true']) {
-    position: absolute;
-    top: -40px;
-    right: 0;
-    margin: 0;
-  }
-}
-html[data-room='search'] body .search-page .search-page-input::placeholder { color: var(--color-muted); opacity: 1; }
 
 /* ---- round 3 (r3-rooms): the legend is a key, not a caption in capitals: the shapes as the
    plate draws them, "·" between, and one real stroke number set the way the plate sets it ---- */
@@ -437,26 +327,9 @@ html:is([data-room='search'], [data-room='word-web']) .ww-legend .ww-lg-key { ga
 :root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku']):is([data-room='search'], [data-room='word-web']) .ww-legend .ww-lg-k {
   background: transparent; box-shadow: inset 0 0 0 1px var(--color-live);
 }
-/* Search mode is an ink label. The shared part carries the web's one live light. */
-html[data-room='search'] body .search-page .kdx-lens.on :is(.l-ja, .en-sub) { color: var(--color-ink); }
-html[data-room='search'] .words-index > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
-/* tighten pass: closed, it reads as a door row (hairlines, a sentence-case name, the fold caret), never an empty heading */
-html[data-room='search'] .words-index > summary.words-index-row {
-  justify-content: space-between; gap: 10px; padding: 0 2px; list-style: none;
-  border-block: var(--stroke-hairline) solid var(--color-line);
-  font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink);
-}
-html[data-room='search'] .words-index > summary.words-index-row::-webkit-details-marker { display: none; }
-html[data-room='search'] .words-index[open] > summary.words-index-row { margin-bottom: 12px; }
 html:is([data-room='search'], [data-room='word-web']) .ww-walk[hidden] { display: none; }
 /* The shape-code lens above is the one door to this wheel. */
 html[data-room='search'] body .search-page #search-skip-opener { display: none; }
-
-/* 2026-10-13 · the day's word opens the Dictionary (it stood on Today); it steps aside, with the
-   web, while a search or a finder lens is showing */
-html[data-room='search'] body:not([data-view='drift']) { --today-halo: var(--color-page); }
-html[data-room='search'] #app > main > .today-dayword { margin: var(--space-6, 32px) auto 0; }
-html[data-room='search'] #app > main > .search-page.search-page-busy ~ .today-dayword { display: none; }
 
 /* EVERYTHING-ON PROTOTYPE (integrate/everything-on-20261110): with quests on, the course, rooms and quest doors draw side
  * by side on the 職業 word page. They had never been seen together in a browser and sat edge to edge; this keeps them
@@ -466,3 +339,1027 @@ html[data-room='search'] #app > main > .search-page.search-page-busy ~ .today-da
 #kanji-quest-door {
   margin: 0 8px 8px 0;
 }
+
+/* ==========================================================================
+   The kanji page, one bound sheet (modules/worlds.mjs renderKanjiNode).
+   A raised sheet of paper on the ground; one lacquer block at its head (the character, its meanings, its on and kun
+   readings, one quiet facts line); ruled sections under it in a fixed order — how it is built, words with this
+   character, idioms (folded), practice, reference (folded). Sources stand folded under the sheet.
+   Same book as Me: small caps labels, hairline rules, rows of one height, numbers set quietly.
+   ========================================================================== */
+html #sheet .kj-book {
+  position: relative;
+  /* the entry's measure on a wide screen is the one it had before the night: a centred column of 900 px (G1, 16 Oct:
+     the entry is a whole-screen page; verify-corridor holds a column of 760 to 900 px). The night had set 680. */
+  max-width: 900px;
+  margin: var(--space-3) auto;   /* centred in the page's column (a later 'margin' shorthand had cancelled the auto) */
+  padding: var(--space-3) var(--space-4) var(--space-5);
+  /* bokashi: atenashi — the kanji page's sheet — light: the world's raised paper, a breath of its key pigment, edgeless */
+  background: radial-gradient(130% 90% at 100% 0%, var(--tone-raised), color-mix(in srgb, var(--tone-key) 3%, var(--tone-raised))) var(--tone-raised);
+  border-radius: var(--radius-card);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+
+/* ---- the lacquer block ---- */
+html #sheet .kj-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-4);
+  align-items: end;
+  margin: 0 calc(var(--space-1) * -1);
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  border-radius: var(--radius-card);
+  color: var(--color-lacquer-ink);
+  /* bokashi: urushi — the character's lacquer — depth: the world's lacquer stepping from its coat to its deeper coat, as Learn's stage */
+  background:
+    radial-gradient(70% 60% at 22% 30%, color-mix(in srgb, var(--color-lacquer-ink) 9%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--color-lacquer-2), var(--color-lacquer));
+  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 7%), 0 1px 0 color-mix(in srgb, var(--color-seal) 70%, #000);
+}
+html #sheet .kj-hero-meta { display: contents; }
+html #sheet .kj-hero .kj-glyph {
+  grid-column: 1; grid-row: 1;
+  margin: 0 0 0 -4px;
+  font: 700 clamp(96px, 32vw, 132px)/1 var(--font-headword);
+  color: var(--color-lacquer-ink);
+}
+html #sheet .kj-hero .kj-mean {
+  grid-column: 2; grid-row: 1;
+  align-self: end;
+  min-width: 0;
+  padding-bottom: var(--space-2);
+  font: 700 var(--type-lead)/1.3 var(--font-headword);
+  color: var(--color-lacquer-ink);
+  text-wrap: balance;
+}
+html #sheet .kj-hero dl.kv {
+  grid-column: 1 / -1; grid-row: 2;
+  display: grid;
+  grid-template-columns: 3.2em minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  align-items: baseline;
+  margin: var(--space-4) 0 0;
+  padding: var(--space-4) 0 0;
+  border: 0;
+  border-top: var(--stroke-hairline) solid color-mix(in srgb, var(--color-lacquer-ink) 28%, transparent);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+/* small capitals drawn by the font, so the text itself stays "on" and "kun" for readers and for checks that read it */
+html #sheet .kj-hero dl.kv dt {
+  margin: 0;
+  font: 600 calc(var(--type-caption) * 1.18)/1.3 var(--font-ui);
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.14em;
+  color: color-mix(in srgb, var(--color-lacquer-ink) 78%, transparent);
+}
+html #sheet .kj-hero dl.kv dd {
+  margin: 0;
+  min-width: 0;
+  font: 500 var(--type-section)/1.35 var(--font-reading);
+  letter-spacing: 0.04em;
+  color: var(--color-lacquer-ink);
+}
+html #sheet .kj-hero dl.kv dd:has(> .voice-say) {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) auto;
+  align-items: baseline;
+  justify-content: start;
+  gap: 0 8px;
+}
+html #sheet .kj-hero dl.kv dd > .voice-say {
+  align-self: start;
+  flex-shrink: 0;
+}
+html #sheet .kj-hero dl.kv :is(.on, .reading-item) { color: var(--color-lacquer-ink); }
+html #sheet .kj-hero dl.kv .reading-official-mark { color: inherit; }
+html #sheet .kj-hero .kj-facts {
+  grid-column: 1 / -1; grid-row: 3;
+  display: flex; flex-wrap: wrap; align-items: center;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  border: 0;
+  font: 500 var(--type-caption)/1.3 var(--font-ui);
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--color-lacquer-ink) 82%, transparent);
+}
+html #sheet .kj-hero .kj-facts .kj-dot { margin: 0 var(--space-1); }
+html:not(#\#) #sheet .kj-hero .kj-facts :is(button, a, .kanji-fact, .cat-chip, .pool-tag, .chip) {
+  appearance: none;
+  display: inline-flex; align-items: center;
+  min-height: 44px;
+  margin: 0; padding: 0;
+  border: 0; border-radius: 0;
+  background: none; box-shadow: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: none;
+  color: inherit;
+  text-decoration: none;
+}
+html:not(#\#) #sheet .kj-hero .kj-facts > * { margin: 0; }
+
+/* ---- sections ---- */
+html #sheet .kj-sec {
+  margin: var(--space-5) 0 0;
+  padding: var(--space-4) 0 0;
+  border-top: var(--stroke-hairline) solid var(--color-edge-strong);
+}
+html #sheet .kj-sec > h2.kj-label,
+html #sheet .kj-sec .kj-sublabel {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  border: 0;
+  font: 600 var(--type-caption)/1.3 var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+html #sheet .kj-sec .kj-sublabel { margin-top: var(--space-4); }
+html #sheet .kj-sec .kj-sublabel:first-child { margin-top: 0; }
+
+/* ---- rows: one component, as Me's ---- */
+html:not(#\#) #sheet .kj-book .entry-rows {
+  margin: 0; padding: 0;
+  border: 0; border-radius: 0;
+  background: none; box-shadow: none;
+  overflow: visible;
+}
+html:not(#\#) #sheet .kj-book :is(.entry-row, .kj-row) {
+  appearance: none;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  width: 100%; min-height: 60px;
+  margin: 0; padding: var(--space-2) 0;
+  border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0;
+  background: none; box-shadow: none;
+  text-align: left;
+  color: var(--color-ink);
+}
+html:not(#\#) #sheet .kj-book .entry-rows > :last-child { border-bottom-color: transparent; }
+html #sheet .kj-book :is(.entry-row, .kj-row) .row-stack { display: grid; gap: 2px; min-width: 0; }
+html #sheet .kj-book .row-word { font: 700 var(--type-lead)/1.3 var(--font-headword); color: var(--color-ink); }
+html #sheet .kj-book .row-word .row-self { color: var(--color-muted); }
+html #sheet .kj-book .row-word .row-reading {
+  margin-left: var(--space-2);
+  font: 400 var(--type-label)/1.3 var(--font-reading);
+  letter-spacing: 0.06em;
+  color: var(--color-muted);
+}
+html #sheet .kj-book .row-gloss,
+html #sheet .kj-book .row-title + .row-gloss { font: 400 var(--type-label)/1.4 var(--font-reading); color: var(--color-muted); }
+html #sheet .kj-book .row-title { font: 700 var(--type-lead)/1.3 var(--font-headword); color: var(--color-ink); }
+html #sheet .kj-book .row-main { font: 700 var(--type-lead)/1.3 var(--font-headword); }
+html #sheet .kj-book :is(.entry-row, .kj-row) .row-go { flex: none; font-size: var(--type-lead); color: var(--color-muted); }
+html #sheet .kj-book .kj-row-world { border-radius: 0; }
+/* the 新 / new mark this trial door wears (prototype-layer.css, ::after) stands before the row's chevron */
+html #sheet .kj-book .kj-row-world .row-go { order: 3; margin-left: var(--space-2); }
+
+/* the rest of a list: one quiet row, "all N" */
+html:not(#\#) #sheet .kj-book .more-row.kj-more {
+  appearance: none;
+  display: flex; align-items: center; justify-content: space-between;
+  width: 100%; min-height: 60px;
+  margin: 0; padding: var(--space-2) 0;
+  border: 0; border-radius: 0;
+  background: none; box-shadow: none;
+  font: 700 var(--type-lead)/1.3 var(--font-headword);
+  color: var(--color-ink);
+}
+html #sheet .kj-book .more-row.kj-more::after { content: '›'; font-size: var(--type-lead); color: var(--color-muted); }
+
+/* ---- folds: idioms, reference, and the page's Sources ---- */
+html #sheet .kj-book details.kj-fold { margin-top: var(--space-5); }
+html #sheet :is(.kj-book details.kj-fold, .kj-book ~ .entry-sources) > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  min-height: 44px;
+  list-style: none;
+  cursor: pointer;
+  font: 600 var(--type-caption)/1.3 var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+html #sheet :is(.kj-book details.kj-fold, .kj-book ~ .entry-sources) > summary::-webkit-details-marker { display: none; }
+html #sheet :is(.kj-book details.kj-fold, .kj-book ~ .entry-sources) > summary::after {
+  content: '›';
+  font: 400 var(--type-lead)/1 var(--font-ui);
+  transition: transform var(--motion-short, 160ms) var(--ease-ink, ease);
+}
+html #sheet :is(.kj-book details.kj-fold, .kj-book ~ .entry-sources)[open] > summary::after { transform: rotate(90deg); }
+html #sheet .kj-book details.kj-fold > summary .kj-fold-title { flex: 1; }
+html #sheet .kj-book details.kj-fold > summary .kj-count { font: 400 var(--type-label)/1.3 var(--font-ui); font-variant-numeric: tabular-nums; letter-spacing: 0; text-transform: none; }
+html #sheet .kj-book details.kj-fold .kj-fold-body { padding-bottom: var(--space-2); }
+html #sheet .kj-book ~ .entry-sources {
+  margin: var(--space-2) 0 var(--space-6);
+  padding: 0 var(--space-4);
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+html #sheet .kj-book ~ .entry-sources > :not(summary) { font: 400 var(--type-caption)/1.5 var(--font-reading); color: var(--color-muted); }
+
+/* idioms: rows of the word and its reading, not chips. The section stands open under a heading that says how many
+   (verify-kanji-trust K05: all of them one tap away), so its rows go two to a line and it stays about as short as it was */
+html:not(#\#) #sheet .kj-book .kj-idioms .chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-4); margin: 0; padding: 0; }
+html:not(#\#) #sheet .kj-book .kj-idioms .chips > .chip {
+  appearance: none;
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3);
+  width: 100%; min-height: 52px;
+  margin: 0; padding: var(--space-2) 0;
+  border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0;
+  background: none; box-shadow: none;
+  text-align: left;
+  color: var(--color-ink);
+}
+/* two to a line: a row's word and its reading sit together at the row's top, whatever its neighbour's height */
+html:not(#\#) #sheet .kj-book .kj-idioms .chips > .chip { justify-content: flex-start; align-items: flex-start; gap: 2px; }
+html #sheet .kj-book .kj-idioms .chips > .chip .big { font: 700 var(--type-lead)/1.3 var(--font-headword); }
+html #sheet .kj-book .kj-idioms .chips > .chip .sub { font: 400 var(--type-label)/1.3 var(--font-reading); color: var(--color-muted); }
+/* the narrowest phones: a nine-kana reading stays on one line in its half of the sheet */
+@media (max-width: 359px) {
+  html:not(#\#) #sheet .kj-book .kj-idioms .chips { column-gap: var(--space-2); }
+  html:not(#\#) #sheet .kj-book .kj-idioms .chips > .chip .sub { font-size: var(--type-caption); letter-spacing: 0; }
+}
+html:not(#\#) #sheet .kj-book .kj-idioms .more-row {
+  appearance: none; display: block; width: 100%; min-height: 48px; padding: 0;
+  border: 0; background: none; box-shadow: none; text-align: left;
+  font: 600 var(--type-chrome)/1.3 var(--font-ui); color: var(--color-accent);
+}
+
+/* ---- how it is built: the stroke tile, the inspected parts, the parts with their roles ---- */
+html #sheet .kj-built-tiles { display: block; }
+html #sheet .kj-built-tiles:empty { display: none; }
+html:not(#\#) #sheet .kj-built .stroke-door.kj-stroke {
+  display: flex; align-items: center; gap: var(--space-3);
+  width: 100%; height: auto; min-height: 60px;
+  margin: 0; padding: var(--space-2) 0;
+  border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0;
+  background: none; box-shadow: none;
+  text-align: left;
+  color: var(--color-ink);
+}
+html:not(#\#) #sheet .kj-built .stroke-door.kj-stroke svg,
+html:not(#\#) #sheet .kj-built .stroke-door.kj-stroke .stroke-door-glyph {
+  flex: none; width: 48px; height: 48px;
+  padding: 2px;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-ink) 5%, var(--tone-raised));
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line);
+}
+html #sheet .kj-stroke-text { font: 700 var(--type-lead)/1.3 var(--font-headword); }
+html #sheet .kj-stroke .kj-count { margin-left: auto; font: 400 var(--type-label)/1.3 var(--font-ui); color: var(--color-muted); }
+html #sheet .kj-stroke::after { content: '›'; font-size: var(--type-lead); color: var(--color-muted); }
+html:not(#\#) #sheet .kj-built-tiles .kanji-structure {
+  flex: 1 1 0; min-width: 0;
+  display: grid; grid-template-columns: 104px minmax(0, 1fr); grid-template-areas: 'svg cap' 'svg ctl';
+  grid-template-rows: auto 1fr; gap: var(--space-1) var(--space-3);
+  margin: 0; padding: 0;
+  border: 0; border-radius: 0;
+  background: none; box-shadow: none;
+}
+html #sheet .kj-built-tiles .kanji-structure > .list-head { display: none; }
+html #sheet .kj-built-tiles .kanji-structure > .gloss { grid-area: cap; margin: 0; font: 400 var(--type-caption)/1.4 var(--font-reading); color: var(--color-muted); }
+html #sheet .kj-built-tiles .kanji-structure > svg {
+  grid-area: svg; width: 104px; height: 104px;
+  padding: var(--space-1);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-ink) 5%, var(--tone-raised));
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line);
+  color: var(--color-ink);
+}
+html #sheet .kj-built-tiles .kanji-structure > .kanji-structure-controls { grid-area: ctl; display: flex; flex-wrap: wrap; gap: var(--space-2); align-content: flex-start; margin: 0; }
+html:not(#\#) #sheet .kj-built-tiles .kanji-structure .chip {
+  appearance: none;
+  min-width: 44px; min-height: 44px; padding: 0 var(--space-3);
+  border: 0; border-radius: var(--radius-control);
+  background: none; box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-edge-strong);
+  font: 500 var(--type-lead)/1 var(--font-headword);
+  color: var(--color-ink);
+}
+html #sheet .kj-built-tiles .kanji-structure > .fine { grid-column: 1 / -1; margin: 0; }
+
+/* the parts with their roles — a row each; the role is said only where the data says it */
+html:not(#\#) #sheet .kj-built .kanji-formation-card {
+  margin: var(--space-3) 0 0; padding: 0;
+  border: 0; border-radius: 0;
+  background: none; box-shadow: none;
+}
+html #sheet .kj-built .kanji-formation-card::before { content: none; }
+html #sheet .kj-built .kanji-formation-head { display: none; }
+html #sheet .kj-built .kanji-formation-roles { display: grid; gap: 0; margin: 0; }
+html:not(#\#) #sheet .kj-built .kanji-formation-chip {
+  appearance: none;
+  display: flex; align-items: center; gap: var(--space-3);
+  width: 100%; min-height: 60px;
+  margin: 0; padding: var(--space-2) 0;
+  border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0;
+  background: none; box-shadow: none;
+  text-align: left;
+  color: var(--color-ink);
+}
+html #sheet .kj-built .kanji-formation-chip::after { content: '›'; margin-left: auto; font-size: var(--type-lead); color: var(--color-muted); }
+html #sheet .kj-built .kanji-formation-role {
+  flex: none; width: 5.2em;
+  font: 600 var(--type-caption)/1.3 var(--font-ui); letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-muted);
+}
+html #sheet .kj-built .kanji-formation-glyph { flex: none; font: 700 28px/1 var(--font-headword); color: var(--color-ink); }
+html #sheet .kj-built .kanji-formation-detail { font: 400 var(--type-label)/1.3 var(--font-reading); color: var(--color-muted); }
+html #sheet .kj-built .kanji-formation-body { margin: var(--space-3) 0 0; padding: 0; border: 0; background: none; box-shadow: none; }
+html #sheet .kj-built .kanji-formation-story { margin: var(--space-3) 0; font: 400 var(--type-chrome)/1.65 var(--font-reading); color: var(--color-ink-2); }
+html #sheet .kj-built .kanji-formation-siblings { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+html #sheet .kj-built .kanji-formation-siblings-label { flex: 1 0 100%; font: 600 var(--type-caption)/1.3 var(--font-ui); letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-muted); }
+html:not(#\#) #sheet .kj-built .kanji-formation-sibling {
+  appearance: none;
+  min-width: 44px; min-height: 44px; padding: 0 var(--space-3);
+  border: 0; border-radius: var(--radius-control);
+  background: none; box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-edge-strong);
+  font: 500 var(--type-lead)/1 var(--font-headword); color: var(--color-ink);
+}
+html:not(#\#) #sheet .kj-built .kanji-formation-sibling.is-current { background: color-mix(in srgb, var(--color-ink) 7%, transparent); box-shadow: inset 0 0 0 1px var(--color-ink); opacity: 1; }
+html #sheet .kj-built .kanji-formation-related { display: grid; gap: 0; margin-top: var(--space-2); }
+html:not(#\#) #sheet .kj-built :is(.kanji-formation-word, .kanji-formation-example) {
+  appearance: none;
+  display: flex; align-items: baseline; gap: var(--space-3);
+  min-height: 52px; width: 100%;
+  margin: 0; padding: var(--space-2) 0;
+  border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0;
+  background: none; box-shadow: none;
+  text-align: left;
+  font: 400 var(--type-chrome)/1.4 var(--font-reading);
+  color: var(--color-ink);
+}
+html:not(#\#) #sheet .kj-built .kanji-formation-example { color: var(--color-accent); font-family: var(--font-ui); font-weight: 600; }
+html #sheet .kj-built .kanji-formation-word-kanji { font: 700 var(--type-lead)/1.3 var(--font-headword); }
+html #sheet .kj-built .kanji-formation-word-reading,
+html #sheet .kj-built .kanji-formation-word-gloss { font-size: var(--type-label); color: var(--color-muted); }
+
+/* the plain parts list: tiles, only when neither the inspected parts nor the roles already name them */
+html #sheet .kj-built .kanji-listed-components { margin-top: var(--space-3); }
+html #sheet .kj-built:has(.kanji-structure:not([hidden]) .kanji-structure-diagram) .kanji-listed-components,
+html #sheet .kj-built:has(.kanji-formation-roles) .kanji-listed-components { display: none; }
+html #sheet .kj-built .kanji-components-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+html:not(#\#) #sheet .kj-built .kanji-component-chip {
+  appearance: none;
+  display: grid; justify-items: center; gap: 2px;
+  min-width: 72px; min-height: 64px; padding: var(--space-2) var(--space-3);
+  border: 0; border-radius: var(--radius-control);
+  background: none; box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-edge-strong);
+  color: var(--color-ink);
+}
+html #sheet .kj-built .kanji-chip-glyph { font: 700 26px/1 var(--font-headword); }
+html #sheet .kj-built .kanji-chip-gloss { font: 400 var(--type-caption)/1.3 var(--font-ui); color: var(--color-muted); }
+
+/* ---- practice: quiet rows ---- */
+html #sheet .kj-practice .kj-doors { display: grid; gap: 0; margin: 0; }
+html:not(#\#) #sheet .kj-practice :is(.kj-doors > .chip, .teacher-door > .chip) {
+  appearance: none;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  width: 100%; min-height: 60px;
+  margin: 0; padding: var(--space-2) 0;
+  border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0;
+  background: none; box-shadow: none;
+  text-align: left;
+  font: 700 var(--type-lead)/1.3 var(--font-headword);
+  color: var(--color-ink);
+}
+html #sheet .kj-practice :is(.kj-doors > .chip, .teacher-door > .chip)::after { content: '›'; margin-left: auto; font: 400 var(--type-lead)/1 var(--font-ui); color: var(--color-muted); }
+html #sheet .kj-practice .teacher-door { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+html #sheet .kj-practice .teacher-note:empty { display: none; }
+html:not(#\#) #sheet .kj-practice .study-fold { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+html:not(#\#) #sheet .kj-practice .study-fold > .fold-head {
+  appearance: none;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  width: 100%; min-height: 60px;
+  margin: 0; padding: var(--space-2) 0;
+  border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0;
+  background: none; box-shadow: none;
+  text-align: left;
+  font: 700 var(--type-lead)/1.3 var(--font-headword);
+  color: var(--color-ink);
+}
+html #sheet .kj-practice .study-fold .fold-sub { margin-left: auto; font: 400 var(--type-label)/1.3 var(--font-ui); color: var(--color-muted); }
+
+/* ---- reference ---- */
+html #sheet .kj-reference .kj-reading-notes { margin-top: var(--space-4); }
+html #sheet .kj-reference .kj-reading-notes > * { margin: 0 0 var(--space-2); font: 400 var(--type-label)/1.55 var(--font-reading); letter-spacing: 0; color: var(--color-muted); }
+html #sheet .kj-built .kanji-formation-related > :last-child { border-bottom: 0; }
+html #sheet .kj-hero .voice-say, html #sheet .kj-hero .play-mark { color: color-mix(in srgb, var(--color-lacquer-ink) 82%, transparent); }
+html #sheet .kj-built-tiles .kanji-structure[hidden],
+html:not(#\#) #sheet .kj-built-tiles .kanji-structure[hidden] { display: none; }
+html:not(#\#) #sheet .kj-hero .kj-facts > .kj-fact-radical { flex: 1 0 100%; justify-content: flex-start; min-height: 40px; }
+/* the Kodansha number with the kanji before and after it in the book's order: a line of its own among the facts */
+html:not(#\#) #sheet .kj-hero .kj-facts > .kanji-kkld-steps { flex: 1 0 100%; justify-content: flex-start; min-height: 40px; }
+
+
+/* ==========================================================================
+   Words · the page standard (Me's bound page, Learn's one focal block): one raised sheet on the look's ground,
+   a small-caps kicker, one subject, labelled sections of hairline rows. The search room, the finder, grammar,
+   idioms and the word web share it; the word page and the kanji page are not drawn here.
+   ========================================================================== */
+html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji'], [data-room='grammar'], [data-room='idioms'], [data-room='word-web']) body:not([data-view='drift']) {
+  --skin-ground: none;
+  --skin-light: none;
+}
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-book,
+html:not(#\#):not(#\#):not(#\#):is([data-room='kanji'], [data-room='grammar'], [data-room='idioms'], [data-room='word-web']) body:not([data-view='drift']):not(.zen) #app > main {
+  position: relative;
+  box-sizing: border-box;
+  max-width: 640px;
+  margin: 2px auto var(--space-5);
+  padding: var(--space-5) var(--space-4) var(--space-5);
+  background: var(--tone-raised);
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line), var(--elevation-card);
+}
+html:not(#\#):not(#\#):not(#\#):is([data-room='kanji'], [data-room='grammar'], [data-room='idioms'], [data-room='word-web']) body:not([data-view='drift']):not(.zen) #app > main {
+  margin-inline: var(--space-3);
+  width: auto;
+}
+@media (min-width: 700px) {
+  html:not(#\#):not(#\#):not(#\#):is([data-room='kanji'], [data-room='grammar'], [data-room='idioms'], [data-room='word-web']) body:not([data-view='drift']):not(.zen) #app > main { margin-inline: auto; }
+}
+/* the kicker and the title block */
+html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji'], [data-room='grammar'], [data-room='idioms'], [data-room='word-web']) :is(.words-book, #app > main) > p.eyebrow {
+  margin: 0 0 var(--space-2);
+  font: 700 var(--type-caption)/1.3 var(--font-ui);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji'], [data-room='grammar'], [data-room='idioms'], [data-room='word-web']) .words-book :is(h2.eyebrow, summary.eyebrow),
+html:not(#\#):not(#\#):not(#\#):is([data-room='kanji'], [data-room='grammar'], [data-room='idioms'], [data-room='word-web']) #app > main > h2.eyebrow {
+  margin: 0;
+  font: 700 var(--type-caption)/1.3 var(--font-ui);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+html:not(#\#):not(#\#):not(#\#):is([data-room='kanji'], [data-room='grammar'], [data-room='idioms'], [data-room='word-web']) #app > main > .view-title {
+  margin: 0 0 var(--space-2);
+  font: 800 var(--type-hero)/1.08 var(--font-headword);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+html:not(#\#):not(#\#):not(#\#):is([data-room='kanji'], [data-room='grammar'], [data-room='idioms'], [data-room='word-web']) body:not(.ui-bi) #app > main > .view-title { letter-spacing: 0.04em; }
+html:not(#\#):not(#\#):not(#\#):is([data-room='kanji'], [data-room='grammar'], [data-room='idioms'], [data-room='word-web']) #app > main > :is(.shelf-snippet, .view-title-en, .thes-intro, p.intro) {
+  margin: 0 0 var(--space-4);
+  font: 400 var(--type-chrome)/1.6 var(--font-reading);
+  color: var(--color-ink-2);
+}
+
+/* sections inside the sheet: a hairline, even spacing */
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-book > :is(.words-sec, .saved-shelf, .ww, .today-dayword) {
+  margin: var(--space-5) 0 0;
+  padding-top: var(--space-4);
+  border-top: var(--stroke-hairline) solid var(--color-edge-strong);
+}
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-book > .search-page-busy ~ :is(.words-sec, .saved-shelf, .ww, .today-dayword) { display: none; }
+
+/* the focal block: the field, large and calm, then one quiet row of mode chips, then the mode's own panel */
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .nav-search-input {
+  box-sizing: border-box; width: 100%; min-height: 64px; padding: 0 var(--space-4);
+  border: 0; border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-ink) 4%, var(--tone-raised));
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line);
+  font: 700 var(--type-section)/1.2 var(--font-headword);
+  color: var(--color-ink);
+}
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .nav-search-input:focus { background: var(--tone-raised); box-shadow: inset 0 0 0 1.5px var(--color-ink); outline: none; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .nav-search-input::placeholder { font: 500 var(--type-lead)/1.2 var(--font-reading); color: var(--color-muted); opacity: 1; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .search-page-hint { margin: var(--space-2) 0 0; font: 400 var(--type-caption)/1.5 var(--font-ui); color: var(--color-muted); }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page:not(.search-page-busy) .search-page-hint { display: none; }
+
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .kdx-lenses.search-lenses {
+  display: flex; flex-wrap: nowrap; gap: 2px; margin: var(--space-2) 0 0; padding: 0;
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-snap-type: x proximity;
+  /* a lens comes to rest right after the ‹ mark, never under it (the mark's 22 px) */
+  scroll-padding-inline: 22px;
+  background: none; border: 0; box-shadow: none; border-radius: 0;
+  -webkit-mask-image: none; mask-image: none;
+}
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .kdx-lenses.search-lenses::-webkit-scrollbar { display: none; }
+/* Q · a lens is whole or it is not shown (corridor.js wireLensStrip marks one that is not wholly in view with data-out), and
+   a quiet ‹ · › stands where more wait. This was the strip's rule before the night, which had let lenses be cut at the edge
+   ("Draw" read "Dra"); verify-comb-0 G7 holds it. Each mark takes no room of its own, so no lens moves when it shows. */
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .kdx-lenses.search-lenses::before,
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .kdx-lenses.search-lenses::after {
+  position: sticky; z-index: 1; flex: none; display: none; align-items: center; justify-content: center;
+  width: 22px; min-height: 44px; margin: 0; color: var(--color-muted); font: 500 var(--type-lead)/1 var(--font-ui); pointer-events: none;
+}
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .kdx-lenses.search-lenses::before { content: '‹'; left: 0; order: -1; margin-right: -24px; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .kdx-lenses.search-lenses::after { content: '›'; right: 0; margin-left: -24px; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .kdx-lenses.search-lenses[data-more~='left']::before,
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .kdx-lenses.search-lenses[data-more~='right']::after { display: flex; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens {
+  flex: none; display: inline-flex; align-items: center; min-height: 44px; margin: 0; padding: 0 var(--space-3);
+  border: 0; border-radius: var(--radius-seal); background: none; box-shadow: none; opacity: 1;
+}
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens { scroll-snap-align: start; transition: opacity var(--motion-quick, 120ms) linear; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens[data-out] { opacity: 0; pointer-events: none; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens:last-child { margin-right: 52px; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens .l-ja { font: 600 var(--type-control)/1 var(--font-ui); color: var(--color-muted); }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens.on { background: none; box-shadow: inset 0 -2px 0 var(--color-ink); border-radius: 0; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens.on .l-ja { color: var(--color-ink); font-weight: 800; }
+
+/* results and every list of words: one row, the word in the headword serif, its reading, a short gloss */
+html:not(#\#):not(#\#):not(#\#):is([data-room='search']) body .search-page-results {
+  margin: var(--space-3) 0 0; padding: 0; overflow: visible; border: 0; border-radius: 0; background: none; box-shadow: none;
+}
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page-results:empty { display: none; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nav-search-row,
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page-results .nav-search-row {
+  position: relative; box-sizing: border-box; display: flex; align-items: center; gap: var(--space-3);
+  width: 100%; min-height: 64px; margin: 0; padding: var(--space-2) var(--space-5) var(--space-2) 0;
+  border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0;
+  background: none; box-shadow: none; text-align: left; color: var(--color-ink);
+}
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nav-search-row:last-child { border-bottom: 0; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nav-search-row:hover { background: color-mix(in srgb, var(--color-ink) 4%, transparent); }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nav-search-row::after {
+  content: '›'; position: absolute; right: 2px; top: 50%; transform: translateY(-50%); color: var(--color-muted); font: 400 var(--type-lead)/1 var(--font-ui);
+}
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nsr-glyph { flex: none; max-width: 48%; font: 800 var(--type-reading)/1.15 var(--font-headword); color: var(--color-ink); overflow-wrap: anywhere; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nsr-stack { display: grid; gap: 1px; min-width: 0; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nsr-read { font: 400 var(--type-label)/1.3 var(--font-reading); letter-spacing: 0.06em; color: var(--color-ink-2); }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nsr-gloss { font: 400 var(--type-caption)/1.35 var(--font-ui); color: var(--color-muted); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nav-search-empty { padding: var(--space-3) 0; font: 400 var(--type-chrome)/1.5 var(--font-ui); color: var(--color-muted); }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-rows { margin-top: var(--space-2); }
+
+/* a mode's panel: part of the same block, set quietly */
+html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) .search-finder,
+html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) .skip-ui {
+  margin: var(--space-3) 0 0; padding: var(--space-3) 0 0; border: 0; border-top: var(--stroke-hairline) solid var(--color-line); border-radius: 0; background: none; box-shadow: none;
+}
+html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) .kdx-sthead {
+  margin: var(--space-3) 0 var(--space-1); font: 700 var(--type-caption)/1.3 var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-muted);
+}
+html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) .kdx-row, html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) .kdx-grid { gap: 0; margin: 0 -2px var(--space-2); }
+html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) body .kdx-chip {
+  min-width: 44px; min-height: 44px; margin: 0; padding: 0 var(--space-2);
+  border: 0; border-radius: var(--radius-seal); background: none; box-shadow: none;
+  font: 600 var(--type-control)/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--color-ink-2);
+}
+html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) body .kdx-chip.kdx-part { font: 800 var(--type-lead)/1 var(--font-headword); }
+html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) body .kdx-chip:hover { background: color-mix(in srgb, var(--color-ink) 6%, transparent); }
+html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) body .kdx-chip:is(.on, [aria-pressed='true'], .on-list) { background: var(--color-ink); color: var(--tone-raised); box-shadow: none; }
+/* the finder's own cells. The Kodansha map's cells are the same button laid out by the map itself (each one placed and
+   sized from the script, renderKkldMap), so these rules leave them alone: with them the map's cells fell into the flow. */
+html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) body .kdx-glyph:not(.kdx-kkld-cell) {
+  width: 52px; height: 52px; border: 0; border-radius: var(--radius-seal); background: none; box-shadow: none; font: 800 var(--type-section)/1 var(--font-headword); color: var(--color-ink);
+}
+html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) body .kdx-glyph:hover { background: color-mix(in srgb, var(--color-ink) 6%, transparent); }
+html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) body .kdx-field {
+  box-sizing: border-box; min-height: 48px; margin: var(--space-2) 0; padding: 0 var(--space-3);
+  border: 0; border-radius: var(--radius-control); background: color-mix(in srgb, var(--color-ink) 5%, var(--tone-raised)); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line);
+  font: 500 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink);
+}
+html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) .kdx-canvas { width: 100%; max-width: 320px; background: color-mix(in srgb, var(--color-ink) 4%, var(--tone-raised)); border: var(--stroke-hairline) solid var(--color-line); border-radius: var(--radius-control); }
+html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) body .kdx-draw-ctrl button, html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) body .kdx-clear {
+  min-height: 44px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-seal); background: none; box-shadow: none; font: 600 var(--type-control)/1 var(--font-ui); color: var(--color-ink-2); text-decoration: underline; text-decoration-thickness: 0.5px; text-underline-offset: 4px;
+}
+
+/* Saved: one row with its count; each list another row */
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .saved-shelf-head { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 var(--space-1); }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .saved-shelf-today { font: 500 var(--type-caption)/1 var(--font-ui); color: var(--color-muted); }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .saved-shelf-places { display: block; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .saved-shelf-place {
+  position: relative; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  width: 100%; min-height: 56px; margin: 0; padding: 0 var(--space-5) 0 0;
+  border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0; background: none; box-shadow: none; text-align: left; color: var(--color-ink);
+}
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .saved-shelf-place:last-child { border-bottom: 0; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .saved-shelf-place::after, html[data-room='search']:not(#\#):not(#\#):not(#\#) body .words-index .foundation-door::after { content: none; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .saved-shelf-place::before { content: '›'; position: absolute; right: 2px; top: 50%; transform: translateY(-50%); color: var(--color-muted); font: 400 var(--type-lead)/1 var(--font-ui); }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .saved-shelf-name { font: 700 var(--type-control)/1.3 var(--font-ui); }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .saved-shelf-count { font: 400 var(--type-label)/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--color-muted); }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .saved-shelf-note { margin: var(--space-2) 0 0; font: 400 var(--type-caption)/1.5 var(--font-ui); color: var(--color-muted); }
+
+/* More language tools: a section of rows with one line each */
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-index > summary { min-height: 0; display: block; padding: 0 0 var(--space-1); border: 0; list-style: none; cursor: default; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-index > summary::-webkit-details-marker { display: none; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-index > summary .today-detail-caret { display: none; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-index .foundation-doors { display: block; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .words-index .foundation-door {
+  position: relative; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  width: 100%; min-height: 64px; margin: 0; padding: var(--space-2) var(--space-5) var(--space-2) 0;
+  border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0; background: none; box-shadow: none; text-align: left; color: var(--color-ink);
+}
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .words-index .foundation-door:last-child { border-bottom: 0; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-door-text { display: grid; gap: 2px; min-width: 0; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-door-text .l-ja { font: 700 var(--type-control)/1.3 var(--font-ui); }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-door-sub { font: 400 var(--type-caption)/1.4 var(--font-ui); color: var(--color-muted); }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-index .foundation-door .row-go { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); color: var(--color-muted); font: 400 var(--type-lead)/1 var(--font-ui); }
+
+/* the word web inside the sheet: the one dark block, edge to edge of the sheet */
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-book > .ww { margin-inline: 0; }
+@media (max-width: 520px) {
+  /* the plate keeps the width its labels were set for (verify-comb-0 G7: no caption under edge pressure) */
+  html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-book > .ww { margin-inline: calc(-1 * var(--words-book-pad, var(--space-4))); }
+}
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-book .ww-head { padding: 0 0 var(--space-2); }
+@media (max-width: 520px) { html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-book > .ww > .ww-head { padding-inline: var(--space-4); } }
+
+/* the small rooms: rows */
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms']) #app > main :is(.entry-rows, #yoji-body) { margin: 0; }
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms']) body #app > main .entry-row {
+  position: relative; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  width: 100%; min-height: 60px; margin: 0; padding: var(--space-2) 0;
+  border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0; background: none; box-shadow: none; text-align: left; color: var(--color-ink);
+}
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms']) body #app > main .entry-row:last-child { border-bottom: 0; }
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms']) #app > main .row-stack { display: grid; gap: 2px; min-width: 0; }
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms']) #app > main .row-word { font: 800 var(--type-reading)/1.25 var(--font-headword); color: var(--color-ink); }
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms']) #app > main .row-word .row-reading { margin-left: var(--space-2); font: 400 var(--type-caption)/1.3 var(--font-reading); letter-spacing: 0.06em; color: var(--color-ink-2); }
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms']) #app > main .row-word .row-level { margin-left: var(--space-2); font: 500 var(--type-caption)/1 var(--font-ui); color: var(--color-muted); }
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms']) #app > main .row-gloss { font: 400 var(--type-caption)/1.4 var(--font-ui); color: var(--color-muted); white-space: normal; }
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms']) #app > main .row-go { flex: none; color: var(--color-muted); }
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms'], [data-room='kanji']) #app > main .chips { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 0 var(--space-3); }
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms'], [data-room='kanji']) body #app > main :is(.chip.wide, .chip) {
+  min-height: 44px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-seal); background: none; box-shadow: none; font: 600 var(--type-control)/1 var(--font-ui); color: var(--color-muted);
+}
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms'], [data-room='kanji']) body #app > main .chip.on-list { background: none; color: var(--color-ink); box-shadow: inset 0 -2px 0 var(--color-ink); border-radius: 0; font-weight: 800; }
+html:not(#\#):not(#\#):not(#\#):is([data-room='idioms'], [data-room='grammar']) body #app > main :is(.search-field, #yoji-filter) {
+  box-sizing: border-box; width: 100%; min-height: 52px; margin: 0 0 var(--space-3); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-ink) 5%, var(--tone-raised)); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line); font: 500 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink);
+}
+html[data-room='idioms'] #app > main .card-kind { margin: 0 0 var(--space-1); font: 700 var(--type-caption)/1.3 var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-muted); }
+
+/* the finder's modes in the kanji room: the same one quiet row */
+html:not(#\#):not(#\#):not(#\#)[data-room='kanji'] #app > main > .kdx-lenses {
+  display: flex; flex-wrap: nowrap; gap: 2px; margin: 0 calc(-1 * var(--space-4)) var(--space-3); padding: 0 var(--space-4);
+  overflow-x: auto; scrollbar-width: none; background: none; border: 0; box-shadow: none; border-radius: 0;
+}
+html:not(#\#):not(#\#):not(#\#)[data-room='kanji'] #app > main > .kdx-lenses::-webkit-scrollbar { display: none; }
+html:not(#\#):not(#\#):not(#\#)[data-room='kanji'] body #app > main .kdx-lens {
+  flex: none; display: inline-flex; align-items: center; min-height: 44px; margin: 0; padding: 0 var(--space-3);
+  border: 0; border-radius: 0; background: none; box-shadow: none;
+}
+html:not(#\#):not(#\#):not(#\#)[data-room='kanji'] body #app > main .kdx-lens .l-ja { font: 600 var(--type-control)/1 var(--font-ui); color: var(--color-muted); }
+html:not(#\#):not(#\#):not(#\#)[data-room='kanji'] body #app > main .kdx-lens.on { background: none; box-shadow: inset 0 -2px 0 var(--color-ink); }
+html:not(#\#):not(#\#):not(#\#)[data-room='kanji'] body #app > main .kdx-lens.on .l-ja { color: var(--color-ink); font-weight: 800; }
+
+/* 2026-10-13 · the day's word opens the Dictionary (it stood on Today); it steps aside, with the
+   web, while a search or a finder lens is showing */
+html[data-room='search'] body:not([data-view='drift']) { --today-halo: var(--color-page); }
+html[data-room='search'] #app > main > .today-dayword { margin: var(--space-6, 32px) auto 0; }
+html[data-room='search'] #app > main > .search-page.search-page-busy ~ .today-dayword { display: none; }
+
+
+/* =====================================================================================================================
+   The word page (the sheet that opens for one word): one page of the same book as Me.
+   Ground: the sheet's own paper. Lacquer: one dark block holding the word, its reading, one quiet facts line, the memory
+   line and the two answers. Below it, labelled sections in a fixed order (meaning, examples, kanji, practice) whatever
+   order the builder appends them in: the sheet is a grid and each part names its place with `order`. Three :not(#\#)
+   lift these over the older sheet skin in depth.css, tighten.css and editorial.css.
+   ===================================================================================================================== */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) {
+  --word-pad: var(--space-5);
+  /* a word's page keeps the column it had before the night on a wide screen: 860 px (the night had set 720) */
+  --word-gutter: max(var(--space-4), calc((100vw - 860px) / 2));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-content: start;
+  padding: 0 var(--word-gutter) calc(var(--space-8) + env(safe-area-inset-bottom));
+  color: var(--color-ink);
+}
+/* the one sheet of washi the page is printed on (depth.css 21) is a sticky layer: in the grid it spans every column and takes no row */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword)::before { grid-column: 1 / -1; order: -20; margin-inline: calc(-1 * var(--word-gutter)); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > * { grid-column: 1 / -1; order: 10; min-width: 0; margin: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .sheet-bar { order: -10; margin-inline: calc(-1 * var(--word-gutter)); }
+/* the strip runs the full width like the bar above it, and its first step stands just outside the page's column */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .scale-thread { order: -9; margin-inline: calc(-1 * var(--word-gutter)); padding-inline: max(12px, calc(var(--word-gutter) - 8px)); }
+/* >= 1520px desk: depth.css floats .scale-thread as a 56px vertical bookmark slip in the left margin;
+   keep its exact 56px width & zero bleed so --word-gutter padding NEVER expands it across the word header! */
+@media (min-width: 1520px) {
+  html[data-live-depth='1']:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .scale-thread {
+    left: calc(50vw - 360px - 44px - 56px);
+    width: 56px;
+    margin-inline: 0;
+    padding: 22px 0 34px;
+  }
+}
+
+/* ---- the lacquer block: the word, its sound, its facts, what you know of it ---- */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(h2.headword, .voice-say[data-voice-say='entry-headword'], p.reading, p.entry-facts, p.depth-basis) {
+  position: static;
+  background: var(--color-lacquer);
+  color: var(--color-lacquer-ink);
+  box-shadow: none;
+  text-shadow: none;
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(h2.headword, p.reading, p.entry-facts, p.depth-basis)::before { content: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > h2.headword {
+  grid-column: 1; order: 1;
+  margin-top: var(--space-3);
+  padding: var(--space-6) 0 var(--space-1) var(--word-pad);
+  border-radius: var(--radius-card) 0 0 0;
+  font: 800 var(--type-hero)/1.15 var(--font-headword);
+  letter-spacing: 0.02em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > h2.headword :is(.japanese-lookup-text, .japanese-lookup-word, .ja-unit, rt) { color: inherit; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > h2.headword .headword-alt { display: block; margin-top: var(--space-1); font: 500 var(--type-lead)/1.3 var(--font-reading); letter-spacing: 0.04em; color: color-mix(in srgb, var(--color-lacquer-ink) 78%, transparent); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .voice-say[data-voice-say='entry-headword'] {
+  grid-column: 2; order: 2;
+  align-self: stretch;
+  margin-top: var(--space-3);
+  width: 44px; height: auto;
+  border-radius: 0 var(--radius-card) 0 0;
+  color: var(--color-lacquer-ink);
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .voice-say[data-voice-say='entry-headword']:not(.is-speaking) { color: color-mix(in srgb, var(--color-lacquer-ink) 80%, transparent); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.reading {
+  order: 3;
+  padding: 0 var(--word-pad);
+  font: 500 var(--type-reading)/1.5 var(--font-reading);
+  letter-spacing: 0.08em;
+  color: color-mix(in srgb, var(--color-lacquer-ink) 82%, transparent);
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts {
+  order: 4;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2);
+  padding: var(--space-3) var(--word-pad) 0;
+  font: 500 var(--type-caption)/1.4 var(--font-ui);
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--color-lacquer-ink) 70%, transparent);
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts > * + *::before { content: '\00b7'; margin-right: var(--space-2); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts :is(button.pool-tag.cat-chip, .entry-fact) {
+  position: relative; min-height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none;
+  font: inherit; letter-spacing: inherit; text-transform: none; color: inherit;
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts button.pool-tag.cat-chip::after { content: ''; position: absolute; inset: -12px -6px; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis {
+  order: 5;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) 0;
+  padding: var(--space-4) var(--word-pad) var(--word-pad);
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  margin-bottom: var(--space-2);
+  font: 400 var(--type-label)/1.5 var(--font-reading);
+  color: color-mix(in srgb, var(--color-lacquer-ink) 78%, transparent);
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis .depth-basis-said { flex: 1 1 100%; color: inherit; }
+/* the two answers: two quiet words of the block's ink on one line, a hairline between; the pressed one is underlined */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word {
+  min-height: 44px; min-width: 0; margin: 0; padding: 0 var(--space-4) 0 0;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  font: 500 var(--type-label)/1.2 var(--font-ui); letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--color-lacquer-ink) 72%, transparent);
+  text-decoration: underline transparent; text-underline-offset: 5px; text-decoration-thickness: 1px;
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > #depth-not-yet { margin-left: 0; padding: 0 0 0 var(--space-4); border-left: var(--stroke-hairline) solid color-mix(in srgb, var(--color-lacquer-ink) 30%, transparent); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word[aria-pressed='true'] { color: var(--color-lacquer-ink); text-decoration-color: currentColor; }
+@media (hover: hover) {
+  html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word[aria-pressed='false']:hover { color: var(--color-lacquer-ink); }
+}
+
+/* ---- the sections, in their order: meaning, examples, kanji, practice, the rest, sources ---- */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow {
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: var(--stroke-hairline) solid var(--color-edge-strong);
+  font: 700 var(--type-caption)/1.3 var(--font-ui);
+  letter-spacing: 0.14em;
+  color: var(--color-muted);
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='meaning'] { order: 9; margin-top: var(--space-4); padding-top: 0; border-top: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='examples'] { order: 19; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='kanji'] { order: 30; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] { order: 35; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='practice'] { order: 40; }
+
+/* meaning: the senses first; the first three in full, the rest folded */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses { position: static; order: 10; padding: 0; background: none; box-shadow: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses::before { content: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .dictionary-entry { margin: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .dictionary-sense { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 0 var(--space-2); padding: var(--space-3) 0; border-bottom: var(--stroke-hairline) solid var(--color-line); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .dictionary-sense-number { font: 500 var(--type-caption)/2.4 var(--font-ui); color: var(--color-muted); font-variant-numeric: tabular-nums; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .gloss, html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .dictionary-glosses li { font: 400 var(--type-lead)/1.5 var(--font-reading); color: var(--color-ink); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .dictionary-glosses { margin: 0; padding: 0; list-style: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .sense-pos { margin: 0 0 var(--space-1); font: 600 var(--type-caption)/1.4 var(--font-ui); letter-spacing: 0.06em; color: var(--color-muted); }
+
+/* examples: the sentence, its sound and its few quiet actions */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .example, html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .more-examples > .example { margin: 0; padding: var(--space-3) 0; border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0; background: none; box-shadow: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .example { order: 22; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .example[data-own] { order: 20; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door { order: 21; margin: 0; padding: 0; background: none; border-radius: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); }
+/* the tutor's door shows the sentence the word was met in, also where the page has shown that sentence above: it did
+   before the night, and its words are doors a learner can press (the sweep's walk presses one) */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-source-quote { margin: var(--space-3) 0 0; font: 400 var(--type-lead)/1.8 var(--font-reading); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-actions > :is(button, .take, .save-one) {
+  min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+  font: 600 var(--type-label)/1.3 var(--font-ui); letter-spacing: 0.02em; color: var(--color-accent);
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-actions > :is(button, .take, .save-one) * { color: inherit; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .more-examples { order: 23; margin: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .more-examples > summary { min-height: 48px; font: 500 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink-2); }
+
+/* kanji: a row for each character, its lacquer tile at the left */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows { order: 31; margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows > .entry-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 64px; padding: var(--space-2) 2px; border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); background: none; text-align: start; font: 500 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows .row-glyph { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: var(--radius-control); background: var(--color-lacquer); color: var(--color-lacquer-ink); box-shadow: none; font: 800 var(--type-section)/1 var(--font-headword); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows .row-main { flex: 1; min-width: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows .row-go { margin-left: auto; font-size: var(--type-lead); color: var(--color-muted); }
+
+/* practice: the doors are quiet rows, never pills */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(#kanji-course-unit-door, #kanji-room-door, #kanji-quest-door, .ai-tutor) { order: 41; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(#kanji-course-unit-door, #kanji-room-door, #kanji-quest-door) {
+  display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-3);
+  width: 100%; max-width: none; min-height: 56px; margin: 0; padding: var(--space-2) 2px; white-space: normal; text-align: start;
+  border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0; background: none; box-shadow: none;
+  font: 500 var(--type-control)/1.35 var(--font-ui); letter-spacing: 0; color: var(--color-ink);
+}
+/* The row's chevron is drawn by ::before and set at the row's end, so that ::after stays free for the 新 / new mark a
+   trial door wears (prototype-layer.css; John, 2026-11-10: the prototype is the app itself, with the new builds marked). */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(#kanji-course-unit-door, #kanji-room-door, #kanji-quest-door) { justify-content: flex-start; gap: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(#kanji-course-unit-door, #kanji-room-door, #kanji-quest-door)::before {
+  content: '\203a'; order: 3; flex: none; margin: 0 0 0 auto; padding: 0 0 0 var(--space-3); color: var(--color-muted); font-size: var(--type-lead); letter-spacing: 0;
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ai-tutor { margin: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ai-tutor .ai-ask { min-height: 56px; width: 100%; justify-content: flex-start; padding: 0 2px; border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0; background: none; box-shadow: none; color: var(--color-ink); font: 500 var(--type-control)/1.35 var(--font-ui); }
+
+/* the rest, folded or quiet */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(.dictionary-full-door, .conj-table, .dictionary-credit) { order: 12; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .study-fold { order: 50; margin-top: var(--space-6); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(#word-capture-note, .context-picker) { order: 55; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):has(> .ws-sticky-footer) {
+  padding-bottom: 0;
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-sources { order: 90; margin-top: var(--space-4); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):has(> .ws-sticky-footer) > .entry-sources { margin-bottom: var(--space-4); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ws-near { order: 36; margin-top: var(--space-5); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .official-iji-dokun-fold { order: 37; margin-top: var(--space-4); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ws-encounters { order: 48; margin-top: var(--space-5); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ws-sticky-footer {
+  order: 100;
+  margin-top: var(--space-5);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  border-inline: 1px solid var(--color-rule, var(--line));
+}
+
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses { display: flex; flex-direction: column; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses > .dictionary-homographs { order: 5; margin: 0; padding: 0; background: none; box-shadow: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses > .dictionary-homographs .dictionary-homograph { min-height: 48px; border-radius: 0; background: none; box-shadow: none; border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .example[data-own] { border-bottom: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-actions > :is(button, .take, .save-one) { padding-inline: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-actions > .save-one, html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-actions > span { padding: 0; }
+
+/* forms and nearby words: the same labelled sections, rows not cards */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .conj-table { order: 33; margin: 0; padding: 0; background: none; box-shadow: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .conj-table::before { content: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] { margin-top: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] > p.eyebrow {
+  margin: var(--space-6) 0 var(--space-2); padding-top: var(--space-4); border-top: var(--stroke-hairline) solid var(--color-edge-strong);
+  font: 700 var(--type-caption)/1.3 var(--font-ui); letter-spacing: 0.14em; color: var(--color-muted);
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] .sem-group { margin: 0 0 var(--space-3); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] .sem-head { margin: var(--space-3) 0 var(--space-1); padding: 0; border-top: 0; font: 600 var(--type-caption)/1.4 var(--font-ui); letter-spacing: 0.06em; color: var(--color-muted); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] .sem-head span:first-child { font: 800 var(--type-control)/1.3 var(--font-headword); letter-spacing: 0.06em; color: var(--color-ink); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] .sem-row { min-height: 56px; padding: var(--space-2) 2px; border-top: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] .sem-word { font: 800 var(--type-lead)/1.3 var(--font-headword); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='forms'] { order: 32; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):has(> .example[data-own]) > .teacher-door :is(.voice-say, .play-mark) { display: none; }
+
+/* ==========================================================================
+   Long reference lists (grammar, idioms): a labelled section per level or kana row, rows in pages of twenty,
+   one quiet "Show more". The kanji finder's grid cells carry their character at 30 px and the level as one small mark.
+   ========================================================================== */
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms']) #app > main .entry-rows > h2.list-section {
+  display: flex; align-items: baseline; justify-content: space-between; margin: var(--space-4) 0 0; padding: 0 0 var(--space-1);
+  border-bottom: var(--stroke-hairline) solid var(--color-edge-strong);
+  font: 700 var(--type-caption)/1.3 var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-muted);
+}
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms']) #app > main .entry-rows > h2.list-section:first-child { margin-top: var(--space-2); }
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms']) #app > main .list-section-count { font-weight: 500; letter-spacing: 0; }
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms'], [data-room='word-web']) body #app > main .list-more {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; margin: var(--space-2) 0 0; padding: 0 var(--space-3);
+  border: 0; border-top: var(--stroke-hairline) solid var(--color-line); border-radius: 0; background: none; box-shadow: none;
+  font: 600 var(--type-control)/1 var(--font-ui); color: var(--color-ink-2);
+}
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms'], [data-room='word-web']) body #app > main .list-more:hover { background: color-mix(in srgb, var(--color-ink) 4%, transparent); }
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms']) #app > main .row-word { font-size: var(--type-section); letter-spacing: 0; }
+html:not(#\#):not(#\#):not(#\#):is([data-room='grammar'], [data-room='idioms'], [data-room='word-web']) #app > main .list-more::after { content: none; }
+
+html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) body .kdx-glyph:not(.kdx-kkld-cell) {
+  position: relative; width: 56px; height: 64px; padding: 0 0 12px; font-size: calc(var(--type-section) * 1.25); font-weight: 600;
+}
+html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) body .kdx-glyph[data-level]::after {
+  content: attr(data-level); position: absolute; right: 0; left: 0; bottom: 6px; text-align: center; font: 500 10px/1 var(--font-ui); letter-spacing: 0; color: var(--color-muted); opacity: 0.85;
+}
+
+/* the grammar pattern's page, in its order: meaning, formation, examples, usage, related patterns */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='g-form'] { order: 11; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.formation { order: 12; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='g-use'] { order: 24; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.grammar-note { order: 25; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='g-rel'] { order: 30; }
+
+/* the word web room before any lookup: what a web is, and one quiet door to look up a word */
+html:is([data-room='search'], [data-room='word-web']) .ww.ww-empty { margin: var(--space-4) 0 var(--space-5); padding: var(--space-4) 0 0; border-top: var(--stroke-hairline) solid var(--color-edge-strong); }
+html:is([data-room='search'], [data-room='word-web']) .ww-empty .ww-empty-line { margin: var(--space-2) 0 var(--space-2); font: 400 var(--type-chrome)/1.6 var(--font-reading); color: var(--color-ink-2); }
+html:not(#\#):not(#\#) body .ww-empty .ww-empty-door { min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; font: 700 var(--type-control)/1 var(--font-ui); color: var(--color-ink); text-decoration: underline; text-decoration-thickness: 0.5px; text-underline-offset: 4px; cursor: pointer; }
+
+/* Unified Living World door inside the Word & Kanji lacquer hero block: unmistakable, serene, gold-rimmed lacquer pill. */
+html:not(#\#):not(#\#):not(#\#) #sheet p.entry-facts { display: flex; flex-wrap: wrap; align-items: center; row-gap: var(--space-2); }
+html:not(#\#):not(#\#):not(#\#) #sheet .lens-door {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  min-height: 36px;
+  margin: 6px 0 2px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--color-lacquer-ink) 32%, transparent);
+  background: color-mix(in srgb, var(--color-lacquer-ink) 10%, transparent);
+  box-shadow: none;
+  cursor: pointer;
+  font: 600 13px/1.2 var(--font-ui);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--color-lacquer-ink);
+  text-decoration: none;
+  transition: background 180ms ease, border-color 180ms ease, transform 160ms ease;
+}
+html:not(#\#):not(#\#):not(#\#) #sheet .lens-door[data-living-tier='2'] {
+  border-color: rgba(217, 180, 104, 0.58);
+  background: rgba(217, 180, 104, 0.14);
+  color: #f6e7c3;
+}
+html:not(#\#):not(#\#):not(#\#) #sheet .lens-door:hover {
+  background: color-mix(in srgb, var(--color-lacquer-ink) 18%, transparent);
+  transform: translateY(-1px);
+}
+html:not(#\#):not(#\#):not(#\#) #sheet .lens-door[data-living-tier='2']:hover {
+  background: rgba(217, 180, 104, 0.24);
+  border-color: rgba(217, 180, 104, 0.85);
+}
+/* (merge, 2026-11-24) the door is a pill now and carries no chevron: its ::after stays the 新 / new mark's (prototype-layer.css),
+   which the other line's chevron would have overwritten; on the block's dark ground the mark takes the lighter reds the Orbit
+   bar's mark uses */
+html:not(#\#):not(#\#):not(#\#) #sheet .lens-door::after { border-color: #de5b43; color: #f1b3a5; text-decoration: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet .lens-door:focus-visible { outline: var(--stroke-focus) solid var(--color-lacquer-ink); outline-offset: 2px; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts > .lens-door::before { content: none; margin: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet p.entry-facts > .lens-door { flex-basis: auto; margin-left: auto; }
+@media (max-width: 520px) {
+  html:not(#\#):not(#\#):not(#\#) #sheet p.entry-facts > .lens-door { margin-left: 0; }
+}
+html:not(#\#):not(#\#):not(#\#) #sheet .kj-hero .kj-facts > .lens-door { margin-left: 0; margin-top: 8px; }
+
+/* ---- below the block: one sheet of raised paper, as the kanji page's (.kj-book), ruled into sections ----
+   Every part under the lacquer block is a grid item; each carries the paper and an inset made of a paper-coloured border,
+   so the parts join into one sheet and their rows keep the page's own width. Sources stand on the ground below it. */
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :not(h2.headword, .voice-say, p.reading, p.entry-facts, p.depth-basis, .sheet-bar, .scale-thread, .entry-sources) {
+  border-inline: var(--space-4) solid var(--tone-raised);
+  background-color: var(--tone-raised);
+  box-shadow: var(--stroke-hairline) 0 0 var(--color-line), calc(-1 * var(--stroke-hairline)) 0 0 var(--color-line);
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow {
+  margin: 0; padding: var(--space-6) 0 var(--space-2); border-top: 0;
+  background: linear-gradient(var(--color-edge-strong), var(--color-edge-strong)) top var(--space-4) left 0 / 100% var(--stroke-hairline) no-repeat var(--tone-raised);
+  font: 600 var(--type-caption)/1.3 var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-muted);
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='meaning'] {
+  margin-top: var(--space-4); padding-top: var(--space-5); background-image: none;
+  border-radius: var(--radius-card) var(--radius-card) 0 0; box-shadow: 0 calc(-1 * var(--stroke-hairline)) 0 var(--color-line), var(--stroke-hairline) 0 0 var(--color-line), calc(-1 * var(--stroke-hairline)) 0 0 var(--color-line);
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] > p.eyebrow {
+  margin: 0; padding: var(--space-6) 0 var(--space-2); border-top: 0;
+  background: linear-gradient(var(--color-edge-strong), var(--color-edge-strong)) top var(--space-4) left 0 / 100% var(--stroke-hairline) no-repeat;
+  font: 600 var(--type-caption)/1.3 var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase;
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .study-fold { margin: 0; padding-bottom: var(--space-4); border-radius: 0 0 var(--radius-card) var(--radius-card); box-shadow: 0 var(--stroke-hairline) 0 var(--color-line), var(--stroke-hairline) 0 0 var(--color-line), calc(-1 * var(--stroke-hairline)) 0 0 var(--color-line), var(--elevation-card); }
+/* one row component for every list under the block: 60 px, a serif title, a chevron at the right */
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows > .entry-row { min-height: 60px; }
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows .row-main { font: 700 var(--type-lead)/1.3 var(--font-headword); }
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(#kanji-course-unit-door, #kanji-room-door, #kanji-quest-door) { min-height: 60px; font: 700 var(--type-lead)/1.3 var(--font-headword); }
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ai-tutor .ai-ask { min-height: 60px; font: 700 var(--type-lead)/1.3 var(--font-headword); }
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses .more-senses > summary, html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .more-examples > summary { min-height: 60px; font: 700 var(--type-lead)/1.3 var(--font-headword); color: var(--color-ink); }
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .study-fold > .fold-head { min-height: 60px; font: 700 var(--type-lead)/1.3 var(--font-headword); color: var(--color-ink); }
+
+/* "Kanji in this word" stands right under the word again, above its meaning (John, 29 Sep: "kanji in the word needs to
+   be more at the top!"; the night's first layout had set it below the examples). Where a word has kanji, their label
+   opens the sheet and Meaning follows it as a section. */
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='kanji'] {
+  order: 6; margin-top: var(--space-4); padding-top: var(--space-5);
+  background-image: none; border-radius: var(--radius-card) var(--radius-card) 0 0;
+  box-shadow: 0 calc(-1 * var(--stroke-hairline)) 0 var(--color-line), var(--stroke-hairline) 0 0 var(--color-line), calc(-1 * var(--stroke-hairline)) 0 0 var(--color-line);
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='kanji'] + .entry-rows { order: 7; }
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):has(> p.eyebrow[data-sec='kanji']) > p.eyebrow[data-sec='meaning'] {
+  margin-top: 0; padding: var(--space-6) 0 var(--space-2); border-radius: 0;
+  box-shadow: var(--stroke-hairline) 0 0 var(--color-line), calc(-1 * var(--stroke-hairline)) 0 0 var(--color-line);
+  background-image: linear-gradient(var(--color-edge-strong), var(--color-edge-strong));
+  background-position: top var(--space-4) left 0; background-size: 100% var(--stroke-hairline); background-repeat: no-repeat;
+}
+
+/* Keep a long headword whole when it fits. If its reading and definition no
+   longer fit beside it, give them the next line at the chosen reading size. */
+.search-page-results .nav-search-row { flex-wrap: wrap; row-gap: var(--space-1, 4px); }
+.search-page-results .nsr-glyph { max-inline-size: 100%; overflow-wrap: anywhere; line-break: strict; }
+.search-page-results .nsr-stack { flex: 1 1 9em; }

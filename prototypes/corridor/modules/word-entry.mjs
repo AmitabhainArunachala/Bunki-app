@@ -1,5 +1,5 @@
 /** word-entry seam: split out of corridor.js (G3); now edited here directly. */
-import { $, barSavedVerb, savedInParts, savedPlace, AI_DEVICE_STORE, AI_KEY_STORE, D, DEPTH_OWNED_S, DEPTH_RECALLED_S, DEPTH_RECALL_R, GESTURE, NODE_KIND, NOTE_TEXT, REPORT_RELAY_STORE, S, SAVE_PRESS_MS, SLIP_NODE, SLIP_OWN_MEANING, TODAY_SKY_MISS_DAYS, VOICE_LOCK, activateWordLadder, anchorBox, bi, biLabel, capturePending, closeSealStrip, commitCapture, commitStorePatch, deeperDepth, depthRank, depthRetrievability, dictionaryRowBySeq, diveFromSlip, el, encounterKey, ensureArchiveIndex, ensureArticle, entryKanaIndex, explicitWordSnapshot, finiteNumber, fitChromeKeep, glyphBox, go, heldWordCardNode, hideReaderToast, holdPageUnderDrawer, kanaReadingKey, kataToHira, metReadable, motionEase, motionMs, nonEmptyString, notYetReleased, noteEncounter, openPlainSaveMenu, openSealStrip, openVocabularyListPopover, owns, pageCutAllowed, placeFloating, plainRecord, recordWritable, relayServiceUrl, removeMini, render, revalidateTutorRequests, revealFloatingFocus, rubyNode, sameItem, sameWordIdentity, savedAnswerFor, setOwnRecordValue, shallowerDepth, sheetActionLine, sheetActionLineKeys, showMini, srsKey, suppressAssessmentCards, tx, validInstant, wordCardIdentity, wordNodeIdentity, wordStudied } from '../corridor.js';
+import { $, barSavedVerb, domainMasteryView, savedInParts, savedPlace, AI_DEVICE_STORE, AI_KEY_STORE, D, DEPTH_OWNED_S, DEPTH_RECALLED_S, DEPTH_RECALL_R, GESTURE, NODE_KIND, NOTE_TEXT, REPORT_RELAY_STORE, S, SAVE_PRESS_MS, SLIP_NODE, SLIP_OWN_MEANING, TODAY_SKY_MISS_DAYS, VOICE_LOCK, activateWordLadder, anchorBox, bi, biLabel, canonicalRecordJson, capturePending, closeSealStrip, commitCapture, commitStorePatch, deeperDepth, depthRank, depthRetrievability, dictionaryRowBySeq, dismissTutorCardRequest, diveFromSlip, el, encounterKey, ensureArchiveIndex, ensureArticle, entryKanaIndex, explicitWordSnapshot, finiteNumber, fitChromeKeep, glyphBox, go, heldWordCardNode, hideReaderToast, holdPageUnderDrawer, kanaReadingKey, kataToHira, metReadable, motionEase, motionMs, nonEmptyString, notYetReleased, noteEncounter, openPlainSaveMenu, openSealStrip, openVocabularyListPopover, owns, pageCutAllowed, placeFloating, plainRecord, recordWritable, relayServiceUrl, removeMini, render, revalidateTutorRequests, revealFloatingFocus, rubyNode, sameItem, sameWordIdentity, savedAnswerFor, setOwnRecordValue, shallowerDepth, sheetActionLine, sheetActionLineKeys, showMini, srsKey, suppressAssessmentCards, tx, validInstant, wordCardIdentity, wordNodeIdentity, wordStudied } from '../corridor.js';
 import { encounterIdentity, readerQuickRecord } from './capture.mjs';
 import { dictionaryAnsweredForm, inlineWordReading, lookup, partGloss, readyTokenReading, senseNameHeldText, senseRecord, teFormRecord } from './dictionary.mjs';
 import { dayKey, depthIdentityMatch, depthIndex, notYetMarks, todaySkyWhy } from './drift.mjs';
@@ -515,23 +515,43 @@ async function unsaveEverywhere(node) {
         throw Object.assign(new Error('word-identity-conflict'), { code: 'word-identity-conflict' });
       }
     };
+    const answer = node.t === 'word' ? canonicalRecordJson(S.deepWords?.[node.id] ?? null) : null;
     if (S.assessmentLearning && ['word', 'kanji', 'grammar', 'particle', 'sentence', 'question'].includes(node.t)) {
       const rows = S.taken.map((row, index) => ({ row, index })).filter(({ row }) => same(row));
-      if (!await suppressAssessmentCards({ kind: 'remove', key }, expected ? holds : null)) return null;
+      const hadPriorSuppression = (S.assessmentLearning.suppressions || []).some((row) => row.key === key);
+      let removedSuppression = null;
+      if (
+        !(await suppressAssessmentCards(
+          { kind: 'remove', key },
+          expected ? holds : null,
+          (committed) => {
+            removedSuppression = committed;
+          },
+        ))
+      ) {
+        return null;
+      }
       let memberships = [];
       const listed = await commitStorePatch((latest) => {
         const out = listsWithout(latest, node);
         memberships = out.memberships;
         return memberships.length ? { lists: out.lists } : {};
       });
-      return listed ? { assessment: true, rows, memberships } : null;
+      return listed
+        ? { assessment: true, rows, memberships, answer, removedSuppression, hadPriorSuppression }
+        : null;
     }
     let took = null;
     const ok = await commitStorePatch((latest) => {
       holds(latest);
       const rows = latest.taken.map((row, index) => ({ row, index })).filter(({ row }) => same(row));
       const out = listsWithout(latest, node);
-      took = { assessment: false, rows, memberships: out.memberships };
+      took = {
+        assessment: false,
+        rows,
+        memberships: out.memberships,
+        answer: node.t === 'word' ? canonicalRecordJson(latest.deepWords?.[node.id] ?? null) : null,
+      };
       return { taken: latest.taken.filter((row) => !same(row)), ...(out.memberships.length ? { lists: out.lists } : {}) };
     });
     return ok ? took : null;
@@ -845,7 +865,7 @@ function openWordWebLadder(item, section, anchor, keyboard = false, redo = false
   });
 }
 
-function takenContext(item) {
+function takenContext(item, matches = null) {
   const ctx = item.ctx;
   if (!ctx) return null;
   const p = D.passages.find((x) => x.id === ctx.p);
@@ -868,6 +888,10 @@ function takenContext(item) {
       .catch(() => {});
     return null;
   }
+  // An upgraded article can have fewer tokens or a different word at this
+  // position. Keep the saved row intact and use the ordinary word prompt.
+  const token = p.tokens[ctx.i];
+  if (!Number.isInteger(ctx.i) || !token || (matches && !matches(token))) return null;
   let start = 0;
   let end = p.tokens.length;
   if (ctx.scope === 'para' && Array.isArray(p.paras) && p.paras.length) {
@@ -892,7 +916,7 @@ function takenContext(item) {
       }
     }
   }
-  return { tokens: p.tokens.slice(start, end), source: learnerSourceLabel(p), passage: p.id, start };
+  return { tokens: p.tokens.slice(start, end), source: learnerSourceLabel(p), passage: p.id, start, targetOffset: ctx.i - start };
 }
 
 function wordIdentityRelation(node, card) {
@@ -922,6 +946,23 @@ function wordDepth(node, record = S, now = Date.now()) {
   const listed = index.listed.has(identity.id);
   const held = !!row || listed || !!stored || index.reviewed.has(skey);
   const match = held ? depthIdentityMatch(identity, wordCardIdentity(record, identity.id)) : 'none';
+  if (typeof domainMasteryView === 'function') {
+    const unified = domainMasteryView({
+      t: 'word',
+      id: identity.id,
+      identity,
+      match,
+      key,
+      skey,
+      stored,
+      keptRow: !!row || listed,
+      hasTakenRow: !!row,
+      held,
+      met,
+      ...(match === 'same' && stored ? { retrievability: depthRetrievability(stored, now) } : {}),
+    }, record, undefined, now);
+    if (unified) return unified;
+  }
   const days = met ? met.days : 0;
   let depth = days >= 2 ? 'again' : days >= 1 ? 'met' : 'unmet';
   let review = null;
@@ -953,13 +994,13 @@ function wordDepth(node, record = S, now = Date.now()) {
 function noteSlipDepth(mini, token, kind, { arriving = true, from = null } = {}) {
   if (kind !== 'word' || !nonEmptyString(token?.b)) return;
   const node = { t: 'word', id: token.b, ...(token.seq != null && token.seq !== '' ? { seq: String(token.seq) } : {}),
-    reading: String(token.r || '') };
+    reading: String(token.r || ''), ...(from ? { from } : {}), ...(token.s ? { surface: token.s } : {}) };
   mini.dataset.depthNode = JSON.stringify({ id: node.id, ...(node.seq ? { seq: node.seq } : {}), reading: node.reading });
   if (mini.dataset.demo === 'true') return;
   const identity = encounterIdentity(node);
   if (identity?.kind === 'unresolved' && !dictionaryAnsweredForm(node.id) && D.dictionaryState !== 'error') return;
   if (!arriving && identity?.kind === 'unresolved') return;
-  void noteEncounter(node, { article: from?.passage && from.passage === S.passageId ? from.passage : null });
+  void noteEncounter(node, { article: from?.passage && from.passage === S.passageId ? from.passage : null, from });
 }
 
 function savedNodeRecord(node, record = S) {
@@ -994,25 +1035,37 @@ function drawSheetActionLine(note, key) {
   note.textContent = sheetActionLine(key);
 }
 
-async function toggleTaken(node, label) {
+async function toggleTaken(node, label, options) {
   const key = srsKey(node.t, node.id);
   if (capturePending.has(key)) return false;
   capturePending.add(key);
   try {
     const taking = !S.taken.some((entry) => entry.t === node.t && entry.id === node.id);
-    if (taking) return await commitCapture(node, label);
+    if (taking) return options?.expectedRemoval ? false : await commitCapture(node, label, Date.now(), options);
     // D23: a word's removal names the card this control stood for when it was painted.
     // The latest record must still hold that card, or nothing is removed or suppressed:
     // a stale door, or another entry's door on the same spelling (the core mini on a
     // 上手#1580400 card).
     const expected = node.t === 'word' ? wordNodeIdentity(node, S) : null;
     const holds = (record) => {
+      if (options?.expectedRemoval) {
+        const row = record.taken.find((entry) => entry.t === node.t && entry.id === node.id);
+        if (!row || canonicalRecordJson(row) !== canonicalRecordJson(options.expectedRemoval)) {
+          throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
+        }
+      }
       if (expected && !sameWordIdentity(expected, wordCardIdentity(record, node.id))) {
         throw Object.assign(new Error('word-identity-conflict'), { code: 'word-identity-conflict' });
       }
     };
-    if (S.assessmentLearning && ['word', 'kanji', 'grammar', 'particle', 'sentence', 'question'].includes(node.t))
+    if (S.assessmentLearning && ['word', 'kanji', 'grammar', 'particle', 'sentence', 'question'].includes(node.t)) {
+      const hadPriorSuppression = (S.assessmentLearning.suppressions || []).some((row) => row.key === key);
+      const notify = (committed) => {
+        options?.onSuppression?.({ suppression: committed, hadPriorSuppression });
+      };
+      if (options?.expectedRemoval) return await suppressAssessmentCards({ kind: 'remove', key }, holds, notify);
       return await suppressAssessmentCards({ kind: 'remove', key }, expected ? holds : null);
+    }
     return await commitStorePatch((latest) => {
       holds(latest);
       return { taken: latest.taken.filter((entry) => entry.t !== node.t || entry.id !== node.id) };
@@ -1024,8 +1077,10 @@ async function replaceWordCard(node, label) {
   const key = srsKey(node.t, node.id);
   if (capturePending.has(key)) return false;
   capturePending.add(key);
-  try { return await commitCapture(node, label, Date.now(), { replace: true }); }
-  finally { capturePending.delete(key); }
+  try {
+    const replaced = S.taken.find((row) => row.t === node.t && row.id === node.id);
+    return await commitCapture(node, label, Date.now(), { replace: true, promote: Number.isFinite(replaced?.started) });
+  } finally { capturePending.delete(key); }
 }
 
 function wordCaptureState(node, record = S) {
@@ -1197,6 +1252,7 @@ function saveAiDeviceConfig(baseUrl, model, key) {
   // The atomic settings write is authoritative even if legacy cleanup fails.
   // A key removal saves an empty credential rather than reviving this fallback.
   try { localStorage.removeItem(AI_KEY_STORE); } catch { /* inert legacy bytes */ }
+  dismissTutorCardRequest();
   revalidateTutorRequests();
   return true;
 }

@@ -4,53 +4,100 @@ import {loadSharedContent} from './shared-study-content.mjs';
 import {createSharedStudyStorage} from './shared-study-storage.mjs';
 import {dayBounds,payloadHash} from './vendor/shared-study-engine/client/engine.mjs';
 
-let runtime=null;
+const runtimeByHost=new WeakMap();
+let previewRuntime=null;
+const presentationBindings=new WeakMap();
+
+function isHostClosed(host) {
+  if (!host) return false;
+  if (typeof host.closed==='function' && Boolean(host.closed())) return true;
+  const st=typeof host.status==='function'?host.status():null;
+  return Boolean(st && (st.ended===true || st.closed));
+}
+
+/** Only expose the content pins used to build this particular adapter. */
+export function sharedPresentationBinding(adapter) {
+  const binding=presentationBindings.get(adapter);
+  if (!binding) throw Error('shared-host-frame-binding-required');
+  return structuredClone(binding);
+}
+
 /** The product shell supplies an authenticated identity/storage/transport binding.
  * Existing Bunki schedules cannot be guessed into that binding. */
 export function sharedStudyRuntime() {
-  if (runtime) return runtime;
   const host=globalThis.bunkiSharedStudyHost;
-  const preview=new URLSearchParams(globalThis.location?.search||'').get('sharedStudy')==='preview';
+  const preview=!host && new URLSearchParams(globalThis.location?.search||'').get('sharedStudy')==='preview';
   if (!host && !preview) return Promise.reject(Error('shared-profile-not-bound'));
-  runtime=(async()=>{
+  if (host) {
+    if (isHostClosed(host)) { runtimeByHost.delete(host); return Promise.reject(Error('shared-host-superseded')); }
+    const existing=runtimeByHost.get(host);
+    if (existing) {
+      return existing.then(adapter=>{
+        if (globalThis.bunkiSharedStudyHost!==host || isHostClosed(host)) {
+          if (runtimeByHost.get(host)===existing) runtimeByHost.delete(host);
+          throw Error('shared-host-superseded');
+        }
+        return adapter;
+      });
+    }
+  } else if (previewRuntime) {
+    return previewRuntime.then(adapter=>{ if (globalThis.bunkiSharedStudyHost) throw Error('shared-host-superseded'); return adapter; });
+  }
+
+  const flight=(async()=>{
     const {content,binding}=await loadSharedContent();
+    const {source,grammarAssets,dictionary,counts}=binding, pins={source,grammarAssets,dictionary,counts};
     const prepare=async adapter=>{
-      const prepared=attachSharedStudyAudioPreparation({adapter,binding});
-      if (!host?.audioPackConfiguration) return prepared;
-      const {attachSharedStudyAudioPacks}=await import('./shared-study-audio-packs.mjs');
-      return attachSharedStudyAudioPacks({adapter:prepared,binding,configuration:host.audioPackConfiguration});
+      let prepared=attachSharedStudyAudioPreparation({adapter,binding:pins});
+      if (host?.audioPackConfiguration) {
+        const {attachSharedStudyAudioPacks}=await import('./shared-study-audio-packs.mjs');
+        prepared=attachSharedStudyAudioPacks({adapter:prepared,binding:pins,configuration:host.audioPackConfiguration});
+      }
+      presentationBindings.set(prepared,pins);
+      return prepared;
     };
     if (host) {
-      // Isolated QA hosts own profile create/open serialization and bind the
-      // exact created adapter (including any sync lifecycle). Never create a
-      // second adapter behind their back.
+      if (globalThis.bunkiSharedStudyHost!==host || isHostClosed(host)) throw Error('shared-host-superseded');
+      let adapter;
       if (typeof host.withAdapter==='function') {
-        const adapter=await host.withAdapter(async hostBinding=>prepare(await createBunkiStudyAdapter({...hostBinding,content})));
-        if (typeof host.onReady==='function') await host.onReady(adapter);
-        return adapter;
+        let prepared;
+        adapter=await host.withAdapter(async hostBinding=>{ prepared=await prepare(await createBunkiStudyAdapter({...hostBinding,content})); return prepared; });
+        if (prepared && adapter!==prepared) {
+          if (adapter?.catalog!==prepared.catalog || adapter.store!==prepared.store) throw Error('shared-host-frame-binding-required');
+          presentationBindings.set(adapter,pins);
+        }
+      } else {
+        adapter=await prepare(await createBunkiStudyAdapter({...host,content}));
       }
-      return prepare(await createBunkiStudyAdapter({...host,content}));
+      if (globalThis.bunkiSharedStudyHost!==host || isHostClosed(host)) throw Error('shared-host-superseded');
+      if (typeof host.onReady==='function') await host.onReady(adapter);
+      if (globalThis.bunkiSharedStudyHost!==host || isHostClosed(host)) throw Error('shared-host-superseded');
+      return adapter;
     }
-    // Deliberately isolated preview, never a migration or a production authority.
-    if(!globalThis.navigator?.locks)throw Error('shared-preview-profile-lock-required');
+    if (!globalThis.navigator?.locks) throw Error('shared-preview-profile-lock-required');
     return navigator.locks.request('bunki-shared-study-preview-profile-v1',async()=>{
-    const key='bunki-shared-study:preview-install:v1';
-    const existing=localStorage.getItem(key),installation=existing||`test-bunki-${crypto.randomUUID()}`;
-    const identity={learner:'test-bunki-shared-preview',environment:'test-bunki-shared-preview',installation,mode:existing?'open':'fresh'};
-    const storage=createSharedStudyStorage({databaseName:'bunki-shared-study-preview-v1'});
-    // The preview follows the shell's 600px phone layout once at mount. This is
-    // presentation only; bound hosts above supply their own explicit choice.
-    const presentation=globalThis.matchMedia?.('(max-width: 600px)')?.matches?'phone':'desktop';
-    const adapter=await createBunkiStudyAdapter({content,storage,identity,presentation,initialize:async({store})=>{
-      if (existing) return;
-      if (store.scope.learner!=='test-bunki-shared-preview'||store.scope.environment!=='test-bunki-shared-preview'||!store.scope.installation.startsWith('test-bunki-')) throw Error('preview-scope-required');
-      const ts=Date.now(),event={v:4,id:'@server:1',learner:store.scope.learner,install:'@server',dseq:1,base:0,ts,epoch:0,policy:'nsrs-policy-v1',type:'permit-grant',
-        data:{install:store.scope.installation,permitIds:Array.from({length:20},(_,i)=>`preview-intro-${i+1}`),...dayBounds(ts,'Asia/Tokyo')}};
-      await store.reconcile({events:[{seq:1,rt:ts,authority:'server',event,bodyHash:payloadHash(event)}],head:1});
-    }});
-    if (!existing) localStorage.setItem(key,installation);
-    return prepare(adapter);
+      const key='bunki-shared-study:preview-install:v1';
+      const existing=localStorage.getItem(key),installation=existing||`test-bunki-${crypto.randomUUID()}`;
+      const identity={learner:'test-bunki-shared-preview',environment:'test-bunki-shared-preview',installation,mode:existing?'open':'fresh'};
+      const storage=createSharedStudyStorage({databaseName:'bunki-shared-study-preview-v1'});
+      const presentation=globalThis.matchMedia?.('(max-width: 600px)')?.matches?'phone':'desktop';
+      const adapter=await createBunkiStudyAdapter({content,storage,identity,presentation,initialize:async({store})=>{
+        if (existing) return;
+        if (store.scope.learner!=='test-bunki-shared-preview'||store.scope.environment!=='test-bunki-shared-preview'||!store.scope.installation.startsWith('test-bunki-')) throw Error('preview-scope-required');
+        const ts=Date.now(),event={v:4,id:'@server:1',learner:store.scope.learner,install:'@server',dseq:1,base:0,ts,epoch:0,policy:'nsrs-policy-v1',type:'permit-grant',
+          data:{install:store.scope.installation,permitIds:Array.from({length:20},(_,i)=>`preview-intro-${i+1}`),...dayBounds(ts,'Asia/Tokyo')}};
+        await store.reconcile({events:[{seq:1,rt:ts,authority:'server',event,bodyHash:payloadHash(event)}],head:1});
+      }});
+      if (!existing) localStorage.setItem(key,installation);
+      if (globalThis.bunkiSharedStudyHost) throw Error('shared-host-superseded');
+      return prepare(adapter);
     });
-  })().catch(error=>{runtime=null;throw error;});
-  return runtime;
+  })().catch(error=>{
+    if (host) { if (runtimeByHost.get(host)===flight) runtimeByHost.delete(host); }
+    else if (previewRuntime===flight) previewRuntime=null;
+    throw error;
+  });
+
+  if (host) runtimeByHost.set(host,flight); else previewRuntime=flight;
+  return flight;
 }

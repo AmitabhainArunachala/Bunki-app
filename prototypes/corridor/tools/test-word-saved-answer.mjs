@@ -24,7 +24,7 @@
  *     latest record only; the render-time S is not republished.
  *   - The actual mini (showMini) and its registered click handler run against a small fake DOM:
  *     FakeElement, document.querySelectorAll → [], document.body.append no-op, fixed
- *     getBoundingClientRect, window.innerWidth 400. removeMini is a no-op; syncReaderTakeSeal only
+ *     getBoundingClientRect, a 400 × 800 layout viewport. removeMini is a no-op; syncReaderTakeSeal only
  *     counts, so a test sees the handler reach its end.
  *   - The suppression host runs the host's 'remove' transition on the actual modules, staged by the
  *     repository's own builder (as verify-assessment-learning.mjs stages them): the command through
@@ -56,7 +56,7 @@ import { after, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import ts from 'typescript';
-import * as fsrsApi from '../vendor/ts-fsrs.mjs';
+import * as fsrsApi from '../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 import { resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
 import { readAuthoredCorridor } from './authored-corridor-source.mjs';
 import { INVENTORY, WORD_CONTROLS, applyControl, inventoryReport, runControls, sha256, sourceMarker, stageAssessmentAuthority } from './word-saved-answer-controls.mjs';
@@ -166,7 +166,9 @@ function defineRows() {
     'senseRecord', 'senseNameHeldText', 'senseMoreLine', 'SENSE_BY_ANCHOR', 'SENSE_LATER', 'senseLaterDraw', 'sensePatch', 'SLIP_NODE', 'senseMoreElement',
     // Hfix-1A (2026-10-19): a slip too tall for its room is cut between two rows (rowCut), and a card with more below its
     // cut says so (markCardMore); placeFloating calls both, so both are the actual functions here
-    'rowCut', 'markCardMore'];
+    'rowCut', 'markCardMore',
+    // PR-7 (learner_journey_20261121): explicit review start & exact undo helpers referenced by captureStorePatch / renderLessons / renderMockResult
+    'savedItemNeedsStart', 'promoteSavedItem', 'startSavedItem', 'undoAddedCapture', 'restoreRemovedCapture', 'canonicalRecordJson'];
   /** The authored top-level statements declaring `names`, each exactly once. */
   const liftFrom = (tree, names) => {
     const found = tree.statements.filter((statement) => {
@@ -326,7 +328,7 @@ function defineRows() {
       biLabel: (tag, cls, ja, en) => Object.assign(new FakeElement(tag, cls, en), { labelJa: ja }),
       // the list chooser's peripheral doors (typed-name draft, context picker) are not under test here
       dialogs: [], attachRecordDraft: () => {}, rememberRecordDraft: () => true, renderContextPicker: () => {},
-      document: { querySelectorAll: () => [], body: { append: (node) => { context.dialogs.push(node); } }, getElementById: () => null,
+      document: { documentElement: { clientWidth: 400, clientHeight: 800 }, querySelectorAll: () => [], body: { append: (node) => { context.dialogs.push(node); } }, getElementById: () => null,
         createTextNode: (text) => new FakeElement('#text', '', text) },
       window: { innerWidth: 400 }, removeMini: () => {}, activeTokenAlternatives: null,
       // G1's frame sampler and the page built at idle are the browser's (frames, idle callbacks), not the slip's logic

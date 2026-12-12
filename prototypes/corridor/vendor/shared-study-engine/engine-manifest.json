@@ -18,7 +18,7 @@
   },
   "source": {
     "repository": "nihongo-srs",
-    "commit": "5f2f45fb021d6e328ea91c7890fcadf70da9a37b",
+    "commit": "53b620eb814e2bdbf14a8977e66193e329cd3192",
     "mode": "committed",
     "changedFiles": []
   },
@@ -27,9 +27,9 @@
   "eventVersion": 4,
   "verifier": "tools/verify_engine.mjs",
   "behavior": {
-    "client/engine.mjs": "5253648cf520052ffd76feacdcf6e9d3ee60d34914a003e167362d6fe5d025fc",
+    "client/engine.mjs": "418fa127d1d93392f7d712bd0f31ed8764b9a0c2c240f954773eb51b0519df7d",
     "client/replay.mjs": "642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686",
-    "client/player/replica-backend.mjs": "ac69f4c66cd1e0bdc658119d843a7e048f36c219cca16f1bed688920bf640b10",
+    "client/player/replica-backend.mjs": "8d4a7dc9a34427b7fbf695141451f1ac8509bba0fbb30bc367d82a41ae9a8329",
     "client/store.mjs": "e7c001db90f4d9bbea75ad898a66675b11463ac5dcee4ba73bd528857e00cffa",
     "client/player/study-sessions.mjs": "e6067b6172fcad7c0d4ec789c9d1284f01be633cdb2f4737a280bd03aadaf91c",
     "client/app/local-budget.mjs": "f561b0f793d160cd5de57f52fca5a52025ae2973de7e8b7333af77c1012d6fbd",
@@ -63,13 +63,13 @@
     },
     {
       "path": "client/app/app.css",
-      "bytes": 69738,
-      "sha256": "400fd30df5fdec2d699caceac56c938d6ff93b2a435b1062d4c5919b6a44d6a7"
+      "bytes": 73489,
+      "sha256": "11af499d192567b94f1510fa5d96d445b6831a74400f69445fa570bff94b6c63"
     },
     {
       "path": "client/app/app.mjs",
-      "bytes": 285814,
-      "sha256": "3728a034d629584d4a19a602c0cab2107e7e67e23c4790e9acb86b2e962a7d59"
+      "bytes": 334271,
+      "sha256": "06122914ac08336f7026b829cc6dca929970ab204ca05e5f89426e150c7e6e4f"
     },
     {
       "path": "client/app/audio-pack-admission.d.mts",
@@ -98,8 +98,8 @@
     },
     {
       "path": "client/app/audio-pack-source.mjs",
-      "bytes": 26335,
-      "sha256": "26cbec1485e78873aee762636595ca5a264e2fba7e89e09d40a5491e9cb56de7"
+      "bytes": 26556,
+      "sha256": "550f6ef4d4a68bcaf811c0ae3d148999c4fa5dc38e32a16f4e79a3669b1ac46c"
     },
     {
       "path": "client/app/audio-release.d.mts",
@@ -158,8 +158,8 @@
     },
     {
       "path": "client/app/dictionary-loader.mjs",
-      "bytes": 2361,
-      "sha256": "43a38017f3cdb31b960ff2ee4a4fa5fc2bfe5d94ee5f937434731d4de1c86b2b"
+      "bytes": 22325,
+      "sha256": "3b2a9b24c821253ba118ae44d95a3e280f2e1f829fbb35d8eff295c69ffb16ce"
     },
     {
       "path": "client/app/ear.mjs",
@@ -1542,6 +1542,11 @@
       "sha256": "37e0b6949f88ca82a5202c8377c563bb07a6d3443e4f2eb6a5c02bef72945a84"
     },
     {
+      "path": "client/audio/session-preloader.mjs",
+      "bytes": 17582,
+      "sha256": "9f4beda1159f4dfbf3a56007b328ac244464f7f591177346bc6f550c2820ca2e"
+    },
+    {
       "path": "client/audio/speak-join.mjs",
       "bytes": 1494,
       "sha256": "835bfcd5c3dc5bb6252023d5b71ed4bcccd987aa802c43c0be54df01a4bb5b9c"
@@ -1593,8 +1598,8 @@
     },
     {
       "path": "client/engine.mjs",
-      "bytes": 6569,
-      "sha256": "5253648cf520052ffd76feacdcf6e9d3ee60d34914a003e167362d6fe5d025fc"
+      "bytes": 7607,
+      "sha256": "418fa127d1d93392f7d712bd0f31ed8764b9a0c2c240f954773eb51b0519df7d"
     },
     {
       "path": "client/grammar/grammar.css",
@@ -1653,8 +1658,18 @@
     },
     {
       "path": "client/player/dictionary.mjs",
-      "bytes": 7385,
-      "sha256": "669a59e34789d5a6d85adda65ec583e8211e3a33f4c9fd2757f02e07d248e101"
+      "bytes": 38203,
+      "sha256": "c2a1f1fd1cf40771f3d70385d28436c745231559c38bb78dcc604e5d9702b354"
+    },
+    {
+      "path": "client/player/hesitation-v2.mjs",
+      "bytes": 16139,
+      "sha256": "7dae313ea58bdac4699cb9f6ae8c83196079991f2a1b917334d6a8b92fefc479"
+    },
+    {
+      "path": "client/player/intent-journal.mjs",
+      "bytes": 86925,
+      "sha256": "bdd589f84e435551a5eed9e758e1e9e92b06d19d13ed590ce1e74d9376f3d4b2"
     },
     {
       "path": "client/player/kinsoku.mjs",
@@ -1692,9 +1707,14 @@
       "sha256": "6a65c701e7eb959766780e84ddff4b24463591d15219a868f4256f2a8f5bbc86"
     },
     {
+      "path": "client/player/reading-encounters.mjs",
+      "bytes": 18401,
+      "sha256": "eba6e056fbf37e7835501d283899f4e8f5a2eba88d95700a8ed3c0ee6198b2e0"
+    },
+    {
       "path": "client/player/replica-backend.mjs",
-      "bytes": 40216,
-      "sha256": "ac69f4c66cd1e0bdc658119d843a7e048f36c219cca16f1bed688920bf640b10"
+      "bytes": 45710,
+      "sha256": "8d4a7dc9a34427b7fbf695141451f1ac8509bba0fbb30bc367d82a41ae9a8329"
     },
     {
       "path": "client/player/rest-day-evidence.mjs",
@@ -1812,5 +1832,5 @@
       "sha256": "adab18734248871867be9cf62fa25b58cce3f3f37a34a81e714b0b1b26e10dba"
     }
   ],
-  "closureSha256": "05a29f8c5ec515fa019b7f329d8bcc3f650a36f2481af5ce065b5b25e2982827"
+  "closureSha256": "31c1d8aa3bec078a60ad11f17e42c2df092d42606560311792a29994bd5257e8"
 }

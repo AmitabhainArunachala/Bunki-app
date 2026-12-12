@@ -33,7 +33,7 @@ const at = 1762300800000;
 
 // ---- the shipped data, loaded once; expectations computed from it --------------------------------------------------
 const dictionary = { core: JSON.parse(readFileSync(join(DATA, 'share_alike', 'dict.json'), 'utf8')), index: JSON.parse(readFileSync(join(DATA, 'share_alike', 'dict-v2', 'index.json'), 'utf8')), shards: {} };
-const parts = { graph: JSON.parse(readFileSync(join(DATA, 'parts-graph', 'graph.json'), 'utf8')), unmapped: JSON.parse(readFileSync(join(DATA, 'parts-graph', 'unmapped.json'), 'utf8')) };
+const parts = { graph: JSON.parse(readFileSync(join(DATA, 'share_alike', 'parts-graph', 'graph.json'), 'utf8')), unmapped: JSON.parse(readFileSync(join(DATA, 'share_alike', 'parts-graph', 'unmapped.json'), 'utf8')) };
 const partByLiteral = new Map(parts.graph.parts.map((p) => [p.literal, p]));
 const componentsOf = (id) => parts.graph.relations.filter((r) => r.kind === 'component' && r.from === id).map((r) => r.to);
 const familyOf = (id) => parts.graph.relations.filter((r) => r.kind === 'component' && r.to === id).map((r) => r.from);

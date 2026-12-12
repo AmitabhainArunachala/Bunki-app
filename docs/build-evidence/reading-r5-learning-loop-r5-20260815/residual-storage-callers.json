@@ -1,14 +1,14 @@
 {
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "authorityHeadAtCut": "ac880aff052991b230dfdd9b7f39267ae764a05f",
   "authorityTreeAtCut": "8a2636c7a47c1e3ba43c333921b818bed38c405a",
   "source": "prototypes/corridor/corridor.js",
   "classification": "DOCUMENTED_RESIDUAL_DIRECT_SAVE_CALLERS",
-  "schemaNote": "schemaVersion 3 (RENKAN R3-C, P0-4 sweep): every remaining direct saveStore() caller now carries an explicit disposition. The 14 learner-state-mutating callers of schemaVersion 2 were converted to commitStorePatch (copy, validate, persist, then publish — rollback is free because the live roots are never touched before the durability boundary). What remains is UI preference state and the observation debounce flush, each documented at the call site. lineAfterPatch values are a line-pin against the CURRENT corridor.js and are recomputed by verify-corridor-storage-integrity.mjs on every landing. Recomputed 2026-09-21 (KAGAMI 二補) against main @ 11594593; the sixth caller (reference return bookmark) arrived with #92.",
+  "schemaNote": "schemaVersion 4 (PR-0 foundation): replaces brittle lineAfterPatch integers with AST-derived { functionName, callSiteHash } signatures computed from prototypes/corridor/corridor.js via TypeScript's AST parser (ts.createSourceFile). Each callSiteHash is SHA-256 of `${functionName}\\0${operation}\\0${normalizedEnclosingStatement}`, making verification invariant to line shifts. All historical RENKAN R3-C saveStore() and direct bypass disposition metadata from schemaVersion 3 are preserved intact without lineAfterPatch pins; live direct localStorage.{getItem,setItem,removeItem}(STORE_KEY, ...) call sites are pinned in directStoreKeyCallSites and enforced by prototypes/corridor/tools/verify-corridor-storage-integrity.mjs.",
   "count": 6,
+  "directStoreKeyCallSiteCount": 7,
   "callers": [
     {
-      "lineAfterPatch": 1425,
       "surface": "observation debounce flush",
       "learnerRootsMutatedBeforeUncheckedSave": [
         "obslog"
@@ -18,10 +18,10 @@
       ],
       "saveResultConsumed": false,
       "disposition": "retained-debounced-evidence-flush",
-      "dispositionNote": "The flush persists rows already published to the session ledger; the 1.2s debounce (+ pagehide/visibility flush) is the documented session-ahead-of-durability window for burst-arriving observations. A rollback would DROP evidence; instead a failed save surfaces the storage alert and the rows remain in S.obslog for the next flush or any envelope write to carry."
+      "dispositionNote": "The flush persists rows already published to the session ledger; the 1.2s debounce (+ pagehide/visibility flush) is the documented session-ahead-of-durability window for burst-arriving observations. A rollback would DROP evidence; instead a failed save surfaces the storage alert and the rows remain in S.obslog for the next flush or any envelope write to carry.",
+      "retiredInNativeRecordMigration": true
     },
     {
-      "lineAfterPatch": 2622,
       "surface": "reader scroll debounce",
       "learnerRootsMutatedBeforeUncheckedSave": [
         "readerPos"
@@ -31,10 +31,10 @@
       ],
       "saveResultConsumed": false,
       "disposition": "retained-ui-preference",
-      "dispositionNote": "readerPos is a reading-position bookmark, not learner evidence; a lost write costs one scroll offset."
+      "dispositionNote": "readerPos is a reading-position bookmark, not learner evidence; a lost write costs one scroll offset.",
+      "retiredInNativeRecordMigration": true
     },
     {
-      "lineAfterPatch": 2676,
       "surface": "reference return bookmark",
       "learnerRootsMutatedBeforeUncheckedSave": [
         "readerPos"
@@ -45,10 +45,10 @@
       ],
       "saveResultConsumed": false,
       "disposition": "retained-ui-preference",
-      "dispositionNote": "Same bookmark root, written when a transient navigation return frame (reference library / search detour, #92) lands back on the article at the exact line being left. Added to the ledger by KAGAMI 二補 (2026-09-21): #92 introduced the caller without recomputing this pin, and the suite went red on main unseen."
+      "dispositionNote": "Same bookmark root, written when a transient navigation return frame (reference library / search detour, #92) lands back on the article at the exact line being left. Added to the ledger by KAGAMI 二補 (2026-09-21): #92 introduced the caller without recomputing this pin, and the suite went red on main unseen.",
+      "retiredInNativeRecordMigration": true
     },
     {
-      "lineAfterPatch": 2828,
       "surface": "app Back from reader",
       "learnerRootsMutatedBeforeUncheckedSave": [
         "readerPos"
@@ -56,10 +56,10 @@
       "sessionRootsMutatedBeforeOrAfterUncheckedSave": [],
       "saveResultConsumed": false,
       "disposition": "retained-ui-preference",
-      "dispositionNote": "Same bookmark root as the scroll debounce, written at the exact line being left."
+      "dispositionNote": "Same bookmark root as the scroll debounce, written at the exact line being left.",
+      "retiredInNativeRecordMigration": true
     },
     {
-      "lineAfterPatch": 3685,
       "surface": "reader display dials",
       "learnerRootsMutatedBeforeUncheckedSave": [
         "dials"
@@ -69,10 +69,10 @@
       ],
       "saveResultConsumed": false,
       "disposition": "retained-ui-preference",
-      "dispositionNote": "Display dials (kanji/furigana/spacing) are presentation preferences; the session keeps working unpersisted and the alert names any failure."
+      "dispositionNote": "Display dials (kanji/furigana/spacing) are presentation preferences; the session keeps working unpersisted and the alert names any failure.",
+      "retiredInNativeRecordMigration": true
     },
     {
-      "lineAfterPatch": 16384,
       "surface": "lists tray door bookmark",
       "learnerRootsMutatedBeforeUncheckedSave": [
         "readerPos"
@@ -82,7 +82,8 @@
       ],
       "saveResultConsumed": false,
       "disposition": "retained-ui-preference",
-      "dispositionNote": "Same bookmark root, written when the tray opens over an article."
+      "dispositionNote": "Same bookmark root, written when the tray opens over an article.",
+      "retiredInNativeRecordMigration": true
     }
   ],
   "sweepP04": {
@@ -106,20 +107,85 @@
     ],
     "retainedRule": "UI reading-position bookmarks and display dials are preferences, not learner evidence; the observation debounce flush persists rows already published to the session ledger and retries on the next flush — failure surfaces the storage alert. Everything that mutates deck, schedule, evidence, capture, lists, lesson, or AI-shelf roots rides commitStorePatch."
   },
-  "directLearnerStoreBypasses": [
+  "directStoreKeyCallSites": [
     {
-      "lineAfterPatch": 5393,
+      "functionName": "loadStore",
+      "operation": "getItem",
+      "keyExpression": "STORE_KEY",
+      "callSiteHash": "f6fc7cd7d8190a989d126a17f78a4a4c915999588c0d5f91aaf6765f8f2790fd",
+      "surface": "legacy learner-record read-only hydration and quarantine",
+      "disposition": "retained-legacy-migration-read",
+      "dispositionNote": "Reads legacy STORE_KEY bytes inside try/catch; malformed, inaccessible, or unsupported envelopes quarantine S.storeReadOnly without writing."
+    },
+    {
+      "functionName": "openAppRecord",
+      "operation": "getItem",
+      "keyExpression": "STORE_KEY",
+      "callSiteHash": "7a6b6e501aa8c6270997439d001ecbe465b11ecd44b51005796f713bb9a4e4e0",
+      "surface": "native record boot legacy-source inspection",
+      "disposition": "retained-legacy-migration-read",
+      "dispositionNote": "Checks whether legacy STORE_KEY bytes exist before deciding legacy-mode adoption and binding creation."
+    },
+    {
+      "functionName": "openAppRecord",
+      "operation": "getItem",
+      "keyExpression": "STORE_KEY",
+      "callSiteHash": "39b71c76ec681dcb2ee0642a62d2a9ac3650457446719a741fecfc11bbacd060",
+      "surface": "first-boot empty-source CAS guard before initialization",
+      "disposition": "retained-first-boot-cas-guard",
+      "dispositionNote": "Re-reads STORE_KEY immediately before initializing an empty installation and aborts with source-changed if concurrent bytes appeared."
+    },
+    {
+      "functionName": "openAppRecord",
+      "operation": "setItem",
+      "keyExpression": "STORE_KEY",
+      "callSiteHash": "a667ffb6b63bbbb2e878bee22c14f4462cc2ecaecb1f218efae948ceb1a7e12f",
+      "surface": "first-boot empty legacy-source initialization",
+      "disposition": "retained-first-boot-seed-write",
+      "dispositionNote": "Executes only on a brand-new installation when raw === null and the immediate CAS re-check confirms STORE_KEY is still absent; existing records stay byte-exact."
+    },
+    {
+      "functionName": "openAppRecord",
+      "operation": "getItem",
+      "keyExpression": "STORE_KEY",
+      "callSiteHash": "5f86f6641ab378c4f3c446ed3472c629344829351e188763c2fe4762e3ec5767",
+      "surface": "native record boot post-recovery legacy-source verification",
+      "disposition": "retained-legacy-migration-read",
+      "dispositionNote": "Reads back STORE_KEY after recovery/seed to validate the envelope strictly via validStoreEnvelope before opening the native record controller."
+    },
+    {
+      "functionName": "recoverRecordImport",
+      "operation": "getItem",
+      "keyExpression": "STORE_KEY",
+      "callSiteHash": "5d7afee1843450b73387ba0742f24b25d8b90a6b204bd09464858301b16ed016",
+      "surface": "interrupted import-journal legacy-source snapshot",
+      "disposition": "retained-import-recovery-read",
+      "dispositionNote": "Snapshots legacy STORE_KEY text inside the IndexedDB recovery transaction to match beforeText/afterText without mutating STORE_KEY."
+    },
+    {
+      "functionName": "recoverRecordImport",
+      "operation": "getItem",
+      "keyExpression": "STORE_KEY",
+      "callSiteHash": "9d1a402fb93b832d41f65cbc56bf155c1bf1cecc9ca16da0a937ca7b6df4a74c",
+      "surface": "interrupted import-journal legacy-source stability check",
+      "disposition": "retained-import-recovery-read",
+      "dispositionNote": "Verifies STORE_KEY remained byte-identical across the IndexedDB transaction callback before finalizing or rolling back an interrupted archive import."
+    }
+  ],
+  "historicalDirectLearnerStoreBypasses": [
+    {
       "surface": "learner-record export",
       "operation": "getItem",
       "keyExpression": "STORE_KEY",
-      "risk": "Direct read is outside quarantine and can throw before export feedback."
+      "risk": "Direct read is outside quarantine and can throw before export feedback.",
+      "retiredInNativeRecordMigration": true
     },
     {
-      "lineAfterPatch": 5632,
       "surface": "learner-record import",
       "operation": "setItem",
       "keyExpression": "STORE_KEY",
-      "risk": "Direct replacement bypasses candidate construction and performs only weak envelope validation."
+      "risk": "Direct replacement bypasses candidate construction and performs only weak envelope validation.",
+      "retiredInNativeRecordMigration": true
     }
   ],
   "excludedOtherLocalStorageKeys": [

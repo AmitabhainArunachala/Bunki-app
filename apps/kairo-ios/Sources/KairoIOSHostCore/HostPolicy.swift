@@ -16,11 +16,25 @@ public enum HostPolicy {
             accountId.dropFirst(14) != learnerId.dropFirst(14)
     }
 
+    public static let allowedSubframePaths: Set<String> = [
+        "/decks/player/shared-frame.html",
+    ]
+
     public static func isAppURL(_ url: URL?) -> Bool {
         guard let url, cleanURL(url.absoluteString), url.scheme == "http",
               url.host == "localhost", url.port == Int(port),
               url.user == nil, url.password == nil else { return false }
         return true
+    }
+
+    public static func isAppSubframeURL(_ url: URL?) -> Bool {
+        guard isAppURL(url), let url else { return false }
+        let raw = url.absoluteString
+        let lower = raw.lowercased()
+        guard !raw.contains("/../"), !raw.contains("/./"),
+              !lower.contains("%2e"), !lower.contains("%2f"), !lower.contains("%5c"),
+              !raw.contains("//decks/") else { return false }
+        return allowedSubframePaths.contains(url.path)
     }
 
     public static func isAppBlobURL(_ url: URL?) -> Bool {

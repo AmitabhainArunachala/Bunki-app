@@ -168,7 +168,7 @@ html[data-live-depth='1']:is([data-room='tray'], [data-room='list'], [data-room=
 }
 /* what stands on the ground, in a room or on a word's or a character's page */
 html[data-live-depth='1']:is([data-room='tray'], [data-room='list'], [data-room='learn'], [data-room='me'], [data-room='shelf'], [data-room='search']) body:not([data-view='drift']):not(.zen) #app > main,
-html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader)) {
+html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) {
   /* quiet print takes a little more ink, so it still clears 4.5:1 on the deeper ground */
   --faint: var(--dp-quiet);
   --faint-2: var(--dp-quiet);
@@ -277,33 +277,6 @@ html[data-live-depth='1'][data-room='tray']:not(#\#) body:not([data-view='drift'
 }
 html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])[data-room='tray']:not(#\#) body:not([data-view='drift']) #app > main > .today-hero > .today-universe { color: var(--ink); }
 
-/* ---- 札 what you act on: the lines under the word are slips ---- */
-html[data-live-depth='1'][data-room='tray'] body:not([data-view='drift']) .today-line > :is(#review-start:not(.quiet), .today-then) {
-  width: calc(100% + 20px);
-  margin-inline: -10px;
-  padding-inline: 12px;
-  border-color: transparent;
-  border-radius: var(--radius-control);
-  background: var(--dp-slip);
-  box-shadow: inset 0 1px 0 var(--dp-catch), var(--dp-shadow-slip);
-  transition: transform var(--motion-ma) var(--ease-standard), box-shadow var(--motion-ma) var(--ease-standard);
-}
-/* red is the thread: the next thing to do carries it, nothing else does */
-html[data-live-depth='1'][data-room='tray'] body:not([data-view='drift']) .today-line > #review-start:not(.quiet),
-html[data-live-depth='1'][data-room='tray'] body:not([data-view='drift']) .today-line:not(:has(> #review-start:not(.quiet))) > .today-then { --dp-edge: var(--red); }
-html[data-live-depth='1'][data-room='tray'] body:not([data-view='drift']) .today-line > #review-start:not(.quiet):not(:last-child) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-html[data-live-depth='1'][data-room='tray'] body:not([data-view='drift']) .today-line > #review-start:not(.quiet) + .today-then { border-top-left-radius: 0; border-top-right-radius: 0; }
-@media (hover: hover) {
-  html[data-live-depth='1'][data-room='tray'] body:not([data-view='drift']) .today-line > :is(#review-start:not(.quiet), .today-then):hover:where(:not(:disabled)) {
-    transform: translateY(-1px);
-    box-shadow: inset 0 1px 0 var(--dp-catch), var(--dp-shadow-slip-up);
-  }
-}
-html[data-live-depth='1'][data-room='tray'] body:not([data-view='drift']) .today-line > :is(#review-start:not(.quiet), .today-then):active:where(:not(:disabled)) {
-  transform: translateY(0);
-  box-shadow: inset 0 1px 0 var(--dp-catch), var(--dp-shadow-slip-down);
-}
-
 /* ---- 窪 what you write into is sunk, in every room ---- */
 html[data-live-depth='1']:is([data-room='tray'], [data-room='list'], [data-room='learn'], [data-room='me'], [data-room='shelf'], [data-room='search']) body:not([data-view='drift']) #app > main :is(.record-note-input, .search-field, .list-maker-field):not(:focus) {
   /* on the ground the full wash; on a sheet half of it (the plane says which), the inner top shadow kept */
@@ -320,17 +293,17 @@ html[data-live-depth='1']:is([data-room='tray'], [data-room='list'], [data-room=
    The headword stands lit in a night window on the red thread, like the character on its page;
    under it the ground is deeper paper, the doors are slips, the dictionary is a sheet.
    ===================================================================================== */
-html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader)) {
+html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) {
   background-color: var(--dp-ground);
   background-image: var(--dp-fibre), radial-gradient(110% 62% at 22% -8%, var(--dp-ground-lit), transparent 72%);
   background-size: 360px 360px, auto;
   background-attachment: local, scroll;
 }
-html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader)) > .scale-thread { box-shadow: 0 1px 0 color-mix(in oklab, var(--dp-shade) 16%, transparent), 0 10px 16px -12px color-mix(in oklab, var(--dp-shade) 50%, transparent); }
-html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader)) > .scale-thread .scale-current { color: var(--red); }
+html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) > .scale-thread { box-shadow: 0 1px 0 color-mix(in oklab, var(--dp-shade) 16%, transparent), 0 10px 16px -12px color-mix(in oklab, var(--dp-shade) 50%, transparent); }
+html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) > .scale-thread .scale-current { color: var(--red); }
 /* ---- 窪 the headword, its sound and what you know of it: one night window, three stacked panes ---- */
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > :is(h2.headword, p.reading, p.depth-basis) { position: relative; }
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > :is(h2.headword, p.reading, p.depth-basis)::before {
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > :is(h2.headword, p.reading, p.depth-basis) { position: relative; }
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > :is(h2.headword, p.reading, p.depth-basis)::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -339,7 +312,7 @@ html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph
   box-shadow: none;
   pointer-events: none;
 }
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > h2.headword::before {
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > h2.headword::before {
   top: -12px;
   bottom: -3px;
   background:
@@ -347,8 +320,8 @@ html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph
     linear-gradient(180deg, var(--dp-night) 0%, var(--dp-night-mid) 100%);
   box-shadow: inset 0 10px 14px -8px color-mix(in oklab, #000 70%, transparent);
 }
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > p.reading::before { bottom: -13px; }
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > p.depth-basis::before {
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > p.reading::before { bottom: -13px; }
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > p.depth-basis::before {
   bottom: -16px;
   background: linear-gradient(180deg, var(--dp-night-mid) 0%, var(--dp-night-foot) 100%);
   box-shadow:
@@ -356,30 +329,30 @@ html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph
     0 1px 0 var(--dp-catch),
     0 24px 30px -22px color-mix(in oklab, var(--dp-shade) 70%, transparent);
 }
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > h2.headword,
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > h2.headword :is(.japanese-lookup-text, .japanese-lookup-word, .ja-unit, rt) { color: var(--dp-star); }
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > h2.headword { text-shadow: 0 0 28px color-mix(in oklab, var(--dp-night-glow) 85%, transparent); }
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > h2.headword,
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > h2.headword :is(.japanese-lookup-text, .japanese-lookup-word, .ja-unit, rt) { color: var(--dp-star); }
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > h2.headword { text-shadow: 0 0 28px color-mix(in oklab, var(--dp-night-glow) 85%, transparent); }
 /* sound takes the look's cool tone, lifted to read in the night */
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > p.reading,
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > p.reading :is(.japanese-lookup-text, .japanese-lookup-word, .ja-unit) { color: var(--dp-night-read); }
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > p.depth-basis .depth-basis-said { color: color-mix(in oklab, var(--dp-star) 80%, var(--dp-night-mid)); }
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > p.depth-basis + .eyebrow { border-top-color: transparent; }
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > p.reading,
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > p.reading :is(.japanese-lookup-text, .japanese-lookup-word, .ja-unit) { color: var(--dp-night-read); }
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > p.depth-basis .depth-basis-said { color: color-mix(in oklab, var(--dp-star) 80%, var(--dp-night-mid)); }
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > p.depth-basis + .eyebrow { border-top-color: transparent; }
 /* a word's facts line (the build of 23:38) stands between its reading and what you know of it, as one more pane of this
    window (the app's tighten.css draws that pane). The app still pulls the next line up by 12 px, as it did when that line
    followed the reading's own gap, and so lays the two lines over each other: with the design on, the line keeps clear */
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > p.entry-facts + p.depth-basis { margin-top: 0; }
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > p.entry-facts + p.depth-basis { margin-top: 0; }
 /* the headword's listen mark stands in the night window: it takes the reading's tone (while it speaks, the app's gold) */
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > .voice-say[data-voice-say='entry-headword']:not(.is-speaking) { color: var(--dp-night-read); }
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > .voice-say[data-voice-say='entry-headword']:not(.is-speaking) { color: var(--dp-night-read); }
 /* ---- 札 the kanji in the word: doors on one slip; each character a small lit window ---- */
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > .entry-rows {
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > .entry-rows {
   margin-inline: -8px;
   padding-inline: 8px;
   border-radius: 12px;
   background: var(--dp-slip);
   box-shadow: inset 0 1px 0 var(--dp-catch), var(--dp-shadow-slip);
 }
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > .entry-rows > .entry-row:last-child { border-bottom-color: transparent; }
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > .entry-rows .row-glyph {
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > .entry-rows > .entry-row:last-child { border-bottom-color: transparent; }
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > .entry-rows .row-glyph {
   border-color: transparent;
   border-radius: 8px;
   background: linear-gradient(180deg, var(--dp-night) 0%, var(--dp-night-foot) 100%);
@@ -391,8 +364,8 @@ html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph
     0 1px 0 var(--dp-catch);
 }
 /* ---- 紙 what you read: the dictionary and the forms each lie on a sheet ---- */
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > :is(.senses, .conj-table) { position: relative; }
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > :is(.senses, .conj-table)::before {
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > :is(.senses, .conj-table) { position: relative; }
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > :is(.senses, .conj-table)::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -402,14 +375,14 @@ html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph
   box-shadow: inset 0 1px 0 var(--dp-catch), var(--dp-shadow-sheet);
   pointer-events: none;
 }
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > .conj-table::before { top: -2px; }
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > .conj-table::before { top: -2px; }
 /* an example is something you read too: each lies on its own sheet, its words where they were. The word in it keeps
    the look's red, which reads 5.6:1 on the sheet and only 3.7:1 on the ground. At night that red is lifted by the look's
    light ink on a lit plane (an example's sheet, a door's slip), as the app lifts its level marks at night: 浪 and 雷
    read 4.2 and 4.3 there */
 html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku']) #sheet :is(.example, .kanji-doors > .chip) { --red: color-mix(in srgb, var(--color-signal) 70%, var(--color-ink)); }
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > .example,
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > .more-examples > .example {
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > .example,
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > .more-examples > .example {
   margin-inline: -8px;
   padding-inline: 8px;
   border-bottom-color: transparent;
@@ -455,7 +428,7 @@ html[data-live-depth='1'] #sheet .hero:has(> .hero-glyph)::before {
   background: none;
   box-shadow: none;
 }
-html[data-live-depth='1'] #sheet .hero > .hero-glyph {
+html[data-live-depth='1'] #sheet :is(.hero, .kj-hero) > .hero-glyph {
   grid-column: 1;
   grid-row: 1;
   width: auto;
@@ -513,7 +486,7 @@ html[data-live-depth='1'] #sheet .hero:has(> .hero-glyph) :is(.shelf-meta, .entr
    the prototype layer's margin on one of them, which left that door 8 px short (lead, 22:21) */
 html[data-live-depth='1'] #sheet .kanji-doors > * { margin: 0; }
 /* ---- 札 the door to its world is the one slip on the red thread ---- */
-html[data-live-depth='1'] #sheet:has(.hero > .hero-glyph) #kanji-world-door { --dp-b-thread: var(--red); }
+html[data-live-depth='1'] #sheet:has(:is(.hero, .kj-hero) > .hero-glyph) #kanji-world-door { --dp-b-thread: var(--red); }
 /* ---- 紙 readings: a sheet; sound in the look's cool tone, an empty reading's dash included ---- */
 html[data-live-depth='1'] #sheet .hero:has(> .hero-glyph) ~ dl.kv {
   margin-top: 14px;
@@ -529,14 +502,14 @@ html[data-live-depth='1'] #sheet .hero:has(> .hero-glyph) ~ dl.kv dt {
   color: var(--faint);
 }
 html[data-live-depth='1'] #sheet .hero:has(> .hero-glyph) ~ dl.kv :is(dd, dd .on, .reading-item),
-html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader)) .row-reading { color: var(--ai); }
+html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) .row-reading { color: var(--ai); }
 html[data-live-depth='1'] #sheet .hero:has(> .hero-glyph) ~ p.fine {
   margin-top: 16px;
   font: 400 10.5px/1.5 'Roboto Mono', ui-monospace, monospace;
   letter-spacing: 0.05em;
 }
 /* ---- 窪 stroke order: a well you look into (lifted over the control family's paper card) ---- */
-html[data-live-depth='1']:not(#\#) #sheet:has(.hero > .hero-glyph) .stroke-door {
+html[data-live-depth='1']:not(#\#) #sheet:has(:is(.hero, .kj-hero) > .hero-glyph) .stroke-door {
   border: 0;
   border-radius: 12px;
   background: var(--dp-well);
@@ -583,6 +556,7 @@ html[data-live-depth='1'][data-room='me'] body:not([data-view='drift']):not(.zen
 }
 /* ---- 窪 the horizon: a night window; everything in it is re-inked in the lit tone ---- */
 html[data-live-depth='1'][data-room='me'] body:not([data-view='drift']):not(.zen) .me-n1 {
+  --me-plate-ground: var(--dp-night);
   --ink: var(--dp-star);
   --color-ink: var(--dp-star);
   --ink-2: color-mix(in oklab, var(--dp-star) 90%, var(--dp-night-mid));
@@ -602,7 +576,8 @@ html[data-live-depth='1'][data-room='me'] body:not([data-view='drift']):not(.zen
   --color-edge-strong: color-mix(in srgb, var(--dp-star) 30%, transparent);
   color: var(--dp-star);
   background:
-    radial-gradient(90% 120% at 50% 130%, color-mix(in oklab, var(--dp-night-glow) 42%, transparent), transparent 70%),
+    /* the glow keeps the reach it had on the taller plate (about 276 px), so a shorter plate does not band (colour rule C4) */
+    radial-gradient(90% max(120%, 276px) at 50% 130%, color-mix(in oklab, var(--dp-night-glow) 42%, transparent), transparent 70%),
     linear-gradient(180deg, var(--dp-night) 0%, var(--dp-night-foot) 100%);
   box-shadow:
     inset 0 1px 0 color-mix(in oklab, #000 60%, transparent),
@@ -659,27 +634,27 @@ html[data-live-depth='1'] :is(.today-sky, .me-n1, #sheet .hero:has(> .hero-glyph
   --dp-b-shade: 0 0 0 0 transparent;
   --dp-b-ink: var(--dp-star);
 }
-html[data-live-depth='1']:not(#\#):not(#\#) :is(html:is([data-room='tray'], [data-room='list'], [data-room='learn'], [data-room='me'], [data-room='shelf'], [data-room='search']) body:not(.zen) #app > main, #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader))) :where(.chip:not(.btn-primary, .btn-tertiary, .t-kanji, .t-word, .t-radical, .t-idiom, .pool-tag, .cat-chip, .exam-level-card), .btn-secondary, .take:is(.taken, .quiet, .focus-start), #sheet > button.take, .shelf-tools-toggle, .focus-mode):where(:not(:disabled, [aria-disabled='true'], [aria-pressed='true'], [aria-checked='true'], [aria-expanded='true'], .on, .is-on)) {
+html[data-live-depth='1']:not(#\#):not(#\#) :is(html:is([data-room='tray'], [data-room='list'], [data-room='learn'], [data-room='me'], [data-room='shelf'], [data-room='search']) body:not(.zen) #app > main, #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader))) :where(.chip:not(#export-store, #import-store, .btn-primary, .btn-tertiary, .t-kanji, .t-word, .t-radical, .t-idiom, .pool-tag, .cat-chip, .exam-level-card), .btn-secondary, .take:is(.taken, .quiet, .focus-start), #sheet > button.take, .shelf-tools-toggle, .focus-mode):where(:not(:disabled, [aria-disabled='true'], [aria-pressed='true'], [aria-checked='true'], [aria-expanded='true'], .on, .is-on)) {
   border-color: var(--dp-b-line);
   background: var(--dp-b-bg);
   color: var(--dp-b-ink, var(--color-ink));
   box-shadow: inset 3px 0 0 var(--dp-b-thread, transparent), var(--dp-b-shade);
 }
 /* a tile (a door to a kanji, a word, a part, an idiom) keeps its own wash and edge: on the ground the wash lies on slip paper */
-html[data-live-depth='1']:not(#\#):not(#\#) :is(html:is([data-room='tray'], [data-room='list'], [data-room='learn'], [data-room='me'], [data-room='shelf'], [data-room='search']) body:not(.zen) #app > main, #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader))) :where(.chip:is(.t-kanji, .t-word, .t-radical, .t-idiom)):where(:not([aria-pressed='true'], .on)) {
+html[data-live-depth='1']:not(#\#):not(#\#) :is(html:is([data-room='tray'], [data-room='list'], [data-room='learn'], [data-room='me'], [data-room='shelf'], [data-room='search']) body:not(.zen) #app > main, #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader))) :where(.chip:is(.t-kanji, .t-word, .t-radical, .t-idiom)):where(:not([aria-pressed='true'], .on)) {
   background-image: linear-gradient(var(--dp-b-bg), var(--dp-b-bg));
   background-blend-mode: multiply;
   box-shadow: var(--dp-b-shade);
 }
-html[data-live-depth='1']:not(#\#):not(#\#) :is(html:is([data-room='tray'], [data-room='list'], [data-room='learn'], [data-room='me'], [data-room='shelf'], [data-room='search']) body:not(.zen) #app > main, #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader))) :where(.take:not(.taken, .quiet, .focus-start), .btn-primary:not(.save-one), .chat-send):where(:not(:disabled, [class*='ww-'], #sheet > button.take)) {
+html[data-live-depth='1']:not(#\#):not(#\#) :is(html:is([data-room='tray'], [data-room='list'], [data-room='learn'], [data-room='me'], [data-room='shelf'], [data-room='search']) body:not(.zen) #app > main, #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader))) :where(.take:not(.taken, .quiet, .focus-start), .btn-primary:not(.save-one), .chat-send):where(:not(:disabled, [class*='ww-'], #sheet > button.take)) {
   box-shadow: var(--dp-a-face), var(--dp-shadow-slip);
 }
 /* both lift 1 px under the pointer and settle when pressed */
-html[data-live-depth='1']:not(#\#):not(#\#) :is(html:is([data-room='tray'], [data-room='list'], [data-room='learn'], [data-room='me'], [data-room='shelf'], [data-room='search']) body:not(.zen) #app > main, #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader))) :where(.chip, .btn-secondary, .take, .btn-primary, .chat-send, .shelf-tools-toggle, .focus-mode):where(:not(:disabled, [aria-disabled='true'], .pool-tag, .cat-chip, .save-one, [class*='ww-'])) {
+html[data-live-depth='1']:not(#\#):not(#\#) :is(html:is([data-room='tray'], [data-room='list'], [data-room='learn'], [data-room='me'], [data-room='shelf'], [data-room='search']) body:not(.zen) #app > main, #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader))) :where(.chip, .btn-secondary, .take, .btn-primary, .chat-send, .shelf-tools-toggle, .focus-mode):where(:not(:disabled, [aria-disabled='true'], .pool-tag, .cat-chip, .save-one, [class*='ww-'])) {
   transition: transform var(--motion-ma) var(--ease-standard), box-shadow var(--motion-ma) var(--ease-standard);
 }
 @media (hover: hover) {
-  html[data-live-depth='1']:not(#\#):not(#\#) :is(html:is([data-room='tray'], [data-room='list'], [data-room='learn'], [data-room='me'], [data-room='shelf'], [data-room='search']) body:not(.zen) #app > main, #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader))) :where(.chip, .btn-secondary, .take, .btn-primary, .chat-send, .shelf-tools-toggle, .focus-mode):where(:not(:disabled, [aria-disabled='true'], .pool-tag, .cat-chip, .save-one, [class*='ww-'])):hover:not(:active) { transform: translateY(-1px); }
+  html[data-live-depth='1']:not(#\#):not(#\#) :is(html:is([data-room='tray'], [data-room='list'], [data-room='learn'], [data-room='me'], [data-room='shelf'], [data-room='search']) body:not(.zen) #app > main, #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader))) :where(.chip, .btn-secondary, .take, .btn-primary, .chat-send, .shelf-tools-toggle, .focus-mode):where(:not(:disabled, [aria-disabled='true'], .pool-tag, .cat-chip, .save-one, [class*='ww-'])):hover:not(:active) { transform: translateY(-1px); }
 }
 
 /* =====================================================================================
@@ -718,17 +693,15 @@ html[data-live-depth='1'] body:not([data-view='drift']) #mini .mini-head {
    the character's tile and the sentence's door are hairline boxes of the one corner with the small shadow (the door's
    box is drawn round its words, which stay where they were); "Related words" is a word and takes no plane */
 html[data-live-depth='1'] body:not([data-view='drift']) #mini .mini-take { --elevation-press: var(--dp-a-face), var(--dp-b-shade); }
-html[data-live-depth='1'] body:not([data-view='drift']) #mini .mini-mark::before { border-radius: var(--radius-control); box-shadow: inset 0 0 0 1px var(--dp-b-line), var(--dp-b-shade); }
+html[data-live-depth='1'] body:not([data-view='drift']) #mini .mini-mark::before { content: none; }
 html[data-live-depth='1'] body:not([data-view='drift']) #mini .mini-kanji-glyph { border-color: var(--dp-b-line); border-radius: var(--radius-control); box-shadow: var(--dp-b-shade); }
 html[data-live-depth='1'] body:not([data-view='drift']) #mini .mini-web:has(+ .mini-sentence-wrap) { border-bottom-color: transparent; }
 html[data-live-depth='1'] body:not([data-view='drift']) #mini .mini-sentence-open { position: relative; }
 html[data-live-depth='1'] body:not([data-view='drift']) #mini .mini-sentence-open::before {
   content: '';
   position: absolute;
-  inset: 4px 8px 5px;
-  border: 1px solid var(--dp-b-line);
-  border-radius: var(--radius-control);
-  box-shadow: var(--dp-b-shade);
+  inset: 0 16px auto 18px;
+  border-top: var(--stroke-hairline, 1px) solid var(--color-line, var(--dp-b-line));
   pointer-events: none;
 }
 
@@ -796,22 +769,22 @@ html[data-live-depth='1'] #sheet:has(> p.sent-reader) > div.sent-keep { --elevat
    is the app's own fold row on hairlines; unfolded, what it holds is one sheet. A list of saved words is one ruled sheet; the band its doors stood
    in goes, and the doors stand on the page as every other door does.
    ===================================================================================== */
-html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader)) :is(.note, .sem-group) {
+html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) :is(.note, .sem-group) {
   border-color: transparent;
   border-radius: 12px;
   background: var(--dp-sheet);
   box-shadow: inset 0 1px 0 var(--dp-catch), var(--dp-shadow-card);
 }
-html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader)) .study-fold > .fold-head.open + .fold-body {
+html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) .study-fold > .fold-head.open + .fold-body {
   border-color: transparent;
   background: var(--dp-sheet);
   box-shadow: inset 0 1px 0 color-mix(in oklab, var(--dp-shade) 12%, transparent), var(--dp-shadow-card);
 }
 /* a source link the app left in the browser's own blue takes the look's 藍 */
-html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader)) a.fine { color: var(--color-accent); }
+html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) a.fine { color: var(--color-accent); }
 /* inside it, the schedule's even rows take a thin ink wash, and the card's preview is a well you look into */
-html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader)) .fold-body .sched tr:nth-child(even) td { background: color-mix(in oklab, var(--dp-well) 26%, var(--dp-sheet)); }
-html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader)) .fold-body .card-preview {
+html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) .fold-body .sched tr:nth-child(even) td { background: color-mix(in oklab, var(--dp-well) 26%, var(--dp-sheet)); }
+html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) .fold-body .card-preview {
   border-color: transparent;
   background: color-mix(in oklab, var(--dp-well) 50%, var(--dp-sheet));
   box-shadow:
@@ -870,7 +843,7 @@ html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen)
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .reader-card .reader-meta,
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .reader-card .reader-meta :is(span, time) { color: color-mix(in oklab, var(--dp-star) 70%, var(--dp-night)); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .reader-card .level-chip { border-color: color-mix(in oklab, var(--dp-star) 46%, transparent); background: none; color: var(--dp-star); }
-html[data-live-depth='1'][data-room='reader']:not(#\#) body[data-view='reader'] #app > main:has(> .dials) > .reader-card .dials-toggle { color: var(--dp-star); }
+html[data-live-depth='1'][data-room='reader']:not(#\#) body[data-view='reader'] #app > main:has(> .dials) > .reader-card .reader-head > :is(.dials-toggle, #layers-mark, .listen-row > .play-mark) { color: var(--dp-star); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .dials { background: var(--dp-sheet); box-shadow: inset 0 1px 0 var(--dp-catch), var(--dp-shadow-card); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .dials .seg {
   background: color-mix(in oklab, var(--dp-well) 50%, var(--dp-sheet));
@@ -890,7 +863,7 @@ html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen)
   html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > #reader.reader { border-top-color: transparent; background: none; box-shadow: none; }
 }
 @media (min-width: 900px) {
-  html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > #reader.reader .reader-prose { font-size: 21px; line-height: 42px; }
+  html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > #reader.reader .reader-prose { --reading-step: 21; font-size: var(--type-reading); line-height: 2; }
 }
 
 /* ==== depth/kanji.css ==== */
@@ -955,20 +928,16 @@ html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > ma
   --color-muted: color-mix(in oklab, var(--dp-star) 68%, var(--dp-night));
   --color-accent: var(--dp-night-read);
   --ink: var(--dp-star);
-  --cover-lap: 118px;
   position: relative;
   z-index: 1;
-  /* a short headline still covers the whole lap: the card is never shorter than its overlap with the picture,
-     and its words sit at the foot of the cover */
+  /* the headline stands under the picture, never over it: the cover fades into the night the headline is set on */
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  min-height: var(--cover-lap);
-  margin-top: calc(-1 * var(--cover-lap));
+  margin-top: 0;
   border: 0;
   border-radius: 0;
   color: var(--dp-star);
-  background: linear-gradient(180deg, transparent 0, var(--dp-night) var(--cover-lap), var(--dp-night-mid) 100%);
+  background: linear-gradient(180deg, var(--dp-night) 0, var(--dp-night-mid) 100%);
   box-shadow: 0 1px 0 var(--dp-catch), 0 22px 28px -22px color-mix(in oklab, var(--dp-shade) 70%, transparent);
 }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card > h1.view-title {
@@ -990,13 +959,13 @@ html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > ma
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .reader-meta > * { color: color-mix(in oklab, var(--dp-star) 70%, var(--dp-night)); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .reader-meta .date-abs { color: inherit; }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .level-chip { color: var(--dp-star); border-color: color-mix(in oklab, var(--dp-star) 46%, transparent); background: none; }
-html[data-live-depth='1'][data-room='reader']:not(#\#) body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .dials-toggle { color: var(--dp-star); }
+html[data-live-depth='1'][data-room='reader']:not(#\#) body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .reader-head > :is(.dials-toggle, #layers-mark, .listen-row > .play-mark) { color: var(--dp-star); }
 /* a phone: edge to edge */
 @media (max-width: 520px) {
-  html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero { height: clamp(196px, calc(100svh - 632px), 300px); }
+  html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero { height: clamp(104px, 15svh, 132px); }
   html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card {
     margin-inline: calc(50% - 50vw);
-    padding: 0 20px 12px 23px;
+    padding: 0 16px 2px 20px;
   }
   html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card > h1.view-title { font-size: 26px; line-height: 40px; }
 }
@@ -1025,12 +994,11 @@ html[data-live-depth='1'][data-room='reader'] body:not([data-view='drift']):not(
     overflow: clip;
   }
   html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero {
-    height: clamp(320px, 38svh, 440px);
+    height: clamp(180px, 24svh, 260px);
     margin: 0 calc(-1 * var(--rd-pad)) 0;
     border-radius: 0;
   }
   html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card {
-    --cover-lap: 178px;
     margin-inline: calc(-1 * var(--rd-pad));
     margin-bottom: 22px;
     padding: 0 var(--rd-pad) 18px calc(var(--rd-pad) + 16px);
@@ -1043,6 +1011,32 @@ html[data-live-depth='1'][data-room='reader'] body:not([data-view='drift']):not(
   html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > #reader.reader::before { content: none; }
 }
 
+/* In the landscape reading column the cover occupies the left margin.
+   Keep the title on its image and let long titles extend below the print. */
+@media (orientation: landscape) and (min-width: 521px) and (max-height: 540px) {
+  html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:not(:has(> .dials)) {
+    --rd-pad: var(--s2, 16px);
+    margin-top: 0;
+    padding: var(--s1, 8px) var(--rd-pad) 96px;
+  }
+  html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero {
+    height: clamp(96px, 32svh, 144px);
+    margin: 0;
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+  }
+  html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card {
+    --cover-lap: 40px;
+    margin: calc(-1 * var(--cover-lap)) 0 8px;
+    padding: 10px var(--s1, 8px) 8px;
+    border-radius: 0 0 var(--radius-card) var(--radius-card);
+  }
+  html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card > h1.view-title {
+    font-size: var(--type-reading);
+    line-height: 1.5;
+  }
+}
+
+
 /* =====================================================================================
    3 · Learn opens on a desk at night: one deck under a lamp (lead, 2026-11-10 21:25)
    The room you study in is dark with one lit card. Its doorway is the same: the deck lies under a pool of
@@ -1050,7 +1044,8 @@ html[data-live-depth='1'][data-room='reader'] body:not([data-view='drift']):not(
    ===================================================================================== */
 html[data-live-depth='1']:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app > main > .learn-stage {
   background:
-    radial-gradient(84% 40% at 50% 37%, color-mix(in oklab, var(--dp-night-glow) 46%, transparent) 0, transparent 72%),
+    /* the pool of light keeps the reach it had on the taller stage (about 186 px), so the shorter stage does not band (C4) */
+    radial-gradient(84% max(40%, 186px) at 50% 37%, color-mix(in oklab, var(--dp-night-glow) 46%, transparent) 0, transparent 72%),
     linear-gradient(180deg, var(--dp-deep-2) 0%, var(--dp-deep) 46%, var(--dp-deep-2) 100%);
 }
 html[data-live-depth='1']:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-stage .learn-ghost { display: none; }
@@ -1078,52 +1073,19 @@ html[data-live-depth='1']:is([data-room='learn'], [data-room='tests']):not(#\#) 
   background: none;
 }
 
-/* =====================================================================================
-   4 · "I know this" and "Not yet" answer in the study card's own hand (lead, 2026-11-10 21:27)
-   They are the two answers the study engine needs about a new word. The card's four answer keys are the
-   standard: a quiet translucent key with one coloured top edge. Here the same key, two of them, the width
-   of the word's night window. Green edge for known, amber for not yet; the pressed one fills with its colour.
-   ===================================================================================== */
-html[data-live-depth='1']:not(#\#) #sheet:has(> h2.headword) > p.depth-basis:has(> .depth-word) {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  align-items: stretch;
-}
-html[data-live-depth='1']:not(#\#) #sheet:has(> h2.headword) > p.depth-basis:has(> .depth-word) > .depth-basis-said { grid-column: 1 / -1; }
-html[data-live-depth='1']:not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word {
-  --answer: oklch(0.878 0.14 150);
-  min-height: 48px;
-  margin: 0;
-  padding: 0 12px;
-  border: 1px solid color-mix(in srgb, var(--dp-star) 18%, transparent);
-  border-top: 2px solid var(--answer);
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--dp-star) 6%, transparent);
-  color: var(--dp-star);
-  font: 500 15px/1.2 var(--font-ui);
-  letter-spacing: 0.01em;
-  text-decoration: none;
-  box-shadow: none;
-}
-html[data-live-depth='1']:not(#\#) #sheet:has(> h2.headword) > p.depth-basis > #depth-not-yet { --answer: oklch(0.878 0.14 75); }
-html[data-live-depth='1']:not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word[aria-pressed='true'] {
-  border-color: color-mix(in oklch, var(--answer) 45%, transparent);
-  border-top-color: var(--answer);
-  background: color-mix(in oklch, var(--answer) 16%, transparent);
-}
-@media (hover: hover) {
-  html[data-live-depth='1']:not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word:hover { background: color-mix(in srgb, var(--dp-star) 11%, transparent); }
-}
+/* 4 · "I know this" and "Not yet": the two answers are one quiet two-option control in the word page's lacquer block (rooms/words.css) */
 
 /* =====================================================================================
    5 · the first screen's words carry more ink (lead, 2026-11-10 21:29)
    The drifting words keep their three blues, their sizes and their fades; each blue is deepened and the
    strokes are a step heavier, so the field reads before the chrome does. The layer itself is not touched.
+   A tapped word and its gathered family (.bctr, .bsat) are left out: they keep their inline blue while the layer
+   colours them by class (drift-layer.css), and these rules outrank that, so the centre, its family and the field
+   all stood in the same blues.
    ===================================================================================== */
-html[data-live-depth='1'] body[data-view='drift'] #drift-layer #sky > .word[style*='rgb(58, 95, 138)'] { color: rgb(38, 66, 104) !important; }
-html[data-live-depth='1'] body[data-view='drift'] #drift-layer #sky > .word[style*='rgb(30, 80, 162)'] { color: rgb(18, 54, 132) !important; }
-html[data-live-depth='1'] body[data-view='drift'] #drift-layer #sky > .word[style*='rgb(22, 94, 131)'] { color: rgb(10, 66, 98) !important; }
+html[data-live-depth='1'] body[data-view='drift'] #drift-layer #sky > .word:not(.bctr, .bsat)[style*='rgb(58, 95, 138)'] { color: rgb(38, 66, 104) !important; }
+html[data-live-depth='1'] body[data-view='drift'] #drift-layer #sky > .word:not(.bctr, .bsat)[style*='rgb(30, 80, 162)'] { color: rgb(18, 54, 132) !important; }
+html[data-live-depth='1'] body[data-view='drift'] #drift-layer #sky > .word:not(.bctr, .bsat)[style*='rgb(22, 94, 131)'] { color: rgb(10, 66, 98) !important; }
 html[data-live-depth='1'] body[data-view='drift'] #drift-layer #sky > .word { font-weight: 500; }
 
 /* =====================================================================================
@@ -1199,14 +1161,10 @@ html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate .ww-l
   html[data-live-depth='1']:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-stage > .learn-go-quiet { grid-column: 2; grid-row: 4; align-self: start; }
   html[data-live-depth='1']:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-stage .learn-card { min-height: 210px; padding-top: 22px; }
 }
-/* on a wide screen the two answer keys keep a key's width; they do not stretch across the window */
-@media (min-width: 521px) {
-  html[data-live-depth='1']:not(#\#) #sheet:has(> h2.headword) > p.depth-basis:has(> .depth-word) { grid-template-columns: repeat(2, minmax(0, 208px)); justify-content: start; }
-}
 /* on a wide screen the article is set like a book, not large print: 21 on 42 instead of 23 on 53.
    A tapped word still has room for its reading above and its meaning below (checked at 1728 wide). */
 @media (min-width: 900px) {
-  html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > #reader.reader .reader-prose { font-size: 21px; line-height: 42px; }
+  html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > #reader.reader .reader-prose { --reading-step: 21; font-size: var(--type-reading); line-height: 2; }
 }
 /* on a wide screen the trail starts under Back, on the same left edge as the bar above it (it used to start at the window's edge) */
 @media (min-width: 900px) {
@@ -1280,7 +1238,7 @@ html[data-live-depth='1'] #sheet .hero:has(> .hero-glyph) ~ dl.kv dt {
 html[data-live-depth='1'] #sheet > .voice-say[data-voice-say='entry-headword'] { color: var(--dp-star, #f4efe2); }
 html[data-live-depth='1'] #sheet > .voice-say[data-voice-say='entry-headword']:is(:hover, :focus-visible) { color: #fff; }
 /* the headword is ink on the night block, not a lamp: no glow behind it (a blurred patch read as a smudge at 1728) */
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > h2.headword { text-shadow: none; }
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > h2.headword { text-shadow: none; }
 /* the word web's legend: its separators stand in the night window, so they take the lit ink (measured 1.12:1 before) */
 html[data-live-depth='1'] section.ww .ww-plate > .ww-legend > span::before { color: color-mix(in oklab, var(--dp-star, #f4efe2) 62%, transparent); }
 /* night looks, a character's page: an idiom chip showed its other characters in dark ink on the dark chip
@@ -1290,7 +1248,7 @@ html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-
 /* 10 · no red rail on cards (ruling 2026-11-11). The red belongs to the path: the cord of the bookmark slip, the
    current place on the row of five places, the current step of the path row. A red left edge on a card is the cord
    used as a border. The rails this layer drew are deleted above; this takes off the one the app's own sheet draws. */
-html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > p.entry-facts::before { box-shadow: none; }
+html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > p.entry-facts::before { box-shadow: none; }
 
 /* ==== depth/print.css ==== */
 
@@ -1354,7 +1312,7 @@ html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data
 /* the printed block begins where the bars end (one bar, or two in an article), so its deepest pigment is never hidden */
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] { --print-top: 88px; }
 /* a word's page and a character's page are the same print: their sky travels with the page */
-html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph)) {
+html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph)) {
   background: var(--print-sky) 50% 0 / max(100%, 1500px) auto no-repeat local, var(--print-paper);
 }
 
@@ -1375,12 +1333,12 @@ html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data
    moves, so the lines further down the shelf never pass under it */
 html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock'])[data-room='shelf'] body[data-view='shelf'] { background-color: var(--print-paper); }
 html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock'])[data-room='shelf'] body[data-view='shelf']::before { position: absolute; }
-/* the beginner's door is a slip of paper, like the tools button beside the title */
+/* the beginner's door is a quiet line of print, set in the paper's white like the masthead it stands under */
 html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock'])[data-room='shelf'] body[data-view='shelf'] #beginner-start {
-  padding: 7px 12px;
-  border-radius: 6px;
-  background: var(--dp-slip, var(--print-white));
-  box-shadow: var(--dp-shadow-slip);
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--print-white);
 }
 
 /* =====================================================================================
@@ -1528,7 +1486,7 @@ html[data-live-depth='1']:not(#\#):is([data-theme='shu'], [data-theme='akafuji']
     #fff;
   background-blend-mode: multiply, screen, normal;
 }
-html[data-live-depth='1']:not(#\#):is([data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa']) #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph)) {
+html[data-live-depth='1']:not(#\#):is([data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa']) #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph)) {
   background:
     linear-gradient(var(--print-paper), var(--print-paper)) local,
     url('print/bokashi-block.webp') 50% 0 / max(100%, 1500px) auto no-repeat local,
@@ -1549,7 +1507,7 @@ html[data-live-depth='1']:not(#\#)[data-theme='keyblock'] body:not([data-view='d
     linear-gradient(var(--ink), var(--ink)) calc(100% - 19.5px) 63px / 0.5px calc(100% - 142.5px) no-repeat,
     var(--print-paper);
 }
-html[data-live-depth='1']:not(#\#)[data-theme='keyblock'] #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph)) { background: var(--print-paper); }
+html[data-live-depth='1']:not(#\#)[data-theme='keyblock'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph)) { background: var(--print-paper); }
 html[data-live-depth='1'][data-theme='keyblock'] :is(body:not([data-view='drift']), body[data-view='drift'] #sheet) {
   --dp-shadow-sheet: 0 0 0 1.5px var(--ink);
   --dp-shadow-slip: 0 0 0 1px var(--ink);
@@ -1796,13 +1754,13 @@ html[data-live-depth='1']:is([data-theme='yoru'], [data-theme='rokusho'], [data-
 
 /* a word's page, a character's page and a sentence's page stand on the same printed ground as the rooms in the night
    looks (they were one flat dark field with grain drawn in code); the ground stays still while the page moves */
-html[data-live-depth='1']:not(#\#)[data-theme='yoru'] #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader)) {
+html[data-live-depth='1']:not(#\#)[data-theme='yoru'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) {
   background:
     linear-gradient(180deg, transparent 0, color-mix(in oklab, var(--ground) 30%, transparent) 46%, color-mix(in oklab, var(--ground) 78%, transparent) 100%),
     url('print/konshi.webp') 50% 0 / cover no-repeat,
     var(--ground);
 }
-html[data-live-depth='1']:not(#\#)[data-theme='rokusho'] #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader)) {
+html[data-live-depth='1']:not(#\#)[data-theme='rokusho'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) {
   background:
     linear-gradient(180deg, transparent 0, color-mix(in oklab, #0d0b09 40%, transparent) 50%, color-mix(in oklab, #0d0b09 82%, transparent) 100%),
     linear-gradient(#1c1712, #1c1712),
@@ -1810,7 +1768,7 @@ html[data-live-depth='1']:not(#\#)[data-theme='rokusho'] #sheet:is(:has(> h2.hea
     #171310;
   background-blend-mode: normal, color, normal;
 }
-html[data-live-depth='1']:not(#\#)[data-theme='nami'] #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader)) {
+html[data-live-depth='1']:not(#\#)[data-theme='nami'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) {
   background:
     linear-gradient(180deg, color-mix(in oklab, #071624 55%, transparent) 0, transparent 34%, color-mix(in oklab, #0c2238 60%, transparent) 100%),
     linear-gradient(#1d4f86, #1d4f86),
@@ -1818,7 +1776,7 @@ html[data-live-depth='1']:not(#\#)[data-theme='nami'] #sheet:is(:has(> h2.headwo
     #11273b;
   background-blend-mode: normal, color, normal;
 }
-html[data-live-depth='1']:not(#\#)[data-theme='hakuu'] #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader)) {
+html[data-live-depth='1']:not(#\#)[data-theme='hakuu'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) {
   background:
     linear-gradient(180deg, color-mix(in oklab, #0f0b06 60%, transparent) 0, transparent 40%, color-mix(in oklab, #120d07 70%, transparent) 100%),
     linear-gradient(#2a2015, #2a2015),
@@ -1904,7 +1862,7 @@ html[data-live-depth='1']:is([data-theme='yoru'], [data-theme='rokusho'], [data-
     flex: 0 0 auto;
   }
   /* a word's page, a character's page and a sentence's page carry the same slip beside their 860 px column */
-  html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader)) > .scale-thread {
+  html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) > .scale-thread {
     position: fixed;
     left: calc(50vw - 430px - 44px - 56px);
     top: 45px;
@@ -1924,7 +1882,7 @@ html[data-live-depth='1']:is([data-theme='yoru'], [data-theme='rokusho'], [data-
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent), 0 14px 16px -12px color-mix(in srgb, #000 55%, transparent);
   }
   /* the cord, and the knot at its end */
-  html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader)) > .scale-thread::before {
+  html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) > .scale-thread::before {
     content: '';
     position: absolute;
     left: 12px;
@@ -1933,7 +1891,7 @@ html[data-live-depth='1']:is([data-theme='yoru'], [data-theme='rokusho'], [data-
     width: 2px;
     background: var(--red);
   }
-  html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader)) > .scale-thread::after {
+  html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) > .scale-thread::after {
     content: '';
     position: absolute;
     left: 9.5px;
@@ -1943,7 +1901,7 @@ html[data-live-depth='1']:is([data-theme='yoru'], [data-theme='rokusho'], [data-
     border-radius: 50%;
     background: var(--red);
   }
-  html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader)) > .scale-thread > * {
+  html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) > .scale-thread > * {
     writing-mode: vertical-rl;
     text-orientation: mixed;
     max-width: none;
@@ -1968,7 +1926,7 @@ html[data-live-depth='1']:is([data-theme='yoru'], [data-theme='rokusho'], [data-
    entering an article, none on later taps or on scrolling. Nothing moves when the learner asks for less motion. */
 @media (min-width: 1520px) and (prefers-reduced-motion: no-preference) {
   html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > .scale-thread,
-  html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph), :has(> p.sent-reader)) > .scale-thread {
+  html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) > .scale-thread {
     animation: desk-slip-drop 480ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
   html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] > #mini {
@@ -2058,7 +2016,7 @@ html[data-live-depth='1']:is([data-theme='yoru'], [data-theme='rokusho'], [data-
    no card of its own, no shadow of its own, a hairline between them. Day looks; the night looks follow.
    The sheet is a still page behind the scrolling text (a sticky layer), so it needs no change to the app.
    ===================================================================================== */
-html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:is(:has(> h2.headword), :has(.hero > .hero-glyph))::before {
+html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph))::before {
   content: '';
   display: block;
   position: sticky;
@@ -2071,21 +2029,21 @@ html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent), 0 0 38px -14px rgb(0 0 0 / 0.4);
   pointer-events: none;
 }
-html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > :is(.entry-rows, .example, .dictionary-homographs),
-html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > .more-examples > .example {
+html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > :is(.entry-rows, .example, .dictionary-homographs),
+html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > .more-examples > .example {
   margin-inline: 0;
   padding-inline: 0;
   border-radius: 0;
   background: none;
   box-shadow: none;
 }
-html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > :is(.senses, .conj-table)::before { content: none; }
-html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > .example,
-html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > .more-examples > .example { border-bottom: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
+html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > :is(.senses, .conj-table)::before { content: none; }
+html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > .example,
+html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > .more-examples > .example { border-bottom: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
 /* on the desk the page starts a hand below the top margin, where the path row used to stand */
 @media (min-width: 1520px) {
-  html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > h2.headword { margin-top: 38px; }
-  html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > .play-mark[data-voice-say='entry-headword'] { margin-top: 24px; }
+  html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > h2.headword { margin-top: 38px; }
+  html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > .play-mark[data-voice-say='entry-headword'] { margin-top: 24px; }
 }
 /* a character's page: readings and compounds are printed on the sheet too; labels and facts are set in the app's
    text face and dark ink (they were 10.5 px typewriter type in a faint tone, reviewer point 8) */
@@ -2126,18 +2084,18 @@ html[data-live-depth='1'][data-theme='shu'] { --head-ink: #2f241f; }
 html[data-live-depth='1'][data-theme='akafuji'] { --head-ink: #1b3355; }
 html[data-live-depth='1'][data-theme='iwa'] { --head-ink: #3a2415; }
 html[data-live-depth='1'][data-theme='keyblock'] { --head-ink: #1c1b1a; }
-html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > :is(h2.headword, p.reading, p.entry-facts, p.depth-basis)::before {
+html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > :is(h2.headword, p.reading, p.entry-facts, p.depth-basis)::before {
   background: url('print/washi-soft.webp') 0 0 / 3000px auto fixed, var(--head-ink);
   background-blend-mode: multiply;
   box-shadow: none;
 }
-html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > p.depth-basis::before {
+html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > p.depth-basis::before {
   bottom: -46px;
   -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 36px), transparent 100%);
   mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 36px), transparent 100%);
 }
-html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > p.depth-basis { margin-bottom: 52px; }
-html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph)) > h2.headword { text-shadow: none; }
+html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > p.depth-basis { margin-bottom: 52px; }
+html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > h2.headword { text-shadow: none; }
 html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet .hero:has(> .hero-glyph) {
   background: url('print/washi-soft.webp') 0 0 / 3000px auto fixed, var(--head-ink);
   background-blend-mode: multiply;
@@ -2146,7 +2104,7 @@ html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data
   -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 36px), transparent 100%);
   mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 36px), transparent 100%);
 }
-html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet .hero > .hero-glyph { text-shadow: 0 0 1px color-mix(in srgb, var(--dp-star) 70%, transparent); }
+html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet :is(.hero, .kj-hero) > .hero-glyph { text-shadow: 0 0 1px color-mix(in srgb, var(--dp-star) 70%, transparent); }
 
 /* =====================================================================================
    24 · no article on the first screen (John's note 72, 2026-11-11 13:43: "WHY IS THAT FLOATING article there in the
@@ -2239,7 +2197,7 @@ html[data-live-depth='1']:not(#\#) .dictionary-sense-body > ul.dictionary-glosse
    with a meaning re-tuned per look (14); 赤's one dark (15); the level control on the first screen (16); Learn's card
    at night (17); the sheets of understanding (18); the read-along highlight (19); veils and shadows (20); the idiom
    chip's own character (21); the prototype's buttons (22); the city under the first screen in 浪 and 殻 (23); 金's gold
-   leaf (24); Orbit's frame (25); the glass in the bookshelf's search field (26). Colours only, as everywhere here.
+   leaf (24); the glass in the bookshelf's search field (26). Colours only, as everywhere here.
 
    THE STUDY CARD (colour round of 2026-11-14, his words: "need colors fixed and coordianted end to end"): the study
    card, its deck page and a review now take the chosen look's colours too. Rounds one and two left their room
@@ -2837,8 +2795,6 @@ html[data-live-depth='1'][data-theme='hakuu'] {
 }
 /* 14a · the two answer edges on a word's page. The head of the page is a dark window in every look (lead.css 205 to
    220 drew both edges as one fixed mint and one fixed amber, #8ff1a5 and #ffc964, in all eleven looks). */
-html[data-live-depth='1']:not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > #depth-known { --answer: var(--kx-green-lit); }
-html[data-live-depth='1']:not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > #depth-not-yet { --answer: var(--kx-amber-lit); }
 /* 14b · the four states. On paper by day (Review statistics, the deck's word list and settings, the card); a review's
    stage is the look's night in every look, so there they take the dark form, as everything does at night.
    corridor.css 7464 to 7467 (--srs-*), decks/player/player.css 23 to 25 and 47 to 52 (--kp-*). */
@@ -2876,15 +2832,6 @@ html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-
 /* at night a level's own fill is its light form: the lettering laid on it takes the look's ground, as Review's count
    in the menu does (section 10) */
 html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku']):not(#\#) :is(.gs-eyebrow, .exam-heading) .level-chip { color: var(--color-ground, var(--ground)); }
-/* (step "repair", 2026-11-15, the checker's note on the marks at night) the chosen JLPT level card at night was its
-   level's light form as a whole slab (in 漆 a bright lilac N2, #daa4e2), where the app's own night card was a deep
-   plum with light lettering. It takes the deep form: the level's light form mixed with the look's ground (40% in OKLab),
-   edged in the light form, with the look's light ink on it (4.55 to 1 or more in all five night looks and all five
-   levels, keys-math.mjs). The glow under it stays the level's own. */
-html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku']):not(#\#) .exam-levels .chip.exam-level-card[aria-pressed='true'] { background: color-mix(in oklab, var(--lv) 40%, var(--color-ground, var(--ground))); border-color: var(--lv); }
-html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku']):not(#\#) .exam-levels .chip.exam-level-card[aria-pressed='true'] :is(.exam-level-name, .exam-level-tests, .exam-level-last) { color: var(--color-ink, var(--ink)); }
-html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku']):not(#\#) .exam-levels .chip.exam-level-card[aria-pressed='true'] .exam-level-progress { background: color-mix(in srgb, var(--color-ink, var(--ink)) 26%, transparent); }
-html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku']):not(#\#) .exam-levels .chip.exam-level-card[aria-pressed='true'] .exam-level-progress::after { background: var(--color-ink, var(--ink)); }
 
 /* the context cards' front page: its level chip ("Level ungraded") is white on the look's key (editorial.css 847); at
    night that key is a light gold or the phosphor and white on it read 1.58 to 2.0 to 1. As above, the lettering on a
@@ -3002,7 +2949,6 @@ html[data-live-depth='1'] #bunki-reports-root .br-sheet { box-shadow: -12px 8px 
 html[data-live-depth='1'] #bunki-reports-root .br-sheet::backdrop { background: color-mix(in srgb, var(--zen-stage-deep) 38%, transparent); }
 html[data-live-depth='1'] #bunki-prototype-root .pl-sheet { box-shadow: -12px 8px 60px color-mix(in srgb, var(--zen-stage-deep) 20%, transparent); }
 html[data-live-depth='1'] #bunki-prototype-root .pl-sheet::backdrop { background: color-mix(in srgb, var(--zen-stage-deep) 38%, transparent); }
-html[data-live-depth='1'] #bunki-prototype-root .pl-intro { box-shadow: 0 2px 6px rgb(0 0 0 / 6%), 0 12px 32px color-mix(in srgb, var(--zen-stage-deep) 14%, transparent); }
 html[data-live-depth='1']:is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='iwa'], [data-theme='akafuji'], [data-theme='keyblock']):not(#\#) #shelf-body .shelf-mast-name img.shelf-art { box-shadow: 0 0 0 1px color-mix(in srgb, var(--zen-stage-deep) 16%, transparent), 0 2px 6px -1px color-mix(in srgb, var(--zen-stage-deep) 28%, transparent); }
 
 /* =====================================================================================
@@ -3089,19 +3035,6 @@ html[data-live-depth='1'][data-theme='yoru']:not(#\#):not(#\#) body:not(.zen) :i
     url('print/washi-soft.webp') 0 0 / 3000px auto,
     var(--bar-bg);
 }
-
-/* =====================================================================================
-   25 · Orbit's frame (a preview reached from the gate's menu: modules/orbit-preview.mjs 25 to 39)
-   Its frame was its own black with a vermilion tag and a cream bar in every look. The frame is the look's own night
-   stage, the bar the stage's light ink, the tag and the ring the stage's red. What Orbit draws inside its own window
-   (an iframe of its own page) is Orbit's, and is not touched. */
-html[data-live-depth='1'] dialog.orbit-preview { background: var(--zen-stage); color: var(--zen-text); }
-html[data-live-depth='1'] dialog.orbit-preview::backdrop { background: var(--zen-stage); }
-html[data-live-depth='1'] .orbit-preview-back { border-color: color-mix(in srgb, var(--zen-text) 32%, transparent); }
-html[data-live-depth='1'] .orbit-preview-back:focus-visible { outline-color: var(--zen-red); }
-html[data-live-depth='1'] .orbit-preview-tag,
-html[data-live-depth='1'] .orbit-preview-bar .orbit-preview-tag::after { border-color: var(--zen-red); color: color-mix(in oklab, var(--zen-red) 55%, var(--zen-text)); }
-html[data-live-depth='1'] dialog.orbit-preview[open] #bunki-reports-root .br-rail .br-bug:not(:hover, :focus-visible) { color: color-mix(in srgb, var(--zen-text) 78%, transparent); }
 
 /* =====================================================================================
    26 · the glass in the bookshelf's search field (editorial.css 907)

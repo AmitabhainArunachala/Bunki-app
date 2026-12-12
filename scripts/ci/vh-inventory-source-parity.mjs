@@ -41,7 +41,18 @@ const PRODUCER_PINS = Object.freeze({
   // 2026-11-13 (the voice's one vocabulary): thirteen seams (modules/voice-lines.mjs is the thirteenth: it imports
   // nothing); the recordImports map is unchanged (9 rows). Re-pin of the producer bytes only, by the builder that made
   // the change: not yet read by a second reviewer.
-  [`${P}build-standalone.mjs`]: '24be1f8a5a7830d13febf418091365aee00df4e15042247c1799e992868e35e5',
+  // 2026-12-08 (PR-3 consolidation): retired the hardcoded 13-seam regex fold in favor of esbuild ESM graph bundling
+  // and added runtime dependencyGraph export (--graph); the recordImports map is unchanged (9 rows).
+  // 2026-12-08 (PR-2 dead-dirs): rehomed shelf art asset path from design/ink-hoku-nami.png to print/ink-hoku-nami.png;
+  // the recordImports map is unchanged (9 rows).
+  // 2026-12-08 (PR-5a srs-dedup): pointed srs-core.mjs and ts-fsrs.mjs to canonical vendored shared-study-engine paths;
+  // the recordImports map still declares 9 rows.
+  // 2026-12-09 (PR-5.5 sharded-passages): added v2-sharded dictionary manifest graph traversal and opt-in inert base64
+  // shard embedding helpers for standalone file:// HTML; the recordImports map still declares 9 rows.
+  // 2026-12-09 (PR-7 canonical-sheets): embedded canonical Wall/V14/iji-dokun JSON pools for standalone file:// sheets;
+  // the recordImports map still declares 9 rows.
+  // 372becef6 added the shared study engine and its adapter after srs-core, expanding 9 rows to 11.
+  [`${P}build-standalone.mjs`]: '4bb52bca3fdd281ec8cb00f9c4fb26d13fb7923e069d800866fe2869bac7589d',
   [`${P}verify-sense-truth.mjs`]:
     '315786beb7763d8d847d5eb04a8e399df769aa1a07ece364a15795181c6854f6',
   [`${P}sense-grok-case.mjs`]: 'f968617684b38ece18d40cde2d645ae3f8c2de0eb0e59d5b7f7f0e5e3eaab367',
@@ -208,7 +219,7 @@ export function standaloneModuleSourceInventory(root) {
   const receiver = parse(readFileSync(resolve(root, 'scripts/verify-release-gates.mjs'), 'utf8'));
   const expected = literal(initializer(receiver, 'STANDALONE_RECORD_MODULES'), receiver);
   compareInventory(expected, rows, 'ordered', 'standalone record modules');
-  assert.equal(rows.length, 9);
+  assert.equal(rows.length, 11);
   return { rows, ordering: 'ordered', sourceSha256: digest(source) };
 }
 export function senseShardEntry(shards, sequence) {

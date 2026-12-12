@@ -357,7 +357,7 @@ check('assisted answers enroll with the mark as provenance, never as a grade', (
   assert.deepEqual(followup.evidence.map(row => row.assistance ?? null), marks);
   const state = record(library), patch = learning.applyAssessmentLearning(state, followup);
   assert.deepEqual(patch.taken.map(row => row.id), ['猫', '犬']);
-  assert(patch.taken.every(row => row.by === 'assessment' && row.started === selected.attempt.endedAt));
+  assert(patch.taken.every(row => row.by === 'assessment' && row.ts === selected.attempt.endedAt && row.started === undefined));
   assert.equal(patch.srs, undefined); assert.equal(patch.revlog, undefined); assert.equal(patch.stats, undefined);
   assert(learning.validateAssessmentLearningRecord({ ...state, ...patch }));
   const plain = practiced();

@@ -179,6 +179,7 @@ export const MISC_CASES = Object.freeze({
     'global-alert-css-is-above-every-numeric-layer',
     'zen-grade-controls-retain-sticky-safe-area-layout',
     'javascript-syntax',
+    'direct-store-key-callers-match-ast-ledger',
     'reader-completion-is-acknowledged-double-input-safe-and-merges-latest',
     'deep-capture-context-and-promotion-cross-one-acknowledged-boundary',
     'd23-explicit-core-capture-and-its-answer-cross-one-acknowledged-boundary',
@@ -253,6 +254,7 @@ export const MISC_CASES = Object.freeze({
     'save waits for confirmation and old owner cannot update timestamp',
     'absent native host is plain and has no enabled sync action',
     'connect and sync require separate user actions; disconnect wins a late cycle',
+    'a local snapshot timeout offers an immediate retry on the connected session',
     'completed cycle refreshes record and reports remaining work honestly',
     'older connect completion cannot overwrite a replacement connection on the same registration',
     'late registration is unregistered after local lifecycle closes',
@@ -343,6 +345,7 @@ export const MISC_CASES = Object.freeze({
     'abort preserves answer; committed grade and sibling burial survive reload',
     'durable undo preserves the original event',
     'answer upgrade preserves evidence; Japanese feedback, complete ruby and deliberate English reveal',
+    'Japanese keyboard reveal preserves the learner record',
     'malformed restore, free reading, search and routes preserve evidence',
     'concurrent windows cannot overwrite or double-grade stale evidence',
     'complete backup round-trips into a second device context',
@@ -647,7 +650,7 @@ defs['skip-standalone'] = {
       nonempty(r.browser) &&
       r.errors?.length === 0 &&
       Array.isArray(r.requests) &&
-      !r.requests.some((url) => /editorial\.css|design\/|decks\/personal/u.test(url)) &&
+      !r.requests.some((url) => /editorial\.css|design\/|print\/|decks\/personal/u.test(url)) &&
       r.shelfLook?.art > 0 &&
       r.shelfLook.artSource === 'blob:';
     return {

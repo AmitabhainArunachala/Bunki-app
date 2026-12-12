@@ -17,8 +17,8 @@ import { URL } from 'node:url';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { createCaller } from '../prototypes/corridor/review-caller.mjs';
-import * as core from '../prototypes/corridor/srs-core.mjs';
-import * as fsrsApi from '../prototypes/corridor/vendor/ts-fsrs.mjs';
+import * as core from '../prototypes/corridor/vendor/shared-study-engine/client/vendor/srs-core.mjs';
+import * as fsrsApi from '../prototypes/corridor/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 import {
   corridorSandbox,
   liftCorridor,
@@ -74,8 +74,12 @@ console.log(
       'pure authored course-to-real-hook integration; synthetic DOM, record app, storage and Web Locks',
     corridorSha256: sha(source),
     courseSha256: sha(courseSource),
-    coreSha256: sha(read('../prototypes/corridor/srs-core.mjs')),
-    fsrsSha256: sha(read('../prototypes/corridor/vendor/ts-fsrs.mjs')),
+    coreSha256: sha(
+      read('../prototypes/corridor/vendor/shared-study-engine/client/vendor/srs-core.mjs'),
+    ),
+    fsrsSha256: sha(
+      read('../prototypes/corridor/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs'),
+    ),
     pinSha256: sha(pinSource),
     liftedCourseSha256: sha(courseProgram),
     liftedHookSha256: sha(hookProgram),

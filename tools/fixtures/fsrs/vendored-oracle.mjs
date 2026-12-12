@@ -8,7 +8,7 @@ import process from 'node:process';
 import {
   FSRSAlgorithm,
   forgetting_curve as forgettingCurve,
-} from '../../../prototypes/corridor/vendor/ts-fsrs.mjs';
+} from '../../../prototypes/corridor/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 
 const request = JSON.parse(readFileSync(0, 'utf8'));
 const algorithm = new FSRSAlgorithm({

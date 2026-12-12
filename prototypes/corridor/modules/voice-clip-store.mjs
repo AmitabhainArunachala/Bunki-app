@@ -123,12 +123,41 @@ export function createIndexedDbClipStorage(env = globalThis, { name = CLIP_DB } 
 }
 
 /** The store the seam asks first: get(key) → { bytes, contentType, voiceId } or null; put(key, clip) after a successful
- * audio answer. Writes go one after another; the index is read once and kept here, so has(key) can answer at once. */
+ * audio answer. Writes go one after another; the index is read once and kept here, so has(key) can answer at once.
+ * A bounded in-memory LRU mirrors hot clips so repeat plays and prefetched cards skip IndexedDB reads (< 1 ms). */
+const MEM_CLIPS_LIMIT = 64;
+const MEM_CLIPS_BYTES = 16 * 1024 * 1024;
 export function createClipStore({ storage = createMemoryClipStorage(), capBytes = CLIP_CAP_BYTES, now = () => Date.now() } = {}) {
   let rows = null; // key → row, once the index has been read
   let total = 0;
   let loading = null;
   let chain = Promise.resolve();
+  const mem = new Map(); // key → { bytes, contentType, voiceId }
+  let memBytes = 0;
+  const memDelete = (key) => {
+    const existing = mem.get(key);
+    if (!existing) return;
+    mem.delete(key);
+    memBytes -= existing.bytes.byteLength;
+  };
+  const memGet = (key) => {
+    const existing = mem.get(key);
+    if (!existing) return null;
+    mem.delete(key);
+    mem.set(key, existing);
+    return existing;
+  };
+  const memPut = (key, clip) => {
+    if (!key || !(clip?.bytes instanceof Uint8Array) || !clip.bytes.byteLength || clip.bytes.byteLength > MEM_CLIPS_BYTES) return;
+    memDelete(key);
+    mem.set(key, clip);
+    memBytes += clip.bytes.byteLength;
+    while (mem.size > MEM_CLIPS_LIMIT || memBytes > MEM_CLIPS_BYTES) {
+      const oldest = mem.keys().next().value;
+      if (oldest === undefined) break;
+      memDelete(oldest);
+    }
+  };
   const load = () => (loading ||= Promise.resolve().then(() => {
     // the clips of an older voice set go, once (their own databases; never this one)
     void Promise.resolve().then(() => storage.dropOlder?.()).catch(() => {});
@@ -161,7 +190,7 @@ export function createClipStore({ storage = createMemoryClipStorage(), capBytes 
       left -= row.size;
     }
     await storage.remove(gone);
-    for (const key of gone) rows.delete(key);
+    for (const key of gone) { rows.delete(key); memDelete(key); }
     total = left;
   }
   const refusedForSpace = (error) => error?.name === 'QuotaExceededError' || error?.name === 'NS_ERROR_DOM_QUOTA_REACHED' || error?.code === 22;
@@ -175,23 +204,37 @@ export function createClipStore({ storage = createMemoryClipStorage(), capBytes 
   return {
     /** Read the index, so has() can answer without waiting. False when the storage could not be read. */
     ready: () => load().then(() => true, () => false),
+    /** True once the index has been loaded into memory. */
+    isReady: () => rows !== null,
     /** True when the clip is known to be kept: a read by itself may then start even with no connection. */
-    has: (key) => !!rows?.has(key),
+    has: (key) => mem.has(key) || !!rows?.has(key),
+    /** Synchronous in-memory hit for hot/prefetched clips (zero IndexedDB wait). */
+    peek: (key) => {
+      const near = memGet(key);
+      if (!near) return null;
+      touch(key);
+      return near;
+    },
     /** The kept clip, or null. Playing it counts as a play. */
     async get(key) {
+      const near = memGet(key);
+      if (near) { touch(key); return near; }
       await load();
       const row = rows.get(key);
       if (!row) return null;
       const bytes = await storage.readBytes(key);
       if (!(bytes instanceof Uint8Array) || bytes.length !== row.size) return null;
       touch(key);
-      return { bytes, contentType: row.contentType, voiceId: row.voice ?? null };
+      const clip = { bytes, contentType: row.contentType, voiceId: row.voice ?? null };
+      memPut(key, clip);
+      return clip;
     },
     /** A clip played again from the page's own memory: it is still the most recently played. */
     touch,
     /** A kept clip that would not play (a media error): it goes, so the next ask goes to the server again. has() answers
      * false for it at once; the device's copy goes in turn with the writes. */
     drop(key) {
+      memDelete(key);
       const row = rows?.get(key);
       if (row) { rows.delete(key); total -= row.size; }
       return queue(async () => {
@@ -224,6 +267,7 @@ export function createClipStore({ storage = createMemoryClipStorage(), capBytes 
         if (before) total -= before.size;
         rows.set(key, row);
         total += row.size;
+        memPut(key, { bytes: bytes.slice(), contentType: row.contentType, voiceId: row.voice });
         await evictTo(capBytes, key);
         return true;
       });

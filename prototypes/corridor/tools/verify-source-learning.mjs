@@ -205,7 +205,7 @@ for (const engine of engines) for (const width of sizes) {
     await page.locator('#vocabulary-list-popover.is-drawer #mini-review').click();
     await waitForAppRecord(page, (record) => record.taken.length === 1);
     const learned = await readAppRecordSnapshot(page), item = learned.record.taken[0];
-    assert(Number.isFinite(item.started));
+    assert.equal(item.started, undefined);
     assert.equal(item.id, '町');
     for (const key of ['srs', 'revlog', 'lists']) assert.deepEqual(learned.record[key], before.record[key]);
     if (process.env.KAIRO_EXPECT_SOURCE_LOSS === '1') {
@@ -256,6 +256,8 @@ for (const engine of engines) for (const width of sizes) {
       await page.waitForFunction(() => document.activeElement?.id === 'learning-source-return');
       assert.equal(await page.locator('body').getAttribute('data-view'), 'list');
       await page.locator(await entryCloseSelector(page)).click();
+      await page.getByRole('button', { name: 'start learning 町', exact: true }).click();
+      await waitForAppRecord(page, (record) => Number.isFinite(record.taken[0]?.started));
       await page.locator('.list-review').click();
       await page.locator('#reveal').waitFor();
       assert.equal(await page.locator('#review-source-return').count(), 0, 'The original sentence does not reveal the review answer early');

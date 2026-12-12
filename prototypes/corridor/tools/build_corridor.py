@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 import unicodedata
 from collections import Counter, defaultdict
@@ -638,34 +639,6 @@ def main() -> int:
         },
     }
 
-    manifest = {
-        "built": "deterministic — no clock, no rng",
-        "grader": {
-            "package": "corpus.grading (PR #58)",
-            "tokenizer": "fugashi + unidic-lite (UniDic 2.1.2 lineage)",
-            "substrate": "ninjal-kyoiku-kihon-goi (6,103 words; CC BY 4.0)",
-            "substrateSha256": "80f190abebfe5fdfc52aec06a6c9c842eb4b1ff25b6687f135547a81902607af",
-            "law": "three signals, never averaged; disagreement surfaced, never resolved",
-        },
-        "counts": {
-            "passages": len(shelf),
-            "articleFiles": len(shelf),
-            "words": len(words),
-            "kanji": len(kanji),
-            "radicals": len(radicals),
-            "idioms": len(idioms_kept),
-            "semHeads": len(sem_out),
-        },
-        "caps": {
-            "kanjiWordCap": KANJI_WORD_CAP,
-            "radicalKanjiCap": 80,
-            "idiomCap": IDIOM_CAP,
-            "idiomCandidates": len(idioms),
-            "idiomTotalInSource": len(idioms_all),
-        },
-        "pools": {pool: sorted(files) for pool, files in pools.items()},
-    }
-
     for pool, files in pools.items():
         pool_dir = out / pool
         pool_dir.mkdir(parents=True, exist_ok=True)
@@ -674,8 +647,12 @@ def main() -> int:
             path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), "utf-8")
             print(f"    {path.relative_to(CORRIDOR)}  {path.stat().st_size / 1024:.0f} KB")
 
-    (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), "utf-8")
-    print(json.dumps(manifest["counts"], ensure_ascii=False))
+    # Single manifest writer: delegate data/manifest.json generation to scripts/build-data-manifest.mjs
+    # so all 5 licence pools, digests, and firewall checks stay authoritative and never regress to 2 pools.
+    manifest_builder = REPO / "scripts" / "build-data-manifest.mjs"
+    subprocess.run(["node", str(manifest_builder), "--data-dir", str(out)], check=True)
+    rebuilt_manifest = json.loads((out / "manifest.json").read_text("utf-8"))
+    print(json.dumps(rebuilt_manifest["counts"], ensure_ascii=False))
 
     # coverage report — what the shelf actually resolves
     unresolved = Counter()

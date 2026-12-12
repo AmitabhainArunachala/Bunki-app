@@ -35,7 +35,7 @@ async function seed(page,kind){
  const collection=kind==='personal'?await fixture():null;
  return page.evaluate(async({kind,collection})=>{
   if(kind==='context'){
-   const e=await import('./decks/context-dense/engine.js'),api=await import('./vendor/ts-fsrs.mjs');
+   const e=await import('./decks/context-dense/engine.js'),api=await import('./vendor/shared-study-engine/client/vendor/ts-fsrs.mjs');
    const deck=await(await fetch('decks/context-dense/deck.json')).json(),pin=await(await fetch('data/fsrs-pin.json')).json();
    const state=e.grade(api,e.createScheduler(api,pin),e.emptyState(deck.id),deck.cards[0].id,e.RATINGS.good,new Date('2026-10-19T01:00:00.000Z'));
    if(Object.keys(state.cards).length!==1)throw Error('one context review');
@@ -49,7 +49,7 @@ async function seed(page,kind){
   }else if(kind==='personal'||kind==='empty-personal'){
    const {openStore}=await import('./decks/personal/store.mjs');const store=await openStore();
    // the personal engine builds its scheduler from the app's one pin, exactly as decks/personal/mount.mjs passes it (SRS)
-   try{if(collection){const {createEngine}=await import('./decks/personal/engine.mjs'),api=await import('./vendor/ts-fsrs.mjs'),pin=await(await fetch('data/fsrs-pin.json')).json();
+   try{if(collection){const {createEngine}=await import('./decks/personal/engine.mjs'),api=await import('./vendor/shared-study-engine/client/vendor/ts-fsrs.mjs'),pin=await(await fetch('data/fsrs-pin.json')).json();
     const progress=createEngine(collection,api,pin).fresh('item-a-device');await store.update(collection.id,null,()=>({id:collection.id,collection,progress}));}}
    finally{store.close();}
   }

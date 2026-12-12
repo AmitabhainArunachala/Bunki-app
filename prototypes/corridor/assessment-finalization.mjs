@@ -162,7 +162,8 @@ export function prepareAssessmentSuppression({ binding, snapshot, meta, input: r
   let patch, requestedKeys;
   if (input.kind === 'remove') {
     requestedKeys = [input.key];
-    patch = { ...suppressAssessmentLearning(record, input.key, at),
+    const suppressionId = `assessment-suppression:${digest([scope, meta.changeId, input.key])}`;
+    patch = { ...suppressAssessmentLearning(record, input.key, at, 'removed', suppressionId),
       taken: record.taken.filter((entry) => targetKey(entry) !== input.key) };
   } else {
     const full = undoAssessmentLearning(record, input.followupId, at);

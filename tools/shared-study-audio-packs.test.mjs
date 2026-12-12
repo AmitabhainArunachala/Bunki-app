@@ -634,16 +634,16 @@ test('complete frame returns child-realm source assignments and preserves exact 
       }),
     }),
   });
-  const data = {
-    'shared-study-content.json': {
-      dictionary: { buildSha256: digest },
-      grammarAssets: {
-        'registry.json': digest,
-        'grammar.json': digest,
-        'grammar-reviews.json': digest,
-      },
-      counts: { vocabulary: 1, grammar: 0 },
+  const frameBinding = {
+    dictionary: { buildSha256: digest },
+    grammarAssets: {
+      'registry.json': digest,
+      'grammar.json': digest,
+      'grammar-reviews.json': digest,
     },
+    counts: { vocabulary: 1, grammar: 0 },
+  };
+  const data = {
     'registry.json': {},
     'grammar.json': {},
     'grammar-reviews.json': {},
@@ -670,7 +670,15 @@ test('complete frame returns child-realm source assignments and preserves exact 
       console,
       location: { search: '?deck=n2&ui=en' },
       localStorage: { getItem: () => null, setItem() {} },
-      document: { querySelector: () => root, createElement: () => ({ setAttribute() {} }) },
+      // shared-frame.html as the app serves it: #app is its only element with an
+      // id (only the standalone file:// build embeds dictionary blocks), and the
+      // frame records dictionary offline state on <html>'s dataset.
+      document: {
+        querySelector: () => root,
+        createElement: () => ({ setAttribute() {} }),
+        getElementById: (id) => (id === 'app' ? root : null),
+        documentElement: { dataset: {} },
+      },
       crypto: { subtle: { digest: async () => new Uint8Array(32).fill(0xaa).buffer } },
       fetch: async (url) => {
         const name = new URL(url).pathname.split('/').at(-1),
@@ -688,7 +696,7 @@ test('complete frame returns child-realm source assignments and preserves exact 
     'globalThis.structuredClone=value=>JSON.parse(JSON.stringify(value));globalThis.window=globalThis;globalThis.addEventListener=()=>{};globalThis.removeEventListener=()=>{};',
     ctx,
   );
-  ctx.frameElement = { bunkiStudyPort: { adapter: g.attached } };
+  ctx.frameElement = { bunkiStudyPort: { binding: frameBinding, adapter: g.attached } };
   const imports = {
     '../../vendor/shared-study-engine/client/app/app.mjs': {
       mountStudyApp(_root, options) {

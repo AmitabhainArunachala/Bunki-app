@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "pr": "PR-6",
+  "wave": 3,
+  "lane": "builder-stroke-player",
+  "branch": "pr/6-stroke-player",
+  "base_sha": "609ae5b92d36c95fba75638b641b05c9c8435a37",
+  "head_sha": "5de538d2c7efc68d2f5968166b055e8b079fe158",
+  "merge_sha": "fe4e32f751bed1a073bd1988e216b5384d877f6d",
+  "derived_by": "coordinator",
+  "derived_at": "2026-12-08T15:27:38+00:00",
+  "files_touched": [
+    "prototypes/corridor/corridor-ink.js",
+    "prototypes/corridor/corridor.js",
+    "prototypes/corridor/modules/stroke-player.mjs",
+    "prototypes/corridor/modules/worlds.mjs",
+    "prototypes/corridor/poster/poster-app.mjs",
+    "prototypes/corridor/poster/poster-canvas.mjs",
+    "prototypes/corridor/poster/poster-practice.mjs",
+    "prototypes/corridor/poster/poster-strokes.mjs",
+    "prototypes/corridor/poster/poster.css",
+    "prototypes/corridor/tools/test-stroke-speed-control.mjs",
+    "prototypes/drift/data/strokes.json",
+    "scripts/build-corridor-site.mjs",
+    "scripts/ci/framework-rosters.json",
+    "tools/verify-stroke-player.test.mjs"
+  ],
+  "files_touched_count": 14,
+  "hot_files_touched": ["prototypes/corridor/corridor.js", "scripts/ci/framework-rosters.json"],
+  "lockfile_touched": false,
+  "conflicts_resolved": [],
+  "gates": {
+    "quarantine_hash": "896681cdbbc1d298b0a0e852d5ab0f18e72cdf149eee39d375b33876e85f4ded",
+    "commandsRun": [
+      {
+        "cmd": "npx vitest run tools/verify-stroke-player.test.mjs",
+        "exitCode": 0,
+        "summary": "25/25 PASS (exact 1,947+187+2=2,136 Joyo partition, zero NFC/NFKC aliasing, 5,477 Wall = 2,136 stroked + 3,341 unstroked, WebGPU validation stop, Pause+Play & early done->play during pending startInk, goToStep(2)->play resume, live reduced-motion sync, singleton atlas race guard)"
+      },
+      {
+        "cmd": "node prototypes/corridor/tools/test-stroke-speed-control.mjs",
+        "exitCode": 0,
+        "summary": "8/8 PASS"
+      },
+      {
+        "cmd": "npm run verify:corridor-build",
+        "exitCode": 0,
+        "summary": "9/9 PASS (corridor-site + standalone + SW closure)"
+      },
+      {
+        "cmd": "npm run bunki:web:test",
+        "exitCode": 0,
+        "summary": "37/37 PASS (verified pre-merge on 5de538d2c/e845469cc)"
+      },
+      {
+        "cmd": "node scripts/ci/verify-quarantine.mjs",
+        "exitCode": 0,
+        "summary": "Exact-set match (2 passing, 12 quarantined, owner=PR-7)"
+      },
+      {
+        "cmd": "node --test scripts/ci/gate-roster-coverage.test.mjs",
+        "exitCode": 0,
+        "summary": "18/18 PASS"
+      },
+      {
+        "cmd": "npm run lint && npm run typecheck",
+        "exitCode": 0,
+        "summary": "0 errors across root + all 11 workspaces"
+      }
+    ]
+  },
+  "reviews": [
+    {
+      "verifier": "kimi-3.1-pro",
+      "role": "lead-verifier",
+      "verdict": "APPROVE",
+      "blocking": [],
+      "non_blocking": []
+    },
+    {
+      "verifier": "codex-gpt-6.2-astra",
+      "role": "cross-family-verifier",
+      "verdict": "APPROVE",
+      "blocking": [],
+      "non_blocking": []
+    }
+  ],
+  "notes": [
+    "Unified prototypes/corridor/modules/stroke-player.mjs (Tier 0 rAF SVG + Tier 1 corridor-ink.js LBM GPU gated strictly by exact character-form approved.has(ch)).",
+    "Deleted prototypes/corridor/poster/poster-strokes.mjs and prototypes/drift/data/strokes.json; left frozen sky-lab-vnext/src/strokes-player.js untouched for PR-8a.",
+    "Exact Joyo partition verified: 1,947 approved + 187 rejected + 剝 + 𠮟 = 2,136; all 189 unapproved chars and missing shards stay on KanjiVG; 3,341 unstroked Wall kanji render 'KanjiVG 未収録：書き順アニメーションなし'."
+  ]
+}

@@ -90,7 +90,7 @@ try{
   await openShelfTools(page);await page.locator('#search').fill('<img src=x onerror=alert(1)>');await sleep(600);await shot('search-literal-empty','Malformed-looking input is harmless literal text with honest no-results feedback');
   await check('E02-literal','Search treats markup-looking text literally',async()=>{
    const images=await page.locator('main img').evaluateAll(nodes=>nodes.map(n=>({className:n.className,src:n.getAttribute('src'),alt:n.getAttribute('alt'),width:n.getAttribute('width'),height:n.getAttribute('height'),hidden:n.getAttribute('aria-hidden'),parent:n.parentElement?.className})));
-   const owned=images.filter(n=>n.className==='shelf-art'&&n.src==='design/ink-hoku-nami.png'&&n.alt===''&&n.width==='640'&&n.height==='640'&&n.hidden==='true'&&n.parent==='shelf-mast-name');
+   const owned=images.filter(n=>n.className==='shelf-art'&&n.src==='print/ink-hoku-nami.png'&&n.alt===''&&n.width==='640'&&n.height==='640'&&n.hidden==='true'&&n.parent==='shelf-mast-name');
    assert.equal(owned.length,1,'The only allowed image is the exact owned fixed masthead decoration');
    assert.equal(images.length-owned.length,0,'No unexpected or input-created image may enter main');
    assert.equal(await page.locator('#search').inputValue(),'<img src=x onerror=alert(1)>');return (await text()).slice(-700);
@@ -129,13 +129,19 @@ try{
   await page.locator('#sheet-take').waitFor();const label=await page.locator('#sheet-take').getAttribute('aria-label');
   await check('E06-explicit-enrollment-label','The chosen take control says Save — the one verb the slip and the menu use — with aria-pressed carrying its state',()=>{assert.equal(label,'Save');return `User explicitly chose ${label}: one verb for one act on this sheet.`;});
   // SAVE (2026-11-11): Save asks where the word goes first (a drawer under the bar); Review, the study queue, is picked
-  await click('#sheet-take');await click('#vocabulary-list-popover.is-drawer #mini-review');await sleep(600);captured=await state();await shot('reader-explicit-memorize','Chosen word is visibly marked memorizing and offers list filing');
-  await check('E06-enrollment','Only explicit memorize adds one learning item; no retrieval grade is fabricated',()=>{assert.equal(captured.taken.length,1);assert.equal(captured.revlog.length,0);assert.equal(Object.keys(captured.srs).length,0);return `One explicitly memorized item: ${captured.taken[0].id}; started=${!!captured.taken[0].started}; no FSRS grade yet`;});
+  await click('#sheet-take');await click('#vocabulary-list-popover.is-drawer #mini-review');await sleep(600);captured=await state();await shot('reader-explicit-memorize','The entry shows the saved word and offers list filing');
+  await check('E06-capture','Save retains the word and its source without starting review',()=>{assert.equal(captured.taken.length,1);assert.equal(captured.taken[0].started,undefined);assert.ok(captured.taken[0].from?.passage);assert.equal(captured.revlog.length,0);assert.equal(Object.keys(captured.srs).length,0);return `One saved item: ${captured.taken[0].id}; started=false; no FSRS grade yet`;});
   await closeSheet();await page.mouse.wheel(0,350);await sleep(950);await shot('reader-resumed','Reader context and learner mark remain after entry close');await click('#back');await sleep(350);
  });
  await segment('E07-study-review',async()=>{
-  await click('#tray');await shot('my-study-enrolled','My Study shows the one explicitly memorized item and review availability');
-  await check('E07-study-visible','Study reflects exactly the chosen item',async()=>{assert.ok((await text()).includes(captured.taken[0].id));assert.equal(await page.locator('#review-start').isEnabled(),true);});
+  await click('#tray');
+  await check('E07-study-visible','Today shows the saved word with a separate start action',async()=>{assert.ok((await text()).includes(captured.taken[0].id));assert.equal(await page.locator('#review-start').isEnabled(),false);});
+  await page.getByRole('button',{name:`start learning ${captured.taken[0].label}`,exact:true}).click();
+  await page.locator('#review-start:not([disabled])').waitFor();
+  await check('E07-promoted','Explicit start enables review while preserving provenance and leaving FSRS awaiting the first response',async()=>{
+   const current=await state();const {started,...row}=current.taken[0];assert(Number.isFinite(started));assert.deepEqual(row,captured.taken[0]);assert.deepEqual(current.srs,captured.srs);assert.deepEqual(current.revlog,captured.revlog);
+  });
+  await shot('my-study-enrolled','Today offers the one word explicitly started for review');
   await click('#list-maker-make');await check('E07-list-empty-validation','Empty list name rejected without creating a list',async()=>{assert.equal(await page.locator('#list-maker-field').getAttribute('aria-invalid'),'true');assert.deepEqual((await state()).lists,{});});
   await page.locator('#list-maker-field').fill('Evening Japanese');await page.locator('#list-maker-field').press('Enter');await sleep(350);
   await check('E07-list-create','Normal typed list creation persists an empty named list',async()=>{assert.deepEqual((await state()).lists['Evening Japanese'],[]);});

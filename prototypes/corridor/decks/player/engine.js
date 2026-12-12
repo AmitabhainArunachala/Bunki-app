@@ -8,7 +8,8 @@
  * three times in one day. No DOM here; the host supplies time and storage.
  */
 
-import * as srsCore from '../../srs-core.mjs';
+import * as srsCore from '../../vendor/shared-study-engine/client/vendor/srs-core.mjs';
+import { formatCorridorPauseWords } from '../../modules/srs-ui-copy.mjs';
 
 export const DECK_FORMAT = 'bunki-cloze-deck';
 export const STATE_FORMAT = 'bunki-cloze-state';
@@ -30,7 +31,9 @@ export const nextStep = srsCore.nextStep;
 export const servable = srsCore.servable;
 export const sittingTally = srsCore.sittingTally;
 export const closeLines = srsCore.closeLines;
-export const pauseWords = srsCore.pauseWords;
+export function pauseWords(pause, lang = 'en', now = new Date()) {
+  return formatCorridorPauseWords(srsCore.pauseWords(pause, lang, now), pause, lang, now);
+}
 export const LEARN_AHEAD_MS = srsCore.LEARN_AHEAD_MS;
 export const buriedWords = srsCore.buriedWords;
 /** this deck's burying across surfaces for today: (word) => true when the word (lemma and reading) was answered on

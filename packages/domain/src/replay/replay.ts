@@ -83,6 +83,8 @@ interface MutableObservation {
   contractId: string | null;
   superseded: boolean;
   supersededByEventId: EventId | null;
+  targetRef?: NonNullable<ObservationRecord['targetRef']>;
+  componentIds?: readonly string[];
 }
 
 interface Accumulator {
@@ -381,6 +383,7 @@ function applyEvent(
         contractId: null,
         superseded: false,
         supersededByEventId: null,
+        componentIds: [...event.componentIds],
       });
       judge(accumulator, event, supersededEventIds);
       break;
@@ -399,6 +402,10 @@ function applyEvent(
         contractId: null,
         superseded: false,
         supersededByEventId: null,
+        targetRef: {
+          targetType: event.targetRef.targetType,
+          targetId: event.targetRef.targetId,
+        },
       });
       judge(accumulator, event, supersededEventIds);
       break;
@@ -584,7 +591,27 @@ function finalise(accumulator: Accumulator): DerivedState {
     lastOccurredAt: accumulator.lastOccurredAt,
     threads,
     contracts,
-    observations: accumulator.observations.map((observation) => ({ ...observation })),
+    observations: accumulator.observations.map((observation) => {
+      const copy: MutableObservation = {
+        eventId: observation.eventId,
+        type: observation.type,
+        tier: observation.tier,
+        at: observation.at,
+        contractId: observation.contractId,
+        superseded: observation.superseded,
+        supersededByEventId: observation.supersededByEventId,
+      };
+      if (observation.targetRef !== undefined) {
+        copy.targetRef = {
+          targetType: observation.targetRef.targetType,
+          targetId: observation.targetRef.targetId,
+        };
+      }
+      if (observation.componentIds !== undefined) {
+        copy.componentIds = [...observation.componentIds];
+      }
+      return copy;
+    }),
     gateDecisions: accumulator.gateDecisions,
     memoryStates,
     sessions,

@@ -1,5 +1,9 @@
 # Bunki / KAIRO development and releases
 
+> **Design Law:** Read [`DESIGN-LAW.md`](DESIGN-LAW.md) before changing any learner-facing UI, copy, layout, or visual surface.
+> Never ship raw internal IDs/paths, legalistic disclaimers, redundant component lists, broken preview buttons, or generic SaaS boxes on live screens.
+> Keep every interaction recursive, frontier-aware, tactile, and legible (primary kanji >= 28px, interactive secondary kanji >= 18px).
+
 The phone product is `prototypes/corridor/`, deployed at
 https://amitabhainarunachala.github.io/Bunki-app/. Older prototypes and provider
 branches are implementation history, not separate production authorities.

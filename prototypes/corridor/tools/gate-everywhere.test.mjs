@@ -16,8 +16,10 @@ import { createRequire } from 'node:module';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { silenceBrowserAudio } from './browser-audio-silence.mjs';
+import { buildCorridorModules } from '../../../scripts/build-reading-module.mjs';
 
 const CORRIDOR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const REPO = resolve(CORRIDOR, '../..');
 const { chromium } = createRequire(join(CORRIDOR, '../../package.json'))('playwright-core');
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -46,9 +48,16 @@ const SCREENS = [
 let server, base, browser;
 const contexts = [];
 before(async () => {
+  const compiled = new Map(buildCorridorModules(REPO).map((m) => [m.path, m.bytes]));
   server = createServer((request, response) => {
     const path = decodeURIComponent((request.url || '/').split('?')[0]);
-    const file = resolve(CORRIDOR, path === '/' ? 'index.html' : path.replace(/^\/+/, ''));
+    const rel = path === '/' ? 'index.html' : path.replace(/^\/+/, '');
+    if (compiled.has(rel)) {
+      response.writeHead(200, { 'content-type': MIME['.mjs'], 'cache-control': 'no-store' });
+      response.end(compiled.get(rel));
+      return;
+    }
+    const file = resolve(CORRIDOR, rel);
     if (!file.startsWith(CORRIDOR) || !existsSync(file) || statSync(file).isDirectory()) {
       response.writeHead(404); response.end(); return;
     }
@@ -227,9 +236,9 @@ test('the gate opens the same menu over an article, and closing it keeps the pla
   assert.equal(menu.expanded, 'true');
   assert.match(menu.label, /close navigation/);
   assert.deepEqual(menu.controls, ['#nav-search-door', '#nav-review', '#gate-menu .nav-dojo', '#gate-menu .bubble-sensei', '#nav-look']);
-  // one panel: Review, Focus, Tutor, Orbit and the look; over a room the tabs name the five places and the menu does not
+  // one panel: Review, Focus, Tutor and the look; over a room the tabs name the five places and the menu does not
   // repeat them, nor the language the bar's EN holds (lean pass, 2026-11-22); nothing loose in the corners
-  assert.deepEqual(menu.rows, ['nav-review', 'nav-dojo', 'bubble-sensei', 'orbit-preview-door', 'nav-look']);
+  assert.deepEqual(menu.rows, ['nav-review', 'nav-dojo', 'bubble-sensei', 'nav-look']);
   assert.equal(menu.current, undefined, 'the tabs mark the place you are in');
   assert.equal(menu.loose, 0);
   assert.equal(menu.langs, 1, 'one #lang on the screen');
@@ -292,7 +301,7 @@ test('the menu is one panel: at most 560 px and centred under the gate on a wide
     rows: document.querySelectorAll('.gate-panel .nav-station').length, loose: document.querySelectorAll('#app .corner-bubble').length,
     shelf: !!document.querySelector('.gate-panel .bubble-shelf'),
   }));
-  assert.deepEqual(sky, { rows: 5, loose: 0, shelf: false });
+  assert.deepEqual(sky, { rows: 4, loose: 0, shelf: false });
   await page.keyboard.press('Escape');
   await page.locator('.gate-panel').waitFor({ state: 'detached' });
   assert.equal(await page.locator('#ginga-symbol').getAttribute('aria-expanded'), 'false');
@@ -444,7 +453,7 @@ test('the layout under test: the gate on every bar, the same panel with its own 
     await page.locator('.gate-panel').waitFor();
     const rows = await page.evaluate(() => [...document.querySelectorAll('.gate-panel .nav-station')].map((row) => row.id || row.className.replace('nav-station ', '')));
     assert.deepEqual(rows, ['nav-review', 'nav-bookshelf', 'nav-dictionary', 'nav-tests', 'nav-progress',
-      'nav-dojo', 'bubble-sensei', 'orbit-preview-door', 'nav-look'], `${device}: the places, then the doors that are not places`);
+      'nav-dojo', 'bubble-sensei', 'nav-look'], `${device}: the places, then the doors that are not places`);
     assert.equal(await page.locator('#app .corner-bubble').count(), 0, `${device}: nothing loose in the corners`);
     await page.keyboard.press('Escape');
     await page.locator('.gate-panel').waitFor({ state: 'detached' });

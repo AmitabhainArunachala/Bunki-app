@@ -1,11 +1,33 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { parse as parseAcorn } from 'acorn';
+import { readAuthoredCorridor } from './authored-corridor-source.mjs';
 
-const source = readFileSync(new URL('../corridor.js', import.meta.url), 'utf8');
-const control = source.slice(source.indexOf('function strokeSpeedControl('), source.indexOf('/** The honest room:', source.indexOf('function strokeSpeedControl(')));
-const speed = source.slice(source.indexOf("const STROKE_SPEED_KEY ="), source.indexOf('function stopInkRoom(', source.indexOf("const STROKE_SPEED_KEY =")));
+const authoredSource = readAuthoredCorridor(fileURLToPath(new URL('..', import.meta.url))).source;
+const authoredAst = parseAcorn(authoredSource, { ecmaVersion: 'latest', sourceType: 'module' });
+const declByName = new Map();
+for (const node of authoredAst.body) {
+  if (node.type === 'FunctionDeclaration' && node.id?.name) {
+    declByName.set(node.id.name, authoredSource.slice(node.start, node.end));
+  } else if (node.type === 'VariableDeclaration') {
+    const slice = authoredSource.slice(node.start, node.end);
+    for (const d of node.declarations) {
+      if (d.id?.type === 'Identifier') declByName.set(d.id.name, slice);
+    }
+  }
+}
+const lift = (...names) =>
+  names.map((name) => {
+    const body = declByName.get(name);
+    assert(body, `authored corridor carries ${name}`);
+    return body;
+  }).join('\n');
+
+const speed = lift('STROKE_SPEED_KEY', 'STROKE_SPEED_DEFAULT', 'STROKE_SPEED_SLOW', 'STROKE_SPEED_STEPS', 'strokeSpeed', 'setStrokeSpeed');
+const control = lift('strokeSpeedControl');
 function fixture(stored) {
   const memory = new Map(stored == null ? [] : [['kairo-stroke-speed-v1', stored]]), retimes = [], fallback = [];
   const context = {
@@ -51,18 +73,13 @@ test('Existing continuous preferences recover to the nearest speed; invalid stor
   }
 });
 
-/* G4 · the stage's ink reads the same one slider (one-hand/G4/BRIEF.md). The ACTUAL corridor.js definitions are lifted by
- * name — the tempo, the ceremony by depth and the card depth — beside the speed code above; the pinned FSRS engine
- * (vendor/ts-fsrs.mjs) answers present recall. */
-const between = (from, to) => {
-  const start = source.indexOf(from), end = source.indexOf(to, start);
-  assert(start >= 0 && end > start, `corridor.js still carries ${from}`);
-  return source.slice(start, end);
-};
-const tempo = between('const INK_TEMPO =', '/** How well he knows');
-const depth = between('const INK_DEPTH =', '/** The writing on the stage now');
+/* G4 · the stage's ink reads the same one slider (one-hand/G4/BRIEF.md). The ACTUAL authored definitions are lifted by
+ * name across the G3 corridor/modules seams — the tempo, the ceremony by depth and the card depth — beside the speed
+ * code above; the pinned FSRS engine (vendor/ts-fsrs.mjs) answers present recall. */
+const tempo = lift('INK_TEMPO', 'inkStrokeMs');
+const depth = lift('INK_DEPTH', 'cardRecall', 'cardDepth', 'inkCeremony');
 async function inkContext({ stored = null, srs = {}, taken = [], reduced = false, brush = 'first' } = {}) {
-  const fsrsApi = await import(new URL('../vendor/ts-fsrs.mjs', import.meta.url));
+  const fsrsApi = await import(new URL('../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs', import.meta.url));
   const memory = new Map(stored == null ? [] : [['kairo-stroke-speed-v1', stored]]);
   const context = {
     S: { srs, taken }, localStorage: { getItem: key => memory.get(key), setItem: (key, value) => memory.set(key, value) },
@@ -146,7 +163,7 @@ test('G4 card depth: no card unmet, kept met, never reviewed met, learning again
 // Execute the actual SVG fallback with a controlled display clock. Retiming
 // preserves the current stroke; replay is a separate operation.
 test('SVG fallback retimes the current stroke without clearing it or moving backwards', () => {
-  const run = source.slice(source.indexOf('function startStrokeAnimation('), source.indexOf('function strokeControl('));
+  const run = lift('startStrokeAnimation');
   let now = 0, pending, latest;
   const path = () => ({ dataset: {}, style: {}, getTotalLength: () => 100 });
   const paths = [path(), path()], bleeds = [path(), path()];

@@ -22,7 +22,7 @@ import {
 } from './engine.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
-const fsrsApi = await import('../../vendor/ts-fsrs.mjs');
+const fsrsApi = await import('../../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs');
 const pin = JSON.parse(readFileSync(join(root, '../../data/fsrs-pin.json'), 'utf8'));
 
 test('the deck covers the glossary once, in order', () => {

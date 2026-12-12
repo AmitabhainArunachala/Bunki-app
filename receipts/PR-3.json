@@ -1,0 +1,144 @@
+{
+  "pr": "PR-3",
+  "wave": 1,
+  "lane": "trunk-ops",
+  "specVersion": "v2.2",
+  "base_sha": "b28aa80f23c00c20139fcc9b26a75f6a28275295",
+  "head_sha": "c11ba90dc0806a5f20652699fc15955773411b8d",
+  "merge_sha": "c9a3fcc88bb98ee82d873d329ae010395612d001",
+  "files_touched": [
+    ".gitignore",
+    "decks/kotoba-mine/release/public/study-mcd.html",
+    "decks/kotoba-mine/release/public/study.html",
+    "decks/kotoba-mine/release/study-mcd.html",
+    "decks/kotoba-mine/release/study.html",
+    "decks/kotoba-mine/tools/build.py",
+    "prototypes/corridor/corridor-standalone.html",
+    "prototypes/corridor/corridor.js",
+    "prototypes/corridor/modules/dictionary.mjs",
+    "prototypes/corridor/sw.js",
+    "prototypes/corridor/tools/build-standalone.mjs",
+    "prototypes/corridor/tools/verify-guided-offline.mjs",
+    "prototypes/corridor/tools/verify-kotoba-mine.mjs",
+    "prototypes/corridor/tools/verify-native-readings.mjs",
+    "prototypes/corridor/tools/verify-native-readings.py",
+    "prototypes/corridor/tools/verify-standalone-webkit-boot.mjs",
+    "scripts/ci/kotoba-standalone-parity.test.mjs",
+    "scripts/ci/kotoba-standalone.test.mjs",
+    "scripts/ci/supplemental.mjs",
+    "scripts/ci/vh-inventory-source-parity.mjs"
+  ],
+  "hot_files_touched": ["prototypes/corridor/corridor.js", "prototypes/corridor/sw.js"],
+  "lockfile_touched": false,
+  "conflicts_resolved": [],
+  "gates": {
+    "commandsRun": [
+      {
+        "cmd": "npm run verify:corridor-build",
+        "exitCode": 0,
+        "note": "9/9 checks PASS"
+      },
+      {
+        "cmd": "node prototypes/corridor/tools/verify-guided-offline.mjs",
+        "exitCode": 0,
+        "note": "14/14 PASS (SW offline + fresh file:// handoff + fail-closed receipt)"
+      },
+      {
+        "cmd": "node prototypes/corridor/tools/verify-kotoba-mine.mjs --case=host && --case=tap",
+        "exitCode": 0,
+        "note": "all standalone K030/K031/K038/K039/K076/K076b/K076c/K098 checks PASS (451 embedded fonts)"
+      },
+      {
+        "cmd": "node --test scripts/ci/kotoba-standalone.test.mjs scripts/ci/kotoba-standalone-parity.test.mjs scripts/ci/gate-roster-coverage.test.mjs scripts/ci/verification-admission.test.mjs",
+        "exitCode": 0,
+        "note": "38+ passed, 0 failed"
+      },
+      {
+        "cmd": "node prototypes/corridor/tools/verify-standalone-webkit-boot.mjs",
+        "exitCode": 0,
+        "note": "WebKit 26.6 offline file:// boot: 0 pageErrors, 0 consoleErrors, 0 blockedRequests, 0 requestFailed, 0 webSockets"
+      },
+      {
+        "cmd": "KAIRO_BROWSER=all node prototypes/corridor/tools/verify-assessment-standalone.mjs",
+        "exitCode": 0,
+        "note": "4/4 Chromium+WebKit PASS"
+      },
+      {
+        "cmd": "node prototypes/corridor/tools/build-standalone.mjs --graph <out>",
+        "exitCode": 0,
+        "note": "7 entrypoints, 2271 referenced files, 3416 edges; negative --site \"\" and case-insensitive collision guards exit non-zero"
+      },
+      {
+        "cmd": "python3 -m py_compile prototypes/corridor/tools/verify-native-readings.py",
+        "exitCode": 0,
+        "note": "strict 64-hex receipt + CORPUS_DATA_DIR=\"\" verified"
+      },
+      {
+        "cmd": "PATH=/opt/homebrew/opt/node@22/bin:$PATH npm test -- --maxWorkers=4",
+        "exitCode": 0,
+        "note": "223 passed | 1 skipped (224), 4074 passed | 12 skipped (4086), 0 failed"
+      },
+      {
+        "cmd": "npm run lint && npm run typecheck && npm run bunki:web:test && node scripts/ci/verify-quarantine.mjs",
+        "exitCode": 0,
+        "note": "0 errors, 37/37 storage-integrity, exact quarantine set unchanged"
+      }
+    ],
+    "quarantine_hash": "896681cdbbc1d298b0a0e852d5ab0f18e72cdf149eee39d375b33876e85f4ded",
+    "ratchet_before": null,
+    "ratchet_after": null,
+    "smoke": "webkit-26.6-file-standalone-pass",
+    "metrics": {
+      "evictedHtmlBlobs": 5,
+      "evictedBytes": 197886817,
+      "swDevelopmentVersion": "kairo-v14-dev",
+      "dependencyGraphEntrypoints": 7,
+      "dependencyGraphReferencedFiles": 2271,
+      "dependencyGraphEdges": 3416
+    }
+  },
+  "disposal": {
+    "items": [
+      {
+        "path": "prototypes/corridor/corridor-standalone.html",
+        "git_blob_sha": "70e1806cb3f9cfec01aa261220aca824361220c3",
+        "referenced_by": []
+      },
+      {
+        "path": "decks/kotoba-mine/release/study.html",
+        "git_blob_sha": "d78ca066381fce01b8b6f98a15a751415b6e615f",
+        "referenced_by": []
+      },
+      {
+        "path": "decks/kotoba-mine/release/study-mcd.html",
+        "git_blob_sha": "2926af4f15d7ee5bbbfca4c5013bb77f3f55131f",
+        "referenced_by": []
+      },
+      {
+        "path": "decks/kotoba-mine/release/public/study.html",
+        "git_blob_sha": "52a08c58b2a300184280a70118353e4aa4eb855b",
+        "referenced_by": []
+      },
+      {
+        "path": "decks/kotoba-mine/release/public/study-mcd.html",
+        "git_blob_sha": "025a6d4f41ac70a0b90be6a07c109f84c372c2c2",
+        "referenced_by": []
+      }
+    ],
+    "approved_by": "bunki_v2_build_spec.md PR-3 (custody-verified byte-for-byte in PR-1 bunki-app-pre-consolidation-202612.bundle)"
+  },
+  "crossFamilyReviews": [
+    {
+      "family": "openai/codex-gpt-6.2-astra",
+      "verdict": "APPROVE",
+      "blocking": [],
+      "reviewedSha": "c11ba90dc0806a5f20652699fc15955773411b8d",
+      "priorBlocksResolved": ["6335417f3", "c11ba90dc"]
+    }
+  ],
+  "designCriticScreenshots": null,
+  "attempts": 3,
+  "flaky_hits": 0,
+  "rollbackPlan": "git revert -m 1 c9a3fcc88bb98ee82d873d329ae010395612d001 (all 5 evicted HTML blobs also restorable byte-for-byte from PR-1 custody bundle)",
+  "worktree_removed": true
+}

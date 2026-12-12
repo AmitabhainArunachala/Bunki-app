@@ -89,7 +89,7 @@ const deployedSources = [
   ...fixed.map((name) => path.join(corridor, name)),
   ...(await walk(path.join(corridor, 'data'))),
   ...(await walk(path.join(corridor, 'vendor'))),
-  ...(await walk(path.join(corridor, 'design'))),
+  ...(await walk(path.join(corridor, 'print'))),
   ...(await walk(path.join(corridor, 'fonts'))),
   // the recorded voices ride along when the branch carries them (pages-app.yml)
   ...(existsSync(path.join(corridor, 'audio')) ? await walk(path.join(corridor, 'audio')) : []),

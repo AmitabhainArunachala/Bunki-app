@@ -1,0 +1,533 @@
+{
+  "schemaVersion": 1,
+  "pr": "PR-2",
+  "wave": 1,
+  "lane": "builder-trunk-ops",
+  "branch": "pr/2-dead-dirs",
+  "base_sha": "5de7cfef09301d8f72f440b4f52dfbdaad75165d",
+  "head_sha": "c8e3f854bff8efc419c8761df44f33a2fe5f1270",
+  "merge_sha": "0e466bfa33f6d9a027b08aa9202dc3fd3b8c9356",
+  "derived_by": "coordinator",
+  "derived_at": "2026-12-08T11:53:30+00:00",
+  "files_touched": [
+    "README.md",
+    "design/canon/README.md",
+    "prototypes/corridor/corridor.js",
+    "prototypes/corridor/cosmos/cosmos-app.mjs",
+    "prototypes/corridor/cosmos/cosmos-data.mjs",
+    "prototypes/corridor/cosmos/cosmos-engine.mjs",
+    "prototypes/corridor/cosmos/cosmos.css",
+    "prototypes/corridor/cosmos/vendor/three-bundle.mjs",
+    "prototypes/corridor/depth.css",
+    "prototypes/corridor/design/gosai-carousel.html",
+    "prototypes/corridor/design/gosai-hokusai.html",
+    "prototypes/corridor/design/gosai-strokepage.html",
+    "prototypes/corridor/design/gosai-worlds.html",
+    "prototypes/corridor/design/ink-cyber-akira.png",
+    "prototypes/corridor/design/ink-cyber-ghost.png",
+    "prototypes/corridor/design/ink-cyber-yugetsu.png",
+    "prototypes/corridor/design/ink-gofun.png",
+    "prototypes/corridor/design/ink-hoku-akafuji.png",
+    "prototypes/corridor/design/ink-hoku-berlin.png",
+    "prototypes/corridor/design/ink-hoku-hakuu.png",
+    "prototypes/corridor/design/ink-hoku-keyblock.png",
+    "prototypes/corridor/design/ink-kaki.png",
+    "prototypes/corridor/design/ink-kindei.png",
+    "prototypes/corridor/design/ink-shu.png",
+    "prototypes/corridor/design/ink-sumi.png",
+    "prototypes/corridor/design/kairo-gosai.html",
+    "prototypes/corridor/design/kairo-max-ink.png",
+    "prototypes/corridor/design/kairo-max.html",
+    "prototypes/corridor/design/stroke-art-iro.html",
+    "prototypes/corridor/design/stroke-art-v2.html",
+    "prototypes/corridor/design/stroke-art-v3.html",
+    "prototypes/corridor/design/stroke-art-v4.html",
+    "prototypes/corridor/design/stroke-art-v5.html",
+    "prototypes/corridor/design/stroke-art.html",
+    "prototypes/corridor/index.html",
+    "prototypes/corridor/living-world/lw-foley.mjs",
+    "prototypes/corridor/living-world/lw-modal.mjs",
+    "prototypes/corridor/look-seal.js",
+    "prototypes/corridor/modules/live-voice-bridge.mjs",
+    "prototypes/corridor/modules/orbit-preview.mjs",
+    "prototypes/corridor/modules/orbit-preview/assets.js",
+    "prototypes/corridor/modules/orbit-preview/assets_sound.js",
+    "prototypes/corridor/modules/orbit-preview/font.js",
+    "prototypes/corridor/modules/orbit-preview/frame.html",
+    "prototypes/corridor/modules/orbit-preview/kakuji.js",
+    "prototypes/corridor/modules/orbit-preview/kakuji2.js",
+    "prototypes/corridor/modules/orbit-preview/kanji.js",
+    "prototypes/corridor/modules/orbit-preview/kvg.js",
+    "prototypes/corridor/modules/orbit-preview/posters.js",
+    "prototypes/corridor/modules/romaji-kana.mjs",
+    "prototypes/corridor/poster/poster-data.mjs",
+    "prototypes/corridor/poster/poster-practice.mjs",
+    "prototypes/corridor/print/ink-hoku-nami.png",
+    "prototypes/corridor/prototype-layer.css",
+    "prototypes/corridor/prototype-layer.mjs",
+    "prototypes/corridor/prototype.html",
+    "prototypes/corridor/sakai/art/gen-speech.jpg",
+    "prototypes/corridor/sakai/art/ito-loom.jpg",
+    "prototypes/corridor/sakai/art/mimi-ear.jpg",
+    "prototypes/corridor/sakai/art/r5-avenue.jpg",
+    "prototypes/corridor/sakai/art/r5-towers.jpg",
+    "prototypes/corridor/sakai/art/r5-unravel.jpg",
+    "prototypes/corridor/sakai/data/universe-families.mjs",
+    "prototypes/corridor/sakai/engine/knowledge-graph.mjs",
+    "prototypes/corridor/sakai/engine/live-srs-bridge.mjs",
+    "prototypes/corridor/sakai/engine/material-glyph.mjs",
+    "prototypes/corridor/sakai/engine/sakai-app.mjs",
+    "prototypes/corridor/sakai/index.html",
+    "prototypes/corridor/sakai/style.css",
+    "prototypes/corridor/sakai/tools/build-families.mjs",
+    "prototypes/corridor/sw.js",
+    "prototypes/corridor/tools/build-standalone.mjs",
+    "prototypes/corridor/tools/check-everything-on.mjs",
+    "prototypes/corridor/tools/check-prototype-layer.mjs",
+    "prototypes/corridor/tools/gate-everywhere.test.mjs",
+    "prototypes/corridor/tools/verify-experience.mjs",
+    "prototypes/corridor/tools/verify-offline.mjs",
+    "prototypes/corridor/tools/verify-orbit-preview.mjs",
+    "prototypes/corridor/tools/verify-places-layout.mjs",
+    "prototypes/corridor/tools/verify-skip-standalone.mjs",
+    "scripts/build-corridor-site.mjs",
+    "scripts/ci/battery.sh",
+    "scripts/ci/vh-deck-report-contracts.mjs",
+    "scripts/ci/vh-inventory-source-parity.mjs",
+    "scripts/ci/vh-misc-report-contracts.mjs",
+    "scripts/corridor-assets.mjs",
+    "scripts/fold-print-look.mjs",
+    "scripts/reading-r0-audit.mjs",
+    "scripts/taste-lint.mjs",
+    "scripts/verify-release-gates.mjs"
+  ],
+  "files_touched_count": 90,
+  "hot_files_touched": [
+    "prototypes/corridor/corridor.js",
+    "prototypes/corridor/index.html",
+    "prototypes/corridor/sw.js",
+    "scripts/ci/vh-inventory-source-parity.mjs",
+    "scripts/corridor-assets.mjs",
+    "scripts/verify-release-gates.mjs"
+  ],
+  "lockfile_touched": false,
+  "conflicts_resolved": [],
+  "rehomed_wires": [
+    {
+      "from": "prototypes/corridor/sakai/engine/romaji-kana.mjs",
+      "to": "prototypes/corridor/modules/romaji-kana.mjs",
+      "referenced_by": [
+        "living-world/lw-modal.mjs",
+        "poster/poster-data.mjs",
+        "poster/poster-practice.mjs"
+      ]
+    },
+    {
+      "from": "prototypes/corridor/sakai/engine/live-voice-bridge.mjs",
+      "to": "prototypes/corridor/modules/live-voice-bridge.mjs",
+      "referenced_by": ["living-world/lw-foley.mjs"]
+    },
+    {
+      "from": "prototypes/corridor/design/ink-hoku-nami.png",
+      "to": "prototypes/corridor/print/ink-hoku-nami.png",
+      "referenced_by": ["corridor.js", "look-seal.js", "print-look.mjs", "sw.js"]
+    },
+    {
+      "from": "docs/build-evidence/renkan/battery.sh",
+      "to": "scripts/ci/battery.sh",
+      "referenced_by": ["scripts/verify-release-gates.mjs"]
+    }
+  ],
+  "gates": {
+    "quarantine_hash": "896681cdbbc1d298b0a0e852d5ab0f18e72cdf149eee39d375b33876e85f4ded",
+    "commandsRun": [
+      {
+        "cmd": "npm run bunki:web:build -- --out <scratch>",
+        "exitCode": 0,
+        "summary": "21,979 files, 525,001,834 bytes, artifactSha256=0f76ca7da4380ebd..."
+      },
+      {
+        "cmd": "node prototypes/corridor/tools/build-standalone.mjs --graph <src>",
+        "exitCode": 0,
+        "summary": "2,261 referenced files, 3,404 edges, 0 dead-dir refs"
+      },
+      {
+        "cmd": "node prototypes/corridor/tools/build-standalone.mjs --site <site> --graph <site-graph>",
+        "exitCode": 0,
+        "summary": "2,267 referenced files, 3,503 edges, 0 dead-dir refs"
+      },
+      {
+        "cmd": "KAIRO_SITE_DIR=<site> node prototypes/corridor/tools/verify-places-layout.mjs",
+        "exitCode": 0,
+        "summary": "101/101 PASS (Focus,Tutor,Look)"
+      },
+      {
+        "cmd": "npm run verify:corridor-build",
+        "exitCode": 0,
+        "summary": "9/9 ok"
+      },
+      {
+        "cmd": "KAIRO_SITE_DIR=<site> node prototypes/corridor/tools/verify-offline.mjs",
+        "exitCode": 0,
+        "summary": "PASS (precaches & byte-verifies print/ink-hoku-nami.png + historical SW migration)"
+      },
+      {
+        "cmd": "KAIRO_SITE_DIR=<site> node prototypes/corridor/tools/verify-guided-offline.mjs",
+        "exitCode": 0,
+        "summary": "14/14 PASS"
+      },
+      {
+        "cmd": "KAIRO_SITE_DIR=<site> node prototypes/corridor/tools/verify-standalone-webkit-boot.mjs",
+        "exitCode": 0,
+        "summary": "2/2 PASS (WebKit 26.6, shelfArtIsBlob=true, 0 errors/blocked)"
+      },
+      {
+        "cmd": "KAIRO_SITE_DIR=<site> node prototypes/corridor/tools/verify-webkit-shell-smoke.mjs",
+        "exitCode": 0,
+        "summary": "2/2 PASS (WebKit 26.6 Apple GPU, 0 rAF during pause)"
+      },
+      {
+        "cmd": "node scripts/ci/verify-quarantine.mjs",
+        "exitCode": 0,
+        "summary": "Exact-set match (2 passing, 12 quarantined, 0 errored, 0 dead IDs)"
+      },
+      {
+        "cmd": "npm run bunki:web:test",
+        "exitCode": 0,
+        "summary": "37/37 storage-integrity PASS"
+      },
+      {
+        "cmd": "node --test scripts/ci/{gate-roster-coverage,vh-deck-report-contracts,vh-misc-report-contracts,kotoba-standalone,kotoba-standalone-parity}.test.mjs prototypes/corridor/tools/gate-everywhere.test.mjs",
+        "exitCode": 0,
+        "summary": "all PASS (incl. gate-everywhere 12/12 and updated PRODUCER_PINS)"
+      },
+      {
+        "cmd": "npm run lint && npm run typecheck",
+        "exitCode": 0,
+        "summary": "0 lint errors, 0 typecheck errors across root + 11 workspaces"
+      },
+      {
+        "cmd": "npm test -- --maxWorkers=4 (504925763) + npx vitest run tools/{print-fold,sw-shell,taste-lint}.test.mjs (2bcfc1cf1/c8e3f854b)",
+        "exitCode": 0,
+        "summary": "223/224 files (4,074 tests, 0 failed) + 33/33 focused + 7/7 taste-lint"
+      },
+      {
+        "cmd": "Coordinator Playwright zero-404 crawl + check-prototype-layer --only go + taste-lint --only gear2",
+        "exitCode": 0,
+        "summary": "0 HTTP >=400, 0 pageErrors, PASS go @ phone: quests, library, taste-lint audioDefault found/off + 2 real .lw-eq-node monoliths + overlaps=0 + pixelLife pass"
+      }
+    ],
+    "metrics": {
+      "deletedFilesCount": 55,
+      "sourceReferencedFiles": 2261,
+      "siteReferencedFiles": 2267,
+      "deadDirReferences": 0,
+      "swDevelopmentVersion": "kairo-v15-dev"
+    }
+  },
+  "disposal": {
+    "graph_source": "prototypes/corridor/tools/build-standalone.mjs --graph (PR-3 dependency-aware bundler)",
+    "custody_bundle": "~/.dharma/bunki/PROGRAM/v2-consolidation/custody/bunki-app-pre-consolidation-202612.bundle",
+    "approved_by": ["zai-coding-plan/glm-5.4", "openai/gpt-6.2-astra"],
+    "items": [
+      {
+        "path": "prototypes/corridor/cosmos/cosmos-app.mjs",
+        "git_blob_sha": "46aae67183e2b60739a6a9c80b7b3c7867691e5c",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/cosmos/cosmos-data.mjs",
+        "git_blob_sha": "a19d0934ae46e36d30826580c042426cc717ac6c",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/cosmos/cosmos-engine.mjs",
+        "git_blob_sha": "410607847dcd76894d2284d82a299f12216f7f2e",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/cosmos/cosmos.css",
+        "git_blob_sha": "358eadc437af31545be30e155becbb0be501a3b3",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/cosmos/vendor/three-bundle.mjs",
+        "git_blob_sha": "e755f05460beadc91b729cdb6c752b88f828320d",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/gosai-carousel.html",
+        "git_blob_sha": "48799fe82dce8894976c398b218ef60e265f17d2",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/gosai-hokusai.html",
+        "git_blob_sha": "a3afc82e45ce71996afeafbad033c9814ce0aa74",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/gosai-strokepage.html",
+        "git_blob_sha": "dcd00647fcdd2d05a561b2dc41238bf5bcb32d57",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/gosai-worlds.html",
+        "git_blob_sha": "8b07c552600091b0d064fc7b09be9b0d254dbd7f",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/ink-cyber-akira.png",
+        "git_blob_sha": "fbebf408277f94bcbef03f93314f45f65cfcff25",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/ink-cyber-ghost.png",
+        "git_blob_sha": "a1302c56e0f1a411b0abcc226d415e5d4cc75457",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/ink-cyber-yugetsu.png",
+        "git_blob_sha": "6d17b50dbf0c5b7f96669f884b993d1df21a4ad0",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/ink-gofun.png",
+        "git_blob_sha": "16d779f988cd29227facbd4fa64acba410ed5b40",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/ink-hoku-akafuji.png",
+        "git_blob_sha": "f05fb4af16eaf98e7f023dd1911fabd6281e61f4",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/ink-hoku-berlin.png",
+        "git_blob_sha": "33737e0f9923d88f854906173fd1d362807477c9",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/ink-hoku-hakuu.png",
+        "git_blob_sha": "1b8758596930da8dd88a1e704cba3ae15f42b61c",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/ink-hoku-keyblock.png",
+        "git_blob_sha": "b8a783ed3b00a6aab890f041ff8f269829b191d4",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/ink-kaki.png",
+        "git_blob_sha": "78063df001f377a927f74fcc0b6a5a2750536169",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/ink-kindei.png",
+        "git_blob_sha": "cfc9c8a5cd312f7a5fd8c7b9a070549c0fc7bf29",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/ink-shu.png",
+        "git_blob_sha": "788fd53f199e8862b9db4531eedf1d3109a2a3b0",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/ink-sumi.png",
+        "git_blob_sha": "2f21d93a77dc7092ce5dc32b5dca4bf30e87bda2",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/kairo-gosai.html",
+        "git_blob_sha": "de224f04deda51c5b807fe24924646db933cb5d4",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/kairo-max-ink.png",
+        "git_blob_sha": "ca361cfd49b1c6d52b0037bb9a185f196870fdff",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/kairo-max.html",
+        "git_blob_sha": "ab4589aa5bcfb7f3394ab10ac8226fd41d24a641",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/stroke-art-iro.html",
+        "git_blob_sha": "a5acf12b601289c3e5f62f1d808cdf1596fcef23",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/stroke-art-v2.html",
+        "git_blob_sha": "e3ab4640e03693239d1d4eb7a676b1a3c687a8a3",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/stroke-art-v3.html",
+        "git_blob_sha": "81fed626f75bdc9cebcd3fccbd785f9a38dff48a",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/stroke-art-v4.html",
+        "git_blob_sha": "fbefc7b4ef073644a98e15fa2fae08d63edb0ef0",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/stroke-art-v5.html",
+        "git_blob_sha": "fc8ec8425341e2933d21664e0396a53f4b562bd5",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/design/stroke-art.html",
+        "git_blob_sha": "674ca7294de4a15656446a51225298d4e2cc3add",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/modules/orbit-preview.mjs",
+        "git_blob_sha": "7a34012678652105ff4467feb8cfe51f3d10cc69",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/modules/orbit-preview/assets.js",
+        "git_blob_sha": "16c75fefd0c4c6b2b0a8c16b6afe888a35bf6634",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/modules/orbit-preview/assets_sound.js",
+        "git_blob_sha": "44cc5303ed4f3361b3f11a7b5e4be8a78413c7fd",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/modules/orbit-preview/font.js",
+        "git_blob_sha": "bb26857ce88323efedcd66f908d17821d430281b",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/modules/orbit-preview/frame.html",
+        "git_blob_sha": "f077fb2b5740f9dca336c2eb4cf70dc6df293e02",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/modules/orbit-preview/kakuji.js",
+        "git_blob_sha": "4a830c8b6961ed5b75e498dafed0a21de78ebc28",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/modules/orbit-preview/kakuji2.js",
+        "git_blob_sha": "cea1d418e262a98faf558d30baaca328a8555dd5",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/modules/orbit-preview/kanji.js",
+        "git_blob_sha": "8d3deb9bb4b87cbf7b1ae493284ca1586b3ee226",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/modules/orbit-preview/kvg.js",
+        "git_blob_sha": "67f69349d242ee50fd3d1e91f49f455e942a3fda",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/modules/orbit-preview/posters.js",
+        "git_blob_sha": "321685661e7a26615976f380c58f087bf186287b",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/sakai/art/gen-speech.jpg",
+        "git_blob_sha": "6c5b22f96d2cf58bcfee8e6f61df5d519d2d3673",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/sakai/art/ito-loom.jpg",
+        "git_blob_sha": "ba7bb6df3507f5439a12456a1feb3f8ec65a3021",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/sakai/art/mimi-ear.jpg",
+        "git_blob_sha": "7b93ac5dfb2c6dcd212f3b5b6963dea327a285c6",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/sakai/art/r5-avenue.jpg",
+        "git_blob_sha": "1779f01a9782406dcecf1365acc64f996495ec08",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/sakai/art/r5-towers.jpg",
+        "git_blob_sha": "eaf611abb53b25e747aa26b55457eabd5216654a",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/sakai/art/r5-unravel.jpg",
+        "git_blob_sha": "4acf18c9ee53ce5c045c970ba3ce6ef29a268cc2",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/sakai/data/universe-families.mjs",
+        "git_blob_sha": "77b20d63e0adcddf956090cce56a2d3d62f176b7",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/sakai/engine/knowledge-graph.mjs",
+        "git_blob_sha": "3d557b74f16a2cf20d4eb10aa5d86f3cc84f3800",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/sakai/engine/live-srs-bridge.mjs",
+        "git_blob_sha": "b23a277cb34616edaddd36b6d36c2b7fdc674d28",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/sakai/engine/material-glyph.mjs",
+        "git_blob_sha": "17134f11d957e74f82d0bbc870cc16941246743e",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/sakai/engine/sakai-app.mjs",
+        "git_blob_sha": "0f8e32acf41ccd8be38d7310c85a0d89c337b2f2",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/sakai/index.html",
+        "git_blob_sha": "42894a3fd433badee7b08cbef9ccb65a93411d38",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/sakai/style.css",
+        "git_blob_sha": "b6761d117aa8d4e814b9e1a0ac5e5d33159de73a",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/sakai/tools/build-families.mjs",
+        "git_blob_sha": "71f9bfd9854831930dc4a9f1d09daa2ecab842d5",
+        "referenced_by": []
+      },
+      {
+        "path": "prototypes/corridor/tools/verify-orbit-preview.mjs",
+        "git_blob_sha": "4ca22f22054f963186aebcd04a64fe608e86b510",
+        "referenced_by": []
+      }
+    ]
+  },
+  "crossFamilyReviews": [
+    {
+      "family": "zai-coding-plan/glm-5.4",
+      "role": "lead-verifier",
+      "round": 2,
+      "reviewed_sha": "2bcfc1cf1ddf07a3e054ffe76ab69aa86fc0c3f4",
+      "verdict": "APPROVE",
+      "blocking": []
+    },
+    {
+      "family": "openai/gpt-6.2-astra",
+      "role": "independent-reviewer",
+      "round": 3,
+      "reviewed_sha": "c8e3f854bff8efc419c8761df44f33a2fe5f1270",
+      "verdict": "APPROVE",
+      "blocking": []
+    }
+  ],
+  "designCriticScreenshots": "N/A (non-UI dead-dir removal & wire rehoming)",
+  "attempts": 3,
+  "flaky_hits": 0,
+  "rollbackPlan": "git revert -m 1 0e466bfa33f6d9a027b08aa9202dc3fd3b8c9356 (all 55 deleted blobs also preserved in PR-1 custody bundle bunki-app-pre-consolidation-202612.bundle)",
+  "worktree_removed": true
+}

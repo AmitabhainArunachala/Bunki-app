@@ -8,8 +8,8 @@ import { doorRegistry } from '../contracts/return/door-registry.mjs';
 import { fileURLToPath } from 'node:url';
 import { createDeviceVoice } from '../device-voice.mjs';
 import { fixtureSource } from './corridor-fixture-source.mjs';
-import * as exitCore from '../srs-core.mjs';
-import * as exitFsrs from '../vendor/ts-fsrs.mjs';
+import * as exitCore from '../vendor/shared-study-engine/client/vendor/srs-core.mjs';
+import * as exitFsrs from '../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 import {
   reviewExitFixture,
   readerTicketFixture,

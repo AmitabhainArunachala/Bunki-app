@@ -267,12 +267,31 @@
   }`;
 
   /* Threads: screen-space ribbons with soft edges; aT runs 0..1 along the line, uniform-free so one draw call. */
+  /* (2026-11-24) A ribbon whose aP.w is above zero is a stroke of the brush: the radical of the family that leads, written across the sky in the figure's own pigment. Its edge is firm,
+   * the pigment lies a little heavier along its rims, and toward the end of the stroke the hairs of the brush part and the sky shows between them. For such a ribbon aTp.x runs 0..1
+   * along the whole stroke; the whole part of aP.w is the stroke's own number (no two strokes carry the same hairs) and its fraction is half the ribbon's width in device px over 64,
+   * so the edge keeps one softness whatever the width. A ribbon with aP.w = 0 is a thread, as before. */
   const VS_LINE = `#version 300 es
-  in vec4 aP; in vec4 aCol; in vec2 aTp; uniform vec2 uRes; out vec4 vCol; out vec3 vS;
-  void main(){ vCol = aCol; vS = vec3(aP.z, aTp); gl_Position = vec4(aP.x/uRes.x*2.-1., 1.-aP.y/uRes.y*2., 0., 1.); }`;
+  in vec4 aP; in vec4 aCol; in vec2 aTp; uniform vec2 uRes; out vec4 vCol; out vec3 vS; out float vB;
+  void main(){ vCol = aCol; vS = vec3(aP.z, aTp); vB = aP.w; gl_Position = vec4(aP.x/uRes.x*2.-1., 1.-aP.y/uRes.y*2., 0., 1.); }`;
   const FS_LINE = `#version 300 es
-  precision highp float; in vec4 vCol; in vec3 vS; out vec4 o;
-  void main(){ float e = 1. - smoothstep(0.45, 1., abs(vS.x)); float tip = 1. - smoothstep(vS.z-0.06, vS.z, vS.y); float a = vCol.a*e*tip; o = vec4(vCol.rgb*a, a); }`;
+  precision highp float; in vec4 vCol; in vec3 vS; in float vB; out vec4 o;
+  float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
+  float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }
+  void main(){
+    if (vB < -2.5) { vec2 p = vec2(2.*vS.y - 1., vS.x); float r = 0.13; vec2 q = abs(p) - (1. - r); float dist = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r, aa = max(fwidth(dist), 1e-4);   // (27 Nov) a seal: the impression of a square stamp, its corners a little round, its edge clean, the ink a little uneven as pressed ink is. aP.w below -2.5 asks for it; the ribbon is as long as it is wide
+      float n = 0.65*vn(p*2.3 + 7.3) + 0.35*vn(p*5.1 + 1.9), worn = smoothstep(-0.10, 0., dist)*smoothstep(0.58, 0.9, vn(p*4.6 + 4.1));
+      if (vS.z < 0.5) { float sh = vCol.a*(1. - smoothstep(-0.42, 0.34, dist)); o = vec4(vCol.rgb*sh, sh); return; }   // (its shade on the sky: the same square with no edge; a ribbon whose progress is under a half asks for it)
+      float a = vCol.a*(1. - smoothstep(-aa, aa, dist))*(0.95 + 0.05*n)*(1. - 0.2*worn); o = vec4(vCol.rgb*(0.95 + 0.08*n)*a, a); return; }
+    if (vB > 0.5) { float seed = floor(vB), halfW = max(1.5, fract(vB)*64.), x = vS.x, s = vS.y, ax = abs(x);
+      float edge = 1. - smoothstep(1. - 1.6/halfW, 1., ax);                                      // a firm edge: about a px and a half of softness whatever the width
+      float hairs = 0.62*vn(vec2(x*4.2 + seed*7.31, s*2.6 + seed)) + 0.38*vn(vec2(x*11.0 + seed*3.17, s*7.0));   // streaks that run the length of the stroke
+      float dry = smoothstep(0.50, 1.0, s)*0.92 + 0.05;                                         // the brush runs dry toward the end of its stroke
+      float body = 1. - dry*smoothstep(0.42, 0.70, hairs);
+      float rim = smoothstep(0.45, 0.92, ax);                                                   // pigment gathers along the rims
+      vec3 c = vCol.rgb*(0.93 + 0.15*rim)*(0.90 + 0.20*hairs);
+      float a = vCol.a*edge*body*(0.90 + 0.10*rim); o = vec4(c*a, a); return; }
+    float e = 1. - smoothstep(0.45, 1., abs(vS.x)); float tip = 1. - smoothstep(vS.z-0.06, vS.z, vS.y); float a = vCol.a*e*tip; o = vec4(vCol.rgb*a, a); }`;
 
   /* The dust of the stars' order: every word that is not written is one round soft point of light, and all of them are
    * one draw. aP = centre (device px), diameter (device px), glint (0, or how strongly a fine four-rayed glint is laid over it: his own words). */
@@ -399,7 +418,7 @@
     function frame(now) {
       if (S.dead || now === S.rafT) return; S.rafT = now;   // (one chain of frames only: a second call inside the same frame ends there)
       S.raf = requestAnimationFrame(frame); S.seen = performance.now();
-      try { step(now); S.errs = 0; } catch (err) { S.errs = (S.errs || 0) + 1; if (S.errs === 1) console.error('SKY frame', err); if (S.errs > 4) { cancelAnimationFrame(S.raf); S.running = false; if (opt.onFail) opt.onFail(err); } }
+      try { const w0 = performance.now(); step(now); S.workMs = performance.now() - w0; S.errs = 0; }   /* (workMs: how long this frame's own work took, for whoever measures) */ catch (err) { S.errs = (S.errs || 0) + 1; if (S.errs === 1) console.error('SKY frame', err); if (S.errs > 4) { cancelAnimationFrame(S.raf); S.running = false; if (opt.onFail) opt.onFail(err); } }
     }
     function step(now) {
       S.tick = (S.tick || 0) + 1; if (opt.paused && S.tick % 8 === 1) S.paused = !!opt.paused();
@@ -407,7 +426,7 @@
         paperNow();
         S.clear = opt.clear ? opt.clear() || [] : [];   // the boxes of the app's own buttons that lie over the sky: writing fades out round them
         S.maskBoxes = S.clear.slice(0, 5).map((q) => [q[0] + q[2] / 2, q[1] + q[3] / 2, q[2] / 2, q[3] / 2, 30, 1]);
-        const tl = wrap.querySelector('.tools'); S.toolsEl = tl || null; if (tl && tl.getClientRects().length) { const q = tl.getBoundingClientRect(), cv = wrap.getBoundingClientRect(); S.toolsBox = [q.left - cv.left + q.width / 2, q.top - cv.top + q.height / 2, q.width / 2, q.height / 2 + 4, S.small ? 34 : 72]; } else S.toolsBox = null; }
+        const tl = wrap.querySelector('.tools'); S.toolsEl = tl || null; if (tl && tl.getClientRects().length) { const q = tl.getBoundingClientRect(), cv = wrap.getBoundingClientRect(), room = S.small ? 0 : Math.min(120, +tl.dataset.room || 0); S.toolsBox = [q.left - cv.left - room + (q.width + room) / 2, q.top - cv.top + q.height / 2, (q.width + room) / 2, q.height / 2 + 4, S.small ? 34 : 72]; }   /* (room: the names that stand beside the seals on a wide view, see sky-web.js) */ else S.toolsBox = null; }
       if (!S.running || S.paused || !wrap.isConnected || wrap.getClientRects().length === 0) { S.last = now; return; }
       if (!resize()) { S.last = now; return; }   // (a box without a size is not drawn into: see resize)
       const dt = Math.min(0.05, Math.max(0.001, (now - S.last) / 1000)); S.last = now; S.t += dt; S.frame += 1;
@@ -436,7 +455,8 @@
     const wake = () => { if (!S.running || S.dead || document.hidden || performance.now() - (S.seen || -1e9) < 250) return; cancelAnimationFrame(S.raf); S.raf = requestAnimationFrame(frame); };   // (a chain that ran a quarter of a second ago is alive and is left alone)
     document.addEventListener('visibilitychange', wake); window.addEventListener('pageshow', wake); window.addEventListener('focus', wake);
     let ro = null; try { if (window.ResizeObserver) { ro = new ResizeObserver(wake); ro.observe(wrap); } } catch (e) { ro = null; }
-    const api = { ok: true, S, gl, P, wrap, ui, canvas, setLook, mkTex, opt, destroy() { S.dead = true; cancelAnimationFrame(S.raf); document.removeEventListener('visibilitychange', wake); window.removeEventListener('pageshow', wake); window.removeEventListener('focus', wake); if (ro) ro.disconnect(); if (S.unbind) S.unbind(); root.innerHTML = ''; } };
+    const setPaused = (on) => { S.paused = !!on; };
+    const api = { ok: true, S, gl, P, wrap, ui, canvas, setLook, setPaused, mkTex, opt, destroy() { S.dead = true; cancelAnimationFrame(S.raf); document.removeEventListener('visibilitychange', wake); window.removeEventListener('pageshow', wake); window.removeEventListener('focus', wake); if (ro) ro.disconnect(); if (S.unbind) S.unbind(); root.innerHTML = ''; } };
     if (window.BunkiSkyWorld) window.BunkiSkyWorld(api, opt);
     resize(); S.last = performance.now(); S.raf = requestAnimationFrame(frame);
     return api;

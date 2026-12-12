@@ -11,10 +11,11 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { REVIEW_EXIT_NAMES, liftCorridor } from './srs-hooks-corridor-layer.mjs';
-import * as fsrs from '../vendor/ts-fsrs.mjs';
-import * as srsCore from '../srs-core.mjs';
+import * as fsrs from '../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
+import * as srsCore from '../vendor/shared-study-engine/client/vendor/srs-core.mjs';
 import { resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
 import { validSaveMemory } from '../modules/save-places.mjs';
+import { owns } from '../modules/host.mjs';
 
 const corridorPath = fileURLToPath(new URL('../corridor.js', import.meta.url));
 const source = readFileSync(corridorPath, 'utf8');
@@ -208,7 +209,7 @@ function fakeDocument() {
 const legacySchemaBlock = between("const STORE_KEY = 'kairo-corridor-v1';", '// Only acknowledged changed roots') + '\n' + definitions('storeEnvelope');
 const document = fakeDocument();
 // SAVE · the record root saveMemory is validated by its own module (modules/save-places.mjs), imported by corridor.js
-const storeContext = vm.createContext({ S: state(), document, localStorage: storage(), validSaveMemory,
+const storeContext = vm.createContext({ S: state(), document, localStorage: storage(), validSaveMemory, owns,
   tx: (_ja, en) => en, window: {}, crypto: webcrypto, recordWritable: () => false,
   recordApp: null, recordInstallation: null, recordEpoch: 1, recordDeparted: false, staleTab: false, storeSealed: false, queueMicrotask,
   el: (tag, cls, text) => { const node = document.createElement(tag); node.className = cls || ''; node.textContent = text || ''; return node; } });
@@ -670,7 +671,7 @@ verified('alert-layout-failure-stays-isolated-and-retryable', () => {
 function noticeAlertFixture(bytes = source, kind = 'legacy') {
   const doc = fakeDocument();
   doc.querySelector = () => null;
-  const ctx = vm.createContext({ S: state(), document: doc, localStorage: storage(), tx: (_ja, en) => en, validSaveMemory,
+  const ctx = vm.createContext({ S: state(), document: doc, localStorage: storage(), tx: (_ja, en) => en, validSaveMemory, owns,
     window: { scrollY: 100 }, innerWidth: 390, innerHeight: 844, crypto: webcrypto,
     recordApp: {}, recordInstallation: { policy: { binding: { sessionId: 'fixture', accountId: 'a', learnerId: 'b' } }, assertCurrent: () => true },
     recordEpoch: 1, recordDeparted: false, staleTab: false, storeSealed: false, queueMicrotask,
@@ -872,6 +873,7 @@ verified('due-queue-overdueness-order-no-debt-daily-caps-and-today-queue', () =>
   const dueContext = vm.createContext({
     S: {},
     validSaveMemory,
+    owns,
     // the queue's burying across surfaces (srs-core): the real module, with nothing answered today in this storage
     srsCore,
     D: { dict: {} },
@@ -1162,6 +1164,128 @@ verified('javascript-syntax', () => {
   assert.equal(syntax.status, 0, syntax.stderr || syntax.stdout);
 });
 
+verified('direct-store-key-callers-match-ast-ledger', () => {
+  const ledgerPath = fileURLToPath(
+    new URL('../../../docs/build-evidence/reading-r5-learning-loop-r5-20260815/residual-storage-callers.json', import.meta.url),
+  );
+  const ledger = JSON.parse(readFileSync(ledgerPath, 'utf8'));
+  assert.equal(ledger.schemaVersion, 4, 'residual-storage-callers.json must be schemaVersion 4');
+  const assertNoLineAfterPatch = (value, path = '$') => {
+    if (!value || typeof value !== 'object') return;
+    if (Array.isArray(value)) {
+      value.forEach((item, index) => assertNoLineAfterPatch(item, `${path}[${index}]`));
+      return;
+    }
+    assert.equal(Object.hasOwn(value, 'lineAfterPatch'), false, `brittle lineAfterPatch forbidden at ${path}`);
+    for (const [key, child] of Object.entries(value)) assertNoLineAfterPatch(child, `${path}.${key}`);
+  };
+  assertNoLineAfterPatch(ledger);
+
+  const OPS = new Set(['getItem', 'setItem', 'removeItem']);
+  const isLocalStorageExpr = (expr) =>
+    (ts.isIdentifier(expr) && expr.text === 'localStorage') ||
+    (ts.isPropertyAccessExpression(expr) &&
+      ts.isIdentifier(expr.expression) &&
+      (expr.expression.text === 'window' || expr.expression.text === 'globalThis') &&
+      expr.name.text === 'localStorage');
+  const storageOpOf = (callee) => {
+    if (ts.isPropertyAccessExpression(callee) && isLocalStorageExpr(callee.expression) && OPS.has(callee.name.text)) {
+      return callee.name.text;
+    }
+    if (
+      ts.isElementAccessExpression(callee) &&
+      isLocalStorageExpr(callee.expression) &&
+      callee.argumentExpression &&
+      ts.isStringLiteralLike(callee.argumentExpression) &&
+      OPS.has(callee.argumentExpression.text)
+    ) {
+      return callee.argumentExpression.text;
+    }
+    return null;
+  };
+  const isStoreKeyArg = (arg) =>
+    !!arg &&
+    ((ts.isIdentifier(arg) && arg.text === 'STORE_KEY') ||
+      (ts.isStringLiteralLike(arg) && arg.text === 'kairo-corridor-v1'));
+  const enclosingFunctionName = (node, sourceFile) => {
+    let cur = node.parent;
+    while (cur) {
+      if (ts.isFunctionDeclaration(cur) && cur.name) return cur.name.text;
+      if (ts.isMethodDeclaration(cur) && cur.name) return cur.name.getText(sourceFile);
+      if (ts.isFunctionExpression(cur) || ts.isArrowFunction(cur)) {
+        if (cur.name) return cur.name.text;
+        const p = cur.parent;
+        if (ts.isVariableDeclaration(p) && ts.isIdentifier(p.name)) return p.name.text;
+        if (ts.isPropertyAssignment(p)) return p.name.getText(sourceFile);
+      }
+      cur = cur.parent;
+    }
+    return '<module>';
+  };
+  const enclosingStatement = (node) => {
+    let cur = node.parent;
+    while (cur) {
+      if (ts.isStatement(cur) && !ts.isBlock(cur)) return cur;
+      cur = cur.parent;
+    }
+    return node;
+  };
+  const extractDirectStoreKeyCallSites = (sourceFile) => {
+    const found = [];
+    const visit = (node) => {
+      if (ts.isCallExpression(node)) {
+        const operation = storageOpOf(node.expression);
+        if (operation && isStoreKeyArg(node.arguments[0])) {
+          const functionName = enclosingFunctionName(node, sourceFile);
+          const stmtText = enclosingStatement(node).getText(sourceFile).replace(/\s+/gu, ' ').trim();
+          const callSiteHash = createHash('sha256')
+            .update(`${functionName}\0${operation}\0${stmtText}`)
+            .digest('hex');
+          found.push({ functionName, operation, callSiteHash });
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sourceFile);
+    return found;
+  };
+
+  assert(Array.isArray(ledger.directStoreKeyCallSites) && ledger.directStoreKeyCallSites.length > 0);
+  const recorded = ledger.directStoreKeyCallSites.map((entry) => {
+    assert(typeof entry.functionName === 'string' && entry.functionName.length > 0);
+    assert(OPS.has(entry.operation));
+    assert.match(entry.callSiteHash, /^[a-f0-9]{64}$/u);
+    return { functionName: entry.functionName, operation: entry.operation, callSiteHash: entry.callSiteHash };
+  });
+  const keyOf = (site) => `${site.functionName}:${site.operation}:${site.callSiteHash}`;
+  assert.equal(new Set(recorded.map(keyOf)).size, recorded.length, 'Ledger entries must be unique');
+  assert.equal(ledger.directStoreKeyCallSiteCount, recorded.length);
+
+  const live = extractDirectStoreKeyCallSites(ast);
+  observations.directStoreKeyCallSites = live.length;
+  assert.deepEqual(
+    live.map(keyOf).sort(),
+    recorded.map(keyOf).sort(),
+    'Every live localStorage.{getItem,setItem,removeItem}(STORE_KEY, ...) call site must match the AST ledger',
+  );
+
+  const shiftedAst = ts.createSourceFile('corridor-shifted.js', '\n'.repeat(250) + source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  assert.deepEqual(extractDirectStoreKeyCallSites(shiftedAst), live, 'AST call-site signatures must be invariant to line shifts');
+
+  const injectedAst = ts.createSourceFile(
+    'corridor-injected.js',
+    `${source}\nfunction syntheticBypassProbe() { localStorage.setItem(STORE_KEY, '{}'); }\n`,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.JS,
+  );
+  const recordedKeys = new Set(recorded.map(keyOf));
+  const unlisted = extractDirectStoreKeyCallSites(injectedAst).filter((site) => !recordedKeys.has(keyOf(site)));
+  assert.equal(unlisted.length, 1);
+  assert.equal(unlisted[0].functionName, 'syntheticBypassProbe');
+  assert.equal(unlisted[0].operation, 'setItem');
+});
+
 const clone = (value) => JSON.parse(JSON.stringify(value));
 function freezeJson(value) {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -1183,19 +1307,22 @@ function actionContext({ dict = {}, dictionaryIndex = null, rows = [] } = {}) {
     // write-boundary probe below): an owned, current epoch is writable; nothing else
     recordEpoch: 1, writable: true,
     recordWritable: (epoch) => context.writable && epoch === context.recordEpoch,
+    owns,
   });
   const seal = () => {
     for (const key of ['taken', 'deepWords', 'readDone', 'obslog', 'srs', 'revlog', 'stats']) freezeJson(context.S[key]);
   };
   seal();
   vm.runInContext(definitions('readDonePending', 'commitReadDone', 'captureStorePatch', 'commitCapture',
-    'setOwnRecordValue', 'owns', 'obsLog', 'srsParamNotePending', 'noteIgnoredSrsParams',
+    'setOwnRecordValue', 'obsLog', 'srsParamNotePending', 'noteIgnoredSrsParams',
     // D23: the word capture plan and what it reads (the saved answer and the explicit-cue validation)
     'plainRecord', 'nonEmptyString', 'srsKey', 'nonBlankMeanings', 'wordSelection', 'savedAnswerFor', 'wordAnswerIdentity',
     'sameWordIdentity', 'wordStudied', 'wordCardIdentity', 'explicitWordSnapshot', 'wordCapturePlan', 'dictionaryRowBySeq',
     'readerReadingFits', 'readerSummaryFor', 'dictionaryReadingSummaries', 'kataToHira', 'KATA_TO_HIRA_OFFSET',
     // e9bf1eba: the explicit-cue validation names the entry's kana form across scripts (entryKanaIndex)
-    'entryKanaIndex', 'kanaReadingKey', 'KANA_VOWEL_ROWS'), context);
+    'entryKanaIndex', 'kanaReadingKey', 'KANA_VOWEL_ROWS',
+    // PR-7 (learner_journey_20261121): explicit review start promotion helper called by captureStorePatch
+    'savedItemNeedsStart', 'promoteSavedItem'), context);
   return { context, queued, acknowledge(save = true) {
     const next = queued.shift(); assert(next, 'An actual application action queued a save');
     const patch = next.produce(context.S);

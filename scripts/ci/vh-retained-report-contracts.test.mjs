@@ -231,7 +231,8 @@ test('reviewed inventories are independently fixed, including full fast schedule
       // INT-VH (2026-10-19): e9b020ee's reader-navigation rows (the 390 px Learn door added): 282 → 283;
       // merge 2: Hfix-1A item 18's three pending-save rows: 283 → 286
       // Ladder 82997bcb, accepted9a26f84d: two authored English-rung assertions,286 →288.
-      corridor: 288,
+      // PR-7 (learner_journey_20261121 + R4-B unsaved enroll + saved promote): 288 → 290.
+      corridor: 290,
       'corridor-a11y': 66,
       'drift-fast': 66,
       'word-saved-answer-mutation-controls': 38,
@@ -439,6 +440,7 @@ const pinnedPaths = {
   'words.json': 'prototypes/corridor/data/share_alike/words.json',
 };
 const learningInventory = [
+  'saved-reading-selects-the-same-target-for-context-and-recall',
   'grade-rejection-keeps-schedule-log-stats-and-session-with-double-tap-guard',
   'queued-grade-recomputes-latest-card-and-preserves-concurrent-log-and-stats',
   'not-recalled-forces-again-even-if-another-grade-is-requested',
@@ -448,6 +450,7 @@ const learningInventory = [
   'undo-does-not-overwrite-a-later-card-change',
   'acknowledged-grade-disposes-question-view-and-clears-transient-response-state',
   'undo-after-ungraded-skip-restores-the-actual-graded-item-and-removes-only-its-reinsertion',
+  'timed-practice-short-step-records-only-the-first-scheduled-grade',
   'dojo-evidence-waits-for-ack-and-never-creates-schedule-state',
   'show-answer-turns-the-card-without-a-write-and-ignores-a-second-press',
   'word-review-render-fixture-starts-unbound',
@@ -500,6 +503,7 @@ const tapOutput = (marker, rows) => {
 function syntheticMutationControls({
   word = WORD_CONTROLS,
   learning = LEARNING_RECORD_CONTROLS,
+  learningCases = learningInventory,
 } = {}) {
   const authored = readAuthoredCorridor(join(ROOT, 'prototypes/corridor'));
   const pins = Object.fromEntries(
@@ -587,7 +591,7 @@ function syntheticMutationControls({
   for (const [name, control] of Object.entries(word))
     add(`tap-${name}`, 'tap', name, word, tapRows(control.witnesses));
   const learningRows = (witnesses = []) =>
-    Object.fromEntries(learningInventory.map((id) => [id, !witnesses.includes(id)]));
+    Object.fromEntries(learningCases.map((id) => [id, !witnesses.includes(id)]));
   add('learning-baseline', 'receipt', null, learning, learningRows());
   for (const [name, control] of Object.entries(learning))
     add(`learning-${name}`, 'receipt', name, learning, learningRows(control.witnesses));
@@ -612,7 +616,7 @@ function syntheticMutationControls({
     pins: { before: pins, after: structuredClone(pins), stable: true },
     stage: { dir: 'assessment-stage', files: {} },
     inventory: [...PRODUCER_WORD_INVENTORY],
-    learningInventory: [...learningInventory],
+    learningInventory: [...learningCases],
     childIds,
     verdicts,
     pass: true,
@@ -819,6 +823,14 @@ test('word-saved-answer mutation controls: survived, missing, tampered, unstable
   m = fresh();
   m.report.learningInventory.pop();
   fail('learning inventory reduced', m);
+  fail(
+    'a complete-looking schedule that omitted the saved-reading check everywhere',
+    syntheticMutationControls({
+      learningCases: learningInventory.filter(
+        (id) => id !== 'saved-reading-selects-the-same-target-for-context-and-recall',
+      ),
+    }),
+  );
   m = fresh();
   m.report.inventory.pop();
   fail('word inventory reduced', m);
@@ -919,7 +931,7 @@ const LADDER_CORRIDOR_ADDITIONS = [
 ];
 test('Corridor accepts the full authored Ladder schedule and rejects old names, omitted English rows and hidden reds', () => {
   const { report, context, contract } = fixture('corridor');
-  assert.equal(contract.expectedCases().length, 288);
+  assert.equal(contract.expectedCases().length, 290);
   assert.deepEqual(contract.validate(report, context).errors, []);
   for (const name of [
     ...LADDER_CORRIDOR_ADDITIONS,

@@ -162,8 +162,8 @@ const EDITS = Object.freeze({
   // never opens the noun's page); the mutation is unchanged: a core hit's full entry opened on 結う's row
   coreWrongEntry: Object.freeze({ file: 'corridor.js', from: '  if (D.dict[door.b] && !door.unfit) return node;\n',
     to: "  if (D.dict[door.b] && !door.unfit) return { ...node, seq: '1254600' };\n" }),
-  captureInert: Object.freeze({ file: 'corridor.js', from: 'async function toggleTaken(node, label) {\n',
-    to: 'async function toggleTaken(node, label) {\n  return false;\n' }),
+  captureInert: Object.freeze({ file: 'modules/word-entry.mjs', from: 'async function toggleTaken(node, label, options) {\n',
+    to: 'async function toggleTaken(node, label, options) {\n  return false;\n' }),
   // G5 · the slip's Save and the bar's keep are the one keep (keepWord), which writes through commitCapture, not toggleTaken:
   // the capture is made inert there too, so every door that looks enabled captures nothing
   keepInert: Object.freeze({ file: 'corridor.js', from: 'async function commitCapture(node, label, now = Date.now(), options = {}) {\n',
@@ -800,9 +800,9 @@ async function captureRun(open, rec) {
       const changed = LEARNING_ROOTS.filter((root) => root !== 'taken' && !isDeepStrictEqual(before[root] ?? null, after[root] ?? null));
       const row = added[0];
       const { ts, started, ...identity } = row || {};
-      once(`G7.${door}.captured`, `G7 ${name} captures ${CORE.token.b} durably as exactly ${canonical(CAPTURED_ROW)} with started = ts, nothing else in the learning roots, no deepWords snapshot`,
+      once(`G7.${door}.captured`, `G7 ${name} captures ${CORE.token.b} with its source without auto-starting review, nothing else in the learning roots, no deepWords snapshot`,
         met && added.length === 1 && after.taken.length === before.taken.length + 1 && canonical(identity) === canonical(CAPTURED_ROW)
-          && Number.isFinite(ts) && started === ts && changed.length === 0 && !Object.hasOwn(after.deepWords || {}, CORE.token.b),
+          && Number.isFinite(ts) && started === undefined && changed.length === 0 && !Object.hasOwn(after.deepWords || {}, CORE.token.b),
         JSON.stringify({ added, changed }), { added, changed });
     });
   }

@@ -51,8 +51,44 @@ function button(cls, text, onClick) {
   return node;
 }
 
-/** the new things, in a learner's words; `go` is an address of this same build, or a call */
+/** the new things, in a learner's words; `go` is an address of this same build, or a call. Empty: nothing is listed for this build. */
+/* New in this build: first what changed on the night of 2026-11-23, then the trials that were listed before it. Every
+ * line is something that can be opened and seen; "Go" opens it. */
 const NEW = [
+  { id: 'universe7', ja: '手で動かす宇宙', en: 'The sky under the hand',
+    lineJa: '開くと、空のほうから近づいてきます。二本の指で空を運び、つまむと指を開いたぶんだけ近づきます。勢いよく離すと、そのまま少し滑って止まります。字に近づくと読みと意味とことばが並び、さらに開くとその字のページに入ります。Option と二本指で、つかんだ所を軸に空が回ります。空を運んで手を離すと、いま真ん中にある部首の家族が手前に出てきて、両わきの家族も並びます。部首の家族はそれぞれの奥行きにあり、ゆっくり漂います。右の印「壁」「彩」は 5,477 字の壁です。',
+    lineEn: 'The sky comes to meet you when you open it. Two fingers carry it, and a pinch comes nearer by exactly what your fingers spread; let go at speed and it glides on a little and settles. Near a kanji its reading, meaning and words gather round it; spread on and you enter its page. Option and two fingers swing the sky about what you hold. Wherever you carry the sky and let go, the family now in the middle steps forward to meet you, with a family on either side. Each family of kanji stands at its own depth and drifts slowly. The seals 壁 and 彩 are the wall of 5,477 kanji, plain and in colour.',
+    go: './?skydir=star7' },
+  { id: 'me-goal', ja: 'あなたの目標', en: 'Your own goal',
+    lineJa: '「自分」で、目指す試験とその回を選ぶと、その日までの日数を数えます。並ぶのは、始めたデッキと分野だけです。',
+    lineEn: 'On Me, choose the test and the sitting you are working toward and the page counts the days. Only the decks and fields you have begun are listed.',
+    go: './?room=me' },
+  { id: 'word-page', ja: 'ことばのページ', en: 'A word',
+    lineJa: 'ことばと読みが一つの面にあり、意味、用例、漢字、練習の順に続きます。',
+    lineEn: 'The word and its reading on one dark block, then its meaning, examples, kanji and practice.',
+    go: './?read=bunki-essay-n1-city&word=%E8%81%B7%E6%A5%AD' },
+  { id: 'kanji-page', ja: '字のページ', en: 'A character',
+    lineJa: '字と読みが一つの面にあり、なりたち、この字を含む語、練習の順に続きます。',
+    lineEn: 'The character and its readings on one dark block, then how it is built, its words and practice.',
+    go: './?room=search&kanji=%E8%81%B7' },
+  { id: 'lens', ja: '中に入る', en: 'Step inside',
+    lineJa: '織・職・識と「組織」には描かれた場所があります。「中に入る」を押し、左右に引くと中を歩けます。',
+    lineEn: '織, 職, 識 and the word 組織 each have a painted place. Press "Step inside" and drag to walk through it.',
+    go: './?room=search&kanji=%E7%B9%94' },
+  { id: 'reader', ja: '読みもの', en: 'An article',
+    lineJa: '短い表紙、道具は一列、あとは本文です。',
+    lineEn: 'A short cover, one row of tools, then the text.',
+    go: './?read=bunki-essay-n1-city' },
+  { id: 'learn', ja: '学ぶ', en: 'Learn',
+    lineJa: '次にすることが一つ、大きく。デッキ、練習、テスト、資料は紙の上の行です。',
+    lineEn: 'One next thing, large. Decks, practice, tests and reference are rows on paper.',
+    go: './?room=dojo' },
+  { id: 'words', ja: 'ことば', en: 'Words',
+    lineJa: '検索が先頭です。文法、四字熟語、形で探す、ことばの網は、同じ本のページになりました。',
+    lineEn: 'Search leads. Grammar, four-character idioms, kanji by shape and the word web are pages of the same book.',
+    go: './?room=search' },
+  // the trials listed here before the night of 2026-11-23, as they were: each is still in the build and opens from here
+  { rule: ['それより前からある試作', 'Trials from before that night'] },
   { id: 'quests', ja: 'クエスト', en: 'Quests',
     lineJa: '読んでいる文の「職業」からクエストをつくり、三つのことばの読みを答えて確かめます。',
     lineEn: 'Make a quest from 職業 in a sentence you are reading: answer three readings and check each.',
@@ -65,10 +101,6 @@ const NEW = [
     lineJa: '職から織まで七つの字をたどり、字と字のつながりを見ます。',
     lineEn: 'Walk seven stops from 職 to 織 and see how each character leads to the next.',
     go: './?room=search&kanji=%E8%AD%98' },
-  { id: 'orbit', ja: '廻 めぐり', en: 'Orbit word field',
-    lineJa: 'ことばが五つの輪をめぐり、通るたびに中心へ近づきます。',
-    lineEn: 'Words circle on five rings, and each pass pulls one toward the centre.',
-    go: () => import('./modules/orbit-preview.mjs').then((orbit) => orbit.openOrbitPreview({ tx: host.tx })) },
   { id: 'library', ja: '候補の読みもの 107', en: '107 candidate readings',
     lineJa: '本棚の終わりに、候補の読みものが107あります。選ばれるのを待っています。',
     lineEn: '107 more things to read at the end of the bookshelf, each tagged candidate, waiting for your choice.',
@@ -100,6 +132,8 @@ const NOT_YET = [
   ['ニュースの見出し・ファイルの取り込み・端末間の同期：Mac アプリの中だけで動きます。', 'News headlines, file intake and device sync: inside the Mac desktop app only.'],
   ['オフラインとホーム画面への追加：https のアドレスが必要です。', 'Offline use and home-screen install: they need an https address.'],
   ['門のほかの字の風景：字ごとに、その字の練習と絵が必要です。', 'A scene for any kanji other than 門: each needs its own lesson and picture.'],
+  ['ほかの字の「中に入る」：字ごとに、絵とその奥行きの図が必要です。', 'A painted place for other characters: each needs its own painting and its depth map.'],
+  ['試験の目標：この端末にだけ保存され、まだバックアップには入りません。', 'Your test goal: kept on this device only, and not in the backup file yet.'],
   ['八つの契約モジュール：テストはありますが、アプリにつながっていません。', 'Eight contract modules: tested, and connected to nothing in the app.'],
   ['本棚を57に絞る案：あなたの決定の記録が必要です。', 'Showing 57 of the 156 shelf articles: it needs your recorded decision.'],
   ['新しい学習画面のカード音声と二台の同期：この版には入っていません。', 'Card audio and two-device sync for the new study screen: not in this build.'],
@@ -158,7 +192,7 @@ function describe(node, offset = { x: 0, y: 0 }, prefix = '') {
   return { text, path: prefix + cssPath(node),
     rect: { x: Math.round(r.left + offset.x), y: Math.round(r.top + offset.y), w: Math.round(r.width), h: Math.round(r.height) } };
 }
-/** the element at a point, under this layer; one step into a same-origin frame (the study frame, the orbit page) */
+/** the element at a point, under this layer; one step into a same-origin frame (the study frame) */
 function elementAt(x, y) {
   let node = document.elementsFromPoint(x, y).find((n) => !root.contains(n));
   if (!node) return null;
@@ -220,7 +254,7 @@ function appUnder(box) {
 /** above the report bug, wherever that stands now; one step further up while a floating control of the app is under the spot */
 function place() {
   const bug = document.querySelector('#bunki-reports-root .br-rail')?.getBoundingClientRect();
-  // where a screen keeps the report entry at its top (the writing room, the orbit bar, the study card) this button stands
+  // where a screen keeps the report entry at its top (the writing room, the study card) this button stands
   // to its left; where that spot covers the app's own text or a control (the study card's count, 試 over "1/15"), it
   // steps left past it, its left edge less a small gap, at most three times. Where the third step still covers the app
   // (an open chooser fills the top: the writing room's palette, where 試 stood on a stone and its first-open note's OK on
@@ -262,12 +296,18 @@ function schedule() {
 }
 
 // ----------------------------------------------------------------------------------------------------------- the sheet
+/** the one line of the first open, gone for good once the sheet has been opened or OK pressed */
+function dismissIntro() {
+  if (intro.hidden) return;
+  intro.hidden = true;
+  write(INTRO_KEY, '1');
+}
 function openSheet(tab = active) {
+  dismissIntro();
   if (sheet.open) return;
   context = snapshot();
   active = tab;
   notice = '';
-  dismissIntro();
   if (rail.hasAttribute('popover') && rail.matches(':popover-open')) rail.hidePopover();
   render();
   sheet.showModal();
@@ -299,7 +339,6 @@ function render() {
   body.replaceChildren();
   if (active === 'new') renderNew(); else renderNotes();
 }
-function mark() { const seal = h('span', 'pl-new', t('新', 'new')); seal.setAttribute('aria-hidden', 'true'); return seal; }
 /** Rows a page script hands the sheet (lean pass, 2026-11-22): the design layer's 深 depth switch, once a button floating
  * over the page, stands here. A script pushes { id, name: [ja, en], on(), set(on) } onto window.__bunkiPrototypeRows; the
  * root's data-pl-rows says this layer draws them. With no such script, as on the phone copy, nothing is drawn. */
@@ -327,11 +366,14 @@ function pageRows() {
       return line;
     });
 }
+function mark() { const seal = h('span', 'pl-new', t('新', 'new')); seal.setAttribute('aria-hidden', 'true'); return seal; }
 function renderNew() {
-  body.append(renderTrial(), ...pageRows(), h('p', 'pl-note', t('今日つくられた、またはつながったものです。アプリの中では「新」の印がついています。',
-    'Built or connected today. In the app each one carries the mark.')));
+  body.append(renderTrial(), ...pageRows(), h('p', 'pl-note', t('この版でつくられた、またはつながったものです。アプリの中で入口になるものには「新」の印がついています。',
+    'Built or connected in this build. Where one has a door in the app, the door carries the mark.')));
   const list = h('ul', 'pl-list');
   for (const item of NEW) {
+    // a line that only names the group of rows after it
+    if (item.rule) { list.append(h('li', 'pl-rule pl-list-rule', t(...item.rule))); continue; }
     const row = h('li', 'pl-item');
     row.dataset.plItem = item.id;
     const text = h('div', 'pl-item-text');
@@ -516,11 +558,6 @@ function stopPointing(picked) {
 }
 
 // ------------------------------------------------------------------------------------------------------------ the line
-function dismissIntro() {
-  if (intro.hidden) return;
-  intro.hidden = true;
-  write(INTRO_KEY, '1');
-}
 
 // ----------------------------------------------------------------------------------------------------------- arrivals
 /** a Go that lands on a long page: bring the new thing into view (the candidates stand after the shelf's own 150) */
@@ -990,9 +1027,7 @@ function build() {
   intro = h('div', 'pl-intro');
   intro.setAttribute('role', 'status');
   intro.hidden = read(INTRO_KEY) === '1';
-  const introText = h('p', 'pl-intro-text');
-  const introOk = button('pl-intro-ok', '', dismissIntro);
-  intro.append(introText, introOk);
+  intro.append(h('p', 'pl-intro-text'), button('pl-intro-ok', '', dismissIntro));
   opener = button('pl-open', '試', () => openSheet());
   opener.id = 'prototype-open';
   rail.append(intro, opener);

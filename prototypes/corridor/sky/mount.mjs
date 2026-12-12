@@ -161,9 +161,13 @@ function ownWords() {
     })
     .filter((x) => x[0]);
 }
-/** the sky rests while another view or the app's page is in front of it */
+/** the sky rests while another view, the app's page, the kanji poster, or the living world is in front of it */
+let externalPaused = false;
 function covered() {
+  if (externalPaused) return true;
   if (document.body.dataset.view !== 'drift') return true;
+  if (document.documentElement.getAttribute('data-poster-open') === '1') return true;
+  if (document.documentElement.hasAttribute('data-lens-open')) return true;
   const sheet = document.getElementById('sheet');
   return !!sheet && sheet.getClientRects().length > 0 && getComputedStyle(sheet).visibility !== 'hidden';
 }
@@ -175,6 +179,159 @@ function paper() {
   return m && (m[4] == null || Number(m[4]) > 0.9) ? [m[1] / 255, m[2] / 255, m[3] / 255] : null;
 }
 const door = () => window.__BUNKI_OPEN_ENTRY;
+/** A page opened by going INTO a kanji (the seventh engine's dive: fingers spread past the end of the way in) closes
+ * the way it opened: fingers drawn together over it close it, and the sky stands exactly as it was left. Fingers
+ * spread still further over it ask for what lies deeper than the page: the window is told, `bunki:sky-dive` with
+ * { kind: 'kanji', char, stage: 'deeper' }, and nothing else happens here. (The same event with stage 'page' is the
+ * engine's own, at the moment the page opens.) Whoever builds a deeper room listens for it; nothing depends on it. */
+const dive = { open: false, out: 0, deeper: 0, char: '', scale: 1 };
+/* (level-up, 27 Nov 2026: the next look, behind the switch ?look=next) INTO A KANJI IS ONE MOVEMENT. Until now the paper opened from the kanji and then the app's page
+ * replaced the whole screen in one frame, with the kanji gone from its place and standing small at the page's head; in his own browser the picture stood 165 ms while the
+ * page was built (27 Nov 21:00:53); on the way out the page vanished and a flat wall stood for most of a second (census U1, U5, g8, g10; all three critics).
+ * Here, when the paper has opened fully (in this look it is the page's own ground, and the kanji on it is in the colour of the page's own writing: see diveDraw in the
+ * world file), a veil of that same ground is laid over everything with the kanji on it exactly where the sky drew it: the same picture, so nothing jumps. The kanji is
+ * carried to the place of the page's own large glyph while the page is built under the veil (the carrying is done by the browser's compositor: it goes on while the page is
+ * being built); then the veil clears and the page stands round the kanji. Fingers drawn together over the page play it backwards: the veil comes, the kanji goes back to
+ * its place in the sky, the page is closed under it, the veil is taken away from an identical picture, and the sky's own paper closes on the kanji.
+ * Only the veil is animated (opacity and one transform): no style of the page is touched. With reduced motion, or if anything it needs is missing, the page opens and
+ * closes as it did. */
+const veil = { el: null, hero: null, shut: false };
+try { const h = JSON.parse(sessionStorage.getItem('bunki-sky-hero') || 'null'); if (h && h.key && h.box && h.box.s > 0) veil.hero = h; } catch (e) { /* (not kept: it is measured again at the first page) */ }
+const VEIL_EASE = 'cubic-bezier(0.3, 0, 0.15, 1)';
+const calm = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+function veilDrop() { if (veil.el) { veil.el.remove(); veil.el = null; } veil.shut = false; }
+/** where the sky's own paper shows the kanji that is being entered (window px), how large it is written, and the size of the picture it is written on */
+function skyGlyphBox(size) {
+  const cv = api && api.wrap ? api.wrap.querySelector('.dive7 canvas') : null; if (!cv || !cv.width || !(size > 0)) return null;
+  const r = cv.getBoundingClientRect(); return r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2, s: size, w: r.width, h: r.height } : null;
+}
+/** the page's own large glyph of that kanji: its middle and its size */
+function heroBox(ch) {
+  const sh = document.getElementById('sheet'), g = sh && sh.querySelector('.hero-glyph'); if (!g || (g.textContent || '').trim() !== ch) return null;
+  const r = g.getBoundingClientRect(); return r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2, s: r.height } : null;
+}
+/** the veil: the paper's ground over everything, and on it a copy of the picture of the kanji the sky's paper shows */
+function veilMake(sky, groundOpacity) {
+  const src = api && api.wrap ? api.wrap.querySelector('.dive7 canvas') : null, ground = sky ? sky.paper : null; if (!src || !src.width || !sky || !ground) return null;
+  veilDrop();
+  const el = document.createElement('div'); el.id = 'bunki-sky-veil'; el.setAttribute('aria-hidden', 'true'); el.style.cssText = 'position:fixed;inset:0;z-index:2147483000;pointer-events:none;overflow:hidden;';
+  /* the ground in two pieces: the sky's part, and the strip at the foot where the app's own bar lies over the sky. A page covers that bar and the sky's paper does not, so the
+   * strip is brought in and taken out by degrees (laid or dropped with the rest it changed 7 % of the picture in one frame: study/ed1df081a, study/aa8f9467d) */
+  const foot = Math.max(0, Math.round((api && api.S && api.S.foot) || 0), sky.foot || 0); sky.foot = foot;   // (kept with the kanji's place: under an open page the sky's own measure of the bar is nought, and on the way back the strip would have no height)
+  const bg = document.createElement('div'); bg.style.cssText = 'position:absolute;left:0;right:0;top:0;bottom:' + foot + 'px;background:' + ground + ';opacity:' + groundOpacity + ';will-change:opacity;';
+  const bar = document.createElement('div'); bar.style.cssText = 'position:absolute;left:0;right:0;bottom:0;height:' + foot + 'px;background:' + ground + ';opacity:0;will-change:opacity;';
+  const patch = document.createElement('div'); patch.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;background:' + ground + ';';
+  const cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height;
+  cv.style.cssText = 'position:absolute;left:0;top:0;width:' + sky.w + 'px;height:' + sky.h + 'px;transform-origin:50% 50%;will-change:transform,opacity;';
+  try { cv.getContext('2d').drawImage(src, 0, 0); } catch (e) { return null; }
+  el.append(bg, bar, patch, cv); document.body.appendChild(el); veil.el = el;
+  const at = (b, k) => 'translate(' + (b.x - sky.w / 2).toFixed(2) + 'px,' + (b.y - sky.h / 2).toFixed(2) + 'px) scale(' + k.toFixed(4) + ')';
+  return { el, bg, bar, patch, cv, at };
+}
+/** the page arrives on the paper (in place of a bare open, when the fingers have gone into a kanji) */
+function veilOpen(open, t, done) {
+  const ch = t.char, sky = skyGlyphBox(t.size); if (sky) sky.paper = t.paper;
+  const v = veilMake(sky, 1); if (!v) { open(); done(null); return; }
+  const key = window.innerWidth + 'x' + window.innerHeight, known = veil.hero && veil.hero.key === key ? veil.hero.box : null, T = 280;
+  v.cv.style.transform = v.at(sky, 1);
+  v.bar.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' });
+  let flight = null, flew = 0;
+  const fly = (from, hero) => { flew = performance.now(); flight = v.cv.animate([{ transform: from }, { transform: v.at(hero, hero.s / sky.s) }], { duration: T, easing: VEIL_EASE, fill: 'forwards' }); };
+  if (known) fly(v.at(sky, 1), known);   // (the page's large glyph stands at the same place on every page: once seen, the kanji sets off at once, and the page is built while it travels)
+  requestAnimationFrame(() => requestAnimationFrame(() => {   // (the veil is on the screen: now the page may be built under it)
+    try { open(); } catch (err) { veilDrop(); done(null); throw err; }
+    done(sky);
+    requestAnimationFrame(() => { if (veil.el !== v.el) return;
+      const hero = heroBox(ch); if (hero) { veil.hero = { key, box: hero }; try { sessionStorage.setItem('bunki-sky-hero', JSON.stringify(veil.hero)); } catch (e) { /* (kept for this page only) */ } }
+      if (hero && (!known || Math.hypot(hero.x - known.x, hero.y - known.y) > 1.5 || Math.abs(hero.s - known.s) > 1.5)) { const from = flight ? getComputedStyle(v.cv).transform : v.at(sky, 1); if (flight) flight.cancel(); fly(from, hero); }
+      /* the page shows round the kanji while it is still on its way: the ground clears from half of the way on, and the kanji with the small piece of ground under it (which hides
+       * the page's own large glyph until the two are one) clears as it lands. In round 2's first states the kanji waited at the heading for the page to show ("a second hold at the
+       * header, and late reveal": a critic, study/critics-2). */
+      const gone = flight ? performance.now() - flew : T, wait = Math.max(0, T * 0.5 - gone), land = Math.max(0, T - gone);
+      if (hero) { const q = hero.s * 0.6, he = document.getElementById('sheet') && document.getElementById('sheet').querySelector('.hero-glyph'); let col = ''; for (let e = he; e && !col; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (c && !/rgba?\([^)]*,\s*0\)$/.test(c) && c !== 'transparent') col = c; }
+        v.patch.style.cssText += 'left:' + (hero.x - q).toFixed(1) + 'px;top:' + (hero.y - q).toFixed(1) + 'px;width:' + (2 * q).toFixed(1) + 'px;height:' + (2 * q).toFixed(1) + 'px;' + (col ? 'background:' + col + ';' : ''); }
+      v.bar.getAnimations().forEach((an) => an.finish());
+      for (const el of [v.bg, v.bar]) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, delay: wait, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' });
+      const tEnd = Math.max(land, wait + 130), D = tEnd + 120;
+      const last = v.cv.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, delay: tEnd, easing: 'ease-out', fill: 'forwards' });
+      v.patch.style.opacity = '0'; v.patch.animate([{ opacity: 0 }, { opacity: 0, offset: wait / D }, { opacity: 1, offset: (wait + 110) / D }, { opacity: 1, offset: tEnd / D }, { opacity: 0 }], { duration: D, fill: 'forwards' });   // (it comes as the ground begins to clear and goes as the kanji lands)
+      last.onfinish = () => { if (veil.el === v.el) veilDrop(); }; setTimeout(() => { if (veil.el === v.el) veilDrop(); }, tEnd + 700);
+    });
+  }));
+}
+/** and leaves the same way: the veil comes, the kanji goes back to its place in the sky, the page is closed under it */
+function veilShut(click, ch, sky) {
+  const hero = heroBox(ch), v = hero && sky ? veilMake(sky, 0) : null; if (!v) { click(); return; }
+  veil.shut = true;
+  const T = 260, seen = hero.y > -hero.s && hero.y < window.innerHeight + hero.s, from = seen ? v.at(hero, hero.s / sky.s) : v.at(sky, 1);   // (a page scrolled away from its head: the kanji comes up in its place in the sky)
+  v.cv.style.transform = from;
+  if (seen) { const q = hero.s * 0.62; v.patch.style.cssText += 'left:' + (hero.x - q).toFixed(1) + 'px;top:' + (hero.y - q).toFixed(1) + 'px;width:' + (2 * q).toFixed(1) + 'px;height:' + (2 * q).toFixed(1) + 'px;'; }   // (the kanji on the veil stands on the page's own from the first frame: that one is covered, so there are never two)
+  else { v.cv.style.opacity = '0'; v.cv.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 70, fill: 'forwards' }); }
+  v.bar.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 170, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' });
+  v.bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 170, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' });
+  const home = v.cv.animate([{ transform: from }, { transform: v.at(sky, 1) }], { duration: T, easing: VEIL_EASE, fill: 'forwards' });
+  let left = false;
+  const leave = () => { if (left || veil.el !== v.el) return; left = true; try { click(); } catch (err) { veilDrop(); throw err; }
+    /* (the page is gone under a full veil and the sky runs again with its paper fully open: the same picture as the veil. Three frames on, the veil is taken away and the
+     * sky's own paper is seen closing on the kanji: see the world file) */
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { if (veil.el !== v.el) return; if (!covered()) { v.patch.remove(); v.cv.remove(); veil.shut = false; v.bg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, fill: 'forwards' }); const off = v.bar.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' }); off.onfinish = () => { if (veil.el === v.el) veilDrop(); }; setTimeout(() => { if (veil.el === v.el) veilDrop(); }, 400); return; }   // (the sky's part goes at once, from an identical picture; the strip over the app's bar by degrees)   /* (the page still stands: it went one step back in its own history. The veil clears from it) */
+      const out = v.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' }); out.onfinish = () => { if (veil.el === v.el) veilDrop(); }; }))); };
+  home.onfinish = leave; setTimeout(leave, T + 120); setTimeout(() => { if (veil.el === v.el) veilDrop(); }, T + 900);
+}
+function diveShut() {
+  dive.open = false;
+  for (const id of ['sheet-back', 'sheet-close']) {
+    const b = document.getElementById(id);
+    if (b && !b.hidden && b.getClientRects().length > 0) { if (dive.sky && dive.next && !calm()) veilShut(() => b.click(), dive.char, dive.sky); else b.click(); return; }   /* (the veil only where the page still shows the kanji that was entered: see heroBox in veilShut) */
+  }
+}
+function diveStep(dz, e) {
+  if (!dive.open) return;
+  if (!covered()) { dive.open = false; return; }
+  e.preventDefault();
+  /* (level-up, the next look) ONE STROKE OPENS ONE ROOM. The spread that opened the page went straight on into the scene behind it 0.3 s later (his own hand, 27 Nov
+   * 21:00:53.6 to 21:00:53.9). The way deeper begins with a spread of its own: one that starts after the fingers have rested 300 ms over the open page. */
+  const nextLook = !!dive.next, nowMs = performance.now();
+  if (nextLook) { if (!dive.rested && nowMs - (dive.last || dive.at || nowMs) > 300) dive.rested = true; dive.last = nowMs; }
+  if (dz < 0) { dive.out -= dz; dive.deeper = 0; if (dive.out > 0.22) diveShut(); return; }
+  dive.out = 0;
+  if (nextLook && !dive.rested) return;
+  if (dive.deeper < 0) return;
+  dive.deeper += dz;
+  if (dive.deeper > 0.3) {
+    dive.deeper = -1;
+    window.dispatchEvent(new CustomEvent('bunki:sky-dive', { detail: { kind: 'kanji', char: dive.char, stage: 'deeper' } }));
+  }
+}
+/* The Living World (living-world/lw-modal.mjs) is the room deeper than the page. It is left the way it was entered:
+ * fingers drawn together over it close it, and what lay under it (the kanji's page, or the sky) stands as it was.
+ * While it is open the page beneath takes no step; for half a second after it closes the same stroke does nothing
+ * more, so one pinch leaves one room and going on leaves the next. */
+const lwRoom = { out: 0, t: 0, hold: 0, scale: 1 };
+const lwShut = () => (document.documentElement.hasAttribute('data-lens-open') ? document.querySelector('dialog.lw-dialog[open] [data-act="close"]') : null);
+function lwStep(dz, e) {
+  const now = performance.now(), shut = lwShut();
+  if (!shut) { if (now < lwRoom.hold) { e.preventDefault(); return true; } return false; }
+  e.preventDefault(); e.stopPropagation();
+  if (now < lwRoom.hold) return true;
+  if (now - lwRoom.t > 600) lwRoom.out = 0;
+  lwRoom.t = now;
+  if (dz < 0) {
+    lwRoom.out -= dz;
+    if (lwRoom.out > 0.22) { lwRoom.out = 0; lwRoom.hold = now + 500; dive.out = 0; dive.deeper = 0; shut.click(); }
+  } else lwRoom.out = 0;
+  return true;
+}
+window.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; if (veil.shut) { e.preventDefault(); return; }   /* (level-up: the page is being closed under the veil; the stroke that closed it does nothing more) */
+  if (lwStep(-e.deltaY / 100, e)) return; if (dive.open) diveStep(-e.deltaY / 100, e); }, { passive: false, capture: true });
+window.addEventListener('gesturestart', (e) => { if (lwShut()) { lwRoom.scale = 1; e.preventDefault(); return; } if (dive.open) { dive.scale = 1; e.preventDefault(); } }, { passive: false, capture: true });
+window.addEventListener('gesturechange', (e) => {
+  const sc = e.scale > 0 ? e.scale : 1;
+  if (lwShut() || performance.now() < lwRoom.hold) { lwStep(Math.log(sc / lwRoom.scale), e); lwRoom.scale = sc; dive.scale = sc; return; }
+  if (!dive.open) return;
+  diveStep(Math.log(sc / dive.scale), e);
+  dive.scale = sc;
+}, { passive: false, capture: true });
 /** the app's own buttons that can stand over the first screen */
 const OVER_SKY = ['#ginga-symbol', '#ginga-search', '#ginga-theme-seal', '#live-depth-switch', '#prototype-open'];
 
@@ -343,16 +500,117 @@ let dataUrl = null;
 let contextUrl = null;
 let starsUrl = null;
 let kanaUrl = null;
+let wallUrl = null;
 let gaveBack = false;
 
-/** Which sky engine to load: Star Sky 6 (star6/) is the learner's default; a driven browser without ?skydir= keeps
- * version 3 so existing checks meet the screen they were written for. ?skydir=sky|v3 or ?skydir=sky-star6|star6
- * chooses either copy explicitly. */
+/* THE OLD SCREEN SLEEPS UNDER THE SKY (27 Nov 2026).
+ * The old first screen stays in the page under the sky, and until now it also stayed RUNNING there, unseen: in every frame it wrote a
+ * style on each of its words (about 4,500 writes a second), and it measured its words and the learner's own stars again and again (in
+ * John's Chrome their hidden flag flipped 72 times a second). Every one of those changes woke the app's own watchers of the page, and
+ * four times a second the browser laid his whole page out twice, about 20 ms each: a freeze of 40 to 50 ms every quarter second under
+ * his fingers, in every recording of his hand that day. A test browser holds no study record and showed nothing. Its script time
+ * under the sky was six times the sky's own.
+ *   So while the sky stands, the old screen is put to sleep with its own switch (hide), and the layer both live in is kept as the
+ * app left it (active, not inert), because the sky is inside it. It is woken with its own switch (show) whenever something of it is
+ * wanted: when the app shows the first screen again (the app's call to show passes through here, so a changed study record is read
+ * and its words are redrawn), and when the level control is used (it decides which words are the learner's own). After a little
+ * while awake it sleeps again. If the sky stands down, the old screen is given back awake and this is undone. */
+const OLD_SETTLE_MS = 6000, OLD_WAKE_MS = 1600, OLD_LEVEL_MS = 4000, OLD_STILL_MS = 900;
+let oldShow = null, oldUntil = 0, oldTimer = 0, oldSettleTimer = 0;
+const oldSettleStop = () => { clearTimeout(oldSettleTimer); oldSettleTimer = 0; };
+const skyStands = () => !gaveBack && document.documentElement.getAttribute('data-bunki-sky') === '1';
+function oldSleep() {
+  const D = window.__DRIFT__, layer = document.getElementById('drift-layer');
+  if (!D || !layer || !skyStands()) return;
+  const left = oldUntil - performance.now();
+  if (left > 0) { clearTimeout(oldTimer); oldTimer = setTimeout(oldSleep, left + 20); return; }
+  oldSettleStop();   // (the time is up, by whichever clock: the early sleep's poll is done)
+  if (!layer.classList.contains('active') || layer.inert) return;   // the app itself has put the first screen away: nothing here to keep
+  const prevFocus = document.activeElement;
+  const keepFocus = prevFocus && layer.contains(prevFocus) && typeof prevFocus.focus === 'function';
+  D.hide();
+  layer.inert = false; layer.classList.add('active');
+  if (keepFocus && document.activeElement !== prevFocus) {
+    try { prevFocus.focus({ preventScroll: true }); } catch { /* ignore */ }
+  }
+}
+function oldWake(ms) {
+  const D = window.__DRIFT__;
+  if (!D || !oldShow || !skyStands()) return;
+  oldSettleStop();   // (a wake that was asked for keeps its own time: see oldSettle)
+  oldUntil = Math.max(oldUntil, performance.now() + ms);
+  const layer = document.getElementById('drift-layer');
+  if (layer && layer.classList.contains('active') && !layer.inert && !document.hidden) oldShow.call(D);
+  clearTimeout(oldTimer); oldTimer = setTimeout(oldSleep, ms + 20);
+}
+function oldRest() {
+  const D = window.__DRIFT__, layer = document.getElementById('drift-layer');
+  if (!D || !layer || oldShow || typeof D.show !== 'function' || typeof D.hide !== 'function') return;
+  oldShow = D.show;
+  D.show = function () {
+    const r = oldShow.apply(this, arguments);
+    if (skyStands()) { oldSettleStop(); oldUntil = Math.max(oldUntil, performance.now() + OLD_WAKE_MS); clearTimeout(oldTimer); oldTimer = setTimeout(oldSleep, OLD_WAKE_MS + 20); }
+    return r;
+  };
+  const lvl = document.getElementById('lvl');
+  if (lvl) for (const type of ['pointerdown', 'keydown', 'click']) lvl.addEventListener(type, () => oldWake(OLD_LEVEL_MS), true);
+  oldUntil = performance.now() + OLD_SETTLE_MS; oldTimer = setTimeout(oldSleep, OLD_SETTLE_MS + 20);
+  oldSettle(oldUntil);
+}
+/* (level-up, 28 Nov 2026) NO LONGER AWAKE THAN ITS WORDS NEED. After every load the old screen was left awake six seconds so that the sky could read the learner's own words
+ * from it. Measured in a test browser with a record like a learner's (universe-level-up/tools/arrival-check.mjs, four runs on the builds 023ae77f8 and 587349f76): the record
+ * is read before the sky stands, the old screen then changes its words once (its tideChange: the old words are marked as leaving and taken out 900 ms later, the new ones
+ * come 300 ms after it begins; done 0.6 to 0.8 s after the sky stands), and for the 5.6 s after that it changes the page 4,500 to 5,000 times a second for nothing (the
+ * brief's first small fault: "the first eight seconds after a reload still stutter").
+ *   So the old screen sleeps as soon as that change of words is DONE, which is read from the page and not guessed from a clock alone: the layer says the learner's record is
+ * in (recordState "active", set in the same step that begins the change of words); no word of it is still leaving (a leaving word has pointer-events off until it is taken
+ * out); there are words; and the list has stood still for OLD_STILL_MS, counted only while the page is in view (a hidden page draws nothing, so nothing there is "still").
+ * Its words stay in the page as text (see ownWords), so the sky reads them asleep as awake.
+ *   What keeps the six seconds as before: the record never comes in; words keep leaving or changing; the page is hidden; or a wake is asked for meanwhile (the level control,
+ * the app's own show): that wake has its own time, and this early sleep is then off for good (oldSettleStop in oldWake and in the wrapper of show). The poll has its own
+ * timer, ends at the six seconds' own deadline, and is cleared when the old screen is given back. (The first form of this, commit 1b932f858, could cut such a wake short and
+ * could not tell a finished change of words from a stalled one: found by a reader of another model family, universe-level-up/study/1b932f858/review/codex.md.) */
+function oldSettle(until) {
+  const layer = document.getElementById('drift-layer'); if (!layer) return;
+  let sig = null, still = performance.now(), active = 0;
+  const tick = () => {
+    oldSettleTimer = 0;
+    if (!oldShow || !skyStands() || oldUntil !== until || document.getElementById('drift-layer') !== layer) return;   // given back, the deadline is no longer the load's own, or the layer is another element: the six seconds' timer stays
+    const now = performance.now(); if (now >= until) return;      // the six seconds' own timer has it from here
+    if (document.hidden || (oldSettle.hidAt && oldSettle.hidAt > still)) { still = now; active = 0; oldSettle.hidAt = 0; }
+    if (!document.hidden) {
+      const words = document.querySelectorAll('#drift-layer #sky > .word'); let s2 = '', leaving = 0;
+      for (const e of words) { if (e.style.pointerEvents === 'none') leaving += 1; const b = e.querySelector('.base'); s2 += (b ? b.textContent : '').trim() + '|'; }
+      if (s2 !== sig) { sig = s2; still = now; }
+      if (layer.dataset.recordState === 'active') { if (!active) active = now; } else active = 0;
+      if (active && !leaving && words.length > 8 && now - active >= OLD_STILL_MS && now - still >= OLD_STILL_MS && layer.classList.contains('active') && !layer.inert) { oldUntil = now; clearTimeout(oldTimer); oldSleep(); return; }
+    }
+    oldSettleTimer = setTimeout(tick, 120);
+  };
+  if (!oldSettle.seen) { oldSettle.seen = true; document.addEventListener('visibilitychange', () => { oldSettle.hidAt = performance.now(); }); }   // (a page that was out of view between two looks: the stillness is counted again from its return)
+  oldSettleStop(); oldSettleTimer = setTimeout(tick, 120);
+}
+function oldGiveBack() {
+  clearTimeout(oldTimer); oldSettleStop();
+  const D = window.__DRIFT__, layer = document.getElementById('drift-layer');
+  if (!D || !oldShow) return;
+  const show = oldShow; D.show = show; oldShow = null;
+  if (layer && layer.classList.contains('active') && !layer.inert && !document.hidden) show.call(D);
+}
+
+/** Which sky engine to load. The learner's default is the seventh engine (since 27 November 2026): Star Sky 6's own
+ * renderer and web (star6/sky.js, star6/sky-web.js) and its own stars and masks, with star7/sky-world.js in place
+ * of Star Sky 6's world (the families stand at real depths, the hand carries the sky exactly, a kanji brought near
+ * is framed and can be entered) and star7/wall.js beside it (the wall of every kanji as a view of its own).
+ * ?skydir=sky-star6|star6 is Star Sky 6 as it was, for comparing; ?skydir=sky|v3 is version 3. A driven browser
+ * without ?skydir= keeps version 3, so existing checks meet the screen they were written for. */
 function engineChoice() {
   const asked = (new URLSearchParams(location.search).get('skydir') || '').trim();
   if (asked === 'sky' || asked === 'v3') return 'v3';
+  if (asked === 'sky-star7' || asked === 'star7') return 'star7';
   if (asked === 'sky-star6' || asked === 'star6') return 'star6';
-  return navigator.webdriver === true ? 'v3' : 'star6';
+  if (asked === 'one') return 'one';   /* (28 Nov: the bare core, sky/one, a body beside the others; only ever when asked for by name) */
+  return navigator.webdriver === true ? 'v3' : 'star7';
 }
 
 /** Renderers that draw in software: Chromium's SwiftShader, Mesa's llvmpipe, softpipe and lavapipe, Windows' basic
@@ -397,6 +655,7 @@ function giveBack(err) {
   try {
     console.error('SKY gave the first screen back', err);
     document.documentElement.removeAttribute('data-bunki-sky');
+    oldGiveBack();
     if (api && api.destroy) api.destroy();
     if (host) host.remove();
   } catch {
@@ -422,6 +681,11 @@ function start() {
     const style = document.createElement('style');
     style.textContent =
       'html[data-bunki-sky="1"] #drift-layer > :not(#bunki-sky):not(#lvl){visibility:hidden!important;pointer-events:none!important}#bunki-sky{position:absolute;inset:0;z-index:5}' +
+      /* The old screen's words stay in the page (they are read as text, see ownWords) but are taken out of layout: its own loop goes on under the sky, writes a style on every
+       * word in every frame and, four times a second, measures every word and every one of the learner's own stars. Merely unseen, that made the browser lay the whole page out
+       * twice in one frame every 250 ms: 22 ms and 21 ms, a freeze of 50 ms four times a second in a browser that holds a real study record (the browser's own account of its
+       * long frames, from John's Chrome on 27 Nov, 18:07 JST: drift-layer.js frame, then sky.js frame or the tab bar's measuring). A test browser has no record and never showed it. */
+      'html[data-bunki-sky="1"] #drift-layer > #sky{display:none!important}' +
       /* the learner's level control stays, on top of the new sky; it decides which words are his own */
       'html[data-bunki-sky="1"] #drift-layer > #lvl{z-index:6}';
     document.head.appendChild(style);
@@ -435,6 +699,7 @@ function start() {
     dataUrl,
     ...(starsUrl ? { starsUrl } : {}),
     ...(kanaUrl ? { kanaUrl } : {}),
+    ...(wallUrl ? { wallUrl } : {}),
     contextUrl: contextUrl || undefined,
     front: ownWords(),
     paused: covered,
@@ -471,9 +736,20 @@ function start() {
       const d = door();
       if (!d) return;
       const key = t.kind === 'word' ? t.word : t.char;
-      if (d.has(t.kind, key)) d.open(t.kind, key);
+      if (!d.has(t.kind, key)) return;
+      const opened = (sky) => { if (t.dive) Object.assign(dive, { open: true, out: 0, deeper: 0, char: t.char, scale: 1, at: performance.now(), last: 0, rested: false, sky, next: !!t.next }); };
+      if (t.dive && t.kind === 'kanji' && t.next && !calm()) veilOpen(() => d.open(t.kind, key), t, opened);   /* (level-up: see veilOpen) */
+      else { d.open(t.kind, key); opened(null); }
     },
   });
+  if (api) {
+    const engineSetPaused = typeof api.setPaused === 'function' ? api.setPaused.bind(api) : null;
+    api.setPaused = (on) => {
+      externalPaused = !!on;
+      if (engineSetPaused) engineSetPaused(covered());
+    };
+    if (engineSetPaused && covered()) engineSetPaused(true);
+  }
   window.__SKY__ = api;
   askEarFirst(api);
   sayGround();
@@ -496,10 +772,14 @@ function watch() {
         }
       }, 900);
     }).observe(sky, { childList: true });
-  new MutationObserver(() => {
-    if (api && api.ok) api.setLook(lookOf());
-    sayGround();
-  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  new MutationObserver((records) => {
+    const themeChanged = records.some((r) => r.attributeName === 'data-theme');
+    if (themeChanged) {
+      if (api && api.ok) api.setLook(lookOf());
+      sayGround();
+    }
+    if (api && api.ok && typeof api.setPaused === 'function') api.setPaused(externalPaused);
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-poster-open', 'data-lens-open'] });
   new MutationObserver(() => {
     if (api && langOf() !== lang) start();
   }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
@@ -548,13 +828,20 @@ async function mountOnce() {
   if (refused) return giveBack(new Error(refused));
   window.__bunkiSkyMount = 'app';
   const engineKind = engineChoice();
-  const enginePrefix = engineKind === 'star6' ? 'star6/' : '';
+  const enginePrefix = engineKind === 'star6' ? 'star6/' : engineKind === 'star7' ? 'star7/' : '';
   status.engine = engineKind;
   settle('loading');
   try {
-    const engine = load(`${enginePrefix}sky.js`)
-      .then(() => load(`${enginePrefix}sky-world.js`))
-      .then(() => load(`${enginePrefix}sky-web.js`));
+    const engine = engineKind === 'one'
+      ? import(here('one/one.mjs')).then((m) => { window.BunkiSky = { mount: m.mountOne }; })
+      : engineKind === 'star7'
+      ? load('star6/sky.js')
+        .then(() => load('star7/sky-world.js'))
+        .then(() => load('star6/sky-web.js'))
+        .then(() => load('star7/wall.js'))
+      : load(`${enginePrefix}sky.js`)
+        .then(() => load(`${enginePrefix}sky-world.js`))
+        .then(() => load(`${enginePrefix}sky-web.js`));
     const skyFile = json('../data/share_alike/sky.json');
     const blob = (value) =>
       URL.createObjectURL(new Blob([JSON.stringify(value)], { type: 'application/json' }));
@@ -577,11 +864,13 @@ async function mountOnce() {
       context,
     ]);
     dataUrl = blob(joinSkyData(sky, sem));
-    starsUrl = engineKind === 'star6' ? here('star6/sky-stars.json') : null;
-    kanaUrl = engineKind === 'star6' ? here('star6/sky-kana.json') : null;
+    starsUrl = engineKind === 'star6' || engineKind === 'star7' || engineKind === 'one' ? here('star6/sky-stars.json') : null;
+    kanaUrl = engineKind === 'star6' || engineKind === 'star7' ? here('star6/sky-kana.json') : null;
+    wallUrl = engineKind === 'star7' ? here('star7/wall.json') : null;
     contextUrl = ctx;
     start();
     if (!gaveBack) watch();
+    if (!gaveBack) oldRest();
   } catch (err) {
     giveBack(err);
   }

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>One sky · the bare core</title>
+<link rel="stylesheet" href="../../fonts.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #060b18; overflow: hidden; overscroll-behavior: none; }
+  #sky { position: fixed; inset: 0; }
+</style>
+</head>
+<body>
+<div id="sky"></div>
+<script type="module">
+  /* the sky by itself: nothing of the app, so nothing opens. In the app it stands through sky/mount.mjs with ?skydir=one. */
+  import { mountOne } from './one.mjs';
+  mountOne(document.getElementById('sky'));
+</script>
+</body>
+</html>

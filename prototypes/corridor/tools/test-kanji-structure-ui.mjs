@@ -87,6 +87,8 @@ class Element {
   }
   querySelector(selector) {
     if ([':scope > .scale-thread', ':scope > .sheet-bar', '#sheet-back'].includes(selector)) return null;
+    if (selector === ':scope > .entry-sources') return this.children.find(child => child instanceof Element && child.className.split(' ').includes('entry-sources')) || null;
+    if (selector === '[data-source-key="kanjivg-structure"]') return descendants(this).find(child => child.dataset?.sourceKey === 'kanjivg-structure') || null;
     throw new Error(`Unsupported synthetic selector: ${selector}`);
   }
   click() { for (const callback of this.events.get('click') || []) callback({ target: this }); }
@@ -109,6 +111,17 @@ function harness({ bundle = true, model = true } = {}) {
     el: (tag, cls, text) => new Element(tag, cls, text),
     biLabel: (tag, cls, _ja, en) => new Element(tag, cls, en),
     tx: (_ja, en) => en,
+    toSources: (targetSheet, ...lines) => {
+      let box = targetSheet.querySelector(':scope > .entry-sources');
+      if (!box) {
+        box = new Element('details', 'entry-sources');
+        box.id = 'entry-sources';
+        box.append(new Element('summary', null, 'Sources'));
+        targetSheet.append(box);
+      }
+      box.append(...lines.filter(Boolean));
+      return box;
+    },
     document: { createElementNS: (_namespace, tag) => new Element(tag),
       getElementById: () => null, activeElement: null },
     scaleThread: () => null,
@@ -248,8 +261,10 @@ test('actual SVG starts at the whole glyph with exact source paths for all six p
     assert.deepEqual(paths.map(path => path.getAttribute('d')), strokes[glyph]);
     assert.deepEqual(h.selected(), strokes[glyph].map((_, index) => index));
     assert.ok(paths.every(path => path.getAttribute('opacity') === '1'));
-    assert.match(h.text, /do not establish meaning, sound or historical origin/);
-    assert.equal(h.elements.find(element => element.tagName === 'A').href, grouping.characters[glyph].source.url);
+    assert.doesNotMatch(h.section.textContent, /do not establish meaning, sound or historical origin/);
+    const sources = h.sheet.querySelector(':scope > .entry-sources');
+    assert.ok(sources, 'KanjiVG attribution is placed in collapsed Sources');
+    assert.equal(sources.querySelector('[data-source-key="kanjivg-structure"]')?.href, grouping.characters[glyph].source.url);
   }
 });
 

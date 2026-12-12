@@ -204,7 +204,7 @@ check('one grade, one revlog row', graded.row[1] === 'word:学校' && graded.row
 
 /* 6 · the independent Node replay on the vendored scheduler, both weight
  * sets, from the exact press instant the revlog kept as audit truth */
-const fsrs = await import(resolve(CORRIDOR, 'vendor/ts-fsrs.mjs'));
+const fsrs = await import(resolve(CORRIDOR, 'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs'));
 const engine = (w) =>
   fsrs.fsrs(
     fsrs.generatorParameters({

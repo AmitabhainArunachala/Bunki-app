@@ -655,3 +655,41 @@ dialog.key-sheet kbd{font:500 12px/1 system-ui;border:1px solid var(--line-stron
 :root[data-embedded="1"] .shared-status [data-shared-activity]{flex-basis:100%}
 :root[data-embedded="1"] main{padding-top:16px}
 :root[data-embedded="1"] #app:has([data-focus]),:root[data-embedded="1"] #app:has([data-finish]){height:var(--nsrs-embedded-height,100dvh)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* PR-5b: Persistent sticky word-sheet footer, ungraded Practice once, Reading Encounters & Drafts. */
+.word-popover{padding-bottom:0;overflow-x:hidden;overflow-y:auto}
+.word-popover-footer{position:sticky;bottom:0;z-index:4;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:16px -28px 0;padding:12px 28px calc(12px + env(safe-area-inset-bottom));background:var(--overlay,var(--raised));border-top:1px solid var(--line-strong)}
+.word-popover-footer-actions{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 auto;min-width:0}
+.word-popover-footer-actions button{min-height:44px;padding:8px 12px;font-size:13px;white-space:nowrap}
+.intent-durability-badge{font-size:12px;padding:3px 8px;border-radius:999px;border:1px solid var(--line-strong);color:var(--secondary);background:var(--surface);white-space:nowrap}
+@media(max-width:640px){
+ .word-popover{inset:auto 16px 16px;width:calc(100vw - 32px);padding:20px 16px 0}
+ .word-popover-footer{margin:14px -16px 0;padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+ .word-popover-footer-actions{gap:6px}
+ .word-popover-footer-actions button{flex:1 1 auto;min-width:0;padding:8px 10px;font-size:12px}
+}
+.practice-once-modal{width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:24px}
+.practice-once-header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.practice-once-title{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.practice-once-term{margin:0;font-family:var(--passageFont);font-size:28px;line-height:1.35}
+.practice-mode-badge{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--line-strong);background:var(--raised);color:var(--secondary)}
+.practice-mode-switch{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.practice-mode-switch button.active{border-color:var(--accent);color:var(--accent);font-weight:600}
+.practice-once-sentence{margin:12px 0 18px}
+.practice-once-answer{padding:14px 16px;margin-top:12px;border-radius:var(--r-md);background:var(--raised);border:1px solid var(--line)}
+.words-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 8px}
+.words-tabs button.active{border-color:var(--accent);color:var(--accent);font-weight:600}
+.encounter-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px}
+.encounter-signal,.encounter-count{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--secondary);background:var(--raised)}
+.encounter-sentence{display:block;margin-top:6px;color:var(--secondary)}
+.draft-review-warning{color:var(--vermilion,var(--accent));font-weight:600}
+.draft-card{flex-wrap:wrap}
+.draft-editor{flex:1 1 100%;display:grid;gap:10px;margin-top:12px;padding:14px;border:1px solid var(--line-strong);border-radius:var(--r-md);background:var(--raised)}
+.draft-editor label{display:grid;gap:4px;font-size:13px;color:var(--secondary)}
+.draft-editor input,.draft-editor textarea{width:100%;padding:8px 10px;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font-family:var(--passageFont);font-size:18px;line-height:1.5}
+.draft-editor textarea{min-height:72px;resize:vertical}
+.historical-preview{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.historical-preview h3{margin:0 0 10px;font-size:15px}
+.historical-preview-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line-soft);min-height:44px}
+.historical-preview-row strong{font-family:var(--passageFont);font-size:20px}

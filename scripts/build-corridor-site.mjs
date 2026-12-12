@@ -16,7 +16,7 @@ import {
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildCorridorModules } from './build-reading-module.mjs';
 import { assetFilesUnder, corridorAssetFiles } from './corridor-assets.mjs';
 import { verifyRelease } from './release/version.mjs';
@@ -106,6 +106,14 @@ try {
     'modules/drift.mjs',
     'modules/library.mjs',
     'modules/teacher.mjs',
+    'modules/romaji-kana.mjs',
+    'modules/live-voice-bridge.mjs',
+    'modules/stroke-player.mjs',
+    'modules/host.mjs',
+    'modules/kanji-parts.mjs',
+    'modules/lexical-relations.mjs',
+    'modules/kanji-sheet.mjs',
+    'modules/word-sheet.mjs',
     'reading-controller.mjs',
     'teacher-context.mjs',
     'teacher-drafts.mjs',
@@ -155,6 +163,8 @@ try {
     'sky/star6/sky.js',
     'sky/star6/sky-world.js',
     'sky/star6/sky-web.js',
+    'sky/star7/sky-world.js',
+    'sky/star7/wall.js',
     'shared-study-boot.mjs',
     'shared-study-pairing.mjs',
     'shared-study-paired-host.mjs',
@@ -188,6 +198,17 @@ try {
     else copyFileSync(join(source, file.path), destination);
     if (digest(readFileSync(destination)) !== file.sha256) {
       throw new Error(`Source changed during assembly: ${file.path}`);
+    }
+  }
+  // A complete hash manifest can still describe bundles that fail during module initialization.
+  for (const { path } of modules) {
+    try {
+      await import(pathToFileURL(join(staging, path)).href);
+    } catch (cause) {
+      throw new Error(
+        `Generated module ${path} failed to initialize: ${cause.message}. Check the workspace installation with npm ci.`,
+        { cause },
+      );
     }
   }
   // The cache identity follows the complete unstamped asset set. This avoids

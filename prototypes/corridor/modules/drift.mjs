@@ -2,12 +2,12 @@
 import { D, DEPTH_NAMES, DRIFT_THEME_BY_WORLD, ISO_DAY, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_OOV, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, MONTHS_EN, NODE_KIND, PART_WRITTEN, ROOM_NAMES, S, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_WORD, allAssessmentEvidence, bi, commitStorePatch, depthIndexMemo, depthNodeCache, el, finiteNumber, go, installScaleBridge, isLeech, kanaReadingKey, metReadable, nonEmptyString, notYetReleased, openAssessmentQuestionReview, openPassage, openSentencePractice, owns, plainRecord, readFrameRows, readHelpReadable, recordWritable, render, savedAnswerFor, setJaWords, setOwnRecordValue, shelfDay, srsKey, todaySky, trayItemPending, tx, uiIcon, withEn, wordCardIdentity } from '../corridor.js';
 import { declineWrite, recordEpoch, sameItem } from '../corridor.js';
 import { dictionaryAnsweredForm, dictionaryEpoch, dictionaryRowsReadAs, lookup, partMeaning, readerTokenAt, readerTokenNode } from './dictionary.mjs';
-import { themeId } from './learner.mjs';
+import { meGoal, themeId } from './learner.mjs';
 import { articleReadChars, shelfDateLabel, shelfStories } from './library.mjs';
 import { learnerModel, learningItemNode, srsWhen } from './study-host.mjs';
 import { recordViewSurface } from './voice.mjs';
 import { keptItemNode } from './word-entry.mjs';
-import { GRAMMARS, wwMine, wwPartCap } from './worlds.mjs';
+import { GRAMMARS, storyLevel, wwMine, wwPartCap } from './worlds.mjs';
 
 function dayKey(d = new Date()) {
   const p = (n) => String(n).padStart(2, '0');
@@ -196,8 +196,12 @@ function todaySecondsPerCard() {
 function todayReadPick() {
   const curated = (D.passages || []).filter((p) => D.libraryDiscoverable?.(p) !== false && !String(p.file || '').startsWith('archive/'));
   const stories = shelfStories(curated);
-  const pool = stories.filter((p) => p.source !== 'isa-yasashii-glossary' && !owns(S.readDone || {}, p.id));
-  if (!pool.length) return null;
+  const unread = stories.filter((p) => p.source !== 'isa-yasashii-glossary' && !owns(S.readDone || {}, p.id));
+  if (!unread.length) return null;
+  // a learner who has said which test they are working toward (Me) is handed readings at that level, while any are left
+  const level = meGoal()?.level;
+  const atLevel = level ? unread.filter((p) => storyLevel(p).step === level) : [];
+  const pool = atLevel.length ? atLevel : unread;
   const dropDays = leadingDropDays(stories);
   const order = byLeadingDrops(dropDays);
   const dropDay = dropDays.find((day) => pool.some((p) => p.addedAt === day)) || '';
@@ -512,9 +516,10 @@ function renderTodayWord(pick) {
   return block;
 }
 
-function renderTodayLine(today, door, read) {
+function renderTodayLine(door, read, deckDoor) {
   const line = el('section', 'today-line');
   line.setAttribute('aria-label', tx('今日', 'Today'));
+  if (deckDoor) line.append(deckDoor);
   if (door) line.append(door);
   if (read) {
     const then = el('button', 'today-then');
@@ -550,10 +555,14 @@ function landOnKeptWords() {
 function trayLine(item, dueKeys, captured) {
   const currentSurface = recordViewSurface();
   const line = el('div', 'tray-line');
-  line.tabIndex = 0;
-  line.setAttribute('role', 'button');
   const key = srsKey(item.t, item.id);
   const same = sameItem(item);
+  const needsStart = !!captured && !S.srs[key] && !finiteNumber(captured.started) && !S.suspended[key];
+  const canOpen = item.t !== 'question' || (!!captured && !needsStart && !S.suspended[key]);
+  if (canOpen) {
+    line.tabIndex = 0;
+    line.setAttribute('role', 'button');
+  }
   line.dataset.keptKey = key;
   line.append(el('span', 'w', item.label));
   // G2 · the saved word's dot, for the entry and reading it was saved as
@@ -574,7 +583,7 @@ function trayLine(item, dueKeys, captured) {
   // red is for NOW — a whole column of red "due" was noise wearing urgency
   if (dueKeys.has(key)) when.classList.add('due-now');
   line.append(when);
-  if (captured && !S.srs[key] && !finiteNumber(captured.started) && !S.suspended[key]) {
+  if (needsStart) {
     // a no-debt row (legacy or imported) wakes by hand: one quiet
     // affordance in the row itself, and only this press mints the card
     // into the review cycle — 始める is the explicit promotion
@@ -642,6 +651,7 @@ function trayLine(item, dueKeys, captured) {
     });
     line.append(rest);
   }
+  if (!canOpen) return line;
   const openRow = () => item.t === 'question' ? openAssessmentQuestionReview(item) : item.t === 'sentence' ? openSentencePractice(item.id) : go(learningItemNode(item));
   line.setAttribute('aria-label', tx(`${item.label} の全項目`, `${item.label} — full entry`));
   line.addEventListener('click', openRow);
@@ -700,7 +710,7 @@ function kagamiEdge(band) {
 
 function renderKagami(main) {
   const model = learnerModel();
-  main.append(withEn(el('p', 'eyebrow', '鏡'), 'the mirror', 'en-inline'));
+  main.append(el('p', 'eyebrow me-kicker', tx('私', 'Me')));
   main.append(el('h1', 'view-title', tx(...ROOM_NAMES.rooms.kagami)));
   main.append(
     el(
@@ -712,6 +722,8 @@ function renderKagami(main) {
       ),
     ),
   );
+  const sheet = el('div', 'stats-sheet kagami-sheet');
+  main.append(sheet);
   // Bands need judged answers; confusions, the frontier and the leeches do
   // not. Treating an empty band set as an empty ledger hid pairs the sensei
   // had actually recorded (review round 10) — only a record with nothing at
@@ -719,19 +731,23 @@ function renderKagami(main) {
   const anything =
     model.totals.rows || model.unverifiedPractice.rows || model.edges.length || model.frontier.length || model.leeches.length;
   if (!anything) {
-    main.append(
+    sheet.append(
       el(
         'p',
-        'card-kind',
+        'card-kind stats-empty',
         tx(
           'まだ何も映っていない。読んで、練習すると、ここに映る。',
           'Nothing here yet. Read and practise, and what you learn shows up here.',
         ),
       ),
     );
+    const start = el('button', 'grammar-link kagami-start', tx('学ぶ部屋を開く', 'Start in Learn'));
+    start.type = 'button';
+    start.addEventListener('click', () => { S.view = 'dojo'; render(); window.scrollTo(0, 0); });
+    sheet.append(start);
     return;
   }
-  main.append(
+  sheet.append(
     el(
       'p',
       'card-kind',
@@ -752,7 +768,7 @@ function renderKagami(main) {
       `過去の練習解答 ${model.unverifiedPractice.rows} 件を記録に残している。問題の版と解答の条件が分からないので、能力の測定には使っていない。`,
       `${model.unverifiedPractice.rows} earlier practice answers remain in your record. Their question versions and answer conditions are unknown, so they are not used to measure ability.`,
     ));
-    practice.id = 'kagami-unverified-practice'; main.append(practice);
+    practice.id = 'kagami-unverified-practice'; sheet.append(practice);
   }
 
   for (const [id, band] of Object.entries(model.totals.rows ? model.bands : {})) {
@@ -764,7 +780,7 @@ function renderKagami(main) {
     block.append(head);
     if (!band.evidence) {
       block.append(el('p', 'kagami-thin', tx('まだない。', 'nothing yet')));
-      main.append(block);
+      sheet.append(block);
       continue;
     }
     const cells = el('div', 'kagami-levels');
@@ -828,7 +844,7 @@ function renderKagami(main) {
       );
     }
     block.append(tag);
-    main.append(block);
+    sheet.append(block);
   }
 
   // what a key is CALLED on the page. Every deck type's id is already the
@@ -843,7 +859,7 @@ function renderKagami(main) {
   };
   const glyph = (name) => name.replace(/^[〜~]/u, '').slice(0, 2);
   if (model.edges.length) {
-    main.append(withEn(el('p', 'eyebrow list-head', '迷い'), 'pairs that trade places', 'en-inline'));
+    sheet.append(withEn(el('p', 'eyebrow list-head', '迷い'), 'pairs that trade places', 'en-inline'));
     const list = el('div', 'kagami-edges');
     for (const edge of model.edges) {
       const row = el('div', 'kagami-edge-row');
@@ -852,12 +868,12 @@ function renderKagami(main) {
       row.append(el('span', 'kagami-count', `${edge.n}`));
       list.append(row);
     }
-    main.append(list);
+    sheet.append(list);
   }
 
   if (model.frontier.length) {
-    main.append(withEn(el('p', 'eyebrow list-head', '際'), 'the edge you are working', 'en-inline'));
-    main.append(
+    sheet.append(withEn(el('p', 'eyebrow list-head', '際'), 'the edge you are working', 'en-inline'));
+    sheet.append(
       el(
         'p',
         'kagami-thin',
@@ -882,11 +898,11 @@ function renderKagami(main) {
       row.addEventListener('click', () => go(door));
       list.append(row);
     }
-    main.append(list);
+    sheet.append(list);
   }
 
   if (model.leeches.length) {
-    main.append(withEn(el('p', 'eyebrow list-head', '手こずり'), 'the ones that keep slipping', 'en-inline'));
+    sheet.append(withEn(el('p', 'eyebrow list-head', '手こずり'), 'the ones that keep slipping', 'en-inline'));
     const list = el('div', 'kagami-frontier');
     for (const key of model.leeches.slice(0, 12)) {
       const cut = key.indexOf(':');
@@ -904,7 +920,7 @@ function renderKagami(main) {
       row.addEventListener('click', () => go(door));
       list.append(row);
     }
-    main.append(list);
+    sheet.append(list);
   }
 }
 

@@ -1,0 +1,2710 @@
+{
+  "format": "nsrs-offline-dictionary/v2-sharded",
+  "version": 2,
+  "maxShardJsonBytes": 1000000,
+  "contentHash": "71aa1f522cf965e51cb7cc7622b14b7903098bc3c97285b9627152918660cd1a",
+  "core": {
+    "maxChunkJsonBytes": 1000000,
+    "totalGzipBytes": 1619259,
+    "totalJsonBytes": 5865430,
+    "maxObservedChunkJsonBytes": 999992,
+    "chunks": [
+      {
+        "id": "e-00",
+        "kind": "entries",
+        "path": "core/e-00.json.gz",
+        "gzipBytes": 282053,
+        "gzipSha256": "208bc1f79ef8733a2410d9d005f4cbeea0897b527c236a09d02b2eeaae1fb134",
+        "jsonBytes": 999931,
+        "jsonSha256": "60bc4156a31bc74cc348c61593f2625c00be8d188702a5820848c05725c21506",
+        "count": 4482,
+        "firstKey": "0001823bc3522d089160",
+        "lastKey": "30318306e65fb230a974"
+      },
+      {
+        "id": "e-01",
+        "kind": "entries",
+        "path": "core/e-01.json.gz",
+        "gzipBytes": 282735,
+        "gzipSha256": "50a13009242eba43281e87fc257c6c155df052f58e47cced6176ff63a063847a",
+        "jsonBytes": 999802,
+        "jsonSha256": "677800f17a8c79d60c8c23fa2d138366faacdc71aaa3be1beb3a15d0ace4bd8f",
+        "count": 4480,
+        "firstKey": "303352d837132399dbe4",
+        "lastKey": "6024c409e159ae4cfec0"
+      },
+      {
+        "id": "e-02",
+        "kind": "entries",
+        "path": "core/e-02.json.gz",
+        "gzipBytes": 281330,
+        "gzipSha256": "b288b0282fd49aa080af5a517182e9f5cc47ec82a6727d83a0591ab178a2c73a",
+        "jsonBytes": 999933,
+        "jsonSha256": "213194bb3c6a49b17723e6ce4670ac0e68aec90d12e3df3effe208e873b36654",
+        "count": 4476,
+        "firstKey": "60289f3ebad173354e52",
+        "lastKey": "902bb1ab79bd3a1caee0"
+      },
+      {
+        "id": "e-03",
+        "kind": "entries",
+        "path": "core/e-03.json.gz",
+        "gzipBytes": 281720,
+        "gzipSha256": "16a356459127e74440d2df12a794ff627c2cd3d81c52c51a8cd528cc91cb72fe",
+        "jsonBytes": 999821,
+        "jsonSha256": "23399ec235ffed0aa01120ff6091592cb004deecd96779a262e0d8dc2e3a3ad8",
+        "count": 4472,
+        "firstKey": "902e1746a84f80c25eed",
+        "lastKey": "c01ecebfaed83fa88abb"
+      },
+      {
+        "id": "e-04",
+        "kind": "entries",
+        "path": "core/e-04.json.gz",
+        "gzipBytes": 281021,
+        "gzipSha256": "68e07c86fd4794823c1fb7b1b0197b63aeeb868b658f6ca4f8806cbb0552440c",
+        "jsonBytes": 999992,
+        "jsonSha256": "22db23842f21559b99baa2fb62c12175ca14777c6e5b310b6500a0aaf2019d6d",
+        "count": 4483,
+        "firstKey": "c01f8e4d5d890c7fbc60",
+        "lastKey": "f013438ec39aaa3b8171"
+      },
+      {
+        "id": "e-05",
+        "kind": "entries",
+        "path": "core/e-05.json.gz",
+        "gzipBytes": 89900,
+        "gzipSha256": "a5179cdbe99c9def78ce518299095a31c682f3e764ad7063485a687dcbf78e9a",
+        "jsonBytes": 315946,
+        "jsonSha256": "0000518877b1b5140675beaf5209008b391fd5434496c49398eeb2d2e6461fdf",
+        "count": 1406,
+        "firstKey": "f013a6a340de535d64cb",
+        "lastKey": "fffb53352f3a0e67c5fe"
+      },
+      {
+        "id": "kanji",
+        "kind": "kanji",
+        "path": "core/kanji.json.gz",
+        "gzipBytes": 120500,
+        "gzipSha256": "3baa9bcc954b8b486454bd50c54cc109e4403e4a3c692b8fa0f9d99f52bfa468",
+        "jsonBytes": 550005,
+        "jsonSha256": "77496a44209e3887f1da21fcc216aefd724f4fa38fcd296fc1ab39cb752b55dd",
+        "count": 2400,
+        "reviewedCount": 420
+      }
+    ]
+  },
+  "shards": [
+    {
+      "id": "p-000",
+      "path": "shards/p-000.json.gz",
+      "gzipBytes": 149991,
+      "gzipSha256": "6fd178a880a2ed463233e01b9d6929ffd0e264639c91ea08eb800acd55e85129",
+      "jsonBytes": 999195,
+      "jsonSha256": "b99bb607ef6e79b73acfa69da16a48fcca6cab00b2aea21560a1e9786b8c374f",
+      "passageCount": 333,
+      "firstKey": "[\"nsrs-g-0065845cfaa8\",\"grammar.cloze.v1\",\"nsrs-g-0065845cfaa8:example:2\"]|passage",
+      "lastKey": "[\"nsrs-g-87e489b1a0a4\",\"grammar.cloze.v1\",\"nsrs-g-87e489b1a0a4:example:2\"]|passage"
+    },
+    {
+      "id": "p-001",
+      "path": "shards/p-001.json.gz",
+      "gzipBytes": 150821,
+      "gzipSha256": "59f17b84a37afdedbe307483faad4d9e672c0bd9ab521ef13f2565d10f2fb139",
+      "jsonBytes": 994124,
+      "jsonSha256": "8911b3327b72525bb97e73c4f3901ca60f0d67e4118a05d90695b04e4219ed38",
+      "passageCount": 296,
+      "firstKey": "[\"nsrs-g-87e489b1a0a4\",\"grammar.meaning.v1\",\"nsrs-g-87e489b1a0a4:example:1\"]|passage",
+      "lastKey": "[\"nsrs-v-007a824aa9db\",\"vocabulary.read.v1\",\"nn-007a824aa9-ad72b9d7\"]|definition"
+    },
+    {
+      "id": "p-002",
+      "path": "shards/p-002.json.gz",
+      "gzipBytes": 154296,
+      "gzipSha256": "1422e37f662ec2a48defb9dd98077a13a0fd5bc3a893c68e61e0597f73ab12d1",
+      "jsonBytes": 999956,
+      "jsonSha256": "ac2f2d82bd2f800b732b77b15a1743077258c371595ca96c9dacda85ed10e889",
+      "passageCount": 207,
+      "firstKey": "[\"nsrs-v-007a824aa9db\",\"vocabulary.read.v1\",\"nn-007a824aa9-ad72b9d7\"]|passage",
+      "lastKey": "[\"nsrs-v-0205ca71dc73\",\"vocabulary.read.v1\",\"nn-0205ca71dc-12c90384\"]|collocation|0"
+    },
+    {
+      "id": "p-003",
+      "path": "shards/p-003.json.gz",
+      "gzipBytes": 156183,
+      "gzipSha256": "d9be8388abb69445006752ddd03fe6f67b0ce65afa05d10614c725fd7075838a",
+      "jsonBytes": 999851,
+      "jsonSha256": "babae349d9a0661dab4c6baf0f55622d1f41fdf539aafcbd1101742af958386c",
+      "passageCount": 193,
+      "firstKey": "[\"nsrs-v-0205ca71dc73\",\"vocabulary.read.v1\",\"nn-0205ca71dc-12c90384\"]|collocation|1",
+      "lastKey": "[\"nsrs-v-0354490a7006\",\"vocabulary.read.v1\",\"nn-0354490a70-0bf40afd\"]|passage"
+    },
+    {
+      "id": "p-004",
+      "path": "shards/p-004.json.gz",
+      "gzipBytes": 152734,
+      "gzipSha256": "4722b51ccf0e3276391952596f6a00b2683081887c3c6a662d9c802ed36b6ceb",
+      "jsonBytes": 999932,
+      "jsonSha256": "d2ae28ac2722e7cc4e18677671e993947af8fdfd3a71701e24a153e65fbea75e",
+      "passageCount": 206,
+      "firstKey": "[\"nsrs-v-03562bf730d2\",\"vocabulary.read.v1\",\"nn-03562bf730-ab2dd1a0\"]|collocation|0",
+      "lastKey": "[\"nsrs-v-04b63ac99445\",\"vocabulary.read.v1\",\"nn-04b63ac994-3fa68749\"]|collocation|1"
+    },
+    {
+      "id": "p-005",
+      "path": "shards/p-005.json.gz",
+      "gzipBytes": 154004,
+      "gzipSha256": "a54698a73008e75bbd8b0ebdbf3e56b7f8c3fd8d7b6d701d51981bf6dabc087c",
+      "jsonBytes": 999711,
+      "jsonSha256": "f0b82143202da77c60c714cea349934a9b98d43b79de3a7c60cf4c7bd22e2ba4",
+      "passageCount": 206,
+      "firstKey": "[\"nsrs-v-04b63ac99445\",\"vocabulary.read.v1\",\"nn-04b63ac994-3fa68749\"]|collocation|2",
+      "lastKey": "[\"nsrs-v-065dc8f5123e\",\"vocabulary.read.v1\",\"nn-065dc8f512-b388b8c8\"]|collocation|0"
+    },
+    {
+      "id": "p-006",
+      "path": "shards/p-006.json.gz",
+      "gzipBytes": 153142,
+      "gzipSha256": "90887a3ec8eea63a0ce09c136e6e3e2f7186fd32913e19346dfdeba7193bd6c1",
+      "jsonBytes": 985751,
+      "jsonSha256": "2a4e42b39c524b076239f8b540d949bbe65162fa92f7b5b760e67093d48516fc",
+      "passageCount": 184,
+      "firstKey": "[\"nsrs-v-065dc8f5123e\",\"vocabulary.read.v1\",\"nn-065dc8f512-b388b8c8\"]|collocation|1",
+      "lastKey": "[\"nsrs-v-08175b43d15d\",\"vocabulary.read.v1\",\"nn-08175b43d1-4bfa78ee\"]|definition"
+    },
+    {
+      "id": "p-007",
+      "path": "shards/p-007.json.gz",
+      "gzipBytes": 151647,
+      "gzipSha256": "ded1767323db53bd1ba5785683c34e104b6a6fb7bc86e49bc806fedecca2c301",
+      "jsonBytes": 982989,
+      "jsonSha256": "44997cb8890f404f491cd89c0641776b2e3b3145cd0aaa477ee6c97ba026d1c2",
+      "passageCount": 212,
+      "firstKey": "[\"nsrs-v-08175b43d15d\",\"vocabulary.read.v1\",\"nn-08175b43d1-4bfa78ee\"]|passage",
+      "lastKey": "[\"nsrs-v-09612b3e54b6\",\"vocabulary.read.v1\",\"nn-09612b3e54-74aa907d\"]|definition"
+    },
+    {
+      "id": "p-008",
+      "path": "shards/p-008.json.gz",
+      "gzipBytes": 153791,
+      "gzipSha256": "5858efedeccfb0c06227b1add0b47654d6e600cb16b758d3aac090b8a02762cd",
+      "jsonBytes": 991053,
+      "jsonSha256": "1cd7fbfed58dbf189b0b1611a1b8bc00dc34d5de88cc1228f7eaf03c10aa5b9c",
+      "passageCount": 185,
+      "firstKey": "[\"nsrs-v-09612b3e54b6\",\"vocabulary.read.v1\",\"nn-09612b3e54-74aa907d\"]|passage",
+      "lastKey": "[\"nsrs-v-0ac2985581a2\",\"vocabulary.read.v1\",\"nn-0ac2985581-b1abc558\"]|definition"
+    },
+    {
+      "id": "p-009",
+      "path": "shards/p-009.json.gz",
+      "gzipBytes": 151765,
+      "gzipSha256": "bebc12fc86cc5e01b76c9873f6a5b6744615e0ee56b411280b5f19655434875f",
+      "jsonBytes": 977952,
+      "jsonSha256": "47f9a939aeaeda12ab6eb03ac060f55034ba8821e7c8a4756c9df059d724db4b",
+      "passageCount": 206,
+      "firstKey": "[\"nsrs-v-0ac2985581a2\",\"vocabulary.read.v1\",\"nn-0ac2985581-b1abc558\"]|passage",
+      "lastKey": "[\"nsrs-v-0c03410b5bf4\",\"vocabulary.read.v1\",\"nn-0c03410b5b-b2644843\"]|definition"
+    },
+    {
+      "id": "p-010",
+      "path": "shards/p-010.json.gz",
+      "gzipBytes": 155217,
+      "gzipSha256": "0a94a6c4c5bd62a468b2083a763ae27a94216cc18be1e4d1fbb970ee3af51e64",
+      "jsonBytes": 988654,
+      "jsonSha256": "29341212106bb229c387d603b874b7195389f6b40eb8b104ad4601ec9d59869d",
+      "passageCount": 210,
+      "firstKey": "[\"nsrs-v-0c03410b5bf4\",\"vocabulary.read.v1\",\"nn-0c03410b5b-b2644843\"]|passage",
+      "lastKey": "[\"nsrs-v-0d8ce1639d20\",\"vocabulary.read.v1\",\"nn-0d8ce1639d-15eea7f4\"]|definition"
+    },
+    {
+      "id": "p-011",
+      "path": "shards/p-011.json.gz",
+      "gzipBytes": 155908,
+      "gzipSha256": "963790e59d065703256989f63d3565543b8bab1085c15612706ed29f4bebc00d",
+      "jsonBytes": 991888,
+      "jsonSha256": "6f96bab01964a878f84eaea7042d9bcf1dafe33730f9d2fc4045cd63554714d5",
+      "passageCount": 214,
+      "firstKey": "[\"nsrs-v-0d8ce1639d20\",\"vocabulary.read.v1\",\"nn-0d8ce1639d-15eea7f4\"]|passage",
+      "lastKey": "[\"nsrs-v-0ef909bba7d3\",\"vocabulary.read.v1\",\"nn-0ef909bba7-85bbe6cc\"]|definition"
+    },
+    {
+      "id": "p-012",
+      "path": "shards/p-012.json.gz",
+      "gzipBytes": 156388,
+      "gzipSha256": "79ed0083d201a82b1eb0fc102e9882e331c694b1624c284bc040031eba5186e8",
+      "jsonBytes": 998968,
+      "jsonSha256": "a4e5d06fcbdf311b885a3fb94235fc30e7aa6c7222456bad8279f29edc467879",
+      "passageCount": 196,
+      "firstKey": "[\"nsrs-v-0ef909bba7d3\",\"vocabulary.read.v1\",\"nn-0ef909bba7-85bbe6cc\"]|passage",
+      "lastKey": "[\"nsrs-v-107cecbf49eb\",\"vocabulary.read.v1\",\"nn-107cecbf49-4ccd070d\"]|definition"
+    },
+    {
+      "id": "p-013",
+      "path": "shards/p-013.json.gz",
+      "gzipBytes": 154023,
+      "gzipSha256": "51b500cc2d48ea25093201490e84f76e9af99dd6515f64f3fc77c993153c0186",
+      "jsonBytes": 998687,
+      "jsonSha256": "582c719e7d1a23ac9303106a48a3b54f508dafc6ae97cce9916b0800647beda2",
+      "passageCount": 209,
+      "firstKey": "[\"nsrs-v-107cecbf49eb\",\"vocabulary.read.v1\",\"nn-107cecbf49-4ccd070d\"]|passage",
+      "lastKey": "[\"nsrs-v-11d01695b4ca\",\"vocabulary.read.v1\",\"nn-11d01695b4-2cd920b2\"]|collocation|2"
+    },
+    {
+      "id": "p-014",
+      "path": "shards/p-014.json.gz",
+      "gzipBytes": 152876,
+      "gzipSha256": "1876b9723b13daa7797ece2b1f9b2f72077f5d123ee7e6deacba1af10e18b730",
+      "jsonBytes": 989996,
+      "jsonSha256": "09d572c83444aa0625568ca0f03fd1d9825f80dfefc0c663abbe4dec3e11402b",
+      "passageCount": 223,
+      "firstKey": "[\"nsrs-v-11d01695b4ca\",\"vocabulary.read.v1\",\"nn-11d01695b4-2cd920b2\"]|definition",
+      "lastKey": "[\"nsrs-v-13d2a65b55e2\",\"vocabulary.read.v1\",\"nn-13d2a65b55-e289d6d3\"]|definition"
+    },
+    {
+      "id": "p-015",
+      "path": "shards/p-015.json.gz",
+      "gzipBytes": 153323,
+      "gzipSha256": "39bad026867bc2fa8abe211302d83bdf5f69335e65a996dfbec05fa072b4b1e9",
+      "jsonBytes": 984946,
+      "jsonSha256": "68ea606358bd19c34a4095633344a8d06c2ac420805b22b606d4eb035855a102",
+      "passageCount": 200,
+      "firstKey": "[\"nsrs-v-13d2a65b55e2\",\"vocabulary.read.v1\",\"nn-13d2a65b55-e289d6d3\"]|passage",
+      "lastKey": "[\"nsrs-v-1545909b44c5\",\"vocabulary.read.v1\",\"nn-1545909b44-f5949a86\"]|definition"
+    },
+    {
+      "id": "p-016",
+      "path": "shards/p-016.json.gz",
+      "gzipBytes": 153134,
+      "gzipSha256": "3c42489252279cf69358d7f47467f9016c1c504b656cd3e54987104a4a088fb5",
+      "jsonBytes": 985893,
+      "jsonSha256": "881cbd4723980bfa847ebdcaf8e31b95aac5c4c028e2cee8e4a70e4b802b2a17",
+      "passageCount": 178,
+      "firstKey": "[\"nsrs-v-1545909b44c5\",\"vocabulary.read.v1\",\"nn-1545909b44-f5949a86\"]|passage",
+      "lastKey": "[\"nsrs-v-170152cb97e0\",\"vocabulary.read.v1\",\"nn-170152cb97-a45ee69d\"]|definition"
+    },
+    {
+      "id": "p-017",
+      "path": "shards/p-017.json.gz",
+      "gzipBytes": 157045,
+      "gzipSha256": "82eb4191ec0b48a8499ac2be870d4b4f121520a1031cf2b6d7c3d6adf6373c7b",
+      "jsonBytes": 994793,
+      "jsonSha256": "af8e739f6a031db1865b963b67a1bf09cdb691c6a0cc117acc63c28ec968c3b2",
+      "passageCount": 206,
+      "firstKey": "[\"nsrs-v-170152cb97e0\",\"vocabulary.read.v1\",\"nn-170152cb97-a45ee69d\"]|passage",
+      "lastKey": "[\"nsrs-v-18dd0a5c7d3b\",\"vocabulary.read.v1\",\"nn-18dd0a5c7d-0b2c86a3\"]|definition"
+    },
+    {
+      "id": "p-018",
+      "path": "shards/p-018.json.gz",
+      "gzipBytes": 155021,
+      "gzipSha256": "2ce7b4bfbaae37c1e2941f8831727f4ad2da466cdf7bd4c1dcdb947a726300cc",
+      "jsonBytes": 996636,
+      "jsonSha256": "11539c2cf769fa14bd053260756d733309a25a776e3519a91fa5a94365411806",
+      "passageCount": 217,
+      "firstKey": "[\"nsrs-v-18dd0a5c7d3b\",\"vocabulary.read.v1\",\"nn-18dd0a5c7d-0b2c86a3\"]|passage",
+      "lastKey": "[\"nsrs-v-1a5f879e5cba\",\"vocabulary.read.v1\",\"nn-1a5f879e5c-7741e358\"]|definition"
+    },
+    {
+      "id": "p-019",
+      "path": "shards/p-019.json.gz",
+      "gzipBytes": 156079,
+      "gzipSha256": "2c2e7f399bcdb9f339fc4208fdd3d5e1d131436996c2a86cbc0ee05f2c781b35",
+      "jsonBytes": 994179,
+      "jsonSha256": "e4042f739ae0b5a1d9b08e59ddf7ee696f4a63d4232f4c19fa830ac25d1f0080",
+      "passageCount": 200,
+      "firstKey": "[\"nsrs-v-1a5f879e5cba\",\"vocabulary.read.v1\",\"nn-1a5f879e5c-7741e358\"]|passage",
+      "lastKey": "[\"nsrs-v-1bf8f6745990\",\"vocabulary.read.v1\",\"nn-1bf8f67459-af3f4044\"]|definition"
+    },
+    {
+      "id": "p-020",
+      "path": "shards/p-020.json.gz",
+      "gzipBytes": 156909,
+      "gzipSha256": "440e7dd99125ff53be8e60e02292ffec968b5fc641706bde0d5c97b9bbd6fbe9",
+      "jsonBytes": 999789,
+      "jsonSha256": "52d2fec7c570f73d748c3c0322e01a32d6e6d1ca25322f00abb8d98fb418f6e1",
+      "passageCount": 199,
+      "firstKey": "[\"nsrs-v-1bf8f6745990\",\"vocabulary.read.v1\",\"nn-1bf8f67459-af3f4044\"]|passage",
+      "lastKey": "[\"nsrs-v-1e08cae265b1\",\"vocabulary.read.v1\",\"nn-1e08cae265-dddc2f90\"]|collocation|2"
+    },
+    {
+      "id": "p-021",
+      "path": "shards/p-021.json.gz",
+      "gzipBytes": 153975,
+      "gzipSha256": "e281e4df8598a8a489a1fd344a3312390899009839237d171e8ec9850fa07860",
+      "jsonBytes": 990727,
+      "jsonSha256": "628596917d4cb1189a4c3eb91a2552be920a0a9a1343e952e87a35bc1a43b2bf",
+      "passageCount": 197,
+      "firstKey": "[\"nsrs-v-1e08cae265b1\",\"vocabulary.read.v1\",\"nn-1e08cae265-dddc2f90\"]|definition",
+      "lastKey": "[\"nsrs-v-1ff5fc9d90ae\",\"vocabulary.read.v1\",\"nn-1ff5fc9d90-46045448\"]|definition"
+    },
+    {
+      "id": "p-022",
+      "path": "shards/p-022.json.gz",
+      "gzipBytes": 151741,
+      "gzipSha256": "e099e9130a5d4dfefcd4aa5f1f6158c579d703198d253c30bd866c9b411d4b6b",
+      "jsonBytes": 985953,
+      "jsonSha256": "a5913ad5f65db851162b9d3535dcff3c0ab53892c2d8ff17e3870eee42813053",
+      "passageCount": 183,
+      "firstKey": "[\"nsrs-v-1ff5fc9d90ae\",\"vocabulary.read.v1\",\"nn-1ff5fc9d90-46045448\"]|passage",
+      "lastKey": "[\"nsrs-v-219fcab0856a\",\"vocabulary.read.v1\",\"nn-219fcab085-8a8ff2b6\"]|definition"
+    },
+    {
+      "id": "p-023",
+      "path": "shards/p-023.json.gz",
+      "gzipBytes": 155463,
+      "gzipSha256": "bbd0f61cbec317d1bb7d11d4bc3a9cfcf4233031fe34700cce9e2ac165fcdcd3",
+      "jsonBytes": 989625,
+      "jsonSha256": "2f1357650d6d6ad376757bcfb0369cba141d843edf653ac85acffcd82279ddb9",
+      "passageCount": 180,
+      "firstKey": "[\"nsrs-v-219fcab0856a\",\"vocabulary.read.v1\",\"nn-219fcab085-8a8ff2b6\"]|passage",
+      "lastKey": "[\"nsrs-v-23940028b207\",\"vocabulary.read.v1\",\"nn-23940028b2-cb1fecc1\"]|definition"
+    },
+    {
+      "id": "p-024",
+      "path": "shards/p-024.json.gz",
+      "gzipBytes": 153439,
+      "gzipSha256": "fba3cbb10c6a5aa31106e67080affb19244025d62999679c29cf91b3e80c772e",
+      "jsonBytes": 988101,
+      "jsonSha256": "05e56a290c1ca1c73d0b050fd33b86759f3f6feb7f68cf5dc48229b7e9b2ca82",
+      "passageCount": 196,
+      "firstKey": "[\"nsrs-v-23940028b207\",\"vocabulary.read.v1\",\"nn-23940028b2-cb1fecc1\"]|passage",
+      "lastKey": "[\"nsrs-v-25228e3b891d\",\"vocabulary.read.v1\",\"nn-25228e3b89-f968e7ca\"]|definition"
+    },
+    {
+      "id": "p-025",
+      "path": "shards/p-025.json.gz",
+      "gzipBytes": 153560,
+      "gzipSha256": "482277dbb12a1504258d8912f6b246660149bad0f4b7132cc505518d98104ae1",
+      "jsonBytes": 983916,
+      "jsonSha256": "d33fa878ea680d0e368aa49d6642a522d7eeed85484047a210f66f5c73665c9c",
+      "passageCount": 205,
+      "firstKey": "[\"nsrs-v-25228e3b891d\",\"vocabulary.read.v1\",\"nn-25228e3b89-f968e7ca\"]|passage",
+      "lastKey": "[\"nsrs-v-26a5206dd075\",\"vocabulary.read.v1\",\"nn-26a5206dd0-35313afe\"]|definition"
+    },
+    {
+      "id": "p-026",
+      "path": "shards/p-026.json.gz",
+      "gzipBytes": 156831,
+      "gzipSha256": "d73ea6fb511565394b76c520891cf13049292681374af8c4340054dfad251796",
+      "jsonBytes": 991679,
+      "jsonSha256": "1897d90e41f436ff5ea93b9628467222258d4d615db9e7df1abbcbf8d80030ce",
+      "passageCount": 171,
+      "firstKey": "[\"nsrs-v-26a5206dd075\",\"vocabulary.read.v1\",\"nn-26a5206dd0-35313afe\"]|passage",
+      "lastKey": "[\"nsrs-v-288aafa8e04e\",\"vocabulary.read.v1\",\"nn-288aafa8e0-37647823\"]|definition"
+    },
+    {
+      "id": "p-027",
+      "path": "shards/p-027.json.gz",
+      "gzipBytes": 154012,
+      "gzipSha256": "6202c617035e9ba7ce5dadd62a339194710a5a63b082465a97a4f045e28ccbd9",
+      "jsonBytes": 994281,
+      "jsonSha256": "eba7b0e5159f83388d4b87fe97b568258cf7f232259d63323a78b00be9f8b5f3",
+      "passageCount": 181,
+      "firstKey": "[\"nsrs-v-288aafa8e04e\",\"vocabulary.read.v1\",\"nn-288aafa8e0-37647823\"]|passage",
+      "lastKey": "[\"nsrs-v-29d77baa5729\",\"vocabulary.read.v1\",\"nn-29d77baa57-7ad3c306\"]|definition"
+    },
+    {
+      "id": "p-028",
+      "path": "shards/p-028.json.gz",
+      "gzipBytes": 155702,
+      "gzipSha256": "0eb427c50e6a8b2fac339a949853e384b51942b3b352333c1ba04f17f4c853e0",
+      "jsonBytes": 992242,
+      "jsonSha256": "0d5309835d0f3f559f17c1ba5725c080595f83a56a28098e858f117229b65f07",
+      "passageCount": 204,
+      "firstKey": "[\"nsrs-v-29d77baa5729\",\"vocabulary.read.v1\",\"nn-29d77baa57-7ad3c306\"]|passage",
+      "lastKey": "[\"nsrs-v-2b95b32cf0b6\",\"vocabulary.read.v1\",\"nn-2b95b32cf0-8b478c27\"]|definition"
+    },
+    {
+      "id": "p-029",
+      "path": "shards/p-029.json.gz",
+      "gzipBytes": 154576,
+      "gzipSha256": "35b7bb1132e877cb0023d53115c445ce286c33e4dfd2f14ff812c5b5ba0921bf",
+      "jsonBytes": 994632,
+      "jsonSha256": "29e2202cf8d3241fa95b9ca4bb90591cd7347d8a21edaf6522146e6086c6033f",
+      "passageCount": 192,
+      "firstKey": "[\"nsrs-v-2b95b32cf0b6\",\"vocabulary.read.v1\",\"nn-2b95b32cf0-8b478c27\"]|passage",
+      "lastKey": "[\"nsrs-v-2d62e2623fad\",\"vocabulary.read.v1\",\"nn-2d62e2623f-f0d0140d\"]|definition"
+    },
+    {
+      "id": "p-030",
+      "path": "shards/p-030.json.gz",
+      "gzipBytes": 155439,
+      "gzipSha256": "e1f4ac145dfd0e1be31a3685fc16f49c42993cb1304bcb8eb18de5248cd17b6a",
+      "jsonBytes": 999118,
+      "jsonSha256": "a67f817592edb33c962511d1ca651a4271f8803ce8a3b68187aaceb5be2b4902",
+      "passageCount": 176,
+      "firstKey": "[\"nsrs-v-2d62e2623fad\",\"vocabulary.read.v1\",\"nn-2d62e2623f-f0d0140d\"]|passage",
+      "lastKey": "[\"nsrs-v-2eec92514745\",\"vocabulary.read.v1\",\"nn-2eec925147-72f824f0\"]|collocation|2"
+    },
+    {
+      "id": "p-031",
+      "path": "shards/p-031.json.gz",
+      "gzipBytes": 156355,
+      "gzipSha256": "19950644068ba1b9094ec18457a9c046bc18887e0ceb08b38bca1c5f88be679f",
+      "jsonBytes": 999522,
+      "jsonSha256": "f8951768b629b2794a4bff5c6822eba62d97604f6964fc0553b39359fb715a26",
+      "passageCount": 205,
+      "firstKey": "[\"nsrs-v-2eec92514745\",\"vocabulary.read.v1\",\"nn-2eec925147-72f824f0\"]|definition",
+      "lastKey": "[\"nsrs-v-307fc237edcb\",\"vocabulary.read.v1\",\"nn-307fc237ed-4d8fbcf8\"]|definition"
+    },
+    {
+      "id": "p-032",
+      "path": "shards/p-032.json.gz",
+      "gzipBytes": 152756,
+      "gzipSha256": "89e0ed62c3f6511c66aed74037ec6ee09c38e87515abf6849b97b1f70ba217ed",
+      "jsonBytes": 989850,
+      "jsonSha256": "606ba8522e832b6e174f9364d6956421520c17a616d80f460e5b64f9dc18f4c9",
+      "passageCount": 194,
+      "firstKey": "[\"nsrs-v-307fc237edcb\",\"vocabulary.read.v1\",\"nn-307fc237ed-4d8fbcf8\"]|passage",
+      "lastKey": "[\"nsrs-v-32364f7c5995\",\"vocabulary.read.v1\",\"nn-32364f7c59-8e458733\"]|definition"
+    },
+    {
+      "id": "p-033",
+      "path": "shards/p-033.json.gz",
+      "gzipBytes": 154679,
+      "gzipSha256": "f9f9f79d96ba333b9a5fd03bbba6007436048117806280b9db9909f8a0a6e68b",
+      "jsonBytes": 986396,
+      "jsonSha256": "882ef90d76790740a3e7c8101e658c3779f018784a267ef046f62a52c84d29bf",
+      "passageCount": 218,
+      "firstKey": "[\"nsrs-v-32364f7c5995\",\"vocabulary.read.v1\",\"nn-32364f7c59-8e458733\"]|passage",
+      "lastKey": "[\"nsrs-v-33f8af858fe2\",\"vocabulary.read.v1\",\"nn-33f8af858f-79d415b2\"]|definition"
+    },
+    {
+      "id": "p-034",
+      "path": "shards/p-034.json.gz",
+      "gzipBytes": 154895,
+      "gzipSha256": "6a3a415fd567ee78c4f60d9014bc3ea7658949d065e145b2a3346031268f3c36",
+      "jsonBytes": 982684,
+      "jsonSha256": "78410b990a046c5823a705534291be3bf82e2d52aa82240902c775d3db331d6b",
+      "passageCount": 197,
+      "firstKey": "[\"nsrs-v-33f8af858fe2\",\"vocabulary.read.v1\",\"nn-33f8af858f-79d415b2\"]|passage",
+      "lastKey": "[\"nsrs-v-35de05c80f45\",\"vocabulary.read.v1\",\"nn-35de05c80f-1199f350\"]|definition"
+    },
+    {
+      "id": "p-035",
+      "path": "shards/p-035.json.gz",
+      "gzipBytes": 155689,
+      "gzipSha256": "cd8a54f53cf35e84d2b40a98f73c2eacf423cffe06d5bc5dec3c8469c4d97162",
+      "jsonBytes": 999143,
+      "jsonSha256": "a1dba798c1690e7ba8c59777b1dc16f0c466d970430060df261fecf6f09dbc9c",
+      "passageCount": 177,
+      "firstKey": "[\"nsrs-v-35de05c80f45\",\"vocabulary.read.v1\",\"nn-35de05c80f-1199f350\"]|passage",
+      "lastKey": "[\"nsrs-v-37eb9e130c44\",\"vocabulary.read.v1\",\"nn-37eb9e130c-738005f2\"]|definition"
+    },
+    {
+      "id": "p-036",
+      "path": "shards/p-036.json.gz",
+      "gzipBytes": 155138,
+      "gzipSha256": "69b3f11136816a3170f74bcf94a73e0eb0bd80c6e7d8d02f27bd19fc8710f5ac",
+      "jsonBytes": 999317,
+      "jsonSha256": "c80b677ab438ecfc97704597ebcbab6925eed571b5d1f28ece2087ef9ba1e182",
+      "passageCount": 196,
+      "firstKey": "[\"nsrs-v-37eb9e130c44\",\"vocabulary.read.v1\",\"nn-37eb9e130c-738005f2\"]|passage",
+      "lastKey": "[\"nsrs-v-399431ef233a\",\"vocabulary.read.v1\",\"nn-399431ef23-9a75b60a\"]|collocation|1"
+    },
+    {
+      "id": "p-037",
+      "path": "shards/p-037.json.gz",
+      "gzipBytes": 156560,
+      "gzipSha256": "eaffcd6dd96b35caefde5661eb774f280963bbacb6d63cab8e4cd94e866a3c46",
+      "jsonBytes": 999268,
+      "jsonSha256": "44847a7ed1e84f12d9100d6d30a417543e7a76eaeb2b0aad93aaab8f65a1d03f",
+      "passageCount": 201,
+      "firstKey": "[\"nsrs-v-399431ef233a\",\"vocabulary.read.v1\",\"nn-399431ef23-9a75b60a\"]|collocation|2",
+      "lastKey": "[\"nsrs-v-3b5cf59781ce\",\"vocabulary.read.v1\",\"nn-3b5cf59781-499de2e1\"]|collocation|2"
+    },
+    {
+      "id": "p-038",
+      "path": "shards/p-038.json.gz",
+      "gzipBytes": 152669,
+      "gzipSha256": "a371613b727b30a72d4e77e581f35d2a97aba840f9648585f470eca4647601e3",
+      "jsonBytes": 984261,
+      "jsonSha256": "8f8d3ca406b2ed33f1c0857073fce72c062928244b3e59fcc90bc3759f6673fd",
+      "passageCount": 194,
+      "firstKey": "[\"nsrs-v-3b5cf59781ce\",\"vocabulary.read.v1\",\"nn-3b5cf59781-499de2e1\"]|definition",
+      "lastKey": "[\"nsrs-v-3d28dfd81cdd\",\"vocabulary.read.v1\",\"nn-3d28dfd81c-35fa40c4\"]|definition"
+    },
+    {
+      "id": "p-039",
+      "path": "shards/p-039.json.gz",
+      "gzipBytes": 154334,
+      "gzipSha256": "6cbd30412f359cb189b4cf3841b1f1345dd2a65d64438de21efbf6598ea7630a",
+      "jsonBytes": 993084,
+      "jsonSha256": "316fa2eb3a6427aad29c190c85e587cf2775215bbdd9af5872c5c70c223220d8",
+      "passageCount": 182,
+      "firstKey": "[\"nsrs-v-3d28dfd81cdd\",\"vocabulary.read.v1\",\"nn-3d28dfd81c-35fa40c4\"]|passage",
+      "lastKey": "[\"nsrs-v-3e6ffe62e0d3\",\"vocabulary.read.v1\",\"nn-3e6ffe62e0-2f9f54cb\"]|definition"
+    },
+    {
+      "id": "p-040",
+      "path": "shards/p-040.json.gz",
+      "gzipBytes": 156782,
+      "gzipSha256": "09a656e73d6b2dd4b211af3c0be81012d68872480afac9c06d693319f5ba0b94",
+      "jsonBytes": 993063,
+      "jsonSha256": "f369fde0aa91cf43aa087f7fd0b33b4ce3521a54baa3bd0b2a4668819e7c1d51",
+      "passageCount": 207,
+      "firstKey": "[\"nsrs-v-3e6ffe62e0d3\",\"vocabulary.read.v1\",\"nn-3e6ffe62e0-2f9f54cb\"]|passage",
+      "lastKey": "[\"nsrs-v-400d8ec20f6f\",\"vocabulary.read.v1\",\"nn-400d8ec20f-d6999e64\"]|definition"
+    },
+    {
+      "id": "p-041",
+      "path": "shards/p-041.json.gz",
+      "gzipBytes": 155176,
+      "gzipSha256": "86cdad8086db8ed041d3fd1d882b5a00d1771f88bed2a7059d622777c52bb55d",
+      "jsonBytes": 990592,
+      "jsonSha256": "0f36ec408ae2e345822b26a5175cb80bc7617f737fd17deac1521010fcafa7ec",
+      "passageCount": 209,
+      "firstKey": "[\"nsrs-v-400d8ec20f6f\",\"vocabulary.read.v1\",\"nn-400d8ec20f-d6999e64\"]|passage",
+      "lastKey": "[\"nsrs-v-41a5114135de\",\"vocabulary.read.v1\",\"nn-41a5114135-95edc06c\"]|definition"
+    },
+    {
+      "id": "p-042",
+      "path": "shards/p-042.json.gz",
+      "gzipBytes": 154868,
+      "gzipSha256": "c4b8b6d13e03c645625c1ff858da3b2a407d32aadbb27d5edaafae7ae038d388",
+      "jsonBytes": 989721,
+      "jsonSha256": "4b17cb94fecdd71380f0279ee893e32f060d6aa6520b2f7af494af2ae5509d4c",
+      "passageCount": 188,
+      "firstKey": "[\"nsrs-v-41a5114135de\",\"vocabulary.read.v1\",\"nn-41a5114135-95edc06c\"]|passage",
+      "lastKey": "[\"nsrs-v-44077e4d1dbd\",\"vocabulary.read.v1\",\"nn-44077e4d1d-d142105a\"]|definition"
+    },
+    {
+      "id": "p-043",
+      "path": "shards/p-043.json.gz",
+      "gzipBytes": 152518,
+      "gzipSha256": "bfe31350a2fea7cbed751746c546dcdfa4b9fe58a5ca859f02c79d9c45f3dc96",
+      "jsonBytes": 983697,
+      "jsonSha256": "6c20a6c0d9e52a30a491adf3d607c14cecba40e5e8277b1b51af57bbe2ca1999",
+      "passageCount": 199,
+      "firstKey": "[\"nsrs-v-44077e4d1dbd\",\"vocabulary.read.v1\",\"nn-44077e4d1d-d142105a\"]|passage",
+      "lastKey": "[\"nsrs-v-455db8c9da6f\",\"vocabulary.read.v1\",\"nn-455db8c9da-856ae18e\"]|definition"
+    },
+    {
+      "id": "p-044",
+      "path": "shards/p-044.json.gz",
+      "gzipBytes": 156174,
+      "gzipSha256": "6ae4269ace04432377b4fdd79aabf80b331555760992f7270de7dd02fbe7d2d4",
+      "jsonBytes": 997636,
+      "jsonSha256": "e3292a8cdf13180bec3bfbcf04697788d3fc7678e7394b1d92347a1375d39e08",
+      "passageCount": 187,
+      "firstKey": "[\"nsrs-v-455db8c9da6f\",\"vocabulary.read.v1\",\"nn-455db8c9da-856ae18e\"]|passage",
+      "lastKey": "[\"nsrs-v-471812a65c81\",\"vocabulary.read.v1\",\"nn-471812a65c-11d14eb0\"]|definition"
+    },
+    {
+      "id": "p-045",
+      "path": "shards/p-045.json.gz",
+      "gzipBytes": 154902,
+      "gzipSha256": "bb5b48c8d8fef3029f98e7a17b80e1f0f8fd8441032de327924eeea5cafeca76",
+      "jsonBytes": 988799,
+      "jsonSha256": "6d67af8dbed37a781db542b3467a2ad43374e22fe4520bdbd0cbb4923f92b7c2",
+      "passageCount": 199,
+      "firstKey": "[\"nsrs-v-471812a65c81\",\"vocabulary.read.v1\",\"nn-471812a65c-11d14eb0\"]|passage",
+      "lastKey": "[\"nsrs-v-48bce3d39122\",\"vocabulary.read.v1\",\"nn-48bce3d391-f6c84acf\"]|definition"
+    },
+    {
+      "id": "p-046",
+      "path": "shards/p-046.json.gz",
+      "gzipBytes": 154464,
+      "gzipSha256": "e14b17ee435ed8290ec9d41c8bfcdffd089a9b08132eb7098a577fce690da4a9",
+      "jsonBytes": 992928,
+      "jsonSha256": "715a999a834a3190e255ccaa1422683ccfe60a2f2b96cdfc0966dddf4065d023",
+      "passageCount": 199,
+      "firstKey": "[\"nsrs-v-48bce3d39122\",\"vocabulary.read.v1\",\"nn-48bce3d391-f6c84acf\"]|passage",
+      "lastKey": "[\"nsrs-v-4a8f7ab6459e\",\"vocabulary.read.v1\",\"nn-4a8f7ab645-264b438b\"]|definition"
+    },
+    {
+      "id": "p-047",
+      "path": "shards/p-047.json.gz",
+      "gzipBytes": 154609,
+      "gzipSha256": "4af5ace8a035d971042e7a6f4bec4dad507b95ccbad8dd9f22efa0aae5888425",
+      "jsonBytes": 992593,
+      "jsonSha256": "21e209b2ada9aa3ea013f78bb84c0e368bee145b0b592e15291ad446fd595c1a",
+      "passageCount": 189,
+      "firstKey": "[\"nsrs-v-4a8f7ab6459e\",\"vocabulary.read.v1\",\"nn-4a8f7ab645-264b438b\"]|passage",
+      "lastKey": "[\"nsrs-v-4c110776198a\",\"vocabulary.read.v1\",\"nn-4c11077619-adb17d25\"]|definition"
+    },
+    {
+      "id": "p-048",
+      "path": "shards/p-048.json.gz",
+      "gzipBytes": 155599,
+      "gzipSha256": "4b140332bb404fa4c23e868259ace07a6eb0591ed2fa674d5c4360b74748e5bd",
+      "jsonBytes": 999605,
+      "jsonSha256": "ab9f53702a7f3896345977bdfd4bb7f5874d8625a10d3bac3767cff060e044b8",
+      "passageCount": 197,
+      "firstKey": "[\"nsrs-v-4c110776198a\",\"vocabulary.read.v1\",\"nn-4c11077619-adb17d25\"]|passage",
+      "lastKey": "[\"nsrs-v-4da8274ed42b\",\"vocabulary.read.v1\",\"nn-4da8274ed4-720d9f4e\"]|passage"
+    },
+    {
+      "id": "p-049",
+      "path": "shards/p-049.json.gz",
+      "gzipBytes": 156412,
+      "gzipSha256": "63cacace0ad0705c9a188359dc2394e09b538d5328c8d7cf5acb6140b442c9bc",
+      "jsonBytes": 989983,
+      "jsonSha256": "2e040eea8c5f00be02c13dcd30c542c95a02a3aec06d0948f9f464f51b59440a",
+      "passageCount": 212,
+      "firstKey": "[\"nsrs-v-4db305a8dd10\",\"vocabulary.read.v1\",\"nn-4db305a8dd-179bfcb1\"]|definition",
+      "lastKey": "[\"nsrs-v-4fa1208e7734\",\"vocabulary.read.v1\",\"nn-4fa1208e77-1c297c94\"]|definition"
+    },
+    {
+      "id": "p-050",
+      "path": "shards/p-050.json.gz",
+      "gzipBytes": 154473,
+      "gzipSha256": "eba4274396ae5f03af87ce32dd16a303521966715cbba58d9fada1b31f2b599c",
+      "jsonBytes": 991788,
+      "jsonSha256": "3c3d73f3c8386a362df83465c159affd3d46d3347f8e609b1b9fc88cbb0f73f0",
+      "passageCount": 205,
+      "firstKey": "[\"nsrs-v-4fa1208e7734\",\"vocabulary.read.v1\",\"nn-4fa1208e77-1c297c94\"]|passage",
+      "lastKey": "[\"nsrs-v-51a499d9a34a\",\"vocabulary.read.v1\",\"nn-51a499d9a3-efa213a8\"]|definition"
+    },
+    {
+      "id": "p-051",
+      "path": "shards/p-051.json.gz",
+      "gzipBytes": 153179,
+      "gzipSha256": "24dcb54e74314cc8f611d2cd19bc9345c2875a94f2f5c507b9954fd331707c2f",
+      "jsonBytes": 998508,
+      "jsonSha256": "bf925fd4a3ebf5bb8b35f630b0a48468987814ec1b02286e08c6c58015435fde",
+      "passageCount": 196,
+      "firstKey": "[\"nsrs-v-51a499d9a34a\",\"vocabulary.read.v1\",\"nn-51a499d9a3-efa213a8\"]|passage",
+      "lastKey": "[\"nsrs-v-52d2e5dd774e\",\"vocabulary.read.v1\",\"nn-52d2e5dd77-89bb2094\"]|definition"
+    },
+    {
+      "id": "p-052",
+      "path": "shards/p-052.json.gz",
+      "gzipBytes": 154140,
+      "gzipSha256": "bda0b462b77b99b535b6c486193a76b83ac8a48517610c9634f40bc1a1175387",
+      "jsonBytes": 985778,
+      "jsonSha256": "79f901b55defdf5b771ff37cf05207c2e0f999489dcd128c349124a9eb03a471",
+      "passageCount": 200,
+      "firstKey": "[\"nsrs-v-52d2e5dd774e\",\"vocabulary.read.v1\",\"nn-52d2e5dd77-89bb2094\"]|passage",
+      "lastKey": "[\"nsrs-v-54d3c6aaf433\",\"vocabulary.read.v1\",\"nn-54d3c6aaf4-f10f25cc\"]|definition"
+    },
+    {
+      "id": "p-053",
+      "path": "shards/p-053.json.gz",
+      "gzipBytes": 155477,
+      "gzipSha256": "35779485dc261efc9eea35ccbb241b1ae0fc4cee4ac623d1d26fb89a59b5d7f6",
+      "jsonBytes": 992496,
+      "jsonSha256": "9773c550faf26ddb773a74d5312448ab95174c26766391cd81211c95564f9618",
+      "passageCount": 177,
+      "firstKey": "[\"nsrs-v-54d3c6aaf433\",\"vocabulary.read.v1\",\"nn-54d3c6aaf4-f10f25cc\"]|passage",
+      "lastKey": "[\"nsrs-v-5653f6c80554\",\"vocabulary.read.v1\",\"nn-5653f6c805-f9809c74\"]|definition"
+    },
+    {
+      "id": "p-054",
+      "path": "shards/p-054.json.gz",
+      "gzipBytes": 155050,
+      "gzipSha256": "1db3d552f6b9cc10715cefc733110a2655510529df05f071fe1c757f0ef81747",
+      "jsonBytes": 989999,
+      "jsonSha256": "8c67dc47b27ef588e253c424228d7ddd5b88b58a220f15f2ce93d50851037ed7",
+      "passageCount": 169,
+      "firstKey": "[\"nsrs-v-5653f6c80554\",\"vocabulary.read.v1\",\"nn-5653f6c805-f9809c74\"]|passage",
+      "lastKey": "[\"nsrs-v-57e6dab18f8b\",\"vocabulary.read.v1\",\"nn-57e6dab18f-be727d9e\"]|definition"
+    },
+    {
+      "id": "p-055",
+      "path": "shards/p-055.json.gz",
+      "gzipBytes": 152456,
+      "gzipSha256": "5f0bf2a75fcb60d5e824a4a67cba60ef137566a6c84259e4cf79a5d455075f4f",
+      "jsonBytes": 981931,
+      "jsonSha256": "6cd087bee24ce6fd0f20525a8535908e1641c4ce3163ceb18f7129d1637b9ba1",
+      "passageCount": 197,
+      "firstKey": "[\"nsrs-v-57e6dab18f8b\",\"vocabulary.read.v1\",\"nn-57e6dab18f-be727d9e\"]|passage",
+      "lastKey": "[\"nsrs-v-59a904c9e3a1\",\"vocabulary.read.v1\",\"nn-59a904c9e3-51ff31de\"]|definition"
+    },
+    {
+      "id": "p-056",
+      "path": "shards/p-056.json.gz",
+      "gzipBytes": 154207,
+      "gzipSha256": "d48e9550b6df7aeac673fca46094b13f3ee50b27f824014bffea0bde664464b8",
+      "jsonBytes": 999609,
+      "jsonSha256": "2f17a4b28da9e0b6b9da2caf63fb6733be96f8454ccd483fa089e04cf5293cdf",
+      "passageCount": 188,
+      "firstKey": "[\"nsrs-v-59a904c9e3a1\",\"vocabulary.read.v1\",\"nn-59a904c9e3-51ff31de\"]|passage",
+      "lastKey": "[\"nsrs-v-5aed71f24f98\",\"vocabulary.read.v1\",\"nn-5aed71f24f-057d0571\"]|collocation|1"
+    },
+    {
+      "id": "p-057",
+      "path": "shards/p-057.json.gz",
+      "gzipBytes": 154153,
+      "gzipSha256": "1ce46159b2db4a558190c4ed23b8c8dd9c9cd6190d1dbf99aaa8fbb0eddd193c",
+      "jsonBytes": 994154,
+      "jsonSha256": "d5924cf67f121d526f19c730804c6f575d38fb3f5f4e38c102cfb4049a8eef46",
+      "passageCount": 209,
+      "firstKey": "[\"nsrs-v-5aed71f24f98\",\"vocabulary.read.v1\",\"nn-5aed71f24f-057d0571\"]|collocation|2",
+      "lastKey": "[\"nsrs-v-5c75cfc7ef62\",\"vocabulary.read.v1\",\"nn-5c75cfc7ef-4ce6bb36\"]|definition"
+    },
+    {
+      "id": "p-058",
+      "path": "shards/p-058.json.gz",
+      "gzipBytes": 154078,
+      "gzipSha256": "f8894d9b1e6c7fb7e667b9816630707415927f2b34a4a3a045bf4bf8764af009",
+      "jsonBytes": 988197,
+      "jsonSha256": "c9ff6e0529da4676cb264c7f6e92336740283d616994ee820c657403c86523f9",
+      "passageCount": 199,
+      "firstKey": "[\"nsrs-v-5c75cfc7ef62\",\"vocabulary.read.v1\",\"nn-5c75cfc7ef-4ce6bb36\"]|passage",
+      "lastKey": "[\"nsrs-v-5e0671f1bc1b\",\"vocabulary.read.v1\",\"nn-5e0671f1bc-7dd3bded\"]|definition"
+    },
+    {
+      "id": "p-059",
+      "path": "shards/p-059.json.gz",
+      "gzipBytes": 155314,
+      "gzipSha256": "bb35dc0bff0d538ceafaa21571ea47c6dfe860f1fc2734799b4adaea27fab85d",
+      "jsonBytes": 995728,
+      "jsonSha256": "392b7aa6af72989eb0977b7cdcbae580c4852f96f2f09a54ad8e9d3e3d4c5d00",
+      "passageCount": 207,
+      "firstKey": "[\"nsrs-v-5e0671f1bc1b\",\"vocabulary.read.v1\",\"nn-5e0671f1bc-7dd3bded\"]|passage",
+      "lastKey": "[\"nsrs-v-5fbbec035cc9\",\"vocabulary.read.v1\",\"nn-5fbbec035c-df274e9c\"]|definition"
+    },
+    {
+      "id": "p-060",
+      "path": "shards/p-060.json.gz",
+      "gzipBytes": 153437,
+      "gzipSha256": "42b7b10a8e798f8475a66e6c345cab777b4cacc6b94be84baa0cde38c986ad8e",
+      "jsonBytes": 982407,
+      "jsonSha256": "1f243c203a322cf0555d9aef9a4cd257a441543b93a472a978a0f1049c117843",
+      "passageCount": 199,
+      "firstKey": "[\"nsrs-v-5fbbec035cc9\",\"vocabulary.read.v1\",\"nn-5fbbec035c-df274e9c\"]|passage",
+      "lastKey": "[\"nsrs-v-60f0c5c122fb\",\"vocabulary.read.v1\",\"nn-60f0c5c122-ecc8a156\"]|definition"
+    },
+    {
+      "id": "p-061",
+      "path": "shards/p-061.json.gz",
+      "gzipBytes": 156759,
+      "gzipSha256": "68daa99cf7f21797b677bdcfeaa63aabffe2a61e94dfaf1dc7c7fce71d5a1298",
+      "jsonBytes": 999922,
+      "jsonSha256": "90cf43044f004afe1d50bc7629fb193482787030e1a39772d03603deb0ee207a",
+      "passageCount": 210,
+      "firstKey": "[\"nsrs-v-60f0c5c122fb\",\"vocabulary.read.v1\",\"nn-60f0c5c122-ecc8a156\"]|passage",
+      "lastKey": "[\"nsrs-v-623e54dd4beb\",\"vocabulary.read.v1\",\"nn-623e54dd4b-7380fa63\"]|definition"
+    },
+    {
+      "id": "p-062",
+      "path": "shards/p-062.json.gz",
+      "gzipBytes": 153211,
+      "gzipSha256": "a7a5a709baba01db105ac803edadc073c75feace6bf62548a000a880b92c852e",
+      "jsonBytes": 979853,
+      "jsonSha256": "126f5228631d2493fb5390003a8d45fd3b1492d5daadab4319c6791e673d6c19",
+      "passageCount": 189,
+      "firstKey": "[\"nsrs-v-623e54dd4beb\",\"vocabulary.read.v1\",\"nn-623e54dd4b-7380fa63\"]|passage",
+      "lastKey": "[\"nsrs-v-642bee2cf3e2\",\"vocabulary.read.v1\",\"nn-642bee2cf3-7a1d3ca0\"]|definition"
+    },
+    {
+      "id": "p-063",
+      "path": "shards/p-063.json.gz",
+      "gzipBytes": 155530,
+      "gzipSha256": "cb9cef9d0e3ad67e3b86194c49c346bdfd64d04ec5773761d029edb23be38db7",
+      "jsonBytes": 991538,
+      "jsonSha256": "f4023f348bb981c99cc14ef9c8d4cdcce62b3fae7805b544f7874f949f87c2a5",
+      "passageCount": 186,
+      "firstKey": "[\"nsrs-v-642bee2cf3e2\",\"vocabulary.read.v1\",\"nn-642bee2cf3-7a1d3ca0\"]|passage",
+      "lastKey": "[\"nsrs-v-65e78e8188ce\",\"vocabulary.read.v1\",\"nn-65e78e8188-4102bf83\"]|definition"
+    },
+    {
+      "id": "p-064",
+      "path": "shards/p-064.json.gz",
+      "gzipBytes": 154955,
+      "gzipSha256": "67e5a5f98b9d5a78040483ea759b3ca03128c58d41bb0d9a71b9be5d2c5aac49",
+      "jsonBytes": 991049,
+      "jsonSha256": "b7ca325f93b3a81d358d6a2a8b32143b732d5b86bc0ae9bbfd92b31d9f3c19cb",
+      "passageCount": 193,
+      "firstKey": "[\"nsrs-v-65e78e8188ce\",\"vocabulary.read.v1\",\"nn-65e78e8188-4102bf83\"]|passage",
+      "lastKey": "[\"nsrs-v-67f0c989c4db\",\"vocabulary.read.v1\",\"nn-67f0c989c4-5b2e3988\"]|definition"
+    },
+    {
+      "id": "p-065",
+      "path": "shards/p-065.json.gz",
+      "gzipBytes": 154423,
+      "gzipSha256": "16572e7e8de3ca5e865663bbd7b88228d3a5e1ef285e8778bf2c4b9be7795bf8",
+      "jsonBytes": 994896,
+      "jsonSha256": "7563b21321f1bea6b8347c6fab1308bb6c29e841b136ec0b5e17b0307d44550e",
+      "passageCount": 189,
+      "firstKey": "[\"nsrs-v-67f0c989c4db\",\"vocabulary.read.v1\",\"nn-67f0c989c4-5b2e3988\"]|passage",
+      "lastKey": "[\"nsrs-v-69be1d8922cf\",\"vocabulary.read.v1\",\"nn-69be1d8922-66cfc4a1\"]|definition"
+    },
+    {
+      "id": "p-066",
+      "path": "shards/p-066.json.gz",
+      "gzipBytes": 152065,
+      "gzipSha256": "21d59415f0226ff11e10985aeaf0e6bd073ccf580a083583173464ea305846c7",
+      "jsonBytes": 993695,
+      "jsonSha256": "530753293826f5e993f65ce4a6caab426aa4d7a7be946ad959f936303bcb16c7",
+      "passageCount": 172,
+      "firstKey": "[\"nsrs-v-69be1d8922cf\",\"vocabulary.read.v1\",\"nn-69be1d8922-66cfc4a1\"]|passage",
+      "lastKey": "[\"nsrs-v-6b754a7f902c\",\"vocabulary.read.v1\",\"nn-6b754a7f90-a637871c\"]|definition"
+    },
+    {
+      "id": "p-067",
+      "path": "shards/p-067.json.gz",
+      "gzipBytes": 155474,
+      "gzipSha256": "29f65e5d54989ebb141a834fb4a25f37b30d3e192f8532dbec17a384a2fb0e1b",
+      "jsonBytes": 999910,
+      "jsonSha256": "25ba5f5adfa2add7fcde7ee9fdc903e1904f39281facb3f40b1b7666bbd8ec15",
+      "passageCount": 207,
+      "firstKey": "[\"nsrs-v-6b754a7f902c\",\"vocabulary.read.v1\",\"nn-6b754a7f90-a637871c\"]|passage",
+      "lastKey": "[\"nsrs-v-6d138e5a0ce1\",\"vocabulary.read.v1\",\"nn-6d138e5a0c-6035fe13\"]|passage"
+    },
+    {
+      "id": "p-068",
+      "path": "shards/p-068.json.gz",
+      "gzipBytes": 156328,
+      "gzipSha256": "b73c3620c6dc9e5d86028a753752c0f832297098829744b3c2040fe35a4acaa5",
+      "jsonBytes": 999800,
+      "jsonSha256": "2600848597be6111dbc8da4bb001d9c2121796a19dd8c12276b80d6ebf6a45bd",
+      "passageCount": 214,
+      "firstKey": "[\"nsrs-v-6d1546c5de6f\",\"vocabulary.read.v1\",\"nn-6d1546c5de-1b123882\"]|collocation|0",
+      "lastKey": "[\"nsrs-v-6e998a010eb8\",\"vocabulary.read.v1\",\"nn-6e998a010e-ed1bfb1e\"]|definition"
+    },
+    {
+      "id": "p-069",
+      "path": "shards/p-069.json.gz",
+      "gzipBytes": 155558,
+      "gzipSha256": "5fdb239415364cd45c92d93d2705e18a61eee655a9fd7c43355d2812c46fc256",
+      "jsonBytes": 994171,
+      "jsonSha256": "e5a423e4b610aec73e511f10ad6a4430a9e4e9a0a4793630da6a6784868aa514",
+      "passageCount": 193,
+      "firstKey": "[\"nsrs-v-6e998a010eb8\",\"vocabulary.read.v1\",\"nn-6e998a010e-ed1bfb1e\"]|passage",
+      "lastKey": "[\"nsrs-v-701f0e2cb790\",\"vocabulary.read.v1\",\"nn-701f0e2cb7-6f0fb196\"]|definition"
+    },
+    {
+      "id": "p-070",
+      "path": "shards/p-070.json.gz",
+      "gzipBytes": 153368,
+      "gzipSha256": "d584c23c302ff0cb0eccd2a34792ac3619387309c93dfb588aced4a75202a375",
+      "jsonBytes": 985050,
+      "jsonSha256": "a3561e0ccbbeb8779aca651308ebb82e0c516d1df60bedbce92eb11ea8eb99b3",
+      "passageCount": 213,
+      "firstKey": "[\"nsrs-v-701f0e2cb790\",\"vocabulary.read.v1\",\"nn-701f0e2cb7-6f0fb196\"]|passage",
+      "lastKey": "[\"nsrs-v-71cff7529d32\",\"vocabulary.read.v1\",\"nn-71cff7529d-db7df37f\"]|definition"
+    },
+    {
+      "id": "p-071",
+      "path": "shards/p-071.json.gz",
+      "gzipBytes": 155739,
+      "gzipSha256": "8e53a30bf7d088a8ae4ca9a81b3989f76351f4e743a6232da1c38b9c096ac87b",
+      "jsonBytes": 991494,
+      "jsonSha256": "c5d6d2d66ee19d0c4981bbf3d4d2b292bcbf005b56e3ba5c92dd71f11444275a",
+      "passageCount": 191,
+      "firstKey": "[\"nsrs-v-71cff7529d32\",\"vocabulary.read.v1\",\"nn-71cff7529d-db7df37f\"]|passage",
+      "lastKey": "[\"nsrs-v-736b321b49d9\",\"vocabulary.read.v1\",\"nn-736b321b49-b3a3f65f\"]|definition"
+    },
+    {
+      "id": "p-072",
+      "path": "shards/p-072.json.gz",
+      "gzipBytes": 156366,
+      "gzipSha256": "62a45b1a47ca5becafd88e3f9901619f77e946b1c369f52842aa0d9805a28cc9",
+      "jsonBytes": 997890,
+      "jsonSha256": "d3e15d508a21c8038c78cb4c38cd1acf216eb31130d2f7f60c98786bccf95b3c",
+      "passageCount": 206,
+      "firstKey": "[\"nsrs-v-736b321b49d9\",\"vocabulary.read.v1\",\"nn-736b321b49-b3a3f65f\"]|passage",
+      "lastKey": "[\"nsrs-v-747c37049fa2\",\"vocabulary.read.v1\",\"nn-747c37049f-6315b3b8\"]|collocation|2"
+    },
+    {
+      "id": "p-073",
+      "path": "shards/p-073.json.gz",
+      "gzipBytes": 155442,
+      "gzipSha256": "996d8669ee82507887b432661368275f67ccd2e4eedd490cac3ebfc73cd43247",
+      "jsonBytes": 987916,
+      "jsonSha256": "3c190d46cff7c760b1363a199896087285bf1373b14988668edfff9c8b57f128",
+      "passageCount": 216,
+      "firstKey": "[\"nsrs-v-747c37049fa2\",\"vocabulary.read.v1\",\"nn-747c37049f-6315b3b8\"]|definition",
+      "lastKey": "[\"nsrs-v-761bbfe75f69\",\"vocabulary.read.v1\",\"nn-761bbfe75f-b09ce179\"]|definition"
+    },
+    {
+      "id": "p-074",
+      "path": "shards/p-074.json.gz",
+      "gzipBytes": 153581,
+      "gzipSha256": "7c5f69d8bc75197083bba51ca366d0072d05ce360080ba07750a5179ac015bd2",
+      "jsonBytes": 988577,
+      "jsonSha256": "ca0819a289a800c4368dc958af18c36dc6a5b40c43c11b14dec0a5600c97c296",
+      "passageCount": 181,
+      "firstKey": "[\"nsrs-v-761bbfe75f69\",\"vocabulary.read.v1\",\"nn-761bbfe75f-b09ce179\"]|passage",
+      "lastKey": "[\"nsrs-v-77ffe003f558\",\"vocabulary.read.v1\",\"nn-77ffe003f5-9aef9f89\"]|definition"
+    },
+    {
+      "id": "p-075",
+      "path": "shards/p-075.json.gz",
+      "gzipBytes": 155246,
+      "gzipSha256": "13dd7a0d05e1b05b19b905e5b7f7b41231eff37a40caf965ead69b76a25b681a",
+      "jsonBytes": 997126,
+      "jsonSha256": "4b63e5a46385752863a7c3fca2b2f67d0222c5ae6ea4fce8ababe1db3e0c62e5",
+      "passageCount": 181,
+      "firstKey": "[\"nsrs-v-77ffe003f558\",\"vocabulary.read.v1\",\"nn-77ffe003f5-9aef9f89\"]|passage",
+      "lastKey": "[\"nsrs-v-795e5abb35f4\",\"vocabulary.read.v1\",\"nn-795e5abb35-531fd315\"]|definition"
+    },
+    {
+      "id": "p-076",
+      "path": "shards/p-076.json.gz",
+      "gzipBytes": 155988,
+      "gzipSha256": "b49b4e2ce2de49f992dd6cffd6752ee849fd26d3b190bfd9071f9e69d1b188e4",
+      "jsonBytes": 995656,
+      "jsonSha256": "aa3300b8bb10f7d83fa13e4dcf6523380eadd04a1b31a34236be76a9e2e2e93f",
+      "passageCount": 172,
+      "firstKey": "[\"nsrs-v-795e5abb35f4\",\"vocabulary.read.v1\",\"nn-795e5abb35-531fd315\"]|passage",
+      "lastKey": "[\"nsrs-v-7affda71cf4c\",\"vocabulary.read.v1\",\"nn-7affda71cf-21ca95bc\"]|definition"
+    },
+    {
+      "id": "p-077",
+      "path": "shards/p-077.json.gz",
+      "gzipBytes": 154005,
+      "gzipSha256": "e86ff6ba317e6c1d1a8d4c06a2a3bd563edb29aff1bc076a29417571147d1ab3",
+      "jsonBytes": 986861,
+      "jsonSha256": "cf5a18a12cd4754eb4f1bc29054467822e0bdfd128b90531d66ae390f1bcf66d",
+      "passageCount": 194,
+      "firstKey": "[\"nsrs-v-7affda71cf4c\",\"vocabulary.read.v1\",\"nn-7affda71cf-21ca95bc\"]|passage",
+      "lastKey": "[\"nsrs-v-7c5b7a0da607\",\"vocabulary.read.v1\",\"nn-7c5b7a0da6-d25f15d3\"]|definition"
+    },
+    {
+      "id": "p-078",
+      "path": "shards/p-078.json.gz",
+      "gzipBytes": 154431,
+      "gzipSha256": "6f39d50a1b917ff4143a1651440403702e714af02a9d501d4fcf88a4bbda4adc",
+      "jsonBytes": 983541,
+      "jsonSha256": "043a4e385d78c697b5e6f5ca153c55b242097d1f3f4d7d4e4fbc958e82b85b69",
+      "passageCount": 194,
+      "firstKey": "[\"nsrs-v-7c5b7a0da607\",\"vocabulary.read.v1\",\"nn-7c5b7a0da6-d25f15d3\"]|passage",
+      "lastKey": "[\"nsrs-v-7e246963e006\",\"vocabulary.read.v1\",\"nn-7e246963e0-1e75fcb4\"]|definition"
+    },
+    {
+      "id": "p-079",
+      "path": "shards/p-079.json.gz",
+      "gzipBytes": 152514,
+      "gzipSha256": "16de7856c0d640a3b896ccfb37da68802f3216c37ec777121dc6d8608b2f592e",
+      "jsonBytes": 989274,
+      "jsonSha256": "1bccbc7f5685f7c71a9d1c7919bdde4dff9728f321dd5fe79222d0be0e7a1f78",
+      "passageCount": 197,
+      "firstKey": "[\"nsrs-v-7e246963e006\",\"vocabulary.read.v1\",\"nn-7e246963e0-1e75fcb4\"]|passage",
+      "lastKey": "[\"nsrs-v-7f70c7c21070\",\"vocabulary.read.v1\",\"nn-7f70c7c210-293120d1\"]|definition"
+    },
+    {
+      "id": "p-080",
+      "path": "shards/p-080.json.gz",
+      "gzipBytes": 153391,
+      "gzipSha256": "54f4fb9fe1df2b6d9ae8e638d684cdf15d1db5b84a16004c64b7eaca7d6880c5",
+      "jsonBytes": 992895,
+      "jsonSha256": "37f0f8dc8ab2857b0a2ea44b38687a8f14a1891eecb877bd453e24916387dbd8",
+      "passageCount": 208,
+      "firstKey": "[\"nsrs-v-7f70c7c21070\",\"vocabulary.read.v1\",\"nn-7f70c7c210-293120d1\"]|passage",
+      "lastKey": "[\"nsrs-v-80f989a93ae2\",\"vocabulary.read.v1\",\"nn-80f989a93a-8c01cbdb\"]|definition"
+    },
+    {
+      "id": "p-081",
+      "path": "shards/p-081.json.gz",
+      "gzipBytes": 156224,
+      "gzipSha256": "a6538f23326b73ddfbf82faa4de5493754607def6f3468d58878b49aa929c8ad",
+      "jsonBytes": 996736,
+      "jsonSha256": "5373c91f33f7fd585ad91348e7155d84f310e0b12996dc68e1f642751ae78b87",
+      "passageCount": 205,
+      "firstKey": "[\"nsrs-v-80f989a93ae2\",\"vocabulary.read.v1\",\"nn-80f989a93a-8c01cbdb\"]|passage",
+      "lastKey": "[\"nsrs-v-82dc08c85a04\",\"vocabulary.read.v1\",\"nn-82dc08c85a-b3c5f894\"]|definition"
+    },
+    {
+      "id": "p-082",
+      "path": "shards/p-082.json.gz",
+      "gzipBytes": 157277,
+      "gzipSha256": "3c6dd95b5a28408ccd8308ee7e5ed0f08250c078c5fd0626d64eb5a771b66b24",
+      "jsonBytes": 998970,
+      "jsonSha256": "6e481ca30416098d65b6fd472c8c261c1cfb022a4c82c4a4df22db935f68154a",
+      "passageCount": 196,
+      "firstKey": "[\"nsrs-v-82dc08c85a04\",\"vocabulary.read.v1\",\"nn-82dc08c85a-b3c5f894\"]|passage",
+      "lastKey": "[\"nsrs-v-841bb4409c1c\",\"vocabulary.read.v1\",\"nn-841bb4409c-538467a7\"]|definition"
+    },
+    {
+      "id": "p-083",
+      "path": "shards/p-083.json.gz",
+      "gzipBytes": 154543,
+      "gzipSha256": "bc8eb02cb6ccdd16da08c846f1a81a002509891d541b42b9e94f9bbb2d50a09c",
+      "jsonBytes": 990304,
+      "jsonSha256": "d2e616050e9bf10f016ff5bddf3cd6425e180866ec8064ab485cd0162cb3a965",
+      "passageCount": 208,
+      "firstKey": "[\"nsrs-v-841bb4409c1c\",\"vocabulary.read.v1\",\"nn-841bb4409c-538467a7\"]|passage",
+      "lastKey": "[\"nsrs-v-8566fe498742\",\"vocabulary.read.v1\",\"nn-8566fe4987-83251899\"]|definition"
+    },
+    {
+      "id": "p-084",
+      "path": "shards/p-084.json.gz",
+      "gzipBytes": 155193,
+      "gzipSha256": "cc74430acea6d2d7559864f460113543e48cdd995f3b61023fb537899d73b4a1",
+      "jsonBytes": 995473,
+      "jsonSha256": "5bdef3cbeda0ca9c3be9c9add11d29357065274fa466d459f6c8e0415f3d65eb",
+      "passageCount": 195,
+      "firstKey": "[\"nsrs-v-8566fe498742\",\"vocabulary.read.v1\",\"nn-8566fe4987-83251899\"]|passage",
+      "lastKey": "[\"nsrs-v-86f26870b6b1\",\"vocabulary.read.v1\",\"nn-86f26870b6-e3d60f01\"]|definition"
+    },
+    {
+      "id": "p-085",
+      "path": "shards/p-085.json.gz",
+      "gzipBytes": 157189,
+      "gzipSha256": "b439b2a6f260944174eab4d7a1dd8961f2ac95cb9d53caffa2346758b91936bd",
+      "jsonBytes": 998913,
+      "jsonSha256": "960c2f0edc560005bacd58588d896b0580d8714c8cf6772f83f6461b54e5abc8",
+      "passageCount": 190,
+      "firstKey": "[\"nsrs-v-86f26870b6b1\",\"vocabulary.read.v1\",\"nn-86f26870b6-e3d60f01\"]|passage",
+      "lastKey": "[\"nsrs-v-88cbb2bb19a2\",\"vocabulary.read.v1\",\"nn-88cbb2bb19-2ad4ae14\"]|definition"
+    },
+    {
+      "id": "p-086",
+      "path": "shards/p-086.json.gz",
+      "gzipBytes": 155824,
+      "gzipSha256": "0e26b83ba316114082137af292233f137be4a9a1196613c329ace1dd4e8ea638",
+      "jsonBytes": 994968,
+      "jsonSha256": "5faad094a162c609e2dbcea3fc68e4292deda3fb6af006499f47736d7129a24e",
+      "passageCount": 213,
+      "firstKey": "[\"nsrs-v-88cbb2bb19a2\",\"vocabulary.read.v1\",\"nn-88cbb2bb19-2ad4ae14\"]|passage",
+      "lastKey": "[\"nsrs-v-8a3e1b743c4e\",\"vocabulary.read.v1\",\"nn-8a3e1b743c-ba854f4f\"]|definition"
+    },
+    {
+      "id": "p-087",
+      "path": "shards/p-087.json.gz",
+      "gzipBytes": 153526,
+      "gzipSha256": "aa8c60194690ccf11c4e414a80393adff6cce5311d931f6847bea73f8a7e8120",
+      "jsonBytes": 994019,
+      "jsonSha256": "001e334bfe2b7814985a090a82ba607bc207beec1056595e10adb6ff652fd149",
+      "passageCount": 195,
+      "firstKey": "[\"nsrs-v-8a3e1b743c4e\",\"vocabulary.read.v1\",\"nn-8a3e1b743c-ba854f4f\"]|passage",
+      "lastKey": "[\"nsrs-v-8bf833ca3464\",\"vocabulary.read.v1\",\"nn-8bf833ca34-0398ecd9\"]|definition"
+    },
+    {
+      "id": "p-088",
+      "path": "shards/p-088.json.gz",
+      "gzipBytes": 155158,
+      "gzipSha256": "bc10a55de24f82956f9a9a60094f1836cc4b1b8bb4a1a5f72d2c470d715bcc83",
+      "jsonBytes": 997878,
+      "jsonSha256": "e2600e7100ea7e5f27dee99f588bbc49c538b182f8d1b7faacb8060ba37c3617",
+      "passageCount": 190,
+      "firstKey": "[\"nsrs-v-8bf833ca3464\",\"vocabulary.read.v1\",\"nn-8bf833ca34-0398ecd9\"]|passage",
+      "lastKey": "[\"nsrs-v-8e2e5154d628\",\"vocabulary.read.v1\",\"nn-8e2e5154d6-3fb7f373\"]|definition"
+    },
+    {
+      "id": "p-089",
+      "path": "shards/p-089.json.gz",
+      "gzipBytes": 153238,
+      "gzipSha256": "d96ce6773d9b6a4fff35dc9e4366ff8f1bac15e8c8d6078236a84106a2fe79ea",
+      "jsonBytes": 986312,
+      "jsonSha256": "ca70164d13d9e2c44b88e98d46ff442f034a724984c3bb6f1e919e341d60fffb",
+      "passageCount": 184,
+      "firstKey": "[\"nsrs-v-8e2e5154d628\",\"vocabulary.read.v1\",\"nn-8e2e5154d6-3fb7f373\"]|passage",
+      "lastKey": "[\"nsrs-v-8f79b761a230\",\"vocabulary.read.v1\",\"nn-8f79b761a2-d245b1e2\"]|definition"
+    },
+    {
+      "id": "p-090",
+      "path": "shards/p-090.json.gz",
+      "gzipBytes": 155768,
+      "gzipSha256": "76d242ed7004ed86edec4124d8d2f06e2f8368193a56dc20ccd24d8d9e4f9d57",
+      "jsonBytes": 990553,
+      "jsonSha256": "a128c1d6784070d86d3674607bfa3da62720b2b97237a6c5c2d191b585f2e8eb",
+      "passageCount": 195,
+      "firstKey": "[\"nsrs-v-8f79b761a230\",\"vocabulary.read.v1\",\"nn-8f79b761a2-d245b1e2\"]|passage",
+      "lastKey": "[\"nsrs-v-90e19ed7d866\",\"vocabulary.read.v1\",\"nn-90e19ed7d8-c1217578\"]|definition"
+    },
+    {
+      "id": "p-091",
+      "path": "shards/p-091.json.gz",
+      "gzipBytes": 155910,
+      "gzipSha256": "6c71f325bf3bcd2879283917b8dfeee311f879080ae3606ab31931c418efc90e",
+      "jsonBytes": 997499,
+      "jsonSha256": "565aeb0623d016a927c83770ab8367a61e8a9a649901dfd176808cb8659f00d3",
+      "passageCount": 188,
+      "firstKey": "[\"nsrs-v-90e19ed7d866\",\"vocabulary.read.v1\",\"nn-90e19ed7d8-c1217578\"]|passage",
+      "lastKey": "[\"nsrs-v-927faf7e6aa7\",\"vocabulary.read.v1\",\"nn-927faf7e6a-488ec359\"]|definition"
+    },
+    {
+      "id": "p-092",
+      "path": "shards/p-092.json.gz",
+      "gzipBytes": 156075,
+      "gzipSha256": "7842ed22e597949663df06ece3acd7ae90de73a015f3939a4b7e142b9342a814",
+      "jsonBytes": 998137,
+      "jsonSha256": "2506e526f1f211b9f521a63dff9fef82818122263bf6400dc91eec947434fc06",
+      "passageCount": 197,
+      "firstKey": "[\"nsrs-v-927faf7e6aa7\",\"vocabulary.read.v1\",\"nn-927faf7e6a-488ec359\"]|passage",
+      "lastKey": "[\"nsrs-v-93cd5c5287c5\",\"vocabulary.read.v1\",\"nn-93cd5c5287-27ff7506\"]|collocation|2"
+    },
+    {
+      "id": "p-093",
+      "path": "shards/p-093.json.gz",
+      "gzipBytes": 157607,
+      "gzipSha256": "ac603a0a0ee2e6c17048d105927c94786967f4f795d13bfb7c265923d2869c79",
+      "jsonBytes": 994363,
+      "jsonSha256": "ebaae4498b33f8c191b61c98ed28a28155974340c3c7455ca9ce3db36bdcfa00",
+      "passageCount": 198,
+      "firstKey": "[\"nsrs-v-93cd5c5287c5\",\"vocabulary.read.v1\",\"nn-93cd5c5287-27ff7506\"]|definition",
+      "lastKey": "[\"nsrs-v-95ca84d40e61\",\"vocabulary.read.v1\",\"nn-95ca84d40e-3f45435b\"]|definition"
+    },
+    {
+      "id": "p-094",
+      "path": "shards/p-094.json.gz",
+      "gzipBytes": 155339,
+      "gzipSha256": "64cae44b8b599c6aa9ba405a37d9ff2ce1960af90d8f8cb17407d09f76cf0aa5",
+      "jsonBytes": 993419,
+      "jsonSha256": "3f5a130411851d0ab82e2a1af3cc78361aa303d0fb6204c5301e0be2de4dd95a",
+      "passageCount": 184,
+      "firstKey": "[\"nsrs-v-95ca84d40e61\",\"vocabulary.read.v1\",\"nn-95ca84d40e-3f45435b\"]|passage",
+      "lastKey": "[\"nsrs-v-981038ac87a0\",\"vocabulary.read.v1\",\"nn-981038ac87-852b5361\"]|definition"
+    },
+    {
+      "id": "p-095",
+      "path": "shards/p-095.json.gz",
+      "gzipBytes": 156216,
+      "gzipSha256": "2aaa029d723d55c97a1c8c7c550c6985340c80e0d2ab8dd6f3fe05bbcf124db7",
+      "jsonBytes": 995813,
+      "jsonSha256": "a2a5cf1eede187905bbc6bc4ebe7e389d2f15339d91acd92ebfb80b942fc33b6",
+      "passageCount": 176,
+      "firstKey": "[\"nsrs-v-981038ac87a0\",\"vocabulary.read.v1\",\"nn-981038ac87-852b5361\"]|passage",
+      "lastKey": "[\"nsrs-v-99d4a8173367\",\"vocabulary.read.v1\",\"nn-99d4a81733-179ede55\"]|definition"
+    },
+    {
+      "id": "p-096",
+      "path": "shards/p-096.json.gz",
+      "gzipBytes": 151890,
+      "gzipSha256": "b46257fd05d475c80d3f4553e2498be37927a46ca4496992dfd297aa84b2988f",
+      "jsonBytes": 983525,
+      "jsonSha256": "53b3c289dfe98fa4f04a95a7289e7e605dbc8bb40831fa46dba9f4b29973f489",
+      "passageCount": 186,
+      "firstKey": "[\"nsrs-v-99d4a8173367\",\"vocabulary.read.v1\",\"nn-99d4a81733-179ede55\"]|passage",
+      "lastKey": "[\"nsrs-v-9b3d06182e37\",\"vocabulary.read.v1\",\"nn-9b3d06182e-27a448ff\"]|definition"
+    },
+    {
+      "id": "p-097",
+      "path": "shards/p-097.json.gz",
+      "gzipBytes": 155178,
+      "gzipSha256": "0684f73645e29eab147d57ec34cfe3108d17259c4cb672f9b684942b05c84217",
+      "jsonBytes": 996824,
+      "jsonSha256": "29848f5e50308080e756fa628937e40212377f475706f1a69604f109e0d4bdf2",
+      "passageCount": 203,
+      "firstKey": "[\"nsrs-v-9b3d06182e37\",\"vocabulary.read.v1\",\"nn-9b3d06182e-27a448ff\"]|passage",
+      "lastKey": "[\"nsrs-v-9c97dfb6ad48\",\"vocabulary.read.v1\",\"nn-9c97dfb6ad-3fa1cfaa\"]|definition"
+    },
+    {
+      "id": "p-098",
+      "path": "shards/p-098.json.gz",
+      "gzipBytes": 154909,
+      "gzipSha256": "6e5eb9167d8afee8a676613bab670b6c012fb954396a1b37049fad860a1ede84",
+      "jsonBytes": 983742,
+      "jsonSha256": "ab3d414318c424d5f51b488098df80720a7b047313187aeb4a030f963f40341d",
+      "passageCount": 209,
+      "firstKey": "[\"nsrs-v-9c97dfb6ad48\",\"vocabulary.read.v1\",\"nn-9c97dfb6ad-3fa1cfaa\"]|passage",
+      "lastKey": "[\"nsrs-v-9e03e28f761e\",\"vocabulary.read.v1\",\"nn-9e03e28f76-6d7d5cc3\"]|definition"
+    },
+    {
+      "id": "p-099",
+      "path": "shards/p-099.json.gz",
+      "gzipBytes": 155112,
+      "gzipSha256": "da5c567f4c443a3d3c3eddebda286c636fc15ea8fd7540feeedeec1c49f7e442",
+      "jsonBytes": 990502,
+      "jsonSha256": "f4c148b57716a4b6c34b1141cb954bd5705558efdb7e1a2f1548a04758776387",
+      "passageCount": 192,
+      "firstKey": "[\"nsrs-v-9e03e28f761e\",\"vocabulary.read.v1\",\"nn-9e03e28f76-6d7d5cc3\"]|passage",
+      "lastKey": "[\"nsrs-v-9f6d45f59622\",\"vocabulary.read.v1\",\"nn-9f6d45f596-558cce26\"]|definition"
+    },
+    {
+      "id": "p-100",
+      "path": "shards/p-100.json.gz",
+      "gzipBytes": 156750,
+      "gzipSha256": "144bb73850746761edd51628e12312812ba142a0b68769bf94d5a043e1fe6f66",
+      "jsonBytes": 995703,
+      "jsonSha256": "a6cb98fb34dfe4d64a1a3232f5b60b9c87b7649ed59ace599671cc59f01f593c",
+      "passageCount": 202,
+      "firstKey": "[\"nsrs-v-9f6d45f59622\",\"vocabulary.read.v1\",\"nn-9f6d45f596-558cce26\"]|passage",
+      "lastKey": "[\"nsrs-v-a18efa27b368\",\"vocabulary.read.v1\",\"nn-a18efa27b3-f2a4aa72\"]|definition"
+    },
+    {
+      "id": "p-101",
+      "path": "shards/p-101.json.gz",
+      "gzipBytes": 154562,
+      "gzipSha256": "0292ae8459fc1daf68d62a4b24de8ca0cd2c65fd36194eb509466f148fcb8f5e",
+      "jsonBytes": 990510,
+      "jsonSha256": "3b00a6609aeeff98f214c6b2e7c36cf4e21163a9b64f5ab84929ebd7c6ad4101",
+      "passageCount": 192,
+      "firstKey": "[\"nsrs-v-a18efa27b368\",\"vocabulary.read.v1\",\"nn-a18efa27b3-f2a4aa72\"]|passage",
+      "lastKey": "[\"nsrs-v-a3518d38d7a5\",\"vocabulary.read.v1\",\"nn-a3518d38d7-82014681\"]|definition"
+    },
+    {
+      "id": "p-102",
+      "path": "shards/p-102.json.gz",
+      "gzipBytes": 154403,
+      "gzipSha256": "fd1b0c5529dcbadab083610bcc333d35f78f2ba6ff3658979847841abdbbd46e",
+      "jsonBytes": 999827,
+      "jsonSha256": "3a5a0b972cf9d061cebd07d64fec633bcaa4dfb2ab59c3744709257ad562d803",
+      "passageCount": 198,
+      "firstKey": "[\"nsrs-v-a3518d38d7a5\",\"vocabulary.read.v1\",\"nn-a3518d38d7-82014681\"]|passage",
+      "lastKey": "[\"nsrs-v-a4ddeda7d1eb\",\"vocabulary.read.v1\",\"nn-a4ddeda7d1-780ddb66\"]|passage"
+    },
+    {
+      "id": "p-103",
+      "path": "shards/p-103.json.gz",
+      "gzipBytes": 153494,
+      "gzipSha256": "3f641451738e2f55ea66bb211dc0901b163bc8d716188179fe1e82e182ac37bd",
+      "jsonBytes": 991084,
+      "jsonSha256": "7f5e784c1b5399ed3423b8d116cf911bec47013c75f5fa00fecdf7f97c84720b",
+      "passageCount": 192,
+      "firstKey": "[\"nsrs-v-a4de65968cd9\",\"vocabulary.read.v1\",\"nn-a4de65968c-27ef8826\"]|collocation|0",
+      "lastKey": "[\"nsrs-v-a62d853b9993\",\"vocabulary.read.v1\",\"nn-a62d853b99-67b2eed4\"]|definition"
+    },
+    {
+      "id": "p-104",
+      "path": "shards/p-104.json.gz",
+      "gzipBytes": 152885,
+      "gzipSha256": "dd85f9c691265801d2432cdc8f0f20bb2abe4fcc23d4d3388b7f7ee8603b3295",
+      "jsonBytes": 991455,
+      "jsonSha256": "bad4db80a6fe42926ca2f26d7aa68b51930761e6e7a0878db04d95e5af6c1627",
+      "passageCount": 211,
+      "firstKey": "[\"nsrs-v-a62d853b9993\",\"vocabulary.read.v1\",\"nn-a62d853b99-67b2eed4\"]|passage",
+      "lastKey": "[\"nsrs-v-a77b102a24ca\",\"vocabulary.read.v1\",\"nn-a77b102a24-b764c93b\"]|definition"
+    },
+    {
+      "id": "p-105",
+      "path": "shards/p-105.json.gz",
+      "gzipBytes": 154213,
+      "gzipSha256": "5b7c217c5192817fc457f80ef626dd3ad9bd886de0ef7bf0506ea2c4936f3731",
+      "jsonBytes": 998385,
+      "jsonSha256": "23a88d44a3e2f1cef355d70e76ae9601b01717cc1aa5e131be845837f43ef89a",
+      "passageCount": 203,
+      "firstKey": "[\"nsrs-v-a77b102a24ca\",\"vocabulary.read.v1\",\"nn-a77b102a24-b764c93b\"]|passage",
+      "lastKey": "[\"nsrs-v-a9c8e41f2b02\",\"vocabulary.read.v1\",\"nn-a9c8e41f2b-76ee1ef5\"]|definition"
+    },
+    {
+      "id": "p-106",
+      "path": "shards/p-106.json.gz",
+      "gzipBytes": 154620,
+      "gzipSha256": "d983d9df804b646d684e8b83517901f5a9554cb82f738ca8119bb66e896e5eb4",
+      "jsonBytes": 999601,
+      "jsonSha256": "84b5fdafd488089c9ec83788a1b41932f8be5bd3324f92b495e22c86b8ae9b07",
+      "passageCount": 194,
+      "firstKey": "[\"nsrs-v-a9c8e41f2b02\",\"vocabulary.read.v1\",\"nn-a9c8e41f2b-76ee1ef5\"]|passage",
+      "lastKey": "[\"nsrs-v-ab428212cd00\",\"vocabulary.read.v1\",\"nn-ab428212cd-77048504\"]|collocation|1"
+    },
+    {
+      "id": "p-107",
+      "path": "shards/p-107.json.gz",
+      "gzipBytes": 154506,
+      "gzipSha256": "1fc5054dfff72081be63dd2d1857765bcf09e1beeffd2d0a5ec3d4b5a1657599",
+      "jsonBytes": 993852,
+      "jsonSha256": "26ae0eaba1b27eb96d8b19d72dc4cffced38e3f6a3b79f21df34936718423bfc",
+      "passageCount": 180,
+      "firstKey": "[\"nsrs-v-ab428212cd00\",\"vocabulary.read.v1\",\"nn-ab428212cd-77048504\"]|collocation|2",
+      "lastKey": "[\"nsrs-v-ad28b721814a\",\"vocabulary.read.v1\",\"nn-ad28b72181-ddf22866\"]|definition"
+    },
+    {
+      "id": "p-108",
+      "path": "shards/p-108.json.gz",
+      "gzipBytes": 155466,
+      "gzipSha256": "13a235a149b01a5364a558f1f7dc9e0f72cbd34eb5e51be4cf2ec79c513b4ef5",
+      "jsonBytes": 999004,
+      "jsonSha256": "54db4359514ea976e50f89aab17f36376e4be48a1bd921a1c50921286344be88",
+      "passageCount": 210,
+      "firstKey": "[\"nsrs-v-ad28b721814a\",\"vocabulary.read.v1\",\"nn-ad28b72181-ddf22866\"]|passage",
+      "lastKey": "[\"nsrs-v-aee3d0f09d31\",\"vocabulary.read.v1\",\"nn-aee3d0f09d-c7020619\"]|collocation|2"
+    },
+    {
+      "id": "p-109",
+      "path": "shards/p-109.json.gz",
+      "gzipBytes": 152564,
+      "gzipSha256": "9e806f3de30d4f71d6a319f58735125b4e7cea7ab442d6badfd7eebd9c3d4674",
+      "jsonBytes": 982991,
+      "jsonSha256": "3fb86e50e28254fc2e52acb580fb564f996c3242fa1088a481c8ef9924fade80",
+      "passageCount": 190,
+      "firstKey": "[\"nsrs-v-aee3d0f09d31\",\"vocabulary.read.v1\",\"nn-aee3d0f09d-c7020619\"]|definition",
+      "lastKey": "[\"nsrs-v-b0660d82da3e\",\"vocabulary.read.v1\",\"nn-b0660d82da-b7c0e191\"]|definition"
+    },
+    {
+      "id": "p-110",
+      "path": "shards/p-110.json.gz",
+      "gzipBytes": 156595,
+      "gzipSha256": "e17f70b2e80999b5a7ae1fb95849acb3c5ebe01d4380c38a18cceb60cf5689e1",
+      "jsonBytes": 998572,
+      "jsonSha256": "e2c71870782fc9b9ccb0eeb1758aebf9180f7a9b0f15c3e5c1148f9a3a37a889",
+      "passageCount": 189,
+      "firstKey": "[\"nsrs-v-b0660d82da3e\",\"vocabulary.read.v1\",\"nn-b0660d82da-b7c0e191\"]|passage",
+      "lastKey": "[\"nsrs-v-b1a23d0aa306\",\"vocabulary.read.v1\",\"nn-b1a23d0aa3-6001b3a8\"]|collocation|2"
+    },
+    {
+      "id": "p-111",
+      "path": "shards/p-111.json.gz",
+      "gzipBytes": 154188,
+      "gzipSha256": "62b038755b9c164dafb6c7f2754863b71860cfca521b0cc4c774d63fad3ac534",
+      "jsonBytes": 987583,
+      "jsonSha256": "7428a1b2572783275f14fb12365b546174ac18b554bf6b2caa07b5010d5e2fbd",
+      "passageCount": 189,
+      "firstKey": "[\"nsrs-v-b1a23d0aa306\",\"vocabulary.read.v1\",\"nn-b1a23d0aa3-6001b3a8\"]|definition",
+      "lastKey": "[\"nsrs-v-b3649fce84e7\",\"vocabulary.read.v1\",\"nn-b3649fce84-f43f1fc8\"]|definition"
+    },
+    {
+      "id": "p-112",
+      "path": "shards/p-112.json.gz",
+      "gzipBytes": 154522,
+      "gzipSha256": "2ce5d4a8bca054cd82b49780c24af73dbf5f635e3939a5a5b3c910a70c3e9ad6",
+      "jsonBytes": 987245,
+      "jsonSha256": "83dd447fc84c25b66d94f594264663a2f1028eb4ae98057b88bde8b73748a3b6",
+      "passageCount": 218,
+      "firstKey": "[\"nsrs-v-b3649fce84e7\",\"vocabulary.read.v1\",\"nn-b3649fce84-f43f1fc8\"]|passage",
+      "lastKey": "[\"nsrs-v-b4ee4485899d\",\"vocabulary.read.v1\",\"nn-b4ee448589-332df59d\"]|definition"
+    },
+    {
+      "id": "p-113",
+      "path": "shards/p-113.json.gz",
+      "gzipBytes": 155199,
+      "gzipSha256": "f2a401a81df76d20773ef09a590e8a6babd22be1d63a801d4d3a1684c125b5c3",
+      "jsonBytes": 991267,
+      "jsonSha256": "f4e77b30f445b3bf7356b06c94045ce71555f614970c55a67353305900ceeea7",
+      "passageCount": 184,
+      "firstKey": "[\"nsrs-v-b4ee4485899d\",\"vocabulary.read.v1\",\"nn-b4ee448589-332df59d\"]|passage",
+      "lastKey": "[\"nsrs-v-b687b564fce8\",\"vocabulary.read.v1\",\"nn-b687b564fc-525e7978\"]|definition"
+    },
+    {
+      "id": "p-114",
+      "path": "shards/p-114.json.gz",
+      "gzipBytes": 155757,
+      "gzipSha256": "ac8f8481e41ce3d7d6718392fa99c5152407c2ec6afb28ff2d3ff1f3558a01c2",
+      "jsonBytes": 999710,
+      "jsonSha256": "a0806fbd2f2b266dfa1ca968af58671fa6c01dd208feced767a8e6ac6a5d2436",
+      "passageCount": 194,
+      "firstKey": "[\"nsrs-v-b687b564fce8\",\"vocabulary.read.v1\",\"nn-b687b564fc-525e7978\"]|passage",
+      "lastKey": "[\"nsrs-v-b7e4ccc28eda\",\"vocabulary.read.v1\",\"nn-b7e4ccc28e-8e8e3101\"]|collocation|2"
+    },
+    {
+      "id": "p-115",
+      "path": "shards/p-115.json.gz",
+      "gzipBytes": 156233,
+      "gzipSha256": "f0fefe54c53ff5e332d9b7aa837d0b7a4832304e3dbec2dd5fb0c3502384e2f1",
+      "jsonBytes": 993579,
+      "jsonSha256": "796c0ba58585cf3bc4763a243ef5659a24c222d7741f6b03fccbd257a5240ed1",
+      "passageCount": 212,
+      "firstKey": "[\"nsrs-v-b7e4ccc28eda\",\"vocabulary.read.v1\",\"nn-b7e4ccc28e-8e8e3101\"]|definition",
+      "lastKey": "[\"nsrs-v-b938a5885557\",\"vocabulary.read.v1\",\"nn-b938a58855-d70d5ad7\"]|definition"
+    },
+    {
+      "id": "p-116",
+      "path": "shards/p-116.json.gz",
+      "gzipBytes": 155257,
+      "gzipSha256": "5e2fdc75bc8d7b2837576682834ddbe99c05bfe0e00e5787dbe4d9cf4c7a9ed0",
+      "jsonBytes": 990491,
+      "jsonSha256": "0002dc20dc836013a670f1c0afdf30a877f52c4522e11e95b8d303b0d1cec0a1",
+      "passageCount": 207,
+      "firstKey": "[\"nsrs-v-b938a5885557\",\"vocabulary.read.v1\",\"nn-b938a58855-d70d5ad7\"]|passage",
+      "lastKey": "[\"nsrs-v-ba851c7031a6\",\"vocabulary.read.v1\",\"nn-ba851c7031-21b397dc\"]|definition"
+    },
+    {
+      "id": "p-117",
+      "path": "shards/p-117.json.gz",
+      "gzipBytes": 155460,
+      "gzipSha256": "600fb539f451a467f18af4ae26435951aa8c1829c92e09e83a4a85a588c1f808",
+      "jsonBytes": 999338,
+      "jsonSha256": "de1109996e6e370723d2aa3d1d5a383309f9edd4800fcbd5fe95db9cdfba4628",
+      "passageCount": 181,
+      "firstKey": "[\"nsrs-v-ba851c7031a6\",\"vocabulary.read.v1\",\"nn-ba851c7031-21b397dc\"]|passage",
+      "lastKey": "[\"nsrs-v-bc46152c49cb\",\"vocabulary.read.v1\",\"nn-bc46152c49-fe891689\"]|definition"
+    },
+    {
+      "id": "p-118",
+      "path": "shards/p-118.json.gz",
+      "gzipBytes": 154053,
+      "gzipSha256": "d9e5fa0576c1ce3fe8e44e534b9dc8872e31e88fbc7241b80503c72c84178227",
+      "jsonBytes": 983352,
+      "jsonSha256": "db086165cae0a40da4ef906b0cd41597b4e1db696f44e4a749e735f05d1e81ba",
+      "passageCount": 186,
+      "firstKey": "[\"nsrs-v-bc46152c49cb\",\"vocabulary.read.v1\",\"nn-bc46152c49-fe891689\"]|passage",
+      "lastKey": "[\"nsrs-v-bdf7aa72af4f\",\"vocabulary.read.v1\",\"nn-bdf7aa72af-1288d798\"]|definition"
+    },
+    {
+      "id": "p-119",
+      "path": "shards/p-119.json.gz",
+      "gzipBytes": 155487,
+      "gzipSha256": "2800c268eb01ffb82980a42eef87898dfb0c9c99344706d6141ebfd5b6c7f3b8",
+      "jsonBytes": 990017,
+      "jsonSha256": "6f703b8f604ca7db0d2a003f71a8fa0623502b5a58fc8fd947ec065f4570b3b5",
+      "passageCount": 195,
+      "firstKey": "[\"nsrs-v-bdf7aa72af4f\",\"vocabulary.read.v1\",\"nn-bdf7aa72af-1288d798\"]|passage",
+      "lastKey": "[\"nsrs-v-bfe4d8728f5e\",\"vocabulary.read.v1\",\"nn-bfe4d8728f-5cb6f839\"]|definition"
+    },
+    {
+      "id": "p-120",
+      "path": "shards/p-120.json.gz",
+      "gzipBytes": 156151,
+      "gzipSha256": "707bd46c6198e6bd10391c6fd1f359a8d3487cea23a1fa9f3598dd2fe0222a7d",
+      "jsonBytes": 999397,
+      "jsonSha256": "f42a44e7f2d94d9539e460434f70076440a47d19cbc349782f574abee7c8aa69",
+      "passageCount": 198,
+      "firstKey": "[\"nsrs-v-bfe4d8728f5e\",\"vocabulary.read.v1\",\"nn-bfe4d8728f-5cb6f839\"]|passage",
+      "lastKey": "[\"nsrs-v-c1af2a447329\",\"vocabulary.read.v1\",\"nn-c1af2a4473-3faad014\"]|passage"
+    },
+    {
+      "id": "p-121",
+      "path": "shards/p-121.json.gz",
+      "gzipBytes": 154388,
+      "gzipSha256": "c0c90c01c6451a3d01d385150d7e40c3eebd191f8f967b6e1c3583e7e9a60a9b",
+      "jsonBytes": 998956,
+      "jsonSha256": "1ca0600ec225348a34df8631614e16312fef4cfe9a9c550a8ff86deeeba1006c",
+      "passageCount": 197,
+      "firstKey": "[\"nsrs-v-c1b50cc00763\",\"vocabulary.read.v1\",\"nn-c1b50cc007-13e77ec9\"]|collocation|0",
+      "lastKey": "[\"nsrs-v-c30df2de6467\",\"vocabulary.read.v1\",\"nn-c30df2de64-fdc345de\"]|collocation|2"
+    },
+    {
+      "id": "p-122",
+      "path": "shards/p-122.json.gz",
+      "gzipBytes": 155823,
+      "gzipSha256": "ed564adf29fd38b5d402a9387c7a29d64eb30a3f504741d245c8cb5e5aafc380",
+      "jsonBytes": 998978,
+      "jsonSha256": "c4a0d4158d6471ef8da1db975cadbbc049f74b0bcd940ab8a43cb4429fe55d44",
+      "passageCount": 207,
+      "firstKey": "[\"nsrs-v-c30df2de6467\",\"vocabulary.read.v1\",\"nn-c30df2de64-fdc345de\"]|definition",
+      "lastKey": "[\"nsrs-v-c52d71626baf\",\"vocabulary.read.v1\",\"nn-c52d71626b-c6f3e3dd\"]|passage"
+    },
+    {
+      "id": "p-123",
+      "path": "shards/p-123.json.gz",
+      "gzipBytes": 155613,
+      "gzipSha256": "78cfc8c830d5cccf556416feccb47e59e7534900bc33185aa3edea7c17cda111",
+      "jsonBytes": 988834,
+      "jsonSha256": "b3a3dd06a2bbc6bf44f52bd7ef11f9d7c4de3ff4d245dbccf92521b4bd30f44b",
+      "passageCount": 214,
+      "firstKey": "[\"nsrs-v-c541918837eb\",\"vocabulary.read.v1\",\"nn-c541918837-a9ede4d1\"]|collocation|0",
+      "lastKey": "[\"nsrs-v-c70226eec271\",\"vocabulary.read.v1\",\"nn-c70226eec2-70b77715\"]|definition"
+    },
+    {
+      "id": "p-124",
+      "path": "shards/p-124.json.gz",
+      "gzipBytes": 154988,
+      "gzipSha256": "fbc825261a3bee95f4f6db812307cc6d4cc8544026c1d2e1e81f841ed64488b9",
+      "jsonBytes": 991940,
+      "jsonSha256": "f353fcb5d7eb527b827c5ab0213e2679ae78290eebae0047f748edf17849ce49",
+      "passageCount": 190,
+      "firstKey": "[\"nsrs-v-c70226eec271\",\"vocabulary.read.v1\",\"nn-c70226eec2-70b77715\"]|passage",
+      "lastKey": "[\"nsrs-v-c86b8d707f54\",\"vocabulary.read.v1\",\"nn-c86b8d707f-72294196\"]|definition"
+    },
+    {
+      "id": "p-125",
+      "path": "shards/p-125.json.gz",
+      "gzipBytes": 155286,
+      "gzipSha256": "49e697e2db369f61e5257e4dbf014e70f572ee8347f9913f456378868356184d",
+      "jsonBytes": 990835,
+      "jsonSha256": "1c30d9cd01e7843c6c80ad9f3cc3538ced5ee11ce648c275ac5c5dfc7637d419",
+      "passageCount": 197,
+      "firstKey": "[\"nsrs-v-c86b8d707f54\",\"vocabulary.read.v1\",\"nn-c86b8d707f-72294196\"]|passage",
+      "lastKey": "[\"nsrs-v-ca3fa3944ccd\",\"vocabulary.read.v1\",\"nn-ca3fa3944c-4ca5b479\"]|definition"
+    },
+    {
+      "id": "p-126",
+      "path": "shards/p-126.json.gz",
+      "gzipBytes": 154269,
+      "gzipSha256": "d51ea8a0747391c92f1438f22fbaa7d102f3716305cfb26826f06964327ab21f",
+      "jsonBytes": 984029,
+      "jsonSha256": "ac11a6499fe4664b05d4ad3f990a64c2eb641ba20411b0868404d5adbe928400",
+      "passageCount": 209,
+      "firstKey": "[\"nsrs-v-ca3fa3944ccd\",\"vocabulary.read.v1\",\"nn-ca3fa3944c-4ca5b479\"]|passage",
+      "lastKey": "[\"nsrs-v-cc05bea1ed7e\",\"vocabulary.read.v1\",\"nn-cc05bea1ed-1df41348\"]|definition"
+    },
+    {
+      "id": "p-127",
+      "path": "shards/p-127.json.gz",
+      "gzipBytes": 154279,
+      "gzipSha256": "92d71b2993b554a4d86d6d3b8cc26b2dc8a4ed26f91072f73e65a9a706a2beb9",
+      "jsonBytes": 987786,
+      "jsonSha256": "6bb4541dbd20829c2fd7615c1486ca212a9121245c15cbac3d1ac4ca80378a2b",
+      "passageCount": 187,
+      "firstKey": "[\"nsrs-v-cc05bea1ed7e\",\"vocabulary.read.v1\",\"nn-cc05bea1ed-1df41348\"]|passage",
+      "lastKey": "[\"nsrs-v-cdc35f49721d\",\"vocabulary.read.v1\",\"nn-cdc35f4972-7dc85238\"]|definition"
+    },
+    {
+      "id": "p-128",
+      "path": "shards/p-128.json.gz",
+      "gzipBytes": 158168,
+      "gzipSha256": "fe26e31993571ea516966ac58df34ef1b2f3210df3790286c7e3b3cff00dad1b",
+      "jsonBytes": 999922,
+      "jsonSha256": "980be66f357ecbd63c37aa1f3c9a78f0a54d37b28014e721c249ed4dd229a62a",
+      "passageCount": 210,
+      "firstKey": "[\"nsrs-v-cdc35f49721d\",\"vocabulary.read.v1\",\"nn-cdc35f4972-7dc85238\"]|passage",
+      "lastKey": "[\"nsrs-v-cf25383031a1\",\"vocabulary.read.v1\",\"nn-cf25383031-405c0a50\"]|definition"
+    },
+    {
+      "id": "p-129",
+      "path": "shards/p-129.json.gz",
+      "gzipBytes": 155146,
+      "gzipSha256": "84ce9714d58a440db35487809992cfa2811f70bb114b965e9f71045d77229a91",
+      "jsonBytes": 997579,
+      "jsonSha256": "5afb68a1355a7d20cd4af2c310e5e34f40504d4c799bf06dd71760c5dea9cae4",
+      "passageCount": 194,
+      "firstKey": "[\"nsrs-v-cf25383031a1\",\"vocabulary.read.v1\",\"nn-cf25383031-405c0a50\"]|passage",
+      "lastKey": "[\"nsrs-v-d120ae0afe58\",\"vocabulary.read.v1\",\"nn-d120ae0afe-b105204d\"]|definition"
+    },
+    {
+      "id": "p-130",
+      "path": "shards/p-130.json.gz",
+      "gzipBytes": 152143,
+      "gzipSha256": "b83cfcc0f8f16a82327ed7e1425a04da95a66536caf6172a48ca26ff2fa9b159",
+      "jsonBytes": 989562,
+      "jsonSha256": "3c905bf6dca75714a8755a0fff432bd8f99cf533a65df16bc6a3a469f4caa0f4",
+      "passageCount": 190,
+      "firstKey": "[\"nsrs-v-d120ae0afe58\",\"vocabulary.read.v1\",\"nn-d120ae0afe-b105204d\"]|passage",
+      "lastKey": "[\"nsrs-v-d3005d259042\",\"vocabulary.read.v1\",\"nn-d3005d2590-8d20f68a\"]|definition"
+    },
+    {
+      "id": "p-131",
+      "path": "shards/p-131.json.gz",
+      "gzipBytes": 156251,
+      "gzipSha256": "11290f9aa22a043efd941557aae5cb539223982df88d4e2dc41290b3a6706aa9",
+      "jsonBytes": 999941,
+      "jsonSha256": "f0b2549cbc0eb49712239d30dd0ece70a7b082b8044d8d80244a0a69396a19ce",
+      "passageCount": 186,
+      "firstKey": "[\"nsrs-v-d3005d259042\",\"vocabulary.read.v1\",\"nn-d3005d2590-8d20f68a\"]|passage",
+      "lastKey": "[\"nsrs-v-d50c5ba5c9a1\",\"vocabulary.read.v1\",\"nn-d50c5ba5c9-985662c6\"]|passage"
+    },
+    {
+      "id": "p-132",
+      "path": "shards/p-132.json.gz",
+      "gzipBytes": 153432,
+      "gzipSha256": "5dc4407f7af28fd4ac26546c465e998df69d7357969392536a0ea88f9c96475b",
+      "jsonBytes": 983201,
+      "jsonSha256": "fa73b651d99a21cffd53f7e2175cd38d3f4212db6070c445a7f397ff013172df",
+      "passageCount": 203,
+      "firstKey": "[\"nsrs-v-d50d2f7bc18a\",\"vocabulary.read.v1\",\"nn-d50d2f7bc1-3d984859\"]|collocation|0",
+      "lastKey": "[\"nsrs-v-d6b488e77347\",\"vocabulary.read.v1\",\"nn-d6b488e773-a8836c71\"]|definition"
+    },
+    {
+      "id": "p-133",
+      "path": "shards/p-133.json.gz",
+      "gzipBytes": 154465,
+      "gzipSha256": "34c38a4fd01606e2c4a022a0c51a0b512549a04f8a4d07fb213796a56a27fd93",
+      "jsonBytes": 999334,
+      "jsonSha256": "d434c1b289d5c2d3dce154acb17465a289b2ac696134af415ffd10c6e91adaee",
+      "passageCount": 184,
+      "firstKey": "[\"nsrs-v-d6b488e77347\",\"vocabulary.read.v1\",\"nn-d6b488e773-a8836c71\"]|passage",
+      "lastKey": "[\"nsrs-v-d85d510ae244\",\"vocabulary.read.v1\",\"nn-d85d510ae2-4bc75455\"]|collocation|0"
+    },
+    {
+      "id": "p-134",
+      "path": "shards/p-134.json.gz",
+      "gzipBytes": 154260,
+      "gzipSha256": "37eb0f2003aaf76762b83ae7ffcb9b99cfd0a845682708efd373d25604f31f4f",
+      "jsonBytes": 986237,
+      "jsonSha256": "0a1f0f0b305931e37ed7073f67d590c584b48a97613982039368937c59716c71",
+      "passageCount": 182,
+      "firstKey": "[\"nsrs-v-d85d510ae244\",\"vocabulary.read.v1\",\"nn-d85d510ae2-4bc75455\"]|collocation|1",
+      "lastKey": "[\"nsrs-v-da09e9feac0f\",\"vocabulary.read.v1\",\"nn-da09e9feac-25be008f\"]|definition"
+    },
+    {
+      "id": "p-135",
+      "path": "shards/p-135.json.gz",
+      "gzipBytes": 156502,
+      "gzipSha256": "d6b959c666808e36ce3c46c4cf5673f6cbd6bb929d92c71db382ef8ddf9e79ff",
+      "jsonBytes": 997718,
+      "jsonSha256": "e4c87ab306be75c0ae6a9bee21e2ac60a3868609058dd604a4f608f6e0be734f",
+      "passageCount": 203,
+      "firstKey": "[\"nsrs-v-da09e9feac0f\",\"vocabulary.read.v1\",\"nn-da09e9feac-25be008f\"]|passage",
+      "lastKey": "[\"nsrs-v-db71db763984\",\"vocabulary.read.v1\",\"nn-db71db7639-7bd84c42\"]|collocation|2"
+    },
+    {
+      "id": "p-136",
+      "path": "shards/p-136.json.gz",
+      "gzipBytes": 156288,
+      "gzipSha256": "5b327ce039494caa0461684d3eb1f5c948d9ac7865ab6828c2d519ee8005890e",
+      "jsonBytes": 995514,
+      "jsonSha256": "e1093054157316e58fe031ea003e68720a7c06e11f0094fbd26db90f4c5d3482",
+      "passageCount": 194,
+      "firstKey": "[\"nsrs-v-db71db763984\",\"vocabulary.read.v1\",\"nn-db71db7639-7bd84c42\"]|definition",
+      "lastKey": "[\"nsrs-v-dcdb5e56416e\",\"vocabulary.read.v1\",\"nn-dcdb5e5641-68d0c13d\"]|definition"
+    },
+    {
+      "id": "p-137",
+      "path": "shards/p-137.json.gz",
+      "gzipBytes": 151427,
+      "gzipSha256": "abbacfa7636c070f6f778550f79cff6ae85db2f70ccbb7b25207621be5b9baba",
+      "jsonBytes": 983037,
+      "jsonSha256": "149e709384955e845f787f8c08218b7cbcb3a0a6321e6bc920b899860707ff1b",
+      "passageCount": 173,
+      "firstKey": "[\"nsrs-v-dcdb5e56416e\",\"vocabulary.read.v1\",\"nn-dcdb5e5641-68d0c13d\"]|passage",
+      "lastKey": "[\"nsrs-v-de6bd7047c7b\",\"vocabulary.read.v1\",\"nn-de6bd7047c-6ad1ba0a\"]|definition"
+    },
+    {
+      "id": "p-138",
+      "path": "shards/p-138.json.gz",
+      "gzipBytes": 153973,
+      "gzipSha256": "079d849bd7d730e0d975b3f86d10e2cc00745af1441a7599af61d5068b54088f",
+      "jsonBytes": 994897,
+      "jsonSha256": "e03823b4da551891febb3752eb592807b40d3b7684b3c253fc38bab41fb55157",
+      "passageCount": 190,
+      "firstKey": "[\"nsrs-v-de6bd7047c7b\",\"vocabulary.read.v1\",\"nn-de6bd7047c-6ad1ba0a\"]|passage",
+      "lastKey": "[\"nsrs-v-e0543d1c17b5\",\"vocabulary.read.v1\",\"nn-e0543d1c17-01b0f98f\"]|definition"
+    },
+    {
+      "id": "p-139",
+      "path": "shards/p-139.json.gz",
+      "gzipBytes": 156288,
+      "gzipSha256": "8860fa0deed1f46d0327d95e46f1bc3e428aa7b4aa2c51e68cd883825904ce38",
+      "jsonBytes": 999815,
+      "jsonSha256": "cffbd5b8327dac30719d52a0e191e2c0f0499495ba31533f7eda00a37c493030",
+      "passageCount": 204,
+      "firstKey": "[\"nsrs-v-e0543d1c17b5\",\"vocabulary.read.v1\",\"nn-e0543d1c17-01b0f98f\"]|passage",
+      "lastKey": "[\"nsrs-v-e1fb68ebac78\",\"vocabulary.read.v1\",\"nn-e1fb68ebac-ed2cf534\"]|definition"
+    },
+    {
+      "id": "p-140",
+      "path": "shards/p-140.json.gz",
+      "gzipBytes": 152592,
+      "gzipSha256": "00c99d88a79ec723d73f6dfbc644c8bf401e6fd5c5a9e1b39e2f96d2573d518d",
+      "jsonBytes": 994853,
+      "jsonSha256": "3d7125450b5d2c21285318a1b86f0f86cf606367e541ef748ade8faae266132c",
+      "passageCount": 190,
+      "firstKey": "[\"nsrs-v-e1fb68ebac78\",\"vocabulary.read.v1\",\"nn-e1fb68ebac-ed2cf534\"]|passage",
+      "lastKey": "[\"nsrs-v-e3a2990bb2f7\",\"vocabulary.read.v1\",\"nn-e3a2990bb2-0d0eab81\"]|definition"
+    },
+    {
+      "id": "p-141",
+      "path": "shards/p-141.json.gz",
+      "gzipBytes": 154511,
+      "gzipSha256": "ab447c551177d69ee4664a912d533638a03e5f02d67f4db5a4a6256c3761d8d7",
+      "jsonBytes": 979854,
+      "jsonSha256": "01aea813e41972bb0c460ed859afb5f2fb0c022ebfedd370e42fce09559c26ba",
+      "passageCount": 203,
+      "firstKey": "[\"nsrs-v-e3a2990bb2f7\",\"vocabulary.read.v1\",\"nn-e3a2990bb2-0d0eab81\"]|passage",
+      "lastKey": "[\"nsrs-v-e4e0d807ef01\",\"vocabulary.read.v1\",\"nn-e4e0d807ef-dd941e45\"]|definition"
+    },
+    {
+      "id": "p-142",
+      "path": "shards/p-142.json.gz",
+      "gzipBytes": 154066,
+      "gzipSha256": "ea6cb2f07d2a8bbbb88446ba32e5596a3fc13acb7aae257a5d6dc9a625e24a6a",
+      "jsonBytes": 993272,
+      "jsonSha256": "e893261d251ad823a542ca670c960752126f3735eb9143045e64833a502f9b09",
+      "passageCount": 198,
+      "firstKey": "[\"nsrs-v-e4e0d807ef01\",\"vocabulary.read.v1\",\"nn-e4e0d807ef-dd941e45\"]|passage",
+      "lastKey": "[\"nsrs-v-e62f921d833d\",\"vocabulary.read.v1\",\"nn-e62f921d83-e3ff54d6\"]|definition"
+    },
+    {
+      "id": "p-143",
+      "path": "shards/p-143.json.gz",
+      "gzipBytes": 155595,
+      "gzipSha256": "9b122202ee856f5523d4e6a0ce47b9540f2faba68d0dd26b220fcbd14ef1c520",
+      "jsonBytes": 989938,
+      "jsonSha256": "881941609ac54eaecf0aa58ed16ec77433aeffc17901d2e9a7260df8ca4a60cd",
+      "passageCount": 189,
+      "firstKey": "[\"nsrs-v-e62f921d833d\",\"vocabulary.read.v1\",\"nn-e62f921d83-e3ff54d6\"]|passage",
+      "lastKey": "[\"nsrs-v-e7e66d290690\",\"vocabulary.read.v1\",\"nn-e7e66d2906-676a9858\"]|definition"
+    },
+    {
+      "id": "p-144",
+      "path": "shards/p-144.json.gz",
+      "gzipBytes": 154595,
+      "gzipSha256": "cecc5a881dbd3dfaceaeefdefd7315bb9b3038d8c56668eacdf3da70e45c56e2",
+      "jsonBytes": 981052,
+      "jsonSha256": "03c9c3600387166323d26809c33090682b96530b8a55a0d530500f0916511490",
+      "passageCount": 194,
+      "firstKey": "[\"nsrs-v-e7e66d290690\",\"vocabulary.read.v1\",\"nn-e7e66d2906-676a9858\"]|passage",
+      "lastKey": "[\"nsrs-v-e934360e766c\",\"vocabulary.read.v1\",\"nn-e934360e76-e8f64c08\"]|definition"
+    },
+    {
+      "id": "p-145",
+      "path": "shards/p-145.json.gz",
+      "gzipBytes": 155278,
+      "gzipSha256": "956a8d6088ee3f21a5b2dad9e7dd54e5674e6675b6206e8c487e52814742dd4d",
+      "jsonBytes": 990365,
+      "jsonSha256": "c43769f6c67df09096b0bc12eff512e89aa2cadd1d71c1a52e751001408f2051",
+      "passageCount": 196,
+      "firstKey": "[\"nsrs-v-e934360e766c\",\"vocabulary.read.v1\",\"nn-e934360e76-e8f64c08\"]|passage",
+      "lastKey": "[\"nsrs-v-ea6ba166cc49\",\"vocabulary.read.v1\",\"nn-ea6ba166cc-3e533e78\"]|definition"
+    },
+    {
+      "id": "p-146",
+      "path": "shards/p-146.json.gz",
+      "gzipBytes": 152789,
+      "gzipSha256": "feaded5fbc8b536388267f3460455f6d91ddc06870048cfb98cf2030d7f4d430",
+      "jsonBytes": 984050,
+      "jsonSha256": "a78c2d9007439d0db2f8ccb443360d76ab28c4d1b75a4568d21ca93a86e1fa61",
+      "passageCount": 183,
+      "firstKey": "[\"nsrs-v-ea6ba166cc49\",\"vocabulary.read.v1\",\"nn-ea6ba166cc-3e533e78\"]|passage",
+      "lastKey": "[\"nsrs-v-ec1582bf5791\",\"vocabulary.read.v1\",\"nn-ec1582bf57-2d89ef60\"]|definition"
+    },
+    {
+      "id": "p-147",
+      "path": "shards/p-147.json.gz",
+      "gzipBytes": 154165,
+      "gzipSha256": "b9a51b4d813ae1ae41bbd2dbb3f8b49a26f95f3a8653bac9b9a94a0f99fa558e",
+      "jsonBytes": 987372,
+      "jsonSha256": "81308a67ab8de8f0df54ed2547b5db463c3f2f4a864bd7fcee5db8bd8c673395",
+      "passageCount": 199,
+      "firstKey": "[\"nsrs-v-ec1582bf5791\",\"vocabulary.read.v1\",\"nn-ec1582bf57-2d89ef60\"]|passage",
+      "lastKey": "[\"nsrs-v-edb660fea463\",\"vocabulary.read.v1\",\"nn-edb660fea4-30b98aff\"]|definition"
+    },
+    {
+      "id": "p-148",
+      "path": "shards/p-148.json.gz",
+      "gzipBytes": 156475,
+      "gzipSha256": "5735f3ed33b69bf33e61748cab9c715cdd0f4ea87662702e691512b84deff784",
+      "jsonBytes": 999121,
+      "jsonSha256": "df6aeff92de3be0df2ab3285fcbace8a4433fa87e47eb693df4216b5a02e4c0a",
+      "passageCount": 196,
+      "firstKey": "[\"nsrs-v-edb660fea463\",\"vocabulary.read.v1\",\"nn-edb660fea4-30b98aff\"]|passage",
+      "lastKey": "[\"nsrs-v-ef0e4db9625c\",\"vocabulary.read.v1\",\"nn-ef0e4db962-1d7d0853\"]|collocation|1"
+    },
+    {
+      "id": "p-149",
+      "path": "shards/p-149.json.gz",
+      "gzipBytes": 156568,
+      "gzipSha256": "75639c9bdf076398ba6b639880125714dff27192c3d414c8420cc09f95f4b4ca",
+      "jsonBytes": 997527,
+      "jsonSha256": "3426a656d2e9f7f356738ad1d157033cd3e52b4380b09392acb725579e26a9cf",
+      "passageCount": 192,
+      "firstKey": "[\"nsrs-v-ef0e4db9625c\",\"vocabulary.read.v1\",\"nn-ef0e4db962-1d7d0853\"]|collocation|2",
+      "lastKey": "[\"nsrs-v-f0d0e4c70c67\",\"vocabulary.read.v1\",\"nn-f0d0e4c70c-57544a2d\"]|definition"
+    },
+    {
+      "id": "p-150",
+      "path": "shards/p-150.json.gz",
+      "gzipBytes": 156193,
+      "gzipSha256": "ce2aeb32c54b38ac5bf3fa0aef3cfc5c965bdd649d7e1c2acc4f8e744d56f408",
+      "jsonBytes": 997804,
+      "jsonSha256": "4180a9e54c51d2c547c5e4e6a922693ccb8884e34c96515b842170f7cc08bebf",
+      "passageCount": 203,
+      "firstKey": "[\"nsrs-v-f0d0e4c70c67\",\"vocabulary.read.v1\",\"nn-f0d0e4c70c-57544a2d\"]|passage",
+      "lastKey": "[\"nsrs-v-f2ae71e78cb0\",\"vocabulary.read.v1\",\"nn-f2ae71e78c-5dc83cc7\"]|definition"
+    },
+    {
+      "id": "p-151",
+      "path": "shards/p-151.json.gz",
+      "gzipBytes": 154569,
+      "gzipSha256": "13f39147acf9ba7cdccfa9a2afc8316e6bccff3f48b80381fb77a64f0dfdd1cb",
+      "jsonBytes": 994056,
+      "jsonSha256": "d5b217add8d4bc8766404bf09b95ecd5178aa018942dadb900f0cd1a59611681",
+      "passageCount": 193,
+      "firstKey": "[\"nsrs-v-f2ae71e78cb0\",\"vocabulary.read.v1\",\"nn-f2ae71e78c-5dc83cc7\"]|passage",
+      "lastKey": "[\"nsrs-v-f461185fc04b\",\"vocabulary.read.v1\",\"nn-f461185fc0-4e79471f\"]|definition"
+    },
+    {
+      "id": "p-152",
+      "path": "shards/p-152.json.gz",
+      "gzipBytes": 157589,
+      "gzipSha256": "b5e028617fb74b5bcf7dafa9643fd2991f7c9314f838e581e5848597952be656",
+      "jsonBytes": 999951,
+      "jsonSha256": "64bde85cd78f66ab8a8b2c040ee8172cc1011448bbfb64c688e0cd08c345faab",
+      "passageCount": 214,
+      "firstKey": "[\"nsrs-v-f461185fc04b\",\"vocabulary.read.v1\",\"nn-f461185fc0-4e79471f\"]|passage",
+      "lastKey": "[\"nsrs-v-f5f2f85fbf31\",\"vocabulary.read.v1\",\"nn-f5f2f85fbf-de83fca6\"]|passage"
+    },
+    {
+      "id": "p-153",
+      "path": "shards/p-153.json.gz",
+      "gzipBytes": 156316,
+      "gzipSha256": "68d765b199ffe01fdeb65f2e3baa7a3788c38ccc92221ba7a389f2820c8cb56b",
+      "jsonBytes": 988678,
+      "jsonSha256": "8bc26d533f4ab2854a044bbc9f791e373ab788fc2ab1216ceea2eee7047c2ecf",
+      "passageCount": 195,
+      "firstKey": "[\"nsrs-v-f5f308025107\",\"vocabulary.read.v1\",\"nn-f5f3080251-dfa13899\"]|definition",
+      "lastKey": "[\"nsrs-v-f7775d45d194\",\"vocabulary.read.v1\",\"nn-f7775d45d1-c8f76f2e\"]|definition"
+    },
+    {
+      "id": "p-154",
+      "path": "shards/p-154.json.gz",
+      "gzipBytes": 155781,
+      "gzipSha256": "397bbfd1049c324be5ce72ce90f2227ecd7efc218935ccdd9dc96aabdcefedf9",
+      "jsonBytes": 991806,
+      "jsonSha256": "f9366129eac9a570a2e1232046d82541aa2c84b948db0a960f08c60caeeca2f2",
+      "passageCount": 191,
+      "firstKey": "[\"nsrs-v-f7775d45d194\",\"vocabulary.read.v1\",\"nn-f7775d45d1-c8f76f2e\"]|passage",
+      "lastKey": "[\"nsrs-v-f957d8ce12cc\",\"vocabulary.read.v1\",\"nn-f957d8ce12-84a37ab2\"]|definition"
+    },
+    {
+      "id": "p-155",
+      "path": "shards/p-155.json.gz",
+      "gzipBytes": 153285,
+      "gzipSha256": "4d9c99d7b5b47a3dd5197cdb156d302d7843157c3b41ecb3f1ef7b4f7320635d",
+      "jsonBytes": 988303,
+      "jsonSha256": "281bc2ad234a2369f2decfd085da6677f64c212ae4a1014f98bba14710b3b606",
+      "passageCount": 204,
+      "firstKey": "[\"nsrs-v-f957d8ce12cc\",\"vocabulary.read.v1\",\"nn-f957d8ce12-84a37ab2\"]|passage",
+      "lastKey": "[\"nsrs-v-fb34800fe3d5\",\"vocabulary.read.v1\",\"nn-fb34800fe3-d9765c93\"]|definition"
+    },
+    {
+      "id": "p-156",
+      "path": "shards/p-156.json.gz",
+      "gzipBytes": 153545,
+      "gzipSha256": "2b995dbc5beac8d7cf96870858a4117c86589344fda2b30fba9f518a9f9cd15a",
+      "jsonBytes": 989984,
+      "jsonSha256": "dfa2b50d61b6c7c72178a6181cce32cf465a7aa400b655d36884c269c7e9376e",
+      "passageCount": 203,
+      "firstKey": "[\"nsrs-v-fb34800fe3d5\",\"vocabulary.read.v1\",\"nn-fb34800fe3-d9765c93\"]|passage",
+      "lastKey": "[\"nsrs-v-fcc1104c4919\",\"vocabulary.read.v1\",\"nn-fcc1104c49-59ca55f4\"]|definition"
+    },
+    {
+      "id": "p-157",
+      "path": "shards/p-157.json.gz",
+      "gzipBytes": 152620,
+      "gzipSha256": "916b3b959e4961ab64647abe3c09dc147473d97d73db62b5fb9f552ade72dfc5",
+      "jsonBytes": 990508,
+      "jsonSha256": "7161f844fbb994aca0b1083d8284b20858ee72dac58d9242e5303561b9ab866d",
+      "passageCount": 199,
+      "firstKey": "[\"nsrs-v-fcc1104c4919\",\"vocabulary.read.v1\",\"nn-fcc1104c49-59ca55f4\"]|passage",
+      "lastKey": "[\"nsrs-v-fe36a4c8eb36\",\"vocabulary.read.v1\",\"nn-fe36a4c8eb-33ef1646\"]|definition"
+    },
+    {
+      "id": "p-158",
+      "path": "shards/p-158.json.gz",
+      "gzipBytes": 136884,
+      "gzipSha256": "0f386a675c2136be5f279eca4f6cd3321da4578b80d228c8f942186457aae1e2",
+      "jsonBytes": 886022,
+      "jsonSha256": "b5f14b4a8da606782f910307a30bf1f212b3a018803f82f24fcceb9e39d74dda",
+      "passageCount": 193,
+      "firstKey": "[\"nsrs-v-fe36a4c8eb36\",\"vocabulary.read.v1\",\"nn-fe36a4c8eb-33ef1646\"]|passage",
+      "lastKey": "[\"nsrs-v-fffccb65b467\",\"vocabulary.read.v1\",\"nn-fffccb65b4-d6ca940c\"]|passage"
+    }
+  ],
+  "rangeIndex": [
+    [
+      "[\"nsrs-g-0065845cfaa8\",\"grammar.cloze.v1\",\"nsrs-g-0065845cfaa8:example:2\"]|passage",
+      "[\"nsrs-g-87e489b1a0a4\",\"grammar.cloze.v1\",\"nsrs-g-87e489b1a0a4:example:2\"]|passage",
+      "p-000"
+    ],
+    [
+      "[\"nsrs-g-87e489b1a0a4\",\"grammar.meaning.v1\",\"nsrs-g-87e489b1a0a4:example:1\"]|passage",
+      "[\"nsrs-v-007a824aa9db\",\"vocabulary.read.v1\",\"nn-007a824aa9-ad72b9d7\"]|definition",
+      "p-001"
+    ],
+    [
+      "[\"nsrs-v-007a824aa9db\",\"vocabulary.read.v1\",\"nn-007a824aa9-ad72b9d7\"]|passage",
+      "[\"nsrs-v-0205ca71dc73\",\"vocabulary.read.v1\",\"nn-0205ca71dc-12c90384\"]|collocation|0",
+      "p-002"
+    ],
+    [
+      "[\"nsrs-v-0205ca71dc73\",\"vocabulary.read.v1\",\"nn-0205ca71dc-12c90384\"]|collocation|1",
+      "[\"nsrs-v-0354490a7006\",\"vocabulary.read.v1\",\"nn-0354490a70-0bf40afd\"]|passage",
+      "p-003"
+    ],
+    [
+      "[\"nsrs-v-03562bf730d2\",\"vocabulary.read.v1\",\"nn-03562bf730-ab2dd1a0\"]|collocation|0",
+      "[\"nsrs-v-04b63ac99445\",\"vocabulary.read.v1\",\"nn-04b63ac994-3fa68749\"]|collocation|1",
+      "p-004"
+    ],
+    [
+      "[\"nsrs-v-04b63ac99445\",\"vocabulary.read.v1\",\"nn-04b63ac994-3fa68749\"]|collocation|2",
+      "[\"nsrs-v-065dc8f5123e\",\"vocabulary.read.v1\",\"nn-065dc8f512-b388b8c8\"]|collocation|0",
+      "p-005"
+    ],
+    [
+      "[\"nsrs-v-065dc8f5123e\",\"vocabulary.read.v1\",\"nn-065dc8f512-b388b8c8\"]|collocation|1",
+      "[\"nsrs-v-08175b43d15d\",\"vocabulary.read.v1\",\"nn-08175b43d1-4bfa78ee\"]|definition",
+      "p-006"
+    ],
+    [
+      "[\"nsrs-v-08175b43d15d\",\"vocabulary.read.v1\",\"nn-08175b43d1-4bfa78ee\"]|passage",
+      "[\"nsrs-v-09612b3e54b6\",\"vocabulary.read.v1\",\"nn-09612b3e54-74aa907d\"]|definition",
+      "p-007"
+    ],
+    [
+      "[\"nsrs-v-09612b3e54b6\",\"vocabulary.read.v1\",\"nn-09612b3e54-74aa907d\"]|passage",
+      "[\"nsrs-v-0ac2985581a2\",\"vocabulary.read.v1\",\"nn-0ac2985581-b1abc558\"]|definition",
+      "p-008"
+    ],
+    [
+      "[\"nsrs-v-0ac2985581a2\",\"vocabulary.read.v1\",\"nn-0ac2985581-b1abc558\"]|passage",
+      "[\"nsrs-v-0c03410b5bf4\",\"vocabulary.read.v1\",\"nn-0c03410b5b-b2644843\"]|definition",
+      "p-009"
+    ],
+    [
+      "[\"nsrs-v-0c03410b5bf4\",\"vocabulary.read.v1\",\"nn-0c03410b5b-b2644843\"]|passage",
+      "[\"nsrs-v-0d8ce1639d20\",\"vocabulary.read.v1\",\"nn-0d8ce1639d-15eea7f4\"]|definition",
+      "p-010"
+    ],
+    [
+      "[\"nsrs-v-0d8ce1639d20\",\"vocabulary.read.v1\",\"nn-0d8ce1639d-15eea7f4\"]|passage",
+      "[\"nsrs-v-0ef909bba7d3\",\"vocabulary.read.v1\",\"nn-0ef909bba7-85bbe6cc\"]|definition",
+      "p-011"
+    ],
+    [
+      "[\"nsrs-v-0ef909bba7d3\",\"vocabulary.read.v1\",\"nn-0ef909bba7-85bbe6cc\"]|passage",
+      "[\"nsrs-v-107cecbf49eb\",\"vocabulary.read.v1\",\"nn-107cecbf49-4ccd070d\"]|definition",
+      "p-012"
+    ],
+    [
+      "[\"nsrs-v-107cecbf49eb\",\"vocabulary.read.v1\",\"nn-107cecbf49-4ccd070d\"]|passage",
+      "[\"nsrs-v-11d01695b4ca\",\"vocabulary.read.v1\",\"nn-11d01695b4-2cd920b2\"]|collocation|2",
+      "p-013"
+    ],
+    [
+      "[\"nsrs-v-11d01695b4ca\",\"vocabulary.read.v1\",\"nn-11d01695b4-2cd920b2\"]|definition",
+      "[\"nsrs-v-13d2a65b55e2\",\"vocabulary.read.v1\",\"nn-13d2a65b55-e289d6d3\"]|definition",
+      "p-014"
+    ],
+    [
+      "[\"nsrs-v-13d2a65b55e2\",\"vocabulary.read.v1\",\"nn-13d2a65b55-e289d6d3\"]|passage",
+      "[\"nsrs-v-1545909b44c5\",\"vocabulary.read.v1\",\"nn-1545909b44-f5949a86\"]|definition",
+      "p-015"
+    ],
+    [
+      "[\"nsrs-v-1545909b44c5\",\"vocabulary.read.v1\",\"nn-1545909b44-f5949a86\"]|passage",
+      "[\"nsrs-v-170152cb97e0\",\"vocabulary.read.v1\",\"nn-170152cb97-a45ee69d\"]|definition",
+      "p-016"
+    ],
+    [
+      "[\"nsrs-v-170152cb97e0\",\"vocabulary.read.v1\",\"nn-170152cb97-a45ee69d\"]|passage",
+      "[\"nsrs-v-18dd0a5c7d3b\",\"vocabulary.read.v1\",\"nn-18dd0a5c7d-0b2c86a3\"]|definition",
+      "p-017"
+    ],
+    [
+      "[\"nsrs-v-18dd0a5c7d3b\",\"vocabulary.read.v1\",\"nn-18dd0a5c7d-0b2c86a3\"]|passage",
+      "[\"nsrs-v-1a5f879e5cba\",\"vocabulary.read.v1\",\"nn-1a5f879e5c-7741e358\"]|definition",
+      "p-018"
+    ],
+    [
+      "[\"nsrs-v-1a5f879e5cba\",\"vocabulary.read.v1\",\"nn-1a5f879e5c-7741e358\"]|passage",
+      "[\"nsrs-v-1bf8f6745990\",\"vocabulary.read.v1\",\"nn-1bf8f67459-af3f4044\"]|definition",
+      "p-019"
+    ],
+    [
+      "[\"nsrs-v-1bf8f6745990\",\"vocabulary.read.v1\",\"nn-1bf8f67459-af3f4044\"]|passage",
+      "[\"nsrs-v-1e08cae265b1\",\"vocabulary.read.v1\",\"nn-1e08cae265-dddc2f90\"]|collocation|2",
+      "p-020"
+    ],
+    [
+      "[\"nsrs-v-1e08cae265b1\",\"vocabulary.read.v1\",\"nn-1e08cae265-dddc2f90\"]|definition",
+      "[\"nsrs-v-1ff5fc9d90ae\",\"vocabulary.read.v1\",\"nn-1ff5fc9d90-46045448\"]|definition",
+      "p-021"
+    ],
+    [
+      "[\"nsrs-v-1ff5fc9d90ae\",\"vocabulary.read.v1\",\"nn-1ff5fc9d90-46045448\"]|passage",
+      "[\"nsrs-v-219fcab0856a\",\"vocabulary.read.v1\",\"nn-219fcab085-8a8ff2b6\"]|definition",
+      "p-022"
+    ],
+    [
+      "[\"nsrs-v-219fcab0856a\",\"vocabulary.read.v1\",\"nn-219fcab085-8a8ff2b6\"]|passage",
+      "[\"nsrs-v-23940028b207\",\"vocabulary.read.v1\",\"nn-23940028b2-cb1fecc1\"]|definition",
+      "p-023"
+    ],
+    [
+      "[\"nsrs-v-23940028b207\",\"vocabulary.read.v1\",\"nn-23940028b2-cb1fecc1\"]|passage",
+      "[\"nsrs-v-25228e3b891d\",\"vocabulary.read.v1\",\"nn-25228e3b89-f968e7ca\"]|definition",
+      "p-024"
+    ],
+    [
+      "[\"nsrs-v-25228e3b891d\",\"vocabulary.read.v1\",\"nn-25228e3b89-f968e7ca\"]|passage",
+      "[\"nsrs-v-26a5206dd075\",\"vocabulary.read.v1\",\"nn-26a5206dd0-35313afe\"]|definition",
+      "p-025"
+    ],
+    [
+      "[\"nsrs-v-26a5206dd075\",\"vocabulary.read.v1\",\"nn-26a5206dd0-35313afe\"]|passage",
+      "[\"nsrs-v-288aafa8e04e\",\"vocabulary.read.v1\",\"nn-288aafa8e0-37647823\"]|definition",
+      "p-026"
+    ],
+    [
+      "[\"nsrs-v-288aafa8e04e\",\"vocabulary.read.v1\",\"nn-288aafa8e0-37647823\"]|passage",
+      "[\"nsrs-v-29d77baa5729\",\"vocabulary.read.v1\",\"nn-29d77baa57-7ad3c306\"]|definition",
+      "p-027"
+    ],
+    [
+      "[\"nsrs-v-29d77baa5729\",\"vocabulary.read.v1\",\"nn-29d77baa57-7ad3c306\"]|passage",
+      "[\"nsrs-v-2b95b32cf0b6\",\"vocabulary.read.v1\",\"nn-2b95b32cf0-8b478c27\"]|definition",
+      "p-028"
+    ],
+    [
+      "[\"nsrs-v-2b95b32cf0b6\",\"vocabulary.read.v1\",\"nn-2b95b32cf0-8b478c27\"]|passage",
+      "[\"nsrs-v-2d62e2623fad\",\"vocabulary.read.v1\",\"nn-2d62e2623f-f0d0140d\"]|definition",
+      "p-029"
+    ],
+    [
+      "[\"nsrs-v-2d62e2623fad\",\"vocabulary.read.v1\",\"nn-2d62e2623f-f0d0140d\"]|passage",
+      "[\"nsrs-v-2eec92514745\",\"vocabulary.read.v1\",\"nn-2eec925147-72f824f0\"]|collocation|2",
+      "p-030"
+    ],
+    [
+      "[\"nsrs-v-2eec92514745\",\"vocabulary.read.v1\",\"nn-2eec925147-72f824f0\"]|definition",
+      "[\"nsrs-v-307fc237edcb\",\"vocabulary.read.v1\",\"nn-307fc237ed-4d8fbcf8\"]|definition",
+      "p-031"
+    ],
+    [
+      "[\"nsrs-v-307fc237edcb\",\"vocabulary.read.v1\",\"nn-307fc237ed-4d8fbcf8\"]|passage",
+      "[\"nsrs-v-32364f7c5995\",\"vocabulary.read.v1\",\"nn-32364f7c59-8e458733\"]|definition",
+      "p-032"
+    ],
+    [
+      "[\"nsrs-v-32364f7c5995\",\"vocabulary.read.v1\",\"nn-32364f7c59-8e458733\"]|passage",
+      "[\"nsrs-v-33f8af858fe2\",\"vocabulary.read.v1\",\"nn-33f8af858f-79d415b2\"]|definition",
+      "p-033"
+    ],
+    [
+      "[\"nsrs-v-33f8af858fe2\",\"vocabulary.read.v1\",\"nn-33f8af858f-79d415b2\"]|passage",
+      "[\"nsrs-v-35de05c80f45\",\"vocabulary.read.v1\",\"nn-35de05c80f-1199f350\"]|definition",
+      "p-034"
+    ],
+    [
+      "[\"nsrs-v-35de05c80f45\",\"vocabulary.read.v1\",\"nn-35de05c80f-1199f350\"]|passage",
+      "[\"nsrs-v-37eb9e130c44\",\"vocabulary.read.v1\",\"nn-37eb9e130c-738005f2\"]|definition",
+      "p-035"
+    ],
+    [
+      "[\"nsrs-v-37eb9e130c44\",\"vocabulary.read.v1\",\"nn-37eb9e130c-738005f2\"]|passage",
+      "[\"nsrs-v-399431ef233a\",\"vocabulary.read.v1\",\"nn-399431ef23-9a75b60a\"]|collocation|1",
+      "p-036"
+    ],
+    [
+      "[\"nsrs-v-399431ef233a\",\"vocabulary.read.v1\",\"nn-399431ef23-9a75b60a\"]|collocation|2",
+      "[\"nsrs-v-3b5cf59781ce\",\"vocabulary.read.v1\",\"nn-3b5cf59781-499de2e1\"]|collocation|2",
+      "p-037"
+    ],
+    [
+      "[\"nsrs-v-3b5cf59781ce\",\"vocabulary.read.v1\",\"nn-3b5cf59781-499de2e1\"]|definition",
+      "[\"nsrs-v-3d28dfd81cdd\",\"vocabulary.read.v1\",\"nn-3d28dfd81c-35fa40c4\"]|definition",
+      "p-038"
+    ],
+    [
+      "[\"nsrs-v-3d28dfd81cdd\",\"vocabulary.read.v1\",\"nn-3d28dfd81c-35fa40c4\"]|passage",
+      "[\"nsrs-v-3e6ffe62e0d3\",\"vocabulary.read.v1\",\"nn-3e6ffe62e0-2f9f54cb\"]|definition",
+      "p-039"
+    ],
+    [
+      "[\"nsrs-v-3e6ffe62e0d3\",\"vocabulary.read.v1\",\"nn-3e6ffe62e0-2f9f54cb\"]|passage",
+      "[\"nsrs-v-400d8ec20f6f\",\"vocabulary.read.v1\",\"nn-400d8ec20f-d6999e64\"]|definition",
+      "p-040"
+    ],
+    [
+      "[\"nsrs-v-400d8ec20f6f\",\"vocabulary.read.v1\",\"nn-400d8ec20f-d6999e64\"]|passage",
+      "[\"nsrs-v-41a5114135de\",\"vocabulary.read.v1\",\"nn-41a5114135-95edc06c\"]|definition",
+      "p-041"
+    ],
+    [
+      "[\"nsrs-v-41a5114135de\",\"vocabulary.read.v1\",\"nn-41a5114135-95edc06c\"]|passage",
+      "[\"nsrs-v-44077e4d1dbd\",\"vocabulary.read.v1\",\"nn-44077e4d1d-d142105a\"]|definition",
+      "p-042"
+    ],
+    [
+      "[\"nsrs-v-44077e4d1dbd\",\"vocabulary.read.v1\",\"nn-44077e4d1d-d142105a\"]|passage",
+      "[\"nsrs-v-455db8c9da6f\",\"vocabulary.read.v1\",\"nn-455db8c9da-856ae18e\"]|definition",
+      "p-043"
+    ],
+    [
+      "[\"nsrs-v-455db8c9da6f\",\"vocabulary.read.v1\",\"nn-455db8c9da-856ae18e\"]|passage",
+      "[\"nsrs-v-471812a65c81\",\"vocabulary.read.v1\",\"nn-471812a65c-11d14eb0\"]|definition",
+      "p-044"
+    ],
+    [
+      "[\"nsrs-v-471812a65c81\",\"vocabulary.read.v1\",\"nn-471812a65c-11d14eb0\"]|passage",
+      "[\"nsrs-v-48bce3d39122\",\"vocabulary.read.v1\",\"nn-48bce3d391-f6c84acf\"]|definition",
+      "p-045"
+    ],
+    [
+      "[\"nsrs-v-48bce3d39122\",\"vocabulary.read.v1\",\"nn-48bce3d391-f6c84acf\"]|passage",
+      "[\"nsrs-v-4a8f7ab6459e\",\"vocabulary.read.v1\",\"nn-4a8f7ab645-264b438b\"]|definition",
+      "p-046"
+    ],
+    [
+      "[\"nsrs-v-4a8f7ab6459e\",\"vocabulary.read.v1\",\"nn-4a8f7ab645-264b438b\"]|passage",
+      "[\"nsrs-v-4c110776198a\",\"vocabulary.read.v1\",\"nn-4c11077619-adb17d25\"]|definition",
+      "p-047"
+    ],
+    [
+      "[\"nsrs-v-4c110776198a\",\"vocabulary.read.v1\",\"nn-4c11077619-adb17d25\"]|passage",
+      "[\"nsrs-v-4da8274ed42b\",\"vocabulary.read.v1\",\"nn-4da8274ed4-720d9f4e\"]|passage",
+      "p-048"
+    ],
+    [
+      "[\"nsrs-v-4db305a8dd10\",\"vocabulary.read.v1\",\"nn-4db305a8dd-179bfcb1\"]|definition",
+      "[\"nsrs-v-4fa1208e7734\",\"vocabulary.read.v1\",\"nn-4fa1208e77-1c297c94\"]|definition",
+      "p-049"
+    ],
+    [
+      "[\"nsrs-v-4fa1208e7734\",\"vocabulary.read.v1\",\"nn-4fa1208e77-1c297c94\"]|passage",
+      "[\"nsrs-v-51a499d9a34a\",\"vocabulary.read.v1\",\"nn-51a499d9a3-efa213a8\"]|definition",
+      "p-050"
+    ],
+    [
+      "[\"nsrs-v-51a499d9a34a\",\"vocabulary.read.v1\",\"nn-51a499d9a3-efa213a8\"]|passage",
+      "[\"nsrs-v-52d2e5dd774e\",\"vocabulary.read.v1\",\"nn-52d2e5dd77-89bb2094\"]|definition",
+      "p-051"
+    ],
+    [
+      "[\"nsrs-v-52d2e5dd774e\",\"vocabulary.read.v1\",\"nn-52d2e5dd77-89bb2094\"]|passage",
+      "[\"nsrs-v-54d3c6aaf433\",\"vocabulary.read.v1\",\"nn-54d3c6aaf4-f10f25cc\"]|definition",
+      "p-052"
+    ],
+    [
+      "[\"nsrs-v-54d3c6aaf433\",\"vocabulary.read.v1\",\"nn-54d3c6aaf4-f10f25cc\"]|passage",
+      "[\"nsrs-v-5653f6c80554\",\"vocabulary.read.v1\",\"nn-5653f6c805-f9809c74\"]|definition",
+      "p-053"
+    ],
+    [
+      "[\"nsrs-v-5653f6c80554\",\"vocabulary.read.v1\",\"nn-5653f6c805-f9809c74\"]|passage",
+      "[\"nsrs-v-57e6dab18f8b\",\"vocabulary.read.v1\",\"nn-57e6dab18f-be727d9e\"]|definition",
+      "p-054"
+    ],
+    [
+      "[\"nsrs-v-57e6dab18f8b\",\"vocabulary.read.v1\",\"nn-57e6dab18f-be727d9e\"]|passage",
+      "[\"nsrs-v-59a904c9e3a1\",\"vocabulary.read.v1\",\"nn-59a904c9e3-51ff31de\"]|definition",
+      "p-055"
+    ],
+    [
+      "[\"nsrs-v-59a904c9e3a1\",\"vocabulary.read.v1\",\"nn-59a904c9e3-51ff31de\"]|passage",
+      "[\"nsrs-v-5aed71f24f98\",\"vocabulary.read.v1\",\"nn-5aed71f24f-057d0571\"]|collocation|1",
+      "p-056"
+    ],
+    [
+      "[\"nsrs-v-5aed71f24f98\",\"vocabulary.read.v1\",\"nn-5aed71f24f-057d0571\"]|collocation|2",
+      "[\"nsrs-v-5c75cfc7ef62\",\"vocabulary.read.v1\",\"nn-5c75cfc7ef-4ce6bb36\"]|definition",
+      "p-057"
+    ],
+    [
+      "[\"nsrs-v-5c75cfc7ef62\",\"vocabulary.read.v1\",\"nn-5c75cfc7ef-4ce6bb36\"]|passage",
+      "[\"nsrs-v-5e0671f1bc1b\",\"vocabulary.read.v1\",\"nn-5e0671f1bc-7dd3bded\"]|definition",
+      "p-058"
+    ],
+    [
+      "[\"nsrs-v-5e0671f1bc1b\",\"vocabulary.read.v1\",\"nn-5e0671f1bc-7dd3bded\"]|passage",
+      "[\"nsrs-v-5fbbec035cc9\",\"vocabulary.read.v1\",\"nn-5fbbec035c-df274e9c\"]|definition",
+      "p-059"
+    ],
+    [
+      "[\"nsrs-v-5fbbec035cc9\",\"vocabulary.read.v1\",\"nn-5fbbec035c-df274e9c\"]|passage",
+      "[\"nsrs-v-60f0c5c122fb\",\"vocabulary.read.v1\",\"nn-60f0c5c122-ecc8a156\"]|definition",
+      "p-060"
+    ],
+    [
+      "[\"nsrs-v-60f0c5c122fb\",\"vocabulary.read.v1\",\"nn-60f0c5c122-ecc8a156\"]|passage",
+      "[\"nsrs-v-623e54dd4beb\",\"vocabulary.read.v1\",\"nn-623e54dd4b-7380fa63\"]|definition",
+      "p-061"
+    ],
+    [
+      "[\"nsrs-v-623e54dd4beb\",\"vocabulary.read.v1\",\"nn-623e54dd4b-7380fa63\"]|passage",
+      "[\"nsrs-v-642bee2cf3e2\",\"vocabulary.read.v1\",\"nn-642bee2cf3-7a1d3ca0\"]|definition",
+      "p-062"
+    ],
+    [
+      "[\"nsrs-v-642bee2cf3e2\",\"vocabulary.read.v1\",\"nn-642bee2cf3-7a1d3ca0\"]|passage",
+      "[\"nsrs-v-65e78e8188ce\",\"vocabulary.read.v1\",\"nn-65e78e8188-4102bf83\"]|definition",
+      "p-063"
+    ],
+    [
+      "[\"nsrs-v-65e78e8188ce\",\"vocabulary.read.v1\",\"nn-65e78e8188-4102bf83\"]|passage",
+      "[\"nsrs-v-67f0c989c4db\",\"vocabulary.read.v1\",\"nn-67f0c989c4-5b2e3988\"]|definition",
+      "p-064"
+    ],
+    [
+      "[\"nsrs-v-67f0c989c4db\",\"vocabulary.read.v1\",\"nn-67f0c989c4-5b2e3988\"]|passage",
+      "[\"nsrs-v-69be1d8922cf\",\"vocabulary.read.v1\",\"nn-69be1d8922-66cfc4a1\"]|definition",
+      "p-065"
+    ],
+    [
+      "[\"nsrs-v-69be1d8922cf\",\"vocabulary.read.v1\",\"nn-69be1d8922-66cfc4a1\"]|passage",
+      "[\"nsrs-v-6b754a7f902c\",\"vocabulary.read.v1\",\"nn-6b754a7f90-a637871c\"]|definition",
+      "p-066"
+    ],
+    [
+      "[\"nsrs-v-6b754a7f902c\",\"vocabulary.read.v1\",\"nn-6b754a7f90-a637871c\"]|passage",
+      "[\"nsrs-v-6d138e5a0ce1\",\"vocabulary.read.v1\",\"nn-6d138e5a0c-6035fe13\"]|passage",
+      "p-067"
+    ],
+    [
+      "[\"nsrs-v-6d1546c5de6f\",\"vocabulary.read.v1\",\"nn-6d1546c5de-1b123882\"]|collocation|0",
+      "[\"nsrs-v-6e998a010eb8\",\"vocabulary.read.v1\",\"nn-6e998a010e-ed1bfb1e\"]|definition",
+      "p-068"
+    ],
+    [
+      "[\"nsrs-v-6e998a010eb8\",\"vocabulary.read.v1\",\"nn-6e998a010e-ed1bfb1e\"]|passage",
+      "[\"nsrs-v-701f0e2cb790\",\"vocabulary.read.v1\",\"nn-701f0e2cb7-6f0fb196\"]|definition",
+      "p-069"
+    ],
+    [
+      "[\"nsrs-v-701f0e2cb790\",\"vocabulary.read.v1\",\"nn-701f0e2cb7-6f0fb196\"]|passage",
+      "[\"nsrs-v-71cff7529d32\",\"vocabulary.read.v1\",\"nn-71cff7529d-db7df37f\"]|definition",
+      "p-070"
+    ],
+    [
+      "[\"nsrs-v-71cff7529d32\",\"vocabulary.read.v1\",\"nn-71cff7529d-db7df37f\"]|passage",
+      "[\"nsrs-v-736b321b49d9\",\"vocabulary.read.v1\",\"nn-736b321b49-b3a3f65f\"]|definition",
+      "p-071"
+    ],
+    [
+      "[\"nsrs-v-736b321b49d9\",\"vocabulary.read.v1\",\"nn-736b321b49-b3a3f65f\"]|passage",
+      "[\"nsrs-v-747c37049fa2\",\"vocabulary.read.v1\",\"nn-747c37049f-6315b3b8\"]|collocation|2",
+      "p-072"
+    ],
+    [
+      "[\"nsrs-v-747c37049fa2\",\"vocabulary.read.v1\",\"nn-747c37049f-6315b3b8\"]|definition",
+      "[\"nsrs-v-761bbfe75f69\",\"vocabulary.read.v1\",\"nn-761bbfe75f-b09ce179\"]|definition",
+      "p-073"
+    ],
+    [
+      "[\"nsrs-v-761bbfe75f69\",\"vocabulary.read.v1\",\"nn-761bbfe75f-b09ce179\"]|passage",
+      "[\"nsrs-v-77ffe003f558\",\"vocabulary.read.v1\",\"nn-77ffe003f5-9aef9f89\"]|definition",
+      "p-074"
+    ],
+    [
+      "[\"nsrs-v-77ffe003f558\",\"vocabulary.read.v1\",\"nn-77ffe003f5-9aef9f89\"]|passage",
+      "[\"nsrs-v-795e5abb35f4\",\"vocabulary.read.v1\",\"nn-795e5abb35-531fd315\"]|definition",
+      "p-075"
+    ],
+    [
+      "[\"nsrs-v-795e5abb35f4\",\"vocabulary.read.v1\",\"nn-795e5abb35-531fd315\"]|passage",
+      "[\"nsrs-v-7affda71cf4c\",\"vocabulary.read.v1\",\"nn-7affda71cf-21ca95bc\"]|definition",
+      "p-076"
+    ],
+    [
+      "[\"nsrs-v-7affda71cf4c\",\"vocabulary.read.v1\",\"nn-7affda71cf-21ca95bc\"]|passage",
+      "[\"nsrs-v-7c5b7a0da607\",\"vocabulary.read.v1\",\"nn-7c5b7a0da6-d25f15d3\"]|definition",
+      "p-077"
+    ],
+    [
+      "[\"nsrs-v-7c5b7a0da607\",\"vocabulary.read.v1\",\"nn-7c5b7a0da6-d25f15d3\"]|passage",
+      "[\"nsrs-v-7e246963e006\",\"vocabulary.read.v1\",\"nn-7e246963e0-1e75fcb4\"]|definition",
+      "p-078"
+    ],
+    [
+      "[\"nsrs-v-7e246963e006\",\"vocabulary.read.v1\",\"nn-7e246963e0-1e75fcb4\"]|passage",
+      "[\"nsrs-v-7f70c7c21070\",\"vocabulary.read.v1\",\"nn-7f70c7c210-293120d1\"]|definition",
+      "p-079"
+    ],
+    [
+      "[\"nsrs-v-7f70c7c21070\",\"vocabulary.read.v1\",\"nn-7f70c7c210-293120d1\"]|passage",
+      "[\"nsrs-v-80f989a93ae2\",\"vocabulary.read.v1\",\"nn-80f989a93a-8c01cbdb\"]|definition",
+      "p-080"
+    ],
+    [
+      "[\"nsrs-v-80f989a93ae2\",\"vocabulary.read.v1\",\"nn-80f989a93a-8c01cbdb\"]|passage",
+      "[\"nsrs-v-82dc08c85a04\",\"vocabulary.read.v1\",\"nn-82dc08c85a-b3c5f894\"]|definition",
+      "p-081"
+    ],
+    [
+      "[\"nsrs-v-82dc08c85a04\",\"vocabulary.read.v1\",\"nn-82dc08c85a-b3c5f894\"]|passage",
+      "[\"nsrs-v-841bb4409c1c\",\"vocabulary.read.v1\",\"nn-841bb4409c-538467a7\"]|definition",
+      "p-082"
+    ],
+    [
+      "[\"nsrs-v-841bb4409c1c\",\"vocabulary.read.v1\",\"nn-841bb4409c-538467a7\"]|passage",
+      "[\"nsrs-v-8566fe498742\",\"vocabulary.read.v1\",\"nn-8566fe4987-83251899\"]|definition",
+      "p-083"
+    ],
+    [
+      "[\"nsrs-v-8566fe498742\",\"vocabulary.read.v1\",\"nn-8566fe4987-83251899\"]|passage",
+      "[\"nsrs-v-86f26870b6b1\",\"vocabulary.read.v1\",\"nn-86f26870b6-e3d60f01\"]|definition",
+      "p-084"
+    ],
+    [
+      "[\"nsrs-v-86f26870b6b1\",\"vocabulary.read.v1\",\"nn-86f26870b6-e3d60f01\"]|passage",
+      "[\"nsrs-v-88cbb2bb19a2\",\"vocabulary.read.v1\",\"nn-88cbb2bb19-2ad4ae14\"]|definition",
+      "p-085"
+    ],
+    [
+      "[\"nsrs-v-88cbb2bb19a2\",\"vocabulary.read.v1\",\"nn-88cbb2bb19-2ad4ae14\"]|passage",
+      "[\"nsrs-v-8a3e1b743c4e\",\"vocabulary.read.v1\",\"nn-8a3e1b743c-ba854f4f\"]|definition",
+      "p-086"
+    ],
+    [
+      "[\"nsrs-v-8a3e1b743c4e\",\"vocabulary.read.v1\",\"nn-8a3e1b743c-ba854f4f\"]|passage",
+      "[\"nsrs-v-8bf833ca3464\",\"vocabulary.read.v1\",\"nn-8bf833ca34-0398ecd9\"]|definition",
+      "p-087"
+    ],
+    [
+      "[\"nsrs-v-8bf833ca3464\",\"vocabulary.read.v1\",\"nn-8bf833ca34-0398ecd9\"]|passage",
+      "[\"nsrs-v-8e2e5154d628\",\"vocabulary.read.v1\",\"nn-8e2e5154d6-3fb7f373\"]|definition",
+      "p-088"
+    ],
+    [
+      "[\"nsrs-v-8e2e5154d628\",\"vocabulary.read.v1\",\"nn-8e2e5154d6-3fb7f373\"]|passage",
+      "[\"nsrs-v-8f79b761a230\",\"vocabulary.read.v1\",\"nn-8f79b761a2-d245b1e2\"]|definition",
+      "p-089"
+    ],
+    [
+      "[\"nsrs-v-8f79b761a230\",\"vocabulary.read.v1\",\"nn-8f79b761a2-d245b1e2\"]|passage",
+      "[\"nsrs-v-90e19ed7d866\",\"vocabulary.read.v1\",\"nn-90e19ed7d8-c1217578\"]|definition",
+      "p-090"
+    ],
+    [
+      "[\"nsrs-v-90e19ed7d866\",\"vocabulary.read.v1\",\"nn-90e19ed7d8-c1217578\"]|passage",
+      "[\"nsrs-v-927faf7e6aa7\",\"vocabulary.read.v1\",\"nn-927faf7e6a-488ec359\"]|definition",
+      "p-091"
+    ],
+    [
+      "[\"nsrs-v-927faf7e6aa7\",\"vocabulary.read.v1\",\"nn-927faf7e6a-488ec359\"]|passage",
+      "[\"nsrs-v-93cd5c5287c5\",\"vocabulary.read.v1\",\"nn-93cd5c5287-27ff7506\"]|collocation|2",
+      "p-092"
+    ],
+    [
+      "[\"nsrs-v-93cd5c5287c5\",\"vocabulary.read.v1\",\"nn-93cd5c5287-27ff7506\"]|definition",
+      "[\"nsrs-v-95ca84d40e61\",\"vocabulary.read.v1\",\"nn-95ca84d40e-3f45435b\"]|definition",
+      "p-093"
+    ],
+    [
+      "[\"nsrs-v-95ca84d40e61\",\"vocabulary.read.v1\",\"nn-95ca84d40e-3f45435b\"]|passage",
+      "[\"nsrs-v-981038ac87a0\",\"vocabulary.read.v1\",\"nn-981038ac87-852b5361\"]|definition",
+      "p-094"
+    ],
+    [
+      "[\"nsrs-v-981038ac87a0\",\"vocabulary.read.v1\",\"nn-981038ac87-852b5361\"]|passage",
+      "[\"nsrs-v-99d4a8173367\",\"vocabulary.read.v1\",\"nn-99d4a81733-179ede55\"]|definition",
+      "p-095"
+    ],
+    [
+      "[\"nsrs-v-99d4a8173367\",\"vocabulary.read.v1\",\"nn-99d4a81733-179ede55\"]|passage",
+      "[\"nsrs-v-9b3d06182e37\",\"vocabulary.read.v1\",\"nn-9b3d06182e-27a448ff\"]|definition",
+      "p-096"
+    ],
+    [
+      "[\"nsrs-v-9b3d06182e37\",\"vocabulary.read.v1\",\"nn-9b3d06182e-27a448ff\"]|passage",
+      "[\"nsrs-v-9c97dfb6ad48\",\"vocabulary.read.v1\",\"nn-9c97dfb6ad-3fa1cfaa\"]|definition",
+      "p-097"
+    ],
+    [
+      "[\"nsrs-v-9c97dfb6ad48\",\"vocabulary.read.v1\",\"nn-9c97dfb6ad-3fa1cfaa\"]|passage",
+      "[\"nsrs-v-9e03e28f761e\",\"vocabulary.read.v1\",\"nn-9e03e28f76-6d7d5cc3\"]|definition",
+      "p-098"
+    ],
+    [
+      "[\"nsrs-v-9e03e28f761e\",\"vocabulary.read.v1\",\"nn-9e03e28f76-6d7d5cc3\"]|passage",
+      "[\"nsrs-v-9f6d45f59622\",\"vocabulary.read.v1\",\"nn-9f6d45f596-558cce26\"]|definition",
+      "p-099"
+    ],
+    [
+      "[\"nsrs-v-9f6d45f59622\",\"vocabulary.read.v1\",\"nn-9f6d45f596-558cce26\"]|passage",
+      "[\"nsrs-v-a18efa27b368\",\"vocabulary.read.v1\",\"nn-a18efa27b3-f2a4aa72\"]|definition",
+      "p-100"
+    ],
+    [
+      "[\"nsrs-v-a18efa27b368\",\"vocabulary.read.v1\",\"nn-a18efa27b3-f2a4aa72\"]|passage",
+      "[\"nsrs-v-a3518d38d7a5\",\"vocabulary.read.v1\",\"nn-a3518d38d7-82014681\"]|definition",
+      "p-101"
+    ],
+    [
+      "[\"nsrs-v-a3518d38d7a5\",\"vocabulary.read.v1\",\"nn-a3518d38d7-82014681\"]|passage",
+      "[\"nsrs-v-a4ddeda7d1eb\",\"vocabulary.read.v1\",\"nn-a4ddeda7d1-780ddb66\"]|passage",
+      "p-102"
+    ],
+    [
+      "[\"nsrs-v-a4de65968cd9\",\"vocabulary.read.v1\",\"nn-a4de65968c-27ef8826\"]|collocation|0",
+      "[\"nsrs-v-a62d853b9993\",\"vocabulary.read.v1\",\"nn-a62d853b99-67b2eed4\"]|definition",
+      "p-103"
+    ],
+    [
+      "[\"nsrs-v-a62d853b9993\",\"vocabulary.read.v1\",\"nn-a62d853b99-67b2eed4\"]|passage",
+      "[\"nsrs-v-a77b102a24ca\",\"vocabulary.read.v1\",\"nn-a77b102a24-b764c93b\"]|definition",
+      "p-104"
+    ],
+    [
+      "[\"nsrs-v-a77b102a24ca\",\"vocabulary.read.v1\",\"nn-a77b102a24-b764c93b\"]|passage",
+      "[\"nsrs-v-a9c8e41f2b02\",\"vocabulary.read.v1\",\"nn-a9c8e41f2b-76ee1ef5\"]|definition",
+      "p-105"
+    ],
+    [
+      "[\"nsrs-v-a9c8e41f2b02\",\"vocabulary.read.v1\",\"nn-a9c8e41f2b-76ee1ef5\"]|passage",
+      "[\"nsrs-v-ab428212cd00\",\"vocabulary.read.v1\",\"nn-ab428212cd-77048504\"]|collocation|1",
+      "p-106"
+    ],
+    [
+      "[\"nsrs-v-ab428212cd00\",\"vocabulary.read.v1\",\"nn-ab428212cd-77048504\"]|collocation|2",
+      "[\"nsrs-v-ad28b721814a\",\"vocabulary.read.v1\",\"nn-ad28b72181-ddf22866\"]|definition",
+      "p-107"
+    ],
+    [
+      "[\"nsrs-v-ad28b721814a\",\"vocabulary.read.v1\",\"nn-ad28b72181-ddf22866\"]|passage",
+      "[\"nsrs-v-aee3d0f09d31\",\"vocabulary.read.v1\",\"nn-aee3d0f09d-c7020619\"]|collocation|2",
+      "p-108"
+    ],
+    [
+      "[\"nsrs-v-aee3d0f09d31\",\"vocabulary.read.v1\",\"nn-aee3d0f09d-c7020619\"]|definition",
+      "[\"nsrs-v-b0660d82da3e\",\"vocabulary.read.v1\",\"nn-b0660d82da-b7c0e191\"]|definition",
+      "p-109"
+    ],
+    [
+      "[\"nsrs-v-b0660d82da3e\",\"vocabulary.read.v1\",\"nn-b0660d82da-b7c0e191\"]|passage",
+      "[\"nsrs-v-b1a23d0aa306\",\"vocabulary.read.v1\",\"nn-b1a23d0aa3-6001b3a8\"]|collocation|2",
+      "p-110"
+    ],
+    [
+      "[\"nsrs-v-b1a23d0aa306\",\"vocabulary.read.v1\",\"nn-b1a23d0aa3-6001b3a8\"]|definition",
+      "[\"nsrs-v-b3649fce84e7\",\"vocabulary.read.v1\",\"nn-b3649fce84-f43f1fc8\"]|definition",
+      "p-111"
+    ],
+    [
+      "[\"nsrs-v-b3649fce84e7\",\"vocabulary.read.v1\",\"nn-b3649fce84-f43f1fc8\"]|passage",
+      "[\"nsrs-v-b4ee4485899d\",\"vocabulary.read.v1\",\"nn-b4ee448589-332df59d\"]|definition",
+      "p-112"
+    ],
+    [
+      "[\"nsrs-v-b4ee4485899d\",\"vocabulary.read.v1\",\"nn-b4ee448589-332df59d\"]|passage",
+      "[\"nsrs-v-b687b564fce8\",\"vocabulary.read.v1\",\"nn-b687b564fc-525e7978\"]|definition",
+      "p-113"
+    ],
+    [
+      "[\"nsrs-v-b687b564fce8\",\"vocabulary.read.v1\",\"nn-b687b564fc-525e7978\"]|passage",
+      "[\"nsrs-v-b7e4ccc28eda\",\"vocabulary.read.v1\",\"nn-b7e4ccc28e-8e8e3101\"]|collocation|2",
+      "p-114"
+    ],
+    [
+      "[\"nsrs-v-b7e4ccc28eda\",\"vocabulary.read.v1\",\"nn-b7e4ccc28e-8e8e3101\"]|definition",
+      "[\"nsrs-v-b938a5885557\",\"vocabulary.read.v1\",\"nn-b938a58855-d70d5ad7\"]|definition",
+      "p-115"
+    ],
+    [
+      "[\"nsrs-v-b938a5885557\",\"vocabulary.read.v1\",\"nn-b938a58855-d70d5ad7\"]|passage",
+      "[\"nsrs-v-ba851c7031a6\",\"vocabulary.read.v1\",\"nn-ba851c7031-21b397dc\"]|definition",
+      "p-116"
+    ],
+    [
+      "[\"nsrs-v-ba851c7031a6\",\"vocabulary.read.v1\",\"nn-ba851c7031-21b397dc\"]|passage",
+      "[\"nsrs-v-bc46152c49cb\",\"vocabulary.read.v1\",\"nn-bc46152c49-fe891689\"]|definition",
+      "p-117"
+    ],
+    [
+      "[\"nsrs-v-bc46152c49cb\",\"vocabulary.read.v1\",\"nn-bc46152c49-fe891689\"]|passage",
+      "[\"nsrs-v-bdf7aa72af4f\",\"vocabulary.read.v1\",\"nn-bdf7aa72af-1288d798\"]|definition",
+      "p-118"
+    ],
+    [
+      "[\"nsrs-v-bdf7aa72af4f\",\"vocabulary.read.v1\",\"nn-bdf7aa72af-1288d798\"]|passage",
+      "[\"nsrs-v-bfe4d8728f5e\",\"vocabulary.read.v1\",\"nn-bfe4d8728f-5cb6f839\"]|definition",
+      "p-119"
+    ],
+    [
+      "[\"nsrs-v-bfe4d8728f5e\",\"vocabulary.read.v1\",\"nn-bfe4d8728f-5cb6f839\"]|passage",
+      "[\"nsrs-v-c1af2a447329\",\"vocabulary.read.v1\",\"nn-c1af2a4473-3faad014\"]|passage",
+      "p-120"
+    ],
+    [
+      "[\"nsrs-v-c1b50cc00763\",\"vocabulary.read.v1\",\"nn-c1b50cc007-13e77ec9\"]|collocation|0",
+      "[\"nsrs-v-c30df2de6467\",\"vocabulary.read.v1\",\"nn-c30df2de64-fdc345de\"]|collocation|2",
+      "p-121"
+    ],
+    [
+      "[\"nsrs-v-c30df2de6467\",\"vocabulary.read.v1\",\"nn-c30df2de64-fdc345de\"]|definition",
+      "[\"nsrs-v-c52d71626baf\",\"vocabulary.read.v1\",\"nn-c52d71626b-c6f3e3dd\"]|passage",
+      "p-122"
+    ],
+    [
+      "[\"nsrs-v-c541918837eb\",\"vocabulary.read.v1\",\"nn-c541918837-a9ede4d1\"]|collocation|0",
+      "[\"nsrs-v-c70226eec271\",\"vocabulary.read.v1\",\"nn-c70226eec2-70b77715\"]|definition",
+      "p-123"
+    ],
+    [
+      "[\"nsrs-v-c70226eec271\",\"vocabulary.read.v1\",\"nn-c70226eec2-70b77715\"]|passage",
+      "[\"nsrs-v-c86b8d707f54\",\"vocabulary.read.v1\",\"nn-c86b8d707f-72294196\"]|definition",
+      "p-124"
+    ],
+    [
+      "[\"nsrs-v-c86b8d707f54\",\"vocabulary.read.v1\",\"nn-c86b8d707f-72294196\"]|passage",
+      "[\"nsrs-v-ca3fa3944ccd\",\"vocabulary.read.v1\",\"nn-ca3fa3944c-4ca5b479\"]|definition",
+      "p-125"
+    ],
+    [
+      "[\"nsrs-v-ca3fa3944ccd\",\"vocabulary.read.v1\",\"nn-ca3fa3944c-4ca5b479\"]|passage",
+      "[\"nsrs-v-cc05bea1ed7e\",\"vocabulary.read.v1\",\"nn-cc05bea1ed-1df41348\"]|definition",
+      "p-126"
+    ],
+    [
+      "[\"nsrs-v-cc05bea1ed7e\",\"vocabulary.read.v1\",\"nn-cc05bea1ed-1df41348\"]|passage",
+      "[\"nsrs-v-cdc35f49721d\",\"vocabulary.read.v1\",\"nn-cdc35f4972-7dc85238\"]|definition",
+      "p-127"
+    ],
+    [
+      "[\"nsrs-v-cdc35f49721d\",\"vocabulary.read.v1\",\"nn-cdc35f4972-7dc85238\"]|passage",
+      "[\"nsrs-v-cf25383031a1\",\"vocabulary.read.v1\",\"nn-cf25383031-405c0a50\"]|definition",
+      "p-128"
+    ],
+    [
+      "[\"nsrs-v-cf25383031a1\",\"vocabulary.read.v1\",\"nn-cf25383031-405c0a50\"]|passage",
+      "[\"nsrs-v-d120ae0afe58\",\"vocabulary.read.v1\",\"nn-d120ae0afe-b105204d\"]|definition",
+      "p-129"
+    ],
+    [
+      "[\"nsrs-v-d120ae0afe58\",\"vocabulary.read.v1\",\"nn-d120ae0afe-b105204d\"]|passage",
+      "[\"nsrs-v-d3005d259042\",\"vocabulary.read.v1\",\"nn-d3005d2590-8d20f68a\"]|definition",
+      "p-130"
+    ],
+    [
+      "[\"nsrs-v-d3005d259042\",\"vocabulary.read.v1\",\"nn-d3005d2590-8d20f68a\"]|passage",
+      "[\"nsrs-v-d50c5ba5c9a1\",\"vocabulary.read.v1\",\"nn-d50c5ba5c9-985662c6\"]|passage",
+      "p-131"
+    ],
+    [
+      "[\"nsrs-v-d50d2f7bc18a\",\"vocabulary.read.v1\",\"nn-d50d2f7bc1-3d984859\"]|collocation|0",
+      "[\"nsrs-v-d6b488e77347\",\"vocabulary.read.v1\",\"nn-d6b488e773-a8836c71\"]|definition",
+      "p-132"
+    ],
+    [
+      "[\"nsrs-v-d6b488e77347\",\"vocabulary.read.v1\",\"nn-d6b488e773-a8836c71\"]|passage",
+      "[\"nsrs-v-d85d510ae244\",\"vocabulary.read.v1\",\"nn-d85d510ae2-4bc75455\"]|collocation|0",
+      "p-133"
+    ],
+    [
+      "[\"nsrs-v-d85d510ae244\",\"vocabulary.read.v1\",\"nn-d85d510ae2-4bc75455\"]|collocation|1",
+      "[\"nsrs-v-da09e9feac0f\",\"vocabulary.read.v1\",\"nn-da09e9feac-25be008f\"]|definition",
+      "p-134"
+    ],
+    [
+      "[\"nsrs-v-da09e9feac0f\",\"vocabulary.read.v1\",\"nn-da09e9feac-25be008f\"]|passage",
+      "[\"nsrs-v-db71db763984\",\"vocabulary.read.v1\",\"nn-db71db7639-7bd84c42\"]|collocation|2",
+      "p-135"
+    ],
+    [
+      "[\"nsrs-v-db71db763984\",\"vocabulary.read.v1\",\"nn-db71db7639-7bd84c42\"]|definition",
+      "[\"nsrs-v-dcdb5e56416e\",\"vocabulary.read.v1\",\"nn-dcdb5e5641-68d0c13d\"]|definition",
+      "p-136"
+    ],
+    [
+      "[\"nsrs-v-dcdb5e56416e\",\"vocabulary.read.v1\",\"nn-dcdb5e5641-68d0c13d\"]|passage",
+      "[\"nsrs-v-de6bd7047c7b\",\"vocabulary.read.v1\",\"nn-de6bd7047c-6ad1ba0a\"]|definition",
+      "p-137"
+    ],
+    [
+      "[\"nsrs-v-de6bd7047c7b\",\"vocabulary.read.v1\",\"nn-de6bd7047c-6ad1ba0a\"]|passage",
+      "[\"nsrs-v-e0543d1c17b5\",\"vocabulary.read.v1\",\"nn-e0543d1c17-01b0f98f\"]|definition",
+      "p-138"
+    ],
+    [
+      "[\"nsrs-v-e0543d1c17b5\",\"vocabulary.read.v1\",\"nn-e0543d1c17-01b0f98f\"]|passage",
+      "[\"nsrs-v-e1fb68ebac78\",\"vocabulary.read.v1\",\"nn-e1fb68ebac-ed2cf534\"]|definition",
+      "p-139"
+    ],
+    [
+      "[\"nsrs-v-e1fb68ebac78\",\"vocabulary.read.v1\",\"nn-e1fb68ebac-ed2cf534\"]|passage",
+      "[\"nsrs-v-e3a2990bb2f7\",\"vocabulary.read.v1\",\"nn-e3a2990bb2-0d0eab81\"]|definition",
+      "p-140"
+    ],
+    [
+      "[\"nsrs-v-e3a2990bb2f7\",\"vocabulary.read.v1\",\"nn-e3a2990bb2-0d0eab81\"]|passage",
+      "[\"nsrs-v-e4e0d807ef01\",\"vocabulary.read.v1\",\"nn-e4e0d807ef-dd941e45\"]|definition",
+      "p-141"
+    ],
+    [
+      "[\"nsrs-v-e4e0d807ef01\",\"vocabulary.read.v1\",\"nn-e4e0d807ef-dd941e45\"]|passage",
+      "[\"nsrs-v-e62f921d833d\",\"vocabulary.read.v1\",\"nn-e62f921d83-e3ff54d6\"]|definition",
+      "p-142"
+    ],
+    [
+      "[\"nsrs-v-e62f921d833d\",\"vocabulary.read.v1\",\"nn-e62f921d83-e3ff54d6\"]|passage",
+      "[\"nsrs-v-e7e66d290690\",\"vocabulary.read.v1\",\"nn-e7e66d2906-676a9858\"]|definition",
+      "p-143"
+    ],
+    [
+      "[\"nsrs-v-e7e66d290690\",\"vocabulary.read.v1\",\"nn-e7e66d2906-676a9858\"]|passage",
+      "[\"nsrs-v-e934360e766c\",\"vocabulary.read.v1\",\"nn-e934360e76-e8f64c08\"]|definition",
+      "p-144"
+    ],
+    [
+      "[\"nsrs-v-e934360e766c\",\"vocabulary.read.v1\",\"nn-e934360e76-e8f64c08\"]|passage",
+      "[\"nsrs-v-ea6ba166cc49\",\"vocabulary.read.v1\",\"nn-ea6ba166cc-3e533e78\"]|definition",
+      "p-145"
+    ],
+    [
+      "[\"nsrs-v-ea6ba166cc49\",\"vocabulary.read.v1\",\"nn-ea6ba166cc-3e533e78\"]|passage",
+      "[\"nsrs-v-ec1582bf5791\",\"vocabulary.read.v1\",\"nn-ec1582bf57-2d89ef60\"]|definition",
+      "p-146"
+    ],
+    [
+      "[\"nsrs-v-ec1582bf5791\",\"vocabulary.read.v1\",\"nn-ec1582bf57-2d89ef60\"]|passage",
+      "[\"nsrs-v-edb660fea463\",\"vocabulary.read.v1\",\"nn-edb660fea4-30b98aff\"]|definition",
+      "p-147"
+    ],
+    [
+      "[\"nsrs-v-edb660fea463\",\"vocabulary.read.v1\",\"nn-edb660fea4-30b98aff\"]|passage",
+      "[\"nsrs-v-ef0e4db9625c\",\"vocabulary.read.v1\",\"nn-ef0e4db962-1d7d0853\"]|collocation|1",
+      "p-148"
+    ],
+    [
+      "[\"nsrs-v-ef0e4db9625c\",\"vocabulary.read.v1\",\"nn-ef0e4db962-1d7d0853\"]|collocation|2",
+      "[\"nsrs-v-f0d0e4c70c67\",\"vocabulary.read.v1\",\"nn-f0d0e4c70c-57544a2d\"]|definition",
+      "p-149"
+    ],
+    [
+      "[\"nsrs-v-f0d0e4c70c67\",\"vocabulary.read.v1\",\"nn-f0d0e4c70c-57544a2d\"]|passage",
+      "[\"nsrs-v-f2ae71e78cb0\",\"vocabulary.read.v1\",\"nn-f2ae71e78c-5dc83cc7\"]|definition",
+      "p-150"
+    ],
+    [
+      "[\"nsrs-v-f2ae71e78cb0\",\"vocabulary.read.v1\",\"nn-f2ae71e78c-5dc83cc7\"]|passage",
+      "[\"nsrs-v-f461185fc04b\",\"vocabulary.read.v1\",\"nn-f461185fc0-4e79471f\"]|definition",
+      "p-151"
+    ],
+    [
+      "[\"nsrs-v-f461185fc04b\",\"vocabulary.read.v1\",\"nn-f461185fc0-4e79471f\"]|passage",
+      "[\"nsrs-v-f5f2f85fbf31\",\"vocabulary.read.v1\",\"nn-f5f2f85fbf-de83fca6\"]|passage",
+      "p-152"
+    ],
+    [
+      "[\"nsrs-v-f5f308025107\",\"vocabulary.read.v1\",\"nn-f5f3080251-dfa13899\"]|definition",
+      "[\"nsrs-v-f7775d45d194\",\"vocabulary.read.v1\",\"nn-f7775d45d1-c8f76f2e\"]|definition",
+      "p-153"
+    ],
+    [
+      "[\"nsrs-v-f7775d45d194\",\"vocabulary.read.v1\",\"nn-f7775d45d1-c8f76f2e\"]|passage",
+      "[\"nsrs-v-f957d8ce12cc\",\"vocabulary.read.v1\",\"nn-f957d8ce12-84a37ab2\"]|definition",
+      "p-154"
+    ],
+    [
+      "[\"nsrs-v-f957d8ce12cc\",\"vocabulary.read.v1\",\"nn-f957d8ce12-84a37ab2\"]|passage",
+      "[\"nsrs-v-fb34800fe3d5\",\"vocabulary.read.v1\",\"nn-fb34800fe3-d9765c93\"]|definition",
+      "p-155"
+    ],
+    [
+      "[\"nsrs-v-fb34800fe3d5\",\"vocabulary.read.v1\",\"nn-fb34800fe3-d9765c93\"]|passage",
+      "[\"nsrs-v-fcc1104c4919\",\"vocabulary.read.v1\",\"nn-fcc1104c49-59ca55f4\"]|definition",
+      "p-156"
+    ],
+    [
+      "[\"nsrs-v-fcc1104c4919\",\"vocabulary.read.v1\",\"nn-fcc1104c49-59ca55f4\"]|passage",
+      "[\"nsrs-v-fe36a4c8eb36\",\"vocabulary.read.v1\",\"nn-fe36a4c8eb-33ef1646\"]|definition",
+      "p-157"
+    ],
+    [
+      "[\"nsrs-v-fe36a4c8eb36\",\"vocabulary.read.v1\",\"nn-fe36a4c8eb-33ef1646\"]|passage",
+      "[\"nsrs-v-fffccb65b467\",\"vocabulary.read.v1\",\"nn-fffccb65b4-d6ca940c\"]|passage",
+      "p-158"
+    ]
+  ],
+  "extraTextIndex": {},
+  "totals": {
+    "entries": 23799,
+    "kanji": 2400,
+    "passages": 31445,
+    "coreChunks": 7,
+    "shards": 159,
+    "totalGzipBytes": 26204157,
+    "totalJsonBytes": 163558042,
+    "maxCoreChunkJsonBytes": 999992,
+    "maxShardJsonBytes": 999956
+  },
+  "attribution": {
+    "jmdict": "JMdict, Electronic Dictionary Research and Development Group (EDRDG)",
+    "kanjidic": "KANJIDIC2, Electronic Dictionary Research and Development Group (EDRDG)",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://www.edrdg.org/edrdg/newlic.html"
+  },
+  "jmdictPin": {
+    "release": "3.6.2+20260803141815",
+    "repo": "scriptin/jmdict-simplified",
+    "version": "3.6.2",
+    "dictionaryDate": "2026-08-03",
+    "databaseVersion": "2026-215",
+    "licence": "CC BY-SA 4.0",
+    "jmdictSha256": "1806d2817215ebe7ded997c8dac4831a3335d83ed12f321ac869a97e745d3a5c",
+    "kanjidicSha256": "5dfb850ee88c7bccecf4694cc4d7b1338e608440c5edcb8fefc93216b3471fe6"
+  },
+  "coverage": {
+    "passage": {
+      "content": 371806,
+      "resolved": 365848,
+      "ratio": 0.983976
+    },
+    "definition": {
+      "content": 52987,
+      "resolved": 52611,
+      "ratio": 0.992904
+    },
+    "collocation": {
+      "content": 29501,
+      "resolved": 28052,
+      "ratio": 0.950883
+    }
+  },
+  "source": {
+    "catalogSha256": "1491528c8503cff43e391e9ba0075ef394825d839f8d493576eef9156b979f9a",
+    "jmdictSha256": "1806d2817215ebe7ded997c8dac4831a3335d83ed12f321ac869a97e745d3a5c",
+    "kanjidicSha256": "5dfb850ee88c7bccecf4694cc4d7b1338e608440c5edcb8fefc93216b3471fe6",
+    "jmdictRelease": "3.6.2+20260803141815",
+    "reviewedReadings": {
+      "ledgerSha256": "0a5cebdadff53faaaace7b7f9bc52be4394ff7b52273afa7b76393d2647dcc8f",
+      "catalogSha256": "1491528c8503cff43e391e9ba0075ef394825d839f8d493576eef9156b979f9a",
+      "jmdictSha256": "1806d2817215ebe7ded997c8dac4831a3335d83ed12f321ac869a97e745d3a5c",
+      "jmdictRelease": "3.6.2+20260803141815",
+      "reviewedSpans": 1777,
+      "surfaceReadingPairs": 436,
+      "candidateEntries": 413,
+      "uniqueSpans": 1729,
+      "ambiguousSpans": 0,
+      "missingSpans": 48,
+      "entriesAdded": 387,
+      "entriesAlreadyIncluded": 26
+    }
+  }
+}

@@ -11,17 +11,13 @@
 #kanji-quest-door::after,                                   /* quests: the door on the 職業 word page */
 [id^='kanji-quest-lessons-'] .row-main::after,              /* quests: the row in Lessons */
 .kanji-quest-head::after,                                   /* quests: the top of the quest screens */
-#worldcraft-door::after,                                    /* Build a character: the door on 職 識 織 */
-#worldcraft-dialog h1.view-title::after,                    /* Build a character: the top of its screen */
-#passage-door::after,                                       /* Passage: the door on 職 識 織 */
-#passage-dialog .passage-bar .pool-tag::after,              /* Passage: beside "preview" at the top of its screen */
-#orbit-preview-door .nav-station-t::after,                  /* Orbit: beside its name, in the gate's menu */
-.orbit-preview-bar .orbit-preview-tag::after,               /* Orbit: beside "preview" at the top of its screen */
 .library-candidate-tag::after,                              /* candidate readings: each card, and the reader's head */
 .listen-row[data-passage='jawiki:5294446']::after,          /* the Sakura article's speaker bar */
 [data-shared-study='ready'] > p::after,                     /* the new study screen and the grammar deck: the top line */
 .dojo-deck[data-deck='shared-grammar'] .dojo-deck-t::after, /* the grammar deck's row in the deck list */
 #kanji-world-door::after,                                   /* Rajōmon: the door on 門, and on 間 聞 問 開 閉 (held) */
+.lens-door::after,                                          /* night of 2026-11-23: the door into a painted place */
+.me-horizons > .me-part-head > .eyebrow::after,             /* night of 2026-11-23: the test a learner is working toward, on Me */
 #bunki-prototype-root .pl-new {
   content: var(--pl-new);
   display: inline-block;
@@ -39,9 +35,7 @@
   vertical-align: middle;
 }
 /* a chip stacks its children; these doors hold one line, so the mark stands beside it */
-#kanji-quest-door, #worldcraft-door, #passage-door, #kanji-world-door { flex-direction: row; align-items: center; }
-/* on the orbit screen's dark bar the mark takes that bar's own tag colours */
-.orbit-preview-bar .orbit-preview-tag::after { border-color: #de5b43; color: #f1b3a5; }
+#kanji-quest-door, #kanji-world-door { flex-direction: row; align-items: center; }
 /* five places: the whole arrangement is the new thing, so its bar carries the mark */
 :root[data-layout='places'] #primary-tabs::before {
   content: var(--pl-new);
@@ -122,6 +116,7 @@
   box-shadow: inset 0 0 0 2px var(--pl-ink), inset 0 0 0 3px color-mix(in srgb, var(--pl-paper) 55%, transparent), 0 1px 4px rgb(0 0 0 / 18%);
 }
 #bunki-prototype-root .pl-open:is(:hover, :focus-visible)::before { inset: 5px; }
+
 /* the one line of the first open: it sits beside the button and lets taps through, except its own OK */
 #bunki-prototype-root .pl-intro {
   display: flex;
@@ -475,3 +470,6 @@
   #bunki-prototype-root h2 { font-size: var(--type-section, 24px); }
   #bunki-prototype-root .pl-sheet { height: 100dvh; }
 }
+
+/* a line inside the list that names the group of rows after it */
+#bunki-prototype-root .pl-list > .pl-list-rule { list-style: none; margin: 18px 0 2px; }

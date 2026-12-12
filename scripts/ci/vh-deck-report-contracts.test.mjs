@@ -479,9 +479,9 @@ test('producer-specific engine scopes are enforced', () => {
 });
 test('independent published obligation counts cover all variants', () => {
   assert.equal(LANGUAGE_ROOMS.length, 115);
-  // INT-VH (2026-10-19): +1 Hfix-1B places row (switch back · Settings offers no Layout again)
-  assert.equal(PLACES_CASES.length, 93);
-  assert.equal(EXPERIENCE_CASES.length, 42);
+  assert.equal(PLACES_CASES.length, 101);
+  // PR-7 (learner_journey_20261121): +1 explicit Save/Start separation case (42 → 43)
+  assert.equal(EXPERIENCE_CASES.length, 43);
   // INT-VH (2026-10-19): +2 Hfix-1B deck rows (K161, K162)
   assert.equal(KOTOBA_SITES.length, 154);
 });
@@ -603,7 +603,7 @@ test('independent observed producer receipts meet the pinned rosters', () => {
   extra.horizontalSamples.push({ ...extra.horizontalSamples[0], width: 1440 });
   assert.equal(validateDeckReport('redesign-foundation', extra, foundation).passed, false);
 
-  const personal = observedReceipts['personal-collections-contract'].report,
+  const personal = observedReceipts['personal-collections-contract-canonical-srs'].report,
     pc = {
       ...context('personal-collections-contract'),
       runId: personal.runId,
@@ -611,6 +611,17 @@ test('independent observed producer receipts meet the pinned rosters', () => {
       sourceFiles: Object.fromEntries(personal.sources.map((x) => [x.path, x.sha256])),
     };
   assert.deepEqual(validateDeckReport('personal-collections-contract', personal, pc).errors, []);
+  const historicalPersonal = observedReceipts['personal-collections-contract'].report;
+  assert.equal(
+    validateDeckReport('personal-collections-contract', historicalPersonal, {
+      ...context('personal-collections-contract'),
+      runId: historicalPersonal.runId,
+      verifierSha256: historicalPersonal.verifierSha256,
+      sourceFiles: Object.fromEntries(historicalPersonal.sources.map((x) => [x.path, x.sha256])),
+    }).passed,
+    false,
+    'untouched historical October receipt using legacy ../vendor/ts-fsrs.mjs must not satisfy current canonical PERSONAL_SOURCES',
+  );
   for (const mutate of [
     (r) => r.checks.pop(),
     (r) => r.checks.push('an undeclared extra completion'),

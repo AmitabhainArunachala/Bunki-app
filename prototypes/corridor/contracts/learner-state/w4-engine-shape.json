@@ -1,15 +1,15 @@
 {
   "generatedBy": "prototypes/corridor/contracts/learner-state/build-engine-shape.mjs",
   "engine": {
-    "sourceCommit": "5f2f45fb021d6e328ea91c7890fcadf70da9a37b",
+    "sourceCommit": "53b620eb814e2bdbf14a8977e66193e329cd3192",
     "sourceRepository": "nihongo-srs",
     "api": "nihongo-study-engine/v1",
     "eventVersion": 4,
     "policyId": "nsrs-policy-v1",
     "reducerPin": "642ca6b",
     "reducerSha256": "642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686",
-    "closureSha256": "05a29f8c5ec515fa019b7f329d8bcc3f650a36f2481af5ce065b5b25e2982827",
-    "sharedFiles": 354
+    "closureSha256": "31c1d8aa3bec078a60ad11f17e42c2df092d42606560311792a29994bd5257e8",
+    "sharedFiles": 358
   },
   "scheduler": {
     "parameterSetId": "bunki-fsrs6-r090-defaults-v1",
@@ -229,9 +229,9 @@
   "sources": {
     "client/schema/event.mjs": "cc0204a7f93ae29312b77e13bab68719b14f489f5d4c2e78f84162659ec4928e",
     "client/replay.mjs": "642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686",
-    "client/engine.mjs": "5253648cf520052ffd76feacdcf6e9d3ee60d34914a003e167362d6fe5d025fc",
-    "engine-manifest.json": "a057a9b8739dabb53e4bd885b4570afa82577dc0ddc4db010e019459c57ef1a1",
+    "client/engine.mjs": "418fa127d1d93392f7d712bd0f31ed8764b9a0c2c240f954773eb51b0519df7d",
+    "engine-manifest.json": "6720acc5f5d58208c610f643918567bf69c991fb11894d9771e390cc711aa4aa",
     "data/fsrs-pin.json": "550f96c24b706b834938f772dc8ac28d93a4d8a578a8cd62f72cbf61c847bda0",
-    "srs-core.mjs": "b4bb8f6080b209c1d8c8052a09ae00fd7e8a7f00f253d2a39da4b8b09040be45"
+    "client/vendor/srs-core.mjs": "e3814b711abc517421674514320d30bf3efd62fdadb68cf6592f71d6a3a3ae9a"
   }
 }

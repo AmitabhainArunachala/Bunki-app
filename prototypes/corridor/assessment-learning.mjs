@@ -18,6 +18,19 @@ const same = (a, b) => hash(a) === hash(b);
 const TYPES = new Set(['word', 'kanji', 'grammar', 'particle', 'sentence', 'question']);
 const fail = reason => { throw new TypeError(`Assessment learning: ${reason}`); };
 const keyOf = target => `${target.t}:${target.id}`;
+const normalizeSuppressionAt = at => {
+  if (typeof at === 'number' && Number.isFinite(at)) return at;
+  if (typeof at === 'string' && at) {
+    if (/^\d+$/u.test(at.trim())) {
+      const asNum = Number(at.trim());
+      if (Number.isFinite(asNum)) return asNum;
+    }
+    const parsed = Date.parse(at);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return NaN;
+};
+const validSuppressionId = value => value === undefined || (typeof value === 'string' && value.length > 0 && value.length <= 200);
 const canonicalSubjects = item => item.subjects.filter(subject => /^(word|kanji|grammar|particle):/u.test(subject));
 
 /** A missing dictionary entry is unresolved lexical work, not permission to
@@ -75,12 +88,34 @@ export function parseAssessmentLearning(raw, scope) {
       actionIds.add(action.id);
     }
   }
-  for (const suppression of raw.suppressions) {
+  const normalized = copy(raw);
+  for (const suppression of normalized.suppressions) {
+    const atMs = normalizeSuppressionAt(suppression?.at);
     if (!suppression || typeof suppression.key !== 'string' || !suppression.key.includes(':') ||
-        !Number.isFinite(suppression.at) || !['removed', 'undo-auto-add'].includes(suppression.reason))
+        !Number.isFinite(atMs) || !['removed', 'undo-auto-add'].includes(suppression.reason) ||
+        !validSuppressionId(suppression.suppressionId))
       fail('invalid-suppression');
+    suppression.at = atMs;
   }
-  return copy(raw);
+  if (normalized.clearedSuppressions !== undefined) {
+    if (!Array.isArray(normalized.clearedSuppressions) || normalized.clearedSuppressions.length > 10_000) {
+      fail('invalid-cleared-suppressions');
+    }
+    for (const cleared of normalized.clearedSuppressions) {
+      const atMs = normalizeSuppressionAt(cleared?.at);
+      if (!cleared || typeof cleared.key !== 'string' || !cleared.key.includes(':') ||
+          !Number.isFinite(atMs) || cleared.reason !== 'removed' ||
+          !validSuppressionId(cleared.suppressionId)) {
+        fail('invalid-cleared-suppression');
+      }
+      cleared.at = atMs;
+    }
+  }
+  // Canonical form omits empty clearedSuppressions so digests stay byte-identical to legacy records.
+  if (Array.isArray(normalized.clearedSuppressions) && normalized.clearedSuppressions.length === 0) {
+    delete normalized.clearedSuppressions;
+  }
+  return normalized;
 }
 
 /** Imported learning evidence must still describe the exact retained sitting.
@@ -185,8 +220,8 @@ export function planAssessmentLearning({ scope, form, attempt, outcomes, resolve
   return followup;
 }
 
-/** Preserve every existing card/schedule/suspension. New cards enter the same
- * capped new-card queue as other captures; no fabricated reviews are added. */
+/** Preserve existing cards and schedules. Save new follow-ups without starting
+ * review so the learner can choose which material to practise. */
 export function applyAssessmentLearning(record, followup) {
   const root = record.assessmentLearning == null ? createAssessmentLearning(followup.scope)
     : parseAssessmentLearning(record.assessmentLearning, followup.scope);
@@ -219,7 +254,7 @@ export function applyAssessmentLearning(record, followup) {
       assessmentQuestionPractice = acceptAssessmentQuestionPractice(assessmentQuestionPractice, action.target.question);
       sourceFields = { kind: '設問の復習', kindEn: 'question review' }; hasQuestion = true;
     }
-    taken.push({ t, id, label, ts: now, started: now, from: null, by: 'assessment',
+    taken.push({ t, id, label, ts: now, from: null, by: 'assessment',
       ...sourceFields,
       assessmentRef: { followupId: next.id, evidenceId: action.evidenceId, actionId: action.id } });
     if (t === 'word' && dictionary) deepWords[id] ||= copy(dictionary);
@@ -252,12 +287,82 @@ export function applyAssessmentLearningEnrichment(record, planned) {
   return patch;
 }
 
-export function suppressAssessmentLearning(record, key, at, reason = 'removed') {
+export function suppressAssessmentLearning(record, key, at, reason = 'removed', suppressionId = null) {
   if (!record.assessmentLearning) return {};
+  const atMs = normalizeSuppressionAt(at);
+  if (!Number.isFinite(atMs)) fail('invalid-suppression');
+  const suppId = typeof suppressionId === 'string' && suppressionId ? suppressionId : null;
   const root = parseAssessmentLearning(record.assessmentLearning);
-  if (root.suppressions.some(row => row.key === key)) return {};
-  const next = { ...root, suppressions: [...root.suppressions, { key, at, reason }] };
+  const matchesEntry = (row) => {
+    if (row.key !== key || row.reason !== reason) return false;
+    if (suppId && row.suppressionId) return row.suppressionId === suppId;
+    return normalizeSuppressionAt(row.at) === atMs;
+  };
+  const priorCleared = Array.isArray(root.clearedSuppressions)
+    ? root.clearedSuppressions.filter((row) => !matchesEntry(row))
+    : null;
+  if (root.suppressions.some(row => row.key === key)) {
+    if (priorCleared && priorCleared.length !== root.clearedSuppressions.length) {
+      const cleaned = { ...root };
+      if (priorCleared.length) cleaned.clearedSuppressions = priorCleared;
+      else delete cleaned.clearedSuppressions;
+      return { assessmentLearning: parseAssessmentLearning(cleaned) };
+    }
+    return {};
+  }
+  const entry = { key, at: atMs, reason, ...(suppId ? { suppressionId: suppId } : {}) };
+  const next = { ...root, suppressions: [...root.suppressions, entry] };
+  if (priorCleared) {
+    if (priorCleared.length) next.clearedSuppressions = priorCleared;
+    else delete next.clearedSuppressions;
+  }
   return { assessmentLearning: parseAssessmentLearning(next) };
+}
+
+/** Undo ONLY the specific `removed` suppression created by an explicit card Remove,
+ * recording its exact identity (`suppressionId` when present, plus normalized `at`) in
+ * `clearedSuppressions` so later received-assessment reconciliation does not re-apply
+ * that undone removal while leaving distinct same-millisecond suppressions intact. */
+export function clearRemovedSuppression(record, suppression, { preserveExisting = false } = {}) {
+  const atMs = normalizeSuppressionAt(suppression?.at);
+  if (!record.assessmentLearning || !suppression || !suppression.key || !Number.isFinite(atMs)) return {};
+  const suppId = typeof suppression.suppressionId === 'string' && suppression.suppressionId
+    ? suppression.suppressionId
+    : null;
+  const root = parseAssessmentLearning(record.assessmentLearning);
+  const matchesTarget = (row) => {
+    if (!row || row.key !== suppression.key || row.reason !== 'removed') return false;
+    // When an explicit suppressionId is supplied, match EXCLUSIVELY by suppressionId
+    // (never clearing an unrelated ID-less row at the same timestamp!).
+    if (suppId) return typeof row.suppressionId === 'string' && row.suppressionId === suppId;
+    return normalizeSuppressionAt(row.at) === atMs;
+  };
+  const matchedRows = root.suppressions.filter(matchesTarget);
+  const matchedIds = [...new Set(matchedRows.map((r) => r?.suppressionId).filter((id) => typeof id === 'string' && id))];
+  const resolvedSuppId = suppId || (matchedIds.length === 1 ? matchedIds[0] : null);
+  const nextSuppressions = preserveExisting
+    ? root.suppressions
+    : root.suppressions.filter((row) => !matchesTarget(row));
+  const existingCleared = Array.isArray(root.clearedSuppressions) ? root.clearedSuppressions : [];
+  const alreadyCleared = existingCleared.some((row) => {
+    if (row.key !== suppression.key || row.reason !== 'removed') return false;
+    if (resolvedSuppId || row.suppressionId) return Boolean(resolvedSuppId && row.suppressionId === resolvedSuppId);
+    return normalizeSuppressionAt(row.at) === atMs;
+  });
+  const clearedEntry = {
+    key: suppression.key,
+    at: atMs,
+    reason: 'removed',
+    ...(resolvedSuppId ? { suppressionId: resolvedSuppId } : {}),
+  };
+  const nextCleared = alreadyCleared ? existingCleared : [...existingCleared, clearedEntry];
+  return {
+    assessmentLearning: parseAssessmentLearning({
+      ...root,
+      suppressions: nextSuppressions,
+      clearedSuppressions: nextCleared,
+    }),
+  };
 }
 
 /** Removing automatic additions never erases the exam or existing study work. */

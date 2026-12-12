@@ -1,19 +1,19 @@
 // Rebuild the G5 parts graph from the pinned Bunki inputs and the KanjiVG
-// archive. This script is the only writer of data/parts-graph/graph.json and
-// data/parts-graph/unmapped.json; the contract test only reads them.
+// archive. This script is the only writer of data/share_alike/parts-graph/graph.json and
+// data/share_alike/parts-graph/unmapped.json; the contract test only reads them.
 //
 // Usage:
 //   BUNKI_G5_UPSTREAM_ZIP=/path/to/upstream.zip \
 //     node prototypes/corridor/contracts/parts/build-parts-graph.mjs
 //
 // The archive itself is never committed. Its bytes, SHA256, version and
-// licence are pinned in data/parts-graph/g5-inputs.json.
+// licence are pinned in data/share_alike/parts-graph/g5-inputs.json.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const DATA = new URL('../../data/parts-graph/', import.meta.url);
+const DATA = new URL('../../data/share_alike/parts-graph/', import.meta.url);
 const VERSION = '70a0b7ae0c18ceb5cb358274b029cce0234a43bc';
 const ARCHIVE_SHA = 'd6a17d77902b863d7524e24d11c44ae628c5d5ba4f09cb3af90c1190bf78bcca';
 const ARCHIVE_BYTES = 24094874;

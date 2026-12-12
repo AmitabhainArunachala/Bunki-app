@@ -1111,6 +1111,7 @@ const RECORD_GATE_CASES = {
     'uncertain-target-commit-keeps-read-finish-ui-unpublished',
   ],
   learningControlled: [
+    'saved-reading-selects-the-same-target-for-context-and-recall',
     'grade-rejection-keeps-schedule-log-stats-and-session-with-double-tap-guard',
     'queued-grade-recomputes-latest-card-and-preserves-concurrent-log-and-stats',
     'not-recalled-forces-again-even-if-another-grade-is-requested',
@@ -1120,6 +1121,7 @@ const RECORD_GATE_CASES = {
     'undo-does-not-overwrite-a-later-card-change',
     'acknowledged-grade-disposes-question-view-and-clears-transient-response-state',
     'undo-after-ungraded-skip-restores-the-actual-graded-item-and-removes-only-its-reinsertion',
+    'timed-practice-short-step-records-only-the-first-scheduled-grade',
     'dojo-evidence-waits-for-ack-and-never-creates-schedule-state',
     'show-answer-turns-the-card-without-a-write-and-ignores-a-second-press',
     'quiz-answer-next-and-close-use-only-acknowledged-run-and-ignore-stale-buttons',
@@ -1150,6 +1152,8 @@ const RECORD_GATE_CASES = {
     'hfix1b-me-reads-one-count-so-unaided-never-exceeds-read',
   ],
   learningBrowser: [
+    'stale-saved-context-preserves-the-card-and-only-an-explicit-grade-advances-it',
+    'return-to-the-saved-inflection-without-writing-a-review',
     'quiz-answer-rejection-and-reload-preserve-the-unanswered-question',
     'quiz-next-and-close-reject-without-advancing-or-leaving',
     'quiz-close-rejection-keeps-the-completed-run',
@@ -1215,7 +1219,7 @@ const OFFLINE_GATE_CASES = [
   'install caches a boot core before any app page opens',
   // the editorial layer and the shelf art are precached and served offline byte-for-byte
   'install precaches editorial.css before any app page opens',
-  'install precaches design/ink-hoku-nami.png before any app page opens',
+  'install precaches print/ink-hoku-nami.png before any app page opens',
   'activation preserves other applications caches',
   'a second KAIRO installation activates',
   'second installation preserves first installation boot entries',
@@ -1223,10 +1227,11 @@ const OFFLINE_GATE_CASES = [
   'first app startup after browser restart works offline',
   'offline startup uses the installed worker',
   'every linked stylesheet, including editorial.css, and the shelf art load on a cold offline start',
-  'cold offline shelf and lookup words retain their packaged styles',
+  'cold offline shelf retains its packaged grid',
+  'cold offline lookup words retain their packaged inline styles',
   'cold offline style fixture returns to active English before the remaining journey',
   'offline editorial.css bytes match the installed artifact',
-  'offline design/ink-hoku-nami.png bytes match the installed artifact',
+  'offline print/ink-hoku-nami.png bytes match the installed artifact',
   'uncached network request really fails offline',
   'pinned scheduler imports offline',
   'compiled shared reading core and authored controller execute after cold offline boot',
@@ -1865,7 +1870,9 @@ const STANDALONE_RECORD_MODULES = [
   './record-app.mjs',
   './record-sync.mjs',
   './modules/record-core.mjs',
-  './srs-core.mjs',
+  './vendor/shared-study-engine/client/vendor/srs-core.mjs',
+  './vendor/shared-study-engine/client/engine.mjs',
+  './study-engine-adapter.mjs',
   './review-caller.mjs',
   './help-relevance.mjs',
   './journey-lifecycle.mjs',
@@ -4840,7 +4847,7 @@ async function verifyRunner(out) {
   );
 
   // Execute the real shell entry point; reject tracked output before any gate.
-  const wrapper = spawnSync('bash', ['docs/build-evidence/renkan/battery.sh', ROOT], {
+  const wrapper = spawnSync('bash', ['scripts/ci/battery.sh', ROOT], {
     cwd: ROOT,
     encoding: 'utf8',
     timeout: 10_000,
@@ -7006,6 +7013,12 @@ window.__KAIRO_INK_URL__ = standaloneModuleUrl("${inkBytes.toString('base64')}")
       'old-six-record-modules',
       (v) => {
         v.standalone.inlinedRecordModules = v.standalone.inlinedRecordModules.slice(0, 6);
+      },
+    ],
+    [
+      'old-nine-record-modules',
+      (v) => {
+        v.standalone.inlinedRecordModules.splice(6, 2);
       },
     ],
     [

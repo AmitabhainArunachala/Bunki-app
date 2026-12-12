@@ -10,8 +10,9 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import * as core from '../prototypes/corridor/srs-core.mjs';
-import * as fsrsApi from '../prototypes/corridor/vendor/ts-fsrs.mjs';
+import * as core from '../prototypes/corridor/vendor/shared-study-engine/client/vendor/srs-core.mjs';
+import * as fsrsApi from '../prototypes/corridor/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
+import { corridorPauseWords } from '../prototypes/corridor/modules/srs-ui-copy.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const pin = JSON.parse(
@@ -196,21 +197,67 @@ describe('the close counts the sitting', () => {
       core.pauseWords({ count: 5, at: at(8 * MIN).getTime(), canEarly: true }, 'en', T),
     ).toEqual({
       line: '5 words are in a learning step (the next is due in 8 min): review them now, early, or they will wait for you.',
+      now: 'Review now, early',
+    });
+    expect(
+      corridorPauseWords(
+        core.pauseWords,
+        { count: 5, at: at(8 * MIN).getTime(), canEarly: true },
+        'en',
+        T,
+      ),
+    ).toEqual({
+      line: '5 words are in a learning step (the next is due in 8 min): review them now, early, or they will wait for you.',
       now: 'Start the next learning step early',
     });
     expect(
       core.pauseWords({ count: 1, at: at(25 * MIN).getTime(), canEarly: false }, 'en', T).now,
     ).toBe(null);
+    expect(
+      corridorPauseWords(
+        core.pauseWords,
+        { count: 1, at: at(25 * MIN).getTime(), canEarly: false },
+        'en',
+        T,
+      ).now,
+    ).toBe(null);
   });
   it('labels the same early/due/unavailable choice in Japanese without changing the pause', () => {
     const early = { count: 1, at: at(8 * MIN).getTime(), canEarly: true };
     const before = structuredClone(early);
-    expect(core.pauseWords(early, 'ja', T).now).toBe('次の学習ステップを少し早めに始める');
+    expect(core.pauseWords(early, 'ja', T).now).toBe('いま復習する（少し早め）');
+    expect(corridorPauseWords(core.pauseWords, early, 'ja', T).now).toBe(
+      '次の学習ステップを少し早めに始める',
+    );
     expect(early).toEqual(before);
     expect(core.pauseWords({ ...early, at: T.getTime() }, 'ja', T).now).toBe('いま復習する');
     expect(core.pauseWords({ ...early, at: T.getTime() }, 'en', T).now).toBe('Review now');
+    expect(corridorPauseWords(core.pauseWords, { ...early, at: T.getTime() }, 'ja', T).now).toBe(
+      'いま復習する',
+    );
+    expect(corridorPauseWords(core.pauseWords, { ...early, at: T.getTime() }, 'en', T).now).toBe(
+      'Review now',
+    );
     expect(core.pauseWords({ ...early, canEarly: false }, 'ja', T).now).toBe(null);
     expect(core.pauseWords({ ...early, canEarly: false }, 'en', T).now).toBe(null);
+    expect(corridorPauseWords(core.pauseWords, { ...early, canEarly: false }, 'ja', T).now).toBe(
+      null,
+    );
+    expect(corridorPauseWords(core.pauseWords, { ...early, canEarly: false }, 'en', T).now).toBe(
+      null,
+    );
+  });
+  it('preserves exact left > 0 early-step boundary in both JA and EN (0 ms due vs 1 ms / 29,999 ms / 60,000 ms early)', () => {
+    for (const [offsetMs, expectedJa, expectedEn] of [
+      [0, 'いま復習する', 'Review now'],
+      [1, '次の学習ステップを少し早めに始める', 'Start the next learning step early'],
+      [29_999, '次の学習ステップを少し早めに始める', 'Start the next learning step early'],
+      [60_000, '次の学習ステップを少し早めに始める', 'Start the next learning step early'],
+    ]) {
+      const pause = { count: 1, at: T.getTime() + offsetMs, canEarly: true };
+      expect(corridorPauseWords(core.pauseWords, pause, 'ja', T).now).toBe(expectedJa);
+      expect(corridorPauseWords(core.pauseWords, pause, 'en', T).now).toBe(expectedEn);
+    }
   });
 });
 
