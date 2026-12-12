@@ -1,12 +1,14 @@
 /* global window */
 import { readFileSync } from 'node:fs';
 import { URL, fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 
 import { chromium } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { resolveLivingEntry } from '../prototypes/corridor/living-world/lw-data.mjs';
 import { normalizeReadingAnswer } from '../prototypes/corridor/modules/romaji-kana.mjs';
+import { corridorDeclarations } from './corridor-declarations.mjs';
 import { dueDecision } from './support/living-world-due.mjs';
 
 // Same host contract as livingWorldHost. No dictionary entry for 学校外.
@@ -22,6 +24,187 @@ function answers(entry) {
     [entry?.reading, ...(entry?.altReadings ?? [])].filter(Boolean).map(normalizeReadingAnswer),
   );
 }
+
+describe('Living World example sentences', () => {
+  const dictionarySource = corridorDeclarations('modules/dictionary.mjs', ['findExamples']);
+  const hostSource = corridorDeclarations('corridor.js', ['livingWorldHost']);
+  const readerPassage = {
+    id: 'fixture',
+    tokens: [{ b: '学校', s: '学校', c: true }, { s: 'へ' }, { s: '行く' }, { s: '。' }],
+  };
+  const bankRow = {
+    en: 'I played at school yesterday.',
+    tokens: [
+      { s: 'きのう' },
+      { b: '学校', s: '学校', c: true },
+      { s: 'で' },
+      { b: '遊ぶ', s: '遊んだ' },
+      { s: '。' },
+    ],
+  };
+  const D = { passages: [readerPassage], dict: { 学校: { r: 'がっこう', m: 'school' } } };
+
+  function dictionaryWith() {
+    return vm.runInNewContext(`${dictionarySource}\n({ findExamples });`, {
+      D,
+      learnerSourceLabel: () => 'synthetic',
+      bankExamplesFor: () => [bankRow],
+    });
+  }
+
+  function hostWith(findExamples) {
+    return vm.runInNewContext(`${hostSource}\nlivingWorldHost();`, { D, findExamples });
+  }
+
+  const dictionary = dictionaryWith();
+
+  it('preserves reader and bank sentences in warm and cold practice', () => {
+    const actualHost = hostWith(dictionary.findExamples);
+    expect(actualHost.findExamples('学校')).toEqual([
+      { ja: '学校へ行く。', en: '' },
+      { ja: 'きのう学校で遊んだ。', en: 'I played at school yesterday.' },
+    ]);
+    const { wordSpec } = resolveLivingEntry('学校', actualHost);
+    expect(wordSpec).toMatchObject({
+      warmPassage: '学校へ行く。',
+      coldPassage: 'きのう学校で遊んだ。',
+      coldEnglish: 'I played at school yesterday.',
+    });
+  });
+
+  it('returns both tokenized rows from the dictionary', () => {
+    const rows = dictionary.findExamples('学校');
+    expect(rows.map((row) => row.tokens.map((token) => token.s).join(''))).toEqual([
+      '学校へ行く。',
+      'きのう学校で遊んだ。',
+    ]);
+    expect(rows[0].passage).toBe('fixture');
+  });
+
+  it('keeps legacy object and tuple examples', () => {
+    const objectRow = { ja: '学校へ行く。', english: 'I go to school.' };
+    const tupleRow = [
+      [
+        ['学校', '学校'],
+        ['で', 'で'],
+        ['遊んだ', '遊ぶ'],
+        ['。', '。'],
+      ],
+      'I played at school.',
+    ];
+    const legacyHost = hostWith(() => [objectRow, tupleRow]);
+    expect(legacyHost.findExamples('学校')).toEqual([
+      { ja: '学校へ行く。', en: 'I go to school.' },
+      { ja: '学校で遊んだ。', en: 'I played at school.' },
+    ]);
+  });
+
+  it('filters overlong sentences before sorting and limiting', () => {
+    const short = '学校へ行く。';
+    const ja46 = 'あ'.repeat(45) + '。';
+    const ja47 = 'い'.repeat(46) + '。';
+    const legacyHost = hostWith(() => [
+      { ja: ja46, en: 'forty-six' },
+      { ja: ja47, en: 'forty-seven' },
+      { ja: short, en: 'short' },
+    ]);
+    expect(legacyHost.findExamples('学校', 3)).toEqual([
+      { ja: short, en: 'short' },
+      { ja: ja46, en: 'forty-six' },
+    ]);
+    expect(legacyHost.findExamples('学校', 1)).toEqual([{ ja: short, en: 'short' }]);
+  });
+});
+
+describe('Living World recall example guard', () => {
+  const shippedRow = (shard, index) => {
+    const [tokens, en] = JSON.parse(
+      readFileSync(
+        new URL(
+          '../prototypes/corridor/data/proprietary_safe/examples/s-' + shard + '.json',
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    )[index];
+    return { ja: tokens.map((token) => token[0]).join(''), en };
+  };
+
+  const hostFor = (term, reading, examples) => ({
+    getKanji: (ch) => (ch === '丑' ? { on: ['チュウ'], kun: ['うし'], m: 'ox' } : null),
+    getWord: (word) => (word === term ? { reading } : null),
+    findExamples: () => examples,
+  });
+
+  const clean = { ja: '今日は静かに本を読む。', en: 'I read quietly today.' };
+
+  it.each([
+    ['拙速', 'せっそく', 'せっそく', 19, 1812],
+    ['短波', 'たんぱ', 'たんぱ', 18, 101],
+    ['双葉', 'ふたば', 'フタバ', 19, 863],
+    ['丑', 'うし', 'うし', 17, 1398],
+  ])('hides the accepted kana reading of %s at recall', (term, reading, printed, shard, index) => {
+    const row = shippedRow(shard, index);
+    expect(row.ja).toContain(term);
+    expect(row.ja).toContain(printed);
+    const entry = resolveLivingEntry(term, hostFor(term, reading, [row]));
+    expect(entry.term).toBe(term);
+    if (term === '丑') expect(entry.kind).toBe('kanji');
+    expect(answers(entry).has(normalizeReadingAnswer(printed))).toBe(true);
+    const generic = resolveLivingEntry(term, hostFor(term, reading, []));
+    expect(entry.wordSpec.coldPassage).toBe(generic.wordSpec.coldPassage);
+    expect(entry.wordSpec.coldEnglish).toBe(generic.wordSpec.coldEnglish);
+    const second = resolveLivingEntry(term, hostFor(term, reading, [clean, row]));
+    expect(normalizeReadingAnswer(second.wordSpec.coldPassage)).not.toContain(
+      normalizeReadingAnswer(reading),
+    );
+  });
+
+  it('hides an accepted romaji answer from the English line', () => {
+    const row = shippedRow(16, 356);
+    expect(row.ja).toContain('物産');
+    expect(row.en).toContain('Bussan');
+    const entry = resolveLivingEntry('物産', hostFor('物産', 'ぶっさん', [row]));
+    expect(entry.term).toBe('物産');
+    expect(answers(entry).has(normalizeReadingAnswer('Bussan'))).toBe(true);
+    expect(entry.wordSpec.coldEnglish).not.toMatch(/\bBussan\b/i);
+  });
+
+  it('keeps an ordinary sentence at recall', () => {
+    const row = { ja: '学校へ行く。', en: 'I go to school.' };
+    const entry = resolveLivingEntry('学校', hostFor('学校', 'がっこう', [row]));
+    expect(entry.wordSpec.warmPassage).toBe(row.ja);
+    expect(entry.wordSpec.warmEnglish).toBe(row.en);
+    expect(entry.wordSpec.coldPassage).toBe(row.ja);
+    expect(entry.wordSpec.coldEnglish).toBe(row.en);
+  });
+
+  it('leaves step 2 untouched', () => {
+    const haste = shippedRow(19, 1812);
+    const trade = shippedRow(16, 356);
+    const hasteEntry = resolveLivingEntry('拙速', hostFor('拙速', 'せっそく', [haste]));
+    expect(hasteEntry.wordSpec.warmPassage).toBe(haste.ja);
+    expect(hasteEntry.wordSpec.warmPassage).toContain('せっそく');
+    const tradeEntry = resolveLivingEntry('物産', hostFor('物産', 'ぶっさん', [trade]));
+    expect(tradeEntry.wordSpec.warmEnglish).toBe(trade.en);
+    expect(tradeEntry.wordSpec.warmEnglish).toContain('Bussan');
+  });
+
+  it('uses the next clean sentence at recall', () => {
+    const leak = shippedRow(19, 1812);
+    const next = { ja: '拙速は仕事の質を下げる。', en: 'Haste lowers the quality of work.' };
+    const entry = resolveLivingEntry('拙速', hostFor('拙速', 'せっそく', [leak, next]));
+    expect(entry.wordSpec.warmPassage).toBe(leak.ja);
+    expect(entry.wordSpec.coldPassage).toBe(next.ja);
+    expect(entry.wordSpec.coldEnglish).toBe(next.en);
+  });
+
+  it('keeps the generic prompt without examples', () => {
+    const entry = resolveLivingEntry('拙速', hostFor('拙速', 'せっそく', []));
+    expect(entry.wordSpec.coldPassage).toBe('「拙速」のよみかたをこたえてみよう。');
+    expect(entry.wordSpec.coldEnglish).toBe('Read 拙速 directly from plain ink.');
+  });
+});
 
 describe('Living World reading evidence', () => {
   it('accepts only whole-word readings of 学校', () => {

@@ -34814,8 +34814,12 @@ function livingWorldHost() {
     findExamples(term, limit = 2) {
       try {
         const rows = typeof findExamples === 'function' ? findExamples(term, limit * 3) : [];
+        // the dictionary answers in tokens ({ tokens, source, passage, start }; a bank row carries its translation in
+        // en, a reader sentence has none): the sentence is its tokens' written forms joined, never a token's reading.
+        // The older text and tuple shapes are still read.
         return (rows || []).map((r) => ({
-          ja: r.ja || r.jp || r.text || (Array.isArray(r[0]) ? r[0].map((t) => t[0]).join('') : ''),
+          ja: r.ja || r.jp || r.text || (Array.isArray(r.tokens) ? r.tokens.map((t) => t.s).join('')
+            : Array.isArray(r[0]) ? r[0].map((t) => t[0]).join('') : ''),
           en: r.en || r.english || r[1] || '',
         })).filter((x) => x.ja && x.ja.length <= 46).sort((a, b) => a.ja.length - b.ja.length).slice(0, limit);
       } catch { return []; }
