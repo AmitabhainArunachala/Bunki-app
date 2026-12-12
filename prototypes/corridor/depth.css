@@ -1079,10 +1079,13 @@ html[data-live-depth='1']:is([data-room='learn'], [data-room='tests']):not(#\#) 
    5 · the first screen's words carry more ink (lead, 2026-11-10 21:29)
    The drifting words keep their three blues, their sizes and their fades; each blue is deepened and the
    strokes are a step heavier, so the field reads before the chrome does. The layer itself is not touched.
+   A tapped word and its gathered family (.bctr, .bsat) are left out: they keep their inline blue while the layer
+   colours them by class (drift-layer.css), and these rules outrank that, so the centre, its family and the field
+   all stood in the same blues.
    ===================================================================================== */
-html[data-live-depth='1'] body[data-view='drift'] #drift-layer #sky > .word[style*='rgb(58, 95, 138)'] { color: rgb(38, 66, 104) !important; }
-html[data-live-depth='1'] body[data-view='drift'] #drift-layer #sky > .word[style*='rgb(30, 80, 162)'] { color: rgb(18, 54, 132) !important; }
-html[data-live-depth='1'] body[data-view='drift'] #drift-layer #sky > .word[style*='rgb(22, 94, 131)'] { color: rgb(10, 66, 98) !important; }
+html[data-live-depth='1'] body[data-view='drift'] #drift-layer #sky > .word:not(.bctr, .bsat)[style*='rgb(58, 95, 138)'] { color: rgb(38, 66, 104) !important; }
+html[data-live-depth='1'] body[data-view='drift'] #drift-layer #sky > .word:not(.bctr, .bsat)[style*='rgb(30, 80, 162)'] { color: rgb(18, 54, 132) !important; }
+html[data-live-depth='1'] body[data-view='drift'] #drift-layer #sky > .word:not(.bctr, .bsat)[style*='rgb(22, 94, 131)'] { color: rgb(10, 66, 98) !important; }
 html[data-live-depth='1'] body[data-view='drift'] #drift-layer #sky > .word { font-weight: 500; }
 
 /* =====================================================================================
