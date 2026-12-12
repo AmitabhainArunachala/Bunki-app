@@ -177,7 +177,8 @@ async function openAllFolds(page, entry) {
   await sheet.locator('details.entry-sources').waitFor();
   // Reacquire on a late enrichment render. Set open directly so no control
   // inside a summary, a Japanese lookup or an audio button is ever pressed.
-  await page.waitForFunction(async (selector) => {
+  // Keep polling synchronous: waitForFunction treats a Promise as truthy.
+  const openAndCheckFolds = (selector) => {
     const sheet = document.querySelector(selector);
     if (!sheet) return false;
     for (const fold of sheet.querySelectorAll('details:not([open])')) fold.open = true;
@@ -188,10 +189,15 @@ async function openAllFolds(page, entry) {
       sheet.querySelector('[data-lookup-readings-pending][aria-busy="true"]')
     )
       return false;
+    return sheet.isConnected && !sheet.querySelector('details:not([open])');
+  };
+  await page.waitForFunction(openAndCheckFolds, selector);
+  await page.evaluate(async () => {
     await new Promise((done) => requestAnimationFrame(done));
     await document.fonts.ready;
-    return sheet.isConnected && !sheet.querySelector('details:not([open])');
-  }, selector);
+  });
+  // Enrichment can replace the sheet while the fonts load.
+  await page.waitForFunction(openAndCheckFolds, selector);
   if (entry === '開') {
     await sheet.locator('.kj-stroke-player-mount svg').waitFor();
     await sheet
