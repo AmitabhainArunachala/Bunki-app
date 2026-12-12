@@ -69,7 +69,15 @@ async function mountedBy(platform) {
     structuredClone,
     location: { search: '?deck=n2&ui=en' },
     localStorage: { getItem: () => null, setItem() {} },
-    document: { querySelector: () => root, createElement: () => ({ setAttribute() {} }) },
+    // shared-frame.html as the app serves it: #app is its only element with an id (only the
+    // standalone file:// build embeds dictionary blocks), and the frame records dictionary
+    // offline state on <html>'s dataset.
+    document: {
+      querySelector: () => root,
+      createElement: () => ({ setAttribute() {} }),
+      getElementById: (id) => (id === 'app' ? root : null),
+      documentElement: { dataset: {} },
+    },
     crypto: { subtle: { digest: async () => new Uint8Array(32).fill(0xaa).buffer } },
     fetch: async (url) => {
       const value = data[new URL(url).pathname.split('/').at(-1)];

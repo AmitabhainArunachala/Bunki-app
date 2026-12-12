@@ -302,7 +302,15 @@ if (!vm.SourceTextModule) {
     };
     const context = vm.createContext({
       window: win,
-      document: { querySelector: () => appRoot, createElement: () => ({ setAttribute() {} }) },
+      // shared-frame.html as the app serves it: #app is its only element with an
+      // id (only the standalone file:// build embeds dictionary blocks), and the
+      // frame records dictionary offline state on <html>'s dataset.
+      document: {
+        querySelector: () => appRoot,
+        createElement: () => ({ setAttribute() {} }),
+        getElementById: (id) => (id === 'app' ? appRoot : null),
+        documentElement: { dataset: {} },
+      },
       location: new URL('https://qa.invalid/decks/player/shared-frame.html?deck=n2'),
       localStorage: { getItem: () => null, setItem() {} },
       URL,
@@ -321,7 +329,14 @@ if (!vm.SourceTextModule) {
     const modules = {
       'app.mjs': { mountStudyApp: () => app },
       'renderer.mjs': { prepareGrammarModule: async () => grammar },
-      'dictionary-loader.mjs': { loadOfflineDictionary: async () => ({}) },
+      'dictionary-loader.mjs': {
+        loadOfflineDictionary: async () => ({}),
+        // The frame links this by name; a served https frame with no embedded
+        // dictionary blocks never opens the standalone store.
+        createEmbeddedDictionaryStore() {
+          throw Error('served frame must not open the embedded dictionary store');
+        },
+      },
       'dictionary.mjs': { prepareOfflineDictionary: async () => ({}) },
       'shared-study-presentation.mjs': {
         bindStudyPresentation: (backend) => backend,
