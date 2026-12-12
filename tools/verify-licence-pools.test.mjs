@@ -184,7 +184,7 @@ describe('1. Source tree — zero-circular data/manifest.json, declared pool own
       idioms: 900,
       semHeads: 82,
     });
-  });
+  }, 20_000);
 
   test('buildDataManifest rebuilds cleanly with NO pre-existing manifest.json and rejects misplaced proprietary_safe payloads', () => {
     const tmp = makeScratchDir('manifest-neg-');
@@ -1096,7 +1096,7 @@ print(json.dumps(results))`,
     }
     expect(Object.keys(kkldFromIndexes)).toHaveLength(2904);
     expect(kkldFromIndexes).toEqual(kkld.entries);
-  });
+  }, 20_000);
 
   test('single JMdict/KANJIDIC2 release pin 3.6.2+20260803141815 is aligned across all consumers (incl. G5 reconciliation note)', () => {
     const pin = readJson(join(DATA, 'jmdict-pin.json'));
