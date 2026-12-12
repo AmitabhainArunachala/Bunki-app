@@ -8625,6 +8625,7 @@ html:not(#\#):not(#\#):not(#\#) #sheet .lens-door.lens-door-kanji {
 .canonical-kanji-sheet .kj-books-dl dd.kj-book-locator {
   flex: 0 1 auto;
   max-width: 58%;
+  margin-left: auto;
   overflow-wrap: normal;
   text-align: right;
 }
