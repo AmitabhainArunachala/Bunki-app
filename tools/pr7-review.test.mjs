@@ -57,7 +57,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('paired Save supersedes an earlier pin with the journal-recorded key even when the catalog no longer has that card', async () => {
+async function loadCorridor() {
+  vi.resetModules();
   const shell = {
     addEventListener() {},
     removeEventListener() {},
@@ -80,12 +81,16 @@ it('paired Save supersedes an earlier pin with the journal-recorded key even whe
   shell.__CORRIDOR_BUNDLE__ = {};
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   try {
-    await import('../prototypes/corridor/corridor.js');
+    const { S, D } = await import('../prototypes/corridor/corridor.js');
+    return { shell, S, D };
   } finally {
     vi.useRealTimers();
     delete shell.__CORRIDOR_BUNDLE__;
   }
+}
 
+it('paired Save supersedes an earlier pin with the journal-recorded key even when the catalog no longer has that card', async () => {
+  const { shell } = await loadCorridor();
   const host = {
     identity: {
       learner,
@@ -161,4 +166,53 @@ it('paired Save supersedes an earlier pin with the journal-recorded key even whe
   expect(journal.readProjection().pinnedTaskKeys).toEqual([]);
   expect(journal.readProjection().excludedTaskKeys).toEqual([taskKey]);
   expect(journal.readProjection().taskStates[taskKey].state).toBe('draft-saved');
+});
+
+async function standaloneQueue() {
+  const { shell, S, D } = await loadCorridor();
+  // The first two words have been started but never reviewed. The last was only saved.
+  S.taken = [
+    { t: 'word', id: '朝', started: now() },
+    { t: 'word', id: '先生', started: now() },
+    { t: 'word', id: '学校' },
+  ];
+  D.dict = { 朝: { r: 'あさ' }, 先生: { r: 'せんせい' }, 学校: { r: 'がっこう' } };
+  const api = shell.__BUNKI_STUDY_BRIDGE__;
+  const bridge = api.getBridge();
+  expect(bridge.adapter).toBeNull();
+  const review = shell.__KAIRO_SRS__;
+  const queues = () => ({ due: review.dueKeys(), today: review.today().keys });
+  const choose = async () => {
+    await bridge.dispatchIntentAction({ type: 'queue-pin', taskKey: 'word:学校' });
+    cleanups.push(() => bridge.intentJournal.dispose());
+    await bridge.dispatchIntentAction({ type: 'new-skip', taskKey: 'word:先生' });
+  };
+  return { S, api, bridge, queues, choose };
+}
+
+it('standalone Review waits for an explicit start after capture', async () => {
+  const { queues } = await standaloneQueue();
+  const started = ['word:朝', 'word:先生'];
+  expect(queues()).toEqual({ due: started, today: started });
+});
+
+it('standalone Study next and Skip reach both Review queues in inbox order', async () => {
+  const { api, bridge, queues, choose } = await standaloneQueue();
+  await choose();
+  const inbox = api.orderNewCardQueue(
+    bridge.getCatalog(),
+    bridge.intentJournal.readProjection(),
+    bridge.getFsrsProjection(),
+  );
+  const expected = ['word:学校', 'word:朝'];
+  expect(inbox.ordered.map((row) => row.taskKey)).toEqual(expected);
+  expect(queues()).toEqual({ due: expected, today: expected });
+});
+
+it('standalone intents respect the daily new limit and leave scheduled reviews due', async () => {
+  const { S, queues, choose } = await standaloneQueue();
+  S.srsPrefs = { newPerDay: 0 };
+  S.srs['word:先生'] = { state: 2, due: new Date(0).toISOString() };
+  await choose();
+  expect(queues()).toEqual({ due: ['word:先生'], today: ['word:先生'] });
 });
