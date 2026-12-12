@@ -252,6 +252,7 @@ try {
   // the newest news (2026-09-28), so "the first card" changes with the date
   // and must never decide what this station exercises.
   const JOURNEY_TEXT = '.shelf-item[data-passage="wikinews:1403"]:not([data-recommendation])';
+  let savedEncounter;
 
   await step('4 reader capture', async () => {
     await page.locator(JOURNEY_TEXT).scrollIntoViewIfNeeded();
@@ -285,8 +286,14 @@ try {
     if (await page.$('#sheet')) throw new Error('the hold opened a sheet, not the strip');
     if ((await readAppRecord(page)).taken.length !== 0) throw new Error('the hold kept the word before a place was picked');
     await page.tap('#seal-strip[data-mode="choose"] #seal-strip-review');
-    const taken = (await waitForAppRecord(page, record => record.taken.length > 0)).taken.length;
-    if (taken !== 1) throw new Error(`the hold made ${taken} cards`);
+    const saved = await waitForAppRecord(page, record => record.taken.length > 0);
+    assert.equal(saved.taken.length, 1);
+    [savedEncounter] = saved.taken;
+    assert.equal(savedEncounter.from.passage, 'wikinews:1403');
+    assert.equal(savedEncounter.started, undefined);
+    assert.deepEqual(saved.srs, {});
+    assert.deepEqual(saved.revlog, []);
+    assert.deepEqual(await page.evaluate(() => window.__KAIRO_SRS__.today().keys), []);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
     await page.waitForTimeout(500);
@@ -342,8 +349,19 @@ try {
   await step('8 tray → review → summary', async () => {
     await page.click('#tray');
     await page.waitForSelector('#review-start', { timeout: 5000 });
+    const savedKey = `word:${savedEncounter.id}`;
+    assert(!(await page.evaluate(() => window.__KAIRO_SRS__.today().keys)).includes(savedKey));
+    await page.getByRole('button', { name: `start learning ${savedEncounter.label}`, exact: true }).click();
+    const promoted = await waitForAppRecord(page, record =>
+      record.taken.some(row => row.id === savedEncounter.id && Number.isFinite(row.started)));
+    const { started, ...encounter } = promoted.taken.find(row => row.id === savedEncounter.id);
+    assert.deepEqual(encounter, savedEncounter);
+    assert.deepEqual(promoted.srs, {});
+    assert.deepEqual(promoted.revlog, []);
+    await page.waitForFunction(key => window.__KAIRO_SRS__.today().keys.includes(key), savedKey);
     await shot('08-tray');
     await page.click('#review-start');
+    let visitedOriginal = false;
     for (let i = 0; i < 60; i++) {
       await page.waitForFunction(() => !!document.querySelector('.review-summary')
         || !!document.querySelector('#reveal:not(:disabled)'), null, { timeout: 5000 });
@@ -354,12 +372,30 @@ try {
       const key = await page.evaluate(() => window.__KAIRO_SRS__.current());
       await page.locator('#reveal').click();
       await page.locator('.grade.g-good').waitFor({ timeout: 5000 });
+      if (key === savedKey && !visitedOriginal) {
+        await page.locator('.review-cloze .sent-door').click();
+        await page.locator('#sent-home').click();
+        await page.waitForFunction(({ passage, index }) => {
+          const token = document.activeElement;
+          return document.body.dataset.view === 'reader' && token?.closest('#reader') &&
+            token.dataset.index === String(index) && !!document.querySelector(`.listen-row[data-passage="${passage}"]`);
+        }, savedEncounter.from);
+        await page.locator('#back').click();
+        await page.waitForFunction(() => document.body.dataset.view === 'review');
+        await page.keyboard.press('Escape');
+        await page.locator('#sheet').waitFor({ state: 'detached', timeout: 5000 });
+        await page.locator('.grade.g-good').waitFor({ timeout: 5000 });
+        assert.equal(await page.evaluate(() => window.__KAIRO_SRS__.current()), savedKey);
+        assert.deepEqual((await readAppRecord(page)).revlog, declared.revlog);
+        visitedOriginal = true;
+      }
       await page.locator('.grade.g-good').click();
       await waitForAppRecord(page, record => record.revlog.length === declared.revlog.length + 1
         && record.revlog.at(-1)?.[1] === key && record.revlog.at(-1)?.[2] === 3,
       { timeout: 5000, description: 'journey Good grade for the declared card' });
       if (await page.$('.review-summary')) break;
     }
+    assert(visitedOriginal, 'The review offered the original encounter');
     if (!(await page.$('.review-summary'))) throw new Error('no summary reached');
     await shot('09-summary');
   });

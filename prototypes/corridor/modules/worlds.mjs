@@ -1,6 +1,7 @@
 /** worlds seam: split out of corridor.js (G3); now edited here directly. */
 import { BEYOND_JOYO, D, GLUE_STROKE, GRAMMAR, INK_TEMPO, INK_WORLDS, JOYO_JUDGEABLE, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, M4_COPY, MONTHS_EN, PARTICLES, PART_STROKES, PART_WRITTEN, ROMAJI, ROOM_NAMES, S, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, THEME_UI, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, _KDX_NPTS, _compsCache, _kdxDist, _kdxNorm, _kdxResample, _kdxTemplates, animcjkApproved, animcjkShards, bi, biLabel, chipsFor, closeWorldPicker, confusablesFor, currentJoyoKunNote, el, ensureArchiveIndex, ensureArticle, go, inkGroundFor, interaction, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, loadReferenceExtra, motionEase, motionMs, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openStrokePage, recordReady, recordWritable, refreshStrokeReadings, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderSentenceTokens, renderSourceKanjiDoor, renderStudyFold, renderWordWeb, retainedKanjiRecord, scaleOut, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, shelfDay, skipState, srsKey, strokePathsFor, strokeReduced, strokeSpeed, syncStrokeNumbers, tx, withEn, wordBrush, wordWeb, writtenFormNote, wwP, wwPartMembers, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, lensDoor } from '../corridor.js';
-import { creditSources, entryRow, exampleCredits, toSources } from '../corridor.js';
+import { creditSources, ensureCanonicalSheetData, entryRow, exampleCredits, kanjiMasteryLabel, toSources } from '../corridor.js';
+import { buildWallKanjiRecord, renderCanonicalKanjiSheet } from './kanji-sheet.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
 import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine } from './dictionary.mjs';
 import { themeIx } from './learner.mjs';
@@ -746,7 +747,17 @@ function kanjiFinderUniverse() {
 }
 
 function kanjiEntryRecord(id, reference = null) {
-  return retainedKanjiRecord(id) || kanjiDisplayRecord(id, reference) || D.kanji[id] || window.BunkiSkipUI?.getKanji(S.skipUi, id) || null;
+  return (
+    retainedKanjiRecord(id) ||
+    kanjiDisplayRecord(id, reference) ||
+    D.kanji[id] ||
+    window.BunkiSkipUI?.getKanji(S.skipUi, id) ||
+    buildWallKanjiRecord(id, {
+      wallData: D.wall || null,
+      kanjiIndexes: D.kanjiIndexes || null,
+    }) ||
+    null
+  );
 }
 
 function strokeRoomRecord(id) {
@@ -2035,392 +2046,117 @@ function showAllRow(total, shown, id, reveal, kind = 'compounds') {
 }
 
 function renderKanjiNode(sheet, node) {
-  const retained = retainedKanjiRecord(node.id);
-  const k = retained || D.kanji[node.id] || window.BunkiSkipUI?.getKanji(S.skipUi, node.id);
-  if (!k) {
-    // A wider SKIP entry can survive in the learner's existing list across
-    // reloads. Reopen through this same sheet after lazy metadata resolves,
-    // not a dead-end just because the optional index has not been used yet.
-    if (window.BunkiSkipUI && !skipState().data) {
-      const pending = el('div', 'skip-entry-pending');
-      sheet.append(pending);
-      const load = () => {
-        pending.replaceChildren(el('p', 'skip-status', tx('漢字の項目を読み込み中…', 'Loading this kanji entry…')));
-        window.BunkiSkipUI.ensureData(skipState()).then(() => {
-          if (!pending.isConnected) return;
-          pending.replaceChildren();
-          renderKanjiNode(pending, node);
-        }).catch(() => {
-          if (!pending.isConnected) return;
-          const retry = el('button', 'skip-retry', tx('漢字の項目を再読込', 'Retry this kanji entry'));
-          retry.type = 'button';
-          retry.addEventListener('click', load);
-          pending.replaceChildren(el('p', 'skip-error', tx('項目を読み込めませんでした。', 'This entry could not load.')), retry);
-        });
-      };
-      load();
-      return;
-    }
-    sheet.append(el('div', 'sem-empty', tx('この字はこの層にない。', 'This kanji is not in this layer.')));
-    return;
-  }
-  // the kanji page, one bound sheet: the lacquer block (the character, its meanings, its on and kun readings, one quiet
-  // facts line), then its sections in a fixed order — how it is built, the words that hold it, idioms, practice,
-  // reference, sources. Every control keeps its id; the ones the sheet does not need at a glance stand in folds.
-  const book = el('div', 'kj-book');
-  const hero = el('div', 'kj-hero');
-  // 'hero-glyph' is the name the page's character has always had; checks and the depth trial find it by that name
-  const glyphEl = el('div', 'kj-glyph hero-glyph', k.c);
-  glyphEl.lang = 'ja';
-  hero.append(glyphEl);
-  const meta = el('div', 'kj-hero-meta');
-  const display = kanjiEntryRecord(node.id, node.referenceEntry) || k;
-  const referenceView = kanjiReferenceView(node.id, display);
-  meta.append(el('div', 'kj-mean hero-mean', referenceView.meanings.join('; ') || tx('語義は未収録です。', 'Meaning not supplied.')));
-  // tighten pass (2026-11-10; John: "more facts, but more sleek"): the facts are one line of text under the meaning —
-  // strokes · Kanken · JLPT · Kodansha · radical — and each is the door to where it leads, drawn as quiet linked text
-  const facts = [];
-  if (Number.isInteger(k.st)) facts.push(catalogChip(`${k.st} 画`, `${k.st} ${k.st === 1 ? 'stroke' : 'strokes'}`, 'strokes', k.st, node.from));
-  if (D.kanken[k.c]?.kk) {
-    const kk = D.kanken[k.c].kk, grade = kankenGradeLabel(kk);
-    const kanken = catalogChip(`漢検 ${kk}`, `Kanji Kentei ${grade}`, 'kanken', kk, node.from);
-    kanken.textContent = tx(`漢検 ${kk}`, grade.startsWith('grade ') ? `Kanken ${grade.slice(6)}` : grade);
-    facts.push(kanken);
-  }
-  if (D.kmeta?.[k.c]?.jlpt)
-    facts.push(catalogChip(`JLPT ${D.kmeta[k.c].jlpt}`, `JLPT ${D.kmeta[k.c].jlpt}`, 'jlpt', D.kmeta[k.c].jlpt, node.from));
-  const kkld = kkldOf(k.c);
-  if (kkld?.ed2013 || kkld?.ed1999) {
-    const [ed, number] = kkld.ed2013 ? ['ed2013', kkld.ed2013] : ['ed1999', kkld.ed1999];
-    const door = el('button', 'kanji-fact', ed === 'ed2013' ? tx(`講談社 ${number}`, `Kodansha ${number}`)
-      : tx(`講談社 1999年版 ${number}`, `Kodansha 1999 ${number}`));
-    door.type = 'button'; door.id = 'kanji-kkld-door';
-    door.setAttribute('aria-label', tx(`講談社の番号 ${number} をひらく（番号順のすべての字の中で）`, `Open Kodansha number ${number}, among every kanji in Kodansha order`));
-    door.addEventListener('click', () => openKodanshaLookup(ed, number, door));
-    // Kodansha-style steps (John, 2026-11-10): the kanji before and after this one in the book's order, either side of
-    // its number, each a door to its own page — ‹ 788 殴 · Kodansha 789 · 790 非 ›
-    const near = kkldNeighbours(ed, number);
-    const steps = el('span', 'kanji-kkld-steps');
-    const stepDoor = (id, at, text, ja, en) => {
-      const b = el('button', 'kanji-fact kanji-kkld-step', text);
-      b.type = 'button'; b.id = id;
-      b.setAttribute('aria-label', tx(`${ja} ${at[0]} ${at[1]}`, `${en} ${at[0]}, ${at[1]}`));
-      b.addEventListener('click', () => go({ t: 'kanji', id: at[1], from: node.from }, { invoker: b }));
-      return b;
-    };
-    if (near.prev) steps.append(stepDoor('kanji-kkld-prev', near.prev, `‹ ${near.prev[0]} ${near.prev[1]}`, '講談社の前の字', 'Previous in Kodansha order:'));
-    steps.append(door);
-    if (near.next) steps.append(stepDoor('kanji-kkld-next', near.next, `${near.next[0]} ${near.next[1]} ›`, '講談社の次の字', 'Next in Kodansha order:'));
-    // among the facts, as before the night (which had folded them into Reference at the page's foot): he asked to keep
-    // the number and have it lead somewhere, so it stays where a reader's eye meets it
-    facts.push(steps);
-  }
-  const radical = renderKanjiClassifications(sheet, node.id, node, { fact: true });
-  if (radical) radical.door.classList.add('kj-fact-radical');
-  if (facts.length || radical) {
-    const line = el('p', 'kj-facts entry-facts');
-    facts.forEach((fact, i) => {
-      // the Kodansha steps are a line of their own (three doors), so no dot leads into them
-      if (i && !fact.classList.contains('kanji-kkld-steps')) line.append(el('span', 'kj-dot', '·'));
-      line.append(fact);
-    });
-    if (radical) line.append(radical.door);
-    // a character that has a painted place carries one more door among its facts (corridor.js lensDoor)
-    const inside = lensDoor(k.c);
-    if (inside) line.append(inside);
-    meta.append(line);
-  }
-  // the readings are the essential facts of a character: they stand in the lacquer block, under its meanings
-  hero.append(meta);
-  book.append(hero);
-  sheet.append(book);
-  // the sections, in the page's order; each is made where its data is read and set in place at the foot of this builder
-  const section = (cls, ja, en) => {
-    const part = el('section', `kj-sec ${cls}`);
-    part.append(el('h2', 'eyebrow kj-label', tx(ja, en)));
-    return part;
+  const deps = {
+    D,
+    S,
+    tx,
+    bi,
+    biLabel,
+    withEn,
+    el,
+    go,
+    render,
+    toSources,
+    entryRow,
+    dimSelf,
+    showAllRow,
+    chipsFor,
+    lookup,
+    writtenFormNote,
+    catalogChip,
+    kankenGradeLabel,
+    lensDoor,
+    partGloss,
+    mainParts,
+    confusablesFor,
+    strokePathsFor,
+    strokeDoor,
+    openStrokePage,
+    interaction,
+    animcjkApproved,
+    retainedKanjiRecord,
+    kanjiReference,
+    kanjiReferenceRows,
+    kanjiReferenceView,
+    kanjiEntryRecord,
+    kanjiReadingsState,
+    kanjiMasteryLabel,
+    currentJoyoKunNote,
+    joyoOnNote,
+    loadReferenceExtra,
+    renderKanjiClassifications,
+    renderKanjiStructure,
+    renderKanjiFamily,
+    renderSourceKanjiDoor,
+    kanjiWorldEligible,
+    openKanjiWorldEncounter,
+    renderKanjiCourseDoor,
+    renderStudyFold,
+    kkldOf,
+    kkldLine,
+    kkldNeighbours,
+    openKodanshaLookup,
+    getSkipKanji: (id) => window.BunkiSkipUI?.getKanji(S.skipUi, id) || null,
+    hasSkipLookup: !!window.BunkiSkipUI,
+    partsIndex: D.partsIndex || null,
+    lexicalResolver: D.lexicalResolver || null,
+    wallData: D.wall || null,
+    kanjiIndexes: D.kanjiIndexes || null,
+    ijiDokunEntries: D.ijiDokunEntries || null,
+    ijiDokunSky: D.ijiDokunSky || null,
+    radicals214: D.radInfo || D.radicals214 || null,
+    strokesAtlas: D.strokes || null,
+    refreshSaveButton: () => {
+      document.getElementById('sheet-take')?.saveOnePaint?.();
+    },
+    deferStrokePlayerUntilConnected: true,
+    kanjiDataLoaded: Boolean(
+      typeof D.wall?.wall?.chars === 'string' &&
+        D.wall.wall.chars.length > 0 &&
+        D.kanjiIndexes?.entries &&
+        Object.keys(D.kanjiIndexes.entries).length > 0 &&
+        (!window.BunkiSkipUI || skipState().data),
+    ),
+    isKanjiLookupReady: () =>
+      Boolean(
+        typeof D.wall?.wall?.chars === 'string' &&
+          D.wall.wall.chars.length > 0 &&
+          D.kanjiIndexes?.entries &&
+          Object.keys(D.kanjiIndexes.entries).length > 0 &&
+          (!window.BunkiSkipUI || skipState().data),
+      ),
+    loadMissingKanjiData: async (glyph) => {
+      await Promise.all([
+        ensureCanonicalSheetData({ needPartsGraph: false, rerender: false }),
+        window.BunkiSkipUI && !skipState().data
+          ? window.BunkiSkipUI.ensureData(skipState()).catch(() => null)
+          : null,
+      ]);
+      const allReady = Boolean(
+        typeof D.wall?.wall?.chars === 'string' &&
+          D.wall.wall.chars.length > 0 &&
+          D.kanjiIndexes?.entries &&
+          Object.keys(D.kanjiIndexes.entries).length > 0 &&
+          (!window.BunkiSkipUI || skipState().data),
+      );
+      const resolvedNow = Boolean(
+        glyph &&
+          (D.kanji?.[glyph] ||
+            D.wall?.info?.[glyph] ||
+            D.kanjiIndexes?.entries?.[glyph] ||
+            kanjiReference(glyph) ||
+            window.BunkiSkipUI?.getKanji(S.skipUi, glyph)),
+      );
+      if (!resolvedNow && !allReady) throw new Error('kanji-lookup-incomplete');
+      return D;
+    },
+    ensureEnrichmentData: () => {
+      if (!D.canonicalSheetLoaded) {
+        void ensureCanonicalSheetData({ needPartsGraph: false, rerender: true });
+      }
+    },
   };
-  const builtSec = section('kj-built', '字のなりたち', 'How it is built');
-  const wordsSec = section('kj-words', 'この字を含む語', 'Words with this character');
-  const idiomSec = el('section', 'kj-sec kj-idioms');
-  const practiceSec = section('kj-practice', '練習', 'Practice');
-  const refSec = el('details', 'kj-sec kj-fold kj-reference');
-  refSec.id = 'kanji-reference';
-  const refBody = el('div', 'kj-fold-body');
-  // the page's doors: the source sentence, Rajōmon, and the course stand as quiet rows in Practice; the shape finder in Reference
-  const doors = el('div', 'kanji-doors kj-doors');
-  if (window.BunkiSkipUI) {
-    const shapeDoor = entryRow('kj-row', () => go({ t: 'skip', id: 'skip:*', from: node.from }, { invoker: shapeDoor }),
-      el('span', 'row-main', tx('形と画数で引く', 'Look up by shape and strokes')));
-    shapeDoor.id = 'kanji-shape-lookup';
-    refBody.append(shapeDoor);
-  }
-  renderSourceKanjiDoor(doors, node);
-  // everything-on prototype (inventory block 26): the door also stands on five kanji that hold 門, and says whose scene it is
-  const world = kanjiWorldEligible(node.id);
-  if (world) {
-    const worldMain = el('span', 'row-stack');
-    worldMain.append(el('span', 'row-title', tx('羅城門へ', 'Visit Rajōmon')));
-    worldMain.append(el('span', 'row-gloss', world === node.id ? tx('羅城門で漢字の練習', 'Kanji practice at the gate')
-      : tx(`「${node.id}」の中の「${world}」の場面`, `The scene of ${world}, the part inside ${node.id}`)));
-    const worldDoor = entryRow(world === node.id ? 'kj-row kj-row-world kanji-world-door' : 'kj-row kj-row-world kanji-world-door kanji-world-door-held',
-      () => openKanjiWorldEncounter(worldDoor, node), worldMain);
-    worldDoor.id = 'kanji-world-door';
-    doors.append(worldDoor);
-  }
-  renderKanjiCourseDoor(doors, node);
-  // the builder's notes on where the meanings and readings come from stand in Sources, at the page's foot
-  const sourceNotes = [];
-  if (referenceView.state === 'complete') {
-    const source = el('p', 'fine', tx(
-      `辞書の全語義 — KANJIDIC2 ${referenceView.referenceSource.dictionaryDate}`,
-      `Complete dictionary meanings — KANJIDIC2 ${referenceView.referenceSource.dictionaryDate}`,
-    ));
-    source.dataset.kanjiMeaningsSource = referenceView.referenceSource.release;
-    sourceNotes.push(source);
-  } else {
-    sourceNotes.push(el('p', 'fine', tx('上の語義は保存済み・レッスン用の語義です。', 'The meanings above are the saved or lesson keywords.')));
-    if (referenceView.state === 'absent') sourceNotes.push(el('p', 'fine', tx('この字の辞書語義・部首分類は資料にありません。', 'This source does not supply dictionary meanings or classification for this form.')));
-    kanjiFactsStatus(sheet, referenceView.state, 'kanji-facts-retry', () => { if (sheet.isConnected) render(); });
-  }
-  // the entry number in the operator's paper dictionary (Kodansha KKLD), both editions — the book on the desk and the
-  // sheet on the screen agree; the facts line carries the 2013 number as a door
-  if (kkld) {
-    const line = el('p', 'fine kkld-chip', `Kodansha ${kkldLine(k.c)}`);
-    line.id = 'kanji-kkld';
-    line.title = tx('講談社 漢字学習字典の番号（版ごと）', "Kodansha Kanji Learner's Dictionary entry number, by edition");
-    sourceNotes.push(line);
-  }
-  if (radical) sourceNotes.push(...radical.notes);
-  if (retained) {
-    sourceNotes.push(el('p', 'fine', tx(
-      `保存した回答・以下の読みは KANJIDIC2 ${retained.sourceVersion.dictionaryDate} のままです。辞書を開いても書き換わりません。`,
-      `Your saved answer and the readings below remain from KANJIDIC2 ${retained.sourceVersion.dictionaryDate}. Opening this dictionary does not rewrite them.`,
-    )));
-  }
-  // K01 · an official Jōyō form kanji.json lacks (剝, 𠮟) says what it is; any other wider entry keeps its SKIP note
-  const joyoForm = !D.kanji[k.c] && !!kanjiReferenceRows()?.records.has(k.c);
-  if (k.skipFallback) sourceNotes.push(el('p', 'skip-fallback-note', joyoForm
-    ? tx('常用漢字表（2010年）の字形。読みと意味は KANJIDIC2 から。このアプリにはこの字の部品のデータがまだない。',
-      'An official Jōyō form (2010). Its readings and meanings come from KANJIDIC2; this app has no component data for it yet.')
-    : tx(
-      'SKIP 索引の KANJIDIC2 項目。このアプリの部品・用例・筆順が未収録のことがあります。',
-      'KANJIDIC2 entry from the SKIP index. This app may not yet have its components, example words or stroke diagram.',
-    )));
-  toSources(sheet, ...sourceNotes);
-
-  // K01 · every reading of the kanji (kanjiReference): the lessons' selection first, then the rest. A reading
-  // only the official 2010 table gives is starred and named under the list. Until every reading has arrived the
-  // list is the lessons' selection and says so; a failed load offers its retry.
-  const kv = el('dl', 'kv kj-readings');
-  const readingsState = display.readingsState || (retained ? 'saved' : 'complete');
-  kv.dataset.kanjiReadings = readingsState;
-  if (retained) kv.dataset.currentJoyoKunState = kanjiReadingsState();
-  const officialOnly = new Set(display.officialReadings || []);
-  const readingLine = (list) => {
-    const span = el('span', 'on');
-    if (!list?.length) span.textContent = '—';
-    // each reading stays whole on its line, its ・ kept with it, so a long list breaks only after a ・ (never
-    // inside い.ける, never before a ・)
-    (list || []).forEach((reading, i) => {
-      const item = el('span', 'reading-item', reading);
-      if (officialOnly.has(reading)) item.append(el('sup', 'reading-official-mark', '*'));
-      if (i < list.length - 1) item.append(document.createTextNode('・'));
-      span.append(item);
-    });
-    return span;
-  };
-  const on = el('dd');
-  on.append(readingLine(display.on));
-  on.classList.add('kj-reading-on');
-  kv.append(withEn(el('dt', null, '音'), 'on'), on);
-  const kun = el('dd');
-  kun.append(readingLine(display.kun));
-  kv.append(withEn(el('dt', null, '訓'), 'kun'), kun);
-  hero.append(kv);
-  // the notes on where a reading stands in the 常用 table are reference, not the page's lead
-  const readingNotes = el('div', 'kj-reading-notes');
-  const currentKun = currentJoyoKunNote(node.id);
-  if (currentKun) readingNotes.append(currentKun);
-  const tableStatus = joyoOnNote(node.id, display.on);
-  if (tableStatus) readingNotes.append(tableStatus);
-  if (officialOnly.size) {
-    const official = el('p', 'fine reading-source-note', tx('* 常用漢字表（2010年）にある読み', '* a reading from the official Jōyō kanji table (2010)'));
-    official.id = 'kanji-reading-official';
-    readingNotes.append(official);
-  }
-  if (readingsState === 'pending' || readingsState === 'failed') {
-    const line = el('p', 'fine reading-source-note', readingsState === 'failed'
-      ? tx('すべての読みを読み込めなかった。いま見えているのはレッスン用に選んだ読みだけ。', 'Every reading could not be loaded — these are only the readings chosen for lessons.')
-      : tx('いま見えているのはレッスン用に選んだ読み。すべての読みを読み込み中…', 'These are the readings chosen for lessons — loading every reading…'));
-    line.id = 'kanji-readings-status';
-    line.setAttribute('role', 'status');
-    book.append(line);
-    if (readingsState === 'failed') {
-      const retry = biLabel('button', 'chip', '再試行', 'Try again');
-      retry.type = 'button';
-      retry.id = 'kanji-readings-retry';
-      retry.addEventListener('click', () => {
-        void loadReferenceExtra();
-        render();
-      });
-      book.append(retry);
-    }
-  }
-
-  // a glyph row: the character, its line, a door to its page (look-alikes open a kanji, parts open a part)
-  const glyphRow = (c, line, t) => entryRow('entry-row', (invoker) => go({ t, id: c, from: node.from }, { invoker }),
-    el('span', 'row-glyph', c), el('span', 'row-main', line));
-
-  // まぎらわしい字 — the look-alikes, laid side by side to break the spell; a reference, so in the fold
-  const twins = confusablesFor(k.c);
-  if (twins.length) {
-    refBody.append(el('p', 'eyebrow kj-sublabel', tx('まぎらわしい字', 'Easily confused with')));
-    const rows = el('div', 'entry-rows');
-    for (const c of twins) {
-      const row = glyphRow(c, D.kanji[c].m, 'kanji');
-      row.dataset.confusable = c;
-      rows.append(row);
-    }
-    refBody.append(rows);
-  }
-
-  // HOW IT IS BUILT — one section: the stroke order (a door to the page where the strokes draw themselves) beside the
-  // character's inspected parts, then the parts with their roles where the data gives a role. The three builders still
-  // write to the sheet; each section is taken from there into this one.
-  const tiles = el('div', 'kj-built-tiles');
-  builtSec.append(tiles);
-  renderKanjiStructure(sheet, node);
-  const structureEl = sheet.querySelector(':scope > [data-kanji-structure]');
-  if (structureEl) tiles.append(structureEl);
-  renderKanjiFamily(sheet, node);
-  const familyEl = sheet.querySelector(':scope > [data-kanji-family-surface]');
-  if (familyEl) builtSec.append(familyEl);
-
-  const parts = mainParts(k.c);
-  if (parts.length) {
-    const listedParts = el('div', 'kanji-listed-components');
-    listedParts.dataset.kanjiListedComponents = '1';
-    const rowWrap = el('div', 'kanji-components-row');
-    for (const c of parts) {
-      const r = D.radicals[c];
-      const short = (bi() ? partGloss(null, c) : r?.name) || r?.name || (r?.kanjiCount ? tx(`${r.kanjiCount}字`, `${r.kanjiCount} kanji`) : '');
-      const chip = el('button', 'kanji-component-chip');
-      chip.type = 'button';
-      chip.dataset.component = c;
-      const glyph = el('span', 'kanji-chip-glyph', c);
-      glyph.lang = 'ja';
-      chip.append(glyph);
-      if (short) chip.append(el('span', 'kanji-chip-gloss', short));
-      chip.addEventListener('click', () => go({ t: 'radical', id: c, from: node.from }, { invoker: chip }));
-      rowWrap.append(chip);
-    }
-    listedParts.append(rowWrap);
-    builtSec.append(listedParts);
-  }
-  // the stroke order closes the section: a row whose picture is the character's own strokes, a door to the page where they draw
-  const strokeOpen = strokeDoor(k);
-  strokeOpen.classList.add('kj-stroke');
-  strokeOpen.append(el('span', 'kj-stroke-text', tx('筆順を見る', 'Stroke order')),
-    el('span', 'kj-count', Number.isInteger(k.st) ? tx(`${k.st} 画`, `${k.st} ${k.st === 1 ? 'stroke' : 'strokes'}`) : ''));
-  builtSec.append(strokeOpen);
-
-  // WORDS WITH THIS CHARACTER — reading + first gloss per row, every row a door. The first six stand; "all N" opens the
-  // rest in place. K07 · then the words reached through a written alternative (しいたけ／椎茸, あい／藍), shown by the
-  // spelling that holds this kanji and opening that very entry; a Jōyō kanji no shipped word list names carries up to
-  // ten JMdict words chosen at build time (the reference sidecar), each opening its own entry by sequence and reading.
-  const words = D.kanjiWords[k.c] || [];
-  const listed = new Set(words);
-  const alternates = (D.kanjiAltWords?.get(k.c) || []).filter(([id]) => !listed.has(id));
-  const filled = !words.length && !alternates.length ? kanjiReferenceRows()?.words.get(k.c) || [] : [];
-  const items = [
-    ...words.map((id) => ({ id })),
-    ...alternates.map(([id, form]) => ({ id, form })),
-    ...filled.map(([seq, form, reading, gloss, tags]) => ({ id: form, form, seq: String(seq), reading, gloss, tags })),
-  ];
-  // the section keeps the name it had before the night: "common compounds", or "words that contain it" where the list
-  // comes from the reference rows or is empty, and in Japanese it says how many (verify-corridor finds it by that name)
-  wordsSec.querySelector('.kj-label').textContent = items.length
-    ? (filled.length ? tx(`この字を含む語 — ${items.length} 語`, 'words that contain it') : tx(`よく使う語 — ${items.length} 語`, 'common compounds'))
-    : tx('この字を含む語', 'words that contain it');
-  if (items.length) {
-    const rows = el('div', 'entry-rows');
-    const makeRow = (item) => {
-      const g = item.seq ? { r: item.reading, m: [item.gloss] } : lookup(item.id);
-      const main = el('span', 'row-stack');
-      const top = el('span', 'row-word');
-      top.append(document.createTextNode(item.form || item.id));
-      if (g?.r) top.append(el('span', 'row-reading', g.r));
-      main.append(top);
-      const gloss = [g?.m?.[0], writtenFormNote(item.tags)].filter(Boolean).join(' — ');
-      if (gloss) main.append(el('span', 'row-gloss', gloss));
-      const row = entryRow('entry-row compound', (invoker) => go(item.seq
-        ? { t: 'word', id: item.form, seq: item.seq, reading: item.reading, from: node.from }
-        : { t: 'word', id: item.id, from: node.from }, { invoker }), main);
-      if (item.form) row.dataset.wordSpelling = item.form;
-      if (item.seq) row.dataset.jmdictSeq = item.seq;
-      return dimSelf(row, k.c);
-    };
-    const FIRST = 6;
-    for (const item of (node.compoundsExpanded ? items : items.slice(0, FIRST))) rows.append(makeRow(item));
-    wordsSec.append(rows);
-    if (items.length > FIRST && !node.compoundsExpanded) {
-      const more = showAllRow(items.length, FIRST, null, () => {
-        node.compoundsExpanded = true;
-        for (const item of items.slice(FIRST)) rows.append(makeRow(item));
-      }, 'compounds');
-      more.textContent = tx(`すべて見る · ${items.length} 語`, `All ${items.length} words`);
-      more.classList.add('kj-more');
-      wordsSec.append(more);
-    }
-  } else {
-    // K07 · a Jōyō kanji the build found in no shipped dictionary says so plainly
-    const none = kanjiReferenceRows()?.wordless.has(k.c);
-    const empty = el('div', 'sem-empty', none
-      ? tx('この字を含む語は、このアプリの辞書にはない。', 'No word in this app’s dictionaries contains this kanji.')
-      : tx('この字を含む語は辞書側にまだない。部品からは続けられる。', 'No listed word contains this kanji yet — the walk continues through its parts.'));
-    if (none) empty.dataset.wordless = 'checked';
-    wordsSec.append(empty);
-  }
-
-  // K05 · as many idioms as the heading counts are one tap away: the heading says how many, the first ones stand open
-  // under it, and one row shows the rest (a closed fold put them two taps away)
-  const idioms = D.idiomsByKanji[k.c] || [];
-  if (idioms.length) {
-    const heading = el('h2', 'eyebrow kj-label');
-    heading.textContent = tx(`熟語・慣用句 — ${idioms.length}`, `${idioms.length} idioms and set phrases`);
-    idiomSec.append(heading);
-    const FIRST_IDIOMS = 24;
-    const chipOf = (w) => ({ label: w, sub: D.idioms[w]?.r || '' });
-    const openIdiom = (item, invoker) => go({ t: 'idiom', id: item.label, from: node.from }, { invoker });
-    const chips = dimSelf(chipsFor((node.idiomsExpanded ? idioms : idioms.slice(0, FIRST_IDIOMS)).map(chipOf), openIdiom, null, 'idiom'), k.c);
-    idiomSec.append(chips);
-    if (idioms.length > FIRST_IDIOMS && !node.idiomsExpanded) idiomSec.append(showAllRow(idioms.length, FIRST_IDIOMS, 'kanji-idioms-more', () => {
-      node.idiomsExpanded = true;
-      chips.append(...dimSelf(chipsFor(idioms.slice(FIRST_IDIOMS).map(chipOf), openIdiom, null, 'idiom'), k.c).children);
-    }, 'idioms'));
-  }
-
-  // PRACTICE — the doors that lead into practice, then the page's own record
-  if (doors.childElementCount) practiceSec.append(doors);
-  renderStudyFold(practiceSec, node, null);
-
-  // REFERENCE — the notes on the readings (the Kodansha number and its steps stand among the facts, in the block)
-  if (readingNotes.childElementCount) refBody.append(readingNotes);
-  if (refBody.childElementCount) {
-    const refHead = el('summary');
-    refHead.append(el('span', 'kj-fold-title', tx('くわしい資料', 'Reference')));
-    refSec.append(refHead, refBody);
-    // the look-up door, the look-alikes and the notes on the readings stand open, as they did before the night; closed
-    // once on a page, the fold stays closed there
-    refSec.open = node.referenceOpen !== false;
-    refSec.addEventListener('toggle', () => { node.referenceOpen = refSec.open; });
-  }
-
-  book.append(builtSec, wordsSec);
-  if (idiomSec.childElementCount) book.append(idiomSec);
-  if (practiceSec.childElementCount > 1) book.append(practiceSec);
-  if (refSec.childElementCount) book.append(refSec);
+  return renderCanonicalKanjiSheet(sheet, node, deps);
 }
 
 function strokeStart(d) {

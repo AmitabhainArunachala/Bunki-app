@@ -972,7 +972,9 @@ async function verifyHost(browser, base) {
     })()`);
     const wordId = o.word?.id, kanjiId = o.kanji?.id;
     const recordAfter = await waitForAppRecord(page, (r) => r.taken.some((t) => t.id === wordId) && r.taken.some((t) => t.id === kanjiId), { description: 'deck host captures' });
-    o.rows = recordAfter.taken.filter((t) => t.id === wordId || t.id === kanjiId).map((t) => t.t + ':' + t.id);
+    const takenRows = recordAfter.taken.filter((t) => t.id === wordId || t.id === kanjiId);
+    o.rows = takenRows.map((t) => t.t + ':' + t.id);
+    o.unstarted = takenRows.every((t) => t.started === undefined);
     o.obs = (recordAfter.obslog || []).length - (recordBefore.obslog || []).length;
     o.srsSame = JSON.stringify(recordAfter.srs || {}) === JSON.stringify(recordBefore.srs || {});
     const loaded = fetched.filter((p) => p.endsWith('/tokens.json')).length - before;
@@ -988,11 +990,9 @@ async function verifyHost(browser, base) {
       JSON.stringify({ word: o.word && { id: o.word.id, label: o.word.label, reading: o.word.reading, gloss: o.word.gloss }, kanji: o.kanji, grammar: o.grammar, other: o.other, particle: o.particle }),
     );
     check(
-      "K035", 'host: take() is the corridor’s one-tap save (A51) — the word and a 字 land in the shared review pool (覚えるの札) of the durable record at once, with no chooser; a second take writes nothing; isTaken() then says so; the deck ledger, the observation log and the schedule are untouched',
-      // S · the toast said what Save says (保存しました · Saved). SAVE (2026-11-11): a save's news names its place and moves to
-      // the bar's own row; the record is the proof here (the news it said stays in the detail below)
-      !o.takenBefore && o.took && o.again && o.kanjiTook && o.takenAfter && o.kanjiTaken && o.rows.length === 2 && o.chooser === 0 && o.obs === 0 && o.srsSame && ledgerAfter === ledgerBefore,
-      JSON.stringify({ rows: o.rows, toast: o.toast, undo: o.undo, chooser: o.chooser, obs: o.obs, srsSame: o.srsSame, ledgerSame: ledgerAfter === ledgerBefore }),
+      "K035", 'host: take() is the corridor’s one-tap save (A51) — the word and a 字 land in the shared record without starting review, with no chooser; a second take writes nothing; isTaken() then says so; the deck ledger, the observation log and the schedule are untouched',
+      !o.takenBefore && o.took && o.again && o.kanjiTook && o.takenAfter && o.kanjiTaken && o.rows.length === 2 && o.unstarted && o.chooser === 0 && o.obs === 0 && o.srsSame && ledgerAfter === ledgerBefore,
+      JSON.stringify({ rows: o.rows, unstarted: o.unstarted, toast: o.toast, undo: o.undo, chooser: o.chooser, obs: o.obs, srsSame: o.srsSame, ledgerSame: ledgerAfter === ledgerBefore }),
     );
     await page.evaluate(`(async () => {
       const m = await import(new URL('decks/player/mount.js', location.href).href);

@@ -173,18 +173,66 @@ function projectReceivedAssessments({ snapshot, resolveForm, resolveSubject, at 
       !views.learning.followups.length && !views.learning.suppressions.length) return { record, views, changed: false };
   const prior = record.assessmentReceived == null ? null : parseAssessmentReceived(record.assessmentReceived, scope);
   const learning = record.assessmentLearning == null ? createAssessmentLearning(scope) : parseAssessmentLearning(record.assessmentLearning, scope);
+  const normalizeAt = (value) => {
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    if (typeof value === 'string' && value) {
+      if (/^\d+$/u.test(value.trim())) {
+        const asNum = Number(value.trim());
+        if (Number.isFinite(asNum)) return asNum;
+      }
+      const parsed = Date.parse(value);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+    return NaN;
+  };
+  const clearedById = new Set();
+  const clearedLegacyAt = new Set();
+  for (const row of learning.clearedSuppressions || []) {
+    if (!row || row.reason !== 'removed') continue;
+    const atMs = normalizeAt(row.at);
+    if (typeof row.suppressionId === 'string' && row.suppressionId) {
+      clearedById.add(`${row.key}|${row.suppressionId}`);
+    } else if (Number.isFinite(atMs)) {
+      // Timestamp fallback applies ONLY when BOTH the clear tombstone AND the suppression row lack suppressionId!
+      clearedLegacyAt.add(`${row.key}|${atMs}|removed`);
+    }
+  }
+  const isClearedRemoval = (key, atValue, reason, suppressionId = null) => {
+    if (reason !== 'removed') return false;
+    // Exclusive suppressionId match when an explicit ID is present on the suppression row;
+    // timestamp fallback applies ONLY when BOTH sides lack suppressionId!
+    if (typeof suppressionId === 'string' && suppressionId) {
+      return clearedById.has(`${key}|${suppressionId}`);
+    }
+    const atMs = normalizeAt(atValue);
+    return Number.isFinite(atMs) && clearedLegacyAt.has(`${key}|${atMs}|removed`);
+  };
+  // Splice any already-stored suppression matching an undone removal before re-evaluating replica ops,
+  // rebuilding key maps so cleared rows never linger in learning.suppressions.
+  learning.suppressions = learning.suppressions.filter(
+    (row) => !isClearedRemoval(row.key, row.at, row.reason, row.suppressionId || null),
+  );
   const suppressionsByKey = new Map(learning.suppressions.map((row) => [row.key, row]));
   const suppressionKeys = new Set(learning.suppressions.map((row) => row.key));
+  const effectiveViewSuppressedKeys = new Set();
   for (const row of views.learning.suppressions) {
     const key = keyOf(row.target);
+    const rowAt = normalizeAt(row.at);
+    const rowSuppId = typeof row.suppressionId === 'string' && row.suppressionId ? row.suppressionId : null;
+    if (isClearedRemoval(key, rowAt, row.reason, rowSuppId)) {
+      continue;
+    }
+    effectiveViewSuppressedKeys.add(key);
     const existing = suppressionsByKey.get(key);
     if (!existing) {
-      const suppression = { key, at: Date.parse(row.at), reason: row.reason };
+      const suppression = { key, at: rowAt, reason: row.reason, ...(rowSuppId ? { suppressionId: rowSuppId } : {}) };
       learning.suppressions.push(suppression); suppressionsByKey.set(key, suppression); suppressionKeys.add(key);
     } else if (existing.reason === 'undo-auto-add' && row.reason === 'removed') {
       // An explicit removal remains authoritative if an earlier undo for the
       // same card also arrives, regardless of transport order.
-      existing.reason = 'removed'; existing.at = Date.parse(row.at);
+      existing.reason = 'removed'; existing.at = rowAt;
+      if (rowSuppId) existing.suppressionId = rowSuppId;
+      else delete existing.suppressionId;
     }
   }
   let taken = copy(record.taken || []);
@@ -252,6 +300,11 @@ function projectReceivedAssessments({ snapshot, resolveForm, resolveSubject, at 
       if (!derived || keyOf(derived) !== keyOf(action.target)) return false;
       derivedTargets.set(action.id, derived); return true;
     })) { entry.status = 'ineligible'; continue; }
+    const effectiveSuppressedActionIds = new Set(
+      followup.actions
+        .filter((action) => effectiveViewSuppressedKeys.has(keyOf(action.target)))
+        .map((action) => action.id),
+    );
     for (const action of followup.actions) {
       const evidence = followup.evidence.find((row) => row.id === action.evidenceId);
       const item = trusted.form.items.find((row) => row.id === evidence?.item.id);
@@ -262,7 +315,7 @@ function projectReceivedAssessments({ snapshot, resolveForm, resolveSubject, at 
       const row = { id, followupId: followup.followupId, actionId: action.id, key,
         status: 'pending-target', at: before?.at ?? Date.parse(result.endedAt) };
       actionRows.set(id, row);
-      if (suppressionKeys.has(key) || view.suppressedActionIds.includes(action.id) || action.status === 'suppressed' || record.suspended?.[key]) {
+      if (suppressionKeys.has(key) || effectiveSuppressedActionIds.has(action.id) || action.status === 'suppressed' || record.suspended?.[key]) {
         row.status = studied(record, key) && taken.some((target) => keyOf(target) === key) ? 'retained-history' : 'suppressed'; continue;
       }
       const claim = { projectionId: id, followupId: followup.followupId, evidenceId: action.evidenceId,
@@ -292,7 +345,7 @@ function projectReceivedAssessments({ snapshot, resolveForm, resolveSubject, at 
         assessmentQuestionPractice = acceptAssessmentQuestionPractice(assessmentQuestionPractice, target.question);
         sourceFields = { kind: '設問の復習', kindEn: 'question review' }; hasQuestion = true;
       }
-      taken.push({ t, id: targetId, label, ts: row.at, started: row.at, from: null, by: 'assessment',
+      taken.push({ t, id: targetId, label, ts: row.at, from: null, by: 'assessment',
         ...sourceFields,
         assessmentReceivedRef: claim });
       if (t === 'word' && dictionary) deepWords[targetId] ||= dictionary;

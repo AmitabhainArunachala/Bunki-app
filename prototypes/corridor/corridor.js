@@ -5,6 +5,8 @@ import { formatCorridorPauseWords } from './modules/srs-ui-copy.mjs';
 import { owns, isSharedStudyUrlActive, createCorridorHost, parseGlyphCluster, graphemeLength, splitGraphemes, extractHanClusters, isHanCodePoint } from './modules/host.mjs';
 import { createKanjiPartsIndex, disambiguateRadical, computeResidualStrokes, buildGlyphIdentity } from './modules/kanji-parts.mjs';
 import { createLexicalRelationsResolver, joinNearAndSkySem, lookupOfficialIjiDokun, normalizeReadingKey } from './modules/lexical-relations.mjs';
+import { buildWallKanjiRecord, destroyKanjiSheetResources, isWallOrCatalogKanji, remountKanjiSheetResources } from './modules/kanji-sheet.mjs';
+import { appendCanonicalWordSheetLayers, closeActivePracticeOnce, launchUngradedPracticeOnce, renderWordsInboxTabs } from './modules/word-sheet.mjs';
 import { activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureSense, exampleFnv, exampleOrder, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
 import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, setSaveDrawerPush, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, travelSlip, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts } from './modules/word-entry.mjs';
 import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, touchReading } from './modules/capture.mjs';
@@ -595,6 +597,8 @@ const S = {
   sheetScrollRestore: null,
   /** Element id inside the sheet that should take focus on the next render. */
   sheetFocus: null,
+  /** Dataset descriptor for footer/draft buttons lacking an id across deferred sheet repaints. */
+  sheetActionFocus: null,
 };
 /* ------------------------------------------------ durable learner record */
 const DEFAULT_LEARNER_RECORD = JSON.parse(JSON.stringify(storeEnvelope(S)));
@@ -3200,8 +3204,8 @@ window.addEventListener('storage', (e) => {
 /** Persist copied learner roots as one envelope, then make them visible.
  * Patch values must be constructed off-side; mutating a live nested value
  * before this call would defeat the write-before-publish boundary. */
-async function commitStorePatch(patch, appendArchive = []) {
-  const result = await commitStorePatchOutcome(patch, appendArchive);
+async function commitStorePatch(patch, appendArchive = [], { restoringCapture = null, undoingCapture = null, restoringSuppression = null } = {}) {
+  const result = await commitStorePatchOutcome(patch, appendArchive, { restoringCapture, undoingCapture, restoringSuppression });
   return result.outcome === 'published' && result.acknowledged;
 }
 
@@ -3209,7 +3213,7 @@ async function commitStorePatch(patch, appendArchive = []) {
  * target write (record-app: a producer error rejects before a target write) and is reported as not published. */
 const PRODUCER_DECLINED = 'producer-declined';
 const declineWrite = (reason) => Object.assign(new Error(PRODUCER_DECLINED), { code: PRODUCER_DECLINED, reason });
-export { declineWrite, recordEpoch };
+export { declineWrite, recordEpoch, dismissTutorCardRequest, savedItemNeedsStart };
 
 /** commitStorePatch with the save's publication outcome (HOOKS-SPEC §3.3), for callers that must not mistake a lost
  * acknowledgment for a refusal: { outcome, acknowledged, reason? }.
@@ -3219,7 +3223,7 @@ export { declineWrite, recordEpoch };
  *                     when this window still owns the record and the UI replay ran;
  *   'uncertain'     — the write's own outcome is unknown (recovery without a durable target receipt).
  * commitStorePatch is its boolean view: published and acknowledged, exactly as before. */
-async function commitStorePatchOutcome(patch, appendArchive = []) {
+async function commitStorePatchOutcome(patch, appendArchive = [], { restoringCapture = null, undoingCapture = null, restoringSuppression = null } = {}) {
   // Private lookup can capture canonical entries, but cannot grade or rewrite learning evidence.
   const host = typeof personalHost === 'undefined' ? null : personalHost;
   const allowed = host?.captureAccess?.() || (() => !host || host.allowed());
@@ -3241,7 +3245,7 @@ async function commitStorePatchOutcome(patch, appendArchive = []) {
           throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
       }
       const nextPatch = typeof proposed === 'function' ? proposed({ ...DEFAULT_LEARNER_RECORD, ...record }, snapshot) : proposed;
-      if (host && (!allowed() || Object.keys(nextPatch).some(key => !['taken', 'lists', 'deepWords'].includes(key))))
+      if (host && (!allowed() || !personalCapturePatchAllowed(record, nextPatch, restoringCapture, undoingCapture, restoringSuppression)))
         throw new Error('personal-capture-not-allowed');
       return { patch: nextPatch,
         ...(appendArchive.length ? { appendArchive } : {}) };
@@ -3257,7 +3261,7 @@ async function commitStorePatchOutcome(patch, appendArchive = []) {
     safelySyncStoreAlert();
     return { outcome: 'published', acknowledged: true };
   } catch (error) {
-    if (error?.code === PRODUCER_DECLINED) return { outcome: 'not-published', acknowledged: false, reason: error.reason };
+    if (error?.code === 'producer-declined') return { outcome: 'not-published', acknowledged: false, reason: error.reason };
     if (error?.message !== 'personal-capture-not-allowed' || allowed()) recordFailure(error?.code || error?.message);
     return { outcome: 'not-published', acknowledged: false };
   }
@@ -3656,12 +3660,13 @@ async function personalDictionaryBridge(container) {
           if (form.endsWith('ます')) for (const suffix of ['ました', 'ません', 'ませんでした']) forms.set(form.slice(0, -2) + suffix, word);
         }
       }
+      return ensureCanonicalSheetData({ needPartsGraph: false, rerender: false }).catch(() => null);
     }).catch(error => { loaded = null; throw error; });
     return loaded;
   }
   return createHostBridge({
     load, lookup, grammars: GRAMMARS, particles: () => PARTICLES,
-    kanji: c => !!D.kanji?.[c], baseFor: word => D.dict?.[word] ? word : forms?.get(word),
+    kanji: c => Boolean(D.kanji?.[c] || D.wallChars?.has(c) || kanjiDisplayRecord(c)), baseFor: word => D.dict?.[word] ? word : forms?.get(word),
     open(node, options) {
       if (finish) close();
       if (options.canInteract() !== true) return Promise.reject(new Error('Reveal the answer before opening the dictionary.'));
@@ -9997,7 +10002,8 @@ function refreshWordSaveControls(node, label) {
 async function toggleWordSave(node, label) {
   const allowed = personalHost?.captureAccess?.() || (() => true);
   if (!allowed()) return false;
-  if (capturePending.has(srsKey(node.t, node.id))) return false;
+  const key = srsKey(node.t, node.id);
+  if (capturePending.has(key)) return false;
   if (!recordWritable()) {
     showReaderToast(tx('記録の準備ができていません。少し待ってから、もう一度試してください。', 'Your record is not ready yet. Please try again in a moment.'));
     return false;
@@ -10008,18 +10014,162 @@ async function toggleWordSave(node, label) {
     return false;
   }
   const taking = state !== 'taken';
-  const saved = await toggleTaken(node, label);
-  if (!allowed()) return saved;
+  const epoch = recordEpoch;
+  const existing = S.taken.find((row) => row.t === node.t && row.id === node.id);
+  const answer = node.t === 'word' ? canonicalRecordJson(S.deepWords?.[node.id] ?? null) : null;
+  let addition = null;
+  let removedSuppressionInfo = null;
+  const saved = await toggleTaken(node, label, {
+    promote: false,
+    start: false,
+    expectedRemoval: existing,
+    // Derive the inverse from the same record revision as the acknowledged Save.
+    onCapture: (latest, patch) => {
+      const item = patch.taken?.find((row) => row.t === node.t && row.id === node.id);
+      if (!item) return;
+      addition = {
+        item,
+        paused: !!patch.suspended,
+        answer: patch.deepWords
+          ? { before: latest.deepWords[node.id], after: patch.deepWords[node.id] }
+          : null,
+      };
+    },
+    onSuppression: (info) => {
+      removedSuppressionInfo = info;
+    },
+  });
+  if (!recordReady(epoch) || !allowed()) return saved;
   if (!saved) {
     showReaderToast(taking ? tx('保存できませんでした。もう一度試してください。', 'Could not save. Please try again.')
       : tx('変更を保存できませんでした。もう一度試してください。', 'Could not save the change. Please try again.'));
     return false;
   }
   refreshWordSaveControls(node, label);
-  // S · the toast says what the Save says, nothing about review (John, 2026-10-16: "the Save itself says enough")
-  showReaderToast(taking ? tx('保存しました', 'Saved') : tx('外しました', 'Removed'),
-    [tx('元に戻す', 'Undo'), () => allowed() && toggleWordSave(node, label)]);
+  const kept = taking ? addition?.item : existing;
+  showReaderToast(taking ? tx('保存しました', 'Saved') : tx('保存から外しました', 'Removed from saved words'),
+    kept ? [tx('元に戻す', 'Undo'), async () => {
+      if (!recordWritable(epoch) || !allowed() || capturePending.has(key)) return;
+      capturePending.add(key);
+      let undone;
+      try {
+        undone = taking
+          ? await undoAddedCapture(addition)
+          : await restoreRemovedCapture(kept, answer, removedSuppressionInfo);
+      } finally { capturePending.delete(key); }
+      if (!recordReady(epoch) || !allowed()) return;
+      if (undone) refreshWordSaveControls(node, label);
+      showReaderToast(undone ? tx('元に戻しました', 'Undone')
+        : tx('変更を元に戻せませんでした。', 'Could not undo the change.'));
+    }] : null);
   return true;
+}
+
+function personalCapturePatchAllowed(record, patch, restoringCapture, undoingCapture, restoringSuppression = null) {
+  const allowedKeys = restoringSuppression
+    ? ['taken', 'lists', 'deepWords', 'suspended', 'assessmentLearning']
+    : ['taken', 'lists', 'deepWords', 'suspended'];
+  if (Object.keys(patch).some((key) => !allowedKeys.includes(key))) return false;
+  if (patch.assessmentLearning !== undefined) {
+    if (!restoringSuppression?.suppression || !record.assessmentLearning ||
+        typeof assessmentLearningModule === 'undefined' || !assessmentLearningModule?.clearRemovedSuppression) {
+      return false;
+    }
+    const expected = assessmentLearningModule.clearRemovedSuppression(record, restoringSuppression.suppression, {
+      preserveExisting: Boolean(restoringSuppression.hadPriorSuppression),
+    });
+    if (!expected.assessmentLearning ||
+        canonicalRecordJson(patch.assessmentLearning) !== canonicalRecordJson(expected.assessmentLearning)) {
+      return false;
+    }
+  }
+  if (!patch.taken) return !patch.suspended;
+  // A private dictionary Save can keep a removed card without waking its
+  // old schedule. No existing card's pause or schedule can be changed here.
+  const next = { ...record.suspended };
+  const present = new Map((record.taken || []).map((row) => [srsKey(row.t, row.id), row]));
+  if (undoingCapture) {
+    const key = srsKey(undoingCapture.t, undoingCapture.id);
+    if (next[key] !== undoingCapture.ts ||
+        canonicalRecordJson(present.get(key) ?? null) !== canonicalRecordJson(undoingCapture) ||
+        patch.taken.some((row) => srsKey(row.t, row.id) === key)) return false;
+    delete next[key];
+  }
+  for (const row of patch.taken) {
+    const key = srsKey(row.t, row.id);
+    if (row === restoringCapture) continue;
+    const prior = present.get(key);
+    if (row.started !== prior?.started) return false;
+    if (!prior && record.srs?.[key] && !owns(next, key)) next[key] = row.ts;
+  }
+  return canonicalRecordJson(next) === canonicalRecordJson(patch.suspended || record.suspended || {});
+}
+
+function undoAddedCapture({ item, paused, answer }) {
+  const key = srsKey(item.t, item.id);
+  return commitStorePatch((latest) => {
+    const row = latest.taken.find((entry) => entry.t === item.t && entry.id === item.id);
+    if (canonicalRecordJson(row ?? null) !== canonicalRecordJson(item) ||
+        (paused && latest.suspended[key] !== item.ts) ||
+        (answer && canonicalRecordJson(latest.deepWords[item.id] ?? null) !== canonicalRecordJson(answer.after ?? null))) {
+      throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
+    }
+    const patch = { taken: latest.taken.filter((entry) => entry !== row) };
+    if (paused) {
+      patch.suspended = { ...latest.suspended };
+      delete patch.suspended[key];
+    }
+    if (answer) {
+      patch.deepWords = { ...latest.deepWords };
+      if (answer.before === undefined) delete patch.deepWords[item.id];
+      else patch.deepWords[item.id] = answer.before;
+    }
+    return patch;
+  }, [], { undoingCapture: paused ? item : null });
+}
+
+function restoreRemovedCapture(item, savedAnswer, removedSuppressionInfo = null) {
+  return commitStorePatch((latest) => {
+    if (latest.taken.some((row) => row.t === item.t && row.id === item.id) ||
+        (item.t === 'word' && canonicalRecordJson(latest.deepWords?.[item.id] ?? null) !== savedAnswer)) {
+      throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
+    }
+    const clearPatch =
+      removedSuppressionInfo?.suppression &&
+      latest.assessmentLearning &&
+      typeof assessmentLearningModule !== 'undefined' &&
+      assessmentLearningModule?.clearRemovedSuppression
+        ? assessmentLearningModule.clearRemovedSuppression(latest, removedSuppressionInfo.suppression, {
+            preserveExisting: Boolean(removedSuppressionInfo.hadPriorSuppression),
+          })
+        : {};
+    return {
+      taken: [...latest.taken, item],
+      ...clearPatch,
+    };
+  }, [], { restoringCapture: item, restoringSuppression: removedSuppressionInfo });
+}
+
+function savedItemNeedsStart(item, record = S) {
+  if (!item) return false;
+  const key = srsKey(item.t, item.id);
+  return !record.srs[key] && !record.suspended[key] && !Number.isFinite(item.started);
+}
+
+function promoteSavedItem(record, item, now) {
+  if (!savedItemNeedsStart(item, record)) return {};
+  return { taken: record.taken.map((row) => (row === item ? { ...row, started: now } : row)) };
+}
+
+function startSavedItem(item) {
+  const now = Date.now();
+  return commitStorePatch((latest) => {
+    const row = latest.taken.find((entry) => entry.t === item.t && entry.id === item.id);
+    if (!row || row.ts !== item.ts || row.entrySeq !== item.entrySeq || row.cueReading !== item.cueReading) {
+      throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
+    }
+    return promoteSavedItem(latest, row, now);
+  });
 }
 
 /* One small toast at the foot of the screen, announced politely: what just happened, and a way back. It
@@ -11978,12 +12128,33 @@ async function keepWord(node, label) {
   if (!recordWritable()) return { status: 'failed', key, reason: 'not-ready' };
   if (capturePending.has(key)) return { status: 'failed', key, reason: 'busy' };
   capturePending.add(key);
-  const write = commitCapture(node, label).catch(() => false).finally(() => capturePending.delete(key));
+  let addition = null;
+  const write = commitCapture(node, label, Date.now(), {
+    promote: false,
+    start: false,
+    onCapture: (latest, patch) => {
+      const item = patch.taken?.find((row) => row.t === node.t && row.id === node.id);
+      if (!item) return;
+      addition = {
+        item,
+        paused: !!patch.suspended,
+        answer: patch.deepWords
+          ? { before: latest.deepWords[node.id], after: patch.deepWords[node.id] }
+          : null,
+      };
+    },
+  }).catch(() => false).finally(() => capturePending.delete(key));
   keepInFlight.set(key, write);
   let ok;
   try { ok = await write; } finally { keepInFlight.delete(key); }
   if (!allowed()) return { status: 'held', key };
-  return { status: ok && keptState(node) === 'taken' ? 'created' : 'failed', key };
+  if (!ok) return { status: 'failed', key, addition: null };
+  // If a concurrent Save won before this transaction committed, `onCapture` did not
+  // record a new addition: report `'already-kept'` so Undo NEVER wipes another writer's card!
+  if (keptState(node) === 'taken') {
+    return { status: addition ? 'created' : 'already-kept', key, addition };
+  }
+  return { status: 'failed', key, addition: null };
 }
 /** The one Save's keep (the stage's Save ▾, a deck card's Save): the one keep, then the toast and its Undo. Never a
  * removal: a Save on a word that is already kept only says so (saveOne opens its menu for a kept word before this). */
@@ -12004,9 +12175,28 @@ async function saveWord(node, label) {
     return false;
   }
   refreshWordSaveControls(node, label);
-  // SAVE · the news names the place a keep puts the word: Review (John, 2026-11-11: "still don't know where it went?"), in
-  // the bar's row where it covers nothing; a keep picked in a chooser whose Save names the place says nothing (P2-5)
-  if (outcome.status === 'created' && !saveNewsQuiet) saySaveNews(tx('復習に保存しました', 'Saved in Review'), [tx('元に戻す', 'Undo'), () => allowed() && removeKept(node, label)]);
+  // SAVE · offer Undo ONLY when THIS Save actually recorded its own addition (never fall back
+  // to broad `removeKept`, which could wipe a concurrent writer's card or later list memberships).
+  if (outcome.status === 'created' && outcome.addition && !saveNewsQuiet) {
+    const epoch = recordEpoch;
+    const undo = async () => {
+      if (!recordWritable(epoch) || !allowed() || capturePending.has(outcome.key)) return false;
+      capturePending.add(outcome.key);
+      let ok;
+      try { ok = await undoAddedCapture(outcome.addition); } finally { capturePending.delete(outcome.key); }
+      if (!recordReady(epoch) || !allowed()) return false;
+      if (ok) {
+        refreshWordSaveControls(node, label);
+        if (S.stack?.length) S.roomStale = true;
+        else if (S.view === 'tray') render();
+        saySaveNews(tx('元に戻しました', 'Undone'));
+      } else {
+        showReaderToast(tx('変更を元に戻せませんでした。', 'Could not undo the change.'));
+      }
+      return !!ok;
+    };
+    saySaveNews(tx('復習に保存しました', 'Saved in Review'), [tx('元に戻す', 'Undo'), undo]);
+  }
   return true;
 }
 /** Remove: the one way a kept word goes out — the strip's Remove, a Save's toast Undo. Explicit only; its review history
@@ -12036,7 +12226,7 @@ const sameItem = (node) => (row) => !!row && row.t === node.t && row.id === node
  * already has again is not doubled). */
 async function restoreKept(node, label, took) {
   const allowed = personalHost?.captureAccess?.() || (() => true);
-  if (!took || !allowed() || !recordWritable()) return false;
+  if (!took || took.restored || !allowed() || !recordWritable()) return false;
   const key = srsKey(node.t, node.id);
   if (capturePending.has(key)) return false;
   const same = sameItem(node);
@@ -12049,31 +12239,56 @@ async function restoreKept(node, label, took) {
     }
     return lists;
   };
-  let ok;
-  if (took.assessment) {
-    // the card comes back through the one keep (the assessment root's suppression is the host's own); then its lists
-    const kept = await keepWord(node, label);
-    ok = kept.status === 'created' || kept.status === 'already-kept';
-    if (ok && took.memberships.length) ok = await commitStorePatch((latest) => ({ lists: listsBack(latest) }));
-  } else {
-    capturePending.add(key);
-    try {
-      ok = await commitStorePatch((latest) => {
-        let taken = latest.taken;
-        if (!taken.some(same)) for (const { row, index } of took.rows) taken = putAt(taken, index, row);
-        return { taken, ...(took.memberships.length ? { lists: listsBack(latest) } : {}) };
-      });
-    } catch { ok = false; }
-    finally { capturePending.delete(key); }
-  }
+  let ok = false;
+  capturePending.add(key);
+  const restoringSuppression = took.removedSuppression
+    ? { suppression: took.removedSuppression, hadPriorSuppression: Boolean(took.hadPriorSuppression) }
+    : null;
+  try {
+    // Restore the exact removed card row (preserving original ts, started, entrySeq,
+    // cueReading, assessmentRef, and prior schedule without injecting any suspension),
+    // any list memberships removed alongside it, AND undo ONLY the specific `removed`
+    // suppression created by Remove so received-assessment reconciliation keeps the card.
+    ok = await commitStorePatch((latest) => {
+      if (latest.taken.some(same)) {
+        throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
+      }
+      if (node.t === 'word' && took.answer != null &&
+          canonicalRecordJson(latest.deepWords?.[node.id] ?? null) !== took.answer) {
+        throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
+      }
+      let taken = latest.taken;
+      for (const { row, index } of took.rows) taken = putAt(taken, index, row);
+      const clearPatch =
+        restoringSuppression?.suppression &&
+        latest.assessmentLearning &&
+        typeof assessmentLearningModule !== 'undefined' &&
+        assessmentLearningModule?.clearRemovedSuppression
+          ? assessmentLearningModule.clearRemovedSuppression(latest, restoringSuppression.suppression, {
+              preserveExisting: Boolean(restoringSuppression.hadPriorSuppression),
+            })
+          : {};
+      return {
+        taken,
+        ...(took.memberships.length ? { lists: listsBack(latest) } : {}),
+        ...clearPatch,
+      };
+    }, [], {
+      restoringCapture: took.rows.length === 1 ? took.rows[0].row : null,
+      restoringSuppression,
+    });
+  } catch { ok = false; }
+  finally { capturePending.delete(key); }
   if (!allowed()) return false;
   if (!ok) {
     showReaderToast(tx('元に戻せませんでした。もう一度試してください。', 'Could not undo. Please try again.'));
     return false;
   }
+  took.restored = true;
   refreshWordSaveControls(node, label);
   if (S.stack.length) S.roomStale = true;
   else if (S.view === 'tray') render();
+  saySaveNews(tx('元に戻しました', 'Undone'));
   return true;
 }
 /** One list transaction for the strip and Save ▾'s menu. A new bundled reader word is captured with its list membership. */
@@ -12820,7 +13035,7 @@ function sensePatch(slip, token, door, anchor = null) {
   const node = SLIP_NODE.get(slip);
   if (node?.t === 'word' && (node.seq == null || String(node.seq) === sense.seq)) {
     node.sense = sense;
-    if (pagePrebuilt?.node === node && anchor) { pagePrebuilt = null; schedulePagePrebuild(node, anchor); }
+    if (pagePrebuilt?.node === node && anchor) { discardPagePrebuilt(); schedulePagePrebuild(node, anchor); }
   }
   return true;
 }
@@ -14563,11 +14778,23 @@ window.__BUNKI_OPEN_ENTRY = {
   has(kind, key) {
     if (!S.ready || !key) return false;
     if (kind === 'word') return !!lookup(key);
-    if (kind === 'kanji') return !!D.kanji[key];
+    if (kind === 'kanji') {
+      return isWallOrCatalogKanji(key, {
+        coreKanjiMap: D.kanji,
+        wallData: D.wall || null,
+        wallCharsSet: D.wallChars || null,
+        kanjiIndexes: D.kanjiIndexes || null,
+        referenceRecords: kanjiReferenceRows()?.records || null,
+        skipRecord: window.BunkiSkipUI?.getKanji(S.skipUi, key) || null,
+        skipLoaded: !window.BunkiSkipUI || Boolean(skipState()?.data),
+        allowUnloadedSingleHan: true,
+      });
+    }
     return false;
   },
   open(kind, key) {
     if (S.view !== 'drift' || !this.has(kind, key)) return;
+    void ensureCanonicalSheetData();
     interaction({ kind: 'entry.open' }, 'pointer', `drift-study-${kind}`);
     // the sky opens the entry on the touch's release: its compatibility click must not land on the entry that rose
     // under the finger (a kanji tile there opened a second entry, and Back left one standing). One ghost click,
@@ -14630,7 +14857,7 @@ window.__BUNKI_OPEN_SLIP = {
   /** Canonical hosted annotations; reading a label never opens or records a visit. */
   reading(kind, key) {
     if (!S.ready || !key) return '';
-    if (kind === 'kanji') return kanjiSlipReading(D.kanji?.[key]);
+    if (kind === 'kanji') return kanjiSlipReading(D.kanji?.[key] || kanjiDisplayRecord(key));
     if (kind === 'particle') return (PARTICLE_BY_SURFACE[key] || PARTICLES.find(item => item.id === key))?.r || '';
     return '';
   },
@@ -18588,13 +18815,13 @@ function renderLessons(main) {
       'p',
       'gloss',
       tx(
-        '稽古は記録に残った。札にするかどうかは、ここで選ぶ — 選ばなければ、何も増えない。',
-        'The practice is on the record. Whether a word becomes a card is chosen here — choose nothing, and nothing is added.',
+        '稽古を記録しました。復習を始めたい項目を選べます。',
+        'Practice saved. Choose which words to start reviewing.',
       ),
     ),
   );
   const kt = run.kind || 'word';
-  const inDeck = new Set(S.taken.map((i) => srsKey(i.t, i.id)));
+  const inDeck = new Set(S.taken.filter((item) => !savedItemNeedsStart(item)).map((item) => srsKey(item.t, item.id)));
   const enroll = (words) => commitLearningEnrollment(run, words.map((id) => ({ t: kt, id, from: null })),
     () => S.view === 'lessons' && S.lessonRun === run);
   const list = el('div', 'lesson-enroll');
@@ -18611,7 +18838,7 @@ function renderLessons(main) {
     // S · each word's keep is the one Save (saveOne); the lesson's enrollment stays its keep path
     row.dataset.saveRow = '';
     const keepNode = { t: kt, id: w, from: null };
-    const kept = () => !learningEnrollHeldText(keepNode) && S.taken.some((item) => item.t === kt && item.id === w);
+    const kept = () => !learningEnrollHeldText(keepNode) && S.taken.some((item) => item.t === kt && item.id === w && !savedItemNeedsStart(item));
     const b = saveOne({
       cls: 'lesson-enroll-one', label: w, node: keepNode, saved: kept, held: !!heldText, data: { enroll: w },
       keep: async () => {
@@ -18973,16 +19200,16 @@ async function performAssessmentEnrichment() {
   finally { assessmentEnrichmentPending = false; }
 }
 const assessmentSuppressionRetries = new Map();
-function suppressAssessmentCards(command, guard = null) {
+function suppressAssessmentCards(command, guard = null, onCommitted = null) {
   const host = typeof personalHost === 'undefined' ? null : personalHost;
   const access = host ? host.captureAccess?.() || (() => host.allowed()) : null;
   // A personal dictionary can remove this capture, never undo an assessment's additions.
   if (host && (command.kind !== 'remove' || !access())) return Promise.resolve(false);
-  return queueAssessmentWork(() => performAssessmentSuppression(command, guard, access));
+  return queueAssessmentWork(() => performAssessmentSuppression(command, guard, access, onCommitted));
 }
 /** guard (D23): an optional check of the latest learner record, run in the producer before any
  * suppression input exists; a throw writes nothing (a word door that no longer names the card). */
-async function performAssessmentSuppression(command, guard = null, access = null) {
+async function performAssessmentSuppression(command, guard = null, access = null, onCommitted = null) {
   const retryKey = JSON.stringify(command);
   const epoch = recordEpoch;
   const allowed = () => !access || access();
@@ -19009,6 +19236,18 @@ async function performAssessmentSuppression(command, guard = null, access = null
       }));
       if (outcome.status !== 'active') { recordFailure(outcome.reason, true); return false; }
       assessmentSuppressionRetries.delete(retryKey);
+      if (command.kind === 'remove' && typeof onCommitted === 'function') {
+        const suppressionId =
+          typeof outcome?.suppressionIds?.[0] === 'string' && outcome.suppressionIds[0]
+            ? outcome.suppressionIds[0]
+            : null;
+        onCommitted({
+          key: command.key,
+          at: Date.parse(request.meta.occurredAt),
+          reason: 'removed',
+          ...(suppressionId ? { suppressionId } : {}),
+        });
+      }
       remaining = outcome.learningSuppression.remaining;
     } while (remaining > 0 && recordWritable(epoch) && allowed());
     return recordWritable(epoch) && allowed() && remaining === 0;
@@ -19147,11 +19386,13 @@ async function loadAssessmentQuestionSource(plan) {
   assessmentQuestionModule.assertAssessmentQuestionForm(plan, form);
 }
 function openAssessmentQuestionReview(item) {
-  if (!recordWritable() || !S.taken.some(row => row.t === 'question' && row.id === item.id)) return;
+  const key = srsKey('question', item.id);
+  const row = S.taken.find((entry) => entry.t === 'question' && entry.id === item.id);
+  if (!row || !recordWritable() || savedItemNeedsStart(row) || S.suspended[key]) return;
   // a question not due yet is not reviewed early from its list row: the review says when it comes back
-  const rec = S.srs[srsKey(item.t, item.id)];
+  const rec = S.srs[key];
   const notDue = rec && srsCore && !srsCore.servable(rec, new Date()) ? rec.due : null;
-  S.review = { queue: [item], ix: 0, revealed: false, declared: null, done: { again: 0, hard: 0, good: 0, easy: 0 },
+  S.review = { queue: [row], ix: 0, revealed: false, declared: null, done: { again: 0, hard: 0, good: 0, easy: 0 },
     history: [], deferred: 0, notDue };
   S.view = 'review'; render();
 }
@@ -20183,7 +20424,7 @@ function renderMockResult(main, set, flat, run, selected) {
       ),
     ),
   );
-  const inDeck = new Set(S.taken.map((i) => srsKey(i.t, i.id)));
+  const inDeck = new Set(S.taken.filter((item) => !savedItemNeedsStart(item)).map((item) => srsKey(item.t, item.id)));
   const enrollmentOwner = `practice:${selected.attemptId}`;
   const enroll = (nodes) => commitLearningEnrollment(enrollmentOwner, nodes,
     () => S.view === 'mock' && practiceSelection()?.attemptId === selected.attemptId);
@@ -20220,7 +20461,7 @@ function renderMockResult(main, set, flat, run, selected) {
       // S · the missed word's keep is the one Save (saveOne), the menu under its row
       row.dataset.saveRow = '';
       const keepNode = { t, id, from: null };
-      const kept = () => !learningEnrollHeldText(keepNode) && S.taken.some((item) => item.t === t && item.id === id);
+      const kept = () => !learningEnrollHeldText(keepNode) && S.taken.some((item) => item.t === t && item.id === id && !savedItemNeedsStart(item));
       const b = saveOne({
         cls: 'lesson-enroll-one', label: id, node: keepNode, saved: kept, held: !!heldText, data: { enroll: id },
         keep: async () => {
@@ -21474,34 +21715,10 @@ function renderAiSetup(main) {
   renderUnavailableTeacherDrafts(unavailableDrafts); main.append(unavailableDrafts);
   renderLegacyTeacherDrafts(main);
   if (aiKey()) {
-    // 札を頼む — the tutor curates cards on demand (operator's word,
-    // 2026-08-24): it reads the level and the deck, chooses words the deck
-    // does not hold, and the dictionary confirms each before it becomes a
-    // card. The reply line and the made cards both land in the archive.
-    const fudaNote = el('p', 'airead-note');
-    const fudaBtn = biLabel('button', 'tutor-row', '札を頼む', 'Ask the tutor for cards');
-    fudaBtn.type = 'button';
-    fudaBtn.id = 'ai-cards-make';
-    fudaBtn.addEventListener('click', async () => {
-      fudaBtn.disabled = true;
-      fudaNote.textContent = tx('先生が選んでいる…', 'the tutor is choosing…');
-      try {
-        const deck = S.taken.filter((t) => t.t === 'word').slice(-40).map((t) => t.id);
-        const line = await aiAsk(
-          'You choose vocabulary cards inside a Japanese-learning app. Output ONLY one line: three to five useful everyday Japanese words in dictionary form, separated by 、. Use the separate learning dimensions to choose suitable words; start gently where evidence is sparse. Choose words that are NOT in the list of words already studied. No romaji, no readings, no translations, no commentary.',
-          `Already studying: ${deck.length ? deck.join('、') : 'nothing yet'}.`,
-          { surface: 'cards' },
-        );
-        const made = await aiCreateCards(line.split(/[、,\s]+/u), 5);
-        fudaNote.textContent = made.length
-          ? tx(`先生が${made.length}枚作った：${made.join('、')}`, `The tutor made ${made.length} card${made.length === 1 ? '' : 's'}: ${made.join('、')}`)
-          : tx('今回は札にできる語がなかった。もう一度。', 'No usable words this time — ask again.');
-      } catch {
-        fudaNote.textContent = tx('いまは選べない。あとでもう一度。', 'The tutor could not choose just now — try again in a moment.');
-      }
-      fudaBtn.disabled = false;
-    });
-    tutorBody.append(fudaBtn, fudaNote);
+    const curation = el('section');
+    curation.id = 'tutor-card-curation';
+    renderTutorCardCuration(curation);
+    tutorBody.append(curation);
   }
   main.append(tutorSheet);
   const setup = el('details', 'tutor-row tutor-setup');
@@ -21841,7 +22058,17 @@ function currentJoyoKunNote(id, tag = 'p', className = 'fine') {
  * empty display field can still borrow attested source data. */
 function kanjiDisplayRecord(id, reference = null) {
   const canonical = D.kanji[id];
-  if (!canonical) return kanjiReference(id) || canonical;
+  if (!canonical) {
+    const refRec = kanjiReference(id);
+    if (refRec) return refRec;
+    return typeof buildWallKanjiRecord === 'function'
+      ? buildWallKanjiRecord(id, {
+          wallData: D.wall || null,
+          kanjiIndexes: D.kanjiIndexes || null,
+          skipRecord: window.BunkiSkipUI?.getKanji(S.skipUi, id) || null,
+        })
+      : canonical;
+  }
   const full = kanjiReference(id);
   const entry = reference || referenceLibrary?.entry('kanji', id);
   if (!entry) return full;
@@ -22445,6 +22672,1262 @@ function ensureKkld() {
   }
   return kkldPromise;
 }
+
+/** Lazy, cached loader for canonical KanjiSheet / WordSheet datasets (PR-7):
+ *  - sky/star7/wall.json (5,477 Wall kanji)
+ *  - data/share_alike/kanji-indexes.json (edition-scoped dictionary indexes + KANJIDIC2 provenance)
+ *  - data/share_alike/near.json + data/proprietary_safe/sky-sem.json + data/share_alike/sky.json
+ *    + sky/star6/sky-stars.json (V14 in-memory lexical relations)
+ *  - data/gov_cc_by/iji-dokun/{in-the-sky,entries}.json (official 文化庁 CC BY 4.0 fold)
+ *  - data/share_alike/parts-graph/graph.json (12 MB — loaded non-blocking ONLY when requested)
+ * Never runs on personal-deck front load; never mutates pool files in place. */
+let canonicalSheetDataPromise = null;
+let canonicalPartsGraphPromise = null;
+
+function rebuildCanonicalIndexes() {
+  if (typeof createKanjiPartsIndex === 'function') {
+    D.partsIndex = createKanjiPartsIndex({
+      partsGraph: D.partsGraph || null,
+      radicals214: D.radInfo || D.radicals214 || null,
+      kanjiIndexes: D.kanjiIndexes || null,
+      kanjiStructure: D.kanjiStructure || null,
+      kanjiData: D.kanji || null,
+    });
+  }
+  if (typeof createLexicalRelationsResolver === 'function' && D.sky && D.near) {
+    D.lexicalResolver = createLexicalRelationsResolver({
+      sky: D.sky,
+      wordsOf: D.skyStars?.wordsOf || null,
+      nearData: D.near,
+      skySemData: D.skySem || null,
+      ijiDokunSky: D.ijiDokunSky || null,
+      ijiDokunEntries: D.ijiDokunEntries || null,
+      hideWordSet: D.skyStars?.hide ? new Set(D.skyStars.hide) : null,
+    });
+  }
+}
+
+function fetchOptionalCanonicalJson(url, bundleKey = null) {
+  const bundled = bundleKey ? window.__CORRIDOR_BUNDLE__?.[bundleKey] : null;
+  if (bundled) return Promise.resolve(bundled);
+  if (window.__CORRIDOR_BUNDLE__ || globalThis.location?.protocol === 'file:') return Promise.resolve(null);
+  if (typeof fetch !== 'function') return Promise.resolve(null);
+  // NEVER short-circuit on navigator.onLine === false: offline PWA installs MUST hit Service Worker Cache Storage!
+  return fetch(url)
+    .then((res) => (res.ok ? res.json() : null))
+    .catch(() => null);
+}
+
+const hasNonEmptyRecord = (v) =>
+  Boolean(v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0);
+const CANONICAL_SHEET_SPECS = [
+  { key: 'wall', url: 'sky/star7/wall.json', bundleKey: 'sky/wall', valid: (v) => typeof v?.wall?.chars === 'string' && v.wall.chars.length > 0 },
+  { key: 'kanjiIndexes', url: 'data/share_alike/kanji-indexes.json', bundleKey: 'share_alike/kanji-indexes', valid: (v) => hasNonEmptyRecord(v?.entries) },
+  { key: 'near', url: 'data/share_alike/near.json', bundleKey: 'share_alike/near', valid: (v) => hasNonEmptyRecord(v?.words) && hasNonEmptyRecord(v?.kanji) },
+  { key: 'sky', url: 'data/share_alike/sky.json', bundleKey: 'share_alike/sky', valid: (v) => Array.isArray(v?.kanji) && v.kanji.length > 0 && Array.isArray(v?.words) && v.words.length > 0 },
+  { key: 'skySem', url: 'data/proprietary_safe/sky-sem.json', bundleKey: 'proprietary_safe/sky-sem', valid: (v) => Array.isArray(v?.sem) && v.sem.length > 0 },
+  { key: 'ijiDokunSky', url: 'data/gov_cc_by/iji-dokun/in-the-sky.json', bundleKey: 'gov_cc_by/iji-dokun/in-the-sky', valid: (v) => hasNonEmptyRecord(v?.byWordReading) },
+  { key: 'ijiDokunEntries', url: 'data/gov_cc_by/iji-dokun/entries.json', bundleKey: 'gov_cc_by/iji-dokun/entries', valid: (v) => Array.isArray(v?.entries) && v.entries.length > 0 },
+  { key: 'skyStars', url: 'sky/star6/sky-stars.json', bundleKey: 'sky/sky-stars', valid: (v) => Array.isArray(v?.wordsOf) && v.wordsOf.length > 0 },
+];
+
+function allCanonicalSheetDatasetsLoaded() {
+  return CANONICAL_SHEET_SPECS.every((spec) => spec.valid(D[spec.key]));
+}
+
+function ensureCanonicalSheetData({ needPartsGraph = false, rerender = false } = {}) {
+  const missingSpecs = CANONICAL_SHEET_SPECS.filter((spec) => !spec.valid(D[spec.key]));
+  if (missingSpecs.length === 0) {
+    D.canonicalSheetLoaded = true;
+    rebuildCanonicalIndexes();
+  } else if (!canonicalSheetDataPromise) {
+    canonicalSheetDataPromise = Promise.all(
+      missingSpecs.map((spec) =>
+        fetchOptionalCanonicalJson(spec.url, spec.bundleKey).then((val) => ({ spec, val })),
+      ),
+    )
+      .then((results) => {
+        let newlyLoaded = 0;
+        for (const { spec, val } of results) {
+          if (!spec.valid(val)) continue;
+          D[spec.key] = val;
+          if (spec.key === 'wall') {
+            D.wallChars = new Set(Array.from(val.wall.chars));
+          }
+          newlyLoaded += 1;
+        }
+        // Only mark canonicalSheetLoaded when ALL required datasets loaded non-null;
+        // missing datasets remain eligible for individual retry on subsequent calls!
+        D.canonicalSheetLoaded = allCanonicalSheetDatasetsLoaded();
+        if (newlyLoaded > 0) rebuildCanonicalIndexes();
+        return { data: D, newlyLoaded };
+      })
+      .finally(() => {
+        canonicalSheetDataPromise = null;
+      });
+  }
+
+  const basePromise = missingSpecs.length === 0
+    ? Promise.resolve({ data: D, newlyLoaded: 0 })
+    : canonicalSheetDataPromise;
+
+  if (needPartsGraph && !D.partsGraph && !canonicalPartsGraphPromise) {
+    canonicalPartsGraphPromise = fetchOptionalCanonicalJson(
+      'data/share_alike/parts-graph/graph.json',
+      'share_alike/parts-graph/graph',
+    )
+      .then((graph) => {
+        if (graph) {
+          D.partsGraph = graph;
+          rebuildCanonicalIndexes();
+        }
+        return D.partsGraph || null;
+      })
+      .finally(() => {
+        canonicalPartsGraphPromise = null;
+      });
+  }
+
+  if (rerender && missingSpecs.length > 0 && basePromise) {
+    const activeNode = S.stack?.[S.stack.length - 1] || null;
+    if (activeNode && (activeNode.t === 'kanji' || activeNode.t === 'word')) {
+      basePromise.then(({ newlyLoaded }) => {
+        // Never refresh when nothing newly loaded (prevents infinite retry/refresh loops on offline miss!)
+        if (!newlyLoaded) return;
+        if (S.stack?.[S.stack.length - 1] !== activeNode) return;
+        const sheet = document.getElementById('sheet');
+        if (!sheet?.isConnected) return;
+        const activeTag = document.activeElement?.tagName;
+        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+        refreshWordSheet(activeNode);
+      });
+    }
+  }
+
+  return (basePromise ? basePromise.then((res) => res.data) : Promise.resolve(D));
+}
+
+function kanjiMasteryLabel(ch) {
+  const view = domainMasteryView({ t: 'kanji', id: ch }, S);
+  if (view) {
+    if (view.depth === 'owned') return tx('定着', 'Mastered');
+    if (view.depth === 'recalled') return tx('記憶中', 'Recalled');
+    if (view.review) return tx('復習中', 'In review');
+  } else {
+    const key = srsKey('kanji', ch);
+    const srsRec = S.srs?.[key];
+    if (srsRec) {
+      const r = depthRetrievability(srsRec, Date.now());
+      const state = Number.isInteger(srsRec.state) ? srsRec.state : 0;
+      const stability = finiteNumber(srsRec.stability) ? srsRec.stability : 0;
+      const recalling = state === 2 && r !== null && r >= DEPTH_RECALL_R;
+      if (recalling && stability >= DEPTH_OWNED_S) return tx('定着', 'Mastered');
+      if (recalling && stability >= DEPTH_RECALLED_S) return tx('記憶中', 'Recalled');
+      return tx('復習中', 'In review');
+    }
+  }
+  const takenRow = (S.taken || []).find((row) => row.t === 'kanji' && row.id === ch);
+  if (takenRow) {
+    return savedItemNeedsStart(takenRow, S) ? tx('保存済み', 'Saved') : tx('学習中', 'Learning');
+  }
+  return '';
+}
+
+/** Thin shared PR-5b Reading Encounters + Intent Journal bridge for Corridor WordSheet & Words Inbox.
+ *  - Paired / preview mode (`bunkiSharedStudyHost` or `?sharedStudy=preview`): lazily loads ONE
+ *    adapter via `sharedStudyRuntime()` and commits intents directly via `adapter.intentJournal`
+ *    (`appendAsync` / `updateDraftAsync` / `dismissHistoricalPreviewAsync`) matching frozen `app.mjs`.
+ *  - Standalone unpaired mode: uses ONE `createStandaloneIntentJournal` scoped outside `S.srs`/`S.revlog`
+ *    so frozen FSRS `reducerSha256` is never mutated by familiarity taps, intents, or `Practice once`. */
+const CORRIDOR_ENCOUNTERS_STORAGE_PREFIX = 'bunki.reading-encounters.v1:';
+let sharedHostState = { host: null, preview: false, adapter: null, bridge: null, flight: null };
+let standaloneBridgeState = { scopeKey: null, bridge: null };
+let corridorCaptureSeq = 0;
+const activeDraftJobs = new Map();
+let deferredWordSheetRefreshNode = null;
+
+/* The shared engine arrives on first need: a surface that shows the bridge (Word page, Words inbox), an intent,
+ * a reader look-up or the paired host. A normal route asks for no engine file but the two scheduler files, and an
+ * install precaches none: scripts/verify-shared-study-browser.mjs holds both. */
+let studyEngine = null;
+let studyEngineFlight = null;
+let studyEngineUnavailable = false;
+let studySurfacesWaiting = false;
+
+function ensureStudyEngine() {
+  if (studyEngine) return Promise.resolve(studyEngine);
+  studyEngineFlight ||= Promise.all([
+    import('./vendor/shared-study-engine/client/engine.mjs'),
+    import('./study-engine-adapter.mjs'),
+  ])
+    .then(
+      ([engine, adapter]) => {
+        studyEngineUnavailable = false;
+        studyEngine = {
+          payloadHash: engine.payloadHash,
+          sentenceContextHash: engine.sentenceContextHash,
+          orderNewCardQueue: engine.orderNewCardQueue,
+          projectReadingEncounters: engine.projectReadingEncounters,
+          wordActionEligibility: engine.wordActionEligibility,
+          projectHistoricalCapturePreview: engine.projectHistoricalCapturePreview,
+          createStandaloneIntentJournal: adapter.createStandaloneIntentJournal,
+        };
+        return studyEngine;
+      },
+      (err) => {
+        studyEngineUnavailable = true;
+        throw err;
+      },
+    )
+    .finally(() => {
+      studyEngineFlight = null;
+      if (!studySurfacesWaiting) return;
+      // a task later: the calls that waited for the journal are made on it first
+      setTimeout(() => {
+        studySurfacesWaiting = false;
+        redrawStudySurfaces();
+      }, 0);
+    });
+  return studyEngineFlight;
+}
+
+/** The surfaces that wait for the engine are drawn again in place, and nothing else: the Words inbox in its slot,
+ *  the Word page on top. */
+function redrawStudySurfaces() {
+  refreshWordsInboxSlot();
+  const top = S.stack?.[S.stack.length - 1] || null;
+  if (top?.t === 'word') refreshWordSheet(top);
+}
+
+/** Runs `use` once the engine has answered: with it, or without it when it is out of reach. */
+function whenStudyEngineSettled(use) {
+  if (studyEngine || studyEngineUnavailable) use();
+  else void ensureStudyEngine().then(use, use);
+}
+
+/** Whether a surface that shows the bridge may draw now: the engine is here, or it is out of reach and the surface
+ *  shows what it can without it. While the engine is on its way the surface waits and is drawn again when it lands,
+ *  so it never shows an answer the engine has not given. */
+function studySurfaceReady() {
+  if (studyEngine || studyEngineUnavailable) return true;
+  studySurfacesWaiting = true;
+  void ensureStudyEngine().catch(() => {});
+  return false;
+}
+
+const emptyIntentProjection = () => ({
+  pinnedTaskKeys: [],
+  skippedTaskKeys: [],
+  excludedTaskKeys: [],
+  taskStates: {},
+  cardRequests: {},
+  drafts: {},
+});
+const EMPTY_JOURNAL_READS = {
+  readEntries: () => [],
+  readDrafts: () => [],
+  readProjection: emptyIntentProjection,
+  isHistoricalPreviewDismissed: () => false,
+  readDismissedHistoricalKeys: () => [],
+};
+
+/** The standalone journal, opened when the engine is here. Before that its reads answer empty, a listener waits
+ *  for it, and any other call is made on the real journal once it exists and answers with a promise for the result. */
+function lazyStandaloneJournal(options) {
+  let journal = null;
+  const listeners = [];
+  const open = (engine) => {
+    if (!journal) {
+      journal = engine.createStandaloneIntentJournal(options);
+      for (const listener of listeners) journal.subscribe(listener);
+    }
+    return journal;
+  };
+  return new Proxy(
+    {},
+    {
+      get(_target, name) {
+        if (typeof name !== 'string' || name === 'then') return undefined;
+        if (studyEngine) {
+          const value = open(studyEngine)[name];
+          return typeof value === 'function' ? value.bind(journal) : value;
+        }
+        if (name === 'subscribe') return (listener) => void listeners.push(listener);
+        if (owns(EMPTY_JOURNAL_READS, name)) return EMPTY_JOURNAL_READS[name];
+        return (...args) => ensureStudyEngine().then((engine) => open(engine)[name](...args));
+      },
+    },
+  );
+}
+
+function getBridgeStorageHandle() {
+  try {
+    const ls = globalThis.localStorage;
+    if (ls && typeof ls.getItem === 'function' && typeof ls.setItem === 'function') return ls;
+  } catch { /* SecurityError in restricted storage context */ }
+  return null;
+}
+
+function isSharedHostClosed(host) {
+  if (!host) return false;
+  if (typeof host.closed === 'function' && Boolean(host.closed())) return true;
+  const st = typeof host.status === 'function' ? host.status() : null;
+  return Boolean(st && (st.ended === true || st.closed));
+}
+
+function isSharedStudyPreviewActive() {
+  try {
+    return new URLSearchParams(globalThis.location?.search || '').get('sharedStudy') === 'preview';
+  } catch {
+    return false;
+  }
+}
+
+function assertSharedHostActive(capturedHost, previewMode) {
+  if (capturedHost) {
+    if (globalThis.bunkiSharedStudyHost !== capturedHost || isSharedHostClosed(capturedHost)) {
+      throw new Error('shared-host-superseded');
+    }
+  } else if (previewMode && globalThis.bunkiSharedStudyHost) {
+    throw new Error('shared-host-superseded');
+  }
+}
+
+function refreshBridgeUiSurfaces() {
+  const refreshedInbox = refreshWordsInboxSlot();
+  const top = S.stack?.[S.stack.length - 1] || null;
+  if (top?.t === 'word') {
+    if (typeof document !== 'undefined' && document.querySelector('[data-practice-once-modal="true"]')) {
+      deferredWordSheetRefreshNode = top;
+      return;
+    }
+    refreshWordSheet(top);
+  } else if (!refreshedInbox && (S.view === 'search' || S.view === 'words')) {
+    render();
+  }
+}
+
+/** The sheet refresh that waited for Practice once or a kanji-world encounter to close, made now if its page is
+ *  still on top. */
+function flushDeferredWordSheetRefresh(options) {
+  const pending = deferredWordSheetRefreshNode;
+  deferredWordSheetRefreshNode = null;
+  if (pending && S.stack?.[S.stack.length - 1] === pending) refreshWordSheet(pending, options);
+}
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('bunki-practice-once-closed', (ev) => {
+    flushDeferredWordSheetRefresh({ actionFocusOverride: ev?.detail?.invokerFocus || null });
+  });
+  // back online: a surface drawn without the engine asks for it again
+  window.addEventListener('online', () => {
+    if (!studyEngineUnavailable) return;
+    studyEngineUnavailable = false;
+    redrawStudySurfaces();
+  });
+}
+
+function normalizeMatchReading(reading) {
+  return nonEmptyString(reading) ? kanaReadingKey(reading) : '';
+}
+
+function canonicalFallbackWordTaskKey(surface, reading = '') {
+  const s = String(surface || '').trim();
+  if (!s) return null;
+  const r = normalizeMatchReading(reading);
+  return r ? `word:${s}|${r}` : `word:${s}`;
+}
+
+function isReplicaTaskKey(value) {
+  if (typeof value !== 'string') return false;
+  try {
+    const tuple = JSON.parse(value);
+    return (
+      Array.isArray(tuple) &&
+      tuple.length === 3 &&
+      tuple.every((x) => typeof x === 'string' && x.length > 0) &&
+      JSON.stringify(tuple) === value
+    );
+  } catch {
+    return false;
+  }
+}
+
+function draftContentHash(d) {
+  return studyEngine.payloadHash({
+    term: String(d?.term ?? d?.word ?? d?.surface ?? '').trim(),
+    word: String(d?.word ?? d?.term ?? d?.surface ?? '').trim(),
+    reading: String(d?.reading ?? '').trim(),
+    meaning: String(d?.meaning ?? '').trim(),
+    example: String(d?.example ?? d?.passage?.ja ?? '').trim(),
+    note: String(d?.note ?? '').trim(),
+  });
+}
+
+function buildReplicaCapturePayload(capture) {
+  const surface = String(capture?.surface || '').trim();
+  if (!surface) return null;
+  const allowedKinds = ['lookup', 'unknown', 'unsure', 'known', 'correction'];
+  const kind = allowedKinds.includes(capture.kind) ? capture.kind : 'lookup';
+  const lemma = String(capture.lemma || surface).trim();
+  const reading = String(capture.reading || '').trim();
+  const hasValidTarget = isReplicaTaskKey(capture.targetTaskKey);
+  const hasValidContext =
+    capture.location &&
+    capture.location !== 'typed' &&
+    ['passage', 'definition', 'sheet'].includes(capture.location) &&
+    isReplicaTaskKey(capture.contextTaskKey) &&
+    typeof capture.contentRevision === 'string' &&
+    capture.contentRevision.length > 0 &&
+    capture.revealed === true &&
+    capture.span &&
+    ['unicode-codepoint', 'utf16-code-unit'].includes(capture.span.unit) &&
+    Number.isSafeInteger(capture.span.start) &&
+    capture.span.start >= 0 &&
+    Number.isSafeInteger(capture.span.end) &&
+    capture.span.end > capture.span.start;
+  const extraSource =
+    capture.source && typeof capture.source === 'object' && !Array.isArray(capture.source) ? capture.source : {};
+  const corridorContextKey =
+    !hasValidContext && typeof capture.contextTaskKey === 'string' && capture.contextTaskKey.trim()
+      ? capture.contextTaskKey.trim()
+      : null;
+  const sourceObj = {
+    ...extraSource,
+    venue: 'bunki-corridor',
+    ...(capture.contextSentence ? { context: String(capture.contextSentence) } : {}),
+    ...(corridorContextKey ? { corridorContextKey } : {}),
+  };
+  return {
+    surface,
+    ...(lemma ? { lemma } : {}),
+    ...(reading ? { reading } : {}),
+    kind,
+    location: hasValidContext ? capture.location : 'typed',
+    ...(hasValidTarget ? { targetTaskKey: capture.targetTaskKey } : {}),
+    ...(hasValidContext
+      ? {
+          contextTaskKey: capture.contextTaskKey,
+          contentRevision: capture.contentRevision,
+          revealed: true,
+          span: capture.span,
+        }
+      : {}),
+    source: sourceObj,
+  };
+}
+
+function buildCorridorFsrsProjection(adapter = null) {
+  const base = adapter?.backend?.readProjection?.() || null;
+  const tasks = base?.tasks ? { ...base.tasks } : {};
+  const introductions = base?.introductions ? { ...base.introductions } : {};
+  for (const row of S.taken || []) {
+    if (!row?.t || !row?.id) continue;
+    const key = srsKey(row.t, row.id);
+    const card = S.srs?.[key] || null;
+    const corridorKey = `corridor:${key}`;
+    if (!owns(tasks, corridorKey)) tasks[corridorKey] = { card };
+    if (row.t === 'word') {
+      const wordKey = `word:${row.id}`;
+      if (!owns(tasks, wordKey)) tasks[wordKey] = { card };
+    }
+  }
+  return { ...(base || {}), tasks, introductions };
+}
+
+function readAdapterCatalogEntries(adapter) {
+  if (typeof adapter?.backend?.catalogEntries === 'function') return adapter.backend.catalogEntries();
+  return Array.isArray(adapter?.catalog) ? adapter.catalog : [];
+}
+
+function buildCorridorCatalog(adapter = null, intentJournal = null) {
+  const entries = [];
+  const seen = new Set();
+  for (const entry of readAdapterCatalogEntries(adapter)) {
+    if (!entry?.taskKey || seen.has(entry.taskKey)) continue;
+    seen.add(entry.taskKey);
+    entries.push(entry);
+  }
+  for (const row of S.taken || []) {
+    if (row?.t !== 'word' || !row.id) continue;
+    const taskKey = `word:${row.id}`;
+    if (seen.has(taskKey)) continue;
+    seen.add(taskKey);
+    const rec = lookup(row.id, row.entrySeq, row.cueReading);
+    entries.push({
+      taskKey,
+      contractId: 'vocabulary.read.v1',
+      term: row.id,
+      form: row.id,
+      reading: row.cueReading || rec?.r || '',
+      entrySeq: row.entrySeq || rec?.seq || null,
+      ja: '',
+      en: rec?.m?.[0] || '',
+    });
+  }
+  if (!adapter && intentJournal) {
+    const projDrafts = intentJournal.readProjection?.()?.drafts || {};
+    const rawById = new Map((intentJournal.readDrafts?.() || []).filter((d) => d?.draftId).map((d) => [d.draftId, d]));
+    for (const [draftId, proj] of Object.entries(projDrafts)) {
+      if (!proj || !['add-to-study', 'save-and-study-next'].includes(proj.disposition)) continue;
+      const raw = rawById.get(draftId) || null;
+      const surface = String(raw?.surface || raw?.word || '').trim();
+      const reading = String(raw?.reading || '').trim();
+      const taskKey = proj.taskKey || raw?.taskKey || canonicalFallbackWordTaskKey(surface, reading);
+      if (!taskKey || seen.has(taskKey)) continue;
+      seen.add(taskKey);
+      entries.push({
+        taskKey,
+        contractId: 'vocabulary.read.v1',
+        term: surface || taskKey,
+        form: surface || taskKey,
+        reading,
+        entrySeq: raw?.entrySeq || null,
+        ja: raw?.sentenceJa || raw?.example || '',
+        en: raw?.meaning || '',
+      });
+    }
+  }
+  return entries;
+}
+
+function ownsActiveCardRequest(intentProjection, cmdId) {
+  if (!cmdId) return false;
+  return Object.values(intentProjection?.cardRequests || {}).some(
+    (r) => r && r.cmdId === cmdId && r.status === 'requested',
+  );
+}
+
+function projectDraftsWithIntent(rawDrafts, intentProjection) {
+  const projectedMap = intentProjection?.drafts || {};
+  const activeRequestCmdIds = new Set();
+  const inactiveOrDuplicateCmdIds = new Set();
+  for (const r of Object.values(intentProjection?.cardRequests || {})) {
+    if (!r) continue;
+    if (r.cmdId && r.status === 'requested') activeRequestCmdIds.add(r.cmdId);
+    if (r.cmdId && r.status !== 'requested') inactiveOrDuplicateCmdIds.add(r.cmdId);
+    for (const dupCmdId of r.duplicateCmdIds || []) inactiveOrDuplicateCmdIds.add(dupCmdId);
+  }
+  return (Array.isArray(rawDrafts) ? rawDrafts : [])
+    .filter((draft) => {
+      if (!draft || typeof draft !== 'object' || draft.status === 'cancelled') return false;
+      if (draft.requestCmdId) {
+        if (inactiveOrDuplicateCmdIds.has(draft.requestCmdId)) return false;
+        const hasActiveConfirm = Boolean(draft.draftId && projectedMap[draft.draftId]);
+        if (!activeRequestCmdIds.has(draft.requestCmdId) && !hasActiveConfirm) return false;
+      }
+      return true;
+    })
+    .map((draft) => {
+      const proj = draft.draftId ? projectedMap[draft.draftId] || null : null;
+      const { disposition: _shadowDisp, ...rest } = draft;
+      const generationStatus = rest.status === 'confirmed' ? 'ready' : rest.status || 'ready';
+      return {
+        ...rest,
+        status: generationStatus,
+        ...(proj?.disposition ? { disposition: proj.disposition } : {}),
+        projectedDisposition: proj?.disposition || null,
+        projectedCmdId: proj?.cmdId || null,
+        projectedDurability: proj?.durability || null,
+        projectedTaskKey: proj?.taskKey || rest.taskKey || null,
+      };
+    });
+}
+
+function projectDraftsWithRecovery(rawDrafts, intentProjection) {
+  const projected = projectDraftsWithIntent(rawDrafts, intentProjection);
+  const byReq = new Map();
+  const byId = new Map();
+  const result = projected.map((d) => ({ ...d }));
+  for (let i = 0; i < result.length; i += 1) {
+    const d = result[i];
+    if (d.requestCmdId) byReq.set(d.requestCmdId, i);
+    if (d.draftId) byId.set(d.draftId, i);
+  }
+  for (const req of Object.values(intentProjection?.cardRequests || {})) {
+    if (!req || req.status !== 'requested' || !req.cmdId) continue;
+    const defaultDraftId = `draft:${req.cmdId}`;
+    const idx = byReq.has(req.cmdId) ? byReq.get(req.cmdId) : byId.has(defaultDraftId) ? byId.get(defaultDraftId) : -1;
+    const inFlight = activeDraftJobs.has(req.cmdId);
+    if (idx >= 0) {
+      const cur = result[idx];
+      if (!cur.projectedDisposition && (cur.status === 'failed' || (cur.status === 'pending' && !inFlight))) {
+        result[idx] = { ...cur, status: 'failed', retryable: true };
+      }
+    } else if (!inFlight) {
+      result.push({
+        draftId: defaultDraftId,
+        requestCmdId: req.cmdId,
+        word: req.surface,
+        term: req.surface,
+        surface: req.surface,
+        reading: req.reading || '',
+        contextTaskKey: req.contextTaskKey || null,
+        contextSentence: req.contextSentence || '',
+        sentenceJa: req.contextSentence || '',
+        example: req.contextSentence || '',
+        sentenceHash: req.sentenceHash || null,
+        status: 'failed',
+        retryable: true,
+        projectedDisposition: null,
+        projectedCmdId: null,
+        projectedDurability: null,
+        projectedTaskKey: null,
+      });
+    }
+  }
+  return result;
+}
+
+function resolveTargetTaskKeyDetailedFor(adapter, intentJournal, surface, reading = '', entrySeq = null) {
+  const normSurface = String(surface || '').trim();
+  if (!normSurface) return { taskKey: null, conflict: false };
+  const normReading = normalizeMatchReading(reading);
+  const normSeq = entrySeq != null && entrySeq !== '' ? String(entrySeq) : '';
+  const readingCompatible = (entryReading) => {
+    if (!normReading) return true;
+    const r = normalizeMatchReading(entryReading || '');
+    return !r || r === normReading;
+  };
+  const seqCompatible = (entry) => {
+    if (!normSeq) return true;
+    const s = entry?.entrySeq ?? entry?.seq ?? null;
+    return s == null || s === '' || String(s) === normSeq;
+  };
+  const matchList = (list) => {
+    if (!Array.isArray(list) || !list.length) return { found: false, conflict: false, taskKey: null };
+    const surfaceMatches = list.filter((e) => e && (e.term === normSurface || e.form === normSurface));
+    if (!surfaceMatches.length) return { found: false, conflict: false, taskKey: null };
+    if (normSeq) {
+      const seqHits = surfaceMatches.filter((e) => String(e.entrySeq || e.seq || '') === normSeq);
+      if (seqHits.length) {
+        const hit = seqHits.find((e) => readingCompatible(e.reading));
+        return hit ? { found: true, conflict: false, taskKey: hit.taskKey } : { found: false, conflict: true, taskKey: null };
+      }
+    }
+    const compat = surfaceMatches.filter(seqCompatible);
+    if (!compat.length) return { found: false, conflict: true, taskKey: null };
+    if (normReading) {
+      const exact = compat.find((e) => {
+        const r = normalizeMatchReading(e.reading || '');
+        return r && r === normReading;
+      });
+      if (exact) return { found: true, conflict: false, taskKey: exact.taskKey };
+      const unspecified = compat.find((e) => !normalizeMatchReading(e.reading || ''));
+      return unspecified
+        ? { found: true, conflict: false, taskKey: unspecified.taskKey }
+        : { found: false, conflict: true, taskKey: null };
+    }
+    return { found: true, conflict: false, taskKey: compat[0].taskKey };
+  };
+
+  const replicaMatch = matchList(readAdapterCatalogEntries(adapter));
+  if (replicaMatch.found) return { taskKey: replicaMatch.taskKey, conflict: false };
+  if (replicaMatch.conflict) return { taskKey: null, conflict: true };
+
+  if (intentJournal) {
+    const projDrafts = intentJournal.readProjection?.()?.drafts || {};
+    const rawById = new Map((intentJournal.readDrafts?.() || []).filter((d) => d?.draftId).map((d) => [d.draftId, d]));
+    const draftEntries = [];
+    for (const [draftId, proj] of Object.entries(projDrafts)) {
+      if (!proj || !['add-to-study', 'save-and-study-next'].includes(proj.disposition)) continue;
+      const raw = rawById.get(draftId) || null;
+      const s = String(raw?.surface || raw?.word || '').trim();
+      const r = String(raw?.reading || '').trim();
+      const tk = proj.taskKey || raw?.taskKey || (!adapter ? canonicalFallbackWordTaskKey(s, r) : null);
+      if (!tk) continue;
+      draftEntries.push({ taskKey: tk, term: s || tk, form: s || tk, reading: r, entrySeq: raw?.entrySeq || null });
+    }
+    const draftMatch = matchList(draftEntries);
+    if (draftMatch.found) return { taskKey: draftMatch.taskKey, conflict: false };
+    if (draftMatch.conflict) return { taskKey: null, conflict: true };
+  }
+
+  for (const row of (S.taken || []).filter((r) => r.t === 'word' && r.id === normSurface)) {
+    const rowRec = lookup(row.id, row.entrySeq, row.cueReading);
+    const rowSeq = row.entrySeq ?? rowRec?.seq ?? null;
+    if (normSeq && rowSeq && String(rowSeq) !== normSeq) continue;
+    const rowReading = normalizeMatchReading(row.cueReading || rowRec?.r || '');
+    if (normReading && rowReading && rowReading !== normReading) continue;
+    return { taskKey: `word:${row.id}`, conflict: false };
+  }
+  return { taskKey: null, conflict: false };
+}
+
+function resolveTargetTaskKeyFor(adapter, intentJournal, surface, reading = '', entrySeq = null) {
+  return resolveTargetTaskKeyDetailedFor(adapter, intentJournal, surface, reading, entrySeq).taskKey;
+}
+
+function ensureSharedAdapter(capturedHost, previewMode) {
+  if (window.__CORRIDOR_BUNDLE__) return Promise.reject(new Error('shared-study-unavailable'));
+  try {
+    assertSharedHostActive(capturedHost, previewMode);
+  } catch (err) {
+    return Promise.reject(err);
+  }
+  if (sharedHostState.adapter && sharedHostState.host === capturedHost && sharedHostState.preview === previewMode) {
+    return Promise.resolve(sharedHostState.adapter);
+  }
+  if (sharedHostState.flight && sharedHostState.host === capturedHost && sharedHostState.preview === previewMode) {
+    return sharedHostState.flight;
+  }
+  sharedHostState = { host: capturedHost, preview: previewMode, adapter: null, bridge: null, flight: null };
+  const flight = ensureStudyEngine()
+    .then(() => import('./shared-study-runtime.mjs'))
+    .then((m) => m.sharedStudyRuntime())
+    .then(
+      (adapter) => {
+        assertSharedHostActive(capturedHost, previewMode);
+        if (sharedHostState.flight === flight) {
+          sharedHostState.adapter = adapter;
+          sharedHostState.bridge = createBridgeForScope({
+            scopeKey: `shared:${adapter.identity?.environment || 'shared'}:${adapter.identity?.learner || 'learner'}`,
+            adapter,
+            host: capturedHost,
+            preview: previewMode,
+            intentJournal: adapter.intentJournal,
+          });
+          refreshBridgeUiSurfaces();
+        }
+        return adapter;
+      },
+      (err) => {
+        if (sharedHostState.flight === flight) {
+          sharedHostState = { host: null, preview: false, adapter: null, bridge: null, flight: null };
+        }
+        throw err;
+      },
+    );
+  sharedHostState.flight = flight;
+  return flight;
+}
+
+function createBridgeForScope({ scopeKey, adapter = null, host = null, preview = false, intentJournal }) {
+  const isPairedMode = Boolean(adapter || host || preview);
+  const capturesStorageKey = `${CORRIDOR_ENCOUNTERS_STORAGE_PREFIX}${scopeKey}`;
+  const storageHandle = getBridgeStorageHandle();
+  let memCaptures = [];
+  let inDispatch = false;
+
+  if (typeof intentJournal?.subscribe === 'function') {
+    intentJournal.subscribe(() => {
+      if (!inDispatch) refreshBridgeUiSurfaces();
+    });
+  }
+
+  const assertWritable = () => {
+    if (isPairedMode) assertSharedHostActive(host, preview);
+  };
+  const triggerSync = () => {
+    if (typeof adapter?.platform?.syncIntents === 'function') {
+      void Promise.resolve(adapter.platform.syncIntents()).catch(() => {});
+    }
+  };
+  const appendIntent = async (type, data) => {
+    if (typeof intentJournal.appendAsync === 'function') return intentJournal.appendAsync(type, data);
+    return intentJournal.append(type, data);
+  };
+  const updateDraftDurable = async (draftId, patch) => {
+    if (typeof intentJournal.updateDraftAsync === 'function') return intentJournal.updateDraftAsync(draftId, patch);
+    return intentJournal.updateDraft?.(draftId, patch);
+  };
+  const isRealAdapterTaskKey = (k) =>
+    nonEmptyString(k) && readAdapterCatalogEntries(adapter).some((e) => e?.taskKey === k);
+  const resolveRealDraftTaskKey = (draft, projDraft, action) => {
+    const surface = String(draft?.surface || draft?.word || action?.surface || '').trim();
+    const reading = String(draft?.reading || action?.reading || '').trim();
+    const entrySeq = draft?.entrySeq ?? action?.entrySeq ?? null;
+    const candidates = [
+      projDraft?.taskKey,
+      draft?.taskKey,
+      action?.taskKey,
+      resolveTargetTaskKeyFor(adapter, intentJournal, surface, reading, entrySeq),
+    ].filter(nonEmptyString);
+    if (adapter) {
+      // Save and Discard carry the key the journal recorded for this draft even when the catalog has
+      // dropped the card: the reducer replaces that key's earlier pin only when the confirm names it.
+      const withdraws = action?.disposition === 'save' || action?.disposition === 'discard';
+      if (withdraws && isReplicaTaskKey(projDraft?.taskKey)) return projDraft.taskKey;
+      return candidates.find(isRealAdapterTaskKey) || null;
+    }
+    return candidates[0] || null;
+  };
+  const buildLocalDraftContent = ({ surface, reading, contextSentence, entrySeq }) => {
+    const rec = lookup(surface, entrySeq, reading);
+    const resolvedReading = nonEmptyString(reading) ? reading : rec?.r || '';
+    const meaning = rec?.m?.[0] || '';
+    return {
+      word: surface,
+      term: surface,
+      surface,
+      reading: resolvedReading,
+      meaning,
+      example: contextSentence || '',
+      sentenceJa: contextSentence || '',
+      note: '',
+    };
+  };
+  const runDraftGenerationJob = (req, customGen = null) => {
+    if (activeDraftJobs.has(req.requestCmdId)) return activeDraftJobs.get(req.requestCmdId);
+    const job = (async () => {
+      try {
+        assertWritable();
+        if (!ownsActiveCardRequest(intentJournal.readProjection(), req.requestCmdId)) return null;
+        await updateDraftDurable(req.draftId, {
+          draftId: req.draftId,
+          requestCmdId: req.requestCmdId,
+          word: req.surface,
+          term: req.surface,
+          surface: req.surface,
+          reading: req.reading,
+          contextTaskKey: req.contextTaskKey,
+          contextSentence: req.contextSentence,
+          sentenceJa: req.contextSentence,
+          example: req.contextSentence,
+          sentenceHash: req.sentenceHash,
+          entrySeq: req.entrySeq ?? null,
+          status: 'pending',
+          retryable: false,
+        });
+        assertWritable();
+        if (!ownsActiveCardRequest(intentJournal.readProjection(), req.requestCmdId)) return null;
+        const generated =
+          typeof customGen === 'function'
+            ? await customGen({
+                draftId: req.draftId,
+                requestCmdId: req.requestCmdId,
+                surface: req.surface,
+                reading: req.reading,
+                contextTaskKey: req.contextTaskKey,
+                contextSentence: req.contextSentence,
+                sentenceHash: req.sentenceHash,
+              })
+            : buildLocalDraftContent(req);
+        assertWritable();
+        if (!ownsActiveCardRequest(intentJournal.readProjection(), req.requestCmdId)) return null;
+        const fields = {
+          draftId: req.draftId,
+          requestCmdId: req.requestCmdId,
+          word: String(generated?.word || generated?.surface || req.surface).trim(),
+          term: String(generated?.term || generated?.word || req.surface).trim(),
+          surface: String(generated?.surface || generated?.word || req.surface).trim(),
+          reading: String(generated?.reading ?? req.reading ?? '').trim(),
+          meaning: String(generated?.meaning || generated?.gloss || '').trim(),
+          example: String(generated?.example || generated?.sentenceJa || req.contextSentence || '').trim(),
+          sentenceJa: String(generated?.sentenceJa || generated?.example || req.contextSentence || '').trim(),
+          note: String(generated?.note || '').trim(),
+          contextTaskKey: req.contextTaskKey,
+          contextSentence: req.contextSentence,
+          sentenceHash: req.sentenceHash,
+          entrySeq: req.entrySeq ?? null,
+        };
+        const resolvedExisting = resolveTargetTaskKeyFor(adapter, intentJournal, fields.surface, fields.reading, req.entrySeq);
+        const realTaskKey = adapter ? (isRealAdapterTaskKey(resolvedExisting) ? resolvedExisting : null) : resolvedExisting;
+        const contentHash = draftContentHash(fields);
+        return await updateDraftDurable(req.draftId, {
+          ...fields,
+          taskKey: realTaskKey,
+          contentHash,
+          status: 'ready',
+          retryable: false,
+        });
+      } catch (err) {
+        if (err?.message === 'shared-host-superseded') return null;
+        await updateDraftDurable(req.draftId, {
+          draftId: req.draftId,
+          requestCmdId: req.requestCmdId,
+          word: req.surface,
+          term: req.surface,
+          surface: req.surface,
+          reading: req.reading,
+          contextTaskKey: req.contextTaskKey,
+          contextSentence: req.contextSentence,
+          sentenceJa: req.contextSentence,
+          example: req.contextSentence,
+          sentenceHash: req.sentenceHash,
+          status: 'failed',
+          retryable: true,
+          error: String(err?.message || err || 'draft-generation-failed'),
+        }).catch(() => {});
+        return null;
+      } finally {
+        activeDraftJobs.delete(req.requestCmdId);
+        refreshBridgeUiSurfaces();
+      }
+    })();
+    activeDraftJobs.set(req.requestCmdId, job);
+    return job;
+  };
+
+  const readCaptures = () => {
+    if (typeof adapter?.backend?.capture === 'function') {
+      const list = adapter.backend.readProjection?.()?.captures;
+      return (Array.isArray(list) ? list : [])
+        .filter((c) => Boolean(c?.id))
+        .map((c) => {
+          const ctxKey = c.contextTaskKey || c.source?.corridorContextKey || c.source?.passage || null;
+          return ctxKey && !c.contextTaskKey ? { ...c, contextTaskKey: ctxKey } : c;
+        })
+        .sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    }
+    if (storageHandle) {
+      try {
+        const raw = storageHandle.getItem(capturesStorageKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch { /* fall back to in-memory copy */ }
+    }
+    return [...memCaptures];
+  };
+
+  return {
+    scopeKey,
+    adapter,
+    intentJournal,
+    readCaptures,
+    getFsrsProjection: () => buildCorridorFsrsProjection(adapter),
+    getCatalog: () => buildCorridorCatalog(adapter, intentJournal),
+    getDraftsWithRecovery: () => projectDraftsWithRecovery(intentJournal.readDrafts(), intentJournal.readProjection()),
+    whenDraftJobsIdle: () => Promise.allSettled([...activeDraftJobs.values()]),
+    resolveTargetTaskKey: (surface, reading = '', entrySeq = null) =>
+      resolveTargetTaskKeyFor(adapter, intentJournal, surface, reading, entrySeq),
+    async dismissHistoricalPreview(keys = []) {
+      assertWritable();
+      inDispatch = true;
+      try {
+        if (typeof intentJournal.dismissHistoricalPreviewAsync === 'function') {
+          await intentJournal.dismissHistoricalPreviewAsync(keys);
+        } else {
+          intentJournal.dismissHistoricalPreview?.(keys);
+        }
+        triggerSync();
+      } finally {
+        inDispatch = false;
+      }
+      refreshBridgeUiSurfaces();
+      return true;
+    },
+    async retryDraftJob(draftId) {
+      assertWritable();
+      if (!studyEngine) await ensureStudyEngine();
+      const proj = intentJournal.readProjection();
+      const drafts = projectDraftsWithRecovery(intentJournal.readDrafts(), proj);
+      const draft = drafts.find((d) => d.draftId === draftId);
+      if (!draft || draft.projectedDisposition) return { ok: false };
+      const req = Object.values(proj.cardRequests || {}).find(
+        (r) => r && r.status === 'requested' && (r.cmdId === draft.requestCmdId || `draft:${r.cmdId}` === draftId),
+      );
+      if (!req) return { ok: false };
+      const customGen =
+        typeof adapter?.requestCardDraft === 'function'
+          ? adapter.requestCardDraft.bind(adapter)
+          : typeof adapter?.platform?.requestCardDraft === 'function'
+            ? adapter.platform.requestCardDraft.bind(adapter.platform)
+            : typeof host?.requestCardDraft === 'function'
+              ? host.requestCardDraft.bind(host)
+              : null;
+      await runDraftGenerationJob(
+        {
+          draftId: draft.draftId,
+          requestCmdId: req.cmdId,
+          surface: req.surface || draft.surface || draft.word || '',
+          reading: req.reading || draft.reading || '',
+          contextTaskKey: req.contextTaskKey || draft.contextTaskKey || null,
+          contextSentence: req.contextSentence || draft.contextSentence || draft.sentenceJa || '',
+          sentenceHash: req.sentenceHash || draft.sentenceHash || null,
+          entrySeq: draft.entrySeq ?? null,
+        },
+        customGen,
+      );
+      const latest = intentJournal.readDrafts().find((d) => d?.draftId === draft.draftId);
+      return { ok: latest?.status === 'ready' };
+    },
+    addCapture(capture) {
+      if (!capture || typeof capture !== 'object' || !capture.surface) return null;
+      assertWritable();
+      if (typeof adapter?.backend?.capture === 'function') {
+        const replicaPayload = buildReplicaCapturePayload(capture);
+        if (!replicaPayload) return null;
+        return Promise.resolve(adapter.backend.capture(capture.attempt || null, replicaPayload)).then((res) => {
+          if (!res || res.ok === false || res.status === 'invalid-event' || res.error) {
+            throw new Error(String(res?.error || res?.status || 'replica-capture-rejected'));
+          }
+          refreshBridgeUiSurfaces();
+          return res;
+        });
+      }
+      const next = {
+        id: capture.id || `cap:${Date.now()}:${++corridorCaptureSeq}`,
+        ts: Number.isFinite(capture.ts) ? capture.ts : Date.now(),
+        kind: capture.kind || 'lookup',
+        surface: String(capture.surface).trim(),
+        lemma: String(capture.lemma || capture.surface).trim(),
+        reading: String(capture.reading || '').trim(),
+        targetTaskKey: capture.targetTaskKey || null,
+        contextTaskKey: capture.contextTaskKey || null,
+        contextSentence: String(capture.contextSentence || '').trim(),
+      };
+      const merged = [...readCaptures().filter((c) => c?.id !== next.id), next].slice(-500);
+      memCaptures = merged;
+      if (storageHandle) {
+        try {
+          storageHandle.setItem(capturesStorageKey, JSON.stringify(merged));
+        } catch (persistError) {
+          refreshBridgeUiSurfaces();
+          return { ...next, persistError };
+        }
+      }
+      refreshBridgeUiSurfaces();
+      return next;
+    },
+    async dispatchIntentAction(action) {
+      if (!action?.type) return null;
+      assertWritable();
+      if (!studyEngine) await ensureStudyEngine();
+      const customGen =
+        action.type === 'card-request'
+          ? typeof adapter?.requestCardDraft === 'function'
+            ? adapter.requestCardDraft.bind(adapter)
+            : typeof adapter?.platform?.requestCardDraft === 'function'
+              ? adapter.platform.requestCardDraft.bind(adapter.platform)
+              : typeof host?.requestCardDraft === 'function'
+                ? host.requestCardDraft.bind(host)
+                : null
+          : null;
+      inDispatch = true;
+      try {
+        if (['queue-pin', 'queue-unpin', 'new-skip', 'new-unskip'].includes(action.type)) {
+          const taskKey =
+            action.taskKey || resolveTargetTaskKeyFor(adapter, intentJournal, action.surface, action.reading, action.entrySeq);
+          if (!taskKey) return null;
+          const entry = await appendIntent(action.type, { taskKey });
+          triggerSync();
+          return entry;
+        }
+        if (action.type === 'dismiss-historical-preview') {
+          const keys = Array.isArray(action.keys) ? action.keys : [];
+          if (typeof intentJournal.dismissHistoricalPreviewAsync === 'function') {
+            await intentJournal.dismissHistoricalPreviewAsync(keys);
+          } else {
+            intentJournal.dismissHistoricalPreview?.(keys);
+          }
+          triggerSync();
+          return true;
+        }
+        if (action.type === 'card-request') {
+          const surface = String(action.surface || '').trim();
+          if (!surface) return null;
+          const reading = String(action.reading || '').trim();
+          const contextTaskKey = action.contextTaskKey || null;
+          const contextSentence = String(action.contextSentence || '').trim();
+          const sentenceHash = action.sentenceHash || (contextSentence ? studyEngine.sentenceContextHash(contextSentence) : null);
+          const entry = await appendIntent('card-request', {
+            surface,
+            reading,
+            contextTaskKey,
+            ...(sentenceHash ? { sentenceHash } : {}),
+            ...(contextSentence ? { contextSentence } : {}),
+          });
+          triggerSync();
+          if (action.generateDraft !== false && ownsActiveCardRequest(intentJournal.readProjection(), entry.cmdId)) {
+            void runDraftGenerationJob(
+              {
+                draftId: `draft:${entry.cmdId}`,
+                requestCmdId: entry.cmdId,
+                surface,
+                reading,
+                contextTaskKey,
+                contextSentence,
+                sentenceHash,
+                entrySeq: action.entrySeq ?? null,
+              },
+              customGen,
+            );
+          }
+          return entry;
+        }
+        if (action.type === 'draft-confirm') {
+          const draftId = String(action.draftId || '').trim();
+          const disposition = action.disposition;
+          if (!draftId || !['save', 'add-to-study', 'save-and-study-next', 'discard'].includes(disposition)) return null;
+          const proj = intentJournal.readProjection();
+          const projDraft = proj.drafts?.[draftId] || null;
+          if (projDraft?.disposition === 'discard') return null;
+          const rawDraft = intentJournal.readDrafts().find((d) => d?.draftId === draftId) || null;
+          const contentHash = rawDraft?.contentHash || action.contentHash || draftContentHash(rawDraft || action);
+          let taskKey = resolveRealDraftTaskKey(rawDraft, projDraft, action);
+          if (disposition === 'add-to-study' || disposition === 'save-and-study-next') {
+            if (!taskKey && typeof adapter?.backend?.createManualCard === 'function') {
+              const word = String(rawDraft?.word || rawDraft?.surface || action.surface || '').trim();
+              const reading = String(rawDraft?.reading || action.reading || word).trim();
+              const meaning = String(rawDraft?.meaning || rawDraft?.gloss || action.meaning || word).trim();
+              const example = String(rawDraft?.example || rawDraft?.sentenceJa || rawDraft?.contextSentence || word).trim();
+              const note = String(rawDraft?.note || '').trim();
+              const created = await adapter.backend.createManualCard({ word, reading, meaning, example, note });
+              if (!nonEmptyString(created?.taskKey)) {
+                throw new Error(String(created?.reason || 'manual-card-creation-failed'));
+              }
+              taskKey = created.taskKey;
+              await updateDraftDurable(draftId, { taskKey, contentHash }).catch(() => {});
+            } else if (!adapter && !taskKey) {
+              const surface = String(rawDraft?.surface || rawDraft?.word || action.surface || '').trim();
+              const reading = String(rawDraft?.reading || action.reading || '').trim();
+              taskKey = canonicalFallbackWordTaskKey(surface, reading);
+            }
+            if (disposition === 'save-and-study-next' && !taskKey) {
+              throw new Error('draft-confirm-task-key-required');
+            }
+          }
+          const entry = await appendIntent('draft-confirm', { draftId, disposition, taskKey: taskKey || null, contentHash });
+          triggerSync();
+          return entry;
+        }
+        if (action.type === 'undo') {
+          if (!action.targetCmdId) return null;
+          const entry = await appendIntent('undo', { targetCmdId: action.targetCmdId });
+          triggerSync();
+          return entry;
+        }
+        return null;
+      } finally {
+        inDispatch = false;
+        refreshBridgeUiSurfaces();
+      }
+    },
+  };
+}
+
+function createWarmingBridge(host, preview) {
+  const afterReady = async (fn) => {
+    await ensureSharedAdapter(host, preview);
+    assertSharedHostActive(host, preview);
+    if (!sharedHostState.bridge) throw new Error('shared-host-superseded');
+    return fn(sharedHostState.bridge);
+  };
+  return {
+    scopeKey: `warming:${preview ? 'preview' : 'host'}`,
+    warming: true,
+    adapter: null,
+    intentJournal: {
+      readEntries: () => [],
+      readDrafts: () => [],
+      readProjection: emptyIntentProjection,
+      isHistoricalPreviewDismissed: () => false,
+      readDismissedHistoricalKeys: () => [],
+      dismissHistoricalPreview: (keys = []) => afterReady((b) => b.dismissHistoricalPreview(keys)),
+      subscribe: () => () => {},
+    },
+    readCaptures: () => [],
+    getFsrsProjection: () => buildCorridorFsrsProjection(null),
+    getCatalog: () => buildCorridorCatalog(null, null),
+    getDraftsWithRecovery: () => [],
+    whenDraftJobsIdle: () => Promise.resolve([]),
+    resolveTargetTaskKey: (surface, reading = '', entrySeq = null) =>
+      resolveTargetTaskKeyFor(null, null, surface, reading, entrySeq),
+    dismissHistoricalPreview: (keys = []) => afterReady((b) => b.dismissHistoricalPreview(keys)),
+    retryDraftJob: (draftId) => afterReady((b) => b.retryDraftJob(draftId)),
+    addCapture: (capture) => (capture?.surface ? afterReady((b) => b.addCapture(capture)) : null),
+    dispatchIntentAction: (action) =>
+      action?.type
+        ? afterReady((b) => {
+            if (['queue-pin', 'queue-unpin', 'new-skip', 'new-unskip'].includes(action.type) && action.surface) {
+              const resolved = b.resolveTargetTaskKey(action.surface, action.reading || '', action.entrySeq ?? null);
+              return b.dispatchIntentAction({ ...action, taskKey: resolved || action.taskKey });
+            }
+            return b.dispatchIntentAction(action);
+          })
+        : null,
+  };
+}
+
+function getCorridorStudyBridge() {
+  if (globalThis.__BUNKI_SHARED_INTENT_BRIDGE__) return globalThis.__BUNKI_SHARED_INTENT_BRIDGE__;
+  const host = globalThis.bunkiSharedStudyHost || null;
+  const preview = !host && isSharedStudyPreviewActive();
+  if ((host || preview) && !window.__CORRIDOR_BUNDLE__) {
+    if (sharedHostState.host !== host || sharedHostState.preview !== preview || isSharedHostClosed(host)) {
+      sharedHostState = { host: null, preview: false, adapter: null, bridge: null, flight: null };
+    }
+    if (sharedHostState.bridge && sharedHostState.adapter) return sharedHostState.bridge;
+    if (!isSharedHostClosed(host)) void ensureSharedAdapter(host, preview).catch(() => {});
+    return createWarmingBridge(host, preview);
+  }
+  if (sharedHostState.host || sharedHostState.preview || sharedHostState.adapter) {
+    sharedHostState = { host: null, preview: false, adapter: null, bridge: null, flight: null };
+  }
+  const identity = recordApp?.current?.()?.snapshot?.identity || null;
+  const hasVerifiedRecord = nonEmptyString(identity?.accountId) && nonEmptyString(identity?.learnerId);
+  const learner = hasVerifiedRecord ? `${identity.accountId}:${identity.learnerId}` : 'local';
+  const storageKey = hasVerifiedRecord ? `bunki.intent-journal.v1:${learner}` : 'bunki.intent-journal.v1:local';
+  const installId = hasVerifiedRecord ? `bunki-corridor:${identity.accountId}` : 'bunki-local';
+  const scopeKey = `standalone:${learner}`;
+  if (standaloneBridgeState.bridge && standaloneBridgeState.scopeKey === scopeKey) {
+    return standaloneBridgeState.bridge;
+  }
+  const intentJournal = lazyStandaloneJournal({
+    storage: getBridgeStorageHandle(),
+    storageKey,
+    learner,
+    installId,
+    getFsrsProjection: () => buildCorridorFsrsProjection(null),
+  });
+  const bridge = createBridgeForScope({ scopeKey, intentJournal });
+  standaloneBridgeState = { scopeKey, bridge };
+  return bridge;
+}
+
+if (typeof window !== 'undefined') {
+  window.__BUNKI_STUDY_BRIDGE__ = {
+    getBridge: getCorridorStudyBridge,
+    getAdapter: () =>
+      sharedHostState.host === (globalThis.bunkiSharedStudyHost || null) && !isSharedHostClosed(sharedHostState.host)
+        ? sharedHostState.adapter
+        : null,
+    loadAdapter: () =>
+      ensureSharedAdapter(
+        globalThis.bunkiSharedStudyHost || null,
+        !globalThis.bunkiSharedStudyHost && isSharedStudyPreviewActive(),
+      ),
+    resolveTargetTaskKeyFor,
+    draftContentHash,
+    // the engine's own functions, here once it has arrived (loadAdapter, or a surface that shows the bridge)
+    projectReadingEncounters: (...args) => studyEngine.projectReadingEncounters(...args),
+    wordActionEligibility: (...args) => studyEngine.wordActionEligibility(...args),
+    projectHistoricalCapturePreview: (...args) => studyEngine.projectHistoricalCapturePreview(...args),
+    orderNewCardQueue: (...args) => studyEngine.orderNewCardQueue(...args),
+    launchUngradedPracticeOnce,
+    ensureCanonicalSheetData,
+    getCanonicalDataState: () => ({
+      loaded: Boolean(D.canonicalSheetLoaded),
+      datasets: Object.fromEntries(CANONICAL_SHEET_SPECS.map((spec) => [spec.key, spec.valid(D[spec.key])])),
+    }),
+    resetCanonicalDataset: (key) => {
+      delete D[key];
+      if (key === 'wall') D.wallChars = new Set();
+      D.canonicalSheetLoaded = allCanonicalSheetDatasetsLoaded();
+    },
+    getPosterHost: posterHost,
+    getDeckHost: () => loadDeckHost().then(() => deckHost()),
+    buildReplicaCapturePayload,
+    projectDraftsWithIntent,
+    buildPage,
+    discardPagePrebuilt,
+    destroyKanjiSheetResources,
+    keepWord,
+    saveWord,
+    commitStorePatch,
+    readCorridorState: () => ({
+      taken: S.taken,
+      lists: S.lists,
+      srs: S.srs,
+      revlog: S.revlog,
+      suspended: S.suspended,
+    }),
+  };
+}
+
 /** One edition's kanji in the book's order, [number, kanji] (2013: 2,904 between 1 and 3,002; 1999: 2,230). */
 let kkldOrderMemo = null;
 function kkldOrder(ed) {
@@ -24662,7 +26145,8 @@ function wordCapturePlan(latest, node, { replace = false } = {}) {
   };
 }
 
-function captureStorePatch(latest, node, label, now = Date.now(), sourceContext = null, { replace = false, start = true } = {}) {
+function captureStorePatch(latest, node, label, now = Date.now(), sourceContext = null, { replace = false, start = undefined, promote = undefined } = {}) {
+  const shouldStart = promote !== undefined ? !!promote : start !== undefined ? !!start : !replace;
   const item = {
     t: node.t,
     id: node.id,
@@ -24671,8 +26155,8 @@ function captureStorePatch(latest, node, label, now = Date.now(), sourceContext 
     kindEn: NODE_KIND[node.t][1],
     from: node.from || null,
     ts: now,
-    // 覚える starts review. Bundled list saves wait for the learner's 始める.
-    ...(start ? { started: now } : {}),
+    // Explicit review starts mark started; plain saves wait for the learner's 始める.
+    ...(shouldStart ? { started: now } : {}),
   };
   // The tutor may create cards (operator's word, 2026-08-24). The mark is
   // provenance for display and triage — it grants no scheduling authority,
@@ -24680,7 +26164,16 @@ function captureStorePatch(latest, node, label, now = Date.now(), sourceContext 
   if (node.by === 'sensei') item.by = 'sensei';
   if (sourceContext) item.sourceContextRef = sourceContext.id;
   if (node.t === 'kanji' && !D.kanji[node.id]) {
-    const entry = retainedKanjiRecord(node.id, latest) || window.BunkiSkipUI?.getKanji(S.skipUi, node.id);
+    const entry =
+      retainedKanjiRecord(node.id, latest) ||
+      window.BunkiSkipUI?.getKanji(S.skipUi, node.id) ||
+      (typeof buildWallKanjiRecord === 'function'
+        ? buildWallKanjiRecord(node.id, {
+            referenceRecord: typeof kanjiReference === 'function' ? kanjiReference(node.id) : null,
+            wallData: D.wall || null,
+            kanjiIndexes: D.kanjiIndexes || null,
+          })
+        : null);
     const snapshot = entry && {
       version: 1, c: entry.c,
       meanings: Array.isArray(entry.meanings) ? [...entry.meanings] : null,
@@ -24706,18 +26199,23 @@ function captureStorePatch(latest, node, label, now = Date.now(), sourceContext 
   // 70k index. A capture that names no entry is today's capture.
   let taken = latest.taken;
   let deepWords = null;
+  const existing = taken.find((entry) => entry.t === node.t && entry.id === node.id);
   if (node.t === 'word') {
     const plan = wordCapturePlan(latest, node, { replace });
-    if (plan.dedupe) return {};
+    if (plan.dedupe) return shouldStart ? promoteSavedItem(latest, existing, now) : {};
+    if (replace && !plan.replaceRow) throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
     if (plan.entrySeq) item.entrySeq = plan.entrySeq;
     if (plan.cueReading) item.cueReading = plan.cueReading;
-    if (plan.replaceRow) taken = latest.taken.filter((entry) => entry.t !== 'word' || entry.id !== node.id);
+    if (plan.replaceRow) {
+      if (Number.isFinite(existing?.started)) item.started = existing.started;
+      taken = latest.taken.filter((entry) => entry !== existing);
+    }
     deepWords = plan.deepWords;
-  } else if (latest.taken.some((entry) => entry.t === node.t && entry.id === node.id)) return {};
+  } else if (existing) return shouldStart ? promoteSavedItem(latest, existing, now) : {};
   const patch = { taken: [...taken, item] };
-  if (!start) {
+  if (!shouldStart) {
     const key = srsKey(node.t, node.id);
-    if (latest.srs[key] && !latest.suspended[key]) patch.suspended = copyRecordWith(latest.suspended, key, now);
+    if (latest.srs[key] && !owns(latest.suspended, key)) patch.suspended = copyRecordWith(latest.suspended, key, now);
   }
   if (sourceContext) {
     // Enrollment and its encounter are one acknowledged write. This reference
@@ -24741,7 +26239,11 @@ async function commitCapture(node, label, now = Date.now(), options = {}) {
       if (article) context = await teacherContextModule.sourceSentenceContext(context, article.body.text);
     }
     if (!recordWritable(epoch)) return false;
-    return await commitStorePatch((latest) => captureStorePatch(latest, node, label, now, context, options));
+    return await commitStorePatch((latest) => {
+      const patch = captureStorePatch(latest, node, label, now, context, options);
+      options.onCapture?.(latest, patch);
+      return patch;
+    });
   } catch (error) { recordFailure(error?.code || error?.message); return false; }
 }
 
@@ -24906,9 +26408,47 @@ function readHelpFinishPatch(latest, articleId, now) {
 /** One look-up's write. Coalesced: an identical activation already on its way, or one the confirmed record already holds
  * (encounterPatch says nothing changes), writes nothing. Returns whether a write was made and confirmed. */
 const encounterPending = new Set();
-function noteEncounter(node, { article = null, now = Date.now() } = {}) {
+function noteEncounter(node, { article = null, from = null, now = Date.now() } = {}) {
   // the private collection may capture words but writes no other root (commitStorePatch's personal host): it notes nothing
   if (personalHost || !recordWritable()) return Promise.resolve(false);
+  // Feed ordinary reader word lookups into the shared PR-5b Reading Encounters capture stream
+  // (strictly outside S.srs / S.revlog so FSRS state is untouched).
+  if (node?.t === 'word' && nonEmptyString(node.id) && typeof window !== 'undefined') {
+    // resolved against the journal: it waits for the engine's first answer, and goes ahead without it when out of reach
+    whenStudyEngineSettled(() => {
+      try {
+        const bridge = getCorridorStudyBridge();
+        const lookupNode = from && !node.from ? { ...node, from } : node;
+        const rec = lookup(node.id, node.seq, node.reading);
+        const shownReading = nonEmptyString(node.reading) ? node.reading : rec?.r || '';
+        const ex = lookupNode.from ? ownSentenceExample(lookupNode) : null;
+        const contextSentence = ex?.tokens ? ex.tokens.map((t) => t.s || '').join('') : '';
+        const targetTaskKey = bridge.resolveTargetTaskKey?.(node.id, shownReading, node.seq) || null;
+        const capRes = bridge.addCapture({
+          kind: 'lookup',
+          surface: nonEmptyString(node.surface) ? node.surface : node.id,
+          lemma: node.id,
+          reading: shownReading,
+          targetTaskKey,
+          contextTaskKey: article || lookupNode.from?.passage || null,
+          contextSentence,
+          ts: now,
+        });
+        if (capRes && typeof capRes.then === 'function') {
+          void capRes.then(
+            (res) => {
+              if (res?.persistError) {
+                showReaderToast(tx('記録を保存できませんでした。', 'Could not save that lookup.'));
+              }
+            },
+            () => { /* warming host superseded or unavailable: never block encounter recording */ },
+          );
+        } else if (capRes?.persistError) {
+          showReaderToast(tx('記録を保存できませんでした。', 'Could not save that lookup.'));
+        }
+      } catch { /* capture logging never blocks durable encounter recording */ }
+    });
+  }
   const identity = encounterIdentity(node);
   if (!identity) return Promise.resolve(false);
   const ticket = JSON.stringify([encounterKey(identity), localDayOrdinal(now), article]);
@@ -28779,7 +30319,7 @@ function renderBrowse(main) {
  * undid the card behind it. */
 function reviewKeys(ev) {
   if (S.view !== 'review' || !S.review || S.stack.length || S.strokes || worldPickerEls) return;
-  if (document.querySelector('dialog[open]')) return;
+  if (document.querySelector('dialog[open], #sheet, #mini, [data-word-sheet-footer], [data-practice-once-modal]')) return;
   if (ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey || ev.repeat) return;
   const target = ev.target;
   if (target?.closest?.('dialog, [role="dialog"]')) return;
@@ -29069,7 +30609,7 @@ function guidedCardInfo(nodes) {
     const key = srsKey(node.t, node.id);
     const row = guidedTaken(node);
     const studied = !!S.srs[key] || (S.revlog || []).some((review) => review[1] === key);
-    return row ? { taken: true, ready: ready.has(key), studied, kind: srsCardKind(row), when: srsWhen(row) }
+    return row ? { taken: true, ready: ready.has(key), studied, startable: savedItemNeedsStart(row), kind: srsCardKind(row), when: srsWhen(row) }
       : { taken: false, ready: false, studied, kind: null, when: '' };
   });
 }
@@ -29103,13 +30643,21 @@ function guidedHost() {
       status: guidedCardStatus,
       info: guidedCardInfo,
       title: nodeTitle,
-      // add-only: toggleTaken removes a card that is already there, so it is called only for 'take'
-      add: async (node, label) => {
+      add: async (node, label, { promote = false, start } = {}) => {
+        const shouldPromote = promote || start === true;
         const status = guidedCardStatus(node);
-        if (status.state === 'taken') return 'existing';
+        if (status.state === 'taken') {
+          const existing = guidedTaken(node);
+          if (shouldPromote && savedItemNeedsStart(existing)) {
+            const ok = await startSavedItem(existing);
+            syncTrayCount();
+            return ok ? 'started' : 'failed';
+          }
+          return 'existing';
+        }
         if (status.state !== 'take') return 'held';
         if (!recordWritable()) return 'failed';
-        const saved = await toggleTaken(node, label);
+        const saved = await commitCapture(node, label, Date.now(), { promote: shouldPromote });
         syncTrayCount();
         return saved && guidedTaken(node) ? 'added' : 'failed';
       },
@@ -29747,7 +31295,11 @@ const deckSummaries = {};
 function loadDeckPlayer() {
   if (deckPlayer) return Promise.resolve(deckPlayer);
   if (!deckPlayerLoading) {
-    deckPlayerLoading = Promise.all([import('./decks/player/mount.js'), loadDeckHost()]).then(([mod]) => mod).then(
+    deckPlayerLoading = Promise.all([
+      import('./decks/player/mount.js'),
+      loadDeckHost(),
+      ensureCanonicalSheetData({ needPartsGraph: false, rerender: false }).catch(() => null),
+    ]).then(([mod]) => mod).then(
       (mod) => {
         deckPlayer = mod;
         return mod;
@@ -30223,26 +31775,26 @@ function renderProbe(main) {
     sum.append(el('span', 'pool-tag', tx(`読めた ${pr.right}`, `read ${pr.right}`)));
     sum.append(el('span', 'pool-tag', tx(`読めなかった ${pr.missed.length}`, `missed ${pr.missed.length}`)));
     main.append(sum);
-    if (pr.missed.length) {
+    if (pr.minted) {
       main.append(
         el(
           'p',
           'gloss',
           tx(
-            `落ちた ${pr.minted} 語は札になって、明日からの新しい札に混ざる。`,
-            `The ${pr.minted} misses became cards — they join the daily stream of new ones.`,
+            `読めなかった語のうち ${pr.minted} 語を保存しました。復習は「今日」から始められます。`,
+            `Saved ${pr.minted} missed ${pr.minted === 1 ? 'word' : 'words'}. Start reviewing from Today.`,
           ),
         ),
       );
-      for (const it of pr.missed) {
-        const row = el('div', 'leech-row');
-        row.append(el('span', 'w', `${it.w}（${it.r}）`));
-        const door = biLabel('button', 'chip', '全項目', 'Full entry');
-        door.type = 'button';
-        door.addEventListener('click', () => go({ t: 'word', id: it.w }));
-        row.append(door);
-        main.append(row);
-      }
+    }
+    for (const it of pr.missed) {
+      const row = el('div', 'leech-row');
+      row.append(el('span', 'w', `${it.w}（${it.r}）`));
+      const door = biLabel('button', 'chip', '全項目', 'Full entry');
+      door.type = 'button';
+      door.addEventListener('click', () => go({ t: 'word', id: it.w }));
+      row.append(door);
+      main.append(row);
     }
     const out = (placesLayout() ? biLabel('button', 'take', '復習へ', 'Back to Review') : biLabel('button', 'take', '道場へ', 'back to the dojo'));
     out.type = 'button';
@@ -30332,30 +31884,18 @@ function renderProbe(main) {
         if (S.view === 'probe') render();
         const saved = await commitStorePatch((latest) => {
           if (S.probe !== pr || pr.ix !== ix || pr.queue[ix] !== it) throw new Error('Probe changed before its save');
-      const patch = {};
-      if (!ok && !latest.taken.some((t) => t.t === 'word' && t.id === it.w)) {
-        patch.taken = [
-          ...latest.taken,
-          {
-            t: 'word',
-            id: it.w,
-            label: it.w,
-            kind: NODE_KIND.word[0],
-            kindEn: NODE_KIND.word[1],
-            from: null,
-            ts: now,
-            // the learner's own 読めなかった is the choice that mints this
-            // card — the probe told them so before they pressed it
-            started: now,
-          },
-        ];
-        minted = 1;
-      }
-      // the probe is an observation: one obslog row, zero FSRS writes. The
-      // mint and its evidence land as ONE commit — a minted card must not
-      // wait on the tap debounce, and a failed persist mints nothing
-      patch.obslog = [...(latest.obslog || []), [now, 'probe', key, ok ? 3 : 1, minted]];
-      return patch;
+          let patch = {};
+          if (!ok && !latest.taken.some((row) => row.t === 'word' && row.id === it.w)) {
+            try {
+              patch = captureStorePatch(latest, { t: 'word', id: it.w }, it.w, now, null, { promote: false, start: false });
+            } catch (error) {
+              if (error?.code !== 'word-identity-conflict') throw error;
+            }
+          }
+          // Save and the reading observation commit together, with no review grade.
+          minted = patch.taken ? 1 : 0;
+          patch.obslog = [...(latest.obslog || []), [now, 'probe', key, ok ? 3 : 1, minted]];
+          return patch;
         });
       if (!saved || !recordReady(epoch) || S.probe !== pr || pr.ix !== ix || pr.queue[ix] !== it) return;
       if (minted) pr.minted += 1;
@@ -30507,6 +32047,9 @@ export function toSources(sheet, ...lines) {
   if (!box) {
     box = el('details', 'entry-sources');
     box.id = 'entry-sources';
+    // attributions and licences are fine print, not text to study (DESIGN-LAW §4.2): none of the disclosure's words
+    // becomes a tap-to-look-up control
+    box.dataset.japaneseLookup = 'off';
     box.append(el('summary', null, tx('出典', 'Sources')));
     sheet.append(box);
   }
@@ -30539,11 +32082,20 @@ export function creditSources(sheet, credits) {
     line.dataset.japaneseLookup = 'off';
     line.append(document.createTextNode(`${tx('用例', 'Examples')}: `));
     if (/^https:\/\//u.test(credit.url || '')) {
-      const link = el('a', null, credit.attribution);
+      // DESIGN-LAW §4.5 · no kanji inside a control at fine-print size, and the line reads as it always did: a name
+      // that opens in Latin letters links by that opening, the rest following as text; a name written in kanji from
+      // its first character is the link whole, at the study size (.credit-link-kanji)
+      const kanji = /\p{Script=Han}/u.test(credit.attribution);
+      const japaneseFrom = credit.attribution.search(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      const lead = kanji && japaneseFrom > 0 ? credit.attribution.slice(0, japaneseFrom).trimEnd() : '';
+      const linked = kanji && lead ? lead : credit.attribution;
+      const link = el('a', null, linked);
       link.href = credit.url;
       link.target = '_blank';
       link.rel = 'noreferrer';
+      if (kanji && !lead) link.classList.add('credit-link-kanji');
       line.append(link);
+      if (linked !== credit.attribution) line.append(document.createTextNode(credit.attribution.slice(linked.length)));
     } else line.append(document.createTextNode(credit.attribution));
     if (credit.licence && !credit.attribution.includes(credit.licence)) line.append(document.createTextNode(` · ${credit.licence}`));
     lines.push(line);
@@ -31430,6 +32982,122 @@ async function generatePersonalReading(settings) {
   }
 }
 
+/* The archived tutor reply is a proposal. The current learner's explicit
+ * choice is the only action here that can enroll a dictionary-backed card. */
+let tutorCardRequest = null;
+
+function dismissTutorCardRequest() {
+  tutorCardRequest?.controller.abort();
+  tutorCardRequest = null;
+}
+
+function ownsTutorCardRequest(request) {
+  return tutorCardRequest === request && S.view === 'ai' && recordWritable(request.epoch);
+}
+
+function refreshTutorCardCuration() {
+  const region = document.getElementById('tutor-card-curation');
+  if (region) renderTutorCardCuration(region);
+}
+
+function tutorCardCandidates(reply) {
+  const words = new Set();
+  for (const raw of String(reply || '').split(/[、,\s]+/u)) {
+    const word = raw.replace(/[。、．，,.]+$/u, '');
+    if (!word || word.length > 12 || !/[぀-ヿ㐀-鿿豈-﫿]/u.test(word)) continue;
+    if (!lookup(word) || S.taken.some((row) => row.t === 'word' && row.id === word)) continue;
+    words.add(word);
+    if (words.size === 5) break;
+  }
+  return [...words];
+}
+
+async function requestTutorCards() {
+  if (tutorCardRequest?.pending || tutorCardRequest?.saving || !recordWritable()) return;
+  const request = { epoch: recordEpoch, controller: new AbortController(), pending: true, words: [], message: '' };
+  tutorCardRequest = request;
+  refreshTutorCardCuration();
+  try {
+    const deck = S.taken.filter((row) => row.t === 'word').slice(-40).map((row) => row.id);
+    const reply = await aiAsk(
+      'You choose vocabulary cards inside a Japanese-learning app. Output ONLY one line: three to five useful everyday Japanese words in dictionary form, separated by 、. Use the separate learning dimensions to choose suitable words; start gently where evidence is sparse. Choose words that are NOT in the list of words already studied. No romaji, no readings, no translations, no commentary.',
+      `Already saved: ${deck.length ? deck.join('、') : 'nothing yet'}.`,
+      { surface: 'cards', signal: request.controller.signal },
+    );
+    if (!ownsTutorCardRequest(request)) return;
+    request.words = tutorCardCandidates(reply);
+    if (!request.words.length) request.message = tx('今回は札にできる語がなかった。', 'No usable suggestions this time.');
+  } catch {
+    request.message = tx('いまは選べない。あとでもう一度。', 'The tutor could not choose just now. Try again.');
+  } finally {
+    request.pending = false;
+    if (ownsTutorCardRequest(request)) refreshTutorCardCuration();
+  }
+}
+
+async function confirmTutorCard(request, word) {
+  if (!ownsTutorCardRequest(request) || request.saving || !request.words.includes(word)) return;
+  request.saving = true;
+  refreshTutorCardCuration();
+  let existing = false;
+  let saved = false;
+  try {
+    saved = await commitStorePatch((latest) => {
+      if (!ownsTutorCardRequest(request)) return {};
+      if (!lookup(word)) throw Object.assign(new Error('word-answer-unavailable'), { code: 'word-answer-unavailable' });
+      existing = latest.taken.some((row) => row.t === 'word' && row.id === word);
+      if (existing) return {};
+      return captureStorePatch(latest, { t: 'word', id: word, from: null, by: 'sensei' }, word);
+    });
+  } catch (error) {
+    if (ownsTutorCardRequest(request)) recordFailure(error?.code || error?.message);
+  } finally {
+    request.saving = false;
+  }
+  if (!ownsTutorCardRequest(request)) return;
+  if (saved) request.words = request.words.filter((candidate) => candidate !== word);
+  request.message = saved
+    ? (existing ? tx(`「${word}」は保存済みです`, `${word} is already saved`)
+      : tx(`「${word}」を復習に追加しました`, `Added ${word} to review`))
+    : tx('保存できませんでした。もう一度試してください。', 'Could not save. Please try again.');
+  refreshTutorCardCuration();
+  const next = document.querySelector('#ai-card-proposal [data-ai-card-confirm]') || document.getElementById('ai-cards-make');
+  next?.focus({ preventScroll: true });
+}
+
+function renderTutorCardCuration(region) {
+  const request = tutorCardRequest;
+  if (!region.children.length) {
+    const ask = biLabel('button', 'tutor-row', '復習する語の候補を頼む', 'Ask for review suggestions');
+    ask.type = 'button'; ask.id = 'ai-cards-make'; ask.addEventListener('click', requestTutorCards);
+    const note = el('p', 'airead-note'); note.setAttribute('role', 'status');
+    region.append(ask, note);
+  }
+  const ask = region.querySelector('#ai-cards-make');
+  ask.disabled = !!(request?.pending || request?.saving) || !recordWritable();
+  region.querySelector('.airead-note').textContent = request?.pending
+    ? tx('先生が選んでいる…', 'The tutor is choosing…') : request?.message || '';
+  region.querySelector('#ai-card-proposal')?.remove();
+  if (!request?.words.length && !request?.pending) return;
+  const proposal = el('div', 'airead-candidates'); proposal.id = 'ai-card-proposal';
+  for (const word of request.words) {
+    const add = biLabel('button', 'chip', `「${word}」を復習に追加`, `Add ${word} to review`);
+    add.type = 'button'; add.dataset.aiCardConfirm = word;
+    add.disabled = !!request.saving || !recordWritable();
+    add.addEventListener('click', () => void confirmTutorCard(request, word));
+    proposal.append(add);
+  }
+  const close = biLabel('button', 'chip', request.pending ? 'キャンセル' : '候補を閉じる', request.pending ? 'Cancel' : 'Dismiss suggestions');
+  close.type = 'button'; close.id = 'ai-card-dismiss'; close.disabled = !!request.saving;
+  close.addEventListener('click', () => {
+    if (tutorCardRequest !== request) return;
+    dismissTutorCardRequest();
+    refreshTutorCardCuration();
+    ask.focus({ preventScroll: true });
+  });
+  proposal.append(close); region.append(proposal);
+}
+
 function renderAiReading(main) {
   main.append(withEn(el('p', 'eyebrow', '先生の読み物'), 'original articles for you', 'en-inline'));
   main.append(el('h1', 'view-title', tx(...ROOM_NAMES.rooms.airead)));
@@ -31638,10 +33306,15 @@ function renderAiReading(main) {
         // S · each suggestion's keep is the one Save (saveOne), its menu under the word's row
         item.dataset.saveRow = '';
         const keepNode = { t: 'word', id: word, from: null };
-        const kept = () => S.taken.some((capture) => capture.t === 'word' && capture.id === word);
+        const savedRow = () => S.taken.find((capture) => capture.t === 'word' && capture.id === word);
+        const kept = () => { const row = savedRow(); return !!row && !savedItemNeedsStart(row); };
         item.append(saveOne({
           label: word, node: keepNode, saved: kept, data: { aireadTake: word },
-          keep: () => (lookup(word) ? commitCapture({ t: 'word', id: word, from: null, by: 'sensei' }, word) : false),
+          keep: () => {
+            const existing = savedRow();
+            if (existing && savedItemNeedsStart(existing)) return startSavedItem(existing);
+            return lookup(word) ? commitCapture({ t: 'word', id: word, from: null, by: 'sensei' }, word, Date.now(), { promote: true, start: true }) : false;
+          },
           review: { saved: kept, toggle: () => toggleWordSave(keepNode, word) },
         }));
         row.append(item);
@@ -31778,11 +33451,11 @@ window.addEventListener('pointerup', settleWordSheetGesture, { capture: true, pa
 window.addEventListener('pointercancel', settleWordSheetGesture, { capture: true, passive: true });
 window.addEventListener('blur', () => settleWordSheetGesture());
 
-function refreshWordSheet(node) {
+function refreshWordSheet(node, { actionFocusOverride = null } = {}) {
   // G1 · a page built ahead and not yet shown is built again with what arrived, at idle
   if (pagePrebuilt?.node === node) {
     const anchor = miniAnchor;
-    pagePrebuilt = null;
+    discardPagePrebuilt();
     schedulePagePrebuild(node, anchor);
     return;
   }
@@ -31793,12 +33466,44 @@ function refreshWordSheet(node) {
   }
   // a page still arriving takes what arrived once its cut has finished
   if (pageTransition) {
-    pageTransition.done.then(() => refreshWordSheet(node));
+    pageTransition.done.then(() => refreshWordSheet(node, { actionFocusOverride }));
+    return;
+  }
+  // Never tear down an active Practice once modal during async WordSheet refreshes;
+  // defer until `bunki-practice-once-closed` fires.
+  if (typeof document !== 'undefined' && document.querySelector('[data-practice-once-modal="true"]')) {
+    deferredWordSheetRefreshNode = node;
+    return;
+  }
+  // An open kanji-world encounter keeps the sheet it was entered from: drawing the sheet again takes its door
+  // away, and the encounter then ends at the learner's next press. The sheet takes what arrived on the return.
+  if (kanjiWorldVisit) {
+    deferredWordSheetRefreshNode = node;
     return;
   }
   const live = document.getElementById('sheet');
   S.sheetScrollRestore = live?.scrollTop || 0;
-  S.sheetFocus = document.activeElement?.id || null;
+  const activeEl = document.activeElement;
+  const hasOverride = Boolean(
+    actionFocusOverride &&
+      (actionFocusOverride.wordAction ||
+        actionFocusOverride.practiceOnce ||
+        actionFocusOverride.familiarityTap ||
+        actionFocusOverride.draftId),
+  );
+  S.sheetFocus = hasOverride ? null : (activeEl?.id || null);
+  S.sheetActionFocus = hasOverride
+    ? actionFocusOverride
+    : activeEl && live?.contains(activeEl)
+      ? {
+          wordAction: activeEl.dataset?.wordAction || null,
+          practiceOnce: activeEl.dataset?.practiceOnce || null,
+          familiarityTap: activeEl.dataset?.familiarityTap || null,
+          draftId: activeEl.closest?.('[data-draft-id]')?.dataset?.draftId || activeEl.dataset?.draftId || null,
+          draftDisposition: activeEl.dataset?.draftDisposition || null,
+          draftUndo: activeEl.dataset?.draftUndo || null,
+        }
+      : null;
   // the page alone takes the new data; the room under it is untouched
   if (layerPathFor()) renderLayer();
   else render();
@@ -31981,7 +33686,7 @@ function renderWordNode(sheet, node) {
   const shownReading = unresolved ? node.reading : rec?.r;
   // the reading has its own line on every word page, a kana-only word's too (verify-kanji-trust K07 reads it there)
   if (shownReading) sheet.append(el('p', 'reading', shownReading));
-  const rowChars = (rec?.k?.length ? rec.k : [...node.id]).filter((c) => D.kanji[c]);
+  const rowChars = (rec?.k?.length ? rec.k : Array.from(node.id)).filter((c) => D.kanji[c] || D.wallChars?.has?.(c));
   // owed-2 repair 4 · one quiet line of facts under the reading, as a kanji page has under its meaning (p.entry-facts):
   // the level (a door to its collection), the part of speech and the number of kanji (plain text: they go nowhere yet).
   // An unresolved page lends nothing of the entry (no level, no part of speech)
@@ -32026,7 +33731,7 @@ function renderWordNode(sheet, node) {
     const inWord = S.lang === 'ja' ? kanjiReadingsInWord(rowChars, wordReading, label) : null;
     for (const [charIndex, c] of rowChars.entries()) {
       const glyph = el('span', 'row-glyph', c);
-      const keyword = S.lang === 'ja' ? inWord[charIndex] : D.kanji[c].m;
+      const keyword = S.lang === 'ja' ? inWord[charIndex] : (D.kanji[c]?.m || kanjiDisplayRecord(c)?.m || '');
       const row = entryRow('entry-row', (invoker) => go({ t: 'kanji', id: c, from: node.from }, { invoker, from: glyph }),
         glyph, keyword && el('span', 'row-main', keyword));
       row.dataset.kanjirow = c;
@@ -32220,6 +33925,133 @@ function renderWordNode(sheet, node) {
     const practiceLabel = withEn(el('p', 'eyebrow', '練習'), 'practice', 'en-inline');
     practiceLabel.dataset.sec = 'practice';
     sheet.append(practiceLabel);
+  }
+  if (!personalHost && typeof appendCanonicalWordSheetLayers === 'function' && studySurfaceReady()) {
+    const bridge = getCorridorStudyBridge();
+    const fsrsProjection = bridge.getFsrsProjection();
+    const catalog = bridge.getCatalog();
+    const intentProjection = bridge.intentJournal.readProjection();
+    const drafts = typeof bridge.getDraftsWithRecovery === 'function' ? bridge.getDraftsWithRecovery() : projectDraftsWithIntent(bridge.intentJournal.readDrafts(), intentProjection);
+    const captures = bridge.readCaptures();
+    const encounters = !studyEngine ? [] : studyEngine.projectReadingEncounters({
+      captures,
+      intentProjection,
+      fsrsProjection,
+      catalog,
+      drafts,
+    });
+    const ownEx = ownSentenceExample(node);
+    const exampleText = (ex) => (ex?.tokens ? ex.tokens.map((t) => t.s || '').join('') : '');
+    const contextSentence = node.contextSentence || exampleText(ownEx) || exampleText(leadExamples?.[0]) || '';
+    const contextSentenceEn = node.contextSentenceEn || leadExamples?.[0]?.en || '';
+    const altExample = [...(leadExamples || []), ...(moreExamples || [])].find((ex) => {
+      const txt = exampleText(ex);
+      return txt && txt !== contextSentence;
+    });
+    const transferSentence =
+      node.transferSentence ||
+      (altExample
+        ? {
+            taskKey: altExample.passage || 'bank',
+            ja: exampleText(altExample),
+            en: altExample.en || '',
+            term: label,
+            reading: shownReading || '',
+          }
+        : null);
+    const targetTaskKey = node.targetTaskKey || bridge.resolveTargetTaskKey?.(node.id, shownReading || '', node.seq ?? own?.seq ?? null) || null;
+    const repaintSheetPreservingScroll = () => {
+      refreshWordSheet(node);
+    };
+    appendCanonicalWordSheetLayers(
+      sheet,
+      node,
+      {
+        surface: label,
+        lemma: node.id,
+        reading: shownReading || '',
+        entrySeq: node.seq ?? own?.seq ?? null,
+        gloss: own?.m?.[0] || '',
+        targetTaskKey,
+        contextTaskKey: node.contextTaskKey || ownEx?.passage || null,
+        sentenceHash: node.sentenceHash || null,
+        contextSentence,
+        contextSentenceEn,
+        transferSentence,
+        intentProjection,
+        fsrsProjection,
+        drafts,
+        catalog,
+      },
+      {
+        D,
+        tx,
+        bi,
+        go,
+        toSources,
+        lexicalResolver: D.lexicalResolver || null,
+        wordActionEligibility: studyEngine?.wordActionEligibility,
+        encounters,
+        ensureEnrichmentData: () => {
+          if (!D.canonicalSheetLoaded) void ensureCanonicalSheetData({ needPartsGraph: false, rerender: true });
+        },
+        onFamiliarityTap: (tap) => {
+          const handleCapErr = () => {
+            showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
+            repaintSheetPreservingScroll();
+          };
+          try {
+            const capRes = bridge.addCapture({
+              kind: tap.kind,
+              surface: tap.surface,
+              lemma: tap.lemma,
+              reading: tap.reading,
+              targetTaskKey: tap.targetTaskKey,
+              contextTaskKey: tap.contextTaskKey,
+              contextSentence: tap.contextSentence,
+            });
+            if (capRes && typeof capRes.then === 'function') {
+              void capRes.then(
+                (res) => {
+                  if (res?.persistError) handleCapErr();
+                  else repaintSheetPreservingScroll();
+                },
+                handleCapErr,
+              );
+            } else if (capRes?.persistError) {
+              handleCapErr();
+            } else {
+              repaintSheetPreservingScroll();
+            }
+          } catch {
+            handleCapErr();
+          }
+        },
+        onIntentAction: (action) => {
+          const handleErr = () => {
+            showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
+            repaintSheetPreservingScroll();
+          };
+          try {
+            const result = bridge.dispatchIntentAction(action);
+            if (result && typeof result.then === 'function') {
+              void result.then(() => repaintSheetPreservingScroll(), handleErr);
+            } else {
+              repaintSheetPreservingScroll();
+            }
+          } catch {
+            handleErr();
+          }
+        },
+        onPracticeOnce: (practiceCtx) => {
+          launchUngradedPracticeOnce(
+            document.body,
+            { ...practiceCtx, gloss: practiceCtx.gloss || own?.m?.[0] || '', scrollContainer: sheet },
+            { tx, bi },
+          );
+        },
+      },
+    );
   }
 }
 
@@ -32787,6 +34619,8 @@ function renderKanjiStructure(sheet, node) {
 // owns no record or schedule capability; any host render invalidates it.
 // So the door waits while the sheet's readings are still on their way: their
 // arrival draws the sheet again, and that render would close an open encounter.
+// What lands later still (the canonical sheet data, the study bridge) asks only
+// for the sheet to be drawn again: refreshWordSheet holds that until the return.
 let kanjiWorldVisit = null;
 /** EVERYTHING-ON PROTOTYPE (inventory block 26): the kanji pages that lead to a kanji world, each with the character whose
  * scene it is. Only 門 has a scene and a picture. The five others hold 門 inside them (kanji.json parts) and lead to 門's
@@ -32829,6 +34663,8 @@ function openKanjiWorldEncounter(invoker, node) {
     if (restore && ownsOrigin) {
       window.scrollTo(origin.x, origin.y); invoker.focus({ preventScroll: true });
     }
+    // back on the sheet, it takes what arrived meanwhile (a host render, which closes with false, draws it afresh)
+    if (restore) flushDeferredWordSheetRefresh();
   }
   kanjiWorldVisit = { dialog, close };
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
@@ -33040,7 +34876,14 @@ function lensDoor(text) {
   const label = isFlagship
     ? tx('景 中に入る・情景', '景 Step inside · Living Scene')
     : tx('版 中に入る・立体字', '版 Step inside · 3D Craft');
-  const door = el('button', 'lens-door', label);
+  // the seal (版 / 景) is a span of its own so it keeps a legible size beside the small label (DESIGN-LAW §4.5); a
+  // label written in kanji takes that size whole
+  const [seal, ...rest] = label.split(' ');
+  const door = el('button', 'lens-door');
+  const mark = el('span', 'lens-door-mark', seal);
+  mark.lang = 'ja';
+  door.append(mark, ' ', el('span', 'lens-door-label', rest.join(' ')));
+  if (/\p{Script=Han}/u.test(rest.join(' '))) door.classList.add('lens-door-kanji');
   door.type = 'button';
   door.dataset.lens = clean;
   door.dataset.livingWorld = clean;
@@ -33090,6 +34933,16 @@ function posterHost() {
     isKept(kind, id) {
       try { return keptState({ t: kind, id }) === 'taken'; } catch { return false; }
     },
+    getKanjiStanding(ch) {
+      const key = srsKey('kanji', ch);
+      const row = (S.taken || []).find((r) => r.t === 'kanji' && r.id === ch) || null;
+      const srs = S.srs?.[key] || null;
+      const suspended = Boolean(S.suspended?.[key]);
+      const started = Boolean(row && (finiteNumber(row.started) || srs));
+      const dueMs = srs?.due ? Date.parse(srs.due) : NaN;
+      const servableDue = Boolean(row && started && !suspended && Number.isFinite(dueMs) && dueMs <= Date.now());
+      return { kept: Boolean(row), started, suspended, srs, servableDue };
+    },
     getWordsForKanji(ch, limit = 6) {
       const words = D.kanjiWords?.[ch] || [];
       const out = [];
@@ -33116,8 +34969,30 @@ function posterHost() {
     },
     async lightStarInFsrs(ch) {
       try {
-        const res = await keepWord({ t: 'kanji', id: ch }, ch);
-        const ok = res?.status === 'created' || res?.status === 'already-kept';
+        if (!ch || !recordWritable()) return false;
+        // Cold Poster enrollment MUST load Wall & kanji-indexes for non-core Wall kanji (e.g. 丐)
+        // before attempting capture!
+        if (!D.kanji?.[ch] && (!D.wallChars?.has(ch) || !D.kanjiIndexes?.entries)) {
+          await ensureCanonicalSheetData({ needPartsGraph: false, rerender: false });
+        }
+        const key = srsKey('kanji', ch);
+        if (capturePending.has(key)) return false;
+        const existing = (S.taken || []).find((r) => r.t === 'kanji' && r.id === ch) || null;
+        if (existing) {
+          if (savedItemNeedsStart(existing, S)) {
+            capturePending.add(key);
+            try { await startSavedItem(existing); } finally { capturePending.delete(key); }
+          }
+        } else {
+          capturePending.add(key);
+          try {
+            await commitCapture({ t: 'kanji', id: ch }, ch, Date.now(), { promote: true, start: true });
+          } finally {
+            capturePending.delete(key);
+          }
+        }
+        const persisted = (S.taken || []).find((r) => r.t === 'kanji' && r.id === ch) || null;
+        const ok = Boolean(persisted && (finiteNumber(persisted.started) || S.srs?.[key]));
         if (ok && S.view === 'tray') render();
         return ok;
       } catch {
@@ -34930,7 +36805,7 @@ function composePage(node, path) {
     const pageToggle = async () => {
       if (personalHost) return toggleWordSave(capNode, capLabel);
       const epoch = recordEpoch, currentSurface = retainActionSurface(document.getElementById('sheet-take'));
-      const saved = await toggleTaken(capNode, capLabel);
+      const saved = await toggleTaken(capNode, capLabel, { promote: false, start: false });
       if (!saved || !recordWritable(epoch) || !currentSurface()) return false;
       refreshSavedPage(capNode, capLabel);
       return true;
@@ -34955,7 +36830,7 @@ function composePage(node, path) {
       capture.setAttribute('aria-label', capNode === node ? tx('保存', 'Save') : tx(`「${capNode.id}」を保存`, `Save ${capNode.id}`));
       // A kanji without a meaning stays held; a retained page rechecks this too.
       if (capNode.t === 'kanji' && !savedNow()) {
-        const answer = retainedKanjiRecord(capNode.id) || D.kanji[capNode.id] || window.BunkiSkipUI?.getKanji(S.skipUi, capNode.id);
+        const answer = retainedKanjiRecord(capNode.id) || D.kanji[capNode.id] || window.BunkiSkipUI?.getKanji(S.skipUi, capNode.id) || kanjiDisplayRecord(capNode.id);
         if (!answer?.m?.trim()) {
           capture.disabled = true;
           capture.classList.add('reader-capture-held');
@@ -35097,6 +36972,9 @@ function composePage(node, path) {
   // the page's one Sources disclosure stands at its foot, under everything the page drew after its body
   const sources = sheet.querySelector(':scope > .entry-sources');
   if (sources) sheet.append(sources);
+  // keep the sticky WordSheet familiarity/action footer pinned after Sources
+  const wordFooter = sheet.querySelector(':scope > [data-word-sheet-footer]');
+  if (wordFooter) sheet.append(wordFooter);
   if (!node.familyExample) enhanceJapaneseProse(sheet);
   return sheet;
 }
@@ -35128,6 +37006,9 @@ function mountPageEffects(sheet, node) {
   activatePendingLookupReadings(sheet);
   activateKanjiStructure(sheet);
   activateKanjiFamily(sheet);
+  if (node?.t === 'kanji' && typeof remountKanjiSheetResources === 'function') {
+    remountKanjiSheetResources(sheet);
+  }
   adoptSaveMenuOwner();
   // FULL-R1 · and its doors' lines, against the visit standing now (reconcileSheetActionLines)
   reconcileSheetActionLines(sheet);
@@ -35144,16 +37025,58 @@ function mountPageEffects(sheet, node) {
 
   if (S.strokes) return; // the stroke page above owns focus
   const focusId = S.sheetFocus;
+  const actionFocus = S.sheetActionFocus;
   const returnFocus = S.sheetReturnFocus;
   S.sheetFocus = null;
+  S.sheetActionFocus = null;
   S.sheetReturnFocus = null;
+  const findSheetActionFocus = () => {
+    if (!actionFocus) return null;
+    if (actionFocus.draftId) {
+      const scopeEl =
+        [...sheet.querySelectorAll('[data-draft-id]')].find((el) => el.dataset?.draftId === actionFocus.draftId) ||
+        sheet;
+      if (actionFocus.draftDisposition) {
+        const hit = [...scopeEl.querySelectorAll('[data-draft-disposition]')].find(
+          (el) => el.dataset?.draftDisposition === actionFocus.draftDisposition,
+        );
+        if (hit) return hit;
+      }
+      if (actionFocus.draftUndo) {
+        const hit = scopeEl.querySelector('[data-draft-undo="true"]');
+        if (hit) return hit;
+      }
+    }
+    if (actionFocus.wordAction) {
+      const hit = [...sheet.querySelectorAll('[data-word-action]')].find(
+        (el) => el.dataset?.wordAction === actionFocus.wordAction,
+      );
+      if (hit) return hit;
+    }
+    if (actionFocus.practiceOnce) {
+      const hit = [...sheet.querySelectorAll('[data-practice-once]')].find(
+        (el) => el.dataset?.practiceOnce === actionFocus.practiceOnce,
+      );
+      if (hit) return hit;
+    }
+    if (actionFocus.familiarityTap) {
+      const hit = [...sheet.querySelectorAll('[data-familiarity-tap]')].find(
+        (el) => el.dataset?.familiarityTap === actionFocus.familiarityTap,
+      );
+      if (hit) return hit;
+    }
+    return null;
+  };
   queueMicrotask(() => {
     if (!sheet.isConnected) return;
     // S · the keyboard on a bar's open drawer (a list's name half typed, a box whose change drew the page again and holds
     // its disabled beat) stays there: the page under it was drawn again, the drawer was not
     const drawer = document.getElementById('vocabulary-list-popover');
     if (drawer?.classList.contains('is-drawer') && (drawer.contains(document.activeElement) || drawer.querySelector('input:disabled'))) return;
-    const target = (focusId && sheet.querySelector(`#${CSS.escape(focusId)}`)) || findSheetDoor(sheet, returnFocus) ||
+    const target =
+      (focusId && sheet.querySelector(`#${CSS.escape(focusId)}`)) ||
+      findSheetActionFocus() ||
+      findSheetDoor(sheet, returnFocus) ||
       sheet.querySelector('#sheet-back');
     target?.focus({ preventScroll: true });
   });
@@ -35210,7 +37133,11 @@ function renderLayer({ prebuilt = null, preserveRoom = false } = {}) {
   foldReaderLayers();
   stopSentenceListening();
   removeMini();
-  for (const old of root.querySelectorAll(':scope > #sheet')) old.remove();
+  if (typeof closeActivePracticeOnce === 'function') closeActivePracticeOnce();
+  for (const old of root.querySelectorAll(':scope > #sheet')) {
+    if (typeof destroyKanjiSheetResources === 'function') destroyKanjiSheetResources(old);
+    old.remove();
+  }
   if (S.stack.length) renderSheet(root, { prebuilt });
   if (prebuilt) prebuilt.refreshCaptureNote?.();
   for (const button of root.querySelectorAll('#sheet .save-one')) button.saveOnePaint?.();
@@ -35446,6 +37373,12 @@ const PREBUILD_AFTER_MS = 360; // after the slip's own arrival, so the two never
 let pagePrebuilt = null; // { key, node, page }
 let pagePrebuildCancel = null;
 let pageEpoch = 0; // bumped by every render(): a page built or kept against an older state is not used
+function discardPagePrebuilt() {
+  if (pagePrebuilt?.page && typeof destroyKanjiSheetResources === 'function') {
+    destroyKanjiSheetResources(pagePrebuilt.page);
+  }
+  pagePrebuilt = null;
+}
 function pageKey(node, depth) {
   const lists = Object.entries(S.lists || {}).map(([name, rows]) => `${name}:${rows?.length || 0}`).join(',');
   return JSON.stringify([node.t, node.id, String(node.seq ?? ''), node.reading || '', node.from?.passage || '',
@@ -35491,15 +37424,18 @@ function prebuildPage(node, anchor) {
   const depth = S.stack.length + 1;
   const key = pageKey(node, depth);
   if (pagePrebuilt?.key === key) return;
+  discardPagePrebuilt();
   const page = buildPage(node, { path: [...S.stack, node] });
   page.dataset.built = 'ahead'; // the verifier's witness that the tap only mounted it
   page.dataset.builtWith = builtWith(node);
   pagePrebuilt = { key, node, page };
 }
-/** What a page built ahead knew of its node's data when it was built: its senses, its entry, its reader choice, the bank. */
+/** What a page built ahead knew of its node's data when it was built: its senses, its entry, its reader choice, the bank,
+ * and for a word whether the study engine had answered (its bridge layers wait for it). */
 function builtWith(node) {
   return [node.dictionaryReady ? 1 : 0, node.dictionaryError ? 1 : 0, String(node.seq ?? ''), node.dictionaryResolvedSeq || '',
-    node.readerChoice?.state || '', D.exampleBank?.has(node.id) ? 1 : 0].join('|');
+    node.readerChoice?.state || '', D.exampleBank?.has(node.id) ? 1 : 0,
+    node.t === 'word' ? (studyEngine ? 1 : studyEngineUnavailable ? 2 : 0) : ''].join('|');
 }
 /** Shown at last, a page built ahead takes what settled since it was built (painted once its cut ends), and a reader
  * choice that waited while its page was not on top asks again now that it is (resolveReaderChoice settles on top only). */
@@ -35514,7 +37450,11 @@ function takePrebuiltPage(node, depth) {
   pagePrebuildCancel = null;
   const ready = pagePrebuilt;
   pagePrebuilt = null;
-  return ready && ready.key === pageKey(node, depth) ? ready : null;
+  if (ready && ready.key === pageKey(node, depth)) return ready;
+  if (ready?.page && typeof destroyKanjiSheetResources === 'function') {
+    destroyKanjiSheetResources(ready.page);
+  }
+  return null;
 }
 
 /* ---------------------------------------------- G1 · the phone's own truth (BRIEF Added 2)
@@ -37958,6 +39898,195 @@ function recentLookups(limit = 5) {
   }
   return out;
 }
+function mountWordsInboxSection(host, existingSection = null) {
+  if (personalHost || typeof renderWordsInboxTabs !== 'function') return false;
+  if (!existingSection && !host) return false;
+  if (!studySurfaceReady()) {
+    // the inbox keeps its place and is filled there when the engine lands (refreshWordsInboxSlot)
+    if (!existingSection) {
+      const slot = document.createElement('section');
+      slot.id = 'words-inbox-slot';
+      slot.hidden = true;
+      host.append(slot);
+    }
+    return true;
+  }
+  const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+  const focusWasInside = Boolean(existingSection && activeEl && existingSection.contains(activeEl));
+  const esc = (v) =>
+    typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+      ? CSS.escape(String(v))
+      : String(v).replace(/["\\]/gu, '\\$&');
+  let focusSelector = null;
+  if (focusWasInside && activeEl) {
+    if (activeEl.dataset?.inboxTab) {
+      focusSelector = `[data-inbox-tab="${esc(activeEl.dataset.inboxTab)}"]`;
+    } else if (activeEl.dataset?.draftConfirm && activeEl.dataset?.draftId) {
+      focusSelector = `[data-draft-confirm="${esc(activeEl.dataset.draftConfirm)}"][data-draft-id="${esc(activeEl.dataset.draftId)}"]`;
+    } else if (activeEl.dataset?.draftUndo && activeEl.dataset?.draftId) {
+      focusSelector = `[data-draft-undo="${esc(activeEl.dataset.draftUndo)}"][data-draft-id="${esc(activeEl.dataset.draftId)}"]`;
+    } else if (activeEl.id) {
+      focusSelector = `#${esc(activeEl.id)}`;
+    }
+  }
+  const bridge = getCorridorStudyBridge();
+  const fsrsProjection = bridge.getFsrsProjection();
+  const catalog = bridge.getCatalog();
+  const intentProjection = bridge.intentJournal.readProjection();
+  const drafts = typeof bridge.getDraftsWithRecovery === 'function'
+    ? bridge.getDraftsWithRecovery()
+    : projectDraftsWithIntent(bridge.intentJournal.readDrafts(), intentProjection);
+  const captures = bridge.readCaptures();
+  const encounters = !studyEngine ? [] : studyEngine.projectReadingEncounters({
+    captures,
+    intentProjection,
+    fsrsProjection,
+    catalog,
+    drafts,
+  });
+  const historicalPreview = !studyEngine ? null : studyEngine.projectHistoricalCapturePreview({
+    captures,
+    intentProjection,
+    catalog,
+    dismissed: bridge.intentJournal.isHistoricalPreviewDismissed(),
+    dismissedKeys: bridge.intentJournal.readDismissedHistoricalKeys(),
+  });
+  const orderedResult = !studyEngine ? null : studyEngine.orderNewCardQueue(
+    catalog.map((c) => ({ taskKey: c.taskKey, term: c.term, surface: c.form || c.term })),
+    intentProjection,
+    fsrsProjection,
+  );
+  const pinnedSet = new Set(intentProjection.pinnedTaskKeys || []);
+  const queuedNewOrder = (orderedResult?.ordered || []).map((item) => ({ ...item, pinned: pinnedSet.has(item.taskKey) }));
+  const refreshInbox = () => {
+    if (!refreshWordsInboxSlot()) render();
+  };
+  const frag = document.createDocumentFragment();
+  renderWordsInboxTabs(
+    frag,
+    {
+      activeTab: S.wordsInboxTab || 'encounters',
+      encounters,
+      drafts,
+      intentProjection,
+      fsrsProjection,
+      historicalPreview,
+      queuedNewOrder,
+    },
+    {
+      tx,
+      bi,
+      go,
+      onSelectTab: (tabId) => {
+        S.wordsInboxTab = tabId;
+        refreshInbox();
+      },
+      onIntentAction: (action) => {
+        const handleErr = () => {
+          showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
+          refreshInbox();
+        };
+        try {
+          const result = bridge.dispatchIntentAction(action);
+          if (result && typeof result.then === 'function') {
+            void result.then(() => refreshInbox(), handleErr);
+          } else {
+            refreshInbox();
+          }
+        } catch {
+          handleErr();
+        }
+      },
+      onPracticeOnce: (practiceCtx) => {
+        launchUngradedPracticeOnce(document.body, practiceCtx, { tx, bi });
+      },
+      onHistoricalRequest: (items) => {
+        const handleHistErr = () => {
+          showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
+          refreshInbox();
+        };
+        const runs = [];
+        for (const item of items || []) {
+          try {
+            const res = bridge.dispatchIntentAction({
+              type: 'card-request',
+              surface: item.surface,
+              reading: item.reading || '',
+              contextTaskKey: item.contextTaskKey || null,
+              contextSentence: item.contextSentence || '',
+            });
+            if (res && typeof res.then === 'function') runs.push(res);
+          } catch {
+            handleHistErr();
+          }
+        }
+        if (runs.length) {
+          void Promise.all(runs).then(() => refreshInbox(), handleHistErr);
+        } else {
+          refreshInbox();
+        }
+      },
+      onRetryDraftJob: (draftId) => {
+        const handleRetryErr = () => {
+          showReaderToast(tx('カードの下書きを再試行できませんでした。', 'Could not retry that card draft.'));
+          refreshInbox();
+        };
+        try {
+          const res = typeof bridge.retryDraftJob === 'function' ? bridge.retryDraftJob(draftId) : null;
+          if (res && typeof res.then === 'function') {
+            void res.then((out) => {
+              if (out && out.ok === false) handleRetryErr();
+              else refreshInbox();
+            }, handleRetryErr);
+          } else {
+            refreshInbox();
+          }
+        } catch {
+          handleRetryErr();
+        }
+      },
+      onHistoricalDismiss: (keys) => {
+        const handleDismissErr = () => {
+          showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
+          refreshInbox();
+        };
+        try {
+          const res = bridge.dismissHistoricalPreview(keys);
+          if (res && typeof res.then === 'function') {
+            void res.then(() => refreshInbox(), handleDismissErr);
+          } else {
+            refreshInbox();
+          }
+        } catch {
+          handleDismissErr();
+        }
+      },
+    },
+  );
+  const nextSec = frag.firstElementChild;
+  if (!nextSec) return false;
+  nextSec.id = 'words-inbox-slot';
+  if (existingSection && existingSection.isConnected) {
+    existingSection.replaceWith(nextSec);
+  } else if (host) {
+    host.append(nextSec);
+  }
+  if (focusWasInside && focusSelector) {
+    const nextFocus = nextSec.querySelector(focusSelector);
+    if (nextFocus && typeof nextFocus.focus === 'function') {
+      nextFocus.focus({ preventScroll: true });
+    }
+  }
+  return true;
+}
+
+function refreshWordsInboxSlot() {
+  if (typeof document === 'undefined') return false;
+  const existing = document.getElementById('words-inbox-slot');
+  if (!existing || !existing.isConnected) return false;
+  return mountWordsInboxSection(existing.parentElement, existing);
+}
+
 function renderWordsDoors(main) {
   const host = main.querySelector(':scope > .words-book') || main;
   // Recent · this learner's last lookups, left out until there is one
@@ -37986,6 +40115,10 @@ function renderWordsDoors(main) {
   }
   // SAVE · what he saved (renderSavedShelf)
   renderSavedShelf(main);
+  // PR-7 · Shared PR-5b Words → Reading Encounters & Drafts inbox tabs (in-place refresh slot!)
+  if (!personalHost && typeof renderWordsInboxTabs === 'function') {
+    mountWordsInboxSection(host, null);
+  }
   // the layout under test: the day's word, large, with its reading and the part its kanji share
   if (placesLayout()) {
     const pick = todayWordOfDay(S.taken.length && scheduler ? todayQueue() : null);
@@ -38117,6 +40250,10 @@ function paintCrumb(crumb) {
  * found again by the very press that moved the keyboard */
 const FOCUS_STATE_CLASSES = new Set(['on', 'on-list', 'dead', 'active', 'lit', 'primary', 'quiet']);
 function render() {
+  if (typeof closeActivePracticeOnce === 'function') closeActivePracticeOnce();
+  if (typeof document !== 'undefined' && typeof destroyKanjiSheetResources === 'function') {
+    for (const old of document.querySelectorAll('#sheet')) destroyKanjiSheetResources(old);
+  }
   retireCardAudioOnFaceChange();
   kanjiWorldVisit?.close(false);
   // Today folds into Review in the layout under test; anything that still names it opens
@@ -38145,6 +40282,7 @@ function render() {
   stopAssessmentQuestionForRender();
   syncPracticeClock();
   if (lastRenderedView === 'feed' && S.view !== 'feed') publisherOpenRequest += 1;
+  if (lastRenderedView === 'ai' && S.view !== 'ai') dismissTutorCardRequest();
   // leaving the JLPT room cancels any older-set start still downloading: returning later must
   // not replay a stale tap
   if (lastRenderedView === 'mock' && S.view !== 'mock') olderStartToken += 1;
@@ -38833,11 +40971,15 @@ else queueMicrotask(bootCorridor);
 let deckHostModule = null;
 let deckHostAdapter = null;
 function loadDeckHost() {
-  if (deckHostModule || window.__CORRIDOR_STANDALONE__ === true) return Promise.resolve(deckHostModule);
-  return import('./decks/player/host.js').then(
-    (mod) => (deckHostModule = mod),
-    () => null, // the deck still opens, with furigana only
-  );
+  if (window.__CORRIDOR_STANDALONE__ === true) return Promise.resolve(deckHostModule);
+  const ensureWall = D.wallChars?.size
+    ? Promise.resolve()
+    : ensureCanonicalSheetData({ needPartsGraph: false, rerender: false }).catch(() => null);
+  if (deckHostModule) return ensureWall.then(() => deckHostModule);
+  return Promise.all([
+    import('./decks/player/host.js').then((mod) => (deckHostModule = mod), () => null),
+    ensureWall,
+  ]).then(([mod]) => mod);
 }
 
 function deckHost() {
@@ -38846,8 +40988,13 @@ function deckHost() {
     const norm = (p) => String(p || '').replace(/[〜～\s（）()]/g, '');
     deckHostAdapter = deckHostModule.createHost({
       word: (id, reading) => lookup(id, null, reading),
-      kanji: (glyph) => D.kanji?.[glyph] || null,
-      component: (glyph) => D.radicals?.[glyph] ? { t: 'radical', id: glyph } : D.kanji?.[glyph] ? { t: 'kanji', id: glyph } : null,
+      kanji: (glyph) => D.kanji?.[glyph] || kanjiDisplayRecord(glyph) || null,
+      component: (glyph) =>
+        D.radicals?.[glyph]
+          ? { t: 'radical', id: glyph }
+          : (D.kanji?.[glyph] || D.wallChars?.has(glyph) || kanjiDisplayRecord(glyph))
+            ? { t: 'kanji', id: glyph }
+            : null,
       grammar: (id, pattern) =>
         GRAMMARS().find((g) => g.id === id) || (pattern ? GRAMMARS().find((g) => norm(g.p) === norm(pattern)) : null) || null,
       open: (node) => go(node),
@@ -38876,4 +41023,4 @@ function deckHost() {
   return deckHostAdapter;
 }
 
-export { domainMasteryView, wordPref, $, startKanjiCourseUnit, lensDoor, barSavedVerb, savedInParts, savedPlace, voiceSettingsBlock, AI_DEFAULT_BASE_URL, AI_DEFAULT_MODEL, AI_DEVICE_STORE, AI_EVIDENCE_ROLES, AI_KEY_STORE, AI_MINE_MAX_ROWS, AI_READING_TIMEOUT_CAP_MS, AI_READING_TOKENS_PER_SECOND, AI_TIMEOUT_MS, ANNOTATION_DIGITS, BEYOND_JOYO, D, DEPTH_NAMES, DEPTH_OWNED_S, DEPTH_RECALLED_S, DEPTH_RECALL_R, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, DOJO_DECKS, DRAFT_KEY, DRIFT_THEME_BY_WORLD, EXAMPLE_DIR, FRAMES_CAP, FRAMES_STORE, GESTURE, GLOSS_LEAD, GLOSS_MESSY, GLUE_STROKE, GODAN_ROW, GODAN_TE, GRAMMAR, INK_DEPTH, INK_TEMPO, INK_WORLDS, ISO_DAY, JOYO_JUDGEABLE, JOYO_MARKS, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_CODE_BAND, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_MODEL_VERSION, KAGAMI_OOV, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, KATA_TO_HIRA_OFFSET, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, LEMMA_NIDAN, LEMMA_ONBIN, LESSON_SIZE, LOOKUP_HELPER_POS, M4_COPY, ME_DECKS, ME_MONTHS_EN, MINI_INK, MONTHS_EN, NARRATION_VOICES, NEW_PER_DAY_DEFAULT, NODE_KIND, NOTE_TEXT, PARTICLES, PARTICLE_BY_SURFACE, PART_STROKES, PART_WRITTEN, PLACES_TABS, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, PRIMARY_TABS, READER_KANA, READER_KANJI, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, REL, REPORT_RELAY_STORE, REVIEWS_PER_DAY_DEFAULT, ROMAJI, ROOM_IDS, ROOM_NAMES, S, SAVE_PRESS_MS, SENSEI_OBS_CODES, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SHORT_EXAMPLE_CHARS, SLIP_NODE, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, SPEAK_JA, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, TE_FORM_AUXILIARY, TE_FORM_NOTE, THEME_STORE, THEME_UI, THES_RELS, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_MISS_DAYS, TODAY_SKY_WORD, TOKEN_CONTEXT, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, TOUCH_READING_FADES, TOUCH_READING_GAP, TOUCH_READING_MOTION, TOUCH_READING_ROWS, TOUCH_ROW_PINS, TRAIL_KINDS, VOICE_LOCK, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, YOMI_DAKUTEN, YOMI_HANDAKU, _KDX_NPTS, _compsCache, _kdxDist, _kdxNorm, _kdxResample, _kdxTemplates, activateWordLadder, afterPressLands, aiChatLog, aiConverse, aiLogAll, aiSheetNotes, aiSheetTurns, allAssessmentEvidence, anchorBox, animcjkApproved, animcjkShards, annotationKana, applyAssessmentV2, assertLearningSource, assessmentClockSession, back, bi, biLabel, boxLeadGloss, buildListenRow, buildTeacherChatLog, cacheDictionaryFormRows, cacheDictionaryRow, cancelExcerptPlayback, canonicalRecordJson, capturePending, captureScaleVisit, cardRecall, chipsFor, clearReaderReadings, clearReaderSummons, clearWordLadder, closeSealStrip, closeWorldPicker, commitCapture, commitStorePatch, confusablesFor, contrastOf, controlsUnder, copyRecordWith, currentAssessmentV2, currentJoyoKunNote, currentRecordNoteView, currentSentenceListeningCue, deckSummaries, deeperDepth, depthIndexMemo, depthNodeCache, depthRank, depthRetrievability, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, diveFromMini, diveFromSlip, el, encounterKey, enhanceJapaneseProse, ensureArchiveIndex, ensureArticle, ensureDictionaryIndex, ensureDictionaryShard, ensureReadingPositionModule, ensureSenseSidecar, ensureSentenceListeningCatalog, entryKanaIndex, explicitWordSnapshot, fetchData, findLookupOccurrence, finishPageTransition, finiteNumber, fitChromeKeep, flowText, focusKanjiItem, foundationDoor, frameFoot, gateFrame, glyphBox, go, guidedTaken, heldWordCardNode, heroSource, hideReaderToast, holdPageUnderDrawer, inkGroundFor, installProseWordRoving, installScaleBridge, interaction, invalidateRecordNoteViews, isLeech, jaGroupSegments, jlptRank, kagamiBandFor, kagamiLevel, kagamiLevelOf, kagamiMockBand, kanaReadingKey, kanjiAnswerAvailable, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, laneMembers, layersMarkTop, learnDeckSummary, learnStageFace, loadReferenceExtra, logicalArchiveRows, lookupWordKey, meDeckIndex, meNum, meSealsPart, metReadable, mockFailed, motionEase, motionMs, narrationVoiceName, nonEmptyString, notYetReleased, noteEncounter, openAssessmentQuestionReview, openDeck, openGuidedRoom, openJapaneseLookup, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openPersonalCollection, openPlainSaveMenu, openReferenceCollection, openSealStrip, openSentencePractice, openSpeakRoom, openStrokePage, openVocabularyListPopover, openWordWeb, optional, ownSentenceExample, owns, pageCutAllowed, paintKeptCount, paintMiniPath, passage, performAssessmentReconciliation, placeFloating, placeKinsoku, placesLayout, plainRecord, proseWordRovers, protectStore, queueAssessmentWork, quietUsageTags, readAloud, readFrameRows, readHelpPatch, readHelpReadable, readerReadingFits, readerSummaryFor, readerTokenLead, recordReady, recordWritable, refreshStrokeReadings, refreshWordSheet, relayServiceUrl, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderReferenceConnections, renderReviewHall, renderSentenceTokens, renderSourceInboxEntries, renderSourceKanjiDoor, renderStudyFold, renderStudyHall, renderTeacherDoor, renderTextSourceContextSelection, renderWordWeb, resolveReaderChoice, resolveTeacherSource, retainedKanjiRecord, retireScaleReturn, returnToScaleBead, revalidateTutorRequests, revealFloatingFocus, roomName, roomTransition, rubyNode, safeJsonValue, sameItem, sameWordIdentity, saveWord, savedAnswerFor, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, setGlossLine, setJaWords, setLayout, setLookupStop, setOwnRecordValue, setWordPref, shallowerDepth, sheetActionLine, sheetActionLineKeys, shelfDay, showMini, skipState, sourceInboxShelf, speakAvailable, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, stopPassageRead, stopSentenceListening, strokePathsFor, strokeReduced, strokeSpeed, studyHallDoors, suppressAssessmentCards, syncChromeKeep, syncStrokeNumbers, teacherDraftInputErrors, teacherDraftWindowEdits, teacherSourceProcessingUnavailable, teacherWindowDraftPrefix, todayQueue, todaySky, transcriptTime, trayItemPending, tx, uiIcon, updateReaderPlaceSave, updateReadingPlaces, validInstant, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, validStoreEnvelope, waitForLookupNameReadings, wireReaderWordMenu, withEn, wordBrush, wordCardIdentity, wordNodeIdentity, wordStudied, setReadHighlight, wordHighlight, wordVoice, wordWeb, writtenFormNote, wwP, wwPartMembers, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, yomiVariantCache };
+export { ensureCanonicalSheetData, kanjiMasteryLabel, domainMasteryView, wordPref, $, startKanjiCourseUnit, lensDoor, barSavedVerb, savedInParts, savedPlace, voiceSettingsBlock, AI_DEFAULT_BASE_URL, AI_DEFAULT_MODEL, AI_DEVICE_STORE, AI_EVIDENCE_ROLES, AI_KEY_STORE, AI_MINE_MAX_ROWS, AI_READING_TIMEOUT_CAP_MS, AI_READING_TOKENS_PER_SECOND, AI_TIMEOUT_MS, ANNOTATION_DIGITS, BEYOND_JOYO, D, DEPTH_NAMES, DEPTH_OWNED_S, DEPTH_RECALLED_S, DEPTH_RECALL_R, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, DOJO_DECKS, DRAFT_KEY, DRIFT_THEME_BY_WORLD, EXAMPLE_DIR, FRAMES_CAP, FRAMES_STORE, GESTURE, GLOSS_LEAD, GLOSS_MESSY, GLUE_STROKE, GODAN_ROW, GODAN_TE, GRAMMAR, INK_DEPTH, INK_TEMPO, INK_WORLDS, ISO_DAY, JOYO_JUDGEABLE, JOYO_MARKS, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_CODE_BAND, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_MODEL_VERSION, KAGAMI_OOV, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, KATA_TO_HIRA_OFFSET, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, LEMMA_NIDAN, LEMMA_ONBIN, LESSON_SIZE, LOOKUP_HELPER_POS, M4_COPY, ME_DECKS, ME_MONTHS_EN, MINI_INK, MONTHS_EN, NARRATION_VOICES, NEW_PER_DAY_DEFAULT, NODE_KIND, NOTE_TEXT, PARTICLES, PARTICLE_BY_SURFACE, PART_STROKES, PART_WRITTEN, PLACES_TABS, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, PRIMARY_TABS, READER_KANA, READER_KANJI, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, REL, REPORT_RELAY_STORE, REVIEWS_PER_DAY_DEFAULT, ROMAJI, ROOM_IDS, ROOM_NAMES, S, SAVE_PRESS_MS, SENSEI_OBS_CODES, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SHORT_EXAMPLE_CHARS, SLIP_NODE, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, SPEAK_JA, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, TE_FORM_AUXILIARY, TE_FORM_NOTE, THEME_STORE, THEME_UI, THES_RELS, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_MISS_DAYS, TODAY_SKY_WORD, TOKEN_CONTEXT, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, TOUCH_READING_FADES, TOUCH_READING_GAP, TOUCH_READING_MOTION, TOUCH_READING_ROWS, TOUCH_ROW_PINS, TRAIL_KINDS, VOICE_LOCK, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, YOMI_DAKUTEN, YOMI_HANDAKU, _KDX_NPTS, _compsCache, _kdxDist, _kdxNorm, _kdxResample, _kdxTemplates, activateWordLadder, afterPressLands, aiChatLog, aiConverse, aiLogAll, aiSheetNotes, aiSheetTurns, allAssessmentEvidence, anchorBox, animcjkApproved, animcjkShards, annotationKana, applyAssessmentV2, assertLearningSource, assessmentClockSession, back, bi, biLabel, boxLeadGloss, buildListenRow, buildTeacherChatLog, cacheDictionaryFormRows, cacheDictionaryRow, cancelExcerptPlayback, canonicalRecordJson, capturePending, captureScaleVisit, cardRecall, chipsFor, clearReaderReadings, clearReaderSummons, clearWordLadder, closeSealStrip, closeWorldPicker, commitCapture, commitStorePatch, confusablesFor, contrastOf, controlsUnder, copyRecordWith, currentAssessmentV2, currentJoyoKunNote, currentRecordNoteView, currentSentenceListeningCue, deckSummaries, deeperDepth, depthIndexMemo, depthNodeCache, depthRank, depthRetrievability, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, diveFromMini, diveFromSlip, el, encounterKey, enhanceJapaneseProse, ensureArchiveIndex, ensureArticle, ensureDictionaryIndex, ensureDictionaryShard, ensureReadingPositionModule, ensureSenseSidecar, ensureSentenceListeningCatalog, entryKanaIndex, explicitWordSnapshot, fetchData, findLookupOccurrence, finishPageTransition, finiteNumber, fitChromeKeep, flowText, focusKanjiItem, foundationDoor, frameFoot, gateFrame, glyphBox, go, guidedTaken, heldWordCardNode, heroSource, hideReaderToast, holdPageUnderDrawer, inkGroundFor, installProseWordRoving, installScaleBridge, interaction, invalidateRecordNoteViews, isLeech, jaGroupSegments, jlptRank, kagamiBandFor, kagamiLevel, kagamiLevelOf, kagamiMockBand, kanaReadingKey, kanjiAnswerAvailable, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, laneMembers, layersMarkTop, learnDeckSummary, learnStageFace, loadReferenceExtra, logicalArchiveRows, lookupWordKey, meDeckIndex, meNum, meSealsPart, metReadable, mockFailed, motionEase, motionMs, narrationVoiceName, nonEmptyString, notYetReleased, noteEncounter, openAssessmentQuestionReview, openDeck, openGuidedRoom, openJapaneseLookup, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openPersonalCollection, openPlainSaveMenu, openReferenceCollection, openSealStrip, openSentencePractice, openSpeakRoom, openStrokePage, openVocabularyListPopover, openWordWeb, optional, ownSentenceExample, owns, pageCutAllowed, paintKeptCount, paintMiniPath, passage, performAssessmentReconciliation, placeFloating, placeKinsoku, placesLayout, plainRecord, proseWordRovers, protectStore, queueAssessmentWork, quietUsageTags, readAloud, readFrameRows, readHelpPatch, readHelpReadable, readerReadingFits, readerSummaryFor, readerTokenLead, recordReady, recordWritable, refreshStrokeReadings, refreshWordSheet, relayServiceUrl, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderReferenceConnections, renderReviewHall, renderSentenceTokens, renderSourceInboxEntries, renderSourceKanjiDoor, renderStudyFold, renderStudyHall, renderTeacherDoor, renderTextSourceContextSelection, renderWordWeb, resolveReaderChoice, resolveTeacherSource, retainedKanjiRecord, retireScaleReturn, returnToScaleBead, revalidateTutorRequests, revealFloatingFocus, roomName, roomTransition, rubyNode, safeJsonValue, sameItem, sameWordIdentity, saveWord, savedAnswerFor, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, setGlossLine, setJaWords, setLayout, setLookupStop, setOwnRecordValue, setWordPref, shallowerDepth, sheetActionLine, sheetActionLineKeys, shelfDay, showMini, skipState, sourceInboxShelf, speakAvailable, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, stopPassageRead, stopSentenceListening, strokePathsFor, strokeReduced, strokeSpeed, studyHallDoors, suppressAssessmentCards, syncChromeKeep, syncStrokeNumbers, teacherDraftInputErrors, teacherDraftWindowEdits, teacherSourceProcessingUnavailable, teacherWindowDraftPrefix, todayQueue, todaySky, transcriptTime, trayItemPending, tx, uiIcon, updateReaderPlaceSave, updateReadingPlaces, validInstant, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, validStoreEnvelope, waitForLookupNameReadings, wireReaderWordMenu, withEn, wordBrush, wordCardIdentity, wordNodeIdentity, wordStudied, setReadHighlight, wordHighlight, wordVoice, wordWeb, writtenFormNote, wwP, wwPartMembers, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, yomiVariantCache };

@@ -1249,9 +1249,9 @@ async function assistedWhyCase(page, section, log) {
     assert.equal(new Set(done.taken.map((row) => `${row.t}:${row.id}`)).size, G1.targets.length);
   });
   await stage('F2-no-invented-grade', 'behavior', async (o) => {
-    // enrollment is not recall: started = completion; no grade, schedule or review log
-    o.started = done.taken.map((row) => row.started === selected.attempt.endedAt);
-    assert(done.taken.every((row) => row.by === 'assessment' && row.started === selected.attempt.endedAt));
+    // The completion time dates the capture. Review eligibility still awaits Start.
+    o.started = done.taken.map((row) => Number.isFinite(row.started));
+    assert(done.taken.every((row) => row.by === 'assessment' && row.ts === selected.attempt.endedAt && row.started === undefined));
     assert.deepEqual(done.srs, baseline.srs);
     assert.deepEqual(done.revlog, baseline.revlog);
     assert.equal(done.assessmentQuestionPractice?.responses?.length ?? 0, 0);
@@ -1310,6 +1310,7 @@ async function assistedWhyCase(page, section, log) {
     assert.equal(o.item, byQ.q10.id);
     await page.locator('#tray').click();
     await page.locator('.tray-line').first().waitFor();
+    await page.locator(`[data-srs-start=${JSON.stringify(`question:${card.id}`)}]`).click();
     await page.getByRole('button', { name: `${card.label} — full entry`, exact: true }).click();
     await page.locator('#assessment-question-check').waitFor();
     o.before = await page.locator('.review-face .assessment-review-assisted').count();
@@ -1363,7 +1364,8 @@ async function existingCardCase(page, section, log) {
     o.first = { attemptId, actions: followup.actions.map((row) => [row.target.t, row.target.id, row.status]), cards: firstCards };
     assert.deepEqual(o.first.actions, [['word', '点検', 'added']]);
     assert.equal(firstCards.length, 1);
-    assert.equal(firstCards[0].started, first.endedAt);
+    assert.equal(firstCards[0].ts, first.endedAt);
+    assert.equal(firstCards[0].started, undefined);
   });
   await stage('second-sitting-marks-the-same-item', 'setup', async (o) => {
     await page.locator('#exam-done').click();
@@ -1406,9 +1408,9 @@ async function existingCardCase(page, section, log) {
     o.cards = cards(done);
     assert.deepEqual(o.evidence, { outcome: 'correct', assistance: second.mark });
     assert.deepEqual(o.actions, [['word', '点検', 'existing']]);
-    // the card keeps its first start and provenance: nothing re-added, re-dated or graded
+    // The card retains its first capture and provenance.
     assert.deepEqual(o.cards, firstCards);
-    assert.notEqual(o.cards[0].started, selected.attempt.endedAt);
+    assert.notEqual(o.cards[0].ts, selected.attempt.endedAt);
     assert.equal(done.taken.length, 1);
     assert.deepEqual(done.srs, baseline.srs);
     assert.deepEqual(done.revlog, baseline.revlog);
@@ -1993,7 +1995,7 @@ try {
             (row) =>
               row.t === action.target.t &&
               row.id === action.target.id &&
-              Number.isFinite(row.started),
+              row.started === undefined,
           ),
         );
       }
@@ -2041,11 +2043,15 @@ try {
       });
       await page.locator('#tray').click();
       await page.locator('.tray-line').first().waitFor();
-      assert.equal(await page.locator('#review-start').isEnabled(), true);
+      assert.equal(await page.locator('#review-start').isEnabled(), false);
       const question = completed.taken.find((row) => row.t === 'question');
       assert(question, 'Reading errors produce question review cards.');
       const plan = completed.assessmentQuestionPractice.plans.find((row) => row.id === question.id);
       assert(plan);
+      const startControl = page.locator(`[data-srs-start=${JSON.stringify(`question:${question.id}`)}]`);
+      await startControl.locator('..').locator('.w').click();
+      assert.equal((await disk(page)).taken.find((row) => row.id === question.id).started, undefined);
+      await startControl.click();
       await page
         .getByRole('button', { name: `${question.label} — full entry`, exact: true })
         .click();

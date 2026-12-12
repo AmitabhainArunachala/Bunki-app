@@ -112,6 +112,8 @@ try {
     'modules/host.mjs',
     'modules/kanji-parts.mjs',
     'modules/lexical-relations.mjs',
+    'modules/kanji-sheet.mjs',
+    'modules/word-sheet.mjs',
     'reading-controller.mjs',
     'teacher-context.mjs',
     'teacher-drafts.mjs',

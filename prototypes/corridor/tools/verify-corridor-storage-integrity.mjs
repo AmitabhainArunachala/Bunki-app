@@ -1320,7 +1320,9 @@ function actionContext({ dict = {}, dictionaryIndex = null, rows = [] } = {}) {
     'sameWordIdentity', 'wordStudied', 'wordCardIdentity', 'explicitWordSnapshot', 'wordCapturePlan', 'dictionaryRowBySeq',
     'readerReadingFits', 'readerSummaryFor', 'dictionaryReadingSummaries', 'kataToHira', 'KATA_TO_HIRA_OFFSET',
     // e9bf1eba: the explicit-cue validation names the entry's kana form across scripts (entryKanaIndex)
-    'entryKanaIndex', 'kanaReadingKey', 'KANA_VOWEL_ROWS'), context);
+    'entryKanaIndex', 'kanaReadingKey', 'KANA_VOWEL_ROWS',
+    // PR-7 (learner_journey_20261121): explicit review start promotion helper called by captureStorePatch
+    'savedItemNeedsStart', 'promoteSavedItem'), context);
   return { context, queued, acknowledge(save = true) {
     const next = queued.shift(); assert(next, 'An actual application action queued a save');
     const patch = next.produce(context.S);

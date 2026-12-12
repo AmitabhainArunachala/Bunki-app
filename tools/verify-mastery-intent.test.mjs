@@ -1795,6 +1795,7 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
 
     const app = mountStudyApp(document.querySelector('#app'), {
       backend,
+      now: () => nowMs,
       catalog,
       themes,
       dictionary,

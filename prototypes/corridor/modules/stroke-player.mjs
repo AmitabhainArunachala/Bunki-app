@@ -371,6 +371,25 @@ export async function loadAnimcjkGlyph(ch, options = {}) {
 /**
  * Extract the starting (x, y) anchor from a KanjiVG SVG path command `M x,y...`.
  */
+/**
+ * Where a stroke's number stands. Two strokes that begin at one corner (門: 1 and 2, 5 and 6) would stack
+ * their numbers, the later hiding the earlier: a number that would cover one already placed moves a little
+ * way along its own stroke. Without path geometry (no browser) the start point is kept.
+ */
+function clearStrokeNumberSpot(pathEl, start, placed) {
+  const crowded = (pt) => placed.some((other) => Math.hypot(other.x - pt.x, other.y - pt.y) < 7);
+  if (!crowded(start) || typeof pathEl?.getPointAtLength !== 'function') return start;
+  for (const along of [8, 12, 16]) {
+    try {
+      const pt = pathEl.getPointAtLength(along);
+      if (Number.isFinite(pt?.x) && Number.isFinite(pt?.y) && !crowded(pt)) return { x: pt.x, y: pt.y };
+    } catch {
+      return start;
+    }
+  }
+  return start;
+}
+
 export function extractStrokeStartPoint(d) {
   const m = /M\s*([+-]?\d*\.?\d+)[,\s]+([+-]?\d*\.?\d+)/i.exec(String(d || ''));
   if (!m) return null;
@@ -1002,6 +1021,7 @@ export function mountStrokePlayer(container, opts = {}) {
     numG.setAttribute('class', 'kp-stroke-nums');
 
     inkEls = [];
+    const numberSpots = [];
     for (let idx = 0; idx < paths.length; idx += 1) {
       const d = paths[idx];
       const gPath = document.createElementNS(STROKE_SVG_NS, 'path');
@@ -1014,8 +1034,10 @@ export function mountStrokePlayer(container, opts = {}) {
       inkG.append(p);
       inkEls.push(p);
 
-      const pt = extractStrokeStartPoint(d);
+      const start = extractStrokeStartPoint(d);
+      const pt = start ? clearStrokeNumberSpot(p, start, numberSpots) : null;
       if (pt) {
+        numberSpots.push(pt);
         const txt = document.createElementNS(STROKE_SVG_NS, 'text');
         txt.setAttribute('class', 'sp-stroke-num');
         txt.dataset.strokeIndex = String(idx + 1);

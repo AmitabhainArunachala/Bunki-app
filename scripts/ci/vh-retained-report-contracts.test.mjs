@@ -231,7 +231,8 @@ test('reviewed inventories are independently fixed, including full fast schedule
       // INT-VH (2026-10-19): e9b020ee's reader-navigation rows (the 390 px Learn door added): 282 → 283;
       // merge 2: Hfix-1A item 18's three pending-save rows: 283 → 286
       // Ladder 82997bcb, accepted9a26f84d: two authored English-rung assertions,286 →288.
-      corridor: 288,
+      // PR-7 (learner_journey_20261121 + R4-B unsaved enroll + saved promote): 288 → 290.
+      corridor: 290,
       'corridor-a11y': 66,
       'drift-fast': 66,
       'word-saved-answer-mutation-controls': 38,
@@ -930,7 +931,7 @@ const LADDER_CORRIDOR_ADDITIONS = [
 ];
 test('Corridor accepts the full authored Ladder schedule and rejects old names, omitted English rows and hidden reds', () => {
   const { report, context, contract } = fixture('corridor');
-  assert.equal(contract.expectedCases().length, 288);
+  assert.equal(contract.expectedCases().length, 290);
   assert.deepEqual(contract.validate(report, context).errors, []);
   for (const name of [
     ...LADDER_CORRIDOR_ADDITIONS,

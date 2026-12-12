@@ -453,6 +453,8 @@ export function buildPosterData(host) {
     const item = {
       char: ch,
       inBunki: true,
+      inCoreKanji: true,
+      inSky: true,
       inWall: false,
       wallIdx: 999999,
       meaning,
@@ -783,7 +785,7 @@ export function buildPosterData(host) {
             const shapeMeta = shapeById[first] || SKIP_SHAPES[3];
 
             const newItem = {
-              char: ch, inBunki: false, inWall: true, wallIdx: i,
+              char: ch, inBunki: true, inCoreKanji: false, inSky: false, inWall: true, wallIdx: i,
               meaning, fullMeaning,
               on: onArr, onStems: [...new Set(onArr.map(onStem).filter(Boolean))],
               kun: kunArr, reading,
@@ -837,7 +839,7 @@ export function buildPosterData(host) {
             const gm = SCHOOL_GRADES[7];
             const km = KKLD_EXT_KANKEN_META;
             it = {
-              char: ch, inBunki: false, inWall: false, inKkld: true, wallIdx: 999999,
+              char: ch, inBunki: true, inCoreKanji: false, inSky: false, inWall: false, inKkld: true, wallIdx: 999999,
               meaning, fullMeaning,
               on: onArr, onStems: [...new Set(onArr.map(onStem).filter(Boolean))],
               kun: kunArr, reading,

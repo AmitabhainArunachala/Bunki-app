@@ -2350,8 +2350,11 @@ export async function mountKanjiPoster(host) {
 
     const pracBtn = el('btn-practice');
     const pracLbl = el('btn-practice-lbl');
+    const inCore = it.inCoreKanji ?? it.inBunki;
+    const inSky = it.inSky ?? inCore;
+    const canOpenPage = Boolean(it.inBunki || it.inWall);
     if (pracBtn && pracLbl) {
-      pracBtn.classList.toggle('is-hidden', !it.inBunki);
+      pracBtn.classList.toggle('is-hidden', !inCore);
       pracLbl.textContent = it.kk === '10級'
         ? `Atelier · Practice ${it.char} (10級) ▶`
         : `Atelier · Practice ${it.char} ▶`;
@@ -2364,12 +2367,12 @@ export async function mountKanjiPoster(host) {
     const skyBtn = root.querySelector('[data-act="open-in-sky"]');
     const pageBtn = root.querySelector('[data-act="open-page"]');
     if (skyBtn) {
-      skyBtn.disabled = !it.inBunki;
-      skyBtn.style.opacity = it.inBunki ? '' : '0.45';
-      skyBtn.title = it.inBunki ? 'Fly to this kanji in Bunki Living Sky' : 'Extended Kanji Kentei archive entry (outside Sky 2,136)';
+      skyBtn.disabled = !inSky;
+      skyBtn.style.opacity = inSky ? '' : '0.45';
+      skyBtn.title = inSky ? 'Fly to this kanji in Bunki Living Sky' : 'Extended Kanji Kentei archive entry (outside Sky 2,136)';
     }
     if (pageBtn) {
-      pageBtn.classList.toggle('is-hidden', !it.inBunki);
+      pageBtn.classList.toggle('is-hidden', !canOpenPage);
     }
 
     // Four-Character Idioms (from share_alike/idioms.json!)

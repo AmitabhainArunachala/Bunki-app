@@ -29,6 +29,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { dirname, extname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 
 import { chromium, webkit } from 'playwright-core';
 import { silenceBrowserAudio, TEST_AUDIO_OUTPUT } from './browser-audio-silence.mjs';
@@ -2880,10 +2881,13 @@ async function main() {
     const e = record;
     const rows = (e.obslog || []).filter((r) => r[1] === 'probe');
     const last = rows[rows.length - 1];
-    return { taken: (e.taken||[]).length, last, srsHas: last ? Object.prototype.hasOwnProperty.call(e.srs || {}, last[2]) : null };
+    const card = (e.taken || []).find((row) => row.t + ':' + row.id === last?.[2]);
+    return { taken: (e.taken||[]).length, last, card, srsHas: last ? Object.prototype.hasOwnProperty.call(e.srs || {}, last[2]) : null };
   })()`);
-  check('a missed probe mints the card and logs one row — never FSRS state',
-    probeAfter.taken === probeEnvBefore.taken + 1 && probeAfter.last?.[3] === 1 && probeAfter.last?.[4] === 1 && probeAfter.srsHas === false,
+  check('a missed probe saves an unstarted card and one observation without changing review',
+    probeAfter.taken === probeEnvBefore.taken + 1 && probeAfter.last?.[3] === 1 && probeAfter.last?.[4] === 1 &&
+    !!probeAfter.card && probeAfter.card.started === undefined && probeAfter.srsHas === false &&
+    !await page.evaluate((key) => window.__KAIRO_SRS__.today().keys.includes(key), probeAfter.last[2]),
     `row ${JSON.stringify(probeAfter.last)}`);
   await shoot(page, shotsDir, '15-phaseA-yomi-probe');
 
@@ -3266,6 +3270,12 @@ async function main() {
   await page.waitForSelector('#tray');
   await tap(page, '#tray');
   await page.waitForSelector('#review-start');
+  // Saved words start review explicitly from Today before entering the review hall.
+  while (await page.locator('[data-srs-start]').count() > 0 && await page.locator('#review-start').isDisabled()) {
+    await page.locator('[data-srs-start]').first().click();
+    await page.waitForTimeout(200);
+  }
+  await page.waitForSelector('#review-start:not([disabled])');
   await tap(page, '#review-start');
   await page.waitForSelector('#reveal, .review-cloze', { timeout: 10000 });
   let answerFace = { lines: 0, live: 0, word: '' };
@@ -3386,10 +3396,10 @@ async function main() {
     const e = record;
     const rec = e.srs?.['word:学校'];
     return { taken: (e.taken || []).length, revlog: (e.revlog || []).length,
-             reps: rec?.reps ?? null, due: rec?.due ?? null };
+             reps: rec?.reps ?? null, due: rec?.due ?? null, nowDue: window.__KAIRO_SRS__.dueKeys() };
   })()`);
-  check('R2-B · a re-take resumes the schedule — same card state, no invented history',
-    reTaken.taken === 1 && reTaken.revlog === 1 && reTaken.reps === 1 && reTaken.due === '2020-01-01T00:00:00.000Z',
+  check('R2-B · Save retains the old schedule and history until the learner wakes the card',
+    reTaken.taken === 1 && reTaken.revlog === 1 && reTaken.reps === 1 && reTaken.due === '2020-01-01T00:00:00.000Z' && reTaken.nowDue.length === 0,
     JSON.stringify(reTaken));
 
   // lists are born, renamed and deleted on the lists surface itself
@@ -3397,6 +3407,12 @@ async function main() {
   await page.waitForTimeout(200);
   await tap(page, '#tray');
   await page.waitForSelector('#list-maker-field');
+  await page.getByRole('button', { name: 'wake this card', exact: true }).click();
+  await page.waitForFunction(() => window.__KAIRO_SRS__.dueKeys().includes('word:学校'));
+  const woke = await readAppRecord(page);
+  check('R2-B · the learner wakes the same schedule without writing a review grade',
+    woke.srs['word:学校'].due === reTaken.due && woke.revlog.length === reTaken.revlog,
+    woke.srs['word:学校'].due);
   await page.locator('#list-maker-make').click();
   await page.waitForTimeout(150);
   const emptyErr = await page.evaluate(
@@ -4982,7 +4998,8 @@ async function main() {
 
   // (a) PR70-P0-1 · a finished lesson creates ZERO deck rows; the end screen
   // holds the one explicit door — per word or all — and only that choice mints
-  await restoreAppFixture(page, { v: 1, taken: [] });
+  const savedLessonWord = { t: 'word', id: 'ああ', label: 'ああ', ts: 1755000000000 };
+  await restoreAppFixture(page, { v: 1, taken: [savedLessonWord] });
   await open('?entry=shelf');
   await page.waitForSelector('#lessons-link', { state: 'attached' });
   await openShelfTools(page);
@@ -5014,7 +5031,7 @@ async function main() {
     const e = record;
     const rows = (e.obslog || []).filter((r) => r[1] === 'lesson');
     return {
-      taken: (e.taken || []).length,
+      taken: e.taken,
       srsKeys: Object.keys(e.srs || {}).length,
       revlog: (e.revlog || []).length,
       done: Object.keys(e.lessonsDone || {}),
@@ -5023,9 +5040,9 @@ async function main() {
     };
   })()`);
   check('R4-B · lesson completion alone creates ZERO deck rows — the score and the evidence, nothing else',
-    lessonDone.taken === 0 && lessonDone.srsKeys === 0 && lessonDone.revlog === 0 &&
+    isDeepStrictEqual(lessonDone.taken, [savedLessonWord]) && lessonDone.srsKeys === 0 && lessonDone.revlog === 0 &&
       lessonDone.done.length === 1 && /\d+ (\/|of) \d+/.test(lessonDone.score),
-    `taken ${lessonDone.taken} · srs ${lessonDone.srsKeys} · lessonsDone ${JSON.stringify(lessonDone.done)} · "${lessonDone.score.trim()}"`);
+    `taken ${lessonDone.taken.length} · srs ${lessonDone.srsKeys} · lessonsDone ${JSON.stringify(lessonDone.done)} · "${lessonDone.score.trim()}"`);
   check('R4-B · the run\'s words land as practice-evidence rows, one per word, named by the run',
     lessonDone.rows.length === 10 &&
       lessonDone.rows.every((r) => [1, 3].includes(r[3]) && r[4] === lessonDone.done[0] && String(r[2]).startsWith('word:')),
@@ -5040,14 +5057,44 @@ async function main() {
   const afterOne = await evaluateAppRecord(page, `(() => {
     const e = record;
     return {
-      taken: (e.taken || []).map((t) => [t.id, Number.isFinite(t.started)]),
+      taken: (e.taken || []).map((t) => [t.id, Number.isFinite(t.started), t.ts]),
       srsKeys: Object.keys(e.srs || {}).length,
     };
   })()`);
-  check('R4-B · one word chosen → exactly one deck row, started-marked, still cardless until reviewed',
-    afterOne.taken.length === 1 && chosenWord && afterOne.taken[0][0] === chosenWord &&
-      afterOne.taken[0][1] === true && afterOne.srsKeys === 0,
+  check('R4-B · one chosen word starts its saved row without a new capture or grade',
+    afterOne.taken.length === 1 && chosenWord === savedLessonWord.id && afterOne.taken[0][0] === chosenWord &&
+      afterOne.taken[0][1] === true && afterOne.taken[0][2] === savedLessonWord.ts && afterOne.srsKeys === 0,
     `${JSON.stringify(afterOne.taken)} for choice ${chosenWord}`);
+  // Also exercise individual enrollment of a brand-new UNSAVED lesson word (distinct from savedLessonWord)!
+  const newWordChoice = await page.evaluate(
+    `[...document.querySelectorAll('[data-enroll]')].find((b) => b.dataset.enroll && b.dataset.enroll !== ${JSON.stringify(savedLessonWord.id)})?.dataset.enroll ?? null`,
+  );
+  await page.evaluate(
+    `[...document.querySelectorAll('[data-enroll]')].find((b) => b.dataset.enroll === ${JSON.stringify(newWordChoice)})?.click()`,
+  );
+  await page.waitForSelector('#vocabulary-list-popover #mini-review', { timeout: 8000 });
+  await page.evaluate(`document.querySelector('#vocabulary-list-popover #mini-review').click()`);
+  await page.waitForTimeout(250);
+  await waitForAppRecord(
+    page,
+    (r) => (r.taken || []).length === 2 && r.taken.every((t) => Number.isFinite(t.started)),
+    { timeout: 8000 },
+  ).catch(() => {});
+  const afterTwo = await evaluateAppRecord(page, `(() => {
+    const e = record;
+    return {
+      taken: (e.taken || []).map((t) => [t.id, Number.isFinite(t.started), t.ts]),
+      srsKeys: Object.keys(e.srs || {}).length,
+      revlog: (e.revlog || []).length,
+    };
+  })()`);
+  const promotedSavedRow = afterTwo.taken.find(([id]) => id === savedLessonWord.id);
+  const enrolledNewRow = afterTwo.taken.find(([id]) => id === newWordChoice);
+  check('R4-B · one newly enrolled unsaved word adds one started deck row with zero grades',
+    Boolean(newWordChoice) && newWordChoice !== savedLessonWord.id && afterTwo.taken.length === 2 &&
+      Boolean(promotedSavedRow) && promotedSavedRow[1] === true && promotedSavedRow[2] === savedLessonWord.ts &&
+      Boolean(enrolledNewRow) && enrolledNewRow[1] === true && afterTwo.srsKeys === 0 && afterTwo.revlog === 0,
+    `${JSON.stringify(afterTwo.taken)} for brand-new choice ${newWordChoice}`);
   await shoot(page, shotsDir, '23-r4b-lesson-enroll-choice');
   await page.evaluate(`document.querySelector('#lesson-enroll-all').click()`);
   // SAVE (2026-11-11): "Save all" asks for its one place, Review, and keeps the words only on that pick

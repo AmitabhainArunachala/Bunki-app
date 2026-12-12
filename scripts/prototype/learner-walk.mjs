@@ -833,6 +833,8 @@ async function soundWalk(browser) {
     await press('#mini-review');
     await sleep(page, 900);
     await toTab(session, 'today');
+    // keeping a word leaves it unstarted; only its own Start press schedules it
+    await press(page.locator('button[data-srs-start]'));
     await press('#review-start');
     await page.locator('#reveal').waitFor();
     await press('#reveal');

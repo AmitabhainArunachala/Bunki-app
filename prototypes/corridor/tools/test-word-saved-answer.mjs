@@ -166,7 +166,9 @@ function defineRows() {
     'senseRecord', 'senseNameHeldText', 'senseMoreLine', 'SENSE_BY_ANCHOR', 'SENSE_LATER', 'senseLaterDraw', 'sensePatch', 'SLIP_NODE', 'senseMoreElement',
     // Hfix-1A (2026-10-19): a slip too tall for its room is cut between two rows (rowCut), and a card with more below its
     // cut says so (markCardMore); placeFloating calls both, so both are the actual functions here
-    'rowCut', 'markCardMore'];
+    'rowCut', 'markCardMore',
+    // PR-7 (learner_journey_20261121): explicit review start & exact undo helpers referenced by captureStorePatch / renderLessons / renderMockResult
+    'savedItemNeedsStart', 'promoteSavedItem', 'startSavedItem', 'undoAddedCapture', 'restoreRemovedCapture', 'canonicalRecordJson'];
   /** The authored top-level statements declaring `names`, each exactly once. */
   const liftFrom = (tree, names) => {
     const found = tree.statements.filter((statement) => {
