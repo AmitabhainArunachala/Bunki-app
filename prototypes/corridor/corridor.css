@@ -8072,8 +8072,7 @@ body[data-view='drift'] .sky-edge { display: block; }
 }
 /* 320 wide: the three familiarity controls keep one line (at 10px they missed it by a pixel and the last stood alone) */
 @media (max-width: 340px) {
-  .ws-fam-btn,
-  .ws-act-btn {
+  .ws-fam-btn {
     padding-inline: 8px;
   }
 }
