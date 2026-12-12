@@ -12124,7 +12124,13 @@ async function keepWord(node, label) {
   for (let waited = 0; capturePending.has(key) && waited < 8000; waited += 40) await new Promise((done) => setTimeout(done, 40));
   const before = keptState(node);
   if (before === 'taken') return { status: 'already-kept', key };
-  if (before === 'conflict' || before === 'unavailable') return { status: 'held', key };
+  // a stranded word row (an earlier keep of a word no dictionary answers left it with no answer at all) is no door's
+  // card, so it reads as a conflict with every door. The plan alone says whether this keep completes it (complete)
+  let completes = false;
+  if (before === 'conflict' && node.t === 'word') {
+    try { completes = wordCapturePlan(S, node, { doorReading: true }).complete === true; } catch { completes = false; }
+  }
+  if ((before === 'conflict' && !completes) || before === 'unavailable') return { status: 'held', key };
   if (!recordWritable()) return { status: 'failed', key, reason: 'not-ready' };
   if (capturePending.has(key)) return { status: 'failed', key, reason: 'busy' };
   capturePending.add(key);
@@ -12137,6 +12143,8 @@ async function keepWord(node, label) {
     onCapture: (latest, patch) => {
       const item = patch.taken?.find((row) => row.t === node.t && row.id === node.id);
       if (!item) return;
+      // a completed row was kept before this keep: it is no addition of this keep's, and Undo is not offered for it
+      if (latest.taken.some((row) => row.t === node.t && row.id === node.id)) return;
       addition = {
         item,
         paused: !!patch.suspended,
@@ -26114,7 +26122,15 @@ function explicitWordSnapshot(node, record = S) {
  * doorReading (the one keep, keepWord, asks for it): a capture that names no entry, on a
  * spelling neither the core nor lookup answers at all, keeps the kana reading its door
  * carries as the saved answer, with no meaning (the Living World room's 清水, read
- * しみず), instead of a row with no answer. Where lookup gives anything, that stands. */
+ * しみず), instead of a row with no answer. Where lookup gives anything, that stands.
+ *   complete in that same case only (the door's reading is the answer kept): the
+ *            spelling's row was left stranded by an earlier keep, before a door's reading
+ *            was kept. It names no entry, has no cue reading, no snapshot and no answer
+ *            from anywhere (savedAnswerFor: no-record), and was never studied. No reading
+ *            was ever recorded for it, so none is contradicted and it protects nothing.
+ *            It is not a conflict: the row stays where it stands and gains the cue
+ *            reading and the snapshot (captureStorePatch). A row with a cue reading, an
+ *            entry, a snapshot or review history is never completed. */
 function wordCapturePlan(latest, node, { replace = false, doorReading = false } = {}) {
   const id = node.id;
   const snapshots = plainRecord(latest.deepWords) ? latest.deepWords : {};
@@ -26123,6 +26139,7 @@ function wordCapturePlan(latest, node, { replace = false, doorReading = false } 
   const studied = wordStudied(latest, id);
   let identity;
   let snapshot = null;
+  let complete = false;
   if (node.seq != null && node.seq !== '') {
     snapshot = explicitWordSnapshot(node, latest);
     if (!snapshot) throw Object.assign(new Error('word-answer-unavailable'), { code: 'word-answer-unavailable' });
@@ -26152,13 +26169,15 @@ function wordCapturePlan(latest, node, { replace = false, doorReading = false } 
       if (doorReading && !rec && nonEmptyString(node.reading) && READER_KANA.test(node.reading)) {
         snapshot = { r: node.reading, m: [] };
         identity = { kind: 'text', reading: node.reading, gloss: null };
+        complete = !!row && !studied && !nonEmptyString(row.entrySeq) && !nonEmptyString(row.cueReading) &&
+          !owns(snapshots, id) && savedAnswerFor(row, latest)?.reason === 'no-record';
       }
     }
   }
   const guarded = !!row || studied;
   const same = guarded && sameWordIdentity(identity, wordCardIdentity(latest, id));
   if (row && same) return { dedupe: true };
-  if (guarded && !same && !(replace && row && !studied)) {
+  if (guarded && !same && !complete && !(replace && row && !studied)) {
     throw Object.assign(new Error('word-identity-conflict'), { code: 'word-identity-conflict' });
   }
   let deepWords = null;
@@ -26171,7 +26190,8 @@ function wordCapturePlan(latest, node, { replace = false, doorReading = false } 
   return {
     entrySeq: nonEmptyString(bound?.seq) ? bound.seq : null,
     cueReading: nonEmptyString(bound?.r) ? bound.r : null,
-    replaceRow: !!row && !same,
+    replaceRow: !!row && !same && !complete,
+    complete,
     deepWords,
   };
 }
@@ -26234,6 +26254,12 @@ function captureStorePatch(latest, node, label, now = Date.now(), sourceContext 
   if (node.t === 'word') {
     const plan = wordCapturePlan(latest, node, { replace, doorReading });
     if (plan.dedupe) return shouldStart ? promoteSavedItem(latest, existing, now) : {};
+    if (plan.complete) {
+      // the stranded row keeps its place, its time and every field it has; only the cue reading it lacked is added,
+      // with the snapshot that reading is bound to. Nothing is started, scheduled or graded here
+      return { taken: latest.taken.map((entry) => (entry === existing ? { ...existing, cueReading: plan.cueReading } : entry)),
+        deepWords: plan.deepWords };
+    }
     if (replace && !plan.replaceRow) throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
     if (plan.entrySeq) item.entrySeq = plan.entrySeq;
     if (plan.cueReading) item.cueReading = plan.cueReading;
