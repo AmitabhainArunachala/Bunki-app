@@ -125,26 +125,17 @@
     {
       "from": "prototypes/corridor/sakai/engine/live-voice-bridge.mjs",
       "to": "prototypes/corridor/modules/live-voice-bridge.mjs",
-      "referenced_by": [
-        "living-world/lw-foley.mjs"
-      ]
+      "referenced_by": ["living-world/lw-foley.mjs"]
     },
     {
       "from": "prototypes/corridor/design/ink-hoku-nami.png",
       "to": "prototypes/corridor/print/ink-hoku-nami.png",
-      "referenced_by": [
-        "corridor.js",
-        "look-seal.js",
-        "print-look.mjs",
-        "sw.js"
-      ]
+      "referenced_by": ["corridor.js", "look-seal.js", "print-look.mjs", "sw.js"]
     },
     {
       "from": "docs/build-evidence/renkan/battery.sh",
       "to": "scripts/ci/battery.sh",
-      "referenced_by": [
-        "scripts/verify-release-gates.mjs"
-      ]
+      "referenced_by": ["scripts/verify-release-gates.mjs"]
     }
   ],
   "gates": {
@@ -237,10 +228,7 @@
   "disposal": {
     "graph_source": "prototypes/corridor/tools/build-standalone.mjs --graph (PR-3 dependency-aware bundler)",
     "custody_bundle": "~/.dharma/bunki/PROGRAM/v2-consolidation/custody/bunki-app-pre-consolidation-202612.bundle",
-    "approved_by": [
-      "zai-coding-plan/glm-5.4",
-      "openai/gpt-6.2-astra"
-    ],
+    "approved_by": ["zai-coding-plan/glm-5.4", "openai/gpt-6.2-astra"],
     "items": [
       {
         "path": "prototypes/corridor/cosmos/cosmos-app.mjs",

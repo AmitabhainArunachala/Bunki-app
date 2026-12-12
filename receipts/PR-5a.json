@@ -107,9 +107,7 @@
     "scripts/corridor-assets.mjs"
   ],
   "lockfile_touched": false,
-  "conflicts_resolved": [
-    "scripts/ci/framework-rosters.json (2-line alphabetical union with PR-6)"
-  ],
+  "conflicts_resolved": ["scripts/ci/framework-rosters.json (2-line alphabetical union with PR-6)"],
   "invariants": {
     "reducerSha256": "642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686",
     "fsrsPinPayloadHash": "56099b155f4928fbee57d66e7aaadfc52975698f47bc13f349eda07a75df21c1",

@@ -484,10 +484,7 @@ describe('shared canonical v2-sharded dictionary binding (PR-5.5)', () => {
         return new Response(f.files.get(rel));
       },
     });
-    expect(requested).toEqual([
-      'dictionary-v2/manifest.json',
-      'dictionary-v2/core/kanji.json.gz',
-    ]);
+    expect(requested).toEqual(['dictionary-v2/manifest.json', 'dictionary-v2/core/kanji.json.gz']);
     const dict = await prepareOfflineDictionary(loaded, f.catalog);
     expect(dict.entryCount).toBe(1);
     expect(dict.memoryStats().shardLoads).toBe(0);

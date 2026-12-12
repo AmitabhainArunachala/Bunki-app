@@ -22,10 +22,7 @@
     "scripts/ci/vh-misc-report-contracts.mjs",
     "scripts/ci/vh-misc-report-contracts.test.mjs"
   ],
-  "hot_files_touched": [
-    "package-lock.json",
-    "package.json"
-  ],
+  "hot_files_touched": ["package-lock.json", "package.json"],
   "lockfile_touched": true,
   "conflicts_resolved": [],
   "gates": {
@@ -109,11 +106,7 @@
       "verdict": "APPROVE",
       "blocking": [],
       "reviewedSha": "529862b797697319b2c89203ebbdb7bbd13258c1",
-      "priorBlocksResolved": [
-        "1fd84c727",
-        "f4cd7bf37",
-        "529862b79"
-      ]
+      "priorBlocksResolved": ["1fd84c727", "f4cd7bf37", "529862b79"]
     }
   ],
   "designCriticScreenshots": null,

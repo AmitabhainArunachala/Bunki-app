@@ -36,8 +36,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..');
 const ENGINE_DIR = join(REPO, 'prototypes/corridor/vendor/shared-study-engine');
 
-const FROZEN_REDUCER_SHA256 =
-  '642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686';
+const FROZEN_REDUCER_SHA256 = '642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686';
 const FROZEN_FSRS_PIN_PAYLOAD_HASH =
   '56099b155f4928fbee57d66e7aaadfc52975698f47bc13f349eda07a75df21c1';
 
@@ -449,16 +448,50 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
 
     // --- REAL Corridor authored wordDepth + depthIdentityMatch parity (WITHOUT domainMasteryView delegation!) ---
     const corridorSource = readAuthoredCorridor(join(REPO, 'prototypes/corridor')).source;
-    const corridorAst = ts.createSourceFile('corridor.js', corridorSource, ts.ScriptTarget.Latest, true);
+    const corridorAst = ts.createSourceFile(
+      'corridor.js',
+      corridorSource,
+      ts.ScriptTarget.Latest,
+      true,
+    );
     const CORRIDOR_G2_NAMES = new Set([
-      'DEPTH_ORDER', 'DEPTH_RECALL_R', 'DEPTH_RECALLED_S', 'DEPTH_OWNED_S',
-      'depthRank', 'deeperDepth', 'shallowerDepth', 'encounterIdentity', 'encounterKey',
-      'depthIdentityMatch', 'depthIndexMemo', 'depthIndex', 'depthRetrievability',
-      'notYetReleased', 'wordDepth', 'MET_KEY_MAX', 'MET_KINDS', 'validMetKey',
-      'validMetEntry', 'validMetRoot', 'metReadable', 'KANA_VOWEL_ROWS', 'kanaReadingKey',
-      'KATA_TO_HIRA_OFFSET', 'kataToHira', 'entryKanaIndex', 'wordCardIdentity',
-      'wordAnswerIdentity', 'savedAnswerFor', 'wordSelection', 'nonBlankMeanings',
-      'srsKey', 'srsSchedulerInstant', 'owns', 'plainRecord', 'nonEmptyString', 'finiteNumber',
+      'DEPTH_ORDER',
+      'DEPTH_RECALL_R',
+      'DEPTH_RECALLED_S',
+      'DEPTH_OWNED_S',
+      'depthRank',
+      'deeperDepth',
+      'shallowerDepth',
+      'encounterIdentity',
+      'encounterKey',
+      'depthIdentityMatch',
+      'depthIndexMemo',
+      'depthIndex',
+      'depthRetrievability',
+      'notYetReleased',
+      'wordDepth',
+      'MET_KEY_MAX',
+      'MET_KINDS',
+      'validMetKey',
+      'validMetEntry',
+      'validMetRoot',
+      'metReadable',
+      'KANA_VOWEL_ROWS',
+      'kanaReadingKey',
+      'KATA_TO_HIRA_OFFSET',
+      'kataToHira',
+      'entryKanaIndex',
+      'wordCardIdentity',
+      'wordAnswerIdentity',
+      'savedAnswerFor',
+      'wordSelection',
+      'nonBlankMeanings',
+      'srsKey',
+      'srsSchedulerInstant',
+      'owns',
+      'plainRecord',
+      'nonEmptyString',
+      'finiteNumber',
       'safeJsonValue',
     ]);
     const corridorG2Code = corridorAst.statements
@@ -482,18 +515,28 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
       ['1007', [1007, '馴染み', 'なじみ', 'familiar', ['馴染み'], ['なじみ'], ['familiar']]],
       ['1008', [1008, '確認', 'かくにん', 'confirm', ['確認'], ['かくにん'], ['confirm']]],
       ['1010', [1010, '既知', 'きち', 'known', ['既知'], ['きち'], ['known']]],
-      ['1538330', [1538330, '訳', 'わけ', 'reason', ['訳'], ['わけ', 'やく'], ['reason', 'translation']]],
+      [
+        '1538330',
+        [1538330, '訳', 'わけ', 'reason', ['訳'], ['わけ', 'やく'], ['reason', 'translation']],
+      ],
       ['1600000', [1600000, '橋', 'はし', 'bridge', ['橋'], ['はし'], ['bridge']]],
     ]);
     const corridorCtx = vm.createContext({
-      S: null, Date, Math, JSON, Set, Map, console: { log() {}, warn() {}, error() {} },
+      S: null,
+      Date,
+      Math,
+      JSON,
+      Set,
+      Map,
+      console: { log() {}, warn() {}, error() {} },
       D: { dict: {}, words: {}, kanji: {}, passages: [] },
       scheduler: {
-        get_retrievability: (rawCard, at) => tsScheduler.get_retrievability(
-          { ...rawCard, due: new Date(rawCard.due), last_review: new Date(rawCard.last_review) },
-          at,
-          false,
-        ),
+        get_retrievability: (rawCard, at) =>
+          tsScheduler.get_retrievability(
+            { ...rawCard, due: new Date(rawCard.due), last_review: new Date(rawCard.last_review) },
+            at,
+            false,
+          ),
       },
       dictionaryRowBySeq: (seq) => corridorRows.get(String(seq)) || null,
       dictionaryAnsweredForm: () => false,
@@ -522,16 +565,31 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
       // For fixture 11 (訳 read やく beside わけ #1538330), Corridor marks 訳+やく as unresolved (capped at met, no ring)
       // when #1538330 only has reading わけ; test exact Corridor parity with real met.version=1!
       const cRecord = {
-        taken: [], lists: {}, srs: {}, revlog: [], obslog: [], stats: {}, suspended: {},
-        deepWords: {}, readDone: {}, ...fx.record,
+        taken: [],
+        lists: {},
+        srs: {},
+        revlog: [],
+        obslog: [],
+        stats: {},
+        suspended: {},
+        deepWords: {},
+        readDone: {},
+        ...fx.record,
         met: toCorridorMet(fx.record.met),
       };
-      const node = { t: 'word', id: fx.target.id, seq: fx.target.identity.seq, reading: fx.target.identity.reading };
+      const node = {
+        t: 'word',
+        id: fx.target.id,
+        seq: fx.target.identity.seq,
+        reading: fx.target.identity.reading,
+      };
       const fromCorridor = corridorCtx.__wordDepth(node, cRecord, asOfMs);
       const fromDomain = masteryView(fx.target, cRecord, undefined, asOfMs);
       expect(fromDomain?.depth, `Corridor parity depth ${fx.name}`).toBe(fromCorridor?.depth);
       expect(fromDomain?.kept, `Corridor parity kept ${fx.name}`).toBe(fromCorridor?.kept);
-      expect(fromDomain?.otherKept, `Corridor parity otherKept ${fx.name}`).toBe(fromCorridor?.otherKept);
+      expect(fromDomain?.otherKept, `Corridor parity otherKept ${fx.name}`).toBe(
+        fromCorridor?.otherKept,
+      );
       expect(fromDomain?.cap, `Corridor parity cap ${fx.name}`).toBe(fromCorridor?.cap);
     }
 
@@ -551,7 +609,12 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         met: {
           v: 1,
           entries: {
-            [JSON.stringify([1, 'word', '橋', 'seq', '1600000', null])]: { days: 1, first: 20795, last: 20795, said: null },
+            [JSON.stringify([1, 'word', '橋', 'seq', '1600000', null])]: {
+              days: 1,
+              first: 20795,
+              last: 20795,
+              said: null,
+            },
           },
         },
         srs: {
@@ -624,7 +687,12 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         met: {
           v: 1,
           entries: {
-            'contract:release:1': { days: 2, first: 20790, last: 20795, said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 1 } },
+            'contract:release:1': {
+              days: 2,
+              first: 20790,
+              last: 20795,
+              said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 1 },
+            },
           },
         },
         memoryStates: [
@@ -638,11 +706,32 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
           },
         ],
         gateDecisions: [
-          { eventId: 'ev-0', type: 'ReviewGraded', contractId: 'contract:release:1', admitted: true, effectiveGrade: 'hard', at: isoOffset(-3) },
-          { eventId: 'ev-1', type: 'ReviewGraded', contractId: 'contract:release:1', admitted: true, effectiveGrade: 'good', at: isoOffset(-1) },
+          {
+            eventId: 'ev-0',
+            type: 'ReviewGraded',
+            contractId: 'contract:release:1',
+            admitted: true,
+            effectiveGrade: 'hard',
+            at: isoOffset(-3),
+          },
+          {
+            eventId: 'ev-1',
+            type: 'ReviewGraded',
+            contractId: 'contract:release:1',
+            admitted: true,
+            effectiveGrade: 'good',
+            at: isoOffset(-1),
+          },
         ],
         observations: [
-          { eventId: 'ev-1', type: 'ReviewGraded', tier: 'A', at: isoOffset(-1), contractId: 'contract:release:1', superseded: false },
+          {
+            eventId: 'ev-1',
+            type: 'ReviewGraded',
+            tier: 'A',
+            at: isoOffset(-1),
+            contractId: 'contract:release:1',
+            superseded: false,
+          },
         ],
       },
       undefined,
@@ -657,7 +746,12 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         met: {
           v: 1,
           entries: {
-            'vocab:shared-release': { days: 2, first: 20790, last: 20795, said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 0 } },
+            'vocab:shared-release': {
+              days: 2,
+              first: 20790,
+              last: 20795,
+              said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 0 },
+            },
           },
         },
         tasks: {
@@ -666,7 +760,13 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
           },
         },
         reviews: [
-          { taskKey: 'vocab:shared-release', rawRating: 3, effectiveRating: 3, undoneAt: null, ts: asOfMs - dayMs },
+          {
+            taskKey: 'vocab:shared-release',
+            rawRating: 3,
+            effectiveRating: 3,
+            undoneAt: null,
+            ts: asOfMs - dayMs,
+          },
         ],
       },
       undefined,
@@ -683,7 +783,12 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         met: {
           v: 1,
           entries: {
-            'contract:cursor-bug': { days: 2, first: 20790, last: 20795, said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 5 } },
+            'contract:cursor-bug': {
+              days: 2,
+              first: 20790,
+              last: 20795,
+              said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 5 },
+            },
           },
         },
         memoryStates: [
@@ -698,10 +803,24 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         ],
         gateDecisions: [
           // Index 0 < cursor 5, but occurredAt (-1d) > said.at (-2d) -> MUST release "Not yet"!
-          { eventId: 'ev-after-said', type: 'ReviewGraded', contractId: 'contract:cursor-bug', admitted: true, effectiveGrade: 'good', at: isoOffset(-1) },
+          {
+            eventId: 'ev-after-said',
+            type: 'ReviewGraded',
+            contractId: 'contract:cursor-bug',
+            admitted: true,
+            effectiveGrade: 'good',
+            at: isoOffset(-1),
+          },
         ],
         observations: [
-          { eventId: 'ev-after-said', type: 'ReviewGraded', tier: 'A', at: isoOffset(-1), contractId: 'contract:cursor-bug', superseded: false },
+          {
+            eventId: 'ev-after-said',
+            type: 'ReviewGraded',
+            tier: 'A',
+            at: isoOffset(-1),
+            contractId: 'contract:cursor-bug',
+            superseded: false,
+          },
         ],
       },
       undefined,
@@ -718,7 +837,12 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         met: {
           v: 1,
           entries: {
-            'contract:easy-reject': { days: 2, first: 20790, last: 20795, said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 0 } },
+            'contract:easy-reject': {
+              days: 2,
+              first: 20790,
+              last: 20795,
+              said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 0 },
+            },
           },
         },
         memoryStates: [
@@ -732,10 +856,24 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
           },
         ],
         gateDecisions: [
-          { eventId: 'ev-easy-rej', type: 'ReviewGraded', contractId: 'contract:easy-reject', admitted: false, reason: 'easy_requires_user_confirmation', effectiveGrade: 'easy', at: isoOffset(-1) },
+          {
+            eventId: 'ev-easy-rej',
+            type: 'ReviewGraded',
+            contractId: 'contract:easy-reject',
+            admitted: false,
+            reason: 'easy_requires_user_confirmation',
+            effectiveGrade: 'easy',
+            at: isoOffset(-1),
+          },
         ],
         events: [
-          { eventId: 'ev-easy-rej', type: 'ReviewGraded', contractId: 'contract:easy-reject', grade: 'easy', occurredAt: isoOffset(-1) },
+          {
+            eventId: 'ev-easy-rej',
+            type: 'ReviewGraded',
+            contractId: 'contract:easy-reject',
+            grade: 'easy',
+            occurredAt: isoOffset(-1),
+          },
         ],
       },
       undefined,
@@ -750,7 +888,12 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         met: {
           v: 1,
           entries: {
-            'contract:easy-events-only': { days: 2, first: 20790, last: 20795, said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 0 } },
+            'contract:easy-events-only': {
+              days: 2,
+              first: 20790,
+              last: 20795,
+              said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 0 },
+            },
           },
         },
         memoryStates: [
@@ -764,7 +907,13 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
           },
         ],
         events: [
-          { eventId: 'ev-easy-unconf', type: 'ReviewGraded', contractId: 'contract:easy-events-only', grade: 'easy', occurredAt: isoOffset(-1) },
+          {
+            eventId: 'ev-easy-unconf',
+            type: 'ReviewGraded',
+            contractId: 'contract:easy-events-only',
+            grade: 'easy',
+            occurredAt: isoOffset(-1),
+          },
         ],
       },
       undefined,
@@ -780,7 +929,12 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         met: {
           v: 1,
           entries: {
-            'contract:never-created': { days: 2, first: 20790, last: 20795, said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 0 } },
+            'contract:never-created': {
+              days: 2,
+              first: 20790,
+              last: 20795,
+              said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 0 },
+            },
           },
         },
         memoryStates: [
@@ -794,7 +948,15 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
           },
         ],
         events: [
-          { eventId: 'ev-unknown-easy', type: 'ReviewGraded', contractId: 'contract:never-created', grade: 'easy', userConfirmedEasy: true, tier: 'A', occurredAt: isoOffset(-1) },
+          {
+            eventId: 'ev-unknown-easy',
+            type: 'ReviewGraded',
+            contractId: 'contract:never-created',
+            grade: 'easy',
+            userConfirmedEasy: true,
+            tier: 'A',
+            occurredAt: isoOffset(-1),
+          },
         ],
       },
       undefined,
@@ -809,7 +971,12 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         met: {
           v: 1,
           entries: {
-            'contract:invalid-free': { days: 2, first: 20790, last: 20795, said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 0 } },
+            'contract:invalid-free': {
+              days: 2,
+              first: 20790,
+              last: 20795,
+              said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 0 },
+            },
           },
         },
         memoryStates: [
@@ -833,7 +1000,15 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
             acceptedAnswers: ['invalid-closed-list-on-free'],
             occurredAt: isoOffset(-5),
           },
-          { eventId: 'ev-invalid-easy', type: 'ReviewGraded', contractId: 'contract:invalid-free', grade: 'easy', userConfirmedEasy: true, tier: 'A', occurredAt: isoOffset(-1) },
+          {
+            eventId: 'ev-invalid-easy',
+            type: 'ReviewGraded',
+            contractId: 'contract:invalid-free',
+            grade: 'easy',
+            userConfirmedEasy: true,
+            tier: 'A',
+            occurredAt: isoOffset(-1),
+          },
         ],
       },
       undefined,
@@ -849,7 +1024,12 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         met: {
           v: 1,
           entries: {
-            'vocab:undated-not-yet': { days: 2, first: 20790, last: 20795, said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 0 } },
+            'vocab:undated-not-yet': {
+              days: 2,
+              first: 20790,
+              last: 20795,
+              said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 0 },
+            },
           },
         },
         tasks: {
@@ -879,7 +1059,12 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         text: '周囲の状況を静かに観察した。',
         span: { start: 0, end: 2 },
         sourceRef: { sourceId: 'src-r4-1', kind: 'text' },
-        provenance: { source: 'user_encounter', license: 'user_owned', modificationStatus: 'unmodified', reviewStatus: 'user_reviewed' },
+        provenance: {
+          source: 'user_encounter',
+          license: 'user_owned',
+          modificationStatus: 'unmodified',
+          reviewStatus: 'user_reviewed',
+        },
       },
       {
         eventId: 'ev-r4-contract-1',
@@ -945,7 +1130,12 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
     const makeNotYetMet = (contractId) => ({
       v: 1,
       entries: {
-        [contractId]: { days: 2, first: 20790, last: 20795, said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 0 } },
+        [contractId]: {
+          days: 2,
+          first: 20790,
+          last: 20795,
+          said: { value: 'not-yet', at: asOfMs - 2 * dayMs, cursor: 0 },
+        },
       },
     });
     const r5EventsNoThread = [
@@ -984,16 +1174,29 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
       },
     ];
     const r5ReplayedNoThread = replay(r5EventsNoThread);
-    const r5TargetNoThread = { t: 'task', id: 'kc:孤立語', contractId: 'contract:r5-no-thread', componentId: 'kc:孤立語' };
+    const r5TargetNoThread = {
+      t: 'task',
+      id: 'kc:孤立語',
+      contractId: 'contract:r5-no-thread',
+      componentId: 'kc:孤立語',
+    };
     const r5ViewNoThreadEvents = masteryView(
       r5TargetNoThread,
-      { met: makeNotYetMet('contract:r5-no-thread'), memoryStates: [makeOwnedMemState('contract:r5-no-thread')], events: r5EventsNoThread },
+      {
+        met: makeNotYetMet('contract:r5-no-thread'),
+        memoryStates: [makeOwnedMemState('contract:r5-no-thread')],
+        events: r5EventsNoThread,
+      },
       undefined,
       asOfIso,
     );
     const r5ViewNoThreadReplayed = masteryView(
       r5TargetNoThread,
-      { ...r5ReplayedNoThread, met: makeNotYetMet('contract:r5-no-thread'), memoryStates: [makeOwnedMemState('contract:r5-no-thread')] },
+      {
+        ...r5ReplayedNoThread,
+        met: makeNotYetMet('contract:r5-no-thread'),
+        memoryStates: [makeOwnedMemState('contract:r5-no-thread')],
+      },
       undefined,
       asOfIso,
     );
@@ -1012,7 +1215,12 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         threadId: 'thread-r5-dl',
         text: '区別',
         sourceRef: { sourceId: 'src-r5-dl', kind: 'text' },
-        provenance: { source: 'user_encounter', license: 'user_owned', modificationStatus: 'unmodified', reviewStatus: 'user_reviewed' },
+        provenance: {
+          source: 'user_encounter',
+          license: 'user_owned',
+          modificationStatus: 'unmodified',
+          reviewStatus: 'user_reviewed',
+        },
       },
       {
         eventId: 'ev-r5-dl-prom',
@@ -1060,16 +1268,29 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
       },
     ];
     const r5ReplayedDiscLearn = replay(r5EventsDiscLearn);
-    const r5TargetDiscLearn = { t: 'task', id: 'kc:区別', contractId: 'contract:r5-disc-learn', componentId: 'kc:区別' };
+    const r5TargetDiscLearn = {
+      t: 'task',
+      id: 'kc:区別',
+      contractId: 'contract:r5-disc-learn',
+      componentId: 'kc:区別',
+    };
     const r5ViewDiscLearnEvents = masteryView(
       r5TargetDiscLearn,
-      { met: makeNotYetMet('contract:r5-disc-learn'), memoryStates: [makeOwnedMemState('contract:r5-disc-learn')], events: r5EventsDiscLearn },
+      {
+        met: makeNotYetMet('contract:r5-disc-learn'),
+        memoryStates: [makeOwnedMemState('contract:r5-disc-learn')],
+        events: r5EventsDiscLearn,
+      },
       undefined,
       asOfIso,
     );
     const r5ViewDiscLearnReplayed = masteryView(
       r5TargetDiscLearn,
-      { ...r5ReplayedDiscLearn, met: makeNotYetMet('contract:r5-disc-learn'), memoryStates: [makeOwnedMemState('contract:r5-disc-learn')] },
+      {
+        ...r5ReplayedDiscLearn,
+        met: makeNotYetMet('contract:r5-disc-learn'),
+        memoryStates: [makeOwnedMemState('contract:r5-disc-learn')],
+      },
       undefined,
       asOfIso,
     );
@@ -1089,7 +1310,12 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         text: '余韻',
         // Whole-text capture WITHOUT explicit span!
         sourceRef: { sourceId: 'src-r5-wt', kind: 'text' },
-        provenance: { source: 'user_encounter', license: 'user_owned', modificationStatus: 'unmodified', reviewStatus: 'user_reviewed' },
+        provenance: {
+          source: 'user_encounter',
+          license: 'user_owned',
+          modificationStatus: 'unmodified',
+          reviewStatus: 'user_reviewed',
+        },
       },
       {
         eventId: 'ev-r5-wt-prom',
@@ -1137,16 +1363,29 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
       },
     ];
     const r5ReplayedWholeText = replay(r5EventsWholeText);
-    const r5TargetWholeText = { t: 'task', id: 'kc:余韻', contractId: 'contract:r5-whole-text', componentId: 'kc:余韻' };
+    const r5TargetWholeText = {
+      t: 'task',
+      id: 'kc:余韻',
+      contractId: 'contract:r5-whole-text',
+      componentId: 'kc:余韻',
+    };
     const r5ViewWholeTextEvents = masteryView(
       r5TargetWholeText,
-      { met: makeNotYetMet('contract:r5-whole-text'), memoryStates: [makeOwnedMemState('contract:r5-whole-text')], events: r5EventsWholeText },
+      {
+        met: makeNotYetMet('contract:r5-whole-text'),
+        memoryStates: [makeOwnedMemState('contract:r5-whole-text')],
+        events: r5EventsWholeText,
+      },
       undefined,
       asOfIso,
     );
     const r5ViewWholeTextReplayed = masteryView(
       r5TargetWholeText,
-      { ...r5ReplayedWholeText, met: makeNotYetMet('contract:r5-whole-text'), memoryStates: [makeOwnedMemState('contract:r5-whole-text')] },
+      {
+        ...r5ReplayedWholeText,
+        met: makeNotYetMet('contract:r5-whole-text'),
+        memoryStates: [makeOwnedMemState('contract:r5-whole-text')],
+      },
       undefined,
       asOfIso,
     );
@@ -1233,18 +1472,59 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
     // Round 3 parity bug #5c: Real `@bunki/domain` LookupFrictionLogged & ExposureLogged
     // observations carry `contractId: null` (replay.ts:381,399) and resolve via contracts + events!
     const domainNullContractObservations = masteryView(
-      { t: 'task', id: 'comp:lex-obs-1', contractId: 'contract:obs:1', componentId: 'comp:lex-obs-1' },
+      {
+        t: 'task',
+        id: 'comp:lex-obs-1',
+        contractId: 'contract:obs:1',
+        componentId: 'comp:lex-obs-1',
+      },
       {
         contracts: [{ contractId: 'contract:obs:1', targetComponentId: 'comp:lex-obs-1' }],
         observations: [
-          { eventId: 'ev-lookup-1', type: 'LookupFrictionLogged', tier: null, at: isoOffset(-4), contractId: null, superseded: false },
-          { eventId: 'ev-expose-2', type: 'ExposureLogged', tier: 'D', at: isoOffset(-1), contractId: null, superseded: false },
-          { eventId: 'ev-other-word', type: 'LookupFrictionLogged', tier: null, at: isoOffset(-2), contractId: null, superseded: false },
+          {
+            eventId: 'ev-lookup-1',
+            type: 'LookupFrictionLogged',
+            tier: null,
+            at: isoOffset(-4),
+            contractId: null,
+            superseded: false,
+          },
+          {
+            eventId: 'ev-expose-2',
+            type: 'ExposureLogged',
+            tier: 'D',
+            at: isoOffset(-1),
+            contractId: null,
+            superseded: false,
+          },
+          {
+            eventId: 'ev-other-word',
+            type: 'LookupFrictionLogged',
+            tier: null,
+            at: isoOffset(-2),
+            contractId: null,
+            superseded: false,
+          },
         ],
         events: [
-          { eventId: 'ev-lookup-1', type: 'LookupFrictionLogged', occurredAt: isoOffset(-4), targetRef: { targetType: 'component', targetId: 'comp:lex-obs-1' } },
-          { eventId: 'ev-expose-2', type: 'ExposureLogged', occurredAt: isoOffset(-1), componentIds: ['comp:lex-obs-1', 'comp:other'] },
-          { eventId: 'ev-other-word', type: 'LookupFrictionLogged', occurredAt: isoOffset(-2), targetRef: { targetType: 'component', targetId: 'comp:unrelated' } },
+          {
+            eventId: 'ev-lookup-1',
+            type: 'LookupFrictionLogged',
+            occurredAt: isoOffset(-4),
+            targetRef: { targetType: 'component', targetId: 'comp:lex-obs-1' },
+          },
+          {
+            eventId: 'ev-expose-2',
+            type: 'ExposureLogged',
+            occurredAt: isoOffset(-1),
+            componentIds: ['comp:lex-obs-1', 'comp:other'],
+          },
+          {
+            eventId: 'ev-other-word',
+            type: 'LookupFrictionLogged',
+            occurredAt: isoOffset(-2),
+            targetRef: { targetType: 'component', targetId: 'comp:unrelated' },
+          },
         ],
       },
       undefined,
@@ -1548,15 +1828,13 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
     expect(qB.ordered.map((c) => c.taskKey)).toEqual(qA.ordered.map((c) => c.taskKey));
   });
 
-  it(
-    'real Chromium 390x844 UI proof: sticky word-sheet footer, 1-4 key suppression, ungraded Practice once scroll restore, Reading Encounters dedupe & Drafts historical preview',
-    async () => {
-      let browser;
-      const server = createServer((req, res) => {
-        const url = new URL(req.url || '/', 'http://127.0.0.1');
-        if (url.pathname === '/__harness.html') {
-          res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-          res.end(`<!doctype html>
+  it('real Chromium 390x844 UI proof: sticky word-sheet footer, 1-4 key suppression, ungraded Practice once scroll restore, Reading Encounters dedupe & Drafts historical preview', async () => {
+    let browser;
+    const server = createServer((req, res) => {
+      const url = new URL(req.url || '/', 'http://127.0.0.1');
+      if (url.pathname === '/__harness.html') {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+        res.end(`<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
@@ -1818,334 +2096,436 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
   </script>
 </body>
 </html>`);
-          return;
-        }
-        const safePath = resolve(ENGINE_DIR, '.' + url.pathname);
-        if (!safePath.startsWith(ENGINE_DIR + sep) || !existsSync(safePath)) {
-          res.writeHead(404);
-          res.end('not found');
-          return;
-        }
-        res.writeHead(200, {
-          'content-type': MIME[extname(safePath)] || 'application/octet-stream',
-        });
-        res.end(readFileSync(safePath));
+        return;
+      }
+      const safePath = resolve(ENGINE_DIR, '.' + url.pathname);
+      if (!safePath.startsWith(ENGINE_DIR + sep) || !existsSync(safePath)) {
+        res.writeHead(404);
+        res.end('not found');
+        return;
+      }
+      res.writeHead(200, {
+        'content-type': MIME[extname(safePath)] || 'application/octet-stream',
+      });
+      res.end(readFileSync(safePath));
+    });
+
+    await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
+    const port = server.address().port;
+    const origin = `http://127.0.0.1:${port}`;
+
+    try {
+      browser = await chromium.launch({ headless: true });
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const page = await context.newPage();
+      page.setDefaultTimeout(5000);
+      const pageErrors = [];
+      const consoleErrors = [];
+      page.on('pageerror', (err) => pageErrors.push(err.message));
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') consoleErrors.push(msg.text());
       });
 
-      await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
-      const port = server.address().port;
-      const origin = `http://127.0.0.1:${port}`;
-
+      await page.goto(`${origin}/__harness.html`);
       try {
-        browser = await chromium.launch({ headless: true });
-        const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
-        const page = await context.newPage();
-        page.setDefaultTimeout(5000);
-        const pageErrors = [];
-        const consoleErrors = [];
-        page.on('pageerror', (err) => pageErrors.push(err.message));
-        page.on('console', (msg) => {
-          if (msg.type() === 'error') consoleErrors.push(msg.text());
-        });
-
-        await page.goto(`${origin}/__harness.html`);
-        try {
-          await page.waitForFunction(() => Boolean(window.__PR5B__?.app), { timeout: 5000 });
-        } catch (err) {
-          throw new Error(
-            `Harness failed to boot: ${err.message} | pageErrors=${JSON.stringify(pageErrors)} | consoleErrors=${JSON.stringify(consoleErrors)}`,
-            { cause: err },
-          );
-        }
-
-        // 1. Start study & reveal card
-        await page.click('[data-start]');
-        await page.waitForSelector('[data-card]');
-        await page.click('[data-reveal]');
-        await page.waitForSelector('[data-grade="3"]');
-
-        // DESIGN-LAW.md legibility floor check on primary kanji & interactive words
-        const typography = await page.evaluate(() => {
-          const headword = document.querySelector('.term-block h1, [data-card] h1, .headword');
-          const wordBtn = document.querySelector('[data-word]');
-          const headSize = headword ? parseFloat(getComputedStyle(headword).fontSize) : 0;
-          const wordSize = wordBtn ? parseFloat(getComputedStyle(wordBtn).fontSize) : 0;
-          return {
-            headSize,
-            wordSize,
-            overflowX: document.documentElement.scrollWidth > window.innerWidth,
-          };
-        });
-        expect(typography.overflowX).toBe(false);
-        expect(typography.headSize).toBeGreaterThanOrEqual(28);
-        expect(typography.wordSize).toBeGreaterThanOrEqual(18);
-
-        // 2. Open word popover on a mid-passage 研究者 token (leaving .study-card scrolled!)
-        await page.locator('[data-word]', { hasText: '研究者' }).nth(8).click();
-        await page.waitForSelector('.word-popover .word-popover-footer');
-
-        // Scroll .study-card to an explicit non-zero position right before opening Practice once
-        const scrollBefore = await page.evaluate(() => {
-          const card = document.querySelector('.study-card');
-          const mainEl = document.querySelector('main');
-          if (card && card.scrollHeight > card.clientHeight + 20) {
-            card.scrollTop = 140;
-            return { target: 'card', value: Math.round(card.scrollTop) };
-          }
-          if (mainEl && mainEl.scrollHeight > mainEl.clientHeight + 20) {
-            mainEl.scrollTop = 140;
-            return { target: 'main', value: Math.round(mainEl.scrollTop) };
-          }
-          window.scrollTo(0, 140);
-          return { target: 'window', value: Math.round(window.scrollY) };
-        });
-        expect(scrollBefore.value).toBeGreaterThan(0);
-
-        const footerCheck = await page.evaluate(() => {
-          const pop = document.querySelector('.word-popover');
-          const footer = document.querySelector('.word-popover-footer');
-          if (!pop || !footer) return null;
-          pop.scrollTop = pop.scrollHeight;
-          const popRect = pop.getBoundingClientRect();
-          const footRect = footer.getBoundingClientRect();
-          const style = getComputedStyle(footer);
-          const visibleText = pop.innerText;
-          const epistemicCount = pop.querySelectorAll('.capture-actions button').length;
-          return {
-            position: style.position,
-            bottom: style.bottom,
-            footLeft: footRect.left,
-            footRight: footRect.right,
-            footBottom: footRect.bottom,
-            footHeight: footRect.height,
-            popBottom: popRect.bottom,
-            overflowX: document.documentElement.scrollWidth > window.innerWidth,
-            hasRawInternalId: /\b(?:vocab:|grammar:|taskKey|cmdId)\b/.test(visibleText),
-            epistemicCount,
-            hasPracticeOnce: Boolean(footer.querySelector('[data-word-action="practice-once"]')),
-            hasStudyNext: Boolean(footer.querySelector('[data-word-action="study-next"]')),
-            hasSkip: Boolean(footer.querySelector('[data-word-action="skip"]')),
-          };
-        });
-        expect(footerCheck).toBeTruthy();
-        expect(footerCheck.position).toBe('sticky');
-        expect(footerCheck.footHeight).toBeGreaterThan(0);
-        expect(footerCheck.footRight).toBeLessThanOrEqual(390.5);
-        expect(footerCheck.footBottom).toBeLessThanOrEqual(844.5);
-        expect(footerCheck.overflowX).toBe(false);
-        expect(footerCheck.hasRawInternalId).toBe(false);
-        expect(footerCheck.epistemicCount).toBe(3);
-        expect(footerCheck.hasPracticeOnce).toBe(true);
-        expect(footerCheck.hasStudyNext).toBe(true);
-        expect(footerCheck.hasSkip).toBe(true);
-
-        // 3. Strictly suppress 1-4 FSRS rating keys while word popover is open
-        for (const key of ['1', '2', '3', '4']) {
-          await page.keyboard.press(key);
-        }
-        const reviewsAfterPopoverKeys = await page.evaluate(
-          () => window.__PR5B__.backend.readProjection().reviews.length,
+        await page.waitForFunction(() => Boolean(window.__PR5B__?.app), { timeout: 5000 });
+      } catch (err) {
+        throw new Error(
+          `Harness failed to boot: ${err.message} | pageErrors=${JSON.stringify(pageErrors)} | consoleErrors=${JSON.stringify(consoleErrors)}`,
+          { cause: err },
         );
-        expect(reviewsAfterPopoverKeys).toBe(0);
-
-        // 4. Launch voluntary ungraded Practice once -> Rehearsal + Transfer Check + 1-4 suppression + scroll restore
-        await page.click('[data-word-action="practice-once"]');
-        await page.waitForSelector('[data-practice-once-modal]');
-        for (const key of ['1', '2', '3', '4']) {
-          await page.keyboard.press(key);
-        }
-        const practiceState = await page.evaluate(() => {
-          const modal = document.querySelector('[data-practice-once-modal]');
-          return {
-            modeBadge: modal?.querySelector('[data-practice-mode]')?.getAttribute('data-practice-mode'),
-            hasRehearsalTab: Boolean(modal?.querySelector('[data-practice-switch="rehearsal"]')),
-            hasTransferTab: Boolean(modal?.querySelector('[data-practice-switch="transfer"]')),
-            answerHiddenInitially: !modal?.querySelector('[data-practice-once-answer]'),
-            hasRevealButton: Boolean(modal?.querySelector('[data-practice-once-reveal]')),
-          };
-        });
-        expect(practiceState.modeBadge).toBe('rehearsal');
-        expect(practiceState.hasRehearsalTab).toBe(true);
-        expect(practiceState.hasTransferTab).toBe(true);
-        expect(practiceState.answerHiddenInitially).toBe(true);
-        expect(practiceState.hasRevealButton).toBe(true);
-
-        await page.click('[data-practice-once-reveal]');
-        const glossVisibleAfterReveal = await page.evaluate(() =>
-          Boolean(document.querySelector('[data-practice-once-answer]')),
-        );
-        expect(glossVisibleAfterReveal).toBe(true);
-
-        await page.click('[data-practice-switch="transfer"]');
-        const transferLabelled = await page.evaluate(
-          () => document.querySelector('[data-practice-mode]')?.getAttribute('data-practice-mode') === 'transfer',
-        );
-        expect(transferLabelled).toBe(true);
-
-        // Perturb scroll while Practice once modal is open to prove closePracticeOnce actively restores it!
-        await page.evaluate((target) => {
-          if (target === 'card') {
-            const c = document.querySelector('.study-card');
-            if (c) c.scrollTop = 0;
-          } else if (target === 'main') {
-            const m = document.querySelector('main');
-            if (m) m.scrollTop = 0;
-          } else {
-            window.scrollTo(0, 0);
-          }
-        }, scrollBefore.target);
-
-        await page.click('[data-practice-once-close]');
-        await page.waitForFunction(() => !document.querySelector('[data-practice-once-modal]'));
-
-        const afterPractice = await page.evaluate((target) => {
-          const scrollVal =
-            target === 'card'
-              ? Math.round(document.querySelector('.study-card')?.scrollTop || 0)
-              : target === 'main'
-                ? Math.round(document.querySelector('main')?.scrollTop || 0)
-                : Math.round(window.scrollY);
-          return {
-            scrollVal,
-            reviewCount: window.__PR5B__.backend.readProjection().reviews.length,
-            introCount: Object.keys(window.__PR5B__.backend.readProjection().introductions).length,
-          };
-        }, scrollBefore.target);
-        expect(afterPractice.reviewCount).toBe(0);
-        expect(afterPractice.introCount).toBe(0);
-        expect(Math.abs(afterPractice.scrollVal - scrollBefore.value)).toBeLessThanOrEqual(2);
-
-        // 5. Navigate to Words -> Reading Encounters (dedupe same-passage repeat taps into 1 row!)
-        await page.evaluate(() => window.__PR5B__.app.navigate('words'));
-        await page.waitForSelector('[data-words-tab="encounters"]');
-        await page.click('[data-words-tab="encounters"]');
-        await page.waitForSelector('[data-reading-encounters]');
-
-        const encounterRows = await page.evaluate(() => {
-          const rows = [...document.querySelectorAll('[data-encounter-row]')];
-          const researcherRows = rows.filter((el) => el.dataset.encounterSurface === '研究者');
-          return {
-            researcherRowCount: researcherRows.length,
-            researcherTapCount: Number(researcherRows[0]?.dataset.encounterCount || 0),
-          };
-        });
-        expect(encounterRows.researcherRowCount).toBe(1);
-        // 2 seeded captures + 1 live lookup click on 研究者 in the same passage -> 1 deduplicated row with count 3
-        expect(encounterRows.researcherTapCount).toBe(3);
-
-        // 6. Words -> Drafts: edit-invalidates-review + 4 dispositions + selectable 73->65 historical preview
-        await page.click('[data-words-tab="drafts"]');
-        await page.waitForSelector('[data-words-drafts]');
-
-        const draftsCheck = await page.evaluate(() => {
-          const card = document.querySelector('[data-draft-card="draft-1"]');
-          const actions = [...document.querySelectorAll('[data-draft-action]')].map(
-            (el) => el.dataset.draftAction,
-          );
-          const preview = document.querySelector('[data-historical-preview]');
-          const checkboxes = [...document.querySelectorAll('[data-historical-select]')];
-          return {
-            hasCard: Boolean(card),
-            actions,
-            hasPreview: Boolean(preview),
-            distinctSurfaceCheckboxes: checkboxes.length,
-          };
-        });
-        expect(draftsCheck.hasCard).toBe(true);
-        expect(draftsCheck.actions).toEqual([
-          'save',
-          'add-to-study',
-          'save-and-study-next',
-          'discard',
-        ]);
-        expect(draftsCheck.hasPreview).toBe(true);
-        expect(draftsCheck.distinctSurfaceCheckboxes).toBe(65);
-
-        // Real inline draft editor: open form, edit fields, save edit -> invalidates review & locks actions!
-        await page.click('[data-draft-edit="draft-1"]');
-        await page.waitForSelector('[data-draft-editor="draft-1"]');
-        await page.fill('[data-draft-editor="draft-1"] [data-draft-field="meaning"]', 'to take shelter from sudden rain');
-        await page.fill('[data-draft-editor="draft-1"] [data-draft-field="example"]', '急な雨で駅の前で雨宿りした。');
-        await page.click('[data-draft-save-edit="draft-1"]');
-        await page.waitForSelector('[data-draft-editor="draft-1"]', { state: 'detached' });
-        const afterEdit = await page.evaluate(() => {
-          const card = document.querySelector('[data-draft-card="draft-1"]');
-          return {
-            editorClosed: !document.querySelector('[data-draft-editor="draft-1"]'),
-            updatedText: card?.innerText || '',
-            invalidated: card?.dataset.reviewInvalidated === 'true',
-            warningShown: Boolean(card?.querySelector('[data-edit-invalidated-review]')),
-            saveDisabled: Boolean(card?.querySelector('[data-draft-action="save"]')?.disabled),
-            addDisabled: Boolean(card?.querySelector('[data-draft-action="add-to-study"]')?.disabled),
-            studyNextDisabled: Boolean(
-              card?.querySelector('[data-draft-action="save-and-study-next"]')?.disabled,
-            ),
-          };
-        });
-        expect(afterEdit.editorClosed).toBe(true);
-        expect(afterEdit.updatedText).toContain('to take shelter from sudden rain');
-        expect(afterEdit.updatedText).toContain('急な雨で駅の前で雨宿りした。');
-        expect(afterEdit.invalidated).toBe(true);
-        expect(afterEdit.warningShown).toBe(true);
-        expect(afterEdit.saveDisabled).toBe(true);
-        expect(afterEdit.addDisabled).toBe(true);
-        expect(afterEdit.studyNextDisabled).toBe(true);
-
-        // One-time historical preview dismissal persists and does not resurface unselected rows!
-        await page.click('[data-historical-dismiss]');
-        await page.waitForSelector('[data-historical-preview]', { state: 'detached' });
-        const afterDismiss = await page.evaluate(() => Boolean(document.querySelector('[data-historical-preview]')));
-        expect(afterDismiss).toBe(false);
-        await page.click('[data-words-tab="encounters"]');
-        await page.click('[data-words-tab="drafts"]');
-        const stillDismissed = await page.evaluate(() => Boolean(document.querySelector('[data-historical-preview]')));
-        expect(stillDismissed).toBe(false);
-
-        expect(pageErrors).toEqual([]);
-      } finally {
-        await browser?.close();
-        server.closeAllConnections?.();
-        await new Promise((resolveClose) => server.close(() => resolveClose()));
       }
-    },
-    30_000,
-  );
+
+      // 1. Start study & reveal card
+      await page.click('[data-start]');
+      await page.waitForSelector('[data-card]');
+      await page.click('[data-reveal]');
+      await page.waitForSelector('[data-grade="3"]');
+
+      // DESIGN-LAW.md legibility floor check on primary kanji & interactive words
+      const typography = await page.evaluate(() => {
+        const headword = document.querySelector('.term-block h1, [data-card] h1, .headword');
+        const wordBtn = document.querySelector('[data-word]');
+        const headSize = headword ? parseFloat(getComputedStyle(headword).fontSize) : 0;
+        const wordSize = wordBtn ? parseFloat(getComputedStyle(wordBtn).fontSize) : 0;
+        return {
+          headSize,
+          wordSize,
+          overflowX: document.documentElement.scrollWidth > window.innerWidth,
+        };
+      });
+      expect(typography.overflowX).toBe(false);
+      expect(typography.headSize).toBeGreaterThanOrEqual(28);
+      expect(typography.wordSize).toBeGreaterThanOrEqual(18);
+
+      // 2. Open word popover on a mid-passage 研究者 token (leaving .study-card scrolled!)
+      await page.locator('[data-word]', { hasText: '研究者' }).nth(8).click();
+      await page.waitForSelector('.word-popover .word-popover-footer');
+
+      // Scroll .study-card to an explicit non-zero position right before opening Practice once
+      const scrollBefore = await page.evaluate(() => {
+        const card = document.querySelector('.study-card');
+        const mainEl = document.querySelector('main');
+        if (card && card.scrollHeight > card.clientHeight + 20) {
+          card.scrollTop = 140;
+          return { target: 'card', value: Math.round(card.scrollTop) };
+        }
+        if (mainEl && mainEl.scrollHeight > mainEl.clientHeight + 20) {
+          mainEl.scrollTop = 140;
+          return { target: 'main', value: Math.round(mainEl.scrollTop) };
+        }
+        window.scrollTo(0, 140);
+        return { target: 'window', value: Math.round(window.scrollY) };
+      });
+      expect(scrollBefore.value).toBeGreaterThan(0);
+
+      const footerCheck = await page.evaluate(() => {
+        const pop = document.querySelector('.word-popover');
+        const footer = document.querySelector('.word-popover-footer');
+        if (!pop || !footer) return null;
+        pop.scrollTop = pop.scrollHeight;
+        const popRect = pop.getBoundingClientRect();
+        const footRect = footer.getBoundingClientRect();
+        const style = getComputedStyle(footer);
+        const visibleText = pop.innerText;
+        const epistemicCount = pop.querySelectorAll('.capture-actions button').length;
+        return {
+          position: style.position,
+          bottom: style.bottom,
+          footLeft: footRect.left,
+          footRight: footRect.right,
+          footBottom: footRect.bottom,
+          footHeight: footRect.height,
+          popBottom: popRect.bottom,
+          overflowX: document.documentElement.scrollWidth > window.innerWidth,
+          hasRawInternalId: /\b(?:vocab:|grammar:|taskKey|cmdId)\b/.test(visibleText),
+          epistemicCount,
+          hasPracticeOnce: Boolean(footer.querySelector('[data-word-action="practice-once"]')),
+          hasStudyNext: Boolean(footer.querySelector('[data-word-action="study-next"]')),
+          hasSkip: Boolean(footer.querySelector('[data-word-action="skip"]')),
+        };
+      });
+      expect(footerCheck).toBeTruthy();
+      expect(footerCheck.position).toBe('sticky');
+      expect(footerCheck.footHeight).toBeGreaterThan(0);
+      expect(footerCheck.footRight).toBeLessThanOrEqual(390.5);
+      expect(footerCheck.footBottom).toBeLessThanOrEqual(844.5);
+      expect(footerCheck.overflowX).toBe(false);
+      expect(footerCheck.hasRawInternalId).toBe(false);
+      expect(footerCheck.epistemicCount).toBe(3);
+      expect(footerCheck.hasPracticeOnce).toBe(true);
+      expect(footerCheck.hasStudyNext).toBe(true);
+      expect(footerCheck.hasSkip).toBe(true);
+
+      // 3. Strictly suppress 1-4 FSRS rating keys while word popover is open
+      for (const key of ['1', '2', '3', '4']) {
+        await page.keyboard.press(key);
+      }
+      const reviewsAfterPopoverKeys = await page.evaluate(
+        () => window.__PR5B__.backend.readProjection().reviews.length,
+      );
+      expect(reviewsAfterPopoverKeys).toBe(0);
+
+      // 4. Launch voluntary ungraded Practice once -> Rehearsal + Transfer Check + 1-4 suppression + scroll restore
+      await page.click('[data-word-action="practice-once"]');
+      await page.waitForSelector('[data-practice-once-modal]');
+      for (const key of ['1', '2', '3', '4']) {
+        await page.keyboard.press(key);
+      }
+      const practiceState = await page.evaluate(() => {
+        const modal = document.querySelector('[data-practice-once-modal]');
+        return {
+          modeBadge: modal
+            ?.querySelector('[data-practice-mode]')
+            ?.getAttribute('data-practice-mode'),
+          hasRehearsalTab: Boolean(modal?.querySelector('[data-practice-switch="rehearsal"]')),
+          hasTransferTab: Boolean(modal?.querySelector('[data-practice-switch="transfer"]')),
+          answerHiddenInitially: !modal?.querySelector('[data-practice-once-answer]'),
+          hasRevealButton: Boolean(modal?.querySelector('[data-practice-once-reveal]')),
+        };
+      });
+      expect(practiceState.modeBadge).toBe('rehearsal');
+      expect(practiceState.hasRehearsalTab).toBe(true);
+      expect(practiceState.hasTransferTab).toBe(true);
+      expect(practiceState.answerHiddenInitially).toBe(true);
+      expect(practiceState.hasRevealButton).toBe(true);
+
+      await page.click('[data-practice-once-reveal]');
+      const glossVisibleAfterReveal = await page.evaluate(() =>
+        Boolean(document.querySelector('[data-practice-once-answer]')),
+      );
+      expect(glossVisibleAfterReveal).toBe(true);
+
+      await page.click('[data-practice-switch="transfer"]');
+      const transferLabelled = await page.evaluate(
+        () =>
+          document.querySelector('[data-practice-mode]')?.getAttribute('data-practice-mode') ===
+          'transfer',
+      );
+      expect(transferLabelled).toBe(true);
+
+      // Perturb scroll while Practice once modal is open to prove closePracticeOnce actively restores it!
+      await page.evaluate((target) => {
+        if (target === 'card') {
+          const c = document.querySelector('.study-card');
+          if (c) c.scrollTop = 0;
+        } else if (target === 'main') {
+          const m = document.querySelector('main');
+          if (m) m.scrollTop = 0;
+        } else {
+          window.scrollTo(0, 0);
+        }
+      }, scrollBefore.target);
+
+      await page.click('[data-practice-once-close]');
+      await page.waitForFunction(() => !document.querySelector('[data-practice-once-modal]'));
+
+      const afterPractice = await page.evaluate((target) => {
+        const scrollVal =
+          target === 'card'
+            ? Math.round(document.querySelector('.study-card')?.scrollTop || 0)
+            : target === 'main'
+              ? Math.round(document.querySelector('main')?.scrollTop || 0)
+              : Math.round(window.scrollY);
+        return {
+          scrollVal,
+          reviewCount: window.__PR5B__.backend.readProjection().reviews.length,
+          introCount: Object.keys(window.__PR5B__.backend.readProjection().introductions).length,
+        };
+      }, scrollBefore.target);
+      expect(afterPractice.reviewCount).toBe(0);
+      expect(afterPractice.introCount).toBe(0);
+      expect(Math.abs(afterPractice.scrollVal - scrollBefore.value)).toBeLessThanOrEqual(2);
+
+      // 5. Navigate to Words -> Reading Encounters (dedupe same-passage repeat taps into 1 row!)
+      await page.evaluate(() => window.__PR5B__.app.navigate('words'));
+      await page.waitForSelector('[data-words-tab="encounters"]');
+      await page.click('[data-words-tab="encounters"]');
+      await page.waitForSelector('[data-reading-encounters]');
+
+      const encounterRows = await page.evaluate(() => {
+        const rows = [...document.querySelectorAll('[data-encounter-row]')];
+        const researcherRows = rows.filter((el) => el.dataset.encounterSurface === '研究者');
+        return {
+          researcherRowCount: researcherRows.length,
+          researcherTapCount: Number(researcherRows[0]?.dataset.encounterCount || 0),
+        };
+      });
+      expect(encounterRows.researcherRowCount).toBe(1);
+      // 2 seeded captures + 1 live lookup click on 研究者 in the same passage -> 1 deduplicated row with count 3
+      expect(encounterRows.researcherTapCount).toBe(3);
+
+      // 6. Words -> Drafts: edit-invalidates-review + 4 dispositions + selectable 73->65 historical preview
+      await page.click('[data-words-tab="drafts"]');
+      await page.waitForSelector('[data-words-drafts]');
+
+      const draftsCheck = await page.evaluate(() => {
+        const card = document.querySelector('[data-draft-card="draft-1"]');
+        const actions = [...document.querySelectorAll('[data-draft-action]')].map(
+          (el) => el.dataset.draftAction,
+        );
+        const preview = document.querySelector('[data-historical-preview]');
+        const checkboxes = [...document.querySelectorAll('[data-historical-select]')];
+        return {
+          hasCard: Boolean(card),
+          actions,
+          hasPreview: Boolean(preview),
+          distinctSurfaceCheckboxes: checkboxes.length,
+        };
+      });
+      expect(draftsCheck.hasCard).toBe(true);
+      expect(draftsCheck.actions).toEqual([
+        'save',
+        'add-to-study',
+        'save-and-study-next',
+        'discard',
+      ]);
+      expect(draftsCheck.hasPreview).toBe(true);
+      expect(draftsCheck.distinctSurfaceCheckboxes).toBe(65);
+
+      // Real inline draft editor: open form, edit fields, save edit -> invalidates review & locks actions!
+      await page.click('[data-draft-edit="draft-1"]');
+      await page.waitForSelector('[data-draft-editor="draft-1"]');
+      await page.fill(
+        '[data-draft-editor="draft-1"] [data-draft-field="meaning"]',
+        'to take shelter from sudden rain',
+      );
+      await page.fill(
+        '[data-draft-editor="draft-1"] [data-draft-field="example"]',
+        '急な雨で駅の前で雨宿りした。',
+      );
+      await page.click('[data-draft-save-edit="draft-1"]');
+      await page.waitForSelector('[data-draft-editor="draft-1"]', { state: 'detached' });
+      const afterEdit = await page.evaluate(() => {
+        const card = document.querySelector('[data-draft-card="draft-1"]');
+        return {
+          editorClosed: !document.querySelector('[data-draft-editor="draft-1"]'),
+          updatedText: card?.innerText || '',
+          invalidated: card?.dataset.reviewInvalidated === 'true',
+          warningShown: Boolean(card?.querySelector('[data-edit-invalidated-review]')),
+          saveDisabled: Boolean(card?.querySelector('[data-draft-action="save"]')?.disabled),
+          addDisabled: Boolean(card?.querySelector('[data-draft-action="add-to-study"]')?.disabled),
+          studyNextDisabled: Boolean(
+            card?.querySelector('[data-draft-action="save-and-study-next"]')?.disabled,
+          ),
+        };
+      });
+      expect(afterEdit.editorClosed).toBe(true);
+      expect(afterEdit.updatedText).toContain('to take shelter from sudden rain');
+      expect(afterEdit.updatedText).toContain('急な雨で駅の前で雨宿りした。');
+      expect(afterEdit.invalidated).toBe(true);
+      expect(afterEdit.warningShown).toBe(true);
+      expect(afterEdit.saveDisabled).toBe(true);
+      expect(afterEdit.addDisabled).toBe(true);
+      expect(afterEdit.studyNextDisabled).toBe(true);
+
+      // One-time historical preview dismissal persists and does not resurface unselected rows!
+      await page.click('[data-historical-dismiss]');
+      await page.waitForSelector('[data-historical-preview]', { state: 'detached' });
+      const afterDismiss = await page.evaluate(() =>
+        Boolean(document.querySelector('[data-historical-preview]')),
+      );
+      expect(afterDismiss).toBe(false);
+      await page.click('[data-words-tab="encounters"]');
+      await page.click('[data-words-tab="drafts"]');
+      const stillDismissed = await page.evaluate(() =>
+        Boolean(document.querySelector('[data-historical-preview]')),
+      );
+      expect(stillDismissed).toBe(false);
+
+      expect(pageErrors).toEqual([]);
+    } finally {
+      await browser?.close();
+      server.closeAllConnections?.();
+      await new Promise((resolveClose) => server.close(() => resolveClose()));
+    }
+  }, 30_000);
 
   it('Bunki createBunkiStudyAdapter wires live Intent Journal directly into backend.queue()', async () => {
-    const fsrsPin = JSON.parse(readFileSync(join(ENGINE_DIR, 'client/vendor/fsrs-pin.json'), 'utf8'));
+    const fsrsPin = JSON.parse(
+      readFileSync(join(ENGINE_DIR, 'client/vendor/fsrs-pin.json'), 'utf8'),
+    );
     const k1 = '["n-b1","vocabulary.read.v1","p-b1"]';
     const k2 = '["n-b2","vocabulary.read.v1","p-b2"]';
     const k3 = '["n-b3","vocabulary.read.v1","p-b3"]';
     const registry = {
       tasks: [
-        { taskKey: k1, noteGuid: 'n-b1', contractId: 'vocabulary.read.v1', passageId: 'p-b1', lexemeId: 'lex-b1' },
-        { taskKey: k2, noteGuid: 'n-b2', contractId: 'vocabulary.read.v1', passageId: 'p-b2', lexemeId: 'lex-b2' },
-        { taskKey: k3, noteGuid: 'n-b3', contractId: 'vocabulary.read.v1', passageId: 'p-b3', lexemeId: 'lex-b3' },
+        {
+          taskKey: k1,
+          noteGuid: 'n-b1',
+          contractId: 'vocabulary.read.v1',
+          passageId: 'p-b1',
+          lexemeId: 'lex-b1',
+        },
+        {
+          taskKey: k2,
+          noteGuid: 'n-b2',
+          contractId: 'vocabulary.read.v1',
+          passageId: 'p-b2',
+          lexemeId: 'lex-b2',
+        },
+        {
+          taskKey: k3,
+          noteGuid: 'n-b3',
+          contractId: 'vocabulary.read.v1',
+          passageId: 'p-b3',
+          lexemeId: 'lex-b3',
+        },
       ],
       notes: ['n-b1', 'n-b2', 'n-b3'].map((noteGuid) => ({ noteGuid, module: 'n2' })),
-      passages: ['p-b1', 'p-b2', 'p-b3'].map((passageId) => ({ passageId, sourceJaSha256: `rev-${passageId}` })),
+      passages: ['p-b1', 'p-b2', 'p-b3'].map((passageId) => ({
+        passageId,
+        sourceJaSha256: `rev-${passageId}`,
+      })),
     };
     const catalog = [
-      { taskKey: k1, noteGuid: 'n-b1', contractId: 'vocabulary.read.v1', passageId: 'p-b1', module: 'n2', term: '一番', reading: 'いちばん', meaning: 'first', ja: '一番。', en: 'First.', contentReady: true },
-      { taskKey: k2, noteGuid: 'n-b2', contractId: 'vocabulary.read.v1', passageId: 'p-b2', module: 'n2', term: '二番', reading: 'にばん', meaning: 'second', ja: '二番。', en: 'Second.', contentReady: true },
-      { taskKey: k3, noteGuid: 'n-b3', contractId: 'vocabulary.read.v1', passageId: 'p-b3', module: 'n2', term: '三番', reading: 'さんばん', meaning: 'third', ja: '三番。', en: 'Third.', contentReady: true },
+      {
+        taskKey: k1,
+        noteGuid: 'n-b1',
+        contractId: 'vocabulary.read.v1',
+        passageId: 'p-b1',
+        module: 'n2',
+        term: '一番',
+        reading: 'いちばん',
+        meaning: 'first',
+        ja: '一番。',
+        en: 'First.',
+        contentReady: true,
+      },
+      {
+        taskKey: k2,
+        noteGuid: 'n-b2',
+        contractId: 'vocabulary.read.v1',
+        passageId: 'p-b2',
+        module: 'n2',
+        term: '二番',
+        reading: 'にばん',
+        meaning: 'second',
+        ja: '二番。',
+        en: 'Second.',
+        contentReady: true,
+      },
+      {
+        taskKey: k3,
+        noteGuid: 'n-b3',
+        contractId: 'vocabulary.read.v1',
+        passageId: 'p-b3',
+        module: 'n2',
+        term: '三番',
+        reading: 'さんばん',
+        meaning: 'third',
+        ja: '三番。',
+        en: 'Third.',
+        contentReady: true,
+      },
     ];
     const t0 = Date.parse('2026-12-09T09:00:00Z');
     const backing = new Map();
-    const intentStorage = { getItem: (k) => backing.get(k) ?? null, setItem: (k, v) => backing.set(k, v) };
+    const intentStorage = {
+      getItem: (k) => backing.get(k) ?? null,
+      setItem: (k, v) => backing.set(k, v),
+    };
     const adapter = await createBunkiStudyAdapter({
       content: { registry, pin: fsrsPin, catalog },
       storage: engine.createMemoryAdapter(),
-      identity: { learner: 'test-bunki-live-intent', environment: 'test-bunki', installation: 'bunkiweb-test-1', mode: 'fresh' },
+      identity: {
+        learner: 'test-bunki-live-intent',
+        environment: 'test-bunki',
+        installation: 'bunkiweb-test-1',
+        mode: 'fresh',
+      },
       intentStorage,
       now: () => t0,
       initialize: async ({ store }) => {
         const grant = {
-          v: 4, id: '@server:1', learner: 'test-bunki-live-intent', install: '@server', dseq: 1, base: 0, ts: t0, epoch: 0,
-          policy: 'nsrs-policy-v1', type: 'permit-grant',
-          data: { install: 'bunkiweb-test-1', permitIds: ['bp-1', 'bp-2'], ...engine.dayBounds(t0, 'Asia/Tokyo') },
+          v: 4,
+          id: '@server:1',
+          learner: 'test-bunki-live-intent',
+          install: '@server',
+          dseq: 1,
+          base: 0,
+          ts: t0,
+          epoch: 0,
+          policy: 'nsrs-policy-v1',
+          type: 'permit-grant',
+          data: {
+            install: 'bunkiweb-test-1',
+            permitIds: ['bp-1', 'bp-2'],
+            ...engine.dayBounds(t0, 'Asia/Tokyo'),
+          },
         };
-        await store.reconcile({ events: [{ seq: 1, rt: t0, authority: 'server', event: grant, bodyHash: engine.payloadHash(grant) }], head: 1 });
+        await store.reconcile({
+          events: [
+            {
+              seq: 1,
+              rt: t0,
+              authority: 'server',
+              event: grant,
+              bodyHash: engine.payloadHash(grant),
+            },
+          ],
+          head: 1,
+        });
       },
     });
     try {
@@ -2191,7 +2571,11 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
           };
           if (u.pathname === '/v1/events') {
             return jsonRes({
-              scope: { environment: 'test-bunki', learner: 'test-bunki-live-intent', installation: 'bunkiweb-test-1' },
+              scope: {
+                environment: 'test-bunki',
+                learner: 'test-bunki-live-intent',
+                installation: 'bunkiweb-test-1',
+              },
               events: [],
               head: 1,
             });
@@ -2217,7 +2601,11 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
             const after = Number(u.searchParams.get('after') || 0);
             const slice = serverIntents.filter((e) => e.serverSeq > after);
             return jsonRes({
-              scope: { environment: 'test-bunki', learner: 'test-bunki-live-intent', installation: 'bunkiweb-test-1' },
+              scope: {
+                environment: 'test-bunki',
+                learner: 'test-bunki-live-intent',
+                installation: 'bunkiweb-test-1',
+              },
               capability: 'intent-journal-v1',
               entries: slice,
               headServerSeq: serverIntents.length,
@@ -2246,29 +2634,78 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
   });
 
   it('Round 4 Item 3: v4-only Worker CORS preflight TypeError never fails first open/v4 sync, and Worker upgrade drains pending intents on reconnect', async () => {
-    const fsrsPin = JSON.parse(readFileSync(join(ENGINE_DIR, 'client/vendor/fsrs-pin.json'), 'utf8'));
+    const fsrsPin = JSON.parse(
+      readFileSync(join(ENGINE_DIR, 'client/vendor/fsrs-pin.json'), 'utf8'),
+    );
     const t0 = Date.UTC(2026, 11, 9, 4, 0, 0);
     const k1 = '["nsrs-v-r4-1","vocabulary.read.v1","p1"]';
     const k2 = '["nsrs-v-r4-2","vocabulary.read.v1","p2"]';
     const registry = {
       tasks: [
-        { taskKey: k1, noteGuid: 'nsrs-v-r4-1', contractId: 'vocabulary.read.v1', passageId: 'p1', lexemeId: 'lex-r4-1' },
-        { taskKey: k2, noteGuid: 'nsrs-v-r4-2', contractId: 'vocabulary.read.v1', passageId: 'p2', lexemeId: 'lex-r4-2' },
+        {
+          taskKey: k1,
+          noteGuid: 'nsrs-v-r4-1',
+          contractId: 'vocabulary.read.v1',
+          passageId: 'p1',
+          lexemeId: 'lex-r4-1',
+        },
+        {
+          taskKey: k2,
+          noteGuid: 'nsrs-v-r4-2',
+          contractId: 'vocabulary.read.v1',
+          passageId: 'p2',
+          lexemeId: 'lex-r4-2',
+        },
       ],
       notes: ['nsrs-v-r4-1', 'nsrs-v-r4-2'].map((noteGuid) => ({ noteGuid, module: 'n2' })),
-      passages: ['p1', 'p2'].map((passageId) => ({ passageId, sourceJaSha256: `rev-${passageId}` })),
+      passages: ['p1', 'p2'].map((passageId) => ({
+        passageId,
+        sourceJaSha256: `rev-${passageId}`,
+      })),
     };
     const catalog = [
-      { taskKey: k1, noteGuid: 'nsrs-v-r4-1', contractId: 'vocabulary.read.v1', passageId: 'p1', module: 'n2', term: '一語', reading: 'いちご', meaning: 'word one', ja: '一語を読む。', en: 'Read one.', contentReady: true },
-      { taskKey: k2, noteGuid: 'nsrs-v-r4-2', contractId: 'vocabulary.read.v1', passageId: 'p2', module: 'n2', term: '二語', reading: 'にご', meaning: 'word two', ja: '二語を読む。', en: 'Read two.', contentReady: true },
+      {
+        taskKey: k1,
+        noteGuid: 'nsrs-v-r4-1',
+        contractId: 'vocabulary.read.v1',
+        passageId: 'p1',
+        module: 'n2',
+        term: '一語',
+        reading: 'いちご',
+        meaning: 'word one',
+        ja: '一語を読む。',
+        en: 'Read one.',
+        contentReady: true,
+      },
+      {
+        taskKey: k2,
+        noteGuid: 'nsrs-v-r4-2',
+        contractId: 'vocabulary.read.v1',
+        passageId: 'p2',
+        module: 'n2',
+        term: '二語',
+        reading: 'にご',
+        meaning: 'word two',
+        ja: '二語を読む。',
+        en: 'Read two.',
+        contentReady: true,
+      },
     ];
     const mem = new Map();
     const intentStorage = {
       getItem: (k) => (mem.has(k) ? mem.get(k) : null),
-      setItem: (k, v) => { mem.set(k, String(v)); },
-      removeItem: (k) => { mem.delete(k); },
+      setItem: (k, v) => {
+        mem.set(k, String(v));
+      },
+      removeItem: (k) => {
+        mem.delete(k);
+      },
     };
-    const scope = { environment: 'test-bunki', learner: 'test-bunki-v4-upgrade', installation: 'bunkiweb-upgrade-1' };
+    const scope = {
+      environment: 'test-bunki',
+      learner: 'test-bunki-v4-upgrade',
+      installation: 'bunkiweb-upgrade-1',
+    };
     const adapter = await createBunkiStudyAdapter({
       content: { registry, pin: fsrsPin, catalog },
       storage: engine.createMemoryAdapter(),
@@ -2314,7 +2751,12 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
               serverIntents.push({ ...entry, durability: 'durable', serverSeq: seq });
               acks.push({ cmdId: entry.cmdId, serverSeq: seq, durability: 'durable' });
             }
-            return jsonRes({ scope, capability: 'intent-journal-v1', acks, headServerSeq: serverIntents.length });
+            return jsonRes({
+              scope,
+              capability: 'intent-journal-v1',
+              acks,
+              headServerSeq: serverIntents.length,
+            });
           }
           return jsonRes({
             scope,
@@ -2396,7 +2838,9 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         undefined,
         asOfIso,
       );
-      expect(contractCollision?.depth, `${label}: contractId 123 must not match lexeme 123`).toBe('unmet');
+      expect(contractCollision?.depth, `${label}: contractId 123 must not match lexeme 123`).toBe(
+        'unmet',
+      );
       expect(contractCollision?.days, `${label}: contractId 123 days`).toBe(0);
 
       const bareContractCollision = fn(
@@ -2405,7 +2849,10 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         undefined,
         asOfIso,
       );
-      expect(bareContractCollision?.depth, `${label}: bare contractId 123 must not match lexeme 123`).toBe('unmet');
+      expect(
+        bareContractCollision?.depth,
+        `${label}: bare contractId 123 must not match lexeme 123`,
+      ).toBe('unmet');
       expect(bareContractCollision?.days, `${label}: bare contractId 123 days`).toBe(0);
 
       // (b) `{ id: '日', componentId: '日' }` (omitting both t and kind -> defaults to 'word') MUST NOT match kanji `日` lookup!
@@ -2415,7 +2862,10 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         undefined,
         asOfIso,
       );
-      expect(defaultWordKind?.depth, `${label}: default word kind must isolate kanji 日 lookup`).toBe('unmet');
+      expect(
+        defaultWordKind?.depth,
+        `${label}: default word kind must isolate kanji 日 lookup`,
+      ).toBe('unmet');
       expect(defaultWordKind?.days, `${label}: default word kind days`).toBe(0);
 
       // (c) Round 8 Item 4a: `{ id: '日', componentId: '日', contractId: 'contract:日' }` (omitting t/kind WITH contractId)
@@ -2426,8 +2876,13 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         undefined,
         asOfIso,
       );
-      expect(defaultWordWithContract?.depth, `${label}: omitted t/kind with contractId must stay word`).toBe('unmet');
-      expect(defaultWordWithContract?.days, `${label}: omitted t/kind with contractId days`).toBe(0);
+      expect(
+        defaultWordWithContract?.depth,
+        `${label}: omitted t/kind with contractId must stay word`,
+      ).toBe('unmet');
+      expect(defaultWordWithContract?.days, `${label}: omitted t/kind with contractId days`).toBe(
+        0,
+      );
 
       // (d) Round 8 Item 4b: explicit `target.id` or `target.identity.id` whose value equals `contractId`
       //     MUST NOT be suppressed — it still matches lexeme `'123'` lookup!
@@ -2437,8 +2892,14 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         undefined,
         asOfIso,
       );
-      expect(explicitIdentityMatchingContract?.depth, `${label}: explicit identity.id === contractId must match lexeme 123`).toBe('met');
-      expect(explicitIdentityMatchingContract?.days, `${label}: explicit identity.id === contractId days`).toBe(1);
+      expect(
+        explicitIdentityMatchingContract?.depth,
+        `${label}: explicit identity.id === contractId must match lexeme 123`,
+      ).toBe('met');
+      expect(
+        explicitIdentityMatchingContract?.days,
+        `${label}: explicit identity.id === contractId days`,
+      ).toBe(1);
 
       const explicitIdMatchingContract = fn(
         { id: '123', contractId: '123' },
@@ -2446,8 +2907,14 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         undefined,
         asOfIso,
       );
-      expect(explicitIdMatchingContract?.depth, `${label}: explicit target.id === contractId must match lexeme 123`).toBe('met');
-      expect(explicitIdMatchingContract?.days, `${label}: explicit target.id === contractId days`).toBe(1);
+      expect(
+        explicitIdMatchingContract?.depth,
+        `${label}: explicit target.id === contractId must match lexeme 123`,
+      ).toBe('met');
+      expect(
+        explicitIdMatchingContract?.days,
+        `${label}: explicit target.id === contractId days`,
+      ).toBe(1);
 
       // (e) Round 9 Item 2: idempotency — passing `{ ...t, identity: direct.identity }` (where direct.identity.kind is 'task'
       //     because contractId is present) MUST return the EXACT same `unmet`, `0` days on kanji `日` lookup!
@@ -2462,7 +2929,10 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         undefined,
         asOfIso,
       );
-      expect(roundTripped?.depth, `${label}: round-tripped identity.kind=task MUST stay unmet on kanji 日 lookup`).toBe('unmet');
+      expect(
+        roundTripped?.depth,
+        `${label}: round-tripped identity.kind=task MUST stay unmet on kanji 日 lookup`,
+      ).toBe('unmet');
       expect(roundTripped?.days, `${label}: round-tripped identity.kind=task days`).toBe(0);
 
       // (f) Round 10 Item 3: `{ contractId: '123' }` + lexeme `'123'` lookup MUST stay `unmet`, `0` days
@@ -2471,21 +2941,29 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
       const directBare = fn(tBareContract, replayedContractCollision, undefined, asOfIso);
       expect(directBare?.depth, `${label}: direct bare contractId 123 depth`).toBe('unmet');
       expect(directBare?.days, `${label}: direct bare contractId 123 days`).toBe(0);
-      expect(directBare?.identity?.kind, `${label}: direct bare contractId identity.kind`).toBe('task');
+      expect(directBare?.identity?.kind, `${label}: direct bare contractId identity.kind`).toBe(
+        'task',
+      );
       const roundTrippedBare = fn(
         { ...tBareContract, identity: directBare.identity },
         replayedContractCollision,
         undefined,
         asOfIso,
       );
-      expect(roundTrippedBare?.depth, `${label}: round-tripped bare contractId 123 MUST stay unmet`).toBe('unmet');
+      expect(
+        roundTrippedBare?.depth,
+        `${label}: round-tripped bare contractId 123 MUST stay unmet`,
+      ).toBe('unmet');
       expect(roundTrippedBare?.days, `${label}: round-tripped bare contractId 123 days`).toBe(0);
 
       // (g) Round 11 Item 5a: passing a returned `{ identity: { id: '123', kind: 'task', seq: null, reading: null } }`
       //     by itself STILL resolves its identity & stored task-key encounter days (never returning null)!
       const standaloneTaskKey = JSON.stringify([1, 'word', '123', 'task', null, null]);
       const standaloneTaskRecord = {
-        met: { version: 1, entries: { [standaloneTaskKey]: { days: 1, first: 20400, last: 20400 } } },
+        met: {
+          version: 1,
+          entries: { [standaloneTaskKey]: { days: 1, first: 20400, last: 20400 } },
+        },
       };
       const standaloneTaskView = fn(
         { identity: { id: '123', kind: 'task', seq: null, reading: null } },
@@ -2493,8 +2971,13 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         undefined,
         asOfIso,
       );
-      expect(standaloneTaskView, `${label}: standalone task identity must not return null`).not.toBeNull();
-      expect(standaloneTaskView?.key, `${label}: standalone task identity key`).toBe(standaloneTaskKey);
+      expect(
+        standaloneTaskView,
+        `${label}: standalone task identity must not return null`,
+      ).not.toBeNull();
+      expect(standaloneTaskView?.key, `${label}: standalone task identity key`).toBe(
+        standaloneTaskKey,
+      );
       expect(standaloneTaskView?.depth, `${label}: standalone task identity depth`).toBe('met');
       expect(standaloneTaskView?.days, `${label}: standalone task identity days`).toBe(1);
 
@@ -2504,16 +2987,27 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
       const directSeq = fn(tContractWithSeq, replayedContractCollision, undefined, asOfIso);
       expect(directSeq?.depth, `${label}: direct {contractId:123, seq:999} depth`).toBe('unmet');
       expect(directSeq?.days, `${label}: direct {contractId:123, seq:999} days`).toBe(0);
-      expect(directSeq?.identity?.kind, `${label}: direct {contractId:123, seq:999} identity.kind`).toBe('task');
-      expect(directSeq?.identity?.seq, `${label}: direct {contractId:123, seq:999} identity.seq`).toBe('999');
+      expect(
+        directSeq?.identity?.kind,
+        `${label}: direct {contractId:123, seq:999} identity.kind`,
+      ).toBe('task');
+      expect(
+        directSeq?.identity?.seq,
+        `${label}: direct {contractId:123, seq:999} identity.seq`,
+      ).toBe('999');
       const roundTrippedSeq = fn(
         { ...tContractWithSeq, identity: directSeq.identity },
         replayedContractCollision,
         undefined,
         asOfIso,
       );
-      expect(roundTrippedSeq?.depth, `${label}: round-tripped {contractId:123, seq:999} MUST stay unmet`).toBe('unmet');
-      expect(roundTrippedSeq?.days, `${label}: round-tripped {contractId:123, seq:999} days`).toBe(0);
+      expect(
+        roundTrippedSeq?.depth,
+        `${label}: round-tripped {contractId:123, seq:999} MUST stay unmet`,
+      ).toBe('unmet');
+      expect(roundTrippedSeq?.days, `${label}: round-tripped {contractId:123, seq:999} days`).toBe(
+        0,
+      );
 
       // (i) Round 12 Item 7: genuine lexical `{ identity: { id: '橋', kind: 'seq', seq: 's1', reading: null },
       //     contractId: 'contract:reading-bridge' }` with capture for `'橋'` MUST return `met`, `1` day!
@@ -2521,12 +3015,18 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         captures: [{ surface: '橋', ts: '2026-12-08T10:00:00.000Z' }],
       };
       const lexicalSeqView = fn(
-        { identity: { id: '橋', kind: 'seq', seq: 's1', reading: null }, contractId: 'contract:reading-bridge' },
+        {
+          identity: { id: '橋', kind: 'seq', seq: 's1', reading: null },
+          contractId: 'contract:reading-bridge',
+        },
         bridgeCaptureRecord,
         undefined,
         asOfIso,
       );
-      expect(lexicalSeqView?.depth, `${label}: lexical seq identity {id:橋, kind:seq} MUST match capture for 橋`).toBe('met');
+      expect(
+        lexicalSeqView?.depth,
+        `${label}: lexical seq identity {id:橋, kind:seq} MUST match capture for 橋`,
+      ).toBe('met');
       expect(lexicalSeqView?.days, `${label}: lexical seq identity {id:橋, kind:seq} days`).toBe(1);
     }
   });

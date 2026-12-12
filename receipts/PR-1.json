@@ -74,10 +74,7 @@
       "verdict": "APPROVE",
       "blocking": [],
       "reviewedSha": "576ec9ba63e121fb9951fdd5c7551bb06fb0b51c",
-      "priorBlocksResolved": [
-        "3b69e30ab",
-        "576ec9ba6"
-      ]
+      "priorBlocksResolved": ["3b69e30ab", "576ec9ba6"]
     },
     {
       "family": "moonshot/kimi-3.1-pro",

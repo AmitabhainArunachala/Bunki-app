@@ -132,7 +132,13 @@ function buildOneChunkFixture(tmpDir) {
     chunkId: 'e-00',
     kind: 'entries',
     entries: {
-      ame: { lemma: '雨', reading: 'あめ', glosses: ['rain'], source: 'JMdict', sourceId: '1170650' },
+      ame: {
+        lemma: '雨',
+        reading: 'あめ',
+        glosses: ['rain'],
+        source: 'JMdict',
+        sourceId: '1170650',
+      },
     },
   };
   const coreKanjiObj = {
@@ -425,7 +431,9 @@ function loadSwVm({ scope = 'https://example.test/app/', network, stores: shared
 }
 
 function loadFullBunkiCatalog() {
-  const binding = JSON.parse(readFileSync(join(CORRIDOR, 'data/shared-study-content.json'), 'utf8'));
+  const binding = JSON.parse(
+    readFileSync(join(CORRIDOR, 'data/shared-study-content.json'), 'utf8'),
+  );
   const pin = JSON.parse(readFileSync(join(ENGINE_DIR, 'client/vendor/fsrs-pin.json'), 'utf8'));
   const decks = Object.fromEntries(
     SHARED_DECKS.map((id) => [
@@ -570,18 +578,26 @@ describe('PR-5.5 Sharded Passages: Step 1 (1-Chunk 3-Transport Proof)', () => {
         // Simulate complete SW restart while OFFLINE (only CacheStorage survives)
         online = false;
         sw = loadSwVm({ network: net, stores: sw.stores });
-        const prunePinned = await sw.sendMessage({ type: 'nsrs-offline-dict/v2', action: 'PRUNE', keepBuildId: 'other-build' });
+        const prunePinned = await sw.sendMessage({
+          type: 'nsrs-offline-dict/v2',
+          action: 'PRUNE',
+          keepBuildId: 'other-build',
+        });
         expect([...prunePinned.pinned]).toContain('step1-build-a');
         expect([...prunePinned.deleted]).toEqual([]);
 
         // Offline fetch serves the never-opened shard p-000.json.gz after SW restart
-        const offlineResp = await sw.fetchPath('data/shared-study/dictionary-v2/shards/p-000.json.gz');
+        const offlineResp = await sw.fetchPath(
+          'data/shared-study/dictionary-v2/shards/p-000.json.gz',
+        );
         expect(offlineResp.status).toBe(200);
         expect(Buffer.from(await offlineResp.arrayBuffer()).equals(fx.shardGz)).toBe(true);
 
         // Storage eviction withdraws offlineReady immediately
         const cacheName = `kairo-dict-v2:${sw.scope}:step1-build-a`;
-        sw.stores.get(cacheName).delete(`${sw.scope}data/shared-study/dictionary-v2/shards/p-000.json.gz`);
+        sw.stores
+          .get(cacheName)
+          .delete(`${sw.scope}data/shared-study/dictionary-v2/shards/p-000.json.gz`);
         const afterEvict = await sw.sendMessage({
           type: 'nsrs-offline-dict/v2',
           action: 'VERIFY',
@@ -601,7 +617,13 @@ describe('PR-5.5 Sharded Passages: Step 1 (1-Chunk 3-Transport Proof)', () => {
             'data/shared-study/dictionary-v2/core/kanji.json.gz',
             'data/shared-study/dictionary-v2/shards/p-000.json.gz',
           ]);
-          swiftServer = await startSwiftLoopback(probePath, siteDir, cat.artifactSha256, cat.manifestSha256, 43231);
+          swiftServer = await startSwiftLoopback(
+            probePath,
+            siteDir,
+            cat.artifactSha256,
+            cat.manifestSha256,
+            43231,
+          );
           const loaded = await loadOfflineDictionary({
             build: { dictionaryManifestSha256: fx.manifestSha256 },
             base: `${swiftServer.origin}/data/shared-study/`,
@@ -637,7 +659,9 @@ describe('PR-5.5 Sharded Passages: Step 1 (1-Chunk 3-Transport Proof)', () => {
           };
         });
         await page.goto(pathToFileURL(htmlPath).href);
-        await page.waitForFunction(() => !!window.__NSRS_STANDALONE_DICT_V2__, null, { timeout: 15_000 });
+        await page.waitForFunction(() => !!window.__NSRS_STANDALONE_DICT_V2__, null, {
+          timeout: 15_000,
+        });
         const fileRes = await page.evaluate(async (catalog) => {
           const dict = await window.__NSRS_STANDALONE_DICT_V2__.open(catalog);
           const bootStats = dict.memoryStats();
@@ -664,7 +688,12 @@ describe('PR-5.5 Sharded Passages: Step 1 (1-Chunk 3-Transport Proof)', () => {
           fetchCalls: 0,
           bootLoads: 0,
           afterLoads: 1,
-          reads: ['manifest.json', 'core/kanji.json.gz', 'shards/p-000.json.gz', 'core/e-00.json.gz'],
+          reads: [
+            'manifest.json',
+            'core/kanji.json.gz',
+            'shards/p-000.json.gz',
+            'core/e-00.json.gz',
+          ],
           surface: '雨',
           lemma: '雨',
         });
@@ -685,7 +714,9 @@ describe('PR-5.5 Sharded Passages: Real 31,445-Passage Corpus & True < 10 MB Mem
     expect(existsSync(manifestPath)).toBe(true);
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
     const build = JSON.parse(readFileSync(join(SHARED_STUDY_DIR, 'BUILD.json'), 'utf8'));
-    const binding = JSON.parse(readFileSync(join(CORRIDOR, 'data/shared-study-content.json'), 'utf8'));
+    const binding = JSON.parse(
+      readFileSync(join(CORRIDOR, 'data/shared-study-content.json'), 'utf8'),
+    );
 
     expect(manifest.format).toBe(V2_SHARDED_FORMAT);
     expect(manifest.version).toBe(2);
@@ -729,131 +760,142 @@ describe('PR-5.5 Sharded Passages: Real 31,445-Passage Corpus & True < 10 MB Mem
     expect(verified.dictionaryCoreChunkCount).toBe(7);
   });
 
-  it('keeps true physical peakDecodedDictionaryBytes AND real V8 --expose-gc retained heap strictly < 10,000,000 B across boot, largest shard, and multi-shard swaps', { timeout: 90_000 }, async () => {
-    const { binding, build, catalog, registry, grammarMod, reviews } = loadFullBunkiCatalog();
-    const preparedGrammar = await grammar.prepareGrammarModule(grammarMod, {
-      identityRegistry: registry,
-      reviewIndex: reviews,
-      qaMode: false,
-    });
-    const records = new Map(preparedGrammar.records.map((r) => [r.guid, r]));
-    const tasks = new Map(preparedGrammar.tasks.map((t) => [t.taskKey, t]));
-    const fullCatalog = catalog.map((entry) =>
-      entry.module === 'grammar'
-        ? { ...entry, grammarRecord: records.get(entry.noteGuid), grammarTask: tasks.get(entry.taskKey) }
-        : entry,
-    );
+  it(
+    'keeps true physical peakDecodedDictionaryBytes AND real V8 --expose-gc retained heap strictly < 10,000,000 B across boot, largest shard, and multi-shard swaps',
+    { timeout: 90_000 },
+    async () => {
+      const { binding, build, catalog, registry, grammarMod, reviews } = loadFullBunkiCatalog();
+      const preparedGrammar = await grammar.prepareGrammarModule(grammarMod, {
+        identityRegistry: registry,
+        reviewIndex: reviews,
+        qaMode: false,
+      });
+      const records = new Map(preparedGrammar.records.map((r) => [r.guid, r]));
+      const tasks = new Map(preparedGrammar.tasks.map((t) => [t.taskKey, t]));
+      const fullCatalog = catalog.map((entry) =>
+        entry.module === 'grammar'
+          ? {
+              ...entry,
+              grammarRecord: records.get(entry.noteGuid),
+              grammarTask: tasks.get(entry.taskKey),
+            }
+          : entry,
+      );
 
-    const fetched = [];
-    const loaded = await loadOfflineDictionary({
-      build: sharedDictionaryBuild(binding, build),
-      base: 'https://bunki.local/data/shared-study/',
-      fetch: async (url) => {
-        const rel = url.slice('https://bunki.local/data/shared-study/'.length);
-        fetched.push(rel);
-        return new Response(readFileSync(join(SHARED_STUDY_DIR, rel)), { status: 200 });
-      },
-    });
-    // Boot MUST load ONLY manifest.json + core/kanji.json.gz (ZERO entry chunks & ZERO passage shards at boot!).
-    expect(fetched).toEqual([
-      'dictionary-v2/manifest.json',
-      'dictionary-v2/core/kanji.json.gz',
-    ]);
+      const fetched = [];
+      const loaded = await loadOfflineDictionary({
+        build: sharedDictionaryBuild(binding, build),
+        base: 'https://bunki.local/data/shared-study/',
+        fetch: async (url) => {
+          const rel = url.slice('https://bunki.local/data/shared-study/'.length);
+          fetched.push(rel);
+          return new Response(readFileSync(join(SHARED_STUDY_DIR, rel)), { status: 200 });
+        },
+      });
+      // Boot MUST load ONLY manifest.json + core/kanji.json.gz (ZERO entry chunks & ZERO passage shards at boot!).
+      expect(fetched).toEqual(['dictionary-v2/manifest.json', 'dictionary-v2/core/kanji.json.gz']);
 
-    const dict = await prepareOfflineDictionary(loaded, fullCatalog);
-    expect(dict.entryCount).toBe(23799);
-    expect(dict.memoryStats().shardLoads).toBe(0);
-    expect(dict.memoryStats().entryChunkLoads).toBe(0);
-    expect(dict.memoryStats().bootDecodePeakBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
-    expect(dict.memoryStats().peakDecodedDictionaryBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+      const dict = await prepareOfflineDictionary(loaded, fullCatalog);
+      expect(dict.entryCount).toBe(23799);
+      expect(dict.memoryStats().shardLoads).toBe(0);
+      expect(dict.memoryStats().entryChunkLoads).toBe(0);
+      expect(dict.memoryStats().bootDecodePeakBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+      expect(dict.memoryStats().peakDecodedDictionaryBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
 
-    const ippon = fullCatalog.find((e) => e.noteGuid === 'nsrs-v-ee75dc6b2412');
-    const grammarCard = fullCatalog.find((e) => e.module === 'grammar');
-    const sortedVocab = fullCatalog
-      .filter((e) => e.contractId === 'vocabulary.read.v1')
-      .slice()
-      .sort((a, b) => compareCodepoints(a.taskKey, b.taskKey));
-    const sample = [
-      sortedVocab[0],
-      sortedVocab[Math.floor(sortedVocab.length * 0.25)],
-      sortedVocab[Math.floor(sortedVocab.length * 0.5)],
-      sortedVocab[Math.floor(sortedVocab.length * 0.75)],
-      sortedVocab[sortedVocab.length - 1],
-      ippon,
-      grammarCard,
-    ];
+      const ippon = fullCatalog.find((e) => e.noteGuid === 'nsrs-v-ee75dc6b2412');
+      const grammarCard = fullCatalog.find((e) => e.module === 'grammar');
+      const sortedVocab = fullCatalog
+        .filter((e) => e.contractId === 'vocabulary.read.v1')
+        .slice()
+        .sort((a, b) => compareCodepoints(a.taskKey, b.taskKey));
+      const sample = [
+        sortedVocab[0],
+        sortedVocab[Math.floor(sortedVocab.length * 0.25)],
+        sortedVocab[Math.floor(sortedVocab.length * 0.5)],
+        sortedVocab[Math.floor(sortedVocab.length * 0.75)],
+        sortedVocab[sortedVocab.length - 1],
+        ippon,
+        grammarCard,
+      ];
 
-    for (const entry of sample) {
-      await dict.ensureCardPassages(entry);
-      const segs = dict.segments(entry, entry.ja, 'passage');
-      expect(Array.isArray(segs) && segs.length > 0, `segments for ${entry.taskKey}`).toBe(true);
-      const stats = dict.memoryStats();
-      expect(stats.peakDecodedDictionaryBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
-    }
+      for (const entry of sample) {
+        await dict.ensureCardPassages(entry);
+        const segs = dict.segments(entry, entry.ja, 'passage');
+        expect(Array.isArray(segs) && segs.length > 0, `segments for ${entry.taskKey}`).toBe(true);
+        const stats = dict.memoryStats();
+        expect(stats.peakDecodedDictionaryBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+      }
 
-    const finalStats = dict.memoryStats();
-    expect(finalStats.shardLoads).toBeGreaterThanOrEqual(5);
-    expect(finalStats.entryChunkLoads).toBeGreaterThanOrEqual(1);
-    expect(finalStats.shardEvictions).toBeGreaterThanOrEqual(finalStats.shardLoads - 1);
-    expect(finalStats.evictedBeforeLoadCount).toBe(finalStats.shardEvictions);
-    expect(finalStats.peakDecodedDictionaryBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+      const finalStats = dict.memoryStats();
+      expect(finalStats.shardLoads).toBeGreaterThanOrEqual(5);
+      expect(finalStats.entryChunkLoads).toBeGreaterThanOrEqual(1);
+      expect(finalStats.shardEvictions).toBeGreaterThanOrEqual(finalStats.shardLoads - 1);
+      expect(finalStats.evictedBeforeLoadCount).toBe(finalStats.shardEvictions);
+      expect(finalStats.peakDecodedDictionaryBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
 
-    await dict.ensureCardPassages(ippon);
-    const exact = dict.resolveExact('一本', 'いっぽん');
-    expect(exact).toMatchObject({ kind: 'dictionary', lemma: '一本', reading: 'いっぽん', source: 'JMdict' });
+      await dict.ensureCardPassages(ippon);
+      const exact = dict.resolveExact('一本', 'いっぽん');
+      expect(exact).toMatchObject({
+        kind: 'dictionary',
+        lemma: '一本',
+        reading: 'いっぽん',
+        source: 'JMdict',
+      });
 
-    // Item 2 (R4) + Item 8 (R5) + Item 4 (R6) regression (exact shipped corpus reproduction):
-    // First pin a compact 時間 passage from a DIFFERENT shard that genuinely fits into passageCache
-    // (proving passageCacheCount === 1 BEFORE p-003 loads!), then load p-003, then evict the earlier
-    // cross-shard passage from passageCache (proving it was genuinely evicted!) while p-003 stays active,
-    // confirming activeShard p-003 NEVER loses a shared entryKey (時間 stays kind: 'dictionary', never 'pending')!
-    const p003Dict = await prepareOfflineDictionary(loaded, fullCatalog, { maxPassageCacheBytes: 8000 });
-    const otherShardJikanCard = fullCatalog
-      .filter(
-        (c) =>
-          typeof c.ja === 'string' &&
-          c.ja.includes('時間') &&
-          c.ja.length <= 28 &&
-          p003Dict.findShardForKey(`${c.taskKey}|passage`) &&
-          p003Dict.findShardForKey(`${c.taskKey}|passage`) !== 'p-003',
-      )
-      .sort((a, b) => a.ja.length - b.ja.length)[0];
-    expect(otherShardJikanCard).toBeTruthy();
-    const prePinShardId = p003Dict.findShardForKey(`${otherShardJikanCard.taskKey}|passage`);
-    expect(prePinShardId).not.toBe('p-003');
-    // Pin 時間 from another shard into passageCache/pinnedEntries BEFORE loading p-003
-    const prePinRec = await p003Dict.ensurePassage(`${otherShardJikanCard.taskKey}|passage`);
-    expect(prePinRec?.tokens?.some((t) => t.surface === '時間' && t.entryKey)).toBe(true);
-    expect(p003Dict.memoryStats().passageCacheCount).toBe(1);
+      // Item 2 (R4) + Item 8 (R5) + Item 4 (R6) regression (exact shipped corpus reproduction):
+      // First pin a compact 時間 passage from a DIFFERENT shard that genuinely fits into passageCache
+      // (proving passageCacheCount === 1 BEFORE p-003 loads!), then load p-003, then evict the earlier
+      // cross-shard passage from passageCache (proving it was genuinely evicted!) while p-003 stays active,
+      // confirming activeShard p-003 NEVER loses a shared entryKey (時間 stays kind: 'dictionary', never 'pending')!
+      const p003Dict = await prepareOfflineDictionary(loaded, fullCatalog, {
+        maxPassageCacheBytes: 8000,
+      });
+      const otherShardJikanCard = fullCatalog
+        .filter(
+          (c) =>
+            typeof c.ja === 'string' &&
+            c.ja.includes('時間') &&
+            c.ja.length <= 28 &&
+            p003Dict.findShardForKey(`${c.taskKey}|passage`) &&
+            p003Dict.findShardForKey(`${c.taskKey}|passage`) !== 'p-003',
+        )
+        .sort((a, b) => a.ja.length - b.ja.length)[0];
+      expect(otherShardJikanCard).toBeTruthy();
+      const prePinShardId = p003Dict.findShardForKey(`${otherShardJikanCard.taskKey}|passage`);
+      expect(prePinShardId).not.toBe('p-003');
+      // Pin 時間 from another shard into passageCache/pinnedEntries BEFORE loading p-003
+      const prePinRec = await p003Dict.ensurePassage(`${otherShardJikanCard.taskKey}|passage`);
+      expect(prePinRec?.tokens?.some((t) => t.surface === '時間' && t.entryKey)).toBe(true);
+      expect(p003Dict.memoryStats().passageCacheCount).toBe(1);
 
-    // Now load shipped shard p-003 (reproducing the R3 bug where ensureShard saw 時間 already in pinnedEntries)
-    const p003Shard = await p003Dict.ensureShard('p-003');
-    expect(p003Shard.id).toBe('p-003');
-    const jikanKeys = [];
-    const otherP003Keys = [];
-    for (const [k, rec] of p003Shard.passages) {
-      if (rec.tokens.some((t) => t.surface === '時間' && t.entryKey)) jikanKeys.push(k);
-      else otherP003Keys.push(k);
-    }
-    expect(jikanKeys.length).toBeGreaterThanOrEqual(2);
-    expect(otherP003Keys.length).toBeGreaterThanOrEqual(12);
-    // Load enough non-時間 p-003 passages to genuinely evict the pre-pinned cross-shard passage from passageCache
-    for (const k of otherP003Keys.slice(0, 12)) await p003Dict.ensurePassage(k);
-    expect(p003Dict.segments(otherShardJikanCard, otherShardJikanCard.ja, 'passage')).toBeNull();
-    const jikanRec = p003Shard.passages.get(jikanKeys[0]);
-    const jikanTok = jikanRec.tokens.find((t) => t.surface === '時間' && t.entryKey);
-    const jikanResolved = p003Dict.resolve({
-      surface: jikanTok.surface,
-      span: { start: jikanTok.start, end: jikanTok.end },
-      source: { context: jikanRec.text },
-    });
-    expect(jikanResolved.kind).toBe('dictionary');
-    expect(jikanResolved.lemma).toBe('時間');
+      // Now load shipped shard p-003 (reproducing the R3 bug where ensureShard saw 時間 already in pinnedEntries)
+      const p003Shard = await p003Dict.ensureShard('p-003');
+      expect(p003Shard.id).toBe('p-003');
+      const jikanKeys = [];
+      const otherP003Keys = [];
+      for (const [k, rec] of p003Shard.passages) {
+        if (rec.tokens.some((t) => t.surface === '時間' && t.entryKey)) jikanKeys.push(k);
+        else otherP003Keys.push(k);
+      }
+      expect(jikanKeys.length).toBeGreaterThanOrEqual(2);
+      expect(otherP003Keys.length).toBeGreaterThanOrEqual(12);
+      // Load enough non-時間 p-003 passages to genuinely evict the pre-pinned cross-shard passage from passageCache
+      for (const k of otherP003Keys.slice(0, 12)) await p003Dict.ensurePassage(k);
+      expect(p003Dict.segments(otherShardJikanCard, otherShardJikanCard.ja, 'passage')).toBeNull();
+      const jikanRec = p003Shard.passages.get(jikanKeys[0]);
+      const jikanTok = jikanRec.tokens.find((t) => t.surface === '時間' && t.entryKey);
+      const jikanResolved = p003Dict.resolve({
+        surface: jikanTok.surface,
+        span: { start: jikanTok.start, end: jikanTok.end },
+        source: { context: jikanRec.text },
+      });
+      expect(jikanResolved.kind).toBe('dictionary');
+      expect(jikanResolved.lemma).toBe('時間');
 
-    // Hard empirical gate (Item 1): real V8 retained heap delta (node --expose-gc process.memoryUsage().heapUsed after GC)
-    // across boot, largest shard, 25 ordinary card swaps filling/rotating passage cache, explicit p-023 post-swap,
-    // post-swap largest shard, ippon swap, and last-card swap MUST stay strictly < 10,000,000 B at EVERY checkpoint!
-    const heapProbe = `
+      // Hard empirical gate (Item 1): real V8 retained heap delta (node --expose-gc process.memoryUsage().heapUsed after GC)
+      // across boot, largest shard, 25 ordinary card swaps filling/rotating passage cache, explicit p-023 post-swap,
+      // post-swap largest shard, ippon swap, and last-card swap MUST stay strictly < 10,000,000 B at EVERY checkpoint!
+      const heapProbe = `
       import { readFileSync } from 'node:fs';
       import { join } from 'node:path';
       const corridor = ${JSON.stringify(CORRIDOR)};
@@ -927,25 +969,26 @@ describe('PR-5.5 Sharded Passages: Real 31,445-Passage Corpus & True < 10 MB Mem
         exactLemma: dict.resolveExact('一本', 'いっぽん')?.lemma ?? null,
       }));
     `;
-    const heapOut = execFileSync(
-      process.execPath,
-      ['--expose-gc', '--input-type=module', '-e', heapProbe],
-      { cwd: REPO, encoding: 'utf8', timeout: 60_000 },
-    );
-    const measured = JSON.parse(heapOut.trim().split('\n').pop());
-    expect(measured.entryCount).toBe(23799);
-    expect(measured.exactLemma).toBe('一本');
-    expect(measured.bootHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
-    expect(measured.largestShardHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
-    expect(measured.maxSwapHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
-    expect(measured.p023ShardHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
-    expect(measured.p023CardHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
-    expect(measured.p004ShardHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
-    expect(measured.postSwapLargestShardHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
-    expect(measured.ipponSwapHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
-    expect(measured.lastCardSwapHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
-    expect(measured.peakDecodedDictionaryBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
-  });
+      const heapOut = execFileSync(
+        process.execPath,
+        ['--expose-gc', '--input-type=module', '-e', heapProbe],
+        { cwd: REPO, encoding: 'utf8', timeout: 60_000 },
+      );
+      const measured = JSON.parse(heapOut.trim().split('\n').pop());
+      expect(measured.entryCount).toBe(23799);
+      expect(measured.exactLemma).toBe('一本');
+      expect(measured.bootHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+      expect(measured.largestShardHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+      expect(measured.maxSwapHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+      expect(measured.p023ShardHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+      expect(measured.p023CardHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+      expect(measured.p004ShardHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+      expect(measured.postSwapLargestShardHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+      expect(measured.ipponSwapHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+      expect(measured.lastCardSwapHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+      expect(measured.peakDecodedDictionaryBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+    },
+  );
 });
 
 describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All 3 Transports', () => {
@@ -958,7 +1001,9 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
       try {
         const { catalog } = loadFullBunkiCatalog();
         const ippon = catalog.find((e) => e.noteGuid === 'nsrs-v-ee75dc6b2412');
-        const binding = JSON.parse(readFileSync(join(CORRIDOR, 'data/shared-study-content.json'), 'utf8'));
+        const binding = JSON.parse(
+          readFileSync(join(CORRIDOR, 'data/shared-study-content.json'), 'utf8'),
+        );
 
         browser = await chromium.launch({
           headless: true,
@@ -971,7 +1016,9 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
           await navigator.serviceWorker.register('/sw.js');
           await navigator.serviceWorker.ready;
         });
-        await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30_000 });
+        await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, {
+          timeout: 30_000,
+        });
 
         const stageResult = await page.evaluate(
           async ({ buildId, manifestSha, manifestBytes }) => {
@@ -1001,7 +1048,9 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
         expect(stageResult.offlineReady).toBe(true);
         expect(stageResult.verifiedCount).toBe(167); // manifest + 7 core chunks + 159 shards
 
-        await page.waitForFunction(() => !!window.__LOADER__ && !!window.__DICT_MOD__, null, { timeout: 15_000 });
+        await page.waitForFunction(() => !!window.__LOADER__ && !!window.__DICT_MOD__, null, {
+          timeout: 15_000,
+        });
 
         await context.setOffline(true);
         const grammarTaskList = catalog
@@ -1084,7 +1133,9 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
         const identityBytes = readFileSync(join(realSiteDir, 'build-identity.json'));
         const identity = JSON.parse(identityBytes.toString('utf8'));
         expect(existsSync(join(realSiteDir, 'data/shared-study/dictionary.json.gz'))).toBe(false);
-        expect(existsSync(join(realSiteDir, 'data/shared-study/dictionary-v2/manifest.json'))).toBe(true);
+        expect(existsSync(join(realSiteDir, 'data/shared-study/dictionary-v2/manifest.json'))).toBe(
+          true,
+        );
 
         // Transport 2 (Item 7): serve the REAL built site through compiled Swift LoopbackServer.swift + AssetCatalog
         // AND mount /decks/player/shared-frame.html inside a real browser <iframe> with a genuine bunkiStudyPort
@@ -1106,20 +1157,29 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
           const indexResp = await fetch(`${swiftServer.origin}/`);
           expect(indexResp.status).toBe(200);
           expect(indexResp.headers.get('content-security-policy')).toBe("frame-ancestors 'none'");
-          const sharedFrameResp = await fetch(`${swiftServer.origin}/decks/player/shared-frame.html`);
+          const sharedFrameResp = await fetch(
+            `${swiftServer.origin}/decks/player/shared-frame.html`,
+          );
           expect(sharedFrameResp.status).toBe(200);
-          expect(sharedFrameResp.headers.get('content-security-policy')).toBe("frame-ancestors 'self'");
+          expect(sharedFrameResp.headers.get('content-security-policy')).toBe(
+            "frame-ancestors 'self'",
+          );
 
           const loopbackCtx = await browser.newContext({ serviceWorkers: 'block' });
           const loopbackPage = await loopbackCtx.newPage();
           const frameErrors = [];
           loopbackPage.on('console', (msg) => {
-            if (msg.type() === 'error' || /frame-ancestors|Content Security Policy/i.test(msg.text())) {
+            if (
+              msg.type() === 'error' ||
+              /frame-ancestors|Content Security Policy/i.test(msg.text())
+            ) {
               frameErrors.push(msg.text());
             }
           });
           loopbackPage.on('pageerror', (err) => frameErrors.push(String(err?.message || err)));
-          await loopbackPage.goto(`${swiftServer.origin}/?sharedStudy=preview`, { waitUntil: 'domcontentloaded' });
+          await loopbackPage.goto(`${swiftServer.origin}/?sharedStudy=preview`, {
+            waitUntil: 'domcontentloaded',
+          });
           const iframeProof = await loopbackPage.evaluate(
             async ({ origin, ipponGuid }) => {
               const nativeImport = new Function('u', 'return import(u)');
@@ -1221,11 +1281,14 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
           };
         });
         await page.goto(pathToFileURL(standalonePath).href, { waitUntil: 'domcontentloaded' });
-        await page.waitForFunction(() => !!window.__KAIRO_SHARED_DICTIONARY_V2__, null, { timeout: 30_000 });
+        await page.waitForFunction(() => !!window.__KAIRO_SHARED_DICTIONARY_V2__, null, {
+          timeout: 30_000,
+        });
 
         // Call window.__KAIRO_SHARED_DICTIONARY_V2__.open() with ZERO checkout-supplied catalog!
         // Proves both a grammar-chunk shard (p-001, containing grammarTaskKey) AND ippon's vocab shard work self-contained!
-        const grammarChunkKey = '["nsrs-g-afdc3ceac80a","grammar.cloze.v1","nsrs-g-afdc3ceac80a:example:2"]|passage';
+        const grammarChunkKey =
+          '["nsrs-g-afdc3ceac80a","grammar.cloze.v1","nsrs-g-afdc3ceac80a:example:2"]|passage';
         const ipponKey = `${ippon.taskKey}|passage`;
         const lastKey = `${lastCard.taskKey}|passage`;
         const result = await page.evaluate(
@@ -1234,7 +1297,9 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
             const bootStats = dict.memoryStats();
             const bootReads = [...store.stats().reads];
             const grammarRec = await dict.ensurePassage(gKey);
-            const hasResolvedGrammarChunk = Boolean(grammarRec?.chunks?.some((c) => c.grammarTaskKey && c.grammar));
+            const hasResolvedGrammarChunk = Boolean(
+              grammarRec?.chunks?.some((c) => c.grammarTaskKey && c.grammar),
+            );
             const ipponRec = await dict.ensurePassage(iKey);
             const statsAfterIppon = dict.memoryStats();
             const lastRec = await dict.ensurePassage(lKey);
@@ -1268,7 +1333,9 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
         expect(result.lastTokens).toBeGreaterThan(0);
         expect(result.statsAfterLast.shardLoads).toBe(3);
         expect(result.statsAfterLast.shardEvictions).toBe(2);
-        expect(result.statsAfterLast.peakDecodedDictionaryBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
+        expect(result.statsAfterLast.peakDecodedDictionaryBytes).toBeLessThan(
+          PEAK_MEMORY_BUDGET_BYTES,
+        );
         expect(result.exactLemma).toBe('一本');
       } finally {
         swiftServer?.stop();
@@ -1327,7 +1394,10 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
             removeEventListener: (name, fn) => listeners.get(name)?.delete(fn),
             getRegistration: async () => null,
           };
-          Object.defineProperty(window.Navigator.prototype, 'serviceWorker', { get: () => fakeSw, configurable: true });
+          Object.defineProperty(window.Navigator.prototype, 'serviceWorker', {
+            get: () => fakeSw,
+            configurable: true,
+          });
         });
         const pageReject = await ctxReject.newPage();
         await pageReject.goto(`${server.origin}/__sw_blank.html?sharedStudy=preview`, {
@@ -1354,7 +1424,8 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
               return {
                 alertText: alertEl.textContent,
                 detailsText: iframe.contentDocument?.querySelector('details p')?.textContent || '',
-                offlineReadyAttr: iframe.contentDocument?.documentElement?.dataset?.dictionaryOfflineReady,
+                offlineReadyAttr:
+                  iframe.contentDocument?.documentElement?.dataset?.dictionaryOfflineReady,
                 hasSharedStudy: Boolean(iframe.contentWindow?.bunkiSharedStudy),
               };
             }
@@ -1404,7 +1475,13 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
               if (payload?.buildId) lastBuildId = payload.buildId;
               if (payload?.action === 'PIN_TAB') {
                 origSetTimeout(
-                  () => port.postMessage({ ok: true, pinned: true, buildId: payload.buildId, tabId: payload.tabId }),
+                  () =>
+                    port.postMessage({
+                      ok: true,
+                      pinned: true,
+                      buildId: payload.buildId,
+                      tabId: payload.tabId,
+                    }),
                   5,
                 );
               } else if (payload?.action === 'STAGE') {
@@ -1524,7 +1601,10 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
               for (const fn of listeners.get('controllerchange') || []) fn();
             },
           };
-          Object.defineProperty(window.Navigator.prototype, 'serviceWorker', { get: () => fakeSw, configurable: true });
+          Object.defineProperty(window.Navigator.prototype, 'serviceWorker', {
+            get: () => fakeSw,
+            configurable: true,
+          });
         });
         const pageSlow = await ctxSlow.newPage();
         await pageSlow.goto(`${server.origin}/__sw_blank.html?sharedStudy=preview`, {
@@ -1576,7 +1656,8 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
               // Wait past the 120ms delayed stale reply + stale broadcasts to prove none overrides controller2!
               await new Promise((r) => setTimeout(r, 180));
               const finalState = iframe.contentWindow?.bunkiSharedStudy?.dictionaryOfflineState;
-              const finalAttr = iframe.contentDocument?.documentElement?.dataset?.dictionaryOfflineReady;
+              const finalAttr =
+                iframe.contentDocument?.documentElement?.dataset?.dictionaryOfflineReady;
               afterController2 = {
                 status: finalState.status,
                 offlineReady: finalState.offlineReady,
@@ -1624,7 +1705,11 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
           while (Date.now() < c4Deadline) {
             const state = iframe.contentWindow?.bunkiSharedStudy?.dictionaryOfflineState;
             const attr = iframe.contentDocument?.documentElement?.dataset?.dictionaryOfflineReady;
-            if (state?.status === 'no-controller' && state?.offlineReady === false && attr === 'false') {
+            if (
+              state?.status === 'no-controller' &&
+              state?.offlineReady === false &&
+              attr === 'false'
+            ) {
               afterLostController = {
                 status: state.status,
                 offlineReady: state.offlineReady,
@@ -1682,7 +1767,13 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
               if (!port) return;
               if (payload?.action === 'PIN_TAB') {
                 setTimeout(
-                  () => port.postMessage({ ok: true, pinned: true, buildId: payload.buildId, tabId: payload.tabId }),
+                  () =>
+                    port.postMessage({
+                      ok: true,
+                      pinned: true,
+                      buildId: payload.buildId,
+                      tabId: payload.tabId,
+                    }),
                   5,
                 );
               } else if (payload?.action === 'STAGE') {
@@ -1732,7 +1823,10 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
             removeEventListener: (name, fn) => listeners.get(name)?.delete(fn),
             getRegistration: async () => null,
           };
-          Object.defineProperty(window.Navigator.prototype, 'serviceWorker', { get: () => fakeSw, configurable: true });
+          Object.defineProperty(window.Navigator.prototype, 'serviceWorker', {
+            get: () => fakeSw,
+            configurable: true,
+          });
         });
         const pageInitSwap = await ctxInitSwap.newPage();
         await pageInitSwap.goto(`${server.origin}/__sw_blank.html?sharedStudy=preview`, {
@@ -1836,7 +1930,10 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
             removeEventListener: (name, fn) => listeners.get(name)?.delete(fn),
             getRegistration: async () => null,
           };
-          Object.defineProperty(window.Navigator.prototype, 'serviceWorker', { get: () => fakeSw, configurable: true });
+          Object.defineProperty(window.Navigator.prototype, 'serviceWorker', {
+            get: () => fakeSw,
+            configurable: true,
+          });
         });
         const pageChurn = await ctxChurn.newPage();
         await pageChurn.goto(`${server.origin}/__sw_blank.html?sharedStudy=preview`, {
@@ -1862,7 +1959,8 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
             if (alertEl) {
               return {
                 detailsText: iframe.contentDocument?.querySelector('details p')?.textContent || '',
-                offlineReadyAttr: iframe.contentDocument?.documentElement?.dataset?.dictionaryOfflineReady,
+                offlineReadyAttr:
+                  iframe.contentDocument?.documentElement?.dataset?.dictionaryOfflineReady,
                 hasSharedStudy: Boolean(iframe.contentWindow?.bunkiSharedStudy),
               };
             }
@@ -1907,7 +2005,13 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
                   );
                 } else {
                   setTimeout(
-                    () => port.postMessage({ ok: true, pinned: true, buildId: payload.buildId, tabId: payload.tabId }),
+                    () =>
+                      port.postMessage({
+                        ok: true,
+                        pinned: true,
+                        buildId: payload.buildId,
+                        tabId: payload.tabId,
+                      }),
                     5,
                   );
                 }
@@ -1939,7 +2043,12 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
                 for (const fn of listeners.get('controllerchange') || []) fn();
               }, 10);
               setTimeout(() => {
-                port.postMessage({ ok: false, pinned: false, buildId: payload.buildId, error: 'old-replaced' });
+                port.postMessage({
+                  ok: false,
+                  pinned: false,
+                  buildId: payload.buildId,
+                  error: 'old-replaced',
+                });
               }, 50);
             },
           };
@@ -1952,7 +2061,10 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
             removeEventListener: (name, fn) => listeners.get(name)?.delete(fn),
             getRegistration: async () => null,
           };
-          Object.defineProperty(window.Navigator.prototype, 'serviceWorker', { get: () => fakeSw, configurable: true });
+          Object.defineProperty(window.Navigator.prototype, 'serviceWorker', {
+            get: () => fakeSw,
+            configurable: true,
+          });
         });
         const pageRecover = await ctxPostMountRecover.newPage();
         await pageRecover.goto(`${server.origin}/__sw_blank.html?sharedStudy=preview`, {

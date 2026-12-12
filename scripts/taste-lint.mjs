@@ -873,7 +873,11 @@ async function inspectGear2Screen(
         duplicateChoiceIssues,
       };
     },
-    { shouldCheckMonoliths: checkMonoliths, shouldCheckOverlap: checkOverlap, selector: rootSelector },
+    {
+      shouldCheckMonoliths: checkMonoliths,
+      shouldCheckOverlap: checkOverlap,
+      selector: rootSelector,
+    },
   );
 }
 
@@ -1219,10 +1223,9 @@ async function runGear2Checks({ browser, origin, siteDir, metrics, outDir }) {
           await page.waitForSelector('button[data-living-world]', { timeout: 15000 });
           const clicked = await clickFirstVisible(page, ['button[data-living-world]']);
           if (!clicked) return false;
-          await page.waitForSelector(
-            'dialog.lw-dialog[open] [data-pane="scene"]:not(.lw-hidden)',
-            { timeout: 15000 },
-          );
+          await page.waitForSelector('dialog.lw-dialog[open] [data-pane="scene"]:not(.lw-hidden)', {
+            timeout: 15000,
+          });
           return page.evaluate(() => {
             const dlg = document.querySelector('dialog.lw-dialog[open]');
             const pane = dlg?.querySelector('[data-pane="scene"]:not(.lw-hidden)');
@@ -1284,13 +1287,13 @@ async function runGear2Checks({ browser, origin, siteDir, metrics, outDir }) {
             const holdOk = !expectHoldActivated || /snap together/i.test(holdLabel);
             return Boolean(
               dlg &&
-                dlg.dataset.theme !== 'day' &&
-                pane &&
-                tab &&
-                rect &&
-                rect.width > 0 &&
-                rect.height > 0 &&
-                holdOk,
+              dlg.dataset.theme !== 'day' &&
+              pane &&
+              tab &&
+              rect &&
+              rect.width > 0 &&
+              rect.height > 0 &&
+              holdOk,
             );
           }, holdWasVisible);
         },

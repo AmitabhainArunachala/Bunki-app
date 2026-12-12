@@ -451,8 +451,24 @@ describe('3. Singleton caches, primeStrokeAtlas sharing, zero-cycle architecture
           ok: true,
           status: 200,
           json: async () => ({
-            経: { strokes: ['M0,0 L10,10'], medians: [[[0, 0], [10, 10]]] },
-            永: { strokes: ['M0,0 L10,10'], medians: [[[0, 0], [10, 10]]] },
+            経: {
+              strokes: ['M0,0 L10,10'],
+              medians: [
+                [
+                  [0, 0],
+                  [10, 10],
+                ],
+              ],
+            },
+            永: {
+              strokes: ['M0,0 L10,10'],
+              medians: [
+                [
+                  [0, 0],
+                  [10, 10],
+                ],
+              ],
+            },
           }),
         };
       }
@@ -593,10 +609,18 @@ describe('3. Singleton caches, primeStrokeAtlas sharing, zero-cycle architecture
       if (node.type === 'ImportDeclaration' && typeof node.source?.value === 'string') {
         specifiers.push(node.source.value);
       }
-      if (node.type === 'ImportExpression' && node.source?.type === 'Literal' && typeof node.source.value === 'string') {
+      if (
+        node.type === 'ImportExpression' &&
+        node.source?.type === 'Literal' &&
+        typeof node.source.value === 'string'
+      ) {
         specifiers.push(node.source.value);
       }
-      if (node.type === 'MemberExpression' && !node.computed && node.property?.type === 'Identifier') {
+      if (
+        node.type === 'MemberExpression' &&
+        !node.computed &&
+        node.property?.type === 'Identifier'
+      ) {
         if (node.property.name === 'normalize' || node.property.name === 'charCodeAt') {
           forbiddenCalls.push(node.property.name);
         }
@@ -608,7 +632,9 @@ describe('3. Singleton caches, primeStrokeAtlas sharing, zero-cycle architecture
     };
     walk(ast);
 
-    expect(specifiers.every((s) => !s.includes('corridor.js') && !s.includes('worlds.mjs'))).toBe(true);
+    expect(specifiers.every((s) => !s.includes('corridor.js') && !s.includes('worlds.mjs'))).toBe(
+      true,
+    );
     expect(forbiddenCalls).toEqual([]);
     expect(MISSING_KANJIVG_MESSAGE).toBe('KanjiVG 未収録：書き順アニメーションなし');
 
@@ -648,7 +674,9 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
   const strokesMap = readJson(join(DATA, 'share_alike/strokes.json')).strokes;
   const wallDoc = readJson(join(CORRIDOR, 'sky/star7/wall.json'));
   const wallChars = Object.keys(wallDoc.info);
-  const unstrokedWallChars = wallChars.filter((ch) => !Object.prototype.hasOwnProperty.call(strokesMap, ch));
+  const unstrokedWallChars = wallChars.filter(
+    (ch) => !Object.prototype.hasOwnProperty.call(strokesMap, ch),
+  );
 
   let server;
   let origin;
@@ -832,7 +860,8 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
         removeEventListener: (_type, fn) => listeners.delete(fn),
       };
       const origMatchMedia = window.matchMedia.bind(window);
-      window.matchMedia = (q) => (q === '(prefers-reduced-motion: reduce)' ? fakeMql : origMatchMedia(q));
+      window.matchMedia = (q) =>
+        q === '(prefers-reduced-motion: reduce)' ? fakeMql : origMatchMedia(q);
 
       try {
         const { mountStrokePlayer } = window.__SP__;
@@ -951,7 +980,8 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
         [...box.querySelectorAll('.kp-stroke-inks path')].map((p) =>
           Number.parseFloat(p.style.strokeDashoffset || 'NaN'),
         );
-      const labelsNow = () => [...box.querySelectorAll('.kp-stroke-nums text')].map((t) => t.textContent);
+      const labelsNow = () =>
+        [...box.querySelectorAll('.kp-stroke-nums text')].map((t) => t.textContent);
 
       const beforeNumToggle = {
         stroke: player.getState().currentStroke,
@@ -1005,7 +1035,15 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
       };
 
       player.destroy();
-      return { beforeNumToggle, afterOn, afterOff, afterNextTick, atStep0Before, atStep0Off, atStep0On };
+      return {
+        beforeNumToggle,
+        afterOn,
+        afterOff,
+        afterNextTick,
+        atStep0Before,
+        atStep0Off,
+        atStep0On,
+      };
     });
 
     await context.close();
@@ -1188,7 +1226,12 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
         },
       };
 
-      const pB = mountStrokePlayer(boxB, { char: '一', tier: 'lbm', autoplay: true, inkModule: inkModuleB });
+      const pB = mountStrokePlayer(boxB, {
+        char: '一',
+        tier: 'lbm',
+        autoplay: true,
+        inkModule: inkModuleB,
+      });
       await pB.ready;
       const firstStoppedBeforeSwitch = handles[0].stopped;
       await pB.setKanji('二', true);
@@ -1383,7 +1426,12 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
         },
       };
 
-      const pA = mountStrokePlayer(boxA, { char: '川', tier: 'lbm', autoplay: true, inkModule: inkModuleA });
+      const pA = mountStrokePlayer(boxA, {
+        char: '川',
+        tier: 'lbm',
+        autoplay: true,
+        inkModule: inkModuleA,
+      });
       await startInkEnteredA;
       pA.pause();
       const midPause = { playing: pA.isPlaying(), startInkCalls: startInkCallsA };
@@ -1437,7 +1485,12 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
           };
         },
       };
-      const pB = mountStrokePlayer(boxB, { char: '川', tier: 'lbm', autoplay: true, inkModule: inkModuleB });
+      const pB = mountStrokePlayer(boxB, {
+        char: '川',
+        tier: 'lbm',
+        autoplay: true,
+        inkModule: inkModuleB,
+      });
       await pB.ready;
       const earlyDoneState = {
         playing: pB.isPlaying(),
@@ -1474,7 +1527,12 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
           });
         },
       };
-      const pB2 = mountStrokePlayer(boxB2, { char: '川', tier: 'lbm', autoplay: true, inkModule: inkModuleB2 });
+      const pB2 = mountStrokePlayer(boxB2, {
+        char: '川',
+        tier: 'lbm',
+        autoplay: true,
+        inkModule: inkModuleB2,
+      });
       await doneFiredB2;
       pB2.play();
       resolveStartInkB2({
@@ -1519,7 +1577,12 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
           };
         },
       };
-      const pC = mountStrokePlayer(boxC, { char: '川', tier: 'lbm', autoplay: false, inkModule: inkModuleC });
+      const pC = mountStrokePlayer(boxC, {
+        char: '川',
+        tier: 'lbm',
+        autoplay: false,
+        inkModule: inkModuleC,
+      });
       await pC.ready;
       pC.goToStep(2);
       const afterStep2 = {
@@ -1722,7 +1785,9 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
     });
 
     await page.goto(`${origin}/__stroke-player-harness.html?ink=1`, { waitUntil: 'load' });
-    await page.waitForFunction(() => Boolean(window.__SP__ && window.__INK__), null, { timeout: 10000 });
+    await page.waitForFunction(() => Boolean(window.__SP__ && window.__INK__), null, {
+      timeout: 10000,
+    });
 
     const gpuResult = await page.evaluate(async () => {
       const INK = window.__INK__;
@@ -1832,7 +1897,10 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
       expect(row.text, row.char).toContain('KanjiVG 未収録：書き順アニメーションなし');
       expect(row.svgCount, row.char).toBe(0);
       expect(row.pathCount, row.char).toBe(0);
-      expect(row.fontSize, `${row.char} primary kanji legibility floor >= 28px`).toBeGreaterThanOrEqual(28);
+      expect(
+        row.fontSize,
+        `${row.char} primary kanji legibility floor >= 28px`,
+      ).toBeGreaterThanOrEqual(28);
     }
   }, 60000);
 
@@ -1972,7 +2040,8 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
     await page.locator('#bunki-poster-root [data-el="pop-scope"] button').nth(2).click();
     await page.waitForFunction(
       () => {
-        const txt = document.querySelector('#bunki-poster-root [data-el="count"]')?.textContent || '';
+        const txt =
+          document.querySelector('#bunki-poster-root [data-el="count"]')?.textContent || '';
         return /5,4\d\d|5,6\d\d/u.test(txt);
       },
       null,
@@ -1992,7 +2061,10 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
           const box = document.querySelector('#bunki-poster-root [data-el="stroke-box"]');
           if (!box || !box.closest('.kp-detail:not(.is-hidden)')) return false;
           if (box.dataset.strokeState === 'ready') {
-            return box.querySelector('svg.kp-stroke-svg')?.getAttribute('aria-label')?.startsWith(expected);
+            return box
+              .querySelector('svg.kp-stroke-svg')
+              ?.getAttribute('aria-label')
+              ?.startsWith(expected);
           }
           if (box.dataset.strokeState === 'missing-kanjivg') {
             return box.querySelector('.sp-missing-glyph')?.textContent === expected;
@@ -2053,7 +2125,9 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
     await page.locator('#bunki-poster-root [data-act="open-practice"]').click();
     await page.waitForSelector('.kp-at-overlay:not(.is-hidden)', { timeout: 10000 });
     await page.locator('.kp-at-overlay .kp-at-step[data-at-step="strokes"]').click();
-    const practiceText = await page.locator('.kp-at-overlay [data-stroke-state="missing-kanjivg"]').textContent();
+    const practiceText = await page
+      .locator('.kp-at-overlay [data-stroke-state="missing-kanjivg"]')
+      .textContent();
     expect(practiceText).toContain('KanjiVG 未収録：書き順アニメーションなし');
     await page.locator('.kp-at-overlay [data-at="close"]').first().click();
 
@@ -2079,7 +2153,10 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForFunction(
-      () => document.querySelector('#bunki-poster-root [data-el="btn-snums"]')?.getAttribute('aria-pressed') === 'true',
+      () =>
+        document
+          .querySelector('#bunki-poster-root [data-el="btn-snums"]')
+          ?.getAttribute('aria-pressed') === 'true',
       null,
       { timeout: 5000 },
     );
@@ -2108,18 +2185,24 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
     rmPage.on('pageerror', (e) => errors.push(`rm pageerror: ${String(e)}`));
 
     await rmPage.goto(`${origin}/index.html?entry=drift&ui=bi`, { waitUntil: 'load' });
-    await rmPage.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 30000 });
+    await rmPage.waitForFunction(() => document.body.dataset.ready === '1', null, {
+      timeout: 30000,
+    });
     await rmPage.waitForSelector('#bunki-poster-root', { state: 'attached', timeout: 20000 });
     await rmPage.evaluate(() => window.dispatchEvent(new CustomEvent('bunki:open-poster')));
     await rmPage.waitForSelector('#bunki-poster-root:not(.is-hidden)', { timeout: 20000 });
 
     const rmSearch = rmPage.locator('#bunki-poster-root [data-el="search"]');
     await rmSearch.fill('永');
-    const rmHit = rmPage.locator('#bunki-poster-root [data-el="ac"] .kp-ac-row', { hasText: '永 ·' }).first();
+    const rmHit = rmPage
+      .locator('#bunki-poster-root [data-el="ac"] .kp-ac-row', { hasText: '永 ·' })
+      .first();
     await rmHit.waitFor({ state: 'visible', timeout: 10000 });
     await rmHit.click();
     await rmPage.waitForFunction(
-      () => document.querySelector('#bunki-poster-root [data-el="stroke-box"]')?.dataset.strokeState === 'ready',
+      () =>
+        document.querySelector('#bunki-poster-root [data-el="stroke-box"]')?.dataset.strokeState ===
+        'ready',
       null,
       { timeout: 15000 },
     );

@@ -28,10 +28,7 @@
     "scripts/ci/supplemental.mjs",
     "scripts/ci/vh-inventory-source-parity.mjs"
   ],
-  "hot_files_touched": [
-    "prototypes/corridor/corridor.js",
-    "prototypes/corridor/sw.js"
-  ],
+  "hot_files_touched": ["prototypes/corridor/corridor.js", "prototypes/corridor/sw.js"],
   "lockfile_touched": false,
   "conflicts_resolved": [],
   "gates": {
@@ -136,10 +133,7 @@
       "verdict": "APPROVE",
       "blocking": [],
       "reviewedSha": "c11ba90dc0806a5f20652699fc15955773411b8d",
-      "priorBlocksResolved": [
-        "6335417f3",
-        "c11ba90dc"
-      ]
+      "priorBlocksResolved": ["6335417f3", "c11ba90dc"]
     }
   ],
   "designCriticScreenshots": null,

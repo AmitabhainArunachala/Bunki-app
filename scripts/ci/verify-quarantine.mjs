@@ -52,12 +52,16 @@ export function validateRetiredParityReport(report, exitStatus = 0) {
   const results = Array.isArray(report?.results) ? report.results : null;
   const expectedIds = sortedUnique(RETIRED_EXPECTED_PARITY_IDS);
   const observedIds = results ? results.map((r) => r?.id) : [];
-  const uniqueObservedIds = results ? sortedUnique(observedIds.filter((v) => typeof v === 'string')) : [];
+  const uniqueObservedIds = results
+    ? sortedUnique(observedIds.filter((v) => typeof v === 'string'))
+    : [];
   const duplicateIds = results ? observedIds.length !== uniqueObservedIds.length : true;
   const missingIds = expectedIds.filter((id) => !uniqueObservedIds.includes(id));
   const unexpectedIds = uniqueObservedIds.filter((id) => !expectedIds.includes(id));
   const nonPassing = results
-    ? results.filter((r) => r?.status !== 'pass').map((r) => ({ id: r?.id, status: r?.status, detail: r?.detail }))
+    ? results
+        .filter((r) => r?.status !== 'pass')
+        .map((r) => ({ id: r?.id, status: r?.status, detail: r?.detail }))
     : [];
   const ok =
     exitStatus === 0 &&
@@ -177,7 +181,11 @@ function main() {
     try {
       report = JSON.parse(run.stdout);
     } catch (error) {
-      fail(`Verifier did not emit valid JSON: ${error.message}`, { stdout: run.stdout, stderr: run.stderr }, opts.jsonMode);
+      fail(
+        `Verifier did not emit valid JSON: ${error.message}`,
+        { stdout: run.stdout, stderr: run.stderr },
+        opts.jsonMode,
+      );
     }
     const check = validateRetiredParityReport(report, run.status);
     if (!check.ok) {
@@ -200,7 +208,10 @@ function main() {
       skipped: 0,
     };
     if (opts.jsonMode) process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
-    else console.log(`[quarantine:PASS] Quarantine retired (${out.passed}/${out.total} parity checks passing, 0 quarantined)`);
+    else
+      console.log(
+        `[quarantine:PASS] Quarantine retired (${out.passed}/${out.total} parity checks passing, 0 quarantined)`,
+      );
     return;
   }
 
@@ -269,8 +280,16 @@ function main() {
     );
   }
 
-  if (!manifest.entries || typeof manifest.entries !== 'object' || Array.isArray(manifest.entries)) {
-    fail('entries object with per-ID rationale and source commit SHA is required', null, opts.jsonMode);
+  if (
+    !manifest.entries ||
+    typeof manifest.entries !== 'object' ||
+    Array.isArray(manifest.entries)
+  ) {
+    fail(
+      'entries object with per-ID rationale and source commit SHA is required',
+      null,
+      opts.jsonMode,
+    );
   }
   const entryKeysSorted = sortedUnique(Object.keys(manifest.entries));
   const extraEntryKeys = entryKeysSorted.filter((id) => !expectedFailSet.has(id));
@@ -323,7 +342,11 @@ function main() {
     fail(`Failed to execute verifier: ${run.error.message}`, null, opts.jsonMode);
   }
   if (run.status !== 0 && run.status !== 1) {
-    fail(`Verifier exited with unexpected status ${run.status}`, { stderr: run.stderr }, opts.jsonMode);
+    fail(
+      `Verifier exited with unexpected status ${run.status}`,
+      { stderr: run.stderr },
+      opts.jsonMode,
+    );
   }
 
   let report;
@@ -341,7 +364,11 @@ function main() {
     fail('Malformed verifier JSON report (results/total mismatch)', { report }, opts.jsonMode);
   }
   if (report.skipped !== 0) {
-    fail(`Quarantine runner forbids skipped tests (skipped=${report.skipped})`, { report }, opts.jsonMode);
+    fail(
+      `Quarantine runner forbids skipped tests (skipped=${report.skipped})`,
+      { report },
+      opts.jsonMode,
+    );
   }
 
   const erroredRows = report.results.filter((r) => r.status === 'error');

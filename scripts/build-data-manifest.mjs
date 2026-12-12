@@ -115,7 +115,12 @@ function walkFiles(baseDir, currentDir = baseDir) {
  * Inspect EVERY file's bytes and parsed structure (regardless of extension) to enforce
  * strict licence-pool ownership and prevent renamed/misplaced cross-pool contamination.
  */
-export function validatePoolFileOwnership(pool, relFile, rawBytes, { proprietaryDigests = null } = {}) {
+export function validatePoolFileOwnership(
+  pool,
+  relFile,
+  rawBytes,
+  { proprietaryDigests = null } = {},
+) {
   // 0. Extension-agnostic byte-digest firewall: NO non-proprietary_safe pool may carry
   //    any file whose bytes match a proprietary_safe/ payload (under any filename/extension).
   if (pool !== 'proprietary_safe' && proprietaryDigests instanceof Map) {
@@ -135,7 +140,9 @@ export function validatePoolFileOwnership(pool, relFile, rawBytes, { proprietary
       doc = JSON.parse(text);
       parsedJson = true;
     } catch (err) {
-      throw new Error(`Invalid JSON inside data/${pool}/${relFile}: ${err.message}`, { cause: err });
+      throw new Error(`Invalid JSON inside data/${pool}/${relFile}: ${err.message}`, {
+        cause: err,
+      });
     }
   } else {
     const trimmed = text.trim();
@@ -156,7 +163,9 @@ export function validatePoolFileOwnership(pool, relFile, rawBytes, { proprietary
       );
     }
     if (pool !== 'arphic_copyleft' && text.includes('ARPHIC PUBLIC LICENSE')) {
-      throw new Error(`Arphic copyleft payload forbidden outside arphic_copyleft/: data/${pool}/${relFile}`);
+      throw new Error(
+        `Arphic copyleft payload forbidden outside arphic_copyleft/: data/${pool}/${relFile}`,
+      );
     }
     return;
   }
@@ -235,7 +244,9 @@ export function validatePoolFileOwnership(pool, relFile, rawBytes, { proprietary
   // 3. Arphic copyleft isolation & §2(a) notice enforcement.
   if (pool === 'arphic_copyleft') {
     if (doc.pool !== 'arphic_copyleft' || doc.licence !== 'Arphic Public License') {
-      throw new Error(`Missing Arphic Public License pool/licence metadata in data/${pool}/${relFile}`);
+      throw new Error(
+        `Missing Arphic Public License pool/licence metadata in data/${pool}/${relFile}`,
+      );
     }
     if (doc.licenceFile !== 'ARPHIC-PUBLIC-LICENSE.txt') {
       throw new Error(`Missing licenceFile="ARPHIC-PUBLIC-LICENSE.txt" in data/${pool}/${relFile}`);
@@ -253,8 +264,13 @@ export function validatePoolFileOwnership(pool, relFile, rawBytes, { proprietary
       );
     }
   } else {
-    if (doc.licence === 'Arphic Public License' || doc.licenceFile === 'ARPHIC-PUBLIC-LICENSE.txt') {
-      throw new Error(`Arphic copyleft payload forbidden outside arphic_copyleft/: data/${pool}/${relFile}`);
+    if (
+      doc.licence === 'Arphic Public License' ||
+      doc.licenceFile === 'ARPHIC-PUBLIC-LICENSE.txt'
+    ) {
+      throw new Error(
+        `Arphic copyleft payload forbidden outside arphic_copyleft/: data/${pool}/${relFile}`,
+      );
     }
     if (
       typeof doc.shard === 'string' &&
@@ -263,8 +279,15 @@ export function validatePoolFileOwnership(pool, relFile, rawBytes, { proprietary
       !Array.isArray(doc.entries)
     ) {
       const sample = Object.values(doc.entries)[0];
-      if (sample && typeof sample === 'object' && Array.isArray(sample.strokes) && Array.isArray(sample.medians)) {
-        throw new Error(`AnimCJK glyph shard forbidden outside arphic_copyleft/: data/${pool}/${relFile}`);
+      if (
+        sample &&
+        typeof sample === 'object' &&
+        Array.isArray(sample.strokes) &&
+        Array.isArray(sample.medians)
+      ) {
+        throw new Error(
+          `AnimCJK glyph shard forbidden outside arphic_copyleft/: data/${pool}/${relFile}`,
+        );
       }
     }
   }
@@ -342,7 +365,10 @@ function computeCountsAndCaps(dataDir) {
   return { counts, caps };
 }
 
-export function buildDataManifest(repoRoot = REPO, dataDir = join(repoRoot, 'prototypes/corridor/data')) {
+export function buildDataManifest(
+  repoRoot = REPO,
+  dataDir = join(repoRoot, 'prototypes/corridor/data'),
+) {
   // Refuse legacy un-firewalled locations
   for (const forbidden of [join(dataDir, 'share_alike/animcjk'), join(dataDir, 'parts-graph')]) {
     if (existsSync(forbidden)) {
@@ -443,7 +469,9 @@ if (resolve(process.argv[1] || '') === fileURLToPath(import.meta.url)) {
   if (checkOnly) {
     const actual = existsSync(manifestPath) ? readFileSync(manifestPath, 'utf8') : '';
     if (actual !== encoded) {
-      console.error('FAIL: prototypes/corridor/data/manifest.json differs from deterministic build-data-manifest.mjs output');
+      console.error(
+        'FAIL: prototypes/corridor/data/manifest.json differs from deterministic build-data-manifest.mjs output',
+      );
       process.exit(1);
     }
   } else {

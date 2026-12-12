@@ -168,7 +168,14 @@ function compareCodepoints(a, b) {
   return al.length - bl.length;
 }
 
-async function verifyGzipPayload(gzip, expectedGzipBytes, expectedGzipSha, expectedJsonBytes, expectedJsonSha, label) {
+async function verifyGzipPayload(
+  gzip,
+  expectedGzipBytes,
+  expectedGzipSha,
+  expectedJsonBytes,
+  expectedJsonSha,
+  label,
+) {
   const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
   if (gzip.byteLength !== expectedGzipBytes || hash(gzip) !== expectedGzipSha) {
     throw Error(`shared-dictionary-gzip-mismatch:${label}`);
@@ -205,7 +212,10 @@ export async function verifySharedDictionaryArtifact(binding, buildBytes, payloa
           ? (rel) => payloadOrDir.readFile(rel)
           : null;
     if (!readRel) throw Error('shared-dictionary-v2-reader-required');
-    if (typeof payloadOrDir === 'string' && existsSync(resolve(payloadOrDir, 'dictionary.json.gz'))) {
+    if (
+      typeof payloadOrDir === 'string' &&
+      existsSync(resolve(payloadOrDir, 'dictionary.json.gz'))
+    ) {
       throw Error('shared-dictionary-legacy-monolith-present');
     }
     const manifestBytes = readRel(d.manifestPath);
@@ -282,7 +292,10 @@ export async function verifySharedDictionaryArtifact(binding, buildBytes, payloa
     if (expectedContentHash !== d.contentHash) {
       throw Error('shared-dictionary-content-hash-mismatch');
     }
-    if (typeof payloadOrDir === 'string' && existsSync(resolve(payloadOrDir, 'dictionary-v2/core.json.gz'))) {
+    if (
+      typeof payloadOrDir === 'string' &&
+      existsSync(resolve(payloadOrDir, 'dictionary-v2/core.json.gz'))
+    ) {
       throw Error('shared-dictionary-legacy-core-monolith-present');
     }
     let coreTotalGzip = 0;

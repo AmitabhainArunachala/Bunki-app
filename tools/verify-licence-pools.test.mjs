@@ -87,8 +87,7 @@ const BINARY_PACKAGED_EXT_RE = /\.(?:m4a|png|webp|woff2|jpg|jpeg|gz|ico|icns)$/i
 const PINNED_V14_ORDERED_WORD_EDGES_SHA256 =
   '1ac3716a0b2262c5113168c419387ef9bfe8b74b47e46eac6b54dfc83750f7d1';
 
-const ARPHIC_LICENSE_SHA256 =
-  '3a5e90c0957524a89e48203febcd4492ca4393678abaa7e5b4d70f3ff32b386d';
+const ARPHIC_LICENSE_SHA256 = '3a5e90c0957524a89e48203febcd4492ca4393678abaa7e5b4d70f3ff32b386d';
 const IJI_PDF_SHA256 = '57ad033db96d0d035992c5cc0ffd2703db16ef2e84ccdbdff92d6851c7c0d3fb';
 const IJI_ATTRIBUTION =
   '出典：文化審議会国語分科会「異字同訓」の漢字の使い分け例（報告）（文化庁，平成26年2月21日）を加工して作成';
@@ -155,7 +154,7 @@ describe('1. Source tree — zero-circular data/manifest.json, declared pool own
   test('data/manifest.json matches independent build-data-manifest.mjs --check with zero circular self-read', () => {
     const builderSrc = readFileSync(join(REPO, 'scripts/build-data-manifest.mjs'), 'utf8');
     // Must NEVER read existing data/manifest.json inside buildDataManifest
-    expect(builderSrc).not.toContain("JSON.parse(readFileSync(manifestPath");
+    expect(builderSrc).not.toContain('JSON.parse(readFileSync(manifestPath');
     // Single writer: build_corridor.py delegates manifest generation to scripts/build-data-manifest.mjs
     const buildCorridorPy = readFileSync(join(CORRIDOR, 'tools/build_corridor.py'), 'utf8');
     expect(buildCorridorPy).toContain('build-data-manifest.mjs');
@@ -164,10 +163,14 @@ describe('1. Source tree — zero-circular data/manifest.json, declared pool own
     const expected = encodeDataManifest(buildDataManifest(REPO));
     const actual = readFileSync(join(DATA, 'manifest.json'), 'utf8');
     expect(actual).toBe(expected);
-    const out = execFileSync(process.execPath, [join(REPO, 'scripts/build-data-manifest.mjs'), '--check'], {
-      cwd: REPO,
-      encoding: 'utf8',
-    });
+    const out = execFileSync(
+      process.execPath,
+      [join(REPO, 'scripts/build-data-manifest.mjs'), '--check'],
+      {
+        cwd: REPO,
+        encoding: 'utf8',
+      },
+    );
     const parsed = JSON.parse(out);
     expect(parsed.check).toBe(true);
     expect(Object.keys(parsed.pools)).toEqual([...POOL_ORDER]);
@@ -191,12 +194,27 @@ describe('1. Source tree — zero-circular data/manifest.json, declared pool own
       mkdirSync(join(dataDir, 'articles'), { recursive: true });
       for (const pool of POOL_ORDER) mkdirSync(join(dataDir, pool), { recursive: true });
       writeFileSync(join(dataDir, 'articles/a1.json'), '{"id":"a1"}\n');
-      writeFileSync(join(dataDir, 'articles/index.json'), JSON.stringify({ articles: [{ id: 'a1', file: 'a1.json' }] }));
+      writeFileSync(
+        join(dataDir, 'articles/index.json'),
+        JSON.stringify({ articles: [{ id: 'a1', file: 'a1.json' }] }),
+      );
       copyFileSync(join(DATA, 'jmdict-pin.json'), join(dataDir, 'jmdict-pin.json'));
-      writeFileSync(join(dataDir, 'share_alike/words.json'), JSON.stringify({ pool: 'share_alike', words: { 町: {} } }));
-      writeFileSync(join(dataDir, 'share_alike/kanji.json'), JSON.stringify({ pool: 'share_alike', kanji: { 町: {} }, radicals: { 田: {} } }));
-      writeFileSync(join(dataDir, 'share_alike/idioms.json'), JSON.stringify({ pool: 'share_alike', idioms: [], cap: 900, totalCandidates: 0 }));
-      writeFileSync(join(dataDir, 'proprietary_safe/sem.json'), JSON.stringify({ pool: 'proprietary_safe', edges: { 町: [] } }));
+      writeFileSync(
+        join(dataDir, 'share_alike/words.json'),
+        JSON.stringify({ pool: 'share_alike', words: { 町: {} } }),
+      );
+      writeFileSync(
+        join(dataDir, 'share_alike/kanji.json'),
+        JSON.stringify({ pool: 'share_alike', kanji: { 町: {} }, radicals: { 田: {} } }),
+      );
+      writeFileSync(
+        join(dataDir, 'share_alike/idioms.json'),
+        JSON.stringify({ pool: 'share_alike', idioms: [], cap: 900, totalCandidates: 0 }),
+      );
+      writeFileSync(
+        join(dataDir, 'proprietary_safe/sem.json'),
+        JSON.stringify({ pool: 'proprietary_safe', edges: { 町: [] } }),
+      );
       writeFileSync(
         join(dataDir, 'arphic_copyleft/index.json'),
         JSON.stringify({
@@ -216,7 +234,10 @@ describe('1. Source tree — zero-circular data/manifest.json, declared pool own
           noEndorsement: 'Not endorsed.',
         }),
       );
-      writeFileSync(join(dataDir, 'original/orig.json'), JSON.stringify({ pool: 'original', entries: [] }));
+      writeFileSync(
+        join(dataDir, 'original/orig.json'),
+        JSON.stringify({ pool: 'original', entries: [] }),
+      );
 
       // Succeeds with NO existing manifest.json at all
       expect(existsSync(join(dataDir, 'manifest.json'))).toBe(false);
@@ -246,10 +267,15 @@ describe('1. Source tree — zero-circular data/manifest.json, declared pool own
 
       // Negative 3: Extension-agnostic cross-pool byte & JSON firewall — copying proprietary_safe/sky-sem.json
       // (both verbatim AND stripped) into share_alike/extras.txt MUST FAIL!
-      copyFileSync(join(DATA, 'proprietary_safe/sky-sem.json'), join(dataDir, 'proprietary_safe/sky-sem.json'));
+      copyFileSync(
+        join(DATA, 'proprietary_safe/sky-sem.json'),
+        join(dataDir, 'proprietary_safe/sky-sem.json'),
+      );
       const txtDisguise = join(dataDir, 'share_alike/extras.txt');
       writeFileSync(txtDisguise, skySemBytes);
-      expect(() => buildDataManifest(REPO, dataDir)).toThrow(/Cross-pool proprietary_safe payload match/u);
+      expect(() => buildDataManifest(REPO, dataDir)).toThrow(
+        /Cross-pool proprietary_safe payload match/u,
+      );
       writeFileSync(txtDisguise, JSON.stringify(stripped));
       expect(() => buildDataManifest(REPO, dataDir)).toThrow(/Proprietary semantic-link payload/u);
       rmSync(txtDisguise, { force: true });
@@ -257,7 +283,9 @@ describe('1. Source tree — zero-circular data/manifest.json, declared pool own
       // Negative 4: Copying proprietary_safe/sky-sem.json verbatim to original/extras.dat MUST ALSO FAIL
       const datDisguise = join(dataDir, 'original/extras.dat');
       writeFileSync(datDisguise, skySemBytes);
-      expect(() => buildDataManifest(REPO, dataDir)).toThrow(/Cross-pool proprietary_safe payload match/u);
+      expect(() => buildDataManifest(REPO, dataDir)).toThrow(
+        /Cross-pool proprietary_safe payload match/u,
+      );
       rmSync(datDisguise, { force: true });
 
       // Negative 5: Direct ownership validator rejects renamed sem.json / kanken.json copies in share_alike
@@ -271,7 +299,11 @@ describe('1. Source tree — zero-circular data/manifest.json, declared pool own
       const strippedSem = JSON.parse(readFileSync(join(DATA, 'proprietary_safe/sem.json'), 'utf8'));
       delete strippedSem.pool;
       expect(() =>
-        validatePoolFileOwnership('share_alike', 'disguised-sem.json', Buffer.from(JSON.stringify(strippedSem))),
+        validatePoolFileOwnership(
+          'share_alike',
+          'disguised-sem.json',
+          Buffer.from(JSON.stringify(strippedSem)),
+        ),
       ).toThrow(/Proprietary semantic-edge map/u);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
@@ -299,7 +331,10 @@ describe('1. Source tree — zero-circular data/manifest.json, declared pool own
         expect(existsSync(abs), `missing data/${pool}/${rel}`).toBe(true);
         const bytes = readFileSync(abs);
         const digest = sha256(bytes);
-        expect(manifest.poolFileDigests[pool][rel]).toEqual({ bytes: bytes.length, sha256: digest });
+        expect(manifest.poolFileDigests[pool][rel]).toEqual({
+          bytes: bytes.length,
+          sha256: digest,
+        });
         validatePoolFileOwnership(pool, rel, bytes);
 
         if (rel.endsWith('.json')) {
@@ -308,7 +343,9 @@ describe('1. Source tree — zero-circular data/manifest.json, declared pool own
             expect(digest).toBe(PINNED_LEGACY_G5_FIXTURES[poolRel]);
           } else {
             const text = bytes.toString('utf8');
-            expect(text, `private machine path in data/${poolRel}`).not.toMatch(/\/Users\/|\/home\//u);
+            expect(text, `private machine path in data/${poolRel}`).not.toMatch(
+              /\/Users\/|\/home\//u,
+            );
           }
         }
       }
@@ -434,7 +471,12 @@ describe('2. share_alike/near.json — strict licence-pool firewall, isolated ru
       const word = sky.words[wi][0];
       const entry = joinedWords[word] || null;
       if (!entry) {
-        orderedByWordIdx.set(wi, { sameNative: [], soundsSame: [], similarSound: [], synonyms: [] });
+        orderedByWordIdx.set(wi, {
+          sameNative: [],
+          soundsSame: [],
+          similarSound: [],
+          synonyms: [],
+        });
         continue;
       }
       joinedWordsCount += 1;
@@ -530,7 +572,10 @@ describe('2. share_alike/near.json — strict licence-pool firewall, isolated ru
     // When frozen V14 sky-lab-vnext & pre-split near-it/near.json are present on disk, verify 0 mismatches
     // edge-by-edge across ALL 7,693 sky words against the actual frozen V14 createLexicalRelationsEngine!
     const v14ResolverPath = join(homedir(), '.dharma/bunki/sky-lab-vnext/src/lexical-relations.js');
-    const preSplitNearPath = join(homedir(), '.dharma/bunki/PROGRAM/universe-level-up/near-it/near.json');
+    const preSplitNearPath = join(
+      homedir(),
+      '.dharma/bunki/PROGRAM/universe-level-up/near-it/near.json',
+    );
     if (existsSync(v14ResolverPath) && existsSync(preSplitNearPath)) {
       const { createLexicalRelationsEngine } = await import(pathToFileURL(v14ResolverPath).href);
       const preSplitNear = readJson(preSplitNearPath);
@@ -575,7 +620,10 @@ describe('2. share_alike/near.json — strict licence-pool firewall, isolated ru
           synonyms: local.synonyms.map(([t, id, rel, dir]) => [t, id, rel, dir]),
         };
         v14EdgeTotal +=
-          ref.sameNative.length + ref.soundsSame.length + ref.similarSound.length + ref.synonyms.length;
+          ref.sameNative.length +
+          ref.soundsSame.length +
+          ref.similarSound.length +
+          ref.synonyms.length;
         if (
           JSON.stringify(ref) !== JSON.stringify(got) ||
           JSON.stringify(ref) !== JSON.stringify(localProj)
@@ -591,10 +639,14 @@ describe('2. share_alike/near.json — strict licence-pool firewall, isolated ru
 
 describe('3. gov_cc_by/iji-dokun/ — official 文化庁 dataset, CC BY 4.0, PDF verification & reading guard', () => {
   test('build-iji-dokun.py --check passes cleanly without external source directory', () => {
-    const out = execFileSync('python3', ['-I', join(CORRIDOR, 'tools/build-iji-dokun.py'), '--check'], {
-      cwd: REPO,
-      encoding: 'utf8',
-    });
+    const out = execFileSync(
+      'python3',
+      ['-I', join(CORRIDOR, 'tools/build-iji-dokun.py'), '--check'],
+      {
+        cwd: REPO,
+        encoding: 'utf8',
+      },
+    );
     const parsed = JSON.parse(out);
     expect(parsed.check).toBe(true);
     expect(parsed.counts).toEqual({
@@ -722,7 +774,10 @@ describe('3. gov_cc_by/iji-dokun/ — official 文化庁 dataset, CC BY 4.0, PDF
       expect(row.verified_against_pdf).toBe(true);
       expect(word.endsWith(row.okurigana)).toBe(true);
       for (const r of row.officialReadings) {
-        expect(skyDoc.byWordReading[`${word}|${r}`], `missing byWordReading ${word}|${r}`).toBeDefined();
+        expect(
+          skyDoc.byWordReading[`${word}|${r}`],
+          `missing byWordReading ${word}|${r}`,
+        ).toBeDefined();
       }
     }
   });
@@ -730,10 +785,14 @@ describe('3. gov_cc_by/iji-dokun/ — official 文化庁 dataset, CC BY 4.0, PDF
 
 describe('4. arphic_copyleft/animcjk/ isolation and original/animcjk-equivalence.json split', () => {
   test('build-animcjk-equivalence.mjs --check passes and preserves 1947 approved + 187 rejected', () => {
-    execFileSync(process.execPath, [join(CORRIDOR, 'tools/build-animcjk-equivalence.mjs'), '--check'], {
-      cwd: REPO,
-      encoding: 'utf8',
-    });
+    execFileSync(
+      process.execPath,
+      [join(CORRIDOR, 'tools/build-animcjk-equivalence.mjs'), '--check'],
+      {
+        cwd: REPO,
+        encoding: 'utf8',
+      },
+    );
 
     const eqPath = join(DATA, 'original/animcjk-equivalence.json');
     expect(existsSync(eqPath)).toBe(true);
@@ -750,7 +809,9 @@ describe('4. arphic_copyleft/animcjk/ isolation and original/animcjk-equivalence
     expect(eq.approved).not.toContain('経');
     expect(eq.approved).not.toContain('衷');
 
-    expect(eq.inputs.strokes.sha256).toBe(sha256(readFileSync(join(DATA, 'share_alike/strokes.json'))));
+    expect(eq.inputs.strokes.sha256).toBe(
+      sha256(readFileSync(join(DATA, 'share_alike/strokes.json'))),
+    );
     expect(Object.keys(eq.inputs.animcjkShards)).toHaveLength(16);
     for (let s = 0; s < 16; s += 1) {
       const sid = s.toString(16).padStart(2, '0');
@@ -802,7 +863,9 @@ describe('4. arphic_copyleft/animcjk/ isolation and original/animcjk-equivalence
       ['scripts/ci/smoke.sh', smokeSh],
     ]) {
       expect(src, `stale share_alike/animcjk in ${label}`).not.toContain('share_alike/animcjk');
-      expect(src, `stale animcjk/equivalence.json in ${label}`).not.toContain('animcjk/equivalence.json');
+      expect(src, `stale animcjk/equivalence.json in ${label}`).not.toContain(
+        'animcjk/equivalence.json',
+      );
     }
   });
 });
@@ -811,7 +874,14 @@ describe('5. share_alike/parts-graph/ isolation', () => {
   test('parts-graph lives under data/share_alike/parts-graph with zero legacy path or stale callers', () => {
     expect(existsSync(join(DATA, 'parts-graph'))).toBe(false);
     const dir = join(DATA, 'share_alike/parts-graph');
-    for (const name of ['graph.json', 'unmapped.json', 'g5-inputs.json', 'g5-coverage.json', 'bricks.json', 'worlds-300.json']) {
+    for (const name of [
+      'graph.json',
+      'unmapped.json',
+      'g5-inputs.json',
+      'g5-coverage.json',
+      'bricks.json',
+      'worlds-300.json',
+    ]) {
       expect(existsSync(join(dir, name)), `missing parts-graph/${name}`).toBe(true);
     }
     for (const rel of [
@@ -829,10 +899,14 @@ describe('5. share_alike/parts-graph/ isolation', () => {
 
 describe('6. share_alike/kanji-indexes.json strict allowlist, negative rejection tests, reconciliation & single JMdict/KANJIDIC2 pin', () => {
   test('build-kanji-indexes.py --check passes and rejects prose locators, bad grade, radicals.mnemonic, and prose in moro.page', () => {
-    const out = execFileSync('python3', ['-I', join(CORRIDOR, 'tools/build-kanji-indexes.py'), '--check'], {
-      cwd: REPO,
-      encoding: 'utf8',
-    });
+    const out = execFileSync(
+      'python3',
+      ['-I', join(CORRIDOR, 'tools/build-kanji-indexes.py'), '--check'],
+      {
+        cwd: REPO,
+        encoding: 'utf8',
+      },
+    );
     const parsed = JSON.parse(out);
     expect(parsed.check).toBe(true);
     expect(parsed.reconciliation).toEqual({
@@ -888,7 +962,13 @@ print(json.dumps(results))`,
       expect(() =>
         execFileSync(
           'python3',
-          ['-I', join(CORRIDOR, 'tools/build-kanji-indexes.py'), '--check', '--output', tamperedPath],
+          [
+            '-I',
+            join(CORRIDOR, 'tools/build-kanji-indexes.py'),
+            '--check',
+            '--output',
+            tamperedPath,
+          ],
           { cwd: REPO, encoding: 'utf8', stdio: 'pipe' },
         ),
       ).toThrow();
@@ -905,7 +985,9 @@ print(json.dumps(results))`,
     const doc = JSON.parse(raw);
     expect(doc.pool).toBe('share_alike');
     expect(doc.licence).toBe('CC BY-SA 4.0');
-    expect(doc.sources.some((s) => s.licenceUrl === 'https://www.edrdg.org/edrdg/licence.html')).toBe(true);
+    expect(
+      doc.sources.some((s) => s.licenceUrl === 'https://www.edrdg.org/edrdg/licence.html'),
+    ).toBe(true);
     expect(
       doc.sources.some(
         (s) =>
@@ -947,7 +1029,9 @@ print(json.dumps(results))`,
       }
       if (rec.radicals !== undefined) {
         for (const [rk, rv] of Object.entries(rec.radicals)) {
-          expect(ALLOWED_RADICAL_KEYS.has(rk), `non-allowlisted radical key ${rk} on ${ch}`).toBe(true);
+          expect(ALLOWED_RADICAL_KEYS.has(rk), `non-allowlisted radical key ${rk} on ${ch}`).toBe(
+            true,
+          );
           expect(Number.isInteger(rv) && rv >= 1 && rv <= 214).toBe(true);
         }
       }
@@ -955,7 +1039,9 @@ print(json.dumps(results))`,
         expect(Number.isInteger(rec.frequency) && rec.frequency >= 1).toBe(true);
       }
       if (rec.jlptLevel !== undefined) {
-        expect(Number.isInteger(rec.jlptLevel) && rec.jlptLevel >= 1 && rec.jlptLevel <= 4).toBe(true);
+        expect(Number.isInteger(rec.jlptLevel) && rec.jlptLevel >= 1 && rec.jlptLevel <= 4).toBe(
+          true,
+        );
       }
 
       for (const [t, v] of Object.entries(rec.dictionaryReferences || {})) {
@@ -967,8 +1053,10 @@ print(json.dumps(results))`,
             for (const mk of Object.keys(item)) expect(ALLOWED_MORO_KEYS.has(mk)).toBe(true);
             expect(item.value.length).toBeLessThanOrEqual(16);
             expect(item.value).toMatch(pattern);
-            if (item.volume !== undefined) expect(Number.isInteger(item.volume) && item.volume >= 0).toBe(true);
-            if (item.page !== undefined) expect(Number.isInteger(item.page) && item.page >= 0).toBe(true);
+            if (item.volume !== undefined)
+              expect(Number.isInteger(item.volume) && item.volume >= 0).toBe(true);
+            if (item.page !== undefined)
+              expect(Number.isInteger(item.page) && item.page >= 0).toBe(true);
           } else {
             expect(typeof item).toBe('string');
             expect(item.length).toBeLessThanOrEqual(16);
@@ -1021,7 +1109,10 @@ print(json.dumps(results))`,
     expect(fetchPy).toContain(jmdictSha);
     expect(fetchPy).toContain(kanjidicSha);
 
-    const provYml = readFileSync(join(REPO, 'corpus/src/corpus/sources/jmdict/PROVENANCE.yml'), 'utf8');
+    const provYml = readFileSync(
+      join(REPO, 'corpus/src/corpus/sources/jmdict/PROVENANCE.yml'),
+      'utf8',
+    );
     expect(provYml).toContain(`upstream_pin: "${pin.release}"`);
     expect(provYml).toContain(jmdictSha);
     expect(provYml).toContain(kanjidicSha);
@@ -1061,8 +1152,14 @@ describe('7. Complete packaged outputs — full-digest parity across PWA, real i
 
     // Expected complete set of distributed pool files (every file in all 5 pools minus build-only G5 provenance fixtures)
     const expectedDistributed = new Map();
-    expectedDistributed.set('data/manifest.json', sha256(readFileSync(join(DATA, 'manifest.json'))));
-    expectedDistributed.set('data/jmdict-pin.json', sha256(readFileSync(join(DATA, 'jmdict-pin.json'))));
+    expectedDistributed.set(
+      'data/manifest.json',
+      sha256(readFileSync(join(DATA, 'manifest.json'))),
+    );
+    expectedDistributed.set(
+      'data/jmdict-pin.json',
+      sha256(readFileSync(join(DATA, 'jmdict-pin.json'))),
+    );
     for (const pool of POOL_ORDER) {
       for (const rel of manifest.pools[pool]) {
         const siteRel = `data/${pool}/${rel}`;
@@ -1073,9 +1170,14 @@ describe('7. Complete packaged outputs — full-digest parity across PWA, real i
     expect(expectedDistributed.size).toBe(110); // 108 distributed pool files + data/manifest.json + data/jmdict-pin.json
 
     // Source corridorAssetFiles excludes the 2 build-only G5 provenance fixtures and includes all 110 distributed files
-    const sourceAssets = new Set(corridorAssetFiles(CORRIDOR).map((p) => p.slice(CORRIDOR.length + 1)));
+    const sourceAssets = new Set(
+      corridorAssetFiles(CORRIDOR).map((p) => p.slice(CORRIDOR.length + 1)),
+    );
     for (const excluded of excludedSet) {
-      expect(sourceAssets.has(excluded), `build-only fixture leaked into corridorAssetFiles: ${excluded}`).toBe(false);
+      expect(
+        sourceAssets.has(excluded),
+        `build-only fixture leaked into corridorAssetFiles: ${excluded}`,
+      ).toBe(false);
     }
     for (const siteRel of expectedDistributed.keys()) {
       expect(sourceAssets.has(siteRel), `corridorAssetFiles missing ${siteRel}`).toBe(true);
@@ -1090,7 +1192,11 @@ describe('7. Complete packaged outputs — full-digest parity across PWA, real i
     const iosAppDir = join(iosTargetBuildDir, 'Kairo.app');
     const iosEmbeddedSite = join(iosAppDir, 'site');
     const desktopHostDir = join(tmpBase, 'desktop-host');
-    const desktopBundledSite = join(tmpBase, 'desktop-bundle/Bunki.app', BUNDLED_SITE_RELATIVE_PATH);
+    const desktopBundledSite = join(
+      tmpBase,
+      'desktop-bundle/Bunki.app',
+      BUNDLED_SITE_RELATIVE_PATH,
+    );
 
     const assertCompletePackagedSite = (rootDir, label) => {
       const identity = verifyBundledArtifact(rootDir);
@@ -1098,21 +1204,33 @@ describe('7. Complete packaged outputs — full-digest parity across PWA, real i
 
       // 1. ZERO legacy paths and ZERO excluded build-only G5 provenance files
       for (const forbiddenPrefix of ['data/share_alike/animcjk/', 'data/parts-graph/']) {
-        expect([...byPath.keys()].some((p) => p.startsWith(forbiddenPrefix)), `${label}: leaked ${forbiddenPrefix}`).toBe(false);
+        expect(
+          [...byPath.keys()].some((p) => p.startsWith(forbiddenPrefix)),
+          `${label}: leaked ${forbiddenPrefix}`,
+        ).toBe(false);
       }
       for (const excluded of excludedSet) {
-        expect(byPath.has(excluded), `${label}: build-only fixture shipped: ${excluded}`).toBe(false);
-        expect(existsSync(join(rootDir, excluded)), `${label}: build-only file on disk: ${excluded}`).toBe(false);
+        expect(byPath.has(excluded), `${label}: build-only fixture shipped: ${excluded}`).toBe(
+          false,
+        );
+        expect(
+          existsSync(join(rootDir, excluded)),
+          `${label}: build-only file on disk: ${excluded}`,
+        ).toBe(false);
       }
 
       // 2. EVERY single distributed file in all 5 pools + manifest + jmdict-pin matches exact SHA-256 on disk and in build-identity.json
       for (const [siteRel, expectedSha] of expectedDistributed) {
-        expect(byPath.get(siteRel), `${label}: build-identity mismatch on ${siteRel}`).toBe(expectedSha);
+        expect(byPath.get(siteRel), `${label}: build-identity mismatch on ${siteRel}`).toBe(
+          expectedSha,
+        );
         const bytes = readFileSync(join(rootDir, siteRel));
         expect(sha256(bytes), `${label}: disk digest mismatch on ${siteRel}`).toBe(expectedSha);
         // ZERO /Users/ or /home/ private machine paths across 100% of packaged pool files (ZERO exemptions!)
         const text = bytes.toString('utf8');
-        expect(text, `${label}: private machine path leaked in ${siteRel}`).not.toMatch(/\/Users\/|\/home\//u);
+        expect(text, `${label}: private machine path leaked in ${siteRel}`).not.toMatch(
+          /\/Users\/|\/home\//u,
+        );
       }
 
       // 3. Every pool file present under data/<pool>/ in the packaged output is accounted for in manifest.json
@@ -1123,12 +1241,16 @@ describe('7. Complete packaged outputs — full-digest parity across PWA, real i
           .map((rel) => `${poolPrefix}${rel}`)
           .filter((siteRel) => !excludedSet.has(siteRel))
           .sort();
-        expect(shippedInPool, `${label}: unexpected file set in ${poolPrefix}`).toEqual(expectedInPool);
+        expect(shippedInPool, `${label}: unexpected file set in ${poolPrefix}`).toEqual(
+          expectedInPool,
+        );
       }
 
       // 4. guided/SAMURAI-PROVENANCE.md ships cleanly with sprite SHA-256 and ZERO /Users/ or /home/ paths
       const samuraiProv = readFileSync(join(rootDir, 'guided/SAMURAI-PROVENANCE.md'), 'utf8');
-      expect(samuraiProv).toContain('4073e2511a9b7379f3736355e9cda52fd878a7b1b778e24e79bfdf9cccc67848');
+      expect(samuraiProv).toContain(
+        '4073e2511a9b7379f3736355e9cda52fd878a7b1b778e24e79bfdf9cccc67848',
+      );
       expect(samuraiProv).not.toMatch(/\/Users\/|\/home\//u);
 
       // 5. Scan 100% of ALL non-binary packaged files (+ build-identity.json) for /Users/ or /home/ leaks!
@@ -1148,7 +1270,9 @@ describe('7. Complete packaged outputs — full-digest parity across PWA, real i
       }
 
       const buildIdentityText = readFileSync(join(rootDir, 'build-identity.json'), 'utf8');
-      expect(buildIdentityText, `${label}: private path in build-identity.json`).not.toMatch(/\/Users\/|\/home\//u);
+      expect(buildIdentityText, `${label}: private path in build-identity.json`).not.toMatch(
+        /\/Users\/|\/home\//u,
+      );
 
       let scannedNonBinaryFiles = 0;
       for (const entry of identity.files) {
@@ -1162,13 +1286,20 @@ describe('7. Complete packaged outputs — full-digest parity across PWA, real i
           POOL_ORDER.some((pool) => entry.path.startsWith(`data/${pool}/`)) ||
           entry.path === 'data/manifest.json' ||
           entry.path === 'data/jmdict-pin.json';
-        expect(inAnyPool, `${label}: private path leaked inside licence pool file ${entry.path}`).toBe(false);
+        expect(
+          inAnyPool,
+          `${label}: private path leaked inside licence pool file ${entry.path}`,
+        ).toBe(false);
 
         const expectedPinnedSha = pinnedNonPoolAllowlist.get(entry.path);
-        expect(expectedPinnedSha, `${label}: unallowlisted private machine path in packaged file ${entry.path}`).toBeDefined();
-        expect(sha256(raw), `${label}: SHA-256 mismatch on allowlisted non-pool file ${entry.path}`).toBe(
+        expect(
           expectedPinnedSha,
-        );
+          `${label}: unallowlisted private machine path in packaged file ${entry.path}`,
+        ).toBeDefined();
+        expect(
+          sha256(raw),
+          `${label}: SHA-256 mismatch on allowlisted non-pool file ${entry.path}`,
+        ).toBe(expectedPinnedSha);
       }
       expect(scannedNonBinaryFiles).toBeGreaterThan(1500);
       return identity;
@@ -1176,11 +1307,15 @@ describe('7. Complete packaged outputs — full-digest parity across PWA, real i
 
     try {
       // 1. Real PWA build
-      execFileSync(process.execPath, [join(REPO, 'scripts/build-corridor-site.mjs'), '--out', pwaSite], {
-        cwd: REPO,
-        encoding: 'utf8',
-        timeout: 120_000,
-      });
+      execFileSync(
+        process.execPath,
+        [join(REPO, 'scripts/build-corridor-site.mjs'), '--out', pwaSite],
+        {
+          cwd: REPO,
+          encoding: 'utf8',
+          timeout: 120_000,
+        },
+      );
       const pwaIdentity = assertCompletePackagedSite(pwaSite, 'PWA');
       const manifestSha = sha256(readFileSync(join(pwaSite, 'build-identity.json')));
 
@@ -1221,11 +1356,16 @@ describe('7. Complete packaged outputs — full-digest parity across PWA, real i
       assertCompletePackagedSite(iosEmbeddedSite, 'iOS-embedded');
 
       // 3. Real Desktop host & site staging (exact production code path executed by tools/build.cjs)
-      const desktopBuildSrc = readFileSync(join(REPO, 'prototypes/bunki-desktop/tools/build.cjs'), 'utf8');
+      const desktopBuildSrc = readFileSync(
+        join(REPO, 'prototypes/bunki-desktop/tools/build.cjs'),
+        'utf8',
+      );
       expect(desktopBuildSrc).toContain("require('./site-stage.cjs')");
       expect(desktopBuildSrc).toContain('stageDesktopSite(');
       expect(desktopBuildSrc).toContain('siteExtraResource(stagedSite.directory)');
-      expect(desktopBuildSrc).toContain('const bundled = path.join(appPath, BUNDLED_SITE_RELATIVE_PATH);');
+      expect(desktopBuildSrc).toContain(
+        'const bundled = path.join(appPath, BUNDLED_SITE_RELATIVE_PATH);',
+      );
       // build.cjs MUST invoke verifyStagedDesktopSite on Bunki.app/Contents/Resources/site/corridor
       // TWICE: immediately after electron-builder emits Bunki.app AND again after codesign.
       const verifyCalls = desktopBuildSrc.match(
@@ -1263,7 +1403,8 @@ describe('7. Complete packaged outputs — full-digest parity across PWA, real i
       const targetPoolFile = join(stagedSite.directory, 'data/gov_cc_by/iji-dokun/in-the-sky.json');
       const origBytes = readFileSync(targetPoolFile);
       const mutatedBytes = Buffer.from(origBytes);
-      mutatedBytes[mutatedBytes.length - 1] = mutatedBytes[mutatedBytes.length - 1] === 0x0a ? 0x20 : 0x0a;
+      mutatedBytes[mutatedBytes.length - 1] =
+        mutatedBytes[mutatedBytes.length - 1] === 0x0a ? 0x20 : 0x0a;
       writeFileSync(targetPoolFile, mutatedBytes);
       expect(() => verifyPackagedLicencePools(stagedSite.directory)).toThrow(
         /Licence-pool asset SHA-256 mismatch in bundled desktop site: data\/gov_cc_by\/iji-dokun\/in-the-sky\.json/u,
@@ -1310,8 +1451,14 @@ describe('7. Complete packaged outputs — full-digest parity across PWA, real i
 
   test('iOS host and desktop packaging scripts have zero stale pool paths', () => {
     const iosBuild = readFileSync(join(REPO, 'scripts/build-ios-host.mjs'), 'utf8');
-    const desktopBuild = readFileSync(join(REPO, 'prototypes/bunki-desktop/tools/build.cjs'), 'utf8');
-    const artifactVerify = readFileSync(join(REPO, 'prototypes/bunki-desktop/lib/artifact.cjs'), 'utf8');
+    const desktopBuild = readFileSync(
+      join(REPO, 'prototypes/bunki-desktop/tools/build.cjs'),
+      'utf8',
+    );
+    const artifactVerify = readFileSync(
+      join(REPO, 'prototypes/bunki-desktop/lib/artifact.cjs'),
+      'utf8',
+    );
 
     for (const [label, src] of [
       ['scripts/build-ios-host.mjs', iosBuild],

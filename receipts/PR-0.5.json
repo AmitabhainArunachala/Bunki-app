@@ -107,10 +107,7 @@
       "verdict": "APPROVE",
       "blocking": [],
       "reviewedSha": "223cefff1e31ecb502599c95586cd391168d8098",
-      "priorBlocksResolved": [
-        "dbd5ac448",
-        "223cefff1"
-      ]
+      "priorBlocksResolved": ["dbd5ac448", "223cefff1"]
     }
   ],
   "designCriticScreenshots": null,

@@ -25,13 +25,7 @@
 import type { DomainEvent } from '../events/catalog.ts';
 import { replay } from '../replay/replay.ts';
 
-export const DEPTH_ORDER = Object.freeze([
-  'unmet',
-  'met',
-  'again',
-  'recalled',
-  'owned',
-] as const);
+export const DEPTH_ORDER = Object.freeze(['unmet', 'met', 'again', 'recalled', 'owned'] as const);
 
 export type MasteryDepth = (typeof DEPTH_ORDER)[number];
 
@@ -42,13 +36,15 @@ export const FSRS6_DEFAULT_DECAY = 0.1542;
 
 const MS_PER_DAY = 86_400_000;
 
-export const DEPTH_NAMES: Readonly<Record<MasteryDepth, readonly [string, string]>> = Object.freeze({
-  unmet: Object.freeze(['はじめて', 'New to you'] as const),
-  met: Object.freeze(['出会った', 'Met'] as const),
-  again: Object.freeze(['再会', 'Seen again'] as const),
-  recalled: Object.freeze(['思い出せる', 'Recalled'] as const),
-  owned: Object.freeze(['なじみ', 'Familiar'] as const),
-});
+export const DEPTH_NAMES: Readonly<Record<MasteryDepth, readonly [string, string]>> = Object.freeze(
+  {
+    unmet: Object.freeze(['はじめて', 'New to you'] as const),
+    met: Object.freeze(['出会った', 'Met'] as const),
+    again: Object.freeze(['再会', 'Seen again'] as const),
+    recalled: Object.freeze(['思い出せる', 'Recalled'] as const),
+    owned: Object.freeze(['なじみ', 'Familiar'] as const),
+  },
+);
 
 export type MasteryIdentityKind = 'seq' | 'core' | 'text' | 'unresolved' | 'kanji' | 'task';
 export type MasteryIdentityMatch = 'same' | 'compatible' | 'other' | 'unknown' | 'none';
@@ -184,7 +180,9 @@ export interface MasteryRecordLike {
   readonly srs?: Readonly<Record<string, MasteryCardLike | null | undefined>> | null;
   readonly taken?: readonly MasteryTakenRowLike[] | null;
   readonly revlog?: readonly (readonly unknown[])[] | null;
-  readonly tasks?: Readonly<Record<string, { readonly card?: MasteryCardLike | null } | null | undefined>> | null;
+  readonly tasks?: Readonly<
+    Record<string, { readonly card?: MasteryCardLike | null } | null | undefined>
+  > | null;
   readonly reviews?: readonly MasterySharedReviewRowLike[] | null;
   readonly captures?: readonly MasterySharedCaptureRowLike[] | null;
   readonly memoryStates?:
@@ -288,7 +286,7 @@ export function kataToHira(text: string): string {
   let out = '';
   for (let i = 0; i < text.length; i += 1) {
     const code = text.charCodeAt(i);
-    out += code >= 0x30a1 && code <= 0x30f6 ? String.fromCharCode(code - 0x60) : text[i] ?? '';
+    out += code >= 0x30a1 && code <= 0x30f6 ? String.fromCharCode(code - 0x60) : (text[i] ?? '');
   }
   return out;
 }
@@ -355,9 +353,7 @@ export function parseInstantToEpochMs(value: unknown): number | null {
 
   const days = daysFromCivil(year, month, day);
   const utcMs =
-    days * MS_PER_DAY +
-    ((hour * 60 + minute - offsetMinutes) * 60 + second) * 1000 +
-    ms;
+    days * MS_PER_DAY + ((hour * 60 + minute - offsetMinutes) * 60 + second) * 1000 + ms;
   return Number.isFinite(utcMs) ? utcMs : null;
 }
 
@@ -399,9 +395,8 @@ export function computeFsrsRetrievability(
   const state = normalizedCardState(card);
   if (state === 0) return 0;
 
-  const stability = typeof card.stability === 'number' && Number.isFinite(card.stability)
-    ? card.stability
-    : 0;
+  const stability =
+    typeof card.stability === 'number' && Number.isFinite(card.stability) ? card.stability : 0;
   if (stability <= 0) return null;
 
   const clampedMs = asOfMs < lastMs ? lastMs : asOfMs;
@@ -487,12 +482,7 @@ export function notYetReleased(
     for (let at = revStart; at < record.reviews.length; at += 1) {
       const row = record.reviews[at];
       const grade = row?.effectiveRating ?? row?.rating;
-      if (
-        row &&
-        row.taskKey === matchKey &&
-        (grade === 3 || grade === 4) &&
-        !row.undoneAt
-      ) {
+      if (row && row.taskKey === matchKey && (grade === 3 || grade === 4) && !row.undoneAt) {
         const rowTs = parseInstantToEpochMs(row.ts ?? row.occurredAt ?? row.at);
         if (saidAtMs === null) {
           return true;
@@ -683,8 +673,7 @@ function deriveCaptureEncounter(
   // and NEVER stripping an explicit target.id or lexical target.identity.id whose value equals contractId!).
   // Exclude only synthetic non-lexical identities ('task' | 'unresolved'); 'seq' now ONLY represents
   // genuine lexical entity IDs since bare { contractId, seq } emits kind: 'task'.
-  const isNonLexicalIdentityKind = (k: unknown): boolean =>
-    k === 'task' || k === 'unresolved';
+  const isNonLexicalIdentityKind = (k: unknown): boolean => k === 'task' || k === 'unresolved';
   if (target?.identity && !isNonLexicalIdentityKind(target.identity.kind)) {
     addId(target.identity.id);
   }
@@ -768,14 +757,17 @@ function deriveCaptureEncounter(
   }
 
   const matchesDomainEncounterPayload = (
-    item: {
-      readonly contractId?: string | null;
-      readonly targetId?: string | null;
-      readonly targetRef?: { readonly targetType?: string; readonly targetId?: string } | null;
-      readonly componentIds?: readonly string[] | null;
-      readonly surface?: string | null;
-      readonly reading?: string | null;
-    } | null | undefined,
+    item:
+      | {
+          readonly contractId?: string | null;
+          readonly targetId?: string | null;
+          readonly targetRef?: { readonly targetType?: string; readonly targetId?: string } | null;
+          readonly componentIds?: readonly string[] | null;
+          readonly surface?: string | null;
+          readonly reading?: string | null;
+        }
+      | null
+      | undefined,
   ): boolean => {
     if (!item) return false;
     if (contractId !== null && item.contractId === contractId) return true;
@@ -821,7 +813,10 @@ function deriveCaptureEncounter(
     for (const ev of record.events) {
       if (!ev) continue;
       if (ev.type !== 'LookupFrictionLogged' && ev.type !== 'ExposureLogged') continue;
-      if (isNonEmptyString(ev.eventId) && (supersededIds.has(ev.eventId) || seenObsEvents.has(ev.eventId))) {
+      if (
+        isNonEmptyString(ev.eventId) &&
+        (supersededIds.has(ev.eventId) || seenObsEvents.has(ev.eventId))
+      ) {
         continue;
       }
       if (!matchesDomainEncounterPayload(ev)) continue;
@@ -884,7 +879,7 @@ export function masteryView(
         : isPlainRecord(record?.srs) && ownsKey(record.srs, skey) && isPlainRecord(record.srs[skey])
           ? (record.srs[skey] as MasteryCardLike)
           : target.taskKey && record?.tasks && ownsKey(record.tasks, target.taskKey)
-            ? record.tasks[target.taskKey]?.card ?? null
+            ? (record.tasks[target.taskKey]?.card ?? null)
             : findMemoryState(record?.memoryStates, target.contractId);
     const takenRow =
       (Array.isArray(record?.taken)
@@ -909,7 +904,15 @@ export function masteryView(
         isNonEmptyString(takenRow?.entrySeq) &&
         takenRow.entrySeq !== String(target.seq));
 
-    const kanjiEncounter = deriveCaptureEncounter(record, null, null, id, identity.reading, target, identity);
+    const kanjiEncounter = deriveCaptureEncounter(
+      record,
+      null,
+      null,
+      id,
+      identity.reading,
+      target,
+      identity,
+    );
     const kanjiDays = kanjiEncounter?.days ?? 0;
 
     if (!stored) {
@@ -999,10 +1002,11 @@ export function masteryView(
   // so genuine lexical `{ id: '橋', kind: 'seq', seq: 's1' }` and kind-less `identity.id` resolve normally,
   // while bare `{ contractId: '123', seq: '999' }` emits `kind: 'task'` and standalone task identities
   // still resolve stored task-key encounter days (never returning null).
-  const isNonLexicalIdentityKind = (k: unknown): boolean =>
-    k === 'task' || k === 'unresolved';
+  const isNonLexicalIdentityKind = (k: unknown): boolean => k === 'task' || k === 'unresolved';
   const explicitEntityId =
-    target.identity && !isNonLexicalIdentityKind(target.identity.kind) && isNonEmptyString(target.identity.id)
+    target.identity &&
+    !isNonLexicalIdentityKind(target.identity.kind) &&
+    isNonEmptyString(target.identity.id)
       ? target.identity.id
       : isNonEmptyString(target.id)
         ? target.id
@@ -1045,7 +1049,7 @@ export function masteryView(
   };
 
   const key = target.key ?? defaultEncounterKey(identity);
-  const skey = target.skey ?? (taskKey ?? contractId ?? `word:${identity.id}`);
+  const skey = target.skey ?? taskKey ?? contractId ?? `word:${identity.id}`;
 
   const stored =
     target.stored !== undefined
@@ -1053,20 +1057,18 @@ export function masteryView(
       : isPlainRecord(record?.srs) && ownsKey(record.srs, skey) && isPlainRecord(record.srs[skey])
         ? (record.srs[skey] as MasteryCardLike)
         : taskKey && record?.tasks && ownsKey(record.tasks, taskKey)
-          ? record.tasks[taskKey]?.card ?? null
+          ? (record.tasks[taskKey]?.card ?? null)
           : findMemoryState(record?.memoryStates, contractId ?? undefined);
 
-  const takenRow =
-    Array.isArray(record?.taken)
-      ? record.taken.find((row) => row?.t === 'word' && row.id === identity.id) ?? null
-      : null;
+  const takenRow = Array.isArray(record?.taken)
+    ? (record.taken.find((row) => row?.t === 'word' && row.id === identity.id) ?? null)
+    : null;
   const hasTakenRow = target.hasTakenRow !== undefined ? target.hasTakenRow : takenRow !== null;
   const keptRow =
     target.keptRow !== undefined
       ? target.keptRow
       : hasTakenRow || Boolean((taskKey || contractId) && stored);
-  const held =
-    target.held !== undefined ? target.held : keptRow || stored !== null;
+  const held = target.held !== undefined ? target.held : keptRow || stored !== null;
 
   let match: MasteryIdentityMatch;
   if (target.match !== undefined) {
@@ -1113,7 +1115,15 @@ export function masteryView(
     met = record!.met!.entries![skey] as MasteryEncounterEntry;
   } else {
     const entitySurface = isNonEmptyString(target.surface) ? target.surface : explicitEntityId;
-    met = deriveCaptureEncounter(record, taskKey, contractId, entitySurface, identity.reading, target, identity);
+    met = deriveCaptureEncounter(
+      record,
+      taskKey,
+      contractId,
+      entitySurface,
+      identity.reading,
+      target,
+      identity,
+    );
   }
 
   const days =

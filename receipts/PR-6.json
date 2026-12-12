@@ -26,10 +26,7 @@
     "tools/verify-stroke-player.test.mjs"
   ],
   "files_touched_count": 14,
-  "hot_files_touched": [
-    "prototypes/corridor/corridor.js",
-    "scripts/ci/framework-rosters.json"
-  ],
+  "hot_files_touched": ["prototypes/corridor/corridor.js", "scripts/ci/framework-rosters.json"],
   "lockfile_touched": false,
   "conflicts_resolved": [],
   "gates": {

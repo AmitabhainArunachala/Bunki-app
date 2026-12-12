@@ -591,7 +591,9 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
             failShard1Once = false;
             throw new TypeError('interrupted');
           }
-          return files.has(path) ? new Response(files.get(path)) : new Response('', { status: 404 });
+          return files.has(path)
+            ? new Response(files.get(path))
+            : new Response('', { status: 404 });
         },
       });
       // Wire client list for PRUNE and withdrawal broadcast checks
@@ -624,7 +626,12 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
     // Custom boot with clients.matchAll so restart durability + PRUNE + broadcast are tested cleanly
     const makeManagedWorker = (
       sharedStores,
-      { failControlWrite = () => false, onControlPut = null, onFetch = null, clientsOverride = null } = {},
+      {
+        failControlWrite = () => false,
+        onControlPut = null,
+        onFetch = null,
+        clientsOverride = null,
+      } = {},
     ) => {
       const handlers = {};
       const stores = sharedStores ?? new Map();
@@ -668,7 +675,9 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
             failShard1Once = false;
             throw new TypeError('interrupted');
           }
-          return files.has(path) ? new Response(files.get(path)) : new Response('', { status: 404 });
+          return files.has(path)
+            ? new Response(files.get(path))
+            : new Response('', { status: 404 });
         },
         Request: class {
           constructor(url) {
@@ -750,7 +759,12 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
     expect(
       broadcasts
         .slice(broadcastsBeforeResume)
-        .some((m) => m.event === 'OFFLINE_READY' && m.buildId === 'build-v2-alpha' && m.offlineReady === true),
+        .some(
+          (m) =>
+            m.event === 'OFFLINE_READY' &&
+            m.buildId === 'build-v2-alpha' &&
+            m.offlineReady === true,
+        ),
     ).toBe(true);
 
     // 3. Conflicting manifestSha256 for the same buildId MUST fail closed
@@ -762,26 +776,48 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
     // NOT stale V1 manifest, and unstamped SW MUST NEVER cache dictionary-v2/* in generic shell cache or fall back to it offline!
     const v2ManifestBytes = Buffer.from(JSON.stringify({ ...manifestObj, releaseTag: 'v2-fresh' }));
     files.set('data/shared-study/dictionary-v2/manifest.json', v2ManifestBytes);
-    await worker.send({ type: 'nsrs-offline-dict/v2', action: 'PIN_TAB', buildId: 'build-v2-newer' }, 'client-tab-b');
-    const freshV2Resp = await worker.fetchAs('data/shared-study/dictionary-v2/manifest.json', 'client-tab-b');
+    await worker.send(
+      { type: 'nsrs-offline-dict/v2', action: 'PIN_TAB', buildId: 'build-v2-newer' },
+      'client-tab-b',
+    );
+    const freshV2Resp = await worker.fetchAs(
+      'data/shared-study/dictionary-v2/manifest.json',
+      'client-tab-b',
+    );
     expect(freshV2Resp.status).toBe(200);
     expect(Buffer.from(await freshV2Resp.arrayBuffer()).equals(v2ManifestBytes)).toBe(true);
     // Also unpinned fresh tab online must hit network (NOT stale V1)!
-    const unpinnedResp = await worker.fetchAs('data/shared-study/dictionary-v2/manifest.json', 'client-tab-unpinned');
+    const unpinnedResp = await worker.fetchAs(
+      'data/shared-study/dictionary-v2/manifest.json',
+      'client-tab-unpinned',
+    );
     expect(unpinnedResp.status).toBe(200);
     expect(Buffer.from(await unpinnedResp.arrayBuffer()).equals(v2ManifestBytes)).toBe(true);
     // Verify generic unstamped shell cache did NOT store dictionary-v2/manifest.json, AND even if poisoned with V1 manifest,
     // offline fetch for client-tab-b (pinned to unstaged build-v2-newer) MUST return 503 (never 200 V1 manifest!).
-    const shellCacheName = [...worker.stores.keys()].find((k) => k.startsWith('kairo-v')) || 'kairo-v4';
+    const shellCacheName =
+      [...worker.stores.keys()].find((k) => k.startsWith('kairo-v')) || 'kairo-v4';
     if (!worker.stores.has(shellCacheName)) worker.stores.set(shellCacheName, new Map());
-    expect(worker.stores.get(shellCacheName).has(`${SCOPE}data/shared-study/dictionary-v2/manifest.json`)).toBe(false);
+    expect(
+      worker.stores
+        .get(shellCacheName)
+        .has(`${SCOPE}data/shared-study/dictionary-v2/manifest.json`),
+    ).toBe(false);
     worker.stores
       .get(shellCacheName)
-      .set(`${SCOPE}data/shared-study/dictionary-v2/manifest.json`, new Response(manifestBytes, { status: 200 }));
+      .set(
+        `${SCOPE}data/shared-study/dictionary-v2/manifest.json`,
+        new Response(manifestBytes, { status: 200 }),
+      );
     online = false;
-    const offlinePoisonedV2 = await worker.fetchAs('data/shared-study/dictionary-v2/manifest.json', 'client-tab-b');
+    const offlinePoisonedV2 = await worker.fetchAs(
+      'data/shared-study/dictionary-v2/manifest.json',
+      'client-tab-b',
+    );
     expect(offlinePoisonedV2.status).toBe(503);
-    worker.stores.get(shellCacheName).delete(`${SCOPE}data/shared-study/dictionary-v2/manifest.json`);
+    worker.stores
+      .get(shellCacheName)
+      .delete(`${SCOPE}data/shared-study/dictionary-v2/manifest.json`);
     online = true;
     // Restore V1 manifest bytes on server for remaining checks
     files.set('data/shared-study/dictionary-v2/manifest.json', manifestBytes);
@@ -789,7 +825,9 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
     // 3c. Item 7 (R3): Eviction during restage + repair failure MUST preserve wasReady and broadcast OFFLINE_READY_WITHDRAWN
     const cacheName = `kairo-dict-v2:${SCOPE}:build-v2-alpha`;
     const broadcastsBeforeRestage = broadcasts.length;
-    worker.stores.get(cacheName).delete(`${SCOPE}data/shared-study/dictionary-v2/shards/p-001.json.gz`);
+    worker.stores
+      .get(cacheName)
+      .delete(`${SCOPE}data/shared-study/dictionary-v2/shards/p-001.json.gz`);
     online = false;
     const failedRestage = await worker.send(stagePayload);
     expect(failedRestage.offlineReady).toBe(false);
@@ -882,16 +920,26 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
     const afterConcurrentRestart = makeManagedWorker(worker.stores);
     const controlCacheKey = `kairo-dict-control-v2:${SCOPE}`;
     const persistedCtrl = JSON.parse(
-      await worker.stores.get(controlCacheKey).get(`${SCOPE}__kairo_dict_v2_control__.json`).clone().text(),
+      await worker.stores
+        .get(controlCacheKey)
+        .get(`${SCOPE}__kairo_dict_v2_control__.json`)
+        .clone()
+        .text(),
     );
     expect(persistedCtrl.pins['client-pin-1']).toBe('build-v2-concurrent-ok');
     expect(persistedCtrl.pins['client-pin-2']).toBeUndefined();
-    const pruneAfterFailPin = await afterConcurrentRestart.send({ type: 'nsrs-offline-dict/v2', action: 'PRUNE' });
+    const pruneAfterFailPin = await afterConcurrentRestart.send({
+      type: 'nsrs-offline-dict/v2',
+      action: 'PRUNE',
+    });
     expect([...pruneAfterFailPin.pinned]).not.toContain('build-v2-concurrent-bad');
     worker = makeManagedWorker(worker.stores);
 
     // Pin client-tab-b to a different buildId
-    await worker.send({ type: 'nsrs-offline-dict/v2', action: 'PIN_TAB', buildId: 'build-v2-other' }, 'client-tab-b');
+    await worker.send(
+      { type: 'nsrs-offline-dict/v2', action: 'PIN_TAB', buildId: 'build-v2-other' },
+      'client-tab-b',
+    );
 
     // 4. SIMULATE COMPLETE SW RESTART while OFFLINE (brand new VM, only CacheStorage survives!)
     online = false;
@@ -903,18 +951,29 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
     expect([...prunedAfterRestart.deleted]).toEqual([]);
 
     // Offline fetch by pinned client-tab-a succeeds after SW restart
-    const offlineResp = await worker.fetchAs('data/shared-study/dictionary-v2/shards/p-001.json.gz', 'client-tab-a');
+    const offlineResp = await worker.fetchAs(
+      'data/shared-study/dictionary-v2/shards/p-001.json.gz',
+      'client-tab-a',
+    );
     expect(offlineResp.status).toBe(200);
     expect(Buffer.from(await offlineResp.arrayBuffer()).equals(shard1)).toBe(true);
 
     // Client-scoped fetch: client-tab-b (pinned to build-v2-other) does NOT receive build-v2-alpha's shard
-    const wrongTabResp = await worker.fetchAs('data/shared-study/dictionary-v2/shards/p-001.json.gz', 'client-tab-b');
+    const wrongTabResp = await worker.fetchAs(
+      'data/shared-study/dictionary-v2/shards/p-001.json.gz',
+      'client-tab-b',
+    );
     expect(wrongTabResp.status).toBe(503);
 
     // 5. Evict UNREQUESTED shard p-001, then fetch shard p-000 -> offlineReady withdraws immediately!
     const broadcastsBeforeEvict = broadcasts.length;
-    worker.stores.get(cacheName).delete(`${SCOPE}data/shared-study/dictionary-v2/shards/p-001.json.gz`);
-    const shard0Resp = await worker.fetchAs('data/shared-study/dictionary-v2/shards/p-000.json.gz', 'client-tab-a');
+    worker.stores
+      .get(cacheName)
+      .delete(`${SCOPE}data/shared-study/dictionary-v2/shards/p-001.json.gz`);
+    const shard0Resp = await worker.fetchAs(
+      'data/shared-study/dictionary-v2/shards/p-000.json.gz',
+      'client-tab-a',
+    );
     expect(shard0Resp.status).toBe(200);
     expect(
       broadcasts
@@ -929,15 +988,23 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
 
     // Unpin client-tab-a and verify PRUNE now reclaims build-v2-alpha
     await worker.send({ type: 'nsrs-offline-dict/v2', action: 'UNPIN_TAB' }, 'client-tab-a');
-    const prunedAfterUnpin = await worker.send({ type: 'nsrs-offline-dict/v2', action: 'PRUNE', keepBuildId: 'build-v2-beta' });
+    const prunedAfterUnpin = await worker.send({
+      type: 'nsrs-offline-dict/v2',
+      action: 'PRUNE',
+      keepBuildId: 'build-v2-beta',
+    });
     expect([...prunedAfterUnpin.deleted]).toEqual(['build-v2-alpha']);
 
     // 6. Round 5 Item 1: Unstamped SW MUST still serve app's precached data/manifest.json offline with HTTP 200
     // (isDictV2Asset must strictly match data/shared-study/dictionary-v2/*, NEVER data/manifest.json!)
     const appManifestBytes = Buffer.from('{"appManifest":true}');
-    const appShellCache = [...worker.stores.keys()].find((k) => k.startsWith(`kairo:${SCOPE}:`)) || `kairo:${SCOPE}:kairo-v17-dev`;
+    const appShellCache =
+      [...worker.stores.keys()].find((k) => k.startsWith(`kairo:${SCOPE}:`)) ||
+      `kairo:${SCOPE}:kairo-v17-dev`;
     if (!worker.stores.has(appShellCache)) worker.stores.set(appShellCache, new Map());
-    worker.stores.get(appShellCache).set(`${SCOPE}data/manifest.json`, new Response(appManifestBytes, { status: 200 }));
+    worker.stores
+      .get(appShellCache)
+      .set(`${SCOPE}data/manifest.json`, new Response(appManifestBytes, { status: 200 }));
     online = false;
     const offlineAppManifest = await worker.fetchAs('data/manifest.json', 'client-tab-b');
     expect(offlineAppManifest.status).toBe(200);
@@ -978,7 +1045,10 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
       'client-tab-a',
     );
     await racePinStarted;
-    const racePruneP = raceWorker.send({ type: 'nsrs-offline-dict/v2', action: 'PRUNE' }, 'client-tab-a');
+    const racePruneP = raceWorker.send(
+      { type: 'nsrs-offline-dict/v2', action: 'PRUNE' },
+      'client-tab-a',
+    );
     releaseRacePin();
     const [racePinRes, racePruneRes] = await Promise.all([racePinP, racePruneP]);
     expect(racePinRes.ok).toBe(true);
@@ -987,7 +1057,10 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
     expect([...racePruneRes.pinned]).toContain('build-v2-race');
     // Offline fetch by client-tab-a MUST succeed with 200 (cache was NOT deleted by concurrent PRUNE!)
     online = false;
-    const raceOfflineResp = await raceWorker.fetchAs('data/shared-study/dictionary-v2/shards/p-001.json.gz', 'client-tab-a');
+    const raceOfflineResp = await raceWorker.fetchAs(
+      'data/shared-study/dictionary-v2/shards/p-001.json.gz',
+      'client-tab-a',
+    );
     expect(raceOfflineResp.status).toBe(200);
     expect(Buffer.from(await raceOfflineResp.arrayBuffer()).equals(shard1)).toBe(true);
     online = true;
@@ -1043,7 +1116,10 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
       'client-ephemeral',
     );
     await midStageShardStarted;
-    const midStagePruneRes = await midStageWorker.send({ type: 'nsrs-offline-dict/v2', action: 'PRUNE' });
+    const midStagePruneRes = await midStageWorker.send({
+      type: 'nsrs-offline-dict/v2',
+      action: 'PRUNE',
+    });
     expect([...midStagePruneRes.deleted]).toEqual([]);
     expect([...midStagePruneRes.pinned]).toContain('build-v2-mid-stage');
     releaseMidStageShard();
@@ -1077,7 +1153,10 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
     );
     expect(psInit.offlineReady).toBe(true);
     pausePrunePutArmed = true;
-    const psPruneP = pruneStageWorker.send({ type: 'nsrs-offline-dict/v2', action: 'PRUNE' }, 'client-tab-a');
+    const psPruneP = pruneStageWorker.send(
+      { type: 'nsrs-offline-dict/v2', action: 'PRUNE' },
+      'client-tab-a',
+    );
     await prunePutPaused;
     // Start STAGE for build-v2-ps-race WHILE PRUNE is paused inside its controlCache.put()!
     const psStageP = pruneStageWorker.send(
@@ -1090,7 +1169,10 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
     expect(psStageRes.ok).toBe(true);
     expect(psStageRes.offlineReady).toBe(true);
     online = false;
-    const psOfflineResp = await pruneStageWorker.fetchAs('data/shared-study/dictionary-v2/shards/p-001.json.gz', 'client-tab-a');
+    const psOfflineResp = await pruneStageWorker.fetchAs(
+      'data/shared-study/dictionary-v2/shards/p-001.json.gz',
+      'client-tab-a',
+    );
     expect(psOfflineResp.status).toBe(200);
     expect(Buffer.from(await psOfflineResp.arrayBuffer()).equals(shard1)).toBe(true);
     online = true;
@@ -1125,7 +1207,9 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
     );
     expect(swStageOk.offlineReady).toBe(true);
     const swCacheName = `kairo-dict-v2:${SCOPE}:build-v2-stale-wd`;
-    staleWithdrawStores.get(swCacheName).delete(`${SCOPE}data/shared-study/dictionary-v2/shards/p-001.json.gz`);
+    staleWithdrawStores
+      .get(swCacheName)
+      .delete(`${SCOPE}data/shared-study/dictionary-v2/shards/p-001.json.gz`);
     // Pause PIN_TAB inside its control-cache put; while paused, start STATUS so STATUS captures the OLD `state` ref
     // BEFORE PIN_TAB commits its fresh clone (still offlineReady: true!) into dictV2Builds!
     swPhase = 'pause-pin';

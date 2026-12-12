@@ -690,7 +690,9 @@ async function backupWalk(browser) {
       await chooser.setFiles(file);
       await page.waitForFunction(
         () =>
-          /\b1 card\b/.test(document.querySelector('#home-review')?.getAttribute('aria-label') || '') ||
+          /\b1 card\b/.test(
+            document.querySelector('#home-review')?.getAttribute('aria-label') || '',
+          ) ||
           /1 saved word/.test(
             (document.querySelector('#tray') || document.querySelector('#tab-today'))?.getAttribute(
               'aria-label',

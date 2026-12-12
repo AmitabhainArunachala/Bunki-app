@@ -482,7 +482,8 @@ try {
   const normalSharedEngineRequests = [
     ...new Set(
       normalRequests.filter(
-        (path) => path.includes('/vendor/shared-study-engine/') || path.includes('/data/shared-study'),
+        (path) =>
+          path.includes('/vendor/shared-study-engine/') || path.includes('/data/shared-study'),
       ),
     ),
   ].sort();

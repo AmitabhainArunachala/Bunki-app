@@ -8,17 +8,26 @@ import ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildSharedStudyBinding } from '../scripts/shared-study-binding.mjs';
 import {
-  createBunkiStudyAdapter, createStandaloneIntentJournal,
+  createBunkiStudyAdapter,
+  createStandaloneIntentJournal,
 } from '../prototypes/corridor/study-engine-adapter.mjs';
 import { sharedStudyRuntime } from '../prototypes/corridor/shared-study-runtime.mjs';
 import {
-  acceptIntentEntries, createIntentEntry, createLocalIntentJournal, createMemoryAdapter,
-  dayBounds, orderNewCardQueue, payloadHash, projectIntentJournal,
+  acceptIntentEntries,
+  createIntentEntry,
+  createLocalIntentJournal,
+  createMemoryAdapter,
+  dayBounds,
+  orderNewCardQueue,
+  payloadHash,
+  projectIntentJournal,
 } from '../prototypes/corridor/vendor/shared-study-engine/client/engine.mjs';
 
 const root = new URL('../', import.meta.url);
 const corridor = new URL('prototypes/corridor/', root);
-const fixture = JSON.parse(readFileSync(new URL('fixtures/shared-study-content-source.json', import.meta.url))).input;
+const fixture = JSON.parse(
+  readFileSync(new URL('fixtures/shared-study-content-source.json', import.meta.url)),
+).input;
 const pinPath = 'vendor/shared-study-engine/client/vendor/fsrs-pin.json';
 const pin = JSON.parse(readFileSync(new URL(pinPath, corridor)));
 const content = { registry: fixture.registry, catalog: fixture.catalog, pin };
@@ -27,16 +36,26 @@ const alice = 'test-alice';
 const bob = 'test-bob';
 const environment = 'test-independent';
 const base = '4d93469f6';
-const catalogWord = fixture.catalog.find(row => row.module === 'n2');
-const newWord = { word: '試験語', reading: 'しけんご', meaning: 'test word', example: '試験語を読む。', note: 'from a reader' };
+const catalogWord = fixture.catalog.find((row) => row.module === 'n2');
+const newWord = {
+  word: '試験語',
+  reading: 'しけんご',
+  meaning: 'test word',
+  example: '試験語を読む。',
+  note: 'from a reader',
+};
 const cleanups = [];
 
 function memoryStorage() {
   const values = new Map();
   return {
-    getItem: key => values.get(key) ?? null,
-    setItem: (key, raw) => { values.set(key, String(raw)); },
-    removeItem: key => { values.delete(key); },
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, raw) => {
+      values.set(key, String(raw));
+    },
+    removeItem: (key) => {
+      values.delete(key);
+    },
   };
 }
 
@@ -50,7 +69,7 @@ function offlineAssets() {
     assets.set('decks/' + id + '/deck.json', bytes);
   }
   assets.set('data/shared-study-content.json', JSON.stringify(binding));
-  return async url => {
+  return async (url) => {
     const path = new URL(url).pathname.split('/prototypes/corridor/').pop();
     if (!assets.has(path)) throw Error('Unknown offline fixture ' + path);
     return new Response(assets.get(path));
@@ -60,36 +79,69 @@ function offlineAssets() {
 function hostBinding(learner = alice, installation = 'bunki') {
   return {
     identity: { learner, installation, environment, mode: 'fresh' },
-    storage: createMemoryAdapter(), intentStorage: memoryStorage(), now,
+    storage: createMemoryAdapter(),
+    intentStorage: memoryStorage(),
+    now,
   };
 }
 
 function trackAdapter(adapter) {
-  cleanups.push(() => { adapter.intentJournal.dispose(); adapter.backend.dispose(); });
+  cleanups.push(() => {
+    adapter.intentJournal.dispose();
+    adapter.backend.dispose();
+  });
   return adapter;
 }
 
 function journalKey(kind, learner = alice) {
-  return kind === 'adapter' ? `bunki-shared-study:intent-journal:v1:${environment}:${learner}` : 'standalone:' + learner;
+  return kind === 'adapter'
+    ? `bunki-shared-study:intent-journal:v1:${environment}:${learner}`
+    : 'standalone:' + learner;
 }
 
 async function openJournal(kind, storage, learner = alice) {
   if (kind === 'adapter') {
-    const adapter = await createBunkiStudyAdapter({ ...hostBinding(learner), content, intentStorage: storage });
+    const adapter = await createBunkiStudyAdapter({
+      ...hostBinding(learner),
+      content,
+      intentStorage: storage,
+    });
     return trackAdapter(adapter).intentJournal;
   }
-  const journal = createStandaloneIntentJournal({ storage, storageKey: journalKey(kind, learner), learner, installId: 'bunki', now });
+  const journal = createStandaloneIntentJournal({
+    storage,
+    storageKey: journalKey(kind, learner),
+    learner,
+    installId: 'bunki',
+    now,
+  });
   cleanups.push(() => journal.dispose());
   return journal;
 }
 
 function entry(learner, id, type = 'queue-pin', data = { taskKey: id }) {
-  return createIntentEntry({ learner, installId: 'writer', cmdId: id, type, data, createdAt: now() });
+  return createIntentEntry({
+    learner,
+    installId: 'writer',
+    cmdId: id,
+    type,
+    data,
+    createdAt: now(),
+  });
 }
 
 const foreignShapes = [
-  ['top-level learner', () => ({ learner: bob, entries: [], drafts: [{ draftId: 'private-bob' }] })],
-  ['entry-scoped envelope', () => ({ entries: [entry(alice, 'bait'), entry(bob, 'private')], drafts: [{ draftId: 'private-bob' }] })],
+  [
+    'top-level learner',
+    () => ({ learner: bob, entries: [], drafts: [{ draftId: 'private-bob' }] }),
+  ],
+  [
+    'entry-scoped envelope',
+    () => ({
+      entries: [entry(alice, 'bait'), entry(bob, 'private')],
+      drafts: [{ draftId: 'private-bob' }],
+    }),
+  ],
   ['legacy array', () => [entry(alice, 'bait'), entry(bob, 'private')]],
 ];
 
@@ -108,14 +160,16 @@ function eventBus(local, locks) {
   };
 }
 
-beforeEach(() => { vi.stubGlobal('localStorage', memoryStorage()); });
+beforeEach(() => {
+  vi.stubGlobal('localStorage', memoryStorage());
+});
 
 afterEach(() => {
   while (cleanups.length) cleanups.pop()();
   vi.unstubAllGlobals();
 });
 
-describe.each(['adapter', 'standalone'])('%s journal', kind => {
+describe.each(['adapter', 'standalone'])('%s journal', (kind) => {
   it.each(foreignShapes)('rejects the whole foreign %s on open', async (_label, shape) => {
     const storage = memoryStorage();
     const key = journalKey(kind);
@@ -130,7 +184,8 @@ describe.each(['adapter', 'standalone'])('%s journal', kind => {
   });
 
   it.each([['truncated', '{"entries":[']])(
-    'preserves %s storage at startup and when it appears beneath a live journal', async (_label, raw) => {
+    'preserves %s storage at startup and when it appears beneath a live journal',
+    async (_label, raw) => {
       const observed = [];
       for (const phase of ['cold', 'live']) {
         const storage = memoryStorage();
@@ -138,9 +193,13 @@ describe.each(['adapter', 'standalone'])('%s journal', kind => {
         if (phase === 'cold') storage.setItem(key, raw);
         const journal = await openJournal(kind, storage);
         if (phase === 'live') storage.setItem(key, raw);
-        const [write] = await Promise.allSettled([journal.appendAsync('queue-pin', { taskKey: 'mine' })]);
+        const [write] = await Promise.allSettled([
+          journal.appendAsync('queue-pin', { taskKey: 'mine' }),
+        ]);
         observed.push({
-          phase, preservedBytes: storage.getItem(key) === raw, write: write.status,
+          phase,
+          preservedBytes: storage.getItem(key) === raw,
+          write: write.status,
           entryCount: journal.readEntries().length,
           ...(phase === 'cold' ? { readOnly: journal.isReadOnly() } : {}),
         });
@@ -195,42 +254,45 @@ describe.each(['adapter', 'standalone'])('%s journal', kind => {
     expect(b.readEntries()).toEqual([theirs]);
   });
 
-  it.each(foreignShapes)('rejects a delayed foreign %s even when current disk belongs to Alice', async (_label, shape) => {
-    const storage = memoryStorage();
-    const bus = eventBus(storage);
-    const journal = await openJournal(kind, storage);
-    const key = journal.storageKey;
-    const local = await journal.appendAsync('queue-pin', { taskKey: 'own' });
-    const before = storage.getItem(key);
-    const notify = vi.fn();
-    journal.subscribe(notify);
-    const good = JSON.stringify({ learner: alice, entries: [entry(alice, 'valid-peer')] });
-    const foreign = JSON.stringify(shape());
-    bus.send(key, foreign);
-    bus.send(key + ':other', good);
-    bus.send(key, good, memoryStorage());
-    await journal.flush();
-    expect(notify).not.toHaveBeenCalled();
-    expect(journal.readEntries()).toEqual([local]);
-    expect(journal.readDrafts()).toEqual([]);
-    expect(storage.getItem(key)).toBe(before);
-    // Positive control: the same listener accepts a valid event on the correct area and key.
-    bus.send(key, good);
-    await journal.flush();
-    expect(journal.readProjection().pinnedTaskKeys).toContain('valid-peer');
-    expect(notify).toHaveBeenCalled();
+  it.each(foreignShapes)(
+    'rejects a delayed foreign %s even when current disk belongs to Alice',
+    async (_label, shape) => {
+      const storage = memoryStorage();
+      const bus = eventBus(storage);
+      const journal = await openJournal(kind, storage);
+      const key = journal.storageKey;
+      const local = await journal.appendAsync('queue-pin', { taskKey: 'own' });
+      const before = storage.getItem(key);
+      const notify = vi.fn();
+      journal.subscribe(notify);
+      const good = JSON.stringify({ learner: alice, entries: [entry(alice, 'valid-peer')] });
+      const foreign = JSON.stringify(shape());
+      bus.send(key, foreign);
+      bus.send(key + ':other', good);
+      bus.send(key, good, memoryStorage());
+      await journal.flush();
+      expect(notify).not.toHaveBeenCalled();
+      expect(journal.readEntries()).toEqual([local]);
+      expect(journal.readDrafts()).toEqual([]);
+      expect(storage.getItem(key)).toBe(before);
+      // Positive control: the same listener accepts a valid event on the correct area and key.
+      bus.send(key, good);
+      await journal.flush();
+      expect(journal.readProjection().pinnedTaskKeys).toContain('valid-peer');
+      expect(notify).toHaveBeenCalled();
 
-    // Reverse the race: an Alice event arrives after a foreign envelope takes over her key.
-    const previousEntries = journal.readEntries();
-    const late = JSON.stringify({ learner: alice, entries: [entry(alice, 'late-peer')] });
-    notify.mockClear();
-    storage.setItem(key, foreign);
-    bus.send(key, late);
-    expect(notify).not.toHaveBeenCalled();
-    expect(journal.readEntries()).toEqual(previousEntries);
-    await expect(journal.appendAsync('queue-pin', { taskKey: 'late-write' })).rejects.toThrow();
-    expect(storage.getItem(key)).toBe(foreign);
-  });
+      // Reverse the race: an Alice event arrives after a foreign envelope takes over her key.
+      const previousEntries = journal.readEntries();
+      const late = JSON.stringify({ learner: alice, entries: [entry(alice, 'late-peer')] });
+      notify.mockClear();
+      storage.setItem(key, foreign);
+      bus.send(key, late);
+      expect(notify).not.toHaveBeenCalled();
+      expect(journal.readEntries()).toEqual(previousEntries);
+      await expect(journal.appendAsync('queue-pin', { taskKey: 'late-write' })).rejects.toThrow();
+      expect(storage.getItem(key)).toBe(foreign);
+    },
+  );
 
   it('rechecks disk ownership while a same-learner event waits for its Web Lock', async () => {
     const storage = memoryStorage();
@@ -261,14 +323,20 @@ describe.each(['adapter', 'standalone'])('%s journal', kind => {
 });
 
 describe('shared runtime', () => {
-  beforeEach(() => { vi.stubGlobal('fetch', offlineAssets()); });
+  beforeEach(() => {
+    vi.stubGlobal('fetch', offlineAssets());
+  });
 
   it('shares one in-flight open and one ready adapter per host', async () => {
     const opened = Promise.withResolvers();
     const release = Promise.withResolvers();
     const firstHost = {
       ...hostBinding(),
-      onReady: vi.fn(async adapter => { trackAdapter(adapter); opened.resolve(); await release.promise; }),
+      onReady: vi.fn(async (adapter) => {
+        trackAdapter(adapter);
+        opened.resolve();
+        await release.promise;
+      }),
     };
     vi.stubGlobal('bunkiSharedStudyHost', firstHost);
     const first = sharedStudyRuntime();
@@ -291,14 +359,16 @@ describe('shared runtime', () => {
 
   it('clears a failed fresh flight and opens the same persisted installation on retry', async () => {
     const binding = hostBinding();
-    const onReady = vi.fn(trackAdapter).mockImplementationOnce(adapter => {
+    const onReady = vi.fn(trackAdapter).mockImplementationOnce((adapter) => {
       trackAdapter(adapter);
       throw Error('failure after fresh store creation');
     });
     const host = { ...binding, onReady };
     vi.stubGlobal('bunkiSharedStudyHost', host);
     const failures = await Promise.allSettled([sharedStudyRuntime(), sharedStudyRuntime()]);
-    expect(failures.map(x => x.reason?.message)).toEqual(Array(2).fill('failure after fresh store creation'));
+    expect(failures.map((x) => x.reason?.message)).toEqual(
+      Array(2).fill('failure after fresh store creation'),
+    );
     binding.identity.mode = 'open';
     const adapter = await sharedStudyRuntime();
     expect(adapter.identity.mode).toBe('open');
@@ -306,31 +376,45 @@ describe('shared runtime', () => {
     expect(onReady).toHaveBeenCalledTimes(2);
   });
 
-  it.each(['replacement', 'closed()', 'status().ended'])('rejects every waiting caller after %s during onReady', async mode => {
-    let ended = false;
-    const entered = Promise.withResolvers();
-    const release = Promise.withResolvers();
-    const host = {
-      ...hostBinding(),
-      closed: () => mode === 'closed()' && ended,
-      status: () => ({ ended: mode === 'status().ended' && ended }),
-      async onReady(adapter) { trackAdapter(adapter); entered.resolve(); await release.promise; },
-    };
-    vi.stubGlobal('bunkiSharedStudyHost', host);
-    const flights = [sharedStudyRuntime(), sharedStudyRuntime()];
-    await entered.promise;
-    ended = true;
-    if (mode === 'replacement') vi.stubGlobal('bunkiSharedStudyHost', { ...hostBinding(bob), onReady: trackAdapter });
-    const results = Promise.allSettled(flights);
-    release.resolve();
-    expect((await results).map(x => x.reason?.message)).toEqual(Array(2).fill('shared-host-superseded'));
-    if (mode === 'replacement') expect((await sharedStudyRuntime()).identity.learner).toBe(bob);
-    else await expect(sharedStudyRuntime()).rejects.toThrow('shared-host-superseded');
-  });
+  it.each(['replacement', 'closed()', 'status().ended'])(
+    'rejects every waiting caller after %s during onReady',
+    async (mode) => {
+      let ended = false;
+      const entered = Promise.withResolvers();
+      const release = Promise.withResolvers();
+      const host = {
+        ...hostBinding(),
+        closed: () => mode === 'closed()' && ended,
+        status: () => ({ ended: mode === 'status().ended' && ended }),
+        async onReady(adapter) {
+          trackAdapter(adapter);
+          entered.resolve();
+          await release.promise;
+        },
+      };
+      vi.stubGlobal('bunkiSharedStudyHost', host);
+      const flights = [sharedStudyRuntime(), sharedStudyRuntime()];
+      await entered.promise;
+      ended = true;
+      if (mode === 'replacement')
+        vi.stubGlobal('bunkiSharedStudyHost', { ...hostBinding(bob), onReady: trackAdapter });
+      const results = Promise.allSettled(flights);
+      release.resolve();
+      expect((await results).map((x) => x.reason?.message)).toEqual(
+        Array(2).fill('shared-host-superseded'),
+      );
+      if (mode === 'replacement') expect((await sharedStudyRuntime()).identity.learner).toBe(bob);
+      else await expect(sharedStudyRuntime()).rejects.toThrow('shared-host-superseded');
+    },
+  );
 
   it('rejects a closed host even after its adapter was cached', async () => {
     let closed = false;
-    vi.stubGlobal('bunkiSharedStudyHost', { ...hostBinding(), closed: () => closed, onReady: trackAdapter });
+    vi.stubGlobal('bunkiSharedStudyHost', {
+      ...hostBinding(),
+      closed: () => closed,
+      onReady: trackAdapter,
+    });
     await sharedStudyRuntime();
     closed = true;
     await expect(sharedStudyRuntime()).rejects.toThrow('shared-host-superseded');
@@ -340,19 +424,39 @@ describe('shared runtime', () => {
 async function permit({ store }) {
   const { installation, learner } = store.scope;
   const event = {
-    v: 4, id: '@server:1', learner, install: '@server', dseq: 1, base: 0, ts: now(), epoch: 0,
-    policy: 'nsrs-policy-v1', type: 'permit-grant',
-    data: { install: installation, permitIds: ['fixture-permit'], ...dayBounds(now(), 'Asia/Tokyo') },
+    v: 4,
+    id: '@server:1',
+    learner,
+    install: '@server',
+    dseq: 1,
+    base: 0,
+    ts: now(),
+    epoch: 0,
+    policy: 'nsrs-policy-v1',
+    type: 'permit-grant',
+    data: {
+      install: installation,
+      permitIds: ['fixture-permit'],
+      ...dayBounds(now(), 'Asia/Tokyo'),
+    },
   };
-  await store.reconcile({ head: 1, events: [{ event, seq: 1, rt: now(), authority: 'server', bodyHash: payloadHash(event) }] });
+  await store.reconcile({
+    head: 1,
+    events: [{ event, seq: 1, rt: now(), authority: 'server', bodyHash: payloadHash(event) }],
+  });
 }
 
-const taskKeys = rows => rows.map(row => row.taskKey);
-const confirm = (bridge, draftId, disposition) => bridge.dispatchIntentAction({ type: 'draft-confirm', draftId, disposition });
+const taskKeys = (rows) => rows.map((row) => row.taskKey);
+const confirm = (bridge, draftId, disposition) =>
+  bridge.dispatchIntentAction({ type: 'draft-confirm', draftId, disposition });
 const undo = (bridge, targetCmdId) => bridge.dispatchIntentAction({ type: 'undo', targetCmdId });
 
 describe('public Corridor bridge', () => {
-  const shell = { addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) };
+  const shell = {
+    addEventListener() {},
+    removeEventListener() {},
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+  };
   beforeEach(async () => {
     vi.stubGlobal('window', shell);
     vi.stubGlobal('addEventListener', shell.addEventListener.bind(shell));
@@ -361,13 +465,22 @@ describe('public Corridor bridge', () => {
     vi.stubGlobal('localStorage', memoryStorage());
     vi.stubGlobal('fetch', offlineAssets());
     // Keep the document before DOMContentLoaded. Only the published bridge is exercised.
-    vi.stubGlobal('document', Object.assign(new EventTarget(), {
-      readyState: 'loading', querySelector: () => null, getElementById: () => null,
-    }));
+    vi.stubGlobal(
+      'document',
+      Object.assign(new EventTarget(), {
+        readyState: 'loading',
+        querySelector: () => null,
+        getElementById: () => null,
+      }),
+    );
     shell.__CORRIDOR_BUNDLE__ = {}; // Suppress unrelated dynamic UI imports during module evaluation.
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    try { await import('../prototypes/corridor/corridor.js'); }
-    finally { vi.useRealTimers(); delete shell.__CORRIDOR_BUNDLE__; }
+    try {
+      await import('../prototypes/corridor/corridor.js');
+    } finally {
+      vi.useRealTimers();
+      delete shell.__CORRIDOR_BUNDLE__;
+    }
   });
 
   async function openBridge() {
@@ -378,106 +491,146 @@ describe('public Corridor bridge', () => {
       requestCardDraft: vi.fn(async () => ({ ...newWord })),
       async withAdapter(prepare) {
         const adapter = trackAdapter(await prepare(binding));
-        return { ...adapter, backend: {
-          ...adapter.backend,
-          createManualCard: vi.fn(adapter.backend.createManualCard),
-          mutate: vi.fn(adapter.backend.mutate),
-        } };
+        return {
+          ...adapter,
+          backend: {
+            ...adapter.backend,
+            createManualCard: vi.fn(adapter.backend.createManualCard),
+            mutate: vi.fn(adapter.backend.mutate),
+          },
+        };
       },
     };
     vi.stubGlobal('bunkiSharedStudyHost', host);
     const api = shell.__BUNKI_STUDY_BRIDGE__;
     await api.loadAdapter();
     const bridge = api.getBridge();
-    return { bridge, journal: bridge.intentJournal, backend: api.getAdapter().backend, host, storage };
+    return {
+      bridge,
+      journal: bridge.intentJournal,
+      backend: api.getAdapter().backend,
+      host,
+      storage,
+    };
   }
 
-  it.each(['save', 'discard'])('%s excludes a catalog card and undo respects its disposition without backend writes', async disposition => {
-    const { bridge, journal, backend } = await openBridge();
-    const baseline = backend.readProjection();
-    const pool = taskKeys(backend.queue());
-    const { taskKey, term: word, reading, meaning, ja: example } = catalogWord;
-    expect(pool).toContain(taskKey);
-    const draftId = 'draft:catalog';
-    const fields = { word, reading, meaning, example, note: 'catalog draft' };
-    await journal.updateDraftAsync(draftId, fields);
-    const saved = await confirm(bridge, draftId, disposition);
-    const data = { draftId, disposition, taskKey, contentHash: payloadHash({ ...fields, term: word }) };
-    expect(saved.data).toStrictEqual(data);
-    expect(journal.readEntries().map(row => row.data)).toStrictEqual([data]);
-    const projection = journal.readProjection();
-    const tiers = orderNewCardQueue(pool, projection, baseline);
-    expect(tiers.excluded).toEqual([taskKey]);
-    expect(taskKeys(backend.queue())).toEqual(tiers.ordered);
-
-    const undone = await undo(bridge, saved.cmdId);
-    expect(undone.data).toStrictEqual({ targetCmdId: saved.cmdId });
-    const after = journal.readProjection();
-    if (disposition === 'discard') {
-      expect(after.drafts[draftId]).toEqual(projection.drafts[draftId]);
-      expect(after.undoneCmdIds).not.toContain(saved.cmdId);
-      expect(await confirm(bridge, draftId, 'add-to-study')).toBeNull();
+  it.each(['save', 'discard'])(
+    '%s excludes a catalog card and undo respects its disposition without backend writes',
+    async (disposition) => {
+      const { bridge, journal, backend } = await openBridge();
+      const baseline = backend.readProjection();
+      const pool = taskKeys(backend.queue());
+      const { taskKey, term: word, reading, meaning, ja: example } = catalogWord;
+      expect(pool).toContain(taskKey);
+      const draftId = 'draft:catalog';
+      const fields = { word, reading, meaning, example, note: 'catalog draft' };
+      await journal.updateDraftAsync(draftId, fields);
+      const saved = await confirm(bridge, draftId, disposition);
+      const data = {
+        draftId,
+        disposition,
+        taskKey,
+        contentHash: payloadHash({ ...fields, term: word }),
+      };
+      expect(saved.data).toStrictEqual(data);
+      expect(journal.readEntries().map((row) => row.data)).toStrictEqual([data]);
+      const projection = journal.readProjection();
+      const tiers = orderNewCardQueue(pool, projection, baseline);
+      expect(tiers.excluded).toEqual([taskKey]);
       expect(taskKeys(backend.queue())).toEqual(tiers.ordered);
-    } else {
-      expect(after.drafts[draftId]).toBeUndefined();
-      expect(after.undoneCmdIds).toContain(saved.cmdId);
-      expect(taskKeys(backend.queue())).toEqual(pool);
-    }
-    expect(journal.readEntries().map(row => row.type)).toEqual(['draft-confirm', 'undo']);
-    expect(backend.mutate).not.toHaveBeenCalled();
-    expect(backend.createManualCard).not.toHaveBeenCalled();
-    expect(backend.readProjection()).toStrictEqual(baseline);
-  });
 
-  it.each(['add-to-study', 'save-and-study-next'])('%s creates once on confirm, survives a failed append, and uses vendor queue order', async disposition => {
-    const { bridge, journal, backend, host, storage } = await openBridge();
-    const before = backend.readProjection();
-    const request = await bridge.dispatchIntentAction({ type: 'card-request', surface: newWord.word, reading: newWord.reading });
-    await bridge.whenDraftJobsIdle();
-    const draftId = 'draft:' + request.cmdId;
-    expect(host.requestCardDraft).toHaveBeenCalledTimes(1);
-    expect(journal.readDrafts()).toContainEqual(expect.objectContaining({ draftId, status: 'ready' }));
-    expect(backend.createManualCard).not.toHaveBeenCalled();
-    expect(backend.catalogEntries().filter(row => row.manual)).toHaveLength(0);
-
-    const setItem = storage.setItem;
-    let failOnce = true;
-    storage.setItem = (key, raw) => {
-      if (failOnce && JSON.parse(raw).entries.some(row => row.type === 'draft-confirm')) {
-        failOnce = false;
-        throw Error('injected journal append failure');
+      const undone = await undo(bridge, saved.cmdId);
+      expect(undone.data).toStrictEqual({ targetCmdId: saved.cmdId });
+      const after = journal.readProjection();
+      if (disposition === 'discard') {
+        expect(after.drafts[draftId]).toEqual(projection.drafts[draftId]);
+        expect(after.undoneCmdIds).not.toContain(saved.cmdId);
+        expect(await confirm(bridge, draftId, 'add-to-study')).toBeNull();
+        expect(taskKeys(backend.queue())).toEqual(tiers.ordered);
+      } else {
+        expect(after.drafts[draftId]).toBeUndefined();
+        expect(after.undoneCmdIds).toContain(saved.cmdId);
+        expect(taskKeys(backend.queue())).toEqual(pool);
       }
-      setItem(key, raw);
-    };
-    await expect(confirm(bridge, draftId, disposition)).rejects.toThrow('injected journal append failure');
-    const manual = backend.catalogEntries().filter(row => row.manual);
-    expect(manual).toHaveLength(1);
-    const taskKey = manual[0].taskKey;
-    expect(backend.createManualCard).toHaveBeenCalledTimes(1);
-    expect(backend.createManualCard).toHaveBeenCalledWith(newWord);
-    expect(journal.readEntries().map(row => row.type)).toEqual(['card-request']);
-    expect(JSON.parse(storage.getItem(journal.storageKey)).entries.map(row => row.type)).toEqual(['card-request']);
-    const pool = taskKeys(backend.queue());
-    expect(pool).toContain(taskKey);
-    expect(pool[0]).not.toBe(taskKey); // A pin must observably promote this card.
-    const retried = await confirm(bridge, draftId, disposition);
-    const data = { draftId, disposition, taskKey, contentHash: payloadHash({ ...newWord, term: newWord.word }) };
-    expect(retried.data).toStrictEqual(data);
-    expect(journal.readEntries().filter(row => row.type === 'draft-confirm').map(row => row.data)).toStrictEqual([data]);
-    expect(backend.createManualCard).toHaveBeenCalledTimes(1);
-    expect(backend.catalogEntries().filter(row => row.manual)).toEqual(manual);
-    const tiers = orderNewCardQueue(pool, journal.readProjection(), backend.readProjection());
-    expect(tiers.tier1).toEqual(disposition === 'save-and-study-next' ? [taskKey] : []);
-    expect(tiers.tier2.includes(taskKey)).toBe(disposition === 'add-to-study');
-    expect(taskKeys(backend.queue())).toEqual(tiers.ordered);
-    await undo(bridge, retried.cmdId);
-    expect(journal.readProjection().drafts[draftId]).toBeUndefined();
-    expect(taskKeys(backend.queue())).toEqual(pool);
-    expect(backend.createManualCard).toHaveBeenCalledTimes(1);
-    expect(backend.mutate).not.toHaveBeenCalled();
-    expect(backend.readProjection().introductions).toEqual(before.introductions);
-    expect(backend.readProjection().reviews).toEqual(before.reviews);
-  });
+      expect(journal.readEntries().map((row) => row.type)).toEqual(['draft-confirm', 'undo']);
+      expect(backend.mutate).not.toHaveBeenCalled();
+      expect(backend.createManualCard).not.toHaveBeenCalled();
+      expect(backend.readProjection()).toStrictEqual(baseline);
+    },
+  );
+
+  it.each(['add-to-study', 'save-and-study-next'])(
+    '%s creates once on confirm, survives a failed append, and uses vendor queue order',
+    async (disposition) => {
+      const { bridge, journal, backend, host, storage } = await openBridge();
+      const before = backend.readProjection();
+      const request = await bridge.dispatchIntentAction({
+        type: 'card-request',
+        surface: newWord.word,
+        reading: newWord.reading,
+      });
+      await bridge.whenDraftJobsIdle();
+      const draftId = 'draft:' + request.cmdId;
+      expect(host.requestCardDraft).toHaveBeenCalledTimes(1);
+      expect(journal.readDrafts()).toContainEqual(
+        expect.objectContaining({ draftId, status: 'ready' }),
+      );
+      expect(backend.createManualCard).not.toHaveBeenCalled();
+      expect(backend.catalogEntries().filter((row) => row.manual)).toHaveLength(0);
+
+      const setItem = storage.setItem;
+      let failOnce = true;
+      storage.setItem = (key, raw) => {
+        if (failOnce && JSON.parse(raw).entries.some((row) => row.type === 'draft-confirm')) {
+          failOnce = false;
+          throw Error('injected journal append failure');
+        }
+        setItem(key, raw);
+      };
+      await expect(confirm(bridge, draftId, disposition)).rejects.toThrow(
+        'injected journal append failure',
+      );
+      const manual = backend.catalogEntries().filter((row) => row.manual);
+      expect(manual).toHaveLength(1);
+      const taskKey = manual[0].taskKey;
+      expect(backend.createManualCard).toHaveBeenCalledTimes(1);
+      expect(backend.createManualCard).toHaveBeenCalledWith(newWord);
+      expect(journal.readEntries().map((row) => row.type)).toEqual(['card-request']);
+      expect(
+        JSON.parse(storage.getItem(journal.storageKey)).entries.map((row) => row.type),
+      ).toEqual(['card-request']);
+      const pool = taskKeys(backend.queue());
+      expect(pool).toContain(taskKey);
+      expect(pool[0]).not.toBe(taskKey); // A pin must observably promote this card.
+      const retried = await confirm(bridge, draftId, disposition);
+      const data = {
+        draftId,
+        disposition,
+        taskKey,
+        contentHash: payloadHash({ ...newWord, term: newWord.word }),
+      };
+      expect(retried.data).toStrictEqual(data);
+      expect(
+        journal
+          .readEntries()
+          .filter((row) => row.type === 'draft-confirm')
+          .map((row) => row.data),
+      ).toStrictEqual([data]);
+      expect(backend.createManualCard).toHaveBeenCalledTimes(1);
+      expect(backend.catalogEntries().filter((row) => row.manual)).toEqual(manual);
+      const tiers = orderNewCardQueue(pool, journal.readProjection(), backend.readProjection());
+      expect(tiers.tier1).toEqual(disposition === 'save-and-study-next' ? [taskKey] : []);
+      expect(tiers.tier2.includes(taskKey)).toBe(disposition === 'add-to-study');
+      expect(taskKeys(backend.queue())).toEqual(tiers.ordered);
+      await undo(bridge, retried.cmdId);
+      expect(journal.readProjection().drafts[draftId]).toBeUndefined();
+      expect(taskKeys(backend.queue())).toEqual(pool);
+      expect(backend.createManualCard).toHaveBeenCalledTimes(1);
+      expect(backend.mutate).not.toHaveBeenCalled();
+      expect(backend.readProjection().introductions).toEqual(before.introductions);
+      expect(backend.readProjection().reviews).toEqual(before.reviews);
+    },
+  );
 
   it('saves an unmapped paired draft with a null task key even if its stored tuple is stale', async () => {
     const { bridge, journal, backend } = await openBridge();
@@ -487,7 +640,10 @@ describe('public Corridor bridge', () => {
     await journal.updateDraftAsync(draftId, { ...newWord, taskKey: stale });
     const saved = await confirm(bridge, draftId, 'save');
     expect(saved.data).toStrictEqual({
-      draftId, disposition: 'save', taskKey: null, contentHash: payloadHash({ ...newWord, term: newWord.word }),
+      draftId,
+      disposition: 'save',
+      taskKey: null,
+      contentHash: payloadHash({ ...newWord, term: newWord.word }),
     });
     expect(backend.createManualCard).not.toHaveBeenCalled();
     expect(backend.mutate).not.toHaveBeenCalled();
@@ -499,25 +655,44 @@ describe('public Corridor bridge', () => {
     const { example, ...fields } = newWord;
     // The frozen app hashes example ?? passage.ja. A separate context sentence
     // should not change the identity of the reviewed passage on just one client.
-    await journal.updateDraftAsync(draftId, { ...fields, passage: { ja: example }, sentenceJa: '別の文。' });
+    await journal.updateDraftAsync(draftId, {
+      ...fields,
+      passage: { ja: example },
+      sentenceJa: '別の文。',
+    });
     const saved = await confirm(bridge, draftId, 'save');
     expect(saved.data).toStrictEqual({
-      draftId, disposition: 'save', taskKey: null, contentHash: payloadHash({ ...newWord, term: newWord.word }),
+      draftId,
+      disposition: 'save',
+      taskKey: null,
+      contentHash: payloadHash({ ...newWord, term: newWord.word }),
     });
   });
 });
 
 describe('source contracts', () => {
-  const git = args => execFileSync('git', args, { cwd: fileURLToPath(root), maxBuffer: 8 * 1024 * 1024 });
+  const git = (args) =>
+    execFileSync('git', args, { cwd: fileURLToPath(root), maxBuffer: 8 * 1024 * 1024 });
   it('contains no retired section 4 symbols in the specified shell and module files', () => {
     const retired = [
-      'withAtomicJournalTransaction', 'backendObligations', 'reconcilePendingWithdrawals',
-      'delegateWrites', 'registerIntentJournalBacking', 'absorbHandle', 'verifyWithdrawBackendEligibility',
-      'performGuardedWalUnsuspendInTx', 'bunki-draft-confirm', 'retractPublishedAdapter',
-      '__BUNKI_JOURNAL_BACKING_META__', '__BUNKI_CANONICAL_JOURNAL_METHODS__',
+      'withAtomicJournalTransaction',
+      'backendObligations',
+      'reconcilePendingWithdrawals',
+      'delegateWrites',
+      'registerIntentJournalBacking',
+      'absorbHandle',
+      'verifyWithdrawBackendEligibility',
+      'performGuardedWalUnsuspendInTx',
+      'bunki-draft-confirm',
+      'retractPublishedAdapter',
+      '__BUNKI_JOURNAL_BACKING_META__',
+      '__BUNKI_CANONICAL_JOURNAL_METHODS__',
     ];
     const hits = [];
-    for (const [dir, pattern] of [['./', /\.m?js$/], ['modules/', /\.mjs$/]]) {
+    for (const [dir, pattern] of [
+      ['./', /\.m?js$/],
+      ['modules/', /\.mjs$/],
+    ]) {
       for (const file of readdirSync(new URL(dir, corridor), { withFileTypes: true })) {
         if (!file.isFile() || !pattern.test(file.name)) continue;
         const path = dir + file.name;
@@ -529,23 +704,39 @@ describe('source contracts', () => {
   });
 
   it('imports the local journal factory in exactly one host file', () => {
-    const files = git(['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', 'prototypes/corridor'])
-      .toString().split('\0').filter(path => /\.m?js$/.test(path) && !path.startsWith('prototypes/corridor/vendor/shared-study-engine/'));
-    const importers = files.filter(path => {
+    const files = git([
+      'ls-files',
+      '-z',
+      '--cached',
+      '--others',
+      '--exclude-standard',
+      '--',
+      'prototypes/corridor',
+    ])
+      .toString()
+      .split('\0')
+      .filter(
+        (path) =>
+          /\.m?js$/.test(path) &&
+          !path.startsWith('prototypes/corridor/vendor/shared-study-engine/'),
+      );
+    const importers = files.filter((path) => {
       const source = readFileSync(new URL(path, root), 'utf8');
       if (!source.includes('createLocalIntentJournal')) return false;
       const ast = ts.createSourceFile(path, source, ts.ScriptTarget.Latest);
-      return ast.statements.some(statement => {
+      return ast.statements.some((statement) => {
         if (!ts.isImportDeclaration(statement)) return false;
         const bindings = statement.importClause?.namedBindings;
         if (!bindings || !ts.isNamedImports(bindings)) return false;
-        return bindings.elements.some(spec => (spec.propertyName ?? spec.name).text === 'createLocalIntentJournal');
+        return bindings.elements.some(
+          (spec) => (spec.propertyName ?? spec.name).text === 'createLocalIntentJournal',
+        );
       });
     });
     expect(importers).toEqual(['prototypes/corridor/study-engine-adapter.mjs']);
   });
 
-  it.each(['boot', 'pairing', 'paired-host'])('restores shared-study-%s byte for byte', part => {
+  it.each(['boot', 'pairing', 'paired-host'])('restores shared-study-%s byte for byte', (part) => {
     const path = 'prototypes/corridor/shared-study-' + part + '.mjs';
     expect(readFileSync(new URL(path, root)).equals(git(['show', base + ':' + path]))).toBe(true);
   });
@@ -559,13 +750,25 @@ it('replays different Mac, iPhone and Bunki arrival orders into the same golden 
   function emit(type, data) {
     const seq = trace.length + 1;
     const installId = devices[(seq - 1) % devices.length];
-    const row = createIntentEntry({ learner: alice, installId, cmdId: installId + '-' + seq, type, data, createdAt: now() });
+    const row = createIntentEntry({
+      learner: alice,
+      installId,
+      cmdId: installId + '-' + seq,
+      type,
+      data,
+      createdAt: now(),
+    });
     trace.push(row);
     return row.cmdId;
   }
   const requestId = emit('card-request', { surface: newWord.word, reading: newWord.reading });
   function disposition(taskKey, value, draftId) {
-    return emit('draft-confirm', { draftId, disposition: value, taskKey, contentHash: payloadHash(draftId) });
+    return emit('draft-confirm', {
+      draftId,
+      disposition: value,
+      taskKey,
+      contentHash: payloadHash(draftId),
+    });
   }
   disposition(saved, 'save', 'draft:' + requestId);
   disposition(added, 'add-to-study', 'draft-added');
@@ -587,9 +790,20 @@ it('replays different Mac, iPhone and Bunki arrival orders into the same golden 
     const storage = memoryStorage();
     const key = journalKey('adapter');
     storage.setItem(key, JSON.stringify({ learner: alice, entries: orders[i] }));
-    const options = { ...hostBinding(alice, device), content, initialize: permit, intentStorage: storage };
+    const options = {
+      ...hostBinding(alice, device),
+      content,
+      initialize: permit,
+      intentStorage: storage,
+    };
     if (device !== 'Bunki') {
-      options.intentJournal = createLocalIntentJournal({ learner: alice, installId: device, storageKey: key, storage, now });
+      options.intentJournal = createLocalIntentJournal({
+        learner: alice,
+        installId: device,
+        storageKey: key,
+        storage,
+        now,
+      });
     }
     const adapter = trackAdapter(await createBunkiStudyAdapter(options));
     const journal = adapter.intentJournal;
@@ -597,10 +811,13 @@ it('replays different Mac, iPhone and Bunki arrival orders into the same golden 
     const projection = projectIntentJournal(journal.readEntries(), fsrs);
     expect(projection).toStrictEqual(journal.readProjection());
     expect(projection).toMatchObject({
-      entryCount: trace.length, headServerSeq: trace.length, pendingCount: 0,
-      pinnedTaskKeys: [next], undoneCmdIds: [tempId],
+      entryCount: trace.length,
+      headServerSeq: trace.length,
+      pendingCount: 0,
+      pinnedTaskKeys: [next],
+      undoneCmdIds: [tempId],
     });
-    expect(Object.values(projection.cardRequests).map(row => row.cmdId)).toEqual([requestId]);
+    expect(Object.values(projection.cardRequests).map((row) => row.cmdId)).toEqual([requestId]);
     expect(projection.drafts['draft:' + requestId].disposition).toBe('save');
     expect(projection.drafts['draft-added'].disposition).toBe('add-to-study');
     expect(projection.drafts['draft-next'].disposition).toBe('save-and-study-next');
@@ -608,9 +825,14 @@ it('replays different Mac, iPhone and Bunki arrival orders into the same golden 
     expect(projection.drafts['draft-temporary']).toBeUndefined();
     const tiers = orderNewCardQueue(candidates, projection, fsrs);
     expect(tiers).toEqual({
-      tier1: [next], tier2: [plain, added, temporary], excluded: [discarded, saved], ordered: [next, plain, added, temporary],
+      tier1: [next],
+      tier2: [plain, added, temporary],
+      excluded: [discarded, saved],
+      ordered: [next, plain, added, temporary],
     });
-    expect(adapter.engine.metadata.reducerSha256).toBe('642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686');
+    expect(adapter.engine.metadata.reducerSha256).toBe(
+      '642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686',
+    );
     states.push({ projection, tiers, actualQueue: taskKeys(adapter.backend.queue()) });
   }
   expect(states[1]).toStrictEqual(states[0]);

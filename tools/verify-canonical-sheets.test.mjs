@@ -6,14 +6,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import {
-  cpSync,
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
@@ -38,8 +31,7 @@ const REPO = resolve(HERE, '..');
 const CORRIDOR = join(REPO, 'prototypes/corridor');
 const DATA = join(CORRIDOR, 'data');
 
-const FROZEN_REDUCER_SHA256 =
-  '642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686';
+const FROZEN_REDUCER_SHA256 = '642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686';
 const PINNED_V14_WORD_EDGES_SHA256 =
   '1ac3716a0b2262c5113168c419387ef9bfe8b74b47e46eac6b54dfc83750f7d1';
 const PINNED_V14_KANJI_EDGES_SHA256 =
@@ -538,19 +530,27 @@ const THREE_CLIENT_HARNESS_HTML = `<!doctype html>
 
 function startCorridorServer(rootDir = CORRIDOR, { useCompiledModules = true } = {}) {
   const compiled = useCompiledModules
-    ? new Map(buildCorridorModules(REPO).map((entry) => [entry.path.replace(/^\/+/, ''), entry.bytes]))
+    ? new Map(
+        buildCorridorModules(REPO).map((entry) => [entry.path.replace(/^\/+/, ''), entry.bytes]),
+      )
     : new Map();
   return new Promise((resolvePromise, reject) => {
     const server = createServer((req, res) => {
       const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
       if (urlPath === '/__pr7_3client.html') {
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+        });
         res.end(THREE_CLIENT_HARNESS_HTML);
         return;
       }
       const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
       if (useCompiledModules && rel === 'build-identity.json') {
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+        });
         res.end(JSON.stringify({ schemaVersion: 1, product: 'KAIRO', files: [] }));
         return;
       }
@@ -621,8 +621,13 @@ describe('1. Strict CI V14 joined judge (`judge-v14-joined.mjs`) + negative tamp
         const dir = join(tmp, label);
         cpSync(join(DATA, 'share_alike/near.json'), join(dir, 'share_alike/near.json'));
         cpSync(join(DATA, 'share_alike/sky.json'), join(dir, 'share_alike/sky.json'));
-        cpSync(join(DATA, 'proprietary_safe/sky-sem.json'), join(dir, 'proprietary_safe/sky-sem.json'));
-        cpSync(join(DATA, 'gov_cc_by/iji-dokun'), join(dir, 'gov_cc_by/iji-dokun'), { recursive: true });
+        cpSync(
+          join(DATA, 'proprietary_safe/sky-sem.json'),
+          join(dir, 'proprietary_safe/sky-sem.json'),
+        );
+        cpSync(join(DATA, 'gov_cc_by/iji-dokun'), join(dir, 'gov_cc_by/iji-dokun'), {
+          recursive: true,
+        });
         return dir;
       };
       const expectFailExit2 = (dir) => {
@@ -645,21 +650,27 @@ describe('1. Strict CI V14 joined judge (`judge-v14-joined.mjs`) + negative tamp
 
       // Negative control B: drop sky-sem edges that participate in the V14 sky
       const dirDrop = copySubset('drop');
-      const semDrop = JSON.parse(readFileSync(join(dirDrop, 'proprietary_safe/sky-sem.json'), 'utf8'));
+      const semDrop = JSON.parse(
+        readFileSync(join(dirDrop, 'proprietary_safe/sky-sem.json'), 'utf8'),
+      );
       semDrop.sem = semDrop.sem.slice(50);
       writeFileSync(join(dirDrop, 'proprietary_safe/sky-sem.json'), JSON.stringify(semDrop));
       expectFailExit2(dirDrop);
 
       // Negative control C: strip noEndorsement from official iji-dokun
       const dirIji = copySubset('iji');
-      const ijiTamper = JSON.parse(readFileSync(join(dirIji, 'gov_cc_by/iji-dokun/in-the-sky.json'), 'utf8'));
+      const ijiTamper = JSON.parse(
+        readFileSync(join(dirIji, 'gov_cc_by/iji-dokun/in-the-sky.json'), 'utf8'),
+      );
       delete ijiTamper.noEndorsement;
       writeFileSync(join(dirIji, 'gov_cc_by/iji-dokun/in-the-sky.json'), JSON.stringify(ijiTamper));
       expectFailExit2(dirIji);
 
       // Negative control D (count-preserving): mutate kanji edge 一 -> 人 to 一 -> 会
       const dirKanjiSub = copySubset('kanji-sub');
-      const nearKanjiSub = JSON.parse(readFileSync(join(dirKanjiSub, 'share_alike/near.json'), 'utf8'));
+      const nearKanjiSub = JSON.parse(
+        readFileSync(join(dirKanjiSub, 'share_alike/near.json'), 'utf8'),
+      );
       expect(nearKanjiSub.kanji['一'].sameKun[0][0]).toBe('人');
       nearKanjiSub.kanji['一'].sameKun[0][0] = '会';
       writeFileSync(join(dirKanjiSub, 'share_alike/near.json'), JSON.stringify(nearKanjiSub));
@@ -667,7 +678,9 @@ describe('1. Strict CI V14 joined judge (`judge-v14-joined.mjs`) + negative tamp
 
       // Negative control E (count-preserving): reassign 会う|あう official record to 上がる|あがる
       const dirIjiSub = copySubset('iji-sub');
-      const ijiSub = JSON.parse(readFileSync(join(dirIjiSub, 'gov_cc_by/iji-dokun/in-the-sky.json'), 'utf8'));
+      const ijiSub = JSON.parse(
+        readFileSync(join(dirIjiSub, 'gov_cc_by/iji-dokun/in-the-sky.json'), 'utf8'),
+      );
       expect(ijiSub.byWordReading['会う|あう']).toBeTruthy();
       expect(ijiSub.byWordReading['上がる|あがる']).toBeTruthy();
       ijiSub.byWordReading['会う|あう'] = structuredClone(ijiSub.byWordReading['上がる|あがる']);
@@ -676,13 +689,20 @@ describe('1. Strict CI V14 joined judge (`judge-v14-joined.mjs`) + negative tamp
 
       // Negative control F (official sibling target tamper): drop 尊い from 貴い|とうとい's others!
       const dirIjiSibling = copySubset('iji-sibling');
-      const ijiSib = JSON.parse(readFileSync(join(dirIjiSibling, 'gov_cc_by/iji-dokun/in-the-sky.json'), 'utf8'));
+      const ijiSib = JSON.parse(
+        readFileSync(join(dirIjiSibling, 'gov_cc_by/iji-dokun/in-the-sky.json'), 'utf8'),
+      );
       const toutoi = ijiSib.byWordReading['貴い|とうとい'];
       expect(toutoi).toBeTruthy();
       const origOthersLen = toutoi.others.length;
-      toutoi.others = toutoi.others.filter((o) => !String(o.written || o.surface || '').includes('尊'));
+      toutoi.others = toutoi.others.filter(
+        (o) => !String(o.written || o.surface || '').includes('尊'),
+      );
       expect(toutoi.others.length).toBeLessThan(origOthersLen);
-      writeFileSync(join(dirIjiSibling, 'gov_cc_by/iji-dokun/in-the-sky.json'), JSON.stringify(ijiSib));
+      writeFileSync(
+        join(dirIjiSibling, 'gov_cc_by/iji-dokun/in-the-sky.json'),
+        JSON.stringify(ijiSib),
+      );
       expectFailExit2(dirIjiSibling);
 
       // Negative control G (Item #14 single-target rendered sibling tamper): remove ONLY 尊い from
@@ -693,7 +713,9 @@ describe('1. Strict CI V14 joined judge (`judge-v14-joined.mjs`) + negative tamp
         readFileSync(join(dirIjiSingleTarget, 'gov_cc_by/iji-dokun/in-the-sky.json'), 'utf8'),
       );
       const toutoiSingle = ijiSingle.byWordReading['貴い|とうとい'];
-      const mikotoOther = toutoiSingle?.others?.find((o) => String(o.written || '').includes('尊い'));
+      const mikotoOther = toutoiSingle?.others?.find((o) =>
+        String(o.written || '').includes('尊い'),
+      );
       expect(mikotoOther).toBeTruthy();
       expect(String(mikotoOther.surface || '')).toContain('尊い');
       mikotoOther.surface = String(mikotoOther.surface)
@@ -705,7 +727,10 @@ describe('1. Strict CI V14 joined judge (`judge-v14-joined.mjs`) + negative tamp
       }
       // `written` is intentionally retained!
       expect(String(mikotoOther.written)).toContain('尊い');
-      writeFileSync(join(dirIjiSingleTarget, 'gov_cc_by/iji-dokun/in-the-sky.json'), JSON.stringify(ijiSingle));
+      writeFileSync(
+        join(dirIjiSingleTarget, 'gov_cc_by/iji-dokun/in-the-sky.json'),
+        JSON.stringify(ijiSingle),
+      );
       expectFailExit2(dirIjiSingleTarget);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
@@ -717,8 +742,12 @@ describe('2. All 5,477 Wall kanji unlock, reading verification & fail-closed qua
   it('unlocks every single one of all 5,477 Wall kanji with valid KANJIDIC2 provenance', () => {
     const wall = JSON.parse(readFileSync(join(CORRIDOR, 'sky/star7/wall.json'), 'utf8'));
     const coreKanji = JSON.parse(readFileSync(join(DATA, 'share_alike/kanji.json'), 'utf8')).kanji;
-    const kanjiIndexes = JSON.parse(readFileSync(join(DATA, 'share_alike/kanji-indexes.json'), 'utf8'));
-    const strokes = JSON.parse(readFileSync(join(DATA, 'share_alike/strokes.json'), 'utf8')).strokes;
+    const kanjiIndexes = JSON.parse(
+      readFileSync(join(DATA, 'share_alike/kanji-indexes.json'), 'utf8'),
+    );
+    const strokes = JSON.parse(
+      readFileSync(join(DATA, 'share_alike/strokes.json'), 'utf8'),
+    ).strokes;
 
     const wallChars = Array.from(wall.wall.chars);
     const wallCharsSet = new Set(wallChars);
@@ -769,8 +798,12 @@ describe('2. All 5,477 Wall kanji unlock, reading verification & fail-closed qua
   });
 
   it('rejects official 文化庁 iji-dokun lookup on reading mismatch (乗る|のせる -> null)', () => {
-    const ijiSky = JSON.parse(readFileSync(join(DATA, 'gov_cc_by/iji-dokun/in-the-sky.json'), 'utf8'));
-    const ijiEntries = JSON.parse(readFileSync(join(DATA, 'gov_cc_by/iji-dokun/entries.json'), 'utf8'));
+    const ijiSky = JSON.parse(
+      readFileSync(join(DATA, 'gov_cc_by/iji-dokun/in-the-sky.json'), 'utf8'),
+    );
+    const ijiEntries = JSON.parse(
+      readFileSync(join(DATA, 'gov_cc_by/iji-dokun/entries.json'), 'utf8'),
+    );
     expect(
       lookupOfficialIjiDokun({
         surface: '乗る',
@@ -931,9 +964,13 @@ describe('3. Genuine 3-client replica-backend + canonical WordSheet sticky foote
     });
     try {
       await page.goto(`${baseUrl}/__pr7_3client.html`, { waitUntil: 'domcontentloaded' });
-      await page.waitForFunction(() => typeof window.__RUN_THREE_CLIENT_GOLDEN__ === 'function', null, {
-        timeout: 15000,
-      });
+      await page.waitForFunction(
+        () => typeof window.__RUN_THREE_CLIENT_GOLDEN__ === 'function',
+        null,
+        {
+          timeout: 15000,
+        },
+      );
 
       const orderA = await page.evaluate(() =>
         window.__RUN_THREE_CLIENT_GOLDEN__('order-A', ['mac', 'iphone', 'bunki']),
@@ -984,14 +1021,26 @@ describe('3. Genuine 3-client replica-backend + canonical WordSheet sticky foote
     });
     try {
       await page.goto(`${baseUrl}/__pr7_3client.html`, { waitUntil: 'domcontentloaded' });
-      await page.waitForFunction(() => typeof window.__RUN_THREE_CLIENT_DRAFT_CONFIRM_GOLDEN__ === 'function', null, {
-        timeout: 15000,
-      });
+      await page.waitForFunction(
+        () => typeof window.__RUN_THREE_CLIENT_DRAFT_CONFIRM_GOLDEN__ === 'function',
+        null,
+        {
+          timeout: 15000,
+        },
+      );
       const orderA = await page.evaluate(() =>
-        window.__RUN_THREE_CLIENT_DRAFT_CONFIRM_GOLDEN__('draft-order-A', ['mac', 'iphone', 'bunki']),
+        window.__RUN_THREE_CLIENT_DRAFT_CONFIRM_GOLDEN__('draft-order-A', [
+          'mac',
+          'iphone',
+          'bunki',
+        ]),
       );
       const orderB = await page.evaluate(() =>
-        window.__RUN_THREE_CLIENT_DRAFT_CONFIRM_GOLDEN__('draft-order-B', ['bunki', 'iphone', 'mac']),
+        window.__RUN_THREE_CLIENT_DRAFT_CONFIRM_GOLDEN__('draft-order-B', [
+          'bunki',
+          'iphone',
+          'mac',
+        ]),
       );
       for (const run of [orderA, orderB]) {
         const macSum = run.summary.mac;
@@ -1006,10 +1055,22 @@ describe('3. Genuine 3-client replica-backend + canonical WordSheet sticky foote
           expect(client.ordered).toContain(run.omegaKey);
           expect(client.ordered).not.toContain(run.deltaKey);
           expect(client.draftDispositions[run.dAlpha]).toBeUndefined();
-          expect(client.draftDispositions[run.dBeta]).toEqual({ disposition: 'save-and-study-next', taskKey: run.betaKey });
-          expect(client.draftDispositions[run.dGamma]).toEqual({ disposition: 'add-to-study', taskKey: run.gammaKey });
-          expect(client.draftDispositions[run.dDelta]).toEqual({ disposition: 'discard', taskKey: run.deltaKey });
-          expect(client.draftDispositions[run.dOmega]).toEqual({ disposition: 'add-to-study', taskKey: run.omegaKey });
+          expect(client.draftDispositions[run.dBeta]).toEqual({
+            disposition: 'save-and-study-next',
+            taskKey: run.betaKey,
+          });
+          expect(client.draftDispositions[run.dGamma]).toEqual({
+            disposition: 'add-to-study',
+            taskKey: run.gammaKey,
+          });
+          expect(client.draftDispositions[run.dDelta]).toEqual({
+            disposition: 'discard',
+            taskKey: run.deltaKey,
+          });
+          expect(client.draftDispositions[run.dOmega]).toEqual({
+            disposition: 'add-to-study',
+            taskKey: run.omegaKey,
+          });
           expect(client.manualCardKeys).toEqual([run.omegaKey]);
           expect(client.projectionSha256).toBe(macSum.projectionSha256);
         }
@@ -1048,11 +1109,17 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
     });
     await page.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => !!window.__BUNKI_OPEN_ENTRY && !!window.__BUNKI_STUDY_BRIDGE__, null, {
-      timeout: 20000,
-    });
     await page.waitForFunction(
-      () => window.__BUNKI_OPEN_ENTRY.has('kanji', '織') && window.__BUNKI_OPEN_ENTRY.has('word', '会う'),
+      () => !!window.__BUNKI_OPEN_ENTRY && !!window.__BUNKI_STUDY_BRIDGE__,
+      null,
+      {
+        timeout: 20000,
+      },
+    );
+    await page.waitForFunction(
+      () =>
+        window.__BUNKI_OPEN_ENTRY.has('kanji', '織') &&
+        window.__BUNKI_OPEN_ENTRY.has('word', '会う'),
       null,
       { timeout: 20000 },
     );
@@ -1083,7 +1150,12 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         hasAstralShika: window.__BUNKI_OPEN_ENTRY.has('kanji', '𠮟'),
         hasHagu: window.__BUNKI_OPEN_ENTRY.has('kanji', '剝'),
       }));
-      expect(wallUnlocked).toEqual({ view: 'drift', hasGai: true, hasAstralShika: true, hasHagu: true });
+      expect(wallUnlocked).toEqual({
+        view: 'drift',
+        hasGai: true,
+        hasAstralShika: true,
+        hasHagu: true,
+      });
 
       await page.evaluate(() => {
         window.__BUNKI_OPEN_ENTRY.open('kanji', '丐');
@@ -1092,17 +1164,22 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         timeout: 15000,
       });
       // Wait for async Wall/index lookup to resolve and enable #sheet-take Save button!
-      await page.waitForFunction(() => {
-        const takeBtn = document.getElementById('sheet-take');
-        return Boolean(takeBtn && !takeBtn.disabled);
-      }, null, { timeout: 15000 });
+      await page.waitForFunction(
+        () => {
+          const takeBtn = document.getElementById('sheet-take');
+          return Boolean(takeBtn && !takeBtn.disabled);
+        },
+        null,
+        { timeout: 15000 },
+      );
 
       const unstroked = await page.evaluate(() => {
         const sheet = document.getElementById('sheet');
         const glyph = sheet.querySelector('.kj-glyph.hero-glyph');
         return {
           glyphSize: parseFloat(getComputedStyle(glyph).fontSize),
-          missingMsg: sheet.querySelector('[data-kanji-stroke-missing="true"]')?.textContent?.trim() || '',
+          missingMsg:
+            sheet.querySelector('[data-kanji-stroke-missing="true"]')?.textContent?.trim() || '',
           hasStrokesDoor: !!sheet.querySelector('#strokes-door'),
           brokenControls: sheet.querySelectorAll('.kj-write-stage button').length,
           saveBtnDisabled: document.getElementById('sheet-take')?.disabled ?? true,
@@ -1116,20 +1193,27 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
 
       // 2. Open 職 directly from drift and verify restored component-occurrence inspector + curated 戠→職 family edge (0 dup lists!)
       await page.click('#sheet-back');
-      await page.waitForFunction(() => document.body.dataset.view === 'drift', null, { timeout: 10000 });
+      await page.waitForFunction(() => document.body.dataset.view === 'drift', null, {
+        timeout: 10000,
+      });
       await page.evaluate(() => window.__BUNKI_OPEN_ENTRY.open('kanji', '職'));
       await page.waitForSelector('#sheet .canonical-kanji-sheet[data-canonical-kanji-sheet="職"]', {
         timeout: 15000,
       });
-      await page.waitForSelector('#sheet [data-family-edge="戠:phonetic-component-of:職"]', { timeout: 15000 });
+      await page.waitForSelector('#sheet [data-family-edge="戠:phonetic-component-of:職"]', {
+        timeout: 15000,
+      });
 
       const shokuMetrics = await page.evaluate(() => {
         const sheet = document.getElementById('sheet');
-        const visibleFlatLists = [...sheet.querySelectorAll('[data-kanji-listed-components]')]
-          .filter((el) => !el.hidden && getComputedStyle(el).display !== 'none').length;
+        const visibleFlatLists = [
+          ...sheet.querySelectorAll('[data-kanji-listed-components]'),
+        ].filter((el) => !el.hidden && getComputedStyle(el).display !== 'none').length;
         return {
           hasStructureInspector: !!sheet.querySelector('[data-kanji-structure]'),
-          hasCuratedFamilyEdge: !!sheet.querySelector('[data-family-edge="戠:phonetic-component-of:職"]'),
+          hasCuratedFamilyEdge: !!sheet.querySelector(
+            '[data-family-edge="戠:phonetic-component-of:職"]',
+          ),
           visibleFlatLists,
         };
       });
@@ -1159,16 +1243,19 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         const minSecondarySize = secondaryTiles.length
           ? Math.min(...secondaryTiles.map((el) => parseFloat(getComputedStyle(el).fontSize)))
           : 0;
-        const visibleComponentLists = [...sheet.querySelectorAll('[data-kanji-components-single], [data-kanji-listed-components]')]
-          .filter((el) => !el.hidden && getComputedStyle(el).display !== 'none').length;
+        const visibleComponentLists = [
+          ...sheet.querySelectorAll(
+            '[data-kanji-components-single], [data-kanji-listed-components]',
+          ),
+        ].filter((el) => !el.hidden && getComputedStyle(el).display !== 'none').length;
         const booksFold = sheet.querySelector('#kanji-books');
         const officialFold = sheet.querySelector('[data-official-iji-dokun="kanji"]');
         const nearSec = sheet.querySelector('[data-kanji-near-section="true"]');
         const sourcesFolds = sheet.querySelectorAll(':scope > details.entry-sources');
         const sourcesText = sourcesFolds[0]?.textContent || '';
         const strokesDoor = sheet.querySelector('#strokes-door');
-        const newBadgeDoors = [...sheet.querySelectorAll('.lens-door, #kanji-world-door')].map((el) =>
-          getComputedStyle(el, '::after').content,
+        const newBadgeDoors = [...sheet.querySelectorAll('.lens-door, #kanji-world-door')].map(
+          (el) => getComputedStyle(el, '::after').content,
         );
         const heroText = hero.textContent || '';
         const fullText = sheet.textContent || '';
@@ -1179,21 +1266,28 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
             }))
           : [];
         const officialGroupIds = officialFold
-          ? [...officialFold.querySelectorAll('article.official-iji-card')].map((el) => el.dataset.ijiGroupId || '')
+          ? [...officialFold.querySelectorAll('article.official-iji-card')].map(
+              (el) => el.dataset.ijiGroupId || '',
+            )
           : [];
         const officialMatchRoles = officialFold
-          ? [...officialFold.querySelectorAll('article.official-iji-card')].map((el) => el.dataset.ijiMatchRole || '')
+          ? [...officialFold.querySelectorAll('article.official-iji-card')].map(
+              (el) => el.dataset.ijiMatchRole || '',
+            )
           : [];
         return {
           glyphSize,
           minSecondarySize,
           secondaryCount: secondaryTiles.length,
           visibleComponentLists,
-          hasStrokePlayer: !!sheet.querySelector('[data-stroke-player], .kj-stroke-player-mount svg'),
+          hasStrokePlayer: !!sheet.querySelector(
+            '[data-stroke-player], .kj-stroke-player-mount svg',
+          ),
           hasStrokesDoor: !!strokesDoor,
           strokesDoorSvgCount: strokesDoor ? strokesDoor.querySelectorAll('svg').length : -1,
           hasOfficialFold: !!officialFold,
-          officialSeparateFromNear: officialFold && nearSec ? !nearSec.contains(officialFold) : true,
+          officialSeparateFromNear:
+            officialFold && nearSec ? !nearSec.contains(officialFold) : true,
           officialLinkBtnCount: officialLinkBtns.length,
           officialLinkBtns,
           officialGroupIds,
@@ -1209,7 +1303,9 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
           sourcesOpen: sourcesFolds[0]?.open ?? null,
           sourcesHasCcBy: sourcesText.includes('CC BY 4.0'),
           sourcesHasCcByUrl: Boolean(
-            sourcesFolds[0]?.querySelector('a[href="https://creativecommons.org/licenses/by/4.0/legalcode"]'),
+            sourcesFolds[0]?.querySelector(
+              'a[href="https://creativecommons.org/licenses/by/4.0/legalcode"]',
+            ),
           ),
           sourcesHasBunkaUrl: Boolean(sourcesFolds[0]?.querySelector('a[href*="bunka.go.jp"]')),
           sourcesHasMextTermsUrl: Boolean(
@@ -1231,7 +1327,15 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       expect(kaiMetrics.officialSeparateFromNear).toBe(true);
       expect(kaiMetrics.officialLinkBtnCount).toBeGreaterThan(0);
       // ALL 7 official 文化庁 groups referencing 開 MUST be indexed with role preservation!
-      expect([...kaiMetrics.officialGroupIds].sort()).toEqual(['004', '030', '067', '101', '104', '105', '108']);
+      expect([...kaiMetrics.officialGroupIds].sort()).toEqual([
+        '004',
+        '030',
+        '067',
+        '101',
+        '104',
+        '105',
+        '108',
+      ]);
       expect(kaiMetrics.officialMatchRoles).toContain('headword');
       expect(kaiMetrics.officialMatchRoles).toContain('example');
       expect(kaiMetrics.officialMatchRoles).toContain('note');
@@ -1265,7 +1369,8 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       // 4. Back navigation MUST remount a LIVE stroke player (開 -> related entry -> Back -> Play)!
       await page.locator('#sheet .kj-near .kj-near-tile').first().click();
       await page.waitForFunction(
-        () => !document.querySelector('#sheet .canonical-kanji-sheet[data-canonical-kanji-sheet="開"]'),
+        () =>
+          !document.querySelector('#sheet .canonical-kanji-sheet[data-canonical-kanji-sheet="開"]'),
         null,
         { timeout: 10000 },
       );
@@ -1281,9 +1386,17 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       await playBtn.click();
       await page.waitForFunction(
         (prev) => {
-          const b = document.querySelector('#sheet .kj-stroke-player-mount [data-sp-act="toggle-play"]');
-          const counter = document.querySelector('#sheet .kj-stroke-player-mount .sp-counter')?.textContent || '';
-          return Boolean(b && (b.textContent !== prev || b.getAttribute('aria-pressed') === 'true' || /\d+\/\d+/.test(counter)));
+          const b = document.querySelector(
+            '#sheet .kj-stroke-player-mount [data-sp-act="toggle-play"]',
+          );
+          const counter =
+            document.querySelector('#sheet .kj-stroke-player-mount .sp-counter')?.textContent || '';
+          return Boolean(
+            b &&
+            (b.textContent !== prev ||
+              b.getAttribute('aria-pressed') === 'true' ||
+              /\d+\/\d+/.test(counter)),
+          );
         },
         beforePlay,
         { timeout: 5000 },
@@ -1372,13 +1485,43 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         const bridge = window.__BUNKI_STUDY_BRIDGE__.getBridge();
         const mockAdapter = {
           catalog: [
-            { taskKey: 'vocab:hiraku', term: '開く', form: '開く', reading: 'ひらく', entrySeq: '1589700' },
+            {
+              taskKey: 'vocab:hiraku',
+              term: '開く',
+              form: '開く',
+              reading: 'ひらく',
+              entrySeq: '1589700',
+            },
           ],
         };
-        const hitHiraku = window.__BUNKI_STUDY_BRIDGE__.resolveTargetTaskKeyFor(mockAdapter, bridge.intentJournal, '開く', 'ひらく', null);
-        const missAku = window.__BUNKI_STUDY_BRIDGE__.resolveTargetTaskKeyFor(mockAdapter, bridge.intentJournal, '開く', 'あく', null);
-        const hitHirakuSeq = window.__BUNKI_STUDY_BRIDGE__.resolveTargetTaskKeyFor(mockAdapter, bridge.intentJournal, '開く', 'ひらく', '1589700');
-        const missAkuSeq = window.__BUNKI_STUDY_BRIDGE__.resolveTargetTaskKeyFor(mockAdapter, bridge.intentJournal, '開く', 'あく', '1589700');
+        const hitHiraku = window.__BUNKI_STUDY_BRIDGE__.resolveTargetTaskKeyFor(
+          mockAdapter,
+          bridge.intentJournal,
+          '開く',
+          'ひらく',
+          null,
+        );
+        const missAku = window.__BUNKI_STUDY_BRIDGE__.resolveTargetTaskKeyFor(
+          mockAdapter,
+          bridge.intentJournal,
+          '開く',
+          'あく',
+          null,
+        );
+        const hitHirakuSeq = window.__BUNKI_STUDY_BRIDGE__.resolveTargetTaskKeyFor(
+          mockAdapter,
+          bridge.intentJournal,
+          '開く',
+          'ひらく',
+          '1589700',
+        );
+        const missAkuSeq = window.__BUNKI_STUDY_BRIDGE__.resolveTargetTaskKeyFor(
+          mockAdapter,
+          bridge.intentJournal,
+          '開く',
+          'あく',
+          '1589700',
+        );
         return { hitHiraku, missAku, hitHirakuSeq, missAkuSeq };
       });
       expect(readingResolution).toEqual({
@@ -1408,9 +1551,15 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       await page.click('#words-tab-drafts');
       await page.waitForSelector('[data-words-drafts-list="true"]', { timeout: 5000 });
       const draftsState = await page.evaluate(() => ({
-        readyActions: document.querySelectorAll('[data-draft-id="draft-ready-1"] [data-draft-disposition]').length,
-        pendingActions: document.querySelectorAll('[data-draft-id="draft-pending-2"] [data-draft-disposition]').length,
-        failedActions: document.querySelectorAll('[data-draft-id="draft-failed-3"] [data-draft-disposition]').length,
+        readyActions: document.querySelectorAll(
+          '[data-draft-id="draft-ready-1"] [data-draft-disposition]',
+        ).length,
+        pendingActions: document.querySelectorAll(
+          '[data-draft-id="draft-pending-2"] [data-draft-disposition]',
+        ).length,
+        failedActions: document.querySelectorAll(
+          '[data-draft-id="draft-failed-3"] [data-draft-disposition]',
+        ).length,
         hasHistoricalPreview: !!document.querySelector('[data-historical-preview="true"]'),
       }));
       expect(draftsState.readyActions).toBe(4);
@@ -1425,8 +1574,12 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         ['save', 'Saved'],
         ['add-to-study', 'Added to study'],
       ]) {
-        await page.click(`[data-draft-id="draft-ready-1"] [data-draft-disposition="${disposition}"]`);
-        await page.waitForSelector('[data-draft-id="draft-ready-1"] [data-draft-undo="true"]', { timeout: 5000 });
+        await page.click(
+          `[data-draft-id="draft-ready-1"] [data-draft-disposition="${disposition}"]`,
+        );
+        await page.waitForSelector('[data-draft-id="draft-ready-1"] [data-draft-undo="true"]', {
+          timeout: 5000,
+        });
         expect(
           await page.locator('[data-draft-id="draft-ready-1"] [data-draft-disposition]').count(),
         ).toBe(0);
@@ -1453,7 +1606,9 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         }
         await page.click('[data-draft-id="draft-ready-1"] [data-draft-undo="true"]');
         await page.waitForFunction(
-          () => document.querySelectorAll('[data-draft-id="draft-ready-1"] [data-draft-disposition]').length === 4,
+          () =>
+            document.querySelectorAll('[data-draft-id="draft-ready-1"] [data-draft-disposition]')
+              .length === 4,
           null,
           { timeout: 5000 },
         );
@@ -1471,7 +1626,10 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       }
       await page.click('[data-draft-id="draft-ready-discard"] [data-draft-disposition="discard"]');
       await page.waitForFunction(
-        () => document.querySelectorAll('[data-draft-id="draft-ready-discard"] [data-draft-disposition]').length === 0,
+        () =>
+          document.querySelectorAll(
+            '[data-draft-id="draft-ready-discard"] [data-draft-disposition]',
+          ).length === 0,
         null,
         { timeout: 5000 },
       );
@@ -1495,44 +1653,72 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         const footer = sheet.querySelector('[data-word-sheet-footer="true"]');
         const nearSec = sheet.querySelector('[data-word-near-section="true"]');
         const officialFold = sheet.querySelector('[data-official-iji-dokun="word"]');
-        const encRows = sheet.querySelectorAll('[data-word-encounters-section="true"] .ws-encounter-row');
-        const kanjiGlyphs = [...sheet.querySelectorAll('.ws-tile-word, .entry-row .row-glyph, .official-iji-surface')];
+        const encRows = sheet.querySelectorAll(
+          '[data-word-encounters-section="true"] .ws-encounter-row',
+        );
+        const kanjiGlyphs = [
+          ...sheet.querySelectorAll('.ws-tile-word, .entry-row .row-glyph, .official-iji-surface'),
+        ];
         const minKanjiSize = kanjiGlyphs.length
           ? Math.min(...kanjiGlyphs.map((el) => parseFloat(getComputedStyle(el).fontSize)))
           : 0;
         const footerRect = footer.getBoundingClientRect();
         const sourcesEl = sheet.querySelector(':scope > details.entry-sources');
-        const sourcesSummaryRect = sourcesEl?.querySelector('summary')?.getBoundingClientRect() || null;
+        const sourcesSummaryRect =
+          sourcesEl?.querySelector('summary')?.getBoundingClientRect() || null;
         const sourcesText = sourcesEl?.textContent || '';
 
         const rectsOverlap = (a, b) =>
-          Boolean(a && b && a.width > 0 && b.width > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom);
+          Boolean(
+            a &&
+            b &&
+            a.width > 0 &&
+            b.width > 0 &&
+            a.left < b.right &&
+            b.left < a.right &&
+            a.top < b.bottom &&
+            b.top < a.bottom,
+          );
         const protoRail = document.querySelector('#bunki-prototype-root .pl-rail');
         const reportRail = document.querySelector('#bunki-reports-root .br-rail');
-        const protoOverlap = protoRail ? rectsOverlap(protoRail.getBoundingClientRect(), footerRect) : false;
-        const reportOverlap = reportRail ? rectsOverlap(reportRail.getBoundingClientRect(), footerRect) : false;
+        const protoOverlap = protoRail
+          ? rectsOverlap(protoRail.getBoundingClientRect(), footerRect)
+          : false;
+        const reportOverlap = reportRail
+          ? rectsOverlap(reportRail.getBoundingClientRect(), footerRect)
+          : false;
 
         return {
           footerSticky: getComputedStyle(footer).position === 'sticky',
           footerWithinViewport: footerRect.right <= window.innerWidth + 1,
           protoOverlap,
           reportOverlap,
-          sourcesAboveFooter: Boolean(sourcesSummaryRect && sourcesSummaryRect.bottom <= footerRect.top + 2),
+          sourcesAboveFooter: Boolean(
+            sourcesSummaryRect && sourcesSummaryRect.bottom <= footerRect.top + 2,
+          ),
           overflowPx: document.documentElement.scrollWidth - window.innerWidth,
           hasNearSec: !!nearSec,
           hasOfficialFold: !!officialFold,
-          officialSeparateFromNear: officialFold && nearSec ? !nearSec.contains(officialFold) : true,
-          officialTitle: officialFold?.querySelector('.official-iji-title')?.textContent?.trim() || '',
-          officialExamplesText: [...(officialFold?.querySelectorAll('.official-iji-examples') || [])]
+          officialSeparateFromNear:
+            officialFold && nearSec ? !nearSec.contains(officialFold) : true,
+          officialTitle:
+            officialFold?.querySelector('.official-iji-title')?.textContent?.trim() || '',
+          officialExamplesText: [
+            ...(officialFold?.querySelectorAll('.official-iji-examples') || []),
+          ]
             .map((e) => e.textContent.trim())
             .filter(Boolean)
             .join(' | '),
-          officialSplitButtons: officialFold ? officialFold.querySelectorAll('.official-iji-link-btn').length : 0,
+          officialSplitButtons: officialFold
+            ? officialFold.querySelectorAll('.official-iji-link-btn').length
+            : 0,
           officialHasNoInlineLegal: !(officialFold?.textContent || '').includes('CC BY 4.0'),
           sourcesCount: sheet.querySelectorAll(':scope > details.entry-sources').length,
           sourcesHasCcBy: sourcesText.includes('CC BY 4.0'),
           sourcesHasCcByUrl: Boolean(
-            sourcesEl?.querySelector('a[href="https://creativecommons.org/licenses/by/4.0/legalcode"]'),
+            sourcesEl?.querySelector(
+              'a[href="https://creativecommons.org/licenses/by/4.0/legalcode"]',
+            ),
           ),
           sourcesHasBunkaUrl: Boolean(sourcesEl?.querySelector('a[href*="bunka.go.jp"]')),
           sourcesHasMextTermsUrl: Boolean(
@@ -1610,7 +1796,9 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
 
       // Epistemic familiarity tap (`unknown`) + Intent action (`make-card`) preserving sentenceHash + guarded Undo(cmdId)
       await page.click('[data-familiarity-tap="unknown"]');
-      await page.waitForSelector('[data-familiarity-tap="unknown"][aria-pressed="true"]', { timeout: 5000 });
+      await page.waitForSelector('[data-familiarity-tap="unknown"][aria-pressed="true"]', {
+        timeout: 5000,
+      });
       await page.click('[data-word-action="make-card"]');
       await page.waitForSelector('[data-word-action="undo"][data-undo-cmd-id]', { timeout: 5000 });
       const cardReqCheck = await page.evaluate(() => {
@@ -1618,9 +1806,12 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         const entries = bridge.intentJournal.readEntries();
         const req = [...entries].reverse().find((e) => e.type === 'card-request');
         return {
-          durability: document.querySelector('[data-word-sheet-footer="true"]')?.getAttribute('data-intent-durability'),
+          durability: document
+            .querySelector('[data-word-sheet-footer="true"]')
+            ?.getAttribute('data-intent-durability'),
           hasReq: Boolean(req),
-          hasSentenceHash: typeof req?.data?.sentenceHash === 'string' && req.data.sentenceHash.length > 0,
+          hasSentenceHash:
+            typeof req?.data?.sentenceHash === 'string' && req.data.sentenceHash.length > 0,
         };
       });
       expect(cardReqCheck.durability).toBe('pending');
@@ -1638,7 +1829,9 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         const sheet = document.getElementById('sheet');
         sheet.scrollTop = 180;
         const seededProj = {
-          tasks: { 'vocab:seed': { card: { state: 2, stability: 12.5, due: '2026-12-20T00:00:00.000Z' } } },
+          tasks: {
+            'vocab:seed': { card: { state: 2, stability: 12.5, due: '2026-12-20T00:00:00.000Z' } },
+          },
           introductions: { 'vocab:seed': 'inst:1' },
           permits: { 'p-seed-1': { id: 'p-seed-1', usedBy: null } },
           captures: [],
@@ -1651,7 +1844,10 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         };
         window.__PR7_SEED_BEFORE__ = JSON.stringify(seededProj);
         const corBefore = window.__BUNKI_STUDY_BRIDGE__.readCorridorState();
-        window.__PR7_CORRIDOR_BEFORE__ = JSON.stringify({ srs: corBefore.srs, revlog: corBefore.revlog });
+        window.__PR7_CORRIDOR_BEFORE__ = JSON.stringify({
+          srs: corBefore.srs,
+          revlog: corBefore.revlog,
+        });
         window.__PR7_RATING_KEYS__ = [];
         window.__PR7_RATING_LISTENER__ = (ev) => {
           if (['1', '2', '3', '4'].includes(ev.key)) window.__PR7_RATING_KEYS__.push(ev.key);
@@ -1695,7 +1891,14 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         const btn = document.querySelector('[data-practice-once="true"]');
         window.__BUNKI_STUDY_BRIDGE__.launchUngradedPracticeOnce(
           document.body,
-          { surface: '会う', reading: 'あう', gloss: 'to meet', contextSentence: '駅で会う。', scrollContainer: sheet, invoker: btn },
+          {
+            surface: '会う',
+            reading: 'あう',
+            gloss: 'to meet',
+            contextSentence: '駅で会う。',
+            scrollContainer: sheet,
+            invoker: btn,
+          },
           { bi: () => true },
         );
       });
@@ -1704,7 +1907,10 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       await page.click('[data-practice-once-reveal="true"]');
       expect(await page.isVisible('[data-practice-once-answer="true"]')).toBe(true);
       await page.click('[data-practice-once-return="true"]');
-      await page.waitForSelector('[data-practice-once-modal="true"]', { state: 'detached', timeout: 5000 });
+      await page.waitForSelector('[data-practice-once-modal="true"]', {
+        state: 'detached',
+        timeout: 5000,
+      });
       await page.evaluate(() => new Promise((r) => window.requestAnimationFrame(() => r())));
 
       // REAL post-close 1-4 rating keys MUST NOT be swallowed by any leaked capture listener!
@@ -1715,11 +1921,13 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         window.removeEventListener('keydown', window.__PR7_RATING_LISTENER__);
         const bridge = window.__BUNKI_STUDY_BRIDGE__.getBridge();
         const fsrs = bridge.getFsrsProjection();
-        const invokerRestored = document.activeElement === document.querySelector('[data-practice-once="true"]');
+        const invokerRestored =
+          document.activeElement === document.querySelector('[data-practice-once="true"]');
         const beforeSeed = JSON.parse(window.__PR7_SEED_BEFORE__);
         const beforeCor = JSON.parse(window.__PR7_CORRIDOR_BEFORE__);
         const afterCor = window.__BUNKI_STUDY_BRIDGE__.readCorridorState();
-        if (window.__PR7_PREV_BRIDGE_OVERRIDE__ === undefined) delete window.__BUNKI_SHARED_INTENT_BRIDGE__;
+        if (window.__PR7_PREV_BRIDGE_OVERRIDE__ === undefined)
+          delete window.__BUNKI_SHARED_INTENT_BRIDGE__;
         else window.__BUNKI_SHARED_INTENT_BRIDGE__ = window.__PR7_PREV_BRIDGE_OVERRIDE__;
         return {
           scrollTop: document.getElementById('sheet').scrollTop,
@@ -1728,15 +1936,20 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
           invokerRestored,
           postCloseKeys: window.__PR7_RATING_KEYS__,
           tasksMatch: JSON.stringify(fsrs.tasks) === JSON.stringify(beforeSeed.tasks),
-          introsMatch: JSON.stringify(fsrs.introductions) === JSON.stringify(beforeSeed.introductions),
+          introsMatch:
+            JSON.stringify(fsrs.introductions) === JSON.stringify(beforeSeed.introductions),
           permitsMatch: JSON.stringify(fsrs.permits) === JSON.stringify(beforeSeed.permits),
           corridorSrsMatch: JSON.stringify(afterCor.srs) === JSON.stringify(beforeCor.srs),
           corridorRevlogMatch: JSON.stringify(afterCor.revlog) === JSON.stringify(beforeCor.revlog),
         };
       });
       const persistedAfterPractice = await readAppRecord(page);
-      expect(JSON.stringify(persistedAfterPractice.srs)).toBe(JSON.stringify(persistedBeforePractice.srs));
-      expect(JSON.stringify(persistedAfterPractice.revlog)).toBe(JSON.stringify(persistedBeforePractice.revlog));
+      expect(JSON.stringify(persistedAfterPractice.srs)).toBe(
+        JSON.stringify(persistedBeforePractice.srs),
+      );
+      expect(JSON.stringify(persistedAfterPractice.revlog)).toBe(
+        JSON.stringify(persistedBeforePractice.revlog),
+      );
       expect(afterPractice.scrollTop).toBe(scrollBefore.scrollTop);
       expect(afterPractice.scrollX).toBe(scrollBefore.scrollX);
       expect(afterPractice.scrollY).toBe(scrollBefore.scrollY);
@@ -1845,8 +2058,12 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
     );
     expect(baseDiff).toBe('');
 
-    const runtimeLines = readFileSync(join(CORRIDOR, 'shared-study-runtime.mjs'), 'utf8').trimEnd().split('\n').length;
-    const adapterLines = readFileSync(join(CORRIDOR, 'study-engine-adapter.mjs'), 'utf8').trimEnd().split('\n').length;
+    const runtimeLines = readFileSync(join(CORRIDOR, 'shared-study-runtime.mjs'), 'utf8')
+      .trimEnd()
+      .split('\n').length;
+    const adapterLines = readFileSync(join(CORRIDOR, 'study-engine-adapter.mjs'), 'utf8')
+      .trimEnd()
+      .split('\n').length;
     expect(runtimeLines).toBeLessThanOrEqual(115);
     expect(adapterLines).toBeLessThanOrEqual(225);
   });
@@ -2232,18 +2449,29 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       const seededIds = await page.evaluate(async () => {
         const bridge = window.__BUNKI_STUDY_BRIDGE__.getBridge();
         const reqMissing = await bridge.dispatchIntentAction({
-          type: 'card-request', surface: '邂逅', reading: 'かいこう',
-          contextSentence: '思わぬ邂逅だった。', generateDraft: false,
+          type: 'card-request',
+          surface: '邂逅',
+          reading: 'かいこう',
+          contextSentence: '思わぬ邂逅だった。',
+          generateDraft: false,
         });
         const reqInterrupted = await bridge.dispatchIntentAction({
-          type: 'card-request', surface: '齟齬', reading: 'そご',
-          contextSentence: '計画に齟齬が生じた。', generateDraft: false,
+          type: 'card-request',
+          surface: '齟齬',
+          reading: 'そご',
+          contextSentence: '計画に齟齬が生じた。',
+          generateDraft: false,
         });
         await bridge.intentJournal.updateDraftAsync('draft:' + reqInterrupted.cmdId, {
           draftId: 'draft:' + reqInterrupted.cmdId,
           requestCmdId: reqInterrupted.cmdId,
-          word: '齟齬', term: '齟齬', surface: '齟齬', reading: 'そご',
-          sentenceJa: '計画に齟齬が生じた。', status: 'pending', retryable: false,
+          word: '齟齬',
+          term: '齟齬',
+          surface: '齟齬',
+          reading: 'そご',
+          sentenceJa: '計画に齟齬が生じた。',
+          status: 'pending',
+          retryable: false,
         });
         return {
           missingDraftId: 'draft:' + reqMissing.cmdId,
@@ -2252,16 +2480,28 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       });
 
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 25000 });
+      await page.waitForFunction(() => document.body.dataset.ready === '1', null, {
+        timeout: 25000,
+      });
       await navigateToWordsRoom(page);
       await page.waitForSelector('#words-tab-drafts', { timeout: 10000 });
       await page.click('#words-tab-drafts');
-      await page.waitForSelector(`[data-draft-retry="true"][data-draft-id="${seededIds.missingDraftId}"]`, { timeout: 5000 });
-      await page.waitForSelector(`[data-draft-retry="true"][data-draft-id="${seededIds.interruptedDraftId}"]`, { timeout: 5000 });
+      await page.waitForSelector(
+        `[data-draft-retry="true"][data-draft-id="${seededIds.missingDraftId}"]`,
+        { timeout: 5000 },
+      );
+      await page.waitForSelector(
+        `[data-draft-retry="true"][data-draft-id="${seededIds.interruptedDraftId}"]`,
+        { timeout: 5000 },
+      );
 
-      await page.click(`[data-draft-retry="true"][data-draft-id="${seededIds.interruptedDraftId}"]`);
+      await page.click(
+        `[data-draft-retry="true"][data-draft-id="${seededIds.interruptedDraftId}"]`,
+      );
       await page.waitForFunction(
-        (id) => document.querySelectorAll(`[data-draft-id="${id}"] [data-draft-disposition]`).length === 4,
+        (id) =>
+          document.querySelectorAll(`[data-draft-id="${id}"] [data-draft-disposition]`).length ===
+          4,
         seededIds.interruptedDraftId,
         { timeout: 10000 },
       );
@@ -2487,7 +2727,10 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         const b = window.__BUNKI_STUDY_BRIDGE__;
         const node = { t: 'word', id: '図書館' };
         const concurrent = b.commitStorePatch((latest) => ({
-          taken: [...latest.taken.filter((r) => !(r.t === 'word' && r.id === '図書館')), { t: 'word', id: '図書館', ts: 1700001234567 }],
+          taken: [
+            ...latest.taken.filter((r) => !(r.t === 'word' && r.id === '図書館')),
+            { t: 'word', id: '図書館', ts: 1700001234567 },
+          ],
           lists: { ...latest.lists, Travel: [{ t: 'word', id: '図書館', ts: 1700001234567 }] },
         }));
         const keepOutcome = await b.keepWord(node, '図書館');
@@ -2500,7 +2743,12 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
           travelCount: (stateAfter.lists?.Travel || []).length,
         };
       });
-      expect(concurrentSave).toEqual({ status: 'already-kept', addition: null, ts: 1700001234567, travelCount: 1 });
+      expect(concurrentSave).toEqual({
+        status: 'already-kept',
+        addition: null,
+        ts: 1700001234567,
+        travelCount: 1,
+      });
 
       const wallAgreement = await page.evaluate(async () => {
         const poster = window.__BUNKI_STUDY_BRIDGE__.getPosterHost();
@@ -2520,13 +2768,19 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       });
       const emptyNear = await page.evaluate(async () => {
         window.__BUNKI_STUDY_BRIDGE__.resetCanonicalDataset('near');
-        await window.__BUNKI_STUDY_BRIDGE__.ensureCanonicalSheetData({ needPartsGraph: false, rerender: false });
+        await window.__BUNKI_STUDY_BRIDGE__.ensureCanonicalSheetData({
+          needPartsGraph: false,
+          rerender: false,
+        });
         return window.__BUNKI_STUDY_BRIDGE__.getCanonicalDataState();
       });
       expect(emptyNear.datasets.near).toBe(false);
       await page.unroute('**/data/share_alike/near.json');
       const recoveredNear = await page.evaluate(async () => {
-        await window.__BUNKI_STUDY_BRIDGE__.ensureCanonicalSheetData({ needPartsGraph: false, rerender: false });
+        await window.__BUNKI_STUDY_BRIDGE__.ensureCanonicalSheetData({
+          needPartsGraph: false,
+          rerender: false,
+        });
         return window.__BUNKI_STUDY_BRIDGE__.getCanonicalDataState();
       });
       expect(recoveredNear.datasets.near).toBe(true);
@@ -2542,10 +2796,16 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       });
       try {
         await partialPage.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-        await partialPage.waitForFunction(() => Boolean(window.__BUNKI_OPEN_ENTRY?.has('kanji', '㐆')), null, { timeout: 20000 });
+        await partialPage.waitForFunction(
+          () => Boolean(window.__BUNKI_OPEN_ENTRY?.has('kanji', '㐆')),
+          null,
+          { timeout: 20000 },
+        );
         await partialPage.evaluate(() => window.__BUNKI_OPEN_ENTRY.open('kanji', '㐆'));
         await partialPage.waitForSelector('#sheet .skip-retry', { timeout: 15000 });
-        expect(await partialPage.locator('#sheet').textContent()).not.toContain('This kanji is not in this layer');
+        expect(await partialPage.locator('#sheet').textContent()).not.toContain(
+          'This kanji is not in this layer',
+        );
       } finally {
         await partialCtx.close();
       }
@@ -2571,18 +2831,28 @@ describe('5. Packaged standalone `file://` & warmed offline PWA canonical sheet 
     const evDir = join(tmpRoot, 'ev');
     standaloneHtmlPath = join(tmpRoot, 'corridor-standalone.html');
 
-    execFileSync(process.execPath, [join(REPO, 'scripts/build-corridor-site.mjs'), '--out', stagedDir], {
-      cwd: REPO,
-      stdio: 'pipe',
-      env: { ...process.env, CI: '1', RUNNER_TEMP: tmpRoot, KAIRO_EVIDENCE_DIR: evDir },
-    });
+    execFileSync(
+      process.execPath,
+      [join(REPO, 'scripts/build-corridor-site.mjs'), '--out', stagedDir],
+      {
+        cwd: REPO,
+        stdio: 'pipe',
+        env: { ...process.env, CI: '1', RUNNER_TEMP: tmpRoot, KAIRO_EVIDENCE_DIR: evDir },
+      },
+    );
     execFileSync(
       process.execPath,
       [join(CORRIDOR, 'tools/build-standalone.mjs'), standaloneHtmlPath],
       {
         cwd: REPO,
         stdio: 'pipe',
-        env: { ...process.env, CI: '1', RUNNER_TEMP: tmpRoot, KAIRO_EVIDENCE_DIR: evDir, KAIRO_SITE_DIR: stagedDir },
+        env: {
+          ...process.env,
+          CI: '1',
+          RUNNER_TEMP: tmpRoot,
+          KAIRO_EVIDENCE_DIR: evDir,
+          KAIRO_SITE_DIR: stagedDir,
+        },
       },
     );
 
@@ -2609,14 +2879,20 @@ describe('5. Packaged standalone `file://` & warmed offline PWA canonical sheet 
     try {
       await page.goto(pathToFileURL(standaloneHtmlPath).href, { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(
-        () => Boolean(window.__BUNKI_OPEN_ENTRY?.has('kanji', '丐') && window.__BUNKI_OPEN_ENTRY?.has('word', '会う')),
+        () =>
+          Boolean(
+            window.__BUNKI_OPEN_ENTRY?.has('kanji', '丐') &&
+            window.__BUNKI_OPEN_ENTRY?.has('word', '会う'),
+          ),
         null,
         { timeout: 25000 },
       );
 
       // 1. Extended Wall kanji 丐 in standalone file://
       await page.evaluate(() => window.__BUNKI_OPEN_ENTRY.open('kanji', '丐'));
-      await page.waitForSelector('#sheet .canonical-kanji-sheet[data-canonical-kanji-sheet="丐"]', { timeout: 15000 });
+      await page.waitForSelector('#sheet .canonical-kanji-sheet[data-canonical-kanji-sheet="丐"]', {
+        timeout: 15000,
+      });
       const gaiMsg = await page.locator('#sheet [data-kanji-stroke-missing="true"]').textContent();
       expect((gaiMsg || '').trim()).toBe(MISSING_KANJIVG_MESSAGE);
 
@@ -2665,9 +2941,13 @@ describe('5. Packaged standalone `file://` & warmed offline PWA canonical sheet 
     });
     try {
       await page.goto(`${stagedBaseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
-      await page.waitForFunction(() => Boolean(window.__BUNKI_OPEN_ENTRY?.has('word', '会う')), null, {
-        timeout: 20000,
-      });
+      await page.waitForFunction(
+        () => Boolean(window.__BUNKI_OPEN_ENTRY?.has('word', '会う')),
+        null,
+        {
+          timeout: 20000,
+        },
+      );
       // Register SW explicitly (index.html auto-registers on https:; localhost/127.0.0.1 is also a SW secure context)
       await page.evaluate(async () => {
         if (!('serviceWorker' in navigator)) throw new Error('serviceWorker unsupported');
@@ -2677,33 +2957,47 @@ describe('5. Packaged standalone `file://` & warmed offline PWA canonical sheet 
       });
       // Reload once while online so the active SW controls this window cleanly
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 15000 });
-      await page.waitForFunction(async () => {
-        const names = await caches.keys();
-        for (const name of names) {
-          const cache = await caches.open(name);
-          const keys = await cache.keys();
-          if (keys.some((req) => req.url.includes('sky/star7/wall.json')) &&
-              keys.some((req) => req.url.includes('gov_cc_by/iji-dokun/in-the-sky.json'))) {
-            return true;
+      await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, {
+        timeout: 15000,
+      });
+      await page.waitForFunction(
+        async () => {
+          const names = await caches.keys();
+          for (const name of names) {
+            const cache = await caches.open(name);
+            const keys = await cache.keys();
+            if (
+              keys.some((req) => req.url.includes('sky/star7/wall.json')) &&
+              keys.some((req) => req.url.includes('gov_cc_by/iji-dokun/in-the-sky.json'))
+            ) {
+              return true;
+            }
           }
-        }
-        return false;
-      }, null, { timeout: 20000 });
+          return false;
+        },
+        null,
+        { timeout: 20000 },
+      );
 
       // Go completely offline and reload!
       isOffline = true;
       await context.setOffline(true);
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.waitForFunction(
-        () => Boolean(window.__BUNKI_OPEN_ENTRY?.has('kanji', '丐') && window.__BUNKI_OPEN_ENTRY?.has('word', '会う')),
+        () =>
+          Boolean(
+            window.__BUNKI_OPEN_ENTRY?.has('kanji', '丐') &&
+            window.__BUNKI_OPEN_ENTRY?.has('word', '会う'),
+          ),
         null,
         { timeout: 20000 },
       );
 
       // 1. Open extended Wall kanji 丐 completely offline!
       await page.evaluate(() => window.__BUNKI_OPEN_ENTRY.open('kanji', '丐'));
-      await page.waitForSelector('#sheet .canonical-kanji-sheet[data-canonical-kanji-sheet="丐"]', { timeout: 15000 });
+      await page.waitForSelector('#sheet .canonical-kanji-sheet[data-canonical-kanji-sheet="丐"]', {
+        timeout: 15000,
+      });
       const gaiMsg = await page.locator('#sheet [data-kanji-stroke-missing="true"]').textContent();
       expect((gaiMsg || '').trim()).toBe(MISSING_KANJIVG_MESSAGE);
 

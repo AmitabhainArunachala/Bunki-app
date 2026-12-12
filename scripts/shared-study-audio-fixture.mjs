@@ -409,7 +409,10 @@ export async function createBunkiAudioFixture({
     fail('grammar registry hash does not match');
   if (binding.grammarAssets?.['grammar.json'] !== grammarSha256)
     fail('grammar source hash does not match the binding');
-  if ((isV2Dict ? binding.dictionary?.manifestSha256 : binding.dictionary?.sha256) !== dictionarySha256)
+  if (
+    (isV2Dict ? binding.dictionary?.manifestSha256 : binding.dictionary?.sha256) !==
+    dictionarySha256
+  )
     fail('dictionary source hash does not match the binding');
   if (binding.dictionary?.buildSha256 !== buildSha256)
     fail('dictionary build hash does not match the binding');
