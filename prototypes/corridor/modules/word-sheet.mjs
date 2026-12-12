@@ -1660,9 +1660,9 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
         }
         const dispLabels = effectiveDisposition ? WS_DRAFT_DISPOSITION_LABELS[effectiveDisposition] : null;
         const badgeText =
-          genStatus === 'pending'
+          genStatus === 'pending' && !draft.retryable
             ? wsTx(deps, '生成中', 'Generating')
-            : genStatus === 'failed'
+            : genStatus === 'failed' || genStatus === 'interrupted' || draft.retryable === true
               ? wsTx(deps, '生成エラー', 'Failed')
               : effectiveDisposition
                 ? dispLabels
@@ -1729,7 +1729,7 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
           });
           actRow.append(undoBtn);
           card.append(actRow);
-        } else if (!effectiveDisposition && genStatus === 'failed' && draft.retryable === true && typeof deps.onRetryDraftJob === 'function') {
+        } else if (!effectiveDisposition && (genStatus === 'failed' || genStatus === 'interrupted' || draft.retryable === true) && typeof deps.onRetryDraftJob === 'function') {
           card.append(
             wsEl(
               doc,

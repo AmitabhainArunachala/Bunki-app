@@ -59,9 +59,6 @@ const loadPairing = () => (pairingModule ||= import('./shared-study-pairing.mjs'
 
 function createLazyHost() {
   let opening = null, live = null, gone = false;
-  let cachedIdentity = null;
-  let activeBinding = null;
-  let identityReadSeq = 0;
   /** Why this page's host has stopped ({ code, line }), or null. It does not start again: the page is reopened. */
   let closed = null;
   const listeners = new Set(), closers = new Set();
@@ -69,7 +66,6 @@ function createLazyHost() {
   const shut = (code, line) => {
     if (closed) return;
     closed = Object.freeze({ code, line });
-    activeBinding = null;
     for (const listener of [...closers]) { try { listener(closed); } catch { /* same */ } }
     tell();
   };
@@ -83,65 +79,10 @@ function createLazyHost() {
       tell();
     });
     live = host;
-    identityReadSeq += 1;
-    if (host?.identity) {
-      cachedIdentity = Object.freeze({
-        ...host.identity,
-        ...(host.generation ? { generation: host.generation } : {}),
-        ...(host.pairingRef ? { pairingRef: host.pairingRef } : {}),
-      });
-    }
     return host;
   }).catch((error) => { opening = null; throw error; }));
   const lazy = Object.freeze({
     kind: KIND,
-    get identity() {
-      return live?.identity ?? cachedIdentity ?? null;
-    },
-    get pairingId() {
-      return live?.identity?.installation ?? cachedIdentity?.installation ?? null;
-    },
-    get generation() {
-      return live?.generation ?? live?.identity?.generation ?? cachedIdentity?.generation ?? null;
-    },
-    get pairingRef() {
-      if (live?.pairingRef) return live.pairingRef;
-      const liveId = live?.identity;
-      const liveGen = live?.generation ?? liveId?.generation ?? null;
-      if (liveId?.environment && liveId?.learner && liveId?.installation && liveGen) {
-        return `${liveId.environment}|${liveId.learner}|${liveId.installation}|${liveGen}`;
-      }
-      if (cachedIdentity?.pairingRef) return cachedIdentity.pairingRef;
-      return null;
-    },
-    resolveIdentity() {
-      if (closed || gone) return Promise.resolve(null);
-      // Every authoritative resolveIdentity() call gets its own fresh IndexedDB read
-      // (zero cross-caller coalescing), AND a monotonic sequence guard ensures a delayed
-      // older read (Alice/G1) finishing AFTER a newer read (Bob/G2) NEVER overwrites
-      // cached `host.identity` back to stale Alice/G1!
-      const mySeq = (identityReadSeq += 1);
-      return loadPairing()
-        .then((pairing) => pairing.studyPairingIdentity(env))
-        .then((scope) => {
-          if (closed || gone || !scope) return null;
-          let result = scope;
-          if (activeBinding) {
-            const sameInst = scope.installation === activeBinding.installation;
-            const sameGen = !activeBinding.generation || scope.generation === activeBinding.generation;
-            if (sameInst && sameGen) {
-              result = Object.freeze({ ...scope, mode: activeBinding.mode });
-            } else {
-              activeBinding = null;
-            }
-          }
-          if (!closed && !gone && mySeq === identityReadSeq) {
-            cachedIdentity = result;
-          }
-          return result;
-        })
-        .catch(() => null);
-    },
     async withAdapter(callback) {
       if (closed) throw refusal();
       let host;
@@ -151,18 +92,7 @@ function createLazyHost() {
         if (error?.code === 'study-pairing-missing' || error?.code === 'study-pairing-ended') unbind(lazy);
         throw error;
       }
-      return host.withAdapter((binding) => {
-        const id = binding?.identity;
-        const gen = binding?.generation ?? id?.generation ?? host?.generation ?? null;
-        if (id?.installation && id?.mode) {
-          activeBinding = Object.freeze({
-            installation: id.installation,
-            generation: gen,
-            mode: id.mode,
-          });
-        }
-        return callback(binding);
-      });
+      return host.withAdapter(callback);
     },
     status: () => (live ? live.status() : { started: false, ended: closed !== null, closed: closed?.code ?? null, state: 'idle', error: null, unsent: null }),
     /** Why study has stopped on this page ({ code, line: [ja, en] }), or null. */
@@ -186,7 +116,6 @@ function createLazyHost() {
     flushBeforeClose: () => live?.flushBeforeClose() ?? Promise.resolve(false),
     async dispose() {
       gone = true;
-      activeBinding = null;
       listeners.clear();
       const host = live; live = null;
       if (host) await host.dispose();

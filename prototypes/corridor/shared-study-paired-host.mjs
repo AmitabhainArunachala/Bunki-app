@@ -247,8 +247,6 @@ export async function openPairedStudyHost(options = {}) {
     try { await storage?.close?.(); } catch { /* same */ }
   }
 
-  const pairingRef = `${scope.environment}|${scope.learner}|${scope.installation}|${ref.generation}`;
-
   /** The adapter the page gets: the engine's own, with every entry point that writes an answer asking first whether
    * this is still the pairing's host. Once it is not, the answer is refused in plain words and nothing is saved. */
   function guarded(adapter) {
@@ -258,7 +256,7 @@ export async function openPairedStudyHost(options = {}) {
     };
     const backend = Object.freeze({ ...adapter.backend,
       ...Object.fromEntries(WRITES.filter((name) => typeof adapter.backend[name] === 'function').map((name) => [name, asking(adapter.backend[name])])) });
-    return Object.freeze({ ...adapter, generation: ref.generation, pairingRef, backend, submit: (intent) => backend.submitCommand(intent), resume: (intent) => backend.resumeCommand(intent) });
+    return Object.freeze({ ...adapter, backend, submit: (intent) => backend.submitCommand(intent), resume: (intent) => backend.resumeCommand(intent) });
   }
 
   async function bind(callback) {
@@ -272,7 +270,6 @@ export async function openPairedStudyHost(options = {}) {
     let adapter = null;
     const { next: sync, stop } = openSession(() => adapter);
     const open = (mode) => callback(Object.freeze({ storage, now, presentation, transport: sync, ...sync.hooks,
-      generation: ref.generation, pairingRef,
       identity: Object.freeze({ learner: scope.learner, environment: scope.environment, installation: scope.installation, mode }) }));
     try {
       if (current.phase === 'ready') {
@@ -320,8 +317,6 @@ export async function openPairedStudyHost(options = {}) {
   const host = Object.freeze({
     kind: PAIRED_HOST_KIND,
     identity: Object.freeze({ learner: scope.learner, environment: scope.environment, installation: scope.installation }),
-    generation: ref.generation,
-    pairingRef,
     /** shared-study-runtime.mjs calls this once; the host creates the one adapter of this page and owns its sync. */
     withAdapter(callback) {
       if (typeof callback !== 'function') return Promise.reject(hostError('study-adapter-required'));
