@@ -1,28 +1,4 @@
 {
-  "45561291448/8": {
-    "result": "observed",
-    "startedAt": "2026-11-27T20:30:06Z"
-  },
-  "45536024187/10": {
-    "result": "observed",
-    "startedAt": "2026-11-27T20:30:23Z"
-  },
-  "45540654234/10": {
-    "result": "observed",
-    "startedAt": "2026-11-27T20:30:16Z"
-  },
-  "45530015627/9": {
-    "result": "observed",
-    "startedAt": "2026-11-27T20:30:29Z"
-  },
-  "45556583530/9": {
-    "result": "observed",
-    "startedAt": "2026-11-27T20:30:10Z"
-  },
-  "45534312507/10": {
-    "result": "observed",
-    "startedAt": "2026-11-27T20:30:19Z"
-  },
   "45561291448/9": {
     "result": "observed",
     "startedAt": "2026-11-28T04:33:14Z"
@@ -1139,6 +1115,12 @@
     "result": "rejected",
     "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
     "startedAt": "2026-12-12T18:07:55Z",
+    "reason": "Producer verification policy differs from trusted default branch"
+  },
+  "49012865105/1": {
+    "result": "rejected",
+    "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
+    "startedAt": "2026-12-12T18:54:50Z",
     "reason": "Producer verification policy differs from trusted default branch"
   }
 }
