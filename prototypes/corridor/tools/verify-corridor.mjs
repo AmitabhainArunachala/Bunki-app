@@ -4550,9 +4550,13 @@ async function main() {
       const origin = await page.evaluate((sign) => {
         const rects = [...document.querySelectorAll('#drift-layer .word,#drift-layer .glyph,#drift-layer .part')]
           .map(n => n.getBoundingClientRect());
+        // Touch adjustment can snap a contact outside the level rail onto it.
+        // Keep a full touch radius plus margin between the swipe and that rail.
+        const rail = document.querySelector('#drift-layer #lvl')?.getBoundingClientRect();
         let best = null;
         for (let y = 330; y <= 620; y += 12) for (let inset = 52; inset <= 132; inset += 12) {
           const x = sign > 0 ? inset : innerWidth - inset;
+          if (rail && x < rail.right + 24) continue;
           if (document.elementFromPoint(x, y)?.id !== 'sky') continue;
           const clearance = Math.min(...rects.map(r => Math.hypot(Math.max(r.left-x, 0, x-r.right), Math.max(r.top-y, 0, y-r.bottom))));
           if (!best || clearance > best.clearance) best = { x, y, clearance };
