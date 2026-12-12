@@ -22939,7 +22939,7 @@ function draftContentHash(d) {
     word: String(d?.word ?? d?.term ?? d?.surface ?? '').trim(),
     reading: String(d?.reading ?? '').trim(),
     meaning: String(d?.meaning ?? '').trim(),
-    example: String(d?.example ?? d?.sentenceJa ?? d?.passage?.ja ?? '').trim(),
+    example: String(d?.example ?? d?.passage?.ja ?? '').trim(),
     note: String(d?.note ?? '').trim(),
   });
 }
@@ -23310,11 +23310,8 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
     if (typeof intentJournal.updateDraftAsync === 'function') return intentJournal.updateDraftAsync(draftId, patch);
     return intentJournal.updateDraft?.(draftId, patch);
   };
-  const isRealAdapterTaskKey = (k) => {
-    if (!nonEmptyString(k)) return false;
-    if (isReplicaTaskKey(k)) return true;
-    return readAdapterCatalogEntries(adapter).some((e) => e?.taskKey === k);
-  };
+  const isRealAdapterTaskKey = (k) =>
+    nonEmptyString(k) && readAdapterCatalogEntries(adapter).some((e) => e?.taskKey === k);
   const resolveRealDraftTaskKey = (draft, projDraft, action) => {
     const surface = String(draft?.surface || draft?.word || action?.surface || '').trim();
     const reading = String(draft?.reading || action?.reading || '').trim();
@@ -23326,8 +23323,9 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
       resolveTargetTaskKeyFor(adapter, intentJournal, surface, reading, entrySeq),
     ].filter(nonEmptyString);
     if (adapter) {
-      const real = candidates.find(isRealAdapterTaskKey);
-      return real || null;
+      // Discard withdraws the key the journal recorded for this draft, as the vendor's submitDiscard does.
+      if (action?.disposition === 'discard' && isReplicaTaskKey(projDraft?.taskKey)) return projDraft.taskKey;
+      return candidates.find(isRealAdapterTaskKey) || null;
     }
     return candidates[0] || null;
   };
