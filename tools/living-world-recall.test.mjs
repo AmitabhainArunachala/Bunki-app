@@ -210,4 +210,44 @@ describe('Living World plain recall', () => {
     },
     20000,
   );
+
+  it.each(['清', '清水'])(
+    'reports and enrolls the displayed word 清水 when opened from %s',
+    async (text) => {
+      await page.evaluate(() => {
+        const open = window.openWorld;
+        window.enrollments = [];
+        window.summaries = [];
+        window.openWorld = (options) => {
+          window.__KAIRO_HOOKS__.report = async (attempt) => {
+            window.attempts.push(window.structuredClone(attempt));
+            return window.attempts.length === 1
+              ? { write: false, reason: 'no-schedule' }
+              : { write: true, rating: 3 };
+          };
+          options.host.enrollItem = async (...args) => {
+            window.enrollments.push(args);
+            return true;
+          };
+          options.host.getSrsSummary = (...args) => {
+            window.summaries.push(args);
+            return 'in active learning';
+          };
+          return open(options);
+        };
+      });
+      await start(text);
+      expect(await page.locator('[data-el="s3-word"]').innerText()).toBe('清水');
+      await typeAnswer('しみず');
+      await action('enroll-srs').click();
+      await page.waitForFunction(() => window.summaries.length > 0);
+      const item = { kind: 'word', term: '清水', reading: 'しみず' };
+      expect((await attempts()).map((row) => row.item)).toEqual([item, item]);
+      expect(await page.evaluate(() => window.enrollments)).toEqual([
+        ['word', '清水', '清水', 'しみず'],
+      ]);
+      expect(await page.evaluate(() => window.summaries)).toEqual([['word', '清水']]);
+    },
+    20000,
+  );
 });
