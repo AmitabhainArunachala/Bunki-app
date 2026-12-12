@@ -9,7 +9,7 @@
 import { LwBackdropGL, LwReliefGL } from './lw-gl.mjs';
 import { LwAudio } from './lw-foley.mjs';
 import { LwTensionOverlay } from './lw-particles.mjs';
-import { resolveLivingEntry, acceptedReadings, FLAGSHIP_KANJI, radicalMeta } from './lw-data.mjs';
+import { resolveLivingEntry, acceptedReadings, cardIdentity, FLAGSHIP_KANJI, radicalMeta } from './lw-data.mjs';
 import { romajiToHiragana, normalizeReadingAnswer } from '../modules/romaji-kana.mjs';
 
 const HERE = new URL('.', import.meta.url);
@@ -877,9 +877,11 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     if (!window.__KAIRO_HOOKS__?.report) {
       return { write: false, reason: 'unavailable', line: 'Standalone preview — FSRS hook not attached.' };
     }
-    const item = cur.kind === 'word'
-      ? { kind: 'word', term: cur.term, reading: cur.reading }
-      : { kind: 'kanji', literal: cur.primaryKanji };
+    // the card is the term the prompt showed (cardIdentity): 清 shows 清水, so the word is what was answered
+    const card = cardIdentity(cur);
+    const item = card.kind === 'word'
+      ? { kind: 'word', term: card.id, reading: cur.reading }
+      : { kind: 'kanji', literal: card.id };
     return window.__KAIRO_HOOKS__.report({
       kind: 'attempt',
       surface: 'world:living-world',
@@ -907,7 +909,8 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     const note = s3Help.length ? ' (assisted)' : '';
     el('s4-summary').textContent = `${band} plain-print recall${note} (${sec}s) — ${cur.term} (${cur.reading} · ${cur.meaning}).`;
     if (res?.write) {
-      const info = host.getSrsSummary?.(cur.kind, cur.kind === 'word' ? cur.term : cur.primaryKanji);
+      const card = cardIdentity(cur); // the card the report above named
+      const info = host.getSrsSummary?.(card.kind, card.id);
       badge.textContent = 'Recorded in Bunki FSRS-6';
       line.textContent = info
         ? `Saved to your real Bunki schedule (${info}).`
@@ -917,7 +920,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       badge.textContent = 'Not on your review shelf yet';
       line.textContent = res.line || 'Add this item to Bunki Review so plain-print recall updates your real FSRS schedule.';
       if (host.enrollItem) {
-        enrollBtn.textContent = `Add "${cur.term}" to Bunki Review & Record`;
+        enrollBtn.textContent = `Add "${cur.term}" to Bunki Review`;
         enrollBtn.disabled = false;
         enrollBtn.classList.remove('lw-hidden');
       }
@@ -1031,14 +1034,18 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     } else if (act === 'enroll-srs') {
       actEl.disabled = true;
       actEl.textContent = 'Adding to Bunki Review…';
-      const ok = await host.enrollItem?.(cur.kind, cur.kind === 'word' ? cur.term : cur.primaryKanji, cur.term, cur.reading);
+      // one card for the enrollment, the report that follows it and the summary: the one the first report named
+      const card = cardIdentity(cur);
+      const ok = await host.enrollItem?.(card.kind, card.id, cur.term, cur.reading);
       if (ok) {
         const res2 = await reportToRealBunkiFsrs();
-        const info = host.getSrsSummary?.(cur.kind, cur.kind === 'word' ? cur.term : cur.primaryKanji);
+        const info = host.getSrsSummary?.(card.kind, card.id);
         el('s4-fsrs-badge').textContent = res2?.write ? 'Enrolled & Graded in Bunki FSRS-6' : 'Added to Bunki Review';
         el('s4-fsrs-line').textContent = info
           ? `Added to your Bunki Review shelf (${info}).`
-          : `Added to your Bunki Review shelf and synced with FSRS-6.`;
+          : res2?.write
+            ? 'Added to your Bunki Review shelf, and this answer was recorded.'
+            : 'Added to your Bunki Review shelf. No review was recorded: the card has not been started yet.';
         actEl.classList.add('lw-hidden');
         host.onScheduleChanged?.();
       } else {

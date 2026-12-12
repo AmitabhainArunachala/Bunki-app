@@ -348,6 +348,19 @@ export function acceptedReadings(entry) {
   return [entry?.reading, ...(entry?.altReadings || [])].filter(Boolean);
 }
 
+/**
+ * The card an answer is credited to: the term the prompt SHOWS, the same term whose readings judged the answer
+ * (acceptedReadings). A flagship kanji whose prompt shows its word (清 shows 清水) is credited to that word's card,
+ * exactly as when the word is entered directly; a single kanji shown as itself is credited to the kanji's card.
+ * An entry's `kind` says how it was reached and keeps navigation and the family rail on the kanji; it does not name
+ * the card. Returns { kind: 'word' | 'kanji', id }.
+ */
+export function cardIdentity(entry) {
+  return entry.kind === 'kanji' && entry.term === entry.primaryKanji
+    ? { kind: 'kanji', id: entry.primaryKanji }
+    : { kind: 'word', id: entry.term };
+}
+
 export function resolveLivingEntry(text, host) {
   const clean = String(text || '').trim();
   if (!clean) return null;
@@ -370,8 +383,9 @@ export function resolveLivingEntry(text, host) {
     return {
       tier: 2, kind: 'kanji', term: w ? w.word : k.char, primaryKanji: k.char,
       reading: w ? w.reading : kataToHira(k.kunyomi !== '—' ? k.kunyomi : k.onyomi.split('・')[0]),
-      // The prompt shows the flagship WORD (清 shows 清水), so the answer is judged on that word's readings;
-      // the kanji's own readings answer only when the kanji itself is what is shown.
+      // The prompt shows the flagship WORD (清 shows 清水), so the answer is judged on that word's readings and
+      // credited to that word's card (cardIdentity); the kanji's own readings and card answer only when the kanji
+      // itself is what is shown.
       altReadings: w
         ? [...(w.altReadings || [])]
         : [...k.onyomi.split('・'), k.kunyomi].filter((x) => x && x !== '—'),

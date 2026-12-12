@@ -211,4 +211,164 @@ describe('Living World plain recall', () => {
     },
     20000,
   );
+
+  it.each(['清', '清水'])(
+    'reports and enrolls the displayed word 清水 when opened from %s',
+    async (text) => {
+      await page.evaluate(() => {
+        const open = window.openWorld;
+        window.enrollments = [];
+        window.summaries = [];
+        window.openWorld = (options) => {
+          window.__KAIRO_HOOKS__.report = async (attempt) => {
+            window.attempts.push(window.structuredClone(attempt));
+            return window.attempts.length === 1
+              ? { write: false, reason: 'no-schedule' }
+              : { write: true, rating: 3 };
+          };
+          options.host.enrollItem = async (...args) => {
+            window.enrollments.push(args);
+            return true;
+          };
+          options.host.getSrsSummary = (...args) => {
+            window.summaries.push(args);
+            return 'in active learning';
+          };
+          return open(options);
+        };
+      });
+      await start(text);
+      expect(await page.locator('[data-el="s3-word"]').innerText()).toBe('清水');
+      await typeAnswer('しみず');
+      await action('enroll-srs').click();
+      await page.waitForFunction(() => window.summaries.length > 0);
+      const item = { kind: 'word', term: '清水', reading: 'しみず' };
+      expect((await attempts()).map((row) => row.item)).toEqual([item, item]);
+      expect(await page.evaluate(() => window.enrollments)).toEqual([
+        ['word', '清水', '清水', 'しみず'],
+      ]);
+      expect(await page.evaluate(() => window.summaries)).toEqual([['word', '清水']]);
+    },
+    20000,
+  );
+
+  describe('Living World Add copy', () => {
+    async function configureAddWorld({ writes = false, enroll = true, summary = '' } = {}) {
+      await page.evaluate(
+        ({ writes, enroll, summary }) => {
+          const open = window.openWorld;
+          window.addWorld = {
+            enrollments: [],
+            summaries: [],
+            card: { started: null, srsWord: false, revlog: 0 },
+          };
+          window.openWorld = (options) => {
+            window.__KAIRO_HOOKS__.report = async (attempt) => {
+              window.attempts.push(window.structuredClone(attempt));
+              if (writes && window.attempts.length > 1) return { write: true, rating: 3 };
+              return {
+                write: false,
+                reason: 'no-schedule',
+                line: 'This isn’t on your review schedule right now, so this answer is practice.',
+              };
+            };
+            options.host.enrollItem = async (...args) => {
+              window.addWorld.enrollments.push(args);
+              if (!enroll) return false;
+              window.addWorld.card.srsWord = writes;
+              window.addWorld.card.revlog = writes ? 1 : 0;
+              return true;
+            };
+            options.host.getSrsSummary = (...args) => {
+              window.addWorld.summaries.push(args);
+              return writes ? summary : '';
+            };
+            return open(options);
+          };
+        },
+        { writes, enroll, summary },
+      );
+    }
+
+    it('does not promise or claim a recorded review when Add only saves the card', async () => {
+      await configureAddWorld({ writes: false, enroll: true });
+      await start('晴天');
+      await typeAnswer('せいてん');
+      const enroll = action('enroll-srs');
+      await enroll.waitFor({ state: 'visible' });
+      expect(await page.locator('[data-el="s4-word"]').innerText()).toBe('晴天');
+      const label = await enroll.innerText();
+      const buttonClaim = /(?<!not\s)(?<!never\s)(?<!no\s)\b(?:record|grade|sync)\w*\b/i;
+      expect.soft(label, label).not.toMatch(buttonClaim);
+      await enroll.click();
+      await enroll.waitFor({ state: 'hidden' });
+      const badge = page.locator('[data-el="s4-fsrs-badge"]');
+      const line = page.locator('[data-el="s4-fsrs-line"]');
+      await badge.waitFor({ state: 'visible' });
+      await line.waitFor({ state: 'visible' });
+      const badgeText = await badge.innerText();
+      const lineText = await line.innerText();
+      const statusClaim =
+        /(?<!not\s)(?<!never\s)(?<!no\s)(?<!no review was\s)(?<!no review\s)(?<!wasn['’]t\s)\b(?:graded|recorded|synced)\b/i;
+      expect.soft(badgeText + ' ' + lineText, badgeText + ' ' + lineText).not.toMatch(statusClaim);
+      const rows = await attempts();
+      expect(rows).toHaveLength(2);
+      expect(rows.map((row) => row.item)).toEqual([
+        { kind: 'word', term: '晴天', reading: 'せいてん' },
+        { kind: 'word', term: '晴天', reading: 'せいてん' },
+      ]);
+      expect(await page.evaluate(() => window.addWorld.enrollments)).toEqual([
+        ['word', '晴天', '晴天', 'せいてん'],
+      ]);
+      expect(await page.evaluate(() => window.addWorld.card)).toEqual({
+        started: null,
+        srsWord: false,
+        revlog: 0,
+      });
+      expect(label).toMatch(/add/i);
+      expect(badgeText + ' ' + lineText).toMatch(/add|save|keep/i);
+      expect(lineText.trim().length).toBeGreaterThan(0);
+    }, 20000);
+
+    it('confirms a review when the retry writes', async () => {
+      await configureAddWorld({
+        writes: true,
+        enroll: true,
+        summary: 'next review in 3 days',
+      });
+      await start('晴天');
+      await typeAnswer('せいてん');
+      const enroll = action('enroll-srs');
+      await enroll.waitFor({ state: 'visible' });
+      await enroll.click();
+      await enroll.waitFor({ state: 'hidden' });
+      await page.waitForFunction(() => window.attempts.length === 2);
+      const badge = page.locator('[data-el="s4-fsrs-badge"]');
+      const line = page.locator('[data-el="s4-fsrs-line"]');
+      await badge.waitFor({ state: 'visible' });
+      await line.waitFor({ state: 'visible' });
+      const badgeText = await badge.innerText();
+      const lineText = await line.innerText();
+      expect(await attempts()).toHaveLength(2);
+      expect(badgeText + ' ' + lineText).toMatch(/(?:graded|recorded)/i);
+      expect(lineText).toContain('next review in 3 days');
+    }, 20000);
+
+    it('keeps a rejected Add retryable', async () => {
+      await configureAddWorld({ writes: false, enroll: false });
+      await start('晴天');
+      await typeAnswer('せいてん');
+      const enroll = action('enroll-srs');
+      await enroll.waitFor({ state: 'visible' });
+      await enroll.click();
+      await expect.poll(() => enroll.isEnabled()).toBe(true);
+      expect(await enroll.isVisible()).toBe(true);
+      expect(await attempts()).toHaveLength(1);
+      expect(await page.evaluate(() => window.addWorld.enrollments)).toEqual([
+        ['word', '晴天', '晴天', 'せいてん'],
+      ]);
+      expect(await page.evaluate(() => window.addWorld.summaries)).toEqual([]);
+      expect(await enroll.innerText()).toMatch(/retry|try again|could not|failed/i);
+    }, 20000);
+  });
 });
