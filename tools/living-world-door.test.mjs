@@ -18,25 +18,59 @@ const source = [
   corridorDeclarations('modules/host.mjs', ['owns']),
   corridorDeclarations('modules/dictionary.mjs', ['dictionaryRowsForForm', 'lookup']),
   corridorDeclarations('modules/word-entry.mjs', [
-    'keptState', 'wordCaptureState', 'toggleTaken', 'wordPresentationKey',
+    'keptState',
+    'wordCaptureState',
+    'toggleTaken',
+    'wordPresentationKey',
   ]),
   corridorDeclarations('modules/study-host.mjs', ['presentReviewAnswer', 'reviewAnswerAvailable']),
   corridorDeclarations('corridor.js', [
-    'plainRecord', 'finiteNumber', 'nonEmptyString', 'safeJsonValue', 'optional',
-    'STORE_ITEM_TYPES', 'validTakenSource', 'validTakenContext', 'validSourceContextRef',
-    'validTakenItem', 'validDeepWord', 'srsKey', 'NODE_KIND', 'READER_KANA',
-    'KATA_TO_HIRA_OFFSET', 'kataToHira', 'KANA_VOWEL_ROWS', 'kanaReadingKey',
-    'wordSelection', 'nonBlankMeanings', 'savedAnswerFor', 'wordStudied',
-    'wordAnswerIdentity', 'wordCardIdentity', 'wordNodeIdentity', 'sameWordIdentity',
-    'wordCapturePlan', 'captureStorePatch', 'commitCapture', 'capturePending', 'keepInFlight',
-    'keepWord', 'assertWordAnswerPresented', 'srsWordAnswerIdentity', 'srsWordRests',
+    'plainRecord',
+    'finiteNumber',
+    'nonEmptyString',
+    'safeJsonValue',
+    'optional',
+    'STORE_ITEM_TYPES',
+    'validTakenSource',
+    'validTakenContext',
+    'validSourceContextRef',
+    'validTakenItem',
+    'validDeepWord',
+    'srsKey',
+    'NODE_KIND',
+    'READER_KANA',
+    'KATA_TO_HIRA_OFFSET',
+    'kataToHira',
+    'KANA_VOWEL_ROWS',
+    'kanaReadingKey',
+    'wordSelection',
+    'nonBlankMeanings',
+    'savedAnswerFor',
+    'wordStudied',
+    'wordAnswerIdentity',
+    'wordCardIdentity',
+    'wordNodeIdentity',
+    'sameWordIdentity',
+    'wordCapturePlan',
+    'captureStorePatch',
+    'commitCapture',
+    'capturePending',
+    'keepInFlight',
+    'keepWord',
+    'assertWordAnswerPresented',
+    'srsWordAnswerIdentity',
+    'srsWordRests',
   ]),
 ].join('\n');
 
 function fixture() {
   const S = { v: 1, taken: [], deepWords: {}, srs: {}, revlog: [], suspended: {} };
   const ctx = vm.createContext({
-    S, srsCore, D: { dict: {}, words: {} }, personalHost: null, recordEpoch: 1,
+    S,
+    srsCore,
+    D: { dict: {}, words: {} },
+    personalHost: null,
+    recordEpoch: 1,
     recordWritable: () => true,
     recordFailure: (code) => assert.fail(code),
     async commitStorePatch(produce) {
@@ -54,8 +88,11 @@ async function savedRoomWord() {
   const ctx = fixture();
   const result = await ctx.keepWord(node, node.id, roomOptions);
   assert.equal(result.status, 'created');
+  assert.equal(ctx.S.deepWords.清水.r, 'しみず');
+  assert.deepEqual(globalThis.structuredClone(ctx.S.deepWords.清水.m), []);
+  assert.equal(ctx.S.deepWords.清水.door.v, 1);
   assert.equal(ctx.S.deepWords.清水.door.r, 'しみず');
-  assert.equal(ctx.S.deepWords.清水.m[0], 'pure spring water');
+  assert.equal(ctx.S.deepWords.清水.door.m?.[0], 'pure spring water');
   return ctx;
 }
 
@@ -65,9 +102,12 @@ test('room Add respects a reading-only answer present only in the latest record'
   const latest = { ...ctx.S, deepWords: { 清水: { r: 'きよみず', m: [] } } };
   assert.equal(ctx.validDeepWord(latest.deepWords.清水), true);
   assert.throws(
-    () => ctx.captureStorePatch(latest, node, node.id, 123, null, {
-      promote: false, doorReading: true, ...roomOptions,
-    }),
+    () =>
+      ctx.captureStorePatch(latest, node, node.id, 123, null, {
+        promote: false,
+        doorReading: true,
+        ...roomOptions,
+      }),
     (error) => error.code === 'word-identity-conflict',
   );
 });
@@ -92,10 +132,8 @@ test('a restored row with a conflicting cue cannot be graded as the marked answe
   assert.equal(ctx.validDeepWord(record.deepWords.清水), true);
   const rv = { queue: [item], ix: 0, revealed: true };
   const shown = ctx.presentReviewAnswer(rv, record);
-  assert.deepEqual(
-    [ctx.reviewAnswerAvailable(item, record), shown.state],
-    [false, 'unavailable'],
-  );
+  assert.equal(shown.answer.status, 'mismatch');
+  assert.deepEqual([ctx.reviewAnswerAvailable(item, record), shown.state], [false, 'unavailable']);
   assert.throws(() => ctx.assertWordAnswerPresented(rv, item, record), /word-answer-unavailable/);
 });
 
@@ -107,7 +145,8 @@ test('room Add keeps its meaning when a reading-only keep is already in flight',
   assert.equal((await add).status, 'already-kept');
   assert.equal(ctx.S.taken.length, 1);
   const saved = ctx.S.deepWords.清水;
-  assert.deepEqual([saved.m[0], saved.door?.r], ['pure spring water', 'しみず']);
+  assert.deepEqual([saved.door?.m?.[0], saved.door?.r], ['pure spring water', 'しみず']);
+  assert.deepEqual(globalThis.structuredClone(saved.m), []);
 });
 
 test('Review and other decks use the same reading for the daily answer mark', async () => {
@@ -120,7 +159,12 @@ test('Review and other decks use the same reading for the daily answer mark', as
   assert.deepEqual(
     {
       reserved,
-      sameWordRestsInDeck: srsCore.buriedHere({ [reserved]: ['corridor'] }, item.id, 'しみず', 'deck:n2'),
+      sameWordRestsInDeck: srsCore.buriedHere(
+        { [reserved]: ['corridor'] },
+        item.id,
+        'しみず',
+        'deck:n2',
+      ),
       otherReadingHidesCard: ctx.srsWordRests(item, { [otherKey]: ['deck:n2'] }),
     },
     { reserved: sameKey, sameWordRestsInDeck: true, otherReadingHidesCard: false },

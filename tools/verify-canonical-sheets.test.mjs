@@ -3007,7 +3007,12 @@ describe('5. Packaged standalone `file://` & warmed offline PWA canonical sheet 
         expect(saved.revlog).toEqual([]);
         if (term === '清水') {
           expect(saved.deepWords[term].r).toBe(reading);
-          expect.soft(saved.deepWords[term].m, 'saved room meaning').toContain(roomMeaning);
+          expect.soft(saved.deepWords[term].m, 'dictionary meanings').toEqual([]);
+          expect.soft(saved.deepWords[term].door, 'saved room answer').toEqual({
+            v: 1,
+            r: reading,
+            m: [roomMeaning],
+          });
         } else {
           expect(saved.deepWords?.[term]).toBeUndefined();
         }
