@@ -1041,11 +1041,12 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
         const res2 = await reportToRealBunkiFsrs();
         const info = host.getSrsSummary?.(card.kind, card.id);
         el('s4-fsrs-badge').textContent = res2?.write ? 'Enrolled & Graded in Bunki FSRS-6' : 'Added to Bunki Review';
+        const tx = host.tx || ((_ja, en) => en);
         el('s4-fsrs-line').textContent = info
           ? `Added to your Bunki Review shelf (${info}).`
           : res2?.write
             ? 'Added to your Bunki Review shelf, and this answer was recorded.'
-            : 'Added to your Bunki Review shelf. No review was recorded: the card has not been started yet.';
+            : tx('このカードは復習リストに入っています。今回は復習として記録されませんでした。', 'This card is on your review shelf. No review was recorded.');
         actEl.classList.add('lw-hidden');
         host.onScheduleChanged?.();
       } else {
