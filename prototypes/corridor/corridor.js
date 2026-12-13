@@ -34950,7 +34950,8 @@ function livingWorldHost() {
       const rec = D.dict?.[term] || D.words?.[term] || null;
       if (!rec) return null;
       const mean = Array.isArray(rec.m) ? rec.m.slice(0, 2).join(', ') : (rec.m || '');
-      return { word: rec.head || term, reading: rec.r || '', meaning: mean };
+      const meaning = mean || rec.g || D.words?.[term]?.g || '';
+      return { word: rec.head || term, reading: rec.r || '', meaning };
     },
     findRadicalSiblings(radChar, excludeChar, limit = 5) {
       const equivPairs = [['氵', '水'], ['忄', '心'], ['扌', '手'], ['亻', '人'], ['艹', '艸'], ['辶', '辵']];
