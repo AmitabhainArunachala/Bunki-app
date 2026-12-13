@@ -249,6 +249,11 @@ function projectReceivedAssessments({ snapshot, resolveForm, resolveSubject, at 
     return !suppression || !(row.assessmentReceivedRef || row.assessmentRef) ||
       (suppression.reason === 'undo-auto-add' && studied(record, key));
   });
+  const takenByKey = new Map();
+  for (const target of taken) {
+    const key = keyOf(target);
+    if (!takenByKey.has(key)) takenByKey.set(key, target);
+  }
   const actionRows = new Map((prior?.actions || []).map((row) => [row.id, copy(row)]));
   const entries = new Map((prior?.followups || []).map((row) => [row.id, { ...copy(row), status: 'hidden' }]));
   const visibleActionIds = new Set();
@@ -336,12 +341,12 @@ function projectReceivedAssessments({ snapshot, resolveForm, resolveSubject, at 
         status: 'pending-target', at: before?.at ?? Date.parse(result.endedAt) };
       actionRows.set(id, row);
       if (suppressionKeys.has(key) || effectiveSuppressedActionIds.has(action.id) || action.status === 'suppressed' || record.suspended?.[key]) {
-        row.status = studied(record, key) && taken.some((target) => keyOf(target) === key) ? 'retained-history' : 'suppressed'; continue;
+        row.status = studied(record, key) && takenByKey.has(key) ? 'retained-history' : 'suppressed'; continue;
       }
       const claim = { projectionId: id, followupId: followup.followupId, evidenceId: action.evidenceId,
         actionId: action.id, attemptId: result.attemptId, itemRevisionId: item.revisionId };
       currentClaims.set(id, claim);
-      const existing = taken.find((target) => keyOf(target) === key);
+      const existing = takenByKey.get(key);
       if (existing) { row.status = existing.assessmentReceivedRef?.projectionId === id ? 'added' : 'existing'; continue; }
       if (before && ['added', 'existing', 'removed', 'hidden'].includes(before.status)) { row.status = 'removed'; continue; }
       if (studied(record, key)) { row.status = 'retained-history'; continue; }
@@ -368,6 +373,7 @@ function projectReceivedAssessments({ snapshot, resolveForm, resolveSubject, at 
       taken.push({ t, id: targetId, label, ts: row.at, from: null, by: 'assessment',
         ...sourceFields,
         assessmentReceivedRef: claim });
+      takenByKey.set(key, taken[taken.length - 1]);
       if (t === 'word' && dictionary) deepWords[targetId] ||= dictionary;
       row.status = 'added';
     }
