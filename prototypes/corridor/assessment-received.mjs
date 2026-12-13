@@ -253,28 +253,46 @@ function projectReceivedAssessments({ snapshot, resolveForm, resolveSubject, at 
   const entries = new Map((prior?.followups || []).map((row) => [row.id, { ...copy(row), status: 'hidden' }]));
   const visibleActionIds = new Set();
   const currentClaims = new Map();
+  const actionIdsByFollowupId = new Map();
+  for (const row of actionRows.values()) {
+    const ids = actionIdsByFollowupId.get(row.followupId);
+    if (ids) ids.push(row.id); else actionIdsByFollowupId.set(row.followupId, [row.id]);
+  }
   const retainPriorActions = (followupId) => {
-    for (const row of actionRows.values()) if (row.followupId === followupId) visibleActionIds.add(row.id);
+    for (const id of actionIdsByFollowupId.get(followupId) ?? []) visibleActionIds.add(id);
   };
+  // Preserve the first match from each ordered view.
+  const resultViewsByAttemptId = new Map();
+  for (const row of views.results) {
+    if (!resultViewsByAttemptId.has(row.attemptId)) resultViewsByAttemptId.set(row.attemptId, row);
+  }
+  const attemptsByAttemptId = new Map();
+  for (const row of record.assessmentLibraryV2?.attempts ?? []) {
+    if (!attemptsByAttemptId.has(row.attemptId)) attemptsByAttemptId.set(row.attemptId, row);
+  }
+  const entitiesByFollowupId = new Map();
+  if (views.learning.followups.length) for (const row of snapshot.replica.projection.entities) {
+    if (row.target.kind === 'learning-followup' && !entitiesByFollowupId.has(row.target.id)) entitiesByFollowupId.set(row.target.id, row);
+  }
   for (const view of views.learning.followups) {
     const followup = view.payload;
-    const entity = snapshot.replica.projection.entities.find((row) => row.target.kind === 'learning-followup' && row.target.id === followup.followupId);
+    const entity = entitiesByFollowupId.get(followup.followupId);
     const entry = { id: followup.followupId, attemptId: followup.attemptId, attemptRevisionId: followup.attemptRevisionId,
       status: 'applied', form: copy(followup.form), operationRefs: copy(view.operationRefs) };
     entries.set(entry.id, entry);
     if (!entity || entity.requiresChoice || entity.identityConflicts.length || entity.tombstones.length ||
         view.resultBinding === 'conflicting') { entry.status = 'conflicting'; continue; }
+    const resultView = resultViewsByAttemptId.get(followup.attemptId);
     if (view.resultBinding !== 'matched') {
-      const resultView = views.results.find((row) => row.attemptId === followup.attemptId);
       entry.status = view.resultBinding === 'missing-or-hidden'
         ? resultView?.projection.tombstones.length ? 'hidden' : 'pending-result'
         : 'ineligible';
       if (entry.status === 'pending-result') retainPriorActions(entry.id);
       continue;
     }
-    const local = record.assessmentLibraryV2?.attempts?.find((row) => row.attemptId === followup.attemptId);
+    const local = attemptsByAttemptId.get(followup.attemptId);
     if (local?.revisionId === followup.attemptRevisionId) { entry.status = 'local'; retainPriorActions(entry.id); continue; }
-    const result = views.results.find((row) => row.attemptId === followup.attemptId)?.headResults.find((row) =>
+    const result = resultView?.headResults.find((row) =>
       row.payload.attemptRevisionId === followup.attemptRevisionId && same(row.payload.form, followup.form))?.payload;
     if (!result || result.outcome !== 'submitted' || result.editorialAtStart.status === 'unreviewed') { entry.status = 'ineligible'; continue; }
     const trusted = checkedForm(followup.form, record, resolveForm);
