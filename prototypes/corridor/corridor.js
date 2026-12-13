@@ -19201,12 +19201,13 @@ async function performAssessmentV2(action) {
       // Keep the original time only for an identical retry after precommit rejection.
       const request = reusable ? retry : {
         epoch, meta: { changeId: practiceIdentity('assessment-finalize'), occurredAt: new Date(now).toISOString() }, input: null };
-      const outcome = await recordApp.finalizeAssessment(request.meta, request.input || (snapshot => {
+      const outcome = await recordApp.finalizeAssessment(request.meta, snapshot => {
         if (!recordWritable(epoch)) throw new Error('record-owner-changed');
+        if (request.input) return request.input;
         request.input = structuredClone({ ...input, expectedRevision: snapshot.revision });
         assessmentFinalizationRetry = request;
         return request.input;
-      }));
+      });
       if (outcome.status !== 'active') { recordFailure(outcome.reason, true); return false; }
       assessmentFinalizationRetry = null;
       return recordWritable(epoch);
