@@ -181,3 +181,71 @@ describe("each time a word's box is opened is counted, in the record, shown nowh
     expect(memory).toEqual(emptySaveMemory());
   });
 });
+
+describe('backup preview digest agrees with the host digest', () => {
+  const stored = (value) => JSON.parse(JSON.stringify(value));
+  const lists = (...names) => Object.fromEntries(names.map((name) => [name, [word('語')]]));
+  let lifted;
+  const lift = async () => {
+    const { webcrypto } = await import('node:crypto');
+    const { TextEncoder } = await import('node:util');
+    const { corridorDeclarations } = await import('./corridor-declarations.mjs');
+    const { encodeLocalJson } = await import('../packages/persistence/src/replication/json.ts');
+    const source = [
+      await corridorDeclarations('corridor.js', ['plainRecord', 'canonicalRecordJson']),
+      await corridorDeclarations('modules/voice.mjs', ['recordSha256']),
+    ].join('\n');
+    const build = new Function('crypto', 'TextEncoder', `${source}\nreturn recordSha256;`);
+    return { recordSha256: build(webcrypto, TextEncoder), encodeLocalJson };
+  };
+  const digests = async (value) => {
+    lifted ??= lift();
+    const { recordSha256, encodeLocalJson } = await lifted;
+    return {
+      preview: await recordSha256(stored(value)),
+      host: encodeLocalJson(stored(value)).sha256,
+    };
+  };
+  const agreed = async (value) => {
+    const { preview, host } = await digests(value);
+    expect(preview).toBe(host);
+    return host;
+  };
+  const agrees = async (_name, value) => {
+    await agreed(value);
+  };
+
+  const failing = [
+    ['lists named "2" and "10"', lists('2', '10')],
+    ['numeric names nested under other keys', { decks: { daily: lists('2', '10') } }],
+    ['index names mixed with other names', lists('#1', '01', '2', '10', 'verbs')],
+  ];
+  const green = [
+    ['a single numeric list name', lists('2')],
+    ['ordinary list names', lists('verbs', 'nouns')],
+    ['Japanese list names', lists('語彙', 'かな')],
+    ['tabs and newlines inside a word', { notes: [word('一\t二\n三')] }],
+  ];
+  const orderMatters = async () => {
+    const forward = await agreed({ verbs: [word('語'), word('犬')] });
+    expect(await agreed({ verbs: [word('犬'), word('語')] })).not.toBe(forward);
+  };
+  const protoKept = async () => {
+    const kept = await agreed(lists('__proto__', 'constructor', 'verbs'));
+    expect(kept).not.toBe(await agreed(lists('verbs')));
+  };
+  const editInvalidates = async () => {
+    const edited = lists('2', '10');
+    edited['10'][0].label = '言葉';
+    const before = await digests(lists('2', '10'));
+    const after = await digests(edited);
+    expect([after.preview, after.host]).not.toContain(before.preview);
+    expect([after.preview, after.host]).not.toContain(before.host);
+  };
+
+  it.each(failing)('failing control: preview and host agree on %s', agrees, 30000);
+  it.each(green)('green control: preview and host agree on %s', agrees, 30000);
+  it('green control: word order inside a list changes the agreed digest', orderMatters, 30000);
+  it('a list named __proto__ is kept as data by both digests', protoKept, 30000);
+  it('green control: editing a word invalidates the original digest', editInvalidates, 30000);
+});
