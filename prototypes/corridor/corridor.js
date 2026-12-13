@@ -29211,8 +29211,11 @@ function hookCardFacts(latest, item, key) {
   const row = latest.taken.find((entry) => entry.t === t && entry.id === id);
   if (answer?.reason === 'no-record' && !nonEmptyString(row.cueReading) && !wordStudied(latest, id)) return null;
   const reading = D.dict?.[id]?.r || answer?.reading || null;
-  // a task naming a dictionary entry must name the card's saved one; a task naming none takes the saved identity
-  const sameEntry = item.seq == null ? true
+  // A card whose row and saved answer contradict each other (savedAnswerFor: mismatch) is graded by no path, Review's
+  // or a hook's. It gives no reading here, and srs-core reads a card with none as its term, which the task of a word
+  // written in kana matches; so the contradiction is said outright: no task names this card.
+  // Otherwise a task naming a dictionary entry must name the card's saved one; a task naming none takes the saved identity
+  const sameEntry = answer?.status === 'mismatch' ? false : item.seq == null ? true
     : sameWordIdentity(wordNodeIdentity({ t: 'word', id, seq: String(item.seq), reading: item.reading }, latest), wordCardIdentity(latest, id));
   return { enrolled: true, reading, sameEntry };
 }
