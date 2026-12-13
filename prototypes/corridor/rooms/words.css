@@ -1091,7 +1091,7 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts :is(bu
   position: relative; min-height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none;
   font: inherit; letter-spacing: inherit; text-transform: none; color: inherit;
 }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts button.pool-tag.cat-chip::after { content: ''; position: absolute; inset: -12px -6px; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts button.pool-tag.cat-chip::after { content: ''; position: absolute; inset: -14px -6px; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis {
   order: 5;
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) 0;
@@ -1305,7 +1305,7 @@ html:not(#\#):not(#\#):not(#\#) #sheet .lens-door[data-living-tier='2']:hover {
 html:not(#\#):not(#\#):not(#\#) #sheet .lens-door::after { border-color: #de5b43; color: #f1b3a5; text-decoration: none; }
 html:not(#\#):not(#\#):not(#\#) #sheet .lens-door:focus-visible { outline: var(--stroke-focus) solid var(--color-lacquer-ink); outline-offset: 2px; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts > .lens-door::before { content: none; margin: 0; }
-html:not(#\#):not(#\#):not(#\#) #sheet p.entry-facts > .lens-door { flex-basis: auto; margin-left: auto; }
+html:not(#\#):not(#\#):not(#\#) #sheet p.entry-facts > .lens-door { min-height: 44px; flex-basis: auto; margin-left: auto; }
 @media (max-width: 520px) {
   html:not(#\#):not(#\#):not(#\#) #sheet p.entry-facts > .lens-door { margin-left: 0; }
 }
