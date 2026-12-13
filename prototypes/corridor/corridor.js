@@ -34269,12 +34269,18 @@ function renderWordNode(sheet, node) {
             showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
             repaintSheetPreservingScroll();
           };
+          const handleResult = (entry) => {
+            if (action.type === 'queue-pin' && entry === null) {
+              showReaderToast(tx('この単語に合うカードが見つからなかったため、先頭に移せませんでした。記録は変わっていません。', 'No matching card was found, so this word wasn’t moved to the front of your study list. Your record is unchanged.'));
+            }
+            repaintSheetPreservingScroll();
+          };
           try {
             const result = bridge.dispatchIntentAction(action);
             if (result && typeof result.then === 'function') {
-              void result.then(() => repaintSheetPreservingScroll(), handleErr);
+              void result.then(handleResult, handleErr);
             } else {
-              repaintSheetPreservingScroll();
+              handleResult(result);
             }
           } catch {
             handleErr();
