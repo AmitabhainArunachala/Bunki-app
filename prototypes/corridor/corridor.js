@@ -32452,6 +32452,11 @@ function renderSentenceTokens(container, tokens, opts = {}) {
   const source = sentenceSource(tokens, contextId, opts.start);
   const annotations = phoneticAnnotationIndices(tokens);
   tokens.forEach((token, index) => {
+    const isTarget = opts.matches ? opts.matches(token) : target && token.b === target;
+    if (isTarget && opts.hideTarget) {
+      container.append(document.createTextNode('＿＿＿'));
+      return;
+    }
     if (annotations.has(index) || !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(token.s || '')) {
       // 禁則処理 — a line must never open with a closing mark. WebKit
       // breaks between an atomic token box (the inline-flex word button)
@@ -32469,11 +32474,6 @@ function renderSentenceTokens(container, tokens, opts = {}) {
         return;
       }
       container.append(textNode);
-      return;
-    }
-    const isTarget = opts.matches ? opts.matches(token) : target && token.b === target;
-    if (isTarget && opts.hideTarget) {
-      container.append(document.createTextNode('＿＿＿'));
       return;
     }
     if (isTarget && !opts.targetLive) {
