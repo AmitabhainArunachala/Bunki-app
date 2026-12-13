@@ -21,8 +21,10 @@ export function jlptOfficialFacts(level) {
   return score && blueprint ? { score, blueprint } : null;
 }
 
+// `forms` is an admission limit for a NEW form only (startAssessmentV2). Decoding never counts forms: a stored or
+// merged library keeps every form it holds, and only the store's own size ceilings can refuse a whole write.
 const ASSESSMENT_LIBRARY_V2_LIMITS = Object.freeze({
-  forms: 128, attempts: 5000, jsonCharacters: 96_000_000, jsonNodes: 4_000_000,
+  forms: 512, attempts: 5000, jsonCharacters: 96_000_000, jsonNodes: 4_000_000,
 });
 const owned = new WeakSet();
 export class AssessmentV2ControllerError extends Error {
@@ -138,8 +140,8 @@ export function parseAssessmentLibraryV2(raw, options = {}) {
   if (raw.format !== 'kairo-assessment-library' || raw.v !== 2) fail('unsupported-library');
   const scope = scopeValue(raw.scope);
   if (options.scope && !sameScope(scope, scopeValue(options.scope))) fail('scope-mismatch');
-  if (!Array.isArray(raw.forms) || raw.forms.length > ASSESSMENT_LIBRARY_V2_LIMITS.forms ||
-      !Array.isArray(raw.attempts) || raw.attempts.length > ASSESSMENT_LIBRARY_V2_LIMITS.attempts)
+  if (!Array.isArray(raw.forms) || !Array.isArray(raw.attempts) ||
+      raw.attempts.length > ASSESSMENT_LIBRARY_V2_LIMITS.attempts)
     fail('library-capacity');
   const forms = raw.forms.map(parseStoredForm);
   if (new Set(forms.map((form) => form.revisionId)).size !== forms.length) fail('duplicate-form');
