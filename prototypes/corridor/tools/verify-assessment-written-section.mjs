@@ -407,13 +407,19 @@ async function catalogDoor(page, section, screenshotPrefix = null) {
     await page.locator('.exam-section-heading', { hasText: /Practice by skill/u }).textContent(),
     /Practice by skill/u,
   );
-  assert.equal(await card.locator('h2').textContent(), entry.titleEn);
+  assert.equal(await card.locator('.exam-row-title').textContent(), entry.titleEn);
+  const cardLine = card.locator('.exam-row-line');
   assert.match(
-    await card.locator('.exam-form-meta').innerText(),
-    new RegExp(`${pin.questionCount} questions · about ${pin.durationMinutes} min`, 'u'),
+    await cardLine.textContent(),
+    new RegExp(`^${pin.questionCount} questions · ${pin.durationMinutes} min ·`, 'u'),
   );
-  assert.equal(await card.locator('.exam-skills').textContent(), 'Vocabulary · Grammar · Reading');
-  assert.match(await card.locator('.exam-status').innerText(), /without listening/u);
+  assert.match(await cardLine.textContent(), /Vocabulary · Grammar · Reading$/u);
+  // The redesigned room keeps the written-only disclosure before the test starts:
+  // once in its shared Sources fold, and again for the selected set at confirmation.
+  assert.match(
+    await page.locator('.assessment-room > .exam-sources').textContent(),
+    /Written tests have no listening/u,
+  );
   for (const mode of ['medium', 'full', 'short']) {
     await page.locator(`[data-exam-length="${mode}"]`).click();
     const pending = catalog.entries.find((row) => row.level === pin.level && row.mode === mode);
@@ -431,6 +437,7 @@ async function catalogDoor(page, section, screenshotPrefix = null) {
     });
   await card.locator('[data-exam-start]').click();
   assert.equal(await page.locator('#exam-confirm-title').textContent(), entry.titleEn);
+  assert.match(await page.locator('.exam-scope-note').textContent(), /Listening is not included/u);
   assert.match(
     await page.locator('.exam-download-note').textContent(),
     /^Questions download before the timer starts\./u,
@@ -447,10 +454,14 @@ async function start(page, section, mode, screenshotPrefix = null) {
   // the official paper facts (問題 numbers per 試験科目, paper numbering) belong to the machine-checked class only
   assert.equal(await page.locator('.exam-mondai-no, .exam-paper-question').count(), 0);
   assert.match(
-    await page.locator('.exam-progress').innerText(),
+    await page.locator('.exam-progress').textContent(),
     new RegExp(`Question 1 of ${items.length}`, 'u'),
   );
-  assert.equal(await page.locator('audio, #exam-audio-play, #exam-example-audio-play').count(), 0);
+  // Universal speech owns one hidden body-level element; it is not assessment listening.
+  assert.equal(
+    await page.locator('.assessment-room audio, #exam-audio-play, #exam-example-audio-play').count(),
+    0,
+  );
   if (mode === 'practice') assert.equal(await page.locator('#exam-timer').textContent(), 'Untimed');
   else
     assert.match(
@@ -567,7 +578,8 @@ async function officialPaperCase(page, engine) {
   await openShelfDoor(page, '#mock-link');
   await selectLevel(page, 'N3');
   const card = page.locator(`[data-exam-form=${JSON.stringify(paperEntry.id)}]`);
-  assert.match(await card.locator('.exam-form-timing').innerText(), /Language knowledge \(vocabulary\) 30 min \/ Grammar · Reading 70 min/u);
+  // The summary row still identifies real-exam timing; its confirmation names each paper.
+  assert.match(await card.locator('.exam-row-line').textContent(), /^Timed like the real exam · /u);
   await card.locator('[data-exam-start]').click();
   const papers = page.locator('[data-exam-papers="2"] .exam-paper-list li');
   assert.deepEqual(await papers.allInnerTexts(), [
@@ -1308,7 +1320,7 @@ async function assistedWhyCase(page, section, log) {
     const plan = done.assessmentQuestionPractice.plans.find((row) => row.id === card.id);
     o.item = followup.evidence.find((row) => row.id === card.assessmentRef?.evidenceId)?.item.id;
     assert.equal(o.item, byQ.q10.id);
-    await page.locator('#tray').click();
+    await page.locator('#tab-today').click();
     await page.locator('.tray-line').first().waitFor();
     await page.locator(`[data-srs-start=${JSON.stringify(`question:${card.id}`)}]`).click();
     await page.getByRole('button', { name: `${card.label} — full entry`, exact: true }).click();
@@ -1476,12 +1488,15 @@ try {
         /Practice by skill/u,
       );
       const written = page.locator(`[data-exam-form=${JSON.stringify(entry.id)}]`);
-      assert.equal(await written.locator('h2').textContent(), entry.titleEn);
-      assert.equal(
-        await written.locator('.exam-skills').textContent(),
-        'Vocabulary · Grammar · Reading',
+      assert.equal(await written.locator('.exam-row-title').textContent(), entry.titleEn);
+      assert.match(
+        await written.locator('.exam-row-line').textContent(),
+        /Vocabulary · Grammar · Reading$/u,
       );
-      assert.match(await written.locator('.exam-status').innerText(), /without listening/u);
+      assert.match(
+        await page.locator('.assessment-room > .exam-sources').textContent(),
+        /Written tests have no listening/u,
+      );
       // Exactly one host-reviewed start at this level; the labelled machine-checked group holds
       // exactly this level's machine-checked catalog entries and nothing else.
       const machineStarts = await page.locator(`[data-exam-written="${pin.level}"] [data-exam-start]`).count();
@@ -1494,11 +1509,11 @@ try {
       assert.equal((await page.locator('[data-exam-start]').count()) - machineStarts, 1);
       const pending = catalog.entries.find((row) => row.level === pin.level && row.mode === 'short');
       if (pending)
-        assert.match(
+        assert.equal(
           await page
-            .locator(`[data-exam-form=${JSON.stringify(pending.id)}] .exam-status`)
-            .innerText(),
-          /Question and audio review in progress/u,
+            .locator(`[data-exam-form=${JSON.stringify(pending.id)}] .exam-row-aside`)
+            .textContent(),
+          'In review',
         );
       await fit(page, 'Catalog practice heading');
       await page.screenshot({
@@ -2043,7 +2058,7 @@ try {
         path: resolve(evidence, `${engine}${suffix}-written-sensei-320.png`),
         fullPage: true,
       });
-      await page.locator('#tray').click();
+      await page.locator('#tab-today').click();
       await page.locator('.tray-line').first().waitFor();
       assert.equal(await page.locator('#review-start').isEnabled(), false);
       const question = completed.taken.find((row) => row.t === 'question');
@@ -2085,6 +2100,10 @@ try {
       assert.equal(reviewed.revlog.at(-1)[1], `question:${question.id}`);
       assert.equal(Object.keys(reviewed.srs).length, 1);
       const retained = JSON.stringify(reviewed.assessmentLibraryV2);
+      // The reinserted learning step waits at the close until the learner chooses it early.
+      await page.locator('#review-ahead').waitFor();
+      assert.equal(await page.locator('#review-ahead').textContent(), 'Start the next learning step early');
+      await page.locator('#review-ahead').click();
       // Good starts this question's next source load after the native grade commits.
       // Reload the media-free card only after its new public question face is ready.
       assert.deepEqual(plan.media, [], 'This source-readiness barrier assumes a media-free card.');
