@@ -21,11 +21,20 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
+      run-id: ${{ steps.producer.outputs.run-id }}
+      run-attempt: ${{ steps.producer.outputs.run-attempt }}
+      sha: ${{ steps.producer.outputs.sha }}
+      tree: ${{ steps.producer.outputs.tree }}
+      policy-digest: ${{ steps.producer.outputs.policy-digest }}
+      artifact-name: ${{ steps.producer.outputs.artifact-name }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      artifact-digest: ${{ steps.upload.outputs.artifact-digest }}
+      plan-digest: ${{ steps.plan.outputs.plan-digest }}
+      e2e-name: ${{ steps.producer.outputs.e2e-name }}
       scope: ${{ steps.plan.outputs.scope }}
       matrix: ${{ steps.plan.outputs.matrix }}
       fast-matrix: ${{ steps.plan.outputs.fast-matrix }}
       has-battery: ${{ steps.plan.outputs.has-battery }}
-      tree: ${{ steps.tree.outputs.tree }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,11 +68,12 @@ jobs:
           NODE
       - id: plan
         run: node scripts/ci/battery.mjs plan --paths "$RUNNER_TEMP/paths.json" --out "$RUNNER_TEMP/plan.json"
-      - id: tree
-        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - id: producer
+        run: node scripts/ci/preflight.mjs produce plan
+      - id: upload
+        uses: actions/upload-artifact@v4
         with:
-          name: bunki-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.producer.outputs.artifact-name }}
           path: |
             ${{ runner.temp }}/plan.json
             ${{ runner.temp }}/parity.json
@@ -74,6 +84,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     outputs:
+      run-id: ${{ steps.producer.outputs.run-id }}
+      run-attempt: ${{ steps.producer.outputs.run-attempt }}
+      sha: ${{ steps.producer.outputs.sha }}
+      tree: ${{ steps.producer.outputs.tree }}
+      policy-digest: ${{ steps.producer.outputs.policy-digest }}
+      artifact-name: ${{ steps.producer.outputs.artifact-name }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      artifact-digest: ${{ steps.upload.outputs.artifact-digest }}
+      site-name: ${{ steps.producer.outputs.site-name }}
+      artifact-sha256: ${{ steps.bind.outputs.artifact-sha256 }}
+      manifest-sha256: ${{ steps.bind.outputs.manifest-sha256 }}
       site-id: ${{ steps.site.outputs.artifact-id }}
       site-digest: ${{ steps.site.outputs.artifact-digest }}
     steps:
@@ -98,30 +119,27 @@ jobs:
         run: |
           node scripts/verify-release-gates.mjs --verify-artifact "$KAIRO_SITE_DIR" --require-clean > "$RUNNER_TEMP/build-evidence/artifact-after.json"
           tar -cf "$RUNNER_TEMP/site-package/site.tar" -C "$KAIRO_SITE_DIR" .
+      - id: producer
+        run: node scripts/ci/preflight.mjs produce build
       - id: site
         uses: actions/upload-artifact@v4
         with:
-          name: bunki-site-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.producer.outputs.site-name }}
           path: ${{ runner.temp }}/site-package/site.tar
           compression-level: 0
           retention-days: 14
           if-no-files-found: error
       - name: Bind immutable artifact metadata
+        id: bind
         env:
+          SITE_NAME: ${{ steps.producer.outputs.site-name }}
           SITE_ID: ${{ steps.site.outputs.artifact-id }}
           SITE_DIGEST: ${{ steps.site.outputs.artifact-digest }}
-        run: |
-          node --input-type=module <<'NODE'
-          import { readFileSync, writeFileSync } from 'node:fs';
-          import { createHash } from 'node:crypto';
-          import { execFileSync } from 'node:child_process';
-          const manifest = readFileSync(`${process.env.KAIRO_SITE_DIR}/build-identity.json`);
-          const json = JSON.parse(manifest);
-          writeFileSync(`${process.env.RUNNER_TEMP}/artifact.json`, JSON.stringify({id:process.env.SITE_ID,name:`bunki-site-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`,digest:process.env.SITE_DIGEST.startsWith('sha256:')?process.env.SITE_DIGEST:`sha256:${process.env.SITE_DIGEST}`,artifactSha256:json.artifactSha256,manifestSha256:createHash('sha256').update(manifest).digest('hex'),producerSha:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()}));
-          NODE
-      - uses: actions/upload-artifact@v4
+        run: node scripts/ci/preflight.mjs bind
+      - id: upload
+        uses: actions/upload-artifact@v4
         with:
-          name: bunki-build-metadata-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.producer.outputs.artifact-name }}
           path: ${{ runner.temp }}/artifact.json
           retention-days: 14
           if-no-files-found: error
@@ -142,10 +160,19 @@ jobs:
     if: needs.plan.outputs.scope == 'full'
     runs-on: macos-26
     timeout-minutes: 25
+    outputs:
+      run-id: ${{ steps.preflight.outputs.run-id }}
+      run-attempt: ${{ steps.preflight.outputs.run-attempt }}
     steps:
       - name: Check out the exact candidate
         uses: actions/checkout@v4
 
+      - name: Verify current attempt and artifacts
+        id: preflight
+        env:
+          CI_NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/preflight.mjs native
+        timeout-minutes: 5
       - name: Set up Node 22 for cross-language fixture checks
         uses: actions/setup-node@v4
         with:
@@ -164,7 +191,7 @@ jobs:
         run: KAIRO_RPC_EVIDENCE_DIR="$RUNNER_TEMP/kairo-native-rpc" node packages/persistence/tools/native-rpc/verify.mjs
 
       - name: Retain native compiler and test evidence
-        if: always()
+        if: always() && steps.preflight.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: kairo-apple-sync-evidence-${{ github.run_id }}-${{ github.run_attempt }}
@@ -173,7 +200,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Retain native RPC compiler, pipe and test evidence
-        if: always()
+        if: always() && steps.preflight.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: kairo-native-rpc-evidence-${{ github.run_id }}-${{ github.run_attempt }}
@@ -196,22 +223,19 @@ jobs:
         with:
           fetch-depth: 0
         timeout-minutes: 6
+      - name: Verify current attempt and artifacts
+        id: preflight
+        env:
+          CI_NEEDS: ${{ toJSON(needs) }}
+          SHARD: ${{ matrix.shard }}
+        run: node scripts/ci/preflight.mjs fast
+        timeout-minutes: 6
       - uses: ./.github/actions/ci-setup
         with:
           python: ${{ matrix.python }}
           corpus: ${{ matrix.corpus }}
           browsers: ${{ matrix.browsers }}
         timeout-minutes: 15
-      - uses: actions/download-artifact@v4
-        with:
-          name: bunki-plan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/inputs
-        timeout-minutes: 3
-      - uses: actions/download-artifact@v4
-        with:
-          name: bunki-build-metadata-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/inputs
-        timeout-minutes: 3
       - name: Verify immutable archive digest before extraction
         env:
           SITE_ID: ${{ needs.build.outputs.site-id }}
@@ -239,20 +263,20 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: exec node scripts/ci/battery.mjs run --plan "$RUNNER_TEMP/inputs/plan.json" --shard "$SHARD" --artifact "$RUNNER_TEMP/inputs/artifact.json" --site "$RUNNER_TEMP/site" --out "$RUNNER_TEMP/evidence"
       - name: Compress evidence before upload
-        if: always()
+        if: always() && steps.preflight.outcome == 'success' && (steps.gates.outcome == 'success' || steps.gates.outcome == 'failure')
         run: |
           if [ -d "$RUNNER_TEMP/evidence" ]; then tar -czf "$RUNNER_TEMP/evidence.tar.gz" -C "$RUNNER_TEMP" evidence; fi
         timeout-minutes: 5
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.preflight.outcome == 'success' && (steps.gates.outcome == 'success' || steps.gates.outcome == 'failure')
         with:
-          name: bunki-shard-${{ matrix.shard }}-1-${{ github.run_id }}-${{ github.run_attempt }}
+          name: bunki-shard-${{ matrix.shard }}-1-${{ needs.plan.outputs.run-id }}-${{ needs.plan.outputs.run-attempt }}
           path: ${{ runner.temp }}/evidence/shard.json
           retention-days: 14
           if-no-files-found: error
         timeout-minutes: 5
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.preflight.outcome == 'success' && (steps.gates.outcome == 'success' || steps.gates.outcome == 'failure')
         with:
           name: bunki-evidence-${{ matrix.shard }}-1-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/evidence.tar.gz
@@ -269,27 +293,31 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     outputs:
+      run-id: ${{ steps.producer.outputs.run-id }}
+      run-attempt: ${{ steps.producer.outputs.run-attempt }}
+      sha: ${{ steps.producer.outputs.sha }}
+      tree: ${{ steps.producer.outputs.tree }}
+      policy-digest: ${{ steps.producer.outputs.policy-digest }}
+      artifact-name: ${{ steps.producer.outputs.artifact-name }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      artifact-digest: ${{ steps.upload.outputs.artifact-digest }}
+      plan-digest: ${{ steps.preflight.outputs.plan-digest }}
+      retry-digest: ${{ steps.retry.outputs.retry-digest }}
       matrix: ${{ steps.retry.outputs.matrix }}
       has-retries: ${{ steps.retry.outputs.has-retries }}
     steps:
       - uses: actions/checkout@v4
+      - name: Verify current attempt and artifacts
+        id: preflight
+        env:
+          CI_NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/preflight.mjs fast-retry-plan
+        timeout-minutes: 5
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts
-      - uses: actions/download-artifact@v4
-        with:
-          name: bunki-plan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/inputs
-      - uses: actions/download-artifact@v4
-        with:
-          name: bunki-build-metadata-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/inputs
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: bunki-shard-fast-*-1-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/receipts
       - name: Independently admit completed first-attempt jobs before retry planning
         run: |
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" > "$RUNNER_TEMP/jobs-pages.json"
@@ -300,9 +328,12 @@ jobs:
           NODE
       - id: retry
         run: node scripts/ci/battery.mjs retry-plan --phase fast --plan "$RUNNER_TEMP/inputs/plan.json" --artifact "$RUNNER_TEMP/inputs/artifact.json" --receipts "$RUNNER_TEMP/receipts" --jobs "$RUNNER_TEMP/jobs.json" --out "$RUNNER_TEMP/fast-retry-plan.json"
-      - uses: actions/upload-artifact@v4
+      - id: producer
+        run: node scripts/ci/preflight.mjs produce fast-retry-plan
+      - id: upload
+        uses: actions/upload-artifact@v4
         with:
-          name: bunki-fast-retry-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.producer.outputs.artifact-name }}
           path: ${{ runner.temp }}/fast-retry-plan.json
           retention-days: 14
           if-no-files-found: error
@@ -323,27 +354,19 @@ jobs:
         with:
           fetch-depth: 0
         timeout-minutes: 6
+      - name: Verify current attempt and artifacts
+        id: preflight
+        env:
+          CI_NEEDS: ${{ toJSON(needs) }}
+          SHARD: ${{ matrix.shard }}
+        run: node scripts/ci/preflight.mjs fast-retry
+        timeout-minutes: 6
       - uses: ./.github/actions/ci-setup
         with:
           python: ${{ matrix.python }}
           corpus: ${{ matrix.corpus }}
           browsers: ${{ matrix.browsers }}
         timeout-minutes: 15
-      - uses: actions/download-artifact@v4
-        with:
-          name: bunki-plan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/inputs
-        timeout-minutes: 3
-      - uses: actions/download-artifact@v4
-        with:
-          name: bunki-build-metadata-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/inputs
-        timeout-minutes: 3
-      - uses: actions/download-artifact@v4
-        with:
-          name: bunki-fast-retry-plan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/inputs
-        timeout-minutes: 3
       - name: Verify immutable archive digest before extraction
         env:
           SITE_ID: ${{ needs.build.outputs.site-id }}
@@ -370,20 +393,20 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: exec node scripts/ci/battery.mjs run --plan "$RUNNER_TEMP/inputs/plan.json" --shard "$SHARD" --artifact "$RUNNER_TEMP/inputs/artifact.json" --site "$RUNNER_TEMP/site" --retry-plan "$RUNNER_TEMP/inputs/fast-retry-plan.json" --out "$RUNNER_TEMP/evidence"
       - name: Compress evidence before upload
-        if: always()
+        if: always() && steps.preflight.outcome == 'success' && (steps.gates.outcome == 'success' || steps.gates.outcome == 'failure')
         run: |
           if [ -d "$RUNNER_TEMP/evidence" ]; then tar -czf "$RUNNER_TEMP/evidence.tar.gz" -C "$RUNNER_TEMP" evidence; fi
         timeout-minutes: 5
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.preflight.outcome == 'success' && (steps.gates.outcome == 'success' || steps.gates.outcome == 'failure')
         with:
-          name: bunki-shard-${{ matrix.shard }}-2-${{ github.run_id }}-${{ github.run_attempt }}
+          name: bunki-shard-${{ matrix.shard }}-2-${{ needs.plan.outputs.run-id }}-${{ needs.plan.outputs.run-attempt }}
           path: ${{ runner.temp }}/evidence/shard.json
           retention-days: 14
           if-no-files-found: error
         timeout-minutes: 5
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.preflight.outcome == 'success' && (steps.gates.outcome == 'success' || steps.gates.outcome == 'failure')
         with:
           name: bunki-evidence-${{ matrix.shard }}-2-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/evidence.tar.gz
@@ -399,10 +422,19 @@ jobs:
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
+    outputs:
+      run-id: ${{ steps.preflight.outputs.run-id }}
+      run-attempt: ${{ steps.preflight.outputs.run-attempt }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Verify current attempt and artifacts
+        id: preflight
+        env:
+          CI_NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/preflight.mjs fast-signal
+        timeout-minutes: 5
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -414,28 +446,7 @@ jobs:
           BUILD_RESULT: ${{ needs.build.result }}
           RETRY_PLAN_RESULT: ${{ needs.fast-retry-plan.result }}
         run: test "$PLAN_RESULT" = success && test "$BUILD_RESULT" = success && test "$RETRY_PLAN_RESULT" = success
-      - uses: actions/download-artifact@v4
-        if: always()
-        with:
-          name: bunki-plan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/inputs
-      - uses: actions/download-artifact@v4
-        if: always()
-        with:
-          name: bunki-build-metadata-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/inputs
-      - uses: actions/download-artifact@v4
-        if: always()
-        with:
-          name: bunki-fast-retry-plan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/inputs
-      - uses: actions/download-artifact@v4
-        if: always()
-        with:
-          pattern: bunki-shard-fast-*-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/receipts
       - name: Read actual jobs from this exact run attempt
-        if: always()
         run: |
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" > "$RUNNER_TEMP/jobs-pages.json"
           node --input-type=module <<'NODE'
@@ -445,7 +456,6 @@ jobs:
           NODE
       - name: Fail closed on incomplete evidence, cancellation or repeated failures
         id: aggregate
-        if: always()
         run: node scripts/ci/battery.mjs aggregate --phase fast --plan "$RUNNER_TEMP/inputs/plan.json" --artifact "$RUNNER_TEMP/inputs/artifact.json" --retry-plan "$RUNNER_TEMP/inputs/fast-retry-plan.json" --receipts "$RUNNER_TEMP/receipts" --jobs "$RUNNER_TEMP/jobs.json" --out "$RUNNER_TEMP/proof"
       - name: Retain infrastructure summary even when setup or evidence was unavailable
         if: always() && steps.aggregate.outcome != 'success'
@@ -458,12 +468,9 @@ jobs:
           evidence.mkdir(exist_ok=True)
           text = '\n## Required workflow admission failed\n\n'
           text += 'Setup, evidence collection or aggregate admission failed. No promotable full receipt was issued.\n\n'
-          if int(os.environ['GITHUB_RUN_ATTEMPT']) > 1:
-              rerun = ('Every job admits only this attempt\'s own plan, build and shard artifacts, so a '
-                       '"Re-run failed jobs" attempt always fails closed with missing artifacts. Failed gates '
-                       'already received one automatic fresh-runner retry; to rerun, use "Re-run all jobs".')
-              print('::warning title=Re-run all jobs required::' + rerun)
-              text += '**Attempt ' + os.environ['GITHUB_RUN_ATTEMPT'] + ':** ' + rerun + '\n\n'
+          incident = evidence / 'infrastructure.json'
+          if incident.exists():
+              text += json.loads(incident.read_text())['code'] + ' — see the preflight step.\n\n'
           text += 'Required dependency results:\n\n```json\n' + json.dumps(json.loads(os.environ['NEEDS_JSON']), indent=2) + '\n```\n'
           (evidence / 'WORKFLOW_FAILURE.md').write_text(text)
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
@@ -474,7 +481,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: bunki-fast-summary-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/proof/
+          path: |
+            ${{ runner.temp }}/proof/SUMMARY.md
+            ${{ runner.temp }}/proof/WORKFLOW_FAILURE.md
+            ${{ runner.temp }}/proof/infrastructure.json
+            ${{ runner.temp }}/proof/flakes.jsonl
           retention-days: 14
           if-no-files-found: warn
   battery:
@@ -494,22 +505,19 @@ jobs:
         with:
           fetch-depth: 0
         timeout-minutes: 6
+      - name: Verify current attempt and artifacts
+        id: preflight
+        env:
+          CI_NEEDS: ${{ toJSON(needs) }}
+          SHARD: ${{ matrix.shard }}
+        run: node scripts/ci/preflight.mjs battery
+        timeout-minutes: 6
       - uses: ./.github/actions/ci-setup
         with:
           python: ${{ matrix.python }}
           corpus: ${{ matrix.corpus }}
           browsers: ${{ matrix.browsers }}
         timeout-minutes: 15
-      - uses: actions/download-artifact@v4
-        with:
-          name: bunki-plan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/inputs
-        timeout-minutes: 3
-      - uses: actions/download-artifact@v4
-        with:
-          name: bunki-build-metadata-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/inputs
-        timeout-minutes: 3
       - name: Verify immutable archive digest before extraction
         env:
           SITE_ID: ${{ needs.build.outputs.site-id }}
@@ -537,30 +545,30 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: exec node scripts/ci/battery.mjs run --plan "$RUNNER_TEMP/inputs/plan.json" --shard "$SHARD" --artifact "$RUNNER_TEMP/inputs/artifact.json" --site "$RUNNER_TEMP/site" --out "$RUNNER_TEMP/evidence"
       - name: Retain the built app for an exact failed-e2e retry
-        if: always() && matrix.e2e
+        if: always() && steps.preflight.outcome == 'success' && (steps.gates.outcome == 'success' || steps.gates.outcome == 'failure') && matrix.e2e
         uses: actions/upload-artifact@v4
         with:
-          name: bunki-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ needs.plan.outputs.e2e-name }}
           path: apps/app/dist/
           include-hidden-files: true
           retention-days: 14
           if-no-files-found: warn
         timeout-minutes: 5
       - name: Compress evidence before upload
-        if: always()
+        if: always() && steps.preflight.outcome == 'success' && (steps.gates.outcome == 'success' || steps.gates.outcome == 'failure')
         run: |
           if [ -d "$RUNNER_TEMP/evidence" ]; then tar -czf "$RUNNER_TEMP/evidence.tar.gz" -C "$RUNNER_TEMP" evidence; fi
         timeout-minutes: 5
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.preflight.outcome == 'success' && (steps.gates.outcome == 'success' || steps.gates.outcome == 'failure')
         with:
-          name: bunki-shard-${{ matrix.shard }}-1-${{ github.run_id }}-${{ github.run_attempt }}
+          name: bunki-shard-${{ matrix.shard }}-1-${{ needs.plan.outputs.run-id }}-${{ needs.plan.outputs.run-attempt }}
           path: ${{ runner.temp }}/evidence/shard.json
           retention-days: 14
           if-no-files-found: error
         timeout-minutes: 5
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.preflight.outcome == 'success' && (steps.gates.outcome == 'success' || steps.gates.outcome == 'failure')
         with:
           name: bunki-evidence-${{ matrix.shard }}-1-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/evidence.tar.gz
@@ -577,27 +585,31 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     outputs:
+      run-id: ${{ steps.producer.outputs.run-id }}
+      run-attempt: ${{ steps.producer.outputs.run-attempt }}
+      sha: ${{ steps.producer.outputs.sha }}
+      tree: ${{ steps.producer.outputs.tree }}
+      policy-digest: ${{ steps.producer.outputs.policy-digest }}
+      artifact-name: ${{ steps.producer.outputs.artifact-name }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      artifact-digest: ${{ steps.upload.outputs.artifact-digest }}
+      plan-digest: ${{ steps.preflight.outputs.plan-digest }}
+      retry-digest: ${{ steps.retry.outputs.retry-digest }}
       matrix: ${{ steps.retry.outputs.matrix }}
       has-retries: ${{ steps.retry.outputs.has-retries }}
     steps:
       - uses: actions/checkout@v4
+      - name: Verify current attempt and artifacts
+        id: preflight
+        env:
+          CI_NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/preflight.mjs retry-plan
+        timeout-minutes: 5
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts
-      - uses: actions/download-artifact@v4
-        with:
-          name: bunki-plan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/inputs
-      - uses: actions/download-artifact@v4
-        with:
-          name: bunki-build-metadata-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/inputs
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: bunki-shard-*-1-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/receipts
       - name: Independently admit completed first-attempt jobs before retry planning
         run: |
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" > "$RUNNER_TEMP/jobs-pages.json"
@@ -608,9 +620,12 @@ jobs:
           NODE
       - id: retry
         run: node scripts/ci/battery.mjs retry-plan --phase battery --plan "$RUNNER_TEMP/inputs/plan.json" --artifact "$RUNNER_TEMP/inputs/artifact.json" --receipts "$RUNNER_TEMP/receipts" --jobs "$RUNNER_TEMP/jobs.json" --out "$RUNNER_TEMP/retry-plan.json"
-      - uses: actions/upload-artifact@v4
+      - id: producer
+        run: node scripts/ci/preflight.mjs produce retry-plan
+      - id: upload
+        uses: actions/upload-artifact@v4
         with:
-          name: bunki-retry-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.producer.outputs.artifact-name }}
           path: ${{ runner.temp }}/retry-plan.json
           retention-days: 14
           if-no-files-found: error
@@ -631,45 +646,19 @@ jobs:
         with:
           fetch-depth: 0
         timeout-minutes: 6
+      - name: Verify current attempt and artifacts
+        id: preflight
+        env:
+          CI_NEEDS: ${{ toJSON(needs) }}
+          SHARD: ${{ matrix.shard }}
+        run: node scripts/ci/preflight.mjs retry
+        timeout-minutes: 6
       - uses: ./.github/actions/ci-setup
         with:
           python: ${{ matrix.python }}
           corpus: ${{ matrix.corpus }}
           browsers: ${{ matrix.browsers }}
         timeout-minutes: 15
-      - uses: actions/download-artifact@v4
-        with:
-          name: bunki-plan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/inputs
-        timeout-minutes: 3
-      - uses: actions/download-artifact@v4
-        with:
-          name: bunki-build-metadata-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/inputs
-        timeout-minutes: 3
-      - uses: actions/download-artifact@v4
-        with:
-          name: bunki-retry-plan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/inputs
-        timeout-minutes: 3
-      - name: Determine whether the failed e2e needs its original build
-        id: e2e
-        env:
-          SHARD: ${{ matrix.shard }}
-        run: |
-          node --input-type=module <<'NODE'
-          import {readFileSync,appendFileSync} from 'node:fs';
-          const plan=JSON.parse(readFileSync(`${process.env.RUNNER_TEMP}/inputs/retry-plan.json`));
-          const shard=plan.shards.find(row=>row.id===process.env.SHARD);
-          appendFileSync(process.env.GITHUB_OUTPUT,`restore=${Boolean(shard.dependencies?.e2eBuild)}\n`);
-          NODE
-        timeout-minutes: 1
-      - uses: actions/download-artifact@v4
-        if: steps.e2e.outputs.restore == 'true'
-        with:
-          name: bunki-e2e-${{ github.run_id }}-${{ github.run_attempt }}
-          path: apps/app/dist/
-        timeout-minutes: 3
       - name: Verify immutable archive digest before extraction
         env:
           SITE_ID: ${{ needs.build.outputs.site-id }}
@@ -696,20 +685,20 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: exec node scripts/ci/battery.mjs run --plan "$RUNNER_TEMP/inputs/plan.json" --shard "$SHARD" --artifact "$RUNNER_TEMP/inputs/artifact.json" --site "$RUNNER_TEMP/site" --retry-plan "$RUNNER_TEMP/inputs/retry-plan.json" --out "$RUNNER_TEMP/evidence"
       - name: Compress evidence before upload
-        if: always()
+        if: always() && steps.preflight.outcome == 'success' && (steps.gates.outcome == 'success' || steps.gates.outcome == 'failure')
         run: |
           if [ -d "$RUNNER_TEMP/evidence" ]; then tar -czf "$RUNNER_TEMP/evidence.tar.gz" -C "$RUNNER_TEMP" evidence; fi
         timeout-minutes: 5
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.preflight.outcome == 'success' && (steps.gates.outcome == 'success' || steps.gates.outcome == 'failure')
         with:
-          name: bunki-shard-${{ matrix.shard }}-2-${{ github.run_id }}-${{ github.run_attempt }}
+          name: bunki-shard-${{ matrix.shard }}-2-${{ needs.plan.outputs.run-id }}-${{ needs.plan.outputs.run-attempt }}
           path: ${{ runner.temp }}/evidence/shard.json
           retention-days: 14
           if-no-files-found: error
         timeout-minutes: 5
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.preflight.outcome == 'success' && (steps.gates.outcome == 'success' || steps.gates.outcome == 'failure')
         with:
           name: bunki-evidence-${{ matrix.shard }}-2-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/evidence.tar.gz
@@ -741,6 +730,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Verify current attempt and artifacts
+        id: preflight
+        env:
+          CI_NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/preflight.mjs required
+        timeout-minutes: 5
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -757,33 +752,7 @@ jobs:
         run: |
           test "$PLAN_RESULT" = success && test "$BUILD_RESULT" = success && test "$FAST_RESULT" = success && test "$FAST_RETRY_PLAN_RESULT" = success
           if [ "$CI_SCOPE" = full ]; then test "$RETRY_PLAN_RESULT" = success; else test "$RETRY_PLAN_RESULT" = skipped; fi
-      - uses: actions/download-artifact@v4
-        if: always()
-        with:
-          name: bunki-plan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/inputs
-      - uses: actions/download-artifact@v4
-        if: always()
-        with:
-          name: bunki-build-metadata-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/inputs
-      - uses: actions/download-artifact@v4
-        if: always()
-        with:
-          name: bunki-fast-retry-plan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/inputs
-      - uses: actions/download-artifact@v4
-        if: always() && needs.plan.outputs.scope == 'full'
-        with:
-          name: bunki-retry-plan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/inputs
-      - uses: actions/download-artifact@v4
-        if: always()
-        with:
-          pattern: bunki-shard-*-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/receipts
       - name: Read actual jobs from this exact run attempt
-        if: always()
         run: |
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" > "$RUNNER_TEMP/jobs-pages.json"
           node --input-type=module <<'NODE'
@@ -793,7 +762,6 @@ jobs:
           NODE
       - name: Fail closed on incomplete evidence, cancellation or repeated failures
         id: aggregate
-        if: always()
         env:
           CI_SCOPE: ${{ needs.plan.outputs.scope }}
         run: |
@@ -813,19 +781,16 @@ jobs:
           evidence.mkdir(exist_ok=True)
           text = '\n## Required workflow admission failed\n\n'
           text += 'Setup, evidence collection or aggregate admission failed. No promotable full receipt was issued.\n\n'
-          if int(os.environ['GITHUB_RUN_ATTEMPT']) > 1:
-              rerun = ('Every job admits only this attempt\'s own plan, build and shard artifacts, so a '
-                       '"Re-run failed jobs" attempt always fails closed with missing artifacts. Failed gates '
-                       'already received one automatic fresh-runner retry; to rerun, use "Re-run all jobs".')
-              print('::warning title=Re-run all jobs required::' + rerun)
-              text += '**Attempt ' + os.environ['GITHUB_RUN_ATTEMPT'] + ':** ' + rerun + '\n\n'
+          incident = evidence / 'infrastructure.json'
+          if incident.exists():
+              text += json.loads(incident.read_text())['code'] + ' — see the preflight step.\n\n'
           text += 'Required dependency results:\n\n```json\n' + json.dumps(json.loads(os.environ['NEEDS_JSON']), indent=2) + '\n```\n'
           (evidence / 'WORKFLOW_FAILURE.md').write_text(text)
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
               summary.write(text)
           PYEOF
       - name: Publish a full proof only after aggregate admission
-        if: success() && needs.plan.outputs.scope == 'full'
+        if: success() && steps.preflight.outcome == 'success' && steps.aggregate.outcome == 'success' && needs.plan.outputs.scope == 'full'
         uses: actions/upload-artifact@v4
         with:
           name: bunki-proof-${{ needs.plan.outputs.tree }}
@@ -838,6 +803,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: bunki-summary-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/proof/
+          path: |
+            ${{ runner.temp }}/proof/SUMMARY.md
+            ${{ runner.temp }}/proof/WORKFLOW_FAILURE.md
+            ${{ runner.temp }}/proof/infrastructure.json
+            ${{ runner.temp }}/proof/flakes.jsonl
           retention-days: 14
           if-no-files-found: warn

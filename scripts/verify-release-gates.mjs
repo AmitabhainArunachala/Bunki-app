@@ -5072,6 +5072,16 @@ function workflowShellCommands(text) {
   return commands;
 }
 
+const matrixLanes = ['fast', 'battery', 'fast-retry', 'retry'];
+const attemptConsumers = [
+  ...matrixLanes,
+  'native',
+  'fast-retry-plan',
+  'retry-plan',
+  'fast-signal',
+  'required',
+];
+
 export async function verifyWorkflows(root = ROOT) {
   const { parseDocument } = await import('yaml');
   const workflow = (name) => {
@@ -5235,7 +5245,11 @@ export async function verifyWorkflows(root = ROOT) {
     );
     assert(steps(apple).indexOf(upload) > index, `${expected.id} evidence must follow execution`);
     assert.equal(upload.uses, 'actions/upload-artifact@v4');
-    assert.equal(upload.if, 'always()', `${expected.id} failure evidence must be retained`);
+    assert.equal(
+      upload.if,
+      "always() && steps.preflight.outcome == 'success'",
+      `${expected.id} failure evidence must be retained after successful preflight`,
+    );
     assert.equal(
       upload.with.path,
       '${{ runner.temp }}/' + expected.evidence + '/',
@@ -5284,11 +5298,7 @@ export async function verifyWorkflows(root = ROOT) {
     (step) => step.id === 'aggregate',
     'Exactly one aggregate admission',
   );
-  assert.equal(
-    aggregateStep.if,
-    'always()',
-    'Aggregate admission must always attempt failure diagnostics',
-  );
+  assert(!Object.hasOwn(aggregateStep, 'if'), 'Aggregate must run only after successful setup');
   assert.deepEqual(
     workflowShellCommands(aggregateStep.run),
     [
@@ -5298,12 +5308,6 @@ export async function verifyWorkflows(root = ROOT) {
     ],
     'Aggregate must execute the exact full/docs command branches',
   );
-  const receiptDownload = find(
-    required,
-    (step) => step.with?.pattern === 'bunki-shard-*-${{ github.run_id }}-${{ github.run_attempt }}',
-    'Aggregate requires all current shard receipts',
-  );
-  assert(receiptDownload.if === 'always()', 'Aggregate receipt download cannot conditionally skip');
   const proof = find(
     required,
     (step) => step.with?.name === 'bunki-proof-${{ needs.plan.outputs.tree }}',
@@ -5311,7 +5315,7 @@ export async function verifyWorkflows(root = ROOT) {
   );
   assert.equal(
     proof.if,
-    "success() && needs.plan.outputs.scope == 'full'",
+    "success() && steps.preflight.outcome == 'success' && steps.aggregate.outcome == 'success' && needs.plan.outputs.scope == 'full'",
     'Docs receipt cannot become full proof',
   );
   assert.equal(proof.with.path, '${{ runner.temp }}/proof/receipt.json');
@@ -5326,7 +5330,9 @@ export async function verifyWorkflows(root = ROOT) {
           'Only first gate execution may capture failure for one fresh-runner retry',
         );
   }
-  for (const id of ['fast', 'battery', 'fast-retry', 'retry']) {
+  const retainEvidence =
+    "always() && steps.preflight.outcome == 'success' && (steps.gates.outcome == 'success' || steps.gates.outcome == 'failure')";
+  for (const id of matrixLanes) {
     const job = ci.jobs[id];
     assert.equal(job.strategy['fail-fast'], false, `${id} matrix must retain all shards`);
     assert.equal(job['runs-on'], 'ubuntu-24.04');
@@ -5402,15 +5408,34 @@ export async function verifyWorkflows(root = ROOT) {
       has(job, ['tar', '-czf', '$RUNNER_TEMP/evidence.tar.gz', '-C', '$RUNNER_TEMP', 'evidence']),
       'Bulk evidence must be compressed before upload',
     );
-    assert(
-      steps(job).some(
-        (step) =>
-          step.with?.path === '${{ runner.temp }}/evidence/shard.json' &&
-          step.if === 'always()' &&
-          step.with['if-no-files-found'] === 'error',
-      ),
+    const after = steps(job).slice(steps(job).indexOf(run) + 1);
+    const receipt = find(
+      { steps: after },
+      (step) => step.with?.path === '${{ runner.temp }}/evidence/shard.json',
       'Every shard must retain a current complete receipt',
     );
+    const attempt = ['fast', 'battery'].includes(id) ? 1 : 2;
+    assert.equal(receipt.uses, 'actions/upload-artifact@v4');
+    assert.equal(receipt.with['if-no-files-found'], 'error');
+    assert.equal(
+      receipt.with.name,
+      `bunki-shard-\${{ matrix.shard }}-${attempt}-\${{ needs.plan.outputs.run-id }}-\${{ needs.plan.outputs.run-attempt }}`,
+    );
+    const builtApp = after.filter(
+      (step) => step.with?.name === '${{ needs.plan.outputs.e2e-name }}',
+    );
+    assert.equal(
+      builtApp.length,
+      id === 'battery' ? 1 : 0,
+      'Only the battery exports the original E2E build',
+    );
+    for (const step of after) {
+      assert.equal(
+        step.if,
+        retainEvidence + (builtApp.includes(step) ? ' && matrix.e2e' : ''),
+        'Evidence requires successful preflight and gate execution',
+      );
+    }
   }
   needs(ci.jobs.battery, ['plan', 'build'], 'Shards require plan and exact build');
   needs(
@@ -5466,7 +5491,7 @@ export async function verifyWorkflows(root = ROOT) {
     (step) => step.id === 'aggregate',
     'Exactly one fast aggregate admission',
   );
-  assert.equal(earlyAdmission.if, 'always()', 'Fast admission must always attempt diagnostics');
+  assert(!Object.hasOwn(earlyAdmission, 'if'), 'Fast admission requires successful setup');
   assert(
     has({ steps: [earlyAdmission] }, aggregateCommand('fast', 'fast-retry-plan')),
     'Fast admission must validate only the complete fast phase',
@@ -5479,17 +5504,6 @@ export async function verifyWorkflows(root = ROOT) {
     workflowShellCommands(earlyAdmission.run),
     [aggregateCommand('fast', 'fast-retry-plan')],
     'Fast admission must be a direct executable command',
-  );
-  const fastDownload = find(
-    early,
-    (step) =>
-      step.with?.pattern === 'bunki-shard-fast-*-${{ github.run_id }}-${{ github.run_attempt }}',
-    'Fast signal must consume all and only current fast receipts',
-  );
-  assert.equal(
-    fastDownload.if,
-    'always()',
-    'Fast receipt collection must survive preceding failures',
   );
   assert(
     has(required, ['test', '$FAST_RESULT', '=', 'success']),
@@ -5620,7 +5634,7 @@ export async function verifyWorkflows(root = ROOT) {
       'Required build commands cannot hide behind shell guards',
     );
   const site = find(build, (step) => step.id === 'site', 'Exactly one immutable site upload');
-  assert.equal(site.with.name, 'bunki-site-${{ github.run_id }}-${{ github.run_attempt }}');
+  assert.equal(site.with.name, '${{ steps.producer.outputs.site-name }}');
   assert.equal(site.with.path, '${{ runner.temp }}/site-package/site.tar');
   assert(
     has(build, ['tar', '-cf', '$RUNNER_TEMP/site-package/site.tar', '-C', '$KAIRO_SITE_DIR', '.']),
@@ -5631,6 +5645,93 @@ export async function verifyWorkflows(root = ROOT) {
     ci.on.workflow_call.outputs['site-digest'].value,
     '${{ jobs.build.outputs.site-digest }}',
   );
+  // A retained job can report a newer attempt number in the jobs API. Preserve
+  // the actual producer step outputs and the upload that committed each archive.
+  for (const id of ['plan', 'build', 'fast-retry-plan', 'retry-plan']) {
+    const job = ci.jobs[id];
+    const binding = (step, ...keys) => {
+      for (const key of keys)
+        assert.equal(
+          job.outputs[key],
+          `\${{ steps.${step}.outputs.${key} }}`,
+          `${id} must export ${key} from ${step}`,
+        );
+    };
+    const producer = find(job, (step) => step.id === 'producer', `Missing ${id} producer`);
+    const upload = find(job, (step) => step.id === 'upload', `Missing ${id} artifact`);
+    assert.equal(producer.run, `node scripts/ci/preflight.mjs produce ${id}`);
+    assert(steps(job).indexOf(producer) < steps(job).indexOf(upload));
+    assert.equal(upload.uses, 'actions/upload-artifact@v4');
+    assert.equal(upload.with.name, '${{ steps.producer.outputs.artifact-name }}');
+    assert.equal(upload.with['if-no-files-found'], 'error');
+    assert(!upload.with.overwrite && !Object.hasOwn(upload, 'if'));
+    binding('producer', 'run-id', 'run-attempt', 'sha', 'tree', 'policy-digest', 'artifact-name');
+    binding('upload', 'artifact-id', 'artifact-digest');
+    if (id === 'build') {
+      binding('producer', 'site-name');
+      binding('bind', 'artifact-sha256', 'manifest-sha256');
+      assert.equal(job.outputs['site-id'], '${{ steps.site.outputs.artifact-id }}');
+      assert.equal(job.outputs['site-digest'], '${{ steps.site.outputs.artifact-digest }}');
+    } else if (id === 'plan') {
+      binding('plan', 'plan-digest');
+      binding('producer', 'e2e-name');
+    } else {
+      binding('preflight', 'plan-digest');
+      binding('retry', 'retry-digest');
+    }
+  }
+  // Check each boundary independently, even on paths reached through always().
+  // The lane argument determines exactly which receipts preflight admits.
+  for (const id of attemptConsumers) {
+    const entries = steps(ci.jobs[id]);
+    const check = find(ci.jobs[id], (step) => step.id === 'preflight', `Missing ${id} preflight`);
+    assert(
+      entries[0].uses?.startsWith('actions/checkout@') && entries[1] === check,
+      `${id} preflight must precede setup`,
+    );
+    assert.equal(check.name, 'Verify current attempt and artifacts');
+    assert(!Object.hasOwn(check, 'if'), `${id} preflight cannot skip`);
+    assert.equal(
+      check.run,
+      `node scripts/ci/preflight.mjs ${id}`,
+      `Wrong preflight phase for ${id}`,
+    );
+    assert.equal(
+      check.env.CI_NEEDS,
+      '${{ toJSON(needs) }}',
+      `${id} preflight needs producer outputs`,
+    );
+    if (matrixLanes.includes(id)) assert.equal(check.env.SHARD, '${{ matrix.shard }}');
+    if (['native', 'fast-signal'].includes(id))
+      for (const key of ['run-id', 'run-attempt'])
+        assert.equal(ci.jobs[id].outputs[key], `\${{ steps.preflight.outputs.${key} }}`);
+    assert(
+      !entries.some((step) => step.uses?.startsWith('actions/download-artifact@')),
+      'No unchecked artifact download',
+    );
+    const execute = entries.findIndex((step) =>
+      ['gates', 'retry', 'aggregate', 'apple-sync'].includes(step.id),
+    );
+    assert(
+      execute > 1 && entries.slice(0, execute).every((step) => !Object.hasOwn(step, 'if')),
+      `${id} setup and downloads require successful preflight`,
+    );
+  }
+  for (const job of [early, required]) {
+    const summary = find(
+      job,
+      (step) => step !== proof && step.uses?.startsWith('actions/upload-artifact@'),
+      'Exactly one diagnostic upload',
+    );
+    assert.equal(summary.if, 'always()');
+    assert.deepEqual(
+      summary.with.path.trim().split('\n').sort(),
+      ['SUMMARY.md', 'WORKFLOW_FAILURE.md', 'flakes.jsonl', 'infrastructure.json'].map(
+        (file) => '${{ runner.temp }}/proof/' + file,
+      ),
+      'Diagnostics cannot publish a receipt',
+    );
+  }
   assert.equal(nightly.jobs['full-battery'].uses, './.github/workflows/ci.yml');
   assert(!nightly.on.push, 'Nightly must not retain a stale branch trigger');
   assert.equal(pages.jobs.verify.uses, './.github/workflows/ci.yml');
@@ -6103,14 +6204,67 @@ export async function verifyWorkflowFailures(out, root = ROOT) {
       (ci) => {
         ci.jobs.required.steps.find((step) => step.id === 'aggregate').if = false;
       },
-      /must always attempt/,
+      /only after successful setup/,
     ],
     [
-      'missing-receipt-download',
+      'partial-receipt-download',
       (ci) => {
-        ci.jobs.required.steps = ci.jobs.required.steps.filter((step) => !step.with?.pattern);
+        ci.jobs.required.steps.find((step) => step.id === 'preflight').run =
+          'node scripts/ci/preflight.mjs fast-signal';
       },
-      /all current shard receipts/,
+      /Wrong preflight phase/,
+    ],
+    [
+      'late-preflight',
+      (ci) => {
+        const steps = ci.jobs.retry.steps;
+        steps.splice(2, 0, ...steps.splice(1, 1));
+      },
+      /preflight must precede setup/,
+    ],
+    [
+      'always-upload-evidence',
+      (ci) => {
+        ci.jobs.fast.steps.at(-1).if = 'always()';
+      },
+      /Evidence requires successful preflight/,
+    ],
+    [
+      'always-setup-after-preflight',
+      (ci) => {
+        ci.jobs.battery.steps.find((step) => step.uses === './.github/actions/ci-setup').if =
+          'always()';
+      },
+      /setup and downloads require successful preflight/,
+    ],
+    [
+      'always-publish-proof',
+      (ci) => {
+        ci.jobs.required.steps.find((step) => step.with?.name?.startsWith('bunki-proof')).if =
+          'always()';
+      },
+      /Docs receipt/,
+    ],
+    [
+      'always-publish-receipt-via-summary',
+      (ci) => {
+        ci.jobs.required.steps.at(-1).with.path = '${{ runner.temp }}/proof/';
+      },
+      /Diagnostics cannot publish a receipt/,
+    ],
+    [
+      'retagged-producer-attempt',
+      (ci) => {
+        ci.jobs.plan.outputs['run-attempt'] = '${{ github.run_attempt }}';
+      },
+      /must export run-attempt from producer/,
+    ],
+    [
+      'substituted-build-metadata-id',
+      (ci) => {
+        ci.jobs.build.outputs['artifact-id'] = ci.jobs.build.outputs['site-id'];
+      },
+      /must export artifact-id from upload/,
     ],
     [
       'conditional-packaged-smoke',
@@ -6127,6 +6281,14 @@ export async function verifyWorkflowFailures(out, root = ROOT) {
       /cannot conditionally skip/,
     ],
   );
+  for (const id of attemptConsumers)
+    cases.push([
+      `missing-${id}-preflight`,
+      (ci) => {
+        ci.jobs[id].steps = ci.jobs[id].steps.filter((step) => step.id !== 'preflight');
+      },
+      /Missing .* preflight/,
+    ]);
   cases.push(
     [
       'fast-waits-for-slow',

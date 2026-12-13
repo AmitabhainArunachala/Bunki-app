@@ -1,6 +1,7 @@
+import { preflight, producerOutputs, failureCode } from './preflight.mjs';
 import { syntheticEvidence, syntheticProof } from './test-evidence-fixture.mjs';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -15,6 +16,7 @@ import { importFlakes, validateFlake } from './import-flakes.mjs';
 import {
   aggregate,
   classifyPaths,
+  candidateIdentity,
   createPlan,
   createRetryPlan,
   digest,
@@ -1364,4 +1366,321 @@ test('scheduling retry matrices recalculate only selected failures and preserve 
       );
     }
   }
+});
+
+// Transport fixtures use the real scheduler, retry planner and aggregate. Only GitHub I/O
+// is substituted. Keep the workflow attempt separate from the two gate observations.
+function hosted(runAttempt = 1, scope = 'full') {
+  const id = { ...identity, runAttempt };
+  const plan = createPlan({ identity: id, scope });
+  const site = { ...artifact, name: `bunki-site-42-${runAttempt}`, id: String(100 + runAttempt) };
+  const f = withRetry();
+  f.plan = plan;
+  f.artifact = site;
+  f.receipts = f.receipts
+    .filter((r) => plan.shards.some((s) => s.id === r.shardId))
+    .map((r) => ({
+      ...r,
+      identity: id,
+      planDigest: plan.planDigest,
+      artifact: site,
+    }));
+  for (const job of f.jobs) job.run_attempt = runAttempt;
+  refreshRetryPlans(f);
+  const rows = [];
+  function upload(name, value, rowId = 1000 * runAttempt + rows.length) {
+    const row = {
+      id: rowId,
+      name,
+      expired: false,
+      expires_at: '2099-01-01T00:00:00Z',
+      workflow_run: { id: 42 },
+      digest: 'sha256:' + digest(name),
+      value,
+    };
+    rows.push(row);
+    return row;
+  }
+  upload(site.name, null, Number(site.id)).digest = site.digest;
+  const needs = {};
+  function producer(name, value, extra = {}) {
+    const outputs = producerOutputs(name, id);
+    const row = upload(outputs['artifact-name'], value);
+    needs[name] = {
+      result: 'success',
+      outputs: {
+        ...outputs,
+        'artifact-id': String(row.id),
+        'artifact-digest': row.digest.slice(7),
+        ...extra,
+      },
+    };
+  }
+  producer('plan', plan, { scope, 'plan-digest': plan.planDigest });
+  producer('build', site, {
+    'site-id': site.id,
+    'site-digest': site.digest,
+    'artifact-sha256': site.artifactSha256,
+    'manifest-sha256': site.manifestSha256,
+  });
+  for (const retry of f.retryPlans)
+    producer(retry.phase === 'fast' ? 'fast-retry-plan' : 'retry-plan', retry, {
+      'plan-digest': plan.planDigest,
+      'retry-digest': retry.retryDigest,
+    });
+  if (scope === 'docs') needs['retry-plan'] = { result: 'skipped' };
+  for (const key of ['native', 'fast-signal'])
+    needs[key] = {
+      result: 'success',
+      outputs: { 'run-id': '42', 'run-attempt': String(runAttempt) },
+    };
+  for (const r of f.receipts) upload(`bunki-shard-${r.shardId}-${r.attempt}-42-${runAttempt}`, r);
+  const io = {
+    get: (key) => rows.find((r) => r.id === Number(key)),
+    list: () => rows,
+    read: (row) => row.value,
+  };
+  function run(job, shard) {
+    const temp = fresh();
+    preflight({ job, identity: id, needs, shard, temp }, io);
+    return temp;
+  }
+  return { id, f, needs, rows, io, run, upload };
+}
+
+for (const [attempt, scope] of [
+  [1, 'full'],
+  [2, 'full'],
+  [2, 'docs'],
+])
+  test(`current producers and complete ${scope} evidence survive workflow attempt ${attempt}`, () => {
+    const { run, f, rows } = hosted(attempt, scope);
+    run('fast', 'fast-1');
+    run('fast-retry-plan');
+    const early = loadReceipts(join(run('fast-signal'), 'receipts'));
+    assert(early.every((r) => r.shardId.startsWith('fast-')));
+    if (scope === 'full') {
+      run('native');
+      run('battery', 'balanced-01');
+      const second = rows.pop(); // The retry receipt only exists after its planner runs.
+      run('retry-plan');
+      run('retry', 'practice-history');
+      rows.push(second);
+    }
+    const receipts = loadReceipts(join(run('required'), 'receipts'));
+    const result = aggregate({ ...f, receipts });
+    assert.equal(result.kind, scope === 'full' ? 'bunki-full-battery' : 'bunki-docs-check');
+    assert.equal(result.identity.runAttempt, attempt);
+    assert.equal(result.flakes.length, scope === 'full' ? 1 : 0);
+  });
+
+test('45556583530 rejects retained producer outputs before even querying artifacts', () => {
+  const merge = {
+    ...identity,
+    runId: '45556583530',
+    sha: 'd5295801fcd2005ce318d9696519e4cd4127a72b',
+    tree: 'e9880f390f57537b6cf22662b7dc8d087f6ae07c',
+  };
+  const original = {
+    ...producerOutputs('plan', merge),
+    'artifact-id': '14996008239',
+    scope: 'full',
+  };
+  assert.equal(original['artifact-name'], 'bunki-plan-45556583530-1');
+  for (const runAttempt of [2, 49, 50]) {
+    const oldRequest = `bunki-plan-${merge.runId}-${runAttempt}`;
+    assert.notEqual(oldRequest, original['artifact-name']);
+    const needs = { plan: { result: 'success', outputs: original } };
+    for (const job of [
+      'native',
+      'fast',
+      'fast-retry-plan',
+      'fast-retry',
+      'fast-signal',
+      'battery',
+      'retry-plan',
+      'retry',
+      'required',
+    ])
+      assert.throws(() => preflight({ job, needs, identity: { ...merge, runAttempt } }, {}), {
+        code: 'CI_PARTIAL_RERUN_UNSUPPORTED',
+      });
+  }
+});
+test('retained build, phase planners, native or signal cannot be admitted as current', () => {
+  const { needs, run, io } = hosted(2);
+  let requests = 0;
+  io.get = () => {
+    requests++;
+  };
+  for (const [id, job] of [
+    ['build', 'battery'],
+    ['fast-retry-plan', 'fast-retry'],
+    ['fast-retry-plan', 'fast-signal'],
+    ['retry-plan', 'retry'],
+    ['retry-plan', 'required'],
+    ['native', 'required'],
+    ['fast-signal', 'required'],
+  ]) {
+    const outputs = needs[id].outputs;
+    outputs['run-attempt'] = '1';
+    assert.throws(() => run(job), { code: 'CI_PARTIAL_RERUN_UNSUPPORTED' });
+    outputs['run-attempt'] = '2';
+  }
+  assert.equal(requests, 0);
+});
+
+test('different or missing hosted artifacts are infrastructure failures, never gate retries', () => {
+  const { needs, run, rows, io } = hosted(2);
+  const invalid = (mutate, code = 'CI_ARTIFACT_INVALID') => {
+    const before = clone({ needs, rows });
+    mutate();
+    assert.throws(
+      () => run('required'),
+      (e) => failureCode(e) === code,
+    );
+    Object.assign(needs, before.needs);
+    rows.splice(0, rows.length, ...before.rows);
+  };
+  const plan = () => io.get(needs.plan.outputs['artifact-id']);
+  invalid(() => rows.splice(rows.indexOf(plan()), 1), 'CI_ARTIFACT_MISSING');
+  invalid(() => (plan().expired = true), 'CI_ARTIFACT_EXPIRED');
+  invalid(() => (plan().expires_at = '2000-01-01T00:00:00Z'), 'CI_ARTIFACT_EXPIRED');
+  invalid(() => delete plan().expires_at);
+  invalid(() => (plan().name += '-other'));
+  invalid(() => plan().workflow_run.id++);
+  invalid(() => (plan().digest = artifact.digest));
+  invalid(() => (needs.plan.outputs['artifact-id'] = needs.build.outputs['artifact-id']));
+  invalid(() => (needs.build.outputs['site-id'] = '101'), 'CI_ARTIFACT_MISSING');
+  invalid(() => (needs.build.outputs['artifact-name'] = 'bunki-build-metadata-42-1'));
+  invalid(() => (io.get(needs.build.outputs['artifact-id']).value.producerSha = '0'.repeat(40)));
+  invalid(() => (needs.build.outputs['manifest-sha256'] = '0'.repeat(64)));
+  invalid(() => (needs['retry-plan'].outputs['retry-digest'] = '1'.repeat(64)));
+  invalid(() => (plan().value.identity.tree = '1'.repeat(40)));
+  invalid(() => (needs.plan.outputs['policy-digest'] = '0'.repeat(64)));
+  invalid(() => (needs.build.outputs['run-id'] = '43'), 'CI_PARTIAL_RERUN_UNSUPPORTED');
+  invalid(() => rows.pop(), 'CI_ARTIFACT_MISSING');
+  invalid(() => rows.push(rows.at(-1)));
+  invalid(() => rows.push({ ...rows.at(-1), name: 'bunki-shard-forged-2-42-2' }));
+  for (const attempt of [1, 2])
+    invalid(() => {
+      const receipt = rows.find((r) => r.value?.attempt === attempt).value;
+      receipt.identity = { ...receipt.identity, runAttempt: 1 };
+    });
+  for (const [status, code] of [
+    [404, 'MISSING'],
+    [410, 'EXPIRED'],
+    [503, 'UNAVAILABLE'],
+  ])
+    assert.equal(
+      failureCode({ cmd: 'gh api repos/test', stderr: `gh: error (HTTP ${status})` }),
+      `CI_ARTIFACT_${code}`,
+    );
+});
+
+test('a later fast retry downloads only its own admitted phase, E2E restore requires the exact original export', () => {
+  const { run, f, needs, io, upload } = hosted(2);
+  const retry = (name, gate, extra = {}) => {
+    const outputs = needs[name].outputs;
+    const retry = io.get(outputs['artifact-id']).value;
+    const shard = f.plan.shards.find((s) => s.gates.includes(gate));
+    retry.shards = [{ ...shard, gates: [gate], ...extra }];
+    outputs['retry-digest'] = rehash(retry, 'retryDigest').retryDigest;
+    return shard.id;
+  };
+  run('fast-retry', retry('fast-retry-plan', 'vitest'));
+  const shard = retry('retry-plan', 'e2e', {
+    dependencies: { e2eBuild: { sha256: 'f'.repeat(64), files: 1 } },
+  });
+  upload('bunki-e2e-42-1', null);
+  assert.throws(() => run('retry', shard), { code: 'CI_ARTIFACT_MISSING' });
+  const expected = upload('bunki-e2e-42-2', null);
+  let restored;
+  io.restore = (row) => {
+    restored = row.id;
+  };
+  run('retry', shard);
+  assert.equal(restored, expected.id);
+});
+
+test('preflight CLI verifies real ZIP bytes without npm setup and stops before a stale download', () => {
+  const root = fresh();
+  const env = {
+    ...process.env,
+    GH_TOKEN: '',
+    GITHUB_TOKEN: '',
+    GITHUB_REPOSITORY: identity.repository,
+    GITHUB_RUN_ID: '42',
+    GITHUB_RUN_ATTEMPT: '2',
+    SHARD: 'fast-1',
+    PATH: root + ':' + process.env.PATH,
+  };
+  const current = candidateIdentity(env);
+  env.GITHUB_SHA = current.sha;
+  const { needs, io } = hosted(2);
+  const plan = createPlan({ identity: current });
+  const site = io.get(needs.build.outputs['site-id']);
+  const meta = { ...io.get(needs.build.outputs['artifact-id']).value, producerSha: current.sha };
+  writeFileSync(
+    join(root, 'gh'),
+    `#!/bin/sh
+set -eu
+echo "$2" >> "${root}/requests"
+case "$2" in
+  repos/${identity.repository}/actions/artifacts/*/zip) id=\${2%/zip}; cat "${root}/\${id##*/}.zip" ;;
+  repos/${identity.repository}/actions/artifacts/*) cat "${root}/\${2##*/}.json" ;;
+  *) exit 1 ;;
+esac
+`,
+    { mode: 0o755 },
+  );
+  writeFileSync(join(root, site.id + '.json'), JSON.stringify(site));
+  for (const [job, member, body] of [
+    ['plan', 'plan.json', plan],
+    ['build', 'artifact.json', meta],
+  ]) {
+    const outputs = needs[job].outputs;
+    Object.assign(outputs, producerOutputs(job, current));
+    const id = outputs['artifact-id'];
+    const file = join(root, id + '.zip');
+    writeFileSync(join(root, member), JSON.stringify(body));
+    execFileSync('python3', ['-m', 'zipfile', '-c', file, member], { cwd: root });
+    const bytes = readFileSync(file);
+    outputs['artifact-digest'] = digest(bytes);
+    writeFileSync(
+      join(root, id + '.json'),
+      JSON.stringify({
+        ...io.get(id),
+        digest: 'sha256:' + digest(bytes),
+        size_in_bytes: bytes.length,
+      }),
+    );
+  }
+  needs.plan.outputs['plan-digest'] = plan.planDigest;
+  function invoke(code) {
+    const temp = fresh();
+    const child = spawnSync(process.execPath, ['scripts/ci/preflight.mjs', 'fast'], {
+      encoding: 'utf8',
+      env: {
+        ...env,
+        CI_NEEDS: JSON.stringify(needs),
+        RUNNER_TEMP: temp,
+        GITHUB_OUTPUT: join(temp, 'out'),
+        GITHUB_STEP_SUMMARY: join(temp, 'summary'),
+      },
+    });
+    assert.equal(child.status, code ? 1 : 0, child.stderr);
+    if (code) {
+      assert.equal(JSON.parse(readFileSync(join(temp, 'proof', 'infrastructure.json'))).code, code);
+      assert(!existsSync(join(temp, 'proof', 'receipt.json')));
+    } else assert.deepEqual(JSON.parse(readFileSync(join(temp, 'inputs', 'plan.json'))), plan);
+  }
+  invoke();
+  writeFileSync(join(root, needs.plan.outputs['artifact-id'] + '.zip'), 'corrupt');
+  invoke('CI_ARTIFACT_INVALID');
+  const requests = () => readFileSync(join(root, 'requests'), 'utf8');
+  const before = requests();
+  needs.plan.outputs['run-attempt'] = '1';
+  invoke('CI_PARTIAL_RERUN_UNSUPPORTED');
+  assert.equal(requests(), before);
 });
