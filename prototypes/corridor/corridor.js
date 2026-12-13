@@ -19133,6 +19133,9 @@ async function performAssessmentStart(entry, mode) {
         if (error?.code === 'followup-capacity' &&
             latest.assessmentLearning.followups.length > assessmentLearningModule.ASSESSMENT_FOLLOWUP_ADMISSION_LIMIT)
           throw declineWrite('followup-over-capacity');
+        if (error?.code === 'library-capacity' &&
+            library.forms.some(row => row.id === form.id && row.revisionId === form.revisionId && row.sha256 === form.sha256))
+          throw declineWrite('retake-capacity');
         if (error?.code === 'followup-capacity' || error?.code === 'library-capacity') throw declineWrite(error.code);
         throw error;
       }
@@ -19144,6 +19147,8 @@ async function performAssessmentStart(entry, mode) {
       assessmentV2Notice = tx('模試の記録が1,000回分以上あるため、新しい模試は始められません。', 'This record holds the results of 1,000 or more tests, so a new test can’t be started.');
     else if (outcome.reason === 'library-capacity')
       assessmentV2Notice = tx('この記録には、保存できる上限まで模試が入っています。この模試は追加できません。', 'This record already holds as many tests as it can keep, so this one can’t be added.');
+    else if (outcome.reason === 'retake-capacity')
+      assessmentV2Notice = tx('保存上限に達したため、この模試は始められません。', 'This record has reached the most it can keep, so this test can’t be started.');
     if (saved) window.scrollTo(0, 0);
     return saved;
   } catch (error) {
