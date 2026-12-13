@@ -34133,7 +34133,16 @@ function renderWordNode(sheet, node) {
         },
         onFamiliarityTap: (tap) => {
           const handleCapErr = () => {
-            showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
+            showReaderToast(studyEngine
+              ? tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.')
+              : tx('この端末ではまだ学習の準備ができていないため、選んだ内容を学習記録に保存できませんでした。準備ができたら、もう一度同じボタンを押してください。', 'Study isn’t ready on this device yet, so your choice wasn’t saved to your study record. Tap the same button again when study is ready.'));
+            repaintSheetPreservingScroll();
+          };
+          const handleCapRes = (res) => {
+            if (!studyEngine || !res || res.persistError) {
+              handleCapErr();
+              return;
+            }
             repaintSheetPreservingScroll();
           };
           try {
@@ -34147,17 +34156,9 @@ function renderWordNode(sheet, node) {
               contextSentence: tap.contextSentence,
             });
             if (capRes && typeof capRes.then === 'function') {
-              void capRes.then(
-                (res) => {
-                  if (res?.persistError) handleCapErr();
-                  else repaintSheetPreservingScroll();
-                },
-                handleCapErr,
-              );
-            } else if (capRes?.persistError) {
-              handleCapErr();
+              void capRes.then(handleCapRes, handleCapErr);
             } else {
-              repaintSheetPreservingScroll();
+              handleCapRes(capRes);
             }
           } catch {
             handleCapErr();
