@@ -676,7 +676,8 @@ export function createAssessmentView(host) {
     start.append(node('span', 'exam-row-title', titleOf(entry)), node('span', 'exam-row-line', lineText));
     const aside = score ? `${score.correct}/${score.totalItems}`
       : mine.some(attempt => attempt.status === 'in-progress') ? tx('途中', 'In progress')
-        : ready ? '' : tx('確認中', 'In review');
+        : ready ? '' : hasListening(entry) ? tx('問題と音声を確認中', 'Question and audio review in progress')
+          : tx('問題を確認中', 'Question review in progress');
     if (aside) start.append(node('span', 'exam-row-aside', aside));
     if (ready) { start.dataset.examStart = entry.id; start.disabled = host.pending(); }
     card.append(start); main.append(card);
