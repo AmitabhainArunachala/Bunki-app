@@ -1130,5 +1130,11 @@
     "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
     "startedAt": "2026-12-12T19:48:15Z",
     "reason": "Producer verification policy differs from trusted default branch"
+  },
+  "49020899403/1": {
+    "result": "rejected",
+    "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
+    "startedAt": "2026-12-12T20:13:23Z",
+    "reason": "Producer verification policy differs from trusted default branch"
   }
 }
