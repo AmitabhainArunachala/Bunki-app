@@ -2210,11 +2210,16 @@ async function runRecordSyncAction(method) {
 function recordFailure(reason, protectedState = false) {
   if (protectedState) { S.storeReadOnly = true; assessmentRoom?.dispose(); invalidateRecordNoteViews(); closeRecordSync(); }
   revalidateTutorRequests();
+  const quotaOrSpace = reason === 22 ||
+    (typeof reason === 'string' &&
+      (/^(?:quotaexceedederror(?::.*)?|ns_error_dom_quota_reached|quota-exceeded|enospc|disk-full|storage-full|no-space-left-on-device)$/i.test(reason) ||
+        /(?:^|-)quota-failure$/i.test(reason)));
   S.storeError = protectedState
     ? tx('保存を確認できないため記録を保護している。再読み込みして続ける。',
       'Saving could not be confirmed. Your record is protected; reload before continuing.')
-    : tx('変更を保存できなかった。元の記録は残っている。空き容量を確認して、もう一度試す。',
-      'The change could not be saved. The previous record remains. Check free space and try again.');
+    : quotaOrSpace
+      ? tx('この端末の空き容量が足りないため、保存できませんでした。何も保存されていません。空き容量を増やしてから、もう一度保存してください。', 'Could not save. This device has no free space for this change. Nothing was saved. Free up space, then save again.')
+      : tx('保存できませんでした。それまでの記録は残っています。', 'Could not save. Nothing was lost.');
   if (reason === 'stale-ui-patch') S.storeError = tx('記録が更新された。変更を確かめてもう一度試す。',
     'The record changed while saving. Check the current state and try again.');
   if (!protectedState && /^(reading-cue|kanji-reading)/u.test(reason || ''))
@@ -2234,6 +2239,7 @@ function recordFailure(reason, protectedState = false) {
     S.storeError = tx('記録がこの版で保存できる大きさに達した。この変更は保存していない。それまでの記録は残っている。',
       'Your record has reached the size this version can save. This change was not saved; everything saved before it is kept.');
   }
+  S.lastRecordFailure = { message: S.storeError };
   safelySyncStoreAlert();
 }
 
@@ -12178,13 +12184,20 @@ async function saveWord(node, label) {
     showReaderToast(tx('記録の準備ができていません。少し待ってから、もう一度試してください。', 'Your record is not ready yet. Please try again in a moment.'));
     return false;
   }
+  const marker = S.lastRecordFailure;
   const outcome = await keepWord(node, label);
   if (!allowed()) return outcome.status === 'created' || outcome.status === 'already-kept';
   if (outcome.status === 'held') { showReaderToast(wordCaptureHeldText(node, { route: false })); return false; }
   if (outcome.status === 'failed') {
+    const current = S.lastRecordFailure;
+    const unknown = tx('保存できませんでした。それまでの記録は残っています。', 'Could not save. Nothing was lost.');
     showReaderToast(outcome.reason === 'not-ready'
       ? tx('記録の準備ができていません。少し待ってから、もう一度試してください。', 'Your record is not ready yet. Please try again in a moment.')
-      : tx('保存できませんでした。もう一度試してください。', 'Could not save. Please try again.'));
+      : outcome.reason === 'busy'
+        ? tx('別の保存が進行中です。この変更は保存されていません。それまでの記録は残っています。', 'Another save is in progress. This change wasn’t saved. Your earlier records are safe.')
+        : !outcome.reason && current && current !== marker && current.message && current.message === S.storeError
+          ? current.message
+          : unknown);
     return false;
   }
   refreshWordSaveControls(node, label);
