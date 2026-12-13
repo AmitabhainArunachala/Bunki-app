@@ -95,12 +95,15 @@ function freezeLibrary(scope, forms, attempts, activeAttemptId) {
 // any difference in the text (content or key order) is validated from scratch. Callers run
 // budget() over the whole library first, so the text is the complete plain-JSON input.
 const validatedFormTexts = new Map();
+// The cache has room for the largest library read in this session, twice over, and never shrinks: a library with
+// more forms than the cache would evict each form before its next read and validate all of them every time.
+let validatedFormRoom = ASSESSMENT_LIBRARY_V2_LIMITS.forms * 2;
 function parseStoredForm(raw) {
   const text = JSON.stringify(raw);
   const known = validatedFormTexts.get(text);
   if (known) return known;
   const form = parseFormVersion(raw);
-  if (validatedFormTexts.size >= ASSESSMENT_LIBRARY_V2_LIMITS.forms * 2)
+  if (validatedFormTexts.size >= validatedFormRoom)
     validatedFormTexts.delete(validatedFormTexts.keys().next().value);
   validatedFormTexts.set(text, form);
   return form;
@@ -143,7 +146,8 @@ export function parseAssessmentLibraryV2(raw, options = {}) {
   if (!Array.isArray(raw.forms) || !Array.isArray(raw.attempts) ||
       raw.attempts.length > ASSESSMENT_LIBRARY_V2_LIMITS.attempts)
     fail('library-capacity');
-  const forms = raw.forms.map(parseStoredForm);
+  validatedFormRoom = Math.max(validatedFormRoom, raw.forms.length * 2);
+  const forms = raw.forms.map((form) => parseStoredForm(form));
   if (new Set(forms.map((form) => form.revisionId)).size !== forms.length) fail('duplicate-form');
   const attempts = raw.attempts.map((attempt) => {
     const form = forms.find((candidate) => attempt?.form && sameRef(candidate, attempt.form));
