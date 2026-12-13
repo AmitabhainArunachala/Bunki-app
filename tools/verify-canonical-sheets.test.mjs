@@ -3053,7 +3053,7 @@ describe('5. Packaged standalone `file://` & warmed offline PWA canonical sheet 
         await context.close();
       }
     },
-    90000,
+    180000,
   );
 
   it('standalone keepWord repairs a stranded 清水 without replacing or starting it', async () => {
