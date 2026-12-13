@@ -354,23 +354,28 @@ function projectReceivedAssessments({ snapshot, resolveForm, resolveSubject, at 
       row.status = 'added';
     }
   }
+  const claimantByKey = new Map();
+  for (const candidate of actionRows.values()) {
+    if (!visibleActionIds.has(candidate.id) || !currentClaims.has(candidate.id) ||
+        !['added', 'existing'].includes(candidate.status)) continue;
+    const claimant = claimantByKey.get(candidate.key);
+    if (!claimant || candidate.id.localeCompare(claimant.id) < 0) claimantByKey.set(candidate.key, candidate);
+  }
+  const hiddenById = new Map();
   for (const row of actionRows.values()) {
     if (visibleActionIds.has(row.id)) continue;
-    const key = row.key;
-    const replacement = [...actionRows.values()].filter((candidate) => candidate.key === key &&
-      visibleActionIds.has(candidate.id) && currentClaims.has(candidate.id) && ['added', 'existing'].includes(candidate.status))
-      .sort((a, b) => a.id.localeCompare(b.id))[0];
-    taken = taken.filter((target) => {
-      if (target.assessmentReceivedRef?.projectionId !== row.id) return true;
-      if (replacement) {
-        target.assessmentReceivedRef = currentClaims.get(replacement.id);
-        replacement.status = 'added';
-        return true;
-      }
-      return studied(record, key);
-    });
     row.status = 'hidden';
+    hiddenById.set(row.id, row);
   }
+  taken = taken.filter((target) => {
+    const hidden = hiddenById.get(target.assessmentReceivedRef?.projectionId);
+    if (!hidden) return true;
+    const replacement = claimantByKey.get(hidden.key);
+    if (!replacement) return studied(record, hidden.key);
+    target.assessmentReceivedRef = currentClaims.get(replacement.id);
+    replacement.status = 'added';
+    return true;
+  });
   const projected = { format: 'kairo-assessment-received', v: 2, policy: POLICY, scope, sourceDigest: views.sourceDigest,
     projectedAt: prior?.projectedAt ?? at, followups: [...entries.values()].sort((a, b) => a.id.localeCompare(b.id)),
     actions: [...actionRows.values()].sort((a, b) => a.id.localeCompare(b.id)) };
