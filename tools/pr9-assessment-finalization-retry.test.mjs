@@ -1,3 +1,4 @@
+/* global structuredClone */
 /** A rejected terminal action may leave the record writable. A subsequent
  * Finish or Stop must never send the other decision to the host. */
 import assert from 'node:assert/strict';
