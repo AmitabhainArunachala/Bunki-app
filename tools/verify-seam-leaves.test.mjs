@@ -44,6 +44,7 @@
  *      and real production `build-standalone.mjs` `file://` boot with all 3 leaves bundled and
  *      exercised with 0 console/page errors.
  */
+import { Buffer } from 'node:buffer';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
