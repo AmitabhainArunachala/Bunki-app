@@ -1196,5 +1196,9 @@
     "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
     "startedAt": "2026-12-12T21:01:01Z",
     "reason": "Producer verification policy differs from trusted default branch"
+  },
+  "49107780821/1": {
+    "result": "observed",
+    "startedAt": "2026-12-13T12:09:55Z"
   }
 }
