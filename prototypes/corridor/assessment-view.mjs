@@ -387,12 +387,23 @@ export function createAssessmentView(host) {
     return asset.bytes;
   }
 
+  // A background response must leave the pressed or focused control in place.
+  let pendingCatalog = null;
   async function loadCatalog() {
     if (loading || catalog) return;
     loading = true; failed = false;
     try { catalog = await host.catalog(); }
-    catch { failed = true; }
-    finally { loading = false; refresh(); }
+    catch {
+      failed = true;
+      // Let a synchronous failure show Retry after the initial catalog has mounted.
+      await null;
+    }
+    finally {
+      loading = false;
+      const settle = pendingCatalog;
+      pendingCatalog = null;
+      settle?.();
+    }
   }
   function stopAudio() {
     if (activeAudio) { activeAudio.onended = null; activeAudio.onerror = null; activeAudio.pause(); activeAudio.removeAttribute('src'); activeAudio.load(); }
@@ -529,22 +540,28 @@ export function createAssessmentView(host) {
     // your last score there (accuracy on that test, never an official JLPT score)
     const library = host.library(), taken = library?.attempts || [];
     const trackOf = attempt => library?.forms.find(row => row.sha256 === attempt.form.sha256)?.exam.track;
+    const updaters = [];
     for (const value of ['N5', 'N4', 'N3', 'N2', 'N1']) {
       const control = button('', null, () => { level = value; host.rememberLevel?.(value); refresh(); }, 'chip exam-level-card');
       control.setAttribute('aria-pressed', String(value === level)); control.dataset.examLevel = value; control.dataset.level = value;
-      const tests = catalog ? catalog.entries.filter(entry => entry.level === value && entry.availability.ready).length : null;
-      const mine = taken.filter(attempt => trackOf(attempt) === value);
-      const finished = mine.filter(attempt => attempt.status !== 'in-progress' && attempt.status !== 'abandoned');
-      const last = finished.at(-1) && host.selection(finished.at(-1).attemptId)?.score;
-      control.dataset.last = last ? 'score' : mine.some(attempt => attempt.status === 'in-progress') ? 'in-progress' : 'none';
       const progress = node('span', 'exam-level-progress');
-      progress.style.setProperty('--done', String(tests ? Math.min(1, new Set(finished.map(row => row.form.sha256)).size / tests) : 0));
-      control.append(node('span', 'exam-level-name', value),
-        node('span', 'exam-level-tests', tests === null ? '' : tx(`テスト ${tests} 本`, `${tests} ${tests === 1 ? 'test' : 'tests'}`)),
-        node('span', 'exam-level-last', last ? tx(`前回 ${last.correct}/${last.totalItems}`, `last ${last.correct}/${last.totalItems}`)
-          : mine.some(attempt => attempt.status === 'in-progress') ? tx('途中のテストあり', 'one in progress') : tx('まだ受けていません', 'not taken yet')),
-        progress);
-      control.setAttribute('aria-label', [value, control.querySelector('.exam-level-tests').textContent, control.querySelector('.exam-level-last').textContent].filter(Boolean).join(' · '));
+      const tests = node('span', 'exam-level-tests');
+      const last = node('span', 'exam-level-last');
+      control.append(node('span', 'exam-level-name', value), tests, last, progress);
+      const update = () => {
+        const count = catalog ? catalog.entries.filter(entry => entry.level === value && entry.availability.ready).length : null;
+        const mine = taken.filter(attempt => trackOf(attempt) === value);
+        const finished = mine.filter(attempt => attempt.status !== 'in-progress' && attempt.status !== 'abandoned');
+        const score = finished.at(-1) && host.selection(finished.at(-1).attemptId)?.score;
+        control.dataset.last = score ? 'score' : mine.some(attempt => attempt.status === 'in-progress') ? 'in-progress' : 'none';
+        progress.style.setProperty('--done', String(count ? Math.min(1, new Set(finished.map(row => row.form.sha256)).size / count) : 0));
+        tests.textContent = count === null ? '' : tx(`テスト ${count} 本`, `${count} ${count === 1 ? 'test' : 'tests'}`);
+        last.textContent = score ? tx(`前回 ${score.correct}/${score.totalItems}`, `last ${score.correct}/${score.totalItems}`)
+          : mine.some(attempt => attempt.status === 'in-progress') ? tx('途中のテストあり', 'one in progress') : tx('まだ受けていません', 'not taken yet');
+        control.setAttribute('aria-label', [value, tests.textContent, last.textContent].filter(Boolean).join(' · '));
+      };
+      updaters.push(update);
+      update();
       levels.append(control);
     }
     main.append(levels);
@@ -556,10 +573,28 @@ export function createAssessmentView(host) {
         ? tx('約60分', 'About 60 min') : tx('本番と同じ時間配分', 'Full exam timing'))); lengths.append(control);
     }
     main.append(lengths);
+    renderCatalogBody(main, taken, trackOf, updaters);
+  }
+  function renderCatalogBody(main, taken, trackOf, updaters) {
+    const generation = lifecycle;
     if (!catalog) {
-      main.append(node('p', 'exam-status', failed ? tx('問題\u4E00覧を読み込めませんでした。', 'Couldn’t load the tests.') : tx('読み込み中…', 'Loading tests…')));
-      if (failed) main.append(button(tx('再試行', 'Try again'), 'exam-retry', loadCatalog));
-      else if (!loading) void loadCatalog();
+      const status = node('p', 'exam-status', failed ? tx('問題\u4E00覧を読み込めませんでした。', 'Couldn’t load the tests.') : tx('読み込み中…', 'Loading tests…'));
+      main.append(status);
+      let retry = null;
+      if (failed) {
+        retry = button(tx('再試行', 'Try again'), 'exam-retry', loadCatalog);
+        main.append(retry);
+      }
+      pendingCatalog = () => {
+        if (!alive(generation) || status.isConnected === false) return;
+        if (typeof status.replaceWith !== 'function') { refresh(); return; }
+        for (const update of updaters) update();
+        if (retry) retry.remove();
+        const fragment = document.createDocumentFragment();
+        renderCatalogBody(fragment, taken, trackOf, updaters);
+        status.replaceWith(fragment);
+      };
+      if (!failed && !loading) void loadCatalog();
       return;
     }
     const written = catalog.entries.filter(entry => entry.level === level && entry.mode === 'written' && !isOfficial(entry));
