@@ -1411,7 +1411,7 @@ export function createAssessmentView(host) {
         () => host.sensei(attempt.attemptId, question.id)));
     }
     main.append(button(tx('模試に戻る', 'Back to tests'), 'exam-done', async () => {
-      selectedId = null; await host.dismiss(attempt.attemptId); refresh();
+      selectedId = null; notice = null; await host.dismiss(attempt.attemptId); refresh();
     }, 'take'));
   }
   // A window that cannot write the record still owes the learner a room that
