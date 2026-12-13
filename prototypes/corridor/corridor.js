@@ -26223,10 +26223,15 @@ function explicitWordSnapshot(node, record = S) {
  *            studied.
  * Any other difference throws 'word-identity-conflict'. An explicit selection with no
  * validated answer throws 'word-answer-unavailable'.
+ * Today's lookup snapshot is a dictionary's: an index entry, or the words layer's. lookup
+ * also answers a spelling no dictionary holds with the page record's own snapshot, and
+ * the page may be older than the latest record (another tab wrote since), so that is
+ * never taken for the answer. Where no dictionary answers, the latest record's own saved
+ * answer stands: a capture resumes or dedupes on it and writes nothing over it.
  * doorReading (the one keep, keepWord, asks for it): a capture that names no entry, on a
- * spelling neither the core nor lookup answers at all, keeps the kana reading its door
- * carries as the saved answer, with no meaning (the Living World room's 清水, read
- * しみず), instead of a row with no answer. Where lookup gives anything, that stands.
+ * spelling no dictionary answers and the latest record holds no reading for, keeps the
+ * kana reading its door carries as the saved answer, with no meaning (the Living World
+ * room's 清水, read しみず), instead of a row with no answer.
  *   complete in that same case only (the door's reading is the answer kept): the
  *            spelling's row was left stranded by an earlier keep, before a door's reading
  *            was kept. It names no entry, has no cue reading, no snapshot and no answer
@@ -26248,7 +26253,9 @@ function explicitWordSnapshot(node, record = S) {
  *            cue, if it has one, is that reading, a door that reads the same fills the
  *            meaning in. The row, its reading and its history stay as they are. With
  *            the row taken out since and no review history, the same door's keep is a
- *            new row on that answer, filled in the same way.
+ *            new row on that answer, filled in the same way. This is decided on the
+ *            latest record alone, so it holds whether or not the page has seen that
+ *            row and answer yet.
  * A saved reading is never written over by a different one. An answer kept by the
  * reading its door gave is that reading's alone, row or no row: where no dictionary
  * answers the spelling, a capture whose door reads otherwise throws
@@ -26273,12 +26280,11 @@ function wordCapturePlan(latest, node, { replace = false, doorReading = false, d
     identity = { kind: 'core' };
   } else {
     const kept = savedAnswerFor({ t: 'word', id }, { taken: [], deepWords: snapshots });
-    // the answer the latest record holds was kept by the reading its door gave (a snapshot that names no entry and has
-    // a reading and no meaning of its own, with or without the door's meaning in its mark), and this door reads
-    // otherwise. Such an answer is its reading's alone
-    const otherReading = !!saved && !nonEmptyString(saved.seq) && nonEmptyString(saved.r) &&
-      !nonBlankMeanings(saved.m).length &&
-      nonEmptyString(node.reading) && kanaReadingKey(node.reading) !== kanaReadingKey(saved.r);
+    // the answer the latest record holds was kept by the reading its door gave: a snapshot that names no entry and has
+    // a reading and no meaning of its own, with or without the door's meaning in its mark. Such an answer is its
+    // reading's alone, so a door that reads otherwise is no door of it (otherReading)
+    const readingKept = !!saved && !nonEmptyString(saved.seq) && nonEmptyString(saved.r) && !nonBlankMeanings(saved.m).length;
+    const otherReading = readingKept && nonEmptyString(node.reading) && kanaReadingKey(node.reading) !== kanaReadingKey(saved.r);
     if (saved && kept?.status === 'available') {
       // a usable saved answer is the identity a capture resumes or dedupes on. One a door's reading keeps is not lent
       // to a door that reads otherwise, with its row there or taken out: no dictionary answered it when it was kept
@@ -26286,15 +26292,11 @@ function wordCapturePlan(latest, node, { replace = false, doorReading = false, d
       snapshot = saved;
       identity = wordAnswerIdentity(kept);
     } else {
-      // today's path: the answer lookup gives this spelling
       const rec = lookup(id);
-      // lookup reads the page's record, which may be older than `latest` (another tab kept the word since). Where no
-      // dictionary answers the spelling (lookup gives nothing, or only the page record's own snapshot back), the saved
-      // reading in `latest` stands: a door that reads otherwise keeps nothing and writes over nothing
-      if (otherReading && (!rec || (!rec.seq && !D.words?.[id]))) {
-        throw Object.assign(new Error('word-identity-conflict'), { code: 'word-identity-conflict' });
-      }
-      if (rec) {
+      const meaning = doorReading && nonEmptyString(doorMeaning) ? doorMeaning.trim() : '';
+      const doorKana = nonEmptyString(node.reading) && READER_KANA.test(node.reading);
+      if (rec && (rec.seq || D.words?.[id])) {
+        // today's path: the answer lookup gives this spelling
         snapshot = {
           r: rec.r || '',
           m: (rec.m || []).slice(0, 8),
@@ -26303,27 +26305,34 @@ function wordCapturePlan(latest, node, { replace = false, doorReading = false, d
           ...(rec.k?.length ? { k: rec.k } : {}),
           ...(rec.seq ? { seq: String(rec.seq) } : {}),
         };
-      }
-      identity = rec?.seq ? { kind: 'seq', seq: String(rec.seq), reading: nonEmptyString(rec.r) ? rec.r : null }
-        : rec ? { kind: 'text', reading: rec.r || '', gloss: nonBlankMeanings(rec.m)[0] ?? null } : { kind: 'unknown' };
-      const meaning = doorReading && nonEmptyString(doorMeaning) ? doorMeaning.trim() : '';
-      if (doorReading && !rec && nonEmptyString(node.reading) && READER_KANA.test(node.reading)) {
-        // the snapshot's own fields are the reading and no meaning, with or without a door's meaning. The meaning goes
-        // inside the mark, where only the card's saved answer reads it (savedAnswerFor)
+        identity = rec.seq ? { kind: 'seq', seq: String(rec.seq), reading: nonEmptyString(rec.r) ? rec.r : null }
+          : { kind: 'text', reading: rec.r || '', gloss: nonBlankMeanings(rec.m)[0] ?? null };
+      } else if (readingKept) {
+        // No dictionary answers the spelling: lookup gave nothing, or only the page record's own snapshot back. The
+        // page may be older than `latest` (another tab kept the word since), so its snapshot is never the answer here.
+        // The latest record's own answer stands: a door that reads otherwise keeps nothing and writes over nothing; any
+        // other capture resumes or dedupes on it, whatever the page shows
+        if (otherReading) throw Object.assign(new Error('word-identity-conflict'), { code: 'word-identity-conflict' });
+        snapshot = saved;
+        identity = { kind: 'text', reading: saved.r, gloss: null };
+        if (meaning && doorKana &&
+          (row ? !nonEmptyString(row.entrySeq) && (!nonEmptyString(row.cueReading) || row.cueReading === saved.r) : !studied)) {
+          // the answer keeps its reading and gains the door's meaning, in its mark (with no row left, the keep is a new
+          // row on it)
+          snapshot = { ...saved, m: [], door: { v: 1, r: saved.r, m: [meaning] } };
+          identity = { kind: 'text', reading: saved.r, gloss: meaning };
+          complete = !!row;
+        }
+      } else if (doorReading && doorKana) {
+        // nothing answers and the latest record holds no reading for the spelling: the door's reading is the answer
+        // kept. The snapshot's own fields are the reading and no meaning, with or without a door's meaning. The meaning
+        // goes inside the mark, where only the card's saved answer reads it (savedAnswerFor)
         snapshot = { r: node.reading, m: [], ...(meaning ? { door: { v: 1, r: node.reading, m: [meaning] } } : {}) };
         identity = { kind: 'text', reading: node.reading, gloss: meaning || null };
         complete = !!row && !studied && !nonEmptyString(row.entrySeq) && !nonEmptyString(row.cueReading) &&
           !owns(snapshots, id) && savedAnswerFor(row, latest)?.reason === 'no-record';
-      } else if (meaning && rec && !rec.seq && !D.words?.[id] &&
-        saved && !nonEmptyString(saved.seq) && nonEmptyString(saved.r) && !nonBlankMeanings(saved.m).length &&
-        (row ? !nonEmptyString(row.entrySeq) && (!nonEmptyString(row.cueReading) || row.cueReading === saved.r) : !studied) &&
-        nonEmptyString(node.reading) && READER_KANA.test(node.reading) && kanaReadingKey(node.reading) === kanaReadingKey(saved.r)) {
-        // lookup answered with the record's own reading-only snapshot, so still no dictionary answers this spelling:
-        // the answer keeps its reading and gains the door's meaning, in its mark (with no row left, the keep is a new
-        // row on it)
-        snapshot = { ...saved, m: [], door: { v: 1, r: saved.r, m: [meaning] } };
-        identity = { kind: 'text', reading: saved.r, gloss: meaning };
-        complete = !!row;
+      } else {
+        identity = { kind: 'unknown' };
       }
     }
   }
