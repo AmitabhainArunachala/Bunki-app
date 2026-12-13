@@ -29405,7 +29405,9 @@ function isLeech(item) {
  * skills and never rest, and a card in its learning steps keeps them. answered: srsCore.answeredToday(...).
  * The card's reading is the one its grade reserves (srsWordAnswerIdentity): the core dictionary's or, for a spelling the
  * core does not hold, its saved answer's, so another reading's mark does not rest it (a deck's 清水|きよみず leaves the
- * card kept as しみず in the sitting). With no reading from either, any reading's mark rests it, as before. */
+ * card kept as しみず in the sitting). A saved reading and a mark's are the same reading when they read alike with
+ * script and long-vowel spelling set aside (kanaReadingKey: the card saved as ギーギー rests on a deck's ぎいぎい), as
+ * every other comparison of a saved reading is made. With no reading from either, any reading's mark rests it, as before. */
 function srsWordRests(item, answered) {
   if (item.t !== 'word' || !srsCore) return false;
   const core = D.dict?.[item.id]?.r;
@@ -29413,7 +29415,15 @@ function srsWordRests(item, answered) {
   // no surface marked this spelling today under any reading: nothing rests it, and the saved answer is not read (the
   // queue asks this of every saved row)
   if (!srsCore.buriedHere(answered, item.id, null, 'corridor')) return false;
-  return srsCore.buriedHere(answered, item.id, savedAnswerFor(item)?.reading || null, 'corridor');
+  const reading = savedAnswerFor(item)?.reading;
+  if (!reading) return true;
+  // srs-core compares a mark's reading letter for letter, so each mark of this spelling whose reading reads alike is
+  // asked of it under the mark's own spelling
+  const alike = kanaReadingKey(reading);
+  const lemma = `${item.id}|`;
+  return Object.keys(answered).some((identity) => identity.startsWith(lemma) &&
+    kanaReadingKey(identity.slice(lemma.length)) === alike &&
+    srsCore.buriedHere(answered, item.id, identity.slice(lemma.length), 'corridor'));
 }
 /** a saved word card's answered-today identity (its lemma and its reading): what its grade reserves under the shared
  * answer admission before it is published (never practice); null for kanji, sentence and question cards. The reading is
