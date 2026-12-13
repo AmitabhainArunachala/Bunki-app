@@ -11,8 +11,8 @@ const { test } = await import(
 );
 // Large roots and a cold in-memory bundle can occur in any test selected alone.
 // The allowance is for a CI machine eight times slower than this one; no assertion uses time.
-const capacityTest = (name, body) =>
-  test(name, { timeout: 120_000 }, async () => {
+const capacityTest = (name, body, timeout = 120_000) =>
+  test(name, { timeout }, async () => {
     try {
       await body();
     } catch (error) {
@@ -59,6 +59,8 @@ const runtime = await build({
     contents: `
       export { form, item } from './packages/assessment/test/fixtures.ts';
       export { unknownAssessmentRights } from './packages/assessment/src/index.ts';
+      export { createAssessmentSyncIntentsV2 } from './scripts/corridor-record-entry.ts';
+      export { prepareAssessmentEnrichment, confirmAssessmentEnrichment } from './prototypes/corridor/assessment-enrichment.mjs';
       export { SYNC_MERGE_POLICY, SYNC_SCHEMA_EPOCH } from './packages/sync/src/operations.ts';
       export { SqliteReplicationStore } from './packages/persistence/src/replication/sqlite.ts';
       export { openNodeSqliteDriver } from './packages/persistence/src/sqlite/node-driver.ts';
@@ -76,6 +78,9 @@ const {
   form,
   item,
   unknownAssessmentRights,
+  createAssessmentSyncIntentsV2,
+  prepareAssessmentEnrichment,
+  confirmAssessmentEnrichment,
   SYNC_MERGE_POLICY,
   SYNC_SCHEMA_EPOCH,
   SqliteReplicationStore,
@@ -217,9 +222,9 @@ async function withStore(record, run) {
   }
 }
 
-async function openRecordApp(store) {
+function connectRecordApp(store) {
   const token = { ownerId: 'owner:pr9-t2c', epoch: 1, sessionId: binding.sessionId };
-  const app = await createRecordApp({
+  return createRecordApp({
     binding,
     writer: {
       capture: () => ({ ...token }),
@@ -242,6 +247,9 @@ async function openRecordApp(store) {
     },
     validateArchive: Array.isArray,
   });
+}
+async function openRecordApp(store) {
+  const app = await connectRecordApp(store);
   assert.equal(app.current().status, 'active', app.current().reason);
   return app;
 }
@@ -463,3 +471,124 @@ capacityTest('PR-9 T2c control: the parser from 62abd3542 refuses 1,001 follow-u
     },
   );
 });
+
+// A receipt remembers the backlog at the time of the commit. The quick replay uses
+// 20 real revisions and varies just that historical count. To regenerate the receipt
+// from the complete backlog (several minutes), without substituting any field:
+// PR9_FULL_BACKLOG=1 node --test --test-name-pattern='1001 remaining' tools/pr9-assessment-followup-capacity.test.mjs
+const fullBacklog = process.env.PR9_FULL_BACKLOG === '1';
+async function checkEnrichmentReceipt(remaining) {
+  const count = fullBacklog ? 20 + remaining : 21;
+  const paper = form([item('miss', { rights, subjects: ['word:train'] })], {
+    id: 'form:pr9-enrichment',
+    rights,
+  });
+  const record = recordAt(0, { ...emptyLibrary(), forms: [paper], attempts: [] });
+  const intents = [];
+  for (let i = 0; i < count; i++) {
+    const options = startOptions('pending:' + i);
+    const { scope, attemptId, clockSessionId, now, monotonicMs } = options;
+    let library = assessment.startAssessmentV2(emptyLibrary(), paper, {
+      ...options,
+      editorialAtStart: {
+        status: 'ai-reviewed-practice',
+        policyVersion: 'synthetic',
+        decisionRevisionIds: ['fixture'],
+      },
+    });
+    for (const action of [
+      { kind: 'answer', itemId: 'miss', response: { kind: 'selected', optionId: 'b' } },
+      { kind: 'submit' },
+    ]) {
+      library = assessment.commandAssessmentV2(library, {
+        scope,
+        attemptId,
+        clockSessionId,
+        now,
+        monotonicMs,
+        expectedRevisionId: library.attempts[0].revisionId,
+        action,
+      });
+    }
+    const selected = assessment.selectAssessmentV2(library);
+    const { attempt, score: result } = selected;
+    const followup = learning.planAssessmentLearning({
+      scope,
+      form: paper,
+      attempt,
+      outcomes: assessment.assessmentOutcomesV2(selected),
+    });
+    assert.equal(followup.status, 'pending-mapping');
+    record.assessmentLibraryV2.attempts.push(attempt);
+    record.assessmentLearning.followups.push(followup);
+    intents.push(...createAssessmentSyncIntentsV2({ form: paper, attempt, result, followup }));
+  }
+  assert(learning.validateAssessmentLearningRecord(record));
+  await withStore(record, async (store, seeded) => {
+    let revision = seeded.revision;
+    for (let offset = 0; offset < intents.length; offset += 100) {
+      const receipt = await store.commitLocal({
+        binding,
+        changeId: 'history:' + offset,
+        expectedRevision: revision,
+        occurredAt: new Date(now).toISOString(),
+        mutations: [],
+        operations: intents.slice(offset, offset + 100),
+      });
+      revision = receipt.committedRevision;
+    }
+    const snapshot = await store.snapshot();
+    assert.equal(snapshot.replica.ready.length, count * 2);
+    const input = { scope, expectedRevision: snapshot.revision };
+    const meta = { changeId: 'enrichment:batch', occurredAt: new Date(now + 1000).toISOString() };
+    const request = prepareAssessmentEnrichment({
+      binding,
+      snapshot,
+      input,
+      meta,
+      resolveSubject: () => ({ t: 'word', id: 'train' }),
+    });
+    const { learningEnrichment } = request.mutations[2].value;
+    assert.equal(learningEnrichment.followupIds.length, 20);
+    assert.equal(learningEnrichment.remaining, count - 20);
+    if (!fullBacklog) learningEnrichment.remaining = remaining;
+    assert.equal((await store.commitLocal(request)).outcome, 'committed');
+    const after = await store.snapshot();
+    assert(learning.validateAssessmentLearningRecord(selectRecord(after)));
+    const row = after.documents.find(
+      (d) => d.collection === 'kairo:record-host-commands' && d.id === meta.changeId,
+    ).value;
+    // Report both failures together. A rejected acknowledgement must not mask
+    // whether the next launch can read the already committed receipt.
+    let confirmed;
+    try {
+      confirmed = confirmAssessmentEnrichment({
+        binding,
+        snapshot: after,
+        meta,
+        input,
+        row,
+      }).remaining;
+    } catch (error) {
+      confirmed = error.code || error.message;
+    }
+    const app = await connectRecordApp(store);
+    try {
+      const { status, reason } = app.current();
+      assert.deepEqual(
+        { confirmed, status, reason },
+        { confirmed: remaining, status: 'active', reason: undefined },
+      );
+    } finally {
+      await app.close();
+    }
+  });
+}
+
+for (const remaining of [1000, 1001]) {
+  capacityTest(
+    `PR-9 T2c confirm and reopen after enrichment with ${remaining} remaining`,
+    () => checkEnrichmentReceipt(remaining),
+    fullBacklog ? 1_800_000 : undefined,
+  );
+}

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 import { build } from 'esbuild';
+import { fixtureDefinitions } from '../prototypes/corridor/tools/corridor-fixture-source.mjs';
 import { PR9_LEGACY_COMMITS, readGitSource } from './pr9-legacy-fixtures.mjs';
 
 const { test } = await import(
@@ -58,7 +60,7 @@ const runtime = await build({
   stdin: {
     contents: `
       export { form, item } from './packages/assessment/test/fixtures.ts';
-      export { unknownAssessmentRights } from './packages/assessment/src/index.ts';
+      export { assertItemResponse, unknownAssessmentRights } from './packages/assessment/src/index.ts';
       export {
         SYNC_MERGE_POLICY,
         SYNC_SCHEMA_EPOCH,
@@ -80,6 +82,7 @@ const runtime = await build({
 const {
   form,
   item,
+  assertItemResponse,
   unknownAssessmentRights,
   SYNC_MERGE_POLICY,
   SYNC_SCHEMA_EPOCH,
@@ -610,3 +613,147 @@ capacityTest('PR-9 T2d rebuilding retains all 10,001 actions', async () => {
     await store.close();
   }
 });
+
+// A first rebuild with every target suspended skips both old actions and saved-card lookup.
+// Count traversals on a subsequent rebuild. No wall-clock or global prototype changes.
+const receivedSource = readFileSync(
+  resolve(root, 'prototypes/corridor/assessment-received.mjs'),
+  'utf8',
+);
+const keyOf = new Function(fixtureDefinitions(receivedSource, ['keyOf']) + '\nreturn keyOf;')();
+const projection = fixtureDefinitions(receivedSource, [
+  'POLICY',
+  'hash',
+  'same',
+  'copy',
+  'scopeOf',
+  'failure',
+  'insist',
+  'boundedId',
+  'studied',
+  'checkedForm',
+  'scoreMatches',
+  'projectReceivedAssessments',
+]);
+function projectionVisits(count, path) {
+  const visits = { entities: 0, results: 0, actions: 0, cards: 0 };
+  class ObservedMap extends Map {
+    *values() {
+      for (const row of super.values()) {
+        if (row?.actionId) visits.actions++;
+        yield row;
+      }
+    }
+  }
+  // Supply already-read journal views so this measures just the host projection.
+  // Vary either the number of follow-ups or the number of saved targets on one follow-up.
+  const saved = path === 'saved cards',
+    followupCount = saved ? 1 : count;
+  const prior = receivedRoot(0),
+    taken = [],
+    results = [],
+    followups = [],
+    entities = [];
+  for (let i = 0; i < followupCount; i++) {
+    const [result, payload] = actionPair(i, saved ? count : 1);
+    const { followupId, attemptId, attemptRevisionId, form } = payload;
+    prior.followups.push({
+      id: followupId,
+      attemptId,
+      attemptRevisionId,
+      form,
+      status: 'applied',
+      operationRefs: [],
+    });
+    for (const action of payload.actions) {
+      if (i === 0) taken.push({ ...action.target, label: 'saved' });
+      prior.actions.push({
+        id: `assessment-received-action:${encodeLocalJson([scope, followupId, action.id]).sha256}`,
+        followupId,
+        actionId: action.id,
+        key: keyOf(action.target),
+        status: 'existing',
+        at: now,
+      });
+    }
+    if (path === 'hidden') continue;
+    followups.push({ payload, operationRefs: [], resultBinding: 'matched' });
+    entities.push({
+      get target() {
+        visits.entities++;
+        return { kind: 'learning-followup', id: followupId };
+      },
+      identityConflicts: [],
+      tombstones: [],
+    });
+    results.push({
+      get attemptId() {
+        visits.results++;
+        return payload.attemptId;
+      },
+      headResults: [{ payload: result }],
+    });
+  }
+  const views = {
+    sourceDigest: 'b'.repeat(64),
+    results,
+    learning: { followups, suppressions: [] },
+  };
+  const record = {
+    ...recordWith(assessment.createAssessmentLibraryV2({ scope })),
+    taken,
+    assessmentReceived: prior,
+  };
+  const snapshot = {
+    policy,
+    replica: { projection: { entities } },
+    documents: [{ collection: 'learner-record', id: 'current', value: record }],
+  };
+  const project = new Function(
+    'Map',
+    'encodeLocalJson',
+    'learning',
+    'received',
+    'assessmentReceivedViews',
+    'parseFormVersion',
+    'assertItemResponse',
+    'keyOf',
+    `
+    const { parseAssessmentLearning } = learning;
+    const { parseAssessmentReceived } = received;
+    ${projection}
+    return projectReceivedAssessments;
+  `,
+  )(
+    ObservedMap,
+    encodeLocalJson,
+    learning,
+    received,
+    () => views,
+    assessment.parseFormVersion,
+    assertItemResponse,
+    (target) => {
+      if (target.label === 'saved') visits.cards++;
+      return keyOf(target);
+    },
+  );
+  const result = project({ snapshot, at: now + 1, ...(saved ? actionResolvers() : {}) }).record
+    .assessmentReceived;
+  assert.equal(result.actions.length, count);
+  assert.equal(result.followups.length, followupCount);
+  const expected = { hidden: 'hidden', pending: 'pending-form', 'saved cards': 'applied' }[path];
+  assert(result.followups.every((row) => row.status === expected));
+  assert(result.actions.every((row) => row.status === (path === 'hidden' ? 'hidden' : 'existing')));
+  return visits;
+}
+for (const path of ['hidden', 'pending', 'saved cards']) {
+  capacityTest(`PR-9 T2d rebuild (${path}) does not rescan every row per entry`, () => {
+    const small = projectionVisits(64, path);
+    const large = projectionVisits(256, path);
+    // Quadrupling input allows eightfold work, including room for sorting, but not sixteenfold.
+    assert(
+      Object.keys(large).every((key) => large[key] <= 8 * small[key]),
+      `64 rows: ${JSON.stringify(small)}, 256 rows: ${JSON.stringify(large)}`,
+    );
+  });
+}
