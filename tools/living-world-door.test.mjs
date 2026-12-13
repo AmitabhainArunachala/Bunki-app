@@ -343,3 +343,70 @@ test('a Living World attempt cannot grade a marked kana word with a contradictor
   );
   assert.equal(result.write, false);
 });
+
+test('room Add preserves a different saved reading even when the named entry has no gloss', async () => {
+  const ctx = fixture();
+  ctx.S.deepWords.清水 = { seq: '1234567', r: other.reading, m: [] };
+  assert.equal(ctx.validDeepWord(ctx.S.deepWords.清水), true);
+
+  await ctx.keepWord(node, node.id, roomOptions);
+  assert.equal(ctx.S.deepWords.清水.r, other.reading);
+});
+
+function queueAgainst(ctx, latest) {
+  ctx.commitStorePatch = async (produce) => {
+    await Promise.resolve();
+    const patch = produce(latest);
+    Object.assign(ctx.S, latest, patch);
+    return true;
+  };
+}
+
+test('starting a word with a page answer must not leave a started row with no answer', async () => {
+  const ctx = fixture();
+  ctx.S.deepWords.清水 = { r: node.reading, m: ['clear water'] };
+  assert.equal(ctx.savedAnswerFor(node).status, 'available');
+  queueAgainst(ctx, { ...ctx.S, deepWords: {} });
+
+  await ctx.toggleTaken(node, node.id);
+  const stranded = ctx.S.taken.filter(
+    (row) => row.started && ctx.savedAnswerFor(row).reason === 'no-record',
+  );
+  assert.deepEqual(
+    Array.from(stranded, (row) => row.id),
+    [],
+  );
+});
+
+test('a keep without a reading can use the answer present only in the latest record', async () => {
+  const ctx = fixture();
+  const latest = { ...ctx.S, deepWords: { 清水: { r: node.reading, m: ['clear water'] } } };
+  assert.equal(ctx.savedAnswerFor(node, latest).status, 'available');
+  queueAgainst(ctx, latest);
+
+  const result = await ctx.keepWord({ t: 'word', id: node.id }, node.id);
+  assert.equal(result.status, 'created', result.reason);
+  assert.equal(ctx.S.taken[0]?.cueReading, node.reading);
+});
+
+test('a deck mark for the sigh フー must not rest the words-layer noun ふう (manner)', () => {
+  const ctx = fixture();
+  const id = 'ふう';
+  const item = { t: 'word', id, label: id, cueReading: id, ts: 42, started: 1 };
+  ctx.D.words[id] = { w: id, r: id, g: 'manner', jlpt: null, k: [], fromText: true };
+  ctx.S.taken = [item];
+  ctx.S.srs[`word:${id}`] = dueCard;
+  ctx.S.stats = {};
+  ctx.dayKey = srsCore.dayOf;
+  ctx.srsNewPerDay = () => 20;
+  ctx.srsReviewsPerDay = () => 200;
+  assert.equal(ctx.savedAnswerFor(item).source, 'words-layer');
+  const deckKey = srsCore.wordIdentity(id, 'フー');
+  assert.notEqual(deckKey, srsCore.wordIdentity(id, item.cueReading));
+  assert.equal(ctx.kanaReadingKey('フー'), ctx.kanaReadingKey(item.cueReading));
+  const due = () => Array.from(ctx.todayQueue(reviewDay).review, (row) => row.id);
+  ctx.localStorage = dailyStorage({});
+  assert.deepEqual(due(), [id]);
+  ctx.localStorage = dailyStorage({ [deckKey]: ['deck:n2'] });
+  assert.deepEqual(due(), [id]);
+});
