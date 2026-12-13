@@ -2807,5 +2807,5 @@ export function runCli(argv = process.argv.slice(2)) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
-  process.exit(runCli());
+  process.exitCode = runCli();
 }
