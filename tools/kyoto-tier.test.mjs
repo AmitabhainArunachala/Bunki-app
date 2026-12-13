@@ -150,7 +150,7 @@ describe('default screen and rendering are separate predicates', () => {
 
   it('keeps a Windows touch laptop classic by default but render-limits its explicit Kyoto choice', async () => {
     const { defaultDevice, decideKyotoTier: decide } = await tier();
-    const laptop = input({ touch: true });
+    const laptop = input({ touch: true, want: 'full' });
     expect(defaultDevice(laptop)).toBe('desktop');
     expect(decide(laptop)).toEqual({ tier: 'light', reason: 'mobile-light' });
   });
