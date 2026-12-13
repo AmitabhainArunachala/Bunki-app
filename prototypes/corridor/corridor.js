@@ -20279,7 +20279,15 @@ function renderMock(main) {
       ),
     );
     if (!D.mock) {
-      const start = () => ensureMockIndex().then(() => render(), () => markMockFailed('index'));
+      const start = (epoch => () => ensureMockIndex().then(
+        () => {
+          if (main.isConnected && S.view === 'mock' && recordEpoch === epoch && recordWritable(epoch)) render();
+        },
+        () => {
+          (D.mockFailed ||= new Set()).add('index');
+          if (main.isConnected && S.view === 'mock' && recordEpoch === epoch && recordWritable(epoch)) render();
+        }
+      ))(recordEpoch);
       if (!mockFailed('index')) {
         start();
         main.append(el('p', 'card-kind', tx('読み込み中…', 'loading…')));
