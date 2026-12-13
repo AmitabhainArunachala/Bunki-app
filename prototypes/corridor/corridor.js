@@ -19423,7 +19423,6 @@ function createAssessmentRoom() {
     reconciliation: () => publishedNoteSnapshot?.assessmentReconciliation,
     undo: async id => {
       const saved = await suppressAssessmentCards({ kind: 'undo', followupId: id });
-      if (!saved) assessmentV2Notice = tx('変更を保存できませんでした。もう一度お試しください。', 'Couldn’t save that change. Please try again.');
       render(); return saved;
     },
     sensei: openAssessmentSensei,

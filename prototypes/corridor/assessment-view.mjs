@@ -260,7 +260,7 @@ export function officialSectionResults(facts, form, scoreItems) {
 export function createAssessmentView(host) {
   // the room opens where the learner last chose to stand; with no choice yet it opens at N2
   let level = host.initialLevel?.() || 'N2', length = 'short', catalog = null, failed = false, loading = false;
-  let selectedId = null, historyOpen = false, notice = null, legacyOpen = false, focusItemId = null;
+  let selectedId = null, undoToken = 0, undoNotice = null, historyOpen = false, notice = null, legacyOpen = false, focusItemId = null;
   let activeAudio = null, audioKey = null, audioUrl = null, audioLoading = false;
   let lifecycle = 0, playbackEpoch = 0, advancingAudio = false, deliveryLoading = false;
   let resumeOnEntry = false, entryResumePending = false;
@@ -1421,8 +1421,9 @@ export function createAssessmentView(host) {
         if (followup.status === 'pending-mapping') main.append(node('p', '', tx('\u4E00部の復習カードを準備中です。結果は保存済みです。', 'Some review cards still need preparation. Your results are safely saved.')));
         if (removableCount) main.append(button(tx('自動追加を取り消す', 'Undo automatic additions'), 'exam-undo-additions', async () => {
           if (!owned() || host.pending()) return; const generation = lifecycle;
-          const ok = await host.undo(followup.id); if (!alive(generation)) return;
-          notice = ok ? currentCount > removableCount
+          const token = ++undoToken;
+          const ok = await host.undo(followup.id); if (!alive(generation) || token !== undoToken) return;
+          notice = undoNotice = ok ? currentCount > removableCount
             ? tx('未学習の自動追加を取り消しました。学習済みの項目は残しています。', 'Automatic additions removed. Items you’ve already studied are kept.')
             : tx('自動追加を取り消しました。結果は保存されています。', 'Automatic additions removed. Your results are still saved.')
             : tx('取り消しを保存できませんでした。もう\u4E00度お試しください。', 'Couldn’t save the removal. Please try again.'); refresh();
@@ -1469,7 +1470,7 @@ export function createAssessmentView(host) {
         () => host.sensei(attempt.attemptId, question.id)));
     }
     main.append(button(tx('模試に戻る', 'Back to tests'), 'exam-done', async () => {
-      selectedId = null; notice = null; await host.dismiss(attempt.attemptId); refresh();
+      selectedId = null; notice = null; undoToken += 1; await host.dismiss(attempt.attemptId); refresh();
     }, 'take'));
   }
   // A window that cannot write the record still owes the learner a room that
@@ -1524,6 +1525,7 @@ export function createAssessmentView(host) {
     },
     open(attemptId, itemId) {
       if (confirmation?.kind === 'start') host.clearStartNotice?.();
+      undoToken += 1; if (owned() && notice === undoNotice) notice = null;
       selectedId = attemptId; focusItemId = itemId || null; whyOpenItemId = null;
       historyOpen = false; legacyOpen = false; confirmation = null;
       if (!selection()) { selectedId = null; focusItemId = null; notice = tx('その問題はもう表示できません。', 'That question is no longer available.'); }
@@ -1539,6 +1541,6 @@ export function createAssessmentView(host) {
     },
     async interrupt() { cancelPendingPlayback(); await suspendAudio(); if (!owned()) return false; return host.action({ kind: 'interruption', reason: 'background' }); },
     async suspend() { cancelPendingPlayback(); await suspendAudio(); resumeOnEntry = true; },
-    dispose() { lifecycle += 1; cancelPendingPlayback(); deliveryLoading = false; entryResumePending = false; whyOpenItemId = null; focusAfterRender = null; stopAudio(); for (const url of imageUrls.values()) URL.revokeObjectURL(url); imageUrls.clear(); for (const url of pageUrls) URL.revokeObjectURL(url); pageUrls.clear(); },
+    dispose() { lifecycle += 1; undoToken += 1; cancelPendingPlayback(); deliveryLoading = false; entryResumePending = false; whyOpenItemId = null; focusAfterRender = null; stopAudio(); for (const url of imageUrls.values()) URL.revokeObjectURL(url); imageUrls.clear(); for (const url of pageUrls) URL.revokeObjectURL(url); pageUrls.clear(); },
   };
 }
