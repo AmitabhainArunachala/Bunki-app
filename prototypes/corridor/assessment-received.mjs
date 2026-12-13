@@ -25,6 +25,8 @@ const fields = (value, required) => insist(value && typeof value === 'object' &&
 const boundedId = (value) => typeof value === 'string' && value.length > 0 && value.length <= 200 && !/\s|[\x00-\x1f\x7f]/u.test(value);
 const pendingStatuses = new Set(['pending-result', 'pending-form', 'pending-review', 'pending-target']);
 
+/** This root is rebuilt from every device's follow-ups, so it grows with the learner's history. Decoding never counts
+ * its follow-ups or actions: a count here would stop the rebuild for good once history passed it. */
 export function parseAssessmentReceived(raw, scope) {
   const root = copy(raw);
   fields(root, ['format', 'v', 'policy', 'scope', 'sourceDigest', 'projectedAt', 'followups', 'actions']);
@@ -32,7 +34,7 @@ export function parseAssessmentReceived(raw, scope) {
   insist(root.format === 'kairo-assessment-received' && root.v === 2 && root.policy === POLICY &&
     Object.values(root.scope).every(boundedId) && (!scope || same(scope, root.scope)) &&
     /^[a-f0-9]{64}$/u.test(root.sourceDigest) && Number.isSafeInteger(root.projectedAt) && root.projectedAt >= 0 &&
-    Array.isArray(root.followups) && root.followups.length <= 1000 && Array.isArray(root.actions) && root.actions.length <= 10_000);
+    Array.isArray(root.followups) && Array.isArray(root.actions));
   const followups = new Set(), actions = new Set();
   for (const entry of root.followups) {
     fields(entry, ['id', 'attemptId', 'attemptRevisionId', 'status', 'form', 'operationRefs']);
