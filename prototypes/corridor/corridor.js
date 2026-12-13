@@ -35006,6 +35006,7 @@ const FLAGSHIP_LIVING = new Set(['清水', '晴天', '感情', '精神', '静か
 
 function livingWorldHost() {
   return {
+    tx: (ja, en) => tx(ja, en),
     getKanji(ch) {
       const rec = D.kanji?.[ch];
       if (!rec) return null;
