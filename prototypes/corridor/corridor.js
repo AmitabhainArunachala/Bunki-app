@@ -26006,8 +26006,12 @@ function savedAnswerFor(item, record = S) {
     const cue = nonEmptyString(row?.cueReading) ? row.cueReading : null;
     // The door mark: a versioned object naming the exact reading of its snapshot. The meaning a door gave (the Living
     // World room's Add) is kept inside it, never in the snapshot's own `m`, which is what lookup and every other reader
-    // of saved snapshots take for a dictionary's meanings. This is the one place that reads it
-    const mark = plainRecord(snap.door) && snap.door.v === 1 && nonEmptyString(snap.r) && snap.door.r === snap.r ? snap.door : null;
+    // of saved snapshots take for a dictionary's meanings. This is the one place that reads it. A mark answers only in
+    // the shape its writer gives it (wordCapturePlan): the reading is kana, and the meanings are a list that holds
+    // strings and nothing else. A restored record's mark in any other shape is no answer
+    const mark = plainRecord(snap.door) && snap.door.v === 1 && nonEmptyString(snap.r) && snap.door.r === snap.r &&
+      READER_KANA.test(snap.r) && Array.isArray(snap.door.m) && snap.door.m.every((meaning) => typeof meaning === 'string')
+      ? snap.door : null;
     const doorMeanings = mark ? nonBlankMeanings(mark.m) : [];
     if (doorMeanings.length) {
       // such an answer is its reading's alone (wordNodeIdentity): a row whose cue reads otherwise contradicts it (a
