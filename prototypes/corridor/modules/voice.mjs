@@ -142,7 +142,15 @@ function recordNoteEditable(view) {
 }
 
 async function recordSha256(value) {
-  const bytes = new TextEncoder().encode(canonicalRecordJson(value));
+  // Match encodeLocalJson: insert keys lexically, then let JSON.stringify emit index keys first.
+  function normalize(item) {
+    if (Array.isArray(item)) return item.map(normalize);
+    if (!plainRecord(item)) return item;
+    const record = Object.create(null);
+    for (const key of Object.keys(item).sort()) record[key] = normalize(item[key]);
+    return record;
+  }
+  const bytes = new TextEncoder().encode(JSON.stringify(normalize(value)));
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
