@@ -19265,29 +19265,59 @@ function suppressAssessmentCards(command, guard = null, onCommitted = null) {
 async function performAssessmentSuppression(command, guard = null, access = null, onCommitted = null) {
   const retryKey = JSON.stringify(command);
   const epoch = recordEpoch;
+  const isUndo = command.kind === 'undo';
   const allowed = () => !access || access();
   if (!recordWritable(epoch) || !allowed()) return false;
+  let request;
   try {
     let remaining;
     do {
       if (!recordWritable(epoch) || !allowed()) return false;
       const retained = assessmentSuppressionRetries.get(retryKey);
-      const request = retained?.epoch === epoch ? retained : {
+      let renewal = null;
+      request = retained?.epoch === epoch ? retained : {
         epoch,
         meta: { changeId: practiceIdentity('assessment-suppress'), occurredAt: new Date().toISOString() },
         input: null,
       };
-      const outcome = await recordApp.suppressAssessmentLearning(request.meta, !access && request.input ? request.input : (snapshot => {
+      if (isUndo && retained === request) {
+        const current = recordApp.current();
+        if (!current || current.status !== 'active' || !current.snapshot) return false;
+        const identity = current.snapshot.identity;
+        if (!identity ||
+            identity.accountId !== request.input.scope.accountId ||
+            identity.learnerId !== request.input.scope.learnerId) return false;
+        if (request.validationRefusal) {
+          if (current.snapshot.revision < request.input.expectedRevision) return false;
+          if (current.snapshot.revision > request.input.expectedRevision) {
+            renewal = request;
+            request = {
+              epoch,
+              meta: { changeId: practiceIdentity('assessment-suppress'), occurredAt: new Date().toISOString() },
+              input: null,
+            };
+          }
+        }
+      }
+      const outcome = await recordApp.suppressAssessmentLearning(request.meta, !access && request.input && !isUndo ? request.input : (snapshot => {
         if (!recordWritable(epoch)) throw new Error('record-owner-changed');
         if (!allowed()) throw new Error('personal-capture-not-allowed');
         // Retries keep their exact command identity while rechecking this overlay visit.
+        const retainedScope = request.input ? request.input.scope : renewal && renewal.input.scope;
+        if (isUndo && retainedScope &&
+            (snapshot.identity.accountId !== retainedScope.accountId ||
+             snapshot.identity.learnerId !== retainedScope.learnerId)) throw new Error('record-owner-changed');
         if (request.input) return request.input;
         guard?.(snapshot.record || {});
         request.input = { expectedRevision: snapshot.revision, scope: snapshot.identity, ...command };
         assessmentSuppressionRetries.set(retryKey, request);
         return request.input;
       }));
-      if (outcome.status !== 'active') { recordFailure(outcome.reason, true); return false; }
+      if (outcome.status !== 'active') {
+        if (isUndo && assessmentSuppressionRetries.get(retryKey) === request) delete request.validationRefusal;
+        recordFailure(outcome.reason, true);
+        return false;
+      }
       assessmentSuppressionRetries.delete(retryKey);
       if (command.kind === 'remove' && typeof onCommitted === 'function') {
         const suppressionId =
@@ -19304,7 +19334,14 @@ async function performAssessmentSuppression(command, guard = null, access = null
       remaining = outcome.learningSuppression.remaining;
     } while (remaining > 0 && recordWritable(epoch) && allowed());
     return recordWritable(epoch) && allowed() && remaining === 0;
-  } catch { return false; }
+  } catch (error) {
+    if (isUndo && request?.epoch === epoch && assessmentSuppressionRetries.get(retryKey) === request) {
+      if (error?.code === 'assessment-store-superseded') assessmentSuppressionRetries.delete(retryKey);
+      else if (error?.code === 'invalid-record') request.validationRefusal = true;
+      else delete request.validationRefusal;
+    }
+    return false;
+  }
 }
 // A download may start a practice run only while the same record and the same door still own the tap.
 function requestOlderSet(setId, all) {
