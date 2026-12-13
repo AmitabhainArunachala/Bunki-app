@@ -1468,6 +1468,7 @@ export function createAssessmentView(host) {
       return true;
     },
     open(attemptId, itemId) {
+      if (confirmation?.kind === 'start') host.clearStartNotice?.();
       selectedId = attemptId; focusItemId = itemId || null; whyOpenItemId = null;
       historyOpen = false; legacyOpen = false; confirmation = null;
       if (!selection()) { selectedId = null; focusItemId = null; notice = tx('その問題はもう表示できません。', 'That question is no longer available.'); }

@@ -1104,7 +1104,7 @@ let assessmentQuestionSourceModule = null;
 let assessmentQuestionReviewOwner = null;
 let assessmentRoom = null;
 let assessmentV2Pending = false;
-let assessmentV2Notice = null;
+let assessmentV2Notice = null, assessmentStartNoticeVersion = 0;
 const assessmentClockSession = `assessment-clock:${crypto.randomUUID()}`;
 let assessmentOpening = false;
 const validatedAssessmentLibraries = new WeakMap();
@@ -19097,11 +19097,13 @@ function assessmentCommand(selected, action, now = Date.now()) {
     clockSessionId: assessmentClockSession, monotonicMs: Math.floor(performance.now()), action };
 }
 function startAssessmentRoom(entry, mode) {
-  return queueAssessmentWork(() => performAssessmentStart(entry, mode));
+  const version = assessmentStartNoticeVersion;
+  return queueAssessmentWork(() => performAssessmentStart(entry, mode, version));
 }
-async function performAssessmentStart(entry, mode) {
+async function performAssessmentStart(entry, mode, version) {
   if (assessmentV2Pending || !recordWritable()) return false;
-  assessmentV2Pending = true; assessmentV2Notice = null;
+  assessmentV2Pending = true;
+  if (version === assessmentStartNoticeVersion) assessmentV2Notice = null;
   if (S.view === 'mock') render();
   const epoch = recordEpoch;
   try {
@@ -19141,6 +19143,7 @@ async function performAssessmentStart(entry, mode) {
       }
     });
     const saved = outcome.outcome === 'published' && outcome.acknowledged;
+    if (version !== assessmentStartNoticeVersion && !saved) return false;
     if (outcome.reason === 'followup-capacity')
       assessmentV2Notice = tx('この記録には、保存できる上限の1,000回分の模試の結果が入っています。新しい模試は始められません。', 'This record already holds the results of 1,000 tests, the most it can keep. A new test can’t be started.');
     else if (outcome.reason === 'followup-over-capacity')
@@ -19152,6 +19155,7 @@ async function performAssessmentStart(entry, mode) {
     if (saved) window.scrollTo(0, 0);
     return saved;
   } catch (error) {
+    if (version !== assessmentStartNoticeVersion) return false;
     assessmentV2Notice = error?.name === 'QuotaExceededError' || error?.message === 'assessment-offline-storage-unavailable'
       ? tx('模試を端末に保存できませんでした。空き容量とブラウザーの保存設定を確認してください。', 'Couldn’t save this test on your device. Check your available space and browser storage settings.')
       : /assessment-(?:form|delivery|media)-changed/u.test(error?.message || '')
@@ -19323,7 +19327,7 @@ function createAssessmentRoom() {
     // the room's own reload keeps unsent drafts exactly as the banner's does
     reload: () => { if (preserveVisibleDrafts()) location.reload(); },
     pending: () => assessmentV2Pending, notice: () => assessmentV2Notice,
-    clearStartNotice: () => { assessmentV2Notice = null; },
+    clearStartNotice: () => { assessmentV2Notice = null; assessmentStartNoticeVersion += 1; },
     library: () => S.assessmentLibraryV2 && { ...S.assessmentLibraryV2,
       attempts: S.assessmentLibraryV2.attempts.filter(attempt => attempt.status === 'in-progress' || assessmentAttemptVisible(attempt.attemptId)) },
     selection: currentAssessmentV2,
