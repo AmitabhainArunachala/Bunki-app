@@ -481,7 +481,18 @@ export function createAssessmentView(host) {
     const sets = older.sets;
     const block = node('section', 'exam-older'); block.dataset.examOlder = level; block.dataset.olderState = older.state;
     block.append(sectionHeading('以前の練習セット', 'Older practice sets'));
-    if (older.state === 'loading') { block.append(node('p', 'exam-status', tx('以前の練習セットを読み込み中…', 'Loading the older practice sets…'))); main.append(block); return; }
+    if (older.state === 'loading') {
+      block.append(node('p', 'exam-status', tx('以前の練習セットを読み込み中…', 'Loading the older practice sets…')));
+      main.append(block);
+      const generation = lifecycle, requested = level;
+      older.settled?.then(() => {
+        if (!alive(generation) || level !== requested || !block.isConnected) return;
+        const fragment = document.createDocumentFragment();
+        renderOlderSets(fragment, hasTests);
+        block.replaceWith(fragment);
+      });
+      return;
+    }
     if (older.state === 'failed') {
       block.append(node('p', 'exam-status', hasTests
         ? tx('以前の練習セットを読み込めませんでした。', 'The older practice sets couldn’t load.')
