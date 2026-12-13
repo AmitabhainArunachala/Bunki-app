@@ -2,8 +2,7 @@
 /* global URL, Buffer */
 import { createHash } from 'node:crypto';
 import {
-  cpSync,
-  existsSync,
+  copyFileSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -13,7 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -186,6 +185,9 @@ const PHOTOS = [
   ],
 ];
 
+const IDENTICAL = SOURCES.filter(([, status]) => status === 'I').map(([name]) => name);
+const DROPPED = SOURCES.filter(([, status]) => status === 'D').map(([name]) => name);
+
 async function provenanceModule() {
   const module = await modulePromise;
   if ('importError' in module) throw module.importError;
@@ -205,9 +207,12 @@ function temporaryRoot() {
 
 function clonePinsRoot() {
   const root = temporaryRoot();
-  const target = join(root, 'prototypes/corridor/world');
-  mkdirSync(dirname(target), { recursive: true });
-  cpSync(WORLD, target, { recursive: true });
+  const source = join(WORLD, 'src');
+  const target = join(root, 'prototypes/corridor/world/src');
+  mkdirSync(target, { recursive: true });
+  for (const name of [...IDENTICAL, 'PROVENANCE.json']) {
+    copyFileSync(join(source, name), join(target, name));
+  }
   return root;
 }
 
@@ -257,11 +262,17 @@ describe('independent Git and camera identities', () => {
     expect(bytes).toEqual(before);
   });
 
+  it.each(IDENTICAL)('independently hashes the complete identical file %s', async (name) => {
+    await provenanceModule();
+    const bytes = readFileSync(join(WORLD, 'src', name));
+    const row = SOURCES.find(([source]) => source === name);
+    expect(sha256(bytes)).toBe(row[3]);
+    expect(blobId(bytes)).toBe(row[2]);
+  });
+
   it('prepends only the exact camera import and preserves every remaining byte', async () => {
     const { transformKyotoCamera: transform } = await provenanceModule();
     const camera = readFileSync(join(WORLD, 'src/camera.js'));
-    expect(sha256(camera)).toBe(SOURCES.find(([name]) => name === 'camera.js')[3]);
-    expect(blobId(camera)).toBe(SOURCES.find(([name]) => name === 'camera.js')[2]);
     const output = transform(camera);
     expect(Buffer.isBuffer(output)).toBe(true);
     expect(output.subarray(0, CAMERA_PREFIX.length)).toEqual(CAMERA_PREFIX);
@@ -272,7 +283,7 @@ describe('independent Git and camera identities', () => {
   it('rejects empty, changed and extended camera inputs', async () => {
     const { transformKyotoCamera: transform } = await provenanceModule();
     const camera = readFileSync(join(WORLD, 'src/camera.js'));
-    const changed = camera.slice();
+    const changed = Buffer.from(camera);
     changed[0] ^= 1;
     expect(() => transform(new Uint8Array())).toThrow();
     expect(() => transform(changed)).toThrow();
@@ -320,8 +331,30 @@ describe('pins-stage provenance', () => {
       ]);
       expect(row.mode).toBe('100644');
       expect(Array.isArray(row.ranges)).toBe(true);
+      for (const range of row.ranges) {
+        expect(Array.isArray(range)).toBe(true);
+        expect(range).toHaveLength(2);
+        const [first, last] = range;
+        expect(Number.isSafeInteger(first) && first >= 1).toBe(true);
+        expect(Number.isSafeInteger(last) && last >= first).toBe(true);
+      }
       expect(typeof row.reason).toBe('string');
     }
+    expect(record).toEqual(JSON.parse(readFileSync(join(WORLD, 'src/PROVENANCE.json'), 'utf8')));
+  });
+
+  it('pins the exact camera transform row, path, hashes and LF prefix', async () => {
+    const { verifyKyotoSources: verify } = await provenanceModule();
+    const record = verify(REPO, 'pins');
+    expect(record.transforms).toEqual([
+      {
+        name: 'camera-window-v1',
+        path: destination('camera.js'),
+        before: SOURCES.find(([name]) => name === 'camera.js')[3],
+        after: '3129ce61a430d6c6ce285fdc98593be7bb96b95ef757ed4f33cda33851847276',
+        prefix: CAMERA_PREFIX.toString('ascii'),
+      },
+    ]);
   });
 
   it('requires exactly the four identical destinations and no dropped or adapted destination at pins', async () => {
@@ -338,16 +371,18 @@ describe('pins-stage provenance', () => {
     expect(record.sources.filter((row) => row.status === 'C')).toHaveLength(8);
   });
 
-  it('returns all eleven independent photo pins without reading photograph bytes', async () => {
+  it('returns all eleven exact independent photo pin rows', async () => {
     const { verifyKyotoSources: verify } = await provenanceModule();
     const record = verify(REPO, 'pins');
     expect(record.photos.map((row) => [row.name, row.blob, row.sha256])).toEqual(PHOTOS);
-    expect(existsSync(join(WORLD, 'approved-photos'))).toBe(false);
+    for (const row of record.photos)
+      expect(Object.keys(row).sort()).toEqual(['blob', 'name', 'sha256']);
   });
 
   it.each(['full', 'complete'])('refuses stage %s before those files exist', async (stage) => {
     const { verifyKyotoSources: verify } = await provenanceModule();
-    expect(() => verify(REPO, stage)).toThrow();
+    const root = clonePinsRoot();
+    expect(() => verify(root, stage)).toThrow();
   });
 
   it('rejects a changed identical file even when the mutable record is changed to agree', async () => {
@@ -367,36 +402,117 @@ describe('pins-stage provenance', () => {
     expect(() => verify(root, 'pins')).toThrow();
   });
 
-  it('rejects a missing identical destination', async () => {
+  it.each(IDENTICAL)('rejects missing identical destination %s', async (name) => {
     const { verifyKyotoSources: verify } = await provenanceModule();
     const root = clonePinsRoot();
-    unlinkSync(join(root, destination('palette.js')));
+    unlinkSync(join(root, destination(name)));
     expect(() => verify(root, 'pins')).toThrow();
   });
 
-  it('rejects a present dropped destination', async () => {
+  it.each(IDENTICAL)('rejects altered identical destination %s', async (name) => {
     const { verifyKyotoSources: verify } = await provenanceModule();
     const root = clonePinsRoot();
-    writeFileSync(join(root, destination('audio.js')), 'dropped code must not return\n');
+    const file = join(root, destination(name));
+    const changed = Buffer.from(readFileSync(file));
+    changed[0] ^= 1;
+    writeFileSync(file, changed);
     expect(() => verify(root, 'pins')).toThrow();
   });
 
-  it('rejects an unsorted source array', async () => {
+  it.each(DROPPED)('rejects present dropped destination %s', async (name) => {
+    const { verifyKyotoSources: verify } = await provenanceModule();
+    const root = clonePinsRoot();
+    writeFileSync(join(root, destination(name)), 'dropped code must not return\n');
+    expect(() => verify(root, 'pins')).toThrow();
+  });
+
+  it.each([
+    ['an unsorted source array', (record) => record.sources.reverse()],
+    [
+      'a duplicate source row',
+      (record) => {
+        record.sources[1] = record.sources[0];
+      },
+    ],
+    [
+      'a wrong schema version',
+      (record) => {
+        record.schemaVersion = 2;
+      },
+    ],
+    [
+      'an extra top-level field',
+      (record) => {
+        record.extra = true;
+      },
+    ],
+    [
+      'an extra source field',
+      (record) => {
+        record.sources[0].extra = true;
+      },
+    ],
+    [
+      'record-only source hash tampering',
+      (record) => {
+        record.sources.find((row) => row.path === 'src/camera.js').sha256 = '0'.repeat(64);
+      },
+    ],
+    [
+      'an extra photo field',
+      (record) => {
+        record.photos[0].bytes = 1;
+      },
+    ],
+    [
+      'a duplicate photo row',
+      (record) => {
+        record.photos[1] = record.photos[0];
+      },
+    ],
+    ['an incomplete photo pin list', (record) => record.photos.pop()],
+    [
+      'a missing camera transform',
+      (record) => {
+        record.transforms = [];
+      },
+    ],
+    [
+      'a false camera transform prefix',
+      (record) => {
+        record.transforms[0].prefix = 'x';
+      },
+    ],
+    [
+      'a false camera transform path',
+      (record) => {
+        record.transforms[0].path = destination('palette.js');
+      },
+    ],
+    [
+      'a zero range start',
+      (record) => {
+        record.sources.find((row) => row.path === 'src/camera.js').ranges = [[0, 1]];
+      },
+    ],
+    [
+      'a reversed range',
+      (record) => {
+        record.sources.find((row) => row.path === 'src/camera.js').ranges = [[2, 1]];
+      },
+    ],
+    [
+      'a noninteger range',
+      (record) => {
+        record.sources.find((row) => row.path === 'src/camera.js').ranges = [[1.5, 2]];
+      },
+    ],
+  ])('rejects %s', async (_name, mutate) => {
     const { verifyKyotoSources: verify } = await provenanceModule();
     const root = clonePinsRoot();
     const recordPath = provenanceFile(root);
     const record = JSON.parse(readFileSync(recordPath, 'utf8'));
-    record.sources.reverse();
-    writeFileSync(recordPath, JSON.stringify(record));
-    expect(() => verify(root, 'pins')).toThrow();
-  });
-
-  it('rejects an incomplete photo pin list', async () => {
-    const { verifyKyotoSources: verify } = await provenanceModule();
-    const root = clonePinsRoot();
-    const recordPath = provenanceFile(root);
-    const record = JSON.parse(readFileSync(recordPath, 'utf8'));
-    record.photos.pop();
+    mutate(record);
     writeFileSync(recordPath, JSON.stringify(record));
     expect(() => verify(root, 'pins')).toThrow();
   });
@@ -451,6 +567,52 @@ describe('approved photo pack negatives with synthetic bytes', () => {
     }
   });
 
+  it.each([
+    [
+      'a wrong schema version',
+      (pack) => {
+        pack.schemaVersion = 2;
+      },
+    ],
+    [
+      'an extra top-level key',
+      (pack) => {
+        pack.extra = true;
+      },
+    ],
+    [
+      'a missing commit',
+      (pack) => {
+        delete pack.commit;
+      },
+    ],
+    [
+      'a missing file list',
+      (pack) => {
+        delete pack.files;
+      },
+    ],
+    [
+      'an extra file-row key',
+      (pack) => {
+        pack.files[0].extra = true;
+      },
+    ],
+    [
+      'an unverifiable nonempty clearance reference',
+      (pack) => {
+        pack.clearanceRef = 'not a resolvable owner decision';
+      },
+    ],
+  ])('rejects %s', async (_name, mutate) => {
+    const { readKyotoPhotoPack: read } = await provenanceModule();
+    const root = temporaryRoot();
+    const pack = syntheticPack();
+    mutate(pack);
+    writePack(root, pack);
+    expect(() => read(root)).toThrow();
+  });
+
   it.each(['source', 'distribution', 'derivatives'])(
     'rejects missing approval for %s',
     async (name) => {
@@ -484,15 +646,36 @@ describe('approved photo pack negatives with synthetic bytes', () => {
     const { readKyotoPhotoPack: read } = await provenanceModule();
     const manifest = temporaryRoot();
     const manifestDirectory = writePack(manifest);
+    const manifestBytes = readFileSync(join(manifestDirectory, 'pack.json'));
     unlinkSync(join(manifestDirectory, 'pack.json'));
-    writeFileSync(join(manifestDirectory, 'actual.json'), JSON.stringify(syntheticPack()));
-    symlinkSync(join(manifestDirectory, 'actual.json'), join(manifestDirectory, 'pack.json'));
+    writeFileSync(join(manifest, 'actual.json'), manifestBytes);
+    symlinkSync(join(manifest, 'actual.json'), join(manifestDirectory, 'pack.json'));
     expect(() => read(manifest)).toThrow();
     const sibling = temporaryRoot();
     const siblingDirectory = writePack(sibling);
     unlinkSync(join(siblingDirectory, PHOTOS[0][0]));
     symlinkSync(join(siblingDirectory, PHOTOS[1][0]), join(siblingDirectory, PHOTOS[0][0]));
     expect(() => read(sibling)).toThrow();
+  });
+
+  it('rejects a symlinked pack directory', async () => {
+    const { readKyotoPhotoPack: read } = await provenanceModule();
+    const source = temporaryRoot();
+    const sourceDirectory = writePack(source);
+    const linked = temporaryRoot();
+    const world = join(linked, 'prototypes/corridor/world');
+    mkdirSync(world, { recursive: true });
+    symlinkSync(sourceDirectory, join(world, 'approved-photos'), 'dir');
+    expect(() => read(linked)).toThrow();
+  });
+
+  it('rejects a nonregular sibling file', async () => {
+    const { readKyotoPhotoPack: read } = await provenanceModule();
+    const root = temporaryRoot();
+    const directory = writePack(root);
+    unlinkSync(join(directory, PHOTOS[0][0]));
+    mkdirSync(join(directory, PHOTOS[0][0]));
+    expect(() => read(root)).toThrow();
   });
 
   it('rejects wrong row bytes, blob and SHA-256 values', async () => {
