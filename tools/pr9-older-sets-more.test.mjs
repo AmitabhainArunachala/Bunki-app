@@ -58,7 +58,10 @@ test('M1 every practice form is titled by the set, accepted, with a distinct rev
     const practice = older.olderSetPracticeForm(set);
     assert.equal(practice.title, set.title.en, `title of ${set.setId}`);
     assert.ok(!practice.title.includes('unreviewed'), `${set.setId} still says "unreviewed"`);
-    assert.ok(!practice.title.includes('short practice'), `${set.setId} still says "short practice"`);
+    assert.ok(
+      !practice.title.includes('short practice'),
+      `${set.setId} still says "short practice"`,
+    );
     assert.deepEqual(v2.parseFormVersion(clone(practice)), practice, `${set.setId} parser refuses`);
     revisions.add(practice.revisionId);
   }
@@ -70,10 +73,9 @@ test('M2 start: mode and editorialAtStart are refused; priorExposure reaches the
   assert.throws(() => older.startOlderSetPractice(empty(), n5, { ...start, mode: 'timed' }), {
     code: 'invalid-options',
   });
-  assert.throws(
-    () => older.startOlderSetPractice(empty(), n5, { ...start, editorialAtStart }),
-    { code: 'invalid-options' },
-  );
+  assert.throws(() => older.startOlderSetPractice(empty(), n5, { ...start, editorialAtStart }), {
+    code: 'invalid-options',
+  });
   const library = older.startOlderSetPractice(empty(), n5, { ...start, priorExposure: 'reported' });
   const { attempt } = v2.selectAssessmentV2(library);
   assert.equal(attempt.mode, 'practice');
