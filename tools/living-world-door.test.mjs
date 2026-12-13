@@ -1,5 +1,7 @@
 /* global process */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { URL } from 'node:url';
 import vm from 'node:vm';
 import { corridorDeclarations } from './corridor-declarations.mjs';
 import { resolveLivingEntry } from '../prototypes/corridor/living-world/lw-data.mjs';
@@ -22,6 +24,9 @@ const source = [
     'wordCaptureState',
     'toggleTaken',
     'wordPresentationKey',
+    'listReading',
+    'listGloss',
+    'listToMarkdown',
   ]),
   corridorDeclarations('modules/study-host.mjs', ['presentReviewAnswer', 'reviewAnswerAvailable']),
   corridorDeclarations('corridor.js', [
@@ -36,6 +41,8 @@ const source = [
     'validSourceContextRef',
     'validTakenItem',
     'validDeepWord',
+    'validInstant',
+    'validStoredCard',
     'srsKey',
     'NODE_KIND',
     'READER_KANA',
@@ -60,6 +67,13 @@ const source = [
     'assertWordAnswerPresented',
     'srsWordAnswerIdentity',
     'srsWordRests',
+    'srsNewCards',
+    'srsDoneMemo',
+    'srsReviewsDoneToday',
+    'SRS_LEARN_AHEAD_MS',
+    'todayQueue',
+    'livingWorldHost',
+    'hookCardFacts',
   ]),
 ].join('\n');
 
@@ -169,4 +183,163 @@ test('Review and other decks use the same reading for the daily answer mark', as
     },
     { reserved: sameKey, sameWordRestsInDeck: true, otherReadingHidesCard: false },
   );
+});
+
+// Run the queued producer with the durable roots, leaving lookup on the page's older roots.
+function queuedKeep(ctx, latest, target, options = {}) {
+  const patch = ctx.captureStorePatch(latest, target, target.id, 123, null, {
+    promote: false,
+    doorReading: true,
+    ...options,
+  });
+  return { ...latest, ...patch };
+}
+
+test('room Add completes a matching row saved after the page was read', () => {
+  const ctx = fixture();
+  const row = { t: 'word', id: node.id, label: node.id, cueReading: node.reading, ts: 42 };
+  const latest = { ...ctx.S, taken: [row], deepWords: { 清水: { r: node.reading, m: [] } } };
+  const next = queuedKeep(ctx, latest, node, roomOptions);
+  assert.deepEqual(globalThis.structuredClone(next.taken), [row]);
+  assert.equal(next.deepWords.清水.door?.m?.[0], entry.meaning);
+});
+
+test('room Add supplies its own meaning when only the stale page has a snapshot', async () => {
+  const ctx = await savedRoomWord();
+  await ctx.toggleTaken(node, node.id);
+  const latest = { ...ctx.S, taken: [], deepWords: {} };
+  const next = queuedKeep(ctx, latest, node, roomOptions);
+  assert.equal(next.taken.length, 1);
+  assert.deepEqual([...next.deepWords.清水.m], []);
+  assert.equal(ctx.savedAnswerFor(next.taken[0], next).meanings[0], entry.meaning);
+});
+
+test('a keep without a reading cannot overwrite the latest reading with the page reading', () => {
+  const ctx = fixture();
+  ctx.S.deepWords.清水 = { r: other.reading, m: [] };
+  const latest = { ...ctx.S, deepWords: { 清水: { r: node.reading, m: [] } } };
+  const next = queuedKeep(ctx, latest, { t: 'word', id: node.id });
+  assert.deepEqual([next.deepWords.清水.r, next.taken[0].cueReading], [node.reading, node.reading]);
+});
+
+test('a failed keep with no reading, snapshot or dictionary leaves no stranded row', async () => {
+  const ctx = fixture();
+  const result = await ctx.keepWord({ t: 'word', id: node.id }, node.id);
+  assert.ok(['held', 'failed'].includes(result.status));
+  assert.deepEqual(
+    Array.from(ctx.S.taken, (row) => row.id),
+    [],
+  );
+});
+
+test('a restored mark with a whitespace-only reading cannot authorise grading', () => {
+  const ctx = fixture();
+  const item = { t: 'word', id: node.id, label: node.id, ts: 42, started: 1 };
+  ctx.S.taken = [item];
+  ctx.S.deepWords.清水 = { r: ' ', m: [], door: { v: 1, r: ' ', m: [entry.meaning] } };
+  const rv = { queue: [item], ix: 0, revealed: true };
+  ctx.presentReviewAnswer(rv, ctx.S);
+  assert.throws(() => ctx.assertWordAnswerPresented(rv, item, ctx.S), /word-answer-unavailable/);
+});
+
+test('a restored mark with a mixed-type meaning list cannot authorise grading', async () => {
+  const ctx = await savedRoomWord();
+  const item = { ...ctx.S.taken[0], started: 1 };
+  ctx.S.taken = [item];
+  ctx.S.deepWords.清水.door.m = [4, entry.meaning, false];
+  const rv = { queue: [item], ix: 0, revealed: true };
+  ctx.presentReviewAnswer(rv, ctx.S);
+  assert.throws(() => ctx.assertWordAnswerPresented(rv, item, ctx.S), /word-answer-unavailable/);
+});
+
+test('one saved card produces one Markdown list item even with a multiline mark', async () => {
+  const ctx = await savedRoomWord();
+  ctx.dayKey = () => '2026-12-12';
+  ctx.S.deepWords.清水.door.m = ['spring\n- 別の語'];
+  const note = ctx.listToMarkdown('Review', ctx.S.taken);
+  assert.equal(note.split('\n').filter((line) => line.startsWith('- ')).length, 1, note);
+});
+
+function deckWord(id, term) {
+  const url = new URL(`../prototypes/corridor/decks/${id}/deck.json`, import.meta.url);
+  return JSON.parse(readFileSync(url, 'utf8')).words.find((word) => word.term === term);
+}
+
+const reviewDay = new Date(2026, 11, 12, 11);
+const dueCard = {
+  state: 2,
+  due: '2026-12-11T00:00:00.000Z',
+  last_review: '2026-12-09T00:00:00.000Z',
+  stability: 2,
+  difficulty: 4,
+  elapsed_days: 2,
+  scheduled_days: 2,
+  reps: 3,
+  lapses: 0,
+  learning_steps: 0,
+};
+
+function dailyStorage(words) {
+  const record = { day: '2026-12-12', words };
+  return { getItem: (key) => (key === srsCore.ANSWERED_KEY ? JSON.stringify(record) : null) };
+}
+
+test('a deck answer rests the same saved reading with an alternate long-vowel spelling', () => {
+  const ctx = fixture();
+  const word = deckWord('kotoba-master', 'ぎいぎい');
+  const item = {
+    t: 'word',
+    id: word.term,
+    label: word.term,
+    cueReading: 'ギーギー',
+    ts: 42,
+    started: 1,
+  };
+  ctx.S.taken = [item];
+  ctx.S.deepWords[item.id] = { r: item.cueReading, m: ['with a (heavy) creak'] };
+  ctx.S.srs[`word:${item.id}`] = dueCard;
+  ctx.S.stats = {};
+  ctx.dayKey = srsCore.dayOf;
+  ctx.srsNewPerDay = () => 20;
+  ctx.srsReviewsPerDay = () => 200;
+  assert.equal(ctx.validStoredCard(dueCard), true);
+  assert.equal(ctx.kanaReadingKey(word.reading), ctx.kanaReadingKey(item.cueReading));
+  const deckKey = srsCore.wordIdentity(word.term, word.reading);
+  ctx.localStorage = dailyStorage({ [deckKey]: ['deck:kotoba-master'] });
+  assert.deepEqual(
+    Array.from(ctx.todayQueue(reviewDay).review, (row) => row.id),
+    [],
+  );
+});
+
+test('a Living World attempt cannot grade a marked kana word with a contradictory row cue', () => {
+  const ctx = fixture();
+  const id = 'はじめて';
+  const key = `word:${id}`;
+  ctx.D.words[id] = { w: id, r: id, g: '', jlpt: null, k: [], fromText: true };
+  const room = resolveLivingEntry(id, ctx.livingWorldHost());
+  const task = { kind: 'word', term: room.term, reading: room.reading };
+  const row = { t: 'word', id, label: id, cueReading: 'べつ', ts: 42, started: 1 };
+  ctx.S.taken = [row];
+  ctx.S.deepWords[id] = { r: id, m: [], door: { v: 1, r: id, m: ['for the first time'] } };
+  ctx.S.srs[key] = dueCard;
+  assert.equal(ctx.savedAnswerFor(row).reason, 'reading-conflict');
+  // Follow reportHookAttempt's binding and decision without publishing a grade.
+  const bound = srsCore.bindTarget(task, null, ctx.hookCardFacts(ctx.S, task, key));
+  const record = bound.eligible ? ctx.S.srs[bound.key] : null;
+  const result = srsCore.decideReview(
+    {
+      kind: 'attempt',
+      surface: 'world:living-world',
+      item: task,
+      tests: 'reading',
+      answer: { rating: 3 },
+      revealed: true,
+      answeredAt: reviewDay.getTime(),
+      help: [],
+    },
+    record && { ...record, due: new Date(record.due), last_review: new Date(record.last_review) },
+    { now: reviewDay },
+  );
+  assert.equal(result.write, false);
 });
