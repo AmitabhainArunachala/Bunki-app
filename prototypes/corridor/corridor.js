@@ -19190,11 +19190,20 @@ async function performAssessmentV2(action) {
         after.attempt.revisionId === selected.attempt.revisionId) return true;
     if (after.attempt.status !== 'in-progress') {
       const { now, ...input } = command;
-      const request = assessmentFinalizationRetry?.epoch === epoch ? assessmentFinalizationRetry : {
+      const retry = assessmentFinalizationRetry;
+      const current = retry && recordApp.current();
+      const reusable = retry && retry.epoch === epoch && current.status === 'active' &&
+        retry.input.scope.accountId === input.scope.accountId && retry.input.scope.learnerId === input.scope.learnerId &&
+        current.snapshot.identity.accountId === retry.input.scope.accountId && current.snapshot.identity.learnerId === retry.input.scope.learnerId &&
+        retry.input.attemptId === input.attemptId && retry.input.expectedRevisionId === input.expectedRevisionId &&
+        retry.input.clockSessionId === input.clockSessionId && retry.input.expectedRevision === current.snapshot.revision &&
+        JSON.stringify(retry.input.action) === JSON.stringify(input.action);
+      // Keep the original time only for an identical retry after precommit rejection.
+      const request = reusable ? retry : {
         epoch, meta: { changeId: practiceIdentity('assessment-finalize'), occurredAt: new Date(now).toISOString() }, input: null };
       const outcome = await recordApp.finalizeAssessment(request.meta, request.input || (snapshot => {
         if (!recordWritable(epoch)) throw new Error('record-owner-changed');
-        request.input = { ...input, expectedRevision: snapshot.revision };
+        request.input = structuredClone({ ...input, expectedRevision: snapshot.revision });
         assessmentFinalizationRetry = request;
         return request.input;
       }));
