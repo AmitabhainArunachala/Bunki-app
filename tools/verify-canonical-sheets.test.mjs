@@ -2999,6 +2999,92 @@ describe('5. Packaged standalone `file://` & warmed offline PWA canonical sheet 
     }
   }, 60000);
 
+  it('Living World offers Add on a return visit to repair a stranded 清水 without grading it', async () => {
+    const context = await browser.newContext({ offline: true, serviceWorkers: 'block' });
+    try {
+      // The file bundle omits the room. Fulfil its modules from the packaged site on disk.
+      await context.route('**/*', (route) => {
+        const url = new globalThis.URL(route.request().url());
+        const file = resolve(stagedDir, '.' + decodeURIComponent(url.pathname));
+        if (
+          url.origin !== stagedBaseUrl ||
+          !file.startsWith(join(stagedDir, '/')) ||
+          !existsSync(file)
+        ) {
+          return route.abort();
+        }
+        return route.fulfill({ path: file, contentType: MIME[extname(file)] });
+      });
+      await context.addInitScript(() => {
+        window.HTMLMediaElement.prototype.play = async () => {};
+        if (window.speechSynthesis) window.speechSynthesis.speak = () => {};
+      });
+      const page = await context.newPage();
+      const room = page.locator('.lw-dialog');
+      const enter = async () => {
+        await page.waitForFunction(() => document.body.dataset.ready === '1');
+        await page.evaluate(() =>
+          window.dispatchEvent(
+            new window.CustomEvent('bunki:sky-dive', { detail: { text: '清' } }),
+          ),
+        );
+        await room.locator('[data-act="to-master"]:visible').first().waitFor();
+      };
+      await page.goto(stagedBaseUrl + '/index.html');
+      await enter();
+      // Reproduce the record left behind by the failed Add on the first visit.
+      const stranded = {
+        from: null,
+        id: '清水',
+        kind: '語',
+        kindEn: 'word',
+        label: '清水',
+        t: 'word',
+        ts: 1797107098895,
+      };
+      const seeded = await page.evaluate(
+        (row) => window.__BUNKI_STUDY_BRIDGE__.commitStorePatch(() => ({ taken: [row] })),
+        stranded,
+      );
+      expect(seeded).toBe(true);
+      await page.reload();
+      await enter();
+      const before = await readAppRecord(page);
+      expect(before.taken).toStrictEqual([stranded]);
+      expect(before.deepWords?.清水).toBeUndefined();
+      expect(before.srs).toEqual({});
+      expect(before.revlog).toEqual([]);
+
+      await room.locator('[data-act="to-master"]:visible').first().click();
+      await room.locator('[data-el="s1-choices"] button').filter({ hasText: '氵' }).click();
+      await room.locator('[data-act="s2-next"]').click();
+      const input = room.locator('[data-el="s3-input"]');
+      await input.waitFor();
+      expect(await room.locator('[data-el="s3-word"]').innerText()).toBe('清水');
+      await input.fill('しみず');
+      await input.press('Enter');
+      // The summary is populated only after the real report has settled.
+      await room.locator('[data-el="s4-summary"]').filter({ hasText: '清水' }).waitFor();
+      const add = room.locator('[data-act="enroll-srs"]');
+      expect(await add.isVisible(), 'Add must be offered for the stranded word').toBe(true);
+      expect(await add.innerText()).toContain('清水');
+      expect(await readAppRecord(page)).toEqual(before);
+      await add.click();
+      await add.waitFor({ state: 'hidden' });
+
+      const repaired = await readAppRecord(page);
+      expect(repaired.taken).toStrictEqual([{ ...stranded, cueReading: 'しみず' }]);
+      expect(repaired.deepWords.清水.r).toBe('しみず');
+      expect(repaired.srs).toEqual({});
+      expect(repaired.revlog).toEqual([]);
+      await page.reload();
+      await page.waitForFunction(() => document.body.dataset.ready === '1');
+      expect(await readAppRecord(page)).toEqual(repaired);
+    } finally {
+      await context.close();
+    }
+  }, 180000);
+
   it('opens unstroked Wall kanji (丐) and canonical WordSheet (会う) cleanly in packaged standalone `file://`', async () => {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();

@@ -29075,7 +29075,12 @@ function hookCardFacts(latest, item, key) {
   const id = key.slice(colon + 1);
   if (!(latest.taken || []).some((row) => row.t === t && row.id === id) || latest.suspended?.[key]) return null;
   if (item.kind !== 'word') return { enrolled: true, reading: null, sameEntry: true };
-  const reading = D.dict?.[id]?.r || savedAnswerFor({ t: 'word', id }, latest)?.reading || null;
+  const answer = savedAnswerFor({ t: 'word', id }, latest);
+  // a stranded word row (no answer from anywhere, no cue reading, never studied: wordCapturePlan's `complete`) is no card
+  // a reading can be checked against. It binds as not on the schedule, so a surface offers its keep, which completes it
+  const row = latest.taken.find((entry) => entry.t === t && entry.id === id);
+  if (answer?.reason === 'no-record' && !nonEmptyString(row.cueReading) && !wordStudied(latest, id)) return null;
+  const reading = D.dict?.[id]?.r || answer?.reading || null;
   // a task naming a dictionary entry must name the card's saved one; a task naming none takes the saved identity
   const sameEntry = item.seq == null ? true
     : sameWordIdentity(wordNodeIdentity({ t: 'word', id, seq: String(item.seq), reading: item.reading }, latest), wordCardIdentity(latest, id));
