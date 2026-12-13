@@ -2942,6 +2942,120 @@ describe('5. Packaged standalone `file://` & warmed offline PWA canonical sheet 
     60000,
   );
 
+  it.each([
+    ['清水', 'しみず', '氵'],
+    ['晴天', 'せいてん', '日'],
+  ])(
+    'room Add keeps the saved answer gradable in Review for %s',
+    async (term, reading, radical) => {
+      const context = await browser.newContext({
+        offline: true,
+        serviceWorkers: 'block',
+        viewport: { width: 1280, height: 800 },
+        locale: 'en-US',
+      });
+      try {
+        await context.addInitScript(() => {
+          window.HTMLMediaElement.prototype.play = async () => {};
+          if (window.speechSynthesis) window.speechSynthesis.speak = () => {};
+        });
+        await context.route('**/*', (route) => {
+          const url = new globalThis.URL(route.request().url());
+          const file = resolve(stagedDir, '.' + decodeURIComponent(url.pathname));
+          if (
+            url.origin !== stagedBaseUrl ||
+            !file.startsWith(join(stagedDir, '/')) ||
+            !existsSync(file)
+          )
+            return route.abort();
+          return route.fulfill({ path: file, contentType: MIME[extname(file)] });
+        });
+        const page = await context.newPage();
+        const ready = () => page.waitForFunction(() => document.body.dataset.ready === '1');
+        await page.goto(stagedBaseUrl + '/index.html');
+        await ready();
+
+        await page.evaluate(
+          (text) =>
+            window.dispatchEvent(new window.CustomEvent('bunki:sky-dive', { detail: { text } })),
+          term,
+        );
+        const dialog = page.locator('.lw-dialog');
+        await dialog.locator('[data-act="to-master"]:visible').first().click();
+        await dialog.locator('[data-el="s1-choices"] button').filter({ hasText: radical }).click();
+        await dialog.locator('[data-act="s2-next"]:visible').click();
+        await dialog.locator('[data-el="s3-word"]').waitFor({ state: 'visible' });
+        expect(await dialog.locator('[data-el="s3-word"]').isVisible()).toBe(true);
+        expect(await dialog.locator('[data-el="s3-word"]').innerText()).toBe(term);
+        const roomMeaning = (await dialog.locator('[data-el="s3-mean"]').innerText()).trim();
+        if (term === '清水') expect(roomMeaning).toBe('pure spring water');
+        const input = dialog.locator('[data-el="s3-input"]');
+        await input.fill(reading);
+        await input.press('Enter');
+        const enroll = dialog.locator('[data-act="enroll-srs"]:visible');
+        await enroll.waitFor({ state: 'visible' });
+        await enroll.click();
+        await enroll.waitFor({ state: 'hidden' });
+
+        await page.reload();
+        await ready();
+        const saved = await readAppRecord(page);
+        const savedWords = saved.taken.filter((row) => row.t === 'word' && row.id === term);
+        expect(savedWords).toHaveLength(1);
+        expect(savedWords[0].started).toBeUndefined();
+        expect(saved.srs).toEqual({});
+        expect(saved.revlog).toEqual([]);
+        if (term === '清水') {
+          expect(saved.deepWords[term].r).toBe(reading);
+          expect.soft(saved.deepWords[term].m, 'dictionary meanings').toEqual([]);
+          expect.soft(saved.deepWords[term].door, 'saved room answer').toEqual({
+            v: 1,
+            r: reading,
+            m: [roomMeaning],
+          });
+        } else {
+          expect(saved.deepWords?.[term]).toBeUndefined();
+        }
+
+        await page.locator('#ginga-symbol').waitFor();
+        await page.locator('#home-review').first().click();
+        await page.locator('#tab-today').first().click();
+        const start = page.locator(`[data-srs-start="word:${term}"]`).first();
+        await start.click();
+        await start.waitFor({ state: 'hidden' });
+        await page.locator('#review-start').click();
+        const face = page.locator('.review-face').first();
+        await face.waitFor({ state: 'visible' });
+        expect(await face.innerText()).toContain(term);
+        expect(
+          await page.locator('#review-answer-unavailable').count(),
+          'Review must be gradable',
+        ).toBe(0);
+        await page.locator('#reveal').click();
+        await page.locator('.grade-row .grade.g-good').waitFor({ state: 'visible' });
+        expect(await face.innerText()).toContain(reading);
+        if (term === '清水') {
+          expect(await face.innerText()).toContain(roomMeaning);
+        } else {
+          expect(await face.innerText()).toContain('fine weather');
+          expect(await face.innerText()).not.toContain(roomMeaning);
+        }
+        const good = page.locator('.grade-row .grade.g-good');
+        expect(await good.isEnabled()).toBe(true);
+        await good.click();
+        await expect
+          .poll(async () => (await readAppRecord(page)).revlog.length, { timeout: 10000 })
+          .toBe(1);
+        const after = await readAppRecord(page);
+        expect(after.revlog[0].slice(1, 3)).toEqual(['word:' + term, 3]);
+        expect(after.srs['word:' + term]).toBeDefined();
+      } finally {
+        await context.close();
+      }
+    },
+    180000,
+  );
+
   it('standalone keepWord repairs a stranded 清水 without replacing or starting it', async () => {
     const context = await browser.newContext({ offline: true, serviceWorkers: 'block' });
     try {
