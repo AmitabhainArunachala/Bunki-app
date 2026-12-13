@@ -19321,8 +19321,11 @@ function createAssessmentRoom() {
     olderSets: (level) => {
       if (D.mock) return { state: 'ready', sets: D.mock.filter((set) => set.level === level) };
       if (mockFailed('index')) return { state: 'failed', sets: [] };
-      if (!D.mockLoading) ensureMockIndex().then(() => { if (S.view === 'mock') render(); }, () => { markMockFailed('index'); if (S.view === 'mock') render(); });
-      return { state: 'loading', sets: [] };
+      const settled = ensureMockIndex().then(
+        () => {},
+        () => { (D.mockFailed ||= new Set()).add('index'); },
+      );
+      return { state: 'loading', sets: [], settled };
     },
     retryOlderIndex: () => { D.mockFailed?.delete('index'); render(); },
     olderSetFailed: (setId) => mockFailed(setId),
