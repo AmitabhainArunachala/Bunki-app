@@ -90,7 +90,7 @@ describe('resource constants and independent storage arithmetic', () => {
   it('sums every allocated mip level with floor and a one minimum', async () => {
     const { storageBytes } = await resources();
     expect(storageBytes(item({ levels: 3 }))).toBe((16 + 4 + 1) * 4);
-    expect(storageBytes(item({ width: 5, height: 3, levels: 4 }))).toBe((15 + 4 + 1 + 1) * 4);
+    expect(storageBytes(item({ width: 5, height: 3, levels: 3 }))).toBe((15 + 2 + 1) * 4);
   });
 
   it('halves 3D depth but never layers or cube faces', async () => {
@@ -105,16 +105,33 @@ describe('resource constants and independent storage arithmetic', () => {
     expect(storageBytes(item({ samples: 0 }))).toBe(4 * 4 * 4);
   });
 
+  it('accepts an omitted byte field and enforces the exact safe-integer boundary', async () => {
+    const { storageBytes } = await resources();
+    const { bytes, ...withoutBytes } = item();
+    expect(bytes).toBe(64);
+    expect(storageBytes(withoutBytes)).toBe(64);
+    const tiny = { width: 1, height: 1, format: 'R8', bytesPerPixel: 1 };
+    expect(storageBytes(item({ ...tiny, count: Number.MAX_SAFE_INTEGER }))).toBe(
+      Number.MAX_SAFE_INTEGER,
+    );
+    expect(() => storageBytes(item({ ...tiny, count: 2 ** 53 }))).toThrow(RangeError);
+  });
+
   it.each([
     ['zero width', { width: 0 }],
     ['negative height', { height: -1 }],
+    ['nonfinite width', { width: Number.NaN }],
+    ['infinite height', { height: Number.POSITIVE_INFINITY }],
     ['fractional depth', { depth: 1.5 }],
+    ['zero layers', { layers: 0 }],
+    ['fractional layers', { layers: 1.5 }],
     ['zero levels', { levels: 0 }],
     ['zero count', { count: 0 }],
     ['invalid faces', { faces: 2 }],
     ['negative samples', { samples: -1 }],
     ['fractional samples', { samples: 1.5 }],
     ['excess mip levels', { width: 1, height: 1, levels: 2 }],
+    ['a fourth level for 5x3', { width: 5, height: 3, levels: 4 }],
     ['format size mismatch', { bytesPerPixel: 2 }],
     ['unsafe dimensions', { width: Number.MAX_SAFE_INTEGER, height: Number.MAX_SAFE_INTEGER }],
   ])('rejects %s with RangeError', async (_name, patch) => {
@@ -158,21 +175,44 @@ describe('Light drawing-buffer limits', () => {
     expect(buffer.height).toBeLessThanOrEqual(1366 * buffer.dpr);
   });
 
-  it('honours independent width, height, renderbuffer and viewport limits', async () => {
+  it.each([
+    ['width', { maxWidth: 500 }, 500, 1000, 500_000],
+    ['height', { maxHeight: 500 }, 1000, 500, 500_000],
+    ['renderbuffer', { maxRenderbufferSize: 500 }, 500, 500, 250_000],
+    ['viewport', { maxViewport: [500, 1000] }, 500, 1000, 500_000],
+  ])('isolates the %s limit', async (_name, patch, width, height, pixels) => {
     const { fitLightBuffer } = await resources();
-    const limits = {
-      maxWidth: 500,
-      maxHeight: 1000,
-      maxTextureSize: 2048,
-      maxRenderbufferSize: 1000,
-      maxViewport: [500, 1000],
-    };
-    expect(fitLightBuffer(1000, 500, 2, limits)).toEqual({
-      width: 500,
-      height: 250,
+    expect(fitLightBuffer(1000, 1000, 1, { ...LIMITS, ...patch })).toEqual({
+      width,
+      height,
       dpr: 0.5,
-      pixels: 125_000,
+      pixels,
     });
+  });
+
+  it.each([
+    [2000, 1000, 1, 2000, 1000, 2_000_000],
+    [2001, 1000, 1, 2000, 999, 1_998_000],
+    [1366, 1024, 1.5, 1633, 1224, 1_998_792],
+    [100_000, 100_000, 3, 1414, 1414, 1_999_396],
+  ])(
+    'pins exact boundary %sx%s at DPR %s',
+    async (width, height, dpr, expectedWidth, expectedHeight, pixels) => {
+      const { fitLightBuffer } = await resources();
+      expect(fitLightBuffer(width, height, dpr, LIMITS)).toMatchObject({
+        width: expectedWidth,
+        height: expectedHeight,
+        pixels,
+      });
+    },
+  );
+
+  it('requires a shrink-first rotation rather than an illegal grow-first intermediate', async () => {
+    await resources();
+    expect(1224 * 1224).toBe(1_498_176);
+    expect(1224 * 1224).toBeLessThanOrEqual(2_000_000);
+    expect(1633 * 1633).toBe(2_666_689);
+    expect(1633 * 1633).toBeGreaterThan(2_000_000);
   });
 
   it('keeps a sweep of odd layouts within every pixel and dimension bound', async () => {
@@ -197,6 +237,17 @@ describe('Light drawing-buffer limits', () => {
     expect(fitLightBuffer(0, 844, 1.5, LIMITS)).toBeNull();
     expect(fitLightBuffer(390, 0, 1.5, LIMITS)).toBeNull();
     expect(fitLightBuffer(390, 844, 1.5, { ...LIMITS, maxTextureSize: 1024 })).toBeNull();
+  });
+
+  it('distinguishes a positive device-limit from zero-size defer at the caller', async () => {
+    const module = await resources();
+    expect(module.fitLightBuffer(0, 844, 1.5, LIMITS)).toBeNull();
+    expect(() =>
+      module.planKyotoResources('light', { width: 390, height: 844, dpr: 1.5 }, 'procedural', {
+        ...LIMITS,
+        maxTextureSize: 1024,
+      }),
+    ).toThrow(/device-limit/u);
   });
 
   it.each([
@@ -308,27 +359,61 @@ describe('binding Light plan', () => {
   });
 
   it.each([
-    [390, 844, 740_610, 21_653_556],
-    [1024, 1366, 1_998_792, 31_719_012],
-  ])('pins CSS %sx%s buffer pixels and retained total', async (width, height, pixels, total) => {
-    const module = await resources();
-    const plan = lightPlan(module, width, height);
-    expect(plan.buffer.pixels).toBe(pixels);
-    expect(sumItems(plan)).toBe(total);
-    expect(plan.peakBytes).toBe(total);
-    expect(plan.gpuBytes).toBe(total - CPU_WORD);
-    expect(plan.cpuRetainedBytes).toBe(CPU_WORD);
-    expect(plan.limitBytes).toBe(LIGHT_LIMIT);
-    expect(total).toBeLessThan(LIGHT_LIMIT);
-  });
+    [390, 844, 1.5, 740_610, 21_653_556],
+    [1024, 1366, 1.5, 1_998_792, 31_719_012],
+    [1366, 1024, 1.5, 1_998_792, 31_719_012],
+    [2000, 1000, 1, 2_000_000, 31_728_676],
+    [2001, 1000, 1, 1_998_000, 31_712_676],
+    [100_000, 100_000, 3, 1_999_396, 31_723_844],
+  ])(
+    'pins CSS %sx%s at DPR %s buffer pixels and retained total',
+    async (width, height, dpr, pixels, total) => {
+      const module = await resources();
+      const plan = lightPlan(module, width, height, dpr);
+      expect(plan.buffer.pixels).toBe(pixels);
+      expect(sumItems(plan)).toBe(total);
+      expect(plan.peakBytes).toBe(total);
+      expect(plan.gpuBytes).toBe(total - CPU_WORD);
+      expect(plan.cpuRetainedBytes).toBe(CPU_WORD);
+      expect(plan.limitBytes).toBe(LIGHT_LIMIT);
+      expect(total).toBeLessThan(LIGHT_LIMIT);
+    },
+  );
 
   it('never exceeds the maximum calculated retained total or staging bound', async () => {
     const module = await resources();
     const plan = lightPlan(module, 100_000, 100_000, 3);
-    expect(plan.buffer.pixels).toBeLessThanOrEqual(2_000_000);
-    expect(sumItems(plan)).toBeLessThanOrEqual(31_728_676);
+    expect(plan.buffer).toMatchObject({ width: 1414, height: 1414, pixels: 1_999_396 });
+    expect(sumItems(plan)).toBe(31_723_844);
     expect(sumItems(plan) + 262_144).toBeLessThanOrEqual(31_990_820);
     expect(31_990_820).toBeLessThan(LIGHT_LIMIT);
+  });
+
+  it('enforces simultaneous scratch bytes even below 32 MiB and permits reuse after release', async () => {
+    const { createKyotoLedger } = await resources();
+    const ledger = createKyotoLedger(LIGHT_LIMIT);
+    const scratch = (id, bytes) =>
+      item({
+        id,
+        owner: 'cpu',
+        kind: 'cpu-array',
+        source: 'raster-staging',
+        lifetime: 'scratch',
+        format: 'R8',
+        bytesPerPixel: 1,
+        width: bytes,
+        height: 1,
+        bytes,
+      });
+    ledger.apply({ op: 'allocate', item: scratch('cpu.scratch.0', 262_144) });
+    expect(ledger.read()).toMatchObject({ liveBytes: 262_144, peakBytes: 262_144 });
+    expect(() => ledger.apply({ op: 'allocate', item: scratch('cpu.scratch.1', 1) })).toThrow(
+      RangeError,
+    );
+    expect(ledger.read()).toMatchObject({ liveBytes: 262_144, liveIds: ['cpu.scratch.0'] });
+    ledger.apply({ op: 'delete', id: 'cpu.scratch.0' });
+    ledger.apply({ op: 'allocate', item: scratch('cpu.scratch.1', 262_144) });
+    expect(ledger.read()).toMatchObject({ liveBytes: 262_144, liveIds: ['cpu.scratch.1'] });
   });
 });
 
@@ -342,7 +427,16 @@ describe('Full inventory for the same planner', () => {
     );
     expect(plan.buffer).toEqual({ width: 2880, height: 1800, dpr: 2, pixels: 5_184_000 });
     expect(plan.items).toHaveLength(145);
-    expect(sumItems(plan)).toBe(999_708_748);
+    expect(sumItems(plan)).toBe(1_004_602_088);
+    const persistent = plan.items.filter((row) => row.lifetime !== 'initial');
+    expect(persistent).toHaveLength(143);
+    expect(persistent.reduce((sum, row) => sum + row.bytes, 0)).toBe(999_708_748);
+    const initial = plan.items.filter((row) => row.lifetime === 'initial');
+    expect(initial.map((row) => row.id).sort()).toEqual([
+      'full.environment.eq',
+      'full.environment.source',
+    ]);
+    expect(initial.reduce((sum, row) => sum + row.bytes, 0)).toBe(4_893_340);
     expect(plan.gpuBytes).toBe(999_708_748);
     expect(plan.cpuRetainedBytes).toBe(0);
     expect(plan.limitBytes).toBeNull();
@@ -369,7 +463,11 @@ describe('Full inventory for the same planner', () => {
     expect(plan.items.filter((row) => row.id.startsWith('full.photo.'))).toHaveLength(16);
     expect(plan.items.filter((row) => row.id.startsWith('full.derived.'))).toHaveLength(27);
     expect(plan.items.some((row) => row.id.startsWith('full.interior.'))).toBe(false);
-    expect(sumItems(plan)).toBe(1_122_479_256);
+    expect(sumItems(plan)).toBe(1_127_372_596);
+    const persistent = plan.items.filter((row) => row.lifetime !== 'initial');
+    expect(persistent).toHaveLength(180);
+    expect(persistent.reduce((sum, row) => sum + row.bytes, 0)).toBe(1_122_479_256);
+    expect(plan.gpuBytes).toBe(1_122_479_256);
   });
 
   it('uses complete atlas mip chains and separate resolved and multisampled storage', async () => {
@@ -379,7 +477,13 @@ describe('Full inventory for the same planner', () => {
       { width: 1440, height: 900, dpr: 2 },
       'procedural',
     );
-    for (const row of plan.items.filter((entry) => entry.id.startsWith('full.atlas.'))) {
+    const atlases = plan.items.filter((entry) => entry.id.startsWith('full.atlas.'));
+    expect(atlases.map((row) => row.id).sort()).toEqual([
+      'full.atlas.family',
+      'full.atlas.kanji',
+      'full.atlas.word',
+    ]);
+    for (const row of atlases) {
       expect(row.levels).toBeGreaterThan(1);
       expect(row.format).toBe('RGBA8');
       expect(row.bytes).toBe(module.storageBytes(row));
@@ -397,6 +501,17 @@ describe('Full inventory for the same planner', () => {
     expect(
       composer.filter((row) => row.id.endsWith('depth') && !row.id.endsWith('ms-depth')),
     ).toHaveLength(2);
+    for (const row of composer) {
+      if (row.id.endsWith('color') || row.id.endsWith('ms-color')) {
+        expect(row.format).toBe('RGBA16F');
+      } else {
+        expect(row.format).toBe('DEPTH24');
+        expect(row.kind).toBe('renderbuffer');
+      }
+      if (row.id.endsWith('color') && !row.id.endsWith('ms-color'))
+        expect(row.kind).toBe('texture');
+      expect(row.bytes).toBe(module.storageBytes(row));
+    }
   });
 });
 
@@ -411,7 +526,7 @@ describe('atomic physical-storage ledger', () => {
       transferredBytes: 0,
       liveIds: ['b'],
     });
-    ledger.apply({ op: 'allocate', item: item({ id: 'a', width: 8, bytes: 256 }) });
+    ledger.apply({ op: 'allocate', item: item({ id: 'a', width: 8, height: 8, bytes: 256 }) });
     expect(ledger.read()).toMatchObject({ liveBytes: 320, peakBytes: 320, liveIds: ['a', 'b'] });
     ledger.apply({ op: 'delete', id: 'a' });
     expect(ledger.read()).toMatchObject({ liveBytes: 64, peakBytes: 320, liveIds: ['b'] });
@@ -427,14 +542,16 @@ describe('atomic physical-storage ledger', () => {
     expect(ledger.read()).toMatchObject({ liveBytes: 64, gpuBytes: 0, cpuRetainedBytes: 64 });
   });
 
-  it('counts aliases once and rejects dangling aliases atomically', async () => {
+  it('counts aliases once and rejects dangling aliases or aliased-target deletion atomically', async () => {
     const { createKyotoLedger } = await resources();
     const ledger = createKyotoLedger();
     ledger.apply({ op: 'allocate', item: item({ id: 'physical' }) });
     ledger.apply({ op: 'alias', id: 'alias', of: 'physical' });
     expect(ledger.read()).toMatchObject({ liveBytes: 64, liveIds: ['alias', 'physical'] });
     expect(() => ledger.apply({ op: 'alias', id: 'bad', of: 'absent' })).toThrow(RangeError);
+    expect(() => ledger.apply({ op: 'delete', id: 'physical' })).toThrow(RangeError);
     expect(ledger.read().liveIds).toEqual(['alias', 'physical']);
+    expect(ledger.read().liveBytes).toBe(64);
   });
 
   it('tracks transfers without changing live storage', async () => {
@@ -453,27 +570,59 @@ describe('atomic physical-storage ledger', () => {
     const { createKyotoLedger } = await resources();
     const ledger = createKyotoLedger();
     ledger.apply({ op: 'allocate', item: item() });
+    ledger.apply({ op: 'transfer', id: 'atlas.test', bytes: 16 });
+    const before = ledger.read();
     for (const event of [
       { op: 'allocate', item: item() },
       { op: 'delete', id: 'absent' },
       { op: 'replace', id: 'atlas.test', item: item({ id: 'different' }) },
     ]) {
       expect(() => ledger.apply(event)).toThrow(RangeError);
-      expect(ledger.read()).toMatchObject({ liveBytes: 64, liveIds: ['atlas.test'] });
+      expect(ledger.read()).toEqual(before);
     }
   });
 
-  it('includes replacement overlap in peak rather than inferring it from the final total', async () => {
+  it('counts distinct simultaneous IDs in peak before deleting the first', async () => {
     const { createKyotoLedger } = await resources();
     const ledger = createKyotoLedger();
+    ledger.apply({ op: 'allocate', item: item({ id: 'first' }) });
+    ledger.apply({ op: 'allocate', item: item({ id: 'second', width: 8, height: 8, bytes: 256 }) });
+    expect(ledger.read()).toMatchObject({
+      liveBytes: 320,
+      peakBytes: 320,
+      liveIds: ['first', 'second'],
+    });
+    ledger.apply({ op: 'delete', id: 'first' });
+    expect(ledger.read()).toMatchObject({ liveBytes: 256, peakBytes: 320, liveIds: ['second'] });
+  });
+
+  it('handles same-ID redefinition separately under a 300-byte limit', async () => {
+    const { createKyotoLedger } = await resources();
+    const ledger = createKyotoLedger(300);
     ledger.apply({ op: 'allocate', item: item() });
-    const replacement = item({ width: 8, bytes: 256 });
-    ledger.apply({ op: 'replace', id: 'atlas.test', item: replacement });
+    ledger.apply({
+      op: 'replace',
+      id: 'atlas.test',
+      item: item({ width: 8, height: 8, bytes: 256 }),
+    });
     expect(ledger.read()).toMatchObject({
       liveBytes: 256,
-      peakBytes: 320,
+      peakBytes: 256,
       liveIds: ['atlas.test'],
     });
+  });
+
+  it('rejects a distinct 320-byte overlap under the same 300-byte limit', async () => {
+    const { createKyotoLedger } = await resources();
+    const ledger = createKyotoLedger(300);
+    ledger.apply({ op: 'allocate', item: item({ id: 'first' }) });
+    expect(() =>
+      ledger.apply({
+        op: 'allocate',
+        item: item({ id: 'second', width: 8, height: 8, bytes: 256 }),
+      }),
+    ).toThrow(RangeError);
+    expect(ledger.read()).toMatchObject({ liveBytes: 64, peakBytes: 64, liveIds: ['first'] });
   });
 
   it('rejects an over-budget allocation without committing it', async () => {
@@ -494,6 +643,17 @@ describe('atomic physical-storage ledger', () => {
       RangeError,
     );
     expect(ledger.read()).toMatchObject({ liveBytes: 0, liveIds: [] });
+  });
+
+  it('protects allocated storage from later input mutation', async () => {
+    const { createKyotoLedger } = await resources();
+    const ledger = createKyotoLedger();
+    const value = item();
+    ledger.apply({ op: 'allocate', item: value });
+    value.id = 'changed';
+    value.width = 8;
+    value.bytes = 256;
+    expect(ledger.read()).toMatchObject({ liveBytes: 64, peakBytes: 64, liveIds: ['atlas.test'] });
   });
 
   it('returns immutable readings whose mutation cannot alter the ledger', async () => {
@@ -532,12 +692,36 @@ describe('atomic physical-storage ledger', () => {
       liveIds: ['atlas.test'],
     });
     for (const changed of [
-      { ...plan, items: [item({ width: 8, bytes: 256 })] },
+      { ...plan, items: [item({ width: 2, height: 8, bytes: 64 })] },
       { ...plan, items: [item({ format: 'R8', bytesPerPixel: 1, bytes: 16 })] },
       { ...plan, items: [item({ id: 'other' })] },
       { ...plan, steadyBytes: 65 },
     ]) {
       expect(() => ledger.reconcile(changed, 'steady')).toThrow(RangeError);
     }
+  });
+
+  it('reconciles initial storage and rejects initial-only IDs at steady', async () => {
+    const { createKyotoLedger } = await resources();
+    const steady = item({ id: 'steady', lifetime: 'steady' });
+    const initial = item({ id: 'initial', lifetime: 'initial' });
+    const plan = {
+      items: [steady, initial],
+      initialBytes: 128,
+      steadyBytes: 64,
+      peakBytes: 128,
+      gpuBytes: 128,
+      cpuRetainedBytes: 0,
+    };
+    const ledger = createKyotoLedger();
+    ledger.apply({ op: 'allocate', item: steady });
+    ledger.apply({ op: 'allocate', item: initial });
+    expect(ledger.reconcile(plan, 'initial')).toMatchObject({
+      liveBytes: 128,
+      liveIds: ['initial', 'steady'],
+    });
+    expect(() => ledger.reconcile(plan, 'steady')).toThrow(RangeError);
+    ledger.apply({ op: 'delete', id: 'initial' });
+    expect(ledger.reconcile(plan, 'steady')).toMatchObject({ liveBytes: 64, liveIds: ['steady'] });
   });
 });

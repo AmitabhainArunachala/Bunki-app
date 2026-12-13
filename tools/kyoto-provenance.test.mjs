@@ -385,21 +385,26 @@ describe('pins-stage provenance', () => {
     expect(() => verify(root, stage)).toThrow();
   });
 
-  it('rejects a changed identical file even when the mutable record is changed to agree', async () => {
+  it('accepts an unmodified clone, rejects a non-camera substitution and accepts after restore', async () => {
     const { verifyKyotoSources: verify } = await provenanceModule();
     const root = clonePinsRoot();
+    expect(verify(root, 'pins')).toMatchObject({ stage: 'pins' });
     const file = join(root, destination('camera.js'));
-    const changed = readFileSync(file);
-    changed[0] ^= 1;
-    writeFileSync(file, changed);
+    const original = readFileSync(file);
     const recordPath = provenanceFile(root);
-    const record = JSON.parse(readFileSync(recordPath, 'utf8'));
+    const originalRecord = readFileSync(recordPath, 'utf8');
+    const substitute = readFileSync(join(root, destination('palette.js')));
+    writeFileSync(file, substitute);
+    const record = JSON.parse(originalRecord);
     const row = record.sources.find((source) => source.path === 'src/camera.js');
-    row.blob = blobId(changed);
-    row.sha256 = sha256(changed);
+    row.blob = blobId(substitute);
+    row.sha256 = sha256(substitute);
     row.destinations[0].sha256 = row.sha256;
     writeFileSync(recordPath, JSON.stringify(record));
     expect(() => verify(root, 'pins')).toThrow();
+    writeFileSync(file, original);
+    writeFileSync(recordPath, originalRecord);
+    expect(verify(root, 'pins')).toMatchObject({ stage: 'pins' });
   });
 
   it.each(IDENTICAL)('rejects missing identical destination %s', async (name) => {
