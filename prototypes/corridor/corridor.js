@@ -2220,6 +2220,8 @@ function recordFailure(reason, protectedState = false) {
     : quotaOrSpace
       ? tx('この端末の空き容量が足りないため、保存できませんでした。何も保存されていません。空き容量を増やしてから、もう一度保存してください。', 'Could not save. This device has no free space for this change. Nothing was saved. Free up space, then save again.')
       : tx('保存できませんでした。それまでの記録は残っています。', 'Could not save. Nothing was lost.');
+  if (!protectedState && reason === 'attempt-in-progress') S.storeError = tx('途中のテストがあるため、変更を保存できませんでした。それまでの記録は残っています。',
+    'A test is already in progress. The change could not be saved. Your previous record is unchanged.');
   if (reason === 'stale-ui-patch') S.storeError = tx('記録が更新された。変更を確かめてもう一度試す。',
     'The record changed while saving. Check the current state and try again.');
   if (!protectedState && /^(reading-cue|kanji-reading)/u.test(reason || ''))
