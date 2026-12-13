@@ -394,6 +394,37 @@ async function atQuestion(page, item) {
     return question?.textContent === expected;
   }, expectedQuestionText(item));
 }
+async function assertWrittenListing(page, card, { entry, pin }) {
+  const row = card.locator(`button[data-exam-start=${JSON.stringify(entry.id)}]`);
+  assert.equal(await row.locator('.exam-row-title:visible').textContent(), entry.titleEn);
+  assert.equal(
+    await row.locator('.exam-row-line:visible').textContent(),
+    `${pin.questionCount} questions · ${pin.durationMinutes} min · Vocabulary · Grammar · Reading`,
+  );
+  // Check the disclosure paragraph itself, separate from the source links.
+  const sources = page.locator('.assessment-room > details.exam-sources');
+  assert.equal(await sources.locator('summary:visible').textContent(), 'Sources');
+  assert.match(
+    await sources.locator('p:first-of-type').textContent(),
+    /(?:^|\. )Written tests have no listening\.$/u,
+  );
+}
+async function assertWrittenConfirmation(page, entry) {
+  const confirmation = page.locator('.assessment-room > .exam-confirm');
+  assert.equal(await confirmation.locator('#exam-confirm-title:visible').textContent(), entry.titleEn);
+  assert.match(
+    await confirmation.locator('.exam-scope-note:visible').innerText(),
+    /(?:^|\. )Listening is not included\.$/u,
+  );
+}
+async function assertPendingPaper(page, pending) {
+  const id = JSON.stringify(pending.id);
+  const card = page.locator(`[data-exam-form=${id}]`);
+  assert.equal(await card.locator('div.exam-row > .exam-row-aside:visible').innerText(), 'In review');
+  assert.match(await card.locator('.exam-row-line:visible').textContent(), / · Listening$/u);
+  assert.equal(await card.locator('button, a[href], [role="button"], [data-exam-start]').count(), 0);
+  assert.equal(await page.locator(`[data-exam-start=${id}], [data-exam-next=${id}]`).count(), 0);
+}
 async function catalogDoor(page, section, screenshotPrefix = null) {
   const { entry, pin } = section;
   await openAssessmentDoor(page);
@@ -404,24 +435,15 @@ async function catalogDoor(page, section, screenshotPrefix = null) {
   await card.waitFor();
   // The level may also list machine-checked written tests and older sets under their own headings.
   assert.match(
-    await page.locator('.exam-section-heading', { hasText: /Practice by skill/u }).innerText(),
+    await page.locator('.exam-section-heading', { hasText: /Practice by skill/u }).textContent(),
     /Practice by skill/u,
   );
-  assert.equal(await card.locator('h2').textContent(), entry.titleEn);
-  assert.match(
-    await card.locator('.exam-form-meta').innerText(),
-    new RegExp(`${pin.questionCount} questions · about ${pin.durationMinutes} min`, 'u'),
-  );
-  assert.equal(await card.locator('.exam-skills').textContent(), 'Vocabulary · Grammar · Reading');
-  assert.match(await card.locator('.exam-status').innerText(), /without listening/u);
+  await assertWrittenListing(page, card, section);
   for (const mode of ['medium', 'full', 'short']) {
     await page.locator(`[data-exam-length="${mode}"]`).click();
+    await assertWrittenListing(page, card, section);
     const pending = catalog.entries.find((row) => row.level === pin.level && row.mode === mode);
-    if (pending)
-      assert.equal(
-        await page.locator(`[data-exam-start=${JSON.stringify(pending.id)}]`).count(),
-        0,
-      );
+    if (pending) await assertPendingPaper(page, pending);
   }
   await fit(page, 'Public catalog');
   if (screenshotPrefix)
@@ -430,7 +452,7 @@ async function catalogDoor(page, section, screenshotPrefix = null) {
       fullPage: true,
     });
   await card.locator('[data-exam-start]').click();
-  assert.equal(await page.locator('#exam-confirm-title').textContent(), entry.titleEn);
+  await assertWrittenConfirmation(page, entry);
   assert.match(
     await page.locator('.exam-download-note').textContent(),
     /^Questions download before the timer starts\./u,
@@ -446,11 +468,24 @@ async function start(page, section, mode, screenshotPrefix = null) {
   assert.equal(await page.locator('.exam-prompt').evaluate(readQuestionText), expectedQuestionText(items[0]));
   // the official paper facts (問題 numbers per 試験科目, paper numbering) belong to the machine-checked class only
   assert.equal(await page.locator('.exam-mondai-no, .exam-paper-question').count(), 0);
-  assert.match(
-    await page.locator('.exam-progress').innerText(),
-    new RegExp(`Question 1 of ${items.length}`, 'u'),
+  assert.equal(
+    await page.locator('.exam-progress > span:first-child:visible').textContent(),
+    `Question 1 of ${items.length}`,
   );
-  assert.equal(await page.locator('audio, #exam-audio-play, #exam-example-audio-play').count(), 0);
+  assert.equal(
+    await page.locator('.assessment-room audio, #exam-audio-play, #exam-example-audio-play').count(),
+    0,
+  );
+  // Each case starts in a fresh profile. Speech may still be loading and has never been requested.
+  assert(
+    await page.locator('audio').evaluateAll((nodes) =>
+      nodes.length <= 1 && nodes.every((audio) =>
+        audio.matches('body > audio[data-speak-audio][hidden]:not([src])') &&
+        audio.paused && !audio.currentSrc && !audio.srcObject && !audio.querySelector('source'),
+      ),
+    ),
+    'Only the idle, hidden speech player may be present on the written question page.',
+  );
   if (mode === 'practice') assert.equal(await page.locator('#exam-timer').textContent(), 'Untimed');
   else
     assert.match(
@@ -567,8 +602,13 @@ async function officialPaperCase(page, engine) {
   await openShelfDoor(page, '#mock-link');
   await selectLevel(page, 'N3');
   const card = page.locator(`[data-exam-form=${JSON.stringify(paperEntry.id)}]`);
-  assert.match(await card.locator('.exam-form-timing').innerText(), /Language knowledge \(vocabulary\) 30 min \/ Grammar · Reading 70 min/u);
+  // The summary row still identifies real-exam timing; its confirmation names each paper.
+  assert.equal(
+    await card.locator('.exam-row-line:visible').textContent(),
+    `Timed like the real exam · ${paperEntry.questionCount} questions · 100 min · Vocabulary · Grammar · Reading`,
+  );
   await card.locator('[data-exam-start]').click();
+  await assertWrittenConfirmation(page, paperEntry);
   const papers = page.locator('[data-exam-papers="2"] .exam-paper-list li');
   assert.deepEqual(await papers.allInnerTexts(), [
     `Language knowledge (vocabulary) 30 min · ${paperEntry.skillCounts.vocabulary} questions`,
@@ -1308,7 +1348,7 @@ async function assistedWhyCase(page, section, log) {
     const plan = done.assessmentQuestionPractice.plans.find((row) => row.id === card.id);
     o.item = followup.evidence.find((row) => row.id === card.assessmentRef?.evidenceId)?.item.id;
     assert.equal(o.item, byQ.q10.id);
-    await page.locator('#tray').click();
+    await page.locator('#tab-today').click();
     await page.locator('.tray-line').first().waitFor();
     await page.locator(`[data-srs-start=${JSON.stringify(`question:${card.id}`)}]`).click();
     await page.getByRole('button', { name: `${card.label} — full entry`, exact: true }).click();
@@ -1470,16 +1510,13 @@ try {
         0,
       );
       assert.match(
-        await page.locator('.exam-section-heading', { hasText: /Practice by skill/u }).innerText(),
+        await page
+          .locator('.exam-section-heading', { hasText: /Practice by skill/u })
+          .textContent(),
         /Practice by skill/u,
       );
       const written = page.locator(`[data-exam-form=${JSON.stringify(entry.id)}]`);
-      assert.equal(await written.locator('h2').textContent(), entry.titleEn);
-      assert.equal(
-        await written.locator('.exam-skills').textContent(),
-        'Vocabulary · Grammar · Reading',
-      );
-      assert.match(await written.locator('.exam-status').innerText(), /without listening/u);
+      await assertWrittenListing(page, written, section);
       // Exactly one host-reviewed start at this level; the labelled machine-checked group holds
       // exactly this level's machine-checked catalog entries and nothing else.
       const machineStarts = await page.locator(`[data-exam-written="${pin.level}"] [data-exam-start]`).count();
@@ -1491,13 +1528,7 @@ try {
       );
       assert.equal((await page.locator('[data-exam-start]').count()) - machineStarts, 1);
       const pending = catalog.entries.find((row) => row.level === pin.level && row.mode === 'short');
-      if (pending)
-        assert.match(
-          await page
-            .locator(`[data-exam-form=${JSON.stringify(pending.id)}] .exam-status`)
-            .innerText(),
-          /Question and audio review in progress/u,
-        );
+      if (pending) await assertPendingPaper(page, pending);
       await fit(page, 'Catalog practice heading');
       await page.screenshot({
         path: resolve(evidence, `${engine}${suffix}-written-catalog-320.png`),
@@ -1509,6 +1540,7 @@ try {
       assert.deepEqual(record.srs, {});
       assert.deepEqual(record.revlog, []);
       await written.locator('[data-exam-start]').click();
+      await assertWrittenConfirmation(page, entry);
       await page.locator('#exam-confirm-start').click();
       await page.locator('.exam-prompt').waitFor();
       const choiceMetrics = await page.locator('[data-exam-option]').evaluateAll((nodes) =>
@@ -2041,7 +2073,7 @@ try {
         path: resolve(evidence, `${engine}${suffix}-written-sensei-320.png`),
         fullPage: true,
       });
-      await page.locator('#tray').click();
+      await page.locator('#tab-today').click();
       await page.locator('.tray-line').first().waitFor();
       assert.equal(await page.locator('#review-start').isEnabled(), false);
       const question = completed.taken.find((row) => row.t === 'question');
@@ -2083,6 +2115,11 @@ try {
       assert.equal(reviewed.revlog.at(-1)[1], `question:${question.id}`);
       assert.equal(Object.keys(reviewed.srs).length, 1);
       const retained = JSON.stringify(reviewed.assessmentLibraryV2);
+      // The reinserted learning step waits at the close until the learner chooses it early.
+      await page.locator('#review-ahead').waitFor();
+      assert.equal(await page.locator('#review-ahead').textContent(), 'Start the next learning step early');
+      assert.equal(await page.locator('.review-face').count(), 0);
+      await page.locator('#review-ahead').click();
       // Good starts this question's next source load after the native grade commits.
       // Reload the media-free card only after its new public question face is ready.
       assert.deepEqual(plan.media, [], 'This source-readiness barrier assumes a media-free card.');
