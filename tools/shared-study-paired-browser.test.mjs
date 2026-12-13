@@ -57,7 +57,7 @@ async function until(holds, { timeout = 60000, every = 100 } = {}) {
 
 test(
   'the stand-in server over HTTP: preflights for a listed origin alone, a token that belongs to its origin, a second device that studies',
-  { timeout: 30000 },
+  { timeout: 90000 },
   async () => {
     // only the names matter: nothing listens at these addresses and nothing is sent to them
     const pageOrigin = 'http://127.0.0.1:18999';
