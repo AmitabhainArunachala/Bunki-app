@@ -1,0 +1,23 @@
+// Source repository: sky-lab-vnext (the Kyoto lab).
+// Source commit: fd6f82212cf74cc8b3f34a290c1dcda2409781aa.
+// Source path and range: src/kyoto-engine.js, lines 48-62 inclusive.
+// baseline-8a-9.json records whole-file SHA-256 6df3e7c71c9c0354fac9af811b7d9f0c5b69258e4edf7e8bd5c5236e84920e42.
+// That whole-file digest cannot be reproduced from this excerpt. The verbatim block SHA-256 is
+// d5d6e780082b396ba6c094c3945b4e9e12e374787e0159ca94f8fc0a95b35bc5.
+// --- BEGIN VERBATIM SOURCE ---
+function loadPreviewKnownSet() {
+  try {
+    const raw = localStorage.getItem('bunki_v10_known_kanji');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return new Set(parsed);
+    }
+  } catch {}
+  return new Set();
+}
+function savePreviewKnownSet(set) {
+  try {
+    localStorage.setItem('bunki_v10_known_kanji', JSON.stringify([...set]));
+  } catch {}
+}
+// --- END VERBATIM SOURCE ---
