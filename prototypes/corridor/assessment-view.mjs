@@ -784,7 +784,10 @@ export function createAssessmentView(host) {
         else refresh();
       }, 'take'));
     }
-    section.append(button(tx('戻る', 'Back'), 'exam-confirm-back', () => { confirmation = null; refresh(); }));
+    section.append(button(tx('戻る', 'Back'), 'exam-confirm-back', () => {
+      if (value.kind === 'start') host.clearStartNotice?.();
+      confirmation = null; refresh();
+    }));
     for (const control of section.querySelectorAll('button')) control.disabled = host.pending();
     main.append(section);
   }

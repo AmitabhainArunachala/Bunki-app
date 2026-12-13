@@ -19313,6 +19313,7 @@ function createAssessmentRoom() {
     // the room's own reload keeps unsent drafts exactly as the banner's does
     reload: () => { if (preserveVisibleDrafts()) location.reload(); },
     pending: () => assessmentV2Pending, notice: () => assessmentV2Notice,
+    clearStartNotice: () => { assessmentV2Notice = null; },
     library: () => S.assessmentLibraryV2 && { ...S.assessmentLibraryV2,
       attempts: S.assessmentLibraryV2.attempts.filter(attempt => attempt.status === 'in-progress' || assessmentAttemptVisible(attempt.attemptId)) },
     selection: currentAssessmentV2,
