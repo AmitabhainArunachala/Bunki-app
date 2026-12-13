@@ -25958,6 +25958,10 @@ function wordSelection(snap) {
  * reads otherwise withholds it. Kept with the meaning its door gave as well (the Living
  * World room's Add), the snapshot's own fields stay the same, the reading and no
  * meaning, and the meaning sits in the door mark: { r, m: [], door: { v: 1, r, m: [meaning] } }.
+ * A mark answers only in the shape its writer gives it: version 1, the snapshot's exact
+ * reading, which is kana, and meanings that are strings of one line each. In any other
+ * shape (a restored or edited record) it is no answer, and the card is one kept by its
+ * reading alone.
  * A snapshot's own `m` is read as a dictionary's meanings by lookup and by the other
  * readers of saved snapshots (the reader's quick record, an assessment's subject, a
  * draft, a deck token), so the room's meaning is kept out of it; only this function
@@ -26008,9 +26012,11 @@ function savedAnswerFor(item, record = S) {
     // World room's Add) is kept inside it, never in the snapshot's own `m`, which is what lookup and every other reader
     // of saved snapshots take for a dictionary's meanings. This is the one place that reads it. A mark answers only in
     // the shape its writer gives it (wordCapturePlan): the reading is kana, and the meanings are a list that holds
-    // strings and nothing else. A restored record's mark in any other shape is no answer
+    // strings and nothing else, each of one line (a list note prints the meaning on its item's line, and a line break
+    // in it would start another item). A restored record's mark in any other shape is no answer
     const mark = plainRecord(snap.door) && snap.door.v === 1 && nonEmptyString(snap.r) && snap.door.r === snap.r &&
-      READER_KANA.test(snap.r) && Array.isArray(snap.door.m) && snap.door.m.every((meaning) => typeof meaning === 'string')
+      READER_KANA.test(snap.r) && Array.isArray(snap.door.m) &&
+      snap.door.m.every((meaning) => typeof meaning === 'string' && !/[\n\r\u2028\u2029]/u.test(meaning))
       ? snap.door : null;
     const doorMeanings = mark ? nonBlankMeanings(mark.m) : [];
     if (doorMeanings.length) {
@@ -26301,7 +26307,9 @@ function wordCapturePlan(latest, node, { replace = false, doorReading = false, d
       identity = wordAnswerIdentity(kept);
     } else {
       const rec = lookup(id);
-      const meaning = doorReading && nonEmptyString(doorMeaning) ? doorMeaning.trim() : '';
+      // a mark's meaning is one line (savedAnswerFor reads no other): line breaks in a door's meaning become spaces
+      const meaning = doorReading && nonEmptyString(doorMeaning)
+        ? doorMeaning.trim().replace(/\s*[\n\r\u2028\u2029]+\s*/gu, ' ') : '';
       const doorKana = nonEmptyString(node.reading) && READER_KANA.test(node.reading);
       if (rec && (rec.seq || D.words?.[id])) {
         // today's path: the answer lookup gives this spelling
