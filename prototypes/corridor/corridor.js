@@ -19212,7 +19212,11 @@ async function performAssessmentV2(action) {
       return recordWritable(epoch);
     }
     return await commitStorePatch(latest => ({ v: 2, assessmentLibraryV2: assessmentV2Module.commandAssessmentV2(latest.assessmentLibraryV2, command) }));
-  } catch { return false; }
+  } catch (error) {
+    // The pre-commit planner rejected a stale revision before any commit.
+    if (error?.code === 'assessment-store-superseded' && assessmentFinalizationRetry?.epoch === epoch) assessmentFinalizationRetry = null;
+    return false;
+  }
   finally { assessmentV2Pending = false; if (recordReady(epoch) && S.view === 'mock') render(); }
 }
 let assessmentEnrichmentPending = false, assessmentEnrichmentLast = 0, assessmentEnrichmentRetry = null;
