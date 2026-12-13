@@ -19114,19 +19114,31 @@ async function performAssessmentStart(entry, mode) {
     if (owned.status !== 'active') return false;
     const scope = owned.snapshot.identity;
     const attemptId = practiceIdentity('assessment');
-    const saved = await commitStorePatch(latest => {
+    const outcome = await commitStorePatchOutcome(latest => {
       const library = latest.assessmentLibraryV2 || assessmentV2Module.createAssessmentLibraryV2({ scope });
       const itemHashes = new Set(form.items.map(item => item.sha256));
       const exposed = library.attempts.some(attempt => attempt.form.id === form.id ||
         library.forms.find(row => row.sha256 === attempt.form.sha256)?.items.some(item => itemHashes.has(item.sha256))) ||
         (publishedNoteSnapshot?.assessmentResultViewsV2 || []).some(view => !view.projection.tombstones.length &&
           view.headResults.some(head => head.payload.form.id === form.id || head.payload.items.some(row => itemHashes.has(row.item.sha256))));
-      return { v: 2, assessmentLibraryV2: assessmentV2Module.startAssessmentV2(library, form, {
-        scope, attemptId, mode, now: Date.now(), clockSessionId: assessmentClockSession,
-        monotonicMs: Math.floor(performance.now()), priorExposure: exposed ? 'reported' : 'none-reported',
-        editorialAtStart: entry.editorialAtStart,
-      }) };
+      try {
+        return { v: 2, assessmentLibraryV2: assessmentLearningModule.startAssessmentV2WithLearning(
+          { assessmentLibraryV2: library, assessmentLearning: latest.assessmentLearning }, form, {
+            scope, attemptId, mode, now: Date.now(), clockSessionId: assessmentClockSession,
+            monotonicMs: Math.floor(performance.now()), priorExposure: exposed ? 'reported' : 'none-reported',
+            editorialAtStart: entry.editorialAtStart,
+          }) };
+      } catch (error) {
+        // A full record is a refusal with its own sentence, not a failed save.
+        if (error?.code === 'followup-capacity' || error?.code === 'library-capacity') throw declineWrite(error.code);
+        throw error;
+      }
     });
+    const saved = outcome.outcome === 'published' && outcome.acknowledged;
+    if (outcome.reason === 'followup-capacity')
+      assessmentV2Notice = tx('この記録には、保存できる上限の1,000回分の模試の結果が入っています。新しい模試は始められません。', 'This record already holds the results of 1,000 tests, the most it can keep. A new test can’t be started.');
+    else if (outcome.reason === 'library-capacity')
+      assessmentV2Notice = tx('この記録には、保存できる上限まで模試が入っています。この模試は追加できません。', 'This record already holds as many tests as it can keep, so this one can’t be added.');
     if (saved) window.scrollTo(0, 0);
     return saved;
   } catch (error) {

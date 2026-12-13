@@ -3,7 +3,8 @@
  * schedules a review nor calls a model: a test answer is not an FSRS grade. */
 import { encodeLocalJson } from './modules/record-core.mjs';
 import { selectAssessmentV2, parseAssessmentLibraryV2, assessmentEvidenceEligible,
-  validAssessmentAssistanceMark, assessmentItemAssistanceV2 } from './assessment-v2-controller.mjs';
+  validAssessmentAssistanceMark, assessmentItemAssistanceV2, createAssessmentLibraryV2, startAssessmentV2,
+  AssessmentV2ControllerError } from './assessment-v2-controller.mjs';
 import { deriveAssessmentCloze, createAssessmentClozePractice } from './assessment-cloze.mjs';
 import { acceptSentencePractice } from './sentence-practice.mjs';
 import { selectTeacherContext } from './teacher-context.mjs';
@@ -12,6 +13,11 @@ import { deriveAssessmentQuestion, parseAssessmentQuestionPlan, assertAssessment
 export { deriveAssessmentCloze, assessmentClozeText, assessmentSourceAttribution } from './assessment-cloze.mjs';
 
 export const ASSESSMENT_LEARNING_POLICY = 'assessment-learning/2';
+// One follow-up is added when an attempt ends. This is an admission limit for a NEW attempt only
+// (startAssessmentV2WithLearning). Decoding never counts follow-ups: a root that already holds more is read whole,
+// and an attempt in progress can always be submitted or stopped. The public release 1.2.3 refuses a root above
+// 1,000, so a device does not start what would take its own root past that.
+export const ASSESSMENT_FOLLOWUP_ADMISSION_LIMIT = 1000;
 const hash = value => encodeLocalJson(value).sha256;
 const copy = value => JSON.parse(encodeLocalJson(value).text);
 const same = (a, b) => hash(a) === hash(b);
@@ -46,10 +52,19 @@ export function createAssessmentLearning(scope) {
   return { format: 'kairo-assessment-learning', v: 2, scope: copy(scope), followups: [], suppressions: [] };
 }
 
+/** Starts a version-2 attempt for a record, refusing it while the end of that attempt could not be kept
+ * within the follow-up limit. Returns the started library; writes nothing itself. */
+export function startAssessmentV2WithLearning(record, form, options) {
+  const followups = record?.assessmentLearning?.followups;
+  if (Array.isArray(followups) && followups.length >= ASSESSMENT_FOLLOWUP_ADMISSION_LIMIT)
+    throw new AssessmentV2ControllerError('followup-capacity');
+  return startAssessmentV2(record?.assessmentLibraryV2 || createAssessmentLibraryV2({ scope: options.scope }), form, options);
+}
+
 export function parseAssessmentLearning(raw, scope) {
   if (!raw || raw.format !== 'kairo-assessment-learning' || raw.v !== 2 ||
       !raw.scope?.accountId || !raw.scope?.learnerId || !Array.isArray(raw.followups) ||
-      !Array.isArray(raw.suppressions) || raw.followups.length > 1000 || raw.suppressions.length > 10_000 ||
+      !Array.isArray(raw.suppressions) || raw.suppressions.length > 10_000 ||
       (scope && !same(raw.scope, scope))) fail('invalid-root');
   const ids = new Set();
   for (const followup of raw.followups) {
