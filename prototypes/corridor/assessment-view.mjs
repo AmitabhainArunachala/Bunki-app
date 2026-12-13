@@ -696,7 +696,7 @@ export function createAssessmentView(host) {
       section.append(button(tx('本番モードで始める', 'Start exam mode'), 'exam-confirm-start', async () => {
         if (!owned()) return; const generation = lifecycle;
         const ok = await host.start(value.entry, 'timed'); if (!alive(generation)) return;
-        if (ok) confirmation = null; refresh();
+        if (ok) { confirmation = null; refresh(); }
       }, 'take'));
     } else if (value.kind === 'remove') {
       section.prepend(officialBadge(value.entry));
@@ -757,12 +757,12 @@ export function createAssessmentView(host) {
       section.append(button(tx('学習モードで始める', 'Start study mode'), 'exam-practice-start', async () => {
         if (!owned()) return; const generation = lifecycle;
         const ok = await host.start(value.entry, 'practice'); if (!alive(generation)) return;
-        if (ok) confirmation = null; refresh();
+        if (ok) { confirmation = null; refresh(); }
       }, 'take'));
       section.append(button(tx('本番形式・時間制限あり', 'Start timed exam mode'), 'exam-confirm-start', async () => {
         if (!owned()) return; const generation = lifecycle;
         const ok = await host.start(value.entry, 'timed'); if (!alive(generation)) return;
-        if (ok) confirmation = null; refresh();
+        if (ok) { confirmation = null; refresh(); }
       }));
     } else if (value.kind === 'stop') {
       section.firstChild.textContent = tx('この模試を中止しますか？', 'Stop this test?');
