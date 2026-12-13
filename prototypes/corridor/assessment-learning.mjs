@@ -2,7 +2,8 @@
  * It is committed with that sitting by the record host. This module neither
  * schedules a review nor calls a model: a test answer is not an FSRS grade. */
 import { encodeLocalJson } from './modules/record-core.mjs';
-import { selectAssessmentV2, parseAssessmentLibraryV2, assessmentEvidenceEligible,
+import { scoreAttemptV2 } from './modules/assessment-core.mjs';
+import { parseAssessmentLibraryV2, assessmentEvidenceEligible,
   validAssessmentAssistanceMark, assessmentItemAssistanceV2, createAssessmentLibraryV2, startAssessmentV2,
   AssessmentV2ControllerError } from './assessment-v2-controller.mjs';
 import { deriveAssessmentCloze, createAssessmentClozePractice } from './assessment-cloze.mjs';
@@ -139,8 +140,20 @@ export function validateAssessmentLearningRecord(record) {
   if (record.assessmentLearning == null) return true;
   const library = parseAssessmentLibraryV2(record.assessmentLibraryV2);
   const root = parseAssessmentLearning(record.assessmentLearning, library.scope);
+  if (!root.followups.length) return true;
+  // Parsing already bound each attempt to its exact form and rejected duplicate
+  // attempt IDs and form revisions. Score that sitting without rebuilding the question view.
+  const attemptsById = new Map();
+  for (const attempt of library.attempts)
+    attemptsById.set(attempt.attemptId, attempt);
+  const formsByRevisionId = new Map();
+  for (const form of library.forms)
+    formsByRevisionId.set(form.revisionId, form);
   for (const followup of root.followups) {
-    const selected = selectAssessmentV2(library, followup.attemptId);
+    const attempt = attemptsById.get(followup.attemptId);
+    const form = attempt && formsByRevisionId.get(attempt.form.revisionId);
+    const selected = attempt && form && attempt.status !== 'in-progress'
+      ? { attempt, form, score: scoreAttemptV2(form, attempt) } : null;
     if (!selected?.score || selected.attempt.revisionId !== followup.attemptRevisionId ||
         !same(selected.attempt.form, followup.form) ||
         !same(selected.attempt.editorialAtStart, followup.editorialAtStart) ||
