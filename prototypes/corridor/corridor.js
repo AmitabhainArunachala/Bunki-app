@@ -12138,15 +12138,17 @@ async function keepWord(node, label, { doorMeaning = '' } = {}) {
   // card, so it reads as a conflict with every door; and a kept word whose answer has its reading and no meaning is this
   // door's card already. The plan alone says whether this keep completes either (complete). A word with no row and no
   // history reads as free to take, and the plan may still refuse it: the answer a removed card left is another
-  // reading's. A keep the plan refuses is held here, before anything is written (refused)
+  // reading's (held), or there is nothing to keep at all, no dictionary, no saved answer and no reading from the door
+  // (failed). A keep the plan refuses ends here, before anything is written (refused: the plan's code)
   let completes = false;
-  let refused = false;
+  let refused = null;
   if (node.t === 'word' && (before === 'take' || before === 'conflict' || (before === 'taken' && doorMeaning))) {
     try { completes = wordCapturePlan(S, node, { doorReading: true, doorMeaning }).complete === true; }
-    catch (error) { completes = false; refused = error?.code === 'word-identity-conflict'; }
+    catch (error) { completes = false; refused = error?.code || null; }
   }
   if (before === 'taken' && !completes) return { status: 'already-kept', key };
-  if ((before === 'conflict' && !completes) || before === 'unavailable' || (before === 'take' && refused)) return { status: 'held', key };
+  if ((before === 'conflict' && !completes) || before === 'unavailable' || (before === 'take' && refused === 'word-identity-conflict')) return { status: 'held', key };
+  if (before === 'take' && refused === 'word-answer-unavailable') return { status: 'failed', key, reason: 'no-answer' };
   if (!recordWritable()) return { status: 'failed', key, reason: 'not-ready' };
   if (capturePending.has(key)) return { status: 'failed', key, reason: 'busy' };
   capturePending.add(key);
@@ -26231,7 +26233,9 @@ function explicitWordSnapshot(node, record = S) {
  * doorReading (the one keep, keepWord, asks for it): a capture that names no entry, on a
  * spelling no dictionary answers and the latest record holds no reading for, keeps the
  * kana reading its door carries as the saved answer, with no meaning (the Living World
- * room's 清水, read しみず), instead of a row with no answer.
+ * room's 清水, read しみず), instead of a row with no answer. A keep whose door carries
+ * no kana reading either has nothing to keep: it throws 'word-answer-unavailable' and
+ * writes no row. Any other capture of such a spelling still writes its row as before.
  *   complete in that same case only (the door's reading is the answer kept): the
  *            spelling's row was left stranded by an earlier keep, before a door's reading
  *            was kept. It names no entry, has no cue reading, no snapshot and no answer
@@ -26331,6 +26335,10 @@ function wordCapturePlan(latest, node, { replace = false, doorReading = false, d
         identity = { kind: 'text', reading: node.reading, gloss: meaning || null };
         complete = !!row && !studied && !nonEmptyString(row.entrySeq) && !nonEmptyString(row.cueReading) &&
           !owns(snapshots, id) && savedAnswerFor(row, latest)?.reason === 'no-record';
+      } else if (doorReading) {
+        // the keep has nothing to keep: no dictionary answers, the record holds no answer, and its door gives no kana
+        // reading. It writes no row: a row with no answer is no card (the stranded row)
+        throw Object.assign(new Error('word-answer-unavailable'), { code: 'word-answer-unavailable' });
       } else {
         identity = { kind: 'unknown' };
       }
