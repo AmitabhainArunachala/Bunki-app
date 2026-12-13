@@ -507,7 +507,7 @@ class RecordHost {
       const proof = value.learningEnrichment;
       insist(Array.isArray(proof.followupIds) && proof.followupIds.length > 0 && proof.followupIds.length <= 20 &&
         proof.followupIds.every(id) && new Set(proof.followupIds).size === proof.followupIds.length &&
-        Number.isSafeInteger(proof.remaining) && proof.remaining >= 0 && proof.remaining <= 1000 &&
+        Number.isSafeInteger(proof.remaining) && proof.remaining >= 0 &&
         /^[a-f0-9]{64}$/u.test(proof.intentsSha256) && Array.isArray(proof.operations) && proof.operations.length === proof.followupIds.length,
       'unsupported-command-receipt');
       noteRefs(proof.operations);
