@@ -404,7 +404,7 @@ async function catalogDoor(page, section, screenshotPrefix = null) {
   await card.waitFor();
   // The level may also list machine-checked written tests and older sets under their own headings.
   assert.match(
-    await page.locator('.exam-section-heading', { hasText: /Practice by skill/u }).innerText(),
+    await page.locator('.exam-section-heading', { hasText: /Practice by skill/u }).textContent(),
     /Practice by skill/u,
   );
   assert.equal(await card.locator('h2').textContent(), entry.titleEn);
@@ -1470,7 +1470,9 @@ try {
         0,
       );
       assert.match(
-        await page.locator('.exam-section-heading', { hasText: /Practice by skill/u }).innerText(),
+        await page
+          .locator('.exam-section-heading', { hasText: /Practice by skill/u })
+          .textContent(),
         /Practice by skill/u,
       );
       const written = page.locator(`[data-exam-form=${JSON.stringify(entry.id)}]`);
