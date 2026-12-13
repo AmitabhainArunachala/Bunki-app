@@ -19319,6 +19319,38 @@ async function performAssessmentSuppression(command, guard = null, access = null
     return recordWritable(epoch) && allowed() && remaining === 0;
   } catch { return false; }
 }
+// A download may start a practice run only while the same record and the same door still own the tap.
+function requestOlderSet(setId, all) {
+  const epoch = recordEpoch;
+  if (S.view !== 'mock' || !recordWritable(epoch)) return;
+  D.mockFailed?.delete(setId);
+  const token = {epoch, setId, all};
+  olderStartToken = token;
+  const settle = (ok) => {
+    if (token !== olderStartToken) return;
+    olderStartToken = null;
+    if (recordEpoch === epoch && recordWritable(epoch) && S.view === 'mock') {
+      if (ok) startMock(setId);
+      else markMockFailed(setId);
+    }
+  };
+  ensureMockSet(setId).then(() => settle(true), () => settle(false));
+  render();
+}
+function keepOlderStart(main) {
+  const token = olderStartToken;
+  if (!token) return;
+  const selector = token.all ? '[data-mock-set]' : '[data-legacy-set]';
+  const door = Array.from(main.querySelectorAll(selector)).find((row) =>
+    (token.all ? row.dataset.mockSet : row.dataset.legacySet) === token.setId);
+  // A missing door, stale epoch, or read-only record invalidates this request.
+  if (!door || token.epoch !== recordEpoch || !recordWritable(token.epoch)) {
+    olderStartToken = null;
+    return;
+  }
+  door.disabled = true;
+}
+
 function createAssessmentRoom() {
   return assessmentViewModule.createAssessmentView({ english: bi, render: () => { if (S.view === 'mock') render(); }, note,
     owned: recordWritable, recordState: recordRoomState,
@@ -19342,18 +19374,7 @@ function createAssessmentRoom() {
     },
     retryOlderIndex: () => { D.mockFailed?.delete('index'); render(); },
     olderSetFailed: (setId) => mockFailed(setId),
-    olderSetLoading: (setId) => !!D.mockSetsLoading?.has(setId),
-    startOlder: (setId) => {
-      // fetching a set has not begun an attempt: only the same record, still in this room, on the
-      // latest request may start it — a late download after leaving must not mint a run
-      const epoch = recordEpoch, token = ++olderStartToken;
-      D.mockFailed?.delete(setId);
-      ensureMockSet(setId).then(
-        () => { if (recordEpoch === epoch && token === olderStartToken && S.view === 'mock' && recordWritable(epoch)) startMock(setId); },
-        () => { markMockFailed(setId); if (S.view === 'mock') render(); },
-      );
-      render();
-    },
+    startOlder: (setId) => requestOlderSet(setId, false),
     // the room's own reload keeps unsent drafts exactly as the banner's does
     reload: () => { if (preserveVisibleDrafts()) location.reload(); },
     pending: () => assessmentV2Pending, notice: () => assessmentV2Notice,
@@ -20326,15 +20347,7 @@ function renderMock(main) {
         if (seen) mid.append(el('span', 'mock-score', `${seen.score} / ${seen.total}`));
         row.append(mid);
         row.append(el('span', 'row-go', '›'));
-        row.addEventListener('click', () => {
-          D.mockFailed?.delete(set.setId);
-          ensureMockSet(set.setId).then(
-            () => startMock(set.setId),
-            () => markMockFailed(set.setId),
-          );
-          render();
-        });
-        row.disabled = !!D.mockSetsLoading?.has(set.setId);
+        row.addEventListener('click', () => requestOlderSet(set.setId, true));
         main.append(row);
         if (mockFailed(set.setId)) {
           const failure = el('p', 'mock-download-error', tx('この問題集を読み込めなかった。接続して、もう一度試す。',
@@ -40499,7 +40512,7 @@ function render() {
   if (lastRenderedView === 'ai' && S.view !== 'ai') dismissTutorCardRequest();
   // leaving the JLPT room cancels any older-set start still downloading: returning later must
   // not replay a stale tap
-  if (lastRenderedView === 'mock' && S.view !== 'mock') olderStartToken += 1;
+  if (lastRenderedView === 'mock' && S.view !== 'mock') olderStartToken = null;
   // leaving the guided session takes any moment off the glass; its progress is already saved
   if (lastRenderedView === 'guided' && S.view !== 'guided') guidedRoom?.suspend();
   removeMini();
@@ -40832,7 +40845,7 @@ function render() {
     else if (S.view === 'levels') renderLevels(main);
     else if (S.view === 'ai') renderAiSetup(main);
     else if (S.view === 'lessons') renderLessons(main);
-    else if (S.view === 'mock') renderMock(main);
+    else if (S.view === 'mock') { renderMock(main); keepOlderStart(main); }
     else if (S.view === 'kagami') renderKagami(main);
     else if (S.view === 'thesaurus') renderThesaurus(main);
     else if (S.view === 'airead') renderAiReading(main);
@@ -40976,7 +40989,7 @@ function ensureSkyMargin() {
  * kanji whose page is open (never an internal id; the ids stay in the report's Details). */
 let maintenanceReports = null;
 let deckPresentation = null;
-let olderStartToken = 0;
+let olderStartToken = null;
 /** The report entry lives in the page's own flow — never a layer over its controls. */
 function reportEntries(className) {
   const line = el('p', `report-line ${className || ''}`.trim());
