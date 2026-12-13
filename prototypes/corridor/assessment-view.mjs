@@ -265,7 +265,7 @@ export function createAssessmentView(host) {
   let lifecycle = 0, playbackEpoch = 0, advancingAudio = false, deliveryLoading = false;
   let resumeOnEntry = false, entryResumePending = false;
   // why-sheet: which item's sheet is open (view-only), and where focus goes after the next render
-  let whyOpenItemId = null, focusAfterRender = null;
+  let whyOpenItemId = null, focusAfterRender = null, questionMapOpenAttemptId = null;
   const deliveryFailures = new Set();
   const imageUrls = new Map();
   let confirmation = null;
@@ -418,7 +418,10 @@ export function createAssessmentView(host) {
     if (action.kind === 'close-block' && selection()?.attempt.mode === 'timed' && nextUnit(selection())) return false;
     const generation = lifecycle;
     notice = null;
-    if (action.kind === 'visit') whyOpenItemId = null;
+    if (action.kind === 'visit') {
+      whyOpenItemId = null;
+      questionMapOpenAttemptId = null;
+    }
     if (!internal && ['answer', 'visit', 'flag', 'assistance', 'dictionary-lookup'].includes(action.kind) && !await resumeAttempt(generation)) { refresh(); return false; }
     if (['close-block', 'abandon', 'submit', 'interruption'].includes(action.kind)) {
       cancelPendingPlayback(); await suspendAudio();
@@ -1264,7 +1267,12 @@ export function createAssessmentView(host) {
     for (const control of nav.querySelectorAll('button')) control.disabled = host.pending() || advancingAudio ||
       (!!control.dataset.examVisit && !canVisit(selected, control.dataset.examVisit)) ||
       (control.id === 'exam-finish-block' && attempt.mode === 'timed' && !!nextUnit(selected)); main.append(nav);
-    const map = node('details', 'exam-question-map'); map.append(node('summary', '', tx('解答\u4E00覧・見直し', 'All questions and your bookmarks')));
+    const map = node('details', 'exam-question-map');
+    map.open = questionMapOpenAttemptId === selected.attempt.attemptId;
+    map.addEventListener('toggle', () => {
+      questionMapOpenAttemptId = map.open ? selected.attempt.attemptId : null;
+    });
+    map.append(node('summary', '', tx('解答\u4E00覧・見直し', 'All questions and your bookmarks')));
     const grid = node('div', 'exam-question-grid');
     ids.forEach((id, i) => {
       const saved = attempt.answers.find(row => row.item.id === id);
