@@ -19130,6 +19130,9 @@ async function performAssessmentStart(entry, mode) {
           }) };
       } catch (error) {
         // A full record is a refusal with its own sentence, not a failed save.
+        if (error?.code === 'followup-capacity' &&
+            latest.assessmentLearning.followups.length > assessmentLearningModule.ASSESSMENT_FOLLOWUP_ADMISSION_LIMIT)
+          throw declineWrite('followup-over-capacity');
         if (error?.code === 'followup-capacity' || error?.code === 'library-capacity') throw declineWrite(error.code);
         throw error;
       }
@@ -19137,6 +19140,8 @@ async function performAssessmentStart(entry, mode) {
     const saved = outcome.outcome === 'published' && outcome.acknowledged;
     if (outcome.reason === 'followup-capacity')
       assessmentV2Notice = tx('この記録には、保存できる上限の1,000回分の模試の結果が入っています。新しい模試は始められません。', 'This record already holds the results of 1,000 tests, the most it can keep. A new test can’t be started.');
+    else if (outcome.reason === 'followup-over-capacity')
+      assessmentV2Notice = tx('模試の記録が1,000回分以上あるため、新しい模試は始められません。', 'This record holds the results of 1,000 or more tests, so a new test can’t be started.');
     else if (outcome.reason === 'library-capacity')
       assessmentV2Notice = tx('この記録には、保存できる上限まで模試が入っています。この模試は追加できません。', 'This record already holds as many tests as it can keep, so this one can’t be added.');
     if (saved) window.scrollTo(0, 0);
