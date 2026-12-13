@@ -62,6 +62,8 @@ function practiceForm({ form: adapter, original }) {
   return createFormVersion({
     ...payload,
     id: `${PRACTICE}-form:${setId}`,
+    // A sentence kept from a set prints this as its source, so it is the name on the set's own door.
+    title: original.title.en,
     provenance: { ...adapter.provenance, processRef: `${revisionId}@${sha256}` },
     timingBlocks: [
       {
