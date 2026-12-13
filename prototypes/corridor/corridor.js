@@ -25938,11 +25938,13 @@ function wordSelection(snap) {
  *                                                            no non-blank meaning → unavailable ·
  *                                                            answer-empty; else the snapshot
  *   4 a core spelling (its row names no entry)             → the core record
- *   5 a snapshot without seq                               → a present cueReading unlike the
- *                                                            snapshot's, on a snapshot that would
- *                                                            answer and carries the door mark →
- *                                                            mismatch · reading-conflict; else
- *                                                            saved-legacy, else unavailable · answer-empty
+ *   5 a snapshot without seq                               → saved-legacy when it has a non-blank
+ *                                                            meaning of its own; else, with a meaning
+ *                                                            in its door mark: a present cueReading
+ *                                                            unlike the snapshot's → mismatch ·
+ *                                                            reading-conflict, otherwise saved-legacy
+ *                                                            with the mark's meaning; else unavailable ·
+ *                                                            answer-empty
  *   6 the legacy word layer's gloss                        → words-layer
  *   7 nothing                                              → unavailable · no-record
  * A missing optional cueReading is not contrary evidence. A present one is compared as
@@ -25952,13 +25954,17 @@ function wordSelection(snap) {
  * to show or grade, but its answer carries that reading: it is how the card reads, for
  * its identity (wordAnswerIdentity) and for a hook's reading check. A row cue that
  * reads otherwise withholds it. Kept with the meaning its door gave as well (the Living
- * World room's Add), such a snapshot has a meaning and answers like any other under
- * rule 5: it is shown and graded. Such a snapshot carries the door mark and is its
- * reading's alone, so for it a present cueReading is compared as it is: a row whose cue
- * reads otherwise contradicts its saved answer (清水 with the cue きよみず beside the
- * answer しみず), which is a mismatch, shown as one and never graded. Saved text without
- * the mark is no reading's alone (any door stands for its card: wordNodeIdentity) and
- * answers whatever the row's cue, as before. */
+ * World room's Add), the snapshot's own fields stay the same, the reading and no
+ * meaning, and the meaning sits in the door mark: { r, m: [], door: { v: 1, r, m: [meaning] } }.
+ * A snapshot's own `m` is read as a dictionary's meanings by lookup and by the other
+ * readers of saved snapshots (the reader's quick record, an assessment's subject, a
+ * draft, a deck token), so the room's meaning is kept out of it; only this function
+ * reads the mark's. With it the card answers under rule 5 and is shown and graded. Such
+ * an answer is its reading's alone, so for it a present cueReading is compared as it is:
+ * a row whose cue reads otherwise contradicts its saved answer (清水 with the cue
+ * きよみず beside the answer しみず), which is a mismatch, shown as one and never graded.
+ * Saved text with a meaning of its own is no reading's alone (any door stands for its
+ * card: wordNodeIdentity) and answers whatever the row's cue, as before. */
 function savedAnswerFor(item, record = S) {
   if (item?.t !== 'word' || !nonEmptyString(item.id)) return null;
   const id = item.id;
@@ -25993,13 +25999,19 @@ function savedAnswerFor(item, record = S) {
   }
   if (snap) {
     const kept = saved(null);
+    // saved text with a meaning of its own answers whatever the row's cue, as it always has
+    if (kept.status === 'available') return kept;
     const cue = nonEmptyString(row?.cueReading) ? row.cueReading : null;
-    if (kept.status === 'available') {
-      // an answer kept with the meaning its door gave carries the door mark and is its reading's alone (wordNodeIdentity).
-      // A row whose cue reads otherwise contradicts it (a restored or merged record): no answer to show or grade. Saved
-      // text without the mark answers whatever the row's cue, as it always has
-      const doorKept = plainRecord(snap.door) && snap.door.v === 1 && nonEmptyString(snap.r) && snap.door.r === snap.r;
-      return doorKept && cue != null && cue !== snap.r ? answer('mismatch', 'reading-conflict') : kept;
+    // The door mark: a versioned object naming the exact reading of its snapshot. The meaning a door gave (the Living
+    // World room's Add) is kept inside it, never in the snapshot's own `m`, which is what lookup and every other reader
+    // of saved snapshots take for a dictionary's meanings. This is the one place that reads it
+    const mark = plainRecord(snap.door) && snap.door.v === 1 && nonEmptyString(snap.r) && snap.door.r === snap.r ? snap.door : null;
+    const doorMeanings = mark ? nonBlankMeanings(mark.m) : [];
+    if (doorMeanings.length) {
+      // such an answer is its reading's alone (wordNodeIdentity): a row whose cue reads otherwise contradicts it (a
+      // restored or merged record), and there is no answer to show or grade
+      if (cue != null && cue !== snap.r) return answer('mismatch', 'reading-conflict');
+      return answer('available', null, { reading: snap.r, meanings: doorMeanings, source: 'saved-legacy' });
     }
     return nonEmptyString(snap.r) && (cue == null || cue === snap.r) ? { ...kept, reading: snap.r } : kept;
   }
@@ -26225,9 +26237,12 @@ function explicitWordSnapshot(node, record = S) {
  *            entry, a snapshot or review history is never completed.
  * doorMeaning (with doorReading; only the Living World room's Add gives one: the meaning
  * of the room's own entry, never anything a learner typed): in that same case the saved
- * answer carries this meaning beside the door's reading, so Review can show the card
- * and grade it, and it carries the door mark ({ v: 1, r }: wordNodeIdentity), so the card
- * stays that reading's alone. Where the core or lookup answers, the meaning is not used.
+ * answer carries this meaning as well, so Review can show the card and grade it. It is
+ * kept inside the door mark, { v: 1, r, m: [meaning] }, and the snapshot's own fields
+ * stay the reading and no meaning, so nothing that reads a saved snapshot as dictionary
+ * data presents it (savedAnswerFor alone reads the mark's meaning). The mark also keeps
+ * the card that reading's alone (wordNodeIdentity). Where the core or lookup answers,
+ * the meaning is not used.
  *   complete also covers the answer such a keep left with its reading and no meaning
  *            (before a door's meaning was kept): on a row that names no entry and whose
  *            cue, if it has one, is that reading, a door that reads the same fills the
@@ -26258,10 +26273,11 @@ function wordCapturePlan(latest, node, { replace = false, doorReading = false, d
     identity = { kind: 'core' };
   } else {
     const kept = savedAnswerFor({ t: 'word', id }, { taken: [], deepWords: snapshots });
-    // the answer the latest record holds was kept by the reading its door gave (that reading alone, or with the door's
-    // meaning and the door mark: wordNodeIdentity), and this door reads otherwise. Such an answer is its reading's alone
+    // the answer the latest record holds was kept by the reading its door gave (a snapshot that names no entry and has
+    // a reading and no meaning of its own, with or without the door's meaning in its mark), and this door reads
+    // otherwise. Such an answer is its reading's alone
     const otherReading = !!saved && !nonEmptyString(saved.seq) && nonEmptyString(saved.r) &&
-      (!nonBlankMeanings(saved.m).length || (plainRecord(saved.door) && saved.door.v === 1 && saved.door.r === saved.r)) &&
+      !nonBlankMeanings(saved.m).length &&
       nonEmptyString(node.reading) && kanaReadingKey(node.reading) !== kanaReadingKey(saved.r);
     if (saved && kept?.status === 'available') {
       // a usable saved answer is the identity a capture resumes or dedupes on. One a door's reading keeps is not lent
@@ -26292,7 +26308,9 @@ function wordCapturePlan(latest, node, { replace = false, doorReading = false, d
         : rec ? { kind: 'text', reading: rec.r || '', gloss: nonBlankMeanings(rec.m)[0] ?? null } : { kind: 'unknown' };
       const meaning = doorReading && nonEmptyString(doorMeaning) ? doorMeaning.trim() : '';
       if (doorReading && !rec && nonEmptyString(node.reading) && READER_KANA.test(node.reading)) {
-        snapshot = meaning ? { r: node.reading, m: [meaning], door: { v: 1, r: node.reading } } : { r: node.reading, m: [] };
+        // the snapshot's own fields are the reading and no meaning, with or without a door's meaning. The meaning goes
+        // inside the mark, where only the card's saved answer reads it (savedAnswerFor)
+        snapshot = { r: node.reading, m: [], ...(meaning ? { door: { v: 1, r: node.reading, m: [meaning] } } : {}) };
         identity = { kind: 'text', reading: node.reading, gloss: meaning || null };
         complete = !!row && !studied && !nonEmptyString(row.entrySeq) && !nonEmptyString(row.cueReading) &&
           !owns(snapshots, id) && savedAnswerFor(row, latest)?.reason === 'no-record';
@@ -26301,8 +26319,9 @@ function wordCapturePlan(latest, node, { replace = false, doorReading = false, d
         (row ? !nonEmptyString(row.entrySeq) && (!nonEmptyString(row.cueReading) || row.cueReading === saved.r) : !studied) &&
         nonEmptyString(node.reading) && READER_KANA.test(node.reading) && kanaReadingKey(node.reading) === kanaReadingKey(saved.r)) {
         // lookup answered with the record's own reading-only snapshot, so still no dictionary answers this spelling:
-        // the answer keeps its reading and gains the door's meaning (with no row left, the keep is a new row on it)
-        snapshot = { ...saved, m: [meaning], door: { v: 1, r: saved.r } };
+        // the answer keeps its reading and gains the door's meaning, in its mark (with no row left, the keep is a new
+        // row on it)
+        snapshot = { ...saved, m: [], door: { v: 1, r: saved.r, m: [meaning] } };
         identity = { kind: 'text', reading: saved.r, gloss: meaning };
         complete = !!row;
       }
