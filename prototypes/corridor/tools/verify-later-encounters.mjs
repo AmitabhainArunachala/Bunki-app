@@ -15,6 +15,7 @@ import { chromium, webkit } from 'playwright-core';
 import { contextBrowserVersion } from './browser-version-support.mjs';
 import { resolveCorridorEvidence, resolveCorridorSite } from '../../../scripts/resolve-corridor-site.mjs';
 import { readAppRecordSnapshot, waitForAppRecord } from './record-test-support.mjs';
+import { assertRestoredJourney } from './restore-journey-support.mjs';
 
 /** Every backup restore asks first (Hfix-2a, 71907eb2). Answer exactly that question, with record-fixture-support's
  * selectBackupFile checks, around the caller's own unchanged waits; any other dialog fails the row. */
@@ -205,9 +206,10 @@ for (const engine of engines) for (const width of sizes) {
     if (keeperVideo) result.videos.push(await keeperVideo.path());
     for (const video of videos) if (video) result.videos.push(await video.path());
   };
-  const snapshot = async name => {
-    const data = await readAppRecordSnapshot(page); writeFileSync(join(out, `${name}.json`), JSON.stringify(data, null, 2) + '\n'); return data.record;
+  const fullSnapshot = async name => {
+    const data = await readAppRecordSnapshot(page); writeFileSync(join(out, `${name}.json`), JSON.stringify(data, null, 2) + '\n'); return data;
   };
+  const snapshot = async name => (await fullSnapshot(name)).record;
   const shot = async name => {
     if (name === 'foreign-learner-backup-refused')
       await page.locator('#record-portability-status').scrollIntoViewIfNeeded();
@@ -406,7 +408,7 @@ for (const engine of engines) for (const width of sizes) {
     const originTime = await page.evaluate(() => performance.timeOrigin);
     await answeringRestore(page, async () => { await page.locator('#import-file').setInputFiles(backup);
       await page.waitForFunction(prior => performance.timeOrigin !== prior && document.body.dataset.ready === '1', originTime, { timeout: 30000 }); });
-    const restored = await readAppRecordSnapshot(page);
+    const restored = await fullSnapshot('restored-before-navigation');
     // Import preserves null/omitted draft roots when neither side has drafts.
     // Every learner root remains part of the exact whole-record comparison.
     const expectedRestored = { ...beforeExport.record };
@@ -434,7 +436,12 @@ for (const engine of engines) for (const width of sizes) {
     // Back commits the reader position before it restores the caller. Observe
     // that completed transition before comparing the entire persisted record.
     await suggestion('new-context').waitFor();
-    assert.deepEqual(await snapshot('restored-offline'), expectedRestored);
+    // The first journey boot after restore retires the imported generation.
+    // Compare both transactions and the whole offline record, including the new root.
+    const after = await fullSnapshot('restored-offline');
+    const expectedOffline = assertRestoredJourney({ restored, after, expectedRecord: expectedRestored, manifest });
+    result.observations.push({ name: 'restored-journey-retired-once', restoreRevision: restored.revision,
+      retiredHash: expectedOffline.m4Journey.retired.hash, generation: expectedOffline.m4Journey.generation });
     assert.deepEqual(result.errors, []); assert.deepEqual(result.externalRequests, []);
     result.passed = true; result.observations.push({ name: 'later-context-and-feedback', sourceIds: [first.context.sourceId, second.context.sourceId],
       unchangedOriginal: true, explicitSecondPractice: true, rootAuthoredWrongThenCorrectRecall: true, restartAndLocalRestoreOffline: true,
