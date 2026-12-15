@@ -91,7 +91,7 @@ const runtime = await build({
       const document = { querySelectorAll: () => [] };
       let recordInstallation, personalCollectionsEmptyForAdoption;
       export function canAdopt(snapshot, migration, binding, collectionsEmpty) {
-        recordInstallation = { binding };
+        recordInstallation = { policy: { binding } };
         personalCollectionsEmptyForAdoption = async () => collectionsEmpty;
         return emptyRecordForAdoption(snapshot, migration);
       }
