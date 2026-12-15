@@ -513,6 +513,29 @@ describe('Living World plain recall', () => {
       expect(lineText.trim().length).toBeGreaterThan(0);
     }, 40000);
 
+    it('does not call an already-started card “not started” after Add', async () => {
+      const started = Date.UTC(2026, 10, 8, 12);
+      await configureAddWorld({ writes: false, enroll: true });
+      await page.evaluate((value) => {
+        window.addWorld.card.started = value;
+      }, started);
+      await start('晴天');
+      await typeAnswer('せいてん');
+      const enroll = action('enroll-srs');
+      await enroll.waitFor({ state: 'visible' });
+      await enroll.click();
+      await enroll.waitFor({ state: 'hidden' });
+      const line = page.locator('[data-el="s4-fsrs-line"]');
+      await line.waitFor({ state: 'visible' });
+      const lineText = await line.innerText();
+      expect(await page.evaluate(() => window.addWorld.card.started)).toBe(started);
+      expect(await page.evaluate(() => window.addWorld.enrollments)).toEqual([
+        ['word', '晴天', '晴天', 'せいてん'],
+      ]);
+      expect(lineText.trim().length).toBeGreaterThan(0);
+      expect(lineText).not.toMatch(/not been started/i);
+    }, 40000);
+
     it('confirms a review when the retry writes', async () => {
       await configureAddWorld({
         writes: true,
