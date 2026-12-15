@@ -1758,6 +1758,18 @@ button.pool-tag.cat-chip {
   font-size: var(--type-reading);
 }
 
+/* Long prompts get the full line on phones. Keep the type, schedule and
+ * Start or pause control together below the text, inside the saved row. */
+@media (max-width: 520px) {
+  .tray-line:is([data-kept-key^='sentence:'], [data-kept-key^='question:']) {
+    flex-wrap: wrap;
+  }
+  .tray-line:is([data-kept-key^='sentence:'], [data-kept-key^='question:']) > .w {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+}
+
 .tray-line .when {
   margin-left: auto;
   font-size: var(--type-caption);
