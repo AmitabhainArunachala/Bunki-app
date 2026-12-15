@@ -89,7 +89,14 @@ const ATTEMPT_KEYS = new Set(['schemaVersion', 'kind', 'attemptId', 'cardKey', '
   'interruptions', 'interrupted']);
 const isBool = (v) => typeof v === 'boolean';
 const isFiniteNumber = (v) => typeof v === 'number' && Number.isFinite(v);
-const isFailureKind = (kind) => typeof kind === 'string' && /fail|error|miss|unavailable|offline|timeout|denied|broken/iu.test(kind);
+/** Only these documented event kinds are failures. Other interruption kinds (including dismiss, permission-granted and
+ *  interrupted) remain ordinary interruptions: no substring or language guessing decides whether an event failed. */
+const ATTEMPT_FAILURE_KINDS = Object.freeze(['failed-load']);
+const ANSWER_REVEAL_KIND = 'answer-reveal';
+const isFailureKind = (kind) => ATTEMPT_FAILURE_KINDS.includes(kind);
+const failureEvents = (interruptions) => Array.isArray(interruptions)
+  ? interruptions.filter((event) => plain(event) && isFailureKind(event.kind))
+  : [];
 
 /** copy only plain JSON data into a fresh, deeply frozen object (never freezes the caller's value) */
 function copyAttemptData(value, path, seen = new WeakSet()) {
@@ -127,6 +134,7 @@ function assertAttemptHelp(help) {
     need(plain(h), `attempt help[${i}]: an entry must be an object`);
     need(filled(h.kind), `attempt help[${i}]: kind is required`);
     need(filled(h.target), `attempt help[${i}]: target is required`);
+    need(h.kind !== ANSWER_REVEAL_KIND || h.exposedAnswer === true, `attempt help[${i}]: an answer-reveal must expose the answer`);
     need(isBool(h.exposedAnswer), `attempt help[${i}]: exposedAnswer must be a boolean`);
     need(filled(h.source), `attempt help[${i}]: source is required`);
     if (h.at !== undefined) need(isFiniteNumber(h.at), `attempt help[${i}]: at must be a finite number`);
@@ -193,6 +201,9 @@ function assertAttemptReturn(snapshot, label = 'attempt return') {
   assertAttemptDetours(snapshot.detours);
   assertAttemptEvents(snapshot.failures, 'failures');
   assertAttemptEvents(snapshot.interruptions, 'interruptions');
+  // failures are exactly the failed-load events inside interruptions, in order and with their full structure intact
+  need(sameAttemptData(snapshot.failures, failureEvents(snapshot.interruptions)),
+    'attempt return: failures must exactly match the failure events in interruptions');
   const exposed = snapshot.task.revealed === true || snapshot.help.some((h) => h.exposedAnswer === true);
   need(snapshot.answerExposed === exposed, 'attempt return: answerExposed is inconsistent with task.revealed and help exposure (exposed answers cannot be reset)');
   if (snapshot.directReview === true && (snapshot.help.length > 0 || snapshot.detours.length > 0)) {
@@ -277,20 +288,40 @@ const sameAttemptData = (a, b) => {
   return ak.length === bk.length && ak.every((k) => Object.prototype.hasOwnProperty.call(b, k) && sameAttemptData(a[k], b[k]));
 };
 
+/** An answer-reveal is intrinsically exposing: an omitted exposure is promoted, while an explicit false is refused.
+ *  An ordinary hint without an exposure flag stays unexposed, matching the append path. */
+function normalizeCreatedHelp(help) {
+  if (!Array.isArray(help)) return help;
+  return help.map((entry) => {
+    if (!plain(entry) || entry.exposedAnswer !== undefined) return entry;
+    return { ...entry, exposedAnswer: entry.kind === ANSWER_REVEAL_KIND };
+  });
+}
+
 /** park one existing due attempt; the queue's active slot is the cardKey and every caller value is copied, not aliased */
 export function createAttemptReturn(input) {
   need(plain(input), 'a return attempt must be built from an object');
   need(input.graded === undefined || input.graded === false, 'attempt return: a graded attempt cannot be created');
   need(plain(input.task), 'attempt task: a task is required');
-  const help = input.help ?? [];
+  const help = normalizeCreatedHelp(input.help ?? []);
   const detours = input.detours ?? [];
-  let failures = input.failures ?? [];
-  let interruptions = input.interruptions ?? [];
-  if (input.interruptions === undefined) interruptions = Array.isArray(failures) ? failures : [];
-  if (input.failures === undefined || (Array.isArray(failures) && failures.length === 0)) {
-    failures = Array.isArray(interruptions) ? interruptions.filter((e) => plain(e) && isFailureKind(e.kind)) : [];
+  // Derive only an absent half of the history. If both arrays are supplied, including an empty one, use them exactly:
+  // validation below refuses a mismatch rather than repairing one side.
+  let failures;
+  let interruptions;
+  if (input.failures === undefined && input.interruptions === undefined) {
+    failures = [];
+    interruptions = [];
+  } else if (input.failures === undefined) {
+    interruptions = input.interruptions;
+    failures = failureEvents(interruptions);
+  } else if (input.interruptions === undefined) {
+    failures = input.failures;
+    interruptions = input.failures;
+  } else {
+    failures = input.failures;
+    interruptions = input.interruptions;
   }
-  if (Array.isArray(failures) && failures.length > 0 && Array.isArray(interruptions) && interruptions.length === 0) interruptions = failures;
   const exposedByHelp = Array.isArray(help) && help.some((h) => plain(h) && h.exposedAnswer === true);
   const directReview = input.directReview === undefined
     ? (!Array.isArray(help) || help.length === 0) && (!Array.isArray(detours) || detours.length === 0)
@@ -334,7 +365,12 @@ export function recordAttemptHelp(snapshot, helpInput) {
   for (const key of Object.keys(helpInput)) {
     if (helpInput[key] !== undefined) entry[key] = helpInput[key];
   }
-  if (entry.exposedAnswer === undefined) entry.exposedAnswer = false;
+  if (entry.kind === ANSWER_REVEAL_KIND) {
+    need(entry.exposedAnswer === undefined || entry.exposedAnswer === true, 'attempt help: an answer-reveal must expose the answer');
+    entry.exposedAnswer = true;
+  } else if (entry.exposedAnswer === undefined) {
+    entry.exposedAnswer = false;
+  }
   return rebuildAttempt(snapshot, {
     help: [...snapshot.help, entry],
     answerExposed: snapshot.answerExposed === true || entry.exposedAnswer === true,
@@ -443,26 +479,42 @@ export function compareDirectReview(direct, assisted) {
 }
 
 /** classify one reply without awarding a grade: prompt-supplied target is prompted, a reply-only use is independent,
- *  and a conversationally valid answer that leaves the target unmentioned is unmeasured (never a failure) */
+ *  and a conversationally valid answer that leaves the target unmentioned is unmeasured (never a failure).
+ *
+ * Trusted-caller boundary: the texts provide mention evidence only (targetInPrompt / targetInReply); they never establish
+ * the semantic role of a mention. The caller must explicitly attest conversational success and whether the tutor supplied
+ * the target, and should pass the optional targetUsed boolean whenever use of the target is ambiguous. An omitted
+ * targetUsed preserves the earlier caller contract (a successful, unprompted reply that mentions the target); an explicit
+ * false or an invalid targetUsed never grants target credit. No quote, script, boundary or name heuristic is applied. */
 export function classifyAttemptResponse(input) {
   need(plain(input), 'attempt response: an object is required');
   const targetWord = typeof input.targetWord === 'string' ? input.targetWord : '';
   const promptText = typeof input.promptText === 'string' ? input.promptText : '';
   const replyText = typeof input.replyText === 'string' ? input.replyText : '';
+  const validTarget = filled(targetWord);
+  const validPrompt = filled(promptText);
+  const validReply = filled(replyText);
+  const success = input.conversationalSuccess === true;
+  const tutorProvenance = typeof input.tutorSuppliedTarget === 'boolean';
   const tutorSuppliedTarget = input.tutorSuppliedTarget === true;
-  const conversationalSuccess = input.conversationalSuccess === true;
-  const targetInPrompt = filled(targetWord) && promptText.includes(targetWord);
-  const prompted = tutorSuppliedTarget || targetInPrompt;
-  const targetInReply = filled(targetWord) && replyText.includes(targetWord);
-  const independent = targetInReply && !prompted;
+  const targetUsedDeclared = Object.prototype.hasOwnProperty.call(input, 'targetUsed');
+  const targetUsedValid = !targetUsedDeclared || typeof input.targetUsed === 'boolean';
+  const targetInPrompt = validTarget && validPrompt && promptText.includes(targetWord);
+  const targetInReply = validTarget && validReply && replyText.includes(targetWord);
+  const targetUsed = targetUsedDeclared ? input.targetUsed : targetInReply;
+  const prompted = validTarget && (tutorSuppliedTarget || targetInPrompt);
+  // Credit needs every explicit attestation, real prompt/reply text, and no caller signal ruling out target use.
+  const measured = validTarget && validPrompt && validReply && success && tutorProvenance &&
+    targetUsedValid && targetUsed === true;
+  const independent = measured && !prompted && !tutorSuppliedTarget;
   return Object.freeze({
-    evidenceKind: targetInReply ? (prompted ? 'prompted' : 'independent') : 'unmeasured',
-    targetMeasured: targetInReply,
+    evidenceKind: independent ? 'independent' : measured ? 'prompted' : 'unmeasured',
+    targetMeasured: measured,
     independentEvidence: independent,
     prompted,
     targetInPrompt,
     targetInReply,
-    conversationalSuccess,
+    conversationalSuccess: success,
     countsAsFailure: false,
     createsGrade: false,
   });
