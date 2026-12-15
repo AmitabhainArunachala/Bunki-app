@@ -59,6 +59,12 @@ export function parseAssessmentReceived(raw, scope) {
   }
   return root;
 }
+/** A portable record can carry received work even without a sync journal.
+ * Only the destination supplies authority. Never rewrite the saved scope. */
+export function assertAssessmentReceivedOwner(raw, binding) {
+  const { scope } = parseAssessmentReceived(raw);
+  insist(scope.accountId === binding?.accountId && scope.learnerId === binding?.learnerId, 'ownership-mismatch');
+}
 export function assessmentReceivedViews(snapshot) {
   const results = readAssessmentResultViewsV2(snapshot.replica);
   const learning = readAssessmentLearningViewsV2(snapshot.replica);
