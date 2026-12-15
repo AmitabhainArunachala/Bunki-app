@@ -17130,17 +17130,19 @@ async function personalCollectionsEmptyForAdoption() {
 }
 
 /** Adoption is allowed only while this installation has no learner work.
- * Unknown roots, operation history (including tombstones), prior app commands
- * and recovery drafts are deliberately not interpreted as empty. */
-async function emptyRecordForAdoption(snapshot) {
+ * Only the verified automatic first journey may accompany the two default
+ * documents. Unknown roots, prior activity and recovery drafts block adoption. */
+async function emptyRecordForAdoption(snapshot, migrationId) {
   const same = (a, b) => canonicalRecordJson(a) === canonicalRecordJson(b);
   const docs = snapshot.documents;
-  if (!Array.isArray(docs) || docs.length !== 2) return false;
+  if (!Array.isArray(docs) || (docs.length !== 2 &&
+    !recordControllerModule.hasOnlyFirstJourney(snapshot, migrationId, recordInstallation.binding))) return false;
   const record = docs.find((row) => row.collection === 'learner-record' && row.id === 'current')?.value;
   const archive = docs.find((row) => row.collection === 'learner-archive' && row.id === 'current')?.value;
   const empty = { ...DEFAULT_LEARNER_RECORD, driftState: {
     format: 'kairo-drift-state', version: 1, store: { known: {}, unknown: {}, lk: 0, lu: 0 },
   } };
+  if (docs.length === 3) empty.m4Journey = record.m4Journey;
   if (!validStoreEnvelope(record) || record.v !== 1 || !Array.isArray(record.taken) || !owns(record, 'driftState') ||
     !Object.entries(record).every(([key, value]) => owns(empty, key) && same(value, empty[key])) ||
     !same(archive, { version: 1, turns: [] })) return false;
@@ -17288,7 +17290,7 @@ function renderPortRow(main, { importNote = true } = {}) {
         if (await commitStorePatch((latest) => ({ srsPrefs: { ...latest.srsPrefs, fsrs: fitted } }))) location.reload();
         return;
       }
-      let plan; let adoption = false;
+      let plan; let adoption = false; let adoptionMigrationId;
       const bindingModule = recordBindingModule;
       try { plan = await buildImportPlan(s, recordInstallation.policy); }
       catch (error) {
@@ -17297,7 +17299,8 @@ function renderPortRow(main, { importNote = true } = {}) {
         if (error.code !== 'ownership-mismatch' || s?.format !== 'kairo-backup' || s.version !== 2) throw error;
         const current = await recordController.snapshot();
         if (current.status !== 'active' || current.snapshot.revision !== preview.snapshot.revision ||
-          !(await emptyRecordForAdoption(current.snapshot))) throw error;
+          !(await emptyRecordForAdoption(current.snapshot, current.migrationId))) throw error;
+        adoptionMigrationId = current.migrationId;
         let policy;
         try { policy = bindingModule.localBackupAdoptionPolicy(recordInstallation.policy, s.journal.scope); }
         catch { throw error; }
@@ -17362,7 +17365,8 @@ function renderPortRow(main, { importNote = true } = {}) {
         await bindingModule.adoptLocalRecord({ storage: localStorage, crypto: globalThis.crypto,
           assertOwner: () => recordOwner && !recordDeparted && !staleTab && recordEpoch === transitionEpoch,
           installation: recordInstallation, oldController: recordController,
-          expectedRevision: preview.snapshot.revision, backup, isEmpty: emptyRecordForAdoption,
+          expectedRevision: preview.snapshot.revision, backup,
+          isEmpty: snapshot => emptyRecordForAdoption(snapshot, adoptionMigrationId),
           validateRecord: (value) => {
             if (!validStoreEnvelope(value)) return false;
             try { recordControllerModule.readDriftState(value); return true; } catch { return false; }

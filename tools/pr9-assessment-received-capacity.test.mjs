@@ -1106,13 +1106,13 @@ capacityTest(
   'Empty device adoption recognizes only the automatic first journey with its exact receipt',
   async () => {
     const { migration, snapshot } = adoptionFixture();
-    const before = structuredClone(snapshot);
+    const before = globalThis.structuredClone(snapshot);
     assert.equal(await canAdopt(snapshot, migration, scope, true), true);
     assert.deepEqual(snapshot, before);
     assert.equal(await canAdopt(snapshot, migration, scope, false), false, 'personal collections');
     assert.equal(await canAdopt(snapshot, migration, otherLearner, true), false);
     assert.equal(await canAdopt(snapshot, 'other-migration', scope, true), false);
-    const bare = structuredClone(snapshot);
+    const bare = globalThis.structuredClone(snapshot);
     bare.documents.pop();
     assert.equal(await canAdopt(bare, migration, scope, true), false, 'unreceipted root');
     delete bare.documents[0].value.m4Journey;
@@ -1170,7 +1170,7 @@ capacityTest(
           s.documents[2].value.type = 'host.restore/2';
         },
       ],
-      ['receipt history', (s) => s.documents.push(structuredClone(s.documents[2]))],
+      ['receipt history', (s) => s.documents.push(globalThis.structuredClone(s.documents[2]))],
       [
         'command hash',
         (s) => {
