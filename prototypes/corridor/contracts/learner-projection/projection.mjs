@@ -32,21 +32,23 @@ const copyOf = (v, seen = new WeakMap()) => {
   else for (const key of Object.keys(v)) Object.defineProperty(copy, key, { value: copyOf(v[key], seen), enumerable: true, writable: true, configurable: true });
   return copy;
 };
-/** the optional raw-history view: surviving grades, their misses, and the original indices revoked by Undo rows */
+/** the optional raw-history view: surviving grades, their misses, the original indices revoked by Undo rows, and a
+ *  non-enumerable diagnostic of every ignored row's original index (a valid Undo and the grade it revokes are never
+ *  diagnosed as skipped) */
 function projectRevlog(revlog) {
   if (!Array.isArray(revlog)) refuse('invalid-log', 'project({events, sources, revlog})');
-  const grades = new Map(), revoked = new Set(), revokedIndices = [];
+  const grades = new Map(), revoked = new Set(), revokedIndices = [], skippedIndices = [];
   for (let i = 0; i < revlog.length; i += 1) {
     const raw = revlog[i];
-    if (!Array.isArray(raw) || raw.length < 3) continue;
+    if (!Array.isArray(raw) || raw.length < 3) { skippedIndices.push(i); continue; }
     const [at, key, rating] = raw;
-    if (!finiteNumber(at) || !filled(key) || !Number.isInteger(rating) || rating < 0 || rating > 4) continue;
+    if (!finiteNumber(at) || !filled(key) || !Number.isInteger(rating) || rating < 0 || rating > 4) { skippedIndices.push(i); continue; }
     if (rating === 0) {
-      if (raw.length !== 4) continue;
+      if (raw.length !== 4) { skippedIndices.push(i); continue; }
       const target = raw[3];
-      if (!Number.isSafeInteger(target) || target < 0 || target >= i) continue;
+      if (!Number.isSafeInteger(target) || target < 0 || target >= i) { skippedIndices.push(i); continue; }
       const grade = grades.get(target);
-      if (!grade || grade.key !== key || revoked.has(target)) continue;
+      if (!grade || grade.key !== key || revoked.has(target)) { skippedIndices.push(i); continue; }
       revoked.add(target);
       revokedIndices.push(target);
       continue;
@@ -61,7 +63,9 @@ function projectRevlog(revlog) {
     rows.push({ index: grade.index, at: grade.at, key: grade.key, rating: grade.rating, row });
     if (grade.rating === 1) misses.push({ index: grade.index, at: grade.at, key: grade.key, row });
   }
-  return { rows, misses, revokedIndices };
+  const view = { rows, misses, revokedIndices };
+  Object.defineProperty(view, 'skippedIndices', { value: Object.freeze(skippedIndices), enumerable: false, writable: false, configurable: false });
+  return view;
 }
 
 function parseSource(source) {
