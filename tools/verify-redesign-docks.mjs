@@ -227,7 +227,7 @@ async function controls(
     );
     if (reportSlot === 'study') {
       const bar = await page.locator('.kp-top-study').boundingBox();
-      const count = await page.locator('.kp-count').boundingBox();
+      const count = await page.locator('.kp-top-study > .kp-count').boundingBox();
       assert(
         b.top >= bar.y &&
           b.bottom <= bar.y + bar.height &&
@@ -240,6 +240,22 @@ async function controls(
       // PR-7 (a8e98ba32) moved the narrow entry's rail into the breadcrumb strip,
       // above the sticky footer. It sits 50px from the top and 98px from the right.
       assert(await page.locator('#sheet .ws-sticky-footer').isVisible());
+      const bar = '#sheet > .sheet-bar button';
+      const visible = [];
+      for (let i = 0; i < (await page.locator(bar).count()); i++) {
+        const button = await measure(page, bar, i);
+        if (button.visible) visible.push(button);
+      }
+      samples.push({ ...caseInfo, stage: 'entry-toolbar', report, visible });
+      assert(visible.some((button) => button.control.id === 'sheet-search'));
+      assert(visible.some((button) => button.control.classes.split(' ').includes('sheet-take')));
+      for (const button of visible) {
+        assert.equal(button.reportOverlap, 0, 'Report covers ' + JSON.stringify(button));
+        assert(
+          button.points.every((point) => point.owned),
+          'Covered entry button ' + JSON.stringify(button),
+        );
+      }
       assert.equal(b.top, 50, 'Entry report stays below the top bar');
       assert.equal(report.viewport.width - b.right, 98, 'Entry report has its own slot');
     }
@@ -325,11 +341,17 @@ async function palettes(page, info) {
 async function journey(page, info) {
   const deck = info.kind === 'private' ? 'personal' : info.kind === 'context' ? 'context' : 'n2';
   await page.goto(`${host.origin}/?entry=shelf&ui=${info.lang}&deck=${deck}`);
-  await page.locator('body[data-ready="1"]').waitFor();
+  // Personal collections mount their own cached shell and return before the public ready flag.
+  await page
+    .locator(
+      info.kind === 'private' ? 'body[data-view="personaldeck"] .pc-file' : 'body[data-ready="1"]',
+    )
+    .waitFor({ state: 'attached' });
   await page.evaluate(() => document.fonts.ready);
   // Dismiss the first-launch status through its own button before any import.
   // The two live preview measurements below still run without a settling delay.
   const intro = page.locator('button.pl-intro-ok');
+  await intro.waitFor({ state: 'attached' });
   if (await intro.isVisible()) {
     await intro.tap();
     await intro.waitFor({ state: 'hidden' });
