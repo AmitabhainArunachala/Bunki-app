@@ -20,6 +20,8 @@
  *   --control tutor-spelling-key    the tutor's archive is read back by the spelling alone, as before G2: T.archive red.
  * Claim boundary: headless engines on a Mac, not his phone; the record and archive are seeded straight into the
  * installation's own store (the state a year of use leaves), never through an app reducer. */
+import { visitRecord, visitToday } from './navigation-runtime-support.mjs';
+import { afterWordBox } from './save-memory-support.mjs';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -257,7 +259,7 @@ async function waitRecord(page, predicate, what, timeout = 15000) {
 /** Today, where the backup door stands: reached before the record is read, so a reading place saved on leaving the
  * reader is part of the record exported, not a difference after it. */
 async function toBackup(page) {
-  await page.locator('#tab-today').click();
+  await visitRecord(page);
   await page.waitForFunction(() => document.body.dataset.view === 'tray', null, { timeout: 30000 });
   await delay(800);
 }
@@ -353,11 +355,15 @@ try {
         changed.every((key) => ['met', 'readHelp', 'obslog', 'readerPos'].includes(key)) && SCHEDULING.every((key) => !changed.includes(key)) &&
         looked.obslog.length === booted.obslog.length + 1, { changed, met: looked.met, readHelp: looked.readHelp });
       await stage(page, souri);
+      const expectedMemory = afterWordBox(looked.saveMemory, '総理');
+      const staged = await waitRecord(page, record => record.saveMemory?.opened?.['word:総理'] === expectedMemory.opened['word:総理'], 'the word box');
+      assert.deepEqual(staged.saveMemory, expectedMemory, 'Opening the word increments exactly one box counter');
+      assert(changedRoots(looked, staged).every(key => ['saveMemory', 'obslog', 'readerPos'].includes(key)), 'Opening a box cannot change any other learning root');
       await page.locator('#mini .mini-word').tap();
       await page.locator('#depth-known').waitFor({ timeout: 15000 });
       await page.locator('#depth-known').click();
       const known = await waitRecord(page, (record) => Object.values(record.met.entries).some((entry) => entry.said?.value === 'known'), 'his "I know this"');
-      const pressed = changedRoots(looked, known);
+      const pressed = changedRoots(staged, known);
       check('A.known', '"I know this" writes met only', pressed.every((key) => ['met', 'obslog', 'readerPos'].includes(key)) && pressed.includes('met') &&
         SCHEDULING.every((key) => !pressed.includes(key)), { pressed, said: Object.values(known.met.entries).map((entry) => entry.said) });
       await page.locator('#sheet-back').tap();
@@ -427,7 +433,7 @@ try {
     await kase('R', async (page) => {
       await keptNen(page);
       // the saved-words row's door
-      await page.locator('#tray').click();
+      await visitToday(page);
       await page.waitForFunction(() => [...document.querySelectorAll('.tray-line .w')].some((w) => w.textContent === '年'), null, { timeout: 15000 });
       await page.locator('.tray-line', { has: page.locator('.w', { hasText: /^年$/u }) }).first().click();
       await page.locator('#sheet').waitFor();

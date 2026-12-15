@@ -1,3 +1,4 @@
+import { afterWordBox } from './save-memory-support.mjs';
 /** Source-connected whole-token reading through ordinary UI and native storage.
  * Test-authored responses exercise the unreviewed annotation contract. They do
  * not establish character mastery, comprehension, or human journey acceptance.
@@ -53,7 +54,7 @@ const verifyFiles = () => {
 };
 verifyFiles();
 const verifierSha256 = sha(readFileSync(new URL(import.meta.url)));
-const helperFiles = ['browser-audio-silence.mjs', 'record-test-support.mjs', 'navigation-runtime-support.mjs'];
+const helperFiles = ['browser-audio-silence.mjs', 'record-test-support.mjs', 'navigation-runtime-support.mjs', 'save-memory-support.mjs'];
 const helperSha256 = Object.fromEntries(helperFiles.map(file => [file, sha(readFileSync(new URL(file, import.meta.url)))]));
 const requiredAssets = ['corridor.js', 'corridor.css', 'sentence-practice.mjs', 'teacher-context.mjs', 'modules/learning-core.mjs'];
 for (const path of requiredAssets) assert(artifactFiles.has(path), `Candidate omits ${path}`);
@@ -687,12 +688,19 @@ async function ordinary(fixture) {
     assert.deepEqual(now.readHelp, tapped.record.readHelp, 'The stage writes no help of its own');
     await delay(25);
   } while (Date.now() < quietUntil);
+  // The third tap opens one word box. This records only the box-opening
+  // counter used by Save. Closing it remains entirely read-only.
+  const memory = afterWordBox(tapped.record.saveMemory, source.token.b);
+  const staged = await readAppRecordSnapshot(page);
+  assert.deepEqual(staged.record.saveMemory, memory);
+  unchangedExcept(tapped, staged, ['saveMemory']);
+  assert.equal(staged.revision, tapped.revision + 1);
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.getElementById('mini'));
   assert.equal(await token.getAttribute('data-ladder-rung'), null);
   assert.equal(await token.locator('rt:not(.hidden-rt)').count(), 0, 'Escape restores bare prose');
   assert.equal(await token.locator('.tok-en').count(), 0, 'Escape takes the English away with the stage');
-  retained(tapped, await snapshot(fixture, 'reading-stage-escape-neutral'));
+  retained(staged, await snapshot(fixture, 'reading-stage-escape-neutral'));
   await page.locator('#reader-place-save').click();
   await page.waitForFunction(() => document.getElementById('reader-place-note')?.textContent.includes('is saved'));
   const savedPlace = await snapshot(fixture, 'ordinary-reading-place');
