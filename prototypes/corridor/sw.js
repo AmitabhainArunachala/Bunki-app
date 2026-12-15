@@ -804,7 +804,7 @@ async function dictV2HydrateControl() {
           }
         }
       }
-    } catch {}
+    } catch { /* Missing or unreadable metadata cannot establish an offline-ready build. */ }
     dictV2ControlHydrated = true;
   })().finally(() => {
     dictV2HydrateFlight = null;
@@ -817,7 +817,7 @@ async function dictV2Broadcast(message) {
   try {
     const clients = await self.clients.matchAll({ includeUncontrolled: true });
     for (const client of clients) client.postMessage(message);
-  } catch {}
+  } catch { /* Delivery is best effort. Each client can query the authoritative state. */ }
 }
 
 async function dictV2WithdrawOfflineReady(state, missing) {
@@ -830,7 +830,7 @@ async function dictV2WithdrawOfflineReady(state, missing) {
       if (target) target.offlineReady = false;
     });
     persisted = true;
-  } catch {}
+  } catch { /* The in-memory record below still withdraws offline readiness. */ }
   state.offlineReady = false;
   if (!persisted) {
     const currentLive = dictV2Builds.get(state.buildId);
@@ -943,7 +943,7 @@ async function dictV2VerifyBuild(buildId, clientId = null) {
           if (target) target.offlineReady = false;
         });
         persisted = true;
-      } catch {}
+      } catch { /* On a failed cache write, withdraw readiness from the live build below. */ }
       state.offlineReady = false;
       if (!persisted) {
         const currentLive = dictV2Builds.get(state.buildId);
@@ -1363,7 +1363,7 @@ async function dictV2Prune(keepBuildId = null, keepBuildIds = []) {
       try {
         const liveClients = await self.clients.matchAll({ includeUncontrolled: true });
         liveIds = new Set(liveClients.map((c) => c.id));
-      } catch {}
+      } catch { /* Keep every pin if the list of active clients is unavailable. */ }
     }
     const nextBuilds = new Map();
     for (const [id, st] of dictV2Builds) nextBuilds.set(id, dictV2CloneBuildRecord(st));
@@ -1472,7 +1472,7 @@ self.addEventListener('message', (event) => {
   const reply = (payload) => {
     try {
       event.ports?.[0]?.postMessage(payload);
-    } catch {}
+    } catch { /* The requesting tab may have closed before the reply. */ }
   };
   const run = (async () => {
     try {
