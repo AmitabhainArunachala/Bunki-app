@@ -4,8 +4,8 @@
  *                              音, 訓 against 訓), the lessons' selection first.
  *   K01-official               中 shows ジュウ — a reading only the official table gives — starred and named.
  *   K01-joyo-forms             剝 and 𠮟 (official forms kanji.json lacks) are found by reading and open whole.
- *   K01-stroke-extended        胤 (the SKIP index's KANJIDIC2 record) shows the same readings in its writing room as
- *                              on its entry: イン / たね, never — / —.
+ *   K01-stroke-extended        胤 keeps イン / たね in both the entry and the writing record. Its sheet must explain
+ *                              that KanjiVG has no paths, with no unusable practice or writing control.
  *   K01-stroke-official        中's writing room stars ジュウ and names the official table in a note nothing covers
  *                              (the writing-speed corner lies over the field's lower left).
  *   K01-stroke-failed          every reading's download fails: 生's writing room says its lists are the lessons'
@@ -92,8 +92,8 @@ const CONTROLS = {
       if (joyo) joyo[1] = joyo[1].filter(keep);
       return JSON.stringify(doc);
     } },
-  'stroke-own-record': { rows: ['K01-stroke-extended'], file: 'corridor.js',
-    edit: (text) => replaceOnce(text, 'return kanjiEntryRecord(id, S.stack', 'return kanjiDisplayRecord(id, S.stack') },
+  'stroke-own-record': { rows: ['K01-stroke-extended'], file: 'modules/worlds.mjs',
+    edit: (text) => replaceOnce(text, 'return kanjiEntryRecord(id, S.stack', 'return id === "胤" ? null : kanjiEntryRecord(id, S.stack') },
   'silent-stroke-readings': { rows: ['K01-stroke-failed'], file: 'corridor.js',
     edit: (text) => replaceOnce(text, '  readings.append(...strokeReadingsStatus(k));\n', '') },
   'notes-below': { rows: ['K01-stroke-official', 'K01-stroke-failed'], file: 'corridor.js',
@@ -176,9 +176,16 @@ async function expandedReadingResults(page, query) {
   await settle(page, 400);
   const shown = await glyphsIn(page, '#kdx-results');
   const last = page.locator(`#kdx-results .kdx-glyph[data-kdx-hit="${shown.at(-1)}"]`);
-  await last.scrollIntoViewIfNeeded();
+  // A merely intersecting result can still be underneath the fixed tabs.
+  // Require actual hit ownership at the reference offset before the click.
+  await last.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await settle(page, 300);
-  const y = await page.evaluate(() => window.scrollY);
+  const y = await last.evaluate(node => {
+    const box = node.getBoundingClientRect();
+    const target = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    if (!node.contains(target)) throw new Error('Last search result is covered');
+    return window.scrollY;
+  });
   await last.click();
   await page.locator('#sheet .hero-glyph').waitFor();
   await settle(page, 500);
@@ -256,13 +263,26 @@ const ROWS = {
     await page.locator('#sheet .hero-glyph').waitFor();
     await settle(page, 600);
     const entry = await entryReadings(page);
-    const room = await strokeRoomReadings(page);
+    const write = page.locator('#sheet [data-kanji-write="unstroked"]');
+    const notice = write.locator('[data-kanji-stroke-missing] .kj-stroke-missing-msg');
+    assert.equal(data('share_alike/strokes.json').strokes['胤'], undefined);
+    await notice.waitFor({ state: 'visible' });
+    assert.equal(await notice.innerText(), 'KanjiVG 未収録：書き順アニメーションなし');
+    assert.equal(await page.locator('#sheet #strokes-door, #sheet [data-kanji-write] button').count(), 0);
+    // Read the same shipped record a writing room would consume. There is
+    // deliberately no way to start practice for a glyph without paths.
+    const room = await page.evaluate(async () => {
+      const { strokeRoomRecord } = await import('./modules/worlds.mjs');
+      const record = strokeRoomRecord('胤');
+      return record && { on: record.on, kun: record.kun };
+    });
+    assert(room, 'The writing record must retain the extended kanji readings');
     if (shots) await page.screenshot({ path: shotPath('yin-stroke') });
     const shown = (readings) => `${readings.on.join('・') || '—'} / ${readings.kun.join('・') || '—'}`;
     assert(entry.on.includes('イン') && entry.kun.includes('たね'), `胤's entry: ${shown(entry)}`);
     assert.deepEqual({ on: room.on.map(plain), kun: room.kun.map(plain) }, { on: entry.on.map(plain), kun: entry.kun.map(plain) },
-      `胤: entry ${shown(entry)}, writing room ${shown(room)}`);
-    return `胤 by skip:1-1-8: entry ${shown(entry)} = writing room ${shown(room)}`;
+      `胤: entry ${shown(entry)}, writing record ${shown(room)}`);
+    return `胤 by skip:1-1-8: entry ${shown(entry)} = writing record ${shown(room)}, no unsupported controls`;
   },
   async 'K01-stroke-official'({ page }) {
     await openEntry(page, '中');

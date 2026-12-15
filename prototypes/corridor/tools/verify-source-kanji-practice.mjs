@@ -53,7 +53,7 @@ const verifyFiles = () => {
 };
 verifyFiles();
 const verifierSha256 = sha(readFileSync(new URL(import.meta.url)));
-const helperFiles = ['browser-audio-silence.mjs', 'record-test-support.mjs'];
+const helperFiles = ['browser-audio-silence.mjs', 'record-test-support.mjs', 'navigation-runtime-support.mjs'];
 const helperSha256 = Object.fromEntries(helperFiles.map(file => [file, sha(readFileSync(new URL(file, import.meta.url)))]));
 const requiredAssets = ['corridor.js', 'corridor.css', 'sentence-practice.mjs', 'teacher-context.mjs', 'modules/learning-core.mjs'];
 for (const path of requiredAssets) assert(artifactFiles.has(path), `Candidate omits ${path}`);
@@ -101,6 +101,32 @@ const server = createServer({ key: readFileSync(privateKey), cert: readFileSync(
 rmSync(privateKey); rmSync(certificate);
 await new Promise((done, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', done); });
 const ORIGIN = `https://127.0.0.1:${server.address().port}`;
+
+// The reader displays these core words together. Pin each independent
+// source span, including joins outside the exercise sentence. No other
+// merging, truncation or renumbering is valid for these three readings.
+const joinedWords = {
+  'bunki-graded-n5-station': [[43, 44, '会社員']],
+  'bunki-graded-n3-river': [],
+  'bunki-essay-n1-city': [[46, 47, '外国語'], [60, 61, '不自由'], [241, 242, '教科書']],
+};
+function renderedSpans(id, surfaces) {
+  const expected = [];
+  const joins = new Map(joinedWords[id].map(([start, end, text]) => [start, { end, text }]));
+  for (let index = 0; index < surfaces.length; index++) {
+    const join = joins.get(index);
+    const end = join ? join.end : index;
+    const text = surfaces.slice(index, end + 1).join('');
+    if (join) {
+      assert.equal(text, join.text);
+      joins.delete(index);
+    }
+    expected.push({ index: String(index), end: join ? String(end) : null, text });
+    index = end;
+  }
+  assert.equal(joins.size, 0);
+  return expected;
+}
 
 function sourceFacts(source) {
   const path = `data/articles/${source.id}.json`, bytes = readFileSync(join(SITE, path));
@@ -290,9 +316,11 @@ async function atSource(fixture, { focus = false } = {}) {
   await page.locator(`#reader .tok[data-index="${source.index}"][data-word="${source.token.b}"]`).waitFor();
   assert.equal(await page.locator('h1.view-title').textContent(), source.title);
   const visible = await page.locator('#reader .tok').evaluateAll(nodes => nodes.map(node => {
-    const clone = node.cloneNode(true); clone.querySelectorAll('rt,.tok-en').forEach(part => part.remove()); return clone.textContent;
+    const clone = node.cloneNode(true); clone.querySelectorAll('rt,.tok-en').forEach(part => part.remove());
+    return { index: node.dataset.index, end: node.dataset.indexEnd ?? null, text: clone.textContent };
   }));
-  assert.deepEqual(visible, fixture.facts.surfaces, 'Actual reader preserves every source token surface and ordering');
+  assert.deepEqual(visible, renderedSpans(source.id, fixture.facts.surfaces), 'Every displayed surface covers its exact source token span in order');
+  assert.equal(visible.map(row => row.text).join(''), fixture.facts.surfaces.join(''), 'No source characters dropped or repeated');
   if (focus) {
     await page.waitForFunction(index => document.activeElement?.matches(`#reader .tok[data-index="${index}"]`), source.index);
     assert(await page.locator(`#reader .tok[data-index="${source.index}"]`).evaluate(node => {
