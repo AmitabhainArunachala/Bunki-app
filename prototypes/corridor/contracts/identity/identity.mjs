@@ -111,15 +111,22 @@ export function migrateIdentity(record, { candidates = [] } = {}) {
 }
 
 /** Resolve the reading of one word occurrence. Occurrence-specific evidence (an explicit `occurrence.reading`
- *  or a token at `occurrence.tokenIndex` whose base or surface is the word) is exact. Otherwise the distinct
- *  readings attested by matching tokens decide: one is `unique`, several are `ambiguous`. Fallbacks are only
- *  consulted when no source token attests the word. Conflicting evidence abstains (null/ambiguous); no evidence
- *  at all is null/unresolved. Returns a frozen result whose `readings` array is frozen, distinct and nonempty. */
+ *  or a token at `occurrence.tokenIndex` whose surface is the word, or whose base is the word when no surface is
+ *  supplied) is exact. Otherwise the distinct readings attested by matching tokens decide: one is `unique`, several
+ *  are `ambiguous`. Fallbacks are only consulted when no source token attests the word. Conflicting evidence abstains
+ *  (null/ambiguous); no evidence at all is null/unresolved. Returns a frozen result whose `readings` array is frozen,
+ *  distinct and nonempty. */
 export function resolveOccurrenceReading({ word, occurrence, tokens, fallbackReadings } = {}) {
   const requested = filled(word) ? word : null;
   const at = plainObject(occurrence) ? occurrence : {};
   const source = Array.isArray(tokens) ? tokens : [];
-  const matches = (token) => requested !== null && plainObject(token) && (token.b === requested || token.s === requested);
+  const hasSurface = (token) => plainObject(token) && Object.prototype.hasOwnProperty.call(token, 's');
+  const attests = (token) => {
+    if (requested === null || !plainObject(token)) return false;
+    if (token.s === requested) return true;
+    if (token.b !== requested) return false;
+    return !hasSurface(token);
+  };
   const read = (value) => (filled(value) ? toHiragana(value) : null);
   const distinct = (values) => Object.freeze([...new Set(values.filter((value) => filled(value)))].sort());
   const result = (reading, status, readings) => Object.freeze({ reading, status, readings: distinct(readings) });
@@ -129,7 +136,7 @@ export function resolveOccurrenceReading({ word, occurrence, tokens, fallbackRea
   if (explicit !== null) exact.push(explicit);
   if (Number.isInteger(at.tokenIndex) && at.tokenIndex >= 0 && at.tokenIndex < source.length) {
     const token = source[at.tokenIndex];
-    if (matches(token)) {
+    if (attests(token)) {
       const tokenReading = read(token.r);
       if (tokenReading !== null) exact.push(tokenReading);
     }
@@ -139,7 +146,7 @@ export function resolveOccurrenceReading({ word, occurrence, tokens, fallbackRea
     return readings.length === 1 ? result(readings[0], 'exact', readings) : result(null, 'ambiguous', readings);
   }
 
-  const attested = distinct(source.map((token) => (matches(token) ? read(token.r) : null)));
+  const attested = distinct(source.map((token) => (attests(token) ? read(token.r) : null)));
   if (attested.length === 1) return result(attested[0], 'unique', attested);
   if (attested.length > 1) return result(null, 'ambiguous', attested);
 
