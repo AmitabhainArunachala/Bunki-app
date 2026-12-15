@@ -37996,21 +37996,36 @@ function roomTransition(change) {
   // pointer until the native transition finishes, so the next room stays live.
   departing?.removeAttribute('data-room-arrival');
   departing?.style.removeProperty('--room-arrival-delay');
-  if (departing && document.startViewTransition) departing.style.viewTransitionName = 'kairo-room';
-  if (hero) {
-    nameStoryHero(hero.img, hero.id);
-    // the layer that draws the travelling picture is clipped to the room: the top bar and the tabs stay above it
+  // WebKit rasterises the whole named element, even off screen. A shelf over
+  // 33,000 px tall stalled opening a story for 17 s at 3x. The root snapshot
+  // is viewport-sized. Keep its old image between the fixed bars and keep a
+  // travelling picture named separately, just as on a short page.
+  const viewportCapture = departing && document.startViewTransition &&
+    (leftRoom === 'shelf' || leftRoom === 'reader') && departing.offsetHeight > innerHeight;
+  if (viewportCapture) html.dataset.roomViewport = 'capture';
+  else {
+    delete html.dataset.roomViewport;
+    if (departing && document.startViewTransition) departing.style.viewTransitionName = 'kairo-room';
+  }
+  if (hero || viewportCapture) {
     const bar = document.querySelector('#app > .chrome')?.getBoundingClientRect();
     const tabs = document.querySelector('#primary-tabs')?.getBoundingClientRect();
     html.style.setProperty('--room-hero-top', `${Math.max(0, Math.round(bar && bar.height ? bar.bottom : 0))}px`);
     html.style.setProperty('--room-hero-bottom', `${Math.max(0, Math.round(tabs && tabs.height ? innerHeight - tabs.top : 0))}px`);
+  }
+  if (hero) {
+    nameStoryHero(hero.img, hero.id);
     html.dataset.roomHero = String(hero.id);
   }
   html.dataset.roomTransition = '1';
   const from = S.view;
   let incoming = null;
   let arrival = null;
+  let transition;
   const update = () => {
+    // Only capture the outgoing viewport. A skipped older change must not
+    // clear the next change's capture while its first frame is pending.
+    if (viewportCapture && activeRoomTransition === transition) html.dataset.roomViewport = 'fading';
     roomTransitionUpdating = true;
     try { return change(); } finally {
       incoming = document.querySelector('#app > main');
@@ -38054,15 +38069,14 @@ function roomTransition(change) {
     if (activeRoomArrival === arrival) activeRoomArrival = null;
     delete html.dataset.roomTransition;
     delete html.dataset.roomDir;
+    delete html.dataset.roomViewport;
+    html.style.removeProperty('--room-hero-top');
+    html.style.removeProperty('--room-hero-bottom');
   };
   // the picture's names go with its own transition, whatever came after it (a later room change skips this one)
   const clearHero = () => {
     clearStoryHero(hero);
-    if (html.dataset.roomHero === String(hero.id)) {
-      delete html.dataset.roomHero;
-      html.style.removeProperty('--room-hero-top');
-      html.style.removeProperty('--room-hero-bottom');
-    }
+    if (html.dataset.roomHero === String(hero.id)) delete html.dataset.roomHero;
   };
   if (!document.startViewTransition) {
     // Unsupported browsers still change routes and restore focus synchronously.
@@ -38071,7 +38085,7 @@ function roomTransition(change) {
     activeRoomTransition = fallback;
     try { return update(); } finally { arrivalDone().finally(() => clear(fallback)); }
   }
-  const transition = document.startViewTransition(update);
+  transition = document.startViewTransition(update);
   activeRoomTransition = transition;
   transition.ready.catch(() => {});
   // F · on the picture's path the arriving room's rise counts from the moment the departing room starts to fade (the
