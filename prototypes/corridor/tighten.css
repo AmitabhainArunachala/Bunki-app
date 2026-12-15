@@ -283,8 +283,8 @@ html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph
 
 /* on the guided session's lacquer a quiet word and a slip take the sheet's own ink and line */
 :is(body:not([data-view='drift']), body[data-view='drift'] #sheet):not(#\#) .gs-lacquer :where(.gs-text, .gs-button:not(.primary)) {
-  color: var(--color-sheet-ink);
-  border-color: var(--color-sheet-line);
+  color: var(--sheet-ink);
+  border-color: var(--sheet-line);
 }
 
 /* the slip over the sky (outside the scope above): Drift's まだ · 知っている are B slips, one row under Save. Over the sky
