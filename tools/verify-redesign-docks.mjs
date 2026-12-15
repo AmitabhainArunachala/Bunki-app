@@ -229,6 +229,10 @@ async function controls(
       const bar = await page.locator('.kp-top-study').boundingBox();
       const count = await page.locator('.kp-top-study > .kp-count').boundingBox();
       assert(
+        bar && count?.width && count.height,
+        'Study toolbar and card count must both be visible',
+      );
+      assert(
         b.top >= bar.y &&
           b.bottom <= bar.y + bar.height &&
           b.left >= count.x + count.width &&
