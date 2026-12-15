@@ -17075,6 +17075,8 @@ async function buildImportPlan(value, trustedPolicy) {
       }
     }
   } else if (owns(value, 'format')) throw new Error('unsupported backup format');
+  if (record.assessmentReceived != null)
+    assessmentReceivedModule.assertAssessmentReceivedOwner(record.assessmentReceived, trustedPolicy?.binding);
   const portable = portableRecord(record);
   const recordText = JSON.stringify(portable);
   if (!validStoreEnvelope(JSON.parse(recordText))) throw new Error('invalid serialized record');
@@ -17253,7 +17255,9 @@ function renderPortRow(main, { importNote = true } = {}) {
       const bindingModule = recordBindingModule;
       try { plan = await buildImportPlan(s, recordInstallation.policy); }
       catch (error) {
-        if (error.code !== 'ownership-mismatch') throw error;
+        // Only a version 2 journal can propose an owner for an empty browser.
+        // The second plan must validate the whole file against that learner.
+        if (error.code !== 'ownership-mismatch' || s?.format !== 'kairo-backup' || s.version !== 2) throw error;
         const current = await recordController.snapshot();
         if (current.status !== 'active' || current.snapshot.revision !== preview.snapshot.revision ||
           !(await emptyRecordForAdoption(current.snapshot))) throw error;

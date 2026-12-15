@@ -5,7 +5,11 @@ import { resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 import { build } from 'esbuild';
-import { fixtureDefinitions } from '../prototypes/corridor/tools/corridor-fixture-source.mjs';
+import { createAppBackupFixture } from '../prototypes/corridor/tools/record-fixture-support.mjs';
+import {
+  fixtureSource,
+  fixtureDefinitions,
+} from '../prototypes/corridor/tools/corridor-fixture-source.mjs';
 import { PR9_LEGACY_COMMITS, readGitSource } from './pr9-legacy-fixtures.mjs';
 
 const { test } = await import(
@@ -55,10 +59,33 @@ const buildOptions = {
   target: 'node22',
   plugins: [generatedCorePlugin],
 };
+const previewSource = fixtureDefinitions(
+  fixtureSource(resolve(root, 'prototypes/corridor')),
+  `
+  owns plainRecord finiteNumber nonEmptyString validInstant safeJsonValue optional STORE_ITEM_TYPES
+  validTakenItem validTakenSource validTakenContext validKanjiRecord validSourceContextRef validListItem validStoredCard
+  validObservationRow validReviewRow validDeepWord validLessonResult validMockRun validAssessmentLibrary
+  validatedAssessmentLibraries validReadingSettings validFeedLibrary validPublisherLibrary validSourceInbox validSentencePractice
+  validSentenceDrafts validChatTurn validTeacherContexts validTeacherDrafts validAiConfig validStats validSrsPrefs
+  validMetRoot validReadHelp validSaveMemory metReadable STORE_ROOT_VALIDATORS validStoreEnvelope metCursorsFit
+  IMPORT_MAX_NODES AI_EVIDENCE_ROLES validArchiveTurn validArchiveRows validAiEvidenceTurn
+  canonicalRecordJson portableRecord backupCounts boundedImportValue recordSha256 legacyEvidenceRows buildImportPlan
+`
+    .trim()
+    .split(/\s+/u),
+);
 const runtime = await build({
   ...buildOptions,
   stdin: {
     contents: `
+      import * as assessmentReceivedModule from './prototypes/corridor/assessment-received.mjs';
+      import * as assessmentV2Module from './prototypes/corridor/assessment-v2-controller.mjs';
+      import * as assessmentLearningModule from './prototypes/corridor/assessment-learning.mjs';
+      import * as assessmentModule from './prototypes/corridor/assessment-controller.mjs';
+      export { createRecordApp } from './prototypes/corridor/record-app.mjs';
+      export { exportOperationJournal } from './packages/persistence/src/replication/backup.ts';
+      ${previewSource}
+      export {buildImportPlan, validStoreEnvelope, validArchiveRows};
       export { form, item } from './packages/assessment/test/fixtures.ts';
       export { assertItemResponse, unknownAssessmentRights } from './packages/assessment/src/index.ts';
       export {
@@ -80,6 +107,11 @@ const runtime = await build({
   },
 });
 const {
+  buildImportPlan,
+  validStoreEnvelope,
+  validArchiveRows,
+  createRecordApp,
+  exportOperationJournal,
   form,
   item,
   assertItemResponse,
@@ -757,3 +789,226 @@ for (const path of ['hidden', 'pending', 'saved cards']) {
     );
   });
 }
+
+// Exercise the actual import plan and host through independent entry points.
+// A caller that skips preview entirely must still be unable to replace the
+// destination with a projection that the host would refuse on the next read.
+const otherAccount = { ...scope, accountId: 'account:other' };
+const otherLearner = { ...scope, learnerId: 'learner:other' };
+const receivedRecord = (owner) => ({
+  v: 2,
+  taken: [],
+  lists: { 10: [], 2: [] },
+  assessmentReceived: { ...receivedRoot(1), scope: owner },
+});
+const incomingTurns = [{ surface: 'qa', role: 'user', content: 'Imported turn', ts: now }];
+const backup = (owner, journal) =>
+  createAppBackupFixture(receivedRecord(owner), incomingTurns, journal);
+const asJson = (value) => JSON.parse(JSON.stringify(value));
+
+async function withBackupStore(exercise, initial = { v: 2, taken: [] }) {
+  const store = openStore();
+  let app;
+  let writes = 0;
+  const commit = (method) => async (request) => {
+    writes++;
+    return { status: 'active', receipt: await store[method](request) };
+  };
+  const controller = {
+    snapshot: async () => ({ status: 'active', snapshot: await store.snapshot() }),
+    commitLocal: commit('commitLocal'),
+    commitRestore: commit('commitRestore'),
+  };
+  const owner = { ownerId: 'test', epoch: 1, sessionId: binding.sessionId };
+  const writer = { capture: () => owner, assert: (ticket) => ticket.ownerId === owner.ownerId };
+  const reopen = async () => {
+    await app?.close();
+    app = await createRecordApp({
+      controller,
+      binding,
+      writer,
+      validateRecord: validStoreEnvelope,
+      validateArchive: validArchiveRows,
+    });
+    return app;
+  };
+  try {
+    await seed(store, initial);
+    await exercise({ app: await reopen(), store, reopen, writes: () => writes });
+  } finally {
+    await app?.close();
+    await store.close();
+  }
+}
+
+for (const [label, owner] of [
+  ['account', otherAccount],
+  ['learner', otherLearner],
+  ['account and learner', { ...otherAccount, learnerId: otherLearner.learnerId }],
+]) {
+  for (const version of [1, 2]) {
+    capacityTest(
+      `Backup v${version} preview checks the received assessment ${label} before confirmation`,
+      async () => {
+        await withBackupStore(async ({ store }) => {
+          const before = await store.snapshot();
+          const file = backup(
+            owner,
+            version === 2 ? exportOperationJournal(before.replica) : undefined,
+          );
+          assert.equal(validStoreEnvelope(file.record), true);
+          await assert.rejects(buildImportPlan(file, policy), { code: 'ownership-mismatch' });
+          assert.deepEqual(await store.snapshot(), before);
+        });
+      },
+    );
+    capacityTest(
+      `Backup v${version} rejects a foreign ${label} at commit even without preview`,
+      async () => {
+        await withBackupStore(async ({ app, store, writes, reopen }) => {
+          assert.equal(
+            (await app.appendArchive([{ ...incomingTurns[0], content: 'My saved turn' }])).status,
+            'active',
+          );
+          const before = await store.snapshot();
+          const previous = await app.exportBackup();
+          assert.equal(previous.status, 'active');
+          const file = backup(
+            owner,
+            version === 2 ? exportOperationJournal(before.replica) : undefined,
+          );
+          await assert.rejects(app.restore(file, { expectedRevision: before.revision }), {
+            code: 'ownership-mismatch',
+          });
+          assert.equal(writes(), 1, 'Only the initial archive write was submitted');
+          assert.equal(app.current().status, 'active');
+          assert.deepEqual(await store.snapshot(), before);
+          assert.deepEqual(await (await reopen()).exportBackup(), previous);
+          assert.deepEqual(await store.snapshot(), before);
+        });
+      },
+    );
+  }
+}
+
+capacityTest(
+  'Backup preview rejects unbound legacy received data, including at an empty destination',
+  async () => {
+    await assert.rejects(buildImportPlan(receivedRecord(otherAccount), policy), {
+      code: 'ownership-mismatch',
+    });
+    await assert.rejects(buildImportPlan(backup(scope)), { code: 'ownership-mismatch' });
+    await withBackupStore(async ({ app, store, writes }) => {
+      const before = await store.snapshot();
+      await assert.rejects(
+        app.restore(backup(otherLearner), { expectedRevision: before.revision }),
+        { code: 'ownership-mismatch' },
+      );
+      assert.equal(writes(), 0);
+      assert.deepEqual(await store.snapshot(), before);
+    });
+  },
+);
+
+capacityTest(
+  'Compatible backup preserves numeric keys, archive and identity through exactly one restore',
+  async () => {
+    await withBackupStore(async ({ app, store, writes, reopen }) => {
+      const file = backup(scope);
+      const before = await store.snapshot();
+      const damaged = asJson(file);
+      damaged.record.lists = {};
+      await assert.rejects(buildImportPlan(damaged, policy), /incomplete or inconsistent backup/u);
+      const preview = await buildImportPlan(file, policy);
+      assert.deepEqual(JSON.parse(preview.recordText), file.record);
+      assert.deepEqual(preview.evidence, file.archive.turns);
+      assert.deepEqual(
+        await store.snapshot(),
+        before,
+        'Cancelling after preview must leave no writes',
+      );
+      const accepted = await app.restore(file, { expectedRevision: before.revision });
+      assert.equal(accepted.status, 'active');
+      assert.equal(accepted.receipt.type, 'host.restore/1');
+      assert.equal(accepted.receipt.committedRevision, before.revision + 1);
+      const after = await store.snapshot();
+      assert.deepEqual(after.policy, before.policy);
+      assert.deepEqual(after.actor, before.actor);
+      assert.equal(
+        after.documents.filter((d) => d.collection === 'kairo:record-host-commands').length,
+        1,
+      );
+      assert.deepEqual(asJson((await (await reopen()).exportBackup()).backup), file);
+      assert.equal(writes(), 1);
+      assert.deepEqual(await store.snapshot(), after);
+    });
+  },
+);
+
+capacityTest('An intervening archive edit wins over a compatible stale preview', async () => {
+  await withBackupStore(async ({ app, store, writes, reopen }) => {
+    const file = backup(scope);
+    const before = await store.snapshot();
+    await buildImportPlan(file, policy);
+    assert.equal((await app.appendArchive(incomingTurns)).status, 'active');
+    const latest = await store.snapshot();
+    assert.equal(
+      (await app.restore(file, { expectedRevision: before.revision })).reason,
+      'restore-superseded',
+    );
+    assert.equal(writes(), 1);
+    assert.deepEqual(await store.snapshot(), latest);
+    assert.equal((await (await reopen()).exportBackup()).status, 'active');
+  });
+});
+
+capacityTest(
+  'An already affected store stays intact and protected through reopen and attempted writes',
+  async () => {
+    await withBackupStore(async ({ app, store, writes, reopen }) => {
+      const before = await store.snapshot();
+      assert.equal((await app.snapshot()).status, 'recovery-required');
+      assert.equal((await app.exportBackup()).status, 'recovery-required');
+      const fresh = await reopen();
+      assert.equal(
+        (await fresh.restore(backup(scope), { expectedRevision: before.revision })).status,
+        'recovery-required',
+      );
+      assert.equal((await fresh.appendArchive(incomingTurns)).status, 'recovery-required');
+      assert.equal(writes(), 0);
+      assert.deepEqual(await store.snapshot(), before);
+    }, receivedRecord(otherLearner));
+  },
+);
+
+capacityTest('A direct patch cannot commit another learner’s received assessments', async () => {
+  await withBackupStore(async ({ app, store, writes }) => {
+    const before = await store.snapshot();
+    await assert.rejects(
+      app.write(() => ({
+        patch: { assessmentReceived: receivedRecord(otherLearner).assessmentReceived },
+      })),
+      { code: 'ownership-mismatch' },
+    );
+    assert.equal(writes(), 0);
+    assert.deepEqual(await store.snapshot(), before);
+  });
+});
+
+capacityTest(
+  'An approved account change checks received data against the adopted learner, not the former one',
+  async () => {
+    await withBackupStore(async ({ store }) => {
+      const original = await store.snapshot();
+      const journal = exportOperationJournal(original.replica);
+      const file = backup(scope, journal);
+      const former = { ...policy, binding: { ...binding, ...otherAccount } };
+      await assert.rejects(buildImportPlan(file, former), { code: 'ownership-mismatch' });
+      assert.deepEqual(JSON.parse((await buildImportPlan(file, policy)).recordText), file.record);
+      await assert.rejects(buildImportPlan(backup(otherAccount, journal), policy), {
+        code: 'ownership-mismatch',
+      });
+      assert.deepEqual(await store.snapshot(), original);
+    });
+  },
+);
