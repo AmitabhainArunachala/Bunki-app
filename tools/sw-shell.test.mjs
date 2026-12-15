@@ -21,13 +21,17 @@
 /* global Buffer, Headers, Response, TextDecoder, TextEncoder, setTimeout */
 import { createHash, webcrypto } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, relative, resolve, sep } from 'node:path';
 import { URL, fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 import { describe, expect, it } from 'vitest';
 
-import { CORRIDOR_REQUIRED_ROOTS } from '../scripts/corridor-assets.mjs';
+import {
+  CORRIDOR_REQUIRED_ROOTS,
+  CORRIDOR_SOURCE_ONLY_ASSETS,
+  corridorAssetFiles,
+} from '../scripts/corridor-assets.mjs';
 
 const CORRIDOR = resolve(dirname(fileURLToPath(import.meta.url)), '../prototypes/corridor');
 const SW = readFileSync(resolve(CORRIDOR, 'sw.js'), 'utf8');
@@ -285,6 +289,62 @@ describe('sw.js shell', () => {
       expect(record.added).not.toContain(new URL(`decks/${id}/tokens.json`, SCOPE).href);
     }
     expect(record.added).not.toContain(new URL('decks/n2n1-sample/deck.json', SCOPE).href);
+  });
+});
+
+/**
+ * Source kept in the tree that the release leaves out (scripts/corridor-assets.mjs). Two halves, held together:
+ * the files stay in source, and neither the assembled release nor the worker's lists name them. The six lens
+ * plates are the only tracked copies of that art, so they are held byte for byte.
+ */
+describe('source kept out of the release', () => {
+  const LENS_ART = {
+    'lens/art/r5-avenue.depth.png':
+      '3fb82b95b29a89c399137b9f8376b69f1751e7f2799f6f115d243712a5706f8a',
+    'lens/art/r5-avenue.jpg': '8163e091d0f26a1d99f87653d80537d2276a3cd94a38e49b6b4ad0c9e6c47644',
+    'lens/art/r5-towers.depth.png':
+      '5dfbfc286c6b8f2b1cbcce6b84ab819cf1444719c7d5949d3b504d4722623e2b',
+    'lens/art/r5-towers.jpg': '8d9b733cdf92ce431fe27ffcd5c110a41196de8d70e8c425b81c49309f075662',
+    'lens/art/r5-unravel.depth.png':
+      '85394abc10c6e0ab21ecb2e59a4fb93ac46d47720cf3d97fd13eda7ab850f972',
+    'lens/art/r5-unravel.jpg': '4a6a582fac3ec1f8bc04c57642eef485ec583a6930b188b0f892290dc1975925',
+  };
+  const LENS_CODE = ['lens/lens.css', 'lens/lens.mjs', 'lens/plate.mjs'];
+  const assembled = new Set(
+    corridorAssetFiles(CORRIDOR).map((file) => relative(CORRIDOR, file).split(sep).join('/')),
+  );
+  const workerPaths = new Set([...SW.matchAll(/^\s*'([^']+)',/gm)].map((m) => m[1]));
+
+  it('the lens stays in source, its six plates byte for byte, and is not assembled or cached', () => {
+    for (const [path, digest] of Object.entries(LENS_ART)) {
+      expect(sha(readFileSync(resolve(CORRIDOR, path))), path).toBe(digest);
+    }
+    for (const path of LENS_CODE) expect(existsSync(resolve(CORRIDOR, path)), path).toBe(true);
+    expect(CORRIDOR_REQUIRED_ROOTS).not.toContain('lens');
+    expect([...assembled].filter((path) => path.startsWith('lens/'))).toEqual([]);
+    expect([...workerPaths].filter((path) => path.startsWith('lens/'))).toEqual([]);
+  });
+
+  it('the module-graph checker and its ratchet stay in source and are not assembled or cached', () => {
+    expect([...CORRIDOR_SOURCE_ONLY_ASSETS]).toEqual([
+      'modules/seams-cycle-ratchet.json',
+      'modules/verify-seams.mjs',
+    ]);
+    for (const path of CORRIDOR_SOURCE_ONLY_ASSETS) {
+      expect(existsSync(resolve(CORRIDOR, path)), path).toBe(true);
+      expect(assembled.has(path), path).toBe(false);
+      expect(workerPaths.has(path), path).toBe(false);
+    }
+    // the rest of modules/ still ships: the exclusion names two files, not the folder
+    expect(assembled.has('modules/srs-ui-copy.mjs')).toBe(true);
+  });
+
+  it('"Step inside" still has its page: the Living World it opens is assembled', () => {
+    expect(CORRIDOR_REQUIRED_ROOTS).toContain('living-world');
+    expect(assembled.has('living-world/lw-modal.mjs')).toBe(true);
+    expect(readFileSync(resolve(CORRIDOR, 'corridor.js'), 'utf8')).toContain(
+      "import('./living-world/lw-modal.mjs')",
+    );
   });
 });
 
