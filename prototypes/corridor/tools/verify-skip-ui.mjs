@@ -1,3 +1,4 @@
+import { visitRecord, visitToday } from './navigation-runtime-support.mjs';
 import { selectBackupFile } from './record-fixture-support.mjs';
 /**
  * Repeatable SKIP browser regression. No learner-store fixtures or runtime
@@ -214,7 +215,7 @@ try {
   });
   await page.reload();
   await page.waitForFunction(() => document.body.dataset.ready === '1');
-  await page.locator('#tray').click();
+  await visitToday(page);
   await page.locator('.tray-line').filter({ hasText: '㐆' }).click();
   await page.locator('.skip-fallback-note').waitFor();
   check('saved fallback reopens from its exact snapshot when the sidecar is unavailable', await page.locator('.sheet .hero-glyph').innerText() === '㐆' &&
@@ -243,6 +244,7 @@ try {
   await page.getByRole('button', { name: /back to lists|リストへ|Back to Today|今日へ/ }).click();
   const exportStarted = Date.now();
   const download = page.waitForEvent('download');
+  await visitRecord(page);
   await page.locator('#export-store').click();
   const backupPath = resolve(out, 'skip-captured-backup.json');
   await (await download).saveAs(backupPath);
@@ -275,7 +277,7 @@ try {
     JSON.stringify(restored.taken.find(item => item.id === '㐆')?.kanjiRecord) === JSON.stringify(kept) &&
     JSON.stringify(restored.srs) === JSON.stringify(backup.record.srs) &&
     JSON.stringify(restored.revlog) === JSON.stringify(backup.record.revlog));
-  await page.locator('#tray').click();
+  await visitToday(page);
   await page.locator('.tray-line').filter({ hasText: '㐆' }).waitFor();
   await page.screenshot({ path: resolve(out, 'skip-backup-restored-lists.png') });
   const intentionalAbort = url => deliberateAborts.some(item => item.url === url);

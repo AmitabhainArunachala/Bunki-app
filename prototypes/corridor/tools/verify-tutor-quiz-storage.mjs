@@ -1,5 +1,6 @@
 /** Actual UI save-failure regressions on a supplied, byte-verified artifact.
  * Questions, credentials and learner records are synthetic; no public network. */
+import { visitToday } from './navigation-runtime-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -76,7 +77,7 @@ async function check(name, run, action) {
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(origin + '/?entry=shelf&ui=bi');
     await page.waitForFunction(() => document.body.dataset.ready === '1');
-    await page.locator('#tray').click();
+    await visitToday(page);
     if (run && name !== 'discard') {
       await page.locator('#aiq-resume').click();
       await page.locator(run.ix === questions.length ? '#aiq-close' : '.aiq-q').waitFor();
@@ -109,7 +110,7 @@ try {
     assert(fault.fired > 0, 'The native quiz save actually encountered the injected fault');
     await page.reload();
     await page.waitForFunction(() => document.body.dataset.ready === '1');
-    await page.locator('#tray').click();
+    await visitToday(page);
     await page.locator('#aiq-resume').click();
     assert.equal(await page.locator('.aiq-q').textContent(), questions[0].q);
     assert.equal(await page.locator('.aiq-why').count(), 0);

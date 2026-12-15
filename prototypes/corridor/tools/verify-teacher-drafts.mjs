@@ -1,6 +1,7 @@
 /** Actual teacher UI in persistent Chromium/WebKit profiles. Native IndexedDB
  * is read only as output. Provider responses and fault timing, where named,
  * are explicit synthetic fixtures; no external request is allowed to leave. */
+import { visitRecord } from './navigation-runtime-support.mjs';
 import { openShelfDoor } from './shelf-tools-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -266,7 +267,7 @@ define('committed-topic-drafts-and-deliberate-clear-survive-browser-restart', as
 });
 
 async function exportUi(fixture, label) {
-  if (!await fixture.page.locator('#export-store').count()) await fixture.page.locator('#tray').click();
+  await visitRecord(fixture.page);
   const downloadWork = fixture.page.waitForEvent('download'); await fixture.page.locator('#export-store').click();
   const download = await downloadWork, file = join(fixture.out, `${label}.json`); await download.saveAs(file);
   const backup = JSON.parse(readFileSync(file, 'utf8'));
@@ -278,7 +279,8 @@ async function exportUi(fixture, label) {
   return { backup, file };
 }
 async function importUi(fixture, file) {
-  if (!await fixture.page.locator('#import-file').count()) { await shelf(fixture); await fixture.page.locator('#tray').click(); }
+  if (!await fixture.page.locator('#import-file').count()) await shelf(fixture);
+  await visitRecord(fixture.page);
   const timeOrigin = await fixture.page.evaluate(() => performance.timeOrigin);
   // Every restore now asks the learner to confirm first (Hfix-2a, 71907eb2). Accept exactly that confirmation, as
   // record-fixture-support's selectBackupFile does; any other dialog fails the row. The one 20 s wait is unchanged.

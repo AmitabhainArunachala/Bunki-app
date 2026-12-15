@@ -1,6 +1,7 @@
 /** Listening intake through normal controls in persistent profiles. External
  * navigation is intercepted with a synthetic page; actual media seeking is not
  * claimed. Storage faults are separate from the ordinary subjourney. */
+import { visitRecord } from './navigation-runtime-support.mjs';
 import { entryCloseSelector } from './sheet-navigation-support.mjs';
 import { openShelfDoor } from './shelf-tools-support.mjs';
 import assert from 'node:assert/strict';
@@ -117,7 +118,7 @@ async function selectWord(page) {
 }
 async function lists(page) {
   await inbox(page); await page.locator('#back').click(); await page.waitForFunction(() => document.body.dataset.view === 'shelf');
-  await page.locator('#tray').click();
+  await visitRecord(page);
 }
 async function openSource(page, id) {
   await inbox(page); await page.locator(`[data-source-capture="${id}"]`).click(); await page.locator('#listening-source').waitFor();
