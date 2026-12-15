@@ -836,6 +836,12 @@ html[data-room='jlpt'] body #app main.assessment-room .exam-older-meta {
   grid-column: 2; grid-row: 1 / span 2; font: 500 var(--type-chrome)/1.2 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--color-muted); white-space: nowrap;
 }
 html[data-room='jlpt'] body #app main.assessment-room div.exam-row { padding-right: 0; color: var(--color-muted); }
+/* Let a pending paper explain the review without squeezing its name and skills. */
+@media (max-width: 520px) {
+  html[data-room='jlpt'] body #app main.assessment-room div.exam-row > .exam-row-aside {
+    grid-column: 1 / -1; grid-row: auto; white-space: normal; overflow-wrap: anywhere;
+  }
+}
 html[data-room='jlpt'] body #app main.assessment-room :is(.exam-row, .exam-older-set):disabled { opacity: 0.55; }
 html[data-room='jlpt'] body #app main.assessment-room .exam-older-set { grid-template-columns: minmax(0, 1fr) auto; }
 html[data-room='jlpt'] body #app main.assessment-room .exam-older-set .exam-older-meta { grid-row: 1; }
