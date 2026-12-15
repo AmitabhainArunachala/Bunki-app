@@ -121,7 +121,39 @@ export function installVoiceLayer(host) {
   // the client knows no server until a pairing line brings its address (voice-client.mjs)
   const client = createVoiceClient({ store: createDeviceTokenStore(globalThis), after: clock });
   let heldSilence = null;
-  const pocket = createPocketPlayer({ player: speechPlayer, audio, silence: () => (heldSilence ||= silenceUrl(doc.defaultView)),
+  // WebKit can refuse blob: media offline. Saved Speak lines use the same element and
+  // cancellation path, with a data: URL only for clips already bound by the seam.
+  let finishSaved = null;
+  const playback = {
+    ...speechPlayer,
+    play(clip, rate) {
+      if (!clip.saved) return speechPlayer.play(clip, rate);
+      return new Promise((resolve, reject) => {
+        const finish = (outcome, error) => {
+          if (finishSaved !== finish) return;
+          finishSaved = null;
+          audio.removeEventListener('ended', ended);
+          audio.removeEventListener('error', failed);
+          if (error) reject(error); else resolve(outcome);
+        };
+        const ended = () => finish('ended');
+        const failed = () => finish('error', new Error('audio-error'));
+        finishSaved = finish;
+        audio.addEventListener('ended', ended);
+        audio.addEventListener('error', failed);
+        try {
+          const { bytes, contentType } = clip;
+          let binary = '';
+          for (let i = 0; i < bytes.length; i += 16384) binary += String.fromCharCode(...bytes.subarray(i, i + 16384));
+          audio.src = `data:${contentType.split(';')[0]};base64,${btoa(binary)}`;
+          audio.defaultPlaybackRate = audio.playbackRate = rate;
+          audio.play()?.catch((error) => finish('error', error));
+        } catch (error) { finish('error', error); }
+      });
+    },
+    stop() { finishSaved?.('stopped'); speechPlayer.stop(); },
+  };
+  const pocket = createPocketPlayer({ player: playback, audio, silence: () => (heldSilence ||= silenceUrl(doc.defaultView)),
     // a clip the browser will not let start (a locked phone may refuse) pauses the article's read at its sentence, so
     // the lock screen's play takes it up; any other read fails as before
     refusalIsPause: () => readerActive() && seam.active() === reader.session,
@@ -319,7 +351,7 @@ export function installVoiceLayer(host) {
     };
     mine.session = seam.read({
       // his press asks the voice even inside the short wait after a lost connection or a slow answer (rule 8)
-      sentences, voiceKey, prefetch: single ? 0 : 2, gapMs: single ? 0 : 260, rate: rate ?? reader.rate, press: !automatic,
+      sentences, voiceKey, room: request.room, saved: request.saved, prefetch: single ? 0 : 2, gapMs: single ? 0 : 260, rate: rate ?? reader.rate, press: !automatic,
       // a voice answered: the line an earlier silence left beside the control goes
       onSource: () => { if (mine.over) return; mine.voiced = true; if (standing?.onNote === onNote) dropLine(); else onNote?.('', null); },
       onState: (state, code) => {
@@ -804,7 +836,7 @@ export function installVoiceLayer(host) {
   /** Her line in the Speak room (speak.js, speakThenListen), said through the seam before the room listens: her
    * Japanese, through a kept clip or the voice server, otherwise nothing. Resolves { state, code, line } when the read
    * ends ('done', 'stopped' or 'error'); `line` is the plain line saying why no voice was had, for the room to show. */
-  function sayLine({ sentences = [], conversation = 'speak', rate = 1, node = null } = {}) {
+  function sayLine({ sentences = [], conversation = 'speak', rate = 1, node = null, saved = undefined } = {}) {
     return new Promise((resolve) => {
       let session = null;
       let line = '';
@@ -813,7 +845,7 @@ export function installVoiceLayer(host) {
         if (settled) return;
         settled = true;
         if (roomRead && roomRead === session) roomRead = null;
-        resolve({ state, code: code || null, line });
+        resolve({ state, code: code || null, line, roomAudio: session?.roomAudio || null });
       };
       if (!Array.isArray(sentences) || !sentences.length) { end('error', 'nothing-to-say'); return; }
       // nothing is asked or said on a page he is not looking at (the room waits for the page to be shown: speak.js)
@@ -821,7 +853,7 @@ export function installVoiceLayer(host) {
       // her line's mark stands before her voice starts, so it shows that she is speaking
       mountMarks(doc);
       const mark = node?.isConnected ? markOf(node, 'append') : null;
-      session = speakFrom(mark, { sentences, voiceKey: voiceKeyOf('conv', conversation), rate, toggle: false,
+      session = speakFrom(mark, { sentences, room: true, saved, voiceKey: voiceKeyOf('conv', conversation), rate, toggle: false,
         onNote: (text) => { if (text) line = text; }, onDone: end });
       if (!session) { end('error', 'not-started'); return; }
       if (!settled) roomRead = session;
@@ -1312,6 +1344,7 @@ export function installVoiceLayer(host) {
      * line said through the seam before the room listens, and the room's own stop for it. */
     sentencesOf: (text) => japaneseSentences(text),
     sayLine,
+    ownsLine() { return !!roomRead && roomRead === seam.active() && !roomRead.ended; },
     stopLine() { const read = roomRead; roomRead = null; if (read && !read.ended) read.stop(); },
     /** A word page opened by the learner's own act: its headword says itself once when the page stands (mountMarks). */
     opened(node) { openedPage = node?.t && node.id != null ? { node: `${node.t}:${node.id}`, at: Date.now() } : null; },

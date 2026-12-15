@@ -13759,6 +13759,7 @@ if (typeof window !== 'undefined') ensureRecManifest();
  * A recording that truly cannot play still resolves false, and the read ends with its line. */
 function playRecClip(src, btn, { rate = 1, onTime = null, pausable = false } = {}) {
   deviceVoice.cancel();
+  if (typeof voiceLayer !== 'undefined') voiceLayer?.stopLine?.();
   // ONE PLAYBACK OWNER (V): stop every other lane before refusing or playing. No Audio is
   // constructed for a clip the lock does not list.
   if (typeof stopSentenceListening === 'function') stopSentenceListening();

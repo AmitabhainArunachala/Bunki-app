@@ -26,6 +26,7 @@
  * Whether anything may start by itself is the app's rule, not this module's (corridor.js, WORD_VOICE).
  * The queue, the gap between sentences, the two-ahead fetch and the three speeds are the speech team's own
  * (./nihongo-speech/audio/speech-queue.mjs, unchanged). Nothing here touches the DOM. */
+import { CLIP_STORE_VERSION } from './voice-clip-store.mjs';
 import { SPEEDS, createSpeechQueue } from './nihongo-speech/audio/speech-queue.mjs';
 import { isJapaneseEnough, isVoiceKey, normaliseSpeechText, splitSentences } from './nihongo-speech/audio/speech-text.mjs';
 
@@ -319,14 +320,22 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       if (outcome === null) { if (owner.recordedStops === stops) endedFromOutside(owner); return 'stopped'; }
       throw new Error('audio-error');
     }
-    try { return await player.play(clip, rate); } catch (error) {
+    try {
+      // The shared queue has three reader speeds. Bridge's single slower repeat belongs only to Speak.
+      const outcome = await player.play(clip, owner.bridgeRepeat ? 0.85 : rate);
+      if (outcome === 'ended' && owner.roomClips && !owner.ended) {
+        const { key, bytes, contentType, voiceId } = clip;
+        owner.roomClips.push({ key, bytes, contentType, voiceId });
+      }
+      return outcome;
+    } catch (error) {
       if (error?.name === 'AbortError') return 'stopped';
       // a clip the player could not play (a media error, or WebKit's play() refusing its source) is kept no longer, in this
       // page or on the device: the next ask goes to the server again (the combine's review). A play the browser does not
       // allow yet (no tap: NotAllowedError) is not the clip's fault, and it stays. The read ends; its reason is the
       // queue's 'decode', whose line says the clip could not play (voice-layer.mjs), not that the server could not say it.
       // (During the article's read a NotAllowedError never comes here: the page's player makes it a pause, L1.)
-      if (error?.name !== 'NotAllowedError' && clip.key) forget(clip);
+      if (error?.name !== 'NotAllowedError' && clip.key && !clip.saved) forget(clip);
       throw error;
     }
   }
@@ -361,11 +370,21 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
    * `press`: the read is his press (a tap on a voice control, a tap the ear reads, play on the bar or the lock screen),
    * which ends the short wait after a lost connection or a slow answer and asks; a read that starts by itself does not. */
   function read({ sentences, voiceKey, from = 0, rate = 1, prefetch = 2, gapMs = 260, onSentence = () => {}, onState = () => {},
-    onSource = null, stopRecorded = null, rateRecorded = null, press = false } = {}) {
+    onSource = null, stopRecorded = null, rateRecorded = null, press = false, room = false, saved = undefined } = {}) {
     stop();
     try { quiet(); } catch { /* another lane's fault */ }
     // the queue gives up a sentence still on its way when the read ends (`keep`: after cut(), see join above)
     const owner = { queue: null, stopRecorded, rateRecorded, onSource, ended: false, over: false, recordedStops: 0, keep: false };
+    const conversation = room && isVoiceKey(voiceKey) && voiceKey.startsWith('conv:');
+    if (conversation) {
+      owner.roomClips = [];
+      owner.bridgeRepeat = rate === 0.85;
+    }
+    // A saved read is local only. Validate every sentence before playing any of them. Old unbound
+    // WAVs and clips from another voice roster, conversation or line cannot enter the player.
+    const bound = (clips) => conversation && Array.isArray(clips) && clips.length === sentences.length &&
+      sentences.every(({ text }, i) => isJapaneseEnough(text) && clips[i]?.key === `${voiceKey}|${text}` &&
+        clips[i].bytes instanceof Uint8Array && clips[i].bytes.length > 0 && /^audio\/[a-z0-9.+-]+(?:;|$)/iu.test(clips[i].contentType));
     /* A sentence of this read that met the short wait (its own request lost the connection or ran out of time, or the
      * wait held it back) before the read came to it is held, not failed at once (the re-review's F1, rule 8). When the
      * read comes to it with no press since, it ends there with that cause, as before; his play on the paused read
@@ -413,9 +432,13 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       }
     };
     const queue = createSpeechQueue({
-      fetchClip: fetchOne,
+      fetchClip: saved === undefined ? fetchOne : (_, index) => {
+        const { key, bytes, contentType, voiceId } = saved.clips[index];
+        return { key, bytes, contentType, voiceId, source: 'server', saved: true };
+      },
       player: composite(owner),
-      prefetch, gapMs, sleep: gapSleep || sleep,
+      // End must be able to retire an unsent second sentence while the first is pending.
+      prefetch: conversation ? 0 : prefetch, gapMs, sleep: gapSleep || sleep,
       onSentence: (index) => { if (!owner.over && (session === owner || index < 0)) onSentence(index); },
       onState: (state, code) => {
         // the queue ending after its read ended at a held sentence: that end was told then (`due`)
@@ -444,10 +467,18 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       get index() { return queue.index; },
       get rate() { return queue.rate; },
       get ended() { return owner.ended; },
+      get roomAudio() {
+        if (queue.state !== 'done' || !bound(owner.roomClips)) return null;
+        return { version: CLIP_STORE_VERSION, clips: owner.roomClips };
+      },
     };
     owner.controls = controls;
     session = owner;
     if (!Array.isArray(sentences) || !sentences.length) { owner.ended = true; session = null; onState('error', 'nothing-to-say'); return controls; }
+    if (saved !== undefined && (saved?.version !== CLIP_STORE_VERSION || !bound(saved.clips))) {
+      told('error', 'current-source-required');
+      return controls;
+    }
     if (press) endWaits();
     queue.setRate(SPEEDS.includes(rate) ? rate : 1);
     queue.start(sentences, Math.min(Math.max(0, from | 0), sentences.length - 1));

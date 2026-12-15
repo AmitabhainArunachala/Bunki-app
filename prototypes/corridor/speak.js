@@ -256,8 +256,8 @@ export function createSpeakRoom(host) {
 
   /** Her line for the app's one voice seam (B4, 2026-11-11): its Japanese, sentence by sentence, by the same rule a tap
    * on the line's listen mark reads (host.lineSentences, the voice layer's), so a tap later asks for the clip already
-   * said. Text and transcripts stay as they are; no provider audio is requested and the room keeps no clip of its own:
-   * line.voice stays empty. Without the voice layer (the single-file build) there is nothing to say. */
+   * said. The legacy provider queue stays empty. Only the shared layer can return a completed read for Shadowing.
+   * Without the voice layer (the single-file build) there is nothing to say. */
   function voiceLine(line) {
     line.voice = [];
     return typeof host.lineSentences === 'function' ? host.lineSentences(String(line?.text || '')) : [];
@@ -335,10 +335,16 @@ export function createSpeakRoom(host) {
     setPhase('speaking');
     st.playing = { kind: 'line', rate };
     const node = els.body?.querySelector?.(`.speak-line[data-index="${line.index}"] .speak-said`) || null;
-    const said = await host.sayLine({ sentences, conversation: st.session?.id || 'speak', rate, node });
+    const saved = line.kind === 'saved' ? line.savedAudio ?? null : undefined;
+    const conversation = line.kind === 'saved' ? line.conversation : st.session?.id || 'speak';
+    line.heardAudio = null;
+    const said = await host.sayLine({ sentences, conversation, rate, node, saved });
     if (token !== st.playToken) return 'stopped';
     st.playing = null;
-    if (said?.state === 'done') return 'done';
+    if (said?.state === 'done') {
+      line.heardAudio = said.roomAudio || null;
+      return 'done';
+    }
     if (said?.state === 'stopped') return 'stopped';
     const s = st.session;
     if (said?.line && s && !s.voiceNoted) {
@@ -725,9 +731,10 @@ export function createSpeakRoom(host) {
   async function shadowPlay() {
     const line = st.shadow?.line;
     if (!line) return;
-    if (!line.voice && line.audioUrl) { setPhase('speaking'); await playClip(line.audioUrl, 1, ++st.playToken); setPhase('rest'); void startListening(); return; }
-    await speakThenListen(line);
-    if (st.phase !== 'listening' && !st.micDenied) void startListening();
+    const shadow = st.shadow;
+    const result = await speakThenListen(line);
+    if (result !== 'stopped' && shadow === st.shadow && st.layer === 'shadow' && st.phase === 'rest' &&
+        !st.micDenied && !document.hidden && canRequest()) void startListening();
   }
   async function shadowResult(tr, mine, answer) {
     const line = st.shadow?.line;
@@ -740,8 +747,13 @@ export function createSpeakRoom(host) {
     const check = targetKana ? core.moraDiff(tr.heardKana || core.kana(tr.heard), targetKana, { targetTokens: tokened ? line.tokens : null }) : null;
     let hers = null, herSeconds = null;
     try {
-      const clips = await Promise.all(line.voice || []);
-      const pcm = clips.filter(Boolean).map((clip) => pcmOfWav(clip.wav));
+      // Server clips may be compressed. Decode copies, keeping the original bytes for Save.
+      const pcm = [];
+      for (const { bytes } of line.heardAudio?.clips || []) {
+        const decoded = await st.ctx.decodeAudioData(bytes.slice().buffer);
+        if (epoch !== st.epoch || shadow !== st.shadow) return;
+        pcm.push({ data: decoded.getChannelData(0), rate: decoded.sampleRate });
+      }
       if (pcm.length) {
         const joined = new Float32Array(pcm.reduce((n, p) => n + p.data.length, 0));
         let at = 0;
@@ -763,14 +775,6 @@ export function createSpeakRoom(host) {
     setPhase('rest');
     paintLayer();
   }
-  function pcmOfWav(bytes) {
-    const header = core.readWavHeader(bytes);
-    const view = new DataView(bytes.buffer, bytes.byteOffset + 44, header.dataBytes);
-    const data = new Float32Array(header.dataBytes / 2);
-    for (let i = 0; i < data.length; i += 1) data[i] = view.getInt16(i * 2, true) / 0x8000;
-    return { data, rate: header.sampleRate };
-  }
-
   /* ---------------------------------------------------------------- the look back (振り返り) */
   async function onEnd() {
     const s = st.session;
@@ -818,6 +822,7 @@ export function createSpeakRoom(host) {
   function closeLayer() {
     const was = st.layer;
     st.layer = was === 'past-session' ? 'past' : null;
+    if (was === 'shadow' && st.phase === 'speaking') stopVoice();
     if (was === 'shadow') { st.shadow = null; st.mode = 'talk'; if (st.take) void endTake(false).then(() => setPhase('rest')); }
     if (was === 'past-session') st.pastOpen = null;
     paintAll();
@@ -1665,16 +1670,18 @@ export function createSpeakRoom(host) {
       slot.append(note);
       return false;
     };
-    const clips = (await Promise.all(line.voice || [])).filter(Boolean);
-    const bytes = clips.reduce((n, clip) => n + clip.wav.length, 0);
+    const savedAudio = line.heardAudio;
+    const conversation = line.kind === 'saved' ? line.conversation : st.session?.id;
+    if (!conversation || !savedAudio?.clips.length) return refused();
+    const bytes = savedAudio.clips.reduce((n, clip) => n + clip.bytes.length, 0);
     const existing = await savedLines();
     const used = existing.reduce((n, item) => n + (item.bytes || 0), 0);
-    if (!clips.length || used + bytes > AUDIO_DB_MAX_BYTES) return refused();
+    if (used + bytes > AUDIO_DB_MAX_BYTES) return refused();
     const db = await openAudioDb();
     if (!db) return refused();
     // her voice as bytes, not Blobs: WebKit refuses Blobs in IndexedDB in a private (ephemeral) session; bytes keep anywhere
     const item = { id: `${Date.now().toString(36)}`, text: line.text, tokens: line.tokens || null, bytes, ts: Date.now(),
-      audio: clips.map((clip) => Uint8Array.from(clip.wav)) };
+      conversation, savedAudio };
     const kept = await new Promise((resolve) => {
       let tx;
       try { tx = db.transaction('lines', 'readwrite'); tx.objectStore('lines').put(item); } catch { db.close(); resolve(false); return; }
@@ -1710,10 +1717,6 @@ export function createSpeakRoom(host) {
     old.remove();
     paintSavedLines(box);
   }
-  // a kept line plays from its own bytes as a data: URL, not a blob: URL — WebKit loads blob: media through its network
-  // layer, which an offline phone may refuse (as WebKit's emulated offline does); a data: URL plays with no network at all
-  const keptUrl = (wav) => `data:audio/wav;base64,${core.bytesToBase64(wav)}`;
-  const keptBytes = async (stored) => (stored instanceof Blob ? new Uint8Array(await stored.arrayBuffer()) : Uint8Array.from(stored));
   function paintSavedLines(container) {
     const sec = el('section', 'speak-sec speak-saved');
     sec.append(el('h3', 'speak-sec-title', t('保存した影', 'Saved lines')));
@@ -1730,24 +1733,17 @@ export function createSpeakRoom(host) {
         host.words(text, item.text);
         const play = el('button', 'btn-tertiary speak-quiet', t('聞く', 'Listen'));
         play.type = 'button';
+        const savedLine = { who: 'kore', kind: 'saved', text: item.text, tokens: item.tokens, speaker: 'main', index: -1,
+          conversation: item.conversation, savedAudio: item.savedAudio };
         play.addEventListener('click', async () => {
           primeInGesture();
-          const token = ++st.playToken;
-          for (const audioBytes of item.audio || []) {
-            const result = await playClip(keptUrl(await keptBytes(audioBytes)), 1, token);
-            if (result !== 'ended') break;
-          }
-          setPhase('rest');
+          const token = st.playToken + 1;
+          await playLine(savedLine);
+          if (token === st.playToken && st.phase === 'speaking') setPhase('rest');
         });
         const shadow = el('button', 'btn-tertiary speak-quiet', t('影', 'Shadow'));
         shadow.type = 'button';
-        shadow.addEventListener('click', () => {
-          const clips = (item.audio || []).map((audioBytes) => Promise.resolve(null).then(async () => {
-            const wav = await keptBytes(audioBytes);
-            return { url: keptUrl(wav), wav, text: item.text };
-          }));
-          onShadow({ who: 'kore', kind: 'saved', text: item.text, tokens: item.tokens, speaker: 'main', index: -1, voice: clips });
-        });
+        shadow.addEventListener('click', () => onShadow(savedLine));
         row.append(text, play, shadow);
         list.append(row);
       }
