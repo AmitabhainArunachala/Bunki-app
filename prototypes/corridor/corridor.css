@@ -8380,6 +8380,9 @@ body.v-depth-layered #sheet.sheet:has(.ws-sticky-footer) {
   body:has(#sheet .ws-sticky-footer) #bunki-prototype-root .pl-rail {
     inset: calc(50px + env(safe-area-inset-top, 0px)) 54px auto auto;
   }
+  /* Covered study cards remain mounted. The entry's own slot must outrank
+     the study toolbar's slot so the report button cannot cover Save. */
+  body:has(#app .kp-study):has(#sheet .ws-sticky-footer) #bunki-reports-root .br-rail,
   body:has(#sheet .ws-sticky-footer) #bunki-reports-root .br-rail {
     top: calc(50px + env(safe-area-inset-top, 0px));
     right: 98px;

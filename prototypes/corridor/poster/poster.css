@@ -163,7 +163,7 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
   padding: 0 2px;
 }
 .kp-title { font: 700 15px/1 var(--kp-serif); letter-spacing: 0.05em; }
-.kp-count { font: 500 11px/1 inherit; color: var(--kp-ink-soft); font-variant-numeric: tabular-nums; }
+.kp-brand > .kp-count { font: 500 11px/1 inherit; color: var(--kp-ink-soft); font-variant-numeric: tabular-nums; }
 
 /* Sleek Typeable Command Input */
 .kp-search-wrap {
@@ -1730,7 +1730,7 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
 }
 @media (max-width: 1380px) {
   .kp-head { padding: 7px 48px 7px 50px; }
-  .kp-count { display: none; }
+  .kp-brand > .kp-count { display: none; }
   .kp-search-wrap { max-width: 240px; }
   .kp-btn { padding: 0 6px; font-size: 10.6px; }
   .kp-seg-btn { padding: 0 6px; font-size: 10.5px; }
