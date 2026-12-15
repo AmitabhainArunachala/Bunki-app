@@ -167,6 +167,16 @@ for (const lang of ['bi', 'ja']) {
       'saved',
       { ...unknown, targetCommitDurable: true, receipt: { ...receipt, type: 'host.restore/1' } },
     ],
+    [
+      'journal saved but publishing the snapshot failed',
+      'saved',
+      { ...unknown, targetCommitDurable: true, receipt: { ...receipt, type: 'host.restore/2' } },
+    ],
+    [
+      'other published command at the same revision',
+      'uncertain',
+      { ...unknown, targetCommitDurable: true, receipt: { ...receipt, type: 'host.archive/1' } },
+    ],
     ['unknown storage result', 'uncertain', unknown],
     ['a thrown error after confirmation', 'uncertain', { code: 'ownership-mismatch' }, true],
     ['flag without a receipt', 'uncertain', { ...unknown, targetCommitDurable: true }],

@@ -5846,6 +5846,9 @@ body.zen .review-example {
 .store-warning-live[hidden] {
   display: none;
 }
+.store-warning-live #record-reload {
+  font-size: 18px;
+}
 @media (forced-colors: active) {
   .store-warning-live {
     color: CanvasText;
