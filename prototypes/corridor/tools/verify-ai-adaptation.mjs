@@ -3,6 +3,7 @@
  * reads are observations; the one negative write test uses the existing host
  * transaction fault. This does not establish provider quality or JLPT ability.
  */
+import { visitRecord, visitToday } from './navigation-runtime-support.mjs';
 import { closeShelfTools, openShelfDoor, openShelfTools } from './shelf-tools-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -142,7 +143,7 @@ async function answeringRestore(run) {
 async function importFixture(name, record, { navigate = true } = {}) {
   write(`${name}-import.json`, record);
   if (navigate) await openShelf();
-  await page.locator('#tray').click();
+  await visitRecord(page);
   await page.evaluate(() => { window.__PI_ADAPT_BEFORE_IMPORT = true; });
   // INTFIX · answer the one restore confirmation inline, then keep the original
   // 30 s sentinel as the only import-completion wait. No row or assertion moves.
@@ -279,7 +280,7 @@ try {
     check('unknown source word classification stays unknown in actual examples request', () => assert.ok(examples.body.messages.at(-1).content.includes('Source word JLPT classification: not recorded')));
     check('examples guidance cannot grade or capture', () => assert.deepEqual(learningAfterExamples, before));
     await page.screenshot({ path: resolve(out, 'examples-mobile.png'), fullPage: true });
-    await openShelf(); await page.locator('#tray').click();
+    await openShelf(); await visitToday(page);
     before = learning(await readAppRecord(page));
     const quiz = await send('quiz', () => page.locator('#aiq-start').click());
     await page.locator('.aiq-q').waitFor();
@@ -358,7 +359,7 @@ try {
   await runCase('undo', async () => {
     const form = words.n1[0];
     const initial = await importFixture('review-undo', fixture([form], lessonRows(form, [true, true, true])));
-    await openShelf(); await page.locator('#tray').click(); await page.locator('#review-start').click();
+    await openShelf(); await visitToday(page); await page.locator('#review-start').click();
     await page.locator('#reveal').click(); await page.locator('.grade.g-easy').click();
     await page.locator('#ai-coach').waitFor();
     const coach = await send('coach', () => page.locator('#ai-coach').click());

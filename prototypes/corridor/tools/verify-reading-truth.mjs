@@ -1,3 +1,4 @@
+import { visitRecord } from './navigation-runtime-support.mjs';
 import { selectBackupFile } from './record-fixture-support.mjs';
 /** verify-reading-truth · slice R (2026-10-16). The reading a word door shows is the reading its text gives the token,
  * and the entry it stands for is the one read that way: in 令和8年 the ruby says ねん, and the card said とし. A door with
@@ -664,7 +665,7 @@ async function captureCase(browser, contextOptions) {
       await page.keyboard.press('Escape');
       await closeMini(page);
     }
-    if (!(await page.locator('#note-input').count())) await page.locator('#tray').click();
+    await visitRecord(page);
     const download = page.waitForEvent('download', { timeout: 15000 });
     await page.locator('#export-store').click();
     const stream = await (await download).createReadStream();
@@ -681,7 +682,7 @@ async function captureCase(browser, contextOptions) {
   try {
     const page = await fresh.newPage();
     await boot(page);
-    if (!(await page.locator('#note-input').count())) await page.locator('#tray').click();
+    await visitRecord(page);
     await page.evaluate(() => { window.__readingTruthDocument = 1; });
     await selectBackupFile(page, { name: 'reading-truth.json', mimeType: 'application/json', buffer: exported });
     await page.waitForFunction(() => window.__readingTruthDocument !== 1, null, { timeout: 20000 });

@@ -1,3 +1,4 @@
+import { visitRecord } from './navigation-runtime-support.mjs';
 import { selectBackupFile } from './record-fixture-support.mjs';
 /** Actual-browser import and provider regressions. All records and credentials
  * are synthetic, and every external request is intercepted before transport.
@@ -98,7 +99,7 @@ async function fresh(record = seed, extraStorage = {}) {
 }
 
 async function importRecord(page, record) {
-  if (!(await page.locator('#import-file').count())) await page.click('#tray');
+  await visitRecord(page);
   const marker = `document-${++caseNumber}`;
   await page.evaluate((value) => { window.__importDocument = value; }, marker);
   await selectBackupFile(page, {
@@ -149,7 +150,7 @@ async function disconnectedDraft(page, calls, text) {
 }
 
 async function exportRecord(page) {
-  if (!(await page.locator('#export-store').count())) await page.click('#tray');
+  await visitRecord(page);
   const downloadPromise = page.waitForEvent('download', { timeout: 5000 });
   await page.click('#export-store');
   const stream = await (await downloadPromise).createReadStream();

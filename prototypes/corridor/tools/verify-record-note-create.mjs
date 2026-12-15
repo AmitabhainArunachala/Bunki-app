@@ -2,6 +2,7 @@
  * RecordController. Synthetic admitted scopes and real origin Web Locks are
  * fixture premises; these tests make no account-authentication claim. */
 /* global process, URL, document, window, localStorage, indexedDB, crypto, navigator, IDBDatabase, IDBObjectStore, PageTransitionEvent, CompositionEvent, console */
+import { visitRecord } from './navigation-runtime-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -85,7 +86,7 @@ async function exact(page, action, value) {
 }
 async function ready(page) { await page.waitForFunction(() => document.body.dataset.ready === '1'); }
 async function tray(page) {
-  if (!await page.locator('#import-file').count()) await page.locator('#tray').click();
+  await visitRecord(page);
   await page.locator('#note-input').waitFor();
 }
 async function native(page) {

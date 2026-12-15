@@ -1,5 +1,6 @@
 /** Hfix-2a: immutable build, one engine, exact positive contracts and routed
  * negative controls. Base/control runs require each intended assertion red. */
+import { visitRecord } from './navigation-runtime-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -85,7 +86,7 @@ async function slip(page, word) {
 }
 async function closeSlip(page) { await page.keyboard.press('Escape'); await page.locator('#mini').waitFor({ state: 'detached' }); }
 async function tray(page) {
-  if (!await page.locator('#import-file').count()) await page.locator('#tray').click();
+  await visitRecord(page);
   await page.locator('#import-file').waitFor({ state: 'attached' }); await ready(page);
 }
 async function syntheticJournal(page) {

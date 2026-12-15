@@ -153,3 +153,20 @@ export async function visitRecord(page) {
   await page.locator('#today-record[open] #export-store').waitFor({ state: 'visible' });
   await page.locator('#today-record[open] #import-file').waitFor({ state: 'attached' });
 }
+
+/** Read with page.evaluate. Today's accessible name gives the all-time saved
+ * count. Its other number is cards due. "Saved today" only counts this day.
+ * Reject a missing control, a missing name on the old control, and malformed
+ * counts instead of accidentally turning them into zero. */
+export function savedWordCount() {
+  const tab = document.getElementById('tab-today');
+  const control = tab ?? document.getElementById('tray');
+  if (!control) throw new Error('No Today control');
+  const name = control.getAttribute('aria-label');
+  if (tab && name === null) return 0;
+  const english = name?.match(/^Today(?: · \d+ cards?)?(?: · (\d+) saved words?)?$/u);
+  const japanese = name?.match(/^今日(?: · \d+枚)?(?: · 保存した語 (\d+))?$/u);
+  const match = english ?? japanese;
+  if (!match || (!tab && !match[1])) throw new Error(`Invalid Today name: ${name}`);
+  return Number(match[1] ?? 0);
+}
