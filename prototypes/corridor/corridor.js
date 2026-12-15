@@ -2207,7 +2207,7 @@ async function runRecordSyncAction(method) {
   }
 }
 
-function recordFailure(reason, protectedState = false) {
+function recordFailure(reason, protectedState = false, protectedMessage = '') {
   if (protectedState) { S.storeReadOnly = true; assessmentRoom?.dispose(); invalidateRecordNoteViews(); closeRecordSync(); }
   revalidateTutorRequests();
   const quotaOrSpace = reason === 22 ||
@@ -2241,6 +2241,7 @@ function recordFailure(reason, protectedState = false) {
     S.storeError = tx('記録がこの版で保存できる大きさに達した。この変更は保存していない。それまでの記録は残っている。',
       'Your record has reached the size this version can save. This change was not saved; everything saved before it is kept.');
   }
+  if (protectedState && protectedMessage) S.storeError = protectedMessage;
   S.lastRecordFailure = { message: S.storeError };
   safelySyncStoreAlert();
 }
@@ -17220,6 +17221,30 @@ function renderPortRow(main, { importNote = true } = {}) {
   file.id = 'import-file';
   const portNote = el('p', 'airead-note');
   portNote.id = 'record-portability-status'; portNote.setAttribute('role', 'status');
+  function protectImport(outcome, expectedRevision) {
+    // The restore gate rejects a changed revision before writing. Once a write
+    // is possible, only a confirmed receipt for this replacement proves it.
+    const receipt = outcome?.targetReceipt || outcome?.receipt;
+    const superseded = outcome?.reason === 'restore-superseded';
+    const newer = superseded && !receipt && !outcome.targetCommitDurable;
+    const saved = !superseded && outcome?.targetCommitDurable === true &&
+      receipt?.outcome === 'committed' && receipt.committedRevision === expectedRevision + 1 &&
+      (receipt === outcome.targetReceipt || receipt.type === 'host.restore/1' || receipt.type === 'host.restore/2');
+    const message = newer
+      ? tx('読み込み中に記録が更新された。再読み込みして最新の記録を確認する。',
+        'Your record changed during import. Reload to see the latest changes.')
+      : saved
+        ? tx('読み込んだ記録は保存された。再読み込みして内容を確認する。',
+          'The imported record was saved. Reload to check it.')
+        : tx('読み込み結果を確認できなかった。再読み込みして記録を確認する。',
+          'We couldn’t confirm the import. Reload to check your record.');
+    recordFailure(outcome?.reason || 'restore-unconfirmed', true, message);
+    portNote.textContent = newer
+      ? tx('新しい変更を残すため、読み込みを中止した。', 'Import stopped to keep your newer changes.')
+      : saved
+        ? tx('保存した記録を確認するまで、バックアップを残しておく。', 'Keep your backup until you’ve checked the saved record.')
+        : tx('読み込みを完了できなかった。バックアップを残しておく。', 'Import could not finish. Keep your backup file.');
+  }
   imp.addEventListener('click', () => file.click());
   file.addEventListener('change', async () => {
     const f = file.files?.[0];
@@ -17340,8 +17365,8 @@ function renderPortRow(main, { importNote = true } = {}) {
       }
       const outcome = await recordApp.restore(backup, { expectedRevision: preview.snapshot.revision });
       if (outcome.status !== 'active') {
-        recordFailure(outcome.reason, true);
-        throw new Error('restore-unconfirmed');
+        protectImport(outcome, preview.snapshot.revision);
+        return;
       }
       // Transport/session authority survives restore. In-flight app jobs are
       // invalidated only after the replacement receipt, then boot reopens it.
@@ -17349,7 +17374,11 @@ function renderPortRow(main, { importNote = true } = {}) {
       assessmentRoom?.dispose();
       location.reload();
     } catch (error) {
-      if (closedForAdoption) recordFailure('adoption-reload-required', true);
+      if (sealed) {
+        // A thrown error after confirmation gives no reliable write result.
+        protectImport();
+        return;
+      }
       portNote.textContent = error.message === 'import-too-large'
         ? tx('このファイルは 32 MiB の上限を超える。記録は変えていない。', 'This file exceeds the 32 MiB import limit. Nothing was changed.')
         : error.message === 'drafts-unsettled'
@@ -17358,8 +17387,6 @@ function renderPortRow(main, { importNote = true } = {}) {
         : error.code === 'ownership-mismatch'
           ? tx('このバックアップは別の学習者の記録。現在の学習者のバックアップを選ぶ。記録は変えていない。',
             'This backup belongs to a different learner. Choose a backup for the current learner. Nothing was changed.')
-        : error.code === 'restore-superseded'
-          ? tx('確認中に記録が更新された。ファイルを選び直して確認する。', 'The record changed during import. Select the file again to retry against the current record.')
           : tx('読み込みを完了できなかった。保存の警告を確認し、書き出したままの JSON を選ぶ。',
             'Import could not finish. Check the storage warning and select an unchanged exported JSON file.');
     } finally {
