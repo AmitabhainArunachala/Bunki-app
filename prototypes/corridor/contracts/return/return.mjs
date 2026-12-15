@@ -77,3 +77,393 @@ export function restorePlan(rec) {
   if (rec.anchor.kind === 'media') plan.mediaMs = rec.anchor.ms;
   return plan;
 }
+
+// ---- parked review-attempt snapshots -------------------------------------------------------------------------------
+// A return record restores a surface. An attempt snapshot parks the due card itself: the learner can leave for a nested
+// study detour, receive help or be interrupted, and come back to the same ungraded attempt. It is plain versioned data so
+// the whole context survives a reload; restoration validates the nested state and refuses a corrupted or graded claim.
+const ATTEMPT_SCHEMA_VERSION = 1;
+const ATTEMPT_KIND = 'attempt-return';
+const ATTEMPT_KEYS = new Set(['schemaVersion', 'kind', 'attemptId', 'cardKey', 'object', 'origin', 'task', 'queue',
+  'focus', 'scroll', 'drafts', 'runs', 'directReview', 'answerExposed', 'graded', 'help', 'detours', 'failures',
+  'interruptions', 'interrupted']);
+const isBool = (v) => typeof v === 'boolean';
+const isFiniteNumber = (v) => typeof v === 'number' && Number.isFinite(v);
+const isFailureKind = (kind) => typeof kind === 'string' && /fail|error|miss|unavailable|offline|timeout|denied|broken/iu.test(kind);
+
+/** copy only plain JSON data into a fresh, deeply frozen object (never freezes the caller's value) */
+function copyAttemptData(value, path, seen = new WeakSet()) {
+  if (value === null) return null;
+  const type = typeof value;
+  if (type === 'string' || type === 'boolean') return value;
+  if (type === 'number') { need(Number.isFinite(value), `${path}: a finite number is required`); return value; }
+  need(type === 'object', `${path}: plain JSON data is required`);
+  need(!seen.has(value), `${path}: cyclic data is not allowed`);
+  seen.add(value);
+  if (Array.isArray(value)) {
+    const out = [];
+    for (let i = 0; i < value.length; i += 1) {
+      need(value[i] !== undefined, `${path}[${i}]: undefined is not plain data`);
+      out.push(copyAttemptData(value[i], `${path}[${i}]`, seen));
+    }
+    seen.delete(value);
+    return Object.freeze(out);
+  }
+  const proto = Object.getPrototypeOf(value);
+  need(proto === Object.prototype || proto === null, `${path}: a plain object is required`);
+  const out = {};
+  for (const key of Object.keys(value)) {
+    if (value[key] === undefined) continue;
+    out[key] = copyAttemptData(value[key], `${path}.${key}`, seen);
+  }
+  seen.delete(value);
+  return Object.freeze(out);
+}
+
+function assertAttemptHelp(help) {
+  need(Array.isArray(help), 'attempt return: help must be an array');
+  for (let i = 0; i < help.length; i += 1) {
+    const h = help[i];
+    need(plain(h), `attempt help[${i}]: an entry must be an object`);
+    need(filled(h.kind), `attempt help[${i}]: kind is required`);
+    need(filled(h.target), `attempt help[${i}]: target is required`);
+    need(isBool(h.exposedAnswer), `attempt help[${i}]: exposedAnswer must be a boolean`);
+    need(filled(h.source), `attempt help[${i}]: source is required`);
+    if (h.at !== undefined) need(isFiniteNumber(h.at), `attempt help[${i}]: at must be a finite number`);
+  }
+}
+
+function assertAttemptDetours(detours) {
+  need(Array.isArray(detours), 'attempt return: detours must be an array');
+  for (let i = 0; i < detours.length; i += 1) {
+    const d = detours[i];
+    need(plain(d), `attempt detour[${i}]: an entry must be an object`);
+    need(filled(d.surface), `attempt detour[${i}]: surface is required`);
+    need(filled(d.target), `attempt detour[${i}]: target is required`);
+    need(filled(d.kind), `attempt detour[${i}]: kind is required`);
+    if (d.focusPart !== undefined) need(filled(d.focusPart), `attempt detour[${i}]: focusPart must be a non-empty string`);
+    if (d.at !== undefined) need(isFiniteNumber(d.at), `attempt detour[${i}]: at must be a finite number`);
+  }
+}
+
+function assertAttemptEvents(events, name) {
+  need(Array.isArray(events), `attempt return: ${name} must be an array`);
+  for (let i = 0; i < events.length; i += 1) {
+    const e = events[i];
+    need(plain(e), `attempt ${name}[${i}]: an entry must be an object`);
+    need(filled(e.kind), `attempt ${name}[${i}]: kind is required`);
+    need(filled(e.reason), `attempt ${name}[${i}]: reason is required`);
+    if (e.target !== undefined) need(filled(e.target), `attempt ${name}[${i}]: target must be a non-empty string`);
+    if (e.surface !== undefined) need(filled(e.surface), `attempt ${name}[${i}]: surface must be a non-empty string`);
+    if (e.at !== undefined) need(isFiniteNumber(e.at), `attempt ${name}[${i}]: at must be a finite number`);
+  }
+}
+
+function assertAttemptReturn(snapshot, label = 'attempt return') {
+  need(plain(snapshot), `${label}: an object is required`);
+  need(snapshot.schemaVersion === ATTEMPT_SCHEMA_VERSION, `${label}: schemaVersion ${JSON.stringify(snapshot.schemaVersion)} is not supported (expected ${ATTEMPT_SCHEMA_VERSION})`);
+  need(snapshot.kind === ATTEMPT_KIND, `${label}: schemaVersion/version kind is not supported`);
+  need(filled(snapshot.attemptId), 'attempt return: attemptId is required');
+  need(filled(snapshot.cardKey), 'attempt return: cardKey is required');
+  need(isObjectId(snapshot.object), 'attempt object: a G9 identity or source occurrence is required');
+  need(plain(snapshot.origin), 'attempt origin: an origin is required');
+  need(filled(snapshot.origin.surface), 'attempt origin: surface is required');
+  need(int0(snapshot.origin.paragraph), 'attempt origin: paragraph must be a non-negative integer');
+  need(plain(snapshot.task), 'attempt task: a task is required');
+  need(filled(snapshot.task.taskId), 'attempt task: taskId is required');
+  need(filled(snapshot.task.prompt), 'attempt task: prompt is required');
+  need(filled(snapshot.task.modality), 'attempt task: modality is required');
+  need(isBool(snapshot.task.revealed), 'attempt task: revealed must be a boolean');
+  need(plain(snapshot.queue), 'attempt queue: a queue is required');
+  need(int0(snapshot.queue.index), 'attempt queue: index must be a non-negative integer');
+  need(Array.isArray(snapshot.queue.ids) && snapshot.queue.ids.length > 0, 'attempt queue: ids must be a non-empty array');
+  need(snapshot.queue.ids.every(filled), 'attempt queue: every id must be a non-empty string');
+  need(snapshot.queue.index < snapshot.queue.ids.length, 'attempt queue: index is outside the queue');
+  need(snapshot.queue.ids[snapshot.queue.index] === snapshot.cardKey, 'attempt queue: the active queue slot must identify the parked cardKey');
+  need(plain(snapshot.focus), 'attempt focus: a focus is required');
+  need(filled(snapshot.focus.target), 'attempt focus: target is required');
+  need(plain(snapshot.scroll), 'attempt scroll: a scroll is required');
+  need(isFiniteNumber(snapshot.scroll.x) && isFiniteNumber(snapshot.scroll.y), 'attempt scroll: x and y must be finite numbers');
+  need(Array.isArray(snapshot.drafts) && snapshot.drafts.every((d) => plain(d) && filled(d.id)), 'attempt drafts: an array of drafts (each with an id) is required');
+  need(Array.isArray(snapshot.runs) && snapshot.runs.every((r) => plain(r) && filled(r.id)), 'attempt runs: an array of runs (each with an id) is required');
+  need(isBool(snapshot.directReview), 'attempt return: directReview must be a boolean');
+  need(isBool(snapshot.answerExposed), 'attempt return: answerExposed must be a boolean');
+  need(snapshot.graded === false, 'attempt return: graded must be false');
+  assertAttemptHelp(snapshot.help);
+  assertAttemptDetours(snapshot.detours);
+  assertAttemptEvents(snapshot.failures, 'failures');
+  assertAttemptEvents(snapshot.interruptions, 'interruptions');
+  const exposed = snapshot.task.revealed === true || snapshot.help.some((h) => h.exposedAnswer === true);
+  need(snapshot.answerExposed === exposed, 'attempt return: answerExposed is inconsistent with task.revealed and help exposure (exposed answers cannot be reset)');
+  if (snapshot.directReview === true && (snapshot.help.length > 0 || snapshot.detours.length > 0)) {
+    throw new ReturnContractError('attempt return: directReview is inconsistent with recorded help or detours');
+  }
+  need(isBool(snapshot.interrupted), 'attempt return: interrupted must be a boolean');
+  if (snapshot.failures.length > 0 || snapshot.interruptions.length > 0) {
+    need(snapshot.interrupted === true, 'attempt return: failures or interruptions must set interrupted true');
+  }
+  if (snapshot.interrupted === true) {
+    need(snapshot.interruptions.length > 0, 'attempt return: interrupted true requires at least one interruption entry');
+  }
+}
+
+function buildAttempt(source) {
+  const snapshot = {
+    schemaVersion: ATTEMPT_SCHEMA_VERSION,
+    kind: ATTEMPT_KIND,
+    attemptId: source.attemptId,
+    cardKey: source.cardKey,
+    object: source.object,
+    origin: copyAttemptData(source.origin, 'attempt return origin'),
+    task: copyAttemptData(source.task, 'attempt return task'),
+    queue: copyAttemptData(source.queue, 'attempt return queue'),
+    focus: copyAttemptData(source.focus, 'attempt return focus'),
+    scroll: copyAttemptData(source.scroll, 'attempt return scroll'),
+    drafts: copyAttemptData(source.drafts, 'attempt return drafts'),
+    runs: copyAttemptData(source.runs, 'attempt return runs'),
+    directReview: source.directReview,
+    answerExposed: source.answerExposed,
+    graded: source.graded,
+    help: copyAttemptData(source.help, 'attempt return help'),
+    detours: copyAttemptData(source.detours, 'attempt return detours'),
+    failures: copyAttemptData(source.failures, 'attempt return failures'),
+    interruptions: copyAttemptData(source.interruptions, 'attempt return interruptions'),
+    interrupted: source.interrupted,
+  };
+  for (const key of Object.keys(source)) {
+    if (!ATTEMPT_KEYS.has(key)) snapshot[key] = copyAttemptData(source[key], `attempt return ${key}`);
+  }
+  assertAttemptReturn(snapshot);
+  return Object.freeze(snapshot);
+}
+
+function rebuildAttempt(snapshot, changes = {}) {
+  const source = {
+    schemaVersion: ATTEMPT_SCHEMA_VERSION,
+    kind: ATTEMPT_KIND,
+    attemptId: snapshot.attemptId,
+    cardKey: snapshot.cardKey,
+    object: snapshot.object,
+    origin: snapshot.origin,
+    task: snapshot.task,
+    queue: snapshot.queue,
+    focus: snapshot.focus,
+    scroll: snapshot.scroll,
+    drafts: snapshot.drafts,
+    runs: snapshot.runs,
+    directReview: snapshot.directReview,
+    answerExposed: snapshot.answerExposed,
+    graded: snapshot.graded,
+    help: snapshot.help,
+    detours: snapshot.detours,
+    failures: snapshot.failures,
+    interruptions: snapshot.interruptions,
+    interrupted: snapshot.interrupted,
+    ...changes,
+  };
+  for (const key of Object.keys(snapshot)) {
+    if (!ATTEMPT_KEYS.has(key)) source[key] = snapshot[key];
+  }
+  return buildAttempt(source);
+}
+
+const sameAttemptData = (a, b) => {
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) return a.length === b.length && a.every((v, i) => sameAttemptData(v, b[i]));
+  const ak = Object.keys(a);
+  const bk = Object.keys(b);
+  return ak.length === bk.length && ak.every((k) => Object.prototype.hasOwnProperty.call(b, k) && sameAttemptData(a[k], b[k]));
+};
+
+/** park one existing due attempt; the queue's active slot is the cardKey and every caller value is copied, not aliased */
+export function createAttemptReturn(input) {
+  need(plain(input), 'a return attempt must be built from an object');
+  need(input.graded === undefined || input.graded === false, 'attempt return: a graded attempt cannot be created');
+  need(plain(input.task), 'attempt task: a task is required');
+  const help = input.help ?? [];
+  const detours = input.detours ?? [];
+  let failures = input.failures ?? [];
+  let interruptions = input.interruptions ?? [];
+  if (input.interruptions === undefined) interruptions = Array.isArray(failures) ? failures : [];
+  if (input.failures === undefined || (Array.isArray(failures) && failures.length === 0)) {
+    failures = Array.isArray(interruptions) ? interruptions.filter((e) => plain(e) && isFailureKind(e.kind)) : [];
+  }
+  if (Array.isArray(failures) && failures.length > 0 && Array.isArray(interruptions) && interruptions.length === 0) interruptions = failures;
+  const exposedByHelp = Array.isArray(help) && help.some((h) => plain(h) && h.exposedAnswer === true);
+  const directReview = input.directReview === undefined
+    ? (!Array.isArray(help) || help.length === 0) && (!Array.isArray(detours) || detours.length === 0)
+    : input.directReview;
+  const interrupted = input.interrupted === undefined
+    ? (Array.isArray(failures) && failures.length > 0) || (Array.isArray(interruptions) && interruptions.length > 0)
+    : input.interrupted;
+  const source = {
+    schemaVersion: ATTEMPT_SCHEMA_VERSION,
+    kind: ATTEMPT_KIND,
+    attemptId: input.attemptId,
+    cardKey: input.cardKey,
+    object: input.object,
+    origin: input.origin,
+    task: input.task,
+    queue: input.queue,
+    focus: input.focus,
+    scroll: input.scroll,
+    drafts: input.drafts,
+    runs: input.runs,
+    directReview,
+    answerExposed: input.answerExposed === undefined ? (input.task.revealed === true || exposedByHelp) : input.answerExposed,
+    graded: input.graded === undefined ? false : input.graded,
+    help,
+    detours,
+    failures,
+    interruptions,
+    interrupted,
+  };
+  for (const key of Object.keys(input)) {
+    if (!ATTEMPT_KEYS.has(key)) source[key] = input[key];
+  }
+  return buildAttempt(source);
+}
+
+/** append one explicit help entry; exposure is monotonic and help never changes the task's original reveal state */
+export function recordAttemptHelp(snapshot, helpInput) {
+  assertAttemptReturn(snapshot);
+  need(plain(helpInput), 'attempt help: an explicit help entry is required');
+  const entry = {};
+  for (const key of Object.keys(helpInput)) {
+    if (helpInput[key] !== undefined) entry[key] = helpInput[key];
+  }
+  if (entry.exposedAnswer === undefined) entry.exposedAnswer = false;
+  return rebuildAttempt(snapshot, {
+    help: [...snapshot.help, entry],
+    answerExposed: snapshot.answerExposed === true || entry.exposedAnswer === true,
+    directReview: false,
+  });
+}
+
+/** push one detour; the parked attempt, queue, focus, scroll, drafts and runs stay exactly where they were */
+export function enterAttemptDetour(snapshot, detourInput) {
+  assertAttemptReturn(snapshot);
+  need(plain(detourInput), 'attempt detour: a detour entry is required');
+  const entry = {};
+  for (const key of Object.keys(detourInput)) {
+    if (detourInput[key] !== undefined) entry[key] = detourInput[key];
+  }
+  return rebuildAttempt(snapshot, { detours: [...snapshot.detours, entry], directReview: false });
+}
+
+/** pop exactly one detour for Back or a scene exit; Back at the parked root is a harmless no-op */
+export function exitAttemptDetour(snapshot, options = {}) {
+  assertAttemptReturn(snapshot);
+  need(plain(options), 'attempt detour exit: options must be an object');
+  if (snapshot.detours.length === 0) return snapshot;
+  if (options.reason !== undefined) need(filled(options.reason), 'attempt detour exit: reason must be a non-empty string');
+  return rebuildAttempt(snapshot, { detours: snapshot.detours.slice(0, -1) });
+}
+
+/** record a failed load or interruption; it is never a grade, an extra due card, enrollment or answer exposure */
+export function recordAttemptInterruption(snapshot, input) {
+  assertAttemptReturn(snapshot);
+  need(plain(input), 'attempt interruption: an explicit interruption entry is required');
+  const event = {};
+  for (const key of Object.keys(input)) {
+    if (input[key] !== undefined) event[key] = input[key];
+  }
+  const failed = isFailureKind(event.kind);
+  return rebuildAttempt(snapshot, {
+    failures: failed ? [...snapshot.failures, event] : snapshot.failures,
+    interruptions: [...snapshot.interruptions, event],
+    interrupted: true,
+  });
+}
+
+/** serialize exactly the validated, versioned plain snapshot */
+export function serializeAttemptReturn(snapshot) {
+  assertAttemptReturn(snapshot);
+  return JSON.stringify(buildAttempt(snapshot));
+}
+
+/** restore a reloaded snapshot; malformed JSON, wrong versions, graded claims and inconsistent flags are refused */
+export function restoreAttemptReturn(wire) {
+  need(typeof wire === 'string', 'attempt return: JSON text is required');
+  let data;
+  try { data = JSON.parse(wire); } catch { throw new ReturnContractError('attempt return: invalid JSON'); }
+  need(plain(data), 'attempt return: JSON must contain a plain object');
+  need(data.schemaVersion === ATTEMPT_SCHEMA_VERSION, `attempt return: schemaVersion ${JSON.stringify(data.schemaVersion)} is not supported (expected ${ATTEMPT_SCHEMA_VERSION})`);
+  need(data.kind === ATTEMPT_KIND, 'attempt return: schemaVersion/version kind is not supported');
+  need(data.graded === false, 'attempt return: graded attempts cannot be restored');
+  const source = {
+    schemaVersion: ATTEMPT_SCHEMA_VERSION,
+    kind: ATTEMPT_KIND,
+    attemptId: data.attemptId,
+    cardKey: data.cardKey,
+    object: data.object,
+    origin: data.origin,
+    task: data.task,
+    queue: data.queue,
+    focus: data.focus,
+    scroll: data.scroll,
+    drafts: data.drafts,
+    runs: data.runs,
+    directReview: data.directReview,
+    answerExposed: data.answerExposed,
+    graded: data.graded,
+    help: data.help,
+    detours: data.detours,
+    failures: data.failures,
+    interruptions: data.interruptions,
+    interrupted: data.interrupted,
+  };
+  for (const key of Object.keys(data)) {
+    if (!ATTEMPT_KEYS.has(key)) source[key] = data[key];
+  }
+  return buildAttempt(source);
+}
+
+/** compare an uninterrupted direct review with an assisted one without pretending either was graded */
+export function compareDirectReview(direct, assisted) {
+  assertAttemptReturn(direct);
+  assertAttemptReturn(assisted);
+  const sameAttempt = direct.attemptId === assisted.attemptId;
+  const directAssisted = !direct.directReview || direct.help.length > 0 || direct.detours.length > 0;
+  const returnedAssisted = sameAttempt && assisted.detours.length === 0 && (!assisted.directReview || assisted.help.length > 0);
+  return Object.freeze({
+    sameAttempt,
+    sameTask: sameAttemptData(direct.task, assisted.task),
+    sameQueue: sameAttemptData(direct.queue, assisted.queue),
+    sameFocus: sameAttemptData(direct.focus, assisted.focus),
+    sameScroll: sameAttemptData(direct.scroll, assisted.scroll),
+    ungradedBoth: direct.graded === false && assisted.graded === false,
+    directAssisted,
+    returnedAssisted,
+    helpCountDelta: assisted.help.length - direct.help.length,
+    answerExposureChanged: direct.answerExposed !== assisted.answerExposed,
+  });
+}
+
+/** classify one reply without awarding a grade: prompt-supplied target is prompted, a reply-only use is independent,
+ *  and a conversationally valid answer that leaves the target unmentioned is unmeasured (never a failure) */
+export function classifyAttemptResponse(input) {
+  need(plain(input), 'attempt response: an object is required');
+  const targetWord = typeof input.targetWord === 'string' ? input.targetWord : '';
+  const promptText = typeof input.promptText === 'string' ? input.promptText : '';
+  const replyText = typeof input.replyText === 'string' ? input.replyText : '';
+  const tutorSuppliedTarget = input.tutorSuppliedTarget === true;
+  const conversationalSuccess = input.conversationalSuccess === true;
+  const targetInPrompt = filled(targetWord) && promptText.includes(targetWord);
+  const prompted = tutorSuppliedTarget || targetInPrompt;
+  const targetInReply = filled(targetWord) && replyText.includes(targetWord);
+  const independent = targetInReply && !prompted;
+  return Object.freeze({
+    evidenceKind: targetInReply ? (prompted ? 'prompted' : 'independent') : 'unmeasured',
+    targetMeasured: targetInReply,
+    independentEvidence: independent,
+    prompted,
+    targetInPrompt,
+    targetInReply,
+    conversationalSuccess,
+    countsAsFailure: false,
+    createsGrade: false,
+  });
+}
