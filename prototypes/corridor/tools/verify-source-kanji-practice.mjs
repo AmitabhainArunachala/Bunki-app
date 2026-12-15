@@ -5,6 +5,7 @@
  * The only profile copy is a closed, ordinarily evolved
  * checkpoint of the same installation. Native record probes are read-only.
  */
+import { visitRecord } from './navigation-runtime-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -277,7 +278,7 @@ async function shelf(fixture) {
   }
   assert.fail('Ordinary Back controls did not reach the bookshelf');
 }
-async function tray(fixture) { await shelf(fixture); await fixture.page.locator('#tray').click(); }
+async function tray(fixture) { await shelf(fixture); await visitRecord(fixture.page); }
 async function focusedInViewport(page, id) {
   await page.waitForFunction(id => {
     const node = document.getElementById(id); if (!node || document.activeElement !== node) return false;

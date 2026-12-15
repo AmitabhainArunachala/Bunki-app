@@ -469,22 +469,6 @@ export function createAssessmentView(host) {
     activeAudio.pause();
     if (media) await audioFact(current.attempt.attemptId, media.id, 'pause', position);
   }
-  function sourceDetails(container, entry, form = null) {
-    const details = node('details', 'exam-sources');
-    details.append(node('summary', '', tx('出典', 'Sources')));
-    details.append(node('p', '', entry?.sourceClass === 'original-ai'
-      ? tx('JLPTの出題形式に沿って作成したオリジナル問題です。', 'Original questions written to follow the JLPT format.')
-      : tx('出典と利用条件を以下に示します。', 'Sources and usage details are listed below.')));
-    details.append(node('p', '', tx('JLPT公式問題ではありません。', 'Not an official JLPT paper.')));
-    for (const sourceId of entry?.sourceIds || []) {
-      const source = (catalog?.sources || []).find(row => row.id === sourceId);
-      if (!source?.url || !/^https:\/\//u.test(source.url)) continue;
-      const link = node('a', '', source.title || sourceId); link.href = source.url;
-      link.target = '_blank'; link.rel = 'noopener noreferrer'; details.append(link);
-    }
-    if (form) details.append(node('p', 'exam-version', `${tx('問題番号', 'Form')} ${form.id}`));
-    container.append(details);
-  }
   // A level with no test is not a dead end: its older sets are named here. Whether their answers were checked stays in
   // their data (set.approved), never on the page.
   function renderOlderSets(main, hasTests = false) {

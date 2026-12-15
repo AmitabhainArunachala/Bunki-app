@@ -23,6 +23,7 @@
  * Usage: node verify-corridor-ai.mjs
  */
 
+import { visitRecord, visitToday } from './navigation-runtime-support.mjs';
 import { entryCloseSelector } from './sheet-navigation-support.mjs';
 import { openShelfDoor, openShelfTools } from './shelf-tools-support.mjs';
 import assert from 'node:assert/strict';
@@ -229,7 +230,7 @@ async function answeringRestore(page, run) {
 }
 
 async function importThroughUi(page, text, name) {
-  if (!await page.locator('#import-file').count()) await page.locator('#tray').click();
+  await visitRecord(page);
   await page.locator('#import-file').waitFor({ state: 'attached' });
   await page.evaluate(() => { window.__PRE_IMPORT_PAGE = 1; });
   // INTFIX · answer the one restore confirmation inline, then keep the original
@@ -242,7 +243,7 @@ async function importThroughUi(page, text, name) {
 }
 
 async function exportThroughUi(page, name) {
-  if (!await page.locator('#export-store').count()) await page.locator('#tray').click();
+  await visitRecord(page);
   const downloadReady = page.waitForEvent('download');
   await page.locator('#export-store').click();
   const download = await downloadReady;
@@ -416,7 +417,7 @@ async function main() {
   // --------------------------------------- surface 3+4 · quiz and the coach
   console.log('\n— the quiz and the post-review coach');
   await page.click(await entryCloseSelector(page));
-  await page.click('#tray');
+  await visitRecord(page);
   await page.waitForSelector('#aiq-start', { timeout: 8000 });
   await page.click('#aiq-start');
   await page.waitForSelector('.aiq-q', { timeout: 8000 });
@@ -432,7 +433,7 @@ async function main() {
   // counts zero new provider calls (the init script resets it per navigation)
   const quizQBefore = await page.evaluate(`document.querySelector('.aiq-q')?.textContent ?? ''`);
   await open('?entry=shelf');
-  await page.click('#tray');
+  await visitToday(page);
   await page.waitForSelector('#aiq-resume', { timeout: 8000 });
   await page.click('#aiq-resume');
   await page.waitForSelector('.aiq-q', { timeout: 8000 });
@@ -451,7 +452,7 @@ async function main() {
   await waitForAppRecord(page, (record) => record.aiQuiz === null, { description: 'quiz discard' });
 
   await open('?entry=shelf');
-  await page.click('#tray');
+  await visitToday(page);
   await page.waitForSelector('#review-start', { timeout: 8000 });
   await page.click('#review-start');
   for (let i = 0; i < 8; i += 1) {
@@ -1022,7 +1023,7 @@ async function main() {
   const tampered = JSON.parse(exportedRecord);
   tampered.archive.turns[0] = { surface: 'chat', role: 'oracle', content: 'まがいもの', ts: 'yesterday' };
   const storeBefore = await readAppRecordSnapshot(page);
-  await page.click('#tray');
+  await visitRecord(page);
   await page.evaluate(() => { window.__PRE_IMPORT_PAGE = 1; });
   await page.setInputFiles('#import-file', {
     name: 'synthetic-tampered.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(tampered), 'utf8'),
@@ -1074,7 +1075,7 @@ async function main() {
   await open('?entry=shelf');
   check('reload after refused restore reopens the prior record and archive',
     sameData(await readAppRecordSnapshot(page), storeBeforeQuota));
-  await page.click('#tray');
+  await visitRecord(page);
 
   // A second window reads the same disk but cannot write while A owns it.
   const pageB = await context.newPage();
@@ -1084,7 +1085,7 @@ async function main() {
   await page.click('#note-send');
   await waitForAppRecord(page, (record) => hasNote(record, 'タブAの筆'));
   await pageB.locator('#store-alert').waitFor({ state: 'visible' });
-  await pageB.click('#tray');
+  await visitRecord(pageB);
   await pageB.fill('#note-input', 'タブBの筆');
   await pageB.press('#note-input', 'Enter');
   const twoTabRecord = await readAppRecord(pageB);
@@ -1115,7 +1116,7 @@ async function main() {
 
   // Historical evidence loss remains declared across a real note and download.
   await importThroughUi(page, brokenExport.text, 'synthetic-incomplete.json');
-  await page.click('#tray');
+  await visitRecord(page);
   await page.fill('#note-input', '印は残るか');
   await page.click('#note-send');
   const partialRecord = await waitForAppRecord(page, (record) => hasNote(record, '印は残るか'));

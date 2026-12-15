@@ -1,6 +1,7 @@
 /** Ordinary source intake in fresh persistent browser profiles. All saved
  * records arise through visible controls. Native records are read as output;
  * the separate storage-failure phase is explicitly synthetic. */
+import { todayControl, visitRecord } from './navigation-runtime-support.mjs';
 import { openShelfDoor } from './shelf-tools-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -74,8 +75,8 @@ async function shelf(page) {
   await page.locator('#tab-read').click();
 }
 async function lists(page) {
-  if (!await page.locator('#tray').count()) await shelf(page);
-  await page.locator('#tray').click();
+  if (!await page.locator(todayControl).count()) await shelf(page);
+  await visitRecord(page);
 }
 async function selectTown(page) {
   const body = page.locator('#source-reader-body'); await page.evaluate(() => document.fonts.ready); await body.scrollIntoViewIfNeeded();
