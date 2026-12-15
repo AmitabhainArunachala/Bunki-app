@@ -25,7 +25,6 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { chromium, webkit } from 'playwright-core';
@@ -45,7 +44,7 @@ const SITE = resolveCorridorSite();
 const EVIDENCE = resolveCorridorEvidence();
 const SHOTS =
   process.env.GUIDED_SHOTS_DIR ||
-  join(homedir(), '.dharma/bunki_review/2026-09-28/living-thread/shots');
+  join(EVIDENCE, 'shots');
 const PORT = Number(process.env.GUIDED_PORT || 57091);
 const WHICH = process.env.KAIRO_BROWSER || 'all';
 // GUIDED_MOMENTS=0 verifies a build without guided-moments.mjs: the journey and the deck only

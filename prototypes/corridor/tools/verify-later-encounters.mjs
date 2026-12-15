@@ -1,6 +1,7 @@
 /** Ordinary reading choices, new-source practice and changed follow-up. Can
  * continue preserved real test profiles; no injected state, provider replies,
  * fake clock or forced scheduler transition. Scoped technical evidence only. */
+import { visitRecord, visitToday } from './navigation-runtime-support.mjs';
 import { openShelfDoor } from './shelf-tools-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -219,7 +220,7 @@ for (const engine of engines) for (const width of sizes) {
   };
   const suggestion = kind => page.locator(`[data-reading-recommendation-kind="${kind}"]`);
   const openSaved = async id => {
-    await shelf(page); await page.locator('#tray').click(); await page.locator('#sentence-practice-library summary').click();
+    await shelf(page); await visitToday(page); await page.locator('#sentence-practice-library summary').click();
     await page.locator(`[data-sentence-practice-id="${id}"]`).click(); await page.locator('#sentence-production-text, #sentence-add-production').waitFor();
   };
   const atToken = async (index, title) => {
@@ -361,7 +362,7 @@ for (const engine of engines) for (const width of sizes) {
     await close(); await open(); await shelf(page); await suggestion('new-context').waitFor();
     assert.equal(await suggestion('new-context').getAttribute('data-reading-recommendation-id'), nextId);
     unchanged(corrected, await snapshot('restarted'));
-    await page.locator('#tray').click();
+    await visitRecord(page);
     const beforeExport = await readAppRecordSnapshot(page), exportStarted = Date.now();
     const pending = page.waitForEvent('download'); await page.locator('#export-store').click();
     const backup = join(out, 'later-encounters-backup.json'); await (await pending).saveAs(backup);
@@ -382,7 +383,7 @@ for (const engine of engines) for (const width of sizes) {
     await page.locator('#mini-sentence-open').click(); await page.locator('#reader-sentence-practice').click(); await page.locator('#sentence-choose-production').check();
     await page.locator('#sentence-practice-confirm').click(); await page.locator('#sentence-production-text').waitFor();
     await waitForAppRecord(page, r => r.sentencePractice?.entries.length === 1);
-    await shelf(page); await page.locator('#tray').click();
+    await shelf(page); await visitRecord(page);
     const foreignBefore = await readAppRecordSnapshot(page);
     assert.notEqual(foreignBefore.installation.binding.learnerId, beforeExport.installation.binding.learnerId);
     let foreignDialogs = 0; const foreignDialog = (dialog) => { foreignDialogs += 1; void dialog.dismiss().catch(() => {}); };
@@ -397,7 +398,7 @@ for (const engine of engines) for (const width of sizes) {
     result.observations.push({ name: 'foreign-learner-backup-refused', allRecordAndAuthorityRootsUnchanged: true });
     await close(); profile = 'profile-recovery-point'; await open(); await shelf(page); await suggestion('revisit').waitFor();
     assert.deepEqual((await readAppRecordSnapshot(page)).record, recoveryBaseline.record);
-    await page.locator('#tray').click();
+    await visitRecord(page);
     const originTime = await page.evaluate(() => performance.timeOrigin);
     await answeringRestore(page, async () => { await page.locator('#import-file').setInputFiles(backup);
       await page.waitForFunction(prior => performance.timeOrigin !== prior && document.body.dataset.ready === '1', originTime, { timeout: 30000 }); });

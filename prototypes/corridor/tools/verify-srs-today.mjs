@@ -23,6 +23,7 @@
  *
  * Usage: KAIRO_SITE_DIR=<staged site> node verify-srs-today.mjs [--shots DIR]
  */
+import { visitToday } from './navigation-runtime-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -138,7 +139,7 @@ async function suite(label, base, browser, { only = null } = {}) {
     await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 30000 });
   };
   const tray = async () => {
-    await page.locator('#tray').click();
+    await visitToday(page);
     await page.waitForSelector('#review-start');
   };
   const trayNumbers = () => page.evaluate(() => ({
@@ -345,7 +346,7 @@ async function takeShots(base, browser) {
     await open();
     await restoreAppFixture(page, seed({ newPerDay: 20, reviewsPerDay: 200, retention: 0.9, preset: 'standard' }));
     await open();
-    await page.locator('#tray').click();
+    await visitToday(page);
     await page.waitForSelector('#review-start');
     await page.locator('#srs-prefs-toggle').click();
     await page.waitForSelector('#srs-prefs');
@@ -377,7 +378,7 @@ async function takeShots(base, browser) {
     if (width === 390) {
       // the same panel in 日本語のみ, where each preset's line is the Japanese one
       await open('?entry=shelf&ui=ja');
-      await page.locator('#tray').click();
+      await visitToday(page);
       await page.waitForSelector('#review-start');
       await page.locator('#srs-prefs-toggle').click();
       await page.waitForSelector('#srs-prefs');

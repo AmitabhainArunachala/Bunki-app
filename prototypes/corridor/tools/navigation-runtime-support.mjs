@@ -133,3 +133,23 @@ export async function retainedText(page, selector, expected) {
     'Original draft must survive navigation unchanged',
   );
 }
+
+/** Today's control has moved from the bookmark to the tab bar. Let Playwright
+ * wait through the room animation, then require the actual Today page. */
+export const todayControl = '#tab-today:visible, #tray:visible';
+export async function visitToday(page) {
+  await page.locator(todayControl).click();
+  await expectView(page, 'tray');
+}
+
+/** Import, export, notes and sync live inside Today's record disclosure.
+ * A hidden input is attached even when its parent is shut. Enter through
+ * the real summary and wait for both the drawer and the requested control. */
+export async function visitRecord(page) {
+  const drawer = page.locator('body[data-view="tray"] #today-record');
+  if (!(await drawer.count())) await visitToday(page);
+  await drawer.waitFor({ state: 'visible' });
+  if (!(await drawer.evaluate((fold) => fold.open))) await drawer.locator(':scope > summary').click();
+  await page.locator('#today-record[open] #export-store').waitFor({ state: 'visible' });
+  await page.locator('#today-record[open] #import-file').waitFor({ state: 'attached' });
+}
