@@ -9021,6 +9021,14 @@ function removeMini({ keep = null } = {}) {
   // G4 · its writing ends where it stands (a stage drawn again resumes it), and its voice stops unless only redrawn
   if (slip) retireStage({ refreshing: ladderRefreshing });
   if (slip && !miniDiving && !ladderRefreshing) finishPageTransition();
+  // Let the dismissal or dive finish before refreshing the parent. A popup
+  // redrawn in place keeps its anchor, and a new page owns its own refresh.
+  if (slip && slip !== keep && miniAnchor?.closest?.('#sheet') && deferredWordSheetRefreshNode) {
+    const pending = deferredWordSheetRefreshNode;
+    requestAnimationFrame(() => {
+      if (deferredWordSheetRefreshNode === pending) flushDeferredWordSheetRefresh();
+    });
+  }
   // Hfix-1A (19) · a slip about to be drawn again in place (showMini's `keep`) stays where it stands
   if (slip !== keep) slip?.remove();
   miniAnchor = null;
@@ -23140,7 +23148,7 @@ function refreshBridgeUiSurfaces() {
   }
 }
 
-/** The sheet refresh that waited for Practice once or a kanji-world encounter to close, made now if its page is
+/** The sheet refresh that waited for Practice once, a kanji-world encounter or a word popup to close, made now if its page is
  *  still on top. */
 function flushDeferredWordSheetRefresh(options) {
   const pending = deferredWordSheetRefreshNode;
@@ -33738,6 +33746,12 @@ function refreshWordSheet(node, { actionFocusOverride = null } = {}) {
     return;
   }
   const live = document.getElementById('sheet');
+  // A sheet refresh replaces the example token that anchors its popup.
+  // Keep both in place while the learner reads or chooses where to save.
+  if (standingSlip() && live?.contains(miniAnchor)) {
+    deferredWordSheetRefreshNode = node;
+    return;
+  }
   S.sheetScrollRestore = live?.scrollTop || 0;
   const activeEl = document.activeElement;
   const hasOverride = Boolean(
