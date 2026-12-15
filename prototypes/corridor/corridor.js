@@ -9025,7 +9025,10 @@ function removeMini({ keep = null } = {}) {
   // redrawn in place keeps its anchor, and a new page owns its own refresh.
   if (slip && slip !== keep && miniAnchor?.closest?.('#sheet') && deferredWordSheetRefreshNode) {
     const pending = deferredWordSheetRefreshNode;
-    requestAnimationFrame(() => {
+    // Escape restores focus in this event. Refresh before another keyboard
+    // action can reach the old token. A pointer press still owns its click.
+    const afterDismissal = ladderPointers.size ? requestAnimationFrame : queueMicrotask;
+    afterDismissal(() => {
       if (deferredWordSheetRefreshNode === pending) flushDeferredWordSheetRefresh();
     });
   }
@@ -33766,6 +33769,10 @@ function refreshWordSheet(node, { actionFocusOverride = null } = {}) {
     ? actionFocusOverride
     : activeEl && live?.contains(activeEl)
       ? {
+          exampleWord: activeEl.matches('.example .sentence-tok') ? {
+            index: [...live.querySelectorAll('.example .sentence-tok')].indexOf(activeEl),
+            label: activeEl.dataset.proseLabel,
+          } : null,
           wordAction: activeEl.dataset?.wordAction || null,
           practiceOnce: activeEl.dataset?.practiceOnce || null,
           familiarityTap: activeEl.dataset?.familiarityTap || null,
@@ -37315,6 +37322,10 @@ function mountPageEffects(sheet, node) {
   S.sheetReturnFocus = null;
   const findSheetActionFocus = () => {
     if (!actionFocus) return null;
+    if (actionFocus.exampleWord) {
+      const word = sheet.querySelectorAll('.example .sentence-tok')[actionFocus.exampleWord.index];
+      if (word && word.dataset.proseLabel === actionFocus.exampleWord.label) return word;
+    }
     if (actionFocus.draftId) {
       const scopeEl =
         [...sheet.querySelectorAll('[data-draft-id]')].find((el) => el.dataset?.draftId === actionFocus.draftId) ||
@@ -37361,7 +37372,8 @@ function mountPageEffects(sheet, node) {
       findSheetActionFocus() ||
       findSheetDoor(sheet, returnFocus) ||
       sheet.querySelector('#sheet-back');
-    target?.focus({ preventScroll: true });
+    if (target?.matches('.example .sentence-tok')) focusProseWord(target, { preventScroll: true });
+    else target?.focus({ preventScroll: true });
   });
 }
 
