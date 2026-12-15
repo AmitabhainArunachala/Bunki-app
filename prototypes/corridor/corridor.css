@@ -5847,7 +5847,8 @@ body.zen .review-example {
   display: none;
 }
 .store-warning-live #record-reload {
-  font-size: 18px;
+  --type-control: max(18px, var(--type-lead, 18px));
+  font-size: var(--type-control);
 }
 @media (forced-colors: active) {
   .store-warning-live {
