@@ -69,7 +69,7 @@ const previewSource = fixtureDefinitions(
   validSentenceDrafts validChatTurn validTeacherContexts validTeacherDrafts validAiConfig validStats validSrsPrefs
   validMetRoot validReadHelp validSaveMemory metReadable STORE_ROOT_VALIDATORS validStoreEnvelope metCursorsFit
   IMPORT_MAX_NODES AI_EVIDENCE_ROLES validArchiveTurn validArchiveRows validAiEvidenceTurn
-  canonicalRecordJson portableRecord backupCounts boundedImportValue recordSha256 legacyEvidenceRows buildImportPlan
+  canonicalRecordJson portableRecord backupCounts boundedImportValue recordSha256 legacyEvidenceRows buildImportPlan emptyRecordForAdoption
 `
     .trim()
     .split(/\s+/u),
@@ -85,6 +85,16 @@ const runtime = await build({
       export { createRecordApp } from './prototypes/corridor/record-app.mjs';
       export { exportOperationJournal } from './packages/persistence/src/replication/backup.ts';
       ${previewSource}
+      import * as recordControllerModule from './prototypes/corridor/record-controller.mjs';
+      const DRAFT_KEY = 'fixture-drafts', DEFAULT_LEARNER_RECORD = { v: 1, taken: [] };
+      const sessionStorage = { getItem: () => null }, localStorage = { length: 0 };
+      const document = { querySelectorAll: () => [] };
+      let recordInstallation, personalCollectionsEmptyForAdoption;
+      export function canAdopt(snapshot, migration, binding, collectionsEmpty) {
+        recordInstallation = { binding };
+        personalCollectionsEmptyForAdoption = async () => collectionsEmpty;
+        return emptyRecordForAdoption(snapshot, migration);
+      }
       export {buildImportPlan, validStoreEnvelope, validArchiveRows};
       export { form, item } from './packages/assessment/test/fixtures.ts';
       export { assertItemResponse, unknownAssessmentRights } from './packages/assessment/src/index.ts';
@@ -107,6 +117,7 @@ const runtime = await build({
   },
 });
 const {
+  canAdopt,
   buildImportPlan,
   validStoreEnvelope,
   validArchiveRows,
@@ -1010,5 +1021,176 @@ capacityTest(
       });
       assert.deepEqual(await store.snapshot(), original);
     });
+  },
+);
+
+// Use the real empty-device decision. Recompute even the receipt hashes for
+// changed roots, so a refusal cannot rely on a conveniently stale checksum.
+function adoptionFixture(change = () => {}) {
+  const digest = (x) => encodeLocalJson(x).sha256;
+  const migration = 'fixture:installation';
+  const generation = digest([migration, scope, 'origin']);
+  const occurredAt = '2026-11-17T12:34:56.789Z';
+  const dayEnd = new Date(occurredAt).setHours(23, 59, 59, 999);
+  const root = {
+    version: 1,
+    protocol: 'journey-r2',
+    lastWriterBuild: 'a'.repeat(40) + '/' + 'b'.repeat(64),
+    id: 'd5ef0030-1692-401b-9127-f2b2827621dd',
+    generation,
+    revision: 1,
+    dayEpoch: 1,
+    dayEnd,
+    location: 'reading',
+    focus: null,
+    goals: [],
+    projects: [],
+    nextGoal: 0,
+    nextProject: 0,
+    daily: { events: [], attempts: [], visits: 0 },
+    guard: { reason: 'cold-activation', until: dayEnd },
+    progress: { participated: 0, retiredGoals: 0, retiredProjects: 0 },
+    lastRetired: null,
+    retired: null,
+  };
+  const record = {
+    v: 1,
+    taken: [],
+    m4Journey: root,
+    driftState: {
+      format: 'kairo-drift-state',
+      version: 1,
+      store: { known: {}, unknown: {}, lk: 0, lu: 0 },
+    },
+  };
+  const archive = { version: 1, turns: [] };
+  change(root, record, archive);
+  const changeId = '12739b32-f490-4189-9e4e-7ac2c3736933';
+  const journey = { action: 'bootstrap', journeyId: root.id };
+  const input = { expected: { rootSha256: digest(null), generation }, root, journey };
+  const type = 'journey.lifecycle/1';
+  const receipt = {
+    format: 'kairo-local-command-receipt',
+    version: 1,
+    changeId,
+    type,
+    occurredAt,
+    scope,
+    commandSha256: digest({ scope, type, occurredAt, input }),
+    beforeRevision: 3,
+    committedRevision: 4,
+    recordSha256: digest(record),
+    archiveSha256: digest(archive),
+    journey: { ...journey, generation, rootSha256: digest(root) },
+  };
+  return {
+    migration,
+    snapshot: {
+      revision: 4,
+      replica: { operations: [], ready: [], pending: [], quarantined: [] },
+      outbox: [],
+      acknowledgedOutbox: [],
+      inbox: [],
+      checkpoints: [],
+      actor: { sequence: 0, predecessor: null },
+      documents: [
+        { collection: 'learner-record', id: 'current', value: record },
+        { collection: 'learner-archive', id: 'current', value: archive },
+        { collection: 'kairo:record-host-commands', id: changeId, value: receipt },
+      ],
+    },
+  };
+}
+
+capacityTest(
+  'Empty device adoption recognizes only the automatic first journey with its exact receipt',
+  async () => {
+    const { migration, snapshot } = adoptionFixture();
+    const before = structuredClone(snapshot);
+    assert.equal(await canAdopt(snapshot, migration, scope, true), true);
+    assert.deepEqual(snapshot, before);
+    assert.equal(await canAdopt(snapshot, migration, scope, false), false, 'personal collections');
+    assert.equal(await canAdopt(snapshot, migration, otherLearner, true), false);
+    assert.equal(await canAdopt(snapshot, 'other-migration', scope, true), false);
+    const bare = structuredClone(snapshot);
+    bare.documents.pop();
+    assert.equal(await canAdopt(bare, migration, scope, true), false, 'unreceipted root');
+    delete bare.documents[0].value.m4Journey;
+    bare.revision = 3;
+    assert.equal(
+      await canAdopt(bare, migration, scope, true),
+      true,
+      'before first automatic write',
+    );
+  },
+);
+
+capacityTest(
+  'Empty device adoption protects work, unknown fields and ambiguous command history',
+  async () => {
+    for (const [label, change] of [
+      ['daily visit', (r) => r.daily.visits++],
+      ['event', (r) => r.daily.events.push({ kind: 'help' })],
+      ['goal', (r) => r.goals.push({ id: 'goal' })],
+      ['progress', (r) => r.progress.participated++],
+      [
+        'earlier journey',
+        (r) => {
+          r.retired = { id: 'old' };
+        },
+      ],
+      ['newer journey', (r) => r.revision++],
+      [
+        'unknown journey data',
+        (r) => {
+          r.newData = true;
+        },
+      ],
+      [
+        'unknown root',
+        (r, record) => {
+          record.unknown = 'mine';
+        },
+      ],
+      ['protected archive', (r, record, archive) => archive.turns.push({ content: 'mine' })],
+    ]) {
+      const { migration, snapshot } = adoptionFixture(change);
+      assert.equal(await canAdopt(snapshot, migration, scope, true), false, label);
+    }
+    for (const [label, alter] of [
+      [
+        'receipt id',
+        (s) => {
+          s.documents[2].id = 'different';
+        },
+      ],
+      [
+        'receipt type',
+        (s) => {
+          s.documents[2].value.type = 'host.restore/2';
+        },
+      ],
+      ['receipt history', (s) => s.documents.push(structuredClone(s.documents[2]))],
+      [
+        'command hash',
+        (s) => {
+          s.documents[2].value.commandSha256 = '0'.repeat(64);
+        },
+      ],
+      [
+        'record hash',
+        (s) => {
+          s.documents[2].value.recordSha256 = '0'.repeat(64);
+        },
+      ],
+      ['intervening revision', (s) => s.revision++],
+      ['queued work', (s) => s.outbox.push({})],
+      ['operation', (s) => s.replica.operations.push({})],
+      ['device edits', (s) => s.actor.sequence++],
+    ]) {
+      const { migration, snapshot } = adoptionFixture();
+      alter(snapshot);
+      assert.equal(await canAdopt(snapshot, migration, scope, true), false, label);
+    }
   },
 );
