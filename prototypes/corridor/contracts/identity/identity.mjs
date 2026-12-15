@@ -110,6 +110,45 @@ export function migrateIdentity(record, { candidates = [] } = {}) {
   return { version: IDENTITY_VERSION, from: record.key, id: null, ambiguous: 'needs seq', candidates: ids, migration };
 }
 
+/** Resolve the reading of one word occurrence. Occurrence-specific evidence (an explicit `occurrence.reading`
+ *  or a token at `occurrence.tokenIndex` whose base or surface is the word) is exact. Otherwise the distinct
+ *  readings attested by matching tokens decide: one is `unique`, several are `ambiguous`. Fallbacks are only
+ *  consulted when no source token attests the word. Conflicting evidence abstains (null/ambiguous); no evidence
+ *  at all is null/unresolved. Returns a frozen result whose `readings` array is frozen, distinct and nonempty. */
+export function resolveOccurrenceReading({ word, occurrence, tokens, fallbackReadings } = {}) {
+  const requested = filled(word) ? word : null;
+  const at = plainObject(occurrence) ? occurrence : {};
+  const source = Array.isArray(tokens) ? tokens : [];
+  const matches = (token) => requested !== null && plainObject(token) && (token.b === requested || token.s === requested);
+  const read = (value) => (filled(value) ? toHiragana(value) : null);
+  const distinct = (values) => Object.freeze([...new Set(values.filter((value) => filled(value)))].sort());
+  const result = (reading, status, readings) => Object.freeze({ reading, status, readings: distinct(readings) });
+
+  const exact = [];
+  const explicit = read(at.reading);
+  if (explicit !== null) exact.push(explicit);
+  if (Number.isInteger(at.tokenIndex) && at.tokenIndex >= 0 && at.tokenIndex < source.length) {
+    const token = source[at.tokenIndex];
+    if (matches(token)) {
+      const tokenReading = read(token.r);
+      if (tokenReading !== null) exact.push(tokenReading);
+    }
+  }
+  if (exact.length > 0) {
+    const readings = distinct(exact);
+    return readings.length === 1 ? result(readings[0], 'exact', readings) : result(null, 'ambiguous', readings);
+  }
+
+  const attested = distinct(source.map((token) => (matches(token) ? read(token.r) : null)));
+  if (attested.length === 1) return result(attested[0], 'unique', attested);
+  if (attested.length > 1) return result(null, 'ambiguous', attested);
+
+  const fallbacks = distinct((Array.isArray(fallbackReadings) ? fallbackReadings : []).map(read));
+  if (fallbacks.length === 1) return result(fallbacks[0], 'unique', fallbacks);
+  if (fallbacks.length > 1) return result(null, 'ambiguous', fallbacks);
+  return result(null, 'unresolved', []);
+}
+
 /** an evidence event's target must be typed. lexical: needs its entry id. section: needs its source occurrence,
  *  a sha256 transcript digest and a validated whole-sentence range; a section forced to its first word, or an
  *  uncertain lexical capture retyped as a section, is refused. Returns true or throws. */
