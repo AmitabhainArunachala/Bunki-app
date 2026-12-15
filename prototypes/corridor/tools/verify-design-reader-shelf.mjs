@@ -2237,6 +2237,8 @@ try {
       await page.keyboard.press('Escape');
       await page.locator('#mini').waitFor({ state: 'detached' });
       assert.equal(await page.locator('#sheet').getAttribute('data-node'), entry.node);
+      assert(await tokens.nth(chosen).evaluate((word) => document.activeElement === word),
+        'Escape returns focus to the same example word');
       assert(await climbToBox(page, tokens.nth(chosen)), 'The same example opens again');
       await page.locator('#mini #mini-take:enabled').waitFor();
       assert.equal((await path()).word, before.word);
