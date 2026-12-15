@@ -417,7 +417,7 @@ async function main() {
   // --------------------------------------- surface 3+4 · quiz and the coach
   console.log('\n— the quiz and the post-review coach');
   await page.click(await entryCloseSelector(page));
-  await visitToday(page);
+  await visitRecord(page);
   await page.waitForSelector('#aiq-start', { timeout: 8000 });
   await page.click('#aiq-start');
   await page.waitForSelector('.aiq-q', { timeout: 8000 });

@@ -280,7 +280,7 @@ try {
     check('unknown source word classification stays unknown in actual examples request', () => assert.ok(examples.body.messages.at(-1).content.includes('Source word JLPT classification: not recorded')));
     check('examples guidance cannot grade or capture', () => assert.deepEqual(learningAfterExamples, before));
     await page.screenshot({ path: resolve(out, 'examples-mobile.png'), fullPage: true });
-    await openShelf(); await visitToday(page);
+    await openShelf(); await visitRecord(page);
     before = learning(await readAppRecord(page));
     const quiz = await send('quiz', () => page.locator('#aiq-start').click());
     await page.locator('.aiq-q').waitFor();

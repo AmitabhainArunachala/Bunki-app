@@ -125,6 +125,14 @@ const origin = host.origin;
 const room = (page) => page.locator('.guided-room');
 const act = (page, action, extra = '') =>
   page.locator(`.guided-room [data-action="${action}"]${extra}`).first();
+/** Settings contains both the session actions and its motion controls.
+ * A view change or a restarted session can close the disclosure. */
+async function openSettings(page) {
+  const settings = room(page).locator('details.gs-settings');
+  await settings.waitFor({ state: 'visible' });
+  if (!(await settings.evaluate((node) => node.open))) await settings.locator(':scope > summary').click();
+  await room(page).locator('details.gs-settings[open]').waitFor({ state: 'visible' });
+}
 const stored = (page) =>
   page.evaluate((key) => JSON.parse(localStorage.getItem(key) || 'null'), KEY);
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -242,6 +250,11 @@ async function waitNoPending(page) {
 /** axe-core over the room alone (the app's chrome has its own suites): no violation of any impact. */
 async function axeClean(page, stage) {
   const result = await new AxeBuilder({ page }).include('.guided-room').analyze();
+  for (const { id, nodes } of result.violations) {
+    for (const { target, failureSummary } of nodes) {
+      console.error(JSON.stringify({ stage, id, target, failureSummary }));
+    }
+  }
   const found = result.violations.map((v) => `${v.id}(${v.impact})×${v.nodes.length}`);
   check(`A11y ${stage}: axe finds no violation in the room`, found.length === 0, found.join(' '));
 }
@@ -1049,7 +1062,9 @@ async function switches(browser, browserName) {
     await page.goto(`${origin}/index.html?entry=shelf&ui=bi`);
     await ready(page);
     await openRoomFromHall(page);
+    await openSettings(page);
     await page.locator('.guided-room [data-moment-mode]').selectOption('dramatic');
+    await openSettings(page);
     await act(page, 'samurai-demo').click();
     await page.locator('.samurai-effect').waitFor();
     check(
@@ -1065,6 +1080,7 @@ async function switches(browser, browserName) {
     await page.screenshot({ path: join(dir, '30-dramatic.png') });
     await page.locator('[data-moment-skip]').click();
     check('M22 Skip dismisses', (await page.locator('.samurai-effect').count()) === 0);
+    await openSettings(page);
     await page.locator('.guided-room [data-moment-mode]').selectOption('quiet');
     await act(page, 'setup').click();
     await act(page, 'start').click();
@@ -1084,7 +1100,9 @@ async function switches(browser, browserName) {
     await page.waitForTimeout(400);
     await page.screenshot({ path: join(dir, '31-quiet-replay.png') });
     await page.locator('.samurai-effect').waitFor({ state: 'detached', timeout: 3_000 });
+    await openSettings(page);
     await page.locator('.guided-room [data-moment-mode]').selectOption('playful');
+    await openSettings(page);
     await act(page, 'moments-toggle').click();
     await page.reload();
     await ready(page);
@@ -1100,6 +1118,7 @@ async function switches(browser, browserName) {
       'M26 with moments off, a miss plays nothing',
       (await page.locator('.samurai-effect').count()) === 0,
     );
+    await openSettings(page);
     await act(page, 'moments-toggle').click();
     const sprite = await page.evaluate(async () => {
       const probe = document.createElement('div');
@@ -1128,6 +1147,7 @@ async function switches(browser, browserName) {
           '4073e2511a9b7379f3736355e9cda52fd878a7b1b778e24e79bfdf9cccc67848',
         ),
     );
+    await openSettings(page);
     await act(page, 'samurai-demo').click();
     await page.locator('.samurai-effect').waitFor();
     await page.locator('[data-moment-report]').click();
@@ -1290,6 +1310,7 @@ async function restart(browser, browserName) {
     const state = () => stored(page);
     check('R1 a completed session is reproduced', (await state()).finished === true);
     if (MOMENTS) {
+      await openSettings(page);
       await act(page, 'samurai-demo').click();
       await page.locator('.samurai-effect').waitFor();
       check(
@@ -1302,6 +1323,7 @@ async function restart(browser, browserName) {
       'R3 watching (or opening) never regrades',
       JSON.stringify(await state()) === JSON.stringify(original),
     );
+    await openSettings(page);
     await act(page, 'restart').click();
     let s = await state();
     check(
@@ -1356,13 +1378,16 @@ async function restart(browser, browserName) {
       JSON.stringify(await state()) === JSON.stringify(s) &&
         (await page.locator('.samurai-effect').count()) === 0,
     );
+    await openSettings(page);
     await act(page, 'restore-session').click();
     check(
       'R9 restore brings back results, Learn and draft exactly',
       JSON.stringify(await state()) === JSON.stringify(original),
     );
+    await openSettings(page);
     await act(page, 'restart').click();
     await page.locator('.guided-room [name="answer"][value="1"]').check();
+    await openSettings(page);
     await act(page, 'restart').click();
     check(
       'R10 restart also clears a tentative selection',

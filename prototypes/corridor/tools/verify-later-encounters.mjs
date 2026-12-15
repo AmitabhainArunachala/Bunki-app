@@ -383,7 +383,11 @@ for (const engine of engines) for (const width of sizes) {
     await page.locator('#mini-sentence-open').click(); await page.locator('#reader-sentence-practice').click(); await page.locator('#sentence-choose-production').check();
     await page.locator('#sentence-practice-confirm').click(); await page.locator('#sentence-production-text').waitFor();
     await waitForAppRecord(page, r => r.sentencePractice?.entries.length === 1);
-    await shelf(page); await visitRecord(page);
+    // Closing sentence practice can first reveal the reader's selection
+    // without switching rooms. Use the actual Read tab to return to the shelf.
+    await page.locator('#tab-read').click();
+    await page.locator('body[data-view="shelf"]').waitFor();
+    await visitRecord(page);
     const foreignBefore = await readAppRecordSnapshot(page);
     assert.notEqual(foreignBefore.installation.binding.learnerId, beforeExport.installation.binding.learnerId);
     let foreignDialogs = 0; const foreignDialog = (dialog) => { foreignDialogs += 1; void dialog.dismiss().catch(() => {}); };
