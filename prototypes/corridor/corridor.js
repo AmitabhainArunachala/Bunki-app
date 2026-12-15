@@ -949,7 +949,7 @@ function validAiReading(reading) {
 }
 
 let readingModule = null;
-let sentencePracticeModule = null;
+let sentencePracticeModule = null, identityContract = null, learnerProjectionContract = null;
 function validSentencePractice(value) {
   if (value === null) return true;
   try { return !!sentencePracticeModule?.parseSentencePractice(value); } catch { return false; }
@@ -4392,7 +4392,7 @@ async function boot() {
   const [reading, contexts, questions, drafts] = await Promise.allSettled([
     ensureReadingModule(), ensureTeacherContextModule(), ensureTeacherDraftModule(), ensureSentenceDraftModule(),
     ensureFeedModule(), ensurePublisherModule(), ensureSourceInboxModule(), ensureAssessmentModule(),
-    import(window.__KAIRO_SENTENCE_PRACTICE_URL__ || './sentence-practice.mjs').then(module => { sentencePracticeModule = module; }),
+    import(window.__KAIRO_SENTENCE_PRACTICE_URL__ || './sentence-practice.mjs').then(module => { sentencePracticeModule = module; identityContract = module.identityContract; learnerProjectionContract = module.learnerProjectionContract; }),
     import(window.__KAIRO_SOURCE_PROCESSING_URL__ || './source-processing.mjs').then(module => { sourceProcessingModule = module; }),
   ]);
   if (reading.status === 'rejected') protectStore('読み物の機能を読み込めない。保存を止めて記録を保護している。接続してから再読み込みする。',
@@ -16041,11 +16041,12 @@ function todaySkyPicks(dayWord, today, readPick) {
   const picks = [];
   const seen = new Set([dayWord]);
   const taken = new Set(S.taken.map((item) => srsKey(item.t, item.id)));
-  const add = (word, kind, why, item = null) => {
+  const add = (word, kind, why, item = null, reading = '', sourceKey = '') => {
     word = String(word || '');
     if (!word || seen.has(word) || !TODAY_JA_WORD.test(word)) return;
+    const source = item ? undefined : (reading || (sourceKey ? sourceReading(sourceKey) : undefined));
     seen.add(word);
-    picks.push({ word, kind, why, item, rank: picks.length + 1 });
+    picks.push({ word, kind, why, item, ...(source !== undefined ? { reading: source } : {}), rank: picks.length + 1 });
   };
   const since = Date.now() - TODAY_SKY_MISS_DAYS * 86400000;
   const label = (key) => {
@@ -16053,11 +16054,28 @@ function todaySkyPicks(dayWord, today, readPick) {
     return at > 0 ? key.slice(at + 1) : '';
   };
   const itemOf = (key) => S.taken.find((item) => srsKey(item.t, item.id) === key) || null;
-  // 1 · missed lately: every miss with its day, the latest first, each word once
-  const misses = [];
-  for (const row of S.revlog || []) {
-    if (Array.isArray(row) && row[2] === 1 && row[0] >= since && /^(word|kanji|idiom):/u.test(row[1])) misses.push({ key: row[1], at: row[0] });
+  const tapSources = new Map();
+  for (const row of S.obslog || []) {
+    if (!Array.isArray(row) || row[1] !== 'tap' || typeof row[2] !== 'string' || !row[4]) continue;
+    const prior = tapSources.get(row[2]);
+    if (!prior || row[0] >= prior.at) tapSources.set(row[2], { id: row[4], at: row[0] });
   }
+  const sourceReading = (key) => {
+    const source = tapSources.get(key);
+    if (!source) return undefined;
+    if (typeof identityContract?.resolveOccurrenceReading !== 'function') return '';
+    const passage = (D.passages || []).find((p) => p.id === source.id);
+    if (!passage || !Array.isArray(passage.tokens)) return '';
+    try { return identityContract.resolveOccurrenceReading({ word: label(key), tokens: passage.tokens })?.reading || ''; } catch { return ''; }
+  };
+  // 1 · missed lately: every surviving miss from the projection, the latest first, each word once
+  const misses = [];
+  try {
+    const review = learnerProjectionContract?.project({ revlog: S.revlog || [] })?.evidence?.revlog?.misses || [];
+    for (const miss of review) {
+      if (miss.at >= since && /^(word|kanji|idiom):/u.test(miss.key)) misses.push({ key: miss.key, at: miss.at });
+    }
+  } catch { /* an unreadable projection omits review-derived misses only */ }
   for (const row of S.obslog || []) {
     if (!Array.isArray(row) || row[0] < since || !['probe', 'dojo', 'lesson', 'mock'].includes(row[1])) continue;
     if (row[3] === 1 && /^(word|kanji):/u.test(row[2])) misses.push({ key: row[2], at: row[0], test: row[1] === 'mock' });
@@ -16071,7 +16089,7 @@ function todaySkyPicks(dayWord, today, readPick) {
   } catch { /* a learning record this build cannot read draws no stars */ }
   for (const miss of todaySkyDeckMisses()) misses.push({ key: `word:${miss.term}`, at: miss.at });
   misses.sort((x, y) => y.at - x.at);
-  for (const miss of misses) add(label(miss.key), 'missed', todaySkyWhy('missed', miss), itemOf(miss.key));
+  for (const miss of misses) add(label(miss.key), 'missed', todaySkyWhy('missed', miss), itemOf(miss.key), '', miss.key);
   // 2 · marked not yet — BOTH marks (X-9). The review room's old まだ (an obslog 'reveal' row,
   // which nothing writes any more) and, since Hfix-2b, the mark the word page itself writes and
   // he actually presses. Reading only the first meant a word marked on its page never reached
@@ -16081,7 +16099,7 @@ function todaySkyPicks(dayWord, today, readPick) {
     .map((row) => ({ key: row[2], at: row[0] }))
     .concat(notYetMarks(S).map((mark) => ({ key: mark.key, at: mark.at })))
     .sort((x, y) => y.at - x.at);
-  for (const row of unknown) add(label(row.key), 'unknown', todaySkyWhy('unknown'), itemOf(row.key));
+  for (const row of unknown) add(label(row.key), 'unknown', todaySkyWhy('unknown'), itemOf(row.key), '', row.key);
   // 3 · looked up on two or more occasions (ten minutes apart), and not kept
   const looks = new Map();
   for (const row of S.obslog || []) {
@@ -16092,9 +16110,16 @@ function todaySkyPicks(dayWord, today, readPick) {
   }
   [...looks.entries()].filter(([, times]) => times.length >= 2)
     .sort((x, y) => y[1].length - x[1].length || y[1][y[1].length - 1] - x[1][x[1].length - 1])
-    .forEach(([key, times]) => add(label(key), 'looked', todaySkyWhy('looked', { times: times.length })));
+    .forEach(([key, times]) => {
+      const reading = sourceReading(key);
+      if (String(key).startsWith('word:') && !reading) return;
+      add(label(key), 'looked', todaySkyWhy('looked', { times: times.length }), null, reading, key);
+    });
   // 4 · due today, in the queue's own order
-  for (const item of today?.order || []) add(item.label || item.id, 'due', todaySkyWhy('due'), itemOf(srsKey(item.t, item.id)));
+  for (const item of today?.order || []) {
+    const key = srsKey(item.t, item.id);
+    add(item.label || item.id, 'due', todaySkyWhy('due'), itemOf(key), '', key);
+  }
   // 5 · today's story: his words in it first, then its words in reading order; two of its kanji float with them
   const forms = (readPick?.passage?.readingFacets?.forms || []).filter((w) => todaySkyWord(w));
   const mine = new Set(S.taken.filter((item) => item.t === 'word').map((item) => item.id));
@@ -16130,7 +16155,7 @@ function todaySky(dayWord, today, readPick) {
   sky.todayLanes = lanes.map((list, li) => {
     const lane = el('div', 'today-sky-lane');
     lane.dataset.lane = String(li + 1);
-    const stars = list.map(({ item, word, kind, why, rank }, i) => {
+    const stars = list.map(({ item, word, kind, why, rank, reading }, i) => {
       const star = todayLearning('button', `today-star ${kind}`, word);
       star.type = 'button';
       star.tabIndex = -1;
@@ -16138,14 +16163,14 @@ function todaySky(dayWord, today, readPick) {
       star.dataset.why = why;
       star.dataset.rank = String(rank);
       // G2 · a word star wears its dot: a kept word as he saved it, a family word as the dictionary has it
-      const starNode = item ? learningItemNode(item) : [...word].length === 1 && D.kanji?.[word] ? null : { t: 'word', id: word };
+      const starNode = item ? learningItemNode(item) : [...word].length === 1 && D.kanji?.[word] ? null : { t: 'word', id: word, ...(reading ? { reading } : {}) };
       if (starNode?.t === 'word') star.dataset.depthNode = JSON.stringify({ id: starNode.id,
         ...(starNode.seq ? { seq: String(starNode.seq) } : {}), reading: starNode.reading || '' });
       star.style.setProperty('--d', `${(i % 4) * 1.7}s`);
       // the slip first (contract §1 — the one surface slice B did not reach): the band then opens the entry, and the
       // same star again dives. A star drifts with its lane, so the slip follows it; the slip says why the star is here
       star.addEventListener('click', () => {
-        const node = item ? learningItemNode(item) : [...word].length === 1 && D.kanji?.[word] ? { t: 'kanji', id: word } : { t: 'word', id: word };
+        const node = item ? learningItemNode(item) : [...word].length === 1 && D.kanji?.[word] ? { t: 'kanji', id: word } : { t: 'word', id: word, ...(reading ? { reading } : {}) };
         const second = miniAnchor === star && !!document.getElementById('mini');
         if (!openSlip(node, { anchor: star, from: 'sky', why }) && !second) go(node, { invoker: star });
       });
@@ -31078,7 +31103,8 @@ function speakHost() {
       const today = S.taken.length && scheduler ? todayQueue() : null;
       let picks;
       try { picks = todaySkyPicks(todayWordOfDay(today)?.word || '', today, todayReadPick()); } catch { picks = []; }
-      const out = { picks: picks.map((p) => ({ word: p.word, kind: p.kind, why: p.why, reading: p.item?.cueReading || lookup(p.word)?.r || '' })), articleTaps: [] };
+      const out = { picks: picks.map((p) => ({ word: p.word, kind: p.kind, why: p.why,
+        reading: p.item?.cueReading || (p.reading !== undefined ? p.reading : lookup(p.word)?.r) || '' })), articleTaps: [] };
       if (articleId) {
         const p = D.passages.find((x) => x.id === articleId);
         const seen = new Set();
@@ -31087,8 +31113,12 @@ function speakHost() {
           const word = String(row[2]).slice(5);
           if (!word || seen.has(word)) continue;
           seen.add(word);
-          const token = p?.tokens?.find((tk) => tk.b === word);
-          out.articleTaps.push({ word, reading: (token && tokenReading(token)) || lookup(word)?.r || '' });
+          const held = S.taken.find((item) => srsKey(item.t, item.id) === `word:${word}`);
+          let reading = held ? held.cueReading || '' : '';
+          if (!held && typeof identityContract?.resolveOccurrenceReading === 'function' && Array.isArray(p?.tokens)) {
+            try { reading = identityContract.resolveOccurrenceReading({ word, tokens: p.tokens })?.reading || ''; } catch { reading = ''; }
+          }
+          if (reading) out.articleTaps.push({ word, reading });
         }
       }
       return out;
