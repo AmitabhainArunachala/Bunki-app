@@ -4551,8 +4551,8 @@ body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > button.bar-gate::after
   border: var(--stroke-hairline) solid color-mix(in srgb, currentColor 46%, transparent);
   border-radius: var(--radius-seal);
 }
-.bar-gate svg { width: 18px; height: 18px; opacity: 0.86; transition: rotate var(--motion-sheet) var(--ease-standard); }
-.bar-gate[aria-expanded='true'] svg { rotate: 90deg; }
+.bar-gate svg { width: 18px; height: 18px; opacity: 0.86; transition: transform var(--motion-sheet) var(--ease-standard); }
+.bar-gate[aria-expanded='true'] svg { transform: rotate(90deg); }
 body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > .bar-gate + * { margin-left: auto; }
 body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take { margin-left: 4px; }
 body:not(.zen) #sheet > .sheet-bar > .sheet-search { border-radius: 0; }

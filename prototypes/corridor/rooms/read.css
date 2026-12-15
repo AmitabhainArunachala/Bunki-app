@@ -1227,6 +1227,8 @@ body:not(.ui-bi) #mini .mini-band-label { letter-spacing: 0.08em; }
 /* the word's depth dot hangs 9–15 px past it (editorial.css): on the compact line its reading starts clear of the dot */
 #mini.is-compact:is([data-depth], [data-kept]) .mini-reading { margin-inline-start: 10px; }
 #mini.is-compact .mini-gloss { flex: 1 0 100%; margin: 0; font-size: var(--type-control); line-height: 1.28; }
+/* The meaning is reading text even when the popup fits a short seat. */
+html[data-room='reader'] #mini.is-compact .mini-gloss { font-size: var(--type-body); }
 /* the quiet second line of a sense waits on the word's page, as a kanji's parts wait on the kanji's (the compact card shows the
    meaning, Save and every kanji row; at 320×568 that line alone stood the last kanji row under the fade). Its element stays,
    so a sense arriving later still finds it; its own style says display: block, hence !important */
@@ -1455,6 +1457,9 @@ html[data-room='reader'] body:not(.zen) #app > .chrome > button,
 html[data-room='reader'] body:not(.zen) #app > .chrome .lang-seg button::before,
 html[data-room='reader'] body #app > .primary-tabs .primary-tab,
 html[data-room='reader'] body #app > main .seg button { transition: none; }
+/* The ear stamp still presses. Its ink and outline change at once. */
+html[data-room='reader'] .ear-mark::before,
+html[data-room='reader'] .ear-mark .ear-glyph { transition: none; }
 
 /* the room is the page itself (washi): the mat, the card and the paper lie on it as separate things */
 :root[data-room='reader'] body[data-view='reader']:not(.zen):not([data-view='entry']) #app > main {
