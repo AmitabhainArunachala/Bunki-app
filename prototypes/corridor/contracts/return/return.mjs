@@ -485,7 +485,9 @@ export function compareDirectReview(direct, assisted) {
  * the semantic role of a mention. The caller must explicitly attest conversational success and whether the tutor supplied
  * the target, and should pass the optional targetUsed boolean whenever use of the target is ambiguous. An omitted
  * targetUsed preserves the earlier caller contract (a successful, unprompted reply that mentions the target); an explicit
- * false or an invalid targetUsed never grants target credit. No quote, script, boundary or name heuristic is applied. */
+ * false or an invalid targetUsed never grants target credit. Measurement always requires the literal target in the reply:
+ * a positive targetUsed cannot supply an absent mention or attest a different form, and no quote, name, morphology,
+ * script, boundary or alternative-form heuristic is applied. */
 export function classifyAttemptResponse(input) {
   need(plain(input), 'attempt response: an object is required');
   const targetWord = typeof input.targetWord === 'string' ? input.targetWord : '';
@@ -503,8 +505,9 @@ export function classifyAttemptResponse(input) {
   const targetInReply = validTarget && validReply && replyText.includes(targetWord);
   const targetUsed = targetUsedDeclared ? input.targetUsed : targetInReply;
   const prompted = validTarget && (tutorSuppliedTarget || targetInPrompt);
-  // Credit needs every explicit attestation, real prompt/reply text, and no caller signal ruling out target use.
-  const measured = validTarget && validPrompt && validReply && success && tutorProvenance &&
+  // Credit needs every explicit attestation, real prompt/reply text, an actual literal mention in the reply, and no caller
+  // signal ruling out target use. A positive targetUsed cannot replace the absent mention.
+  const measured = validTarget && validPrompt && validReply && targetInReply === true && success && tutorProvenance &&
     targetUsedValid && targetUsed === true;
   const independent = measured && !prompted && !tutorSuppliedTarget;
   return Object.freeze({
