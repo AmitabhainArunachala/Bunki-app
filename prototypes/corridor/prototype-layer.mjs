@@ -229,6 +229,7 @@ function fixedChrome(node) {
   for (let n = node; n && n !== document.body; n = n.parentElement) if (getComputedStyle(n).position === 'fixed') return true;
   return false;
 }
+const controlSelector = 'button, a[href], [role="button"], input, select, textarea, summary';
 /** What of the app this button would cover in `box`: the app's topmost element at a few points across the button's
  * face, when it is a control or carries its own text there. Its box (the control's, or the text's element's), or null. */
 function appUnder(box) {
@@ -238,7 +239,7 @@ function appUnder(box) {
       if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
       const top = document.elementsFromPoint(x, y).find((n) => !root.contains(n));
       if (!top || top === document.body || top === document.documentElement) continue;
-      const control = top.closest('button, a[href], [role="button"], input, select, textarea, summary');
+      const control = top.closest(controlSelector);
       if (control && control !== document.body) return control.getBoundingClientRect();
       const range = document.createRange();
       for (const t of top.childNodes) {
@@ -250,6 +251,42 @@ function appUnder(box) {
     }
   }
   return null;
+}
+/** On Today, keep 試 off the sentence by using a free stretch of the pinned bar's control row. */
+function placeInTodayBar() {
+  if (document.documentElement.dataset.room !== 'tray' || root.parentElement !== document.body ||
+      document.querySelector('dialog[open], #gate-menu, #sheet')) return false;
+  const bar = document.querySelector('#app > .chrome');
+  if (!bar || bar.inert) return false;
+  const style = getComputedStyle(bar), frame = bar.getBoundingClientRect();
+  if (style.position !== 'fixed' && !(style.position === 'sticky' && frame.top === parseFloat(style.top))) return false;
+
+  const size = Math.max(44, opener.getBoundingClientRect().width);
+  const rects = [...bar.querySelectorAll(controlSelector)]
+    .filter((node) => getComputedStyle(node).visibility !== 'hidden')
+    .map((node) => node.getBoundingClientRect())
+    .filter((r) => r.width && r.height && r.bottom > frame.top && r.top < frame.bottom)
+    .sort((a, b) => a.left - b.left);
+  if (!rects.length) return false;
+  // The safe area can be inside the bar, above its buttons.
+  const top = Math.max(0, frame.top, Math.min(...rects.map((r) => r.top)));
+  if (top + size > Math.min(frame.bottom, innerHeight)) return false;
+
+  let left = Math.max(0, frame.left);
+  const end = Math.min(innerWidth, frame.right), gaps = [];
+  for (const rect of [...rects, { left: end, right: end }]) {
+    const width = Math.min(rect.left, end) - left;
+    if (width >= size) gaps.push({ left: left + (width - size) / 2, width });
+    left = Math.max(left, rect.right);
+  }
+  for (const gap of gaps.sort((a, b) => b.width - a.width || b.left - a.left)) {
+    if (appUnder({ left: gap.left, top, width: size, height: size })) continue;
+    rail.dataset.plAt = 'top';
+    rail.style.setProperty('--pl-top', `${top}px`);
+    rail.style.setProperty('--pl-right', `${innerWidth - gap.left - size}px`);
+    return true;
+  }
+  return false;
 }
 /** above the report bug, wherever that stands now; one step further up while a floating control of the app is under the spot */
 function place() {
@@ -274,7 +311,7 @@ function place() {
       rail.style.setProperty('--pl-right', `${Math.round(right)}px`);
       return;
     }
-  }
+  } else if (placeInTodayBar()) return;
   delete rail.dataset.plAt;
   const low = bug && bug.height && bug.top >= innerHeight / 2;
   const base = low ? Math.max(8, innerHeight - bug.top + 6) : 64;
