@@ -1038,11 +1038,13 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       }
       const backlog=view.backlog,queue=backend.queue({module,backlog});
       if(size!==null||reviewsOnly){const keys=queue.filter(entry=>backend.readProjection().introductions[entry.taskKey]).map(entry=>entry.taskKey).slice(0,size??Infinity);return beginCustomSession({mode:'due',untilDone:true,filters:{module}},keys,source);}
-      // Ordinary Today: a live pre-grade attempt already in the eligible queue comes before a new head,
-      // but never adds a task or changes a custom session. A real cross-module carryover outranks a scoped head.
       const pending=pendingScoredAttempt();
       let entry=queue.find(entry=>entry.taskKey===pausedStudy?.taskKey);
-      if(!entry&&pending)entry=queue.find(entry=>entry.taskKey===pending.taskKey)||pendingScoredEntry(pending);
+      if(!entry&&pending){
+        entry=queue.find(entry=>entry.taskKey===pending.taskKey);
+        // An untouched front from auto-advance yields to the selected module's queue head.
+        if(!entry&&(pending.revealed||pending.learnAhead||!queue.length))entry=pendingScoredEntry(pending);
+      }
       entry??=queue[0];
       if(!entry){if(dayView().finished){render();return;}return message('この条件で学習できるカードはありません。');}
       pausedStudy=null;await frontFor(entry).promise;if(!disposed)start(entry,false,pending&&entry.taskKey===pending.taskKey?pending.learnAhead:false,null,{source,backlog});
