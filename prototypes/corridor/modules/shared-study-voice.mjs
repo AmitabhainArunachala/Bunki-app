@@ -540,7 +540,7 @@ export function createStudyVoiceBridge({
         } catch {
           return failure(disposed ? 'aborted' : over() ? 'voice-timeout' : 'not-paired');
         }
-        if (disposed || externalSignal?.aborted) return failure('aborted');
+        if (disposed || controller.signal.aborted) return failure('aborted');
         if (over()) return failure('voice-timeout');
         if (typeof credential !== 'string' || !credential) return failure('not-paired');
         return ask(target, speechInput, key, credential, {
