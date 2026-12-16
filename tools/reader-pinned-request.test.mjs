@@ -252,6 +252,39 @@ function stayed(c, before = {}) {
   assert.deepEqual(c.projection.attempts, {});
   assert.deepEqual(c.projection.introductions, before);
 }
+const held = (revealed) =>
+  JSON.stringify({
+    v: 1,
+    taskKey: 'other',
+    attempt: { id: 'a', taskKey: 'other' },
+    revealed,
+    practice: false,
+    learnAhead: false,
+  });
+test('an untouched front of another card does not close the door', async () => {
+  const c = setup();
+  c.control.pending = held(false);
+  c.press(c.action());
+  c.finish();
+  await next();
+  await next();
+  assert.equal(c.log.reserve, 1);
+  assert.equal(c.log.moves.length, 1);
+  assert.equal(c.log.alerts, 0);
+});
+test('a shown answer of another card stays, and the button says why', async () => {
+  const c = setup(),
+    reasons = [];
+  c.deps.unavailable = (why) => reasons.push(why);
+  c.control.pending = held(true);
+  c.press(c.action());
+  c.finish();
+  await next();
+  await next();
+  assert.deepEqual(reasons, ['answer-open']);
+  assert.equal(c.log.reserve, 0);
+  stayed(c);
+});
 test('a newly paired Reader can explicitly request exactly its pinned word without opening a different task', async () => {
   const c = setup(),
     act = c.action();
