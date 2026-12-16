@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import process from 'node:process';
+import { URL } from 'node:url';
 import { readerPinnedAction } from '../prototypes/corridor/modules/pinned-word-study.mjs';
 const { test } = await import(
   process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT ? 'vitest' : 'node:test'
@@ -26,7 +28,39 @@ const learner = 'test-pinned-review',
 const startsAt = Date.parse('2026-12-15T15:00:00Z'),
   endsAt = startsAt + 86400000,
   now = startsAt + 1000;
-const next = () => new Promise((r) => setTimeout(r, 0));
+// Two other cards that may stand unfinished in the engine's one slot, and the engine's record of one.
+const waiting = (key) => ({
+  taskKey: key,
+  module: 'n2',
+  contentRevision: 'r-' + key,
+  head: 'h-' + key,
+});
+const held = (revealed, id = 'a', key = 'other', saved = {}, attempt = {}) =>
+  JSON.stringify({
+    v: 1,
+    taskKey: key,
+    attempt: {
+      id,
+      taskKey: key,
+      mode: 'scored',
+      module: 'n2',
+      contentRevision: 'r-' + key,
+      parent: 'h-' + key,
+      learnAhead: false,
+      base: 0,
+      hesitation: {},
+      ...attempt,
+    },
+    revealed,
+    thinkMs: revealed ? 900 : null,
+    practice: false,
+    learnAhead: false,
+    savedAt: now,
+    ...saved,
+  });
+const { structuredClone } = globalThis;
+// Read at call time: some cases put their own clock here.
+const next = () => new Promise((r) => globalThis.setTimeout(r, 0));
 function setup() {
   const p = structuredClone(article),
     row = { t: 'word', id: term, ctx: { p: p.id, i: 245, scope: 'sent' } };
@@ -78,7 +112,8 @@ function setup() {
     known: false,
   };
   const projection = {
-    tasks: { [taskKey]: task },
+    tasks: { [taskKey]: task, other: waiting('other'), third: waiting('third') },
+    captures: [],
     introductions: {},
     appliedSeq: 0,
     permits: {},
@@ -252,15 +287,6 @@ function stayed(c, before = {}) {
   assert.deepEqual(c.projection.attempts, {});
   assert.deepEqual(c.projection.introductions, before);
 }
-const held = (revealed, id = 'a', key = 'other') =>
-  JSON.stringify({
-    v: 1,
-    taskKey: key,
-    attempt: { id, taskKey: key },
-    revealed,
-    practice: false,
-    learnAhead: false,
-  });
 // The first press only says that another card waits; nothing is requested, opened or replaced by it.
 const pressTwice = async (c) => {
   const reasons = [],
@@ -288,23 +314,35 @@ test('an untouched front of another card yields to the second press only', async
   assert.equal(c.log.alerts, 0);
   assert.equal(c.control.pending, held(false), 'the page itself never writes the slot');
 });
-for (const [what, revealed, captures] of [
-  ['a shown answer', true, []],
-  ['a front with a lookup', false, [{ attemptId: 'a' }]],
+for (const [what, slot, captures = []] of [
+  ['a shown answer', held(true)],
+  ['a front with a lookup', held(false), [{ attemptId: 'a' }]],
+  ['a practice front', held(false, 'a', 'other', { practice: true }, { mode: 'practice' })],
+  ['a step ahead', held(false, 'a', 'other', { learnAhead: true }, { learnAhead: true })],
+  ['a chosen session', held(false, 'a', 'other', {}, { session: { id: 's' } })],
+  ['a card graded elsewhere', held(false, 'a', 'other', {}, { parent: 'older' })],
+  ['a card with a new text', held(false, 'a', 'other', {}, { contentRevision: 'older' })],
+  ['a front without its time', held(false, 'a', 'other', { savedAt: undefined })],
+  [
+    'a bare record',
+    '{"v":1,"taskKey":"other","attempt":{"id":"a","taskKey":"other"},"revealed":false}',
+  ],
 ])
-  test(what + ' of another card stays, and the button says why', async () => {
+  test(what + ' is never replaced, however often Study is pressed', async () => {
     const c = setup(),
       reasons = [];
     c.deps.unavailable = (why) => reasons.push(why);
     c.projection.captures = captures;
-    c.control.pending = held(revealed);
-    c.press(c.action());
+    c.control.pending = slot;
     c.finish();
-    await next();
-    await next();
-    assert.deepEqual(reasons, ['card-begun']);
+    for (let i = 0; i < 3; i += 1) {
+      c.press(c.action());
+      await next();
+      await next();
+    }
+    assert.deepEqual(reasons, ['card-begun', 'card-begun', 'card-begun']);
     assert.equal(c.log.reserve, 0);
-    assert.equal(c.control.pending, held(revealed));
+    assert.equal(c.control.pending, slot);
     stayed(c);
   });
 for (const [what, later] of [
@@ -328,18 +366,59 @@ for (const [what, later] of [
     assert.equal(c.control.pending, later);
     assert.ok(c.log.alerts > 0);
   });
-test('the word given once does not cover a front the learner was not told about', async () => {
-  const c = setup(),
-    reasons = [];
-  c.projection.captures = [];
+for (const [what, change] of [
+  ['another front', (c) => (c.control.pending = held(false, 'b'))],
+  [
+    'the same front saved again',
+    (c) => (c.control.pending = held(false, 'a', 'other', { savedAt: now + 1 })),
+  ],
+  ['a button drawn anew', (c) => (c.redraw = true)],
+  ['a sheet opened again', (c) => (c.S.wordEntrySerial += 1)],
+  ['a visit left and resumed', (c) => (c.S.navigationDepartures += 1)],
+  ['a new way to the word', (c) => (c.S.stack = [...c.S.stack])],
+  ['a wait of fifteen seconds', (c) => (c.late = 15000)],
+])
+  test('the learner is told again after ' + what, async () => {
+    const c = setup(),
+      reasons = [],
+      clock = Date.now;
+    c.deps.unavailable = (why) => reasons.push(why);
+    c.control.pending = held(false);
+    try {
+      const start = clock();
+      Date.now = () => start;
+      c.press(c.action());
+      await next();
+      change(c);
+      if (c.late) Date.now = () => start + c.late;
+      if (c.redraw) {
+        const drawn = { ...c.invoker };
+        c.deps.sheet.contains = (el) => el === drawn;
+        c.action()({ invoker: drawn, taskKey });
+      } else c.press(c.action());
+      await next();
+    } finally {
+      Date.now = clock;
+    }
+    assert.deepEqual(reasons, ['card-waiting', 'card-waiting']);
+    assert.equal(c.log.reserve, 0);
+    stayed(c);
+  });
+test('one word covers one press: the next front is named again', async () => {
+  const c = setup();
+  c.control.pending = held(false);
+  c.control.mode = 'refuse';
+  await pressTwice(c);
+  c.finish();
+  await next();
+  await next();
+  assert.equal(c.log.reserve, 1);
+  const reasons = [];
   c.deps.unavailable = (why) => reasons.push(why);
-  for (const id of ['x', 'y']) {
-    c.control.pending = held(false, id);
-    c.press(c.action());
-    await next();
-  }
-  assert.deepEqual(reasons, ['card-waiting', 'card-waiting']);
-  assert.equal(c.log.reserve, 0);
+  c.press(c.action());
+  await next();
+  assert.deepEqual(reasons, ['card-waiting']);
+  assert.equal(c.log.reserve, 1);
   stayed(c);
 });
 test('a lookup made on the waiting front while the reply is on its way keeps that front', async () => {

@@ -2,7 +2,6 @@
 import { Buffer } from 'node:buffer';
 import assert from 'node:assert/strict';
 import process from 'node:process';
-import { setTimeout as pause } from 'node:timers/promises';
 import { URL, URLSearchParams } from 'node:url';
 import { describe, it, expect, vi } from 'vitest';
 import {
@@ -1265,7 +1264,7 @@ describe('Bunki canonical shared study consumer', () => {
       total: due,
       lastReviewedAt,
     });
-    const door = async (sums) => {
+    const door = async (sums, list = ['n2', 'n1', 'shared-grammar', 'kotoba-mine']) => {
       const opened = [];
       const el = (tag, cls, text) => {
         const node = { tag, cls, text: text ?? '', kids: [], dataset: {}, isConnected: true };
@@ -1282,7 +1281,7 @@ describe('Bunki canonical shared study consumer', () => {
           el,
           tx: (ja, en) => en,
           window: {},
-          DOJO_DECKS: ['n2', 'n1', 'shared-grammar', 'kotoba-mine'].map((id) => ({ id, en: id })),
+          DOJO_DECKS: list.map((id) => ({ id, en: id })),
           sharedStudyActive: () => true,
           openDeck: (...args) => opened.push(args),
         },
@@ -1297,9 +1296,9 @@ describe('Bunki canonical shared study consumer', () => {
         }),
         () => opened.push('choose'),
       );
-      await pause(0);
+      for (let turn = 0; turn < 20; turn += 1) await null;
       button.press();
-      expect(asked).toEqual(['n2', 'n1', 'shared-grammar', 'kotoba-mine']);
+      expect(asked.toSorted()).toEqual(['kotoba-mine', 'n1', 'n2', 'shared-grammar']);
       const name = button.kids.find((k) => k.cls === 'today-deck-title');
       return [name?.kids[0]?.text, JSON.parse(JSON.stringify(opened[0]))];
     };
@@ -1321,6 +1320,11 @@ describe('Bunki canonical shared study consumer', () => {
       ['n1', { autoStart: 'due' }],
     ]);
     expect(await door({})).toEqual([undefined, 'choose']);
+    // a host bound after the page built its deck list
+    expect(await door({ 'shared-grammar': day(1, 1) }, ['n2', 'n1', 'kotoba-mine'])).toEqual([
+      '1 due',
+      ['shared-grammar', { autoStart: 'due' }],
+    ]);
   });
   it('a front left without a trace is worth nothing: the same card opens again from the same place', async () => {
     const { adapter } = await fixture();

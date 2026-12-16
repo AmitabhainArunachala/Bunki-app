@@ -139,17 +139,28 @@ function scored(attempt, task) {
 }
 
 // The engine keeps whichever card stood last. Its record (savePendingAttempt) does not say whether the learner opened
-// that front or it moved up after a grade, so an untouched front yields only to the learner's own second press.
-// A card of which anything was recorded (its answer shown, or a lookup bound to the attempt) is never replaced.
+// that front or it moved up after a grade, so a clean, ordinary scored front yields only to the learner's own second
+// press. Any other record of another card is never replaced: its answer shown, a lookup bound to the attempt, practice,
+// a step ahead, a card that has moved on since, a field missing.
 function otherCard(raw, taskKey, backend) {
   return safely(() => {
-    const saved = JSON.parse(raw), { attempt } = saved, { captures } = backend.readProjection();
-    if (saved.v !== 1 || !text(saved.taskKey) || saved.taskKey === taskKey || attempt.taskKey !== saved.taskKey ||
-        !text(attempt.id) || typeof saved.revealed !== 'boolean' || !Array.isArray(captures)) return null;
-    return saved.revealed || captures.some(c => c.attemptId === attempt.id) ? 'begun' : 'front';
+    const saved = JSON.parse(raw), { attempt } = saved, { captures, tasks } = backend.readProjection();
+    if (saved.v !== 1 || !text(saved.taskKey) || saved.taskKey === taskKey || attempt.taskKey !== saved.taskKey) return null;
+    const clean = saved.revealed === false && saved.thinkMs === null && saved.practice === false && saved.learnAhead === false &&
+      Number.isSafeInteger(saved.savedAt) && scored(attempt, tasks[saved.taskKey]) && captures.every(c => c.attemptId !== attempt.id);
+    return clean ? 'front' : 'begun';
   });
 }
-let leaving = null; // the word asked for and the exact front the learner was told about
+// A word given on one button covers one press on that button, in that visit, for that learner and that exact front.
+const LEAVE_MS = 15000;
+const told = new WeakMap();
+function agreedToLeave(invoker, terms) {
+  const last = told.get(invoker), at = Date.now();
+  told.delete(invoker);
+  if (last && at - last.at >= 0 && at - last.at < LEAVE_MS && last.terms.every((value, i) => value === terms[i])) return true;
+  told.set(invoker, { at, terms });
+  return false;
+}
 const free = (raw, taskKey, backend) => raw === null || raw === '' || otherCard(raw, taskKey, backend) === 'front';
 const heldCard = (invoker, { learner, installation }) => invoker.ownerDocument.defaultView.localStorage.getItem(
   `bunki-shared-study:appearance:nihongo.pregrade-attempt.v1:${learner}:${installation}`);
@@ -333,9 +344,8 @@ export function readerPinnedAction(deps) {
       if (!live()) return;
       const other = otherCard(held, taskKey, backend);
       if (other === 'begun') return deps.unavailable('card-begun');
-      const told = `${taskKey}\n${held}`, agreed = leaving === told;
-      leaving = other === 'front' && !agreed ? told : null;
-      if (leaving) return deps.unavailable('card-waiting');
+      if (other === 'front' && !agreedToLeave(invoker, [taskKey, held, adapter, backend.learner, backend.installation,
+        stack, node, wordEntrySerial, navigationDepartures])) return deps.unavailable('card-waiting');
       const eligible = () => safely(() => checkQueues(target, backend, read()));
       const now = eligible();
       if (now?.entry) {
