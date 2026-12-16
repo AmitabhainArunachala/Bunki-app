@@ -27953,8 +27953,12 @@ function renderSentenceRecallFace(face, rv, item) {
     early.id = 'kanji-reading-early-step'; early.setAttribute('role', 'status'); face.append(early);
   }
   const line = el('p', 'sentence-recall-cue'); line.lang = 'ja';
+  const parts = reading ? [{s: text.slice(0, start)}, {s: text.slice(start, end), r: entry.plan.readingCue.token.r}, {s: text.slice(end)}] : null;
+  const afterReading = phoneticAnnotationRanges(text, parts).find(([open]) => open === end)?.[1] ?? end;
   line.append(text.slice(0, start), el('span', reading || rv.revealed ? 'sentence-answer' : 'sentence-gap',
-    reading || rv.revealed ? text.slice(start, end) : '［ … ］'), text.slice(end));
+    reading || rv.revealed ? text.slice(start, end) : '［ … ］'));
+  if (rv.revealed && afterReading !== end) line.append(el('span', 'phonetic-annotation', text.slice(end, afterReading)));
+  line.append(text.slice(afterReading));
   face.append(line);
   if (reading) face.append(el('p', 'teacher-note', tx('文中の語全体の読みと照合する。',
     'Read the whole word in this sentence.')));
@@ -30598,6 +30602,7 @@ function renderReview(main) {
     }
   }
   const face = el('div', 'review-face');
+  face.dataset.voiceCard = String([...srsKey(item.t, item.id)].reduce((h, ch) => Math.imul(h ^ ch.codePointAt(0), 16777619) >>> 0, 2166136261));
   const wordLen = String(Math.min(8, [...String(item.label || '')].length || 1));
   if (item.t === 'question') {
     renderAssessmentQuestionRecall(face, rv, item);
@@ -33199,6 +33204,17 @@ function renderSentenceTokens(container, tokens, opts = {}) {
   const source = sentenceSource(tokens, contextId, opts.start);
   const annotations = phoneticAnnotationIndices(tokens);
   tokens.forEach((token, index) => {
+    if (container.classList.contains('review-cloze') && annotations.has(index)) {
+      let at = index - 1;
+      while (at >= 0 && annotations.has(at)) at--;
+      const previous = tokens[at];
+      const cut = token.s.search(/[）)]/u) + 1 || token.s.length;
+      if (!opts.hideTarget || !previous || !(opts.matches ? opts.matches(previous) : target && previous.b === target)) {
+        container.append(el('span', 'phonetic-annotation', token.s.slice(0, cut)));
+      }
+      if (cut < token.s.length) container.append(token.s.slice(cut));
+      return;
+    }
     const isTarget = opts.matches ? opts.matches(token) : target && token.b === target;
     if (isTarget && opts.hideTarget) {
       container.append(document.createTextNode('＿＿＿'));
@@ -40041,11 +40057,11 @@ function buildGateMenu(root, over = false) {
     }
   };
   // the five places of the layout in use, as its tab bar names them, each with a plain line of what is inside, only where
-  // the tabs do not stand under the menu (a word's own page, the sky with a word open, a focused stage): where they stand
-  // (on the first screen, once the menu closes) the menu does not name them a second time (lean pass, 2026-11-22)
+  // the tabs do not stand under the menu (a word's own page, the sky — which hides its tabs while the gate stands open —
+  // or a focused stage): where they stand over an ordinary room, the menu does not name them a second time
   const due = S.taken.length && scheduler ? todayQueue().order.length : 0;
   const places = el('div', 'nav-stations');
-  const tabsStand = over ? primaryTabsShown() : S.ready && !S.stack.length && S.variants.nav === 'tabs' && !placesLayout();
+  const tabsStand = over && primaryTabsShown();
   for (const tab of tabsStand ? [] : primaryTabs()) {
     const row = navStation(`nav-${tab.id}`, [tab.ja, tab.en], placeLines(due)[tab.id], () => {
       if (S.view === tab.view && !S.stack.length) { closeGateMenu(); return; }
