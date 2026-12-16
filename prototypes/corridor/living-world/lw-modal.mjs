@@ -1016,6 +1016,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       }
       const spoken = (view === 'master' && step === 2)
         ? cur.wordSpec.warmPassage
+        : (act === 'voice' && view === 'master' && step === 3) ? cur.wordSpec.coldPassage
         : (act === 'voice-kanji' ? (cur.beginnerWord?.word || cur.reading || cur.primaryKanji) : cur.term);
       speakWithNotice(spoken);
     } else if (act === 'watch') {
