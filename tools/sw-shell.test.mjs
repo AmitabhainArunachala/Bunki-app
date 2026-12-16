@@ -2184,8 +2184,10 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
     expect((await worker.fetchPath(SHARED_DATA)).status).toBe(503);
   });
 
-  it('warms lazy shared-study frame runtime & top-level JSONs ONLY after actual shared-frame entry (PIN_TAB) while keeping fonts lazy (M34)', async () => {
+  it('warms lazy shared-study frame runtime & top-level JSONs including data/shared-study-content.json ONLY after actual shared-frame entry (PIN_TAB) while keeping install & fonts lazy (M34/M35)', async () => {
+    const SHARED_CONTENT_BINDING = 'data/shared-study-content.json';
     const extraShared = [
+      SHARED_CONTENT_BINDING,
       'vendor/shared-study-engine/client/app/app.css',
       'vendor/shared-study-engine/client/app/fonts.css',
       'vendor/shared-study-engine/client/grammar/grammar.css',
@@ -2209,7 +2211,8 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
     await worker.run('activate');
     await until(() => [FONT_A, FONT_B].every((f) => worker.stores.get(release.cacheName).has(SCOPE + f)));
 
-    // Before shared-frame entry, lazy shared-study runtime and data are never fetched or cached.
+    // Before shared-frame entry, lazy shared-study runtime and data (including 9.2MB data/shared-study-content.json) are never fetched or cached.
+    expect(worker.stores.get(release.cacheName).has(SCOPE + SHARED_CONTENT_BINDING)).toBe(false);
     expect(worker.stores.get(release.cacheName).has(SCOPE + SHARED_MODULE)).toBe(false);
     expect(worker.stores.get(release.cacheName).has(SCOPE + SHARED_DATA)).toBe(false);
     expect(worker.stores.get(release.cacheName).has(SCOPE + SHARED_FONT)).toBe(false);
@@ -2231,9 +2234,21 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
     const warmedPaths = [SHARED_MODULE, SHARED_DATA, ...extraShared];
     await until(() => warmedPaths.every((p) => worker.stores.get(release.cacheName).has(SCOPE + p)));
 
-    // Server stops completely: every parent mount + shared-frame runtime asset serves 200 offline!
+    // Server stops completely: every parent mount + shared-study-content.json + shared-frame runtime asset serves 200 offline!
     online = false;
-    for (const path of ['decks/player/shared-mount.mjs', 'decks/player/shared-frame.html', 'decks/player/shared-frame.mjs', ...warmedPaths]) {
+    for (const path of [
+      'decks/player/shared-mount.mjs',
+      'decks/player/shared-frame.html',
+      'decks/player/shared-frame.mjs',
+      'vendor/shared-study-engine/client/vendor/fsrs-pin.json',
+      'decks/n2/deck.json',
+      'decks/n1/deck.json',
+      'decks/senmon/deck.json',
+      'decks/kotoba-master/deck.json',
+      'prototype-layer.mjs',
+      'print/washi-soft.webp',
+      ...warmedPaths,
+    ]) {
       const res = await worker.fetchPath(path);
       expect(res.status, `${path} offline after shared-frame entry`).toBe(200);
       expect(await res.text()).toBe(release.bodies.get(path).toString());

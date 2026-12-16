@@ -255,6 +255,9 @@ const SHELL = [
   'vendor/shared-study-engine/client/sync-compatibility.mjs',
   'vendor/shared-study-engine/client/sync.mjs',
   'vendor/shared-study-engine/client/vendor/engine.js',
+  'vendor/shared-study-engine/client/vendor/fsrs-pin.json',
+  'prototype-layer.mjs',
+  'print/washi-soft.webp',
   'decks/player/player.css',
   'decks/player/host.js',
   // …with what mount.js fetches at load, so a first visit then offline still opens a deck
@@ -395,6 +398,7 @@ const preservedLazyAsset = (path) =>
 // first-visit iframe that loaded before clients.claim() still reopens offline when
 // the server stops — while keeping install/activate lazy and fonts on-demand (R5-19).
 const sharedStudyRuntimeAsset = (path) =>
+  path === 'data/shared-study-content.json' ||
   (path.startsWith('vendor/shared-study-engine/') && !fontAsset(path) && !path.endsWith('.md')) ||
   /^data\/shared-study\/[^/]+\.json$/.test(path);
 const BYTE_RANGE_RE = /^bytes=(?:(\d+)-(\d*)|-(\d+))$/iu;
