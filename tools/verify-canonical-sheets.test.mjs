@@ -2049,7 +2049,7 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       join(REPO, 'tools/fixtures/shared-study-import-20261216.json'),
     );
     expect(createHash('sha256').update(importBytes).digest('hex')).toBe(
-      '907f76ec34107da270e46499597e7c6ee740020ecbe4f053a0ad8ac274055e10',
+      '8333ea7f9bf964417fa29d34118b87e50947a4f2e08150d27dbf42c1e9de911b',
     );
     const approved = JSON.parse(importBytes);
     const pin = JSON.parse(readFileSync(join(REPO, 'scripts/shared-study-pin.json'), 'utf8'));
