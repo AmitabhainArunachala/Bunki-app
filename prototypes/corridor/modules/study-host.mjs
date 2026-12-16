@@ -160,9 +160,13 @@ function lessonChoices(run) {
   const right = lessonGloss(run.kind, word);
   const pool = lessonLaneIds(run.kind, run.lvl).filter((w) => w !== word);
   const wrong = new Set();
-  while (wrong.size < 3 && wrong.size < pool.length) {
-    const cand = lessonGloss(run.kind, pool[Math.floor(Math.random() * pool.length)]);
-    if (cand && cand !== right) wrong.add(cand);
+  // Each draw shrinks the local pool, even for blank or duplicate meanings.
+  while (wrong.size < 3 && pool.length > 0) {
+    const i = Math.floor(Math.random() * pool.length);
+    const cand = lessonGloss(run.kind, pool[i]);
+    pool[i] = pool[pool.length - 1];
+    pool.pop();
+    if (typeof cand === 'string' && cand.trim() && cand !== right) wrong.add(cand);
   }
   const opts = [right, ...wrong];
   for (let i = opts.length - 1; i > 0; i--) {
