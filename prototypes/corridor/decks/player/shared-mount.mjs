@@ -128,20 +128,22 @@ export async function render(main,{deckId,english=true,onLeave,autoStart}={}) {
   root.replaceChildren();root.dataset.sharedStudy='ready';
   const disposers=new Set();
   let cleaned=false;
+  let frame=null;
   const cleanup=()=>{
     if(cleaned)return;
     cleaned=true;
     for(const stop of [...disposers]){try{stop();}catch{/* ignore */}}
     disposers.clear();
     voice?.abortAll?.();
-    try{frame.contentWindow?.bunkiSharedStudy?.app?.dispose?.();}catch{/* frame already gone */}
+    try{frame?.contentWindow?.bunkiSharedStudy?.app?.dispose?.();}catch{/* frame already gone */}
   };
+  root._bunkiSharedCleanup=cleanup;
   const back=element('button',english?'← Back to Bunki':'← Bunkiに戻る');
   back.type='button';back.className='shared-study-back';
   back.onclick=()=>{cleanup();onLeave?.();};
   root.append(back);
   if(adapter.identity.environment==='test-bunki-shared-preview')root.append(element('p',english?'Trial copy. Your real study record stays as it is.':'試しの写し。実際の学習記録はそのままです。'));
-  const frame=element('iframe');frame.title=english?'Shared study':'共通の学習';frame.dataset.sharedStudyFrame='';
+  frame=element('iframe');frame.title=english?'Shared study':'共通の学習';frame.dataset.sharedStudyFrame='';
   frame.allow='autoplay';
   const url=new URL('./shared-frame.html',import.meta.url);url.searchParams.set('deck',deckId);url.searchParams.set('ui',english?'en':'ja');if(autoStart)url.searchParams.set('start','1');
   // The child receives the already bound backend, never credentials or a new
@@ -172,7 +174,6 @@ export async function render(main,{deckId,english=true,onLeave,autoStart}={}) {
   };
   frame.bunkiStudyPort=Object.freeze({adapter,binding:sharedPresentationBinding(adapter),onCardStart,readAppearance,subscribeAppearance,...(audio?{audio}:{}),...(voice?{voice}:{})});
   frame.src=url.href;root.append(frame);
-  root._bunkiSharedCleanup=cleanup;
   // the pairing ending under an open screen closes the screen: nothing more is answered into a copy that cannot be sent
   const unhear=paired?.onClosed?.(notice=>{unhear?.();if(request!==serial||!root.isConnected)return;cleanup();renderClosed(root,notice,{english,onLeave});});
   if(unhear)disposers.add(unhear);

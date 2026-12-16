@@ -314,7 +314,10 @@ const fontAsset = (path) => backgroundFontAsset(path) || /^vendor\/shared-study-
 const fontUrl = (url) => url.startsWith(SCOPE) && fontAsset(url.slice(SCOPE.length));
 const candidateAsset = (path) => path.startsWith('data/articles/library-candidates/');
 const audioAsset = (path) => path.startsWith('audio/');
-const BYTE_RANGE_RE = /^bytes=(?:(\d+)-(\d*)|-(\d+))$/u;
+const BYTE_RANGE_RE = /^bytes=(?:(\d+)-(\d*)|-(\d+))$/iu;
+const STRONG_ETAG_RE = /^"[\x21\x23-\x7e\x80-\xff]*"$/u;
+const HTTP_DATE_RE =
+  /^(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT|(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), \d{2}-(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-\d{2} \d{2}:\d{2}:\d{2} GMT|(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (?: \d|\d{2}) \d{2}:\d{2}:\d{2} \d{4})$/u;
 const PRECACHE_URLS = new Set(
   [...SHELL, ...BOOT_DATA, ...GUIDED_ROOM, ...SPEAK_ROOM].map((path) => new URL(path, SCOPE).href),
 );
@@ -366,11 +369,33 @@ function responseFromBytes(response, bytes) {
   return new Response(bytes, { status: 200, headers });
 }
 
+function matchesIfRange(response, ifRangeHeader) {
+  if (ifRangeHeader === null || ifRangeHeader === undefined) return true;
+  if (typeof ifRangeHeader !== 'string') return false;
+  const trimmed = ifRangeHeader.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('"') || /^w\//iu.test(trimmed)) {
+    if (!STRONG_ETAG_RE.test(trimmed)) return false;
+    const etag = response.headers?.get?.('etag')?.trim() ?? '';
+    return STRONG_ETAG_RE.test(etag) && etag === trimmed;
+  }
+  const lastModified = response.headers?.get?.('last-modified')?.trim() ?? '';
+  if (!lastModified || trimmed !== lastModified) return false;
+  return HTTP_DATE_RE.test(trimmed) && Number.isFinite(Date.parse(trimmed));
+}
+
+function fullBodyRequest(request, targetUrl) {
+  const headers = new Headers(request.headers || undefined);
+  headers.delete('range');
+  headers.delete('if-range');
+  return new Request(targetUrl, { headers });
+}
+
 function parseByteRange(header, total) {
   if (typeof header !== 'string') return null;
   const match = BYTE_RANGE_RE.exec(header.trim());
   if (!match) return null;
-  if (total === 0) return { unsatisfiable: true };
+  if (total === 0) return null;
   if (match[3] !== undefined) {
     const suffix = Number(match[3]);
     if (!Number.isSafeInteger(suffix)) return null;
@@ -384,18 +409,18 @@ function parseByteRange(header, total) {
   return { start, end: Math.min(rawEnd, total - 1) };
 }
 
-async function rangeResponse(response, rangeHeader) {
+async function rangeResponse(response, rangeHeader, ifRangeHeader = null) {
   if (!response || response.status !== 200 || typeof rangeHeader !== 'string') return response;
   if (!BYTE_RANGE_RE.test(rangeHeader.trim())) return response;
+  if (!matchesIfRange(response, ifRangeHeader)) return response;
   const buffer = await response.arrayBuffer();
   const total = buffer.byteLength;
   const parsed = parseByteRange(rangeHeader, total);
   if (!parsed) {
     const headers = new Headers(response.headers);
     headers.delete('content-encoding');
-    headers.set('accept-ranges', 'bytes');
     headers.set('content-length', String(total));
-    return new Response(buffer, { status: 200, headers });
+    return new Response(buffer, { status: 200, statusText: response.statusText, headers });
   }
   if (parsed.unsatisfiable) {
     return new Response(null, {
@@ -1571,7 +1596,8 @@ self.addEventListener('fetch', (event) => {
     const isDictV2Asset = !navigation && DICT_V2_ASSET_PATH_RE.test(canonicalRelPath);
     const isLibraryCandidate = !navigation && candidateAsset(canonicalRelPath);
     const isAudio = !navigation && audioAsset(canonicalRelPath);
-    const rangeHeader = isAudio ? request.headers?.get?.('range') || null : null;
+    const rangeHeader = isAudio ? (request.headers?.get?.('range') ?? null) : null;
+    const ifRangeHeader = isAudio ? (request.headers?.get?.('if-range') ?? null) : null;
     // Serve from a staged dictionary build cache ONLY when the requesting client is explicitly pinned to that build.
     // Never intercept and serve an older staged build's manifest/shard to a fresh or newer-pinned frame online.
     if (!navigation && (dictV2Builds.size > 0 || isDictV2Asset)) {
@@ -1588,15 +1614,21 @@ self.addEventListener('fetch', (event) => {
         const entry = release.entries.get(canonical);
         if (!entry) return { response: updateNeeded() };
         const skipCache = isLibraryCandidate || candidateAsset(entry.path);
-        const entryRange =
-          !navigation && audioAsset(entry.path) ? request.headers?.get?.('range') || null : null;
+        const entryAudio = !navigation && audioAsset(entry.path);
+        const entryRange = entryAudio ? (request.headers?.get?.('range') ?? null) : null;
+        const entryIfRange = entryAudio ? (request.headers?.get?.('if-range') ?? null) : null;
         const hit = skipCache ? undefined : await cache.match(canonical);
-        if (hit) return { response: entryRange ? await rangeResponse(hit, entryRange) : hit };
+        if (hit) {
+          return {
+            response: entryRange !== null ? await rangeResponse(hit, entryRange, entryIfRange) : hit,
+          };
+        }
         const reused = fontAsset(entry.path) ? await reusedFont(canonical, entry) : undefined;
         const response = reused ?? (await verifiedResponse(await networkAsset(canonical), entry));
         const stored = skipCache ? undefined : cache.put(canonical, response.clone()).catch(() => {});
         return {
-          response: entryRange ? await rangeResponse(response, entryRange) : response,
+          response:
+            entryRange !== null ? await rangeResponse(response, entryRange, entryIfRange) : response,
           stored,
         };
       } catch {
@@ -1607,10 +1639,12 @@ self.addEventListener('fetch', (event) => {
         return { response: updateNeeded() };
       }
     }
+    const audioUrl = isAudio ? `${url.origin}${url.pathname}${url.search}` : null;
+    const audioRequest = isAudio ? fullBodyRequest(request, audioUrl) : null;
     const cachedRequest = navigation
       ? new URL(sharedFrame ? 'decks/player/shared-frame.html' : 'index.html', SCOPE).href
       : isAudio
-        ? canonicalPath
+        ? audioRequest
         : request;
     const hit =
       !isLibraryCandidate && cache
@@ -1618,30 +1652,41 @@ self.addEventListener('fetch', (event) => {
         : undefined;
     const cacheFirst =
       !isDictV2Asset && !isLibraryCandidate && (navigation || PRECACHE_URLS.has(url.href) || isContent);
-    if (cacheFirst && hit) return { response: rangeHeader ? await rangeResponse(hit, rangeHeader) : hit };
+    if (cacheFirst && hit) {
+      return {
+        response: rangeHeader !== null ? await rangeResponse(hit, rangeHeader, ifRangeHeader) : hit,
+      };
+    }
     try {
       // Never write sharded dictionary v2 assets into the generic unstamped shell cache:
       // dictionary v2 assets are exclusively served via authenticated build-ID caches.
-      // Never cache unadmitted library candidates (installable: false) for offline use.
-      if (isAudio && rangeHeader) {
-        const fetched = await fetchAndStore(new Request(canonicalPath), cache, canonicalPath);
+      // Never cache unadmitted library candidates (installable: false) for offline use,
+      // and bypass the browser HTTP cache so offline requests cannot be satisfied there either.
+      if (isLibraryCandidate) {
+        return { response: await fetch(request, { cache: 'no-store' }) };
+      }
+      if (isAudio) {
+        const fetched = await fetchAndStore(audioRequest, cache, audioRequest);
         return {
-          response: await rangeResponse(fetched.response, rangeHeader),
+          response:
+            rangeHeader !== null
+              ? await rangeResponse(fetched.response, rangeHeader, ifRangeHeader)
+              : fetched.response,
           stored: fetched.stored,
         };
       }
-      return await fetchAndStore(
-        request,
-        isDictV2Asset || isLibraryCandidate ? null : cache,
-        isAudio ? canonicalPath : request,
-      );
+      return await fetchAndStore(request, isDictV2Asset ? null : cache, request);
     } catch {
       if (isDictV2Asset) {
         const fallback = await dictV2MatchOfflineFallback(canonicalPath, event.clientId || null);
         if (fallback) return { response: fallback };
         return { response: updateNeeded() };
       }
-      if (hit) return { response: rangeHeader ? await rangeResponse(hit, rangeHeader) : hit };
+      if (hit) {
+        return {
+          response: rangeHeader !== null ? await rangeResponse(hit, rangeHeader, ifRangeHeader) : hit,
+        };
+      }
       return { response: updateNeeded() };
     }
   })();

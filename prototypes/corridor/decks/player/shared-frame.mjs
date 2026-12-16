@@ -387,12 +387,49 @@ try {
   if(startAutoStage)void startAutoStage({onlyIfIdle:true});
   window.bunkiSharedStudy=Object.freeze({app,backend:adapter.backend,intentJournal:adapter.intentJournal??platform.intentJournal??null,store:adapter.store,catalog,dictionary,dictionaryOfflineState:dictOfflineState});
   // Hand the authenticated BUILD and canonical grammar records to the parent
-  // observer AFTER initial render & window.bunkiSharedStudy publication so its
-  // 4.8 MB structuredClone never blocks frame mount or initial interactions.
-  try { adapter.ensureAudioPreparation?.({build,grammarRecords:prepared.records})?.catch?.(()=>{}); } catch { /* audio observer is advisory */ }
+  // observer after a render opportunity so its ~4.8 MB structuredClone never
+  // blocks first paint or initial interaction.
+  let audioPrepDone = false;
+  let audioPrepRaf = null;
+  let audioPrepZeroTimer = null;
+  let audioPrepFallbackTimer = null;
+  const cancelAudioPrep = () => {
+    audioPrepDone = true;
+    if (audioPrepRaf !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(audioPrepRaf);
+    if (audioPrepZeroTimer !== null && typeof clearTimeout === 'function') clearTimeout(audioPrepZeroTimer);
+    if (audioPrepFallbackTimer !== null && typeof clearTimeout === 'function') clearTimeout(audioPrepFallbackTimer);
+    audioPrepRaf = null;
+    audioPrepZeroTimer = null;
+    audioPrepFallbackTimer = null;
+  };
+  if (typeof adapter.ensureAudioPreparation === 'function') {
+    const runAudioPrep = () => {
+      if (audioPrepDone || root.isConnected === false || window.frameElement?.isConnected === false) {
+        cancelAudioPrep();
+        return;
+      }
+      cancelAudioPrep();
+      try { adapter.ensureAudioPreparation({build,grammarRecords:prepared.records})?.catch?.(()=>{}); } catch { /* audio observer is advisory */ }
+    };
+    const scheduleAfterPaint = () => {
+      audioPrepRaf = null;
+      if (audioPrepDone) return;
+      if (typeof setTimeout === 'function') audioPrepZeroTimer = setTimeout(runAudioPrep, 0);
+      else runAudioPrep();
+    };
+    if (typeof requestAnimationFrame === 'function' && typeof setTimeout === 'function') {
+      audioPrepRaf = requestAnimationFrame(scheduleAfterPaint);
+      audioPrepFallbackTimer = setTimeout(runAudioPrep, 150);
+    } else if (typeof setTimeout === 'function') {
+      audioPrepZeroTimer = setTimeout(runAudioPrep, 0);
+    } else {
+      runAudioPrep();
+    }
+  }
   function onPagehide(event) {
     if (event?.persisted === true) return;
     window.removeEventListener('pagehide', onPagehide);
+    cancelAudioPrep();
     disposeSwDict();
     disposeAppearance();
     voicePort?.abortAll?.();

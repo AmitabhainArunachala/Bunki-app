@@ -22,65 +22,124 @@ const immutable = v => { if (v && typeof v === 'object') { Object.values(v).forE
 export async function createReplicaBackend({ store, engine, catalog, pin = null, localAuthority = null, reserveNewPermits = null, checkNewPermits = null, getIntentProjection = null, onHesitationSample = null, now = Date.now, uuid = () => crypto.randomUUID() }) {
   let state = await store.readState(), projection = state.projection, disposed = false, lastTs = 0;
   const listeners = new Set(), intents = new Map();
-  const attemptTimings = new Map(), hesitationSamples = [];
+  const attemptTimings = new Map(), permanentAttemptInvalidations = new Map(), inFlightReviewAttempts = new Map(), hesitationSamples = [];
   const readMonotonic = () => (typeof globalThis.performance?.now === 'function' && Number.isFinite(globalThis.performance.now()) ? globalThis.performance.now() : now());
+  const trimmedReason = (value) => (typeof value === 'string' && value.trim() ? value.trim() : null);
+  function clearAttemptTimingState(attemptOrId) {
+    const attemptId = typeof attemptOrId === 'string' ? attemptOrId : (typeof attemptOrId?.id === 'string' ? attemptOrId.id : null);
+    if (!attemptId) return;
+    attemptTimings.delete(attemptId);
+    permanentAttemptInvalidations.delete(attemptId);
+    if (previewCache?.attemptId === attemptId) previewCache = null;
+  }
+  function checkRecordedTimingValidity(attemptId, taskKey, recorded) {
+    if (!recorded || typeof recorded !== 'object') return null;
+    const hasBound =
+      Number.isFinite(recorded.firstRevealMs) ||
+      Number.isFinite(recorded.firstAnswerMs) ||
+      Number.isFinite(recorded.monotonicEndMs);
+    const hasExplicitTiming =
+      hasBound ||
+      Array.isArray(recorded.heartbeats) ||
+      (recorded.heartbeatSummary && typeof recorded.heartbeatSummary === 'object');
+    if (!hasExplicitTiming || !Number.isFinite(recorded.monotonicStartMs) || !Number.isFinite(recorded.wallStartMs)) {
+      return null;
+    }
+    const firstRevealMs = Number.isFinite(recorded.firstRevealMs) ? recorded.firstRevealMs : null;
+    const firstAnswerMs = Number.isFinite(recorded.firstAnswerMs) ? recorded.firstAnswerMs : null;
+    const monotonicEndMs = Number.isFinite(recorded.monotonicEndMs) ? recorded.monotonicEndMs : (firstRevealMs ?? firstAnswerMs);
+    if (!Number.isFinite(monotonicEndMs)) {
+      if (Array.isArray(recorded.heartbeats) && recorded.heartbeats.some(beat => beat && (beat.hidden === true || beat.backgroundSuspended === true))) {
+        return { valid: false, invalidReason: 'background-suspend' };
+      }
+      return null;
+    }
+    return captureHesitationSample({
+      reviewId: attemptId,
+      taskKey: taskKey ?? null,
+      modality: 'timing-check',
+      monotonicStartMs: recorded.monotonicStartMs,
+      firstRevealMs,
+      firstAnswerMs,
+      monotonicEndMs,
+      wallStartMs: recorded.wallStartMs,
+      firstRevealWallMs: Number.isFinite(recorded.firstRevealWallMs) ? recorded.firstRevealWallMs : (firstRevealMs !== null ? recorded.wallStartMs + Math.max(0, firstRevealMs - recorded.monotonicStartMs) : null),
+      firstAnswerWallMs: Number.isFinite(recorded.firstAnswerWallMs) ? recorded.firstAnswerWallMs : (firstAnswerMs !== null ? recorded.wallStartMs + Math.max(0, firstAnswerMs - recorded.monotonicStartMs) : null),
+      wallEndMs: Number.isFinite(recorded.wallEndMs) ? recorded.wallEndMs : (Number.isFinite(recorded.firstRevealWallMs) ? recorded.firstRevealWallMs : (Number.isFinite(recorded.firstAnswerWallMs) ? recorded.firstAnswerWallMs : (firstRevealMs !== null || firstAnswerMs !== null ? recorded.wallStartMs + Math.max(0, monotonicEndMs - recorded.monotonicStartMs) : null))),
+      visibilityHidden: false,
+      backgroundSuspended: false,
+      heartbeats: Array.isArray(recorded.heartbeats) ? recorded.heartbeats : null,
+      heartbeatSummary: recorded.heartbeatSummary && typeof recorded.heartbeatSummary === 'object' ? recorded.heartbeatSummary : null,
+      ...(Number.isFinite(recorded.maxHeartbeatGapMs) && recorded.maxHeartbeatGapMs > 0 ? { maxHeartbeatGapMs: recorded.maxHeartbeatGapMs } : {}),
+    });
+  }
   function recordHesitationTiming(attemptId, timing) {
     if (typeof attemptId !== 'string' || !attemptId || !timing || typeof timing !== 'object') return;
     const prev = attemptTimings.get(attemptId) ?? {};
     const next = clone(timing);
-    const prevOverride = typeof prev.invalidReasonOverride === 'string' && prev.invalidReasonOverride.trim() ? prev.invalidReasonOverride.trim() : null;
-    const nextOverride = typeof next.invalidReasonOverride === 'string' && next.invalidReasonOverride.trim() ? next.invalidReasonOverride.trim() : null;
-    const prevSummaryReason = typeof prev.heartbeatSummary?.invalidReason === 'string' && prev.heartbeatSummary.invalidReason.trim() ? prev.heartbeatSummary.invalidReason.trim() : null;
-    const nextSummaryReason = typeof next.heartbeatSummary?.invalidReason === 'string' && next.heartbeatSummary.invalidReason.trim() ? next.heartbeatSummary.invalidReason.trim() : null;
-    const invalidReasonOverride = nextOverride || prevOverride || (!nextSummaryReason ? prevSummaryReason : null);
+    const prevPermanent = permanentAttemptInvalidations.get(attemptId) ?? null;
+    const prevOverride = trimmedReason(prev.invalidReasonOverride);
+    const nextOverride = trimmedReason(next.invalidReasonOverride);
+    const prevSummaryReason = trimmedReason(prev.heartbeatSummary?.invalidReason);
+    const nextSummaryReason = trimmedReason(next.heartbeatSummary?.invalidReason);
+    const resumedAfterInterruption =
+      prev.resumedAfterInterruption === true ||
+      next.resumedAfterInterruption === true ||
+      prevPermanent === 'resumed-after-interruption';
+    const visibilityHidden = prev.visibilityHidden === true || next.visibilityHidden === true;
+    const backgroundSuspended = prev.backgroundSuspended === true || next.backgroundSuspended === true;
+    const explicitNextReason =
+      nextOverride ||
+      nextSummaryReason ||
+      (next.resumedAfterInterruption === true ? 'resumed-after-interruption' : null) ||
+      (next.visibilityHidden === true || next.backgroundSuspended === true ? 'background-suspend' : null);
+    const permanentReason =
+      nextOverride ||
+      prevPermanent ||
+      prevOverride ||
+      nextSummaryReason ||
+      prevSummaryReason ||
+      explicitNextReason ||
+      (prev.resumedAfterInterruption === true ? 'resumed-after-interruption' : null) ||
+      (prev.visibilityHidden === true || prev.backgroundSuspended === true ? 'background-suspend' : null);
+    const invalidReasonOverride =
+      nextOverride ||
+      prevOverride ||
+      (!nextSummaryReason ? (prevSummaryReason || prevPermanent) : null);
     const merged = {
       ...prev,
       ...next,
-      ...(prev.resumedAfterInterruption === true || next.resumedAfterInterruption === true ? { resumedAfterInterruption: true } : {}),
-      ...(prev.visibilityHidden === true || next.visibilityHidden === true ? { visibilityHidden: true } : {}),
-      ...(prev.backgroundSuspended === true || next.backgroundSuspended === true ? { backgroundSuspended: true } : {}),
+      ...(resumedAfterInterruption ? { resumedAfterInterruption: true } : {}),
+      ...(visibilityHidden ? { visibilityHidden: true } : {}),
+      ...(backgroundSuspended ? { backgroundSuspended: true } : {}),
       ...(invalidReasonOverride ? { invalidReasonOverride } : {}),
     };
+    let finalPermanentReason = permanentReason;
+    if (!finalPermanentReason) {
+      const timingCheck = checkRecordedTimingValidity(attemptId, null, merged);
+      if (timingCheck && !timingCheck.valid) {
+        finalPermanentReason = trimmedReason(timingCheck.invalidReason) || 'background-suspend';
+      }
+    }
+    if (finalPermanentReason) {
+      permanentAttemptInvalidations.set(attemptId, finalPermanentReason);
+    }
     attemptTimings.delete(attemptId);
     attemptTimings.set(attemptId, merged);
     if (attemptTimings.size > 256) attemptTimings.delete(attemptTimings.keys().next().value);
   }
   function attemptForegroundValid(attempt) {
     if (!attempt || typeof attempt !== 'object') return true;
-    const recorded = typeof attempt.id === 'string' && attempt.id ? attemptTimings.get(attempt.id) : null;
+    const attemptId = typeof attempt.id === 'string' && attempt.id ? attempt.id : null;
+    if (attemptId && permanentAttemptInvalidations.has(attemptId)) return false;
+    const recorded = attemptId ? attemptTimings.get(attemptId) : null;
     if (!recorded) return true;
     if (recorded.resumedAfterInterruption === true) return false;
-    if (typeof recorded.invalidReasonOverride === 'string' && recorded.invalidReasonOverride.trim()) return false;
+    if (trimmedReason(recorded.invalidReasonOverride)) return false;
     if (recorded.visibilityHidden === true || recorded.backgroundSuspended === true) return false;
-    if (typeof recorded.heartbeatSummary?.invalidReason === 'string' && recorded.heartbeatSummary.invalidReason.trim()) return false;
-    const hasExplicitTiming =
-      Number.isFinite(recorded.firstRevealMs) ||
-      Number.isFinite(recorded.firstAnswerMs) ||
-      Array.isArray(recorded.heartbeats) ||
-      (recorded.heartbeatSummary && typeof recorded.heartbeatSummary === 'object');
-    if (hasExplicitTiming && Number.isFinite(recorded.monotonicStartMs) && Number.isFinite(recorded.wallStartMs)) {
-      const firstRevealMs = Number.isFinite(recorded.firstRevealMs) ? recorded.firstRevealMs : null;
-      const firstAnswerMs = Number.isFinite(recorded.firstAnswerMs) ? recorded.firstAnswerMs : null;
-      const check = captureHesitationSample({
-        reviewId: attempt.id,
-        taskKey: attempt.taskKey ?? null,
-        modality: 'timing-check',
-        monotonicStartMs: recorded.monotonicStartMs,
-        firstRevealMs,
-        firstAnswerMs,
-        monotonicEndMs: Number.isFinite(recorded.monotonicEndMs) ? recorded.monotonicEndMs : (firstRevealMs ?? firstAnswerMs),
-        wallStartMs: recorded.wallStartMs,
-        firstRevealWallMs: Number.isFinite(recorded.firstRevealWallMs) ? recorded.firstRevealWallMs : (firstRevealMs !== null ? recorded.wallStartMs + Math.max(0, firstRevealMs - recorded.monotonicStartMs) : null),
-        firstAnswerWallMs: Number.isFinite(recorded.firstAnswerWallMs) ? recorded.firstAnswerWallMs : (firstAnswerMs !== null ? recorded.wallStartMs + Math.max(0, firstAnswerMs - recorded.monotonicStartMs) : null),
-        wallEndMs: Number.isFinite(recorded.wallEndMs) ? recorded.wallEndMs : (Number.isFinite(recorded.firstRevealWallMs) ? recorded.firstRevealWallMs : (Number.isFinite(recorded.firstAnswerWallMs) ? recorded.firstAnswerWallMs : null)),
-        visibilityHidden: false,
-        backgroundSuspended: false,
-        heartbeats: Array.isArray(recorded.heartbeats) ? recorded.heartbeats : null,
-        heartbeatSummary: recorded.heartbeatSummary && typeof recorded.heartbeatSummary === 'object' ? recorded.heartbeatSummary : null,
-        ...(Number.isFinite(recorded.maxHeartbeatGapMs) && recorded.maxHeartbeatGapMs > 0 ? { maxHeartbeatGapMs: recorded.maxHeartbeatGapMs } : {}),
-      });
-      if (!check.valid) return false;
-    }
+    if (trimmedReason(recorded.heartbeatSummary?.invalidReason)) return false;
+    const check = checkRecordedTimingValidity(attemptId, attempt.taskKey ?? null, recorded);
+    if (check && !check.valid) return false;
     return true;
   }
   function captureScoredHesitationV2(event) {
@@ -90,6 +149,7 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
     const modality = task?.contract || entry?.contractId || 'vocabulary.read.v1';
     const attemptId = event.data.attempt?.id;
     const recorded = (attemptId && attemptTimings.get(attemptId)) || null;
+    const permanentInvalidReason = (attemptId && permanentAttemptInvalidations.get(attemptId)) || null;
     const thinkMs = Number.isFinite(event.data.attempt?.thinkMs) && event.data.attempt.thinkMs >= 0 ? event.data.attempt.thinkMs : 0;
     const wallEndMs = Number.isFinite(recorded?.wallEndMs) ? recorded.wallEndMs : (Number.isFinite(event.ts) ? event.ts : now());
     const wallStartMs = Number.isFinite(recorded?.wallStartMs) ? recorded.wallStartMs : wallEndMs - thinkMs;
@@ -112,17 +172,19 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
       backgroundSuspended: recorded?.backgroundSuspended === true,
       heartbeats: Array.isArray(recorded?.heartbeats) ? recorded.heartbeats : null,
       heartbeatSummary: recorded?.heartbeatSummary && typeof recorded.heartbeatSummary === 'object' ? recorded.heartbeatSummary : null,
-      invalidReasonOverride: typeof recorded?.invalidReasonOverride === 'string' ? recorded.invalidReasonOverride : null,
+      invalidReasonOverride: trimmedReason(recorded?.invalidReasonOverride),
       ...(Number.isFinite(recorded?.maxHeartbeatGapMs) && recorded.maxHeartbeatGapMs > 0 ? { maxHeartbeatGapMs: recorded.maxHeartbeatGapMs } : {}),
       extra: attemptId ? { attemptId } : null,
     };
     let sample = captureHesitationSample(sampleInput);
-    if (sample.valid && event.data.attempt?.foregroundValid === false) {
+    if (sample.valid && permanentInvalidReason) {
+      sample = captureHesitationSample({ ...sampleInput, invalidReasonOverride: permanentInvalidReason });
+    } else if (sample.valid && event.data.attempt?.foregroundValid === false) {
       sample = captureHesitationSample({ ...sampleInput, visibilityHidden: true });
     }
     const evaluation = evaluateHesitationV2(sample, hesitationSamples);
     hesitationSamples.push(sample);
-    if (attemptId) attemptTimings.delete(attemptId);
+    if (attemptId) clearAttemptTimingState(attemptId);
     if (typeof onHesitationSample === 'function') {
       try { onHesitationSample({ sample, evaluation }); } catch { /* evidence-only observer */ }
     }
@@ -174,6 +236,16 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
   function acceptSnapshot(next) {
     if(next.storageRevision<state.storageRevision)return;
     state=next;projection=next.projection;refreshManualEntries();
+    if (permanentAttemptInvalidations.size > 0 && next.projection?.attempts) {
+      for (const key of Object.keys(next.projection.attempts)) {
+        const split = key.indexOf('|');
+        if (split < 0) continue;
+        const attemptId = key.slice(split + 1);
+        if (permanentAttemptInvalidations.has(attemptId) && !inFlightReviewAttempts.has(attemptId)) {
+          clearAttemptTimingState(attemptId);
+        }
+      }
+    }
     for(const fn of listeners){try{fn(publicView(projection));}catch{/* presentation only */}}
   }
   function finishRefreshWaiters(through=Infinity,error=null){
@@ -252,6 +324,8 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
     const persistedResult = blockedReason => remember(immutable({ kind: 'persisted-blocked', persisted: true,
       commandId: intent.commandId, eventId: record.proof.event.id, dseq: record.proof.event.dseq,
       eventTs: record.proof.event.ts, blockedReason, localOnly: true }));
+    const reviewAttemptId = intent.type === 'review' && typeof intent.data?.attempt?.id === 'string' && intent.data.attempt.id ? intent.data.attempt.id : null;
+    if (reviewAttemptId) inFlightReviewAttempts.set(reviewAttemptId, (inFlightReviewAttempts.get(reviewAttemptId) ?? 0) + 1);
     record.pending = (async () => {
       try {
         const beforeRefresh=refreshGeneration;
@@ -294,6 +368,9 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
         if (outcome?.status === 'applied' && event.type === 'review' && event.data?.attempt?.mode === 'scored') {
           try { captureScoredHesitationV2(event); } catch { /* non-mutating evidence-only */ }
         }
+        if (reviewAttemptId && (outcome?.status === 'applied' || outcome?.status === 'observation')) {
+          clearAttemptTimingState(reviewAttemptId);
+        }
         const result = { kind: outcome?.status === 'applied' ? 'durable' : outcome?.status === 'observation' ? 'observation-only' : 'unsupported',
           persisted: true, commandId: intent.commandId, eventId: event.id, dseq: event.dseq,eventTs:event.ts, reason: outcome?.reason ?? null,
           outcome, localOnly: true };
@@ -303,7 +380,14 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
         const code = new StoreError(error?.code).code, reason = code === 'schema-unsupported' && record.proof ? 'update-required' : code;
         return record.proof ? persistedResult(reason) : { kind: 'failed', commandId: intent.commandId, reason };
       }
-    })().finally(() => { record.pending = null; });
+    })().finally(() => {
+      record.pending = null;
+      if (reviewAttemptId) {
+        const remaining = (inFlightReviewAttempts.get(reviewAttemptId) ?? 1) - 1;
+        if (remaining <= 0) inFlightReviewAttempts.delete(reviewAttemptId);
+        else inFlightReviewAttempts.set(reviewAttemptId, remaining);
+      }
+    });
     return record.pending;
   }
   const compatibleProjection=()=>!projection.error&&!projection.updateRequired&&
@@ -416,7 +500,10 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
       })) return null;
       if (!practice) {
         const prev = attemptTimings.get(saved.id) ?? {};
-        const prevOverride = typeof prev.invalidReasonOverride === 'string' && prev.invalidReasonOverride.trim() ? prev.invalidReasonOverride.trim() : null;
+        const prevPermanent = permanentAttemptInvalidations.get(saved.id) ?? null;
+        const prevOverride = trimmedReason(prev.invalidReasonOverride);
+        const invalidReasonOverride = prevOverride || (prevPermanent && prevPermanent !== 'background-suspend' ? prevPermanent : 'resumed-after-interruption');
+        permanentAttemptInvalidations.set(saved.id, invalidReasonOverride);
         attemptTimings.delete(saved.id);
         attemptTimings.set(saved.id, {
           ...prev,
@@ -424,7 +511,7 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
           wallStartMs: now(),
           backgroundSuspended: true,
           resumedAfterInterruption: true,
-          invalidReasonOverride: prevOverride || 'resumed-after-interruption',
+          invalidReasonOverride,
         });
         if (attemptTimings.size > 256) attemptTimings.delete(attemptTimings.keys().next().value);
       }
@@ -451,7 +538,7 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
   }
   function previewEntry(attempt,thinkMs) {
     const key=JSON.stringify([attempt.id,thinkMs,state.storageRevision,attemptForegroundValid(attempt)]);
-    if(previewCache?.key!==key)previewCache={key,reviewedAt:now(),alternatives:{},value:null};
+    if(previewCache?.key!==key)previewCache={key,attemptId:attempt.id,reviewedAt:now(),alternatives:{},value:null};
     return previewCache;
   }
   function reviewAlternative(attempt,rating,thinkMs,entry) {
@@ -712,7 +799,7 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
     ...(localAuthority?{refreshLocalDayBudget}:{}),
     catalogEntries,customSession,todayAllowance,addNewToday,setNewTodayTotal,createManualCard,practiceData:(attempt,rating=3,thinkMs=0)=>reviewData({...attempt,mode:'practice'},rating,thinkMs),practice:(attempt,rating=3,thinkMs=0)=>submitCommand(command('review',reviewData({...attempt,mode:'practice'},rating,thinkMs))),
     readProjection: () => publicView(projection), subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-    status, presentationStatus, refresh, command, submitCommand, snapshotAttempt, restoreAttempt, reviewData, queue,sitting,
+    status, presentationStatus, refresh, command, submitCommand, snapshotAttempt, restoreAttempt, abandonAttempt: clearAttemptTimingState, reviewData, queue,sitting,
     readReplayDiagnostics:()=>typeof engine.cacheDiagnostics==='function'?immutable(clone(engine.cacheDiagnostics())):null,
     preview,reviewIntent,captureTyped,captureCommand,resumeCommand,readSharedActivity,readVerifiedRestDays,recordHesitationTiming,readHesitationV2,
     mutate(type, taskKey, data = {}) { const task = projection.tasks[taskKey]; return submitCommand(command(type, { taskKey, parent: task.head, ...data })); },
@@ -731,7 +818,7 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
       await store.reconcile({ events: Object.values(backup.payload.canonical), head: Math.max(state.head, backup.payload.head) });
       await refresh();
     },
-    dispose() { disposed = true; stop(); listeners.clear(); finishRefreshWaiters(); },
+    dispose() { disposed = true; stop(); listeners.clear(); attemptTimings.clear(); permanentAttemptInvalidations.clear(); inFlightReviewAttempts.clear(); previewCache = null; finishRefreshWaiters(); },
     installation: store.scope.installation, learner: store.scope.learner,
   });
 }

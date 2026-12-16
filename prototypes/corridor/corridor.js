@@ -4541,9 +4541,9 @@ async function boot() {
   if (typeof globalThis !== 'undefined') globalThis.__BUNKI_STROKE_ATLAS__ = D.strokes;
   D.kmeta = strokes.meta;
   // Optional reference data and Kodansha numbers (168 KB) wait during shared-study deck boot.
-  if (!(S.view === 'deckplay' && sharedStudyActive())) {
-    void loadReferenceExtra();
-    void ensureKkld();
+  if (S.view === 'deckplay' && sharedStudyActive()) sharedBootDeferredRefs = true;
+  else {
+    void loadReferenceExtra(); void ensureKkld();
   }
   // the official radical (部首) table, keyed by Kangxi number 1–214; each kanji
   // record carries its `rad` number and looks its identity up here. A reverse
@@ -4658,11 +4658,11 @@ async function boot() {
   const pendingRestored = !retryRouteRendered && !readRendered && !params.get('kanji') && !params.get('deck') && !params.get('room')
     ? restorePendingReviewOnBoot()
     : false;
-  if (!retryRouteRendered && !readRendered && !pendingRestored && !(S.view === 'deckplay' && sharedStudyActive() && document.querySelector('[data-shared-study]'))) render();
+  if (!retryRouteRendered && !readRendered && !pendingRestored) { if (S.view === 'deckplay' && sharedStudyActive() && sharedDeckSurfaceLive()) lastRenderedView = S.view; else render(); }
   const kanjiDoor = retryRouteRendered || readRendered ? null : params.get('kanji');
   if (kanjiDoor && Object.hasOwn(D.kanji, kanjiDoor)) go({ t: 'kanji', id: kanjiDoor }, { instant: true });
   bootKanjiPoster();
-  if (!(S.view === 'deckplay' && sharedStudyActive())) prefetchArticles();
+  if (S.view === 'deckplay' && sharedStudyActive()) sharedPrefetchSuspended = true; else prefetchArticles();
 }
 
 /* ----------------------------------------------- lazy article loading
@@ -4832,7 +4832,7 @@ function renderArchive(main) {
 }
 
 let articlePrefetchDeparted = false;
-let stopArticlePrefetch = () => {};
+let stopArticlePrefetch = () => false;
 // WebKit can cancel in-flight loads before pagehide while a replacement
 // document is still pending. Stop warming at beforeunload so a rejected load
 // cannot schedule another fetch in that gap. If navigation is cancelled, the
@@ -4852,27 +4852,27 @@ addEventListener('pageshow', (event) => {
 
 function prefetchArticles() {
   stopArticlePrefetch();
-  if (articlePrefetchDeparted || (S.view === 'deckplay' && sharedStudyActive())) return;
+  if (articlePrefetchDeparted) return; if (S.view === 'deckplay' && sharedStudyActive()) { sharedPrefetchSuspended = true; return; }
   // archive bodies are read-on-open only — never bulk-prefetched
-  const queue = D.passages.filter((p) => !p.tokens && !p.libraryCandidate && !String(p.file || '').startsWith('archive/')); // PROTOTYPE library110-20261110: candidates are read-on-open
-  let stopped = false;
+  const queue = D.passages.filter((p) => !p.tokens && !p.libraryCandidate && !String(p.file || '').startsWith('archive/')); if (!queue.length) return; // PROTOTYPE library110-20261110: candidates are read-on-open
+  let stopped = false, active = true;
   let timer = null;
   stopArticlePrefetch = () => {
-    stopped = true;
+    const was = active; active = false; stopped = true;
     if (timer !== null) clearTimeout(timer);
-    timer = null;
+    timer = null; return was;
   };
   const next = () => {
     timer = null;
     // A queued closure can outlive timer cancellation. Its run stays stopped
     // even if a persisted pageshow starts a fresh background queue.
-    if (stopped || articlePrefetchDeparted || (S.view === 'deckplay' && sharedStudyActive())) return;
+    if (stopped || articlePrefetchDeparted) { active = false; return; } if (S.view === 'deckplay' && sharedStudyActive()) { active = false; sharedPrefetchSuspended = true; return; }
     const p = queue.shift();
-    if (!p) return;
+    if (!p) { active = false; return; }
     ensureArticle(p)
       .catch((err) => console.warn(`prefetch ${p.id}`, err))
       .then(() => {
-        if (!stopped && !articlePrefetchDeparted && !(S.view === 'deckplay' && sharedStudyActive())) timer = setTimeout(next, 40);
+        if (stopped || articlePrefetchDeparted) active = false; else if (S.view === 'deckplay' && sharedStudyActive()) { active = false; sharedPrefetchSuspended = true; } else timer = setTimeout(next, 40);
       });
   };
   timer = setTimeout(next, 350);
@@ -32118,9 +32118,22 @@ let deckPlayer = null;
 let deckPlayerLoading = null;
 let sharedDeckMount = null;
 let sharedDeckMountLoading = null;
+let sharedDeckMountError = false;
+let sharedDeckMountGen = 0;
+let sharedDeckPendingMount = null;
+let sharedDeckMountOwner = null;
+let sharedBootDeferredRefs = false;
+let sharedPrefetchSuspended = false;
 let deckPlayerError = false;
 let deckFrameObserver = null;
 const deckSummaries = {};
+function sharedDeckSurfaceLive() {
+  const deckId = S.deckPlay || DOJO_DECKS[0].id;
+  if (sharedDeckPendingMount?.main?.isConnected && sharedDeckPendingMount.deckId === deckId) return true;
+  const surface = document.querySelector('#app [data-shared-study]');
+  if (!surface) return false;
+  return !sharedDeckMountOwner || (sharedDeckMountOwner.main.isConnected && sharedDeckMountOwner.main.contains(surface) && sharedDeckMountOwner.deckId === deckId);
+}
 function loadSharedDeckMount() {
   if (sharedDeckMount) return Promise.resolve(sharedDeckMount);
   if (!sharedDeckMountLoading) {
@@ -32133,7 +32146,6 @@ function loadSharedDeckMount() {
         return sharedDeckMount;
       },
       (err) => {
-        deckPlayerError = true;
         sharedDeckMountLoading = null;
         throw err;
       },
@@ -32170,6 +32182,7 @@ function openDeck(id, { autoStart = false } = {}) {
   if (S.view === 'tray') keepNavigationReturn('deckplay', document.getElementById('today-study-deck'));
   else keepScroll();
   deckPlayerError = false;
+  sharedDeckMountError = false;
   deckOpenRequest = { id, autoStart };
   S.deckPlay = id;
   S.view = 'deckplay';
@@ -32280,15 +32293,28 @@ function renderDojoDecks(main, n = '02') {
 }
 
 function renderDeckPlay(main) {
-  if (deckPlayerError) {
-    main.append(el('p', 'card-kind', tx('デッキを開けませんでした。', 'The deck could not be opened.')));
-    return;
-  }
   if (sharedStudyActive()) {
-    stopArticlePrefetch();
+    if (sharedDeckMountError) {
+      main.append(el('p', 'card-kind', tx('デッキを開けませんでした。', 'The deck could not be opened.')));
+      return;
+    }
+    if (stopArticlePrefetch()) sharedPrefetchSuspended = true;
     const deckId = S.deckPlay || DOJO_DECKS[0].id;
+    const gen = ++sharedDeckMountGen;
+    const isCurrent = () => gen === sharedDeckMountGen && main.isConnected && S.view === 'deckplay' && (S.deckPlay || DOJO_DECKS[0].id) === deckId && sharedStudyActive();
+    sharedDeckPendingMount = { gen, deckId, main };
+    sharedDeckMountOwner = { gen, deckId, main };
+    const clearPending = () => { if (sharedDeckPendingMount?.gen === gen) sharedDeckPendingMount = null; };
+    const onFailure = (err) => {
+      if (err) console.error(err);
+      clearPending();
+      if (sharedDeckMountOwner?.gen === gen) sharedDeckMountOwner = null;
+      if (!isCurrent()) return;
+      sharedDeckMountError = true;
+      render();
+    };
     const mountInto = ({ mount, content }) => {
-      if (!main.isConnected || S.view !== 'deckplay' || (S.deckPlay || DOJO_DECKS[0].id) !== deckId) return;
+      if (!isCurrent()) { clearPending(); return; }
       const entry = deckOpenRequest?.id === S.deckPlay ? deckOpenRequest : null;
       if (entry) deckOpenRequest = null;
       deckFrameObserver?.disconnect();
@@ -32302,20 +32328,24 @@ function renderDeckPlay(main) {
         autoStart: entry?.autoStart,
         english: bi(),
         onLeave() {
+          clearPending();
+          if (sharedDeckMountOwner?.gen === gen) sharedDeckMountOwner = null;
+          deckFrameObserver?.disconnect();
+          deckFrameObserver = null;
           delete deckSummaries[S.deckPlay];
           back();
         },
       };
-      const task = content.isSharedDeck(deckId) || deckId === 'shared-grammar'
-        ? mount.render(main, opts)
-        : Promise.resolve(mount.renderSharedFence(main, { english: opts.english, onLeave: opts.onLeave }));
-      task.catch((err) => {
-        console.error(err);
-        if (S.view === 'deckplay' && S.deckPlay === deckId) {
-          deckPlayerError = true;
-          render();
-        }
-      });
+      let task;
+      try {
+        task = content.isSharedDeck(deckId) || deckId === 'shared-grammar'
+          ? mount.render(main, opts)
+          : Promise.resolve(mount.renderSharedFence(main, { english: opts.english, onLeave: opts.onLeave }));
+      } catch (err) {
+        onFailure(err);
+        return;
+      }
+      Promise.resolve(task).then(clearPending, onFailure);
     };
     if (sharedDeckMount) {
       mountInto(sharedDeckMount);
@@ -32325,11 +32355,16 @@ function renderDeckPlay(main) {
     main.append(loading);
     loadSharedDeckMount().then(
       (mod) => {
+        if (!isCurrent()) { clearPending(); return; }
         loading.remove();
         mountInto(mod);
       },
-      () => S.view === 'deckplay' && render(),
+      onFailure,
     );
+    return;
+  }
+  if (deckPlayerError) {
+    main.append(el('p', 'card-kind', tx('デッキを開けませんでした。', 'The deck could not be opened.')));
     return;
   }
   if (!deckPlayer) {
@@ -41311,6 +41346,12 @@ function render() {
   const playerPresentation = deckPlayer?.capturePresentation();
   if (playerPresentation) deckPresentation = playerPresentation;
   root.querySelector('[data-shared-study]')?._bunkiSharedCleanup?.();
+  sharedDeckPendingMount = null;
+  sharedDeckMountOwner = null;
+  sharedDeckMountGen += 1;
+  if (S.view !== 'deckplay' || !sharedStudyActive()) sharedDeckMountError = false;
+  deckFrameObserver?.disconnect();
+  deckFrameObserver = null;
   root.textContent = '';
   document.body.classList.toggle('v-contrast-wcag', S.variants.contrast === 'wcag');
   document.body.classList.toggle('v-depth-layered', S.variants.depth === 'layered');
@@ -41654,9 +41695,17 @@ function render() {
   if (S.ready && prevView === 'deckplay' && S.view !== 'deckplay') {
     deckFrameObserver?.disconnect();
     deckFrameObserver = null;
-    void loadReferenceExtra();
-    void ensureKkld();
-    prefetchArticles();
+  }
+  if (S.ready && !(S.view === 'deckplay' && sharedStudyActive())) {
+    if (sharedBootDeferredRefs) {
+      sharedBootDeferredRefs = false;
+      void loadReferenceExtra();
+      void ensureKkld();
+    }
+    if (sharedPrefetchSuspended) {
+      sharedPrefetchSuspended = false;
+      prefetchArticles();
+    }
   }
   // Sample the resolved ground after both the view classes and room stamp settle.
   syncPaper();

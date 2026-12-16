@@ -135,6 +135,7 @@ const HINT_SITTINGS = 3;
 const ui = { screen: 'home', queue: [], pos: 0, revealed: false, seen: false, picked: null, undo: null, done: 0, right: 0, log: [], started: 0, q: '', open: null, from: null, toast: '', rail: 0, sheet: null, pop: null, ahead: false, passFrom: 0, early: false, pause: null, shown: 'null', buried: 0 };
 let ctx = null; // { root, deck, deckKey, index, storage, onLeave, openEntry, host, tokenFile, gloss, state, ledgerText, scheduler, prefs, notice }
 let mountRequest = 0;
+let revealTok = 0;
 let pendingStart = null;
 
 /** Transient reading state belongs to one face, never to the learner ledger. */
@@ -219,7 +220,8 @@ function backFits() {
     const row = node.getBoundingClientRect();
     return row.bottom - lift <= bottom + 0.5 || row.top - lift >= dockTop - 0.5;
   });
-  const said = answerSaid(def) || def;
+  const cand = answerSaid(def);
+  const said = cand && cand.getClientRects().length ? cand : def;
   const saidBottom = said.getBoundingClientRect().bottom - lift;
   return clearToggle && clearTarget && saidBottom <= bottom + 1 && clearFolds;
 }
@@ -234,7 +236,7 @@ function refitBack(saved, always = false) {
   settleBack();
 }
 export async function refitPresentation(always = false) {
-  const saved = capturePresentation(), owner = ctx, request = mountRequest;
+  const saved = capturePresentation(), owner = ctx, request = mountRequest, tok = revealTok;
   if (!saved || externalSheet()) return;
   let touched = false;
   const touch = () => { touched = true; };
@@ -246,7 +248,7 @@ export async function refitPresentation(always = false) {
   } finally {
     for (const type of inputs) window.removeEventListener(type, touch, { capture: true });
   }
-  if (touched || ctx !== owner || request !== mountRequest || !presentationMatches(saved) || externalSheet()) return;
+  if (touched || ctx !== owner || request !== mountRequest || tok !== revealTok || !presentationMatches(saved) || externalSheet()) return;
   refitBack(saved, always);
 }
 
@@ -2453,15 +2455,29 @@ function gradeBar(id) {
 function reveal() {
   if (ui.revealed) return;
   ui.revealed = true;
+  const tok = ++revealTok, owner = ctx, request = mountRequest, card = ui.queue[ui.pos];
   // read before any grade of this sitting: was this card answered on an earlier pass?
-  ui.seen = !!ctx.state.cards[ui.queue[ui.pos]];
+  ui.seen = !!ctx.state.cards[card];
   const from = window.scrollY;
   const held = holdStudy(ctx.root.querySelector('.kp-study'));
   if (!revealInPlace()) paint();
   windowPassage(from);
   settleBack();
   showHeldStudy(held);
-  if (document.fonts && document.fonts.status !== 'loaded') void refitPresentation();
+  if (document.fonts?.ready) {
+    const stale = () => tok !== revealTok || ctx !== owner || request !== mountRequest || !ui.revealed || ui.queue[ui.pos] !== card;
+    const settledY = window.scrollY;
+    requestAnimationFrame(() => {
+      if (stale() || Math.abs(window.scrollY - settledY) > 2) return;
+      if (document.fonts.status === 'loaded' && backFits() !== false) return;
+      document.fonts.ready
+        .then(() => {
+          if (stale() || Math.abs(window.scrollY - settledY) > 2) return;
+          return refitPresentation(true);
+        })
+        .catch(() => {});
+    });
+  }
 }
 
 /** Outgoing frames are paint only. Remove every delegated identity from their root and descendants. */

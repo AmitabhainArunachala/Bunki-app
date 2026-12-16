@@ -127,8 +127,9 @@ function wsEl(doc, tag, cls = '', text = null) {
   return node;
 }
 
-function wsProse(doc, tag, cls, text, deps) {
+function wsProse(doc, tag, cls, text, deps, lang = null) {
   const node = wsEl(doc, tag, cls);
+  if (lang) node.lang = lang;
   if (text != null) {
     if (typeof deps?.flowText === 'function' && typeof text === 'string') deps.flowText(node, text);
     else node.textContent = text;
@@ -398,9 +399,7 @@ function renderWordOfficialIjiFold(doc, officialIji, deps = {}) {
   }
   const primaryNote = officialIji.note || officialIji.means || '';
   if (primaryNote) {
-    const noteEl = wsProse(doc, 'p', 'official-iji-note', primaryNote, deps);
-    noteEl.lang = 'ja';
-    mainCard.append(noteEl);
+    mainCard.append(wsProse(doc, 'p', 'official-iji-note', primaryNote, deps, 'ja'));
   }
   body.append(mainCard);
 
@@ -454,9 +453,7 @@ function renderWordOfficialIjiFold(doc, officialIji, deps = {}) {
       }
       const otherNote = other.note || other.means || '';
       if (otherNote) {
-        const nt = wsProse(doc, 'p', 'official-iji-note', otherNote, deps);
-        nt.lang = 'ja';
-        item.append(nt);
+        item.append(wsProse(doc, 'p', 'official-iji-note', otherNote, deps, 'ja'));
       }
       list.append(item);
     }
@@ -468,9 +465,7 @@ function renderWordOfficialIjiFold(doc, officialIji, deps = {}) {
     const fnList = wsEl(doc, 'ul', 'official-iji-footnotes');
     for (const fn of officialIji.footnotes) {
       if (!fn) continue;
-      const li = wsProse(doc, 'li', 'official-iji-footnote', String(fn), deps);
-      li.lang = 'ja';
-      fnList.append(li);
+      fnList.append(wsProse(doc, 'li', 'official-iji-footnote', String(fn), deps, 'ja'));
     }
     if (fnList.childElementCount) body.append(fnList);
   }
@@ -519,9 +514,7 @@ function renderWordEncountersSection(doc, encounters, deps = {}) {
     card.append(meta);
 
     if (row.contextSentence) {
-      const sent = wsProse(doc, 'p', 'ws-encounter-sentence', row.contextSentence, deps);
-      sent.lang = 'ja';
-      card.append(sent);
+      card.append(wsProse(doc, 'p', 'ws-encounter-sentence', row.contextSentence, deps, 'ja'));
     }
 
     if (row.canPracticeOnce && typeof deps.onPracticeOnce === 'function') {
@@ -1570,9 +1563,7 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
         card.append(top);
 
         if (row.contextSentence) {
-          const sent = wsProse(doc, 'p', 'ws-inbox-sentence', row.contextSentence, deps);
-          sent.lang = 'ja';
-          card.append(sent);
+          card.append(wsProse(doc, 'p', 'ws-inbox-sentence', row.contextSentence, deps, 'ja'));
         }
 
         const actRow = wsEl(doc, 'div', 'ws-inbox-actions');
@@ -1689,9 +1680,7 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
         card.append(top);
 
         if (draft.sentenceJa) {
-          const sent = wsProse(doc, 'p', 'ws-inbox-sentence', draft.sentenceJa, deps);
-          sent.lang = 'ja';
-          card.append(sent);
+          card.append(wsProse(doc, 'p', 'ws-inbox-sentence', draft.sentenceJa, deps, 'ja'));
         }
         if (draft.meaning) {
           card.append(wsEl(doc, 'p', 'ws-inbox-gloss', draft.meaning));

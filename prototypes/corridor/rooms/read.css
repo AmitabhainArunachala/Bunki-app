@@ -1876,6 +1876,9 @@ html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):
   border: 0; background: transparent; box-shadow: none;
   font: 600 var(--type-label)/1 var(--font-ui); color: var(--color-accent-label, var(--color-accent)); cursor: pointer;
 }
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) :is(.shelf-sec-head, .shelf-sec-act)[hidden] {
+  display: none;
+}
 html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-sheet {
   overflow: hidden;
   border-radius: var(--radius-control);

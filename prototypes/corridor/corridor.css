@@ -8799,4 +8799,8 @@ html #sheet .kj-book details.official-iji-dokun-fold[data-official-iji-dokun='ka
 .shelf-sec-act {
   display: flex;
   align-items: center;
+  min-height: 44px;
+}
+:is(.shelf-sec-head, .shelf-sec-act)[hidden] {
+  display: none;
 }

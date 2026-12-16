@@ -123,7 +123,7 @@ export async function openPairedStudyHost(options = {}) {
   const listeners = new Set();
   const notify = () => { for (const listener of [...listeners]) { try { listener(); } catch { /* an observer cannot undo anything */ } } };
   const wait = (ms) => new Promise((resolve) => { const timer = setTimeout(resolve, ms); if (typeof timer?.unref === 'function') timer.unref(); });
-  const readDevice = () => (typeof store.readDevice === 'function' ? store.readDevice() : store.read().then((row) => row.device));
+  const readDevice = async () => (typeof store.readDevice === 'function' ? store.readDevice() : (await store.read()).device);
 
   let disposed = false, binding = null, active = null, activeStorage = null, session = null, stopSession = null;
   /** Why this host has stopped, or null while it is the pairing's host; and what was still unsent when it ended. */

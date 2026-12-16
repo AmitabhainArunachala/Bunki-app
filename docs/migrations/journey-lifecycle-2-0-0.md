@@ -68,20 +68,27 @@ and automated checks below are complete.
    (`https://amitabhainarunachala.github.io/Bunki-app/`), where opening the app upgrades in place
    and can write `journey.lifecycle/1` on launch. Complete all of these steps before merge:
    - Check `Me → Settings` on the physical iPhone (and Mac, if used) to confirm the exact installed
-     version (`1.2.3`, or note if a test profile was on `1.3.0-rc.*`).
-   - Export a dated backup from that installed build, save a private copy outside browser storage
-     (Files / iCloud Drive on iPhone; local archive on Mac), and confirm the export is non-empty,
-     readable JSON, and restorable. If export or restore fails, stop and stay on the original
-     installation. Never commit or paste backups in Git, logs, or bug reports.
+     version (`1.2.3`, and record separately if any test or preview profile was opened on
+     `1.3.0-rc.1`–`1.3.0-rc.5`).
+   - Export an independently verified, dated **pre-RC `1.2.3` backup** from the untouched `1.2.3`
+     installation, save a private copy outside browser storage (Files / iCloud Drive on iPhone;
+     local archive on Mac), and confirm the export is non-empty, readable JSON, and restorable. If
+     any test or preview profile was opened on `1.3.0-rc.1`–`1.3.0-rc.5`, export its RC backup into
+     a clearly labeled, separate archive and never substitute an RC export for the pre-RC `1.2.3`
+     recovery backup. If export or restore fails, stop and stay on the original installation. Never
+     commit or paste backups in Git, logs, or bug reports.
    - Serve the `2.0.0` candidate on a separate preview origin (never the live production origin) and
-     test it on the physical iPhone with a disposable copy of the backup. Confirm `Me → Settings`
-     reports `2.0.0`, offline study and audio work, reload preserves state without duplicating a
-     grade, and saved words, `revlog` length, and next due dates match.
-   - Rehearse restoring the pre-upgrade backup into a separate, empty browser profile running the
-     retained `1.2.3` release archive (`bunki-1.2.3-site.tar.gz` from GitHub Release `v1.2.3`,
-     served on an isolated origin or local static host via
-     `prototypes/bunki-desktop/lib/static-host.cjs`) and confirm card counts, review-history length,
-     and next due dates match the pre-upgrade snapshot.
+     test it on the physical iPhone with a disposable copy of the pre-RC `1.2.3` backup (and,
+     separately if applicable, a disposable copy of any RC export). Confirm `Me → Settings` reports
+     `2.0.0`, offline study and audio work, reload preserves state without duplicating a grade, and
+     saved words, `revlog` length, and next due dates match.
+   - Rehearse restoring **only the independently verified pre-RC `1.2.3` backup** (keep
+     `1.3.0-rc.1`–`1.3.0-rc.5` exports separate; they may already contain `journey.lifecycle/1`
+     receipts that `1.2.3` refuses) into a separate, empty browser profile running the retained
+     `1.2.3` release archive (`bunki-1.2.3-site.tar.gz` from GitHub Release `v1.2.3`, served on an
+     isolated origin or local static host via `prototypes/bunki-desktop/lib/static-host.cjs`) and
+     confirm card counts, review-history length, and next due dates match the pre-upgrade `1.2.3`
+     snapshot.
 4. **Merge and verify live production deployment:** Only after human review, preview acceptance, and
    green `bunki / required` CI on the final tree, merge to `main`. Wait for the entire Pages
    workflow—including `retain and publish numbered release`—to succeed. Then open the production
@@ -102,21 +109,22 @@ post-upgrade archive and record any refusal message without including learner da
    higher) that reads epoch 2 safely. Rehearse it on a disposable copy, verify reopen, backup,
    restore, and further study, and ship through the normal PR, `bunki / required`, and Pages release
    workflow while leaving published tags and release assets immutable.
-2. **Returning to the pre-upgrade `1.2.3` state (separate profile only):** Restore only the verified
-   pre-upgrade `1.2.3` backup from Upgrade step 3 into a separate, empty browser profile serving the
-   retained `v1.2.3` release artifact (`bunki-1.2.3-site.tar.gz`) on an isolated origin—never by
-   rolling back `main` or reusing the upgraded origin's storage. Compare owner identity, card IDs,
-   counts, and due dates against the pre-upgrade snapshot. That restored copy lacks any post-upgrade
-   study; keep it isolated from sync and retain the newer profile until post-upgrade work is
-   recovered and reconciled. If no verified pre-upgrade backup exists, stop and retain both versions
-   for manual recovery.
+2. **Returning to the pre-upgrade `1.2.3` state (separate profile only):** Restore only the
+   independently verified pre-RC `1.2.3` backup from Upgrade step 3 (never a
+   `1.3.0-rc.1`–`1.3.0-rc.5` export) into a separate, empty browser profile serving the retained
+   `v1.2.3` release artifact (`bunki-1.2.3-site.tar.gz`) on an isolated origin—never by rolling back
+   `main` or reusing the upgraded origin's storage. Compare owner identity, card IDs, counts, and
+   due dates against the pre-upgrade snapshot. That restored copy lacks any post-upgrade study; keep
+   it isolated from sync and retain the newer profile until post-upgrade work is recovered and
+   reconciled. If no verified pre-RC `1.2.3` backup exists, stop and retain both versions for manual
+   recovery.
 
 ## Verification
 
 - **Release metadata and transition gate:** Run the exact production-admission command with no extra
   CLI flags (`scripts/release/version.mjs verify` rejects positional/flag arguments):
   ```sh
-  BUNKI_RELEASE_BASE=<main-sha> GITHUB_BASE_REF=main npm run release:verify
+  BUNKI_RELEASE_BASE="${MAIN_SHA:?}" GITHUB_BASE_REF=main npm run release:verify
   ```
   Confirm `release.json`, `package.json`, `package-lock.json`, `APP_RELEASE` in
   `prototypes/corridor/corridor.js`, `releases/2.0.0.md`, and this plan (`Upgrade`, `Recovery`,

@@ -285,9 +285,10 @@ function meHorizons(decks) {
   const wordOf = (d, cardId) => d.index?.cards.get(cardId)?.word || cardId.slice(0, cardId.lastIndexOf('-'));
   // words held by recall in a deck's ledger, optionally only the cards a test keeps
   const heldIn = (d, keep) => {
+    if (!d?.ledger || !d.index) return 0;
     const held = new Set();
-    for (const [cardId, rec] of Object.entries(d?.ledger?.cards || {})) {
-      const card = d.index?.cards.get(cardId);
+    for (const [cardId, rec] of Object.entries(d.ledger.cards || {})) {
+      const card = d.index.cards.get(cardId);
       if (keep && !(card && keep(card))) continue;
       if (rec && rec.state === 2 && !owns(d.ledger.suspended || {}, cardId)) held.add(wordOf(d, cardId));
     }
@@ -480,7 +481,7 @@ function meHorizonRow(h, { quiet = false } = {}) {
   if (h.of && shown) figure.append(el('span', 'me-hz-of', ` / ${meNum(h.of)}`));
   top.append(figure);
   row.append(top);
-  if (h.field && (h.field.noteJa || h.field.noteEn)) row.append(meBreakable('p', 'me-hz-note', tx(h.field.noteJa, h.field.noteEn)));
+  if (h.field && (h.field.noteJa || h.field.noteEn)) row.append(meBreakable('p', 'me-hz-note', tx(h.field.noteJa ?? h.field.noteEn, h.field.noteEn ?? h.field.noteJa)));
   const rule = el('div', 'me-hz-rule');
   rule.setAttribute('aria-hidden', 'true');
   if (h.of && h.met) {

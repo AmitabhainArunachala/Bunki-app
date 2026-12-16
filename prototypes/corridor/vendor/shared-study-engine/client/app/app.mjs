@@ -4026,7 +4026,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     finally{end();if(!disposed&&screen==='settings')render();}
   }
   function applyAppUpdateReply(reply){
-    if(!reply||typeof reply!=='object')return;
+    if(!reply||typeof reply!=='object'){appUpdateState='error';return;}
     if(reply.lastUpgradeStatus&&typeof reply.lastUpgradeStatus==='object')appUpdateLastStatus=reply.lastUpgradeStatus;
     const nextCandidate=reply.candidate&&typeof reply.candidate.candidateAppSha256==='string'&&/^[a-f0-9]{64}$/.test(reply.candidate.candidateAppSha256)&&typeof reply.candidate.shortVersion==='string'?reply.candidate:null;
     if(reply.status==='update_available'&&nextCandidate){
@@ -4035,6 +4035,9 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     }else if(reply.status==='up_to_date'){
       appUpdateCandidate=null;
       appUpdateState='up_to_date';
+    }else if(reply.status==='unchecked'){
+      appUpdateCandidate=null;
+      appUpdateState='idle';
     }else if(reply.status==='installing'){
       appUpdateState='installing';
     }else if(reply.status==='blocked_mid_card'){
@@ -4044,16 +4047,20 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       appUpdateState='unavailable';
     }else if(reply.status==='error'||reply.status==='busy'){
       appUpdateState='error';
+    }else{
+      appUpdateState='error';
     }
   }
   async function refreshAppUpdateStatus(){
-    if(!nativeAppUpdate?.status||appUpdateStatusLoaded||disposed)return;
+    if(!nativeAppUpdate?.status||appUpdateStatusLoaded||appUpdateBusy||appUpdateState!=='idle'||disposed)return;
     appUpdateStatusLoaded=true;
     try{
       const reply=await nativeAppUpdate.status();
       if(disposed)return;
       if(reply?.lastUpgradeStatus&&typeof reply.lastUpgradeStatus==='object')appUpdateLastStatus=reply.lastUpgradeStatus;
-      if(reply?.status==='update_available'&&reply.candidate)applyAppUpdateReply(reply);
+      if(!appUpdateBusy&&appUpdateState==='idle'){
+        if((reply?.status==='update_available'&&reply.candidate)||reply?.status==='up_to_date'||reply?.status==='unavailable')applyAppUpdateReply(reply);
+      }
       if(screen==='settings')render();
     }catch{/* Non-fatal status read */}
   }
