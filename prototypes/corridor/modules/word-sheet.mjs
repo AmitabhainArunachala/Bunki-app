@@ -474,6 +474,16 @@ function renderWordOfficialIjiFold(doc, officialIji, deps = {}) {
   return fold;
 }
 
+function wsEncounterDate(row) {
+  const { timestamp } = row;
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return row.date || '';
+  const date = new Date(timestamp);
+  if (!Number.isFinite(date.getTime())) return row.date || '';
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
 /**
  * Render shared PR-5b Reading Encounters history for the currently opened word.
  * Repeat taps inside the same passage are deduplicated into one context row.
@@ -504,7 +514,7 @@ function renderWordEncountersSection(doc, encounters, deps = {}) {
     const sigPair = WS_SIGNAL_LABELS[row.signal] || WS_SIGNAL_LABELS.lookup;
     const statusPair = WS_STATUS_LABELS[row.status] || ['', row.status || ''];
     const parts = [
-      row.date || '',
+      wsEncounterDate(row),
       row.surface || '',
       wsTx(deps, sigPair[0], sigPair[1]),
       row.count > 1 ? `×${row.count}` : '',
@@ -1528,8 +1538,8 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
           'ws-inbox-empty',
           wsTx(
             deps,
-            '読書中にタップした語がここに表示されます。',
-            'Words you tap while reading appear here.',
+            '読書中に開いた語がここに表示されます。',
+            'Words you open while reading appear here.',
           ),
           deps,
         ),
@@ -1575,7 +1585,7 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
           'span',
           'ws-inbox-meta',
           [
-            row.date || '',
+            wsEncounterDate(row),
             wsTx(deps, sigPair[0], sigPair[1]),
             row.count > 1 ? `×${row.count}` : '',
             stPair[0] || stPair[1] ? wsTx(deps, stPair[0], stPair[1]) : '',
