@@ -22,6 +22,54 @@ function itemMinutes(value) {
   return minutes === null || minutes < 0 ? null : minutes;
 }
 
+// Minutes are summed in decimal rather than binary so a full budget cannot
+// leave a spendable floating-point sliver behind.
+function decimalParts(value) {
+  let text = String(value);
+  let exponent = 0;
+  const eIndex = text.indexOf('e');
+  if (eIndex !== -1) {
+    exponent = Number(text.slice(eIndex + 1));
+    text = text.slice(0, eIndex);
+  }
+  const dotIndex = text.indexOf('.');
+  if (dotIndex !== -1) {
+    exponent -= text.length - dotIndex - 1;
+    text = text.slice(0, dotIndex) + text.slice(dotIndex + 1);
+  }
+  text = text.replace(/^0+/, '') || '0';
+  return { coefficient: BigInt(text), exponent };
+}
+
+function commonExponent(partsList) {
+  let exponent = 0;
+  for (const parts of partsList) {
+    if (parts.exponent < exponent) exponent = parts.exponent;
+  }
+  return exponent;
+}
+
+function unitsAt(parts, exponent) {
+  return parts.coefficient * 10n ** BigInt(parts.exponent - exponent);
+}
+
+function minutesFromUnits(units, exponent) {
+  if (units === 0n) return 0;
+  const digits = units.toString();
+  if (exponent >= 0) return Number(`${digits}${'0'.repeat(exponent)}`);
+  const point = digits.length + exponent;
+  if (point <= 0) return Number(`0.${'0'.repeat(-point)}${digits}`);
+  return Number(`${digits.slice(0, point)}.${digits.slice(point)}`);
+}
+
+function sumMinutes(values) {
+  const partsList = values.map(decimalParts);
+  const exponent = commonExponent(partsList);
+  let units = 0n;
+  for (const parts of partsList) units += unitsAt(parts, exponent);
+  return minutesFromUnits(units, exponent);
+}
+
 function cloneDeep(value, seen = new WeakMap()) {
   if (Array.isArray(value)) {
     const copy = [];
@@ -51,19 +99,25 @@ function usableId(value) {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+function explicitTag(value) {
+  return typeof value === 'string' && value.trim().length > 0 ? value : null;
+}
+
+function explicitTags(value) {
+  const source = Array.isArray(value) ? value : [value];
+  return source.filter((tag) => explicitTag(tag) !== null);
+}
+
 function itemTags(item) {
-  if (Array.isArray(item.tags)) return item.tags;
-  return typeof item.tags === 'string' ? [item.tags] : [];
+  return explicitTags(item.tags);
 }
 
 function goalWeaknessTags(goal) {
-  if (Array.isArray(goal.weaknessTags)) return goal.weaknessTags;
-  return typeof goal.weaknessTags === 'string' ? [goal.weaknessTags] : [];
+  return explicitTags(goal.weaknessTags);
 }
 
 function matchItemToGoal(item, goal) {
-  const idMatch =
-    item.goalId !== undefined && item.goalId !== null && item.goalId === goal.id;
+  const idMatch = usableId(item.goalId) && usableId(goal.id) && item.goalId === goal.id;
   const weaknessTags = goalWeaknessTags(goal);
   const matchedTags = [];
   for (const tag of itemTags(item)) {
@@ -74,10 +128,6 @@ function matchItemToGoal(item, goal) {
     idMatch,
     matchedTags,
   };
-}
-
-function minuteTolerance(limit) {
-  return Math.min(1e-9, Number.EPSILON * Math.max(1, Math.abs(limit)) * 8);
 }
 
 function deadlineValue(value) {
@@ -178,10 +228,19 @@ export function buildDailyPlan(input = {}) {
     }
   }
 
-  const estimatedTotalMinutes = dueEntries.reduce(
-    (total, entry) => total + (entry.minutes === null ? 0 : entry.minutes),
-    0,
-  );
+  const limitParts = decimalParts(effectiveLimitMinutes);
+  const minuteParts = [limitParts];
+  for (const entry of dueEntries) {
+    entry.minuteParts = entry.minutes === null ? null : decimalParts(entry.minutes);
+    if (entry.minuteParts !== null) minuteParts.push(entry.minuteParts);
+  }
+  const minuteExponent = commonExponent(minuteParts);
+  const limitUnits = unitsAt(limitParts, minuteExponent);
+  let estimatedUnits = 0n;
+  for (const entry of dueEntries) {
+    if (entry.minuteParts !== null) estimatedUnits += unitsAt(entry.minuteParts, minuteExponent);
+  }
+  const estimatedTotalMinutes = minutesFromUnits(estimatedUnits, minuteExponent);
 
   const priority = dueEntries.slice().sort((a, b) => {
     if (a.overlap !== b.overlap) return a.overlap ? -1 : 1;
@@ -189,39 +248,35 @@ export function buildDailyPlan(input = {}) {
     return a.index - b.index;
   });
 
-  const tolerance = minuteTolerance(effectiveLimitMinutes);
   const selectedEntries = new Set();
-  let remainingMinutes = effectiveLimitMinutes;
-  for (const entry of priority) {
-    if (entry.minutes === null) continue;
-    if (effectiveLimitMinutes <= 0) continue;
-    if (entry.minutes - remainingMinutes > tolerance) continue;
-    selectedEntries.add(entry);
-    remainingMinutes = Math.max(0, remainingMinutes - entry.minutes);
+  let remainingUnits = limitUnits;
+  if (effectiveLimitMinutes > 0) {
+    for (const entry of priority) {
+      if (entry.minuteParts === null) continue;
+      const costUnits = unitsAt(entry.minuteParts, minuteExponent);
+      if (costUnits > remainingUnits) continue;
+      selectedEntries.add(entry);
+      remainingUnits -= costUnits;
+    }
   }
 
   const selected = [];
   const unfinishedDue = [];
-  let selectedMinutes = 0;
+  let selectedUnits = 0n;
 
   for (const entry of priority) {
     if (!selectedEntries.has(entry)) continue;
     const selectedItem = cloneDeep(entry.item);
     selectedItem.reason = selectionReason(entry);
     selected.push(selectedItem);
-    selectedMinutes += entry.minutes;
+    selectedUnits += unitsAt(entry.minuteParts, minuteExponent);
   }
 
   for (const entry of dueEntries) {
     if (!selectedEntries.has(entry)) unfinishedDue.push(cloneDeep(entry.item));
   }
 
-  if (
-    selectedMinutes > effectiveLimitMinutes &&
-    selectedMinutes - effectiveLimitMinutes <= tolerance
-  ) {
-    selectedMinutes = effectiveLimitMinutes;
-  }
+  const selectedMinutes = minutesFromUnits(selectedUnits, minuteExponent);
 
   return deepFreeze({
     effectiveLimitMinutes,
@@ -254,7 +309,7 @@ export function applyVoluntaryExtraStudy(input = {}) {
 
   return deepFreeze({
     standingLimitMinutes: standingLimit === null ? 0 : standingLimit,
-    completedTodayMinutes: baseline + (extraMinutes === null ? 0 : extraMinutes),
+    completedTodayMinutes: sumMinutes([baseline, extraMinutes === null ? 0 : extraMinutes]),
   });
 }
 
