@@ -20,8 +20,49 @@ const refuse = (reason, detail) => { throw new ProjectionError(reason, detail); 
 const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const filled = (v) => typeof v === 'string' && v.trim() !== '';
 const int0 = (v) => Number.isSafeInteger(v) && v >= 0;
+const finiteNumber = (v) => typeof v === 'number' && Number.isFinite(v);
 const keysOf = (o) => Object.keys(o).sort().join(',');
 const freeze = (v) => { if (v && typeof v === 'object') { Object.values(v).forEach(freeze); Object.freeze(v); } return v; };
+const copyOf = (v, seen = new WeakMap()) => {
+  if (v === null || typeof v !== 'object') return v;
+  if (seen.has(v)) return seen.get(v);
+  const copy = Array.isArray(v) ? new Array(v.length) : {};
+  seen.set(v, copy);
+  if (Array.isArray(v)) { for (let i = 0; i < v.length; i += 1) if (i in v) copy[i] = copyOf(v[i], seen); }
+  else for (const key of Object.keys(v)) Object.defineProperty(copy, key, { value: copyOf(v[key], seen), enumerable: true, writable: true, configurable: true });
+  return copy;
+};
+/** the optional raw-history view: surviving grades, their misses, and the original indices revoked by Undo rows */
+function projectRevlog(revlog) {
+  if (!Array.isArray(revlog)) refuse('invalid-log', 'project({events, sources, revlog})');
+  const grades = new Map(), revoked = new Set(), revokedIndices = [];
+  for (let i = 0; i < revlog.length; i += 1) {
+    const raw = revlog[i];
+    if (!Array.isArray(raw) || raw.length < 3) continue;
+    const [at, key, rating] = raw;
+    if (!finiteNumber(at) || !filled(key) || !Number.isInteger(rating) || rating < 0 || rating > 4) continue;
+    if (rating === 0) {
+      if (raw.length !== 4) continue;
+      const target = raw[3];
+      if (!Number.isSafeInteger(target) || target < 0 || target >= i) continue;
+      const grade = grades.get(target);
+      if (!grade || grade.key !== key || revoked.has(target)) continue;
+      revoked.add(target);
+      revokedIndices.push(target);
+      continue;
+    }
+    grades.set(i, { index: i, at, key, rating, raw });
+  }
+  const rows = [], misses = [];
+  for (let i = 0; i < revlog.length; i += 1) {
+    const grade = grades.get(i);
+    if (!grade || revoked.has(i)) continue;
+    const row = copyOf(grade.raw);
+    rows.push({ index: grade.index, at: grade.at, key: grade.key, rating: grade.rating, row });
+    if (grade.rating === 1) misses.push({ index: grade.index, at: grade.at, key: grade.key, row });
+  }
+  return { rows, misses, revokedIndices };
+}
 
 function parseSource(source) {
   if (!plain(source) || !filled(source.surface) || !int0(source.at)) refuse('invalid-source', 'a source is {surface, at, sourceId?}');
@@ -65,7 +106,7 @@ const retrievalOf = (o) => (o.kind === 'recall'
   : { entry: o.entry, modality: o.modality, assistance: o.assistance, source: o.source, kind: o.kind });
 
 /** the read model: four concerns, four keys; the log is read, never written */
-export function project({ events = [], sources = [] } = {}) {
+export function project({ events = [], sources = [], revlog } = {}) {
   if (!Array.isArray(events) || !Array.isArray(sources)) refuse('invalid-log', 'project({events, sources})');
   const observations = events.map(parseObservation), declared = sources.map(parseDeclaredSource);
   const ids = new Set();
@@ -90,10 +131,12 @@ export function project({ events = [], sources = [] } = {}) {
   const feedback = observations.filter((o) => o.kind === 'feedback').map((o) => ({ id: o.id, attemptId: o.attemptId, channel: o.channel, evidenceId: o.attemptId }));
   const open = observations.filter((o) => RETRIEVAL_KINDS.includes(o.kind)).map((o) => ({ attemptId: o.id, kind: o.kind, at: retrievalOf(o).source.at }));
   const coverage = Object.fromEntries(declared.map((d) => [d.sourceId, d.coverage === null ? null : { covered: d.coverage.covered, of: d.coverage.of, declared: `${d.coverage.covered}/${d.coverage.of}` }]));
+  const evidence = { rows: [...rows.values()], coverage };
+  if (revlog !== undefined) evidence.revlog = projectRevlog(revlog);
   return freeze({
     knowledge: { entries: [...entries.keys()].sort(), encounters: Object.fromEntries([...encounters].map(([k, v]) => [k, [...v].sort()])), friction: Object.fromEntries([...friction].sort()) },
     live: { attempts: open, lastAttempt: open.length ? open.reduce((a, b) => (b.at >= a.at ? b : a)) : null, feedback },
-    evidence: { rows: [...rows.values()], coverage },
+    evidence,
     estimates: { rows: [...estimates.values()] },
   });
 }
