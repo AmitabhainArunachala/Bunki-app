@@ -40950,6 +40950,36 @@ function recentLookups(limit = 5) {
   }
   return out;
 }
+/** In paired Words > Next up, suppress a local `word:` fallback alias only when the full catalog contains
+ *  exactly one matching canonical vocabulary task (exact term + normalized nonempty reading, no entrySeq conflict). */
+function filterPairedWordsNextUpCandidates(catalog, adapter) {
+  if (!adapter || !Array.isArray(catalog) || !catalog.length) return catalog;
+  const canonicalByKey = new Map();
+  for (const entry of catalog) {
+    if (!entry || !isReplicaTaskKey(entry.taskKey) || entry.contractId !== 'vocabulary.read.v1') continue;
+    const term = nonEmptyString(entry.term) ? entry.term.trim() : '';
+    const reading = normalizeMatchReading(entry.reading);
+    if (!term || !reading) continue;
+    const bucketKey = `${term}\0${reading}`;
+    const bucket = canonicalByKey.get(bucketKey);
+    if (bucket) bucket.push(entry);
+    else canonicalByKey.set(bucketKey, [entry]);
+  }
+  if (!canonicalByKey.size) return catalog;
+  return catalog.filter((entry) => {
+    if (!entry || typeof entry.taskKey !== 'string' || !entry.taskKey.startsWith('word:')) return true;
+    const term = nonEmptyString(entry.term) ? entry.term.trim() : '';
+    const reading = normalizeMatchReading(entry.reading);
+    if (!term || !reading) return true;
+    const matches = canonicalByKey.get(`${term}\0${reading}`);
+    if (!matches || matches.length !== 1) return true;
+    const canon = matches[0];
+    const localSeq = entry.entrySeq != null ? String(entry.entrySeq).trim() : '';
+    const canonSeq = canon.entrySeq != null ? String(canon.entrySeq).trim() : '';
+    if (localSeq && canonSeq && localSeq !== canonSeq) return true;
+    return false;
+  });
+}
 function mountWordsInboxSection(host, existingSection = null) {
   if (personalHost || typeof renderWordsInboxTabs !== 'function') return false;
   if (!existingSection && !host) return false;
@@ -41003,8 +41033,9 @@ function mountWordsInboxSection(host, existingSection = null) {
     dismissed: bridge.intentJournal.isHistoricalPreviewDismissed(),
     dismissedKeys: bridge.intentJournal.readDismissedHistoricalKeys(),
   });
+  const nextUpCandidates = filterPairedWordsNextUpCandidates(catalog, bridge.adapter);
   const orderedResult = !studyEngine ? null : studyEngine.orderNewCardQueue(
-    catalog.map((c) => ({ taskKey: c.taskKey, term: c.term, surface: c.form || c.term })),
+    nextUpCandidates.map((c) => ({ taskKey: c.taskKey, term: c.term, surface: c.form || c.term })),
     intentProjection,
     fsrsProjection,
   );
