@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "sourceOnly": true,
-  "sourceHead": "e0135b5983dad6fc39a2c71f2cf10ad4e3d5a3fe",
-  "sourceSha256": "1bc9a2fa97ccbfa010fcc7bd263f956867f784c502211abde1b3234fa380a9d8",
+  "sourceHead": "a2b7e0f9385bb2898ffc58a63eef86b8fd58a6f5",
+  "sourceSha256": "b47d070983f21e27688f31cfe01fdc141f1ae970561b71f14380ae772903670d",
   "sourcePins": {
-    "prototypes/corridor/corridor.js": "1bc9a2fa97ccbfa010fcc7bd263f956867f784c502211abde1b3234fa380a9d8",
+    "prototypes/corridor/corridor.js": "b47d070983f21e27688f31cfe01fdc141f1ae970561b71f14380ae772903670d",
     "prototypes/corridor/modules/voice.mjs": "5e520adc4387deb24d870206b40fa03699f3551428d7d1dee799b6d81a2c6b8d",
     "prototypes/corridor/modules/word-entry.mjs": "4f432e9cc1c35b2a725f0aadc9613369ceb671100f287fe8a3cbb1db8f93236f",
     "prototypes/corridor/device-voice.mjs": "1ec444fbd02b45498ecbfd13dce244bb193895e438f9a52a06881a2b1599d436",
@@ -27,7 +27,7 @@
       "to": "cardVoiceStatus(btn, '', 'current-source-required');",
       "originalOperatorRetained": false,
       "semantics": "Explicit currentC18 cause supersession",
-      "expectedMutationSha256": "d04a757432140e4e5de101da027befa0a326908c1c2206adce3de5f383554dac"
+      "expectedMutationSha256": "29c686605d4f6c3197a789f72937df812c3cf24773831e4c3e267bc3c17d2935"
     },
     {
       "id": "missing-word-copy-loses-locked-voice",
@@ -38,7 +38,7 @@
       "to": "cardVoiceStatus(btn, tx(...voiceLineOf('failed')), 'current-source-required');",
       "originalOperatorRetained": false,
       "semantics": "Explicit currentC18 cause supersession",
-      "expectedMutationSha256": "2e5a3af67b7eb75050fd10c1d33e1c12455a1c5852ecd5a04464fb4ee5cbd64f"
+      "expectedMutationSha256": "1a6f759866b5935545a3119c75f266836c8bb0af832406438aea1fb59c98eeb4"
     },
     {
       "id": "card-unavailable-title-omitted",
@@ -49,7 +49,7 @@
       "to": "  void reason;",
       "originalOperatorRetained": true,
       "semantics": "Original behavior/operator retained",
-      "expectedMutationSha256": "dcd80f7a9e2d7d17f7bd74829fbc4e952008433bdc114b877a2a8627aa700125"
+      "expectedMutationSha256": "ffb2405bc56abd35d7f58fb0fc0de71f3a2e65b9e2095c230cd9f57323918fd4"
     },
     {
       "id": "card-retry-retains-error-title",
@@ -60,7 +60,7 @@
       "to": "  if (reason) btn.title = reason;",
       "originalOperatorRetained": false,
       "semantics": "Current live title behavior; redundant old operator superseded",
-      "expectedMutationSha256": "2ecbd8f223c2101bf8069802aac296668a90428ffb2f863a26e1309ea22e168b"
+      "expectedMutationSha256": "82eefca7d239eed9544f4412e4a7d5cdf15bc18f8ff55065b201258bc9a9a912"
     },
     {
       "id": "card-subsequent-error-title-stale",
@@ -71,7 +71,7 @@
       "to": "  if (btn.title !== 'stale failure sentinel') btn.title = reason;",
       "originalOperatorRetained": true,
       "semantics": "Original behavior/operator retained",
-      "expectedMutationSha256": "4e81c79216d9bfbaf3ecf97fd061242efeb00e0f659ee16da5ddf144c211fb68"
+      "expectedMutationSha256": "577ec849509b6b72e99ee5a4f53460ebd5c312905bd538a64a2ce59a0f2cac6c"
     },
     {
       "id": "pending-quote-creates-listen-control",
@@ -82,7 +82,7 @@
       "to": "for (const quote of root.querySelectorAll('blockquote.sentence-original'))",
       "originalOperatorRetained": true,
       "semantics": "Original behavior/operator retained",
-      "expectedMutationSha256": "a5b9dafcc6d617ae5e490a5a4642e6fa002ce9252bf6aceec78699b1fd5e00dc"
+      "expectedMutationSha256": "703f8535a8d71632e4392c27d45d454f871756152732f0a58eb0adc824a386a8"
     }
   ],
   "fixture": "prototypes/corridor/tools/test-vh-voice-current-controls.mjs",
