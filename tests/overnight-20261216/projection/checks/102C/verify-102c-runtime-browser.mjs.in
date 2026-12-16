@@ -1,0 +1,273 @@
+/**
+ * NIGHT-102C Real-Browser Runtime Verification (Chromium 153 + WebKit 26.6).
+ *
+ * Verifies the independently built NIGHT-102C static site (`KAIRO_SITE_DIR`, artifact
+ * 2af431d111a6...) and standalone HTML (`KAIRO_STANDALONE_HTML`, ce73f6214cd1...) over
+ * self-signed loopback HTTPS (Chromium SPKI trust + WebKit) with zero injected globals:
+ *   - Cold first load -> controlled online warm pass -> real HTTPS origin shutdown -> offline 200
+ *     with 0 post-shutdown requests and 0 non-picture HTTP errors;
+ *   - Live browser execution of composed contracts via `sentence-practice.mjs` & `modules/learning-core.mjs`:
+ *       1) `identityContract.entryId` (`entry:1307550:市場|しじょう`)
+ *       2) `identityContract.resolveOccurrenceReading` disambiguation (`しじょう`) AND mixed-reading abstention (`null`)
+ *       3) `learnerProjectionContract.project({ revlog })` removes revoked sole miss (`misses.length === 0`)
+ *          while retaining unrevoked miss & exact 7 G12 exports + 4-concern legacy `project({ events: [], sources: [] })`
+ *       4) All 6 green neighbors intact; zero `/contracts/` or off-origin requests;
+ *   - Intentional missing `modules/learning-core.mjs` HTTP 503 fails closed with base shell safe;
+ *   - Standalone single-request HTML executes the exact same composed contract checks in both engines.
+ */
+import assert from 'node:assert/strict';
+import { createHash, createPublicKey, generateKeyPairSync } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { createServer as createHttpsServer } from 'node:https';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { extname, join, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+
+const require = createRequire('@BUNKI_TOOLS@/package.json');
+const { chromium, webkit } = require('playwright-core');
+
+const SITE = resolve(process.env.KAIRO_SITE_DIR || '');
+const STANDALONE = resolve(process.env.KAIRO_STANDALONE_HTML || '');
+const OUT_JSON = resolve(process.env.KAIRO_OUT_JSON || '');
+if (!SITE || !existsSync(join(SITE, 'index.html'))) throw new Error('KAIRO_SITE_DIR required');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif',
+  '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.gz': 'application/gzip',
+  '.webmanifest': 'application/manifest+json', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg',
+  '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.ico': 'image/x-icon',
+};
+const EXPECTED_G12 = ['CONCERNS', 'FEEDBACK_CHANNELS', 'OBSERVATION_KINDS', 'ProjectionError', 'RETRIEVAL_KINDS', 'parseObservation', 'project'];
+
+function makeEphemeralTls() {
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const keyPem = privateKey.export({ type: 'pkcs8', format: 'pem' });
+  const spki = createHash('sha256').update(createPublicKey(privateKey).export({ type: 'spki', format: 'der' })).digest('base64');
+  const dir = mkdtempSync(join(tmpdir(), 'neon-102c-tls-'));
+  const keyFile = join(dir, 'key.pem');
+  writeFileSync(keyFile, keyPem, { mode: 0o600 });
+  const res = spawnSync('openssl', ['req', '-new', '-x509', '-days', '1', '-key', keyFile, '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1'], { encoding: 'utf8' });
+  rmSync(dir, { recursive: true, force: true });
+  if (res.status !== 0) throw new Error(`openssl failed: ${res.stderr}`);
+  return { key: keyPem, cert: res.stdout, spki };
+}
+
+function startServer(tls, { mode = 'site' } = {}) {
+  const requests = [];
+  let blocked = 0;
+  let closed = false;
+  const server = createHttpsServer({ key: tls.key, cert: tls.cert }, (req, res) => {
+    const p = decodeURIComponent((req.url || '/').split('?')[0]);
+    requests.push({ path: p, afterClose: closed });
+    if (mode === 'missing' && p === '/modules/learning-core.mjs') {
+      blocked += 1;
+      res.writeHead(503, { 'cache-control': 'no-store' });
+      res.end('unavailable');
+      return;
+    }
+    if (mode === 'standalone') {
+      if (p !== '/standalone.html') { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { 'cache-control': 'no-store', 'content-type': 'text/html; charset=utf-8' });
+      res.end(readFileSync(STANDALONE));
+      return;
+    }
+    const rel = p === '/' ? 'index.html' : p.replace(/^\/+/, '');
+    const file = resolve(SITE, rel);
+    if (!file.startsWith(SITE) || !existsSync(file)) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'cache-control': 'no-store', 'content-type': MIME[extname(file)] || 'application/octet-stream' });
+    res.end(readFileSync(file));
+  });
+  return new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(0, '127.0.0.1', () => ok({
+      base: `https://127.0.0.1:${server.address().port}`,
+      requests,
+      getBlocked: () => blocked,
+      shutdown: () => new Promise((done) => { closed = true; server.close(() => done()); server.closeAllConnections?.(); }),
+    }));
+  });
+}
+
+async function exerciseComposedContracts(page, { standalone = false } = {}) {
+  return page.evaluate(async (isStandalone) => {
+    const sp = isStandalone
+      ? (await import(window.__KAIRO_RECORD_RUNTIME_URL__)).sentencePractice
+      : await import('./sentence-practice.mjs');
+    const core = isStandalone ? null : await import('./modules/learning-core.mjs');
+    const idc = sp.identityContract;
+    const lpc = sp.learnerProjectionContract;
+    const tech = idc.resolveOccurrenceReading({
+      word: '市場',
+      tokens: [{ s: '市場', r: 'しじょう' }, { s: '拡大', r: 'かくだい' }],
+    });
+    const mixed = idc.resolveOccurrenceReading({
+      word: '市場',
+      tokens: [{ s: '市場', r: 'しじょう' }, { s: '市場', r: 'いちば' }],
+    });
+    const legacy = lpc.project({ events: [], sources: [] });
+    const t = 1765843200000;
+    const revUndone = lpc.project({
+      revlog: [
+        [t, 'word:着実', 1, 2, 1, 0.8, 1, 2, 0.2, 3],
+        [t + 1000, 'word:着実', 0, 0],
+      ],
+    });
+    const revKept = lpc.project({
+      revlog: [
+        [t, 'word:着実', 1, 2, 1, 0.8, 1, 2, 0.2, 3],
+        [t + 60000, 'word:着実', 1, 2, 1, 0.8, 1, 2, 0.2, 3],
+        [t + 61000, 'word:着実', 0, 1],
+      ],
+    });
+    return {
+      ready: document.body?.dataset?.ready === '1',
+      standalone: window.__CORRIDOR_STANDALONE__ === true,
+      swControlled: Boolean(navigator.serviceWorker?.controller),
+      aliases: core ? (idc === core.identityContract && lpc === core.learnerProjectionContract) : null,
+      entryId: idc.entryId({ seq: '1307550', spelling: '市場', reading: 'シジョウ' }),
+      techReading: tech?.reading ?? null,
+      mixedReading: mixed?.reading ?? null,
+      g12Exports: Object.keys(lpc).sort(),
+      legacyKeys: Object.keys(legacy).sort(),
+      revUndoneMisses: revUndone.evidence.revlog.misses.length,
+      revKeptMisses: revKept.evidence.revlog.misses.length,
+      greenNeighborsOk: [
+        typeof sp.masteryView === 'function',
+        Array.isArray(sp.DEPTH_ORDER),
+        typeof sp.checkSourceCloze === 'function',
+        typeof sp.checkSourceKanjiReading === 'function',
+        typeof sp.SOURCE_PRODUCTION_RUBRIC === 'object',
+        typeof sp.SOURCE_LISTENING_RUBRIC === 'object',
+      ].every(Boolean),
+    };
+  }, standalone);
+}
+
+function assertComposed(name, r, { standalone = false } = {}) {
+  assert.equal(r.ready, true, `${name}: ready`);
+  if (!standalone) assert.equal(r.aliases, true, `${name}: exact namespace alias`);
+  else assert.equal(r.standalone, true, `${name}: standalone flag`);
+  assert.equal(r.entryId, 'entry:1307550:市場|しじょう');
+  assert.equal(r.techReading, 'しじょう', `${name}: disambiguation`);
+  assert.equal(r.mixedReading, null, `${name}: mixed abstention`);
+  assert.deepEqual(r.g12Exports, EXPECTED_G12);
+  assert.deepEqual(r.legacyKeys, ['estimates', 'evidence', 'knowledge', 'live']);
+  assert.equal(r.revUndoneMisses, 0, `${name}: revoked sole miss removed`);
+  assert.equal(r.revKeptMisses, 1, `${name}: surviving miss retained when only second revoked`);
+  assert.equal(r.greenNeighborsOk, true);
+}
+
+async function runEngine(name, browserType, tls) {
+  const browser = await browserType.launch({
+    headless: true,
+    ...(name === 'chromium' ? { args: [`--ignore-certificate-errors-spki-list=${tls.spki}`] } : {}),
+  });
+  try {
+    const version = browser.version();
+    // 1. Site cold -> warm -> real origin shutdown offline
+    const srv = await startServer(tls, { mode: 'site' });
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    const pageErrors = [];
+    const httpErrors = [];
+    const offOrigin = [];
+    page.on('pageerror', (e) => pageErrors.push(String(e)));
+    page.on('response', (r) => {
+      const u = r.url();
+      if (!u.startsWith(srv.base) && !u.startsWith('blob:') && !u.startsWith('data:')) offOrigin.push(u);
+      if (r.status() >= 400) httpErrors.push([new URL(u).pathname, r.status()]);
+    });
+
+    await page.goto(`${srv.base}/index.html?entry=shelf`, { waitUntil: 'load' });
+    await page.waitForFunction('document.body?.dataset?.ready === "1"', null, { timeout: 30000 });
+    const cold = await exerciseComposedContracts(page);
+    assertComposed(`${name}-cold`, cold);
+    assert.equal(srv.requests.filter((r) => r.path.includes('/contracts/')).length, 0);
+
+    await page.evaluate(async () => {
+      await Promise.race([navigator.serviceWorker.ready, new Promise((_, rej) => setTimeout(() => rej(new Error('sw-timeout')), 20000))]);
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForFunction('document.body?.dataset?.ready === "1"', null, { timeout: 30000 });
+    const warmOnline = await exerciseComposedContracts(page);
+    assertComposed(`${name}-warmOnline`, warmOnline);
+    assert.equal(warmOnline.swControlled, true);
+
+    const beforeStopReqs = srv.requests.length;
+    const beforeStopErrs = httpErrors.length;
+    await srv.shutdown();
+
+    const offResp = await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction('document.body?.dataset?.ready === "1"', null, { timeout: 30000 });
+    const warmOffline = await exerciseComposedContracts(page);
+    assertComposed(`${name}-warmOffline`, warmOffline);
+    assert.equal(offResp?.status(), 200);
+    assert.equal(warmOffline.swControlled, true);
+    const reqsAfterStop = srv.requests.length - beforeStopReqs;
+    const offHttp = httpErrors.slice(beforeStopErrs);
+    const nonPicOffHttp = offHttp.filter(([p]) => !p.startsWith('/data/articles/pictures/'));
+    assert.equal(reqsAfterStop, 0);
+    assert.equal(nonPicOffHttp.length, 0, `${name}: non-pic offline errors: ${JSON.stringify(nonPicOffHttp)}`);
+    assert.equal(pageErrors.length, 0);
+    assert.equal(offOrigin.length, 0);
+    await ctx.close();
+
+    // 2. Missing core 503
+    const msrv = await startServer(tls, { mode: 'missing' });
+    const mctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 844 } });
+    const mpage = await mctx.newPage();
+    await mpage.goto(`${msrv.base}/index.html?entry=shelf`, { waitUntil: 'load' });
+    await mpage.waitForFunction('document.body?.dataset?.ready === "1"', null, { timeout: 30000 });
+    const missing = await mpage.evaluate(async () => {
+      try { await import('./sentence-practice.mjs'); return { failedClosed: false }; }
+      catch (err) { return { failedClosed: true, error: String(err?.message || err), ready: document.body?.dataset?.ready === '1' }; }
+    });
+    assert.equal(missing.failedClosed, true);
+    assert.equal(missing.ready, true);
+    assert.ok(msrv.getBlocked() >= 1);
+    await mctx.close();
+    await msrv.shutdown();
+
+    // 3. Standalone single-request HTML
+    const ssrv = await startServer(tls, { mode: 'standalone' });
+    const sctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 844 } });
+    const spage = await sctx.newPage();
+    const sErrs = [];
+    spage.on('pageerror', (e) => sErrs.push(String(e)));
+    await spage.goto(`${ssrv.base}/standalone.html?entry=shelf`, { waitUntil: 'load' });
+    await spage.waitForFunction('document.body?.dataset?.ready === "1"', null, { timeout: 30000 });
+    const standalone = await exerciseComposedContracts(spage, { standalone: true });
+    assertComposed(`${name}-standalone`, standalone, { standalone: true });
+    assert.equal(ssrv.requests.length, 1);
+    assert.equal(sErrs.length, 0);
+    await sctx.close();
+    await ssrv.shutdown();
+
+    return {
+      engine: name, version, cold, warmOnline, warmOffline,
+      offlineStatus: offResp?.status(), reqsAfterStop,
+      nonPicOffHttpCount: nonPicOffHttp.length,
+      lazyPicOff503Count: offHttp.length - nonPicOffHttp.length,
+      missing, standalone: { requests: ssrv.requests.length, ...standalone },
+    };
+  } finally {
+    await browser.close();
+  }
+}
+
+const tls = makeEphemeralTls();
+const report = {
+  timestamp: new Date().toISOString(),
+  site: SITE,
+  standalone: STANDALONE,
+  chromium: await runEngine('chromium', chromium, tls),
+  webkit: await runEngine('webkit', webkit, tls),
+};
+writeFileSync(OUT_JSON, JSON.stringify(report, null, 2), { mode: 0o600 });
+console.log('NIGHT_102C_BROWSER_RUNTIME_OK', JSON.stringify({
+  chromium: { ver: report.chromium.version, off200: report.chromium.offlineStatus, netAfter: report.chromium.reqsAfterStop, nonPic: report.chromium.nonPicOffHttpCount, lazyPic: report.chromium.lazyPicOff503Count, tech: report.chromium.warmOffline.techReading, mixed: report.chromium.warmOffline.mixedReading, undone: report.chromium.warmOffline.revUndoneMisses, kept: report.chromium.warmOffline.revKeptMisses, missClosed: report.chromium.missing.failedClosed, saReqs: report.chromium.standalone.requests },
+  webkit: { ver: report.webkit.version, off200: report.webkit.offlineStatus, netAfter: report.webkit.reqsAfterStop, nonPic: report.webkit.nonPicOffHttpCount, lazyPic: report.webkit.lazyPicOff503Count, tech: report.webkit.warmOffline.techReading, mixed: report.webkit.warmOffline.mixedReading, undone: report.webkit.warmOffline.revUndoneMisses, kept: report.webkit.warmOffline.revKeptMisses, missClosed: report.webkit.missing.failedClosed, saReqs: report.webkit.standalone.requests },
+}));
