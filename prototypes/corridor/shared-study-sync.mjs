@@ -142,7 +142,9 @@ export function createSharedStudySync(config = {}) {
       initialSyncDone = true;
       nextMaintenanceAt = now() + MAINTENANCE_INTERVAL_MS;
     } else if (result.state === 'pending' && !result.error) {
-      if (nextMaintenanceAt === null) nextMaintenanceAt = now() + MAINTENANCE_INTERVAL_MS;
+      networkFailures = 0;
+      initialSyncDone = true;
+      nextMaintenanceAt = now() + MAINTENANCE_INTERVAL_MS;
     } else {
       if (result.state !== 'paused' && result.state !== 'offline') nextMaintenanceAt = null;
       return;

@@ -881,3 +881,131 @@ test('Row 119 (M30): focus or pageshow during an unresolved 15-minute POST fires
     mock.timers.reset();
   }
 });
+
+test('Row 119 (M33): a second local write landing during a due 15-minute POST rolls nextMaintenanceAt forward so no burst fires at +26ms', async () => {
+  const period = 15 * 60 * 1000;
+  mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
+  let d;
+  try {
+    let pendingPost = null;
+    const target = new EventTarget();
+    const rows = [];
+    const requests = [];
+    const bodies = [];
+    let sequence = 0;
+    const scope = {
+      learner: 'test-row119-m33',
+      environment: 'test-row119-m33',
+      installation: 'test-m33-due-second-write',
+    };
+    const request = async (url, init = {}) => {
+      requests.push({ method: init.method || 'GET', path: new URL(url).pathname });
+      let reply;
+      if (init.method === 'POST') {
+        bodies.push(init.body);
+        const body = JSON.parse(init.body);
+        for (const row of body.events) {
+          if (!rows.some((r) => r.event.id === row.event.id)) {
+            rows.push({ ...row, seq: rows.length + 1, rt: Date.now(), authority: 'device' });
+          }
+        }
+        if (pendingPost) {
+          const hook = pendingPost;
+          pendingPost = null;
+          hook.stored.resolve();
+          await hook.resume.promise;
+        }
+        reply = {
+          scope,
+          head: rows.length,
+          acks: body.events.map(({ event, bodyHash }) => ({
+            id: event.id,
+            bodyHash,
+            seq: rows.find((r) => r.event.id === event.id).seq,
+          })),
+        };
+      } else {
+        reply = {
+          scope,
+          head: rows.length,
+          events: rows.filter((r) => r.seq > Number(new URL(url).searchParams.get('after'))),
+        };
+      }
+      const res = new Response(JSON.stringify(reply), { status: 200 });
+      Object.defineProperty(res, 'url', { value: url });
+      return res;
+    };
+    const sync = createSharedStudySync({
+      origin: 'https://synthetic.invalid',
+      getCredential: () => 'synthetic-only',
+      fetch: request,
+      eventTarget: target,
+      online: () => true,
+      visible: () => true,
+      automatic: true,
+      permits: { isPaired: () => true, reserve: async () => {} },
+      transportOptions: { maxRetries: 0 },
+    });
+    const adapter = await createBunkiStudyAdapter({
+      content,
+      storage: createMemoryAdapter(),
+      identity: { ...scope, mode: 'fresh' },
+      transport: sync,
+      ...sync.hooks,
+      uuid: () => `test-m33-${++sequence}`,
+    });
+    d = { sync, adapter };
+    await sync.attach(adapter);
+    const ts = Date.now();
+    const permitEvent = {
+      v: 4,
+      id: '@server:1',
+      learner: scope.learner,
+      install: '@server',
+      dseq: 1,
+      base: 0,
+      ts,
+      epoch: 0,
+      policy: 'nsrs-policy-v1',
+      type: 'permit-grant',
+      data: { install: scope.installation, permitIds: ['m33-p1', 'm33-p2'], ...dayBounds(ts, 'Asia/Tokyo') },
+    };
+    rows.push({ seq: 1, rt: ts, authority: 'server', event: permitEvent, bodyHash: payloadHash(permitEvent) });
+    assert.equal((await sync.synchronize()).state, 'up-to-date');
+
+    const grade = async (idx, rating) => {
+      const attempt = adapter.backend.snapshotAttempt(catalog[idx].taskKey);
+      const preview = adapter.backend.preview(attempt, 1800);
+      assert.equal((await adapter.backend.submitCommand(preview.intents[rating])).kind, 'durable');
+    };
+
+    const postHook = (pendingPost = { stored: Promise.withResolvers(), resume: Promise.withResolvers() });
+    await grade(0, 3);
+    mock.timers.tick(period);
+    mock.timers.tick(25);
+    await postHook.stored.promise;
+
+    // Second local grade lands while first receipt is still unresolved.
+    await grade(1, 4);
+    postHook.resume.resolve();
+    await sync.drain();
+    assert.equal((await adapter.store.status()).pending, 1);
+
+    const seen = requests.length;
+    mock.timers.tick(1);
+    mock.timers.tick(25);
+    await sync.drain();
+    assert.equal(requests.length, seen, 'second grade must stay local until next 15-min cadence or explicit sync');
+    assert.equal(bodies.length, 1);
+    assert.equal((await adapter.store.status()).pending, 1);
+
+    // Explicit manual sync still flushes the second grade cleanly.
+    assert.equal((await sync.synchronize()).state, 'up-to-date');
+    assert.equal((await adapter.store.status()).pending, 0);
+    assert.equal(bodies.length, 2);
+  } finally {
+    d?.sync.dispose();
+    d?.adapter.backend.dispose();
+    mock.timers.reset();
+  }
+});
