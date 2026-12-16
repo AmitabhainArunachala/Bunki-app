@@ -166,6 +166,7 @@ try {
     'sky/star6/sky-web.js',
     'sky/star7/sky-world.js',
     'sky/star7/wall.js',
+    'sky/kyoto/kyoto.mjs',
     'shared-study-boot.mjs',
     'shared-study-pairing.mjs',
     'shared-study-paired-host.mjs',
