@@ -1,0 +1,98 @@
+import { createHash } from 'node:crypto';
+
+const GIT_ID = /^[0-9a-f]{40}$/;
+const SHA256 = /^[0-9a-f]{64}$/;
+
+const reject = (message) => {
+  throw new Error(message);
+};
+
+function parseTree(tree) {
+  if (typeof tree !== 'string' || tree.length === 0 || tree[tree.length - 1] !== '\0') {
+    reject('tree must be nonempty NUL-terminated ls-tree output');
+  }
+
+  const historical = new Map();
+  let start = 0;
+  while (start < tree.length) {
+    const end = tree.indexOf('\0', start);
+    const entry = tree.slice(start, end);
+    if (entry === '') reject('tree contains an empty entry');
+
+    const tab = entry.indexOf('\t');
+    if (tab < 0) reject('malformed tree entry');
+    const header = entry.slice(0, tab);
+    const path = entry.slice(tab + 1);
+    const prefix = '100644 blob ';
+    if (!header.startsWith(prefix)) reject('tree entry is not a regular 100644 blob');
+
+    const id = header.slice(prefix.length);
+    if (!GIT_ID.test(id) || path === '') reject('malformed tree entry');
+    if (historical.has(path)) reject('duplicate historical path');
+
+    historical.set(path, id);
+    start = end + 1;
+  }
+  return historical;
+}
+
+function validateChanges(changes, historical) {
+  if (!Array.isArray(changes)) reject('changes must be an array');
+
+  const approved = new Map();
+  const ordered = [];
+  for (const change of changes) {
+    if (change === null || typeof change !== 'object' || Array.isArray(change)) {
+      reject('malformed change');
+    }
+    const { path, before, after, sha256 } = change;
+    if (typeof path !== 'string' || path === '') reject('malformed change path');
+    if (typeof before !== 'string' || !GIT_ID.test(before)) reject('malformed before ID');
+    if (typeof after !== 'string' || !GIT_ID.test(after)) reject('malformed after ID');
+    if (typeof sha256 !== 'string' || !SHA256.test(sha256)) reject('malformed SHA-256');
+    if (before === after) reject('successor ID must differ from original ID');
+    if (approved.has(path)) reject('duplicate approved path');
+    if (!historical.has(path) || historical.get(path) !== before) {
+      reject('approved predecessor does not match the historical tree');
+    }
+
+    const row = { path, before, after, sha256 };
+    approved.set(path, row);
+    ordered.push(row);
+  }
+  return { approved, ordered };
+}
+
+export function assertStudySuccessor({ changes, tree, work, index, others, read }) {
+  const historical = parseTree(tree);
+  const { approved, ordered } = validateChanges(changes, historical);
+
+  const expected = ordered
+    .map(({ path, before, after }) => `:100644 100644 ${before} ${after} M\t${path}\n`)
+    .join('');
+  if (typeof index !== 'string' || index !== expected) reject('index differs from the approved change');
+  if (typeof work !== 'string' || work !== expected) reject('working tree differs from the approved change');
+  if (others !== '') reject('untracked paths are not allowed');
+  if (typeof read !== 'function') reject('read must be a function');
+
+  for (const [path, historicalId] of historical) {
+    const bytes = read(path);
+    if (!(bytes instanceof Uint8Array)) reject('read must return raw bytes');
+
+    const blob = createHash('sha1')
+      .update('blob ' + bytes.byteLength + '\0')
+      .update(bytes)
+      .digest('hex');
+    const change = approved.get(path);
+    if (change) {
+      if (blob !== change.after) reject('working blob ID differs from the approved successor');
+      if (createHash('sha256').update(bytes).digest('hex') !== change.sha256) {
+        reject('working bytes differ from the approved SHA-256');
+      }
+    } else if (blob !== historicalId) {
+      reject('unchanged file differs from the historical blob');
+    }
+  }
+
+  return true;
+}
