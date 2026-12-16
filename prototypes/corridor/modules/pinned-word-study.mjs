@@ -138,17 +138,19 @@ function scored(attempt, task) {
     attempt.base >= 0 && record(attempt.hesitation);
 }
 
-// The engine keeps whichever card stood last, also an untouched front that only moved up after a grade.
-// Such a front yields to the word the learner asks for: its card stays due and its lookups are in the journal.
-// An answer already shown for another card is never replaced.
-function otherCard(raw, taskKey) {
+// The engine keeps whichever card stood last. Its record (savePendingAttempt) does not say whether the learner opened
+// that front or it moved up after a grade, so an untouched front yields only to the learner's own second press.
+// A card of which anything was recorded (its answer shown, or a lookup bound to the attempt) is never replaced.
+function otherCard(raw, taskKey, backend) {
   return safely(() => {
-    const saved = JSON.parse(raw);
-    return saved.v === 1 && text(saved.taskKey) && saved.taskKey !== taskKey && saved.attempt?.taskKey === saved.taskKey &&
-      typeof saved.revealed === 'boolean' ? (saved.revealed ? 'answer' : 'front') : null;
+    const saved = JSON.parse(raw), { attempt } = saved, { captures } = backend.readProjection();
+    if (saved.v !== 1 || !text(saved.taskKey) || saved.taskKey === taskKey || attempt.taskKey !== saved.taskKey ||
+        !text(attempt.id) || typeof saved.revealed !== 'boolean' || !Array.isArray(captures)) return null;
+    return saved.revealed || captures.some(c => c.attemptId === attempt.id) ? 'begun' : 'front';
   });
 }
-const free = (raw, taskKey) => raw === null || raw === '' || otherCard(raw, taskKey) === 'front';
+let leaving = null; // the word asked for and the exact front the learner was told about
+const free = (raw, taskKey, backend) => raw === null || raw === '' || otherCard(raw, taskKey, backend) === 'front';
 const heldCard = (invoker, { learner, installation }) => invoker.ownerDocument.defaultView.localStorage.getItem(
   `bunki-shared-study:appearance:nihongo.pregrade-attempt.v1:${learner}:${installation}`);
 
@@ -158,7 +160,7 @@ function pendingId({ backend, preferences, now, pinnedStudy }, { task, projectio
   const install = backend.installation || backend.status?.().installation;
   if (!text(learner) || !text(install)) return false;
   const raw = preferences.getItem(`nihongo.pregrade-attempt.v1:${learner}:${install}`);
-  if (free(raw, task.taskKey)) return null;
+  if (free(raw, task.taskKey, backend)) return null;
   if (typeof raw !== 'string') return false;
   const saved = JSON.parse(raw), a = saved.attempt;
   if (saved.v !== 1 || saved.taskKey !== task.taskKey || saved.practice !== false || saved.learnAhead !== false ||
@@ -199,7 +201,7 @@ export function validPinnedReturn(frame) {
 
 // The journal can repaint before requestNewCards resolves, and openDeck can defer
 // depart to a view transition. Hold this one button until departure or failure.
-async function requestStudy({ deps, invoker, adapter, platform, target, live, read, open }) {
+async function requestStudy({ deps, invoker, adapter, platform, target, held, live, read, open }) {
   const { sheet, node } = deps, { backend } = adapter;
   const label = invoker.textContent, deadline = Date.now() + 8000;
   let finished = false, cancelled = false, timer;
@@ -227,7 +229,7 @@ async function requestStudy({ deps, invoker, adapter, platform, target, live, re
   };
   const current = () => {
     if (cancelled || Date.now() >= deadline || !guard(node) || !canRequest(adapter, platform)) return null;
-    return free(heldCard(invoker, adapter.identity), target.taskKey) && read();
+    return heldCard(invoker, adapter.identity) === held && free(held, target.taskKey, backend) && read();
   };
   const ready = () => {
     const result = checkQueues(target, backend, current());
@@ -298,8 +300,15 @@ export function readerPinnedAction(deps) {
       let home;
       const canReturn = () => S.navigationReturns.at(-1) === home && home.stack === stack && home.destination === 'deckplay' &&
         S.view === 'deckplay' && S.deckPlay === target.deckId && source(home)?.key === saved.key;
+      // The unfinished card as it stood at the press. Another tab may open one while this visit is on its way.
+      // Once opened, the slot holds this word's own card: a frame drawn again finds its visit still current.
+      const held = safely(() => heldCard(invoker, identity));
+      const undisturbed = () => {
+        const raw = heldCard(invoker, identity);
+        return raw === held || JSON.parse(raw).taskKey === taskKey;
+      };
       const isCurrent = mounted => safely(() => mounted === adapter && bound() && canReturn() &&
-        isPinned(intentJournal.readProjection(), taskKey));
+        undisturbed() && isPinned(intentJournal.readProjection(), taskKey));
       const open = (ready, finish) => {
         const depart = id => {
           if (home) return false;
@@ -322,7 +331,11 @@ export function readerPinnedAction(deps) {
       };
       const live = () => connected() && adapter.platform === platform && sameWord();
       if (!live()) return;
-      if (otherCard(safely(() => heldCard(invoker, identity)), taskKey) === 'answer') return deps.unavailable('answer-open');
+      const other = otherCard(held, taskKey, backend);
+      if (other === 'begun') return deps.unavailable('card-begun');
+      const told = `${taskKey}\n${held}`, agreed = leaving === told;
+      leaving = other === 'front' && !agreed ? told : null;
+      if (leaving) return deps.unavailable('card-waiting');
       const eligible = () => safely(() => checkQueues(target, backend, read()));
       const now = eligible();
       if (now?.entry) {
@@ -333,7 +346,7 @@ export function readerPinnedAction(deps) {
           return false;
         });
       } else if (!first.entry) {
-        void requestStudy({ deps, invoker, adapter, platform, target, live, read, open });
+        void requestStudy({ deps, invoker, adapter, platform, target, held, live, read, open });
       } else deps.unavailable();
     });
   });

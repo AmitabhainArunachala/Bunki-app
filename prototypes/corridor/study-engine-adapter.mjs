@@ -184,7 +184,8 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
         const entry = liveEntry(review.taskKey);
         if (entry && !review.undoneAt && inDeck(entry, deckId)) lastReviewedAt = Math.max(lastReviewedAt, review.at);
       }
-      return {lastReviewedAt,due,fresh,total:due+fresh,words:new Set(all.map(e=>e.noteGuid)).size,
+      const everyDue=backend.queue().filter(e=>projection.introductions[e.taskKey]).length;
+      return {lastReviewedAt,due,everyDue,fresh,total:due+fresh,words:new Set(all.map(e=>e.noteGuid)).size,
         begun:new Set(all.filter(e=>projection.introductions[e.taskKey]).map(e=>e.noteGuid)).size,authority:'shared-v4'};
     },
     async missedTerms(deckId,since=0) {

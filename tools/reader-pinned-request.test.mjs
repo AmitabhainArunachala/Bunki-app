@@ -252,38 +252,123 @@ function stayed(c, before = {}) {
   assert.deepEqual(c.projection.attempts, {});
   assert.deepEqual(c.projection.introductions, before);
 }
-const held = (revealed) =>
+const held = (revealed, id = 'a', key = 'other') =>
   JSON.stringify({
     v: 1,
-    taskKey: 'other',
-    attempt: { id: 'a', taskKey: 'other' },
+    taskKey: key,
+    attempt: { id, taskKey: key },
     revealed,
     practice: false,
     learnAhead: false,
   });
-test('an untouched front of another card does not close the door', async () => {
+// The first press only says that another card waits; nothing is requested, opened or replaced by it.
+const pressTwice = async (c) => {
+  const reasons = [],
+    { unavailable } = c.deps;
+  c.deps.unavailable = (why) => reasons.push(why);
+  c.press(c.action());
+  await next();
+  assert.deepEqual(reasons, ['card-waiting']);
+  assert.equal(c.log.reserve, 0);
+  assert.equal(c.control.pending, held(false));
+  stayed(c);
+  c.deps.unavailable = unavailable;
+  c.press(c.action());
+};
+test('an untouched front of another card yields to the second press only', async () => {
   const c = setup();
   c.control.pending = held(false);
-  c.press(c.action());
+  c.projection.captures = [{ attemptId: 'someone-else' }];
+  await pressTwice(c);
   c.finish();
   await next();
   await next();
   assert.equal(c.log.reserve, 1);
   assert.equal(c.log.moves.length, 1);
   assert.equal(c.log.alerts, 0);
+  assert.equal(c.control.pending, held(false), 'the page itself never writes the slot');
 });
-test('a shown answer of another card stays, and the button says why', async () => {
+for (const [what, revealed, captures] of [
+  ['a shown answer', true, []],
+  ['a front with a lookup', false, [{ attemptId: 'a' }]],
+])
+  test(what + ' of another card stays, and the button says why', async () => {
+    const c = setup(),
+      reasons = [];
+    c.deps.unavailable = (why) => reasons.push(why);
+    c.projection.captures = captures;
+    c.control.pending = held(revealed);
+    c.press(c.action());
+    c.finish();
+    await next();
+    await next();
+    assert.deepEqual(reasons, ['card-begun']);
+    assert.equal(c.log.reserve, 0);
+    assert.equal(c.control.pending, held(revealed));
+    stayed(c);
+  });
+for (const [what, later] of [
+  ['a new front', held(false, 'b')],
+  ['its answer shown', held(true)],
+  ['a front of a third card', held(false, 'c', 'third')],
+  ['an emptied slot', null],
+])
+  test('a late reply never opens over ' + what, async () => {
+    const c = setup();
+    c.projection.captures = [];
+    c.control.pending = held(false);
+    await pressTwice(c);
+    await next();
+    assert.equal(c.log.reserve, 1);
+    c.control.pending = later;
+    c.finish();
+    await next();
+    await next();
+    stayed(c);
+    assert.equal(c.control.pending, later);
+    assert.ok(c.log.alerts > 0);
+  });
+test('the word given once does not cover a front the learner was not told about', async () => {
   const c = setup(),
     reasons = [];
+  c.projection.captures = [];
   c.deps.unavailable = (why) => reasons.push(why);
-  c.control.pending = held(true);
-  c.press(c.action());
+  for (const id of ['x', 'y']) {
+    c.control.pending = held(false, id);
+    c.press(c.action());
+    await next();
+  }
+  assert.deepEqual(reasons, ['card-waiting', 'card-waiting']);
+  assert.equal(c.log.reserve, 0);
+  stayed(c);
+});
+test('a lookup made on the waiting front while the reply is on its way keeps that front', async () => {
+  const c = setup();
+  c.projection.captures = [];
+  c.control.pending = held(false);
+  await pressTwice(c);
+  await next();
+  c.projection.captures.push({ attemptId: 'a' });
   c.finish();
   await next();
   await next();
-  assert.deepEqual(reasons, ['answer-open']);
-  assert.equal(c.log.reserve, 0);
   stayed(c);
+  assert.equal(c.control.pending, held(false));
+});
+test('an opened visit ends when another card takes the slot, and survives its own card in it', async () => {
+  const c = setup();
+  c.projection.captures = [];
+  c.control.pending = held(false);
+  await pressTwice(c);
+  c.finish();
+  await next();
+  await next();
+  const { pinnedStudy } = c.log.moves[0];
+  assert.equal(pinnedStudy.isCurrent(c.adapter), true);
+  c.control.pending = held(false, 'b');
+  assert.equal(pinnedStudy.isCurrent(c.adapter), false);
+  c.control.pending = held(false, 'mine', taskKey);
+  assert.equal(pinnedStudy.isCurrent(c.adapter), true);
 });
 test('a newly paired Reader can explicitly request exactly its pinned word without opening a different task', async () => {
   const c = setup(),
