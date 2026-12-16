@@ -974,6 +974,10 @@ export function createSpeakRoom(host) {
     box.setAttribute('aria-label', t('先生から続けている文と質問', 'The sentence and question carried from the tutor'));
     box.append(el('p', 'speak-quiet-line', t('選んだ文', 'Selected sentence')));
     const quote = el('p', 'speak-quiet-line speak-inquiry-quote', st.scene.source.quote);
+    if (st.scene.source.sourceKind === 'bundled-passage') {
+      const { sourceKind, sourceId, sourceDigest, unit, start, end } = st.scene.source;
+      Object.defineProperty(quote, 'bundledVoiceQuote', { value: Object.freeze({ sourceKind, sourceId, sourceDigest, unit, start, end }) });
+    }
     quote.lang = 'ja';
     box.append(quote);
     if (st.scene.question) {
