@@ -567,6 +567,7 @@ const CORE_BUILD = [
   'packages/ai/package.json',
   'packages/domain/package.json',
   'scripts/build-reading-module.mjs',
+  'scripts/corridor-zod-jitless.ts',
 ];
 const DOMAIN_SHARED = [
   'packages/domain/src/events/shared.ts',
