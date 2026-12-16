@@ -320,29 +320,22 @@ function place() {
   const right = low ? Math.max(4, innerWidth - bug.right) : 14;
   rail.style.setProperty('--pl-right', `${Math.round(right)}px`);
 
-  // The inset sets the line's wrapping. Measure the whole rail, including OK, once for all candidate heights.
+  // The sky switch marks the whole street row, including the lanes beside it.
   const sky = document.querySelector('#bunki-sky-switch');
   const style = sky && !intro.hidden && !sky.hidden && getComputedStyle(sky);
   const sw = style && style.display !== 'none' && style.visibility === 'visible' && style.opacity !== '0'
     ? sky.getBoundingClientRect() : null;
-  const box = sw?.width && sw.height && sw.top >= innerHeight / 2 && sw.top < innerHeight
-    ? rail.getBoundingClientRect() : null;
-  let raisedForIntro = false;
-  const clearSky = (bottom) => {
-    const edge = innerHeight - Math.round(bottom);
-    if (box && box.left < sw.right && box.right > sw.left && edge - box.height < sw.bottom && edge > sw.top) {
-      raisedForIntro = true;
-      return Math.ceil(innerHeight - sw.top + 8);
-    }
-    return bottom;
-  };
-  let bottom = clearSky(base);
+  const rowInset = sw?.width && sw.height && sw.right > 0 && sw.left < innerWidth &&
+    sw.top >= innerHeight / 2 && sw.top < innerHeight && intro.offsetHeight
+    ? Math.ceil(innerHeight - sw.top + 8) : 0;
+  const raisedForIntro = rowInset > Math.round(base);
+  let bottom = raisedForIntro ? rowInset : base;
   for (let step = 0; step < 4; step += 1) {
     const x = innerWidth - right - 22, y = innerHeight - bottom - 22;
     const under = document.elementsFromPoint(x, y).find((n) => !root.contains(n));
     const control = under?.closest?.('button, a[href], [role="button"]');
     if (!control || !fixedChrome(control)) break;
-    bottom = clearSky(bottom + 52);
+    bottom += 52;
   }
   rail.style.setProperty('--pl-bottom', `${Math.round(bottom)}px`);
   return raisedForIntro;
