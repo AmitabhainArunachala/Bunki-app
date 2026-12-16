@@ -412,8 +412,12 @@ try {
       throw Error('pinned-study-unavailable');
     }
   } else if(['1','due'].includes(params.get('start')))disposeStart=startWhenReady({app,root,module:initialModule,
-    // A door that promised reviews never opens on a new card: without one the front page stays.
-    ready:()=>params.get('start')!=='due'||backend.queue({module:initialModule}).some(entry=>backend.readProjection().introductions[entry.taskKey])});
+    // A door that promised reviews never opens on a new card: unless one leads the queue the front page stays.
+    ready:()=>{
+      if(params.get('start')!=='due')return true;
+      const [first]=backend.queue({module:initialModule});
+      return Boolean(first&&backend.readProjection().introductions[first.taskKey]);
+    }});
   if(startAutoStage)void startAutoStage({onlyIfIdle:true});
   window.bunkiSharedStudy=Object.freeze({app,backend:adapter.backend,intentJournal:adapter.intentJournal??platform.intentJournal??null,store:adapter.store,catalog,dictionary,dictionaryOfflineState:dictOfflineState});
   // Hand the authenticated BUILD and canonical grammar records to the parent

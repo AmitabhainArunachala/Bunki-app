@@ -119,7 +119,7 @@ test('viewport observer follows a settled new card only and disposes pending cal
 test('a door that starts the sitting presses the start once, when the engine enables it', () => {
   const stage = (options = {}) => {
     const hands = new Map();
-    const button = { disabled: true, clicks: 0, click: () => button.clicks++ };
+    const button = { disabled: !options.open, clicks: 0, click: () => button.clicks++ };
     const at = { button, dialog: null, cleared: 0, stopped: 0 };
     const on = (type, fn) => hands.set(type, fn);
     const off = (type) => hands.delete(type);
@@ -140,7 +140,7 @@ test('a door that starts the sitting presses the start once, when the engine ena
     };
     const doc = {
       defaultView: win,
-      visibilityState: 'visible',
+      visibilityState: options.hidden ? 'hidden' : 'visible',
       addEventListener: on,
       removeEventListener: off,
     };
@@ -165,6 +165,11 @@ test('a door that starts the sitting presses the start once, when the engine ena
     at.change();
     return at.pressed.clicks;
   };
+  assert.equal(stage({ open: true }).pressed.clicks, 1, 'an open start is pressed at once');
+  assert.equal(stage({ open: true, hidden: true }).pressed.clicks, 0, 'never on a hidden page');
+  for (const module of [null, undefined, 'all']) {
+    assert.equal(open(stage({ state: { module } })), 0, `${module}: not the deck asked for`);
+  }
   const plain = stage();
   assert.equal(plain.pressed.clicks, 0, 'a shut start is not pressed');
   assert.equal(open(plain), 1, 'exactly one press when it opens');
