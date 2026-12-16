@@ -188,14 +188,54 @@ export function createStudyVoiceBridge({
   onWake = pageWakes(globalThis),
 } = {}) {
   let disposed = false;
-  let storeOff = false;
+  // The one device read that outlived its bound. While it is still outstanding no new database read starts; a
+  // warm in-page hit is still served, and the marker clears as soon as that read settles, not for the whole page.
+  let stalledRead = null;
   const inflight = new Set();
   const saving = new Map();
-  // key -> { key, reply, cancelled }: the one live request per clip, shared by prefetch + foreground speak.
+  // key -> { key, reply, cancelled, controller }: the one live request per clip, shared by prefetch + foreground speak.
   const flights = new Map();
 
+  const beginRead = (work) => (stalledRead ? null : Promise.resolve().then(work));
+  function noteStalled(read) {
+    stalledRead = read;
+    const clear = () => {
+      if (stalledRead === read) stalledRead = null;
+    };
+    read.then(clear, clear);
+  }
+  const localReply = (clip) =>
+    withRawBytes(
+      {
+        ok: true,
+        contentType: clip.contentType || 'audio/mpeg',
+        voice: clip.voiceId ?? null,
+        cache: 'local',
+      },
+      clip.bytes,
+    );
+  const sameBytes = (left, right) => {
+    if (!(left instanceof Uint8Array) || !(right instanceof Uint8Array) || left.length !== right.length) return false;
+    for (let at = 0; at < left.length; at += 1) if (left[at] !== right[at]) return false;
+    return true;
+  };
+  const withOfflineReady = (reply, ready) => {
+    if (!reply || typeof reply !== 'object') return reply;
+    const out = { ...reply, offlineReady: ready === true };
+    if (reply.rawBytes instanceof Uint8Array) withRawBytes(out, reply.rawBytes);
+    return out;
+  };
+  function durableMatches(kept, reply) {
+    return (
+      !!kept &&
+      kept.bytes instanceof Uint8Array &&
+      sameBytes(kept.bytes, reply?.rawBytes) &&
+      String(kept.contentType || '') === String(reply?.contentType || '')
+    );
+  }
+
   function keep(key, bytes, contentType, voiceId) {
-    if (!clips || storeOff || !key) return;
+    if (!clips || !key) return;
     try {
       const save = Promise.resolve(clips.put(key, { bytes, contentType, voiceId }))
         .catch(() => {})
@@ -243,16 +283,7 @@ export function createStudyVoiceBridge({
       }
       if (!bytes.length) return failure('invalid-response');
       const voice = response.headers.get('X-NSRS-Audio-Voice-Id') || null;
-      if (key && !storeOff) {
-        keep(key, bytes, contentType, voice);
-        if (!needBase64 && saving.has(key)) {
-          try {
-            await saving.get(key);
-          } catch {
-            /* best effort */
-          }
-        }
-      }
+      if (key) keep(key, bytes, contentType, voice);
       if (disposed) return failure('aborted');
       if (over()) return failure('voice-timeout');
       const cache = response.headers.get('X-NSRS-Audio-Cache');
@@ -312,8 +343,34 @@ export function createStudyVoiceBridge({
     );
   }
 
+  /** A background prefetch reports ready only once a fresh device read proves the saved row, bytes and media type. */
+  async function finishPrefetch(key, reply) {
+    let ready = false;
+    if (reply?.ok === true && key && clips && typeof clips.readDurable === 'function') {
+      const save = saving.get(key);
+      if (save) {
+        try {
+          await save;
+        } catch {
+          /* a write that failed or went missing is simply not ready */
+        }
+      }
+      if (!disposed) {
+        const read = beginRead(() => clips.readDurable(key));
+        if (read) {
+          const kept = await settled(() => read, storeWaitMs);
+          if (kept === NO_ANSWER) noteStalled(read);
+          else ready = durableMatches(kept, reply);
+        }
+      }
+    }
+    if (disposed) return failure('aborted');
+    return withOfflineReady(reply, ready);
+  }
+
   function runSpeak(target, speechInput, { background = false, signal: externalSignal = null } = {}) {
-    if (disposed) return Promise.resolve(failure('aborted'));
+    const answer = (reply) => (background ? withOfflineReady(reply, reply?.offlineReady === true) : reply);
+    if (disposed) return Promise.resolve(answer(failure('aborted')));
     if (!background) {
       try {
         onBeforeSpeak?.();
@@ -322,7 +379,7 @@ export function createStudyVoiceBridge({
       }
     }
     if (typeof target !== 'string' || (!isVoiceKey(target) && !CARD_GUID.test(target))) {
-      return Promise.resolve(failure('not-speakable'));
+      return Promise.resolve(answer(failure('not-speakable')));
     }
     const needBase64 = !background;
     const controller = new AbortController();
@@ -346,7 +403,7 @@ export function createStudyVoiceBridge({
     if (externalSignal) {
       if (externalSignal.aborted) {
         inflight.delete(controller);
-        return Promise.resolve(failure('aborted'));
+        return Promise.resolve(answer(failure('aborted')));
       }
       externalSignal.addEventListener('abort', onExternalAbort, { once: true });
     }
@@ -370,7 +427,7 @@ export function createStudyVoiceBridge({
     const over = () => disposed || late || now() >= due;
     const work = (async () => {
       let key = null;
-      if (clips && !storeOff) {
+      if (clips) {
         try {
           key = clipKeyForSpeak(target, speechInput);
         } catch {
@@ -378,43 +435,24 @@ export function createStudyVoiceBridge({
         }
       }
       if (key) {
-        // Fast synchronous in-memory hit (zero IndexedDB round-trip).
+        // Fast synchronous in-memory hit (zero IndexedDB round-trip), still served while a cold read is stuck.
         const peeked = typeof clips.peek === 'function' ? clips.peek(key) : null;
         if (peeked?.bytes instanceof Uint8Array && peeked.bytes.length) {
           if (disposed) return failure('aborted');
           if (over()) return failure('voice-timeout');
-          return withRawBytes(
-            {
-              ok: true,
-              contentType: peeked.contentType || 'audio/mpeg',
-              ...(needBase64 ? { bytes: base64Bytes(peeked.bytes) } : {}),
-              voice: peeked.voiceId ?? null,
-              cache: 'local',
-            },
-            peeked.bytes,
-          );
+          return formatReply(localReply(peeked), needBase64);
         }
         // If clip store index is already loaded and confirms key is absent, skip IDB wait completely.
         const knownAbsent = typeof clips.isReady === 'function' && clips.isReady() && !clips.has?.(key);
         if (!knownAbsent) {
-          const kept = await settled(() => clips.get(key), storeWaitMs);
-          if (kept === NO_ANSWER) {
-            storeOff = true;
-            key = null;
-          } else if (kept?.bytes instanceof Uint8Array && kept.bytes.length) {
-            if (disposed) return failure('aborted');
-            return over()
-              ? failure('voice-timeout')
-              : withRawBytes(
-                  {
-                    ok: true,
-                    contentType: kept.contentType || 'audio/mpeg',
-                    ...(needBase64 ? { bytes: base64Bytes(kept.bytes) } : {}),
-                    voice: kept.voiceId ?? null,
-                    cache: 'local',
-                  },
-                  kept.bytes,
-                );
+          const read = beginRead(() => clips.get(key));
+          if (read) {
+            const kept = await settled(() => read, storeWaitMs);
+            if (kept === NO_ANSWER) noteStalled(read);
+            else if (kept?.bytes instanceof Uint8Array && kept.bytes.length) {
+              if (disposed) return failure('aborted');
+              return over() ? failure('voice-timeout') : formatReply(localReply(kept), needBase64);
+            }
           }
         }
       }
@@ -427,9 +465,12 @@ export function createStudyVoiceBridge({
         const joined = await shared.reply;
         if (disposed || externalSignal?.aborted) return failure('aborted');
         if (over()) return failure('voice-timeout');
-        if (joined?.ok === true || !shared.cancelled) return formatReply(joined, needBase64);
+        if (joined?.ok === true || !shared.cancelled) {
+          if (background) return finishPrefetch(key, formatReply(joined, false));
+          return formatReply(joined, needBase64);
+        }
       }
-      if (!online()) return failure('offline');
+      if (!online()) return background ? withOfflineReady(failure('offline'), false) : failure('offline');
       const produce = async () => {
         let credential = null;
         try {
@@ -446,18 +487,32 @@ export function createStudyVoiceBridge({
           needBase64,
         });
       };
-      if (!key) return produce();
+      if (!key) {
+        const reply = await produce();
+        return background ? finishPrefetch(null, reply) : reply;
+      }
       // Registered before the first await, so callers that find no live request in the same turn
       // (two speeches released by one cancelled preload) still send one request, not one each.
-      const mine = { key, cancelled: false, reply: null };
+      const mine = { key, cancelled: false, reply: null, controller, keepUntil: background };
       flight = mine;
       flights.set(key, mine);
       mine.reply = produce().finally(() => {
-        if (flights.get(key) === mine) flights.delete(key);
+        if (!mine.keepUntil && flights.get(key) === mine) flights.delete(key);
       });
-      return mine.reply;
+      const reply = await mine.reply;
+      if (disposed || externalSignal?.aborted) return failure('aborted');
+      if (background) {
+        // Its delivered bytes stay joinable while the device write and the fresh read are still pending.
+        try {
+          return await finishPrefetch(key, formatReply(reply, false));
+        } finally {
+          mine.keepUntil = false;
+          if (flights.get(key) === mine) flights.delete(key);
+        }
+      }
+      return formatReply(reply, needBase64);
     })();
-    return Promise.race([work, deadline]).finally(() => {
+    return Promise.race([work, deadline]).then(answer).finally(() => {
       end();
       inflight.delete(controller);
       if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
@@ -475,7 +530,7 @@ export function createStudyVoiceBridge({
     },
     /** Fast synchronous local cache check for resumable session preloading. */
     has(target, speechInput) {
-      if (!clips || storeOff) return false;
+      if (disposed || !clips) return false;
       let key = null;
       try {
         key = clipKeyForSpeak(target, speechInput);
@@ -483,6 +538,55 @@ export function createStudyVoiceBridge({
         return false;
       }
       return !!key && !!clips.has?.(key);
+    },
+    /** The saved device clip for this exact voice/text, and nothing else: no credential, no network, no playback
+     * stop. A slow device read is bounded; a miss is a miss. */
+    async local(target, speechInput) {
+      if (disposed) return failure('aborted');
+      if (!clips) return failure('not-cached');
+      let key = null;
+      try {
+        key = clipKeyForSpeak(target, speechInput);
+      } catch {
+        key = null;
+      }
+      if (!key) return failure('not-cached');
+      const peeked = typeof clips.peek === 'function' ? clips.peek(key) : null;
+      if (peeked?.bytes instanceof Uint8Array && peeked.bytes.length) {
+        return disposed ? failure('aborted') : localReply(peeked);
+      }
+      const knownAbsent = typeof clips.isReady === 'function' && clips.isReady() && !clips.has?.(key);
+      if (knownAbsent) return failure('not-cached');
+      const read = beginRead(() => clips.get(key));
+      if (!read) return failure('voice-timeout');
+      const kept = await settled(() => read, storeWaitMs);
+      if (kept === NO_ANSWER) {
+        noteStalled(read);
+        return failure('voice-timeout');
+      }
+      if (disposed) return failure('aborted');
+      if (!(kept?.bytes instanceof Uint8Array) || !kept.bytes.length) return failure('not-cached');
+      return localReply(kept);
+    },
+    /** True only when a fresh bounded device read finds the saved row and its bytes. Never a warm-memory or
+     * index-only answer, and never a request that could cost anything. */
+    async verifyCached(target, speechInput) {
+      if (disposed || !clips || typeof clips.readDurable !== 'function') return false;
+      let key = null;
+      try {
+        key = clipKeyForSpeak(target, speechInput);
+      } catch {
+        return false;
+      }
+      if (!key) return false;
+      const read = beginRead(() => clips.readDurable(key));
+      if (!read) return false;
+      const kept = await settled(() => read, storeWaitMs);
+      if (kept === NO_ANSWER) {
+        noteStalled(read);
+        return false;
+      }
+      return !disposed && !!kept && kept.bytes instanceof Uint8Array && kept.bytes.length > 0;
     },
     async forget(target, speechInput) {
       if (!clips) return;
@@ -493,6 +597,18 @@ export function createStudyVoiceBridge({
         key = null;
       }
       if (!key) return;
+      // A request still travelling for this clip belongs to nobody now: it leaves the shared map and is cut,
+      // so its late answer cannot keep bytes behind the learner's back.
+      const flight = flights.get(key);
+      if (flight) {
+        flight.cancelled = true;
+        flights.delete(key);
+        try {
+          flight.controller?.abort();
+        } catch {
+          /* ignore */
+        }
+      }
       try {
         await saving.get(key);
       } catch {

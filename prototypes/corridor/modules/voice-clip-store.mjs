@@ -224,10 +224,27 @@ export function createClipStore({ storage = createMemoryClipStorage(), capBytes 
       if (!row) return null;
       const bytes = await storage.readBytes(key);
       if (!(bytes instanceof Uint8Array) || bytes.length !== row.size) return null;
+      // A drop (or another write) may have happened while the bytes were being read: never revive those bytes.
+      const latest = rows.get(key);
+      if (!latest || latest.size !== row.size || latest.contentType !== row.contentType) return null;
       touch(key);
       const clip = { bytes, contentType: row.contentType, voiceId: row.voice ?? null };
       memPut(key, clip);
       return clip;
+    },
+    /** The clip exactly as the device holds it, read fresh from storage and never from this page's memory: the
+     * bridge uses it to prove a prefetch really became durable (same bytes, media type and index row) before it
+     * calls the clip ready for offline play. It changes nothing: no index load, no LRU move, no play time. */
+    async readDurable(key) {
+      if (typeof key !== 'string' || !key ||
+          typeof storage.readIndex !== 'function' || typeof storage.readBytes !== 'function') return null;
+      const list = await storage.readIndex();
+      const row = (Array.isArray(list) ? list : []).find((item) => item && item.key === key);
+      if (!row || !Number.isSafeInteger(row.size) || row.size <= 0 || row.size > capBytes ||
+          !/^audio\//iu.test(String(row.contentType || ''))) return null;
+      const bytes = await storage.readBytes(key);
+      if (!(bytes instanceof Uint8Array) || bytes.length !== row.size) return null;
+      return { bytes, contentType: row.contentType, voiceId: row.voice ?? null, size: row.size };
     },
     /** A clip played again from the page's own memory: it is still the most recently played. */
     touch,

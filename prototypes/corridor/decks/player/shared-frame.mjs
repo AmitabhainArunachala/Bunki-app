@@ -318,6 +318,12 @@ try {
       value:Object.freeze({
         web:true,
         speak:(target,speechInput)=>Promise.resolve(voicePort.speak(target,structuredClone(speechInput))).then(attachRaw),
+        ...(typeof voicePort.local==='function'?{
+          local:(target,speechInput)=>Promise.resolve(voicePort.local(target,structuredClone(speechInput))).then(attachRaw),
+        }:{}),
+        ...(typeof voicePort.verifyCached==='function'?{
+          verifyCached:(target,speechInput)=>voicePort.verifyCached(target,structuredClone(speechInput)),
+        }:{}),
         ...(typeof voicePort.prefetch==='function'?{
           prefetch:(target,speechInput,opts)=>voicePort.prefetch(target,structuredClone(speechInput),opts),
         }:{}),
