@@ -183,7 +183,7 @@ export async function mountKanjiPoster(host) {
           </div>
 
           <div class="kp-menu-wrap">
-            <button type="button" class="kp-btn" data-pop="scope" data-el="btn-ext" title="Switch Dictionary Corpus: Jōyō 2,136 · Kodansha KKLD 2,904 · All Kanken 5,477">Jōyō 2,136 ▾</button>
+            <button type="button" class="kp-btn" data-pop="scope" data-el="btn-ext" title="${document.body.classList.contains('ui-bi') ? 'Switch dictionary scope' : '検索範囲を切り替え'}">${document.body.classList.contains('ui-bi') ? 'Scope' : '範囲'} ▾</button>
             <div class="kp-pop is-hidden" data-el="pop-scope"></div>
           </div>
 
@@ -674,6 +674,44 @@ export async function mountKanjiPoster(host) {
     return base.filter((x) => x.isJoyo);
   }
 
+  // Mirror activePool's precedence even when two scopes have the same size.
+  function effectiveScope() {
+    if (state.corpusScope === 'all' || state.filters.some(
+      (f) => (f.type === 'kanken' && (f.value === '1級' || f.value === '準1級')) || (f.type === 'grade' && f.value === 'ext'),
+    )) return 'all';
+    if (state.corpusScope === 'kkld' || state.filters.some((f) => f.type === 'kkldRange')) return 'kkld';
+    return 'joyo';
+  }
+
+  function scopeCounts() {
+    let joyo = 0, kkld = 0, kanken = 0, kkldOnly = 0;
+    for (const x of data.items) {
+      if (x.isJoyo && (!data.hasFullKanken || x.inWall)) joyo++;
+      if (x.inKkld) kkld++;
+      if (x.inWall) kanken++;
+      else if (x.inKkld) kkldOnly++;
+    }
+    const all = data.hasFullKanken ? kanken + kkldOnly : data.items.length;
+    return { joyo, kkld, all, kanken, kkldOnly };
+  }
+
+  function scopeLabel(scope, count, english) {
+    const names = english ? { joyo: 'Jōyō', kkld: 'KKLD', all: 'All' } : { joyo: '常用', kkld: 'KKLD', all: '全体' };
+    return `${names[scope]} ${count.toLocaleString('en-US')}`;
+  }
+
+  function refreshScopePopup(pop, build) {
+    if (!pop.firstElementChild || pop.classList.contains('is-hidden')) return;
+    // Stroke choices can move as the index loads. Match the focused control by its data attributes.
+    const focused = document.activeElement;
+    const keys = focused && pop.contains(focused) ? Object.entries(focused.dataset) : [];
+    build();
+    if (keys.length) {
+      const next = [...pop.querySelectorAll('button, input')].find((b) => keys.every(([k, v]) => b.dataset[k] === v));
+      next?.focus({ preventScroll: true });
+    }
+  }
+
   function setCorpusScope(scope) {
     state.corpusScope = scope;
     state.includeBeyondJoyo = scope !== 'joyo';
@@ -748,18 +786,30 @@ export async function mountKanjiPoster(host) {
 
   function buildScopeMenu() {
     const pop = el('pop-scope');
+    const english = document.body.classList.contains('ui-bi');
+    const current = effectiveScope();
+    const counts = scopeCounts();
+    const kanken = counts.kanken.toLocaleString('en-US');
+    const extra = counts.kkldOnly.toLocaleString('en-US');
     const scopes = [
-      { id: 'joyo', label: 'Jōyō Kanji (Official Daily)', sub: 'Standard MEXT 2,136 kanji', count: data.joyoCount || 2136 },
-      { id: 'kkld', label: 'Kodansha KKLD (KANJIDIC2)',   sub: '2,904 / 3,002 mapped from KANJIDIC2 (98 slots omitted)', count: data.kkldCount || 2904 },
-      { id: 'all',  label: 'All Kanji Kentei + KKLD',     sub: '5,477 Kanken glyphs (vs ~6,000 official 1級) + 140 KKLD ext', count: data.kankenTotalCount || 5617 },
+      { id: 'joyo', label: english ? 'Jōyō kanji' : '常用漢字',
+        sub: english ? 'Kanji for everyday use' : '日常生活で使う漢字' },
+      { id: 'kkld', label: english ? 'Kodansha index (KKLD)' : '講談社の索引（KKLD）',
+        sub: english ? 'Bundled KKLD-2013 via KANJIDIC2 · 2,904 / 3,002 mapped (98 unmapped)' : '同梱のKKLD-2013索引（KANJIDIC2）· 3,002件中2,904件に対応（未対応98件）' },
+      { id: 'all', label: english ? 'All kanji' : '全体',
+        sub: data.hasFullKanken
+          ? (english ? `${kanken} Kanken + ${extra} KKLD-only` : `漢検${kanken}字 ＋ KKLDのみ${extra}字`)
+          : (english ? 'All currently loaded kanji' : '読み込み済みの漢字すべて') },
     ];
     pop.innerHTML = `<div class="kp-pop-scroll"></div>`;
     const list = pop.firstElementChild;
     for (const sc of scopes) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = `kp-pop-item${state.corpusScope === sc.id ? ' is-active' : ''}`;
-      b.innerHTML = `<span class="kp-pop-item-col"><span>${sc.label}</span><span class="kp-pop-item-sub">${sc.sub}</span></span><span class="kp-pop-cnt">${sc.count.toLocaleString()}</span>`;
+      b.dataset.scopeId = sc.id;
+      b.className = `kp-pop-item${current === sc.id ? ' is-active' : ''}`;
+      b.setAttribute('aria-pressed', String(current === sc.id));
+      b.innerHTML = `<span class="kp-pop-item-col"><span>${sc.label}</span><span class="kp-pop-item-sub">${sc.sub}</span></span><span class="kp-pop-cnt">${counts[sc.id].toLocaleString('en-US')}</span>`;
       b.addEventListener('click', () => {
         closeAllPops();
         setCorpusScope(sc.id);
@@ -1001,7 +1051,9 @@ export async function mountKanjiPoster(host) {
 
       const disc = document.createElement('div');
       disc.className = 'kp-disclosure-note';
-      disc.textContent = `2,904 / 3,002 mapped from KANJIDIC2 (98 KKLD-2013 slots omitted, e.g. #1068–#1071 in 1-5-5, #2025 & #2017 葛 in 2-3-9). Entries #3001 爾 & #3002 畿 included.`;
+      disc.textContent = document.body.classList.contains('ui-bi')
+        ? 'The bundled KKLD-2013 index maps 2,904 / 3,002 numbers via KANJIDIC2 (98 unmapped). Gaps include #1068–#1071 between entries with SKIP 1-5-5 and #2025 near 2-3-9. #2017 葛 is mapped to SKIP 2-3-8 (canonical) and 2-4-9 (alternate). #3001 爾 and #3002 畿 are also mapped.'
+        : '同梱のKKLD-2013索引では、KANJIDIC2に基づき、3,002件中2,904件の番号を漢字に対応付けています（未対応98件）。SKIP 1-5-5の項目の間にある#1068–#1071と、2-3-9付近の#2025は未対応です。#2017 葛は登録済みで、標準のSKIPは2-3-8、別分類は2-4-9です。#3001 爾と#3002 畿も登録されています。';
       wrap.append(disc);
 
       const jumpRow = document.createElement('div');
@@ -1320,7 +1372,9 @@ export async function mountKanjiPoster(host) {
       requestAnimationFrame(() => input.focus());
     } else if (state.filterTab === 'skip') {
       // === COMPLETE KODANSHA KKLD INTERACTIVE VISUAL 3-PART SKIP SELECTOR ===
-      // Includes Scope Switcher (Jōyō 2,136 | KKLD 2,904 | All 5,477), Canonical + Cross-Ref codes, and ZERO preview truncation!
+      const english = document.body.classList.contains('ui-bi');
+      const scope = effectiveScope();
+      const counts = scopeCounts();
       const pool = activePool();
       const d = state.skipDraft;
       const curCode = d.pat ? (d.s1 ? (d.s2 ? `${d.pat}-${d.s1}-${d.s2}` : `${d.pat}-${d.s1}`) : d.pat) : '';
@@ -1333,17 +1387,17 @@ export async function mountKanjiPoster(host) {
       const wrap = document.createElement('div');
       wrap.className = 'kp-skip-builder';
 
-      // Clear Dictionary Scope Bar right inside SKIP so nobody accidentally searches only Jōyō 2,136 when expecting KKLD 2,904!
       const scopeRow = document.createElement('div');
       scopeRow.className = 'kp-pos-note';
+      scopeRow.style.flexWrap = 'wrap';
       scopeRow.innerHTML = `
-        <div class="kp-seg">
-          <button type="button" class="kp-seg-btn${state.corpusScope === 'joyo' ? ' is-active' : ''}" data-sk-sc="joyo" style="height:22px;padding:0 7px;font-size:10px">Jōyō 2,136</button>
-          <button type="button" class="kp-seg-btn${state.corpusScope === 'kkld' ? ' is-active' : ''}" data-sk-sc="kkld" style="height:22px;padding:0 7px;font-size:10px">KKLD 2,904</button>
-          <button type="button" class="kp-seg-btn${state.corpusScope === 'all' ? ' is-active' : ''}" data-sk-sc="all" style="height:22px;padding:0 7px;font-size:10px">All 5,477</button>
+        <div class="kp-seg" style="flex-wrap:wrap;height:auto;max-width:100%">
+          ${['joyo', 'kkld', 'all'].map((id) => `
+            <button type="button" class="kp-seg-btn${scope === id ? ' is-active' : ''}" data-sk-sc="${id}" aria-pressed="${scope === id}" style="min-height:32px;padding:0 7px;font-size:12px">${scopeLabel(id, counts[id], english)}</button>
+          `).join('')}
         </div>
-        <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-size:10px">
-          <input type="checkbox" data-sk-alts ${state.skipIncludeAlts ? 'checked' : ''} /> Cross-refs
+        <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-size:12px">
+          <input type="checkbox" data-sk-alts ${state.skipIncludeAlts ? 'checked' : ''} /> ${english ? 'Cross-refs' : '別分類も含める'}
         </label>
       `;
       scopeRow.querySelectorAll('[data-sk-sc]').forEach((sb) => {
@@ -1370,6 +1424,7 @@ export async function mountKanjiPoster(host) {
         const cnt = pool.filter((x) => data.matchesSingleFilter(x, { type: 'skip', value: sm.id, includeAlts: state.skipIncludeAlts })).length;
         const b = document.createElement('button');
         b.type = 'button';
+        b.dataset.skPat = sm.id;
         b.className = `kp-skip-pat${d.pat === sm.id ? ' is-active' : ''}`;
         b.innerHTML = `${skipSvg(sm.id)}<span class="kp-skip-pnum">${sm.id} · ${sm.short}</span><span class="kp-pop-cnt">${cnt}</span>`;
         b.addEventListener('click', (ev) => {
@@ -1408,6 +1463,7 @@ export async function mountKanjiPoster(host) {
         for (const n of s1Keys) {
           const nb = document.createElement('button');
           nb.type = 'button';
+          nb.dataset.skS1 = n;
           nb.className = `kp-skip-num${String(d.s1) === String(n) ? ' is-active' : ''}`;
           nb.innerHTML = `<b>${n}</b><small>${s1Counts.get(n)}</small>`;
           nb.addEventListener('click', (ev) => {
@@ -1440,6 +1496,7 @@ export async function mountKanjiPoster(host) {
           for (const n of s2Keys) {
             const nb = document.createElement('button');
             nb.type = 'button';
+            nb.dataset.skS2 = n;
             nb.className = `kp-skip-num${String(d.s2) === String(n) ? ' is-active' : ''}`;
             nb.innerHTML = `<b>${n}</b><small>${s2Counts.get(n)}</small>`;
             nb.addEventListener('click', (ev) => {
@@ -1456,16 +1513,41 @@ export async function mountKanjiPoster(host) {
         const prev = document.createElement('div');
         prev.className = 'kp-skip-preview';
         const countSummary = altOnlyHits.length
-          ? `${canonHits.length} canonical + ${altOnlyHits.length} cross-ref = ${previewItems.length} total`
-          : `${previewItems.length} kanji in ${state.corpusScope.toUpperCase()}`;
+          ? (english
+            ? `${canonHits.length} canonical + ${altOnlyHits.length} cross-ref = ${previewItems.length} total`
+            : `標準${canonHits.length}字 ＋ 別分類${altOnlyHits.length}字 ＝ 計${previewItems.length}字`)
+          : (english ? `${previewItems.length} kanji` : `${previewItems.length}字`);
         prev.innerHTML = `
-          <div style="font:600 10.5px/1.2 inherit;color:var(--kp-ink-soft)">SKIP ${curCode} · ${countSummary}</div>
+          <div style="font-weight:600;font-size:12px;line-height:1.4;white-space:normal;color:var(--kp-ink-soft)">SKIP ${curCode} · ${scopeLabel(scope, pool.length, english)} · ${countSummary}</div>
           <div class="kp-skip-chars" style="max-height:142px;overflow-y:auto" lang="ja">
             ${canonHits.map((x) => `<button type="button" class="kp-skip-ch" data-sk-jump="${x.char}" title="${x.char} (${x.reading}) · ${x.meaning}${x.kkld ? ` · KKLD #${x.kkld}` : ''}">${x.char}</button>`).join('')}
             ${altOnlyHits.map((x) => `<button type="button" class="kp-skip-ch is-alt" data-sk-jump="${x.char}" title="Cross-ref SKIP · ${x.char} (${x.reading}) · ${x.meaning}${x.kkld ? ` · KKLD #${x.kkld}` : ''}">${x.char}</button>`).join('')}
           </div>
           <button type="button" class="kp-cta-main" style="height:32px;font-size:12px" data-sk-apply>Filter Wall to SKIP ${curCode} (${previewItems.length} kanji) →</button>
         `;
+        if (scope === 'joyo' && d.s1 && d.s2 && pool.length && counts.kkld) {
+          const shown = new Set(previewItems.map((x) => x.char));
+          const extra = new Set();
+          const skip = { type: 'skip', value: curCode, includeAlts: state.skipIncludeAlts };
+          for (const x of data.items) {
+            if (x.inKkld && !shown.has(x.char) && data.matchesSingleFilter(x, skip)) extra.add(x.char);
+          }
+          if (extra.size) {
+            const more = document.createElement('button');
+            more.type = 'button';
+            more.dataset.skMore = 'kkld';
+            more.className = 'kp-cta-sec';
+            more.style.cssText = 'width:100%;height:auto;min-height:44px;padding:8px 12px;font-size:14px;line-height:1.4;white-space:normal;overflow-wrap:anywhere';
+            more.textContent = english ? `${extra.size} more in the Kodansha index` : `講談社の索引でさらに${extra.size}字`;
+            more.addEventListener('click', (ev) => {
+              ev.stopPropagation();
+              setCorpusScope('kkld');
+              buildFilterMenu();
+              pop.querySelector('[data-sk-sc="kkld"]')?.focus({ preventScroll: true });
+            });
+            prev.append(more);
+          }
+        }
         prev.querySelector('[data-sk-apply]').addEventListener('click', () => {
           const sm = SKIP_SHAPES.find((s) => s.id === d.pat);
           addFilter({ type: 'skip', value: curCode, includeAlts: state.skipIncludeAlts, label: `SKIP ${curCode} (${sm?.mark || ''})` });
@@ -2117,13 +2199,12 @@ export async function mountKanjiPoster(host) {
     }
 
     const extBtn = el('btn-ext');
-    const narrowScope = window.innerWidth <= 1480;
-    extBtn.textContent = state.corpusScope === 'all'
-      ? (narrowScope ? 'All 5,477 ▾' : `All ${(data.kankenTotalCount || data.totalCount).toLocaleString()} ▾`)
-      : state.corpusScope === 'kkld'
-      ? (narrowScope ? 'KKLD ▾' : `KKLD ${(data.kkldCount || 2904).toLocaleString()} ▾`)
-      : (narrowScope ? 'Jōyō ▾' : `Jōyō ${data.joyoCount.toLocaleString()} ▾`);
-    extBtn.classList.toggle('is-active', state.corpusScope !== 'joyo');
+    const english = document.body.classList.contains('ui-bi');
+    const scope = effectiveScope();
+    const scopeText = scopeLabel(scope, pool.length, english);
+    extBtn.textContent = `${scopeText} ▾`;
+    extBtn.title = english ? `Switch dictionary scope · ${scopeText}` : `検索範囲を切り替え · ${scopeText}`;
+    extBtn.classList.toggle('is-active', scope !== 'joyo');
 
     const filterBtn = el('btn-filter');
     filterBtn.classList.toggle('is-active', hasFilter);
@@ -2147,7 +2228,7 @@ export async function mountKanjiPoster(host) {
     const groups = data.groupItems(renderList, state.orderBy);
     const titleJa = hasFilter
       ? `漢字一覧表 · ${state.filters.map((f) => f.label).join(' × ')}`
-      : (state.includeBeyondJoyo ? '全漢字一覧表（漢検10級〜1級 · 全5,477字）' : '常用漢字一覧表');
+      : `漢字一覧表（${scopeLabel(scope, pool.length, false)}字）`;
     const modeTag = state.sheetMode === 'scale' ? `SCALE · ${ordMeta.label.toUpperCase()}` : ordMeta.label.toUpperCase();
     const subtitle = `${renderList.length.toLocaleString()} KANJI · ${modeTag} · ${colMeta.label.toUpperCase()}`;
 
@@ -3139,6 +3220,8 @@ export async function mountKanjiPoster(host) {
           renderPoster({ animate: false, autoFit: true, syncRecord: true });
           if (state.selectedChar) showDetail(state.selectedChar);
         }
+        refreshScopePopup(el('pop-scope'), buildScopeMenu);
+        if (state.filterTab === 'skip') refreshScopePopup(el('pop-filter'), buildFilterMenu);
       }
     });
   }
