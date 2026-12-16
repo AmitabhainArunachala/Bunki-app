@@ -62,8 +62,8 @@ function matches(entry, target) {
     entry.contentReady === true && !entry.manual && !entry.suspended && !entry.skipped && !entry.known;
 }
 
-// Uniqueness is a catalog property. Queue position is irrelevant, but both real queues must admit this key.
-function admission(target, backend, catalog, intent, initialModule) {
+// Uniqueness and identity must hold even before a permit puts the word in a queue.
+function candidate(target, backend, catalog, intent, initialModule) {
   const { taskKey, term, reading, deckId, contentRevision } = target;
   const word = termKey(term), kana = normalizeReadingKey(reading);
   if (!text(taskKey) || !word || !kana || !text(contentRevision) || !/^[a-f0-9]{64}$/.test(contentRevision) ||
@@ -72,7 +72,7 @@ function admission(target, backend, catalog, intent, initialModule) {
   const unique = entries => Array.isArray(entries) && only(entries.filter(e => e.taskKey === taskKey ||
     (e.contractId === 'vocabulary.read.v1' && termKey(e.term) === word && normalizeReadingKey(e.reading) === kana)));
   const canonical = unique(catalog), live = unique(backend.catalogEntries());
-  if (!matches(canonical, target) || !matches(live, target)) return null;
+  if (!matches(canonical, target) || !matches(live, target) || live.player.wordId !== canonical.player.wordId) return null;
   const projection = backend.readProjection(), task = projection.tasks[taskKey];
   if (!record(projection.tasks) || !record(task) || task.taskKey !== taskKey || task.module !== initialModule ||
       task.contentRevision !== contentRevision || (task.head !== null && !text(task.head)) ||
@@ -81,12 +81,54 @@ function admission(target, backend, catalog, intent, initialModule) {
   for (const field of ['noteGuid', 'contractId', 'passageId']) {
     if (field in task && task[field] !== canonical[field]) return null;
   }
-  const byKey = entries => Array.isArray(entries) && only(entries.filter(e => e.taskKey === taskKey));
-  const entry = byKey(backend.queue({ module: initialModule })), ordinary = byKey(backend.queue());
-  if (![entry, ordinary].every(e => matches(e, target)) ||
-      ![entry, ordinary, live].every(e => e.player.wordId === canonical.player.wordId)) return null;
-  sequence(target, canonical, live, entry, ordinary);
-  return { entry, task, projection };
+  return { task, projection, wordId: canonical.player.wordId, seq: sequence(target, canonical, live) };
+}
+
+// A missing key in both queues is distinct from a duplicate, a mismatch or a partial admission.
+function checkQueues(target, backend, checked) {
+  if (!checked) return null;
+  const byKey = entries => Array.isArray(entries) && entries.filter(e => e.taskKey === target.taskKey);
+  const scoped = byKey(backend.queue({ module: target.module })), all = byKey(backend.queue());
+  if (!scoped || !all) return null;
+  if (!scoped.length && !all.length) return checked;
+  const entry = only(scoped), ordinary = only(all);
+  if (![entry, ordinary].every(e => matches(e, target) && e.player.wordId === checked.wordId)) return null;
+  sequence(checked, entry, ordinary);
+  return { ...checked, entry };
+}
+
+function admission(target, backend, catalog, intent, initialModule) {
+  const result = checkQueues(target, backend, candidate(target, backend, catalog, intent, initialModule));
+  return result?.entry ? result : null;
+}
+
+function canRequest(adapter, platform) {
+  return adapter.platform === platform && platform?.storageKind === 'bunki-shared' &&
+    platform.isOnline() === true && platform.isPaired() === true && platform.canRequestNewCards() === true &&
+    typeof platform.requestNewCards === 'function' && typeof adapter.backend.refresh === 'function';
+}
+
+// Mirror the replica's new-card filters. A grant may fill the last place in today's budget.
+function permitState(adapter, { task, projection }) {
+  const { permits, permitGrants, settings, reviews, tasks } = projection;
+  const at = adapter.now(), { startsAt, endsAt, limit } = adapter.backend.todayAllowance();
+  if (![at, startsAt, endsAt].every(Number.isFinite) || at < startsAt || at >= endsAt ||
+      !Number.isSafeInteger(limit) || limit < 1 || limit > 200 || !record(permits) || !Array.isArray(permitGrants) ||
+      !record(settings.topicsOff) || !Array.isArray(reviews) || !text(task.lexicalKey) ||
+      (task.group !== null && !text(task.group))) return null;
+  const off = settings.topicsOff[task.module] ?? [];
+  if (!Array.isArray(off) || off.includes(task.group) || reviews.some(r => !r.undoneAt &&
+      r.at >= startsAt && r.at < endsAt && r.taskKey !== task.taskKey && tasks[r.taskKey].lexicalKey === task.lexicalKey)) return null;
+  let allocated = 0;
+  for (const grant of permitGrants) {
+    if (!Number.isSafeInteger(grant.count) || grant.count < 1 || !Number.isFinite(grant.startsAt) ||
+        !Number.isFinite(grant.endsAt) || grant.startsAt >= grant.endsAt) return null;
+    if (grant.startsAt < endsAt && grant.endsAt > startsAt) allocated += grant.count;
+  }
+  if (allocated > limit) return null;
+  const held = Object.values(permits).some(p => p.install === adapter.identity.installation && !p.usedBy &&
+    Number.isFinite(p.startsAt) && Number.isFinite(p.endsAt) && p.startsAt <= at && at < p.endsAt);
+  return held ? 'held' : allocated < limit ? 'requestable' : null;
 }
 
 function scored(attempt, task) {
@@ -141,6 +183,61 @@ export function validPinnedReturn(frame) {
   return safely(() => !Object.hasOwn(frame, 'pinnedReturn') || frame.pinnedReturn()) === true;
 }
 
+// The journal can repaint before requestNewCards resolves, and openDeck can defer
+// depart to a view transition. Hold this one button until departure or failure.
+async function requestStudy({ deps, invoker, adapter, platform, target, live, read, open }) {
+  const { sheet, node } = deps, { backend } = adapter;
+  const { learner, installation } = adapter.identity;
+  const label = invoker.textContent, deadline = Date.now() + 8000;
+  let finished = false, cancelled = false, timer;
+  const guard = Object.freeze(candidate => candidate === node && !finished && invoker.bunkiPinnedVisit === guard &&
+    safely(() => live() && isPinned(adapter.intentJournal.readProjection(), target.taskKey)) === true);
+  const finish = (reason = 'failed') => {
+    if (finished || (cancelled && reason !== 'cancelled')) return;
+    finished = true;
+    clearTimeout(timer);
+    sheet.removeEventListener?.('click', cancel, true);
+    if (invoker.bunkiPinnedVisit !== guard) return;
+    delete invoker.bunkiPinnedVisit;
+    invoker.removeAttribute('aria-busy');
+    invoker.textContent = label;
+    if (reason === 'departed' || !safely(live)) return;
+    deps.settled?.();
+    if (reason === 'failed') deps.unavailable();
+  };
+  const cancel = event => {
+    const button = event.target?.closest?.('button');
+    if (finished || cancelled || !button || button === invoker || invoker.contains?.(event.target)) return;
+    // Keep both synchronous paints behind the guard while the other handler runs.
+    cancelled = true;
+    queueMicrotask(() => finish('cancelled'));
+  };
+  const current = () => {
+    if (cancelled || Date.now() >= deadline || !guard(node) || !canRequest(adapter, platform)) return null;
+    const raw = invoker.ownerDocument.defaultView.localStorage.getItem(
+      `bunki-shared-study:appearance:nihongo.pregrade-attempt.v1:${learner}:${installation}`);
+    return (raw === null || raw === '') && read();
+  };
+  const ready = () => {
+    const result = checkQueues(target, backend, current());
+    return result?.entry && permitState(adapter, result) === 'held';
+  };
+  try {
+    Object.defineProperty(invoker, 'bunkiPinnedVisit', { value: guard, configurable: true });
+    invoker.setAttribute('aria-busy', 'true');
+    invoker.textContent = label + '…';
+    sheet.addEventListener?.('click', cancel, true);
+    timer = setTimeout(finish, 8000);
+    const before = checkQueues(target, backend, current());
+    if (!before || before.entry || permitState(adapter, before) !== 'requestable') return finish();
+    const reply = await platform.requestNewCards();
+    if (!record(reply) || reply.state !== 'up-to-date' || reply.error !== null || reply.catchUp != null || !current()) return finish();
+    await backend.refresh();
+    if (!ready()) return finish();
+    await open(ready, finish);
+  } catch { finish(); }
+}
+
 // Only the parent knows the article, sheet, invoker and record owner. Back checks
 // these independently of admission, since a real review may have consumed the pin.
 export function readerPinnedAction(deps) {
@@ -148,12 +245,13 @@ export function readerPinnedAction(deps) {
     const { S, node, sheet, reading, entrySeq, taskKey, bridge } = deps;
     if (S.view !== 'reader' || S.stack.at(-1) !== node || !bridge.adapter || !taskKey) return null;
     const { adapter, intentJournal } = bridge;
-    const { backend, catalog, identity } = adapter;
-    const { learner, installation } = identity;
+    const { backend, catalog, identity, platform } = adapter;
+    const { learner, installation, environment } = identity;
     const bound = () => deps.sharedStudyActive() && deps.getCorridorStudyBridge() === bridge &&
       deps.currentAdapter() === adapter && bridge.adapter === adapter && adapter.backend === backend &&
       bridge.intentJournal === intentJournal && adapter.intentJournal === intentJournal &&
       adapter.catalog === catalog && adapter.identity === identity && text(learner) && text(installation) &&
+      learner === identity.learner && installation === identity.installation && environment === identity.environment &&
       learner === backend.learner && installation === backend.installation;
     if (!bound() || !isPinned(intentJournal.readProjection(), taskKey)) return null;
     const owner = deps.readerTicketOwner(), { passageId } = S;
@@ -172,35 +270,59 @@ export function readerPinnedAction(deps) {
         normalizeReadingKey(entry.reading) !== normalizeReadingKey(reading)) return null;
     const target = Object.freeze({ taskKey, term: entry.term, reading: entry.reading, entrySeq: saved.seq,
       module: entry.module, deckId: entry.player.deckId, contentRevision: entry.contentRevision });
-    const eligible = () => bound() && source(S)?.key === saved.key && (!node.targetTaskKey || node.targetTaskKey === taskKey) &&
-      deps.isSharedDeck(target.deckId) && deps.moduleForSharedDeck(target.deckId) === target.module &&
-      admission(target, backend, catalog, intentJournal.readProjection(), target.module);
-    if (!eligible()) return null;
+    const sameWord = () => bound() && source(S)?.key === saved.key && (!node.targetTaskKey || node.targetTaskKey === taskKey) &&
+      deps.isSharedDeck(target.deckId) && deps.moduleForSharedDeck(target.deckId) === target.module;
+    const inspect = () => sameWord() && candidate(target, backend, catalog, intentJournal.readProjection(), target.module);
+    const first = checkQueues(target, backend, inspect());
+    if (!first || (!first.entry && (!canRequest(adapter, platform) || permitState(adapter, first) !== 'requestable'))) return null;
+    const { wordId, seq, task: { head, group, lexicalKey } } = first;
     return click => safely(() => {
       // Prebuilt pages use a temporary stack. Capture the live visit only when the button is pressed.
       const { stack, wordEntrySerial, navigationDepartures } = S;
-      const invoker = click.invoker;
-      const ready = () => {
-        if (S.stack !== stack || S.wordEntrySerial !== wordEntrySerial || S.navigationDepartures !== navigationDepartures ||
-            !invoker.isConnected || !sheet.contains(invoker)) return false;
-        if (safely(eligible)) return true;
-        deps.unavailable();
-        return false;
-      };
-      if (click.taskKey !== taskKey || !ready()) return;
+      const { invoker } = click, doc = invoker.ownerDocument, path = stack.slice();
+      const connected = () => S.stack === stack && S.wordEntrySerial === wordEntrySerial && S.navigationDepartures === navigationDepartures &&
+        stack.length === path.length && path.every((item, i) => stack[i] === item) && invoker.isConnected && sheet.contains(invoker) &&
+        invoker.ownerDocument === doc && sheet.ownerDocument === doc && (!doc?.getElementById || doc.getElementById('word-study-pinned') === invoker);
+      if (click.taskKey !== taskKey || Object.hasOwn(invoker, 'bunkiPinnedVisit') || !connected()) return;
       let home;
       const canReturn = () => S.navigationReturns.at(-1) === home && home.stack === stack && home.destination === 'deckplay' &&
         S.view === 'deckplay' && S.deckPlay === target.deckId && source(home)?.key === saved.key;
-      const depart = id => safely(() => {
-        if (home || id !== target.deckId || !ready()) return false;
-        deps.keepNavigationReturn('deckplay', invoker);
-        home = S.navigationReturns.at(-1);
-        Object.defineProperty(home, 'pinnedReturn', { value: canReturn });
-        return true;
-      });
       const isCurrent = mounted => safely(() => mounted === adapter && bound() && canReturn() &&
         isPinned(intentJournal.readProjection(), taskKey));
-      deps.openDeck(target.deckId, { pinnedStudy: Object.freeze({ ...target, depart, isCurrent }) });
+      const open = (ready, finish) => {
+        const depart = id => {
+          if (home) return false;
+          const ok = safely(() => {
+            if (id !== target.deckId || !ready()) return false;
+            deps.keepNavigationReturn('deckplay', invoker);
+            home = S.navigationReturns.at(-1);
+            Object.defineProperty(home, 'pinnedReturn', { value: canReturn });
+            return true;
+          }) === true;
+          finish?.(ok ? 'departed' : 'failed');
+          return ok;
+        };
+        return deps.openDeck(target.deckId, { pinnedStudy: Object.freeze({ ...target, depart, isCurrent }) });
+      };
+      const read = () => {
+        const value = inspect();
+        return value && value.wordId === wordId && value.seq === seq && value.task.head === head &&
+          value.task.group === group && value.task.lexicalKey === lexicalKey && value;
+      };
+      const live = () => connected() && adapter.platform === platform && sameWord();
+      if (!live()) return;
+      const eligible = () => safely(() => checkQueues(target, backend, read()));
+      const now = eligible();
+      if (now?.entry) {
+        open(() => {
+          if (!connected()) return false;
+          if (eligible()?.entry) return true;
+          deps.unavailable();
+          return false;
+        });
+      } else if (!first.entry) {
+        void requestStudy({ deps, invoker, adapter, platform, target, live, read, open });
+      } else deps.unavailable();
     });
   });
 }

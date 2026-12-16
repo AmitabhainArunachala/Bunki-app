@@ -34480,6 +34480,8 @@ function refreshWordSheet(node, { actionFocusOverride = null } = {}) {
     return;
   }
   if (S.stack[S.stack.length - 1] !== node) return;
+  const pendingStudy = typeof document !== 'undefined' && document.getElementById?.('word-study-pinned')?.bunkiPinnedVisit;
+  if (typeof pendingStudy === 'function' && Object.isFrozen(pendingStudy) && pendingStudy(node) === true) return;
   if (wordSheetGesture?.node === node) {
     wordSheetGesture.pending = true;
     return;
@@ -35029,6 +35031,7 @@ function renderWordNode(sheet, node) {
           S, sheet, node, reading: shownReading, entrySeq: node.seq ?? own?.seq, taskKey: targetTaskKey, bridge,
           sharedStudyActive, getCorridorStudyBridge, wordCaptureState, teacherSentence, readerTicketOwner, readerTicketOwns,
           currentAdapter: () => sharedHostState.host && sharedHostState.bridge === bridge && sharedHostState.adapter,
+          settled: () => refreshWordSheet(node),
           unavailable: () => showReaderToast(tx('今はこのカードを開けません。', 'This card is unavailable right now.')),
           keepNavigationReturn, openDeck, isSharedDeck, moduleForSharedDeck,
         }) : undefined,
