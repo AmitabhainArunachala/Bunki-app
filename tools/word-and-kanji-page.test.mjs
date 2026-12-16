@@ -4,7 +4,9 @@
  *   1  the tag that leads back out never lies over the page's words or controls, at five widths, and still leads out;
  *   2  the word page asks how well you know the word once, and the one answer is kept in both records;
  *   3  nothing on either page is written in the words of the people who build it;
- *   4  the kanji page draws its character once, and stands in one order: brush, readings, meaning, parts, words. */
+ *   4  the kanji page draws its character once, and stands in one order: brush, readings, meaning, parts, words;
+ *   5  the character at rest is one hand's work: no stroke breaks across, and the living brush's own texture is as it was. */
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
@@ -68,17 +70,18 @@ afterAll(async () => {
 });
 
 /** Runs `use` on the named page, opened on a clean record. */
-async function onPage({ kind, id, width = 1440, height = 900, lang = 'bi' }, use) {
+async function onPage({ kind, id, width = 1440, height = 900, lang = 'bi', look = '' }, use) {
   const context = await browser.newContext({ viewport: { width, height } });
   const errors = [];
   try {
     await context.addInitScript(
-      ([lang]) => {
+      ([lang, look]) => {
         if (!window.location.origin.startsWith('http')) return;
         window.localStorage.setItem('kairo-ui-lang', lang);
+        if (look) window.localStorage.setItem('kairo-theme', look);
         window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
       },
-      [lang],
+      [lang, look],
     );
     const page = await context.newPage();
     page.setDefaultTimeout(30000);
@@ -419,4 +422,186 @@ describe('the two pages are one place', () => {
     },
     60000,
   );
+});
+
+/** Runs in the page: how far the ink's darkness jumps, at worst, along any one stroke of the character at rest, as a
+ * share of the way from bare paper to the fullest ink. Read across the stroke's whole width, on either side of each
+ * point of its middle line, where no other stroke lies. `bare` first paints the living brush's own sprite as this page
+ * showed it until 2026-12-16: the fault, kept as this reader's control. */
+async function worstBreak({ char, bare }) {
+  const { INK, player } = window.__BRUSH;
+  const root = document.querySelector('#sheet .sp-root');
+  const canvas = root.querySelector('canvas.sp-ink-canvas');
+  const glyph = await player.resolveLbmGlyphSource(char);
+  const strokes = glyph.animcjkGlyph
+    ? INK.deriveStrokes(glyph.animcjkGlyph.strokes, glyph.animcjkGlyph.medians)
+    : INK.strokesFromKanjiVG(glyph.paths);
+  const size = canvas.width;
+  const copy = document.createElement('canvas');
+  copy.width = copy.height = size;
+  const pen = copy.getContext('2d', { willReadFrequently: true });
+  if (bare) {
+    pen.fillStyle = '#f0e8d4';
+    pen.fillRect(0, 0, size, size);
+    strokes.forEach((stroke, i) => {
+      const sprite = INK.buildSpriteCanvas(stroke, 7 + i * 977, size);
+      const ink = sprite.getContext('2d');
+      ink.globalCompositeOperation = 'source-in';
+      ink.fillStyle = '#1f3766';
+      ink.fillRect(0, 0, size, size);
+      pen.globalAlpha = 0.94;
+      pen.drawImage(sprite, 0, 0);
+    });
+  } else pen.drawImage(canvas, 0, 0);
+  const px = pen.getImageData(0, 0, size, size).data;
+  const light = (x, y) => {
+    const i = (Math.round((y * size) / 1024) * size + Math.round((x * size) / 1024)) * 4;
+    return 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+  };
+  const inside = pen.constructor.prototype.isPointInPath.bind(pen);
+  pen.setTransform(1, 0, 0, 1, 0, 0);
+  pen.lineWidth = 10;
+  const shapes = strokes.map((stroke) => new window.Path2D(stroke.outline));
+  const over = (own, x, y) =>
+    shapes.some((s, i) => i !== own && (inside(s, x, y) || pen.isPointInStroke(s, x, y)));
+  const STEP = 4;
+  const runs = strokes.map((stroke, own) => {
+    const run = [];
+    for (let at = 0; at <= stroke.L; at += STEP) {
+      const { p, dir } = INK.pointAt(stroke.medPts, stroke.cum, at / stroke.L);
+      const seen = [];
+      for (const side of [1, -1])
+        for (let off = side === 1 ? 0 : 3; off < 120; off += 3) {
+          const x = p[0] - dir[1] * off * side;
+          const y = p[1] + dir[0] * off * side;
+          if (!inside(shapes[own], x, y) || pen.isPointInStroke(shapes[own], x, y)) break;
+          if (!over(own, x, y)) seen.push(light(x, y));
+        }
+      run.push(seen.length >= 5 ? seen.reduce((a, b) => a + b, 0) / seen.length : null);
+    }
+    return run;
+  });
+  const all = runs.flat().filter((v) => v !== null);
+  const paper = light(40, 40);
+  const full = all.reduce((a, b) => (Math.abs(b - paper) > Math.abs(a - paper) ? b : a), paper);
+  let worst = { jump: 0 };
+  const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+  runs.forEach((run, stroke) => {
+    for (let i = 3; i < run.length - 3; i++) {
+      const near = [run.slice(i - 3, i), run.slice(i + 1, i + 4)];
+      if (near.flat().includes(null)) continue;
+      const jump = Math.abs(mean(near[0]) - mean(near[1])) / Math.abs(full - paper);
+      if (jump > worst.jump)
+        worst = { jump: +jump.toFixed(3), stroke: stroke + 1, at: +(i / run.length).toFixed(2) };
+    }
+  });
+  // and anywhere in a stroke: a flat patch the hairs never reached, beside full ink (squares of 12, set 24 apart)
+  let patch = { step: 0 };
+  shapes.forEach((shape, own) => {
+    const cell = new Map();
+    const at = (cx, cy) => {
+      const key = cx * 100 + cy;
+      if (!cell.has(key)) {
+        const lit = [];
+        for (let dx = 0; dx <= 12; dx += 3)
+          for (let dy = 0; dy <= 12; dy += 3) {
+            const x = cx * 12 + dx;
+            const y = cy * 12 + dy;
+            if (inside(shape, x, y) && !pen.isPointInStroke(shape, x, y) && !over(own, x, y))
+              lit.push(light(x, y));
+          }
+        cell.set(key, lit.length === 25 ? mean(lit) : null);
+      }
+      return cell.get(key);
+    };
+    for (let cx = 0; cx < 83; cx++)
+      for (let cy = 0; cy < 83; cy++) {
+        if (at(cx, cy) === null) continue;
+        for (const other of [at(cx + 2, cy), at(cx, cy + 2)]) {
+          if (other === null) continue;
+          const step = Math.abs(other - at(cx, cy)) / Math.abs(full - paper);
+          if (step > patch.step)
+            patch = { step: +step.toFixed(3), stroke: own + 1, at: [cx * 12, cy * 12] };
+        }
+      }
+  });
+  return {
+    ...worst,
+    patch,
+    source: glyph.glyphSource,
+    tier: root.dataset.tierActive,
+    read: all.length,
+    ink: +(Math.abs(mean(all) - paper) / Math.abs(full - paper)).toFixed(3),
+  };
+}
+
+describe('the character at rest', () => {
+  // Measured 2026-12-17: the repaired character 0.14 at most, the old one 0.34 at least.
+  const BREAK = 0.2;
+  // The corner of 匕 in 傾, left as bare body: 0.22 by day and 0.33 in gold; turned through: 0.13 and 0.23.
+  const PATCH = { '': 0.17, yoru: 0.28 };
+  for (const look of ['', 'yoru'])
+    it.each(['運', '傾', '一', '鬱'])(
+      `%s in the ${look || 'day'} look: no stroke breaks across`,
+      async (char) => {
+        await onPage({ kind: 'kanji', id: char, look }, async (page) => {
+          await page.waitForSelector('#sheet .sp-root[data-tier-active="lbm-still"]');
+          // a string, so that the test runner leaves the page's own import alone
+          await page.evaluate(
+            `Promise.all([import('/corridor-ink.js'), import('/modules/stroke-player.mjs')]).then(
+              ([INK, player]) => { window.__BRUSH = { INK, player }; })`,
+          );
+          const found = await page.evaluate(worstBreak, { char, bare: false });
+          const control = await page.evaluate(worstBreak, { char, bare: true });
+          expect(control.jump).toBeGreaterThan(BREAK);
+          expect(found.read).toBeGreaterThan(40);
+          expect(found.jump).toBeLessThan(BREAK);
+          expect(found.patch.step).toBeLessThan(PATCH[look]);
+        });
+      },
+      60000,
+    );
+
+  it("leaves the living brush's texture as it was, call for call", async () => {
+    const INK = await import('../prototypes/corridor/corridor-ink.js');
+    const strokes = INK.strokesFromKanjiVG([
+      'M10 50C40 46 70 46 99 50',
+      'M20 12C30 20 34 28 35 36',
+      'M50 10L50 99C50 99 48 90 40 84',
+    ]);
+    const calls = (...args) => {
+      const said = [];
+      const pen = new Proxy(
+        {},
+        {
+          get:
+            (_, name) =>
+            (...a) => {
+              said.push([name, ...a.map((v) => v?.outline ?? v)]);
+            },
+          set: (_, name, v) => said.push([`${String(name)}=`, v]) > 0,
+        },
+      );
+      const before = [globalThis.document, globalThis.Path2D];
+      globalThis.document = { createElement: () => ({ getContext: () => pen }) };
+      globalThis.Path2D = class {
+        constructor(outline) {
+          this.outline = outline;
+        }
+      };
+      try {
+        INK.buildSpriteCanvas(...args);
+      } finally {
+        [globalThis.document, globalThis.Path2D] = before;
+      }
+      return createHash('sha256').update(JSON.stringify(said)).digest('hex').slice(0, 16);
+    };
+    expect([
+      calls(strokes[0], 7, 1024),
+      calls(strokes[1], 984, 1024),
+      calls(strokes[2], 1961, 800),
+      calls(strokes[0], 123456789, 800),
+    ]).toEqual(['29562756d2fed784', '590490063ba70a75', 'c8004b39c3d68b48', '6b4de29b3028fe65']);
+    expect(calls(strokes[0], 7, 1024, { still: true })).not.toBe('29562756d2fed784');
+  });
 });
