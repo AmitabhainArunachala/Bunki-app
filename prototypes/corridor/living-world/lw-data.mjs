@@ -1,7 +1,7 @@
 // BUNKI Living World — Unified 3-Tier Data & Beginner-Friendly Corpus Resolver
 // Harmonizes Claude Fable 5.2's 15 canonical radical pigments with BOTH:
 //   - Tier 2 Flagship Families: 青 (清・晴・情・精・静 -> 清水・晴天・感情・精神・静か)
-//                               and 戠/組織 (織・職・識・組 -> 組織・職業・意識・知識)
+//                               and 戠 (織・職・識) + 組 (且 -> 組織・職業・意識・知識)
 //   - Tier 1 Universal Engine: dynamically synthesizes position-aware (left/right/top/bottom)
 //     Woodblock/Lacquer 3D craft, beginner-sorted radical siblings, zero-spoiler build probes,
 //     and beginner-friendly sentences & pure-hiragana recall for ANY of Bunki's 2,136+ kanji!
@@ -151,7 +151,7 @@ export const FLAGSHIP_KANJI = {
     wrongVerb: 'knowing and speech',
   },
   組: {
-    char: '組', slug: 'kumi', familyId: 'shiki', familyLabel: '戠 sound family (shoku / shiki)',
+    char: '組', slug: 'kumi', familyId: 'so', familyLabel: '且 sound family (so)',
     onyomi: 'そ', kunyomi: 'くむ', romajiOn: 'so', meaning: 'group, put together',
     radical: '糸', radPos: 'left', spine: '且', spineHint: 'stacked pieces', effect: 'heart', primaryWord: '組織',
     anchorYs: [0.26, 0.44, 0.62, 0.78],
@@ -162,7 +162,8 @@ export const FLAGSHIP_KANJI = {
 
 export const FAMILY_MEMBERS = {
   ao: ['清', '晴', '情', '精', '静'],
-  shiki: ['職', '識', '織', '組'],
+  shiki: ['職', '識', '織'],
+  so: ['組'],
 };
 
 // Every flagship carries short, natural, beginner-friendly sentences WITH ruby furigana on non-target kanji!
