@@ -1,13 +1,15 @@
 {
-  "sourceCommit": "7604b6dc985f4a7a0d01e1fea9dc99b2b96f3d74",
-  "closureSha256": "de05bf82c545fa5f2177e44dd5e969beb0e1de82d52c55dea2d8b370cfdcc5ed",
+  "sourceCommit": "526b933a44e9c540fc9329e358d913cdb21915e9",
+  "closureSha256": "ee54170d1d22392ba2bb4777e276a64df6dabd92f7561d1faecf8b9d7bbb2058",
   "files": {
-    "client/app/app.mjs": "3f554901dd3da0f5bb97e381cafa5ca71a4d5ebb",
+    "client/app/app.mjs": "d0727578a2118b68857f12c36f4e35df65334b2e",
     "client/app/card-audio.mjs": "7cbb882437a703c2d221f88eb8298c6781bf2c5f",
     "client/app/reveal-speak.mjs": "7dc5bd2f9335b1159f67012648e42232efa20b61",
-    "client/audio/session-preloader.mjs": "9a2c348075903be1d80cdfdd0c001fcdbcf01119",
+    "client/app/word-popover.mjs": "9dbd3d5e26c83345c4159bbab6753690e2a68f62",
+    "client/audio/session-preloader.mjs": "01aec0ef8a2e0c0152d4118e90a20671803076f4",
+    "client/audio/speech-player.mjs": "f63b773df2ed83ac3de75d5abce9f05eaf0012aa",
     "client/audio/voice-lines.mjs": "26d1d188e1ff9ba8c90825ef92d1b43f38da7c75",
     "client/player/replica-backend.mjs": "9a8e09f5b288ed69a1b59eec9f8770c1ba729942",
-    "engine-manifest.json": "316c2b3c8fe5d57700a2b78da42a5de18960ff54"
+    "engine-manifest.json": "f3c11ccf10fe44aacf655b6e6f451e8d674e9b29"
   }
 }
