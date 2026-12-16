@@ -314,13 +314,15 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     voiceStatus.textContent = '';
   }
 
-  async function speakWithNotice(text) {
+  async function speakWithNotice(text, options = {}) {
     clearVoiceStatus();
     const req = voiceStatusReq;
     let ok = false;
-    try { ok = await audio.speak(text); } catch { ok = false; }
+    try { ok = await audio.speak(text, options); } catch { ok = false; }
     if (req !== voiceStatusReq) return;
     if (ok) { clearVoiceStatus(); return; }
+    // Automatic Watch silently abstains on the private manual QA page; a deliberate Listen still says why it was silent.
+    if (options?.press === false && audio.manual) return;
     voiceStatus.textContent = 'No recording available.';
     voiceStatusTimer = setTimeout(() => {
       voiceStatusTimer = 0;
@@ -438,6 +440,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
 
   function setView(v) {
     clearVoiceStatus();
+    audio.stopVoice();
     if (v === 'scene' && !cur.hasScene) v = 'craft';
     view = v;
     if (view !== 'scene') stopVignette();
@@ -476,6 +479,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
 
   function switchEntry(newText, keepView = null, { pushHistory = true } = {}) {
     clearVoiceStatus();
+    audio.stopVoice();
     const next = resolveLivingEntry(newText, host);
     if (!next) return;
     if (pushHistory && (cur.term !== next.term || cur.primaryKanji !== next.primaryKanji)) {
@@ -587,7 +591,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       else {
         audio.playKoto(5, 0.09);
         // Clicking "Watch it form" is a deliberate user gesture, so speak the finished word clearly!
-        speakWithNotice(w.word);
+        speakWithNotice(w.word, { press: false, cardKey: cur.term });
       }
       vigTimer = setTimeout(() => runBeat(idx + 1), 2800);
     };
@@ -673,6 +677,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
 
   function enterStep(s) {
     clearVoiceStatus();
+    audio.stopVoice();
     // NEVER allow jumping to Step 4 (Settled/FSRS write) without genuinely answering Step 3!
     if (s === 4 && !s3Solved) s = 3;
     step = Math.max(1, Math.min(4, s));
@@ -1018,7 +1023,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
         ? cur.wordSpec.warmPassage
         : (act === 'voice' && view === 'master' && step === 3) ? cur.wordSpec.coldPassage
         : (act === 'voice-kanji' ? (cur.beginnerWord?.word || cur.reading || cur.primaryKanji) : cur.term);
-      speakWithNotice(spoken);
+      speakWithNotice(spoken, { press: true, cardKey: cur.term });
     } else if (act === 'watch') {
       if (vigRunning) stopVignette();
       else startWatchItForm();
@@ -1053,7 +1058,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       el('s2-pass').classList.toggle('no-furi', !showFurigana);
       el('s3-pass').classList.toggle('no-furi', !showFurigana);
     } else if (act === 's2-hear') {
-      speakWithNotice(cur.wordSpec.warmPassage);
+      speakWithNotice(cur.wordSpec.warmPassage, { press: true, cardKey: cur.term });
     } else if (act === 's2-next') {
       enterStep(3);
     } else if (act === 's3-choices') {
@@ -1062,7 +1067,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       if (view === 'master' && step === 3 && !s3Solved) {
         noteReadingHelp('audio-reading');
       }
-      speakWithNotice(cur.term);
+      speakWithNotice(cur.term, { press: true, cardKey: cur.term });
     } else if (act === 'enroll-srs') {
       actEl.disabled = true;
       actEl.textContent = 'Adding to Bunki Review…';
@@ -1115,6 +1120,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     if (!alive) return;
     alive = false;
     clearVoiceStatus();
+    audio.stopVoice();
     stopVignette();
     if (s1PreviewTimer) clearTimeout(s1PreviewTimer);
     if (s1AutoNextTimer) clearTimeout(s1AutoNextTimer);

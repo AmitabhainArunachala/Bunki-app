@@ -77,7 +77,10 @@ export function japaneseSentences(text) {
 export function passageSentences(node) {
   const question = node?.closest('.review-face')?.dataset.cardFace === 'question';
   const skip = '.kp-blank, .sentence-gap, .phonetic-annotation, .sentence-response, .sentence-response-text, ' +
-    '.kp-def, .kp-note-passage, .kp-choices, .review-definition, .voice-note, form, [role="button"]';
+    '.kp-def, .kp-note-passage, .kp-choices, .review-definition, .voice-note, form, ' +
+    // A prose token may carry role="button" for its keyboard lookup affordance; real <button> elements and control
+    // buttons without prose-token classes stay unread.
+    '[role="button"]:not(.kp-tok):not(.tok):not(.sentence-tok)';
   return japaneseSentences(shownText(node, question ? skip + ', .sentence-answer' : skip).replace(/＿+/gu, ''));
 }
 
