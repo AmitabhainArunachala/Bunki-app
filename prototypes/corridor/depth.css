@@ -242,40 +242,7 @@ html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-
   background: /* bokashi: atenashi — tonal light wash — light */ radial-gradient(closest-side, color-mix(in srgb, var(--dp-sheet) 94%, transparent), color-mix(in srgb, var(--dp-sheet) 62%, transparent) 64%, transparent);
 }
 
-/* ---- 窪 the band of drifting words: a window into 宙, a slice of night inside the day page ---- */
-html[data-live-depth='1'][data-room='tray'] body:not([data-view='drift']) .today-sky {
-  border-radius: var(--radius-card);
-  background: /* bokashi: atenashi — tonal light wash — light */
-    radial-gradient(90% 120% at 50% 128%, color-mix(in oklab, var(--dp-night-glow) 46%, transparent), transparent 70%),
-    linear-gradient(180deg, var(--dp-night) 0%, var(--dp-night-foot) 100%);
-  box-shadow:
-    inset 0 1px 0 color-mix(in oklab, #000 60%, transparent),
-    inset 0 8px 12px -6px color-mix(in oklab, #000 70%, transparent),
-    inset 0 -1px 0 color-mix(in oklab, var(--dp-star) 26%, transparent),
-    0 1px 0 var(--dp-catch);
-}
-/* by day the words in the window are lights: the look's raised paper, near to far by size and brightness */
-html[data-live-depth='1']:not([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])[data-room='tray'] body:not([data-view='drift']) .today-sky .today-star { color: var(--dp-star-2); }
-html[data-live-depth='1']:not([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])[data-room='tray'] body:not([data-view='drift']) .today-sky .today-star.kin {
-  color: var(--dp-star);
-  text-shadow: 0 0 12px color-mix(in oklab, var(--dp-night-glow) 70%, transparent);
-}
-html[data-live-depth='1']:not([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])[data-room='tray'] body:not([data-view='drift']) .today-sky .today-star.due {
-  color: var(--dp-star);
-  text-shadow: 0 0 14px color-mix(in oklab, var(--dp-star) 50%, transparent);
-}
-html[data-live-depth='1']:not([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])[data-room='tray'] body:not([data-view='drift']) .today-sky .today-star.glyph { color: var(--dp-star); }
-/* the band's caption is a door inside the window: lit like the words, at the right end of the near lane (lead, 21:10).
-   :not(#\#) lifts it over the control family in tighten.css, which weighs (2,1,1). */
-html[data-live-depth='1'][data-room='tray']:not(#\#) body:not([data-view='drift']) #app > main > .today-hero > .today-universe {
-  background: none;
-  box-shadow: none;
-  color: var(--dp-star);
-  text-shadow: 0 0 10px color-mix(in oklab, var(--dp-night) 90%, transparent), 0 0 2px var(--dp-night);
-  /* the whole door stays inside the window, arrowhead included */
-  margin-right: 8px;
-}
-html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])[data-room='tray']:not(#\#) body:not([data-view='drift']) #app > main > .today-hero > .today-universe { color: var(--ink); }
+/* Today's words stand on the page itself since 2026-12-17 (rooms/today.css): the dark window they drifted in is gone. */
 
 /* ---- 窪 what you write into is sunk, in every room ---- */
 html[data-live-depth='1']:is([data-room='tray'], [data-room='list'], [data-room='learn'], [data-room='me'], [data-room='shelf'], [data-room='search']) body:not([data-view='drift']) #app > main :is(.record-note-input, .search-field, .list-maker-field):not(:focus) {
@@ -628,7 +595,7 @@ html[data-live-depth='1'] :is(.me-book, .learn-section, #sheet :is(.senses, .con
   --dp-b-shade: var(--dp-shadow-slip-down);
   --dp-w-bg: color-mix(in oklab, var(--dp-well) 50%, var(--dp-sheet));
 }
-html[data-live-depth='1'] :is(.today-sky, .me-n1, #sheet .hero:has(> .hero-glyph), #sheet > p.depth-basis) {
+html[data-live-depth='1'] :is(.me-n1, #sheet .hero:has(> .hero-glyph), #sheet > p.depth-basis) {
   --dp-b-bg: transparent;
   --dp-b-line: color-mix(in srgb, var(--dp-star) 34%, transparent);
   --dp-b-shade: 0 0 0 0 transparent;
@@ -2579,9 +2546,9 @@ html[data-live-depth='1']:is(:not([data-theme]), [data-theme=''], [data-theme='h
   --color-live-wash: color-mix(in srgb, var(--color-signal) 12%, transparent);
   --color-live-glow: color-mix(in srgb, var(--color-signal) 0%, transparent);
 }
-/* the dark windows inside a day page (the word web's plate, the head of an article, Today's band, the N1 panel, the
+/* the dark windows inside a day page (the word web's plate, the head of an article, the N1 panel, the
    slip's head): red on them read 1.5 to 2.2 to 1 */
-html[data-live-depth='1']:is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='iwa'], [data-theme='akafuji'], [data-theme='keyblock']) body:not(.zen) :is(.ww-plate, #app > main > .reader-hero + .reader-card, .today-sky, .me-n1, .mini-head) {
+html[data-live-depth='1']:is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='iwa'], [data-theme='akafuji'], [data-theme='keyblock']) body:not(.zen) :is(.ww-plate, #app > main > .reader-hero + .reader-card, .me-n1, .mini-head) {
   --color-live: var(--zen-accent);
   --color-live-wash: color-mix(in srgb, var(--zen-accent) 13%, transparent);
   --color-live-glow: color-mix(in srgb, var(--zen-accent) 45%, transparent);
