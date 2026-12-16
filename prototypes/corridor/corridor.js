@@ -4634,6 +4634,9 @@ async function boot() {
   // projection at the same durable revision. Private decks return above and
   // keep Drift hidden; record ownership and migration still happen first.
   await installDriftRecord();
+  // the exact cloze face may live in an article or the bank that has not been fetched yet;
+  // warm only its locked source before ready, bounded, then the synchronous restore decides
+  await preparePendingReviewOnBoot();
   S.ready = true;
   const retryRouteRendered = restoreRetryRoute();
   // everything-on prototype: the doors page (prototype.html) opens one article or one kanji page by address, so that a door
@@ -29681,24 +29684,100 @@ function cloneClozeSnapshot(cloze) {
     };
   } catch { return null; }
 }
+const PENDING_REVIEW_WARM_MS = 2500;
+function pendingReviewArticleSig(id) {
+  return pendingReviewFingerprint('article\n' + id);
+}
+/** The compact lock for a displayed cloze: token surface/reading/base (and target flag) plus
+ * its source — an article id + start, or the bank. The raw sentence, answer and title never
+ * leave the page; the fingerprint alone cannot rebuild any of them. */
+function pendingReviewClozeRecord(cloze) {
+  const snapshot = cloneClozeSnapshot(cloze);
+  if (!snapshot || snapshot.tokens.length > 400) return null;
+  const rows = [];
+  for (const token of snapshot.tokens) {
+    const s = typeof token.s === 'string' ? token.s : null;
+    const b = typeof token.b === 'string' ? token.b : '';
+    const r = typeof token.r === 'string' ? token.r : '';
+    if (!s || s.length > 200 || b.length > 200 || r.length > 200) return null;
+    rows.push([s, b, r, token.c ? 1 : 0]);
+  }
+  const article = typeof snapshot.passage === 'string' && snapshot.passage ? snapshot.passage : null;
+  const start = Number.isInteger(snapshot.start) && snapshot.start >= 0 ? snapshot.start : 0;
+  const source = article ? ['a', article, start] : ['b'];
+  return {
+    sig: pendingReviewFingerprint(JSON.stringify([rows, source])),
+    src: article ? 'a' : 'b',
+    article: article ? pendingReviewArticleSig(article) : null,
+    start: article ? start : null,
+  };
+}
+function readPendingReviewCloze(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const sig = typeof value.sig === 'string' && /^[0-9a-f]{16}$/.test(value.sig) ? value.sig : null;
+  const src = value.src === 'a' || value.src === 'b' ? value.src : null;
+  if (!sig || !src) return null;
+  if (src === 'b') return { sig, src, article: null, start: null };
+  const article = typeof value.article === 'string' && /^[0-9a-f]{16}$/.test(value.article) ? value.article : null;
+  const start = Number.isInteger(value.start) && value.start >= 0 && value.start <= 10000000 ? value.start : null;
+  return article && start !== null ? { sig, src, article, start } : null;
+}
+function pendingReviewClozeMatches(cloze, record, matches) {
+  if (!cloze || !record) return false;
+  const snapshot = cloneClozeSnapshot(cloze);
+  if (!snapshot) return false;
+  if (record.src === 'a') {
+    if (typeof snapshot.passage !== 'string' || !snapshot.passage) return false;
+    if (pendingReviewArticleSig(snapshot.passage) !== record.article) return false;
+    if ((Number.isInteger(snapshot.start) ? snapshot.start : 0) !== record.start) return false;
+  } else if (typeof snapshot.passage === 'string' && snapshot.passage) return false;
+  if (typeof matches === 'function' && !snapshot.tokens.some((token) => matches(token))) return false;
+  const current = pendingReviewClozeRecord(snapshot);
+  return !!current && current.sig === record.sig;
+}
+function pendingReviewClozeCandidates(item, matches) {
+  const out = [];
+  if (typeof takenContext === 'function') {
+    try { const context = takenContext(item, matches); if (context) out.push(context); } catch { /* no saved context */ }
+  }
+  if (typeof findExamples === 'function') {
+    // the exact face may be a later article or bank row, not the current first match
+    try { for (const example of findExamples(item.id, 64, null, matches)) out.push(example); } catch { /* no examples */ }
+  }
+  return out;
+}
 /** Rebuild a cloze prompt from the live matching context after a cold boot. The persisted
- * snapshot is never trusted or rehydrated; only the answer-bound matcher and the real passage
- * or example bank can supply the tokens, and a missing context leaves the ordinary word face. */
-function derivePendingCloze(item, promptMode) {
-  if (!item || item.t !== 'word' || promptMode !== 'cloze') return null;
-  if (typeof savedAnswerFor !== 'function' || typeof wordPresentationKey !== 'function' ||
-      typeof reviewTokenMatcher !== 'function' || typeof takenContext !== 'function' ||
-      typeof findExamples !== 'function') return null;
-  try {
-    const answer = savedAnswerFor(item);
-    if (answer?.status !== 'available') return null;
-    const matches = reviewTokenMatcher(item.id, answer);
-    let cloze = takenContext(item, matches);
-    if (!cloze && (S.srs?.[srsKey(item.t, item.id)]?.reps || 0) % 2 === 1) {
-      cloze = findExamples(item.id, 1, null, matches)[0] || null;
-    }
-    return cloneClozeSnapshot(cloze);
-  } catch { return null; }
+ * content is never trusted or rehydrated; only the answer-bound matcher and the real passage
+ * or example bank can supply the tokens, and only the exact locked fingerprint may survive. */
+function derivePendingCloze(item, promptMode, record) {
+  if (!item || item.t !== 'word' || promptMode !== 'cloze' || !record) return null;
+  if (typeof savedAnswerFor !== 'function' || typeof reviewTokenMatcher !== 'function') return null;
+  let answer = null;
+  try { answer = savedAnswerFor(item); } catch { answer = null; }
+  if (answer?.status !== 'available') return null;
+  let matches = null;
+  try { matches = reviewTokenMatcher(item.id, answer); } catch { matches = null; }
+  if (typeof matches !== 'function') return null;
+  for (const candidate of pendingReviewClozeCandidates(item, matches)) {
+    if (!pendingReviewClozeMatches(candidate, record, matches)) continue;
+    return cloneClozeSnapshot(candidate);
+  }
+  return null;
+}
+/** A warm-up may meet a slow local fetch; the boot never waits without a ceiling, and a
+ * failure simply leaves the synchronous restore to refuse what it cannot prove. */
+function pendingReviewWarm(promise) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(finish, PENDING_REVIEW_WARM_MS);
+    Promise.resolve(promise).then(finish, finish);
+  });
 }
 /** The fingerprint of the answer this card actually showed. During a live page the binding
  * (rv.presented.key) wins even if the record has moved on since the reveal; only before that
@@ -29750,6 +29829,7 @@ function persistPendingReview(rv = S.review) {
       answerSig: pendingReviewAnswerSig(rv, item, rv.revealed === true),
       promptItemKey,
       promptMode,
+      cloze: promptMode === 'cloze' ? pendingReviewClozeRecord(rv.clozeSnapshot) : null,
       response: pendingReviewResponse(rv, item),
       reviewMore: Boolean(S.reviewMore),
       active: S.view === 'review',
@@ -29784,6 +29864,8 @@ function readPendingReview() {
     }
     const promptItemKey = saved.promptItemKey === itemKey && (saved.promptMode === 'word' || saved.promptMode === 'cloze')
       ? itemKey : null;
+    const promptMode = promptItemKey ? saved.promptMode : null;
+    const cloze = promptMode === 'cloze' ? readPendingReviewCloze(saved.cloze) : null;
     const answerSig = typeof saved.answerSig === 'string' && /^[0-9a-f]{16}$/.test(saved.answerSig) ? saved.answerSig : null;
     let response = null;
     if (saved.response && typeof saved.response === 'object' && !Array.isArray(saved.response)) {
@@ -29795,7 +29877,7 @@ function readPendingReview() {
     }
     return {
       v: 1, itemKey, attemptId, srsSig: saved.srsSig, revealed: saved.revealed, answerSig, promptItemKey,
-      promptMode: promptItemKey ? saved.promptMode : null, response, reviewMore: saved.reviewMore === true,
+      promptMode, cloze, response, reviewMore: saved.reviewMore === true,
       active: saved.active, scopeKeys, savedAt: saved.savedAt,
     };
   } catch { return null; }
@@ -29847,6 +29929,12 @@ function resumePendingReview(scope = null, { requireActive = false } = {}) {
   S.reviewMore = saved.reviewMore;
   const promptItemKey = item.t === 'word' ? saved.promptItemKey : null;
   const promptMode = promptItemKey ? saved.promptMode : null;
+  let clozeSnapshot = null;
+  if (promptMode === 'cloze') {
+    clozeSnapshot = derivePendingCloze(item, promptMode, saved.cloze);
+    // a lock that no longer matches the real sentence cannot borrow another one
+    if (!clozeSnapshot) { clearPendingReview(); return null; }
+  }
   return {
     queue,
     ix: 0,
@@ -29854,7 +29942,7 @@ function resumePendingReview(scope = null, { requireActive = false } = {}) {
     revealed: saved.revealed,
     promptItemKey,
     promptMode,
-    clozeSnapshot: promptMode === 'cloze' ? derivePendingCloze(item, promptMode) : null,
+    clozeSnapshot,
     declared: response?.declared ?? null,
     sentenceAttemptId: item.t === 'sentence' ? response?.id ?? null : null,
     questionAttemptId: item.t === 'question' ? response?.id ?? null : null,
@@ -29865,6 +29953,45 @@ function resumePendingReview(scope = null, { requireActive = false } = {}) {
     breakAt: 0,
     t0: saved.savedAt,
   };
+}
+/** Warm only the source named by the saved nonplaintext hint before the synchronous boot
+ * restore. The current eligible queue and record are the identity; a route, a paired session,
+ * a focus or any unprovable lock stays cold. Never fetch an id from saved bytes directly. */
+async function preparePendingReviewOnBoot() {
+  if (!srsCore || sharedStudyActive() || S.focus) return false;
+  try {
+    if (typeof location !== 'undefined') {
+      const params = new URLSearchParams(location.search);
+      if (params.get('read') || params.get('kanji') || params.get('deck') || params.get('room')) return false;
+    }
+  } catch { return false; }
+  if (typeof readRetryRoute === 'function') {
+    try { if (readRetryRoute()) return false; } catch { return false; }
+  }
+  const saved = readPendingReview();
+  if (!saved || !saved.active || saved.promptMode !== 'cloze' || saved.promptItemKey !== saved.itemKey) return false;
+  if (!saved.cloze) return false;
+  const scope = pendingReviewSavedScope(saved);
+  if (scope === undefined) return false;
+  const now = new Date();
+  if (pendingReviewDay(saved.savedAt) !== pendingReviewDay(now.getTime())) return false;
+  let today = null;
+  try { today = todayQueue(now, Array.isArray(scope) ? scope : null); } catch { return false; }
+  const item = Array.isArray(today?.order) ? today.order.find((it) => srsKey(it.t, it.id) === saved.itemKey) : null;
+  if (!item || item.t !== 'word') return false;
+  if (reviewSrsSignature(item) !== saved.srsSig) return false;
+  if (saved.cloze.src === 'a') {
+    const passage = Array.isArray(D.passages)
+      ? D.passages.find((row) => row && pendingReviewArticleSig(row.id) === saved.cloze.article)
+      : null;
+    if (!passage || passage.tokens || typeof ensureArticle !== 'function') return false;
+    try { await pendingReviewWarm(ensureArticle(passage)); } catch { return false; }
+    return true;
+  }
+  if (!D.exampleBank?.has(item.id) && typeof ensureBankExamples === 'function') {
+    try { await pendingReviewWarm(ensureBankExamples(item.id)); } catch { return false; }
+  }
+  return true;
 }
 function restorePendingReviewOnBoot() {
   if (!srsCore || sharedStudyActive() || S.focus) return false;
