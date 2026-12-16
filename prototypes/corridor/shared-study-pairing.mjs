@@ -560,6 +560,8 @@ const LINES = Object.freeze({
   unsentNone: ['未確認の回答はありません。', 'All saved answers were confirmed.'],
   failed: ['このブラウザーの保存領域を読めませんでした。ページを読み込み直してください。', 'This browser’s storage could not be read. Reload the page.'],
   notSynced: ['まだ同期していません。', 'Not synced yet.'],
+  syncNow: ['今すぐ同期', 'Sync now'],
+  syncingNow: ['同期中…', 'Syncing…'],
   retrySync: ['同期を再試行', 'Retry sync'],
   forget: ['接続を解除', 'Disconnect'],
   forgetSure: ['本当に解除する（同期が止まります）', 'Really disconnect (sync stops)'],
@@ -635,11 +637,12 @@ export function fillStudyPairingBlock(block, { tx, el, env = globalThis, pairing
   const state = el('p', 'teacher-note'); state.id = 'study-pair-status'; state.setAttribute('role', 'status');
   const sync = el('p', 'teacher-note'); sync.id = 'study-pair-sync';
   const note = el('p', 'teacher-note'); note.id = 'study-pair-note'; note.setAttribute('role', 'status');
+  const syncNow = el('button', 'chip', words(LINES.syncNow)); syncNow.type = 'button'; syncNow.id = 'study-pair-sync-now';
   const retry = el('button', 'chip', words(LINES.retrySync)); retry.type = 'button'; retry.id = 'study-pair-retry';
   const reopen = el('button', 'chip', words(LINES.reopenNow)); reopen.type = 'button'; reopen.id = 'study-pair-reopen';
   const forgetWhat = el('p', 'teacher-note', words(LINES.forgetWhat)); forgetWhat.id = 'study-unpair-what';
   const forget = el('button', 'btn-tertiary', words(LINES.forget)); forget.type = 'button'; forget.id = 'study-unpair';
-  let busy = false, leaving = false, sure = false, current = null, reading = false, retrying = false;
+  let busy = false, leaving = false, sure = false, current = null, reading = false, retrying = false, syncingNow = false;
   const paint = () => {
     if (!current) return;
     const { paired, failed } = current;
@@ -664,8 +667,12 @@ export function fillStudyPairingBlock(block, { tx, el, env = globalThis, pairing
     const shown = paired && !ended && !failed && !leaving;
     sync.textContent = shown ? [problem, at ? studySyncedLine(at, now(), !!problem) : problem ? null : LINES.notSynced].filter(Boolean).map(words).join(' ') : '';
     sync.hidden = !shown; block.dataset.sync = live?.started ? live.state : ''; block.dataset.synced = at && shown ? String(at) : '';
+    const syncing = syncingNow || live?.state === 'syncing';
+    syncNow.hidden = !(shown && bound && live?.started && live.state !== 'error' && typeof host.synchronize === 'function');
+    syncNow.disabled = syncing || retrying || busy;
+    syncNow.textContent = words(syncing ? LINES.syncingNow : LINES.syncNow);
     retry.hidden = !(shown && bound && live?.started && live.state === 'error' && typeof host.synchronize === 'function');
-    retry.disabled = retrying || busy;
+    retry.disabled = retrying || syncing || busy;
     reopen.hidden = !(paired && !ended && !bound) || leaving;
     forget.hidden = !paired || leaving;
     // what Disconnect does is said when it is asked for, beside the second press
@@ -683,8 +690,13 @@ export function fillStudyPairingBlock(block, { tx, el, env = globalThis, pairing
     leaving = true; note.textContent = words(line); block.append(note); paint();
     env.setTimeout(() => reload(), reloadDelayMs);
   };
+  syncNow.addEventListener('click', async () => {
+    if (syncNow.hidden || syncNow.disabled || syncingNow || retrying || busy || leaving) return;
+    syncingNow = true; paint();
+    try { await host.synchronize(); } finally { syncingNow = false; paint(); }
+  });
   retry.addEventListener('click', async () => {
-    if (retry.hidden || retrying || busy || leaving) return;
+    if (retry.hidden || retrying || syncingNow || busy || leaving) return;
     retrying = true; paint();
     try { await host.synchronize(); } finally { retrying = false; paint(); }
   });
@@ -702,7 +714,7 @@ export function fillStudyPairingBlock(block, { tx, el, env = globalThis, pairing
       leave(LINES.forgotten);
     } else { note.textContent = words(studyPairingLine(answer.code)); block.append(note); paint(); }
   });
-  block.replaceChildren(name, state, sync, retry, reopen, forgetWhat, forget);
+  block.replaceChildren(name, state, sync, syncNow, retry, reopen, forgetWhat, forget);
   block.dataset.state = 'loading';
   // this page's host changing, and the pairing changing in another tab, both redraw the block from the device's truth
   const stopHost = host?.subscribe?.(() => { if (!block.isConnected) { stopHost?.(); return; } paint(); if (host.status().closed) void refresh(); });

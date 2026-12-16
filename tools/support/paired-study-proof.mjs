@@ -256,6 +256,7 @@ export async function studyBlock(page, { timeout = 60000 } = {}) {
       refused: block.dataset.refused || '',
       status: text('study-pair-status'),
       syncLine: text('study-pair-sync'),
+      syncNowShown: shown('study-pair-sync-now'),
       note: text('study-pair-note'),
       fields: block.querySelectorAll('form, input, textarea').length,
       unpairShown: shown('study-unpair'),
@@ -453,7 +454,9 @@ export async function gradeInFrame(frame, rating = 3, { timeout = 60000 } = {}) 
       await grade.or(updated).first().waitFor({ state: 'visible', timeout });
     } catch (error) {
       const screen = (await frame.locator('body').innerText()).slice(0, 400);
-      throw new Error(`${String(error?.message ?? error)}\nthe study screen showed: ${screen}`, { cause: error });
+      throw new Error(`${String(error?.message ?? error)}\nthe study screen showed: ${screen}`, {
+        cause: error,
+      });
     }
     if (await grade.isVisible()) break;
     assert.match(await updated.innerText(), UPDATED_ELSEWHERE);
@@ -473,14 +476,18 @@ export async function gradeInFrame(frame, rating = 3, { timeout = 60000 } = {}) 
   return { ...review, passedOver };
 }
 
-/** What a page that comes back to the front does: the host's sync wakes on it. */
+/** What a page that comes back to the front does: dispatches focus. */
 export const wake = (page) => page.evaluate(() => void window.dispatchEvent(new Event('focus')));
 
-/** Wait until this device holds review `eventId`, waking its sync while waiting. */
+/** Trigger an explicit manual sync on the page's bound paired study host. */
+export const syncHost = (page) =>
+  page.evaluate(async () => globalThis.bunkiSharedStudyHost?.synchronize?.() ?? null);
+
+/** Wait until this device holds review `eventId`, triggering explicit host sync while waiting. */
 export async function waitForReview(page, frame, eventId, { timeout = 60000 } = {}) {
   const deadline = Date.now() + timeout;
   for (;;) {
-    await wake(page);
+    await syncHost(page);
     const held = await frame.evaluate(
       (id) => bunkiSharedStudy.backend.readProjection().reviews.some((review) => review.id === id),
       eventId,

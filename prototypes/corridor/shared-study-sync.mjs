@@ -11,6 +11,8 @@ import {syncWithPermits} from './vendor/shared-study-engine/client/app/prod-nati
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const SAFE_TOKEN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+const MAINTENANCE_INTERVAL_MS = 15 * 60 * 1000;
+const PERMANENT_STOP_STATES = new Set(['paused-auth', 'update-required', 'blocked']);
 const STATES = new Set(['idle', 'syncing', 'up-to-date', 'pending', 'paused', 'blocked',
   'update-required', 'offline', 'error', 'disposed', 'paused-auth', 'backoff']);
 const code = error => typeof error?.message === 'string' && error.message ? error.message : 'operation-failed';
@@ -27,13 +29,15 @@ export function createSharedStudySync(config = {}) {
     visibilityTarget = eventTarget?.document ?? eventTarget,
     now = Date.now,
     automatic = true,
+    syncOnWrite = false,
     transportOptions = {},
     permits,
   } = config;
   if (typeof origin !== 'string' || !origin || typeof getCredential !== 'function' ||
       typeof request !== 'function' || typeof online !== 'function' ||
       typeof visible !== 'function' || typeof now !== 'function' ||
-      typeof automatic !== 'boolean' || !transportOptions || typeof transportOptions !== 'object' ||
+      typeof automatic !== 'boolean' || typeof syncOnWrite !== 'boolean' ||
+      !transportOptions || typeof transportOptions !== 'object' ||
       Array.isArray(transportOptions) || !permits || typeof permits.isPaired !== 'function' ||
       typeof permits.reserve !== 'function') throw Error('shared-sync-config');
 
@@ -53,6 +57,8 @@ export function createSharedStudySync(config = {}) {
   let lastError = null;
   let timer = null;
   let maintenanceTimer = null;
+  let initialSyncDone = false;
+  let nextMaintenanceAt = null;
   let networkFailures = 0;
   let departure = null;
   let closeFlight = null;
@@ -67,6 +73,8 @@ export function createSharedStudySync(config = {}) {
   const isOnline = () => online() === true;
   const isVisible = () => visible() === true;
   const held = () => holds.size > 0;
+  const isOverdue = () => nextMaintenanceAt !== null && now() >= nextMaintenanceAt;
+  const hasPendingIntents = () => (adapter?.intentJournal?.readProjection?.().pendingCount ?? 0) > 0;
 
   const publish = (next, error = null) => {
     if(disposed)return;
@@ -108,25 +116,38 @@ export function createSharedStudySync(config = {}) {
     maintenanceTimer = null;
   };
 
-  // Match the canonical PWA's quiet foreground refresh cadence. A transient
-  // failure earns an earlier retry. Permanent protocol and storage errors do not.
-  function scheduleMaintenance(result) {
+  function armMaintenanceTimer() {
     clearMaintenance();
-    if (!automatic || disposed || held() || departure || !isOnline() || !isVisible()) return;
-    let delay;
-    if (result.error === 'network-failed' || result.error === 'retry-later') {
-      const waitForServer = (result.retryAt ?? 0) - now();
-      delay = waitForServer > 0 ? Math.max(1000, waitForServer)
-        : Math.min(300000, 5000 * 2 ** Math.min(networkFailures++, 6));
-    } else if (result.state === 'up-to-date') {
-      networkFailures = 0;
-      delay = 15 * 60 * 1000;
-    } else return;
+    if (!automatic || disposed || !attached || held() || departure || !isOnline() || !isVisible()) return;
+    if (nextMaintenanceAt === null || PERMANENT_STOP_STATES.has(state)) return;
+    const delay = Math.max(0, nextMaintenanceAt - now());
     maintenanceTimer = setTimeout(() => {
       maintenanceTimer = null;
       schedule({ maintenance: true });
     }, Math.min(delay, 2147483647));
     maintenanceTimer?.unref?.();
+  }
+
+  // Match the canonical PWA's 15-minute foreground refresh cadence. A transient
+  // failure earns an earlier retry. Permanent protocol and storage errors do not.
+  function scheduleMaintenance(result) {
+    clearMaintenance();
+    if (result.error === 'network-failed' || result.error === 'retry-later') {
+      const waitForServer = (result.retryAt ?? 0) - now();
+      const delay = waitForServer > 0 ? Math.max(1000, waitForServer)
+        : Math.min(300000, 5000 * 2 ** Math.min(networkFailures++, 6));
+      nextMaintenanceAt = now() + delay;
+    } else if (result.state === 'up-to-date') {
+      networkFailures = 0;
+      initialSyncDone = true;
+      nextMaintenanceAt = now() + MAINTENANCE_INTERVAL_MS;
+    } else if (result.state === 'pending' && !result.error) {
+      if (nextMaintenanceAt === null) nextMaintenanceAt = now() + MAINTENANCE_INTERVAL_MS;
+    } else {
+      if (result.state !== 'paused' && result.state !== 'offline') nextMaintenanceAt = null;
+      return;
+    }
+    armMaintenanceTimer();
   }
 
   function schedule(options = {}) {
@@ -179,21 +200,75 @@ export function createSharedStudySync(config = {}) {
   }
 
   function watchEvents() {
-    const wake = () => {
-      if (!isVisible()) return;
+    const onOnline = () => {
+      if (disposed || !attached || !isOnline() || !isVisible()) return;
+      const departed = departure;
       departure = null;
-      // Re-probe /v1/intents on reconnect/foreground wakes so a Worker upgrade
-      // from v4-only to intent-journal-v1 automatically drains queued intents.
-      intentReprobeRequested = true;
-      schedule();
+      if (PERMANENT_STOP_STATES.has(state)) return;
+      const pendingIntents = hasPendingIntents();
+      const recoveringOffline = state === 'offline';
+      const recoveringError = state === 'error';
+      const recoveringDeparture = departed !== null && (state !== 'backoff' || departed.dispatched);
+      const overdue = isOverdue();
+      const recoveringBackoff = state === 'backoff' && overdue;
+      if (syncOnWrite || recoveringDeparture || !initialSyncDone || recoveringOffline ||
+          recoveringError || recoveringBackoff || state === 'pending' || pendingIntents || overdue) {
+        // Re-probe /v1/intents on reconnect/foreground recovery so a Worker upgrade
+        // from v4-only to intent-journal-v1 automatically drains queued intents.
+        if (syncOnWrite || recoveringDeparture || recoveringOffline || recoveringError || pendingIntents) {
+          intentReprobeRequested = true;
+        }
+        schedule({
+          maintenance: !syncOnWrite && !recoveringDeparture && initialSyncDone &&
+            !recoveringOffline && !recoveringError && state !== 'pending' && !pendingIntents && overdue,
+        });
+      } else {
+        armMaintenanceTimer();
+      }
     };
-    const visibility = () => { if (isVisible()) wake(); else void flushBeforeClose(false); };
+    const onForeground = () => {
+      if (disposed || !attached || !isVisible()) return;
+      const departed = departure;
+      departure = null;
+      if (!isOnline() || PERMANENT_STOP_STATES.has(state)) return;
+      const recoveringOffline = state === 'offline';
+      const recoveringError = state === 'error';
+      const recoveringDeparture = departed !== null && (state !== 'backoff' || departed.dispatched);
+      const overdue = isOverdue();
+      if (syncOnWrite || recoveringDeparture || !initialSyncDone || recoveringOffline || recoveringError || overdue) {
+        if (syncOnWrite || recoveringDeparture || recoveringOffline || recoveringError) {
+          intentReprobeRequested = true;
+        }
+        schedule({
+          maintenance: !syncOnWrite && !recoveringDeparture && initialSyncDone &&
+            !recoveringOffline && !recoveringError && overdue,
+        });
+      } else {
+        armMaintenanceTimer();
+      }
+    };
+    const onFocus = () => {
+      if (disposed || !attached || !isVisible()) return;
+      const departed = departure;
+      departure = null;
+      if (!isOnline() || PERMANENT_STOP_STATES.has(state)) return;
+      const recoveringDeparture = departed !== null && (state !== 'backoff' || departed.dispatched);
+      const overdue = isOverdue();
+      if (syncOnWrite || recoveringDeparture || overdue) {
+        if (syncOnWrite || recoveringDeparture) intentReprobeRequested = true;
+        schedule({ maintenance: !syncOnWrite && !recoveringDeparture && overdue });
+      } else if (maintenanceTimer === null) {
+        armMaintenanceTimer();
+      }
+    };
+    const visibility = () => { if (isVisible()) onForeground(); else void flushBeforeClose(false); };
     const offline = () => {
+      clearWake();
       clearMaintenance();
       if (!disposed && attached) publish('offline', null);
     };
-    for (const [target, type, handler] of [[eventTarget, 'online', wake], [eventTarget, 'focus', wake],
-      [eventTarget, 'pageshow', wake], [visibilityTarget, 'visibilitychange', visibility], [eventTarget, 'offline', offline]]) {
+    for (const [target, type, handler] of [[eventTarget, 'online', onOnline], [eventTarget, 'focus', onFocus],
+      [eventTarget, 'pageshow', onForeground], [visibilityTarget, 'visibilitychange', visibility], [eventTarget, 'offline', offline]]) {
       if (!target?.addEventListener) continue;
       target.addEventListener(type, handler);
       eventStops.push({stop: () => target.removeEventListener(type, handler)});
@@ -256,16 +331,17 @@ export function createSharedStudySync(config = {}) {
     if (result.catchUp?.reason === 'new-head') schedule();
     const changed = changedDuringInternal;
     changedDuringInternal = false;
-    if (changed && automatic && !result.error && !held() && isOnline() && isVisible()) {
+    if (changed && !result.error && !held() && isOnline() && isVisible()) {
       // A local command may have landed while this pass was already reading the
-      // outbox. Only ordinary pending work earns one more bounded wake; an
-      // error/blocked prefix waits for an explicit action or a fresh event.
+      // outbox. Mark pending locally; only schedule an immediate follow-up when
+      // syncOnWrite is explicitly enabled.
       try {
         const status = await store.status();
         const pendingIntents = adapter?.intentJournal?.readProjection?.().pendingCount ?? 0;
         if ((!status.upToDate && !status.blocked && status.pending > 0) ||
             (intentEndpointSupported && pendingIntents > 0)) {
-          schedule();
+          if (state === 'up-to-date') publish('pending');
+          if (syncOnWrite && automatic) schedule();
         }
       } catch { /* status failure remains visible through the sync result */ }
     }
@@ -419,7 +495,11 @@ export function createSharedStudySync(config = {}) {
       unsubscribeStore = store.subscribe(() => {
         if (internal) { changedDuringInternal = true; return; }
         if (state === 'up-to-date') publish(isOnline() ? 'pending' : 'offline');
-        schedule();
+        if (syncOnWrite) schedule();
+        else if (maintenanceTimer === null && state === 'pending') {
+          if (nextMaintenanceAt === null) nextMaintenanceAt = now() + MAINTENANCE_INTERVAL_MS;
+          armMaintenanceTimer();
+        }
       });
     }
     if (typeof adapter?.intentJournal?.subscribe === 'function') {
@@ -429,7 +509,11 @@ export function createSharedStudySync(config = {}) {
         if (pendingIntents > 0) {
           intentReprobeRequested = true;
           if (state === 'up-to-date') publish(isOnline() ? 'pending' : 'offline');
-          schedule();
+          if (syncOnWrite) schedule();
+          else if (maintenanceTimer === null && state === 'pending') {
+            if (nextMaintenanceAt === null) nextMaintenanceAt = now() + MAINTENANCE_INTERVAL_MS;
+            armMaintenanceTimer();
+          }
         }
       });
     }
@@ -447,7 +531,11 @@ export function createSharedStudySync(config = {}) {
 
   function release(token) {
     if (typeof token !== 'string' || !SAFE_TOKEN.test(token)) return;
-    if (holds.delete(token) && !held()) { publish('pending'); schedule(); }
+    if (holds.delete(token) && !held()) {
+      publish('pending');
+      if (syncOnWrite || !initialSyncDone || isOverdue()) schedule();
+      else armMaintenanceTimer();
+    }
   }
 
   async function drain() {
