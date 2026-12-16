@@ -33230,18 +33230,34 @@ function renderSentenceTokens(container, tokens, opts = {}) {
   const source = sentenceSource(tokens, contextId, opts.start);
   const annotations = phoneticAnnotationIndices(tokens);
   tokens.forEach((token, index) => {
-    if (container.classList.contains('review-cloze') && annotations.has(index)) {
+    const isTarget = opts.matches ? opts.matches(token) : target && token.b === target;
+    const isReviewCloze = Boolean(
+      container?.classList?.contains?.('review-cloze') ||
+      (typeof container?.className === 'string' && container.className.split(/\s+/u).includes('review-cloze')),
+    );
+    if (isReviewCloze && annotations.has(index)) {
       let at = index - 1;
       while (at >= 0 && annotations.has(at)) at--;
       const previous = tokens[at];
       const cut = token.s.search(/[）)]/u) + 1 || token.s.length;
-      if (!opts.hideTarget || !previous || !(opts.matches ? opts.matches(previous) : target && previous.b === target)) {
-        container.append(el('span', 'phonetic-annotation', token.s.slice(0, cut)));
+      const previousHidden = Boolean(
+        opts.hideTarget &&
+        previous &&
+        (opts.matches ? opts.matches(previous) : target && previous.b === target),
+      );
+      if (previousHidden) {
+        if (cut < token.s.length) container.append(token.s.slice(cut));
+        return;
       }
+      if (isTarget && opts.hideTarget) {
+        container.append(document.createTextNode('＿＿＿'));
+        if (cut < token.s.length) container.append(token.s.slice(cut));
+        return;
+      }
+      container.append(el('span', 'phonetic-annotation', token.s.slice(0, cut)));
       if (cut < token.s.length) container.append(token.s.slice(cut));
       return;
     }
-    const isTarget = opts.matches ? opts.matches(token) : target && token.b === target;
     if (isTarget && opts.hideTarget) {
       container.append(document.createTextNode('＿＿＿'));
       return;
