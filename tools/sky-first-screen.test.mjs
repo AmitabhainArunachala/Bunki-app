@@ -1151,6 +1151,7 @@ describe.each(engines)('the sky (宙) as the app’s first screen, in %s', (engi
           await page.click('#bunki-sky-switch');
           await page.waitForFunction(standsAs('star7'), null, { timeout: 30000 });
           expect(await page.evaluate(first)).toMatchObject({ engine: 'star7', streets: 0 });
+          // (page.click waits for a button that is seen: a star sky's shadow root once hid this one, and there was no way back)
           await page.click('#bunki-sky-switch');
           await page.waitForFunction(standsAs('kyoto'), null, { timeout: 30000 });
           expect(await page.evaluate(first)).toMatchObject({ engine: 'kyoto', streets: 1 });
