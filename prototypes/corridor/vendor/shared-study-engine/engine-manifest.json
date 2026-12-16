@@ -18,7 +18,7 @@
   },
   "source": {
     "repository": "nihongo-srs",
-    "commit": "88d73c61c4ab06ddeb763f57ec84a5284de79acc",
+    "commit": "59db6e52d5c5e7cc35d141af03a775bd1accbd75",
     "mode": "committed",
     "changedFiles": []
   },
@@ -68,8 +68,8 @@
     },
     {
       "path": "client/app/app.mjs",
-      "bytes": 367600,
-      "sha256": "457a7b1964260f1db2090ac40afb35053a6367531bff505c9619ecaa1c9eff6a"
+      "bytes": 368606,
+      "sha256": "c0ed9840b1341bb466247ab05a3a56525e8155bbc1dff7c3d8491e3c396512ad"
     },
     {
       "path": "client/app/audio-pack-admission.d.mts",
@@ -138,8 +138,8 @@
     },
     {
       "path": "client/app/card-audio.mjs",
-      "bytes": 17802,
-      "sha256": "cfdf8de63eb736e59854e1f99309e85ae2f03fa88e6d6fb7059e6dbfd7e835f5"
+      "bytes": 17911,
+      "sha256": "f408c1975ece7e06966bb79cdc0fd0630f132ccfb5bb60acb56809515451745a"
     },
     {
       "path": "client/app/card-speak-route.mjs",
@@ -1832,5 +1832,5 @@
       "sha256": "adab18734248871867be9cf62fa25b58cce3f3f37a34a81e714b0b1b26e10dba"
     }
   ],
-  "closureSha256": "b0f398a45e715c29de91743783d41d09e12d1e385b2cc7698cfb42d5faa40992"
+  "closureSha256": "398a56dd1bc2529a7864dba508f2093cc2058438f12fbee909bfa6985a6423a3"
 }

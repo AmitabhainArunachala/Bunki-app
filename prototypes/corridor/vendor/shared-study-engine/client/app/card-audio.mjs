@@ -84,11 +84,12 @@ function printedSentences(text, say = (raw, piece) => piece) {
  *  - a fill-in card: the printed sentence with the blank as a pause. Its answer is never asked: a sentence that holds it
  *    is left out, and an answer that cannot be found leaves nothing to ask.
  * No items: nothing to say (the control answers with that line). */
-export function cardFrontRead(entry, {pattern = null, passage = null} = {}) {
+export function cardFrontRead(entry, {pattern = null, passage = null, manualPassage = false} = {}) {
   if (!entry || typeof entry !== 'object') return null;
   const printed = typeof passage === 'string' ? passage : '';
   if (entry.contractId === VOCABULARY) {
-    const word = speakable(entry.form) ?? speakable(entry.term), said = cardWordSpeech(entry);
+    // Even a one-word manual passage uses the printed text, never a hidden reading.
+    const word = speakable(entry.form) ?? speakable(entry.term), said = manualPassage ? null : cardWordSpeech(entry);
     if (word && said && printed.trim() === word) {
       const start = printed.indexOf(word);
       return {kind: 'word', items: [{part: 'passage', start, end: start + word.length, text: said}]};
@@ -229,22 +230,18 @@ export function wholePassagePlan(entry, session, bridge) {
   return grouped ? groupedPlan(session, grouped) : null;
 }
 
-// One gate per press. The queue requests index zero first. Only a successful
-// first clip releases the rest of the window. A stopped queue owns no later asks.
-export function openingSentence() {
-  let first;
+// One gate per press. Normally the opener releases the rest of the queue's window.
+// A manual passage waits for each preceding request so a later refusal also ends the asks.
+export function openingSentence({serial = false} = {}) {
+  let gate;
   return (index, signal, ask) => {
-    if (index === 0) {
-      first = Promise.resolve().then(() => {
-        if (signal.aborted) throw new Error('stopped');
-        return ask();
-      });
-      return first;
-    }
-    return first.then(() => {
+    const ready = index === 0 ? Promise.resolve() : gate;
+    const clip = ready.then(() => {
       if (signal.aborted) throw new Error('stopped');
       return ask();
     });
+    if (index === 0 || serial) gate = clip;
+    return clip;
   };
 }
 

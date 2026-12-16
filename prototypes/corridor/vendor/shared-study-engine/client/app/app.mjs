@@ -17,7 +17,7 @@ import {translateInterfaceText,formatInterfaceText,defaultInterfaceLanguage,rend
 import {createEar,createEarHandlers,createEarMarkHandlers,findEarUnit,earAvailability,buildEarMark,paintEar,aimEarHighlight,earCaretAt,earReadingIndex,earNoVoiceLine,createEarBands} from './ear.mjs';
 import {createOneVoice} from './one-voice.mjs';
 import {joinSpeak,flightKey} from '../audio/speak-join.mjs';
-import {cardFrontRead,cardWordSpeech,answerAudioPath,answerAudioPress,answerAudioMode,readStatus,readFailure,savedFrontPassage,isRecordedOnly,recordedRead,recordingPlan,savedPassagePlan,wholePassagePlan,openingSentence,freeTextAvailable,createClipMemo,READING_LIGHT_KEY,READING_LIGHT_COLORS,readingLightColor} from './card-audio.mjs';
+import {cardFrontRead,cardWordSpeech,patternSpeech,answerAudioPath,answerAudioPress,answerAudioMode,readStatus,readFailure,savedFrontPassage,isRecordedOnly,recordedRead,recordingPlan,savedPassagePlan,wholePassagePlan,openingSentence,freeTextAvailable,createClipMemo,READING_LIGHT_KEY,READING_LIGHT_COLORS,readingLightColor} from './card-audio.mjs';
 import {nextStep} from '../vendor/engine.js';
 import {customSessionPanel} from './custom-session.mjs';
 import {studyDayView,studyNewCardAvailability,studyReviewSummary,studyNewCardCost} from './study-loop.mjs';
@@ -131,7 +131,10 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     }).finally(()=>{audioPreloader?.endForeground();});
   });
   const cardSpeakBridge=!sharedAudioDeclared&&typeof win.nihongoSpeak?.speak==='function'?Object.freeze({web:win.nihongoSpeak.web===true,prefetch:typeof win.nihongoSpeak?.prefetch==='function',speak:speakJoined}):null;
-  const recordedOnly=!!cardSpeakBridge&&isRecordedOnly(win.nihongoSpeak);
+  // Manual passage playback takes precedence over an old recording plan on the same web bridge.
+  const manualPassage=cardSpeakBridge?.web===true&&win.nihongoSpeak.manualPassage===true;
+  const recordedOnly=!!cardSpeakBridge&&!manualPassage&&isRecordedOnly(win.nihongoSpeak);
+  const wholeCardSpeech=!!cardSpeakBridge&&!manualPassage&&!recordedOnly;
   let audioDownloadsSuspended=false,audioDownloadActionFailed=false,audioDownloadsSnapshot=null;
   const trialAudio=trialAudioFor({sharedAudio:sharedAudioDeclared,bridge:cardSpeakBridge,create:()=>createTrialAudio({origin:platform.audioOrigin??win.nihongoNativeSync?.origin??win.location?.origin})});
   let trialAudioPlaybackGeneration=0;
@@ -167,7 +170,10 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // question side (one text, one voice), asks for nothing again. A day's budget refusal of free text holds for that day.
   const cardClips=createClipMemo();let cardClipsVoice=null,freeTextRefusedDay=null;
   // Any other speaker clearing its light hands it back to the sentence a read is on.
-  function readHost(session,item){return !session||!item?null:item.part==='word'?session.term:session.passage;}
+  function readHost(session,item){
+    if(!session||!item)return null;
+    return item.part==='word'?session.term:session.passages[item.passageIndex??0];
+  }
   function showSpeaking(range,host){
     const reading=speakReader,lit=reading?.sentences[reading.lit],litHost=readHost(reading,lit);
     if(!range&&lit&&litHost?.isConnected){range=rangeFor(litHost,lit.start,lit.end);host=litHost;}
@@ -401,7 +407,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
         paintAudioPreload();
       },{class:'text-link','data-audio-preload-action':''}));
   }
-  if(cardSpeakBridge?.prefetch){
+  if(!manualPassage&&cardSpeakBridge?.prefetch){
     audioPreloader=createSessionPreloader({
       prefetch:(target,input,opts)=>win.nihongoSpeak.prefetch(target,input,opts),
       has:(target,input)=>win.nihongoSpeak.has?.(target,input)===true,
@@ -1539,7 +1545,8 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     win.setTimeout(()=>{
       if(disposed)return;
       stopSpeakSelection();stopSpeakBlocks();stopWordSpeech();stopSpeakReader();
-      for(const node of root.querySelectorAll('[data-speak-block],[data-speak-word],[data-speak-selection],[data-card-audio="front"],[data-menu-speed-row]'))node.remove();
+      for(const node of root.querySelectorAll('[data-speak-block],[data-speak-word],[data-speak-selection],[data-menu-speed-row]'))node.remove();
+      if(!manualPassage)root.querySelector('[data-card-audio="front"]')?.remove();
       for(const host of root.querySelectorAll('[data-speak-host]'))delete host.dataset.speakHost;
       paintCardAudio();
       if(!auto||current===owner){const [ja,en]=voiceLine('not-in-release');speechLine(ja,en,auto);}
@@ -1614,7 +1621,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // plain line, as a press of P always did.
   function paintSpeakReader(session,state,code){
     if(!session)return;
-    if(state==='error'&&!session.recording&&recoverSavedRead(session,code))return;
+    if(state==='error'&&!manualPassage&&!session.recording&&recoverSavedRead(session,code))return;
     if(state==='error'&&speakReader===session&&!disposed&&screen==='study')cardSpeakFailure(typeof code==='string'?code:'speak-failed',false);
     // N7 fix 1 (F3): a read held where it is because the browser refused its start (on a resume or a clip's first play)
     // says so (C10) and shows paused; his next press takes it up again at the same place.
@@ -1934,7 +1941,15 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   function readHosts(c=current){
     const back=main.querySelector('[data-vocabulary-back]'),grammarBack=main.querySelector('.grammar-back'),manual=main.querySelector('[data-manual-back]');
     if(back)return {term:back.querySelector('[data-vocabulary-entry] .term-block h1'),passage:back.querySelector(':scope > p.passage[data-passage="passage"]')};
-    if(grammarBack)return {term:grammarBack.querySelector('h2.grammar-pattern'),passage:grammarBack.querySelector('section.grammar-example > p.passage[lang="ja"]')};
+    if(grammarBack){
+      const term=grammarBack.querySelector('h2.grammar-pattern'),example='section.grammar-example > p.passage[lang="ja"]';
+      // The renderer puts the selected example first. Keep each paragraph's own text offsets.
+      if(manualPassage){
+        const passages=[...grammarBack.querySelectorAll(example)].filter(host=>!host.closest('[hidden]'));
+        return {term,passage:passages[0]??null,passages};
+      }
+      return {term,passage:grammarBack.querySelector(example)};
+    }
     if(manual)return {term:manual.querySelector(':scope > h2'),passage:manual.querySelectorAll(':scope > p')[2]??null};
     return {term:null,passage:null};
   }
@@ -1952,30 +1967,36 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   function syncSpeakReader(c=current){
     if(disposed||!dynamicSpeechAvailable()||screen!=='study'||!c?.entry)return;
     const face=c.revealed?'back':'front';
-    const {term,passage}=face==='back'?readHosts(c):frontHosts(),profile=speakProfile(c),guid=sharedAudioGuid(c.entry);
-    const word=face==='back'?cardWordSpeech(c.entry):term?speakableText(term):null;
-    if(!profile||!guid||!term&&!passage)return;
-    const text=passage?speakableText(passage):'';
+    const {term,passage,passages=passage?[passage]:[]}=face==='back'?readHosts(c):frontHosts();
+    const profile=speakProfile(c),guid=sharedAudioGuid(c.entry);
+    if(!profile||!guid||!term&&!passages.length)return;
+    // Only a printed grammar pattern precedes a manual passage, on either face.
+    const pattern=term?.matches('h2.grammar-pattern')?speakableText(term):null;
+    const word=face==='front'?pattern:manualPassage?patternSpeech(pattern):cardWordSpeech(c.entry);
+    const texts=passages.map(speakableText),text=texts[0]??'';
     // N5: the same card drawn again (a word looked up, a panel or the menu opened) keeps its read where it is; the light
     // follows to the new text. Only another card, the other face or other text ends it here.
-    if(speakReader&&speakReader.cardKey===c.entry.taskKey&&speakReader.face===face&&speakReader.text===text&&speakReader.word===word){
-      if(speakReader.passage!==passage||speakReader.term!==term){speakReader.passage=passage;speakReader.term=term;showSpeaking(null);}
-      if(speakReader.lit!==null){
-        const item=speakReader.sentences[speakReader.lit],host=readHost(speakReader,item);
-        if(item&&host?.isConnected)showSpeaking(rangeFor(host,item.start,item.end),host);
-      }
+    if(cardReader(c)&&speakReader.word===word&&speakReader.texts.length===texts.length&&texts.every((value,i)=>value===speakReader.texts[i])){
+      speakReader.passages=passages;speakReader.passage=passage;speakReader.term=term;
+      if(speakReader.lit!==null)showSpeaking(null);
       return;
     }
     if(speakReader)stopSpeakReader();
     let items=[],kind=null;
-    if(face==='front'){const plan=cardFrontRead(c.entry,{pattern:word,passage:text});items=plan?.items??[];kind=plan?.kind??null;}
+    if(face==='front'){const plan=cardFrontRead(c.entry,{pattern,passage:text,manualPassage});items=plan?.items??[];kind=plan?.kind??null;}
     else{
-      let sentences=[];
-      try{sentences=text?splitSentences(text):[];}catch{sentences=[];}
-      items=[...(word&&term?[{text:word,start:0,end:speakableText(term).length,part:'word'}]:[]),...sentences.map(sentence=>({...sentence,part:'passage'}))];
+      if(word&&term)items.push({text:word,start:0,end:speakableText(term).length,part:'word'});
+      for(const [passageIndex,source] of texts.entries()){
+        const sentences=splitSentences(source);
+        for(const sentence of sentences)items.push({...sentence,part:'passage',passageIndex});
+      }
     }
     if(!items.length)return;
-    const session={id:++readSessions,face,kind,cardKey:c.entry.taskKey,passage,term,text,word,sentences:items,originalItems:items,profile,voiceKey:'card:'+guid,queue:null,lit:null,turn:null,turnState:null,kept:false,played:false,request:null,recovery:null};
+    const session={
+      id:++readSessions,face,kind,cardKey:c.entry.taskKey,passage,passages,term,text,texts,word,
+      sentences:items,originalItems:items,profile,voiceKey:'card:'+guid,queue:null,lit:null,turn:null,
+      turnState:null,kept:false,played:false,request:null,recovery:null,
+    };
     const queue=createSpeechQueue({
       // A rejected opening request must not launch two more requests.
       fetchClip:(sentence,index,signal)=>{
@@ -2113,10 +2134,11 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // the device's kept clips, and goes on to the card's whole clip if nothing of it is kept.
   function startCardRead(session,{kept=false}={}){
     oneVoice.claim('reading');stopSpeakSelection();stopSpeakBlocks();stopWordSpeech();
-    session.turn=null;session.kept=kept;session.played=false;session.recovery=null;
-    if(session.recording)session.sentences=session.recording.items;
+    session.turn=null;session.kept=kept&&!manualPassage;session.played=false;session.recovery=null;
+    if(manualPassage)session.sentences=session.originalItems;
+    else if(session.recording)session.sentences=session.recording.items;
     else prepareSavedRead(session);
-    session.request=openingSentence();
+    session.request=openingSentence({serial:manualPassage});
     session.queue.setRate(speakRate);primeSpeakPlayer();session.queue.start(session.sentences,0);
   }
   // C1 (lead, 2026-11-12, the owner: "the only thing that should stop that is hitting the pause button itself"): a tap
@@ -2215,7 +2237,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // answer side's. A matching saved vocabulary passage can stand in if the first sentence fails. Its
   // light is on the sentence being read. Nothing speaks there by itself; showing the answer ends it (reveal).
   function frontReadable(c=current){
-    return !!c?.entry&&!c.revealed&&(recordedOnly||dynamicSpeechAvailable()&&!!sharedAudioGuid(c.entry)&&!!cardFrontRead(c.entry));
+    return !!c?.entry&&!c.revealed&&(recordedOnly||(manualPassage||dynamicSpeechAvailable())&&!!sharedAudioGuid(c.entry)&&!!cardFrontRead(c.entry));
   }
   function pressFrontAudio(c=current){
     if(updateBoundary?.held||disposed||screen!=='study'||!c||c!==current||c.revealed)return;
@@ -2228,7 +2250,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   function readerPress(session,press){
     if(press==='pause-read'){pauseCardRead(session);return true;}
     if(press==='resume-read'){resumeCardRead(session);return true;}
-    const recording=recordedRead(session,cardSpeakBridge&&win.nihongoSpeak);
+    const recording=recordedOnly?recordedRead(session,win.nihongoSpeak):null;
     if(recording){
       if(session)session.recording=recording;
       if(!recording.items.length){speechLine(...voiceLine('recording-missing'));paintCardAudio();return true;}
@@ -2580,7 +2602,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       .finally(()=>{if(generation===trialAudioPlaybackGeneration&&!disposed&&screen==='study'&&c===current&&c.revealed&&control?.isConnected&&control===main.querySelector('[data-trial-audio]'))control.setAttribute('aria-busy','false');});
   }
   function cardSpeakSpeakable(c){
-    return !!cardSpeakBridge&&!recordedOnly&&!!c?.entry&&!!cardSpeakTarget(c.entry)&&!!sharedAudioGuid(c.entry)&&(cardSpeakAllowlisted(c.entry)||dynamicSpeech!=='off');
+    return wholeCardSpeech&&!!c?.entry&&!!cardSpeakTarget(c.entry)&&!!sharedAudioGuid(c.entry)&&(cardSpeakAllowlisted(c.entry)||dynamicSpeech!=='off');
   }
   function cardSpeakReady(c=current){
     return screen==='study'&&!!c?.revealed&&cardSpeakSpeakable(c);
@@ -4207,7 +4229,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const sheet=(id,kicker,title,description,...body)=>h('section',{class:'sheet','data-settings-section':id},h('div',{class:'sheet-head'},h('p',{class:'kicker'},kicker),h('h2',{},title),description?h('p',{class:'sheet-desc'},description):null),...body);
     return h('section',{class:'settings'},h('header',{class:'screen-head stacked'},h('h1',{},'設定'),h('p',{class:'secondary'},'この端末の表示と、すべてのデッキ共通の学習設定。')),...(platform.nativeSync?[nativeSyncSettings()]:[]),...(typeof platform.backupStatus==='function'?[backupDetail()]:[]),platform.onScreenChange?h('section',{class:'sheet host-settings','data-host-settings':''}):null,
       ...((platform.audioDownloads||platform.audioDownloadFailure)?[audioDownloadsDetail()]:[]),appVersionSettings(),screensVersionSettings(),
-      sheet('appearance','表示','この端末の見え方','色はこの端末だけに保存します。学習履歴や他の端末の色は変わりません。',h('div',{class:'control-grid'},themePicker(),languagePicker()),h('label',{class:'swipe-grading-setting'},swipe,h('span',{},'スワイプで採点（この端末のみ）')),h('p',{id:'swipe-grading-help',class:'secondary'},'初期設定はオフです。左で「もう一度」、右で「正解」。'),h('label',{class:'swipe-grading-setting'},h('input',{type:'checkbox',checked:intervalHints,'data-interval-hints':'',onchange:async event=>{if(updateBoundary?.held)return;intervalHints=event.target.checked;const end=beginFlight('preference');try{await preferences.setItem('nihongo.interval-hints.v1',String(intervalHints));}catch{message('この端末に表示設定を保存できません。');}finally{end();}}}),h('span',{},'次の復習までの間隔を表示（この端末のみ）')),!recordedOnly&&revealSpeakToggle?h('label',{class:'swipe-grading-setting'},revealSpeakToggle,h('span',{},VOICE_WORDS.speakOnReveal[0])):null,
+      sheet('appearance','表示','この端末の見え方','色はこの端末だけに保存します。学習履歴や他の端末の色は変わりません。',h('div',{class:'control-grid'},themePicker(),languagePicker()),h('label',{class:'swipe-grading-setting'},swipe,h('span',{},'スワイプで採点（この端末のみ）')),h('p',{id:'swipe-grading-help',class:'secondary'},'初期設定はオフです。左で「もう一度」、右で「正解」。'),h('label',{class:'swipe-grading-setting'},h('input',{type:'checkbox',checked:intervalHints,'data-interval-hints':'',onchange:async event=>{if(updateBoundary?.held)return;intervalHints=event.target.checked;const end=beginFlight('preference');try{await preferences.setItem('nihongo.interval-hints.v1',String(intervalHints));}catch{message('この端末に表示設定を保存できません。');}finally{end();}}}),h('span',{},'次の復習までの間隔を表示（この端末のみ）')),wholeCardSpeech&&revealSpeakToggle?h('label',{class:'swipe-grading-setting'},revealSpeakToggle,h('span',{},VOICE_WORDS.speakOnReveal[0])):null,
         readingLightKept()?readingLightPicker():null),
       ...(legacyHistory?[sheet('legacy-display','引き継ぎ','引き継いだ表示設定',null,...legacyHistory.decks.map(d=>h('p',{class:'secondary','data-legacy-settings':''},`${d.deckId} · 一日の新規 ${d.preferences.newPerDay} · 読み方 ${d.preferences.mode} · 全文英訳 ${d.preferences.gloss} · 文脈 ${d.preferences.zoom}`)),h('p',{class:'secondary'},themePreferenceSet?'色はこの端末の指定を使っています。':'以前の色指定は未設定です。自動表示のまま、設定値は書き込んでいません。'))]:[]),
       sheet('pace','学習','共通の学習ペース','1日の新規カード上限と学習日の区切りは、すべてのデッキ共通です。変更は翌日の学習日から有効です。',h('div',{class:'setting-row'},h('label',{},'1日の新規カード上限',newCount),button('翌日から変更',()=>{const value=newCount.valueAsNumber;if(!Number.isSafeInteger(value)||value<1||value>200)return message('1日の新規カード上限は1〜200の整数を入力してください。');savePace('newPerDayTotal',newCount,value);},{disabled:weekdayPolicy})),weekdayPolicy?h('p',{class:'secondary','data-weekday-policy-active':''},'曜日ごとの新規カード上限を使っています。今日のカスタム学習パネルで変更できます。'):null,

@@ -35,6 +35,41 @@ const DAY = 24 * 3600 * 1000;
 const CACHE_CLIPS = 64;
 const KINDS = new Set(['article', 'conv', 'word']);
 
+/** The private manual-QA passage capability: an explicitly opted-in, top-level local preview only.
+ *
+ * It is deliberately narrower than pairing: a frozen `{ client, study }` on the window, both adapters opting in,
+ * and a client that says it is unpaired, unscoped and bound to this page's own origin. Anything missing, malformed,
+ * mutable or changed since the last look is no capability at all. This never creates a client, reads a credential or
+ * touches the DOM; callers must re-check it before every deliberate act. */
+export function resolveManualPassage(env = globalThis) {
+  try {
+    const page = env?.window;
+    if (!page || page.isSecureContext !== true || !page.self || page.top !== page.self) return null;
+    const location = page.location;
+    if (!location || location.protocol !== 'http:' || location.hostname !== '127.0.0.1' || location.hash) return null;
+    if (location.pathname !== '/next/' && location.pathname !== '/next/index.html') return null;
+    const port = location.port;
+    if (typeof port !== 'string' || !/^\d{1,5}$/u.test(port)) return null;
+    const number = Number(port);
+    if (number < 1 || number > 65535 || number === 80) return null;
+    const capability = page.__BUNKI_PASSAGE_QA__;
+    if (!capability || typeof capability !== 'object' || !Object.isFrozen(capability)) return null;
+    const names = Reflect.ownKeys(capability);
+    if (names.length !== 2 || !names.includes('client') || !names.includes('study')) return null;
+    const { client, study } = capability;
+    if (!client || typeof client !== 'object' || !study || typeof study !== 'object') return null;
+    if (client.manualPassage !== true || study.manualPassage !== true || study.web !== true) return null;
+    if (typeof client.configured !== 'function' || client.configured() !== true) return null;
+    if (typeof client.paired !== 'function' || client.paired() !== false) return null;
+    if (typeof client.scope !== 'function' || client.scope() !== null) return null;
+    if (typeof client.origin !== 'function' || client.origin() !== location.origin) return null;
+    if (typeof client.speak !== 'function') return null;
+    return { client, study };
+  } catch {
+    return null;
+  }
+}
+
 /** A voice key the server accepts: kind `article`, `conv` or `word`, and an id without spaces or control characters,
  * at most 120 code points. One key keeps one narrator. */
 export function voiceKeyOf(kind, id) {
@@ -74,6 +109,11 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
   let budget = null;
   let limits = null;         // { dayCapCents?, capCents? } a refusal named in its own words
   let playing = null;        // the clip the player is on
+  // The manual QA client is accepted only while the whole capability still resolves and names this exact client.
+  const manualCapability = () => {
+    const found = resolveManualPassage(globalThis);
+    return found && found.client === client ? found : null;
+  };
 
   const blocked = () => {
     if (off) return off;
@@ -113,6 +153,16 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
 
   /** Why the server is not asked right now, or null when it may be. `press`: his press, which the short wait does not hold. */
   function serverSkips(voiceKey, press = false) {
+    // The opted-in manual QA client is unpaired by design. It may only be asked from a deliberate press, so it never
+    // claims a kept voice as a pairing, and automatic reads refuse it before reaching here.
+    if (manualCapability()) {
+      if (!isVoiceKey(voiceKey)) return 'not-speakable';
+      if (off) return off;
+      const at = now();
+      for (const [code, until] of Object.entries(blockedUntil)) if (until > at && !(press && WAITS.has(code))) return code;
+      if (!online()) return 'offline';
+      return null;
+    }
     if (!client.configured() || !client.paired()) return 'not-paired';
     if (!isVoiceKey(voiceKey)) return 'not-speakable';
     if (off) return off;
@@ -186,9 +236,12 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     const key = `${voiceKey}|${text}`;
     const kept = cache.get(key);
     if (kept) return kept;
+    const manual = !!manualCapability();
     // Fail fast on 503 voice-unavailable: no 2 s blind sleep and no automatic regeneration.
     // The UI immediately offers a plain-language retry on tap (matching Nihongo Study).
     const clip = await client.speak({ text, voiceKey, signal });
+    // Eligibility that changed while the request travelled is refused, never played.
+    if (manual && !manualCapability()) throw silence('not-paired');
     const served = { ...clip, source: 'server', key };
     remember(key, served);
     // only a successful audio answer reaches here (the client throws every error): it is kept on the device
@@ -203,11 +256,12 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     for (const piece of pieces) { aborted(signal); parts.push(await fromServer(piece.text, voiceKey, signal)); }
     return { parts, source: 'server' };
   }
-  async function serverClip(text, voiceKey, signal) {
+  async function serverClip(text, voiceKey, signal, manualOnly = false) {
     try {
       return await fromServer(text, voiceKey, signal);
     } catch (error) {
-      if (error?.code !== 'speech-input-too-large') throw error;
+      // manual QA is one request for this sentence: a typed refusal is final, never split or retried
+      if (error?.code !== 'speech-input-too-large' || manualOnly || !!manualCapability()) throw error;
       return splitFurther(text, voiceKey, signal);
     }
   }
@@ -224,10 +278,10 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
    * reached its sentence: John, 2026-11-11, only pause stops a read). */
   const flights = new Map();   // `${voiceKey}|${text}` → { key, askers, sender, kept, stop }
   const ON_THE_WAY = new Set(['voice-timeout', 'network-failed']);
-  function launch(key, text, voiceKey) {
+  function launch(key, text, voiceKey, manualOnly = false) {
     const flight = { key, askers: new Set(), sender: null, kept: false, stop: new AbortController() };
     flights.set(key, flight);
-    serverClip(text, voiceKey, flight.stop.signal).then(
+    serverClip(text, voiceKey, flight.stop.signal, manualOnly).then(
       (clip) => land(flight, { clip }),
       (error) => land(flight, error?.name === 'AbortError' ? { aborted: true }
         : { code: typeof error?.code === 'string' ? error.code : 'speak-failed', figures: error?.figures }));
@@ -270,6 +324,8 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
   /** The clip for one sentence: its recording, or the server's clip; otherwise the read ends with the reason. */
   async function clipFor(sentence, voiceKey, signal, owner) {
     if (sentence.recorded && typeof recorded === 'function') return { recorded: sentence.recorded, source: 'recorded' };
+    // a manual capability that went away mid-read stops the read before it asks or plays anything more
+    if (owner.manual && !manualCapability()) throw silence('not-paired');
     let text = '';
     try { text = normaliseSpeechText(sentence.text); } catch { /* not text */ }
     // what the server would refuse as not Japanese (a line of Latin letters in an article) is passed over, never sent
@@ -289,7 +345,8 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       if (near) return near;
       const why = serverSkips(voiceKey);
       if (why) throw silence(why);
-      const answer = await join(flights.get(key) || launch(key, text, voiceKey), signal, owner);
+      const answer = await join(flights.get(key) || launch(key, text, voiceKey, owner.manual), signal, owner);
+      if (owner.manual && !manualCapability()) throw silence('not-paired');
       if (answer.clip) return answer.clip;
       if (!answer.again) throw silence(answer.code);
     }
@@ -371,10 +428,20 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
    * which ends the short wait after a lost connection or a slow answer and asks; a read that starts by itself does not. */
   function read({ sentences, voiceKey, from = 0, rate = 1, prefetch = 2, gapMs = 260, onSentence = () => {}, onState = () => {},
     onSource = null, stopRecorded = null, rateRecorded = null, press = false, room = false, saved = undefined } = {}) {
+    const manual = !!manualCapability();
+    const localOnly = saved !== undefined ||
+      (typeof recorded === 'function' && Array.isArray(sentences) && sentences.length > 0 && sentences.every((one) => one.recorded));
+    // A manual QA read is always his deliberate press. Automatic reads abstain before they stop anything; a saved or
+    // recorded read is local playback, never a provider request, and keeps working as it did.
+    if (manual && press !== true && !localOnly) {
+      try { onState('error', 'not-paired'); } catch { /* a listener's own fault */ }
+      return { pause() {}, resume() {}, stop() {}, cut() {}, jump() {}, setRate() {},
+        state: 'error', index: 0, rate, ended: true, roomAudio: null };
+    }
     stop();
     try { quiet(); } catch { /* another lane's fault */ }
     // the queue gives up a sentence still on its way when the read ends (`keep`: after cut(), see join above)
-    const owner = { queue: null, stopRecorded, rateRecorded, onSource, ended: false, over: false, recordedStops: 0, keep: false };
+    const owner = { queue: null, stopRecorded, rateRecorded, onSource, ended: false, over: false, recordedStops: 0, keep: false, manual };
     const conversation = room && isVoiceKey(voiceKey) && voiceKey.startsWith('conv:');
     if (conversation) {
       owner.roomClips = [];
@@ -438,7 +505,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       },
       player: composite(owner),
       // End must be able to retire an unsent second sentence while the first is pending.
-      prefetch: conversation ? 0 : prefetch, gapMs, sleep: gapSleep || sleep,
+      prefetch: manual || conversation ? 0 : prefetch, gapMs, sleep: gapSleep || sleep,
       onSentence: (index) => { if (!owner.over && (session === owner || index < 0)) onSentence(index); },
       onState: (state, code) => {
         // the queue ending after its read ended at a held sentence: that end was told then (`due`)
@@ -506,6 +573,8 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
    * Respects all server blocks/rate limits, joins any in-flight request, never stops playback,
    * and never emits UI failure lines. Resolves true if cached/warmed, false otherwise. */
   async function warm({ text, voiceKey, signal = null } = {}) {
+    // No warm, speculative fetch or background charge in manual QA.
+    if (manualCapability()) return false;
     let normal = '';
     try { normal = normaliseSpeechText(String(text ?? '')); } catch { return false; }
     if (!normal || !isJapaneseEnough(normal) || !isVoiceKey(voiceKey)) return false;
