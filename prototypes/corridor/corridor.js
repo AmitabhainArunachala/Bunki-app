@@ -4162,7 +4162,7 @@ function appendJaFlow(node, text) {
   if (!s) return node;
   const words = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(s) ? jaWords(s) : [s];
   const prev = node.lastChild?.textContent || '';
-  if (prev && !/[「『（〈《〔［｛(“"\s]$/u.test(prev) && !JA_CLOSES.test(s) && !/^\s/u.test(s)) node.append(document.createElement('wbr'));
+  if (prev && !/[「『（〈《〔［｛(“"\s]$/u.test(prev) && !JA_CLOSES.test(s) && !/^\s/u.test(s) && !/^(?:から|まで|[のでにをはがともへや])/u.test(s)) node.append(document.createElement('wbr'));
   appendJaPieces(node, words);
   node.classList.add('ja-flow');
   return node;
