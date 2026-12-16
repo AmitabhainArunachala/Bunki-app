@@ -721,7 +721,9 @@ function makeHost(layer) {
       '#bunki-sky-switch b{font:500 20px/1 "Shippori Mincho B1","Hiragino Mincho ProN",serif;color:#f0d58d}' +
       '#bunki-sky-switch:hover{border-color:#f0d58d}#bunki-sky-switch:focus-visible{outline:2px solid #f0d58d;outline-offset:2px}#bunki-sky-switch:disabled{opacity:.5}' +
       /* on a phone the street's place bar takes the whole foot: the switch stands above it */
-      '@media (max-width:820px){#bunki-sky-switch{right:auto;left:10px;bottom:calc(var(--nav-clearance,64px) + 72px)}}';
+      '@media (max-width:820px){#bunki-sky-switch{right:auto;left:10px;bottom:calc(var(--nav-clearance,64px) + 72px)}' +
+      /* up in its sky, and inside a family or a kanji, that bar is gone and the switch stands at the foot */
+      '#bunki-sky:has(.bunki-kyoto-wrap:is([data-tier="sky"],[data-at="family"],[data-at="world"])) ~ #bunki-sky-switch{bottom:calc(var(--nav-clearance,64px) + 8px)}}';
     document.head.appendChild(style);
   }
   document.documentElement.setAttribute('data-bunki-sky', '1');
