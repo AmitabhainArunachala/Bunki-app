@@ -1,0 +1,34 @@
+import {readFileSync as read} from 'node:fs';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import assert from 'node:assert/strict';
+import {fixtureSource, fixtureDefinitions} from './prototypes/corridor/tools/corridor-fixture-source.mjs';
+const site=pathToFileURL(process.env.CHECK_SITE+'/');
+const {openLocalRecordBinding}=await import(new URL('record-binding.mjs',site));
+const recordControllerModule=await import(new URL('record-controller.mjs',site));
+const {encodeLocalJson}=await import(new URL('modules/record-core.mjs',site));
+const original=read('tools/pr9-assessment-received-capacity.test.mjs','utf8');
+const list=original.split('const previewSource = fixtureDefinitions(')[1].split('\x60')[1].trim().split(/\s+/);
+const body=fixtureDefinitions(fixtureSource(resolve('prototypes/corridor')),list);
+assert(body.includes('async function emptyRecordForAdoption('));
+const make=original.slice(original.indexOf('function adoptionFixture(')).split('\ncapacityTest(')[0];
+const cache=new Map(),storage={getItem:key=>cache.get(key)??null,setItem:(k,v)=>cache.set(k,v),key:i=>[...cache.keys()][i],get length(){return cache.size}};
+const fake={getItem:()=>null},doc={querySelectorAll:()=>[]};
+const evaluate=Function('recordInstallation','recordControllerModule','sessionStorage','localStorage','document','personalCollectionsEmptyForAdoption','DRAFT_KEY','DEFAULT_LEARNER_RECORD',body+'\nreturn emptyRecordForAdoption;');
+for(const open of [0,1,2]){
+ const real=openLocalRecordBinding({storage,assertOwner:()=>true,crypto:globalThis.crypto,allowCreate:true});
+ const {accountId,learnerId}=real.policy.binding;
+ assert.equal(real.created,open===0);assert.equal(real.policy.binding,real.installation.binding);
+ assert(!Object.hasOwn(real,'binding'));assert.equal(real.assertCurrent(),true);
+ const {snapshot,migration}=Function('scope','encodeLocalJson',make+';return adoptionFixture()')({accountId,learnerId},encodeLocalJson);
+ const old=JSON.stringify([snapshot,Array.from(cache)]);
+ const run=(wrapper=real,snap=snapshot,id=migration,items=true,session=fake,document=doc)=>evaluate(wrapper,recordControllerModule,session,storage,document,async()=>items,'fixture-drafts',{v:1,taken:[]})(snap,id);
+ const correct=recordControllerModule.hasOnlyFirstJourney(snapshot,migration,real.policy.binding);
+ const caller=await run();let oldMock;try{oldMock=await run({binding:real.policy.binding})}catch(error){assert.equal(error.name,'TypeError');oldMock=error.name} const policyMock=await run({policy:real.policy});
+ const wrong=recordControllerModule.hasOnlyFirstJourney(snapshot,migration,{accountId,learnerId:'synthetic-other'});
+ const negatives=await Promise.all([run(real,snapshot,migration,false),run(real,snapshot,'elsewhere'),run(real,{...snapshot,revision:snapshot.revision+1}),run(real,snapshot,migration,true,{getItem:()=>'{"review":true}'}),run(real,snapshot,migration,true,fake,{querySelectorAll:()=>[{value:'test'}]}),run(real,{...snapshot,outbox:[{}]})]);
+ assert(negatives.every(v=>v===false));assert(!wrong);assert(correct);
+ assert.equal(JSON.stringify([snapshot,Array.from(cache)]),old);assert(real.assertCurrent());
+ console.log({open,correct,caller,oldMock,policyMock,wrong,denied:negatives.length,unchanged:true});
+ assert.equal(caller,policyMock);assert.equal(caller,process.env.EXPECT_CALLER==='1');assert.equal(oldMock,'TypeError'); const inconsistent={...real,binding:real.policy.binding,policy:{binding:{...real.policy.binding,learnerId:'not-the-owner'}}};assert.equal(await run(inconsistent),false);
+}

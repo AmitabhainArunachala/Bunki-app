@@ -1,0 +1,477 @@
+/**
+ * NIGHT-106KR · P0 Tier 1 · Standalone Portable Real-Binding Empty-Adoption Judge.
+ *
+ * Resolves ONLY `prototypes/corridor/corridor.js` from `process.cwd()` so it runs identically
+ * against the full NIGHT-001 checkout AND against a minimal 1-file filtered sandbox containing
+ * only `prototypes/corridor/corridor.js`. All read-only predicate dependencies (`record-binding.mjs`,
+ * `record-controller.mjs`, `modules/record-core.mjs`, `modules/host.mjs`, `modules/save-places.mjs`,
+ * and TypeScript 6.0.3 AST parser) are pinned read-only in sibling `./support/`.
+ *
+ * Zero edits to production code, adapters, or existing judges.
+ * Expected on immutable NIGHT-001 (3b6e68014fbe): 5 pass / 2 fail (T2, T3 red).
+ * Expected once corridor.js:17139 uses `recordInstallation.policy.binding` directly: 7 pass / 0 fail.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
+
+import { openLocalRecordBinding } from './support/record-binding.mjs';
+import * as recordControllerModule from './support/record-controller.mjs';
+import { encodeLocalJson } from './support/modules/record-core.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const SUPPORT = join(HERE, 'support');
+const require = createRequire(join(SUPPORT, 'package.json'));
+const ts = require('./node_modules/typescript');
+
+function liftDeclarations(filePath, names) {
+  const source = readFileSync(filePath, 'utf8');
+  const ast = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  return names
+    .map((name) => {
+      const statement = ast.statements.find(
+        (node) =>
+          (ts.isFunctionDeclaration(node) && node.name?.text === name) ||
+          (ts.isVariableStatement(node) &&
+            node.declarationList.declarations.some((row) => row.name.getText(ast) === name)),
+      );
+      if (!statement) throw new Error(`Declaration '${name}' not found in ${filePath}`);
+      return statement.getText(ast).replace(/^export\s+/u, '');
+    })
+    .join('\n');
+}
+
+const CORRIDOR_JS = resolve(process.cwd(), 'prototypes/corridor/corridor.js');
+const CORRIDOR_SYMBOLS = [
+  'DRAFT_KEY',
+  'plainRecord',
+  'finiteNumber',
+  'nonEmptyString',
+  'validInstant',
+  'safeJsonValue',
+  'optional',
+  'STORE_ITEM_TYPES',
+  'validTakenItem',
+  'validTakenSource',
+  'validTakenContext',
+  'validKanjiRecord',
+  'validSourceContextRef',
+  'validListItem',
+  'validStoredCard',
+  'validObservationRow',
+  'validReviewRow',
+  'validDeepWord',
+  'validLessonResult',
+  'validMockRun',
+  'validAssessmentLibrary',
+  'validatedAssessmentLibraries',
+  'validReadingSettings',
+  'validFeedLibrary',
+  'validPublisherLibrary',
+  'validSourceInbox',
+  'validSentencePractice',
+  'validSentenceDrafts',
+  'validChatTurn',
+  'validTeacherContexts',
+  'validTeacherDrafts',
+  'validAiConfig',
+  'validStats',
+  'validSrsPrefs',
+  'validMetRoot',
+  'validReadHelp',
+  'metReadable',
+  'STORE_ROOT_VALIDATORS',
+  'validStoreEnvelope',
+  'metCursorsFit',
+  'canonicalRecordJson',
+  'emptyRecordForAdoption',
+];
+
+const liftedSource = [
+  liftDeclarations(join(SUPPORT, 'modules/host.mjs'), ['owns']),
+  liftDeclarations(join(SUPPORT, 'modules/save-places.mjs'), ['validSaveMemory']),
+  liftDeclarations(CORRIDOR_JS, CORRIDOR_SYMBOLS),
+  ';({ emptyRecordForAdoption, DRAFT_KEY })',
+].join('\n');
+
+function createMemoryStorage(entries = {}) {
+  const map = new Map(Object.entries(entries));
+  return {
+    get length() {
+      return map.size;
+    },
+    key(index) {
+      return [...map.keys()][index] ?? null;
+    },
+    getItem(key) {
+      return map.has(key) ? map.get(key) : null;
+    },
+    setItem(key, value) {
+      map.set(String(key), String(value));
+    },
+    snapshot() {
+      return JSON.stringify([...map.entries()].sort(([a], [b]) => a.localeCompare(b)));
+    },
+  };
+}
+
+function openThreeRealInstallations() {
+  const storage = createMemoryStorage();
+  const opens = [];
+  for (let i = 0; i < 3; i += 1) {
+    const inst = openLocalRecordBinding({
+      storage,
+      assertOwner: () => true,
+      crypto: globalThis.crypto,
+      allowCreate: true,
+    });
+    assert.equal(inst.created, i === 0, `open #${i} created flag`);
+    assert.equal(Object.isFrozen(inst), true, 'real openLocalRecordBinding result must be frozen');
+    assert.equal(Object.hasOwn(inst, 'binding'), false, 'real openLocalRecordBinding has NO top-level .binding');
+    assert.equal(inst.binding, undefined, 'top-level inst.binding is undefined');
+    opens.push(inst);
+  }
+  return { storage, opens };
+}
+
+/**
+ * Exact adoptionFixture matching tools/pr9-assessment-received-capacity.test.mjs:1029-1097,
+ * bound to a real openLocalRecordBinding scope ({ accountId, learnerId }).
+ * Recomputes valid receipt hashes even after `change(root, record, archive)` so refusals
+ * prove semantic enforcement rather than stale checksums.
+ */
+function buildAdoptionFixture(scope, { change = () => {}, snapshotChange = () => {} } = {}) {
+  const digest = (x) => encodeLocalJson(x).sha256;
+  const migration = 'fixture:installation';
+  const generation = digest([migration, scope, 'origin']);
+  const occurredAt = '2026-11-17T12:34:56.789Z';
+  const dayEnd = new Date(occurredAt).setHours(23, 59, 59, 999);
+  const root = {
+    version: 1,
+    protocol: 'journey-r2',
+    lastWriterBuild: `${'a'.repeat(40)}/${'b'.repeat(64)}`,
+    id: 'd5ef0030-1692-401b-9127-f2b2827621dd',
+    generation,
+    revision: 1,
+    dayEpoch: 1,
+    dayEnd,
+    location: 'reading',
+    focus: null,
+    goals: [],
+    projects: [],
+    nextGoal: 0,
+    nextProject: 0,
+    daily: { events: [], attempts: [], visits: 0 },
+    guard: { reason: 'cold-activation', until: dayEnd },
+    progress: { participated: 0, retiredGoals: 0, retiredProjects: 0 },
+    lastRetired: null,
+    retired: null,
+  };
+  const record = {
+    v: 1,
+    taken: [],
+    m4Journey: root,
+    driftState: {
+      format: 'kairo-drift-state',
+      version: 1,
+      store: { known: {}, unknown: {}, lk: 0, lu: 0 },
+    },
+  };
+  const archive = { version: 1, turns: [] };
+  change(root, record, archive);
+  const changeId = '12739b32-f490-4189-9e4e-7ac2c3736933';
+  const journey = { action: 'bootstrap', journeyId: root.id };
+  const input = { expected: { rootSha256: digest(null), generation }, root, journey };
+  const type = 'journey.lifecycle/1';
+  const receipt = {
+    format: 'kairo-local-command-receipt',
+    version: 1,
+    changeId,
+    type,
+    occurredAt,
+    scope,
+    commandSha256: digest({ scope, type, occurredAt, input }),
+    beforeRevision: 3,
+    committedRevision: 4,
+    recordSha256: digest(record),
+    archiveSha256: digest(archive),
+    journey: { ...journey, generation, rootSha256: digest(root) },
+  };
+  const snapshot = {
+    revision: 4,
+    documents: [
+      { collection: 'learner-record', id: 'current', value: record },
+      { collection: 'learner-archive', id: 'current', value: archive },
+      { collection: 'kairo:record-host-commands', id: changeId, value: receipt },
+    ],
+    replica: { operations: [], ready: [], pending: [], quarantined: [] },
+    outbox: [],
+    acknowledgedOutbox: [],
+    inbox: [],
+    checkpoints: [],
+    actor: { sequence: 0, predecessor: null },
+  };
+  snapshotChange(snapshot, receipt);
+  return { migration, snapshot };
+}
+
+function buildPreBootstrapTwoDocSnapshot() {
+  return {
+    revision: 3,
+    documents: [
+      {
+        collection: 'learner-record',
+        id: 'current',
+        value: {
+          v: 1,
+          taken: [],
+          driftState: {
+            format: 'kairo-drift-state',
+            version: 1,
+            store: { known: {}, unknown: {}, lk: 0, lu: 0 },
+          },
+        },
+      },
+      { collection: 'learner-archive', id: 'current', value: { version: 1, turns: [] } },
+    ],
+    replica: { operations: [], ready: [], pending: [], quarantined: [] },
+    outbox: [],
+    acknowledgedOutbox: [],
+    inbox: [],
+    checkpoints: [],
+    actor: { sequence: 0, predecessor: null },
+  };
+}
+
+function makeCallerEnv({
+  recordInstallation,
+  collectionsEmpty = true,
+  localStorageEntries = {},
+  sessionStorageEntries = {},
+  domInputs = [],
+}) {
+  const ls = createMemoryStorage(localStorageEntries);
+  const ss = createMemoryStorage(sessionStorageEntries);
+  const ctx = {
+    Array, Boolean, Date, JSON, Map, Math, Number, Object, RegExp, Set, String, Promise,
+    DEFAULT_LEARNER_RECORD: { v: 1, taken: [] },
+    recordControllerModule,
+    recordInstallation,
+    personalCollectionsEmptyForAdoption: async () => collectionsEmpty,
+    assessmentLearningModule: null,
+    assessmentQuestionModule: null,
+    sentencePracticeModule: null,
+    localStorage: ls,
+    sessionStorage: ss,
+    document: { querySelectorAll: () => domInputs },
+  };
+  const { emptyRecordForAdoption, DRAFT_KEY } = runInNewContext(liftedSource, ctx, { timeout: 2000 });
+  return { emptyRecordForAdoption, DRAFT_KEY, ls, ss };
+}
+
+test('T1 · Direct real openLocalRecordBinding + hasOnlyFirstJourney predicate parity (created + 2x reopened, zero mutation)', () => {
+  const { storage, opens } = openThreeRealInstallations();
+  const storageBefore = storage.snapshot();
+  for (const [idx, real] of opens.entries()) {
+    const scope = { accountId: real.policy.binding.accountId, learnerId: real.policy.binding.learnerId };
+    const { migration, snapshot } = buildAdoptionFixture(scope);
+    const snapBefore = JSON.stringify(snapshot);
+
+    assert.equal(recordControllerModule.hasOnlyFirstJourney(snapshot, migration, real.binding), false, `open #${idx}: undefined top-level .binding must fail`);
+    assert.equal(recordControllerModule.hasOnlyFirstJourney(snapshot, migration, real.policy.binding), true, `open #${idx}: real.policy.binding must pass`);
+    assert.equal(recordControllerModule.hasOnlyFirstJourney(snapshot, migration, real.installation.binding), true, `open #${idx}: real.installation.binding must pass`);
+    assert.equal(recordControllerModule.hasOnlyFirstJourney(snapshot, migration, { accountId: scope.accountId, learnerId: 'other-learner' }), false);
+    assert.equal(recordControllerModule.hasOnlyFirstJourney(snapshot, 'wrong-migration', real.policy.binding), false);
+    assert.equal(recordControllerModule.hasOnlyFirstJourney({ ...snapshot, revision: 5 }, migration, real.policy.binding), false);
+    assert.equal(JSON.stringify(snapshot), snapBefore, 'snapshot must remain byte-identical');
+  }
+  assert.equal(storage.snapshot(), storageBefore, 'binding storage must remain byte-identical');
+});
+
+test('T2 · Actual corridor.js emptyRecordForAdoption accepts real openLocalRecordBinding across created + 2x reopened (RED on 001)', async () => {
+  const { storage, opens } = openThreeRealInstallations();
+  const storageBefore = storage.snapshot();
+  for (const [idx, real] of opens.entries()) {
+    const scope = { accountId: real.policy.binding.accountId, learnerId: real.policy.binding.learnerId };
+    const { migration, snapshot } = buildAdoptionFixture(scope);
+    const snapBefore = JSON.stringify(snapshot);
+    const { emptyRecordForAdoption, ls, ss } = makeCallerEnv({ recordInstallation: real, collectionsEmpty: true });
+    const lsBefore = ls.snapshot();
+    const ssBefore = ss.snapshot();
+
+    const allowed = await emptyRecordForAdoption(snapshot, migration);
+    assert.equal(
+      allowed,
+      true,
+      `open #${idx} (created=${real.created}): untouched emptyRecordForAdoption must accept real openLocalRecordBinding via policy.binding`,
+    );
+    assert.equal(JSON.stringify(snapshot), snapBefore, 'snapshot must remain untouched');
+    assert.equal(ls.snapshot(), lsBefore, 'localStorage must remain untouched');
+    assert.equal(ss.snapshot(), ssBefore, 'sessionStorage must remain untouched');
+  }
+  assert.equal(storage.snapshot(), storageBefore, 'binding storage must remain untouched');
+});
+
+test('T3 · Anti-fallback: emptyRecordForAdoption requires verified policy.binding and refuses spoofed top-level .binding (RED on 001)', async () => {
+  const { opens } = openThreeRealInstallations();
+  const real = opens[0];
+  const scope = { accountId: real.policy.binding.accountId, learnerId: real.policy.binding.learnerId };
+  const { migration, snapshot } = buildAdoptionFixture(scope);
+
+  // Positive: frozen real object with NO top-level .binding must succeed
+  const posEnv = makeCallerEnv({ recordInstallation: real, collectionsEmpty: true });
+  assert.equal(await posEnv.emptyRecordForAdoption(snapshot, migration), true, 'real policy.binding without top-level .binding must be accepted');
+
+  // Negative anti-cheat: object with matching SPOOFED top-level .binding but MISMATCHED policy.binding must be REFUSED
+  // (catches any fallback like `recordInstallation.binding || recordInstallation.policy.binding`)
+  const spoofed = Object.freeze({
+    ...real,
+    binding: { ...real.policy.binding },
+    policy: Object.freeze({
+      ...real.policy,
+      binding: Object.freeze({
+        ...real.policy.binding,
+        learnerId: 'local-learner:00000000-0000-4000-8000-000000000000',
+      }),
+    }),
+  });
+  const negEnv = makeCallerEnv({ recordInstallation: spoofed, collectionsEmpty: true });
+  assert.equal(
+    await negEnv.emptyRecordForAdoption(snapshot, migration),
+    false,
+    'spoofed top-level .binding MUST NOT override mismatched recordInstallation.policy.binding',
+  );
+});
+
+test('T4 · Pre-bootstrap 2-doc empty snapshot accepted; 3-doc rejects mismatched owner, wrong migration, wrong revision, or extra doc', async () => {
+  const { opens } = openThreeRealInstallations();
+  const real = opens[0];
+  const scope = { accountId: real.policy.binding.accountId, learnerId: real.policy.binding.learnerId };
+  const { emptyRecordForAdoption } = makeCallerEnv({ recordInstallation: real, collectionsEmpty: true });
+
+  // Clean 2-doc pre-bootstrap snapshot is accepted
+  assert.equal(await emptyRecordForAdoption(buildPreBootstrapTwoDocSnapshot(), 'fixture:installation'), true);
+
+  // Mismatched learnerId
+  const wrongLearner = buildAdoptionFixture({ accountId: scope.accountId, learnerId: 'local-learner:11111111-1111-4111-8111-111111111111' });
+  assert.equal(await emptyRecordForAdoption(wrongLearner.snapshot, wrongLearner.migration), false);
+
+  // Mismatched accountId
+  const wrongAccount = buildAdoptionFixture({ accountId: 'local-account:22222222-2222-4222-8222-222222222222', learnerId: scope.learnerId });
+  assert.equal(await emptyRecordForAdoption(wrongAccount.snapshot, wrongAccount.migration), false);
+
+  // Wrong migrationId
+  const valid = buildAdoptionFixture(scope);
+  assert.equal(await emptyRecordForAdoption(valid.snapshot, 'wrong:migration'), false);
+
+  // Wrong revision (3 and 5)
+  assert.equal(await emptyRecordForAdoption({ ...valid.snapshot, revision: 3 }, valid.migration), false);
+  assert.equal(await emptyRecordForAdoption({ ...valid.snapshot, revision: 5 }, valid.migration), false);
+
+  // Extra 4th document
+  const extraDoc = buildAdoptionFixture(scope, {
+    snapshotChange: (snap) => {
+      snap.documents.push({ collection: 'kairo:record-host-commands', id: 'extra-cmd', value: { kind: 'extra' } });
+    },
+  });
+  assert.equal(await emptyRecordForAdoption(extraDoc.snapshot, extraDoc.migration), false);
+});
+
+test('T5 · Fail closed on non-empty personal collections, prior learner work, non-empty archive, or replica/actor/outbox activity', async () => {
+  const { opens } = openThreeRealInstallations();
+  const real = opens[0];
+  const scope = { accountId: real.policy.binding.accountId, learnerId: real.policy.binding.learnerId };
+
+  // Non-empty personal collections (even on 2-doc pre-bootstrap and 3-doc bootstrap!)
+  const nonEmptyCol = makeCallerEnv({ recordInstallation: real, collectionsEmpty: false });
+  assert.equal(await nonEmptyCol.emptyRecordForAdoption(buildPreBootstrapTwoDocSnapshot(), 'fixture:installation'), false);
+  const base3 = buildAdoptionFixture(scope);
+  assert.equal(await nonEmptyCol.emptyRecordForAdoption(base3.snapshot, base3.migration), false);
+
+  const env = makeCallerEnv({ recordInstallation: real, collectionsEmpty: true });
+
+  // Prior taken word (with recomputed valid receipt hashes)
+  const withTaken = buildAdoptionFixture(scope, {
+    change: (_root, record) => {
+      record.taken.push({ t: 'word', id: '元気', ts: 1700000000000 });
+    },
+  });
+  assert.equal(await env.emptyRecordForAdoption(withTaken.snapshot, withTaken.migration), false);
+
+  // Non-empty archive turns
+  const withArchive = buildAdoptionFixture(scope, {
+    change: (_root, _record, archive) => {
+      archive.turns.push({ id: 't1', surface: 'chat', role: 'user', content: 'hi', ts: 1700000000001 });
+    },
+  });
+  assert.equal(await env.emptyRecordForAdoption(withArchive.snapshot, withArchive.migration), false);
+
+  // Non-empty replica operations, outbox, or actor.sequence !== 0
+  const withOp = buildAdoptionFixture(scope, { snapshotChange: (snap) => { snap.replica.operations.push({ id: 'op1' }); } });
+  assert.equal(await env.emptyRecordForAdoption(withOp.snapshot, withOp.migration), false);
+  const withOutbox = buildAdoptionFixture(scope, { snapshotChange: (snap) => { snap.outbox.push({ id: 'ob1' }); } });
+  assert.equal(await env.emptyRecordForAdoption(withOutbox.snapshot, withOutbox.migration), false);
+  const withActor = buildAdoptionFixture(scope, { snapshotChange: (snap) => { snap.actor.sequence = 1; } });
+  assert.equal(await env.emptyRecordForAdoption(withActor.snapshot, withActor.migration), false);
+});
+
+test('T6 · Fail closed on session drafts, device-local deck/guided/recovery storage, or non-empty DOM draft inputs', async () => {
+  const { opens } = openThreeRealInstallations();
+  const real = opens[0];
+  const twoDoc = buildPreBootstrapTwoDocSnapshot();
+  const { DRAFT_KEY } = makeCallerEnv({ recordInstallation: real });
+
+  // Non-empty sessionStorage draft
+  const withSessionDraft = makeCallerEnv({
+    recordInstallation: real,
+    sessionStorageEntries: { [DRAFT_KEY]: JSON.stringify({ note: 'unsaved' }) },
+  });
+  assert.equal(await withSessionDraft.emptyRecordForAdoption(twoDoc, 'fixture:installation'), false);
+
+  // Device-local deck / guided / recovery keys in localStorage
+  for (const key of [
+    'bunki-cloze:deck-1',
+    'bunki-srs-deck:n2',
+    'kairo-guided-session-v1:active',
+    `kairo-source-capture-draft-v1:${real.databaseName}`,
+    `kairo-recovery-v1:${real.databaseName}`,
+  ]) {
+    const withLs = makeCallerEnv({
+      recordInstallation: real,
+      localStorageEntries: { [key]: 'retained-local-activity' },
+    });
+    assert.equal(await withLs.emptyRecordForAdoption(twoDoc, 'fixture:installation'), false, `must refuse localStorage key ${key}`);
+  }
+
+  // Non-empty DOM draft input
+  const withDomInput = makeCallerEnv({
+    recordInstallation: real,
+    domInputs: [{ value: 'typed draft text' }],
+  });
+  assert.equal(await withDomInput.emptyRecordForAdoption(twoDoc, 'fixture:installation'), false);
+});
+
+test('T7 · Fail closed on tampered m4Journey root or tampered command receipt hashes', async () => {
+  const { opens } = openThreeRealInstallations();
+  const real = opens[0];
+  const scope = { accountId: real.policy.binding.accountId, learnerId: real.policy.binding.learnerId };
+  const { emptyRecordForAdoption } = makeCallerEnv({ recordInstallation: real, collectionsEmpty: true });
+
+  // Tampered m4Journey revision (even with recomputed receipt hashes)
+  const badRev = buildAdoptionFixture(scope, { change: (root) => { root.revision = 2; } });
+  assert.equal(await emptyRecordForAdoption(badRev.snapshot, badRev.migration), false);
+
+  // Tampered guard reason
+  const badGuard = buildAdoptionFixture(scope, { change: (root) => { root.guard.reason = 'tampered'; } });
+  assert.equal(await emptyRecordForAdoption(badGuard.snapshot, badGuard.migration), false);
+
+  // Tampered command receipt recordSha256
+  const badHash = buildAdoptionFixture(scope, {
+    snapshotChange: (_snap, receipt) => { receipt.recordSha256 = '0'.repeat(64); },
+  });
+  assert.equal(await emptyRecordForAdoption(badHash.snapshot, badHash.migration), false);
+});
