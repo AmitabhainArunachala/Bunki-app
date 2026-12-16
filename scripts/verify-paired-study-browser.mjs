@@ -54,6 +54,7 @@ import {
   readablePlaces,
   studyBlock,
   studyFrame,
+  syncHost,
   waitForReview,
   wake,
 } from '../tools/support/paired-study-proof.mjs';
@@ -508,9 +509,14 @@ async function main() {
             },
           );
 
-          // 4. a grade crosses both ways
+          // 4. a grade crosses both ways (saved locally first; pushed on explicit manual sync)
           const exchange = async (label) => {
             const mine = await gradeInFrame(frame);
+            assert.ok(
+              (await frameState(frame)).pending >= 1,
+              `${label}: Bunki's grade stays pending locally until explicit sync`,
+            );
+            await syncHost(page);
             await until(async () => {
               await second.sync();
               return second.reviews().some((review) => review.id === mine.eventId);

@@ -52,6 +52,7 @@ import {
   startHarnessSite,
   studyBlock,
   studyFrame,
+  syncHost,
   waitForReview,
   wake,
 } from '../tools/support/paired-study-proof.mjs';
@@ -399,9 +400,14 @@ async function runEngine(engine, launcher, { report, device, second, siteA, site
     });
     await shot(page, 'b-study');
 
-    // c. a grade each way through the server
+    // c. a grade each way through the server (saved locally first; pushed on explicit manual sync)
     current = 'c';
     const mine = await gradeInFrame(frame);
+    assert.ok(
+      (await frameState(frame)).pending >= 1,
+      'the page’s grade stays pending locally until explicit sync',
+    );
+    await syncHost(page);
     await until(
       async () => {
         await second.sync();
@@ -590,6 +596,11 @@ async function runEngine(engine, launcher, { report, device, second, siteA, site
     // e. the server ends the pairing while an answer waits on the device
     current = 'e';
     const sentFirst = await gradeInFrame(frame);
+    assert.ok(
+      (await frameState(frame)).pending >= 1,
+      'the grade stays pending locally until explicit sync',
+    );
+    await syncHost(again);
     await until(
       async () => {
         await second.sync();

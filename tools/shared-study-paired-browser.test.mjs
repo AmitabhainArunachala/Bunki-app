@@ -28,6 +28,7 @@ import {
   startHarnessSite,
   studyBlock,
   studyFrame,
+  syncHost,
   unpairInSettings,
   waitForReview,
   wake,
@@ -373,8 +374,10 @@ test(
         true,
       );
 
-      // a grade made here reaches the server, and a second device of the same learner
+      // a grade made here stays local until explicit sync, then reaches the server and a second device
       const mine = await gradeInFrame(frame);
+      assert.ok((await frameState(frame)).pending >= 1);
+      await syncHost(page);
       await until(() => server.rows.some((row) => row.event.id === mine.eventId));
       assert.equal(server.rows.filter((row) => row.event.id === mine.eventId).length, 1);
       const phone = server.mint({ installation: `iphone-${'c'.repeat(32)}` });
@@ -529,6 +532,8 @@ test(
       // the server ends the pairing while an answer is being given: the answer waits on the device, sync stops,
       // the study screen closes and says why, and the page stops asking
       const sentFirst = await gradeInFrame(frame);
+      assert.ok((await frameState(frame)).pending >= 1);
+      await syncHost(again);
       await until(() => server.rows.some((row) => row.event.id === sentFirst.eventId));
       await context.setOffline(true);
       await again.waitForFunction(() => globalThis.navigator.onLine === false);
