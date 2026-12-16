@@ -70,8 +70,10 @@ export function assertStudySuccessor({ changes, tree, work, index, others, read 
   const expected = ordered
     .map(({ path, before, after }) => `:100644 100644 ${before} ${after} M\t${path}\n`)
     .join('');
-  if (typeof index !== 'string' || index !== expected) reject('index differs from the approved change');
-  if (typeof work !== 'string' || work !== expected) reject('working tree differs from the approved change');
+  if (typeof index !== 'string' || index !== expected)
+    reject('index differs from the approved change');
+  if (typeof work !== 'string' || work !== expected)
+    reject('working tree differs from the approved change');
   if (others !== '') reject('untracked paths are not allowed');
   if (typeof read !== 'function') reject('read must be a function');
 
