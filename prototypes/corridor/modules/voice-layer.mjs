@@ -90,6 +90,7 @@ export function japaneseSentences(text) {
 export function passageSentences(node) {
   const question = node?.closest('.review-face')?.dataset.cardFace === 'question';
   const skip = '.kp-blank, .sentence-gap, .phonetic-annotation, .sentence-response, .sentence-response-text, ' +
+    '.cd-gap, .cd-sizer, .cd-footnote, ' +
     '.kp-def, .kp-note-passage, .kp-choices, .review-definition, .voice-note, form, ' +
     // A prose token may carry role="button" for its keyboard lookup affordance; real <button> elements and control
     // buttons without prose-token classes stay unread.
@@ -100,7 +101,7 @@ export function passageSentences(node) {
 /** Keep one narrator across a card's faces without putting its id or answer in the voice key. */
 export function cardVoiceKey(node) {
   const element = node?.nodeType === 3 ? node.parentElement : node;
-  const card = element?.closest?.('.kp-card, .review-face');
+  const card = element?.closest?.('.kp-card, .review-face, .cd-sheet');
   if (!card) return null;
   const id = card.classList.contains('kp-card') ? card.dataset.card : card.dataset.voiceCard;
   let a = 0x811c9dc5, b = 0x01000193;
@@ -1105,6 +1106,15 @@ export function installVoiceLayer(host) {
       read: (node) => ({ sentences: passageSentences(node.closest('.kp-card')?.querySelector('.kp-sentence')), voiceKey: cardVoiceKey(node) }) },
     { id: 'review-passage', find: '.review-face p.review-cloze, .review-face p.sentence-recall-cue', at: 'append',
       read: (node) => ({ sentences: passageSentences(node), voiceKey: cardVoiceKey(node) }) },
+    { id: 'context-passage', find: '.cd-sheet p.cd-front, .cd-sheet p.cd-backline', at: 'before',
+      read: (node) => ({ sentences: passageSentences(node), voiceKey: cardVoiceKey(node) }) },
+    { id: 'context-word', find: '.cd-sheet p.cd-readings', at: 'before',
+      read: (node) => {
+        if (node.closest('.cd-sheet')?.dataset.cardFace !== 'answer') return null;
+        const reading = shownText(node);
+        if (!reading || reading.includes('・')) return null;
+        return { sentences: japaneseSentences(reading), voiceKey: cardVoiceKey(node), single: true };
+      } },
     // The other sentences, opened under the fold (more), keep a quiet mark at their line's end, beside the ▷.
     { id: 'card-example', find: '.review-face p.review-example', at: 'append',
       when: () => host.cardRevealed(),
@@ -1148,19 +1158,20 @@ export function installVoiceLayer(host) {
     // a line whose mark has gone (the app drew its text again) goes with it
     for (const note of root.querySelectorAll('.voice-note')) if (!note.previousElementSibling?.matches?.('.voice-say, .kp-word, .excerpt-listen, .card-voice')) note.remove();
     for (const rule of RULES) {
-      const passage = rule.id === 'deck-passage' || rule.id === 'review-passage';
-      if (passage && !manualPassage) continue;
+      const passage = rule.id === 'deck-passage' || rule.id === 'review-passage' || rule.id === 'context-passage';
+      const manualOnly = passage || rule.id === 'context-word';
+      if (manualOnly && !manualPassage) continue;
       for (const node of root.querySelectorAll(rule.find)) {
         const have = markOf(node, rule.at);
         if (rule.when && !rule.when(node)) { if (have) dropMark(have); continue; }
-        if (have && !passage) continue;
+        if (have && !manualOnly) continue;
         let plan = null;
         try { plan = rule.read(node); } catch { /* a surface that changed shape gets no mark */ }
         if (!plan?.sentences?.length) { if (have) dropMark(have); continue; }
         if (have) continue;
         node.dataset.voiceHost = rule.id;
         const mark = makeMark(rule, passage);
-        if (passage || rule.id === 'card-example') onlyItsOwn(mark);
+        if (manualOnly || rule.id === 'card-example') onlyItsOwn(mark);
         mark.addEventListener('click', (event) => {
           event.stopPropagation();
           let now = null;
@@ -1343,6 +1354,9 @@ export function installVoiceLayer(host) {
     const rule = at && RULES.find((one) => one.id === at.dataset.voiceHost);
     try { return rule ? rule.read(at)?.voiceKey || null : null; } catch { return null; }
   };
+  // The whole Context question is closed to the ear, including the answer used to size the gap.
+  const contextQuestion = (node) => (node?.nodeType === 3 ? node.parentElement : node)
+    ?.closest?.('.cd-sheet[data-card-face="question"]');
   const ear = installEar({
     doc, tx,
     // `press`: a tap the ear reads (armed, held on a phone, Option-click, the 読む chip); a resting pointer is not
@@ -1397,6 +1411,7 @@ export function installVoiceLayer(host) {
       articleOf: (node) => (host.view() === 'reader' && node?.closest?.('#reader') ? host.passage()?.id || null : null),
       // a study card's front (a review card before its answer, a deck card on its question side)
       cardFront: (node) => {
+        if (contextQuestion(node)) return true;
         if (node?.closest?.('.review-face')) return !host.cardRevealed();
         const card = node?.closest?.('.kp .kp-card');
         return !!card && !card.querySelector('.kp-answer');
@@ -1407,6 +1422,7 @@ export function installVoiceLayer(host) {
       // asked word where the face's control stands (the review card's printed word, the deck card's marked word), or that
       // control, and says what the control says; everywhere else on the face nothing (modules/ear.mjs, questionUnit)
       cardQuestion: (node) => {
+        if (contextQuestion(node)) return { open: null, say: null };
         const face = node?.closest?.('.review-face');
         if (face) {
           if (face.dataset.cardFace !== 'question') return null;
