@@ -1,0 +1,57 @@
+// Independent, limited packaging reachability. Only the product's own drift entry seam seeds an entry.
+import {createRequire} from 'node:module';
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {resolve} from 'node:path';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+const req=createRequire(resolve('package.json'));
+const {startStaticHost}=req('./prototypes/bunki-desktop/lib/static-host.cjs');
+const site=process.env.KAIRO_SITE_DIR,out=process.env.KAIRO_EVIDENCE_DIR;
+mkdirSync(out,{recursive:true});
+const manifest=JSON.parse(readFileSync(resolve(site,'build-identity.json')));
+const engine=process.argv[2];
+const report={time:new Date().toISOString(),harness:createHash('sha256').update(readFileSync(new URL(import.meta.url))).digest('hex'),head:manifest.gitSha,artifact:manifest.artifactSha256,engine,runs:[],errors:[]};
+const host=await startStaticHost({site,port:0});
+const b=await req('playwright-core')[engine].launch({headless:true,...(engine==='chromium'?{args:['--mute-audio']}:{})});report.version=b.version();
+async function visit(mode,kind,entry){
+ const run={mode,kind,entry,requests:[],external:[],bad:[],errors:[],warnings:[]};report.runs.push(run);
+ const ctx=await b.newContext({hasTouch:true,viewport:{width:390,height:844},deviceScaleFactor:1,permissions:[],serviceWorkers:'block'});
+ const page=await ctx.newPage();page.setDefaultTimeout(16000);
+ await page.route('**/*',r=>{const url=new URL(r.request().url());if(!['blob:','data:'].includes(url.protocol)&&url.origin!==host.origin){run.external.push(url.origin);return r.abort()}return r.continue()});
+ page.on('request',r=>{const url=new URL(r.url());if(url.origin===host.origin)run.requests.push(url.pathname)});
+ page.on('pageerror',e=>run.errors.push(e.message.slice(0,190)));
+ page.on('response',r=>{if(r.status()>=400)run.bad.push([new URL(r.url()).pathname,r.status()])});
+ page.on('console',m=>{if(m.type()==='error')run.errors.push(m.text().slice(0,200));if(m.type()==='warning'&&/unavailable|failed/i.test(m.text()))run.warnings.push(m.text().slice(0,150))});
+ try{
+  const suffix=mode==='driven'?'':'?sky=1&skydir='+mode;
+  await page.goto(host.origin+'/'+suffix,{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>document.body.dataset.ready==='1'&&window.__BUNKI_OPEN_ENTRY&&window.__bunkiSkyApp&&['mounted','off','stood-down','gave-back'].includes(window.__bunkiSkyApp.state));
+  run.sky=await page.evaluate(()=>{const s=window.__bunkiSkyApp;return {state:s.state,engine:s.engine,reason:s.reason,renderer:s.renderer,controller:!!window.__SKY__,webdriver:navigator.webdriver}});
+  if(mode==='driven'){assert.equal(run.sky.state,'off');assert.equal(run.sky.reason,'driven')}
+  else{assert.equal(run.sky.state,'mounted');assert.equal(run.sky.engine,mode);assert(run.sky.controller);assert.equal(run.requests.some(p=>p.endsWith('/star7/sky-world.js')),mode==='star7')}
+  const door=page.locator('button[data-living-world="'+entry+'"]').first();
+  await page.waitForFunction(([k,x])=>window.__BUNKI_OPEN_ENTRY.has(k,x),[kind,entry]);
+  await page.evaluate(([k,x])=>window.__BUNKI_OPEN_ENTRY.open(k,x),[kind,entry]);
+  await door.waitFor({state:'visible'});run.label=(await door.innerText()).trim().replace(/\s+/g,' ');run.tier=await door.getAttribute('data-living-tier');
+  await door.tap();
+  const dialog=page.locator('dialog.lw-dialog[open]');await dialog.waitFor({state:'visible'});
+  await page.waitForFunction(()=>document.querySelector('dialog.lw-dialog[open] .lw-pane:not(.lw-hidden)'));
+  run.scene=await dialog.evaluate(d=>({pane:d.querySelector('.lw-pane:not(.lw-hidden)')?.dataset.pane,word:d.querySelector('[data-el="eq-w"]')?.innerText,content:d.innerText.length,images:[...d.querySelectorAll('img')].map(i=>new URL(i.src||location.href).pathname).filter(p=>p.length>1),canvas:[...d.querySelectorAll('canvas')].map(c=>[c.width,c.height]),size:[d.clientWidth,d.scrollWidth]}));
+  assert(run.scene.content>10);
+  await page.screenshot({path:resolve(out,mode+'-'+entry+'.png')});
+  await dialog.locator('button[data-act=close]').first().tap();await dialog.waitFor({state:'hidden'});
+  assert(await door.isVisible());run.doorAfterClose=true;
+  assert(run.requests.some(p=>p.endsWith('/living-world/lw-modal.mjs')));
+  assert(!run.requests.some(p=>/\/lens\/|\/verify-seams|\/seams-ratchet/.test(p)));
+  assert(!run.bad.length&&!run.errors.length&&!run.external.length);
+  run.ok=true;
+ }catch(e){run.failure=String(e.message).slice(0,430);run.ok=false;report.errors.push([entry,run.failure]);await page.screenshot({path:resolve(out,'failure-'+mode+'-'+entry+'.png')}).catch(()=>{})}
+ finally{await ctx.close();console.log(mode,kind,entry,run.ok,run.sky?.state,run.sky?.engine,run.scene?.pane,run.failure?.slice(0,130),run.bad.length,run.errors.length)}
+}
+try{
+ for(const c of [['driven','kanji','織'],['v3','kanji','門'],['star7','word','職業'],['star7','word','組織']])await visit(...c);
+}finally{
+ await b.close();await host.close();
+ writeFileSync(resolve(out,'mount.json'),JSON.stringify(report,null,2)+'\n');
+ if(report.errors.length)process.exitCode=1;
+}

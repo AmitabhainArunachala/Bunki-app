@@ -1,0 +1,285 @@
+/**
+ * NIGHT-001B + NIGHT-002R Independent Browser Verification (lead-neon).
+ *
+ * Runs strictly read-only against clean local site artifacts (`ref` 6bdc66b9b & `slim` a89ee1d68)
+ * over localhost HTTP with muted audio, testing BOTH Chromium and WebKit at Desktop (1280x800)
+ * and Mobile (390x844):
+ *   1. Negative absence controls on `slim` (lens/* & verify-seams.mjs => 404; 200 on `ref`)
+ *   2. Positive reachability controls on `slim` (living-world/lw-modal.mjs, soshiki-bridge*, sw.js => 200)
+ *   3. First-screen boot, zero pageerrors, zero unexpected 404/5xx network responses
+ *   4. Explicit Star7 (?skydir=star7) vs v3 (?skydir=v3) engine & WebGL2 renderer probe
+ *   5. Design-Law live DOM legibility & Anti-Slop Ban List audit
+ *   6. Real browser Back navigation (`page.goBack()`) across live app doors (independent of door-registry.mjs)
+ *   7. Real desktop & 390x844 mobile PNG screenshots saved under `proof/neon/001B/shots/`
+ */
+import http from 'node:http';
+import { createRequire } from 'node:module';
+import { readFileSync, statSync, mkdirSync, writeFileSync } from 'node:fs';
+import { extname, join, resolve } from 'node:path';
+
+const RUN = '@QA_ROOT@';
+const require = createRequire('@BUNKI_TOOLS@/package.json');
+const { chromium, webkit } = require('playwright-core');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+function startStaticServer(rootDir) {
+  return new Promise((ok) => {
+    const server = http.createServer((req, res) => {
+      const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+      let rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
+      let full = resolve(rootDir, rel);
+      if (!full.startsWith(resolve(rootDir))) {
+        res.writeHead(403);
+        res.end('forbidden');
+        return;
+      }
+      try {
+        let st = statSync(full);
+        if (st.isDirectory()) {
+          full = join(full, 'index.html');
+          st = statSync(full);
+        }
+        const body = readFileSync(full);
+        res.writeHead(200, { 'Content-Type': MIME[extname(full)] || 'application/octet-stream' });
+        res.end(body);
+      } catch {
+        res.writeHead(404);
+        res.end('not found');
+      }
+    });
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      ok({ server, url: `http://127.0.0.1:${addr.port}` });
+    });
+  });
+}
+
+async function httpStatus(baseUrl, path) {
+  const res = await fetch(`${baseUrl}${path}`);
+  return { path, status: res.status, bytes: (await res.arrayBuffer()).byteLength };
+}
+
+const BANNED_STRINGS = [
+  'kvg:',
+  'example-shard-',
+  'words · /words/',
+  'This is not a first-try check.',
+  'This preview could not load',
+  'The passage could not load',
+];
+
+const SHOTS_DIR = join(RUN, 'proof/neon/001B/shots');
+mkdirSync(SHOTS_DIR, { recursive: true });
+
+const VARIANTS = [
+  { label: 'ref', sha: '6bdc66b9b01cfdb094fefc2bfaff93cdc01f51f8', dir: join(RUN, 'proof/codex/001B/ref/site') },
+  { label: 'slim', sha: 'a89ee1d68e0e29cc8f89ac08845f7855cf31efa1', dir: join(RUN, 'proof/codex/001B/slim/site') },
+];
+
+const results = { checked_jst: new Date().toISOString(), variants: {} };
+
+for (const variant of VARIANTS) {
+  const { server, url } = await startStaticServer(variant.dir);
+  const vRes = { sha: variant.sha, http_checks: {}, browsers: {} };
+
+  try {
+    // 1. Direct HTTP reachability & absence checks
+    const probePaths = [
+      '/index.html',
+      '/sw.js',
+      '/living-world/lw-modal.mjs',
+      '/living-world/lw-data.mjs',
+      '/living-world/assets/art/soshiki-bridge.jpg',
+      '/living-world/assets/art/soshiki-bridge-depth.png',
+      '/living-world/assets/art/soshiki-bridge-normal.png',
+      '/living-world/assets/art/ito-loom.jpg',
+      '/lens/lens.mjs',
+      '/lens/art/r5-towers.jpg',
+      '/modules/verify-seams.mjs',
+      '/modules/seams-cycle-ratchet.json',
+    ];
+    for (const p of probePaths) {
+      vRes.http_checks[p] = await httpStatus(url, p);
+    }
+
+    // 2. Run Chromium & WebKit checks
+    for (const [bName, bType] of [['chromium', chromium], ['webkit', webkit]]) {
+      const launchOpts = bName === 'chromium'
+        ? { headless: true, args: ['--mute-audio', '--use-gl=angle', '--use-angle=metal', '--enable-webgl'] }
+        : { headless: true };
+      const browser = await bType.launch(launchOpts);
+      const bRes = { version: browser.version(), runs: [] };
+
+      try {
+        for (const mode of [
+          { name: 'mobile-v3', viewport: { width: 390, height: 844 }, query: '?skydir=v3', shot: true, testBack: true },
+          { name: 'mobile-star7', viewport: { width: 390, height: 844 }, query: '?skydir=star7', shot: true, testBack: false },
+          { name: 'desktop-v3', viewport: { width: 1280, height: 800 }, query: '?skydir=v3', shot: variant.label === 'slim', testBack: false },
+        ]) {
+          const context = await browser.newContext({ viewport: mode.viewport, hasTouch: mode.viewport.width <= 430 });
+          const page = await context.newPage();
+          // Silence speechSynthesis & WebAudio cleanly in both engines
+          await page.addInitScript(() => {
+            if (window.speechSynthesis) {
+              try { window.speechSynthesis.speak = () => {}; } catch {}
+            }
+          });
+          const pageErrors = [];
+          const failedRequests = [];
+          page.on('pageerror', (err) => pageErrors.push(String(err.message || err)));
+          page.on('response', (res) => {
+            if (res.status() >= 400 && !res.url().includes('favicon.ico')) {
+              failedRequests.push({ status: res.status(), url: res.url().replace(url, '') });
+            }
+          });
+
+          await page.goto(`${url}/${mode.query}`, { waitUntil: 'networkidle', timeout: 30000 });
+          await page.waitForTimeout(1500);
+
+          // Inspect sky engine, WebGL renderer, DOM legibility & anti-slop
+          const metrics = await page.evaluate((banned) => {
+            const bodyText = document.body?.innerText || '';
+            const bannedHits = banned.filter((b) => bodyText.includes(b));
+            let renderer = null;
+            try {
+              const c = document.createElement('canvas');
+              const gl = c.getContext('webgl2');
+              if (gl) {
+                const ext = gl.getExtension('WEBGL_debug_renderer_info');
+                renderer = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+              }
+            } catch {}
+            // Measure primary / interactive kanji sizes on visible elements
+            const kanjiSizes = [];
+            const han = /\p{Script=Han}/u;
+            for (const el of document.querySelectorAll('h1, h2, .word-day, .today-word, button, a')) {
+              const rect = el.getBoundingClientRect();
+              if (rect.width < 1 || rect.height < 1) continue;
+              const txt = (el.textContent || '').trim();
+              if (!han.test(txt)) continue;
+              const fs = parseFloat(getComputedStyle(el).fontSize);
+              if (Number.isFinite(fs)) {
+                kanjiSizes.push({ tag: el.tagName, cls: (el.className || '').toString().slice(0, 40), fs, text: txt.slice(0, 12) });
+              }
+            }
+            const maxKanjiFs = kanjiSizes.length ? Math.max(...kanjiSizes.map((k) => k.fs)) : 0;
+            const navTabs = [...document.querySelectorAll('nav button, [role="tab"], .dock button, .tab-bar button')]
+              .filter((el) => el.getBoundingClientRect().width > 0)
+              .map((el) => ({ text: (el.textContent || '').trim().slice(0, 20), aria: el.getAttribute('aria-label') || '' }));
+            return {
+              title: document.title,
+              view: document.body?.dataset?.view || null,
+              room: document.documentElement?.dataset?.room || null,
+              bunkiSkyAttr: document.documentElement?.getAttribute('data-bunki-sky'),
+              canvasCount: document.querySelectorAll('canvas').length,
+              webglRenderer: renderer,
+              bannedHits,
+              maxKanjiFs,
+              visibleKanjiSample: kanjiSizes.slice(0, 10),
+              navTabsCount: navTabs.length,
+              navTabs: navTabs.slice(0, 8),
+              hasServiceWorker: 'serviceWorker' in navigator,
+              textLen: bodyText.trim().length,
+            };
+          }, BANNED_STRINGS);
+
+          let backProof = null;
+          if (mode.testBack) {
+            // Test real navigation into Read / Cards / Word & real browser Back (`page.goBack()`)
+            const before = await page.evaluate(() => ({
+              hash: location.hash,
+              href: location.href,
+              view: document.body?.dataset?.view || null,
+              room: document.documentElement?.dataset?.room || null,
+            }));
+            // Try clicking a visible room navigation tab (Read / Words / Kanji) and then pressing browser Back
+            const navClicks = [];
+            for (const targetLabel of ['Read', '読む', 'Words', '語', 'Kanji', '字']) {
+              const loc = page.locator(`button:has-text("${targetLabel}"), a:has-text("${targetLabel}")`).first();
+              if ((await loc.count()) > 0 && (await loc.isVisible())) {
+                try {
+                  await loc.click({ timeout: 5000 });
+                  await page.waitForTimeout(700);
+                  const afterClick = await page.evaluate(() => ({
+                    hash: location.hash,
+                    view: document.body?.dataset?.view || null,
+                    room: document.documentElement?.dataset?.room || null,
+                  }));
+                  await page.goBack({ timeout: 5000 }).catch(() => {});
+                  await page.waitForTimeout(700);
+                  const afterBack = await page.evaluate(() => ({
+                    hash: location.hash,
+                    view: document.body?.dataset?.view || null,
+                    room: document.documentElement?.dataset?.room || null,
+                  }));
+                  navClicks.push({ target: targetLabel, before, afterClick, afterBack, returnedToOrigin: afterBack.view === before.view && afterBack.hash === before.hash });
+                  if (navClicks.length >= 2) break;
+                } catch (e) {
+                  navClicks.push({ target: targetLabel, error: String(e.message || e).slice(0, 120) });
+                }
+              }
+            }
+            backProof = { before, navClicks };
+          }
+
+          let shotFile = null;
+          if (mode.shot) {
+            shotFile = `${variant.label}__${bName}__${mode.name}.png`;
+            await page.screenshot({ path: join(SHOTS_DIR, shotFile), fullPage: false });
+          }
+
+          bRes.runs.push({
+            mode: mode.name,
+            viewport: mode.viewport,
+            query: mode.query,
+            pageErrors,
+            failedRequests,
+            metrics,
+            backProof,
+            shot: shotFile,
+          });
+          await context.close();
+        }
+      } finally {
+        await browser.close();
+      }
+      vRes.browsers[bName] = bRes;
+    }
+  } finally {
+    server.close();
+  }
+  results.variants[variant.label] = vRes;
+}
+
+const outPath = join(RUN, 'receipts/NIGHT-001B/neon/browser-verification.json');
+mkdirSync(join(RUN, 'receipts/NIGHT-001B/neon'), { recursive: true });
+writeFileSync(outPath, JSON.stringify(results, null, 2) + '\n');
+
+// Print concise summary
+for (const [vName, vData] of Object.entries(results.variants)) {
+  console.log(`=== VARIANT: ${vName} (${vData.sha.slice(0, 9)}) ===`);
+  console.log('  lens/lens.mjs:', vData.http_checks['/lens/lens.mjs']?.status,
+    '| verify-seams:', vData.http_checks['/modules/verify-seams.mjs']?.status,
+    '| lw-modal:', vData.http_checks['/living-world/lw-modal.mjs']?.status,
+    '| soshiki-bridge:', vData.http_checks['/living-world/assets/art/soshiki-bridge.jpg']?.status);
+  for (const [bName, bData] of Object.entries(vData.browsers)) {
+    for (const r of bData.runs) {
+      console.log(`  [${bName} ${r.mode}] pageErrors=${r.pageErrors.length} http4xx=${r.failedRequests.length} sky=${r.metrics.bunkiSkyAttr} gl=${(r.metrics.webglRenderer||'none').slice(0,38)} banned=${r.metrics.bannedHits.length} maxKanji=${r.metrics.maxKanjiFs}px back=${JSON.stringify(r.backProof?.navClicks?.map(c=>({t:c.target,ok:c.returnedToOrigin,afterClick:c.afterClick?.view,afterBack:c.afterBack?.view}))||null)}`);
+    }
+  }
+}

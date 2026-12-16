@@ -1,0 +1,310 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const OPS = '@QA_ROOT@';
+const SRC_6BDC = path.join(OPS, 'proof/neon/002R/src-6bdc');
+const require = createRequire(path.join(SRC_6BDC, 'package.json'));
+const { chromium, webkit } = require('playwright');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+  '.mp3': 'audio/mpeg',
+  '.m4a': 'audio/mp4',
+  '.wav': 'audio/wav',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+function startServer(rootDir) {
+  return new Promise((resolve) => {
+    const server = http.createServer((req, res) => {
+      const u = new URL(req.url, 'http://127.0.0.1');
+      let p = decodeURIComponent(u.pathname);
+      if (p === '/' || p === '') p = '/index.html';
+      const full = path.resolve(rootDir, '.' + p);
+      if (!full.startsWith(path.resolve(rootDir))) {
+        res.writeHead(403); res.end('forbidden'); return;
+      }
+      fs.stat(full, (err, st) => {
+        if (err || !st.isFile()) {
+          res.writeHead(404); res.end('not found'); return;
+        }
+        const ext = path.extname(full).toLowerCase();
+        res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+        fs.createReadStream(full).pipe(res);
+      });
+    });
+    server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }));
+  });
+}
+
+const SHOTS_DIR = path.join(OPS, 'proof/neon/001B/shots');
+fs.mkdirSync(SHOTS_DIR, { recursive: true });
+
+async function inspectVariant(name, siteDir) {
+  const { server, port } = await startServer(siteDir);
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const out = { variant: name, engines: {} };
+
+  try {
+    for (const [engName, eng] of [['chromium', chromium], ['webkit', webkit]]) {
+      const browser = await eng.launch({ headless: true });
+      const engRes = { version: browser.version(), star7: null, livingWorld: null, offline: null, deepBack: null };
+      try {
+        // 1. Star7 real mount check (?sky=1&skydir=star7)
+        {
+          const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+          const page = await ctx.newPage();
+          const reqs = [];
+          const errs = [];
+          const bad = [];
+          page.on('pageerror', (e) => errs.push(String(e)));
+          page.on('response', (r) => {
+            const url = r.url();
+            if (url.includes('/sky/') || url.includes('star7') || url.includes('star6')) {
+              reqs.push({ url: url.replace(baseUrl, ''), status: r.status() });
+            }
+            if (r.status() >= 400 && !url.includes('favicon')) bad.push({ url: url.replace(baseUrl, ''), status: r.status() });
+          });
+          await page.goto(`${baseUrl}/?sky=1&skydir=star7`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+          // Wait up to 8s for __bunkiSkyApp.state === 'mounted'
+          await page.waitForFunction(() => window.__bunkiSkyApp && ['mounted', 'gave-back', 'off', 'stood-down'].includes(window.__bunkiSkyApp.state), { timeout: 10000 }).catch(() => {});
+          await page.waitForTimeout(1500);
+          const skyInfo = await page.evaluate(() => ({
+            skyApp: window.__bunkiSkyApp || null,
+            skyMount: window.__bunkiSkyMount || null,
+            bunkiSkyAttr: document.documentElement.getAttribute('data-bunki-sky'),
+            theme: document.documentElement.getAttribute('data-theme'),
+            bunkiSkyEl: !!document.getElementById('bunki-sky'),
+            canvases: [...document.querySelectorAll('canvas')].map((c) => ({ id: c.id, cls: c.className, w: c.width, h: c.height })),
+          }));
+          const shotName = `${name}__${engName}__star7-mounted.png`;
+          await page.screenshot({ path: path.join(SHOTS_DIR, shotName) });
+          engRes.star7 = { skyInfo, skyRequests: reqs, pageErrors: errs, badResponses: bad, shot: shotName };
+          await ctx.close();
+        }
+
+        // 2. Living World "Step inside" -> soshiki-bridge.jpg reachability + screenshot
+        {
+          const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+          const page = await ctx.newPage();
+          const lwReqs = [];
+          const errs = [];
+          const bad = [];
+          page.on('pageerror', (e) => errs.push(String(e)));
+          page.on('response', (r) => {
+            const url = r.url();
+            if (url.includes('living-world') || url.includes('lens') || url.includes('soshiki') || url.includes('ito-loom')) {
+              lwReqs.push({ url: url.replace(baseUrl, ''), status: r.status() });
+            }
+            if (r.status() >= 400 && !url.includes('favicon')) bad.push({ url: url.replace(baseUrl, ''), status: r.status() });
+          });
+          await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+          await page.waitForFunction(() => document.body.dataset.ready === '1', { timeout: 15000 }).catch(() => {});
+          await page.waitForTimeout(600);
+          // Dismiss prototype coach if present
+          await page.locator('button:has-text("OK")').first().click({ timeout: 2000 }).catch(() => {});
+          // Open Words tab and search 組織
+          await page.locator('nav button:has-text("Words"), [role="tab"]:has-text("Words"), button:has-text("Words")').first().click({ timeout: 5000 });
+          await page.waitForTimeout(600);
+          const input = page.locator('input[type="search"], input[placeholder*="Search"], input[placeholder*="search"], #search-input, input').first();
+          await input.fill('組織');
+          await page.waitForTimeout(900);
+          // Click result matching 組織
+          const hit = page.locator('button:has-text("組織"), [role="button"]:has-text("組織"), li:has-text("組織"), .word-row:has-text("組織"), a:has-text("組織")').first();
+          const hitVisible = await hit.isVisible().catch(() => false);
+          let stepBtnFound = false;
+          let lwDialogOpen = false;
+          let maxKanjiOnWord = 0;
+          if (hitVisible) {
+            await hit.click();
+            await page.waitForTimeout(800);
+            maxKanjiOnWord = await page.evaluate(() => {
+              let m = 0;
+              for (const el of document.querySelectorAll('*')) {
+                const s = getComputedStyle(el);
+                if (s.display === 'none' || s.visibility === 'hidden') continue;
+                const r = el.getBoundingClientRect();
+                if (r.width === 0 || r.height === 0) continue;
+                const t = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
+                if (/[\u4e00-\u9faf]/.test(t)) m = Math.max(m, parseFloat(s.fontSize) || 0);
+              }
+              return m;
+            });
+            const stepBtn = page.locator('button:has-text("Step inside"), button:has-text("中に入る")').first();
+            stepBtnFound = await stepBtn.isVisible().catch(() => false);
+            if (stepBtnFound) {
+              await stepBtn.click();
+              await page.waitForTimeout(1800);
+              lwDialogOpen = await page.evaluate(() => !!document.querySelector('dialog.lw-dialog[open]') || document.documentElement.hasAttribute('data-lens-open'));
+            }
+          }
+          const shotName = `${name}__${engName}__living-world-soshiki.png`;
+          await page.screenshot({ path: path.join(SHOTS_DIR, shotName) });
+          engRes.livingWorld = { hitVisible, maxKanjiOnWord, stepBtnFound, lwDialogOpen, lwRequests: lwReqs, pageErrors: errs, badResponses: bad, shot: shotName };
+          await ctx.close();
+        }
+
+        // 3. Offline SW reload test
+        {
+          const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+          const page = await ctx.newPage();
+          const errs = [];
+          page.on('pageerror', (e) => errs.push(String(e)));
+          await page.goto(`${baseUrl}/`, { waitUntil: 'load', timeout: 30000 });
+          const swState = await page.evaluate(async () => {
+            if (!('serviceWorker' in navigator)) return { supported: false };
+            try {
+              const reg = await Promise.race([
+                navigator.serviceWorker.ready,
+                new Promise((_, rej) => setTimeout(() => rej(new Error('sw-ready-timeout')), 8000)),
+              ]);
+              return { supported: true, active: !!reg.active, state: reg.active?.state || null, controlled: !!navigator.serviceWorker.controller };
+            } catch (e) {
+              return { supported: true, error: String(e) };
+            }
+          });
+          // Reload once while online so controller attaches
+          await page.reload({ waitUntil: 'load', timeout: 30000 });
+          const controlledOnline = await page.evaluate(() => !!navigator.serviceWorker?.controller);
+          await ctx.setOffline(true);
+          let offlineLoaded = false;
+          let offlineView = null;
+          let offlineErr = null;
+          try {
+            await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 });
+            await page.waitForTimeout(1000);
+            offlineView = await page.evaluate(() => ({ title: document.title, view: document.body.dataset.view, ready: document.body.dataset.ready }));
+            offlineLoaded = offlineView.title.includes('KAIRO') || offlineView.ready === '1';
+          } catch (e) {
+            offlineErr = String(e);
+          }
+          engRes.offline = { swState, controlledOnline, offlineLoaded, offlineView, offlineErr, pageErrors: errs };
+          await ctx.close();
+        }
+
+        // 4. Deep multi-step Browser Back + Forward (NIGHT-002R behavioral judge)
+        {
+          const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+          const page = await ctx.newPage();
+          const errs = [];
+          page.on('pageerror', (e) => errs.push(String(e)));
+          await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+          await page.waitForFunction(() => document.body.dataset.ready === '1', { timeout: 15000 }).catch(() => {});
+          await page.waitForTimeout(600);
+          await page.locator('button:has-text("OK")').first().click({ timeout: 2000 }).catch(() => {});
+
+          const snap = async () => page.evaluate(() => ({
+            view: document.body.dataset.view || null,
+            room: document.body.dataset.room || null,
+            hash: location.hash,
+            historyLen: history.length,
+            activeTextHead: (document.body.innerText || '').slice(0, 120).replace(/\s+/g, ' '),
+          }));
+
+          const s0 = await snap();
+          // Step A: Today -> Read (shelf)
+          await page.locator('button:has-text("Read")').first().click();
+          await page.waitForTimeout(600);
+          const sRead = await snap();
+
+          // Step B: Read -> Words (search) (A -> B -> Back test)
+          await page.locator('button:has-text("Words")').first().click();
+          await page.waitForTimeout(600);
+          const sWords = await snap();
+
+          // Open a word entry (市場) inside Words
+          const inp = page.locator('input[type="search"], input').first();
+          await inp.fill('市場');
+          await page.waitForTimeout(800);
+          const wordHit = page.locator('button:has-text("市場"), [role="button"]:has-text("市場"), li:has-text("市場")').first();
+          let sWordDetail = null;
+          let openedWord = false;
+          if (await wordHit.isVisible().catch(() => false)) {
+            await wordHit.click();
+            await page.waitForTimeout(700);
+            openedWord = true;
+            sWordDetail = await snap();
+          }
+
+          // Back 1: from word detail -> should return to Words (or Read if word detail doesn't push state)
+          await page.goBack({ timeout: 8000 }).catch(() => {});
+          await page.waitForTimeout(600);
+          const sBack1 = await snap();
+
+          // Back 2: should return one more step toward Read/drift
+          await page.goBack({ timeout: 8000 }).catch(() => {});
+          await page.waitForTimeout(600);
+          const sBack2 = await snap();
+
+          // Back 3: if still not at drift, go back once more
+          await page.goBack({ timeout: 8000 }).catch(() => {});
+          await page.waitForTimeout(600);
+          const sBack3 = await snap();
+
+          // Forward 1: test Back -> Forward
+          await page.goForward({ timeout: 8000 }).catch(() => {});
+          await page.waitForTimeout(600);
+          const sFwd1 = await snap();
+
+          // Also test Read -> open first article -> Back -> should return to Read (shelf), NOT drift
+          await page.locator('button:has-text("Read")').first().click();
+          await page.waitForTimeout(700);
+          const artCard = page.locator('#shelf-list button, .shelf-card, [data-article], .article-card, main button').first();
+          let articleBack = null;
+          if (await artCard.isVisible().catch(() => false)) {
+            const beforeArt = await snap();
+            await artCard.click();
+            await page.waitForTimeout(900);
+            const inArt = await snap();
+            await page.goBack({ timeout: 8000 }).catch(() => {});
+            await page.waitForTimeout(700);
+            const afterArtBack = await snap();
+            articleBack = { beforeArt, inArt, afterArtBack };
+          }
+
+          engRes.deepBack = {
+            s0, sRead, sWords, openedWord, sWordDetail,
+            sBack1, sBack2, sBack3, sFwd1, articleBack,
+            pageErrors: errs,
+          };
+          await ctx.close();
+        }
+      } finally {
+        await browser.close();
+      }
+      out.engines[engName] = engRes;
+    }
+  } finally {
+    server.close();
+  }
+  return out;
+}
+
+const results = {
+  checked_utc: new Date().toISOString(),
+  ref: await inspectVariant('ref', path.join(OPS, 'proof/codex/001B/ref/site')),
+  slim: await inspectVariant('slim', path.join(OPS, 'proof/codex/001B/slim/site')),
+};
+
+const outPath = path.join(OPS, 'receipts/NIGHT-001B/neon/deep-browser-verification.json');
+fs.writeFileSync(outPath, JSON.stringify(results, null, 2));
+fs.chmodSync(outPath, 0o600);
+
+for (const v of ['ref', 'slim']) {
+  for (const e of ['chromium', 'webkit']) {
+    const r = results[v].engines[e];
+    console.log(`[${v}/${e}] star7.state=${r.star7?.skyInfo?.skyApp?.state} attr=${r.star7?.skyInfo?.bunkiSkyAttr} skyReqs=${r.star7?.skyRequests?.length} lw.open=${r.livingWorld?.lwDialogOpen} lw.maxKanji=${r.livingWorld?.maxKanjiOnWord} lw.reqs=${r.livingWorld?.lwRequests?.map(x=>`${x.url}:${x.status}`).join(',')} offline=${r.offline?.offlineLoaded}(ctrl=${r.offline?.controlledOnline}) back1=${r.deepBack?.sBack1?.view} back2=${r.deepBack?.sBack2?.view} back3=${r.deepBack?.sBack3?.view} fwd1=${r.deepBack?.sFwd1?.view} art=${r.deepBack?.articleBack?.inArt?.view}->${r.deepBack?.articleBack?.afterArtBack?.view}`);
+  }
+}
