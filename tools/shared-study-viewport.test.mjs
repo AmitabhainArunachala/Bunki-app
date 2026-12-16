@@ -116,6 +116,105 @@ test('viewport observer follows a settled new card only and disposes pending cal
   assert.equal(disconnects, 1);
 });
 
+test('a door that starts the sitting presses the start once, when the engine enables it', () => {
+  const stage = (options = {}) => {
+    const hands = new Map();
+    const button = { disabled: true, clicks: 0, click: () => button.clicks++ };
+    const at = { button, dialog: null, cleared: 0, stopped: 0 };
+    const on = (type, fn) => hands.set(type, fn);
+    const off = (type) => hands.delete(type);
+    const win = {
+      MutationObserver: class {
+        constructor(fn) {
+          at.change = fn;
+        }
+        observe() {}
+        disconnect() {
+          at.stopped++;
+        }
+      },
+      setTimeout: (fn) => ((at.expire = fn), 1),
+      clearTimeout: () => at.cleared++,
+      addEventListener: on,
+      removeEventListener: off,
+    };
+    const doc = {
+      defaultView: win,
+      visibilityState: 'visible',
+      addEventListener: on,
+      removeEventListener: off,
+    };
+    const root = {
+      isConnected: true,
+      ownerDocument: doc,
+      querySelector: (selector) => (selector === '[data-start]' ? at.button : at.dialog),
+    };
+    at.state = { screen: 'today', current: null, module: 'n1', ...options.state };
+    at.end = presentation.startWhenReady({
+      app: { read: () => at.state },
+      root,
+      module: 'n1',
+      ...(options.ready ? { ready: options.ready } : {}),
+    });
+    Object.assign(at, { hands, doc, root, pressed: button });
+    return at;
+  };
+  const open = (at) => {
+    at.pressed.disabled = false;
+    at.change();
+    at.change();
+    return at.pressed.clicks;
+  };
+  const plain = stage();
+  assert.equal(plain.pressed.clicks, 0, 'a shut start is not pressed');
+  assert.equal(open(plain), 1, 'exactly one press when it opens');
+  assert.equal(plain.hands.size, 0, 'every listener is gone afterwards');
+  assert.equal(plain.stopped, 1);
+
+  for (const type of ['pointerdown', 'touchstart', 'keydown']) {
+    const at = stage();
+    at.hands.get(type)({ isTrusted: true });
+    assert.equal(open(at), 0, `${type}: the learner took over`);
+  }
+  for (const event of [{ isTrusted: false }, { isTrusted: true, repeat: true }]) {
+    const at = stage();
+    at.hands.get('keydown')(event);
+    assert.equal(open(at), 1, 'a script or a held key is no change of mind');
+  }
+  const changes = {
+    'another deck': (at) => (at.state.module = 'n2'),
+    'another screen': (at) => (at.state.screen = 'words'),
+    'a card already standing': (at) => (at.state.current = {}),
+    'a pending intent': (at) => (at.state.pendingIntent = {}),
+    'practice once': (at) => (at.state.practiceOnceOpen = true),
+    'a question on the page': (at) => (at.dialog = {}),
+    'a frame taken out': (at) => (at.root.isConnected = false),
+    'no start any more': (at) => (at.button = null),
+    'a hidden page': (at) => {
+      at.doc.visibilityState = 'hidden';
+      at.hands.get('visibilitychange')();
+      at.doc.visibilityState = 'visible';
+    },
+    'a page put away': (at) => at.hands.get('pagehide')(),
+    'eight seconds': (at) => at.expire(),
+    'the frame closing': (at) => at.end(),
+  };
+  for (const [name, change] of Object.entries(changes)) {
+    const at = stage();
+    change(at);
+    at.change();
+    at.state = { screen: 'today', current: null, module: 'n1' };
+    Object.assign(at, { button: at.pressed, dialog: null });
+    at.root.isConnected = true;
+    assert.equal(open(at), 0, `${name} ends the wait for good`);
+  }
+  assert.equal(
+    open(stage({ ready: () => false })),
+    0,
+    'no press when no review is there to keep the promise',
+  );
+});
+
 test('older or custom frame port without optional scroll callback remains usable', () => {
   for (const onCardStart of [undefined, null, {}]) {
     const dispose = presentation.bindSharedStudyViewport({

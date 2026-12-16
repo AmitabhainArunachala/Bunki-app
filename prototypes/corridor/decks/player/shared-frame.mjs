@@ -2,7 +2,7 @@ import {mountStudyApp} from '../../vendor/shared-study-engine/client/app/app.mjs
 import * as grammar from '../../vendor/shared-study-engine/client/grammar/renderer.mjs';
 import {createEmbeddedDictionaryStore,loadOfflineDictionary} from '../../vendor/shared-study-engine/client/app/dictionary-loader.mjs';
 import {prepareOfflineDictionary} from '../../vendor/shared-study-engine/client/player/dictionary.mjs';
-import {bindStudyPresentation,bindSharedStudyViewport} from '../../shared-study-presentation.mjs';
+import {bindStudyPresentation,bindSharedStudyViewport,startWhenReady} from '../../shared-study-presentation.mjs';
 import {moduleForSharedDeck,sharedDictionaryBuild} from '../../shared-study-content.mjs';
 
 const root=document.querySelector('#app');
@@ -397,6 +397,7 @@ try {
     if (app.read().screen === 'study') port.onCardStart?.();
   };
   window.addEventListener('resize', onResize);
+  let disposeStart=()=>{};
   if(port.pinnedStudy!==undefined){
     let started=false;
     try {
@@ -410,7 +411,9 @@ try {
       disposeViewport();disposeAppearance();disposeSwDict();app.dispose();
       throw Error('pinned-study-unavailable');
     }
-  } else if(params.get('start')==='1')root.querySelector('[data-start]')?.click();
+  } else if(['1','due'].includes(params.get('start')))disposeStart=startWhenReady({app,root,module:initialModule,
+    // A door that promised reviews never opens on a new card: without one the front page stays.
+    ready:()=>params.get('start')!=='due'||backend.queue({module:initialModule}).some(entry=>backend.readProjection().introductions[entry.taskKey])});
   if(startAutoStage)void startAutoStage({onlyIfIdle:true});
   window.bunkiSharedStudy=Object.freeze({app,backend:adapter.backend,intentJournal:adapter.intentJournal??platform.intentJournal??null,store:adapter.store,catalog,dictionary,dictionaryOfflineState:dictOfflineState});
   // Hand the authenticated BUILD and canonical grammar records to the parent
@@ -462,6 +465,7 @@ try {
     voicePort?.abortAll?.();
     window.removeEventListener('resize', onResize);
     disposeViewport();
+    disposeStart();
     app.dispose();
   }
   window.addEventListener('pagehide', onPagehide);
