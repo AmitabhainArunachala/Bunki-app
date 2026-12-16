@@ -981,7 +981,8 @@ async function deckCase(page) {
 
 async function guidedCase(page) {
   await boot(page);
-  await page.locator('#chrome-dojo').click();
+  const learnDoor = page.locator('#tab-learn:visible, #chrome-dojo:visible').first();
+  await learnDoor.click();
   await page.locator('[data-study-door="guided"]').click();
   await page.locator('.guided-room [data-action="setup"]').first().click();
   await page.locator('.guided-room [data-action="start"]').first().click();
@@ -1105,7 +1106,7 @@ async function specialCases(page) {
         check(`SPECIAL.control.${key}.${mutation}`, 'held-Save control requires a clean candidate before its intended red can count', false, seen.card);
         continue;
       }
-      await delay(250);
+      await delay(1000);
       const recordBefore = await readAppRecord(page);
       const original = await page.locator('#mini').innerHTML();
       await page.evaluate(mutation => {

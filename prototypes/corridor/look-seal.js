@@ -100,15 +100,16 @@
   var CSS =
     // the app's own seal, rule for rule (corridor.css 449, editorial.css 4796, print.css 330): 44 by 44, 12 px from
     // the right edge, the look's character in the look's red on a tile of the look's raised paper.
-    '#' + ID + '{position:fixed;top:calc(12px + env(safe-area-inset-top, 0px));right:12px;z-index:70;width:44px;height:44px;' +
+    '#' + ID + '{position:fixed;top:env(safe-area-inset-top, 0px);right:12px;z-index:70;width:44px;height:44px;' +
     'display:flex;align-items:center;justify-content:center;margin:0;padding:0;border:0;border-radius:var(--radius-seal,3px);' +
     'background:transparent;box-shadow:none;color:color-mix(in oklab,var(--red,#b23a2a) 84%,#000);' +
-    'font:800 var(--type-label,13px)/1 var(--display,"Shippori Mincho B1","Noto Serif JP",serif);letter-spacing:0;' +
+    'font:800 18px/1 var(--display,"Shippori Mincho B1","Noto Serif JP",serif);letter-spacing:0;' +
     'cursor:pointer;isolation:isolate;touch-action:manipulation;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;' +
     '-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}' +
-    '#' + ID + '::after{content:"";position:absolute;inset:10px;z-index:-1;border-radius:var(--radius-seal,3px);' +
+    "body[data-view='drift'] #" + ID + '{top:calc(12px + env(safe-area-inset-top, 0px))}' +
+    '#' + ID + '::after{content:"";position:absolute;inset:8px;z-index:-1;border-radius:var(--radius-seal,3px);' +
     'border:1px solid color-mix(in srgb,var(--red,#b23a2a) 75%,transparent);' +
-    'background:color-mix(in srgb,var(--ground-0,#f6f1e6) 88%,transparent)}' +
+    'background:var(--ground-0,#f6f1e6)}' +
     // (lead, 11-14, the checker's finding 8) at night the app's own seal on the first screen is the look's red as it is (殻 #ff6b4a, 金 #ef8079);
     // darkened as by day, this seal was a shade duller than that one, so the seal changed a little when a page opened
     "html:is([data-theme='rokusho'],[data-theme='yoru'],[data-theme='nami'],[data-theme='hakuu'],[data-theme='kaku']) #" + ID + '{color:var(--red,#ef8079)}' +

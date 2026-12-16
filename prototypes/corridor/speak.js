@@ -275,7 +275,8 @@ export function createSpeakRoom(host) {
     st.lastGesture = Date.now();
     const a = ensureAudio();
     if (!st.unlocked) {
-      silentUrl ||= URL.createObjectURL(new Blob([core.wavFromInt16(new Int16Array(1200), 24000)], { type: 'audio/wav' }));
+      // Data URL rather than blob: so WebKit never raises MEDIA_ERR_SRC_NOT_SUPPORTED while offline.
+      silentUrl ||= `data:audio/wav;base64,${core.bytesToBase64(core.wavFromInt16(new Int16Array(1200), 24000))}`;
       a.src = silentUrl;
       st.playing = { kind: 'silent' };
       // even the silence is the app's one sound while it lasts

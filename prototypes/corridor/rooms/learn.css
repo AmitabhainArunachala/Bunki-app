@@ -421,7 +421,7 @@ html[data-room='tests'] body:not([data-view='drift']) #app > main > .tests-head 
   padding: var(--space-5) var(--space-4);
   border-radius: var(--radius-card);
   color: var(--color-lacquer-ink);
-  background: linear-gradient(180deg, var(--color-lacquer-2), var(--color-lacquer));
+  background: /* bokashi: urushi — tests room header — depth */ linear-gradient(180deg, var(--color-lacquer-2), var(--color-lacquer));
 }
 @media (max-width: 520px) {
   html[data-room='tests'] body:not(.zen):not([data-view='drift']) #app > main > .tests-head { margin: -24px -18px var(--space-5); padding: var(--space-5) var(--space-4) var(--space-5); border-radius: 0; }
@@ -719,7 +719,7 @@ html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji
   gap: var(--space-1);
   border: 0;
   border-radius: var(--radius-card);
-  background: linear-gradient(180deg, var(--color-lacquer-2), var(--color-lacquer));
+  background: /* bokashi: urushi — lesson card head — depth */ linear-gradient(180deg, var(--color-lacquer-2), var(--color-lacquer));
   color: var(--color-lacquer-ink);
   box-shadow: 0 1px 0 color-mix(in srgb, var(--color-seal) 70%, #000), 0 3px 0 var(--color-lacquer);
 }

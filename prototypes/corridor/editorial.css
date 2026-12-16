@@ -4145,7 +4145,7 @@ html[data-room='door'] body.ginga #ginga-theme-seal.ginga-seal {
   border-radius: var(--radius-seal);
   opacity: 1;
   color: var(--red, #b23a2a);
-  font: 800 var(--type-label)/1 var(--display);
+  font: 800 18px/1 var(--display);
   background: transparent;
   border: 0;
   box-shadow: none;

@@ -321,6 +321,22 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
       base: projection.appliedSeq, module: task.module&&typeof task.module==='object'?clone(task.module):task.module,...(sessionReviewEvidence(session??{})?{session:sessionReviewEvidence(session)}:{}),learnAhead:learnAhead===true, mode: practice ? 'practice' : 'scored',
       hesitation: clone(engine.hesitationEvidence(projection, { module: task.module, base: projection.appliedSeq })) });
   }
+  function restoreAttempt(saved, { practice = false, learnAhead = false } = {}) {
+    if (!saved || typeof saved !== 'object' || typeof saved.id !== 'string' || !saved.id || typeof saved.taskKey !== 'string') return null;
+    const expectedMode = practice ? 'practice' : 'scored';
+    if (saved.mode !== expectedMode || Boolean(saved.learnAhead) !== Boolean(learnAhead)) return null;
+    const task = projection.tasks?.[saved.taskKey], entry = entries.get(saved.taskKey);
+    if (!task || typeof task.contentRevision !== 'string' || !contentReady(entry)) return null;
+    // Refuse stale attempts: task head, content revision, and hesitation evidence must still match.
+    if (task.head !== saved.parent || task.contentRevision !== saved.contentRevision) return null;
+    const evidence = engine.hesitationEvidence(projection, { module: task.module, base: saved.base });
+    if (!saved.hesitation || ['windowHash', 'thresholdMs', 'sampleCount'].some(k => evidence[k] !== saved.hesitation[k])) return null;
+    if (!practice && !attemptTimings.has(saved.id)) {
+      attemptTimings.set(saved.id, { monotonicStartMs: readMonotonic(), wallStartMs: now() });
+      if (attemptTimings.size > 256) attemptTimings.delete(attemptTimings.keys().next().value);
+    }
+    return immutable(clone(saved));
+  }
   function reviewData(attempt, rawRating, thinkMs, reviewedAt=now()) {
     const task = projection.tasks[attempt.taskKey];
     if (!task || typeof task.contentRevision!=='string') throw Error('content-not-verified');
@@ -601,7 +617,7 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
     ...(localAuthority?{refreshLocalDayBudget}:{}),
     catalogEntries,customSession,todayAllowance,addNewToday,setNewTodayTotal,createManualCard,practiceData:(attempt,rating=3,thinkMs=0)=>reviewData({...attempt,mode:'practice'},rating,thinkMs),practice:(attempt,rating=3,thinkMs=0)=>submitCommand(command('review',reviewData({...attempt,mode:'practice'},rating,thinkMs))),
     readProjection: () => publicView(projection), subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-    status, presentationStatus, refresh, command, submitCommand, snapshotAttempt, reviewData, queue,sitting,
+    status, presentationStatus, refresh, command, submitCommand, snapshotAttempt, restoreAttempt, reviewData, queue,sitting,
     readReplayDiagnostics:()=>typeof engine.cacheDiagnostics==='function'?immutable(clone(engine.cacheDiagnostics())):null,
     preview,reviewIntent,captureTyped,captureCommand,resumeCommand,readSharedActivity,readVerifiedRestDays,recordHesitationTiming,readHesitationV2,
     mutate(type, taskKey, data = {}) { const task = projection.tasks[taskKey]; return submitCommand(command(type, { taskKey, parent: task.head, ...data })); },

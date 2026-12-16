@@ -618,14 +618,16 @@ async function d5Detour(page, rec) {
     await page.keyboard.press('Control+Enter');
     step = `the ${D5.word.token.b} sheet`;
     await page.locator(`#sheet[data-node="word:${D5.word.token.b}"]`).waitFor({ timeout: 10_000 });
-    detour.examples = await page.evaluate(() => [...document.querySelectorAll('#sheet .example')].map((line) => line.querySelector('.example-src')?.textContent ?? ''));
+    detour.examples = await page.evaluate(() => [...document.querySelectorAll('#sheet .example')].map((line) => line.querySelector('.example-src')?.textContent || line.dataset.exampleSource || ''));
+    detour.sourcesText = await page.evaluate(() => document.querySelector('#sheet > .entry-sources')?.textContent ?? '');
     // G1 (Codex gap 17): the tapped word's own sentence from its article leads the examples; the rest wait, folded,
     // under "More examples" — a reader opens the fold to reach them, and so does this walk
     detour.ownFirst = await page.evaluate(() => document.querySelector('#sheet .example')?.hasAttribute('data-own') ?? false);
     const at = detour.examples.indexOf(D5.awaySource);
     if (at < 0) throw new Error(`no example from ${D5.awaySource}: ${JSON.stringify(detour.examples)}`);
+    if (!detour.sourcesText.includes('新美南吉')) throw new Error(`Sources disclosure missing attribution for ${D5.away}: ${detour.sourcesText}`);
     // found by its source, not its place: examples that arrive later (the bank's) take their own places in the list
-    const away = page.locator('#sheet .example', { has: page.locator('.example-src', { hasText: D5.awaySource }) }).first();
+    const away = page.locator(`#sheet .example[data-example-source="${D5.awaySource}"]`).first();
     if (await away.evaluate((line) => !!line.closest('details:not([open])'))) {
       step = 'More examples';
       await page.locator('#sheet details.more-examples > summary').click();

@@ -268,9 +268,9 @@ html:is([data-room='search'], [data-room='word-web']) .ww-leaving .ww-fam.ww-cho
 @keyframes ww-node { from { opacity: 0.01; transform: translate(-50%, -50%) scale(0.6); } to { opacity: 1; transform: translate(-50%, -50%); } }
 
 /* ---- the word-web room (thesaurus view) ---- */
-html[data-room='word-web'] .ww-room-title { margin-bottom: var(--space-2, 8px); }
+html[data-room='word-web'] .ww-room-title { padding-top: 3px; margin-bottom: var(--space-2, 8px); }
 html[data-room='word-web'] .ww { margin-top: var(--space-3, 12px); }
-html[data-room='word-web'] #app > main > h2.thes-title { margin-top: var(--space-5); padding-top: var(--space-4); border-top: var(--stroke-hairline) solid var(--color-edge-strong); }
+html[data-room='word-web'] #app > main > h2.thes-title { margin-top: var(--space-8, 48px); padding-top: var(--space-6, 32px); border-top: var(--stroke-hairline) solid var(--color-edge-strong); }
 html:is([data-room='search'], [data-room='word-web']) .ww-quiet :is(.ww-wire, .ww-node, .ww-c-glyph) { animation: none; }
 html[data-room='word-web'] .ww-eyebrow { display: none; }
 body:not(.ui-bi) .ww-n-word.ww-rel .ww-cap { font-style: normal; }
@@ -1160,7 +1160,7 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .more-examples > sum
 
 /* kanji: a row for each character, its lacquer tile at the left */
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows { order: 31; margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows > .entry-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 64px; padding: var(--space-2) 2px; border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); background: none; text-align: start; font: 500 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows > .entry-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 64px; padding: var(--space-2) 2px; border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); background: none; text-align: start; font: 500 max(18px, var(--type-control))/1.3 var(--font-ui); color: var(--color-ink); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows .row-glyph { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: var(--radius-control); background: var(--color-lacquer); color: var(--color-lacquer-ink); box-shadow: none; font: 800 var(--type-section)/1 var(--font-headword); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows .row-main { flex: 1; min-width: 0; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows .row-go { margin-left: auto; font-size: var(--type-lead); color: var(--color-muted); }
@@ -1279,7 +1279,7 @@ html:not(#\#):not(#\#):not(#\#) #sheet .lens-door {
   background: color-mix(in srgb, var(--color-lacquer-ink) 10%, transparent);
   box-shadow: none;
   cursor: pointer;
-  font: 600 13px/1.2 var(--font-ui);
+  font: 600 18px/1.2 var(--font-ui);
   letter-spacing: 0.02em;
   text-transform: none;
   color: var(--color-lacquer-ink);
@@ -1321,7 +1321,7 @@ html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :not(h2.hea
 }
 html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow {
   margin: 0; padding: var(--space-6) 0 var(--space-2); border-top: 0;
-  background: linear-gradient(var(--color-edge-strong), var(--color-edge-strong)) top var(--space-4) left 0 / 100% var(--stroke-hairline) no-repeat var(--tone-raised);
+  background: /* drawn: section hairline */ linear-gradient(var(--color-edge-strong), var(--color-edge-strong)) top var(--space-4) left 0 / 100% var(--stroke-hairline) no-repeat var(--tone-raised);
   font: 600 var(--type-caption)/1.3 var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-muted);
 }
 html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='meaning'] {
@@ -1330,7 +1330,7 @@ html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[d
 }
 html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] > p.eyebrow {
   margin: 0; padding: var(--space-6) 0 var(--space-2); border-top: 0;
-  background: linear-gradient(var(--color-edge-strong), var(--color-edge-strong)) top var(--space-4) left 0 / 100% var(--stroke-hairline) no-repeat;
+  background: /* drawn: nearby section hairline */ linear-gradient(var(--color-edge-strong), var(--color-edge-strong)) top var(--space-4) left 0 / 100% var(--stroke-hairline) no-repeat;
   font: 600 var(--type-caption)/1.3 var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase;
 }
 html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .study-fold { margin: 0; padding-bottom: var(--space-4); border-radius: 0 0 var(--radius-card) var(--radius-card); box-shadow: 0 var(--stroke-hairline) 0 var(--color-line), var(--stroke-hairline) 0 0 var(--color-line), calc(-1 * var(--stroke-hairline)) 0 0 var(--color-line), var(--elevation-card); }
@@ -1354,7 +1354,7 @@ html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[d
 html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):has(> p.eyebrow[data-sec='kanji']) > p.eyebrow[data-sec='meaning'] {
   margin-top: 0; padding: var(--space-6) 0 var(--space-2); border-radius: 0;
   box-shadow: var(--stroke-hairline) 0 0 var(--color-line), calc(-1 * var(--stroke-hairline)) 0 0 var(--color-line);
-  background-image: linear-gradient(var(--color-edge-strong), var(--color-edge-strong));
+  background-image: /* drawn: meaning section hairline */ linear-gradient(var(--color-edge-strong), var(--color-edge-strong));
   background-position: top var(--space-4) left 0; background-size: 100% var(--stroke-hairline); background-repeat: no-repeat;
 }
 

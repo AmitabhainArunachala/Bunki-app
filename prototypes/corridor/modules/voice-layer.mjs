@@ -40,7 +40,11 @@ function silenceUrl(view) {
   put(0, 'RIFF'); data.setUint32(4, 36 + samples * 2, true); put(8, 'WAVE'); put(12, 'fmt '); data.setUint32(16, 16, true);
   data.setUint16(20, 1, true); data.setUint16(22, 1, true); data.setUint32(24, 8000, true); data.setUint32(28, 16000, true);
   data.setUint16(32, 2, true); data.setUint16(34, 16, true); put(36, 'data'); data.setUint32(40, samples * 2, true);
-  return view.URL.createObjectURL(new view.Blob([bytes], { type: 'audio/wav' }));
+  // Data URL rather than blob: so WebKit offline playback never emits MEDIA_ERR_SRC_NOT_SUPPORTED on silence priming.
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 16384) binary += String.fromCharCode(...bytes.subarray(i, i + 16384));
+  const encode = typeof view?.btoa === 'function' ? view.btoa.bind(view) : btoa;
+  return `data:audio/wav;base64,${encode(binary)}`;
 }
 
 /** The Japanese a learner sees in `element`: no readings above the words, no controls, nothing hidden, and not the

@@ -4652,7 +4652,10 @@ async function boot() {
     }, () => {});
   }
   document.body.dataset.ready = '1';
-  if (!retryRouteRendered && !readRendered) render();
+  const pendingRestored = !retryRouteRendered && !readRendered && !params.get('kanji') && !params.get('deck') && !params.get('room')
+    ? restorePendingReviewOnBoot()
+    : false;
+  if (!retryRouteRendered && !readRendered && !pendingRestored) render();
   const kanjiDoor = retryRouteRendered || readRendered ? null : params.get('kanji');
   if (kanjiDoor && Object.hasOwn(D.kanji, kanjiDoor)) go({ t: 'kanji', id: kanjiDoor }, { instant: true });
   bootKanjiPoster();
@@ -5610,6 +5613,7 @@ function back({ instant = false } = {}) {
     // session returns to the list
     const toDojo = !!S.focus;
     if (S.focus) endFocus();
+    clearPendingReview();
     S.review = null;
     S.view = toDojo ? 'dojo' : 'tray';
     render();
@@ -9559,7 +9563,7 @@ function setJaWords(node, text) {
   // a long word's kana ending may take the next line (マイクロプロセッサ｜は、): the word itself stays whole
   const words = jaWords(text).flatMap((w) => {
     const m = /^([\p{Script=Katakana}\p{Script=Han}ー々0-9０-９A-Za-zＡ-Ｚａ-ｚ「『（〈《〔［｛]*[\p{Script=Katakana}\p{Script=Han}ー々])(\p{Script=Hiragana}[\p{Script=Hiragana}、。，．！？」』）〉》〕］｝〜…‥・：；!?]*)$/u.exec(w);
-    return m && jaEms(m[1]) >= 6 ? [m[1], m[2]] : [w];
+    return m && jaEms(m[1].replace(/^[「『（〈《〔［｛]+/u, '')) >= 6 ? [m[1], m[2]] : [w];
   });
   node.replaceChildren();
   appendJaPieces(node, words);
@@ -17377,6 +17381,7 @@ function renderPortRow(main, { importNote = true } = {}) {
             await recordController.close(); recordEpoch += 1; transitionEpoch = recordEpoch; recordRecovered = false;
           },
         });
+        clearPendingReview();
         assessmentRoom?.dispose(); location.reload(); return;
       }
       const outcome = await recordApp.restore(backup, { expectedRevision: preview.snapshot.revision });
@@ -17387,6 +17392,7 @@ function renderPortRow(main, { importNote = true } = {}) {
       // Transport/session authority survives restore. In-flight app jobs are
       // invalidated only after the replacement receipt, then boot reopens it.
       recordEpoch += 1;
+      clearPendingReview();
       assessmentRoom?.dispose();
       location.reload();
     } catch (error) {
@@ -29025,6 +29031,7 @@ function bindReviewExit(button, main, rv, deferred = false) {
       }
       // No asynchronous gap from the final permission check to departure.
       retireReviewExitNotice();
+      clearPendingReview();
       S.review = null;
       S.view = 'tray';
       if (intent.admission) {
@@ -29073,6 +29080,15 @@ async function commitReviewAction(rv, item, produce, advance, report = null) {
       rv.sentenceSourceError = sentencePracticeError(failure);
     if (!saved || !recordReady(epoch) || S.review !== rv || rv.ix !== ix || rv.queue[ix] !== item) return false;
     advance?.();
+    if (S.review === rv && !S.focus) {
+      if (rv.ix < rv.queue.length) {
+        rv.attemptId = mintReviewAttemptId();
+        rv.promptItemKey = null;
+        rv.promptMode = null;
+        rv.clozeSnapshot = null;
+        persistPendingReview(rv);
+      } else clearPendingReview();
+    }
     return true;
   } finally {
     if (rv.pending === pending) rv.pending = null;
@@ -29601,15 +29617,128 @@ function todayQueue(now = new Date(), scope = null) {
  * button showed — until it runs out. Nothing is frozen behind the glass: the
  * only cards it leaves are the reviews the day's limit held back, and the
  * goodbye screen names them (`deferred`) with a door to raise today's limit. */
+const PENDING_REVIEW_KEY = 'kairo-pending-review-v1';
+function mintReviewAttemptId() {
+  try { if (typeof crypto?.randomUUID === 'function') return crypto.randomUUID(); } catch { /* fallback */ }
+  return `rev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+function reviewSrsSignature(item) {
+  if (!item) return null;
+  const rec = S.srs[srsKey(item.t, item.id)];
+  return JSON.stringify([rec?.reps ?? 0, rec?.state ?? 0, rec?.due ?? '']);
+}
+function cloneClozeSnapshot(cloze) {
+  if (!cloze || !Array.isArray(cloze.tokens)) return null;
+  try {
+    return {
+      tokens: cloze.tokens.map((t) => ({ s: t.s, b: t.b, r: t.r, c: !!t.c, ...(t.p ? { p: t.p } : {}), ...(Array.isArray(t.f) ? { f: t.f } : {}) })),
+      passage: cloze.passage || null,
+      start: Number.isInteger(cloze.start) ? cloze.start : null,
+      targetOffset: Number.isInteger(cloze.targetOffset) ? cloze.targetOffset : null,
+    };
+  } catch { return null; }
+}
+function persistPendingReview(rv = S.review) {
+  if (S.focus || !rv || !Array.isArray(rv.queue) || rv.ix >= rv.queue.length) return;
+  const item = rv.queue[rv.ix];
+  if (!item || !['word', 'kanji', 'sentence', 'question'].includes(item.t)) return;
+  try {
+    const key = srsKey(item.t, item.id);
+    const payload = {
+      v: 1,
+      itemKey: key,
+      attemptId: rv.attemptId || (rv.attemptId = mintReviewAttemptId()),
+      srsSig: reviewSrsSignature(item),
+      revealed: Boolean(rv.revealed),
+      promptItemKey: rv.promptItemKey || null,
+      promptMode: rv.promptMode || null,
+      clozeSnapshot: rv.clozeSnapshot ? cloneClozeSnapshot(rv.clozeSnapshot) : null,
+      reviewMore: Boolean(S.reviewMore),
+      active: S.view === 'review',
+      scopeKeys: Array.isArray(rv.scope) ? rv.scope.map((x) => srsKey(x.t, x.id)) : null,
+      savedAt: Date.now(),
+    };
+    localStorage.setItem(PENDING_REVIEW_KEY, JSON.stringify(payload));
+  } catch { /* storage may be unavailable */ }
+}
+function clearPendingReview() {
+  try { localStorage.removeItem(PENDING_REVIEW_KEY); } catch { /* ignore */ }
+}
+function readPendingReview() {
+  try {
+    const raw = localStorage.getItem(PENDING_REVIEW_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw);
+    return saved?.v === 1 && typeof saved.itemKey === 'string' && typeof saved.attemptId === 'string' ? saved : null;
+  } catch { return null; }
+}
+function resumePendingReview(scope = null, { requireActive = false } = {}) {
+  const saved = readPendingReview();
+  if (!saved) return null;
+  if (requireActive && !saved.active) return null;
+  const requestedScopeKeys = Array.isArray(scope) ? scope.map((x) => srsKey(x.t, x.id)) : null;
+  if (JSON.stringify(requestedScopeKeys) !== JSON.stringify(saved.scopeKeys ?? null)) return null;
+  const today = todayQueue(new Date(), Array.isArray(scope) ? scope : null);
+  const queue = today.order;
+  const foundIx = queue.findIndex((it) => srsKey(it.t, it.id) === saved.itemKey);
+  if (foundIx < 0) { clearPendingReview(); return null; }
+  const item = queue[foundIx];
+  if (reviewSrsSignature(item) !== saved.srsSig) { clearPendingReview(); return null; }
+  // Place the resumed card at the front of the queue so queue order and ix stay consistent
+  if (foundIx > 0) {
+    queue.splice(foundIx, 1);
+    queue.unshift(item);
+  }
+  S.reviewMore = Boolean(saved.reviewMore);
+  return {
+    queue,
+    ix: 0,
+    attemptId: saved.attemptId,
+    revealed: Boolean(saved.revealed),
+    promptItemKey: saved.promptItemKey || null,
+    promptMode: saved.promptMode || null,
+    clozeSnapshot: saved.clozeSnapshot || null,
+    declared: null,
+    done: { again: 0, hard: 0, good: 0, easy: 0 },
+    history: [],
+    deferred: today.held,
+    scope: Array.isArray(scope) ? scope : null,
+    breakAt: 0,
+    t0: saved.savedAt || Date.now(),
+  };
+}
+function restorePendingReviewOnBoot() {
+  if (!srsCore || sharedStudyActive() || S.focus) return false;
+  const resumed = resumePendingReview(null, { requireActive: true });
+  if (!resumed) return false;
+  S.review = resumed;
+  S.view = 'review';
+  render();
+  return true;
+}
+window.addEventListener('pagehide', () => {
+  if (S.view === 'review' && S.review && !S.focus && !S.review.pending) persistPendingReview(S.review);
+});
 function startReview(scope, { continueFrom } = {}) {
+  const resumed = !continueFrom ? resumePendingReview(Array.isArray(scope) ? scope : null) : null;
+  if (resumed) {
+    S.review = resumed;
+    S.view = 'review';
+    persistPendingReview(resumed);
+    render();
+    focusKanjiReadingReview(S.review);
+    return;
+  }
   const today = todayQueue(new Date(), Array.isArray(scope) ? scope : null);
   const queue = today.order;
   if (!queue.length) return;
-  const next = { queue, ix: 0, revealed: false, declared: null, done: { again: 0, hard: 0, good: 0, easy: 0 }, history: [],
+  const next = { queue, ix: 0, attemptId: mintReviewAttemptId(), revealed: false, promptItemKey: null, promptMode: null, clozeSnapshot: null,
+    declared: null, done: { again: 0, hard: 0, good: 0, easy: 0 }, history: [],
     deferred: today.held, scope: Array.isArray(scope) ? scope : null, breakAt: 0, t0: Date.now() };
   readerTicketAttach(next, continueFrom);
   S.review = next;
   S.view = 'review';
+  persistPendingReview(next);
   render();
   focusKanjiReadingReview(S.review);
 }
@@ -29655,7 +29784,14 @@ window.__KAIRO_SRS__ = Object.freeze({
   },
   session: () =>
     S.review
-      ? { queue: S.review.queue.length, ix: S.review.ix, deferred: S.review.deferred ?? 0 }
+      ? {
+          queue: S.review.queue.length,
+          ix: S.review.ix,
+          deferred: S.review.deferred ?? 0,
+          attemptId: S.review.attemptId ?? null,
+          revealed: Boolean(S.review.revealed),
+          promptMode: S.review.promptMode ?? null,
+        }
       : null,
 });
 /** D23 · whether a review card has an answer to show and grade. A word needs its
@@ -29987,6 +30123,7 @@ function renderReview(main) {
   moreBtn.setAttribute('aria-label', tx('その他', 'more'));
   moreBtn.addEventListener('click', () => {
     S.reviewMore = !S.reviewMore;
+    if (!S.focus) persistPendingReview(rv);
     render();
   });
   main.append(moreBtn);
@@ -30070,22 +30207,39 @@ function renderReview(main) {
   // repetition, the example search) may be drawn again with the word blanked, and the hidden answer is never spoken.
   let faceSettled = true;
   if (item.t === 'word') {
+    const itemKey = srsKey(item.t, item.id);
     // warm the bank; if it lands while THIS answer face is up, repaint once
     // so the reveal never sits on an emptiness the corpus could fill
     if (!D.exampleBank?.has(item.id)) {
       ensureBankExamples(item.id).then((entries) => {
-        if (entries.length && S.view === 'review' && S.review?.queue[S.review.ix] === item && S.review.revealed) {
+        if (entries.length && S.view === 'review' && S.review?.queue[S.review.ix] === item &&
+            (S.review.revealed || (S.review.promptItemKey !== itemKey && (S.srs[itemKey]?.reps || 0) % 2 === 1))) {
           render();
         } else mountSettledFrontVoice(item);
       });
     }
     matches = reviewTokenMatcher(item.id, presented?.answer || savedAnswerFor(item));
-    cloze = takenContext(item, matches);
-    const inSentence = (S.srs[srsKey('word', item.id)]?.reps || 0) % 2 === 1;
-    if (!cloze && inSentence) {
-      cloze = findExamples(item.id, 1, null, matches)[0] || null;
+    const lockedHere = rv.promptItemKey === itemKey && rv.promptMode;
+    if (lockedHere && rv.promptMode === 'cloze' && rv.clozeSnapshot) {
+      cloze = rv.clozeSnapshot;
+      faceSettled = true;
+    } else if (lockedHere && rv.promptMode === 'word') {
+      cloze = null;
+      faceSettled = true;
+    } else {
+      cloze = takenContext(item, matches);
+      const inSentence = (S.srs[itemKey]?.reps || 0) % 2 === 1;
+      if (!cloze && inSentence) {
+        cloze = findExamples(item.id, 1, null, matches)[0] || null;
+      }
+      faceSettled = !!cloze || (!takenContextPending(item) && (!inSentence || exampleSearchSettled(item.id)));
+      if (faceSettled && !S.focus) {
+        rv.promptItemKey = itemKey;
+        rv.promptMode = cloze ? 'cloze' : 'word';
+        rv.clozeSnapshot = cloze ? cloneClozeSnapshot(cloze) : null;
+        persistPendingReview(rv);
+      }
     }
-    faceSettled = !!cloze || (!takenContextPending(item) && (!inSentence || exampleSearchSettled(item.id)));
   }
   const face = el('div', 'review-face');
   const wordLen = String(Math.min(8, [...String(item.label || '')].length || 1));
@@ -30264,7 +30418,8 @@ function renderReview(main) {
     if (rv.revealed && item.t !== 'question') {
       const door = biLabel('button', 'chip', '全項目', 'Full entry');
       door.type = 'button';
-      door.addEventListener('click', () => item.t === 'question' ? openAssessmentQuestionReview(item) : item.t === 'sentence' ? openSentencePractice(item.id) : go(learningItemNode(item)));
+      door.id = 'review-full-entry';
+      door.addEventListener('click', () => item.t === 'question' ? openAssessmentQuestionReview(item) : item.t === 'sentence' ? openSentencePractice(item.id) : go(learningItemNode(item), { invoker: door }));
       moreRow.append(door);
     }
     main.append(moreRow);
@@ -30285,6 +30440,7 @@ function renderReview(main) {
       roomTransition(() => {
         if (rv.pending || S.review !== rv || rv.queue[rv.ix] !== item || rv.revealed) return;
         rv.revealed = true;
+        if (!S.focus) persistPendingReview(rv);
         render();
       });
     });
@@ -34139,6 +34295,8 @@ function renderWordNode(sheet, node) {
     const exampleLine = (ex) => {
       const line = el('div', 'example');
       if (ex.own) line.dataset.own = '';
+      if (ex.source) line.dataset.exampleSource = ex.source;
+      if (ex.passage) line.dataset.passage = ex.passage;
       const text = el('p', 'example-ja');
       renderSentenceTokens(text, ex.tokens, {
         targetId: node.id,
@@ -37330,9 +37488,12 @@ function mountPageEffects(sheet, node) {
   reconcileSheetActionLines(sheet);
   // reading position survives the doors: Back hands a ~2,700px entry its place, never its top (P1, review)
   const savedSheetScroll = node.sheetScroll || 0;
-  if (savedSheetScroll) requestAnimationFrame(() => {
-    if (sheet.isConnected) sheet.scrollTop = savedSheetScroll;
-  });
+  if (savedSheetScroll) {
+    sheet.scrollTop = savedSheetScroll;
+    requestAnimationFrame(() => {
+      if (sheet.isConnected && S.stack[S.stack.length - 1] === node) sheet.scrollTop = savedSheetScroll;
+    });
+  }
   // The sheet keeps its place across a full re-render: 筆順 carries the
   // scrollTop it left with and hands it straight back.
   const restore = S.strokes ? S.strokes.sheetScroll : S.sheetScrollRestore;

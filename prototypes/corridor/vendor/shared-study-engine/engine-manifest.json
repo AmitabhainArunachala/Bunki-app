@@ -18,7 +18,7 @@
   },
   "source": {
     "repository": "nihongo-srs",
-    "commit": "53b620eb814e2bdbf14a8977e66193e329cd3192",
+    "commit": "d8ae7181ffcad6fe758eaae0a35a46218e7c3068",
     "mode": "committed",
     "changedFiles": []
   },
@@ -29,7 +29,7 @@
   "behavior": {
     "client/engine.mjs": "418fa127d1d93392f7d712bd0f31ed8764b9a0c2c240f954773eb51b0519df7d",
     "client/replay.mjs": "642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686",
-    "client/player/replica-backend.mjs": "8d4a7dc9a34427b7fbf695141451f1ac8509bba0fbb30bc367d82a41ae9a8329",
+    "client/player/replica-backend.mjs": "39413588b3931eb4802943ea770566e4ddc3bafa2863f1b76f62800ea4345132",
     "client/store.mjs": "e7c001db90f4d9bbea75ad898a66675b11463ac5dcee4ba73bd528857e00cffa",
     "client/player/study-sessions.mjs": "e6067b6172fcad7c0d4ec789c9d1284f01be633cdb2f4737a280bd03aadaf91c",
     "client/app/local-budget.mjs": "f561b0f793d160cd5de57f52fca5a52025ae2973de7e8b7333af77c1012d6fbd",
@@ -68,8 +68,8 @@
     },
     {
       "path": "client/app/app.mjs",
-      "bytes": 334271,
-      "sha256": "06122914ac08336f7026b829cc6dca929970ab204ca05e5f89426e150c7e6e4f"
+      "bytes": 336807,
+      "sha256": "6e2c4bef5751c8cf22a01e3acd22773cf4ce639f2907d1beb0634580621025ae"
     },
     {
       "path": "client/app/audio-pack-admission.d.mts",
@@ -1713,8 +1713,8 @@
     },
     {
       "path": "client/player/replica-backend.mjs",
-      "bytes": 45710,
-      "sha256": "8d4a7dc9a34427b7fbf695141451f1ac8509bba0fbb30bc367d82a41ae9a8329"
+      "bytes": 47023,
+      "sha256": "39413588b3931eb4802943ea770566e4ddc3bafa2863f1b76f62800ea4345132"
     },
     {
       "path": "client/player/rest-day-evidence.mjs",
@@ -1832,5 +1832,5 @@
       "sha256": "adab18734248871867be9cf62fa25b58cce3f3f37a34a81e714b0b1b26e10dba"
     }
   ],
-  "closureSha256": "31c1d8aa3bec078a60ad11f17e42c2df092d42606560311792a29994bd5257e8"
+  "closureSha256": "f85429fc722debd3729abd6c2e7d6cab9d4ad98cd807f6c0d3a9b25403a7c409"
 }

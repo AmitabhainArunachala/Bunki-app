@@ -81,7 +81,7 @@ const ROOMS_JA = ['tray', 'saved', 'list', 'dojo', 'probe', 'lessons', 'feed', '
 const BRIDGE = `
 import { mainParts } from './modules/worlds.mjs';
 import { partGloss } from './modules/dictionary.mjs';
-import { todayHook } from './modules/drift.mjs';
+import { todayHook, todaySharedPart } from './modules/drift.mjs';
 window.__COMB__ = {
   open: async (id) => { try { removeMini(); } catch {} S.stack = []; const p = D.passages.find((x) => x.id === id); if (!p) return false; await ensureArticle(p); openPassage(p.id); window.scrollTo(0, 0); return true; },
   visit: (v) => { try { removeMini(); } catch {} S.stack = []; S.strokes = null; S.view = v; render(); window.scrollTo(0, 0); return S.view; },

@@ -102,7 +102,7 @@
   border: 0;
   background: transparent;
   color: var(--pl-paper);
-  font: 800 16px / 1 'Shippori Mincho B1', var(--serif, 'Hiragino Mincho ProN', serif);
+  font: 800 18px / 1 'Shippori Mincho B1', var(--serif, 'Hiragino Mincho ProN', serif);
   pointer-events: auto;
 }
 /* the ink seal the shelf's own masthead wears, small */
@@ -134,6 +134,9 @@
   pointer-events: none;
 }
 #bunki-prototype-root .pl-intro[hidden] { display: none; }
+/* Never let the first-visit prototype note cover an active review card or study sentence */
+body.zen #bunki-prototype-root .pl-intro,
+body[data-view='review'] #bunki-prototype-root .pl-intro { display: none; }
 #bunki-prototype-root .pl-intro-text { margin: 0; }
 #bunki-prototype-root .pl-intro-ok {
   flex: none;
