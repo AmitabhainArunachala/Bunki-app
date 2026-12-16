@@ -1644,3 +1644,499 @@ describe('sw.js library candidates and audio byte ranges', () => {
     expect((await unstamped.request(`${AUDIO_CLIP}?v=3`, { range: 'bytes=0-1' })).status).toBe(503);
   });
 });
+
+describe('sw.js returning-tab update handoff, offline carry-forward, voice broker bypass, and lazy Kyoto (Z6)', () => {
+  function buildCustomRelease(extra = [], overrides = {}) {
+    const paths = new Set([
+      ...shellPaths(SW).filter((path) => path !== '.'),
+      ...listPaths(SW, 'BOOT_DATA'),
+      ...listPaths(SW, 'GUIDED_ROOM'),
+      ...listPaths(SW, 'SPEAK_ROOM'),
+      FONT_A,
+      FONT_B,
+      SHARED_FONT,
+      SHARED_DATA,
+      SHARED_MODULE,
+      ...extra,
+    ]);
+    const bodies = new Map(
+      [...paths].map((path) => [
+        path,
+        overrides[path] !== undefined
+          ? Buffer.isBuffer(overrides[path])
+            ? overrides[path]
+            : Buffer.from(overrides[path])
+          : Buffer.from(`body of ${path}`),
+      ]),
+    );
+    const inputs = [...paths, 'sw.js']
+      .map((path) => ({ path, sha256: path === 'sw.js' ? sha(SW) : sha(bodies.get(path)) }))
+      .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+    const version = sha(JSON.stringify(inputs));
+    const source = `self.KAIRO_ASSET_VERSION = "${version}";\n${SW}`;
+    bodies.set('404.html', bodies.get('index.html'));
+    bodies.set('sw.js', Buffer.from(source));
+    const files = [...bodies].map(([path, bytes]) => ({
+      path,
+      bytes: bytes.byteLength,
+      sha256: sha(bytes),
+    }));
+    bodies.set(
+      'build-identity.json',
+      Buffer.from(
+        JSON.stringify({
+          schemaVersion: 1,
+          product: 'KAIRO',
+          sourceAssetSha256: version,
+          artifactSha256: sha(JSON.stringify(files)),
+          files,
+        }),
+      ),
+    );
+    return { version, source, bodies, cacheName: `kairo:${SCOPE}:kairo-${version}` };
+  }
+
+  function loadHandoffWorker({ source = SW, network, stores: sharedStores, getClients }) {
+    const handlers = {};
+    const stores = sharedStores ?? new Map();
+    const record = { skipWaitingCalls: 0, claimCalls: 0, fetched: [] };
+    const handle = (store) => ({
+      addAll: async () => {},
+      match: async (key) => store.get(key.url ?? key)?.clone(),
+      put: async (key, response) => {
+        store.set(key.url ?? key, response.clone());
+      },
+      keys: async () => [...store.keys()].map((url) => ({ url })),
+      delete: async (key) => store.delete(key.url ?? key),
+    });
+    vm.runInNewContext(source, {
+      self: {
+        addEventListener: (name, fn) => {
+          handlers[name] = fn;
+        },
+        skipWaiting: async () => {
+          record.skipWaitingCalls += 1;
+        },
+        clients: {
+          claim: async () => {
+            record.claimCalls += 1;
+          },
+          matchAll: async () => (getClients ? getClients() : []),
+        },
+        location: { origin: 'https://example.test' },
+        registration: { scope: SCOPE },
+      },
+      URL,
+      Response,
+      Headers,
+      TextEncoder,
+      TextDecoder,
+      Uint8Array,
+      crypto: webcrypto,
+      fetch: async (request) => {
+        const url = typeof request === 'string' ? request : request.url;
+        const path = decodeURIComponent(url.slice(SCOPE.length));
+        record.fetched.push(path);
+        if (!network) throw new TypeError('offline');
+        return network(path);
+      },
+      Request: class {
+        constructor(url, init = {}) {
+          this.url = typeof url === 'string' ? url : url.url;
+          this.headers = new Headers(
+            init.headers ?? (typeof url === 'string' ? undefined : url.headers),
+          );
+          this.cache = init.cache ?? (typeof url === 'string' ? 'default' : (url.cache ?? 'default'));
+        }
+      },
+      caches: {
+        open: async (name) => {
+          if (!stores.has(name)) stores.set(name, new Map());
+          return handle(stores.get(name));
+        },
+        keys: async () => [...stores.keys()],
+        delete: async (name) => stores.delete(name),
+      },
+    });
+    const run = async (name) => {
+      let pending;
+      handlers[name]({ waitUntil: (p) => (pending = p) });
+      await pending;
+    };
+    const send = (data, sourceClient) =>
+      new Promise((resolveMsg) => {
+        let held;
+        handlers.message({
+          data,
+          source: sourceClient,
+          ports: [{ postMessage: resolveMsg }],
+          waitUntil: (p) => (held = p),
+        });
+        void held;
+      });
+    const fetchPath = async (path, headers) => {
+      let answered;
+      const holds = [];
+      const req = { method: 'GET', url: SCOPE + path, mode: 'no-cors' };
+      if (headers) req.headers = new Headers(headers);
+      handlers.fetch({
+        request: req,
+        respondWith: (p) => (answered = p),
+        waitUntil: (p) => holds.push(p),
+      });
+      if (!answered) return undefined;
+      const res = await answered;
+      await Promise.all(holds);
+      return res;
+    };
+    return { run, send, fetchPath, stores, record };
+  }
+
+  it('keeps open returning tabs coherent during install and completes verified controlled update handoff without multi-tab corruption', async () => {
+    const genA = buildCustomRelease([], {
+      'index.html': '<!doctype html><meta name="gen" content="A">',
+      'corridor.js': 'export const GEN = "A";',
+    });
+    const genB = buildCustomRelease([], {
+      'index.html': '<!doctype html><meta name="gen" content="B">',
+      'corridor.js': 'export const GEN = "B";',
+    });
+    let activeRelease = genA;
+    let online = true;
+    const serve = (path) => {
+      if (!online) throw new TypeError('offline');
+      return activeRelease.bodies.has(path)
+        ? new Response(activeRelease.bodies.get(path))
+        : new Response('', { status: 404 });
+    };
+
+    const tab1Events = [];
+    const tab2Events = [];
+    const foreignEvents = [];
+    const tab1 = { id: 'tab-1', url: `${SCOPE}?entry=shelf`, postMessage: (m) => tab1Events.push(m) };
+    const tab2 = { id: 'tab-2', url: `${SCOPE}?kanji=%E5%82%BE`, postMessage: (m) => tab2Events.push(m) };
+    const foreignTab = {
+      id: 'tab-other',
+      url: 'https://example.test/other/index.html',
+      postMessage: (m) => foreignEvents.push(m),
+    };
+    let liveClients = [tab1, foreignTab];
+    const sharedStores = new Map();
+
+    // 1. Install and activate Gen A while tab-1 is open.
+    const workerA = loadHandoffWorker({
+      source: genA.source,
+      network: serve,
+      stores: sharedStores,
+      getClients: () => liveClients,
+    });
+    await workerA.run('install');
+    await workerA.run('activate');
+    expect(workerA.record.skipWaitingCalls).toBe(0);
+    expect(workerA.record.claimCalls).toBe(1);
+
+    // 2. Deploy Gen B while tab-1 stays open -> Gen B installs, NEVER force-activates, and emits passive UPDATE_WAITING only to in-scope clients.
+    activeRelease = genB;
+    const workerB = loadHandoffWorker({
+      source: genB.source,
+      network: serve,
+      stores: sharedStores,
+      getClients: () => liveClients,
+    });
+    await workerB.run('install');
+    expect(workerB.record.skipWaitingCalls).toBe(0);
+    expect(
+      tab1Events.some(
+        (m) =>
+          m.type === 'kairo-sw/update/v1' &&
+          m.event === 'UPDATE_WAITING' &&
+          m.assetVersion === genB.version,
+      ),
+    ).toBe(true);
+    expect(foreignEvents).toEqual([]);
+
+    // Active worker A continues serving Gen A coherently while Gen B waits.
+    const idWhileWaiting = JSON.parse(await (await workerA.fetchPath('build-identity.json')).text());
+    expect(idWhileWaiting.sourceAssetSha256).toBe(genA.version);
+    expect(await (await workerA.fetchPath('corridor.js')).text()).toBe('export const GEN = "A";');
+
+    // 3. Cross-scope client is rejected on STATUS and ACTIVATE_UPDATE.
+    const foreignStatus = await workerB.send(
+      { type: 'kairo-sw/update/v1', action: 'STATUS' },
+      foreignTab,
+    );
+    expect(foreignStatus.ok).toBe(false);
+    expect(foreignStatus.error).toBe('unauthorized-client');
+    const foreignActivate = await workerB.send(
+      { type: 'kairo-sw/update/v1', action: 'ACTIVATE_UPDATE', force: true },
+      foreignTab,
+    );
+    expect(foreignActivate.ok).toBe(false);
+    expect(foreignActivate.reason).toBe('unauthorized-client');
+    expect(workerB.record.skipWaitingCalls).toBe(0);
+
+    // 4. In-scope returning tab queries STATUS and confirms on-disk boot core is ready.
+    const statusOk = await workerB.send({ type: 'kairo-sw/update/v1', action: 'STATUS' }, tab1);
+    expect(statusOk.ok).toBe(true);
+    expect(statusOk.cacheReady).toBe(true);
+    expect(statusOk.assetVersion).toBe(genB.version);
+    expect(statusOk.scopeClientCount).toBe(1);
+
+    // 5. Wrong expectedAssetVersion fails closed without calling skipWaiting.
+    const wrongVer = await workerB.send(
+      {
+        type: 'kairo-sw/update/v1',
+        action: 'ACTIVATE_UPDATE',
+        expectedAssetVersion: genA.version,
+      },
+      tab1,
+    );
+    expect(wrongVer.ok).toBe(false);
+    expect(wrongVer.reason).toBe('version-mismatch');
+    expect(workerB.record.skipWaitingCalls).toBe(0);
+
+    // 6. Multi-tab safety: when tab-2 is also open in scope, non-forced ACTIVATE_UPDATE refuses so tab-2 is never mixed-version corrupted.
+    liveClients = [tab1, tab2, foreignTab];
+    const blockedMulti = await workerB.send(
+      {
+        type: 'kairo-sw/update/v1',
+        action: 'ACTIVATE_UPDATE',
+        expectedAssetVersion: genB.version,
+      },
+      tab1,
+    );
+    expect(blockedMulti.ok).toBe(false);
+    expect(blockedMulti.activated).toBe(false);
+    expect(blockedMulti.reason).toBe('other-clients-open');
+    expect(blockedMulti.otherClientCount).toBe(1);
+    expect(workerB.record.skipWaitingCalls).toBe(0);
+
+    // 7. Once tab-2 closes, sole returning tab-1 safely completes the handoff (and concurrent calls deduplicate skipWaiting).
+    liveClients = [tab1, foreignTab];
+    const [handoff1, handoff2] = await Promise.all([
+      workerB.send(
+        {
+          type: 'kairo-sw/update/v1',
+          action: 'ACTIVATE_UPDATE',
+          expectedAssetVersion: genB.version,
+        },
+        tab1,
+      ),
+      workerB.send(
+        {
+          type: 'kairo-sw/update/v1',
+          action: 'SKIP_WAITING',
+          expectedAssetVersion: genB.version,
+        },
+        tab1,
+      ),
+    ]);
+    expect(handoff1.ok).toBe(true);
+    expect(handoff1.activated).toBe(true);
+    expect(handoff2.ok).toBe(true);
+    expect(workerB.record.skipWaitingCalls).toBe(1);
+
+    // 8. Activation claims clients, broadcasts UPDATE_ACTIVATED, and serves Gen B offline cleanly.
+    await workerB.run('activate');
+    expect(workerB.record.claimCalls).toBe(1);
+    expect(
+      tab1Events.some(
+        (m) =>
+          m.type === 'kairo-sw/update/v1' &&
+          m.event === 'UPDATE_ACTIVATED' &&
+          m.assetVersion === genB.version,
+      ),
+    ).toBe(true);
+    online = false;
+    const idAfterHandoff = JSON.parse(await (await workerB.fetchPath('build-identity.json')).text());
+    expect(idAfterHandoff.sourceAssetSha256).toBe(genB.version);
+    expect(await (await workerB.fetchPath('corridor.js')).text()).toBe('export const GEN = "B";');
+  });
+
+  it('refuses returning-tab handoff when the waiting cache was evicted or tampered while idle in memory', async () => {
+    const genB = buildCustomRelease([], { 'index.html': '<!doctype html><meta name="gen" content="B">' });
+    const tab1 = { id: 'tab-1', url: `${SCOPE}`, postMessage: () => {} };
+    const workerB = loadHandoffWorker({
+      source: genB.source,
+      network: (path) =>
+        genB.bodies.has(path) ? new Response(genB.bodies.get(path)) : new Response('', { status: 404 }),
+      getClients: () => [tab1],
+    });
+    await workerB.run('install');
+
+    // Evict index.html from the waiting cache while installedRelease is still warm in memory.
+    workerB.stores.get(genB.cacheName).delete(`${SCOPE}index.html`);
+    const evictedStatus = await workerB.send({ type: 'kairo-sw/update/v1', action: 'STATUS' }, tab1);
+    expect(evictedStatus.ok).toBe(true);
+    expect(evictedStatus.cacheReady).toBe(false);
+    expect(evictedStatus.missing).toContain('index.html');
+
+    const refusedEvicted = await workerB.send(
+      { type: 'kairo-sw/update/v1', action: 'ACTIVATE_UPDATE', force: true },
+      tab1,
+    );
+    expect(refusedEvicted.ok).toBe(false);
+    expect(refusedEvicted.activated).toBe(false);
+    expect(refusedEvicted.reason).toBe('cache-incomplete');
+    expect(workerB.record.skipWaitingCalls).toBe(0);
+
+    // Replace index.html with same-length tampered bytes -> still refuses activation.
+    const realIndex = Buffer.from(genB.bodies.get('index.html'));
+    const badIndex = Buffer.from(realIndex);
+    badIndex[0] = badIndex[0] ^ 0xff;
+    workerB.stores.get(genB.cacheName).set(`${SCOPE}index.html`, new Response(badIndex));
+    const refusedTampered = await workerB.send(
+      { type: 'kairo-sw/update/v1', action: 'ACTIVATE_UPDATE', force: true },
+      tab1,
+    );
+    expect(refusedTampered.ok).toBe(false);
+    expect(refusedTampered.reason).toBe('cache-incomplete');
+    expect(workerB.record.skipWaitingCalls).toBe(0);
+  });
+
+  it('carries forward digest-matching cached articles and audio clips (with RFC 9110 206/If-Range) across SW updates while dropping changed or candidate assets', async () => {
+    const SAME_ARTICLE = 'data/articles/bunki-read-n2-japan-us-chip-fab.json';
+    const CHANGED_ARTICLE = 'data/articles/wikinews-1403.json';
+    const CANDIDATE_ARTICLE = 'data/articles/library-candidates/aozora-000092.json';
+    const SAME_AUDIO = 'audio/narration/sakura/clip-001.m4a';
+    const CHANGED_AUDIO = 'audio/narration/sakura/clip-002.m4a';
+    const sameArticleBytes = Buffer.from('{"id":"chip-fab","tokens":[1,2,3]}');
+    const sameAudioBytes = Buffer.from('0123456789abcdef-saved-clip');
+    const extras = [SAME_ARTICLE, CHANGED_ARTICLE, CANDIDATE_ARTICLE, SAME_AUDIO, CHANGED_AUDIO];
+
+    const genA = buildCustomRelease(extras, {
+      'corridor.js': 'export const GEN = "A";',
+      [SAME_ARTICLE]: sameArticleBytes,
+      [CHANGED_ARTICLE]: '{"version":"A"}',
+      [CANDIDATE_ARTICLE]: '{"candidate":"A"}',
+      [SAME_AUDIO]: sameAudioBytes,
+      [CHANGED_AUDIO]: 'audio-gen-A-bytes',
+    });
+    const genB = buildCustomRelease(extras, {
+      'corridor.js': 'export const GEN = "B";',
+      [SAME_ARTICLE]: sameArticleBytes,
+      [CHANGED_ARTICLE]: '{"version":"B-updated"}',
+      [CANDIDATE_ARTICLE]: '{"candidate":"A"}',
+      [SAME_AUDIO]: sameAudioBytes,
+      [CHANGED_AUDIO]: 'audio-gen-B-updated-bytes',
+    });
+
+    let current = genA;
+    let online = true;
+    const serve = (path) => {
+      if (!online) throw new TypeError('offline');
+      if (!current.bodies.has(path)) return new Response('', { status: 404 });
+      if (path === SAME_AUDIO) {
+        return new Response(current.bodies.get(path), {
+          headers: { 'content-type': 'audio/mp4', etag: '"clip-v1"' },
+        });
+      }
+      return new Response(current.bodies.get(path));
+    };
+
+    const sharedStores = new Map();
+    const workerA = loadHandoffWorker({
+      source: genA.source,
+      network: serve,
+      stores: sharedStores,
+    });
+    await workerA.run('install');
+    await workerA.run('activate');
+    await until(() => [FONT_A, FONT_B].every((f) => workerA.stores.get(genA.cacheName).has(SCOPE + f)));
+
+    // Cache articles + audio online under Gen A, and also inject a poisoned library-candidate into Gen A cache.
+    expect((await workerA.fetchPath(SAME_ARTICLE)).status).toBe(200);
+    expect((await workerA.fetchPath(CHANGED_ARTICLE)).status).toBe(200);
+    expect((await workerA.fetchPath(SAME_AUDIO, { range: 'bytes=0-3' })).status).toBe(206);
+    expect((await workerA.fetchPath(CHANGED_AUDIO)).status).toBe(200);
+    sharedStores
+      .get(genA.cacheName)
+      .set(SCOPE + CANDIDATE_ARTICLE, new Response(genA.bodies.get(CANDIDATE_ARTICLE)));
+
+    // Upgrade to Gen B and activate.
+    current = genB;
+    const workerB = loadHandoffWorker({
+      source: genB.source,
+      network: serve,
+      stores: sharedStores,
+    });
+    await workerB.run('install');
+    await workerB.run('activate');
+    await until(() => !sharedStores.has(genA.cacheName));
+
+    // Go completely offline: unchanged article + unchanged audio survive update (with 206/If-Range intact!).
+    online = false;
+    const fetchedBeforeOffline = workerB.record.fetched.length;
+    const offArticle = await workerB.fetchPath(SAME_ARTICLE);
+    expect(offArticle.status).toBe(200);
+    expect(Buffer.from(await offArticle.arrayBuffer()).equals(sameArticleBytes)).toBe(true);
+
+    const offAudio206 = await workerB.fetchPath(SAME_AUDIO, {
+      range: 'bytes=0-3',
+      'if-range': '"clip-v1"',
+    });
+    expect(offAudio206.status).toBe(206);
+    expect(offAudio206.headers.get('content-range')).toBe(`bytes 0-3/${sameAudioBytes.byteLength}`);
+    expect(Buffer.from(await offAudio206.arrayBuffer()).equals(sameAudioBytes.subarray(0, 4))).toBe(true);
+
+    const offAudioStaleIfRange = await workerB.fetchPath(SAME_AUDIO, {
+      range: 'bytes=0-3',
+      'if-range': '"stale-etag"',
+    });
+    expect(offAudioStaleIfRange.status).toBe(200);
+    expect(Buffer.from(await offAudioStaleIfRange.arrayBuffer()).equals(sameAudioBytes)).toBe(true);
+    expect(workerB.record.fetched.length).toBe(fetchedBeforeOffline);
+
+    // Changed article, changed audio, and library-candidate MUST NOT carry forward (fail closed offline).
+    expect((await workerB.fetchPath(CHANGED_ARTICLE)).status).toBe(503);
+    expect((await workerB.fetchPath(CHANGED_AUDIO)).status).toBe(503);
+    expect((await workerB.fetchPath(CANDIDATE_ARTICLE)).status).toBe(503);
+    expect(sharedStores.get(genB.cacheName).has(SCOPE + CANDIDATE_ARTICLE)).toBe(false);
+  });
+
+  it('excludes sky/kyoto/** from install precache & background fill (lazy fallback to Star Sky) and bypasses live v1/audio/* broker requests', async () => {
+    const KYOTO_JS = 'sky/kyoto/kyoto.js';
+    const KYOTO_TEX = 'sky/kyoto/assets/lantern.jpg';
+    for (const listName of ['SHELL', 'BOOT_DATA', 'GUIDED_ROOM', 'SPEAK_ROOM']) {
+      const entries = listName === 'SHELL' ? shellPaths(SW) : listPaths(SW, listName);
+      expect(
+        entries.filter((p) => p.startsWith('sky/kyoto/')),
+        `${listName} must never precache sky/kyoto/**`,
+      ).toEqual([]);
+    }
+
+    const release = buildCustomRelease([KYOTO_JS, KYOTO_TEX]);
+    let kyotoOnline = false;
+    const worker = loadHandoffWorker({
+      source: release.source,
+      network: (path) => {
+        if (path.startsWith('sky/kyoto/') && !kyotoOnline) throw new TypeError('offline');
+        return release.bodies.has(path)
+          ? new Response(release.bodies.get(path))
+          : new Response('', { status: 404 });
+      },
+    });
+    await worker.run('install');
+    await worker.run('activate');
+    await until(() => [FONT_A, FONT_B].every((f) => worker.stores.get(release.cacheName).has(SCOPE + f)));
+
+    // Neither install nor background fill may fetch or precache sky/kyoto/**.
+    expect(worker.record.fetched.filter((p) => p.startsWith('sky/kyoto/'))).toEqual([]);
+    expect(worker.stores.get(release.cacheName).has(SCOPE + KYOTO_JS)).toBe(false);
+    // Offline before first use returns 503 so sky/mount.mjs cleanly falls back to Star Sky.
+    expect((await worker.fetchPath(KYOTO_JS)).status).toBe(503);
+
+    // Online first visit verifies and caches sky/kyoto/* lazily; subsequent offline request succeeds.
+    kyotoOnline = true;
+    const firstKyoto = await worker.fetchPath(KYOTO_JS);
+    expect(firstKyoto.status).toBe(200);
+    expect(await firstKyoto.text()).toBe(release.bodies.get(KYOTO_JS).toString());
+    kyotoOnline = false;
+    expect((await worker.fetchPath(KYOTO_JS)).status).toBe(200);
+
+    // Same-origin live API & voice broker endpoints bypass SW interception completely (never 503 updateNeeded).
+    expect(await worker.fetchPath('v1/audio/budget')).toBeUndefined();
+    expect(await worker.fetchPath('v1/audio/speak')).toBeUndefined();
+    expect(await worker.fetchPath('api/report')).toBeUndefined();
+  });
+});
