@@ -1,0 +1,32 @@
+import {resolve,join} from 'node:path';
+import {writeFileSync, readFileSync, existsSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import assert from 'node:assert/strict';
+const {candidateIdentity,createPlan,validatePlan,gateForShard}=await import(resolve('scripts/ci/battery.mjs'));
+const {batteryGates,gateTimeoutMs}=await import(resolve('scripts/verify-release-gates.mjs'));
+const {supplementalGates}=await import(resolve('scripts/ci/supplemental.mjs'));
+const {requireScheduledBudget}=await import(resolve('scripts/ci/scheduling-budgets.mjs'));
+const {D204:d,G204:t,INT1,HOST1,DIGEST1,P1F}=process.env;
+const site=join(P1F,'site'), m=JSON.parse(readFileSync(join(site,'build-identity.json')));
+assert.equal(process.cwd(),HOST1);assert.equal(m.gitSha,INT1);assert.equal(m.artifactSha256,DIGEST1);assert.equal(m.sourceDirty,false);
+const identity=candidateIdentity({});assert.equal(identity.sha,INT1);assert.equal(identity.runId,'local');
+const plan=createPlan({identity});validatePlan(plan);assert.equal(plan.requiredNames.length,217);assert.equal(plan.batteryNames.length,195);
+const artifact={KAIRO_SITE_DIR:site,KAIRO_ARTIFACT_SHA256:DIGEST1,KAIRO_VERIFIED_ARTIFACT_SHA256:DIGEST1};
+const rows=[];
+const out=(name,x)=>writeFileSync(join(t,name),JSON.stringify(x,null,2)+'\n',{flag:'wx'});
+for(const s of plan.shards){
+ const dir=join(d,'roster',s.id);
+ const a=batteryGates(dir,{...artifact,KAIRO_CORPUS_PYTHON:process.env.KAIRO_CORPUS_PYTHON}),b=supplementalGates(dir);
+ const byName=new Map([...a,...b].map(x=>[x.name,x]));assert.equal(byName.size,217);
+ const gates=s.gates.map(name=>gateForShard(byName.get(name),s,artifact));
+ requireScheduledBudget(s,gates.map(g=>({name:g.name,timeoutMs:gateTimeoutMs(g.timeoutMs)})));
+ for(const g of gates){
+  assert.ok(!g.requiredPath || existsSync(g.requiredPath),g.name);
+  rows.push({gate:g.name,shard:s.id,kind:plan.batteryNames.includes(g.name)?'canonical':'supplemental',lane:s.browsers.length?'browser':'node',browsers:s.browsers,argv:[g.command,...(g.args||[])],timeoutMs:gateTimeoutMs(g.timeoutMs),requiredPath:g.requiredPath||null,env:g.env,report:g.report??null});
+ }
+}
+const exact=r=>assert.deepEqual(r.map(x=>x.gate).sort(),[...plan.requiredNames].sort());
+exact(rows);assert.throws(()=>exact(rows.slice(1)),assert.AssertionError);assert.throws(()=>exact([rows[1],...rows.slice(1)]),assert.AssertionError);
+assert.equal(execFileSync('git',['status','--porcelain'],{encoding:'utf8'}),'');
+out('plan-001.json',plan);out('descriptors-001.json',rows);
+console.log(identity.sha,plan.planDigest,rows.length,'mapped',plan.shards.length,'shards','missing + duplicate controls rejected');
