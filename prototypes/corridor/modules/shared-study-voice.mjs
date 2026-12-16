@@ -364,7 +364,7 @@ export function createStudyVoiceBridge({
       };
       return withRawBytes(out, reply.rawBytes);
     }
-    if (typeof reply.bytes === 'string') return reply;
+    if (typeof reply.bytes === 'string') return withRawBytes({ ...reply }, reply.rawBytes);
     const raw = reply.rawBytes;
     if (!isBytes(raw) || !raw.length) return failure('invalid-response');
     return withRawBytes(
