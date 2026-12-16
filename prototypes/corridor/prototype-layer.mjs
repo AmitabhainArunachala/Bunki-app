@@ -222,7 +222,9 @@ function keepReachable() {
     try { rail.showPopover(); } catch { rail.removeAttribute('popover'); }
   }
   document.documentElement.dataset.plLang = lang();
-  place();
+  // Hiding the line shrinks the rail without a mutation the page observer watches.
+  const raisedForIntro = place();
+  if (raisedForIntro) introEvents.signal.addEventListener('abort', schedule, { once: true });
 }
 /** part of the app's fixed chrome (a floating control, a bar), as against the page that scrolls under this button */
 function fixedChrome(node) {
@@ -316,16 +318,34 @@ function place() {
   const low = bug && bug.height && bug.top >= innerHeight / 2;
   const base = low ? Math.max(8, innerHeight - bug.top + 6) : 64;
   const right = low ? Math.max(4, innerWidth - bug.right) : 14;
-  let bottom = base;
+  rail.style.setProperty('--pl-right', `${Math.round(right)}px`);
+
+  // The inset sets the line's wrapping. Measure the whole rail, including OK, once for all candidate heights.
+  const sky = document.querySelector('#bunki-sky-switch');
+  const style = sky && !intro.hidden && !sky.hidden && getComputedStyle(sky);
+  const sw = style && style.display !== 'none' && style.visibility === 'visible' && style.opacity !== '0'
+    ? sky.getBoundingClientRect() : null;
+  const box = sw?.width && sw.height && sw.top >= innerHeight / 2 && sw.top < innerHeight
+    ? rail.getBoundingClientRect() : null;
+  let raisedForIntro = false;
+  const clearSky = (bottom) => {
+    const edge = innerHeight - Math.round(bottom);
+    if (box && box.left < sw.right && box.right > sw.left && edge - box.height < sw.bottom && edge > sw.top) {
+      raisedForIntro = true;
+      return Math.ceil(innerHeight - sw.top + 8);
+    }
+    return bottom;
+  };
+  let bottom = clearSky(base);
   for (let step = 0; step < 4; step += 1) {
     const x = innerWidth - right - 22, y = innerHeight - bottom - 22;
     const under = document.elementsFromPoint(x, y).find((n) => !root.contains(n));
     const control = under?.closest?.('button, a[href], [role="button"]');
     if (!control || !fixedChrome(control)) break;
-    bottom += 52;
+    bottom = clearSky(bottom + 52);
   }
   rail.style.setProperty('--pl-bottom', `${Math.round(bottom)}px`);
-  rail.style.setProperty('--pl-right', `${Math.round(right)}px`);
+  return raisedForIntro;
 }
 function schedule() {
   if (placeTimer) return;
