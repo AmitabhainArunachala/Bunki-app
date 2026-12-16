@@ -15,7 +15,8 @@
  * corridor.js installs it beside the app (installVoiceLayer) and passes the few things it needs from the app. The
  * pairing screen and the status line stand under Settings, 筆と声 · Writing and voice. */
 import { createAudioPlayer } from './nihongo-speech/audio/speech-player.mjs';
-import { MAX_DYNAMIC_CODEPOINTS, isJapaneseEnough, normaliseSpeechText, splitSentences } from './nihongo-speech/audio/speech-text.mjs';
+import { MAX_DYNAMIC_CODEPOINTS, isJapaneseEnough, isNormalSpeechText, normaliseSpeechText, splitSentences } from './nihongo-speech/audio/speech-text.mjs';
+import { sha256 } from './nihongo-speech/schema/event.mjs';
 import { answerReads, deckFrontVoice, reviewFrontVoice } from './card-audio.mjs';
 import { EAR_SLOW, FLOOR, applyTone, contrast, groundUp, installEar, over, rgbaOf, toneFor } from './ear.mjs';
 import { baseBoxes, createBands } from './voice-bands.mjs';
@@ -1169,6 +1170,40 @@ export function installVoiceLayer(host) {
     return passageKey(node) || voiceKeyOf('word', cardWord() || 'sentence');
   };
   const kanaOnly = (text) => text.replace(/[^\p{Script=Hiragana}\p{Script=Katakana}ー]/gu, '');
+  function authoredQuotePlan(node) {
+    const page = doc.defaultView;
+    if (!manualPassage || previewClient.manualPassage !== true || page?.isSecureContext !== true ||
+        page.self !== page || page.top !== page) return null;
+    const url = new URL(page.location.href);
+    if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || !Number(url.port) ||
+        url.username || url.password || url.href.includes('#') ||
+        (url.pathname !== '/next/' && url.pathname !== '/next/index.html')) return null;
+    if (node.isConnected !== true || (node.ownerDocument && node.ownerDocument !== doc) ||
+        node.nodeType !== 1 || node.tagName !== 'P' || node.getAttribute('role') === 'button' ||
+        node.childNodes.length !== 1 || node.childNodes[0].nodeType !== 3 ||
+        node.hidden || node.getAttribute('aria-hidden') === 'true' || node.isContentEditable ||
+        node.matches('.visually-hidden, .review-cloze, .sentence-gap, .kp-blank, .cd-gap')) return null;
+
+    const binding = Object.getOwnPropertyDescriptor(node, 'bundledVoiceQuote');
+    if (!binding || binding.enumerable || binding.configurable || binding.writable !== false) return null;
+    const source = binding.value;
+    const fields = ['sourceKind', 'sourceId', 'sourceDigest', 'unit', 'start', 'end'];
+    if (!source || typeof source !== 'object' || !Object.isFrozen(source) || Reflect.ownKeys(source).length !== fields.length ||
+        fields.some((key) => Object.getOwnPropertyDescriptor(source, key)?.writable !== false)) return null;
+    const { sourceKind, sourceId, sourceDigest, unit, start, end } = source;
+    if (sourceKind !== 'bundled-passage' || unit !== 'token-index' ||
+        typeof sourceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/u.test(sourceId) ||
+        typeof sourceDigest !== 'string' || !/^[0-9a-f]{64}$/u.test(sourceDigest) ||
+        !Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(end) || end <= start) return null;
+
+    const text = node.textContent;
+    if (!isNormalSpeechText(text) || [...text].length > MAX_DYNAMIC_CODEPOINTS ||
+        /[\p{Cc}\p{Cf}\p{Cs}_＿□■]|［ *… *］/u.test(text) || !isJapaneseEnough(text)) return null;
+    const voiceKey = voiceKeyOf('article', sourceId);
+    if (voiceKey !== 'article:' + sourceId ||
+        host.approvedBundledQuote?.({ sourceId, sourceDigest, start, end, voiceKey, textHash: sha256(text) }) !== true) return null;
+    return { sentences: [{ text }], voiceKey };
+  }
   /** Every place with Japanese and no listen control of its own. `at` says where the mark goes. */
   const RULES = [
     { id: 'entry-headword', find: '#sheet > h2.headword', at: 'before',
@@ -1207,6 +1242,8 @@ export function installVoiceLayer(host) {
     { id: 'quoted-sentence', find: 'main blockquote.sentence-original', at: 'after',
       when: (node) => !node.nextElementSibling?.classList.contains('excerpt-listen'),
       read: (node) => ({ sentences: japaneseSentences(shownText(node)), voiceKey: passageKey(node) || voiceKeyOf('word', 'sentence') }) },
+    { id: 'authored-quote', find: '.teacher-context > p.teacher-source-quote, .speak-inquiry > p.speak-inquiry-quote', at: 'before',
+      read: (node) => authoredQuotePlan(node) },
     { id: 'tutor-turn', find: '.chat-log > p.chat-turn.tutor:not(.thinking)', at: 'append',
       read: (node) => ({ sentences: japaneseSentences(shownText(node)),
         voiceKey: voiceKeyOf('conv', `tutor-${doc.getElementById('chat-input')?.dataset.teacherContextRef || 'open'}`) }) },
@@ -1240,24 +1277,29 @@ export function installVoiceLayer(host) {
     // a line whose mark has gone (the app drew its text again) goes with it
     for (const note of root.querySelectorAll('.voice-note')) if (!note.previousElementSibling?.matches?.('.voice-say, .kp-word, .excerpt-listen, .card-voice')) note.remove();
     for (const rule of RULES) {
-      const passage = rule.id === 'deck-passage' || rule.id === 'review-passage' || rule.id === 'context-passage';
+      const authoredQuote = rule.id === 'authored-quote';
+      const passage = rule.id === 'deck-passage' || rule.id === 'review-passage' || rule.id === 'context-passage' || authoredQuote;
       const manualOnly = passage || rule.id === 'context-word';
       if (manualOnly && !manualPassage) continue;
       for (const node of root.querySelectorAll(rule.find)) {
         const have = markOf(node, rule.at);
+        if (authoredQuote && have && have.dataset.voiceSay !== rule.id) continue;
         if (rule.when && !rule.when(node)) { if (have) dropMark(have); continue; }
         if (have && !manualOnly) continue;
         let plan = null;
         try { plan = rule.read(node); } catch { /* a surface that changed shape gets no mark */ }
         if (!plan?.sentences?.length) { if (have) dropMark(have); continue; }
         if (have) continue;
-        node.dataset.voiceHost = rule.id;
+        const quoteText = authoredQuote ? plan.sentences[0].text : null;
+        if (!authoredQuote) node.dataset.voiceHost = rule.id;
         const mark = makeMark(rule, passage);
         if (manualOnly || rule.id === 'card-example') onlyItsOwn(mark);
         mark.addEventListener('click', (event) => {
           event.stopPropagation();
+          if (authoredQuote && (!mark.isConnected || markOf(node, rule.at) !== mark)) return;
           let now = null;
           try { now = rule.read(node); } catch { /* the surface went */ }
+          if (authoredQuote && now?.sentences[0].text !== quoteText) return;
           // a press that finds nothing to say now (its text changed under it) is told so, as any press is (rule 6)
           speakFrom(mark, { sentences: [], ...now, onNote: (line) => { mark.title = line || mark.getAttribute('aria-label'); noteBeside(mark, line); } });
         });
