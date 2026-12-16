@@ -9438,7 +9438,7 @@ async function openJapaneseLookup(anchor, text, context = {}) {
   const printed = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(String(context.surface || '')) ? context.surface : text;
   return activateWordLadder(anchor, { surface: printed, reading: context.surfaceReading || token.r,
     reveal: context.reveal, clearReveal: context.clearReveal, readingVisible: context.readingVisible,
-    gloss: () => inlineWordGloss(anchor, english),
+    gloss: () => inlineWordGloss(anchor, english, SENSE_LATER.get(anchor), text, context),
     restore: context.restore, openStage: () => {
   const mini = showMini(anchor, token, (modality) => {
     // An unresolved spelling must not reopen lookup(text)'s rejected first row.
