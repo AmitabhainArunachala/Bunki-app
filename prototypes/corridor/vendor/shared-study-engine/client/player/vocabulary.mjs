@@ -66,7 +66,7 @@ export function renderVocabularyPassage(document,entry,text,{front=false,field='
   while(readingIndex<readings.length&&readings[readingIndex].end<=start)readingIndex++;
   while(withRuby&&readingIndex<readings.length&&readings[readingIndex].start<end){
    const r=readings[readingIndex];if(r.start<start||r.end>end)break;
-   children.push(text.slice(cursor,r.start),h('ruby',{'data-ruby-alignment':r.alignment,'data-ruby-fallback':r.reason},text.slice(r.start,r.end),h('rt',{'aria-hidden':front?'true':null,style:front?'visibility:hidden':null},h('span',{class:'ruby-reading'},r.reading))));cursor=r.end;readingIndex++;
+   children.push(text.slice(cursor,r.start),h('ruby',{'data-ruby-alignment':r.alignment,'data-ruby-fallback':r.reason},text.slice(r.start,r.end),h('rt',{'aria-hidden':front?'true':null},h('span',{class:'ruby-reading'},r.reading))));cursor=r.end;readingIndex++;
   }
   children.push(text.slice(cursor,end));return children;
  };
@@ -84,7 +84,7 @@ export function renderVocabularyPassage(document,entry,text,{front=false,field='
   return children;
  };
  let cursor=0;
- for(const r of crossing){node.append(...renderRange(cursor,r.start),h('ruby',{'data-ruby-alignment':r.alignment,'data-ruby-fallback':r.reason},...renderRange(r.start,r.end,false),h('rt',{'aria-hidden':front?'true':null,style:front?'visibility:hidden':null},h('span',{class:'ruby-reading'},r.reading))));cursor=r.end;}
+ for(const r of crossing){node.append(...renderRange(cursor,r.start),h('ruby',{'data-ruby-alignment':r.alignment,'data-ruby-fallback':r.reason},...renderRange(r.start,r.end,false),h('rt',{'aria-hidden':front?'true':null},h('span',{class:'ruby-reading'},r.reading))));cursor=r.end;}
  node.append(...renderRange(cursor,text.length));return applyKinsoku(node);
 }
 /** Compact source-backed relationships; no inferred kanji facts or readings. */

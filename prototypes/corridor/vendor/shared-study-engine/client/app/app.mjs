@@ -17,7 +17,7 @@ import {translateInterfaceText,formatInterfaceText,defaultInterfaceLanguage,rend
 import {createEar,createEarHandlers,createEarMarkHandlers,findEarUnit,earAvailability,buildEarMark,paintEar,aimEarHighlight,earCaretAt,earReadingIndex,earNoVoiceLine,createEarBands} from './ear.mjs';
 import {createOneVoice} from './one-voice.mjs';
 import {joinSpeak,flightKey} from '../audio/speak-join.mjs';
-import {cardFrontRead,cardWordSpeech,answerAudioPath,answerAudioPress,answerAudioMode,readStatus,readFailure,savedFrontPassage,recordingPlan,openingSentence,freeTextAvailable,createClipMemo,READING_LIGHT_KEY,READING_LIGHT_COLORS,readingLightColor} from './card-audio.mjs';
+import {cardFrontRead,cardWordSpeech,answerAudioPath,answerAudioPress,answerAudioMode,readStatus,readFailure,savedFrontPassage,recordingPlan,savedPassagePlan,wholePassagePlan,openingSentence,freeTextAvailable,createClipMemo,READING_LIGHT_KEY,READING_LIGHT_COLORS,readingLightColor} from './card-audio.mjs';
 import {nextStep} from '../vendor/engine.js';
 import {customSessionPanel} from './custom-session.mjs';
 import {studyDayView,studyNewCardAvailability,studyReviewSummary,studyNewCardCost} from './study-loop.mjs';
@@ -1019,7 +1019,12 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(customBusy||busy||pendingIntent)return;
     const endFlight=beginFlight('begin');
     try{
-      if(parkedStudy){if(size!==null||reviewsOnly||newSession)return retireParkedStudy(()=>beginToday(size,reviewsOnly,source,newSession));return resumeStudy();}
+      if(parkedStudy){
+        if(size===null&&!reviewsOnly&&!newSession&&parkedStudy.current?.attempt?.mode==='practice'){
+          if(validParkedScoredAttempt()||pendingScoredDetour())retireParkedStudy(()=>{});
+          else return resumeStudy();
+        }else{if(size!==null||reviewsOnly||newSession)return retireParkedStudy(()=>beginToday(size,reviewsOnly,source,newSession));return resumeStudy();}
+      }
       if(pausedStudy&&!reviewsOnly){const paused=pausedStudy;pausedStudy=null;if(paused.run)return paused.run.newOnly?beginNewSession(paused.run.taskKeys):beginCustomSession(paused.run.options,paused.run.taskKeys);const entry=backend.queue({module}).find(entry=>entry.taskKey===paused.taskKey);if(entry)return start(entry,false,false,null,{source});}
       let view=dayView();
       if(!reviewsOnly&&!backend.queue({module}).length&&view.availability.requestableNew>0){
@@ -1033,11 +1038,13 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       const backlog=view.backlog,queue=backend.queue({module,backlog});
       if(size!==null||reviewsOnly){const keys=queue.filter(entry=>backend.readProjection().introductions[entry.taskKey]).map(entry=>entry.taskKey).slice(0,size??Infinity);return beginCustomSession({mode:'due',untilDone:true,filters:{module}},keys,source);}
       // Ordinary Today: a live pre-grade attempt already in the eligible queue comes before a new head,
-      // but never adds a task or changes a custom session.
-      const pendingKey=pendingResumeTaskKey({practice:false,learnAhead:false});
-      const entry=queue.find(entry=>entry.taskKey===pausedStudy?.taskKey)||(pendingKey?queue.find(entry=>entry.taskKey===pendingKey):null)||queue[0];
+      // but never adds a task or changes a custom session. A real cross-module carryover outranks a scoped head.
+      const pending=pendingScoredAttempt();
+      let entry=queue.find(entry=>entry.taskKey===pausedStudy?.taskKey);
+      if(!entry&&pending)entry=queue.find(entry=>entry.taskKey===pending.taskKey)||pendingScoredEntry(pending);
+      entry??=queue[0];
       if(!entry){if(dayView().finished){render();return;}return message('この条件で学習できるカードはありません。');}
-      pausedStudy=null;await frontFor(entry).promise;if(!disposed)start(entry,false,false,null,{source,backlog});
+      pausedStudy=null;await frontFor(entry).promise;if(!disposed)start(entry,false,pending&&entry.taskKey===pending.taskKey?pending.learnAhead:false,null,{source,backlog});
     }finally{endFlight();}
   }
   async function customAction(action,success){
@@ -1234,21 +1241,50 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       return raw?validPendingAttempt(JSON.parse(raw),taskKey,{practice,learnAhead}):null;
     }catch{return null;}
   }
-  function pendingResumeTaskKey({practice=false,learnAhead=false}={}){
+  // A same-window scored envelope keeps its own learn-ahead and saved session; never assume the ordinary flags.
+  function readPendingScoredRecord(){
     const storage=pendingAttemptStorage();
-    if(!storage?.getItem||typeof backend.restoreAttempt!=='function')return null;
-    let saved=null;
+    if(!storage?.getItem)return null;
     try{
       const raw=storage.getItem(pendingAttemptKey());
       const parsed=raw?JSON.parse(raw):null;
-      if(parsed&&typeof parsed.taskKey==='string')saved=validPendingAttempt(parsed,parsed.taskKey,{practice,learnAhead});
+      if(!parsed||typeof parsed.taskKey!=='string'||parsed.practice!==false||typeof parsed.learnAhead!=='boolean'||parsed.attempt?.mode!=='scored')return null;
+      return validPendingAttempt(parsed,parsed.taskKey,{practice:false,learnAhead:parsed.learnAhead});
     }catch{return null;}
-    if(!saved)return null;
-    try{return backend.restoreAttempt(saved.attempt,{practice,learnAhead,taskKey:saved.taskKey})?saved.taskKey:null;}catch{return null;}
+  }
+  // The authoritative restore and the current eligible queue decide whether that scored envelope is still usable.
+  function pendingScoredEntry(saved){
+    const find=entries=>entries?.find(entry=>entry.taskKey===saved.taskKey)??null;
+    try{
+      let entry=find(backend.queue());
+      if(!entry&&saved.learnAhead)entry=find(backend.queue({learningOnly:true}));
+      if(!entry&&saved.attempt.session&&typeof backend.customSession==='function')
+        entry=find(backend.customSession({...saved.attempt.session,untilDone:true}).entries);
+      return entry;
+    }catch{return null;}
+  }
+  function pendingScoredAttempt(){
+    const saved=readPendingScoredRecord();
+    if(!saved||typeof backend.restoreAttempt!=='function')return null;
+    try{
+      if(!backend.restoreAttempt(saved.attempt,{practice:false,learnAhead:saved.learnAhead,taskKey:saved.taskKey,session:saved.attempt.session??null}))return null;
+      return pendingScoredEntry(saved)?saved:null;
+    }catch{return null;}
+  }
+  function validParkedScoredAttempt(){
+    const saved=pendingScoredAttempt();
+    return saved&&saved.revealed===true?saved:null;
+  }
+  // Even a consumed or suspended scored envelope still proves the practice was a detour, not an ordinary practice front.
+  function pendingScoredDetour(){
+    const saved=readPendingScoredRecord();
+    return saved&&saved.revealed===true?saved:null;
   }
   function savePendingAttempt(c=current){
     const storage=pendingAttemptStorage();
     if(!storage?.setItem||!c||c.committed||!c.attempt?.id||!c.entry?.taskKey||c.attempt.taskKey!==c.entry.taskKey)return;
+    // The same-window slot belongs to the valid parked scored attempt; explicit practice must not replace it.
+    if(c.attempt.mode==='practice'&&validParkedScoredAttempt())return;
     try{
       storage.setItem(pendingAttemptKey(),JSON.stringify({
         v:1,taskKey:c.entry.taskKey,attempt:c.attempt,revealed:Boolean(c.revealed),
@@ -1257,13 +1293,13 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       }));
     }catch{}
   }
-  function clearPendingAttempt(taskKey=null){
+  function clearPendingAttempt(taskKey=null,attemptId=null){
     const storage=pendingAttemptStorage();
     if(!storage)return;
     try{
-      if(taskKey&&typeof storage.getItem==='function'){
+      if((taskKey||attemptId)&&typeof storage.getItem==='function'){
         const raw=storage.getItem(pendingAttemptKey());
-        if(raw){const parsed=JSON.parse(raw);if(parsed?.taskKey&&parsed.taskKey!==taskKey)return;}
+        if(raw){const parsed=JSON.parse(raw);if(parsed?.taskKey&&taskKey&&parsed.taskKey!==taskKey)return;if(attemptId&&parsed?.attempt?.id!==attemptId)return;}
       }
       if(typeof storage.removeItem==='function')storage.removeItem(pendingAttemptKey());
       else if(typeof storage.setItem==='function')storage.setItem(pendingAttemptKey(),'');
@@ -1273,8 +1309,8 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const saved=readPendingAttempt(taskKey,{practice,learnAhead});
     if(!saved||typeof backend.restoreAttempt!=='function')return null;
     let restored=null;
-    try{restored=backend.restoreAttempt(saved.attempt,{practice,learnAhead,taskKey});}catch{restored=null;}
-    if(!restored){clearPendingAttempt(taskKey);return null;}
+    try{restored=backend.restoreAttempt(saved.attempt,{practice,learnAhead,taskKey,session:saved.attempt.session??null});}catch{restored=null;}
+    if(!restored){clearPendingAttempt(taskKey,saved.attempt.id);return null;}
     return {attempt:restored,revealed:saved.revealed,thinkMs:saved.thinkMs===null?null:saved.thinkMs};
   }
   function showTask(entry,practice,learnAhead,session,options){
@@ -1441,12 +1477,21 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   function refusedFreeText(code){if(code==='not-in-release')markDynamicSpeechOff();else if(code==='day-budget')freeTextRefusedDay=todayKey();}
   // keep: the card's own control (its question side and its read) keeps the card's clips while the card is shown (N6-9);
   // other speakers (the ear, a selection, the popup) ask as before.
-  async function speakClip(voiceKey,sentence,profile,{keep=false}={}){
+  async function speakClip(voiceKey,sentence,profile,{keep=false,signal=null}={}){
+    if(signal?.aborted)throw Object.assign(new Error('stopped'),{code:'stopped'});
     const input=createSpeechInput({segments:[{language:'ja',text:sentence.text,pronunciationDirectives:[]}],profile});
     const cardVoice=current?.entry&&sharedAudioGuid(current.entry)?'card:'+sharedAudioGuid(current.entry):null;
     if(cardVoice!==cardClipsVoice){cardClips.clear();cardClipsVoice=cardVoice;}
     const key=keep&&voiceKey===cardVoice?flightKey(voiceKey,input):null,kept=cardClips.get(key);
     if(kept)return kept;
+    // A direct control (the word, the popover, a selection, a block) speaks one exact visible clip. A second connection may
+    // have restored it after this page's index cached its absence: the web bridge's bounded fresh read corrects the fast
+    // negative before the press reaches speech, so a kept clip plays and a true miss is asked for as before. The card's own
+    // read validates its exact set through the queue's probe (startCardRead), so it never probes the same clip twice.
+    if(!keep&&typeof win.nihongoSpeak?.verifyCached==='function'){
+      try{await win.nihongoSpeak.verifyCached(voiceKey,input);}catch{}
+      if(signal?.aborted)throw Object.assign(new Error('stopped'),{code:'stopped'});
+    }
     const reply=await speakJoined(voiceKey,input);
     if(!reply||reply.ok!==true){
       const code=reply&&typeof reply.error==='string'&&reply.error?reply.error:'speak-failed';
@@ -1602,7 +1647,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     clearVoiceWhy();stopSpeakBlocks();stopWordSpeech();stopSpeakSelection();
     const session={...target,sentences,queue:null,timedOut:null};let ended=false;
     const queue=createSpeechQueue({
-      fetchClip:sentence=>speakClip(session.voiceKey,sentence,session.profile),
+      fetchClip:(sentence,index,signal)=>speakClip(session.voiceKey,sentence,session.profile,{signal}),
       player:queuePlayer(),
       onSentence:index=>{
         if(selectionSpeech!==session||index>=0&&index!==session.queue.index)return;
@@ -1704,7 +1749,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     },{class:'quiet speak-block','data-speak-block':'','aria-label':label,title:label});
     session.button=control;
     session.queue=createSpeechQueue({
-      fetchClip:sentence=>speakClip(session.voiceKey,sentence,session.profile),
+      fetchClip:(sentence,index,signal)=>speakClip(session.voiceKey,sentence,session.profile,{signal}),
       player:queuePlayer(),
       onSentence:index=>{
         if(blockSpeech!==session||index>=0&&index!==session.queue.index)return;
@@ -1854,7 +1899,25 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
           })();
           return session.recovery.clips.then(clips=>clips[index]);
         }
-        return session.request(index,signal,()=>speakClip(session.voiceKey,sentence,session.profile,{keep:true}));
+        const probe=session.probe;
+        if(probe){
+          return probe.then(saved=>{
+            if(signal.aborted||speakReader!==session||disposed)throw Object.assign(new Error('stopped'),{code:'stopped'});
+            // The whole visible set is on this phone: take that plan before anything has sounded. A pause stays paused;
+            // a stopped or superseded queue never restarts.
+            if(saved&&index===0&&saved!==session.sentences){
+              session.probe=null;
+              session.sentences=saved;
+              const paused=session.queue.state==='paused';
+              session.queue.start(saved,0);
+              if(paused)session.queue.pause();
+              return;
+            }
+            if(index===0)session.probe=null;
+            return session.request(index,signal,()=>speakClip(session.voiceKey,sentence,session.profile,{keep:true,signal}));
+          });
+        }
+        return session.request(index,signal,()=>speakClip(session.voiceKey,sentence,session.profile,{keep:true,signal}));
       },
       player:queuePlayer(),
       onSentence:index=>{
@@ -1883,12 +1946,79 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     clipOrigins.set(clip,{voiceKey:session.voiceKey,input,key:null});
     return clip;
   }
+  // A cold device index has no synchronous has() hints, but the complete older sentence set may still be on the phone.
+  // Check that exact set locally, through the bridge's bounded local reads, before asking for the grouped whole passage.
+  // No credential, network or unbounded ready() wait is involved; the queue owns pause, stop and cancellation.
+  function probeSavedPassage(session,items){
+    return (async()=>{
+      for(const row of items){
+        if(row.part!=='passage')continue;
+        if(speakReader!==session||disposed)return null;
+        const reply=await win.nihongoSpeak.local(session.voiceKey,speechInputFor(row.text,session.profile)).catch(()=>null);
+        if(!reply?.ok||reply.cache!=='local'||!(reply.rawBytes instanceof Uint8Array)||!reply.rawBytes.length)return null;
+      }
+      return items;
+    })();
+  }
+  // The paired web card's press: a warm has() may predate another connection's restore or eviction. A bounded fresh
+  // device read is the durable evidence, so check the exact visible passage set (and its headword) before committing to
+  // it, then the one grouped whole recording before asking for it. A fresh read that misses may still find the exact row
+  // in the bridge's local bytes (another connection evicted it, but this session can play it now); that proves immediate
+  // playback only, never offline readiness. The fresh reads also correct the store's hints for the ordinary local reads
+  // that follow. No credential, network or unbounded wait is involved.
+  function freshSavedPassage(session,complete,grouped){
+    const bridge=win.nihongoSpeak;
+    const verify=async row=>{
+      const input=speechInputFor(row.text,session.profile);
+      try{if(await bridge.verifyCached(session.voiceKey,input))return true;}catch{}
+      try{
+        if(typeof bridge?.local!=='function')return false;
+        const reply=await bridge.local(session.voiceKey,input);
+        return !!reply?.ok&&reply.cache==='local'&&reply.rawBytes instanceof Uint8Array&&reply.rawBytes.length>0;
+      }catch{return false;}
+    };
+    const live=()=>speakReader===session&&!disposed;
+    return (async()=>{
+      for(const row of complete){
+        if(row.part!=='word')continue;
+        if(!live())return null;
+        await verify(row);
+        if(!live())return null;
+      }
+      let kept=true;
+      for(const row of complete){
+        if(row.part!=='passage'||row.whole)continue;
+        if(!live())return null;
+        if(!await verify(row)){kept=false;break;}
+        if(!live())return null;
+      }
+      if(kept)return complete;
+      if(!grouped)return null;
+      for(const row of grouped){
+        if(!row.whole)continue;
+        if(!live())return null;
+        await verify(row);
+        if(!live())return null;
+      }
+      return grouped;
+    })();
+  }
   // kept (fix round 1, F3): free text cannot be asked of the network now; the read asks the bridge, which answers from
   // the device's kept clips, and goes on to the card's whole clip if nothing of it is kept.
   function startCardRead(session,{kept=false}={}){
     oneVoice.claim('reading');stopSpeakSelection();stopSpeakBlocks();stopWordSpeech();
     session.turn=null;session.kept=kept;session.played=false;session.recovery=null;
     session.sentences=recordingPlan(current.entry,session,win.nihongoSpeak);
+    const complete=savedPassagePlan(current.entry,session,win.nihongoSpeak);
+    const grouped=complete?wholePassagePlan(current.entry,session,win.nihongoSpeak):null;
+    if(typeof win.nihongoSpeak?.verifyCached==='function'){
+      // The exact visible set, grouped or not: a one-sentence passage, a word-only face and an excerpt are explicit
+      // presses too, so the same bounded fresh device read corrects the index before any of them reaches speech.
+      session.probe=freshSavedPassage(session,complete??session.originalItems,grouped);
+    }else{
+      const saved=session.sentences.some(row=>row.whole)?complete:null;
+      session.probe=saved?probeSavedPassage(session,saved):null;
+    }
     session.request=openingSentence();
     session.queue.setRate(speakRate);primeSpeakPlayer();session.queue.start(session.sentences,0);
   }
@@ -2056,7 +2186,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       stopSpeakSelection();stopSpeakBlocks();stopWordSpeech();
       const session={voiceKey,profile,node,queue:null,timedOut:null};
       const queue=createSpeechQueue({
-        fetchClip:sentence=>speakClip(session.voiceKey,sentence,session.profile),
+        fetchClip:(sentence,index,signal)=>speakClip(session.voiceKey,sentence,session.profile,{signal}),
         player:queuePlayer(),
         prefetch:0,
         gapMs:0,
@@ -3045,7 +3175,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const admission={learnAhead:c.attempt.learnAhead,session:customRun?.options??c.attempt.session??null,run:customRun?{...customRun,remaining:[...customRun.remaining]}:null};
     run(intent,result=>{
       if(!practice&&activeSession){const projection=backend.readProjection(),review=projection.reviews.find(row=>row.id===result.eventId);if(operationState(result).phase==='applied'&&review?.install===backend.installation&&projection.outcomes?.[result.eventId]?.status==='applied'){if(!activeSession.eventIds.includes(result.eventId))activeSession.eventIds.push(result.eventId);sessionEvidence.record(activeSession.handle,{eventId:result.eventId,projection,durable:true});}}
-      c.committed=true;clearPendingAttempt(c.entry.taskKey);if(!practice)lastReview={...result,entry:c.entry,thinkMs:c.thinkMs,...admission};
+      c.committed=true;clearPendingAttempt(c.entry.taskKey,c.attempt.id);if(!practice)lastReview={...result,entry:c.entry,thinkMs:c.thinkMs,...admission};
       if(customRun)customRun.completed++;
       const continuation=()=>advanceStudy(c.entry.taskKey,c.gradeSource||'pointer');
       const persisted=operationState(result,{observations:practice?['practice-or-assisted']:[]}).persisted;

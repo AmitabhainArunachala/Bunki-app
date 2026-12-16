@@ -18,7 +18,7 @@
   },
   "source": {
     "repository": "nihongo-srs",
-    "commit": "526b933a44e9c540fc9329e358d913cdb21915e9",
+    "commit": "bed8418e02b941c929298ea07b4c918f14d2e004",
     "mode": "committed",
     "changedFiles": []
   },
@@ -68,8 +68,8 @@
     },
     {
       "path": "client/app/app.mjs",
-      "bytes": 344873,
-      "sha256": "3dd61734f343994167779e9d2ef5990fb3d8e9bf7f1991d31eb5508ba3569aad"
+      "bytes": 352319,
+      "sha256": "dfbd3040ba048be48469f116fa53b3de03eee5471e1f8fc5e860bf8dc235f37b"
     },
     {
       "path": "client/app/audio-pack-admission.d.mts",
@@ -138,8 +138,8 @@
     },
     {
       "path": "client/app/card-audio.mjs",
-      "bytes": 15256,
-      "sha256": "cae6fb1a05e75fa0699ec1ef9c4d8cdade4b542a33fcb470ff42721f4c91a516"
+      "bytes": 16553,
+      "sha256": "07ed2d40b15bf8e2664ff130795cd0c8fe3859f9dcb8d32ef3f7d29df1a1ef84"
     },
     {
       "path": "client/app/card-speak-route.mjs",
@@ -1738,8 +1738,8 @@
     },
     {
       "path": "client/player/vocabulary.mjs",
-      "bytes": 10056,
-      "sha256": "d7056c336badbb97a956c8b3df4b4fbd1f998f3d6fc1e2eb1a2af88fb5ba0085"
+      "bytes": 9982,
+      "sha256": "0c94a756864e5f3213fab4467d16bdcd02ebcf033f1bebc64e578424cb4916f9"
     },
     {
       "path": "client/replay.mjs",
@@ -1832,5 +1832,5 @@
       "sha256": "adab18734248871867be9cf62fa25b58cce3f3f37a34a81e714b0b1b26e10dba"
     }
   ],
-  "closureSha256": "ee54170d1d22392ba2bb4777e276a64df6dabd92f7561d1faecf8b9d7bbb2058"
+  "closureSha256": "cca5bd7886b18e92e2c4829a8d4cac70409b9307a23dbd48d2461ad04b0758f2"
 }

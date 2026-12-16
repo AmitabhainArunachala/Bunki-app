@@ -156,25 +156,52 @@ export function readFailure({kept = false, played = false, cardClip = false} = {
   return kept && !played && cardClip ? 'clip' : 'line';
 }
 
+// The exact visible passage the paired web app may group into one recording. Cloze fronts, excerpts and word-only faces
+// must never acquire an answer here.
+function groupedPassage(entry, session, bridge) {
+  if (!entry || !bridge?.web || typeof bridge.local !== 'function' || entry.taskKey !== session.cardKey ||
+      (session.face === 'front' && (entry.contractId !== VOCABULARY || session.kind !== 'passage'))) return null;
+  const target = cardSpeakTarget(entry);
+  if (!target || !session.text || normaliseSpeechText(target.text) !== normaliseSpeechText(session.text)) return null;
+  const items = session.originalItems;
+  const passage = items.filter(item => item.part === 'passage');
+  const size = [...target.text].length;
+  if (!passage.length || size > 2000 || (size > MAX_DYNAMIC_CODEPOINTS && !cardSpeakEligible(entry))) return null;
+  if (passage.length === 1 && passage[0].text === target.text) return null;
+  return {items, passage, target};
+}
+
+// The one grouped recording of the visible passage, with its headword where the face prints it.
+function groupedPlan(session, grouped) {
+  return [...session.originalItems.filter(item => item.part === 'word'),
+    {part:'passage', text:grouped.target.text, start:0, end:session.text.length, whole:true}];
+}
+
 // The paired web app prepares a recording of the whole passage. Use that
 // exact identity on both faces so preparation, play, repeat and reveal converge.
 // Preserve sentence timing when the complete older set is already on the phone.
-// Cloze fronts, excerpts and word-only faces must never acquire an answer here.
 export function recordingPlan(entry, session, bridge) {
   const items = session.originalItems;
-  if (!entry || !bridge?.web || typeof bridge.local !== 'function' || entry.taskKey !== session.cardKey ||
-      (session.face === 'front' && (entry.contractId !== VOCABULARY || session.kind !== 'passage'))) return items;
-  const target = cardSpeakTarget(entry);
-  if (!target || !session.text || normaliseSpeechText(target.text) !== normaliseSpeechText(session.text)) return items;
-  const passage = items.filter(item => item.part === 'passage');
-  const size = [...target.text].length;
-  if (!passage.length || size > 2000 || (size > MAX_DYNAMIC_CODEPOINTS && !cardSpeakEligible(entry))) return items;
-  if (passage.length === 1 && passage[0].text === target.text) return items;
+  const grouped = groupedPassage(entry, session, bridge);
+  if (!grouped) return items;
+  const {passage} = grouped;
   try {
     if (passage.every(item => bridge.has?.(session.voiceKey, speechInputFor(item.text, session.profile)))) return items;
   } catch { /* The index is only a hint. The bridge still checks storage. */ }
-  return [...items.filter(item => item.part === 'word'),
-    {part:'passage', text:target.text, start:0, end:session.text.length, whole:true}];
+  return groupedPlan(session, grouped);
+}
+
+/** The complete sentence set a grouped passage may fall back to once a bounded local check proves every exact clip is
+ * still on the device. Only the same visible, eligible passage recordingPlan groups qualifies; otherwise null. */
+export function savedPassagePlan(entry, session, bridge) {
+  return groupedPassage(entry, session, bridge)?.items ?? null;
+}
+
+/** The one eligible grouped whole-passage plan (with the headword where the face prints it), or null. The caller may
+ * pair it with savedPassagePlan: the complete sentence set stays preferred whenever a fresh device read proves it. */
+export function wholePassagePlan(entry, session, bridge) {
+  const grouped = groupedPassage(entry, session, bridge);
+  return grouped ? groupedPlan(session, grouped) : null;
 }
 
 // One gate per press. The queue requests index zero first. Only a successful
