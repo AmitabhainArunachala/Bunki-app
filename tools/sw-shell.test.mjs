@@ -2247,6 +2247,10 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
       'decks/kotoba-master/deck.json',
       'prototype-layer.mjs',
       'print/washi-soft.webp',
+      'print/konshi.webp',
+      'print/bokashi-block.webp',
+      'print/bokashi-ai.webp',
+      'print/bokashi-sumi.webp',
       ...warmedPaths,
     ]) {
       const res = await worker.fetchPath(path);
