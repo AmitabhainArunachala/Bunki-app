@@ -227,43 +227,45 @@ function keepReachable() {
   if (raisedForIntro) introEvents.signal.addEventListener('abort', schedule, { once: true });
 }
 /** part of the app's fixed chrome (a floating control, a bar), as against the page that scrolls under this button */
-function fixedChrome(node) {
-  for (let n = node; n && n !== document.body; n = n.parentElement) if (getComputedStyle(n).position === 'fixed') return true;
-  return false;
+function fixedChrome(node, frame) {
+  const style = getComputedStyle(node);
+  return style.position === 'fixed' || (style.position === 'sticky' && frame.top === parseFloat(style.top));
 }
-const controlSelector = 'button, a[href], [role="button"], input, select, textarea, summary';
-/** What of the app this button would cover in `box`: the app's topmost element at a few points across the button's
- * face, when it is a control or carries its own text there. Its box (the control's, or the text's element's), or null. */
-function appUnder(box) {
-  for (const fy of [0.3, 0.5, 0.7]) {
-    for (const fx of [0.25, 0.5, 0.75]) {
-      const x = box.left + box.width * fx, y = box.top + box.height * fy;
+/** Probe the corners, edges and middle. Only the frontmost app element can take the tap. */
+function appUnder(box, controlSelector) {
+  const right = box.left + box.width, bottom = box.top + box.height;
+  const overlaps = (r) => r.width && r.height && r.right > box.left && r.left < right && r.bottom > box.top && r.top < bottom;
+  for (const y of [box.top, box.top + box.height / 2, bottom - 0.01]) {
+    for (const x of [box.left, box.left + box.width / 2, right - 0.01]) {
       if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
       const top = document.elementsFromPoint(x, y).find((n) => !root.contains(n));
       if (!top || top === document.body || top === document.documentElement) continue;
       const control = top.closest(controlSelector);
-      if (control && control !== document.body) return control.getBoundingClientRect();
-      const range = document.createRange();
+      if (control && control !== document.body) {
+        const rect = control.getBoundingClientRect();
+        if (overlaps(rect)) return rect;
+        continue;
+      }
       for (const t of top.childNodes) {
         if (t.nodeType !== Node.TEXT_NODE || !t.data.trim()) continue;
+        const range = document.createRange();
         range.selectNodeContents(t);
         const r = range.getBoundingClientRect();
-        if (r.width && r.right > box.left && r.left < box.left + box.width && r.bottom > box.top && r.top < box.top + box.height) return top.getBoundingClientRect();
+        if (overlaps(r)) return r;
       }
     }
   }
   return null;
 }
 /** On Today, keep 試 off the sentence by using a free stretch of the pinned bar's control row. */
-function placeInTodayBar() {
+function placeInTodayBar(controlSelector, size) {
   if (document.documentElement.dataset.room !== 'tray' || root.parentElement !== document.body ||
       document.querySelector('dialog[open], #gate-menu, #sheet')) return false;
   const bar = document.querySelector('#app > .chrome');
   if (!bar || bar.inert) return false;
-  const style = getComputedStyle(bar), frame = bar.getBoundingClientRect();
-  if (style.position !== 'fixed' && !(style.position === 'sticky' && frame.top === parseFloat(style.top))) return false;
+  const frame = bar.getBoundingClientRect();
+  if (!fixedChrome(bar, frame)) return false;
 
-  const size = Math.max(44, opener.getBoundingClientRect().width);
   const rects = [...bar.querySelectorAll(controlSelector)]
     .filter((node) => getComputedStyle(node).visibility !== 'hidden')
     .map((node) => node.getBoundingClientRect())
@@ -282,7 +284,7 @@ function placeInTodayBar() {
     left = Math.max(left, rect.right);
   }
   for (const gap of gaps.sort((a, b) => b.width - a.width || b.left - a.left)) {
-    if (appUnder({ left: gap.left, top, width: size, height: size })) continue;
+    if (appUnder({ left: gap.left, top, width: size, height: size }, controlSelector)) continue;
     rail.dataset.plAt = 'top';
     rail.style.setProperty('--pl-top', `${top}px`);
     rail.style.setProperty('--pl-right', `${innerWidth - gap.left - size}px`);
@@ -290,55 +292,62 @@ function placeInTodayBar() {
   }
   return false;
 }
-/** above the report bug, wherever that stands now; one step further up while a floating control of the app is under the spot */
+/** Stand beside the upper report entry or above the lower one, clear of the app's controls and text. */
 function place() {
+  const controlSelector = 'button, a[href], [role="button"], [role="link"], input, select, textarea, summary';
+  const size = Math.max(44, opener.getBoundingClientRect().width);
   const bug = document.querySelector('#bunki-reports-root .br-rail')?.getBoundingClientRect();
-  // where a screen keeps the report entry at its top (the writing room, the study card) this button stands
-  // to its left; where that spot covers the app's own text or a control (the study card's count, 試 over "1/15"), it
-  // steps left past it, its left edge less a small gap, at most three times. Where the third step still covers the app
-  // (an open chooser fills the top: the writing room's palette, where 試 stood on a stone and its first-open note's OK on
-  // another), it stands at the foot instead, until the top is clear again.
+  // Step left past the study count. If the chooser still fills the row after three moves, use the foot.
   if (bug && bug.height && bug.top < innerHeight / 2) {
-    const size = opener.getBoundingClientRect().width || 44;
-    const spot = (right) => ({ left: innerWidth - right - size, top: Math.max(0, bug.top), width: size, height: size });
+    const top = Math.max(0, Math.min(bug.top, innerHeight - size));
     let right = Math.max(4, innerWidth - bug.left + 4);
-    let hit = appUnder(spot(right));
-    for (let step = 0; step < 3 && hit; step += 1) {
-      right = Math.min(innerWidth - size - 4, Math.max(right + 1, innerWidth - hit.left + 4));
-      hit = appUnder(spot(right));
-    }
-    if (!hit) {
+    for (let step = 0; step <= 3 && right + size <= innerWidth; step += 1) {
+      const hit = appUnder({ left: innerWidth - right - size, top, width: size, height: size }, controlSelector);
+      if (hit) {
+        right = Math.ceil(innerWidth - hit.left + 4);
+        continue;
+      }
       rail.dataset.plAt = 'top';
-      rail.style.setProperty('--pl-top', `${Math.round(Math.max(0, bug.top))}px`);
-      rail.style.setProperty('--pl-right', `${Math.round(right)}px`);
+      rail.style.setProperty('--pl-top', `${top}px`);
+      rail.style.setProperty('--pl-right', `${right}px`);
       return;
     }
-  } else if (placeInTodayBar()) return;
+  } else if (placeInTodayBar(controlSelector, size)) return;
   delete rail.dataset.plAt;
   const low = bug && bug.height && bug.top >= innerHeight / 2;
   const base = low ? Math.max(8, innerHeight - bug.top + 6) : 64;
-  const right = low ? Math.max(4, innerWidth - bug.right) : 14;
-  rail.style.setProperty('--pl-right', `${Math.round(right)}px`);
+  let right = Math.min(innerWidth - size, low ? Math.max(4, innerWidth - bug.right) : 14);
+  rail.style.setProperty('--pl-right', `${right}px`);
 
   // The sky switch marks the whole street row, including the lanes beside it.
+  const noticeHeight = typeof intro !== 'undefined' && !intro.hidden ? intro.offsetHeight : 0;
   const sky = document.querySelector('#bunki-sky-switch');
-  const style = sky && !intro.hidden && !sky.hidden && getComputedStyle(sky);
+  const style = sky && noticeHeight && !sky.hidden && getComputedStyle(sky);
   const sw = style && style.display !== 'none' && style.visibility === 'visible' && style.opacity !== '0'
     ? sky.getBoundingClientRect() : null;
   const rowInset = sw?.width && sw.height && sw.right > 0 && sw.left < innerWidth &&
-    sw.top >= innerHeight / 2 && sw.top < innerHeight && intro.offsetHeight
+    sw.top >= innerHeight / 2 && sw.top < innerHeight
     ? Math.ceil(innerHeight - sw.top + 8) : 0;
-  const raisedForIntro = rowInset > Math.round(base);
-  let bottom = raisedForIntro ? rowInset : base;
-  for (let step = 0; step < 4; step += 1) {
-    const x = innerWidth - right - 22, y = innerHeight - bottom - 22;
-    const under = document.elementsFromPoint(x, y).find((n) => !root.contains(n));
-    const control = under?.closest?.('button, a[href], [role="button"]');
-    if (!control || !fixedChrome(control)) break;
-    bottom += 52;
+  const height = Math.max(size, noticeHeight), width = noticeHeight && rail.offsetWidth || size;
+  const start = Math.min(innerHeight - height, Math.max(base, rowInset));
+  let bottom = start;
+  // A scrolling list can put another row immediately above the one we just cleared.
+  for (let step = 0; step < 16; step += 1) {
+    const hit = appUnder({ left: innerWidth - right - width, top: innerHeight - bottom - height, width, height }, controlSelector);
+    if (!hit) break;
+    const above = Math.ceil(innerHeight - hit.top + 8);
+    if (above + height <= innerHeight) {
+      bottom = above;
+      continue;
+    }
+    // If a tall control reaches the top, try the foot beside it.
+    if (noticeHeight || hit.left < width + 8) break;
+    right = Math.ceil(innerWidth - hit.left + 8);
+    rail.style.setProperty('--pl-right', `${right}px`);
+    bottom = start;
   }
-  rail.style.setProperty('--pl-bottom', `${Math.round(bottom)}px`);
-  return raisedForIntro;
+  rail.style.setProperty('--pl-bottom', `${bottom}px`);
+  return !!noticeHeight && bottom > base;
 }
 function schedule() {
   if (placeTimer) return;
