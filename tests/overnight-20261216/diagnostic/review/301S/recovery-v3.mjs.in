@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {createRequire} from 'node:module';
+import {pathToFileURL} from 'node:url';
+import {createHash} from 'node:crypto';
+const {H301,HC301,SITE301,HTML301,SHA301,HASH301,HTML_SHA,USERCASE,T301S}=process.env;
+const [engine,mode,label]=process.argv.slice(2);
+const pw=createRequire(H301+'/package.json')('playwright-core');
+const {readAppRecordSnapshot}=await import(pathToFileURL(H301+'/prototypes/corridor/tools/record-test-support.mjs'));
+const sha=x=>createHash('sha256').update(x).digest('hex'),digest=x=>sha(JSON.stringify(x??null)),fileSha=p=>sha(fs.readFileSync(p));
+const path=T301S+'/'+label+'.json',profile=USERCASE+'/profile',url=pathToFileURL(HTML301).href+'?entry=shelf&ui=bi';
+assert(['chromium','webkit'].includes(engine)&&['detour','grade'].includes(mode)&&!fs.existsSync(path)&&!fs.existsSync(profile));
+const bf=SITE301+'/build-identity.json',build=JSON.parse(fs.readFileSync(bf)),receipt=JSON.parse(fs.readFileSync(HTML301+'.build.json'));
+assert.equal(fileSha(bf),SHA301);assert.equal(build.gitSha,HC301);assert.equal(build.artifactSha256,HASH301);assert(!build.sourceDirty);
+assert.equal(receipt.site,SITE301);assert.equal(receipt.artifactSha256,HASH301);assert.equal(receipt.standaloneSha256,HTML_SHA);assert.equal(fileSha(HTML301),HTML_SHA);
+const seed={v:1,taken:[{t:'word',id:'意識',label:'意識',ts:1755000000000,started:1755000000000}],deepWords:{'意識':{r:'いしき',m:['consciousness']}},srs:{},revlog:[],obslog:[],stats:{},suspended:{},srsPrefs:{newPerDay:20}};
+seed.srs['word:意識']={due:'2026-01-02T00:00:00.000Z',last_review:'2026-01-01T00:00:00.000Z',stability:5,difficulty:5,elapsed_days:1,scheduled_days:1,reps:3,lapses:0,learning_steps:0,state:2};
+const result={label,engine,mode,sha:fileSha(new URL(import.meta.url)),commit:HC301,artifact:HASH301,standalone:HTML_SHA,started:new Date().toISOString(),observations:[],loads:[],blocked:[],pageErrors:[],dialogs:[],gradeClicks:0,undoClicks:0};
+const save=()=>fs.writeFileSync(path,JSON.stringify(result,null,2)+'\n',{mode:0o600});save();
+let ctx,page;
+async function start(first){
+ ctx=await pw[engine].launchPersistentContext(profile,{headless:true,viewport:{width:390,height:844},permissions:[],serviceWorkers:'block',locale:'en-US',timezoneId:'Asia/Tokyo',...(engine==='chromium'?{args:['--mute-audio','--disable-background-networking']}:{})});
+ result.browser=ctx.browser()?.version()??null;
+ await ctx.route('**/*',r=>{const q=r.request(),u=q.url();if(q.isNavigationRequest() && q.frame()===page.mainFrame() && u===url)return r.continue();
+ if(!q.isNavigationRequest() && /^(?:blob|data):/u.test(u)){result.embedded??={};const k=new URL(u).protocol+q.resourceType();result.embedded[k]=(result.embedded[k]||0)+1;return r.continue()}result.blocked.push([new URL(u).protocol,q.resourceType()]);return r.abort()});
+ // Same offline boundary as prototypes/corridor/tools/verify-standalone-webkit-boot.mjs:82–116.
+ assert.equal(engine,'webkit');
+ result.containment='WebKit file document only, explicit context route, WebSocket refusal, sandbox, navigator signal recorded separately';
+ result.sockets??=0;result.foreignRequests??=0;
+ await ctx.routeWebSocket(/.*/,ws=>{result.sockets++;ws.close()});
+ ctx.on('request',r=>{if(!['file:','blob:','data:'].includes(new URL(r.url()).protocol))result.foreignRequests++});
+ page=ctx.pages()[0]||await ctx.newPage();page.setDefaultTimeout(11000);
+ page.on('pageerror',e=>result.pageErrors.push(e.message.slice(0,180)));
+ page.on('dialog',async d=>{result.dialogs.push(d.type());await d.dismiss()});
+ page.on('request',r=>{if(r.resourceType()==='document')result.loads.push([r.url()===url,new URL(r.url()).protocol])});
+ if(first)await page.addInitScript(({seed,url})=>{
+  if(location.href!==url||window!==window.top||performance.getEntriesByType('navigation')[0]?.type==='reload')return;
+  if(localStorage.length!==0){window.__trialInit='not-empty';return;}
+  localStorage.setItem('kairo-corridor-v1',JSON.stringify(seed));window.__trialInit='seeded';
+ },{seed,url});
+ await page.goto(url,{waitUntil:'domcontentloaded',timeout:50000});await ready();
+}
+async function ready(){await page.waitForFunction(()=>document.body?.dataset?.ready==='1',null,{timeout:35000});await page.waitForTimeout(750)}
+async function observe(label){
+ const s=await page.evaluate(()=>{
+  const q=x=>document.querySelector(x),s=window.__KAIRO_SRS__,visible=e=>e&&e.getClientRects().length>0;
+  return {standalone:!!window.__CORRIDOR_STANDALONE__,protocol:location.protocol,offline:!navigator.onLine,seed:window.__trialInit||null,
+   view:document.body?.dataset.view,current:s?.current(),session:s?.session(),today:s?.today(),
+   question:!!q('.review-face[data-card-face="question"]'),revealed:!!q('.review-face .review-reading-row'),
+   prompt:q('.review-face')?.textContent??null,gradeButtons:[...document.querySelectorAll('.grade-row button')].filter(visible).map(e=>[e.dataset.gradeKey,e.disabled]),
+   hasSummary:!!q('.review-summary'),undo:[...document.querySelectorAll('button')].filter(e=>visible(e)&&(e.classList.contains('review-undo')||/undo last grade|ひとつ戻す/i.test(e.innerText))).map(e=>[e.className,e.disabled]),
+   alert:!!(q('#store-alert')?.innerText?.trim()),focus:document.activeElement?.id??null};
+ });
+ const x=await readAppRecordSnapshot(page),r=x.record;
+ const z={label,...s,prompt:s.prompt?digest(s.prompt):null,binding:digest(x.installation),revision:x.revision,gradeCount:r.revlog?.length??0,gradedKey:r.revlog?.at(-1)?.[1],rating:r.revlog?.at(-1)?.[2],grades:digest(r.revlog),schedule:digest(r.srs),cards:r.taken?.length,enrollment:digest(r.taken),obs:digest(r.obslog)};
+ result.observations.push(z);save();console.log(label,z.view,z.current,z.question,z.revealed,z.gradeCount,z.revision,z.undo.length);
+ assert.equal(z.protocol,'file:');assert(z.standalone);assert.equal(result.foreignRequests,0);assert.equal(result.sockets,0);assert.equal(result.blocked.length,0);assert.equal(result.pageErrors.length,0);assert(result.loads.every(([same,p])=>same&&p==='file:'));assert.equal(z.cards,1);
+ return z;
+}
+const press=async s=>page.locator(s).first().click();
+async function review(label){
+ await press('#tab-today:visible, #tray:visible');await press('#review-start');await page.waitForSelector('#reveal:visible');await page.waitForTimeout(550);
+ const q=await observe(label);assert.equal(q.current,'word:意識');assert.equal(q.question,true);assert.equal(q.gradeCount,0);return q;
+}
+const parity=(a,b,ks=['binding','schedule','grades','enrollment'])=>{for(const k of ks)assert.equal(a[k],b[k],k+' changed at '+b.label)};
+try{
+ await start(true);
+ const base=await observe('first-boot');assert.equal(base.seed,'seeded');assert.equal(base.today.review,1);assert.equal(base.today.new,0);assert.deepEqual(base.today.keys,['word:意識']);assert.equal(base.gradeCount,0);
+ const q=await review('question');parity(base,q);
+ await press('#reveal');await page.waitForSelector('.grade.g-good:visible');await page.waitForTimeout(550);const back=await observe('visible-answer');parity(q,back);
+ assert.equal(back.current,q.current);assert(back.revealed);assert.equal(back.gradeCount,0);
+ if(mode==='detour'){
+  await page.reload({waitUntil:'domcontentloaded',timeout:50000});await ready();
+  const re=await observe('reload-before-grade');assert.equal(re.seed,null);parity(base,re);
+  let z=re;if(!re.current)z=await review('manually-started-again');parity(base,z);
+  result.recovery={sessionAtReload:!!re.session,answerRestored:re.revealed,sameTask:re.current===q.current,restartedAsQuestion:z.question,gradeAttempted:false,identity:'unproved'};
+ }else{
+  const button=page.locator('.grade.g-good');assert.equal(await button.count(),1);assert(await button.isEnabled());
+  assert.equal(await button.getAttribute('data-grade-key'),'3');
+  const last=await observe('before-single-grade');parity(back,last);assert.equal(last.current,q.current);assert.equal(last.prompt,back.prompt);assert(last.revealed);
+  result.gradeClicks++;save();await button.click();await page.waitForTimeout(1750);
+  const post=await observe('after-single-grade');parity(base,post,['binding','enrollment']);
+  assert.equal(post.gradeCount,1);assert.equal(post.gradedKey,'word:意識');assert.equal(post.rating,3);assert.notEqual(post.schedule,base.schedule);
+  await ctx.close();ctx=null;await start(false);
+  const reopened=await observe('after-process-reopen');assert.equal(reopened.seed,null);parity(post,reopened);assert.equal(reopened.gradeCount,1);
+  if(!reopened.undo.length)await press('#tab-today:visible, #tray:visible');
+  await page.waitForTimeout(600);const again=await observe('recheck-without-regrade');parity(post,again);
+  result.commitSurvivesReopen=true;
+  if(again.undo.length===1&&await page.locator('button.review-undo:visible:enabled').count()===1){
+   result.undoClicks++;save();await press('button.review-undo:visible:enabled');await page.waitForTimeout(1000);
+   const undone=await observe('after-visible-undo');result.undoRestoredSchedule=undone.schedule===base.schedule;
+  }else result.noVisibleGradeUndoOnReopen=true;
+ }
+ result.completed=true;
+}catch(e){result.fault=String(e.stack).slice(0,760);console.error(result.fault);process.exitCode=1;
+ if(page)result.lastDom=await page.evaluate(()=>({view:document.body.dataset.view,ready:document.body.dataset.ready,standalone:!!window.__CORRIDOR_STANDALONE__,bound:!!localStorage.getItem('kairo-local-record-binding-v1'),seed:window.__trialInit||null,online:navigator.onLine})).catch(()=>null);
+}finally{
+ if(ctx)await ctx.close().catch(()=>{});result.finished=new Date().toISOString();result.unchangedFile=fileSha(HTML301)===HTML_SHA;save();
+}

@@ -1,0 +1,647 @@
+/**
+ * NIGHT-106BU Hardened Companion Verifier v4 (Preserves v1 5ba4b749, v2 95e6c61c, v3 6ec2579b untouched).
+ * Resolves every harness finding in coordination/parent-106bu-harness.md and coordination/codex-106bu-hold.md:
+ *   1. Inspects `snap.rows.filter((r) => r.kind === 'operation')` directly per packages/persistence/src/replication/indexeddb.ts:163-175,482-487:
+ *      - Exact length === 1 BOTH after Confirm adoption AND after deliberate reopen reload.
+ *      - Verifies `row.accountId`, `row.learnerId`, `row.id === parsed.opId`, `row.sha256 === encodeLocalJson(parsed).sha256`,
+ *        and exact `deepEqual(parsed, donorBackup.journal.operations[0])`.
+ *      - Also exports `#export-store` v2 backup BEFORE and AFTER reopen and asserts exact equality + SHA-256 of `exported.journal`.
+ *   2. ONE explicit dialog owner per measured import choice:
+ *      - Keeps unmodified `restoreAppFixture` strictly for setup.
+ *      - NEVER calls `selectBackupFile` on measured Cancel / Confirm / Refusal / Self-Restore steps!
+ *      - Uses direct `page.locator('#import-file').setInputFiles(...)`, asserts `page.listenerCount('dialog') === 0` before & after,
+ *        validates exact dialog type, message text, action, dialog count, observed input reset (`#import-file` cleared on cancel/refusal),
+ *        and clean handler removal.
+ *   3. Direct `localStorage` sentinel survival (`bunki-cloze:106b`, `kairo-source-capture-draft-v1:<db>`) + full `localStorage` hash parity +
+ *      full status text + unchanged durable/binding state on Cancel and all 6 Refusals.
+ *   4. Self-restore distinguishes the measured `host.restore` from any earlier fixture setup restore using a pre-import command ID set AND
+ *      `committedRevision > preExport.revision`, asserts `newRestoreCmds.length === 1` and `newRetireCmds.length === 1`, and matches
+ *      `retired.restore === newRestoreCmd.id` (explicitly distinct from any initial setup restore ID), checking all 6/6 retired provenance fields.
+ *
+ * Strictly synthetic, read-only against KAIRO_SITE_DIR, Chromium + WebKit sequential, loopback-only, muted.
+ */
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, normalize, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+
+const require = createRequire('@BUNKI_TOOLS@/package.json');
+const { chromium, webkit } = require('playwright-core');
+
+const WT = resolve(process.env.BUNKI_WT || '@BUNKI_301@');
+const SITE = resolve(process.env.KAIRO_SITE_DIR || '');
+const OUT_DIR = resolve(process.env.OUT_DIR || '');
+if (!SITE || !existsSync(join(SITE, 'index.html'))) throw new Error('KAIRO_SITE_DIR required');
+if (!OUT_DIR) throw new Error('OUT_DIR required');
+mkdirSync(OUT_DIR, { recursive: true, mode: 0o700 });
+
+const { readAppRecordSnapshot } = await import(pathToFileURL(join(WT, 'prototypes/corridor/tools/record-test-support.mjs')).href);
+const { restoreAppFixture } = await import(pathToFileURL(join(WT, 'prototypes/corridor/tools/record-fixture-support.mjs')).href);
+const { visitRecord } = await import(pathToFileURL(join(WT, 'prototypes/corridor/tools/navigation-runtime-support.mjs')).href);
+const { encodeLocalJson } = await import(pathToFileURL(join(SITE, 'modules/record-core.mjs')).href);
+
+const sha = (value) => createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex');
+
+const MIME = {
+  '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+  '.html': 'text/html', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff',
+  '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.webp': 'image/webp',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.avif': 'image/avif',
+};
+
+function startSiteServer() {
+  const server = createServer((req, res) => {
+    const href = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+    if (href === '/favicon.ico') { res.writeHead(204).end(); return; }
+    const rel = href === '/' ? 'index.html' : href.replace(/^\/+/, '');
+    const file = normalize(join(SITE, rel));
+    if (!file.startsWith(SITE) || !existsSync(file) || !statSync(file).isFile()) {
+      res.writeHead(404).end('not found'); return;
+    }
+    res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
+    res.end(readFileSync(file));
+  });
+  return new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(0, '127.0.0.1', () => ok({
+      server, origin: `http://127.0.0.1:${server.address().port}`,
+      close: () => new Promise((done) => { server.closeAllConnections?.(); server.close(done); }),
+    }));
+  });
+}
+
+function inspectDurableOperationRow(snap, expectedDonorOp, expectedBinding, label) {
+  const opRows = (snap.rows || []).filter((r) => r.kind === 'operation');
+  assert.equal(opRows.length, 1, `${label}: expected exact 1 row of kind 'operation', found ${opRows.length}`);
+  const row = opRows[0];
+  assert.equal(row.accountId, expectedBinding.accountId, `${label}: row.accountId mismatch`);
+  assert.equal(row.learnerId, expectedBinding.learnerId, `${label}: row.learnerId mismatch`);
+  assert.equal(typeof row.id, 'string', `${label}: row.id must be string`);
+  assert.equal(typeof row.text, 'string', `${label}: row.text must be JSON string`);
+  assert.equal(typeof row.sha256, 'string', `${label}: row.sha256 must be string`);
+  const parsed = JSON.parse(row.text);
+  assert.equal(row.id, parsed.opId, `${label}: row.id must match parsed.opId`);
+  const encoded = encodeLocalJson(parsed);
+  assert.equal(row.sha256, encoded.sha256, `${label}: row.sha256 must match encodeLocalJson(parsed).sha256`);
+  assert.deepEqual(parsed, expectedDonorOp, `${label}: stored IDB operation row must match donor operation exactly`);
+  return {
+    count: opRows.length,
+    rowId: row.id,
+    opId: parsed.opId,
+    rowSha256: row.sha256,
+    accountId: row.accountId,
+    learnerId: row.learnerId,
+  };
+}
+
+/**
+ * Single explicit dialog owner for measured file imports. Never uses selectBackupFile.
+ * Asserts zero competing dialog listeners before install and after cleanup.
+ */
+async function importWithSingleDialogOwner(page, file, { action, expectedPattern = null, expectReload = false, waitAfter }) {
+  assert.equal(page.listenerCount('dialog'), 0, 'competing dialog listener already attached before measured import');
+  const dialogs = [];
+  let handlerError = null;
+  const onDialog = async (dialog) => {
+    try {
+      const entry = { type: dialog.type(), message: dialog.message(), action };
+      dialogs.push(entry);
+      if (action === 'accept') {
+        assert.equal(dialog.type(), 'confirm', 'expected confirm dialog on accept');
+        if (expectedPattern) assert.match(dialog.message(), expectedPattern);
+        await dialog.accept();
+      } else if (action === 'dismiss') {
+        assert.equal(dialog.type(), 'confirm', 'expected confirm dialog on dismiss');
+        if (expectedPattern) assert.match(dialog.message(), expectedPattern);
+        await dialog.dismiss();
+      } else {
+        await dialog.dismiss();
+      }
+    } catch (err) {
+      handlerError = err;
+      await dialog.dismiss().catch(() => {});
+    }
+  };
+  page.on('dialog', onDialog);
+  assert.equal(page.listenerCount('dialog'), 1, 'must have exactly one dialog owner during measured import');
+  try {
+    if (expectReload) await page.evaluate(() => { window.__measuredImportMarker = true; });
+    await page.locator('#import-file').setInputFiles(file);
+    await waitAfter();
+    if (handlerError) throw handlerError;
+  } finally {
+    page.off('dialog', onDialog);
+    assert.equal(page.listenerCount('dialog'), 0, 'dialog listener must be cleanly removed after measured import');
+  }
+  return dialogs;
+}
+
+async function waitForReady(page) {
+  await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 20000 });
+}
+
+async function waitForInitialLifecycle(page) {
+  const end = Date.now() + 12000;
+  while (Date.now() < end) {
+    const snap = await readAppRecordSnapshot(page);
+    const cmds = (snap.documents || []).filter((d) => d.collection === 'kairo:record-host-commands');
+    if (snap.revision >= 4 && cmds.length > 0) return snap;
+    await page.waitForTimeout(100);
+  }
+  throw new Error('initial journey.lifecycle/1 command not observed');
+}
+
+async function waitBoundedSettle(page, maxMs = 1500) {
+  const start = Date.now();
+  let lastSnap = await readAppRecordSnapshot(page);
+  let lastRev = lastSnap.revision;
+  let stableSince = Date.now();
+  while (Date.now() - start < maxMs) {
+    await page.waitForTimeout(150);
+    const snap = await readAppRecordSnapshot(page);
+    if (snap.revision !== lastRev) { lastRev = snap.revision; lastSnap = snap; stableSince = Date.now(); }
+    else { lastSnap = snap; if (Date.now() - stableSince >= 800) return lastSnap; }
+  }
+  return lastSnap;
+}
+
+async function exportCurrentBackup(page, tag) {
+  await visitRecord(page);
+  await page.locator('#export-store').waitFor({ state: 'visible' });
+  await waitForReady(page);
+  const dlP = page.waitForEvent('download');
+  await page.locator('#export-store').click();
+  const dl = await dlP;
+  const p = join(OUT_DIR, `export-${tag}.json`);
+  await dl.saveAs(p);
+  return JSON.parse(readFileSync(p, 'utf8'));
+}
+
+async function newIsolatedPage(browser, origin, { acceptDownloads = false } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 960, height: 844 }, serviceWorkers: 'block', acceptDownloads });
+  const blocked = [];
+  const pageErrors = [];
+  await ctx.route('**/*', (r) => {
+    const req = r.request();
+    if (new URL(req.url()).origin === origin && req.resourceType() !== 'media') return r.continue();
+    blocked.push(req.resourceType()); return r.abort();
+  });
+  await ctx.addInitScript(() => {
+    if (window.speechSynthesis) window.speechSynthesis.speak = () => {};
+    if (window.HTMLMediaElement) window.HTMLMediaElement.prototype.play = async () => {};
+  });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+  return { ctx, page, blocked, pageErrors };
+}
+
+async function makeSyntheticJournal(page) {
+  return JSON.parse(await page.evaluate(async () => {
+    const core = await import('./modules/record-core.mjs');
+    const inst = JSON.parse(localStorage.getItem('kairo-local-record-binding-v1'));
+    const policy = { binding: inst.binding, schemaEpoch: 1, deletionEpoch: 0, mergePolicy: 'kairo-conservative-merge/1' };
+    const store = await core.IndexedDbReplicationStore.open({
+      databaseName: `n106bu-v4-donor:${crypto.randomUUID()}`,
+      policy,
+      actor: { deviceId: 'n106bu-v4-donor-device', incarnationId: crypto.randomUUID() },
+    });
+    try {
+      await store.commitLocal({
+        changeId: 'n106bu-v4-donor-note',
+        binding: policy.binding,
+        expectedRevision: (await store.snapshot()).revision,
+        occurredAt: '2026-12-16T02:00:00.000Z',
+        mutations: [],
+        operations: [{
+          dependencies: [],
+          payload: {
+            kind: 'note.version', noteId: 'n106bu-v4-note', versionId: 'n106bu-v4-note-v1', generation: null, supersedes: [],
+            segments: [{ kind: 'original', text: 'Synthetic 106BU v4 donor note with single-owner operation verification.' }],
+          },
+        }],
+      });
+      return JSON.stringify(core.exportOperationJournal((await store.snapshot()).replica));
+    } finally { await store.close(); }
+  }));
+}
+
+async function createDonorBackup(browser, origin, engineName) {
+  const { ctx, page, pageErrors, blocked } = await newIsolatedPage(browser, origin, { acceptDownloads: true });
+  try {
+    await page.goto(`${origin}/index.html?entry=shelf&ui=bi`, { waitUntil: 'domcontentloaded' });
+    await waitForReady(page);
+    await waitForInitialLifecycle(page);
+    const init = await readAppRecordSnapshot(page);
+    const donorBinding = init.installation.binding;
+    const journal = await makeSyntheticJournal(page);
+    const donorRecord = {
+      ...init.record,
+      taken: [{ t: 'word', id: '元気', ts: 1700001000000 }],
+      obslog: [[1700001000001, 'note', 'op', 'Synthetic 106BU v4 donor note']],
+    };
+    const donorTurns = [{ id: 'n106bu-v4-turn-1', surface: 'chat', role: 'user', content: 'Synthetic 106BU v4 donor turn', ts: 1700001000002 }];
+    // Unmodified setup helper owns fixture seeding only:
+    await restoreAppFixture(page, donorRecord, { archive: donorTurns, journal });
+    await waitForReady(page);
+    await waitBoundedSettle(page, 1500);
+    const donorSnap = await readAppRecordSnapshot(page);
+    const donorBackup = await exportCurrentBackup(page, `donor-${engineName}`);
+    assert.equal(donorBackup.version, 2);
+    assert.equal(donorBackup.journal?.operations?.length, 1);
+    const donorOpRow = inspectDurableOperationRow(donorSnap, donorBackup.journal.operations[0], donorBinding, `donor-${engineName}`);
+    assert.deepEqual(pageErrors, []);
+    assert.deepEqual(blocked, []);
+    return { donorBackup, donorBinding, donorOpRow, donorJournalSha: encodeLocalJson(donorBackup.journal).sha256 };
+  } finally {
+    await ctx.close();
+  }
+}
+
+async function testAdoptFlow(browser, origin, engineName, donorBackup, donorBinding, donorJournalSha, reloadCount) {
+  const { ctx, page, pageErrors, blocked } = await newIsolatedPage(browser, origin, { acceptDownloads: true });
+  try {
+    await page.goto(`${origin}/index.html?entry=shelf&ui=bi`, { waitUntil: 'domcontentloaded' });
+    await waitForReady(page);
+    await waitForInitialLifecycle(page);
+    await waitBoundedSettle(page, 1200);
+    for (let i = 0; i < reloadCount; i += 1) {
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitForReady(page);
+      await waitBoundedSettle(page, 1200);
+    }
+    await visitRecord(page);
+    await page.locator('#import-file').waitFor({ state: 'attached' });
+    await waitForReady(page);
+
+    const beforeCancel = await readAppRecordSnapshot(page);
+    assert.equal(beforeCancel.revision, 4);
+    assert.equal((beforeCancel.rows || []).filter((r) => r.kind === 'operation').length, 0, 'fresh browser must start with 0 operation rows');
+    const beforeCancelSha = sha(beforeCancel);
+    const beforeCancelLs = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).sort().map((k) => [k, localStorage.getItem(k)])));
+    const beforeCancelLsSha = sha(beforeCancelLs);
+    const prePointer = beforeCancelLs['kairo-local-record-binding-v1'];
+    const adoptPattern = /empty browser will adopt the backup’s learner|この空のブラウザはバックアップの学習者を引き継ぎます/u;
+
+    // 1. Cancel (single explicit dialog owner, direct setInputFiles, observed input reset, empty status, unchanged state)
+    const cancelDialogs = await importWithSingleDialogOwner(
+      page,
+      { name: 'donor-v2.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(donorBackup)) },
+      {
+        action: 'dismiss',
+        expectedPattern: adoptPattern,
+        waitAfter: async () => {
+          await page.waitForFunction(() => !document.querySelector('#import-file')?.value, null, { timeout: 15000 });
+        },
+      },
+    );
+    assert.equal(cancelDialogs.length, 1);
+    const cancelStatus = await page.evaluate(() => document.querySelector('#record-portability-status')?.textContent || '');
+    const cancelInputVal = await page.evaluate(() => document.querySelector('#import-file')?.value || '');
+    assert.equal(cancelInputVal, '');
+    assert.equal(cancelStatus, '');
+    const afterCancel = await readAppRecordSnapshot(page);
+    const afterCancelSha = sha(afterCancel);
+    const afterCancelLs = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).sort().map((k) => [k, localStorage.getItem(k)])));
+    const afterCancelLsSha = sha(afterCancelLs);
+    assert.equal(afterCancelSha, beforeCancelSha);
+    assert.deepEqual(afterCancel, beforeCancel);
+    assert.equal(afterCancelLsSha, beforeCancelLsSha);
+
+    // 2. Confirm (single explicit dialog owner, direct setInputFiles, awaits actual reload & DB rotation)
+    const confirmDialogs = await importWithSingleDialogOwner(
+      page,
+      { name: 'donor-v2.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(donorBackup)) },
+      {
+        action: 'accept',
+        expectedPattern: adoptPattern,
+        expectReload: true,
+        waitAfter: async () => {
+          try {
+            await page.waitForFunction(() => !window.__measuredImportMarker, null, { timeout: 20000 });
+          } catch (err) {
+            if (!/navigation|context.+destroyed/i.test(err.message)) throw err;
+          }
+          await waitForReady(page);
+          await page.waitForFunction(
+            (oldPtr) => localStorage.getItem('kairo-local-record-binding-v1') !== oldPtr,
+            prePointer, { timeout: 15000 },
+          );
+        },
+      },
+    );
+    assert.equal(confirmDialogs.length, 1);
+    const afterAdopt = await waitBoundedSettle(page, 1500);
+    const statusText = await page.evaluate(() => document.querySelector('#record-portability-status')?.textContent || '');
+    assert.equal(statusText, '');
+    assert.equal(afterAdopt.installation.binding.accountId, donorBinding.accountId);
+    assert.equal(afterAdopt.installation.binding.learnerId, donorBinding.learnerId);
+    assert.notEqual(afterAdopt.installation.binding.sessionId, donorBinding.sessionId);
+    assert.notEqual(afterAdopt.installation.databaseName, beforeCancel.installation.databaseName);
+    assert.deepEqual(afterAdopt.archive, donorBackup.archive);
+
+    const adoptOpRow = inspectDurableOperationRow(afterAdopt, donorBackup.journal.operations[0], afterAdopt.installation.binding, `afterAdopt-r${reloadCount}-${engineName}`);
+
+    const exportedAfterAdopt = await exportCurrentBackup(page, `adopted-r${reloadCount}-${engineName}`);
+    assert.equal(exportedAfterAdopt.version, 2);
+    assert.equal(exportedAfterAdopt.journal?.operations?.length, 1);
+    assert.deepEqual(exportedAfterAdopt.journal, donorBackup.journal);
+    const adoptJournalSha = encodeLocalJson(exportedAfterAdopt.journal).sha256;
+    assert.equal(adoptJournalSha, donorJournalSha);
+
+    const changedKeys = [...new Set([...Object.keys(donorBackup.record), ...Object.keys(afterAdopt.record)])].filter(
+      (k) => JSON.stringify(donorBackup.record[k]) !== JSON.stringify(afterAdopt.record[k]),
+    );
+    assert.deepEqual(changedKeys.filter((k) => k !== 'm4Journey'), []);
+
+    const preReopen = await waitBoundedSettle(page, 1200);
+    const preReopenSha = sha(preReopen);
+
+    // 3. Deliberate reopen reload + re-verify EXACT single IDB operation row AND exported journal!
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForReady(page);
+    const afterReopen = await waitBoundedSettle(page, 1500);
+    const afterReopenSha = sha(afterReopen);
+    assert.equal(afterReopen.installation.databaseName, afterAdopt.installation.databaseName);
+    assert.equal(afterReopen.installation.binding.accountId, donorBinding.accountId);
+    assert.equal(afterReopen.installation.binding.learnerId, donorBinding.learnerId);
+    assert.equal(afterReopenSha, preReopenSha);
+    assert.deepEqual(afterReopen.record, preReopen.record);
+    assert.deepEqual(afterReopen.archive, donorBackup.archive);
+
+    const reopenOpRow = inspectDurableOperationRow(afterReopen, donorBackup.journal.operations[0], afterReopen.installation.binding, `afterReopen-r${reloadCount}-${engineName}`);
+    assert.deepEqual(reopenOpRow, adoptOpRow);
+
+    const exportedAfterReopen = await exportCurrentBackup(page, `reopened-r${reloadCount}-${engineName}`);
+    assert.equal(exportedAfterReopen.version, 2);
+    assert.equal(exportedAfterReopen.journal?.operations?.length, 1);
+    assert.deepEqual(exportedAfterReopen.journal, donorBackup.journal);
+    const reopenJournalSha = encodeLocalJson(exportedAfterReopen.journal).sha256;
+    assert.equal(reopenJournalSha, donorJournalSha);
+
+    assert.deepEqual(pageErrors, []);
+    assert.deepEqual(blocked, []);
+
+    return {
+      reloadCount,
+      hashes: { beforeCancelSha, afterCancelSha, beforeCancelLsSha, afterCancelLsSha, preReopenSha, afterReopenSha, donorJournalSha, adoptJournalSha, reopenJournalSha },
+      cancelDialogCount: cancelDialogs.length,
+      cancelDialogMessage: cancelDialogs[0].message,
+      cancelInputReset: cancelInputVal === '',
+      cancelIdentical: true,
+      confirmDialogCount: confirmDialogs.length,
+      confirmDialogMessage: confirmDialogs[0].message,
+      adopted: true,
+      databaseRotated: true,
+      durableOperationAfterAdopt: adoptOpRow,
+      durableOperationAfterReopen: reopenOpRow,
+      exportedJournalExactBeforeAndAfterReopen: true,
+      changedKeys,
+      changedOutsideM4: changedKeys.filter((k) => k !== 'm4Journey'),
+      reopenDurable: true,
+    };
+  } finally {
+    await ctx.close();
+  }
+}
+
+async function testRefusalControls(browser, origin, donorBackup) {
+  const cases = ['occupied', 'deck-ledger', 'source-draft', 'tampered-record', 'unsupported-version', 'changed-scope'];
+  const results = {};
+  for (const kind of cases) {
+    const { ctx, page, pageErrors, blocked } = await newIsolatedPage(browser, origin);
+    try {
+      await page.goto(`${origin}/index.html?entry=shelf&ui=bi`, { waitUntil: 'domcontentloaded' });
+      await waitForReady(page);
+      await waitForInitialLifecycle(page);
+      await waitBoundedSettle(page, 1000);
+      if (kind === 'occupied') {
+        const init = await readAppRecordSnapshot(page);
+        await restoreAppFixture(page, { ...init.record, taken: [{ t: 'word', id: '天気', ts: 1700002000000 }] });
+        await waitForReady(page);
+        await waitBoundedSettle(page, 1000);
+      }
+      await visitRecord(page);
+      await page.locator('#import-file').waitFor({ state: 'attached' });
+      let sentinelKey = null;
+      const sentinelValue = `synthetic-retained-${kind}-sentinel`;
+      if (kind === 'deck-ledger' || kind === 'source-draft') {
+        sentinelKey = await page.evaluate(({ k, v }) => {
+          const db = JSON.parse(localStorage.getItem('kairo-local-record-binding-v1')).databaseName;
+          const key = k === 'deck-ledger' ? 'bunki-cloze:106b' : `kairo-source-capture-draft-v1:${db}`;
+          localStorage.setItem(key, v);
+          return key;
+        }, { k: kind, v: sentinelValue });
+      }
+      const before = await readAppRecordSnapshot(page);
+      const beforeSha = sha(before);
+      const beforeLs = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).sort().map((k) => [k, localStorage.getItem(k)])));
+      const beforeLsSha = sha(beforeLs);
+
+      const submitted = structuredClone(donorBackup);
+      if (kind === 'tampered-record') submitted.record.obslog.push([1700009999999, 'note', 'op', 'tampered']);
+      if (kind === 'unsupported-version') submitted.version = 99;
+      if (kind === 'changed-scope') submitted.journal.scope.learnerId = 'local-learner:00000000-0000-4000-8000-000000000000';
+
+      const dialogs = await importWithSingleDialogOwner(
+        page,
+        { name: `refuse-${kind}.json`, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(submitted)) },
+        {
+          action: 'unexpected-dismiss',
+          waitAfter: async () => {
+            await page.waitForFunction(
+              () => Boolean(document.querySelector('#record-portability-status')?.textContent) && !document.querySelector('#import-file')?.value,
+              null, { timeout: 15000 },
+            );
+          },
+        },
+      );
+      const status = await page.evaluate(() => document.querySelector('#record-portability-status')?.textContent || '');
+      const inputVal = await page.evaluate(() => document.querySelector('#import-file')?.value || '');
+      const after = await readAppRecordSnapshot(page);
+      const afterSha = sha(after);
+      const afterLs = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).sort().map((k) => [k, localStorage.getItem(k)])));
+      const afterLsSha = sha(afterLs);
+
+      assert.equal(dialogs.length, 0, `${kind}: refusal must not open confirmation dialog`);
+      assert.equal(inputVal, '', `${kind}: #import-file must reset after refusal`);
+      assert.equal(afterSha, beforeSha);
+      assert.deepEqual(after, before);
+      assert.equal(afterLsSha, beforeLsSha);
+      if (sentinelKey) assert.equal(afterLs[sentinelKey], sentinelValue);
+      const expectedPattern = ['occupied', 'deck-ledger', 'source-draft'].includes(kind) ? /different learner|別の学習者/u : /Import could not finish|読み込みを完了できなかった/u;
+      assert.match(status, expectedPattern);
+      assert.deepEqual(pageErrors, []);
+      assert.deepEqual(blocked, []);
+      results[kind] = {
+        refused: true,
+        dialogCount: dialogs.length,
+        inputReset: inputVal === '',
+        beforeSha, afterSha, beforeLsSha, afterLsSha,
+        sentinelKey,
+        sentinelSurvived: sentinelKey ? afterLs[sentinelKey] === sentinelValue : null,
+        status,
+      };
+    } finally {
+      await ctx.close();
+    }
+  }
+  return results;
+}
+
+async function testKeyedSelfRestoreSixProv(browser, origin, engineName) {
+  const { ctx, page, pageErrors, blocked } = await newIsolatedPage(browser, origin, { acceptDownloads: true });
+  try {
+    await page.goto(`${origin}/index.html?entry=shelf&ui=bi`, { waitUntil: 'domcontentloaded' });
+    await waitForReady(page);
+    await waitForInitialLifecycle(page);
+    const init = await readAppRecordSnapshot(page);
+    // Setup via unmodified restoreAppFixture (creates an initial setup host.restore receipt):
+    await restoreAppFixture(page, { ...init.record, taken: [{ t: 'word', id: '市場', ts: 1700003000000 }] });
+    await waitForReady(page);
+    const preExport = await waitBoundedSettle(page, 1500);
+    const selfBackup = await exportCurrentBackup(page, `self-${engineName}`);
+    const preExportRoot = preExport.record.m4Journey;
+    const preExportRootSha = encodeLocalJson(preExportRoot).sha256;
+
+    // Capture EVERY command ID present BEFORE the measured self-restore (including setup host.restore!):
+    const preExportDocs = (preExport.documents || []).filter((d) => d.collection === 'kairo:record-host-commands');
+    const preExportCmdIds = new Set(preExportDocs.map((d) => d.id));
+    const setupRestoreIds = preExportDocs
+      .filter((d) => d.value?.type === 'host.restore/1' || d.value?.type === 'host.restore/2')
+      .map((d) => d.id);
+    assert.ok(setupRestoreIds.length >= 1, 'setup fixture restore command must be recorded before measured self-restore');
+
+    const replacePattern = /replaces the current record|現在の記録を置き換えます/u;
+    const selfDialogs = await importWithSingleDialogOwner(
+      page,
+      { name: 'self.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(selfBackup)) },
+      {
+        action: 'accept',
+        expectedPattern: replacePattern,
+        expectReload: true,
+        waitAfter: async () => {
+          try {
+            await page.waitForFunction(() => !window.__measuredImportMarker, null, { timeout: 20000 });
+          } catch (e) {
+            if (!/navigation|context.+destroyed/i.test(e.message)) throw e;
+          }
+          await waitForReady(page);
+        },
+      },
+    );
+    assert.equal(selfDialogs.length, 1);
+
+    const settled1 = await waitBoundedSettle(page, 2000);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForReady(page);
+    const settled2 = await waitBoundedSettle(page, 1500);
+
+    const changedKeys = [...new Set([...Object.keys(selfBackup.record), ...Object.keys(settled1.record)])].filter(
+      (k) => JSON.stringify(selfBackup.record[k]) !== JSON.stringify(settled1.record[k]),
+    );
+    assert.deepEqual(changedKeys.filter((k) => k !== 'm4Journey'), []);
+    assert.deepEqual(settled1.archive, selfBackup.archive);
+    assert.deepEqual(settled2.record, settled1.record);
+
+    // Filter strictly to NEW commands committed AFTER preExport (NEVER match initial fixture setup restore!):
+    const newCmds = (settled1.documents || [])
+      .filter((d) => d.collection === 'kairo:record-host-commands' && !preExportCmdIds.has(d.id) && (d.value?.committedRevision ?? 0) > preExport.revision)
+      .sort((a, b) => (a.value?.committedRevision ?? 0) - (b.value?.committedRevision ?? 0));
+
+    const newRestoreCmds = newCmds.filter((d) => d.value?.type === 'host.restore/1' || d.value?.type === 'host.restore/2');
+    assert.equal(newRestoreCmds.length, 1, `expected exactly 1 new host.restore command after preExport, got ${newRestoreCmds.length}`);
+    const measuredRestore = newRestoreCmds[0];
+    assert.ok(!setupRestoreIds.includes(measuredRestore.id), 'measured restore ID must be distinct from setup restore ID');
+
+    const newRetireCmds = newCmds.filter(
+      (d) => d.value?.type === 'journey.lifecycle/1'
+        && d.value?.journey?.action === 'retire-generation'
+        && (d.value?.committedRevision ?? 0) > (measuredRestore.value?.committedRevision ?? 0),
+    );
+    assert.equal(newRetireCmds.length, 1, `expected exactly 1 new retire-generation command after measured restore, got ${newRetireCmds.length}`);
+    const measuredRetire = newRetireCmds[0];
+
+    const newRoot = settled1.record.m4Journey;
+    const retired = newRoot?.retired;
+    assert.ok(retired, 'settled1.record.m4Journey.retired must be present');
+    const sixProvenance = {
+      retiredIdMatchesPreExport: retired.id === preExportRoot?.id,
+      retiredGenerationMatchesPreExport: retired.generation === preExportRoot?.generation,
+      retiredHashMatchesPreExportRoot: retired.hash === preExportRootSha,
+      retiredRestoreMatchesMeasuredRestoreId: retired.restore === measuredRestore.id && !setupRestoreIds.includes(retired.restore),
+      newActiveRootIdDistinct: Boolean(newRoot?.id) && newRoot.id !== preExportRoot?.id,
+      newGenerationDistinct: Boolean(newRoot?.generation) && newRoot.generation !== preExportRoot?.generation,
+    };
+    assert.deepEqual(Object.values(sixProvenance), [true, true, true, true, true, true]);
+    assert.deepEqual(pageErrors, []);
+    assert.deepEqual(blocked, []);
+
+    return {
+      dialogCount: selfDialogs.length,
+      dialogMessage: selfDialogs[0].message,
+      changedKeys,
+      idempotentReload: true,
+      preExportRevision: preExport.revision,
+      setupRestoreIds,
+      measuredRestoreId: measuredRestore.id,
+      measuredRestoreRevision: measuredRestore.value?.committedRevision ?? null,
+      measuredRetireId: measuredRetire.id,
+      measuredRetireRevision: measuredRetire.value?.committedRevision ?? null,
+      action: measuredRetire.value.journey.action,
+      sixProvenance,
+      settled1Sha: sha(settled1.record),
+      settled2Sha: sha(settled2.record),
+    };
+  } finally {
+    await ctx.close();
+  }
+}
+
+async function runEngine(engineName, browserType, origin) {
+  const browser = await browserType.launch({ headless: true });
+  try {
+    const { donorBackup, donorBinding, donorOpRow, donorJournalSha } = await createDonorBackup(browser, origin, engineName);
+    const zeroReload = await testAdoptFlow(browser, origin, engineName, donorBackup, donorBinding, donorJournalSha, 0);
+    const twoReload = await testAdoptFlow(browser, origin, engineName, donorBackup, donorBinding, donorJournalSha, 2);
+    const refusals = await testRefusalControls(browser, origin, donorBackup);
+    const keyedSelfRestore = await testKeyedSelfRestoreSixProv(browser, origin, engineName);
+    return { engine: engineName, version: browser.version(), donorOpRow, zeroReload, twoReload, refusals, keyedSelfRestore };
+  } finally {
+    await browser.close();
+  }
+}
+
+const srv = await startSiteServer();
+try {
+  const chromiumRes = await runEngine('chromium', chromium, srv.origin);
+  const webkitRes = await runEngine('webkit', webkit, srv.origin);
+  const out = { timestamp: new Date().toISOString(), version: 'v4-single-owner-rows-operation-new-restore-id', site: SITE, engines: { chromium: chromiumRes, webkit: webkitRes } };
+  writeFileSync(join(OUT_DIR, 'ui-adoption-106b-v4.json'), JSON.stringify(out, null, 2), { mode: 0o600 });
+  console.log('NIGHT_106BU_V4_PASS', JSON.stringify({
+    chromium: {
+      ver: chromiumRes.version,
+      zero: chromiumRes.zeroReload.adopted,
+      zeroOpRow: chromiumRes.zeroReload.durableOperationAfterReopen,
+      two: chromiumRes.twoReload.adopted,
+      twoOpRow: chromiumRes.twoReload.durableOperationAfterReopen,
+      sentinelsSurvived: [chromiumRes.refusals['deck-ledger'].sentinelSurvived, chromiumRes.refusals['source-draft'].sentinelSurvived],
+      measuredRestoreDistinctFromSetup: !chromiumRes.keyedSelfRestore.setupRestoreIds.includes(chromiumRes.keyedSelfRestore.measuredRestoreId),
+      sixProvAllTrue: Object.values(chromiumRes.keyedSelfRestore.sixProvenance).every(Boolean),
+    },
+    webkit: {
+      ver: webkitRes.version,
+      zero: webkitRes.zeroReload.adopted,
+      zeroOpRow: webkitRes.zeroReload.durableOperationAfterReopen,
+      two: webkitRes.twoReload.adopted,
+      twoOpRow: webkitRes.twoReload.durableOperationAfterReopen,
+      sentinelsSurvived: [webkitRes.refusals['deck-ledger'].sentinelSurvived, webkitRes.refusals['source-draft'].sentinelSurvived],
+      measuredRestoreDistinctFromSetup: !webkitRes.keyedSelfRestore.setupRestoreIds.includes(webkitRes.keyedSelfRestore.measuredRestoreId),
+      sixProvAllTrue: Object.values(webkitRes.keyedSelfRestore.sixProvenance).every(Boolean),
+    },
+  }));
+} finally {
+  await srv.close();
+}

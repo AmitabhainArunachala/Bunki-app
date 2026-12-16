@@ -1,0 +1,245 @@
+/**
+ * NIGHT-302P3 Completion-Only Probe for Older Assessment Set `n5-01` (Chromium + WebKit).
+ * Preserves judges/NIGHT-202A/verify-25-older-sets-browser-v2.mjs (ab17eac7) and e0b860c2 untouched.
+ * Addresses coordination/codex-302p-c6.md:
+ *   - No duplicate 25-set sweep; tests `n5-01` full 18-question completion & scoring ONLY.
+ *   - Independently loads `${SITE}/data/mock/sets/n5-01.json` and computes expectedRight for a
+ *     deterministic choice vector (`choiceIndex = qIdx % 4` across all 18 questions) and per-section counts.
+ *   - On every question `1..18`, explicitly waits for the changed question number (`qIdx + 1` of `18`),
+ *     exact question text match against `flat[qIdx].q`, and enabled (`!disabled`) choice button before clicking;
+ *     then explicitly waits for `aria-pressed="true"` and enabled `#mock-next` before advancing.
+ *   - Asserts all 18 distinct questions in order, exact rendered score `actualRight === expectedRight` and
+ *     `actualTotal === 18`, exact 18 `.mock-review-row` items (`expectedRight` right + `18 - expectedRight` wrong),
+ *     non-verdict honesty notice, zero console/page/HTTP>=400/off-origin errors, and clean reload.
+ *
+ * Strictly synthetic, read-only against KAIRO_SITE_DIR, loopback-only, muted.
+ */
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, normalize, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+
+const require = createRequire('@BUNKI_TOOLS@/package.json');
+const { chromium, webkit } = require('playwright-core');
+
+const SITE = resolve(process.env.KAIRO_SITE_DIR || '');
+const OUT_DIR = resolve(process.env.OUT_DIR || '');
+if (!SITE || !existsSync(join(SITE, 'build-identity.json'))) throw new Error('KAIRO_SITE_DIR with build-identity.json required');
+if (!OUT_DIR) throw new Error('OUT_DIR required');
+mkdirSync(OUT_DIR, { recursive: true, mode: 0o700 });
+
+const shaBuf = (buf) => createHash('sha256').update(buf).digest('hex');
+
+const manifestPath = join(SITE, 'build-identity.json');
+const manifestRaw = readFileSync(manifestPath);
+const manifestSha256 = shaBuf(manifestRaw);
+const manifest = JSON.parse(manifestRaw.toString('utf8'));
+
+const setPath = join(SITE, 'data/mock/sets/n5-01.json');
+const setRaw = readFileSync(setPath);
+const setSha256 = shaBuf(setRaw);
+const setData = JSON.parse(setRaw.toString('utf8'));
+assert.equal(setData.setId, 'n5-01');
+
+const flatItems = [];
+for (const section of setData.sections || []) {
+  for (const item of section.items || []) {
+    flatItems.push({ sectionJa: section.title.ja, q: String(item.q), firstLine: String(item.q).split('\n')[0], opts: item.opts, right: item.right });
+  }
+}
+assert.equal(flatItems.length, 18, `n5-01 must contain exactly 18 items, found ${flatItems.length}`);
+const choices = flatItems.map((_, i) => i % 4);
+const expectedRight = flatItems.reduce((n, item, i) => n + (choices[i] === item.right ? 1 : 0), 0);
+const expectedWrong = flatItems.length - expectedRight;
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.gz': 'application/gzip',
+};
+
+function startServer() {
+  const server = createServer((req, res) => {
+    const p = decodeURIComponent((req.url || '/').split('?')[0]);
+    if (p === '/favicon.ico') { res.writeHead(204).end(); return; }
+    const rel = p === '/' ? 'index.html' : p.replace(/^\/+/, '');
+    const file = normalize(join(SITE, rel));
+    if (!file.startsWith(SITE) || !existsSync(file) || !statSync(file).isFile()) {
+      res.writeHead(404).end('not found'); return;
+    }
+    res.writeHead(200, { 'cache-control': 'no-store', 'content-type': MIME[extname(file)] || 'application/octet-stream' });
+    res.end(readFileSync(file));
+  });
+  return new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(0, '127.0.0.1', () => ok({
+      server,
+      origin: `http://127.0.0.1:${server.address().port}`,
+      close: () => new Promise((done) => { server.closeAllConnections?.(); server.close(done); }),
+    }));
+  });
+}
+
+async function runEngine(engineName, browserType, origin) {
+  const browser = await browserType.launch({ headless: true });
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 960, height: 844 }, serviceWorkers: 'block' });
+    const blocked = [];
+    const consoleErrors = [];
+    const pageErrors = [];
+    const httpErrors = [];
+    await ctx.route('**/*', (r) => {
+      const req = r.request();
+      if (new URL(req.url()).origin === origin && req.resourceType() !== 'media') return r.continue();
+      blocked.push(req.resourceType()); return r.abort();
+    });
+    await ctx.addInitScript(() => {
+      if (window.speechSynthesis) window.speechSynthesis.speak = () => {};
+      if (window.HTMLMediaElement) window.HTMLMediaElement.prototype.play = async () => {};
+    });
+    const page = await ctx.newPage();
+    page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+    page.on('pageerror', (e) => pageErrors.push(String(e)));
+    page.on('response', (r) => { if (r.status() >= 400) httpErrors.push(`${r.status()} ${r.url()}`); });
+
+    await page.goto(`${origin}/index.html?entry=shelf&ui=bi`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 20000 });
+    const toggle = page.locator('#shelf-tools-toggle');
+    await toggle.waitFor({ state: 'visible', timeout: 10000 });
+    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+    await page.locator('#shelf-tools-panel').waitFor({ state: 'visible', timeout: 10000 });
+    await page.locator('#mock-link').click();
+    await page.waitForSelector('.assessment-room #exam-legacy', { timeout: 10000 });
+    await page.click('#exam-legacy');
+    await page.waitForSelector('[data-mock-set="n5-01"]', { timeout: 15000 });
+    await page.click('[data-mock-set="n5-01"]');
+
+    const seenQuestions = [];
+    for (let i = 0; i < flatItems.length; i += 1) {
+      const qNum = i + 1;
+      const choice = choices[i];
+      const expectedFirstLine = flatItems[i].firstLine;
+
+      // Explicitly wait for changed question number, matching question line, AND enabled choice button:
+      await page.waitForFunction(
+        ({ qNum, choice, expectedFirstLine }) => {
+          const text = document.querySelector('#app main')?.innerText || '';
+          const hasNum = text.includes(`Question ${qNum} of 18`) || text.includes(`${qNum} / 18 問`);
+          const qLine = (document.querySelector('.mock-q-line')?.textContent || '').trim();
+          const btn = document.querySelector(`[data-mock-opt="${choice}"]`);
+          return hasNum && qLine === expectedFirstLine && Boolean(btn) && !btn.disabled && btn.getAttribute('aria-pressed') === 'false';
+        },
+        { qNum, choice, expectedFirstLine },
+        { timeout: 15000 },
+      );
+
+      const observedLine = await page.evaluate(() => (document.querySelector('.mock-q-line')?.textContent || '').trim());
+      seenQuestions.push({ qNum, choice, right: flatItems[i].right, line: observedLine });
+
+      await page.locator(`[data-mock-opt="${choice}"]`).click();
+
+      // Explicitly wait for selection commit (aria-pressed="true") and enabled #mock-next button:
+      await page.waitForFunction(
+        ({ choice }) => {
+          const btn = document.querySelector(`[data-mock-opt="${choice}"]`);
+          const next = document.querySelector('#mock-next');
+          return Boolean(btn) && btn.getAttribute('aria-pressed') === 'true' && !btn.disabled && Boolean(next) && !next.disabled;
+        },
+        { choice },
+        { timeout: 15000 },
+      );
+
+      await page.locator('#mock-next').click();
+    }
+
+    // Explicitly wait for submitted results screen (.mock-review + h1.view-title score):
+    await page.waitForSelector('.mock-review', { timeout: 15000 });
+    await page.waitForFunction(() => {
+      const title = (document.querySelector('#app main h1.view-title')?.textContent || '').trim();
+      return /^\d+\s*(?:\/|of)\s*18$/.test(title) && document.querySelectorAll('.mock-review-row').length === 18;
+    }, null, { timeout: 15000 });
+
+    const rendered = await page.evaluate(() => {
+      const title = (document.querySelector('#app main h1.view-title')?.textContent || '').trim();
+      const reviewRows = document.querySelectorAll('.mock-review-row').length;
+      const rightMarks = document.querySelectorAll('.mock-review-row .lesson-enroll-mark.right').length;
+      const wrongMarks = document.querySelectorAll('.mock-review-row .lesson-enroll-mark.wrong').length;
+      const gloss = (document.querySelector('#app main p.gloss')?.textContent || '').trim();
+      const summaryLine = (document.querySelector('#app main p.card-kind')?.textContent || '').trim();
+      return { title, reviewRows, rightMarks, wrongMarks, gloss, summaryLine };
+    });
+
+    const m = rendered.title.match(/^(\d+)\s*(?:\/|of)\s*(\d+)$/);
+    assert.ok(m, `unexpected score title: ${rendered.title}`);
+    const actualRight = Number(m[1]);
+    const actualTotal = Number(m[2]);
+
+    assert.equal(seenQuestions.length, 18);
+    assert.equal(new Set(seenQuestions.map((x) => `${x.qNum}:${x.line}`)).size, 18, 'all 18 questions must be distinct');
+    assert.equal(actualTotal, 18);
+    assert.equal(actualRight, expectedRight, `rendered score ${actualRight} !== independently computed expectedRight ${expectedRight}`);
+    assert.equal(rendered.reviewRows, 18);
+    assert.equal(rendered.rightMarks, expectedRight);
+    assert.equal(rendered.wrongMarks, expectedWrong);
+    assert.match(rendered.gloss, /practice rather than a N5 readiness score|合否や習熟度の判定には使わない/u);
+
+    // Reload clean check
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 20000 });
+
+    assert.deepEqual(pageErrors, []);
+    assert.deepEqual(consoleErrors, []);
+    assert.deepEqual(httpErrors, []);
+    assert.deepEqual(blocked, []);
+
+    return {
+      engine: engineName,
+      version: browser.version(),
+      distinctQuestionsVerified: seenQuestions.length,
+      expectedRight,
+      expectedWrong,
+      actualRight,
+      actualTotal,
+      scoreExactMatch: actualRight === expectedRight && actualTotal === 18,
+      reviewRows: rendered.reviewRows,
+      rightMarks: rendered.rightMarks,
+      wrongMarks: rendered.wrongMarks,
+      title: rendered.title,
+      summaryLine: rendered.summaryLine,
+      gloss: rendered.gloss,
+      errors: { page: pageErrors.length, console: consoleErrors.length, http: httpErrors.length, blocked: blocked.length },
+    };
+  } finally {
+    await browser.close();
+  }
+}
+
+const srv = await startServer();
+try {
+  const chromiumRes = await runEngine('chromium', chromium, srv.origin);
+  const webkitRes = await runEngine('webkit', webkit, srv.origin);
+  const report = {
+    timestamp: new Date().toISOString(),
+    ticket: 'NIGHT-302P3-n5-01-completion',
+    site: SITE,
+    gitSha: manifest.gitSha,
+    artifactSha256: manifest.artifactSha256,
+    manifestSha256,
+    setId: 'n5-01',
+    setSha256,
+    choices,
+    expectedRight,
+    expectedWrong,
+    engines: { chromium: chromiumRes, webkit: webkitRes },
+  };
+  writeFileSync(join(OUT_DIR, 'n5-01-completion-301.json'), JSON.stringify(report, null, 2), { mode: 0o600 });
+  console.log('NIGHT_302P3_N5_01_COMPLETION_PASS', JSON.stringify({
+    expected: `${expectedRight}/18`,
+    chromium: { ver: chromiumRes.version, title: chromiumRes.title, q: chromiumRes.distinctQuestionsVerified, exact: chromiumRes.scoreExactMatch, marks: [chromiumRes.rightMarks, chromiumRes.wrongMarks] },
+    webkit: { ver: webkitRes.version, title: webkitRes.title, q: webkitRes.distinctQuestionsVerified, exact: webkitRes.scoreExactMatch, marks: [webkitRes.rightMarks, webkitRes.wrongMarks] },
+  }));
+} finally {
+  await srv.close();
+}

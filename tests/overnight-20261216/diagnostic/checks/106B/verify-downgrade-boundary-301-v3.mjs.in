@@ -1,0 +1,277 @@
+/**
+ * NIGHT-302P Identified Clean-Comparator Downgrade Boundary Check v3 (Chromium + WebKit persistent profiles).
+ * Preserves v1 (9af4f0aa) and v2 (1c75a165) untouched (which used reference-only site-main-62ab).
+ * Addresses coordination/codex-302p-downgrade.md:
+ *   - Compares frozen NIGHT-301 (`b671d6e636ec`, `312b2014...`, `6178ba67...`, `record-core.mjs` `63f80beb...`)
+ *     exclusively against the clean identified main `v1.2.3` build `proof/codex/101/main/site`
+ *     (`62abd35423f5`, `build-identity.json` `02ceb42b...`, `artifactSha256` `815f03c4...`, `record-core.mjs` `257065eb...`).
+ *   - Verifies EVERY regular file listed in BOTH `build-identity.json` manifests (exact byte count + SHA-256)
+ *     at startup before launching any browser!
+ *   - Exercises Path A (uninteracted first boot on frozen 301 -> downgrade to identified v1.2.3 -> reopen frozen 301)
+ *     and Path B (identified v1.2.3 seeded turn -> upgrade frozen 301 -> downgrade identified v1.2.3 -> reopen frozen 301)
+ *     in BOTH Chromium and WebKit persistent profiles (loopback-only, muted, zero off-origin requests).
+ *   - Preserves NIGHT-202B same-store downgrade refusal hold; never advises clearing site storage.
+ */
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, normalize, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+
+const require = createRequire('@BUNKI_TOOLS@/package.json');
+const { chromium, webkit } = require('playwright-core');
+
+const FROZEN_SITE = resolve(process.env.KAIRO_SITE_DIR || '');
+const MAIN_SITE = resolve(process.env.MAIN_SITE_DIR || '@MAIN_AUDIT_SITE@');
+const OUT_DIR = resolve(process.env.OUT_DIR || '');
+if (!FROZEN_SITE || !existsSync(join(FROZEN_SITE, 'build-identity.json'))) throw new Error('KAIRO_SITE_DIR with build-identity.json required');
+if (!MAIN_SITE || !existsSync(join(MAIN_SITE, 'build-identity.json'))) throw new Error('MAIN_SITE_DIR with build-identity.json required');
+if (!OUT_DIR) throw new Error('OUT_DIR required');
+mkdirSync(OUT_DIR, { recursive: true, mode: 0o700 });
+
+const shaBuf = (buf) => createHash('sha256').update(buf).digest('hex');
+const shaStr = (v) => createHash('sha256').update(typeof v === 'string' ? v : JSON.stringify(v)).digest('hex');
+
+function verifySiteManifest(siteDir, expectedManifestSha, expectedArtifactSha, expectedGitSha, expectedRecordCoreSha) {
+  const mfPath = join(siteDir, 'build-identity.json');
+  const mfRaw = readFileSync(mfPath);
+  const mfSha = shaBuf(mfRaw);
+  assert.equal(mfSha, expectedManifestSha, `${siteDir}: build-identity.json sha256 mismatch`);
+  const mf = JSON.parse(mfRaw.toString('utf8'));
+  assert.equal(mf.gitSha, expectedGitSha, `${siteDir}: gitSha mismatch`);
+  assert.equal(mf.sourceDirty, false, `${siteDir}: sourceDirty must be false`);
+  assert.equal(mf.artifactSha256, expectedArtifactSha, `${siteDir}: artifactSha256 mismatch`);
+  const rcSha = shaBuf(readFileSync(join(siteDir, 'modules/record-core.mjs')));
+  assert.equal(rcSha, expectedRecordCoreSha, `${siteDir}: modules/record-core.mjs sha256 mismatch`);
+  assert.ok(Array.isArray(mf.files) && mf.files.length > 0, `${siteDir}: manifest files list required`);
+  let verifiedFiles = 0;
+  for (const entry of mf.files) {
+    const full = join(siteDir, entry.path);
+    const data = readFileSync(full);
+    assert.equal(data.length, entry.bytes, `${siteDir}/${entry.path}: byte length mismatch`);
+    assert.equal(shaBuf(data), entry.sha256, `${siteDir}/${entry.path}: sha256 mismatch`);
+    verifiedFiles += 1;
+  }
+  return {
+    siteDir,
+    buildId: mf.buildId,
+    gitSha: mf.gitSha,
+    manifestSha256: mfSha,
+    artifactSha256: mf.artifactSha256,
+    recordCoreSha256: rcSha,
+    verifiedFiles,
+  };
+}
+
+const frozenVerified = verifySiteManifest(
+  FROZEN_SITE,
+  '312b201414056d27425c5794b4029885de64bc6f34296b1a55e35af67be7b018',
+  '6178ba67911e8aaae76ff4984cfb7308f58adf5803eb7ed9a43632d83c1a9ba4',
+  'b671d6e636eca1505cfa785bd84931b7ee1c1f17',
+  '63f80beb7d583c129f9b842d8ef5266c8dd03496f93dcebcb4aeb266e16891cb',
+);
+const mainVerified = verifySiteManifest(
+  MAIN_SITE,
+  '02ceb42ba9e7f01287e5d1d4da17f004925b2b297884fd32759b7bf55da93da2',
+  '815f03c443794ceaa29b29b68f854fa20365f387b2e29ac140b484ab408e6f98',
+  '62abd35423f52590e18b29d3783dc6de7544b8c3',
+  '257065eb60b2ed0cf8c1043d1e71764b8b9dc04977db830b61025854e26d2b9e',
+);
+
+const MIME = {
+  '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+  '.html': 'text/html', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff',
+  '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.webp': 'image/webp',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.avif': 'image/avif',
+};
+
+let activeRoot = FROZEN_SITE;
+const server = createServer((req, res) => {
+  const href = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+  if (href === '/favicon.ico') { res.writeHead(204).end(); return; }
+  const rel = href === '/' ? 'index.html' : href.replace(/^\/+/, '');
+  const file = normalize(join(activeRoot, rel));
+  if (!file.startsWith(activeRoot) || !existsSync(file) || !statSync(file).isFile()) {
+    res.writeHead(404).end('not found'); return;
+  }
+  res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
+  res.end(readFileSync(file));
+});
+
+async function inspectIdb(page) {
+  return page.evaluate(async () => {
+    const bindingText = localStorage.getItem('kairo-local-record-binding-v1');
+    const binding = bindingText ? JSON.parse(bindingText) : null;
+    const alertEl = document.querySelector('#store-alert');
+    const alertVisible = Boolean(alertEl && alertEl.getClientRects().length);
+    const alertText = (alertEl?.textContent || '').trim();
+    if (!binding?.databaseName) {
+      return { hasBinding: false, alertVisible, alertText, rows: [], meta: [], ready: document.body.dataset.ready || '' };
+    }
+    const db = await new Promise((done, fail) => {
+      const req = indexedDB.open(binding.databaseName);
+      req.onsuccess = () => done(req.result);
+      req.onerror = () => fail(req.error);
+    });
+    try {
+      const readAll = (store) => new Promise((done, fail) => {
+        if (!db.objectStoreNames.contains(store)) return done([]);
+        const tx = db.transaction(store, 'readonly');
+        const r = tx.objectStore(store).getAll();
+        tx.oncomplete = () => done(r.result);
+        tx.onabort = () => fail(tx.error);
+      });
+      const rows = await readAll('kairo_replication_rows');
+      const meta = await readAll('kairo_replication_meta');
+      const docs = rows
+        .filter((r) => r.kind === 'document' && typeof r.text === 'string')
+        .map((r) => { try { return JSON.parse(r.text); } catch { return null; } })
+        .filter(Boolean);
+      const cmdTypes = docs
+        .filter((d) => d.collection === 'kairo:record-host-commands')
+        .map((d) => d.value?.type)
+        .filter(Boolean);
+      const recordDoc = docs.find((d) => d.collection === 'learner-record' && d.id === 'current')?.value || null;
+      const archiveDoc = docs.find((d) => d.collection === 'learner-archive' && d.id === 'current')?.value || null;
+      return {
+        hasBinding: true,
+        databaseName: binding.databaseName,
+        ready: document.body.dataset.ready || '',
+        alertVisible,
+        alertText: alertText.slice(0, 160),
+        rowCount: rows.length,
+        cmdTypes,
+        takenCount: Array.isArray(recordDoc?.taken) ? recordDoc.taken.length : 0,
+        archiveTurnCount: Array.isArray(archiveDoc?.turns) ? archiveDoc.turns.length : 0,
+        rowsCanonical: JSON.stringify(rows),
+        metaCanonical: JSON.stringify(meta),
+      };
+    } finally {
+      db.close();
+    }
+  });
+}
+
+async function openStep(browserType, profileDir, origin, rootDir, { seedTurn = false, waitMs = 1500 } = {}) {
+  activeRoot = rootDir;
+  const ctx = await browserType.launchPersistentContext(profileDir, {
+    headless: true,
+    viewport: { width: 960, height: 844 },
+    serviceWorkers: 'block',
+  });
+  const blocked = [];
+  const pageErrors = [];
+  await ctx.route('**/*', (r) => {
+    const req = r.request();
+    if (new URL(req.url()).origin === origin && req.resourceType() !== 'media') return r.continue();
+    blocked.push(req.resourceType()); return r.abort();
+  });
+  await ctx.addInitScript(() => {
+    if (window.speechSynthesis) window.speechSynthesis.speak = () => {};
+    if (window.HTMLMediaElement) window.HTMLMediaElement.prototype.play = async () => {};
+  });
+  try {
+    const page = ctx.pages()[0] || await ctx.newPage();
+    page.on('pageerror', (e) => pageErrors.push(String(e)));
+    await page.goto(`${origin}/index.html?entry=shelf&ui=bi`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 20000 });
+    await page.waitForTimeout(waitMs);
+    if (seedTurn) {
+      const ok = await page.evaluate(() => window.__KAIRO_AI__.__seed({ surface: 'chat', role: 'user', content: 'v1.2.3 identified synthetic turn before upgrade', model: 'fixture', ts: 1700000500000 }));
+      assert.equal(ok, true);
+      await page.waitForTimeout(800);
+    }
+    const snap = await inspectIdb(page);
+    assert.deepEqual(blocked, []);
+    return {
+      ready: snap.ready,
+      hasBinding: snap.hasBinding,
+      databaseName: snap.databaseName || null,
+      alertVisible: snap.alertVisible,
+      alertText: snap.alertText,
+      rowCount: snap.rowCount ?? 0,
+      cmdTypes: snap.cmdTypes ?? [],
+      takenCount: snap.takenCount ?? 0,
+      archiveTurnCount: snap.archiveTurnCount ?? 0,
+      rowsSha256: snap.rowsCanonical ? shaStr(snap.rowsCanonical) : null,
+      metaSha256: snap.metaCanonical ? shaStr(snap.metaCanonical) : null,
+      pageErrors,
+      blocked,
+    };
+  } finally {
+    await ctx.close();
+  }
+}
+
+async function runEngine(engineName, browserType, origin) {
+  const profA = join(OUT_DIR, `profile-a-${engineName}`);
+  mkdirSync(profA, { recursive: true, mode: 0o700 });
+  const a1Frozen = await openStep(browserType, profA, origin, FROZEN_SITE, { waitMs: 1800 });
+  assert.ok(a1Frozen.cmdTypes.includes('journey.lifecycle/1'), `${engineName} Path A: frozen boot writes journey.lifecycle/1`);
+  assert.equal(a1Frozen.alertVisible, false);
+
+  const a2Downgrade = await openStep(browserType, profA, origin, MAIN_SITE, { waitMs: 1500 });
+  assert.equal(a2Downgrade.alertVisible, true, `${engineName} Path A: identified v1.2.3 downgrade must show alert`);
+  assert.equal(a2Downgrade.rowsSha256, a1Frozen.rowsSha256, `${engineName} Path A: IDB rows byte-identical at refusal`);
+  assert.equal(a2Downgrade.metaSha256, a1Frozen.metaSha256, `${engineName} Path A: IDB meta byte-identical at refusal`);
+
+  const a3Reopen = await openStep(browserType, profA, origin, FROZEN_SITE, { waitMs: 1500 });
+  assert.equal(a3Reopen.alertVisible, false, `${engineName} Path A: reopen clears alert`);
+  assert.equal(a3Reopen.rowsSha256, a1Frozen.rowsSha256);
+  assert.equal(a3Reopen.metaSha256, a1Frozen.metaSha256);
+
+  const profB = join(OUT_DIR, `profile-b-${engineName}`);
+  mkdirSync(profB, { recursive: true, mode: 0o700 });
+  const b1Main = await openStep(browserType, profB, origin, MAIN_SITE, { seedTurn: true, waitMs: 1200 });
+  assert.equal(b1Main.alertVisible, false);
+  assert.equal(b1Main.archiveTurnCount, 1);
+
+  const b2Upgrade = await openStep(browserType, profB, origin, FROZEN_SITE, { waitMs: 1800 });
+  assert.equal(b2Upgrade.alertVisible, false);
+  assert.equal(b2Upgrade.archiveTurnCount, 1);
+  assert.ok(b2Upgrade.cmdTypes.includes('journey.lifecycle/1'));
+
+  const b3Downgrade = await openStep(browserType, profB, origin, MAIN_SITE, { waitMs: 1500 });
+  assert.equal(b3Downgrade.alertVisible, true);
+  assert.equal(b3Downgrade.archiveTurnCount, 1);
+  assert.equal(b3Downgrade.rowsSha256, b2Upgrade.rowsSha256);
+  assert.equal(b3Downgrade.metaSha256, b2Upgrade.metaSha256);
+
+  const b4Reopen = await openStep(browserType, profB, origin, FROZEN_SITE, { waitMs: 1500 });
+  assert.equal(b4Reopen.alertVisible, false);
+  assert.equal(b4Reopen.archiveTurnCount, 1);
+  assert.equal(b4Reopen.rowsSha256, b2Upgrade.rowsSha256);
+  assert.equal(b4Reopen.metaSha256, b2Upgrade.metaSha256);
+
+  return { pathA: { a1Frozen, a2Downgrade, a3Reopen }, pathB: { b1Main, b2Upgrade, b3Downgrade, b4Reopen } };
+}
+
+await new Promise((ok, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', ok); });
+const origin = `http://127.0.0.1:${server.address().port}`;
+try {
+  const chromiumRes = await runEngine('chromium', chromium, origin);
+  const webkitRes = await runEngine('webkit', webkit, origin);
+  const report = {
+    timestamp: new Date().toISOString(),
+    version: 'v3-identified-62abd354-chromium-and-webkit',
+    frozenVerified,
+    mainVerified,
+    engines: { chromium: chromiumRes, webkit: webkitRes },
+    holdStillActive: 'NIGHT-202B same-store downgrade refusal remains observed; no rollback claim',
+  };
+  writeFileSync(join(OUT_DIR, 'downgrade-boundary-301-v3.json'), JSON.stringify(report, null, 2), { mode: 0o600 });
+  const sum = (r) => ({
+    pathA: { lifecycleWritten: true, downgradeAlert: r.pathA.a2Downgrade.alertVisible, idbStable: r.pathA.a2Downgrade.rowsSha256 === r.pathA.a1Frozen.rowsSha256, reopenClean: !r.pathA.a3Reopen.alertVisible },
+    pathB: { archive: [r.pathB.b1Main.archiveTurnCount, r.pathB.b2Upgrade.archiveTurnCount, r.pathB.b3Downgrade.archiveTurnCount, r.pathB.b4Reopen.archiveTurnCount], downgradeAlert: r.pathB.b3Downgrade.alertVisible, idbStable: r.pathB.b3Downgrade.rowsSha256 === r.pathB.b2Upgrade.rowsSha256, reopenClean: !r.pathB.b4Reopen.alertVisible },
+  });
+  console.log('NIGHT_302P_DOWNGRADE_V3_PASS', JSON.stringify({
+    frozenFilesVerified: frozenVerified.verifiedFiles,
+    mainFilesVerified: mainVerified.verifiedFiles,
+    chromium: sum(chromiumRes),
+    webkit: sum(webkitRes),
+  }));
+} finally {
+  server.closeAllConnections?.();
+  await new Promise((done) => server.close(done));
+}

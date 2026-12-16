@@ -1,0 +1,446 @@
+/**
+ * NIGHT-106BU Hardened Five-Stage Keyed Self-Restore + Fresh-Install Reload Companion (v1 on frozen NIGHT-301).
+ * Preserves all earlier NIGHT-106K scripts untouched.
+ *   - Enforces single explicit dialog owner (asserts listenerCount('dialog') === 0 before & after),
+ *     validates exact dialog text, count === 1, and clean removal.
+ *   - Distinguishes the measured self-restore strictly by NEW command IDs not present in preExport AND
+ *     committedRevision > preExport.revision, asserting newRestoreCmds.length === 1 and newRetireCmds.length === 1.
+ *   - Hard-asserts all 6/6 retired provenance fields and non-absent measured phases so a missing phase can NEVER pass.
+ *
+ * Strictly synthetic, read-only against KAIRO_SITE_DIR, Chromium + WebKit sequential, loopback-only, muted.
+ */
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, normalize, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+
+const require = createRequire('@BUNKI_TOOLS@/package.json');
+const { chromium, webkit } = require('playwright-core');
+
+const WT = resolve(process.env.BUNKI_WT || '@BUNKI_301@');
+const SITE = resolve(process.env.KAIRO_SITE_DIR || '');
+const OUT_DIR = resolve(process.env.OUT_DIR || '');
+if (!SITE || !existsSync(join(SITE, 'index.html'))) throw new Error('KAIRO_SITE_DIR required');
+if (!OUT_DIR) throw new Error('OUT_DIR required');
+mkdirSync(OUT_DIR, { recursive: true, mode: 0o700 });
+
+const { readAppRecordSnapshot } = await import(pathToFileURL(join(WT, 'prototypes/corridor/tools/record-test-support.mjs')).href);
+const { hasOnlyFirstJourney } = await import(pathToFileURL(join(SITE, 'record-controller.mjs')).href);
+const { encodeLocalJson } = await import(pathToFileURL(join(SITE, 'modules/record-core.mjs')).href);
+
+const sha = (text) => createHash('sha256').update(text).digest('hex');
+
+function canonicalValue(val) {
+  if (val === null || typeof val !== 'object') return val;
+  if (Array.isArray(val)) return val.map(canonicalValue);
+  const out = {};
+  for (const k of Object.keys(val).sort()) out[k] = canonicalValue(val[k]);
+  return out;
+}
+function canonicalSha(val) { return sha(JSON.stringify(canonicalValue(val))); }
+
+function keyedSummary(obj) {
+  if (!obj || typeof obj !== 'object') return { keys: [], digests: {}, fullSha: canonicalSha(obj) };
+  const keys = Object.keys(obj).sort();
+  const digests = {};
+  for (const k of keys) digests[k] = canonicalSha(obj[k]);
+  return { keys, digests, fullSha: canonicalSha(obj) };
+}
+
+function diffKeyed(aSummary, bSummary) {
+  const allKeys = [...new Set([...aSummary.keys, ...bSummary.keys])].sort();
+  const added = [], removed = [], changed = [], identical = [];
+  for (const k of allKeys) {
+    const inA = Object.hasOwn(aSummary.digests, k);
+    const inB = Object.hasOwn(bSummary.digests, k);
+    if (!inA && inB) added.push(k);
+    else if (inA && !inB) removed.push(k);
+    else if (aSummary.digests[k] !== bSummary.digests[k]) changed.push(k);
+    else identical.push(k);
+  }
+  const changedOutsideM4Journey = [...added, ...removed, ...changed].filter((k) => k !== 'm4Journey');
+  return {
+    equal: added.length === 0 && removed.length === 0 && changed.length === 0,
+    added, removed, changed, changedOutsideM4Journey,
+    identicalCount: identical.length, totalKeys: allKeys.length,
+  };
+}
+
+function extractMigrationId(snap) {
+  for (const row of snap.rows || []) {
+    try {
+      const parsed = JSON.parse(row.text);
+      if (typeof parsed?.migrationId === 'string' && parsed.migrationId) return parsed.migrationId;
+      if (row.kind === 'migration' && typeof parsed?.id === 'string' && parsed.id) return parsed.id;
+    } catch { /* ignore */ }
+  }
+  return null;
+}
+
+function summarizeSnapshot(snap) {
+  const commands = (snap.documents || [])
+    .filter((d) => d.collection === 'kairo:record-host-commands')
+    .map((d) => ({
+      id: d.id,
+      type: d.value?.type ?? null,
+      beforeRevision: d.value?.beforeRevision ?? null,
+      committedRevision: d.value?.committedRevision ?? null,
+      recordSha256: d.value?.recordSha256 ?? null,
+      archiveSha256: d.value?.archiveSha256 ?? null,
+      journey: d.value?.journey ? {
+        action: d.value.journey.action ?? null,
+        journeyId: d.value.journey.journeyId ?? null,
+        generation: d.value.journey.generation ?? null,
+        rootSha256: d.value.journey.rootSha256 ?? null,
+      } : null,
+    }))
+    .sort((a, b) => (a.committedRevision ?? 0) - (b.committedRevision ?? 0));
+
+  const j = snap.record?.m4Journey || null;
+  const journeyMeta = j ? {
+    id: j.id ?? null,
+    generation: j.generation ?? null,
+    revision: j.revision ?? null,
+    rootEncodedSha256: encodeLocalJson(j).sha256,
+    retired: j.retired ? {
+      id: j.retired.id ?? null,
+      generation: j.retired.generation ?? null,
+      hash: j.retired.hash ?? null,
+      restore: j.retired.restore ?? null,
+      keys: Object.keys(j.retired).sort(),
+    } : null,
+  } : null;
+
+  return {
+    revision: snap.revision,
+    documentCount: (snap.documents || []).length,
+    rowKinds: [...new Set((snap.rows || []).map((r) => r.kind))].sort(),
+    migrationId: extractMigrationId(snap),
+    recordKeyed: keyedSummary(snap.record),
+    archiveKeyed: keyedSummary(snap.archive),
+    commands,
+    journeyMeta,
+  };
+}
+
+const MIME = {
+  '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+  '.html': 'text/html', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff',
+  '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.webp': 'image/webp',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.avif': 'image/avif',
+};
+
+function startSiteServer() {
+  const server = createServer((req, res) => {
+    const href = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+    if (href === '/favicon.ico') { res.writeHead(204).end(); return; }
+    const rel = href === '/' ? 'index.html' : href.replace(/^\/+/, '');
+    const file = normalize(join(SITE, rel));
+    if (!file.startsWith(SITE) || !existsSync(file) || !statSync(file).isFile()) {
+      res.writeHead(404).end('not found'); return;
+    }
+    res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
+    res.end(readFileSync(file));
+  });
+  return new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(0, '127.0.0.1', () => ok({
+      server, origin: `http://127.0.0.1:${server.address().port}`,
+      close: () => new Promise((done) => { server.closeAllConnections?.(); server.close(done); }),
+    }));
+  });
+}
+
+async function waitForReady(page) {
+  await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 20000 });
+}
+
+async function waitForInitialLifecycle(page) {
+  const end = Date.now() + 12000;
+  while (Date.now() < end) {
+    const snap = await readAppRecordSnapshot(page);
+    const cmds = (snap.documents || []).filter((d) => d.collection === 'kairo:record-host-commands');
+    if (snap.revision >= 4 && cmds.length > 0) return snap;
+    await page.waitForTimeout(100);
+  }
+  throw new Error('initial journey.lifecycle/1 command not observed');
+}
+
+async function waitBoundedSettle(page, targetMinRev = null, maxMs = 2500) {
+  const start = Date.now();
+  let lastSnap = await readAppRecordSnapshot(page);
+  let lastRev = lastSnap.revision;
+  let stableSince = Date.now();
+  while (Date.now() - start < maxMs) {
+    await page.waitForTimeout(150);
+    const snap = await readAppRecordSnapshot(page);
+    if (snap.revision !== lastRev) {
+      lastRev = snap.revision; lastSnap = snap; stableSince = Date.now();
+    } else {
+      lastSnap = snap;
+      if (targetMinRev !== null && snap.revision >= targetMinRev && Date.now() - stableSince >= 450) {
+        return { snap, settledAtMs: Date.now() - start };
+      }
+      if (targetMinRev === null && Date.now() - stableSince >= 900) {
+        return { snap, settledAtMs: Date.now() - start };
+      }
+    }
+  }
+  return { snap: lastSnap, settledAtMs: Date.now() - start };
+}
+
+async function runEngine(engineName, browserType, origin) {
+  const browser = await browserType.launch({ headless: true });
+  const result = { engine: engineName, version: browser.version(), pageErrors: [], blocked: [] };
+  try {
+    // === PART 1: SELF-CONTROL 5-STAGE KEYED COMPARISON WITH NEW COMMAND ID SPECIFICITY ===
+    {
+      const ctx = await browser.newContext({ viewport: { width: 960, height: 844 }, serviceWorkers: 'block' });
+      await ctx.route('**/*', (r) => {
+        const req = r.request();
+        if (new URL(req.url()).origin === origin && req.resourceType() !== 'media') return r.continue();
+        result.blocked.push(req.resourceType()); return r.abort();
+      });
+      await ctx.addInitScript(() => {
+        window.__noSound = 0;
+        if (window.speechSynthesis) window.speechSynthesis.speak = () => { window.__noSound++; };
+        if (window.HTMLMediaElement) window.HTMLMediaElement.prototype.play = async () => { window.__noSound++; };
+      });
+      const page = await ctx.newPage();
+      page.on('pageerror', (e) => result.pageErrors.push(String(e)));
+
+      await page.goto(`${origin}/?entry=shelf&ui=bi`, { waitUntil: 'domcontentloaded' });
+      await waitForReady(page);
+      if (!(await page.locator('#import-file').count())) await page.locator('#tray, #tab-today').click();
+      await waitForInitialLifecycle(page);
+
+      assert.equal(await page.evaluate(() =>
+        window.__KAIRO_AI__.__seed({ surface: 'chat', role: 'user', content: 'Destination archive before confirmation.', model: 'fixture', ts: 1699900000000 }),
+      ), true);
+      const exportFile = await page.evaluate(() => window.__KAIRO_AI__.exportRecord());
+      const exportedObj = JSON.parse(exportFile.text);
+      const preExport = summarizeSnapshot(await readAppRecordSnapshot(page));
+      const preExportCmdIds = new Set(preExport.commands.map((c) => c.id));
+
+      // Single explicit dialog owner with cleanup verification:
+      assert.equal(page.listenerCount('dialog'), 0);
+      const dialogs = [];
+      let dialogErr = null;
+      const onDialog = async (d) => {
+        try {
+          dialogs.push({ type: d.type(), message: d.message() });
+          assert.equal(d.type(), 'confirm');
+          assert.match(d.message(), /replaces the current record|現在の記録を置き換えます/u);
+          await d.accept();
+        } catch (err) {
+          dialogErr = err;
+          await d.dismiss().catch(() => {});
+        }
+      };
+      page.on('dialog', onDialog);
+      assert.equal(page.listenerCount('dialog'), 1);
+      try {
+        await page.evaluate(() => { window.__previousImportDocument = true; });
+        await page.locator('#import-file').setInputFiles({
+          name: 'check-record.json', mimeType: 'application/json', buffer: Buffer.from(exportFile.text),
+        });
+        try {
+          await page.waitForFunction(() => !window.__previousImportDocument || !document.querySelector('#import-file')?.value, null, { timeout: 20000 });
+        } catch (e) { if (!/navigation|context.+destroyed/i.test(e.message)) throw e; }
+        await page.waitForFunction(
+          () => !window.__previousImportDocument || document.querySelector('#record-portability-status')?.textContent || document.querySelector('#store-alert')?.textContent,
+          null, { timeout: 14000 },
+        );
+        if (dialogErr) throw dialogErr;
+      } finally {
+        page.off('dialog', onDialog);
+        assert.equal(page.listenerCount('dialog'), 0);
+      }
+      assert.equal(dialogs.length, 1, 'must observe exact 1 confirm dialog on self-restore');
+      await waitForReady(page);
+
+      const afterRestoreImmediate = summarizeSnapshot(await readAppRecordSnapshot(page));
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitForReady(page);
+      const reload1DomReady = summarizeSnapshot(await readAppRecordSnapshot(page));
+      const r1Settle = await waitBoundedSettle(page, afterRestoreImmediate.revision + 1, 3000);
+      const reload1Settled = summarizeSnapshot(r1Settle.snap);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitForReady(page);
+      const r2Settle = await waitBoundedSettle(page, null, 2000);
+      const reload2Settled = summarizeSnapshot(r2Settle.snap);
+
+      const exportedRecordKeyed = keyedSummary(exportedObj.record);
+      const exportedArchiveKeyed = keyedSummary(exportedObj.archive);
+
+      // Strictly distinguish NEW commands committed after preExport:
+      const newCmds = reload1Settled.commands.filter((c) => !preExportCmdIds.has(c.id) && (c.committedRevision ?? 0) > preExport.revision);
+      const newRestores = newCmds.filter((c) => c.type === 'host.restore/1' || c.type === 'host.restore/2');
+      assert.equal(newRestores.length, 1, `expected exact 1 new host.restore command, got ${newRestores.length}`);
+      const restoreCmd = newRestores[0];
+      const newRetires = newCmds.filter((c) => c.type === 'journey.lifecycle/1' && c.journey?.action === 'retire-generation' && (c.committedRevision ?? 0) > (restoreCmd.committedRevision ?? 0));
+      assert.equal(newRetires.length, 1, `expected exact 1 new retire-generation command after restore, got ${newRetires.length}`);
+      const retireCmd = newRetires[0];
+
+      const ret = reload1Settled.journeyMeta?.retired;
+      assert.ok(ret, 'retired metadata must be present after settle');
+      const retiredProvenanceExact = {
+        action: retireCmd.journey.action,
+        retiredIdMatchesPreExport: ret.id === preExport.journeyMeta?.id,
+        retiredGenerationMatchesPreExport: ret.generation === preExport.journeyMeta?.generation,
+        retiredHashMatchesPreExportRoot: ret.hash === preExport.journeyMeta?.rootEncodedSha256,
+        retiredRestoreMatchesHostRestoreId: ret.restore === restoreCmd.id,
+        newActiveRootIdDistinct: reload1Settled.journeyMeta?.id !== preExport.journeyMeta?.id,
+        newGenerationDistinct: reload1Settled.journeyMeta?.generation !== preExport.journeyMeta?.generation,
+      };
+      assert.equal(retiredProvenanceExact.action, 'retire-generation');
+      assert.deepEqual(
+        [
+          retiredProvenanceExact.retiredIdMatchesPreExport,
+          retiredProvenanceExact.retiredGenerationMatchesPreExport,
+          retiredProvenanceExact.retiredHashMatchesPreExportRoot,
+          retiredProvenanceExact.retiredRestoreMatchesHostRestoreId,
+          retiredProvenanceExact.newActiveRootIdDistinct,
+          retiredProvenanceExact.newGenerationDistinct,
+        ],
+        [true, true, true, true, true, true],
+      );
+
+      const diffSettled = diffKeyed(exportedRecordKeyed, reload1Settled.recordKeyed);
+      const diffR1R2 = diffKeyed(reload1Settled.recordKeyed, reload2Settled.recordKeyed);
+      const diffArch1 = diffKeyed(exportedArchiveKeyed, reload1Settled.archiveKeyed);
+      const diffArch2 = diffKeyed(reload1Settled.archiveKeyed, reload2Settled.archiveKeyed);
+      assert.deepEqual(diffSettled.changedOutsideM4Journey, []);
+      assert.equal(diffR1R2.equal, true);
+      assert.equal(diffArch1.equal, true);
+      assert.equal(diffArch2.equal, true);
+
+      result.selfControl = {
+        dialogCount: dialogs.length,
+        dialogMessage: dialogs[0].message,
+        revs: [preExport.revision, afterRestoreImmediate.revision, reload1DomReady.revision, reload1Settled.revision, reload2Settled.revision],
+        raceObservedBetweenDomReadyAndSettled: reload1DomReady.revision !== reload1Settled.revision,
+        diffsRecord: {
+          exportedVsAfterRestoreImmediate: diffKeyed(exportedRecordKeyed, afterRestoreImmediate.recordKeyed),
+          exportedVsReload1DomReady: diffKeyed(exportedRecordKeyed, reload1DomReady.recordKeyed),
+          exportedVsReload1Settled: diffSettled,
+          reload1SettledVsReload2Settled: diffR1R2,
+        },
+        diffsArchive: {
+          exportedVsAfterRestoreImmediate: diffKeyed(exportedArchiveKeyed, afterRestoreImmediate.archiveKeyed),
+          exportedVsReload1Settled: diffArch1,
+          reload1SettledVsReload2Settled: diffArch2,
+        },
+        restoreCommandId: restoreCmd.id,
+        retireCommand: retireCmd,
+        retiredProvenanceExact,
+      };
+      await ctx.close();
+    }
+
+    // === PART 2: POSITIVE CHANGED SYNTHETIC KEY CONTROL ===
+    {
+      const base = keyedSummary({ v: 1, taken: ['a'], notes: {}, m4Journey: { id: 'j1' } });
+      const mut = keyedSummary({ v: 1, taken: ['a', 'b'], notes: {}, m4Journey: { id: 'j1' } });
+      const d = diffKeyed(base, mut);
+      assert.deepEqual(d.changedOutsideM4Journey, ['taken']);
+      result.changedSyntheticKeyControl = { detectedAsExpected: true, changedOutsideM4Journey: d.changedOutsideM4Journey };
+    }
+
+    // === PART 3: UNTOUCHED FRESH INSTALL RELOAD + REAL hasOnlyFirstJourney(snap, migrationId, binding) ===
+    {
+      const ctx = await browser.newContext({ viewport: { width: 960, height: 844 }, serviceWorkers: 'block' });
+      await ctx.route('**/*', (r) => {
+        const req = r.request();
+        if (new URL(req.url()).origin === origin && req.resourceType() !== 'media') return r.continue();
+        result.blocked.push(req.resourceType()); return r.abort();
+      });
+      await ctx.addInitScript(() => {
+        window.__noSound = 0;
+        if (window.speechSynthesis) window.speechSynthesis.speak = () => { window.__noSound++; };
+        if (window.HTMLMediaElement) window.HTMLMediaElement.prototype.play = async () => { window.__noSound++; };
+      });
+      const page = await ctx.newPage();
+      page.on('pageerror', (e) => result.pageErrors.push(String(e)));
+
+      await page.goto(`${origin}/?entry=shelf&ui=bi`, { waitUntil: 'domcontentloaded' });
+      await waitForReady(page);
+      await waitForInitialLifecycle(page);
+      const b1 = (await waitBoundedSettle(page, null, 1800)).snap;
+      const b1s = summarizeSnapshot(b1);
+      const migId = b1s.migrationId;
+      assert.ok(migId, 'migrationId must be present on untouched fresh install');
+
+      const checkEligible = (snap) => hasOnlyFirstJourney(snap, migId, snap.installation.binding);
+
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitForReady(page);
+      const r1 = (await waitBoundedSettle(page, null, 2000)).snap;
+      const r1s = summarizeSnapshot(r1);
+
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitForReady(page);
+      const r2 = (await waitBoundedSettle(page, null, 1500)).snap;
+      const r2s = summarizeSnapshot(r2);
+
+      const elig = [checkEligible(b1), checkEligible(r1), checkEligible(r2)];
+      assert.deepEqual(elig, [true, true, true]);
+      const negBumped = hasOnlyFirstJourney({ ...r2, revision: 5 }, migId, r2.installation.binding);
+      assert.equal(negBumped, false);
+      const diffB1R1 = diffKeyed(b1s.recordKeyed, r1s.recordKeyed);
+      const diffB1R2 = diffKeyed(b1s.recordKeyed, r2s.recordKeyed);
+      const diffArchB1R2 = diffKeyed(b1s.archiveKeyed, r2s.archiveKeyed);
+      assert.equal(diffB1R1.equal, true);
+      assert.equal(diffB1R2.equal, true);
+      assert.equal(diffArchB1R2.equal, true);
+
+      result.untouchedFreshInstallReload = {
+        migrationIdPresent: true,
+        rowKinds: b1s.rowKinds,
+        revs: [b1s.revision, r1s.revision, r2s.revision],
+        docCounts: [b1s.documentCount, r1s.documentCount, r2s.documentCount],
+        hasOnlyFirstJourney: elig,
+        negativeControlRev5Rejected: negBumped === false,
+        diffRecordBoot1VsReload1: diffB1R1,
+        diffRecordBoot1VsReload2: diffB1R2,
+        diffArchiveBoot1VsReload2: diffArchB1R2,
+      };
+      await ctx.close();
+    }
+    assert.deepEqual(result.pageErrors, []);
+    assert.deepEqual(result.blocked, []);
+  } finally {
+    await browser.close();
+  }
+  return result;
+}
+
+const srv = await startSiteServer();
+try {
+  const c = await runEngine('chromium', chromium, srv.origin);
+  const w = await runEngine('webkit', webkit, srv.origin);
+  const report = { timestamp: new Date().toISOString(), ticket: 'NIGHT-106BU-keyed-5stage-v1', site: SITE, engines: { chromium: c, webkit: w } };
+  writeFileSync(join(OUT_DIR, 'keyed-5stage-301-v1.json'), JSON.stringify(report, null, 2), { mode: 0o600 });
+  const sum = (r) => ({
+    ver: r.version,
+    revs: r.selfControl.revs,
+    race: r.selfControl.raceObservedBetweenDomReadyAndSettled,
+    changedOutsideM4: r.selfControl.diffsRecord.exportedVsReload1Settled.changedOutsideM4Journey,
+    changedKeys: r.selfControl.diffsRecord.exportedVsReload1Settled.changed,
+    r1EqR2: r.selfControl.diffsRecord.reload1SettledVsReload2Settled.equal,
+    archiveEq: r.selfControl.diffsArchive.exportedVsReload1Settled.equal && r.selfControl.diffsArchive.reload1SettledVsReload2Settled.equal,
+    retiredProv: r.selfControl.retiredProvenanceExact,
+    freshRevs: r.untouchedFreshInstallReload.revs,
+    freshEligible: r.untouchedFreshInstallReload.hasOnlyFirstJourney,
+    freshNegRev5Rejected: r.untouchedFreshInstallReload.negativeControlRev5Rejected,
+    freshUnchanged: r.untouchedFreshInstallReload.diffRecordBoot1VsReload2.equal,
+    errs: r.pageErrors.length,
+    blocked: r.blocked.length,
+  });
+  console.log('NIGHT_106BU_KEYED_5STAGE_PASS', JSON.stringify({ chromium: sum(c), webkit: sum(w) }));
+} finally {
+  await srv.close();
+}

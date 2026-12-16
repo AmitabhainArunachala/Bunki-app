@@ -1,0 +1,230 @@
+/**
+ * NIGHT-106BU Parameterized Downgrade Profile Boundary Check v2 (Chromium persistent profile).
+ * Preserves bd9ceea6 and v1 9af4f0aa untouched.
+ *
+ * Schema-exact IDB inspection (`row.kind === 'document'`, `parsed.collection === 'kairo:record-host-commands'`,
+ * `parsed.collection === 'learner-archive'`), verifying against frozen KAIRO_SITE_DIR vs v1.2.3 MAIN_SITE_DIR:
+ *   Path A (Uninteracted First Boot on frozen 301 -> Same-Profile Downgrade to v1.2.3 -> Reopen frozen 301):
+ *     1. First boot writes journey.lifecycle/1 with zero user interaction, alert hidden.
+ *     2. Downgrade to v1.2.3 shows #store-alert and keeps IDB rows & meta byte-for-byte identical.
+ *     3. Reopen frozen 301 clears alert cleanly and keeps IDB rows & meta intact.
+ *   Path B (v1.2.3 Seeded archive turn -> Upgrade frozen 301 -> Downgrade v1.2.3 -> Reopen frozen 301):
+ *     1. Seed 1 synthetic archive turn in v1.2.3 (archiveTurnCount === 1).
+ *     2. Upgrade to frozen 301 preserves archiveTurnCount === 1 and writes journey.lifecycle/1.
+ *     3. Downgrade to v1.2.3 shows #store-alert and keeps IDB rows & meta byte-for-byte identical.
+ *     4. Reopen frozen 301 recovers cleanly with archiveTurnCount === 1 and IDB intact.
+ *
+ * Explicitly preserves NIGHT-202B downgrade refusal hold; never advises clearing site storage.
+ * Strictly synthetic, loopback-only, muted, zero off-origin network.
+ */
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, normalize, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+
+const require = createRequire('@BUNKI_TOOLS@/package.json');
+const { chromium } = require('playwright-core');
+
+const FROZEN_SITE = resolve(process.env.KAIRO_SITE_DIR || '');
+const MAIN_SITE = resolve(process.env.MAIN_SITE_DIR || '@MAIN_SITE@');
+const OUT_DIR = resolve(process.env.OUT_DIR || '');
+if (!FROZEN_SITE || !existsSync(join(FROZEN_SITE, 'index.html'))) throw new Error('KAIRO_SITE_DIR required');
+if (!MAIN_SITE || !existsSync(join(MAIN_SITE, 'index.html'))) throw new Error('MAIN_SITE_DIR required');
+if (!OUT_DIR) throw new Error('OUT_DIR required');
+mkdirSync(OUT_DIR, { recursive: true, mode: 0o700 });
+
+const MIME = {
+  '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+  '.html': 'text/html', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff',
+  '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.webp': 'image/webp',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.avif': 'image/avif',
+};
+
+let activeRoot = FROZEN_SITE;
+const server = createServer((req, res) => {
+  const href = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+  if (href === '/favicon.ico') { res.writeHead(204).end(); return; }
+  const rel = href === '/' ? 'index.html' : href.replace(/^\/+/, '');
+  const file = normalize(join(activeRoot, rel));
+  if (!file.startsWith(activeRoot) || !existsSync(file) || !statSync(file).isFile()) {
+    res.writeHead(404).end('not found'); return;
+  }
+  res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
+  res.end(readFileSync(file));
+});
+
+const sha = (v) => createHash('sha256').update(typeof v === 'string' ? v : JSON.stringify(v)).digest('hex');
+
+async function inspectIdb(page) {
+  return page.evaluate(async () => {
+    const bindingText = localStorage.getItem('kairo-local-record-binding-v1');
+    const binding = bindingText ? JSON.parse(bindingText) : null;
+    const alertEl = document.querySelector('#store-alert');
+    const alertVisible = Boolean(alertEl && alertEl.getClientRects().length);
+    const alertText = (alertEl?.textContent || '').trim();
+    if (!binding?.databaseName) {
+      return { hasBinding: false, alertVisible, alertText, rows: [], meta: [], ready: document.body.dataset.ready || '' };
+    }
+    const db = await new Promise((done, fail) => {
+      const req = indexedDB.open(binding.databaseName);
+      req.onsuccess = () => done(req.result);
+      req.onerror = () => fail(req.error);
+    });
+    try {
+      const readAll = (store) => new Promise((done, fail) => {
+        if (!db.objectStoreNames.contains(store)) return done([]);
+        const tx = db.transaction(store, 'readonly');
+        const r = tx.objectStore(store).getAll();
+        tx.oncomplete = () => done(r.result);
+        tx.onabort = () => fail(tx.error);
+      });
+      const rows = await readAll('kairo_replication_rows');
+      const meta = await readAll('kairo_replication_meta');
+      const docs = rows
+        .filter((r) => r.kind === 'document' && typeof r.text === 'string')
+        .map((r) => { try { return JSON.parse(r.text); } catch { return null; } })
+        .filter(Boolean);
+      const cmdTypes = docs
+        .filter((d) => d.collection === 'kairo:record-host-commands')
+        .map((d) => d.value?.type)
+        .filter(Boolean);
+      const recordDoc = docs.find((d) => d.collection === 'learner-record' && d.id === 'current')?.value || null;
+      const archiveDoc = docs.find((d) => d.collection === 'learner-archive' && d.id === 'current')?.value || null;
+      return {
+        hasBinding: true,
+        databaseName: binding.databaseName,
+        ready: document.body.dataset.ready || '',
+        alertVisible,
+        alertText: alertText.slice(0, 160),
+        rowCount: rows.length,
+        cmdTypes,
+        takenCount: Array.isArray(recordDoc?.taken) ? recordDoc.taken.length : 0,
+        archiveTurnCount: Array.isArray(archiveDoc?.turns) ? archiveDoc.turns.length : 0,
+        rowsCanonical: JSON.stringify(rows),
+        metaCanonical: JSON.stringify(meta),
+      };
+    } finally {
+      db.close();
+    }
+  });
+}
+
+async function openStep(profileDir, origin, rootDir, { seedTurn = false, waitMs = 1500 } = {}) {
+  activeRoot = rootDir;
+  const ctx = await chromium.launchPersistentContext(profileDir, {
+    headless: true,
+    viewport: { width: 960, height: 844 },
+    serviceWorkers: 'block',
+  });
+  const blocked = [];
+  const pageErrors = [];
+  await ctx.route('**/*', (r) => {
+    const req = r.request();
+    if (new URL(req.url()).origin === origin && req.resourceType() !== 'media') return r.continue();
+    blocked.push(req.resourceType()); return r.abort();
+  });
+  await ctx.addInitScript(() => {
+    if (window.speechSynthesis) window.speechSynthesis.speak = () => {};
+    if (window.HTMLMediaElement) window.HTMLMediaElement.prototype.play = async () => {};
+  });
+  try {
+    const page = ctx.pages()[0] || await ctx.newPage();
+    page.on('pageerror', (e) => pageErrors.push(String(e)));
+    await page.goto(`${origin}/index.html?entry=shelf&ui=bi`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 20000 });
+    await page.waitForTimeout(waitMs);
+    if (seedTurn) {
+      const ok = await page.evaluate(() => window.__KAIRO_AI__.__seed({ surface: 'chat', role: 'user', content: 'v1.2.3 synthetic turn before upgrade', model: 'fixture', ts: 1700000500000 }));
+      assert.equal(ok, true, 'seedTurn must succeed on v1.2.3');
+      await page.waitForTimeout(800);
+    }
+    const snap = await inspectIdb(page);
+    assert.deepEqual(blocked, []);
+    return {
+      ready: snap.ready,
+      hasBinding: snap.hasBinding,
+      databaseName: snap.databaseName || null,
+      alertVisible: snap.alertVisible,
+      alertText: snap.alertText,
+      rowCount: snap.rowCount ?? 0,
+      cmdTypes: snap.cmdTypes ?? [],
+      takenCount: snap.takenCount ?? 0,
+      archiveTurnCount: snap.archiveTurnCount ?? 0,
+      rowsSha256: snap.rowsCanonical ? sha(snap.rowsCanonical) : null,
+      metaSha256: snap.metaCanonical ? sha(snap.metaCanonical) : null,
+      pageErrors,
+      blocked,
+    };
+  } finally {
+    await ctx.close();
+  }
+}
+
+await new Promise((ok, fail) => {
+  server.once('error', fail);
+  server.listen(0, '127.0.0.1', ok);
+});
+const origin = `http://127.0.0.1:${server.address().port}`;
+
+try {
+  // Path A: Uninteracted first boot on frozen 301 -> downgrade v1.2.3 -> reopen frozen 301
+  const profA = join(OUT_DIR, 'profile-a-uninteracted');
+  mkdirSync(profA, { recursive: true, mode: 0o700 });
+  const a1Frozen = await openStep(profA, origin, FROZEN_SITE, { waitMs: 1800 });
+  assert.ok(a1Frozen.cmdTypes.includes('journey.lifecycle/1'), 'Path A: frozen first boot writes journey.lifecycle/1');
+  assert.equal(a1Frozen.alertVisible, false);
+
+  const a2Downgrade = await openStep(profA, origin, MAIN_SITE, { waitMs: 1500 });
+  assert.equal(a2Downgrade.alertVisible, true, 'Path A: v1.2.3 downgrade must show alert banner');
+  assert.equal(a2Downgrade.rowsSha256, a1Frozen.rowsSha256, 'Path A: IDB rows must remain byte-identical at downgrade refusal');
+  assert.equal(a2Downgrade.metaSha256, a1Frozen.metaSha256, 'Path A: IDB meta must remain byte-identical at downgrade refusal');
+
+  const a3Reopen = await openStep(profA, origin, FROZEN_SITE, { waitMs: 1500 });
+  assert.equal(a3Reopen.alertVisible, false, 'Path A: reopening frozen build clears alert cleanly');
+  assert.equal(a3Reopen.rowsSha256, a1Frozen.rowsSha256, 'Path A: reopening frozen build keeps IDB rows intact');
+  assert.equal(a3Reopen.metaSha256, a1Frozen.metaSha256, 'Path A: reopening frozen build keeps IDB meta intact');
+
+  // Path B: v1.2.3 seeded -> upgrade frozen 301 -> downgrade v1.2.3 -> reopen frozen 301
+  const profB = join(OUT_DIR, 'profile-b-upgrade-downgrade');
+  mkdirSync(profB, { recursive: true, mode: 0o700 });
+  const b1Main = await openStep(profB, origin, MAIN_SITE, { seedTurn: true, waitMs: 1200 });
+  assert.equal(b1Main.alertVisible, false);
+  assert.equal(b1Main.archiveTurnCount, 1, 'Path B: v1.2.3 seeded turn must be durable');
+
+  const b2Upgrade = await openStep(profB, origin, FROZEN_SITE, { waitMs: 1800 });
+  assert.equal(b2Upgrade.alertVisible, false);
+  assert.equal(b2Upgrade.archiveTurnCount, 1, 'Path B: upgrade must preserve seeded archive turn');
+  assert.ok(b2Upgrade.cmdTypes.includes('journey.lifecycle/1'), 'Path B: upgrade writes journey.lifecycle/1');
+
+  const b3Downgrade = await openStep(profB, origin, MAIN_SITE, { waitMs: 1500 });
+  assert.equal(b3Downgrade.alertVisible, true, 'Path B: downgrade after upgrade must show alert banner');
+  assert.equal(b3Downgrade.archiveTurnCount, 1, 'Path B: downgrade refusal must preserve seeded archive turn');
+  assert.equal(b3Downgrade.rowsSha256, b2Upgrade.rowsSha256, 'Path B: IDB rows must remain byte-identical at downgrade refusal');
+  assert.equal(b3Downgrade.metaSha256, b2Upgrade.metaSha256, 'Path B: IDB meta must remain byte-identical at downgrade refusal');
+
+  const b4Reopen = await openStep(profB, origin, FROZEN_SITE, { waitMs: 1500 });
+  assert.equal(b4Reopen.alertVisible, false, 'Path B: reopening frozen build recovers cleanly');
+  assert.equal(b4Reopen.archiveTurnCount, 1, 'Path B: reopening frozen build preserves seeded archive turn');
+  assert.equal(b4Reopen.rowsSha256, b2Upgrade.rowsSha256, 'Path B: IDB rows survive downgrade & reopen');
+  assert.equal(b4Reopen.metaSha256, b2Upgrade.metaSha256, 'Path B: IDB meta survives downgrade & reopen');
+
+  const report = {
+    timestamp: new Date().toISOString(),
+    version: 'v2-schema-exact-documents-and-archive',
+    frozenSite: FROZEN_SITE,
+    mainSite: MAIN_SITE,
+    pathA: { a1Frozen, a2Downgrade, a3Reopen },
+    pathB: { b1Main, b2Upgrade, b3Downgrade, b4Reopen },
+    holdStillActive: 'NIGHT-202B same-store downgrade refusal remains observed; no rollback claim',
+  };
+  writeFileSync(join(OUT_DIR, 'downgrade-boundary-301-v2.json'), JSON.stringify(report, null, 2), { mode: 0o600 });
+  console.log('NIGHT_106BU_DOWNGRADE_BOUNDARY_V2_PASS', JSON.stringify({
+    pathA: { lifecycleWritten: true, downgradeAlert: a2Downgrade.alertVisible, idbStableAtRefusal: a2Downgrade.rowsSha256 === a1Frozen.rowsSha256, reopenClean: !a3Reopen.alertVisible },
+    pathB: { archivePreserved: [b1Main.archiveTurnCount, b2Upgrade.archiveTurnCount, b3Downgrade.archiveTurnCount, b4Reopen.archiveTurnCount], upgradeLifecycle: true, downgradeAlert: b3Downgrade.alertVisible, idbStableAtRefusal: b3Downgrade.rowsSha256 === b2Upgrade.rowsSha256, reopenClean: !b4Reopen.alertVisible },
+  }));
+} finally {
+  server.closeAllConnections?.();
+  await new Promise((done) => server.close(done));
+}

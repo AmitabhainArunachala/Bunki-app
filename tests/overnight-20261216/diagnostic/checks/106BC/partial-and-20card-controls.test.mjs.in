@@ -1,0 +1,256 @@
+/** NIGHT-106 Part C — Explicit 20-Card Import, Missing/Partial Store, Foreign-Scope, and Restart Delivery Controls
+ * Runs against REAL NIGHT-001 (3b6e68014fbe) RecordApp, RecordHost, and compiled modules/record-core.mjs
+ * (proof/neon/001/site) over an isolated in-memory backing store. Zero live data, zero repo edits.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const OPS = '@QA_ROOT@';
+const SITE = path.join(OPS, '@FROZEN_SITE_SUBDIR@');
+
+const RECORD = 'learner-record';
+const ARCHIVE = 'learner-archive';
+const COMMANDS = 'kairo:record-host-commands';
+const CURRENT = 'current';
+const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
+const dataUrl = (code) => 'data:text/javascript;base64,' + Buffer.from(code).toString('base64');
+
+async function loadNight001RecordModules() {
+  const coreHref = pathToFileURL(path.join(SITE, 'modules/record-core.mjs')).href;
+  const readingHref = pathToFileURL(path.join(SITE, 'modules/reading-core.mjs')).href;
+  const read = (f) => fs.readFileSync(path.join(SITE, f), 'utf8');
+  const swap = (txt, pairs) => pairs.reduce((acc, [from, to]) => {
+    assert.equal(acc.split(from).length, 2, `import not found: ${from}`);
+    return acc.replace(from, to);
+  }, txt);
+  const coreWrap = dataUrl(`export * from '${coreHref}';
+import * as real from '${coreHref}';
+const fixture = (replica) => replica && replica.n106Fixture === true;
+export const readNoteViews = (r) => fixture(r) ? [] : real.readNoteViews(r);
+export const readReadingViews = (r) => fixture(r) ? [] : real.readReadingViews(r);
+export const readSourceReferenceViews = (r) => fixture(r) ? [] : real.readSourceReferenceViews(r);
+export const readExamAttemptViews = (r) => fixture(r) ? [] : real.readExamAttemptViews(r);`);
+  const inbox = dataUrl(swap(read('source-inbox.mjs'), [
+    ["from './modules/reading-core.mjs'", `from '${readingHref}'`],
+    ["from './modules/record-core.mjs'", `from '${coreWrap}'`],
+  ]));
+  const host = dataUrl(swap(read('record-host.mjs'), [
+    ["from './modules/record-core.mjs'", `from '${coreWrap}'`],
+    ["from './source-inbox.mjs'", `from '${inbox}'`],
+  ]));
+  const app = dataUrl(swap(read('record-app.mjs'), [
+    ["from './modules/record-core.mjs'", `from '${coreWrap}'`],
+    ["from './record-host.mjs'", `from '${host}'`],
+    ["from './source-inbox.mjs'", `from '${inbox}'`],
+  ]));
+  const [core, appMod] = await Promise.all([import(coreWrap), import(app)]);
+  return { core, app: appMod };
+}
+
+const BINDING = Object.freeze({ accountId: 'synth-106-acct', learnerId: 'synth-106-learner', sessionId: 'synth-106-sess' });
+const mods = await loadNight001RecordModules();
+
+function makeStore({ documents, revision = 1, migrationId = 'mig-106' }) {
+  let rev = revision;
+  let docs = structuredClone(documents);
+  const stateHash = () => sha256(JSON.stringify({ rev, docs }));
+  return {
+    get revision() { return rev; },
+    sha256: stateHash,
+    getDoc(col, id = CURRENT) { return structuredClone(docs.find((d) => d.collection === col && d.id === id)?.value); },
+    async snapshot() {
+      return {
+        status: 'active',
+        migrationId,
+        snapshot: {
+          revision: rev,
+          documents: structuredClone(docs),
+          policy: { binding: BINDING, schemaEpoch: 1, deletionEpoch: 1, mergePolicy: 'lww-v1' },
+          replica: { n106Fixture: true, operations: [], ready: [] },
+          runtimeLabel: 'node-106',
+          actor: { deviceId: 'dev-106', incarnationId: 'inc-106', sequence: 0, predecessor: null },
+        },
+      };
+    },
+    async commitLocal(req) {
+      assert.equal(req.expectedRevision, rev);
+      for (const m of req.mutations) {
+        docs = docs.filter((d) => !(d.collection === m.collection && d.id === m.id));
+        docs.push({ collection: m.collection, id: m.id, value: structuredClone(m.value) });
+      }
+      rev++;
+      return { status: 'active', receipt: { committedRevision: rev, outcome: 'committed', operations: [] } };
+    },
+    async commitRestore(req) {
+      assert.equal(req.expectedRevision, rev);
+      for (const m of req.mutations) {
+        docs = docs.filter((d) => !(d.collection === m.collection && d.id === m.id));
+        docs.push({ collection: m.collection, id: m.id, value: structuredClone(m.value) });
+      }
+      rev++;
+      return { status: 'active', receipt: { committedRevision: rev, outcome: 'committed', operations: [] } };
+    },
+  };
+}
+
+async function openApp(store) {
+  return mods.app.createRecordApp({
+    controller: store,
+    binding: BINDING,
+    writer: { capture: () => ({ ownerId: 'own-106', epoch: 1, sessionId: BINDING.sessionId }), assert: () => true },
+    validateRecord: (r) => !!r && typeof r === 'object' && [1, 2].includes(r.v),
+    validateArchive: (t) => Array.isArray(t),
+  });
+}
+
+function build20CardRecord() {
+  const srs = {};
+  const revlog = [];
+  const saved = [];
+  for (let i = 1; i <= 20; i++) {
+    const id = `synth-card-${String(i).padStart(2, '0')}`;
+    srs[id] = {
+      due: `2026-12-${String(10 + (i % 15)).padStart(2, '0')}T00:00:00.000Z`,
+      state: (i % 3) + 1,
+      reps: i,
+      lapses: i % 2,
+      stability: Number((1.5 * i).toFixed(2)),
+      difficulty: Number((4.0 + (i % 5) * 0.3).toFixed(2)),
+    };
+    revlog.push([1765000000000 + i * 60000, id, (i % 4) + 1, (i % 3) + 1, Number((1.5 * i).toFixed(2)), 5.0]);
+    saved.push(`saved-id-${String(i).padStart(2, '0')}`);
+  }
+  return { v: 2, srs, revlog, obslog: [], stats: { '2026-12-15': { n: 20, again: 5 } }, saved };
+}
+
+test('1. Explicit 20-card import preserves all 20 card IDs, FSRS schedules, revlog & saved IDs across restart and re-export', async () => {
+  // Produce genuine portable backup containing 20 explicit synthetic cards + 20 saved IDs
+  const srcStore = makeStore({
+    documents: [
+      { collection: RECORD, id: CURRENT, value: build20CardRecord() },
+      { collection: ARCHIVE, id: CURRENT, value: { version: 1, turns: [{ id: 'turn-1', text: 'synthetic turn' }] } },
+    ],
+  });
+  const srcApp = await openApp(srcStore);
+  assert.equal((await srcApp.snapshot()).status, 'active');
+  const exported = await srcApp.exportBackup();
+  assert.equal(exported.status, 'active');
+  await srcApp.close();
+
+  // Import into empty destination store
+  const dstStore = makeStore({
+    documents: [
+      { collection: RECORD, id: CURRENT, value: { v: 2, srs: {}, revlog: [], obslog: [], stats: {}, saved: [] } },
+      { collection: ARCHIVE, id: CURRENT, value: { version: 1, turns: [] } },
+    ],
+  });
+  const dstApp1 = await openApp(dstStore);
+  const s1 = await dstApp1.snapshot();
+  assert.equal(s1.status, 'active');
+  const res = await dstApp1.restore(exported.backup, { expectedRevision: s1.snapshot.revision });
+  assert.equal(res.status, 'active');
+  await dstApp1.close();
+
+  // Simulated restart: fresh RecordApp instance over persisted dstStore
+  const dstApp2 = await openApp(dstStore);
+  const s2 = await dstApp2.snapshot();
+  assert.equal(s2.status, 'active');
+  const rec = s2.snapshot.record;
+  assert.equal(Object.keys(rec.srs).length, 20, 'all 20 card IDs delivered across restart');
+  assert.equal(rec.revlog.length, 20, 'all 20 revlog entries preserved across restart');
+  assert.equal(rec.saved.length, 20, 'all 20 saved IDs preserved across restart');
+  for (let i = 1; i <= 20; i++) {
+    const cid = `synth-card-${String(i).padStart(2, '0')}`;
+    assert.equal(
+      mods.core.encodeLocalJson(rec.srs[cid]).text,
+      mods.core.encodeLocalJson(build20CardRecord().srs[cid]).text,
+      `card ${cid} FSRS state exact`,
+    );
+  }
+  const reExport = await dstApp2.exportBackup();
+  assert.equal(reExport.status, 'active');
+  assert.equal(reExport.backup.sha256.record, exported.backup.sha256.record, 're-export after restart matches byte-for-byte');
+  assert.equal(reExport.backup.sha256.archive, exported.backup.sha256.archive);
+  await dstApp2.close();
+});
+
+test('2. Missing & partial stores refuse cleanly without silent overwrite or fallback initialization', async () => {
+  // 2a: Completely missing learner-record document
+  const missingRec = makeStore({
+    documents: [{ collection: ARCHIVE, id: CURRENT, value: { version: 1, turns: [] } }],
+  });
+  const shaA = missingRec.sha256();
+  const appA = await openApp(missingRec);
+  const outA = await appA.snapshot();
+  assert.equal(outA.status, 'recovery-required');
+  assert.equal(outA.reason, 'invalid-record');
+  assert.equal(missingRec.sha256(), shaA);
+  await appA.close();
+
+  // 2b: Partial store — learner-record present, archive missing
+  const missingArch = makeStore({
+    documents: [{ collection: RECORD, id: CURRENT, value: { v: 2, srs: {}, revlog: [] } }],
+  });
+  const shaB = missingArch.sha256();
+  const appB = await openApp(missingArch);
+  const outB = await appB.snapshot();
+  assert.equal(outB.status, 'recovery-required');
+  assert.equal(outB.reason, 'invalid-archive');
+  assert.equal(missingArch.sha256(), shaB);
+  await appB.close();
+
+  // 2c: Corrupted archive (non-array turns)
+  const badArch = makeStore({
+    documents: [
+      { collection: RECORD, id: CURRENT, value: { v: 2, srs: {}, revlog: [] } },
+      { collection: ARCHIVE, id: CURRENT, value: { version: 1, turns: 'truncated' } },
+    ],
+  });
+  const shaC = badArch.sha256();
+  const appC = await openApp(badArch);
+  const outC = await appC.snapshot();
+  assert.equal(outC.status, 'recovery-required');
+  assert.equal(outC.reason, 'invalid-archive');
+  assert.equal(badArch.sha256(), shaC);
+  await appC.close();
+});
+
+test('3. Tampered backup digest, nonportable root, and stale expectedRevision are refused without touching existing store', async () => {
+  const store = makeStore({
+    documents: [
+      { collection: RECORD, id: CURRENT, value: build20CardRecord() },
+      { collection: ARCHIVE, id: CURRENT, value: { version: 1, turns: [] } },
+    ],
+    revision: 5,
+  });
+  const beforeSha = store.sha256();
+  const app = await openApp(store);
+  const s = await app.snapshot();
+  assert.equal(s.status, 'active');
+  const validBackup = (await app.exportBackup()).backup;
+
+  // 3a: Tampered record after digest computation
+  const tampered = structuredClone(validBackup);
+  tampered.record.saved.push('injected-card');
+  const rTampered = await app.restore(tampered, { expectedRevision: 5 }).catch((e) => ({ status: 'error', reason: e.code || e.message }));
+  assert.notEqual(rTampered.status, 'active');
+  assert.equal(store.sha256(), beforeSha);
+
+  // 3b: Nonportable root ('ai') inside backup record
+  const nonportable = structuredClone(validBackup);
+  nonportable.record.ai = { leaked: true };
+  const rNonp = await app.restore(nonportable, { expectedRevision: 5 }).catch((e) => ({ status: 'error', reason: e.code || e.message }));
+  assert.notEqual(rNonp.status, 'active');
+  assert.equal(store.sha256(), beforeSha);
+
+  // 3c: Stale expectedRevision (revision 4 != current 5)
+  const rStale = await app.restore(validBackup, { expectedRevision: 4 }).catch((e) => ({ status: 'error', reason: e.code || e.message }));
+  assert.notEqual(rStale.status, 'active');
+  assert.equal(store.sha256(), beforeSha);
+
+  await app.close();
+});

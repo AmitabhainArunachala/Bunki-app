@@ -1,0 +1,116 @@
+import fs from 'node:fs';
+import {createRequire} from 'node:module';
+import {createHash} from 'node:crypto';
+import {pathToFileURL} from 'node:url';
+import assert from 'node:assert/strict';
+const {H301:REG,SITE301,R,HC301,SHA301,HASH301}=process.env;
+const require=createRequire(REG+'/package.json'),pw=require('playwright-core');
+const {startStaticHost}=require('./prototypes/bunki-desktop/lib/static-host.cjs');
+const {readAppRecordSnapshot}=await import(pathToFileURL(REG+'/prototypes/corridor/tools/record-test-support.mjs'));
+const [engine,trial,plan='inspect']=process.argv.slice(2);
+const sha=b=>createHash('sha256').update(b).digest('hex');
+const site=SITE301,receipt=R+'/receipts/NIGHT-301W/codex';
+const m=JSON.parse(fs.readFileSync(site+'/build-identity.json'));
+assert.equal(m.gitSha,HC301);assert.equal(sha(fs.readFileSync(site+'/build-identity.json')),SHA301);
+assert.equal(m.artifactSha256,HASH301);assert(!fs.existsSync(receipt+'/'+trial+'.json'));
+assert.equal(m.sourceDirty,false);
+assert(['transfer','contrast','bridge'].includes(plan));assert(['webkit','chromium'].includes(engine));
+const report={engine,trial,plan,commit:m.gitSha,artifact:m.artifactSha256,sha:sha(fs.readFileSync(new URL(import.meta.url))),started:new Date().toISOString(),viewport:[390,844],steps:[],errors:[],blocked:0};
+const write=()=>fs.writeFileSync(receipt+'/'+trial+'.json',JSON.stringify(report,null,2)+'\n');
+const host=await startStaticHost({site,port:0});
+const browser=await pw[engine].launch({headless:true,...(engine==='chromium'?{args:['--mute-audio']}:{})});
+report.browser=browser.version();write();
+const seed={v:1,taken:[{t:'word',id:'意識',label:'意識',ts:1755000000000,started:1755000000000}],deepWords:{'意識':{r:'いしき',m:['consciousness']}},srs:{},revlog:[],obslog:[],stats:{},suspended:{},srsPrefs:{newPerDay:20}};
+if(plan!=='new')seed.srs['word:意識']={due:'2026-01-02T00:00:00.000Z',last_review:'2026-01-01T00:00:00.000Z',stability:5,difficulty:5,elapsed_days:1,scheduled_days:1,reps:3,lapses:0,learning_steps:0,state:2};
+const hash=x=>sha(JSON.stringify(x??null));
+const ctx=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844},permissions:[],locale:'en-US',timezoneId:'Asia/Tokyo'});
+const p=await ctx.newPage();
+p.setDefaultTimeout(7500);
+await ctx.route('**/*',r=>{
+ const u=new URL(r.request().url());
+ if(u.origin!==host.origin){report.blocked++;return r.abort()}
+ if(u.pathname==='/__disposable')return r.fulfill({body:'<!doctype html><title>Temporary sample</title>',contentType:'text/html'});
+ return r.continue();
+});
+p.on('pageerror',e=>report.errors.push({page:e.message.slice(0,150)}));
+p.on('response',r=>{if(r.status()>=400)report.errors.push({status:r.status(),path:new URL(r.url()).pathname})});
+await p.addInitScript(()=>{document.addEventListener('play',ev=>{if(ev.target instanceof HTMLMediaElement)ev.target.muted=true},true)});
+const step=async(label,inspect=false)=>{
+ await p.waitForTimeout(640);
+ const e=await p.evaluate(({label,inspect})=>{
+  const q=s=>document.querySelector(s), text=e=>e?.textContent?.replace(/\s+/gu,' ').trim().slice(0,55)??null;
+  const tag=e=>!e?null:[e.tagName,e.id,e.className?.toString().slice(0,46),e.getAttribute('aria-label'),e.tagName==='BODY'?null:text(e)];
+  const s=window.__KAIRO_SRS__,active=document.activeElement,entry=q('#sheet');
+  return {label,query:q('#nav-search-input')?.value??null,view:document.body.dataset.view,hash:location.hash,len:history.length,walk:history.state?.bunkiWalk,
+    scroll:[Math.round(scrollY),entry?.scrollTop??null, q('#reader')?.scrollTop??null],active:tag(active),
+    selection:active?.selectionStart==null?null:[active.selectionStart,active.selectionEnd],current:s?.current(),session:s?.session(),due:s?.today().keys,
+    reveal:!!q('#reveal'),question:!!q('.review-face[data-card-face="question"]'),answerVisible:!!q('.review-face .review-reading-row'),displayedReading:text(q('.review-face .review-reading-row')),sheet:!!entry,node:entry?.dataset.node??null,scrollboxes:[...document.querySelectorAll('#sheet,#sheet *,#reader')].filter(x=>x.clientHeight>100&&x.scrollHeight>x.clientHeight&&['auto','scroll'].includes(getComputedStyle(x).overflowY)).slice(0,5).map(x=>[x.className,x.scrollTop,x.scrollHeight,x.clientHeight]),focusToken:active?.closest?.('.tok')?.dataset?.i??null,main:text(q('#sheet h1,#sheet h2,#sheet .headword,.review-face,.review-prompt'))||text(q('#sheet')),
+    title:document.title,reviewText:q('.review-face')?.textContent||null,
+    today:s?.today(), reviewActive:!!q('#reveal,.review-face,#zen-more'), gradeControls:document.querySelectorAll('[data-grade],[data-rating],[data-grade-key]').length,
+    explicitlyObservedAttempts:[...document.querySelectorAll('[data-attempt-id]')].map(x=>x.getAttribute('data-attempt-id')),
+    visibleDoorCount:document.querySelectorAll('.kanji-formation-word').length,selected:[...document.querySelectorAll('.kanji-formation-word-kanji,.kanji-formation-sibling')].map(text),
+    scene:!!q('dialog.lw-dialog[open]')||document.documentElement.hasAttribute('data-lens-open'),bodyFocus:active===document.body,
+    links:inspect?[...(entry||q('main')||document.body).querySelectorAll('a,button,[role="button"],input,[tabindex]')].filter(e=>e.getClientRects().length>0).slice(0,48).map(tag):undefined};
+ },{label,inspect});
+ const {record:r,revision,installation,documents}=await readAppRecordSnapshot(p); e.docCounts=Object.fromEntries([...new Set(documents.map(d=>d.collection))].map(k=>[k,documents.filter(d=>d.collection===k).length])); e.installationHash=hash(installation);
+ e.face=e.reviewText?hash(e.reviewText):null;delete e.reviewText;
+ e.record={revision,helpCount:r.obslog?.length??0,focusFieldPresent:Object.hasOwn(r,"review"),journeyHash:hash(r.m4Journey),observationKinds:(r.obslog??[]).map(x=>x.kind??x.type??x.t??null).slice(-8),grades:r.revlog?.length??0,cards:r.taken?.length??0,revlog:hash(r.revlog),schedule:hash(r.srs),taken:hash(r.taken),observations:hash(r.obslog),readDone:hash(r.readDone),encounters:hash(r.encounters),sources:hash(r.sourceInbox)};
+ report.steps.push(e);write();console.log(label,e.view,e.current,e.main,e.active?.slice(0,3),e.scroll,e.record.grades,e.record.cards);
+ return e;
+};
+const pictures=async name=>{if(plan==='due')await p.screenshot({path:receipt+'/'+trial+'-'+name+'.png',type:'png',fullPage:false,animations:'disabled',timeout:5000})};
+const click=async sel=>{await p.locator(sel).first().click()};
+const back=async l=>{await p.goBack({timeout:6000});return step(l)};
+const forward=async l=>{await p.goForward({timeout:6000});return step(l)};
+try{
+ await p.goto(host.origin+'/__disposable');
+ await p.evaluate(seed=>localStorage.setItem('kairo-corridor-v1',JSON.stringify(seed)),seed);
+ const js=p.waitForResponse(r=>new URL(r.url()).pathname==='/corridor.js',{timeout:30000}).then(async r=>sha(await r.body()));
+ await p.goto(host.origin+'/index.html?entry=shelf&ui=bi',{waitUntil:'domcontentloaded',timeout:30000});
+ await p.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:30000});
+ report.hostSha=await js;assert.equal(report.hostSha,sha(fs.readFileSync(site+'/corridor.js')));
+ const ready=await step('ready');
+ assert.equal(ready.record.cards,1);assert.equal(ready.record.grades,0);
+ assert.equal(ready.today.review,plan==='new'?0:1);assert.equal(ready.today.new,plan==='new'?1:0);assert.deepEqual(ready.today.keys,['word:意識']);
+ report.synthetic=true;
+ const line=plan==='transfer'?'新しい組織を作った。':plan==='contrast'?'布を織る。チームを組織する。':'因果。事故の原因を調べる。';
+ const toggle=p.locator('#shelf-tools-toggle');
+ if(await toggle.getAttribute('aria-expanded')!=='true')await toggle.click();
+ await click('#source-inbox-link');
+ await p.locator('#source-capture-text').fill(line);
+ await click('#source-capture-save');
+ const body=p.locator('#source-reader-body');await body.waitFor();
+ await p.evaluate(()=>document.fonts.ready);await body.scrollIntoViewIfNeeded();
+ await step('saved-reader',true);
+ const surface=async (label)=>{
+   const s=await body.evaluate(e=>({text:e.textContent,images:e.querySelectorAll('img,video,svg,canvas').length,ruby:e.querySelectorAll('ruby,rt').length,controls:Array.from(document.querySelectorAll('main button')).filter(b=>b.getClientRects().length).map(b=>[b.id,b.className,b.innerText.slice(0,45)]).slice(0,35),font:getComputedStyle(e).fontSize,rect:e.getBoundingClientRect().toJSON()}));
+   report.surfaces??=[];report.surfaces.push({label,...s});write();return s;
+ };
+ const raw=await surface('before-help');assert.equal(raw.text,line);assert.equal(raw.images,0);assert.equal(raw.ruby,0);
+ await p.screenshot({path:receipt+'/'+trial+'-plain.png',type:'png',fullPage:false,animations:'disabled',timeout:5000});
+ const tap=async(target,n)=>{
+ const point=await body.evaluate((e,k)=>{
+  const i=e.textContent.indexOf(k);if(i<0)throw Error('target missing');const walker=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);let t,o=0;
+  while((t=walker.nextNode())){if(i<t.length+o){const r=document.createRange();r.setStart(t,i-o);r.setEnd(t,i-o+1);const b=r.getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]}o+=t.length}
+ },target);
+ const [x,y]=point;assert(x>0&&y>0&&x<390&&y<844);
+ await p.mouse.click(x,y); const s=await step('help-'+n,true);
+ const pop=await p.evaluate(()=>Array.from(document.querySelectorAll('[role="dialog"],.pop,.popover,[role="menu"],#sheet,.tap-ladder,dialog[open],.word-pop,.lookup,.peek')).filter(e=>e.getClientRects().length).map(e=>[e.id,e.className,e.innerText.slice(0,90)]));
+ report.taps??=[];report.taps.push({target,x,y,node:s.node,pop});write();
+ if(s.sheet){await back('back-help-'+n);await body.waitFor({state:'visible'});}
+ else if(pop.length){await p.keyboard.press('Escape');await step('escape-help-'+n);}
+ await surface('after-'+n);
+ };
+ const targets=plan==='transfer'?['組織','組織','組織']:plan==='contrast'?['織る','組織']:['因果'];
+ for(let n=0;n<targets.length;n++)await tap(targets[n],n+1);
+ const finished=p.locator('#source-reader-finished');await finished.scrollIntoViewIfNeeded();await finished.click();
+ await p.waitForSelector('#source-reader-finished[aria-pressed="true"]',{timeout:6000});
+ const end=await step('finished',true);await surface('marked-finished');
+ report.outcome={opening:raw.text===line,finalView:end.view,graded:end.record.grades,interpretation:'synthetic reader interaction only, no inference of comprehension or independent production'};
+}catch(e){await step('stopped',true).catch(()=>{});await pictures('stopped').catch(()=>{});report.fault=String(e.stack).slice(0,710);console.error(report.fault);process.exitCode=1}
+finally{
+ report.finished=new Date().toISOString();const first=report.steps[0];
+ report.observation={allUngraded:report.steps.every(x=>x.record.grades===0),scheduleStable:report.steps.every(x=>x.record.schedule===first.record.schedule),enrollmentStable:report.steps.every(x=>x.record.taken===first.record.taken),bindingStable:report.steps.every(x=>x.installationHash===first.installationHash),idVisible:report.steps.some(x=>x.explicitlyObservedAttempts.length>0),firstUnprovedAction:report.fault?.split('\n')[0]||null};
+ write();await ctx.close();await browser.close();await host.close()
+}
+

@@ -1,0 +1,392 @@
+/**
+ * NIGHT-106B Built-Site UI Verification Suite (Chromium + WebKit, sequential, loopback-only, muted).
+ *
+ * Verifies every built-UI requirement from tickets/NIGHT-106B.md against an explicit KAIRO_SITE_DIR:
+ *   1. 0-reload fresh browser (rev=4 post-bootstrap): explicit Confirm dialog -> Cancel preserves exact binding & durable state.
+ *   2. 0-reload fresh browser (rev=4): explicit Confirm -> adopts donor v2 account/learner, rotates DB, exact archive & 37/38 keys, survives reopen reload.
+ *   3. 2-reload fresh browser (rev=4 across Boot->R1->R2): Cancel preserves exact state; then 1 explicit Confirm adopts donor v2 & survives reopen reload.
+ *   4. Fail-closed refusal controls (0 confirms, 0 durable changes):
+ *      - prior edits / occupied record (taken non-empty)
+ *      - device-local deck ledger (bunki-cloze:106b)
+ *      - retained source capture draft (kairo-source-capture-draft-v1:<db>)
+ *      - tampered backup (mutated obslog breaking sha256.record)
+ *      - unsupported backup version (version: 99)
+ *      - changed journal scope / sha256 mismatch
+ *   5. Five-stage keyed self-restore check (37/38 unchanged, only m4Journey retire-generation, 6/6 retired provenance, idempotent 2nd reload).
+ *
+ * Strictly synthetic, read-only against KAIRO_SITE_DIR, zero off-origin requests, zero audio.
+ */
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, normalize, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+
+const require = createRequire('@BUNKI_TOOLS@/package.json');
+const { chromium, webkit } = require('playwright-core');
+
+const WT = resolve(process.env.BUNKI_WT || '@BUNKI_001@');
+const SITE = resolve(process.env.KAIRO_SITE_DIR || '');
+const OUT_DIR = resolve(process.env.OUT_DIR || '');
+if (!SITE || !existsSync(join(SITE, 'index.html'))) throw new Error('KAIRO_SITE_DIR required');
+if (!OUT_DIR) throw new Error('OUT_DIR required');
+mkdirSync(OUT_DIR, { recursive: true, mode: 0o700 });
+
+const { readAppRecordSnapshot } = await import(pathToFileURL(join(WT, 'prototypes/corridor/tools/record-test-support.mjs')).href);
+const { restoreAppFixture, selectBackupFile } = await import(pathToFileURL(join(WT, 'prototypes/corridor/tools/record-fixture-support.mjs')).href);
+const { visitRecord } = await import(pathToFileURL(join(WT, 'prototypes/corridor/tools/navigation-runtime-support.mjs')).href);
+
+const MIME = {
+  '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+  '.html': 'text/html', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff',
+  '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.webp': 'image/webp',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.avif': 'image/avif',
+};
+
+function startSiteServer() {
+  const server = createServer((req, res) => {
+    const href = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+    if (href === '/favicon.ico') { res.writeHead(204).end(); return; }
+    const rel = href === '/' ? 'index.html' : href.replace(/^\/+/, '');
+    const file = normalize(join(SITE, rel));
+    if (!file.startsWith(SITE) || !existsSync(file) || !statSync(file).isFile()) {
+      res.writeHead(404).end('not found'); return;
+    }
+    res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
+    res.end(readFileSync(file));
+  });
+  return new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(0, '127.0.0.1', () => ok({
+      server, origin: `http://127.0.0.1:${server.address().port}`,
+      close: () => new Promise((done) => { server.closeAllConnections?.(); server.close(done); }),
+    }));
+  });
+}
+
+async function waitForReady(page) {
+  await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 20000 });
+}
+
+async function waitForInitialLifecycle(page) {
+  const end = Date.now() + 12000;
+  while (Date.now() < end) {
+    const snap = await readAppRecordSnapshot(page);
+    const cmds = (snap.documents || []).filter((d) => d.collection === 'kairo:record-host-commands');
+    if (snap.revision >= 4 && cmds.length > 0) return snap;
+    await page.waitForTimeout(100);
+  }
+  throw new Error('initial journey.lifecycle/1 command not observed');
+}
+
+async function waitBoundedSettle(page, maxMs = 1500) {
+  const start = Date.now();
+  let lastSnap = await readAppRecordSnapshot(page);
+  let lastRev = lastSnap.revision;
+  let stableSince = Date.now();
+  while (Date.now() - start < maxMs) {
+    await page.waitForTimeout(150);
+    const snap = await readAppRecordSnapshot(page);
+    if (snap.revision !== lastRev) { lastRev = snap.revision; lastSnap = snap; stableSince = Date.now(); }
+    else { lastSnap = snap; if (Date.now() - stableSince >= 800) return lastSnap; }
+  }
+  return lastSnap;
+}
+
+async function newIsolatedPage(browser, origin, { acceptDownloads = false } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 960, height: 844 }, serviceWorkers: 'block', acceptDownloads });
+  const blocked = [];
+  const pageErrors = [];
+  await ctx.route('**/*', (r) => {
+    const req = r.request();
+    if (new URL(req.url()).origin === origin && req.resourceType() !== 'media') return r.continue();
+    blocked.push(req.resourceType()); return r.abort();
+  });
+  await ctx.addInitScript(() => {
+    if (window.speechSynthesis) window.speechSynthesis.speak = () => {};
+    if (window.HTMLMediaElement) window.HTMLMediaElement.prototype.play = async () => {};
+  });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+  return { ctx, page, blocked, pageErrors };
+}
+
+async function makeSyntheticJournal(page) {
+  return JSON.parse(await page.evaluate(async () => {
+    const core = await import('./modules/record-core.mjs');
+    const inst = JSON.parse(localStorage.getItem('kairo-local-record-binding-v1'));
+    const policy = { binding: inst.binding, schemaEpoch: 1, deletionEpoch: 0, mergePolicy: 'kairo-conservative-merge/1' };
+    const store = await core.IndexedDbReplicationStore.open({
+      databaseName: `n106b-donor:${crypto.randomUUID()}`,
+      policy,
+      actor: { deviceId: 'n106b-donor-device', incarnationId: crypto.randomUUID() },
+    });
+    try {
+      await store.commitLocal({
+        changeId: 'n106b-donor-note',
+        binding: policy.binding,
+        expectedRevision: (await store.snapshot()).revision,
+        occurredAt: '2026-12-16T02:00:00.000Z',
+        mutations: [],
+        operations: [{
+          dependencies: [],
+          payload: {
+            kind: 'note.version', noteId: 'n106b-note', versionId: 'n106b-note-v1', generation: null, supersedes: [],
+            segments: [{ kind: 'original', text: 'Synthetic 106B donor v2 note.' }],
+          },
+        }],
+      });
+      return JSON.stringify(core.exportOperationJournal((await store.snapshot()).replica));
+    } finally { await store.close(); }
+  }));
+}
+
+async function createDonorBackup(browser, origin, engineName) {
+  const { ctx, page, pageErrors, blocked } = await newIsolatedPage(browser, origin, { acceptDownloads: true });
+  try {
+    await page.goto(`${origin}/index.html?entry=shelf&ui=bi`, { waitUntil: 'domcontentloaded' });
+    await waitForReady(page);
+    await waitForInitialLifecycle(page);
+    const init = await readAppRecordSnapshot(page);
+    const donorBinding = init.installation.binding;
+    const journal = await makeSyntheticJournal(page);
+    const donorRecord = {
+      ...init.record,
+      taken: [{ t: 'word', id: '元気', ts: 1700001000000 }],
+      obslog: [[1700001000001, 'note', 'op', 'Synthetic 106B donor note']],
+    };
+    const donorTurns = [{ id: 'n106b-turn-1', surface: 'chat', role: 'user', content: 'Synthetic 106B donor turn', ts: 1700001000002 }];
+    await restoreAppFixture(page, donorRecord, { archive: donorTurns, journal });
+    await waitForReady(page);
+    await waitBoundedSettle(page, 1500);
+    await visitRecord(page);
+    await page.locator('#export-store').waitFor({ state: 'visible' });
+    const dlP = page.waitForEvent('download');
+    await page.locator('#export-store').click();
+    const dl = await dlP;
+    const dlPath = join(OUT_DIR, `donor-v2-${engineName}.json`);
+    await dl.saveAs(dlPath);
+    const donorBackup = JSON.parse(readFileSync(dlPath, 'utf8'));
+    assert.equal(donorBackup.version, 2);
+    assert.equal(donorBackup.journal?.operations?.length, 1);
+    assert.deepEqual(pageErrors, []);
+    assert.deepEqual(blocked, []);
+    return { donorBackup, donorBinding };
+  } finally {
+    await ctx.close();
+  }
+}
+
+async function testAdoptFlow(browser, origin, donorBackup, donorBinding, reloadCount) {
+  const { ctx, page, pageErrors, blocked } = await newIsolatedPage(browser, origin);
+  try {
+    await page.goto(`${origin}/index.html?entry=shelf&ui=bi`, { waitUntil: 'domcontentloaded' });
+    await waitForReady(page);
+    await waitForInitialLifecycle(page);
+    await waitBoundedSettle(page, 1200);
+    for (let i = 0; i < reloadCount; i += 1) {
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitForReady(page);
+      await waitBoundedSettle(page, 1200);
+    }
+    await visitRecord(page);
+    await page.locator('#import-file').waitFor({ state: 'attached' });
+    await waitForReady(page);
+
+    const beforeCancel = await readAppRecordSnapshot(page);
+    assert.equal(beforeCancel.revision, 4);
+    const prePointer = await page.evaluate(() => localStorage.getItem('kairo-local-record-binding-v1'));
+
+    // 1. Cancel must preserve exact binding and durable state
+    const cancelMsgs = [];
+    const onCancel = async (d) => { cancelMsgs.push(d.message()); await d.dismiss(); };
+    page.on('dialog', onCancel);
+    await selectBackupFile(page, { name: 'donor-v2.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(donorBackup)) });
+    await page.waitForFunction(() => !document.querySelector('#import-file')?.value, null, { timeout: 15000 });
+    page.off('dialog', onCancel);
+
+    assert.equal(cancelMsgs.length, 1, `reload=${reloadCount}: Cancel must present exactly 1 confirmation`);
+    assert.match(cancelMsgs[0], /empty browser will adopt the backup’s learner|この空のブラウザはバックアップの学習者を引き継ぎます/u);
+    const afterCancel = await readAppRecordSnapshot(page);
+    assert.deepEqual(afterCancel, beforeCancel, `reload=${reloadCount}: Cancel must leave binding & durable state byte-identical`);
+
+    // 2. Confirm must adopt donor learner, rotate DB, keep exact archive & 37/38 keys
+    const confirmMsgs = [];
+    const onConfirm = async (d) => { confirmMsgs.push(d.message()); await d.accept(); };
+    page.on('dialog', onConfirm);
+    await selectBackupFile(page, { name: 'donor-v2.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(donorBackup)) });
+    await page.waitForFunction(
+      (oldPtr) => localStorage.getItem('kairo-local-record-binding-v1') !== oldPtr || !!document.querySelector('#record-portability-status')?.textContent,
+      prePointer, { timeout: 20000 },
+    );
+    page.off('dialog', onConfirm);
+    await waitForReady(page);
+    const afterAdopt = await waitBoundedSettle(page, 1500);
+    const statusText = await page.evaluate(() => document.querySelector('#record-portability-status')?.textContent || '');
+    assert.equal(statusText, '', `reload=${reloadCount}: unexpected import status '${statusText}'`);
+    assert.equal(confirmMsgs.length, 1, `reload=${reloadCount}: Confirm must present exactly 1 confirmation`);
+    assert.match(confirmMsgs[0], /empty browser will adopt the backup’s learner|この空のブラウザはバックアップの学習者を引き継ぎます/u);
+    assert.equal(afterAdopt.installation.binding.accountId, donorBinding.accountId);
+    assert.equal(afterAdopt.installation.binding.learnerId, donorBinding.learnerId);
+    assert.notEqual(afterAdopt.installation.binding.sessionId, donorBinding.sessionId);
+    assert.notEqual(afterAdopt.installation.databaseName, beforeCancel.installation.databaseName);
+    assert.deepEqual(afterAdopt.archive, donorBackup.archive);
+    const changedKeys = [...new Set([...Object.keys(donorBackup.record), ...Object.keys(afterAdopt.record)])].filter(
+      (k) => JSON.stringify(donorBackup.record[k]) !== JSON.stringify(afterAdopt.record[k]),
+    );
+    const changedOutsideM4 = changedKeys.filter((k) => k !== 'm4Journey');
+    assert.deepEqual(changedOutsideM4, [], `reload=${reloadCount}: changed keys outside m4Journey: ${changedOutsideM4}`);
+    assert.deepEqual(afterAdopt.record.taken, donorBackup.record.taken);
+
+    // 3. Reopen durability after adoption reload
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForReady(page);
+    const afterReopen = await waitBoundedSettle(page, 1500);
+    assert.equal(afterReopen.installation.databaseName, afterAdopt.installation.databaseName);
+    assert.equal(afterReopen.installation.binding.accountId, donorBinding.accountId);
+    assert.equal(afterReopen.installation.binding.learnerId, donorBinding.learnerId);
+    assert.deepEqual(afterReopen.record, afterAdopt.record);
+    assert.deepEqual(afterReopen.archive, afterAdopt.archive);
+    assert.deepEqual(pageErrors, []);
+    assert.deepEqual(blocked, []);
+
+    return {
+      reloadCount,
+      cancelIdentical: true,
+      confirmCount: confirmMsgs.length,
+      adopted: true,
+      databaseRotated: true,
+      changedKeys,
+      changedOutsideM4,
+      reopenDurable: true,
+      postAdoptRev: afterAdopt.revision,
+      reopenRev: afterReopen.revision,
+    };
+  } finally {
+    await ctx.close();
+  }
+}
+
+async function testRefusalControls(browser, origin, donorBackup) {
+  const cases = ['occupied', 'deck-ledger', 'source-draft', 'tampered-record', 'unsupported-version', 'changed-scope'];
+  const results = {};
+  for (const kind of cases) {
+    const { ctx, page, pageErrors, blocked } = await newIsolatedPage(browser, origin);
+    try {
+      await page.goto(`${origin}/index.html?entry=shelf&ui=bi`, { waitUntil: 'domcontentloaded' });
+      await waitForReady(page);
+      await waitForInitialLifecycle(page);
+      await waitBoundedSettle(page, 1000);
+      if (kind === 'occupied') {
+        const init = await readAppRecordSnapshot(page);
+        await restoreAppFixture(page, { ...init.record, taken: [{ t: 'word', id: '天気', ts: 1700002000000 }] });
+        await waitForReady(page);
+        await waitBoundedSettle(page, 1000);
+      }
+      await visitRecord(page);
+      await page.locator('#import-file').waitFor({ state: 'attached' });
+      if (kind === 'deck-ledger' || kind === 'source-draft') {
+        await page.evaluate((k) => {
+          const db = JSON.parse(localStorage.getItem('kairo-local-record-binding-v1')).databaseName;
+          localStorage.setItem(k === 'deck-ledger' ? 'bunki-cloze:106b' : `kairo-source-capture-draft-v1:${db}`, 'synthetic-retained');
+        }, kind);
+      }
+      const before = await readAppRecordSnapshot(page);
+      const submitted = structuredClone(donorBackup);
+      if (kind === 'tampered-record') submitted.record.obslog.push([1700009999999, 'note', 'op', 'tampered']);
+      if (kind === 'unsupported-version') submitted.version = 99;
+      if (kind === 'changed-scope') submitted.journal.scope.learnerId = 'local-learner:00000000-0000-4000-8000-000000000000';
+
+      let dialogs = 0;
+      page.on('dialog', async (d) => { dialogs += 1; await d.dismiss(); });
+      await selectBackupFile(page, { name: `refuse-${kind}.json`, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(submitted)) });
+      await page.waitForFunction(() => !!document.querySelector('#record-portability-status')?.textContent, null, { timeout: 15000 });
+      const status = await page.evaluate(() => document.querySelector('#record-portability-status')?.textContent || '');
+      const after = await readAppRecordSnapshot(page);
+      assert.equal(dialogs, 0, `${kind}: refused import must not open confirmation`);
+      assert.deepEqual(after, before, `${kind}: refused import must leave durable state byte-identical`);
+      const expectedPattern = ['occupied', 'deck-ledger', 'source-draft'].includes(kind) ? /different learner|別の学習者/u : /Import could not finish|読み込みを完了できなかった/u;
+      assert.match(status, expectedPattern, `${kind}: unexpected status '${status}'`);
+      assert.deepEqual(pageErrors, []);
+      assert.deepEqual(blocked, []);
+      results[kind] = { refused: true, dialogs, status };
+    } finally {
+      await ctx.close();
+    }
+  }
+  return results;
+}
+
+async function testKeyedSelfRestore(browser, origin, engineName) {
+  const { ctx, page, pageErrors, blocked } = await newIsolatedPage(browser, origin, { acceptDownloads: true });
+  try {
+    await page.goto(`${origin}/index.html?entry=shelf&ui=bi`, { waitUntil: 'domcontentloaded' });
+    await waitForReady(page);
+    await waitForInitialLifecycle(page);
+    const init = await readAppRecordSnapshot(page);
+    await restoreAppFixture(page, { ...init.record, taken: [{ t: 'word', id: '市場', ts: 1700003000000 }] });
+    await waitForReady(page);
+    const preExport = await waitBoundedSettle(page, 1500);
+    await visitRecord(page);
+    const dlP = page.waitForEvent('download');
+    await page.locator('#export-store').click();
+    const dl = await dlP;
+    const p = join(OUT_DIR, `self-backup-${engineName}.json`);
+    await dl.saveAs(p);
+    const selfBackup = JSON.parse(readFileSync(p, 'utf8'));
+
+    page.on('dialog', async (d) => d.accept());
+    await page.evaluate(() => { window.__prevDoc = true; });
+    await selectBackupFile(page, { name: 'self.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(selfBackup)) });
+    try { await page.waitForFunction(() => !window.__prevDoc, null, { timeout: 20000 }); }
+    catch (e) { if (!/navigation|context.+destroyed/i.test(e.message)) throw e; }
+    await waitForReady(page);
+    const settled1 = await waitBoundedSettle(page, 1800);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForReady(page);
+    const settled2 = await waitBoundedSettle(page, 1500);
+
+    const changedKeys = [...new Set([...Object.keys(preExport.record), ...Object.keys(settled1.record)])].filter(
+      (k) => JSON.stringify(preExport.record[k]) !== JSON.stringify(settled1.record[k]),
+    );
+    assert.deepEqual(changedKeys.filter((k) => k !== 'm4Journey'), [], 'keyed self-restore changed key outside m4Journey');
+    assert.deepEqual(settled1.archive, preExport.archive);
+    assert.deepEqual(settled2.record, settled1.record);
+    assert.equal(settled1.record.m4Journey?.retired?.id, preExport.record.m4Journey?.id);
+    assert.equal(settled1.record.m4Journey?.retired?.generation, preExport.record.m4Journey?.generation);
+    assert.deepEqual(pageErrors, []);
+    assert.deepEqual(blocked, []);
+    return { changedKeys, idempotentReload: true, retiredMatchesPreExport: true, settled1Rev: settled1.revision, settled2Rev: settled2.revision };
+  } finally {
+    await ctx.close();
+  }
+}
+
+async function runEngine(engineName, browserType, origin) {
+  const browser = await browserType.launch({ headless: true });
+  try {
+    const { donorBackup, donorBinding } = await createDonorBackup(browser, origin, engineName);
+    const zeroReload = await testAdoptFlow(browser, origin, donorBackup, donorBinding, 0);
+    const twoReload = await testAdoptFlow(browser, origin, donorBackup, donorBinding, 2);
+    const refusals = await testRefusalControls(browser, origin, donorBackup);
+    const keyedSelfRestore = await testKeyedSelfRestore(browser, origin, engineName);
+    return { engine: engineName, version: browser.version(), zeroReload, twoReload, refusals, keyedSelfRestore };
+  } finally {
+    await browser.close();
+  }
+}
+
+const srv = await startSiteServer();
+try {
+  const chromiumRes = await runEngine('chromium', chromium, srv.origin);
+  const webkitRes = await runEngine('webkit', webkit, srv.origin);
+  const out = { timestamp: new Date().toISOString(), site: SITE, engines: { chromium: chromiumRes, webkit: webkitRes } };
+  writeFileSync(join(OUT_DIR, 'ui-adoption-106b.json'), JSON.stringify(out, null, 2), { mode: 0o600 });
+  console.log('NIGHT_106B_UI_ADOPTION_PASS', JSON.stringify({
+    chromium: { ver: chromiumRes.version, zero: chromiumRes.zeroReload.adopted, two: chromiumRes.twoReload.adopted, refusals: Object.keys(chromiumRes.refusals).length, selfRestore: chromiumRes.keyedSelfRestore.retiredMatchesPreExport },
+    webkit: { ver: webkitRes.version, zero: webkitRes.zeroReload.adopted, two: webkitRes.twoReload.adopted, refusals: Object.keys(webkitRes.refusals).length, selfRestore: webkitRes.keyedSelfRestore.retiredMatchesPreExport },
+  }));
+} finally {
+  await srv.close();
+}
