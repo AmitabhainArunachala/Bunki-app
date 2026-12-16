@@ -85,6 +85,20 @@ export function createIndexedDbClipStorage(env = globalThis, { name = CLIP_DB } 
         return () => (request.result instanceof ArrayBuffer ? new Uint8Array(request.result) : null);
       });
     },
+    /** One read-only transaction for the exact key: its index row and its bytes together, never the whole index. */
+    async readDurable(key) {
+      if (!(await exists())) return null;
+      return run([BYTES, INDEX], 'readonly', (tx) => {
+        const bytesRequest = tx.objectStore(BYTES).get(key);
+        const rowRequest = tx.objectStore(INDEX).get(key);
+        return () => {
+          const row = rowRequest.result;
+          const buffer = bytesRequest.result;
+          if (!row || !(buffer instanceof ArrayBuffer)) return null;
+          return { row, bytes: new Uint8Array(buffer) };
+        };
+      });
+    },
     async write(row, data) {
       // the bytes as an ArrayBuffer, not a Blob: WebKit refuses Blobs in IndexedDB in a private session
       const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
@@ -236,15 +250,23 @@ export function createClipStore({ storage = createMemoryClipStorage(), capBytes 
      * bridge uses it to prove a prefetch really became durable (same bytes, media type and index row) before it
      * calls the clip ready for offline play. It changes nothing: no index load, no LRU move, no play time. */
     async readDurable(key) {
-      if (typeof key !== 'string' || !key ||
-          typeof storage.readIndex !== 'function' || typeof storage.readBytes !== 'function') return null;
+      if (typeof key !== 'string' || !key || storage.durable !== true) return null;
+      const checked = (row, bytes) => {
+        if (!row || row.key !== key || !Number.isSafeInteger(row.size) || row.size <= 0 || row.size > capBytes ||
+            !/^audio\//iu.test(String(row.contentType || ''))) return null;
+        if (!(bytes instanceof Uint8Array) || bytes.length !== row.size) return null;
+        return { bytes, contentType: row.contentType, voiceId: row.voice ?? null, size: row.size };
+      };
+      // The device's own exact-key read is one transaction: bytes and the index row come together.
+      if (typeof storage.readDurable === 'function') {
+        const kept = await storage.readDurable(key);
+        return checked(kept?.row, kept?.bytes);
+      }
+      if (typeof storage.readIndex !== 'function' || typeof storage.readBytes !== 'function') return null;
       const list = await storage.readIndex();
       const row = (Array.isArray(list) ? list : []).find((item) => item && item.key === key);
-      if (!row || !Number.isSafeInteger(row.size) || row.size <= 0 || row.size > capBytes ||
-          !/^audio\//iu.test(String(row.contentType || ''))) return null;
-      const bytes = await storage.readBytes(key);
-      if (!(bytes instanceof Uint8Array) || bytes.length !== row.size) return null;
-      return { bytes, contentType: row.contentType, voiceId: row.voice ?? null, size: row.size };
+      const bytes = row ? await storage.readBytes(key) : null;
+      return checked(row, bytes);
     },
     /** A clip played again from the page's own memory: it is still the most recently played. */
     touch,

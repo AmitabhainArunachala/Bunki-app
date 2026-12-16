@@ -71,7 +71,7 @@ test('B06 after a late read settles a new tap reads a different cold saved clip,
 });
 test('B07 an already delivered clip reaches the foreground while its storage write is held',async()=>{
   const backing=createMemoryClipStorage(),writing=deferred(),release=deferred();
-  const x=machine({storage:{...backing,async write(...args){writing.resolve();await release.promise;return backing.write(...args);}},storeWaitMs:300});
+  const x=machine({storage:{...backing,durable:true,async write(...args){writing.resolve();await release.promise;return backing.write(...args);}},storeWaitMs:300});
   await x.clips.ready();
   const p=x.api.prefetch(guid,a);await writing.promise;
   let sounded=false;const f=x.api.speak(voice,a).then(r=>{sounded=r.ok;return r;});
@@ -110,4 +110,14 @@ test('B10 disposal before pending read resolves cannot report late success',asyn
   const gate=deferred();const x=machine({clips:{get:()=>gate.promise},online:false});
   const p=x.api.speak(guid,a);await tick();x.parent.abortAll();gate.resolve(clip(5));
   const r=await p;assert.equal(r.ok,false);assert.equal(r.error,'aborted');assert.equal(x.log.posts,0);
+});
+
+test('B11 volatile fallback can play now but cannot count as a durable offline save',async()=>{
+  const storage=createMemoryClipStorage();assert.equal(storage.durable,false);
+  const x=machine({storage});await x.clips.ready();
+  const [p,f]=await Promise.all([x.api.prefetch(guid,a),x.api.speak(voice,a)]);
+  same(f);assert.equal(p.ok,true);assert.equal(p.cache,'miss');assert.equal(x.log.posts,1);
+  const restarted=machine({online:false});
+  assert.equal((await restarted.api.speak(voice,a)).ok,false);
+  assert.equal(p.offlineReady,false);
 });
