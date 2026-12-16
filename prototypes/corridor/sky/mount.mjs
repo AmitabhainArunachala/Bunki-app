@@ -708,10 +708,13 @@ function makeHost(layer) {
       'html[data-bunki-sky="1"] #drift-layer > #sky{display:none!important}' +
       /* the learner's level control stays, on top of the new sky; it decides which words are his own */
       'html[data-bunki-sky="1"] #drift-layer > #lvl{z-index:6}' +
+      '#bunki-street-still{position:absolute;inset:0;z-index:2;background:#04070f center/auto 100% no-repeat;pointer-events:none;transition:opacity .4s}#bunki-street-still.gone{opacity:0}' +
       /* the way between the street and the star sky */
-      '#bunki-sky-switch{position:absolute;right:16px;bottom:calc(var(--nav-clearance,64px) + 14px);z-index:60;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px 6px 10px;border:1px solid rgba(240,213,141,.42);border-radius:22px;background:rgba(6,12,26,.78);color:#f3ead2;font:600 13px/1.2 "Noto Sans JP",system-ui,sans-serif;cursor:pointer}' +
+      '#bunki-sky-switch{position:absolute;right:72px;bottom:calc(var(--nav-clearance,64px) + 14px);z-index:60;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px 6px 10px;border:1px solid rgba(240,213,141,.42);border-radius:22px;background:rgba(6,12,26,.78);color:#f3ead2;font:600 13px/1.2 "Noto Sans JP",system-ui,sans-serif;cursor:pointer}' +
       '#bunki-sky-switch b{font:500 20px/1 "Shippori Mincho B1","Hiragino Mincho ProN",serif;color:#f0d58d}' +
-      '#bunki-sky-switch:hover{border-color:#f0d58d}#bunki-sky-switch:focus-visible{outline:2px solid #f0d58d;outline-offset:2px}#bunki-sky-switch:disabled{opacity:.5}';
+      '#bunki-sky-switch:hover{border-color:#f0d58d}#bunki-sky-switch:focus-visible{outline:2px solid #f0d58d;outline-offset:2px}#bunki-sky-switch:disabled{opacity:.5}' +
+      /* on a phone the street's place bar takes the whole foot: the switch stands above it */
+      '@media (max-width:820px){#bunki-sky-switch{right:auto;left:10px;bottom:calc(var(--nav-clearance,64px) + 72px)}}';
     document.head.appendChild(style);
   }
   document.documentElement.setAttribute('data-bunki-sky', '1');
@@ -870,6 +873,14 @@ async function mountOnce() {
   return kind === 'kyoto' ? mountStreet() : mountStars(kind);
 }
 
+/** No wait for a file is without an end: a request that hangs is a failure like any other, and the next screen down comes up. */
+const FILES_WAIT_MS = 12000;
+function inTime(work, what, ms = FILES_WAIT_MS) {
+  let timer = 0;
+  const late = new Promise((_, fail) => { timer = setTimeout(() => fail(new Error(`${what} took longer than ${ms / 1000} seconds`)), ms); });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
 /** The data both first screens read, fetched and joined once. */
 let joined = null;
 function joinedData() {
@@ -877,7 +888,7 @@ function joinedData() {
     const skyFile = json('../data/share_alike/sky.json');
     const blob = (value) =>
       URL.createObjectURL(new Blob([JSON.stringify(value)], { type: 'application/json' }));
-    const context = Promise.all([skyFile, ...CONTEXT.map(json)]).then(
+    const context = inTime(Promise.all([skyFile, ...CONTEXT.map(json)]), 'the context files', 6000).then(
       ([sky, ...files]) => {
         const url = blob(joinSkyContext(sky, files));
         status.context = 'joined';
@@ -908,9 +919,9 @@ function settleIn() {
 /* ---- the Kyoto street ---- */
 let kyotoEngine = null;
 let streetRun = 0;
-const STREET_WAIT_MS = 25000;
+const STREET_WAIT_MS = 15000;   // from its files to its first drawn view
 const kyotoOptions = () => ({
-  assetsBaseUrl: here('kyoto/assets'),
+  assetsBaseUrl: here('kyoto/assets/'),
   radmaskUrl: here('star6/sky-radmask.json'),
   nearUrl: here('../data/share_alike/near.json'),
   ijiDokunUrl: here('../data/gov_cc_by/iji-dokun/in-the-sky.json'),
@@ -929,6 +940,37 @@ function styleSheet(path) {
     document.head.appendChild(link);
   });
 }
+/** While the street's files arrive its own picture stands there (street-still.webp: the same eye, the same lens), so the
+ * first thing he sees is the street. Until that picture is here, and if it never is, the old first screen stays in sight. */
+let still = null;
+function showStill(run) {
+  const picture = new Image();
+  picture.onload = () => {
+    const layer = document.getElementById('drift-layer');
+    if (run !== streetRun || gaveBack || !layer || (api && api.S && api.S.ready)) return;
+    makeHost(layer);
+    dropStill();
+    still = document.createElement('div');
+    still.id = 'bunki-street-still';
+    still.setAttribute('aria-hidden', 'true');
+    still.style.backgroundImage = `url("${picture.src}")`;
+    host.appendChild(still);
+  };
+  picture.src = here('street-still.webp');
+}
+function dropStill(gently = false) {
+  const old = still;
+  still = null;
+  if (!old) return;
+  if (!gently) { old.remove(); return; }
+  old.classList.add('gone');
+  setTimeout(() => old.remove(), 420);
+}
+/** Between two first screens the ground is never left empty: if the next one is not up shortly, the old words show. */
+function neverEmpty() {
+  setTimeout(() => { if (!api && !still) document.documentElement.removeAttribute('data-bunki-sky'); }, 700);
+}
+
 async function mountStreet() {
   const run = ++streetRun;
   const refused = drawingRefused();
@@ -937,9 +979,8 @@ async function mountStreet() {
   status.engine = 'kyoto';
   settle('loading');
   try {
-    const layer = document.getElementById('drift-layer');
-    makeHost(layer);
-    const [module] = await Promise.all([import(here('kyoto/kyoto.mjs')), styleSheet('kyoto/kyoto.css'), joinedData()]);
+    showStill(run);
+    const [module] = await inTime(Promise.all([import(here('kyoto/kyoto.mjs')), styleSheet('kyoto/kyoto.css'), joinedData()]), 'the street’s files');
     if (run !== streetRun || gaveBack) return undefined;
     kyotoEngine = { mount: module.mountKyoto };
     starsUrl = here('star6/sky-stars.json');
@@ -951,6 +992,7 @@ async function mountStreet() {
     if (run !== streetRun || api !== mine) return undefined;   // (another first screen has taken its place meanwhile)
     if (up !== true) throw new Error(up === 'late' ? 'the street took too long to come up' : 'the street did not come up');
     settle('mounted');
+    requestAnimationFrame(() => requestAnimationFrame(() => dropStill(true)));
     drawSwitch();
     settleIn();
   } catch (err) {
@@ -962,6 +1004,7 @@ async function mountStreet() {
 function toStars(err) {
   if (standing !== 'kyoto' && standing !== '') return undefined;
   streetRun += 1;
+  if (!dataUrl) joined = null;   // (its data never came: the star sky asks for it afresh and does not wait on a hung request)
   status.kyoto = String((err && err.message) || err);
   console.warn(`The Kyoto street stood down: ${status.kyoto}`);
   leaveStanding();
@@ -971,6 +1014,8 @@ function leaveStanding() {
   try { if (api && api.destroy) api.destroy(); } catch { /* it was already down */ }
   api = null;
   window.__SKY__ = null;
+  dropStill();
+  neverEmpty();
 }
 
 /* ---- the way between the two: one small control, at the same place on both ---- */
@@ -1024,7 +1069,7 @@ async function mountStars(engineKind) {
       : load(`${enginePrefix}sky.js`)
         .then(() => load(`${enginePrefix}sky-world.js`))
         .then(() => load(`${enginePrefix}sky-web.js`));
-    await Promise.all([joinedData(), engine]);
+    await inTime(Promise.all([joinedData(), engine]), 'the star sky’s files');
     starsUrl = engineKind === 'star6' || engineKind === 'star7' || engineKind === 'one' ? here('star6/sky-stars.json') : null;
     kanaUrl = engineKind === 'star6' || engineKind === 'star7' ? here('star6/sky-kana.json') : null;
     wallUrl = engineKind === 'star7' ? here('star7/wall.json') : null;
