@@ -18,7 +18,7 @@
   },
   "source": {
     "repository": "nihongo-srs",
-    "commit": "e527b4695f1cc6ad7778429fdd44c352b5345352",
+    "commit": "f0900f4d01eb2bba8528b6c6fc9f494000bdc05b",
     "mode": "committed",
     "changedFiles": []
   },
@@ -1832,5 +1832,5 @@
       "sha256": "adab18734248871867be9cf62fa25b58cce3f3f37a34a81e714b0b1b26e10dba"
     }
   ],
-  "closureSha256": "62aa2a7716cf50833b7d8d3f7569d8763950007b42b93849305814f6e5cb22ad"
+  "closureSha256": "bf2ee447d9a0cdca3efeb7dbfd6a149a23612497e54df491fd32fc48053a51d9"
 }
