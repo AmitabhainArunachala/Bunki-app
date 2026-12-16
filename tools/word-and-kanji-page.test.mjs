@@ -5,7 +5,8 @@
  *   2  the word page asks how well you know the word once, and the one answer is kept in both records;
  *   3  nothing on either page is written in the words of the people who build it;
  *   4  the kanji page draws its character once, and stands in one order: brush, readings, meaning, parts, words;
- *   5  the character at rest is one hand's work: no stroke breaks across, and the living brush's own texture is as it was. */
+ *   5  the character at rest is one hand's work: no stroke breaks across, and the living brush's own texture is as it was;
+ *   6  the writing room ends on that same character, in the same place and look, and writes again at a touch. */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -749,24 +750,194 @@ describe('the writing ends in the character at rest', () => {
     await page.locator('.world-stone', { hasText: seal }).click();
   };
 
-  it('takes the ink and the ground of another look, at rest and after the writing', () =>
-    onPage({ kind: 'kanji', id: '傾' }, async (page) => {
-      const rest = () =>
-        page.waitForSelector('#sheet .sp-root[data-tier-active="lbm-still"] canvas.sp-ink-canvas');
-      await rest();
-      expect(await page.evaluate(plate)).toMatchObject({ ground: 'light', ink: true });
-      await wear(page, '金');
-      await page.waitForFunction(() => document.documentElement.dataset.theme === 'yoru');
-      await rest();
-      expect(await page.evaluate(plate)).toMatchObject({ ground: 'dark', ink: true });
-      await page.locator('#sheet [data-sp-act="speed"]').click();
-      await page.locator('#sheet [data-sp-act="replay"]').click();
-      await page.waitForSelector('#sheet .sp-ink-settled', { timeout: 45000 });
-      await page.waitForTimeout(700);
-      expect(await page.evaluate(plate)).toMatchObject({ ground: 'dark', ink: true, stills: 1 });
-      await wear(page, '藍');
-      await page.waitForFunction(() => !document.documentElement.dataset.theme);
-      await rest();
-      expect(await page.evaluate(plate)).toMatchObject({ ground: 'light', ink: true, stills: 0 });
-    }), 90000);
+  it(
+    'takes the ink and the ground of another look, at rest and after the writing',
+    () =>
+      onPage({ kind: 'kanji', id: '傾' }, async (page) => {
+        const rest = () =>
+          page.waitForSelector(
+            '#sheet .sp-root[data-tier-active="lbm-still"] canvas.sp-ink-canvas',
+          );
+        await rest();
+        expect(await page.evaluate(plate)).toMatchObject({ ground: 'light', ink: true });
+        await wear(page, '金');
+        await page.waitForFunction(() => document.documentElement.dataset.theme === 'yoru');
+        await rest();
+        expect(await page.evaluate(plate)).toMatchObject({ ground: 'dark', ink: true });
+        await page.locator('#sheet [data-sp-act="speed"]').click();
+        await page.locator('#sheet [data-sp-act="replay"]').click();
+        await page.waitForSelector('#sheet .sp-ink-settled', { timeout: 45000 });
+        await page.waitForTimeout(700);
+        expect(await page.evaluate(plate)).toMatchObject({ ground: 'dark', ink: true, stills: 1 });
+        await wear(page, '藍');
+        await page.waitForFunction(() => !document.documentElement.dataset.theme);
+        await rest();
+        expect(await page.evaluate(plate)).toMatchObject({ ground: 'light', ink: true, stills: 0 });
+      }),
+    90000,
+  );
+});
+
+describe('the writing room ends in the character at rest', () => {
+  const inRoom = ({ width, height, look = '', reduced = false }, use) =>
+    onPage({ kind: 'kanji', id: '運', width, height, look }, async (page) => {
+      if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.evaluate(() => window.localStorage.setItem('kairo-stroke-speed-v1', '2.2'));
+      await page.locator('#strokes-door').click();
+      await page.waitForSelector(`#stroke-page[data-living="${reduced ? 'still' : 'on'}"]`);
+      await use(page);
+    });
+  const written = (page) =>
+    page.waitForFunction(
+      () =>
+        document.querySelectorAll('.stroke-nums-lift .stroke-guide path:not(.is-written)')
+          .length === 0,
+      null,
+      { timeout: 45000 },
+    );
+  const stands = (page) =>
+    page.evaluate(() => {
+      const rect = (n) => {
+        const { x, y, width, height } = n.getBoundingClientRect();
+        return [x, y, width, height].map(Math.round).join(' ');
+      };
+      const [ink, ...over] = document.querySelectorAll('#stroke-page .stroke-stage canvas');
+      return {
+        over: over.length,
+        samePlace: over.length === 1 && rect(over[0]) === rect(ink),
+        opacity: over[0] ? Number(getComputedStyle(over[0]).opacity) : null,
+      };
+    });
+  /** The stage as it is seen, with the still and with the brush's last frame bare: how much of the finished character lies
+   * inside the wet ink (which spreads past the outline, so never the other way round), how far the paper beside them
+   * differs, and how far the ink. */
+  const jump = async (page) => {
+    const clip = await page.locator('#stroke-page .stroke-stage').boundingBox();
+    const seen = async (visibility) => {
+      await page.evaluate((v) => {
+        const still = document.querySelectorAll('#stroke-page .stroke-stage canvas')[1];
+        if (still) still.style.visibility = v;
+      }, visibility);
+      return (await page.screenshot({ clip })).toString('base64');
+    };
+    const pair = [await seen('hidden'), await seen('visible')];
+    const lab = await browser.newPage();
+    try {
+      return await lab.evaluate(async (pair) => {
+        const light = async (png) => {
+          const img = new window.Image();
+          img.src = `data:image/png;base64,${png}`;
+          await img.decode();
+          const copy = document.createElement('canvas');
+          copy.width = copy.height = 300;
+          const pen = copy.getContext('2d');
+          pen.drawImage(img, 0, 0, 300, 300);
+          const px = pen.getImageData(0, 0, 300, 300).data;
+          return Array.from(
+            { length: 90000 },
+            (_, i) => 0.2126 * px[i * 4] + 0.7152 * px[i * 4 + 1] + 0.0722 * px[i * 4 + 2],
+          );
+        };
+        const [brush, still] = [await light(pair[0]), await light(pair[1])];
+        const paper = brush.slice(300 * 6 + 30, 300 * 6 + 60).reduce((a, b) => a + b) / 30;
+        let both = 0,
+          rest = 0,
+          off = 0,
+          bare = 0;
+        const depth = [0, 0];
+        for (let i = 0; i < 90000; i++) {
+          const a = Math.abs(brush[i] - paper) > 50,
+            b = Math.abs(still[i] - paper) > 50;
+          if (b) rest += 1;
+          if (!a && !b) {
+            bare += 1;
+            off += Math.abs(brush[i] - still[i]);
+          }
+          if (a && b) {
+            both += 1;
+            depth[0] += Math.abs(brush[i] - paper);
+            depth[1] += Math.abs(still[i] - paper);
+          }
+        }
+        return {
+          ground: paper > 128 ? 'light' : 'dark',
+          ink: both / 90000,
+          inside: both / rest,
+          paperOff: off / bare,
+          depthOff: Math.abs(depth[0] - depth[1]) / both,
+        };
+      }, pair);
+    } finally {
+      await lab.close();
+    }
+  };
+
+  for (const [width, height] of [
+    [1728, 1080],
+    [390, 844],
+  ])
+    for (const look of ['', 'yoru'])
+      it(
+        `at ${width} in the ${look || 'day'} look: over the last frame, with no jump`,
+        () =>
+          inRoom({ width, height, look }, async (page) => {
+            expect((await stands(page)).over).toBe(0);
+            await written(page);
+            await page.waitForSelector('#stroke-page .sp-ink-settled');
+            await page.waitForTimeout(750);
+            expect(await stands(page)).toEqual({ over: 1, samePlace: true, opacity: 1 });
+            const seen = await jump(page);
+            expect(seen.ground).toBe(look ? 'dark' : 'light');
+            expect(seen.ink).toBeGreaterThan(0.03);
+            expect(seen.inside).toBeGreaterThan(0.97);
+            expect(seen.paperOff).toBeLessThan(2);
+            // The still has one tone; the gold the brush lays varies by 25 from one writing to the next.
+            expect(seen.depthOff).toBeLessThan(45);
+          }),
+        90000,
+      );
+
+  it(
+    'takes another look inside the room: written again in it, and at rest in it',
+    () =>
+      inRoom({ width: 390, height: 844 }, async (page) => {
+        await page.waitForSelector('#stroke-page .sp-ink-settled', { timeout: 45000 });
+        await page.locator('#stroke-world-seal').click();
+        await page.locator('.world-stone', { hasText: '金' }).click();
+        await page.waitForFunction(() => document.documentElement.dataset.theme === 'yoru');
+        await page.waitForFunction(() => !document.querySelector('#stroke-page .sp-ink-settled'));
+        await page.waitForSelector('#stroke-page .sp-ink-settled', { timeout: 45000 });
+        await page.waitForTimeout(750);
+        expect(await stands(page)).toEqual({ over: 1, samePlace: true, opacity: 1 });
+        const seen = await jump(page);
+        expect(seen.ground).toBe('dark');
+        expect(seen.inside).toBeGreaterThan(0.97);
+        expect(seen.paperOff).toBeLessThan(2);
+      }),
+    120000,
+  );
+
+  it(
+    'writes again at a touch on the finished character, and ends on one again',
+    () =>
+      inRoom({ width: 390, height: 844 }, async (page) => {
+        await page.waitForSelector('#stroke-page .sp-ink-settled', { timeout: 45000 });
+        await page.locator('#stroke-page .stroke-stage').click();
+        expect((await stands(page)).over).toBe(0);
+        expect(
+          await page.locator('.stroke-nums-lift .stroke-guide path:not(.is-written)').count(),
+        ).toBeGreaterThan(0);
+        await page.waitForSelector('#stroke-page .sp-ink-settled', { timeout: 45000 });
+        expect(await stands(page)).toMatchObject({ over: 1, samePlace: true });
+      }),
+    120000,
+  );
+
+  it('shows the finished character at once, with no brush and no fade, under Reduce Motion', () =>
+    inRoom({ width: 390, height: 844, reduced: true }, async (page) => {
+      expect(await stands(page)).toEqual({ over: 0, samePlace: false, opacity: null });
+      const seen = await jump(page);
+      expect(seen).toMatchObject({ ground: 'light', inside: 1 });
+      expect(seen.ink).toBeGreaterThan(0.03);
+    }));
 });

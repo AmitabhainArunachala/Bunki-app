@@ -555,22 +555,12 @@ function ensureStrokePlayerStyles() {
   min-height: 88px;
   padding: 10px 8px;
 }
-.sp-ink-canvas,
-.sp-ink-settled {
+.sp-ink-canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   display: block;
-}
-.sp-ink-settling {
-  animation: sp-settle 600ms ease-out;
-}
-@keyframes sp-settle {
-  from { opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sp-ink-settling { animation: none; }
 }
 .sp-svg {
   position: relative;
@@ -858,21 +848,14 @@ export function mountStrokePlayer(container, opts = {}) {
     settledCanvas = null;
   }
 
-  /** The writing is over: the character at rest comes up over the brush's last frame, so the page ends as it opened.
-   * Whatever goes wrong here, that last frame simply stays. */
+  /** The writing is over: the page ends as it opened. A step or another kanji takes the still away too, so this player
+   * settles its own sheet (startInk's `settles`). */
   function settle(prep, inkCanvas) {
     dropSettled();
-    try {
-      if (!inkCanvas.isConnected) return;
-      const still = document.createElement('canvas');
-      still.className = reducedNow() ? 'sp-ink-settled' : 'sp-ink-settled sp-ink-settling';
-      still.setAttribute('aria-hidden', 'true');
-      prep.INK.paintStillFor(still, defaultInkSpec(prep.strokes, opts.inkSpec, prep.INK));
-      inkCanvas.after(still);
-      settledCanvas = still;
-    } catch {
-      /* the last frame stands */
-    }
+    settledCanvas = prep.INK.settleInk?.(inkCanvas, defaultInkSpec(prep.strokes, opts.inkSpec, prep.INK), {
+      paint: prep.INK.paintStillFor,
+      atOnce: reducedNow(),
+    });
   }
 
   function stopLbm({ clearPrepared = false } = {}) {
@@ -1294,6 +1277,7 @@ export function mountStrokePlayer(container, opts = {}) {
 
     const spec = defaultInkSpec(prep.strokes, opts.inkSpec, prep.INK);
     spec.first = { speed: speedState.value };
+    spec.settles = false;
     spec.freshCanvas = () => {
       if (destroyed || token !== loadToken || engineEpoch !== lbmEngineEpoch) {
         throw new Error('stale-stroke-mount');
