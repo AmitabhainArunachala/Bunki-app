@@ -23812,6 +23812,23 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
     return job;
   };
 
+  const normalizeCaptureContext = (c) => {
+    if (!c || typeof c !== 'object') return c;
+    const sentence =
+      (typeof c.source?.context === 'string' && c.source.context.trim()) ||
+      (typeof c.contextSentence === 'string' && c.contextSentence.trim()) ||
+      '';
+    if (!sentence) return c;
+    const needsSource = c.source?.context !== sentence;
+    const needsSentence = c.contextSentence !== sentence;
+    if (!needsSource && !needsSentence) return c;
+    return {
+      ...c,
+      ...(needsSentence ? { contextSentence: sentence } : {}),
+      ...(needsSource ? { source: { ...(c.source && typeof c.source === 'object' ? c.source : {}), context: sentence } } : {}),
+    };
+  };
+
   const readCaptures = () => {
     if (typeof adapter?.backend?.capture === 'function') {
       const list = adapter.backend.readProjection?.()?.captures;
@@ -23819,7 +23836,8 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
         .filter((c) => Boolean(c?.id))
         .map((c) => {
           const ctxKey = c.contextTaskKey || c.source?.corridorContextKey || c.source?.passage || null;
-          return ctxKey && !c.contextTaskKey ? { ...c, contextTaskKey: ctxKey } : c;
+          const withKey = ctxKey && !c.contextTaskKey ? { ...c, contextTaskKey: ctxKey } : c;
+          return normalizeCaptureContext(withKey);
         })
         .sort((a, b) => (a.ts || 0) - (b.ts || 0));
     }
@@ -23828,11 +23846,11 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
         const raw = storageHandle.getItem(capturesStorageKey);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) return parsed;
+          if (Array.isArray(parsed)) return parsed.map(normalizeCaptureContext);
         }
       } catch { /* fall back to in-memory copy */ }
     }
-    return [...memCaptures];
+    return memCaptures.map(normalizeCaptureContext);
   };
 
   return {
