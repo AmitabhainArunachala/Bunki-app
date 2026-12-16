@@ -724,4 +724,49 @@ describe('the writing ends in the character at rest', () => {
       await finish(page);
       expect(await stands(page)).toMatchObject({ stills: 0, ink: 1, tier: 'lbm' });
     }));
+
+  /** Runs in the page: the plate on top, read at a bare corner and at its fullest ink. */
+  const plate = () => {
+    const top = [...document.querySelectorAll('#sheet .sp-stage canvas')].at(-1);
+    const copy = document.createElement('canvas');
+    copy.width = copy.height = 200;
+    const pen = copy.getContext('2d');
+    pen.drawImage(top, 0, 0, 200, 200);
+    const px = pen.getImageData(0, 0, 200, 200).data;
+    const light = [];
+    for (let i = 0; i < px.length; i += 4)
+      light.push(0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]);
+    const ground = light[200 * 8 + 8];
+    return {
+      ground: ground > 128 ? 'light' : 'dark',
+      ink: light.some((v) => Math.abs(v - ground) > 90),
+      stills: document.querySelectorAll('#sheet .sp-ink-settled').length,
+      tier: document.querySelector('#sheet .sp-root').dataset.tierActive,
+    };
+  };
+  const wear = async (page, seal) => {
+    await page.locator('#bunki-look-seal').click();
+    await page.locator('.world-stone', { hasText: seal }).click();
+  };
+
+  it('takes the ink and the ground of another look, at rest and after the writing', () =>
+    onPage({ kind: 'kanji', id: '傾' }, async (page) => {
+      const rest = () =>
+        page.waitForSelector('#sheet .sp-root[data-tier-active="lbm-still"] canvas.sp-ink-canvas');
+      await rest();
+      expect(await page.evaluate(plate)).toMatchObject({ ground: 'light', ink: true });
+      await wear(page, '金');
+      await page.waitForFunction(() => document.documentElement.dataset.theme === 'yoru');
+      await rest();
+      expect(await page.evaluate(plate)).toMatchObject({ ground: 'dark', ink: true });
+      await page.locator('#sheet [data-sp-act="speed"]').click();
+      await page.locator('#sheet [data-sp-act="replay"]').click();
+      await page.waitForSelector('#sheet .sp-ink-settled', { timeout: 45000 });
+      await page.waitForTimeout(700);
+      expect(await page.evaluate(plate)).toMatchObject({ ground: 'dark', ink: true, stills: 1 });
+      await wear(page, '藍');
+      await page.waitForFunction(() => !document.documentElement.dataset.theme);
+      await rest();
+      expect(await page.evaluate(plate)).toMatchObject({ ground: 'light', ink: true, stills: 0 });
+    }), 90000);
 });
