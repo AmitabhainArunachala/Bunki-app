@@ -47,14 +47,27 @@ function silenceUrl(view) {
   return `data:audio/wav;base64,${encode(binary)}`;
 }
 
-/** The Japanese a learner sees in `element`: no readings above the words, no controls, nothing hidden, and not the
+// The family example prints one word of the sentence inside its lookup button.
+function isFamilyToken(node) {
+  if (node.tagName !== 'BUTTON' || !node.classList.contains('chip') || !node.parentElement?.matches('p.sent-reader') ||
+      !node.closest('section[data-kanji-family-surface="example"]')) return false;
+  const match = /^family-(%7B.+%7D)-token-(?:0|[1-9]\d*)$/u.exec(node.id);
+  if (!match) return false;
+  try {
+    const reference = JSON.parse(decodeURIComponent(match[1]));
+    return reference.id != null && encodeURIComponent(JSON.stringify(reference)) === match[1];
+  } catch { return false; }
+}
+
+/** The Japanese a learner sees in `element`: no readings above the words, no other controls, nothing hidden, and not the
  * line that says why a control found no voice (.say-note). */
 export function shownText(element, exclude = '') {
   let out = '';
   const visit = (node) => {
     if (node.nodeType === 3) { out += node.nodeValue; return; }
     if (node.nodeType !== 1) return;
-    if (SKIP.has(node.tagName.toUpperCase()) || node.hidden || node.getAttribute('aria-hidden') === 'true' ||
+    if (SKIP.has(node.tagName.toUpperCase()) && !isFamilyToken(node)) return;
+    if (node.hidden || node.getAttribute('aria-hidden') === 'true' ||
         node.classList.contains('visually-hidden') || node.classList.contains('say-note') || (exclude && node.matches(exclude))) return;
     for (const child of node.childNodes) visit(child);
   };
