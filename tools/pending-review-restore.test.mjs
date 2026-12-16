@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { test } from 'node:test';
+const { test } = await import(
+  process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT ? 'vitest' : 'node:test'
+);
 import { Script } from 'node:vm';
 
 // Run from the repo root. Two isolated contexts share only synthetic persisted bytes.

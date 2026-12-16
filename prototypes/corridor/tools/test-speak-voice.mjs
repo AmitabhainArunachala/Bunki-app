@@ -1,5 +1,7 @@
 /** Speak against the real voice client and queue. In-memory transport and player only. */
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { Readable } from 'node:stream';
 import { createVoiceClient } from '../modules/voice-client.mjs';
@@ -191,7 +193,14 @@ test('S4/S6/S12 the mounted layer owns saved playback, releases it and honors St
   const first = layer.sayLine(request);
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(layer.ownsLine(), true);
-  assert.deepEqual(plays, ['blob:prime', 'data:audio/wav;base64,AQ==']);
+  // A WebKit offline primer must be the complete 50 ms mono PCM WAV, followed by only the saved clip.
+  // The digest is of an independent 8 kHz, 16-bit, 400-sample silent WAV fixture.
+  assert.equal(plays.length, 2);
+  assert.match(plays[0], /^data:audio\/wav;base64,[A-Za-z0-9+/]+={0,2}$/u);
+  const primer = Buffer.from(plays[0].split(',')[1], 'base64');
+  assert.equal(primer.length, 844);
+  assert.equal(createHash('sha256').update(primer).digest('hex'), '26131825c935435301fb05d3549d815bc93b1e717d6228d890ee9578dd00025e');
+  assert.equal(plays[1], 'data:audio/wav;base64,AQ==');
   audio.dispatchEvent(new Event('ended'));
   const answer = await first;
   assert.equal(answer.state, 'done');
