@@ -1,0 +1,94 @@
+// Local audit on the integrated diagnostic build. All JSON values walked in UTF-16, no plaintext output.
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import zlib from 'node:zlib';
+import {execFileSync} from 'node:child_process';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+const {B,INT1,P1F,J,DIGEST1}=process.env,site=path.join(P1F,'site');
+const local=p=>fs.readFileSync(path.join(site,p));
+const m=JSON.parse(local('build-identity.json'));
+assert(m.gitSha===INT1&&m.artifactSha256===DIGEST1&&!m.sourceDirty);
+const excluded=new Set(),ids=new Set();
+const load=d=>new Map(JSON.parse(d).words.flatMap(w=>w.cards.map(c=>[c.id,c.ja])));
+for(const id of ['kotoba-mine','kotoba-mcd']){
+ const pub=load(execFileSync('git',['-C',B,'show',INT1+':decks/kotoba-mine/release/public/deck-'+id+'.json'],{maxBuffer:40e6}));
+ for(const [i,text] of load(local('decks/'+id+'/deck.json'))) if(!pub.has(i)){ids.add(i);excluded.add(text)}
+}
+assert.equal(ids.size,847);assert.equal(excluded.size,811);
+const nodes=[{n:new Map(),f:0,v:[]}],labels=[...excluded,...ids,'__synthetic_exclusion_6b1125__'];
+for(const [i,text]of labels.entries()){
+ let q=0;assert(text.length);
+ for(let j=0;j<text.length;j++){
+  const c=text.charCodeAt(j);
+  if(!nodes[q].n.has(c)){nodes[q].n.set(c,nodes.length);nodes.push({n:new Map(),f:0,v:[]})}
+  q=nodes[q].n.get(c)
+ }
+ nodes[q].v.push(i)
+}
+const bfs=[...nodes[0].n.values()];
+for(let i=0;i<bfs.length;i++){
+ const u=bfs[i];
+ for(const [c,w] of nodes[u].n){
+  let f=nodes[u].f;
+  while(f!==0&&!nodes[f].n.has(c)) f=nodes[f].f;
+  nodes[w].f=nodes[f].n.get(c)||0;
+  nodes[w].v.push(...nodes[nodes[w].f].v);
+  bfs.push(w);
+ }
+}
+const group=()=>({whole:new Set(),substring:new Set(),qualifiedId:new Set()});
+const counts=g=>Object.fromEntries(Object.entries(g).map(([k,v])=>[k,v.size]));
+function scan(s,group){
+ let q=0;
+ for(let i=0;i<s.length;i++){
+  const c=s.charCodeAt(i);
+  while(q&&!nodes[q].n.has(c))q=nodes[q].f;
+  q=nodes[q].n.get(c)||0;
+  if(nodes[q].v.length)for(const h of nodes[q].v){
+   if(h>=excluded.size){group.qualifiedId.add(h);continue}
+   group.substring.add(h);if(labels[h]===s)group.whole.add(h)
+  }
+ }
+}
+const control=group(),sample=labels[0];
+scan(JSON.parse('"'+sample.split('').map(c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0')).join('')+'"'),control);
+assert(control.whole.has(0));const embedded=group();scan('prefix'+sample+'suffix',embedded);
+assert(embedded.substring.has(0)&&!embedded.whole.has(0));
+const marker=labels.at(-1);
+const zipped=new Map([
+ ['control/positive.json.gz',zlib.gzipSync(Buffer.from(JSON.stringify({nested:[{key:marker}]})))],
+ ['control/escaped.json.gz',zlib.gzipSync(Buffer.from('{"nested":[{"inside":"prefix'+marker.replaceAll('_','\\u005f')+'suffix"}]}'))],
+ ['control/negative.json.gz',zlib.gzipSync(Buffer.from(JSON.stringify({nested:[{key:'__negative_control__'}]})))],
+]);
+const observed={}, total={deck:group(),other:group()},report={source:INT1,artifact:DIGEST1,files:0,compressed:0,values:0,keys:0,bytes:0,matches:[],controls:['escaped positive','embedded positive not exact'],missing:[],scannedManifestSeparately:false};
+for(const f of [...m.files,{path:'build-identity.json'},...Array.from(zipped,([path])=>({path}))]){
+ if(!/\.(json(\.gz)?|webmanifest)$/.test(f.path))continue;
+ let raw=zipped.get(f.path) || local(f.path);
+ if(f.sha256)assert.equal(crypto.createHash('sha256').update(raw).digest('hex'),f.sha256);
+ else report.scannedManifestSeparately=true;
+ const gzip=f.path.endsWith('.gz');
+ if(gzip){raw=zlib.gunzipSync(raw);report.compressed++}
+ const g=group(),bucket=/^decks\/kotoba-(mine|mcd)\/(deck|tokens)\.json$/.test(f.path)?'deck':'other';
+ const visit=item=>{
+  if(typeof item==='string'){report.values++;scan(item,g)}
+  else if(Array.isArray(item)){for(const el of item)visit(el)}
+  else if(item)if(typeof item==='object')for(const k of Object.keys(item)){report.keys++;scan(k,g);visit(item[k])}
+ };
+ const d=JSON.parse(raw.toString('utf8').replace(/^\uFEFF/,''));visit(d);report.files++;report.bytes+=raw.length;
+ if(zipped.has(f.path)){observed[f.path]=g.qualifiedId.has(labels.length-1);continue}
+ assert(!g.qualifiedId.has(labels.length-1));
+ if(g.whole.size||g.substring.size||g.qualifiedId.size)report.matches.push({file:f.path,...counts(g)});
+ for(const k of Object.keys(g))for(const v of g[k])total[bucket][k].add(v)
+}
+report.deck=counts(total.deck);report.other=counts(total.other);
+assert.equal(report.deck.whole,excluded.size);assert.equal(report.deck.qualifiedId,ids.size);
+assert.deepEqual(Object.values(observed),[true,true,false]);
+const original=JSON.parse(fs.readFileSync(path.join(J,'decoded.json')));
+for(const key of ['deck','other','matches','source','artifact'])assert.deepEqual(report[key],original[key]);
+assert.equal(report.compressed-3,original.compressed);
+assert.equal(report.files-3,original.files);
+const hits=report.matches.filter(x=>x.file.endsWith('.gz')).length;
+const out={control:observed,identicalOriginalMatches:true,originalGzip:original.compressed,originalGzipHits:hits,files:original.files,source:report.source,artifact:report.artifact,other:report.other,deck:report.deck};
+fs.writeFileSync(path.join(J,'compressed-controls.json'),JSON.stringify(out,null,2)+'\n');
+console.log(out);

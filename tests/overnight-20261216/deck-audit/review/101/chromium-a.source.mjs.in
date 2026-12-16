@@ -1,0 +1,263 @@
+// NIGHT-101. Isolated non-shipping evidence only. Never read real deck bodies.
+import {createRequire} from 'node:module';
+import {createHash} from 'node:crypto';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+const {F,H,J,MAIN,SPEAK}=process.env, browserName=process.argv[2], run=process.argv[3];
+assert(['chromium','webkit'].includes(browserName));
+const playwright=createRequire(path.join(H,'package.json'))('playwright-core');
+const sha=b=>createHash('sha256').update(b).digest('hex');
+const kept='SYNTHETIC-KEPT', dropped='SYNTHETIC-WITHDRAWN';
+const names=['kotoba-mine','kotoba-mcd'];
+const key=n=>'bunki-cloze:'+n;
+const trace={time:new Date().toISOString(),browserName,playwright:createRequire(path.join(H,'package.json'))('playwright-core/package.json').version,main:MAIN,speak:SPEAK,program:sha(readFileSync(new URL(import.meta.url))),releases:{},checks:[],errors:[],external:[]};
+const finish=()=>writeFileSync(path.join(J,run+'.json'),JSON.stringify(trace,null,2)+'\n');
+function passed(message,details) {trace.checks.push({message,details}); console.log(message,details||'');finish()}
+const mime=k=>k.endsWith('.js')||k.endsWith('.mjs')?'text/javascript':k.endsWith('.css')?'text/css':k.endsWith('.json')?'application/json':k.endsWith('.html')?'text/html':'text/plain';
+const list=(s,id)=>[...s.match(new RegExp('const '+id+' = \\[([\\s\\S]*?)\\];'))[1].matchAll(/^\s*'([^']+)',/gm)].map(m=>m[1]);
+function syntheticRelease(code,full,variant='stable'){
+  const root=path.join(F,code==='main'?'101/main/site':'001B/ref/site');
+  const worker=readFileSync(path.join(root,'sw.js'),'utf8');
+  const sw=worker.replace(/^self\.KAIRO_ASSET_VERSION = ["'][a-f0-9]{64}["'];\n/,'');
+  assert.notEqual(worker,sw);
+  const paths=new Set(['SHELL','BOOT_DATA','GUIDED_ROOM'].flatMap(id=>list(sw,id)).filter(p=>p!=='.'));
+  const bodies=new Map([...paths].map(p=>[p,Buffer.from('placeholder '+p)]));
+  bodies.set('index.html',Buffer.from('<!doctype html><meta charset=utf-8><title>Isolated synthetic probe</title><main></main><!-- '+variant+' -->'));
+  const allowed=['decks/player/engine.js','decks/player/mount.js','decks/player/player.css','data/fsrs-pin.json',...(code==='main'?['vendor/ts-fsrs.mjs']:['modules/srs-ui-copy.mjs','shared-study-content.mjs','vendor/shared-study-engine/client/vendor/srs-core.mjs','vendor/shared-study-engine/client/vendor/ts-fsrs.mjs'])];
+  for(const p of allowed){assert(paths.has(p),p);bodies.set(p,readFileSync(path.join(root,p)))}
+  for(const id of names){
+    assert(paths.has('decks/'+id+'/deck.json'));assert(!paths.has('decks/'+id+'/tokens.json'));
+    const words=(full?['keep','old']:['keep']).map(part=>{
+      const term=part==='keep'?kept:dropped,reading='よみ',ja=term+'。';
+      return {id:id+'-w-'+part,group:'g',term,reading,meaning:'sample',defJa:'例',pos:'名',kanji:[],level:'N2',tip:'',cards:[{id:id+'-'+part,kind:'語',lv:1,ja,form:term,en:'example',ruby:[[term,reading,1],['。']],src:'fixture'}]}
+    });
+    const deck={format:'bunki-cloze-deck',version:1,id,titleJa:'例',titleEn:'Synthetic',groups:[{id:'g',titleJa:'例',titleEn:'Example'}],defaults:{mode:'read'},tokens:'tokens.json',method:[],words};
+    const tokens={format:'bunki-cloze-tokens',version:1,cards:Object.fromEntries(words.map((w,i)=>[w.cards[0].id,i])),passages:words.map(w=>[[w.term,'','','語'],['。']])};
+    for (const [name,obj] of Object.entries({deck,tokens})) bodies.set('decks/'+id+'/'+name+'.json',Buffer.from(JSON.stringify(obj)));
+  }
+  const source=[...bodies.keys(),'sw.js'].map(p=>({path:p,sha256:sha(p==='sw.js'?sw:bodies.get(p))})).sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
+  const v=sha(JSON.stringify(source));
+  bodies.set('sw.js',Buffer.from('self.KAIRO_ASSET_VERSION = "'+v+'";\n'+sw));
+  bodies.set('404.html',bodies.get('index.html'));
+  const files=[...bodies].map(([p,b])=>({path:p,bytes:b.byteLength,sha256:sha(b)}));
+  bodies.set('build-identity.json',Buffer.from(JSON.stringify({schemaVersion:1,product:'KAIRO',sourceAssetSha256:v,artifactSha256:sha(JSON.stringify(files)),files})));
+  trace.releases[v]={code,worker:sha(sw),full,variant,paths:files.length,assets:files.filter(f=>allowed.includes(f.path))};
+  return {bodies,v};
+}
+const original=syntheticRelease('main',true), oldPublic=syntheticRelease('main',false), reduced=syntheticRelease('speak',false), bad=syntheticRelease('speak',false,'bad');
+bad.bodies.set('decks/kotoba-mine/deck.json',original.bodies.get('decks/kotoba-mine/deck.json'));
+let current=original,disconnected=false,requests=0,deny=0;
+const server=createServer((req,res)=>{
+  if(disconnected){deny++;res.destroy();return}
+  const p=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);
+  const rel=p.replace(/^\/app\//,'')||'index.html';
+  const body=p==='/observer'?Buffer.from('<main></main>'):p.startsWith('/app/')?current.bodies.get(rel):null;requests++;
+  res.writeHead(body?200:404,{'Cache-Control':'no-store','Content-Type':(p==='/observer'?'text/html':mime(rel))+';charset=utf-8','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; worker-src 'self'"});res.end(body||'');
+});
+server.listen(0,'127.0.0.1');await once(server,'listening');
+const origin='http://127.0.0.1:'+server.address().port,scope=origin+'/app/';
+const cacheName=rel=>'kairo:'+scope+':kairo-'+rel.v;
+const pageSetup=async page=>{
+  page.setDefaultTimeout(5500);
+  page.on('pageerror',e=>{trace.errors.push(String(e));console.error('pageerror',String(e).slice(0,280))});
+  page.on('request',r=>{if(!r.url().startsWith(origin+'/'))trace.external.push(new URL(r.url()).origin)});
+  await page.addInitScript(()=>{Object.defineProperty(navigator,'clipboard',{value:{writeText:async s=>window.testCopy=s}})});
+  return page;
+};
+async function getApp(ctx){
+  const p=await pageSetup(await ctx.newPage());await p.goto(scope);
+  assert(await p.evaluate(()=>!!navigator.serviceWorker.controller));
+  return p;
+}
+async function init(ctx){
+  const monitor=await pageSetup(await ctx.newPage());await monitor.goto(origin+'/observer');
+  await monitor.evaluate(async()=>{
+    if(!isSecureContext||!navigator.serviceWorker) throw Error('service worker unavailable');
+    await caches.open('kairo:other-synthetic-scope:kairo-v1');
+    const reg=await navigator.serviceWorker.register('/app/sw.js',{scope:'/app/',updateViaCache:'none'});
+    await new Promise((resolve,reject)=>{
+      const check=()=>{if(reg.active?.state==='activated')resolve();if(w?.state==='redundant')reject(Error('first install rejected'))};
+      const w=reg.installing||reg.waiting||reg.active;
+      w.addEventListener('statechange',check);check();setTimeout(()=>reject(Error('install timeout')),12000);
+    });window.testReg=reg;
+  });
+  return monitor;
+}
+const keys=monitor=>monitor.evaluate(()=>caches.keys());
+async function transition(monitor,next,expected){
+  current=next;
+  const status=await monitor.evaluate(async()=>{
+    const r=window.testReg;
+    return new Promise((resolve,reject)=>{
+      const fn=()=>{
+        const w=r.installing||r.waiting;
+        if(!w)return;
+        const check=()=>{if(['installed','redundant','activated'].includes(w.state))resolve(w.state)};
+        w.addEventListener('statechange',check);check()
+      };
+      r.addEventListener('updatefound',fn,{once:true});r.update().then(fn,reject);
+      setTimeout(()=>reject(Error('update timeout')),15000);
+    })
+  });
+  assert.equal(status,expected);
+}
+async function activate(p,monitor,prior,next){
+  await p.close();
+  await monitor.waitForFunction(async ({old,now})=>{
+    const ks=await caches.keys();
+    return ks.includes(now)&&!ks.includes(old)&&!window.testReg.waiting&&window.testReg.active?.state==='activated'
+  },{old:cacheName(prior),now:cacheName(next)},{timeout:15000});
+  assert((await keys(monitor)).includes('kairo:other-synthetic-scope:kairo-v1'));
+}
+async function inspect(p,id,which='deck'){
+  return p.evaluate(async({id,which,kept,dropped})=>{
+    const r=await fetch('./decks/'+id+'/'+which+'.json');const b=await r.text();
+    return {status:r.status,kept:b.includes(kept),withdrawn:b.includes(dropped),miss:r.headers.get('x-kairo-update-needed')};
+  },{id,which,kept,dropped});
+}
+const expected=(full)=>({status:200,kept:true,withdrawn:full,miss:null});
+const miss={status:503,kept:false,withdrawn:false,miss:'1'};
+async function cacheScan(monitor){
+  return monitor.evaluate(async ({scope,dropped})=>{
+    const hits=[];
+    for(const k of await caches.keys()){
+      if(!k.startsWith('kairo:'+scope+':')) continue;
+      const c=await caches.open(k);
+      for(const r of await c.keys()){
+        if(!r.url.includes('/decks/kotoba-'))continue;
+        const b=await (await c.match(r)).text();if(b.includes(dropped))hits.push(r.url.slice(scope.length));
+      }
+    }
+    return hits.sort()
+  },{scope,dropped})
+}
+async function mount(p,id){
+  await p.reload();
+  await p.evaluate(async id=>{
+    window.denials=[];
+    const storage={getItem:k=>localStorage.getItem(k),setItem:(k,v)=>{if(window.denied===k){window.denials.push(k);throw new DOMException('synthetic fail','QuotaExceededError')}localStorage.setItem(k,v)},removeItem:k=>localStorage.removeItem(k)};
+    const m=await import('./decks/player/mount.js');
+    await m.render(document.querySelector('main'),{deckId:id,storage,english:true,autoStart:false});
+  },id);
+  await p.waitForSelector('#kp-start');
+}
+const raw=(p,k)=>p.evaluate(k=>localStorage.getItem(k),k);
+const getRecord=async(p,id)=>JSON.parse(await raw(p,key(id)));
+async function grade(p,id,n){
+  await mount(p,id);await p.locator('#kp-start').click();
+  for(let i=1;i<=n;i++){
+    await p.locator('#kp-reveal').click();
+    await p.locator('#kp-grade-good').click();
+    await p.waitForFunction(({k,count})=>JSON.parse(localStorage.getItem(k)||'null')?.log?.length===count,{k:key(id),count:i});
+  }
+  const rec=await getRecord(p,id);
+  assert.deepEqual(rec.log.map(a=>a[0]).sort(),(n===1?[id+'-keep']:[id+'-keep',id+'-old']).sort());
+  assert(rec.log.every(a=>a[1]===3));assert(Object.values(rec.cards).every(c=>c.reps===1&&Number.isFinite(c.stability)&&Date.parse(c.due)>0));
+  return rec;
+}
+async function exportUI(p,id){
+  await mount(p,id);await p.locator('#kp-to-settings').click();await p.locator('#kp-restore').locator('..').locator('button').first().click();
+  const saved=await p.locator('#kp-backup').inputValue();
+  assert(saved.length);assert.equal(await p.evaluate(()=>window.testCopy),saved);return JSON.parse(saved);
+}
+const compare=(a,b)=>{for(const k of ['cards','log','lookups','groupsOff','suspended','repairLog','repairs'])assert.deepEqual(a[k],b[k],k)};
+async function verify(p,id,record,full){
+  const before=await getRecord(p,id);compare(before,record);
+  const audit=await p.evaluate(async id=>{
+    const m=await import('./decks/player/engine.js');
+    const d=await (await fetch('./decks/'+id+'/deck.json')).json();
+    const r=JSON.parse(localStorage.getItem('bunki-cloze:'+id));
+    return {check:m.inspectState(r,d),queue:m.buildQueue(d,m.normalizeState(r,d),new Date('2042-01-02T04:00:00.000Z'),0).queue.sort()};
+  },id);
+  assert(audit.check.ok);assert.equal(audit.check.known,full?2:1);assert.equal(audit.check.orphans,full?0:1);assert.equal(audit.check.log,2);
+  assert.deepEqual(audit.queue,(full?[id+'-keep',id+'-old']:[id+'-keep']).sort());
+  const backup=await exportUI(p,id);compare(backup,record);
+  assert.equal(JSON.stringify(backup).includes(dropped),true,'old user-generated lookup preserved');
+  compare(await getRecord(p,id),record);
+}
+async function restoreUI(p,id,backup){
+  const k=key(id), safety=k+':before-restore',previous=await raw(p,k);
+  assert(previous&&JSON.parse(previous).log.length===1);
+  const input=p.locator('#kp-backup'),btn=p.locator('#kp-restore');
+  for(const corrupt of ['{',JSON.stringify({...backup,deckId:'other'}),JSON.stringify({...backup,cards:{a:{}}}),JSON.stringify({...backup,version:6})]){
+    await input.fill(corrupt);await btn.click();assert.equal(await btn.getAttribute('data-arm'),null);
+    assert.equal(await raw(p,k),previous);assert.equal(await raw(p,safety),null);
+  }
+  for (const fail of [safety,k,null]){
+    await p.evaluate(f=>window.denied=f,fail);
+    await input.fill(JSON.stringify(backup));await btn.click();assert.equal(await btn.getAttribute('data-arm'),'1');
+    assert.equal(await raw(p,k),previous);await btn.click();
+    if(fail){assert.equal(await raw(p,k),previous);assert.equal(await p.evaluate(()=>window.denials.at(-1)),fail)}
+    else compare(await getRecord(p,id),backup);
+    assert.equal(await raw(p,safety),fail===safety?null:previous);
+  }
+}
+async function offline(ctx,yes){disconnected=yes;await ctx.setOffline(yes)}
+const launchOptions={headless:true,...(browserName==='chromium'?{args:['--disable-background-networking','--no-first-run','--mute-audio','--disable-sync']}:{})};
+let browser;
+try{
+  browser=await playwright[browserName].launch(launchOptions);trace.browser=browser.version();
+  const newContext=()=>browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',permissions:[],serviceWorkers:'allow'});
+  const ctx=await newContext(), monitor=await init(ctx);let p=await getApp(ctx);
+  const records={};
+  for(const id of names){
+    for(const which of ['deck','tokens'])assert.deepEqual(await inspect(p,id,which),expected(true));
+    const graded=await grade(p,id,2);
+    const out=await exportUI(p,id);compare(out,graded);assert(!JSON.stringify(out).includes(dropped));
+    await p.evaluate(async({id,k,dropped})=>{
+      const m=await import('./decks/player/engine.js');
+      const withHistory=m.logLookup(JSON.parse(localStorage.getItem(k)),{cardId:id+'-old',where:'p',surface:dropped},new Date());
+      localStorage.setItem(k,JSON.stringify(withHistory));
+    },{id,k:key(id),dropped});
+    records[id]=await getRecord(p,id);await verify(p,id,records[id],true);
+    passed('old player grades and exports '+id,{scheduleAndLog:sha(JSON.stringify(graded)),history:sha(JSON.stringify(records[id]))})
+  }
+  assert.equal((await cacheScan(monitor)).length,4);passed('old generation contains all four marked files');
+  await transition(monitor,bad,'redundant');assert(!(await keys(monitor)).includes(cacheName(bad)));
+  await offline(ctx,true);await p.reload();assert.deepEqual(await inspect(p,names[0]),expected(true));
+  passed('corrupt first replacement rejected, old cached cards still available offline');
+  await offline(ctx,false);await transition(monitor,oldPublic,'installed');
+  for(const n of names)assert.deepEqual(await inspect(p,n),expected(true));
+  assert.equal((await cacheScan(monitor)).length,4);passed('waiting update does not displace open old window');
+  await activate(p,monitor,original,oldPublic);p=await getApp(ctx);
+  for(const [prior,next] of [[original,oldPublic],[oldPublic,reduced]]){
+    if(next===reduced){await transition(monitor,reduced,'installed');await activate(p,monitor,oldPublic,reduced);p=await getApp(ctx)}
+    assert.equal((await cacheScan(monitor)).length,0);
+    await offline(ctx,true);await p.reload();
+    for(const id of names){
+      assert.deepEqual(await inspect(p,id),expected(false));assert.deepEqual(await inspect(p,id,'tokens'),miss);
+      await verify(p,id,records[id],false);
+    }
+    passed(trace.releases[next.v].code+' reduced offline reload, retained grade, inert orphan, lookup retained, lazy tokens unavailable');
+    await offline(ctx,false);
+    const saved=next.bodies.get('decks/kotoba-mine/tokens.json');next.bodies.set('decks/kotoba-mine/tokens.json',original.bodies.get('decks/kotoba-mine/tokens.json'));
+    assert.deepEqual(await inspect(p,names[0],'tokens'),miss);
+    next.bodies.set('decks/kotoba-mine/tokens.json',saved);
+    for(const n of names)assert.deepEqual(await inspect(p,n,'tokens'),expected(false));
+    await offline(ctx,true);await p.close();p=await getApp(ctx);
+    for(const n of names)assert.deepEqual(await inspect(p,n,'tokens'),expected(false));
+    assert.equal((await cacheScan(monitor)).length,0);
+    passed(trace.releases[next.v].code+' stale token rejected, warm verified tokens work after offline tab restart');
+    await offline(ctx,false);
+  }
+  const fresh=await newContext(), freshMonitor=await init(fresh);let q=await getApp(fresh);
+  for(const id of names){
+    assert.equal(await raw(q,key(id)),null);
+    const gradeOne=await grade(q,id,1);const exported=await exportUI(q,id);compare(gradeOne,exported);
+    assert(!JSON.stringify(exported).includes(dropped));
+    await restoreUI(q,id,records[id]);await verify(q,id,records[id],false);
+    passed('new profile '+id+' grade, export, four invalid imports, two storage failures, confirmed restore and original safety copy');
+  }
+  assert.equal((await cacheScan(freshMonitor)).length,0);await fresh.close();
+  await transition(monitor,original,'installed');await activate(p,monitor,reduced,original);
+  p=await getApp(ctx);await offline(ctx,true);await p.reload();
+  for(const id of names){assert.deepEqual(await inspect(p,id),expected(true));await verify(p,id,records[id],true)}
+  assert.equal((await cacheScan(monitor)).length,2);
+  passed('downgrade revives both histories and restores marked deck payloads in cache');
+  await ctx.close();assert.deepEqual(trace.errors,[]);assert.deepEqual(trace.external,[]);
+  trace.status='PASS';
+}catch(e){trace.status='ERROR';trace.failure=e.stack;console.error(e);process.exitCode=1}
+finally{await browser?.close();server.closeAllConnections();server.close();trace.http={requests,deny};finish()}
