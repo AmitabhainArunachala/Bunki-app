@@ -3,7 +3,8 @@
  * although their tests passed).
  *   1  the tag that leads back out never lies over the page's words or controls, at five widths, and still leads out;
  *   2  the word page asks how well you know the word once, and the one answer is kept in both records;
- *   3  nothing on either page is written in the words of the people who build it. */
+ *   3  nothing on either page is written in the words of the people who build it;
+ *   4  the kanji page draws its character once, and stands in one order: brush, readings, meaning, parts, words. */
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
@@ -258,8 +259,73 @@ describe('the words on both pages', () => {
         });
         expect(words.filter((line) => BUILDERS_WORDS.test(line))).toEqual([]);
         if (id === '傾') {
-          const line = await page.locator('#sheet .kj-radical-card').innerText();
+          const line = await page.locator('#sheet [data-radical]').innerText();
           expect(line).toMatch(lang === 'ja' ? /「人」の変形/u : /a form of 人/u);
+        }
+      });
+    },
+    60000,
+  );
+});
+
+describe('the kanji page, one character and one order', () => {
+  /** Runs in the page: every place the page draws its own character large, and where each piece stands. */
+  const layout = (id) => {
+    const sheet = document.getElementById('sheet');
+    const top = (n) => (n ? n.getBoundingClientRect().top : null);
+    const at = (selector) => top(sheet.querySelector(selector));
+    const drawn = [];
+    for (const n of sheet.querySelectorAll('.kj-book *')) {
+      const own = [...n.childNodes].some((c) => c.nodeType === 3 && c.nodeValue.trim() === id);
+      if (!own || parseFloat(getComputedStyle(n).fontSize) < 40) continue;
+      const r = n.getBoundingClientRect();
+      n.scrollIntoView({ block: 'center' });
+      const q = n.getBoundingClientRect();
+      const seen = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+      if (r.width > 1 && n.contains(seen)) drawn.push('printed');
+    }
+    sheet.scrollTop = 0;
+    const visible = (n) => n.checkVisibility() && n.getBoundingClientRect().width > 60;
+    for (const n of sheet.querySelectorAll('.kj-book svg, .kj-book canvas'))
+      if (visible(n) && !n.closest('.sp-stage')) drawn.push('diagram');
+    for (const n of sheet.querySelectorAll('.sp-stage')) if (visible(n)) drawn.push('brush');
+    return {
+      drawn,
+      brush: at('.sp-stage') ?? at('.hero-glyph'),
+      readings: at('dl.kj-readings'),
+      meaning: at('.kj-mean'),
+      parts: at('.kj-built'),
+      words: at('.kj-words'),
+      listed: [...sheet.querySelectorAll('[data-component]')].map((n) => n.dataset.component),
+      radicals: sheet.querySelectorAll('[data-radical]').length,
+      wide: sheet.scrollWidth - sheet.clientWidth,
+    };
+  };
+  it.each([
+    ['傾', 390, 'brush'],
+    ['傾', 1728, 'brush'],
+    ['職', 390, 'brush'],
+    ['門', 390, 'brush'],
+    ['丐', 390, 'printed'],
+  ])(
+    '%s at %i px is drawn once (%s), then readings, meaning, parts, words',
+    async (id, width, how) => {
+      await onPage({ kind: 'kanji', id, width, height: width < 600 ? 844 : 1050 }, async (page) => {
+        if (how === 'brush') await page.waitForSelector('#sheet .sp-stage svg');
+        await page.waitForTimeout(1200); // the stroke groups of 職 and 門 arrive after the page
+        const found = await page.evaluate(layout, id);
+        expect(found.drawn).toEqual([how]);
+        expect(found.wide).toBeLessThanOrEqual(0);
+        const { brush, readings, meaning, parts, words } = found;
+        expect([readings, meaning, parts, words]).toEqual(
+          [readings, meaning, parts, words].toSorted((a, b) => a - b),
+        );
+        // above them on a phone, beside them on a desk
+        if (width < 600) expect(brush).toBeLessThan(readings);
+        else expect(brush).toBeLessThan(meaning);
+        if (id === '傾') {
+          expect(found.listed).toEqual(['亻', '頃']);
+          expect(found.radicals).toBe(1);
         }
       });
     },
