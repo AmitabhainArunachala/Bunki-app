@@ -756,22 +756,23 @@ html:not(#\#) #sheet .kj-hero .kj-facts > .kanji-kkld-steps { flex: 1 0 100%; ju
 /* ---- one character, drawn once (John, 2026-12-16): the brush's stage is the head's large character. On a desk it stands
    at the left with the readings, the meaning and the facts beside it; on a phone it stands above them. The printed
    character keeps its place under the stage, at the brush's size: the sky lands a kanji there. ---- */
-html #sheet .kj-hero.has-brush {
+html:not(#\#) #sheet .kj-hero.has-brush {
   --brush: min(100%, 420px);
   --brush-type: min(calc(86vw - 70px), 356px);
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   row-gap: 0;
 }
-html #sheet .kj-hero.has-brush > .kj-glyph {
+html:not(#\#) #sheet .kj-hero.has-brush > .kj-glyph {
   grid-column: 1; grid-row: 1;
   place-self: start center;
   margin: calc(var(--space-3) + 20px) 0 0;
   font-size: var(--brush-type); line-height: 1;
   color: var(--color-ink);
   background-color: var(--tone-raised);
+  text-shadow: none;
 }
-html #sheet .kj-hero.has-brush > .kj-write {
+html:not(#\#) #sheet .kj-hero.has-brush > .kj-write {
   grid-column: 1; grid-row: 1;
   position: relative; z-index: 1;
   margin: 0; padding: var(--space-3);
@@ -779,25 +780,25 @@ html #sheet .kj-hero.has-brush > .kj-write {
   background: var(--tone-raised);
   color: var(--color-ink);
 }
-html #sheet .kj-hero.has-brush > .kj-write > h2.kj-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-html #sheet .kj-hero.has-brush .kj-write-stage { align-items: stretch; gap: var(--space-2); }
-html #sheet .kj-hero.has-brush .kj-stroke-player-mount { width: var(--brush); max-width: none; margin-inline: auto; }
-html #sheet .kj-hero.has-brush .kj-stroke-practice-btn { width: var(--brush); margin-inline: auto; }
-html #sheet .kj-hero.has-brush dl.kv { grid-column: 1; grid-row: 2; margin-top: var(--space-4); padding-top: 0; border-top: 0; }
-html #sheet .kj-hero.has-brush .kj-mean { grid-column: 1; grid-row: 3; align-self: start; margin-top: var(--space-4); padding: var(--space-3) 0 0; border-top: var(--stroke-hairline) solid color-mix(in srgb, var(--color-lacquer-ink) 28%, transparent); }
-html #sheet .kj-hero.has-brush .kj-facts { grid-column: 1; grid-row: 4; }
+html:not(#\#) #sheet .kj-hero.has-brush > .kj-write > h2.kj-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html:not(#\#) #sheet .kj-hero.has-brush .kj-write-stage { align-items: stretch; gap: var(--space-2); }
+html:not(#\#) #sheet .kj-hero.has-brush .kj-stroke-player-mount { width: var(--brush); max-width: none; margin-inline: auto; }
+html:not(#\#) #sheet .kj-hero.has-brush .kj-stroke-practice-btn { width: var(--brush); margin-inline: auto; }
+html:not(#\#) #sheet .kj-hero.has-brush dl.kv { grid-column: 1; grid-row: 2; margin-top: var(--space-4); padding-top: 0; border-top: 0; }
+html:not(#\#) #sheet .kj-hero.has-brush .kj-mean { grid-column: 1; grid-row: 3; align-self: start; margin-top: var(--space-4); padding: var(--space-3) 0 0; border-top: var(--stroke-hairline) solid color-mix(in srgb, var(--color-lacquer-ink) 28%, transparent); }
+html:not(#\#) #sheet .kj-hero.has-brush .kj-facts { grid-column: 1; grid-row: 4; }
 @media (min-width: 760px) {
-  html #sheet .kj-hero.has-brush {
+  html:not(#\#) #sheet .kj-hero.has-brush {
     --brush-type: 310px;
     grid-template-columns: 384px minmax(0, 1fr);
     grid-template-rows: auto auto 1fr;
     column-gap: var(--space-6);
     padding: var(--space-4);
   }
-  html #sheet .kj-hero.has-brush > :is(.kj-glyph, .kj-write) { grid-row: 1 / -1; }
-  html #sheet .kj-hero.has-brush dl.kv { grid-column: 2; grid-row: 1; margin-top: var(--space-3); }
-  html #sheet .kj-hero.has-brush .kj-mean { grid-column: 2; grid-row: 2; }
-  html #sheet .kj-hero.has-brush .kj-facts { grid-column: 2; grid-row: 3; align-content: flex-start; }
+  html:not(#\#) #sheet .kj-hero.has-brush > :is(.kj-glyph, .kj-write) { grid-row: 1 / -1; }
+  html:not(#\#) #sheet .kj-hero.has-brush dl.kv { grid-column: 2; grid-row: 1; margin-top: var(--space-3); }
+  html:not(#\#) #sheet .kj-hero.has-brush .kj-mean { grid-column: 2; grid-row: 2; }
+  html:not(#\#) #sheet .kj-hero.has-brush .kj-facts { grid-column: 2; grid-row: 3; align-content: flex-start; }
 }
 
 /* ---- the parts: a row each, what it means beside it and the radical named on its own row ---- */
