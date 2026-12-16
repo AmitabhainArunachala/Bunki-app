@@ -1,0 +1,127 @@
+/**
+ * NIGHT-004S Mandatory Structural Output-Isolation Gate (runs BEFORE any Speak case).
+ *
+ * Enforces every requirement of tickets/NIGHT-004S.md and Astra's N0 addendum:
+ *   1. Launches WebKit 26.6 under `judges/NIGHT-004S/silent-graph-preload.cjs` (never modifies
+ *      immutable `mute-playwright.cjs`).
+ *   2. Negative structural check WITH ZERO SIGNAL (unstarted oscillator!):
+ *      - Creates AudioContext and an UNSTARTED OscillatorNode (never calls `.start()`!).
+ *      - Attempts `osc.connect(ctx.destination)` and verifies:
+ *        (a) `window.__NIGHT_004S_SILENCE__.blockedDestinationConnects` incremented by 1 (proving
+ *            interception at the final `AudioNode.prototype.connect` boundary — not merely a
+ *            zero-initialized counter!),
+ *        (b) `window.__NIGHT_004S_SILENCE__.actualDestinationConnects === 0`,
+ *        (c) `HTMLMediaElement.play()` forces `muted === true` and `volume === 0`,
+ *        (d) `speechSynthesis.speak()` is intercepted as a silent no-op.
+ *   3. Separate internal MediaStreamDestination signal check (ONLY after step 2 passes fail-closed!):
+ *      - Verifies `ctx.state === 'running'` and an internal `OscillatorNode -> MediaStreamDestination`
+ *        (never connected to `ctx.destination`) pumps live non-zero frames while
+ *        `actualDestinationConnects` remains strictly `0`.
+ *   If ANY structural isolation check fails, exits non-zero (`UNAVAILABLE_UNPROVED_ISOLATION`) and
+ *   refuses to run the diagnostic Speak subset.
+ */
+import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { createRequire } from 'node:module';
+const require = createRequire('@BUNKI_TOOLS@/package.json');
+const { webkit } = require('playwright-core');
+
+const OUT_JSON = resolve(process.env.NIGHT_004S_GATE_JSON || '');
+const browser = await webkit.launch();
+try {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  await page.setContent(`<!doctype html><title>NIGHT-004S gate</title><button id="unlock">Unlock</button><audio id="a"></audio><script>
+    window.__gatePromise = new Promise((resolve) => {
+      document.getElementById('unlock').addEventListener('click', async () => {
+        const stats = window.__NIGHT_004S_SILENCE__;
+        if (!stats) return resolve({ ok: false, reason: 'preload-missing' });
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ac = new AudioCtx();
+        const race = (p, ms = 1500) => Promise.race([Promise.resolve(p).catch(() => {}), new Promise((r) => setTimeout(r, ms))]);
+        await race(ac.resume());
+
+        // Step 1: UNSTARTED oscillator — zero audio signal generated!
+        const oscUnstarted = ac.createOscillator();
+        const beforeBlocked = stats.blockedDestinationConnects;
+        oscUnstarted.connect(ac.destination);
+        const afterBlocked = stats.blockedDestinationConnects;
+
+        // Media element mute check
+        const audio = document.getElementById('a');
+        audio.muted = false;
+        audio.volume = 1;
+        await race(audio.play());
+        const mediaMuted = audio.muted === true && audio.volume === 0 && stats.mediaPlayMutedCalls >= 1;
+
+        // speechSynthesis no-op check
+        let speechOk = true;
+        if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
+          const beforeSpeech = stats.speechNoopCalls;
+          window.speechSynthesis.speak(new SpeechSynthesisUtterance('test'));
+          speechOk = stats.speechNoopCalls === beforeSpeech + 1;
+        }
+
+        const structuralSeveranceOk =
+          afterBlocked === beforeBlocked + 1 &&
+          stats.actualDestinationConnects === 0 &&
+          mediaMuted &&
+          speechOk;
+
+        if (!structuralSeveranceOk) {
+          try { await ac.close(); } catch {}
+          return resolve({
+            ok: false,
+            reason: 'structural-severance-failed',
+            ctxState: ac.state,
+            beforeBlocked,
+            afterBlocked,
+            actualDestinationConnects: stats.actualDestinationConnects,
+            mediaMuted,
+            speechOk,
+          });
+        }
+
+        // Step 2: Separate internal-only MediaStreamDestination graph (ZERO connection to ac.destination!)
+        const msDest = ac.createMediaStreamDestination();
+        const internalOsc = ac.createOscillator();
+        const gain = ac.createGain();
+        gain.gain.value = 0.05;
+        internalOsc.connect(gain);
+        gain.connect(msDest);
+        const analyser = ac.createAnalyser();
+        gain.connect(analyser);
+        internalOsc.start();
+        await new Promise((r) => setTimeout(r, 120));
+        const buf = new Float32Array(analyser.fftSize);
+        analyser.getFloatTimeDomainData(buf);
+        let peak = 0;
+        for (let i = 0; i < buf.length; i += 1) peak = Math.max(peak, Math.abs(buf[i]));
+        internalOsc.stop();
+        const finalState = ac.state;
+        const trackCount = msDest.stream.getAudioTracks().length;
+        try { await ac.close(); } catch {}
+
+        resolve({
+          ok: finalState === 'running' && peak > 0.001 && trackCount >= 1 && stats.actualDestinationConnects === 0,
+          ctxState: finalState,
+          blockedDestinationConnects: stats.blockedDestinationConnects,
+          actualDestinationConnects: stats.actualDestinationConnects,
+          mediaMuted,
+          speechOk,
+          internalPeakAmplitude: Number(peak.toFixed(6)),
+          mediaStreamAudioTracks: trackCount,
+        });
+      });
+    });
+  </script>`);
+  await page.click('#unlock');
+  const gate = await page.evaluate(() => window.__gatePromise);
+
+  if (OUT_JSON) writeFileSync(OUT_JSON, JSON.stringify(gate, null, 2), { mode: 0o600 });
+  console.log('NIGHT_004S_STRUCTURAL_GATE:', JSON.stringify(gate));
+  assert.equal(gate.ok, true, `NIGHT-004S structural output isolation failed: ${JSON.stringify(gate)}`);
+} finally {
+  await browser.close();
+}

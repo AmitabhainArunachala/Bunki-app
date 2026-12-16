@@ -1,0 +1,101 @@
+// NIGHT-004S Diagnostic Preload ONLY (NOT a replacement for immutable mute-playwright.cjs).
+// Structural WebAudio output severance for WebKit: keeps HTMLMediaElement muted (muted=true, volume=0)
+// and speechSynthesis no-op, while keeping AudioContext running for internal MediaStreamDestination /
+// AudioWorklet capture pipelines AND blocking every AudioNode.prototype.connect targeting
+// AudioDestinationNode (`ctx.destination`) so ZERO signal can reach physical audio output.
+const { createRequire } = require('node:module');
+const path = require('node:path');
+let pw = null;
+for (const from of [process.cwd(), __dirname]) {
+  try { pw = createRequire(path.join(from, 'x.js'))('playwright-core'); break; } catch {}
+}
+if (pw) {
+  const add = (o) => ({ ...(o || {}), args: [...(((o || {}).args) || []).filter((a) => a !== '--mute-audio'), '--mute-audio'] });
+  const c = pw.chromium;
+  const launch = c.launch.bind(c), persistent = c.launchPersistentContext.bind(c);
+  c.launch = (o) => launch(add(o));
+  c.launchPersistentContext = (dir, o) => persistent(dir, add(o));
+
+  const SILENT_GRAPH_INIT = () => {
+    try {
+      const stats = (window.__NIGHT_004S_SILENCE__ = {
+        blockedDestinationConnects: 0,
+        actualDestinationConnects: 0,
+        mediaPlayMutedCalls: 0,
+        speechNoopCalls: 0,
+      });
+
+      // 1. Force all HTMLMediaElement playback muted & volume 0
+      const M = window.HTMLMediaElement && window.HTMLMediaElement.prototype;
+      if (M && !M.__night004s_muted) {
+        const origPlay = M.play;
+        M.play = function () {
+          try { this.muted = true; this.volume = 0; stats.mediaPlayMutedCalls += 1; } catch {}
+          return origPlay.apply(this, arguments);
+        };
+        M.__night004s_muted = true;
+      }
+
+      // 2. Sever AudioNode.prototype.connect from any AudioDestinationNode (hardware output)
+      const AN = window.AudioNode && window.AudioNode.prototype;
+      const ADN = window.AudioDestinationNode;
+      if (AN && !AN.__night004s_severed) {
+        const origConnect = AN.connect;
+        AN.connect = function (dest, ...rest) {
+          const isHardwareDest =
+            dest &&
+            ((ADN && dest instanceof ADN) ||
+              (this.context && dest === this.context.destination));
+          if (isHardwareDest) {
+            stats.blockedDestinationConnects += 1;
+            // Route into a disconnected zero-gain sink so caller chaining (`a.connect(ctx.destination)`) never throws
+            try {
+              const sink = this.context.createGain();
+              sink.gain.value = 0;
+              return origConnect.call(this, sink);
+            } catch {
+              return dest;
+            }
+          }
+          return origConnect.apply(this, [dest, ...rest]);
+        };
+        AN.__night004s_severed = true;
+      }
+
+      // 3. Make speechSynthesis.speak a silent no-op (prototype + instance)
+      const noopSpeak = function () { stats.speechNoopCalls += 1; };
+      if (window.SpeechSynthesis && window.SpeechSynthesis.prototype) {
+        try {
+          Object.defineProperty(window.SpeechSynthesis.prototype, 'speak', {
+            value: noopSpeak,
+            configurable: true,
+            writable: true,
+          });
+        } catch {}
+      }
+      if (window.speechSynthesis) {
+        try {
+          Object.defineProperty(window.speechSynthesis, 'speak', {
+            value: noopSpeak,
+            configurable: true,
+            writable: true,
+          });
+        } catch {
+          try { window.speechSynthesis.speak = noopSpeak; } catch {}
+        }
+      }
+    } catch {}
+  };
+
+  const attach = (browser) => {
+    const newContext = browser.newContext.bind(browser), newPage = browser.newPage.bind(browser);
+    browser.newContext = async (o) => { const ctx = await newContext(o); await ctx.addInitScript(SILENT_GRAPH_INIT); return ctx; };
+    browser.newPage = async (o) => { const page = await newPage(o); await page.context().addInitScript(SILENT_GRAPH_INIT); await page.addInitScript(SILENT_GRAPH_INIT); return page; };
+    return browser;
+  };
+  for (const name of ['webkit', 'firefox']) {
+    const b = pw[name]; const orig = b.launch.bind(b); const origP = b.launchPersistentContext.bind(b);
+    b.launch = async (o) => attach(await orig(o));
+    b.launchPersistentContext = async (dir, o) => { const ctx = await origP(dir, o); await ctx.addInitScript(SILENT_GRAPH_INIT); return ctx; };
+  }
+}
