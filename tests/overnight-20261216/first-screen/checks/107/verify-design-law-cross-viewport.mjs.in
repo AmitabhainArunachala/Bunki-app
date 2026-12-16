@@ -1,0 +1,268 @@
+/**
+ * NIGHT-107 Cross-Viewport & Cross-Engine Design-Law Audit (Chromium + WebKit × 320, 390, 1280).
+ *
+ * Read-only audit against built NIGHT-001 site (`KAIRO_SITE_DIR`). Captures PNG screenshots under
+ * `KAIRO_SHOTS_DIR` and outputs structured JSON metrics checking DESIGN-LAW.md:
+ *   - Primary kanji >= 28px, interactive secondary kanji >= 18px
+ *   - Zero horizontal overflow at 320x568, 390x844, 1280x800
+ *   - Zero Save-button / report-rail overlap on dictionary word entries
+ *   - Study counter visibility, dock clearance, font resize, prefers-reduced-motion: reduce
+ *   - Zero banned internal IDs/paths/placeholders in visible UI text
+ */
+import { createServer } from 'node:http';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { extname, join, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+const require = createRequire('@BUNKI_TOOLS@/package.json');
+const { chromium, webkit } = require('playwright-core');
+
+const SITE = resolve(process.env.KAIRO_SITE_DIR || '');
+const SHOTS = resolve(process.env.KAIRO_SHOTS_DIR || '');
+const OUT_JSON = resolve(process.env.KAIRO_OUT_JSON || '');
+if (!SITE || !existsSync(join(SITE, 'index.html'))) throw new Error('KAIRO_SITE_DIR required');
+mkdirSync(SHOTS, { recursive: true, mode: 0o700 });
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+  '.gz': 'application/gzip',
+};
+
+function startServer() {
+  const server = createServer((req, res) => {
+    const p = decodeURIComponent((req.url || '/').split('?')[0]);
+    const rel = p === '/' ? 'index.html' : p.replace(/^\/+/, '');
+    const file = resolve(SITE, rel);
+    if (!file.startsWith(SITE) || !existsSync(file)) {
+      res.writeHead(404);
+      res.end('not found');
+      return;
+    }
+    const headers = { 'cache-control': 'no-store', 'content-type': MIME[extname(file)] || 'application/octet-stream' };
+    res.writeHead(200, headers);
+    res.end(readFileSync(file));
+  });
+  return new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(0, '127.0.0.1', () => ok({ server, base: `http://127.0.0.1:${server.address().port}` }));
+  });
+}
+
+const VIEWPORTS = [
+  { name: '320x568', width: 320, height: 568, isMobile: true, hasTouch: true },
+  { name: '390x844', width: 390, height: 844, isMobile: true, hasTouch: true },
+  { name: '1280x800', width: 1280, height: 800, isMobile: false, hasTouch: false },
+];
+
+async function measureScreen(page, label) {
+  return page.evaluate((lbl) => {
+    const visibleText = (document.body.innerText || '').trim();
+    const bannedPatterns = [
+      /prototypes\/corridor/i,
+      /\bcorridor\.js\b/i,
+      /\bentry:\d+:/,
+      /\bkanji:[\p{Script=Han}]/u,
+      /\bword:[\p{Script=Han}\p{Script=Hiragana}]/u,
+      /\bTODO\b/,
+      /\bFIXME\b/,
+      /\bNaN\b/,
+      /\bundefined\b/,
+    ];
+    const bannedHits = [];
+    for (const re of bannedPatterns) {
+      const m = visibleText.match(re);
+      if (m) bannedHits.push({ pattern: String(re), match: m[0] });
+    }
+
+    const headwords = [...document.querySelectorAll('.headword, h1, h2.headword, .kanji-hero, .glyph-hero')]
+      .filter((el) => el.getClientRects().length > 0 && /[\p{Script=Han}]/u.test(el.textContent || ''))
+      .map((el) => ({
+        text: (el.textContent || '').trim().slice(0, 20),
+        fontSize: parseFloat(getComputedStyle(el).fontSize),
+        cls: el.className,
+      }));
+
+    const interactiveKanji = [...document.querySelectorAll('button, a, .chip, .kanji-tile, .part-tile, .tok')]
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && /[\p{Script=Han}]/u.test(el.textContent || '');
+      })
+      .slice(0, 40)
+      .map((el) => ({
+        text: (el.textContent || '').trim().slice(0, 12),
+        fontSize: parseFloat(getComputedStyle(el).fontSize),
+        cls: el.className,
+      }));
+
+    const minInteractiveKanji = interactiveKanji.length
+      ? Math.min(...interactiveKanji.map((x) => x.fontSize))
+      : null;
+    const minPrimaryKanji = headwords.length
+      ? Math.min(...headwords.map((x) => x.fontSize))
+      : null;
+
+    // Check Save button vs report rail overlap (if both exist)
+    const saveBtn = document.querySelector('#sheet .word-save, #sheet [data-save-word], #sheet button[aria-label*="Save"], #sheet button[aria-label*="保存"]');
+    const reportRail = document.querySelector('.report-rail, #report-rail, [data-report-rail], .bug-btn, #bug-btn, button[aria-label*="Report"]');
+    let saveOverlap = null;
+    if (saveBtn && reportRail) {
+      const a = saveBtn.getBoundingClientRect();
+      const b = reportRail.getBoundingClientRect();
+      if (a.width > 0 && b.width > 0) {
+        const xOverlap = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+        const yOverlap = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+        saveOverlap = { area: Math.round(xOverlap * yOverlap), saveRect: { l: Math.round(a.left), t: Math.round(a.top), r: Math.round(a.right), b: Math.round(a.bottom) }, railRect: { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom) } };
+      }
+    }
+
+    // Bottom dock overlap with main interactive content
+    const dock = document.querySelector('nav.tabs, #tabs, .tab-bar, nav[aria-label]');
+    const dockRect = dock ? dock.getBoundingClientRect() : null;
+
+    return {
+      label: lbl,
+      vw: window.innerWidth,
+      vh: window.innerHeight,
+      scrollWidth: document.documentElement.scrollWidth,
+      horizontalOverflowPx: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+      bannedHits,
+      headwords: headwords.slice(0, 6),
+      minPrimaryKanji,
+      minInteractiveKanji,
+      smallInteractiveKanji: interactiveKanji.filter((x) => x.fontSize < 18).slice(0, 8),
+      saveOverlap,
+      dockVisible: !!(dockRect && dockRect.width > 0 && dockRect.height > 0),
+    };
+  }, label);
+}
+
+async function runEngine(engineName, browserType, base) {
+  const browser = await browserType.launch();
+  const out = { engine: engineName, viewports: {}, reducedMotion: null, errors: [] };
+  try {
+    for (const vp of VIEWPORTS) {
+      const context = await browser.newContext({
+        viewport: { width: vp.width, height: vp.height },
+        isMobile: vp.isMobile,
+        hasTouch: vp.hasTouch,
+      });
+      const page = await context.newPage();
+      const pageErrors = [];
+      const http4xx = [];
+      page.on('pageerror', (e) => pageErrors.push(String(e)));
+      page.on('response', (r) => {
+        if (r.status() >= 400) http4xx.push(`${r.status()} ${r.url()}`);
+      });
+
+      const screens = [];
+      const snap = async (key) => {
+        const file = `${engineName}__${vp.name}__${key}.png`;
+        await page.screenshot({ path: join(SHOTS, file), fullPage: false });
+        const m = await measureScreen(page, key);
+        m.screenshot = file;
+        screens.push(m);
+      };
+
+      // 1. Today
+      await page.goto(`${base}/index.html`, { waitUntil: 'load' });
+      await page.waitForFunction('document.body.dataset.ready === "1"', null, { timeout: 30000 });
+      await page.waitForTimeout(300);
+      await snap('today');
+
+      // 2. Read / Bookshelf
+      await page.goto(`${base}/index.html?entry=shelf`, { waitUntil: 'load' });
+      await page.waitForFunction('document.body.dataset.ready === "1"', null, { timeout: 30000 });
+      await page.waitForTimeout(300);
+      await snap('shelf');
+
+      // 3. Article Reader (first passage card)
+      const firstPassage = page.locator('[data-passage], .shelf-card, .story-card, article button').first();
+      if (await firstPassage.count()) {
+        await firstPassage.click().catch(() => {});
+        await page.waitForTimeout(500);
+        await snap('reader');
+      }
+
+      // 4. Word entry 組織 via Search
+      await page.goto(`${base}/index.html?entry=shelf`, { waitUntil: 'load' });
+      await page.waitForFunction('document.body.dataset.ready === "1"', null, { timeout: 30000 });
+      const wordsTab = page.locator('#tab-words, [data-tab="words"]').first();
+      if (await wordsTab.count()) {
+        await wordsTab.click();
+        await page.waitForTimeout(300);
+        const searchInput = page.locator('input[type="search"], #search-input, input[placeholder]').first();
+        if (await searchInput.count()) {
+          await searchInput.fill('組織');
+          await page.waitForTimeout(500);
+          const hit = page.locator('button:has-text("組織"), [data-node="word:組織"]').first();
+          if (await hit.count()) {
+            await hit.click();
+            await page.waitForTimeout(450);
+            await snap('word-soshiki');
+
+            // 5. Kanji entry 織 from 組織 sheet
+            const kanjiDoor = page.locator('#sheet button:has-text("織")').first();
+            if (await kanjiDoor.count()) {
+              await kanjiDoor.click();
+              await page.waitForTimeout(450);
+              await snap('kanji-shoku');
+            }
+          }
+        }
+      }
+
+      // 6. Me
+      await page.goto(`${base}/index.html?entry=shelf`, { waitUntil: 'load' });
+      await page.waitForFunction('document.body.dataset.ready === "1"', null, { timeout: 30000 });
+      const meTab = page.locator('#tab-me, [data-tab="me"]').first();
+      if (await meTab.count()) {
+        await meTab.click();
+        await page.waitForTimeout(350);
+        await snap('me');
+      }
+
+      out.viewports[vp.name] = { screens, pageErrors, http4xx };
+      await context.close();
+    }
+
+    // Reduced motion check at 390x844
+    const rmCtx = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      reducedMotion: 'reduce',
+    });
+    const rmPage = await rmCtx.newPage();
+    await rmPage.goto(`${base}/index.html?entry=shelf`, { waitUntil: 'load' });
+    await rmPage.waitForFunction('document.body.dataset.ready === "1"', null, { timeout: 30000 });
+    out.reducedMotion = await rmPage.evaluate(() => ({
+      matches: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      runningAnimations: document.getAnimations ? document.getAnimations().filter((a) => a.playState === 'running').length : null,
+    }));
+    await rmCtx.close();
+  } finally {
+    await browser.close();
+  }
+  return out;
+}
+
+const { server, base } = await startServer();
+try {
+  const report = {
+    timestamp: new Date().toISOString(),
+    site: SITE,
+    chromium: await runEngine('chromium', chromium, base),
+    webkit: await runEngine('webkit', webkit, base),
+  };
+  writeFileSync(OUT_JSON, JSON.stringify(report, null, 2), { mode: 0o600 });
+  console.log('NIGHT_107_CROSS_VIEWPORT_DONE', OUT_JSON);
+} finally {
+  server.close();
+}

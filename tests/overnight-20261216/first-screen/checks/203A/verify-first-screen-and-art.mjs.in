@@ -1,0 +1,230 @@
+/** NIGHT-203A — First Screen Star7, v3, Fallback, Living World Art (Thread/Loom/Bridge) & Reachability
+ * Runs on NIGHT-001 (3b6e68014fbe) proof/neon/001/site across:
+ *   - Chromium 153 with --enable-gpu (Apple Metal GPU)
+ *   - Chromium 153 default headless (software fallback check, reported separately)
+ *   - WebKit 26.6 (Apple GPU)
+ */
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const OPS = '@QA_ROOT@';
+const SITE = path.join(OPS, 'proof/neon/001/site');
+const SRC001 = path.join(OPS, 'proof/neon/001/src-3b6e-clean');
+const require = createRequire(path.join(SRC001, 'package.json'));
+const { chromium, webkit } = require('playwright');
+
+const SHOTS = path.join(OPS, 'proof/neon/203A/shots');
+fs.mkdirSync(SHOTS, { recursive: true });
+fs.mkdirSync(path.join(OPS, 'receipts/NIGHT-203A/neon'), { recursive: true });
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2',
+};
+
+const server = http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://127.0.0.1');
+  let p = decodeURIComponent(u.pathname);
+  if (p === '/' || p === '') p = '/index.html';
+  const full = path.resolve(SITE, '.' + p);
+  if (!full.startsWith(path.resolve(SITE))) { res.writeHead(403); res.end(); return; }
+  fs.stat(full, (err, st) => {
+    if (err || !st.isFile()) { res.writeHead(404); res.end('404'); return; }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(full).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    fs.createReadStream(full).pipe(res);
+  });
+});
+
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+async function testSkyMode(browser, label, query, shotName, testExitReturn = false) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  const skyReqs = [];
+  const errs = [];
+  const bad = [];
+  page.on('pageerror', (e) => errs.push(String(e)));
+  page.on('response', (r) => {
+    const url = r.url();
+    if (url.includes('/sky/') || url.includes('star7') || url.includes('star6')) {
+      skyReqs.push({ url: url.replace(baseUrl, ''), status: r.status() });
+    }
+    if (r.status() >= 400 && !url.includes('favicon')) bad.push({ url: url.replace(baseUrl, ''), status: r.status() });
+  });
+  await page.goto(`${baseUrl}/${query}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.waitForFunction(() => window.__bunkiSkyApp && ['mounted', 'gave-back', 'off', 'stood-down'].includes(window.__bunkiSkyApp.state), { timeout: 12000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+  const info = await page.evaluate(() => ({
+    skyApp: window.__bunkiSkyApp || null,
+    bunkiSkyAttr: document.documentElement.getAttribute('data-bunki-sky'),
+    theme: document.documentElement.getAttribute('data-theme'),
+    bunkiSkyEl: !!document.getElementById('bunki-sky'),
+    view: document.body.dataset.view,
+  }));
+  if (shotName) await page.screenshot({ path: path.join(SHOTS, shotName) });
+
+  let exitReturn = null;
+  if (testExitReturn) {
+    await page.locator('button:has-text("OK")').first().click({ timeout: 2000 }).catch(() => {});
+    await page.locator('button:has-text("Read")').first().click({ timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(700);
+    const inRead = await page.evaluate(() => ({ view: document.body.dataset.view, skyApp: window.__bunkiSkyApp || null }));
+    await page.locator('button:has-text("Today")').first().click({ timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(900);
+    const backToday = await page.evaluate(() => ({ view: document.body.dataset.view, bunkiSkyAttr: document.documentElement.getAttribute('data-bunki-sky'), skyApp: window.__bunkiSkyApp || null }));
+    exitReturn = { inRead, backToday };
+  }
+
+  await ctx.close();
+  return { label, query, info, skyReqs, exitReturn, pageErrors: errs, badResponses: bad, shot: shotName || null };
+}
+
+async function testLivingWorldTargets(browser, engLabel, targets) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  const results = [];
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(String(e)));
+
+  await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.waitForFunction(() => document.body.dataset.ready === '1', { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(500);
+  await page.locator('button:has-text("OK")').first().click({ timeout: 2000 }).catch(() => {});
+
+  for (const term of targets) {
+    await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(() => document.body.dataset.ready === '1', { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    await page.locator('button:has-text("OK")').first().click({ timeout: 1500 }).catch(() => {});
+
+    const reqs = [];
+    const bad = [];
+    const onResp = (r) => {
+      const u = r.url();
+      if (u.includes('living-world')) reqs.push({ url: u.replace(baseUrl, ''), status: r.status() });
+      if (r.status() >= 400 && !u.includes('favicon')) bad.push({ url: u.replace(baseUrl, ''), status: r.status() });
+    };
+    page.on('response', onResp);
+
+    await page.locator('#tab-words, button:has-text("Words")').first().click({ timeout: 5000 });
+    await page.waitForTimeout(500);
+    const inp = page.locator('input[type="search"], input').first();
+    await inp.fill(term);
+    await page.waitForTimeout(800);
+
+    const hit = page.locator(`button:has-text("${term}"), [role="button"]:has-text("${term}"), li:has-text("${term}")`).first();
+    const hitVisible = await hit.isVisible().catch(() => false);
+    let stepText = null;
+    let opened = false;
+    let closedCleanly = false;
+    let shotName = null;
+
+    if (hitVisible) {
+      await hit.click();
+      await page.waitForTimeout(700);
+      const stepBtn = page.locator('button:has-text("Step inside"), button:has-text("中に入る")').first();
+      if (await stepBtn.isVisible().catch(() => false)) {
+        stepText = (await stepBtn.innerText()).trim();
+        await stepBtn.click();
+        await page.waitForTimeout(1400);
+        opened = await page.evaluate(() => !!document.querySelector('dialog.lw-dialog[open]') || document.documentElement.hasAttribute('data-lens-open'));
+        shotName = `${engLabel}__lw__${term}.png`;
+        await page.screenshot({ path: path.join(SHOTS, shotName) });
+        const closeBtn = page.locator('dialog.lw-dialog[open] [data-act="close"], dialog.lw-dialog[open] button[aria-label*="Close"], dialog.lw-dialog[open] button:has-text("×")').first();
+        if (await closeBtn.isVisible().catch(() => false)) {
+          await closeBtn.click();
+          await page.waitForTimeout(500);
+          closedCleanly = await page.evaluate(() => !document.querySelector('dialog.lw-dialog[open]') && !document.documentElement.hasAttribute('data-lens-open'));
+        }
+      }
+    }
+
+    page.off('response', onResp);
+    results.push({ term, hitVisible, stepText, opened, closedCleanly, artAssets: reqs.filter((x) => x.url.includes('/assets/')), allLwReqsCount: reqs.length, badResponses: bad, shot: shotName });
+  }
+
+  await ctx.close();
+  return { targets: results, pageErrors: errs };
+}
+
+const report = {
+  checked_utc: new Date().toISOString(),
+  site: SITE,
+  engines: {},
+};
+
+try {
+  // 1. Chromium with --enable-gpu (Apple Metal)
+  {
+    const b = await chromium.launch({ headless: true, args: ['--enable-gpu', '--use-gl=angle', '--use-angle=metal', '--ignore-gpu-blocklist'] });
+    try {
+      const star7 = await testSkyMode(b, 'chromium-gpu-star7', '?sky=1&skydir=star7', 'chromium-gpu__star7.png', true);
+      const v3 = await testSkyMode(b, 'chromium-gpu-v3', '?sky=1&skydir=v3', 'chromium-gpu__v3.png', false);
+      const lw = await testLivingWorldTargets(b, 'chromium-gpu', ['組織', '職業', '知識', '意識', '糸']);
+      report.engines.chromium_gpu = { version: b.version(), star7, v3, livingWorld: lw };
+    } finally { await b.close(); }
+  }
+
+  // 2. Chromium default headless (software fallback proof)
+  {
+    const b = await chromium.launch({ headless: true });
+    try {
+      const fallback = await testSkyMode(b, 'chromium-sw-fallback', '?sky=1&skydir=star7', 'chromium-sw-fallback__star7.png', false);
+      report.engines.chromium_software_fallback = { version: b.version(), star7_fallback: fallback };
+    } finally { await b.close(); }
+  }
+
+  // 3. WebKit 26.6 (Apple GPU)
+  {
+    const b = await webkit.launch({ headless: true });
+    try {
+      const star7 = await testSkyMode(b, 'webkit-star7', '?sky=1&skydir=star7', 'webkit__star7.png', true);
+      const v3 = await testSkyMode(b, 'webkit-v3', '?sky=1&skydir=v3', 'webkit__v3.png', false);
+      const lw = await testLivingWorldTargets(b, 'webkit', ['組織', '職業', '知識', '意識', '糸']);
+      report.engines.webkit = { version: b.version(), star7, v3, livingWorld: lw };
+    } finally { await b.close(); }
+  }
+} finally {
+  server.close();
+}
+
+// Static sw.js & art reachability audit
+const swTxt = fs.readFileSync(path.join(SITE, 'sw.js'), 'utf8');
+const lwDataTxt = fs.readFileSync(path.join(SITE, 'living-world/lw-data.mjs'), 'utf8');
+const artFiles = fs.readdirSync(path.join(SITE, 'living-world/assets/art')).sort();
+report.staticAudit = {
+  artFilesOnDisk: artFiles.map((f) => ({
+    file: f,
+    bytes: fs.statSync(path.join(SITE, 'living-world/assets/art', f)).size,
+    referencedInLwData: lwDataTxt.includes(f),
+    inSwManifest: swTxt.includes(f),
+  })),
+  unreferencedPackagedArt: artFiles.filter((f) => !lwDataTxt.includes(f)),
+  swCoreIncludesSkyMount: swTxt.includes('sky/mount.mjs'),
+  swCoreIncludesStar7SkyWorld: swTxt.includes('star7/sky-world.js'),
+  swCoreIncludesStar7WallJson: swTxt.includes('star7/wall.json'),
+  swCoreIncludesStar6StarsJson: swTxt.includes('star6/sky-stars.json'),
+  swCoreIncludesLwModal: swTxt.includes('lw-modal.mjs'),
+};
+
+const outPath = path.join(OPS, 'receipts/NIGHT-203A/neon/first-screen-and-art.json');
+fs.writeFileSync(outPath, JSON.stringify(report, null, 2));
+fs.chmodSync(outPath, 0o600);
+
+for (const [k, v] of Object.entries(report.engines)) {
+  if (v.star7) {
+    console.log(`[${k}] star7: state=${v.star7.info.skyApp?.state} engine=${v.star7.info.skyApp?.engine} renderer=${v.star7.info.skyApp?.renderer} attr=${v.star7.info.bunkiSkyAttr} reqs=${v.star7.skyReqs.length} errs=${v.star7.pageErrors.length}`);
+    console.log(`[${k}] v3:    state=${v.v3.info.skyApp?.state} engine=${v.v3.info.skyApp?.engine} attr=${v.v3.info.bunkiSkyAttr} errs=${v.v3.pageErrors.length}`);
+    for (const t of v.livingWorld.targets) {
+      console.log(`[${k}] lw(${t.term}): hit=${t.hitVisible} step="${t.stepText}" open=${t.opened} close=${t.closedCleanly} art=${t.artAssets.map(a=>path.basename(a.url)+':'+a.status).join(',')} bad=${t.badResponses.length}`);
+    }
+  } else {
+    console.log(`[${k}] fallback: state=${v.star7_fallback.info.skyApp?.state} reason=${v.star7_fallback.info.skyApp?.reason} renderer=${v.star7_fallback.info.skyApp?.renderer} errs=${v.star7_fallback.pageErrors.length}`);
+  }
+}
+console.log('unreferencedPackagedArt:', report.staticAudit.unreferencedPackagedArt);
