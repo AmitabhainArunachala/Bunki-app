@@ -4091,7 +4091,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // Never wrap check/install in beginFlight(...): NativeScreensPage.holdScript treats
   // active flights as blockers and would self-block the in-app upgrade boundary.
   async function checkAppUpdate(){
-    if(!nativeAppUpdate?.canUpgrade||!nativeAppUpdate.check||appUpdateBusy||appUpdateState==='installing'||updateBoundary?.held)return;
+    if(!nativeAppUpdate?.canUpgrade||appUpdateState==='unavailable'||!nativeAppUpdate.check||appUpdateBusy||appUpdateState==='installing'||updateBoundary?.held)return;
     appUpdateBusy=true;
     appUpdateState='checking';
     if(screen==='settings')render();
@@ -4107,7 +4107,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     }
   }
   async function installAppUpdate(){
-    if(!nativeAppUpdate?.canUpgrade||!nativeAppUpdate.install||!appUpdateCandidate?.candidateAppSha256||appUpdateBusy||appUpdateState==='installing'||updateBoundary?.held)return;
+    if(!nativeAppUpdate?.canUpgrade||appUpdateState==='unavailable'||!nativeAppUpdate.install||!appUpdateCandidate?.candidateAppSha256||appUpdateBusy||appUpdateState==='installing'||updateBoundary?.held)return;
     appUpdateBusy=true;
     appUpdateState='installing';
     if(screen==='settings')render();
@@ -4132,6 +4132,12 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(appUpdateState==='blocked')return ['学習中のカードまたは保存を終えてから更新してください。','Finish your current card or pending save before upgrading.'];
     if(appUpdateState==='error')return ['アップデートを確認または開始できませんでした。もう一度お試しください。','Could not verify or start the update. Try again.'];
     if(appUpdateLastStatus?.status==='rolled_back')return ['前回の更新は起動を確認できなかったため、元のバージョンに戻しました。','The previous update did not finish starting, so your previous version was restored.'];
+    if(appUpdateLastStatus?.status==='rollback_refused'){
+      if(appUpdateLastStatus.reason==='journal-upgraded-v1-to-v2')return ['更新後に学習データが新しい形式へ移行されたため、記録を守るため自動ロールバックを見送りました。更新後のアプリをそのまま利用でき、更新前のバックアップも保持されています。','Automatic rollback was skipped because your study journal moved to the newer v2 format after updating. You can continue using the updated app; your study data and pre-upgrade backup remain preserved.'];
+      if(appUpdateLastStatus.reason==='journal-updated-after-upgrade')return ['更新後に新しい学習記録が保存されたため、記録を守るため自動ロールバックを見送りました。更新後のアプリをそのまま利用でき、更新前のバックアップも保持されています。','Automatic rollback was skipped because new study activity was saved after updating. You can continue using the updated app; your study data and pre-upgrade backup remain preserved.'];
+      return ['現在の学習記録を守るため、以前のバージョンへの自動ロールバックを見送りました。更新後のアプリをそのまま利用でき、更新前のバックアップも保持されています。','Automatic rollback to the previous version was skipped to protect your current study data. You can continue using the updated app; your pre-upgrade backup remains preserved.'];
+    }
+    if(appUpdateLastStatus?.status==='failed'&&appUpdateLastStatus?.reason==='rollback-failed')return ['前回の更新は起動を確認できず、自動ロールバックも完了しませんでした。現在の学習データと更新前のバックアップは保持されています。','The previous update did not confirm startup and automatic rollback could not complete. Your current study data and pre-upgrade backup remain preserved.'];
     if(appUpdateLastStatus?.status==='failed'||appUpdateLastStatus?.status==='aborted')return ['前回の更新は完了しませんでした。現在のバージョンのままです。','The previous update did not finish. Your current version is unchanged.'];
     return null;
   }
@@ -4141,7 +4147,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const panel=h('section',{class:'sheet','data-settings-section':'app-version'},
       copy('h2','アプリのバージョン','App version'),
       copy('p',`バージョン ${nativeAppUpdate.shortVersion} (${nativeAppUpdate.bundleVersion})`,`Version ${nativeAppUpdate.shortVersion} (${nativeAppUpdate.bundleVersion})`,{'data-app-version':''}));
-    if(nativeAppUpdate.canUpgrade&&nativeAppUpdate.check){
+    if(nativeAppUpdate.canUpgrade&&appUpdateState!=='unavailable'&&nativeAppUpdate.check){
       const actions=h('div',{class:'sheet-actions'},
         copyButton('アップデートを確認','Check for updates',checkAppUpdate,{class:'quiet','data-app-update-check':'',disabled:appUpdateBusy||appUpdateState==='installing'}));
       if(appUpdateState==='update_available'&&appUpdateCandidate?.candidateAppSha256&&nativeAppUpdate.install){
