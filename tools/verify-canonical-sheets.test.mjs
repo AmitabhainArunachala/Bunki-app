@@ -6,7 +6,15 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
@@ -2107,14 +2115,18 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
 
     // Require the separately reviewed successor as a complete change, including both
     // device-read hosts, manual sync and the reviewed Study distribution. No mixed pairs.
-    const successorBytes = readFileSync(join(REPO, 'tools/fixtures/shared-study-successor-20261217.json'));
+    const successorBytes = readFileSync(
+      join(REPO, 'tools/fixtures/shared-study-successor-20261217.json'),
+    );
     expect(createHash('sha256').update(successorBytes).digest('hex')).toBe(
       '6b954b4c502b830825b095188dfc8bb12e05e6b22f5fd668f5f75c53cdc9f065',
     );
     const review = JSON.parse(successorBytes);
     expect(review.anchor).toBe(historical);
     expect(review.changes).toHaveLength(12);
-    const currentPin = JSON.parse(readFileSync(join(REPO, 'scripts/shared-study-pin.json'), 'utf8'));
+    const currentPin = JSON.parse(
+      readFileSync(join(REPO, 'scripts/shared-study-pin.json'), 'utf8'),
+    );
     expect(currentPin.sourceCommit).toBe(review.sourceCommit);
     expect(currentPin.closureSha256).toBe(review.closureSha256);
     const scope = [
@@ -2131,8 +2143,17 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
     ];
     const diff = (...flags) =>
       gitText(
-        'diff', ...flags, '--raw', '--no-abbrev', '--no-renames', '--no-ext-diff',
-        '--no-textconv', '--no-color', historical, '--', ...scope,
+        'diff',
+        ...flags,
+        '--raw',
+        '--no-abbrev',
+        '--no-renames',
+        '--no-ext-diff',
+        '--no-textconv',
+        '--no-color',
+        historical,
+        '--',
+        ...scope,
       );
     const tree = gitText('ls-tree', '-rz', historical, '--', ...scope);
     expect(tree.split('\0')).toHaveLength(369); // 368 blobs and the final delimiter
