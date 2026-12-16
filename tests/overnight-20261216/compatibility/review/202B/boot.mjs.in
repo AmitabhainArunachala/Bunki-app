@@ -1,0 +1,76 @@
+import fs from 'node:fs';
+import {createRequire} from 'node:module';
+import {createHash} from 'node:crypto';
+import {pathToFileURL} from 'node:url';
+import assert from 'node:assert/strict';
+const {HOST1,F,Q,MAIN,SPEAK,INT1,DIGEST1}=process.env;
+const req=createRequire(HOST1+'/package.json'),pw=req('playwright-core');
+const {startStaticHost}=req('./prototypes/bunki-desktop/lib/static-host.cjs');
+const {readAppRecordSnapshot}=await import(pathToFileURL(HOST1+'/prototypes/corridor/tools/record-test-support.mjs'));
+const [engine,pin,trial,route='?entry=shelf&ui=bi']=process.argv.slice(2);
+const versions={
+ old:[F+'/101/main/site',MAIN,'815f03c443794ceaa29b29b68f854fa20365f387b2e29ac140b484ab408e6f98'],
+ ref:[F+'/001B/ref/site',SPEAK,'15ffd4ba364663375dc0c55dd1023e1e89c2868e1e014f05456c91df322b8704'],
+ combined:[F+'/001/site',INT1,DIGEST1]};
+const hash=v=>createHash('sha256').update(Buffer.isBuffer(v)?v:JSON.stringify(v??null)).digest('hex');
+const result={engine,pin,route,steps:[],started:new Date().toISOString(),input:'new disposable browser context, no click, no grade, no profile writes by probe'};
+const save=()=>fs.writeFileSync(Q+'/'+trial+'.json',JSON.stringify(result,null,2)+'\n');
+const browser=await pw[engine].launch({headless:true});
+result.browser=browser.version();save();
+const opts={serviceWorkers:'block',viewport:{width:390,height:844},permissions:[],locale:'en-US',timezoneId:'Asia/Tokyo'};
+let port=0,host,block=0;
+function inspect(s){
+ const {record:r,archive:a,documents:ds,rows,revision:v,installation:i}=s;
+ const cmds=ds.filter(d=>d.collection==='kairo:record-host-commands');
+ const journey=cmds.filter(d=>d.value?.type==='journey.lifecycle/1');
+ return {revision:v,installation:hash(i),record:hash(r),archive:hash(a),documents:hash(ds),rows:hash(rows),rowCount:rows.length,
+   commands:hash(cmds),commandCount:cmds.length,journeyCount:journey.length,journeyTypeStrings:ds.filter(d=>JSON.stringify(d).includes('journey.lifecycle/1')).length,
+   hasJourney:Object.hasOwn(r,'m4Journey'),journey:hash(r.m4Journey),schedule:hash(r.srs),reviews:hash(r.revlog),gradeCount:r.revlog?.filter(x=>x[2]>0).length??0,
+   saved:hash([r.saved,r.savedWords,r.savedLines]),observation:hash(r.obslog),collections:Object.fromEntries([...new Set(ds.map(d=>d.collection))].filter(x=>typeof x==='string'&&/^[a-z:-]+$/.test(x)).map(c=>[c,ds.filter(d=>d.collection===c).length]))};
+}
+async function run(ctx,which,label){
+ const [site,gitSha,artifact]=versions[which];
+ const metadata=JSON.parse(fs.readFileSync(site+'/build-identity.json'));
+ assert.equal(metadata.gitSha,gitSha);assert.equal(metadata.artifactSha256,artifact);assert.equal(metadata.sourceDirty,false);
+ host=await startStaticHost({site,port});port=host.port;
+ const pg=await ctx.newPage();
+ const step={label,which,gitSha,artifact,origin:host.origin,errors:0,externalBlocked:0};
+ result.steps.push(step);save();
+ await pg.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin===host.origin)return r.continue();step.externalBlocked++;return r.abort();});
+ pg.on('pageerror',()=>step.errors++);
+ try{
+  const js=pg.waitForResponse(res=>new URL(res.url()).pathname==='/corridor.js',{timeout:25000}).then(async res=>({status:res.status(),hash:hash(await res.body())})).catch(()=>null);
+  const response=await pg.goto(host.origin+'/'+route,{waitUntil:'domcontentloaded',timeout:40000});
+  step.htmlStatus=response.status();
+  await pg.waitForFunction(()=>document.body?.dataset.ready==='1'||(document.getElementById('record-reload') && !document.getElementById('store-alert')?.hidden),null,{timeout:30000}).catch(()=>{step.bootTimeout=true});
+  step.served=await js;step.exactHost=step.served?.hash===hash(fs.readFileSync(site+'/corridor.js'));save();
+  const ui=()=>pg.evaluate(()=>{let a=document.querySelector('#store-alert'),b=document.querySelector('#record-reload');return {ready:document.body?.dataset.ready==='1',alert:!!(a&&!a.hidden&&a.getClientRects().length),reload:!!b?.getClientRects().length,alertChars:a?.textContent.length||0,view:document.body.dataset.view||null}});
+  step.first=await ui();
+  const snap=async()=>{try{return inspect(await readAppRecordSnapshot(pg))}catch{return null}};
+  step.atReady=await snap();
+  for(let n=0;n<14;n++){await pg.waitForTimeout(200);const cur=await snap();if(cur&&cur.rows===step.last?.rows&&n>=6){step.settled=true;step.final=cur;break}step.last=cur}
+  step.ui=await ui();step.final??=await snap();delete step.last;
+  assert(step.exactHost);assert(step.final);assert.equal(step.final.gradeCount,0);
+  save();console.log(label,which,step.ui,'commands',step.final.commandCount,'journey',step.final.journeyCount,step.final.journeyTypeStrings,'root',step.final.hasJourney,'revision',step.final.revision);
+  return step;
+ }finally{await pg.close();await host.close();host=null}
+}
+function compare(a,b){return Object.fromEntries(['installation','rows','record','archive','documents','commands','journey','schedule','reviews','saved','observation'].map(k=>[k,a.final[k]===b.final[k]]))}
+try{
+ const ctx=await browser.newContext(opts);
+ const old=await run(ctx,'old','before');
+ const image=await ctx.storageState({indexedDB:true});
+ const newer=await run(ctx,pin,'upgrade-no-action');
+ const down=await run(ctx,'old','in-place-rollback');
+ result.upgradeEquality=compare(old,newer);result.rollbackEquality=compare(newer,down);save();
+ const re=await run(ctx,pin,'return-to-newer');result.reopenEquality=compare(newer,re);await ctx.close();save();
+ const restored=await browser.newContext({...opts,storageState:image});
+ const positive=await run(restored,'old','separate-before-image-control');
+ result.controlEquality=compare(old,positive);await restored.close();
+ assert(old.ui.ready&&!old.ui.alert&&newer.ui.ready&&!newer.ui.alert&&re.ui.ready&&!re.ui.alert&&positive.ui.ready&&!positive.ui.alert);
+ assert(result.upgradeEquality.installation&&result.rollbackEquality.installation&&result.controlEquality.installation);
+ result.observedRefusal=down.ui.alert&&down.ui.reload;
+ result.completed=new Date().toISOString();
+ console.log('refusal',result.observedRefusal,'rollback equality',result.rollbackEquality);
+}finally{save();if(host)await host.close().catch(()=>{});await browser.close()}
+

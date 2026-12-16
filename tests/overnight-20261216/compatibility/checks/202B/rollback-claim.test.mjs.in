@@ -1,0 +1,504 @@
+/** NIGHT-202B (P0 Tier 1) — Independent Rollback-Claim Proof (hardened with red-kimi critique)
+ * Compares real main (62abd3542, v1.2.3, learnerDataEpoch: 1, rollbackCompatible: true)
+ * against real candidate (6bdc66b9b, v1.3.0-rc.5, learnerDataEpoch: 1, rollbackCompatible: true, JOURNEY_WRITES=true)
+ * using real RecordApp, RecordHost, RecordCore, SourceInbox, and JourneyLifecycle modules.
+ * Synthetic backing store only — zero live data, zero repo writes.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const OPS = '@QA_ROOT@';
+const MAIN_DIR = path.join(OPS, 'proof/neon/202B/main-62ab-clean/prototypes/corridor');
+const NEXT_DIR = path.join(OPS, 'proof/codex/001B/ref/site');
+
+const RECORD = 'learner-record';
+const ARCHIVE = 'learner-archive';
+const COMMANDS = 'kairo:record-host-commands';
+const CURRENT = 'current';
+
+const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex');
+const dataUrl = (code) => 'data:text/javascript;base64,' + Buffer.from(code).toString('base64');
+
+async function loadVersionModules(dir, hasLifecycle) {
+  const coreHref = pathToFileURL(path.join(dir, 'modules/record-core.mjs')).href;
+  const readingHref = pathToFileURL(path.join(dir, 'modules/reading-core.mjs')).href;
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  const swap = (txt, pairs) => pairs.reduce((acc, [from, to]) => {
+    assert.equal(acc.split(from).length, 2, `import not found in ${dir}: ${from}`);
+    return acc.replace(from, to);
+  }, txt);
+
+  const coreWrap = dataUrl(`export * from '${coreHref}';
+import * as real from '${coreHref}';
+const fixture = (replica) => replica && replica.rollbackFixture === true;
+export const readNoteViews = (replica) => fixture(replica) ? [] : real.readNoteViews(replica);
+export const readReadingViews = (replica) => fixture(replica) ? [] : real.readReadingViews(replica);
+export const readSourceReferenceViews = (replica) => fixture(replica) ? [] : real.readSourceReferenceViews(replica);
+export const readExamAttemptViews = (replica) => fixture(replica) ? [] : real.readExamAttemptViews(replica);`);
+
+  const inbox = dataUrl(swap(read('source-inbox.mjs'), [
+    ["from './modules/reading-core.mjs'", `from '${readingHref}'`],
+    ["from './modules/record-core.mjs'", `from '${coreWrap}'`],
+  ]));
+  const host = dataUrl(swap(read('record-host.mjs'), [
+    ["from './modules/record-core.mjs'", `from '${coreWrap}'`],
+    ["from './source-inbox.mjs'", `from '${inbox}'`],
+  ]));
+  const app = dataUrl(swap(read('record-app.mjs'), [
+    ["from './modules/record-core.mjs'", `from '${coreWrap}'`],
+    ["from './record-host.mjs'", `from '${host}'`],
+    ["from './source-inbox.mjs'", `from '${inbox}'`],
+  ]));
+  const imports = [import(coreWrap), import(app), import(host)];
+  if (hasLifecycle) {
+    const lc = dataUrl(swap(read('journey-lifecycle.mjs'), [
+      ["from './modules/record-core.mjs'", `from '${coreWrap}'`],
+    ]));
+    imports.push(import(lc));
+  }
+  const [coreMod, appMod, hostMod, lcMod] = await Promise.all(imports);
+  return { core: coreMod, app: appMod, host: hostMod, lifecycle: lcMod || null };
+}
+
+const BINDING = Object.freeze({
+  accountId: 'synthetic-rollback-account',
+  learnerId: 'synthetic-rollback-learner',
+  sessionId: 'synthetic-rollback-session',
+});
+
+function baseV123Record() {
+  return {
+    v: 2,
+    srs: {
+      'k:業': { due: '2026-11-15T00:00:00.000Z', state: 2, reps: 4, stability: 12.5, difficulty: 4.8 },
+      'w:市場': { due: '2026-11-18T00:00:00.000Z', state: 2, reps: 2, stability: 5.2, difficulty: 5.1 },
+    },
+    revlog: [
+      [1762646400000, 'k:業', 3, 2, 12.5, 4.8],
+      [1762732800000, 'w:市場', 3, 2, 5.2, 5.1],
+    ],
+    obslog: [],
+    stats: { '2026-11-09': { n: 2, again: 0 } },
+    saved: ['市場', '組織'],
+    prefs: { dailyCapMin: 20, furigana: true },
+  };
+}
+
+function createBackingStore({ record = baseV123Record(), archive = { version: 1, turns: [] }, commandRows = [], revision = 1, migrationId = 'synthetic-migration-v123' } = {}) {
+  let rev = revision;
+  let documents = [
+    { collection: RECORD, id: CURRENT, value: structuredClone(record) },
+    { collection: ARCHIVE, id: CURRENT, value: structuredClone(archive) },
+    ...commandRows.map((r) => structuredClone(r)),
+  ];
+  let commits = 0;
+  const fullStateText = () => JSON.stringify({ rev, commits, migrationId, documents });
+
+  return {
+    get revision() { return rev; },
+    get commits() { return commits; },
+    sha256: () => sha256(fullStateText()),
+    byteLength: () => Buffer.byteLength(fullStateText(), 'utf8'),
+    cloneState: () => ({ rev, commits, migrationId, documents: structuredClone(documents) }),
+    restoreState(saved) {
+      rev = saved.rev;
+      commits = saved.commits;
+      documents = structuredClone(saved.documents);
+    },
+    getDocument(collection, id = CURRENT) {
+      return structuredClone(documents.find((r) => r.collection === collection && r.id === id)?.value);
+    },
+    getCollection(collection) {
+      return documents.filter((r) => r.collection === collection).map((r) => structuredClone(r));
+    },
+    async snapshot() {
+      return {
+        status: 'active',
+        migrationId,
+        snapshot: {
+          revision: rev,
+          documents: structuredClone(documents),
+          policy: { binding: BINDING, schemaEpoch: 1, deletionEpoch: 1, mergePolicy: 'lww-v1' },
+          replica: { rollbackFixture: true, operations: [], ready: [] },
+          runtimeLabel: 'node-202b',
+          actor: { deviceId: 'dev-synth', incarnationId: 'inc-synth', sequence: 0, predecessor: null },
+        },
+      };
+    },
+    async commitLocal(request) {
+      assert.equal(request.expectedRevision, rev, 'revision mismatch on commitLocal');
+      for (const m of request.mutations) {
+        documents = documents.filter((r) => !(r.collection === m.collection && r.id === m.id));
+        documents.push({ collection: m.collection, id: m.id, value: structuredClone(m.value) });
+      }
+      rev++;
+      commits++;
+      return { status: 'active', receipt: { committedRevision: rev, outcome: 'committed', operations: [] } };
+    },
+    async commitRestore(request) {
+      assert.equal(request.expectedRevision, rev, 'revision mismatch on commitRestore');
+      for (const m of request.mutations) {
+        documents = documents.filter((r) => !(r.collection === m.collection && r.id === m.id));
+        documents.push({ collection: m.collection, id: m.id, value: structuredClone(m.value) });
+      }
+      rev++;
+      commits++;
+      return { status: 'active', receipt: { committedRevision: rev, outcome: 'committed', operations: [] } };
+    },
+  };
+}
+
+async function openVersionApp(mods, store) {
+  return mods.app.createRecordApp({
+    controller: store,
+    binding: BINDING,
+    writer: {
+      capture: () => ({ ownerId: 'owner-202b', epoch: 1, sessionId: BINDING.sessionId }),
+      assert: () => true,
+    },
+    validateRecord: (rec) => rec && typeof rec === 'object' && [1, 2].includes(rec.v),
+    validateArchive: (turns) => Array.isArray(turns),
+  });
+}
+
+const mainRelease = JSON.parse(fs.readFileSync(path.join(OPS, 'proof/neon/202B/main-62ab-clean/release.json'), 'utf8'));
+const nextRelease = JSON.parse(fs.readFileSync(path.join(OPS, 'proof/neon/002R/src-6bdc/release.json'), 'utf8'));
+
+const [v123, v130] = await Promise.all([
+  loadVersionModules(MAIN_DIR, false),
+  loadVersionModules(NEXT_DIR, true),
+]);
+
+const sameCanonical = (a, b) => v123.core.encodeLocalJson(a).text === v123.core.encodeLocalJson(b).text;
+
+const findings = {
+  mainRelease,
+  nextRelease,
+  scenarios: {},
+};
+
+test('1. Release declarations confirm both main (1.2.3) and candidate (1.3.0-rc.5) claim epoch=1 and rollbackCompatible=true', () => {
+  assert.equal(mainRelease.version, '1.2.3');
+  assert.equal(mainRelease.learnerDataEpoch, 1);
+  assert.equal(mainRelease.rollbackCompatible, true);
+
+  assert.equal(nextRelease.version, '1.3.0-rc.5');
+  assert.equal(nextRelease.learnerDataEpoch, 1);
+  assert.equal(nextRelease.rollbackCompatible, true);
+});
+
+test('2. Round-trip: v1.2.3 before-image -> v1.3.0-rc.5 (120+ prior receipts + journey.lifecycle/1 + grade) -> in-place rollback, isolated m4Journey, backup import & re-upgrade', async () => {
+  // Seed 25 benign prior receipts to verify v1.2.3 scans past early entries (Kimi point #3)
+  const store = createBackingStore();
+  const app123Before = await openVersionApp(v123, store);
+  assert.equal((await app123Before.snapshot()).status, 'active');
+  for (let i = 0; i < 25; i++) {
+    const r = await app123Before.write((rec) => ({
+      patch: { stats: { ...rec.stats, [`2026-11-${String(i + 1).padStart(2, '0')}`]: { n: 1, again: 0 } } },
+    }));
+    assert.equal(r.status, 'active');
+  }
+
+  const beforeImageState = store.cloneState();
+  const beforeImageSha = store.sha256();
+  const beforeBytes = store.byteLength();
+  const backup123Res = await app123Before.exportBackup();
+  assert.equal(backup123Res.status, 'active');
+  const backup123 = backup123Res.backup;
+  await app123Before.close();
+
+  // Upgrade: open EXACT store in v1.3.0-rc.5, run normal first-boot journey.lifecycle/1 bootstrap + FSRS grade
+  const app130 = await openVersionApp(v130, store);
+  assert.equal((await app130.snapshot()).status, 'active');
+  const auth = v130.lifecycle.authority(app130.journeyAuthority());
+  const journeyRoot = {
+    version: 1,
+    protocol: 'journey-r2',
+    id: 'journey-synth-1',
+    generation: auth.generation,
+    lastWriterBuild: '1.3.0-rc.5+git.6bdc66b9b01c',
+    revision: 1,
+    dayEpoch: 1,
+    dayEnd: 1797433199999,
+    location: 'drift',
+    focus: null,
+    daily: { events: [], attempts: [], visits: 0 },
+    goals: [],
+    projects: [],
+    nextGoal: 0,
+    nextProject: 0,
+    guard: { reason: 'none', until: 0 },
+    progress: { participated: 0, retiredGoals: 0, retiredProjects: 0 },
+  };
+  assert.equal(v130.lifecycle.classify(journeyRoot), 'valid');
+
+  const jOut = await app130.commitJourney({
+    expected: { rootSha256: v130.lifecycle.digest(null), generation: auth.generation },
+    root: journeyRoot,
+    journey: { action: 'bootstrap', journeyId: 'journey-synth-1' },
+  });
+  assert.equal(jOut.status, 'active');
+  assert.equal(jOut.receipt.type, 'journey.lifecycle/1');
+
+  const gradeOut = await app130.write((rec) => ({
+    patch: {
+      srs: { ...rec.srs, 'k:織': { due: '2026-12-20T00:00:00.000Z', state: 1, reps: 1, stability: 2.0, difficulty: 5.0 } },
+      revlog: [...rec.revlog, [1797346800000, 'k:織', 3, 1, 2.0, 5.0]],
+    },
+  }));
+  assert.equal(gradeOut.status, 'active');
+
+  const backup130Res = await app130.exportBackup();
+  assert.equal(backup130Res.status, 'active');
+  const backup130 = backup130Res.backup;
+  await app130.close();
+
+  const after130Sha = store.sha256();
+  const after130Bytes = store.byteLength();
+  const cmdRows = store.getCollection(COMMANDS);
+  const recAfter130 = store.getDocument(RECORD);
+
+  // Fixture potency assertions (Kimi point #1): prove journey receipt + m4Journey actually exist on disk and in backup
+  const journeyReceiptRow = cmdRows.find((r) => r.value.type === 'journey.lifecycle/1');
+  assert.ok(journeyReceiptRow && journeyReceiptRow.value.journey?.action === 'bootstrap', 'durable journey.lifecycle/1 receipt with journey field must exist');
+  assert.ok(recAfter130.m4Journey && sameCanonical(recAfter130.m4Journey, journeyRoot), 'durable m4Journey root must exist in learner-record');
+  assert.ok(backup130.record.m4Journey && sameCanonical(backup130.record.m4Journey, journeyRoot), 'exported v1.3.0-rc.5 backup carries m4Journey');
+  assert.equal('commands' in backup130, false, 'exported backup omits kairo:record-host-commands receipts');
+
+  // Direct in-place rollback: reopen EXACT post-1.3.0-rc.5 store in v1.2.3 (62abd3542)
+  const app123Rollback = await openVersionApp(v123, store);
+  const rollbackSnapOutcome = await app123Rollback.snapshot();
+  const rollbackExportOutcome = await app123Rollback.exportBackup();
+  const rollbackRestoreOutcome = await app123Rollback.restore(backup123, { expectedRevision: store.revision });
+  await app123Rollback.close();
+
+  const shaAfterFailedRollback = store.sha256();
+
+  // Exact atomic rejection checks (Kimi point #2)
+  assert.equal(rollbackSnapOutcome.status, 'recovery-required');
+  assert.equal(rollbackSnapOutcome.reason, 'unsupported-command-receipt');
+  assert.equal(rollbackExportOutcome.status, 'recovery-required');
+  assert.equal(rollbackExportOutcome.reason, 'unsupported-command-receipt');
+  assert.equal(rollbackRestoreOutcome.status, 'recovery-required');
+  assert.equal(rollbackRestoreOutcome.reason, 'unsupported-command-receipt');
+  assert.equal(shaAfterFailedRollback, after130Sha, 'backing store must be byte-for-byte untouched after failed rollback');
+
+  findings.scenarios.inPlaceRollback = {
+    priorBenignReceiptCount: 25,
+    beforeImageSha,
+    beforeBytes,
+    after130Sha,
+    after130Bytes,
+    byteDelta: after130Bytes - beforeBytes,
+    addedRecordKeys: Object.keys(recAfter130).filter((k) => !(k in baseV123Record())),
+    totalCommandReceipts: cmdRows.length,
+    journeyReceiptIndex: cmdRows.findIndex((r) => r.value.type === 'journey.lifecycle/1'),
+    rollbackSnapOutcome,
+    rollbackExportOutcome,
+    rollbackRestoreOutcome,
+    backingBytesPreservedUntouched: shaAfterFailedRollback === after130Sha,
+  };
+
+  // Isolate m4Journey-only (NO journey.lifecycle/1 receipt), then close & REOPEN in v1.3.0-rc.5 (Kimi point #4)
+  const isolatedStore = createBackingStore({
+    record: recAfter130,
+    archive: store.getDocument(ARCHIVE),
+    commandRows: cmdRows.filter((r) => r.value.type !== 'journey.lifecycle/1'),
+    revision: store.revision,
+  });
+  const app123Iso = await openVersionApp(v123, isolatedStore);
+  const isoSnap = await app123Iso.snapshot();
+  assert.equal(isoSnap.status, 'active');
+  const isoWrite = await app123Iso.write((rec) => ({ patch: { saved: [...rec.saved, '因果'] } }));
+  assert.equal(isoWrite.status, 'active');
+  await app123Iso.close();
+
+  const recAfterIsoWrite = isolatedStore.getDocument(RECORD);
+  assert.equal(sameCanonical(recAfterIsoWrite.m4Journey, journeyRoot), true, 'v1.2.3 canonically preserves unknown m4Journey root across writes');
+  assert.ok(recAfterIsoWrite.srs['k:織'] && recAfterIsoWrite.srs['k:業']);
+
+  // Re-upgrade isolatedStore back to v1.3.0-rc.5 and inspect authority
+  const app130Reopen = await openVersionApp(v130, isolatedStore);
+  const reopenSnap = await app130Reopen.snapshot();
+  assert.equal(reopenSnap.status, 'active');
+  const reopenAuth = v130.lifecycle.authority(app130Reopen.journeyAuthority());
+  assert.equal(sameCanonical(reopenSnap.snapshot.record.m4Journey, journeyRoot), true, 'v1.3.0-rc.5 still sees canonical m4Journey unchanged');
+  await app130Reopen.close();
+
+  findings.scenarios.isolatedM4JourneyOnlyAndReupgrade = {
+    v123ActiveWithoutJourneyReceipt: isoSnap.status === 'active',
+    v123WriteSucceeded: isoWrite.status === 'active',
+    m4JourneyPreservedCanonically: sameCanonical(recAfterIsoWrite.m4Journey, journeyRoot),
+    v130ReopenActive: reopenSnap.status === 'active',
+    v130ReopenEverCreatedWithoutReceipt: reopenAuth.everCreated,
+    v130ReopenActivatedCount: reopenAuth.activated.length,
+  };
+
+  // Fresh-profile v1.2.3 import of 1.3.0-rc.5 portable backup -> then re-upgrade to v1.3.0-rc.5
+  const freshV123StoreA = createBackingStore({ record: { v: 2, srs: {}, revlog: [], obslog: [], stats: {} } });
+  const freshAppA = await openVersionApp(v123, freshV123StoreA);
+  const freshSnapA = await freshAppA.snapshot();
+  const restore130Res = await freshAppA.restore(backup130, { expectedRevision: freshSnapA.snapshot.revision });
+  await freshAppA.close();
+  assert.equal(restore130Res.status, 'active');
+  const recFromBackup130 = freshV123StoreA.getDocument(RECORD);
+  assert.equal(sameCanonical(recFromBackup130.m4Journey, journeyRoot), true);
+  assert.ok(recFromBackup130.srs['k:織'] && recFromBackup130.srs['k:業']);
+
+  // Re-upgrade that restored store back into v1.3.0-rc.5
+  const reupApp = await openVersionApp(v130, freshV123StoreA);
+  const reupSnap = await reupApp.snapshot();
+  const reupAuth = v130.lifecycle.authority(reupApp.journeyAuthority());
+  await reupApp.close();
+  assert.equal(reupSnap.status, 'active');
+
+  findings.scenarios.freshV123ImportOf130BackupAndReupgrade = {
+    backup130IncludesM4Journey: 'm4Journey' in backup130.record,
+    backup130Version: backup130.version,
+    v123RestoreStatus: restore130Res.status,
+    m4JourneyPreservedCanonically: sameCanonical(recFromBackup130.m4Journey, journeyRoot),
+    fsrsCardsRestored: Object.keys(recFromBackup130.srs),
+    reupgradeToV130Active: reupSnap.status === 'active',
+    reupgradeLatestRestorePresent: !!reupAuth.latestRestore,
+    reupgradeGenerationDiffersFromImportedRoot: reupAuth.generation !== journeyRoot.generation,
+  };
+
+  // Positive recovery control (proves recovery from before-image, NOT in-place rollback compatibility!)
+  const freshV123StoreB = createBackingStore({ record: { v: 2, srs: {}, revlog: [], obslog: [], stats: {} } });
+  const freshAppB = await openVersionApp(v123, freshV123StoreB);
+  const freshSnapB = await freshAppB.snapshot();
+  const restoreBeforeRes = await freshAppB.restore(backup123, { expectedRevision: freshSnapB.snapshot.revision });
+  await freshAppB.close();
+  assert.equal(restoreBeforeRes.status, 'active');
+  assert.equal(sameCanonical(freshV123StoreB.getDocument(RECORD), backup123.record), true);
+
+  store.restoreState(beforeImageState);
+  assert.equal(store.sha256(), beforeImageSha);
+  const verifyRestoredApp = await openVersionApp(v123, store);
+  assert.equal((await verifyRestoredApp.snapshot()).status, 'active');
+  await verifyRestoredApp.close();
+
+  findings.scenarios.beforeImageRecoveryControl = {
+    freshBackup123RestoreActive: restoreBeforeRes.status === 'active',
+    exactBeforeImageShaParity: store.sha256() === beforeImageSha,
+    reopenedInV123Active: true,
+    note: 'Before-image restoration proves external recovery only, NOT in-place rollback compatibility',
+  };
+});
+
+test('3. Negative controls: future v=99, known old command + 1 unknown key, foreign scope (known type), and malformed journey under v1.3.0-rc.5', async () => {
+  // 3a: Future schema version v=99 (exact reason check, zero fresh-store fallback, bytes untouched)
+  const futureStore = createBackingStore({ record: { ...baseV123Record(), v: 99 } });
+  const futureSha = futureStore.sha256();
+  for (const [label, mods] of [['v123', v123], ['v130', v130]]) {
+    const app = await openVersionApp(mods, futureStore);
+    const out = await app.snapshot();
+    assert.equal(out.status, 'recovery-required', `${label} must return recovery-required on v=99`);
+    assert.equal(out.reason, 'invalid-record', `${label} must report invalid-record on v=99`);
+    await app.close();
+  }
+  assert.equal(futureStore.sha256(), futureSha);
+
+  // 3b: Known old command type (host.observations/1) with 1 unknown extra key (Kimi point #3)
+  const extraKeyRow = {
+    collection: COMMANDS,
+    id: 'old-cmd-extra-key-1',
+    value: {
+      format: 'kairo-local-command-receipt',
+      version: 1,
+      changeId: 'old-cmd-extra-key-1',
+      type: 'host.observations/1',
+      occurredAt: '2026-12-15T00:00:00.000Z',
+      scope: { accountId: BINDING.accountId, learnerId: BINDING.learnerId },
+      commandSha256: 'a'.repeat(64),
+      beforeRevision: 0,
+      committedRevision: 1,
+      recordSha256: 'b'.repeat(64),
+      archiveSha256: 'c'.repeat(64),
+      unexpectedFutureField: { x: 1 },
+    },
+  };
+  const extraKeyStore = createBackingStore({ commandRows: [extraKeyRow] });
+  const extraKeySha = extraKeyStore.sha256();
+  for (const [label, mods] of [['v123', v123], ['v130', v130]]) {
+    const app = await openVersionApp(mods, extraKeyStore);
+    const out = await app.snapshot();
+    assert.equal(out.status, 'recovery-required', `${label} must reject known old command with unknown extra key`);
+    assert.equal(out.reason, 'unsupported-command-receipt');
+    await app.close();
+  }
+  assert.equal(extraKeyStore.sha256(), extraKeySha);
+
+  // 3c: Foreign-scope known command type (Kimi point #3)
+  const foreignRow = {
+    collection: COMMANDS,
+    id: 'foreign-cmd-1',
+    value: {
+      format: 'kairo-local-command-receipt',
+      version: 1,
+      changeId: 'foreign-cmd-1',
+      type: 'host.observations/1',
+      occurredAt: '2026-12-15T00:00:00.000Z',
+      scope: { accountId: 'FOREIGN-ACCOUNT', learnerId: 'FOREIGN-LEARNER' },
+      commandSha256: 'a'.repeat(64),
+      beforeRevision: 0,
+      committedRevision: 1,
+      recordSha256: 'b'.repeat(64),
+      archiveSha256: 'c'.repeat(64),
+    },
+  };
+  const foreignStore = createBackingStore({ commandRows: [foreignRow] });
+  const foreignSha = foreignStore.sha256();
+  for (const [label, mods] of [['v123', v123], ['v130', v130]]) {
+    const app = await openVersionApp(mods, foreignStore);
+    const out = await app.snapshot();
+    assert.equal(out.status, 'recovery-required');
+    assert.equal(out.reason, 'unsupported-command-receipt');
+    await app.close();
+  }
+  assert.equal(foreignStore.sha256(), foreignSha);
+
+  // 3d: Malformed journey.lifecycle/1 receipt under v1.3.0-rc.5 (Kimi point #3)
+  const badJourneyRow = {
+    collection: COMMANDS,
+    id: 'bad-journey-1',
+    value: {
+      format: 'kairo-local-command-receipt',
+      version: 1,
+      changeId: 'bad-journey-1',
+      type: 'journey.lifecycle/1',
+      occurredAt: '2026-12-15T00:00:00.000Z',
+      scope: { accountId: BINDING.accountId, learnerId: BINDING.learnerId },
+      commandSha256: 'a'.repeat(64),
+      beforeRevision: 0,
+      committedRevision: 1,
+      recordSha256: 'b'.repeat(64),
+      archiveSha256: 'c'.repeat(64),
+      journey: { action: 'forged-action', generation: 'd'.repeat(64), journeyId: 'j1', rootSha256: 'e'.repeat(64) },
+    },
+  };
+  const badStore = createBackingStore({ commandRows: [badJourneyRow] });
+  const badSha = badStore.sha256();
+  const app130 = await openVersionApp(v130, badStore);
+  const badOut = await app130.snapshot();
+  assert.equal(badOut.status, 'recovery-required');
+  assert.equal(badOut.reason, 'unsupported-command-receipt');
+  await app130.close();
+  assert.equal(badStore.sha256(), badSha);
+
+  findings.scenarios.negativeControls = {
+    futureV99RefusedBothExactReason: 'invalid-record',
+    knownOldCmdWithExtraKeyRefusedBothExactReason: 'unsupported-command-receipt',
+    foreignScopeKnownTypeRefusedBothExactReason: 'unsupported-command-receipt',
+    malformedJourneyUnderV130ExactReason: 'unsupported-command-receipt',
+    allBackingBytesUntouched: true,
+  };
+
+  const outJson = path.join(OPS, 'receipts/NIGHT-202B/neon/rollback-findings.json');
+  fs.writeFileSync(outJson, JSON.stringify(findings, null, 2));
+  fs.chmodSync(outJson, 0o600);
+});
