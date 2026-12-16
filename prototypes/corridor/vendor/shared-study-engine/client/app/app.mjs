@@ -17,7 +17,7 @@ import {translateInterfaceText,formatInterfaceText,defaultInterfaceLanguage,rend
 import {createEar,createEarHandlers,createEarMarkHandlers,findEarUnit,earAvailability,buildEarMark,paintEar,aimEarHighlight,earCaretAt,earReadingIndex,earNoVoiceLine,createEarBands} from './ear.mjs';
 import {createOneVoice} from './one-voice.mjs';
 import {joinSpeak,flightKey} from '../audio/speak-join.mjs';
-import {cardFrontRead,cardWordSpeech,answerAudioPath,answerAudioPress,answerAudioMode,readStatus,readFailure,freeTextAvailable,createClipMemo,READING_LIGHT_KEY,READING_LIGHT_COLORS,readingLightColor} from './card-audio.mjs';
+import {cardFrontRead,cardWordSpeech,answerAudioPath,answerAudioPress,answerAudioMode,readStatus,readFailure,savedFrontPassage,recordingPlan,openingSentence,freeTextAvailable,createClipMemo,READING_LIGHT_KEY,READING_LIGHT_COLORS,readingLightColor} from './card-audio.mjs';
 import {nextStep} from '../vendor/engine.js';
 import {customSessionPanel} from './custom-session.mjs';
 import {studyDayView,studyNewCardAvailability,studyReviewSummary,studyNewCardCost} from './study-loop.mjs';
@@ -111,7 +111,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // N7 fix 2: the same reply tells the reveal's line log which standing causes it disproves (voiceAnswered).
   let audioPreloader=null;
   const speakJoined=joinSpeak((target,input)=>{
-    audioPreloader?.beginForeground();
+    audioPreloader?.beginForeground(flightKey(target,input));
     return Promise.resolve(win.nihongoSpeak.speak(target,input)).then(reply=>{
       if(pairingProven(reply))restoreAutoSpeech();
       voiceAnswered(reply);
@@ -273,8 +273,15 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // Speak on reveal (John 2026-11-10): the clip is asked for when the front appears and plays once on reveal; P reuses it.
   // Offline it still asks the bridge (a kept clip may answer); an offline answer is silent. A refusal that will not fix
   // itself stops automatic requests for the session.
+  const requestCardClip=c=>cardSpeakBridge.speak(sharedAudioGuid(c.entry),speechInputFor(cardSpeakTarget(c.entry).text,cardVoiceProfile(c.entry)));
   const revealSpeak=createRevealSpeak({
-    speak:c=>cardSpeakBridge.speak(sharedAudioGuid(c.entry),speechInputFor(cardSpeakTarget(c.entry).text,cardVoiceProfile(c.entry))),
+    speak:requestCardClip,
+    prepare:async c=>{
+      if(!audioPreloader||audioPreloader.canPrefetch(win.nihongoSpeak.canRequest?.()===true))return requestCardClip(c);
+      // During a service pause the automatic reveal may use only saved audio.
+      const saved=await win.nihongoSpeak.local?.(sharedAudioGuid(c.entry),speechInputFor(cardSpeakTarget(c.entry).text,cardVoiceProfile(c.entry)));
+      return saved?.ok?saved:{ok:false,error:'preload-paused'};
+    },
     play:(c,reply)=>playCardSpeak(c,{reply,auto:true}),fail:(c,reply)=>playCardSpeak(c,{reply,auto:true}),
     enabled:()=>speakOnReveal,
     canSpeak:c=>cardSpeakSpeakable(c),
@@ -1019,7 +1026,10 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       }
       const backlog=view.backlog,queue=backend.queue({module,backlog});
       if(size!==null||reviewsOnly){const keys=queue.filter(entry=>backend.readProjection().introductions[entry.taskKey]).map(entry=>entry.taskKey).slice(0,size??Infinity);return beginCustomSession({mode:'due',untilDone:true,filters:{module}},keys,source);}
-      const entry=queue.find(entry=>entry.taskKey===pausedStudy?.taskKey)||queue[0];
+      // Ordinary Today: a live pre-grade attempt already in the eligible queue comes before a new head,
+      // but never adds a task or changes a custom session.
+      const pendingKey=pendingResumeTaskKey({practice:false,learnAhead:false});
+      const entry=queue.find(entry=>entry.taskKey===pausedStudy?.taskKey)||(pendingKey?queue.find(entry=>entry.taskKey===pendingKey):null)||queue[0];
       if(!entry){if(dayView().finished){render();return;}return message('この条件で学習できるカードはありません。');}
       pausedStudy=null;await frontFor(entry).promise;if(!disposed)start(entry,false,false,null,{source,backlog});
     }finally{endFlight();}
@@ -1179,43 +1189,98 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const install=backend.installation||backend.status?.().installation||'default';
     return `nihongo.pregrade-attempt.v1:${learner}:${install}`;
   }
-  function savePendingAttempt(c=current){
-    if(!preferences?.setItem||!c||c.committed||!c.attempt?.id||!c.entry?.taskKey)return;
+  // The Mac shell keeps appearance in its own bridge; pre-grade state must stay synchronous and same-window there.
+  // A native failure is not a reason to fall back to the appearance adapter or the web's localStorage.
+  function pendingAttemptStorage(){
+    let native=false;
+    try{native=win.nihongoAppearancePreferences!==undefined&&win.nihongoAppearancePreferences!==null;}catch{native=true;}
+    if(native){
+      try{const storage=win.sessionStorage;return storage&&typeof storage.getItem==='function'&&typeof storage.setItem==='function'?storage:null;}catch{return null;}
+    }
+    return preferences&&typeof preferences.getItem==='function'&&typeof preferences.setItem==='function'?preferences:null;
+  }
+  function validPendingAttempt(saved,taskKey,{practice=false,learnAhead=false}={}){
+    if(!saved||typeof saved!=='object'||Array.isArray(saved)||saved.v!==1)return null;
+    if(typeof taskKey!=='string'||!taskKey||saved.taskKey!==taskKey)return null;
+    const attempt=saved.attempt;
+    if(!attempt||typeof attempt!=='object'||Array.isArray(attempt))return null;
+    if(typeof attempt.id!=='string'||!attempt.id||attempt.taskKey!==saved.taskKey)return null;
+    if(attempt.mode!==(practice?'practice':'scored'))return null;
+    if(typeof saved.practice!=='boolean'||saved.practice!==Boolean(practice))return null;
+    if(typeof saved.learnAhead!=='boolean'||saved.learnAhead!==Boolean(learnAhead))return null;
+    if(typeof attempt.learnAhead!=='boolean'||attempt.learnAhead!==saved.learnAhead)return null;
+    if(typeof saved.revealed!=='boolean')return null;
+    if(saved.thinkMs!==null&&!(Number.isFinite(saved.thinkMs)&&saved.thinkMs>=0))return null;
+    if(!saved.revealed&&saved.thinkMs!==null)return null;
+    if(!Number.isSafeInteger(saved.savedAt))return null;
+    const at=now();
+    let today=null;
+    try{today=backend.todayAllowance?.();if(!today||!Number.isFinite(today.startsAt)||!Number.isFinite(today.endsAt))today=dayBounds(at,backend.readProjection().settings.learnerTimezone);}catch{return null;}
+    if(!today||saved.savedAt<today.startsAt||saved.savedAt>=today.endsAt||saved.savedAt>at)return null;
+    return saved;
+  }
+  function readPendingAttempt(taskKey,{practice=false,learnAhead=false}={}){
+    if(!taskKey)return null;
+    const storage=pendingAttemptStorage();
+    if(!storage?.getItem)return null;
     try{
-      preferences.setItem(pendingAttemptKey(),JSON.stringify({
+      const raw=storage.getItem(pendingAttemptKey());
+      return raw?validPendingAttempt(JSON.parse(raw),taskKey,{practice,learnAhead}):null;
+    }catch{return null;}
+  }
+  function pendingResumeTaskKey({practice=false,learnAhead=false}={}){
+    const storage=pendingAttemptStorage();
+    if(!storage?.getItem||typeof backend.restoreAttempt!=='function')return null;
+    let saved=null;
+    try{
+      const raw=storage.getItem(pendingAttemptKey());
+      const parsed=raw?JSON.parse(raw):null;
+      if(parsed&&typeof parsed.taskKey==='string')saved=validPendingAttempt(parsed,parsed.taskKey,{practice,learnAhead});
+    }catch{return null;}
+    if(!saved)return null;
+    try{return backend.restoreAttempt(saved.attempt,{practice,learnAhead,taskKey:saved.taskKey})?saved.taskKey:null;}catch{return null;}
+  }
+  function savePendingAttempt(c=current){
+    const storage=pendingAttemptStorage();
+    if(!storage?.setItem||!c||c.committed||!c.attempt?.id||!c.entry?.taskKey||c.attempt.taskKey!==c.entry.taskKey)return;
+    try{
+      storage.setItem(pendingAttemptKey(),JSON.stringify({
         v:1,taskKey:c.entry.taskKey,attempt:c.attempt,revealed:Boolean(c.revealed),
-        thinkMs:c.revealed&&Number.isFinite(c.thinkMs)?c.thinkMs:null,
+        thinkMs:c.revealed&&Number.isFinite(c.thinkMs)&&c.thinkMs>=0?c.thinkMs:null,
         practice:c.attempt.mode==='practice',learnAhead:Boolean(c.attempt.learnAhead),savedAt:now(),
       }));
     }catch{}
   }
   function clearPendingAttempt(taskKey=null){
-    if(!preferences)return;
+    const storage=pendingAttemptStorage();
+    if(!storage)return;
     try{
-      if(taskKey){
-        const raw=preferences.getItem?.(pendingAttemptKey());
+      if(taskKey&&typeof storage.getItem==='function'){
+        const raw=storage.getItem(pendingAttemptKey());
         if(raw){const parsed=JSON.parse(raw);if(parsed?.taskKey&&parsed.taskKey!==taskKey)return;}
       }
-      if(typeof preferences.removeItem==='function')preferences.removeItem(pendingAttemptKey());
-      else preferences.setItem?.(pendingAttemptKey(),'');
+      if(typeof storage.removeItem==='function')storage.removeItem(pendingAttemptKey());
+      else if(typeof storage.setItem==='function')storage.setItem(pendingAttemptKey(),'');
     }catch{}
   }
   function loadPendingAttempt(taskKey,{practice=false,learnAhead=false}={}){
-    if(!preferences?.getItem||!taskKey)return null;
-    try{
-      const raw=preferences.getItem(pendingAttemptKey());
-      if(!raw)return null;
-      const saved=JSON.parse(raw);
-      if(saved?.v!==1||saved.taskKey!==taskKey||Boolean(saved.practice)!==Boolean(practice)||Boolean(saved.learnAhead)!==Boolean(learnAhead))return null;
-      const restored=typeof backend.restoreAttempt==='function'?backend.restoreAttempt(saved.attempt,{practice,learnAhead}):null;
-      if(!restored){clearPendingAttempt(taskKey);return null;}
-      return {attempt:restored,revealed:Boolean(saved.revealed),thinkMs:Number.isFinite(saved.thinkMs)?saved.thinkMs:null};
-    }catch{return null;}
+    const saved=readPendingAttempt(taskKey,{practice,learnAhead});
+    if(!saved||typeof backend.restoreAttempt!=='function')return null;
+    let restored=null;
+    try{restored=backend.restoreAttempt(saved.attempt,{practice,learnAhead,taskKey});}catch{restored=null;}
+    if(!restored){clearPendingAttempt(taskKey);return null;}
+    return {attempt:restored,revealed:saved.revealed,thinkMs:saved.thinkMs===null?null:saved.thinkMs};
   }
-  function start(entry, practice = false,learnAhead=false,session=null,{source=lastInputSource,remaining=null,restore=null,preserveRun=false,readyTaskKeys=null,backlog=false}={}) {
+  function showTask(entry,practice,learnAhead,session,options){
+    if(updateBoundary.held)return;
+    sessionShown=0;
+    const restart=screen==='study'&&current&&!current.committed&&current.entry.taskKey===entry?.taskKey;
+    return start(entry,practice,learnAhead,session,{...options,restart});
+  }
+  function start(entry, practice = false,learnAhead=false,session=null,{source=lastInputSource,remaining=null,restore=null,preserveRun=false,readyTaskKeys=null,backlog=false,restart=false}={}) {
     if (updateBoundary?.held || !entry) return;
     stopTrialAudio();stopSpeakReader();stopWordSpeech();
-    if(parkedStudy)return retireParkedStudy(()=>start(entry,practice,learnAhead,session,{source,remaining,restore,preserveRun,readyTaskKeys,backlog}));
+    if(parkedStudy)return retireParkedStudy(()=>start(entry,practice,learnAhead,session,{source,remaining,restore,preserveRun,readyTaskKeys,backlog,restart}));
     try {
       boundaryPreparation=null;
       boundaryQueue=customRun?[entry,...customRun.remaining].map(item=>item.taskKey):readyTaskKeys??backend.queue().map(item=>item.taskKey);
@@ -1223,7 +1288,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       current?.timer.dispose();current?.hesitation?.dispose();
       if(!session&&!preserveRun)customRun=null;
       clearCardSelection();
-      const resumed=!restore&&!session?loadPendingAttempt(entry.taskKey,{practice,learnAhead}):null;
+      const resumed=!restore&&!session&&!restart?loadPendingAttempt(entry.taskKey,{practice,learnAhead}):null;
       const attempt=resumed?resumed.attempt:backend.snapshotAttempt(entry.taskKey,{practice,learnAhead,...(session?{session}:{})});
       const alreadyRevealed=!!restore||Boolean(resumed?.revealed);
       const restoredThinkMs=restore?(restore.thinkMs??null):resumed?.revealed?(resumed.thinkMs??0):null;
@@ -1410,6 +1475,23 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // plain line, as a press of P always did.
   function paintSpeakReader(session,state,code){
     if(!session)return;
+    if(state==='error'&&speakReader===session&&!disposed&&screen==='study'&&current?.entry?.taskKey===session.cardKey&&
+       !session.played&&!session.recovery&&typeof win.nihongoSpeak?.local==='function'){
+      // A missing headword must not strand an already recorded answer passage.
+      // Never replay the beginning after a partial read or after changing faces.
+      const back=current.revealed&&session.face==='back'&&session.sentences[0]?.part==='word';
+      const whole=back?session.sentences.find(row=>row.whole):null;
+      const item=whole?{...whole,originalError:code}:!current.revealed&&!session.sentences[0]?.whole?
+        savedFrontPassage(current.entry,session,code):null;
+      if(item){
+        // Reuse the usual pause/resume and re-render path with a single
+        // range covering the recorded passage. The next press retries normally.
+        session.recovery=item;
+        session.sentences=[item];
+        session.queue.start(session.sentences,0);
+        return;
+      }
+    }
     if(state==='error'&&speakReader===session&&!disposed&&screen==='study')cardSpeakFailure(typeof code==='string'?code:'speak-failed',false);
     // N7 fix 1 (F3): a read held where it is because the browser refused its start (on a resume or a clip's first play)
     // says so (C10) and shows paused; his next press takes it up again at the same place.
@@ -1736,14 +1818,12 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       items=[...(word&&term?[{text:word,start:0,end:speakableText(term).length,part:'word'}]:[]),...sentences.map(sentence=>({...sentence,part:'passage'}))];
     }
     if(!items.length)return;
-    const session={id:++readSessions,face,kind,cardKey:c.entry.taskKey,passage,term,text,word,sentences:items,profile,voiceKey:'card:'+guid,queue:null,lit:null,turn:null,turnState:null,kept:false,played:false,firstAnswer:null};
+    const session={id:++readSessions,face,kind,cardKey:c.entry.taskKey,passage,term,text,word,sentences:items,originalItems:items,profile,voiceKey:'card:'+guid,queue:null,lit:null,turn:null,turnState:null,kept:false,played:false,request:null,recovery:null};
     const queue=createSpeechQueue({
-      // F3: a read tried from kept clips asks for its first item (the word) alone; the sentences only once it is answered.
-      fetchClip:(sentence,index)=>{
-        const ask=()=>speakClip(session.voiceKey,sentence,session.profile,{keep:true}),gate=session.firstAnswer;
-        if(!gate)return ask();
-        if(index===0)return ask().then(clip=>{gate.open();return clip;},error=>{gate.shut(error);throw error;});
-        return gate.answered.then(ask);
+      // A rejected opening request must not launch two more requests.
+      fetchClip:(sentence,index,signal)=>{
+        if(sentence===session.recovery)return savedReadClip(session,sentence);
+        return session.request(index,signal,()=>speakClip(session.voiceKey,sentence,session.profile,{keep:true}));
       },
       player:queuePlayer(),
       onSentence:index=>{
@@ -1763,16 +1843,23 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     queue.setRate(speakRate);
     speakReader=session;paintSharedAudioStatus(c);
   }
+  async function savedReadClip(session,item){
+    const input=speechInputFor(item.text,session.profile);
+    const reply=await win.nihongoSpeak.local(session.voiceKey,input).catch(()=>null);
+    if(!reply?.ok||reply.cache!=='local'||!(reply.rawBytes instanceof Uint8Array)||!reply.rawBytes.length)
+      throw Object.assign(new Error(item.originalError),{code:item.originalError});
+    const clip={bytes:reply.rawBytes,contentType:reply.contentType};
+    clipOrigins.set(clip,{voiceKey:session.voiceKey,input,key:null});
+    return clip;
+  }
   // kept (fix round 1, F3): free text cannot be asked of the network now; the read asks the bridge, which answers from
   // the device's kept clips, and goes on to the card's whole clip if nothing of it is kept.
   function startCardRead(session,{kept=false}={}){
     oneVoice.claim('reading');stopSpeakSelection();stopSpeakBlocks();stopWordSpeech();
-    session.turn=null;session.kept=kept;session.played=false;session.firstAnswer=kept?firstAnswerGate():null;
+    session.turn=null;session.kept=kept;session.played=false;session.recovery=null;
+    session.sentences=recordingPlan(current.entry,session,win.nihongoSpeak);
+    session.request=openingSentence();
     session.queue.setRate(speakRate);primeSpeakPlayer();session.queue.start(session.sentences,0);
-  }
-  function firstAnswerGate(){
-    let open,shut;const answered=new Promise((resolve,reject)=>{open=resolve;shut=reject;});answered.catch(()=>{});
-    return {answered,open:()=>open(),shut:error=>shut(error)};
   }
   // C1 (lead, 2026-11-12, the owner: "the only thing that should stop that is hitting the pause button itself"): a tap
   // pauses the read where it is (a speaker he pressed meanwhile no longer hands it back); the next tap takes it up again
@@ -1863,7 +1950,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // N8 (replaces N6-3 and its fix round 1, F1): the question side's control stands on every card that has a question-side
   // read, wherever speech is set up on this device, online or not, and is the card's read (syncSpeakReader): one press
   // reads the face as it prints it, the next pauses, the one after takes it up again at the same place; the paths are the
-  // answer side's (the read; the read from the device's kept clips; the line for the true cause), with no whole clip. Its
+  // answer side's. A matching saved vocabulary passage can stand in if the first sentence fails. Its
   // light is on the sentence being read. Nothing speaks there by itself; showing the answer ends it (reveal).
   function frontReadable(c=current){
     return !!c?.entry&&!c.revealed&&dynamicSpeechAvailable()&&!!sharedAudioGuid(c.entry)&&!!cardFrontRead(c.entry);
@@ -2459,6 +2546,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const entry=c.entry,guid=sharedAudioGuid(entry),target=cardSpeakTarget(entry);
     if(!guid||!target)return;
     if(auto&&readerReading())return;
+    if(auto&&reply?.error==='preload-paused')return;
     // N7: the turn's 20 s limit is a slow voice (C5), not "no connection".
     const readerTurn=auto?null:yieldReader(reason=>{if(cardSpeakOwner===c){stopCardSpeak();cardSpeakFailure(reason||'voice-timeout',false);}});
     oneVoice.claim('card');
@@ -3134,7 +3222,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const p=backend.readProjection(),review=p.reviews.find(row=>row.id===lastReview.eventId),at=now(),today=backend.todayAllowance?.()??dayBounds(at,p.settings.learnerTimezone);
     if(!review||!Number.isSafeInteger(review.at)||review.at<today.startsAt||review.at>=today.endsAt)lastReview=null;
   }
-  function undoLast(){clearPendingAttempt();stopTrialAudio();if(parkedStudy)return message('中断中の学習に戻ってから、別のカードを開いてください。');expireLastReview();const previous=lastReview;if(!previous)return;const p=backend.readProjection(),task=p.tasks[previous.entry.taskKey],effect=task&&p.effects[task.head];if(!effect||effect.root!==previous.eventId)return message('このカードは現在の状態から戻せません。');run(backend.command('undo',{taskKey:task.taskKey,parent:task.head,target:effect.root}),()=>{lastReview=null;customRun=previous.run?{...previous.run,remaining:[...previous.run.remaining]}:null;const review=p.reviews.find(row=>row.id===previous.eventId),labels=GRADES.find(([value])=>value===review?.effectiveRating),pressed=GRADES.find(([value])=>value===review?.rawRating),capped=review?.rawRating!==review?.effectiveRating;start(previous.entry,false,previous.learnAhead,previous.session,{source:'key',restore:{thinkMs:previous.thinkMs},preserveRun:!!previous.run});showToast(`[${capped?pressed?.[1]+' → ':''}${labels?.[1]||'評価'}]を元に戻しました`,`Undid [${capped?pressed?.[2]+' → ':''}${labels?.[2]||'rating'}]`);});}
+  function undoLast(){stopTrialAudio();if(parkedStudy)return message('中断中の学習に戻ってから、別のカードを開いてください。');expireLastReview();const previous=lastReview;if(!previous)return;const p=backend.readProjection(),task=p.tasks[previous.entry.taskKey],effect=task&&p.effects[task.head];if(!effect||effect.root!==previous.eventId)return message('このカードは現在の状態から戻せません。');run(backend.command('undo',{taskKey:task.taskKey,parent:task.head,target:effect.root}),()=>{lastReview=null;customRun=previous.run?{...previous.run,remaining:[...previous.run.remaining]}:null;const review=p.reviews.find(row=>row.id===previous.eventId),labels=GRADES.find(([value])=>value===review?.effectiveRating),pressed=GRADES.find(([value])=>value===review?.rawRating),capped=review?.rawRating!==review?.effectiveRating;start(previous.entry,false,previous.learnAhead,previous.session,{source:'key',restore:{thinkMs:previous.thinkMs},preserveRun:!!previous.run});showToast(`[${capped?pressed?.[1]+' → ':''}${labels?.[1]||'評価'}]を元に戻しました`,`Undid [${capped?pressed?.[2]+' → ':''}${labels?.[2]||'rating'}]`);});}
   function wordsScreen(){
     reconcileUnknownFactoryRows();
     const generation=++provisionalGeneration;
@@ -3883,5 +3971,5 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   backupObserver.start();
   reconcileUnknownFactoryRows();
   if(platform.storageKind==='native-worker-prod'&&platform.nativeSync)updateStatus().catch(()=>{});
-  return Object.freeze({requestUpdateBoundary:token=>updateBoundary.request(token),readUpdateState:()=>updateBoundary.read(),releaseUpdateBoundary:token=>updateBoundary.release(token),subscribeUpdateState:listener=>updateBoundary.subscribe(listener),showTask:(...args)=>{if(updateBoundary.held)return;sessionShown=0;return start(...args);},navigate:next=>{if(['today','words','record','settings'].includes(next))navigate(next);},refreshStatus:updateStatus,readIntentProjection,appendIntent,syncIntentJournal,openPracticeOnce,read:()=>({screen,module,current,busy:busy||typedBusy||customBusy,pendingIntent,theme,themePreferenceSet,interfaceLanguage,audioPreload:audioPreloader?.snapshot()??null,practiceOnceOpen:!!practiceOnceModal,intentHeadSeq:readIntentProjection().headServerSeq}),dispose(){if(current&&!current.committed)savePendingAttempt(current);closePracticeOnce();win.removeEventListener('online',preloadOnlineWake);audioPreloader?.dispose();unsubscribeAudioDownloads?.();win.removeEventListener('storage',sharedReadingLightChanged);stopTrialAudio();ear.dispose();for(const type of ['pointerdown','click','pointermove','keydown'])document.removeEventListener(type,earHandlers[type],true);document.documentElement.removeEventListener('pointerleave',earHandlers.pointerleave);document.removeEventListener('scroll',earBands.redraw,true);win.removeEventListener('resize',earBands.redraw);earBands.dispose();aimEarHighlight(null);delete document.documentElement.dataset.ear;delete document.documentElement.dataset.earMode;delete document.documentElement.dataset.embedded;stopSpeakSelection();stopSpeakReader();stopSpeakBlocks();stopWordSpeech();delete document.documentElement.dataset.readingLight;speakPlayer.dispose();clearVoiceWhy();win.clearTimeout(voiceLineTimer);voiceLineTimer=null;voiceLineToken=null;for(const id of settleTimers)win.clearTimeout(id);settleTimers.clear();studyAudio?.dispose?.();disposed=true;updateBoundary.dispose();root.removeEventListener('input',updateDraftWake);root.removeEventListener('change',updateDraftWake);backupObserver.dispose();win.removeEventListener('focus',backupWake);document.removeEventListener('visibilitychange',backupWake);nativeStatusGeneration++;clearSyncRetry();win.clearTimeout(outboxSyncTimer);win.clearTimeout(saveBacklogTimer);win.clearTimeout(toastTimer);win.clearTimeout(finishGuardTimer);panelObserver?.disconnect();budgetWatcher?.dispose();win.removeEventListener('online',availabilityWake);win.removeEventListener('online',reconnectSync);win.removeEventListener('offline',availabilityWake);win.removeEventListener('focus',budgetWake);document.removeEventListener('visibilitychange',budgetWake);win.removeEventListener('focus',autoSync);document.removeEventListener('visibilitychange',autoSync);platform.nativeSync?.dispose?.();factoryStatuses.dispose();stopProvisionalListener();rubyLayout.dispose();current?.timer.dispose();current?.hesitation?.dispose();parkedStudy?.current.timer.dispose();parkedStudy?.current.hesitation?.dispose();closePopover();unsubscribe();unsubscribeSyncState?.();dark.removeEventListener('change',darkChanged);document.removeEventListener('keydown',onKey);document.removeEventListener('keydown',escape);document.removeEventListener('pointerdown',outsidePopover,true);document.removeEventListener('selectionchange',watchSpeakSelection);win.clearTimeout(selectionChipTimer);selectionChip?.remove();selectionChip=null;win.removeEventListener('online',loadTrialAudio);win.removeEventListener('focus',loadTrialAudio);document.removeEventListener('visibilitychange',loadTrialAudio);trialAudioPlaybackGeneration++;trialAudio?.dispose();revealSpeak.drop();closeCardSpeakContext();mediaLink.dispose();root.replaceChildren();}});
+  return Object.freeze({requestUpdateBoundary:token=>updateBoundary.request(token),readUpdateState:()=>updateBoundary.read(),releaseUpdateBoundary:token=>updateBoundary.release(token),subscribeUpdateState:listener=>updateBoundary.subscribe(listener),showTask,navigate:next=>{if(['today','words','record','settings'].includes(next))navigate(next);},refreshStatus:updateStatus,readIntentProjection,appendIntent,syncIntentJournal,openPracticeOnce,read:()=>({screen,module,current,busy:busy||typedBusy||customBusy,pendingIntent,theme,themePreferenceSet,interfaceLanguage,audioPreload:audioPreloader?.snapshot()??null,practiceOnceOpen:!!practiceOnceModal,intentHeadSeq:readIntentProjection().headServerSeq}),dispose(){if(current&&!current.committed)savePendingAttempt(current);closePracticeOnce();win.removeEventListener('online',preloadOnlineWake);audioPreloader?.dispose();unsubscribeAudioDownloads?.();win.removeEventListener('storage',sharedReadingLightChanged);stopTrialAudio();ear.dispose();for(const type of ['pointerdown','click','pointermove','keydown'])document.removeEventListener(type,earHandlers[type],true);document.documentElement.removeEventListener('pointerleave',earHandlers.pointerleave);document.removeEventListener('scroll',earBands.redraw,true);win.removeEventListener('resize',earBands.redraw);earBands.dispose();aimEarHighlight(null);delete document.documentElement.dataset.ear;delete document.documentElement.dataset.earMode;delete document.documentElement.dataset.embedded;stopSpeakSelection();stopSpeakReader();stopSpeakBlocks();stopWordSpeech();delete document.documentElement.dataset.readingLight;speakPlayer.dispose();clearVoiceWhy();win.clearTimeout(voiceLineTimer);voiceLineTimer=null;voiceLineToken=null;for(const id of settleTimers)win.clearTimeout(id);settleTimers.clear();studyAudio?.dispose?.();disposed=true;updateBoundary.dispose();root.removeEventListener('input',updateDraftWake);root.removeEventListener('change',updateDraftWake);backupObserver.dispose();win.removeEventListener('focus',backupWake);document.removeEventListener('visibilitychange',backupWake);nativeStatusGeneration++;clearSyncRetry();win.clearTimeout(outboxSyncTimer);win.clearTimeout(saveBacklogTimer);win.clearTimeout(toastTimer);win.clearTimeout(finishGuardTimer);panelObserver?.disconnect();budgetWatcher?.dispose();win.removeEventListener('online',availabilityWake);win.removeEventListener('online',reconnectSync);win.removeEventListener('offline',availabilityWake);win.removeEventListener('focus',budgetWake);document.removeEventListener('visibilitychange',budgetWake);win.removeEventListener('focus',autoSync);document.removeEventListener('visibilitychange',autoSync);platform.nativeSync?.dispose?.();factoryStatuses.dispose();stopProvisionalListener();rubyLayout.dispose();current?.timer.dispose();current?.hesitation?.dispose();parkedStudy?.current.timer.dispose();parkedStudy?.current.hesitation?.dispose();closePopover();unsubscribe();unsubscribeSyncState?.();dark.removeEventListener('change',darkChanged);document.removeEventListener('keydown',onKey);document.removeEventListener('keydown',escape);document.removeEventListener('pointerdown',outsidePopover,true);document.removeEventListener('selectionchange',watchSpeakSelection);win.clearTimeout(selectionChipTimer);selectionChip?.remove();selectionChip=null;win.removeEventListener('online',loadTrialAudio);win.removeEventListener('focus',loadTrialAudio);document.removeEventListener('visibilitychange',loadTrialAudio);trialAudioPlaybackGeneration++;trialAudio?.dispose();revealSpeak.drop();closeCardSpeakContext();mediaLink.dispose();root.replaceChildren();}});
 }

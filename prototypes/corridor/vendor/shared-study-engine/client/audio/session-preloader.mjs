@@ -16,7 +16,9 @@ const WINDOW_MS = 60000;
 const BUDGET_STOPS = new Set(['budget-exhausted', 'day-budget']);
 const AUTH_STOPS = new Set(['authentication-required', 'auth-required', 'not-paired', 'update-required']);
 const OFFLINE_STOPS = new Set(['offline', 'network-failed']);
-const SERVER_REFUSAL_CODES = new Set([...BUDGET_STOPS, ...AUTH_STOPS, 'request-rate-limit']);
+const SERVICE_STOPS = new Set(['voice-unavailable', 'voice-timeout', 'server-failed', 'voice-access',
+  'voice-service', 'voice-media', 'voice-storage', 'voice-setup']);
+const SERVER_REFUSAL_CODES = new Set([...BUDGET_STOPS, ...AUTH_STOPS, ...SERVICE_STOPS, 'request-rate-limit']);
 
 function refusalCodeOf(reply) {
   const raw = typeof reply?.error === 'string' && reply.error ? reply.error : null;
@@ -90,6 +92,7 @@ export function createSessionPreloader({
   let cooldownUntil = 0;
   let cooldownTimer = null;
   let rateLimitStrikes = 0;
+  let servicePaused = false;
   let foregroundCount = 0;
 
   const dayItems = new Map();     // key -> item (ordered)
@@ -165,6 +168,7 @@ export function createSessionPreloader({
     if (disposed) return 'idle';
     if (hardStop) return hardStop;
     if (userPaused) return 'paused';
+    if (servicePaused) return 'paused';
     const total = dayItems.size;
     if (total === 0 && lookItems.size === 0 && inFlight.size === 0) return 'idle';
     if (retryAt !== null && retryAt > now()) return 'rate-limited';
@@ -253,6 +257,13 @@ export function createSessionPreloader({
 
   function applyRefusal(code, item = null) {
     if (!code) return;
+    if (SERVICE_STOPS.has(code)) {
+      // A service failure can already have cost a synthesis. Do not spend
+      // the rest of the queue on it or schedule an automatic retry.
+      servicePaused = true;
+      abortAll();
+      return;
+    }
     if (BUDGET_STOPS.has(code)) {
       hardStop = 'budget-stopped';
       hardReason = code;
@@ -295,16 +306,16 @@ export function createSessionPreloader({
     }
   }
 
-  function abortDayInFlight() {
-    for (const active of inFlight.values()) {
-      if (active.tier !== 'day') continue;
+  function abortDayInFlight(foregroundKey) {
+    for (const [key,active] of inFlight) {
+      if (active.tier !== 'day' || key === foregroundKey) continue;
       active.abortedLocally = true;
       try { active.controller.abort(); } catch {}
     }
   }
 
   function pump() {
-    if (disposed || userPaused || hardStop) { emit(); return; }
+    if (disposed || userPaused || hardStop || servicePaused) { emit(); return; }
     if (!manualActive && !canRun()) { emit(); return; }
     if (!online()) {
       if (dayItems.size > 0 || lookItems.size > 0) {
@@ -393,6 +404,7 @@ export function createSessionPreloader({
       if (manual) {
         manualActive = true;
         userPaused = false;
+        servicePaused = false;
         if (hardStop === 'offline' && online()) { hardStop = null; hardReason = null; }
         failed.clear();
       }
@@ -430,10 +442,10 @@ export function createSessionPreloader({
       return snapshot();
     },
     /** Foreground speak started: hold launching new background requests and yield any day-tier work. */
-    beginForeground() {
+    beginForeground(key) {
       foregroundCount += 1;
       clearCooldown();
-      abortDayInFlight();
+      abortDayInFlight(key);
     },
     /** Foreground speak settled: resume background pumping after any configured cooldown. */
     endForeground() {
@@ -443,11 +455,17 @@ export function createSessionPreloader({
         else pump();
       }
     },
+    canPrefetch(recovered=false) {
+      return (!servicePaused || recovered) && !(retryAt !== null && retryAt > now());
+    },
     /** Observe a foreground reply so hard refusals/misses keep pacing & stop rules synchronized. */
     observeReply(reply) {
       if (disposed || !reply || typeof reply !== 'object') return;
       if (reply.ok === true) {
-        if (reply.cache === 'miss') missTimes.push(now());
+        if (reply.cache === 'miss') {
+          servicePaused = false;
+          missTimes.push(now());
+        }
         if (reply.cache === 'hit' || reply.cache === 'miss') {
           rateLimitStrikes = 0;
           requestTimes.push(now());
@@ -491,11 +509,12 @@ export function createSessionPreloader({
     resume() {
       if (disposed) return snapshot();
       userPaused = false;
+      servicePaused = false;
       manualActive = true;
       failed.clear();
       if (hardStop === 'offline' && online()) { hardStop = null; hardReason = null; }
-      retryAt = null;
-      rateLimitStrikes = 0;
+      // Pause/resume must not erase a server-imposed cooldown.
+      if (retryAt !== null && retryAt <= now()) retryAt = null;
       cooldownUntil = 0;
       clearWake();
       clearCooldown();

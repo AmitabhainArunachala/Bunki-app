@@ -321,21 +321,48 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
       base: projection.appliedSeq, module: task.module&&typeof task.module==='object'?clone(task.module):task.module,...(sessionReviewEvidence(session??{})?{session:sessionReviewEvidence(session)}:{}),learnAhead:learnAhead===true, mode: practice ? 'practice' : 'scored',
       hesitation: clone(engine.hesitationEvidence(projection, { module: task.module, base: projection.appliedSeq })) });
   }
-  function restoreAttempt(saved, { practice = false, learnAhead = false } = {}) {
-    if (!saved || typeof saved !== 'object' || typeof saved.id !== 'string' || !saved.id || typeof saved.taskKey !== 'string') return null;
-    const expectedMode = practice ? 'practice' : 'scored';
-    if (saved.mode !== expectedMode || Boolean(saved.learnAhead) !== Boolean(learnAhead)) return null;
-    const task = projection.tasks?.[saved.taskKey], entry = entries.get(saved.taskKey);
-    if (!task || typeof task.contentRevision !== 'string' || !contentReady(entry)) return null;
-    // Refuse stale attempts: task head, content revision, and hesitation evidence must still match.
-    if (task.head !== saved.parent || task.contentRevision !== saved.contentRevision) return null;
-    const evidence = engine.hesitationEvidence(projection, { module: task.module, base: saved.base });
-    if (!saved.hesitation || ['windowHash', 'thresholdMs', 'sampleCount'].some(k => evidence[k] !== saved.hesitation[k])) return null;
-    if (!practice && !attemptTimings.has(saved.id)) {
-      attemptTimings.set(saved.id, { monotonicStartMs: readMonotonic(), wallStartMs: now() });
-      if (attemptTimings.size > 256) attemptTimings.delete(attemptTimings.keys().next().value);
-    }
-    return immutable(clone(saved));
+  function restoreAttempt(saved, options = {}) {
+    try {
+      const { practice = false, learnAhead = false, taskKey = null, session = null } = options ?? {};
+      if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return null;
+      const fields = ['id', 'taskKey', 'parent', 'contentRevision', 'base', 'module', 'learnAhead', 'mode', 'hesitation'];
+      if (fields.some(key => !Object.prototype.hasOwnProperty.call(saved, key))) return null;
+      // A restored attempt is an untouched snapshot, not an extended object.
+      if (Object.keys(saved).some(key => !fields.includes(key) && key !== 'session')) return null;
+      if (typeof saved.id !== 'string' || !saved.id.trim() || typeof saved.taskKey !== 'string' || !saved.taskKey ||
+          typeof saved.contentRevision !== 'string' || !saved.contentRevision ||
+          (saved.parent !== null && typeof saved.parent !== 'string')) return null;
+      if (taskKey != null && saved.taskKey !== taskKey) return null;
+      const expectedMode = practice ? 'practice' : 'scored';
+      if (saved.mode !== expectedMode || typeof saved.learnAhead !== 'boolean' || saved.learnAhead !== Boolean(learnAhead)) return null;
+      const task = projection.tasks?.[saved.taskKey], entry = entries.get(saved.taskKey);
+      if (!task || typeof task.contentRevision !== 'string' || !contentReady(entry)) return null;
+      // Refuse stale attempts: task head and content revision must still match.
+      if (task.head !== saved.parent || task.contentRevision !== saved.contentRevision) return null;
+      const moduleMatches = saved.module === task.module || (saved.module && task.module &&
+        typeof saved.module === 'object' && typeof task.module === 'object' && canonicalStringify(saved.module) === canonicalStringify(task.module));
+      if (!moduleMatches) return null;
+      const requestedSession = session == null ? null : sessionReviewEvidence(session);
+      if (requestedSession == null ? saved.session != null : canonicalStringify(saved.session) !== canonicalStringify(requestedSession)) return null;
+      if (!saved.hesitation || typeof saved.hesitation !== 'object' || Array.isArray(saved.hesitation)) return null;
+      // An older base is still valid after unrelated sync; it just cannot exceed the applied prefix.
+      if (!Number.isSafeInteger(saved.base) || saved.base < 0 || saved.base > projection.appliedSeq) return null;
+      // The full historical evidence record, including its base and policy, must be unchanged.
+      const evidence = engine.hesitationEvidence(projection, { module: task.module, base: saved.base });
+      const evidenceKeys = Object.keys(evidence);
+      if (Object.keys(saved.hesitation).length !== evidenceKeys.length ||
+          evidenceKeys.some(key => saved.hesitation[key] !== evidence[key])) return null;
+      // A recorded review or observation consumes its attempt even when the task head did not move.
+      if (Object.keys(projection.attempts ?? {}).some(key => {
+        const split = key.indexOf('|');
+        return split >= 0 && key.slice(split + 1) === saved.id;
+      })) return null;
+      if (!practice && !attemptTimings.has(saved.id)) {
+        attemptTimings.set(saved.id, { monotonicStartMs: readMonotonic(), wallStartMs: now() });
+        if (attemptTimings.size > 256) attemptTimings.delete(attemptTimings.keys().next().value);
+      }
+      return immutable(clone(saved));
+    } catch { return null; }
   }
   function reviewData(attempt, rawRating, thinkMs, reviewedAt=now()) {
     const task = projection.tasks[attempt.taskKey];

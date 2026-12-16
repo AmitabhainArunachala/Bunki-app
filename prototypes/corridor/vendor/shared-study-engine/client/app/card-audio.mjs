@@ -11,8 +11,9 @@
  *
  * N8 (owner 2026-11-15: "i asked to be able to listen to the entire card, from the front"; replaces N6-3): the question
  * side's control is the card's read too, with the answer side's states, pause and resume, paths and light. It reads the
- * card as that face prints it (cardFrontRead); the whole clip is the answer side's alone. */
-import {splitSentences, normaliseSpeechText} from '../audio/speech-text.mjs';
+ * card as that face prints it (cardFrontRead); the whole clip is also used for an exact visible passage on the paired web app. */
+import {splitSentences, normaliseSpeechText, MAX_DYNAMIC_CODEPOINTS} from '../audio/speech-text.mjs';
+import {cardSpeakTarget, cardSpeakEligible, speechInputFor} from '../audio/speak-keys.mjs';
 
 const speakable = value => typeof value === 'string' && /\S/u.test(value) ? value.trim() : null;
 const MEANING = 'grammar.meaning.v1', CLOZE = 'grammar.cloze.v1', VOCABULARY = 'vocabulary.read.v1';
@@ -153,6 +154,58 @@ export function answerAudioMode({read = 'idle', clipPlaying = false, clipHeld = 
  * the line; a read that had been answered ends there with the line for its reason. */
 export function readFailure({kept = false, played = false, cardClip = false} = {}) {
   return kept && !played && cardClip ? 'clip' : 'line';
+}
+
+// The paired web app prepares a recording of the whole passage. Use that
+// exact identity on both faces so preparation, play, repeat and reveal converge.
+// Preserve sentence timing when the complete older set is already on the phone.
+// Cloze fronts, excerpts and word-only faces must never acquire an answer here.
+export function recordingPlan(entry, session, bridge) {
+  const items = session.originalItems;
+  if (!entry || !bridge?.web || typeof bridge.local !== 'function' || entry.taskKey !== session.cardKey ||
+      (session.face === 'front' && (entry.contractId !== VOCABULARY || session.kind !== 'passage'))) return items;
+  const target = cardSpeakTarget(entry);
+  if (!target || !session.text || normaliseSpeechText(target.text) !== normaliseSpeechText(session.text)) return items;
+  const passage = items.filter(item => item.part === 'passage');
+  const size = [...target.text].length;
+  if (!passage.length || size > 2000 || (size > MAX_DYNAMIC_CODEPOINTS && !cardSpeakEligible(entry))) return items;
+  if (passage.length === 1 && passage[0].text === target.text) return items;
+  try {
+    if (passage.every(item => bridge.has?.(session.voiceKey, speechInputFor(item.text, session.profile)))) return items;
+  } catch { /* The index is only a hint. The bridge still checks storage. */ }
+  return [...items.filter(item => item.part === 'word'),
+    {part:'passage', text:target.text, start:0, end:session.text.length, whole:true}];
+}
+
+// One gate per press. The queue requests index zero first. Only a successful
+// first clip releases the rest of the window. A stopped queue owns no later asks.
+export function openingSentence() {
+  let first;
+  return (index, signal, ask) => {
+    if (index === 0) {
+      first = Promise.resolve().then(() => {
+        if (signal.aborted) throw new Error('stopped');
+        return ask();
+      });
+      return first;
+    }
+    return first.then(() => {
+      if (signal.aborted) throw new Error('stopped');
+      return ask();
+    });
+  };
+}
+
+// A whole recording may replace a failed first sentence only when it reads
+// precisely the visible vocabulary passage. Never speak a cloze solution,
+// a word-only prompt, a different revision, or a passage already in progress.
+export function savedFrontPassage(entry, session, code) {
+  if (entry?.contractId !== VOCABULARY || session.face !== 'front' || session.kind !== 'passage' ||
+      session.played || session.recovery || session.cardKey !== entry.taskKey ||
+      !speakable(entry.ja) || normaliseSpeechText(entry.ja) !== normaliseSpeechText(session.text)) return null;
+  if (!['voice-unavailable', 'voice-access', 'voice-storage', 'voice-media', 'voice-setup', 'voice-service',
+    'offline', 'voice-timeout', 'network-failed', 'speak-failed', 'day-budget', 'request-rate-limit', 'budget-exhausted'].includes(code)) return null;
+  return {part:'passage', text:entry.ja, start:0, end:session.text.length, originalError:code};
 }
 
 /** Free text (a word's reading, a sentence) can be asked of the network now: a speak bridge, dynamic speech not switched
