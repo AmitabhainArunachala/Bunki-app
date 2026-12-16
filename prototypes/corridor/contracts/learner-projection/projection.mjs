@@ -22,6 +22,11 @@ const filled = (v) => typeof v === 'string' && v.trim() !== '';
 const int0 = (v) => Number.isSafeInteger(v) && v >= 0;
 const keysOf = (o) => Object.keys(o).sort().join(',');
 const freeze = (v) => { if (v && typeof v === 'object') { Object.values(v).forEach(freeze); Object.freeze(v); } return v; };
+const numeric = (v) => typeof v === 'number' && Number.isFinite(v);
+const rating = (v) => Number.isInteger(v) && v >= 1 && v <= 4;
+const copyRow = (v) => (Array.isArray(v)
+  ? v.map(copyRow)
+  : plain(v) ? Object.fromEntries(Object.keys(v).map((k) => [k, copyRow(v[k])])) : v);
 
 function parseSource(source) {
   if (!plain(source) || !filled(source.surface) || !int0(source.at)) refuse('invalid-source', 'a source is {surface, at, sourceId?}');
@@ -96,4 +101,36 @@ export function project({ events = [], sources = [] } = {}) {
     evidence: { rows: [...rows.values()], coverage },
     estimates: { rows: [...estimates.values()] },
   });
+}
+
+/** Revocation-aware view of an append-only revlog: an Undo row [ts, key, 0, targetIndex] removes only the earlier
+ *  grade it names, by its original index. Every other row, including a malformed or non-grade target, is ignored; the
+ *  input is never mutated, frozen or reindexed, and surviving rows keep their original order and indices. */
+export function projectSurvivingRevlog(revlog = []) {
+  if (!Array.isArray(revlog)) return freeze({ rows: [], misses: [], revokedIndices: [] });
+  const grades = new Map(), revoked = new Set(), revokedIndices = [];
+  for (let index = 0; index < revlog.length; index += 1) {
+    const row = revlog[index];
+    if (!Array.isArray(row) || row.length < 3) continue;
+    const [at, key, value] = row;
+    if (value === 0) {
+      if (row.length < 4 || !numeric(at) || !filled(key)) continue;
+      const target = row[3];
+      if (!Number.isInteger(target) || target < 0 || target >= index) continue;
+      const grade = grades.get(target);
+      if (!grade || grade.key !== key || revoked.has(target)) continue;
+      revoked.add(target); revokedIndices.push(target);
+      continue;
+    }
+    if (!numeric(at) || !filled(key) || !rating(value)) continue;
+    grades.set(index, { at, key, rating: value, row });
+  }
+  const rows = [], misses = [];
+  for (const [index, grade] of grades) {
+    if (revoked.has(index)) continue;
+    const row = copyRow(grade.row);
+    rows.push({ index, at: grade.at, key: grade.key, rating: grade.rating, row });
+    if (grade.rating === 1) misses.push({ index, at: grade.at, key: grade.key, row });
+  }
+  return freeze({ rows, misses, revokedIndices });
 }
