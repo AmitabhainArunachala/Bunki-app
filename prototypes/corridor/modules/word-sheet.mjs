@@ -1450,6 +1450,7 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
     btn.append(wsEl(doc, 'span', 'ws-tab-label', wsTx(deps, ja, en)));
     if (count > 0) btn.append(wsEl(doc, 'span', 'ws-tab-count', String(count)));
     btn.addEventListener('click', () => {
+      if (selected) return;
       deps.onSelectTab?.(id);
     });
     return btn;
