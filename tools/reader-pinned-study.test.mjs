@@ -68,6 +68,23 @@ for(const reuse of [false,true]) test('ready exact queue member behind unrelated
  assert.deepEqual(c.calls,[[c.entry,false,false,null]]);assert.equal(c.calls[0][0],c.entry);
  assert.ok(c.reads.includes('nihongo.pregrade-attempt.v1:mock:synth'));
 });
+test('an untouched front of another card yields, its shown answer never does',()=>{
+ for(const [revealed,starts] of [[false,1],[true,0]])for(const learnAhead of [false,true]){
+  const c=fixture(),attempt=structuredClone(c.saved.attempt);let current=null;
+  Object.assign(c.saved,{taskKey:'other',revealed,thinkMs:revealed?40:null,learnAhead});
+  Object.assign(c.saved.attempt,{taskKey:'other',learnAhead});
+  c.app.read=()=>({screen:current?'study':'home',current});
+  c.app.showTask=(entry,...rest)=>{c.calls.push([entry,...rest]);current={entry,attempt:{...attempt,id:'fresh'},revealed:false}};
+  c.preferences.getItem=()=>JSON.stringify(c.saved);
+  assert.equal(fn('startPinnedStudy')(c.opt),starts===1);
+  assert.equal(c.calls.length,starts);
+ }
+ for(const broken of [{v:2},{taskKey:''},{revealed:'no'},{attempt:{taskKey:'third'}},{attempt:null}]){
+  const c=fixture();Object.assign(c.saved,{taskKey:'other',revealed:false},broken);
+  c.preferences.getItem=()=>JSON.stringify(c.saved);
+  assert.equal(fn('startPinnedStudy')(c.opt),false,JSON.stringify(broken));
+ }
+});
 for(const [reason,mutate] of Object.entries({
  'stale after mount':c=>c.pinnedStudy.isCurrent=()=>false,
  'owner check threw':c=>c.pinnedStudy.isCurrent=()=>{throw Error()},

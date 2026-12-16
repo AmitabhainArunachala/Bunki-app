@@ -138,13 +138,27 @@ function scored(attempt, task) {
     attempt.base >= 0 && record(attempt.hesitation);
 }
 
-// The app owns the slot. Only an empty slot or its own restorable scored attempt is safe to open.
+// The engine keeps whichever card stood last, also an untouched front that only moved up after a grade.
+// Such a front yields to the word the learner asks for: its card stays due and its lookups are in the journal.
+// An answer already shown for another card is never replaced.
+function otherCard(raw, taskKey) {
+  return safely(() => {
+    const saved = JSON.parse(raw);
+    return saved.v === 1 && text(saved.taskKey) && saved.taskKey !== taskKey && saved.attempt?.taskKey === saved.taskKey &&
+      typeof saved.revealed === 'boolean' ? (saved.revealed ? 'answer' : 'front') : null;
+  });
+}
+const free = (raw, taskKey) => raw === null || raw === '' || otherCard(raw, taskKey) === 'front';
+const heldCard = (invoker, { learner, installation }) => invoker.ownerDocument.defaultView.localStorage.getItem(
+  `bunki-shared-study:appearance:nihongo.pregrade-attempt.v1:${learner}:${installation}`);
+
+// The app owns the slot. Only a free slot or its own restorable scored attempt is safe to open.
 function pendingId({ backend, preferences, now, pinnedStudy }, { task, projection }) {
   const learner = backend.learner || backend.status?.().learner;
   const install = backend.installation || backend.status?.().installation;
   if (!text(learner) || !text(install)) return false;
   const raw = preferences.getItem(`nihongo.pregrade-attempt.v1:${learner}:${install}`);
-  if (raw === null || raw === '') return null;
+  if (free(raw, task.taskKey)) return null;
   if (typeof raw !== 'string') return false;
   const saved = JSON.parse(raw), a = saved.attempt;
   if (saved.v !== 1 || saved.taskKey !== task.taskKey || saved.practice !== false || saved.learnAhead !== false ||
@@ -187,7 +201,6 @@ export function validPinnedReturn(frame) {
 // depart to a view transition. Hold this one button until departure or failure.
 async function requestStudy({ deps, invoker, adapter, platform, target, live, read, open }) {
   const { sheet, node } = deps, { backend } = adapter;
-  const { learner, installation } = adapter.identity;
   const label = invoker.textContent, deadline = Date.now() + 8000;
   let finished = false, cancelled = false, timer;
   const guard = Object.freeze(candidate => candidate === node && !finished && invoker.bunkiPinnedVisit === guard &&
@@ -214,9 +227,7 @@ async function requestStudy({ deps, invoker, adapter, platform, target, live, re
   };
   const current = () => {
     if (cancelled || Date.now() >= deadline || !guard(node) || !canRequest(adapter, platform)) return null;
-    const raw = invoker.ownerDocument.defaultView.localStorage.getItem(
-      `bunki-shared-study:appearance:nihongo.pregrade-attempt.v1:${learner}:${installation}`);
-    return (raw === null || raw === '') && read();
+    return free(heldCard(invoker, adapter.identity), target.taskKey) && read();
   };
   const ready = () => {
     const result = checkQueues(target, backend, current());
@@ -311,6 +322,7 @@ export function readerPinnedAction(deps) {
       };
       const live = () => connected() && adapter.platform === platform && sameWord();
       if (!live()) return;
+      if (otherCard(safely(() => heldCard(invoker, identity)), taskKey) === 'answer') return deps.unavailable('answer-open');
       const eligible = () => safely(() => checkQueues(target, backend, read()));
       const now = eligible();
       if (now?.entry) {
