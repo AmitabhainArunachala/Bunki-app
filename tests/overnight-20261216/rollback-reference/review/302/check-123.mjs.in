@@ -1,0 +1,15 @@
+import {createHash} from 'node:crypto';
+import {readFileSync as read,readdirSync as list,lstatSync as stat,existsSync} from 'node:fs';
+import {join,relative} from 'node:path';
+import assert from 'node:assert/strict';
+const sha=b=>createHash('sha256').update(b).digest('hex');
+const [site,ref]=process.argv.slice(2);
+const mf=read(join(site,'build-identity.json')), m=JSON.parse(mf);
+assert.equal(sha(mf),'02ceb42ba9e7f01287e5d1d4da17f004925b2b297884fd32759b7bf55da93da2');
+assert.equal(m.buildId,'1.2.3+git.62abd35423f5');assert(!m.sourceDirty);
+assert.equal(m.gitSha,'62abd35423f52590e18b29d3783dc6de7544b8c3');
+function walk(dir){return list(dir).sort().flatMap(n=>{const f=join(dir,n),s=stat(f);assert(!s.isSymbolicLink());if(s.isDirectory())return walk(f);assert(s.isFile());return [f]})}
+const files=walk(site).filter(f=>f!==join(site,'build-identity.json')).map(f=>{const b=read(f);return {path:relative(site,f),bytes:b.length,sha256:sha(b)}});
+assert.deepEqual(files,m.files);assert.equal(m.artifactSha256,sha(JSON.stringify(files)));assert.equal(m.artifactSha256,'815f03c443794ceaa29b29b68f854fa20365f387b2e29ac140b484ab408e6f98');
+console.log(JSON.stringify({jst:new Date().toLocaleString('en-CA',{timeZone:'Asia/Tokyo'}),build:m.buildId,sha:m.gitSha,manifest:sha(mf),artifact:m.artifactSha256,source:m.sourceAssetSha256,count:files.length,bytes:files.reduce((a,b)=>a+b.bytes,0),referenceManifest:existsSync(join(ref,'build-identity.json'))}));
+for(const p of ['index.html','corridor.js',...m.modules.map(x=>x.path)]){const a=sha(read(join(site,p))),b=sha(read(join(ref,p)));console.log(p,a,b,a===b?'same':'different')}
