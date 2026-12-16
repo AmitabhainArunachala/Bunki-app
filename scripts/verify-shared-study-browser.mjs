@@ -679,6 +679,7 @@ try {
   frame = await shared('shared-grammar');
   assert.equal(await frame.evaluate(() => bunkiSharedStudy.app.read().module), 'grammar');
   await frame.locator('[data-start]').click();
+  await frame.waitForFunction(() => Boolean(bunkiSharedStudy.app.read().current));
   assert.equal(
     await frame.evaluate(() => bunkiSharedStudy.app.read().current.entry.module),
     'grammar',
