@@ -84,6 +84,7 @@ try {
     'corridor.js',
     'device-voice.mjs',
     'modules/dictionary.mjs',
+    'modules/reader-sense-boundaries.mjs',
     'modules/word-entry.mjs',
     'modules/capture.mjs',
     'modules/study-host.mjs',

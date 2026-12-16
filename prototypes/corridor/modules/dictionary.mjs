@@ -1,4 +1,5 @@
 /** dictionary seam: split out of corridor.js (G3); now edited here directly. */
+import { READER_SENSE_OFFSETS } from './reader-sense-boundaries.mjs';
 import { ANNOTATION_DIGITS, D, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, EXAMPLE_DIR, GLOSS_LEAD, GLOSS_MESSY, GODAN_ROW, GODAN_TE, JOYO_MARKS, KATA_TO_HIRA_OFFSET, LEMMA_NIDAN, LEMMA_ONBIN, LOOKUP_HELPER_POS, PARTICLE_BY_SURFACE, PART_WRITTEN, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, READER_KANA, REL, ROMAJI, ROOM_NAMES, S, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SHORT_EXAMPLE_CHARS, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, TE_FORM_AUXILIARY, TE_FORM_NOTE, THES_RELS, TOKEN_CONTEXT, YOMI_DAKUTEN, YOMI_HANDAKU, afterPressLands, annotationKana, bi, boxLeadGloss, cacheDictionaryFormRows, cacheDictionaryRow, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, diveFromMini, el, ensureDictionaryIndex, ensureDictionaryShard, ensureSenseSidecar, fetchData, findLookupOccurrence, go, heroSource, installProseWordRoving, jaGroupSegments, kataToHira, lookupWordKey, nonEmptyString, openJapaneseLookup, ownSentenceExample, placeKinsoku, proseWordRovers, quietUsageTags, readerReadingFits, readerTokenLead, refreshWordSheet, render, renderWordWeb, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, setGlossLine, setLookupStop, tx, waitForLookupNameReadings, wireReaderWordMenu, withEn, yomiVariantCache } from '../corridor.js';
 import { readerQuickRecord, readerQuickRecordAsRead, readerTakeCurrent, seatGlossRow, seatInlineGloss, setTouchReadingShown } from './capture.mjs';
 import { readerReadingMissText } from './library.mjs';
@@ -1606,13 +1607,17 @@ function readerRenderedTokens(p, crossRefs) {
     }
     const pieces = p.tokens.slice(index, end + 1);
     if (end > index && pieces.some(piece => !piece.c)) {
-      result.push({ index, token: readerJoinedToken(pieces, end) });
+      if (crossRefs?.protectedSpan?.(index, end)) {
+        for (let at = index; at <= end; at += 1) result.push({ index: at, token: p.tokens[at] });
+      } else result.push({ index, token: readerJoinedToken(pieces, end) });
       index = end;
       continue;
     }
     end = free ? readerCompoundEnd(p.tokens, index, bounded) : index;
     if (end > index) {
-      result.push({ index, token: readerJoinedToken(p.tokens.slice(index, end + 1), end) });
+      if (crossRefs?.protectedSpan?.(index, end)) {
+        for (let at = index; at <= end; at += 1) result.push({ index: at, token: p.tokens[at] });
+      } else result.push({ index, token: readerJoinedToken(p.tokens.slice(index, end + 1), end) });
       index = end;
     } else result.push({ index, token: original });
   }
@@ -1708,21 +1713,33 @@ function readerHelp() {
 }
 
 function glossaryCrossRefPlan(p) {
-  if (p.source !== 'isa-yasashii-glossary' || !p.tokens) return null;
+  if (!p.tokens) return null;
   const skip = new Set();
   const doors = new Map();
   const toks = p.tokens;
-  for (let i = 0; i + 4 < toks.length; i++) {
-    if (toks[i].s !== '(' && toks[i].s !== '（') continue;
-    if (toks[i + 1]?.s !== 'No' || toks[i + 2]?.s !== '.') continue;
-    if (!/^[0-9]+$/.test(toks[i + 3]?.s || '')) continue;
-    if (toks[i + 4].s !== ')' && toks[i + 4].s !== '）') continue;
-    const target = D.passages.find((x) => x.id === `yasashii:${Number(toks[i + 3].s)}`);
-    for (let k = i; k <= i + 4; k++) skip.add(k);
-    if (target) doors.set(i, target);
-    i += 4;
+  if (p.source === 'isa-yasashii-glossary') {
+    for (let i = 0; i + 4 < toks.length; i++) {
+      if (toks[i].s !== '(' && toks[i].s !== '（') continue;
+      if (toks[i + 1]?.s !== 'No' || toks[i + 2]?.s !== '.') continue;
+      if (!/^[0-9]+$/.test(toks[i + 3]?.s || '')) continue;
+      if (toks[i + 4].s !== ')' && toks[i + 4].s !== '）') continue;
+      const target = D.passages.find((x) => x.id === `yasashii:${Number(toks[i + 3].s)}`);
+      for (let k = i; k <= i + 4; k++) skip.add(k);
+      if (target) doors.set(i, target);
+      i += 4;
+    }
   }
-  return skip.size ? { skip, doors } : null;
+  const marked = new Set(READER_SENSE_OFFSETS[p.id] || []);
+  const protectedSpan = (start, end) => {
+    const surface = toks.slice(start, end + 1).map((token) => token.s || '').join('');
+    for (let at = start; at <= end; at += 1) {
+      if (marked.has(at)) return true;
+      const expression = senseExpression(toks[at], senseNeighbours(toks[at]));
+      if (expression && expression.b !== surface) return true;
+    }
+    return false;
+  };
+  return { skip, doors, protectedSpan };
 }
 
 function readerLayerParagraph() {

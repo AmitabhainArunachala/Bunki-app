@@ -67,6 +67,7 @@ const SHELL = [
   'corridor.js',
   // G3 — the eleven seams corridor.js imports at boot
   'modules/dictionary.mjs',
+  'modules/reader-sense-boundaries.mjs',
   'modules/word-entry.mjs',
   'modules/capture.mjs',
   'modules/study-host.mjs',
