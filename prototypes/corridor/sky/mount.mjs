@@ -677,9 +677,11 @@ function giveBack(err) {
   try {
     console.error('SKY gave the first screen back', err);
     document.documentElement.removeAttribute('data-bunki-sky');
+    document.documentElement.removeAttribute('data-bunki-street');
     oldGiveBack();
     if (api && api.destroy) api.destroy();
     if (host) host.remove();
+    if (switchEl) switchEl.remove();
   } catch {
     /* nothing more to undo */
   }
@@ -698,9 +700,12 @@ function makeHost(layer) {
     // the sky keeps its own touches: the old layer underneath never sees them
     for (const type of ['pointerdown', 'pointerup', 'pointermove', 'click', 'dblclick', 'wheel', 'touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'contextmenu'])
       host.addEventListener(type, (e) => e.stopPropagation());
+  }
+  if (!document.getElementById('bunki-sky-style')) {
     const style = document.createElement('style');
+    style.id = 'bunki-sky-style';
     style.textContent =
-      'html[data-bunki-sky="1"] #drift-layer > :not(#bunki-sky):not(#lvl){visibility:hidden!important;pointer-events:none!important}#bunki-sky{position:absolute;inset:0;z-index:5}' +
+      'html[data-bunki-sky="1"] #drift-layer > :not(#bunki-sky):not(#lvl):not(#bunki-sky-switch){visibility:hidden!important;pointer-events:none!important}#bunki-sky{position:absolute;inset:0;z-index:5}' +
       /* The old screen's words stay in the page (they are read as text, see ownWords) but are taken out of layout: its own loop goes on under the sky, writes a style on every
        * word in every frame and, four times a second, measures every word and every one of the learner's own stars. Merely unseen, that made the browser lay the whole page out
        * twice in one frame every 250 ms: 22 ms and 21 ms, a freeze of 50 ms four times a second in a browser that holds a real study record (the browser's own account of its
@@ -709,6 +714,8 @@ function makeHost(layer) {
       /* the learner's level control stays, on top of the new sky; it decides which words are his own */
       'html[data-bunki-sky="1"] #drift-layer > #lvl{z-index:6}' +
       '#bunki-street-still{position:absolute;inset:0;z-index:2;background:#04070f center/auto 100% no-repeat;pointer-events:none;transition:opacity .4s}#bunki-street-still.gone{opacity:0}' +
+      /* the front door's little band of city roofs belongs to the old screen's plain sky; over a real street it is a second city */
+      'html[data-bunki-street="1"] #door-paper .door-city{display:none!important}' +
       /* the way between the street and the star sky */
       '#bunki-sky-switch{position:absolute;right:72px;bottom:calc(var(--nav-clearance,64px) + 14px);z-index:60;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px 6px 10px;border:1px solid rgba(240,213,141,.42);border-radius:22px;background:rgba(6,12,26,.78);color:#f3ead2;font:600 13px/1.2 "Noto Sans JP",system-ui,sans-serif;cursor:pointer}' +
       '#bunki-sky-switch b{font:500 20px/1 "Shippori Mincho B1","Hiragino Mincho ProN",serif;color:#f0d58d}' +
@@ -719,6 +726,12 @@ function makeHost(layer) {
   }
   document.documentElement.setAttribute('data-bunki-sky', '1');
 }
+/** Each first screen gets a ground of its own: a star sky draws in a shadow root, and an element that has one shows
+ * nothing else put into it, the street's picture and panels included. */
+function clearHost() {
+  if (host) host.remove();
+  host = null;
+}
 
 function start() {
   const layer = document.getElementById('drift-layer');
@@ -726,6 +739,8 @@ function start() {
   const engine = street ? kyotoEngine : window.BunkiSky;
   if (gaveBack || !layer || !engine) return;
   makeHost(layer);
+  if (street) document.documentElement.setAttribute('data-bunki-street', '1');
+  else document.documentElement.removeAttribute('data-bunki-street');
   if (api) api.destroy();
   lang = langOf();
   api = engine.mount(host, {
@@ -1014,7 +1029,9 @@ function leaveStanding() {
   try { if (api && api.destroy) api.destroy(); } catch { /* it was already down */ }
   api = null;
   window.__SKY__ = null;
+  document.documentElement.removeAttribute('data-bunki-street');
   dropStill();
+  clearHost();
   neverEmpty();
 }
 
@@ -1026,9 +1043,11 @@ function drawSwitch() {
     switchEl = document.createElement('button');
     switchEl.type = 'button';
     switchEl.id = 'bunki-sky-switch';
+    // (the old screen underneath hears the layer's touches: none of this button's reach it)
+    for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click']) switchEl.addEventListener(type, (e) => e.stopPropagation());
     switchEl.addEventListener('click', () => switchTo(standing === 'kyoto' ? 'star7' : 'kyoto'));
   }
-  if (switchEl.parentNode !== host) host.appendChild(switchEl);
+  if (switchEl.parentNode !== host.parentNode) host.parentNode.appendChild(switchEl);   // (beside the ground, not in it: see clearHost)
   const en = langOf() === 'en', street = standing === 'kyoto';
   switchEl.innerHTML = street
     ? `<b aria-hidden="true">星</b><span>${en ? 'Star sky' : '星の空へ'}</span>`
