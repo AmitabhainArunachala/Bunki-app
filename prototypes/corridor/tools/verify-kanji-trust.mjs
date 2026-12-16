@@ -267,7 +267,7 @@ const ROWS = {
     const notice = write.locator('[data-kanji-stroke-missing] .kj-stroke-missing-msg');
     assert.equal(data('share_alike/strokes.json').strokes['胤'], undefined);
     await notice.waitFor({ state: 'visible' });
-    assert.equal(await notice.innerText(), 'KanjiVG 未収録：書き順アニメーションなし');
+    assert.equal(await notice.innerText(), 'この字の書き順はまだありません。');
     assert.equal(await page.locator('#sheet #strokes-door, #sheet [data-kanji-write] button').count(), 0);
     // Read the same shipped record a writing room would consume. There is
     // deliberately no way to start practice for a glyph without paths.

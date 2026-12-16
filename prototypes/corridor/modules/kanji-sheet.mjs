@@ -11,7 +11,7 @@
  *                 calm facts & mastery status. ZERO hero index numbers, ZERO raw internal IDs,
  *                 ZERO inline legalistic disclaimers.
  *       Layer 2 — `Write`: unified `stroke-player.mjs` (KanjiVG Tier 0 + approved AnimCJK
- *                 Tier 1); exact `"KanjiVG 未収録：書き順アニメーションなし"` for unstroked
+ *                 Tier 1); one calm line (MISSING_KANJIVG_MESSAGE) for unstroked
  *                 Wall kanji with zero broken controls.
  *       Layer 3 — `Built / Near` + visually separate Official 文化庁 fold
  *                 `「同じ訓読みの漢字の使い分け」`: ONE deduplicated visual breakdown
@@ -524,9 +524,9 @@ function ksResolveSingleFormReading(formWord, item, rec, forms, idx) {
 
 const KS_IJI_ROLE_LABELS = Object.freeze({
   headword: ['見出し語', 'Headword'],
-  example: ['用例中に登場', 'In example'],
-  note: ['注記中に登場', 'In note'],
-  footnote: ['脚注中に登場', 'In footnote'],
+  example: ['用例に出てくる', 'Used in an example'],
+  note: ['説明に出てくる', 'Named in the note'],
+  footnote: ['脚注に出てくる', 'Named in a footnote'],
 });
 
 /**
@@ -549,7 +549,7 @@ function renderKanjiOfficialIjiFold(doc, records, deps) {
     doc,
     'span',
     'official-iji-sub',
-    ksTx(deps, `文化庁「異字同訓」（${records.length}群）`, `Agency for Cultural Affairs (${records.length} ${records.length === 1 ? 'group' : 'groups'})`),
+    ksTx(deps, '文化庁「異字同訓」', 'Same reading, different kanji: which one to write'),
   );
   summary.append(title, sub);
   fold.append(summary);
@@ -1053,7 +1053,7 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       return;
     }
     sheet.append(
-      ksEl(doc, 'div', 'sem-empty', ksTx(deps, 'この字はこの層にない。', 'This kanji is not in this layer.')),
+      ksEl(doc, 'div', 'sem-empty', ksTx(deps, 'この字の項目はまだありません。', 'There is no page for this kanji yet.')),
     );
     return;
   }
@@ -1354,6 +1354,9 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
     msg.lang = 'ja';
     emptyBox.append(msg);
     playerWrap.append(emptyBox);
+    if (typeof deps.bi === 'function' && deps.bi()) {
+      playerWrap.append(ksEl(doc, 'p', 'kj-stroke-missing-en', 'No stroke-order drawing for this kanji yet.'));
+    }
   }
   writeSec.append(playerWrap);
 
@@ -1405,8 +1408,8 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       strokeDetailBits.push(
         ksTx(
           deps,
-          `元の形: ${radInfo.radical_glyph}`,
-          `canonical: ${radInfo.radical_glyph}`,
+          `「${radInfo.radical_glyph}」の変形`,
+          `a form of ${radInfo.radical_glyph}`,
         ),
       );
     }
@@ -1414,17 +1417,18 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       strokeDetailBits.push(
         ksTx(
           deps,
-          `部首 ${radInfo.radical_visual_strokes}画 ＋ 残り ${radInfo.residual_strokes}画`,
-          `${radInfo.radical_visual_strokes} visual + ${radInfo.residual_strokes} residual`,
+          `${radInfo.radical_visual_strokes}画 ＋ 残り ${radInfo.residual_strokes}画`,
+          `${radInfo.radical_visual_strokes} ${radInfo.radical_visual_strokes === 1 ? 'stroke' : 'strokes'} + ${radInfo.residual_strokes} more`,
         ),
       );
     } else if (radInfo.radical_visual_strokes != null) {
       strokeDetailBits.push(
-        ksTx(deps, `部首 ${radInfo.radical_visual_strokes}画`, `${radInfo.radical_visual_strokes} visual strokes`),
+        ksTx(
+          deps,
+          `${radInfo.radical_visual_strokes}画`,
+          `${radInfo.radical_visual_strokes} ${radInfo.radical_visual_strokes === 1 ? 'stroke' : 'strokes'}`,
+        ),
       );
-    }
-    if (radInfo.disambiguation_note) {
-      strokeDetailBits.push(radInfo.disambiguation_note);
     }
     if (strokeDetailBits.length) {
       radMeta.append(ksMarkJapanese(ksEl(doc, 'span', 'kj-tile-sub', strokeDetailBits.join(' · '))));
@@ -1456,14 +1460,24 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       badge.dataset.variantTarget = target;
       const g = ksEl(doc, 'span', 'kj-tile-glyph', target);
       g.lang = 'ja';
-      const relLabel = v.relation === 'kyujitai_to_shinjitai'
-        ? ksTx(deps, '新字体', 'shinjitai')
-        : v.relation === 'shinjitai_to_kyujitai'
-          ? ksTx(deps, '旧字体', 'kyūjitai')
-          : v.relation === 'jis2004_pair'
-            ? ksTx(deps, 'JIS2004 対応字', 'JIS2004 pair')
-            : ksTx(deps, '異体字', 'variant');
-      badge.append(g, ksEl(doc, 'span', 'kj-variant-label', `${relLabel}${v.strokeDelta ? ` (${v.strokeDelta > 0 ? '+' : ''}${v.strokeDelta})` : ''}`));
+      // the relation names are DIRECTED_VARIANT_RELATIONS' own
+      const relation = String(v.relation || '');
+      const relLabel = /kyujitai-to-shinjitai$/u.test(relation)
+        ? ksTx(deps, '新字体', 'modern form (shinjitai)')
+        : /shinjitai-to-(?:cjk-compat-)?kyujitai$/u.test(relation)
+          ? ksTx(deps, '旧字体', 'old form (kyūjitai)')
+          : relation === 'kangxi-full-to-radical-positional'
+            ? ksTx(deps, '部首としての形', 'its form as a radical')
+            : relation === 'radical-positional-to-kangxi-full'
+              ? ksTx(deps, 'もとの字', 'the full character')
+              : ksTx(deps, '別の字形', 'another printed form');
+      const delta = Math.abs(Number(v.strokeDelta) || 0);
+      const strokesApart = delta
+        ? v.strokeDelta > 0
+          ? ksTx(deps, `${delta}画多い`, `${delta} more ${delta === 1 ? 'stroke' : 'strokes'}`)
+          : ksTx(deps, `${delta}画少ない`, `${delta} fewer ${delta === 1 ? 'stroke' : 'strokes'}`)
+        : '';
+      badge.append(g, ksEl(doc, 'span', 'kj-variant-label', [relLabel, strokesApart].filter(Boolean).join(' · ')));
       badge.addEventListener('click', () => deps.go?.({ t: 'kanji', id: target, from: node?.from }, { invoker: badge }));
       varRow.append(badge);
     }
