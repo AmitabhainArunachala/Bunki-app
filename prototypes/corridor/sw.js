@@ -390,6 +390,13 @@ const candidateAsset = (path) => path.startsWith('data/articles/library-candidat
 const audioAsset = (path) => path.startsWith('audio/');
 const preservedLazyAsset = (path) =>
   (audioAsset(path) || path.startsWith('data/articles/')) && !candidateAsset(path);
+// After an actual shared-frame.html entry (PIN_TAB / STAGE), verify and warm the
+// lazy shared-study frame runtime + top-level pinned JSONs into CACHE_NAME so a
+// first-visit iframe that loaded before clients.claim() still reopens offline when
+// the server stops — while keeping install/activate lazy and fonts on-demand (R5-19).
+const sharedStudyRuntimeAsset = (path) =>
+  (path.startsWith('vendor/shared-study-engine/') && !fontAsset(path) && !path.endsWith('.md')) ||
+  /^data\/shared-study\/[^/]+\.json$/.test(path);
 const BYTE_RANGE_RE = /^bytes=(?:(\d+)-(\d*)|-(\d+))$/iu;
 const STRONG_ETAG_RE = /^"[\x21\x23-\x7e\x80-\xff]*"$/u;
 const HTTP_DATE_RE =
@@ -1854,6 +1861,46 @@ async function dictV2MatchOfflineFallback(url, clientId = null) {
   return null;
 }
 
+let sharedRuntimeWarm = null;
+
+/** Warm lazy shared-study frame runtime assets into CACHE_NAME ONLY after an
+ *  actual shared-frame.html entry (PIN_TAB / STAGE). Never called on install/activate. */
+async function warmSharedStudyRuntime() {
+  if (!STAMPED) return;
+  if (sharedRuntimeWarm) return sharedRuntimeWarm;
+  const run = (async () => {
+    let anyFailed = false;
+    try {
+      const cache = await caches.open(CACHE_NAME);
+      const release = await readInstalledRelease(cache);
+      const pending = [];
+      for (const [canonical, entry] of release.entries) {
+        if (!sharedStudyRuntimeAsset(entry.path)) continue;
+        if (await cache.match(canonical)) continue;
+        pending.push([canonical, entry]);
+      }
+      const worker = async () => {
+        for (let next = pending.shift(); next; next = pending.shift()) {
+          const [canonical, entry] = next;
+          try {
+            const response = await verifiedResponse(await networkAsset(canonical), entry);
+            await cache.put(canonical, response);
+          } catch {
+            anyFailed = true;
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(4, Math.max(1, pending.length)) }, worker));
+    } catch {
+      anyFailed = true;
+    } finally {
+      if (anyFailed) sharedRuntimeWarm = null;
+    }
+  })();
+  sharedRuntimeWarm = run;
+  return run;
+}
+
 self.addEventListener('message', (event) => {
   const data = event.data;
   if (!data || typeof data !== 'object') return;
@@ -1892,12 +1939,15 @@ self.addEventListener('message', (event) => {
   };
   const run = (async () => {
     try {
-      if (data.action === 'STAGE') reply(await dictV2StageBuild(data, clientId));
-      else if (data.action === 'STATUS' || data.action === 'VERIFY')
+      if (data.action === 'STAGE') {
+        reply(await dictV2StageBuild(data, clientId));
+        await warmSharedStudyRuntime();
+      } else if (data.action === 'STATUS' || data.action === 'VERIFY')
         reply(await dictV2VerifyBuild(String(data.buildId || ''), clientId));
-      else if (data.action === 'PIN_TAB')
+      else if (data.action === 'PIN_TAB') {
         reply(await dictV2PinTab(data.buildId, clientId || data.tabId));
-      else if (data.action === 'UNPIN_TAB')
+        await warmSharedStudyRuntime();
+      } else if (data.action === 'UNPIN_TAB')
         reply(await dictV2UnpinTab(clientId || data.tabId));
       else if (data.action === 'PRUNE')
         reply(await dictV2Prune(data.keepBuildId ?? null, data.keepBuildIds ?? []));

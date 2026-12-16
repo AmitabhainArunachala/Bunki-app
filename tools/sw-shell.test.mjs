@@ -2183,4 +2183,63 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
     expect((await worker.fetchPath(SHARED_MODULE)).status).toBe(503);
     expect((await worker.fetchPath(SHARED_DATA)).status).toBe(503);
   });
+
+  it('warms lazy shared-study frame runtime & top-level JSONs ONLY after actual shared-frame entry (PIN_TAB) while keeping fonts lazy (M34)', async () => {
+    const extraShared = [
+      'vendor/shared-study-engine/client/app/app.css',
+      'vendor/shared-study-engine/client/app/fonts.css',
+      'vendor/shared-study-engine/client/grammar/grammar.css',
+      'vendor/shared-study-engine/themes/tokens.json',
+      'data/shared-study/BUILD.json',
+      'data/shared-study/registry.json',
+      'data/shared-study/grammar-reviews.json',
+    ];
+    const release = buildCustomRelease(extraShared);
+    let online = true;
+    const worker = loadHandoffWorker({
+      source: release.source,
+      network: (path) => {
+        if (!online) throw new TypeError('server stopped');
+        return release.bodies.has(path)
+          ? new Response(release.bodies.get(path))
+          : new Response('', { status: 404 });
+      },
+    });
+    await worker.run('install');
+    await worker.run('activate');
+    await until(() => [FONT_A, FONT_B].every((f) => worker.stores.get(release.cacheName).has(SCOPE + f)));
+
+    // Before shared-frame entry, lazy shared-study runtime and data are never fetched or cached.
+    expect(worker.stores.get(release.cacheName).has(SCOPE + SHARED_MODULE)).toBe(false);
+    expect(worker.stores.get(release.cacheName).has(SCOPE + SHARED_DATA)).toBe(false);
+    expect(worker.stores.get(release.cacheName).has(SCOPE + SHARED_FONT)).toBe(false);
+
+    // Simulate actual shared-frame.mjs entry (including first-visit controllerchange PIN_TAB).
+    const pin = await worker.send(
+      {
+        type: 'nsrs-offline-dict/v2',
+        action: 'PIN_TAB',
+        buildId: 'shared-study-build-001',
+        tabId: 'shared-frame-tab-1',
+      },
+      { id: 'client-shared-frame-1', url: `${SCOPE}decks/player/shared-frame.html` },
+    );
+    expect(pin.ok).toBe(true);
+    expect(pin.pinned).toBe(true);
+
+    // Wait for waitUntil warmSharedStudyRuntime() to finish populating CACHE_NAME.
+    const warmedPaths = [SHARED_MODULE, SHARED_DATA, ...extraShared];
+    await until(() => warmedPaths.every((p) => worker.stores.get(release.cacheName).has(SCOPE + p)));
+
+    // Server stops completely: every parent mount + shared-frame runtime asset serves 200 offline!
+    online = false;
+    for (const path of ['decks/player/shared-mount.mjs', 'decks/player/shared-frame.html', 'decks/player/shared-frame.mjs', ...warmedPaths]) {
+      const res = await worker.fetchPath(path);
+      expect(res.status, `${path} offline after shared-frame entry`).toBe(200);
+      expect(await res.text()).toBe(release.bodies.get(path).toString());
+    }
+    // Shared study fonts remain lazy (never pre-fetched by PIN_TAB).
+    expect(worker.stores.get(release.cacheName).has(SCOPE + SHARED_FONT)).toBe(false);
+    expect((await worker.fetchPath(SHARED_FONT)).status).toBe(503);
+  });
 });
