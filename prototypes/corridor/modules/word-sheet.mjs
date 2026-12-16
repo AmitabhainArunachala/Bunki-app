@@ -127,6 +127,15 @@ function wsEl(doc, tag, cls = '', text = null) {
   return node;
 }
 
+function wsProse(doc, tag, cls, text, deps) {
+  const node = wsEl(doc, tag, cls);
+  if (text != null) {
+    if (typeof deps?.flowText === 'function' && typeof text === 'string') deps.flowText(node, text);
+    else node.textContent = text;
+  }
+  return node;
+}
+
 function wsTx(deps, ja, en) {
   if (typeof deps?.tx === 'function') return deps.tx(ja, en);
   if (typeof deps?.bi === 'function') return deps.bi() ? en : ja;
@@ -389,7 +398,7 @@ function renderWordOfficialIjiFold(doc, officialIji, deps = {}) {
   }
   const primaryNote = officialIji.note || officialIji.means || '';
   if (primaryNote) {
-    const noteEl = wsEl(doc, 'p', 'official-iji-note', primaryNote);
+    const noteEl = wsProse(doc, 'p', 'official-iji-note', primaryNote, deps);
     noteEl.lang = 'ja';
     mainCard.append(noteEl);
   }
@@ -445,7 +454,7 @@ function renderWordOfficialIjiFold(doc, officialIji, deps = {}) {
       }
       const otherNote = other.note || other.means || '';
       if (otherNote) {
-        const nt = wsEl(doc, 'p', 'official-iji-note', otherNote);
+        const nt = wsProse(doc, 'p', 'official-iji-note', otherNote, deps);
         nt.lang = 'ja';
         item.append(nt);
       }
@@ -459,7 +468,7 @@ function renderWordOfficialIjiFold(doc, officialIji, deps = {}) {
     const fnList = wsEl(doc, 'ul', 'official-iji-footnotes');
     for (const fn of officialIji.footnotes) {
       if (!fn) continue;
-      const li = wsEl(doc, 'li', 'official-iji-footnote', String(fn));
+      const li = wsProse(doc, 'li', 'official-iji-footnote', String(fn), deps);
       li.lang = 'ja';
       fnList.append(li);
     }
@@ -510,7 +519,7 @@ function renderWordEncountersSection(doc, encounters, deps = {}) {
     card.append(meta);
 
     if (row.contextSentence) {
-      const sent = wsEl(doc, 'p', 'ws-encounter-sentence', row.contextSentence);
+      const sent = wsProse(doc, 'p', 'ws-encounter-sentence', row.contextSentence, deps);
       sent.lang = 'ja';
       card.append(sent);
     }
@@ -1496,7 +1505,7 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
 
     if (!encounters.length) {
       panel.append(
-        wsEl(
+        wsProse(
           doc,
           'p',
           'ws-inbox-empty',
@@ -1505,6 +1514,7 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
             '読書の最中にタップした語がここにまとまります（同じ文での繰り返しは1件に整理されます）。',
             'Words you tap while reading appear here — repeat taps in the same passage are grouped into one context.',
           ),
+          deps,
         ),
       );
     } else {
@@ -1560,7 +1570,7 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
         card.append(top);
 
         if (row.contextSentence) {
-          const sent = wsEl(doc, 'p', 'ws-inbox-sentence', row.contextSentence);
+          const sent = wsProse(doc, 'p', 'ws-inbox-sentence', row.contextSentence, deps);
           sent.lang = 'ja';
           card.append(sent);
         }
@@ -1679,7 +1689,7 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
         card.append(top);
 
         if (draft.sentenceJa) {
-          const sent = wsEl(doc, 'p', 'ws-inbox-sentence', draft.sentenceJa);
+          const sent = wsProse(doc, 'p', 'ws-inbox-sentence', draft.sentenceJa, deps);
           sent.lang = 'ja';
           card.append(sent);
         }
@@ -1737,7 +1747,7 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
           card.append(actRow);
         } else if (!effectiveDisposition && (genStatus === 'failed' || genStatus === 'interrupted' || draft.retryable === true) && typeof deps.onRetryDraftJob === 'function') {
           card.append(
-            wsEl(
+            wsProse(
               doc,
               'p',
               'ws-inbox-gloss',
@@ -1746,6 +1756,7 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
                 '下書きを保存できませんでした。もう一度試してください。',
                 'Could not save this draft. Please try again.',
               ),
+              deps,
             ),
           );
           const actRow = wsEl(doc, 'div', 'ws-inbox-actions');
@@ -1769,7 +1780,7 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
       const previewBox = wsEl(doc, 'div', 'ws-historical-preview');
       previewBox.dataset.historicalPreview = 'true';
       previewBox.append(
-        wsEl(
+        wsProse(
           doc,
           'h3',
           'ws-near-subhead',
@@ -1778,6 +1789,7 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
             `これまでの読書で見つけた未登録語（${historicalPreview.distinctSurfaces}語）`,
             `Past out-of-library reading taps (${historicalPreview.distinctSurfaces} words)`,
           ),
+          deps,
         ),
       );
       const selectedSet = new Set();
@@ -1820,7 +1832,7 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
 
     if (!liveDrafts.length && (!historicalPreview || historicalPreview.dismissed || !historicalPreview.items?.length)) {
       panel.append(
-        wsEl(
+        wsProse(
           doc,
           'p',
           'ws-inbox-empty',
@@ -1829,6 +1841,7 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
             '確認待ちのカード下書きはありません。単語シートの「カードを作る」から依頼できます。',
             'No card drafts waiting. Tap “Make a card” on any out-of-library word sheet to create one.',
           ),
+          deps,
         ),
       );
     }

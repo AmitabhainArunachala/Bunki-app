@@ -351,11 +351,30 @@ export async function studyFrame(page, { timeout = 150000 } = {}) {
   const frame = await (
     await page.locator('[data-shared-study-frame]').elementHandle()
   ).contentFrame();
-  await frame.waitForFunction(
-    () => !!window.bunkiSharedStudy || !!document.querySelector('[role=alert]'),
-    null,
-    { timeout },
-  );
+  try {
+    await frame.waitForFunction(
+      () => !!window.bunkiSharedStudy || !!document.querySelector('[role=alert]'),
+      null,
+      { timeout, polling: 100 },
+    );
+  } catch (error) {
+    let url = '<unavailable>';
+    try {
+      url = frame.url();
+    } catch {
+      /* frame may be detached */
+    }
+    let body = '<unavailable>';
+    try {
+      body = (await frame.locator('body').innerText({ timeout: 2000 })).trim().slice(0, 600);
+    } catch {
+      /* frame may be detached or empty */
+    }
+    throw new Error(
+      `${error.message}\nstudy frame url: ${url}\nstudy frame body: ${body || '<empty>'}`,
+      { cause: error },
+    );
+  }
   assert(
     await frame.evaluate(() => !!window.bunkiSharedStudy),
     `the study screen did not open: ${await frame.locator('body').innerText()}`,

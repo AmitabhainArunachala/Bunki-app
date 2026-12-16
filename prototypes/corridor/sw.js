@@ -312,6 +312,9 @@ const guidedAsset = (path) => path.startsWith('guided/') && !path.endsWith('.md'
 const backgroundFontAsset = (path) => /^fonts\/[^/]+\.woff2$/.test(path);
 const fontAsset = (path) => backgroundFontAsset(path) || /^vendor\/shared-study-engine\/client\/app\/fonts\/[^/]+\.woff2$/.test(path);
 const fontUrl = (url) => url.startsWith(SCOPE) && fontAsset(url.slice(SCOPE.length));
+const candidateAsset = (path) => path.startsWith('data/articles/library-candidates/');
+const audioAsset = (path) => path.startsWith('audio/');
+const BYTE_RANGE_RE = /^bytes=(?:(\d+)-(\d*)|-(\d+))$/u;
 const PRECACHE_URLS = new Set(
   [...SHELL, ...BOOT_DATA, ...GUIDED_ROOM, ...SPEAK_ROOM].map((path) => new URL(path, SCOPE).href),
 );
@@ -363,6 +366,57 @@ function responseFromBytes(response, bytes) {
   return new Response(bytes, { status: 200, headers });
 }
 
+function parseByteRange(header, total) {
+  if (typeof header !== 'string') return null;
+  const match = BYTE_RANGE_RE.exec(header.trim());
+  if (!match) return null;
+  if (total === 0) return { unsatisfiable: true };
+  if (match[3] !== undefined) {
+    const suffix = Number(match[3]);
+    if (!Number.isSafeInteger(suffix)) return null;
+    if (suffix === 0) return { unsatisfiable: true };
+    return { start: Math.max(0, total - suffix), end: total - 1 };
+  }
+  const start = Number(match[1]);
+  const rawEnd = match[2] === '' ? total - 1 : Number(match[2]);
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(rawEnd)) return null;
+  if (start >= total || rawEnd < start) return { unsatisfiable: true };
+  return { start, end: Math.min(rawEnd, total - 1) };
+}
+
+async function rangeResponse(response, rangeHeader) {
+  if (!response || response.status !== 200 || typeof rangeHeader !== 'string') return response;
+  if (!BYTE_RANGE_RE.test(rangeHeader.trim())) return response;
+  const buffer = await response.arrayBuffer();
+  const total = buffer.byteLength;
+  const parsed = parseByteRange(rangeHeader, total);
+  if (!parsed) {
+    const headers = new Headers(response.headers);
+    headers.delete('content-encoding');
+    headers.set('accept-ranges', 'bytes');
+    headers.set('content-length', String(total));
+    return new Response(buffer, { status: 200, headers });
+  }
+  if (parsed.unsatisfiable) {
+    return new Response(null, {
+      status: 416,
+      statusText: 'Range Not Satisfiable',
+      headers: new Headers({
+        'accept-ranges': 'bytes',
+        'content-range': `bytes */${total}`,
+        'content-length': '0',
+      }),
+    });
+  }
+  const slice = buffer.slice(parsed.start, parsed.end + 1);
+  const headers = new Headers(response.headers);
+  headers.delete('content-encoding');
+  headers.set('accept-ranges', 'bytes');
+  headers.set('content-range', `bytes ${parsed.start}-${parsed.end}/${total}`);
+  headers.set('content-length', String(slice.byteLength));
+  return new Response(slice, { status: 206, statusText: 'Partial Content', headers });
+}
+
 async function verifiedResponse(response, entry) {
   const bytes = await readBytes(response, entry.bytes);
   if (bytes.byteLength !== entry.bytes || (await digest(bytes)) !== entry.sha256) {
@@ -374,7 +428,8 @@ async function verifiedResponse(response, entry) {
 function networkAsset(url) {
   // Static assets have no account/credential authority. Request complete
   // bodies even for a media range request, because a partial response cannot
-  // prove the file's digest. Returning the verified full 200 body is valid.
+  // prove the file's digest. Cached/verified audio responses are then sliced
+  // to 206 Partial Content when the caller asked for a byte range.
   return fetch(new Request(url, { cache: 'no-store', credentials: 'omit', redirect: 'error' }));
 }
 
@@ -622,14 +677,14 @@ self.addEventListener('activate', (event) => {
   activated.then(resumeFontFill, () => {});
 });
 
-function fetchAndStore(request, cache) {
+function fetchAndStore(request, cache, cacheKey = request) {
   return fetch(request).then((response) => ({
     response,
     // A cache failure must not turn a successful online request into a failed
     // read. Partial/range responses cannot be stored with Cache.put.
     stored:
       cache && response.status === 200
-        ? cache.put(request, response.clone()).catch(() => {})
+        ? cache.put(cacheKey, response.clone()).catch(() => {})
         : undefined,
   }));
 }
@@ -1505,7 +1560,7 @@ self.addEventListener('fetch', (event) => {
   // API traffic (the report service) is live by nature: never a release asset, never answered
   // from the installed version — it goes to the network, or fails as the network fails
   if (/^api\//.test(relativePath)) return;
-  const isContent = /^(data|vendor|print|modules|fonts)\//.test(relativePath);
+  const isContent = /^(data|vendor|print|modules|fonts|audio)\//.test(relativePath);
   const navigation = request.mode === 'navigate';
   // The canonical study UI is an actual document inside Bunki, not an app route.
   // Preserve its own document under control; other navigations keep the shell.
@@ -1514,6 +1569,9 @@ self.addEventListener('fetch', (event) => {
     const canonicalPath = `${url.origin}${url.pathname}`;
     const canonicalRelPath = canonicalPath.startsWith(SCOPE) ? canonicalPath.slice(SCOPE.length) : '';
     const isDictV2Asset = !navigation && DICT_V2_ASSET_PATH_RE.test(canonicalRelPath);
+    const isLibraryCandidate = !navigation && candidateAsset(canonicalRelPath);
+    const isAudio = !navigation && audioAsset(canonicalRelPath);
+    const rangeHeader = isAudio ? request.headers?.get?.('range') || null : null;
     // Serve from a staged dictionary build cache ONLY when the requesting client is explicitly pinned to that build.
     // Never intercept and serve an older staged build's manifest/shard to a fresh or newer-pinned frame online.
     if (!navigation && (dictV2Builds.size > 0 || isDictV2Asset)) {
@@ -1529,11 +1587,18 @@ self.addEventListener('fetch', (event) => {
         if (canonical === IDENTITY_URL) return { response: release.identity.clone() };
         const entry = release.entries.get(canonical);
         if (!entry) return { response: updateNeeded() };
-        const hit = await cache.match(canonical);
-        if (hit) return { response: hit };
+        const skipCache = isLibraryCandidate || candidateAsset(entry.path);
+        const entryRange =
+          !navigation && audioAsset(entry.path) ? request.headers?.get?.('range') || null : null;
+        const hit = skipCache ? undefined : await cache.match(canonical);
+        if (hit) return { response: entryRange ? await rangeResponse(hit, entryRange) : hit };
         const reused = fontAsset(entry.path) ? await reusedFont(canonical, entry) : undefined;
         const response = reused ?? (await verifiedResponse(await networkAsset(canonical), entry));
-        return { response, stored: cache.put(canonical, response.clone()).catch(() => {}) };
+        const stored = skipCache ? undefined : cache.put(canonical, response.clone()).catch(() => {});
+        return {
+          response: entryRange ? await rangeResponse(response, entryRange) : response,
+          stored,
+        };
       } catch {
         if (isDictV2Asset) {
           const fallback = await dictV2MatchOfflineFallback(canonicalPath, event.clientId || null);
@@ -1542,21 +1607,41 @@ self.addEventListener('fetch', (event) => {
         return { response: updateNeeded() };
       }
     }
-    const cachedRequest = navigation ? new URL(sharedFrame ? 'decks/player/shared-frame.html' : 'index.html', SCOPE).href : request;
-    const hit = cache ? await cache.match(cachedRequest).catch(() => undefined) : undefined;
-    const cacheFirst = !isDictV2Asset && (navigation || PRECACHE_URLS.has(url.href) || isContent);
-    if (cacheFirst && hit) return { response: hit };
+    const cachedRequest = navigation
+      ? new URL(sharedFrame ? 'decks/player/shared-frame.html' : 'index.html', SCOPE).href
+      : isAudio
+        ? canonicalPath
+        : request;
+    const hit =
+      !isLibraryCandidate && cache
+        ? await cache.match(cachedRequest).catch(() => undefined)
+        : undefined;
+    const cacheFirst =
+      !isDictV2Asset && !isLibraryCandidate && (navigation || PRECACHE_URLS.has(url.href) || isContent);
+    if (cacheFirst && hit) return { response: rangeHeader ? await rangeResponse(hit, rangeHeader) : hit };
     try {
       // Never write sharded dictionary v2 assets into the generic unstamped shell cache:
       // dictionary v2 assets are exclusively served via authenticated build-ID caches.
-      return await fetchAndStore(request, isDictV2Asset ? null : cache);
+      // Never cache unadmitted library candidates (installable: false) for offline use.
+      if (isAudio && rangeHeader) {
+        const fetched = await fetchAndStore(new Request(canonicalPath), cache, canonicalPath);
+        return {
+          response: await rangeResponse(fetched.response, rangeHeader),
+          stored: fetched.stored,
+        };
+      }
+      return await fetchAndStore(
+        request,
+        isDictV2Asset || isLibraryCandidate ? null : cache,
+        isAudio ? canonicalPath : request,
+      );
     } catch {
       if (isDictV2Asset) {
         const fallback = await dictV2MatchOfflineFallback(canonicalPath, event.clientId || null);
         if (fallback) return { response: fallback };
         return { response: updateNeeded() };
       }
-      if (hit) return { response: hit };
+      if (hit) return { response: rangeHeader ? await rangeResponse(hit, rangeHeader) : hit };
       return { response: updateNeeded() };
     }
   })();

@@ -1,5 +1,5 @@
 /** learner seam: split out of corridor.js (G3); now edited here directly. */
-import { wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_MONTHS_EN, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
+import { wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
 import { dayKey, helpByMonth } from './drift.mjs';
 import { articleReadChars } from './library.mjs';
 import { VOICE_WORDS } from './voice-lines.mjs';
@@ -294,20 +294,46 @@ function meHorizons(decks) {
     return held.size;
   };
   const byRecall = tx('想起で保持', 'held by recall');
+  const n1Deck = decks.find((x) => x.id === 'n1');
+  const n1Meta = ME_DECKS.find((m) => m.id === 'n1') || {};
+  const n1Counting = !!n1Deck?.ledger && !n1Deck.index;
+  rows.push({
+    id: 'n1', deck: true, level: 'N1',
+    ja: n1Meta.ja || 'N1の語彙', en: n1Meta.en || 'N1 vocabulary',
+    counting: n1Counting, n: n1Counting ? 0 : heldIn(n1Deck), of: n1Deck?.index?.total ?? null,
+    begun: !!n1Deck?.ledger,
+    measure: n1Meta.measureJa ? tx(n1Meta.measureJa, n1Meta.measureEn) : byRecall,
+  });
+  const fieldsDeck = decks.find((x) => x.id === 'senmon');
+  const fieldsMeta = ME_DECKS.find((m) => m.id === 'senmon') || {};
+  const fieldsMeasure = fieldsMeta.measureJa ? tx(fieldsMeta.measureJa, fieldsMeta.measureEn) : byRecall;
+  const knownFieldIds = new Set(ME_FIELDS.map((f) => f.id));
+  for (const f of ME_FIELDS) {
+    // a begun deck is split by field only once its words have arrived: until then it says so
+    const counting = !!fieldsDeck?.ledger && !fieldsDeck.index;
+    rows.push({
+      id: `field-${f.id}`, field: f, ja: f.ja, en: f.en, counting,
+      n: counting ? 0 : heldIn(fieldsDeck, (card) => card.group === f.id),
+      of: fieldsDeck?.index?.groups?.[f.id] ?? null, begun: !!fieldsDeck?.ledger,
+      measure: fieldsMeasure,
+    });
+  }
+  if (fieldsDeck?.ledger && fieldsDeck.index) {
+    const extraGroups = fieldsDeck.index.groupList.filter((g) =>
+      !knownFieldIds.has(g.id) &&
+      Object.keys(fieldsDeck.ledger.cards).some((cardId) => fieldsDeck.index.cards.get(cardId)?.group === g.id));
+    for (const g of extraGroups) {
+      rows.push({
+        id: `field-${g.id}`, field: g, ja: g.ja, en: g.en,
+        n: heldIn(fieldsDeck, (card) => card.group === g.id),
+        of: fieldsDeck.index.groups[g.id] ?? null, begun: true, measure: fieldsMeasure,
+      });
+    }
+  }
   for (const d of decks) {
-    if (!d.ledger) continue;                         // a deck is on the page once its own record exists
+    if (d.id === 'n1' || d.id === 'senmon' || !d.ledger) continue;
     const meta = ME_DECKS.find((m) => m.id === d.id) || {};
     const counting = !d.index;
-    const groups = meta.fields && d.index ? d.index.groupList.filter((g) =>
-      Object.keys(d.ledger.cards).some((cardId) => d.index.cards.get(cardId)?.group === g.id)) : [];
-    if (groups.length) {
-      // a fields deck is shown by the fields this learner has met in it, each named as the deck's own data names it
-      for (const g of groups) {
-        rows.push({ id: `field-${g.id}`, field: true, ja: g.ja, en: g.en, n: heldIn(d, (card) => card.group === g.id),
-          of: d.index.groups[g.id] ?? null, begun: true, measure: byRecall });
-      }
-      continue;
-    }
     rows.push({ id: d.id, deck: true, level: meta.level || null, ja: meta.ja || d.index?.ja || '…', en: meta.en || d.index?.en || '…',
       counting, n: counting ? 0 : heldIn(d), of: d.index?.total ?? null, begun: true, measure: byRecall });
   }
@@ -454,6 +480,7 @@ function meHorizonRow(h, { quiet = false } = {}) {
   if (h.of && shown) figure.append(el('span', 'me-hz-of', ` / ${meNum(h.of)}`));
   top.append(figure);
   row.append(top);
+  if (h.field && (h.field.noteJa || h.field.noteEn)) row.append(meBreakable('p', 'me-hz-note', tx(h.field.noteJa, h.field.noteEn)));
   const rule = el('div', 'me-hz-rule');
   rule.setAttribute('aria-hidden', 'true');
   if (h.of && h.met) {
@@ -468,7 +495,8 @@ function meHorizonRow(h, { quiet = false } = {}) {
   if (!h.begun) flowText(sub, {
     saved: tx('まだ札がない。読みながら言葉を保存する。', 'No cards yet. Save words as you read.'),
     kanken: tx('保存した言葉の漢字から数える。', 'Counted from the kanji in your saved words.'),
-  }[h.id] || '');
+    n1: fieldsDeckHome('N1デッキ', 'The N1 deck is'),
+  }[h.id] || fieldsDeckHome());
   else if (h.counting) sub.textContent = tx('このデッキの札を数えている…', 'counting this deck…');
   else {
     sub.append(el('span', '', h.measure));
@@ -567,19 +595,30 @@ function meGoalAsk(goal, redraw) {
 function meHorizonsPart(decks, redraw = () => {}) {
   const sec = meSection('horizons', '目標', 'Your goals');
   const rows = meHorizons(decks);
-  const goal = meGoal();
-  const asking = meGoalEditing || !goal;
+  const storedGoal = meGoal();
+  const goal = storedGoal || { level: 'N1', year: ME_N1_SITTING.year, month: ME_N1_SITTING.month };
+  const asking = meGoalEditing;
   // the test's own deck sits on its plate; every other deck the learner has begun is a row below it
   const levelRow = !asking && !goal.none ? rows.find((h) => h.deck && h.level === goal.level) : null;
-  if (asking) sec.append(meGoalAsk(goal, redraw));
+  if (asking) sec.append(meGoalAsk(storedGoal || goal, redraw));
   else if (!goal.none) sec.append(meGoalPlate(goal, levelRow, redraw));
-  const group = (ja, en, list) => {
+  const group = (ja, en, list, { quiet = false, note = null } = {}) => {
     if (!list.length) return;
     sec.append(el('h3', 'me-hz-group', tx(ja, en)));
-    for (const h of list) sec.append(meHorizonRow(h));
+    if (note) {
+      const line = el('p', 'me-hz-sub me-hz-group-note is-sentence');
+      flowText(line, note);
+      sec.append(line);
+    }
+    for (const h of list) sec.append(meHorizonRow(h, { quiet }));
   };
   group('あなたのデッキ', 'Your decks', rows.filter((h) => h.deck && h !== levelRow));
-  group('あなたの分野', 'Your fields', rows.filter((h) => h.field));
+  const fields = rows.filter((h) => h.field);
+  const fieldsUnbegun = fields.length > 0 && fields.every((h) => !h.begun);
+  group('あなたの分野', 'Your fields', fields, {
+    quiet: fieldsUnbegun,
+    note: fieldsUnbegun ? fieldsDeckHome() : null,
+  });
   group('あなたの言葉', 'Your words', rows.filter((h) => h.id === 'kanken' || h.id === 'saved'));
   if (!asking && goal.none) {
     const line = el('p', 'me-goal-foot');

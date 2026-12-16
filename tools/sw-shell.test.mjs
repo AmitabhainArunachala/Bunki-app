@@ -59,7 +59,7 @@ const SHARED_DATA = 'data/shared-study/grammar.json';
 const SHARED_MODULE = 'vendor/shared-study-engine/client/app/app.mjs';
 
 /** a stamped release sw.js accepts: its boot core plus two fonts, with synthetic bodies */
-function buildRelease() {
+function buildRelease(extra = []) {
   const paths = new Set([
     ...shellPaths(SW).filter((path) => path !== '.'),
     ...listPaths(SW, 'BOOT_DATA'),
@@ -70,6 +70,7 @@ function buildRelease() {
     SHARED_FONT,
     SHARED_DATA,
     SHARED_MODULE,
+    ...extra,
   ]);
   const bodies = new Map([...paths].map((path) => [path, Buffer.from(`body of ${path}`)]));
   const inputs = [...paths, 'sw.js']
@@ -185,18 +186,20 @@ function loadWorker(existing, { source = SW, network, stores: shared, beforePut 
     handlers[name]({ waitUntil: (p) => (pending = p) });
     await pending;
   };
-  const dispatch = (path) => {
+  const dispatch = (path, headers) => {
     let answered;
     const holds = [];
+    const req = { method: 'GET', url: SCOPE + path, mode: 'no-cors' };
+    if (headers && typeof headers === 'object') req.headers = new Headers(headers);
     handlers.fetch({
-      request: { method: 'GET', url: SCOPE + path, mode: 'no-cors' },
+      request: req,
       respondWith: (p) => (answered = p),
       waitUntil: (p) => holds.push(p),
     });
     return { answered, held: Promise.all(holds) };
   };
-  const request = async (path) => {
-    const { answered, held } = dispatch(path);
+  const request = async (path, headers) => {
+    const { answered, held } = dispatch(path, headers);
     const response = await answered;
     await held;
     return response;
@@ -1302,5 +1305,145 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
         .text(),
     );
     expect(swPersistedCtrl.builds['build-v2-stale-wd'].offlineReady).toBe(false);
+  });
+});
+
+describe('sw.js library candidates and audio byte ranges', () => {
+  const CANDIDATE_INDEX = 'data/articles/library-candidates/index.json';
+  const CANDIDATE_BODY = 'data/articles/library-candidates/aozora-000092.json';
+  const AUDIO_CLIP = 'audio/narration/sakura/test-000.m4a';
+
+  it('verifies library-candidates online without caching them, and fails closed offline in stamped and unstamped modes', async () => {
+    const release = buildRelease([CANDIDATE_INDEX, CANDIDATE_BODY]);
+    let online = true;
+    const serve = (path) => {
+      if (!online) throw new TypeError('offline');
+      return release.bodies.has(path)
+        ? new Response(release.bodies.get(path))
+        : new Response('', { status: 404 });
+    };
+    const stamped = loadWorker([], { source: release.source, network: serve });
+    await stamped.run('install');
+    await stamped.run('activate');
+    for (const path of [CANDIDATE_INDEX, CANDIDATE_BODY]) {
+      const res = await stamped.request(path);
+      expect(res.status, path).toBe(200);
+      expect(Buffer.from(await res.arrayBuffer()).toString(), path).toBe(
+        release.bodies.get(path).toString(),
+      );
+      expect(await stamped.stored(release.cacheName, path), path).toBeUndefined();
+    }
+    // Even if an entry were injected into CacheStorage, offline library-candidates must not serve from cache.
+    stamped.stores
+      .get(release.cacheName)
+      .set(SCOPE + CANDIDATE_INDEX, new Response('{"poison":true}'));
+    online = false;
+    for (const path of [CANDIDATE_INDEX, CANDIDATE_BODY]) {
+      expect((await stamped.request(path)).status, path).toBe(503);
+    }
+
+    // Unstamped development mode also skips caching and cache hits for library-candidates.
+    online = true;
+    const devVersion = SW.match(/const DEVELOPMENT_VERSION = '([^']+)'/)?.[1];
+    const devCache = `kairo:${SCOPE}:${devVersion}`;
+    const unstamped = loadWorker([], { network: serve });
+    await unstamped.run('install');
+    const devRes = await unstamped.request(CANDIDATE_INDEX);
+    expect(devRes.status).toBe(200);
+    expect(await unstamped.stored(devCache, CANDIDATE_INDEX)).toBeUndefined();
+    online = false;
+    expect((await unstamped.request(CANDIDATE_INDEX)).status).toBe(503);
+  });
+
+  it('slices verified and cached audio into 206 Partial Content (and 416 out of range) without altering non-audio responses', async () => {
+    const release = buildRelease([AUDIO_CLIP]);
+    const fullAudio = release.bodies.get(AUDIO_CLIP);
+    let online = true;
+    const serve = (path) => {
+      if (!online) throw new TypeError('offline');
+      if (path === AUDIO_CLIP) {
+        return new Response(fullAudio, { headers: { 'content-type': 'audio/mp4' } });
+      }
+      return release.bodies.has(path)
+        ? new Response(release.bodies.get(path))
+        : new Response('', { status: 404 });
+    };
+    const stamped = loadWorker([], { source: release.source, network: serve });
+    await stamped.run('install');
+    await stamped.run('activate');
+
+    // Online probe (WebKit bytes=0-1): returns 206 while caching the full verified 200 clip.
+    const probe = await stamped.request(AUDIO_CLIP, { range: 'bytes=0-1' });
+    expect(probe.status).toBe(206);
+    expect(probe.headers.get('accept-ranges')).toBe('bytes');
+    expect(probe.headers.get('content-range')).toBe(`bytes 0-1/${fullAudio.byteLength}`);
+    expect(probe.headers.get('content-length')).toBe('2');
+    expect(probe.headers.get('content-type')).toBe('audio/mp4');
+    expect(Buffer.from(await probe.arrayBuffer()).equals(fullAudio.subarray(0, 2))).toBe(true);
+    expect(await stamped.stored(release.cacheName, AUDIO_CLIP)).toBe(fullAudio.toString());
+
+    // Offline byte ranges (explicit, open-ended, suffix, clamped end, out-of-range, invalid).
+    online = false;
+    const mid = await stamped.request(AUDIO_CLIP, { range: 'bytes=2-5' });
+    expect(mid.status).toBe(206);
+    expect(mid.headers.get('content-range')).toBe(`bytes 2-5/${fullAudio.byteLength}`);
+    expect(mid.headers.get('content-length')).toBe('4');
+    expect(Buffer.from(await mid.arrayBuffer()).equals(fullAudio.subarray(2, 6))).toBe(true);
+
+    const tail = await stamped.request(AUDIO_CLIP, { range: 'bytes=10-' });
+    expect(tail.status).toBe(206);
+    expect(tail.headers.get('content-range')).toBe(
+      `bytes 10-${fullAudio.byteLength - 1}/${fullAudio.byteLength}`,
+    );
+    expect(Buffer.from(await tail.arrayBuffer()).equals(fullAudio.subarray(10))).toBe(true);
+
+    const suffix = await stamped.request(AUDIO_CLIP, { range: 'bytes=-4' });
+    expect(suffix.status).toBe(206);
+    expect(suffix.headers.get('content-range')).toBe(
+      `bytes ${fullAudio.byteLength - 4}-${fullAudio.byteLength - 1}/${fullAudio.byteLength}`,
+    );
+    expect(
+      Buffer.from(await suffix.arrayBuffer()).equals(fullAudio.subarray(fullAudio.byteLength - 4)),
+    ).toBe(true);
+
+    const clamped = await stamped.request(AUDIO_CLIP, { range: 'bytes=8-9999' });
+    expect(clamped.status).toBe(206);
+    expect(clamped.headers.get('content-range')).toBe(
+      `bytes 8-${fullAudio.byteLength - 1}/${fullAudio.byteLength}`,
+    );
+
+    for (const bad of ['bytes=9999-10000', 'bytes=8-4', 'bytes=-0']) {
+      const oob = await stamped.request(AUDIO_CLIP, { range: bad });
+      expect(oob.status, bad).toBe(416);
+      expect(oob.headers.get('content-range'), bad).toBe(`bytes */${fullAudio.byteLength}`);
+      expect(oob.headers.get('accept-ranges'), bad).toBe('bytes');
+      expect(oob.headers.get('content-length'), bad).toBe('0');
+    }
+
+    const multi = await stamped.request(AUDIO_CLIP, { range: 'bytes=0-1, 4-5' });
+    expect(multi.status).toBe(200);
+    expect(Buffer.from(await multi.arrayBuffer()).equals(fullAudio)).toBe(true);
+
+    // Non-audio requests with Range headers stay untouched (full 200).
+    const manifest = await stamped.request('data/manifest.json', { range: 'bytes=0-5' });
+    expect(manifest.status).toBe(200);
+    expect(Buffer.from(await manifest.arrayBuffer()).toString()).toBe(
+      release.bodies.get('data/manifest.json').toString(),
+    );
+
+    // Unstamped development mode also caches full audio and serves 206 offline.
+    online = true;
+    const devVersion = SW.match(/const DEVELOPMENT_VERSION = '([^']+)'/)?.[1];
+    const devCache = `kairo:${SCOPE}:${devVersion}`;
+    const unstamped = loadWorker([], { network: serve });
+    await unstamped.run('install');
+    const devProbe = await unstamped.request(AUDIO_CLIP, { range: 'bytes=0-1' });
+    expect(devProbe.status).toBe(206);
+    expect(devProbe.headers.get('content-range')).toBe(`bytes 0-1/${fullAudio.byteLength}`);
+    expect(await unstamped.stored(devCache, AUDIO_CLIP)).toBe(fullAudio.toString());
+    online = false;
+    const devOffline = await unstamped.request(AUDIO_CLIP, { range: 'bytes=2-5' });
+    expect(devOffline.status).toBe(206);
+    expect(Buffer.from(await devOffline.arrayBuffer()).equals(fullAudio.subarray(2, 6))).toBe(true);
   });
 });

@@ -219,13 +219,16 @@ function backFits() {
     const row = node.getBoundingClientRect();
     return row.bottom - lift <= bottom + 0.5 || row.top - lift >= dockTop - 0.5;
   });
-  return clearToggle && clearTarget && def.getBoundingClientRect().bottom - lift <= bottom + 1 && clearFolds;
+  const said = answerSaid(def) || def;
+  const saidBottom = said.getBoundingClientRect().bottom - lift;
+  return clearToggle && clearTarget && saidBottom <= bottom + 1 && clearFolds;
 }
 
 /** World fonts can reflow in place. Refit only when reading controls that fitted no longer do;
  * the learner's own Full/Focus choice rebuilds the passage, so it always refits. */
 function refitBack(saved, always = false) {
   if (!ui.revealed || externalSheet()) return;
+  fitBar();
   if ((!always && saved.fitted !== true) || backFits() !== false) return;
   windowPassage(saved.inner, window.scrollY);
   settleBack();
@@ -2458,6 +2461,7 @@ function reveal() {
   windowPassage(from);
   settleBack();
   showHeldStudy(held);
+  if (document.fonts && document.fonts.status !== 'loaded') void refitPresentation();
 }
 
 /** Outgoing frames are paint only. Remove every delegated identity from their root and descendants. */
@@ -2608,7 +2612,7 @@ function windowPassage(from, page = from) {
   if (said !== def && box.height - overFor(said) >= WINDOW_LINES * line) over = Math.max(over, overFor(said));
   for (const s of face.querySelectorAll(FOLD_ROWS)) {
     const r = s.getBoundingClientRect();
-    const [top, bottom] = [r.top - lift - over, r.bottom - lift - over];
+    const [top, bottom] = [r.top - lift - seat - over, r.bottom - lift - seat - over];
     if (!(top < barTop && bottom > barTop)) continue;
     over += bottom - barTop + 1;
     break;

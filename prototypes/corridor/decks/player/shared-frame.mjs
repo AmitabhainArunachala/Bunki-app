@@ -35,10 +35,6 @@ try {
     json('../../data/shared-study/BUILD.json',binding.dictionary.buildSha256,true),
   ]);
   const prepared=await grammar.prepareGrammarModule(module,{identityRegistry:registry,reviewIndex:reviews,qaMode:false});
-  // Hand the authenticated BUILD and canonical grammar records to the parent
-  // observer without waiting for startup or a scan. Setup failure must leave
-  // mount and grades usable; this frame never owns another observer.
-  try { adapter.ensureAudioPreparation?.({build,grammarRecords:prepared.records})?.catch?.(()=>{}); } catch {}
   let packHost=null,audioDownloadFailure=false;
   const packsConfigured=typeof adapter.ensureAudioPacks==='function';
   if(packsConfigured) {
@@ -390,6 +386,10 @@ try {
   if(params.get('start')==='1')root.querySelector('[data-start]')?.click();
   if(startAutoStage)void startAutoStage({onlyIfIdle:true});
   window.bunkiSharedStudy=Object.freeze({app,backend:adapter.backend,intentJournal:adapter.intentJournal??platform.intentJournal??null,store:adapter.store,catalog,dictionary,dictionaryOfflineState:dictOfflineState});
+  // Hand the authenticated BUILD and canonical grammar records to the parent
+  // observer AFTER initial render & window.bunkiSharedStudy publication so its
+  // 4.8 MB structuredClone never blocks frame mount or initial interactions.
+  try { adapter.ensureAudioPreparation?.({build,grammarRecords:prepared.records})?.catch?.(()=>{}); } catch { /* audio observer is advisory */ }
   function onPagehide(event) {
     if (event?.persisted === true) return;
     window.removeEventListener('pagehide', onPagehide);

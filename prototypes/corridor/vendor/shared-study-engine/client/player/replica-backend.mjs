@@ -27,8 +27,61 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
   function recordHesitationTiming(attemptId, timing) {
     if (typeof attemptId !== 'string' || !attemptId || !timing || typeof timing !== 'object') return;
     const prev = attemptTimings.get(attemptId) ?? {};
-    attemptTimings.set(attemptId, { ...prev, ...clone(timing) });
+    const next = clone(timing);
+    const prevOverride = typeof prev.invalidReasonOverride === 'string' && prev.invalidReasonOverride.trim() ? prev.invalidReasonOverride.trim() : null;
+    const nextOverride = typeof next.invalidReasonOverride === 'string' && next.invalidReasonOverride.trim() ? next.invalidReasonOverride.trim() : null;
+    const prevSummaryReason = typeof prev.heartbeatSummary?.invalidReason === 'string' && prev.heartbeatSummary.invalidReason.trim() ? prev.heartbeatSummary.invalidReason.trim() : null;
+    const nextSummaryReason = typeof next.heartbeatSummary?.invalidReason === 'string' && next.heartbeatSummary.invalidReason.trim() ? next.heartbeatSummary.invalidReason.trim() : null;
+    const invalidReasonOverride = nextOverride || prevOverride || (!nextSummaryReason ? prevSummaryReason : null);
+    const merged = {
+      ...prev,
+      ...next,
+      ...(prev.resumedAfterInterruption === true || next.resumedAfterInterruption === true ? { resumedAfterInterruption: true } : {}),
+      ...(prev.visibilityHidden === true || next.visibilityHidden === true ? { visibilityHidden: true } : {}),
+      ...(prev.backgroundSuspended === true || next.backgroundSuspended === true ? { backgroundSuspended: true } : {}),
+      ...(invalidReasonOverride ? { invalidReasonOverride } : {}),
+    };
+    attemptTimings.delete(attemptId);
+    attemptTimings.set(attemptId, merged);
     if (attemptTimings.size > 256) attemptTimings.delete(attemptTimings.keys().next().value);
+  }
+  function attemptForegroundValid(attempt) {
+    if (!attempt || typeof attempt !== 'object') return true;
+    const recorded = typeof attempt.id === 'string' && attempt.id ? attemptTimings.get(attempt.id) : null;
+    if (!recorded) return true;
+    if (recorded.resumedAfterInterruption === true) return false;
+    if (typeof recorded.invalidReasonOverride === 'string' && recorded.invalidReasonOverride.trim()) return false;
+    if (recorded.visibilityHidden === true || recorded.backgroundSuspended === true) return false;
+    if (typeof recorded.heartbeatSummary?.invalidReason === 'string' && recorded.heartbeatSummary.invalidReason.trim()) return false;
+    const hasExplicitTiming =
+      Number.isFinite(recorded.firstRevealMs) ||
+      Number.isFinite(recorded.firstAnswerMs) ||
+      Array.isArray(recorded.heartbeats) ||
+      (recorded.heartbeatSummary && typeof recorded.heartbeatSummary === 'object');
+    if (hasExplicitTiming && Number.isFinite(recorded.monotonicStartMs) && Number.isFinite(recorded.wallStartMs)) {
+      const firstRevealMs = Number.isFinite(recorded.firstRevealMs) ? recorded.firstRevealMs : null;
+      const firstAnswerMs = Number.isFinite(recorded.firstAnswerMs) ? recorded.firstAnswerMs : null;
+      const check = captureHesitationSample({
+        reviewId: attempt.id,
+        taskKey: attempt.taskKey ?? null,
+        modality: 'timing-check',
+        monotonicStartMs: recorded.monotonicStartMs,
+        firstRevealMs,
+        firstAnswerMs,
+        monotonicEndMs: Number.isFinite(recorded.monotonicEndMs) ? recorded.monotonicEndMs : (firstRevealMs ?? firstAnswerMs),
+        wallStartMs: recorded.wallStartMs,
+        firstRevealWallMs: Number.isFinite(recorded.firstRevealWallMs) ? recorded.firstRevealWallMs : (firstRevealMs !== null ? recorded.wallStartMs + Math.max(0, firstRevealMs - recorded.monotonicStartMs) : null),
+        firstAnswerWallMs: Number.isFinite(recorded.firstAnswerWallMs) ? recorded.firstAnswerWallMs : (firstAnswerMs !== null ? recorded.wallStartMs + Math.max(0, firstAnswerMs - recorded.monotonicStartMs) : null),
+        wallEndMs: Number.isFinite(recorded.wallEndMs) ? recorded.wallEndMs : (Number.isFinite(recorded.firstRevealWallMs) ? recorded.firstRevealWallMs : (Number.isFinite(recorded.firstAnswerWallMs) ? recorded.firstAnswerWallMs : null)),
+        visibilityHidden: false,
+        backgroundSuspended: false,
+        heartbeats: Array.isArray(recorded.heartbeats) ? recorded.heartbeats : null,
+        heartbeatSummary: recorded.heartbeatSummary && typeof recorded.heartbeatSummary === 'object' ? recorded.heartbeatSummary : null,
+        ...(Number.isFinite(recorded.maxHeartbeatGapMs) && recorded.maxHeartbeatGapMs > 0 ? { maxHeartbeatGapMs: recorded.maxHeartbeatGapMs } : {}),
+      });
+      if (!check.valid) return false;
+    }
+    return true;
   }
   function captureScoredHesitationV2(event) {
     if (event?.type !== 'review' || event?.data?.attempt?.mode !== 'scored') return;
@@ -43,7 +96,7 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
     const monotonicStartMs = Number.isFinite(recorded?.monotonicStartMs) ? recorded.monotonicStartMs : 0;
     const firstRevealMs = Number.isFinite(recorded?.firstRevealMs) ? recorded.firstRevealMs : (Number.isFinite(recorded?.firstAnswerMs) ? null : monotonicStartMs + thinkMs);
     const firstAnswerMs = Number.isFinite(recorded?.firstAnswerMs) ? recorded.firstAnswerMs : null;
-    const sample = captureHesitationSample({
+    const sampleInput = {
       reviewId: event.id,
       taskKey: event.data.taskKey,
       modality,
@@ -55,14 +108,18 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
       firstRevealWallMs: Number.isFinite(recorded?.firstRevealWallMs) ? recorded.firstRevealWallMs : (firstRevealMs !== null ? wallStartMs + Math.max(0, firstRevealMs - monotonicStartMs) : null),
       firstAnswerWallMs: Number.isFinite(recorded?.firstAnswerWallMs) ? recorded.firstAnswerWallMs : (firstAnswerMs !== null ? wallStartMs + Math.max(0, firstAnswerMs - monotonicStartMs) : null),
       wallEndMs,
-      visibilityHidden: recorded?.visibilityHidden === true || event.data.attempt?.foregroundValid === false,
+      visibilityHidden: recorded?.visibilityHidden === true,
       backgroundSuspended: recorded?.backgroundSuspended === true,
       heartbeats: Array.isArray(recorded?.heartbeats) ? recorded.heartbeats : null,
       heartbeatSummary: recorded?.heartbeatSummary && typeof recorded.heartbeatSummary === 'object' ? recorded.heartbeatSummary : null,
       invalidReasonOverride: typeof recorded?.invalidReasonOverride === 'string' ? recorded.invalidReasonOverride : null,
       ...(Number.isFinite(recorded?.maxHeartbeatGapMs) && recorded.maxHeartbeatGapMs > 0 ? { maxHeartbeatGapMs: recorded.maxHeartbeatGapMs } : {}),
       extra: attemptId ? { attemptId } : null,
-    });
+    };
+    let sample = captureHesitationSample(sampleInput);
+    if (sample.valid && event.data.attempt?.foregroundValid === false) {
+      sample = captureHesitationSample({ ...sampleInput, visibilityHidden: true });
+    }
     const evaluation = evaluateHesitationV2(sample, hesitationSamples);
     hesitationSamples.push(sample);
     if (attemptId) attemptTimings.delete(attemptId);
@@ -357,8 +414,18 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
         const split = key.indexOf('|');
         return split >= 0 && key.slice(split + 1) === saved.id;
       })) return null;
-      if (!practice && !attemptTimings.has(saved.id)) {
-        attemptTimings.set(saved.id, { monotonicStartMs: readMonotonic(), wallStartMs: now() });
+      if (!practice) {
+        const prev = attemptTimings.get(saved.id) ?? {};
+        const prevOverride = typeof prev.invalidReasonOverride === 'string' && prev.invalidReasonOverride.trim() ? prev.invalidReasonOverride.trim() : null;
+        attemptTimings.delete(saved.id);
+        attemptTimings.set(saved.id, {
+          ...prev,
+          monotonicStartMs: readMonotonic(),
+          wallStartMs: now(),
+          backgroundSuspended: true,
+          resumedAfterInterruption: true,
+          invalidReasonOverride: prevOverride || 'resumed-after-interruption',
+        });
         if (attemptTimings.size > 256) attemptTimings.delete(attemptTimings.keys().next().value);
       }
       return immutable(clone(saved));
@@ -373,8 +440,9 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
     if(['windowHash','thresholdMs','sampleCount'].some(k=>evidence[k]!==attempt.hesitation[k]))throw Error('stale-attempt');
     const signals = projection.captures.filter(c => c.install === store.scope.installation && c.attemptId === attempt.id &&
       c.contextTaskKey === attempt.taskKey && c.targetTaskKey === attempt.taskKey && ['lookup','unknown','unsure'].includes(c.kind));
+    const foregroundValid = attemptForegroundValid(attempt);
     const data = { ...(attempt.mode==='scored'?{ratingPolicy:'chosen-v1'}:{}),...(attempt.session?{session:clone(attempt.session)}:{}),taskKey: attempt.taskKey, parent: attempt.parent, contentRevision: attempt.contentRevision, rawRating,
-      attempt: { id: attempt.id, mode: attempt.mode, revealed: true, foregroundValid: true, thinkMs, helpBeforeAnswer: false },
+      attempt: { id: attempt.id, mode: attempt.mode, revealed: true, foregroundValid, thinkMs, helpBeforeAnswer: false },
       hesitation: { ...evidence, signalIds: signals.map(c => c.id) }, learnAhead: attempt.learnAhead===true };
     const bounds = studyDayAllowance(projection, reviewedAt);
     const permit = attempt.mode==='practice'?null:Object.values(projection.permits).find(p => p.install === store.scope.installation && !p.usedBy && p.startsAt === bounds.startsAt && p.endsAt > reviewedAt);
@@ -382,7 +450,7 @@ export async function createReplicaBackend({ store, engine, catalog, pin = null,
     return data;
   }
   function previewEntry(attempt,thinkMs) {
-    const key=JSON.stringify([attempt.id,thinkMs,state.storageRevision]);
+    const key=JSON.stringify([attempt.id,thinkMs,state.storageRevision,attemptForegroundValid(attempt)]);
     if(previewCache?.key!==key)previewCache={key,reviewedAt:now(),alternatives:{},value:null};
     return previewCache;
   }

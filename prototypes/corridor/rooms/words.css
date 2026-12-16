@@ -880,7 +880,7 @@ html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nav-search-row:hover {
 html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nav-search-row::after {
   content: '›'; position: absolute; right: 2px; top: 50%; transform: translateY(-50%); color: var(--color-muted); font: 400 var(--type-lead)/1 var(--font-ui);
 }
-html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nsr-glyph { flex: none; max-width: 48%; font: 800 var(--type-reading)/1.15 var(--font-headword); color: var(--color-ink); overflow-wrap: anywhere; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nsr-glyph { flex: none; max-width: 48%; font: 800 var(--type-reading)/1.15 var(--font-headword); color: var(--color-ink); overflow-wrap: break-word; word-break: keep-all; }
 html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nsr-stack { display: grid; gap: 1px; min-width: 0; }
 html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nsr-read { font: 400 var(--type-label)/1.3 var(--font-reading); letter-spacing: 0.06em; color: var(--color-ink-2); }
 html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nsr-gloss { font: 400 var(--type-caption)/1.35 var(--font-ui); color: var(--color-muted); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -1361,5 +1361,5 @@ html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):has(> p.eyebr
 /* Keep a long headword whole when it fits. If its reading and definition no
    longer fit beside it, give them the next line at the chosen reading size. */
 .search-page-results .nav-search-row { flex-wrap: wrap; row-gap: var(--space-1, 4px); }
-.search-page-results .nsr-glyph { max-inline-size: 100%; overflow-wrap: anywhere; line-break: strict; }
+.search-page-results .nsr-glyph { max-inline-size: 100%; overflow-wrap: break-word; word-break: keep-all; line-break: strict; }
 .search-page-results .nsr-stack { flex: 1 1 9em; }

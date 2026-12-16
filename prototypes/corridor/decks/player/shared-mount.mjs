@@ -127,7 +127,10 @@ export async function render(main,{deckId,english=true,onLeave,autoStart}={}) {
   if(request!==serial||!root.isConnected){voice?.abortAll?.();return;}
   root.replaceChildren();root.dataset.sharedStudy='ready';
   const disposers=new Set();
+  let cleaned=false;
   const cleanup=()=>{
+    if(cleaned)return;
+    cleaned=true;
     for(const stop of [...disposers]){try{stop();}catch{/* ignore */}}
     disposers.clear();
     voice?.abortAll?.();
@@ -169,6 +172,7 @@ export async function render(main,{deckId,english=true,onLeave,autoStart}={}) {
   };
   frame.bunkiStudyPort=Object.freeze({adapter,binding:sharedPresentationBinding(adapter),onCardStart,readAppearance,subscribeAppearance,...(audio?{audio}:{}),...(voice?{voice}:{})});
   frame.src=url.href;root.append(frame);
+  root._bunkiSharedCleanup=cleanup;
   // the pairing ending under an open screen closes the screen: nothing more is answered into a copy that cannot be sent
   const unhear=paired?.onClosed?.(notice=>{unhear?.();if(request!==serial||!root.isConnected)return;cleanup();renderClosed(root,notice,{english,onLeave});});
   if(unhear)disposers.add(unhear);

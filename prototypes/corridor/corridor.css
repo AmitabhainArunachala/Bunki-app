@@ -8789,3 +8789,14 @@ html #sheet .kj-book details.official-iji-dokun-fold[data-official-iji-dokun='ka
 #sheet .entry-sources a.credit-link-kanji {
   font-size: max(18px, 1em);
 }
+
+/* Unscoped shelf section header/action fallback so renderShelf keeps its title and action separate outside [data-room='shelf']. */
+.shelf-sec-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+.shelf-sec-act {
+  display: flex;
+  align-items: center;
+}
