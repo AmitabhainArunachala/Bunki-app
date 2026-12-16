@@ -1233,6 +1233,7 @@
 #bunki-sky .bunki-kyoto-wrap .df-hdr, #bunki-sky .bunki-kyoto-wrap .df-btn, #bunki-sky .bunki-kyoto-wrap .df-cnt { font-size: 12px; letter-spacing: 0.06em; }
 #bunki-sky .bunki-kyoto-wrap .zone-bar { top: 66px; }
 #bunki-sky .bunki-kyoto-wrap .zb-btn, #bunki-sky .bunki-kyoto-wrap .zb-act, #bunki-sky .bunki-kyoto-wrap .zb-title strong, #bunki-sky .bunki-kyoto-wrap .zb-title span { font-size: 12.5px; }
+#bunki-sky .bunki-kyoto-wrap .zb-btn, #bunki-sky .bunki-kyoto-wrap .zb-act { min-height: 36px; }
 #bunki-sky .bunki-kyoto-wrap .prox-cta { bottom: calc(var(--foot) + 40px); font-size: 13px; min-height: 44px; align-items: center; }
 #bunki-sky .bunki-kyoto-wrap .living-sentence-bar { bottom: calc(var(--foot) + 24px); }
 #bunki-sky .bunki-kyoto-wrap .fractal-trail { top: 66px; }
@@ -1246,7 +1247,14 @@
   #bunki-sky .bunki-kyoto-wrap .hud-right { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   #bunki-sky .bunki-kyoto-wrap .city-nav-dock { left: 10px; max-width: calc(100% - 20px); bottom: calc(var(--foot) + 6px); }
   #bunki-sky .bunki-kyoto-wrap .alt-rail { right: 8px; }
+  #bunki-sky .bunki-kyoto-wrap .living-sentence-bar { bottom: calc(var(--foot) + 126px); }   /* above the way to the star sky */
+  #bunki-sky .bunki-kyoto-wrap .prox-cta { bottom: calc(var(--foot) + 126px); max-width: calc(100% - 24px); }
   /* in the sky there is more to say than one row of a phone holds: the place first, its choices in a row of their own that slides */
   #bunki-sky .bunki-kyoto-wrap[data-tier="sky"] .hud-top { height: 142px; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; }
   #bunki-sky .bunki-kyoto-wrap[data-tier="sky"] .hud-crumb { min-height: 34px; }
+  /* a family's own bar, and the trail inside a kanji's world, come under those two rows; the way out stands first */
+  #bunki-sky .bunki-kyoto-wrap .zone-bar { top: 142px; left: 10px; right: 10px; transform: none; padding: 4px 10px; gap: 12px; overflow-x: auto; scrollbar-width: none; animation: none; }
+  #bunki-sky .bunki-kyoto-wrap .zone-bar .zb-actions { order: -1; }
+  #bunki-sky .bunki-kyoto-wrap .zone-bar .zb-title { display: none; }   /* the place line above says it */
+  #bunki-sky .bunki-kyoto-wrap .fractal-trail { top: 142px; left: 12px; }
 }
