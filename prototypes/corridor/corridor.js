@@ -10482,8 +10482,8 @@ function buildPlaceChooser({ node, label, current, kind = 'menu', more = [], onP
   places.setAttribute('role', 'group');
   places.setAttribute('aria-labelledby', title.id);
   const what = el('p', 'save-chooser-what', !current && bundledReaderListWord(node)
-    ? tx('リストには語と出典が保存されます。復習の開始・再開は「今日」から。',
-      'A list keeps the word and its source. Start or resume reviews in Today.')
+    ? tx('リストには語と出典が残る。学習は「ことば」で「始める」を押す。',
+      'A list keeps the word and its source. To study it, press start in Words.')
     : tx('保存した語はどれもカードになる。リストはもう一つの置き場。',
       'Every saved word becomes a card. A list is one more place for it.'));
   what.id = `${ids.title}-what`;

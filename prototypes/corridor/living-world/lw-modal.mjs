@@ -623,8 +623,10 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       btn.type = 'button';
       btn.className = `lw-fam-btn${ch === k.char ? ' is-active' : ''}`;
       btn.style.setProperty('--m-pigment', fRad.color);
-      const sub = fMon ? `${fRad.char} ${fRad.name}` : (host.getKanji?.(ch)?.m?.split(/[;,]/)[0] || r.name);
-      btn.innerHTML = `<span class="lw-fam-k" lang="ja">${ch}</span><span>${sub}</span>`;
+      const subHtml = fMon
+        ? `<span class="lw-fam-rad" lang="ja">${fRad.char}</span><span>${fRad.name}</span>`
+        : `<span>${host.getKanji?.(ch)?.m?.split(/[;,]/)[0] || r.name}</span>`;
+      btn.innerHTML = `<span class="lw-fam-k" lang="ja">${ch}</span>${subHtml}`;
       btn.addEventListener('click', () => {
         audio.playWoodblock(580, 0.06);
         switchEntry(ch, 'craft', { pushHistory: true });

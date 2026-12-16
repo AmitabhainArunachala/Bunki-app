@@ -348,6 +348,7 @@ html[data-lens-open] #bunki-prototype-root .pl-rail {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--m-pigment) 65%, transparent);
 }
 .lw-fam-k { font: 600 20px/1 var(--lw-serif); color: var(--m-pigment); }
+.lw-fam-rad { font: 600 18px/1 var(--lw-serif); }
 
 .lw-craft-grid {
   display: grid; grid-template-columns: minmax(260px, 1fr) minmax(300px, 1fr);
