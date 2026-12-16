@@ -1,0 +1,246 @@
+/**
+ * NIGHT-103HR Companion v3 · Direct Read-Only `proj.captures` Ownership Measurement
+ * (Addresses exact boundary in coordination/parent-103hr-capture.md & codex-103hr-hold.md).
+ *
+ * Preserves run-v1 and run-v2 100% untouched. Uses strictly read-only inspection of
+ * `window.bunkiSharedStudy.app.read().current.attempt` and `backend.readProjection().captures`
+ * (NEVER calls snapshotAttempt, backend.submitCommand, or app.showTask; zero grading).
+ *
+ * For BOTH transitions (Control C: outer .shared-study-back + reopen; Control D: pre-grade reload)
+ * in BOTH Chromium 390x844 and WebKit 390x844:
+ *   1. Observe proj.captures total & matching counts BEFORE reveal/lookup.
+ *   2. Click [data-reveal], then click real [data-passage] [data-word] (explicit lookup).
+ *   3. Observe proj.captures total & counts matching originalAttemptId (and record synthetic
+ *      field names only — no personal data!) BEFORE transition.
+ *   4. Execute transition (C: .shared-study-back -> reopen ?deck=n2 -> [data-start];
+ *      D: page.reload() -> [data-start]).
+ *   5. Observe proj.captures total & counts matching originalAttemptId vs currentAttemptId AFTER transition!
+ */
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer as createHttpServer } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
+import { extname, join, normalize, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+
+const require = createRequire('@BUNKI_TOOLS@/package.json');
+const { chromium, webkit } = require('playwright-core');
+
+const NIHONGO_ROOT = resolve(process.env.NIHONGO_ROOT || '@STUDY_SOURCE@');
+const WT001 = resolve(process.env.BUNKI_WT || '@BUNKI_001@');
+const BUNKI_SITE = resolve(process.env.KAIRO_SITE_DIR || '');
+const OUT_DIR = resolve(process.env.OUT_DIR || '');
+if (!BUNKI_SITE || !existsSync(join(BUNKI_SITE, 'index.html'))) throw new Error('KAIRO_SITE_DIR required');
+if (!OUT_DIR) throw new Error('OUT_DIR required');
+mkdirSync(OUT_DIR, { recursive: true, mode: 0o700 });
+
+const { startStudyServer } = await import(pathToFileURL(join(NIHONGO_ROOT, 'tests/worker/study-origin-server.mjs')).href);
+const proofHelpers = await import(pathToFileURL(join(WT001, 'tools/support/paired-study-proof.mjs')).href);
+const { connectByLink, connectPayload, studyFrame } = proofHelpers;
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm', '.gz': 'application/gzip', '.webmanifest': 'application/manifest+json',
+  '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.ico': 'image/x-icon',
+};
+
+function startStatic(rootDir) {
+  const server = createHttpServer((req, res) => {
+    const p = decodeURIComponent((req.url || '/').split('?')[0]);
+    const rel = p === '/' ? 'index.html' : p.replace(/^\/+/, '');
+    const file = normalize(join(rootDir, rel));
+    if (!file.startsWith(rootDir) || !existsSync(file) || !statSync(file).isFile()) {
+      res.writeHead(404); res.end('not found'); return;
+    }
+    res.writeHead(200, { 'cache-control': 'no-store', 'content-type': MIME[extname(file)] || 'application/octet-stream' });
+    res.end(readFileSync(file));
+  });
+  return new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(0, '127.0.0.1', () => ok({
+      server, origin: `http://127.0.0.1:${server.address().port}`,
+      close: () => new Promise((done) => { server.closeAllConnections?.(); server.close(done); }),
+    }));
+  });
+}
+
+function startTlsProxy(upstreamHttpUrl) {
+  const keyRun = spawnSync('openssl', ['genpkey', '-algorithm', 'RSA', '-pkeyopt', 'rsa_keygen_bits:2048'], { encoding: 'utf8' });
+  assert.equal(keyRun.status, 0);
+  const certRun = spawnSync(
+    'openssl',
+    ['req', '-new', '-x509', '-key', '/dev/stdin', '-days', '1', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1'],
+    { encoding: 'utf8', input: keyRun.stdout },
+  );
+  assert.equal(certRun.status, 0);
+  const server = createHttpsServer({ key: keyRun.stdout, cert: certRun.stdout }, async (req, res) => {
+    try {
+      const chunks = [];
+      for await (const c of req) chunks.push(c);
+      const body = Buffer.concat(chunks);
+      const headers = { ...req.headers };
+      delete headers.host; delete headers.connection; delete headers['transfer-encoding'];
+      headers['accept-encoding'] = 'identity';
+      const upstream = await fetch(upstreamHttpUrl + req.url, {
+        method: req.method, headers, ...(!['GET', 'HEAD'].includes(req.method) ? { body } : {}), redirect: 'manual',
+      });
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      const outHeaders = Object.fromEntries(upstream.headers);
+      delete outHeaders['content-encoding']; delete outHeaders['content-length'];
+      delete outHeaders['transfer-encoding']; delete outHeaders.connection;
+      res.writeHead(upstream.status, outHeaders);
+      res.end(buf);
+    } catch {
+      if (!res.headersSent) res.writeHead(502);
+      res.end();
+    }
+  });
+  return new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(0, '127.0.0.1', () => ok({
+      server, baseUrl: `https://127.0.0.1:${server.address().port}`,
+      close: () => new Promise((done) => { server.closeAllConnections?.(); server.close(done); }),
+    }));
+  });
+}
+
+async function observeCaptures(frame, originalAttemptId = null) {
+  return frame.evaluate((origId) => {
+    const ss = window.bunkiSharedStudy;
+    const state = ss.app.read();
+    const cur = state?.current || null;
+    const att = cur?.attempt || null;
+    const proj = ss.backend.readProjection();
+    const curId = att?.id || null;
+    const targetOrig = origId || curId;
+    const caps = Array.isArray(proj.captures) ? proj.captures : Object.values(proj.captures || {});
+    const attemptOf = (c) => c?.attemptId ?? c?.attempt?.id ?? c?.context?.attemptId ?? c?.source?.attemptId ?? null;
+    const instOf = (c) => c?.installation ?? c?.source?.installation ?? c?.context?.installation ?? null;
+    const myInst = ss.store?.scope?.installation || null;
+    return {
+      screen: state?.screen || null,
+      attemptId: curId,
+      taskKey: att?.taskKey || cur?.entry?.taskKey || null,
+      revealed: Boolean(cur?.revealed),
+      reviewCount: (proj.reviews || []).filter((r) => !r.undoneAt).length,
+      dueCount: Object.values(proj.tasks || {}).filter((t) => t?.module === 'n2').length,
+      capturesTotal: caps.length,
+      capturesMatchingOriginalAttempt: caps.filter((c) => targetOrig && attemptOf(c) === targetOrig).length,
+      capturesMatchingCurrentAttempt: caps.filter((c) => curId && attemptOf(c) === curId).length,
+      capturesMatchingInstallation: caps.filter((c) => myInst && instOf(c) === myInst).length,
+      capturesWithNullAttemptField: caps.filter((c) => attemptOf(c) === null).length,
+      captureSchemaKeys: caps.length > 0 ? Object.keys(caps[0]).sort() : [],
+      captureContextKeys: caps.length > 0 && caps[0]?.context && typeof caps[0].context === 'object' ? Object.keys(caps[0].context).sort() : [],
+      captureSourceKeys: caps.length > 0 && caps[0]?.source && typeof caps[0].source === 'object' ? Object.keys(caps[0].source).sort() : [],
+      captureAttemptMatchesOrig: caps.length > 0 ? attemptOf(caps[0]) === targetOrig : null,
+      captureAttemptMatchesCurr: caps.length > 0 ? attemptOf(caps[0]) === curId : null,
+    };
+  }, originalAttemptId);
+}
+
+const hex = (n) => randomBytes(n).toString('hex');
+
+async function openFresh(browser, bunkiOrigin, tlsBaseUrl, study, label) {
+  const learner = `test-103hr3-${label}-${hex(4)}`;
+  const inst = `bunkiweb-${hex(16)}`;
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 844 }, locale: 'ja-JP' });
+  const page = await ctx.newPage();
+  const pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+  const mint = await study.mint(inst, learner);
+  const payload = connectPayload({ code: mint.code, learner, installation: inst, server: tlsBaseUrl, environment: 'dev' });
+  assert.equal((await connectByLink(page, `${bunkiOrigin}/index.html`, payload)).state, 'connected');
+  await page.goto(`${bunkiOrigin}/index.html?deck=n2`, { waitUntil: 'load' });
+  const frame = await studyFrame(page);
+  await frame.locator('[data-start]').waitFor({ state: 'visible', timeout: 15000 });
+  await frame.locator('[data-start]').click();
+  await frame.locator('[data-reveal]').waitFor({ state: 'visible', timeout: 15000 });
+  return { ctx, page, frame, pageErrors };
+}
+
+async function runEngine(engineName, browserType, bunkiOrigin, tlsBaseUrl, study) {
+  const launchOpts = engineName === 'chromium'
+    ? { headless: true, args: ['--ignore-certificate-errors', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost'] }
+    : { headless: true };
+  const browser = await browserType.launch(launchOpts);
+  const out = { engine: engineName, version: browser.version(), transitions: {}, pageErrors: [] };
+  try {
+    // Transition 1: Lookup -> Outer .shared-study-back -> Reopen ?deck=n2 -> [data-start]
+    {
+      const s = await openFresh(browser, bunkiOrigin, tlsBaseUrl, study, `${engineName}-back`);
+      try {
+        const beforeLookup = await observeCaptures(s.frame);
+        const origId = beforeLookup.attemptId;
+        await s.frame.locator('[data-reveal]').click();
+        await s.page.waitForTimeout(150);
+        await s.frame.locator('[data-passage] [data-word]').first().click();
+        await s.page.waitForTimeout(300);
+        const afterLookup = await observeCaptures(s.frame, origId);
+        await s.page.keyboard.press('Escape');
+        await s.page.waitForTimeout(100);
+
+        await s.page.locator('.shared-study-back').click();
+        await s.page.waitForTimeout(250);
+        await s.page.goto(`${bunkiOrigin}/index.html?deck=n2`, { waitUntil: 'load' });
+        const f2 = await studyFrame(s.page);
+        await f2.locator('[data-start]').waitFor({ state: 'visible', timeout: 15000 });
+        await f2.locator('[data-start]').click();
+        await f2.locator('[data-reveal]').waitFor({ state: 'visible', timeout: 15000 });
+        const afterOuterBack = await observeCaptures(f2, origId);
+        out.transitions.outerBackReopen = { beforeLookup, afterLookup, afterOuterBack };
+        out.pageErrors.push(...s.pageErrors);
+      } finally { await s.ctx.close(); }
+    }
+    // Transition 2: Lookup -> Pre-Grade page.reload() -> [data-start]
+    {
+      const s = await openFresh(browser, bunkiOrigin, tlsBaseUrl, study, `${engineName}-reload`);
+      try {
+        const beforeLookup = await observeCaptures(s.frame);
+        const origId = beforeLookup.attemptId;
+        await s.frame.locator('[data-reveal]').click();
+        await s.page.waitForTimeout(150);
+        await s.frame.locator('[data-passage] [data-word]').first().click();
+        await s.page.waitForTimeout(300);
+        const afterLookup = await observeCaptures(s.frame, origId);
+
+        await s.page.reload({ waitUntil: 'load' });
+        const f2 = await studyFrame(s.page);
+        await f2.locator('[data-start]').waitFor({ state: 'visible', timeout: 15000 });
+        await f2.locator('[data-start]').click();
+        await f2.locator('[data-reveal]').waitFor({ state: 'visible', timeout: 15000 });
+        const afterReload = await observeCaptures(f2, origId);
+        out.transitions.preGradeReload = { beforeLookup, afterLookup, afterReload };
+        out.pageErrors.push(...s.pageErrors);
+      } finally { await s.ctx.close(); }
+    }
+  } finally { await browser.close(); }
+  return out;
+}
+
+const bunkiSrv = await startStatic(BUNKI_SITE);
+const study = await startStudyServer({ origins: bunkiSrv.origin, pairLimit: 100000, out: join(OUT_DIR, 'wrangler-srv') });
+const tlsProxy = await startTlsProxy(study.httpUrl);
+try {
+  const c = await runEngine('chromium', chromium, bunkiSrv.origin, tlsProxy.baseUrl, study);
+  const w = await runEngine('webkit', webkit, bunkiSrv.origin, tlsProxy.baseUrl, study);
+  const report = { timestamp: new Date().toISOString(), ticket: 'NIGHT-103HR-v3-captures', engines: { chromium: c, webkit: w } };
+  writeFileSync(join(OUT_DIR, 'pregrade-captures-v3.json'), JSON.stringify(report, null, 2), { mode: 0o600 });
+  const brief = (t) => ({
+    before: { total: t.beforeLookup.capturesTotal },
+    afterLookup: { total: t.afterLookup.capturesTotal, origMatch: t.afterLookup.capturesMatchingOriginalAttempt, currMatch: t.afterLookup.capturesMatchingCurrentAttempt, keys: t.afterLookup.captureSchemaKeys },
+    afterTrans: { total: (t.afterOuterBack || t.afterReload).capturesTotal, origMatch: (t.afterOuterBack || t.afterReload).capturesMatchingOriginalAttempt, currMatch: (t.afterOuterBack || t.afterReload).capturesMatchingCurrentAttempt, sameId: t.beforeLookup.attemptId === (t.afterOuterBack || t.afterReload).attemptId },
+  });
+  console.log('NIGHT_103HR_V3_CAPTURES', JSON.stringify({
+    chromium: { back: brief(c.transitions.outerBackReopen), reload: brief(c.transitions.preGradeReload), errs: c.pageErrors.length },
+    webkit: { back: brief(w.transitions.outerBackReopen), reload: brief(w.transitions.preGradeReload), errs: w.pageErrors.length },
+  }));
+} finally {
+  await tlsProxy.close();
+  await study.stop();
+  await bunkiSrv.close();
+}

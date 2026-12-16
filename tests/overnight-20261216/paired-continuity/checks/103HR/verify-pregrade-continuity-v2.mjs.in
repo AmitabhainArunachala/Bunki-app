@@ -1,0 +1,252 @@
+/**
+ * NIGHT-103HR Companion v2 · Genuine In-Frame Detour (`[data-study-exit]` + post-reveal `[data-word]`
+ * lookup & `[data-dictionary-card]`) alongside `run-v1` (which remains 100% untouched).
+ *
+ * Strictly read-only inspection of `window.bunkiSharedStudy.app.read().current.attempt` and
+ * `backend.readProjection()`. NEVER calls snapshotAttempt, backend.submitCommand, or app.showTask.
+ */
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer as createHttpServer } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
+import { extname, join, normalize, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+
+const require = createRequire('@BUNKI_TOOLS@/package.json');
+const { chromium, webkit } = require('playwright-core');
+
+const NIHONGO_ROOT = resolve(process.env.NIHONGO_ROOT || '@STUDY_SOURCE@');
+const WT001 = resolve(process.env.BUNKI_WT || '@BUNKI_001@');
+const BUNKI_SITE = resolve(process.env.KAIRO_SITE_DIR || '');
+const OUT_DIR = resolve(process.env.OUT_DIR || '');
+if (!BUNKI_SITE || !existsSync(join(BUNKI_SITE, 'index.html'))) throw new Error('KAIRO_SITE_DIR required');
+if (!OUT_DIR) throw new Error('OUT_DIR required');
+mkdirSync(OUT_DIR, { recursive: true, mode: 0o700 });
+
+const { startStudyServer } = await import(pathToFileURL(join(NIHONGO_ROOT, 'tests/worker/study-origin-server.mjs')).href);
+const proofHelpers = await import(pathToFileURL(join(WT001, 'tools/support/paired-study-proof.mjs')).href);
+const { connectByLink, connectPayload, studyFrame } = proofHelpers;
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm', '.gz': 'application/gzip', '.webmanifest': 'application/manifest+json',
+  '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.ico': 'image/x-icon',
+};
+
+function startStatic(rootDir) {
+  const server = createHttpServer((req, res) => {
+    const p = decodeURIComponent((req.url || '/').split('?')[0]);
+    const rel = p === '/' ? 'index.html' : p.replace(/^\/+/, '');
+    const file = normalize(join(rootDir, rel));
+    if (!file.startsWith(rootDir) || !existsSync(file) || !statSync(file).isFile()) {
+      res.writeHead(404); res.end('not found'); return;
+    }
+    res.writeHead(200, { 'cache-control': 'no-store', 'content-type': MIME[extname(file)] || 'application/octet-stream' });
+    res.end(readFileSync(file));
+  });
+  return new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(0, '127.0.0.1', () => ok({
+      server, origin: `http://127.0.0.1:${server.address().port}`,
+      close: () => new Promise((done) => { server.closeAllConnections?.(); server.close(done); }),
+    }));
+  });
+}
+
+function startTlsProxy(upstreamHttpUrl) {
+  const keyRun = spawnSync('openssl', ['genpkey', '-algorithm', 'RSA', '-pkeyopt', 'rsa_keygen_bits:2048'], { encoding: 'utf8' });
+  assert.equal(keyRun.status, 0);
+  const certRun = spawnSync(
+    'openssl',
+    ['req', '-new', '-x509', '-key', '/dev/stdin', '-days', '1', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1'],
+    { encoding: 'utf8', input: keyRun.stdout },
+  );
+  assert.equal(certRun.status, 0);
+  const server = createHttpsServer({ key: keyRun.stdout, cert: certRun.stdout }, async (req, res) => {
+    try {
+      const chunks = [];
+      for await (const c of req) chunks.push(c);
+      const body = Buffer.concat(chunks);
+      const headers = { ...req.headers };
+      delete headers.host; delete headers.connection; delete headers['transfer-encoding'];
+      headers['accept-encoding'] = 'identity';
+      const upstream = await fetch(upstreamHttpUrl + req.url, {
+        method: req.method, headers, ...(!['GET', 'HEAD'].includes(req.method) ? { body } : {}), redirect: 'manual',
+      });
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      const outHeaders = Object.fromEntries(upstream.headers);
+      delete outHeaders['content-encoding']; delete outHeaders['content-length'];
+      delete outHeaders['transfer-encoding']; delete outHeaders.connection;
+      res.writeHead(upstream.status, outHeaders);
+      res.end(buf);
+    } catch {
+      if (!res.headersSent) res.writeHead(502);
+      res.end();
+    }
+  });
+  return new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(0, '127.0.0.1', () => ok({
+      server, baseUrl: `https://127.0.0.1:${server.address().port}`,
+      close: () => new Promise((done) => { server.closeAllConnections?.(); server.close(done); }),
+    }));
+  });
+}
+
+function evaluateAttemptContinuity(before, after) {
+  const checks = {
+    attemptIdEqual: Boolean(before.attemptId && after.attemptId && before.attemptId === after.attemptId),
+    taskKeyEqual: Boolean(before.taskKey && after.taskKey && before.taskKey === after.taskKey),
+    installationEqual: before.installation === after.installation,
+    parentEqual: before.parent === after.parent,
+    contentRevisionEqual: before.contentRevision === after.contentRevision,
+    zeroGradesAdded: before.reviewCount === 0 && after.reviewCount === 0,
+    dueCountUnchanged: before.dueCount === after.dueCount,
+  };
+  return { passed: Object.values(checks).every(Boolean), checks };
+}
+
+async function observe(frame) {
+  return frame.evaluate(() => {
+    const ss = window.bunkiSharedStudy;
+    const state = ss.app.read();
+    const cur = state?.current || null;
+    const att = cur?.attempt || null;
+    const proj = ss.backend.readProjection();
+    const task = att?.taskKey ? proj.tasks[att.taskKey] : null;
+    const projKeys = Object.keys(proj).sort();
+    const captureKeys = ['captures', 'lookups', 'observations', 'signals', 'encounters'].filter((k) => k in proj);
+    const captureCounts = Object.fromEntries(captureKeys.map((k) => [k, Array.isArray(proj[k]) ? proj[k].length : Object.keys(proj[k] || {}).length]));
+    return {
+      screen: state?.screen || null,
+      attemptId: att?.id || null,
+      taskKey: att?.taskKey || cur?.entry?.taskKey || null,
+      installation: ss.store?.scope?.installation || null,
+      parent: att?.parent ?? task?.head ?? null,
+      contentRevision: att?.contentRevision ?? cur?.entry?.contentRevision ?? task?.contentRevision ?? null,
+      revealed: Boolean(cur?.revealed),
+      reviewCount: (proj.reviews || []).filter((r) => !r.undoneAt).length,
+      dueCount: Object.values(proj.tasks || {}).filter((t) => t?.module === 'n2').length,
+      projKeys,
+      captureCounts,
+      wordButtons: document.querySelectorAll('[data-passage] [data-word]').length,
+    };
+  });
+}
+
+const hex = (n) => randomBytes(n).toString('hex');
+
+async function openFresh(browser, bunkiOrigin, tlsBaseUrl, study, label) {
+  const learner = `test-103hr2-${label}-${hex(4)}`;
+  const inst = `bunkiweb-${hex(16)}`;
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 844 }, locale: 'ja-JP' });
+  const offOrigin = [];
+  ctx.on('request', (req) => {
+    if (!/^(https?:\/\/127\.0\.0\.1:\d+\/|data:|blob:)/.test(req.url())) offOrigin.push(req.url());
+  });
+  const page = await ctx.newPage();
+  const pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+  const mint = await study.mint(inst, learner);
+  const payload = connectPayload({ code: mint.code, learner, installation: inst, server: tlsBaseUrl, environment: 'dev' });
+  assert.equal((await connectByLink(page, `${bunkiOrigin}/index.html`, payload)).state, 'connected');
+  await page.goto(`${bunkiOrigin}/index.html?deck=n2`, { waitUntil: 'load' });
+  const frame = await studyFrame(page);
+  await frame.locator('[data-start]').waitFor({ state: 'visible', timeout: 15000 });
+  await frame.locator('[data-start]').click();
+  await frame.locator('[data-reveal]').waitFor({ state: 'visible', timeout: 15000 });
+  return { ctx, page, frame, offOrigin, pageErrors };
+}
+
+async function runEngine(engineName, browserType, bunkiOrigin, tlsBaseUrl, study) {
+  const launchOpts = engineName === 'chromium'
+    ? { headless: true, args: ['--ignore-certificate-errors', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost'] }
+    : { headless: true };
+  const browser = await browserType.launch(launchOpts);
+  const rep = { engine: engineName, version: browser.version(), controls: {}, pageErrors: [], offOriginCount: 0 };
+  try {
+    // B1: Post-reveal [data-word] lookup + genuine [data-study-exit] ('today') -> [data-start] (resumeStudy)
+    const s = await openFresh(browser, bunkiOrigin, tlsBaseUrl, study, `${engineName}-B1`);
+    try {
+      const beforeReveal = await observe(s.frame);
+      await s.frame.locator('[data-reveal]').click();
+      await s.page.waitForTimeout(150);
+      const afterReveal = await observe(s.frame);
+
+      // Tap a real [data-word] button inside the revealed passage
+      const wordBtn = s.frame.locator('[data-passage] [data-word]').first();
+      await wordBtn.click();
+      await s.page.waitForTimeout(250);
+      const popoverState = await s.frame.evaluate(() => ({
+        hasFooter: !!document.querySelector('[data-word-sheet-footer]'),
+        hasDictSource: !!document.querySelector('[data-dictionary-source]'),
+        hasDictCardBtn: !!document.querySelector('[data-dictionary-card]'),
+        hasStudyNextBtn: !!document.querySelector('[data-word-action="study-next"]'),
+      }));
+      const afterLookup = await observe(s.frame);
+      await s.page.keyboard.press('Escape');
+      await s.page.waitForTimeout(120);
+
+      // Now genuinely leave the study screen inside the frame via [data-study-exit] (× -> navigate('today') -> pauseStudy)
+      await s.frame.locator('[data-study-exit]').click();
+      await s.page.waitForTimeout(250);
+      const detourScreen = await s.frame.evaluate(() => window.bunkiSharedStudy.app.read().screen);
+      assert.equal(detourScreen, 'today', `expected genuine exit to 'today', got ${detourScreen}`);
+
+      // Resume inside the SAME mounted frame via [data-start] (app.mjs:1009 calls resumeStudy() when parkedStudy != null!)
+      await s.frame.locator('[data-start]').click();
+      await s.page.waitForTimeout(200);
+      const afterResume = await observe(s.frame);
+      assert.equal(afterResume.screen, 'study');
+
+      rep.controls.B1_postRevealLookupAndInFrameExitResume = {
+        beforeReveal,
+        afterReveal,
+        popoverState,
+        afterLookup,
+        detourScreenLeftStudy: detourScreen,
+        afterResume,
+        revealPreservedAfterResume: afterResume.revealed === true,
+        continuityBeforeToAfterLookup: evaluateAttemptContinuity(beforeReveal, afterLookup),
+        continuityAfterRevealToAfterResume: evaluateAttemptContinuity(afterReveal, afterResume),
+      };
+      rep.pageErrors.push(...s.pageErrors);
+      rep.offOriginCount += s.offOrigin.length;
+    } finally { await s.ctx.close(); }
+  } finally { await browser.close(); }
+  return rep;
+}
+
+const bunkiSrv = await startStatic(BUNKI_SITE);
+const study = await startStudyServer({ origins: bunkiSrv.origin, pairLimit: 100000, out: join(OUT_DIR, 'wrangler-srv') });
+const tlsProxy = await startTlsProxy(study.httpUrl);
+try {
+  const chromiumRep = await runEngine('chromium', chromium, bunkiSrv.origin, tlsProxy.baseUrl, study);
+  const webkitRep = await runEngine('webkit', webkit, bunkiSrv.origin, tlsProxy.baseUrl, study);
+  const out = { timestamp: new Date().toISOString(), ticket: 'NIGHT-103HR-v2', engines: { chromium: chromiumRep, webkit: webkitRep } };
+  writeFileSync(join(OUT_DIR, 'pregrade-continuity-v2.json'), JSON.stringify(out, null, 2), { mode: 0o600 });
+  const sum = (r) => {
+    const c = r.controls.B1_postRevealLookupAndInFrameExitResume;
+    return {
+      ver: r.version,
+      popoverOpened: c.popoverState.hasFooter || c.popoverState.hasDictSource,
+      hasDictCardBtn: c.popoverState.hasDictCardBtn,
+      detourScreen: c.detourScreenLeftStudy,
+      resumeAttemptSame: c.continuityAfterRevealToAfterResume.checks.attemptIdEqual,
+      resumeRevealSame: c.revealPreservedAfterResume,
+      resumePassed: c.continuityAfterRevealToAfterResume.passed,
+      captureCountsAfterLookup: c.afterLookup.captureCounts,
+      pageErrors: r.pageErrors.length,
+    };
+  };
+  console.log('NIGHT_103HR_V2_SUMMARY', JSON.stringify({ chromium: sum(chromiumRep), webkit: sum(webkitRep) }));
+} finally {
+  await tlsProxy.close();
+  await study.stop();
+  await bunkiSrv.close();
+}
