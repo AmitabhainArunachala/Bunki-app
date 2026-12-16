@@ -420,14 +420,20 @@ function registerKanjiStrokeHandle(sheet, handle) {
   destroyKanjiSheetResources(sheet);
   activeStrokePlayersBySheet.set(sheet, handle);
   const root = sheet.ownerDocument?.body || sheet.ownerDocument?.documentElement || sheet.parentNode;
+  const page = sheet.ownerDocument?.documentElement;
+  const look = page?.getAttribute('data-theme') || '';
   if (root && typeof MutationObserver === 'function') {
     const observer = new MutationObserver(() => {
       if (!sheet.isConnected) {
         destroyKanjiSheetResources(sheet);
+      } else if ((page?.getAttribute('data-theme') || '') !== look) {
+        // another look: the ink and the ground are painted into the plate, so the plate is made afresh
+        activeStrokeRemountersBySheet.get(sheet)?.();
       }
     });
     try {
       observer.observe(root, { childList: true, subtree: true });
+      if (page) observer.observe(page, { attributes: true, attributeFilter: ['data-theme'] });
       activeStrokeObserversBySheet.set(sheet, observer);
     } catch {
       /* jsdom or non-node parent */
