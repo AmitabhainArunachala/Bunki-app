@@ -64,6 +64,7 @@ export function collectSpeechItems(entries, {allowDynamic = true, maxItems = Inf
 export function createSessionPreloader({
   prefetch,
   has = () => false,
+  verifyCached = null,
   online = () => true,
   canRun = () => true,
   concurrency = 1,
@@ -78,12 +79,15 @@ export function createSessionPreloader({
   onProgress = () => {},
 } = {}) {
   if (typeof prefetch !== 'function') throw new TypeError('prefetch must be a function');
+  // A synchronous has() is only a hint when a verifier is supplied: it may outlive the bytes on disk.
+  const verifier = typeof verifyCached === 'function' ? verifyCached : null;
   const maxConcurrent = Math.max(1, Math.min(4, Number.isInteger(concurrency) ? concurrency : 1));
   const aheadLimit = Math.max(1, Math.min(8, Number.isInteger(lookAheadCount) ? lookAheadCount : 2));
   const fgCooldown = Number.isFinite(foregroundCooldownMs) && foregroundCooldownMs > 0 ? foregroundCooldownMs : 0;
 
   let disposed = false;
   let userPaused = false;
+  let savePaused = false;
   let manualActive = false;
   let hardStop = null;       // null | 'budget-stopped' | 'unpaired' | 'offline'
   let hardReason = null;
@@ -100,7 +104,11 @@ export function createSessionPreloader({
   const completed = new Set();    // keys confirmed ready (cached or fetched)
   const skipped = new Set();      // keys skipped (e.g., 404 not-in-release)
   const failed = new Set();       // keys with transient errors (retryable on resume)
+  // Keys whose device verification failed. Retried (verification only) after failed.clear(),
+  // even when has() now says false, so a restored row can be confirmed without a fetch.
+  const needsVerify = new Set();
   const inFlight = new Map();     // key -> {controller, tier}
+  const verifying = new Map();    // key -> token for a fresh device check (no network budget)
 
   let cachedCount = 0;
   let fetchedCount = 0;
@@ -167,12 +175,12 @@ export function createSessionPreloader({
   function computeState() {
     if (disposed) return 'idle';
     if (hardStop) return hardStop;
-    if (userPaused) return 'paused';
+    if (userPaused || savePaused) return 'paused';
     if (servicePaused) return 'paused';
     const total = dayItems.size;
-    if (total === 0 && lookItems.size === 0 && inFlight.size === 0) return 'idle';
+    if (total === 0 && lookItems.size === 0 && inFlight.size === 0 && verifying.size === 0) return 'idle';
     if (retryAt !== null && retryAt > now()) return 'rate-limited';
-    if (inFlight.size > 0) return 'running';
+    if (inFlight.size > 0 || verifying.size > 0) return 'running';
     if (total > 0 && allPendingDone()) return 'done';
     for (const key of lookItems.keys()) {
       if (!completed.has(key) && !skipped.has(key) && !failed.has(key)) return 'running';
@@ -199,7 +207,7 @@ export function createSessionPreloader({
       skipped: skippedDay,
       failed: failedDay,
       inFlight: inFlight.size,
-      pausedReason: hardReason,
+      pausedReason: savePaused ? 'save-failed' : hardReason,
       retryAt,
     });
   }
@@ -212,8 +220,12 @@ export function createSessionPreloader({
   function nextCandidate() {
     // Tier 1: rolling look-ahead items first (highest priority for immediate seamless study).
     for (const [key, item] of lookItems) {
-      if (completed.has(key) || skipped.has(key) || failed.has(key) || inFlight.has(key)) continue;
+      if (completed.has(key) || skipped.has(key) || failed.has(key) || inFlight.has(key) || verifying.has(key)) continue;
+      // A failed device check is retried as a check, never as a fetch, so an evicted clip is not bought again.
+      if (verifier && needsVerify.has(key)) return {item, tier: 'lookahead', verify: true};
       if (isLocalCached(item)) {
+        // A warm hint only earns a fresh device check; it can no longer report the clip ready by itself.
+        if (verifier) return {item, tier: 'lookahead', verify: true};
         completed.add(key);
         if (dayItems.has(key)) cachedCount += 1;
         lookItems.delete(key);
@@ -223,8 +235,10 @@ export function createSessionPreloader({
     }
     // Tier 2: full day's due/scheduled cards in study order.
     for (const [key, item] of dayItems) {
-      if (completed.has(key) || skipped.has(key) || failed.has(key) || inFlight.has(key)) continue;
+      if (completed.has(key) || skipped.has(key) || failed.has(key) || inFlight.has(key) || verifying.has(key)) continue;
+      if (verifier && needsVerify.has(key)) return {item, tier: 'day', verify: true};
       if (isLocalCached(item)) {
+        if (verifier) return {item, tier: 'day', verify: true};
         completed.add(key);
         cachedCount += 1;
         continue;
@@ -232,6 +246,41 @@ export function createSessionPreloader({
       return {item, tier: 'day'};
     }
     return null;
+  }
+
+  function verifyCandidate(item) {
+    if (!verifier || verifying.has(item.key)) return;
+    const token = {};
+    verifying.set(item.key, token);
+    Promise.resolve().then(() => verifier(item.target, item.speechInput)).then(ok => {
+      if (verifying.get(item.key) !== token) return;
+      verifying.delete(item.key);
+      if (disposed) return;
+      if (ok === true) {
+        needsVerify.delete(item.key);
+        completed.add(item.key);
+        lookItems.delete(item.key);
+        if (dayItems.has(item.key)) cachedCount += 1;
+      } else {
+        // The hint was stale or the check could not read usable bytes. Never buy a replacement automatically;
+        // the day item (or a promoted look-ahead item) stays queued for an explicit resume, which retries only
+        // this verification even if has() has since turned false.
+        needsVerify.add(item.key);
+        failed.add(item.key);
+        savePaused = true;
+        abortAll();
+      }
+      pump();
+    }, () => {
+      if (verifying.get(item.key) !== token) return;
+      verifying.delete(item.key);
+      if (disposed) return;
+      needsVerify.add(item.key);
+      failed.add(item.key);
+      savePaused = true;
+      abortAll();
+      pump();
+    });
   }
 
   function rateLimitWaitUntil(at) {
@@ -315,7 +364,7 @@ export function createSessionPreloader({
   }
 
   function pump() {
-    if (disposed || userPaused || hardStop || servicePaused) { emit(); return; }
+    if (disposed || userPaused || savePaused || hardStop || servicePaused) { emit(); return; }
     if (!manualActive && !canRun()) { emit(); return; }
     if (!online()) {
       if (dayItems.size > 0 || lookItems.size > 0) {
@@ -334,10 +383,21 @@ export function createSessionPreloader({
       return;
     }
 
+    // An unsettled device check holds the queue: never start a new background prefetch or duplicate
+    // verification until it settles, or a re-entrant pump could skip past the clip being checked.
+    if (verifying.size > 0) { emit(); return; }
+
     let launched = false;
     while (inFlight.size < maxConcurrent) {
       const candidate = nextCandidate();
       if (!candidate) break;
+      const {item, tier} = candidate;
+      if (candidate.verify) {
+        // The device check is local, so it does not wait for the network budget. One at a time keeps the queue
+        // ordered and makes a stale hint pause before any later card is fetched.
+        verifyCandidate(item);
+        break;
+      }
       const at = now();
       const waitUntil = rateLimitWaitUntil(at);
       if (waitUntil !== null && waitUntil > at) {
@@ -345,7 +405,6 @@ export function createSessionPreloader({
         break;
       }
       if (inFlightWouldExceedBudget()) break;
-      const {item, tier} = candidate;
       const controller = new AbortController();
       const flight = {controller, tier, abortedLocally: false};
       inFlight.set(item.key, flight);
@@ -357,7 +416,15 @@ export function createSessionPreloader({
           if (inFlight.get(item.key) === flight) inFlight.delete(item.key);
           if (disposed) return;
           if (reply?.ok === true) {
-            completed.add(item.key);
+            // Count the actual request below even if the device refused the
+            // write. Stop preparation until explicit resume. Never auto-rebuy.
+            if (reply.offlineReady === false) {
+              failed.add(item.key);
+              savePaused = true;
+              abortAll();
+            } else {
+              completed.add(item.key);
+            }
             lookItems.delete(item.key);
             if (reply.cache === 'local') {
               if (dayItems.has(item.key)) cachedCount += 1;
@@ -404,6 +471,7 @@ export function createSessionPreloader({
       if (manual) {
         manualActive = true;
         userPaused = false;
+        savePaused = false;
         servicePaused = false;
         if (hardStop === 'offline' && online()) { hardStop = null; hardReason = null; }
         failed.clear();
@@ -412,7 +480,7 @@ export function createSessionPreloader({
       for (const item of Array.isArray(items) ? items : []) {
         if (!item?.key || dayItems.has(item.key)) continue;
         dayItems.set(item.key, item);
-        if (!completed.has(item.key) && isLocalCached(item)) {
+        if (!verifier && !completed.has(item.key) && isLocalCached(item)) {
           completed.add(item.key);
           cachedCount += 1;
           addedCached += 1;
@@ -431,7 +499,7 @@ export function createSessionPreloader({
         if (!item?.key) continue;
         count += 1;
         if (completed.has(item.key) || skipped.has(item.key) || failed.has(item.key)) continue;
-        if (isLocalCached(item)) {
+        if (!verifier && isLocalCached(item)) {
           completed.add(item.key);
           if (dayItems.has(item.key)) cachedCount += 1;
           continue;
@@ -509,6 +577,7 @@ export function createSessionPreloader({
     resume() {
       if (disposed) return snapshot();
       userPaused = false;
+      savePaused = false;
       servicePaused = false;
       manualActive = true;
       failed.clear();
@@ -528,6 +597,8 @@ export function createSessionPreloader({
       clearCooldown();
       abortAll();
       inFlight.clear();
+      verifying.clear();
+      needsVerify.clear();
       dayItems.clear();
       lookItems.clear();
     },

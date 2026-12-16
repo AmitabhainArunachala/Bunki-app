@@ -351,6 +351,11 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       }else if(snap.state==='rate-limited'){
         ja=`音声準備 ${snap.ready}/${snap.total}（速度調整中…）`;en=`Audio ${snap.ready}/${snap.total} (pacing…)`;
         btnJa='一時停止';btnEn='Pause';btnMode='pause';
+      }else if(snap.state==='paused'&&snap.pausedReason==='save-failed'&&snap.total>0){
+        ja=`音声の保存を確認できませんでした（${snap.ready}/${snap.total}）`;en=`Couldn't confirm audio was saved (${snap.ready}/${snap.total})`;
+        btnJa='再開';btnEn='Resume';btnMode='resume';
+      }else if(snap.state==='done'&&snap.ready<snap.total){
+        ja=`準備済みの音声 ${snap.ready}/${snap.total}`;en=`Audio prepared for ${snap.ready} of ${snap.total}`;
       }else if(snap.state==='done'&&snap.total>0){
         ja=`今日の音声を準備済み（${snap.ready}/${snap.total}）`;en=`Today's audio ready (${snap.ready}/${snap.total})`;
       }else if(snap.state==='paused'&&snap.total>0){
@@ -388,6 +393,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     audioPreloader=createSessionPreloader({
       prefetch:(target,input,opts)=>win.nihongoSpeak.prefetch(target,input,opts),
       has:(target,input)=>win.nihongoSpeak.has?.(target,input)===true,
+      ...(typeof win.nihongoSpeak?.verifyCached==='function'?{verifyCached:(target,input)=>win.nihongoSpeak.verifyCached(target,input)}:{}),
       online,
       canRun:()=>speakOnReveal&&!disposed&&!updateBoundary?.held,
       concurrency:1,
@@ -1475,29 +1481,42 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // plain line, as a press of P always did.
   function paintSpeakReader(session,state,code){
     if(!session)return;
-    if(state==='error'&&speakReader===session&&!disposed&&screen==='study'&&current?.entry?.taskKey===session.cardKey&&
-       !session.played&&!session.recovery&&typeof win.nihongoSpeak?.local==='function'){
-      // A missing headword must not strand an already recorded answer passage.
-      // Never replay the beginning after a partial read or after changing faces.
-      const back=current.revealed&&session.face==='back'&&session.sentences[0]?.part==='word';
-      const whole=back?session.sentences.find(row=>row.whole):null;
-      const item=whole?{...whole,originalError:code}:!current.revealed&&!session.sentences[0]?.whole?
-        savedFrontPassage(current.entry,session,code):null;
-      if(item){
-        // Reuse the usual pause/resume and re-render path with a single
-        // range covering the recorded passage. The next press retries normally.
-        session.recovery=item;
-        session.sentences=[item];
-        session.queue.start(session.sentences,0);
-        return;
-      }
-    }
+    if(state==='error'&&recoverSavedRead(session,code))return;
     if(state==='error'&&speakReader===session&&!disposed&&screen==='study')cardSpeakFailure(typeof code==='string'?code:'speak-failed',false);
     // N7 fix 1 (F3): a read held where it is because the browser refused its start (on a resume or a clip's first play)
     // says so (C10) and shows paused; his next press takes it up again at the same place.
     if(state==='paused'&&typeof code==='string'&&code&&speakReader===session&&!disposed&&screen==='study')cardSpeakFailure(code,false);
     if(state==='paused')speechLight.redraw();
     paintCardAudio();
+  }
+  // A read tried from kept clips can fail at its first item because the card's headword is not kept while the answer
+  // passage is. A missing headword must not strand that passage. The approved visible passage is asked from the device,
+  // whole or as the older set of sentence clips; the queue validates every clip of the form before any of it sounds.
+  // A cold index can miss the older set, so the other approved form is tried once more. Nothing is replayed after a
+  // partial read, after a face change or for a different answer, and no recovery request leaves the device.
+  function recoverSavedRead(session,code){
+    if(!session||disposed||speakReader!==session||screen!=='study'||current?.entry?.taskKey!==session.cardKey||
+       session.played||(session.recovery&&!session.recovery.alternate)||typeof win.nihongoSpeak?.local!=='function')return false;
+    const back=!!current.revealed&&session.face==='back'&&session.originalItems?.[0]?.part==='word';
+    const target=back?cardSpeakTarget(current.entry):null;
+    const visible=!!target&&!!session.text&&normaliseSpeechText(target.text)===normaliseSpeechText(session.text);
+    const front=!current.revealed&&!session.sentences[0]?.whole?
+      savedFrontPassage(current.entry,session,code):null;
+    let saved=null,alternate=null;
+    if(visible&&session.recovery){
+      saved=session.recovery.alternate;
+    }else if(visible){
+      const parts=session.originalItems.filter(row=>row.part==='passage').map(row=>({...row,originalError:code}));
+      const whole=[{part:'passage',text:target.text,start:0,end:session.text.length,whole:true,originalError:code}];
+      const grouped=session.sentences.some(row=>row.whole);
+      saved=grouped?whole:parts;
+      if(parts.length>1)alternate=grouped?parts:whole;
+    }else if(front)saved=[front];
+    if(!saved?.length)return false;
+    session.recovery={clips:null,alternate};
+    session.sentences=saved;
+    session.queue.start(session.sentences,0);
+    return true;
   }
   function readState(session=speakReader){
     if(!session)return 'idle';
@@ -1822,7 +1841,19 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const queue=createSpeechQueue({
       // A rejected opening request must not launch two more requests.
       fetchClip:(sentence,index,signal)=>{
-        if(sentence===session.recovery)return savedReadClip(session,sentence);
+        if(session.recovery){
+          // Validate the entire saved set before playing any part of it.
+          // The queue still owns cancellation, pause, rate and highlighting.
+          session.recovery.clips??=(async()=>{
+            const clips=[];
+            for(const row of session.sentences){
+              if(speakReader!==session||disposed)throw new Error('stopped');
+              clips.push(await savedReadClip(session,row));
+            }
+            return clips;
+          })();
+          return session.recovery.clips.then(clips=>clips[index]);
+        }
         return session.request(index,signal,()=>speakClip(session.voiceKey,sentence,session.profile,{keep:true}));
       },
       player:queuePlayer(),
@@ -1944,6 +1975,10 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const c=current;
     if(disposed||screen!=='study'||!c?.revealed||c.entry.taskKey!==session.cardKey){paintCardAudio();return;}
     session.kept=false;
+    // The first item the kept read asks can be the missing headword, while the answer passage is kept whole or as its
+    // older sentence clips. Try that saved read before the card's whole clip; when there is no approved local option
+    // the whole clip still answers, as it did.
+    if(recoverSavedRead(session,code))return;
     if(readFailure({kept:true,played:false,cardClip:answerClip(c).ready})==='clip'){if(sharedAudioDeclared)playSharedAudio(c);else playCardSpeak(c);return;}
     cardSpeakFailure(typeof code==='string'?code:'speak-failed',false);paintCardAudio();
   }

@@ -14,7 +14,8 @@ export function watchWordPopover(node, anchorFor, obstaclesFor, initialWord = nu
       const rect = anchor.getBoundingClientRect();
       if (rect.width && rect.height) {
         const readings = [...(anchor.closest('ruby') ?? anchor).querySelectorAll('.ruby-reading')].map(n => n.getBoundingClientRect());
-        lastWord = {left:rect.left,top:Math.min(rect.top,...readings.map(r => r.top)),bottom:Math.max(rect.bottom,...readings.map(r => r.bottom))};
+        const right = rect.right ?? (rect.left + (rect.width ?? 0));
+        lastWord = {left:rect.left,right:Math.max(right,...readings.map(r => r.right)),top:Math.min(rect.top,...readings.map(r => r.top)),bottom:Math.max(rect.bottom,...readings.map(r => r.bottom))};
       }
     }
     if (!win.matchMedia('(min-width:900px)').matches) {
@@ -29,19 +30,47 @@ export function watchWordPopover(node, anchorFor, obstaclesFor, initialWord = nu
     set('max-width', Math.max(0, rightEdge - leftEdge) + 'px');
     const width = node.getBoundingClientRect().width;
     const left = Math.max(leftEdge, Math.min(lastWord.left, rightEdge - width));
-    const below = {top:Math.max(topEdge,lastWord.bottom + 8),bottom:bottomEdge};
-    const above = {top:topEdge,bottom:Math.min(bottomEdge,lastWord.top - 8)};
-    for (const obstacle of obstaclesFor()) {
-      if (!obstacle.getClientRects().length) continue;
-      const r = obstacle.getBoundingClientRect();
-      if (r.right <= left || r.left >= left + width) continue;
-      if (r.bottom > below.top && r.top < below.bottom) below.bottom = Math.min(below.bottom,r.top - 8);
-      if (r.top < above.bottom && r.bottom > above.top) above.top = Math.max(above.top,r.bottom + 8);
-    }
     const room = area => Math.max(0,Math.floor(area.bottom - area.top));
     const style = win.getComputedStyle(node), border = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
     const natural = node.scrollHeight + border + padding[0] + padding[1] - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-    const area = natural <= room(below) ? below : natural <= room(above) ? above : room(below) >= room(above) ? below : above;
+    // The word and every control across the card split the viewport into free vertical strips. Merge their 8px
+    // margins first so overlapping blockers cannot invent extra gaps or empty fragments.
+    const blocked = [];
+    const block = r => {
+      const right = r.right ?? (r.left + 1);
+      if (!(right > left && r.left < left + width) || !(right > r.left) || !(r.bottom > r.top)) return;
+      const top = Math.max(topEdge,r.top - 8), bottom = Math.min(bottomEdge,r.bottom + 8);
+      if (bottom > top) blocked.push({top,bottom});
+    };
+    block(lastWord);
+    for (const obstacle of obstaclesFor()) {
+      if (obstacle.getClientRects().length) block(obstacle.getBoundingClientRect());
+    }
+    blocked.sort((a,b) => a.top - b.top);
+    const free = [];
+    let cursor = topEdge;
+    for (const r of blocked) {
+      if (r.top > cursor) free.push({top:cursor,bottom:r.top});
+      cursor = Math.max(cursor,r.bottom);
+    }
+    if (cursor < bottomEdge) free.push({top:cursor,bottom:bottomEdge});
+    const belowTop = Math.max(topEdge,lastWord.bottom + 8);
+    const aboveBottom = Math.min(bottomEdge,lastWord.top - 8);
+    let side = null, area = null;
+    for (const strip of free) {
+      if (strip.top <= belowTop && belowTop < strip.bottom && natural <= strip.bottom - belowTop) {
+        side = 'below'; area = {top:belowTop,bottom:strip.bottom}; break;
+      }
+    }
+    if (!side) for (const strip of free) {
+      if (strip.top < aboveBottom && aboveBottom <= strip.bottom && natural <= aboveBottom - strip.top) {
+        side = 'above'; area = {top:strip.top,bottom:aboveBottom}; break;
+      }
+    }
+    if (!side) {
+      for (const strip of free) if (room(strip) && (!area || room(strip) > room(area))) area = strip;
+    }
+    if (!area) return;
     const available = room(area);
     // Very short windows scroll the contents instead of covering controls.
     const pad = Math.max(0,(available - border) / 4);
@@ -50,7 +79,7 @@ export function watchWordPopover(node, anchorFor, obstaclesFor, initialWord = nu
     set('max-height', available + 'px');
     set('right','auto'); set('bottom','auto'); set('left',left + 'px');
     const height = node.getBoundingClientRect().height;
-    set('top',(area === below ? area.top : area.bottom - height) + 'px');
+    set('top',(side === 'below' ? area.top : side === 'above' ? area.bottom - height : area.top) + 'px');
   }
   const observer = win.ResizeObserver ? new win.ResizeObserver(schedule) : null;
   observer?.observe(node);
