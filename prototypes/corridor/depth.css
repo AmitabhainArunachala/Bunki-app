@@ -1324,6 +1324,7 @@ html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data
    ===================================================================================== */
 html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) body:not(.zen):not([data-view='drift']) :is(#app > .chrome, #app > .scale-thread, .primary-tabs) {
   background: var(--print-paper);
+  border-color: color-mix(in srgb, var(--ink) 16%, var(--print-paper));
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }

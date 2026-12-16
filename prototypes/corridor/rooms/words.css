@@ -270,7 +270,7 @@ html:is([data-room='search'], [data-room='word-web']) .ww-leaving .ww-fam.ww-cho
 /* ---- the word-web room (thesaurus view) ---- */
 html[data-room='word-web'] .ww-room-title { padding-top: 3px; margin-bottom: var(--space-2, 8px); }
 html[data-room='word-web'] .ww { margin-top: var(--space-3, 12px); }
-html[data-room='word-web'] #app > main > h2.thes-title { margin-top: var(--space-8, 48px); padding-top: var(--space-6, 32px); border-top: var(--stroke-hairline) solid var(--color-edge-strong); }
+html[data-room='word-web'] #app > main > h2.thes-title { margin-top: var(--space-8, 48px); padding-top: 64px; border-top: var(--stroke-hairline) solid var(--color-edge-strong); }
 html:is([data-room='search'], [data-room='word-web']) .ww-quiet :is(.ww-wire, .ww-node, .ww-c-glyph) { animation: none; }
 html[data-room='word-web'] .ww-eyebrow { display: none; }
 body:not(.ui-bi) .ww-n-word.ww-rel .ww-cap { font-style: normal; }
