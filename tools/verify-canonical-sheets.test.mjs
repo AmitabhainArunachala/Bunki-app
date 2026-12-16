@@ -2125,12 +2125,20 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
     expect(prior.anchor).toBe(historical);
     expect(prior.changes).toHaveLength(12);
 
-    // The prior import is historical. Only the complete CSS successor may be active.
+    // Keep the CSS approval immutable. Only the matched PWA import may be active.
     const cssBytes = readFileSync(join(REPO, 'tools/fixtures/shared-study-css-20261217.json'));
     expect(createHash('sha256').update(cssBytes).digest('hex')).toBe(
       'd956d8671c7b9e61242dc2de7fc3d8d75e8213e7eff3b367be886c5cbcabaa21',
     );
-    const review = JSON.parse(cssBytes);
+    const css = JSON.parse(cssBytes);
+    expect(css.anchor).toBe(historical);
+    expect(css.changes).toHaveLength(13);
+
+    const pwaBytes = readFileSync(join(REPO, 'tools/fixtures/shared-study-pwa-20261217.json'));
+    expect(createHash('sha256').update(pwaBytes).digest('hex')).toBe(
+      'b3ba6d3fb08552c70ee9fbefdb8019c47c63dff07d16d468972a528116a1d40a',
+    );
+    const review = JSON.parse(pwaBytes);
     expect(review.anchor).toBe(historical);
     expect(review.changes).toHaveLength(13);
     const currentPin = JSON.parse(

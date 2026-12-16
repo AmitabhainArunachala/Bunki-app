@@ -255,3 +255,74 @@ test('the Study CSS import keeps every prior approval except its five reviewed p
     assert.throws(() => check(rejected, good), /working tree differs/);
   }
 });
+
+test('PWA refresh replaces four import records and keeps every engine and host byte approved', () => {
+  const prior = readFileSync(new URL('fixtures/shared-study-css-20261217.json', import.meta.url));
+  const active = readFileSync(new URL('fixtures/shared-study-pwa-20261217.json', import.meta.url));
+  assert.equal(digest(prior), 'd956d8671c7b9e61242dc2de7fc3d8d75e8213e7eff3b367be886c5cbcabaa21');
+  assert.equal(digest(active), 'b3ba6d3fb08552c70ee9fbefdb8019c47c63dff07d16d468972a528116a1d40a');
+  const css = JSON.parse(prior);
+  const pwa = JSON.parse(active);
+  assert.equal(pwa.anchor, '7ab20f51ee1fa29f4f02da397b3ef39df187d5ee');
+  assert.equal(css.anchor, pwa.anchor);
+  assert.equal(css.sourceCommit, 'e527b4695f1cc6ad7778429fdd44c352b5345352');
+  assert.equal(pwa.sourceCommit, 'f0900f4d01eb2bba8528b6c6fc9f494000bdc05b');
+  assert.equal(
+    pwa.closureSha256,
+    'bf2ee447d9a0cdca3efeb7dbfd6a149a23612497e54df491fd32fc48053a51d9',
+  );
+  assert.equal(css.changes.length, 13);
+  assert.equal(pwa.changes.length, 13);
+  const changed = [];
+  for (const [index, row] of pwa.changes.entries()) {
+    const prev = css.changes[index];
+    assert.equal(row.path, prev.path);
+    assert.equal(row.before, prev.before);
+    if (row.after === prev.after) {
+      assert.deepEqual(row, prev);
+    } else {
+      assert.notEqual(row.sha256, prev.sha256);
+      changed.push(row.path);
+    }
+  }
+  assert.deepEqual(changed, [
+    'prototypes/corridor/contracts/learner-state/w4-engine-shape.json',
+    'prototypes/corridor/vendor/shared-study-engine/engine-manifest.json',
+    'scripts/shared-study-pin.json',
+    'scripts/shared-study-release.json',
+  ]);
+
+  // Use the real guard for every stale subset, including all four old records together.
+  const raw = (rows) =>
+    rows
+      .map((row) => ':100644 100644 ' + row.before + ' ' + row.after + ' M\t' + row.path + '\n')
+      .join('');
+  const good = raw(pwa.changes);
+  assert.equal(digest(good), '0d3d6e68f4235f3ffd469f7675386218865d50607f124dcca4845d45b241b7ff');
+  const tree = pwa.changes
+    .map((row) => '100644 blob ' + row.before + '\t' + row.path + '\0')
+    .join('');
+  const check = (work, index) =>
+    assertStudySuccessor({
+      changes: pwa.changes,
+      tree,
+      work,
+      index,
+      others: '',
+      read: () => assert.fail('unexpected byte read'),
+    });
+  const mixtures = new Set();
+  for (let mask = 1; mask < 1 << changed.length; mask++) {
+    const mixed = pwa.changes.map((row, index) => {
+      const bit = changed.indexOf(row.path);
+      return bit >= 0 && mask & (1 << bit) ? css.changes[index] : row;
+    });
+    const bad = raw(mixed);
+    mixtures.add(bad);
+    assert.throws(() => check(bad, bad), /index differs/);
+    assert.throws(() => check(good, bad), /index differs/);
+    assert.throws(() => check(bad, good), /working tree differs/);
+  }
+  assert.equal(mixtures.size, 15);
+  assert.ok(mixtures.has(raw(css.changes)));
+});
