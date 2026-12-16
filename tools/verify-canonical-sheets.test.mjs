@@ -2043,13 +2043,13 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
     expect(clijFiles).toEqual(['prototypes/corridor/study-engine-adapter.mjs']);
 
     // Keep the original boundary for the release, hosts and every vendor file.
-    // The named study import changes exactly 9 modules and its generated manifest.
+    // The named study import changes exactly 11 modules and its generated manifest.
     // Compare every changed path, Git mode and full blob ID. Any additional edit fails.
     const importBytes = readFileSync(
       join(REPO, 'tools/fixtures/shared-study-import-20261216.json'),
     );
     expect(createHash('sha256').update(importBytes).digest('hex')).toBe(
-      '7251031a1917088ba4ac16b40621ffcd90775a101927d5bb2f253791f1dfb26e',
+      'dba19fa51a16a154019f53f7128f85d0cf46e5bfc9151598905a15c74310b3c9',
     );
     const approved = JSON.parse(importBytes);
     const pin = JSON.parse(readFileSync(join(REPO, 'scripts/shared-study-pin.json'), 'utf8'));
@@ -2087,7 +2087,7 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       ).trim();
       return `:100644 100644 ${before} ${blob} M\t${path}`;
     });
-    expect(expected).toHaveLength(10);
+    expect(expected).toHaveLength(12);
     expect(baseDiff).toBe(expected.join('\n') + '\n');
 
     const runtimeLines = readFileSync(join(CORRIDOR, 'shared-study-runtime.mjs'), 'utf8')
