@@ -1296,7 +1296,17 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const at=now();
     let today=null;
     try{today=backend.todayAllowance?.();if(!today||!Number.isFinite(today.startsAt)||!Number.isFinite(today.endsAt))today=dayBounds(at,backend.readProjection().settings.learnerTimezone);}catch{return null;}
-    if(!today||saved.savedAt<today.startsAt||saved.savedAt>=today.endsAt||saved.savedAt>at)return null;
+    if(!today||saved.savedAt>=today.endsAt||saved.savedAt>at)return null;
+    if(saved.savedAt>=today.startsAt)return saved;
+    // Only a revealed review already due at save can bridge a short interruption at learner midnight.
+    if(at-saved.savedAt>300000||!saved.revealed||saved.practice||saved.learnAhead||saved.session!=null||attempt.session!=null)return null;
+    const context=saved.reviewContext;
+    if(!context?.learner||context.learner!==backend.learner||!context.installation||context.installation!==backend.installation)return null;
+    if(!context.timezone||context.timezone!==today.timezone)return null;
+    const previous=dayBounds(saved.savedAt,today.timezone);
+    if(previous.endsAt!==today.startsAt||previous.day!==context.day)return null;
+    const projection=backend.readProjection(),card=projection.tasks[taskKey]?.card,due=Date.parse(card?.due);
+    if(!projection.introductions[taskKey]||!card||card.state===0||!Number.isFinite(due)||due>saved.savedAt)return null;
     return saved;
   }
   function readPendingAttempt(taskKey,{practice=false,learnAhead=false}={}){
@@ -1372,10 +1382,13 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     // The same-window slot belongs to the valid parked scored attempt; explicit practice must not replace it.
     if(c.attempt.mode==='practice'&&validParkedScoredAttempt())return;
     try{
+      const ordinary=c.revealed&&!customRun&&c.attempt.mode==='scored'&&!c.attempt.learnAhead&&c.attempt.session==null
+        &&backend.readProjection().introductions?.[c.entry.taskKey]&&boundaryQueue.includes(c.entry.taskKey);
       storage.setItem(pendingAttemptKey(),JSON.stringify({
         v:1,taskKey:c.entry.taskKey,attempt:c.attempt,revealed:Boolean(c.revealed),
         thinkMs:c.revealed&&Number.isFinite(c.thinkMs)&&c.thinkMs>=0?c.thinkMs:null,
         practice:c.attempt.mode==='practice',learnAhead:Boolean(c.attempt.learnAhead),savedAt:now(),
+        reviewContext:ordinary?{learner:backend.learner,installation:backend.installation,...c.studyDay}:undefined,
       }));
     }catch{}
   }
