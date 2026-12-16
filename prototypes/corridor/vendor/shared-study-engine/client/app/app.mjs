@@ -809,6 +809,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   function pauseStudy(next){
     if(updateBoundary?.held)return;
     if(!current||current.committed||boundaryPreparation)return message('保存を確認してから移動してください。失敗した場合は再試行できます。');
+    savePendingScroll();
     stopTrialAudio();stopSpeakReader();stopWordSpeech();setStudyMenu(false);closePopover();current.timer.pause();if(!current.revealed)current.hesitation?.markSuspended();
     parkedStudy={current,customRun,activeSession,boundaryQueue,boundaryNotice,sessionShown,module,scroll:main.querySelector('[data-card]')?.scrollTop??0};
     current=null;customRun=null;activeSession=null;screen=next;render();main.focus({preventScroll:true});
@@ -1204,13 +1205,59 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   }
   // The Mac shell keeps appearance in its own bridge; pre-grade state must stay synchronous and same-window there.
   // A native failure is not a reason to fall back to the appearance adapter or the web's localStorage.
+  function pendingSessionStorage(){
+    try{const storage=win.sessionStorage;return storage&&typeof storage.getItem==='function'&&typeof storage.setItem==='function'?storage:null;}catch{return null;}
+  }
   function pendingAttemptStorage(){
     let native=false;
     try{native=win.nihongoAppearancePreferences!==undefined&&win.nihongoAppearancePreferences!==null;}catch{native=true;}
-    if(native){
-      try{const storage=win.sessionStorage;return storage&&typeof storage.getItem==='function'&&typeof storage.setItem==='function'?storage:null;}catch{return null;}
-    }
+    if(native)return pendingSessionStorage();
     return preferences&&typeof preferences.getItem==='function'&&typeof preferences.setItem==='function'?preferences:null;
+  }
+  // Only the window owns the reading position. On native the same slot also holds the attempt.
+  let scrollRestore=null;
+  function pendingScrollCard(c){
+    if(disposed||screen!=='study'||current!==c||!c?.revealed||c.committed||c.stale||c.attempt.mode!=='scored'||c.attempt.session!=null)return null;
+    const card=main.querySelector('[data-card]'),view=cardViews.get(card);
+    return card?.isConnected&&view?.current===c&&view.revealed?card:null;
+  }
+  function readPendingScroll(taskKey,attemptId){
+    try{
+      const scroll=JSON.parse(pendingSessionStorage()?.getItem(pendingAttemptKey())??'null')?.scroll;
+      if(scroll?.attemptId===attemptId&&scroll.taskKey===taskKey&&Number.isFinite(scroll.top)&&scroll.top>=0)return scroll.top;
+    }catch{}
+    return null;
+  }
+  function savePendingScroll(){
+    const c=current,card=pendingScrollCard(c);
+    if(!card)return;
+    const top=card.scrollTop===0&&scrollRestore?.current===c?scrollRestore.top:card.scrollTop;
+    if(!Number.isFinite(top)||top<0)return;
+    const storage=pendingSessionStorage();
+    if(!storage)return;
+    const saved=readPendingScoredRecord();
+    if(!saved?.revealed||saved.attempt.id!==c.attempt.id||saved.taskKey!==c.entry.taskKey)return;
+    try{
+      const record=storage===pendingAttemptStorage()?saved:{};
+      record.scroll={attemptId:c.attempt.id,taskKey:c.entry.taskKey,top};
+      storage.setItem(pendingAttemptKey(),JSON.stringify(record));
+    }catch{}
+  }
+  function cancelPendingScroll(){
+    if(scrollRestore)win.cancelAnimationFrame(scrollRestore.frame);
+    scrollRestore=null;
+  }
+  function restorePendingScroll(c,top){
+    if(!top)return;
+    const pending=scrollRestore={current:c,top};
+    pending.frame=win.requestAnimationFrame(()=>{
+      if(scrollRestore!==pending)return;
+      scrollRestore=null;
+      const card=pendingScrollCard(c);
+      if(!card||card.scrollTop!==0)return;
+      const max=card.scrollHeight-card.clientHeight;
+      if(Number.isFinite(max)&&max>0)card.scrollTop=Math.min(top,max);
+    });
   }
   function validPendingAttempt(saved,taskKey,{practice=false,learnAhead=false}={}){
     if(!saved||typeof saved!=='object'||Array.isArray(saved)||saved.v!==1)return null;
@@ -1241,7 +1288,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       return raw?validPendingAttempt(JSON.parse(raw),taskKey,{practice,learnAhead}):null;
     }catch{return null;}
   }
-  // A same-window scored envelope keeps its own learn-ahead and saved session; never assume the ordinary flags.
+  // A same-window scored envelope keeps its own learn-ahead; a saved session is never ordinary evidence.
   function readPendingScoredRecord(){
     const storage=pendingAttemptStorage();
     if(!storage?.getItem)return null;
@@ -1253,21 +1300,22 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     }catch{return null;}
   }
   // The authoritative restore and the current eligible queue decide whether that scored envelope is still usable.
+  // A learned-ahead step only survives when the ordinary next-card policy still selects it.
   function pendingScoredEntry(saved){
     const find=entries=>entries?.find(entry=>entry.taskKey===saved.taskKey)??null;
     try{
-      let entry=find(backend.queue());
-      if(!entry&&saved.learnAhead)entry=find(backend.queue({learningOnly:true}));
-      if(!entry&&saved.attempt.session&&typeof backend.customSession==='function')
-        entry=find(backend.customSession({...saved.attempt.session,untilDone:true}).entries);
-      return entry;
+      const entry=find(backend.queue());
+      if(entry)return entry;
+      if(!saved.learnAhead)return null;
+      const next=nextRapidFireStudy(backend,module,now());
+      return next?.early===true&&next.entry?.taskKey===saved.taskKey?next.entry:null;
     }catch{return null;}
   }
   function pendingScoredAttempt(){
     const saved=readPendingScoredRecord();
     if(!saved||typeof backend.restoreAttempt!=='function')return null;
     try{
-      if(!backend.restoreAttempt(saved.attempt,{practice:false,learnAhead:saved.learnAhead,taskKey:saved.taskKey,session:saved.attempt.session??null}))return null;
+      if(!backend.restoreAttempt(saved.attempt,{practice:false,learnAhead:saved.learnAhead,taskKey:saved.taskKey,session:null}))return null;
       return pendingScoredEntry(saved)?saved:null;
     }catch{return null;}
   }
@@ -1275,10 +1323,28 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const saved=pendingScoredAttempt();
     return saved&&saved.revealed===true?saved:null;
   }
-  // Even a consumed or suspended scored envelope still proves the practice was a detour, not an ordinary practice front.
+  // A consumed, suspended, buried or remotely graded envelope still proves the practice was a
+  // detour; a malformed or unrelated record is ordinary practice data and must not retire it.
   function pendingScoredDetour(){
     const saved=readPendingScoredRecord();
-    return saved&&saved.revealed===true?saved:null;
+    if(!saved||saved.revealed!==true||saved.attempt.session!=null)return null;
+    let task,projection;
+    try{
+      projection=backend.readProjection();task=projection.tasks?.[saved.taskKey];
+      const a=saved.attempt,moduleMatches=a.module===task?.module||(a.module&&task?.module&&typeof a.module==='object'&&typeof task.module==='object'&&JSON.stringify(a.module)===JSON.stringify(task.module));
+      if(!task||task.contentRevision!==a.contentRevision||!moduleMatches)return null;
+      if(!Number.isSafeInteger(a.base)||a.base<0||a.base>projection.appliedSeq)return null;
+      if(!a.hesitation||typeof a.hesitation!=='object'||Array.isArray(a.hesitation))return null;
+    }catch{return null;}
+    let restored=false;
+    try{restored=!!backend.restoreAttempt(saved.attempt,{practice:false,learnAhead:saved.learnAhead,taskKey:saved.taskKey,session:null});}catch{}
+    if(!restored){
+      const attempt=saved.attempt,previous=projection.effects?.[task.head]?.before?.[saved.taskKey];
+      const consumed=Object.keys(projection.attempts??{}).some(key=>key.slice(key.indexOf('|')+1)===attempt.id);
+      if(!consumed&&previous?.head!==attempt.parent)return null;
+    }
+    clearPendingAttempt(saved.taskKey,saved.attempt.id);
+    return saved;
   }
   function savePendingAttempt(c=current){
     const storage=pendingAttemptStorage();
@@ -1303,15 +1369,21 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       }
       if(typeof storage.removeItem==='function')storage.removeItem(pendingAttemptKey());
       else if(typeof storage.setItem==='function')storage.setItem(pendingAttemptKey(),'');
+      const session=pendingSessionStorage();
+      if(session&&session!==storage&&readPendingScroll(taskKey,attemptId)!==null)session.removeItem?.(pendingAttemptKey());
     }catch{}
   }
   function loadPendingAttempt(taskKey,{practice=false,learnAhead=false}={}){
     const saved=readPendingAttempt(taskKey,{practice,learnAhead});
     if(!saved||typeof backend.restoreAttempt!=='function')return null;
+    // An ordinary scored resume must still be selected by the authoritative queue or its
+    // learn-ahead policy; practice keeps its own non-grading front.
+    if(!practice&&!pendingScoredEntry(saved))return null;
     let restored=null;
-    try{restored=backend.restoreAttempt(saved.attempt,{practice,learnAhead,taskKey,session:saved.attempt.session??null});}catch{restored=null;}
+    try{restored=backend.restoreAttempt(saved.attempt,{practice,learnAhead,taskKey,session:null});}catch{restored=null;}
     if(!restored){clearPendingAttempt(taskKey,saved.attempt.id);return null;}
-    return {attempt:restored,revealed:saved.revealed,thinkMs:saved.thinkMs===null?null:saved.thinkMs};
+    const scrollTop=!practice&&saved.revealed?readPendingScroll(taskKey,restored.id):null;
+    return {attempt:restored,revealed:saved.revealed,thinkMs:saved.thinkMs===null?null:saved.thinkMs,scrollTop};
   }
   function showTask(entry,practice,learnAhead,session,options){
     if(updateBoundary.held)return;
@@ -1327,6 +1399,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       boundaryPreparation=null;
       boundaryQueue=customRun?[entry,...customRun.remaining].map(item=>item.taskKey):readyTaskKeys??backend.queue().map(item=>item.taskKey);
       const beginning=screen!=='study';if(beginning){boundaryNotice=null;sessionShown=0;const startedAt=now();activeSession={startedAt,eventIds:[],handle:practice?null:sessionEvidence.begin({startedAt}),practice,source,backlog};finishState=null;win.clearTimeout(finishGuardTimer);}
+      cancelPendingScroll();
       current?.timer.dispose();current?.hesitation?.dispose();
       if(!session&&!preserveRun)customRun=null;
       clearCardSelection();
@@ -1357,6 +1430,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       }
       savePendingAttempt(current);
       screen='study';if(noticeOwner!=='native-sync-action'||!nativeSyncNeedsAttention())message('');render();focusStudyCard();win.scrollTo(0,0);
+      restorePendingScroll(current,resumed?.scrollTop);
       ensureCardDictionary(entry);
       if(audioPreloader&&speakOnReveal&&online()){
         // Gentle rolling 2-card look-ahead only; full-day preloading stays strictly opt-in via the Today button.
@@ -3013,7 +3087,10 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       if(ev.isPrimary!==false&&ev.button===0&&!interactive(ev.target))pointer={x:ev.clientX,y:ev.clientY,id:ev.pointerId,moved:false,scrolled:false,selected:selected()};
     });
     card.addEventListener('pointermove',ev=>{if(pointer?.id===ev.pointerId&&Math.hypot(ev.clientX-pointer.x,ev.clientY-pointer.y)>10)pointer.moved=true;});
-    card.addEventListener('scroll',()=>{if(pointer)pointer.scrolled=true;clickReady=false;});
+    card.addEventListener('scroll',()=>{
+      if(pointer)pointer.scrolled=true;clickReady=false;
+      if(scrollRestore?.current===c&&card.isConnected)cancelPendingScroll();
+    });
     card.addEventListener('pointerup',ev=>{
       const from=pointer;pointer=null;
       if(from?.id!==ev.pointerId||from.scrolled||from.selected||selected()||interactive(ev.target))return;
@@ -4093,6 +4170,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   const backupWake=()=>backupObserver.wake();
   if(typeof platform.backupStatus==='function'){win.addEventListener('focus',backupWake);document.addEventListener('visibilitychange',backupWake);}
   const updateDraftWake=()=>updateBoundary?.sync();root.addEventListener('input',updateDraftWake);root.addEventListener('change',updateDraftWake);
+  win.addEventListener('pagehide',savePendingScroll);
   observeSharedActivity();render();
   const loadTrialAudio=()=>{
     if(disposed||updateBoundary?.held||document.visibilityState==='hidden')return;
@@ -4136,5 +4214,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   backupObserver.start();
   reconcileUnknownFactoryRows();
   if(platform.storageKind==='native-worker-prod'&&platform.nativeSync)updateStatus().catch(()=>{});
-  return Object.freeze({requestUpdateBoundary:token=>updateBoundary.request(token),readUpdateState:()=>updateBoundary.read(),releaseUpdateBoundary:token=>updateBoundary.release(token),subscribeUpdateState:listener=>updateBoundary.subscribe(listener),showTask,navigate:next=>{if(['today','words','record','settings'].includes(next))navigate(next);},refreshStatus:updateStatus,readIntentProjection,appendIntent,syncIntentJournal,openPracticeOnce,read:()=>({screen,module,current,busy:busy||typedBusy||customBusy,pendingIntent,theme,themePreferenceSet,interfaceLanguage,audioPreload:audioPreloader?.snapshot()??null,practiceOnceOpen:!!practiceOnceModal,intentHeadSeq:readIntentProjection().headServerSeq}),dispose(){if(current&&!current.committed)savePendingAttempt(current);closePracticeOnce();win.removeEventListener('online',preloadOnlineWake);audioPreloader?.dispose();unsubscribeAudioDownloads?.();win.removeEventListener('storage',sharedReadingLightChanged);stopTrialAudio();ear.dispose();for(const type of ['pointerdown','click','pointermove','keydown'])document.removeEventListener(type,earHandlers[type],true);document.documentElement.removeEventListener('pointerleave',earHandlers.pointerleave);document.removeEventListener('scroll',earBands.redraw,true);win.removeEventListener('resize',earBands.redraw);earBands.dispose();aimEarHighlight(null);delete document.documentElement.dataset.ear;delete document.documentElement.dataset.earMode;delete document.documentElement.dataset.embedded;stopSpeakSelection();stopSpeakReader();stopSpeakBlocks();stopWordSpeech();delete document.documentElement.dataset.readingLight;speakPlayer.dispose();clearVoiceWhy();win.clearTimeout(voiceLineTimer);voiceLineTimer=null;voiceLineToken=null;for(const id of settleTimers)win.clearTimeout(id);settleTimers.clear();studyAudio?.dispose?.();disposed=true;updateBoundary.dispose();root.removeEventListener('input',updateDraftWake);root.removeEventListener('change',updateDraftWake);backupObserver.dispose();win.removeEventListener('focus',backupWake);document.removeEventListener('visibilitychange',backupWake);nativeStatusGeneration++;clearSyncRetry();win.clearTimeout(outboxSyncTimer);win.clearTimeout(saveBacklogTimer);win.clearTimeout(toastTimer);win.clearTimeout(finishGuardTimer);panelObserver?.disconnect();budgetWatcher?.dispose();win.removeEventListener('online',availabilityWake);win.removeEventListener('online',reconnectSync);win.removeEventListener('offline',availabilityWake);win.removeEventListener('focus',budgetWake);document.removeEventListener('visibilitychange',budgetWake);win.removeEventListener('focus',autoSync);document.removeEventListener('visibilitychange',autoSync);platform.nativeSync?.dispose?.();factoryStatuses.dispose();stopProvisionalListener();rubyLayout.dispose();current?.timer.dispose();current?.hesitation?.dispose();parkedStudy?.current.timer.dispose();parkedStudy?.current.hesitation?.dispose();closePopover();unsubscribe();unsubscribeSyncState?.();dark.removeEventListener('change',darkChanged);document.removeEventListener('keydown',onKey);document.removeEventListener('keydown',escape);document.removeEventListener('pointerdown',outsidePopover,true);document.removeEventListener('selectionchange',watchSpeakSelection);win.clearTimeout(selectionChipTimer);selectionChip?.remove();selectionChip=null;win.removeEventListener('online',loadTrialAudio);win.removeEventListener('focus',loadTrialAudio);document.removeEventListener('visibilitychange',loadTrialAudio);trialAudioPlaybackGeneration++;trialAudio?.dispose();revealSpeak.drop();closeCardSpeakContext();mediaLink.dispose();root.replaceChildren();}});
+  return Object.freeze({requestUpdateBoundary:token=>updateBoundary.request(token),readUpdateState:()=>updateBoundary.read(),releaseUpdateBoundary:token=>updateBoundary.release(token),subscribeUpdateState:listener=>updateBoundary.subscribe(listener),showTask,navigate:next=>{if(['today','words','record','settings'].includes(next))navigate(next);},refreshStatus:updateStatus,readIntentProjection,appendIntent,syncIntentJournal,openPracticeOnce,read:()=>({screen,module,current,busy:busy||typedBusy||customBusy,pendingIntent,theme,themePreferenceSet,interfaceLanguage,audioPreload:audioPreloader?.snapshot()??null,practiceOnceOpen:!!practiceOnceModal,intentHeadSeq:readIntentProjection().headServerSeq}),dispose(){if(current&&!current.committed)savePendingAttempt(current);
+    savePendingScroll();cancelPendingScroll();win.removeEventListener('pagehide',savePendingScroll);
+    closePracticeOnce();win.removeEventListener('online',preloadOnlineWake);audioPreloader?.dispose();unsubscribeAudioDownloads?.();win.removeEventListener('storage',sharedReadingLightChanged);stopTrialAudio();ear.dispose();for(const type of ['pointerdown','click','pointermove','keydown'])document.removeEventListener(type,earHandlers[type],true);document.documentElement.removeEventListener('pointerleave',earHandlers.pointerleave);document.removeEventListener('scroll',earBands.redraw,true);win.removeEventListener('resize',earBands.redraw);earBands.dispose();aimEarHighlight(null);delete document.documentElement.dataset.ear;delete document.documentElement.dataset.earMode;delete document.documentElement.dataset.embedded;stopSpeakSelection();stopSpeakReader();stopSpeakBlocks();stopWordSpeech();delete document.documentElement.dataset.readingLight;speakPlayer.dispose();clearVoiceWhy();win.clearTimeout(voiceLineTimer);voiceLineTimer=null;voiceLineToken=null;for(const id of settleTimers)win.clearTimeout(id);settleTimers.clear();studyAudio?.dispose?.();disposed=true;updateBoundary.dispose();root.removeEventListener('input',updateDraftWake);root.removeEventListener('change',updateDraftWake);backupObserver.dispose();win.removeEventListener('focus',backupWake);document.removeEventListener('visibilitychange',backupWake);nativeStatusGeneration++;clearSyncRetry();win.clearTimeout(outboxSyncTimer);win.clearTimeout(saveBacklogTimer);win.clearTimeout(toastTimer);win.clearTimeout(finishGuardTimer);panelObserver?.disconnect();budgetWatcher?.dispose();win.removeEventListener('online',availabilityWake);win.removeEventListener('online',reconnectSync);win.removeEventListener('offline',availabilityWake);win.removeEventListener('focus',budgetWake);document.removeEventListener('visibilitychange',budgetWake);win.removeEventListener('focus',autoSync);document.removeEventListener('visibilitychange',autoSync);platform.nativeSync?.dispose?.();factoryStatuses.dispose();stopProvisionalListener();rubyLayout.dispose();current?.timer.dispose();current?.hesitation?.dispose();parkedStudy?.current.timer.dispose();parkedStudy?.current.hesitation?.dispose();closePopover();unsubscribe();unsubscribeSyncState?.();dark.removeEventListener('change',darkChanged);document.removeEventListener('keydown',onKey);document.removeEventListener('keydown',escape);document.removeEventListener('pointerdown',outsidePopover,true);document.removeEventListener('selectionchange',watchSpeakSelection);win.clearTimeout(selectionChipTimer);selectionChip?.remove();selectionChip=null;win.removeEventListener('online',loadTrialAudio);win.removeEventListener('focus',loadTrialAudio);document.removeEventListener('visibilitychange',loadTrialAudio);trialAudioPlaybackGeneration++;trialAudio?.dispose();revealSpeak.drop();closeCardSpeakContext();mediaLink.dispose();root.replaceChildren();}});
 }
