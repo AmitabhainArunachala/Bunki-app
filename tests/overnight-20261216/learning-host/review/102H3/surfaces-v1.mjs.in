@@ -1,0 +1,49 @@
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {runInNewContext} from 'node:vm';
+import {corridorDeclarations as extract} from './tools/corridor-declarations.mjs';
+import * as identityContract from './prototypes/corridor/contracts/identity/identity.mjs';
+import * as learnerProjectionContract from './prototypes/corridor/contracts/learner-projection/projection.mjs';
+import {selectPlants,sessionId} from './prototypes/corridor/speak-core.mjs';
+const modules={'modules/drift.mjs':['todaySkyWord'],'modules/dictionary.mjs':['lookup'],'modules/word-entry.mjs':['openSlip'],'modules/study-host.mjs':['learningContextRef','learningItemNode'],'corridor.js':['TODAY_JA_WORD','TODAY_SKY_WORD','TODAY_SKY_CAP','TODAY_SKY_MISS_DAYS','todaySkyPicks','todaySky','speakHost']};
+const source=Object.entries(modules).map(([file,names])=>extract(file,names)).join('\n')+'\n;({todaySkyPicks,todaySky,speakHost})';
+const json=path=>JSON.parse(readFileSync('prototypes/corridor/data/'+path+'.json','utf8'));
+const dict=json('share_alike/dict').words;
+const sources=['global-voices-2026-07-28-65374','library-candidates/gv-2022-03-28-59307','bunki-graded-n4-market'].map(p=>json('articles/'+p));
+const word='市場',tech='しじょう',market='いちば';
+assert.equal(dict[word].r,market);
+const nothing=()=>null,button=()=>({isConnected:true,hidden:false,style:{setProperty:nothing},dataset:{},append:nothing,setAttribute:nothing,addEventListener(event,fn){this['on'+event]=fn}});
+const now=Date.now(),speaks=[0,1].map(i=>'speak:'+sessionId(now-1800000+i*900000));
+function run(name,ids,{cue='',active='',story=null,held=true,click=false}={}){
+ const card={t:'word',id:word,label:word,...(cue?{cueReading:cue}:{})};
+ const S={taken:held?[card]:[],revlog:[],readDone:{},assessmentLearning:null,obslog:ids.map((id,i)=>[now-1800000+i*900000,'tap','word:'+word,2,id])};
+ const initial=JSON.stringify(S),today={order:S.taken},recommend=story?{passage:story}:null;
+ const finish=Symbol('slip reached');let token;
+ const context={S,D:{kanjiWords:{},dict,passages:sources},scheduler:true,identityContract,learnerProjectionContract,assessmentLearningModule:null,
+ srsKey:(t,id)=>[t,id].join(':'),todayQueue:()=>today,el:button,todayLearning:button,miniAnchor:null,diveFromSlip:()=>false,kataToHira:s=>s,
+ dictionaryRowsForForm:()=>[],readyTokenReading:t=>{token=structuredClone(t);throw finish},todaySkyDeckMisses:()=>[],notYetMarks:()=>[],todayKanji:()=>[],
+ todaySkyWhy:k=>k,todayWordOfDay:nothing,todayReadPick:()=>recommend,tokenReading:t=>t?.r??'',speakSentence:nothing,appendJapaneseLookup:nothing,readingToken:t=>t,
+ wordSaveFacts:nothing,wordCaptureState:nothing,saveOne:nothing,toggleWordSave:()=>false,tx:(_,en)=>en,bi:()=>false,render:nothing,ensureArticle:async()=>{}};
+ const f=runInNewContext(source,context,{timeout:2000}),picked=f.todaySkyPicks('',today,recommend).find(p=>p.word===word);
+ const out={name,kind:picked?.kind??null,pick:picked?.item?.cueReading||picked?.reading||null};
+ if(click){
+  const learning=f.speakHost().learning(active);
+  const sky=f.todaySky('',today,recommend);
+  const star=sky.todayLanes.flatMap(x=>x.stars).find(x=>JSON.parse(x.dataset.depthNode??'{}').id===word);
+  assert(star);try{star.onclick()}catch(e){if(e!==finish)throw e}
+  Object.assign(out,{depth:JSON.parse(star.dataset.depthNode).reading,slip:token.r,spoken:learning.picks[0]?.reading,plant:selectPlants(learning)[0]?.reading});
+ }
+ assert.equal(JSON.stringify(S),initial);
+ console.log(JSON.stringify(out));return out;
+}
+for(const [i,article] of sources.entries())for(const cue of ['',tech,market]){
+ const row=run('source-'+i+'-cue-'+(cue||'empty'),[article.id],{active:article.id,cue,click:true});
+ assert.equal(row.kind,'due');
+ if(cue)assert.deepEqual([row.pick,row.depth,row.slip,row.spoken,row.plant],Array(5).fill(cue));
+ else assert.deepEqual([row.pick,row.depth,row.slip,row.spoken,row.plant],[i===2?market:tech,'',market,i===2?market:tech,i===2?market:tech]);
+}
+const [gv,,mk]=sources;
+for(const [label,events] of [['speech',speaks],['tech-speech',[gv.id,speaks[1]]],['speech-tech',[speaks[0],gv.id]],['tech-bank',[gv.id,'bank']],['missing',['none:1','none:2']]])for(const [k,story] of [['none',null],['market',mk],['tech',gv]]){
+ run(label+'-'+k,events,{held:false,story});
+}
+
