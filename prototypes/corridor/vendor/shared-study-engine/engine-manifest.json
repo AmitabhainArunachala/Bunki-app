@@ -18,7 +18,7 @@
   },
   "source": {
     "repository": "nihongo-srs",
-    "commit": "8e691cceef86cfc5c1dc9687ced69ebd5e1327ac",
+    "commit": "27679c006bf48fb1ec459ce0927706e11e065dcc",
     "mode": "committed",
     "changedFiles": []
   },
@@ -29,7 +29,7 @@
   "behavior": {
     "client/engine.mjs": "418fa127d1d93392f7d712bd0f31ed8764b9a0c2c240f954773eb51b0519df7d",
     "client/replay.mjs": "642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686",
-    "client/player/replica-backend.mjs": "8b2fd992548d5b397dd9336c7708a3f5e2126e1ff228113ad4404121029ced87",
+    "client/player/replica-backend.mjs": "c2d8b51f7c58e3d9ab3e4494310ba68760671a2626deb9cf85b87c134b0c09d3",
     "client/store.mjs": "e7c001db90f4d9bbea75ad898a66675b11463ac5dcee4ba73bd528857e00cffa",
     "client/player/study-sessions.mjs": "e6067b6172fcad7c0d4ec789c9d1284f01be633cdb2f4737a280bd03aadaf91c",
     "client/app/local-budget.mjs": "f561b0f793d160cd5de57f52fca5a52025ae2973de7e8b7333af77c1012d6fbd",
@@ -53,8 +53,8 @@
     },
     {
       "path": "client/app/accepted-audio-host.d.mts",
-      "bytes": 1068,
-      "sha256": "519d9b14dcb798a28f1250798cb4da0543ab89bf2e2589b6b37d1d2174d2447a"
+      "bytes": 1084,
+      "sha256": "0b1cb285c3aef8f82d2534d64006ab452d0bcb2697578335a6b4efaeca708da8"
     },
     {
       "path": "client/app/accepted-audio-host.mjs",
@@ -68,8 +68,8 @@
     },
     {
       "path": "client/app/app.mjs",
-      "bytes": 357818,
-      "sha256": "d6ca60a338e5dcd4ab9e1f072aab03d4476414a2c5eeb9b41c23f706a2b246c2"
+      "bytes": 365527,
+      "sha256": "56c0867b096229f0ed738ffd54e164e57f8bc50e6b7652beb78360038e1d3d96"
     },
     {
       "path": "client/app/audio-pack-admission.d.mts",
@@ -1518,13 +1518,13 @@
     },
     {
       "path": "client/audio/accepted-demand.d.mts",
-      "bytes": 3842,
-      "sha256": "7a987cc14d83a8f37476bffdf502c8b3c64e41ebf0c33591bd6277a5ea2c7726"
+      "bytes": 3858,
+      "sha256": "c6dfba64ecd417914f25ffd08ee8e01cc6ff9163fd34675aca6eef64292f92f4"
     },
     {
       "path": "client/audio/accepted-demand.mjs",
-      "bytes": 22851,
-      "sha256": "2cdc6d347adeb8c00a82dfcd12666695960e813634f016a9949b8f0aac22ee7d"
+      "bytes": 24420,
+      "sha256": "e85cc51dcb7fd7f677aa4722adfb8c09d6cbc41ae15415a1970dab88b6a81291"
     },
     {
       "path": "client/audio/card-speech-plan.mjs",
@@ -1713,8 +1713,8 @@
     },
     {
       "path": "client/player/replica-backend.mjs",
-      "bytes": 49172,
-      "sha256": "8b2fd992548d5b397dd9336c7708a3f5e2126e1ff228113ad4404121029ced87"
+      "bytes": 58148,
+      "sha256": "c2d8b51f7c58e3d9ab3e4494310ba68760671a2626deb9cf85b87c134b0c09d3"
     },
     {
       "path": "client/player/rest-day-evidence.mjs",
@@ -1832,5 +1832,5 @@
       "sha256": "adab18734248871867be9cf62fa25b58cce3f3f37a34a81e714b0b1b26e10dba"
     }
   ],
-  "closureSha256": "48837aec4301aa9111fa76067a4d13962f275e26178162577bce77fddb4b164e"
+  "closureSha256": "19fd998d9a197d7808ba2c49ac0a8b2c435511fbda79998c29dba005e26acf2c"
 }

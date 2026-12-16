@@ -849,6 +849,8 @@ async function soundWalk(browser) {
     row.shots.push(await shot(page, 'sound-card-phone'));
     sound.reviewCard = { noteOnReveal: before, noteAfterPressingAudio: after };
     await collect('review card');
+    await press('#zen-exit');
+    await page.locator('#zen-exit').waitFor({ state: 'hidden' });
     return `saved-word review card: the 音 button is there; on reveal it says "${before}", after pressing it "${after}"`;
   });
 

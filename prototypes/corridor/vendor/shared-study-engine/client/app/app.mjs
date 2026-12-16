@@ -99,6 +99,17 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   const canRequestGoBack=typeof nativeScreens?.requestGoBack==='function'&&typeof nativeScreens.previousVersion==='string'
     &&/^[a-f0-9]{40}$/.test(nativeScreens.previousVersion);
   let goBackState=nativeScreens?.pending===true?'requested':'idle';
+  const rawAppUpdate=platform.appUpdate??null;
+  const appUpdateInstalled=rawAppUpdate&&(typeof rawAppUpdate.shortVersion==='string'?rawAppUpdate:rawAppUpdate.installed);
+  const nativeAppUpdate=appUpdateInstalled&&typeof appUpdateInstalled.shortVersion==='string'&&appUpdateInstalled.shortVersion.trim()?Object.freeze({
+    shortVersion:appUpdateInstalled.shortVersion.trim(),
+    bundleVersion:typeof appUpdateInstalled.bundleVersion==='string'&&appUpdateInstalled.bundleVersion.trim()?appUpdateInstalled.bundleVersion.trim():'0',
+    canUpgrade:rawAppUpdate.canUpgrade===true||appUpdateInstalled.canUpgrade===true,
+    status:typeof rawAppUpdate.status==='function'?()=>rawAppUpdate.status():null,
+    check:typeof rawAppUpdate.check==='function'?()=>rawAppUpdate.check():null,
+    install:typeof rawAppUpdate.install==='function'?sha=>rawAppUpdate.install(sha):null,
+  }):null;
+  let appUpdateState='idle',appUpdateCandidate=null,appUpdateLastStatus=null,appUpdateBusy=false,appUpdateStatusLoaded=false;
   if(platform.presentation!==undefined&&!['phone','desktop'].includes(platform.presentation))throw Error('invalid-study-presentation');
   const phonePresentation=platform.presentation===undefined?pairedPhone:platform.presentation==='phone';
   const embedded=platform.embedded===true;
@@ -4038,6 +4049,110 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     catch{goBackState='failed';}
     finally{end();if(!disposed&&screen==='settings')render();}
   }
+  function applyAppUpdateReply(reply){
+    if(!reply||typeof reply!=='object'){appUpdateState='error';return;}
+    if(reply.lastUpgradeStatus&&typeof reply.lastUpgradeStatus==='object')appUpdateLastStatus=reply.lastUpgradeStatus;
+    const nextCandidate=reply.candidate&&typeof reply.candidate.candidateAppSha256==='string'&&/^[a-f0-9]{64}$/.test(reply.candidate.candidateAppSha256)&&typeof reply.candidate.shortVersion==='string'?reply.candidate:null;
+    if(reply.status==='update_available'&&nextCandidate){
+      appUpdateCandidate=nextCandidate;
+      appUpdateState='update_available';
+    }else if(reply.status==='up_to_date'){
+      appUpdateCandidate=null;
+      appUpdateState='up_to_date';
+    }else if(reply.status==='unchecked'){
+      appUpdateCandidate=null;
+      appUpdateState='idle';
+    }else if(reply.status==='installing'){
+      appUpdateState='installing';
+    }else if(reply.status==='blocked_mid_card'){
+      appUpdateState='blocked';
+    }else if(reply.status==='unavailable'){
+      appUpdateCandidate=null;
+      appUpdateState='unavailable';
+    }else if(reply.status==='error'||reply.status==='busy'){
+      appUpdateState='error';
+    }else{
+      appUpdateState='error';
+    }
+  }
+  async function refreshAppUpdateStatus(){
+    if(!nativeAppUpdate?.status||appUpdateStatusLoaded||appUpdateBusy||appUpdateState!=='idle'||disposed)return;
+    appUpdateStatusLoaded=true;
+    try{
+      const reply=await nativeAppUpdate.status();
+      if(disposed)return;
+      if(reply?.lastUpgradeStatus&&typeof reply.lastUpgradeStatus==='object')appUpdateLastStatus=reply.lastUpgradeStatus;
+      if(!appUpdateBusy&&appUpdateState==='idle'){
+        if((reply?.status==='update_available'&&reply.candidate)||reply?.status==='up_to_date'||reply?.status==='unavailable')applyAppUpdateReply(reply);
+      }
+      if(screen==='settings')render();
+    }catch{/* Non-fatal status read */}
+  }
+  // Never wrap check/install in beginFlight(...): NativeScreensPage.holdScript treats
+  // active flights as blockers and would self-block the in-app upgrade boundary.
+  async function checkAppUpdate(){
+    if(!nativeAppUpdate?.canUpgrade||!nativeAppUpdate.check||appUpdateBusy||appUpdateState==='installing'||updateBoundary?.held)return;
+    appUpdateBusy=true;
+    appUpdateState='checking';
+    if(screen==='settings')render();
+    try{
+      const reply=await nativeAppUpdate.check();
+      if(disposed)return;
+      applyAppUpdateReply(reply);
+    }catch{
+      if(!disposed)appUpdateState='error';
+    }finally{
+      appUpdateBusy=false;
+      if(!disposed&&screen==='settings')render();
+    }
+  }
+  async function installAppUpdate(){
+    if(!nativeAppUpdate?.canUpgrade||!nativeAppUpdate.install||!appUpdateCandidate?.candidateAppSha256||appUpdateBusy||appUpdateState==='installing'||updateBoundary?.held)return;
+    appUpdateBusy=true;
+    appUpdateState='installing';
+    if(screen==='settings')render();
+    try{
+      const reply=await nativeAppUpdate.install(appUpdateCandidate.candidateAppSha256);
+      if(disposed)return;
+      applyAppUpdateReply(reply);
+      if(reply?.status!=='installing')appUpdateBusy=false;
+    }catch{
+      if(!disposed){appUpdateState='error';appUpdateBusy=false;}
+    }
+    if(!disposed&&screen==='settings')render();
+  }
+  function appUpdateStatusPair(){
+    if(appUpdateState==='checking')return ['アップデートを確認しています…','Checking for updates…'];
+    if(appUpdateState==='up_to_date')return ['最新バージョンです。','You are on the latest version.'];
+    if(appUpdateState==='update_available'&&appUpdateCandidate){
+      const label=appUpdateCandidate.bundleVersion?`${appUpdateCandidate.shortVersion} (${appUpdateCandidate.bundleVersion})`:appUpdateCandidate.shortVersion;
+      return [`バージョン ${label} を利用できます。`,`Version ${label} is ready to install.`];
+    }
+    if(appUpdateState==='installing')return ['更新を準備して再起動しています…','Preparing update and relaunching…'];
+    if(appUpdateState==='blocked')return ['学習中のカードまたは保存を終えてから更新してください。','Finish your current card or pending save before upgrading.'];
+    if(appUpdateState==='error')return ['アップデートを確認または開始できませんでした。もう一度お試しください。','Could not verify or start the update. Try again.'];
+    if(appUpdateLastStatus?.status==='rolled_back')return ['前回の更新は起動を確認できなかったため、元のバージョンに戻しました。','The previous update did not finish starting, so your previous version was restored.'];
+    if(appUpdateLastStatus?.status==='failed'||appUpdateLastStatus?.status==='aborted')return ['前回の更新は完了しませんでした。現在のバージョンのままです。','The previous update did not finish. Your current version is unchanged.'];
+    return null;
+  }
+  function appVersionSettings(){
+    if(!nativeAppUpdate)return null;
+    if(!appUpdateStatusLoaded&&nativeAppUpdate.status)void refreshAppUpdateStatus();
+    const panel=h('section',{class:'sheet','data-settings-section':'app-version'},
+      copy('h2','アプリのバージョン','App version'),
+      copy('p',`バージョン ${nativeAppUpdate.shortVersion} (${nativeAppUpdate.bundleVersion})`,`Version ${nativeAppUpdate.shortVersion} (${nativeAppUpdate.bundleVersion})`,{'data-app-version':''}));
+    if(nativeAppUpdate.canUpgrade&&nativeAppUpdate.check){
+      const actions=h('div',{class:'sheet-actions'},
+        copyButton('アップデートを確認','Check for updates',checkAppUpdate,{class:'quiet','data-app-update-check':'',disabled:appUpdateBusy||appUpdateState==='installing'}));
+      if(appUpdateState==='update_available'&&appUpdateCandidate?.candidateAppSha256&&nativeAppUpdate.install){
+        actions.append(copyButton(`${appUpdateCandidate.shortVersion} に更新して再起動`,`Upgrade and relaunch (${appUpdateCandidate.shortVersion})`,installAppUpdate,{'data-app-update-install':'',disabled:appUpdateBusy||appUpdateState==='installing'}));
+      }
+      panel.append(actions);
+    }
+    const statusPair=appUpdateStatusPair();
+    if(statusPair)panel.append(copy('p',...statusPair,{class:'secondary',role:'status','data-app-update-status':''}));
+    return panel;
+  }
   function screensVersionSettings(){
     if(!screensVersion)return null;
     const panel=h('section',{class:'sheet','data-settings-section':'screens'},
@@ -4085,7 +4200,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const file=h('input',{type:'file',accept:'.json,application/json','aria-label':'バックアップを選ぶ',onchange:async e=>{if(updateBoundary?.held)return;const end=beginFlight('import');try{const backup=JSON.parse(await e.target.files[0].text());await backend.importBackup(backup);message('互換のある保存済み記録を追加しました。');render();}catch(error){message(error.message==='backup-has-pending-events-recovery-required'?'未送信の記録を含むため自動復元できません。元の端末とバックアップを保管してください。':'学習者・内容の整合性を確認できませんでした。記録は置き換えていません。');}finally{end();}}});
     const sheet=(id,kicker,title,description,...body)=>h('section',{class:'sheet','data-settings-section':id},h('div',{class:'sheet-head'},h('p',{class:'kicker'},kicker),h('h2',{},title),description?h('p',{class:'sheet-desc'},description):null),...body);
     return h('section',{class:'settings'},h('header',{class:'screen-head stacked'},h('h1',{},'設定'),h('p',{class:'secondary'},'この端末の表示と、すべてのデッキ共通の学習設定。')),...(platform.nativeSync?[nativeSyncSettings()]:[]),...(typeof platform.backupStatus==='function'?[backupDetail()]:[]),platform.onScreenChange?h('section',{class:'sheet host-settings','data-host-settings':''}):null,
-      ...((platform.audioDownloads||platform.audioDownloadFailure)?[audioDownloadsDetail()]:[]),screensVersionSettings(),
+      ...((platform.audioDownloads||platform.audioDownloadFailure)?[audioDownloadsDetail()]:[]),appVersionSettings(),screensVersionSettings(),
       sheet('appearance','表示','この端末の見え方','色はこの端末だけに保存します。学習履歴や他の端末の色は変わりません。',h('div',{class:'control-grid'},themePicker(),languagePicker()),h('label',{class:'swipe-grading-setting'},swipe,h('span',{},'スワイプで採点（この端末のみ）')),h('p',{id:'swipe-grading-help',class:'secondary'},'初期設定はオフです。左で「もう一度」、右で「正解」。'),h('label',{class:'swipe-grading-setting'},h('input',{type:'checkbox',checked:intervalHints,'data-interval-hints':'',onchange:async event=>{if(updateBoundary?.held)return;intervalHints=event.target.checked;const end=beginFlight('preference');try{await preferences.setItem('nihongo.interval-hints.v1',String(intervalHints));}catch{message('この端末に表示設定を保存できません。');}finally{end();}}}),h('span',{},'次の復習までの間隔を表示（この端末のみ）')),!recordedOnly&&revealSpeakToggle?h('label',{class:'swipe-grading-setting'},revealSpeakToggle,h('span',{},VOICE_WORDS.speakOnReveal[0])):null,
         readingLightKept()?readingLightPicker():null),
       ...(legacyHistory?[sheet('legacy-display','引き継ぎ','引き継いだ表示設定',null,...legacyHistory.decks.map(d=>h('p',{class:'secondary','data-legacy-settings':''},`${d.deckId} · 一日の新規 ${d.preferences.newPerDay} · 読み方 ${d.preferences.mode} · 全文英訳 ${d.preferences.gloss} · 文脈 ${d.preferences.zoom}`)),h('p',{class:'secondary'},themePreferenceSet?'色はこの端末の指定を使っています。':'以前の色指定は未設定です。自動表示のまま、設定値は書き込んでいません。'))]:[]),
@@ -4239,8 +4354,11 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   loadTrialAudio();
   backupObserver.start();
   reconcileUnknownFactoryRows();
+  const appUpdateCheckEvent=()=>{if(disposed)return;if(screen!=='settings')navigate('settings');void checkAppUpdate();};
+  if(nativeAppUpdate){win.addEventListener('nihongo-app-update-check',appUpdateCheckEvent);void refreshAppUpdateStatus();}
   if(platform.storageKind==='native-worker-prod'&&platform.nativeSync)updateStatus().catch(()=>{});
   return Object.freeze({requestUpdateBoundary:token=>updateBoundary.request(token),readUpdateState:()=>updateBoundary.read(),releaseUpdateBoundary:token=>updateBoundary.release(token),subscribeUpdateState:listener=>updateBoundary.subscribe(listener),showTask,navigate:next=>{if(['today','words','record','settings'].includes(next))navigate(next);},refreshStatus:updateStatus,readIntentProjection,appendIntent,syncIntentJournal,openPracticeOnce,read:()=>({screen,module,current,busy:busy||typedBusy||customBusy,pendingIntent,theme,themePreferenceSet,interfaceLanguage,audioPreload:audioPreloader?.snapshot()??null,practiceOnceOpen:!!practiceOnceModal,intentHeadSeq:readIntentProjection().headServerSeq}),dispose(){if(current&&!current.committed)savePendingAttempt(current);
+    if(nativeAppUpdate)win.removeEventListener('nihongo-app-update-check',appUpdateCheckEvent);
     savePendingScroll();cancelPendingScroll();win.removeEventListener('pagehide',savePendingScroll);
     closePracticeOnce();win.removeEventListener('online',preloadOnlineWake);audioPreloader?.dispose();unsubscribeAudioDownloads?.();win.removeEventListener('storage',sharedReadingLightChanged);stopTrialAudio();ear.dispose();for(const type of ['pointerdown','click','pointermove','keydown'])document.removeEventListener(type,earHandlers[type],true);document.documentElement.removeEventListener('pointerleave',earHandlers.pointerleave);document.removeEventListener('scroll',earBands.redraw,true);win.removeEventListener('resize',earBands.redraw);earBands.dispose();aimEarHighlight(null);delete document.documentElement.dataset.ear;delete document.documentElement.dataset.earMode;delete document.documentElement.dataset.embedded;stopSpeakSelection();stopSpeakReader();stopSpeakBlocks();stopWordSpeech();delete document.documentElement.dataset.readingLight;speakPlayer.dispose();clearVoiceWhy();win.clearTimeout(voiceLineTimer);voiceLineTimer=null;voiceLineToken=null;for(const id of settleTimers)win.clearTimeout(id);settleTimers.clear();studyAudio?.dispose?.();disposed=true;updateBoundary.dispose();root.removeEventListener('input',updateDraftWake);root.removeEventListener('change',updateDraftWake);backupObserver.dispose();win.removeEventListener('focus',backupWake);document.removeEventListener('visibilitychange',backupWake);nativeStatusGeneration++;clearSyncRetry();win.clearTimeout(outboxSyncTimer);win.clearTimeout(saveBacklogTimer);win.clearTimeout(toastTimer);win.clearTimeout(finishGuardTimer);panelObserver?.disconnect();budgetWatcher?.dispose();win.removeEventListener('online',availabilityWake);win.removeEventListener('online',reconnectSync);win.removeEventListener('offline',availabilityWake);win.removeEventListener('focus',budgetWake);document.removeEventListener('visibilitychange',budgetWake);win.removeEventListener('focus',autoSync);document.removeEventListener('visibilitychange',autoSync);platform.nativeSync?.dispose?.();factoryStatuses.dispose();stopProvisionalListener();rubyLayout.dispose();current?.timer.dispose();current?.hesitation?.dispose();parkedStudy?.current.timer.dispose();parkedStudy?.current.hesitation?.dispose();closePopover();unsubscribe();unsubscribeSyncState?.();dark.removeEventListener('change',darkChanged);document.removeEventListener('keydown',onKey);document.removeEventListener('keydown',escape);document.removeEventListener('pointerdown',outsidePopover,true);document.removeEventListener('selectionchange',watchSpeakSelection);win.clearTimeout(selectionChipTimer);selectionChip?.remove();selectionChip=null;win.removeEventListener('online',loadTrialAudio);win.removeEventListener('focus',loadTrialAudio);document.removeEventListener('visibilitychange',loadTrialAudio);trialAudioPlaybackGeneration++;trialAudio?.dispose();revealSpeak.drop();closeCardSpeakContext();mediaLink.dispose();root.replaceChildren();}});
 }

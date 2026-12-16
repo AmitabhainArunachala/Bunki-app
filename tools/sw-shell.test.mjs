@@ -59,7 +59,7 @@ const SHARED_DATA = 'data/shared-study/grammar.json';
 const SHARED_MODULE = 'vendor/shared-study-engine/client/app/app.mjs';
 
 /** a stamped release sw.js accepts: its boot core plus two fonts, with synthetic bodies */
-function buildRelease() {
+function buildRelease(extra = []) {
   const paths = new Set([
     ...shellPaths(SW).filter((path) => path !== '.'),
     ...listPaths(SW, 'BOOT_DATA'),
@@ -70,6 +70,7 @@ function buildRelease() {
     SHARED_FONT,
     SHARED_DATA,
     SHARED_MODULE,
+    ...extra,
   ]);
   const bodies = new Map([...paths].map((path) => [path, Buffer.from(`body of ${path}`)]));
   const inputs = [...paths, 'sw.js']
@@ -113,7 +114,7 @@ async function until(check) {
  *  return a promise a cache write waits on. */
 function loadWorker(existing, { source = SW, network, stores: shared, beforePut } = {}) {
   const handlers = {};
-  const record = { added: null, deleted: [], fetched: [], puts: [] };
+  const record = { added: null, deleted: [], fetched: [], fetchDetails: [], puts: [] };
   const stores =
     shared ??
     new Map(
@@ -157,15 +158,23 @@ function loadWorker(existing, { source = SW, network, stores: shared, beforePut 
     TextDecoder,
     Uint8Array,
     crypto: webcrypto,
-    fetch: async (request) => {
-      const path = decodeURIComponent(request.url.slice(SCOPE.length));
+    fetch: async (request, init) => {
+      const url = typeof request === 'string' ? request : request.url;
+      const path = decodeURIComponent(url.slice(SCOPE.length));
+      const cache = init?.cache ?? request?.cache ?? 'default';
+      const headers = new Headers(init?.headers ?? request?.headers ?? undefined);
       record.fetched.push(path);
+      record.fetchDetails.push({ path, url, cache, headers });
       if (!network) throw new TypeError('network unavailable');
-      return network(path);
+      return network(path, { request, init, cache, headers, url });
     },
     Request: class {
-      constructor(url) {
-        this.url = url;
+      constructor(url, init = {}) {
+        this.url = typeof url === 'string' ? url : url.url;
+        this.headers = new Headers(
+          init.headers ?? (typeof url === 'string' ? undefined : url.headers),
+        );
+        this.cache = init.cache ?? (typeof url === 'string' ? 'default' : (url.cache ?? 'default'));
       }
     },
     caches: {
@@ -185,18 +194,20 @@ function loadWorker(existing, { source = SW, network, stores: shared, beforePut 
     handlers[name]({ waitUntil: (p) => (pending = p) });
     await pending;
   };
-  const dispatch = (path) => {
+  const dispatch = (path, headers) => {
     let answered;
     const holds = [];
+    const req = { method: 'GET', url: SCOPE + path, mode: 'no-cors' };
+    if (headers && typeof headers === 'object') req.headers = new Headers(headers);
     handlers.fetch({
-      request: { method: 'GET', url: SCOPE + path, mode: 'no-cors' },
+      request: req,
       respondWith: (p) => (answered = p),
       waitUntil: (p) => holds.push(p),
     });
     return { answered, held: Promise.all(holds) };
   };
-  const request = async (path) => {
-    const { answered, held } = dispatch(path);
+  const request = async (path, headers) => {
+    const { answered, held } = dispatch(path, headers);
     const response = await answered;
     await held;
     return response;
@@ -1302,5 +1313,334 @@ describe('sw.js sharded v2 dictionary offline-ready staging (PR-5.5)', () => {
         .text(),
     );
     expect(swPersistedCtrl.builds['build-v2-stale-wd'].offlineReady).toBe(false);
+  });
+});
+
+describe('sw.js library candidates and audio byte ranges', () => {
+  const CANDIDATE_INDEX = 'data/articles/library-candidates/index.json';
+  const CANDIDATE_BODY = 'data/articles/library-candidates/aozora-000092.json';
+  const AUDIO_CLIP = 'audio/narration/sakura/test-000.m4a';
+
+  it('verifies library-candidates online without caching them, and fails closed offline in stamped and unstamped modes', async () => {
+    const release = buildRelease([CANDIDATE_INDEX, CANDIDATE_BODY]);
+    let online = true;
+    const serve = (path) => {
+      if (!online) throw new TypeError('offline');
+      return release.bodies.has(path)
+        ? new Response(release.bodies.get(path))
+        : new Response('', { status: 404 });
+    };
+    const stamped = loadWorker([], { source: release.source, network: serve });
+    await stamped.run('install');
+    await stamped.run('activate');
+    for (const path of [CANDIDATE_INDEX, CANDIDATE_BODY]) {
+      const res = await stamped.request(path);
+      expect(res.status, path).toBe(200);
+      expect(Buffer.from(await res.arrayBuffer()).toString(), path).toBe(
+        release.bodies.get(path).toString(),
+      );
+      expect(await stamped.stored(release.cacheName, path), path).toBeUndefined();
+    }
+    // Even if an entry were injected into CacheStorage, offline library-candidates must not serve from cache.
+    stamped.stores
+      .get(release.cacheName)
+      .set(SCOPE + CANDIDATE_INDEX, new Response('{"poison":true}'));
+    online = false;
+    for (const path of [CANDIDATE_INDEX, CANDIDATE_BODY]) {
+      expect((await stamped.request(path)).status, path).toBe(503);
+    }
+
+    // Stamped online library-candidates must reject digest mismatches (same-length tampered bytes) without caching.
+    online = true;
+    const realIndex = release.bodies.get(CANDIDATE_INDEX);
+    const tamperedIndex = Buffer.from(realIndex);
+    tamperedIndex[0] = tamperedIndex[0] ^ 0xff;
+    const tampered = loadWorker([], {
+      source: release.source,
+      network: (path) => {
+        if (path === CANDIDATE_INDEX) return new Response(tamperedIndex);
+        return serve(path);
+      },
+    });
+    await tampered.run('install');
+    await tampered.run('activate');
+    const tamperedRes = await tampered.request(CANDIDATE_INDEX);
+    expect(tamperedRes.status).toBe(503);
+    expect(tamperedRes.headers.get('x-kairo-update-needed')).toBe('1');
+    expect(await tampered.stored(release.cacheName, CANDIDATE_INDEX)).toBeUndefined();
+
+    // Unstamped development mode bypasses browser HTTP cache (cache: 'no-store') and ignores prepopulated CacheStorage.
+    online = true;
+    const devVersion = SW.match(/const DEVELOPMENT_VERSION = '([^']+)'/)?.[1];
+    const devCache = `kairo:${SCOPE}:${devVersion}`;
+    const unstamped = loadWorker(
+      { [devCache]: { [CANDIDATE_INDEX]: '{"poison":"prepopulated"}' } },
+      { network: serve },
+    );
+    await unstamped.run('install');
+    const devRes = await unstamped.request(CANDIDATE_INDEX);
+    expect(devRes.status).toBe(200);
+    expect(Buffer.from(await devRes.arrayBuffer()).toString()).toBe(realIndex.toString());
+    const candidateFetch = unstamped.record.fetchDetails.find(
+      (entry) => entry.path === CANDIDATE_INDEX,
+    );
+    expect(candidateFetch?.cache).toBe('no-store');
+    expect(unstamped.record.puts.filter((put) => put.includes(CANDIDATE_INDEX))).toEqual([]);
+    online = false;
+    const offlinePoisoned = await unstamped.request(CANDIDATE_INDEX);
+    expect(offlinePoisoned.status).toBe(503);
+    const offlineCandidateFetches = unstamped.record.fetchDetails.filter(
+      (entry) => entry.path === CANDIDATE_INDEX,
+    );
+    expect(offlineCandidateFetches.at(-1)?.cache).toBe('no-store');
+  });
+
+  it('slices verified and cached audio into 206 Partial Content (and 416 out of range) without altering non-audio responses', async () => {
+    const release = buildRelease([AUDIO_CLIP]);
+    const fullAudio = release.bodies.get(AUDIO_CLIP);
+    const strongEtag = '"audio-v1"';
+    const lastModified = 'Wed, 21 Oct 2015 07:28:00 GMT';
+    let online = true;
+    const serve = (path) => {
+      if (!online) throw new TypeError('offline');
+      if (path === AUDIO_CLIP) {
+        return new Response(fullAudio, {
+          headers: {
+            'content-type': 'audio/mp4',
+            etag: strongEtag,
+            'last-modified': lastModified,
+          },
+        });
+      }
+      return release.bodies.has(path)
+        ? new Response(release.bodies.get(path))
+        : new Response('', { status: 404 });
+    };
+    const stamped = loadWorker([], { source: release.source, network: serve });
+    await stamped.run('install');
+    await stamped.run('activate');
+
+    // Online probe (WebKit bytes=0-1): returns 206 while caching the full verified 200 clip.
+    const probe = await stamped.request(AUDIO_CLIP, { range: 'bytes=0-1' });
+    expect(probe.status).toBe(206);
+    expect(probe.headers.get('accept-ranges')).toBe('bytes');
+    expect(probe.headers.get('content-range')).toBe(`bytes 0-1/${fullAudio.byteLength}`);
+    expect(probe.headers.get('content-length')).toBe('2');
+    expect(probe.headers.get('content-type')).toBe('audio/mp4');
+    expect(Buffer.from(await probe.arrayBuffer()).equals(fullAudio.subarray(0, 2))).toBe(true);
+    expect(await stamped.stored(release.cacheName, AUDIO_CLIP)).toBe(fullAudio.toString());
+
+    // Offline byte ranges (explicit, case-insensitive unit, open-ended, suffix, clamped end, out-of-range, invalid).
+    online = false;
+    const upperUnit = await stamped.request(AUDIO_CLIP, { range: 'Bytes=0-1' });
+    expect(upperUnit.status).toBe(206);
+    expect(upperUnit.headers.get('content-range')).toBe(`bytes 0-1/${fullAudio.byteLength}`);
+    expect(upperUnit.headers.get('content-length')).toBe('2');
+    expect(Buffer.from(await upperUnit.arrayBuffer()).equals(fullAudio.subarray(0, 2))).toBe(true);
+
+    const mid = await stamped.request(AUDIO_CLIP, { range: 'bytes=2-5' });
+    expect(mid.status).toBe(206);
+    expect(mid.headers.get('content-range')).toBe(`bytes 2-5/${fullAudio.byteLength}`);
+    expect(mid.headers.get('content-length')).toBe('4');
+    expect(Buffer.from(await mid.arrayBuffer()).equals(fullAudio.subarray(2, 6))).toBe(true);
+
+    const tail = await stamped.request(AUDIO_CLIP, { range: 'bytes=10-' });
+    expect(tail.status).toBe(206);
+    expect(tail.headers.get('content-range')).toBe(
+      `bytes 10-${fullAudio.byteLength - 1}/${fullAudio.byteLength}`,
+    );
+    expect(Buffer.from(await tail.arrayBuffer()).equals(fullAudio.subarray(10))).toBe(true);
+
+    const suffix = await stamped.request(AUDIO_CLIP, { range: 'bytes=-4' });
+    expect(suffix.status).toBe(206);
+    expect(suffix.headers.get('content-range')).toBe(
+      `bytes ${fullAudio.byteLength - 4}-${fullAudio.byteLength - 1}/${fullAudio.byteLength}`,
+    );
+    expect(
+      Buffer.from(await suffix.arrayBuffer()).equals(fullAudio.subarray(fullAudio.byteLength - 4)),
+    ).toBe(true);
+
+    const clamped = await stamped.request(AUDIO_CLIP, { range: 'bytes=8-9999' });
+    expect(clamped.status).toBe(206);
+    expect(clamped.headers.get('content-range')).toBe(
+      `bytes 8-${fullAudio.byteLength - 1}/${fullAudio.byteLength}`,
+    );
+
+    for (const bad of ['bytes=9999-10000', 'bytes=8-4', 'bytes=-0']) {
+      const oob = await stamped.request(AUDIO_CLIP, { range: bad });
+      expect(oob.status, bad).toBe(416);
+      expect(oob.headers.get('content-range'), bad).toBe(`bytes */${fullAudio.byteLength}`);
+      expect(oob.headers.get('accept-ranges'), bad).toBe('bytes');
+      expect(oob.headers.get('content-length'), bad).toBe('0');
+    }
+
+    const multi = await stamped.request(AUDIO_CLIP, { range: 'bytes=0-1, 4-5' });
+    expect(multi.status).toBe(200);
+    expect(Buffer.from(await multi.arrayBuffer()).equals(fullAudio)).toBe(true);
+
+    // RFC 9110 §13.1.5 If-Range on stamped cache hits: strong ETag & exact Last-Modified match -> 206;
+    // mismatched or weak W/ validators -> untouched 200 (even with an out-of-range Range).
+    const matchEtag = await stamped.request(AUDIO_CLIP, {
+      range: 'bytes=0-1',
+      'if-range': strongEtag,
+    });
+    expect(matchEtag.status).toBe(206);
+    expect(Buffer.from(await matchEtag.arrayBuffer()).equals(fullAudio.subarray(0, 2))).toBe(true);
+
+    const matchDate = await stamped.request(AUDIO_CLIP, {
+      range: 'bytes=2-5',
+      'if-range': lastModified,
+    });
+    expect(matchDate.status).toBe(206);
+    expect(Buffer.from(await matchDate.arrayBuffer()).equals(fullAudio.subarray(2, 6))).toBe(true);
+
+    for (const [label, headers] of [
+      ['mismatched ETag', { range: 'bytes=0-1', 'if-range': '"stale-etag"' }],
+      ['mismatched ETag with OOB range', { range: 'bytes=9999-10000', 'if-range': '"stale-etag"' }],
+      ['weak ETag', { range: 'bytes=0-1', 'if-range': `W/${strongEtag}` }],
+      [
+        'mismatched Last-Modified',
+        { range: 'bytes=0-1', 'if-range': 'Thu, 22 Oct 2015 07:28:00 GMT' },
+      ],
+      ['empty If-Range', { range: 'bytes=0-1', 'if-range': '' }],
+    ]) {
+      const full = await stamped.request(AUDIO_CLIP, headers);
+      expect(full.status, label).toBe(200);
+      expect(full.headers.get('content-range'), label).toBeNull();
+      expect(Buffer.from(await full.arrayBuffer()).equals(fullAudio), label).toBe(true);
+    }
+
+    // Stamped cache miss with stale If-Range also returns untouched 200 while caching the verified full body.
+    online = true;
+    const stampedMiss = loadWorker([], { source: release.source, network: serve });
+    await stampedMiss.run('install');
+    await stampedMiss.run('activate');
+    const missStale = await stampedMiss.request(AUDIO_CLIP, {
+      range: 'bytes=0-1',
+      'if-range': '"stale-miss"',
+    });
+    expect(missStale.status).toBe(200);
+    expect(missStale.headers.get('content-range')).toBeNull();
+    expect(Buffer.from(await missStale.arrayBuffer()).equals(fullAudio)).toBe(true);
+    expect(await stampedMiss.stored(release.cacheName, AUDIO_CLIP)).toBe(fullAudio.toString());
+
+    // Non-audio requests with Range headers stay untouched (full 200).
+    online = false;
+    const manifest = await stamped.request('data/manifest.json', { range: 'bytes=0-5' });
+    expect(manifest.status).toBe(200);
+    expect(Buffer.from(await manifest.arrayBuffer()).toString()).toBe(
+      release.bodies.get('data/manifest.json').toString(),
+    );
+
+    // Unstamped development mode caches full audio, honors If-Range on misses/hits, handles zero-length
+    // audio as untouched 200, and preserves query strings without colliding across ?v=1 vs ?v=2.
+    online = true;
+    const devVersion = SW.match(/const DEVELOPMENT_VERSION = '([^']+)'/)?.[1];
+    const devCache = `kairo:${SCOPE}:${devVersion}`;
+    const v1Body = Buffer.from('audio-version-1-payload');
+    const v2Body = Buffer.from('audio-version-2-different-payload');
+    const v1Path = `${AUDIO_CLIP}?v=1`;
+    const v2Path = `${AUDIO_CLIP}?v=2`;
+    const weakPath = 'audio/narration/sakura/weak-000.m4a';
+    const emptyPath = 'audio/narration/sakura/empty-000.m4a';
+    const unstamped = loadWorker([], {
+      network: (path) => {
+        if (!online) throw new TypeError('offline');
+        if (path === v1Path) {
+          return new Response(v1Body, {
+            headers: {
+              'content-type': 'audio/mp4',
+              etag: '"clip-v1"',
+              'last-modified': lastModified,
+            },
+          });
+        }
+        if (path === v2Path) {
+          return new Response(v2Body, {
+            headers: {
+              'content-type': 'audio/mp4',
+              etag: '"clip-v2"',
+            },
+          });
+        }
+        if (path === weakPath) {
+          return new Response(v1Body, {
+            headers: { 'content-type': 'audio/mp4', etag: 'W/"weak-clip"' },
+          });
+        }
+        if (path === emptyPath) {
+          return new Response('', { headers: { 'content-type': 'audio/mp4' } });
+        }
+        return serve(path);
+      },
+    });
+    await unstamped.run('install');
+
+    // Online miss on ?v=1 with Range + matching If-Range + extra header: fetches ?v=1 without Range/If-Range.
+    const devProbeV1 = await unstamped.request(v1Path, {
+      range: 'Bytes=0-4',
+      'if-range': '"clip-v1"',
+      accept: 'audio/mp4',
+    });
+    expect(devProbeV1.status).toBe(206);
+    expect(devProbeV1.headers.get('content-range')).toBe(`bytes 0-4/${v1Body.byteLength}`);
+    expect(Buffer.from(await devProbeV1.arrayBuffer()).equals(v1Body.subarray(0, 5))).toBe(true);
+    const v1Fetch = unstamped.record.fetchDetails.find((entry) => entry.path === v1Path);
+    expect(v1Fetch?.headers.get('range')).toBeNull();
+    expect(v1Fetch?.headers.get('if-range')).toBeNull();
+    expect(v1Fetch?.headers.get('accept')).toBe('audio/mp4');
+    expect(await unstamped.stored(devCache, v1Path)).toBe(v1Body.toString());
+
+    // Online miss on ?v=2 with mismatched If-Range: fetches ?v=2 separately, caches ?v=2, returns untouched 200.
+    const devMissV2 = await unstamped.request(v2Path, {
+      range: 'bytes=0-4',
+      'if-range': '"clip-v1"',
+    });
+    expect(devMissV2.status).toBe(200);
+    expect(devMissV2.headers.get('content-range')).toBeNull();
+    expect(Buffer.from(await devMissV2.arrayBuffer()).equals(v2Body)).toBe(true);
+    expect(await unstamped.stored(devCache, v2Path)).toBe(v2Body.toString());
+
+    // Response with weak ETag must never satisfy strong If-Range comparison.
+    const weakResp = await unstamped.request(weakPath, {
+      range: 'bytes=0-1',
+      'if-range': '"weak-clip"',
+    });
+    expect(weakResp.status).toBe(200);
+    expect(Buffer.from(await weakResp.arrayBuffer()).equals(v1Body)).toBe(true);
+
+    // Zero-length representation ignores Range (including non-zero suffix) and returns 200.
+    for (const range of ['bytes=-4', 'bytes=0-1']) {
+      const emptyRes = await unstamped.request(emptyPath, { range });
+      expect(emptyRes.status, range).toBe(200);
+      expect(emptyRes.headers.get('content-range'), range).toBeNull();
+      expect((await emptyRes.arrayBuffer()).byteLength, range).toBe(0);
+    }
+
+    // Offline hits on ?v=1 and ?v=2 stay completely distinct and honor If-Range.
+    online = false;
+    const offV1 = await unstamped.request(v1Path, {
+      range: 'bytes=6-12',
+      'if-range': lastModified,
+    });
+    expect(offV1.status).toBe(206);
+    expect(Buffer.from(await offV1.arrayBuffer()).equals(v1Body.subarray(6, 13))).toBe(true);
+
+    const offV2 = await unstamped.request(v2Path, {
+      range: 'bytes=6-12',
+      'if-range': '"clip-v2"',
+    });
+    expect(offV2.status).toBe(206);
+    expect(Buffer.from(await offV2.arrayBuffer()).equals(v2Body.subarray(6, 13))).toBe(true);
+
+    const offV2Weak = await unstamped.request(v2Path, {
+      range: 'bytes=0-4',
+      'if-range': 'W/"clip-v2"',
+    });
+    expect(offV2Weak.status).toBe(200);
+    expect(Buffer.from(await offV2Weak.arrayBuffer()).equals(v2Body)).toBe(true);
+
+    // Uncached query variant ?v=3 fails closed offline (no collision with ?v=1 or ?v=2).
+    expect((await unstamped.request(`${AUDIO_CLIP}?v=3`, { range: 'bytes=0-1' })).status).toBe(503);
   });
 });

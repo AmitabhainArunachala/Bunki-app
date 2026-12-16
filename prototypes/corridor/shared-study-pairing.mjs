@@ -287,9 +287,9 @@ const deviceOf = (row) => {
 
 /** The device store. read() answers { server, device, token }: `server` the address this store last paired with,
  * `device` { server, scope, generation, pairedAt, phase, ended, syncedAt } or null, `token` the credential or null
- * (none kept, or the pairing has ended). read() throws when the browser's storage fails: a failure is never read as
- * "not paired". Every change names the row it means (`ref`: installation and generation) and answers whether it
- * changed anything:
+ * (none kept, or the pairing has ended). readDevice() answers `device` alone without decrypting the sealed
+ * credential. Both throw when the browser's storage fails: a failure is never read as "not paired". Every change
+ * names the row it means (`ref`: installation and generation) and answers whether it changed anything:
  *   write(pairing)       keeps a new pairing, phase `allocated`; answers its ref
  *   synced(ref, { at })  a sync finished with the record up to date at `at`
  *   markReady(ref)       the paired copy of the record has been fetched once
@@ -342,6 +342,16 @@ export function createStudyCredentialStore(env = globalThis) {
         return { server, device, token };
       } finally { db.close(); }
     },
+    async readDevice() {
+      if (!available) return null;
+      const db = await openExisting(idb, DATABASE);
+      if (!db) return null;
+      try {
+        if (!db.objectStoreNames.contains(STORE)) return null;
+        const row = await transact(db, STORE, 'readonly', (store) => store.get(DEVICE));
+        return deviceOf(row);
+      } finally { db.close(); }
+    },
     async probe() {
       if (!available) return false;
       try { await using((db) => transact(db, STORE, 'readwrite', (store) => [store.put(1, PROBE), store.delete(PROBE)])); return true; } catch { return false; }
@@ -372,7 +382,7 @@ const REFUSALS = new Map([[400, 'pairing-refused'], [401, 'code-invalid-or-expir
 export const isLiveStudyDevice = (device, mark) => !!device && !device.ended && mark?.installation !== device.scope.installation;
 /** The same, read from the device now: for a tab that has not opened study and hears that the pairing changed. */
 export async function studyPairingLive(env = globalThis) {
-  return isLiveStudyDevice((await createStudyCredentialStore(env).read()).device, studyEndedMark(env).get());
+  return isLiveStudyDevice(await createStudyCredentialStore(env).readDevice(), studyEndedMark(env).get());
 }
 
 /** Pairing and unpairing. `voiceAddress` answers the address the voice client keeps (or null); `compatibility` the

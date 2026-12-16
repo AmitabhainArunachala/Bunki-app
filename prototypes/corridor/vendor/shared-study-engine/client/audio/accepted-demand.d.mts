@@ -64,5 +64,5 @@ export function acceptedAudioDemandSnapshot(input:AcceptedAudioSnapshotInputs):R
 export function resolveAcceptedAudioDemand(demand:AcceptedAudioDemand,currentSnapshotInputs:AcceptedAudioSnapshotInputs):AcceptedAudioBatch;
 export function createAcceptedAudioObserver(options:{
  store:AcceptedAudioStore;catalog:readonly Readonly<Record<string,unknown>>[];sink:AudioDemandSink|null;
- getOptions?:(state:unknown)=>AcceptedAudioOptions;retryMs?:number;debounceMs?:number;
+ getOptions?:(state:unknown)=>AcceptedAudioOptions;retryMs?:number;debounceMs?:number;yieldMs?:number;
 }):Readonly<AcceptedAudioHandle>;

@@ -123,6 +123,7 @@ export async function openPairedStudyHost(options = {}) {
   const listeners = new Set();
   const notify = () => { for (const listener of [...listeners]) { try { listener(); } catch { /* an observer cannot undo anything */ } } };
   const wait = (ms) => new Promise((resolve) => { const timer = setTimeout(resolve, ms); if (typeof timer?.unref === 'function') timer.unref(); });
+  const readDevice = async () => (typeof store.readDevice === 'function' ? store.readDevice() : (await store.read()).device);
 
   let disposed = false, binding = null, active = null, activeStorage = null, session = null, stopSession = null;
   /** Why this host has stopped, or null while it is the pairing's host; and what was still unsent when it ended. */
@@ -157,7 +158,7 @@ export async function openPairedStudyHost(options = {}) {
     // a refusal that comes back after this pairing was replaced on the device ends nothing: the row and the marks
     // are another pairing's by then, and this host just stops
     let current;
-    try { current = (await store.read()).device; } catch { current = undefined; }
+    try { current = await readDevice(); } catch { current = undefined; }
     if (closed) return;
     if (current !== undefined && !(current && current.scope.installation === ref.installation && current.generation === ref.generation)) { shut('study-pairing-changed'); return; }
     endedMark.set(ref.installation, 'server');
@@ -185,7 +186,7 @@ export async function openPairedStudyHost(options = {}) {
   async function verify() {
     if (closed) return false;
     let current;
-    try { current = (await store.read()).device; } catch { return true; }
+    try { current = await readDevice(); } catch { return true; }
     if (closed) return false;
     const mark = endedMark.get();
     const mine = !!current && current.scope.installation === ref.installation && current.generation === ref.generation;
@@ -264,7 +265,7 @@ export async function openPairedStudyHost(options = {}) {
     // asked again under the lock: another page of this origin may have unpaired or paired again meanwhile
     if (!(await verify())) throw hostError(closed);
     let current;
-    try { current = (await store.read()).device; } catch { throw hostError('study-storage-failed'); }
+    try { current = await readDevice(); } catch { throw hostError('study-storage-failed'); }
     if (!current || current.scope.installation !== ref.installation || current.generation !== ref.generation) { shut('study-pairing-changed'); throw hostError(closed); }
     const storage = await storageFactory({ databaseName: pairedReplicaName(scope.installation) });
     let adapter = null;
