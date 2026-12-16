@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
+import process from 'node:process';
+import {URL} from 'node:url';
 import {renderStickyWordFooter} from '../prototypes/corridor/modules/word-sheet.mjs';
+const {structuredClone}=globalThis;
 const {test}=await import(process.env.VITEST==='true'&&!process.env.NODE_TEST_CONTEXT?'vitest':'node:test');
 const path=f=>new URL('../prototypes/corridor/'+f,import.meta.url);
 const text=f=>readFileSync(path(f),'utf8');
@@ -69,10 +72,11 @@ for(const reuse of [false,true]) test('ready exact queue member behind unrelated
  assert.ok(c.reads.includes('nihongo.pregrade-attempt.v1:mock:synth'));
 });
 test('an untouched front of another card yields, its shown answer or its lookup never does',()=>{
- for(const [revealed,looked,starts] of [[false,false,1],[true,false,0],[false,true,0]])for(const learnAhead of [false,true]){
+ for(const [revealed,looked,learnAhead,starts] of [[false,false,false,1],[false,false,true,0],[true,false,false,0],[false,true,false,0]]){
   const c=fixture(),attempt=structuredClone(c.saved.attempt);let current=null;
   Object.assign(c.saved,{taskKey:'other',revealed,thinkMs:revealed?40:null,learnAhead});
   Object.assign(c.saved.attempt,{taskKey:'other',learnAhead});
+  c.projection.tasks.other={...c.task,taskKey:'other'};
   c.projection.captures=[{attemptId:looked?c.saved.attempt.id:'elsewhere'}];
   c.app.read=()=>({screen:current?'study':'home',current});
   c.app.showTask=(entry,...rest)=>{c.calls.push([entry,...rest]);current={entry,attempt:{...attempt,id:'fresh'},revealed:false}};

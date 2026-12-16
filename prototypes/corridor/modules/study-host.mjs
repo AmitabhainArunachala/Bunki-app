@@ -734,6 +734,9 @@ function todayDeckDoor(loadPlayer, choose) {
   if (!sharedStudyActive()) {
     try { candidates = candidates.filter(({ id }) => Object.hasOwn(localStorage, `bunki-cloze:${id}`)); }
     catch { candidates = []; }
+  } else if (!candidates.some(({ id }) => id === 'shared-grammar')) {
+    // The deck list is built once, when the page starts. A host bound later still owns the grammar deck.
+    candidates = [...candidates, { id: 'shared-grammar', ja: '文法・意味と穴埋め', en: 'Grammar · meaning and recall' }];
   }
   if (candidates.length && window.__CORRIDOR_STANDALONE__ !== true) {
     void loadPlayer().then(async player => {
