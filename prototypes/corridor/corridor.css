@@ -8096,6 +8096,40 @@ body[data-view='drift'] .sky-edge { display: block; }
   }
 }
 
+.article-break-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin: 0 0 12px;
+  color: var(--color-ink, var(--ink));
+}
+.article-break-word {
+  flex: 0 0 100%;
+  min-width: 0;
+  font-family: var(--font-display, var(--serif));
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.article-break-row > .chip {
+  flex: 0 0 auto;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-rule, var(--line));
+  border-radius: var(--radius-control, 6px);
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
 /* --- Voluntary Ungraded `Practice once` Overlay --- */
 .ws-practice-once-overlay {
   position: fixed;
@@ -8110,6 +8144,8 @@ body[data-view='drift'] .sky-edge { display: block; }
 .ws-practice-once-card {
   width: 100%;
   max-width: 520px;
+  max-height: 100%;
+  min-width: 0;
   padding: 20px;
   border-radius: var(--radius-card, 10px);
   border: 1px solid var(--color-rule, var(--line));
@@ -8118,6 +8154,8 @@ body[data-view='drift'] .sky-edge { display: block; }
   display: flex;
   flex-direction: column;
   gap: 14px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
 }
 .ws-practice-once-head {
@@ -8132,18 +8170,22 @@ body[data-view='drift'] .sky-edge { display: block; }
   color: var(--color-accent, var(--red));
 }
 .ws-practice-once-close {
-  min-height: 36px;
+  flex: none;
+  min-height: 44px;
   padding: 4px 10px;
   border: 1px solid var(--color-rule, var(--line));
   border-radius: var(--radius-control, 6px);
   background: transparent;
   color: var(--color-ink, var(--ink));
+  font-size: 18px;
+  line-height: 1.35;
+  white-space: normal;
   cursor: pointer;
 }
 .ws-practice-once-sentence {
   margin: 0;
-  font-size: 1.25rem;
-  line-height: 1.7;
+  font-size: 28px;
+  line-height: 1.5;
   font-family: var(--font-display, var(--serif));
 }
 .ws-practice-once-target {
@@ -8151,6 +8193,7 @@ body[data-view='drift'] .sky-edge { display: block; }
   color: inherit;
   padding: 0 3px;
   border-radius: 4px;
+  font-size: inherit;
 }
 .ws-practice-once-answer {
   padding: 12px;
@@ -8160,8 +8203,9 @@ body[data-view='drift'] .sky-edge { display: block; }
 }
 .ws-practice-once-word {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 28px;
   font-weight: 600;
+  line-height: 1.4;
 }
 .ws-practice-once-gloss,
 .ws-practice-once-en {
@@ -8173,6 +8217,14 @@ body[data-view='drift'] .sky-edge { display: block; }
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.ws-practice-once-actions .ws-btn {
+  min-height: 44px;
+  max-width: 100%;
+  font-size: 18px;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .ws-btn {
   min-height: 44px;

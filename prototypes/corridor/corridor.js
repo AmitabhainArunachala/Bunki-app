@@ -6016,6 +6016,7 @@ function openPassage(id, anchor = null) {
     S.revealed = new Set();
     S.glossed = new Set();
   }
+  readingVisits += 1;
   S.passageId = id;
   S.view = 'reader';
   // the room a reading was opened from, when Back must return there rather than to the shelf (Today's reading)
@@ -13370,10 +13371,15 @@ function wireTokenGestures(span, token, index, p) {
     }
     // R · the slip stands for the entry the token's own reading names (readingToken). A word the core lacks whose
     // reading names the full dictionary's one entry is that entry's own door (D23 answers it), not D11's held look
-    return openReadingSlip(span, token, (door) => showMini(span, door, (entryModality) => openFull(entryModality, { fromSlip: true }), {
-      focusEntry: modality === 'keyboard', from, reader: !(door.seq && !D.dict[door.b]), kanji: true,
-      sentence: readerSentenceRow(sentence(), index), entryNode: readerEntryNode(token, index, p), wordNote: readerWordNote(p, token),
-    }));
+    return openReadingSlip(span, token, (door) => {
+      const shown = showMini(span, door, (entryModality) => openFull(entryModality, { fromSlip: true }), {
+        focusEntry: modality === 'keyboard', from, reader: !(door.seq && !D.dict[door.b]), kanji: true,
+        sentence: readerSentenceRow(sentence(), index), entryNode: readerEntryNode(token, index, p), wordNote: readerWordNote(p, token),
+      });
+      if (shown && !restore && !demo && (modality === 'pointer' || modality === 'keyboard'))
+        voiceLayer?.reader?.noteLookup?.(p, token, index, span);
+      return shown;
+    });
   } });
   span.addEventListener('click', (event) => {
     // Activation lives on the CLICK: inside scrollable surfaces iOS
@@ -13818,6 +13824,8 @@ const deviceVoice = createDeviceVoice();
  * voice above never speaks). It is loaded beside the app; null until it has arrived, and for good in the single-file
  * build, where every voice door then stays as it was. */
 let voiceLayer = null;
+// a private, monotonic reading visit: every committed opening of a passage is its own visit, even the same passage
+let readingVisits = 0;
 let cardFaceKey = '', cardFaceReview = null, cardFaceItem = null;
 let reviewVoiceFace = null;
 function retireCardSpeech() {
@@ -35530,6 +35538,26 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
       rateRecorded: (rate) => { if (recAudioEl) recAudioEl.playbackRate = rate; },
       narration: (p) => narrationClips(p),
       narrationVoiceName: () => narrationVoiceName(),
+      // The optional "Practice once" invitation at a reading's natural voiced end: one word deliberately opened at
+      // two distinct source tokens in this visit, and a same-sense sentence printed in another already loaded article.
+      articlePractice: {
+        current() {
+          if (S.view !== 'reader' || S.stack?.length) return null;
+          const p = passage();
+          if (!p || p.id !== S.passageId || !readingVisits) return null;
+          const root = document.getElementById('reader');
+          const main = root?.parentElement;
+          const footer = main?.querySelector(':scope > .article-footer');
+          if (!root?.isConnected || !main || !footer?.isConnected || footer.parentElement !== main) return null;
+          return { article: p, readingId: String(readingVisits), root, footer };
+        },
+        source(id) { return (D.passages || []).find((p) => p.id === id) || null; },
+        readingToken: (token) => readingToken(token),
+        findExamples: (lemma, limit, node, matches) => findExamples(lemma, limit, node, matches),
+        launch: (ctx) => launchUngradedPracticeOnce(document.body, ctx, { tx }),
+        el,
+        tx,
+      },
       refreshListenRow: () => { if (S.view === 'reader') refreshListenRow(); },
     });
     // a reader or a Settings page drawn before the layer arrived gets its voice now

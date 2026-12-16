@@ -21,7 +21,7 @@ import { EAR_SLOW, FLOOR, applyTone, contrast, groundUp, installEar, over, rgbaO
 import { baseBoxes, createBands } from './voice-bands.mjs';
 import { createClipStore, createIndexedDbClipStorage } from './voice-clip-store.mjs';
 import { createDeviceTokenStore, createVoiceClient, voicePairingInput } from './voice-client.mjs';
-import { createPocketPlayer, createReaderMediaSession, gapSleep, pageTimer } from './reader-pocket.mjs';
+import { createArticleBreakState, createPocketPlayer, createReaderMediaSession, evaluateArticleBreakOffer, gapSleep, pageTimer, recordReaderReveal, skipArticleBreakOffer } from './reader-pocket.mjs';
 import { VOICE_LINE_STANDS_MS, VOICE_PAIRING, VOICE_SETTINGS, VOICE_SOURCES, VOICE_WORDS, voiceLineOf, voicePairingLine, voiceSettingsLine, voiceShortOf } from './voice-lines.mjs';
 import { SPEEDS, createVoiceSeam, sentencesOf, voiceKeyOf } from './voice-seam.mjs';
 
@@ -111,9 +111,289 @@ export function limitLine(reason, limits, at) {
   return { ja, en };
 }
 
+const ARTICLE_PRACTICE_LOOKUPS = 64;
+const ARTICLE_PRACTICE_EXAMPLES = 8;
+const isPracticeText = (value) => typeof value === 'string' && value.length > 0;
+const practiceSurfaces = (tokens) => (Array.isArray(tokens)
+  ? tokens.map((token) => (typeof token?.s === 'string' ? token.s : '')).join('')
+  : '');
+
+/** The optional "Practice once" invitation at the natural voiced end of a reading. It remembers this visit's word
+ * lookups only, and only at genuine reader anchors. At completion it resolves the sense of words looked up at two
+ * distinct source tokens, asks the fixed article-break policy once, and finds an independently printed sentence in
+ * another already loaded article whose token is the very same word and sense. Nothing is written, fetched or said
+ * until the learner deliberately presses the row's one practice chip. */
+export function createArticlePractice(host) {
+  const { current, source, readingToken, findExamples, launch, el, tx } = host || {};
+  let visit = null;
+  let ticket = null;
+  const label = (ja, en) => {
+    try { return typeof tx === 'function' ? tx(ja, en) : en; } catch { return en; }
+  };
+  const readVisit = () => {
+    let now = null;
+    try { now = typeof current === 'function' ? current() : null; } catch { return null; }
+    if (!now || !now.article || !now.root || !now.footer) return null;
+    if (now.root.isConnected !== true || now.footer.isConnected !== true) return null;
+    const articleId = now.article.id == null ? '' : String(now.article.id);
+    const readingId = now.readingId == null ? '' : String(now.readingId);
+    if (!articleId.trim() || !readingId.trim()) return null;
+    return { article: now.article, articleId, readingId, root: now.root, footer: now.footer };
+  };
+  const sameVisit = (now, record) => !!record && record.article === now.article &&
+    record.articleId === now.articleId && record.readingId === now.readingId;
+  const enter = (now) => {
+    if (sameVisit(now, visit)) return visit;
+    if (visit?.row?.isConnected) visit.row.remove();
+    visit = { article: now.article, articleId: now.articleId, readingId: now.readingId,
+      observations: [], dismissed: false, row: null, offer: null, policy: null };
+    ticket = null;
+    return visit;
+  };
+  const realToken = (token) => !!token?.c && isPracticeText(token.s) && isPracticeText(token.b) && isPracticeText(token.r);
+  /** The resolved sense of a repeated token: an entry, a sense position (zero is a sense) and one real gloss. */
+  const senseOf = (token) => {
+    let door = null;
+    try { door = typeof readingToken === 'function' ? readingToken(token) : null; } catch { return null; }
+    const sense = door?.sense;
+    if (!sense || !Array.isArray(sense.glosses)) return null;
+    const seq = sense.seq;
+    if (!(typeof seq === 'string' ? seq.trim().length > 0 : Number.isSafeInteger(seq))) return null;
+    if (!Number.isInteger(sense.k) || sense.k < 0) return null;
+    const gloss = sense.glosses[0];
+    if (typeof gloss !== 'string' || !gloss.trim()) return null;
+    return { id: `${String(seq)}:${sense.k}`, gloss };
+  };
+  const lookup = (p, token, index, anchor) => {
+    const now = readVisit();
+    if (!now || now.article !== p) return;
+    const record = enter(now);
+    if (!Number.isInteger(index) || index < 0) return;
+    if (!Array.isArray(p.tokens) || p.tokens[index] !== token || !realToken(token)) return;
+    if (!anchor || anchor.isConnected !== true || !now.root.contains?.(anchor)) return;
+    if (anchor.dataset?.index !== String(index)) return;
+    const paragraphIndex = Number(anchor.dataset?.para);
+    if (!Number.isInteger(paragraphIndex) || paragraphIndex < 0) return;
+    if (record.observations.length >= ARTICLE_PRACTICE_LOOKUPS) return;
+    if (record.observations.some((item) => item.index === index && item.token === token)) return;
+    record.observations.push({ article: p, articleId: now.articleId, readingId: now.readingId,
+      token, index, word: token.s, paragraphIndex });
+  };
+  const begin = (p) => {
+    const now = readVisit();
+    if (!now || now.article !== p) return null;
+    const record = enter(now);
+    ticket = { visit: record, article: now.article, articleId: now.articleId, readingId: now.readingId,
+      root: now.root, footer: now.footer, settled: false };
+    return ticket;
+  };
+  /** One example's independently printed sentence, or null unless its tokens are the loaded article's own and it
+   * carries this exact surface, dictionary form, reading and sense. */
+  const exampleFor = (example, token, sense, now) => {
+    if (!example || typeof example.passage !== 'string' || !example.passage.trim()) return null;
+    const passageId = example.passage;
+    if (passageId === now.articleId) return null;
+    if (!Number.isInteger(example.start) || example.start < 0) return null;
+    let loaded = null;
+    try { loaded = typeof source === 'function' ? source(passageId) : null; } catch { return null; }
+    if (!loaded || loaded.id !== passageId || !Array.isArray(loaded.tokens)) return null;
+    if (!Array.isArray(example.tokens) || !example.tokens.length) return null;
+    if (example.start + example.tokens.length > loaded.tokens.length) return null;
+    for (let at = 0; at < example.tokens.length; at += 1)
+      if (loaded.tokens[example.start + at] !== example.tokens[at]) return null;
+    const targets = [];
+    for (let at = 0; at < example.tokens.length; at += 1) {
+      const item = example.tokens[at];
+      if (!realToken(item) || item.s !== token.s || item.b !== token.b || item.r !== token.r) continue;
+      const candidate = senseOf(item);
+      if (candidate?.id === sense.id) targets.push(example.start + at);
+    }
+    if (!targets.length) return null;
+    const originalEnd = example.start + example.tokens.length;
+    let start = example.start, end = originalEnd, paragraphEnd = loaded.tokens.length;
+    if (loaded.paras != null) {
+      if (!Array.isArray(loaded.paras) || !loaded.paras.length) return null;
+      let paragraphStart = -1;
+      for (let at = 0; at < loaded.paras.length; at += 1) {
+        const point = loaded.paras[at];
+        if (!Number.isInteger(point) || point < 0 || point >= loaded.tokens.length ||
+            (at > 0 && point <= loaded.paras[at - 1])) return null;
+        if (point <= targets[0]) {
+          paragraphStart = point;
+          paragraphEnd = loaded.paras[at + 1] ?? loaded.tokens.length;
+        }
+      }
+      if (paragraphStart < 0 || end > paragraphEnd || targets.some((at) => at >= paragraphEnd)) return null;
+      if (start < paragraphStart) {
+        if (start + 1 !== paragraphStart || !['」', '』'].includes(example.tokens[0]?.s)) return null;
+        start = paragraphStart;
+      }
+    }
+    if (start >= end) return null;
+    let text = practiceSurfaces(loaded.tokens.slice(start, end));
+    const quotes = [];
+    const readQuotes = (surface) => {
+      for (const char of surface) {
+        if (char === '「' || char === '『') quotes.push(char);
+        else if (char === '」' || char === '』') {
+          const opening = char === '」' ? '「' : '『';
+          if (quotes.pop() !== opening) return false;
+        }
+      }
+      return true;
+    };
+    if (!readQuotes(text) || (quotes.length && text.length > 100)) return null;
+    while (quotes.length) {
+      if (end >= paragraphEnd) return null;
+      const surface = typeof loaded.tokens[end]?.s === 'string' ? loaded.tokens[end].s : '';
+      text += surface;
+      end += 1;
+      if (text.length > 100 || !readQuotes(surface)) return null;
+    }
+    if ((start !== example.start || end !== originalEnd) && text.length > 100) return null;
+    if (!text.trim() || practiceSurfaces(now.article.tokens).includes(text)) return null;
+    const first = text.indexOf(token.s);
+    for (const target of targets) {
+      if (target < start || target >= end) continue;
+      if (practiceSurfaces(loaded.tokens.slice(start, target)).length === first)
+        return { text, passageId, start };
+    }
+    return null;
+  };
+  const finish = (mine, completion) => {
+    if (!mine || mine !== ticket || mine.settled) return;
+    const done = completion || {};
+    if (done.state !== 'done' || done.voiced !== true || done.from !== 0) return;
+    if (!Number.isInteger(done.total) || done.total <= 0) return;
+    if (!Number.isInteger(done.index) || done.index !== done.total - 1) return;
+    const now = readVisit();
+    if (!now) return;
+    const record = enter(now);
+    if (record !== mine.visit || mine.article !== now.article || mine.articleId !== now.articleId ||
+        mine.readingId !== now.readingId) return;
+    if (mine.root !== now.root || mine.footer !== now.footer ||
+        mine.root.isConnected !== true || mine.footer.isConnected !== true) return;
+    mine.settled = true;
+    if (record.dismissed || record.row?.isConnected) return;
+    const groups = new Map();
+    for (const item of record.observations) {
+      if (item.article !== now.article || item.articleId !== now.articleId || item.readingId !== now.readingId) continue;
+      const fresh = Array.isArray(now.article.tokens) ? now.article.tokens[item.index] : null;
+      if (fresh !== item.token || !realToken(fresh) || fresh.s !== item.word) continue;
+      const key = `${fresh.s}\u0000${fresh.b}\u0000${fresh.r}`;
+      let group = groups.get(key);
+      if (!group) {
+        group = { word: fresh.s, token: fresh, points: [], indices: new Set() };
+        groups.set(key, group);
+      }
+      if (group.indices.has(item.index)) continue;
+      group.indices.add(item.index);
+      group.points.push({ token: fresh, index: item.index, paragraphIndex: item.paragraphIndex });
+    }
+    // Only a word repeated at two distinct source tokens is resolved; competing senses never add up to a repetition.
+    for (const group of groups.values()) {
+      if (group.points.length < 2) continue;
+      const points = [];
+      let sense = null;
+      let mixed = false;
+      for (const point of group.points) {
+        const found = senseOf(point.token);
+        if (!found || (sense && found.id !== sense.id)) { mixed = true; break; }
+        sense = found;
+        points.push(point);
+      }
+      if (mixed || !sense || points.length < 2) continue;
+      let examples = null;
+      try {
+        examples = typeof findExamples === 'function'
+          ? findExamples(group.token.b, ARTICLE_PRACTICE_EXAMPLES, null, (candidate) => candidate?.s === group.word)
+          : null;
+      } catch { examples = null; }
+      if (!Array.isArray(examples)) continue;
+      for (const example of examples) {
+        const fresh = exampleFor(example, group.token, sense, now);
+        if (!fresh) continue;
+        let state = null;
+        try {
+          state = createArticleBreakState({ articleId: now.articleId, readingId: now.readingId });
+          const first = points[0], second = points[1];
+          state = recordReaderReveal(state, { articleId: now.articleId, readingId: now.readingId,
+            word: group.word, observationId: 'token:' + first.index, paragraphIndex: first.paragraphIndex, at: Date.now() });
+          state = recordReaderReveal(state, { articleId: now.articleId, readingId: now.readingId,
+            word: group.word, observationId: 'token:' + second.index, paragraphIndex: second.paragraphIndex, at: Date.now() });
+        } catch { state = null; }
+        if (!state) continue;
+        let decision = null;
+        try {
+          decision = evaluateArticleBreakOffer(state, { atArticleEnd: true, unreadParagraphsRemaining: 0,
+            freshSentences: [{ id: fresh.passageId + ':' + fresh.start, sourceId: fresh.passageId,
+              word: group.word, text: fresh.text }] });
+        } catch { decision = null; }
+        if (!decision?.offer) continue;
+        if (typeof el !== 'function' || now.footer.querySelector?.('[data-article-break-offer]')) return;
+        const offer = decision.offer;
+        const row = el('div', 'article-break-row');
+        const word = el('span', 'article-break-word', group.token.b);
+        const practice = el('button', 'chip', label('一度だけ練習', 'Practice once'));
+        const skip = el('button', 'chip', label('今はしない', 'Not now'));
+        word.setAttribute('lang', 'ja');
+        practice.dataset.articleBreakOffer = '';
+        skip.dataset.articleBreakSkip = '';
+        for (const button of [practice, skip]) {
+          button.type = 'button';
+          button.style?.setProperty?.('min-height', '44px');
+          button.style?.setProperty?.('font-size', '18px');
+        }
+        practice.addEventListener('click', () => {
+          const at = readVisit();
+          if (!at || at.article !== record.article || at.articleId !== record.articleId ||
+              at.readingId !== record.readingId) return;
+          if (record.dismissed || record.row !== row || record.offer !== offer || row.isConnected !== true) return;
+          if (typeof launch !== 'function') return;
+          try {
+            launch({
+              surface: group.token.s,
+              lemma: group.token.b,
+              reading: group.token.r,
+              gloss: sense.gloss,
+              invoker: practice,
+              transferSentence: { ja: fresh.text, passage: fresh.passageId, start: fresh.start, source: example.source },
+            });
+          } catch { /* the app's own practice door */ }
+        });
+        skip.addEventListener('click', () => {
+          const at = readVisit();
+          if (!at || at.article !== record.article || at.articleId !== record.articleId ||
+              at.readingId !== record.readingId) return;
+          if (record.row !== row || row.isConnected !== true) return;
+          let answer = null;
+          try {
+            answer = skipArticleBreakOffer(record.policy, { offer, readingId: record.readingId, at: Date.now() });
+          } catch { answer = null; }
+          if (!answer?.effect?.applied) return;
+          record.dismissed = true;
+          record.policy = answer.state || record.policy;
+          record.row = null;
+          record.offer = null;
+          row.remove();
+          try { at.footer.querySelector?.('#read-fin')?.focus?.({ preventScroll: true }); } catch { /* focus is optional */ }
+        });
+        record.policy = state;
+        record.offer = offer;
+        record.row = row;
+        row.append(word, practice, skip);
+        now.footer.prepend(row);
+        return;
+      }
+    }
+  };
+  return { lookup, begin, finish };
+}
+
 export function installVoiceLayer(host) {
   const { tx, el, uiIcon } = host;
   const doc = host.document || document;
+  const articlePractice = host.articlePractice ? createArticlePractice(host.articlePractice) : null;
   // the one audio element, as an article read in his pocket needs it (L1, modules/reader-pocket.mjs): a pause nobody in
   // this app asked for is told, and a read that waits for its next clip on a hidden page holds the element with silence
   const speechPlayer = createAudioPlayer(doc);
@@ -526,6 +806,7 @@ export function installVoiceLayer(host) {
     if (!reader.sentences.length) { reader.failed = { pid: p.id, code: 'nothing-to-say' }; barChanged(); return; }
     prime();
     const mine = {};
+    const ticket = articlePractice?.begin(p);
     reader.owner = mine;
     reader.session = null;
     // whether this read has sounded: only a read he has heard keeps the lock screen when it ends on a sentence it could
@@ -551,6 +832,7 @@ export function installVoiceLayer(host) {
       },
       onState: (state, code) => {
         if (reader.owner !== mine) return;
+        if (state === 'done') articlePractice?.finish(ticket, { state, from, voiced, index: reader.index, total: reader.sentences.length });
         if (state === 'done') reader.index = 0;
         if (state === 'error') {
           reader.failed = { pid: p.id, code: code || 'failed' };
@@ -570,6 +852,8 @@ export function installVoiceLayer(host) {
     barChanged();
   }
   const readerApi = {
+    /** A reader word's meaning was deliberately opened at this source token: the article-break invitation hears it. */
+    noteLookup(p, token, index, anchor) { return articlePractice?.lookup(p, token, index, anchor); },
     /** What the play bar shows for this article. */
     state(p) {
       const here = reader.pid === p.id;
