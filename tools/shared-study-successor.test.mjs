@@ -3,6 +3,8 @@
 import { strict as assert } from 'node:assert';
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { URL } from 'node:url';
 import { assertStudySuccessor } from './support/shared-study-successor.mjs';
 const { test } = await import(
   process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT ? 'vitest' : 'node:test'
@@ -169,3 +171,87 @@ for (const [label, mutate] of mutations) {
     assert.throws(() => assertStudySuccessor(input));
   });
 }
+
+test('the Study CSS import keeps every prior approval except its five reviewed paths', () => {
+  const prior = readFileSync(
+    new URL('fixtures/shared-study-successor-20261217.json', import.meta.url),
+  );
+  const active = readFileSync(new URL('fixtures/shared-study-css-20261217.json', import.meta.url));
+  assert.equal(digest(prior), '6b954b4c502b830825b095188dfc8bb12e05e6b22f5fd668f5f75c53cdc9f065');
+  assert.equal(digest(active), 'd956d8671c7b9e61242dc2de7fc3d8d75e8213e7eff3b367be886c5cbcabaa21');
+  const old = JSON.parse(prior);
+  const next = JSON.parse(active);
+  assert.equal(old.anchor, '7ab20f51ee1fa29f4f02da397b3ef39df187d5ee');
+  assert.equal(next.anchor, old.anchor);
+  assert.equal(old.sourceCommit, 'b77373845804d4cabd2c8567508083041e8c36ff');
+  assert.equal(next.sourceCommit, 'e527b4695f1cc6ad7778429fdd44c352b5345352');
+  assert.equal(
+    old.closureSha256,
+    '64b15032cc34f0ae987924cd5311866270630ca92d1ae9cc6125c96808e04c7d',
+  );
+  assert.equal(
+    next.closureSha256,
+    '62aa2a7716cf50833b7d8d3f7569d8763950007b42b93849305814f6e5cb22ad',
+  );
+  const byPath = new Map(old.changes.map((row) => [row.path, row]));
+  const vendor = 'prototypes/corridor/vendor/shared-study-engine/';
+  const css = vendor + 'client/app/app.css';
+  const manifest = vendor + 'engine-manifest.json';
+  assert.equal(byPath.size, 12);
+  assert.equal(next.changes.length, 13);
+  assert.deepEqual(
+    next.changes.filter((row) => !byPath.has(row.path)).map((row) => row.path),
+    [css],
+  );
+  const replaced = next.changes.filter((row) => byPath.get(row.path)?.after !== row.after);
+  assert.deepEqual(
+    replaced.map((row) => row.path),
+    [
+      'prototypes/corridor/contracts/learner-state/w4-engine-shape.json',
+      css,
+      manifest,
+      'scripts/shared-study-pin.json',
+      'scripts/shared-study-release.json',
+    ],
+  );
+  for (const row of next.changes) {
+    const before = byPath.get(row.path);
+    if (before) assert.equal(before.before, row.before);
+    if (!replaced.includes(row)) assert.deepEqual(row, before);
+  }
+
+  // The incomplete import has the new CSS and manifest but all three old metadata files.
+  const mixed = next.changes.map((row) =>
+    row.path === css || row.path === manifest ? row : byPath.get(row.path),
+  );
+  const raw = (rows) =>
+    rows
+      .map((row) => ':100644 100644 ' + row.before + ' ' + row.after + ' M\t' + row.path + '\n')
+      .join('');
+  const good = raw(next.changes);
+  const bad = raw(mixed);
+  const previous = raw(old.changes);
+  assert.equal(digest(good), '04fe6fbbae2192a3a214ce390ca824a8ed5a425dced986ff73901d02782f9930');
+  assert.equal(digest(bad), '6fee1bc3323b2538a4890b6e9dc88ee8f109ce14a440af14d511e66411911d97');
+  assert.equal(
+    digest(previous),
+    'ee4334d2721cfcf2e900dcea509903715eb967a7ee2bbeaa6b745b7e84680467',
+  );
+  const tree = next.changes
+    .map((row) => '100644 blob ' + row.before + '\t' + row.path + '\0')
+    .join('');
+  const check = (work, index) =>
+    assertStudySuccessor({
+      changes: next.changes,
+      tree,
+      work,
+      index,
+      others: '',
+      read: () => assert.fail('unexpected byte read'),
+    });
+  for (const rejected of [bad, previous]) {
+    assert.throws(() => check(rejected, rejected), /index differs/);
+    assert.throws(() => check(good, rejected), /index differs/);
+    assert.throws(() => check(rejected, good), /working tree differs/);
+  }
+});
