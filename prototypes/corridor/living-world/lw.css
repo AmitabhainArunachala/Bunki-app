@@ -540,9 +540,18 @@ html[data-lens-open] #bunki-prototype-root .pl-rail {
 .lw-dialog[data-theme="day"] .lw-link-btn { color: var(--lw-ai); }
 
 /* Ruby furigana for beginner-friendly sentences */
-.lw-passage { margin: 6px 0 0; font: 400 clamp(20px, 2.5vw, 24px)/2.15 var(--lw-serif); text-align: center; max-width: min(580px, 100%); overflow-wrap: break-word; }
-.lw-passage ruby { ruby-position: over; }
-.lw-passage rt { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif; font-size: 0.50em; opacity: 0.78; letter-spacing: 0.02em; }
+.lw-passage { margin: 6px 0 0; font: 400 clamp(20px, 2.5vw, 24px)/2.5 var(--lw-serif); text-align: center; max-width: min(580px, 100%); overflow-wrap: break-word; }
+.lw-passage ruby { ruby-position: over; line-height: 1.25; }
+.lw-passage rt {
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+  font-size: 0.54em;
+  line-height: 1.3;
+  color: var(--lw-gold);
+  opacity: 1;
+  letter-spacing: 0.02em;
+  transform: translateY(-0.22em);
+}
+.lw-dialog[data-theme="day"] .lw-passage rt { color: var(--lw-ai); }
 .lw-passage.no-furi rt { display: none; }
 
 .lw-trace {
