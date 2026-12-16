@@ -37,6 +37,7 @@ const DICT_V2_CACHE_PREFIX = `kairo-dict-v2:${SCOPE}:`;
 const DICT_V2_CONTROL_CACHE = `kairo-dict-control-v2:${SCOPE}`;
 const DICT_V2_CONTROL_URL = new URL('__kairo_dict_v2_control__.json', SCOPE).href;
 const DICT_V2_CHANNEL = 'nsrs-offline-dict/v2';
+const UPDATE_CHANNEL = 'kairo-sw/update/v1';
 const DICT_V2_STAGE_LANES = 6;
 const DICT_V2_MAX_SHARD_JSON = 1500000;
 const DICT_V2_MAX_CORE_CHUNK_JSON = 1200000;
@@ -314,6 +315,8 @@ const fontAsset = (path) => backgroundFontAsset(path) || /^vendor\/shared-study-
 const fontUrl = (url) => url.startsWith(SCOPE) && fontAsset(url.slice(SCOPE.length));
 const candidateAsset = (path) => path.startsWith('data/articles/library-candidates/');
 const audioAsset = (path) => path.startsWith('audio/');
+const preservedLazyAsset = (path) =>
+  (audioAsset(path) || path.startsWith('data/articles/')) && !candidateAsset(path);
 const BYTE_RANGE_RE = /^bytes=(?:(\d+)-(\d*)|-(\d+))$/iu;
 const STRONG_ETAG_RE = /^"[\x21\x23-\x7e\x80-\xff]*"$/u;
 const HTTP_DATE_RE =
@@ -553,6 +556,209 @@ async function readInstalledRelease(cache) {
   return installedRelease;
 }
 
+function requiredBootUrls(release) {
+  const guided = [...release.entries.values()].map((entry) => entry.path).filter(guidedAsset);
+  return [
+    ...new Set(
+      [...SHELL.filter((path) => path !== '.'), ...BOOT_DATA, ...GUIDED_ROOM, ...SPEAK_ROOM, ...guided].map(
+        assetUrl,
+      ),
+    ),
+  ];
+}
+
+function isScopeClient(client) {
+  if (!client || typeof client !== 'object') return false;
+  if (typeof client.url === 'string') return client.url.startsWith(SCOPE);
+  return typeof client.id === 'string' && client.id.length > 0;
+}
+
+async function scopeWindowClients() {
+  if (typeof self.clients?.matchAll !== 'function') return null;
+  try {
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    return clients.filter((client) =>
+      typeof client?.url === 'string' ? client.url.startsWith(SCOPE) : true,
+    );
+  } catch {
+    return null;
+  }
+}
+
+async function broadcastUpdateEvent(eventName) {
+  const clients = await scopeWindowClients();
+  if (!clients?.length) return;
+  const payload = {
+    type: UPDATE_CHANNEL,
+    event: eventName,
+    version: VERSION,
+    assetVersion: assetVersion ?? null,
+    stamped: STAMPED,
+    cacheName: CACHE_NAME,
+  };
+  for (const client of clients) {
+    try {
+      client.postMessage(payload);
+    } catch { /* Delivery is best effort; clients may close mid-handoff. */ }
+  }
+}
+
+/** Verify on-disk boot-core integrity before any returning-tab activation handoff.
+ *  Never trust a stale in-memory installedRelease across potential cache eviction. */
+async function verifyInstalledBootCore() {
+  const names = await caches.keys().catch(() => []);
+  if (!names.includes(CACHE_NAME)) {
+    installedRelease = undefined;
+    return { ready: false, missing: [IDENTITY_PATH] };
+  }
+  const cache = await caches.open(CACHE_NAME);
+  if (!STAMPED) {
+    const present = new Set((await cache.keys()).map((request) => request.url));
+    const missing = [...PRECACHE_URLS]
+      .filter((url) => !present.has(url))
+      .map((url) => (url.startsWith(SCOPE) ? url.slice(SCOPE.length) : url));
+    return { ready: missing.length === 0, missing };
+  }
+  let release;
+  try {
+    const [identity, worker] = await Promise.all([
+      cache.match(IDENTITY_URL),
+      cache.match(WORKER_URL),
+    ]);
+    release = await validateRelease(identity, worker);
+  } catch {
+    installedRelease = undefined;
+    return { ready: false, missing: [IDENTITY_PATH, 'sw.js'] };
+  }
+  const present = new Set((await cache.keys()).map((request) => request.url));
+  const required = [...requiredBootUrls(release), IDENTITY_URL, WORKER_URL];
+  const missing = required
+    .filter((url) => !present.has(url))
+    .map((url) => (url.startsWith(SCOPE) ? url.slice(SCOPE.length) : url));
+  if (missing.length > 0) {
+    installedRelease = undefined;
+    return { ready: false, missing };
+  }
+  const indexUrl = assetUrl('index.html');
+  try {
+    const indexHit = await cache.match(indexUrl);
+    if (!indexHit) throw new Error('index missing');
+    await verifiedResponse(indexHit, release.entries.get(indexUrl));
+  } catch {
+    installedRelease = undefined;
+    return { ready: false, missing: ['index.html'] };
+  }
+  installedRelease = Promise.resolve(release);
+  return { ready: true, missing: [], release };
+}
+
+let activateUpdateFlight = null;
+
+async function handleUpdateStatus(source) {
+  if (!isScopeClient(source)) {
+    return { type: UPDATE_CHANNEL, ok: false, error: 'unauthorized-client' };
+  }
+  const [boot, clients] = await Promise.all([verifyInstalledBootCore(), scopeWindowClients()]);
+  return {
+    type: UPDATE_CHANNEL,
+    ok: true,
+    version: VERSION,
+    assetVersion: assetVersion ?? null,
+    stamped: STAMPED,
+    cacheName: CACHE_NAME,
+    cacheReady: boot.ready,
+    missing: boot.missing,
+    scopeClientCount: clients ? clients.length : null,
+  };
+}
+
+async function handleActivateUpdate(data, source) {
+  if (!isScopeClient(source)) {
+    return { type: UPDATE_CHANNEL, ok: false, activated: false, reason: 'unauthorized-client' };
+  }
+  if (data.expectedVersion !== undefined && data.expectedVersion !== VERSION) {
+    return {
+      type: UPDATE_CHANNEL,
+      ok: false,
+      activated: false,
+      reason: 'version-mismatch',
+      version: VERSION,
+      assetVersion: assetVersion ?? null,
+    };
+  }
+  if (
+    data.expectedAssetVersion !== undefined &&
+    data.expectedAssetVersion !== (assetVersion ?? null)
+  ) {
+    return {
+      type: UPDATE_CHANNEL,
+      ok: false,
+      activated: false,
+      reason: 'version-mismatch',
+      version: VERSION,
+      assetVersion: assetVersion ?? null,
+    };
+  }
+  const force = data.force === true;
+  const clients = await scopeWindowClients();
+  if (!clients) {
+    if (!force) {
+      return {
+        type: UPDATE_CHANNEL,
+        ok: false,
+        activated: false,
+        reason: 'clients-unavailable',
+        version: VERSION,
+        assetVersion: assetVersion ?? null,
+      };
+    }
+  } else if (!force) {
+    const senderId = typeof source.id === 'string' && source.id ? source.id : null;
+    const otherClients = senderId
+      ? clients.filter((client) => client.id !== senderId)
+      : clients;
+    if (otherClients.length > 0) {
+      return {
+        type: UPDATE_CHANNEL,
+        ok: false,
+        activated: false,
+        reason: 'other-clients-open',
+        otherClientCount: otherClients.length,
+        version: VERSION,
+        assetVersion: assetVersion ?? null,
+      };
+    }
+  }
+  const boot = await verifyInstalledBootCore();
+  if (!boot.ready) {
+    return {
+      type: UPDATE_CHANNEL,
+      ok: false,
+      activated: false,
+      reason: 'cache-incomplete',
+      missing: boot.missing,
+      version: VERSION,
+      assetVersion: assetVersion ?? null,
+    };
+  }
+  if (!activateUpdateFlight) {
+    activateUpdateFlight = Promise.resolve()
+      .then(() => self.skipWaiting())
+      .catch((error) => {
+        activateUpdateFlight = null;
+        throw error;
+      });
+  }
+  await activateUpdateFlight;
+  return {
+    type: UPDATE_CHANNEL,
+    ok: true,
+    activated: true,
+    version: VERSION,
+    assetVersion: assetVersion ?? null,
+  };
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
@@ -560,6 +766,7 @@ self.addEventListener('install', (event) => {
         // Explicit development fallback: no production generation guarantee.
         const cache = await caches.open(CACHE_NAME);
         await cache.addAll([...PRECACHE_URLS].map((url) => new Request(url, { cache: 'reload' })));
+        await broadcastUpdateEvent('UPDATE_WAITING');
         return;
       }
       const [identity, worker] = await Promise.all([
@@ -567,14 +774,7 @@ self.addEventListener('install', (event) => {
         networkAsset(WORKER_URL),
       ]);
       const release = await validateRelease(identity, worker);
-      const guided = [...release.entries.values()].map((entry) => entry.path).filter(guidedAsset);
-      const urls = [
-        ...new Set(
-          [...SHELL.filter((path) => path !== '.'), ...BOOT_DATA, ...GUIDED_ROOM, ...SPEAK_ROOM, ...guided].map(
-            assetUrl,
-          ),
-        ),
-      ];
+      const urls = requiredBootUrls(release);
       const verified = await Promise.all(
         urls.map(async (url) => [
           url,
@@ -594,7 +794,9 @@ self.addEventListener('install', (event) => {
         throw error;
       }
       installedRelease = Promise.resolve(release);
-      // Do not skipWaiting: existing controlled windows keep their generation.
+      // Do not skipWaiting unconditionally: existing controlled windows keep their generation
+      // until all tabs close or a returning tab completes a verified UPDATE_CHANNEL handoff.
+      await broadcastUpdateEvent('UPDATE_WAITING');
     })(),
   );
 });
@@ -692,12 +894,45 @@ function resumeFontFill() {
   return fontFill;
 }
 
+/** Before pruning older generations on activation, carry forward digest-verified
+ *  offline articles (excluding library-candidates/) and audio clips whose SHA-256
+ *  still matches this installed generation so returning tabs keep offline reading
+ *  and saved audio across updates without re-fetching. */
+async function carryForwardPreservedAssets(names) {
+  if (!STAMPED || !names.length) return;
+  const cache = await caches.open(CACHE_NAME).catch(() => null);
+  if (!cache) return;
+  const release = await readInstalledRelease(cache).catch(() => null);
+  if (!release) return;
+  const held = new Set((await cache.keys()).map((request) => request.url));
+  for (const name of names) {
+    const source = await caches.open(name).catch(() => null);
+    if (!source) continue;
+    const requests = await source.keys().catch(() => []);
+    for (const request of requests) {
+      const url = request.url;
+      if (held.has(url)) continue;
+      const entry = release.entries.get(url);
+      if (!entry || !preservedLazyAsset(entry.path)) continue;
+      try {
+        const hit = await source.match(url);
+        const copy = hit && (await verifiedResponse(hit, entry));
+        if (!copy) continue;
+        await cache.put(url, copy);
+        held.add(url);
+      } catch { /* Changed, corrupt, or quota-rejected entries are never copied forward. */ }
+    }
+  }
+}
+
 self.addEventListener('activate', (event) => {
   const activated = otherGenerations()
-    .then((keys) =>
-      Promise.all(keys.map(STAMPED ? pruneGeneration : (key) => caches.delete(key))),
-    )
-    .then(() => self.clients.claim());
+    .then(async (keys) => {
+      if (STAMPED) await carryForwardPreservedAssets(keys).catch(() => {});
+      await Promise.all(keys.map(STAMPED ? pruneGeneration : (key) => caches.delete(key)));
+    })
+    .then(() => self.clients.claim())
+    .then(() => broadcastUpdateEvent('UPDATE_ACTIVATED'));
   event.waitUntil(activated);
   activated.then(resumeFontFill, () => {});
 });
@@ -1548,7 +1783,34 @@ async function dictV2MatchOfflineFallback(url, clientId = null) {
 
 self.addEventListener('message', (event) => {
   const data = event.data;
-  if (!data || data.type !== DICT_V2_CHANNEL) return;
+  if (!data || typeof data !== 'object') return;
+  if (data.type === UPDATE_CHANNEL) {
+    const replyUpdate = (payload) => {
+      try {
+        if (event.ports?.[0]) event.ports[0].postMessage(payload);
+        else event.source?.postMessage?.(payload);
+      } catch { /* The requesting tab may have closed before the reply. */ }
+    };
+    const run = (async () => {
+      try {
+        if (data.action === 'STATUS' || data.action === 'VERSION')
+          replyUpdate(await handleUpdateStatus(event.source));
+        else if (data.action === 'ACTIVATE_UPDATE' || data.action === 'SKIP_WAITING')
+          replyUpdate(await handleActivateUpdate(data, event.source));
+        else replyUpdate({ type: UPDATE_CHANNEL, ok: false, error: 'unknown-update-action' });
+      } catch (error) {
+        replyUpdate({
+          type: UPDATE_CHANNEL,
+          ok: false,
+          activated: false,
+          error: String(error?.message || error),
+        });
+      }
+    })();
+    if (typeof event.waitUntil === 'function') event.waitUntil(run);
+    return;
+  }
+  if (data.type !== DICT_V2_CHANNEL) return;
   const clientId = event.source?.id || null;
   const reply = (payload) => {
     try {
@@ -1582,9 +1844,9 @@ self.addEventListener('fetch', (event) => {
   if (!url.href.startsWith(SCOPE)) return;
 
   const relativePath = url.href.slice(SCOPE.length);
-  // API traffic (the report service) is live by nature: never a release asset, never answered
-  // from the installed version — it goes to the network, or fails as the network fails
-  if (/^api\//.test(relativePath)) return;
+  // API traffic (report service, same-origin voice broker) is live by nature: never a release
+  // asset, never answered from the installed version — it goes to the network, or fails as the network fails
+  if (/^(?:api|v1\/audio)\//.test(relativePath)) return;
   const isContent = /^(data|vendor|print|modules|fonts|audio)\//.test(relativePath);
   const navigation = request.mode === 'navigate';
   // The canonical study UI is an actual document inside Bunki, not an app route.
