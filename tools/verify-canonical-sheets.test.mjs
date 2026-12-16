@@ -1381,6 +1381,16 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       await page.waitForSelector('#sheet .kj-stroke-player-mount [data-sp-act="toggle-play"]', {
         timeout: 10000,
       });
+      // The page itself writes with the brush: the plain line diagram is only a fallback and a stepping aid.
+      await page.waitForFunction(
+        () =>
+          document.querySelector('#sheet .kj-stroke-player-mount')?.dataset.tierActive ===
+            'lbm-still' &&
+          !!document.querySelector('#sheet .kj-stroke-player-mount canvas.sp-ink-canvas') &&
+          !document.querySelector('#sheet .kj-stroke-player-mount .sp-stroke-num'),
+        null,
+        { timeout: 10000 },
+      );
       const playBtn = page.locator('#sheet .kj-stroke-player-mount [data-sp-act="toggle-play"]');
       const beforePlay = await playBtn.textContent();
       await playBtn.click();

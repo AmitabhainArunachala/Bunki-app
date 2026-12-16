@@ -671,7 +671,9 @@ function defaultWashiGround(size) {
   return c;
 }
 
-function defaultInkSpec(strokes, customSpec) {
+function defaultInkSpec(strokes, customSpec, INK) {
+  // A function is asked at paint time, so the ink follows the look the page wears now.
+  const custom = typeof customSpec === 'function' ? customSpec(INK, strokes) : customSpec;
   const base = {
     pal: {
       mode: 0,
@@ -685,7 +687,7 @@ function defaultInkSpec(strokes, customSpec) {
     gpuN: 1024,
     gl2Sim: 800,
   };
-  return { ...base, ...(customSpec || {}), strokes };
+  return { ...base, ...(custom || {}), strokes };
 }
 
 /**
@@ -1095,7 +1097,7 @@ export function mountStrokePlayer(container, opts = {}) {
           canvas.setAttribute('aria-hidden', 'true');
           stageEl.prepend(canvas);
           lbmCanvas = canvas;
-          prep.INK.paintStillFor(canvas, defaultInkSpec(prep.strokes, opts.inkSpec));
+          prep.INK.paintStillFor(canvas, defaultInkSpec(prep.strokes, opts.inkSpec, prep.INK));
           activeTier = 'lbm-still';
           glyphSource = prep.glyphSource;
         } else {
@@ -1218,7 +1220,7 @@ export function mountStrokePlayer(container, opts = {}) {
     canvas.setAttribute('aria-hidden', 'true');
     stageEl.prepend(canvas);
     lbmCanvas = canvas;
-    prep.INK.paintStillFor(canvas, defaultInkSpec(prep.strokes, opts.inkSpec));
+    prep.INK.paintStillFor(canvas, defaultInkSpec(prep.strokes, opts.inkSpec, prep.INK));
     strokeState = 'ready';
     glyphSource = prep.glyphSource;
     activeTier = 'lbm-still';
@@ -1256,7 +1258,7 @@ export function mountStrokePlayer(container, opts = {}) {
     currentStroke = 0;
     syncAttributes();
 
-    const spec = defaultInkSpec(prep.strokes, opts.inkSpec);
+    const spec = defaultInkSpec(prep.strokes, opts.inkSpec, prep.INK);
     spec.first = { speed: speedState.value };
     spec.freshCanvas = () => {
       if (destroyed || token !== loadToken || engineEpoch !== lbmEngineEpoch) {
@@ -1578,6 +1580,11 @@ export function mountStrokePlayer(container, opts = {}) {
           return;
         }
         void startLbmEngine(lbmPrepared);
+        return;
+      }
+      // Stepping shows the plain diagram; writing it again from the start brings the brush back.
+      if (tier !== 'svg') {
+        void setKanji(activeChar, true);
         return;
       }
       renderSvgPaths(activeChar, activePaths, true);

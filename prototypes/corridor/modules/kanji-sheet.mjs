@@ -1291,13 +1291,14 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       approvedSet: deps.animcjkApproved || undefined,
       baseUrl: deps.baseUrl || undefined,
       speed: 'normal',
-      showNumbers: true,
-      mode: 'svg',
-      compact: true,
-      enableLbm: true,
+      tier: 'auto',
+      inkSpec: typeof deps.strokeInkSpec === 'function' ? deps.strokeInkSpec : undefined,
+      showNumbers: false,
     };
     const mountFreshPlayer = () => {
       playerMount.replaceChildren();
+      const lookInk = typeof deps.strokeInkSpec === 'function' ? deps.strokeInkSpec(null, []).still : '';
+      if (lookInk) playerMount.style.setProperty('--kp-ink', lookInk);
       const handle = mountStrokePlayer(playerMount, mountOpts);
       registerKanjiStrokeHandle(sheet, handle);
       return handle;
