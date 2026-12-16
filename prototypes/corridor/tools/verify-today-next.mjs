@@ -54,7 +54,7 @@ try {
     if (process.env.KAIRO_BROWSER && process.env.KAIRO_BROWSER !== engine) continue;
     const browser = await type.launch({ headless: true });
     try {
-      for (const [size, viewport] of [['phone', { width: 390, height: 844 }], ['desktop', { width: 1728, height: 1050 }]]) {
+      for (const [size, viewport] of [['narrow', { width: 320, height: 700 }], ['phone', { width: 390, height: 844 }], ['desktop', { width: 1728, height: 1050 }]]) {
         const open = async (make) => {
           const context = await browser.newContext({ viewport, reducedMotion: 'reduce', serviceWorkers: 'block', timezoneId: 'Asia/Tokyo' });
           await silenceBrowserAudio(context);
@@ -104,6 +104,23 @@ try {
           });
           check(`${at} · N1 the reading has its picture; no skyline, no dark band`, seen.picture > 0 && seen.city === 0 && seen.band === 'none', JSON.stringify([seen.picture, seen.city, seen.band]));
           check(`${at} · N1 the day's word has its meaning and stands in its own sentence`, !!seen.word && !!seen.meaning && !!seen.here, JSON.stringify([seen.word, seen.here, seen.meaning]));
+          const ends = await page.evaluate(() => {
+            const line = document.querySelector('.dw-sentence');
+            const walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+            const glyphs = [];
+            for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+              for (let i = 0; i < node.length; i += 1) {
+                const range = document.createRange(); range.setStart(node, i); range.setEnd(node, i + 1);
+                const box = range.getClientRects()[0];
+                if (box) glyphs.push({ ch: node.data[i], bottom: box.bottom });
+              }
+            }
+            const breaks = [];
+            glyphs.forEach((g, i) => { if (i && g.bottom > glyphs[i - 1].bottom + 12) breaks.push([i, glyphs.slice(Math.max(0, i - 4), i).map((x) => x.ch).join(''), glyphs.slice(i, i + 4).map((x) => x.ch).join('')]); });
+            return { breaks, allowed: [...line.querySelectorAll('wbr')].length, mark: line.querySelector('mark')?.textContent, text: line.textContent };
+          });
+          const inside = ends.breaks.filter(([, before, after]) => /^[\u3041-\u3096]/u.test(after) && /[\u3400-\u9fff]$/u.test(before));
+          check(`${at} · N7 the day's sentence ends its lines between phrases, and only the day's word is marked`, ends.allowed > 0 && inside.length === 0 && ends.mark === seen.word, JSON.stringify(ends));
           { const small = await smallJapanese(page); check(`${at} · N6 Japanese to read is 18 px or more`, small.length === 0, small.join(' | ')); }
           check(`${at} · N4 no two controls overlap; nothing runs off the side`, seen.over.length === 0 && seen.wide <= 0, JSON.stringify([seen.over, seen.wide]));
           check(`${at} · N4 no piece of a longer word (導体 of 半導体)`, seen.story.length > 0 && !seen.story.includes('導体'), seen.story.join(' '));

@@ -228,6 +228,22 @@ function todayPhrases(node, text) {
   return setJaWords(node, text);
 }
 
+/** Mark one word in a line whose phrase breaks are already set, so the mark adds no place where the line may end. */
+function todayMark(line, start, length) {
+  const walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  let at = 0;
+  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+    const end = at + node.length;
+    if (start >= at && start < end) range.setStart(node, start - at);
+    if (start + length > at && start + length <= end) { range.setEnd(node, start + length - at); break; }
+    at = end;
+  }
+  const mark = todayLearning('mark', 'dw-here');
+  mark.append(range.extractContents());
+  range.insertNode(mark);
+}
+
 function todayDateline() {
   const now = new Date();
   const [y, m, d, w] = [now.getFullYear(), now.getMonth(), now.getDate(), now.getDay()];
@@ -347,12 +363,10 @@ function todayWordInPlace(pick) {
     const seat = todaySentenceAt(p.tokens, pick.word, p.paras);
     if (!seat) { slot.remove(); return; }
     const line = todayLearning('p', 'dw-sentence');
-    if (seat.cutHead) line.append('…');
-    for (let i = seat.from; i <= seat.to; i += 1) {
-      const text = String(p.tokens[i]?.s || '');
-      line.append(i === seat.at ? todayLearning('mark', 'dw-here', text) : text);
-    }
-    if (seat.cutTail) line.append('…');
+    const run = (from, to) => p.tokens.slice(from, to).map((token) => String(token?.s || '')).join('');
+    const before = (seat.cutHead ? '…' : '') + run(seat.from, seat.at);
+    todayPhrases(line, before + run(seat.at, seat.to + 1) + (seat.cutTail ? '…' : ''));
+    todayMark(line, before.length, String(p.tokens[seat.at]?.s || '').length);
     const there = el('button', 'dw-there');
     there.type = 'button';
     there.append(el('span', '', tx('この文から読む', 'Read it there')), el('i', 'today-arrow'));
