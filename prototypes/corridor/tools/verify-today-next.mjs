@@ -73,6 +73,21 @@ try {
           return { context, page, errors };
         };
         const at = `${engine} ${size}`;
+        // the finished size on the page, not the rule in the sheet: a later rule once set a title back to 16 px.
+        // The reading under the day's word (.dw-r) is a reading aid like furigana and may be smaller.
+        const smallJapanese = (page) => page.evaluate(() => {
+          const small = [];
+          for (const root of document.querySelectorAll('.today-hero, .today-scene')) {
+            const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+              const box = node.parentElement;
+              if (!/[\u3040-\u30ff\u3400-\u9fff]/u.test(node.data) || box.closest('rt, rp, .dw-r, [hidden], .sr-only') || !box.getClientRects().length) continue;
+              const px = parseFloat(getComputedStyle(box).fontSize);
+              if (px < 18) small.push(`${node.data.trim().slice(0, 12)} ${px} .${String(box.className).split(' ')[0]}`);
+            }
+          }
+          return [...new Set(small)];
+        });
         {
           const { context, page, errors } = await open(null);
           const seen = await page.evaluate(() => {
@@ -89,6 +104,7 @@ try {
           });
           check(`${at} · N1 the reading has its picture; no skyline, no dark band`, seen.picture > 0 && seen.city === 0 && seen.band === 'none', JSON.stringify([seen.picture, seen.city, seen.band]));
           check(`${at} · N1 the day's word has its meaning and stands in its own sentence`, !!seen.word && !!seen.meaning && !!seen.here, JSON.stringify([seen.word, seen.here, seen.meaning]));
+          { const small = await smallJapanese(page); check(`${at} · N6 Japanese to read is 18 px or more`, small.length === 0, small.join(' | ')); }
           check(`${at} · N4 no two controls overlap; nothing runs off the side`, seen.over.length === 0 && seen.wide <= 0, JSON.stringify([seen.over, seen.wide]));
           check(`${at} · N4 no piece of a longer word (導体 of 半導体)`, seen.story.length > 0 && !seen.story.includes('導体'), seen.story.join(' '));
           const star = page.locator('.today-star:not([hidden])').first();
@@ -126,6 +142,7 @@ try {
         {
           const { context, page } = await open(due);
           const [review, resume, scene] = [await top(page, '#review-start'), await top(page, '.today-resume'), await top(page, '.today-scene')];
+          { const small = await smallJapanese(page); check(`${at} · N6 Japanese to read is 18 px or more, with a due card and an open article`, small.length === 0, small.join(' | ')); }
           check(`${at} · N3 the due card stands first, the article he stopped in second`, review !== null && resume !== null && review < resume && resume < scene, JSON.stringify([review, resume, scene]));
           await page.screenshot({ path: join(out, `today-due-${engine}-${size}.png`), fullPage: true });
           await context.close();

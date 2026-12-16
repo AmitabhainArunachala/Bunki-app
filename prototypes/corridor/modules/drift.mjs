@@ -478,7 +478,9 @@ function todayPlaceSky(hero) {
   sky.removeAttribute('aria-hidden');
   sky.replaceChildren(...[...groups].map(([title, stars]) => {
     const group = el('div', 'today-words');
-    const name = el('p', 'today-words-l', title);
+    const name = el('p', 'today-words-l');
+    // a kanji named inside an English caption is Japanese to read, so it has a reading size, not the caption's
+    for (const part of title.split(/([\u3400-\u9fff]+)/u)) if (part) name.append(bi() && /^[\u3400-\u9fff]/u.test(part) ? el('span', 'today-words-k', part) : part);
     name.dataset.japaneseLookup = 'off';
     const row = el('div', 'today-words-row');
     row.append(...stars);
