@@ -605,3 +605,123 @@ describe('the character at rest', () => {
     expect(calls(strokes[0], 7, 1024, { still: true })).not.toBe('29562756d2fed784');
   });
 });
+
+describe('the writing ends in the character at rest', () => {
+  /** A player on the open page with the real still painter and a brush the test drives: `finish` is the engine's own
+   * last word. */
+  const mount = (page) =>
+    page.evaluate(
+      `(async () => {
+        const [INK, player] = await Promise.all([
+          import('/corridor-ink.js'), import('/modules/stroke-player.mjs')]);
+        const box = document.createElement('div');
+        box.id = 'settle-box';
+        box.style.cssText = 'position:fixed;left:0;top:0;width:300px;z-index:99999';
+        document.body.append(box);
+        const brush = {
+          ...INK,
+          paintStillFor: (...args) => {
+            if (window.__noStill) throw new Error('no still');
+            INK.paintStillFor(...args);
+          },
+          startInk: async (canvas, spec) => {
+            const write = () => spec.onPhase('writing');
+            window.__finish = () => spec.onPhase('done');
+            write();
+            return { kind: 'test', setSpeed() {}, pause() {}, resume() {}, stop() {}, rewrite: write };
+          },
+        };
+        window.__box = player.mountStrokePlayer(box, { char: '運', tier: 'lbm', inkModule: brush });
+        await window.__box.ready;
+        window.__box.play();
+      })()`,
+    );
+  const ready = (page) =>
+    page.waitForFunction(
+      () => document.querySelector('#settle-box .sp-root')?.dataset.tierActive === 'lbm',
+    );
+  const finish = (page) => page.evaluate(() => window.__finish());
+  const stands = (page) =>
+    page.evaluate(() => {
+      const rect = (n) => {
+        const { x, y, width, height } = n.getBoundingClientRect();
+        return [x, y, width, height].map(Math.round).join(' ');
+      };
+      const stills = [...document.querySelectorAll('#settle-box .sp-ink-settled')];
+      const ink = [...document.querySelectorAll('#settle-box .sp-ink-canvas')];
+      return {
+        stills: stills.length,
+        ink: ink.length,
+        samePlace: stills.length === 1 && ink.length === 1 && rect(stills[0]) === rect(ink[0]),
+        above: !!stills[0] && stills[0].previousElementSibling === ink[0],
+        opacity: stills[0] ? Number(getComputedStyle(stills[0]).opacity) : null,
+        tier: document.querySelector('#settle-box .sp-root').dataset.tierActive,
+      };
+    });
+  const withBrush = (use) =>
+    onPage({ kind: 'kanji', id: '傾' }, async (page) => {
+      await mount(page);
+      await ready(page);
+      await use(page);
+    });
+
+  it('comes up over the last frame, in its place and size, and keeps both when the box changes', () =>
+    withBrush(async (page) => {
+      expect(await stands(page)).toMatchObject({ stills: 0, ink: 1 });
+      await finish(page);
+      const early = await stands(page);
+      expect(early).toMatchObject({ stills: 1, ink: 1, samePlace: true, above: true });
+      expect(early.opacity).toBeLessThan(0.9);
+      await page.waitForTimeout(750);
+      expect((await stands(page)).opacity).toBe(1);
+      await page.evaluate(() => {
+        document.getElementById('settle-box').style.width = '190px';
+      });
+      expect(await stands(page)).toMatchObject({ stills: 1, samePlace: true });
+    }));
+
+  it('is gone the moment the brush writes again, and one stands after two quick plays', () =>
+    withBrush(async (page) => {
+      await finish(page);
+      await page.evaluate(() => window.__box.replay());
+      expect(await stands(page)).toMatchObject({ stills: 0, ink: 1 });
+      await finish(page);
+      await page.evaluate(() => {
+        window.__box.play();
+        window.__box.play();
+      });
+      expect((await stands(page)).stills).toBe(0);
+      await finish(page);
+      await finish(page);
+      expect(await stands(page)).toMatchObject({ stills: 1, ink: 1, samePlace: true });
+    }));
+
+  it('leaves with a step, with another kanji, and with Reduce Motion', () =>
+    withBrush(async (page) => {
+      await finish(page);
+      await page.evaluate(() => window.__box.stepPrev());
+      expect(await stands(page)).toMatchObject({ stills: 0, ink: 0, tier: 'svg' });
+      await page.evaluate(() => window.__box.setKanji('傾', true));
+      await ready(page);
+      await finish(page);
+      expect((await stands(page)).stills).toBe(1);
+      await page.evaluate(() => window.__box.setKanji('一', true));
+      await ready(page);
+      expect((await stands(page)).stills).toBe(0);
+      await finish(page);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.waitForFunction(
+        () => document.querySelector('#settle-box .sp-root').dataset.tierActive === 'lbm-still',
+      );
+      expect(await stands(page)).toMatchObject({ stills: 0, ink: 1 });
+    }));
+
+  it('leaves the last frame standing, and throws nothing, when the still cannot be painted', () =>
+    withBrush(async (page) => {
+      await page.evaluate(() => {
+        window.__noStill = true;
+      });
+      await finish(page);
+      expect(await stands(page)).toMatchObject({ stills: 0, ink: 1, tier: 'lbm' });
+    }));
+});

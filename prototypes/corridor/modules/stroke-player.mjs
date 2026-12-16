@@ -555,12 +555,22 @@ function ensureStrokePlayerStyles() {
   min-height: 88px;
   padding: 10px 8px;
 }
-.sp-ink-canvas {
+.sp-ink-canvas,
+.sp-ink-settled {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   display: block;
+}
+.sp-ink-settling {
+  animation: sp-settle 600ms ease-out;
+}
+@keyframes sp-settle {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-ink-settling { animation: none; }
 }
 .sp-svg {
   position: relative;
@@ -751,6 +761,7 @@ export function mountStrokePlayer(container, opts = {}) {
   // Tier 1 LBM state
   let lbmHandle = null;
   let lbmCanvas = null;
+  let settledCanvas = null; // the character at rest, over the brush's last frame once the writing is over
   let lbmPrepared = null; // { ch, paths, strokes, glyphSource, INK, token }
   let lbmState = 'idle'; // 'idle' | 'starting' | 'playing' | 'paused' | 'done'
   let lbmWantPlaying = false;
@@ -842,7 +853,30 @@ export function mountStrokePlayer(container, opts = {}) {
     isPlaying = false;
   }
 
+  function dropSettled() {
+    settledCanvas?.remove();
+    settledCanvas = null;
+  }
+
+  /** The writing is over: the character at rest comes up over the brush's last frame, so the page ends as it opened.
+   * Whatever goes wrong here, that last frame simply stays. */
+  function settle(prep, inkCanvas) {
+    dropSettled();
+    try {
+      if (!inkCanvas.isConnected) return;
+      const still = document.createElement('canvas');
+      still.className = reducedNow() ? 'sp-ink-settled' : 'sp-ink-settled sp-ink-settling';
+      still.setAttribute('aria-hidden', 'true');
+      prep.INK.paintStillFor(still, defaultInkSpec(prep.strokes, opts.inkSpec, prep.INK));
+      inkCanvas.after(still);
+      settledCanvas = still;
+    } catch {
+      /* the last frame stands */
+    }
+  }
+
   function stopLbm({ clearPrepared = false } = {}) {
+    dropSettled();
     lbmEngineEpoch += 1;
     lbmStartInFlight = false;
     lbmWantPlaying = false;
@@ -1279,6 +1313,7 @@ export function mountStrokePlayer(container, opts = {}) {
     spec.onPhase = (phase) => {
       if (destroyed || token !== loadToken || engineEpoch !== lbmEngineEpoch) return;
       if (phase === 'writing') {
+        dropSettled();
         if (lbmState === 'paused') return;
         lbmState = 'playing';
         isPlaying = true;
@@ -1300,6 +1335,7 @@ export function mountStrokePlayer(container, opts = {}) {
         isPlaying = false;
         currentStroke = prep.paths.length;
         syncAttributes();
+        settle(prep, mountCanvas);
       }
     };
 
