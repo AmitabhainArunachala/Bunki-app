@@ -994,8 +994,6 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
   // Row 2 — Contextual synced Intent Journal actions + voluntary Practice once
   const actRow = wsEl(doc, 'div', 'ws-footer-row ws-actions-row');
   const studyPinned = !eligibility.canStudyNext && eligibility.canUnpin && ctx.targetTaskKey && typeof deps.onStudyPinned === 'function';
-  // Keep the extra action on the same line, including on narrow sheets.
-  if (studyPinned) actRow.setAttribute('style', 'display:flex;flex-wrap:nowrap;min-width:0;max-width:100%;overflow-x:auto;justify-content:flex-start');
   const addAction = (cls, actionId, ja, en, handler, extraAttrs = {}) => {
     const btn = wsEl(doc, 'button', `ws-act-btn ${cls}`, wsTx(deps, ja, en));
     btn.type = 'button';
