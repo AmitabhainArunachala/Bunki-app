@@ -727,7 +727,7 @@ function todayDeckDoor(loadPlayer, choose) {
   const label = el('span', 'today-deck-label', tx('デッキを選ぶ', 'Choose a study deck'));
   button.append(label, el('i', 'today-arrow'));
   let sitting = null;
-  button.addEventListener('click', () => sitting ? openDeck(sitting[0], { autoStart: true }) : choose());
+  button.addEventListener('click', () => sitting ? openDeck(sitting[0], { autoStart: sitting[2].due > 0 ? 'due' : true }) : choose());
   // A new local learner has no deck to resume. Opening Today should not download
   // untouched deck files. Paired installations read only the shared projection.
   let candidates = DOJO_DECKS;
@@ -741,6 +741,9 @@ function todayDeckDoor(loadPlayer, choose) {
         try { return [id, tx(ja, en), await player.summary(id)]; }
         catch { return [id, '', null]; }
       }));
+      // The sitting starts in this deck and then walks every deck's reviews; the door names both numbers.
+      const grammar = sharedStudyActive() ? await player.summary('shared-grammar') : null;
+      const everyDue = rows.reduce((n, [, , sum]) => n + (sum?.due || 0), grammar?.due || 0);
       if (!button.isConnected) return;
       sitting = nextDeckSitting(rows.filter(([, , sum]) => sum?.lastReviewedAt > 0));
       if (!sitting) return;
@@ -749,7 +752,8 @@ function todayDeckDoor(loadPlayer, choose) {
       label.textContent = tx('デッキを続ける', 'Continue studying');
       const name = el('span', 'today-deck-title', title);
       button.insertBefore(name, button.lastChild);
-      if (sum.due) name.append(el('small', 'today-deck-due', tx(`復習 ${sum.due} 枚`, `${sum.due} due`)));
+      if (sum.due) name.append(el('small', 'today-deck-due', everyDue > sum.due
+        ? tx(`復習 ${sum.due} 枚・全デッキで ${everyDue} 枚`, `${sum.due} due · ${everyDue} in all decks`) : tx(`復習 ${sum.due} 枚`, `${sum.due} due`)));
     }).catch(() => {});
   }
   return button;
@@ -908,7 +912,7 @@ function deckSittingButton([id, short, sum]) {
       ? tx(`${short}の ${total} 枚を始める`, `Begin ${total} ${short} card${total === 1 ? '' : 's'}`)
       : tx(`${short}の新規 ${total} 枚を始める`, `Begin ${total} new ${short} card${total === 1 ? '' : 's'}`);
   go.append(el('span', 'learn-go-t', label));
-  go.addEventListener('click', () => openDeck(id, { autoStart: true }));
+  go.addEventListener('click', () => openDeck(id, { autoStart: sum.due > 0 ? 'due' : true }));
   return go;
 }
 
