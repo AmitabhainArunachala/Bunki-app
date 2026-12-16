@@ -295,13 +295,31 @@ function schedule() {
   placeTimer = setTimeout(() => { placeTimer = null; keepReachable(); }, 120);
 }
 
-// ----------------------------------------------------------------------------------------------------------- the sheet
-/** the one line of the first open, gone for good once the sheet has been opened or OK pressed */
-function dismissIntro() {
-  if (intro.hidden) return;
+// ------------------------------------------------------------------------------------------------------------ the line
+/** Leaving the landing hides the hint for this visit. Only OK and the sheet remember the choice. */
+const introEvents = new AbortController();
+function hideIntro() {
   intro.hidden = true;
-  write(INTRO_KEY, '1');
+  introEvents.abort();
 }
+function watchIntro() {
+  intro.hidden = read(INTRO_KEY) === '1' || !!(location.search || location.hash);
+  if (intro.hidden) return;
+  const options = { capture: true, passive: true, signal: introEvents.signal };
+  const interact = (event) => {
+    if (root.contains(event.target) || ['Tab', 'Shift', 'Alt', 'Control', 'Meta'].includes(event.key)) return;
+    hideIntro();
+  };
+  for (const type of ['pointerdown', 'click', 'keydown', 'wheel']) document.addEventListener(type, interact, options);
+  for (const type of ['popstate', 'hashchange']) window.addEventListener(type, hideIntro, options);
+}
+function dismissIntro() {
+  if (intro.contains(document.activeElement)) opener.focus({ preventScroll: true });
+  hideIntro();
+  if (read(INTRO_KEY) !== '1') write(INTRO_KEY, '1');
+}
+
+// ----------------------------------------------------------------------------------------------------------- the sheet
 function openSheet(tab = active) {
   dismissIntro();
   if (sheet.open) return;
@@ -556,8 +574,6 @@ function stopPointing(picked) {
   context = kept; // the note is still about the screen it was started on
   renderNoteForm();
 }
-
-// ------------------------------------------------------------------------------------------------------------ the line
 
 // ----------------------------------------------------------------------------------------------------------- arrivals
 /** a Go that lands on a long page: bring the new thing into view (the candidates stand after the shelf's own 150) */
@@ -1025,9 +1041,10 @@ function build() {
   rail = h('div', 'pl-rail');
   if (typeof rail.showPopover === 'function') rail.setAttribute('popover', 'manual');
   intro = h('div', 'pl-intro');
-  intro.setAttribute('role', 'status');
-  intro.hidden = read(INTRO_KEY) === '1';
-  intro.append(h('p', 'pl-intro-text'), button('pl-intro-ok', '', dismissIntro));
+  const label = h('p', 'pl-intro-text');
+  label.setAttribute('aria-hidden', 'true'); // the seal already names both actions
+  intro.append(label, button('pl-intro-ok', '', dismissIntro));
+  watchIntro();
   opener = button('pl-open', '試', () => openSheet());
   opener.id = 'prototype-open';
   rail.append(intro, opener);
@@ -1067,10 +1084,10 @@ function build() {
 }
 /** the words that follow the interface language outside the sheet */
 function paintWords() {
-  intro.querySelector('.pl-intro-text').textContent = t(
-    'これは試作版です。新しいものには「新」の印があります。このボタンで一覧を見て、気になるところを書けます。',
-    'This is the prototype. New things carry the mark “new”. This button lists them and takes your notes.');
-  intro.querySelector('.pl-intro-ok').textContent = t('わかった', 'OK');
+  intro.querySelector('.pl-intro-text').textContent = t('試作版・新着とメモ', 'Prototype · New & notes');
+  const ok = intro.querySelector('.pl-intro-ok');
+  ok.textContent = t('わかった', 'OK');
+  ok.setAttribute('aria-label', t('わかった、案内を閉じる', 'OK, dismiss hint'));
   opener.setAttribute('aria-label', t('試作版：新しいものの一覧と、気になるところのメモ', 'Prototype: what is new, and your notes'));
   opener.title = t('試作版', 'Prototype');
 }
