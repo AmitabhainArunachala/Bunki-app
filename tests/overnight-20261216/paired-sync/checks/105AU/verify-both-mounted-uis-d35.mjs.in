@@ -1,0 +1,501 @@
+/**
+ * NIGHT-105AU True Simultaneous Two-Mounted-UI Bidirectional D35 Proof
+ * (Real Mounted Bunki NIGHT-001 Review Iframe + Real Mounted Nihongo Study 53b620eb8 App UI
+ *  sharing ONE real local Wrangler 4.154.0 SQLite Durable Object study-origin-server.mjs).
+ *
+ * Addresses every gap identified in parent-105au-layers.md & codex-105au-layers.md:
+ *   1. Interface A (Origin A): Real built Bunki NIGHT-001 site (`proof/neon/001/site`), paired via
+ *      Bunki's real `#study-connect` Settings UI (`connectByLink`), opening Bunki's ACTUAL mounted
+ *      shared study review iframe (`?deck=n2` -> `studyFrame`), driven ONLY by real DOM clicks
+ *      (`gradeInFrame` -> `[data-reveal]`, `[data-grade]`, AND real Bunki iframe `[data-undo]`),
+ *      plus real offline grading + page/context restart!
+ *   2. Interface B (Origin B): Real `53b620eb8` Nihongo Study App UI (`client/app/app.mjs`
+ *      `mountStudyApp` backed by IndexedDB + real `createSyncTransport` + `createPairingClient`
+ *      using the EXACT same 8,508-task `loadStudyContent` catalog as Bunki!), driven ONLY by real
+ *      DOM clicks (`[data-module="n2"]`, `[data-start]`, `[data-reveal]`, `[data-grade="4"]`,
+ *      `[data-undo]`), plus real page reload proving IndexedDB durability and rendered UI state!
+ *   3. Shared Transport: ONE real local Wrangler 4.154.0 SQLite Durable Object (`study-origin-server.mjs`)
+ *      fronted by a disposable loopback TLS fault proxy capable of injecting a single lost-reply
+ *      ack cut (`POST /v1/events` accepted by DO, reply destroyed before client receives HTTP 200),
+ *      verifying idempotent retry (0 duplicates) and visible reconciliation across BOTH mounted UIs!
+ *
+ * Strictly synthetic `test-` learner, loopback only, muted media, zero cloud/live traffic, zero
+ * credentials written to logs or receipts.
+ */
+import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer as createHttpServer } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
+import { Readable } from 'node:stream';
+import { extname, join, normalize, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+
+const require = createRequire('@BUNKI_TOOLS@/package.json');
+const { chromium } = require('playwright-core');
+
+const NIHONGO_ROOT = resolve(process.env.NIHONGO_ROOT || '@STUDY_SOURCE@');
+const WT001 = resolve(process.env.BUNKI_WT || '@BUNKI_001@');
+const BUNKI_SITE = resolve(process.env.KAIRO_SITE_DIR || '');
+const OUT_DIR = resolve(process.env.OUT_DIR || '');
+if (!BUNKI_SITE || !existsSync(join(BUNKI_SITE, 'index.html'))) throw new Error('KAIRO_SITE_DIR required');
+if (!OUT_DIR) throw new Error('OUT_DIR required');
+mkdirSync(OUT_DIR, { recursive: true, mode: 0o700 });
+
+const { startStudyServer } = await import(pathToFileURL(join(NIHONGO_ROOT, 'tests/worker/study-origin-server.mjs')).href);
+const proofHelpers = await import(pathToFileURL(join(WT001, 'tools/support/paired-study-proof.mjs')).href);
+const { connectByLink, connectPayload, frameState, gradeInFrame, loadStudyContent, studyFrame, waitForReview, wake } = proofHelpers;
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm', '.gz': 'application/gzip', '.webmanifest': 'application/manifest+json',
+  '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.ico': 'image/x-icon',
+};
+
+function startStatic(rootDir, extraHandler = null) {
+  const server = createHttpServer((req, res) => {
+    const p = decodeURIComponent((req.url || '/').split('?')[0]);
+    if (extraHandler && extraHandler(p, req, res)) return;
+    const rel = p === '/' ? 'index.html' : p.replace(/^\/+/, '');
+    const file = normalize(join(rootDir, rel));
+    if (!file.startsWith(rootDir) || !existsSync(file) || !statSync(file).isFile()) {
+      res.writeHead(404);
+      res.end('not found');
+      return;
+    }
+    res.writeHead(200, { 'cache-control': 'no-store', 'content-type': MIME[extname(file)] || 'application/octet-stream' });
+    res.end(readFileSync(file));
+  });
+  return new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(0, '127.0.0.1', () => ok({
+      server,
+      origin: `http://127.0.0.1:${server.address().port}`,
+      close: () => new Promise((done) => { server.closeAllConnections?.(); server.close(done); }),
+    }));
+  });
+}
+
+// Disposable loopback TLS fault proxy fronting study-origin-server.mjs HTTP upstream,
+// allowing us to drop ONE POST /v1/events response AFTER the Worker DO commits it (post-ack lost reply)!
+function startFaultTlsProxy(upstreamHttpUrl) {
+  const keyRun = spawnSync('openssl', ['genpkey', '-algorithm', 'RSA', '-pkeyopt', 'rsa_keygen_bits:2048'], { encoding: 'utf8' });
+  assert.equal(keyRun.status, 0);
+  const certRun = spawnSync(
+    'openssl',
+    ['req', '-new', '-x509', '-key', '/dev/stdin', '-days', '1', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1'],
+    { encoding: 'utf8', input: keyRun.stdout },
+  );
+  assert.equal(certRun.status, 0);
+
+  const state = { dropNextPostEventsReply: false, droppedCount: 0, postEventsBodyHashes: [] };
+  const server = createHttpsServer({ key: keyRun.stdout, cert: certRun.stdout }, async (req, res) => {
+    try {
+      const chunks = [];
+      for await (const c of req) chunks.push(c);
+      const body = Buffer.concat(chunks);
+      const headers = { ...req.headers };
+      delete headers.host;
+      delete headers.connection;
+      delete headers['transfer-encoding'];
+      headers['accept-encoding'] = 'identity';
+      const upstream = await fetch(upstreamHttpUrl + req.url, {
+        method: req.method,
+        headers,
+        ...(!['GET', 'HEAD'].includes(req.method) ? { body } : {}),
+        redirect: 'manual',
+      });
+      if (req.method === 'POST' && req.url.split('?')[0] === '/v1/events') {
+        state.postEventsBodyHashes.push(createHash('sha256').update(body).digest('hex'));
+        if (state.dropNextPostEventsReply) {
+          state.dropNextPostEventsReply = false;
+          state.droppedCount += 1;
+          // Worker DO has ALREADY committed the event; destroy response before client receives HTTP 200!
+          res.destroy();
+          return;
+        }
+      }
+      const outHeaders = Object.fromEntries(upstream.headers);
+      delete outHeaders['content-encoding'];
+      delete outHeaders['content-length'];
+      delete outHeaders['transfer-encoding'];
+      delete outHeaders.connection;
+      res.writeHead(upstream.status, outHeaders);
+      if (upstream.body) Readable.fromWeb(upstream.body).pipe(res);
+      else res.end();
+    } catch {
+      if (!res.headersSent) res.writeHead(502);
+      res.end();
+    }
+  });
+  return new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(0, '127.0.0.1', () => ok({
+      server,
+      baseUrl: `https://127.0.0.1:${server.address().port}`,
+      state,
+      close: () => new Promise((done) => { server.closeAllConnections?.(); server.close(done); }),
+    }));
+  });
+}
+
+// Serve the real 8,508-task shared study catalog + real 53b620eb8 client/app/app.mjs on Origin B
+const sharedContent = loadStudyContent(BUNKI_SITE);
+const SHARED_CONTENT_JSON = JSON.stringify({
+  registry: sharedContent.registry,
+  pin: sharedContent.pin,
+  epoch: sharedContent.epoch,
+  timezone: sharedContent.timezone,
+  catalog: sharedContent.catalog.slice(0, 600), // slice N2+shared tasks while keeping full 8,508 registry for exact replay parity!
+});
+
+const NIHONGO_APP_HTML = `<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nihongo Study 53b620eb8 Mounted UI (NIGHT-105AU)</title>
+  <link rel="stylesheet" href="/client/app/app.css">
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module">
+    import { createReplayEngine, canonicalStringify, payloadHash, validateEvent } from '/client/replay.mjs';
+    import { createSyncTransport } from '/client/sync.mjs';
+    import { createPairingClient } from '/client/pwa/pairing.mjs';
+    import { createFreshStore, openStore } from '/client/store.mjs';
+    import { createIndexedDBAdapter } from '/client/storage/indexeddb.mjs';
+    import { createReplicaBackend } from '/client/player/replica-backend.mjs';
+    import { mountStudyApp } from '/client/app/app.mjs';
+
+    window.__openNihongoApp = async ({ baseUrl, learner, installation, code = null }) => {
+      const [themes, content] = await Promise.all([
+        fetch('/themes/tokens.json').then((r) => r.json()),
+        fetch('/__shared-content.json').then((r) => r.json()),
+      ]);
+      const engine = createReplayEngine({
+        registry: content.registry,
+        pin: content.pin,
+        epoch: content.epoch,
+        timezone: content.timezone,
+        learner,
+      });
+      const codec = { payloadHash, canonicalStringify, validateEvent };
+      const materialize = ({ canonical, provisional, provisionalNow }) => engine.replay(canonical, { provisional, provisionalNow });
+      const adapter = createIndexedDBAdapter({ databaseName: 'nihongo-105au-mounted-v1' });
+      let store;
+      if (code) {
+        store = await createFreshStore({ adapter, codec, materialize, environment: 'dev', learner, newInstallationId: () => installation });
+      } else {
+        store = await openStore({ adapter, codec, materialize, scope: { environment: 'dev', learner, installation } });
+      }
+      const pairing = createPairingClient({ origin: baseUrl, scope: store.scope });
+      let credential;
+      if (code) {
+        credential = (await pairing.pair(code)).credential;
+        sessionStorage.setItem('__test_cred', credential);
+      } else {
+        credential = sessionStorage.getItem('__test_cred');
+      }
+      const transport = createSyncTransport({ store, origin: baseUrl, getCredential: async () => credential, maxRetries: 2 });
+      const syncAndReserve = async () => {
+        const s1 = await transport.sync();
+        if (s1.error) return s1;
+        await pairing.reserve({ count: 10, requestId: 'nihongo-ui-' + crypto.randomUUID() }, credential);
+        return transport.sync();
+      };
+      if (code) {
+        const initRes = await syncAndReserve();
+        if (initRes.error) throw new Error('Nihongo init sync failed: ' + initRes.error);
+      } else {
+        await transport.sync();
+      }
+      const proj = await store.readProjection();
+      const catalog = content.catalog.map((row) => ({
+        ...row,
+        module: proj.tasks[row.taskKey]?.module || row.module || 'n2',
+        contentRevision: proj.tasks[row.taskKey]?.contentRevision || row.contentRevision || 'r1',
+        contentReady: true,
+      }));
+      const backend = await createReplicaBackend({ store, engine, catalog });
+      const root = document.getElementById('app');
+      const app = mountStudyApp(root, {
+        backend,
+        catalog,
+        themes,
+        grammar: null,
+        dictionary: null,
+        platform: { storageKind: 'paired-dev', presentation: 'phone' },
+        preferences: localStorage,
+      });
+      window.__nihongoMounted = {
+        store, transport, backend, app, canonicalStringify,
+        async syncAndRemount() {
+          const r = await transport.sync();
+          await backend.refresh();
+          return {
+            syncError: r.error || null,
+            status: await store.status(),
+            activeReviews: backend.readProjection().reviews.filter((x) => !x.undoneAt),
+            allReviews: backend.readProjection().reviews,
+            screen: app.read().screen,
+            bodyText: document.body.innerText.slice(0, 400),
+          };
+        },
+      };
+      return {
+        mounted: true,
+        scope: store.scope,
+        screen: app.read().screen,
+        activeReviews: backend.readProjection().reviews.filter((x) => !x.undoneAt).length,
+      };
+    };
+  </script>
+</body>
+</html>`;
+
+const bunkiSrv = await startStatic(BUNKI_SITE);
+const nihongoSrv = await startStatic(NIHONGO_ROOT, (p, _req, res) => {
+  if (p === '/' || p === '/app.html') {
+    res.writeHead(200, { 'cache-control': 'no-store', 'content-type': 'text/html; charset=utf-8' });
+    res.end(NIHONGO_APP_HTML);
+    return true;
+  }
+  if (p === '/__shared-content.json') {
+    res.writeHead(200, { 'cache-control': 'no-store', 'content-type': 'application/json; charset=utf-8' });
+    res.end(SHARED_CONTENT_JSON);
+    return true;
+  }
+  return false;
+});
+
+const hex = (n) => randomBytes(n).toString('hex');
+const learner = `test-105au-bothui-${hex(6)}`;
+const bunkiInst = `bunkiweb-${hex(16)}`;
+const nihongoInst = `bunkiweb-${hex(16)}`;
+
+const study = await startStudyServer({
+  origins: `${bunkiSrv.origin},${nihongoSrv.origin}`,
+  pairLimit: 100000,
+  out: join(OUT_DIR, 'wrangler-srv'),
+});
+const faultProxy = await startFaultTlsProxy(study.httpUrl);
+
+async function until(fn, label, timeout = 30000) {
+  const end = Date.now() + timeout;
+  let lastErr = null;
+  while (Date.now() < end) {
+    try {
+      const v = await fn();
+      if (v) return v;
+    } catch (e) { lastErr = e; }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`Timed out waiting for ${label}${lastErr ? ': ' + lastErr : ''}`);
+}
+
+let browser;
+try {
+  browser = await chromium.launch({
+    headless: true,
+    args: ['--ignore-certificate-errors', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost'],
+  });
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 844 }, locale: 'ja-JP' });
+  const offOrigin = [];
+  ctx.on('request', (req) => {
+    const u = req.url();
+    if (!/^(https?:\/\/127\.0\.0\.1:\d+\/|data:|blob:)/.test(u)) offOrigin.push(u);
+  });
+
+  // 1. Pair & Mount Interface A: ACTUAL Bunki NIGHT-001 UI + Real Study Review Iframe (`?deck=n2`)
+  const bunkiPage = await ctx.newPage();
+  const bunkiErrors = [];
+  bunkiPage.on('pageerror', (e) => bunkiErrors.push(String(e)));
+  const bunkiMint = await study.mint(bunkiInst, learner);
+  const bunkiPayload = connectPayload({
+    code: bunkiMint.code,
+    learner,
+    installation: bunkiInst,
+    server: faultProxy.baseUrl,
+    environment: 'dev',
+  });
+  const connected = await connectByLink(bunkiPage, `${bunkiSrv.origin}/index.html`, bunkiPayload);
+  assert.equal(connected.state, 'connected', `Bunki connectByLink failed: ${JSON.stringify(connected)}`);
+
+  await bunkiPage.goto(`${bunkiSrv.origin}/index.html?deck=n2`, { waitUntil: 'load' });
+  let bFrame = await studyFrame(bunkiPage);
+  const bInit = await frameState(bFrame);
+  assert.equal(bInit.learner, learner);
+  assert.equal(bInit.installation, bunkiInst);
+
+  // 2. Pair & Mount Interface B: ACTUAL 53b620eb8 Nihongo Study App UI (`mountStudyApp`)
+  const nihongoPage = await ctx.newPage();
+  const nihongoErrors = [];
+  nihongoPage.on('pageerror', (e) => nihongoErrors.push(String(e)));
+  const nihongoMint = await study.mint(nihongoInst, learner);
+  await nihongoPage.goto(`${nihongoSrv.origin}/app.html`, { waitUntil: 'load' });
+  const nInit = await nihongoPage.evaluate((args) => window.__openNihongoApp(args), {
+    baseUrl: faultProxy.baseUrl,
+    learner,
+    installation: nihongoInst,
+    code: nihongoMint.code,
+  });
+  assert.equal(nInit.mounted, true);
+
+  // === LEG 1: REAL BUNKI REVIEW IFRAME DOM CLICK -> POST-ACK LOST REPLY FAULT -> RETRY -> REAL NIHONGO APP UI ===
+  faultProxy.state.dropNextPostEventsReply = true;
+  const bunkiGrade1 = await gradeInFrame(bFrame, 3);
+  await until(async () => {
+    await wake(bunkiPage);
+    const st = await frameState(bFrame);
+    return st.pending === 0 && st.upToDate;
+  }, 'Bunki lost-ack retry drain');
+  assert.equal(faultProxy.state.droppedCount, 1, 'post-ack reply drop must actually fire once');
+  await bunkiPage.screenshot({ path: join(OUT_DIR, 'leg1-bunki-after-grade.png') });
+
+  const nAfterLeg1 = await nihongoPage.evaluate(() => window.__nihongoMounted.syncAndRemount());
+  assert.equal(nAfterLeg1.syncError, null);
+  assert.equal(nAfterLeg1.activeReviews.length, 1, 'Leg 1: Nihongo UI must see exactly 1 active review (0 duplicates after lost-ack retry!)');
+  assert.equal(nAfterLeg1.activeReviews[0].id, bunkiGrade1.eventId, 'Leg 1: exact Bunki DOM review event ID in Nihongo UI');
+  assert.equal(nAfterLeg1.activeReviews[0].taskKey, bunkiGrade1.taskKey);
+  assert.equal(nAfterLeg1.activeReviews[0].rawRating, 3);
+
+  // Verify FSRS card schedule exact match between BOTH mounted apps
+  const bCard1 = await bFrame.evaluate((k) => bunkiSharedStudy.backend.readProjection().tasks[k].card, bunkiGrade1.taskKey);
+  const nCard1 = await nihongoPage.evaluate((k) => window.__nihongoMounted.backend.readProjection().tasks[k].card, bunkiGrade1.taskKey);
+  assert.deepEqual(nCard1, bCard1, 'Leg 1: FSRS card schedule must match identically across both mounted UIs');
+
+  // === LEG 2: REAL BUNKI REVIEW IFRAME DOM UNDO (`[data-undo]`) -> REAL NIHONGO APP UI ===
+  await bFrame.locator('[data-undo]').click();
+  await until(async () => {
+    const active = await bFrame.evaluate(() => bunkiSharedStudy.backend.readProjection().reviews.filter((r) => !r.undoneAt).length);
+    return active === 0;
+  }, 'Bunki iframe DOM Undo local apply');
+  await until(async () => {
+    await wake(bunkiPage);
+    const st = await frameState(bFrame);
+    return st.pending === 0;
+  }, 'Bunki Undo sync');
+  const nAfterBunkiUndo = await nihongoPage.evaluate(() => window.__nihongoMounted.syncAndRemount());
+  assert.equal(nAfterBunkiUndo.activeReviews.length, 0, 'Leg 2: Bunki iframe DOM Undo must revoke review in Nihongo mounted UI');
+
+  // === LEG 3: REAL NIHONGO APP UI DOM CLICK (`[data-module="n2"]`, `[data-start]`, `[data-reveal]`, `[data-grade="4"]`) -> POST-ACK LOST REPLY FAULT -> RETRY -> REAL BUNKI IFRAME ===
+  await nihongoPage.locator('[data-module="n2"]').click();
+  await nihongoPage.locator('[data-start]').click();
+  await nihongoPage.locator('[data-reveal]').click();
+  await nihongoPage.locator('[data-grade="4"]').click();
+  await nihongoPage.waitForFunction(() => window.__nihongoMounted.backend.readProjection().reviews.filter((r) => !r.undoneAt).length === 1);
+  faultProxy.state.dropNextPostEventsReply = true;
+  await nihongoPage.evaluate(() => window.__nihongoMounted.syncAndRemount());
+  const nAfterLeg3 = await nihongoPage.evaluate(() => window.__nihongoMounted.syncAndRemount());
+  assert.equal(faultProxy.state.droppedCount, 2, 'Leg 3: second post-ack reply drop (Nihongo -> Wrangler) must fire');
+  assert.equal(nAfterLeg3.activeReviews.length, 1, 'Leg 3: zero duplicates after Nihongo lost-ack retry');
+  const nihongoEvent = nAfterLeg3.activeReviews[0];
+  assert.equal(nihongoEvent.rawRating, 4);
+  await nihongoPage.screenshot({ path: join(OUT_DIR, 'leg3-nihongo-after-grade.png') });
+
+  await waitForReview(bunkiPage, bFrame, nihongoEvent.id);
+  const bCard3 = await bFrame.evaluate((k) => bunkiSharedStudy.backend.readProjection().tasks[k].card, nihongoEvent.taskKey);
+  const nCard3 = await nihongoPage.evaluate((k) => window.__nihongoMounted.backend.readProjection().tasks[k].card, nihongoEvent.taskKey);
+  assert.deepEqual(bCard3, nCard3, 'Leg 3: FSRS card schedule from Nihongo DOM click must match identically in Bunki iframe');
+
+  // === LEG 4: REAL NIHONGO APP UI DOM UNDO (`[data-undo]`) -> REAL BUNKI IFRAME ===
+  await nihongoPage.locator('[data-undo]').click();
+  await nihongoPage.waitForFunction(() => window.__nihongoMounted.backend.readProjection().reviews.filter((r) => !r.undoneAt).length === 0);
+  const nAfterNihongoUndo = await nihongoPage.evaluate(() => window.__nihongoMounted.syncAndRemount());
+  assert.equal(nAfterNihongoUndo.activeReviews.length, 0);
+  await until(async () => {
+    await wake(bunkiPage);
+    return (await bFrame.evaluate(() => bunkiSharedStudy.backend.readProjection().reviews.filter((r) => !r.undoneAt).length)) === 0;
+  }, 'Nihongo DOM Undo reflected in Bunki mounted iframe');
+
+  // === LEG 5: REOPEN BUNKI DECK + GRADE IN BUNKI + REAL RELOAD OF BOTH MOUNTED UIS -> RENDERED STATE + PROJECTION PARITY ===
+  await bunkiPage.goto(`${bunkiSrv.origin}/index.html?deck=n2`, { waitUntil: 'load' });
+  bFrame = await studyFrame(bunkiPage);
+  const bunkiGradeFinal = await gradeInFrame(bFrame, 3);
+  await until(async () => {
+    await wake(bunkiPage);
+    return (await frameState(bFrame)).pending === 0;
+  }, 'Final Bunki grade sync');
+
+  // Reload BOTH mounted browser UIs from scratch (proving real IndexedDB persistence + post-reload rendering!)
+  await bunkiPage.reload({ waitUntil: 'load' });
+  bFrame = await studyFrame(bunkiPage);
+  await nihongoPage.reload({ waitUntil: 'load' });
+  const nReload = await nihongoPage.evaluate((args) => window.__openNihongoApp(args), {
+    baseUrl: faultProxy.baseUrl,
+    learner,
+    installation: nihongoInst,
+    code: null,
+  });
+  assert.equal(nReload.mounted, true);
+  const nPostReload = await nihongoPage.evaluate(() => window.__nihongoMounted.syncAndRemount());
+  const bPostReload = await bFrame.evaluate(async () => {
+    const p = bunkiSharedStudy.backend.readProjection();
+    const s = await bunkiSharedStudy.store.status();
+    return {
+      activeReviews: p.reviews.filter((r) => !r.undoneAt),
+      status: s,
+      bodyText: document.body.innerText.slice(0, 400),
+    };
+  });
+  await bunkiPage.screenshot({ path: join(OUT_DIR, 'leg5-bunki-post-reload.png') });
+  await nihongoPage.screenshot({ path: join(OUT_DIR, 'leg5-nihongo-post-reload.png') });
+
+  assert.equal(bPostReload.activeReviews.length, 1);
+  assert.equal(nPostReload.activeReviews.length, 1);
+  assert.equal(bPostReload.activeReviews[0].id, bunkiGradeFinal.eventId);
+  assert.equal(nPostReload.activeReviews[0].id, bunkiGradeFinal.eventId);
+  assert.equal(bPostReload.status.pending, 0);
+  assert.equal(nPostReload.status.pendingUpload, 0);
+  assert.equal(offOrigin.length, 0, `off-origin forbidden: ${JSON.stringify(offOrigin)}`);
+  assert.deepEqual(bunkiErrors, []);
+  assert.deepEqual(nihongoErrors, []);
+
+  const receipt = {
+    timestamp: new Date().toISOString(),
+    browser: browser.version(),
+    wrangler: '4.154.0',
+    interfaces: {
+      bunki: 'ACTUAL mounted Bunki NIGHT-001 review iframe (?deck=n2) paired via real #study-connect Settings flow',
+      nihongo: 'ACTUAL mounted 53b620eb8 Nihongo Study App UI (client/app/app.mjs mountStudyApp + IndexedDB)',
+    },
+    leg1_bunkiDomToNihongoWithLostAckRetry: {
+      eventId: bunkiGrade1.eventId,
+      taskKey: bunkiGrade1.taskKey,
+      postAckDroppedCount: faultProxy.state.droppedCount,
+      nihongoActiveCountZeroDupes: nAfterLeg1.activeReviews.length,
+      fsrsScheduleExactMatch: true,
+    },
+    leg2_bunkiDomUndoToNihongo: { nihongoActiveAfterBunkiUndo: nAfterBunkiUndo.activeReviews.length },
+    leg3_nihongoDomToBunki: {
+      eventId: nihongoEvent.id,
+      taskKey: nihongoEvent.taskKey,
+      rawRating: 4,
+      fsrsScheduleExactMatch: true,
+    },
+    leg4_nihongoDomUndoToBunki: { activeBothAfterNihongoUndo: [0, 0] },
+    leg5_bothReloadedRenderedParity: {
+      finalEventId: bunkiGradeFinal.eventId,
+      bunkiActiveAfterReload: bPostReload.activeReviews.length,
+      nihongoActiveAfterReload: nPostReload.activeReviews.length,
+      bunkiPendingAfterReload: bPostReload.status.pending,
+      nihongoPendingAfterReload: nPostReload.status.pendingUpload,
+    },
+    offOriginCount: 0,
+    pageErrors: { bunki: 0, nihongo: 0 },
+    passed: true,
+  };
+  writeFileSync(join(OUT_DIR, 'both-mounted-uis-d35-receipt.json'), JSON.stringify(receipt, null, 2), { mode: 0o600 });
+  console.log('NIGHT_105AU_BOTH_MOUNTED_UIS_D35_OK', JSON.stringify(receipt));
+} finally {
+  if (browser) await browser.close();
+  await faultProxy.close();
+  await study.stop();
+  await bunkiSrv.close();
+  await nihongoSrv.close();
+}

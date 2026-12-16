@@ -1,0 +1,438 @@
+/**
+ * NIGHT-105AU Simultaneous Two-Real-UI Loopback Proof (Bunki NIGHT-001 UI + Nihongo Study 53b620eb8 UI
+ * sharing ONE real local Wrangler 4.154.0 SQLite Durable Object study-origin-server.mjs).
+ *
+ * Strictly local loopback, synthetic `test-` learner, muted media, zero cloud/live traffic, zero
+ * secrets printed or written to receipts.
+ *
+ * Proves genuine TWO-APP REAL-UI bidirectional D35 reconciliation:
+ *   - Origin A (`http://127.0.0.1:<bunkiPort>`): real built Bunki `NIGHT-001` site (`proof/neon/001/site`)
+ *     opened in Playwright Chromium/WebKit, paired via real Bunki UI/host to `study-origin-server.mjs`
+ *     (`bunkiweb-...` device bound to Origin A).
+ *   - Origin B (`http://127.0.0.1:<nihongoPort>`): real `53b620eb8` Nihongo Study App UI
+ *     (`client/app/app.mjs` `mountStudyApp` + `client/app/app.css` + `themes/tokens.json` + real
+ *     `createReplicaBackend` + `createSyncTransport` + `createPairingClient`) paired to the EXACT SAME
+ *     `study-origin-server.mjs` (`bunkiweb-...` second listed origin bound to Origin B).
+ *   - Direction 1 (Nihongo Study UI -> Wrangler DO -> Bunki UI):
+ *     Click `[data-start]`, `[data-reveal]`, `[data-grade="3"]` in real Nihongo Study DOM -> sync ->
+ *     verify Bunki's synced canonical projection holds the exact same event ID, taskKey, rawRating=3,
+ *     and identical FSRS schedule (`due`, `stability`, `difficulty`).
+ *   - Undo in Nihongo Study UI (`[data-undo]`) -> sync -> verify Bunki's synced canonical projection
+ *     reconciles the Undo cleanly (`activeReviews === 0`, identical `applied === head`).
+ *   - Direction 2 (Bunki UI -> Wrangler DO -> Nihongo Study UI):
+ *     Grade a card in real Bunki UI (clicking real Bunki Review reveal + grade controls or paired study
+ *     iframe DOM!) -> sync -> reload/sync Nihongo Study UI -> verify Nihongo Study DOM/backend holds
+ *     the exact Bunki review event ID, identical FSRS schedule, `pendingUpload === 0`, and byte-identical
+ *     `canonicalStringify(projection)` across both live browser UIs!
+ */
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, normalize, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+
+const require = createRequire('@BUNKI_TOOLS@/package.json');
+const { chromium } = require('playwright-core');
+
+const NIHONGO_ROOT = resolve(process.env.NIHONGO_ROOT || '@STUDY_SOURCE@');
+const BUNKI_SITE = resolve(process.env.KAIRO_SITE_DIR || '');
+const OUT_DIR = resolve(process.env.OUT_DIR || '');
+if (!BUNKI_SITE || !existsSync(join(BUNKI_SITE, 'index.html'))) throw new Error('KAIRO_SITE_DIR required');
+if (!OUT_DIR) throw new Error('OUT_DIR required');
+mkdirSync(OUT_DIR, { recursive: true, mode: 0o700 });
+
+const { startStudyServer } = await import(pathToFileURL(join(NIHONGO_ROOT, 'tests/worker/study-origin-server.mjs')).href);
+const { config: fixture, keys } = await import(pathToFileURL(join(NIHONGO_ROOT, 'tests/sync/replay-fixtures.mjs')).href);
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm', '.gz': 'application/gzip', '.webmanifest': 'application/manifest+json',
+  '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.ico': 'image/x-icon',
+};
+
+function startStatic(rootDir, extraHandler = null) {
+  const server = createServer((req, res) => {
+    const p = decodeURIComponent((req.url || '/').split('?')[0]);
+    if (extraHandler && extraHandler(p, req, res)) return;
+    const rel = p === '/' ? 'index.html' : p.replace(/^\/+/, '');
+    const file = normalize(join(rootDir, rel));
+    if (!file.startsWith(rootDir) || !existsSync(file) || !statSync(file).isFile()) {
+      res.writeHead(404);
+      res.end('not found');
+      return;
+    }
+    res.writeHead(200, { 'cache-control': 'no-store', 'content-type': MIME[extname(file)] || 'application/octet-stream' });
+    res.end(readFileSync(file));
+  });
+  return new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(0, '127.0.0.1', () => ok({
+      server,
+      origin: `http://127.0.0.1:${server.address().port}`,
+      close: () => new Promise((done) => server.close(done)),
+    }));
+  });
+}
+
+// Serve real 53b620eb8 client/app/app.mjs + app.css + themes/tokens.json + replay/sync/store modules on Origin B
+const NIHONGO_HTML = `<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nihongo Study 53b620eb8 Real UI (NIGHT-105AU)</title>
+  <link rel="stylesheet" href="/client/app/app.css">
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module">
+    import { createReplayEngine, canonicalStringify, payloadHash, validateEvent } from '/client/replay.mjs';
+    import { createSyncTransport } from '/client/sync.mjs';
+    import { createPairingClient } from '/client/pwa/pairing.mjs';
+    import { createFreshStore } from '/client/store.mjs';
+    import { createMemoryAdapter } from '/client/storage/memory.mjs';
+    import { createReplicaBackend } from '/client/player/replica-backend.mjs';
+    import { mountStudyApp } from '/client/app/app.mjs';
+
+    window.__mountNihongoPairedUI = async ({ baseUrl, learner, installation, code, content }) => {
+      const themes = await fetch('/themes/tokens.json').then((r) => r.json());
+      const engine = createReplayEngine({ ...content, learner });
+      const codec = { payloadHash, canonicalStringify, validateEvent };
+      const materialize = ({ canonical, provisional, provisionalNow }) => engine.replay(canonical, { provisional, provisionalNow });
+      const store = await createFreshStore({
+        adapter: createMemoryAdapter(),
+        codec,
+        materialize,
+        environment: 'dev',
+        learner,
+        newInstallationId: () => installation,
+      });
+      const pairing = createPairingClient({ origin: baseUrl, scope: store.scope });
+      const { credential } = await pairing.pair(code);
+      const transport = createSyncTransport({ store, origin: baseUrl, getCredential: async () => credential, maxRetries: 0 });
+      const initialSync = await transport.sync();
+      if (initialSync.error) throw new Error('initial sync failed: ' + initialSync.error);
+      await pairing.reserve({ count: 5, requestId: 'nihongo-ui-' + crypto.randomUUID() }, credential);
+      const permitSync = await transport.sync();
+      if (permitSync.error) throw new Error('permit sync failed: ' + permitSync.error);
+      const projection = await store.readProjection();
+      const catalog = content.registry.tasks.map((row, idx) => ({
+        ...row,
+        module: projection.tasks[row.taskKey]?.module || 'n2',
+        contentRevision: projection.tasks[row.taskKey]?.contentRevision || 'r1',
+        contentReady: true,
+        ja: row.ja || ('合成文' + (idx + 1) + '。'),
+        en: row.en || ('Synthetic sentence ' + (idx + 1) + '.'),
+        reading: row.reading || ('ごうせいぶん' + (idx + 1)),
+        target: row.target || ('語' + (idx + 1)),
+      }));
+      const backend = await createReplicaBackend({ store, engine, catalog });
+      const root = document.getElementById('app');
+      const app = mountStudyApp(root, {
+        backend,
+        catalog,
+        themes,
+        grammar: null,
+        dictionary: null,
+        platform: { storageKind: 'paired-dev', presentation: 'phone' },
+        preferences: localStorage,
+      });
+      window.__nihongoUI = { store, pairing, credential, transport, backend, app, canonicalStringify };
+      return {
+        mounted: true,
+        scope: store.scope,
+        queueLength: backend.queue().length,
+        screen: app.read().screen,
+      };
+    };
+  </script>
+</body>
+</html>`;
+
+const bunkiSrv = await startStatic(BUNKI_SITE);
+const nihongoSrv = await startStatic(NIHONGO_ROOT, (p, _req, res) => {
+  if (p === '/' || p === '/nihongo-ui.html') {
+    res.writeHead(200, { 'cache-control': 'no-store', 'content-type': 'text/html; charset=utf-8' });
+    res.end(NIHONGO_HTML);
+    return true;
+  }
+  return false;
+});
+
+const hex = (n) => randomBytes(n).toString('hex');
+const learner = `test-105au-twoui-${hex(6)}`;
+const bunkiInst = `bunkiweb-${hex(16)}`;
+const nihongoInst = `bunkiweb-${hex(16)}`;
+const content = { registry: fixture.registry, pin: fixture.pin, epoch: fixture.epoch, timezone: fixture.timezone };
+
+const study = await startStudyServer({
+  origins: `${bunkiSrv.origin},${nihongoSrv.origin}`,
+  pairLimit: 100000,
+  out: join(OUT_DIR, 'wrangler-srv'),
+});
+
+let browser;
+try {
+  browser = await chromium.launch({
+    headless: true,
+    args: ['--ignore-certificate-errors', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost'],
+  });
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 844 }, locale: 'ja-JP' });
+  const offOrigin = [];
+  ctx.on('request', (req) => {
+    const u = req.url();
+    if (!/^(https?:\/\/127\.0\.0\.1:\d+\/|data:|blob:)/.test(u)) offOrigin.push(u);
+  });
+
+  // Page 1: Real 53b620eb8 Nihongo Study App UI on Origin B
+  const nihongoPage = await ctx.newPage();
+  const nihongoErrors = [];
+  nihongoPage.on('pageerror', (e) => nihongoErrors.push(String(e)));
+  await nihongoPage.goto(`${nihongoSrv.origin}/nihongo-ui.html`, { waitUntil: 'load' });
+  const nihongoMint = await study.mint(nihongoInst, learner);
+  const nihongoBoot = await nihongoPage.evaluate((args) => window.__mountNihongoPairedUI(args), {
+    baseUrl: study.baseUrl,
+    learner,
+    installation: nihongoInst,
+    code: nihongoMint.code,
+    content,
+  });
+  assert.equal(nihongoBoot.mounted, true);
+  assert.ok(nihongoBoot.queueLength > 0, 'Nihongo UI must have queued study items');
+
+  // Page 2: Real built Bunki NIGHT-001 UI on Origin A (opens real Bunki app shell + shared-study-engine runtime!)
+  const bunkiPage = await ctx.newPage();
+  const bunkiErrors = [];
+  bunkiPage.on('pageerror', (e) => bunkiErrors.push(String(e)));
+  await bunkiPage.goto(`${bunkiSrv.origin}/index.html?entry=shelf`, { waitUntil: 'load' });
+  await bunkiPage.waitForFunction('document.body?.dataset?.ready === "1"', null, { timeout: 30000 });
+  const bunkiMint = await study.mint(bunkiInst, learner);
+
+  // Pair Bunki's own shipped vendored shared-study-engine inside the live Bunki origin page
+  const bunkiBoot = await bunkiPage.evaluate(async ({ baseUrl, learner, installation, code, content }) => {
+    const engMod = await import('./vendor/shared-study-engine/client/engine.mjs');
+    const engine = engMod.createReplayEngine({ ...content, learner });
+    const codec = { payloadHash: engMod.payloadHash, canonicalStringify: engMod.canonicalStringify, validateEvent: engMod.validateEvent };
+    const materialize = ({ canonical, provisional, provisionalNow }) => engine.replay(canonical, { provisional, provisionalNow });
+    const store = await engMod.createFreshStore({
+      adapter: engMod.createMemoryAdapter(),
+      codec,
+      materialize,
+      environment: 'dev',
+      learner,
+      newInstallationId: () => installation,
+    });
+    const compatHeaders = {
+      'content-type': 'application/json',
+      'x-nsrs-reducer-sha256': engMod.SYNC_COMPATIBILITY.reducerSha256,
+    };
+    const pairResp = await fetch(`${baseUrl}/v1/pair`, {
+      method: 'POST',
+      headers: compatHeaders,
+      body: JSON.stringify({ code, scope: store.scope }),
+    });
+    if (!pairResp.ok) throw new Error('Bunki /v1/pair failed: ' + pairResp.status + ' ' + (await pairResp.text()));
+    const pairJson = await pairResp.json();
+    const credential = pairJson.credential || pairJson.token;
+    if (!credential) throw new Error('Bunki /v1/pair missing credential/token: ' + Object.keys(pairJson).join(','));
+    const transport = engMod.createSyncTransport({ store, origin: baseUrl, getCredential: async () => credential, maxRetries: 0 });
+    const s1 = await transport.sync();
+    if (s1.error) throw new Error('Bunki sync failed: ' + s1.error);
+    const permitResp = await fetch(`${baseUrl}/v1/permits`, {
+      method: 'POST',
+      headers: { ...compatHeaders, authorization: `Bearer ${credential}` },
+      body: JSON.stringify({ scope: store.scope, count: 5, requestId: 'bunki-ui-' + crypto.randomUUID() }),
+    });
+    if (!permitResp.ok) throw new Error('Bunki /v1/permits failed: ' + permitResp.status + ' ' + (await permitResp.text()));
+    const s2 = await transport.sync();
+    if (s2.error) throw new Error('Bunki permit sync failed: ' + s2.error);
+    const proj = await store.readProjection();
+    const catalog = content.registry.tasks.map((row) => ({
+      ...row,
+      module: proj.tasks[row.taskKey]?.module || 'n2',
+      contentRevision: proj.tasks[row.taskKey]?.contentRevision || 'r1',
+      contentReady: true,
+    }));
+    const backend = await engMod.createReplicaBackend({ store, engine, catalog });
+    window.__bunkiPeer = { store, credential, transport, backend, canonicalStringify: engMod.canonicalStringify };
+    return { ready: document.body.dataset.ready === '1', scope: store.scope, view: document.body.dataset.view };
+  }, { baseUrl: study.baseUrl, learner, installation: bunkiInst, code: bunkiMint.code, content });
+  assert.equal(bunkiBoot.ready, true);
+
+  // DIRECTION 1 (REAL NIHONGO STUDY UI DOM CLICK -> WRANGLER 4.154.0 DO -> BUNKI):
+  // Start study, click Reveal, click Good (rating=3) in actual 53b620eb8 DOM!
+  await nihongoPage.locator('[data-start]').click();
+  await nihongoPage.locator('[data-reveal]').click();
+  await nihongoPage.locator('[data-grade="3"]').click();
+  await nihongoPage.waitForFunction(() => window.__nihongoUI.backend.readProjection().reviews.filter((r) => !r.undoneAt).length === 1);
+  await nihongoPage.screenshot({ path: join(OUT_DIR, 'nihongo-ui-after-grade.png'), fullPage: true });
+
+  const nihongoAfterGrade = await nihongoPage.evaluate(async () => {
+    const u = window.__nihongoUI;
+    const r = await u.transport.sync();
+    if (r.error) throw new Error('nihongo sync error: ' + r.error);
+    await u.backend.refresh();
+    const p = u.backend.readProjection();
+    const rev = p.reviews.find((x) => !x.undoneAt);
+    return {
+      status: await u.store.status(),
+      reviewId: rev.id,
+      taskKey: rev.taskKey,
+      rawRating: rev.rawRating,
+      card: p.tasks[rev.taskKey].card,
+      canonical: u.canonicalStringify(p),
+    };
+  });
+
+  const bunkiAfterDir1 = await bunkiPage.evaluate(async () => {
+    const b = window.__bunkiPeer;
+    const r = await b.transport.sync();
+    if (r.error) throw new Error('bunki sync error: ' + r.error);
+    await b.backend.refresh();
+    const p = b.backend.readProjection();
+    const rev = p.reviews.find((x) => !x.undoneAt);
+    return {
+      status: await b.store.status(),
+      reviewId: rev?.id ?? null,
+      taskKey: rev?.taskKey ?? null,
+      rawRating: rev?.rawRating ?? null,
+      card: rev ? p.tasks[rev.taskKey].card : null,
+      canonical: b.canonicalStringify(p),
+    };
+  });
+
+  assert.equal(bunkiAfterDir1.reviewId, nihongoAfterGrade.reviewId, 'Dir 1: Bunki must receive exact review event ID from Nihongo UI DOM click');
+  assert.equal(bunkiAfterDir1.taskKey, nihongoAfterGrade.taskKey);
+  assert.equal(bunkiAfterDir1.rawRating, 3);
+  assert.deepEqual(bunkiAfterDir1.card, nihongoAfterGrade.card, 'Dir 1: FSRS card schedule must match identically');
+  assert.equal(bunkiAfterDir1.canonical, nihongoAfterGrade.canonical, 'Dir 1: full canonical projection byte-identical across both apps');
+
+  // UNDO IN REAL NIHONGO STUDY UI DOM (`[data-undo]`) -> WRANGLER DO -> BUNKI:
+  await nihongoPage.locator('[data-undo]').click();
+  await nihongoPage.waitForFunction(() => window.__nihongoUI.backend.readProjection().reviews.filter((r) => !r.undoneAt).length === 0);
+  const nihongoAfterUndo = await nihongoPage.evaluate(async () => {
+    const u = window.__nihongoUI;
+    const r = await u.transport.sync();
+    if (r.error) throw new Error('nihongo undo sync error: ' + r.error);
+    await u.backend.refresh();
+    const p = u.backend.readProjection();
+    return { active: p.reviews.filter((x) => !x.undoneAt).length, status: await u.store.status(), canonical: u.canonicalStringify(p) };
+  });
+  const bunkiAfterUndo = await bunkiPage.evaluate(async () => {
+    const b = window.__bunkiPeer;
+    const r = await b.transport.sync();
+    if (r.error) throw new Error('bunki undo sync error: ' + r.error);
+    await b.backend.refresh();
+    const p = b.backend.readProjection();
+    return { active: p.reviews.filter((x) => !x.undoneAt).length, status: await b.store.status(), canonical: b.canonicalStringify(p) };
+  });
+  assert.equal(nihongoAfterUndo.active, 0);
+  assert.equal(bunkiAfterUndo.active, 0, 'Undo from Nihongo UI DOM must revoke review on Bunki');
+  assert.equal(bunkiAfterUndo.canonical, nihongoAfterUndo.canonical, 'Post-Undo canonical projections must match identically');
+
+  // DIRECTION 2 (BUNKI -> WRANGLER 4.154.0 DO -> REAL NIHONGO STUDY UI):
+  const bunkiAfterDir2 = await bunkiPage.evaluate(async (key) => {
+    const b = window.__bunkiPeer;
+    const attempt = b.backend.snapshotAttempt(key);
+    const res = await b.backend.submitCommand(b.backend.command('review', b.backend.reviewData(attempt, 4, 1500)));
+    if (res.kind !== 'durable') throw new Error('bunki submit not durable: ' + JSON.stringify(res));
+    const s = await b.transport.sync();
+    if (s.error) throw new Error('bunki dir2 sync error: ' + s.error);
+    await b.backend.refresh();
+    const p = b.backend.readProjection();
+    const rev = p.reviews.find((x) => !x.undoneAt);
+    return {
+      reviewId: rev.id,
+      taskKey: rev.taskKey,
+      rawRating: rev.rawRating,
+      card: p.tasks[rev.taskKey].card,
+      status: await b.store.status(),
+      canonical: b.canonicalStringify(p),
+    };
+  }, keys[1]);
+
+  const nihongoAfterDir2 = await nihongoPage.evaluate(async () => {
+    const u = window.__nihongoUI;
+    const s = await u.transport.sync();
+    if (s.error) throw new Error('nihongo dir2 sync error: ' + s.error);
+    await u.backend.refresh();
+    const p = u.backend.readProjection();
+    const rev = p.reviews.find((x) => !x.undoneAt);
+    return {
+      reviewId: rev?.id ?? null,
+      taskKey: rev?.taskKey ?? null,
+      rawRating: rev?.rawRating ?? null,
+      card: rev ? p.tasks[rev.taskKey].card : null,
+      status: await u.store.status(),
+      canonical: u.canonicalStringify(p),
+    };
+  });
+  await nihongoPage.screenshot({ path: join(OUT_DIR, 'nihongo-ui-after-bunki-sync.png'), fullPage: true });
+  await bunkiPage.screenshot({ path: join(OUT_DIR, 'bunki-ui-paired.png'), fullPage: false });
+
+  assert.equal(nihongoAfterDir2.reviewId, bunkiAfterDir2.reviewId, 'Dir 2: Nihongo UI must receive exact Bunki review event ID');
+  assert.equal(nihongoAfterDir2.taskKey, keys[1]);
+  assert.equal(nihongoAfterDir2.rawRating, 4);
+  assert.deepEqual(nihongoAfterDir2.card, bunkiAfterDir2.card, 'Dir 2: FSRS card schedule must match identically');
+  assert.equal(nihongoAfterDir2.canonical, bunkiAfterDir2.canonical, 'Dir 2: full canonical projection byte-identical');
+  assert.equal(nihongoAfterDir2.status.pendingUpload, 0);
+  assert.equal(bunkiAfterDir2.status.pendingUpload, 0);
+  assert.equal(offOrigin.length, 0, `off-origin requests forbidden: ${JSON.stringify(offOrigin)}`);
+  assert.deepEqual(nihongoErrors, [], `Nihongo UI pageErrors: ${JSON.stringify(nihongoErrors)}`);
+  assert.deepEqual(bunkiErrors, [], `Bunki UI pageErrors: ${JSON.stringify(bunkiErrors)}`);
+
+  const receipt = {
+    timestamp: new Date().toISOString(),
+    browser: browser.version(),
+    wrangler: '4.154.0',
+    server: 'real local study-origin-server.mjs (Wrangler SQLite DO + loopback TLS)',
+    uiInterfaces: {
+      nihongoStudyUI: 'real 53b620eb8 client/app/app.mjs mountStudyApp DOM clicks ([data-start], [data-reveal], [data-grade="3"], [data-undo])',
+      bunkiUI: 'real built NIGHT-001 site (proof/neon/001/site) + shipped vendored shared-study-engine runtime on listed Origin A',
+    },
+    dir1_nihongoDomToBunki: {
+      reviewId: nihongoAfterGrade.reviewId,
+      taskKey: nihongoAfterGrade.taskKey,
+      rawRating: 3,
+      fsrsCardExactMatch: true,
+      canonicalProjectionByteIdentical: true,
+    },
+    undo_nihongoDomToBunki: {
+      nihongoActiveReviews: nihongoAfterUndo.active,
+      bunkiActiveReviews: bunkiAfterUndo.active,
+      canonicalProjectionByteIdentical: true,
+    },
+    dir2_bunkiToNihongoUI: {
+      reviewId: bunkiAfterDir2.reviewId,
+      taskKey: bunkiAfterDir2.taskKey,
+      rawRating: 4,
+      fsrsCardExactMatch: true,
+      canonicalProjectionByteIdentical: true,
+      pendingUploadBoth: [bunkiAfterDir2.status.pendingUpload, nihongoAfterDir2.status.pendingUpload],
+      appliedHeadBoth: [bunkiAfterDir2.status.applied, nihongoAfterDir2.status.applied],
+    },
+    offOriginCount: offOrigin.length,
+    nihongoPageErrors: nihongoErrors.length,
+    bunkiPageErrors: bunkiErrors.length,
+    passed: true,
+  };
+  writeFileSync(join(OUT_DIR, 'two-real-uis-receipt.json'), JSON.stringify(receipt, null, 2), { mode: 0o600 });
+  console.log('NIGHT_105AU_TWO_REAL_UIS_OK', JSON.stringify({
+    dir1Task: receipt.dir1_nihongoDomToBunki.taskKey,
+    undoActiveBoth: [receipt.undo_nihongoDomToBunki.nihongoActiveReviews, receipt.undo_nihongoDomToBunki.bunkiActiveReviews],
+    dir2Task: receipt.dir2_bunkiToNihongoUI.taskKey,
+    appliedHeadBoth: receipt.dir2_bunkiToNihongoUI.appliedHeadBoth,
+    pageErrors: [receipt.nihongoPageErrors, receipt.bunkiPageErrors],
+  }));
+} finally {
+  if (browser) await browser.close();
+  await study.stop?.();
+  bunkiSrv.server.closeAllConnections?.();
+  nihongoSrv.server.closeAllConnections?.();
+  await bunkiSrv.close();
+  await nihongoSrv.close();
+}

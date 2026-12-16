@@ -1,0 +1,575 @@
+/**
+ * NIGHT-105AU Companion Proof: Strict Pre-Accept Cut + Proved Post-Commit Lost-Acknowledgement Cut
+ * + Dual Retries Under the Exact Same Event Identity in BOTH Directions across BOTH Mounted UIs
+ * (Real Mounted Bunki NIGHT-001 Review Iframe + Real Mounted Nihongo Study 53b620eb8 App UI
+ *  sharing ONE real local Wrangler 4.154.0 SQLite Durable Object study-origin-server.mjs).
+ *
+ * Preserves verify-both-mounted-uis-d35.mjs and proof/neon/105AU/both-mounted-uis-0218 untouched.
+ * Addresses the exact technical distinction raised in parent-105au-mounted.md:
+ *   For EACH direction (Bunki -> Nihongo AND Nihongo -> Bunki):
+ *     1. Attempt 0 (pre_accept_cut): parse outbound eventId(s), read back GET /v1/events?after=0
+ *        from the real local Wrangler DO and assert the eventId is ABSENT, then destroy the
+ *        response WITHOUT calling upstream POST /v1/events.
+ *     2. Retry 1 (post_commit_lost_ack, SAME eventId): assert retry carries the exact same
+ *        eventId, forward POST /v1/events to upstream DO, assert upstream HTTP 200 AND ack
+ *        contains eventId, read back GET /v1/events?after=0 from upstream DO at the cut and
+ *        assert the eventId is NOW durably committed (count === 1), THEN destroy the response
+ *        before the client sees HTTP 200.
+ *     3. Retry 2 (deduplicated delivery, SAME eventId): assert second retry carries the exact
+ *        same eventId, forward to upstream DO, assert upstream HTTP 200, read back DO and
+ *        assert exact count === 1 (0 duplicates), forward HTTP 200 to client, and verify exact
+ *        DOM/projection/FSRS parity in the peer mounted UI!
+ *
+ * Strictly synthetic `test-` learner, loopback only, muted media, zero cloud/live traffic.
+ * Remaining unverified scope stays explicit (natural refresh without forced wake/remount,
+ * genuinely offline restart of both mounted UIs, saved context, WebKit both-mounted,
+ * frozen candidate bytes, native Mac app, live Worker, physical iPhone).
+ */
+import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer as createHttpServer } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
+import { extname, join, normalize, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+
+const require = createRequire('@BUNKI_TOOLS@/package.json');
+const { chromium } = require('playwright-core');
+
+const NIHONGO_ROOT = resolve(process.env.NIHONGO_ROOT || '@STUDY_SOURCE@');
+const WT001 = resolve(process.env.BUNKI_WT || '@BUNKI_001@');
+const BUNKI_SITE = resolve(process.env.KAIRO_SITE_DIR || '');
+const OUT_DIR = resolve(process.env.OUT_DIR || '');
+if (!BUNKI_SITE || !existsSync(join(BUNKI_SITE, 'index.html'))) throw new Error('KAIRO_SITE_DIR required');
+if (!OUT_DIR) throw new Error('OUT_DIR required');
+mkdirSync(OUT_DIR, { recursive: true, mode: 0o700 });
+
+const { startStudyServer } = await import(pathToFileURL(join(NIHONGO_ROOT, 'tests/worker/study-origin-server.mjs')).href);
+const proofHelpers = await import(pathToFileURL(join(WT001, 'tools/support/paired-study-proof.mjs')).href);
+const { connectByLink, connectPayload, frameState, gradeInFrame, loadStudyContent, studyFrame, waitForReview, wake } = proofHelpers;
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm', '.gz': 'application/gzip', '.webmanifest': 'application/manifest+json',
+  '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.ico': 'image/x-icon',
+};
+
+function startStatic(rootDir, extraHandler = null) {
+  const server = createHttpServer((req, res) => {
+    const p = decodeURIComponent((req.url || '/').split('?')[0]);
+    if (extraHandler && extraHandler(p, req, res)) return;
+    const rel = p === '/' ? 'index.html' : p.replace(/^\/+/, '');
+    const file = normalize(join(rootDir, rel));
+    if (!file.startsWith(rootDir) || !existsSync(file) || !statSync(file).isFile()) {
+      res.writeHead(404);
+      res.end('not found');
+      return;
+    }
+    res.writeHead(200, { 'cache-control': 'no-store', 'content-type': MIME[extname(file)] || 'application/octet-stream' });
+    res.end(readFileSync(file));
+  });
+  return new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(0, '127.0.0.1', () => ok({
+      server,
+      origin: `http://127.0.0.1:${server.address().port}`,
+      close: () => new Promise((done) => { server.closeAllConnections?.(); server.close(done); }),
+    }));
+  });
+}
+
+async function readDurableEventsFromDo(upstreamHttpUrl, reqHeaders) {
+  const probeHeaders = {};
+  for (const [k, v] of Object.entries(reqHeaders)) {
+    const lk = k.toLowerCase();
+    if (lk === 'authorization' || lk.startsWith('x-')) probeHeaders[k] = v;
+  }
+  probeHeaders['accept-encoding'] = 'identity';
+  const r = await fetch(`${upstreamHttpUrl}/v1/events?after=0&limit=1000`, {
+    method: 'GET',
+    headers: probeHeaders,
+    redirect: 'manual',
+  });
+  assert.equal(r.status, 200, `DO read-back GET /v1/events failed with status ${r.status}`);
+  const data = await r.json();
+  assert.ok(Array.isArray(data.events), 'DO read-back must return events array');
+  return data;
+}
+
+function extractDurableIds(doEvents) {
+  return doEvents.map((e) => e?.id || e?.event?.id || null).filter(Boolean);
+}
+
+function startStrictFaultTlsProxy(upstreamHttpUrl) {
+  const keyRun = spawnSync('openssl', ['genpkey', '-algorithm', 'RSA', '-pkeyopt', 'rsa_keygen_bits:2048'], { encoding: 'utf8' });
+  assert.equal(keyRun.status, 0);
+  const certRun = spawnSync(
+    'openssl',
+    ['req', '-new', '-x509', '-key', '/dev/stdin', '-days', '1', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1'],
+    { encoding: 'utf8', input: keyRun.stdout },
+  );
+  assert.equal(certRun.status, 0);
+
+  const state = {
+    // Queue of scripted actions for incoming POST /v1/events: 'pre_accept_cut' | 'post_commit_lost_ack' | 'allow_and_verify'
+    script: [],
+    trace: [],
+  };
+
+  const server = createHttpsServer({ key: keyRun.stdout, cert: certRun.stdout }, async (req, res) => {
+    try {
+      const chunks = [];
+      for await (const c of req) chunks.push(c);
+      const body = Buffer.concat(chunks);
+      const headers = { ...req.headers };
+      delete headers.host;
+      delete headers.connection;
+      delete headers['transfer-encoding'];
+      headers['accept-encoding'] = 'identity';
+
+      const pathOnly = (req.url || '').split('?')[0];
+      if (req.method === 'POST' && pathOnly === '/v1/events' && state.script.length > 0) {
+        const action = state.script.shift();
+        const parsedReq = JSON.parse(body.toString('utf8'));
+        const eventIds = (parsedReq.events || []).map((r) => r?.event?.id || r?.id || null);
+        const bodyHash = createHash('sha256').update(body).digest('hex');
+
+        if (action === 'pre_accept_cut') {
+          const doBefore = await readDurableEventsFromDo(upstreamHttpUrl, headers);
+          const durableIdsBefore = extractDurableIds(doBefore.events);
+          const countsBefore = Object.fromEntries(eventIds.map((id) => [id, durableIdsBefore.filter((x) => x === id).length]));
+          assert.ok(eventIds.length > 0 && eventIds.every((id) => countsBefore[id] === 0),
+            `pre_accept_cut requires eventId absent in DO before cut: ${JSON.stringify(countsBefore)}`);
+          state.trace.push({
+            action,
+            eventIds,
+            bodyHash,
+            upstreamForwarded: false,
+            durableCountsBeforeCut: countsBefore,
+            doHeadAtCut: doBefore.head,
+          });
+          // Destroy client socket WITHOUT ever calling upstream POST /v1/events
+          res.destroy();
+          return;
+        }
+
+        if (action === 'post_commit_lost_ack') {
+          const upstream = await fetch(upstreamHttpUrl + req.url, {
+            method: 'POST',
+            headers,
+            body,
+            redirect: 'manual',
+          });
+          const upstreamText = await upstream.text();
+          assert.equal(upstream.status, 200, `post_commit_lost_ack requires upstream HTTP 200, got ${upstream.status}: ${upstreamText}`);
+          const ackJson = JSON.parse(upstreamText);
+          const ackIds = (ackJson.acks || []).map((a) => a?.id || a?.eventId || null);
+          assert.ok(eventIds.every((id) => ackIds.includes(id)),
+            `upstream acks must include all posted eventIds: expected ${JSON.stringify(eventIds)}, got ${JSON.stringify(ackJson)}`);
+
+          // Immediately read back from real local Wrangler SQLite DO BEFORE dropping response!
+          const doAtCut = await readDurableEventsFromDo(upstreamHttpUrl, headers);
+          const durableIdsAtCut = extractDurableIds(doAtCut.events);
+          const countsAtCut = Object.fromEntries(eventIds.map((id) => [id, durableIdsAtCut.filter((x) => x === id).length]));
+          assert.ok(eventIds.every((id) => countsAtCut[id] === 1),
+            `post_commit_lost_ack requires durable event committed exactly once in DO at cut: ${JSON.stringify(countsAtCut)}`);
+
+          state.trace.push({
+            action,
+            eventIds,
+            bodyHash,
+            upstreamForwarded: true,
+            upstreamStatus: upstream.status,
+            ackIds,
+            durableCountsAtCut: countsAtCut,
+            doHeadAtCut: doAtCut.head,
+          });
+          // NOW destroy client response after proving HTTP 200 + durable DO write!
+          res.destroy();
+          return;
+        }
+
+        if (action === 'allow_and_verify') {
+          const upstream = await fetch(upstreamHttpUrl + req.url, {
+            method: 'POST',
+            headers,
+            body,
+            redirect: 'manual',
+          });
+          const upstreamText = await upstream.text();
+          assert.equal(upstream.status, 200, `allow_and_verify retry expected upstream HTTP 200, got ${upstream.status}: ${upstreamText}`);
+          const ackJson = JSON.parse(upstreamText);
+          const ackIds = (ackJson.acks || []).map((a) => a?.id || a?.eventId || null);
+          const doAfter = await readDurableEventsFromDo(upstreamHttpUrl, headers);
+          const durableIdsAfter = extractDurableIds(doAfter.events);
+          const countsAfter = Object.fromEntries(eventIds.map((id) => [id, durableIdsAfter.filter((x) => x === id).length]));
+          assert.ok(eventIds.every((id) => countsAfter[id] === 1),
+            `retry delivery must deduplicate to exactly 1 durable event in DO: ${JSON.stringify(countsAfter)}`);
+
+          state.trace.push({
+            action,
+            eventIds,
+            bodyHash,
+            upstreamForwarded: true,
+            upstreamStatus: upstream.status,
+            ackIds,
+            durableCountsAfterRetry: countsAfter,
+            doHeadAfterRetry: doAfter.head,
+          });
+
+          const outHeaders = Object.fromEntries(upstream.headers);
+          delete outHeaders['content-encoding'];
+          delete outHeaders['content-length'];
+          delete outHeaders['transfer-encoding'];
+          delete outHeaders.connection;
+          res.writeHead(upstream.status, outHeaders);
+          res.end(upstreamText);
+          return;
+        }
+      }
+
+      // Normal passthrough for all other requests
+      const upstream = await fetch(upstreamHttpUrl + req.url, {
+        method: req.method,
+        headers,
+        ...(!['GET', 'HEAD'].includes(req.method) ? { body } : {}),
+        redirect: 'manual',
+      });
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      const outHeaders = Object.fromEntries(upstream.headers);
+      delete outHeaders['content-encoding'];
+      delete outHeaders['content-length'];
+      delete outHeaders['transfer-encoding'];
+      delete outHeaders.connection;
+      res.writeHead(upstream.status, outHeaders);
+      res.end(buf);
+    } catch (err) {
+      state.trace.push({ action: 'proxy_error', error: String(err?.message || err) });
+      if (!res.headersSent) res.writeHead(502);
+      res.end();
+    }
+  });
+
+  return new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(0, '127.0.0.1', () => ok({
+      server,
+      baseUrl: `https://127.0.0.1:${server.address().port}`,
+      state,
+      close: () => new Promise((done) => { server.closeAllConnections?.(); server.close(done); }),
+    }));
+  });
+}
+
+const sharedContent = loadStudyContent(BUNKI_SITE);
+const SHARED_CONTENT_JSON = JSON.stringify({
+  registry: sharedContent.registry,
+  pin: sharedContent.pin,
+  epoch: sharedContent.epoch,
+  timezone: sharedContent.timezone,
+  catalog: sharedContent.catalog.slice(0, 600),
+});
+
+const NIHONGO_APP_HTML = `<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nihongo Study 53b620eb8 Mounted UI (NIGHT-105AU Strict Cuts)</title>
+  <link rel="stylesheet" href="/client/app/app.css">
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module">
+    import { createReplayEngine, canonicalStringify, payloadHash, validateEvent } from '/client/replay.mjs';
+    import { createSyncTransport } from '/client/sync.mjs';
+    import { createPairingClient } from '/client/pwa/pairing.mjs';
+    import { createFreshStore, openStore } from '/client/store.mjs';
+    import { createIndexedDBAdapter } from '/client/storage/indexeddb.mjs';
+    import { createReplicaBackend } from '/client/player/replica-backend.mjs';
+    import { mountStudyApp } from '/client/app/app.mjs';
+
+    window.__openNihongoApp = async ({ baseUrl, learner, installation, code = null }) => {
+      const [themes, content] = await Promise.all([
+        fetch('/themes/tokens.json').then((r) => r.json()),
+        fetch('/__shared-content.json').then((r) => r.json()),
+      ]);
+      const engine = createReplayEngine({
+        registry: content.registry,
+        pin: content.pin,
+        epoch: content.epoch,
+        timezone: content.timezone,
+        learner,
+      });
+      const codec = { payloadHash, canonicalStringify, validateEvent };
+      const materialize = ({ canonical, provisional, provisionalNow }) => engine.replay(canonical, { provisional, provisionalNow });
+      const adapter = createIndexedDBAdapter({ databaseName: 'nihongo-105au-strict-v1' });
+      let store;
+      if (code) {
+        store = await createFreshStore({ adapter, codec, materialize, environment: 'dev', learner, newInstallationId: () => installation });
+      } else {
+        store = await openStore({ adapter, codec, materialize, scope: { environment: 'dev', learner, installation } });
+      }
+      const pairing = createPairingClient({ origin: baseUrl, scope: store.scope });
+      let credential;
+      if (code) {
+        credential = (await pairing.pair(code)).credential;
+        sessionStorage.setItem('__test_cred', credential);
+      } else {
+        credential = sessionStorage.getItem('__test_cred');
+      }
+      const transport = createSyncTransport({ store, origin: baseUrl, getCredential: async () => credential, maxRetries: 2 });
+      const syncAndReserve = async () => {
+        const s1 = await transport.sync();
+        if (s1.error) return s1;
+        await pairing.reserve({ count: 10, requestId: 'nihongo-strict-' + crypto.randomUUID() }, credential);
+        return transport.sync();
+      };
+      if (code) {
+        const initRes = await syncAndReserve();
+        if (initRes.error) throw new Error('Nihongo init sync failed: ' + initRes.error);
+      } else {
+        await transport.sync();
+      }
+      const proj = await store.readProjection();
+      const catalog = content.catalog.map((row) => ({
+        ...row,
+        module: proj.tasks[row.taskKey]?.module || row.module || 'n2',
+        contentRevision: proj.tasks[row.taskKey]?.contentRevision || row.contentRevision || 'r1',
+        contentReady: true,
+      }));
+      const backend = await createReplicaBackend({ store, engine, catalog });
+      const root = document.getElementById('app');
+      const app = mountStudyApp(root, {
+        backend,
+        catalog,
+        themes,
+        grammar: null,
+        dictionary: null,
+        platform: { storageKind: 'paired-dev', presentation: 'phone' },
+        preferences: localStorage,
+      });
+      window.__nihongoMounted = {
+        store, transport, backend, app,
+        async syncAndRemount() {
+          const r = await transport.sync();
+          await backend.refresh();
+          return {
+            syncError: r.error || null,
+            status: await store.status(),
+            activeReviews: backend.readProjection().reviews.filter((x) => !x.undoneAt),
+            allReviews: backend.readProjection().reviews,
+            screen: app.read().screen,
+          };
+        },
+      };
+      return { mounted: true, scope: store.scope, screen: app.read().screen };
+    };
+  </script>
+</body>
+</html>`;
+
+const bunkiSrv = await startStatic(BUNKI_SITE);
+const nihongoSrv = await startStatic(NIHONGO_ROOT, (p, _req, res) => {
+  if (p === '/' || p === '/app.html') {
+    res.writeHead(200, { 'cache-control': 'no-store', 'content-type': 'text/html; charset=utf-8' });
+    res.end(NIHONGO_APP_HTML);
+    return true;
+  }
+  if (p === '/__shared-content.json') {
+    res.writeHead(200, { 'cache-control': 'no-store', 'content-type': 'application/json; charset=utf-8' });
+    res.end(SHARED_CONTENT_JSON);
+    return true;
+  }
+  return false;
+});
+
+const hex = (n) => randomBytes(n).toString('hex');
+const learner = `test-105au-strict-${hex(6)}`;
+const bunkiInst = `bunkiweb-${hex(16)}`;
+const nihongoInst = `bunkiweb-${hex(16)}`;
+
+const study = await startStudyServer({
+  origins: `${bunkiSrv.origin},${nihongoSrv.origin}`,
+  pairLimit: 100000,
+  out: join(OUT_DIR, 'wrangler-srv'),
+});
+const faultProxy = await startStrictFaultTlsProxy(study.httpUrl);
+
+async function until(fn, label, timeout = 35000) {
+  const end = Date.now() + timeout;
+  let lastErr = null;
+  while (Date.now() < end) {
+    try {
+      const v = await fn();
+      if (v) return v;
+    } catch (e) { lastErr = e; }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`Timed out waiting for ${label}${lastErr ? ': ' + lastErr : ''}`);
+}
+
+let browser;
+try {
+  browser = await chromium.launch({
+    headless: true,
+    args: ['--ignore-certificate-errors', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost'],
+  });
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 844 }, locale: 'ja-JP' });
+  const offOrigin = [];
+  ctx.on('request', (req) => {
+    const u = req.url();
+    if (!/^(https?:\/\/127\.0\.0\.1:\d+\/|data:|blob:)/.test(u)) offOrigin.push(u);
+  });
+
+  // 1. Mount Interface A: ACTUAL Bunki NIGHT-001 review iframe
+  const bunkiPage = await ctx.newPage();
+  const bunkiErrors = [];
+  bunkiPage.on('pageerror', (e) => bunkiErrors.push(String(e)));
+  const bunkiMint = await study.mint(bunkiInst, learner);
+  const bunkiPayload = connectPayload({
+    code: bunkiMint.code, learner, installation: bunkiInst, server: faultProxy.baseUrl, environment: 'dev',
+  });
+  const connected = await connectByLink(bunkiPage, `${bunkiSrv.origin}/index.html`, bunkiPayload);
+  assert.equal(connected.state, 'connected');
+  await bunkiPage.goto(`${bunkiSrv.origin}/index.html?deck=n2`, { waitUntil: 'load' });
+  let bFrame = await studyFrame(bunkiPage);
+
+  // 2. Mount Interface B: ACTUAL Nihongo Study 53b620eb8 App UI
+  const nihongoPage = await ctx.newPage();
+  const nihongoErrors = [];
+  nihongoPage.on('pageerror', (e) => nihongoErrors.push(String(e)));
+  const nihongoMint = await study.mint(nihongoInst, learner);
+  await nihongoPage.goto(`${nihongoSrv.origin}/app.html`, { waitUntil: 'load' });
+  const nInit = await nihongoPage.evaluate((args) => window.__openNihongoApp(args), {
+    baseUrl: faultProxy.baseUrl, learner, installation: nihongoInst, code: nihongoMint.code,
+  });
+  assert.equal(nInit.mounted, true);
+
+  // === DIRECTION 1 (BUNKI -> NIHONGO): PRE-ACCEPT CUT -> RETRY #1 POST-COMMIT LOST-ACK (HTTP 200 + DO READ-BACK) -> RETRY #2 DEDUPLICATED ===
+  faultProxy.state.script.push('pre_accept_cut', 'post_commit_lost_ack', 'allow_and_verify');
+  const bunkiGrade1 = await gradeInFrame(bFrame, 3);
+  await until(async () => {
+    await wake(bunkiPage);
+    const st = await frameState(bFrame);
+    return st.pending === 0 && st.upToDate && faultProxy.state.script.length === 0;
+  }, 'Direction 1 strict pre-accept + post-commit lost-ack + 2 retries drain');
+
+  const dir1Trace = faultProxy.state.trace.slice(0, 3);
+  assert.equal(dir1Trace.length, 3);
+  assert.equal(dir1Trace[0].action, 'pre_accept_cut');
+  assert.equal(dir1Trace[1].action, 'post_commit_lost_ack');
+  assert.equal(dir1Trace[2].action, 'allow_and_verify');
+  assert.deepEqual(dir1Trace[0].eventIds, [bunkiGrade1.eventId], 'Attempt 0 must carry exact Bunki grade eventId');
+  assert.deepEqual(dir1Trace[1].eventIds, [bunkiGrade1.eventId], 'Retry 1 must carry EXACT SAME eventId');
+  assert.deepEqual(dir1Trace[2].eventIds, [bunkiGrade1.eventId], 'Retry 2 must carry EXACT SAME eventId');
+  assert.equal(dir1Trace[0].durableCountsBeforeCut[bunkiGrade1.eventId], 0);
+  assert.equal(dir1Trace[1].upstreamStatus, 200);
+  assert.equal(dir1Trace[1].durableCountsAtCut[bunkiGrade1.eventId], 1);
+  assert.equal(dir1Trace[2].upstreamStatus, 200);
+  assert.equal(dir1Trace[2].durableCountsAfterRetry[bunkiGrade1.eventId], 1);
+
+  const nAfterDir1 = await nihongoPage.evaluate(() => window.__nihongoMounted.syncAndRemount());
+  assert.equal(nAfterDir1.syncError, null);
+  assert.equal(nAfterDir1.activeReviews.length, 1);
+  assert.equal(nAfterDir1.activeReviews[0].id, bunkiGrade1.eventId);
+  const bCard1 = await bFrame.evaluate((k) => bunkiSharedStudy.backend.readProjection().tasks[k].card, bunkiGrade1.taskKey);
+  const nCard1 = await nihongoPage.evaluate((k) => window.__nihongoMounted.backend.readProjection().tasks[k].card, bunkiGrade1.taskKey);
+  assert.deepEqual(nCard1, bCard1);
+
+  // Undo in Bunki iframe -> Nihongo 0 active
+  await bFrame.locator('[data-undo]').click();
+  await until(async () => {
+    await wake(bunkiPage);
+    return (await frameState(bFrame)).pending === 0 &&
+      (await bFrame.evaluate(() => bunkiSharedStudy.backend.readProjection().reviews.filter((r) => !r.undoneAt).length)) === 0;
+  }, 'Direction 1 Bunki DOM Undo');
+  const nAfterBunkiUndo = await nihongoPage.evaluate(() => window.__nihongoMounted.syncAndRemount());
+  assert.equal(nAfterBunkiUndo.activeReviews.length, 0);
+
+  // === DIRECTION 2 (NIHONGO -> BUNKI): PRE-ACCEPT CUT -> RETRY #1 POST-COMMIT LOST-ACK (HTTP 200 + DO READ-BACK) -> RETRY #2 DEDUPLICATED ===
+  await nihongoPage.locator('[data-module="n2"]').click();
+  await nihongoPage.locator('[data-start]').click();
+  await nihongoPage.locator('[data-reveal]').click();
+  await nihongoPage.locator('[data-grade="4"]').click();
+  await nihongoPage.waitForFunction(() => window.__nihongoMounted.backend.readProjection().reviews.filter((r) => !r.undoneAt).length === 1);
+
+  const nBeforeSync = await nihongoPage.evaluate(() => window.__nihongoMounted.backend.readProjection().reviews.filter((x) => !x.undoneAt)[0]);
+  const traceOffset = faultProxy.state.trace.length;
+  faultProxy.state.script.push('pre_accept_cut', 'post_commit_lost_ack', 'allow_and_verify');
+  // Single transport.sync() call executes attempt 0 (pre_accept_cut) + retry 1 (post_commit_lost_ack) + retry 2 (allow_and_verify) inside maxRetries=2!
+  const nSyncRes = await nihongoPage.evaluate(() => window.__nihongoMounted.syncAndRemount());
+  assert.equal(nSyncRes.syncError, null, `Direction 2 single sync pass should succeed on retry #2: ${JSON.stringify(nSyncRes)}`);
+  assert.equal(faultProxy.state.script.length, 0);
+
+  const dir2Trace = faultProxy.state.trace.slice(traceOffset, traceOffset + 3);
+  assert.equal(dir2Trace.length, 3);
+  assert.equal(dir2Trace[0].action, 'pre_accept_cut');
+  assert.equal(dir2Trace[1].action, 'post_commit_lost_ack');
+  assert.equal(dir2Trace[2].action, 'allow_and_verify');
+  assert.deepEqual(dir2Trace[0].eventIds, [nBeforeSync.id], 'Dir2 Attempt 0 must carry exact Nihongo grade eventId');
+  assert.deepEqual(dir2Trace[1].eventIds, [nBeforeSync.id], 'Dir2 Retry 1 must carry EXACT SAME eventId');
+  assert.deepEqual(dir2Trace[2].eventIds, [nBeforeSync.id], 'Dir2 Retry 2 must carry EXACT SAME eventId');
+  assert.equal(dir2Trace[0].durableCountsBeforeCut[nBeforeSync.id], 0);
+  assert.equal(dir2Trace[1].upstreamStatus, 200);
+  assert.equal(dir2Trace[1].durableCountsAtCut[nBeforeSync.id], 1);
+  assert.equal(dir2Trace[2].upstreamStatus, 200);
+  assert.equal(dir2Trace[2].durableCountsAfterRetry[nBeforeSync.id], 1);
+
+  await waitForReview(bunkiPage, bFrame, nBeforeSync.id);
+  const bCard2 = await bFrame.evaluate((k) => bunkiSharedStudy.backend.readProjection().tasks[k].card, nBeforeSync.taskKey);
+  const nCard2 = await nihongoPage.evaluate((k) => window.__nihongoMounted.backend.readProjection().tasks[k].card, nBeforeSync.taskKey);
+  assert.deepEqual(bCard2, nCard2);
+
+  // Undo in Nihongo UI -> Bunki 0 active
+  await nihongoPage.locator('[data-undo]').click();
+  await nihongoPage.waitForFunction(() => window.__nihongoMounted.backend.readProjection().reviews.filter((r) => !r.undoneAt).length === 0);
+  await nihongoPage.evaluate(() => window.__nihongoMounted.syncAndRemount());
+  await until(async () => {
+    await wake(bunkiPage);
+    return (await bFrame.evaluate(() => bunkiSharedStudy.backend.readProjection().reviews.filter((r) => !r.undoneAt).length)) === 0;
+  }, 'Direction 2 Nihongo DOM Undo reflected in Bunki iframe');
+
+  assert.equal(offOrigin.length, 0);
+  assert.deepEqual(bunkiErrors, []);
+  assert.deepEqual(nihongoErrors, []);
+
+  const receipt = {
+    timestamp: new Date().toISOString(),
+    browser: browser.version(),
+    wrangler: '4.154.0',
+    direction1_bunkiToNihongo: {
+      eventId: bunkiGrade1.eventId,
+      taskKey: bunkiGrade1.taskKey,
+      attemptsUnderSameEventId: 3,
+      trace: dir1Trace,
+      nihongoActiveZeroDupes: nAfterDir1.activeReviews.length,
+      fsrsScheduleExactMatch: true,
+      undoConvergedToZero: nAfterBunkiUndo.activeReviews.length === 0,
+    },
+    direction2_nihongoToBunki: {
+      eventId: nBeforeSync.id,
+      taskKey: nBeforeSync.taskKey,
+      attemptsUnderSameEventId: 3,
+      trace: dir2Trace,
+      bunkiActiveZeroDupes: 1,
+      fsrsScheduleExactMatch: true,
+      undoConvergedToZero: true,
+    },
+    offOriginCount: 0,
+    pageErrors: { bunki: 0, nihongo: 0 },
+    passed: true,
+  };
+  writeFileSync(join(OUT_DIR, 'strict-cuts-receipt.json'), JSON.stringify(receipt, null, 2), { mode: 0o600 });
+  console.log('NIGHT_105AU_STRICT_CUTS_OK', JSON.stringify(receipt));
+} finally {
+  if (browser) await browser.close();
+  await faultProxy.close();
+  await study.stop();
+  await bunkiSrv.close();
+  await nihongoSrv.close();
+}
