@@ -31,6 +31,12 @@ export const READER_TICKET_NAMES = [
 
 /** Transient exit closure shared by grade and renderer lifts. */
 export const REVIEW_EXIT_NAMES = [
+  'PENDING_REVIEW_KEY', 'PENDING_REVIEW_ITEM_TYPES', 'mintReviewAttemptId', 'pendingReviewFingerprint',
+  'pendingReviewText', 'pendingReviewKey', 'pendingReviewDay', 'reviewSrsSignature',
+  'cloneClozeSnapshot', 'PENDING_REVIEW_WARM_MS', 'pendingReviewArticleSig', 'pendingReviewClozeRecord',
+  'readPendingReviewCloze', 'pendingReviewClozeMatches', 'pendingReviewClozeCandidates', 'derivePendingCloze',
+  'pendingReviewWarm', 'pendingReviewAnswerSig', 'pendingReviewResponse', 'pendingReviewResponseState',
+  'persistPendingReview', 'clearPendingReview', 'readPendingReview', 'pendingReviewSavedScope', 'resumePendingReview',
   ...READER_TICKET_NAMES,
   'reviewExitStates', 'reviewExitAdmissions', 'reviewExitGeneration', 'reviewExitNotice', 'reviewExitIntent', 'REVIEW_EXIT_COPY',
   'reviewExitState', 'reviewExitActivity', 'reviewExitUi', 'reviewExitOwner', 'reviewExitOwns', 'reviewExitPhase',
