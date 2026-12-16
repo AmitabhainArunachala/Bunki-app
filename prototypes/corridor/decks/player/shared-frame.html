@@ -11,6 +11,7 @@
 :root[data-embedded="1"] .screen-head{background:color-mix(in srgb,var(--surface) 94%,transparent);padding:14px 20px;border:1px solid var(--line);border-radius:12px;margin-bottom:14px}
 :root[data-embedded="1"] .daily-intro.sheet{margin-top:0}
 :root[data-embedded="1"] #app:has([data-focus]),:root[data-embedded="1"] #app:has([data-finish]){height:var(--nsrs-embedded-height,100dvh);min-height:0;background:transparent}
+:root[data-embedded="1"] #app>.notice:not(:empty){max-width:calc(100% - 24px);margin:4px auto 0;padding:4px 12px;border-radius:8px;background:var(--surface);color:var(--ink);line-height:1.45;overflow-wrap:anywhere}
 :root[data-embedded="1"] #app [data-focus] .study-heading{background:color-mix(in srgb,var(--surface) 94%,transparent);border:1px solid var(--line);border-radius:10px}
 @media(max-width:640px){
   :root[data-embedded="1"] .shared-status{width:auto;margin:4px 12px 0;padding:6px 12px}
