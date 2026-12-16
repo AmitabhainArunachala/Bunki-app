@@ -59,12 +59,16 @@ html[data-lens-open] #bunki-prototype-root .pl-rail {
 }
 .lw-bar > * { pointer-events: auto; }
 
-/* Polite voice notice, just below the fixed top bar */
+/* Keep the announcement between the bar and scrollable lesson, even after a scroll. */
+.lw-dialog[open]:has(> .lw-voice-status:not(:empty)) {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.lw-dialog:has(> .lw-voice-status:not(:empty)) > .lw-bar { position: relative; }
 .lw-voice-status {
-  position: fixed;
-  top: calc(max(12px, env(safe-area-inset-top)) + 48px);
-  left: 50%;
-  transform: translateX(-50%);
+  position: relative;
+  margin: 0 auto;
+  width: fit-content;
   z-index: 31;
   pointer-events: none;
   max-width: calc(100vw - 24px);
@@ -77,6 +81,7 @@ html[data-lens-open] #bunki-prototype-root .pl-rail {
   border-radius: 8px;
 }
 .lw-voice-status:empty { display: none; }
+.lw-voice-status:not(:empty) + .lw-body { height: auto; min-height: 0; padding-top: 8px; }
 
 .lw-back {
   display: inline-flex; align-items: center; gap: 6px;
