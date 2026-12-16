@@ -16048,11 +16048,11 @@ function todaySkyPicks(dayWord, today, readPick) {
   const picks = [];
   const seen = new Set([dayWord]);
   const taken = new Set(S.taken.map((item) => srsKey(item.t, item.id)));
-  const add = (word, kind, why, item = null) => {
+  const add = (word, kind, why, item = null, reading = '') => {
     word = String(word || '');
     if (!word || seen.has(word) || !TODAY_JA_WORD.test(word)) return;
     seen.add(word);
-    picks.push({ word, kind, why, item, rank: picks.length + 1 });
+    picks.push({ word, kind, why, item, rank: picks.length + 1, ...(reading ? { reading } : {}) });
   };
   const since = Date.now() - TODAY_SKY_MISS_DAYS * 86400000;
   const label = (key) => {
@@ -16090,16 +16090,48 @@ function todaySkyPicks(dayWord, today, readPick) {
     .sort((x, y) => y.at - x.at);
   for (const row of unknown) add(label(row.key), 'unknown', todaySkyWhy('unknown'), itemOf(row.key));
   // 3 · looked up on two or more occasions (ten minutes apart), and not kept
+  // A tap names its article but no occurrence: the reading is the one the loaded article's own exact tokens give, and
+  // only when they agree. A passage without that evidence keeps the word out of the sky; a bank-only look keeps the
+  // ordinary dictionary reading it had before.
+  const lookReading = (p, word) => {
+    if (!Array.isArray(p?.tokens)) return '';
+    const readings = new Set();
+    for (const token of p.tokens) {
+      if (!token?.c || token.b !== word || token.s !== word) continue;
+      const reading = kataToHira(String(tokenReading(token) || ''));
+      if (!READER_KANA.test(reading)) return '';
+      readings.add(reading);
+    }
+    return readings.size === 1 ? [...readings][0] : '';
+  };
   const looks = new Map();
+  const lookPassages = new Map();
   for (const row of S.obslog || []) {
     if (!Array.isArray(row) || row[1] !== 'tap' || row[3] < 2 || taken.has(row[2])) continue;
     const times = looks.get(row[2]) || [];
-    if (!times.length || row[0] - times[times.length - 1] >= 10 * 60000) times.push(row[0]);
+    if (!times.length || row[0] - times[times.length - 1] >= 10 * 60000) {
+      times.push(row[0]);
+      if (times.length <= 2) {
+        const passages = lookPassages.get(row[2]) || [];
+        passages.push(typeof row[4] === 'string' ? row[4] : '');
+        lookPassages.set(row[2], passages);
+      }
+    }
     looks.set(row[2], times);
   }
   [...looks.entries()].filter(([, times]) => times.length >= 2)
     .sort((x, y) => y[1].length - x[1].length || y[1][y[1].length - 1] - x[1][x[1].length - 1])
-    .forEach(([key, times]) => add(label(key), 'looked', todaySkyWhy('looked', { times: times.length })));
+    .forEach(([key, times]) => {
+      const word = label(key);
+      const passages = [...new Set((lookPassages.get(key) || []).filter((id) => id && id !== 'bank'))];
+      if (passages.length > 1) return;
+      let reading = '';
+      if (passages.length) {
+        reading = lookReading(D.passages?.find((entry) => entry.id === passages[0]), word);
+        if (!reading) return;
+      }
+      add(word, 'looked', todaySkyWhy('looked', { times: times.length }), null, reading);
+    });
   // 4 · due today, in the queue's own order
   for (const item of today?.order || []) add(item.label || item.id, 'due', todaySkyWhy('due'), itemOf(srsKey(item.t, item.id)));
   // 5 · today's story: his words in it first, then its words in reading order; two of its kanji float with them
@@ -16137,22 +16169,24 @@ function todaySky(dayWord, today, readPick) {
   sky.todayLanes = lanes.map((list, li) => {
     const lane = el('div', 'today-sky-lane');
     lane.dataset.lane = String(li + 1);
-    const stars = list.map(({ item, word, kind, why, rank }, i) => {
+    const stars = list.map(({ item, word, kind, why, rank, reading }, i) => {
       const star = todayLearning('button', `today-star ${kind}`, word);
       star.type = 'button';
       star.tabIndex = -1;
       star.hidden = true;
       star.dataset.why = why;
       star.dataset.rank = String(rank);
-      // G2 · a word star wears its dot: a kept word as he saved it, a family word as the dictionary has it
-      const starNode = item ? learningItemNode(item) : [...word].length === 1 && D.kanji?.[word] ? null : { t: 'word', id: word };
-      if (starNode?.t === 'word') star.dataset.depthNode = JSON.stringify({ id: starNode.id,
-        ...(starNode.seq ? { seq: String(starNode.seq) } : {}), reading: starNode.reading || '' });
+      // G2 · a word star wears its dot: a kept word as he saved it, a family word as the dictionary has it. The same
+      // node opens the star's slip, so its dot and its reading never name two different words.
+      const node = item ? learningItemNode(item)
+        : [...word].length === 1 && D.kanji?.[word] ? { t: 'kanji', id: word }
+        : { t: 'word', id: word, ...(reading ? { reading } : {}) };
+      if (node.t === 'word') star.dataset.depthNode = JSON.stringify({ id: node.id,
+        ...(node.seq ? { seq: String(node.seq) } : {}), reading: node.reading || '' });
       star.style.setProperty('--d', `${(i % 4) * 1.7}s`);
       // the slip first (contract §1 — the one surface slice B did not reach): the band then opens the entry, and the
       // same star again dives. A star drifts with its lane, so the slip follows it; the slip says why the star is here
       star.addEventListener('click', () => {
-        const node = item ? learningItemNode(item) : [...word].length === 1 && D.kanji?.[word] ? { t: 'kanji', id: word } : { t: 'word', id: word };
         const second = miniAnchor === star && !!document.getElementById('mini');
         if (!openSlip(node, { anchor: star, from: 'sky', why }) && !second) go(node, { invoker: star });
       });
@@ -31525,7 +31559,20 @@ function speakHost() {
       const today = S.taken.length && scheduler ? todayQueue() : null;
       let picks;
       try { picks = todaySkyPicks(todayWordOfDay(today)?.word || '', today, todayReadPick()); } catch { picks = []; }
-      const out = { picks: picks.map((p) => ({ word: p.word, kind: p.kind, why: p.why, reading: p.item?.cueReading || lookup(p.word)?.r || '' })), articleTaps: [] };
+      // An article tap names its article but no occurrence: its reading is the one the loaded article's own exact
+      // tokens give, and only when they agree. Without that evidence the contextual suggestion is withheld.
+      const articleReading = (p, word) => {
+        if (!Array.isArray(p?.tokens)) return '';
+        const readings = new Set();
+        for (const token of p.tokens) {
+          if (!token?.c || token.b !== word || token.s !== word) continue;
+          const reading = kataToHira(String(tokenReading(token) || ''));
+          if (!READER_KANA.test(reading)) return '';
+          readings.add(reading);
+        }
+        return readings.size === 1 ? [...readings][0] : '';
+      };
+      const out = { picks: picks.map((p) => ({ word: p.word, kind: p.kind, why: p.why, reading: p.item?.cueReading || p.reading || lookup(p.word)?.r || '' })), articleTaps: [] };
       if (articleId) {
         const p = D.passages.find((x) => x.id === articleId);
         const seen = new Set();
@@ -31534,8 +31581,9 @@ function speakHost() {
           const word = String(row[2]).slice(5);
           if (!word || seen.has(word)) continue;
           seen.add(word);
-          const token = p?.tokens?.find((tk) => tk.b === word);
-          out.articleTaps.push({ word, reading: (token && tokenReading(token)) || lookup(word)?.r || '' });
+          const reading = articleReading(p, word);
+          if (!reading) continue;
+          out.articleTaps.push({ word, reading });
         }
       }
       return out;
