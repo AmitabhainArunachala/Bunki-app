@@ -101,7 +101,7 @@ function app() {
   context.readAloud = { on: false };
   context.stopRecAudio = () => {};
   vm.runInContext(
-    ['cardFaceKey', 'reviewVoiceFace']
+    ['readingVisits', 'cardFaceKey', 'reviewVoiceFace']
       .map((name) => source.match(new RegExp(`^(?:let|const) ${name}[^]*?;`, 'm'))[0])
       .join('\n') +
       '\n' +
