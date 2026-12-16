@@ -21582,7 +21582,13 @@ function renderTeacherContexts(main) {
   if (!context) return null;
   const section = el('section', 'teacher-context');
   section.setAttribute('aria-label', tx('保存した文', 'Saved sentence'));
-  section.append(el('p', 'teacher-source-quote', context.quote));
+  const line = el('p', 'teacher-source-quote', context.quote);
+  const bundled = context.sourceKind === 'bundled-passage' ? D.passages?.find(p => p.id === context.sourceId) : null;
+  if (bundled?.pool === 'original' && TEACHER_ORIGINAL_CATALOGS.has(bundled.source)) {
+    const { sourceKind, sourceId, sourceDigest, unit, start, end } = context;
+    Object.defineProperty(line, 'bundledVoiceQuote', { value: Object.freeze({ sourceKind, sourceId, sourceDigest, unit, start, end }) });
+  }
+  section.append(line);
   if (context.sourceKind === 'publisher-reading' || context.sourceKind === 'personal-reading') {
     section.append(el('p', 'teacher-source-credit', context.title));
     const credits = el('details', 'publisher-details teacher-source-details');
