@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {resolve} from "node:path";
+const P="prototypes/corridor/";
+const {classifyAttemptResponse:classify,isObjectId} = await import(resolve(P+'contracts/return/return.mjs'));
+const x={targetWord:'京都',promptText:'どこに住んでいますか。',replyText:'東京都に住んでいます。',conversationalSuccess:true,tutorSuppliedTarget:false};
+test('valid standalone mention with stated use can qualify',()=>{const r=classify({...x,replyText:'京都に住んでいます。',targetUsed:true});assert.equal(r.evidenceKind,'independent');assert.equal(r.createsGrade,false)});
+test('Tokyo reply does not establish Kyoto production when use is explicitly denied',()=>assert.equal(classify({...x,targetUsed:false}).evidenceKind,'unmeasured'));
+test('Tokyo reply alone does not establish Kyoto production at a real consumer',()=>assert.equal(classify(x).evidenceKind,'unmeasured'));
+test('no identity alias with mutable object',()=>{const obj={id:'entry:京都:きょうと'};assert.equal(isObjectId(obj),false);obj.id='entry:東京都:とうきょうと';assert.equal(isObjectId(obj),false);assert.equal(isObjectId('entry:京都:きょうと'),true)});
+

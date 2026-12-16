@@ -1,0 +1,221 @@
+/**
+ * NIGHT-103A Module-Level Red Judge (zero browser, zero HOST writes).
+ *
+ * Scoped strictly to `prototypes/corridor/contracts/return/return.mjs` (pure module: no DOM,
+ * no clock, no I/O, no imports from corridor.js or modules/).
+ *
+ * Proves the pure attempt-preservation & help-recording contract required for NIGHT-103:
+ *   - Due card 意識 retains attemptId, cardKey, object, task (prompt, modality, revealed),
+ *     answerExposed, queue (index + exact ids, no extra card/enrollment), focus, scroll,
+ *     and ungraded state (`graded === false`) through:
+ *       1. Nested study detours (識 -> 知識 -> 職/職業 -> 織/組織 -> thread/loom scene -> fresh line 新しい組織を作った。)
+ *       2. Immediate scene exit and nested device Back unwinding
+ *       3. Help recording stored independently of grades (monotonic answerExposed flag)
+ *       4. Failed loads, interruption, and JSON reload round-trip (`serializeAttemptReturn` / `restoreAttemptReturn`)
+ *       5. Explicit comparison against an uninterrupted direct review (`compareDirectReview`)
+ *
+ * Existing G4 exports (`createReturnRecord`, `validateReturnRecord`, `restorePlan`,
+ * `PURPOSES`, `ANCHOR_KINDS`, `REQUIRED_FIELDS`, `MEDIA_RETURN_TOLERANCE_MS`, `isObjectId`,
+ * `validateAnchor`) must remain completely intact and unaffected.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const ROOT = process.cwd();
+const RETURN_PATH = resolve(ROOT, 'prototypes/corridor/contracts/return/return.mjs');
+const ret = await import(pathToFileURL(RETURN_PATH).href);
+
+const ISHIKI_OBJ = 'entry:1158360:意識|いしき';
+
+function makeDueIshikiInput(overrides = {}) {
+  return {
+    attemptId: 'att-ishiki-001',
+    cardKey: 'word:意識',
+    object: ISHIKI_OBJ,
+    origin: { surface: 'review', paragraph: 0 },
+    task: {
+      prompt: '意識',
+      modality: 'reading-recognition',
+      revealed: false,
+    },
+    queue: {
+      index: 1,
+      ids: ['word:組織', 'word:意識', 'word:着実'],
+    },
+    focus: { target: 'review-card:word:意識' },
+    scroll: { x: 0, y: 148 },
+    directReview: true,
+    ...overrides,
+  };
+}
+
+test('GREEN CONTROL: existing G4 return contract exports, immutability, and purity stay intact', () => {
+  for (const name of ['createReturnRecord', 'validateReturnRecord', 'restorePlan', 'PURPOSES', 'ANCHOR_KINDS']) {
+    assert.ok(name in ret, `existing G4 export ${name} must remain present`);
+  }
+  const rec = ret.createReturnRecord({
+    origin: { surface: 'reader', passageId: 'p-1', paragraph: 2 },
+    object: ISHIKI_OBJ,
+    anchor: { kind: 'token', index: 4 },
+    scroll: { x: 0, y: 320 },
+    focus: { target: 'word:意識:4' },
+    drafts: [],
+    runs: [],
+    purpose: { kind: 'word-entry' },
+  });
+  assert.equal(ret.validateReturnRecord(rec), true);
+  assert.ok(Object.isFrozen(rec));
+
+  // Purity guard (matches G4 assertion [2]): no imports from corridor.js or /modules/
+  const src = readFileSync(RETURN_PATH, 'utf8');
+  const imports = [...src.matchAll(/^\s*import\b[^'"]*['"]([^'"]+)['"]/gmu)].map((m) => m[1]);
+  for (const spec of imports) {
+    assert.ok(!/corridor\.js|\/modules\//u.test(spec), `contracts/return/return.mjs must not import ${spec}`);
+  }
+});
+
+test('NIGHT-103A RED ON BASE: due 意識 preserves task, queue, focus, scroll, and help through nested study, scene exit, and device Back', () => {
+  for (const fn of ['createAttemptReturn', 'recordAttemptHelp', 'enterAttemptDetour', 'exitAttemptDetour']) {
+    assert.equal(typeof ret[fn], 'function', `return.mjs must export ${fn}`);
+  }
+
+  const input = makeDueIshikiInput();
+  const initial = ret.createAttemptReturn(input);
+  assert.equal(initial.attemptId, 'att-ishiki-001');
+  assert.equal(initial.cardKey, 'word:意識');
+  assert.equal(initial.object, ISHIKI_OBJ);
+  assert.deepEqual(initial.task, { prompt: '意識', modality: 'reading-recognition', revealed: false });
+  assert.equal(initial.answerExposed, false);
+  assert.deepEqual(initial.queue, { index: 1, ids: ['word:組織', 'word:意識', 'word:着実'] });
+  assert.deepEqual(initial.focus, { target: 'review-card:word:意識' });
+  assert.deepEqual(initial.scroll, { x: 0, y: 148 });
+  assert.equal(initial.directReview, true);
+  assert.equal(initial.graded, false);
+  assert.deepEqual(initial.help, []);
+  assert.deepEqual(initial.detours, []);
+  assert.ok(Object.isFrozen(initial) && Object.isFrozen(initial.queue) && Object.isFrozen(initial.queue.ids));
+
+  // Step 1–2 nested walk: 識 -> 知識 -> 職/職業 -> 織/組織 -> Living World thread/loom -> fresh plain-print line
+  let s = ret.enterAttemptDetour(initial, { surface: 'kanji', target: 'kanji:識', kind: 'component' });
+  s = ret.recordAttemptHelp(s, { kind: 'kanji-view', target: 'kanji:識', exposedAnswer: false, source: 'corridor', at: 1000 });
+  s = ret.enterAttemptDetour(s, { surface: 'word', target: 'word:知識', kind: 'compound' });
+  s = ret.enterAttemptDetour(s, { surface: 'word', target: 'word:職業', kind: 'compound' });
+  s = ret.enterAttemptDetour(s, { surface: 'word', target: 'word:組織', kind: 'compound' });
+  s = ret.enterAttemptDetour(s, { surface: 'world', target: 'world:組織:thread-loom', kind: 'scene' });
+  s = ret.recordAttemptHelp(s, { kind: 'scene-compare', target: 'world:組織:thread-loom', exposedAnswer: false, source: 'living-world', at: 2000 });
+
+  // Immediate scene exit leaves scene cleanly while preserving nested stack and parked 意識 attempt
+  s = ret.exitAttemptDetour(s, { reason: 'scene-exit' });
+  assert.equal(s.detours.length, 4);
+  assert.equal(s.detours.at(-1).target, 'word:組織');
+
+  // Fresh plain-print line + help that DOES expose the answer for 意識
+  s = ret.enterAttemptDetour(s, { surface: 'sentence', target: '新しい組織を作った。', kind: 'fresh-line' });
+  s = ret.recordAttemptHelp(s, { kind: 'answer-reveal', target: 'word:意識', exposedAnswer: true, source: 'gloss-help', at: 3000 });
+  // Subsequent non-exposing help MUST NOT clear answerExposed back to false
+  s = ret.recordAttemptHelp(s, { kind: 'example-read', target: '新しい組織を作った。', exposedAnswer: false, source: 'plain-print', at: 3500 });
+  assert.equal(s.answerExposed, true, 'answerExposed must stay true monotonically once exposed');
+
+  // Unwind via repeated device Back all the way back to parked 意識 attempt
+  while (s.detours.length > 0) {
+    s = ret.exitAttemptDetour(s, { reason: 'device-back' });
+  }
+  // Extra Back at root is a safe no-op that never destroys the parked attempt
+  s = ret.exitAttemptDetour(s, { reason: 'device-back' });
+
+  assert.equal(s.detours.length, 0);
+  assert.equal(s.attemptId, 'att-ishiki-001');
+  assert.equal(s.cardKey, 'word:意識');
+  assert.deepEqual(s.task, { prompt: '意識', modality: 'reading-recognition', revealed: false });
+  assert.equal(s.answerExposed, true, 'help answer exposure must survive return');
+  assert.deepEqual(s.queue, { index: 1, ids: ['word:組織', 'word:意識', 'word:着実'] }, 'zero extra due card or enrollment');
+  assert.deepEqual(s.focus, { target: 'review-card:word:意識' });
+  assert.deepEqual(s.scroll, { x: 0, y: 148 });
+  assert.equal(s.graded, false, 'help and detours must never grade the attempt');
+  assert.equal(s.help.length, 4);
+
+  // Original initial snapshot remained completely untouched (pure immutability)
+  assert.equal(initial.help.length, 0);
+  assert.equal(initial.detours.length, 0);
+  assert.equal(initial.answerExposed, false);
+});
+
+test('NIGHT-103A RED ON BASE: survives failed loads, interruption, and reload serialization while refusing corrupted or graded payloads', () => {
+  for (const fn of ['createAttemptReturn', 'recordAttemptHelp', 'enterAttemptDetour', 'recordAttemptInterruption', 'serializeAttemptReturn', 'restoreAttemptReturn']) {
+    assert.equal(typeof ret[fn], 'function', `return.mjs must export ${fn}`);
+  }
+
+  let s = ret.createAttemptReturn(makeDueIshikiInput());
+  s = ret.enterAttemptDetour(s, { surface: 'world', target: 'world:組織:thread-loom', kind: 'scene' });
+  s = ret.recordAttemptHelp(s, { kind: 'hint', target: 'word:意識', exposedAnswer: true, source: 'reader-help', at: 4000 });
+  s = ret.recordAttemptInterruption(s, { kind: 'failed-load', target: 'world:組織:thread-loom', reason: 'offline-asset-miss', at: 4100 });
+  s = ret.recordAttemptInterruption(s, { kind: 'interrupted', reason: 'tab-backgrounded', at: 4200 });
+
+  const wire = ret.serializeAttemptReturn(s);
+  assert.equal(typeof wire, 'string');
+  const restored = ret.restoreAttemptReturn(wire);
+
+  assert.equal(restored.attemptId, s.attemptId);
+  assert.equal(restored.cardKey, 'word:意識');
+  assert.deepEqual(restored.task, s.task);
+  assert.equal(restored.answerExposed, true);
+  assert.deepEqual(restored.queue, s.queue);
+  assert.deepEqual(restored.focus, s.focus);
+  assert.deepEqual(restored.scroll, s.scroll);
+  assert.equal(restored.graded, false);
+  assert.equal(restored.interrupted, true);
+  assert.equal(restored.failures.length, 1);
+  assert.equal(restored.failures[0].reason, 'offline-asset-miss');
+  assert.equal(restored.help.length, 1);
+  assert.equal(restored.detours.length, 1);
+  assert.ok(Object.isFrozen(restored) && Object.isFrozen(restored.help) && Object.isFrozen(restored.failures));
+
+  // Refuses invalid / corrupted / tampered payloads cleanly
+  assert.throws(() => ret.restoreAttemptReturn('{bad json'), /json|return|attempt/iu);
+  assert.throws(() => ret.createAttemptReturn(makeDueIshikiInput({ graded: true })), /graded/iu);
+  const tamperedUnexposed = JSON.parse(wire);
+  tamperedUnexposed.answerExposed = false; // contradicts help[0].exposedAnswer === true!
+  assert.throws(() => ret.restoreAttemptReturn(JSON.stringify(tamperedUnexposed)), /answerExposed|exposed/iu);
+  const tamperedGraded = JSON.parse(wire);
+  tamperedGraded.graded = true;
+  assert.throws(() => ret.restoreAttemptReturn(JSON.stringify(tamperedGraded)), /graded/iu);
+  const tamperedQueueMismatch = makeDueIshikiInput({ queue: { index: 0, ids: ['word:組織', 'word:意識'] } });
+  assert.throws(() => ret.createAttemptReturn(tamperedQueueMismatch), /queue|cardKey/iu);
+});
+
+test('NIGHT-103A RED ON BASE: compares uninterrupted direct review against detour-assisted return cleanly', () => {
+  for (const fn of ['createAttemptReturn', 'recordAttemptHelp', 'enterAttemptDetour', 'exitAttemptDetour', 'compareDirectReview']) {
+    assert.equal(typeof ret[fn], 'function', `return.mjs must export ${fn}`);
+  }
+
+  const direct = ret.createAttemptReturn(makeDueIshikiInput());
+  let assisted = ret.enterAttemptDetour(direct, { surface: 'kanji', target: 'kanji:識', kind: 'component' });
+  assisted = ret.recordAttemptHelp(assisted, { kind: 'answer-reveal', target: 'word:意識', exposedAnswer: true, source: 'kanji-page', at: 5000 });
+  assisted = ret.exitAttemptDetour(assisted, { reason: 'device-back' });
+
+  const cmp = ret.compareDirectReview(direct, assisted);
+  assert.ok(Object.isFrozen(cmp));
+  assert.equal(cmp.sameAttempt, true);
+  assert.equal(cmp.sameTask, true);
+  assert.equal(cmp.sameQueue, true);
+  assert.equal(cmp.sameFocus, true);
+  assert.equal(cmp.sameScroll, true);
+  assert.equal(cmp.ungradedBoth, true);
+  assert.equal(cmp.directAssisted, false);
+  assert.equal(cmp.returnedAssisted, true);
+  assert.equal(cmp.helpCountDelta, 1);
+  assert.equal(cmp.answerExposureChanged, true);
+
+  // Already-revealed direct review control: answerExposed starts true even with 0 help
+  const alreadyRevealed = ret.createAttemptReturn(makeDueIshikiInput({
+    task: { prompt: '意識', modality: 'reading-recognition', revealed: true },
+  }));
+  assert.equal(alreadyRevealed.answerExposed, true);
+  const cmpRevealed = ret.compareDirectReview(alreadyRevealed, alreadyRevealed);
+  assert.equal(cmpRevealed.directAssisted, false);
+  assert.equal(cmpRevealed.returnedAssisted, false);
+  assert.equal(cmpRevealed.answerExposureChanged, false);
+});
