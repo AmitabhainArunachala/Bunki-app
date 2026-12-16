@@ -17,7 +17,7 @@
  * app's own reading, articles, grammar) is three, one per pool, joined the same way (joinSkyContext). The sky stands
  * without its context if those files fail; the reason is left in __bunkiSkyApp.context.
  *
- * THE KYOTO STREET (17 Dec 2026) is the first screen for a person: kyoto/kyoto.js, built from the Kyoto source by its
+ * THE KYOTO STREET (17 Dec 2026) is the first screen for a person: kyoto/kyoto.mjs, built from the Kyoto source by its
  * build-app.mjs, with the same data files. The star sky is one tap away and back (the switch at the foot), and it comes
  * up by itself, with nothing said to the learner, whenever the street cannot: no WebGL2, software drawing, a file that
  * does not arrive, a failure while it starts, a lost context (toStars below; the reason is left in __bunkiSkyApp.kyoto).
@@ -910,7 +910,7 @@ let kyotoEngine = null;
 let streetRun = 0;
 const STREET_WAIT_MS = 25000;
 const kyotoOptions = () => ({
-  assetBase: here('kyoto').replace(/\/$/, ''),
+  assetsBaseUrl: here('kyoto/assets'),
   radmaskUrl: here('star6/sky-radmask.json'),
   nearUrl: here('../data/share_alike/near.json'),
   ijiDokunUrl: here('../data/gov_cc_by/iji-dokun/in-the-sky.json'),
@@ -939,7 +939,7 @@ async function mountStreet() {
   try {
     const layer = document.getElementById('drift-layer');
     makeHost(layer);
-    const [module] = await Promise.all([import(here('kyoto/kyoto.js')), styleSheet('kyoto/kyoto.css'), joinedData()]);
+    const [module] = await Promise.all([import(here('kyoto/kyoto.mjs')), styleSheet('kyoto/kyoto.css'), joinedData()]);
     if (run !== streetRun || gaveBack) return undefined;
     kyotoEngine = { mount: module.mountKyoto };
     starsUrl = here('star6/sky-stars.json');
