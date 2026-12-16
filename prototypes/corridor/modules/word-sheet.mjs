@@ -983,10 +983,17 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
 
   // Row 2 — Contextual synced Intent Journal actions + voluntary Practice once
   const actRow = wsEl(doc, 'div', 'ws-footer-row ws-actions-row');
+  const studyPinned = !eligibility.canStudyNext && eligibility.canUnpin && ctx.targetTaskKey && typeof deps.onStudyPinned === 'function';
+  // Keep the extra action on the same line, including on narrow sheets.
+  if (studyPinned) actRow.setAttribute('style', 'display:flex;flex-wrap:nowrap;min-width:0;max-width:100%;overflow-x:auto;justify-content:flex-start');
   const addAction = (cls, actionId, ja, en, handler, extraAttrs = {}) => {
     const btn = wsEl(doc, 'button', `ws-act-btn ${cls}`, wsTx(deps, ja, en));
     btn.type = 'button';
     btn.dataset.wordAction = actionId;
+    if (studyPinned) {
+      const size = btn.textContent === ja ? 'font-size:max(18px,1em)' : '';
+      btn.setAttribute('style', `flex:none;min-width:44px;min-height:44px;white-space:nowrap;${size}`);
+    }
     for (const [k, v] of Object.entries(extraAttrs)) {
       if (v != null) btn.setAttribute(k, String(v));
     }
@@ -1006,6 +1013,13 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
       });
     });
   } else if (eligibility.canUnpin && ctx.targetTaskKey) {
+    if (studyPinned) {
+      const study = addAction('ws-act-primary', 'study-pinned', '学習する', 'Study', (btn) => {
+        deps.onStudyPinned({ taskKey: ctx.targetTaskKey, invoker: btn });
+      });
+      study.id = 'word-study-pinned';
+      study.dataset.returnFocus = study.id;
+    }
     addAction('ws-act-secondary', 'unpin', '優先を戻す', 'Unpin', () => {
       deps.onIntentAction?.({
         type: 'queue-unpin',
