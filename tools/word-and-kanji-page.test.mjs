@@ -306,6 +306,7 @@ describe('the kanji page, one character and one order', () => {
     ['傾', 1728, 'brush'],
     ['職', 390, 'brush'],
     ['門', 390, 'brush'],
+    ['運', 1728, 'brush'],
     ['丐', 390, 'printed'],
   ])(
     '%s at %i px is drawn once (%s), then readings, meaning, parts, words',
@@ -323,11 +324,98 @@ describe('the kanji page, one character and one order', () => {
         // above them on a phone, beside them on a desk
         if (width < 600) expect(brush).toBeLessThan(readings);
         else expect(brush).toBeLessThan(meaning);
+        // no part stands twice, under one code or under two (⻌ and 辶 are one shape)
+        expect(found.listed.length).toBe(new Set(found.listed).size);
         if (id === '傾') {
           expect(found.listed).toEqual(['亻', '頃']);
           expect(found.radicals).toBe(1);
         }
+        if (id === '運') expect(found.listed).toEqual(['軍', '辶']);
       });
+    },
+    60000,
+  );
+});
+
+describe('the strip on a phone', () => {
+  /** Runs in the page: the step you are on, whether a finger at its middle reaches it, and where the first seal starts. */
+  const strip = () => {
+    const rail = document.querySelector('#sheet > .scale-thread');
+    const now = rail.querySelector('[aria-current="step"]');
+    const r = now.getBoundingClientRect();
+    const seen = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    const sheet = document.getElementById('sheet');
+    const seals = [...document.querySelectorAll('button, a')]
+      .filter((n) => !n.closest('.scale-thread') && !sheet.contains(n) && n.checkVisibility())
+      .map((n) => n.getBoundingClientRect())
+      .filter((q) => q.width && q.top < r.bottom && q.bottom > r.top);
+    const steps = [...rail.children].map((n) => n.getBoundingClientRect().width);
+    return {
+      step: now.textContent.trim(),
+      free: !!seen && now.contains(seen),
+      clear: seals.every((q) => r.right <= q.left),
+      seals: seals.length,
+      steps: steps.length,
+      end: rail.getBoundingClientRect().left + rail.clientLeft + rail.clientWidth,
+      firstSeal: Math.min(...seals.map((q) => q.left)),
+    };
+  };
+  it.each([390, 320])(
+    'at %i px the word and then its kanji stand clear of the seals',
+    async (width) => {
+      const context = await browser.newContext({ viewport: { width, height: 844 } });
+      try {
+        await context.addInitScript(() =>
+          window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1'),
+        );
+        const page = await context.newPage();
+        await page.goto(
+          `${origin}/index.html?read=bunki-read-n2-japan-us-chip-fab&word=${encodeURIComponent('運営')}`,
+        );
+        await page.waitForSelector('#sheet [data-word-sheet-footer]', { timeout: 30000 });
+        await page.waitForTimeout(1500);
+        const word = await page.evaluate(strip);
+        expect(word).toMatchObject({ step: '運営', free: true, clear: true });
+        expect(word.seals).toBeGreaterThan(0);
+        expect(word.end).toBeLessThanOrEqual(word.firstSeal);
+        await page.locator('#sheet .entry-rows .entry-row').first().click();
+        await page.waitForSelector('#sheet .kj-hero .sp-stage svg', { timeout: 30000 });
+        await page.waitForTimeout(1500);
+        expect(await page.evaluate(strip)).toMatchObject({ step: '運', free: true, clear: true });
+      } finally {
+        await context.close();
+      }
+    },
+    90000,
+  );
+});
+
+describe('the two pages are one place', () => {
+  it.each([1728, 1440, 1024])(
+    'at %i px their paper is the same width, and the same printed sky stands beside it',
+    async (width) => {
+      const ground = () => {
+        const sheet = document.getElementById('sheet');
+        const paper = getComputedStyle(sheet, '::before');
+        const own = getComputedStyle(sheet);
+        return {
+          paper: Math.round(parseFloat(paper.width)),
+          sky: own.backgroundImage,
+          ground: own.backgroundColor,
+        };
+      };
+      const found = {};
+      for (const [kind, id] of [
+        ['word', '運営'],
+        ['kanji', '運'],
+      ])
+        await onPage({ kind, id, width, height: 900 }, async (page) => {
+          found[kind] = await page.evaluate(ground);
+        });
+      expect(Math.abs(found.word.paper - found.kanji.paper)).toBeLessThanOrEqual(2);
+      expect(found.word.paper).toBeLessThan(width);
+      expect(found.word.sky).toBe(found.kanji.sky);
+      expect(found.word.ground).toBe(found.kanji.ground);
     },
     60000,
   );
