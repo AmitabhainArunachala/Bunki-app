@@ -32270,14 +32270,27 @@ function renderDojoDecks(main, n = '02') {
     render();
     window.scrollTo(0, 0);
   });
+  const openMineOrSaved = (event) => {
+    const viewBefore = S.view;
+    startReview();
+    if (S.view !== viewBefore) return;
+    const view = placesLayout() ? 'saved' : 'search';
+    roomTransition(() => {
+      keepNavigationReturn(view, event?.currentTarget || null);
+      if (!placesLayout()) S.listOpen = false;
+      S.view = view;
+      render();
+      window.scrollTo(0, 0);
+    });
+  };
   if (placesLayout()) {
     // the same number the stage's Begin and the tab's badge read (todayQueue), never a second count
     const mineToday = S.taken.length && scheduler ? todayQueue().order.length : 0;
-    row('mine', tx('保存した語', 'Saved words'), mineToday ? tx(`今日 ${mineToday} 枚`, `${mineToday} to review today`) : '', () => startReview(), null, !mineToday);
+    row('mine', tx('保存した語', 'Saved words'), mineToday ? tx(`今日 ${mineToday} 枚`, `${mineToday} to review today`) : '', openMineOrSaved, null, !mineToday);
   } else {
     const forecast = srsForecast();
     const waiting = forecast.today + forecast.fresh;
-    row('mine', tx('保存した語', 'Saved words'), waiting ? tx(`復習 ${waiting} 枚`, `${waiting} to review`) : '', () => startReview(), null, !waiting);
+    row('mine', tx('保存した語', 'Saved words'), waiting ? tx(`復習 ${waiting} 枚`, `${waiting} to review`) : '', openMineOrSaved, null, !waiting);
   }
   for (const name of Object.keys(S.lists || {})) {
     const items = S.lists[name];
