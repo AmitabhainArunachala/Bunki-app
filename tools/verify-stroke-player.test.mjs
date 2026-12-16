@@ -23,7 +23,7 @@
  *        `autoplay: false`, genuine `pause()`/`play()` resume (without restarting mid-character),
  *        clean character-switch teardown (`一 → 二 → destroy()`) + epoch-guarded delayed GPU fallback,
  *        and reduced-motion Tier 1 stepping visual sync.
- *      - Unstroked Wall kanji (exact 3,341 / 5,477) honest UI state (`KanjiVG 未収録：書き順アニメーションなし`,
+ *      - Unstroked Wall kanji (exact 3,341 / 5,477) honest UI state (`この字の書き順はまだありません。`,
  *        `data-stroke-state="missing-kanjivg"`, 0 synthetic paths, glyph >= 28px).
  *      - Live Kanji Poster (`poster-app.mjs` + `poster-practice.mjs`) smoke walk across approved (`永`),
  *        rejected (`経`), and unstroked Wall (`丑`), proving 0 redundant `strokes.json` fetches after
@@ -636,7 +636,7 @@ describe('3. Singleton caches, primeStrokeAtlas sharing, zero-cycle architecture
       true,
     );
     expect(forbiddenCalls).toEqual([]);
-    expect(MISSING_KANJIVG_MESSAGE).toBe('KanjiVG 未収録：書き順アニメーションなし');
+    expect(MISSING_KANJIVG_MESSAGE).toBe('この字の書き順はまだありません。');
 
     // Verify corridor-ink.js exposes pause() and resume() on both GPU & GL2 handles
     const inkSrc = readFileSync(join(CORRIDOR, 'corridor-ink.js'), 'utf8');
@@ -1895,7 +1895,7 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
     for (const row of results) {
       expect(row.strokeState, row.char).toBe('missing-kanjivg');
       expect(row.glyphSource, row.char).toBe('none');
-      expect(row.text, row.char).toContain('KanjiVG 未収録：書き順アニメーションなし');
+      expect(row.text, row.char).toContain('この字の書き順はまだありません。');
       expect(row.svgCount, row.char).toBe(0);
       expect(row.pathCount, row.char).toBe(0);
       expect(
@@ -1995,7 +1995,7 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
     expect(byChar['丑'].glyphSource).toBe('none');
     expect(byChar['丑'].derive).toBe(0);
     expect(byChar['丑'].kvg).toBe(0);
-    expect(byChar['丑'].text).toContain('KanjiVG 未収録：書き順アニメーションなし');
+    expect(byChar['丑'].text).toContain('この字の書き順はまだありません。');
 
     expect(byChar['永'].strokeState).toBe('ready');
     expect(byChar['永'].glyphSource).toBe('animcjk');
@@ -2119,7 +2119,7 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
     expect(ushi.strokeState).toBe('missing-kanjivg');
     expect(ushi.glyphSource).toBe('none');
     expect(ushi.pathCount).toBe(0);
-    expect(ushi.text).toContain('KanjiVG 未収録：書き順アニメーションなし');
+    expect(ushi.text).toContain('この字の書き順はまだありません。');
     expect(ushi.ctrlsVisibility).toBe('hidden');
     expect(ushi.missingGlyphPx).toBeGreaterThanOrEqual(28);
 
@@ -2129,7 +2129,7 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
     const practiceText = await page
       .locator('.kp-at-overlay [data-stroke-state="missing-kanjivg"]')
       .textContent();
-    expect(practiceText).toContain('KanjiVG 未収録：書き順アニメーションなし');
+    expect(practiceText).toContain('この字の書き順はまだありません。');
     await page.locator('.kp-at-overlay [data-at="close"]').first().click();
 
     // Close and re-open Poster cleanly

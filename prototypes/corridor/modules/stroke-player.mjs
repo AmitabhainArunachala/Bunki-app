@@ -17,7 +17,7 @@ const DEFAULT_EQUIVALENCE_URL = new URL('../data/original/animcjk-equivalence.js
 const STROKE_SVG_NS = 'http://www.w3.org/2000/svg';
 const STROKE_STYLE_ATTR = 'data-bunki-stroke-player-css';
 
-export const MISSING_KANJIVG_MESSAGE = 'KanjiVG 未収録：書き順アニメーションなし';
+export const MISSING_KANJIVG_MESSAGE = 'この字の書き順はまだありません。';
 export const STROKE_VIEWBOX_SIZE = 109;
 export const STROKE_PLAYER_SPEEDS = Object.freeze({
   slow: 0.55,

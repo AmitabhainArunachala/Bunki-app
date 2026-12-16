@@ -47,14 +47,14 @@ const WS_STATUS_LABELS = Object.freeze({
   pinned: ['次に学ぶ', 'Study next'],
   skipped: ['スキップ中', 'Skipped'],
   'draft-saved': ['保存済み', 'Saved'],
-  'in-library-unseen': ['未習', 'Unseen'],
+  'in-library-unseen': ['未習', 'Not studied yet'],
   'draft-ready': ['下書きあり', 'Draft ready'],
   requested: ['カード依頼済み', 'Card requested'],
-  'not-in-library': ['ライブラリ外', 'Not in library'],
+  'not-in-library': ['カードはまだない', 'No card yet'],
 });
 
 const WS_DURABILITY_LABELS = Object.freeze({
-  pending: ['同期待ち', 'Pending sync'],
+  pending: ['まだ同期していない', 'Not synced yet'],
   durable: ['同期済み', 'Synced'],
 });
 
@@ -358,7 +358,7 @@ function renderWordOfficialIjiFold(doc, officialIji, deps = {}) {
     doc,
     'span',
     'official-iji-sub',
-    wsTx(deps, '文化庁「異字同訓」', 'Agency for Cultural Affairs'),
+    wsTx(deps, '文化庁「異字同訓」', 'Same reading, different kanji: which one to write'),
   );
   summary.append(titleSpan, subSpan);
   fold.append(summary);
@@ -368,7 +368,7 @@ function renderWordOfficialIjiFold(doc, officialIji, deps = {}) {
   const metaRow = wsEl(doc, 'p', 'official-iji-meta');
   const bits = [];
   const cleanGroup = String(officialIji.group || '').replace(/^\d+:/u, '');
-  if (cleanGroup) bits.push(`${wsTx(deps, '見出し語', 'Group')}: ${cleanGroup}`);
+  if (cleanGroup) bits.push(cleanGroup);
   if (officialIji.source_page != null) bits.push(`p. ${officialIji.source_page}`);
   if (bits.length) {
     // which group and the report's page: a label line, outside the tap-to-look-up layer. A note stands in the
@@ -408,7 +408,7 @@ function renderWordOfficialIjiFold(doc, officialIji, deps = {}) {
   if (Array.isArray(officialIji.others) && officialIji.others.length) {
     const siblingsWrap = wsEl(doc, 'div', 'official-iji-siblings');
     siblingsWrap.append(
-      wsEl(doc, 'p', 'official-iji-siblings-head', wsTx(deps, '同じ見出し群の表記', 'Other forms in this official group')),
+      wsEl(doc, 'p', 'official-iji-siblings-head', wsTx(deps, '同じ読みのほかの書き方', 'Other ways to write this reading')),
     );
     const list = wsEl(doc, 'div', 'official-iji-siblings-list');
     const renderedSiblings = extractRenderedOfficialSiblingLinks(officialIji);
@@ -489,7 +489,7 @@ function renderWordEncountersSection(doc, encounters, deps = {}) {
       doc,
       'h2',
       'eyebrow ws-label',
-      wsTx(deps, `読書の出会い（${rows.length}）`, `Reading Encounters (${rows.length})`),
+      wsTx(deps, '読んでいて出会った文', 'Where you met it'),
     ),
   );
 
@@ -668,8 +668,8 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   overlay.setAttribute(
     'aria-label',
     mode === 'transfer'
-      ? wsTx(deps, '1回だけ練習（別の文）', 'Practice once — Transfer check')
-      : wsTx(deps, '1回だけ練習（この文）', 'Practice once — Rehearsal'),
+      ? wsTx(deps, '1回だけ練習（別の文）', 'Practice once, in another sentence')
+      : wsTx(deps, '1回だけ練習（この文）', 'Practice once, in this sentence'),
   );
 
   const card = wsEl(doc, 'div', 'ws-practice-once-card');
@@ -679,8 +679,8 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
     'span',
     'ws-practice-once-badge',
     mode === 'transfer'
-      ? wsTx(deps, '別の文で確認 · 成績なし', 'Transfer check · Ungraded')
-      : wsTx(deps, 'この文で練習 · 成績なし', 'Rehearsal · Ungraded'),
+      ? wsTx(deps, '別の文で確認 · 成績なし', 'In another sentence · not graded')
+      : wsTx(deps, 'この文で練習 · 成績なし', 'In this sentence · not graded'),
   );
   const closeBtn = wsEl(doc, 'button', 'ws-practice-once-close', wsTx(deps, '閉じる', 'Done'));
   closeBtn.type = 'button';
@@ -900,7 +900,7 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
   const footer = wsEl(doc, 'div', 'ws-sticky-footer');
   footer.dataset.wordSheetFooter = 'true';
   footer.setAttribute('role', 'region');
-  footer.setAttribute('aria-label', wsTx(deps, '語の状態とアクション', 'Word familiarity and actions'));
+  footer.setAttribute('aria-label', wsTx(deps, 'この語の学習', 'Study this word'));
 
   const eligibility =
     ctx.eligibility ||
@@ -942,7 +942,7 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
   // Row 1 — Epistemic familiarity taps (Unknown / Not sure / Know it)
   const famRow = wsEl(doc, 'div', 'ws-footer-row ws-familiarity-row');
   famRow.setAttribute('role', 'group');
-  famRow.setAttribute('aria-label', wsTx(deps, 'なじみ度（記録のみ）', 'Familiarity signal'));
+  famRow.setAttribute('aria-label', wsTx(deps, 'この語をどのくらい知っていますか', 'How well do you know this word?'));
   const currentSignal = ctx.currentSignal || null;
 
   for (const kind of ['unknown', 'unsure', 'known']) {
@@ -1240,8 +1240,8 @@ function appendCanonicalWordSheetLayers(sheet, node, wordInfo = {}, deps = {}) {
         'fine',
         wsTx(
           deps,
-          '近い言葉（同音・類音・和語）— JMdict / EDRDG (CC BY-SA 4.0) 及びアプリ固有意味リンク',
-          'Near words (homophones, native & sound families) — JMdict / EDRDG (CC BY-SA 4.0) + app semantic links',
+          '近い言葉 — JMdict / EDRDG (CC BY-SA 4.0)。意味の近い語はこのアプリの編集による',
+          'Near words — JMdict / EDRDG (CC BY-SA 4.0). Words near in meaning were chosen for this app',
         ),
       ),
     );
@@ -1288,6 +1288,9 @@ function appendCanonicalWordSheetLayers(sheet, node, wordInfo = {}, deps = {}) {
 
   // Persistent sticky familiarity & contextual action footer — ALWAYS last child of #sheet
   const latestEncounter = matchingEncounters[0] || null;
+  // the footer is the page's one question about the word; an answer he gave before it asked ("I know this" / "Not yet",
+  // on the line under the reading) stands in it too
+  const said = sheet.querySelector(':scope > #depth-basis')?.dataset.said;
   const stickyFooter = renderStickyWordFooter(
     doc,
     {
@@ -1302,7 +1305,10 @@ function appendCanonicalWordSheetLayers(sheet, node, wordInfo = {}, deps = {}) {
       contextSentence: wordInfo.contextSentence || latestEncounter?.contextSentence || '',
       contextSentenceEn: wordInfo.contextSentenceEn || '',
       transferSentence: wordInfo.transferSentence || latestEncounter?.transferSentence || null,
-      currentSignal: wordInfo.currentSignal || (latestEncounter?.signal !== 'lookup' ? latestEncounter?.signal : null),
+      currentSignal:
+        wordInfo.currentSignal ||
+        (latestEncounter?.signal !== 'lookup' ? latestEncounter?.signal : null) ||
+        (said === 'known' ? 'known' : said === 'not-yet' ? 'unknown' : null),
       eligibility: wordInfo.eligibility || null,
       intentProjection: wordInfo.intentProjection || null,
       fsrsProjection: wordInfo.fsrsProjection || null,

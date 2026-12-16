@@ -1031,14 +1031,22 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .sheet-bar { order: 
 /* the strip runs the full width like the bar above it, and its first step stands just outside the page's column */
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .scale-thread { order: -9; margin-inline: calc(-1 * var(--word-gutter)); padding-inline: max(12px, calc(var(--word-gutter) - 8px)); }
 /* >= 1520px desk: depth.css floats .scale-thread as a 56px vertical bookmark slip in the left margin;
-   keep its exact 56px width & zero bleed so --word-gutter padding NEVER expands it across the word header! */
+   keep its exact 56px width & zero bleed so --word-gutter padding NEVER expands it across the word header!
+   It hangs 44px clear of this page's own column (--word-gutter's 860px): measured from the 720px column the page no
+   longer has, it lay over the word, its reading and the first kanji. */
 @media (min-width: 1520px) {
   html[data-live-depth='1']:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .scale-thread {
-    left: calc(50vw - 360px - 44px - 56px);
+    left: calc(var(--word-gutter) - 44px - 56px);
     width: 56px;
     margin-inline: 0;
     padding: 22px 0 34px;
   }
+}
+
+/* on a phone the app's small seals stand over the strip's right end: the strip keeps that end empty, so its last step
+   (the sentence, the word) scrolls clear of them and can be read and pressed */
+@media (max-width: 599px) {
+  html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .scale-thread { padding-inline-end: 136px; }
 }
 
 /* ---- the lacquer block: the word, its sound, its facts, what you know of it ---- */
@@ -1110,6 +1118,10 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .dep
   color: color-mix(in srgb, var(--color-lacquer-ink) 72%, transparent);
   text-decoration: underline transparent; text-underline-offset: 5px; text-decoration-thickness: 1px;
 }
+/* they stand only where the page has no footer asking the same thing. The footer needs a moment to load: they wait that
+   long before they show, so a page never flashes a question it is about to ask elsewhere */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word { animation: depth-word-wait 0.8s step-end; }
+@keyframes depth-word-wait { from { visibility: hidden; } to { visibility: visible; } }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > #depth-not-yet { margin-left: 0; padding: 0 0 0 var(--space-4); border-left: var(--stroke-hairline) solid color-mix(in srgb, var(--color-lacquer-ink) 30%, transparent); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word[aria-pressed='true'] { color: var(--color-lacquer-ink); text-decoration-color: currentColor; }
 @media (hover: hover) {
