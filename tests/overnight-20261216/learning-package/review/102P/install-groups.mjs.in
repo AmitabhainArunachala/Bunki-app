@@ -1,0 +1,35 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+import {createRequire} from 'node:module';import assert from 'node:assert/strict';
+const {PKG,F,JPK}=process.env,ts=createRequire(PKG+'/package.json')('typescript');
+const json=p=>JSON.parse(readFileSync(p,'utf8'));
+const results={};
+for(const code of ['001','102P']){
+ const site=F+'/'+code+'/site',id=json(site+'/build-identity.json');
+ const src=readFileSync(site+'/sw.js','utf8');
+ const data=ts.createSourceFile('sw.js',src,ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);
+ const files=new Set(id.files.map(x=>x.path)),install=new Set(['index.html','sw.js','build-identity.json']);
+ let groups={};
+ for(const key of ['SHELL','BOOT_DATA','SPEAK_ROOM','GUIDED_ROOM']){
+  const decl=data.statements.filter(ts.isVariableStatement).flatMap(n=>n.declarationList.declarations).find(n=>n.name.text===key);
+  assert(ts.isArrayLiteralExpression(decl.initializer));
+  const values=decl.initializer.elements.map(n=>{assert(ts.isStringLiteral(n));return n.text});
+  groups[key]=values.length; for(const path of values)if(path!=='.'){assert(files.has(path));install.add(path)}
+ }
+ assert(src.includes("const guidedAsset = (path) => path.startsWith('guided/') && !path.endsWith('.md');"));
+ for(const f of files)if(f.startsWith('guided/')&&!f.endsWith('.md'))install.add(f);
+ for(const f of ['modules/learning-core.mjs','sentence-practice.mjs','corridor.js'])assert(install.has(f));
+ const rows=[];
+ for(const e of ['chromium','webkit'])for(const phase of ['c','d']){
+  const run=(code==='001'?'control':'runtime')+'-'+phase+'-'+e;
+  const receipt=json(JPK+'/'+run+'.json');assert.equal(receipt.artifact,id.artifactSha256);
+  const trial=receipt.cases[0];assert.equal(trial.warm.ready,true);assert.equal(trial.fromSW,true);
+  const missed=trial.http.map(([u,s])=>{assert.equal(s,503);return decodeURIComponent(u.slice(1))});
+  const missing=[...new Set(missed)].sort();
+  const byClass={required:[],font:[],deferred:[],unlisted:[]};
+  for(const f of missing)byClass[install.has(f)?'required':!files.has(f)?'unlisted':/^fonts\/.*\.woff2$/u.test(f)?'font':'deferred'].push(f);
+  rows.push({run,engine:e,phase:phase==='c'?'immediate':'controlled-reload',status503:missed.length,unique:missing.length,byClass});
+  console.log(run,missed.length,missing.length,Object.fromEntries(Object.entries(byClass).map(([k,v])=>[k,v.length])));
+ }
+ results[code]={groups,installCount:install.size,rows};
+}
+writeFileSync(JPK+'/install-groups.json',JSON.stringify(results,null,2)+'\n');

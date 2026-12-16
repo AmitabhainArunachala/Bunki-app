@@ -1,0 +1,125 @@
+import {createRequire} from 'node:module';
+import {createServer} from 'node:https';
+import {createHash,generateKeyPairSync,createPublicKey} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import {readFileSync,writeFileSync,statSync,createReadStream,unlinkSync} from 'node:fs';
+import {extname,resolve} from 'node:path';
+import {once} from 'node:events';
+import assert from 'node:assert/strict';
+const [engine,trial,code='102P',repo=process.env.PKG]=process.argv.slice(2);
+const require=createRequire(repo+'/package.json');
+const pw=require('playwright-core');
+const root=process.env.F+'/001',site=root+'/site',receipt=process.env.JPK;
+const read=p=>JSON.parse(readFileSync(p,'utf8'));
+const hash=b=>createHash('sha256').update(b).digest('hex');
+const metadata=read(process.env.MPR+'/metadata.json'),ident=read(site+'/build-identity.json');
+assert.equal(ident.gitSha,metadata.commit);assert.equal(ident.artifactSha256,metadata.artifact);
+assert.equal(ident.sourceDirty,false);
+const standalone={};
+const core='modules/learning-core.mjs',practice='sentence-practice.mjs';
+const digests=Object.fromEntries([core,practice,'corridor.js','sw.js'].map(p=>[p,hash(readFileSync(site+'/'+p))]));
+assert.equal(digests[core],metadata.cores[core].sha256);
+const allow=new Set([...ident.files.map(f=>f.path),'build-identity.json']);
+const report={engine,code,trial,commit:ident.gitSha,artifact:ident.artifactSha256,source:ident.sourceAssetSha256,digests,
+  standalone:standalone.standaloneSha256,hash:hash(readFileSync(new URL(import.meta.url))),time:new Date().toISOString(),cases:[]};
+const save=()=>writeFileSync(receipt+'/'+trial+'.json',JSON.stringify(report,null,2)+'\n');
+const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+const key=privateKey.export({type:'pkcs8',format:'pem'});
+const singleUse=receipt+'/'+trial+'.disposable';
+writeFileSync(singleUse,key,{flag:'wx',mode:0o600});
+const tmp=spawnSync('openssl',['req','-new','-x509','-days','1','-key',singleUse,'-subj','/CN=127.0.0.1','-addext','subjectAltName=IP:127.0.0.1'],{input:key,stdio:['pipe','pipe','pipe']});
+unlinkSync(singleUse);
+if(tmp.status!==0)throw new Error('Ephemeral loopback certificate unavailable');
+const mime={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.html':'text/html','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2','.wasm':'application/wasm','.mp3':'audio/mpeg','.ogg':'audio/ogg','.webm':'video/webm','.wav':'audio/wav','.m4a':'audio/mp4','.avif':'image/avif','.ico':'image/x-icon'};
+const spki=createHash('sha256').update(createPublicKey(privateKey).export({type:'spki',format:'der'})).digest('base64');
+const browser=await pw[engine].launch({headless:true,...(engine==='chromium'?{args:['--ignore-certificate-errors-spki-list='+spki]}:{})});report.browser=browser.version();
+const test=async mode=>{
+ const result={mode,errors:[],http:[],offOrigin:0,requests:0,needed:{},extra:[],blockedDependency:0};report.cases.push(result);save();
+ const single=mode==='standalone',broken=mode==='missing';
+ const server=createServer({key,cert:tmp.stdout},(req,res)=>{
+  result.requests++;
+  let name;
+  try{name=decodeURIComponent(new URL(req.url,'https://127.0.0.1').pathname).slice(1)||'index.html'}catch{res.writeHead(400);res.end();return}
+  if(name===core||name===practice||name==='sw.js'||name==='corridor.js')result.needed[name]=(result.needed[name]||0)+1;
+  if(broken&&name===core){result.blockedDependency++;res.writeHead(503);res.end();return}
+  if(!['GET','HEAD'].includes(req.method)||!(single?name==='standalone.html':allow.has(name))){result.extra.push(name.slice(0,120));res.writeHead(404);res.end();return}
+  const file=single?root+'/standalone.html':resolve(site,name);
+  res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream','Content-Length':statSync(file).size,'Cache-Control':'no-store'});
+  if(req.method==='HEAD'){res.end();return}
+  const input=createReadStream(file);input.on('error',()=>res.destroy());res.on('close',()=>input.destroy());input.pipe(res);
+ });
+ server.listen(0,'127.0.0.1');await once(server,'listening');
+ const origin='https://127.0.0.1:'+server.address().port;
+ const ctx=await browser.newContext({viewport:{width:390,height:844},ignoreHTTPSErrors:true,permissions:[],serviceWorkers:mode==='site'?'allow':'block',locale:'en-US'});
+ await ctx.route('**/*',r=>{
+  const u=new URL(r.request().url());
+  if(u.origin===origin||u.protocol==='blob:'||u.protocol==='data:')return r.continue();
+  result.offOrigin++;return r.abort();
+ });
+ const p=await ctx.newPage();p.setDefaultTimeout(15000);
+ p.on('pageerror',x=>result.errors.push(x.message.slice(0,155)));
+ p.on('response',r=>{if(r.status()>=400)result.http.push([new URL(r.url()).pathname,r.status()])});
+ const boot=async()=>p.waitForFunction(()=>document.body?.dataset.ready==='1'||!!document.querySelector('#store-alert:not([hidden]) #record-reload'),null,{timeout:45000}).then(()=>true).catch(()=>false);
+ const inspect=async()=>p.evaluate(async single=>{
+  const result={standalone:!!window.__CORRIDOR_STANDALONE__,ready:document.body.dataset.ready==='1',online:navigator.onLine,view:document.body.dataset.view,controlled:!!navigator.serviceWorker?.controller,protected:!!document.querySelector('#store-alert:not([hidden]) #record-reload')};
+  try{
+   const practice=single?(await import(window.__KAIRO_RECORD_RUNTIME_URL__)).sentencePractice:await import('./sentence-practice.mjs');
+   const core=single?null:await import('./modules/learning-core.mjs');
+   const i=practice.identityContract,p=practice.learnerProjectionContract;
+   result.aliases=core?i===core.identityContract&&p===core.learnerProjectionContract:null;
+   if(i===undefined&&p===undefined){result.absent=true;result.legacyPractice=typeof practice.masteryView==='function';return result}
+   result.entry=i.entryId({seq:'1307550',spelling:'市場',reading:'しじょう'});
+   result.names=Object.keys(p).sort();
+   result.legacy=Object.keys(p.project()).sort();
+   result.help=typeof i.resolveOccurrenceReading;
+   const h=p.project({revlog:[[77,'word:着実',1],[79,'word:着実',0,0]]}).evidence.revlog;
+   result.revlog=h?{misses:h.misses.length,revoked:h.revokedIndices}:null;
+   if(result.help==='function'){
+    result.market=i.resolveOccurrenceReading({word:'市場',occurrence:{tokenIndex:0},tokens:[{s:'市場',r:'シジョウ'}],fallbackReadings:['いちば']});
+    result.ambiguous=i.resolveOccurrenceReading({word:'市場',tokens:[],fallbackReadings:['いちば','しじょう']});
+   }
+   result.legacyPractice=['checkSourceCloze','checkSourceKanjiReading','masteryView','parseSentencePractice','validateSentencePracticeRecord','recommendSentenceReadings'].every(k=>typeof practice[k]==='function');
+  }catch(e){result.exception=e.name}
+  return result;
+ },single);
+ const check=x=>{
+  assert.equal(x.ready,true);assert.equal(x.protected,false);assert.equal(x.standalone,single);
+  assert.equal(x.exception,undefined);assert.equal(x.legacyPractice,true);
+  assert.equal(x.absent,true);
+ };
+ try{
+  const doc=single?'/standalone.html':'/index.html';
+  const response=await p.goto(origin+doc+'?entry=shelf&ui=bi',{waitUntil:'domcontentloaded',timeout:65000});
+  assert.equal(response.status(),200);result.boot=await boot();
+  result.cold=await inspect();save();
+  if(broken){assert(result.blockedDependency>=1);assert(result.cold.exception);assert(!result.cold.entry);return}
+  check(result.cold);
+  if(single){assert.equal(result.needed[core]||0,0);assert.equal(result.needed[practice]||0,0);return}
+  assert(result.needed[practice]>0&&result.needed[core]>0);
+  await p.waitForFunction(()=>!!navigator.serviceWorker?.controller,null,{timeout:80000});
+  result.cached=await p.evaluate(async paths=>{
+   const obj={};
+   for(const path of paths){
+    const r=await caches.match(path);
+    if(!r){obj[path]=null;continue}
+    const buf=await r.arrayBuffer();obj[path]=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buf)),b=>b.toString(16).padStart(2,'0')).join('');
+   }return obj;
+  },[core,practice,'corridor.js']);
+  for(const path of [core,practice,'corridor.js'])assert.equal(result.cached[path],digests[path],path);
+  save();const count=result.requests;
+  await new Promise(resolve=>{server.close(resolve);server.closeAllConnections()});result.originStopped=!server.listening;
+  assert.equal(result.originStopped,true);
+  if(engine==='chromium')await ctx.setOffline(true);
+  result.offlineMethod=engine==='chromium'?'context offline and disposable TLS server shut down':'disposable TLS server shut down, navigator online bit unmodified';
+  const r=await p.reload({waitUntil:'domcontentloaded',timeout:45000});result.offlineStatus=r?.status();result.fromSW=r?.fromServiceWorker();
+  result.warmBoot=await boot();result.warm=await inspect();result.networkDuringReload=result.requests-count;save();
+  check(result.warm);if(engine==='chromium')assert.equal(result.warm.online,false);assert.equal(result.warm.controlled,true);assert.equal(result.offlineStatus,200);assert.equal(result.networkDuringReload,0);
+ }finally{await ctx.close();if(server.listening){server.closeAllConnections();await new Promise(res=>server.close(res))}save()}
+};
+try{
+ for(const mode of ['site']){
+  try{await test(mode);const row=report.cases.at(-1);assert.equal(row.offOrigin,0);if(mode!=='missing'){assert.deepEqual(row.errors,[]);assert.deepEqual(row.http,[])}row.passed=true}
+  catch(e){report.cases.at(-1).fault=String(e.message).slice(0,280);process.exitCode=1}
+  const r=report.cases.at(-1);console.log(mode,r.passed,r.fault??'',r.cold?.ready,r.warm?.ready,r.needed,r.http.slice(0,4));save()
+ }
+}finally{await browser.close();report.end=new Date().toISOString();save()}

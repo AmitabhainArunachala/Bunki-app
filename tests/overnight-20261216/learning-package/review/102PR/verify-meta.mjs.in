@@ -1,0 +1,61 @@
+import {readFileSync,writeFileSync,existsSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {execFileSync} from 'node:child_process';
+import assert from 'node:assert/strict';
+const [dest,site,prior,...changed] = process.argv.slice(2);
+const root=process.cwd(), hash=x=>createHash('sha256').update(x).digest('hex');
+const load=p=>import(pathToFileURL(resolve(root,p)));
+const {buildCorridorModules}=await load('scripts/build-reading-module.mjs');
+const {ASSESSMENT_CORE_MODULE_INPUTS:expected,ASSESSMENT_SOURCE_INPUTS:sources}=await load('scripts/ci/vh-assessment-report-contracts.mjs');
+const meta=JSON.parse(readFileSync(resolve(site,'build-identity.json')));
+const commit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+assert.equal(meta.gitSha,commit);
+assert.equal(meta.sourceDirty,false);
+const all=buildCorridorModules(root), map={};
+const controller=[...sources['assessment-controller']].sort();
+assert.deepEqual(Object.keys(expected).sort(),all.map(m=>m.path).sort());
+const entries=new Set();
+for(const m of all){
+ const actual=m.inputs.map(f=>f.path).sort();
+ assert.deepEqual(actual,[...expected[m.path]].sort(),m.path);
+ assert.equal(new Set(actual).size,actual.length);
+ for(const {path,sha256} of m.inputs){assert.equal(sha256,hash(readFileSync(resolve(root,path))),path);entries.add(path)}
+ assert.deepEqual(meta.modules.find(r=>r.path===m.path),{path:m.path,inputs:m.inputs,compiler:m.compiler});
+ assert.equal(hash(readFileSync(resolve(site,m.path))),hash(m.bytes));
+ map[m.path]={sha256:hash(m.bytes),len:actual.length,inputs:m.inputs,compiler:m.compiler};
+}
+const allInputs=[...entries].sort();
+const exact=[...allInputs,'prototypes/corridor/assessment-controller.mjs','prototypes/corridor/data/mock/sets/n5-01.json'].sort();
+assert.deepEqual(controller,exact);
+const result={commit,artifact:meta.artifactSha256,sourceAsset:meta.sourceAssetSha256,cores:map,controller,allInputs,checkedAt:new Date().toISOString(),looseContracts:existsSync(resolve(site,'contracts'))};
+assert.equal(result.looseContracts,false);
+const lc='modules/learning-core.mjs';
+const practice=await import(pathToFileURL(resolve(site,'sentence-practice.mjs')));
+const core=await import(pathToFileURL(resolve(site,lc)));
+result.exports={core:Object.keys(core).sort(),practice:Object.keys(practice).sort()};
+const add=['identity/identity.mjs','learner-projection/projection.mjs','learner-state/task-contract.mjs','learner-state/w4-engine-shape.json'].map(x=>'prototypes/corridor/contracts/'+x).sort();
+if(prior){
+ const old=JSON.parse(readFileSync(prior)), before=old.cores[lc].inputs;
+ const delta={added:allInputs.filter(x=>!old.allInputs.includes(x)),removed:old.allInputs.filter(x=>!allInputs.includes(x)),updated:map[lc].inputs.filter(x=>before.some(y=>x.path===y.path&&x.sha256!==y.sha256)).map(x=>x.path).sort()};
+ result.delta=delta;
+ assert.deepEqual(delta,{added:add,removed:[],updated:['scripts/corridor-learning-entry.ts',...changed].sort()});
+ assert.deepEqual(controller,[...old.controller,...add].sort());
+ assert.deepEqual(map[lc].inputs.map(x=>x.path).sort(),[...before.map(x=>x.path),...add].sort());
+ for(const [k,v] of Object.entries(map))if(k!==lc)assert.deepEqual(v,old.cores[k]);
+ for(const x of ['core','practice'])assert.deepEqual(result.exports[x],[...old.exports[x],'identityContract','learnerProjectionContract'].sort());
+ for(const ns of ['identityContract','learnerProjectionContract'])assert.equal(practice[ns],core[ns]);
+ const {identityContract:i,learnerProjectionContract:p}=practice;
+ assert.deepEqual(Object.keys(i).sort(),Object.keys(await load(add[0])).sort());
+ assert.deepEqual(Object.keys(p).sort(),Object.keys(await load(add[1])).sort());
+ const srcP=await load(add[1]); assert.deepEqual(p.project(),srcP.project());
+ const srcI=await load(add[0]);const f={seq:'1307550',spelling:'市場',reading:'しじょう'};
+ assert.equal(i.entryId(f),srcI.entryId(f));
+ result.helper=[typeof i.resolveOccurrenceReading,!!p.project({revlog:[]}).evidence.revlog];
+}else{
+ for(const x of ['core','practice'])for(const k of ['identityContract','learnerProjectionContract'])assert(!result.exports[x].includes(k));
+ assert(add.every(x=>!allInputs.includes(x)));
+}
+writeFileSync(dest,JSON.stringify(result,null,2)+'\n');
+console.log({commit,core:map[lc].len,coreSha:map[lc].sha256,controller:controller.length,allInputs:allInputs.length,helper:result.helper,delta:result.delta});
