@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { setImmediate } from 'node:timers';
 import { pathToFileURL } from 'node:url';
 import { runInNewContext } from 'node:vm';
 export const root = resolve('prototypes/corridor');
@@ -32,7 +33,7 @@ export function frame(parent){
   return {api:window.nihongoSpeak,view};
 }
 export function machine({storage=createMemoryClipStorage(),clips=createClipStore({storage}),online=true,
-  reply=()=>new Response(bytes(1),{status:200,headers:{'Content-Type':'audio/mpeg','X-NSRS-Audio-Cache':'miss'}}),
+  reply=()=>new globalThis.Response(bytes(1),{status:200,headers:{'Content-Type':'audio/mpeg','X-NSRS-Audio-Cache':'miss'}}),
   storeWaitMs=30}={}){
   const log={posts:0,auth:0,stops:0};
   const parent=createStudyVoiceBridge({origin:'http://127.0.0.1:1',clips,online:()=>online,storeWaitMs,
