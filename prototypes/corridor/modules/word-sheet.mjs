@@ -1436,19 +1436,21 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
   // Tab bar
   const tabBar = wsEl(doc, 'div', 'ws-inbox-tabs');
   tabBar.setAttribute('role', 'tablist');
-  tabBar.setAttribute('aria-label', wsTx(deps, '読書の出会いと下書き', 'Reading Encounters and Drafts'));
+  tabBar.setAttribute('aria-label', wsTx(deps, '単語とカード', 'Words and cards'));
 
   const makeTab = (id, ja, en, count) => {
     const selected = activeTab === id;
     const btn = wsEl(doc, 'button', `ws-inbox-tab${selected ? ' is-active' : ''}`);
     btn.type = 'button';
     btn.id = `words-tab-${id}`;
+    btn.tabIndex = selected ? 0 : -1;
     btn.setAttribute('role', 'tab');
     btn.setAttribute('aria-selected', String(selected));
     btn.dataset.wordsInboxTab = id;
     btn.append(wsEl(doc, 'span', 'ws-tab-label', wsTx(deps, ja, en)));
     if (count > 0) btn.append(wsEl(doc, 'span', 'ws-tab-count', String(count)));
     btn.addEventListener('click', () => {
+      if (selected) return;
       deps.onSelectTab?.(id);
     });
     return btn;
@@ -1471,15 +1473,31 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
     const proj = resolveDraftProjection(d);
     return !proj?.disposition;
   }).length;
-  tabBar.append(
-    makeTab('encounters', '読書の出会い', 'Reading Encounters', encounters.length),
-    makeTab('drafts', '下書き', 'Drafts', activeDraftCount + (historicalPreview?.items?.length || 0)),
-  );
+  const wordsTab = makeTab('encounters', 'タップした語', 'Words you tapped', encounters.length);
+  const cardsTab = makeTab('drafts', '確認するカード', 'Cards to check', activeDraftCount + (historicalPreview?.items?.length || 0));
+  tabBar.append(wordsTab, cardsTab);
   section.append(tabBar);
 
   const panel = wsEl(doc, 'div', 'ws-inbox-panel');
+  panel.id = 'words-inbox-panel';
   panel.setAttribute('role', 'tabpanel');
+  panel.setAttribute('aria-labelledby', activeTab === 'drafts' ? cardsTab.id : wordsTab.id);
   panel.dataset.wordsInboxPanel = activeTab;
+
+  for (const tab of [wordsTab, cardsTab]) {
+    tab.setAttribute('aria-controls', panel.id);
+    tab.addEventListener('keydown', (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      let next;
+      if (event.key === 'Home') next = wordsTab;
+      else if (event.key === 'End') next = cardsTab;
+      else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') next = tab === wordsTab ? cardsTab : wordsTab;
+      else return;
+      event.preventDefault();
+      next.focus(); // The host restores focus by ID when selection remounts the tabs.
+      next.click();
+    });
+  }
 
   if (activeTab === 'encounters') {
     const labelledQueue = queuedNewOrder
@@ -1510,8 +1528,8 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
           'ws-inbox-empty',
           wsTx(
             deps,
-            '読書の最中にタップした語がここにまとまります（同じ文での繰り返しは1件に整理されます）。',
-            'Words you tap while reading appear here — repeat taps in the same passage are grouped into one context.',
+            '読書中にタップした語がここに表示されます。',
+            'Words you tap while reading appear here.',
           ),
           deps,
         ),
@@ -1748,8 +1766,8 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
               'ws-inbox-gloss',
               wsTx(
                 deps,
-                '下書きを保存できませんでした。もう一度試してください。',
-                'Could not save this draft. Please try again.',
+                'このカードを保存できませんでした。',
+                'Could not save this card.',
               ),
               deps,
             ),
@@ -1781,13 +1799,21 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
           'ws-near-subhead',
           wsTx(
             deps,
-            `これまでの読書で見つけた未登録語（${historicalPreview.distinctSurfaces}語）`,
-            `Past out-of-library reading taps (${historicalPreview.distinctSurfaces} words)`,
+            `以前タップした語（${historicalPreview.distinctSurfaces}語）`,
+            `Words you tapped earlier (${historicalPreview.distinctSurfaces})`,
           ),
           deps,
         ),
       );
       const selectedSet = new Set();
+      const reqBtn = wsEl(doc, 'button', 'ws-act-btn ws-act-primary', wsTx(deps, '選んだ語のカードを依頼', 'Request selected cards'));
+      reqBtn.type = 'button';
+      reqBtn.disabled = true;
+      reqBtn.dataset.historicalRequestSelected = 'true';
+      reqBtn.addEventListener('click', () => {
+        if (!selectedSet.size) return;
+        deps.onHistoricalRequest?.([...selectedSet]);
+      });
       const checkList = wsEl(doc, 'div', 'ws-historical-list');
       for (const item of historicalPreview.items.slice(0, 30)) {
         const label = wsEl(doc, 'label', 'ws-historical-item');
@@ -1797,6 +1823,7 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
         cb.addEventListener('change', () => {
           if (cb.checked) selectedSet.add(item);
           else selectedSet.delete(item);
+          reqBtn.disabled = selectedSet.size === 0;
         });
         const surf = wsEl(doc, 'span', 'ws-historical-word', item.surface);
         surf.lang = 'ja';
@@ -1808,12 +1835,6 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
       previewBox.append(checkList);
 
       const previewActions = wsEl(doc, 'div', 'ws-inbox-actions');
-      const reqBtn = wsEl(doc, 'button', 'ws-act-btn ws-act-primary', wsTx(deps, '選んだ語のカードを依頼', 'Request selected cards'));
-      reqBtn.type = 'button';
-      reqBtn.dataset.historicalRequestSelected = 'true';
-      reqBtn.addEventListener('click', () => {
-        deps.onHistoricalRequest?.([...selectedSet]);
-      });
       const dismissBtn = wsEl(doc, 'button', 'ws-act-btn ws-act-secondary', wsTx(deps, '今回は閉じる', 'Dismiss preview'));
       dismissBtn.type = 'button';
       dismissBtn.dataset.historicalDismiss = 'true';
@@ -1833,8 +1854,8 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
           'ws-inbox-empty',
           wsTx(
             deps,
-            '確認待ちのカード下書きはありません。単語シートの「カードを作る」から依頼できます。',
-            'No card drafts waiting. Tap “Make a card” on any out-of-library word sheet to create one.',
+            '確認するカードはまだありません。',
+            'No cards to check yet.',
           ),
           deps,
         ),
