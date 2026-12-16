@@ -2,6 +2,7 @@
 import { Buffer } from 'node:buffer';
 import assert from 'node:assert/strict';
 import process from 'node:process';
+import { setTimeout as pause } from 'node:timers/promises';
 import { URL, URLSearchParams } from 'node:url';
 import { describe, it, expect, vi } from 'vitest';
 import {
@@ -1296,7 +1297,7 @@ describe('Bunki canonical shared study consumer', () => {
         }),
         () => opened.push('choose'),
       );
-      await new Promise((done) => setTimeout(done));
+      await pause(0);
       button.press();
       expect(asked).toEqual(['n2', 'n1', 'shared-grammar', 'kotoba-mine']);
       const name = button.kids.find((k) => k.cls === 'today-deck-title');
