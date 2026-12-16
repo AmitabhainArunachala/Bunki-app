@@ -47,23 +47,37 @@ const mixed = (size) =>
 describe('no radial size that Chromium refuses', () => {
   test('the finder sees the old form and lets the new one pass', () => {
     const find = (css) => radialSizes(css).flatMap(mixed);
-    expect(find('a{background:radial-gradient(90% max(120%, 276px) at 50% 130%, red, blue)}')).toEqual([
-      'max(120%, 276px)',
-    ]);
     expect(
-      find('a{background:radial-gradient(90% 120% at 50% 130%, red, blue) 50% 100% / 100% max(100%, 230px)}'),
+      find('a{background:radial-gradient(90% max(120%, 276px) at 50% 130%, red, blue)}'),
+    ).toEqual(['max(120%, 276px)']);
+    expect(
+      find(
+        'a{background:radial-gradient(90% 120% at 50% 130%, red, blue) 50% 100% / 100% max(100%, 230px)}',
+      ),
     ).toEqual([]);
   });
   test('no stylesheet uses it', () => {
     const bad = sheets(CORRIDOR).flatMap((file) =>
-      radialSizes(readFileSync(file, 'utf8')).flatMap(mixed).map((size) => `${file}: ${size}`),
+      radialSizes(readFileSync(file, 'utf8'))
+        .flatMap(mixed)
+        .map((size) => `${file}: ${size}`),
     );
     expect(bad).toEqual([]);
   });
 });
 
 const LOOKS = [
-  'hokusai', 'sumi', 'shu', 'akafuji', 'iwa', 'keyblock', 'rokusho', 'yoru', 'nami', 'hakuu', 'kaku',
+  'hokusai',
+  'sumi',
+  'shu',
+  'akafuji',
+  'iwa',
+  'keyblock',
+  'rokusho',
+  'yoru',
+  'nami',
+  'hakuu',
+  'kaku',
 ];
 const PANELS = {
   'the test plate on Me': {
@@ -78,10 +92,18 @@ const PANELS = {
     panel: '.learn-stage',
     words: ['.learn-stage-eyebrow', '.view-title'],
   },
+  "the day's word inside its sentence on Today": {
+    room: 'tray',
+    html: '<section class="today-hero"><div class="today-dayword"><div class="dw-place"><p class="dw-sentence">工場を<mark class="dw-here">運営</mark>する</p></div></div></section>',
+    panel: '#app > main',
+    words: ['.dw-here', '.dw-sentence'],
+    // the page itself is see-through in the night looks: its ground is the first painted thing under it
+    under: true,
+  },
 };
 
 /** The lowest contrast of the panel's words against every solid colour its ground is painted with. */
-const measure = ({ room, html, panel, words, look }) => {
+const measure = ({ room, html, panel, words, look, under = false }) => {
   const root = document.documentElement;
   root.dataset.room = room;
   root.dataset.liveDepth = '1';
@@ -103,10 +125,19 @@ const measure = ({ room, html, panel, words, look }) => {
     const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x);
     return (hi + 0.05) / (lo + 0.05);
   };
-  const style = getComputedStyle(document.querySelector(panel));
-  const ground = (`${style.backgroundImage} ${style.backgroundColor}`.match(/(?:rgba?|oklab|oklch|color|lab|lch)\([^()]*\)/gu) || [])
-    .map(rgba)
-    .filter((colour) => colour[3] === 255);
+  const solid = (element) => {
+    const style = getComputedStyle(element);
+    const paint = `${style.backgroundImage.replace(/url\([^)]*\)/gu, '')} ${style.backgroundColor}`;
+    return (paint.match(/(?:rgba?|oklab|oklch|color|lab|lch)\([^()]*\)/gu) || [])
+      .map(rgba)
+      .filter((colour) => colour[3] === 255);
+  };
+  let layer = document.querySelector(panel);
+  let ground = solid(layer);
+  while (under && !ground.length && layer.parentElement) {
+    layer = layer.parentElement;
+    ground = solid(layer);
+  }
   return {
     ground: ground.length,
     worst: Math.min(

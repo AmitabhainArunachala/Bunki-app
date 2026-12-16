@@ -96,10 +96,7 @@ for (const { width, height } of [
   });
 }
 
-const wordCode = corridorDeclarations('modules/drift.mjs', [
-  'todayLearning',
-  'renderTodayWord',
-]);
+const wordCode = corridorDeclarations('modules/drift.mjs', ['todayLearning', 'renderTodayWord']);
 const pictureScene = (theme) => `(async () => {
   const root = document.documentElement;
   root.dataset.room = 'tray';
