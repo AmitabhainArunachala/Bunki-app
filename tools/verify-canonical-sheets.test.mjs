@@ -2121,9 +2121,18 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
     expect(createHash('sha256').update(successorBytes).digest('hex')).toBe(
       '6b954b4c502b830825b095188dfc8bb12e05e6b22f5fd668f5f75c53cdc9f065',
     );
-    const review = JSON.parse(successorBytes);
+    const prior = JSON.parse(successorBytes);
+    expect(prior.anchor).toBe(historical);
+    expect(prior.changes).toHaveLength(12);
+
+    // The prior import is historical. Only the complete CSS successor may be active.
+    const cssBytes = readFileSync(join(REPO, 'tools/fixtures/shared-study-css-20261217.json'));
+    expect(createHash('sha256').update(cssBytes).digest('hex')).toBe(
+      'd956d8671c7b9e61242dc2de7fc3d8d75e8213e7eff3b367be886c5cbcabaa21',
+    );
+    const review = JSON.parse(cssBytes);
     expect(review.anchor).toBe(historical);
-    expect(review.changes).toHaveLength(12);
+    expect(review.changes).toHaveLength(13);
     const currentPin = JSON.parse(
       readFileSync(join(REPO, 'scripts/shared-study-pin.json'), 'utf8'),
     );
