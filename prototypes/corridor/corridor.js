@@ -30013,6 +30013,7 @@ function startReview(scope, { continueFrom } = {}) {
   const resumed = !continueFrom ? resumePendingReview(Array.isArray(scope) ? scope : null) : null;
   if (resumed) {
     S.review = resumed;
+    readerTicketAttach(resumed, continueFrom);
     S.view = 'review';
     persistPendingReview(resumed);
     render();

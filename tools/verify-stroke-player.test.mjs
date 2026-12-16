@@ -695,7 +695,8 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
         });
         res.end(`<!doctype html>
 <html lang="ja">
-<head><meta charset="utf-8"><title>Stroke Player Harness</title></head>
+<head><meta charset="utf-8"><link rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%239e2b25'/%3E%3Ctext x='8' y='12' font-size='11' text-anchor='middle' fill='%23fcfbf6' font-family='serif'%3E回%3C/text%3E%3C/svg%3E" /><title>Stroke Player Harness</title></head>
 <body>
 <div id="mount" style="width:240px;"></div>
 <script type="module">
