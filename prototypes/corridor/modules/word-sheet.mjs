@@ -48,7 +48,7 @@ const WS_STATUS_LABELS = Object.freeze({
   skipped: ['スキップ中', 'Skipped'],
   'draft-saved': ['保存済み', 'Saved'],
   'in-library-unseen': ['未習', 'Not studied yet'],
-  'draft-ready': ['下書きあり', 'Draft ready'],
+  'draft-ready': ['確認するカードあり', 'Card to check'],
   requested: ['カード依頼済み', 'Card requested'],
   'not-in-library': ['カードはまだない', 'No card yet'],
 });
@@ -1309,6 +1309,17 @@ function appendCanonicalWordSheetLayers(sheet, node, wordInfo = {}, deps = {}) {
   // wrote its lines, stays outside the tap-to-look-up layer, so none of its words becomes a small control.
   const sourcesBox = sheet.querySelector(':scope > details.entry-sources');
   if (sourcesBox) sourcesBox.dataset.japaneseLookup = 'off';
+
+  // the sentence the word was met in stands once: where it is already the first example, the Save and Practice row
+  // under it keeps its own copy for what it saves and does not print it again
+  const metIn = sheet.querySelector(':scope > .example[data-own] > .example-ja');
+  const again = sheet.querySelector(':scope > .teacher-door > .teacher-source-quote');
+  if (metIn && again) {
+    const bare = metIn.cloneNode(true);
+    for (const n of bare.querySelectorAll('rt, rp, button')) n.remove();
+    const line = (n) => (n.textContent || '').replace(/\s+/gu, '');
+    if (line(again) && line(bare).includes(line(again))) again.dataset.shownAbove = '';
+  }
 
   // Persistent sticky familiarity & contextual action footer — ALWAYS last child of #sheet
   const latestEncounter = matchingEncounters[0] || null;
