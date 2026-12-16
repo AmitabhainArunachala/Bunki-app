@@ -80,6 +80,8 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       </div>
     </header>
 
+    <p class="lw-voice-status" data-el="voice-status" role="status" aria-live="polite"></p>
+
     <div class="lw-body">
       <!-- VIEW 1: STORY (TIER 2 FLAGSHIP LIVING SCENE) -->
       <div class="lw-pane lw-hidden" data-pane="scene">
@@ -300,6 +302,32 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   audio.init();
   const fx = new LwTensionOverlay();
 
+  // One shared place for voice results: a failed recording gets a short plain-English notice, never a retry.
+  const voiceStatus = el('voice-status');
+  let voiceStatusTimer = 0;
+  let voiceStatusReq = 0;
+
+  function clearVoiceStatus() {
+    voiceStatusReq += 1;
+    if (voiceStatusTimer) clearTimeout(voiceStatusTimer);
+    voiceStatusTimer = 0;
+    voiceStatus.textContent = '';
+  }
+
+  async function speakWithNotice(text) {
+    clearVoiceStatus();
+    const req = voiceStatusReq;
+    let ok = false;
+    try { ok = await audio.speak(text); } catch { ok = false; }
+    if (req !== voiceStatusReq) return;
+    if (ok) { clearVoiceStatus(); return; }
+    voiceStatus.textContent = 'No recording available.';
+    voiceStatusTimer = setTimeout(() => {
+      voiceStatusTimer = 0;
+      if (req === voiceStatusReq) clearVoiceStatus();
+    }, 4000);
+  }
+
   let cur = entry;
   let view = cur.hasScene ? 'scene' : 'craft';
   let step = 1;
@@ -409,6 +437,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   }
 
   function setView(v) {
+    clearVoiceStatus();
     if (v === 'scene' && !cur.hasScene) v = 'craft';
     view = v;
     if (view !== 'scene') stopVignette();
@@ -446,6 +475,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   }
 
   function switchEntry(newText, keepView = null, { pushHistory = true } = {}) {
+    clearVoiceStatus();
     const next = resolveLivingEntry(newText, host);
     if (!next) return;
     if (pushHistory && (cur.term !== next.term || cur.primaryKanji !== next.primaryKanji)) {
@@ -557,7 +587,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       else {
         audio.playKoto(5, 0.09);
         // Clicking "Watch it form" is a deliberate user gesture, so speak the finished word clearly!
-        audio.speak(w.word);
+        speakWithNotice(w.word);
       }
       vigTimer = setTimeout(() => runBeat(idx + 1), 2800);
     };
@@ -642,6 +672,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   }
 
   function enterStep(s) {
+    clearVoiceStatus();
     // NEVER allow jumping to Step 4 (Settled/FSRS write) without genuinely answering Step 3!
     if (s === 4 && !s3Solved) s = 3;
     step = Math.max(1, Math.min(4, s));
@@ -986,7 +1017,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       const spoken = (view === 'master' && step === 2)
         ? cur.wordSpec.warmPassage
         : (act === 'voice-kanji' ? (cur.beginnerWord?.word || cur.reading || cur.primaryKanji) : cur.term);
-      audio.speak(spoken);
+      speakWithNotice(spoken);
     } else if (act === 'watch') {
       if (vigRunning) stopVignette();
       else startWatchItForm();
@@ -1021,7 +1052,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       el('s2-pass').classList.toggle('no-furi', !showFurigana);
       el('s3-pass').classList.toggle('no-furi', !showFurigana);
     } else if (act === 's2-hear') {
-      audio.speak(cur.wordSpec.warmPassage);
+      speakWithNotice(cur.wordSpec.warmPassage);
     } else if (act === 's2-next') {
       enterStep(3);
     } else if (act === 's3-choices') {
@@ -1030,7 +1061,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       if (view === 'master' && step === 3 && !s3Solved) {
         noteReadingHelp('audio-reading');
       }
-      audio.speak(cur.term);
+      speakWithNotice(cur.term);
     } else if (act === 'enroll-srs') {
       actEl.disabled = true;
       actEl.textContent = 'Adding to Bunki Review…';
@@ -1082,6 +1113,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   function close(immediate = false) {
     if (!alive) return;
     alive = false;
+    clearVoiceStatus();
     stopVignette();
     if (s1PreviewTimer) clearTimeout(s1PreviewTimer);
     if (s1AutoNextTimer) clearTimeout(s1AutoNextTimer);

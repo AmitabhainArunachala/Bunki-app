@@ -59,6 +59,25 @@ html[data-lens-open] #bunki-prototype-root .pl-rail {
 }
 .lw-bar > * { pointer-events: auto; }
 
+/* Polite voice notice, just below the fixed top bar */
+.lw-voice-status {
+  position: fixed;
+  top: calc(max(12px, env(safe-area-inset-top)) + 48px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 31;
+  pointer-events: none;
+  max-width: calc(100vw - 24px);
+  text-align: center;
+  color: var(--lw-ink);
+  background: #fbf7ee;
+  font-size: 14px;
+  line-height: 1.4;
+  padding: 7px 12px;
+  border-radius: 8px;
+}
+.lw-voice-status:empty { display: none; }
+
 .lw-back {
   display: inline-flex; align-items: center; gap: 6px;
   height: 36px; padding: 0 14px; border-radius: 999px; white-space: nowrap;

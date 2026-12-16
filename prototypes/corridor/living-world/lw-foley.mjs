@@ -1,5 +1,5 @@
 // BUNKI Living World — Silent-by-Default Japanese Foley & Voice Bridge
-// Uses Bunki's paired voice / LiveVoiceBridge when available, gracefully falling back to ja-JP SpeechSynthesis.
+// Uses Bunki's paired voice / LiveVoiceBridge only when available.
 
 import { LiveVoiceBridge } from '../modules/live-voice-bridge.mjs';
 
@@ -10,11 +10,10 @@ export class LwAudio {
     this.voice = new LiveVoiceBridge();
     this.paired = false;
     this.nodes = [];
-    this.hasSpeech = typeof window !== 'undefined' && 'speechSynthesis' in window;
   }
   async init() {
     this.paired = await this.voice.init().catch(() => false);
-    return this.paired || this.hasSpeech;
+    return this.paired;
   }
   _ctx() {
     if (!this.ctx) {
@@ -81,23 +80,16 @@ export class LwAudio {
     }
   }
   async speak(text) {
-    if (!text) return false;
-    if (this.paired) { try { await this.voice.speak(text); return true; } catch { /* fallback */ } }
-    if (this.hasSpeech) {
-      try {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = 'ja-JP'; u.rate = 0.92;
-        const ja = (window.speechSynthesis.getVoices?.() || []).find((v) => /ja/i.test(v.lang));
-        if (ja) u.voice = ja;
-        window.speechSynthesis.speak(u);
-        return true;
-      } catch { return false; }
+    if (!text || !this.paired) return false;
+    try {
+      return (await this.voice.speak(text)) === true;
+    } catch {
+      return false;
     }
-    return false;
   }
   destroy() {
     this.stop();
+    this.voice.dispose();
     try { this.ctx?.close?.(); } catch { /* ignore */ }
     this.ctx = null;
   }
