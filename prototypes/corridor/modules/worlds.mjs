@@ -2070,6 +2070,7 @@ function renderKanjiNode(sheet, node) {
     mainParts,
     confusablesFor,
     strokePathsFor,
+    strokeInkSpec: inkSpecFor,
     strokeDoor,
     openStrokePage,
     interaction,

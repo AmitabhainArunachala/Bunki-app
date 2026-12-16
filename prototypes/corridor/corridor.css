@@ -8475,9 +8475,24 @@ html:not(#\#):not(#\#):not(#\#) #sheet .lens-door.lens-door-kanji {
   line-height: 1;
 }
 
-/* --- Write: the stroke player's controls are one row of six full tap targets under the stage --- */
+/* --- Write: the writing room's own sheet (its ink, its paper), with one quiet row of six full tap targets under it --- */
 .canonical-kanji-sheet .kj-stroke-player-mount {
-  max-width: 288px;
+  max-width: 420px;
+  --kp-paper: transparent;
+  --kp-line-strong: var(--color-rule, var(--line));
+}
+.canonical-kanji-sheet .kj-stroke-player-mount .sp-stage {
+  border: 1px solid color-mix(in srgb, var(--kp-ink, currentColor) 18%, transparent);
+  border-radius: 3px;
+}
+.canonical-kanji-sheet .kj-stroke-player-mount .kp-stroke-guide {
+  display: none;
+}
+.canonical-kanji-sheet .kj-stroke-player-mount .kp-stroke-nums text {
+  fill: var(--color-ink, var(--ink));
+  stroke: var(--color-surface, var(--ground-2));
+  font-size: 6px;
+  font-weight: 600;
 }
 .canonical-kanji-sheet .kj-stroke-player-mount .sp-ctrls {
   display: grid;
@@ -8491,6 +8506,17 @@ html:not(#\#):not(#\#):not(#\#) #sheet .lens-door.lens-door-kanji {
   min-height: 44px;
   padding: 0;
   font-size: 18px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-muted, var(--ink-2));
+}
+.canonical-kanji-sheet .kj-stroke-player-mount .sp-btn:hover,
+.canonical-kanji-sheet .kj-stroke-player-mount .sp-btn[aria-pressed='true'] {
+  border-color: transparent;
+  color: var(--color-ink, var(--ink));
+}
+.canonical-kanji-sheet .kj-stroke-player-mount .sp-btn:disabled {
+  opacity: 0.35;
 }
 /* the counter stands on the sheet, not on the player's paper: it takes the look's own quiet ink */
 .canonical-kanji-sheet .kj-stroke-player-mount .sp-counter {
