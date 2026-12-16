@@ -1393,10 +1393,10 @@ export async function mountKanjiPoster(host) {
       scopeRow.innerHTML = `
         <div class="kp-seg" style="flex-wrap:wrap;height:auto;max-width:100%">
           ${['joyo', 'kkld', 'all'].map((id) => `
-            <button type="button" class="kp-seg-btn${scope === id ? ' is-active' : ''}" data-sk-sc="${id}" aria-pressed="${scope === id}" style="min-height:32px;padding:0 7px;font-size:12px">${scopeLabel(id, counts[id], english)}</button>
+            <button type="button" class="kp-seg-btn${scope === id ? ' is-active' : ''}" data-sk-sc="${id}" aria-pressed="${scope === id}">${scopeLabel(id, counts[id], english)}</button>
           `).join('')}
         </div>
-        <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-size:12px">
+        <label>
           <input type="checkbox" data-sk-alts ${state.skipIncludeAlts ? 'checked' : ''} /> ${english ? 'Cross-refs' : '別分類も含める'}
         </label>
       `;
@@ -1523,7 +1523,7 @@ export async function mountKanjiPoster(host) {
             ${canonHits.map((x) => `<button type="button" class="kp-skip-ch" data-sk-jump="${x.char}" title="${x.char} (${x.reading}) · ${x.meaning}${x.kkld ? ` · KKLD #${x.kkld}` : ''}">${x.char}</button>`).join('')}
             ${altOnlyHits.map((x) => `<button type="button" class="kp-skip-ch is-alt" data-sk-jump="${x.char}" title="Cross-ref SKIP · ${x.char} (${x.reading}) · ${x.meaning}${x.kkld ? ` · KKLD #${x.kkld}` : ''}">${x.char}</button>`).join('')}
           </div>
-          <button type="button" class="kp-cta-main" style="height:32px;font-size:12px" data-sk-apply>Filter Wall to SKIP ${curCode} (${previewItems.length} kanji) →</button>
+          <button type="button" class="kp-cta-main" data-sk-apply>Filter Wall to SKIP ${curCode} (${previewItems.length} kanji) →</button>
         `;
         if (scope === 'joyo' && d.s1 && d.s2 && pool.length && counts.kkld) {
           const shown = new Set(previewItems.map((x) => x.char));
@@ -1537,7 +1537,6 @@ export async function mountKanjiPoster(host) {
             more.type = 'button';
             more.dataset.skMore = 'kkld';
             more.className = 'kp-cta-sec';
-            more.style.cssText = 'width:100%;height:auto;min-height:44px;padding:8px 12px;font-size:14px;line-height:1.4;white-space:normal;overflow-wrap:anywhere';
             more.textContent = english ? `${extra.size} more in the Kodansha index` : `講談社の索引でさらに${extra.size}字`;
             more.addEventListener('click', (ev) => {
               ev.stopPropagation();
