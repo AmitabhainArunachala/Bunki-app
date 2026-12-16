@@ -664,3 +664,220 @@ test('Row 119: local write landing during in-flight sync marks pending without s
     mock.timers.reset();
   }
 });
+
+test('Row 119 (M30): focus or pageshow during an unresolved 15-minute POST fires zero extra GETs while genuine offline->online reconnect still wakes', async () => {
+  const period = 15 * 60 * 1000;
+  for (const eventName of ['focus', 'pageshow']) {
+    mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
+    let pendingPost = null;
+    let d;
+    try {
+      const target = new EventTarget();
+      const rows = [];
+      const requests = [];
+      let sequence = 0;
+      const scope = {
+        learner: 'test-row119-inflight',
+        environment: 'test-row119-inflight',
+        installation: `test-inflight-${eventName}`,
+      };
+      const request = async (url, init = {}) => {
+        requests.push({ method: init.method || 'GET', path: new URL(url).pathname });
+        let reply;
+        if (init.method === 'POST') {
+          if (pendingPost) {
+            pendingPost.arrived.resolve();
+            await pendingPost.resume.promise;
+          }
+          const body = JSON.parse(init.body);
+          for (const row of body.events) {
+            if (!rows.some((r) => r.event.id === row.event.id)) {
+              rows.push({ ...row, seq: rows.length + 1, rt: Date.now(), authority: 'device' });
+            }
+          }
+          reply = {
+            scope,
+            head: rows.length,
+            acks: body.events.map(({ event, bodyHash }) => ({
+              id: event.id,
+              bodyHash,
+              seq: rows.find((r) => r.event.id === event.id).seq,
+            })),
+          };
+        } else {
+          reply = {
+            scope,
+            head: rows.length,
+            events: rows.filter((r) => r.seq > Number(new URL(url).searchParams.get('after'))),
+          };
+        }
+        const res = new Response(JSON.stringify(reply), { status: 200 });
+        Object.defineProperty(res, 'url', { value: url });
+        return res;
+      };
+      const sync = createSharedStudySync({
+        origin: 'https://synthetic.invalid',
+        getCredential: () => 'synthetic-only',
+        fetch: request,
+        eventTarget: target,
+        online: () => true,
+        visible: () => true,
+        automatic: true,
+        permits: { isPaired: () => true, reserve: async () => {} },
+        transportOptions: { maxRetries: 0 },
+      });
+      const adapter = await createBunkiStudyAdapter({
+        content,
+        storage: createMemoryAdapter(),
+        identity: { ...scope, mode: 'fresh' },
+        transport: sync,
+        ...sync.hooks,
+        uuid: () => `test-m30-${++sequence}`,
+      });
+      d = { sync, adapter };
+      await sync.attach(adapter);
+      const ts = Date.now();
+      const permitEvent = {
+        v: 4,
+        id: '@server:1',
+        learner: scope.learner,
+        install: '@server',
+        dseq: 1,
+        base: 0,
+        ts,
+        epoch: 0,
+        policy: 'nsrs-policy-v1',
+        type: 'permit-grant',
+        data: { install: scope.installation, permitIds: ['m30-permit-1'], ...dayBounds(ts, 'Asia/Tokyo') },
+      };
+      rows.push({ seq: 1, rt: ts, authority: 'server', event: permitEvent, bodyHash: payloadHash(permitEvent) });
+      assert.equal((await sync.synchronize()).state, 'up-to-date');
+
+      const attempt = adapter.backend.snapshotAttempt(catalog[0].taskKey);
+      const preview = adapter.backend.preview(attempt, 1800);
+      assert.equal((await adapter.backend.submitCommand(preview.intents[3])).kind, 'durable');
+
+      pendingPost = { arrived: Promise.withResolvers(), resume: Promise.withResolvers() };
+      mock.timers.tick(period);
+      mock.timers.tick(25);
+      await pendingPost.arrived.promise;
+      assert.equal(sync.getSyncState(), 'syncing');
+
+      target.dispatchEvent(new Event(eventName));
+      pendingPost.resume.resolve();
+      await sync.drain();
+      pendingPost = null;
+
+      const afterPost = requests.length;
+      assert.equal((await adapter.store.status()).pending, 0);
+      mock.timers.tick(25);
+      await sync.drain();
+      assert.equal(requests.length, afterPost, `${eventName} during unresolved POST must not trigger extra GETs`);
+    } finally {
+      d?.sync.dispose();
+      d?.adapter.backend.dispose();
+      mock.timers.reset();
+    }
+  }
+
+  // Positive control: genuine offline -> online reconnect during a failing in-flight POST still wakes and flushes.
+  mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
+  let d;
+  try {
+    let online = true;
+    let failFirstPost = true;
+    let holdFailPost = null;
+    let postCount = 0;
+    const target = new EventTarget();
+    const rows = [];
+    let sequence = 0;
+    const scope = {
+      learner: 'test-row119-reconnect',
+      environment: 'test-row119-reconnect',
+      installation: 'test-reconnect-inflight',
+    };
+    const request = async (url, init = {}) => {
+      let reply;
+      if (init.method === 'POST') {
+        postCount += 1;
+        if (failFirstPost) {
+          failFirstPost = false;
+          holdFailPost.arrived.resolve();
+          await holdFailPost.resume.promise;
+          throw Error('synthetic-network-drop');
+        }
+        const body = JSON.parse(init.body);
+        for (const row of body.events) {
+          if (!rows.some((r) => r.event.id === row.event.id)) {
+            rows.push({ ...row, seq: rows.length + 1, rt: Date.now(), authority: 'device' });
+          }
+        }
+        reply = {
+          scope,
+          head: rows.length,
+          acks: body.events.map(({ event, bodyHash }) => ({
+            id: event.id,
+            bodyHash,
+            seq: rows.find((r) => r.event.id === event.id).seq,
+          })),
+        };
+      } else {
+        reply = {
+          scope,
+          head: rows.length,
+          events: rows.filter((r) => r.seq > Number(new URL(url).searchParams.get('after'))),
+        };
+      }
+      const res = new Response(JSON.stringify(reply), { status: 200 });
+      Object.defineProperty(res, 'url', { value: url });
+      return res;
+    };
+    const sync = createSharedStudySync({
+      origin: 'https://synthetic.invalid',
+      getCredential: () => 'synthetic-only',
+      fetch: request,
+      eventTarget: target,
+      online: () => online,
+      visible: () => true,
+      automatic: true,
+      permits: { isPaired: () => true, reserve: async () => {} },
+      transportOptions: { maxRetries: 0 },
+    });
+    const adapter = await createBunkiStudyAdapter({
+      content,
+      storage: createMemoryAdapter(),
+      identity: { ...scope, mode: 'fresh' },
+      transport: sync,
+      ...sync.hooks,
+      uuid: () => `test-m30-rec-${++sequence}`,
+    });
+    d = { sync, adapter };
+    await sync.attach(adapter);
+    assert.equal((await sync.synchronize()).state, 'up-to-date');
+
+    const cmd = adapter.backend.command('settings', { key: 'newPerDayTotal', value: 19 });
+    assert.equal((await adapter.backend.submitCommand(cmd)).kind, 'durable');
+
+    holdFailPost = { arrived: Promise.withResolvers(), resume: Promise.withResolvers() };
+    mock.timers.tick(period);
+    mock.timers.tick(25);
+    await holdFailPost.arrived.promise;
+
+    online = false;
+    target.dispatchEvent(new Event('offline'));
+    online = true;
+    target.dispatchEvent(new Event('online'));
+    holdFailPost.resume.resolve();
+    await sync.drain();
+    mock.timers.tick(25);
+    await sync.drain();
+
+    assert.equal(postCount, 2, 'reconnect during failing POST must wake after flight and retry');
+    assert.equal((await adapter.store.status()).pending, 0);
+    assert.equal(sync.getSyncState(), 'up-to-date');
+  } finally {
+    d?.sync.dispose();
+    d?.adapter.backend.dispose();
+    mock.timers.reset();
+  }
+});

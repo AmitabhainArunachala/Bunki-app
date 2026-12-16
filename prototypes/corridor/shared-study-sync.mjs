@@ -155,14 +155,20 @@ export function createSharedStudySync(config = {}) {
     if (!automatic || disposed || !attached || held() || departure || !isOnline() || !isVisible()) return;
     if (!isMaintenance) scheduledMaintenance = false;
     if (timer !== null) return;
-    if(flight){wakeAfterFlight=true;return;}
+    if (flight) {
+      if (!isMaintenance) wakeAfterFlight = true;
+      return;
+    }
     scheduledMaintenance = isMaintenance;
     timer = setTimeout(() => {
       const runMaintenance = scheduledMaintenance;
       timer = null;
       scheduledMaintenance = false;
       if (disposed || !attached || held() || departure || !isOnline() || !isVisible()) return;
-      if(flight){wakeAfterFlight=true;return;}
+      if (flight) {
+        if (!runMaintenance) wakeAfterFlight = true;
+        return;
+      }
       synchronize({ maintenance: runMaintenance }).catch(error => publish('error', code(error)));
     }, 25);
     // Background work must never keep a Node test process alive.
@@ -235,6 +241,9 @@ export function createSharedStudySync(config = {}) {
       const recoveringError = state === 'error';
       const recoveringDeparture = departed !== null && (state !== 'backoff' || departed.dispatched);
       const overdue = isOverdue();
+      if (flight && !syncOnWrite && !recoveringDeparture && !recoveringOffline && !recoveringError) {
+        return;
+      }
       if (syncOnWrite || recoveringDeparture || !initialSyncDone || recoveringOffline || recoveringError || overdue) {
         if (syncOnWrite || recoveringDeparture || recoveringOffline || recoveringError) {
           intentReprobeRequested = true;
