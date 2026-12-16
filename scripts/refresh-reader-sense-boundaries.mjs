@@ -17,7 +17,9 @@ function generatedSource() {
   for (const article of Object.keys(source.articles).sort()) {
     const records = source.articles[article];
     if (!records || typeof records !== 'object') throw new Error(`Invalid senses for ${article}`);
-    const positions = Object.keys(records).map(Number).sort((a, b) => a - b);
+    const positions = Object.keys(records)
+      .map(Number)
+      .sort((a, b) => a - b);
     for (const position of positions) {
       if (!Number.isSafeInteger(position) || position < 0) {
         throw new Error(`Invalid sense offset for ${article}`);
@@ -49,7 +51,9 @@ if (args.length) {
     if (error.code !== 'ENOENT') throw error;
   }
   if (actual !== expected) {
-    console.error('prototypes/corridor/modules/reader-sense-boundaries.mjs is stale or missing; run node scripts/refresh-reader-sense-boundaries.mjs');
+    console.error(
+      'prototypes/corridor/modules/reader-sense-boundaries.mjs is stale or missing; run node scripts/refresh-reader-sense-boundaries.mjs',
+    );
     process.exit(1);
   }
 } else {
