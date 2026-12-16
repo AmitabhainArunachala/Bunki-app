@@ -1,0 +1,13 @@
+{
+  "sourceCommit": "7604b6dc985f4a7a0d01e1fea9dc99b2b96f3d74",
+  "closureSha256": "de05bf82c545fa5f2177e44dd5e969beb0e1de82d52c55dea2d8b370cfdcc5ed",
+  "files": {
+    "client/app/app.mjs": "3f554901dd3da0f5bb97e381cafa5ca71a4d5ebb",
+    "client/app/card-audio.mjs": "7cbb882437a703c2d221f88eb8298c6781bf2c5f",
+    "client/app/reveal-speak.mjs": "7dc5bd2f9335b1159f67012648e42232efa20b61",
+    "client/audio/session-preloader.mjs": "9a2c348075903be1d80cdfdd0c001fcdbcf01119",
+    "client/audio/voice-lines.mjs": "26d1d188e1ff9ba8c90825ef92d1b43f38da7c75",
+    "client/player/replica-backend.mjs": "9a8e09f5b288ed69a1b59eec9f8770c1ba729942",
+    "engine-manifest.json": "316c2b3c8fe5d57700a2b78da42a5de18960ff54"
+  }
+}

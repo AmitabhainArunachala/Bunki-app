@@ -2042,10 +2042,27 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
     expect(hits).toEqual([]);
     expect(clijFiles).toEqual(['prototypes/corridor/study-engine-adapter.mjs']);
 
+    // Keep the original boundary for the release, hosts and every vendor file.
+    // The named study import changes exactly six modules and its generated manifest.
+    // Compare every changed path, Git mode and full blob ID. Any additional edit fails.
+    const importBytes = readFileSync(join(REPO, 'tools/fixtures/shared-study-import-20261216.json'));
+    expect(createHash('sha256').update(importBytes).digest('hex')).toBe(
+      'dea20c8fd928909521b60e5875c4445e6d44031e10027d312574e83e5881c20a',
+    );
+    const approved = JSON.parse(importBytes);
+    const pin = JSON.parse(readFileSync(join(REPO, 'scripts/shared-study-pin.json'), 'utf8'));
+    expect(pin.sourceCommit).toBe(approved.sourceCommit);
+    expect(pin.closureSha256).toBe(approved.closureSha256);
     const baseDiff = execFileSync(
       'git',
       [
         'diff',
+        '--raw',
+        '--no-abbrev',
+        '--no-renames',
+        '--no-ext-diff',
+        '--no-textconv',
+        '--no-color',
         '4d93469f6b077d50bbe550063a36b9bb0c6b2bb3',
         '--',
         'release.json',
@@ -2056,7 +2073,16 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       ],
       { cwd: REPO, encoding: 'utf8' },
     );
-    expect(baseDiff).toBe('');
+    const expected = Object.entries(approved.files).map(([name, blob]) => {
+      const path = `prototypes/corridor/vendor/shared-study-engine/${name}`;
+      const before = execFileSync('git', ['rev-parse', `4d93469f6b077d50bbe550063a36b9bb0c6b2bb3:${path}`], {
+        cwd: REPO,
+        encoding: 'utf8',
+      }).trim();
+      return `:100644 100644 ${before} ${blob} M\t${path}`;
+    });
+    expect(expected).toHaveLength(7);
+    expect(baseDiff).toBe(expected.join('\n') + '\n');
 
     const runtimeLines = readFileSync(join(CORRIDOR, 'shared-study-runtime.mjs'), 'utf8')
       .trimEnd()
