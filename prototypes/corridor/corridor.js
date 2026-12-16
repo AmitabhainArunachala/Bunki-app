@@ -26845,6 +26845,17 @@ function correctDepth(node, value, now = Date.now()) {
   if (personalHost || !recordWritable()) return Promise.resolve(false);
   return commitStorePatch((latest) => correctionPatch(latest, node, value, now));
 }
+/** The word page asks once, in its footer: "Know it" is said here as known, the other two as not-yet. The answer that
+ * already stands is left as it is (pressed again, correctDepth would take it back). */
+function alsoSayDepth(node, kind) {
+  if (personalHost || !recordWritable()) return Promise.resolve(false);
+  const value = kind === 'known' ? 'known' : 'not-yet', line = document.getElementById('depth-basis');
+  const shown = line?.depthNode?.id === node.id ? line.depthNode : node, identity = encounterIdentity(shown);
+  return commitStorePatch((latest) => {
+    if (identity && latest.met?.entries?.[encounterKey(identity)]?.said?.value === value) throw declineWrite('said-already');
+    return correctionPatch(latest, shown, value, Date.now());
+  });
+}
 
 /* ----- the dot itself: one painter for every room. A word element says what it stands for in data-depth-node ({ id, seq?,
  * reading }), or is a reader token (its passage token) or a prose word (its spelling: a door that names no entry stands for
@@ -26980,7 +26991,8 @@ function renderDepthBasis(sheet, node, reading = '') {
   };
   const known = word('depth-known', '知っている', 'I know this', 'known');
   const notYet = word('depth-not-yet', 'まだ', 'Not yet', 'not-yet');
-  line.append(known, notYet);
+  line.depthNode = shown;
+  if (!studySurfaceReady()) line.append(known, notYet); // else the page's footer asks (modules/word-sheet.mjs)
   /** The line follows the confirmed record: the painter calls it after every save, in place (no node is added). */
   const refresh = () => {
     const result = wordDepth(shown);
@@ -26991,6 +27003,7 @@ function renderDepthBasis(sheet, node, reading = '') {
       (result.otherKept ? tx(' · この綴りは別の読みで保存', ' · this spelling is kept in another reading') : '');
     if (words.nodeValue !== text) words.nodeValue = text;
     for (const button of [known, notYet]) button.setAttribute('aria-pressed', String(result.said === button.dataset.said));
+    if (result.said) line.dataset.said = result.said; else delete line.dataset.said;
   };
   line.depthRefresh = refresh;
   refresh();
@@ -34962,6 +34975,7 @@ function renderWordNode(sheet, node) {
           if (!D.canonicalSheetLoaded) void ensureCanonicalSheetData({ needPartsGraph: false, rerender: true });
         },
         onFamiliarityTap: (tap) => {
+          void alsoSayDepth(node, tap.kind);
           const handleCapErr = () => {
             showReaderToast(studyEngine
               ? tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.')

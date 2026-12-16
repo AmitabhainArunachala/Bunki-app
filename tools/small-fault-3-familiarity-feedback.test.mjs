@@ -77,6 +77,7 @@ test(
     const sheet = new FakeNode('section');
     sheet.ownerDocument = document;
     const messages = [];
+    const saidToo = []; // the same answer, said to the word's depth record (corridor.js alsoSayDepth)
     const intentJournal = {
       subscribe: () => () => {},
       readDrafts: () => [],
@@ -109,6 +110,8 @@ test(
       tx: (_ja, en) => en,
       bi: () => true,
       go: () => {},
+      flowText: () => {},
+      alsoSayDepth: (node, kind) => saidToo.push([node.id, kind]),
       toSources: () => {},
       showReaderToast: (message) => messages.push(message),
       launchUngradedPracticeOnce: () => {},
@@ -149,6 +152,7 @@ test(
     );
     assert.equal(captures[0].kind, 'known');
     assert.equal(captures[0].surface, '学校');
+    assert.deepEqual(saidToo, [['学校', 'known']], 'one press is said once to the depth record too');
     const pressed = knownButton()?.attributes['aria-pressed'];
     const said = messages.some((message) => String(message).trim());
     assert(

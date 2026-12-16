@@ -728,11 +728,12 @@ async function g2Walks(walk, browser, forcedControl = null) {
     await delay(400);
     const basis = await page.evaluate(() => { const line = document.getElementById('depth-basis'); const dot = line.querySelector('.depth-dot');
       return { text: line.querySelector('.depth-basis-said')?.textContent || '', depth: dot?.dataset.depth || null, kept: dot?.dataset.kept != null,
-        words: [...line.querySelectorAll('.depth-word')].map((button) => button.textContent), painted: !!dot && getComputedStyle(dot).display !== 'none' }; });
+        words: [...line.querySelectorAll('.depth-word')].map((button) => button.textContent),
+        asked: [...document.querySelectorAll('#sheet [data-word-sheet-footer] [data-familiarity-tap]')].map((button) => button.textContent), painted: !!dot && getComputedStyle(dot).display !== 'none' }; });
     await page.screenshot({ path: resolve(evidence, `${engine}-G2-page-basis-ai.png`) });
-    check('G2.6', 'the page names the basis in one line — days met (eleven seeded and today\'s look-up), review state with present recall, never the reading the line above already shows (tighten pass, 2026-11-10) — and offers "I know this" / "Not yet"; never "mastered"',
+    check('G2.6', 'the page names the basis in one line — days met (eleven seeded and today\'s look-up), review state with present recall, never the reading the line above already shows (tighten pass, 2026-11-10) — and leaves the question to the footer, which asks it once; never "mastered"',
       /Familiar · met on 12 days/u.test(basis.text) && /in review · recall now \d+%/u.test(basis.text) && !/read だいじん/u.test(basis.text) &&
-      !/master/iu.test(basis.text) && basis.words.join('|') === 'I know this|Not yet', basis);
+      !/master/iu.test(basis.text) && basis.words.length === 0 && basis.asked.join('|') === 'Unknown|Not sure|Know it', basis);
     // the saved-words row, Today's stars, the mirror, Me
     await page.locator('#sheet-back').tap();
     await bare(page);
@@ -819,10 +820,14 @@ async function g2Walks(walk, browser, forcedControl = null) {
     await delay(400);
     await page.locator('#mini .mini-word').tap();
     await pageSettled(page);
-    await page.locator('#depth-known').click();
-    await page.waitForFunction(() => document.getElementById('depth-known')?.getAttribute('aria-pressed') === 'true', null, { timeout: 8000 });
-    await page.locator('#depth-not-yet').click();
-    await page.waitForFunction(() => document.getElementById('depth-not-yet')?.getAttribute('aria-pressed') === 'true', null, { timeout: 8000 });
+    // the page asks once, in its footer (2026-12-16): each answer is pressed there, and read back both on the footer and on
+    // the line under the reading (what met holds)
+    for (const [tap, said] of [['known', 'known'], ['unknown', 'not-yet']]) {
+      await page.locator(`#sheet [data-word-sheet-footer] [data-familiarity-tap="${tap}"]`).click();
+      await page.waitForFunction(([tap, said]) =>
+        document.querySelector(`#sheet [data-word-sheet-footer] [data-familiarity-tap="${tap}"]`)?.getAttribute('aria-pressed') === 'true' &&
+        document.getElementById('depth-basis')?.dataset.said === said, [tap, said], { timeout: 8000 });
+    }
     await delay(600);
     const after = await record(page);
     const moved = G2_SCHEDULING.filter((key) => JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null));
