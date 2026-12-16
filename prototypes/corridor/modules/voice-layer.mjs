@@ -15,7 +15,7 @@
  * corridor.js installs it beside the app (installVoiceLayer) and passes the few things it needs from the app. The
  * pairing screen and the status line stand under Settings, 筆と声 · Writing and voice. */
 import { createAudioPlayer } from './nihongo-speech/audio/speech-player.mjs';
-import { isJapaneseEnough, normaliseSpeechText, splitSentences } from './nihongo-speech/audio/speech-text.mjs';
+import { MAX_DYNAMIC_CODEPOINTS, isJapaneseEnough, normaliseSpeechText, splitSentences } from './nihongo-speech/audio/speech-text.mjs';
 import { answerReads, deckFrontVoice, reviewFrontVoice } from './card-audio.mjs';
 import { EAR_SLOW, FLOOR, applyTone, contrast, groundUp, installEar, over, rgbaOf, toneFor } from './ear.mjs';
 import { baseBoxes, createBands } from './voice-bands.mjs';
@@ -430,6 +430,78 @@ export function createArticlePractice(host) {
   return { lookup, begin, finish };
 }
 
+const PUBLIC_READER_SOURCES = new Set([
+  'bunki-original-reading-catalog', 'bunki-wp9b-reading-catalog', 'bunki-v11-reading-catalog', 'bunki-v11-historical',
+  'env.go.jp', 'ja.wikinews', 'aozorabunko-clean', 'mhlw.go.jp', 'gov-online.go.jp', 'ja.wikipedia', 'kantei.go.jp',
+  'jp.globalvoices.org', 'mext.go.jp/sports', 'mext.go.jp',
+]);
+
+/** Check the whole body across token boundaries. Fold width only here. A numbered Japanese heading can follow a dot. */
+function hasReaderContact(body) {
+  const text = normaliseSpeechText(body).normalize('NFKC');
+  return /(?:https?|mailto)\s*:|tel\s*:\s*\+?\d|:\s*\/\s*\/|[\p{L}\p{N}._%+-]\s*@\s*[\p{L}\p{N}]/iu.test(text) ||
+    /[\p{L}\p{N}]\s*\.\s*[a-z]{2,}|\p{L}\s*\.\s*\p{L}{2,}/iu.test(text) ||
+    /(?:\d{1,3}\s*\.\s*){3}\d{1,3}|(?:[\da-f]{1,4}:){7}[\da-f]{1,4}|[\da-f]::|::[\da-f]/iu.test(text) ||
+    /\d(?:[\s().\p{Pd}−ー]*\d){8}|(?<!\d)\d{3,4}[\s\p{Pd}−ー]+\d{4}/u.test(text);
+}
+
+/** A manual read needs a complete, speakable plan before the first request. */
+function manualArticleSentences(p, blocks) {
+  if (p.personal || p.imported || p.private || p.generated || ('source' in p && !PUBLIC_READER_SOURCES.has(p.source))) return [];
+  const units = [], spans = [];
+  let body = '';
+  for (const [block, rows] of blocks) {
+    if (body) body += ' ';
+    const offset = body.length;
+    for (const { node, text } of rows) {
+      const start = body.length;
+      body += text;
+      spans.push({ node, start, end: body.length });
+    }
+    const pieces = splitSentences(body.slice(offset));
+    for (const [i, { start, end, text }] of pieces.entries()) {
+      // An ideographic stop splits a heading number from the Japanese immediately following it.
+      const headingNumber = i === 0 && /^\p{Nd}+。$/u.test(text) && end === pieces[1]?.start;
+      // A mixed sentence can borrow context. A separate line without any kana or kanji cannot.
+      if (!headingNumber && !isJapaneseEnough(text, 0)) return [];
+      // Slice up to the next start so even a divider with no sentence stays with the preceding words and nodes.
+      const from = i ? offset + start : offset;
+      units.push({ block, start: units.length ? from : 0, headingNumber });
+    }
+  }
+  if (!units.length || hasReaderContact(body)) return [];
+
+  // Every choice leaves a complete suffix. Prefer staying in the paragraph, then fewer and smaller joins.
+  const best = [];
+  best[units.length] = { crossings: 0, joins: 0, extra: 0 };
+  for (let i = units.length - 1; i >= 0; i--) {
+    const choices = [];
+    let crossings = 0;
+    for (let j = i; j < units.length && j < i + 3; j++) {
+      if (j > i && units[j].block !== units[j - 1].block) crossings++;
+      const tail = best[j + 1];
+      if (!tail || units[j].headingNumber) continue;
+      const end = units[j + 1]?.start ?? body.length;
+      const text = normaliseSpeechText(body.slice(units[i].start, end));
+      const size = [...text].length;
+      if (size > MAX_DYNAMIC_CODEPOINTS) break;
+      if (!isJapaneseEnough(text) || (text.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]/gu) || []).length < 4) continue;
+      choices.push({ text, end, next: j + 1, crossings: crossings + tail.crossings, joins: j - i + tail.joins,
+        extra: (i === j ? 0 : size) + tail.extra });
+    }
+    best[i] = choices.sort((a, b) => a.crossings - b.crossings || a.joins - b.joins || a.extra - b.extra)[0];
+  }
+  if (!best[0]) return [];
+  const sentences = [];
+  for (let i = 0; i < units.length;) {
+    const { text, end, next } = best[i];
+    const els = spans.filter((span) => span.start < end && span.end > units[i].start).map((span) => span.node);
+    sentences.push({ text, els });
+    i = next;
+  }
+  return sentences;
+}
+
 export function installVoiceLayer(host) {
   const { tx, el, uiIcon } = host;
   const doc = host.document || document;
@@ -800,7 +872,7 @@ export function installVoiceLayer(host) {
   }
   /** The article's sentences as they stand on the page: the text from the article's own tokens, the place from the
    * page's words. A reading printed in brackets after a word is not said twice. */
-  function readerTokens(p) {
+  function readerTokens(p, proseOnly) {
     const root = doc.getElementById('reader');
     if (!root || !p?.tokens) return [];
     const rows = [];
@@ -808,12 +880,15 @@ export function installVoiceLayer(host) {
       if (node.dataset.readerAnnotation === 'true') continue;
       const start = Number(node.dataset.index), end = node.dataset.indexEnd !== undefined ? Number(node.dataset.indexEnd) : start;
       const text = p.tokens.slice(start, end + 1).map((token) => String(token?.s || '')).join('');
-      if (text) rows.push({ node, text, block: node.closest('p.reader-prose') || root });
+      if (!text) continue;
+      const block = node.closest('p.reader-prose');
+      if (block || !proseOnly) rows.push({ node, text, block: block || root });
     }
     return rows;
   }
   function articleSentences(p) {
-    const tokens = readerTokens(p);
+    const manual = typeof manualPassage !== 'undefined' && manualPassage;
+    const tokens = readerTokens(p, manual);
     const clips = host.narration?.(p);
     if (Array.isArray(clips) && clips.length) {
       // Recordings must cover the whole text in order. Match at the cursor so repeated words keep their places.
@@ -834,6 +909,7 @@ export function installVoiceLayer(host) {
     }
     const blocks = new Map();
     for (const row of tokens) { if (!blocks.has(row.block)) blocks.set(row.block, []); blocks.get(row.block).push(row); }
+    if (manual) return manualArticleSentences(p, blocks);
     const sentences = [];
     for (const rows of blocks.values()) {
       let joined = '';
@@ -862,7 +938,13 @@ export function installVoiceLayer(host) {
     reader.sentences = articleSentences(p);
     reader.failed = null;
     reader.halted = false;
-    if (!reader.sentences.length) { reader.failed = { pid: p.id, code: 'nothing-to-say' }; barChanged(); return; }
+    if (!reader.sentences.length) {
+      if (manualPassage && readerBusy()) readerApi.stop();
+      reader.failed = { pid: p.id, code: manualPassage ? 'recording-missing' : 'nothing-to-say' };
+      barChanged();
+      return;
+    }
+    if (manualPassage && !press && !reader.sentences[0].recorded) { barChanged(); return; }
     prime();
     const mine = {};
     const ticket = articlePractice?.begin(p);
