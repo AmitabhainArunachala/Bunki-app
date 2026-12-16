@@ -1,8 +1,12 @@
+// @vitest-environment node
+/* global process */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
+const { test } = await import(
+  process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT ? 'vitest' : 'node:test'
+);
 
 const corridorPath = resolve('prototypes/corridor/corridor.js');
 const source = readFileSync(corridorPath, 'utf8');

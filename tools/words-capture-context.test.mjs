@@ -1,7 +1,11 @@
+// @vitest-environment node
+/* global process, URL */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { test } from 'node:test';
 import { projectReadingEncounters } from '../prototypes/corridor/vendor/shared-study-engine/client/player/reading-encounters.mjs';
+const { test } = await import(
+  process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT ? 'vitest' : 'node:test'
+);
 
 const corridorSrc = readFileSync(
   new URL('../prototypes/corridor/corridor.js', import.meta.url),
