@@ -774,7 +774,8 @@ function start() {
         const e = document.querySelector(sel);
         if (!e || !e.getClientRects().length) continue;
         const q = e.getBoundingClientRect();
-        if (q.width > 0 && q.width < 120 && q.bottom > box.top && q.top < box.bottom)
+        // (a wide box is an open search field, not a button; the way to the street is a button with words on it)
+        if (q.width > 0 && q.width < (sel === '#bunki-sky-switch' ? 240 : 120) && q.bottom > box.top && q.top < box.bottom)
           out.push([q.left - box.left, q.top - box.top, q.width, q.height]);
       }
       return out;
