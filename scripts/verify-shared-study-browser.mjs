@@ -160,10 +160,25 @@ try {
     serviceWorkers: 'block',
   });
   await silenceBrowserAudio(narrowContext);
+  let fresh375Context;
   try {
-    const narrowPage = await narrowContext.newPage();
+    let narrowPage = await narrowContext.newPage();
     narrowPage.on('pageerror', (error) => receipt.errors.push(error.message));
-    for (const width of [320, 375]) {
+    let retainedAttempt;
+    for (const phase of ['fresh320', 'carry375', 'fresh375']) {
+      const width = phase === 'fresh320' ? 320 : 375;
+      if (phase === 'fresh375') {
+        await narrowPage.close();
+        fresh375Context = await browser.newContext({
+          viewport: { width: 375, height: 852 },
+          isMobile: true,
+          hasTouch: true,
+          serviceWorkers: 'block',
+        });
+        await silenceBrowserAudio(fresh375Context);
+        narrowPage = await fresh375Context.newPage();
+        narrowPage.on('pageerror', (error) => receipt.errors.push(error.message));
+      }
       await narrowPage.setViewportSize({ width, height: 852 });
       if (width === 320) {
         await narrowPage.route(
@@ -321,7 +336,7 @@ try {
         });
       }
       // Finish returns to Today and retains its resumable practice card in memory.
-      // Reload to start the independent fresh normal-review phase, preserving durable state.
+      // Reload, rather than opening a tab, preserves the in-memory attempt for carry375 continuity.
       await narrowPage.reload({ waitUntil: 'domcontentloaded' });
       await narrowPage.locator('[data-shared-study-frame]').waitFor({ timeout: 60000 });
       narrowFrame = await (
@@ -334,9 +349,37 @@ try {
       await narrowFrame.locator('select[data-interface-language]').first().selectOption('en');
       await narrowFrame.evaluate(() => bunkiSharedStudy.app.navigate('today'));
       await narrowFrame.locator('[data-start]').tap();
-      await narrowFrame.locator('[data-reveal]').tap();
+      if (phase === 'carry375') {
+        await narrowFrame.locator('[data-study=back]').waitFor();
+        assert.equal(await narrowFrame.locator('[data-reveal]').count(), 0);
+      } else {
+        await narrowFrame.locator('[data-study=front]').waitFor();
+        assert.equal(await narrowFrame.locator('[data-study=front]').count(), 1);
+        await narrowFrame.locator('[data-reveal]').tap();
+      }
       await narrowFrame.locator('[data-study=back]').waitFor();
       assert.equal(await narrowFrame.locator('[data-grade]').count(), 4);
+      assert.equal(await narrowFrame.locator('[data-grade]:enabled').count(), 4);
+      const current = await narrowFrame.evaluate(() => {
+        const current = bunkiSharedStudy.app.read().current;
+        return {
+          id: current.attempt.id,
+          taskKey: current.entry.taskKey,
+          mode: current.attempt.mode,
+          revealed: current.revealed,
+          reviews: bunkiSharedStudy.backend.readProjection().reviews.length,
+        };
+      });
+      assert.equal(current.mode, 'scored');
+      assert.equal(current.revealed, true);
+      assert.ok(current.id);
+      assert.ok(current.taskKey);
+      assert.equal(current.reviews, 0);
+      if (phase === 'fresh320') {
+        retainedAttempt = { id: current.id, taskKey: current.taskKey };
+      } else if (phase === 'carry375') {
+        assert.deepEqual({ id: current.id, taskKey: current.taskKey }, retainedAttempt);
+      }
       // Re-query on every poll: the passage node can be replaced while a
       // sample is pending, so a cached handle may read detached layout.
       const readPassage = async (multiplier) => {
@@ -410,6 +453,7 @@ try {
       'normal-and-shared-routes-have-writable-record-without-protection-banner',
     );
   } finally {
+    await fresh375Context?.close();
     await narrowContext.close();
   }
   const normalContext = await browser.newContext({
