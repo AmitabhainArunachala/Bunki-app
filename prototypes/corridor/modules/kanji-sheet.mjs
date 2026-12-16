@@ -45,6 +45,10 @@ import {
 // The Books shelf's display names, keyed by the edition id `kanji-parts.mjs` emits (DESIGN-LAW §4.1: an id is
 // never a learner's label). Each is the book's own title, with its author where the title alone does not place
 // it; the titles are the ones KANJIDIC2 documents for its dictionary references. Older ids keep their names.
+/** A radical's own code, and the code the parts' table writes the same shape with. */
+const KS_RADICAL_AS_WRITTEN = Object.freeze({
+  '⻌': '辶', 攴: '攵', 戶: '戸', 彐: '彑', 夊: '夂', 曰: '日', '⺼': '月', 食: '飠', 靑: '青', 黃: '黄', 麥: '麦', 黑: '黒', 齒: '歯',
+});
 const KS_KKLD_TITLE = Object.freeze(['講談社 漢英学習字典', "The Kodansha Kanji Learner's Dictionary"]);
 const KS_EDITION_LABELS = Object.freeze({
   'kanjidic2-classical': ['康熙部首', 'Classical radical (Kangxi)'],
@@ -1220,7 +1224,8 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
         item.append(ksEl(doc, 'span', 'reading-okuri-dot', '.'), ksEl(doc, 'span', 'reading-okuri', okuri.join('.')));
       }
       if (officialOnly.has(reading)) item.append(ksEl(doc, 'sup', 'reading-official-mark', '*'));
-      if (idx < list.length - 1) item.append(doc.createTextNode('・'));
+      // the ・ between two readings is in the text; on the page a space does its work, so none hangs at a line's end
+      if (idx < list.length - 1) item.append(ksEl(doc, 'span', 'reading-sep', '・'));
       span.append(item);
     });
     return span;
@@ -1449,8 +1454,10 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
     for (const c of inspection?.components?.components || []) addPartCandidate(c?.literal);
     for (const c of inspection?.components?.kanji_parts || []) addPartCandidate(c);
   }
-  const isRadical = (part) => part === radForm || part === radWhole;
-  if (radForm && radForm !== k.c && radWhole !== k.c && !uniqueParts.some(isRadical)) uniqueParts.unshift(radForm);
+  // the radical's table and the parts' table can write one shape under two codes (⻌ and 辶): it is one part, listed once
+  const asWritten = (c) => KS_RADICAL_AS_WRITTEN[c] || c;
+  const isRadical = (part) => part === radForm || part === radWhole || part === asWritten(radForm) || part === asWritten(radWhole);
+  if (radForm && !isRadical(k.c) && !uniqueParts.some(isRadical)) uniqueParts.unshift(asWritten(radForm));
 
   if (uniqueParts.length) {
     const partsWrap = ksEl(doc, 'div', 'kj-parts-wrap');
@@ -1459,13 +1466,16 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
     const partsRow = ksEl(doc, 'div', 'kj-parts-row');
     const inEnglish = typeof deps.bi === 'function' && deps.bi();
     let radicalNamed = false;
+    // the radical is called here what the head calls it (にんべん), not by the plain character's name (ひと)
+    const headRadical = deps.D?.radInfo?.[radicalClass?.door?.dataset.classicalRadical];
+    const headRadicalName = headRadical?.c === radWhole ? headRadical.name || '' : '';
     for (const partGlyph of uniqueParts) {
       const radical = !radicalNamed && isRadical(partGlyph);
       radicalNamed ||= radical;
       const radEntry = deps.D?.radicals?.[partGlyph];
       const kanjiEntry = deps.D?.kanji?.[partGlyph];
       const name =
-        radEntry?.name || (radical ? radInfo.radical_name_ja || deps.D?.radicals?.[radWhole]?.name : '') || '';
+        (radical && headRadicalName) || radEntry?.name || (radical ? radInfo.radical_name_ja || deps.D?.radicals?.[radWhole]?.name : '') || '';
       const gloss =
         deps.partGloss?.(null, partGlyph) ||
         (radical ? radInfo.radical_meaning_en || deps.partGloss?.(null, radWhole) : '') ||
@@ -1575,7 +1585,11 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
     });
   }
 
-  if (kanjiRel?.similarSound?.length) {
+  // a kanji that looks alike and sounds alike is one tile, which says both
+  const alike = new Set(lookalikeItems.map((item) => item.text));
+  const soundOnly = (kanjiRel?.similarSound || []).filter((item) => !alike.has(item.text));
+  const soundToo = new Set((kanjiRel?.similarSound || []).map((item) => item.text).filter((c) => alike.has(c)));
+  if (soundOnly.length) {
     const sp = kanjiRel.soundPartMeta;
     nearGroups.push({
       key: 'sound-family',
@@ -1584,7 +1598,7 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
         sp?.part ? `音の仲間（${sp.part} · ${sp.reading}）` : '音の仲間',
         sp?.part ? `Sound family · ${sp.part} ${sp.reading}` : 'Sound family',
       ),
-      items: kanjiRel.similarSound,
+      items: soundOnly,
     });
   }
 
@@ -1606,9 +1620,11 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       const info = ksEl(doc, 'span', 'kj-tile-meta');
       const topLine = [item.reading, item.gloss].filter(Boolean).join(' · ');
       if (topLine) info.append(ksEl(doc, 'span', 'kj-tile-title', topLine));
-      if (item.reason && item.reason !== item.reading) {
-        info.append(ksMarkJapanese(ksEl(doc, 'span', 'kj-tile-sub', item.reason)));
-      }
+      // the heading has named the part they share; the tile says where this one differs
+      const differs = [];
+      if (item.radical) differs.push(ksTx(deps, `部首「${item.radical}」`, `radical ${item.radical}`));
+      if (group.confusable && soundToo.has(item.text)) differs.push(ksTx(deps, '音も同じ', 'same sound'));
+      if (differs.length) info.append(ksMarkJapanese(ksEl(doc, 'span', 'kj-tile-sub', differs.join(' · '))));
       tile.append(g, info);
       tile.addEventListener('click', () => deps.go?.({ t: 'kanji', id: item.text, from: node?.from }, { invoker: tile }));
       grid.append(tile);
@@ -1740,7 +1756,16 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
   const idioms = deps.D?.idiomsByKanji?.[k.c] || [];
   if (idioms.length && typeof deps.chipsFor === 'function') {
     idiomSec.append(
-      ksEl(doc, 'h2', 'eyebrow kj-label', ksTx(deps, `熟語・慣用句 — ${idioms.length}`, `${idioms.length} idioms and set phrases`)),
+      ksEl(
+        doc,
+        'h2',
+        'eyebrow kj-label',
+        ksTx(
+          deps,
+          `熟語・慣用句 — ${idioms.length}`,
+          idioms.length === 1 ? '1 idiom or set phrase' : `${idioms.length} idioms and set phrases`,
+        ),
+      ),
     );
     const FIRST_IDIOMS = 24;
     const chipOf = (w) => ({ label: w, sub: deps.D?.idioms?.[w]?.r || '' });
