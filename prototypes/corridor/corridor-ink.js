@@ -798,6 +798,27 @@ export function paintStillFor(canvas, spec) {
   g.putImageData(sheet, 0, 0);
 }
 
+const SETTLE_MS = 600;
+/** The writing is over: the character at rest comes up over the brush's last frame, in its box and on its lattice, so a
+ * page ends on the character another page opens with. Whatever goes wrong here, that last frame simply stays (null). */
+export function settleInk(canvas, spec, { paint = paintStillFor, atOnce } = {}) {
+  try {
+    if (!canvas.isConnected) return null;
+    const still = document.createElement('canvas');
+    still.className = 'sp-ink-settled';
+    still.setAttribute('aria-hidden', 'true');
+    paint(still, { ...spec, gl2Sim: Math.max(spec.gl2Sim, canvas.width) });
+    still.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
+    still.style.borderRadius = getComputedStyle(canvas).borderRadius;
+    canvas.after(still);
+    if (!(atOnce ?? matchMedia('(prefers-reduced-motion: reduce)').matches))
+      still.animate([{ opacity: 0 }, { opacity: 1 }], { duration: SETTLE_MS, easing: 'ease-out' });
+    return still;
+  } catch {
+    return null;
+  }
+}
+
 /* ------------------------------------------------------- live engines
  * Handle contract (both backends): { kind, ondead, rewrite(), setSpeed(speed), stop() },
  * GPU adds .ready (a promise that rejects on validation failure). */
@@ -996,7 +1017,7 @@ void main(){
     max(texture(uState, suv + vec2(uPx, 0.)).b, 0.) + max(texture(uState, suv - vec2(uPx, 0.)).b, 0.) +
     max(texture(uState, suv + vec2(0., uPx)).b, 0.) + max(texture(uState, suv - vec2(0., uPx)).b, 0.));
   ink = max(ink + 0.95 * (max(st.b, 0.) - blur), 0.);
-  vec3 paper = texture(uGround, vUv).rgb;
+  vec3 paper = texture(uGround, suv).rgb;
   if (uMode == 0) {
     float a = 1. - exp(-ink * 1.8);
     a *= 0.92 + 0.08*fib;
@@ -1247,15 +1268,32 @@ export function acquireDevice() {
 
 /** Start a living-ink sheet on a FRESH canvas. Tries WebGPU (shared device),
  * falls back to WebGL2 on a replacement canvas the caller provides via
- * spec.freshCanvas(); throws only if both fail. */
-export async function startInk(canvas, spec) {
+ * spec.freshCanvas(); throws only if both fail. The writing ends in the character at
+ * rest (settleInk), gone again the moment the brush writes or the sheet stops; a caller
+ * that settles its own sheet says `settles: false`. */
+export async function startInk(canvas, asked) {
+  let still = null;
+  const clear = () => { still?.remove(); still = null; };
+  const spec = asked.settles === false ? asked : {
+    ...asked,
+    onPhase(phase) {
+      asked.onPhase?.(phase);
+      if (phase === 'done') { clear(); still = settleInk(canvas, asked); }
+    },
+  };
+  const ending = (handle) => {
+    const { rewrite, stop } = handle;
+    handle.rewrite = (opts) => { clear(); rewrite(opts); };
+    handle.stop = () => { clear(); stop(); };
+    return handle;
+  };
   const device = await acquireDevice();
   if (device) {
     let h = null;
     try {
       h = startGPU(canvas, spec, device);
       await h.ready;
-      return h;
+      return ending(h);
     } catch (e) {
       if (h) {
         try { h.stop(); } catch { /* already gone */ }
@@ -1264,5 +1302,5 @@ export async function startInk(canvas, spec) {
       canvas = spec.freshCanvas ? spec.freshCanvas() : canvas;
     }
   }
-  return startGL2(canvas, spec);
+  return ending(startGL2(canvas, spec));
 }
