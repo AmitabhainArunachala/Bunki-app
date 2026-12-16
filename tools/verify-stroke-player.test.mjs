@@ -36,7 +36,7 @@ import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseAcorn } from 'acorn';
 import { chromium } from 'playwright-core';
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   MISSING_KANJIVG_MESSAGE,
   STROKE_PLAYER_SPEEDS,
@@ -667,6 +667,123 @@ describe('3. Singleton caches, primeStrokeAtlas sharing, zero-cycle architecture
 
     const authored = readAuthoredCorridor(CORRIDOR);
     expect(authored.files.length).toBeGreaterThan(10);
+  });
+});
+
+describe('3b. The finished character over the last frame: it never outlives the sheet it ends', () => {
+  const INK = import('../prototypes/corridor/corridor-ink.js');
+  /** A stage with the brush's canvas on it, and as much of a page as settleInk asks for. */
+  const stage = ({ animate = () => {}, motion = () => ({ matches: false }) } = {}) => {
+    const on = [];
+    const node = (name) => ({
+      name,
+      style: {},
+      setAttribute: () => {},
+      animate,
+      get isConnected() {
+        return on.includes(this);
+      },
+      after(next) {
+        on.splice(on.indexOf(this) + 1, 0, next);
+      },
+      remove() {
+        if (on.includes(this)) on.splice(on.indexOf(this), 1);
+      },
+    });
+    const brush = { ...node('brush'), width: 800 };
+    Object.defineProperty(brush, 'isConnected', { get: () => on.includes(brush) });
+    on.push(brush);
+    let made = 0;
+    vi.stubGlobal('document', { createElement: () => node(`still ${(made += 1)}`) });
+    vi.stubGlobal('getComputedStyle', () => ({ borderRadius: '8px' }));
+    vi.stubGlobal('matchMedia', motion);
+    return { brush, names: () => on.map((n) => n.name), on };
+  };
+  const fail = (why) => () => {
+    throw new Error(why);
+  };
+  const paint = () => {};
+  const spec = { gl2Sim: 400 };
+  afterEach(() => vi.unstubAllGlobals());
+
+  test.each([
+    ['the page cannot animate', { animate: fail('no animate') }],
+    ['the page cannot say whether motion is reduced', { motion: fail('no matchMedia') }],
+  ])('%s: the still stands at once, and the caller holds it', async (_, missing) => {
+    const { settleInk } = await INK;
+    const { brush, names } = stage(missing);
+    const still = settleInk(brush, spec, { paint });
+    expect(names()).toEqual(['brush', 'still 1']);
+    expect(still?.name).toBe('still 1');
+    expect(still.style.cssText).toContain('pointer-events:none');
+    still.remove();
+    expect(names()).toEqual(['brush']);
+  });
+
+  test('a still that cannot be drawn leaves the last frame, and nothing of itself', async () => {
+    const { settleInk } = await INK;
+    const { brush, names, on } = stage();
+    expect(settleInk(brush, spec, { paint: fail('no 2d') })).toBe(null);
+    expect(names()).toEqual(['brush']);
+    on.length = 0;
+    expect(settleInk(brush, spec, { paint })).toBe(null);
+    expect(names()).toEqual([]);
+  });
+
+  /** A finished sheet with its handle, as startInk gives it to the page. */
+  const finished = async (missing) => {
+    const { settling, settleInk } = await INK;
+    const { brush, names, on } = stage(missing);
+    const log = [];
+    const { spec: own, tend } = settling(
+      { ...spec, onPhase: (phase) => log.push(phase) },
+      () => brush,
+      (canvas, asked) => settleInk(canvas, asked, { paint }),
+    );
+    const engine = {
+      ondead: null,
+      rewrite: () => own.onPhase('writing'),
+      stop: () => log.push(`stopped with ${names().length}`),
+    };
+    const handle = tend(engine);
+    const die = () => {
+      if (engine.ondead) engine.ondead();
+    };
+    own.onPhase('done');
+    expect(names()).toEqual(['brush', 'still 1']);
+    return { handle, die, names, on, log, own };
+  };
+
+  test.each([
+    ['with its fade', {}],
+    ['without one', { animate: fail('no animate') }],
+  ])('finished, written again, finished again %s: one still at most', async (_, missing) => {
+    const { handle, names, log, own } = await finished(missing);
+    handle.rewrite();
+    expect(names()).toEqual(['brush']);
+    own.onPhase('done');
+    expect(names()).toEqual(['brush', 'still 2']);
+    handle.stop();
+    expect(names()).toEqual(['brush']);
+    expect(log).toEqual(['done', 'writing', 'done', 'stopped with 1']);
+  });
+
+  test('a device lost at the end takes its own still away before the classic hand begins', async () => {
+    const { handle, die, names, on } = await finished();
+    const other = { name: 'another still' };
+    on.push(other);
+    const met = [];
+    handle.ondead = () => met.push(names());
+    die();
+    expect(met).toEqual([['brush', 'another still']]);
+    die();
+    expect(met.length).toBe(2);
+  });
+
+  test('a device lost before the page has an answer still clears its own still', async () => {
+    const { die, names } = await finished();
+    die();
+    expect(names()).toEqual(['brush']);
   });
 });
 

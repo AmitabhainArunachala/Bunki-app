@@ -800,23 +800,56 @@ export function paintStillFor(canvas, spec) {
 
 const SETTLE_MS = 600;
 /** The writing is over: the character at rest comes up over the brush's last frame, in its box and on its lattice, so a
- * page ends on the character another page opens with. Whatever goes wrong here, that last frame simply stays (null). */
+ * page ends on the character another page opens with. If it cannot be drawn, that last frame simply stays (null). If it
+ * cannot fade, it stands at once: whoever called always holds the still that is on the page, and can take it away. */
 export function settleInk(canvas, spec, { paint = paintStillFor, atOnce } = {}) {
+  let still = null;
   try {
     if (!canvas.isConnected) return null;
-    const still = document.createElement('canvas');
+    still = document.createElement('canvas');
     still.className = 'sp-ink-settled';
     still.setAttribute('aria-hidden', 'true');
     paint(still, { ...spec, gl2Sim: Math.max(spec.gl2Sim, canvas.width) });
-    still.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
+    still.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none';
     still.style.borderRadius = getComputedStyle(canvas).borderRadius;
     canvas.after(still);
-    if (!(atOnce ?? matchMedia('(prefers-reduced-motion: reduce)').matches))
-      still.animate([{ opacity: 0 }, { opacity: 1 }], { duration: SETTLE_MS, easing: 'ease-out' });
-    return still;
   } catch {
+    still?.remove();
     return null;
   }
+  try {
+    if (!(atOnce ?? matchMedia('(prefers-reduced-motion: reduce)').matches))
+      still.animate([{ opacity: 0 }, { opacity: 1 }], { duration: SETTLE_MS, easing: 'ease-out' });
+  } catch { /* no fade here: the character stands */ }
+  return still;
+}
+
+/** A sheet that ends in the character at rest: its spec, and the handle it is written with. The still goes the moment the
+ * brush writes again, the sheet stops, or the device dies, before the page's own answer to that. `sheet` gives the canvas
+ * written on just now (WebGL may have taken a fresh one). */
+export function settling(asked, sheet, settle = settleInk) {
+  let still = null;
+  const clear = () => { still?.remove(); still = null; };
+  return {
+    spec: {
+      ...asked,
+      onPhase(phase) {
+        asked.onPhase?.(phase);
+        if (phase === 'done') { clear(); still = settle(sheet(), asked); }
+      },
+    },
+    tend(handle) {
+      const { rewrite, stop } = handle;
+      let dead = handle.ondead;
+      handle.rewrite = (opts) => { clear(); rewrite(opts); };
+      handle.stop = () => { clear(); stop(); };
+      Object.defineProperty(handle, 'ondead', {
+        get: () => () => { clear(); dead?.(); },
+        set: (answer) => { dead = answer; },
+      });
+      return handle;
+    },
+  };
 }
 
 /* ------------------------------------------------------- live engines
@@ -1272,28 +1305,15 @@ export function acquireDevice() {
  * rest (settleInk), gone again the moment the brush writes or the sheet stops; a caller
  * that settles its own sheet says `settles: false`. */
 export async function startInk(canvas, asked) {
-  let still = null;
-  const clear = () => { still?.remove(); still = null; };
-  const spec = asked.settles === false ? asked : {
-    ...asked,
-    onPhase(phase) {
-      asked.onPhase?.(phase);
-      if (phase === 'done') { clear(); still = settleInk(canvas, asked); }
-    },
-  };
-  const ending = (handle) => {
-    const { rewrite, stop } = handle;
-    handle.rewrite = (opts) => { clear(); rewrite(opts); };
-    handle.stop = () => { clear(); stop(); };
-    return handle;
-  };
+  const { spec, tend } = asked.settles === false
+    ? { spec: asked, tend: (handle) => handle } : settling(asked, () => canvas);
   const device = await acquireDevice();
   if (device) {
     let h = null;
     try {
       h = startGPU(canvas, spec, device);
       await h.ready;
-      return ending(h);
+      return tend(h);
     } catch (e) {
       if (h) {
         try { h.stop(); } catch { /* already gone */ }
@@ -1302,5 +1322,5 @@ export async function startInk(canvas, asked) {
       canvas = spec.freshCanvas ? spec.freshCanvas() : canvas;
     }
   }
-  return ending(startGL2(canvas, spec));
+  return tend(startGL2(canvas, spec));
 }
