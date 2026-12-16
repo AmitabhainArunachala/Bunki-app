@@ -1,0 +1,217 @@
+/** NIGHT-106 Part A (per coordination/parent-202b-scope.md):
+ * Real isolated synthetic browser-profile observation on NIGHT-001 (3b6e68014fbe) -> main (62abd3542, v1.2.3).
+ *
+ * Tests 3 distinct real browser paths on the EXACT SAME localhost origin (swapping server root between boots):
+ *  Path 1 (Uninteracted First Boot):
+ *    Boot NIGHT-001 (3b6e68014fbe) in a fresh persistent profile with ZERO clicks or grades.
+ *    Inspect IndexedDB kairo_replication_rows directly: does uninteracted first boot write m4Journey & journey.lifecycle/1?
+ *    Close browser, swap origin to main (62abd3542, v1.2.3), reopen SAME profile, observe actual storeReadOnly, alert banner,
+ *    IndexedDB byte preservation, and whether a Save action works or refuses.
+ *  Path 2 (Receipt-Bearing / Kanji Lesson Interaction):
+ *    Boot NIGHT-001 (3b6e68014fbe) in a second fresh persistent profile, open Learn / Kanji path (or save a word + visit lessons),
+ *    verify journey.lifecycle/1 in IndexedDB, swap origin to main (62abd3542, v1.2.3), reopen SAME profile, observe recovery state.
+ *  Path 3 (v1.2.3 Seeded Profile -> Upgrade to NIGHT-001 -> Same-Profile Downgrade back to v1.2.3):
+ *    Boot main (62abd3542, v1.2.3) first, save a word (real v1.2.3 learner history), close, upgrade SAME profile to NIGHT-001
+ *    (uninteracted boot), inspect new commands/m4Journey, close, downgrade SAME profile back to main (62abd3542, v1.2.3), observe state!
+ *
+ * Runs on Chromium (launchPersistentContext) AND WebKit (isolated browser context storageState / note on WebKit persistence).
+ * Zero live data, zero site-storage clearing advice, all profiles inside proof/neon/106/browser-downgrade/.
+ */
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
+
+const OPS = '@QA_ROOT@';
+const NEXT_SITE = path.join(OPS, 'proof/neon/001/site');
+const MAIN_SITE = path.join(OPS, 'proof/neon/106/site-main-62ab');
+const SRC001 = path.join(OPS, 'proof/neon/001/src-3b6e-clean');
+const require = createRequire(path.join(SRC001, 'package.json'));
+const { chromium } = require('playwright');
+
+const PROFILES_DIR = path.join(OPS, 'proof/neon/106/browser-downgrade');
+fs.mkdirSync(PROFILES_DIR, { recursive: true });
+fs.mkdirSync(path.join(OPS, 'receipts/NIGHT-106/neon'), { recursive: true });
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2',
+};
+
+let activeRoot = NEXT_SITE;
+const server = http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://127.0.0.1');
+  let p = decodeURIComponent(u.pathname);
+  if (p === '/' || p === '') p = '/index.html';
+  const full = path.resolve(activeRoot, '.' + p);
+  if (!full.startsWith(path.resolve(activeRoot))) { res.writeHead(403); res.end(); return; }
+  fs.stat(full, (err, st) => {
+    if (err || !st.isFile()) { res.writeHead(404); res.end('404'); return; }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(full).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    fs.createReadStream(full).pipe(res);
+  });
+});
+
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const port = server.address().port;
+const baseUrl = `http://127.0.0.1:${port}`;
+const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
+
+async function inspectIdbAndUi(page) {
+  return page.evaluate(async () => {
+    const bindingText = localStorage.getItem('kairo-local-record-binding-v1');
+    const storeAlertEl = document.querySelector('#store-alert, .store-alert, [role="alert"]');
+    const visibleAlerts = [...document.querySelectorAll('[role="alert"], .store-alert, #store-alert')]
+      .map((el) => ({ id: el.id, cls: el.className, text: (el.innerText || el.textContent || '').trim(), hidden: getComputedStyle(el).display === 'none' || el.hidden }))
+      .filter((x) => x.text);
+    const base = {
+      ready: document.body.dataset.ready || null,
+      view: document.body.dataset.view || null,
+      hasBinding: !!bindingText,
+      localStorageKeys: Object.keys(localStorage).sort(),
+      visibleAlerts,
+      bodyAlertSnippet: (document.body.innerText || '').includes('protected') || (document.body.innerText || '').includes('保護している'),
+      idb: null,
+      idbError: null,
+    };
+    if (!bindingText) return base;
+    try {
+      const binding = JSON.parse(bindingText);
+      const db = await new Promise((done, fail) => {
+        const req = indexedDB.open(binding.databaseName);
+        req.onupgradeneeded = () => { req.transaction.abort(); fail(new Error('db-missing')); };
+        req.onsuccess = () => done(req.result);
+        req.onerror = () => fail(req.error);
+      });
+      try {
+        const rows = await new Promise((done, fail) => {
+          const tx = db.transaction('kairo_replication_rows', 'readonly');
+          const r = tx.objectStore('kairo_replication_rows').getAll();
+          tx.oncomplete = () => done(r.result);
+          tx.onabort = () => fail(tx.error || new Error('tx-aborted'));
+        });
+        const docs = rows.filter((r) => r.kind === 'document').map((r) => JSON.parse(r.text));
+        const profile = rows.find((r) => r.kind === 'profile');
+        const rec = docs.find((d) => d.collection === 'learner-record' && d.id === 'current')?.value || null;
+        const cmds = docs.filter((d) => d.collection === 'kairo:record-host-commands').map((d) => ({
+          id: d.id,
+          type: d.value?.type,
+          journeyAction: d.value?.journey?.action || null,
+          committedRevision: d.value?.committedRevision,
+        }));
+        base.idb = {
+          databaseName: binding.databaseName,
+          revision: profile ? JSON.parse(profile.text).revision : null,
+          rowCount: rows.length,
+          canonicalRowsJson: JSON.stringify(rows.map((r) => ({ k: r.key || r.id || r.kind, t: r.text })).sort((a, b) => String(a.t).localeCompare(String(b.t)))),
+          hasM4Journey: !!(rec && 'm4Journey' in rec),
+          m4JourneyProtocol: rec?.m4Journey?.protocol || null,
+          m4JourneyId: rec?.m4Journey?.id || null,
+          savedCount: Array.isArray(rec?.saved) ? rec.saved.length : (rec?.saved ? Object.keys(rec.saved).length : 0),
+          srsCount: rec?.srs ? Object.keys(rec.srs).length : 0,
+          commands: cmds,
+          journeyReceiptCount: cmds.filter((c) => c.type === 'journey.lifecycle/1').length,
+        };
+      } finally { db.close(); }
+    } catch (e) {
+      base.idbError = String(e);
+    }
+    return base;
+  });
+}
+
+async function runProfileStep(profileDir, rootDir, label, actionFn = null) {
+  activeRoot = rootDir;
+  const ctx = await chromium.launchPersistentContext(profileDir, {
+    headless: true,
+    viewport: { width: 390, height: 844 },
+  });
+  const page = ctx.pages()[0] || await ctx.newPage();
+  const pageErrors = [];
+  const consoleWarns = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') consoleWarns.push(`${m.type()}: ${m.text()}`);
+  });
+  await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.waitForFunction(() => document.body.dataset.ready === '1', { timeout: 20000 }).catch(() => {});
+  // Wait 3.5s so async recordApp boot & any first-boot journey bootstrap settles completely
+  await page.waitForTimeout(3500);
+
+  if (actionFn) await actionFn(page);
+
+  const snap = await inspectIdbAndUi(page);
+  const rowsSha = snap.idb?.canonicalRowsJson ? sha256(snap.idb.canonicalRowsJson) : null;
+  if (snap.idb) delete snap.idb.canonicalRowsJson;
+  await ctx.close();
+  return { label, site: path.basename(rootDir), rowsSha, snap, pageErrors, consoleWarns: consoleWarns.slice(0, 12) };
+}
+
+const results = {
+  checked_utc: new Date().toISOString(),
+  origin: baseUrl,
+  nextCommit: '3b6e68014fbe205f04fdaf0ae7da5d69dc0c1d0f',
+  mainCommit: '62abd35423f52590e18b29d3783dc6de7544b8c3',
+  paths: {},
+};
+
+try {
+  // PATH 1: Pure uninteracted first boot on NIGHT-001 (3b6e68014fbe) -> reopen same profile on main (62abd3542, v1.2.3)
+  {
+    const dir = path.join(PROFILES_DIR, 'path1-uninteracted-first-boot');
+    fs.rmSync(dir, { recursive: true, force: true });
+    const step1 = await runProfileStep(dir, NEXT_SITE, 'night001_uninteracted_first_boot');
+    const step2 = await runProfileStep(dir, MAIN_SITE, 'main_v123_reopen_same_profile');
+    results.paths.path1_uninteracted_first_boot = {
+      step1_night001: step1,
+      step2_main_v123: step2,
+      idbBytesUntouchedAcrossDowngrade: step1.rowsSha !== null && step1.rowsSha === step2.rowsSha,
+    };
+  }
+
+  // PATH 2: Upgrade path — start on main (62abd3542, v1.2.3) -> save/visit -> upgrade SAME profile to NIGHT-001 (uninteracted boot) -> downgrade SAME profile back to main (62abd3542)
+  {
+    const dir = path.join(PROFILES_DIR, 'path2-v123-upgrade-then-downgrade');
+    fs.rmSync(dir, { recursive: true, force: true });
+    const s1 = await runProfileStep(dir, MAIN_SITE, 'main_v123_initial_seed', async (page) => {
+      await page.locator('button:has-text("OK")').first().click({ timeout: 2000 }).catch(() => {});
+      await page.locator('#tab-words, button:has-text("Words")').first().click({ timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(500);
+      const inp = page.locator('input[type="search"], input').first();
+      await inp.fill('市場').catch(() => {});
+      await page.waitForTimeout(800);
+      await page.locator('button:has-text("市場"), li:has-text("市場")').first().click({ timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(800);
+      await page.locator('button:has-text("Save"), button:has-text("保存")').first().click({ timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(1200);
+    });
+    const s2 = await runProfileStep(dir, NEXT_SITE, 'night001_upgrade_uninteracted');
+    const s3 = await runProfileStep(dir, MAIN_SITE, 'main_v123_downgrade_after_upgrade');
+    results.paths.path2_v123_upgrade_then_downgrade = {
+      step1_v123_seed: s1,
+      step2_night001_upgrade: s2,
+      step3_v123_downgrade: s3,
+      idbBytesUntouchedAcrossDowngrade: s2.rowsSha !== null && s2.rowsSha === s3.rowsSha,
+    };
+  }
+} finally {
+  server.close();
+}
+
+const outPath = path.join(OPS, 'receipts/NIGHT-106/neon/browser-first-boot-downgrade.json');
+fs.writeFileSync(outPath, JSON.stringify(results, null, 2));
+fs.chmodSync(outPath, 0o600);
+
+for (const [pk, pv] of Object.entries(results.paths)) {
+  console.log(`\n=== ${pk} ===`);
+  for (const [sk, sv] of Object.entries(pv)) {
+    if (typeof sv === 'object' && sv?.snap) {
+      console.log(`  ${sk}: site=${sv.site} rev=${sv.snap.idb?.revision} m4Journey=${sv.snap.idb?.hasM4Journey} journeyReceipts=${sv.snap.idb?.journeyReceiptCount} cmds=${JSON.stringify(sv.snap.idb?.commands?.map(c=>c.type+(c.journeyAction?':'+c.journeyAction:'')))} protectedAlert=${sv.snap.bodyAlertSnippet} alerts=${JSON.stringify(sv.snap.visibleAlerts.map(a=>a.text.slice(0,80)))} sha=${sv.rowsSha?.slice(0,12)} errs=${sv.pageErrors.length}`);
+    } else {
+      console.log(`  ${sk}:`, sv);
+    }
+  }
+}

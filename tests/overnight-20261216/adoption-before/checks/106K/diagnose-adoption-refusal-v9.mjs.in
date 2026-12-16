@@ -1,0 +1,136 @@
+/**
+ * NIGHT-106K Diagnostic v9 · Pinpoint exact clause inside emptyRecordForAdoption / import catch
+ * on `/index.html?entry=shelf&ui=bi` (0 reloads vs 2 reloads).
+ * Read-only against proof/neon/001/site. Preserves run-v1..v8 untouched.
+ */
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, normalize, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+
+const require = createRequire('@BUNKI_TOOLS@/package.json');
+const { chromium } = require('playwright-core');
+
+const WT001 = resolve('@BUNKI_001@');
+const SITE = resolve(process.env.KAIRO_SITE_DIR || '');
+const OUT_DIR = resolve(process.env.OUT_DIR || '');
+mkdirSync(OUT_DIR, { recursive: true, mode: 0o700 });
+
+const { readAppRecordSnapshot } = await import(pathToFileURL(join(WT001, 'prototypes/corridor/tools/record-test-support.mjs')).href);
+const { visitRecord } = await import(pathToFileURL(join(WT001, 'prototypes/corridor/tools/navigation-runtime-support.mjs')).href);
+const { selectBackupFile } = await import(pathToFileURL(join(WT001, 'prototypes/corridor/tools/record-fixture-support.mjs')).href);
+
+const MIME = {
+  '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+  '.html': 'text/html', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff',
+  '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.webp': 'image/webp',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.avif': 'image/avif',
+};
+
+function startSiteServer() {
+  const server = createServer((req, res) => {
+    const href = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+    if (href === '/favicon.ico') { res.writeHead(204).end(); return; }
+    const rel = href === '/' ? 'index.html' : href.replace(/^\/+/, '');
+    const file = normalize(join(SITE, rel));
+    if (!file.startsWith(SITE) || !existsSync(file) || !statSync(file).isFile()) {
+      res.writeHead(404).end('not found'); return;
+    }
+    res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
+    res.end(readFileSync(file));
+  });
+  return new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(0, '127.0.0.1', () => ok({
+      server, origin: `http://127.0.0.1:${server.address().port}`,
+      close: () => new Promise((done) => { server.closeAllConnections?.(); server.close(done); }),
+    }));
+  });
+}
+
+const donorBackup = JSON.parse(readFileSync('@SYNTHETIC_DONOR@', 'utf8'));
+
+async function probe(browser, origin, reloadCount) {
+  const ctx = await browser.newContext({ viewport: { width: 960, height: 844 }, serviceWorkers: 'block' });
+  await ctx.route('**/*', (r) => new URL(r.request().url()).origin === origin && r.request().resourceType() !== 'media' ? r.continue() : r.abort());
+  await ctx.route('**/corridor.js', async (route) => {
+    const resp = await route.fetch();
+    let body = await resp.text();
+    const origLen = body.length;
+    body = body.replace(
+      'async function emptyRecordForAdoption(snapshot, migrationId) {',
+      'async function emptyRecordForAdoption(snapshot, migrationId) { const __diag = { docsLen: snapshot?.documents?.length, rev: snapshot?.revision, migrationId }; window.__adoptDiag = __diag;',
+    );
+    body = body.replace(
+      'if (!Array.isArray(docs) || (docs.length !== 2 &&\n    !recordControllerModule.hasOnlyFirstJourney(snapshot, migrationId, recordInstallation.binding))) return false;',
+      'if (!Array.isArray(docs) || (docs.length !== 2 && !recordControllerModule.hasOnlyFirstJourney(snapshot, migrationId, recordInstallation.binding))) { __diag.fail = "hasOnlyFirstJourney"; return false; }',
+    );
+    body = body.replace(
+      'if (!validStoreEnvelope(record) || record.v !== 1 || !Array.isArray(record.taken) || !owns(record, \'driftState\') ||\n    !Object.entries(record).every(([key, value]) => owns(empty, key) && same(value, empty[key])) ||\n    !same(archive, { version: 1, turns: [] })) return false;',
+      '{ const badKeys = Object.entries(record).filter(([k,v]) => !owns(empty, k) || !same(v, empty[k])).map(([k,v]) => ({k, actual: v, expected: empty[k]})); if (!validStoreEnvelope(record) || record.v !== 1 || !Array.isArray(record.taken) || !owns(record, "driftState") || badKeys.length || !same(archive, { version: 1, turns: [] })) { __diag.fail = "record-or-archive-diff"; __diag.badKeys = badKeys; __diag.validEnv = validStoreEnvelope(record); __diag.archiveMatch = same(archive, { version: 1, turns: [] }); return false; } }',
+    );
+    body = body.replace(
+      'snapshot.actor?.sequence !== 0 || snapshot.actor.predecessor !== null) return false;',
+      'snapshot.actor?.sequence !== 0 || snapshot.actor.predecessor !== null) { __diag.fail = "replica-or-actor"; __diag.actor = snapshot.actor; return false; }',
+    );
+    body = body.replace(
+      'try { return localEmpty() && await personalCollectionsEmptyForAdoption() && localEmpty(); }',
+      'try { const l1 = localEmpty(); const p1 = await personalCollectionsEmptyForAdoption(); const l2 = localEmpty(); __diag.localAndPersonal = { l1, p1, l2 }; if (!(l1 && p1 && l2)) __diag.fail = "local-or-personal"; return l1 && p1 && l2; }',
+    );
+    body = body.replace(
+      'if (current.status !== \'active\' || current.snapshot.revision !== preview.snapshot.revision ||\n          !(await emptyRecordForAdoption(current.snapshot, current.migrationId))) throw error;',
+      '{ const __em = await emptyRecordForAdoption(current.snapshot, current.migrationId); window.__adoptOuter = { status: current.status, curRev: current.snapshot?.revision, prevRev: preview.snapshot?.revision, em: __em }; if (current.status !== "active" || current.snapshot.revision !== preview.snapshot.revision || !__em) throw error; }',
+    );
+    body = body.replace(
+      'catch (error) {\n        // Only a version 2 journal can propose an owner for an empty browser.',
+      'catch (error) { window.__catchErr = { code: error?.code, message: error?.message, format: s?.format, version: s?.version }; // Only a version 2 journal can propose an owner for an empty browser.',
+    );
+    if (body.length === origLen) throw new Error('corridor.js instrumentation did not match!');
+    await route.fulfill({ response: resp, body });
+  });
+  await ctx.addInitScript(() => {
+    if (window.speechSynthesis) window.speechSynthesis.speak = () => {};
+    if (window.HTMLMediaElement) window.HTMLMediaElement.prototype.play = async () => {};
+  });
+  const page = await ctx.newPage();
+  await page.goto(`${origin}/index.html?entry=shelf&ui=bi`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 20000 });
+  await page.waitForTimeout(1200);
+  for (let i = 0; i < reloadCount; i += 1) {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 20000 });
+    await page.waitForTimeout(1200);
+  }
+  await visitRecord(page);
+  await page.locator('#import-file').waitFor({ state: 'attached' });
+  const prePtr = await page.evaluate(() => localStorage.getItem('kairo-local-record-binding-v1'));
+  const confirms = [];
+  page.on('dialog', async (d) => { confirms.push(d.message()); await d.accept(); });
+  await selectBackupFile(page, { name: 'donor.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(donorBackup)) });
+  await page.waitForFunction(
+    (oldPtr) => localStorage.getItem('kairo-local-record-binding-v1') !== oldPtr || !!document.querySelector('#record-portability-status')?.textContent,
+    prePtr, { timeout: 15000 },
+  );
+  const info = await page.evaluate(() => ({
+    catchErr: window.__catchErr || null,
+    adoptOuter: window.__adoptOuter || null,
+    adoptDiag: window.__adoptDiag || null,
+    status: document.querySelector('#record-portability-status')?.textContent || '',
+  }));
+  await ctx.close();
+  return { reloadCount, confirms: confirms.length, ...info };
+}
+
+const srv = await startSiteServer();
+const browser = await chromium.launch({ headless: true });
+try {
+  const r0 = await probe(browser, srv.origin, 0);
+  const r2 = await probe(browser, srv.origin, 2);
+  const out = { r0, r2 };
+  writeFileSync(join(OUT_DIR, 'diag-v9.json'), JSON.stringify(out, null, 2), { mode: 0o600 });
+  console.log('DIAG_V9', JSON.stringify(out, null, 2));
+} finally {
+  await browser.close();
+  await srv.close();
+}

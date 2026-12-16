@@ -1,0 +1,503 @@
+/**
+ * NIGHT-106K · P0 Tier 1 · Keyed Backup Reload & Untouched Fresh-Install Adoption Diagnostic
+ *
+ * Tests immutable NIGHT-001 (3b6e68014fbe, proof/neon/001/site artifactSha256 63b06148...)
+ * in BOTH Chromium (first) and WebKit (second), sequentially, muted, loopback-only, zero
+ * product or test edits, preserving all earlier NIGHT-106 receipts untouched.
+ *
+ * Directly tests:
+ *   1. Self-control keyed comparison across 5 explicit states (preExport, afterRestoreImmediate,
+ *      reload1DomReady, reload1Settled, reload2Settled) with order-independent canonical SHA-256
+ *      per top-level key of record AND archive separately, ZERO key exclusions, full command
+ *      receipt & m4Journey lifecycle provenance (generation, action, cause, retired original hash
+ *      & restoreId), distinguishing legitimate retire-generation from corruption!
+ *   2. Positive changed synthetic key detection control (mutating a non-m4Journey key MUST be
+ *      flagged in changedKeysOutsideM4Journey).
+ *   3. Untouched fresh install across Boot 1 -> Reload 1 -> Reload 2: checks revision, commands,
+ *      m4Journey, real `hasOnlyFirstJourney(snapshot, migrationId, binding)` eligibility, and
+ *      keyed diffs across reloads (directly testing Fable e81836d5 line 28 falsifier!).
+ */
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, normalize, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+
+const require = createRequire('@BUNKI_TOOLS@/package.json');
+const { chromium, webkit } = require('playwright-core');
+
+const WT001 = resolve(process.env.BUNKI_WT || '@BUNKI_001@');
+const SITE = resolve(process.env.KAIRO_SITE_DIR || '');
+const OUT_DIR = resolve(process.env.OUT_DIR || '');
+if (!SITE || !existsSync(join(SITE, 'index.html'))) throw new Error('KAIRO_SITE_DIR required');
+if (!OUT_DIR) throw new Error('OUT_DIR required');
+mkdirSync(OUT_DIR, { recursive: true, mode: 0o700 });
+
+const { readAppRecordSnapshot } = await import(pathToFileURL(join(WT001, 'prototypes/corridor/tools/record-test-support.mjs')).href);
+const { hasOnlyFirstJourney } = await import(pathToFileURL(join(SITE, 'record-controller.mjs')).href);
+const { encodeLocalJson } = await import(pathToFileURL(join(SITE, 'modules/record-core.mjs')).href);
+
+const sha = (text) => createHash('sha256').update(text).digest('hex');
+
+function canonicalValue(val) {
+  if (val === null || typeof val !== 'object') return val;
+  if (Array.isArray(val)) return val.map(canonicalValue);
+  const out = {};
+  for (const k of Object.keys(val).sort()) out[k] = canonicalValue(val[k]);
+  return out;
+}
+function canonicalSha(val) {
+  return sha(JSON.stringify(canonicalValue(val)));
+}
+
+function keyedSummary(obj) {
+  if (!obj || typeof obj !== 'object') return { keys: [], digests: {}, fullSha: canonicalSha(obj) };
+  const keys = Object.keys(obj).sort();
+  const digests = {};
+  for (const k of keys) digests[k] = canonicalSha(obj[k]);
+  return { keys, digests, fullSha: canonicalSha(obj) };
+}
+
+function diffKeyed(aSummary, bSummary) {
+  const allKeys = [...new Set([...aSummary.keys, ...bSummary.keys])].sort();
+  const added = [];
+  const removed = [];
+  const changed = [];
+  const identical = [];
+  for (const k of allKeys) {
+    const inA = Object.hasOwn(aSummary.digests, k);
+    const inB = Object.hasOwn(bSummary.digests, k);
+    if (!inA && inB) added.push(k);
+    else if (inA && !inB) removed.push(k);
+    else if (aSummary.digests[k] !== bSummary.digests[k]) changed.push(k);
+    else identical.push(k);
+  }
+  const changedOutsideM4Journey = [...added, ...removed, ...changed].filter((k) => k !== 'm4Journey');
+  return {
+    equal: added.length === 0 && removed.length === 0 && changed.length === 0,
+    added,
+    removed,
+    changed,
+    changedOutsideM4Journey,
+    identicalCount: identical.length,
+    totalKeys: allKeys.length,
+  };
+}
+
+function summarizeSnapshot(snap) {
+  const commands = (snap.documents || [])
+    .filter((d) => d.collection === 'kairo:record-host-commands')
+    .map((d) => ({
+      id: d.id,
+      type: d.value?.type ?? null,
+      beforeRevision: d.value?.beforeRevision ?? null,
+      committedRevision: d.value?.committedRevision ?? null,
+      recordSha256: d.value?.recordSha256 ?? null,
+      archiveSha256: d.value?.archiveSha256 ?? null,
+      journey: d.value?.journey ? {
+        action: d.value.journey.action ?? null,
+        journeyId: d.value.journey.journeyId ?? null,
+        generation: d.value.journey.generation ?? null,
+        rootSha256: d.value.journey.rootSha256 ?? null,
+        retiredId: d.value.journey.retiredId ?? null,
+        retiredRootSha256: d.value.journey.retiredRootSha256 ?? null,
+        restoreChangeId: d.value.journey.restoreChangeId ?? null,
+        reason: d.value.journey.reason ?? null,
+      } : null,
+    }))
+    .sort((a, b) => (a.committedRevision ?? 0) - (b.committedRevision ?? 0));
+
+  const j = snap.record?.m4Journey || null;
+  const journeyMeta = j ? {
+    id: j.id ?? null,
+    generation: j.generation ?? null,
+    revision: j.revision ?? null,
+    protocol: j.protocol ?? null,
+    dayEpoch: j.dayEpoch ?? null,
+    guardReason: j.guard?.reason ?? null,
+    rootEncodedSha256: encodeLocalJson(j).sha256,
+    lastRetired: j.lastRetired ?? null,
+    retired: j.retired ? {
+      id: j.retired.id ?? null,
+      generation: j.retired.generation ?? null,
+      rootSha256: j.retired.rootSha256 ?? j.retired.sha256 ?? null,
+      restoreChangeId: j.retired.restoreChangeId ?? j.retired.restoreId ?? null,
+      reason: j.retired.reason ?? j.retired.cause ?? null,
+      keys: Object.keys(j.retired).sort(),
+    } : null,
+  } : null;
+
+  return {
+    revision: snap.revision,
+    documentCount: (snap.documents || []).length,
+    binding: snap.installation?.binding ?? null,
+    migrationId: snap.installation?.migrationId ?? snap.migration?.id ?? snap.migrationId ?? null,
+    recordKeyed: keyedSummary(snap.record),
+    archiveKeyed: keyedSummary(snap.archive),
+    commands,
+    journeyMeta,
+  };
+}
+
+const MIME = {
+  '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+  '.html': 'text/html', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff',
+  '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.webp': 'image/webp',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.avif': 'image/avif',
+};
+
+function startSiteServer() {
+  const server = createServer((req, res) => {
+    const href = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+    if (href === '/favicon.ico') { res.writeHead(204).end(); return; }
+    const rel = href === '/' ? 'index.html' : href.replace(/^\/+/, '');
+    const file = normalize(join(SITE, rel));
+    if (!file.startsWith(SITE) || !existsSync(file) || !statSync(file).isFile()) {
+      res.writeHead(404).end('not found'); return;
+    }
+    res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
+    res.end(readFileSync(file));
+  });
+  return new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(0, '127.0.0.1', () => ok({
+      server,
+      origin: `http://127.0.0.1:${server.address().port}`,
+      close: () => new Promise((done) => { server.closeAllConnections?.(); server.close(done); }),
+    }));
+  });
+}
+
+async function waitForReady(page) {
+  await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 20000 });
+}
+
+async function waitForInitialLifecycle(page) {
+  const end = Date.now() + 12000;
+  while (Date.now() < end) {
+    const snap = await readAppRecordSnapshot(page);
+    const cmds = (snap.documents || []).filter((d) => d.collection === 'kairo:record-host-commands');
+    if (snap.revision >= 4 && cmds.length > 0) return snap;
+    await page.waitForTimeout(100);
+  }
+  throw new Error('initial journey.lifecycle/1 command not observed');
+}
+
+async function waitBoundedSettle(page, targetMinRev = null, maxMs = 2500) {
+  const start = Date.now();
+  let lastSnap = await readAppRecordSnapshot(page);
+  let lastRev = lastSnap.revision;
+  let stableSince = Date.now();
+  while (Date.now() - start < maxMs) {
+    await page.waitForTimeout(150);
+    const snap = await readAppRecordSnapshot(page);
+    if (snap.revision !== lastRev) {
+      lastRev = snap.revision;
+      lastSnap = snap;
+      stableSince = Date.now();
+    } else {
+      lastSnap = snap;
+      if (targetMinRev !== null && snap.revision >= targetMinRev && Date.now() - stableSince >= 450) {
+        return { snap, settledAtMs: Date.now() - start };
+      }
+      if (targetMinRev === null && Date.now() - stableSince >= 900) {
+        return { snap, settledAtMs: Date.now() - start };
+      }
+    }
+  }
+  return { snap: lastSnap, settledAtMs: Date.now() - start };
+}
+
+async function readMigrationIdFromIdb(page) {
+  return page.evaluate(async () => {
+    const dbs = await indexedDB.databases?.().catch(() => []) || [];
+    for (const info of dbs) {
+      if (!info?.name || !/kairo|record/i.test(info.name)) continue;
+      const val = await new Promise((resolve) => {
+        const req = indexedDB.open(info.name);
+        req.onerror = () => resolve(null);
+        req.onsuccess = () => {
+          const db = req.result;
+          const names = [...db.objectStoreNames];
+          const found = {};
+          let pending = names.length;
+          if (!pending) { db.close(); resolve(found); return; }
+          for (const storeName of names) {
+            const tx = db.transaction(storeName, 'readonly');
+            const getAll = tx.objectStore(storeName).getAll();
+            getAll.onsuccess = () => {
+              found[storeName] = getAll.result;
+              if (--pending === 0) { db.close(); resolve(found); }
+            };
+            getAll.onerror = () => { if (--pending === 0) { db.close(); resolve(found); } };
+          }
+        };
+      });
+      if (val) {
+        for (const rows of Object.values(val)) {
+          for (const r of rows || []) {
+            if (r?.migrationId) return r.migrationId;
+            if (r?.value?.migrationId) return r.value.migrationId;
+            if (r?.id && r?.collection === 'kairo:record-migration') return r.id;
+            if (r?.key === 'migration' && r?.value?.id) return r.value.id;
+          }
+        }
+      }
+    }
+    return null;
+  });
+}
+
+async function runEngine(engineName, browserType, origin) {
+  const browser = await browserType.launch({ headless: true });
+  const result = { engine: engineName, version: browser.version(), pageErrors: [], blocked: [] };
+  try {
+    // === PART 1: SELF-CONTROL 5-STAGE KEYED LIFECYCLE COMPARISON ===
+    {
+      const ctx = await browser.newContext({ viewport: { width: 960, height: 844 }, serviceWorkers: 'block' });
+      await ctx.route('**/*', (r) => {
+        const req = r.request();
+        if (new URL(req.url()).origin === origin && req.resourceType() !== 'media') return r.continue();
+        result.blocked.push(req.resourceType()); return r.abort();
+      });
+      await ctx.addInitScript(() => {
+        window.__noSound = 0;
+        if (window.speechSynthesis) window.speechSynthesis.speak = () => { window.__noSound++; };
+        if (window.HTMLMediaElement) window.HTMLMediaElement.prototype.play = async () => { window.__noSound++; };
+      });
+      const page = await ctx.newPage();
+      page.on('pageerror', (e) => result.pageErrors.push(String(e)));
+
+      await page.goto(`${origin}/?entry=shelf&ui=bi`, { waitUntil: 'domcontentloaded' });
+      await waitForReady(page);
+      if (!(await page.locator('#import-file').count())) await page.locator('#tray, #tab-today').click();
+      await waitForInitialLifecycle(page);
+
+      // Seed one synthetic conversation turn exactly like readback.mjs self-control
+      const seeded = await page.evaluate(() =>
+        window.__KAIRO_AI__.__seed({ surface: 'chat', role: 'user', content: 'Destination archive before confirmation.', model: 'fixture', ts: 1699900000000 }),
+      );
+      assert.equal(seeded, true);
+      const exportFile = await page.evaluate(() => window.__KAIRO_AI__.exportRecord());
+      assert.equal(typeof exportFile.text, 'string');
+      const exportedObj = JSON.parse(exportFile.text);
+      const preExportSnap = await readAppRecordSnapshot(page);
+      const preExport = summarizeSnapshot(preExportSnap);
+
+      // Deliver self-control backup via #import-file and accept exact confirm dialog
+      let dialogAccepted = false;
+      page.on('dialog', async (d) => {
+        assert.equal(d.type(), 'confirm');
+        assert.match(d.message(), /^Restore saved words, lists, notes, learning records and \d+ conversation turns/u);
+        dialogAccepted = true;
+        await d.accept();
+      });
+      await page.evaluate(() => { window.__previousImportDocument = true; });
+      await page.locator('#import-file').setInputFiles({
+        name: 'check-record.json', mimeType: 'application/json', buffer: Buffer.from(exportFile.text),
+      });
+      try {
+        await page.waitForFunction(() => !window.__previousImportDocument || !document.querySelector('#import-file')?.value, null, { timeout: 20000 });
+      } catch (e) {
+        if (!/navigation|context.+destroyed/i.test(e.message)) throw e;
+      }
+      await page.waitForFunction(
+        () => !window.__previousImportDocument || document.querySelector('#record-portability-status')?.textContent || document.querySelector('#store-alert')?.textContent,
+        null, { timeout: 14000 },
+      );
+      await waitForReady(page);
+      assert.equal(dialogAccepted, true);
+
+      // State 1: Immediately after host.restore/1
+      const afterRestoreImmediate = summarizeSnapshot(await readAppRecordSnapshot(page));
+
+      // State 2: Reload #1 at exact body.dataset.ready === '1'
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitForReady(page);
+      const reload1DomReady = summarizeSnapshot(await readAppRecordSnapshot(page));
+
+      // State 3: Reload #1 bounded settled (waiting for async void adoptJourney() -> retire-generation!)
+      const r1Settle = await waitBoundedSettle(page, afterRestoreImmediate.revision + 1, 3000);
+      const reload1Settled = summarizeSnapshot(r1Settle.snap);
+
+      // State 4: Reload #2 bounded settled (must stay stable, proving retirement is one-shot, not infinite!)
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitForReady(page);
+      const r2Settle = await waitBoundedSettle(page, null, 2000);
+      const reload2Settled = summarizeSnapshot(r2Settle.snap);
+
+      const exportedRecordKeyed = keyedSummary(exportedObj.record);
+      const exportedArchiveKeyed = keyedSummary(exportedObj.archive);
+
+      // Verify restore command ID matches retired provenance if retirement occurred
+      const restoreCmd = reload1Settled.commands.find((c) => c.type === 'host.restore/1');
+      const retireCmd = reload1Settled.commands.find((c) => c.type === 'journey.lifecycle/1' && c.committedRevision > (restoreCmd?.committedRevision ?? 0));
+
+      result.selfControl = {
+        exportedTopLevelKeys: exportedRecordKeyed.keys,
+        states: {
+          preExport,
+          afterRestoreImmediate,
+          reload1DomReady,
+          reload1Settled: { ...reload1Settled, settledAtMs: r1Settle.settledAtMs },
+          reload2Settled: { ...reload2Settled, settledAtMs: r2Settle.settledAtMs },
+        },
+        diffsRecord: {
+          exportedVsAfterRestoreImmediate: diffKeyed(exportedRecordKeyed, afterRestoreImmediate.recordKeyed),
+          exportedVsReload1DomReady: diffKeyed(exportedRecordKeyed, reload1DomReady.recordKeyed),
+          exportedVsReload1Settled: diffKeyed(exportedRecordKeyed, reload1Settled.recordKeyed),
+          reload1SettledVsReload2Settled: diffKeyed(reload1Settled.recordKeyed, reload2Settled.recordKeyed),
+        },
+        diffsArchive: {
+          exportedVsAfterRestoreImmediate: diffKeyed(exportedArchiveKeyed, afterRestoreImmediate.archiveKeyed),
+          exportedVsReload1DomReady: diffKeyed(exportedArchiveKeyed, reload1DomReady.archiveKeyed),
+          exportedVsReload1Settled: diffKeyed(exportedArchiveKeyed, reload1Settled.archiveKeyed),
+          reload1SettledVsReload2Settled: diffKeyed(reload1Settled.archiveKeyed, reload2Settled.archiveKeyed),
+        },
+        raceObservedBetweenDomReadyAndSettled: reload1DomReady.revision !== reload1Settled.revision,
+        restoreCommandId: restoreCmd?.id ?? null,
+        postRestoreLifecycleCommand: retireCmd ?? null,
+        retiredProvenanceCheck: retireCmd ? {
+          action: retireCmd.journey?.action ?? null,
+          retiredOriginalRootHashMatchesPreExport:
+            reload1Settled.journeyMeta?.retired?.rootSha256 === preExport.journeyMeta?.rootEncodedSha256 ||
+            retireCmd.journey?.retiredRootSha256 === preExport.journeyMeta?.rootEncodedSha256,
+          retiredRestoreIdMatchesHostRestore:
+            reload1Settled.journeyMeta?.retired?.restoreChangeId === restoreCmd?.id ||
+            retireCmd.journey?.restoreChangeId === restoreCmd?.id,
+          oldRootIdPreservedInRetired:
+            reload1Settled.journeyMeta?.retired?.id === preExport.journeyMeta?.id ||
+            retireCmd.journey?.retiredId === preExport.journeyMeta?.id,
+          newActiveRootIdDistinct: reload1Settled.journeyMeta?.id !== preExport.journeyMeta?.id,
+          newGenerationDistinct: reload1Settled.journeyMeta?.generation !== preExport.journeyMeta?.generation,
+        } : null,
+      };
+      await ctx.close();
+    }
+
+    // === PART 2: POSITIVE CHANGED SYNTHETIC KEY DETECTION CONTROL ===
+    {
+      const baseRec = result.selfControl.states.preExport.recordKeyed;
+      const mutated = {
+        keys: baseRec.keys.slice(),
+        digests: { ...baseRec.digests, taken: sha('mutated-synthetic-taken-key') },
+        fullSha: sha('mutated-full'),
+      };
+      const det = diffKeyed(baseRec, mutated);
+      assert.equal(det.equal, false);
+      assert.deepEqual(det.changedOutsideM4Journey, ['taken']);
+      result.changedSyntheticKeyControl = { detectedAsExpected: true, changedOutsideM4Journey: det.changedOutsideM4Journey };
+    }
+
+    // === PART 3: UNTOUCHED FRESH INSTALL ACROSS RELOADS + REAL emptyRecordForAdoption (FABLE L28!) ===
+    {
+      const ctx = await browser.newContext({ viewport: { width: 960, height: 844 }, serviceWorkers: 'block' });
+      await ctx.route('**/*', (r) => {
+        const req = r.request();
+        if (new URL(req.url()).origin === origin && req.resourceType() !== 'media') return r.continue();
+        result.blocked.push(req.resourceType()); return r.abort();
+      });
+      await ctx.addInitScript(() => {
+        window.__noSound = 0;
+        if (window.speechSynthesis) window.speechSynthesis.speak = () => { window.__noSound++; };
+        if (window.HTMLMediaElement) window.HTMLMediaElement.prototype.play = async () => { window.__noSound++; };
+      });
+      const page = await ctx.newPage();
+      page.on('pageerror', (e) => result.pageErrors.push(String(e)));
+
+      await page.goto(`${origin}/?entry=shelf&ui=bi`, { waitUntil: 'domcontentloaded' });
+      await waitForReady(page);
+      await waitForInitialLifecycle(page);
+      const boot1Settle = await waitBoundedSettle(page, null, 1800);
+      const boot1Snap = boot1Settle.snap;
+      const boot1Summary = summarizeSnapshot(boot1Snap);
+      const migId = boot1Summary.migrationId || (await readMigrationIdFromIdb(page));
+
+      const eligibleBoot1 = migId && boot1Snap.installation?.binding
+        ? hasOnlyFirstJourney(boot1Snap, migId, boot1Snap.installation.binding)
+        : null;
+
+      // Reload #1 untouched (0 clicks, 0 grades, 0 seeds)
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitForReady(page);
+      const reload1Settle = await waitBoundedSettle(page, null, 2000);
+      const reload1Snap = reload1Settle.snap;
+      const reload1Summary = summarizeSnapshot(reload1Snap);
+      const eligibleReload1 = migId && reload1Snap.installation?.binding
+        ? hasOnlyFirstJourney(reload1Snap, migId, reload1Snap.installation.binding)
+        : null;
+
+      // Reload #2 untouched
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitForReady(page);
+      const reload2Settle = await waitBoundedSettle(page, null, 1500);
+      const reload2Snap = reload2Settle.snap;
+      const reload2Summary = summarizeSnapshot(reload2Snap);
+      const eligibleReload2 = migId && reload2Snap.installation?.binding
+        ? hasOnlyFirstJourney(reload2Snap, migId, reload2Snap.installation.binding)
+        : null;
+
+      result.untouchedFreshInstallReload = {
+        migrationIdFound: Boolean(migId),
+        boot1: { revision: boot1Summary.revision, docCount: boot1Summary.documentCount, commands: boot1Summary.commands.map((c) => [c.type, c.beforeRevision, c.committedRevision, c.journey?.action]), hasOnlyFirstJourney: eligibleBoot1 },
+        reload1: { revision: reload1Summary.revision, docCount: reload1Summary.documentCount, commands: reload1Summary.commands.map((c) => [c.type, c.beforeRevision, c.committedRevision, c.journey?.action]), hasOnlyFirstJourney: eligibleReload1 },
+        reload2: { revision: reload2Summary.revision, docCount: reload2Summary.documentCount, commands: reload2Summary.commands.map((c) => [c.type, c.beforeRevision, c.committedRevision, c.journey?.action]), hasOnlyFirstJourney: eligibleReload2 },
+        diffRecordBoot1VsReload1: diffKeyed(boot1Summary.recordKeyed, reload1Summary.recordKeyed),
+        diffRecordBoot1VsReload2: diffKeyed(boot1Summary.recordKeyed, reload2Summary.recordKeyed),
+        diffArchiveBoot1VsReload2: diffKeyed(boot1Summary.archiveKeyed, reload2Summary.archiveKeyed),
+      };
+      await ctx.close();
+    }
+  } finally {
+    await browser.close();
+  }
+  return result;
+}
+
+const srv = await startSiteServer();
+try {
+  const chromiumRes = await runEngine('chromium', chromium, srv.origin);
+  const webkitRes = await runEngine('webkit', webkit, srv.origin);
+  const report = {
+    timestamp: new Date().toISOString(),
+    ticket: 'NIGHT-106K',
+    site: SITE,
+    engines: { chromium: chromiumRes, webkit: webkitRes },
+  };
+  writeFileSync(join(OUT_DIR, 'keyed-backup-adoption-v1.json'), JSON.stringify(report, null, 2), { mode: 0o600 });
+  const brief = (r) => ({
+    ver: r.version,
+    revs: [
+      r.selfControl.states.preExport.revision,
+      r.selfControl.states.afterRestoreImmediate.revision,
+      r.selfControl.states.reload1DomReady.revision,
+      r.selfControl.states.reload1Settled.revision,
+      r.selfControl.states.reload2Settled.revision,
+    ],
+    raceDomReadyVsSettled: r.selfControl.raceObservedBetweenDomReadyAndSettled,
+    changedOutsideM4AtR1Settled: r.selfControl.diffsRecord.exportedVsReload1Settled.changedOutsideM4Journey,
+    changedKeysAtR1Settled: r.selfControl.diffsRecord.exportedVsReload1Settled.changed,
+    r1SettledEqR2Settled: r.selfControl.diffsRecord.reload1SettledVsReload2Settled.equal,
+    archiveAllEqual: r.selfControl.diffsArchive.exportedVsReload1Settled.equal && r.selfControl.diffsArchive.reload1SettledVsReload2Settled.equal,
+    retiredProv: r.selfControl.retiredProvenanceCheck,
+    changedKeyCtrlOk: r.changedSyntheticKeyControl.detectedAsExpected,
+    freshInstallRevs: [
+      r.untouchedFreshInstallReload.boot1.revision,
+      r.untouchedFreshInstallReload.reload1.revision,
+      r.untouchedFreshInstallReload.reload2.revision,
+    ],
+    freshHasOnlyFirstJourney: [
+      r.untouchedFreshInstallReload.boot1.hasOnlyFirstJourney,
+      r.untouchedFreshInstallReload.reload1.hasOnlyFirstJourney,
+      r.untouchedFreshInstallReload.reload2.hasOnlyFirstJourney,
+    ],
+    freshRecordUnchangedAcrossReloads: r.untouchedFreshInstallReload.diffRecordBoot1VsReload2.equal,
+    pageErrors: r.pageErrors.length,
+    blocked: r.blocked.length,
+  });
+  console.log('NIGHT_106K_SUMMARY', JSON.stringify({ chromium: brief(chromiumRes), webkit: brief(webkitRes) }));
+} finally {
+  await srv.close();
+}

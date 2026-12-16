@@ -1,0 +1,284 @@
+/**
+ * NIGHT-106K Companion v7 · Side-by-side comparison of Empty-Device v2 Backup Adoption:
+ *   Case A: Fresh browser B with 0 reloads (exact verify-hfix2a flow)
+ *   Case B: Fresh browser B after 2 reloads (Fable e81836d5 falsifier)
+ * Preserves run-v1..v6 untouched. Dumps exact diagnostic fields if adoption is refused.
+ */
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, normalize, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+
+const require = createRequire('@BUNKI_TOOLS@/package.json');
+const { chromium, webkit } = require('playwright-core');
+
+const WT001 = resolve(process.env.BUNKI_WT || '@BUNKI_001@');
+const SITE = resolve(process.env.KAIRO_SITE_DIR || '');
+const OUT_DIR = resolve(process.env.OUT_DIR || '');
+mkdirSync(OUT_DIR, { recursive: true, mode: 0o700 });
+
+const { readAppRecordSnapshot } = await import(pathToFileURL(join(WT001, 'prototypes/corridor/tools/record-test-support.mjs')).href);
+const { restoreAppFixture, selectBackupFile } = await import(pathToFileURL(join(WT001, 'prototypes/corridor/tools/record-fixture-support.mjs')).href);
+const { visitRecord } = await import(pathToFileURL(join(WT001, 'prototypes/corridor/tools/navigation-runtime-support.mjs')).href);
+const { hasOnlyFirstJourney } = await import(pathToFileURL(join(SITE, 'record-controller.mjs')).href);
+
+const MIME = {
+  '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+  '.html': 'text/html', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff',
+  '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.webp': 'image/webp',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.avif': 'image/avif',
+};
+
+function startSiteServer() {
+  const server = createServer((req, res) => {
+    const href = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+    if (href === '/favicon.ico') { res.writeHead(204).end(); return; }
+    const rel = href === '/' ? 'index.html' : href.replace(/^\/+/, '');
+    const file = normalize(join(SITE, rel));
+    if (!file.startsWith(SITE) || !existsSync(file) || !statSync(file).isFile()) {
+      res.writeHead(404).end('not found'); return;
+    }
+    res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
+    res.end(readFileSync(file));
+  });
+  return new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(0, '127.0.0.1', () => ok({
+      server, origin: `http://127.0.0.1:${server.address().port}`,
+      close: () => new Promise((done) => { server.closeAllConnections?.(); server.close(done); }),
+    }));
+  });
+}
+
+function toPublicSnapshot(snap) {
+  return {
+    ...snap,
+    documents: (snap.documents || []).filter(
+      (row) => !(typeof row.collection === 'string' && row.collection.startsWith('kairo:migration')),
+    ),
+  };
+}
+
+async function waitForReady(page) {
+  await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 20000 });
+}
+
+async function waitForInitialLifecycle(page) {
+  const end = Date.now() + 12000;
+  while (Date.now() < end) {
+    const snap = await readAppRecordSnapshot(page);
+    const cmds = (snap.documents || []).filter((d) => d.collection === 'kairo:record-host-commands');
+    if (snap.revision >= 4 && cmds.length > 0) return snap;
+    await page.waitForTimeout(100);
+  }
+  throw new Error('initial journey.lifecycle/1 command not observed');
+}
+
+async function waitBoundedSettle(page, maxMs = 1500) {
+  const start = Date.now();
+  let lastSnap = await readAppRecordSnapshot(page);
+  let lastRev = lastSnap.revision;
+  let stableSince = Date.now();
+  while (Date.now() - start < maxMs) {
+    await page.waitForTimeout(150);
+    const snap = await readAppRecordSnapshot(page);
+    if (snap.revision !== lastRev) { lastRev = snap.revision; lastSnap = snap; stableSince = Date.now(); }
+    else { lastSnap = snap; if (Date.now() - stableSince >= 800) return lastSnap; }
+  }
+  return lastSnap;
+}
+
+async function readMigrationId(page) {
+  return page.evaluate(async () => {
+    const inst = JSON.parse(localStorage.getItem('kairo-local-record-binding-v1') || 'null');
+    if (!inst?.databaseName) return null;
+    const db = await new Promise((done, fail) => {
+      const req = indexedDB.open(inst.databaseName);
+      req.onsuccess = () => done(req.result);
+      req.onerror = () => fail(req.error);
+    });
+    try {
+      for (const sName of [...db.objectStoreNames]) {
+        const rows = await new Promise((done, fail) => {
+          const tx = db.transaction(sName, 'readonly');
+          const r = tx.objectStore(sName).getAll();
+          tx.oncomplete = () => done(r.result);
+          tx.onabort = () => fail(tx.error);
+        });
+        for (const row of rows) {
+          try {
+            const obj = typeof row?.text === 'string' ? JSON.parse(row.text) : row;
+            if (obj?.migrationId) return obj.migrationId;
+            if (obj?.value?.migrationId) return obj.value.migrationId;
+          } catch {}
+        }
+      }
+    } finally { db.close(); }
+    return null;
+  });
+}
+
+async function makeSyntheticJournal(page) {
+  return JSON.parse(await page.evaluate(async () => {
+    const core = await import('./modules/record-core.mjs');
+    const inst = JSON.parse(localStorage.getItem('kairo-local-record-binding-v1'));
+    const policy = { binding: inst.binding, schemaEpoch: 1, deletionEpoch: 0, mergePolicy: 'kairo-conservative-merge/1' };
+    const store = await core.IndexedDbReplicationStore.open({
+      databaseName: `n106k-donor:${crypto.randomUUID()}`,
+      policy,
+      actor: { deviceId: 'n106k-donor-device', incarnationId: crypto.randomUUID() },
+    });
+    try {
+      await store.commitLocal({
+        changeId: 'n106k-donor-note',
+        binding: policy.binding,
+        expectedRevision: (await store.snapshot()).revision,
+        occurredAt: '2026-12-16T01:00:00.000Z',
+        mutations: [],
+        operations: [{
+          dependencies: [],
+          payload: {
+            kind: 'note.version', noteId: 'n106k-note', versionId: 'n106k-note-v1', generation: null, supersedes: [],
+            segments: [{ kind: 'original', text: 'Synthetic donor v2 backup note.' }],
+          },
+        }],
+      });
+      return JSON.stringify(core.exportOperationJournal((await store.snapshot()).replica));
+    } finally { await store.close(); }
+  }));
+}
+
+async function runCase(browser, origin, donorBackup, donorBinding, reloadCount) {
+  const ctx = await browser.newContext({ viewport: { width: 960, height: 844 }, serviceWorkers: 'block' });
+  await ctx.route('**/*', (r) => new URL(r.request().url()).origin === origin && r.request().resourceType() !== 'media' ? r.continue() : r.abort());
+  await ctx.addInitScript(() => {
+    if (window.speechSynthesis) window.speechSynthesis.speak = () => {};
+    if (window.HTMLMediaElement) window.HTMLMediaElement.prototype.play = async () => {};
+  });
+  const page = await ctx.newPage();
+  const pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+
+  await page.goto(`${origin}/index.html?entry=shelf&ui=bi`, { waitUntil: 'domcontentloaded' });
+  await waitForReady(page);
+  await waitForInitialLifecycle(page);
+  await waitBoundedSettle(page, 1200);
+  const migId = await readMigrationId(page);
+  for (let i = 0; i < reloadCount; i += 1) {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForReady(page);
+    await waitBoundedSettle(page, 1200);
+  }
+  await visitRecord(page);
+  await page.locator('#import-file').waitFor({ state: 'attached' });
+  await waitForReady(page);
+
+  const preSnap = await readAppRecordSnapshot(page);
+  const preDiag = await page.evaluate(() => ({
+    lsKeys: Object.keys(localStorage).sort(),
+    ssKeys: Object.keys(sessionStorage).sort(),
+    ssDraft: sessionStorage.getItem('kairo-drafts-v1'),
+    pointer: localStorage.getItem('kairo-local-record-binding-v1'),
+  }));
+  const prePub = toPublicSnapshot(preSnap);
+  const preEligible = hasOnlyFirstJourney(prePub, migId, preSnap.installation.binding);
+
+  const confirms = [];
+  page.on('dialog', async (d) => { confirms.push(d.message()); await d.accept(); });
+  await selectBackupFile(page, {
+    name: 'donor-v2-backup.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(donorBackup)),
+  });
+  await page.waitForFunction(
+    (oldPtr) => localStorage.getItem('kairo-local-record-binding-v1') !== oldPtr ||
+      !!document.querySelector('#record-portability-status')?.textContent,
+    preDiag.pointer,
+    { timeout: 20000 },
+  );
+  await waitForReady(page);
+  const postSnap = await waitBoundedSettle(page, 1500);
+  const statusText = await page.evaluate(() => document.querySelector('#record-portability-status')?.textContent ?? '');
+  const adopted = postSnap.installation.binding.accountId === donorBinding.accountId &&
+    postSnap.installation.binding.learnerId === donorBinding.learnerId;
+  const changedKeys = [...new Set([...Object.keys(donorBackup.record), ...Object.keys(postSnap.record)])].filter(
+    (k) => JSON.stringify(donorBackup.record[k]) !== JSON.stringify(postSnap.record[k]),
+  );
+
+  await ctx.close();
+  return {
+    reloadCount,
+    preRev: preSnap.revision,
+    prePublicDocs: prePub.documents.length,
+    preHasOnlyFirstJourney: preEligible,
+    preRecordPrefsUi: { ui: preSnap.record?.ui, prefs: preSnap.record?.prefs, lang: preSnap.record?.lang },
+    preLsKeys: preDiag.lsKeys,
+    preSsKeys: preDiag.ssKeys,
+    confirmCount: confirms.length,
+    confirmMentionsAdopt: confirms.some((m) => /empty browser will adopt the backup’s learner|この空のブラウザはバックアップの学習者を引き継ぎます/u.test(m)),
+    adopted,
+    databaseRotated: postSnap.installation.databaseName !== preSnap.installation.databaseName,
+    archiveMatch: JSON.stringify(postSnap.archive) === JSON.stringify(donorBackup.archive),
+    changedKeys,
+    changedOutsideM4: changedKeys.filter((k) => k !== 'm4Journey'),
+    postRev: postSnap.revision,
+    statusText,
+    pageErrors,
+  };
+}
+
+async function runEngine(engineName, browserType, origin) {
+  const browser = await browserType.launch({ headless: true });
+  try {
+    let donorBackup; let donorBinding;
+    const ctxA = await browser.newContext({ viewport: { width: 960, height: 844 }, serviceWorkers: 'block', acceptDownloads: true });
+    await ctxA.route('**/*', (r) => new URL(r.request().url()).origin === origin && r.request().resourceType() !== 'media' ? r.continue() : r.abort());
+    await ctxA.addInitScript(() => {
+      if (window.speechSynthesis) window.speechSynthesis.speak = () => {};
+      if (window.HTMLMediaElement) window.HTMLMediaElement.prototype.play = async () => {};
+    });
+    const pA = await ctxA.newPage();
+    await pA.goto(`${origin}/index.html?entry=shelf&ui=bi`, { waitUntil: 'domcontentloaded' });
+    await waitForReady(pA);
+    await waitForInitialLifecycle(pA);
+    const initialA = await readAppRecordSnapshot(pA);
+    donorBinding = initialA.installation.binding;
+    const journal = await makeSyntheticJournal(pA);
+    const donorRecord = {
+      ...initialA.record,
+      taken: [{ t: 'word', id: '元気', ts: 1700001000000 }],
+      obslog: [[1700001000001, 'note', 'op', 'Synthetic donor note']],
+    };
+    const donorTurns = [{ id: 'n106k-turn-1', surface: 'chat', role: 'user', content: 'Synthetic donor turn', ts: 1700001000002 }];
+    await restoreAppFixture(pA, donorRecord, { archive: donorTurns, journal });
+    await waitForReady(pA);
+    await waitBoundedSettle(pA, 1500);
+    await visitRecord(pA);
+    await pA.locator('#export-store').waitFor({ state: 'visible' });
+    const dlPromise = pA.waitForEvent('download');
+    await pA.locator('#export-store').click();
+    const dl = await dlPromise;
+    const dlPath = join(OUT_DIR, `donor-v2-${engineName}.json`);
+    await dl.saveAs(dlPath);
+    donorBackup = JSON.parse(readFileSync(dlPath, 'utf8'));
+    await ctxA.close();
+
+    const zeroReloads = await runCase(browser, origin, donorBackup, donorBinding, 0);
+    const twoReloads = await runCase(browser, origin, donorBackup, donorBinding, 2);
+    return { engine: engineName, version: browser.version(), zeroReloads, twoReloads };
+  } finally {
+    await browser.close();
+  }
+}
+
+const srv = await startSiteServer();
+try {
+  const c = await runEngine('chromium', chromium, srv.origin);
+  const w = await runEngine('webkit', webkit, srv.origin);
+  const out = { timestamp: new Date().toISOString(), ticket: 'NIGHT-106K-v7-zero-vs-two-reload-adopt', site: SITE, engines: { chromium: c, webkit: w } };
+  writeFileSync(join(OUT_DIR, 'fresh-reload-adoption-v7.json'), JSON.stringify(out, null, 2), { mode: 0o600 });
+  console.log('NIGHT_106K_V7_SUMMARY', JSON.stringify(out.engines));
+} finally {
+  await srv.close();
+}

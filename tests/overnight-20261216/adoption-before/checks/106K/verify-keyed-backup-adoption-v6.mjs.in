@@ -1,0 +1,330 @@
+/**
+ * NIGHT-106K Companion v6 · Exact `publicSnapshot` `hasOnlyFirstJourney` Proof Across Boot 1 -> Reload 1 -> Reload 2
+ * + Real Foreign-Owner v2 Backup Adoption via `#import-file` After Reload #2 (Fable e81836d5 line 28 falsifier).
+ *
+ * Preserves run-v1..v5 100% untouched. Logs exact confirm dialog text & status before assertions.
+ */
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, normalize, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+
+const require = createRequire('@BUNKI_TOOLS@/package.json');
+const { chromium, webkit } = require('playwright-core');
+
+const WT001 = resolve(process.env.BUNKI_WT || '@BUNKI_001@');
+const SITE = resolve(process.env.KAIRO_SITE_DIR || '');
+const OUT_DIR = resolve(process.env.OUT_DIR || '');
+if (!SITE || !existsSync(join(SITE, 'index.html'))) throw new Error('KAIRO_SITE_DIR required');
+if (!OUT_DIR) throw new Error('OUT_DIR required');
+mkdirSync(OUT_DIR, { recursive: true, mode: 0o700 });
+
+const { readAppRecordSnapshot } = await import(pathToFileURL(join(WT001, 'prototypes/corridor/tools/record-test-support.mjs')).href);
+const { restoreAppFixture } = await import(pathToFileURL(join(WT001, 'prototypes/corridor/tools/record-fixture-support.mjs')).href);
+const { visitRecord } = await import(pathToFileURL(join(WT001, 'prototypes/corridor/tools/navigation-runtime-support.mjs')).href);
+const { hasOnlyFirstJourney } = await import(pathToFileURL(join(SITE, 'record-controller.mjs')).href);
+
+const MIME = {
+  '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+  '.html': 'text/html', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff',
+  '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.webp': 'image/webp',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.avif': 'image/avif',
+};
+
+function startSiteServer() {
+  const server = createServer((req, res) => {
+    const href = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+    if (href === '/favicon.ico') { res.writeHead(204).end(); return; }
+    const rel = href === '/' ? 'index.html' : href.replace(/^\/+/, '');
+    const file = normalize(join(SITE, rel));
+    if (!file.startsWith(SITE) || !existsSync(file) || !statSync(file).isFile()) {
+      res.writeHead(404).end('not found'); return;
+    }
+    res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
+    res.end(readFileSync(file));
+  });
+  return new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(0, '127.0.0.1', () => ok({
+      server, origin: `http://127.0.0.1:${server.address().port}`,
+      close: () => new Promise((done) => { server.closeAllConnections?.(); server.close(done); }),
+    }));
+  });
+}
+
+function toPublicSnapshot(snap) {
+  return {
+    ...snap,
+    documents: (snap.documents || []).filter(
+      (row) => !(typeof row.collection === 'string' && row.collection.startsWith('kairo:migration')),
+    ),
+  };
+}
+
+async function waitForReady(page) {
+  await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 20000 });
+}
+
+async function waitForInitialLifecycle(page) {
+  const end = Date.now() + 12000;
+  while (Date.now() < end) {
+    const snap = await readAppRecordSnapshot(page);
+    const cmds = (snap.documents || []).filter((d) => d.collection === 'kairo:record-host-commands');
+    if (snap.revision >= 4 && cmds.length > 0) return snap;
+    await page.waitForTimeout(100);
+  }
+  throw new Error('initial journey.lifecycle/1 command not observed');
+}
+
+async function waitBoundedSettle(page, maxMs = 1500) {
+  const start = Date.now();
+  let lastSnap = await readAppRecordSnapshot(page);
+  let lastRev = lastSnap.revision;
+  let stableSince = Date.now();
+  while (Date.now() - start < maxMs) {
+    await page.waitForTimeout(150);
+    const snap = await readAppRecordSnapshot(page);
+    if (snap.revision !== lastRev) { lastRev = snap.revision; lastSnap = snap; stableSince = Date.now(); }
+    else { lastSnap = snap; if (Date.now() - stableSince >= 800) return lastSnap; }
+  }
+  return lastSnap;
+}
+
+async function readMigrationId(page) {
+  return page.evaluate(async () => {
+    const inst = JSON.parse(localStorage.getItem('kairo-local-record-binding-v1') || 'null');
+    if (!inst?.databaseName) return null;
+    const db = await new Promise((done, fail) => {
+      const req = indexedDB.open(inst.databaseName);
+      req.onsuccess = () => done(req.result);
+      req.onerror = () => fail(req.error);
+    });
+    try {
+      for (const sName of [...db.objectStoreNames]) {
+        const rows = await new Promise((done, fail) => {
+          const tx = db.transaction(sName, 'readonly');
+          const r = tx.objectStore(sName).getAll();
+          tx.oncomplete = () => done(r.result);
+          tx.onabort = () => fail(tx.error);
+        });
+        for (const row of rows) {
+          try {
+            const obj = typeof row?.text === 'string' ? JSON.parse(row.text) : row;
+            if (obj?.migrationId) return obj.migrationId;
+            if (obj?.value?.migrationId) return obj.value.migrationId;
+          } catch { /* ignore */ }
+        }
+      }
+    } finally { db.close(); }
+    return null;
+  });
+}
+
+async function makeSyntheticJournal(page) {
+  return JSON.parse(await page.evaluate(async () => {
+    const core = await import('./modules/record-core.mjs');
+    const inst = JSON.parse(localStorage.getItem('kairo-local-record-binding-v1'));
+    const policy = { binding: inst.binding, schemaEpoch: 1, deletionEpoch: 0, mergePolicy: 'kairo-conservative-merge/1' };
+    const store = await core.IndexedDbReplicationStore.open({
+      databaseName: `n106k-donor:${crypto.randomUUID()}`,
+      policy,
+      actor: { deviceId: 'n106k-donor-device', incarnationId: crypto.randomUUID() },
+    });
+    try {
+      await store.commitLocal({
+        changeId: 'n106k-donor-note',
+        binding: policy.binding,
+        expectedRevision: (await store.snapshot()).revision,
+        occurredAt: '2026-12-16T01:00:00.000Z',
+        mutations: [],
+        operations: [{
+          dependencies: [],
+          payload: {
+            kind: 'note.version', noteId: 'n106k-note', versionId: 'n106k-note-v1', generation: null, supersedes: [],
+            segments: [{ kind: 'original', text: 'Synthetic donor v2 backup note for post-reload adoption.' }],
+          },
+        }],
+      });
+      return JSON.stringify(core.exportOperationJournal((await store.snapshot()).replica));
+    } finally { await store.close(); }
+  }));
+}
+
+async function runEngine(engineName, browserType, origin) {
+  const browser = await browserType.launch({ headless: true });
+  const res = { engine: engineName, version: browser.version(), pageErrors: [], blocked: [] };
+  try {
+    // 1. Donor Browser A creates a real v2 backup with journal.scope bound to Donor A!
+    let donorBackup;
+    let donorBinding;
+    {
+      const ctxA = await browser.newContext({ viewport: { width: 960, height: 844 }, serviceWorkers: 'block', acceptDownloads: true });
+      await ctxA.route('**/*', (r) => new URL(r.request().url()).origin === origin && r.request().resourceType() !== 'media' ? r.continue() : r.abort());
+      await ctxA.addInitScript(() => {
+        if (window.speechSynthesis) window.speechSynthesis.speak = () => {};
+        if (window.HTMLMediaElement) window.HTMLMediaElement.prototype.play = async () => {};
+      });
+      const pA = await ctxA.newPage();
+      await pA.goto(`${origin}/?entry=shelf&ui=bi`, { waitUntil: 'domcontentloaded' });
+      await waitForReady(pA);
+      await waitForInitialLifecycle(pA);
+      const initialA = await readAppRecordSnapshot(pA);
+      donorBinding = initialA.installation.binding;
+      const journal = await makeSyntheticJournal(pA);
+      const donorRecord = {
+        ...initialA.record,
+        taken: [{ t: 'word', id: '元気', ts: 1700001000000 }],
+        obslog: [[1700001000001, 'note', 'op', 'Synthetic donor note']],
+      };
+      const donorTurns = [{ id: 'n106k-turn-1', surface: 'chat', role: 'user', content: 'Synthetic donor turn', ts: 1700001000002 }];
+      await restoreAppFixture(pA, donorRecord, { archive: donorTurns, journal });
+      await waitForReady(pA);
+      await waitBoundedSettle(pA, 1500);
+      await visitRecord(pA);
+      await pA.locator('#export-store').waitFor({ state: 'visible' });
+      const dlPromise = pA.waitForEvent('download');
+      await pA.locator('#export-store').click();
+      const dl = await dlPromise;
+      const dlPath = join(OUT_DIR, `donor-v2-${engineName}.json`);
+      await dl.saveAs(dlPath);
+      donorBackup = JSON.parse(readFileSync(dlPath, 'utf8'));
+      assert.equal(donorBackup.version, 2, 'donor backup must be v2');
+      assert.equal(donorBackup.journal?.operations?.length, 1, 'donor backup must carry v2 journal');
+      await ctxA.close();
+    }
+
+    // 2. Untouched Fresh Browser B: Boot 1 -> Reload 1 -> Reload 2 -> Check publicSnapshot hasOnlyFirstJourney -> Adopt Donor v2 via #import-file!
+    {
+      const ctxB = await browser.newContext({ viewport: { width: 960, height: 844 }, serviceWorkers: 'block' });
+      await ctxB.route('**/*', (r) => {
+        const req = r.request();
+        if (new URL(req.url()).origin === origin && req.resourceType() !== 'media') return r.continue();
+        res.blocked.push(req.resourceType()); return r.abort();
+      });
+      await ctxB.addInitScript(() => {
+        window.__noSound = 0;
+        if (window.speechSynthesis) window.speechSynthesis.speak = () => { window.__noSound++; };
+        if (window.HTMLMediaElement) window.HTMLMediaElement.prototype.play = async () => { window.__noSound++; };
+      });
+      const pB = await ctxB.newPage();
+      pB.on('pageerror', (e) => res.pageErrors.push(String(e)));
+
+      await pB.goto(`${origin}/?entry=shelf&ui=bi`, { waitUntil: 'domcontentloaded' });
+      await waitForReady(pB);
+      await waitForInitialLifecycle(pB);
+      const b1 = await waitBoundedSettle(pB, 1500);
+      const migId = await readMigrationId(pB);
+      assert.ok(migId, 'migrationId must exist');
+
+      await pB.reload({ waitUntil: 'domcontentloaded' });
+      await waitForReady(pB);
+      const r1 = await waitBoundedSettle(pB, 1500);
+
+      await pB.reload({ waitUntil: 'domcontentloaded' });
+      await waitForReady(pB);
+      const r2 = await waitBoundedSettle(pB, 1500);
+
+      const pubB1 = toPublicSnapshot(b1);
+      const pubR1 = toPublicSnapshot(r1);
+      const pubR2 = toPublicSnapshot(r2);
+      const eligibleB1 = hasOnlyFirstJourney(pubB1, migId, b1.installation.binding);
+      const eligibleR1 = hasOnlyFirstJourney(pubR1, migId, r1.installation.binding);
+      const eligibleR2 = hasOnlyFirstJourney(pubR2, migId, r2.installation.binding);
+      const negRev5 = hasOnlyFirstJourney({ ...pubR2, revision: 5 }, migId, r2.installation.binding);
+      const negWrongMig = hasOnlyFirstJourney(pubR2, '00000000-0000-4000-8000-000000000000', r2.installation.binding);
+
+      assert.deepEqual([eligibleB1, eligibleR1, eligibleR2], [true, true, true], 'publicSnapshot hasOnlyFirstJourney must stay true across reloads');
+      assert.equal(negRev5, false, 'rev 5 negative control must return false');
+      assert.equal(negWrongMig, false, 'wrong migrationId negative control must return false');
+
+      // Real UI adoption AFTER Reload #2!
+      const preAdoptDb = r2.installation.databaseName;
+      const preAdoptPointer = await pB.evaluate(() => localStorage.getItem('kairo-local-record-binding-v1'));
+      await visitRecord(pB);
+      await pB.locator('#import-file').waitFor({ state: 'attached' });
+      await waitForReady(pB);
+      const preImportSnap = await readAppRecordSnapshot(pB);
+      const preImportEligible = hasOnlyFirstJourney(toPublicSnapshot(preImportSnap), migId, preImportSnap.installation.binding);
+
+      const confirmMessages = [];
+      pB.on('dialog', async (d) => {
+        confirmMessages.push(d.message());
+        await d.accept();
+      });
+      await pB.locator('#import-file').setInputFiles({
+        name: 'donor-v2-backup.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(donorBackup)),
+      });
+      await pB.waitForFunction(
+        (oldPtr) => localStorage.getItem('kairo-local-record-binding-v1') !== oldPtr ||
+          !!document.querySelector('#record-portability-status')?.textContent,
+        preAdoptPointer,
+        { timeout: 20000 },
+      );
+      await waitForReady(pB);
+      const afterAdopt = await waitBoundedSettle(pB, 1800);
+      const note = await pB.evaluate(() => ({
+        status: document.querySelector('#record-portability-status')?.textContent ?? '',
+        alertVisible: !!document.querySelector('#store-alert')?.getClientRects().length,
+      }));
+
+      const donorKeys = Object.keys(donorBackup.record).sort();
+      const postKeys = Object.keys(afterAdopt.record).sort();
+      const changedKeysAfterAdopt = [...new Set([...donorKeys, ...postKeys])].filter(
+        (k) => JSON.stringify(donorBackup.record[k]) !== JSON.stringify(afterAdopt.record[k]),
+      );
+
+      res.v6 = {
+        donorBackupVersion: donorBackup.version,
+        donorJournalOpCount: donorBackup.journal.operations.length,
+        rawDocCountsAcrossReloads: [b1.documents.length, r1.documents.length, r2.documents.length],
+        publicDocCountsAcrossReloads: [pubB1.documents.length, pubR1.documents.length, pubR2.documents.length],
+        revsAcrossReloads: [b1.revision, r1.revision, r2.revision],
+        hasOnlyFirstJourneyPublic: [eligibleB1, eligibleR1, eligibleR2],
+        preImportOnRecordTab: {
+          rev: preImportSnap.revision,
+          publicDocs: toPublicSnapshot(preImportSnap).documents.length,
+          hasOnlyFirstJourney: preImportEligible,
+        },
+        negativeControls: { rev5Rejected: negRev5 === false, wrongMigRejected: negWrongMig === false },
+        realPostReloadV2Adoption: {
+          confirmDialogCount: confirmMessages.length,
+          confirmMessages,
+          confirmMentionsAdopt: confirmMessages.some((m) => /empty browser will adopt the backup’s learner|この空のブラウザはバックアップの学習者を引き継ぎます/u.test(m)),
+          adoptedAccountMatchesDonor: afterAdopt.installation.binding.accountId === donorBinding.accountId,
+          adoptedLearnerMatchesDonor: afterAdopt.installation.binding.learnerId === donorBinding.learnerId,
+          sessionIdFresh: afterAdopt.installation.binding.sessionId !== donorBinding.sessionId,
+          databaseNameRotated: afterAdopt.installation.databaseName !== preAdoptDb,
+          archiveExactMatch: JSON.stringify(afterAdopt.archive) === JSON.stringify(donorBackup.archive),
+          changedKeysAfterAdopt,
+          changedOutsideM4: changedKeysAfterAdopt.filter((k) => k !== 'm4Journey'),
+          postAdoptRevision: afterAdopt.revision,
+          postAdoptM4RetiredPresent: Boolean(afterAdopt.record?.m4Journey?.retired),
+          alertVisible: note.alertVisible,
+          statusText: note.status,
+        },
+      };
+      await ctxB.close();
+    }
+  } finally {
+    await browser.close();
+  }
+  return res;
+}
+
+const srv = await startSiteServer();
+try {
+  const c = await runEngine('chromium', chromium, srv.origin);
+  const w = await runEngine('webkit', webkit, srv.origin);
+  const out = { timestamp: new Date().toISOString(), ticket: 'NIGHT-106K-v6-public-and-v2-adopt', site: SITE, engines: { chromium: c, webkit: w } };
+  writeFileSync(join(OUT_DIR, 'fresh-reload-adoption-v6.json'), JSON.stringify(out, null, 2), { mode: 0o600 });
+  console.log('NIGHT_106K_V6_SUMMARY', JSON.stringify({
+    chromium: { ver: c.version, ...c.v6, errs: c.pageErrors.length, blocked: c.blocked.length },
+    webkit: { ver: w.version, ...w.v6, errs: w.pageErrors.length, blocked: w.blocked.length },
+  }));
+} finally {
+  await srv.close();
+}
