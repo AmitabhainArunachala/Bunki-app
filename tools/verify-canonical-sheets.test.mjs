@@ -6,13 +6,14 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { chromium } from 'playwright-core';
+import { assertStudySuccessor } from './support/shared-study-successor.mjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
@@ -2052,7 +2053,8 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
     expect(hits).toEqual([]);
     expect(clijFiles).toEqual(['prototypes/corridor/study-engine-adapter.mjs']);
 
-    // Keep the original boundary for the release, hosts and every vendor file.
+    // The 2026-12-16 approval remains mandatory on its original import and all three hosts.
+    const historical = '7ab20f51ee1fa29f4f02da397b3ef39df187d5ee';
     // The named study import changes exactly 11 modules and its generated manifest.
     // Compare every changed path, Git mode and full blob ID. Any additional edit fails.
     const importBytes = readFileSync(
@@ -2062,7 +2064,9 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       'dba19fa51a16a154019f53f7128f85d0cf46e5bfc9151598905a15c74310b3c9',
     );
     const approved = JSON.parse(importBytes);
-    const pin = JSON.parse(readFileSync(join(REPO, 'scripts/shared-study-pin.json'), 'utf8'));
+    const gitText = (...args) =>
+      execFileSync('git', ['--no-replace-objects', ...args], { cwd: REPO, encoding: 'utf8' });
+    const pin = JSON.parse(gitText('show', historical + ':scripts/shared-study-pin.json'));
     expect(pin.sourceCommit).toBe(approved.sourceCommit);
     expect(pin.closureSha256).toBe(approved.closureSha256);
     const baseDiff = execFileSync(
@@ -2076,6 +2080,7 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         '--no-textconv',
         '--no-color',
         '4d93469f6b077d50bbe550063a36b9bb0c6b2bb3',
+        historical,
         '--',
         'release.json',
         'prototypes/corridor/vendor/',
@@ -2099,6 +2104,51 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
     });
     expect(expected).toHaveLength(12);
     expect(baseDiff).toBe(expected.join('\n') + '\n');
+
+    // Require the separately reviewed successor as a complete change, including both
+    // device-read hosts, manual sync and the reviewed Study distribution. No mixed pairs.
+    const successorBytes = readFileSync(join(REPO, 'tools/fixtures/shared-study-successor-20261217.json'));
+    expect(createHash('sha256').update(successorBytes).digest('hex')).toBe(
+      '6b954b4c502b830825b095188dfc8bb12e05e6b22f5fd668f5f75c53cdc9f065',
+    );
+    const review = JSON.parse(successorBytes);
+    expect(review.anchor).toBe(historical);
+    expect(review.changes).toHaveLength(12);
+    const currentPin = JSON.parse(readFileSync(join(REPO, 'scripts/shared-study-pin.json'), 'utf8'));
+    expect(currentPin.sourceCommit).toBe(review.sourceCommit);
+    expect(currentPin.closureSha256).toBe(review.closureSha256);
+    const scope = [
+      'release.json',
+      'prototypes/corridor/vendor/',
+      'prototypes/corridor/shared-study-boot.mjs',
+      'prototypes/corridor/shared-study-pairing.mjs',
+      'prototypes/corridor/shared-study-paired-host.mjs',
+      'scripts/shared-study-pin.json',
+      'scripts/shared-study-release.json',
+      'prototypes/corridor/contracts/learner-state/w4-engine-shape.json',
+      'prototypes/corridor/data/shared-study-content.json',
+      'tools/fixtures/shared-study-import-20261216.json',
+    ];
+    const diff = (...flags) =>
+      gitText(
+        'diff', ...flags, '--raw', '--no-abbrev', '--no-renames', '--no-ext-diff',
+        '--no-textconv', '--no-color', historical, '--', ...scope,
+      );
+    const tree = gitText('ls-tree', '-rz', historical, '--', ...scope);
+    expect(tree.split('\0')).toHaveLength(369); // 368 blobs and the final delimiter
+    assertStudySuccessor({
+      changes: review.changes,
+      tree,
+      work: diff(),
+      index: diff('--cached'),
+      others: gitText('ls-files', '--others', '-z', '--', ...scope),
+      read(path) {
+        const file = join(REPO, path);
+        const info = lstatSync(file);
+        if (!info.isFile() || info.mode & 0o111) throw new Error('Unexpected mode: ' + path);
+        return readFileSync(file);
+      },
+    });
 
     const runtimeLines = readFileSync(join(CORRIDOR, 'shared-study-runtime.mjs'), 'utf8')
       .trimEnd()
