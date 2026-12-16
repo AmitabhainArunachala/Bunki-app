@@ -737,14 +737,10 @@ function todayDeckDoor(loadPlayer, choose) {
   }
   if (candidates.length && window.__CORRIDOR_STANDALONE__ !== true) {
     void loadPlayer().then(async player => {
-      // Grammar is a deck of the shared record too: due grammar alone must find its door.
-      const decks = sharedStudyActive() ? [...candidates, { id: 'shared-grammar', ja: '文法', en: 'Grammar' }] : candidates;
-      const rows = await Promise.all(decks.map(async ({ id, ja, en }) => {
+      const rows = await Promise.all(candidates.map(async ({ id, ja, en }) => {
         try { return [id, tx(ja, en), await player.summary(id)]; }
         catch { return [id, '', null]; }
       }));
-      // The sitting starts in one deck and then walks every deck's reviews; the door names both numbers.
-      const everyDue = rows.reduce((n, [, , sum]) => n + (sum?.due || 0), 0);
       if (!button.isConnected) return;
       sitting = nextDeckSitting(rows.filter(([, , sum]) => sum?.lastReviewedAt > 0));
       if (!sitting) return;
@@ -753,8 +749,9 @@ function todayDeckDoor(loadPlayer, choose) {
       label.textContent = tx('デッキを続ける', 'Continue studying');
       const name = el('span', 'today-deck-title', title);
       button.insertBefore(name, button.lastChild);
-      if (sum.due) name.append(el('small', 'today-deck-due', everyDue > sum.due
-        ? tx(`復習 ${sum.due} 枚・全デッキで ${everyDue} 枚`, `${sum.due} due · ${everyDue} in all decks`) : tx(`復習 ${sum.due} 枚`, `${sum.due} due`)));
+      // The sitting starts in this deck and then walks the whole queue; the engine's own count names both.
+      if (sum.due) name.append(el('small', 'today-deck-due', sum.everyDue > sum.due
+        ? tx(`復習 ${sum.due} 枚・全デッキで ${sum.everyDue} 枚`, `${sum.due} due · ${sum.everyDue} in all decks`) : tx(`復習 ${sum.due} 枚`, `${sum.due} due`)));
     }).catch(() => {});
   }
   return button;

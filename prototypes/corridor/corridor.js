@@ -35032,7 +35032,7 @@ function renderWordNode(sheet, node) {
           sharedStudyActive, getCorridorStudyBridge, wordCaptureState, teacherSentence, readerTicketOwner, readerTicketOwns,
           currentAdapter: () => sharedHostState.host && sharedHostState.bridge === bridge && sharedHostState.adapter,
           settled: () => refreshWordSheet(node),
-          unavailable: why => showReaderToast(why === 'answer-open' ? tx('答えを見たままのカードがあります。先に「学ぶ」で終えてください。', 'A card with its answer open is waiting. Finish it in Learn first.') : tx('今はこのカードを開けません。', 'This card is unavailable right now.')),
+          unavailable: why => showReaderToast(why === 'card-begun' ? tx('別のカードが途中です。先に「学ぶ」で終えてください。', 'Another card is still open. Finish it in Learn first.') : why === 'card-waiting' ? tx('まだ答えていないカードがあります。後に回すなら、もう一度「学習する」を押してください。', 'Another card is waiting unanswered. To leave it for later, press Study again.') : tx('今はこのカードを開けません。', 'This card is unavailable right now.')),
           keepNavigationReturn, openDeck, isSharedDeck, moduleForSharedDeck,
         }) : undefined,
         ensureEnrichmentData: () => {
