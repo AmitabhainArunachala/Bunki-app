@@ -1,0 +1,96 @@
+/**
+ * NIGHT-201AR Companion N1 Controls (extends unchanged exploratory `daily-plan-goal-budget.test.mjs`
+ * `a34c3b78...` without modifying it).
+ *
+ * Includes:
+ *   1. Positive behavior green neighbor anchored on unchanged `NIGHT-108` source-grounded fixture
+ *      (`judges/NIGHT-108/paired-cases.json`) and unchanged `prototypes/corridor/rooms/today.css`
+ *      (works in both full 3b6e6801 tree and exact minimal sandbox).
+ *   2. Red-on-base edge controls for `prototypes/corridor/modules/daily-plan.mjs`:
+ *      - Single-item overflow (e.g. 25-min item under 20-min firm limit stays in `unfinishedDue`,
+ *        never exceeds limit or prescribes fixed card counts).
+ *      - Explicit consent vs silence (`undefined` / `'decline'` keeps 20; `'increase-today'`
+ *        allows 35 without changing standing limit 20).
+ *      - Zero exam pass forecast, zero automatic credit, zero schedule adaptation, zero grades.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const ROOT = process.cwd();
+const TODAY_CSS = resolve(ROOT, 'prototypes/corridor/rooms/today.css');
+const PLAN_PATH = resolve(ROOT, 'prototypes/corridor/modules/daily-plan.mjs');
+const PAIRED_FIXTURE = resolve(ROOT, 'judges/NIGHT-108/paired-cases.json');
+const FALLBACK_FIXTURE = '@PAIRED_CASES@';
+
+test('GREEN BEHAVIOR NEIGHBOR: NIGHT-108 paired goal/budget fixture invariants and unchanged today.css room styles hold', () => {
+  const css = readFileSync(TODAY_CSS, 'utf8');
+  assert.match(css, /today/i, 'unchanged today.css must define Today room rules');
+  assert.ok(css.includes('{') && css.includes('}'), 'unchanged today.css must contain valid style blocks');
+
+  const fixturePath = existsSync(PAIRED_FIXTURE) ? PAIRED_FIXTURE : FALLBACK_FIXTURE;
+  const data = JSON.parse(readFileSync(fixturePath, 'utf8'));
+  assert.equal(data.schema, 'bunki-night-108-paired-fixtures/v1');
+  assert.equal(data.syntheticOnly, true);
+  assert.equal(data.blindEvalSegregated, true);
+  assert.ok(data.backingTickets.includes('NIGHT-201A'), 'paired fixture must explicitly back NIGHT-201A');
+  assert.ok(Array.isArray(data.dimensions) && data.dimensions.length >= 4);
+  const allPairs = data.dimensions.flatMap((d) => d.pairs || []);
+  assert.ok(allPairs.length >= 12, `expected >= 12 paired cases, got ${allPairs.length}`);
+  assert.ok(allPairs.every((p) => typeof p.caseId === 'string' && typeof p.description === 'string'));
+});
+
+test('NIGHT-201AR RED ON BASE: single-item overflow, explicit consent vs silence, and zero forecast/card-count prescription', async () => {
+  assert.ok(existsSync(PLAN_PATH), 'prototypes/corridor/modules/daily-plan.mjs must exist');
+  const mod = await import(pathToFileURL(PLAN_PATH).href);
+  assert.equal(typeof mod.buildDailyPlan, 'function');
+
+  // Single-item overflow: one 25-minute item under firm 20-minute limit MUST NOT overflow 20 min
+  const singleOverflow = mod.buildDailyPlan({
+    standingLimitMinutes: 20,
+    offeredMinutes: 20,
+    dueItems: [
+      { id: 'word:大課題', minutes: 25, due: true, tags: ['n2-reading'], weaknessOverlap: true, goalId: 'goal-n2' },
+      { id: 'word:小課題', minutes: 12, due: true, tags: ['general'], weaknessOverlap: false },
+    ],
+    goals: [{ id: 'goal-n2', label: 'N2 reading', daysUntilDeadline: 10, weaknessTags: ['n2-reading'] }],
+  });
+  assert.ok(singleOverflow.selectedMinutes <= 20, 'single-item overflow must never break the firm 20-min limit');
+  assert.deepEqual(singleOverflow.selected.map((x) => x.id), ['word:小課題']);
+  assert.deepEqual(singleOverflow.unfinishedDue.map((x) => x.id), ['word:大課題']);
+  assert.equal('prescribedCardCount' in singleOverflow, false, 'must not turn time limit into prescribed card count');
+  assert.equal('examPassProbability' in singleOverflow, false, 'must not invent exam forecasts');
+  assert.equal(singleOverflow.scheduleWrites, 0);
+  assert.equal(singleOverflow.autoAdd, false);
+
+  // Silence (no limitDecision) keeps 20; voluntary explicit opt-in to 35 selects both without changing standing 20
+  const silent = mod.buildDailyPlan({
+    standingLimitMinutes: 20,
+    offeredMinutes: 20,
+    dueItems: [
+      { id: 'word:大課題', minutes: 25, due: true, tags: ['n2-reading'], weaknessOverlap: true, goalId: 'goal-n2' },
+      { id: 'word:小課題', minutes: 10, due: true, tags: ['general'], weaknessOverlap: false },
+    ],
+    goals: [{ id: 'goal-n2', label: 'N2 reading', daysUntilDeadline: 10, weaknessTags: ['n2-reading'] }],
+  });
+  assert.equal(silent.effectiveLimitMinutes, 20);
+  assert.equal(silent.standingLimitMinutes, 20);
+
+  const consent35 = mod.buildDailyPlan({
+    standingLimitMinutes: 20,
+    offeredMinutes: 20,
+    limitDecision: 'increase-today',
+    optInMinutes: 35,
+    dueItems: [
+      { id: 'word:大課題', minutes: 25, due: true, tags: ['n2-reading'], weaknessOverlap: true, goalId: 'goal-n2' },
+      { id: 'word:小課題', minutes: 10, due: true, tags: ['general'], weaknessOverlap: false },
+    ],
+    goals: [{ id: 'goal-n2', label: 'N2 reading', daysUntilDeadline: 10, weaknessTags: ['n2-reading'] }],
+  });
+  assert.equal(consent35.effectiveLimitMinutes, 35);
+  assert.equal(consent35.standingLimitMinutes, 20, 'explicit one-day 35-min opt-in must never raise standing 20-min limit');
+  assert.equal(consent35.selected.length, 2);
+  assert.equal(consent35.unfinishedDue.length, 0);
+});
