@@ -1,0 +1,118 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const modPath = resolve(process.cwd(), 'prototypes/corridor/modules/reader-pocket.mjs');
+const mod = await import(pathToFileURL(modPath).href);
+const {
+  createArticleBreakState,
+  recordReaderReveal,
+  evaluateArticleBreakOffer,
+  skipArticleBreakOffer,
+} = mod;
+
+test('NIGHT-104A hostile: original audio playback lines 1..170 byte-identical to pinned NIGHT-001', () => {
+  const orig = readFileSync('@BUNKI_001@/prototypes/corridor/modules/reader-pocket.mjs', 'utf8');
+  const now = readFileSync(modPath, 'utf8');
+  assert.equal(now.startsWith(orig), true, 'modified reader-pocket.mjs must strictly append without changing a single original byte');
+  assert.equal(typeof mod.createReaderMediaSession, 'function');
+});
+
+test('NIGHT-104A hostile: duplicate observationId across words, tuple dedup without ID, invalid observations, and __proto__ safety', () => {
+  const readSentences = ['  市場には魚が並ぶ。  '];
+  const s0 = createArticleBreakState({ articleId: 'art-1', totalParagraphs: 3, readSentences });
+  assert.equal(Object.isFrozen(s0), true);
+  assert.equal(Object.isFrozen(readSentences), false, 'must not freeze caller array');
+
+  // Record duplicate observationId, duplicate tuple, out-of-range paragraph, negative at, and __proto__ word
+  let s = recordReaderReveal(s0, { word: '市場', paragraphIndex: 0, at: 10, observationId: 'obs-1' });
+  s = recordReaderReveal(s, { word: '市場', paragraphIndex: 1, at: 20, observationId: 'obs-1' }); // dup id -> ignored
+  s = recordReaderReveal(s, { word: '組織', paragraphIndex: 1, at: 20, observationId: 'obs-1' }); // dup id even on diff word -> ignored
+  s = recordReaderReveal(s, { word: '市場', paragraphIndex: 3, at: 30, observationId: 'obs-oob' }); // paragraph >= total -> ignored
+  s = recordReaderReveal(s, { word: '市場', paragraphIndex: -1, at: 30 }); // negative -> ignored
+  s = recordReaderReveal(s, { word: '市場', paragraphIndex: 1, at: -5 }); // negative at -> ignored
+  s = recordReaderReveal(s, { word: '市場', paragraphIndex: 1, at: Number.NaN }); // NaN -> ignored
+  s = recordReaderReveal(s, { word: '   ', paragraphIndex: 1, at: 40 }); // blank word -> ignored
+  assert.equal(s.revealCounts['市場'], 1);
+
+  // Tuple dedup without observationId
+  s = recordReaderReveal(s, { word: '市場', paragraphIndex: 2, at: 50 });
+  s = recordReaderReveal(s, { word: '市場', paragraphIndex: 2, at: 50 }); // exact same tuple -> ignored
+  assert.equal(s.revealCounts['市場'], 2);
+
+  // __proto__ word safety
+  s = recordReaderReveal(s, { word: '__proto__', paragraphIndex: 0, at: 1 });
+  assert.equal(Object.getPrototypeOf(s.revealCounts), Object.prototype);
+  assert.equal(Object.prototype.hasOwnProperty.call(s.revealCounts, '__proto__'), true);
+
+  // Fresh candidate matching whitespace-padded readSentences text MUST be rejected even with a brand-new ID!
+  const decBlocked = evaluateArticleBreakOffer(s, {
+    atArticleEnd: true,
+    paragraphIndex: 2,
+    unreadParagraphsRemaining: 0,
+    freshSentences: [
+      { id: 'brand-new-id', word: '市場', text: '市場には魚が並ぶ。', sourceId: 'other-src' },
+      { id: 'same-art', word: '市場', text: '市場の朝は早い。', sourceId: 'art-1' },
+      { id: 'missing-word', word: '市場', text: '魚が新鮮だ。', sourceId: 'other-src' },
+    ],
+  });
+  assert.equal(decBlocked.offer, null);
+  assert.equal(decBlocked.reason, 'no-fresh-sentence');
+
+  // Genuine fresh sentence produces deterministic offer; stale skip from other article does NOT suppress it
+  const stale = skipArticleBreakOffer(s, { articleId: 'art-other', word: '市場', at: 99 });
+  assert.equal(stale.effect.stale, true);
+  assert.equal(stale.effect.applied, false);
+  assert.equal(stale.dismissedInArticle, false);
+
+  const decOk = evaluateArticleBreakOffer(stale.state, {
+    atArticleEnd: true,
+    paragraphIndex: 2,
+    unreadParagraphsRemaining: 0,
+    freshSentences: [
+      { id: 'fresh-1', word: '市場', text: '市場の朝は早い。', sourceId: 'other-src' },
+      { id: 'fresh-2', word: '市場', text: '市場で野菜を買う。', sourceId: 'other-src-2' },
+    ],
+  });
+  assert.ok(decOk.offer);
+  assert.equal(decOk.offer.sentenceId, 'fresh-1');
+  assert.equal(decOk.offer.maxOffersPerArticle, 1);
+  assert.equal(decOk.offer.optional, true);
+  assert.equal(decOk.offer.createsCard, false);
+  assert.equal(decOk.offer.createsGrade, false);
+  assert.equal(Object.isFrozen(decOk), true);
+  assert.equal(Object.isFrozen(decOk.offer), true);
+
+  // Valid skip clears ONLY this article; new article with priorHistory still eligible!
+  const skipped = skipArticleBreakOffer(stale.state, { offer: decOk.offer, at: 120 });
+  assert.equal(skipped.effect.applied, true);
+  assert.equal(skipped.effect.failureRecorded, false);
+  assert.equal(skipped.effect.gradeCreated, false);
+  assert.equal(skipped.effect.cardCreated, false);
+  assert.equal(skipped.effect.enrollmentCreated, false);
+  assert.equal(skipped.effect.banned, false);
+  assert.equal(skipped.effect.laterEligible, true);
+
+  const decAfterSkip = evaluateArticleBreakOffer(skipped.state, {
+    atArticleEnd: true,
+    paragraphIndex: 2,
+    unreadParagraphsRemaining: 0,
+    freshSentences: [{ id: 'fresh-1', word: '市場', text: '市場の朝は早い。', sourceId: 'other-src' }],
+  });
+  assert.equal(decAfterSkip.offer, null);
+  assert.equal(decAfterSkip.reason, 'skipped-in-article');
+
+  let sNext = createArticleBreakState({ articleId: 'art-2', totalParagraphs: 2, priorHistory: skipped.history });
+  assert.equal(sNext.dismissedInArticle, false, 'prior article skip must not suppress a new article');
+  sNext = recordReaderReveal(sNext, { word: '市場', paragraphIndex: 0, at: 1 });
+  sNext = recordReaderReveal(sNext, { word: '市場', paragraphIndex: 1, at: 2 });
+  const decNext = evaluateArticleBreakOffer(sNext, {
+    atArticleEnd: true,
+    paragraphIndex: 1,
+    unreadParagraphsRemaining: 0,
+    freshSentences: [{ id: 'fresh-1', word: '市場', text: '市場の朝は早い。', sourceId: 'other-src' }],
+  });
+  assert.ok(decNext.offer, 'new article must stay eligible after prior article skip');
+});
