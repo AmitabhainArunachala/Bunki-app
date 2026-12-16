@@ -65,10 +65,27 @@ export function voiceCause(code) {
   if (Object.hasOwn(VOICE_CAUSES, code)) return code;
   return Object.hasOwn(CODE_CAUSE, code) ? CODE_CAUSE[code] : 'failed';
 }
+
+// Coverage of the local preview is separate from the service's failure causes.
+export const RECORDING_SUMMARY = Object.freeze({
+  excerpt: pair('抜粋のみ', 'Excerpt only'),
+  'word-excerpt': pair('単語＋抜粋', 'Word + excerpt'),
+  word: pair('単語のみ', 'Word only'),
+  missing: pair('録音なし', 'No recording'),
+});
+const RECORDING_MISSING = pair('この部分の録音はありません。', 'No recording for this text.');
+
 /** The line for a code or cause, as [ja, en]. */
-export function voiceLine(code) {const {ja, en} = VOICE_CAUSES[voiceCause(code)]; return [ja, en];}
+export function voiceLine(code) {
+  if (code === 'recording-missing') return [...RECORDING_MISSING];
+  const {ja, en} = VOICE_CAUSES[voiceCause(code)];
+  return [ja, en];
+}
 /** The short form for a code or cause, as [ja, en]. */
-export function voiceShort(code) {return [...VOICE_CAUSES[voiceCause(code)].short];}
+export function voiceShort(code) {
+  if (code === 'recording-missing') return [...RECORDING_SUMMARY.missing];
+  return [...VOICE_CAUSES[voiceCause(code)].short];
+}
 
 /** N7 fix 1: the words while a voice is being made ready (the Mac's audio-pack mount). */
 export const VOICE_LOADING = pair('音声を読み込み中…', 'Loading the voice…');
@@ -135,6 +152,8 @@ export function earLabel(state, code = null) {
 /** Every line and word as a [ja, en] pair for the interface translator (labels set in Japanese and localised later). */
 export const voiceCopies = Object.freeze([
   ...Object.values(VOICE_CAUSES).map(({ja, en}) => pair(ja, en)),
+  RECORDING_MISSING,
+  ...Object.values(RECORDING_SUMMARY),
   ...Object.values(VOICE_WORDS),
   ...['listen', 'pause', 'resume', 'stop'].map(word => pair(...withKey(VOICE_WORDS[word]))),
   VOICE_LOADING,

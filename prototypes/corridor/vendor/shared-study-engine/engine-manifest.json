@@ -18,7 +18,7 @@
   },
   "source": {
     "repository": "nihongo-srs",
-    "commit": "401a9f812aadbb10d538761bd9e3b7884d195496",
+    "commit": "8e691cceef86cfc5c1dc9687ced69ebd5e1327ac",
     "mode": "committed",
     "changedFiles": []
   },
@@ -63,13 +63,13 @@
     },
     {
       "path": "client/app/app.css",
-      "bytes": 73489,
-      "sha256": "11af499d192567b94f1510fa5d96d445b6831a74400f69445fa570bff94b6c63"
+      "bytes": 74690,
+      "sha256": "5e8d68c2e2096098846bcee5b00d1d9af9bb030278d70589206126179df77ba2"
     },
     {
       "path": "client/app/app.mjs",
-      "bytes": 356471,
-      "sha256": "d1b7e69c9c8516b22f5fd33633bb3c2561c237497669fa1858b84767a2dc246d"
+      "bytes": 357818,
+      "sha256": "d6ca60a338e5dcd4ab9e1f072aab03d4476414a2c5eeb9b41c23f706a2b246c2"
     },
     {
       "path": "client/app/audio-pack-admission.d.mts",
@@ -138,13 +138,13 @@
     },
     {
       "path": "client/app/card-audio.mjs",
-      "bytes": 16553,
-      "sha256": "07ed2d40b15bf8e2664ff130795cd0c8fe3859f9dcb8d32ef3f7d29df1a1ef84"
+      "bytes": 17802,
+      "sha256": "cfdf8de63eb736e59854e1f99309e85ae2f03fa88e6d6fb7059e6dbfd7e835f5"
     },
     {
       "path": "client/app/card-speak-route.mjs",
-      "bytes": 3568,
-      "sha256": "a006416a5b1aaca6480f2d84697cb98a7b2d3bee0c53105bf0f6d5be1d9f5ad5"
+      "bytes": 3703,
+      "sha256": "8d4436a182f8394a709e10c27697da30a1db9d138f45c8268cf3e458f1cdf638"
     },
     {
       "path": "client/app/corpus-inventory.mjs",
@@ -1588,8 +1588,8 @@
     },
     {
       "path": "client/audio/voice-lines.mjs",
-      "bytes": 11841,
-      "sha256": "f5a075620231047193feee7bcf35774a7945e8611dd8cf06c4516e277c2914f4"
+      "bytes": 12499,
+      "sha256": "db12686a8365c9b0f7e5fe044323b82ed4db6501b75c8781b7058fc210e03dba"
     },
     {
       "path": "client/content/translation-coverage.mjs",
@@ -1832,5 +1832,5 @@
       "sha256": "adab18734248871867be9cf62fa25b58cce3f3f37a34a81e714b0b1b26e10dba"
     }
   ],
-  "closureSha256": "52a8022b7bb8adfb5d48c39d7d20f69cdcfaa456664428881721ec9c623b8c2d"
+  "closureSha256": "48837aec4301aa9111fa76067a4d13962f275e26178162577bce77fddb4b164e"
 }

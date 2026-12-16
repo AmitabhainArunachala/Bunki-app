@@ -156,6 +156,31 @@ export function readFailure({kept = false, played = false, cardClip = false} = {
   return kept && !played && cardClip ? 'clip' : 'line';
 }
 
+export function isRecordedOnly(bridge) {
+  return bridge?.web === true && typeof bridge.speak === 'function' && typeof bridge.recordedOnly?.plan === 'function';
+}
+
+/** The local index chooses the exact visible excerpts. Only an ordinary bridge may use the usual read paths. */
+export function recordedRead(session, bridge) {
+  if (!isRecordedOnly(bridge)) return null;
+  const missing = {state: 'missing', items: []};
+  if (!session) return missing;
+  try {
+    const items = bridge.recordedOnly.plan(session);
+    if (!Array.isArray(items) || !items.length) return missing;
+    let word = false, passage = false;
+    for (const {part, text, start, end} of items) {
+      if (!speakable(text) || !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start) return missing;
+      // A cloze front can only say the printed fragment, with its blank as a pause.
+      if (session.kind === 'cloze' && (part !== 'passage' || text !== blankAsPause(session.text.slice(start, end)))) return missing;
+      if (part === 'word') word = true;
+      else if (part === 'passage') passage = true;
+      else return missing;
+    }
+    return {state: word ? (passage ? 'word-excerpt' : 'word') : 'excerpt', items};
+  } catch {return missing;}
+}
+
 // The exact visible passage the paired web app may group into one recording. Cloze fronts, excerpts and word-only faces
 // must never acquire an answer here.
 function groupedPassage(entry, session, bridge) {
