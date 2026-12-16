@@ -1447,7 +1447,7 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
     btn.setAttribute('role', 'tab');
     btn.setAttribute('aria-selected', String(selected));
     btn.dataset.wordsInboxTab = id;
-    btn.append(wsEl(doc, 'span', 'ws-tab-label', wsTx(deps, ja, en)));
+    btn.append(wsProse(doc, 'span', 'ws-tab-label', wsTx(deps, ja, en), deps));
     if (count > 0) btn.append(wsEl(doc, 'span', 'ws-tab-count', String(count)));
     btn.addEventListener('click', () => {
       if (selected) return;
