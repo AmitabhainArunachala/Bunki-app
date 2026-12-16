@@ -72,8 +72,8 @@ export function startWhenReady({app,root,module,ready=()=>true,limit=8000}) {
   const hidden=()=>{if(doc.visibilityState==='hidden')end();};
   const untouched=()=>{
     const state=app.read();
-    return root.isConnected&&['today','home'].includes(state.screen)&&state.current===null&&
-      !state.pendingIntent&&!state.practiceOnceOpen&&(state.module==null||state.module===module)&&
+    return root.isConnected&&doc.visibilityState!=='hidden'&&['today','home'].includes(state.screen)&&state.current===null&&
+      !state.pendingIntent&&!state.practiceOnceOpen&&state.module===module&&
       !root.querySelector('dialog[open]');
   };
   const look=()=>{

@@ -737,13 +737,14 @@ function todayDeckDoor(loadPlayer, choose) {
   }
   if (candidates.length && window.__CORRIDOR_STANDALONE__ !== true) {
     void loadPlayer().then(async player => {
-      const rows = await Promise.all(candidates.map(async ({ id, ja, en }) => {
+      // Grammar is a deck of the shared record too: due grammar alone must find its door.
+      const decks = sharedStudyActive() ? [...candidates, { id: 'shared-grammar', ja: '文法', en: 'Grammar' }] : candidates;
+      const rows = await Promise.all(decks.map(async ({ id, ja, en }) => {
         try { return [id, tx(ja, en), await player.summary(id)]; }
         catch { return [id, '', null]; }
       }));
-      // The sitting starts in this deck and then walks every deck's reviews; the door names both numbers.
-      const grammar = sharedStudyActive() ? await player.summary('shared-grammar') : null;
-      const everyDue = rows.reduce((n, [, , sum]) => n + (sum?.due || 0), grammar?.due || 0);
+      // The sitting starts in one deck and then walks every deck's reviews; the door names both numbers.
+      const everyDue = rows.reduce((n, [, , sum]) => n + (sum?.due || 0), 0);
       if (!button.isConnected) return;
       sitting = nextDeckSitting(rows.filter(([, , sum]) => sum?.lastReviewedAt > 0));
       if (!sitting) return;
