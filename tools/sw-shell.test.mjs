@@ -2139,4 +2139,48 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
     expect(await worker.fetchPath('v1/audio/speak')).toBeUndefined();
     expect(await worker.fetchPath('api/report')).toBeUndefined();
   });
+
+  it('precaches the parent shared-mount.mjs closure on install so server-stopped reload never 503s shared-mount.mjs while iframe app.mjs & shared data remain lazy (M28)', async () => {
+    const shell = new Set(shellPaths(SW));
+    const requiredInShell = [
+      'decks/player/shared-mount.mjs',
+      'decks/player/shared-frame.html',
+      'decks/player/shared-frame.mjs',
+      'shared-study-runtime.mjs',
+      'shared-study-sync.mjs',
+      'modules/live-voice-bridge.mjs',
+      'modules/voice-client.mjs',
+    ];
+    for (const path of requiredInShell) {
+      expect(shell.has(path), `${path} must be precached in SHELL`).toBe(true);
+    }
+    expect(shell.has(SHARED_MODULE)).toBe(false);
+    expect(shell.has(SHARED_DATA)).toBe(false);
+    expect(shell.has(SHARED_FONT)).toBe(false);
+
+    const release = buildCustomRelease([]);
+    let online = true;
+    const worker = loadHandoffWorker({
+      source: release.source,
+      network: (path) => {
+        if (!online) throw new TypeError('server stopped');
+        return release.bodies.has(path)
+          ? new Response(release.bodies.get(path))
+          : new Response('', { status: 404 });
+      },
+    });
+    await worker.run('install');
+    await worker.run('activate');
+
+    // Immediately stop server with zero prior lazy fetches through the SW.
+    online = false;
+    for (const path of requiredInShell) {
+      const res = await worker.fetchPath(path);
+      expect(res.status, `${path} offline after install`).toBe(200);
+      expect(await res.text()).toBe(release.bodies.get(path).toString());
+    }
+    // Lazy shared-study iframe bundle & data remain uncached until online visit.
+    expect((await worker.fetchPath(SHARED_MODULE)).status).toBe(503);
+    expect((await worker.fetchPath(SHARED_DATA)).status).toBe(503);
+  });
 });
