@@ -211,6 +211,9 @@ function setup() {
         log.reads++;
         return control.pending;
       },
+      setItem: () => assert.fail('the page wrote a slot'),
+      removeItem: () => assert.fail('the page removed a slot'),
+      clear: () => assert.fail('the page cleared the slots'),
     },
   };
   const invoker = {
@@ -323,6 +326,8 @@ for (const [what, slot, captures = []] of [
   ['a card graded elsewhere', held(false, 'a', 'other', {}, { parent: 'older' })],
   ['a card with a new text', held(false, 'a', 'other', {}, { contentRevision: 'older' })],
   ['a front without its time', held(false, 'a', 'other', { savedAt: undefined })],
+  ['a front saved in the future', held(false, 'a', 'other', { savedAt: now + 1 })],
+  ['a front from a record yet to come', held(false, 'a', 'other', {}, { base: 1 })],
   [
     'a bare record',
     '{"v":1,"taskKey":"other","attempt":{"id":"a","taskKey":"other"},"revealed":false}',
@@ -370,7 +375,7 @@ for (const [what, change] of [
   ['another front', (c) => (c.control.pending = held(false, 'b'))],
   [
     'the same front saved again',
-    (c) => (c.control.pending = held(false, 'a', 'other', { savedAt: now + 1 })),
+    (c) => (c.control.pending = held(false, 'a', 'other', { savedAt: now - 1 })),
   ],
   ['a button drawn anew', (c) => (c.redraw = true)],
   ['a sheet opened again', (c) => (c.S.wordEntrySerial += 1)],

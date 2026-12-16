@@ -46,7 +46,7 @@ for (const [name,mutate] of Object.entries({
 function fixture(){
  const entry=structuredClone(original);
  const task={taskKey,contentRevision,head:null,module:'n1',card:null};
- const projection={tasks:{[taskKey]:task},introductions:{},captures:[]};
+ const projection={tasks:{[taskKey]:task},introductions:{},captures:[],appliedSeq:1};
  const intent={pinnedTaskKeys:[taskKey],excludedTaskKeys:[]};
  const previous={...entry,taskKey:'other',term:'他'};
  const queue=[previous,entry];
@@ -84,10 +84,20 @@ test('an untouched front of another card yields, its shown answer or its lookup 
   assert.equal(fn('startPinnedStudy')(c.opt),starts===1);
   assert.equal(c.calls.length,starts);
  }
- for(const broken of [{v:2},{taskKey:''},{revealed:'no'},{attempt:{taskKey:'third'}},{attempt:null}]){
-  const c=fixture();Object.assign(c.saved,{taskKey:'other',revealed:false},broken);
+ {// the same record without a fault does open: every refusal below is the fault's own
+  const c=fixture();c.projection.tasks.other={...c.task,taskKey:'other'};
+  Object.assign(c.saved,{taskKey:'other',revealed:false,thinkMs:null,attempt:{...c.saved.attempt,taskKey:'other'}});
+  let current=null;c.app.read=()=>({screen:current?'study':'home',current});
+  c.app.showTask=entry=>{current={entry,attempt:{...fixture().saved.attempt,id:'fresh'},revealed:false}};
+  c.preferences.getItem=()=>JSON.stringify(c.saved);
+  assert.equal(fn('startPinnedStudy')(c.opt),true);
+ }
+ for(const broken of [{savedAt:401},{attempt:{...fixture().saved.attempt,taskKey:'other',base:2}},{v:2},{taskKey:''},{revealed:'no'},{attempt:{taskKey:'third'}},{attempt:null}]){
+  const c=fixture();c.projection.tasks.other={...c.task,taskKey:'other'};
+  Object.assign(c.saved,{taskKey:'other',revealed:false,thinkMs:null,attempt:{...c.saved.attempt,taskKey:'other'}},broken);
   c.preferences.getItem=()=>JSON.stringify(c.saved);
   assert.equal(fn('startPinnedStudy')(c.opt),false,JSON.stringify(broken));
+  assert.deepEqual(c.calls,[],JSON.stringify(broken));
  }
 });
 for(const [reason,mutate] of Object.entries({
