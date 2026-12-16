@@ -1,0 +1,206 @@
+import { normalizeReadingKey } from './lexical-relations.mjs';
+
+const text = value => typeof value === 'string' && value.trim() !== '';
+const termKey = value => text(value) ? value.normalize('NFKC').trim() : '';
+const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const safely = read => { try { return read(); } catch { return null; } };
+const only = rows => rows.length === 1 ? rows[0] : null;
+
+function sequence(...rows) {
+  let seq = null;
+  for (const row of rows) {
+    for (const value of [row.entrySeq, row.seq]) {
+      if (value == null || value === '') continue;
+      if ((!text(value) && !Number.isSafeInteger(value)) || (seq !== null && seq !== String(value))) {
+        throw Error('word-sequence-mismatch');
+      }
+      seq = String(value);
+    }
+  }
+  return seq;
+}
+
+// A value witness, never a reference to mutable tokens. It stays with the Reader frame.
+export function pinnedSourceKey(input) {
+  return safely(() => {
+    const { node, row, sentence, reading, passageId } = input;
+    const { p, index, start, end, quote } = sentence;
+    if (!text(passageId) || p.id !== passageId || !Array.isArray(p.tokens) ||
+        node.t !== 'word' || row.t !== 'word' || !text(node.id) || row.id !== node.id ||
+        node.from.passage !== passageId || row.ctx.p !== passageId ||
+        node.from.index !== index || row.ctx.i !== index || ![start, index, end].every(Number.isSafeInteger) ||
+        start < 0 || index < start || index >= end || end > p.tokens.length || !text(quote)) return null;
+    const token = p.tokens[index], kana = normalizeReadingKey(reading);
+    if (!kana || (token.b || token.s) !== node.id || normalizeReadingKey(token.r) !== kana) return null;
+    for (const r of [node.reading, row.cueReading, row.reading]) {
+      if (r != null && r !== '' && normalizeReadingKey(r) !== kana) return null;
+    }
+    let line = '';
+    for (let i = start; i < end; i++) {
+      if (typeof p.tokens[i].s !== 'string') return null;
+      line += p.tokens[i].s;
+    }
+    if (!text(token.s) || line !== quote) return null;
+    return JSON.stringify([passageId, index, start, end, quote, node.id, token.s, token.b, token.r, kana,
+      sequence(node, row, token, input), node.seq, token.seq, row.entrySeq, row.cueReading, row.ctx.scope]);
+  });
+}
+
+function isPinned(intent, key) {
+  return Array.isArray(intent.pinnedTaskKeys) && intent.pinnedTaskKeys.filter(k => k === key).length === 1 &&
+    Array.isArray(intent.excludedTaskKeys) && !intent.excludedTaskKeys.includes(key) &&
+    (intent.skippedTaskKeys === undefined || (Array.isArray(intent.skippedTaskKeys) && !intent.skippedTaskKeys.includes(key))) &&
+    (intent.taskStates === undefined || (intent.taskStates[key]?.state === 'pinned' && !intent.taskStates[key].satisfiedByFsrs));
+}
+
+function matches(entry, target) {
+  return entry?.contractId === 'vocabulary.read.v1' && text(entry.noteGuid) && text(entry.passageId) &&
+    entry.taskKey === target.taskKey && entry.taskKey === JSON.stringify([entry.noteGuid, entry.contractId, entry.passageId]) &&
+    termKey(entry.term) === termKey(target.term) && normalizeReadingKey(entry.reading) === normalizeReadingKey(target.reading) &&
+    entry.contentRevision === target.contentRevision && entry.module === target.module &&
+    entry.player?.deckId === target.deckId && entry.player.cardId === entry.passageId && text(entry.player.wordId) &&
+    entry.contentReady === true && !entry.manual && !entry.suspended && !entry.skipped && !entry.known;
+}
+
+// Uniqueness is a catalog property. Queue position is irrelevant, but both real queues must admit this key.
+function admission(target, backend, catalog, intent, initialModule) {
+  const { taskKey, term, reading, deckId, contentRevision } = target;
+  const word = termKey(term), kana = normalizeReadingKey(reading);
+  if (!text(taskKey) || !word || !kana || !text(contentRevision) || !/^[a-f0-9]{64}$/.test(contentRevision) ||
+      !text(deckId) || !text(initialModule) || target.module !== initialModule ||
+      !isPinned(intent, taskKey)) return null;
+  const unique = entries => Array.isArray(entries) && only(entries.filter(e => e.taskKey === taskKey ||
+    (e.contractId === 'vocabulary.read.v1' && termKey(e.term) === word && normalizeReadingKey(e.reading) === kana)));
+  const canonical = unique(catalog), live = unique(backend.catalogEntries());
+  if (!matches(canonical, target) || !matches(live, target)) return null;
+  const projection = backend.readProjection(), task = projection.tasks[taskKey];
+  if (!record(projection.tasks) || !record(task) || task.taskKey !== taskKey || task.module !== initialModule ||
+      task.contentRevision !== contentRevision || (task.head !== null && !text(task.head)) ||
+      task.card !== null || task.suspended || task.known || task.skipped || task.manual || !record(projection.introductions) ||
+      projection.introductions[taskKey] != null) return null;
+  for (const field of ['noteGuid', 'contractId', 'passageId']) {
+    if (field in task && task[field] !== canonical[field]) return null;
+  }
+  const byKey = entries => Array.isArray(entries) && only(entries.filter(e => e.taskKey === taskKey));
+  const entry = byKey(backend.queue({ module: initialModule })), ordinary = byKey(backend.queue());
+  if (![entry, ordinary].every(e => matches(e, target)) ||
+      ![entry, ordinary, live].every(e => e.player.wordId === canonical.player.wordId)) return null;
+  sequence(target, canonical, live, entry, ordinary);
+  return { entry, task, projection };
+}
+
+function scored(attempt, task) {
+  return record(attempt) && text(attempt.id) && attempt.taskKey === task.taskKey && attempt.mode === 'scored' &&
+    attempt.module === task.module && attempt.contentRevision === task.contentRevision && attempt.parent === task.head &&
+    attempt.learnAhead === false && attempt.session == null && Number.isSafeInteger(attempt.base) &&
+    attempt.base >= 0 && record(attempt.hesitation);
+}
+
+// The app owns the slot. Only an empty slot or its own restorable scored attempt is safe to open.
+function pendingId({ backend, preferences, now, pinnedStudy }, { task, projection }) {
+  const learner = backend.learner || backend.status?.().learner;
+  const install = backend.installation || backend.status?.().installation;
+  if (!text(learner) || !text(install)) return false;
+  const raw = preferences.getItem(`nihongo.pregrade-attempt.v1:${learner}:${install}`);
+  if (raw === null || raw === '') return null;
+  if (typeof raw !== 'string') return false;
+  const saved = JSON.parse(raw), a = saved.attempt;
+  if (saved.v !== 1 || saved.taskKey !== task.taskKey || saved.practice !== false || saved.learnAhead !== false ||
+      typeof saved.revealed !== 'boolean' || (saved.thinkMs !== null &&
+        (!saved.revealed || !Number.isFinite(saved.thinkMs) || saved.thinkMs < 0)) ||
+      !Number.isSafeInteger(saved.savedAt) || !scored(a, task) || a.base > projection.appliedSeq) return false;
+  const at = now(), { startsAt, endsAt } = backend.todayAllowance();
+  if (![at, startsAt, endsAt].every(Number.isFinite) || saved.savedAt < startsAt ||
+      saved.savedAt >= endsAt || saved.savedAt > at || at >= endsAt) return false;
+  if (pinnedStudy.isCurrent() !== true) return false;
+  const { id, base } = a;
+  const restored = backend.restoreAttempt(a, { practice: false, learnAhead: false, taskKey: task.taskKey, session: null });
+  return scored(restored, task) && restored.id === id && restored.base === base ? id : false;
+}
+
+export function startPinnedStudy(options) {
+  return safely(() => {
+    const { pinnedStudy, backend, catalog, intent, initialModule, app } = options;
+    if (typeof app.showTask !== 'function' || typeof options.now !== 'function' || pinnedStudy.isCurrent() !== true) return false;
+    const fresh = state => ['today', 'home'].includes(state.screen) && !state.busy && state.current === null &&
+      !state.pendingIntent && !state.practiceOnceOpen && (state.module == null || state.module === initialModule);
+    if (!fresh(app.read())) return false;
+    const admitted = admission(pinnedStudy, backend, catalog, intent, initialModule);
+    if (!admitted) return false;
+    const { entry, task } = admitted;
+    const id = pendingId(options, admitted);
+    if (id === false || !fresh(app.read()) || pinnedStudy.isCurrent() !== true) return false;
+    app.showTask(entry, false, false, null);
+    const { screen, current } = app.read();
+    return screen === 'study' && current?.entry === entry && !current.committed && !current.stale && matches(current.entry, pinnedStudy) &&
+      scored(current.attempt, task) && (id === null ? !current.revealed : current.attempt.id === id);
+  }) === true;
+}
+
+export function validPinnedReturn(frame) {
+  return safely(() => !Object.hasOwn(frame, 'pinnedReturn') || frame.pinnedReturn()) === true;
+}
+
+// Only the parent knows the article, sheet, invoker and record owner. Back checks
+// these independently of admission, since a real review may have consumed the pin.
+export function readerPinnedAction(deps) {
+  return safely(() => {
+    const { S, node, sheet, reading, entrySeq, taskKey, bridge } = deps;
+    if (S.view !== 'reader' || S.stack.at(-1) !== node || !bridge.adapter || !taskKey) return null;
+    const { adapter, intentJournal } = bridge;
+    const { backend, catalog, identity } = adapter;
+    const { learner, installation } = identity;
+    const bound = () => deps.sharedStudyActive() && deps.getCorridorStudyBridge() === bridge &&
+      deps.currentAdapter() === adapter && bridge.adapter === adapter && adapter.backend === backend &&
+      bridge.intentJournal === intentJournal && adapter.intentJournal === intentJournal &&
+      adapter.catalog === catalog && adapter.identity === identity && text(learner) && text(installation) &&
+      learner === backend.learner && installation === backend.installation;
+    if (!bound() || !isPinned(intentJournal.readProjection(), taskKey)) return null;
+    const owner = deps.readerTicketOwner(), { passageId } = S;
+    const source = frame => {
+      if (frame.view !== 'reader' || frame.stack.at(-1) !== node || frame.passageId !== passageId ||
+          S.passageId !== passageId || deps.readerTicketOwns(owner) !== true || deps.wordCaptureState(node) !== 'taken') return null;
+      const row = only(S.taken.filter(r => r.t === 'word' && r.id === node.id));
+      const sentence = deps.teacherSentence(node);
+      const key = pinnedSourceKey({ node, row, sentence, reading, entrySeq, passageId });
+      return key && { key, seq: sequence({ entrySeq }, node, row, sentence.p.tokens[sentence.index]) };
+    };
+    const saved = source(S);
+    if (!saved) return null;
+    const entry = only(catalog.filter(e => e.taskKey === taskKey));
+    if (!entry?.player || termKey(entry.term) !== termKey(node.id) ||
+        normalizeReadingKey(entry.reading) !== normalizeReadingKey(reading)) return null;
+    const target = Object.freeze({ taskKey, term: entry.term, reading: entry.reading, entrySeq: saved.seq,
+      module: entry.module, deckId: entry.player.deckId, contentRevision: entry.contentRevision });
+    const eligible = () => bound() && source(S)?.key === saved.key && (!node.targetTaskKey || node.targetTaskKey === taskKey) &&
+      deps.isSharedDeck(target.deckId) && deps.moduleForSharedDeck(target.deckId) === target.module &&
+      admission(target, backend, catalog, intentJournal.readProjection(), target.module);
+    if (!eligible()) return null;
+    return click => safely(() => {
+      // Prebuilt pages use a temporary stack. Capture the live visit only when the button is pressed.
+      const { stack, wordEntrySerial, navigationDepartures } = S;
+      const invoker = click.invoker;
+      const ready = () => {
+        if (S.stack !== stack || S.wordEntrySerial !== wordEntrySerial || S.navigationDepartures !== navigationDepartures ||
+            !invoker.isConnected || !sheet.contains(invoker)) return false;
+        if (safely(eligible)) return true;
+        deps.unavailable();
+        return false;
+      };
+      if (click.taskKey !== taskKey || !ready()) return;
+      let home;
+      const canReturn = () => S.navigationReturns.at(-1) === home && home.stack === stack && home.destination === 'deckplay' &&
+        S.view === 'deckplay' && S.deckPlay === target.deckId && source(home)?.key === saved.key;
+      const depart = id => safely(() => {
+        if (home || id !== target.deckId || !ready()) return false;
+        deps.keepNavigationReturn('deckplay', invoker);
+        home = S.navigationReturns.at(-1);
+        Object.defineProperty(home, 'pinnedReturn', { value: canReturn });
+        return true;
+      });
+      const isCurrent = mounted => safely(() => mounted === adapter && bound() && canReturn() &&
+        isPinned(intentJournal.readProjection(), taskKey));
+      deps.openDeck(target.deckId, { pinnedStudy: Object.freeze({ ...target, depart, isCurrent }) });
+    });
+  });
+}

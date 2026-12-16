@@ -5473,8 +5473,8 @@ function returnFromNavigation() {
   if (readerTicket && !readerTicketValid()) readerTicketRevoke();
   const home = S.navigationReturns.at(-1);
   if (!home || home.destination !== S.view) return false;
-  // A course detour may contain ordinary Atlas/search frames. Check its owner
-  // before any inner frame can restore the old caller under a new record.
+  if (Object.hasOwn(home, 'pinnedReturn') && !validPinnedReturn(home)) { S.navigationReturns.pop(); return false; }
+  // Check the course owner before an inner Atlas/search frame can restore the old caller under a new record.
   const staleCourse = S.navigationReturns.findIndex((frame) => frame.kanjiCourseReturn &&
     (!recordReady(frame.kanjiCourseReturn.epoch) ||
       (frame.view === 'review' && S.review !== frame.kanjiCourseReturn.review)));
@@ -32212,15 +32212,19 @@ function loadDeckPlayer() {
   return deckPlayerLoading;
 }
 
+import { readerPinnedAction, validPinnedReturn } from './modules/pinned-word-study.mjs';
+import { isSharedDeck, moduleForSharedDeck } from './shared-study-content.mjs';
 let deckOpenRequest = null;
-function openDeck(id, { autoStart = false } = {}) {
+function openDeck(id, { autoStart = false, pinnedStudy } = {}) {
   if (id === 'shared-grammar' && !sharedStudyActive()) return;
-  if (!roomTransitionUpdating && (S.view !== 'deckplay' || S.deckPlay !== id)) return roomTransition(() => openDeck(id, { autoStart }));
-  if (S.view === 'tray') keepNavigationReturn('deckplay', document.getElementById('today-study-deck'));
+  if (!roomTransitionUpdating && (S.view !== 'deckplay' || S.deckPlay !== id)) return roomTransition(() => openDeck(id, { autoStart, pinnedStudy }));
+  if (pinnedStudy) {
+    if (!pinnedStudy.depart(id)) return;
+  } else if (S.view === 'tray') keepNavigationReturn('deckplay', document.getElementById('today-study-deck'));
   else keepScroll();
   deckPlayerError = false;
   sharedDeckMountError = false;
-  deckOpenRequest = { id, autoStart };
+  deckOpenRequest = { id, autoStart, pinnedStudy };
   S.deckPlay = id;
   S.view = 'deckplay';
   render();
@@ -32343,6 +32347,14 @@ function renderDojoDecks(main, n = '02') {
 }
 
 function renderDeckPlay(main) {
+  const home = S.navigationReturns.at(-1);
+  const pinned = deckOpenRequest ? deckOpenRequest.pinnedStudy : home?.pinnedReturn;
+  if (pinned && (!sharedStudyActive() || !home?.pinnedReturn || !validPinnedReturn(home))) {
+    const notice = el('p', 'card-kind', tx('今はこのカードを開けません。', 'This card is unavailable right now.'));
+    notice.style.fontSize = 'max(18px,1em)';
+    main.append(notice);
+    return;
+  }
   if (sharedStudyActive()) {
     if (sharedDeckMountError) {
       main.append(el('p', 'card-kind', tx('デッキを開けませんでした。', 'The deck could not be opened.')));
@@ -32376,6 +32388,7 @@ function renderDeckPlay(main) {
       const opts = {
         deckId,
         autoStart: entry?.autoStart,
+        pinnedStudy: entry?.pinnedStudy,
         english: bi(),
         onLeave() {
           clearPending();
@@ -35006,6 +35019,13 @@ function renderWordNode(sheet, node) {
         lexicalResolver: D.lexicalResolver || null,
         wordActionEligibility: studyEngine?.wordActionEligibility,
         encounters,
+        onStudyPinned: bridge.adapter && node.from?.passage ? readerPinnedAction({
+          S, sheet, node, reading: shownReading, entrySeq: node.seq ?? own?.seq, taskKey: targetTaskKey, bridge,
+          sharedStudyActive, getCorridorStudyBridge, wordCaptureState, teacherSentence, readerTicketOwner, readerTicketOwns,
+          currentAdapter: () => sharedHostState.host && sharedHostState.bridge === bridge && sharedHostState.adapter,
+          unavailable: () => showReaderToast(tx('今はこのカードを開けません。', 'This card is unavailable right now.')),
+          keepNavigationReturn, openDeck, isSharedDeck, moduleForSharedDeck,
+        }) : undefined,
         ensureEnrichmentData: () => {
           if (!D.canonicalSheetLoaded) void ensureCanonicalSheetData({ needPartsGraph: false, rerender: true });
         },

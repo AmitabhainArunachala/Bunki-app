@@ -89,6 +89,7 @@ const SHELL = [
   'modules/stroke-player.mjs',
   'modules/kanji-sheet.mjs',
   'modules/word-sheet.mjs',
+  'modules/pinned-word-study.mjs',
   'maintenance/report-client.js',
   'maintenance/report-client.css',
   'register.css',
