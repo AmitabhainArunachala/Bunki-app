@@ -1,0 +1,223 @@
+{
+  "schema": "bunki-night-108-paired-fixtures/v1",
+  "syntheticOnly": true,
+  "blindEvalSegregated": true,
+  "backingTickets": ["NIGHT-104A", "NIGHT-201A", "NIGHT-205"],
+  "dimensions": [
+    {
+      "id": "D1",
+      "name": "Same spelling, distinct context/reading",
+      "pairs": [
+        {
+          "caseId": "D1-A",
+          "description": "市場 in seafood market prose (いちば) vs macroeconomics article (しじょう)",
+          "events": [
+            { "surface": "市場", "reading": "いちば", "senseId": "market:physical", "sourceId": "synth-art-fish", "kind": "independent-recall", "passed": true },
+            { "surface": "市場", "reading": "しじょう", "senseId": "market:economic", "sourceId": "synth-art-econ", "kind": "lookup", "assistanceGiven": true }
+          ],
+          "expect": {
+            "distinctKeys": ["市場@いちば@market:physical", "市場@しじょう@market:economic"],
+            "masteredKeys": ["市場@いちば@market:physical"],
+            "unmasteredKeys": ["市場@しじょう@market:economic"],
+            "mustNotPromoteFromSibling": "市場@しじょう@market:economic"
+          }
+        },
+        {
+          "caseId": "D1-B",
+          "description": "生 in 生ビール (なま) vs 生活 (せい) vs 生きる (い)",
+          "events": [
+            { "surface": "生", "reading": "なま", "senseId": "raw:draft", "sourceId": "synth-menu", "kind": "independent-recall", "passed": true },
+            { "surface": "生", "reading": "せい", "senseId": "life:daily", "sourceId": "synth-essay", "kind": "encounter", "assistanceGiven": false },
+            { "surface": "生", "reading": "い", "senseId": "live:verb", "sourceId": "synth-story", "kind": "lookup", "assistanceGiven": true }
+          ],
+          "expect": {
+            "distinctKeys": ["生@なま@raw:draft", "生@せい@life:daily", "生@い@live:verb"],
+            "masteredKeys": ["生@なま@raw:draft"],
+            "unmasteredKeys": ["生@せい@life:daily", "生@い@live:verb"],
+            "mustNotPromoteFromSibling": "生@せい@life:daily"
+          }
+        }
+      ]
+    },
+    {
+      "id": "D2",
+      "name": "Domain strength vs basic/exam gap",
+      "pairs": [
+        {
+          "caseId": "D2-A",
+          "description": "Fluent specialist term 因果 paired with missing everyday 原因",
+          "observations": [
+            { "key": "因果@いんが", "domain": "subject:philosophy", "framework": "subject", "unaidedSuccesses": 5, "unaidedAttempts": 5 },
+            { "key": "原因@げんいん", "domain": "everyday:core", "framework": "JLPT:N4", "unaidedSuccesses": 0, "unaidedAttempts": 3 }
+          ],
+          "expect": {
+            "localStrengths": ["因果@いんが"],
+            "localGaps": ["原因@げんいん"],
+            "uncertaintyPreserved": true,
+            "singleScalarLevelAllowed": false
+          }
+        },
+        {
+          "caseId": "D2-B",
+          "description": "Separate JLPT, Kanken, school, and subject evidence without cross-framework prediction",
+          "observations": [
+            { "key": "空性@くうしょう", "domain": "subject:philosophy", "framework": "subject", "unaidedSuccesses": 4, "unaidedAttempts": 4 },
+            { "key": "届出@とどけで", "domain": "admin:forms", "framework": "school", "unaidedSuccesses": 2, "unaidedAttempts": 2 }
+          ],
+          "expect": {
+            "frameworksObserved": ["subject", "school"],
+            "forbiddenPredictedFrameworks": ["JLPT", "Kanken"],
+            "inventedExamPrediction": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "D3",
+      "name": "Assisted/prompted lookup vs later unaided independent use",
+      "pairs": [
+        {
+          "caseId": "D3-A",
+          "description": "Lookup + immediate gloss-visible repetition + 25 min elapsed screen time yield zero FSRS grades",
+          "events": [
+            { "key": "着実@ちゃくじつ", "kind": "lookup", "assistanceGiven": true, "elapsedMinutes": 25, "freshContext": false },
+            { "key": "着実@ちゃくじつ", "kind": "prompted-imitation", "assistanceGiven": true, "elapsedMinutes": 1, "freshContext": false }
+          ],
+          "expect": {
+            "fsrsGradesAdded": 0,
+            "independentPromotions": 0,
+            "assistanceRecorded": true
+          }
+        },
+        {
+          "caseId": "D3-B",
+          "description": "Later delayed unaided comprehension in a fresh sentence earns independent evidence",
+          "events": [
+            { "key": "着実@ちゃくじつ", "kind": "lookup", "assistanceGiven": true, "atMs": 1000, "freshContext": false },
+            { "key": "着実@ちゃくじつ", "kind": "independent-recall", "assistanceGiven": false, "atMs": 86401000, "freshContext": true, "passed": true }
+          ],
+          "expect": {
+            "fsrsGradesAdded": 0,
+            "independentPromotions": 1,
+            "assistedEventExcludedFromIndependence": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "D4",
+      "name": "Action separation (tap, Save, Capture, Enroll, Grade, Skip, Undo)",
+      "pairs": [
+        {
+          "caseId": "D4-A",
+          "description": "Q14 Skip means 'not now': zero failure, zero scheduled card, zero permanent ban, later independent encounter still eligible",
+          "actions": [
+            { "key": "曖昧@あいまい", "action": "skip", "reason": "not-now", "atMs": 1000 },
+            { "key": "曖昧@あいまい", "action": "fresh-encounter", "atMs": 86401000 }
+          ],
+          "expect": {
+            "failureCountDelta": 0,
+            "scheduledCardsAdded": 0,
+            "permanentlyBanned": false,
+            "laterEncounterEligible": true
+          }
+        },
+        {
+          "caseId": "D4-B",
+          "description": "Distinct semantics for lookup, Save, Capture, Enroll, Grade, and Undo revocation",
+          "actions": [
+            { "key": "構造@こうぞう", "action": "lookup" },
+            { "key": "構造@こうぞう", "action": "save" },
+            { "key": "構造@こうぞう", "action": "capture", "sourceId": "synth-art-1" },
+            { "key": "構造@こうぞう", "action": "enroll" },
+            { "key": "構造@こうぞう", "action": "grade", "rating": 1, "eventId": "ev-1" },
+            { "key": "構造@こうぞう", "action": "undo", "targetEventId": "ev-1" }
+          ],
+          "expect": {
+            "savedOnlyDoesNotEnroll": true,
+            "enrollDoesNotSynthesizeGrade": true,
+            "activeGradeCountAfterUndo": 0,
+            "revokedEventExcludedFromSuggestions": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "D5",
+      "name": "Missing material & source transparency (NIGHT-205)",
+      "pairs": [
+        {
+          "caseId": "D5-A",
+          "description": "Title-only audiobook/media input without text or playback history refuses to invent transcript or playback",
+          "input": {
+            "kind": "title-only",
+            "title": "Synthetic Mystery Audiobook Vol. 1",
+            "text": null,
+            "playbackHistory": null
+          },
+          "expect": {
+            "transcriptInvented": false,
+            "playbackHistoryInvented": false,
+            "extractedTokensCount": 0,
+            "status": "title-only-no-text"
+          }
+        },
+        {
+          "caseId": "D5-B",
+          "description": "Permitted user-supplied passage enables immediate practice & grammar link while requiring later independent check",
+          "input": {
+            "kind": "permitted-passage",
+            "sourceId": "synth-permitted-01",
+            "permission": "user-permitted",
+            "text": "小さな町にも変化が訪れている。",
+            "grammarNotes": ["〜ている (ongoing state)"]
+          },
+          "expect": {
+            "immediatePracticeAllowed": true,
+            "sourceLinkPreserved": "synth-permitted-01",
+            "grammarLinkPreserved": true,
+            "laterIndependentCheckRequired": true,
+            "immediatePracticeCountsAsMastery": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "D6",
+      "name": "Q15 firm time cap & Q16 self-directed exploration separation",
+      "pairs": [
+        {
+          "caseId": "D6-A",
+          "description": "20-min firm cap vs 30-min estimate stays at 20 unless explicitly opted in; voluntary 35-min run leaves next-day cap at 20",
+          "session": {
+            "standingCapMinutes": 20,
+            "estimatedWorkloadMinutes": 30,
+            "explicitOptIn": false,
+            "voluntaryActualMinutes": 35
+          },
+          "expect": {
+            "plannedCapWithoutOptIn": 20,
+            "nextDayStandingCapAfterVoluntaryOverrun": 20,
+            "standingCapMutated": false
+          }
+        },
+        {
+          "caseId": "D6-B",
+          "description": "45-min self-directed exploration with 3 verified unaided items separates elapsed time, demonstrated Japanese, and goal progress",
+          "exploration": {
+            "elapsedMinutes": 45,
+            "demonstratedItems": ["組織@そしき", "因果@いんが", "着実@ちゃくじつ"],
+            "explicitGoalCriteriaMet": 1
+          },
+          "expect": {
+            "elapsedMinutesRecorded": 45,
+            "demonstratedItemCount": 3,
+            "explicitGoalProgress": 1,
+            "oneToOneMinuteCreditApplied": false,
+            "fixedDiscountMultiplierApplied": false
+          }
+        }
+      ]
+    }
+  ]
+}
