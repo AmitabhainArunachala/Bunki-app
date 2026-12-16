@@ -29081,13 +29081,18 @@ async function commitReviewAction(rv, item, produce, advance, report = null) {
     if (!saved || !recordReady(epoch) || S.review !== rv || rv.ix !== ix || rv.queue[ix] !== item) return false;
     advance?.();
     if (S.review === rv && !S.focus) {
-      if (rv.ix < rv.queue.length) {
-        rv.attemptId = mintReviewAttemptId();
-        rv.promptItemKey = null;
-        rv.promptMode = null;
-        rv.clozeSnapshot = null;
-        persistPendingReview(rv);
-      } else clearPendingReview();
+      // A real advance moves the sitting on and mints its next attempt. Same-card feedback
+      // (a question or sentence response checked before any grade) keeps this attempt, its
+      // locked prompt and its verified response; only the ephemeral record is refreshed.
+      if (rv.ix !== ix || rv.queue[rv.ix] !== item) {
+        if (rv.ix < rv.queue.length) {
+          rv.attemptId = mintReviewAttemptId();
+          rv.promptItemKey = null;
+          rv.promptMode = null;
+          rv.clozeSnapshot = null;
+          persistPendingReview(rv);
+        } else clearPendingReview();
+      } else persistPendingReview(rv);
     }
     return true;
   } finally {
@@ -29618,41 +29623,134 @@ function todayQueue(now = new Date(), scope = null) {
  * only cards it leaves are the reviews the day's limit held back, and the
  * goodbye screen names them (`deferred`) with a door to raise today's limit. */
 const PENDING_REVIEW_KEY = 'kairo-pending-review-v1';
+const PENDING_REVIEW_ITEM_TYPES = new Set(['word', 'kanji', 'sentence', 'question']);
 function mintReviewAttemptId() {
   try { if (typeof crypto?.randomUUID === 'function') return crypto.randomUUID(); } catch { /* fallback */ }
   return `rev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
+/** A compact, deterministic fingerprint. Ephemeral review continuity keeps this instead of
+ * the answer or cloze text it was derived from; the same input always yields the same token
+ * in any cold boot, and the token alone cannot reconstruct the displayed content. */
+function pendingReviewFingerprint(value) {
+  const text = typeof value === 'string' ? value : String(value ?? '');
+  let a = 0x811c9dc5;
+  let b = 0x9e3779b9;
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    a = Math.imul(a ^ code, 0x01000193);
+    b = Math.imul(b ^ (code + i), 0x85ebca6b) ^ (b >>> 13);
+  }
+  return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
+}
+function pendingReviewText(value) {
+  if (typeof value !== 'string' || value.length > 300) return null;
+  const text = value.trim();
+  return text && text === value && !/[\u0000-\u001f\u007f]/.test(text) ? text : null;
+}
+function pendingReviewKey(value) {
+  const key = pendingReviewText(value);
+  if (!key || key.length > 300) return null;
+  const colon = key.indexOf(':');
+  if (colon <= 0 || colon === key.length - 1) return null;
+  return PENDING_REVIEW_ITEM_TYPES.has(key.slice(0, colon)) ? key : null;
+}
+function pendingReviewDay(ts) {
+  const date = new Date(Number(ts));
+  if (!Number.isFinite(date.getTime())) return null;
+  return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+}
 function reviewSrsSignature(item) {
   if (!item) return null;
   const rec = S.srs[srsKey(item.t, item.id)];
-  return JSON.stringify([rec?.reps ?? 0, rec?.state ?? 0, rec?.due ?? '']);
+  return JSON.stringify(rec ? [
+    rec.reps ?? 0, rec.state ?? 0, rec.due ?? '', rec.stability ?? null, rec.difficulty ?? null,
+    rec.elapsed_days ?? null, rec.scheduled_days ?? null, rec.lapses ?? null, rec.last_review ?? null,
+  ] : [0, 0, '', null, null, null, null, null, null]);
 }
 function cloneClozeSnapshot(cloze) {
-  if (!cloze || !Array.isArray(cloze.tokens)) return null;
+  if (!cloze || !Array.isArray(cloze.tokens) || !cloze.tokens.length) return null;
   try {
     return {
-      tokens: cloze.tokens.map((t) => ({ s: t.s, b: t.b, r: t.r, c: !!t.c, ...(t.p ? { p: t.p } : {}), ...(Array.isArray(t.f) ? { f: t.f } : {}) })),
+      tokens: cloze.tokens.map((t) => {
+        if (!t || typeof t !== 'object' || typeof t.s !== 'string') throw new Error('bad-cloze-token');
+        return { s: t.s, b: t.b, r: t.r, c: !!t.c, ...(t.p ? { p: t.p } : {}), ...(Array.isArray(t.f) ? { f: t.f } : {}) };
+      }),
       passage: cloze.passage || null,
       start: Number.isInteger(cloze.start) ? cloze.start : null,
       targetOffset: Number.isInteger(cloze.targetOffset) ? cloze.targetOffset : null,
     };
   } catch { return null; }
 }
-function persistPendingReview(rv = S.review) {
-  if (S.focus || !rv || !Array.isArray(rv.queue) || rv.ix >= rv.queue.length) return;
-  const item = rv.queue[rv.ix];
-  if (!item || !['word', 'kanji', 'sentence', 'question'].includes(item.t)) return;
+/** Rebuild a cloze prompt from the live matching context after a cold boot. The persisted
+ * snapshot is never trusted or rehydrated; only the answer-bound matcher and the real passage
+ * or example bank can supply the tokens, and a missing context leaves the ordinary word face. */
+function derivePendingCloze(item, promptMode) {
+  if (!item || item.t !== 'word' || promptMode !== 'cloze') return null;
+  if (typeof savedAnswerFor !== 'function' || typeof wordPresentationKey !== 'function' ||
+      typeof reviewTokenMatcher !== 'function' || typeof takenContext !== 'function' ||
+      typeof findExamples !== 'function') return null;
   try {
+    const answer = savedAnswerFor(item);
+    if (answer?.status !== 'available') return null;
+    const matches = reviewTokenMatcher(item.id, answer);
+    let cloze = takenContext(item, matches);
+    if (!cloze && (S.srs?.[srsKey(item.t, item.id)]?.reps || 0) % 2 === 1) {
+      cloze = findExamples(item.id, 1, null, matches)[0] || null;
+    }
+    return cloneClozeSnapshot(cloze);
+  } catch { return null; }
+}
+/** The fingerprint of the answer this card actually showed. During a live page the binding
+ * (rv.presented.key) wins even if the record has moved on since the reveal; only before that
+ * binding exists is the current saved answer read. */
+function pendingReviewAnswerSig(rv, item, revealed) {
+  if (!revealed || item?.t !== 'word') return null;
+  const bound = rv?.presented;
+  if (bound && bound.item === item && bound.ix === rv.ix && typeof bound.key === 'string' && bound.key) {
+    return pendingReviewFingerprint(bound.key);
+  }
+  if (typeof savedAnswerFor !== 'function' || typeof wordPresentationKey !== 'function') return null;
+  try {
+    const answer = savedAnswerFor(item);
+    return answer?.status === 'available' ? pendingReviewFingerprint(wordPresentationKey(item, answer)) : null;
+  } catch { return null; }
+}
+function pendingReviewResponse(rv, item) {
+  if (!rv?.revealed || (item?.t !== 'sentence' && item?.t !== 'question')) return null;
+  const id = pendingReviewText(rv[item.t + 'AttemptId']);
+  const declared = rv.declared === 0 || rv.declared === 1 ? rv.declared : null;
+  return id && declared !== null ? { kind: item.t, id, declared } : null;
+}
+function pendingReviewResponseState(item, response) {
+  if (!item || (item.t !== 'sentence' && item.t !== 'question') || !response || response.kind !== item.t) return null;
+  const id = pendingReviewText(response.id);
+  if (!id || (response.declared !== 0 && response.declared !== 1)) return null;
+  const practice = item.t === 'sentence' ? S.sentencePractice : S.assessmentQuestionPractice;
+  const rows = practice && Array.isArray(practice.responses) ? practice.responses : null;
+  const row = rows?.find((entry) => entry && entry.id === id);
+  if (!row || (item.t === 'sentence' ? row.entryId !== item.id : row.planId !== item.id)) return null;
+  return { id, declared: response.declared };
+}
+function persistPendingReview(rv = S.review) {
+  if (S.focus || !rv || !Array.isArray(rv.queue) || !Number.isInteger(rv.ix) || rv.ix < 0 || rv.ix >= rv.queue.length) return;
+  const item = rv.queue[rv.ix];
+  if (!PENDING_REVIEW_ITEM_TYPES.has(item?.t)) return;
+  try {
+    let attemptId = pendingReviewText(rv.attemptId);
+    if (!attemptId) attemptId = rv.attemptId = mintReviewAttemptId();
     const key = srsKey(item.t, item.id);
+    const promptItemKey = item.t === 'word' && rv.promptItemKey === key ? key : null;
+    const promptMode = promptItemKey && (rv.promptMode === 'word' || rv.promptMode === 'cloze') ? rv.promptMode : null;
     const payload = {
       v: 1,
       itemKey: key,
-      attemptId: rv.attemptId || (rv.attemptId = mintReviewAttemptId()),
+      attemptId,
       srsSig: reviewSrsSignature(item),
-      revealed: Boolean(rv.revealed),
-      promptItemKey: rv.promptItemKey || null,
-      promptMode: rv.promptMode || null,
-      clozeSnapshot: rv.clozeSnapshot ? cloneClozeSnapshot(rv.clozeSnapshot) : null,
+      revealed: rv.revealed === true,
+      answerSig: pendingReviewAnswerSig(rv, item, rv.revealed === true),
+      promptItemKey,
+      promptMode,
+      response: pendingReviewResponse(rv, item),
       reviewMore: Boolean(S.reviewMore),
       active: S.view === 'review',
       scopeKeys: Array.isArray(rv.scope) ? rv.scope.map((x) => srsKey(x.t, x.id)) : null,
@@ -29667,10 +29765,50 @@ function clearPendingReview() {
 function readPendingReview() {
   try {
     const raw = localStorage.getItem(PENDING_REVIEW_KEY);
-    if (!raw) return null;
+    if (!raw || typeof raw !== 'string') return null;
     const saved = JSON.parse(raw);
-    return saved?.v === 1 && typeof saved.itemKey === 'string' && typeof saved.attemptId === 'string' ? saved : null;
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved) || saved.v !== 1) return null;
+    const itemKey = pendingReviewKey(saved.itemKey);
+    const attemptId = pendingReviewText(saved.attemptId);
+    if (!itemKey || !attemptId || typeof saved.revealed !== 'boolean' || typeof saved.active !== 'boolean') return null;
+    if (typeof saved.srsSig !== 'string' || !saved.srsSig || !Number.isFinite(saved.savedAt) || saved.savedAt <= 0) return null;
+    let scopeKeys = null;
+    if (saved.scopeKeys !== null && saved.scopeKeys !== undefined) {
+      if (!Array.isArray(saved.scopeKeys)) return null;
+      scopeKeys = [];
+      for (const entry of saved.scopeKeys) {
+        const scopeKey = pendingReviewKey(entry);
+        if (!scopeKey) return null;
+        scopeKeys.push(scopeKey);
+      }
+    }
+    const promptItemKey = saved.promptItemKey === itemKey && (saved.promptMode === 'word' || saved.promptMode === 'cloze')
+      ? itemKey : null;
+    const answerSig = typeof saved.answerSig === 'string' && /^[0-9a-f]{16}$/.test(saved.answerSig) ? saved.answerSig : null;
+    let response = null;
+    if (saved.response && typeof saved.response === 'object' && !Array.isArray(saved.response)) {
+      const id = pendingReviewText(saved.response.id);
+      const declared = saved.response.declared === 0 || saved.response.declared === 1 ? saved.response.declared : null;
+      if (id && declared !== null && (saved.response.kind === 'sentence' || saved.response.kind === 'question')) {
+        response = { kind: saved.response.kind, id, declared };
+      }
+    }
+    return {
+      v: 1, itemKey, attemptId, srsSig: saved.srsSig, revealed: saved.revealed, answerSig, promptItemKey,
+      promptMode: promptItemKey ? saved.promptMode : null, response, reviewMore: saved.reviewMore === true,
+      active: saved.active, scopeKeys, savedAt: saved.savedAt,
+    };
   } catch { return null; }
+}
+function pendingReviewSavedScope(saved) {
+  if (!Array.isArray(saved?.scopeKeys)) return null;
+  if (!Array.isArray(S.taken)) return undefined;
+  const byKey = new Map();
+  for (const item of S.taken) {
+    if (item) byKey.set(srsKey(item.t, item.id), item);
+  }
+  const scope = saved.scopeKeys.map((key) => byKey.get(key));
+  return scope.every(Boolean) ? scope : undefined;
 }
 function resumePendingReview(scope = null, { requireActive = false } = {}) {
   const saved = readPendingReview();
@@ -29678,38 +29816,63 @@ function resumePendingReview(scope = null, { requireActive = false } = {}) {
   if (requireActive && !saved.active) return null;
   const requestedScopeKeys = Array.isArray(scope) ? scope.map((x) => srsKey(x.t, x.id)) : null;
   if (JSON.stringify(requestedScopeKeys) !== JSON.stringify(saved.scopeKeys ?? null)) return null;
-  const today = todayQueue(new Date(), Array.isArray(scope) ? scope : null);
+  if (Array.isArray(saved.scopeKeys) && !saved.scopeKeys.includes(saved.itemKey)) { clearPendingReview(); return null; }
+  const now = new Date();
+  if (pendingReviewDay(saved.savedAt) !== pendingReviewDay(now.getTime())) { clearPendingReview(); return null; }
+  const today = todayQueue(now, Array.isArray(scope) ? scope : null);
   const queue = today.order;
   const foundIx = queue.findIndex((it) => srsKey(it.t, it.id) === saved.itemKey);
   if (foundIx < 0) { clearPendingReview(); return null; }
   const item = queue[foundIx];
   if (reviewSrsSignature(item) !== saved.srsSig) { clearPendingReview(); return null; }
+  if (saved.revealed && item.t === 'word') {
+    if (!saved.answerSig || typeof savedAnswerFor !== 'function' || typeof wordPresentationKey !== 'function') {
+      clearPendingReview(); return null;
+    }
+    let answer = null;
+    try { answer = savedAnswerFor(item); } catch { answer = null; }
+    if (answer?.status !== 'available' || pendingReviewFingerprint(wordPresentationKey(item, answer)) !== saved.answerSig) {
+      clearPendingReview(); return null;
+    }
+  }
+  const response = saved.revealed ? pendingReviewResponseState(item, saved.response) : null;
+  if (saved.revealed && (item.t === 'sentence' || item.t === 'question') && !response) {
+    clearPendingReview(); return null;
+  }
   // Place the resumed card at the front of the queue so queue order and ix stay consistent
   if (foundIx > 0) {
     queue.splice(foundIx, 1);
     queue.unshift(item);
   }
-  S.reviewMore = Boolean(saved.reviewMore);
+  S.reviewMore = saved.reviewMore;
+  const promptItemKey = item.t === 'word' ? saved.promptItemKey : null;
+  const promptMode = promptItemKey ? saved.promptMode : null;
   return {
     queue,
     ix: 0,
     attemptId: saved.attemptId,
-    revealed: Boolean(saved.revealed),
-    promptItemKey: saved.promptItemKey || null,
-    promptMode: saved.promptMode || null,
-    clozeSnapshot: saved.clozeSnapshot || null,
-    declared: null,
+    revealed: saved.revealed,
+    promptItemKey,
+    promptMode,
+    clozeSnapshot: promptMode === 'cloze' ? derivePendingCloze(item, promptMode) : null,
+    declared: response?.declared ?? null,
+    sentenceAttemptId: item.t === 'sentence' ? response?.id ?? null : null,
+    questionAttemptId: item.t === 'question' ? response?.id ?? null : null,
     done: { again: 0, hard: 0, good: 0, easy: 0 },
     history: [],
     deferred: today.held,
     scope: Array.isArray(scope) ? scope : null,
     breakAt: 0,
-    t0: saved.savedAt || Date.now(),
+    t0: saved.savedAt,
   };
 }
 function restorePendingReviewOnBoot() {
   if (!srsCore || sharedStudyActive() || S.focus) return false;
-  const resumed = resumePendingReview(null, { requireActive: true });
+  const saved = readPendingReview();
+  if (!saved) return false;
+  const scope = pendingReviewSavedScope(saved);
+  if (scope === undefined) { clearPendingReview(); return false; }
+  const resumed = resumePendingReview(scope, { requireActive: true });
   if (!resumed) return false;
   S.review = resumed;
   S.view = 'review';
