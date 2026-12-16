@@ -663,7 +663,7 @@
   border-bottom: 1px solid rgba(120, 184, 174, 0.20);
   font-size: 11.5px; color: rgba(214, 239, 233, 0.90);
 }
-#bunki-sky .bunki-kyoto-wrap .fw-gram-form span { font-size: 9px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--opal); }
+#bunki-sky .bunki-kyoto-wrap .fw-gram-form .fw-form-tag { font-size: 9px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--opal); }
 
 #bunki-sky .bunki-kyoto-wrap .fw-centre-actions { display: flex; gap: 14px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
 #bunki-sky .bunki-kyoto-wrap .fw-pill-btn {
@@ -1222,6 +1222,17 @@
 #bunki-sky .bunki-kyoto-wrap .hud-right > * { order: 2; }
 #bunki-sky .bunki-kyoto-wrap #lens-seg, #bunki-sky .bunki-kyoto-wrap #order-seg, #bunki-sky .bunki-kyoto-wrap #btn-grammar { display: none; }
 #bunki-sky .bunki-kyoto-wrap .hud-whisper { top: 66px; font-size: 12.5px; letter-spacing: 0.04em; color: rgba(240, 234, 220, 0.82); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
+/* Japanese that is read as text (a sentence, an explanation, a word to choose) is 18 px or more. Readings over a word and the names of buttons may be smaller. */
+#bunki-sky .bunki-kyoto-wrap .fw-sent-ja, #bunki-sky .bunki-kyoto-wrap .fw-gram-ja, #bunki-sky .bunki-kyoto-wrap .fw-gram-form, #bunki-sky .bunki-kyoto-wrap .fw-lex-note.is-ja, #bunki-sky .bunki-kyoto-wrap .fw-lex-self-top .fw-lex-means, #bunki-sky .bunki-kyoto-wrap .fw-lex-ja, #bunki-sky .bunki-kyoto-wrap .sat-w-ja, #bunki-sky .bunki-kyoto-wrap .fw-lex-self b, #bunki-sky .bunki-kyoto-wrap .fw-lex-glyph.is-ref, #bunki-sky .bunki-kyoto-wrap .fw-part-chip b, #bunki-sky .bunki-kyoto-wrap .fw-kin-chip, #bunki-sky .bunki-kyoto-wrap .fw-bond-badge b, #bunki-sky .bunki-kyoto-wrap .fw-inline-link b { font-size: 18px; }
+#bunki-sky .bunki-kyoto-wrap .fw-gram-ja, #bunki-sky .bunki-kyoto-wrap .fw-gram-form { font-family: var(--serif); line-height: 1.5; }
+#bunki-sky .bunki-kyoto-wrap .fw-gram-form .fw-form-tag { font-size: 13px; letter-spacing: 0.06em; font-family: var(--sans); }
+#bunki-sky .bunki-kyoto-wrap .fw-lex-note.is-ja, #bunki-sky .bunki-kyoto-wrap .fw-lex-self-top .fw-lex-means { font-family: var(--serif); line-height: 1.45; }
+#bunki-sky .bunki-kyoto-wrap .fw-lex-shelf.is-wide-single .fw-lex-meta { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }   /* the reading and the words it is used in on one line, the meaning under them at its full size */
+#bunki-sky .bunki-kyoto-wrap .fw-lex-shelf.is-wide-single .fw-lex-note { order: 1; flex: 1 0 100%; }
+#bunki-sky .bunki-kyoto-wrap .sat-word-chip.is-core .sat-w-ja { font-size: 19px; }
+#bunki-sky .bunki-kyoto-wrap[data-lang="ja"] .hud-whisper { font-family: var(--serif); font-size: 18px; letter-spacing: 0.02em; }
+/* A line of Japanese ends only between phrases: a phrase is set as one piece, and only one that is wider than its line gives way inside (ja-lines.js). */
+#bunki-sky .bunki-kyoto-wrap span.ja-ph.ja-ph { display: inline-block; max-width: 100%; letter-spacing: inherit; font-size: inherit; line-height: inherit; text-transform: none; color: inherit; }
 #bunki-sky .bunki-kyoto-wrap .city-nav-dock { left: 20px; bottom: calc(var(--foot) + 14px); padding: 4px 8px; border-radius: 8px; max-width: calc(100% - 40px); overflow-x: auto; scrollbar-width: none; }
 #bunki-sky .bunki-kyoto-wrap .city-nav-dock::-webkit-scrollbar { display: none; }
 #bunki-sky .bunki-kyoto-wrap .city-nav-btn { font-size: 13px; min-height: 40px; padding: 4px 10px; color: rgba(236, 229, 212, 0.86); }
@@ -1268,7 +1279,7 @@
   #bunki-sky .bunki-kyoto-wrap .const-badge-en, #bunki-sky .bunki-kyoto-wrap .const-badge-ja, #bunki-sky .bunki-kyoto-wrap .const-badge-cnt { font-size: 13px; letter-spacing: 0.04em; }
   #bunki-sky .bunki-kyoto-wrap .hud-crumb .crumb-sep { font-size: 13px; }
   #bunki-sky .bunki-kyoto-wrap .sat-word-chip { min-height: 44px; padding: 5px 9px; justify-content: center; backdrop-filter: none; -webkit-backdrop-filter: none; }
-  #bunki-sky .bunki-kyoto-wrap .sat-w-ja, #bunki-sky .bunki-kyoto-wrap .sat-word-chip.is-core .sat-w-ja { font-size: 18px; }
+  #bunki-sky .bunki-kyoto-wrap .sat-word-chip.is-core .sat-w-ja { font-size: 18px; }
   #bunki-sky .bunki-kyoto-wrap .sat-w-rd, #bunki-sky .bunki-kyoto-wrap .sat-w-en { font-size: 13px; letter-spacing: 0; }
 
   /* inside a family: where he is, and under it that family's own bar. The whole sky's choices wait until he is out in it again. */
@@ -1314,7 +1325,7 @@
   #bunki-sky .bunki-kyoto-wrap .is-flow .fw-kanji-plate, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-meta { width: 100%; margin-top: 6px; padding: 4px 0 8px; }
   #bunki-sky .bunki-kyoto-wrap .is-flow .fw-k-rd { font-size: 17px; }
   #bunki-sky .bunki-kyoto-wrap .is-flow .fw-k-mean { font-size: 19px; }
-  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-k-sub, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sound-tag, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-gloss, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sw-furi, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sw-gloss, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-kin-m, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-kin-rd, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-gloss, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-cnt, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-role-tag, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-ja, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-en, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-note, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-rd, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-comps, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-pill, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-attr, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-self-top span, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-hub-rd, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-chip, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-chip em, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-kind-tag, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-jlpt-tag, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sent-en, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sent-foot, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-mini-btn, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-more-pill, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-bond-badge, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sem-tag, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sem-note, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-gram-ja, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-gram-form, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-gram-form span, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-stroke-counter, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-plus { font-size: 13px; letter-spacing: 0.02em; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-k-sub, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sound-tag, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-gloss, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sw-furi, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sw-gloss, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-kin-m, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-kin-rd, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-gloss, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-cnt, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-role-tag, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-en, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-note:not(.is-ja), #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-rd, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-comps, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-pill, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-attr, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-self-top span:not(.fw-lex-means), #bunki-sky .bunki-kyoto-wrap .is-flow .fw-hub-rd, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-chip, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-chip em, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-kind-tag, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-jlpt-tag, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sent-en, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sent-foot, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-mini-btn, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-more-pill, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-bond-badge, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sem-tag, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sem-note, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-stroke-counter, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-plus { font-size: 13px; letter-spacing: 0.02em; }
   #bunki-sky .bunki-kyoto-wrap .is-flow .fw-k-sub, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-cnt, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-en, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sent-en, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sent-foot, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-attr { color: rgba(234, 228, 215, 0.74); }
   #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-en, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-role-tag { text-transform: none; }
   #bunki-sky .bunki-kyoto-wrap .is-flow .fw-gloss { font-size: 16px; }
