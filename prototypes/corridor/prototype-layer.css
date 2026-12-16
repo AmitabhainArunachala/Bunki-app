@@ -121,29 +121,30 @@
 #bunki-prototype-root .pl-intro {
   display: flex;
   align-items: center;
-  gap: 10px;
-  max-width: min(360px, calc(100vw - 72px));
-  padding: 10px 10px 10px 14px;
-  border: 1px solid var(--pl-line);
-  border-left: 3px solid var(--pl-ink);
+  gap: 6px;
+  /* Leave the rail's actual inset, the 44px seal, its gap and an 8px gutter. */
+  max-width: calc(100vw - var(--pl-right, 14px) - 60px);
+  padding-left: 10px;
   border-radius: var(--radius-card, 4px);
   background: color-mix(in srgb, var(--pl-paper) 94%, white);
-  box-shadow: 0 2px 6px rgb(0 0 0 / 6%), 0 12px 32px rgb(20 26 34 / 14%);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
   font-size: var(--type-label, 13px);
   line-height: 1.55;
   pointer-events: none;
 }
 #bunki-prototype-root .pl-intro[hidden] { display: none; }
-/* Never let the first-visit prototype note cover an active review card or study sentence */
+/* The plain landing can paint before the app sets data-view. */
 body.zen #bunki-prototype-root .pl-intro,
-body[data-view='review'] #bunki-prototype-root .pl-intro { display: none; }
-#bunki-prototype-root .pl-intro-text { margin: 0; }
+body[data-view]:not([data-view=''], [data-view='drift'], [data-view='shelf']) #bunki-prototype-root .pl-intro,
+:is(body:has(#sheet), dialog, #stroke-page) #bunki-prototype-root .pl-intro { display: none; }
+#bunki-prototype-root .pl-intro-text { min-width: 0; margin: 0; line-break: strict; }
 #bunki-prototype-root .pl-intro-ok {
   flex: none;
   min-width: 44px;
   min-height: 44px;
-  padding: 4px 10px;
-  border: 1px solid var(--pl-ink);
+  padding: 0 6px;
+  border: 0;
+  border-left: 1px solid var(--pl-line);
   border-radius: var(--radius-seal, 3px);
   background: transparent;
   pointer-events: auto;
