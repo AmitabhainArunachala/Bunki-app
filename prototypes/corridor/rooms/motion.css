@@ -63,6 +63,20 @@ rt.hidden-rt { display: none; }
 @supports (font: -apple-system-body) {
   rt { margin-block-end: -0.54em; }
 }
+/* Keep the calendar's one native reading in the normal ruby line.
+   Long expressions can wrap within a phone width at the existing type size. */
+ruby.calendar-reading > rt { pointer-events: none; }
+.calendar-reading .calendar-kana,
+.calendar-reading > .calendar-base {
+  display: inline-block;
+  max-inline-size: max(6rem, calc(100vw - 7rem));
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.calendar-reading .calendar-kana { line-height: 1.1; }
+.calendar-reading > .calendar-base { line-height: 1.3; }
+
 
 /* The departing frame fades over the live incoming room. Capturing the new
    room would disable its hit testing until the native transition finishes.

@@ -1,3 +1,5 @@
+import { calendarPlan, calendarExcerpt } from './modules/calendar-context.mjs';
+import { calendarSlots, calendarView, calendarPress } from './modules/calendar-display.mjs';
 import { createDeviceVoice, REASONS as DEVICE_VOICE_REASONS } from './device-voice.mjs';
 import { createRadicalVisits, radicalIndexFor } from './modules/radical-room.mjs';
 import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, withBoxOpened, withListDropped, withListRenamed, withListUsed } from './modules/save-places.mjs';
@@ -9508,6 +9510,8 @@ document.addEventListener('keydown', event => {
 }, true);
 function activateWordLadder(anchor, options) {
   if (!anchor?.isConnected || !slipAllowed(anchor)) return null;
+  const calendar = calendarPress(anchor);
+  if (calendar) options = { ...options, ...calendar };
   ladderCleanupGeneration++;
   // A reading or stage can arrive without a room render to arm device Back.
   queueMicrotask(syncWalkSentinel);
@@ -9550,7 +9554,7 @@ function activateWordLadder(anchor, options) {
   // Ladder · a word set in text (a caller with an English rung) shows its reading first on any dial where the reading is
   // not already up: ふりがな なし too ("that is what tapping is for"); つねに has it up already. The sky, the Words room
   // and the deck keep the on-touch dial's reading rung.
-  const dialReveals = options.gloss ? true : S.dials.furigana === 1;
+  const dialReveals = calendar || options.gloss ? true : S.dials.furigana === 1;
   if (climbing && dialReveals && reading && kataToHira(reading) !== kataToHira(String(options.surface || '')) && !visible) {
     visit.rung = anchor.dataset.ladderRung = 'reading';
     const undo = options.reveal ? options.reveal(reading) : inlineWordReading(anchor, reading);
@@ -15166,7 +15170,26 @@ function renderReader(main) {
   let groupHolds = false;
   let para = 0;
   let prevToken = null;
-  for (const { index, token } of readerRenderedTokens(p, crossRefs)) {
+  const drawn = readerRenderedTokens(p, crossRefs);
+  const originals = new Set(drawn.filter(({ token, index }) =>
+    token === p.tokens[index] && token.readerSourceEnd === undefined).map(({ index }) => index));
+  const calendar = calendarView(calendarSlots(calendarPlan(p), p.tokens, {
+    author: p.rubySource === 'markup', breaks: paraBreaks, annotations: readingAnnotations,
+    reserved: (t, i) => !originals.has(i) || crossRefs?.skip.has(i) || crossRefs?.doors.has(i) ||
+      (!t.c && t.p !== '助動詞' && !!PARTICLE_BY_SURFACE[t.s]) ||
+      (S.dials.kanji !== 0 && displayPairs(t)?.map(pair => pair.t).join('') !== t.s),
+  }), {
+    reader: true, make: el, always: S.dials.furigana === 2,
+    isRevealed: i => !!S.revealed?.has(i),
+    reveal: i => {
+      const t = p.tokens[i];
+      setReaderTake(t.b || t.s, i, p.id);
+      markReaderReading(i);
+    },
+    clear: () => clearReaderReadings(),
+    register: (i, repaint) => readerTokenPainters.set(i, repaint),
+  });
+  for (const { index, token } of drawn) {
     if (index > 0 && paraBreaks.has(index)) {
       reader.append(el('span', 'para-break'));
       group = null;
@@ -15240,14 +15263,14 @@ function renderReader(main) {
     span.append(
       // Authored particle pronunciation belongs to this same occurrence (は → わ).
       // Keep its source token and spelling intact; the dial owns only the ruby.
-      wordRow(particle?.r && kataToHira(particle.r) !== kataToHira(token.s)
+      wordRow(calendar.has(index) ? [{ t: token.s }] : particle?.r && kataToHira(particle.r) !== kataToHira(token.s)
         ? [{ t: token.s, r: particle.r }] : displayPairs(token), {
         // Off stays bare but for the occurrence a tap revealed (Ladder); on-touch owns only the current occurrence's reveal.
         furigana: S.dials.furigana === 0 && S.revealed?.has(index) ? 1 : S.dials.furigana,
         revealed: S.dials.furigana === 2 || (S.revealed && S.revealed.has(index)),
       }),
     );
-    if (token.c && S.glossed?.has(index)) {
+    if (!calendar.has(index) && token.c && S.glossed?.has(index)) {
       span.classList.add('has-en');
       span.dataset.depthAside = 'meaning';
       span.append(readerGlossLine(token));
@@ -15271,6 +15294,12 @@ function renderReader(main) {
       }
       rendered = wrapper;
     }
+    rendered = calendar.put(index, rendered, interactive ? span : null);
+    if (!rendered) {
+      prevToken = token;
+      groupHolds = false;
+      continue;
+    }
     if (S.dials.spacing === 2) {
       // 文節 by part of speech, never by the grader's c flag alone (PR #77 1398bc2c): keyed on c
       // the dial shattered every date into [2005] [年7] [月14日、] and split 第29回. A phrase
@@ -15292,10 +15321,10 @@ function renderReader(main) {
         if (held) { group.append(held); if (!left.childNodes.length) left.remove(); }
       }
       groupHolds = numeral || prefix;
-      placeKinsoku(group, rendered, token.s);
+      placeKinsoku(group, rendered, calendar.surface(index) || token.s);
     } else if (!placeReaderNumber(reader, rendered, token, prevToken)) {
       // 禁則処理: a closing mark clings to the word before it, an opening bracket to the word after it
-      placeKinsoku(reader, rendered, token.s);
+      placeKinsoku(reader, rendered, calendar.surface(index) || token.s);
     }
     prevToken = token;
   }
@@ -31409,6 +31438,7 @@ function renderReview(main) {
     // the card's sentence carries the reader's full gesture grammar — every
     // word tap-circles, holds float its definition
     renderSentenceTokens(line, cloze.tokens, {
+      example: cloze,
       targetId: item.id, matches,
       hideTarget: !rv.revealed,
       answerReadings: item.t === 'word' ? (rv._answerReadings || []) : [],
@@ -31532,7 +31562,7 @@ function renderReview(main) {
         const more = el('div', 'review-more');
         for (const ex of exs) {
           const line = el('p', 'review-example');
-          renderSentenceTokens(line, ex.tokens, { targetId: item.id, matches, contextId: ex.passage || 'bank', start: ex.start });
+          renderSentenceTokens(line, ex.tokens, { example: ex, targetId: item.id, matches, contextId: ex.passage || 'bank', start: ex.start });
           line.append(sentenceDoor(ex, item.id, ex.tokens.findIndex(matches)));
           more.append(line);
         }
@@ -33643,6 +33673,7 @@ function renderProbe(main) {
     // full ladder on the neighbours; the probed word itself stays sealed —
     // its reading is the question, and afterward it lives on the answer face
     renderSentenceTokens(line, context.tokens, {
+      example: context, start: context.start,
       targetId: it.w,
       matches: probeMatches,
       contextId: context.passage || 'bank',
@@ -34090,6 +34121,10 @@ async function ensureBankExamples(word) {
  * start BARE (operator's law, 2026-08-12 — the sentence is the exercise;
  * readings on request only), and only always shows them. Taps land in the
  * obslog. */
+function calendarPlanForSentence(ex) {
+  const article = ex?.passage ? D.passages.find(p => p.id === ex.passage) : null;
+  return calendarExcerpt(ex, article);
+}
 function renderSentenceTokens(container, tokens, opts = {}) {
   // N2 · a sentence's te-form auxiliaries answer as they do in the reader (markTeFormAuxiliaries); R3 · its words' places
   markTeFormAuxiliaries(tokens);
@@ -34115,6 +34150,15 @@ function renderSentenceTokens(container, tokens, opts = {}) {
     if (container?.dataset) container.dataset.clozeWithheld = '1';
     return false;
   }
+  // A guarded question never acquires a calendar hint. Also seal an
+  // entire group if a non-live target touches any of its members.
+  const ex = opts.example || { tokens, passage: source?.passage, start: source?.index, bank: contextId === 'bank' };
+  const calendar = calendarView(calendarSlots(calendarPlanForSentence(ex), tokens, {
+    author: ex.rubySource === 'markup', annotations,
+    guard: !!clozeGuard || !!opts.hideTarget || !!opts.hideReadingAnnotations,
+    sealed: t => !opts.targetLive && (opts.matches ? opts.matches(t) : target && t.b === target),
+    reserved: t => S.dials.kanji !== 0 && displayPairs(t)?.map(pair => pair.t).join('') !== t.s,
+  }), { always: S.dials.furigana === 2, make: el });
   let prevWasGuardGap = false;
   tokens.forEach((token, index) => {
     const isTarget = opts.matches ? opts.matches(token) : target && token.b === target;
@@ -34164,6 +34208,11 @@ function renderSentenceTokens(container, tokens, opts = {}) {
       // inside one no-break span; ordinary text keeps native flow, where
       // the browser's own kinsoku already holds.
       const textNode = document.createTextNode(token.s);
+      if (calendar.has(index)) {
+        const printed = calendar.put(index, textNode);
+        if (printed) container.append(printed);
+        return;
+      }
       const prev = container.lastChild;
       if (prev && prev.nodeType === 1 && /^[、。，．！？」』）〉》〕］｝ー〜…‥・]+$/.test(token.s)) {
         const glue = el('span', 'kinsoku-glue');
@@ -34185,7 +34234,7 @@ function renderSentenceTokens(container, tokens, opts = {}) {
     const span = el('span', 'tok content sentence-tok' + (isTarget ? ' example-hit' : ''));
     span.lang = 'ja';
     span.dataset.proseLabel = token.s;
-    span.append(wordRow(displayPairs(token), { furigana: S.dials.furigana, revealed: S.dials.furigana === 2 }));
+    span.append(wordRow(calendar.has(index) ? [{ t: token.s }] : displayPairs(token), { furigana: S.dials.furigana, revealed: S.dials.furigana === 2 }));
     // The reading rises in place, the next activation opens the stage, and its
     // page retains this sentence as provenance.
     const from = source ? { passage: source.passage, index: source.index + index } : null;
@@ -34229,7 +34278,8 @@ function renderSentenceTokens(container, tokens, opts = {}) {
       quickLook, openEntry: mode => openEntry(readingToken(token), mode),
       save: () => wordSaveFacts(readingToken(token), { from }),
       reopen: () => quickLook('programmatic') });
-    container.append(span);
+    const printed = calendar.put(index, span, span);
+    if (printed) container.append(printed);
   });
   installProseWordRoving(container, '.sentence-tok');
 }
@@ -35728,6 +35778,7 @@ function renderWordNode(sheet, node) {
       if (ex.passage) line.dataset.passage = ex.passage;
       const text = el('p', 'example-ja');
       renderSentenceTokens(text, ex.tokens, {
+        example: ex,
         targetId: node.id,
         contextId: ex.passage || 'bank',
         start: ex.start,
