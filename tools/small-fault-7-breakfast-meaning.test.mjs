@@ -25,6 +25,7 @@ test(
       D,
       findExamples: () => [],
       S: { srs: {}, stack: [] },
+      tx: (ja, en) => en,
     });
     const word = host.getWord('朝御飯');
     const entry = resolveLivingEntry('朝御飯', host);

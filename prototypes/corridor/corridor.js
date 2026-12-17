@@ -29909,7 +29909,7 @@ function hookCardFacts(latest, item, key) {
 /** HOOKS r8: the one help-relevance policy (W3's rule and catalog version, rebound to R2 with this branch's srs-core; the
  * version hashes the catalog's pinned files, not the head) whose annotations may exempt help from the cap. It lives here,
  * not in srs-core, because the catalog pins srs-core's bytes */
-const HELP_RELEVANCE_POLICY = 'w3-help-relevance-r8-v1:38dec488118d627112466c09ca887c8905d0f3f85bd6f1ebb1942922a514cf44';
+const HELP_RELEVANCE_POLICY = 'w3-help-relevance-r8-v1:7de15f69752165cb24d104f8f073f796333c17f75ca44c3562626e74b369ec99';
 /** the admitted relevance rule: W3's module (help-relevance.mjs, byte-identical to W3's relevance.mjs) over srsCore with the
  * shipped catalog (data/help-relevance-catalog.json, whose pins a Node test checks against these sources). Null when it
  * cannot be installed: an annotated candidate is then refused, and the course prepares unannotated ones (r7's cap) */

@@ -53,7 +53,11 @@ describe('Living World example sentences', () => {
   }
 
   function hostWith(findExamples) {
-    return vm.runInNewContext(`${hostSource}\nlivingWorldHost();`, { D, findExamples });
+    return vm.runInNewContext(`${hostSource}\nlivingWorldHost();`, {
+      D,
+      findExamples,
+      tx: (ja, en) => en,
+    });
   }
 
   const dictionary = dictionaryWith();
@@ -270,7 +274,9 @@ describe('Living World plain recall', () => {
           contentType: 'text/html',
           body: '<!doctype html><meta charset="utf-8"><body></body>',
         });
-      if (!/^\/(?:living-world|modules)\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(?:mjs|css)$/.test(url.pathname))
+      if (
+        !/^\/(?:living-world|modules)\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(?:mjs|css)$/.test(url.pathname)
+      )
         return route.abort();
       const file = fileURLToPath(new URL(url.pathname.slice(1), root));
       return route.fulfill({
@@ -317,7 +323,13 @@ describe('Living World plain recall', () => {
       if ((await action('s1-next').isVisible()) || (await action('s2-next').isVisible())) break;
       await choice.click();
     }
-    // Step 1 advances automatically after 1.5 seconds and can disappear before a click lands.
+    // A built character advances by itself after 1.5 seconds. A character shown whole waits for Continue.
+    await action('s1-next').or(action('s2-next')).first().waitFor({ state: 'visible' });
+    if (
+      (await action('s1-next').isVisible()) &&
+      !(await page.locator('[data-el="s1-choices"] button').count())
+    )
+      await action('s1-next').click();
     await action('s2-next').waitFor({ state: 'visible' });
     if (
       text !== '学校' &&

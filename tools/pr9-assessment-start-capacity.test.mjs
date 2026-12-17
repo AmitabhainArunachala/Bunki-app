@@ -273,7 +273,8 @@ function app(latest = {}, lang = 'bi') {
     const noop = () => {}, revalidateTutorRequests = noop, invalidateRecordNoteViews = noop, closeRecordSync = noop;
     const note = noop, meGoal = noop, applyAssessmentV2 = noop, assessmentMediaBlob = noop, assessmentMediaBytes = noop,
       officialAssessmentEntry = noop, officialAssessmentPages = noop, importPrivateAssessmentPack = noop,
-      removePrivateAssessmentPack = noop, openAssessmentSensei = noop, appendJapaneseLookup = noop;
+      removePrivateAssessmentPack = noop, openAssessmentSensei = noop, appendJapaneseLookup = noop,
+      assessmentLeaveVisit = noop, leaveAssessmentDoor = noop;
     const srsKey = (t, id) => t + ':' + id;
     const suppressAssessmentCards = ({ followupId }) => commitStorePatch(latest =>
       assessmentLearningModule.undoAssessmentLearning(latest, followupId, Date.now()));
