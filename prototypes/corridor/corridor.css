@@ -8195,6 +8195,26 @@ body[data-view='drift'] .sky-edge { display: block; }
   border-radius: 4px;
   font-size: inherit;
 }
+.ws-practice-once-audio {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: -6px;
+}
+.ws-practice-once-audio[hidden] {
+  display: none;
+}
+.ws-practice-once-audio > .voice-say {
+  flex: none;
+  margin: 0;
+}
+.ws-practice-once-audio > .voice-note {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: var(--color-muted, var(--ink-2));
+}
 .ws-practice-once-answer {
   padding: 12px;
   border-radius: var(--radius-control, 6px);

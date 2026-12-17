@@ -136,6 +136,102 @@ describe('Q03 first-screen default (star7 default with Kyoto door)', () => {
     assert.match(mountSrc, /switchEl\.id = 'bunki-sky-switch'/u);
     assert.match(mountSrc, /switchTo\(standing === 'kyoto' \? 'star7' : 'kyoto'\)/u);
   });
+
+  test('switchTo(kyoto) from star7 under switch-time GPU refusal preserves/restores a live star API and clears stale kyoto choice', async () => {
+    const startIdx = mountSrc.indexOf('async function mountStreet()');
+    const endIdx = mountSrc.indexOf('async function mountStars(');
+    assert.ok(startIdx > 0 && endIdx > startIdx, 'mountStreet..switchTo slice must exist in sky/mount.mjs');
+    const slice = mountSrc.slice(startIdx, endIdx);
+
+    const runScenario = async ({ refuseNow = true, failAfterTeardown = false } = {}) => {
+      const store = new Map();
+      let destroyed = 0;
+      const initialApi = { kind: 'star7-live', destroy() { destroyed += 1; } };
+      let drawingRefusedCalls = 0;
+      const factory = Function(
+        'env',
+        `
+        'use strict';
+        let { standing, api, gaveBack, streetRun, status, dataUrl, joined, still, host } = env;
+        const window = env.window;
+        const document = env.document;
+        const navigator = { webdriver: false };
+        const console = { warn(m) { env.warnings.push(String(m)); } };
+        const visitChoice = () => env.store.get('bunki-live:first-screen') ?? null;
+        const keepVisitChoice = (v) => env.store.set('bunki-live:first-screen', v);
+        const drawingRefused = () => env.drawingRefused();
+        const settle = (s) => { env.settled.push(s); };
+        const showStill = () => {};
+        const dropStill = () => {};
+        const clearHost = () => { env.cleared += 1; };
+        const neverEmpty = () => {};
+        const engineChoice = () => 'star7';
+        const langOf = () => 'en';
+        const here = () => 'data:text/javascript,export function mountKyoto(){}';
+        const styleSheet = async () => {};
+        const joinedData = async () => ({});
+        const inTime = async (p) => { Promise.resolve(p).catch(() => {}); if (env.failAfterTeardown) throw new Error('kyoto-import-failed'); return p; };
+        const start = () => {};
+        const settleIn = () => {};
+        const mountStars = async (kind) => {
+          env.remounts += 1;
+          standing = kind;
+          api = { kind: kind + '-restored', destroy() {} };
+          window.__SKY__ = api;
+          return api;
+        };
+        ${slice}
+        switchEl = env.switchEl;
+        return {
+          switchTo,
+          read: () => ({ standing, api, kyotoStatus: status.kyoto, stored: visitChoice(), switchDisabled: switchEl.disabled, sky: window.__SKY__ }),
+        };
+      `,
+      );
+      const env = {
+        standing: 'star7',
+        api: initialApi,
+        gaveBack: false,
+        streetRun: 1,
+        status: { engine: 'star7', kyoto: '' },
+        dataUrl: 'ok',
+        joined: {},
+        still: null,
+        host: { parentNode: { appendChild() {} } },
+        switchEl: { disabled: false, parentNode: null, addEventListener() {}, setAttribute() {}, innerHTML: '' },
+        window: { __SKY__: initialApi },
+        document: { documentElement: { removeAttribute() {} } },
+        store,
+        warnings: [],
+        settled: [],
+        cleared: 0,
+        remounts: 0,
+        failAfterTeardown,
+        drawingRefused: () => {
+          drawingRefusedCalls += 1;
+          return refuseNow ? 'no webgl2' : '';
+        },
+      };
+      const harness = factory(env);
+      await harness.switchTo('kyoto');
+      return { ...harness.read(), destroyed, remounts: env.remounts, cleared: env.cleared, drawingRefusedCalls };
+    };
+
+    // Case 1: switch-time GPU refusal (drawingRefused() returns 'no webgl2') from live star7
+    const refused = await runScenario({ refuseNow: true });
+    assert.equal(refused.standing, 'star7', 'standing must remain star7 on switch-time refusal');
+    assert.ok(refused.api && refused.sky, 'live star API must remain or be restored (never null)');
+    assert.notEqual(refused.stored, 'kyoto', 'stale kyoto visit choice must be cleared');
+    assert.equal(refused.switchDisabled, false, 'switch control must be re-enabled');
+    assert.match(refused.kyotoStatus, /no webgl2/u, 'refusal reason must be recorded');
+
+    // Case 2: teardown happens, then Kyoto load throws -> toStars must recover star7 and clear stale kyoto choice
+    const failed = await runScenario({ refuseNow: false, failAfterTeardown: true });
+    assert.equal(failed.standing, 'star7', 'standing must recover to star7 after Kyoto load failure');
+    assert.ok(failed.api && failed.sky, 'star7 API must be restored after Kyoto load failure');
+    assert.notEqual(failed.stored, 'kyoto', 'stale kyoto visit choice must be cleared on Kyoto load failure');
+    assert.equal(failed.remounts, 1, 'star7 must remount cleanly after failed teardown');
+  });
 });
 
 describe('Q05 contrast and pigment integrity regressions', () => {
