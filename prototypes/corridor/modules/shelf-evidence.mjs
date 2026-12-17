@@ -207,6 +207,7 @@ export async function findShelfExamples(options = {}) {
     pinned(shelfFile(pool, shard), manifest.hashes[i]?.[shard], options)));
   if (signal?.aborted) return [];
   const hits = collect(manifest, bins, { ...options, fit, purpose }, target);
+  const incomplete = () => options.onIncomplete?.();
   const loaded = new Map(), shown = new Set(), out = [];
   const maxLoads = Math.min(16, Math.max(4, cap * 2));
   for (const hit of hits) {
@@ -214,7 +215,7 @@ export async function findShelfExamples(options = {}) {
     const key = hit.doc + ':' + hit.start;
     if (shown.has(key) || !allowed(eligible, hit)) continue;
     if (!loaded.has(hit.doc)) {
-      if (loaded.size >= maxLoads) continue;
+      if (loaded.size >= maxLoads) { incomplete(); continue; }
       let verified = null;
       try {
         const p = await loadArticle(hit.passage, { pool: hit.pool, archive: hit.archive, signal });
@@ -223,10 +224,12 @@ export async function findShelfExamples(options = {}) {
             p.id === hit.passage && p.pool === hit.pool && text(p.text) && Array.isArray(p.tokens) &&
             sha256(shelfArticleMaterial(p)) === manifest.docs[hit.doc][3]) verified = p;
       } catch { /* Unavailable locally. A following hit can still be useful. */ }
+      if (!verified) incomplete();
       loaded.set(hit.doc, verified);
     }
     const row = sourceRow(loaded.get(hit.doc), hit);
-    if (!row || !allowed(eligible, hit)) continue;
+    if (!row || !allowed(eligible, hit)) { incomplete(); continue; }
+    if (options.accept && !options.accept({passage:hit.passage, index:hit.index})) continue;
     out.push(hit);
     shown.add(key);
     if (out.length === cap) break;
@@ -236,15 +239,16 @@ export async function findShelfExamples(options = {}) {
   // retained references at handoff, once per selected document.
   const same = new Set(), result = [];
   for (const hit of out) {
-    if (!allowed(eligible, hit)) continue;
+    if (!allowed(eligible, hit)) { incomplete(); continue; }
     const p = loaded.get(hit.doc);
     try {
-      if (!shelfArticleAllowed(p, hit.archive)) continue;
-      if (!same.has(hit.doc) && sha256(shelfArticleMaterial(p)) !== manifest.docs[hit.doc][3]) continue;
+      if (!shelfArticleAllowed(p, hit.archive)) { incomplete(); continue; }
+      if (!same.has(hit.doc) && sha256(shelfArticleMaterial(p)) !== manifest.docs[hit.doc][3]) { incomplete(); continue; }
       same.add(hit.doc);
       const row = sourceRow(p, hit);
       if (row) result.push(row);
-    } catch { /* Discard an article invalidated during another await. */ }
+      else incomplete();
+    } catch { incomplete(); }
   }
   return signal?.aborted ? [] : result;
 }

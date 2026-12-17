@@ -223,15 +223,16 @@ function sameSpelling(a, b) {
   return !!ra && ra === exampleReading(b);
 }
 
-function collect(book, form, query, purpose, cap, fit) {
-  if (!integer(cap) || cap === 0) return [];
+// Iterate all possible addresses. A consumer with the sentence pack must
+// still check the actual token and source before counting a hit.
+export function* exampleCandidates(book, form, query, purpose, fit) {
+  if (!['exact','alternate'].includes(fit) || (fit === 'alternate' && purpose !== 'example')) return;
   const target = ownerFor(book, form, query);
   if (!target || !own(book.rows, form) || !Array.isArray(book.rows[form])) return [];
-  const hits = [], seen = new Set();
   for (const item of book.rows[form]) {
     if (!Array.isArray(item) || item.length !== 8) continue;
     const [sid, offset, base, seq, reading, senses, sense, source] = item;
-    if (!integer(sid) || sid >= book.count || seen.has(sid) || !integer(offset) ||
+    if (!integer(sid) || sid >= book.count || !integer(offset) ||
         typeof base !== 'string' || !base || !integer(source) || source > 2 || !permitted(senses) ||
         (sense !== null && !integer(sense)) || !sequence(seq) || !exampleReading(reading)) continue;
     const owner = book.owners[form].find(o => Array.isArray(o) && o[0] === seq && o[1] === reading);
@@ -242,8 +243,18 @@ function collect(book, form, query, purpose, cap, fit) {
     // An explicit caller-owned form set may further restrict them.
     const accepted = target.forms == null && sameSpelling(form, base) ? { ...target, form: base } : target;
     if (exampleFit(accepted, hit, purpose) !== fit) continue;
-    seen.add(sid);
-    hits.push({ ...hit, fit });
+    yield { ...hit, fit };
+  }
+}
+
+// The small in-memory shortlist API is for consumers of the index only.
+function collect(book, form, query, purpose, cap, fit) {
+  if (!integer(cap) || cap === 0) return [];
+  const hits = [], seen = new Set();
+  for (const item of exampleCandidates(book, form, query, purpose, fit)) {
+    if (seen.has(item.sid)) continue;
+    seen.add(item.sid);
+    hits.push(item);
     if (hits.length >= Math.min(cap, fit === 'alternate' ? 2 : 6)) break;
   }
   return hits;
