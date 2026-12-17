@@ -346,9 +346,12 @@ function place() {
   const controlSelector = 'button, a[href], [role="button"], [role="link"], input, select, textarea, summary';
   const size = Math.max(44, opener.getBoundingClientRect().width);
   const bug = document.querySelector('#bunki-reports-root .br-rail')?.getBoundingClientRect();
-  // On the drift sky, a free top-left corner keeps the seal off the tools and the captions.
+  // On the drift sky, a free top-left corner keeps the seal off the tools and the captions. The native landing has
+  // no #bunki-sky; its visible #ginga-symbol marks it.
   const driftSky = document.querySelector('#bunki-sky');
-  if (document.body?.dataset?.view === 'drift' && driftSky && !driftSky.hidden &&
+  const skyOn = driftSky && !driftSky.hidden;
+  const nativeMark = skyOn ? null : document.querySelector('#ginga-symbol');
+  if (document.body?.dataset?.view === 'drift' && (skyOn || (nativeMark && !nativeMark.hidden)) &&
       root.parentElement === document.body &&
       !document.querySelector('dialog[open], #gate-menu, #sheet') &&
       !(bug && bug.height && bug.top < innerHeight / 2)) {
