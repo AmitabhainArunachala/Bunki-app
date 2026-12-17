@@ -94,6 +94,7 @@ export function makeChartShelf(root, { index, ja, choose, pages = false } = {}) 
     const onMark = () => {
       if (destroyed) return;
       currentRegion = region.i;
+      browseOrder = null;
       family = null;
       query.value = '';
       render();
@@ -104,6 +105,9 @@ export function makeChartShelf(root, { index, ja, choose, pages = false } = {}) 
     nav.append(mark);
   });
 
+  // The new suggestion belongs to the next choice of region. Back must
+  // return to the exact row, including a family from Recent.
+  let browseOrder = null;
   const list = node('div', 'nc-list');
   attr(list, 'aria-live', 'polite');
   attr(list, 'aria-label', words.results);
@@ -222,16 +226,18 @@ export function makeChartShelf(root, { index, ja, choose, pages = false } = {}) 
     const region = regions.find(r => r.i === currentRegion) || regions[0];
     if (!region) return;
     currentRegion = region.i;
-    const ids = regionFamilies(region);
+    const saved = pages && browseOrder?.region === region.i ? browseOrder : null;
+    const ids = saved ? saved.ids : regionFamilies(region);
     addHeading(regionTitle(region, ids.length));
     ids.forEach(ci => addFamily(ci, renderToken));
 
     const shown = new Set(ids);
     const recent = [];
-    for (const ci of safeRecent()) {
+    for (const ci of saved ? saved.recent : safeRecent()) {
       if (!Number.isInteger(ci) || shown.has(ci) || recent.includes(ci)) continue;
       if (familyAt(ci)) recent.push(ci);
     }
+    if (pages && !saved) browseOrder = { region: region.i, ids, recent };
     if (recent.length) {
       addHeading(words.recent);
       recent.forEach(ci => addFamily(ci, renderToken));
@@ -388,6 +394,7 @@ export function makeChartShelf(root, { index, ja, choose, pages = false } = {}) 
       || regions.find(r => r.i === currentRegion)
       || regions[0];
     if (requested) currentRegion = requested.i;
+    browseOrder = null;
     family = null;
     query.value = '';
     render();
@@ -395,6 +402,7 @@ export function makeChartShelf(root, { index, ja, choose, pages = false } = {}) 
   }
 
   const onInput = () => {
+    browseOrder = null;
     family = null;
     if (!destroyed) render();
   };
