@@ -8989,13 +8989,28 @@ function readerPicture(p) {
   const img = kept || el('img', 'reader-picture-img');
   readerPictureImg = img;
   // no caption on the print (John, 2026-11-10: the app's own credit printed on its own picture); its alt text stays
-  if (kept) { figure.append(img); return figure; }
-  img.src = `data/${pic.src}`;
-  img.alt = String(pic.alt || '');
-  if (pic.w && pic.h) { img.width = pic.w; img.height = pic.h; }
-  img.decoding = 'async';
-  img.addEventListener('error', () => img.closest('figure')?.remove(), { once: true });
-  figure.append(img);
+  if (!kept) {
+    img.alt = String(pic.alt || '');
+    if (pic.w && pic.h) { img.width = pic.w; img.height = pic.h; }
+    img.decoding = 'async';
+    img.addEventListener('error', () => img.closest('figure')?.remove(), { once: true });
+    img.src = `data/${pic.src}`;
+  }
+  const unfold = el('button', 'reader-unfold');
+  unfold.type = 'button';
+  const sign = el('span');
+  sign.setAttribute('aria-hidden', 'true');
+  unfold.append(sign);
+  function showPrint(full) {
+    figure.dataset.fullPrint = String(full);
+    unfold.setAttribute('aria-expanded', String(full));
+    unfold.title = full ? tx('絵をたたむ', 'Fold illustration') : tx('絵の全体を見る', 'View full illustration');
+    unfold.setAttribute('aria-label', unfold.title);
+    sign.textContent = full ? '−' : '+';
+  }
+  showPrint(kept?.closest('figure')?.dataset.fullPrint === 'true');
+  unfold.addEventListener('click', () => showPrint(figure.dataset.fullPrint !== 'true'));
+  figure.append(img, unfold);
   return figure;
 }
 let readerPictureImg = null;
