@@ -57,8 +57,28 @@
   /* The pigment the river of heaven carries: one for each of the eight realms, in their order, as three channels and a fourth number for the material, (realm + 1) / 9. With no realm in view: a quiet indigo, material 0. */
   const RIVER_REST = Object.freeze([0.28, 0.46, 0.72, 0]);
   const RIVER_INK = [[0.80, 0.43, 0.25] /* copper */, [0.55, 0.42, 0.86] /* jacaranda */, [0.95, 0.66, 0.22] /* amber */, [0.16, 0.73, 0.74] /* turquoise */, [0.57, 0.78, 0.62] /* celadon */, [0.72, 0.15, 0.30] /* wine crimson */, [0.16, 0.33, 0.84] /* lapis */, [0.80, 0.84, 0.90] /* silver */].map((c, i) => Object.freeze([...c, (i + 1) / 9]));
-  /** The pigment for the chosen star's realm, or with none chosen (sel below zero) the realm the eye faces. Anything malformed is the indigo, never a guess. */
-  function riverLight(star) { if (!star || !star.cons || !Number.isInteger(star.sel)) return RIVER_REST; const con = star.cons[star.sel >= 0 ? (star.con || [])[star.sel] : star.face], realm = con ? con.realm : -1; return Number.isInteger(realm) && realm >= 0 && realm < 8 ? RIVER_INK[realm] : RIVER_REST; }
+  /** A constellation map: a plain array, or a genuine signed 16-bit view from any realm. Nothing else. */
+  const isConTable = (v) => Array.isArray(v) || (ArrayBuffer.isView(v) && Object.prototype.toString.call(v) === '[object Int16Array]');
+  /** An index into `table`: an integer in range, never a numeric string or a missing entry. */
+  const isIndex = (v, table) => Number.isInteger(v) && v >= 0 && v < table.length;
+  /** The pigment for the chosen star's realm, or with none chosen (sel -1) the realm the eye faces. Anything malformed is the indigo, never a guess.
+   *  A selected star wins over the faced family; sel below -1, or any index that is missing, fractional, negative, out of range or not a true number, is neutral. */
+  function riverLight(star) {
+    if (!star || typeof star !== 'object' || !Array.isArray(star.cons)) return RIVER_REST;
+    const cons = star.cons, sel = star.sel;
+    if (!Number.isInteger(sel) || sel < -1) return RIVER_REST;
+    let index;
+    if (sel === -1) {
+      index = star.face;
+    } else {
+      const con = star.con;
+      if (!isConTable(con) || sel >= con.length || !isIndex(con[sel], cons)) return RIVER_REST;
+      index = con[sel];
+    }
+    if (!isIndex(index, cons)) return RIVER_REST;
+    const con = cons[index], realm = con ? con.realm : -1;
+    return Number.isInteger(realm) && realm >= 0 && realm < 8 ? RIVER_INK[realm] : RIVER_REST;
+  }
   /** Carries `current` toward `target` in place, by the same path at any frame rate; with reduced motion it is there at once. */
   function easeRiver(current, target, dt, reduced) { const k = reduced ? 1 : Number.isFinite(dt) && dt > 0 ? 1 - Math.exp(-5.2 * dt) : 0; if (k) for (let i = 0; i < 4; i += 1) current[i] = k === 1 ? target[i] : current[i] + (target[i] - current[i]) * k; return current; }
 
