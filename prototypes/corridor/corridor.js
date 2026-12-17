@@ -8504,7 +8504,10 @@ function bindSourceLine(body, capture, explicit) {
     const box = sourceLetterRect(body, point.token);
     if (!box) return;
     const delta = (box.top + box.bottom) / 2 - point.band * innerHeight / 1000;
-    if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: 'instant' });
+    // WebKit may expose a truncated scroll offset until the next paint. Commit
+    // to the nearest CSS pixel now so the next reflow can still identify this
+    // position. A real change of even one pixel still invalidates the pin.
+    if (Math.abs(delta) > 1) window.scrollTo({ top: Math.round(window.scrollY + delta), behavior: 'instant' });
     pinnedY = Math.round(window.scrollY);
     S.sourceScroll = window.scrollY;
   };
