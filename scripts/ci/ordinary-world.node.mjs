@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  acceptedReadings, cardIdentity, resolveLivingEntry
+  acceptedReadings, cardIdentity, resolveLivingEntry, indexComparison
 } from '../../prototypes/corridor/living-world/lw-data.mjs';
 
 const radicalBases = {
@@ -155,4 +155,46 @@ it('checks the full installed ordinary inventory and rejects all cross-index nei
   }
   assert.equal(checked.size, 2573);
   assert.ok(edges > 7000, 'must preserve a useful, navigable index');
+});
+
+it('a similar written form becomes a counterexample only if its index differs', () => {
+  const exercise = indexComparison(read('文'),host);
+  assert.equal(exercise.answer,'斑');
+  assert.deepEqual(exercise.choices.map(x=>x.char).sort(), ['斑','対','済'].sort());
+  assert.equal(exercise.choices.find(x=>x.char==='対').radical,'寸');
+  assert.equal(exercise.choices.find(x=>x.char==='済').radical,'水');
+  assert.equal(indexComparison(read('風'),host), null);
+  assert.equal(indexComparison(read('未'),host), null);
+  assert.equal(indexComparison(read('職'),host), null);
+  const stale = { ...host,findIndexContrasts:()=>['斑','文','対','対','未','斐'] };
+  assert.equal(indexComparison(read('文'),stale), null);
+});
+
+it('the actual index gives exactly one defensible choice across distant families', () => {
+  const read = name => JSON.parse(readFileSync(new URL('../../prototypes/corridor/data/share_alike/' + name + '.json', import.meta.url)));
+  const kanji = read('kanji').kanji, radInfo = read('radicals214');
+  const live = vm.runInNewContext(actualHost + '\n livingWorldHost()', {D:{kanji,radInfo},tx:(_,en)=>en});
+  const sample = [...new Set([...'文院部都服肝門問聞海雨村行橋語力風',...Object.keys(kanji).filter((k,i)=>i%41===3)])];
+  const positions = new Set();
+  let count=0;
+  for (const char of sample) {
+    const entry=resolveLivingEntry(char,live);
+    const exercise=indexComparison(entry,live);
+    if (!exercise) {
+      assert.ok(entry.tier===2 || entry.familyChars.length===1, char);
+      continue;
+    }
+    const choices=exercise.choices;
+    assert.equal(choices.length,3);
+    assert.equal(new Set(choices.map(c=>kanji[c.char].rad)).size,3);
+    assert.ok(!choices.some(c=>c.char===char));
+    for (const choice of choices) assert.equal(choice.radical,radInfo[kanji[choice.char].rad].c);
+    const valid=choices.filter(c=>kanji[c.char].rad===kanji[char].rad);
+    assert.equal(valid.length,1);
+    assert.equal(valid[0].char,exercise.answer);
+    positions.add(choices.indexOf(valid[0]));
+    count++;
+  }
+  assert.ok(count>=50);
+  assert.equal(positions.size,3);
 });

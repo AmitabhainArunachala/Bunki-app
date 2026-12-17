@@ -395,6 +395,35 @@ function printsRecallAnswer(example, answers) {
     || printsTypedAnswer(ja, answers) || printsTypedAnswer(en, answers);
 }
 
+// In ordinary Parts, practise sorting full, intact characters. A shared
+// written component is never promoted into a reading or a semantic claim.
+export function indexComparison(entry, host) {
+  if (entry?.tier !== 1) return null;
+  const char = entry.primaryKanji;
+  const base = host.getKanji?.(char);
+  if (!Number.isInteger(base?.rad) || base.rad < 1 || !base.radChar) return null;
+  const option = glyph => {
+    const rec = glyph && glyph !== char && host.getKanji?.(glyph);
+    if (!Number.isInteger(rec?.rad) || rec.rad < 1 || !rec.radChar) return null;
+    return { char: glyph, number: rec.rad, radical: rec.radChar };
+  };
+  const peer = entry.familyChars.map(option).find(opt => opt?.number === base.rad && opt.radical === base.radChar);
+  if (!peer) return null;
+  const others = [];
+  const used = new Set([base.rad]);
+  for (const glyph of host.findIndexContrasts?.(char) || []) {
+    const opt = option(glyph);
+    if (!opt || used.has(opt.number) || opt.radical === base.radChar) continue;
+    used.add(opt.number);
+    others.push(opt);
+    if (others.length === 2) break;
+  }
+  if (others.length < 2) return null;
+  const choices = [...others];
+  choices.splice((char.codePointAt(0) + (base.st || 0) + base.rad) % 3, 0, peer);
+  return { char, radical: base.radChar, choices, answer: peer.char };
+}
+
 export function resolveLivingEntry(text, host) {
   const clean = String(text || '').trim();
   if (!clean) return null;

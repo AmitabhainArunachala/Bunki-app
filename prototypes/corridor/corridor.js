@@ -36555,6 +36555,27 @@ function livingWorldHost() {
       scored.sort((a, b) => a.score - b.score);
       return scored.slice(0, limit).map(({ char, meaning }) => ({ char, meaning }));
     },
+    // Similar shapes make useful counterexamples, never proof of a common
+    // radical. Only derive the comparison when this practice step is opened.
+    findIndexContrasts(ch) {
+      const source = D.kanji?.[ch];
+      const index = Number.isInteger(source?.rad) && D.radInfo?.[source.rad];
+      if (!index?.c) return [];
+      const shapes = new Set([ch, index.c, index.var, ...(source.parts || [])].filter(Boolean));
+      const best = new Map();
+      for (const [key, rec] of Object.entries(D.kanji || {})) {
+        const group = Number.isInteger(rec?.rad) && D.radInfo[rec.rad];
+        if (!group?.c || rec.rad === source.rad || group.c === index.c || !rec.kk || !rec.m) continue;
+        // Prefer a lookalike, then a familiar character of comparable weight.
+        const parts = new Set([...(rec.parts || []), key]);
+        const overlap = [...parts].reduce((n, p) => n + Number(shapes.has(p)), 0);
+        const distance = Math.abs((rec.st || 0) - (source.st || 0));
+        const score = (parts.has(ch) ? 64 : 0) + (parts.has(index.c) ? 12 : 0) +
+          overlap * 6 - (rec.kr || 12) - Math.min(distance, 15) / 3;
+        if (!best.has(rec.rad) || score > best.get(rec.rad).score) best.set(rec.rad, { char: key, score });
+      }
+      return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 2).map(row => row.char);
+    },
     findBeginnerWord(kanjiChar) {
       const words = D.kanjiWords?.[kanjiChar] || [];
       const jlptRank = { N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 };
