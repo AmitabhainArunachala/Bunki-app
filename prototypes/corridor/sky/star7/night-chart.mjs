@@ -1,0 +1,251 @@
+// The night chart: the star lens's map button, its way back, and the rose of eight region seals.
+// The engine's own draw pass calls sync(); nothing here keeps time. The chart flies only through
+// W's calls, and records a visit only for a star really selected or a family chosen on the shelf.
+import { chartBearing } from './chart-bearing.mjs';
+import { engrave } from './chart-engraving.mjs';
+import { nightInk } from './chart-ink.mjs';
+import { makeChartShelf } from './chart-shelf.mjs';
+import { makeNightIndex } from './night-index.mjs';
+
+const OVERVIEW = 0.92; // how far st.fzS has settled before the seals may stand
+const PIN_HALF = 22;
+const FIELD = /^(INPUT|TEXTAREA|SELECT)$/;
+const quarter = v => Math.round(v * 4) / 4;
+
+const EN = {
+  title: 'Star chart',
+  find: 'Find a word',
+  prior: 'Back to the earlier view',
+  visited: (seen, total) => `${seen} of ${total} families visited`,
+  seals: 'Open a seal to explore',
+  chart: 'Open the star chart to explore',
+};
+const JA = {
+  title: '星図',
+  find: '言葉を探す',
+  prior: '前の眺めに戻る',
+  visited: (seen, total) => `${total}の仲間のうち${seen}を訪問済み`,
+  seals: '印を開いて探索',
+  chart: '星図を開いて探索',
+};
+
+export function installNightChart(api) {
+  const { W, S, ui } = api ?? {};
+  const doc = ui?.ownerDocument;
+  if (!W || !S || !doc || api.ok === false || S.dead) return null;
+  if (W.nightChart) return W.nightChart;
+
+  const ja = api.opt?.lang === 'ja';
+  const words = ja ? JA : EN;
+  const out = [0, 0, 0];
+  let tried = false, gone = false;
+  let index = null, view = null, intro = null;
+  let back = null; // W's one-use bookmark of the view before the last choice
+  let lastSel = -1;
+  let drawnState = '', drawnSeat = '';
+
+  const nameOf = r => (ja ? r.ja || r.en : r.en || r.ja) || r.mark;
+  const regionOf = ci => index.families.get(ci)?.region;
+  const activeRegion = () => regionOf(W.star.con1) ?? regionOf(W.star.face)
+    ?? regionOf(index.recent()[0]) ?? view.regions[0].i;
+
+  const introUp = () => {
+    if (!intro?.isConnected) intro = doc.querySelector('.pl-intro'); // it may arrive late
+    return !!intro && !intro.hidden;
+  };
+  const shown = () => {
+    const st = W.star;
+    return !S.dead && !S.paused && !!W.ready && !!st?.ok && W.lens === 'star'
+      && !(st.sel >= 0) && !st.wv && !(st.word >= 0)
+      && !api.wall?.mode?.() && !W.web?.isOpen?.() && !introUp();
+  };
+
+  const goBack = () => {
+    const fly = back;
+    back = null;
+    fly?.();
+  };
+  const known = {
+    family: ci => index.families.has(ci),
+    kanji: k => index.character(k),
+    word: wi => index.word(wi),
+  };
+  const flights = {
+    family: ci => W.starFrame(ci),
+    kanji: k => W.starGo(k),
+    word: wi => W.starWordOpen(wi),
+  };
+  const choose = (kind, id) => {
+    if (!known[kind]?.(id) || !shown()) return;
+    const bookmark = W.nightBookmark?.();
+    if (flights[kind](id) === false) return;
+    back = typeof bookmark === 'function' ? bookmark : null;
+    if (kind === 'family') index.visit(id); // a character is recorded when st.sel really changes
+  };
+
+  const node = (tag, className, text) => {
+    const el = doc.createElement(tag);
+    if (className) el.className = className;
+    if (text) el.textContent = text;
+    return el;
+  };
+  const button = (className, text, onClick) => {
+    const el = node('button', className, text);
+    el.setAttribute('type', 'button');
+    el.addEventListener('pointerdown', e => e.stopPropagation()); // not the start of a sky drag
+    el.addEventListener('click', onClick);
+    return el;
+  };
+
+  const build = () => {
+    const root = node('div', 'nc-chart');
+    root.hidden = true;
+    const map = button('nc-map', '', () => shelf.show(activeRegion(), map));
+    const tally = node('span', 'nc-tally');
+    map.append(node('span', 'nc-compass'), node('span', 'nc-map-title', words.title), tally);
+    const prior = button('nc-prior', '↶', goBack);
+    prior.setAttribute('aria-label', words.prior);
+    const bar = node('div', 'nc-bar');
+    bar.append(map, prior);
+
+    const caption = node('p', 'nc-caption');
+    const rose = node('div', 'nc-rose');
+    rose.hidden = true;
+    const canvas = node('canvas', 'nc-engraving');
+    canvas.setAttribute('aria-hidden', 'true');
+    const regions = [...index.regions].sort((a, b) => a.i - b.i);
+    const pins = regions.map(r => {
+      const pin = button('nc-pin', r.mark, () => shelf.show(r.i, pin));
+      return pin;
+    });
+    rose.append(canvas, ...pins);
+    root.append(bar, caption, rose);
+    const shelf = makeChartShelf(root, { index, ja, choose });
+
+    const style = node('style', '', nightInk);
+    ui.append(style, root);
+    return { style, root, shelf, map, tally, prior, caption, rose, canvas, regions, pins };
+  };
+
+  const hide = () => {
+    chart.ready = false;
+    if (!view) return;
+    if (view.shelf.dialog.open) view.shelf.close();
+    if (!view.root.hidden) view.root.hidden = true;
+  };
+
+  // All eight regions at their true points, or no seat at all.
+  const findSeat = () => {
+    const points = [];
+    for (const { i } of view.regions) {
+      if (!W.nightPoint?.(i, out)) return null;
+      points.push([out[0], out[1]]);
+    }
+    return chartBearing(S.W, S.H, S.foot, S.px, S.py, points);
+  };
+
+  const writeState = ({ region, light, overview, seat }) => {
+    const { root, map, tally, prior, caption, regions, pins } = view;
+    const seen = index.count(), total = index.families.size;
+    root.dataset.ground = light ? 'paper' : 'night';
+    tally.textContent = `${seen}/${total}`;
+    map.setAttribute('aria-label', [words.title, words.find, words.visited(seen, total)].join(' · '));
+    prior.hidden = !back;
+    caption.hidden = !overview;
+    caption.textContent = `${nameOf(regions.find(r => r.i === region))} · ${seat ? words.seals : words.chart}`;
+    regions.forEach((r, n) => {
+      const visits = index.count(r.i);
+      if (visits) pins[n].dataset.seen = '1';
+      pins[n].setAttribute('aria-pressed', String(r.i === region));
+      pins[n].setAttribute('aria-label',
+        `${r.mark} — ${nameOf(r)} · ${words.visited(visits, r.families.length)}`);
+    });
+  };
+
+  const drawSeat = ({ region, light, seat }) => {
+    seat.pins.forEach((p, n) => {
+      view.pins[n].style.transform =
+        `translate3d(${quarter(p.x) - PIN_HALF}px,${quarter(p.y) - PIN_HALF}px,0)`;
+    });
+    const seen = view.regions.map(r => index.count(r.i) > 0);
+    engrave(view.canvas, seat, { w: S.W, h: S.H, dpr: S.dpr, seen, selected: region, light });
+  };
+
+  const draw = () => {
+    if (!view) {
+      if (tried || !W.ready || !W.star?.ok) return;
+      tried = true;
+      index = makeNightIndex(W);
+      if (!index) return;
+      view = build();
+    }
+    const st = W.star;
+    if (st.sel !== lastSel) {
+      lastSel = st.sel;
+      index.visit(index.character(lastSel)?.ci);
+    }
+    if (!shown()) return hide();
+
+    const overview = !!st.far && st.fzS >= OVERVIEW;
+    const seat = overview ? findSeat() : null;
+    const now = { region: activeRegion(), light: S.look === 'paper', overview, seat };
+
+    // Visits only ever grow, so their count stands for the whole set.
+    const state = [now.region, now.light, overview, !!seat, !!back, index.count()].join();
+    if (state !== drawnState) {
+      writeState(now);
+      drawnState = state;
+    }
+    if (seat) {
+      const spots = seat.pins.flatMap(p => [p.x, p.y, p.toX, p.toY].map(quarter));
+      const key = [state, S.W, S.H, S.dpr, ...spots].join();
+      if (key !== drawnSeat) {
+        drawSeat(now);
+        drawnSeat = key;
+      }
+    }
+    if (view.rose.hidden !== !seat) view.rose.hidden = !seat;
+    if (view.root.hidden) view.root.hidden = false;
+    chart.ready = !!seat; // false gives the sky its native labels back
+  };
+
+  const chart = {
+    ready: false,
+    sync() {
+      if (gone) return;
+      if (S.dead) {
+        chart.destroy();
+        return;
+      }
+      try {
+        draw();
+      } catch {
+        hide(); // the sky goes on without its chart
+      }
+    },
+    // True keeps the key from the sky; the event's own default is never cancelled.
+    key(e) {
+      if (gone || !view) return false;
+      if (view.shelf.dialog.open) return true;
+      if (e.isComposing || e.keyCode === 229) return false;
+      const path = e.composedPath?.() ?? [];
+      if (e.key === 'Enter' || e.key === ' ') return path.includes(view.root);
+      if (e.key !== 'Escape' || !back || !shown()) return false;
+      if (path[0]?.isContentEditable || FIELD.test(path[0]?.tagName)) return false;
+      goBack();
+      return true;
+    },
+    destroy() {
+      if (gone) return;
+      gone = true;
+      chart.ready = false;
+      view?.shelf.destroy();
+      view?.root.remove();
+      view?.style.remove();
+      index = view = intro = back = null;
+      if (W.nightChart === chart) delete W.nightChart;
+    },
+  };
+  W.nightChart = chart;
+  return chart;
+}
