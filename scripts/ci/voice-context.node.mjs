@@ -60,6 +60,7 @@ function element(tag) {
     const rule=q.split(/\s*>\s*|\s+/),last=rule.pop();
     let cur=el.parentElement;
     for(const outer of rule.reverse()){cur=cur?.closest?.(outer);if(!cur)return false;cur=cur.parentElement}
+    if(last.includes('[inert]') && !el.hasAttribute('inert'))return false;
     const attrs=[...last.matchAll(/\[data-([\w-]+)(?:=["']?([^'"\]]+)["']?)?\]/g)];
     for(const [,field,value] of attrs){const raw=el.dataset[field.replace(/-([a-z])/g,(_,c)=>c.toUpperCase())];if(raw==null||(value&&value!==raw))return false}
     const [name,...classes]=last.replace(/\[[^\]]+\]/g,'').split('.');
@@ -113,6 +114,15 @@ const play=(f,name,expected)=>{
  assert.equal(pieces.join(''),expected,'all printed Japanese, exactly once');
  return req.voiceKey;
 };
+test('a printed passage falls quiet while a covering sheet owns the screen',async()=>{
+ const show=await mounted(),card=deck.cards[0],f=show(card,false);
+ const passage=f.marks().find(m=>m.dataset.voiceSay==='context-passage');
+ assert(passage);assert.equal(passage.closest('[inert]'),null);
+ f.root.setAttribute('inert','');
+ assert.equal(passage.closest('[inert]'),f.root);
+ const before=f.session.reads.length;passage.click();
+ assert.equal(f.session.reads.length,before);
+});
 test('every original Context card passes the deck check and the gap suppresses one exact span',()=>{
  assert.equal(deck.cards.length,323);assert.equal(validateDeck(deck).length,0);
  for(const c of deck.cards){assert.equal(paragraphOf(c).split(c.target).length,2);assert(!c.id.includes(c.target))}

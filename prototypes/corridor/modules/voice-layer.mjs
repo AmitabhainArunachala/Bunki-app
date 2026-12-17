@@ -735,7 +735,7 @@ export function installVoiceLayer(host) {
    * `toggle`: false for a read the app starts that is not a tap (the Speak room's line); `rate` overrides the reader's. */
   function speakFrom(button, request) {
     const { sentences, voiceKey, single = false, onNote = null, onDone = null, automatic = false, toggle = true, rate = null } = request;
-    if (manualPassage && automatic) return null;
+    if (button?.isConnected === false || button?.closest?.('[inert]') || (manualPassage && automatic)) return null;
     // his second tap on a control that is speaking its own turn stops it. A read by itself (the answer's word said as it
     // is shown) is nobody's tap: a tap then ends it and starts the control's own turn from the top (lead's ruling, 11-11).
     // A read the app starts that is not a tap (`toggle` false: the Speak room's line) never stops itself this way.
@@ -1634,14 +1634,16 @@ export function installVoiceLayer(host) {
     const rule = at && RULES.find((one) => one.id === at.dataset.voiceHost);
     try { return rule ? rule.read(at)?.voiceKey || null : null; } catch { return null; }
   };
-  // The whole Context question and unrevealed Practice-once prompt are closed to the ear (Q10: never leak hidden answers).
+  // Keep the bookmark puzzle and the first, unannotated encounter free of spoken clues too.
   const contextQuestion = (node) => (node?.nodeType === 3 ? node.parentElement : node)
-    ?.closest?.('.cd-sheet[data-card-face="question"], [data-practice-once-modal="true"]:not([data-practice-once-revealed="true"])');
+    ?.closest?.('[inert], .paper-quest, .page-light .pl-first, .cd-sheet[data-card-face="question"], [data-practice-once-modal="true"]:not([data-practice-once-revealed="true"])');
   const ear = installEar({
     doc, tx,
     // `press`: a tap the ear reads (armed, held on a phone, Option-click, the 読む chip); a resting pointer is not
     speak: (unit, done, press = false) => {
-      if (manualPassage && !press) { done('stopped'); return null; }
+      if (unit.element?.isConnected === false || contextQuestion(unit.element) || (manualPassage && !press)) {
+        done('stopped'); return null;
+      }
       // the ear is a deliberate act: a read of the article yields to it and takes itself up again at the same sentence
       // when the ear's voice ends, as it does for the word box's 音 (John, 2026-11-11: only pause stops a read); a read he
       // had paused yields too and stays paused
@@ -1937,11 +1939,25 @@ export function installVoiceLayer(host) {
     return block;
   }
 
-  const stopLayer = ({ keepReader = false } = {}) => {
+  const stopLayer = ({ keepReader = false, screenChanged = !keepReader } = {}) => {
     if (!keepReader || (readerActive() && reader.owner?.current && !reader.owner.current())) readerApi.stop();
     if (spoken) { const was = spoken; spoken = null; if (was.session && !was.session.ended) was.session.stop(); }
     else if (!keepReader || !readerActive()) seam.stop();
+    // The seam also calls quiet() as it starts a read. Only a real transition cancels gestures.
+    if (!screenChanged) return;
+    heldUntilShown = null;
+    ear.stop();
+    if (!readerActive() && audio?.hasAttribute?.('src')) {
+      // A pause leaves decoded bytes (and a saved line's data URL) resumable by the OS.
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+    }
   };
+  view.addEventListener?.('bunki-practice-once-boundary', () => {
+    stopLayer({ keepReader: false, screenChanged: true });
+    host.quiet?.();
+  });
   activeRuntime = {
     client,
     clips,

@@ -7929,9 +7929,11 @@ function renderPageLight(main, load = async () => Object.assign({},
   };
   const stop = () => {
     actionSerial += 1;
-    if (!ownsAudio) return;
-    ownsAudio = false;
-    try { if (typeof cancelExcerptPlayback === 'function') cancelExcerptPlayback(); } catch { /* already stopped */ }
+    // Next also retires a reading started with the ear or a text selection.
+    if (ownsAudio) {
+      ownsAudio = false;
+      try { if (typeof cancelExcerptPlayback === 'function') cancelExcerptPlayback(); } catch { /* already stopped */ }
+    }
     try { if (typeof voiceLayer !== 'undefined' && typeof voiceLayer.stop === 'function') voiceLayer.stop(); } catch { /* not ours */ }
   };
   const close = () => {
@@ -14708,8 +14710,8 @@ function retireCardAudioOnFaceChange() {
   if (key === cardFaceKey && cardFaceReview === rv && cardFaceItem === item) return;
   cardFaceKey = key;
   cardFaceReview = rv; cardFaceItem = item;
-  // the screen changed: a word, an example or a line being said ends with it (the seam's reads are stopped on navigation)
-  voiceLayer?.stop({ keepReader: true });
+  // Retire pending gestures as well as playback. Only an article still on screen keeps its place.
+  voiceLayer?.stop({ keepReader: S.view === 'reader', screenChanged: true });
   deviceVoice.cancel();
   if (!readAloud.on) stopRecAudio();
 }
@@ -14738,6 +14740,7 @@ function deviceVoiceMessage(result) {
 }
 
 function speakCardReading(text, btn, word = '', { automatic = false, withSentence = false } = {}) {
+  if (btn?.isConnected === false || btn?.closest?.('[inert]')) return;
   if (document.hidden || (btn?.id === 'card-say' &&
       (S.view !== 'review' || !S.review?.revealed || S.review.pending || S.review.admitting || S.stack.length || S.strokes))) return;
   // the question side's control stands on a face-down card only, and never speaks by itself
@@ -14878,7 +14881,8 @@ function mountSettledFrontVoice(item) {
   if (S.view !== 'review' || !rv || rv.queue?.[rv.ix] !== item || rv.revealed || S.stack.length || document.getElementById('card-say-front')) return;
   const face = document.querySelector('.review-face');
   if (!face || face.querySelector('.review-cloze') || !face.querySelector('.review-front')) return;
-  if (takenContextPending(item)) return;
+  // A printed label on an unavailable card or withheld sentence is not a prompt.
+  if (face.dataset.printedPrompt !== 'true' || rv._clozeWithheld === true || !reviewAnswerAvailable(item) || takenContextPending(item)) return;
   // a saved sentence whose load failed leaves the face printed; takenContext would only ask for that article again
   const saved = item.ctx ? D.passages.find((x) => x.id === item.ctx.p) : null;
   const matches = reviewTokenMatcher(item.id, savedAnswerFor(item));
@@ -30187,6 +30191,7 @@ async function commitReviewAction(rv, item, produce, advance, report = null) {
           rv.promptItemKey = null;
           rv.promptMode = null;
           rv.clozeSnapshot = null;
+          rv._clozeWithheld = false;
           persistPendingReview(rv);
         } else clearPendingReview();
       } else persistPendingReview(rv);
@@ -30939,6 +30944,8 @@ function persistPendingReview(rv = S.review) {
       answerSig: pendingReviewAnswerSig(rv, item, rv.revealed === true),
       promptItemKey,
       promptMode,
+      // Restriction only. Never put the original sentence or answer in this slot.
+      ...(promptMode === 'word' && rv._clozeWithheld === true ? { clozeWithheld: true } : {}),
       cloze: promptMode === 'cloze' ? pendingReviewClozeRecord(rv.clozeSnapshot) : null,
       response: pendingReviewResponse(rv, item),
       reviewMore: Boolean(S.reviewMore),
@@ -30987,6 +30994,7 @@ function readPendingReview() {
     }
     return {
       v: 1, itemKey, attemptId, srsSig: saved.srsSig, revealed: saved.revealed, answerSig, promptItemKey,
+      clozeWithheld: promptMode === 'word' && Object.hasOwn(saved, 'clozeWithheld') && saved.clozeWithheld !== false,
       promptMode, cloze, response, reviewMore: saved.reviewMore === true,
       active: saved.active, scopeKeys, savedAt: saved.savedAt, early: saved.early === true,
     };
@@ -31057,6 +31065,7 @@ function resumePendingReview(scope = null, { requireActive = false } = {}) {
     promptItemKey,
     promptMode,
     clozeSnapshot,
+    _clozeWithheld: promptMode === 'word' && saved.clozeWithheld === true,
     declared: response?.declared ?? null,
     sentenceAttemptId: item.t === 'sentence' ? response?.id ?? null : null,
     questionAttemptId: item.t === 'question' ? response?.id ?? null : null,
@@ -31656,7 +31665,16 @@ function renderReview(main) {
       faceSettled = true;
     } else if (lockedHere && rv.promptMode === 'word') {
       cloze = null;
+      clozeWithheld = rv._clozeWithheld === true;
       faceSettled = true;
+      // Older word locks have no hint. Recheck only this live queue item's loaded source.
+      // Wait for a normal settlement while pending, and never retry a failed article here.
+      if (!rv.revealed && !clozeWithheld && item.ctx) {
+        faceSettled = !takenContextPending(item);
+        const source = D.passages.find((row) => row.id === item.ctx.p);
+        const prior = source?.tokens ? takenContext(item, matches) : null;
+        clozeWithheld = Boolean(prior && !safeCloze(prior));
+      }
     } else {
       cloze = takenContext(item, matches);
       if (cloze && !safeCloze(cloze)) {
@@ -31673,6 +31691,7 @@ function renderReview(main) {
         rv.promptItemKey = itemKey;
         rv.promptMode = cloze ? 'cloze' : 'word';
         rv.clozeSnapshot = cloze ? cloneClozeSnapshot(cloze) : null;
+        rv._clozeWithheld = clozeWithheld;
         persistPendingReview(rv);
       }
     }
@@ -31683,7 +31702,6 @@ function renderReview(main) {
   face.dataset.voiceCard = String([...srsKey(item.t, item.id)].reduce((h, ch) => Math.imul(h ^ ch.codePointAt(0), 16777619) >>> 0, 2166136261));
   const wordLen = String(Math.min(8, [...String(item.label || '')].length || 1));
   const clozeWithheld = Boolean(item.t === 'word' && !rv.revealed && rv._clozeWithheld);
-  let clozeShownOnFront = false;
   if (item.t === 'question') {
     renderAssessmentQuestionRecall(face, rv, item);
   } else if (item.t === 'sentence') {
@@ -31710,7 +31728,6 @@ function renderReview(main) {
       front.dataset.len = wordLen;
       face.append(front);
     } else {
-      if (!rv.revealed) clozeShownOnFront = true;
       if (rv.revealed) line.append(sentenceDoor(cloze, item.id, cloze.targetOffset ?? cloze.tokens.findIndex(matches)));
       face.append(line);
       if (rv.revealed) {
@@ -31723,11 +31740,12 @@ function renderReview(main) {
     const front = el('div', 'review-front', item.label);
     front.dataset.len = wordLen;
     face.append(front);
+    if (!rv.revealed && !clozeWithheld && ['word', 'kanji'].includes(item.t)) face.dataset.printedPrompt = 'true';
   }
   // voice on the front (John, 2026-11-11): only where the asked word is printed on this face. A word asked inside its
   // sentence has the word blanked out (`cloze`), and there the hidden answer is never spoken.
-  if (!rv.revealed && ['word', 'kanji'].includes(item.t) && faceSettled) {
-    appendReviewFrontVoice(face, item, { printed: !clozeShownOnFront && !clozeWithheld, blanked: clozeShownOnFront || clozeWithheld });
+  if (face.dataset.printedPrompt === 'true' && faceSettled) {
+    appendReviewFrontVoice(face, item, { printed: true, blanked: false });
   }
   // on a question face the only voice is the card's own control (the lead's ruling after the combine's review, F1): the ear
   // (modules/ear.mjs) reads only the printed word where that control stands, and says what it says; nothing else here

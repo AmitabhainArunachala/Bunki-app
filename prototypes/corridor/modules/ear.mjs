@@ -1315,7 +1315,8 @@ export function installEar({ doc, tx, speak, cannot, context = () => ({}), plain
     event.preventDefault();
     event.stopPropagation();
     // a card turned to its question side under the selection since the chip was offered: nothing is read there
-    if (!picked || selectionClosed(picked.range, ctx())) { hideChip(); return; }
+    if (!picked || picked.node?.isConnected === false || picked.range.collapsed ||
+        selectionClosed(picked.range, ctx())) { hideChip(); return; }
     const sentences = speakable(picked.text);
     if (!sentences.length) return;
     const context_ = ctx();
@@ -1326,6 +1327,8 @@ export function installEar({ doc, tx, speak, cannot, context = () => ({}), plain
   let chipTimer = 0;
   const hideChip = () => { chip.hidden = true; picked = null; };
   doc.addEventListener('selectionchange', () => {
+    // Old text must not remain actionable during the debounce interval.
+    hideChip();
     view.clearTimeout(chipTimer);
     chipTimer = view.setTimeout(() => {
       const selection = view.getSelection?.();
@@ -1367,7 +1370,15 @@ export function installEar({ doc, tx, speak, cannot, context = () => ({}), plain
     refresh: () => { if (bands.shown) bands.refresh(); },
     /** The highlight switch changed: what the ear draws on text is drawn again by the switch's rule. */
     repaint: () => paint(),
-    stop: () => machine.stop(),
+    stop() {
+      // A hover, lifted pointer or selection belongs to the face where it started.
+      press = last = hoverUnit = speakingUnit = askedLast = null;
+      if (frame) view.cancelAnimationFrame?.(frame);
+      frame = 0;
+      view.clearTimeout(chipTimer);
+      hideChip();
+      machine.stop();
+    },
     /** The unit under a point: what a tap there would speak (the coverage walk asks this). */
     unitAt: (x, y) => find(x, y),
   };

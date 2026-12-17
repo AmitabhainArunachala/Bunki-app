@@ -828,9 +828,15 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
       }
     }
   };
+  // This modal enters and leaves without a route or card-face change.
+  const endPreviousVoice = () => {
+    const view = doc.defaultView;
+    if (view?.CustomEvent) view.dispatchEvent(new view.CustomEvent('bunki-practice-once-boundary'));
+  };
   const close = () => {
     if (closed) return;
     closed = true;
+    endPreviousVoice();
     if (activePracticeOnceClose === close) activePracticeOnceClose = null;
     if (unmountObserver) {
       try {
@@ -948,6 +954,7 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   );
   card.append(noteEl);
   overlay.append(card);
+  endPreviousVoice();
   root.append(overlay);
   // Move focus into the modal before hiding background siblings from the accessibility tree.
   revealBtn.focus?.({ preventScroll: true });
