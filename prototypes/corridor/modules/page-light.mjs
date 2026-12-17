@@ -2,6 +2,7 @@
 // Caller supplies eligible readingLeaves results; nothing here loads, stores or grades.
 const INTENTS = new Set(['fresh', 'compare', 'trace']);
 const FIELDS = ['passage', 'quote', 'offset', 'surface', 'word', 'reading', 'nth', 'count'];
+const REGIONS = ['before', 'word', 'after'];
 const isObject = (value) => typeof value === 'object' && value !== null;
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
 const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
@@ -66,6 +67,7 @@ export function mountPageLight(host, options = {}) {
   let revealed = restored ? (intent === 'fresh' ? state.revealed === true : true) : intent !== 'fresh';
   let alive = true, generation = 0, unbinders = [], root = null, range = null;
   let notice = null, stations = [], focused = false, focusables = new Map();
+  let pointerId = null, activeField = null;
   const safe = (fn, ...args) => { if (typeof fn !== 'function') return; try { fn(...args); } catch { /* A caller callback must not break the page. */ } };
   const emit = () => {
     if (alive && leaves.length > 0) safe(onChange, { index, align, revealed, identity: identityOf(intent, leaves[index]) });
@@ -81,9 +83,20 @@ export function mountPageLight(host, options = {}) {
     if (className) node.setAttribute('class', className); if (content !== undefined) node.textContent = content;
     return node;
   };
+  // Release a captured pointer without ever applying a final coordinate.
+  const endPointer = (release = true) => {
+    if (pointerId === null) return;
+    const id = pointerId, field = activeField;
+    pointerId = null;
+    if (!release || !field) return;
+    try { field.releasePointerCapture(id); } catch { /* The capture may already be gone. */ }
+  };
   const paint = () => {
-    if (root) root.style.setProperty('--pl-light', `${align}%`);
     const zone = align < 34 ? 0 : align < 67 ? 1 : 2;
+    if (root) {
+      root.style.setProperty('--pl-light', `${align}%`);
+      root.setAttribute('data-light-region', REGIONS[zone]);
+    }
     if (range) {
       range.value = String(align); range.setAttribute('value', String(align)); range.setAttribute('aria-valuetext', text.zones[zone]);
     }
@@ -113,10 +126,18 @@ export function mountPageLight(host, options = {}) {
     return block;
   };
   // Decorative only: the real sentences above stay whole and selectable.
+  const alignAt = (event, field) => {
+    let rect;
+    try { rect = field.getBoundingClientRect(); } catch { return null; }
+    const width = Number(rect?.width), left = Number(rect?.left), x = Number(event?.clientX);
+    if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(left) || !Number.isFinite(x)) return null;
+    return Math.min(100, Math.max(0, Math.round(((x - left) / width) * 100)));
+  };
   const device = (leaf) => {
     const wrap = make('div', 'pl-device');
     wrap.setAttribute('aria-hidden', 'true');
     const field = make('div', 'pl-field');
+    field.setAttribute('lang', 'ja');
     for (const [anchor, side] of [[leaf.origin, 'origin'], [leaf.target, 'target']]) {
       const strip = make('div', `pl-strip pl-strip-${side}`);
       strip.append(
@@ -127,12 +148,41 @@ export function mountPageLight(host, options = {}) {
       field.appendChild(strip);
     }
     field.appendChild(make('span', 'pl-aperture'));
+    const at = (event) => alignAt(event, field);
+    bind(field, 'pointerdown', (event) => {
+      if (pointerId !== null || !event?.isPrimary || event.button !== 0) return;
+      const value = at(event);
+      if (value === null) return;
+      pointerId = event.pointerId; activeField = field;
+      try { field.setPointerCapture?.(pointerId); } catch { /* Capture is an enhancement. */ }
+      align = value; paint(); emit();
+    });
+    bind(field, 'pointermove', (event) => {
+      if (pointerId === null || event?.pointerId !== pointerId) return;
+      const value = at(event);
+      if (value === null) return;
+      align = value; paint(); emit();
+    });
+    bind(field, 'pointerup', (event) => {
+      if (pointerId === null || event?.pointerId !== pointerId) return;
+      const value = at(event);
+      if (value !== null) { align = value; paint(); emit(); }
+      endPointer();
+    });
+    bind(field, 'pointercancel', (event) => {
+      if (pointerId === null || event?.pointerId !== pointerId) return;
+      endPointer();
+    });
+    bind(field, 'lostpointercapture', (event) => {
+      if (pointerId === null || event?.pointerId !== pointerId) return;
+      endPointer(false);
+    });
     wrap.appendChild(field);
     return wrap;
   };
   const tools = () => {
     const box = make('section', 'pl-tools');
-    const label = make('label', 'pl-label', text.align);
+    const label = make('label', 'pl-label pl-visually-hidden', text.align);
     label.setAttribute('for', 'page-light-align');
     label.setAttribute('id', 'page-light-align-label');
     range = make('input', 'pl-range');
@@ -144,7 +194,11 @@ export function mountPageLight(host, options = {}) {
     range.value = String(align);
     range.setAttribute('value', String(align));
     bind(range, 'input', () => { align = clampAlign(range.value); paint(); emit(); });
-    notice = make('p', 'pl-notice');
+    notice = make('p', 'pl-notice pl-visually-hidden');
+    notice.setAttribute('id', 'page-light-align-notice');
+    notice.setAttribute('role', 'status');
+    notice.setAttribute('aria-live', 'polite');
+    range.setAttribute('aria-describedby', 'page-light-align-notice');
     const group = make('div', 'pl-stations');
     group.setAttribute('role', 'group');
     group.setAttribute('aria-label', text.group);
@@ -188,8 +242,10 @@ export function mountPageLight(host, options = {}) {
   };
   function render() {
     generation += 1;
+    endPointer();
     for (const unbind of unbinders) unbind();
     unbinders = []; focusables = new Map(); range = null; notice = null; stations = [];
+    activeField = null;
     const section = make('section', 'page-light');
     root = section;
     section.setAttribute('lang', english ? 'en' : 'ja');
@@ -222,12 +278,13 @@ export function mountPageLight(host, options = {}) {
         if (pairTitle) section.appendChild(make('p', 'pl-pair-title', pairTitle));
         const relation = text.relation[leaf.relation];
         if (typeof relation === 'string') section.appendChild(make('p', 'pl-relation', relation));
-        section.appendChild(leafBlock(leaf.origin, leaf.sourceTitle));
         section.appendChild(device(leaf));
-        section.appendChild(leafBlock(leaf.target, leaf.targetTitle));
+        section.appendChild(tools());
         const note = pickPair(leaf.note, english);
         if (note) section.appendChild(make('p', 'pl-note', note));
-        section.append(tools(), actions(leaf));
+        section.appendChild(leafBlock(leaf.origin, leaf.sourceTitle));
+        section.appendChild(leafBlock(leaf.target, leaf.targetTitle));
+        section.appendChild(actions(leaf));
         paint();
       }
     }
@@ -241,6 +298,7 @@ export function mountPageLight(host, options = {}) {
   return {
     destroy() {
       if (!alive) return;
+      endPointer();
       alive = false; generation += 1; safe(stop);
       for (const unbind of unbinders) unbind();
       unbinders = []; host.replaceChildren();
