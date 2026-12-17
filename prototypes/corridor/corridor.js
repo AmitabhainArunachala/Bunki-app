@@ -3,7 +3,7 @@ import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, with
 import { VOICE_NOTES, VOICE_WORDS, voiceLineOf, voiceShortOf } from './modules/voice-lines.mjs';
 import { formatCorridorPauseWords } from './modules/srs-ui-copy.mjs';
 import { owns, isSharedStudyUrlActive, createCorridorHost, parseGlyphCluster, graphemeLength, splitGraphemes, extractHanClusters, isHanCodePoint } from './modules/host.mjs';
-import { createKanjiPartsIndex, disambiguateRadical, computeResidualStrokes, buildGlyphIdentity } from './modules/kanji-parts.mjs';
+import { createKanjiPartsIndex, disambiguateRadical, computeResidualStrokes, buildGlyphIdentity, describeRadical } from './modules/kanji-parts.mjs';
 import { createLexicalRelationsResolver, joinNearAndSkySem, lookupOfficialIjiDokun, normalizeReadingKey } from './modules/lexical-relations.mjs';
 import { buildWallKanjiRecord, destroyKanjiSheetResources, isWallOrCatalogKanji, remountKanjiSheetResources } from './modules/kanji-sheet.mjs';
 import { appendCanonicalWordSheetLayers, closeActivePracticeOnce, launchUngradedPracticeOnce, renderWordsInboxTabs } from './modules/word-sheet.mjs';
@@ -23598,7 +23598,9 @@ function renderSkipLookup(host, options = {}) {
  * leaves out the no-match line when the lookup itself is not complete (a failure is not a no-match, K06). */
 function renderKdxGrid(host, chars, CAP = 200, key = '', { empty = true, mark = null, readingOf = null } = {}) {
   const open = !!key && S.kdx?.open === key;
-  const heading = (shown) => tx(`見つかった字 — ${chars.length}`, shown < chars.length
+  const heading = (shown) => key.startsWith('classical:') && shown === chars.length
+    ? tx(`字引 · ${chars.length}字`, `${chars.length} in Finder`)
+    : tx(`見つかった字 — ${chars.length}`, shown < chars.length
     ? `${chars.length.toLocaleString('en')} found — first ${shown} shown` : `${chars.length.toLocaleString('en')} found`);
   const eyebrow = el('p', 'eyebrow', heading(kdxGridShown(chars, CAP, open).length));
   eyebrow.dataset.kdxCount = String(chars.length);
@@ -23767,8 +23769,11 @@ function renderKdxStrokes(main) {
  * search" as its own mode). A radical is the one part a kanji is filed
  * under; the 部品 lens is the wider component search. */
 function renderKdxRadical(main) {
-  main.append(el('p', 'gloss', tx('伝統部首分類 — KANJIDIC2・214 部首', 'Classical radical classification — KANJIDIC2 · 214 radicals')));
-  const row = el('div', 'kdx-row');
+  const selected = describeRadical(D.radInfo?.[S.kdx.rad]);
+  if (!selected) {
+    main.append(el('p', 'gloss', tx('部首を選ぶと、その部首で引ける漢字が並びます。', 'Choose a radical to see the kanji filed under it.')));
+  }
+  const row = el('div', 'kdx-row kdx-radical-row');
   for (let n = 1; n <= 214; n++) {
     const r = D.radInfo?.[n];
     const glyph = r?.var && [...r.var].length === 1 ? r.var : r?.c || String.fromCodePoint(0x2eff + n);
@@ -23783,11 +23788,32 @@ function renderKdxRadical(main) {
     b.addEventListener('click', () => {
       S.kdx.rad = on ? null : n;
       render();
-      window.scrollTo(0, 0);
+      const next = on ? document.querySelector(`[data-kdx-rad="${n}"]`) : document.getElementById('kdx-change-radical');
+      next?.focus({ preventScroll: true });
+      if (on) next?.scrollIntoView({ block: 'center' });
+      else window.scrollTo(0, 0);
     });
     row.append(b);
   }
-  main.append(row);
+  // Keep the results on the first screen. Reopening the picker returns to
+  // this radical, even if it was the last of the 214 choices.
+  if (selected) {
+    const picker = el('details', 'kdx-radical-pick');
+    const summary = el('summary');
+    summary.id = 'kdx-change-radical';
+    const name = el('span', 'kdx-radical-name');
+    name.lang = 'ja';
+    name.textContent = [selected.glyph, selected.form, selected.name].filter(Boolean).join(' ');
+    summary.append(name, el('span', 'kdx-radical-change', tx('部首を変える', 'Change radical')));
+    picker.append(summary, row);
+    picker.addEventListener('toggle', () => {
+      if (!picker.open || !picker.isConnected || (document.activeElement !== summary && document.activeElement !== document.body)) return;
+      const current = row.querySelector('[aria-pressed="true"]');
+      current?.focus({ preventScroll: true });
+      current?.scrollIntoView({ block: 'center' });
+    });
+    main.append(picker);
+  } else main.append(row);
   main.append(kdxRadicalResults());
 }
 
@@ -41612,7 +41638,7 @@ function renderSearchPage(main) {
   input.id = 'nav-search-input';
   // short enough to sit whole in the field at 320px; the SKIP codes and other inputs are named in
   // the field's description (#search-page-hint), which a screen reader hears with the field
-  input.placeholder = tx('語・漢字を探す', 'Look up a word or kanji');
+  input.placeholder = tx('語・漢字を探す', 'Word or kanji');
   input.setAttribute('aria-label', tx('検索', 'search'));
   input.autocomplete = 'off';
   const hint = el(

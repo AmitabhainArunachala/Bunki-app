@@ -893,7 +893,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     const all = el('fam-all');
     all.classList.toggle('lw-hidden', !listed);
     const familyGlyph = own?.glyph || own?.form || r.char;
-    all.innerHTML = `<span>${wrapJaHtml(tx(`部首「${familyGlyph}」の全${count}字を見る ›`, `See all ${count} kanji under ${familyGlyph} ›`))}</span>`;
+    all.innerHTML = `<span>${wrapJaHtml(tx(`部首「${familyGlyph}」の${count}字を見る ›`, `See ${count} kanji under ${familyGlyph} ›`))}</span>`;
     const rail = el('fam-rail');
     rail.parentElement.classList.toggle('lw-hidden', !cur.hasBlender3D && !listed && family.length < 2);
     rail.replaceChildren();

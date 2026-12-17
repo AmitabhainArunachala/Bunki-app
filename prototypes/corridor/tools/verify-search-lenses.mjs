@@ -105,6 +105,39 @@ if (names.length) {
     receipt.radicalHits = g.length;
     if (!g.some((x) => x.c === '一')) failures.push('部首 1: 一 missing from hits');
     await shot('radical');
+    // Change the radical without hunting past the 214-button picker. The
+    // compact Finder and full dictionary must both remain reachable here.
+    await page.locator('#kdx-change-radical').click();
+    await page.locator('[data-kdx-rad="32"]').click();
+    const all = page.locator('#kdx-radical-results .kdx-dictionary');
+    await all.waitFor({ timeout: 12000 });
+    const box = await all.boundingBox();
+    if (!box || box.y < 0 || box.y + box.height > page.viewportSize().height) failures.push('土 dictionary link below first screen');
+    if ((await glyphs()).length !== 60) failures.push('土 compact group must still contain 60 characters');
+    await all.click();
+    const filter = page.locator('#sheet .radical-dictionary input');
+    await filter.waitFor();
+    const visible = page.locator('#sheet .radical-character:visible');
+    const entries = JSON.parse(readFileSync(join(CORRIDOR, 'data/share_alike/kanji-indexes.json'), 'utf8')).entries;
+    const earth = Object.keys(entries).filter(c => entries[c].radicals.classical === 32).sort();
+    const displayed = await visible.allTextContents();
+    if (displayed.sort().join('') !== earth.join('')) failures.push('土 full dictionary differs from its classical index');
+    receipt.earthDictionary = displayed.length;
+    await filter.fill('mushroom');
+    const mushroom = page.locator('#sheet .radical-character[data-kanji="圥"]');
+    await mushroom.click();
+    await page.waitForFunction(() => document.querySelector('#sheet .kj-readings')?.textContent.includes('ロク'), null, { timeout: 15000 });
+    if (!await page.locator('#sheet [data-classical-radical="32"]').count()) failures.push('圥 does not lead back to 土');
+    await page.locator('#sheet-back:visible').first().click();
+    await mushroom.waitFor();
+    await page.waitForFunction(() => document.activeElement?.dataset.kanji === '圥', null, { timeout: 5000 });
+    if (await filter.inputValue() !== 'mushroom') failures.push('Back lost the radical filter');
+    await page.locator('#sheet-back:visible').first().click();
+    await all.waitFor();
+    await page.locator('#kdx-change-radical').click();
+    await page.locator('[data-kdx-rad="214"]').click();
+    await page.locator('#kdx-radical-results .kdx-dictionary').waitFor();
+    if (await page.locator('#kdx-radical-results .sem-empty').count()) failures.push('龠 has dictionary entries despite an empty Finder');
   }
   // Kodansha — number → kanji, kanji → numbers
   await lens('kkld');

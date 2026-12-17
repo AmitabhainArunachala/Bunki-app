@@ -989,6 +989,13 @@ function renderKanjiBooksFold(doc, ch, node, { dictEntries = [], kkld = null, re
   return fold;
 }
 
+// Opening a common character can warm the stroke-count index before the
+// readings arrive. An index number alone isn't an entry (圥, for example).
+function needsKanjiLookup(record, deps) {
+  if (deps.kanjiDataLoaded || typeof deps.loadMissingKanjiData !== 'function') return false;
+  return !record || !!(record.wallUnlocked && !record.m && !record.on?.length && !record.kun?.length);
+}
+
 /**
  * Render the canonical 4-layer KanjiSheet into `sheet` for `node` (`{ t: 'kanji', id }`).
  * All host state, data tables, and navigation callbacks arrive via `deps` (0 cycles!).
@@ -1010,8 +1017,9 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
     skipRecord,
   });
 
-  if (!k) {
-    if (typeof deps.loadMissingKanjiData === 'function' && !deps.kanjiDataLoaded) {
+  const pendingLookup = needsKanjiLookup(k, deps);
+  if (!k || pendingLookup) {
+    if (pendingLookup) {
       const pending = ksEl(doc, 'div', 'skip-entry-pending');
       sheet.append(pending);
       let settledState = null; // null | { ok: true } | { ok: false }
@@ -1042,7 +1050,7 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
         });
         const lookupComplete =
           typeof deps.isKanjiLookupReady === 'function' ? Boolean(deps.isKanjiLookupReady()) : true;
-        if (!resolvedNow && !lookupComplete) {
+        if (needsKanjiLookup(resolvedNow, { ...deps, kanjiDataLoaded: lookupComplete })) {
           showRetry();
           return;
         }

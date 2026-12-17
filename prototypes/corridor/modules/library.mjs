@@ -536,6 +536,82 @@ function radicalInKanji(c) {
     count: classicalRadicalHits(rad.number).length };
 }
 
+// Keep a search with its open sheet, including a trip into a kanji and Back.
+// No search text, scroll position or view choice goes into a learner record.
+const radicalBrowseState = new WeakMap();
+
+function radicalDictionaryEntries(number) {
+  const classical = kanjiReferenceRows()?.classical;
+  if (!classical) return [];
+  return D.referenceExtra.kanjiFacts.filter(([c]) => classical.get(c) === number);
+}
+
+function radicalEntryMatches([c, meanings], query) {
+  const key = query.trim().toLowerCase();
+  return !key || c === key || meanings.some((m) => m.toLowerCase().includes(key));
+}
+
+function radicalDictionary(sheet, node, members) {
+  const rows = radicalDictionaryEntries(node.value);
+  if (!rows.length) return;
+  const state = radicalBrowseState.get(node) || { open: !!node.dictionary, query: '' };
+  radicalBrowseState.set(node, state);
+  const panel = el('details', 'radical-dictionary');
+  const summary = el('summary', '', tx(`字典で全${rows.length}字を見る`, `Full dictionary · ${rows.length} kanji`));
+  panel.append(summary);
+  sheet.append(panel);
+  let mounted = false;
+  const mount = () => {
+    if (mounted) return;
+    mounted = true;
+    // Lead with the same characters as Finder, then the rest of the dictionary.
+    const first = new Map(members.map((c, i) => [c, i]));
+    rows.sort(([a], [b]) => (first.get(a) ?? first.size) - (first.get(b) ?? first.size));
+    const tools = el('div', 'radical-filter');
+    const input = el('input');
+    input.type = 'search';
+    input.autocomplete = 'off';
+    input.placeholder = tx('漢字か英語の意味を入力', 'Kanji or English meaning');
+    input.setAttribute('aria-label', tx('部首内で漢字か英語の意味を検索', 'Filter this radical by kanji or English meaning'));
+    input.value = state.query;
+    const count = el('span', 'radical-matches');
+    count.setAttribute('role', 'status');
+    tools.append(input, count);
+    const grid = el('div', 'radical-characters');
+    const buttons = rows.map(([c, meanings]) => {
+      const button = el('button', 'radical-character', c);
+      button.type = 'button';
+      button.id = 'radical-entry-' + c.codePointAt(0);
+      button.dataset.kanji = c;
+      button.title = meanings.join('; ');
+      button.setAttribute('aria-label', c + ' · ' + button.title);
+      button.addEventListener('click', () => go({ t: 'kanji', id: c, from: node.from }, { invoker: button }));
+      grid.append(button);
+      return button;
+    });
+    const filter = () => {
+      state.query = input.value;
+      let found = 0;
+      for (const [i, row] of rows.entries()) {
+        buttons[i].hidden = !radicalEntryMatches(row, state.query);
+        if (!buttons[i].hidden) found++;
+      }
+      count.textContent = found
+        ? tx(`${found}字`, found === 1 ? '1 match' : `${found} matches`)
+        : tx('該当なし', 'No matches');
+    };
+    input.addEventListener('input', filter);
+    filter();
+    panel.append(tools, grid);
+  };
+  panel.addEventListener('toggle', () => {
+    state.open = panel.open;
+    if (panel.open) mount();
+  });
+  // Back restores scroll and the initiating character before the next toggle event.
+  if (state.open) { panel.open = true; mount(); }
+}
+
 function renderRadicalPage(sheet, node) {
   const row = D.radInfo?.[node.value];
   const rad = describeRadical(row);
@@ -584,13 +660,14 @@ function renderRadicalPage(sheet, node) {
   if (state !== 'complete') return;
   const members = classicalRadicalHits(node.value);
   const chars = members.filter((c) => c !== rad.glyph);
+  if (D.referenceExtra) radicalDictionary(sheet, node, members);
   // The finder counts the radical itself when it is a member. Its own button sits above the groups.
   if (chars.length) {
     const count = members.length === chars.length
       ? tx(`全${members.length}字`, `${members.length} kanji`)
       : tx(`全${members.length}字（${rad.glyph}とほか${chars.length}字）`,
         `${members.length} kanji · ${rad.glyph} and ${chars.length} ${chars.length === 1 ? 'other' : 'others'}`);
-    names.append(el('p', 'radical-place radical-total', count));
+    names.append(el('p', 'radical-place radical-total', tx('字引 · ', 'Finder · ') + count));
   }
   const rank = { N5: 0, N4: 1, N3: 2, N2: 3, N1: 4 };
   const level = (c) => D.kmeta?.[c]?.jlpt || '';
@@ -909,4 +986,4 @@ function jinguFilm(id) {
   }
 }
 
-export { kanjiPartsDeep, radicalInKanji, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm };
+export { kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm };

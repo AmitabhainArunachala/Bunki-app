@@ -317,3 +317,67 @@ test('Today checks visible shapes against the current dictionary, including the 
   assert(identifies('阝','院'));
   assert(identifies('阝','部'));
 });
+
+// Finder stays a small teaching set. Each dictionary family is a view of all indexed
+// glyphs including entries for which there is no stroke drawing or lesson record.
+test('Full radical lists cover the complete reference, without changing teaching membership', () => {
+  const extra = JSON.parse(load('data/share_alike/reference-extra.json'));
+  const index = JSON.parse(load('data/share_alike/kanji-indexes.json')).entries;
+  const compact = JSON.parse(load('data/share_alike/kanji.json')).kanji;
+  const snapshot = JSON.stringify(extra.kanjiFacts);
+  let classical = null;
+  const D = { referenceExtra: extra, kanji: compact };
+  const family = runInNewContext(fn(lib,'radicalDictionaryEntries') + '\n' + fn(lib,'radicalEntryMatches') +
+    '\n({list:radicalDictionaryEntries, matches:radicalEntryMatches})', {
+    D, kanjiReferenceRows: () => ({ classical }),
+  });
+  assert.equal(family.list(32).length, 0);
+  classical = new Map(extra.kanjiFacts.map(([glyph,,number]) => [glyph, number]));
+  const grouped = new Map();
+  for (const [c, facts] of Object.entries(index)) {
+    const n = facts.radicals.classical;
+    if (!grouped.has(n)) grouped.set(n, []);
+    grouped.get(n).push(c);
+  }
+  const all = [];
+  for (let n = 1; n <= 214; ++n) {
+    const rows = family.list(n);
+    const glyphs = Array.from(rows, ([c]) => c);
+    assert.deepEqual(glyphs.sort(), (grouped.get(n) || []).sort(), String(n));
+    assert(rows.every(([, meanings]) => Array.isArray(meanings) && meanings.length));
+    all.push(...glyphs);
+  }
+  assert.equal(all.length, 10384);
+  assert.equal(new Set(all).size, all.length);
+  assert.equal(family.list(85).length, 525);
+  assert.equal(family.list(75).length, 531);
+  const earth = family.list(32);
+  assert.equal(earth.length, 220);
+  assert.equal(earth.filter(row => family.matches(row,'  ')).length, 220);
+  const hits = q => Array.from(earth.filter(row => family.matches(row,q)), row => row[0]);
+  assert.deepEqual(hits(' 圥 '), ['圥']);
+  assert(hits('MuShRoOm').includes('圥'));
+  assert(hits('level ground').includes('㙊'));
+  assert(hits('坦').includes('坦'));
+  assert.deepEqual(hits('酒'), []);
+  assert.equal(family.list(0).length, 0);
+  assert.equal(!!compact.圥, false);
+  assert.equal(JSON.stringify(extra.kanjiFacts), snapshot);
+});
+
+// The reference index can arrive before its readings. A non-null record with
+// only an index number must go through the same pending/retry path as a cold open.
+test('The shared sheet waits for readings on index-only entries and settles on a real missing reading', () => {
+  const decide = runInNewContext(fn(sheetSrc, 'needsKanjiLookup') + '\nneedsKanjiLookup');
+  const deps = { kanjiDataLoaded: false, loadMissingKanjiData() {} };
+  const partial = { c: '圥', wallUnlocked: true, m: '', on: [], kun: [] };
+  assert.equal(decide(null, deps), true);
+  assert.equal(decide(partial, deps), true);
+  assert.equal(decide({ ...partial, on: ['ロク'] }, deps), false);
+  assert.equal(decide({ ...partial, kun: ['きのこ'] }, deps), false);
+  assert.equal(decide({ ...partial, c: '㙊', m: 'an area of level ground' }, deps), false);
+  assert.equal(decide({ ...partial, wallUnlocked: false }, deps), false);
+  assert.equal(decide(partial, { ...deps, kanjiDataLoaded: true }), false);
+  assert.equal(decide(null, { ...deps, kanjiDataLoaded: true }), false);
+  assert.equal(decide(partial, {}), false);
+});

@@ -42,7 +42,7 @@ const declarations = [
   'kanjiReferenceIndexFor', 'kanjiReferenceIndex', 'kanjiReferenceRows',
   'kanjiReadingsState', 'kanjiFactsState', 'kanjiFacts', 'kanjiReferenceView', 'kanjiFactsStatus',
   'kanjiReference', 'currentJoyoKunNote', 'joyoOnNote', 'kanjiFinderUniverse', 'kanjiDisplayRecord', 'kanjiEntryRecord', 'strokeRoomRecord',
-  'classicalRadicalHits', 'kdxRadicalResults', 'kdxTextResults',
+  'classicalRadicalHits', 'radicalDictionaryEntries', 'kdxRadicalResults', 'kdxTextResults',
   'kdxGridShown', 'kdxGlyphName', 'renderKdxGrid',
   'strokeClassificationLine', 'strokeReferenceStatus', 'strokeClassicReadings',
   'strokeReadingField', 'refreshStrokeReadings', 'strokeReadingsStatus', 'strokeReadingRow',
@@ -278,6 +278,20 @@ test('actual classical finder and rendered hit actions use classical facts, neve
   button.events.click();
   assert.deepEqual(a.context.lastOpened, { t: 'kanji', id: '酒' });
   assert(result.textContent.includes('Dictionary classification'));
+  const earth = a.radical(32);
+  assert.equal(hits(earth).length, 60);
+  const browse = visit(earth).find(node => node.className.includes('kdx-dictionary'));
+  assert(browse.textContent.includes('220'));
+  assert(earth.textContent.includes('60 in Finder'));
+  const flute = a.radical(214);
+  assert.equal(hits(flute).length, 0);
+  assert(flute.textContent.includes('4 kanji'));
+  assert(!flute.textContent.includes('0 found'));
+  assert(!flute.textContent.includes('No character matches'));
+  browse.events.click();
+  assert.deepEqual(a.context.lastOpened, {
+    t: 'catalog', id: 'classical-radical:32', by: 'classical-radical', value: 32, dictionary: true,
+  });
 });
 
 function assertMeaningSearch(a) {

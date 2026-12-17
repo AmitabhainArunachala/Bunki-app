@@ -5722,6 +5722,81 @@ body .ww .ww-reading-choices > .note { color: var(--color-ink); }
 .radical-self { margin-top: 12px; }
 .cat-grid.radical-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
 .radical-grid .cat-glyph { font-size: 38px; }
+@media (max-width: 540px) {
+  .sheet .radical-hero {
+    grid-template-columns: clamp(80px, 23vw, 100px) minmax(0, 1fr);
+    gap: 4px 16px; align-items: start; margin-block: 10px 22px;
+  }
+  .radical-hero .radical-glyph {
+    grid-column: 1; grid-row: 1 / span 3; width: 100%; align-self: center;
+    font-size: clamp(56px, 16vw, 74px);
+  }
+  .radical-hero .radical-names { display: contents; }
+  .radical-hero :is(.radical-name, .radical-written, .radical-meaning) { grid-column: 2; }
+  .sheet .radical-hero .radical-name { font-size: clamp(28px, 8vw, 36px); }
+  .radical-hero .radical-written { margin: 0; }
+  .radical-hero .radical-place, .radical-hero .radical-self { grid-column: 1 / -1; }
+  .radical-hero .radical-place { margin-top: 8px; }
+  .radical-hero .radical-self { margin-top: 4px; justify-self: start; }
+}
+/* Keep the chosen radical and the full dictionary within reach above its results. */
+html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) body .kdx-radical-row .kdx-chip {
+  font: 600 22px/1.1 var(--font-headword); padding-inline: 6px;
+}
+.kdx-radical-pick summary {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px;
+  padding-block: 10px; min-height: 48px; cursor: pointer; list-style: none;
+}
+.kdx-radical-pick summary::-webkit-details-marker { display: none; }
+.kdx-radical-name { font: 600 22px/1.4 var(--serif); }
+.kdx-radical-change { margin-inline-start: auto; font-size: 18px; text-decoration: underline; text-underline-offset: 4px; }
+#kdx-radical-results .kdx-dictionary {
+  display: block; font: 600 18px/1.5 var(--sans); text-align: start;
+  min-height: 48px; width: 100%; margin: 4px 0 14px; padding: 8px 0; color: inherit;
+  border: 0; border-block: 1px solid var(--ed-rule, var(--line)); border-radius: 0;
+  background: transparent; box-shadow: none;
+}
+.kdx-radical-pick summary:focus-visible, #kdx-radical-results .kdx-dictionary:focus-visible {
+  outline: 2px solid currentColor; outline-offset: 1px;
+}
+#kdx-radical-results .kdx-dictionary:is(:hover,:active) { background: color-mix(in srgb, currentColor 8%, transparent); }
+/* The open dictionary replaces just the level groups. The radical's name and
+   explanation stay on the page in both views. */
+.radical-page .radical-dictionary { margin: -8px 0 14px; color: var(--ed-ink, var(--ink)); }
+.radical-dictionary summary {
+  display: flex; align-items: center; gap: 12px; min-height: 48px;
+  border-block: 1px solid var(--line); cursor: pointer; list-style: none;
+  font: 600 var(--type-control)/1.45 var(--sans);
+}
+.radical-dictionary summary::-webkit-details-marker { display: none; }
+.radical-dictionary summary::before {
+  content: ''; width: 8px; height: 8px; margin: 0 3px;
+  border-block-end: 2px solid currentColor; border-inline-end: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+.radical-dictionary[open] summary::before { transform: rotate(45deg) translate(-2px, -2px); }
+.radical-page .radical-dictionary[open] ~ :is([data-sec^="radical-"], .radical-grid) { display: none; }
+.radical-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 14px 0; }
+.radical-filter input {
+  min-width: 0; flex: 1 1 14em; height: 46px; padding: 0 10px;
+  background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 6px;
+  font: 400 18px/1.4 var(--sans);
+}
+.radical-filter input::placeholder { color: inherit; opacity: .8; }
+.radical-matches { font-size: var(--type-control); font-variant-numeric: tabular-nums; }
+.radical-characters { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 6px; }
+.radical-characters .radical-character {
+  min-width: 0; min-height: 54px; margin: 0; padding: 0;
+  font: 500 32px/1.15 var(--serif); background: transparent; color: inherit;
+  border: 1px solid var(--line); border-radius: 4px;
+}
+.radical-characters .radical-character[hidden] { display: none; }
+.radical-dictionary :is(button, summary):is(:hover, :focus-visible, :active) {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  border-color: currentColor;
+}
+.radical-dictionary :focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+
 .cat-read { color: var(--ed-ink-2, var(--ink-2)); font-size: var(--type-caption); line-height: 1.3; text-align: center; }
 
 /* A SENTENCE, WORD BY WORD: the word, how it is read, what it means, on one line each */

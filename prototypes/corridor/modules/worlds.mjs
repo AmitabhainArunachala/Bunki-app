@@ -6,7 +6,7 @@ import { sharedWordRegister } from './word-guide.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
 import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine, readingToken, tokenReading } from './dictionary.mjs';
 import { themeIx } from './learner.mjs';
-import { catalogChip, levelChip, radicalInKanji, readerChoiceMatch, readerEntryNode, renderRadicalPage, shelfDateLabel } from './library.mjs';
+import { catalogChip, levelChip, radicalInKanji, radicalDictionaryEntries, readerChoiceMatch, readerEntryNode, renderRadicalPage, shelfDateLabel } from './library.mjs';
 import { scaleNodeBelongs } from './return.mjs';
 import { learnerSourceLabel } from './study-host.mjs';
 import { teacherSentence } from './teacher.mjs';
@@ -808,10 +808,26 @@ function kdxRadicalResults() {
     document.getElementById('kdx-radical-results')?.replaceWith(kdxRadicalResults());
   });
   if (state !== 'complete' || !S.kdx.rad) return wrap;
-  renderKdxGrid(wrap, classicalRadicalHits(S.kdx.rad), 300, `classical:${S.kdx.rad}`, {
-    mark: (b) => { b.dataset.rad = String(S.kdx.rad); },
-  });
-  wrap.append(el('p', 'fine', tx('字引に収録した字の辞書分類です。見える部品で探すには「部品」へ。', 'Dictionary classification within this finder. Use “by its parts” to search visible components.')));
+  const number = S.kdx.rad;
+  const count = radicalDictionaryEntries(number).length;
+  if (count) {
+    const browse = el('button', 'kdx-dictionary');
+    browse.textContent = tx(`字典で全${count}字を見る ›`, `Full dictionary · ${count} kanji ›`);
+    browse.type = 'button';
+    browse.addEventListener('click', () => go({
+      t: 'catalog', id: 'classical-radical:' + number, by: 'classical-radical', value: number, dictionary: true,
+    }, { invoker: browse }));
+    wrap.append(browse);
+  }
+  const hits = classicalRadicalHits(number);
+  if (count && !hits.length) {
+    wrap.append(el('p', 'fine', tx('この部首の漢字は字典で見られます。', 'These kanji are in the full dictionary only.')));
+  } else {
+    renderKdxGrid(wrap, hits, 300, `classical:${number}`, {
+      mark: (b) => { b.dataset.rad = String(number); },
+    });
+  }
+  wrap.append(el('p', 'fine', tx('字引に収録した字の辞書分類です。見える部品で探すには「部品」へ。', 'Dictionary classification within this finder. Use Parts to search visible components.')));
   return wrap;
 }
 
