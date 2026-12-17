@@ -720,10 +720,15 @@ function nextDeckSitting(rows, goalDeck = '') {
     b[2].due - a[2].due || b[2].fresh - a[2].fresh)[0];
 }
 
-function todayDeckDoor(loadPlayer, choose) {
+function todayDeckDoor(loadPlayer, choose, onQuiet) {
   const button = el('button', 'today-deck-door');
   button.id = 'today-study-deck';
   button.type = 'button';
+  const ownerView = S.view;
+  const quiet = () => {
+    if (typeof onQuiet !== 'function' || !button.isConnected || S.view !== ownerView) return;
+    try { onQuiet(); } catch { /* the room's own callback must not break the door */ }
+  };
   const label = el('span', 'today-deck-label', tx('デッキを選ぶ', 'Choose a study deck'));
   button.append(label, el('i', 'today-arrow'));
   let sitting = null;
@@ -740,16 +745,23 @@ function todayDeckDoor(loadPlayer, choose) {
     // The deck list is built once, when the page starts. A host bound later still owns the grammar deck.
     candidates = [...candidates, { id: 'shared-grammar', ja: '文法・意味と穴埋め', en: 'Grammar · meaning and recall' }];
   }
-  if (candidates.length && window.__CORRIDOR_STANDALONE__ !== true) {
+  if (!candidates.length) {
+    // There is no summary to wait for; offer the quiet line only once the button is attached.
+    const defer = typeof queueMicrotask === 'function' ? queueMicrotask : (fn) => Promise.resolve().then(fn);
+    defer(quiet);
+  } else if (window.__CORRIDOR_STANDALONE__ !== true) {
     void loadPlayer().then(async player => {
       const rows = await Promise.all(candidates.map(async ({ id, ja, en }) => {
         try { return [id, tx(ja, en), await player.summary(id)]; }
         catch { return [id, '', null]; }
       }));
       if (!button.isConnected) return;
+      const settled = rows.length > 0 && rows.every(([, , sum]) => sum !== null);
+      const allQuiet = settled && rows.every(([, , sum]) =>
+        !(sum?.pendingAttemptAt > 0) && !(sum?.due > 0) && !(sum?.everyDue > 0));
       const pending = rows.find(([, , sum]) => sum?.pendingAttemptAt > 0);
       sitting = pending || nextDeckSitting(rows.filter(([, , sum]) => sum?.lastReviewedAt > 0));
-      if (!sitting) return;
+      if (!sitting) { if (allQuiet) quiet(); return; }
       const [id, title, sum] = sitting;
       button.dataset.stageDeck = id;
       label.textContent = tx('デッキを続ける', 'Continue studying');
@@ -759,6 +771,7 @@ function todayDeckDoor(loadPlayer, choose) {
       if (sum.due) name.append(el('small', 'today-deck-due', sum.everyDue > sum.due
         ? tx(`復習 ${sum.due} 枚・全デッキで ${sum.everyDue} 枚`, `${sum.due} due · ${sum.everyDue} in all decks`) : tx(`復習 ${sum.due} 枚`, `${sum.due} due`)));
       else if (sum.pendingAttemptAt > 0) name.append(el('small', 'today-deck-due', tx('途中の一枚', '1 unfinished')));
+      if (allQuiet) quiet();
     }).catch(() => {});
   }
   return button;

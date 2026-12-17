@@ -87,6 +87,7 @@ const SHELL = [
   'modules/second-encounter.mjs',
   'modules/reading-leaves.mjs',
   'modules/reading-light.mjs',
+  'modules/reading-invitation.mjs',
   'modules/encounter-library.mjs',
   'modules/encounter-evidence.mjs',
   'modules/encounter-pairs.mjs',

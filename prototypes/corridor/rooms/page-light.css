@@ -268,6 +268,71 @@
   max-inline-size: 28em;
   font: 500 max(20px, 1.25rem)/1.7 var(--serif, 'Hiragino Mincho ProN', serif);
 }
+/* The fresh invitation: one inky line on the page, not a card. A small lamp, the sentence in
+   the house's serif and the room's own forward arrow; it wraps only when the line is narrow. */
+.page-light-fresh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2em 0.5em;
+  inline-size: 100%;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  margin-block: 0.4rem 0.8rem;
+  padding: 0.5em 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink, #24201a);
+  font: 500 max(17px, 1.0625rem)/1.5 var(--serif, 'Hiragino Mincho ProN', serif);
+  letter-spacing: 0.04em;
+  text-align: start;
+  text-wrap: pretty;
+  cursor: pointer;
+  appearance: none;
+}
+.page-light-fresh-mark {
+  inline-size: 0.58em;
+  block-size: 0.58em;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  box-shadow: 0 0 0 0.22em color-mix(in srgb, currentColor 12%, transparent);
+  flex: none;
+  transform: translateY(-0.08em);
+}
+.page-light-fresh-label {
+  min-inline-size: 0;
+}
+.page-light-fresh-arrow {
+  margin-inline-start: auto;
+  font-style: normal;
+  letter-spacing: 0;
+}
+.page-light-fresh:hover .page-light-fresh-arrow {
+  transform: translateX(0.15em);
+}
+.page-light-fresh:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+@media (max-width: 22rem) {
+  .page-light-fresh {
+    flex-wrap: wrap;
+  }
+  .page-light-fresh-arrow {
+    margin-inline-start: 0;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .page-light-fresh {
+    color: var(--ink, #eee6d6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-light-fresh:hover .page-light-fresh-arrow {
+    transform: none;
+  }
+}
 .page-light .pl-action:active,
 .page-light .pl-show:active,
 .page-light .pl-station:active {

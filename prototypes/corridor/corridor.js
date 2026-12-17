@@ -6488,6 +6488,12 @@ function renderShelfBody(search = null) {
     todayRead.addEventListener('click', () => openPassage(readPick.passage.id));
     body.append(todayRead);
   }
+  // One quiet invitation under today's reading, only while the field is blank (a search is
+  // not a fresh page). Me carries the same line, and Today carries it under the decks.
+  if (!String(S.query || '').trim()) {
+    const fresh = pageLightDoor(null, 'fresh');
+    if (fresh) main.append(fresh);
+  }
   const filters = S.shelfFilters ||= { sort: 'today', topic: '', jlpt: '', grade: '', text: '' };
   const unfiltered = !filters.text && !filters.topic && !filters.jlpt && !filters.grade;
   // the default order (今日の棚) opens on the leading drops, newest first, each in its own order (N, N2); 最新 Latest keeps
@@ -7526,15 +7532,43 @@ function paperQuestDoor(from) {
 }
 
 function pageLightDoor(source, intent) {
-  const door = el('button', 'grammar-link'), epoch = recordEpoch;
-  door.id = 'page-light-word'; door.type = 'button';
-  door.textContent = tx('読み比べる', 'Compare passages'); door.disabled = !recordReady(epoch);
-  door.addEventListener('click', () => roomTransition(() => {
-    if (!door.isConnected || !recordReady(epoch) || personalHost || S.view === 'page-light') return;
-    keepNavigationReturn('page-light', door);
-    S.navigationReturns.at(-1).pageLight = { epoch, source, intent, tabRoot: S.tabRoot, readerReturn: S.readerReturn };
-    S.view = 'page-light'; render(); window.scrollTo(0, 0);
-  }));
+  const fresh = intent === 'fresh';
+  const door = el('button', fresh ? 'page-light-fresh' : 'grammar-link'), epoch = recordEpoch;
+  door.type = 'button';
+  if (fresh) {
+    // One unboxed line, a lamp and the room's own forward arrow — never the word it will lead to.
+    door.id = 'page-light-fresh';
+    door.append(el('span', 'page-light-fresh-mark'), el('span', 'page-light-fresh-label',
+      tx('別の物語で読む', 'A line from another story')), el('i', 'page-light-fresh-arrow', '→'));
+  } else {
+    door.id = 'page-light-word';
+    door.textContent = tx('読み比べる', 'Compare passages');
+  }
+  door.disabled = !recordReady(epoch);
+  // A fresh invitation is only spoken from an ordinary, quiet room: no test, quiz, training,
+  // focus or personal route, no pending assessment, and no detour still waiting to return.
+  const freshRoutes = ['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'guided',
+    'sentence-practice', 'contextdeck', 'dojo'];
+  const freshAllowed = attached => {
+    if ((attached && !door.isConnected) || !recordReady(epoch) || personalHost || S.aiQuiz ||
+      S.focus || S.review?.pending) return false;
+    if (!['shelf', 'tray', 'me'].includes(S.view)) return false;
+    const frames = Array.isArray(S.navigationReturns) ? S.navigationReturns : [];
+    return !frames.some(frame => frame && (frame.pageLight || frame.kanjiCourseReturn ||
+      frame.learningSourceVisit || frame.paperQuest || freshRoutes.includes(frame.view)));
+  };
+  if (fresh && !freshAllowed(false)) return null;
+  door.addEventListener('click', () => {
+    if (fresh && !freshAllowed(true)) return;
+    roomTransition(() => {
+      if (!door.isConnected || !recordReady(epoch) || personalHost || S.view === 'page-light') return;
+      if (fresh && !freshAllowed(true)) return;
+      keepNavigationReturn('page-light', door);
+      S.navigationReturns.at(-1).pageLight = { epoch, source: fresh ? null : source, intent,
+        tabRoot: S.tabRoot, readerReturn: S.readerReturn };
+      S.view = 'page-light'; render(); window.scrollTo(0, 0);
+    });
+  });
   return door;
 }
 
@@ -7613,6 +7647,9 @@ function renderPageLight(main, load = async () => Object.assign({},
     import('./modules/page-light.mjs'),
     import('./modules/reading-light.mjs'),
     import('./modules/encounter-evidence.mjs'),
+    // Only the fresh invitation asks another text to speak; a comparison never loads it.
+    ...(S.navigationReturns.at(-1)?.pageLight?.intent === 'fresh'
+      ? [import('./modules/reading-invitation.mjs')] : []),
   ]))) {
   const visit = S.navigationReturns.at(-1)?.pageLight;
   const host = el('div');
@@ -7632,6 +7669,20 @@ function renderPageLight(main, load = async () => Object.assign({},
     const row = current() && D.passages?.find(article => article.id === id);
     return !!row && !row.libraryCandidate && D.libraryDiscoverable?.(row) !== false &&
       !String(row.file || '').startsWith('archive/');
+  };
+  // The fresh page is a quiet room's invitation: it leaves as soon as a test, quiz, pending
+  // review or another return frame takes ownership. Its own frame is the one it stands in.
+  const freshRoutes = ['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'guided',
+    'sentence-practice', 'contextdeck', 'dojo'];
+  const freshPermitted = () => {
+    if (!current() || S.aiQuiz || S.focus || S.review?.pending) return false;
+    const frames = Array.isArray(S.navigationReturns) ? S.navigationReturns : [];
+    return !frames.some((frame, index) => {
+      if (!frame) return false;
+      if (frame.pageLight && index === frames.length - 1 && S.view === 'page-light') return false;
+      return frame.pageLight || frame.kanjiCourseReturn || frame.learningSourceVisit ||
+        frame.paperQuest || freshRoutes.includes(frame.view);
+    });
   };
   const stop = () => {
     actionSerial += 1;
@@ -7666,11 +7717,15 @@ function renderPageLight(main, load = async () => Object.assign({},
   const start = async () => {
     host.replaceChildren(el('p', 'loading', tx('透かし読みをひらいています。', 'Opening the light.')), leave);
     try {
-      const { mountPageLight, prepareReadingLight, verifyLightAnchor, projectEncounterEvidence } = await load();
+      const { mountPageLight, prepareReadingLight, verifyLightAnchor, projectEncounterEvidence, readingInvitation } = await load();
       if (!current()) return;
+      const articleFor = entry => {
+        const id = typeof entry === 'string' ? entry : entry?.id;
+        return ensureArticle(D.passages.find(article => article.id === id));
+      };
       const options = () => ({
         mode: 'explore', intent: visit.intent, source: visit.source, catalog: D.passages,
-        getArticle: entry => ensureArticle(D.passages.find(article => article.id === entry.id)),
+        getArticle: articleFor,
         allowed, current,
         loadIndex: async () => {
           try { const response = await fetch('data/encounter-index.json'); return response.ok ? await response.json() : null; }
@@ -7680,8 +7735,39 @@ function renderPageLight(main, load = async () => Object.assign({},
           ...input, personalHost: false, captures: captures(), taken: S.taken, savedAnswerFor,
         }),
       });
-      const leaves = await prepareReadingLight(options());
+      let leaves;
+      if (visit.intent === 'fresh') {
+        if (!freshPermitted()) return;
+        if (visit.source == null) {
+          // Only a fresh visit, on its first opening, asks the reader's own record for a proven
+          // source. That source stays on this ephemeral visit, so a detour that returns reopens
+          // the same text instead of rolling another.
+          const invited = typeof readingInvitation === 'function' ? await readingInvitation({
+            mode: 'explore', personalHost: false, catalog: D.passages, getArticle: articleFor,
+            getTaken: () => S.taken, getCaptures: captures, savedAnswerFor, current, allowed,
+            loadIndex: options().loadIndex,
+          }) : null;
+          if (!freshPermitted()) return;
+          if (invited && Array.isArray(invited.leaves) && invited.leaves.length) {
+            visit.source = invited.source;
+            leaves = invited.leaves;
+          } else {
+            // Nothing proven yet: one authored beginner reading, offered plainly and without
+            // claiming the learner has met it before.
+            const spare = { passage: 'bunki-graded-n5-station', index: 4, word: '駅', reading: 'えき' };
+            leaves = await prepareReadingLight({ ...options(), source: spare });
+            if (!freshPermitted()) return;
+            if (Array.isArray(leaves) && leaves.length) visit.source = spare;
+          }
+        } else {
+          leaves = await prepareReadingLight(options());
+          if (!freshPermitted()) return;
+        }
+      } else {
+        leaves = await prepareReadingLight(options());
+      }
       if (!current()) return;
+      leaves = Array.isArray(leaves) ? leaves : [];
       pageLightController = mountPageLight(host, {
         leaves, language: bi() ? 'en' : 'ja', intent: visit.intent, state: visit.state,
         focusId: visit.focusId, stop, onClose: close,
@@ -16633,6 +16719,17 @@ function renderTray(main) {
   main.append(hero);
   requestAnimationFrame(() => todayPlaceSky(hero));
   let lineDoor = null;
+  const freshEpoch = recordEpoch;
+  const freshHost = el('div', 'today-fresh');
+  freshHost.id = 'today-fresh';
+  // The deck summaries decide the unfinished card; the queue decides due work. Both must be
+  // empty, and the room must still be this same Today, before the line is offered.
+  const showFresh = () => {
+    if (!freshHost.isConnected || S.view !== 'tray' || !recordReady(freshEpoch)) return;
+    if (trayToday && ((trayToday.review?.length || 0) + (trayToday.learn?.length || 0) + (trayToday.held || 0) > 0)) return;
+    const door = pageLightDoor(null, 'fresh');
+    if (door) freshHost.replaceChildren(door);
+  };
   const legacyReview = !sharedStudyActive();
   const deckDoor = (!legacyReview || !trayToday?.order.length) && window.__CORRIDOR_STANDALONE__ !== true
     ? todayDeckDoor(loadDeckPlayer, () => roomTransition(() => {
@@ -16642,7 +16739,7 @@ function renderTray(main) {
       const decks = document.querySelector('[data-learn-section="decks"]');
       decks?.scrollIntoView({ block: 'start' });
       decks?.querySelector('button')?.focus({ preventScroll: true });
-    })) : null;
+    }), showFresh) : null;
   const record = renderTodayRecord();
   // Anki's deck screen first (operator, 2026-09-28): what is waiting, one Study, the decks
   if (S.taken.length && scheduler) {
@@ -16769,7 +16866,11 @@ function renderTray(main) {
       fold.append(qb, note);
     }
   }
-  if (lineDoor || readPick || deckDoor) head.after(renderTodayLine(lineDoor, readPick, deckDoor));
+  if (lineDoor || readPick || deckDoor) {
+    const line = renderTodayLine(lineDoor, readPick, deckDoor);
+    head.after(line);
+    if (typeof line?.after === 'function') line.after(freshHost); else main.append(freshHost);
+  } else main.append(freshHost);
   renderSentencePracticeLibrary(main);
   // The stable global live region owns storage errors. This surface adds only
   // the quiet backup reminder when the record itself is healthy.
@@ -42166,7 +42267,12 @@ function render() {
     else if (S.view === 'contextdeck') renderContextDeck(main);
     // SAVE · a saved place opened from the Words tab (its Saved shelf, a Show's door) is drawn inside the tab, its home
     else if (S.view === 'search') { if (S.wordsList && S.listOpen) renderListPage(main); else { renderSearchPage(main); renderWordsDoors(main); } }
-    else if (S.view === 'me') renderMe(main);
+    else if (S.view === 'me') {
+      renderMe(main);
+      // Me keeps the same quiet invitation, after its own page; Settings is untouched.
+      const fresh = pageLightDoor(null, 'fresh');
+      if (fresh) main.append(fresh);
+    }
     else if (S.view === 'settings') renderSettings(main);
     else renderShelf(main);
   } catch (error) {
