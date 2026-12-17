@@ -292,7 +292,7 @@ const wordInk = `
 .nc-star-family span:last-child {border-bottom:1px solid var(--wire)}
 .nc-star-words .nc-star-word{height:48px;flex-direction:column;gap:2px}
 .nc-star-sound {font-size:13.5px;letter-spacing:.025em;line-height:1.14}
-.nc-star-label {font-size:23px;line-height:1.14;letter-spacing:.055em}
+.nc-star-label {font-size:23px;line-height:1.14;letter-spacing:.055em;padding-bottom:3px}
 .nc-star-same {color:var(--branch-light)}
 .nc-star-words .nc-star-count {font-size:13px;line-height:1.22;flex-direction:column;gap:2px}
 .nc-star-count span:last-child {color:var(--branch-light);font-variant-numeric:tabular-nums}

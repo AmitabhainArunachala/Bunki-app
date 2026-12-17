@@ -106,3 +106,13 @@ test('The last glowing branch follows the projecting star while the button and k
   assert.equal(ui.dataset.starWords,undefined);
   assert.equal(W.lens,'star');assert.equal(S.W,320);
 });
+
+test('The 48px branches reserve room for descending ink in the Japanese system font', async () => {
+  const { readFile }=await import('node:fs/promises');
+  const source=await readFile(new URL('../../prototypes/corridor/sky/star7/star-words.mjs',import.meta.url),'utf8');
+  const css=source.match(/\.nc-star-label\s*\{([^}]+)\}/u)?.[1]||'';
+  // A 23px CJK run occupies up to 30 vertical pixels in a 26.2px line on Chromium/macOS.
+  assert.match(css,/padding-(?:bottom|block-end)\s*:\s*3px/u);
+  assert.match(css,/font-size\s*:\s*23px/u);
+  assert.doesNotMatch(css,/clip|hidden|ellipsis/u);
+});
