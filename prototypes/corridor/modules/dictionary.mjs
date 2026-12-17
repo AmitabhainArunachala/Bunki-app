@@ -1,4 +1,5 @@
 /** dictionary seam: split out of corridor.js (G3); now edited here directly. */
+import { sentenceWordSense, wordSenseRef } from './word-guide.mjs';
 import { READER_SENSE_OFFSETS } from './reader-sense-boundaries.mjs';
 import { ANNOTATION_DIGITS, articleEnglish, D, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, EXAMPLE_DIR, GLOSS_LEAD, GLOSS_MESSY, GODAN_ROW, GODAN_TE, JOYO_MARKS, KATA_TO_HIRA_OFFSET, LEMMA_NIDAN, LEMMA_ONBIN, LOOKUP_HELPER_POS, PARTICLE_BY_SURFACE, PART_WRITTEN, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, READER_KANA, REL, ROMAJI, ROOM_NAMES, S, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, TE_FORM_AUXILIARY, TE_FORM_NOTE, THES_RELS, TOKEN_CONTEXT, YOMI_DAKUTEN, YOMI_HANDAKU, afterPressLands, annotationKana, bi, boxLeadGloss, cacheDictionaryFormRows, cacheDictionaryRow, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, diveFromMini, el, ensureDictionaryIndex, ensureDictionaryShard, ensureSenseSidecar, fetchData, findLookupOccurrence, go, heroSource, installProseWordRoving, jaGroupSegments, kataToHira, lookupWordKey, nonEmptyString, openJapaneseLookup, ownSentenceExample, placeKinsoku, proseWordRovers, quietUsageTags, readerReadingFits, readerTokenLead, refreshWordSheet, render, renderWordWeb, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, setGlossLine, setLookupStop, tx, waitForLookupNameReadings, wireReaderWordMenu, withEn, yomiVariantCache } from '../corridor.js';
 import { readerQuickRecord, readerQuickRecordAsRead, readerTakeCurrent, seatGlossRow, seatInlineGloss, setTouchReadingShown } from './capture.mjs';
@@ -1305,6 +1306,12 @@ function senseChoice(token, door) {
   if (side?.name) return { door: { ...door, senseName: true, sense: { name: true, why: [`sidecar:${side.source}`] } } };
   const form = String(door.b || ''), reading = kataToHira(String(tokenReading(door) || ''));
   if (!form || !reading) return null;
+  // A sentence example has no article sidecar. Keep the same core identity, and
+  // use the verb sense supported by its immediate noun + particle (印鑑を押す).
+  if (near && !near.passage && !side && token.p === '動詞' && near.prev?.p === '助詞') {
+    const use = sentenceWordSense(TOKEN_CONTEXT.get(token)?.tokens, near.index, door, D.dict);
+    if (use) return use;
+  }
   if (!dictionaryAnsweredForm(form)) return { need: { forms: [form], shards: [] } };
   // a grammar word (an auxiliary verb, a suffix, a prefix) is only ever an entry headed by its own spelling, as the
   // lookup door has always chosen (ます is never 升 "measuring container"), or — written in kana — one JMdict usually
@@ -1402,7 +1409,7 @@ function senseRecord(rec, sense) {
   if (sense.name) return { r: rec?.r || '', m: [sense.reading ? tx('この文では読み方', 'a reading in this text') : tx('この文では名前', 'a name in this text')], senseName: true,
     senseKind: sense.reading ? 'reading' : 'name' };
   if (!rec || !Array.isArray(sense.glosses) || !sense.glosses.length) return rec;
-  return { ...rec, m: [...new Set([...sense.glosses, ...(rec.m || [])])], senseGlosses: sense.glosses, sense: { seq: sense.seq, k: sense.k } };
+  return { ...rec, m: [...new Set([...sense.glosses, ...(rec.m || [])])], senseGlosses: sense.glosses, sense: wordSenseRef(sense) };
 }
 
 function senseNameHeldText(kind) {

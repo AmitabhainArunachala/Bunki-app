@@ -11,7 +11,7 @@ import { kanjiSensesInWord } from './modules/kanji-in-word.mjs';
 import { kanjiExampleWord } from './modules/kanji-example-words.mjs';
 import { exampleIdentity, exampleTokenIsWord, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
 import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, setSaveDrawerPush, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, travelSlip, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts } from './modules/word-entry.mjs';
-import { configureWordGuideHost, loadWordGuide, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordsWithKanjiAs } from './modules/word-guide.mjs';
+import { configureWordGuideHost, loadWordGuide, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
 import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, touchReading } from './modules/capture.mjs';
 import { cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, learnHead, learnerModel, learnerSourceLabel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsDecks, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
 import { adjacentScaleOutTarget, backupCounts, keepSentencePracticeFocusVisible, paintRoomScaleThread, refreshScaleOrigin, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji } from './modules/return.mjs';
@@ -5140,6 +5140,10 @@ function restoreDialogInvoker() {
         if (joined?.dataset.indexEnd && joined.dataset.targetKind === key.targetKind) target = joined;
       }
     } else if (key.kind === 'nav-row') {
+      // Focus can return to the field between Back and this frame. Moving it
+      // again would send the first keystroke of the next query to an old hit.
+      const active = document.activeElement;
+      if (active && active !== document.body && active !== document.documentElement) return;
       // the deep tier may still be settling; the input is the honest fallback
       target =
         document.querySelector(`.nav-search-row[data-ix="${key.ix}"]`) ||
@@ -12112,7 +12116,7 @@ function showMini(span, token, onEntry, { focusEntry = false, from = null, reade
     ? senseMoreLine(g.senseGlosses) : '';
   if (senseMore) said.append(senseMoreElement(senseMore));
   if (kind === 'word' && g?.sense?.seq) {
-    const sense = { seq: String(g.sense.seq), k: Number(g.sense.k) };
+    const sense = wordSenseRef(g.sense);
     mini.dataset.senseEntry = `${sense.seq}:${sense.k}`;
     // the word's page marks it: opened by this word (heroSource), or built ahead from this slip's entry node
     SENSE_BY_ANCHOR.set(span, sense);
@@ -13817,7 +13821,7 @@ function sensePatch(slip, token, door, anchor = null) {
     if (more) quiet.textContent = more;
     else quiet.remove();
   }
-  const sense = { seq: String(choice.seq), k: Number(choice.k) };
+  const sense = wordSenseRef(choice);
   slip.dataset.senseEntry = `${sense.seq}:${sense.k}`;
   delete slip.dataset.sense;
   if (anchor) SENSE_BY_ANCHOR.set(anchor, sense);
@@ -14184,7 +14188,7 @@ function wireLookupToken(span, token, index, p, lookupContext, named) {
     // up to the sense once it is at hand (senseLater); one that could not be had before opens with the word's own meaning
     if (choice?.need && !SENSE_GAVE_UP.has(token)) senseLater(token, lookupDoor, span, () => quickLook('programmatic', { restore: true }));
     else SENSE_LATER.delete(span);
-    if (choice && !choice.need && !choice.door?.senseName && choice.seq) SENSE_BY_ANCHOR.set(span, { seq: String(choice.seq), k: Number(choice.k) });
+    if (choice && !choice.need && !choice.door?.senseName && choice.seq) SENSE_BY_ANCHOR.set(span, wordSenseRef(choice));
     record = answer.kanjiOnly ? null : japaneseLookupRecord(text, { ...lookupContext, ...answer });
   };
   const quickLook = async (modality = 'pointer', { restore = false } = {}) => {
@@ -14867,7 +14871,7 @@ function buildListenRow(p) {
   // A private recorded-only preview with a gap in its inventory keeps its row as one quiet line: no false speaker.
   if (live?.previewMissing && !live.active) {
     listenRow.className = 'listen-row preview-voice-caption';
-    const note = el('span', 'preview-voice-note', tx('このプレビューには録音がありません。', 'No recording in this preview'));
+    const note = el('span', 'preview-voice-note', tx('この音声は未収録です。', 'No recording in this preview'));
     note.dataset.japaneseLookup = 'off';
     listenRow.append(note);
     return listenRow;
@@ -26313,7 +26317,15 @@ const PARTICLES = [
   { id: 'wo', p: 'を', r: 'を', role: 'direct object', roleJa: '対格', exp: 'Marks what the action is done TO — and the space moved THROUGH with motion verbs (空を飛ぶ).', ex: [{ ja: '本を読む。', en: 'To read a book.' }, { ja: '公園を歩く。', en: 'To walk through the park.' }] },
   { id: 'ni', p: 'に', r: 'に', role: 'target · time · location-of-being', roleJa: '着点・時点・存在場所', exp: 'The arrow-point: destination of motion, time of an event, place where something exists, and the receiver of giving.', ex: [{ ja: '七時に起きる。', en: 'To get up at seven.' }, { ja: '東京に住んでいる。', en: 'To live in Tokyo.' }] },
   { id: 'de', p: 'で', r: 'で', role: 'place-of-action · means', roleJa: '動作場所・手段', exp: 'Where an action happens, or the tool it happens BY: 会議はここで開かれる、バスで行く。Also the boundary of a total (三人で).', ex: [{ ja: 'ダーバンで開催中の会議', en: 'the conference being held in Durban' }, { ja: '箸で食べる。', en: 'To eat with chopsticks.' }] },
-  { id: 'to', p: 'と', r: 'と', role: 'with · and · quotation · when / if', roleJa: '共同・並列・引用・条件', exp: 'After a verb, と can show what follows when something happens. It can also mark a quotation or thought. Between nouns it means “and”. After a person it can mean “with”.', expJa: '動詞の後では、あることが起きた後の結果や発見を表す。発言や考えを引用するときにも使う。名詞を並べたり、一緒に行動する相手を示したりもする。', ex: [{ ja: '春になると、花が咲く。', en: 'When spring comes, flowers bloom.' }, { ja: 'フィヨルドと知床半島が登録された。', en: 'The fjords and the Shiretoko Peninsula were registered.' }, { ja: '行くと言った。', en: 'They said they would go.' }] },
+  { id: 'to', p: 'と', r: 'と', role: 'when / if · with · and · quotation', roleJa: '条件・共同・並列・引用',
+    exp: 'After a verb, と can mean “when” or “if” and introduce a result. Just before 言う, it marks what someone said.',
+    expJa: '「と」の前後を見てみよう。動詞の後では、ある出来事とその結果をつなぐことがある。「言う」などの前では、発言の内容を示す。',
+    ex: [
+      { use: ['条件・きっかけ', 'When / if'], ja: '春になると、花が咲く。', en: 'When spring comes, flowers bloom.' },
+      { use: ['一緒に', 'With'], ja: '友だちと帰った。', en: 'I went home with a friend.' },
+      { use: ['並列', 'And'], ja: 'パンと卵を買った。', en: 'I bought bread and eggs.' },
+      { use: ['引用', 'Quotation'], ja: '行くと言った。', en: 'They said they would go.' },
+    ] },
   { id: 'mo', p: 'も', r: 'も', role: 'also · even', roleJa: '同類・強調', exp: 'ALSO this one — and stretched, EVEN this one (子供もわかる). Replaces は・が・を; stacks after other particles (にも, でも).', ex: [{ ja: '知床半島も登録された。', en: 'The Shiretoko Peninsula was ALSO registered.' }, { ja: '一円もない。', en: 'I do not have even one yen.' }] },
   { id: 'no', p: 'の', r: 'の', role: 'of · belonging', roleJa: '連体・所有', exp: "Ties two nouns: B of A, A's B, B which is A. Also nominalizes (読むのが好き) and softens questions (行くの？).", ex: [{ ja: '日本の知床半島', en: "Japan's Shiretoko Peninsula" }, { ja: '泳ぐのが好きだ。', en: 'I like swimming.' }] },
   { id: 'e', p: 'へ', r: 'え', role: 'toward', roleJa: '方向', exp: 'The direction faced, softer than に about arriving: 東へ向かう cares about the heading, not the doorstep.', ex: [{ ja: '北へ向かう。', en: 'To head north.' }, { ja: '日本への手紙', en: 'a letter to Japan' }] },
@@ -34665,7 +34677,7 @@ function renderSentenceTokens(container, tokens, opts = {}) {
       const own = tokenReading(door);
       return { t: 'word', id: door.b, ...(door.seq ? { seq: door.seq, reading: door.r || own }
         : D.dict[door.b] && readingAsksIndex(door.b, own) ? { reading: own } : {}), ...(from ? { from, ctxScope: 'sent' } : {}),
-        ...(door.sense?.seq ? { sense: { seq: door.sense.seq, k: door.sense.k } } : {}) };
+        ...(door.sense?.seq ? { sense: wordSenseRef(door.sense) } : {}) };
     };
     const openEntry = (door = readingToken(token), modality = 'pointer') => {
       obsLog('tap', srsKey('word', token.b), 3, contextId);
@@ -36087,9 +36099,9 @@ function renderWordNode(sheet, node) {
   const shownReading = unresolved ? node.reading : rec?.r;
   // the reading has its own line on every word page, a kana-only word's too (verify-kanji-trust K07 reads it there)
   if (shownReading) sheet.append(el('p', 'reading', shownReading));
-  // the selected entry's own first gloss, immediately under its reading; an unresolved page lends none of it
+  // Follow the exact sense marked on this page. A plain lookup keeps the entry's first gloss.
   if (S.lang !== 'ja' && !unresolved) {
-    const selected = (Array.isArray(own?.m) ? own.m : [])
+    const selected = (node.sense && wordSenseLead(node, label, shownReading, details)) || (Array.isArray(own?.m) ? own.m : [])
       .find((gloss) => typeof gloss === 'string' && gloss.trim())?.trim();
     if (selected) {
       const lead = el('p', 'word-lead', selected);

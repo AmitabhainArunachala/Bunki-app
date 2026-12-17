@@ -11,6 +11,102 @@ const hira = (text) => String(text || '').replace(/[ァ-ヶ]/gu, (ch) => String.
 const shards = new Map();
 let wordGuideHost = null;
 
+// A particular sense of the same verb, supported by its argument and particle.
+// Rows name the existing JMdict sense, never a new card or a different reading.
+// The data test verifies each sense, written form and gloss against the shipped shards.
+const VERB_USES = new Map([
+  ['押す', [
+    ['を', '印鑑 判 はんこ', '1180470', 2, "to stamp (e.g. one's name)"],
+    ['を', 'ボタン キー シャッター スイッチ ブザー ペダル', '1180470', 1, 'to press (down)'],
+  ]],
+  ['渡す', [
+    ['を', '金 お金 全額 円 財布 写真 本 時給 手紙 書類 バトン 祝儀 切符 鍵 名刺 プレゼント 封筒', '1444610', 2, 'to hand over'],
+  ]],
+  ['起きる', [
+    ['が', '事件 事故 地震 爆発 火災 停電 混乱 内戦 変化 問題 異変 氾濫 現象 発作 崩落', '1223640', 2, 'to occur (usu. of unfavourable incidents)'],
+  ]],
+  ['できる', [
+    ['で', 'アルミニウム ガラス 丸太 毛糸 ウール 板 泥 石 純金 紙 絹 綿 針金 銅 黄金 木 繊維 細胞', '1340450', 3, 'to be made'],
+  ]],
+  ['まく', [
+    ['を', '追っ手', '1303400', 2, 'to shake off (a pursuer, companion, etc.)'],
+  ]],
+  ['下げる', [
+    ['を', '頭 値段 価格 音量 ボリューム 温度 関税', '1184170', 1, 'to lower'],
+  ]],
+  ['つける', [
+    ['を', '日記', '1495770', 3, 'to keep a diary'],
+    ['を', 'カチューシャ ネクタイ イヤリング 指輪 口紅 マスク', '1495770', 2, 'to wear'],
+    ['を', '電気 明かり ライト 照明 電灯', '1495770', 12, 'to turn on (a light)'],
+  ]],
+  ['引く', [
+    ['を', '風邪', '1169250', 5, 'to catch (a cold)'],
+    ['を', '線 直線', '1169250', 4, 'to draw (a line, plan, etc.)'],
+  ]],
+  ['出る', [
+    ['に', '大会 試合', '1338240', 6, 'to participate', 1],
+    ['に', '会議 授業 パーティー 式典', '1338240', 6, 'to attend'],
+    ['が', '症状 エラー 効果 結果 反応', '1338240', 4, 'to appear'],
+  ]],
+  ['合わせる', [
+    ['を', '力', '1284480', 1, 'to join together'],
+  ]],
+  ['聞く', [
+    ['を', '音楽 ラジオ 校歌', '1591110', 1, 'to listen (e.g. to music)'],
+  ]],
+]);
+
+export function sentenceWordSense(tokens, at, door, dict) {
+  const verb = tokens?.[at];
+  const uses = verb && VERB_USES.get(verb.b);
+  if (!uses || !verb.c || verb.p !== '動詞' || verb.seq || verb.sense || verb.senseName ||
+      !verb.r || door?.b !== verb.b || door?.r !== dict?.[verb.b]?.r || !door.r || door.unfit || door.te || door.several) return null;
+  const stem = hira(door.r).slice(0, -1);
+  if (!verb.s || !stem || !(verb.s === verb.b ? hira(verb.r) === hira(door.r) : hira(verb.r).startsWith(stem))) return null;
+  const arg = tokens[at - 2], particle = tokens[at - 1];
+  // 頭を下げる uses あたま. The quick entry とう counts animals.
+  const nounReading = arg?.b === '頭' ? 'あたま' : dict[arg?.b]?.r;
+  if (particle?.p !== '助詞' || particle.c || particle.s !== particle.b ||
+      arg?.p !== '名詞' || !arg.c || arg.b !== arg.s || arg.seq || arg.sense || arg.senseName ||
+      !arg.r || hira(nounReading) !== hira(arg.r)) return null;
+  // A bare 判 is not the 判 inside 太鼓判. Leave nested nouns to their own compound.
+  const prior = tokens[at - 3];
+  if (['名詞', '代名詞', '接尾辞'].includes(prior?.p) && !['毎日', '昨日', '今日', '明日'].includes(prior.s)) return null;
+  if (verb.b === 'できる' && (verb.s !== 'でき' || tokens[at + 1]?.s !== 'て')) return null;
+  for (const [marker, nouns, seq, k, gloss, lead = 0] of uses) {
+    if (marker === particle.s && nouns.split(' ').includes(arg.b) && (!door.seq || String(door.seq) === seq)) {
+      return { seq, k, lead, glosses: [gloss], why: ['phrase'], entry: false, left: 1, entries: 1, candidates: [[seq, k]] };
+    }
+  }
+  return null;
+}
+
+// The same small reference travels from a tapped word or a sentence row through
+// its slip to the word page. Never copy sentence text or glosses into the node.
+export function wordSenseRef(sense) {
+  const ref = { seq: String(sense.seq), k: Number(sense.k) };
+  if (Number.isSafeInteger(sense.lead) && sense.lead > 0) ref.lead = sense.lead;
+  return ref;
+}
+
+// Only an attested sense of the very spelling and reading the learner opened can
+// lead the word page. A plain lookup, a cold detail or a stale hint changes nothing.
+export function wordSenseLead(node, label, reading, details) {
+  const pick = node?.sense;
+  if (!pick?.seq || !Number.isSafeInteger(pick.k) || pick.k < 0 || label !== node.id || !reading ||
+      (node.seq && String(node.seq) !== String(pick.seq))) return '';
+  const detail = details?.find((row) => String(row[0]) === String(pick.seq));
+  if (!detail) return '';
+  const [, spellings, readings, senses] = detail;
+  const use = senses?.[pick.k];
+  const permits = (scope, item) => Array.isArray(scope) && (scope[0] === '*' || scope.includes(item));
+  if (!use || !readings?.some(([r, , , forms]) => r === reading &&
+      (label === r || (spellings?.some(([w]) => w === label) && permits(forms, label)))) ||
+      !permits(use[1], label) || !permits(use[2], reading)) return '';
+  const values = use[10]?.map((gloss) => gloss?.[0]).filter((gloss) => typeof gloss === 'string' && gloss.trim()) || [];
+  return (Number.isSafeInteger(pick.lead) && values[pick.lead]) || values[0] || '';
+}
+
 /** Only name a register when every sense shares it. 御 can elevate or humble. */
 export function sharedWordRegister(usages) {
   if (!usages?.length) return null;

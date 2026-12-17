@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { test } from 'vitest';
 import { corridorDeclarations } from './corridor-declarations.mjs';
-import { sharedWordRegister } from '../prototypes/corridor/modules/word-guide.mjs';
+import { sharedWordRegister, wordSenseRef } from '../prototypes/corridor/modules/word-guide.mjs';
 
 const render = corridorDeclarations('modules/worlds.mjs', ['renderSentenceWords']);
 const grammar = vm.runInNewContext(corridorDeclarations('corridor.js', ['GRAMMAR']) + ';GRAMMAR');
@@ -95,6 +95,7 @@ function draw(
     el,
     withEn: (n) => n,
     sharedWordRegister,
+    wordSenseRef,
     tx: (a, b) => (ja ? a : b),
     bi: () => !ja,
     S: { lang: ja ? 'ja' : 'en' },
@@ -618,7 +619,7 @@ test('the same で has two jobs in one sentence, with different destinations', (
   for (const ja of [false, true]) {
     const { rows, clicked } = draw(tokens, { dict, ja });
     assert.deepEqual(rows.map(surface), ['大学', 'で', '病理', 'を', '学ん', 'でいる']);
-    assert.match(rows[1].textContent, ja ? /場所/ : /place/);
+    assert.equal(text(rows[1], 'sent-word-en'), ja ? '動作の場所' : 'at / in');
     assert.match(rows[5].textContent, ja ? /進行/ : /ongoing/);
     assert.doesNotMatch(rows[5].textContent, /場所|means|place|to be needed/);
     rows[1].click();
@@ -690,7 +691,9 @@ test('requests, negatives, and other te endings keep distinct readings', () => {
   assert.match(other.rows[1].textContent, /links|te-form/);
   assert.equal(other.rows[1].click, undefined);
   const independent = draw([noun('公園', 'こうえん'), particle('で'), verb('みる', 'みる')]);
-  assert.match(independent.rows[1].textContent, /place/);
+  assert.equal(text(independent.rows[1], 'sent-word-en'), 'at / in');
+  independent.rows[1].click();
+  assert.equal(independent.clicked[0].n.id, 'de');
 });
 
 test('after a verb と distinguishes when from quotes, attribution, and company', () => {
@@ -805,4 +808,58 @@ test('という before a descriptive word is not automatically a quote', () => {
     noun('発想', 'はっそう'),
   ]);
   assert.doesNotMatch(rows[1].textContent, /quotation or thought/);
+});
+
+test('place labels need a place and a compatible predicate', () => {
+  const house = noun('家', 'いえ'),
+    station = noun('駅', 'えき'),
+    ni = particle('に');
+  for (const [before, pt, after, expected] of [
+    [house, ni, [verb('帰る', '帰る', 'かえる')], 'to'],
+    [house, ni, [verb('住ん', '住む', 'すん')], 'at / in'],
+    [
+      word('家', '家', 'か', '接尾辞', false),
+      ni,
+      [particle('は'), noun('洞察力', 'どうさつりょく'), particle('が'), verb('ある', 'ある')],
+      'target · time · location-of-being',
+    ],
+    [
+      word('家', '家', 'か', '名詞'),
+      ni,
+      [verb('いる', 'いる')],
+      'target · time · location-of-being',
+    ],
+    [
+      station,
+      ni,
+      [
+        word('近い', '近い', 'ちかい', '形容詞'),
+        noun('住宅街', 'じゅうたくがい'),
+        ni,
+        verb('ある', 'ある'),
+      ],
+      'target · time · location-of-being',
+    ],
+    [
+      noun('学校', 'がっこう'),
+      ni,
+      [verb('よっ', 'よる'), particle('て'), verb('違う', '違う', 'ちがう')],
+      'target · time · location-of-being',
+    ],
+    [
+      noun('学校', 'がっこう'),
+      particle('で'),
+      [particle('は'), word('ない', 'ない', 'ない', '形容詞')],
+      'place-of-action · means',
+    ],
+    [
+      noun('ハーバー', 'ハーバー'),
+      ni,
+      [particle('は'), noun('ヨット', 'ヨット'), particle('が'), verb('並ん', '並ぶ', 'ならん')],
+      'at / in',
+    ],
+  ]) {
+    const { rows } = draw([before, pt, ...after]);
+    assert.equal(text(rows[1], 'sent-word-en'), expected, before.s + pt.s + after[0].s);
+  }
 });

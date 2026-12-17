@@ -159,3 +159,42 @@ for (const { width, height } of [
     }
   });
 }
+
+test('returning to a search result respects a new search started before the next paint', () => {
+  const src = corridorDeclarations('corridor.js', ['restoreDialogInvoker']);
+  for (const action of ['none', 'input', 'row', 'other', 'departed', 'lost']) {
+    let paint;
+    const body = {};
+    const field = { id: 'nav-search-input' },
+      row = { dataset: { ix: '2' } },
+      sibling = { dataset: { ix: '1' } };
+    const document = {
+      activeElement: body,
+      body,
+      querySelector: (sel) => (sel.includes('data-ix="2"') && action !== 'lost' ? row : null),
+      getElementById: (id) => (id === 'nav-search-input' ? field : null),
+    };
+    const S = { view: 'search', stack: [], dialogInvoker: { kind: 'nav-row', ix: '2' } };
+    const fn = vm.runInNewContext(src + ';restoreDialogInvoker', {
+      requestAnimationFrame: (f) => {
+        paint = f;
+      },
+      S,
+      document,
+      focusProseWord: (t) => {
+        document.activeElement = t;
+      },
+    });
+    fn();
+    if (action === 'input') document.activeElement = field;
+    if (action === 'row') document.activeElement = sibling;
+    if (action === 'other') document.activeElement = { id: 'lens' };
+    if (action === 'departed') S.view = 'reader';
+    const before = document.activeElement;
+    paint();
+    expect(document.activeElement, action).toBe(
+      action === 'none' ? row : action === 'lost' ? field : before,
+    );
+    expect(S.dialogInvoker).toBeNull();
+  }
+});

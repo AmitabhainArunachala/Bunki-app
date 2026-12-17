@@ -77,14 +77,23 @@ function makeFakeHost({ lang = 'en', D = {}, fetchData, go, exampleFnv } = {}) {
 describe('modules/word-guide.mjs — zero-import leaf with injected exampleFnv and working guide links', () => {
   it('has zero static imports, zero re-exports, and zero dynamic import() calls', () => {
     const source = readFileSync(WORD_GUIDE_PATH, 'utf8');
-    const sf = ts.createSourceFile(WORD_GUIDE_PATH, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+    const sf = ts.createSourceFile(
+      WORD_GUIDE_PATH,
+      source,
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.JS,
+    );
     const forbidden = [];
     const walk = (node) => {
       if (ts.isImportDeclaration(node)) {
         forbidden.push(`static import: ${node.getText(sf)}`);
       } else if (ts.isExportDeclaration(node) && node.moduleSpecifier) {
         forbidden.push(`re-export: ${node.getText(sf)}`);
-      } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      } else if (
+        ts.isCallExpression(node) &&
+        node.expression.kind === ts.SyntaxKind.ImportKeyword
+      ) {
         forbidden.push(`dynamic import: ${node.getText(sf)}`);
       }
       ts.forEachChild(node, walk);
@@ -224,5 +233,217 @@ describe('modules/word-guide.mjs — zero-import leaf with injected exampleFnv a
     expect(jaCredit.textContent).toBe(
       '使い方・言いまわし・言葉のちがいの説明は、AIがBunkiのために書いたものです。専門家の確認は受けていません。',
     );
+  });
+});
+
+describe('sentence meanings follow a verified noun, particle and verb', () => {
+  const data = (path) =>
+    JSON.parse(readFileSync(resolve(CORRIDOR, 'data', path + '.json'), 'utf8'));
+  const { words } = data('share_alike/dict');
+  const last = data('proprietary_safe/examples/s-22');
+  const bank = (i) => last[i - 44000][0].map(([s, b, r, c, p, , seq]) => ({ s, b, r, c, p, seq }));
+  const detail = new Map();
+  function record(seq) {
+    const hex = (realExampleFnv(seq) % 16).toString(16).padStart(2, '0');
+    if (!detail.has(hex))
+      detail.set(
+        hex,
+        new Map(data('share_alike/dict-v2/' + hex).entries.map((row) => [String(row[0]), row])),
+      );
+    return detail.get(hex).get(seq);
+  }
+
+  it('every supported phrase names a real sense for this exact headword and reading', () => {
+    const uses = new Function(
+      corridorDeclarations('modules/word-guide.mjs', ['VERB_USES']) + '; return VERB_USES;',
+    )();
+    assert(uses.size >= 11);
+    let count = 0;
+    for (const [base, phrases] of uses) {
+      for (const [marker, nouns, seq, k, gloss, lead = 0] of phrases) {
+        const entry = record(seq);
+        assert.equal(entry[3][k][10][lead][0], gloss);
+        assert(
+          entry[3].some((s) => s[10].some(([g]) => g === words[base].m[0])),
+          base,
+        );
+        assert.equal(
+          wordGuideModule.wordSenseLead(
+            { id: base, sense: { seq, k, lead } },
+            base,
+            words[base].r,
+            [entry],
+          ),
+          gloss,
+          base,
+        );
+        for (const noun of nouns.split(' ')) {
+          const r = noun === '頭' ? 'あたま' : words[noun].r;
+          const t = [
+            { s: noun, b: noun, r, c: 1, p: '名詞' },
+            { s: marker, b: marker, p: '助詞', c: 0 },
+            {
+              s: base === 'できる' ? 'でき' : base,
+              b: base,
+              r: base === 'できる' ? 'でき' : words[base].r,
+              c: 1,
+              p: '動詞',
+            },
+            { s: 'て' },
+          ];
+          const use = wordGuideModule.sentenceWordSense(t, 2, { b: base, r: words[base].r }, words);
+          assert.equal(use?.glosses[0], gloss, noun + marker + base);
+          count++;
+        }
+      }
+    }
+    assert(count >= 90);
+  });
+  it('pins the exact sense in the real shards without changing the entry', () => {
+    for (const [id, base, seq, k] of [
+      [45914, '押す', '1180470', 2],
+      [45856, '渡す', '1444610', 2],
+      [45864, 'まく', '1303400', 2],
+      [45870, '起きる', '1223640', 2],
+      [45931, 'つける', '1495770', 3],
+      [45832, 'できる', '1340450', 3],
+      [45912, '出る', '1338240', 6],
+      [45882, '下げる', '1184170', 1],
+      [45917, '合わせる', '1284480', 1],
+      [45959, 'つける', '1495770', 2],
+    ]) {
+      const tokens = bank(id);
+      const at = tokens.findIndex((t) => t.b === base);
+      const door = { b: base, r: words[base].r };
+      const original = JSON.stringify(tokens);
+      const use = wordGuideModule.sentenceWordSense(tokens, at, door, words);
+      assert.equal(use?.seq, seq, id + ' ' + base);
+      assert.equal(use.k, k);
+      assert.deepEqual(use.candidates, [[seq, k]]);
+      const entry = record(seq);
+      const expected = entry[3][k][10].map((row) => row[0]);
+      assert(expected.includes(use.glosses[0]), base + ' ' + use.glosses[0]);
+      assert(
+        entry[3].some((s) => s[10].some(([g]) => g === words[base].m[0])),
+        base,
+      );
+      const node = { t: 'word', id: base, sense: { seq, k, lead: use.lead } };
+      assert.equal(
+        wordGuideModule.wordSenseLead(node, base, door.r, [entry]),
+        use.glosses[0],
+        base,
+      );
+      assert.equal(JSON.stringify(tokens), original);
+      for (const bad of [
+        { r: 'べつ' },
+        { seq: '2' },
+        { b: '別' },
+        { te: [['x']] },
+        { unfit: true },
+        { several: true },
+      ]) {
+        assert.equal(
+          wordGuideModule.sentenceWordSense(tokens, at, { ...door, ...bad }, words),
+          null,
+          base,
+        );
+      }
+    }
+  });
+  it('ordinary pushing, scattering and wearing do not take a different meaning', () => {
+    const tokens = bank(45914),
+      at = tokens.findIndex((t) => t.b === '押す');
+    const door = { b: '押す', r: 'おす' };
+    for (const [offset, patch] of [
+      [-1, { p: '助動詞' }],
+      [-1, { s: 'が', b: 'が' }],
+      [-2, { s: 'ドア', b: 'ドア', r: 'ドア' }],
+      [-2, { r: 'べつ' }],
+      [-2, { seq: '3' }],
+      [0, { sense: { k: 1 } }],
+      [0, { seq: '4' }],
+      [0, { r: 'べつ' }],
+      [0, { s: '押す', r: 'おし' }],
+      [0, { c: false }],
+    ]) {
+      const copy = tokens.map((t, j) => (j === at + offset ? { ...t, ...patch } : t));
+      assert.equal(wordGuideModule.sentenceWordSense(copy, at, door, words), null);
+    }
+    const dust = bank(45859);
+    assert.equal(
+      wordGuideModule.sentenceWordSense(
+        dust,
+        dust.findIndex((t) => t.b === 'まく'),
+        { b: 'まく', r: 'まく' },
+        words,
+      ),
+      null,
+    );
+    const points = bank(45906);
+    assert.equal(
+      wordGuideModule.sentenceWordSense(
+        points,
+        points.findIndex((t) => t.b === 'つける'),
+        { b: 'つける', r: 'つける' },
+        words,
+      ),
+      null,
+    );
+  });
+});
+
+describe('context travels from the same word through a slip or a sentence', () => {
+  it('preserves the chosen example of sense 7 of 出る and no sentence payload', () => {
+    const choice = { seq: '1338240', k: 6, lead: 1, glosses: ['to participate'], why: ['phrase'] };
+    const { wordSenseRef } = wordGuideModule;
+    const ref = { seq: '1338240', k: 6, lead: 1 };
+    assert.deepEqual(wordSenseRef(choice), ref);
+    for (const lead of [0, undefined, -1, '1', 1.3, Infinity]) {
+      assert.deepEqual(wordSenseRef({ ...choice, lead }), { seq: '1338240', k: 6 });
+    }
+    const senseRecord = new Function(
+      'wordSenseRef',
+      corridorDeclarations('modules/dictionary.mjs', ['senseRecord']) + ';return senseRecord;',
+    )(wordSenseRef);
+    const rec = senseRecord({ m: ['to exit'] }, choice);
+    assert.deepEqual(rec.sense, ref);
+    assert.equal(rec.m[0], 'to participate');
+    const door = { seq: choice.seq, b: '出る', r: 'でる', sense: choice };
+    const link = new Function(
+      'wordSenseRef',
+      'readingToken',
+      'tokenReading',
+      corridorDeclarations('modules/library.mjs', ['readerEntryNode']) + ';return readerEntryNode;',
+    )(
+      wordSenseRef,
+      () => door,
+      (t) => t.r,
+    );
+    const page = link({ s: '出た' }, 2, { id: 'source' });
+    assert.deepEqual(page.sense, ref);
+    assert.deepEqual(page.from, { passage: 'source', index: 2 });
+    const entry = JSON.parse(
+      readFileSync(
+        resolve(
+          CORRIDOR,
+          'data/share_alike/dict-v2/' +
+            (realExampleFnv(ref.seq) % 16).toString(16).padStart(2, '0') +
+            '.json',
+        ),
+        'utf8',
+      ),
+    ).entries.find((x) => String(x[0]) === ref.seq);
+    assert.equal(
+      wordGuideModule.wordSenseLead(page, page.id, page.reading, [entry]),
+      'to participate',
+    );
+    for (const lead of ['1', -1, Infinity, 900]) {
+      assert.equal(
+        wordGuideModule.wordSenseLead({ ...page, sense: { ...ref, lead } }, page.id, page.reading, [
+          entry,
+        ]),
+        'to attend',
+      );
+    }
   });
 });

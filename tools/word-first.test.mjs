@@ -4,7 +4,7 @@ import { URL } from 'node:url';
 import vm from 'node:vm';
 import { test } from 'vitest';
 import { corridorDeclarations } from './corridor-declarations.mjs';
-import { sharedWordRegister } from '../prototypes/corridor/modules/word-guide.mjs';
+import { sharedWordRegister, wordSenseLead } from '../prototypes/corridor/modules/word-guide.mjs';
 import { kanjiSensesInWord } from '../prototypes/corridor/modules/kanji-in-word.mjs';
 
 const base = new URL('../prototypes/corridor/data/share_alike/', import.meta.url);
@@ -32,9 +32,17 @@ function el(tag, className, value) {
 }
 function show(
   word,
-  { lang = 'en', unresolved = false, rec = dict[word], seq, details = [], index = details } = {},
+  {
+    lang = 'en',
+    unresolved = false,
+    rec = dict[word],
+    seq,
+    sense,
+    details = [],
+    index = details,
+  } = {},
 ) {
-  const node = { id: word, t: 'word', seq, reading: unresolved ? 'くう' : rec.r };
+  const node = { id: word, t: 'word', seq, sense, reading: unresolved ? 'くう' : rec.r };
   const sheet = el('article');
   const fn = vm.runInNewContext(read + '\n' + render + ';renderWordNode', {
     D: { dict, kanji, words: {}, kanjiWords: {} },
@@ -49,6 +57,7 @@ function show(
     dictionaryReadingSupportsForm: () => true,
     WORD_FACT_POS: {},
     sharedWordRegister,
+    wordSenseLead,
     tx: (ja, en) => (lang === 'ja' ? ja : en),
     withEn: (x) => x,
     renderDepthBasis: () => {},
@@ -200,4 +209,27 @@ test('the lead names register only when the exact entry and all its senses agree
   assert.deepEqual(registers([humble], { unresolved: true }), []);
   assert.deepEqual(registers([humble], { lang: 'ja' }), []);
   assert.deepEqual(registers([humble], { seq: '123' }), ['humble']);
+});
+
+test('a word opened with a verified sense leads on that very meaning, a new visit starts at the usual meaning', () => {
+  const seq = '1180470',
+    sense = { seq, k: 2 };
+  const entry = load('dict-v2/0e').entries.find((row) => String(row[0]) === seq);
+  const trusted = ({ details = [entry], ...opts } = {}) =>
+    show('押す', { details, seq, sense, ...opts }).find('word-lead');
+  assert.deepEqual(trusted(), ["to stamp (e.g. one's name)"]);
+  for (const bad of [
+    { sense: null },
+    { sense: { seq, k: 99 } },
+    { sense: { seq: '123', k: 2 } },
+    { seq: '123' },
+    { details: [] },
+  ]) {
+    assert.deepEqual(trusted(bad), ['to push']);
+  }
+  const wrong = JSON.parse(JSON.stringify(entry));
+  wrong[2][0][3] = [];
+  assert.deepEqual(trusted({ details: [wrong] }), ['to push']);
+  assert.equal(wordSenseLead({ id: '押す', sense }, '押す', 'おせ', [entry]), '');
+  assert.deepEqual(show('押す').find('word-lead'), ['to push']);
 });

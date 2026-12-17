@@ -1,5 +1,6 @@
 /** library seam: split out of corridor.js (G3); now edited here directly. */
 import { kanjiReferenceRows, D, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder, el, ensureArchiveIndex, ensureArticle, ensureReadingPositionModule, finiteNumber, frameFoot, glyphBox, go, kankenGradeLabel, kataToHira, layersMarkTop, openReferenceCollection, owns, readHelpReadable, readerReadingFits, readerSummaryFor, render, renderReferenceConnections, renderTextSourceContextSelection, resolveReaderChoice, tx, updateReadingPlaces, withEn } from '../corridor.js';
+import { wordSenseRef } from './word-guide.mjs';
 import { readerCaptureReason } from './capture.mjs';
 import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, readerGlossMissText, readingAsksIndex, readingToken, tokenReading } from './dictionary.mjs';
 import { dayAge, dayKey } from './drift.mjs';
@@ -762,7 +763,7 @@ function readerEntryNode(token, index, p) {
   if (door.kanjiOnly) return { t: 'kanji', id: door.b, from: { passage: p.id, index } };
   // R3 · the page marks the sense its text uses (senseDoor)
   const node = { t: 'word', id: door.b, from: { passage: p.id, index }, ctxScope: 'sent',
-    ...(door.sense?.seq ? { sense: { seq: door.sense.seq, k: door.sense.k } } : {}) };
+    ...(door.sense?.seq ? { sense: wordSenseRef(door.sense) } : {}) };
   const own = tokenReading(door);
   if (door.seq) return { ...node, seq: door.seq, reading: door.r || own };
   // R2 · an unfit door (a verb read like the quick dictionary's noun) never opens that noun's page: it is matched like a

@@ -2,7 +2,7 @@
 import { BEYOND_JOYO, D, GLUE_STROKE, GRAMMAR, INK_TEMPO, INK_WORLDS, JOYO_JUDGEABLE, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, M4_COPY, MONTHS_EN, PARTICLES, PART_STROKES, PART_WRITTEN, ROMAJI, ROOM_NAMES, S, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, THEME_UI, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, _KDX_NPTS, _compsCache, _kdxDist, _kdxNorm, _kdxResample, _kdxTemplates, animcjkApproved, animcjkShards, bi, biLabel, chipsFor, closeWorldPicker, confusablesFor, currentJoyoKunNote, el, ensureArchiveIndex, ensureArticle, go, inkGroundFor, interaction, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, loadReferenceExtra, motionEase, motionMs, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openStrokePage, recordReady, recordWritable, refreshStrokeReadings, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderSentenceTokens, renderSourceKanjiDoor, renderStudyFold, renderWordWeb, retainedKanjiRecord, scaleOut, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, shelfDay, skipState, srsKey, strokePathsFor, strokeReduced, strokeSpeed, syncStrokeNumbers, tx, withEn, wordBrush, wordWeb, writtenFormNote, wwP, wwPartMembers, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, lensDoor } from '../corridor.js';
 import { articleEnglish, creditSources, readerTokenLead, completeExampleEnglish, ensureCanonicalSheetData, entryRow, exampleCredits, kanjiMasteryLabel, toSources } from '../corridor.js';
 import { buildWallKanjiRecord, renderCanonicalKanjiSheet } from './kanji-sheet.mjs';
-import { sharedWordRegister } from './word-guide.mjs';
+import { sharedWordRegister, wordSenseRef } from './word-guide.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
 import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine, readingToken, tokenReading } from './dictionary.mjs';
 import { themeIx } from './learner.mjs';
@@ -1583,7 +1583,15 @@ function renderParticleNode(sheet, node) {
   sheet.append(withEn(el('p', 'eyebrow', '用例'), 'examples', 'en-inline'));
   for (const ex of pt.ex) {
     const line = el('div', 'example');
-    line.append(el('p', 'example-ja', ex.ja));
+    const ja = el('p', 'example-ja');
+    ja.lang = 'ja';
+    if (ex.use) {
+      line.append(el('p', 'sense-pos', tx(...ex.use)));
+      const at = ex.ja.indexOf(pt.p);
+      if (at < 0) ja.textContent = ex.ja;
+      else ja.append(ex.ja.slice(0, at), el('strong', 'example-hit', pt.p), ex.ja.slice(at + pt.p.length));
+    } else ja.textContent = ex.ja;
+    line.append(ja);
     if (bi()) line.append(el('p', 'example-en', ex.en));
     sheet.append(line);
   }
@@ -1833,7 +1841,22 @@ function renderSentenceWords(sheet, node, focus = null) {
     const prev = tokens[at - 1], next = tokens[at + 1];
     if (pt.p === 'か' && (!next || /^[。？！?!]$/u.test(next.s))) return tx('疑問', 'question');
     if (pt.p === 'で' && filled(at + 1)) return tx('何で満ちているか', 'with');
-    if (pt.p === 'に' && ['ここ', 'そこ', 'あそこ'].includes(prev?.s)) return tx('場所・行き先', 'location or destination');
+    if (pt.p === 'に' || pt.p === 'で') {
+      // 家 can be the suffix か in 政治家, and ではない can negate a noun.
+      const place = ['名詞', '代名詞'].includes(prev?.p) && (prev.s !== '家' || ['いえ', 'うち'].includes(prev.r)) &&
+        /^(ここ|そこ|あそこ|家|部屋|学校|大学|教室|図書館|駅|駅前|港|ハーバー|海岸|公園|空港|庭|店|喫茶店|博物館|工場|病院|会場|会社|職場|台所)$/u.test(prev?.s);
+      if (place && pt.p === 'で') {
+        const copula = next?.s === 'は' && ['ない', 'ある', 'ござる', 'あり'].includes(tokens[at + 2]?.b);
+        if (!copula) return tx('動作の場所', 'at / in');
+      }
+      if (place && pt.p === 'に') {
+        const nearby = tokens.slice(at + 1, at + 9).find((part) =>
+          ['動詞', '形容詞', '形状詞'].includes(part.p) || /^[、。！？に]$/u.test(part.s));
+        if (['ある', 'いる', '並ぶ', '立つ', '住む', '棲む'].includes(nearby?.b)) return tx('場所', 'at / in');
+        if (['行く', '来る', '帰る', '向かう', '着く'].includes(next?.b)) return tx('行き先', 'to');
+        if (['ここ', 'そこ', 'あそこ'].includes(prev.s) && !['よる', '対する', 'つく', 'とる'].includes(next?.b)) return tx('場所・行き先', 'location or destination');
+      }
+    }
     if (pt.p === 'と' && ['」', '』'].includes(prev?.s)) return tx('引用', 'quotation');
     if (pt.p === 'と' && prev?.s === 'よる' && tokens[at - 2]?.s === 'に') return tx('情報の出どころ', 'according to');
     if (['動詞', '形容詞', '助動詞'].includes(prev?.p)) {
@@ -2009,7 +2032,7 @@ function renderSentenceWords(sheet, node, focus = null) {
       if (door.kanjiOnly) return go({ t: 'kanji', id: door.b }, { invoker });
       const own = tokenReading(door);
       go({ t: 'word', id: door.b, ...(own ? { reading: own } : {}), ...(door.seq ? { seq: door.seq } : {}),
-        ...(door.sense?.seq ? { sense: { seq: door.sense.seq, k: door.sense.k } } : {}) }, { invoker });
+        ...(door.sense?.seq ? { sense: wordSenseRef(door.sense) } : {}) }, { invoker });
     };
     const entry = () => {
       const lead = readerTokenLead(identity);
