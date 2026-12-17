@@ -19,10 +19,14 @@ import * as srsCoreModule from '../vendor/shared-study-engine/client/vendor/srs-
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
-const source = read('../corridor.js');
+const source = read('../corridor.js') + '\n' + read('../modules/worlds.mjs');
 const courseSource = read('../kanji-course.js');
 const ast = ts.createSourceFile('corridor.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-const names = ['kanjiCourseNodeUnit', 'kanjiCourseApplyHelp', 'kanjiCourseRememberHelp', 'kanjiCourseTeachingHelp', 'kanjiCourseReferenceHelp', 'kanjiCourseHookLine', 'reportKanjiCourseAttempt', 'kanjiCourseEvidencePatch', 'kanjiCourseReturnFrame', 'kanjiCourseEntryNode',
+// The app has one Back control in its room bar. Lift its actual mount and
+// handler along with the contextual course rather than faking an inner button.
+const barMount = source.match(/const backBtn = barBack\('back', null, back\);[^]*?chrome\.append\(backBtn\);/)?.[0];
+assert.ok(barMount);
+const names = ['barBack', 'back', 'TRIAL_DOORS_STORE', 'trialDoors', 'kanjiCourseNodeUnit', 'kanjiCourseApplyHelp', 'kanjiCourseRememberHelp', 'kanjiCourseTeachingHelp', 'kanjiCourseReferenceHelp', 'kanjiCourseHookLine', 'reportKanjiCourseAttempt', 'kanjiCourseEvidencePatch', 'kanjiCourseReturnFrame', 'kanjiCourseEntryNode',
   'openKanjiCourseUnit', 'kanjiCourseRunKind', 'kanjiRoomEntry', 'kanjiEnterCourseDoor',
   'renderKanjiCourseDoor', 'renderKanjiCourseMenu', 'renderKanjiCourse',
   // HOOKS r8: the course visit's retained ledger, its PREPARE_REVIEW and the one review caller
@@ -48,6 +52,9 @@ class Element {
   constructor(tag, className = '', text = '') {
     this.tagName = tag.toUpperCase();
     this.className = className;
+    this.classList = { add: (...tokens) => {
+      this.className = [...new Set([...this.className.split(/\s+/).filter(Boolean), ...tokens])].join(' ');
+    } };
     this.text = String(text);
     this.children = [];
     this.dataset = {};
@@ -88,8 +95,9 @@ function harness({ language = 'en' } = {}) {
   let scope = { record: { v: 1, taken: [], srs: {}, revlog: [], obslog: [], lessonsDone: {} } };
   let main = new Element('main'), renderCount = 0, now = 1760000000000, sessionNumber = 0;
   class TestDate extends Date { static now() { return now; } }
-  const S = { view: 'lessons', stack: [], navigationReturns: [], kanjiCourse: null, lessonsDone: scope.record.lessonsDone };
+  const S = { view: 'lessons', variants: { nav: 'tabs' }, stack: [], navigationReturns: [], kanjiCourse: null, lessonsDone: scope.record.lessonsDone };
   const context = vm.createContext({
+    worldPickerEls: null, foldWordLadder: () => false, roomTransitionUpdating: true,
     S, recordEpoch: 1, personalHost: null, window: { scrollTo() {} }, Date: TestDate, srsCore: srsCoreModule, crypto: { randomUUID: () => `session-${++sessionNumber}` },
     el: (tag, cls, text) => new Element(tag, cls, text),
     biLabel: (tag, cls, ja, en) => new Element(tag, cls, language === 'ja' ? ja : en),
@@ -104,7 +112,7 @@ function harness({ language = 'en' } = {}) {
     returnFromNavigation: () => {
       const home = S.navigationReturns.pop();
       S.kanjiCourse = home.kanjiCourseReturn.priorCourse;
-      S.stack = home.stack; S.view = home.view; draw();
+      S.stack = home.stack; S.view = home.view; draw(); return true;
     },
     render: () => draw(),
     go: (node, options) => { context.kanjiCourseReferenceHelp(S.kanjiCourse, node); navigations.push(copy(node)); invokers.push(options?.invoker); S.view = node.t; draw(); },
@@ -155,6 +163,15 @@ function harness({ language = 'en' } = {}) {
     get record() { return scope.record; },
     get renderCount() { return renderCount; },
     get course() { return context.BunkiKanjiCourse; },
+    back() {
+      assert.equal(S.view, 'lessons');
+      const chrome = new Element('div');
+      context.chrome = chrome;
+      vm.runInContext(`{ ${barMount} }`, context);
+      const button = descend(chrome).find(node => node.id === 'back');
+      assert.ok(button && !button.disabled && !button.hidden);
+      button.fire('click');
+    },
     click(id) { byId(id).fire('click'); },
     setNow(value) { now = value; },
     changeEpoch() {
@@ -209,6 +226,10 @@ function routeHarness() {
     ladderOpening: null, ladderPages: new WeakMap(), ladderVisit: null, ladderReturning: null,
     heroSource: new WeakMap(), keptPages: new WeakMap(), pageEpoch: 1,
     sampleWhere: () => '', pageCutAllowed: () => false, removeMini: noop,
+    // The controlled finder trip starts with no active Reader place or media.
+    readerTicket: null, readerTicketDeparture: () => null, readerTicketReturned: noop, readerTicketRevoke: noop,
+    referenceLibrary: null, pendingReferenceCollection: null,
+    readerTicketSheetCandidate: () => null, readerTicketCommitSheet: noop,
     sampleTransition: noop, clearReaderSummons: noop, syncWalkSentinel: noop,
     withEn: element => element, ROOM_NAMES: { rooms: { kanjidex: ['字引', 'Kanji finder'] } },
     saveReaderPosition: () => { throw new Error('unexpected position write'); },
@@ -305,7 +326,7 @@ function genericResumeJourney(h, { atlas = false, ownerChange = false } = {}) {
   assert.equal(S.view, 'kanjidex');
   assert.equal(c.returnFromNavigation(), true); // finder -> course B
   assert.strictEqual(c.kanjiCourseReturnFrame(), capsuleB);
-  h.click('kanji-course-source-return'); // course B -> exact B caller
+  h.back(); // course B -> exact B caller
   assert.strictEqual(S.stack.at(-1), originB);
   assert.equal(S.view, atlas ? 'levels' : 'reader');
   assert.equal(c.returnFromNavigation(), true); // B caller -> older course A
@@ -316,7 +337,7 @@ function genericResumeJourney(h, { atlas = false, ownerChange = false } = {}) {
   assert.strictEqual(visit.run, currentRun);
   assert.equal(visit.draft, 'unfinished kana');
   assert.strictEqual(S.lessonRun, lesson);
-  h.click('kanji-course-source-return'); // older course A -> exact A caller
+  h.back(); // older course A -> exact A caller
   assert.strictEqual(S.stack.at(-1), originA);
   assert.equal(S.view, 'reader');
   assert.equal(S.kanjiCourse, null);
@@ -422,7 +443,7 @@ test('an exact character door opens supported practice and preserves earlier cou
   assert.equal(h.elements.some(element => element.id === 'kanji-course-leave'), false);
   h.click('kanji-course-practise');
   assert.equal(h.S.kanjiCourse.run.mode, 'check');
-  h.click('kanji-course-source-return');
+  h.back();
   assert.strictEqual(h.S.kanjiCourse, prior);
   assert.strictEqual(h.S.lessonRun, lesson);
   assert.strictEqual(h.S.stack[0], node);
@@ -920,7 +941,7 @@ test('reader, Atlas and review family word doors preserve the exact caller and n
     const other = h.course.getUnit('shiki-shoku').targets.find(row => row.kanji === '織');
     assert.deepEqual(copy(h.context.kanjiCourseEntryNode(visit, other, 'word')),
       { t: 'word', id: '組織', reading: 'そしき' });
-    h.click('kanji-course-source-return');
+    h.back();
     assert.strictEqual(S.stack.at(-1), origin);
     assert.equal(S.view, view);
     assert.strictEqual(S.review, review); assert.strictEqual(S.lessonRun, lesson);
@@ -978,4 +999,39 @@ test('assisted family results save only the separate practice buckets and preser
   assert.deepEqual(h.record.srs, {}); assert.deepEqual(h.record.taken, []); assert.deepEqual(h.record.revlog, []);
   h.click('kanji-course-leave');
   assert.match(h.text, /with help 3\/3/);
+});
+
+test('ambiguous bare readings have a plain source context, never an answer aid', () => {
+  for (const [word, reading, unit, id, start, index, end] of [
+    ["本","ほん","shapes","graded-n5-kitchen",70,72,83],
+    ["人","ひと","outlines","graded-n5-station",31,34,41],
+    ["上","うえ","positions","graded-n5-kitchen",83,85,98],
+    ["下","した","positions","graded-n3-river",94,99,107],
+    ["先","さき","word-readings","essay-n2-rain",237,244,248],
+    ["山","やま","nature","graded-n5-station",128,135,141],
+    ["来る","くる","more-actions","graded-n3-musubi-visual",232,234,243],
+    ["東","ひがし","directions","read-n2-bodhisena",113,115,122],
+  ]) {
+    const article = JSON.parse(read('../data/articles/bunki-' + id + '.json'));
+    assert.equal(article.pool, 'original');
+    assert.equal(article.licence, 'Bunki original');
+    assert.equal(article.tokens[index].s, word);
+    assert.equal(article.tokens[index].r, reading);
+    const text = article.tokens.slice(start, end).map(t => t.s).join('').trim();
+    const h = harness();
+    h.select(unit);
+    h.click('kanji-course-preview');
+    while (h.course.currentPrompt(h.S.kanjiCourse.run).kind !== 'reading' ||
+           h.course.currentPrompt(h.S.kanjiCourse.run).wordKey !== word) {
+      h.click('kanji-course-skip');
+      h.click('kanji-course-next');
+    }
+    const line = h.byId('kanji-course-context');
+    assert.equal(line.textContent, text + (text.endsWith('。') ? '' : '…'));
+    assert.equal(line.lang, 'ja');
+    assert.equal(line.children.length, 0);
+    assert.ok(!h.text.includes(reading));
+    assert.equal(h.byId('kanji-course-answer').getAttribute('aria-describedby'), line.id);
+    assert.equal(h.commits.length, 0);
+  }
 });

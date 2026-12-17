@@ -18989,8 +18989,12 @@ function renderKanjiCourse(main) {
     const intro = el('div', 'kanji-course-intro');
     if (visit.room) intro.append(el('p', 'gloss', tx(...M4_COPY[visit.room === 'reading' ? 'R-10' : 'R-10m'])));
     else intro.append(el('p', 'gloss', tx(
-      `この${unit.targets.length}字を、実際のことばの中で確かめます — 意味と読み。`,
-      `Review these ${unit.targets.length} characters in real words — meanings and readings.`,
+      `漢字の意味を${unit.targets.length}問選び、ことばの読みを${unit.targets.length}問入力します。結果は意味と読みで別々に出ます。`,
+      `Choose ${unit.targets.length} character keywords and type ${unit.targets.length} whole-word readings. Meaning and reading results stay separate.`,
+    )));
+    if (visit.supportedPractice) intro.append(el('p', 'fine', tx(
+      '項目を見てからの練習です。初回の力試しには含めません。',
+      'You opened the entry first. This is assisted practice, not a first-try check.',
     )));
     const actions = el('div', 'kanji-course-actions');
     actions.append(button('kanji-course-learn', '先に学ぶ', `Learn the ${unit.targets.length} characters first`, () => {
@@ -19128,6 +19132,25 @@ function renderKanjiCourse(main) {
       label.htmlFor = 'kanji-course-answer';
       const input = el('input', 'search-field');
       input.id = 'kanji-course-answer'; input.lang = 'ja'; input.autocomplete = 'off'; input.spellcheck = false;
+      // A bare form can stand for several words. Give the intended use in
+      // plain Japanese, with no ruby, gloss, linked lookup or audio. The
+      // bundled source windows are pinned in test-kanji-course-ui.
+      const context = visit.run.schemaVersion === 1 && ({
+        本: '私は本を閉じて、台所へ行きました。',
+        人: 'ホームには人がたくさんいました。',
+        上: 'テーブルの上に、魚と野菜とごはんがありました。',
+        下: 'ある朝、橋の下に小さな看板を見つけた。',
+        先: '調子のよい日は自然と先へ進む。',
+        山: '空は明るくて、遠くに山が見えました。',
+        来る: '空から来る光と、地面から育つ木。',
+        東: '仏教が東の国に伝わって以来…',
+      })[prompt.wordKey];
+      if (context) {
+        const line = el('p', 'example-ja', context);
+        line.id = 'kanji-course-context'; line.lang = 'ja';
+        input.setAttribute('aria-describedby', line.id);
+        main.append(line);
+      }
       input.maxLength = 200; input.required = true; input.value = visit.draft;
       let composing = false;
       input.addEventListener('compositionstart', () => { composing = true; });
