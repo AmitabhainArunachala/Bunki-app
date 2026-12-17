@@ -81,3 +81,118 @@ export function englishByParagraph(lines, paragraphEnds) {
     return value;
   });
 }
+
+const expanded = new WeakMap();
+function parallelText(el, text, extra = '') {
+  const para = el('p', ('parallel-english ' + extra).trim(), text);
+  para.lang = 'en';
+  para.dir = 'ltr';
+  para.dataset.uiContent = 'learning';
+  para.dataset.japaneseLookup = 'off';
+  return para;
+}
+
+function englishControl(holder, { p, el, tx, mount, after, reader, remembered, owner, available }) {
+  const button = el('button', 'english-switch', tx('英訳', 'English'));
+  button.type = 'button';
+  const message = el('span', 'english-message');
+  message.setAttribute('role', 'status');
+  message.hidden = true;
+  button.setAttribute('aria-pressed', 'false');
+  button.setAttribute('aria-label', reader ? tx('段落ごとに英訳を表示', 'English after each paragraph')
+    : tx('この文の英訳', 'English for this sentence'));
+  if (reader) {
+    button.id = 'reader-english';
+    button.setAttribute('aria-controls', reader.id);
+  }
+  holder.append(button, message);
+  let active = [], ticket = 0;
+  const clear = () => {
+    for (const n of active) n.remove();
+    active = [];
+    message.hidden = true;
+    message.textContent = '';
+    button.setAttribute('aria-pressed', 'false');
+    button.removeAttribute('aria-busy');
+  };
+  const show = async () => {
+    const tok = p?.tokens;
+    const mine = ++ticket;
+    clear();
+    button.setAttribute('aria-busy', 'true');
+    try {
+      const data = available || await loadEnglish(p);
+      if (mine !== ticket || !button.isConnected) return;
+      if (!data || p?.tokens !== tok) throw new Error();
+      active = mount(data);
+      if (!active.length) throw new Error();
+      button.setAttribute('aria-pressed', 'true');
+      if (owner) expanded.set(owner, { data, tok, stamp: signature(p) });
+    } catch {
+      if (mine !== ticket || !button.isConnected) return;
+      if (owner) expanded.delete(owner);
+      clear();
+      message.textContent = tx('この箇所の英訳を確認できません。', 'The translation could not be matched to this text.');
+      message.hidden = false;
+    } finally {
+      if (mine === ticket && button.isConnected) {
+        button.removeAttribute('aria-busy');
+        after?.();
+      }
+    }
+  };
+  button.addEventListener('click', event => {
+    event.stopPropagation();
+    if (button.hasAttribute('aria-busy') || active.length) {
+      ticket++;
+      if (owner) expanded.delete(owner);
+      clear();
+      after?.();
+    } else void show();
+  });
+  if (remembered) {
+    // Reconstitute before scroll restoration or an exact occurrence can move.
+    active = mount(remembered);
+    button.setAttribute('aria-pressed', String(!!active.length));
+  }
+  return button;
+}
+
+export function articleEnglish(head, reader, p, { el, tx }) {
+  if (!hasEnglishEdition(p)) return;
+  const paragraphs = Array.from(reader.querySelectorAll(':scope > [data-reader-prose]'));
+  if (!paragraphs.length) return;
+  const old = expanded.get(p);
+  const remembered = old?.tok === p.tokens && old.stamp === signature(p) ? old.data : null;
+  const mount = lines => {
+    const ends = paragraphs.slice(1).map(q => Number(q.querySelector('.tok[data-index]')?.dataset.index));
+    ends.push(p.tokens.length);
+    const blocks = englishByParagraph(lines, ends);
+    if (!blocks) return [];
+    const inserted = [];
+    blocks.forEach((text, index) => {
+      if (!text) return;
+      const node = parallelText(el, text);
+      paragraphs[index].after(node);
+      inserted.push(node);
+    });
+    return inserted;
+  };
+  return englishControl(head, { p, el, tx, mount, reader, remembered, owner: p });
+}
+
+export function sentenceEnglish(holder, p, example, { el, tx, after, extra = '' }) {
+  const available = typeof example?.en === 'string' && example.en.trim() || '';
+  if (!available && (!hasEnglishEdition(p) || example?.passage !== p.id ||
+      !Number.isInteger(example.start) || !example.tokens?.length)) return;
+  const wrap = el('div', 'sentence-translation');
+  holder.append(wrap);
+  const place = data => {
+    const value = available || lineEnglish(p, data, example);
+    if (!value) return [];
+    const node = parallelText(el, value, extra);
+    wrap.append(node);
+    return [node];
+  };
+  return englishControl(wrap, { p, el, tx, after, mount: place, available });
+}

@@ -92,6 +92,7 @@ try {
     'modules/worlds.mjs',
     'modules/radical-index.mjs',
     'modules/radical-room.mjs',
+    'modules/reader-english.mjs',
     'modules/voice.mjs',
     'modules/voice-layer.mjs',
     'modules/ear.mjs',

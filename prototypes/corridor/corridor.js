@@ -1,5 +1,6 @@
 import { createDeviceVoice, REASONS as DEVICE_VOICE_REASONS } from './device-voice.mjs';
 import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, withBoxOpened, withListDropped, withListRenamed, withListUsed } from './modules/save-places.mjs';
+import { registerEnglishEditions, hasEnglishEdition, readingTitle, articleEnglish, sentenceEnglish } from './modules/reader-english.mjs';
 import { VOICE_NOTES, VOICE_WORDS, voiceLineOf, voiceShortOf } from './modules/voice-lines.mjs';
 import { formatCorridorPauseWords } from './modules/srs-ui-copy.mjs';
 import { owns, isSharedStudyUrlActive, createCorridorHost, parseGlyphCluster, graphemeLength, splitGraphemes, extractHanClusters, isHanCodePoint } from './modules/host.mjs';
@@ -4571,6 +4572,7 @@ async function boot() {
   // — dozens of articles cost nothing until read.
   installLibraryVisibility(articleIndex);
   D.passages = articleIndex.articles;
+  registerEnglishEditions(D.passages);
   await installLibraryCandidates(); // PROTOTYPE library110-20261110
   D.passageSources = articleIndex.sources.proprietary_safe;
   D.articleSources = articleIndex.sources;
@@ -6832,7 +6834,7 @@ function renderShelfBody(search = null) {
   let matches = stories.filter(p => {
     const f=p.readingFacets || {};
     // the level filter takes the level the card shows (N): the written-for level where the row has one, else the estimate
-    return (!filters.topic || (f.topics || [p.topic]).includes(filters.topic)) && (!filters.jlpt || storyLevel(p).step===filters.jlpt) && (!filters.grade || f.schoolGrade===filters.grade) && (!filters.text || `${p.title} ${p.titleEn || ''} ${p.snippet || ''} ${(f.topics || []).join(' ')}`.toLocaleLowerCase().includes(filters.text.toLocaleLowerCase()));
+    return (!filters.topic || (f.topics || [p.topic]).includes(filters.topic)) && (!filters.jlpt || storyLevel(p).step===filters.jlpt) && (!filters.grade || f.schoolGrade===filters.grade) && (!filters.text || `${p.title} ${p.titleEn || ''} ${readingTitle(p)} ${readingTitle(p, true) || ''} ${p.snippet || ''} ${(f.topics || []).join(' ')}`.toLocaleLowerCase().includes(filters.text.toLocaleLowerCase()));
   });
   // PROTOTYPE library110-20261110: the candidates stand together after the shelf's own readings, whose order they never touch
   const candidateMatches = matches.filter((p) => p.libraryCandidate).sort(shelfOrder);
@@ -6975,7 +6977,7 @@ function renderShelfBody(search = null) {
     const sheet = sheetOf(meet.sec);
     for (const { passage, forms } of encounters) {
       const button = el('button', 'shelf-encounter shelf-row'); button.type = 'button';
-      button.append(el('span', 'shelf-row-title', passage.titleEn && bi() ? passage.titleEn : passage.title),
+      button.append(el('span', 'shelf-row-title', passage.titleEn && bi() ? readingTitle(passage, true) : readingTitle(passage)),
         el('span', 'shelf-row-line', forms.join(' · ')), el('i', 'shelf-row-chev'));
       button.addEventListener('click', () => openPassage(passage.id));
       sheet.append(button);
@@ -9061,13 +9063,12 @@ function shelfCard(p, rank = 'grid') {
   }
   else head.append(storyInstrument(p, rank === 'lead'));
   // Q · a headline breaks only between its words, in every engine (setJaWords: WebKit ignored word-break: auto-phrase)
-  const headline = setJaWords(el('div', 'shelf-title'), p.title);
+  const headline = setJaWords(el('div', 'shelf-title'), readingTitle(p));
   headline.lang = 'ja';
   head.append(headline);
-  // the English title travels with the record (titleEn + titleEnSource in
-  // data/articles/index.json), never in a code-side map
+  // Edited display headings leave the cited titles and saved article identity intact.
   // a spine sets its Japanese title vertically; its English line stays horizontal, at the spine's foot
-  const titleEn = bi() && p.titleEn ? el('div', 'shelf-title-en', p.titleEn) : null;
+  const titleEn = bi() && p.titleEn ? el('div', 'shelf-title-en', readingTitle(p, true)) : null;
   if (titleEn && rank !== 'teaser') head.append(titleEn);
   if (rank === 'lead') {
     const lede = storyLede(p);
@@ -9128,13 +9129,13 @@ function shelfRow(p, glossary) {
   if (owns(S.readDone, p.id)) meta.append(el('span', 'read-tag', tx('読了', 'finished')));
   else if ((S.readerPos[p.id] || 0) > 300) meta.append(el('span', 'read-tag', tx('途中', 'in progress')));
   if (p.libraryCandidate) meta.append(el('span', 'read-tag library-candidate-tag', tx('候補', 'candidate'))); // PROTOTYPE library110-20261110
-  const headline = setJaWords(el('div', 'shelf-title'), p.title);
+  const headline = setJaWords(el('div', 'shelf-title'), readingTitle(p));
   headline.lang = 'ja';
   head.append(meta, headline);
   // the English title travels with the row in the bilingual interface. In Japanese a row is its title alone, as the
   // shelf's index rows were before the night: the night had set each text's first sentence under it, and the sweep's
   // rule N reads every word on a card
-  const sub = bi() && p.titleEn ? el('div', 'shelf-title-en shelf-row-line', p.titleEn) : null;
+  const sub = bi() && p.titleEn ? el('div', 'shelf-title-en shelf-row-line', readingTitle(p, true)) : null;
   if (sub) head.append(sub);
   open.append(head, el('i', 'shelf-row-chev'));
   open.addEventListener('click', () => {
@@ -12513,6 +12514,11 @@ function readerSentenceRow(node, index, sourceEnd = index) {
       else if (at < sentence.index || at > markedEnd) full.append(document.createTextNode(token.s));
     });
     pane.append(full);
+    sentenceEnglish(pane, sentence.p, { passage: sentence.p.id, start: sentence.start,
+      tokens: sentence.p.tokens.slice(sentence.start, sentence.end) }, { el, tx, after() {
+        const card = wrap.closest('#mini');
+        if (card && !pane.hidden && miniAnchor?.isConnected) placeFloating(card, anchorBox(miniAnchor));
+      } });
   }
   const note = el('p', 'mini-status');
   note.id = 'reader-context-note';
@@ -14906,11 +14912,11 @@ function renderReader(main) {
   // the handle the learner chose the text by (E3 round-A, reader lens). It
   // rides BESIDE the heading, the way the shelf card carries it, so the
   // heading itself still reads as the Japanese title alone.
-  const articleTitle = el('h1', 'view-title', p.title);
+  const articleTitle = el('h1', 'view-title', readingTitle(p));
   articleTitle.dataset.uiContent = 'learning';
   if (picture) articleTitle.classList.add('on-hero');
   card.append(articleTitle);
-  if (bi() && p.titleEn) card.append(el('p', 'view-title-en', p.titleEn));
+  if (bi() && p.titleEn) card.append(el('p', 'view-title-en', readingTitle(p, true)));
   // N · a real text's one line of context, under its title like a dateline (no box, no label): when and where it was
   // written or spoken. Only the rows that carry it; it attributes the text and says nothing of who made the page.
   if (p.context?.ja) {
@@ -15216,6 +15222,7 @@ function renderReader(main) {
   installReaderRoving(reader);
   main.append(readerHelp(), reader);
   demonstrateWordLadder(reader, head);
+  articleEnglish(head, reader, p, { el, tx });
   main.append(renderReadingPlaces(p));
 
   // The article's foot: finish the reading, then everything about the text itself — source,
@@ -15266,6 +15273,8 @@ function renderReader(main) {
     facts.append(dt, dd);
   };
   fact('出典', 'source', learnerSourceLabel(p) || p.source);
+  if (readingTitle(p) !== p.title) fact('原題', 'original title', p.title);
+  if (hasEnglishEdition(p)) fact('英訳', 'English', tx('Bunki の試訳', 'Draft translation by Bunki'));
   if (shelfDay(p)) fact('日付', 'date', dateStamp(shelfDay(p), 'shelf-date'));
   const lv = levelPhrase(p.grading);
   fact('レベル', 'level', levelChip(p), el('span', 'level-note', bi() ? ` ${lv.level}${lv.note}` : ` ${lv.ja}${lv.noteJa}`));
@@ -25593,6 +25602,7 @@ function wwDetail(model, section) {
       row.append(el('span', 'ww-pass-go', home ? tx('記事のこの行へ戻る', 'Return to this line in the article') : tx('この文をひらく', 'Open this sentence')));
       row.addEventListener('click', () => wwOpenPassage(ex, target, row));
       box.append(row);
+      if (home || ex.en) sentenceEnglish(box, D.passages.find(p => p.id === ex.passage), ex, { el, tx });
     }
   }
   const act = el('div', 'ww-actions');
@@ -35630,6 +35640,7 @@ function renderWordNode(sheet, node) {
       text.append(sentenceDoor(ex, node.id));
       line.append(text);
       if (ex.en) line.append(el('p', 'example-en', ex.en));
+      else if (ex.passage) sentenceEnglish(line, D.passages.find(p => p.id === ex.passage), ex, { el, tx, extra: 'example-en' });
       return line;
     };
     for (const ex of leadExamples) sheet.append(exampleLine(ex));
