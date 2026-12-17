@@ -1900,12 +1900,16 @@ void main(){
         }
       }
       const baselines = [y];
-      // A single-member family's name can be over a lit roof too. A few
-      // pixels of drift after returning can put the first row against the
-      // moon. Use the spare room above the real seal before changing sides.
-      if (ink && S.W <= 600 && c.i === star.con1 && y >= bottom - 12) {
-        const above = ink.y - (ink.half + 22) * 1.05 - 12;
-        if (above >= 170 && above + 8 < y - 24) baselines.unshift(above, above + 4, above + 8);
+      // Search the strip between the real glyph and the moon on every
+      // return before switching sides. Never move the ink or its touch grid.
+      const framed = ink && S.W <= 820 && c.i === star.con1;
+      if (framed && y > ink.y) {
+        const limit = ink.y - (ink.half + 22) * 1.05;
+        if (limit >= 170) {
+          for (const pad of [.12, 2, 4, 8, 12]) {
+            if (limit - pad >= 170) baselines.unshift(limit - pad);
+          }
+        }
       }
       const tt = starTitle(c);
       const sign = cutPiece('rimS' + c.i, c.ch, 'k', 28, W.figRed ? pal.cord : tc, immediate);
@@ -1927,8 +1931,23 @@ void main(){
         for (const parts of rows) {
           const w = wholeRow(parts, room, gap);
           if (!w) continue;
-          const cx = inkCentre(span, x, w);
-          if (cx === null || ygFree(cx, y, w / 2 + 3, 22) < 0.99) continue;
+          let cx = inkCentre(span, x, w);
+          if (cx === null) continue;
+          const clear = at => ygFree(at, y, w / 2 + 3, 22) >= 0.99;
+          if (!clear(cx)) {
+            if (!framed || y >= ink.y) continue;
+            const left = span[0] + w / 2, right = span[1] - w / 2;
+            const original = cx;
+            // Work outward, without encroaching on either side rail.
+            let found = false;
+            for (let n = 4; n <= 44; n += 4) {
+              const r = Math.min(right, original + n), l = Math.max(left, original - n);
+              if (r > original && clear(r)) { cx = r; found = true; break; }
+              if (l < original && clear(l)) { cx = l; found = true; break; }
+              if (r === right && l === left) break;
+            }
+            if (!found) continue;
+          }
           ygAdd(cx, y, w / 2 + 3, 22, 1);
           printPieces(parts, w, gap, cx, y, alpha);
           const right = cx + w / 2, edge = right - entry.w;
