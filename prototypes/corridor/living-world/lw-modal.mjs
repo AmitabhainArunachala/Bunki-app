@@ -194,11 +194,12 @@ function makeSurface(Renderer, canvas) {
 
 let activeModal = null;
 
-export async function openLivingWorld({ text, word = null, opener = null, host = {} } = {}) {
-  if (activeModal) activeModal.close(true);
+export async function openLivingWorld({ text, word = null, opener = null, host = {}, valid, onClose } = {}) {
+  await ensureCss();
+  if (valid && !valid()) return null;
   const entry = word ? resolveSheetWord(text, word, host) : resolveLivingEntry(text, host);
   if (!entry) return null;
-  await ensureCss();
+  if (activeModal) activeModal.close(true, 'discard');
 
   // Match Bunki's current Day vs Night theme naturally on open
   const outerTheme = document.documentElement.getAttribute('data-theme') || '';
@@ -490,7 +491,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   let view = cur.hasScene ? 'scene' : 'craft';
   let step = 1;
   let showFurigana = false;
-  let alive = true;
+  let alive = true, parked = false, removed = false, closingTimer = 0;
   // Neither a completed report nor a delayed Add can settle a later answer.
   let lessonVisit = 0;
   const stillSettling = visit => alive && visit === lessonVisit && view === 'master' && step === 4 && s3Solved;
@@ -896,6 +897,36 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     if (view === 'craft') craftSurface();
   });
 
+  // The dictionary title is a door. The compare button, carved shapes and
+  // authored sound rail keep their own jobs. A partial index makes no claim.
+  function groupTitle(holder, fallback, enabled) {
+    holder.innerHTML = wrapJaHtml(fallback);
+    const table = enabled && host.radicalIndex?.();
+    const here = table?.complete && table.forKanji(cur.primaryKanji);
+    const group = here && table.group(here.number);
+    if (!group?.complete || typeof host.openRadical !== 'function') return false;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'lw-group-link';
+    button.dataset.radicalGroup = String(group.number);
+    button.setAttribute('aria-haspopup','dialog');
+    const form = here.display === group.glyph ? group.glyph : here.display + '〈' + group.glyph + '〉';
+    const name = here.name ? ' ' + here.name : '';
+    const label = tx('部首　' + form + name + '　全' + group.total + '字',
+      'Under ' + form + name + ' · All ' + group.total);
+    button.innerHTML = wrapJaHtml(label);
+    button.addEventListener('click', e => {
+      e.stopPropagation();
+      if (!alive || parked || view !== 'craft' || here.char !== cur.primaryKanji) return;
+      if (!host.openRadical(here.number, here.char, dialogOrigin(button))) {
+        clearVoiceStatus();
+        voiceStatus.textContent = tx('今は部首の一覧を開けません。','The radical list is unavailable.');
+      }
+    });
+    holder.replaceChildren(button);
+    return true;
+  }
+
   function renderCraft() {
     const k = cur.kanjiSpec;
     const r = cur.radical;
@@ -907,9 +938,10 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     const label = carved
       ? tx(`音を表す部分　${k.spine}`, `Sound family · ${k.spine}`)
       : tx(`部首　${r.char}`, `Under ${r.char}`);
-    el('fam-label').innerHTML = wrapJaHtml(label);
+    const linked = groupTitle(el('fam-label'), label, !carved);
     const rail = el('fam-rail');
-    rail.parentElement.classList.toggle('lw-hidden', !carved && cur.familyChars.length < 2);
+    rail.parentElement.classList.toggle('lw-hidden', !linked && !carved && cur.familyChars.length < 2);
+    rail.classList.toggle('lw-hidden', !carved && cur.familyChars.length < 2);
     rail.replaceChildren();
     for (const ch of cur.familyChars) {
       const fMon = carved && FLAGSHIP_KANJI[ch];
@@ -961,7 +993,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     }
     const story = carved ? tx(`「${k.char}」の音読みは「${k.onyomi}」。`, k.story) : k.story;
     el('card-story').innerHTML = el('in-use').childElementCount ? '' : wrapJaHtml(story);
-    el('drawer-title').innerHTML = wrapJaHtml(panel?.title || '');
+    groupTitle(el('drawer-title'), panel?.title || '', !!panel);
     el('drawer-story').innerHTML = wrapJaHtml(panel?.story || '');
     const grid = el('drawer-grid');
     grid.replaceChildren();
@@ -1492,30 +1524,77 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     submitPlain(el('s3-input').value);
   });
 
-  function teardown(disposition) {
+  function detach() {
     if (raf) cancelAnimationFrame(raf);
+    raf = 0;
     window.removeEventListener('resize', resizeAll);
+    if (activeModal === modal) {
+      activeModal = null;
+      if (window.__BUNKI_LIVING_WORLD__ === modal) delete window.__BUNKI_LIVING_WORLD__;
+      document.documentElement.removeAttribute('data-lens-open');
+    }
+    if (dialog.open && typeof dialog.close === 'function') dialog.close();
+    else dialog.removeAttribute('open');
+    dialog.remove();
+  }
+
+  // Only available in Craft. Do not call setView or renderCraft on return.
+  // The identical DOM holds the lesson, drawer, selected glyph and innermost scroll.
+  function dialogOrigin(invoker) {
+    const scroll = [dialog, ...dialog.querySelectorAll('*')]
+      .filter(node => node.scrollLeft || node.scrollTop)
+      .map(node => [node,node.scrollLeft,node.scrollTop]);
+    return {
+      invoker, opener,
+      park() {
+        parked = true;
+        clearVoiceStatus(); audio.stopVoice(); stopVignette(); endDrag();
+        detach();
+      },
+      resume() {
+        if (!alive || !parked || activeModal || !dialog.contains(invoker)) return false;
+        document.body.append(dialog);
+        if (typeof dialog.showModal === 'function') dialog.showModal();
+        else dialog.setAttribute('open','');
+        parked = false;
+        activeModal = modal;
+        window.__BUNKI_LIVING_WORLD__ = modal;
+        document.documentElement.setAttribute('data-lens-open','');
+        window.addEventListener('resize', resizeAll);
+        resizeAll();
+        for (const [node,x,y] of scroll) { node.scrollLeft = x; node.scrollTop = y; }
+        invoker.focus({preventScroll:true});
+        lastTs = performance.now();
+        raf = requestAnimationFrame(loop);
+        return true;
+      },
+      discard() { close(true, 'discard'); },
+    };
+  }
+
+  function teardown(reason) {
+    if (removed) return;
+    removed = true;
+    clearTimeout(closingTimer);
+    detach();
     bgGL.destroy(); craftGL.destroy();
     if (buildGL) buildGL.destroy();
     audio.destroy();
-    document.documentElement.removeAttribute('data-lens-open');
-    if (dialog.open && typeof dialog.close === 'function') dialog.close();
-    dialog.remove();
-    activeModal = null;
-    if (disposition !== 'discard' && opener?.isConnected) opener.focus({ preventScroll: true });
+    if (reason === 'back' && opener?.isConnected) opener.focus({preventScroll:true});
+    onClose?.(reason);
   }
 
-  function close(immediate = false, disposition = 'return') {
-    if (!alive) return;
+  function close(immediate = false, reason = 'back') {
+    if (!alive) { if (immediate) teardown(reason); return; }
     alive = false;
     clearVoiceStatus();
     audio.stopVoice();
     stopVignette();
     if (s1PreviewTimer) clearTimeout(s1PreviewTimer);
     if (s1AutoNextTimer) clearTimeout(s1AutoNextTimer);
-    if (immediate) { teardown(disposition); return; }
+    if (immediate || parked) { teardown(reason); return; }
     dialog.classList.add('is-closing');
-    setTimeout(() => teardown(disposition), 180);
+    closingTimer = setTimeout(() => teardown(reason), 180);
   }
 
   dialog.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
@@ -1523,7 +1602,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   let lastTs = performance.now();
   function loop(ts) {
-    if (!alive) return;
+    if (!alive || parked) return;
     const dt = Math.min(0.05, Math.max(0.004, (ts - lastTs) / 1000));
     lastTs = ts;
     const quiet = !!reduceMotion?.matches;
@@ -1635,7 +1714,8 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   setView(view);
   raf = requestAnimationFrame(loop);
 
-  activeModal = { close, dialog, setView, enterStep, switchEntry, popHistory };
-  window.__BUNKI_LIVING_WORLD__ = activeModal;
-  return activeModal;
+  const modal = { close, dialog, setView, enterStep, switchEntry, popHistory };
+  activeModal = modal;
+  window.__BUNKI_LIVING_WORLD__ = modal;
+  return modal;
 }

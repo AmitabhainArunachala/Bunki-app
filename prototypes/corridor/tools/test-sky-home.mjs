@@ -9,7 +9,7 @@ function fixture(view='reader') {
     navigationReturns:[{view:'dojo',destination:'other'},{view:'search',destination:view}],navigationDepartures:5,
     passageId:'source',dialogInvoker:{},tabRoot:'search',srs:{foo:{reps:4}}};
   const calls=[], note=name=>(...args)=>calls.push([name,...args]);
-  const c={S,recordEpoch:8,learningSourceVisit:null,scaleNavigationAllowed:()=>true,
+  const c={S,recordEpoch:8,discardRadicalVisits:note('discard'),learningSourceVisit:null,scaleNavigationAllowed:()=>true,
     window:{scrollY:791.8,scrollTo:note('scroll'),__DRIFT__:{restorePlace:note('sky')}},
     keepScroll:note('keep'),readerTicketDeparture:note('leave'),retireScaleTransients:note('clean'),
     replaceScalePages:(p,options)=>{assert.equal(options.paint,false);S.stack=p;calls.push(['pop']);},
@@ -30,8 +30,8 @@ test('one action takes a deep visit home, retaining its exact reader index, sky 
     assert.equal(S.scaleVisit.index,91);assert.equal(S.tabRoot,null);
     assert.deepEqual(calls.filter(([k])=>k==='save'),view==='reader'?[['save','source',792]]:[]);
     assert.deepEqual(calls.filter(([k])=>k==='sky'),[['sky',prev.skyPlace]]);
-    assert.deepEqual(calls.map(a=>a[0]).filter(k=>['close','pop','paint','sync','focus'].includes(k)),
-      ['close','pop','paint','sync','focus']);
+    assert.deepEqual(calls.map(a=>a[0]).filter(k=>['close','discard','pop','paint','sync','focus'].includes(k)),
+      ['close','discard','pop','paint','sync','focus']);
     assert.equal(open(),false);assert.equal(S.srs.foo.reps,4);
   }
 });

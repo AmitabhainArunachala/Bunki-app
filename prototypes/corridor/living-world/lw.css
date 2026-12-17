@@ -886,3 +886,30 @@ html[data-lens-open] #bunki-prototype-root .pl-rail {
     animation: none !important; transition: none !important;
   }
 }
+
+/* One destination from the family heading or the comparison drawer.
+   Neither control covers a neighbouring character. */
+.lw-dialog .lw-fam-label:has(> .lw-group-link) { min-width: 0; max-width: 100%; opacity: 1; }
+.lw-dialog .lw-drawer-head > strong:has(> .lw-group-link) { min-width: 0; }
+.lw-dialog .lw-group-link {
+  display: inline-block;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 2px;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  font: 600 max(18px, 1.125rem)/1.5 var(--lw-serif);
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  line-break: strict;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+.lw-dialog .lw-group-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.lw-dialog .lw-group-link:active { opacity: 0.8; }

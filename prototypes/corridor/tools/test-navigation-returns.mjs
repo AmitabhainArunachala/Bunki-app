@@ -53,6 +53,9 @@ function app() {
       },
     },
     document: { activeElement: null, getElementById: () => null },
+    paperQuestController: null,
+    pageLightController: null,
+    radicalVisits: {sync() {}},
     referenceLibrary: null,
     learningSourceVisit: null,
     pendingReferenceCollection: null,
@@ -142,6 +145,18 @@ function app() {
   );
   return { context, positions };
 }
+
+test('departing a room retires its actual captured controllers once before a fresh draw', () => {
+  const { context: c } = app();
+  const retired = [];
+  c.paperQuestController = { destroy() { retired.push('quest'); } };
+  c.pageLightController = { destroy() { retired.push('reader'); } };
+  c.render();
+  assert.equal(c.paperQuestController, null);
+  assert.equal(c.pageLightController, null);
+  c.render();
+  assert.deepEqual(retired, ['quest', 'reader']);
+});
 
 test('nested article and search detours restore the exact live review caller and selected token', () => {
   const { context: c, positions } = app();

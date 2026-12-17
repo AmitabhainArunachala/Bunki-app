@@ -1,4 +1,5 @@
 import { createDeviceVoice, REASONS as DEVICE_VOICE_REASONS } from './device-voice.mjs';
+import { createRadicalVisits, radicalIndexFor } from './modules/radical-room.mjs';
 import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, withBoxOpened, withListDropped, withListRenamed, withListUsed } from './modules/save-places.mjs';
 import { registerEnglishEditions, hasEnglishEdition, readingTitle, articleEnglish, sentenceEnglish } from './modules/reader-english.mjs';
 import { VOICE_NOTES, VOICE_WORDS, voiceLineOf, voiceShortOf } from './modules/voice-lines.mjs';
@@ -3186,6 +3187,7 @@ function releaseRecordOwnership() {
   recordOwner = false;
   recordRecovered = false;
   recordEpoch += 1;
+  discardRadicalVisits();
   revalidateTutorRequests();
   invalidateRecordNoteViews();
   releaseRecordLock?.();
@@ -5253,6 +5255,7 @@ export function skyHomeForVisit() {
     readerTicketDeparture('drift');
     retireScaleTransients();
     dismiss?.();
+    discardRadicalVisits();
     back.splice(first);
     S.navigationDepartures = (S.navigationDepartures || 0) + 1;
     replaceScalePages([], { paint: false });
@@ -18019,7 +18022,8 @@ function renderPortRow(main, { importNote = true } = {}) {
           appOptions: { assessmentSubjectResolver: resolveAssessmentSubject,
             assessmentFormResolver: resolveReceivedAssessmentForm, assessmentPresentationResolver: resolveAssessmentPresentation },
           retire: async () => {
-            await recordController.close(); recordEpoch += 1; transitionEpoch = recordEpoch; recordRecovered = false;
+            await recordController.close(); recordEpoch += 1;
+            discardRadicalVisits(); transitionEpoch = recordEpoch; recordRecovered = false;
           },
         });
         clearPendingReview();
@@ -18033,6 +18037,7 @@ function renderPortRow(main, { importNote = true } = {}) {
       // Transport/session authority survives restore. In-flight app jobs are
       // invalidated only after the replacement receipt, then boot reopens it.
       recordEpoch += 1;
+      discardRadicalVisits();
       clearPendingReview();
       assessmentRoom?.dispose();
       location.reload();
@@ -34323,6 +34328,7 @@ function aiLogOpen() {
         if (!recordOwner || recordDeparted) { db.close(); finish(null); return; }
         db.onversionchange = () => {
           db.close(); aiLogConnection = null; recordRecovered = false; recordEpoch += 1;
+          discardRadicalVisits();
           protectStore('保存形式が変わったため保存を止めた。再読み込みして続ける。',
             'The storage version changed. Saving is paused; reload to continue.');
         };
@@ -36754,17 +36760,117 @@ function acceptsLivingReview(evidence, binding, latest) {
   return sameWordIdentity(identity, wordCardIdentity(latest, line.id));
 }
 
+// One index and one stack transition for every origin outside a sheet.
+// Resolve sidecars only on an intentional visit. Never amend D.kanji.
+let validatedRadicalSource, livingRequest = 0, mountedWall = null;
+function currentRadicals() {
+  if (!validatedRadicalSource || validatedRadicalSource !== D.referenceExtra) return null;
+  const index = radicalIndexFor(D);
+  return index.complete && index.coverage.matchedFacts === true ? index : null;
+}
+async function loadRadicalIndex() {
+  const now = currentRadicals();
+  if (now) return now;
+  try {
+    await Promise.all([
+      D.canonicalSheetLoaded ? null : ensureCanonicalSheetData({needPartsGraph:false, rerender:false}),
+      loadReferenceExtra(),
+    ]);
+    if (!window.BunkiReferenceCore?.validateKanjiFacts(D.referenceExtra)) return null;
+    validatedRadicalSource = D.referenceExtra;
+    return currentRadicals();
+  } catch { return null; }
+}
+const radicalLocation = () => ({stack:S.stack, room:S.view, owner:recordEpoch, lang:S.lang,
+  departures:S.navigationDepartures || 0, serial:S.wordEntrySerial || 0});
+const radicalVisits = createRadicalVisits({
+  read: radicalLocation,
+  index: currentRadicals,
+  accepts(button) {
+    if (!S.ready || S.navOpen || S.strokes || document.getElementById('gate-menu')) return false;
+    const dialog = document.querySelector('dialog[open]');
+    if (!button) return !dialog && !document.documentElement.hasAttribute('data-lens-open');
+    if (!button.isConnected || button.disabled || button.closest('[hidden], [inert]')) return false;
+    if (dialog) return dialog.matches('.lw-dialog') && dialog.contains(button);
+    return S.view === 'drift' && !S.stack.length && !document.getElementById('sheet') &&
+      document.documentElement.hasAttribute('data-poster-open') && !!button.closest('#bunki-poster-root');
+  },
+  push(node, {invoker, opener}) {
+    go(node, {invoker:opener?.isConnected ? opener : invoker, instant:true});
+  },
+});
+function discardRadicalVisits() {
+  livingRequest++;
+  // No transient overlay should be able to block releasing a record.
+  try { window.__BUNKI_LIVING_WORLD__?.close?.(true, 'discard'); } catch { /* retire other owners */ }
+  radicalVisits.discard();
+  try { mountedWall?.discardVisit?.(); } catch { /* continue the verified departure */ }
+}
+
+// While the two lazy imports settle, Back, a replacement, a different record
+// or Home can make this intent obsolete. Check again after the CSS is ready.
+async function enterLiving(options, fromWall = null) {
+  const request = ++livingRequest, base = radicalLocation(), path = base.stack.slice();
+  const same = () => {
+    const now = radicalLocation();
+    return base.stack === now.stack && base.room === now.room && base.lang === now.lang &&
+      base.owner === now.owner && base.departures === now.departures &&
+      path.length === now.stack.length && path.every((frame,i) => now.stack[i] === frame);
+  };
+  // A late reference load may repaint this sheet while the import settles.
+  // Accept only one equivalent door, under the same frame and lexical choice.
+  function liveOpener() {
+    if (options.opener?.isConnected) return options.opener;
+    const source = livingWordDoors.get(options.opener);
+    if (!source) return null;
+    const matches = [...document.querySelectorAll('#sheet button[data-living-world]')].filter(button => {
+      const choice = livingWordDoors.get(button);
+      return choice && choice.epoch === source.epoch && choice.term === source.term &&
+        (source.kind === 'kanji' ? choice.kind === 'kanji' :
+          choice.id === source.id && choice.reading === source.reading && choice.meaning === source.meaning &&
+          choice.seq === source.seq && sameWordIdentity(choice.identity, source.identity));
+    });
+    return matches.length === 1 ? matches[0] : null;
+  }
+  const valid = () => request === livingRequest && same() && base.serial === (S.wordEntrySerial || 0) &&
+    !S.navOpen && !S.strokes && !document.querySelector('dialog[open]') &&
+    (!options.opener || !!liveOpener()) && (!fromWall || fromWall.current());
+  const [lw] = await Promise.all([import('./living-world/lw-modal.mjs'), loadRadicalIndex()]);
+  if (!valid()) return null;
+  const modal = await lw.openLivingWorld({...options, opener:liveOpener(), host:livingWorldHost(skyHomeForVisit()), valid,
+    onClose(reason) {
+      if (fromWall) {
+        if (reason !== 'back' || !same() || fromWall.resume() === false) fromWall.discard();
+      } else if (reason === 'back' && same()) {
+        if (options.opener && !options.opener.isConnected) liveOpener()?.focus({preventScroll:true});
+        options.onClose?.();
+      }
+    },
+  });
+  if (modal && fromWall) {
+    if (!same() || request !== livingRequest || !fromWall.current()) {
+      modal.close(true,'discard');
+      return null;
+    }
+    fromWall.park();
+  }
+  return modal;
+}
+
 function livingWorldHost(openHome = null) {
   return {
     openHome,
+    loadRadicalIndex() { return loadRadicalIndex(); },
+    openRadical(number, example, origin) { return radicalVisits.openRadical(number, example, origin); },
+    radicalIndex() { return currentRadicals(); },
     readingLines(entry) { return livingReadingLines(entry); },
     tx: (ja, en) => tx(ja, en),
     getKanji(ch) {
       const rec = D.kanji?.[ch];
       if (!rec) return null;
-      const radChar = typeof rec.rad === 'number' ? (D.radInfo?.[rec.rad]?.c || '') : (rec.rad || '');
-      const index = Number.isInteger(rec.rad) ? D.radInfo?.[rec.rad] : null;
-      return { ...rec, radChar, radBase: index?.base || '', radVariant: index?.var || '' };
+      const form = currentRadicals()?.forKanji(ch);
+      return { ...rec, rad:form?.number || null, radChar:form?.glyph || '',
+        radBase:form?.base || '', radVariant:form?.variant || '' };
     },
     getStrokes(ch) { return D.strokes?.[ch] || []; },
     getWord(term) {
@@ -36775,14 +36881,12 @@ function livingWorldHost(openHome = null) {
       return { word: rec.head || term, reading: rec.r || '', meaning };
     },
     findRadicalSiblings(radChar, excludeChar, limit = 5) {
-      // A visible shape can occur in several index groups, e.g. 阝.
-      // The active glyph's numbered entry disambiguates variant forms.
-      const group = D.kanji?.[excludeChar]?.rad;
-      const record = Number.isInteger(group) && D.radInfo?.[group];
-      if (!radChar || !record?.c) return [];
+      const table = currentRadicals(), form = table?.forKanji(excludeChar);
+      if (!form || radChar !== form.glyph) return [];
       const scored = [];
-      for (const [ch, rec] of Object.entries(D.kanji || {})) {
-        if (rec?.rad !== group || !rec.m || !rec.kk || ch === excludeChar || ch === record.c) continue;
+      for (const ch of table.group(form.number).chars) {
+        const rec = D.kanji?.[ch];
+        if (!rec?.m || !rec.kk || ch === excludeChar || ch === form.glyph) continue;
         const kr = Number.isFinite(rec.kr) && rec.kr > 0 ? rec.kr : 99;
         const st = Number.isFinite(rec.st) && rec.st > 0 ? rec.st : 30;
         const meaning = String(Array.isArray(rec.m) ? rec.m[0] : rec.m).split(';')[0].trim();
@@ -36795,20 +36899,22 @@ function livingWorldHost(openHome = null) {
     // radical. Only derive the comparison when this practice step is opened.
     findIndexContrasts(ch) {
       const source = D.kanji?.[ch];
-      const index = Number.isInteger(source?.rad) && D.radInfo?.[source.rad];
-      if (!index?.c) return [];
+      const table = currentRadicals(), main = table?.forKanji(ch);
+      const index = main && D.radInfo[main.number];
+      if (!index?.c || !source) return [];
       const shapes = new Set([ch, index.c, index.var, ...(source.parts || [])].filter(Boolean));
       const best = new Map();
       for (const [key, rec] of Object.entries(D.kanji || {})) {
-        const group = Number.isInteger(rec?.rad) && D.radInfo[rec.rad];
-        if (!group?.c || rec.rad === source.rad || group.c === index.c || !rec.kk || !rec.m) continue;
+        const number = D.kanjiIndexes.entries[key]?.radicals?.classical;
+        const group = D.radInfo[number];
+        if (!group?.c || number === main.number || group.c === index.c || !rec.kk || !rec.m) continue;
         // Prefer a lookalike, then a familiar character of comparable weight.
         const parts = new Set([...(rec.parts || []), key]);
         const overlap = [...parts].reduce((n, p) => n + Number(shapes.has(p)), 0);
         const distance = Math.abs((rec.st || 0) - (source.st || 0));
         const score = (parts.has(ch) ? 64 : 0) + (parts.has(index.c) ? 12 : 0) +
           overlap * 6 - (rec.kr || 12) - Math.min(distance, 15) / 3;
-        if (!best.has(rec.rad) || score > best.get(rec.rad).score) best.set(rec.rad, { char: key, score });
+        if (!best.has(number) || score > best.get(number).score) best.set(number, { char: key, score });
       }
       return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 2).map(row => row.char);
     },
@@ -36960,10 +37066,9 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
     event.preventDefault();
     const word = livingWordDoors.get(door);
     if (!word || word.term !== door.dataset.livingWorld) return;
-    void import('./living-world/lw-modal.mjs').then((lw) => {
-      if (!door.isConnected || word.epoch !== recordEpoch || livingWordDoors.get(door) !== word) return;
-      return lw.openLivingWorld({ text: word.term, word: word.kind === 'kanji' ? null : word, opener: door, host: livingWorldHost(skyHomeForVisit()) });
-    }).catch((err) => console.warn('living-world unavailable', err));
+    if (word.epoch !== recordEpoch) return;
+    void enterLiving({text:word.term, word:word.kind === 'kanji' ? null : word, opener:door})
+      .catch(err => console.warn('living-world unavailable', err));
   });
   // Allow pinch-through dive events from the Sky into the Living World
   window.addEventListener('bunki:sky-dive', (event) => {
@@ -36973,10 +37078,7 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
     if (d.stage && d.stage !== 'deeper') return;
     const ch = d.kanji || d.text || d.char;
     if (!ch) return;
-    void import('./living-world/lw-modal.mjs').then((lw) => lw.openLivingWorld({
-      text: ch,
-      host: livingWorldHost(skyHomeForVisit()),
-    })).catch((err) => console.warn('living-world dive unavailable', err));
+    void enterLiving({text:ch}).catch(err => console.warn('living-world dive unavailable', err));
   });
 }
 
@@ -36988,6 +37090,7 @@ function posterHost() {
   const lwHost = livingWorldHost();
   const jlptRank = { N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 };
   return {
+    loadRadicalIndex, openRadical: radicalVisits.openRadical,
     getAllKanji() { return D.kanji || {}; },
     getRadInfo() { return D.radInfo || {}; },
     getAllWords() { return D.words || {}; },
@@ -37062,19 +37165,11 @@ function posterHost() {
         return false;
       }
     },
-    openLivingWorld(targetText, onClose) {
-      void import('./living-world/lw-modal.mjs').then(async (lw) => {
-        await lw.openLivingWorld({ text: targetText, host: livingWorldHost(skyHomeForVisit()) });
-        if (typeof onClose === 'function') {
-          const obs = new MutationObserver(() => {
-            if (!document.documentElement.hasAttribute('data-lens-open')) {
-              obs.disconnect();
-              onClose();
-            }
-          });
-          obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-lens-open'] });
-        }
-      }).catch((err) => console.warn('poster -> living-world unavailable', err));
+    openLivingWorld(targetText, onClose, origin) {
+      return enterLiving({text:targetText, onClose}, origin).catch(err => {
+        console.warn('poster -> living-world unavailable', err);
+        return null;
+      });
     },
     openEntry(kind, id) {
       if (!id) return;
@@ -37088,6 +37183,7 @@ function bootKanjiPoster() {
   if (typeof window === 'undefined' || window.__CORRIDOR_BUNDLE__) return;
   return posterReady ||= import('./poster/poster-app.mjs')
     .then((mod) => mod.mountKanjiPoster(posterHost()))
+    .then(poster => (mountedWall = poster))
     .catch((err) => { posterReady = null; console.warn('kanji poster unavailable', err); });
 }
 
@@ -39251,6 +39347,7 @@ function applyLayerLaw(root) {
 /** The page layer, alone: the top node's page mounted (or none), the layer law, the crumb under it, the store alert's
  * description, the walk sentinel. No room is rebuilt. */
 function renderLayer({ prebuilt = null, preserveRoom = false } = {}) {
+  radicalVisits.sync();
   reviewExitUi(readerTicketSync);
   // back on a room whose lists a page's Save changed: the room is drawn again, the whole app as render() draws it
   if (!S.stack.length && S.roomStale && !preserveRoom) { render(); return; }
@@ -39441,6 +39538,7 @@ function recede({ all = false, viaRender = false, instant = false } = {}) {
   ladderPages.delete(leaving);
   const where = sampleWhere();
   const leaves = !instant && pageCutAllowed() ? glyphBox(heroOf(document.getElementById('sheet'))) : null;
+  const finishGroup = !all && radicalVisits.depart(leaving);
   if (all) S.stack = [];
   else S.stack.pop();
   if (readerTicket && readerTicketRouteEqual(ticketReturn)) readerTicket.route = ticketReturn;
@@ -39485,6 +39583,7 @@ function recede({ all = false, viaRender = false, instant = false } = {}) {
     ladderReturning = previousReturn;
     readerTicketReturned();
     syncWalkSentinel();
+    if (finishGroup) finishGroup();
   }
   const home = heroSource.get(leaving);
   const flight = leaves && home?.isConnected ? flyWord(leaves, home) : null;
@@ -42481,6 +42580,7 @@ function paintCrumb(crumb) {
  * found again by the very press that moved the keyboard */
 const FOCUS_STATE_CLASSES = new Set(['on', 'on-list', 'dead', 'active', 'lit', 'primary', 'quiet']);
 function render() {
+  radicalVisits.sync();
   if (paperQuestController) {
     paperQuestController.destroy();
     paperQuestController = null;

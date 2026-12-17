@@ -123,3 +123,69 @@ export function presentGroup(sheet, node, { data, tx, el, go, meaning, saved }) 
   sheet.append(family);
   return true;
 }
+
+// Only a genuine one-step pop of this exact frame may resume its caller.
+// No keys, callbacks, DOM nodes or route handles go into persistable S.stack.
+export function createRadicalVisits({ read, index, push, accepts }) {
+  const visits = new Map();
+  function same(a, b) {
+    return a.stack === b.stack && a.room === b.room && a.owner === b.owner &&
+      a.lang === b.lang && a.departures === b.departures &&
+      a.prefix.every((frame, i) => b.stack[i] === frame);
+  }
+  function settle(v, returning) {
+    if (!visits.delete(v.frame)) return;
+    if (returning) {
+      try { if (v.origin.resume() !== false) return; } catch { /* retire it */ }
+    }
+    try { v.origin.discard(); } catch { /* do not strand older visits */ }
+  }
+  function sync() {
+    if (!visits.size) return;
+    const now = read();
+    for (const v of [...visits.values()].reverse()) {
+      const depth = v.base.prefix.length;
+      if (!same(v.base, now) || (v.returning
+        ? now.stack.length !== depth || now.serial !== v.serial
+        : now.stack[depth] !== v.frame)) settle(v, false);
+    }
+  }
+  function openRadical(number, example, origin) {
+    if (!origin?.invoker || !['park','resume','discard'].every(k => typeof origin[k] === 'function') ||
+        !Number.isInteger(number) || !accepts(origin.invoker)) return false;
+    const book = index();
+    if (!book?.complete || !book.group(number)?.complete ||
+        (example != null && book.forKanji(example)?.number !== number)) return false;
+    const base = read();
+    base.prefix = base.stack.slice();
+    const depth = base.prefix.length;
+    const request = radicalDestination(number, base.prefix.at(-1)?.from, example);
+    push(request, origin);
+    const now = read(), frame = now.stack[depth];
+    if (!same(base,now) || now.stack.length !== depth + 1 || frame?.t !== 'catalog' ||
+        frame.by !== 'classical-radical' || frame.value !== number ||
+        frame.radicalExample !== request.radicalExample || visits.has(frame)) return false;
+    const v = {frame, base, origin};
+    visits.set(frame, v);
+    try { origin.park(); } catch { settle(v,false); }
+    return true;
+  }
+  // Call immediately before pop, after advancing the entry serial. Invoke
+  // the returned finisher only after mounting and queuing normal page focus.
+  function depart(frame) {
+    const v = visits.get(frame);
+    if (!v || v.returning) return;
+    const now = read();
+    if (!same(v.base,now) || now.stack.at(-1) !== frame) { settle(v,false); return; }
+    v.returning = true;
+    v.serial = now.serial;
+    return () => queueMicrotask(() => {
+      sync();
+      if (visits.get(frame) === v) settle(v, accepts(null));
+    });
+  }
+  function discard() {
+    for (const v of [...visits.values()].reverse()) settle(v, false);
+  }
+  return {openRadical, depart, sync, discard};
+}

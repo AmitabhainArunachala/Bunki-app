@@ -777,6 +777,117 @@ export async function mountKanjiPoster(host) {
     return true;
   }
 
+  // Preserve the actual menu (including a revealed 151st row), filters,
+  // disclosure and detail rather than reconstructing them from the URL.
+  let radicalVisit = null;
+  function wallOrigin(button) {
+    const sourceEpoch = state.wallEpoch, selected = state.selectedChar;
+    let parkedEpoch = 0, camera, elevated, scroll;
+    const origin = {
+      invoker:button,
+      current:() => state.open && !radicalVisit && sourceEpoch === state.wallEpoch &&
+        selected === state.selectedChar && root.contains(button) && !!button.getClientRects().length,
+      park() {
+        camera = {...canvasEngine.getCamera()};
+        elevated = state.elevated;
+        scroll = [];
+        for (let p = button.parentElement; p && root.contains(p); p = p.parentElement)
+          scroll.push([p, p.scrollLeft, p.scrollTop]);
+        radicalVisit = origin;
+        state.open = false;
+        parkedEpoch = ++state.wallEpoch;
+        canvasEngine.setPaused(true);
+        root.classList.add('is-hidden');
+        document.documentElement.removeAttribute('data-poster-open');
+      },
+      resume() {
+        if (origin !== radicalVisit || parkedEpoch !== state.wallEpoch || !root.contains(button)) return false;
+        root.classList.remove('is-hidden');
+        state.open = true;
+        document.documentElement.setAttribute('data-poster-open','1');
+        window.__SKY__?.setPaused?.(true);
+        canvasEngine.setPaused(false);
+        canvasEngine.resize();
+        renderPoster({animate:false, autoFit:false, syncRecord:true});
+        if (elevated) canvasEngine.setElevated(true);
+        canvasEngine.setCamera(camera, false);
+        for (const [node,x,y] of scroll) { node.scrollLeft = x; node.scrollTop = y; }
+        button.focus({preventScroll:true});
+        radicalVisit = null;
+        return true;
+      },
+      discard() { if (radicalVisit === origin) close(); },
+    };
+    return origin;
+  }
+  function visitRadical(number, example, button) {
+    const origin = wallOrigin(button);
+    if (!origin.current() || !data.dictionary?.group(number)?.complete) return;
+    if (!host.openRadical?.(number, example, origin)) {
+      setSkyStatus(document.body.classList.contains('ui-bi') ? 'The dictionary could not open.' : '辞書を開けませんでした。');
+    }
+  }
+
+  function radicalDoor(number, example = null) {
+    const group = data.dictionary?.group(number);
+    if (!group?.complete || typeof host.openRadical !== 'function') return null;
+    const here = example && data.dictionary.forKanji(example);
+    if (example && here?.number !== number) return null;
+    const english = document.body.classList.contains('ui-bi');
+    const name = here?.name || group.base;
+    const glyph = here?.display || group.glyph;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'kp-chip-btn kp-rad-all';
+    btn.dataset.radicalGroup = String(number);
+    btn.setAttribute('aria-haspopup', 'dialog');
+    const spoken = (glyph !== group.glyph ? glyph + ' ' : '') + name;
+    btn.setAttribute('aria-label', english
+      ? 'All ' + group.total + ' kanji filed under ' + group.glyph + ' · ' + spoken
+      : '部首「' + group.glyph + '」の漢字、全' + group.total + '字を開く　' + spoken);
+    if (example) {
+      const title = document.createElement('span');
+      title.lang = 'ja';
+      title.className = 'kp-chip-k';
+      title.textContent = glyph + (glyph !== group.glyph ? '〈' + group.glyph + '〉' : '') + ' ' + name;
+      btn.append(title);
+    }
+    const count = document.createElement('span');
+    count.textContent = (english ? 'All ' + group.total : '全' + group.total + '字') + ' ›';
+    btn.append(count);
+    btn.addEventListener('click', e => { e.stopPropagation(); visitRadical(number,example,btn); });
+    return btn;
+  }
+
+  function pendingRadicals(container, english) {
+    if (!['loading','failed'].includes(data.dictionaryState)) return false;
+    const waiting = data.dictionaryState === 'loading';
+    const msg = document.createElement(waiting ? 'span' : 'button');
+    if (waiting) {
+      msg.setAttribute('role','status');
+      msg.textContent = english ? 'Loading radicals…' : '部首を読み込み中…';
+    } else {
+      msg.type = 'button';
+      msg.className = 'kp-chip-btn';
+      msg.textContent = english ? 'Retry radical index' : '部首を再読み込み';
+      msg.addEventListener('click', async e => {
+        e.stopPropagation();
+        const epoch = state.wallEpoch;
+        msg.disabled = true;
+        const ok = await data.retryDictionary();
+        msg.disabled = false;
+        if (!state.open || state.wallEpoch !== epoch || !ok) return;
+        const focused = document.activeElement === msg;
+        renderPoster({animate:false, autoFit:false});
+        if (state.selectedChar) showDetail(state.selectedChar);
+        if (state.filterTab === 'radicals') refreshScopePopup(el('pop-filter'), buildFilterMenu);
+        if (focused) container.querySelector('[data-radical-group]')?.focus({preventScroll:true});
+      });
+    }
+    container.append(msg);
+    return true;
+  }
+
   function setSkyStatus(message) {
     const status = el('sky-status');
     if (!status) return;
@@ -923,6 +1034,7 @@ export async function mountKanjiPoster(host) {
   function openIndexTab(tabId) {
     closeAllPops();
     state.filterTab = tabId;
+    acBox.classList.add('is-hidden');
     buildFilterMenu();
     el('pop-filter').classList.remove('is-hidden');
   }
@@ -1112,7 +1224,7 @@ export async function mountKanjiPoster(host) {
     const tabs = [
       { id: 'skip',     label: 'SKIP' },
       { id: 'kkld',     label: 'KKLD #' },
-      { id: 'radicals', label: 'Radicals (7分類)' },
+      { id: 'radicals', label: english ? 'Radicals' : '部首' },
       { id: 'reading',  label: 'On / Kun 音訓' },
       { id: 'strokes',  label: 'Strokes 総画' },
       { id: 'phonetic', label: english ? 'Shared part & reading' : '共通部品・音' },
@@ -1451,7 +1563,9 @@ export async function mountKanjiPoster(host) {
       wrap.append(list);
       body.append(wrap);
     } else if (state.filterTab === 'radicals') {
-      // Official 7 Classical Japanese Radical Positions (偏・旁・冠・脚・垂・繞・構 + 独立) + Scope-Accurate Counts + Uncapped 214!
+      if (pendingRadicals(body, english)) return;
+      // Position tabs refer to the class name. The example on a detail
+      // uses the attested placement of that particular glyph.
       const pool = activePool();
       const poolRadCounts = new Map();
       for (const it of pool) {
@@ -1479,26 +1593,35 @@ export async function mountKanjiPoster(host) {
       const posInfo = document.createElement('div');
       posInfo.className = 'kp-pos-note';
       if (activePosMeta) {
-        const posKanjiCnt = pool.filter((x) => (x.radObj?.pos || '独立') === activePosMeta.id).length;
+        const posKanjiCnt = pool.filter((x) => data.radicalPosition(x) === activePosMeta.id).length;
         posInfo.innerHTML = `
           <span><b lang="ja">${activePosMeta.kanji} ${activePosMeta.id}</b> (${activePosMeta.en}) — ${activePosMeta.desc}</span>
           <button type="button" class="kp-pos-apply">Filter wall (${posKanjiCnt})</button>
         `;
-        posInfo.querySelector('.kp-pos-apply').addEventListener('click', () => {
+        const applyPosition = posInfo.querySelector('.kp-pos-apply');
+        applyPosition.textContent = english ? 'Confirmed examples (' + posKanjiCnt + ')' : '確認できる例（' + posKanjiCnt + '字）';
+        applyPosition.disabled = !posKanjiCnt && !isActiveFilter('radpos',activePosMeta.id);
+        applyPosition.addEventListener('click', () => {
           toggleFilter({ type: 'radpos', value: activePosMeta.id, label: `${activePosMeta.kanji} ${activePosMeta.id} (${activePosMeta.en})` });
           closeAllPops();
         });
       } else {
-        posInfo.innerHTML = `<span>All 214 Kangxi radicals organized by classical Japanese position (counts reflect active <b>${state.corpusScope.toUpperCase()}</b> scope).</span>`;
+        posInfo.textContent = english ? 'Wall counts use the current scope. All opens the full dictionary.'
+          : '「一覧」は今の範囲、「全」は辞書のすべての漢字です。';
       }
 
+      const note = document.createElement('span');
+      note.textContent = english ? 'Tabs use the usual position in a radical’s name. Placement varies.'
+        : '部首名は代表的な位置で分類。字によって位置は異なります。';
+      posInfo.append(note);
       const ctrlRow = document.createElement('div');
       ctrlRow.className = 'kp-rad-ctrl';
       const input = document.createElement('input');
       input.type = 'text';
       input.className = 'kp-pop-search';
       input.value = radQuery;
-      input.placeholder = 'Search hen/ben names (tehen, sanzui, ninben, 扌, water…)';
+      input.setAttribute('aria-label',english ? 'Find a radical by name or form' : '部首名や形で検索');
+      input.placeholder = english ? 'Radical name or form' : 'つちへん、土、阝…';
       const sortBtn = document.createElement('button');
       sortBtn.type = 'button';
       sortBtn.className = 'kp-rad-sort';
@@ -1517,7 +1640,8 @@ export async function mountKanjiPoster(host) {
 
       const fillRads = (qStr) => {
         const q = String(qStr || '').trim().toLowerCase();
-        let hits = data.radicalList.filter((r) => {
+        const classes = data.dictionary ? [...data.radicalsByNum.values()] : data.radicalList;
+        let hits = classes.filter((r) => {
           if (state.radPosFilter !== 'all' && (r.pos || '独立') !== state.radPosFilter) return false;
           if (q && !r.searchBlob.includes(q)) return false;
           return true;
@@ -1551,16 +1675,34 @@ export async function mountKanjiPoster(host) {
             <span class="kp-pop-cnt">${scopedCnt}</span>
           `;
           b.addEventListener('click', () => {
-            toggleFilter({ type: 'radical', value: r.num, label: `${r.displayChar} ${r.jaName || r.en}` });
+            toggleFilter({ type: 'radical', value: r.num, label: r.char + ' ' + (r.jaBase || r.en) });
             closeAllPops();
           });
-          hostEl.append(b);
-        }, { initialLimit: 150, itemNoun: 'radicals' });
+          const all = radicalDoor(r.num);
+          if (!all) { hostEl.append(b); return; }
+          const pair = document.createElement('div');
+          pair.className = 'kp-rad-pair';
+          b.disabled = scopedCnt === 0 && !isActiveFilter('radical', r.num);
+          b.dataset.radicalFilter = String(r.num);
+          b.setAttribute('aria-pressed', String(isActiveFilter('radical',r.num)));
+          b.setAttribute('aria-label', english
+            ? 'Filter Wall by ' + r.char + ' ' + r.jaBase + ', ' + scopedCnt + ' in this scope'
+            : '一覧を部首「' + r.char + '」で絞る　' + r.jaBase + '　' + scopedCnt + '字');
+          b.querySelector('.kp-pop-rad-k').textContent = r.char;
+          const label = b.querySelector('.kp-pop-item-col').firstElementChild;
+          label.lang = 'ja';
+          label.textContent = r.jaBase + (r.variant === '阝' ? ' · 阝 ' + r.jaName : '');
+          b.querySelector('.kp-pop-cnt').textContent = (english ? 'Wall ' : '一覧 ') + scopedCnt;
+          pair.append(b, all);
+          hostEl.append(pair);
+        }, { initialLimit: 150, itemNoun: english ? 'radicals' : '部首' });
       };
       input.addEventListener('input', () => fillRads(input.value));
       fillRads(radQuery);
       body.append(posBar, posInfo, ctrlRow, list);
-      requestAnimationFrame(() => input.focus());
+      requestAnimationFrame(() => {
+        if (state.open && input.isConnected && !pop.classList.contains('is-hidden')) input.focus({preventScroll:true});
+      });
     } else if (state.filterTab === 'skip') {
       // === COMPLETE KODANSHA KKLD INTERACTIVE VISUAL 3-PART SKIP SELECTOR ===
       const english = document.body.classList.contains('ui-bi');
@@ -2739,26 +2881,27 @@ export async function mountKanjiPoster(host) {
     addTag(english ? `${it.strokes} strokes` : `${it.strokes}画`);
     if (it.freqRank <= 2500) addTag(`${english ? 'Rank' : '順位'} #${it.freqRank}`);
     if (it.skipCode) addTag(`SKIP ${it.skipCode}`);
-    else addTag(`${it.shapeMeta.mark} ${it.shapeMeta.short}`);
+    else if (data.dictionaryState === 'standalone') addTag(`${it.shapeMeta.mark} ${it.shapeMeta.short}`);
     if (it.kkld) addTag(`KKLD #${it.kkld}`);
 
     // Structural anatomy: dictionary radical + shared written part / listed on-readings + parts
     const anat = el('d-anat');
     anat.innerHTML = '';
     const r = it.radObj;
-    const radBtn = document.createElement('button');
-    radBtn.type = 'button';
-    radBtn.className = 'kp-chip-btn';
-    radBtn.title = english ? `Filter wall to radical ${r.displayChar}` : `部首 ${r.displayChar} で一覧を絞る`;
-    const radK = document.createElement('span');
-    radK.className = 'kp-chip-k';
-    radK.lang = 'ja';
-    radK.textContent = r.displayChar;
-    const radLbl = document.createElement('span');
-    radLbl.textContent = `部首 ${r.jaName || r.jaBase || r.char}${english && r.en ? ` · ${r.en}` : ''}`;
-    radBtn.append(radK, radLbl);
-    radBtn.addEventListener('click', () => addFilter({ type: 'radical', value: r.num, label: `${r.displayChar} ${r.jaName || r.en}` }));
-    anat.append(radBtn);
+    if (!pendingRadicals(anat, english) && r.num) {
+      const all = radicalDoor(r.num, it.char);
+      if (all) anat.append(all);
+      const radBtn = document.createElement('button');
+      radBtn.type = 'button';
+      radBtn.className = 'kp-chip-btn';
+      radBtn.dataset.radicalFilter = String(r.num);
+      radBtn.textContent = all
+        ? (english ? 'Filter Wall · ' : '一覧を絞る · ') + r.char
+        : r.char + ' ' + (r.jaBase || r.jaName);
+      radBtn.setAttribute('aria-label',english ? 'Filter Wall by radical ' + r.char : '一覧を部首「' + r.char + '」で絞る');
+      radBtn.addEventListener('click', () => addFilter({type:'radical', value:r.num, label:r.char + ' ' + r.jaBase}));
+      anat.append(radBtn);
+    }
 
     const family = data.readingFamily(it.char);
     if (family) {
@@ -3377,7 +3520,9 @@ export async function mountKanjiPoster(host) {
       </div>
     `;
     acBox.querySelectorAll('[data-qidx]').forEach((b) => {
-      b.addEventListener('click', () => {
+      b.addEventListener('click', (event) => {
+        // The outer search dismiss handler would immediately hide this menu.
+        event.stopPropagation();
         acBox.classList.add('is-hidden');
         if (b.dataset.qidx === 'kkld' && state.corpusScope === 'joyo') setCorpusScope('kkld');
         openIndexTab(b.dataset.qidx);
@@ -3702,12 +3847,14 @@ export async function mountKanjiPoster(host) {
       if (typeof host.openLivingWorld !== 'function') return;
       const it = data.byChar.get(state.selectedChar);
       const targetText = it?.isFlagship && it.flagshipWord ? it.flagshipWord : state.selectedChar;
+      const origin = wallOrigin(actBtn);
+      // Older embedded hosts only know the callback. The full app parks the
+      // same Wall until the Living dialog has actually finished, even on a detour.
       const snap = captureWallSnapshot();
-      // A WebKit tap need not put the button in document.activeElement.
       snap.focusedAct = 'open-living';
       host.openLivingWorld(targetText, () => {
-        if (state.open) restoreWallSnapshot(snap);
-      });
+        if (origin.current()) restoreWallSnapshot(snap);
+      }, origin);
     } else if (act === 'close-word-focus') {
       clearWordFocus();
       renderRelationBar();
@@ -3831,6 +3978,7 @@ export async function mountKanjiPoster(host) {
   obs.observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
 
   function open(opts = {}) {
+    if (radicalVisit) return;
     const epoch = (state.wallEpoch || 0) + 1;
     state.wallEpoch = epoch;
     state.skyVisit = null;
@@ -3869,12 +4017,13 @@ export async function mountKanjiPoster(host) {
           if (state.selectedChar) showDetail(state.selectedChar);
         }
         refreshScopePopup(el('pop-scope'), buildScopeMenu);
-        if (state.filterTab === 'skip') refreshScopePopup(el('pop-filter'), buildFilterMenu);
+        if (['skip','radicals'].includes(state.filterTab)) refreshScopePopup(el('pop-filter'), buildFilterMenu);
       }
     });
   }
 
   function close({ preserveReturn = false } = {}) {
+    radicalVisit = null;
     state.wallEpoch = (state.wallEpoch || 0) + 1;
     state.skyVisit = null;
     state.wordFocus = null;
@@ -3925,6 +4074,11 @@ export async function mountKanjiPoster(host) {
   mountedPoster = {
     open,
     close,
+    discardVisit() {
+      if (state.open || state.pendingEntryReturn || state.skyVisit || radicalVisit) close();
+      stopEntryReturnWatch();
+      state.returnSnapshot = null;
+    },
     isOpen: () => state.open,
     setFilter,
     addFilter,

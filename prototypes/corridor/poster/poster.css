@@ -2151,3 +2151,38 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
   .kp-wf-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .kp-wf-btn { padding: 10px 4px; font-size: 18px; line-height: 1.25; white-space: normal; }
 }
+
+/* openIndexTab targets this existing menu, even when the fullscreen toolbar is hidden. */
+#bunki-poster-root[data-fullscreen='1'] .kp-wing-r:has([data-el='pop-filter']:not(.is-hidden)) {
+  display: contents !important;
+}
+#bunki-poster-root[data-fullscreen='1'] .kp-wing-r > :not(:has([data-el='pop-filter'])),
+#bunki-poster-root[data-fullscreen='1'] [data-pop='filter'] { display: none; }
+#bunki-poster-root[data-fullscreen='1'] .kp-menu-wrap:has([data-el='pop-filter']) { position: static; }
+#bunki-poster-root[data-fullscreen='1'] [data-el='pop-filter'] {
+  top: 100%; left: 0; right: 0; margin-inline: auto;
+  max-height: calc(100dvh - 100% - 68px); overflow-y: auto;
+}
+/* A local Wall filter and a complete dictionary door, both native buttons. */
+#bunki-poster-root .kp-pos-note { flex-wrap: wrap; }
+#bunki-poster-root :is(.kp-pos-apply, .kp-pos-btn, .kp-rad-sort, .kp-rad-ctrl input) { min-height: 44px; }
+#bunki-poster-root .kp-rad-pair {
+  display: grid; flex: none; grid-template-columns: minmax(0,1fr) auto;
+  gap: 5px; align-items: stretch;
+}
+#bunki-poster-root .kp-rad-pair button,
+#bunki-poster-root [data-radical-filter],
+#bunki-poster-root .kp-rad-all {
+  min-width: 0; min-height: 44px; max-width: 100%;
+  font-size: 18px; line-height: 1.3; white-space: normal; overflow-wrap: anywhere;
+}
+#bunki-poster-root .kp-rad-all { flex-wrap: wrap; color: var(--kp-ink); }
+#bunki-poster-root .kp-rad-all .kp-chip-k { font-size: 21px; line-height: 1.4; }
+#bunki-poster-root .kp-rad-pair .kp-pop-item { flex-wrap: wrap; }
+#bunki-poster-root .kp-rad-pair .kp-pop-item-col { flex: 1 0 min(6em,100%); }
+#bunki-poster-root .kp-rad-pair :is(.kp-pop-item-sub,.kp-pop-cnt) {
+  font-size: 18px; line-height: 1.3; opacity: 1; white-space: normal;
+}
+#bunki-poster-root :is([data-radical-group],[data-radical-filter]):focus-visible {
+  outline: 2px solid currentColor; outline-offset: -3px;
+}
