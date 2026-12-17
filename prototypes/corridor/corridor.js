@@ -34457,6 +34457,25 @@ function inflateExampleToken(row) {
   return { s, b, r, c: !!c, p, ...(typeof seq === 'string' && /^\d+$/u.test(seq) ? { seq } : {}),
     f: (f || []).map((pair) => (pair[1] ? { t: pair[0], r: pair[1] } : { t: pair[0] })) };
 }
+// News imports may have been cut at a full stop inside a quote, or include a
+// heading or a link to a missing list. Leave the source intact, without teaching
+// a fragment on its own or guessing how to join it to the next row.
+function standaloneNewsExample(tokens) {
+  if (!Array.isArray(tokens)) return false;
+  const text = tokens.map(token => token?.[0] || '').join('').trim();
+  if (!/[。！？!?」』]$/u.test(text)) return false;
+  const pairs = { '「': '」', '『': '』', '（': '）', '【': '】', '(': ')', '[': ']' };
+  const expected = [];
+  for (const char of text) {
+    if (pairs[char]) expected.push(pairs[char]);
+    else if ('」』）】)]'.includes(char) && expected.pop() !== char) return false;
+  }
+  if (expected.length || /（\s*）/u.test(text)) return false;
+  const heading = /^([ぁ-ゖァ-ヾ一-鿿々ー]{3,18})\1(?:は|が|を|で|に|の|、)/u.exec(text);
+  if (heading && /[一-鿿]/u.test(heading[1])) return false;
+  if (/(?:以下|下記|次)の(?:通り|とおり)(?:です|だった|である|(?:で)?行(?:う|われる)|の組み合わせとなった)?(?:（[^）]*）)?。$/u.test(text)) return false;
+  return !/(?:ウィキニュース(?:からの翻訳|の翻訳|に基づきます)|を参照(?:のこと|してください|されたい)。$|^(?:参考リンク|関連資料リンク|関連外部リンク))/u.test(text);
+}
 async function ensureBankExamples(word) {
   if (window.__CORRIDOR_STANDALONE__ === true) return [];
   D.exampleBank ||= new Map();
@@ -34502,13 +34521,15 @@ async function ensureBankExamples(word) {
         // Sensitive factual contexts remain last and are excluded from practice.
         if (row?.[1]?.trim() && row[3] !== 'x' && row[3] !== 'w') {
           const src = D.exampleManifest.sources?.[row[2]] || null;
+          const news = /^ja\.wikinews/u.test(src?.name || '');
+          if (news && !standaloneNewsExample(row[0])) continue;
           const pieces = joins.has(sid)
             ? extra.compoundExampleTokens(word, D.dict?.[word], row, src?.name) : row[0];
           if (!pieces) continue;
           entries.push({
             tokens: pieces.map(inflateExampleToken),
             en: row[1] || '',
-            late: (row[3] === 'g' ? 4 : 0) + (/^ja\.wikinews/u.test(src?.name || '') ? 1 : 0),
+            late: (row[3] === 'g' ? 4 : 0) + Number(news),
             grim: row[3] === 'g',
             source: src ? tx(src.labelJa, src.labelEn) : tx('用例', 'examples'),
             ...(src ? { credit: { attribution: src.attribution, licence: src.licence || '', url: src.url || '' } } : {}),

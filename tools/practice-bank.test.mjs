@@ -255,6 +255,7 @@ test('new practice sentences retain verified split examples, their source, and a
   const manifest = json(dir + 'manifest');
   const code = corridorDeclarations('corridor.js', [
     'inflateExampleToken',
+    'standaloneNewsExample',
     'ensureBankExamples',
   ]).replaceAll("import('./modules/example-compounds.mjs')", 'loadCompounds()');
   let imports = 0;
@@ -362,4 +363,65 @@ test('a plain question keeps its own English in memory and the proof carries no 
     host.readingLines({ ...scene, wordSpec: { ...wordSpec, warmPassage: '清水' } })[0].english,
     wordSpec.coldEnglish,
   );
+});
+
+test('Reader examples exclude clipped news and headings while keeping complete quotes and genuine repetition', async () => {
+  const name = '開票';
+  const ids = [
+    35016, 35028, 35059, 35060, 35097, 35111, 35138, 35165, 35180, 35306, 35993, 36707, 37022,
+    37028,
+  ];
+  const good = [10867, 35662, 35260, 41703];
+  const pairs = [
+    ['彼は「よく来たね」と言った。', true],
+    ['彼は『また「明日」と言った』と答えた。', true],
+    ['彼は「明日（昼）」と言った。', true],
+    ['彼は「明日（昼」）と言った。', false],
+    ['」たとえば「。', false],
+    ['話し合いは来週です。', true],
+    ['どうぞどうぞ。', true],
+    ['なかなか言葉が出ない。', true],
+    ['彼女は次の通りで右に曲がった。', true],
+    ['候補者は次のとおり（届け出順）。', false],
+  ];
+  const module = corridorDeclarations(
+    'corridor.js',
+    ['inflateExampleToken', 'standaloneNewsExample', 'ensureBankExamples'],
+    ['standaloneNewsExample'],
+  );
+  const news = sources.findIndex((src) => src.name.startsWith('ja.wikinews'));
+  assert(news >= 0);
+  const synthetic = pairs.map(([s]) => [[[s, name, s, 1, '名詞', [[s]]]], 'Only a fixture.', news]);
+  const extra = [
+    [[['どうぞどうぞ。', name, 'どうぞどうぞ', 1, '名詞', []]], 'After you.', 0],
+    [[['彼は勇敢な人だ', name, '', 1, '名詞', []]], 'He is a brave man.', 0],
+  ];
+  const bank = [...sentences, ...synthetic, ...extra];
+  const assigned = [
+    ...ids,
+    ...good,
+    ...synthetic.concat(extra).map((_, i) => sentences.length + i),
+  ];
+  const stored = JSON.stringify(assigned.map((i) => bank[i]));
+  const D = { dict };
+  const ensure = vm.runInNewContext(module + ';ensureBankExamples', {
+    D,
+    window: {},
+    exampleFnv: () => 0,
+    tx: (_, en) => en,
+    fetchExampleJson: async (file) => {
+      if (file === 'manifest.json') return { sources, sharding };
+      if (file === 'ex-00.json') return { [name]: assigned };
+      const n = Number(/^s-(\d+)\.json$/u.exec(file)[1]);
+      return bank.slice(n * sharding.sentsPerShard, (n + 1) * sharding.sentsPerShard);
+    },
+  });
+  const rows = await ensure(name);
+  assert.deepEqual(Array.from(rows, text), [
+    ...good.map((i) => bank[i][0].map((t) => t[0]).join('')),
+    ...pairs.filter(([, ok]) => ok).map(([s]) => s),
+    ...extra.map((row) => row[0][0][0]),
+  ]);
+  assert.equal(JSON.stringify(assigned.map((i) => bank[i])), stored);
+  assert.equal(D.exampleBank.get(name), rows);
 });
