@@ -4,7 +4,7 @@ import { readingTitle } from './reader-english.mjs';
 import { D, DEPTH_NAMES, DRIFT_THEME_BY_WORLD, ISO_DAY, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_OOV, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, MONTHS_EN, NODE_KIND, PART_WRITTEN, ROOM_NAMES, S, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_WORD, allAssessmentEvidence, bi, commitStorePatch, depthIndexMemo, depthNodeCache, el, finiteNumber, go, installScaleBridge, isLeech, kanaReadingKey, metReadable, nonEmptyString, notYetReleased, openAssessmentQuestionReview, openPassage, openSentencePractice, owns, plainRecord, readFrameRows, readHelpReadable, recordWritable, render, savedAnswerFor, setJaWords, setOwnRecordValue, shelfDay, srsKey, todaySky, trayItemPending, tx, uiIcon, withEn, wordCardIdentity } from '../corridor.js';
 import { declineWrite, ensureArticle, recordEpoch, sameItem } from '../corridor.js';
 import { dictionaryAnsweredForm, dictionaryEpoch, dictionaryRowsReadAs, lookup, partMeaning, readerTokenAt, readerTokenNode } from './dictionary.mjs';
-import { meGoal, meLinePart, meReadUnaided, themeId } from './learner.mjs';
+import { meGoal, meLinePart, meReadUnaided, meReviewPanel, themeId } from './learner.mjs';
 import { articleReadChars, shelfDateLabel, shelfStories } from './library.mjs';
 import { learnerModel, learningItemNode, srsWhen } from './study-host.mjs';
 import { recordViewSurface } from './voice.mjs';
@@ -817,10 +817,11 @@ function kagamiEdge(band) {
   return edge;
 }
 
-function renderKagami(main) {
+function renderKagami(main, shared = null) {
   const model = learnerModel();
   main.append(el('p', 'eyebrow me-kicker', tx('私', 'Me')));
   main.append(el('h1', 'view-title', tx(...ROOM_NAMES.rooms.kagami)));
+  if (shared) meReviewPanel(main, shared, 'progress');
   const reading = meReadUnaided();
   const line = meLinePart();
   if (reading) {
@@ -841,8 +842,8 @@ function renderKagami(main) {
   const anything =
     model.totals.rows || model.unverifiedPractice.rows || model.edges.length || model.frontier.length || model.leeches.length;
   if (!anything) {
-    if (reading || line) {
-      sheet.append(el('p', 'card-kind', tx('問題に答えると、ここに結果が残ります。', 'Your answers will appear here after you try a question.')));
+    if (shared || reading || line) {
+      sheet.append(el('p', 'card-kind', tx('「学ぶ」の問題に答えると、ここに結果が残ります。', 'Your answers to questions in Learn will appear here.')));
     } else sheet.append(
       el(
         'p',

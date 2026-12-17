@@ -1,6 +1,6 @@
 /** study-host seam: split out of corridor.js (G3); now edited here directly. */
 import { D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, bi, cardRecall, deckSummaries, el, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kataToHira, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit } from '../corridor.js';
-import { meGoal } from './learner.mjs';
+import { meGoal, meReviewPanel } from './learner.mjs';
 import { readerCaptureReasonText } from './capture.mjs';
 import { lookup } from './dictionary.mjs';
 import { dayKey, kagamiBand, kagamiEdge, kagamiNote, monthKey, monthLabel, startOfDay, todayDateline, todaySecondsPerCard } from './drift.mjs';
@@ -561,10 +561,15 @@ function srsDecks() {
   ];
 }
 
-function renderSrsStats(main) {
+function renderSrsStats(main, shared = null) {
   // the page is one sheet of paper, like the Me book: small caps labels, hairlines, quiet figures in the headword serif
   main.append(el('p', 'eyebrow me-kicker', tx('私', 'Me')));
   main.append(el('h1', 'view-title', tx(...ROOM_NAMES.rooms['srs-stats'])));
+  if (shared) {
+    meReviewPanel(main, shared, 'stats');
+    if (!S.taken.length && !S.revlog?.length && !Object.values(S.stats || {}).some(row => row?.n > 0)) return;
+  }
+  main.append(el('h2', 'eyebrow list-head stats-saved', tx('この端末で保存した札', 'Saved cards on this device')));
   const sheet = el('div', 'stats-sheet');
   main.append(sheet);
   const DAY = 86400000;
@@ -573,9 +578,9 @@ function renderSrsStats(main) {
   const todayN = today.n || 0;
   const todayAgain = today.again || 0;
   sheet.append(el('p', 'stats-today', todayN
-    ? tx(`今日 ${todayN} 枚 · もう一度 ${todayAgain} · 正答 ${Math.round(((todayN - todayAgain) / todayN) * 100)}%`,
-      `Today: ${todayN} card${todayN === 1 ? '' : 's'} studied · Again ${todayAgain} · ${Math.round(((todayN - todayAgain) / todayN) * 100)}% correct`)
-    : tx('今日はまだ復習していない。', 'No reviews yet today.')));
+    ? tx(`今日の自己評価 ${todayN} 回 · もう一度 ${todayAgain} 回`,
+      `Today · ${todayN} grade${todayN === 1 ? '' : 's'} · Again ${todayAgain}`)
+    : tx('今日は保存した札の復習はまだありません。', 'No saved-card reviews today.')));
   const counts = { new: 0, learn: 0, young: 0, mature: 0, rest: 0, unstarted: 0 };
   for (const item of S.taken) {
     const key = srsKey(item.t, item.id);
@@ -649,17 +654,19 @@ function renderSrsStats(main) {
   for (const row of S.revlog || []) if (row[2] === 0 && Number.isInteger(row[3])) revoked.add(row[3]);
   let reviewed = 0;
   let remembered = 0;
-  const since = now.getTime() - 30 * DAY;
+  const since = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29).getTime();
   (S.revlog || []).forEach((row, i) => {
-    if (revoked.has(i) || row[2] === 0 || row[0] < since || row[3] !== 2) return;
+    if (revoked.has(i) || ![1, 2, 3, 4].includes(row[2]) || !finiteNumber(row[0]) ||
+      row[0] < since || row[0] > now.getTime() || row[3] !== 2) return;
     reviewed += 1;
     if (row[2] > 1) remembered += 1;
   });
-  sheet.append(withEn(el('p', 'eyebrow list-head', '定着率'), 'retention', 'en-inline'));
-  sheet.append(el('p', 'stats-retention', reviewed
-    ? tx(`この30日、復習 ${reviewed} 回のうち ${Math.round((remembered / reviewed) * 100)}% を思い出した。`,
-      `In the last 30 days you remembered ${Math.round((remembered / reviewed) * 100)}% of ${reviewed} review${reviewed === 1 ? '' : 's'}.`)
-    : tx('まだ復習（学習済みの札）の記録がない。', 'No reviews of learned cards yet.')));
+  if (reviewed) {
+    sheet.append(withEn(el('p', 'eyebrow list-head', '復習での自己評価'), 'review grades', 'en-inline'));
+    sheet.append(el('p', 'stats-retention', tx(
+      `過去30日間、学習済みの札の復習 ${reviewed} 回のうち「もう一度」は ${reviewed - remembered} 回。`,
+      `In the past 30 days you chose Again on ${reviewed - remembered} of ${reviewed} review${reviewed === 1 ? '' : 's'} of learned cards.`)));
+  }
 }
 
 function focusPool(mode) {

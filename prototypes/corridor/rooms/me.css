@@ -632,3 +632,57 @@ html body:not(#\#):not(#\#) .saved-shelf-place:focus-visible { outline: 2px soli
 html body:not(#\#):not(#\#) .saved-shelf-note { margin: var(--space-3) 0 0; font: 400 var(--type-chrome)/1.5 var(--font-ui); color: var(--color-ink-2); }
 /* a plate with no deck row under its date closes with its own margin */
 html[data-room='me'] .me-n1:not(:has(.me-hz)):not(.me-goal-ask) { padding-bottom: 14px; }
+
+/* Shared review history belongs to the book, including its single recovery line. */
+html:is([data-room='me'], [data-room='progress']) main .me-review:not([hidden]) {
+  margin: var(--space-3) 0;
+  padding: var(--space-3) 0;
+  border-block-start: var(--stroke-hairline) solid var(--color-line);
+  overflow-wrap: anywhere;
+  color: var(--color-ink);
+}
+.me-review .me-review-count, .me-review .me-review-date, .me-review .me-review-pending {
+  margin: 0;
+  font: 500 var(--type-chrome)/1.55 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.me-review .me-review-pending, .me-review .me-review-source { color: var(--color-ink-2); }
+.me-review .me-retry {
+  margin-block-start: var(--space-1);
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: var(--space-2);
+  text-decoration: underline;
+  text-underline-offset: 0.23em;
+  color: var(--color-ink);
+  border: 0;
+  background: transparent;
+  font: 600 var(--type-chrome)/1.4 var(--font-ui);
+}
+.me-review .me-review-word {
+  margin: var(--space-4) 0 var(--space-2);
+  font: 800 max(32px, var(--type-hero))/1.3 var(--font-headword);
+}
+.me-review-word .me-review-reading {
+  display: inline-block;
+  margin-inline-start: var(--space-2);
+  font: 500 max(18px, var(--type-lead))/1.5 var(--font-reading);
+}
+.me-review .me-review-source {
+  margin: var(--space-3) 0 0;
+  font: 500 var(--type-label)/1.5 var(--font-ui);
+}
+.me-review .me-review-text {
+  margin: var(--space-1) 0;
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid var(--color-gold);
+  font: 500 max(19px, var(--type-lead))/1.8 var(--font-reading);
+}
+html[data-room='me'] .me-home-w { min-inline-size: 0; overflow-wrap: anywhere; }
+html[data-room='me'] .me-home-when { text-align: end; overflow-wrap: anywhere; }
+
+html[data-room='me'] .me-home-surface { font-size: max(28px, var(--type-section)); }
+@media (max-width: 390px) {
+  html[data-room='me'] .me-home { grid-template-columns: minmax(0, auto) minmax(36px, 1fr); row-gap: var(--space-1); }
+  html[data-room='me'] .me-home-when { grid-column: 1 / -1; display: flex; gap: var(--space-3); flex-wrap: wrap; }
+}

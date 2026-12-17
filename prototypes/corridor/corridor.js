@@ -44158,7 +44158,7 @@ function render() {
     else if (S.view === 'tray') renderTray(main);
     else if (S.view === 'list') renderListPage(main);
     else if (S.view === 'browse') renderBrowse(main);
-    else if (S.view === 'srs-stats') renderSrsStats(main);
+    else if (S.view === 'srs-stats') renderSrsStats(main, sharedStudyActive() ? isSharedDeck : null);
     else if (S.view === 'review') renderReview(main);
     else if (S.view === 'probe') renderProbe(main);
     else if (S.view === 'archive') renderArchive(main);
@@ -44171,7 +44171,7 @@ function render() {
     else if (S.view === 'ai') renderAiSetup(main);
     else if (S.view === 'lessons') renderLessons(main);
     else if (S.view === 'mock') { renderMock(main); keepOlderStart(main); }
-    else if (S.view === 'kagami') renderKagami(main);
+    else if (S.view === 'kagami') renderKagami(main, sharedStudyActive() ? isSharedDeck : null);
     else if (S.view === 'thesaurus') renderThesaurus(main);
     else if (S.view === 'airead') renderAiReading(main);
     else if (S.view === 'feed') renderFeed(main);
