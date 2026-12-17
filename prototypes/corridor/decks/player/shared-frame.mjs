@@ -327,7 +327,14 @@ try {
         web:true,
         ...(Object.isFrozen(voicePort)&&Object.getOwnPropertyDescriptor(voicePort,'web')?.value===true&&
           (port.pinnedStudy!==undefined||Object.getOwnPropertyDescriptor(voicePort,'manualPassage')?.value===true)?{manualPassage:true}:{}),
-        speak:(target,speechInput)=>Promise.resolve(voicePort.speak(target,structuredClone(speechInput))).then(attachRaw),
+        ...(Object.getOwnPropertyDescriptor(voicePort,'queuedSpeechSignal')?.value===true?{queuedSpeechSignal:true}:{}),
+        speak:(target,speechInput,options)=>{
+          const input=structuredClone(speechInput);
+          // Clone only the immutable speech data. A cross-frame abort signal must stay live.
+          const reply=Object.getOwnPropertyDescriptor(voicePort,'queuedSpeechSignal')?.value===true&&options?.signal
+            ?voicePort.speak(target,input,{signal:options.signal}):voicePort.speak(target,input);
+          return Promise.resolve(reply).then(attachRaw);
+        },
         ...(typeof voicePort.local==='function'?{
           local:(target,speechInput)=>Promise.resolve(voicePort.local(target,structuredClone(speechInput))).then(attachRaw),
         }:{}),

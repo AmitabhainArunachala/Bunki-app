@@ -226,7 +226,7 @@ export function createStudyVoiceBridge({
   let stalledRead = null;
   const inflight = new Set();
   const saving = new Map();
-  // key -> { key, reply, cancelled, controller }: the one live request per clip, shared by prefetch + foreground speak.
+  // One request per clip. Each joined call retains its own interest until departure.
   const flights = new Map();
 
   const beginRead = (work) => (stalledRead ? null : Promise.resolve().then(work));
@@ -282,7 +282,7 @@ export function createStudyVoiceBridge({
   }
 
   async function ask(target, speechInput, key, credential, { signal, over, needBase64 = true }) {
-    if (disposed) return failure('aborted');
+    if (disposed || signal?.aborted) return failure('aborted');
     if (!isVoiceServer(origin) || typeof request !== 'function') return failure('server-missing');
     const lost = () => failure(disposed ? 'aborted' : over() ? 'voice-timeout' : 'network-failed');
     let response;
@@ -306,6 +306,8 @@ export function createStudyVoiceBridge({
     } catch {
       return lost();
     }
+    if (disposed || signal?.aborted) return failure('aborted');
+    if (over()) return failure('voice-timeout');
     const contentType = response.headers.get('Content-Type') || '';
     if (response.status === 200 && /^audio\//i.test(contentType)) {
       let bytes;
@@ -413,7 +415,7 @@ export function createStudyVoiceBridge({
 
   function runSpeak(target, speechInput, { background = false, signal: externalSignal = null } = {}) {
     const answer = (reply) => (background ? withOfflineReady(reply, reply?.offlineReady === true) : reply);
-    if (disposed) return Promise.resolve(answer(failure('aborted')));
+    if (disposed || externalSignal?.aborted) return Promise.resolve(answer(failure('aborted')));
     if (!background) {
       try {
         onBeforeSpeak?.();
@@ -421,72 +423,59 @@ export function createStudyVoiceBridge({
         /* never let parent stop fault block speech */
       }
     }
+    if (disposed || externalSignal?.aborted) return Promise.resolve(answer(failure('aborted')));
     if (typeof target !== 'string' || (!isVoiceKey(target) && !CARD_GUID.test(target))) {
       return Promise.resolve(answer(failure('not-speakable')));
     }
     const needBase64 = !background;
     const controller = new AbortController();
     inflight.add(controller);
-    let flight = null; // the shared request this call produces, once it has one
-    const onExternalAbort = () => {
-      // The caller gave this request up (a day preload yielding to a tapped speech does exactly that).
-      // Its failure says nothing about the network, so nobody may join it from here on and whoever
-      // already shares it asks again for themselves. A request that has already answered has left
-      // the map and keeps its answer. A foreground call already waiting keeps a background flight
-      // alive: that caller's audio is still wanted, even after its preloader is gone.
-      if (flight && flights.get(flight.key) === flight) {
-        if (!flight.foreground) {
-          flight.cancelled = true;
-          flights.delete(flight.key);
-          try {
-            controller.abort();
-          } catch {
-            /* ignore */
-          }
-        }
-        return;
-      }
-      try {
-        controller.abort();
-      } catch {
-        /* ignore */
-      }
+    const caller = { background };
+    let held = null;
+    const attach = (flight) => {
+      held = flight;
+      flight.callers.add(caller);
     };
-    if (externalSignal) {
-      if (externalSignal.aborted) {
-        inflight.delete(controller);
-        return Promise.resolve(answer(failure('aborted')));
-      }
-      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
-    }
+    const release = () => {
+      const flight = held;
+      if (!flight || !flight.callers.delete(caller)) return;
+      // No authority to begin work once the last caller has left. An already dispatched
+      // deliberate request stays joinable until it settles. Disposal and forget still cut it.
+      if (flight.callers.size || flight.sentByTap || flight.delivered || flights.get(flight.key) !== flight) return;
+      flights.delete(flight.key);
+      flight.controller.abort();
+    };
+    let depart;
+    const departure = new Promise((resolve) => { depart = resolve; });
+    const onExternalAbort = () => {
+      release();
+      if (!held || held.controller !== controller) controller.abort();
+      depart(failure('aborted'));
+    };
+    externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
     const due = now() + timeoutMs;
     let late = false;
-    let end = () => {};
-    const deadline = new Promise((resolve) => {
-      end = watchDeadline({ ms: timeoutMs, now, setTimer, clearTimer, onWake }, () => {
-        late = true;
-        // Out of time: callers already sharing this request time out with it, but nobody new
-        // joins a request that is being given up (its credential read may never answer).
-        if (flight && flights.get(flight.key) === flight) flights.delete(flight.key);
-        try {
-          controller.abort();
-        } catch {
-          /* ignore */
-        }
-        resolve(failure(disposed ? 'aborted' : 'voice-timeout'));
-      });
+    // Also settle a non-cooperative device read, credential read or transport on disposal.
+    const cut = new Promise((resolve) => {
+      controller.signal.addEventListener('abort', () => {
+        resolve(failure(late && !disposed ? 'voice-timeout' : 'aborted'));
+      }, { once: true });
+    });
+    const end = watchDeadline({ ms: timeoutMs, now, setTimer, clearTimer, onWake }, () => {
+      late = true;
+      // A waiter's deadline cannot evict the producer or a same-key replacement.
+      if (held?.controller === controller && flights.get(held.key) === held) flights.delete(held.key);
+      controller.abort();
     });
     const over = () => disposed || late || now() >= due;
     const work = (async () => {
       let key = null;
-      if (clips) {
-        try {
-          key = clipKeyForSpeak(target, speechInput);
-        } catch {
-          key = null;
-        }
+      try {
+        key = clipKeyForSpeak(target, speechInput);
+      } catch {
+        key = null;
       }
-      if (key) {
+      if (key && clips) {
         // Fast synchronous in-memory hit (zero IndexedDB round-trip), still served while a cold read is stuck.
         const peeked = typeof clips.peek === 'function' ? clips.peek(key) : null;
         if (isBytes(peeked?.bytes) && peeked.bytes.length) {
@@ -501,6 +490,7 @@ export function createStudyVoiceBridge({
           const read = beginRead(() => clips.get(key));
           if (read) {
             const kept = await settled(() => read, storeWaitMs);
+            if (kept !== NO_ANSWER && (disposed || externalSignal?.aborted || controller.signal.aborted)) return failure('aborted');
             if (kept === NO_ANSWER) noteStalled(read);
             else if (isBytes(kept?.bytes) && kept.bytes.length) {
               if (disposed) return failure('aborted');
@@ -512,37 +502,47 @@ export function createStudyVoiceBridge({
         }
       }
       if (disposed || externalSignal?.aborted) return failure('aborted');
-      // Join an existing in-flight request (e.g. background prefetch just started for this card).
-      // A request cancelled by its own caller is never inherited: it has left the map, and a caller
-      // that was already waiting on it joins what is live now or asks for itself below.
-      while (key && flights.has(key)) {
+      if (over()) return failure('voice-timeout');
+      if (key && flights.has(key)) {
         const shared = flights.get(key);
-        // A foreground call that joins keeps this flight alive: a background caller giving up later
-        // cannot take away the audio the foreground is still waiting for.
-        if (!background) shared.foreground = true;
+        attach(shared);
         const joined = await shared.reply;
         if (disposed || externalSignal?.aborted) return failure('aborted');
+        if (shared.controller.signal.aborted && joined?.error !== 'voice-timeout') return failure('aborted');
         if (over()) return failure('voice-timeout');
-        if (joined?.ok === true || !shared.cancelled) {
-          if (background) {
-            // Even when it joined a foreground flight, a prefetch proves the bytes on the device itself,
-            // after that flight's write settles; the foreground's success alone is not that proof.
-            return finishPrefetch(key, formatReply(joined, false), joined?.ok === true ? shared.proof : null);
-          }
-          return formatReply(joined, needBase64);
+        // Never start a fresh request from an abandoned or forgotten join.
+        if (background) {
+          return finishPrefetch(key, formatReply(joined, false), joined?.ok === true ? shared.proof : null);
         }
+        return formatReply(joined, needBase64);
       }
-      if (!online()) return background ? withOfflineReady(failure('offline'), false) : failure('offline');
+      const staged = () => {
+        const clip = key && clips?.peek?.(key);
+        return isBytes(clip?.bytes) && clip.bytes.length ? localReply(clip) : null;
+      };
       const produce = async () => {
+        if (disposed || controller.signal.aborted) return failure('aborted');
+        if (over()) return failure('voice-timeout');
+        // A concurrent restore may have verified the same bytes while the old lookup was waiting.
+        const ready = staged();
+        if (ready) return ready;
+        if (!online()) return failure('offline');
         let credential = null;
         try {
           credential = await getCredential();
         } catch {
-          return failure(disposed ? 'aborted' : over() ? 'voice-timeout' : 'not-paired');
+          return failure(disposed || controller.signal.aborted ? 'aborted' : over() ? 'voice-timeout' : 'not-paired');
         }
         if (disposed || controller.signal.aborted) return failure('aborted');
         if (over()) return failure('voice-timeout');
+        const restored = staged();
+        if (restored) return restored;
         if (typeof credential !== 'string' || !credential) return failure('not-paired');
+        if (!online()) return failure('offline');
+        if (held) {
+          if (!held.callers.size || flights.get(key) !== held) return failure('aborted');
+          held.sentByTap = [...held.callers].some((participant) => !participant.background);
+        }
         return ask(target, speechInput, key, credential, {
           signal: controller.signal,
           over,
@@ -553,13 +553,13 @@ export function createStudyVoiceBridge({
         const reply = await produce();
         return background ? finishPrefetch(null, reply) : reply;
       }
-      // Registered before the first await, so callers that find no live request in the same turn
-      // (two speeches released by one cancelled preload) still send one request, not one each.
-      const mine = { key, cancelled: false, reply: null, proof: null, controller, foreground: false };
-      flight = mine;
+      const mine = { key, callers: new Set(), sentByTap: false, delivered: false, reply: null, proof: null, controller };
+      attach(mine);
       flights.set(key, mine);
-      mine.reply = produce().then((reply) => {
+      // Publish the shared promise before entering any user-supplied credential callback.
+      mine.reply = Promise.race([Promise.resolve().then(produce), cut]).then((reply) => {
         if (reply?.ok === true) {
+          mine.delivered = true;
           // The delivered bytes stay joinable by another foreground or background call until the device
           // write and a fresh bounded durable read settle; then this flight leaves for good.
           mine.proof = durableProof(key, reply);
@@ -579,17 +579,23 @@ export function createStudyVoiceBridge({
       }
       return formatReply(reply, needBase64);
     })();
-    return Promise.race([work, deadline]).then(answer).finally(() => {
+    // The departed observer may finish first. Keep the producer registered, with its original
+    // deadline and abortAll coverage, until the shared work itself has settled.
+    const pending = Promise.race([work, cut]).finally(() => {
       end();
+      release();
       inflight.delete(controller);
-      if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
+      externalSignal?.removeEventListener('abort', onExternalAbort);
     });
+    const result = externalSignal ? Promise.race([pending, departure]) : pending;
+    return result.then((reply) => answer(disposed || externalSignal?.aborted ? failure('aborted') : reply));
   }
 
   return Object.freeze({
     web: true,
-    speak(target, speechInput) {
-      return runSpeak(target, speechInput, { background: false });
+    queuedSpeechSignal: true,
+    speak(target, speechInput, { signal = null } = {}) {
+      return runSpeak(target, speechInput, { background: false, signal });
     },
     /** Silent background prefetch: never stops parent audio and skips base64 string encoding. */
     prefetch(target, speechInput, { signal = null } = {}) {
@@ -660,7 +666,6 @@ export function createStudyVoiceBridge({
       return !disposed && !!kept && isBytes(kept.bytes) && kept.bytes.length > 0;
     },
     async forget(target, speechInput) {
-      if (!clips) return;
       let key = null;
       try {
         key = clipKeyForSpeak(target, speechInput);
@@ -672,7 +677,6 @@ export function createStudyVoiceBridge({
       // so its late answer cannot keep bytes behind the learner's back.
       const flight = flights.get(key);
       if (flight) {
-        flight.cancelled = true;
         flights.delete(key);
         try {
           flight.controller?.abort();
@@ -686,7 +690,7 @@ export function createStudyVoiceBridge({
         /* ignore */
       }
       try {
-        await clips.drop(key);
+        await clips?.drop(key);
       } catch {
         /* miss next time either way */
       }
