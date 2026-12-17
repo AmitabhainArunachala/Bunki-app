@@ -783,6 +783,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   function navigate(next) {
     if (updateBoundary?.held) return;
     if (busy || typedBusy || customBusy || pendingIntent) return message('保存を確認してから移動してください。失敗した場合は再試行できます。');
+    pendingStart++;
     if(screen==='study'&&current)return pauseStudy(next);
     boundaryPreparation=null;current?.timer.dispose();current?.hesitation?.dispose(); current = null; customRun=null; activeSession=null;finishState=null;win.clearTimeout(finishGuardTimer);screen = next; closePopover(); render();
   }
@@ -887,6 +888,16 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(updateBoundary?.held)return;
     if(busy||typedBusy||customBusy||pendingIntent)return message('保存を確認してから移動してください。失敗した場合は再試行できます。');
     if(parkedDayEnded())return retireParkedStudy(()=>render());
+    // A different tab may have revealed this same front or advanced while we were parked.
+    const parked=parkedStudy?.current;
+    if(parked?.attempt?.mode==='scored'&&!parkedStudy.customRun&&webSlotMoved(pendingSlot())){
+      const saved=pendingScoredAttempt();
+      return retireParkedStudy(()=>{
+        screen='today';
+        if(saved?.attempt.id===parked.attempt.id&&saved.taskKey===parked.entry.taskKey)return beginToday();
+        render();
+      });
+    }
     const saved=restoreStudy();if(!saved)return;render();const card=main.querySelector('[data-card]');if(card)card.scrollTop=saved.scroll;focusStudyCard();
   }
   function endStudy(){navigate('today');}
@@ -1083,6 +1094,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   async function beginToday(size=null,reviewsOnly=false,source=lastInputSource,newSession=false){
     if(updateBoundary?.held)return;
     if(customBusy||busy||pendingIntent)return;
+    const ticket=++pendingStart,fromScreen=screen,fromModule=module;
     const endFlight=beginFlight('begin');
     try{
       if(parkedStudy){
@@ -1092,6 +1104,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
         }else{if(size!==null||reviewsOnly||newSession)return retireParkedStudy(()=>beginToday(size,reviewsOnly,source,newSession));return resumeStudy();}
       }
       if(pausedStudy&&!reviewsOnly){const paused=pausedStudy;pausedStudy=null;if(paused.run)return paused.run.newOnly?beginNewSession(paused.run.taskKeys):beginCustomSession(paused.run.options,paused.run.taskKeys);const entry=backend.queue({module}).find(entry=>entry.taskKey===paused.taskKey);if(entry)return start(entry,false,false,null,{source});}
+      const fromSlot=pendingSlot();
       let view=dayView();
       if(!reviewsOnly&&!backend.queue({module}).length&&view.availability.requestableNew>0){
         if(!online()||!canRequestNewCards())return render();
@@ -1114,7 +1127,12 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       entry??=queue[0];
       if(!entry){if(dayView().finished){render();return;}return message('この条件で学習できるカードはありません。');}
       const selectedPending=Boolean(pending&&entry.taskKey===pending.taskKey);
-      pausedStudy=null;await frontFor(entry).promise;if(!disposed)start(entry,false,selectedPending?pending.learnAhead:false,null,{source,backlog,pendingAt:selectedPending?pendingAt:null});
+      pausedStudy=null;
+      await frontFor(entry).promise;
+      if(disposed||ticket!==pendingStart||screen!==fromScreen||module!==fromModule||updateBoundary?.held||busy||customBusy||pendingIntent)return;
+      // Continue must still own exactly the slot it selected. Keep the tap-time
+      // admission date at the five-minute learner-midnight boundary.
+      start(entry,false,selectedPending?pending.learnAhead:false,null,{source,backlog,pendingAt:selectedPending?pendingAt:null,expectedSlot:fromSlot});
     }finally{endFlight();}
   }
   async function customAction(action,success){
@@ -1378,14 +1396,23 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(!projection.introductions[taskKey]||!card||card.state===0||!Number.isFinite(due)||due>saved.savedAt)return null;
     return saved;
   }
-  function readPendingAttempt(taskKey,{practice=false,learnAhead=false,at=now()}={}){
-    if(!taskKey)return null;
-    const storage=pendingAttemptStorage();
-    if(!storage?.getItem)return null;
+  // Web frames share one v1 envelope. Native panes keep a window-local one,
+  // including its scroll offset. Ownership stays in memory and never travels.
+  let pendingStart=0,pendingCursor;
+  function pendingSlot(){
     try{
-      const raw=storage.getItem(pendingAttemptKey());
-      return raw?validPendingAttempt(JSON.parse(raw),taskKey,{practice,learnAhead,at}):null;
+      const storage=pendingAttemptStorage(),key=pendingAttemptKey();
+      if(!storage?.getItem)return null;
+      return {key,raw:storage.getItem(key)??''};
     }catch{return null;}
+  }
+  function samePendingSlot(a,b){return a===b||!!a&&!!b&&a.key===b.key&&a.raw===b.raw;}
+  function webSlotMoved(slot){
+    return pendingCursor!==undefined&&pendingAttemptStorage()!==pendingSessionStorage()&&!samePendingSlot(pendingCursor,slot);
+  }
+  function readPendingAttempt(taskKey,{practice=false,learnAhead=false,at=now(),slot=pendingSlot()}={}){
+    if(!taskKey||!slot?.raw)return null;
+    try{return validPendingAttempt(JSON.parse(slot.raw),taskKey,{practice,learnAhead,at});}catch{return null;}
   }
   // A same-window scored envelope keeps its own learn-ahead; a saved session is never ordinary evidence.
   function readPendingScoredRecord(){
@@ -1447,36 +1474,44 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   }
   function savePendingAttempt(c=current){
     const storage=pendingAttemptStorage();
-    if(!storage?.setItem||!c||c.committed||!c.attempt?.id||!c.entry?.taskKey||c.attempt.taskKey!==c.entry.taskKey)return;
+    if(disposed||!storage?.setItem||!c||c.committed||!c.attempt?.id||!c.entry?.taskKey||c.attempt.taskKey!==c.entry.taskKey)return;
     // The same-window slot belongs to the valid parked scored attempt; explicit practice must not replace it.
     if(c.attempt.mode==='practice'&&validParkedScoredAttempt())return;
     try{
       const ordinary=c.revealed&&!customRun&&c.attempt.mode==='scored'&&!c.attempt.learnAhead&&c.attempt.session==null
         &&backend.readProjection().introductions?.[c.entry.taskKey]&&boundaryQueue.includes(c.entry.taskKey);
-      storage.setItem(pendingAttemptKey(),JSON.stringify({
+      const raw=JSON.stringify({
         v:1,taskKey:c.entry.taskKey,attempt:c.attempt,revealed:Boolean(c.revealed),
         thinkMs:c.revealed&&Number.isFinite(c.thinkMs)&&c.thinkMs>=0?c.thinkMs:null,
         practice:c.attempt.mode==='practice',learnAhead:Boolean(c.attempt.learnAhead),savedAt:now(),
         reviewContext:ordinary?{learner:backend.learner,installation:backend.installation,...c.studyDay}:undefined,
-      }));
+      });
+      const slot=pendingSlot();
+      if(!slot||webSlotMoved(slot))return;
+      storage.setItem(slot.key,raw);
+      pendingCursor={key:slot.key,raw};
     }catch{}
   }
   function clearPendingAttempt(taskKey=null,attemptId=null){
     const storage=pendingAttemptStorage();
     if(!storage)return;
     try{
-      if((taskKey||attemptId)&&typeof storage.getItem==='function'){
-        const raw=storage.getItem(pendingAttemptKey());
+      const slot=pendingSlot();
+      if(!slot||webSlotMoved(slot))return;
+      if(taskKey||attemptId){
+        const {raw}=slot;
         if(raw){const parsed=JSON.parse(raw);if(parsed?.taskKey&&taskKey&&parsed.taskKey!==taskKey)return;if(attemptId&&parsed?.attempt?.id!==attemptId)return;}
       }
-      if(typeof storage.removeItem==='function')storage.removeItem(pendingAttemptKey());
-      else if(typeof storage.setItem==='function')storage.setItem(pendingAttemptKey(),'');
+      if(typeof storage.removeItem==='function')storage.removeItem(slot.key);
+      else if(typeof storage.setItem==='function')storage.setItem(slot.key,'');
+      else return;
+      pendingCursor={key:slot.key,raw:''};
       const session=pendingSessionStorage();
       if(session&&session!==storage&&readPendingScroll(taskKey,attemptId)!==null)session.removeItem?.(pendingAttemptKey());
     }catch{}
   }
-  function loadPendingAttempt(taskKey,{practice=false,learnAhead=false,at=now()}={}){
-    const saved=readPendingAttempt(taskKey,{practice,learnAhead,at});
+  function loadPendingAttempt(taskKey,{practice=false,learnAhead=false,at=now(),slot=pendingSlot()}={}){
+    const saved=readPendingAttempt(taskKey,{practice,learnAhead,at,slot});
     if(!saved||typeof backend.restoreAttempt!=='function')return null;
     // An ordinary scored resume must still be selected by the authoritative queue or its
     // learn-ahead policy; practice keeps its own non-grading front.
@@ -1485,7 +1520,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     try{restored=backend.restoreAttempt(saved.attempt,{practice,learnAhead,taskKey,session:null});}catch{restored=null;}
     if(!restored){clearPendingAttempt(taskKey,saved.attempt.id);return null;}
     const scrollTop=!practice&&saved.revealed?readPendingScroll(taskKey,restored.id):null;
-    return {attempt:restored,revealed:saved.revealed,thinkMs:saved.thinkMs===null?null:saved.thinkMs,scrollTop};
+    return {slot,attempt:restored,revealed:saved.revealed,thinkMs:saved.thinkMs===null?null:saved.thinkMs,scrollTop};
   }
   function showTask(entry,practice,learnAhead,session,options){
     if(updateBoundary.held)return;
@@ -1493,11 +1528,19 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const restart=screen==='study'&&current&&!current.committed&&current.entry.taskKey===entry?.taskKey;
     return start(entry,practice,learnAhead,session,{...options,restart});
   }
-  function start(entry, practice = false,learnAhead=false,session=null,{source=lastInputSource,remaining=null,restore=null,preserveRun=false,readyTaskKeys=null,backlog=false,restart=false,pendingAt=null}={}) {
-    if (updateBoundary?.held || !entry) return;
+  function start(entry, practice = false,learnAhead=false,session=null,{source=lastInputSource,remaining=null,restore=null,preserveRun=false,readyTaskKeys=null,backlog=false,restart=false,pendingAt=null,expectedSlot=undefined}={}) {
+    if (disposed || updateBoundary?.held || !entry) return;
+    pendingStart++;
     stopTrialAudio();stopSpeakReader();stopWordSpeech();
-    if(parkedStudy)return retireParkedStudy(()=>start(entry,practice,learnAhead,session,{source,remaining,restore,preserveRun,readyTaskKeys,backlog,restart,pendingAt}));
+    if(parkedStudy)return retireParkedStudy(()=>start(entry,practice,learnAhead,session,{source,remaining,restore,preserveRun,readyTaskKeys,backlog,restart,pendingAt,expectedSlot}));
     try {
+      const slot=pendingSlot();
+      if(expectedSlot!==undefined&&!samePendingSlot(expectedSlot,slot))return render();
+      // A different nonempty slot must first pass authoritative restoration.
+      // The local replica may still be behind the tab that saved it.
+      if(pendingCursor===undefined||(expectedSlot!==undefined&&slot&&!slot.raw))pendingCursor=slot;
+      const resumed=!restore&&!session&&!restart?loadPendingAttempt(entry.taskKey,{practice,learnAhead,slot,...(pendingAt!==null?{at:pendingAt}:{})}):null;
+      if(pendingAt!==null&&!resumed)return render();
       boundaryPreparation=null;
       boundaryQueue=customRun?[entry,...customRun.remaining].map(item=>item.taskKey):readyTaskKeys??backend.queue().map(item=>item.taskKey);
       const beginning=screen!=='study';if(beginning){boundaryNotice=null;sessionShown=0;const startedAt=now();activeSession={startedAt,eventIds:[],handle:practice?null:sessionEvidence.begin({startedAt}),practice,source,backlog};finishState=null;win.clearTimeout(finishGuardTimer);}
@@ -1505,7 +1548,6 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       current?.timer.dispose();current?.hesitation?.dispose();
       if(!session&&!preserveRun)customRun=null;
       clearCardSelection();
-      const resumed=!restore&&!session&&!restart?loadPendingAttempt(entry.taskKey,{practice,learnAhead,...(pendingAt!==null?{at:pendingAt}:{})}):null;
       const attempt=resumed?resumed.attempt:backend.snapshotAttempt(entry.taskKey,{practice,learnAhead,...(session?{session}:{})});
       const alreadyRevealed=!!restore||Boolean(resumed?.revealed);
       const restoredThinkMs=restore?(restore.thinkMs??null):resumed?.revealed?(resumed.thinkMs??0):null;
@@ -1530,7 +1572,9 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
           });
         }
       }
-      savePendingAttempt(current);
+      // Restoration borrows the exact envelope. Never refresh its time or rewrite its side.
+      if(resumed)pendingCursor=resumed.slot;
+      else savePendingAttempt(current);
       screen='study';if(noticeOwner!=='native-sync-action'||!nativeSyncNeedsAttention())message('');render();focusStudyCard();win.scrollTo(0,0);
       restorePendingScroll(current,resumed?.scrollTop);
       ensureCardDictionary(entry);
@@ -3182,7 +3226,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   }
   let lastCardActionAt=-Infinity;
   function revealCard(c=current,source=lastInputSource){
-    if(updateBoundary?.held||!c||c!==current||c.revealed||c.sessionInfoOpen||busy||pendingIntent||pop||document.querySelector('dialog[open]'))return;
+    if(disposed||updateBoundary?.held||!c||c!==current||c.revealed||c.sessionInfoOpen||busy||pendingIntent||pop||document.querySelector('dialog[open]'))return;
     clearCardSelection();stopSpeakReader();c.thinkMs=c.timer.freeze();c.revealed=true;c.revealSource=source;c.revealedAt=lastCardActionAt=win.performance.now();
     const hesitationSnapshot=c.hesitation?.freeze()??null;
     if(c.attempt?.mode==='scored'){backend.recordHesitationTiming?.(c.attempt.id,hesitationSnapshot??{monotonicStartMs:c.revealedAt-(c.thinkMs??0),wallStartMs:now()-(c.thinkMs??0),firstRevealMs:c.revealedAt,firstRevealWallMs:now(),monotonicEndMs:c.revealedAt,wallEndMs:now(),visibilityHidden:document.visibilityState==='hidden',backgroundSuspended:document.visibilityState==='hidden',heartbeats:[]});}
@@ -3472,7 +3516,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   }
   function grade(rating,source) {
     const c=current;
-    if(updateBoundary?.held||busy||pendingIntent||pop||document.querySelector('dialog[open]')||c?.sessionInfoOpen||!c?.revealed||c.committed||c.ratingsUnavailable||c.stale||c.attempt.mode!=='scored'&&!customRun)return;
+    if(disposed||updateBoundary?.held||busy||pendingIntent||pop||document.querySelector('dialog[open]')||c?.sessionInfoOpen||!c?.revealed||c.committed||c.ratingsUnavailable||c.stale||c.attempt.mode!=='scored'&&!customRun)return;
     stopTrialAudio();
     let intent;
     try{intent=gradeIntent(c,rating);}
@@ -4587,9 +4631,9 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   const backupWake=()=>backupObserver.wake();
   if(typeof platform.backupStatus==='function'){win.addEventListener('focus',backupWake);document.addEventListener('visibilitychange',backupWake);}
   const updateDraftWake=()=>updateBoundary?.sync();root.addEventListener('input',updateDraftWake);root.addEventListener('change',updateDraftWake);
-  const onPositionHidden=()=>{if(document.visibilityState==='hidden')savePendingScroll();};
+  const onPositionHidden=()=>{if(document.visibilityState==='hidden'){pendingStart++;savePendingScroll();}};
   document.addEventListener('visibilitychange',onPositionHidden);
-  const onPageHide=()=>{savePendingScroll();void flushBeforeClose();};
+  const onPageHide=()=>{pendingStart++;savePendingScroll();void flushBeforeClose();};
   win.addEventListener('pagehide',onPageHide);
   if(platform.storageKind==='native-worker-prod'&&platform.nativeSync)armPeriodicSync();
   observeSharedActivity();render();
@@ -4637,7 +4681,10 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   const appUpdateCheckEvent=()=>{if(disposed)return;if(screen!=='settings')navigate('settings');void checkAppUpdate();};
   if(nativeAppUpdate){win.addEventListener('nihongo-app-update-check',appUpdateCheckEvent);void refreshAppUpdateStatus();}
   if(platform.storageKind==='native-worker-prod'&&platform.nativeSync)updateStatus().catch(()=>{});
-  return Object.freeze({requestUpdateBoundary:token=>updateBoundary.request(token),readUpdateState:()=>updateBoundary.read(),releaseUpdateBoundary:token=>updateBoundary.release(token),subscribeUpdateState:listener=>updateBoundary.subscribe(listener),showTask,navigate:next=>{if(['today','words','record','settings'].includes(next))navigate(next);},refreshStatus:updateStatus,flushBeforeClose,readIntentProjection,appendIntent,syncIntentJournal,openPracticeOnce,read:()=>({screen,module,current,busy:busy||typedBusy||customBusy,pendingIntent,theme,themePreferenceSet,interfaceLanguage,audioPreload:audioPreloader?.snapshot()??null,practiceOnceOpen:!!practiceOnceModal,intentHeadSeq:readIntentProjection().headServerSeq}),dispose(){if(current&&!current.committed)savePendingAttempt(current);
+  return Object.freeze({requestUpdateBoundary:token=>updateBoundary.request(token),readUpdateState:()=>updateBoundary.read(),releaseUpdateBoundary:token=>updateBoundary.release(token),subscribeUpdateState:listener=>updateBoundary.subscribe(listener),showTask,navigate:next=>{if(['today','words','record','settings'].includes(next))navigate(next);},refreshStatus:updateStatus,flushBeforeClose,readIntentProjection,appendIntent,syncIntentJournal,openPracticeOnce,read:()=>({screen,module,current,busy:busy||typedBusy||customBusy,pendingIntent,theme,themePreferenceSet,interfaceLanguage,audioPreload:audioPreloader?.snapshot()??null,practiceOnceOpen:!!practiceOnceModal,intentHeadSeq:readIntentProjection().headServerSeq}),dispose(){
+    // Entry and first reveal already persisted. A retiring frame can be older
+    // than a revealed, graded or replaced attempt in a different tab.
+    if(disposed)return;
     if(nativeAppUpdate)win.removeEventListener('nihongo-app-update-check',appUpdateCheckEvent);
     document.removeEventListener('visibilitychange',onPositionHidden);
     savePendingScroll();cancelPendingScroll();win.removeEventListener('pagehide',onPageHide);
