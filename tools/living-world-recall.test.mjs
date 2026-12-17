@@ -270,7 +270,8 @@ describe('Living World plain recall', () => {
           contentType: 'text/html',
           body: '<!doctype html><meta charset="utf-8"><body></body>',
         });
-      if (!/^\/(?:living-world|modules)\/[a-z0-9-]+\.(?:mjs|css)$/.test(url.pathname))
+      const speech = /^\/modules\/nihongo-speech\/(?:audio\/(?:speech-queue|speech-text)|schema\/event)\.mjs$/.test(url.pathname);
+      if (!speech && !/^\/(?:living-world|modules)\/[a-z0-9-]+\.(?:mjs|css)$/.test(url.pathname))
         return route.abort();
       const file = fileURLToPath(new URL(url.pathname.slice(1), root));
       return route.fulfill({
@@ -302,6 +303,8 @@ describe('Living World plain recall', () => {
           host: {
             getKanji: (ch) => (ch === '学' ? kanji : null),
             getWord: (term) => (term === '学校' ? word : null),
+            readingLines: (entry) => entry.term === '学校'
+              ? [{text: '学校へ行く。', proof: {}}, {text: 'きのう学校で遊んだ。', proof: {}}] : [],
           },
         });
       },
@@ -318,6 +321,8 @@ describe('Living World plain recall', () => {
       await choice.click();
     }
     // Step 1 advances automatically after 1.5 seconds and can disappear before a click lands.
+    // Whole-character comparisons continue only after an explicit press.
+    if (await action('s1-next').isVisible()) await action('s1-next').click();
     await action('s2-next').waitFor({ state: 'visible' });
     if (
       text !== '学校' &&
@@ -328,6 +333,8 @@ describe('Living World plain recall', () => {
     if (text !== '学校') return;
     await input().waitFor({ state: 'visible' });
     expect(await page.locator('[data-el="s3-word"]').innerText()).toBe('学校');
+    expect(await page.locator('[data-el="s3-pass"]').innerText()).toBe('きのう学校で遊んだ。');
+    expect(await page.locator('[data-spanel="3"] rt').count()).toBe(0);
   }
 
   async function typeAnswer(reading) {
@@ -342,6 +349,87 @@ describe('Living World plain recall', () => {
     expect(rows[0].item).toMatchObject({ kind: 'word', term: '学校', reading: 'がっこう' });
     return rows[0];
   }
+
+  async function openSheetChoice({ pending = false } = {}) {
+    await page.evaluate(async (defer) => {
+      window.attempts = [];
+      window.enrollments = [];
+      window.bindings = [];
+      window.__KAIRO_HOOKS__ = {
+        report: async (e, binding) => {
+          window.attempts.push(window.structuredClone(e));
+          window.bindings.push(binding);
+          return { write: false, reason: 'no-schedule' };
+        },
+      };
+      const choice = { id: '空', term: '空', seq: '31', reading: 'から', meaning: 'emptiness', epoch: 8,
+        identity: { kind: 'seq', seq: '31', reading: 'から' } };
+      const records = {
+        空: { c: '空', rad: 116, radChar: '穴', on: ['クウ'], kun: ['そら'], m: 'Sky', parts: ['穴','工'] },
+        究: { c: '究', rad: 116, radChar: '穴', on: ['キュウ'], kun: ['きわ.める'], m: 'Research', parts: ['穴','九'] },
+      };
+      await window.openWorld({ text: '空', word: choice, host: {
+        getKanji: (c) => records[c] || null,
+        getWord: () => ({ reading: 'そら', meaning: 'sky' }),
+        findRadicalSiblings: (_r, c) => [{ char: c === '空' ? '究' : '空' }],
+        enrollItem: async (...args) => {
+          window.enrollments.push(args);
+          if (!defer) return true;
+          return new Promise((resolve) => { window.completeSheetKeep = resolve; });
+        },
+      } });
+    }, pending);
+  }
+  async function openPlain() {
+    const room = page.locator('dialog.lw-dialog[open]');
+    await room.locator('button.lw-tab[data-view="master"]').click();
+    await room.locator('button[data-step="3"]').click();
+    await input().waitFor({ state: 'visible' });
+  }
+  it('keeps the selected word after a family visit and Back, through both shared reports and Add', async () => {
+    await openSheetChoice();
+    const room = page.locator('dialog.lw-dialog[open]');
+    await room.locator('.lw-fam-btn').filter({ hasText: '究' }).click();
+    await room.locator('[data-act="back"]').click();
+    await openPlain();
+    expect(await room.locator('[data-el="s3-word"]').innerText()).toBe('空');
+    expect(await room.locator('[data-el="s3-pass"]').innerText()).toBe('空');
+    expect(await room.locator('[data-spanel="3"]').innerText()).not.toMatch(/emptiness|から|そら|sky/i);
+    expect(await room.locator('[data-el="s3-chips"] button').count()).toBe(0);
+    await typeAnswer('そら');
+    expect(await attempts()).toEqual([]);
+    await typeAnswer('から');
+    await action('enroll-srs').click();
+    await page.waitForFunction(() => window.attempts.length === 2);
+    const expected = { kind:'word', term:'空', reading:'から', seq:'31' };
+    expect((await attempts()).map((e) => e.item)).toEqual([expected, expected]);
+    const log = await page.evaluate(() => ({ bindings:window.bindings, adds:window.enrollments }));
+    expect(log.adds).toHaveLength(1);
+    expect(log.adds[0].slice(0,4)).toEqual(['word','空','空','から']);
+    expect(log.adds[0][4]).toMatchObject({id:'空', seq:'31', reading:'から'});
+    for (const b of log.bindings) expect(b).toMatchObject({epoch:8,livingWord:{id:'空',seq:'31'}});
+  }, 30000);
+  it('an Add finishing after a different character was answered cannot submit that new answer again',async () => {
+    await openSheetChoice({pending:true});
+    await openPlain();
+    await typeAnswer('から');
+    await action('enroll-srs').click();
+    await page.waitForFunction(() => typeof window.completeSheetKeep === 'function');
+    const room = page.locator('dialog.lw-dialog[open]');
+    await room.locator('button.lw-tab[data-view="craft"]').click();
+    await room.locator('.lw-fam-btn').filter({hasText:'究'}).click();
+    await openPlain();
+    await typeAnswer('きゅう');
+    await room.locator('[data-el="s4-summary"]').filter({hasText:'究'}).waitFor();
+    await page.evaluate(async () => {
+      window.completeSheetKeep(true);
+      await new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
+    });
+    expect((await attempts()).map((e) => e.item)).toEqual([
+      {kind:'word',term:'空',reading:'から',seq:'31'}, {kind:'kanji',literal:'究'}
+    ]);
+    expect(await action('enroll-srs').innerText()).toContain('究');
+  }, 30000);
 
   it('cannot judge or schedule a word without a whole-word reading', async () => {
     await start('学校外');
