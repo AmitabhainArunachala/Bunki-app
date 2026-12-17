@@ -337,8 +337,12 @@ function revealMountedScaleCurrent(thread) {
       // The centre of the second button can be beyond half of a 320px
       // phone's available space. The first button tells us which side.
       const first = outside?.getBoundingClientRect() || out;
-      if (first.left + first.width / 2 <= (left + right) / 2) left = Math.max(left, out.right);
-      else right = Math.min(right, out.left);
+      // Match the same measured stop used by threadRest. Stopping at the
+      // button's edge alone asks for a point inside the gap and snaps the
+      // active label behind both sticky controls on the reverse journey.
+      const gap = parseFloat(getComputedStyle(thread).columnGap) || 0;
+      if (first.left + first.width / 2 <= (left + right) / 2) left = Math.max(left, out.right + gap);
+      else right = Math.min(right, out.left - gap);
     }
     if (bead.width > right - left) return;
     const delta = bead.right > right ? Math.ceil(bead.right - right)

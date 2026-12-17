@@ -5575,7 +5575,10 @@ body[data-furigana='0'] #drift-layer .word .yomi { opacity: 0; }
 
 /* G6 · scale thread. On a word's page it stands one --space-3 above the page's head (was 20 px): the thread's row is
    the page's second bar, and the word's kanji still start within 40 % of a phone's screen (P9, 総理 at 390 × 844) */
-.scale-thread { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-width: 0; min-height: 44px; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y pinch-zoom; color: var(--color-bar-ink, currentColor); vertical-align: middle; scrollbar-width: thin; }
+.scale-thread { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-width: 0; min-height: 44px; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y pinch-zoom; color: var(--color-bar-ink, currentColor); vertical-align: middle; scrollbar-width: none; }
+/* A horizontal overlay scrollbar can consume the lower edge of both fixed
+   controls during a snap. Retain scrolling, focus and the vertical desktop rail. */
+.scale-thread::-webkit-scrollbar:horizontal { height: 0; }
 .scale-thread > :is(button, .scale-current) { box-sizing: border-box; flex: 0 0 auto; display: inline-block; max-width: 100px; min-width: 44px; min-height: 44px; padding: 12px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: transparent; color: inherit; font: inherit; font-size: var(--type-label); line-height: 20px; text-align: center; }
 .scale-thread > button { cursor: pointer; }
 .scale-thread > button:focus-visible { outline: 1px solid currentColor; outline-offset: -3px; }
