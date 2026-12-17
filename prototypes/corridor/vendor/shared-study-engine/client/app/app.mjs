@@ -679,7 +679,10 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     let status;
     try { status=await (presentation&&backend.presentationStatus?backend.presentationStatus():backend.status()); }
     catch {
-      if(!disposed&&generation===saveStatusGeneration)message('保存状態を読み取れません。再読み込み前にバックアップを取ってください。','save-status');
+      if(!disposed&&generation===saveStatusGeneration){
+        if(statusLine.hidden){lastSaveStatus=null;paintSharedStatus();}
+        message('保存状態を読み取れません。再読み込み前にバックアップを取ってください。','save-status');
+      }
       return;
     }
     if (disposed||generation!==saveStatusGeneration) return;
@@ -707,7 +710,11 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const hostError=platform.getSyncError?.()||(hostState==='update-required'?'update-required':hostState==='paused-auth'?'authentication-required':['error','blocked','backoff'].includes(hostState)?'sync-unavailable':null);
     const detail=nativeSyncNeedsAttention()?nativeSyncDescription():hostError==='update-required'?'アプリの更新が必要です。記録は端末に残っています。':hostError==='authentication-required'?'同期の設定を確認してください。記録は端末に残っています。':hostError?'通信を確認できませんでした。未送信の記録は端末に残っています。同じ操作を再試行できます。':'';
     const jp=flight?'同期中…':detail||(!paired?'この端末に保存しました。同期は未設定です。':`${synced?'同期済み':'同期を待っています'}${status.pendingUpload?`・未送信${status.pendingUpload}件`:''}`);
-    const en=flight?'Syncing…':detail?translateInterfaceText(detail):!paired?'Saved on this device. Sync is not set up.':`${synced?'Synced':'Waiting to sync'}${status.pendingUpload?` · ${status.pendingUpload} records not sent yet`:''}`;
+    const en=flight?'Syncing…':detail?translateInterfaceText(detail):!paired?'Saved on this device. Sync is not set up.':`${synced?'Synced':'Waiting to sync'}${status.pendingUpload?` · ${status.pendingUpload} ${status.pendingUpload===1?'record':'records'} not sent yet`:''}`;
+    // A paired Bunki frame can show the routine unsent count in its existing
+    // offline chip. Leave the full sync status for errors, flights and finish.
+    statusLine.hidden=embedded&&platform.storageKind==='bunki-shared'&&paired&&!online()&&
+      !flight&&!detail&&!status.blocked&&Number.isSafeInteger(status.pendingUpload)&&status.pendingUpload>=0;
     renderInterfacePair(statusLine,jp,en,interfaceLanguage);const finishSync=main.querySelector('[data-finish-sync]');if(finishSync)renderInterfacePair(finishSync,jp,en,interfaceLanguage);
     const diagnostics=root.querySelector('[data-study-diagnostics-values]');if(diagnostics)diagnostics.textContent=diagnosticValues();
     statusLine.dataset.pending = String(status.pendingUpload);
@@ -726,7 +733,14 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(!online()){
       const saved=!!lastSaveStatus&&!busy&&(!pendingIntent||operationState(pendingOperation?.result,pendingOperation?.policy).persisted);
       const device=['Mac','iPhone'].includes(platform.localDeviceLabel)?platform.localDeviceLabel:null;
-      renderInterfacePair(chip,(startedOffline?'オフラインで起動しました':'オフライン')+(saved?`・この${device??'端末'}に保存`:''),(startedOffline?'Started offline':'Offline')+(saved?` · saved on this ${device??'device'}`:''),interfaceLanguage);
+      if(statusLine.hidden&&lastSaveStatus){
+        const {pendingUpload:n,applied,head}=lastSaveStatus;
+        const jp=(startedOffline?'オフラインで起動':'オフライン')+
+          (saved?`・${device??'端末'}に保存済み`:'')+(n?`・未送信${n}件`:applied!==head?'・同期待ち':'');
+        const en=(startedOffline?'Started offline':'Offline')+
+          (saved?(device?` · saved on this ${device}`:' · saved here'):'')+(n?` · ${n} unsent`:applied!==head?' · sync pending':'');
+        renderInterfacePair(chip,jp,en,interfaceLanguage);
+      }else renderInterfacePair(chip,(startedOffline?'オフラインで起動しました':'オフライン')+(saved?`・この${device??'端末'}に保存`:''),(startedOffline?'Started offline':'Offline')+(saved?` · saved on this ${device??'device'}`:''),interfaceLanguage);
     }
     const rows=sharedStatus.querySelector('[data-shared-activity]'),key=JSON.stringify([sharedActivity.updated,sharedActivity.limitSettings,interfaceLanguage]);if(key===lastSharedActivityKey)return;lastSharedActivityKey=key;rows.replaceChildren();
     appendSharedActivity(rows);
