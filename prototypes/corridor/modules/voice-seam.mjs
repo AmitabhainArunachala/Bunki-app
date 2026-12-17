@@ -437,6 +437,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     if (clip.skip) return 'ended';
     const turn = owner.turn = {};
     owner.held = false;
+    owner.lost = null;
     playing = clip;
     said(clip);
     // the read learns where this sentence comes from as it starts (onSentence comes first and does not know yet)
@@ -487,8 +488,10 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       // (During the article's read a NotAllowedError never comes here: the page's player makes it a pause, L1.)
       // nobody waits for a live recording's request any more when it breaks off: the loss is told here, as the sound stops
       // (the queue names every failed play 'decode': `lost` keeps the true name for the read's end)
-      if (error?.interrupted) { owner.lost = error.code || 'network-failed'; if (owner.turn === turn) { note(owner.lost); tell(); } }
-      else if (error?.name !== 'NotAllowedError' && clip.key && !clip.saved) forget(clip);
+      if (error?.interrupted) {
+        // (one that fails after the read went elsewhere is nobody's reason any more)
+        if (owner.turn === turn) { owner.lost = error.code || 'network-failed'; note(owner.lost); tell(); }
+      } else if (error?.name !== 'NotAllowedError' && clip.key && !clip.saved) forget(clip);
       throw error;
     } finally { unwatch?.(); }
   }
