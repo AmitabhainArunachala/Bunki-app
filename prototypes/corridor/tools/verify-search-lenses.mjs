@@ -162,14 +162,21 @@ if (names.length) {
     receipt.kkldKanji = { expect: n, text: text.slice(0, 120) };
     if (!n || !text.includes(`#${n}`)) failures.push(`Kodansha 遺: expected #${n} in "${text.slice(0, 80)}"`);
     await shot('kkld');
-    // the kanji sheet names its entry in the paper dictionary
-    const hit = await page.$('#search-finder .kdx-glyph');
-    if (hit) {
+    // The map keeps neighbours in the DOM. Verify the highlighted lookup,
+    // not the first cell in the current scroll window.
+    const hit = page.locator('#search-finder .kdx-kkld-cell[aria-current="true"]');
+    if (await hit.count() !== 1 || await hit.getAttribute('data-kdx-hit') !== '遺' ||
+        await hit.getAttribute('data-kkld') !== String(n) || await hit.getAttribute('data-kkld-ed') !== 'ed2013') {
+      failures.push(`Kodansha: the map did not select 遺 #${n}`);
+    } else {
       await hit.click();
       await page.waitForSelector('#sheet', { timeout: 10000 }).catch(() => {});
       await page.waitForTimeout(400);
       const sheetText = await page.evaluate(`document.querySelector('#sheet')?.textContent || ''`);
-      receipt.sheetChip = sheetText.match(/Kodansha[^·]{0,40}#\\d+/)?.[0] || null;
+      const book = page.locator('#sheet .kj-books-kkld');
+      receipt.sheetChip = (await book.count()) === 1 ? (await book.textContent()).slice(0, 120) : null;
+      if (!receipt.sheetChip?.includes('Kodansha') || !new RegExp(`2013 ed\\. #${n}\\b`).test(receipt.sheetChip))
+        failures.push(`Kodansha: missing 2013 number for 遺 #${n} in Books & dictionaries`);
       if (!/Kodansha/.test(sheetText) || !new RegExp(`#${n}\\b`).test(sheetText)) failures.push(`kanji sheet for 遺 does not name Kodansha #${n}`);
       await shot('sheet');
       await page.keyboard.press('Escape');
