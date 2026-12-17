@@ -191,6 +191,9 @@ async function openShortCueUnneiUnsaved(engine, lang) {
   });
 
   // Follow Astra's exact route: Fresh guest Today -> real UI language switch (for JA) -> 試 -> 1回だけ練習/Practice once Go -> 運営 (unsaved)
+  // Today loads this file on its own, after its first paint. Leaving while it is still on the way makes WebKit report a
+  // page error, so the walk waits for the whole file first; every page error after that, or before it, still counts.
+  const relevance = page.waitForResponse((r) => new URL(r.url()).pathname === '/data/help-relevance-catalog.json');
   await page.goto(`${base}?room=tray`, { waitUntil: 'domcontentloaded' });
   await page.locator('#bunki-prototype-root .pl-open').waitFor();
   if (lang === 'ja') {
@@ -202,6 +205,11 @@ async function openShortCueUnneiUnsaved(engine, lang) {
   await page.waitForTimeout(200);
   await page.locator('#bunki-prototype-root .pl-open').tap();
   await page.locator('#prototype-sheet[open]').waitFor();
+
+  const loaded = await relevance;
+  assert.equal(loaded.status(), 200, `${engine}/${lang}: Today's own file arrives`);
+  assert.equal(await loaded.finished(), null, `${engine}/${lang}: Today's own file arrives whole`);
+  await page.waitForLoadState('networkidle');
 
   const itemTitle = lang === 'ja' ? '1回だけ練習' : 'Practice once';
   const row = page.locator('#prototype-sheet .pl-item', { hasText: itemTitle }).first();
