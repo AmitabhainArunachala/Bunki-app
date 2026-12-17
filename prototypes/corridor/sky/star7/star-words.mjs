@@ -17,7 +17,8 @@ export function wordsAround(index, lay) {
 
 export function wordSpace(width, height, foot, cy, radius) {
   if (![width, height, foot, cy, radius].every(Number.isFinite) || width < 286 || width > 600) return null;
-  const x = 16, w = width - 74 - x, top = 130;
+  // #lvl owns the first 56px on phones; keep the stem in the readable gutter.
+  const x = 56, w = width - 70 - x, top = 130;
   const limit = Math.min(cy - Math.max(62, radius + 15), height - foot - 142);
   const n = Math.min(3, Math.floor((limit - top) / 53));
   if (n < 1 || w < 192) return null;
@@ -26,16 +27,20 @@ export function wordSpace(width, height, foot, cy, radius) {
 }
 
 // Each row holds a pair except for a long form or reading, which takes a row alone.
+// Half-width rows only pair short glyphs so kana readings and labels stay inside
+// the gutter instead of colliding with the central veins.
 export function wordPages(words, space) {
   const pages = [];
-  const wide = w => [...w.text].length > 3 || [...w.reading].length > 6;
+  const glyphs = entry => [...entry.text].length;
+  const long = entry => glyphs(entry) > 3 || [...entry.reading].length > 6;
+  const paired = (a, b) => !long(a) && !long(b) && glyphs(a) + glyphs(b) <= 5;
   let i = 0;
   if (!space || !Number.isInteger(space.n) || space.n<1) return [];
   while (i < words.length) {
     const rows = [];
     for (let n = 0; n < space.n && i < words.length; ++n) {
       const row = [words[i++]];
-      if (i < words.length && !wide(row[0]) && !wide(words[i])) row.push(words[i++]);
+      if (i < words.length && paired(row[0], words[i])) row.push(words[i++]);
       rows.push(row);
     }
     pages.push(rows);
@@ -69,9 +74,18 @@ export function makeStarWords({ S, W, ui, index, ja }) {
     style = node('style', '', wordInk);
     ui.append(style, root);
   }
+  // The star keeps moving after the first paint; read its live projection without
+  // touching layout so sync can refresh the veins every frame.
+  function projection(k) {
+    const st = W.star, size = st?.cs?.[k];
+    const x = st?.sx?.[k] + st?.dx?.[k], y = st?.sy?.[k] + st?.dy?.[k];
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !(size > 0)) return null;
+    return { x: Math.round(x), y: Math.round(y - size * .47) };
+  }
   function place(model, book, force) {
     const { star, family, space, k, lay, rows, pages, stamp } = model;
     const page = Math.max(0, Math.min(book.page, pages.length - 1));
+    const heart = projection(k) ?? { x: model.heartX, y: model.heartY };
     book.page = page;
     const token = {};
     const current = () => !destroyed && active?.token === token && W.star.lay === lay &&
@@ -93,21 +107,41 @@ export function makeStarWords({ S, W, ui, index, ja }) {
       return true;
     }
     const { x, w, top, pitch, base } = space;
-    const middle = x + w / 2;
+    const middle = x + w / 2, spine = Math.round(middle);
     const links = doc.createElementNS(svgNS, 'svg');
     links.setAttribute('width', String(S.W));
     links.setAttribute('height', String(S.H));
     links.setAttribute('aria-hidden', 'true');
-    const branch = (cx, cy, dir) => {
-      const curve = doc.createElementNS(svgNS, 'path');
-      curve.setAttribute('d', 'M' + cx + ' ' + cy + ' C' + (cx - dir * 22) + ' ' + (cy + 2) +
-        ' ' + (middle + dir * 5) + ' ' + (model.heartY - 58) + ' ' + model.heartX + ' ' + model.heartY);
-      links.append(curve);
+    const veins = [];
+    // Every word contributes one narrow vein and one tiny light. Upper rows meet at
+    // a junction between rows and follow the spine; the lowest row runs to the kanji.
+    const branch = (cx, cy, row, col, rowCount) => {
+      const joined = row < rowCount - 1;
+      const jx = spine + (col ? 2 : -2);
+      const jy = Math.round(cy - 47 + (48 + pitch) / 2);
+      const make = (hx, hy) => {
+        const start = 'M' + cx + ' ' + cy;
+        if (!joined) return start + ' C' + cx + ' ' + Math.round(cy + 12) + ' ' +
+          jx + ' ' + Math.round(hy - 26) + ' ' + hx + ' ' + hy;
+        const bend = Math.round(Math.min(hy - 16, Math.max(jy + 12, jy + pitch * .3)));
+        return start + ' C' + cx + ' ' + Math.round(cy + 10) + ' ' + jx + ' ' +
+          Math.round(jy - 12) + ' ' + jx + ' ' + jy + ' C' + jx + ' ' + bend + ' ' +
+          jx + ' ' + Math.round(hy - 14) + ' ' + hx + ' ' + hy;
+      };
+      const path = doc.createElementNS(svgNS, 'path');
+      let ink = '';
+      const paint = (hx, hy) => {
+        const d = make(hx, hy);
+        if (d !== ink) { ink = d; path.setAttribute('d', d); }
+      };
+      paint(heart.x, heart.y);
+      links.append(path);
       const spark = doc.createElementNS(svgNS, 'circle');
       spark.setAttribute('cx', String(cx));
       spark.setAttribute('cy', String(cy));
-      spark.setAttribute('r', '2');
+      spark.setAttribute('r', '1.7');
       links.append(spark);
+      veins.push(paint);
     };
     const content = [links];
     const frame = (el, left, y, width) => {
@@ -149,8 +183,8 @@ export function makeStarWords({ S, W, ui, index, ja }) {
       btn.append(node('span','nc-star-sound',entry.reading),text);
       frame(btn,left,y,width);
       entries.push(btn);
-      const tip = row.length === 1 ? middle : middle + (col ? 10 : -10);
-      branch(tip, y + (row.length === 1 ? 49 : 32), row.length === 1 ? 0 : col ? 1 : -1);
+      const tip = row.length === 1 ? middle : middle + (col ? 8 : -8);
+      branch(tip, y + (row.length === 1 ? 49 : 47), r, col, shown.length);
     }));
     const label = ja ? star.text + 'を含む言葉' : 'Words with ' + star.text;
     const status = node('div', 'nc-star-count');
@@ -171,7 +205,8 @@ export function makeStarWords({ S, W, ui, index, ja }) {
     root.replaceChildren(...content);
     root.hidden = false;
     ui.dataset.starWords = 'on';
-    active = { token, k, lay, stamp, next: () => move(1), page, count, total: rows.length };
+    const anchor = (hx, hy) => { for (const paint of veins) paint(hx, hy); };
+    active = { token, k, lay, stamp, next: () => move(1), page, count, total: rows.length, anchor };
     if (force) entries[0].focus({ preventScroll: true });
   }
   function sync(allowed) {
@@ -184,7 +219,11 @@ export function makeStarWords({ S, W, ui, index, ja }) {
     const space = wordSpace(S.W, S.H, S.foot, S.py, Math.max(lay.cs, size) * .56);
     if (!space || y < space.top + space.n * space.pitch + size * .45 || y > space.base - 60) return hide();
     const stamp = [S.W,S.H,S.foot,space.n,space.pitch,S.look].join('/');
-    if (active?.lay === lay && active.stamp === stamp) return active;
+    const hx = Math.round(x), hy = Math.round(y - size * .47);
+    if (active?.lay === lay && active.stamp === stamp) {
+      active.anchor(hx, hy);
+      return active;
+    }
     const star = index.character(k);
     if (!star) return hide();
     const rows = wordsAround(index,lay);
@@ -203,7 +242,7 @@ export function makeStarWords({ S, W, ui, index, ja }) {
     }
     if (!root) build();
     root.dataset.ground = S.look === 'paper' ? 'paper' : 'night';
-    place({star,family,space,k,lay,rows,pages,stamp,heartX:Math.round(x),heartY:Math.round(y - size * .47)},book,false);
+    place({star,family,space,k,lay,rows,pages,stamp,heartX:hx,heartY:hy},book,false);
     return active;
   }
   return {sync,contains(el){return !!active && !!el && root.contains(el)},destroy(){
@@ -238,8 +277,8 @@ const wordInk = `
   isolation:isolate;
 }
 .nc-star-words button::before,.nc-star-words .nc-star-count::before {
-  content:"";position:absolute;inset:-3px -6px;z-index:-1;pointer-events:none;
-  background:radial-gradient(ellipse closest-side,var(--branch-shadow) 0%,color-mix(in srgb,var(--branch-shadow) 79%,transparent) 55%,transparent);
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse closest-side,var(--branch-shadow) 0%,color-mix(in srgb,var(--branch-shadow) 72%,transparent) 62%,transparent 100%);
 }
 .nc-star-words button {
   pointer-events:auto;touch-action:manipulation;cursor:pointer;appearance:none;

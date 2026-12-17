@@ -81,3 +81,28 @@ test('Seeing an old glyph or an unowned surface must not enable a tap',()=>{
   st.sel=7;W.lens='sound';assert.equal(view.sync(true),null);
   W.lens='star';S.W=1024;assert.equal(view.sync(true),null);
 });
+
+test('The last glowing branch follows the projecting star while the button and keyboard focus stay put',()=>{
+  const {st,W,view,content,buttons,ui,S}=fixture();
+  const first=view.sync(true),word=buttons()[0];
+  word.focus();
+  const segment=()=>content().find(e=>e.tag==='svg').children.filter(n=>n.tag==='path').at(-1).attrs.d;
+  const point=()=>segment().match(/-?[0-9]+(?:[.][0-9]+)?/g).slice(-2).map(Number);
+  assert.ok(point()[0]>=158);
+  st.sx[7]=203.3;st.dx[7]=-2;st.sy[7]=401;st.dy[7]=1.7;
+  const old=segment();
+  assert.equal(view.sync(true),first);
+  assert.notEqual(segment(),old);
+  assert.ok(Math.abs(point()[0]-201.3)<1);
+  assert.ok(Math.abs(point()[1]-(402.7-80*.47))<1);
+  assert.equal(buttons()[0],word);
+  assert.equal(ui.ownerDocument.focus,word);
+  assert.ok(buttons().every(b=>parseFloat(b.style.left)>=56));
+  for (const width of [320,375,390,560]) {
+    const {x,w}=wordSpace(width,688,60,385,46);
+    assert.ok(x>=56 && x+w<=width-70);
+  }
+  st.sx[7]=0;assert.equal(view.sync(true),null);
+  assert.equal(ui.dataset.starWords,undefined);
+  assert.equal(W.lens,'star');assert.equal(S.W,320);
+});
