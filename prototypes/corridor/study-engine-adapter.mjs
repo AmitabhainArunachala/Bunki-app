@@ -186,6 +186,13 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
       return {lastReviewedAt,pendingAttemptAt,due,everyDue,fresh,total:due+fresh,words:new Set(all.map(e=>e.noteGuid)).size,
         begun:new Set(all.filter(e=>projection.introductions[e.taskKey]).map(e=>e.noteGuid)).size,authority:'shared-v4'};
     },
+    /** A deck's begun cards and its answers, in the shape the deck's own older record had; null before the first. */
+    record(deckId) {
+      supported(deckId); const p=backend.readProjection(),cards={},suspended={},id=new Map();
+      for (const e of liveCatalog()) { const t=p.tasks[e.taskKey]; if (!t?.card || !e.player || !inDeck(e,deckId)) continue;
+        id.set(e.taskKey,e.player.cardId); cards[e.player.cardId]=t.card; if (t.suspended||t.known) suspended[e.player.cardId]=true; }
+      return id.size ? {cards,suspended,log:p.reviews.filter(r=>!r.undoneAt&&id.has(r.taskKey)).map(r=>[id.get(r.taskKey),r.effectiveRating,new Date(r.at).toISOString()])} : null;
+    },
     async missedTerms(deckId,since=0) {
       supported(deckId); await backend.refresh(); const latest=new Map();
       for (const review of backend.readProjection().reviews) {

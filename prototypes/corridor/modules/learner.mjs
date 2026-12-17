@@ -1,6 +1,8 @@
 /** learner seam: split out of corridor.js (G3); now edited here directly. */
 import { wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
 import { dayKey, helpByMonth } from './drift.mjs';
+import { sharedStudyActive } from './study-host.mjs';
+import { isSharedDeck } from '../shared-study-content.mjs';
 import { articleReadChars } from './library.mjs';
 import { VOICE_WORDS } from './voice-lines.mjs';
 
@@ -188,6 +190,36 @@ function meDeckLedger(id) {
   }
 }
 
+/** Under shared study the decks' record is the one both apps keep; a deck with no shared contract keeps its own ledger.
+ * `waiting`: the record is there and not read yet, so nothing is claimed about the deck until it is. */
+let meSharedUnreadAt = 0;
+function meDecks() {
+  const shared = sharedStudyActive();
+  const adapter = shared ? window.__BUNKI_STUDY_BRIDGE__?.getAdapter?.() ?? null : null;
+  return ME_DECKS.map(({ id }) => {
+    if (!shared || !isSharedDeck(id)) return { id, ledger: meDeckLedger(id), index: undefined };
+    return { id, ledger: adapter?.record(id) ?? null, waiting: !adapter, unread: !adapter && meSharedUnreadAt > 0, index: undefined };
+  });
+}
+
+/** Opens the shared record for this page, or catches up one that is open; the page is drawn again when it has changed. */
+function meReadShared(book) {
+  if (!sharedStudyActive()) return;
+  const bridge = window.__BUNKI_STUDY_BRIDGE__;
+  const open = bridge?.getAdapter?.() ?? null;
+  const before = open?.backend.readProjection().appliedSeq ?? null;
+  // a record that would not open is asked for again on a later visit, not in a loop
+  if (!open && Date.now() - meSharedUnreadAt < 10_000) return;
+  Promise.resolve(open ?? bridge?.loadAdapter?.())
+    .then(async (adapter) => {
+      if (!adapter) throw Error('shared-record-unread');
+      await adapter.backend.refresh();
+      return adapter.backend.readProjection().appliedSeq;
+    })
+    .then((now) => { meSharedUnreadAt = 0; return now !== before; }, () => { if (!open) meSharedUnreadAt = Date.now(); return !open; })
+    .then((changed) => { if (changed && book.isConnected) render(); });
+}
+
 function meDeckWords(id, onReady) {
   const have = meDeckIndex.get(id);
   if (have === null || (have && !(have instanceof Promise))) return have;
@@ -297,12 +329,12 @@ function meHorizons(decks) {
   const byRecall = tx('想起で保持', 'held by recall');
   const n1Deck = decks.find((x) => x.id === 'n1');
   const n1Meta = ME_DECKS.find((m) => m.id === 'n1') || {};
-  const n1Counting = !!n1Deck?.ledger && !n1Deck.index;
+  const n1Counting = !!n1Deck?.waiting || (!!n1Deck?.ledger && !n1Deck.index);
   rows.push({
     id: 'n1', deck: true, level: 'N1',
     ja: n1Meta.ja || 'N1の語彙', en: n1Meta.en || 'N1 vocabulary',
     counting: n1Counting, n: n1Counting ? 0 : heldIn(n1Deck), of: n1Deck?.index?.total ?? null,
-    begun: !!n1Deck?.ledger,
+    begun: !!(n1Deck?.ledger || n1Deck?.waiting), unread: !!n1Deck?.unread,
     measure: n1Meta.measureJa ? tx(n1Meta.measureJa, n1Meta.measureEn) : byRecall,
   });
   const fieldsDeck = decks.find((x) => x.id === 'senmon');
@@ -311,11 +343,11 @@ function meHorizons(decks) {
   const knownFieldIds = new Set(ME_FIELDS.map((f) => f.id));
   for (const f of ME_FIELDS) {
     // a begun deck is split by field only once its words have arrived: until then it says so
-    const counting = !!fieldsDeck?.ledger && !fieldsDeck.index;
+    const counting = !!fieldsDeck?.waiting || (!!fieldsDeck?.ledger && !fieldsDeck.index);
     rows.push({
       id: `field-${f.id}`, field: f, ja: f.ja, en: f.en, counting,
       n: counting ? 0 : heldIn(fieldsDeck, (card) => card.group === f.id),
-      of: fieldsDeck?.index?.groups?.[f.id] ?? null, begun: !!fieldsDeck?.ledger,
+      of: fieldsDeck?.index?.groups?.[f.id] ?? null, begun: !!(fieldsDeck?.ledger || fieldsDeck?.waiting), unread: !!fieldsDeck?.unread,
       measure: fieldsMeasure,
     });
   }
@@ -498,6 +530,7 @@ function meHorizonRow(h, { quiet = false } = {}) {
     kanken: tx('保存した言葉の漢字から数える。', 'Counted from the kanji in your saved words.'),
     n1: fieldsDeckHome('N1デッキ', 'The N1 deck is'),
   }[h.id] || fieldsDeckHome());
+  else if (h.unread) sub.textContent = tx('学習の記録をいま読めない。あとでもう一度。', 'Your study record can’t be read right now. Try again later.');
   else if (h.counting) sub.textContent = tx('このデッキの札を数えている…', 'counting this deck…');
   else {
     sub.append(el('span', '', h.measure));
@@ -690,7 +723,7 @@ function meLinePart() {
 }
 
 function renderMe(main) {
-  const decks = ME_DECKS.map((d) => ({ id: d.id, ledger: meDeckLedger(d.id), index: undefined }));
+  const decks = meDecks();
   for (const d of decks) {
     const known = meDeckIndex.get(d.id);
     if (d.ledger && known && !(known instanceof Promise)) d.index = known;
@@ -763,6 +796,7 @@ function renderMe(main) {
   contents.append(doors);
   book.append(contents);
   main.append(book);
+  meReadShared(book);
   // a deck the learner has opened brings its words: the horizon's whole, its kanji, its mended words
   for (const d of decks) {
     if (!d.ledger || d.index) continue;
