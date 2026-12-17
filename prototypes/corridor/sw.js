@@ -77,6 +77,8 @@ const SHELL = [
   'modules/study-host.mjs',
   'modules/return.mjs',
   'modules/worlds.mjs',
+  'modules/radical-index.mjs',
+  'modules/radical-room.mjs',
   'modules/voice.mjs',
   'modules/learner.mjs',
   'modules/drift.mjs',

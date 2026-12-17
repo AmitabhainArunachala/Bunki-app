@@ -1,5 +1,6 @@
 /** worlds seam: split out of corridor.js (G3); now edited here directly. */
 import { BEYOND_JOYO, D, GLUE_STROKE, GRAMMAR, INK_TEMPO, INK_WORLDS, JOYO_JUDGEABLE, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, M4_COPY, MONTHS_EN, PARTICLES, PART_STROKES, PART_WRITTEN, ROMAJI, ROOM_NAMES, S, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, THEME_UI, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, _KDX_NPTS, _compsCache, _kdxDist, _kdxNorm, _kdxResample, _kdxTemplates, animcjkApproved, animcjkShards, bi, biLabel, chipsFor, closeWorldPicker, confusablesFor, currentJoyoKunNote, el, ensureArchiveIndex, ensureArticle, go, inkGroundFor, interaction, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, loadReferenceExtra, motionEase, motionMs, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openStrokePage, recordReady, recordWritable, refreshStrokeReadings, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderSentenceTokens, renderSourceKanjiDoor, renderStudyFold, renderWordWeb, retainedKanjiRecord, scaleOut, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, shelfDay, skipState, srsKey, strokePathsFor, strokeReduced, strokeSpeed, syncStrokeNumbers, tx, withEn, wordBrush, wordWeb, writtenFormNote, wwP, wwPartMembers, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, lensDoor } from '../corridor.js';
+import { radicalIndexFor, radicalDestination } from './radical-room.mjs';
 import { creditSources, ensureCanonicalSheetData, entryRow, exampleCredits, kanjiMasteryLabel, toSources } from '../corridor.js';
 import { buildWallKanjiRecord, renderCanonicalKanjiSheet } from './kanji-sheet.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
@@ -793,10 +794,12 @@ function kdxPartHits() {
 
 function classicalRadicalHits(radical) {
   if (kanjiFactsState() !== 'complete') return [];
-  const rec = (c) => D.kanji[c] || kanjiReference(c);
-  return kanjiFinderUniverse()
-    .filter((c) => kanjiFacts(c)?.radicalSchemes.classical === radical)
-    .sort((a, b) => (rec(a)?.st ?? 99) - (rec(b)?.st ?? 99) || (a < b ? -1 : 1));
+  const group = radicalIndexFor(D).group(radical);
+  // The full, validated facts arrive before the stroke index on some devices.
+  // Both cover the same dictionary edition. The lesson list is only a subset.
+  const letters = group?.complete ? group.chars
+    : D.referenceExtra.kanjiFacts.filter(row => row[2] === radical).map(row => row[0]);
+  return letters.filter((c) => kanjiFacts(c)?.radicalSchemes.classical === radical);
 }
 
 function kdxRadicalResults() {
@@ -807,10 +810,22 @@ function kdxRadicalResults() {
     document.getElementById('kdx-radical-results')?.replaceWith(kdxRadicalResults());
   });
   if (state !== 'complete' || !S.kdx.rad) return wrap;
-  renderKdxGrid(wrap, classicalRadicalHits(S.kdx.rad), 300, `classical:${S.kdx.rad}`, {
+  const number = S.kdx.rad;
+  const all = classicalRadicalHits(number);
+  const info = D.radInfo?.[number];
+  if (all.length && info) {
+    const link = el('button', 'radical-family-link', tx(
+      `${info.c} ${info.base || ''} · 全${all.length}字を画数順に`,
+      `${info.c} ${info.base || ''} · All ${all.length} by stroke count`));
+    link.id = 'kdx-classical-set';
+    link.type = 'button';
+    link.addEventListener('click', () => go(radicalDestination(number), { invoker: link }));
+    wrap.append(link);
+  }
+  renderKdxGrid(wrap, all, all.length, `classical:${number}`, {
     mark: (b) => { b.dataset.rad = String(S.kdx.rad); },
   });
-  wrap.append(el('p', 'fine', tx('字引に収録した字の辞書分類です。見える部品で探すには「部品」へ。', 'Dictionary classification within this finder. Use “by its parts” to search visible components.')));
+  wrap.append(el('p', 'fine', tx('字引に収録した字の辞書分類です。見える部品で探すには「部品」へ。', 'Dictionary classification · KANJIDIC2. Search by parts for visible shapes.')));
   return wrap;
 }
 
@@ -1824,11 +1839,12 @@ function renderKanjiClassifications(sheet, id, node = {}, { fact = false } = {})
   const facts = kanjiFacts(id);
   if (!facts) return null;
   const number = facts.radicalSchemes.classical;
-  const rad = D.radInfo?.[number];
-  const glyph = rad?.c || String(number);
-  const open = (invoker) => go({
-    t: 'catalog', id: `classical-radical:${number}`, by: 'classical-radical', value: number, from: node.from,
-  }, { invoker });
+  const table = radicalIndexFor(D);
+  const entry = table.complete ? table.forKanji(id) : null;
+  const kind = D.radInfo?.[number];
+  const rad = { c: entry?.display || kind?.c, name: entry?.name || kind?.base || '' };
+  const glyph = rad.c || String(number);
+  const open = invoker => go(radicalDestination(number, node.from, id), { invoker });
   let door;
   if (fact) {
     // the radical's glyph is named only when it is not the page's own character (門 is its own radical)
@@ -1854,7 +1870,7 @@ function renderKanjiClassifications(sheet, id, node = {}, { fact = false } = {})
     line.dataset.nelsonRadical = String(nelson);
     notes.push(line);
   }
-  if (fact) return { door, notes };
+  if (fact) return { door, notes, name: rad.name, open };
   sheet.append(door);
   toSources(sheet, ...notes);
   return null;
@@ -2479,6 +2495,23 @@ function inkCeremony(depth, deliberate, brush = wordBrush()) {
 
 function renderRadicalNode(sheet, node) {
   const r = D.radicals[node.id];
+  const choices = radicalIndexFor(D).numbersFor(node.id);
+  const doors = () => {
+    for (const number of choices) {
+      const info = D.radInfo[number];
+      const label = info.c + ' ' + (info.base || '');
+      const all = el('button', 'radical-family-link', tx(`${label} · 部首で全字を見る`, `${label} · All kanji under this radical`));
+      all.type = 'button';
+      all.dataset.classicalRadical = String(number);
+      all.addEventListener('click', () => go(radicalDestination(number,node.from), { invoker:all }));
+      sheet.append(all);
+    }
+  };
+  if (!r && choices.length) {
+    sheet.append(el('h1', 'view-title', node.id));
+    doors();
+    return;
+  }
   if (!r) {
     sheet.append(el('div', 'sem-empty', tx('この部品はこの層にない。', 'This part is not in this layer.')));
     return;
@@ -2486,7 +2519,7 @@ function renderRadicalNode(sheet, node) {
   // Is this component itself one of the 214 official radicals? If so, name it
   // as one — the operator's point: the radical system is real, not "up for
   // debate". If not, it is a shape-component and says so plainly.
-  const official = D.radByGlyph?.[node.id];
+  const official = choices.length === 1 ? D.radInfo[choices[0]] : null;
   const posText =
     official && (official.pos === '独立' ? tx('独立', 'stands alone') : tx(official.pos, `${official.pos} · ${official.posEn}`));
 
@@ -2497,7 +2530,8 @@ function renderRadicalNode(sheet, node) {
     el(
       'div',
       'hero-mean',
-      (official && official.name) || r.name || tx('（名称は漢検の部首表にない部品）', '(a part with no name in the Kanji Kentei radical table)'),
+      (choices.length > 1 ? tx('左右で異なる部首', 'Two different radicals') : '') ||
+      (official && (official.c === node.id ? official.base : official.name)) || r.name || tx('（名称は漢検の部首表にない部品）', '(a part with no name in the Kanji Kentei radical table)'),
     ),
   );
   const chips = el('div', 'shelf-meta');
@@ -2511,6 +2545,7 @@ function renderRadicalNode(sheet, node) {
   hero.append(meta);
   sheet.append(hero);
 
+  doors();
   // RADK/KRAD membership is a shape grouping. A radical's canonical position
   // does not describe every member (火 also groups bottom 灬 and other forms).
   // Count this collection, not every kanji; the heading below reports the cap.

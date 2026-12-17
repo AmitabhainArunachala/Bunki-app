@@ -1527,3 +1527,153 @@ html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page-results .n
   line-break: strict;
 }
 .search-page-results .nsr-stack { flex: 1 1 9em; }
+
+/* Radical leaves. The exemplar is set like a seal in the margin.
+   Ruled rows share one continuous page, with one ink mark for a saved character. */
+#sheet .radical-set {
+  --set-line: color-mix(in oklab, currentColor 18%, transparent);
+  --set-accent: var(--color-accent, currentColor);
+  color: var(--color-ink);
+  padding: 6px 0 56px;
+  max-width: 56rem;
+  margin-inline: auto;
+}
+#sheet .radical-set-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  padding: 10px 2px 22px;
+  border-bottom: 1px solid var(--set-line);
+}
+#sheet .radical-set h1.radical-set-seal {
+  position: relative;
+  margin: 0;
+  padding: 6px;
+  font: 600 clamp(58px, 15vw, 88px)/1.05 var(--font-reading);
+  color: var(--set-accent);
+  text-align: center;
+  letter-spacing: 0;
+  border: 2px solid;
+  border-radius: 8% 5% 9% 4%;
+  box-shadow: inset 0 0 0 3px var(--color-surface, var(--surface)), inset 0 0 0 4px currentColor;
+}
+#sheet .radical-set-title { flex: 1 1 110px; }
+#sheet .radical-set-kicker,
+#sheet .radical-set-total,
+#sheet .radical-set-origin { margin: 0; font: 500 15px/1.5 var(--font-ui); }
+#sheet .radical-set-ruby { font: 600 27px/1.45 var(--font-reading); }
+#sheet .radical-set button.radical-set-example {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: 3px 0;
+  font: 500 19px/1.4 var(--font-reading);
+}
+#sheet .radical-set-example-char { font-size: 34px; }
+#sheet .radical-set-reading { border-bottom: 2px solid var(--set-accent); }
+#sheet .radical-set-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+#sheet .radical-set :is(select.radical-set-jump, button.radical-set-gloss),
+body button.radical-family-link {
+  border: 1px solid color-mix(in oklab, currentColor 38%, transparent);
+  border-radius: var(--radius-seal, 6px);
+  background-color: transparent;
+  color: inherit;
+  min-height: 46px;
+  padding: 7px 11px;
+  max-width: 100%;
+  font: 500 18px/1.4 var(--font-ui);
+}
+body button.radical-family-link {
+  display: block;
+  margin-block: 8px;
+  text-align: start;
+}
+#sheet .radical-set button.radical-set-gloss[aria-pressed='true'] {
+  color: var(--set-accent);
+  box-shadow: inset 0 -3px currentColor;
+}
+#sheet .radical-set-row { margin-block: 24px; }
+#sheet .radical-set-strokes {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font: 600 18px/1.5 var(--font-ui);
+  letter-spacing: 0;
+  color: inherit;
+  text-transform: none;
+  margin: 0 0 4px;
+}
+#sheet .radical-set-strokes::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--set-line);
+}
+#sheet .radical-set-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill,minmax(51px,1fr));
+  gap: 2px 3px;
+}
+#sheet .radical-set[data-meanings='true'] .radical-set-grid { grid-template-columns: repeat(auto-fill,minmax(90px,1fr)); }
+#sheet .radical-set button.radical-set-cell {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: inherit;
+  min-width: 0;
+  min-height: 56px;
+  padding: 7px 1px;
+  cursor: pointer;
+}
+#sheet .radical-set .radical-set-letter { font: 500 33px/1.2 var(--font-reading); }
+#sheet .radical-set .radical-set-meaning { display: none; }
+#sheet .radical-set[data-meanings='true'] .radical-set-meaning {
+  display: block;
+  font: 400 14px/1.28 var(--font-ui);
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  text-wrap: pretty;
+}
+#sheet .radical-set .radical-set-origin[data-saved]::before,
+#sheet .radical-set .radical-set-cell[data-saved]::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+#sheet .radical-set .radical-set-origin[data-saved]::before {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: 0.13em;
+}
+#sheet .radical-set .radical-set-cell[data-saved]::after {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+}
+#sheet .radical-set button.radical-set-cell:is([data-origin],:focus-visible,:active,:hover) {
+  background-color: color-mix(in oklab, var(--set-accent) 12%, transparent);
+  border-color: var(--set-accent);
+}
+#sheet .radical-set :is(button,select):focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }

@@ -1474,7 +1474,7 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
     let radicalNamed = false;
     // the radical is called here what the head calls it (にんべん), not by the plain character's name (ひと)
     const headRadical = deps.D?.radInfo?.[radicalClass?.door?.dataset.classicalRadical];
-    const headRadicalName = headRadical?.c === radWhole ? headRadical.name || '' : '';
+    const headRadicalName = headRadical?.c === radWhole ? radicalClass?.name || headRadical.base || '' : '';
     for (const partGlyph of uniqueParts) {
       const radical = !radicalNamed && isRadical(partGlyph);
       radicalNamed ||= radical;
@@ -1508,7 +1508,12 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       if (detail.length) said.append(ksMarkJapanese(ksEl(doc, 'span', 'kj-tile-sub', detail.join(' · '))));
       if (said.childElementCount) tile.append(said);
       const targetType = radEntry || radical ? 'radical' : 'kanji';
-      tile.addEventListener('click', () => deps.go?.({ t: targetType, id: partGlyph, from: node?.from }, { invoker: tile }));
+      if (radical && headRadical?.c === radWhole && radicalClass?.open) {
+        tile.dataset.classicalRadical = String(headRadical.n);
+        tile.addEventListener('click', () => radicalClass.open(tile));
+      } else {
+        tile.addEventListener('click', () => deps.go?.({ t: targetType, id: partGlyph, from: node?.from }, { invoker: tile }));
+      }
       partsRow.append(tile);
     }
     partsWrap.append(partsRow);
