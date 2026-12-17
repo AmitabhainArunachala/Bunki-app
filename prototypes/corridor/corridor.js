@@ -18,7 +18,7 @@ import { owns, isSharedStudyUrlActive, createCorridorHost, parseGlyphCluster, gr
 import { createKanjiPartsIndex, disambiguateRadical, computeResidualStrokes, buildGlyphIdentity } from './modules/kanji-parts.mjs';
 import { createLexicalRelationsResolver, joinNearAndSkySem, lookupOfficialIjiDokun, normalizeReadingKey } from './modules/lexical-relations.mjs';
 import { buildWallKanjiRecord, destroyKanjiSheetResources, isWallOrCatalogKanji, remountKanjiSheetResources } from './modules/kanji-sheet.mjs';
-import { appendCanonicalWordSheetLayers, closeActivePracticeOnce, launchUngradedPracticeOnce, renderWordsInboxTabs } from './modules/word-sheet.mjs';
+import { appendCanonicalWordSheetLayers, refreshWordFooter, closeActivePracticeOnce, launchUngradedPracticeOnce, renderWordsInboxTabs } from './modules/word-sheet.mjs';
 import { exampleIdentity, exampleTokenIsWord, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureSense, exampleFnv, exampleOrder, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
 import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, setSaveDrawerPush, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, travelSlip, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts } from './modules/word-entry.mjs';
 import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, touchReading } from './modules/capture.mjs';
@@ -8016,10 +8016,12 @@ const comparisonOffers = new WeakMap();
 function bindComparisonDoor(sheet, door, node, source, reading,
     load = () => import('./modules/reading-light.mjs')) {
   const epoch = recordEpoch, view = S.view, catalog = D.passages;
+  const identity = () => JSON.stringify([node.seq, node.reading, node.sense?.seq, node.sense?.k]);
+  const entry = identity();
   const same = next => next?.word === source.word && next.reading === source.reading &&
     next.index === source.index && next.passage === source.passage;
   const owns = () => recordReady(epoch) && S.view === view && D.passages === catalog &&
-    S.stack.at(-1) === node && same(pageLightSource(node, reading));
+    identity() === entry && S.stack.at(-1) === node && same(pageLightSource(node, reading));
   const rowAt = id => catalog.find(row => row.id === id);
   const allowed = id => {
     if (!owns()) return false;
@@ -8029,20 +8031,27 @@ function bindComparisonDoor(sheet, door, node, source, reading,
       !row.sourceContext && !row.sourceContextRef && !String(row.file || '').startsWith('archive/') &&
       D.libraryDiscoverable?.(row) !== false;
   };
-  const mounted = () => sheet.isConnected && door.isConnected && sheet.contains(door);
+  let retired = false;
+  const mounted = () => !retired && sheet.offerComparison === activate &&
+    sheet.isConnected && door.isConnected && sheet.contains(door);
   const show = ready => {
     door.hidden = door.disabled = !ready;
     if (ready) door.style.removeProperty('display');
     else door.style.setProperty('display', 'none', 'important');
   };
   show(false);
-  const intact = proof => proof?.length === 2 && proof.every(({ row, tokens, index, token }) =>
-    allowed(row.id) && rowAt(row.id) === row && row.tokens === tokens && tokens[index] === token);
+  const intact = proof => proof?.length === 2 && proof.every(({ row, tokens, index, token, s, b, r, c, id, title }) =>
+    allowed(id) && rowAt(id) === row && row.title === title && row.tokens === tokens && tokens[index] === token &&
+    token.s === s && token.b === b && token.r === r && token.c === c);
   let confirmed;
-  // Recheck again on activation, including a delayed room transition.
+  // Recheck on activation, including a delayed room transition.
   door.available = () => {
-    const ready = mounted() && intact(confirmed);
-    if (!ready) show(false);
+    const ready = mounted() && !door.hidden && !door.disabled && !!intact(confirmed);
+    if (!ready) {
+      const focused = mounted() && S.stack.at(-1) === node && door.ownerDocument?.activeElement === door;
+      show(false);
+      if (focused) sheet.querySelector('#sheet-back')?.focus({ preventScroll: true });
+    }
     return ready;
   };
   async function verify() {
@@ -8064,24 +8073,30 @@ function bindComparisonDoor(sheet, door, node, source, reading,
     });
     if (!pairs?.length || !owns()) return null;
     const { origin, target } = pairs[0];
-    return [origin, target].map(({passage, index}) => {
-      const row = rowAt(passage), tokens = row.tokens;
-      if (!tokens?.[index]) throw Error('missing comparison source');
-      return {row, tokens, index, token:tokens[index]};
+    return [origin, target].map(({ passage, index, word, surface, reading: kana }) => {
+      const row = rowAt(passage), tokens = row?.tokens, token = tokens?.[index];
+      if (!token || token.b !== word || token.s !== surface ||
+          normalizeReadingKey((token.r || token.s).normalize('NFKC')) !== kana) throw Error('missing comparison source');
+      const { s, b, r, c } = token;
+      return { row, tokens, index, token, s, b, r, c, id: passage, title: row.title };
     });
   }
-  sheet.offerComparison = () => {
+  function activate(owner = sheet) {
+    if (retired || owner?.offerComparison !== activate || !owner.contains(door)) return;
+    sheet = owner;
     if (!mounted() || !owns()) { show(false); return; }
     let offer = comparisonOffers.get(node);
-    if (offer && (offer.catalog !== catalog || offer.epoch !== epoch || offer.view !== view || !same(offer.source))) offer = null;
+    if (offer && (offer.catalog !== catalog || offer.epoch !== epoch || offer.view !== view ||
+        offer.entry !== entry || !same(offer.source))) offer = null;
     if (offer?.proof && intact(offer.proof)) {
       confirmed = offer.proof;
       show(true);
       return;
     }
+    confirmed = null;
     show(false);
     if (!offer?.pending) {
-      offer = { source, catalog, epoch, view };
+      offer = { source, catalog, epoch, view, entry };
       comparisonOffers.set(node, offer);
       offer.pending = verify().catch(() => null).then(proof => {
         offer.proof = proof;
@@ -8090,11 +8105,18 @@ function bindComparisonDoor(sheet, door, node, source, reading,
       });
     }
     return offer.pending.then(proof => {
-      if (comparisonOffers.get(node) !== offer || !mounted() || !intact(proof)) return;
-      confirmed = proof;
-      show(true);
+      if (comparisonOffers.get(node) !== offer || !mounted() || !intact(proof) || confirmed === proof) return;
+      const display = () => { confirmed = proof; show(true); };
+      if (sheet.showComparison) sheet.showComparison(display);
+      else display();
     });
-  };
+  }
+  sheet.offerComparison = Object.assign(activate, {
+    door,
+    matches: prior => owns() && same(prior),
+    accepts: next => mounted() && owns() && (!confirmed || intact(confirmed)) && next?.matches(source),
+    retire() { retired = true; confirmed = null; show(false); },
+  });
 }
 
 function pageLightDoor(source, intent) {
@@ -8127,6 +8149,9 @@ function pageLightDoor(source, intent) {
   if (fresh && !permitted(false)) return null;
   door.addEventListener('click', () => {
     if (!permitted(true)) return;
+    // A pointer click in WebKit can leave focus on the dialog. Keep the
+    // actual button as our visible anchor while the next room is pending.
+    if (!fresh && door.ownerDocument?.activeElement !== door) door.focus?.({ preventScroll: true });
     roomTransition(() => {
       if (!door.isConnected || !recordReady(epoch) || personalHost || S.view === 'page-light') return;
       if (!permitted(true)) return;
@@ -29015,7 +29040,7 @@ function renderLearningSource(container, item, review = false, disclosure = item
   const section = el(review ? 'section' : 'details', 'teacher-context learning-source');
   if (!review) {
     section.open = !!disclosure.sourceDetailsOpen;
-    section.addEventListener('toggle', () => { disclosure.sourceDetailsOpen = section.open; });
+    section.addEventListener('toggle', () => { if (section.isConnected) disclosure.sourceDetailsOpen = section.open; });
   }
   section.append(el(review ? 'p' : 'summary', 'eyebrow', tx('出会った文章', 'Where I met this')));
   const note = el('p', 'teacher-note'); note.setAttribute('role', 'status');
@@ -35610,6 +35635,7 @@ function renderSentenceTokens(container, tokens, opts = {}) {
     const span = el('span', 'tok content sentence-tok' + (isTarget ? ' example-hit' : ''));
     span.lang = 'ja';
     span.dataset.proseLabel = token.s;
+    if (opts.example) span.wordSourceIndex = index;
     span.append(wordRow(calendar.has(index) ? [{ t: calendar.label(index, token.s) }] : displayPairs(token), { furigana: S.dials.furigana, revealed: S.dials.furigana === 2 }));
     // The reading rises in place, the next activation opens the stage, and its
     // page retains this sentence as provenance.
@@ -36726,34 +36752,53 @@ const GODAN_TE = { う: 'って', つ: 'って', る: 'って', ぬ: 'んで', �
 /** Hfix-1A · whether a seq-less core page's entries are one lone door (D23 B2): the door is then the head of that entry's
  * own block (renderWordNode), never a second copy of it. */
 
-// Background word data must not replace a pressed control between pointerdown
-// and click. User actions still render immediately; only these async refreshes
-// wait until the gesture's click/cancellation has finished.
+// Keep native click, the default action of a summary and Space activation
+// on the same controls. A cancelled or superseded visit cannot repaint later.
 let wordSheetGesture = null;
 function beginWordSheetGesture(event, node) {
-  if (!event.isPrimary || event.button !== 0) return;
-  const previous = wordSheetGesture;
-  if (previous?.frame != null) cancelAnimationFrame(previous.frame);
-  wordSheetGesture = {
-    node,
-    pointerId: event.pointerId,
-    pending: previous?.node === node && previous.pending,
-    frame: null,
-  };
+  const key = event.type === 'keydown';
+  if (key ? !['Enter', ' '].includes(event.key) || event.isComposing ||
+      event.target.closest('textarea,input,select,[contenteditable]') : event.button !== 0) return;
+  const sheet = event.currentTarget;
+  let hold = wordSheetGesture;
+  if (!hold || hold.sheet !== sheet || hold.node !== node) {
+    if (hold) releaseWordSheetGesture(hold.sheet);
+    wordSheetGesture = hold = { node, sheet, keys: new Set(), pointers: new Set(), pending: null, frame: null };
+  }
+  if (hold.frame != null) cancelAnimationFrame(hold.frame);
+  hold.frame = null;
+  if (key) hold.keys.add(event.code || event.key);
+  else hold.pointers.add(event.pointerId);
+}
+function releaseWordSheetGesture(sheet) {
+  const hold = wordSheetGesture;
+  if (!hold || hold.sheet !== sheet) return;
+  if (hold.frame != null) cancelAnimationFrame(hold.frame);
+  if (hold.pending && S.stack.at(-1) !== hold.node) keptPages.delete(hold.node);
+  wordSheetGesture = null;
 }
 function settleWordSheetGesture(event) {
-  const gesture = wordSheetGesture;
-  if (!gesture || (event && event.pointerId !== gesture.pointerId) || gesture.frame != null) return;
-  // Keep the hold through pointerup/mouseup/click, including a release outside
-  // the sheet. A microtask here could replace the button before its click.
-  gesture.frame = requestAnimationFrame(() => {
-    if (wordSheetGesture !== gesture) return;
+  const hold = wordSheetGesture;
+  if (!hold || hold.frame != null) return;
+  if (!event) { hold.keys.clear(); hold.pointers.clear(); }
+  else if (event.type === 'keyup') hold.keys.delete(event.code || event.key);
+  else hold.pointers.delete(event.pointerId);
+  if (hold.keys.size || hold.pointers.size) return;
+  hold.frame = requestAnimationFrame(() => {
+    if (wordSheetGesture !== hold) return;
     wordSheetGesture = null;
-    if (gesture.pending) refreshWordSheet(gesture.node);
+    if (!hold.pending) return;
+    if (!hold.sheet.isConnected || S.stack.at(-1) !== hold.node ||
+        document.getElementById('sheet') !== hold.sheet) {
+      keptPages.delete(hold.node);
+      return;
+    }
+    refreshWordSheet(hold.node, hold.pending);
   });
 }
-window.addEventListener('pointerup', settleWordSheetGesture, { capture: true, passive: true });
-window.addEventListener('pointercancel', settleWordSheetGesture, { capture: true, passive: true });
+for (const type of ['pointerup', 'pointercancel', 'keyup']) {
+  window.addEventListener(type, settleWordSheetGesture, { capture: true, passive: true });
+}
 window.addEventListener('blur', () => settleWordSheetGesture());
 
 // A second redraw can replace the mounted sheet before its focus microtask.
@@ -36796,6 +36841,165 @@ function exposeWordGlyph(sheet, node, button) {
   });
 }
 
+// Local to this DOM pass. These labels never leave the mounted view.
+// An example's address is relative to its passage, never its list index.
+function wordPlaceKey(el) {
+  if (!el) return null;
+  const data = el.dataset;
+  if (el.id) return ['id', el.id];
+  if (el.matches('summary')) return ['summary', wordPlaceKey(el.parentElement)];
+  if (el.matches('details')) return ['fold', el.className || el.querySelector('summary')?.textContent];
+  if (el.wordOrigin) return ['example', el.wordOrigin];
+  const line = el.closest('.example');
+  if (line && line.wordOrigin) {
+    const offset = el.wordSourceIndex ?? -1;
+    return ['in-example', line.wordOrigin, offset, el.tagName, el.className, data.proseLabel || el.textContent];
+  }
+  const prose = el.matches('.japanese-lookup-word') && el.closest('[data-prose-roving]');
+  if (prose) return ['token', prose.textContent, data.proseLabel || el.textContent];
+  for (const name of ['wordGlyphAnchor','wordAction','familiarityTap','sec','sem','readerChoice']) {
+    if (data[name]) return [name, data[name]];
+  }
+  return [el.tagName, el.className, el.getAttribute('href'), el.textContent];
+}
+const wordViewItems = ':scope > *, details, summary, button, a[href], [tabindex], .example, [data-sec], .sentence-tok, .japanese-lookup-word';
+function indexWordPlaces(root) {
+  const byKey = new Map(), byElement = new Map();
+  for (const el of root.querySelectorAll(wordViewItems)) {
+    const key = JSON.stringify(wordPlaceKey(el));
+    byElement.set(el, key);
+    // Duplicate labels have no safe order when other sources are inserted.
+    byKey.set(key, byKey.has(key) ? null : el);
+  }
+  return { byKey, byElement };
+}
+function rememberWordPlace(sheet, next, same = new Map()) {
+  const before = indexWordPlaces(sheet), after = sheet === next ? before : indexWordPlaces(next);
+  const twin = el => {
+    const key = before.byElement.get(el);
+    const candidate = key && before.byKey.get(key) === el ? after.byKey.get(key) : null;
+    const match = same.get(candidate) || candidate;
+    // The same ID on a different occurrence is not a focus return.
+    return el === sheet.offerComparison?.door && match !== el ? null : match;
+  };
+  for (const fold of sheet.querySelectorAll('details')) {
+    const fresh = twin(fold);
+    if (fresh && fresh !== fold) fresh.open = fold.open;
+  }
+  const active = document.activeElement;
+  const keepFocus = sheet.contains(active);
+  const focus = keepFocus && twin(active);
+  const scroll = sheet.scrollTop;
+  const edge = sheet.getBoundingClientRect().top + sheet.clientTop, bottom = edge + sheet.clientHeight;
+  const isBody = el => el && el !== sheet && !el.closest('.ws-footer-frame,.scale-thread,.sheet-bar');
+  const anchor = el => {
+    const fresh = twin(el);
+    if (!fresh || !isBody(el)) return null;
+    const r = el.getBoundingClientRect();
+    if (!r.height || r.bottom <= edge || r.top >= bottom) return null;
+    return { fresh, top: r.top - edge };
+  };
+  // A visible focused control wins. At the top preserve the headword.
+  // Below it, prefer the actual line in view to an arbitrary pixel count.
+  let point = keepFocus ? anchor(active) : null;
+  if (!point && scroll > 1 && bottom > edge) {
+    const r = sheet.getBoundingClientRect();
+    for (const part of [.5, .36, .65, .15, .86]) {
+      let el = document.elementFromPoint(r.left + r.width / 2, edge + (bottom - edge) * part);
+      if (!el || !sheet.contains(el)) continue;
+      while (el && el !== sheet && !point) { point = anchor(el); el = el.parentElement; }
+      if (point) break;
+    }
+  }
+  return () => {
+    if (keepFocus && document.activeElement !== active &&
+        (document.activeElement === document.body || document.activeElement === sheet)) {
+      const target = active.isConnected && sheet.contains(active) ? active :
+        focus?.isConnected && !focus.matches(':disabled') && focus.getClientRects().length ? focus :
+        sheet.querySelector('#sheet-back');
+      if (target?.matches('.sentence-tok, .japanese-lookup-word')) focusProseWord(target, { preventScroll: true });
+      else target?.focus({ preventScroll: true });
+    }
+    // Resolve after the new frame dimensions and restored disclosures.
+    // No delayed scroll task can pull the learner back after a wheel or Back.
+    let top = scroll;
+    if (point?.fresh.isConnected && point.fresh.getClientRects().length) {
+      const origin = sheet.getBoundingClientRect().top + sheet.clientTop;
+      top = sheet.scrollTop + point.fresh.getBoundingClientRect().top - origin - point.top;
+    }
+    if (Math.abs(top - sheet.scrollTop) > .5) sheet.scrollTop = top;
+  };
+}
+
+// Data arrived on the currently mounted word. Compose off-screen with the
+// same builder, retaining the actual dialog, scroll owner and live ratings.
+// Never transfer owners across stack objects, even for identical spellings.
+function refreshMountedWord(sheet, node) {
+  const mount = wordGlyphMounts.get(sheet);
+  const current = () => sheet.isConnected && document.getElementById('sheet') === sheet &&
+    wordGlyphMounts.get(sheet) === mount && S.stack.at(-1) === node;
+  const active = document.activeElement;
+  if (sheet.contains(active) && active.matches('input,textarea,select,[contenteditable]')) {
+    if (mount.editor !== active) {
+      mount.editor = active;
+      active.addEventListener('focusout', () => queueMicrotask(() => {
+        if (mount.editor !== active) return;
+        mount.editor = null;
+        if (current()) refreshWordSheet(node);
+        else keptPages.delete(node);
+      }), { once: true });
+    }
+    return;
+  }
+  const fresh = composePage(node, S.stack, sheet);
+  if (!current()) return;
+  const same = new Map();
+  // A pressed comparison still owns its deferred room transition. Keep the
+  // exact button only for an unchanged binding. Otherwise retire its proof
+  // and attach the new offer after its own button has reached the live sheet.
+  const oldOffer = sheet.offerComparison, nextOffer = fresh.offerComparison;
+  const retainOffer = oldOffer?.accepts(nextOffer);
+  if (retainOffer) same.set(nextOffer.door, oldOffer.door);
+  const restore = rememberWordPlace(sheet, fresh, same);
+  if (!retainOffer) {
+    oldOffer?.retire();
+    sheet.offerComparison = nextOffer;
+  }
+  for (const cls of ['.sheet-bar', '.scale-thread']) {
+    const was = sheet.querySelector(':scope > ' + cls), next = fresh.querySelector(':scope > ' + cls);
+    if (was && next && sheet.dataset.uiContentValue === fresh.dataset.uiContentValue &&
+        (cls === '.sheet-bar' || was.isEqualNode(next)))
+      same.set(next, was);
+  }
+  const dock = sheet.querySelector(':scope > .ws-footer-frame');
+  const nextDock = fresh.querySelector(':scope > .ws-footer-frame');
+  const foot = dock?.querySelector('[data-word-sheet-footer]');
+  const dockScroll = foot?.scrollTop || 0;
+  if (refreshWordFooter(foot, nextDock?.querySelector('[data-word-sheet-footer]'))) same.set(nextDock, dock);
+  const retained = new Set(same.values());
+  const order = [...fresh.childNodes].map(item => same.get(item) || item);
+  for (const item of [...sheet.childNodes]) if (!retained.has(item)) item.remove();
+  for (const [i, item] of order.entries()) {
+    if (sheet.childNodes[i] !== item) sheet.insertBefore(item, sheet.childNodes[i] || null);
+  }
+  if (!current()) return;
+  sheet.dataset.uiContentValue = fresh.dataset.uiContentValue;
+  sheet.setAttribute('aria-label', fresh.getAttribute('aria-label'));
+  sheet.refreshCaptureNote = fresh.refreshCaptureNote;
+  if (sheet.dataset.builtWith != null) sheet.dataset.builtWith = builtWith(node);
+  const bar = sheet.querySelector(':scope > .sheet-bar'), thread = sheet.querySelector(':scope > .scale-thread');
+  for (const save of bar.querySelectorAll('.save-one')) save.saveOnePaint?.();
+  mountSheetFrame(sheet, node, bar, thread);
+  sheet.offerComparison?.(sheet);
+  if (thread && !retained.has(thread)) revealMountedScaleCurrent(thread);
+  activatePendingLookupReadings(sheet);
+  adoptSaveMenuOwner();
+  reconcileSheetActionLines(sheet);
+  if (foot?.isConnected && foot.scrollTop !== dockScroll) foot.scrollTop = dockScroll;
+  if (current()) restore();
+  if (current()) node.sheetScroll = sheet.scrollTop;
+}
+
 function refreshWordSheet(node, { actionFocusOverride = null } = {}) {
   // G1 · a page built ahead and not yet shown is built again with what arrived, at idle
   if (pagePrebuilt?.node === node) {
@@ -36812,7 +37016,7 @@ function refreshWordSheet(node, { actionFocusOverride = null } = {}) {
   const pendingStudy = typeof document !== 'undefined' && document.getElementById?.('word-study-pinned')?.bunkiPinnedVisit;
   if (typeof pendingStudy === 'function' && Object.isFrozen(pendingStudy) && pendingStudy(node) === true) return;
   if (wordSheetGesture?.node === node) {
-    wordSheetGesture.pending = true;
+    wordSheetGesture.pending = { actionFocusOverride: actionFocusOverride || wordSheetGesture.pending?.actionFocusOverride || null };
     return;
   }
   // a page still arriving takes what arrived once its cut has finished
@@ -36839,7 +37043,6 @@ function refreshWordSheet(node, { actionFocusOverride = null } = {}) {
     deferredWordSheetRefreshNode = node;
     return;
   }
-  S.sheetScrollRestore = live?.scrollTop || 0;
   const activeEl = document.activeElement;
   const hasOverride = Boolean(
     actionFocusOverride &&
@@ -36848,6 +37051,12 @@ function refreshWordSheet(node, { actionFocusOverride = null } = {}) {
         actionFocusOverride.familiarityTap ||
         actionFocusOverride.draftId),
   );
+  if (node.t === 'word' && !S.strokes && !personalHost) {
+    // A late row is never permission to reopen a dismissed dialog.
+    if (!live?.isConnected || wordGlyphMounts.get(live)?.node !== node) return;
+    if (!hasOverride || live.contains(activeEl)) return refreshMountedWord(live, node);
+  }
+  S.sheetScrollRestore = live?.scrollTop || 0;
   S.sheetFocus = hasOverride ? null : (activeEl?.id || null);
   S.sheetActionFocus = hasOverride
     ? actionFocusOverride
@@ -37027,7 +37236,7 @@ function ownSentenceExample(node) {
   while (end < p.tokens.length - 1 && !ends(p.tokens[end])) end += 1;
   return { tokens: p.tokens.slice(start, end + 1), source: learnerSourceLabel(p), passage: p.id, start, targetOffset: index - start, own: true };
 }
-function renderWordNode(sheet, node) {
+function renderWordNode(sheet, node, owner = sheet) {
   if (Object.hasOwn(node, 'keptAnswer')) { renderKeptWordNode(sheet, node); return; }
   // D11: a reader token the core lacks is matched by reading before any entry opens
   if (node.readerChoice && !node.seq) {
@@ -37211,6 +37420,8 @@ function renderWordNode(sheet, node) {
     sheet.append(exampleLabel);
     const exampleLine = (ex) => {
       const line = el('div', 'example');
+      line.wordOrigin = JSON.stringify([ex.passage || '', ex.start ?? null, ex.source || '',
+        ex.targetOffset ?? null, ex.tokens.map(token => token.s)]);
       if (ex.own) line.dataset.own = '';
       if (ex.source) line.dataset.exampleSource = ex.source;
       if (ex.passage) line.dataset.passage = ex.passage;
@@ -37323,12 +37534,13 @@ function renderWordNode(sheet, node) {
     const capturePlace = document.createComment('capture status');
     sheet.append(capturePlace);
     sheet.refreshCaptureNote = () => {
-      sheet.querySelector(':scope > #word-capture-note')?.remove();
+      const host = capturePlace.parentElement || sheet;
+      host.querySelector(':scope > #word-capture-note')?.remove();
       const fragment = document.createDocumentFragment();
       renderWordCaptureNote(fragment, node, label);
       capturePlace.after(fragment);
-      const note = sheet.querySelector(':scope > #word-capture-note');
-      if (note && sheet.isConnected) enhanceJapaneseProse(note);
+      const note = host.querySelector(':scope > #word-capture-note');
+      if (note && host.isConnected) enhanceJapaneseProse(note);
     };
     sheet.refreshCaptureNote();
   }
@@ -37428,7 +37640,7 @@ function renderWordNode(sheet, node) {
         wordActionEligibility: studyEngine?.wordActionEligibility,
         encounters,
         onStudyPinned: bridge.adapter && node.from?.passage ? readerPinnedAction({
-          S, sheet, node, reading: shownReading, entrySeq: node.seq ?? own?.seq, taskKey: targetTaskKey, bridge,
+          S, sheet: owner, node, reading: shownReading, entrySeq: node.seq ?? own?.seq, taskKey: targetTaskKey, bridge,
           sharedStudyActive, getCorridorStudyBridge, wordCaptureState, teacherSentence, readerTicketOwner, readerTicketOwns,
           currentAdapter: () => sharedHostState.host && sharedHostState.bridge === bridge && sharedHostState.adapter,
           settled: () => refreshWordSheet(node),
@@ -37505,7 +37717,7 @@ function renderWordNode(sheet, node) {
         onPracticeOnce: (practiceCtx) => {
           launchUngradedPracticeOnce(
             document.body,
-            { ...practiceCtx, gloss: practiceCtx.gloss || own?.m?.[0] || '', scrollContainer: sheet },
+            { ...practiceCtx, gloss: practiceCtx.gloss || own?.m?.[0] || '', scrollContainer: owner },
             { tx, bi },
           );
         },
@@ -40550,7 +40762,7 @@ function buildPage(node, { path = S.stack } = {}) {
   S.stack = path;
   try { return composePage(node, path); } finally { S.stack = live; }
 }
-function composePage(node, path) {
+function composePage(node, path, wordOwner = null) {
   const depth = path.length;
   const sheet = el('div', 'sheet');
   sheet.id = 'sheet';
@@ -40560,7 +40772,26 @@ function composePage(node, path) {
   sheet.setAttribute('role', 'dialog');
   sheet.setAttribute('aria-modal', 'true');
   sheet.setAttribute('aria-label', tx(`${nodeTitle(node)} の全項目`, `${nodeTitle(node)} full entry`));
-  if (node.t === 'word') sheet.addEventListener('pointerdown', (event) => beginWordSheetGesture(event, node), { capture: true, passive: true });
+  if (node.t === 'word') {
+    // A newly proved comparison row also changes the reading position. Delay
+    // the insertion through a live native press, without delaying navigation.
+    sheet.showComparison = show => {
+      if (!sheet.isConnected || S.stack.at(-1) !== node) return;
+      if (wordSheetGesture?.sheet === sheet) {
+        wordSheetGesture.pending ||= {};
+        return;
+      }
+      const restore = rememberWordPlace(sheet, sheet);
+      show();
+      if (!sheet.isConnected || S.stack.at(-1) !== node) return;
+      restore();
+      node.sheetScroll = sheet.scrollTop;
+    };
+    sheet.releaseWordPress = () => releaseWordSheetGesture(sheet);
+    for (const type of ['pointerdown', 'keydown']) {
+      sheet.addEventListener(type, event => beginWordSheetGesture(event, node), { capture: true, passive: true });
+    }
+  }
 
   // the sheet carries its own way out — "NO BACK OPTION" (operator, on-device)
   const bar = el('div', 'sheet-bar');
@@ -40686,7 +40917,7 @@ function composePage(node, path) {
 
   if (capNode) renderLearningSource(sheet, capNode);
 
-  if (node.t === 'word') renderWordNode(sheet, node);
+  if (node.t === 'word') renderWordNode(sheet, node, wordOwner || sheet);
   else if (node.t === 'skip') {
     const lookupHost = el('div', 'skip-sheet-lookup');
     sheet.append(lookupHost);
@@ -40814,6 +41045,7 @@ function mountSheetFrame(sheet, node, bar, thread) {
     interrupted: false,
     release() {
       if (signal.aborted) return;
+      sheet.releaseWordPress?.();
       if (sheet.isConnected && S.stack.includes(node)) node.sheetScroll = sheet.scrollTop;
       controller.abort();
       resize?.disconnect();
@@ -40993,11 +41225,13 @@ function mountPageEffects(sheet, node) {
     // its disabled beat) stays there: the page under it was drawn again, the drawer was not
     const drawer = document.getElementById('vocabulary-list-popover');
     if (drawer?.classList.contains('is-drawer') && (drawer.contains(document.activeElement) || drawer.querySelector('input:disabled'))) return;
-    const target =
+    let target =
       (focusId && sheet.querySelector(`#${CSS.escape(focusId)}`)) ||
       findSheetActionFocus() ||
       findSheetDoor(sheet, returnFocus) ||
       sheet.querySelector('#sheet-back');
+    if (target?.id === 'page-light-word' && (target.hidden || target.disabled || !target.available?.()))
+      target = sheet.querySelector('#sheet-back');
     if (target?.matches('.example .sentence-tok')) focusProseWord(target, { preventScroll: true });
     else target?.focus({ preventScroll: true });
   });

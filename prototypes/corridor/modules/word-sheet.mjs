@@ -881,7 +881,15 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
     }
     restoreScrollExact();
     if (typeof globalThis.requestAnimationFrame === 'function') {
-      globalThis.requestAnimationFrame(restoreScrollExact);
+      // A refresh, navigation or newer scroll wins after the synchronous return.
+      const frame = scrollHost?.sheetFrame, restored = scrollHost?.scrollTop;
+      const x = globalThis.scrollX, y = globalThis.scrollY;
+      globalThis.requestAnimationFrame(() => {
+        if (activePracticeOnceClose || scrollHost?.isConnected === false ||
+            scrollHost?.sheetFrame !== frame || scrollHost?.scrollTop !== restored ||
+            globalThis.scrollX !== x || globalThis.scrollY !== y) return;
+        restoreScrollExact();
+      });
     }
     deps.onClose?.({
       mode,
@@ -1014,6 +1022,57 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   };
 }
 
+// Only the sticky controls have an explicit live binding. All other
+// refreshed content gets the newly composed handlers, just as on first open.
+export function refreshWordFooter(current, next) {
+  if (!current || !next) return false;
+  const update = (to, from) => {
+    for (const attr of [...to.attributes]) if (!from.hasAttribute(attr.name)) to.removeAttribute(attr.name);
+    for (const attr of from.attributes) if (to.getAttribute(attr.name) !== attr.value) to.setAttribute(attr.name, attr.value);
+  };
+  const bindings = [];
+  for (const name of ['ws-familiarity-row', 'ws-actions-row']) {
+    const a = current.querySelector(':scope > .' + name), b = next.querySelector(':scope > .' + name);
+    if (!a || !b) continue;
+    for (const button of b.querySelectorAll(':scope > button')) {
+      const key = button.dataset.familiarityTap ? 'familiarityTap' : 'wordAction';
+      const value = button.dataset[key];
+      const old = [...a.querySelectorAll(':scope > button')].filter(el => el.dataset[key] === value);
+      if (value && old.length === 1 && typeof old[0].wordFooterPress === 'function' && typeof button.wordFooterPress === 'function')
+        bindings.push([old[0], button]);
+    }
+  }
+  const kept = new Map(bindings.map(([old, button]) => [button, old]));
+  const rows = new Map([...current.children].map(row => [row.className, row]));
+  for (const row of [...next.children]) {
+    const old = rows.get(row.className);
+    if (!old) { current.append(row); continue; }
+    rows.delete(row.className);
+    update(old, row);
+    // Remove obsolete children first. A retained button stays attached
+    // when its neighbours change. New actions see the current context.
+    const fresh = [...row.children], desired = fresh.map(child => kept.get(child) || child);
+    for (const child of [...old.children]) if (!desired.includes(child)) {
+      delete child.wordFooterPress;
+      child.remove();
+    }
+    for (const [i, child] of desired.entries()) {
+      if (kept.has(fresh[i])) {
+        update(child, fresh[i]);
+        if (child.textContent !== fresh[i].textContent) child.textContent = fresh[i].textContent;
+        child.wordFooterPress = fresh[i].wordFooterPress;
+      }
+      if (old.children[i] !== child) old.insertBefore(child, old.children[i] || null);
+    }
+  }
+  for (const row of rows.values()) {
+    for (const child of row.children) delete child.wordFooterPress;
+    row.remove();
+  }
+  update(current, next);
+  return true;
+}
+
 /**
  * Render the persistent sticky familiarity + contextual action footer
  * The mounted frame reserves its measured height. The study region remains sticky.
@@ -1021,6 +1080,10 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
  * run through the injected shared PR-5b bridge.
  */
 function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
+  const bind = (button, press) => {
+    button.wordFooterPress = press;
+    button.addEventListener('click', () => button.wordFooterPress?.(button));
+  };
   const footer = wsEl(doc, 'div', 'ws-sticky-footer');
   footer.dataset.wordSheetFooter = 'true';
   footer.setAttribute('role', 'region');
@@ -1076,7 +1139,7 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
     btn.type = 'button';
     btn.dataset.familiarityTap = kind;
     btn.setAttribute('aria-pressed', String(active));
-    btn.addEventListener('click', () => {
+    bind(btn, () => {
       deps.onFamiliarityTap?.({
         kind,
         surface: ctx.surface || '',
@@ -1119,7 +1182,7 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
     for (const [k, v] of Object.entries(extraAttrs)) {
       if (v != null) btn.setAttribute(k, String(v));
     }
-    btn.addEventListener('click', () => handler(btn));
+    bind(btn, handler);
     actRow.append(btn);
     return btn;
   };
@@ -1331,7 +1394,7 @@ function appendCanonicalWordSheetLayers(sheet, node, wordInfo = {}, deps = {}) {
   });
   if (officialFold) {
     officialFold.addEventListener('toggle', () => {
-      if (node) node.officialIjiOpen = officialFold.open;
+      if (node && officialFold.isConnected) node.officialIjiOpen = officialFold.open;
     });
     sheet.append(officialFold);
   }
