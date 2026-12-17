@@ -15,9 +15,14 @@
  * are the octagon vertices for that phase, which keeps the regions in order and
  * prevents crossing leaders.
  *
- * The octagon is centred in the label-safe rectangle, and its radius is capped
- * so that every 44px touch target (a 22px half-extent plus one pixel of slack)
- * stays inside that rectangle.  The fit is accepted only when it is coherent:
+ * The octagon is centred in the label-safe rectangle.  Once the continuous
+ * phase is known, its actual axis extent is measured and the available
+ * half-width and half-height (minus one 44px touch half-extent and a pixel of
+ * slack) are divided by that extent.  A regular octagon rotated away from the
+ * axes needs less room than its cardinal orientation, so this recovers the
+ * radius that keeps diagonal neighbours at least 45px apart; the cap never
+ * shrinks a radius that already worked.  The fit is accepted only when it is
+ * coherent:
  * each pin's bearing must still be within roughly 36 degrees of its real region
  * bearing, and all eight targets must be separated.  Otherwise the caller keeps
  * its list navigation by receiving null.  This is pure geometry: no DOM, no
@@ -31,6 +36,7 @@ const SAFE_BOTTOM_INSET = 124;
 const TOUCH_HALF = 22;
 const EDGE_SLACK = 1;
 const MIN_RADIUS = 80;
+const FIT_RADIUS = 84;
 const MIN_GAP = 45;
 const MAX_BEARING_ERROR = Math.PI / 5; // 36 degrees
 
@@ -53,12 +59,13 @@ export function chartBearing(w, h, foot, x, y, points) {
   const bottom = h - foot - SAFE_BOTTOM_INSET;
   const halfWidth = (right - left) / 2;
   const halfHeight = (bottom - top) / 2;
-  const radius = Math.min(
-    halfWidth - (TOUCH_HALF + EDGE_SLACK),
-    halfHeight - (TOUCH_HALF + EDGE_SLACK),
+  const availableWidth = halfWidth - (TOUCH_HALF + EDGE_SLACK);
+  const availableHeight = halfHeight - (TOUCH_HALF + EDGE_SLACK);
+  const baselineRadius = Math.min(
+    availableWidth,
+    availableHeight,
     0.37 * Math.min(w, h - foot),
   );
-  if (!(radius >= MIN_RADIUS)) return null;
 
   const cx = (left + right) / 2;
   const cy = (top + bottom) / 2;
@@ -106,6 +113,22 @@ export function chartBearing(w, h, foot, x, y, points) {
     }
   }
   if (!(best.magnitude > 0)) return null;
+
+  let extent = 0;
+  for (let i = 0; i < 8; i++) {
+    const theta = best.phase + best.sweep * i * OCTANT;
+    extent = Math.max(
+      extent,
+      Math.abs(Math.cos(theta)),
+      Math.abs(Math.sin(theta)),
+    );
+  }
+  const radius = Math.min(
+    Math.max(baselineRadius, FIT_RADIUS),
+    availableWidth / extent,
+    availableHeight / extent,
+  );
+  if (!(radius >= MIN_RADIUS)) return null;
 
   const pins = new Array(8);
   for (let i = 0; i < 8; i++) {

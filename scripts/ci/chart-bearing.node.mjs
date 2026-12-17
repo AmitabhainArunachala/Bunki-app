@@ -45,3 +45,20 @@ test('short, malformed or overlapping data keeps list navigation available inste
  assert.equal(chartBearing(200,670,80,100,325,pts),null);
  assert.equal(chartBearing(390,844,-1,195,390,pts),null);
 });
+test('no missing or colliding pins even between all 48 broad bearings on a 320 phone',()=>{
+ for(const flip of [1,-1]){
+  let previous;
+  for(let i=0;i<=3600;i++){
+   const phase=i*tau/3600;
+   const q=chartBearing(320,688,60,160,314,actual.map(a=>[160+63*Math.cos(phase+flip*a),314+63*Math.sin(phase+flip*a)]));
+   assert.ok(q,'missing '+i);
+   const {pins}=q;
+   for(const p of pins){
+    assert.ok(p.x>=66&&p.x<=230&&p.y>=138&&p.y<=482);
+    if(previous)assert.ok(Math.hypot(p.x-previous[p.i].x,p.y-previous[p.i].y)<.5,'jump');
+    for(const other of pins)if(other.i!==p.i)assert.ok(Math.abs(p.x-other.x)>=45||Math.abs(p.y-other.y)>=45);
+   }
+   previous=pins;
+  }
+ }
+});
