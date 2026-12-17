@@ -831,7 +831,7 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
 .kp-stroke-fallback { font: 600 52px/1 var(--kp-serif); }
 .kp-stroke-svg { width: 100%; height: 100%; display: block; }
 .kp-stroke-guide line { stroke: var(--kp-line-strong); stroke-width: 0.9; opacity: 0.55; }
-.kp-stroke-ghosts path { fill: none; stroke: var(--kp-ink); stroke-width: 4.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.13; }
+.kp-stroke-ghosts path { fill: none; stroke: var(--kp-ink); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; opacity: 0.13; }
 .kp-stroke-inks path { fill: none; stroke: var(--kp-ink); stroke-width: 4.8; stroke-linecap: round; stroke-linejoin: round; }
 .kp-stroke-inks path.is-active-stroke { stroke: var(--kp-shu); stroke-width: 5.4; }
 .kp-stroke-nums text { font: 700 8px/1 sans-serif; fill: var(--kp-shu); paint-order: stroke; stroke: var(--kp-paper); stroke-width: 2px; }

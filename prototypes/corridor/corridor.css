@@ -3584,9 +3584,8 @@ body.v-depth-layered .stroke-page[data-minimal='on'] {
  * card itself gave way to the whole screen (没入, 2026-08-24). No dress on
  * the sheet: no radius, no shadow, no mask — paper to every edge. */
 
-.stroke-page[data-minimal='on'][data-chrome='sleeping'] .stroke-nums {
-  display: none !important;
-}
+/* Stroke-order numbers answer to their own data-numbers toggle, never to the
+ * chrome: a toggled-on order stays painted while the controls sleep. */
 
 .stroke-missing-stage {
   display: grid;
