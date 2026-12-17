@@ -241,7 +241,20 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
   color: var(--kp-ai); font: 600 11px/1 inherit; cursor: pointer; white-space: nowrap;
 }
 .kp-smode-browse:hover { background: var(--kp-ai); color: #fbf7ee; border-color: var(--kp-ai); }
-.kp-search.has-smode { padding-left: 72px; }
+.kp-search-wrap .kp-search.has-smode {
+  flex: 1 1 0; width: 0; min-width: 0;
+  padding-inline: 10px 34px; border-radius: 0 5px 5px 0;
+}
+.kp-search-wrap .kp-smode-btn {
+  position: static; flex: none; min-width: 44px; height: 32px; border: 1px solid var(--kp-line-strong);
+  border-right: none; border-radius: 5px 0 0 5px;
+}
+.kp-search-wrap .kp-search-clr {
+  position: static; transform: none; flex: none; width: 32px; height: 32px;
+}
+.kp-search-wrap:has(.kp-search-clr:not(.is-hidden)) .kp-search.has-smode {
+  padding-right: 8px;
+}
 .kp-ac-guide-head { font: 700 10px/1.2 inherit; letter-spacing: 0.06em; text-transform: uppercase; color: var(--kp-ink-soft); padding: 6px 6px 4px; }
 .kp-ac-quick { display: flex; flex-wrap: wrap; gap: 5px; padding: 2px 6px 6px; }
 .kp-ac-qbtn {
@@ -387,7 +400,7 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
   background: linear-gradient(90deg, rgba(255,42,133,0.10), rgba(0,229,255,0.10));
 }
 .kp-pop-item.is-funky-opt:hover { border-color: #ff2a85; }
-.kp-btn-fs { min-width: 44px; flex-shrink: 0; padding: 0 8px !important; font-size: 14px !important; }
+.kp-btn.kp-btn-fs { min-width: 44px; flex-shrink: 0; justify-content: center; padding: 0 8px !important; font-size: 14px !important; }
 
 .kp-scalebar {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
@@ -2118,7 +2131,11 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
     padding: 12px calc(env(safe-area-inset-right, 0px) + 12px) calc(env(safe-area-inset-bottom, 0px) + 12px) calc(env(safe-area-inset-left, 0px) + 12px);
     border-radius: 14px 14px 0 0; gap: 9px;
   }
-  .kp-search.has-smode { padding-left: 56px; padding-right: 44px; min-width: 0; }
+  .kp-search-wrap .kp-search.has-smode {
+    padding-inline: 6px; font-size: 18px;
+  }
+  .kp-search-wrap .kp-kbd { display: none; }
+  .kp-search-wrap .kp-search-clr { width: 44px; height: 44px; }
   .kp-smode-btn {
     width: 54px; min-width: 54px; height: 44px; min-height: 44px;
     left: 0; top: 0; bottom: 0; padding: 0; justify-content: center; gap: 2px; font-size: 11px;
