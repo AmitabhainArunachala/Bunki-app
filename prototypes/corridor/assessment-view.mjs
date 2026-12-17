@@ -515,6 +515,26 @@ export function createAssessmentView(host) {
     if (sets.length) block.append(body);
     main.append(block);
   }
+  // Only the visible V2 library is authoritative. A catalog id can outlive
+  // a revision. Older results remain in history, without marking a new set.
+  function catalogProgress(entries, attempts) {
+    const byDigest = new Map(entries.filter(e => e.availability.ready && e.formSha256).map(e => [e.formSha256, e]));
+    const latest = new Map(), open = new Set();
+    for (const row of attempts) {
+      const ref = row.form;
+      const entry = byDigest.get(ref?.sha256);
+      if (!entry || ref.kind !== 'form' || ref.id !== entry.id || ref.revisionId !== 'assessment-form:' + ref.sha256) continue;
+      if (row.status === 'in-progress') open.add(entry);
+      if (row.status !== 'submitted' || !Number.isSafeInteger(row.endedAt)) continue;
+      const prior = latest.get(entry);
+      if (!prior || prior.endedAt <= row.endedAt) latest.set(entry, row);
+    }
+    return { latest, open };
+  }
+  function nextCatalogEntry(shown, progress) {
+    if (!progress.latest.size || progress.open.size) return null;
+    return shown.find(entry => entry.availability.ready && !progress.latest.has(entry)) || null;
+  }
   function renderCatalog(main) {
     const heading = node('h1', 'view-title', tx('JLPT 模試・練習', 'JLPT tests & practice')); heading.lang = host.english() ? 'en' : 'ja';
     main.append(heading);
@@ -533,12 +553,13 @@ export function createAssessmentView(host) {
       const last = node('span', 'exam-level-last');
       control.append(node('span', 'exam-level-name', value), tests, last, progress);
       const update = () => {
-        const count = catalog ? catalog.entries.filter(entry => entry.level === value && entry.availability.ready).length : null;
+        const available = catalog?.entries.filter(entry => entry.level === value && entry.availability.ready);
+        const count = available?.length ?? null;
         const mine = taken.filter(attempt => trackOf(attempt) === value);
-        const finished = mine.filter(attempt => attempt.status !== 'in-progress' && attempt.status !== 'abandoned');
+        const finished = mine.filter(attempt => attempt.status === 'submitted').sort((a, b) => a.endedAt - b.endedAt);
         const score = finished.at(-1) && host.selection(finished.at(-1).attemptId)?.score;
         control.dataset.last = score ? 'score' : mine.some(attempt => attempt.status === 'in-progress') ? 'in-progress' : 'none';
-        progress.style.setProperty('--done', String(count ? Math.min(1, new Set(finished.map(row => row.form.sha256)).size / count) : 0));
+        progress.style.setProperty('--done', String(count ? catalogProgress(available, mine).latest.size / count : 0));
         tests.textContent = count === null ? '' : tx(`テスト ${count} 本`, `${count} ${count === 1 ? 'test' : 'tests'}`);
         last.textContent = score ? tx(`前回 ${score.correct}/${score.totalItems}`, `last ${score.correct}/${score.totalItems}`)
           : mine.some(attempt => attempt.status === 'in-progress') ? tx('途中のテストあり', 'one in progress') : tx('まだ受けていません', 'not taken yet');
@@ -557,9 +578,9 @@ export function createAssessmentView(host) {
         ? tx('約60分', 'About 60 min') : tx('本番と同じ時間配分', 'Full exam timing'))); lengths.append(control);
     }
     main.append(lengths);
-    renderCatalogBody(main, taken, trackOf, updaters);
+    renderCatalogBody(main, taken, updaters);
   }
-  function renderCatalogBody(main, taken, trackOf, updaters) {
+  function renderCatalogBody(main, taken, updaters) {
     const generation = lifecycle;
     if (!catalog) {
       const status = node('p', 'exam-status', failed ? tx('問題\u4E00覧を読み込めませんでした。', 'Couldn’t load the tests.') : tx('読み込み中…', 'Loading tests…'));
@@ -575,7 +596,7 @@ export function createAssessmentView(host) {
         for (const update of updaters) update();
         if (retry) retry.remove();
         const fragment = document.createDocumentFragment();
-        renderCatalogBody(fragment, taken, trackOf, updaters);
+        renderCatalogBody(fragment, taken, updaters);
         status.replaceWith(fragment);
       };
       if (!failed && !loading) void loadCatalog();
@@ -586,9 +607,8 @@ export function createAssessmentView(host) {
     const sections = catalog.entries.filter(entry => entry.level === level && entry.mode === 'section' && !isOfficial(entry));
     const levelChecked = catalog.entries.some(entry => entry.level === level && entry.mode !== 'written' && !isOfficial(entry));
     // the one primary: only when this learner has already finished a test at this level, the first ready test they have not finished
-    const doneIds = new Set(taken.filter(attempt => attempt.status !== 'in-progress' && attempt.status !== 'abandoned').map(attempt => attempt.form?.formId));
-    const next = taken.some(attempt => trackOf(attempt) === level && doneIds.has(attempt.form?.formId))
-      ? [...written, ...entries, ...sections].find(entry => entry.availability.ready && !doneIds.has(entry.id)) : null;
+    const recordsHere = catalogProgress(catalog.entries.filter(entry => entry.level === level && !isOfficial(entry)), taken);
+    const next = nextCatalogEntry([...written, ...entries, ...sections], recordsHere);
     if (next) {
       const go = button(tx(`次のテスト：${titleOf(next)}`, `Next test: ${titleOf(next)}`), null, () => { confirmation = { kind: 'start', entry: next }; refresh(); }, 'take exam-next');
       go.dataset.examNext = next.id; go.disabled = host.pending(); main.append(go);
@@ -597,7 +617,7 @@ export function createAssessmentView(host) {
     const group = (cls, ja, en, jaAlone, list) => {
       const sheet = node('section', cls); const body = node('div', 'exam-sheet-body');
       sheet.append(sectionHeading(ja, en, jaAlone), body);
-      for (const entry of list) { renderCard(body, entry); shown.push(entry); }
+      for (const entry of list) { renderCard(body, entry, recordsHere); shown.push(entry); }
       main.append(sheet); return sheet;
     };
     if (written.length) group('exam-written', '筆記テスト', 'Written tests', '筆記テスト', written).dataset.examWritten = level;
@@ -692,11 +712,10 @@ export function createAssessmentView(host) {
     main.append(card);
   }
   // one row per test: its name, one quiet line (questions, minutes, sections), and at the right what you did last
-  function renderCard(main, entry) {
+  function renderCard(main, entry, recordsHere) {
     const card = node('article', 'exam-form'); card.dataset.examForm = entry.id;
-    const mine = (host.library()?.attempts || []).filter(attempt => attempt.form?.formId === entry.id);
-    const finished = mine.filter(attempt => attempt.status !== 'in-progress' && attempt.status !== 'abandoned');
-    const score = finished.length ? host.selection(finished.at(-1).attemptId)?.score : null;
+    const finished = recordsHere?.open.has(entry) ? null : recordsHere?.latest.get(entry);
+    const score = finished ? host.selection(finished.attemptId)?.score : null;
     const skills = Object.entries(SKILLS).filter(([skill]) => Number(entry.skillCounts?.[skill]) > 0).map(([, labels]) => tx(...labels)).join(' · ');
     // what kind of sitting this is leads the line, as each card said before the night: timed like the real exam (its
     // papers), or practice that is not a mock test (machine-checked sets)
@@ -708,7 +727,7 @@ export function createAssessmentView(host) {
     const start = ready ? button('', null, () => { confirmation = { kind: 'start', entry }; refresh(); }, 'exam-row') : node('div', 'exam-row');
     start.append(node('span', 'exam-row-title', titleOf(entry)), node('span', 'exam-row-line', lineText));
     const aside = score ? `${score.correct}/${score.totalItems}`
-      : mine.some(attempt => attempt.status === 'in-progress') ? tx('途中', 'In progress')
+      : recordsHere?.open.has(entry) ? tx('途中', 'In progress')
         : ready ? '' : hasListening(entry) ? tx('問題と音声を確認中', 'Question and audio review in progress')
           : tx('問題を確認中', 'Question review in progress');
     if (aside) start.append(node('span', 'exam-row-aside', aside));
