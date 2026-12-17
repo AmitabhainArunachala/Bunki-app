@@ -69,18 +69,22 @@ function expandIterationMarks(text) {
   return out;
 }
 
+const INVISIBLE_OR_COMBINING = /[\p{Cf}\p{Mn}\u00AD\u034F\u115F\u1160\u17B4\u17B5\u3164\uFFA0]/gu;
+const STRICT_REJECT = /[\p{Cf}\p{Mn}\u00AD\u034F\u115F\u1160\u17B4\u17B5\u3164\uFFA0｜|ゝゞヽヾ]/u;
+
 /** Strict kana normalization used only to prove clean ownership of a phonetic parenthetical. */
 function strictKana(value) {
-  const raw = String(value || '');
-  if (/[\p{Cf}｜|ゝゞヽヾ]/u.test(raw)) return '';
-  return toHiragana(raw.normalize('NFKC').replace(/[・\s]/gu, ''));
+  const nfc = String(value || '').normalize('NFC');
+  if (STRICT_REJECT.test(nfc)) return '';
+  return toHiragana(nfc.normalize('NFKC').replace(/[・\s]/gu, ''));
 }
 
 /** Comparison-copy-only defensive kana normalization (never written back to rendered/stored text). */
 export function compareKana(value) {
   const cleaned = String(value || '')
     .normalize('NFKC')
-    .replace(/[\p{Cf}・\s]/gu, '');
+    .replace(INVISIBLE_OR_COMBINING, '')
+    .replace(/[・\s]/gu, '');
   return expandIterationMarks(toHiragana(cleaned));
 }
 
@@ -278,7 +282,9 @@ export function findNoteOwners(tokens, hidden = new Set(), answers = []) {
       if (
         (unread && !whole && parts.some((p) => KANA_ONLY.test(p))) ||
         sounds.some((x) => parts.some((p) =>
-          p === x || (x.length > 1 && (!whole || KANA_ONLY.test(p)) && readingStandsIn(x, p))))
+          p === x ||
+          (!whole && readingStandsIn(x, p)) ||
+          (x.length > 1 && KANA_ONLY.test(p) && readingStandsIn(x, p))))
       ) {
         residual.push([from, to]);
       }
@@ -413,6 +419,10 @@ export function planSafeClozePrompt(tokens, maskedOrPredicate, answers = [], opt
     masked.push(isHidden);
     if (isHidden) hidden.add(i);
   }
+  const blankTarget = opts.blankTarget !== false;
+  if (!hidden.size) {
+    return { safe: false, withhold: true, cells: null, proven: [], suspected: [], residual: [], suppressedAnnotationIndices: new Set(), annotationIndices: new Set() };
+  }
   const cleanAnswers = Array.isArray(answers) ? answers.filter((x) => typeof x === 'string' && x.trim()) : [];
   const { proven, suspected, residual } = findNoteOwners(tokens, hidden, cleanAnswers);
 
@@ -431,9 +441,25 @@ export function planSafeClozePrompt(tokens, maskedOrPredicate, answers = [], opt
     return { safe: false, withhold: true, cells: null, proven, suspected, residual, suppressedAnnotationIndices, annotationIndices };
   }
 
-  const cells = planCloze(surfaces, masked, proven, { blankTarget: opts.blankTarget });
+  const cells = planCloze(surfaces, masked, proven, { blankTarget });
   if (!cells) {
     return { safe: false, withhold: true, cells: null, proven, suspected, residual, suppressedAnnotationIndices, annotationIndices };
+  }
+
+  // When blankTarget is false (reading probe), each target token's planned surface stays visible.
+  // Withhold if any rendered target surface lacks kanji (printed in kana) or directly exposes an asked reading.
+  if (!blankTarget) {
+    const sounds = [...new Set([
+      ...[...hidden].map((i) => tokens[i]?.r),
+      ...cleanAnswers,
+    ].map(compareKana).filter((x) => HAS_KANA.test(x)))];
+    for (const i of hidden) {
+      const rendered = cells[i].filter((part) => typeof part === 'string').join('');
+      const norm = compareKana(rendered);
+      if (!rendered || !HAN.test(rendered) || sounds.some((x) => norm === x || readingStandsIn(x, norm))) {
+        return { safe: false, withhold: true, cells: null, proven, suspected, residual: [[i, i + 1]], suppressedAnnotationIndices, annotationIndices };
+      }
+    }
   }
 
   cells.forEach((cell, i) => {

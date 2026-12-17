@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import process from 'node:process';
+import { URL } from 'node:url';
 import vm from 'node:vm';
 
 import { corridorDeclarations } from './corridor-declarations.mjs';
@@ -285,6 +287,9 @@ test('planSafeClozePrompt withholds all defensive leak patterns without mutating
     ['lenticular bracket with equals 2-kana', [{ s: '海', r: 'うみ' }, { s: '【うみ=sea】' }], ['うみ']],
     ['lenticular bracket with equals 1-kana', [{ s: '木', r: 'き' }, { s: '【き=tree】' }], ['き']],
     ['combining dakuten in lenticular', [{ s: '新聞', r: 'しんぶん' }, { s: '【しんふ\u3099ん】' }], ['しんぶん']],
+    ['reading after label inside lenticular (1-kana)', [{ s: '木', r: 'き' }, { s: '【読みはきです】' }, { s: 'を' }], ['き']],
+    ['variation selector U+FE0F inside reading', [{ s: '新聞', r: 'しんぶん' }, { s: '（しん\uFE0Fぶん）' }, { s: 'を' }], ['しんぶん']],
+    ['combining grapheme joiner U+034F inside reading', [{ s: '新聞', r: 'しんぶん' }, { s: '（しん\u034Fぶん）' }, { s: 'を' }], ['しんぶん']],
     ['digit compound reading bracket', [{ s: '2026', r: '' }, { s: '年', r: 'ねん' }, { s: '大会', r: 'たいかい' }, { s: '（2026ねんたいかい）', r: '' }], ['ねん']],
     ['asymmetric long vowel ー leak', [{ s: '東京', r: 'とうきょう' }, { s: '【トーキョー】' }], ['とうきょう']],
     ['hidden unread kanji near kana note', [{ s: '難読', r: '' }, { s: '（なんどく）' }], []],
@@ -391,4 +396,55 @@ test('wired corridor.js Review, Learn, reading probe, and voice-layer guard all 
   const learn2 = wired2.context.learnStageFace([item2]);
   assert.equal(learn2.parts, undefined);
   assert.equal(learn2.label, '年');
+
+  // 3. Reading probe printed in kana ({ s: 'がっこう', b: '学校', r: 'がっこう', c: true }) and lookup variant lacking exact b must withhold.
+  const kanaProbeTokens = [
+    { s: 'がっこう', b: '学校', r: 'がっこう', c: true },
+    { s: 'へ行く。', b: '行く', r: 'いく', c: false },
+  ];
+  const kanaProbePlan = planSafeClozePrompt(kanaProbeTokens, [true, false], ['がっこう'], { blankTarget: false });
+  assert.equal(kanaProbePlan.withhold, true, 'reading probe printing target in kana must withhold');
+  const kanaProbeNode = new FakeNode('', 1, 'probe-context');
+  context.renderSentenceTokens(kanaProbeNode, kanaProbeTokens, {
+    targetId: '学校',
+    hideReadingAnnotations: true,
+    answerReadings: ['がっこう'],
+  });
+  assert.equal(kanaProbeNode.dataset.clozeWithheld, '1');
+  assert.equal(kanaProbeNode.textContent, '');
+
+  // Lookup variant without exact b: matching via surface keeps safe kanji and suppresses owned reading, while unmatched/kana-only variant withholds.
+  const noBaseSafe = [
+    { s: '学校', r: 'がっこう', c: true },
+    { s: '（がっこう）', r: '', c: false },
+    { s: 'へ行く。', r: '', c: false },
+  ];
+  const noBaseProbeNode = new FakeNode('', 1, 'probe-context');
+  context.renderSentenceTokens(noBaseProbeNode, noBaseSafe, {
+    targetId: '学校',
+    hideReadingAnnotations: true,
+    answerReadings: ['がっこう'],
+  });
+  assert.equal(noBaseProbeNode.dataset.clozeWithheld, undefined);
+  assert.equal(noBaseProbeNode.textContent, '学校へ行く。');
+
+  const unmatchedVariant = [
+    { s: '子ども', r: 'こども', c: true },
+    { s: '（こども）', r: '', c: false },
+    { s: 'が遊ぶ。', r: '', c: false },
+  ];
+  const unmatchedProbePlan = planSafeClozePrompt(unmatchedVariant, [false, false, false], ['こども'], { blankTarget: false });
+  assert.equal(unmatchedProbePlan.withhold, true, 'zero matched targets in reading probe must withhold');
+
+  // 4. Odd repetition fallback in corridor.js: when takenContext is unsafe and findExamples provides a safe cloze,
+  // clozeWithheld must reset to false so first draw and subsequent redraw both render the safe cloze consistently.
+  const corridorSrc = readFileSync(new URL('../prototypes/corridor/corridor.js', import.meta.url), 'utf8');
+  assert.match(
+    corridorSrc,
+    /if \(!cloze && inSentence\) \{\s*cloze = findExamples\(item\.id, 4, null, matches\)\.find\(safeCloze\) \|\| null;\s*if \(cloze\) clozeWithheld = false;\s*\}/u,
+  );
+  assert.match(
+    corridorSrc,
+    /if \(!rv\.revealed && !safeCloze\(cloze\)\) \{\s*clozeWithheld = true;\s*cloze = null;\s*\}/u,
+  );
 });
