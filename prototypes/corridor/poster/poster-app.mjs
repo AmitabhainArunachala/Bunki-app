@@ -209,7 +209,7 @@ export async function mountKanjiPoster(host) {
             <div class="kp-pop is-hidden" data-el="pop-scope"></div>
           </div>
 
-          <button type="button" class="kp-btn kp-btn-fs" data-act="toggle-fullscreen" data-el="btn-fs" title="Edge-to-Edge Fullscreen Wall (Shift+F)">⛶</button>
+          <button type="button" class="kp-btn kp-btn-fs" data-act="toggle-fullscreen" data-el="btn-fs" aria-label="Fullscreen Wall" title="Edge-to-Edge Fullscreen Wall (Shift+F)">⛶</button>
         </div>
       </div>
 
@@ -3703,6 +3703,8 @@ export async function mountKanjiPoster(host) {
       const it = data.byChar.get(state.selectedChar);
       const targetText = it?.isFlagship && it.flagshipWord ? it.flagshipWord : state.selectedChar;
       const snap = captureWallSnapshot();
+      // A WebKit tap need not put the button in document.activeElement.
+      snap.focusedAct = 'open-living';
       host.openLivingWorld(targetText, () => {
         if (state.open) restoreWallSnapshot(snap);
       });

@@ -149,6 +149,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   const tx = host.tx || ((ja, en) => en);
   const dialog = document.createElement('dialog');
   dialog.className = 'lw-dialog';
+  dialog.lang = tx('ja', 'en');
   dialog.dataset.theme = entry.hasScene ? 'night' : (woodblock ? 'day' : 'night');
   dialog.setAttribute('aria-label', tx(`${entry.term}の世界`, `${entry.term} · Living Kanji World`));
 
@@ -290,7 +291,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       <!-- VIEW 3: PRACTICE (CLEAN 3-STEP FLOW -> REAL BUNKI FSRS-6 SYNC!) -->
       <div class="lw-pane lw-hidden" data-pane="master">
         <div class="lw-master">
-          <div class="lw-step-rail" data-el="step-rail" role="tablist">
+          <div class="lw-step-rail" data-el="step-rail" role="group" aria-label="${tx('練習の順序', 'Practice steps')}">
             <button type="button" class="lw-sbtn is-active" data-step="1">${tx('1 · 組み立て', '1 · Build')}</button>
             <span style="opacity:.3">→</span>
             <button type="button" class="lw-sbtn" data-step="2">${tx('2 · 文', '2 · Read')}</button>
@@ -358,7 +359,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
           <!-- Settled Result + Real Bunki FSRS-6 Sync (ONLY reachable after genuine Step 3 recall!) -->
           <div class="lw-spanel lw-hidden" data-spanel="4">
             <div class="lw-skicker">Complete · Settled Into Plain Print</div>
-            <div style="font:600 44px/1.1 var(--lw-serif);margin:6px 0" data-el="s4-word" lang="ja"></div>
+            <div style="font:600 44px/1.1 var(--lw-serif);margin:6px 0" data-el="s4-word" tabindex="-1" lang="ja"></div>
             <p class="lw-fb" data-el="s4-summary"></p>
             <div class="lw-fsrs-card">
               <span class="lw-fsrs-badge" data-el="s4-fsrs-badge">Bunki FSRS-6 Schedule</span>
@@ -582,6 +583,9 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     syncWoodLabel();
     resizeAll();
     $('.lw-body').scrollTop = 0;
+    if (view !== 'master' && dialog.open) {
+      dialog.querySelector('.lw-tab.is-active')?.focus({ preventScroll: true });
+    }
   }
 
   function switchEntry(newText, keepView = null, { pushHistory = true, anchor = null } = {}) {
@@ -872,6 +876,18 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     return safe.includes(targetTerm) ? safe.replace(targetTerm, targetHtml) : safe;
   }
 
+  // The old pane can disappear under a tap, leaving the page behind the
+  // dialog focused. Land synchronously, without a timer stealing focus later.
+  function landInPractice() {
+    if (!alive || view !== 'master') return;
+    const target = step === 4 ? el('s4-word')
+      : step === 3 && isJudged() ? el('s3-input')
+        : dialog.querySelector('.lw-sbtn.is-active');
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'nearest' });
+  }
+
   function enterStep(s) {
     lessonVisit += 1;
     clearVoiceStatus();
@@ -909,7 +925,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
         const here = cur;
         renderIndexCheck(el, here, indexComparison(here, host), tx,
           () => alive && cur === here && view === 'master' && step === 1);
-        syncTargets(); resizeAll();
+        syncTargets(); resizeAll(); landInPractice();
         return;
       }
       const bgl = inkOnly ? null : ensureBuildGL();
@@ -1053,13 +1069,13 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       chipsBox.innerHTML = '';
       chipsBox.classList.add('lw-hidden');
       if (judged && s3ChoicesGiven()) renderS3Choices();
-      if (judged) setTimeout(() => { try { inp.focus(); } catch { /* ignore */ } }, 90);
     } else if (step === 4) {
       void renderSettledAndSyncFsrs();
     }
 
     syncTargets();
     resizeAll();
+    landInPractice();
   }
 
   // Asking for the choices is help that shows the answer. The exposure is recorded first, in the scheduler's own

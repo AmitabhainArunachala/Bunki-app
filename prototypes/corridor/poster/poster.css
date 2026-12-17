@@ -387,7 +387,7 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
   background: linear-gradient(90deg, rgba(255,42,133,0.10), rgba(0,229,255,0.10));
 }
 .kp-pop-item.is-funky-opt:hover { border-color: #ff2a85; }
-.kp-btn-fs { padding: 0 8px !important; font-size: 14px !important; }
+.kp-btn-fs { min-width: 44px; flex-shrink: 0; padding: 0 8px !important; font-size: 14px !important; }
 
 .kp-scalebar {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;

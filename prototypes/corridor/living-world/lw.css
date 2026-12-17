@@ -700,3 +700,36 @@ html[data-lens-open] #bunki-prototype-root .pl-rail {
 .lw-bframe.lw-intact ~ .lw-bmean { max-width: 27ch; line-height: 1.6; }
 .lw-bframe.lw-intact ~ .lw-fb { line-height: 1.65; }
 .lw-dialog .lw-cbtn:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+/* Give hands and keyboard users the same reachable controls. */
+.lw-dialog button { min-height: 44px; min-width: 44px; touch-action: manipulation; }
+.lw-dialog button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.lw-dialog .lw-tab:not(.is-active), .lw-dialog .lw-sbtn:not(.is-active) { opacity: 0.82; }
+.lw-dialog .lw-back .lw-ja, .lw-dialog[lang="ja"] :is(.lw-tab,.lw-sbtn,.lw-back,.lw-link-btn,.lw-pill,.lw-cta,.lw-cta-ink,.lw-part) { font-size: max(18px, 1em); }
+.lw-dialog .lw-sbtn { white-space: nowrap; }
+.lw-dialog .lw-step-rail { max-width: 100%; }
+.lw-dialog [data-el="s4-word"] { overflow-wrap: anywhere; }
+.lw-dialog .lw-drawer-head .lw-ja { white-space: nowrap; }
+@media (max-width: 780px) {
+  .lw-dialog .lw-tool, .lw-dialog .lw-back { height: auto; }
+  .lw-dialog .lw-back { padding: 0 7px; max-width: 70px; }
+  .lw-dialog .lw-tools { gap: 4px; }
+  .lw-dialog .lw-tabs { gap: 2px; padding: 0 3px; }
+  .lw-dialog .lw-tab { font-size: 13px; padding: 0 6px; }
+  .lw-dialog .lw-sep { display: none; }
+  .lw-dialog .lw-sbtn { padding: 0 8px; }
+  .lw-dialog .lw-step-rail { gap: 3px; padding: 0 5px; }
+  .lw-dialog .lw-step-rail > span { display: none; }
+}
+@media (max-width: 374px), (max-width: 28em) and (orientation: landscape) {
+  .lw-bar:has(.lw-tab[data-view="scene"]:not(.lw-hidden)) {
+    display: grid; grid-template-columns: 1fr auto;
+  }
+  .lw-bar:has(.lw-tab[data-view="scene"]:not(.lw-hidden)) .lw-tabs {
+    grid-area: 2 / 1 / 3 / 3;
+    justify-self: center;
+  }
+  .lw-dialog .lw-sbtn { padding: 0 6px; }
+  .lw-dialog .lw-tab { padding: 0 5px; }
+  .lw-dialog .lw-back { max-width: 62px; }
+}
