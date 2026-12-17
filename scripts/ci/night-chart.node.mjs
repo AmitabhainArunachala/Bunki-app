@@ -136,3 +136,27 @@ test('the central word and native close target remain when narrow branches take 
   assert.ok(cx-span/2>=48 && cx+span/2<=width-72);
  }
 });
+
+test('Selected phone stars yield only to their live word group, which gives back the keyboard on exit',()=>{
+ const {doc,ui,star,S,W,chart,sync,api}=arrange();
+ doc.createElementNS=(ns,t)=>doc.createElement(t);
+ Object.assign(star,{sel:3,selA:1,diveZ:0,fzS:0,far:false,
+   sx:{3:190},sy:{3:390},cs:{3:76},dx:{3:0},dy:{3:0},
+   lay:{k:3,cs:70,items:[{wi:0}]},places:[{k:3}]});
+ sync();
+ assert.equal(chart.fanned?.lay,star.lay);
+ assert.equal(ui.dataset.starWords,'on');
+ const word=one(ui,'nc-star-word');
+ assert.match(word.textContent,/水木/u);
+ for(const key of ['Enter',' '])assert.equal(chart.key({key,composedPath:()=>[word,ui]}),true);
+ assert.equal(chart.key({key:'Escape',composedPath:()=>[word,ui]}),false);
+ assert.equal(chart.forked,null);
+ api.wall.mode=()=>'open';sync();assert.equal(chart.fanned,null);
+ assert.ok(one(ui,'nc-star-words').hidden);
+ api.wall.mode=()=>'';sync();assert.equal(chart.fanned?.k,3);
+ W.web.isOpen=()=>true;sync();assert.equal(chart.fanned,null);
+ W.web.isOpen=()=>false;S.paused=true;sync();assert.equal(chart.fanned,null);
+ S.paused=false;sync();assert.equal(chart.fanned?.k,3);
+ star.sel=-1;sync();assert.ok(!ui.dataset.starWords);assert.equal(chart.fanned,null);
+ chart.destroy();assert.equal(ui.children.length,0);assert.ok(!ui.dataset.starWords);
+});

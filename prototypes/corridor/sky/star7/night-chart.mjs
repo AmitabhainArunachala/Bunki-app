@@ -6,6 +6,7 @@ import { engrave } from './chart-engraving.mjs';
 import { nightInk } from './chart-ink.mjs';
 import { makeChartShelf } from './chart-shelf.mjs';
 import { makeNightIndex } from './night-index.mjs';
+import { makeStarWords } from './star-words.mjs';
 import { makeWordInlay } from './word-inlay.mjs';
 
 const OVERVIEW = 0.92; // how far st.fzS has settled before the seals may stand
@@ -40,7 +41,7 @@ export function installNightChart(api) {
   const words = ja ? JA : EN;
   const out = [0, 0, 0];
   let tried = false, gone = false;
-  let index = null, view = null, inlay = null, intro = null;
+  let index = null, view = null, inlay = null, companion = null, intro = null;
   let back = null; // W's one-use bookmark of the view before the last choice
   let lastSel = -1;
   let drawnState = '', drawnSeat = '';
@@ -180,6 +181,7 @@ export function installNightChart(api) {
       if (!index) return;
       view = build();
       inlay = makeWordInlay({ W, S, ui, index, ja });
+      companion = makeStarWords({ W, S, ui, index, ja });
     }
     const st = W.star;
     if (st.sel !== lastSel) {
@@ -192,6 +194,7 @@ export function installNightChart(api) {
     if (live) {
       if (ui.dataset.wordBranches !== 'on') ui.dataset.wordBranches = 'on';
     } else if (ui.dataset.wordBranches !== undefined) delete ui.dataset.wordBranches;
+    chart.fanned = companion.sync(allowed && !live && !S.paused && W.ready && st.ok) ?? null;
     if (!shown()) return hide();
 
     const overview = !!st.far && st.fzS >= OVERVIEW;
@@ -220,6 +223,7 @@ export function installNightChart(api) {
   const chart = {
     ready: false,
     forked: null,
+    fanned: null,
     sync() {
       if (gone) return;
       if (S.dead) {
@@ -230,7 +234,9 @@ export function installNightChart(api) {
         draw();
       } catch {
         try { inlay?.sync(false); } catch { /* ignore */ }
+        try { companion?.sync(false); } catch { /* ignore */ }
         chart.forked = null;
+        chart.fanned = null;
         if (ui.dataset.wordBranches !== undefined) delete ui.dataset.wordBranches;
         hide(); // the sky goes on without its chart
       }
@@ -241,7 +247,8 @@ export function installNightChart(api) {
       if (view.shelf.dialog.open) return true;
       if (e.isComposing || e.keyCode === 229) return false;
       const path = e.composedPath?.() ?? [];
-      if (e.key === 'Enter' || e.key === ' ') return path.includes(view.root) || !!inlay?.contains(path[0]);
+      if (e.key === 'Enter' || e.key === ' ') return path.includes(view.root)
+        || !!inlay?.contains(path[0]) || !!companion?.contains(path[0]);
       if (e.key !== 'Escape' || !back || !shown()) return false;
       if (path[0]?.isContentEditable || FIELD.test(path[0]?.tagName)) return false;
       goBack();
@@ -252,8 +259,10 @@ export function installNightChart(api) {
       gone = true;
       chart.ready = false;
       chart.forked = null;
+      chart.fanned = null;
       try { inlay?.destroy(); } catch { /* ignore */ }
-      inlay = null;
+      try { companion?.destroy(); } catch { /* ignore */ }
+      inlay = companion = null;
       if (ui.dataset.wordBranches !== undefined) delete ui.dataset.wordBranches;
       view?.shelf.destroy();
       view?.root.remove();
