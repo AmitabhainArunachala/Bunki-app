@@ -384,7 +384,11 @@ try {
     };
     const allowedRoots = [join(homedir(), '.dharma')];
     if (process.env.CI && process.env.RUNNER_TEMP) allowedRoots.push(process.env.RUNNER_TEMP);
+    // A checkout may itself sit on a build shelf; nothing under one is a place the builder must refuse.
+    const onShelf = (candidate) =>
+      /^\/Volumes\/[^/]+\/bunki-builds(?:\/|$)/u.test(canonical(candidate));
     const underAllowedRoot = (candidate) =>
+      onShelf(candidate) ||
       allowedRoots.some((root) => {
         const path = relative(canonical(root), canonical(candidate));
         return path === '' || (!path.startsWith(`..${sep}`) && path !== '..' && !isAbsolute(path));

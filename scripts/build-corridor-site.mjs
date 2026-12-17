@@ -61,15 +61,23 @@ const sourceInputs = (files, modules) =>
     ...modules.map((module) => ({ path: module.path, sha256: digest(module.bytes) })),
   ].sort(inputOrder);
 
-let staging;
+let staging, parentAtStart, stagingAtStart;
+/** Whether `path` is still the very folder it was: a disk unmounted or swapped meanwhile leaves another one, or none. */
+const sameFolder = (path, then) => {
+  const now = then && lstatSync(path, { throwIfNoEntry: false });
+  return Boolean(now?.isDirectory() && now.dev === then.dev && now.ino === then.ino);
+};
 try {
   const destination = canonicalDestination(output);
   // The disk that counts is the one the build is written to.
   let disk = destination;
   while (!existsSync(disk)) disk = dirname(disk);
+  const diskDevice = statSync(disk).dev;
   const space = statfsSync(disk);
   if (!process.env.CI && space.bavail * space.bsize < 8 * 1024 ** 3)
-    throw new Error('Disk guard: local builds require at least 8 GiB available on the disk they write to.');
+    throw new Error(
+      'Disk guard: local builds require at least 8 GiB available on the disk they write to.',
+    );
   if (inside(realpathSync(repo), destination)) {
     throw new Error(
       'Build output must be outside the checkout; use ~/.dharma/ locally or RUNNER_TEMP in CI.',
@@ -81,7 +89,12 @@ try {
   // beforehand and owned by whoever builds (John, 2026-12-17: use the external drive). Anywhere else there is refused.
   const shelf = /^\/Volumes\/[^/]+\/bunki-builds(?=\/.)/u.exec(destination)?.[0];
   const made = shelf && lstatSync(shelf, { throwIfNoEntry: false });
-  if (!process.env.CI && made?.isDirectory() && made.uid === process.getuid() && made.dev !== statSync('/').dev)
+  if (
+    !process.env.CI &&
+    made?.isDirectory() &&
+    made.uid === process.getuid() &&
+    made.dev !== statSync('/').dev
+  )
     allowedRoots.push(shelf);
   if (!allowedRoots.some((path) => inside(canonicalDestination(path), destination))) {
     throw new Error('Build output must be under ~/.dharma or CI RUNNER_TEMP.');
@@ -203,7 +216,11 @@ try {
   if (new Set(inputs.map((file) => file.path)).size !== inputs.length)
     throw new Error('Duplicate runtime asset path');
   mkdirSync(dirname(output), { recursive: true });
+  parentAtStart = lstatSync(realpathSync(dirname(output)));
+  if (parentAtStart.dev !== diskDevice)
+    throw new Error('The disk for the build output changed before assembly. Nothing was written.');
   staging = mkdtempSync(join(dirname(output), '.kairo-stage-'));
+  stagingAtStart = lstatSync(staging);
   for (const file of inputs) {
     const destination = join(staging, file.path);
     mkdirSync(dirname(destination), { recursive: true });
@@ -265,6 +282,13 @@ try {
   writeFileSync(join(staging, 'build-identity.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   if (existsSync(output))
     throw new Error('Output appeared during assembly; refusing to replace it.');
+  if (
+    !sameFolder(realpathSync(dirname(output)), parentAtStart) ||
+    !sameFolder(staging, stagingAtStart)
+  )
+    throw new Error(
+      'The disk for the build output changed during assembly; nothing was put in place.',
+    );
   renameSync(staging, output);
   staging = undefined;
   console.log(
@@ -285,5 +309,7 @@ try {
   console.error(error.message);
   process.exitCode = 1;
 } finally {
-  if (staging) rmSync(staging, { recursive: true, force: true });
+  // Only the folder this run made is ever removed.
+  if (staging && sameFolder(staging, stagingAtStart))
+    rmSync(staging, { recursive: true, force: true });
 }
