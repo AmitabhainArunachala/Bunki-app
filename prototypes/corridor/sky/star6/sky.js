@@ -172,15 +172,52 @@
   float band(float x,float w,float fringe) {
     return 1.-smoothstep(w-fringe,w+fringe,abs(x));
   }
+  // The Kamo is one continuous plane. A ray that crosses it before
+  // reaching a parcel sees the same parcel in the opposite elevation.
+  const float WATER_Y = -948.;
+  float returnHeight(float y) {
+    return WATER_Y + abs(y-WATER_Y);
+  }
+  vec3 riverLight(vec3 d) {
+    if (d.y>=-.025 || uEye.y<=WATER_Y) return vec3(0.);
+    float t=(WATER_Y-uEye.y)/d.y;
+    if (t>15900.) return vec3(0.);
+    vec2 xz=uEye.xz+d.xz*t;
+    // Long current streaks and a broken crosswind share the same hit.
+    // Their phase is continuous across the seam and under a reversal.
+    float broad=vn(xz*vec2(.004,.009)+vec2(uT*.22,0.));
+    float depth=length(xz);
+    float delta=clamp(t/(max(uF,220.)*-d.y),0.,350.);
+    float detail=1.-smoothstep(31.,116.,delta);
+    float l=sin(.069*depth+5.7*broad-1.13*uT);
+    float s=sin(.152*depth+.015*xz.x+3.2*broad+1.78*uT);
+    return vec3((broad-.5)*.92+.53*l*detail,.74*l+.45*s*detail,
+      .34+.36*broad+.28*smoothstep(.33,.98,l)*detail);
+  }
+  vec2 onWater(vec2 p,float r,vec3 wave) {
+    float depth=clamp(WATER_Y-p.y,0.,870.);
+    float reach=depth/(depth+196.);
+    return vec2(p.x+wave.x*(26.*reach)/(TAU_TOWN*r),
+      returnHeight(p.y)+wave.y*(51.*reach));
+  }
+  vec3 onBank(vec3 paint,vec3 deep,float y,vec3 wave) {
+    float night=1.-smoothstep(WATER_Y-9.,WATER_Y+5.,y);
+    float depth=max(0.,WATER_Y-y);
+    float flame=wave.z*(.22+.78*exp(-depth*.00197));
+    return mix(paint,deep*(1.-flame*.72)+paint*flame,night);
+  }
   // The narrow close-shuttered tower stands clear of the lower machiya.
   // Its spire and bells are a continuous part of the same bearing.
-  vec3 tower(vec3 lit,vec3 d,vec3 ink,vec3 mist,vec3 fire) {
+  vec3 tower(vec3 lit,vec3 d,vec3 ink,vec3 mist,vec3 fire,vec3 wave) {
     vec2 p=townArc(d,8790.);
+    vec3 old=lit;
+    float floorY=p.y;
+    p=onWater(p,8790.,wave);
     float s=p.x*17.;
     float district=h12(vec2(mod(floor(s+.45),17.),.37));
     float x=(fract(s+.45)-.5)*(TAU_TOWN*8790./17.);
     if (abs(x)>690. || p.y<-1720. || p.y>360.) return lit;
-    float y=p.y+1090.+district*280.;
+    float y=p.y+1008.+district*200.;
     // Gate the number of storeys on a single parcel, not the camera.
     float summit=district>.57?3.:5.;
     float rise=(5.-summit)*171.;
@@ -222,8 +259,9 @@
     y+=rise;
     float finial=band(x,7.,a)*band(y-1080.,175.,a);
     float discs=band(x,max(8.,40.-.069*(y-950.)),a)*band(y-1051.,99.,a)*band(mod(y,24.)-12.,6.,a);
-    return mix(lit,ink+fire*.36,max(finial,discs))+
+    lit=mix(lit,ink+fire*.36,max(finial,discs))+
       fire*.57*exp(-length(vec2(x,y-1256.))*.045);
+    return onBank(lit,old,floorY,wave);
   }
   vec3 townBelow(vec3 color,vec3 d,float keep,float brush) {
     if (keep < 0.001 || d.y > 0.07 || d.y < -0.74) return color;
@@ -247,12 +285,33 @@
       vec3 rock = mix(uC2,blue,.35-.26*k)+ember*.09*cityLight+uC1*(.18*brush);
       lit = mix(lit,rock,rise*(.47+.25*k));
     }
+    vec3 wave=riverLight(d);
+    vec3 deep=ink+blue*(.12+.23*wave.z);
     // Looking down through the gaps in three streets. Curved tile lips,
     // shutters and lit paper are deliberately a different value at each distance.
     for (int j=0; j<3; ++j) {
       float k=float(j);
       float radius=j==0?10300.:(j==1?8120.:6240.);
       vec2 p=townArc(d,radius);
+      float floorY=p.y;
+      p=onWater(p,radius,wave);
+      if (j==0) {
+        // Stone embankment at the foot of the far timber houses. A loose
+        // stand of trees breaks the roof line between the stations.
+        float hill=vnp(vec2(p.x*44.,3.4),44.);
+        float trees=vnp(vec2(p.x*301.,6.1),301.);
+        float height=p.y-WATER_Y;
+        float crowns=48.+104.*hill+103.*trees;
+        float wood=1.-smoothstep(crowns-9.,crowns+9.,height);
+        float wall=1.-smoothstep(34.,46.,height);
+        vec3 bank=mix(ink,blue,.21+.22*trees+.1*hill);
+        bank=mix(bank,ink+blue*.56,wall);
+        bank+=blue*.46*band(height-37.,4.,6.);
+        float poll=band(fract(p.x*291.)-.5,.048,.046);
+        bank+=ember*poll*band(height-55.,11.,6.)*(.34+.66*hill);
+        lit=mix(lit,bank,wood);
+        lit=onBank(lit,deep,floorY,wave);
+      }
       // One distant street, a lower terrace, then timber riverside houses.
       float count=j==0?433.:(j==1?237.:111.);
       float cell=p.x*count+0.17*k;
@@ -260,20 +319,21 @@
       float x=(fract(cell)-.5)*2.;
       float ax=abs(x);
       float size=radius*TAU_TOWN/count;
-      float water=j==0?-1770.:(j==1?-1230.:-917.);
+      float water=j==0?-1430.:(j==1?-1040.:-852.);
       float bottom=water+size*(.1+.3*seed.y);
       float floors=j==0?floor(seed.y*4.)+3.:(j==1?floor(seed.x*2.)+2.:1.+floor(seed.x*2.));
       float span=j==2?.360:.405;
       float ledge=bottom+floors*span*size;
       // Distant ribs form an unbroken inhabited slope.
       float quarter=vnp(vec2(p.x*72.,k+2.),72.);
-      if(j==0) ledge=-1520.+(seed.y-.5)*(126.+220.*quarter)+670.*quarter;
-      if(j==1) ledge+=142.*(quarter-.4);
+      if(j==0) ledge=-924.+(seed.y-.5)*(136.+149.*quarter)+417.*quarter;
+      if(j==1) ledge+=119.*(quarter-.28);
+      if(j==2) ledge+=116.*seed.x;
       // Stepped roofline, open along the river and denser near the stations.
       float cut=(p.y-ledge)/size;
-      float aa=clamp(abs(p.y-uEye.y)/max(.011,-d.y)/(size*max(uF,260.)),.006,.084);
+      float aa=clamp(abs(floorY-uEye.y)/max(.011,-d.y)/(size*max(uF,260.)),.006,.084);
       float block=1.-smoothstep(.81,.92,seed.x);
-      if(j==2)block*=smoothstep(.25,.57,quarter);
+      if(j==2)block*=smoothstep(.32,.53,quarter);
       if(j==1)block*=smoothstep(.15,.40,quarter);
       float lip=-.10+.123*pow(ax,3.);
       // Long gables alternate with recessed hips. A tile edge catches the moon.
@@ -284,7 +344,7 @@
       float body=band(x,halfWall,aa)*(1.-smoothstep(-aa,aa,cut));
       float wall=body*(1.-roof);
       float mask=max(roof,max(edge,body))*block;
-      float roofInk=.24+.12*seed.y+.24*phase+.26*ax;
+      float roofInk=.38+.12*seed.y+.18*phase+.23*ax;
       float tile=band(fract((x+.56*cut*sign(x))*13.)-.5,.18,clamp(aa*8.,.15,.42));
       vec3 face=mix(ink,blue,.14*(1.-k*.45));
       face+=blue*(.069+.075*seed.x)*step(0.,x);
@@ -302,33 +362,68 @@
       float beam=step(1.5,k)*band(wY,.022,aa/span)*.57;
       float post=step(1.5,k)*band(fract(bay)-.5,.036,aa*4.)*.78;
       float room=smoothstep(.26,.84,h12(vec2(level*.28+seed.x*8.,seed.y*3.)));
-      float warm=smoothstep(.53-.12*cityLight,.88,winSeed)*(.16+.84*room);
-      warm*=.57+.19*k;
+      float warm=smoothstep(.45-.14*cityLight,.81,winSeed)*(.21+.79*room);
+      warm*=.67+.175*k;
       float quiet=.013+.046*cityLight;
       vec3 lamp=mix(blue*1.45,ember,smoothstep(.15,.49,room+.16*seed.y));
       face+=lamp*(paper*(quiet+warm*.98)*(1.-beam)*(1.-post)+(.22*warm+.04)*exp(-4.6*abs(wY))*wall);
       face*=1.-.45*band(wY+.44,.07,aa/span)*wall;
+      if(j>0) {
+        // Above a working shop, the noren splits into cloth leaves. On
+        // neighbouring plots the grill is shut and a single lamp is lit.
+        float openLate=smoothstep(.21,.82,seed.y);
+        float sill=(p.y-ledge)/size+.498;
+        float shop=band(sill-.157,.143,aa)*wall;
+        float apron=band(x,.61,aa)*band(sill-.222,.076,aa)*
+          band(fract(x*4.)-.5,.455,aa*3.);
+        vec3 dye=mix(blue*vec3(.4,1.,1.18),vec3(.57,.108,.064),step(.53,seed.x));
+        float bars=band(fract(x*9.)-.5,.11,aa*5.);
+        float grill=band(x,.62,aa)*(1.-.61*bars);
+        face=mix(face,ink+ember*(.11+.68*openLate)*grill,shop);
+        face=mix(face,dye*(.49+.38*fract(x*4.)),apron*shop*openLate);
+        float beamY=band(sill-.307,.013,aa)*wall;
+        face+=mix(ember,blue,.39)*beamY*.36;
+        float lanternX=(x-mix(-.69,.69,step(.5,seed.y)))*.5;
+        vec2 loc=vec2(lanternX,(sill-.188)*.72);
+        float lantern=(1.-smoothstep(.034-aa*.48,.034+aa*.48,length(loc)))*wall;
+        float caps=band(lanternX,.022,aa*.48)*band(abs(sill-.188)-.052,.006,aa*.7);
+        float tassel=band(lanternX,.004,aa*.48)*band(sill-.269,.038,aa);
+        float glow=exp(-16.*length(loc))*wall;
+        vec3 wick=mix(vec3(1.,.21,.05),vec3(1.,.79,.34),.62*openLate);
+        face+=wick*.52*glow;
+        face=mix(face,wick*(1.17-.32*abs(loc.y)*24.),lantern);
+        face=mix(face,ink,max(caps,tassel)*wall);
+        // Beam and eave catch the passing headlight on this bearing.
+        float railX=p.x*TAU_TOWN*7690.;
+        float flash=mod(railX-uT*165.+1510.,TAU_TOWN*7690./9.);
+        float catchLight=exp(-.0035*abs(flash-1267.));
+        face+=vec3(.95,.84,.51)*catchLight*(.46*roof+.67*edge+.21*wall);
+      }
       vec3 tiles=face;
       // Far houses dissolve into smoke-blue air. No layer is tied to the display.
       face=mix(tiles,blue,.34-.149*k);
-      face*=.51+.20*k+.15*quarter;
-      // The riverbank catches individual beads from the windows above.
-      float nearSide=smoothstep(water-12.,water+13.,p.y);
-      float height=max(0.,water-p.y);
-      float ripple=vnp(vec2(84.*p.x, height*.091-uT*.61),84.);
-      float shimmer=exp(-height*.009)*(.19+.49*smoothstep(.36,.83,ripple));
-      float rib=band(mod(height+24.*ripple,34.)-17.,3.,4.);
-      float lightShaft=h12(vec2(floor(bay+ripple*.45),seed.y));
-      vec3 reflection=mix(ink,blue,.12+.08*ripple)
-        +shimmer*(face*.45+lamp*.87*lightShaft*(.08+rib)*room)
-        +blue*exp(-height*.021)*.31;
-      if(j==1) lit=tower(lit,d,ink,blue,ember);
-      lit=mix(lit,face,mask*.99*nearSide);
-      lit=mix(lit,reflection,(1.-nearSide)*(.88-.12*k));
+      face*=.52+.23*k+.19*quarter;
+      if(j==0) {
+        // Pools of light under the eaves of the far embankment.
+        float quay=smoothstep(17.,95.,p.y-WATER_Y);
+        face+=ember*.31*exp(-.025*abs(p.y-WATER_Y-22.))*wall;
+        float lineY=p.y-WATER_Y;
+        float signLamp=band(x-.63,.075,aa)*band(lineY-108.,48.,10.)*wall;
+        face+=signLamp*mix(ember,vec3(.33,.74,.81),step(.62,seed.x))*.68;
+        face=mix(blue*.46,face,.67+.26*quay);
+        float wood=smoothstep(43.,136.,lineY);
+        mask*=.68+.32*wood;
+      }
+      // Coarser wind on the reflected parcels is periodic across north.
+      float ripple=vnp(vec2(84.*p.x, 4.*wave.z-uT*.19),84.);
+      face=onBank(face,deep+blue*.07*ripple,floorY,wave);
+      if(j==1) lit=tower(lit,d,ink,blue,ember,wave);
+      lit=mix(lit,face,mask*.99);
       if(j==1) {
-        // A track on a fourth, independent radius. The reflected light
-        // travels on the eaves below it, even between the cars.
+        // The viaduct and all five cars occupy the very same reflected track.
         vec2 way=townArc(d,7690.);
+        float levelY=way.y;
+        way=onWater(way,7690.,wave);
         float along=way.x*TAU_TOWN*7690.;
         float z=way.y+773.;
         float trainX=mod(along-uT*165.+1510.,TAU_TOWN*7690./9.);
@@ -336,15 +431,25 @@
         float pane=band(mod(car,29.)-14.5,10.,3.)*band(car-129.,112.,4.);
         float train=step(trainX,1290.)*band(car-129.,125.,3.);
         float deck=band(z+39.,13.,5.);
+        float rimLight=band(z+33.,3.,3.);
+        float pantograph=band(z-74.,2.,3.);
+        float poleLine=band(mod(along,TAU_TOWN*7690./83.)-11.,4.,5.)*band(z-19.,71.,7.);
         // Exactly 131 bays keep the viaduct continuous across the meridian.
         float bayPitch=TAU_TOWN*7690./131.;
         float post=band(mod(along,bayPitch)-.5*bayPitch,14.,4.)*step(z,-38.)*smoothstep(-480.,-386.,z);
         float steel=band(z,30.,4.)*train;
+        vec3 crossing=lit;
         lit=mix(lit,ink+blue*.23,max(max(post,deck),steel));
-        float headlight=exp(-length(vec2(trainX-1267.,z))*.026);
+        lit=mix(lit,ink*.88,max(poleLine,pantograph*.74));
+        lit+=mix(blue,ember,.23)*rimLight*.66;
+        float headlight=exp(-length(vec2(trainX-1267.,z))*.023);
         lit+=ember*(train*(.92*pane*band(z-5.,12.,3.)+.14*exp(-.026*abs(z)))+
           .14*band(z+26.,4.,3.))+vec3(.9,1.,.9)*headlight;
-        lit+=ember*.16*train*exp(-.011*abs(z+92.));
+        float lamps=band(z-5.,12.,3.)*pane*train;
+        float tail=exp(-length(vec2(trainX-25.,z+12.))*.053);
+        lit+=ember*.16*train*exp(-.011*abs(z+92.))+vec3(.18,.24,.25)*lamps;
+        lit+=vec3(1.,.093,.04)*tail;
+        lit=onBank(lit,crossing,levelY,wave);
       }
     }
     return mix(color,lit,keep);
