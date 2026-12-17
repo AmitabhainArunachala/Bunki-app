@@ -133,3 +133,35 @@ test('standalone, missing assets, empty translations and independent bank items 
     expect(result).toEqual([false, false, 'Bank translation.', false, false, requests]);
   }
 });
+
+test('Reader shares one failure notice across English toggles and ignores departed views', async () => {
+  const result = await run(`
+    const render = () => {
+      const reader=el('div'); reader.id='reader'; document.body.replaceChildren(reader);
+      return reader;
+    };
+    let on=true;
+    S.passageId=p.id;
+    const readerEnglishOn=()=>on;
+    ${corridorDeclarations('corridor.js',['paintReaderEnglish'])}
+    const first=render();
+    const retryCount = root => root.querySelectorAll('.para-en-missed button').length;
+    const toggle = value => { on=value; paintReaderEnglish(p); };
+    toggle(true); toggle(false); toggle(true); await reply(503);
+    const count=retryCount(first);
+    first.querySelector('.para-en-missed button')?.click();
+    const reader=render();
+    toggle(true); await reply(503);
+    const stale=retryCount(first), active=retryCount(reader);
+    reader.querySelector('.para-en-missed button')?.click();
+    toggle(false); await reply(200);
+    const off=reader.querySelectorAll('.para-en').length;
+    toggle(true);
+    return {count,stale,active,off,retries:retryCount(reader),requests:calls.length,
+      text:[...reader.querySelectorAll('.para-en-s')].map(line=>line.textContent)};
+  `);
+  expect(result).toEqual({
+    count: 1, stale: 0, active: 1, off: 0, retries: 0, requests: 3,
+    text: ['Previous.', 'A shrine visit.'],
+  });
+});

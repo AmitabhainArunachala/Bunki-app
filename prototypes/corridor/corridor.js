@@ -15126,9 +15126,14 @@ function paintReaderEnglish(p) {
   reader.classList.toggle('has-english', readerEnglishOn());
   if (!readerEnglishOn()) return;
   if (!p.english) {
+    // English can be switched off and back on while the same request is in flight.
+    // Give this reader just one completion, separate from any replacement view.
+    if (reader.dataset.englishLoading) return;
+    reader.dataset.englishLoading = '1';
     void ensureArticleEnglish(p).then(() => {
-      if (p.english) { paintReaderEnglish(p); return; }
+      delete reader.dataset.englishLoading;
       if (S.passageId !== p.id || !readerEnglishOn() || !reader.isConnected) return;
+      if (p.english) { paintReaderEnglish(p); return; }
       const missed = el('span', 'para-en para-en-missed', tx('英訳を読みこめませんでした。', 'The English did not load. '));
       const again = el('button', 'text-btn', tx('もう一度', 'Try again'));
       again.type = 'button';
