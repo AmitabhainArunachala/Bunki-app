@@ -178,8 +178,8 @@
       "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
       "description": "Commercial/proprietary-safe datasets (Kanken levels, semantic links, examples). Never merged on disk with share_alike or copyleft pools.",
       "fileCount": 60,
-      "totalBytes": 44108177,
-      "poolSha256": "0624871f04605920996977714f3045cc551b7ab9d2a096d4aefded7937f97a22"
+      "totalBytes": 44857280,
+      "poolSha256": "e828abfa9e9b40a12746b22b630e10f6b11ffae83f0d1977fafae6c2d62aae00"
     },
     "share_alike": {
       "licence": "CC BY-SA 4.0 / CC BY-SA 3.0",
@@ -356,28 +356,28 @@
         "sha256": "53796807e353a801cd166401a30dd41069f2d5f770a5b313e577296b3c32bcf3"
       },
       "examples/s-17.json": {
-        "bytes": 2478086,
-        "sha256": "6a62c7409a51cb7c8dcc97eee750839856b0e954c48daf71e70962c732819f38"
+        "bytes": 2507356,
+        "sha256": "b415aac7f39c43554e0ea4e1bc6c933239e6b7ff491e475a5da0fdd63cb2bc62"
       },
       "examples/s-18.json": {
-        "bytes": 2160080,
-        "sha256": "58cccba68931ddd04fc2eda4d50ba5f8ee2f4b1289ad0fc6d4399c6846cddd0c"
+        "bytes": 2250965,
+        "sha256": "325f03b5ed01a2f7791ef3b72b58f2ea2df8c5a8a2d8e793c43edc6b69c6daea"
       },
       "examples/s-19.json": {
-        "bytes": 2916312,
-        "sha256": "16003c32bb80572b0b426fe6562cb79e2e6af727b61a4959e9456b054ba4f961"
+        "bytes": 3045465,
+        "sha256": "15522b2df744361737c6a99c5a250379acb9129a994000d97ad7cd7b2543e271"
       },
       "examples/s-20.json": {
-        "bytes": 3693973,
-        "sha256": "60fe72825cf5bd2a96a678ee042dd52049f868e4e6c56eed11788db5b06067e6"
+        "bytes": 3846577,
+        "sha256": "206c19f6aa5ac3ceb0ba965ba6ddfbe8b4284f0df3e378c545a5de6184911c06"
       },
       "examples/s-21.json": {
-        "bytes": 4647784,
-        "sha256": "6809f76a7a0cb06800b6482fe62c3def59aea443c37e7fea1115aaec3f0686dc"
+        "bytes": 4836291,
+        "sha256": "650169751900e27fac3758bfd7eb87e40b1695e31e13f9af04f74acff5c58ff5"
       },
       "examples/s-22.json": {
-        "bytes": 3745058,
-        "sha256": "a6aab38f49663ead94269f1c08c5a5d7dece114de0cd74412e57d40113399617"
+        "bytes": 3903742,
+        "sha256": "fd4fa9fad117cd52157742d593b8d7b33ccbce9e3882fd0ac3814c6f0d8fc308"
       },
       "kanken.json": {
         "bytes": 68631,
