@@ -28,7 +28,9 @@
 }
 :root[data-embedded="1"] #app [data-focus] [data-passage="passage"] {
   font-size: calc(var(--study-passage-size) * var(--reading-multiplier, 1));
-  line-height: 2.3;
+  /* One full kana lane and six pixels of air at the default 20px.
+     Both faces share the learner's type scale. Long text can always scroll. */
+  line-height: 1.9;
 }
 :root[data-embedded="1"] #app [data-focus] .study-card .definition .passage {
   font-size: calc(var(--study-definition-size) * var(--reading-multiplier, 1));
@@ -76,12 +78,20 @@
   :root[data-embedded="1"] #app [data-vocabulary-back] .term-block { margin-top: 0; }
 }
 @media (max-width: 480px) {
+  /* A reveal fills the ruby lane. Keep the first line and column fixed
+     when the entry and the grade tray appear underneath the passage. */
+  :root[data-embedded="1"] #app [data-focus][data-study="back"] .study-card:has(> [data-vocabulary-back]),
   :root[data-embedded="1"] #app [data-focus][data-study="front"] .study-card {
     padding-inline: 10px;
-    padding-top: 14px;
+    padding-top: 12px;
   }
+  :root[data-embedded="1"] #app [data-focus][data-study="back"] [data-vocabulary-back] > [data-passage="passage"],
   :root[data-embedded="1"] #app [data-focus][data-study="front"] [data-passage="passage"] {
     max-width: 18em;
+  }
+  :root[data-embedded="1"] #app [data-focus][data-study="front"] .study-card:has(>.first-card-hint) {
+    row-gap: 10px;
+    padding-bottom: 10px;
   }
   :root[data-embedded="1"] #app [data-focus][data-study="front"] .study-card:has(>.first-card-hint) > .first-card-hint {
     padding-top: 0;
