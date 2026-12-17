@@ -763,7 +763,7 @@ void main(){
     function setLens(name) {
       if (!W.ready || !W.layout[name] || name === W.lens) return;
       if (name === 'star') { if (tgt.ov > 0.5) setOver(false); if (!star.home) starHome(); cam.aTo = null; }
-      else if (W.lens === 'star') { star.fly = null; cam.a += cam.yaw.x; tgt.yaw = 0; cam.yaw.x = 0; cam.yaw.v = 0; tgt.pitch = 0; vel.a = vel.yaw = vel.pitch = 0; if (star.far) { star.far = false; if (W.onOver) W.onOver(false); } }   // leaving the stars: the eye goes back to its circle, facing the way it faced
+      else if (W.lens === 'star') { nearby = null; star.fly = null; cam.a += cam.yaw.x; tgt.yaw = 0; cam.yaw.x = 0; cam.yaw.v = 0; tgt.pitch = 0; vel.a = vel.yaw = vel.pitch = 0; if (star.far) { star.far = false; if (W.onOver) W.onOver(false); } }   // leaving the stars: the eye goes back to its circle, facing the way it faced
       W.prevLens = W.lens; W.lens = name; W.secCache = null; W.Pa.set(W.P); W.layout[name](W.Pb); placeFront(W.Pb); W.morph = { x: S.reduced ? 1 : 0, v: 0 }; W.morphAt = S.reduced ? S.t - 9 : S.t; if (S.reduced) W.P.set(W.Pb);
       /* choosing the order of reading turns the eye to the nearest article, so what he sees first is a group with its title */
       if (name === 'read' && W.rOrder) { const a = ((cam.a % TAU) + TAU) % TAU, rs = W.rOrder.restStart; if (rs > 1 && (a > rs - 0.5 || a < 0.5)) cam.aTo = a - rs < TAU - a && a > rs - 0.5 ? rs - 0.6 : 0.6; }
@@ -1057,6 +1057,7 @@ void main(){
     }
     S.drawWorld = (dt) => {
       if (!W.ready) return;
+      W.nightChart?.sync();
       if (W.fonts) { if (!ghost.done) buildGhosts(); else buildBaseStep(); }
       spring(base.alpha, W.fonts ? 1 : 0, 1.6, dt);
       nLab = 0; nLin = 0; nKno = 0; nPts = 0; glowFrom = -1; W.lineCut = 0; W.labCut = 0; if (wash) wash.reset();
@@ -1929,7 +1930,7 @@ void main(){
       st.nHits.length = 0; st.aHits.length = 0; let face = -1, fb = -2; const lim = visLim();   // (the families at the edge are drawn in toward the middle: the eye takes in a wider ring than the frame alone would hold)
       for (const c of st.cons) { c.vis = c.ok && visCos(c) > lim; if (c.vis && c.n > fb) { fb = c.n; face = c.i; } }
       if (st.leadCi >= 0 && LK > 0.5) face = st.leadCi; if (st.fzS > 0.5) face = -1; st.face = face;   // (the family that leads is the one the eye faces; in the farthest view no family is faced: all stand alike round the zenith)
-      if (st.fzS > 0.3 && W.fonts) { const ra = A * (1 - 0.7 * S.dim.x) * smooth(0.3, 0.8, st.fzS), sz = sm ? 12 : 15.5, s2 = sm ? 9.5 : 10.5; for (const rm of st.realms) { if (!sproj(rm.M, 0, sp3)) continue; const sp = spriteFor('szJ' + rm.i, rm.ja, 'w', sz * d, null, 490, true); if (sp) { pushLabel(sp3[0], sp3[1], sz, sp, 0, tc, 0.86 * ra, mk, 0, 0); ygAdd(sp3[0], sp3[1], wideOf(rm.ja, sz, 1) / 2 + 4, sz * 0.7, 1); }
+      if (st.fzS > 0.3 && W.fonts && !W.nightChart?.ready) { const ra = A * (1 - 0.7 * S.dim.x) * smooth(0.3, 0.8, st.fzS), sz = sm ? 12 : 15.5, s2 = sm ? 9.5 : 10.5; for (const rm of st.realms) { if (!sproj(rm.M, 0, sp3)) continue; const sp = spriteFor('szJ' + rm.i, rm.ja, 'w', sz * d, null, 490, true); if (sp) { pushLabel(sp3[0], sp3[1], sz, sp, 0, tc, 0.86 * ra, mk, 0, 0); ygAdd(sp3[0], sp3[1], wideOf(rm.ja, sz, 1) / 2 + 4, sz * 0.7, 1); }
           if (!ja && rm.en) { const se = spriteFor('szE' + rm.i, rm.en, 'e', s2 * d, null, 485, true); if (se) pushLabel(sp3[0], sp3[1] + sz * 0.62 + s2 * 0.7, s2, se, 0, tf, 0.62 * ra, mk, 0, 0); } } }   // there the eight realms of the language are named round the zenith, inside the ring: in Japanese first, the gloss small beneath
       /* (builder 4) the touched star, and the one just let go: each outranks every other and takes its room first. hull: the sky the touched star's ring of words takes (its open steps): every other
        * kanji and every name inside it is a point of light, so the ring stands in open sky. It is the layout's own measure, decided at the touch; it changes only when he opens a further step. */
@@ -2204,6 +2205,7 @@ void main(){
       star.fly.lens = (star.stood || []).map((ci) => { const c = star.cons[ci], m1 = c.m7 || c.mm7 || planeM()[0], m0 = m1 / (c === lead ? 1.345 : 1.2); c.mm7 = m0; return { c, m0, m1 }; }); }
     function arriveEnd() { const fl = star.fly; if (!fl || !fl.arrive) return; star.fly = null; for (let q = 0; q < 3; q += 1) { star.Eto[q] = star.E[q].x; star.E[q].v = 0; } }   // (a touch: the eye stays where the arrival has brought it, and the hand takes the sky from there)
     function starHome() {
+      nearby = null;
       for (const c of star.cons) famPlace(c, ZERO3);   // (star7) every family back where the file puts it, before the resting place is worked out anew
       const bins = new Float32Array(40); for (const wi of W.frontList) for (const k of W.D.words[wi][4]) if (star.con[k] >= 0) bins[Math.floor((((Math.atan2(star.P[k * 3], star.P[k * 3 + 2]) % TAU) + TAU) % TAU) / TAU * 40) % 40] += 1;
       let best = 0, bv = -1; for (let q = 0; q < 40; q += 1) { const v = bins[q] + bins[(q + 1) % 40] + bins[(q + 39) % 40]; if (v > bv) { bv = v; best = q; } }
@@ -2330,8 +2332,34 @@ void main(){
     /** The farthest view of the stars (the whole ring of constellations round the zenith, as figures with names), and back from it. */
     function starFar(on) {
       const a = cam.a + cam.yaw.x, re = on ? -0.66 * STAR_R : STAR_R - star.u * S.F / HOME_U;
+      if (on) { if (!nearby) { const g = eyeGoal(); nearby = { E: g.E.slice(), a: g.a, p: g.p, lf: g.lf, fz: g.fz }; } }
+      else if (nearby) { const g = nearby; nearby = null; starFlyTo(g.E.slice(), g.a, g.p, g.lf, g.fz || 0); if (W.web && W.web.isOpen()) W.web.close(); return; }
       starFlyTo([re * Math.sin(a), 12 * star.u, re * Math.cos(a)], a, 0.02, Math.log(S.F), on ? 1 : 0); if (W.web && W.web.isOpen()) W.web.close();   // (from far off the eye looks a little up: the band of constellations under the dome, not the sea of clouds)
     }
+    var nearby = null;   // the eye's place before the farthest view: one copy, taken on the first starFar(true)
+    /* the map companion's hooks: a realm's place in the stars, and a one-use way back from a dive */
+    W.nightPoint = (regionIndex, out) => {
+      if (!star.ok || S.dead || W.lens !== 'star') return false;
+      if (!Number.isInteger(regionIndex) || regionIndex < 0 || !star.realms || regionIndex >= star.realms.length) return false;
+      if (!out || typeof out !== 'object' || out.length < 2 || typeof out[0] !== 'number' || typeof out[1] !== 'number') return false;
+      const rm = star.realms[regionIndex];
+      return !!rm && !!rm.M && sproj(rm.M, 0, out);
+    };
+    W.nightBookmark = () => {
+      if (S.dead || !star.ok || W.lens !== 'star' || star.word >= 0 || star.sel >= 0 || star.wv) return null;
+      const g = eyeGoal(), con1 = star.con1, back = { E: g.E.slice(), a: g.a, p: g.p, lf: g.lf, fz: g.fz };
+      let used = false;
+      return () => {
+        if (used) return false;
+        used = true;
+        if (S.dead || !star.ok || W.lens !== 'star') return false;
+        W.starLetGo(true);
+        star.con1 = con1;
+        starFlyTo(back.E.slice(), back.a, back.p, back.lf, back.fz || 0);
+        if (W.onStar) W.onStar();
+        return true;
+      };
+    };
     /** Back to the resting place, by travel. */
     function starHomeFly() {
       const E0 = [star.E[0].x, star.E[1].x, star.E[2].x], a0 = cam.a + cam.yaw.x, p0 = cam.pitch.x, l0 = star.lf.x; starHome(); const E1 = star.Eto.slice(), a1 = cam.a;
@@ -2861,6 +2889,7 @@ void main(){
       handZoom(dz, has ? e.clientX - r.left : pt.x, has ? e.clientY - r.top : pt.y); if (W.onTouch) W.onTouch('fly'); };
     const onKey = (e) => {
       if (S.paused || wrap.getClientRects().length === 0 || e.metaKey || e.ctrlKey || e.altKey) return; const ae = document.activeElement; if (ae && ae !== document.body && ae !== document.documentElement && !(wrap.getRootNode().host && ae === wrap.getRootNode().host)) return;   // keys belong to whatever holds the focus
+      if (W.nightChart?.key(e)) return;
       if (e.key === 'Escape') { if (W.web && W.web.isOpen()) { W.web.close(); e.stopPropagation(); } else if (W.lens === 'star' && star.ok) { if (starBack() || (star.far && (starFar(false), true))) e.stopPropagation(); } else if (tgt.ov > 0.5) { setOver(false); e.stopPropagation(); } return; }
       if (W.web && W.web.isOpen()) { if (W.web.fly && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && W.web.fly(e.key === 'ArrowUp' ? 170 : -170)) e.preventDefault(); return; }
       if (W.lens === 'star' && star.ok) {   // among the stars: the arrows turn the eye, + and - carry it nearer and farther, Enter touches the star in the middle of the view
@@ -2881,7 +2910,7 @@ void main(){
       else if (L && e.key === 'o') setOver(tgt.ov < 0.5); else if (e.key === 'Home' || (L && e.key === '0')) resetView(); else used = false;
       if (used) { e.preventDefault(); if (W.onTouch) W.onTouch('key'); } };
     wrap.addEventListener('pointermove', onMove); wrap.addEventListener('pointerdown', onDown); wrap.addEventListener('mousedown', onMouseDown); wrap.addEventListener('pointerup', onUp); wrap.addEventListener('pointercancel', onUp); wrap.addEventListener('pointerleave', onLeave); wrap.addEventListener('wheel', onWheel, { passive: false }); for (const t of ['gesturestart', 'gesturechange', 'gestureend']) wrap.addEventListener(t, onGesture, { passive: false }); window.addEventListener('keydown', onKey, true);
-    S.unbind = () => { window.removeEventListener('keydown', onKey, true); };
+    S.unbind = () => { window.removeEventListener('keydown', onKey, true); W.nightChart?.destroy(); };
     S.afterFrame = () => { if (!W.ready || pt.down) return; if (pt.inside) setHover(pick(pt.x, pt.y, 4)); if (W.web && W.web.after) W.web.after(); };
 
     /* ------------------------------------------------------------ start */
