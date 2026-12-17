@@ -5473,6 +5473,14 @@ function returnFromNavigation() {
   if (readerTicket && !readerTicketValid()) readerTicketRevoke();
   const home = S.navigationReturns.at(-1);
   if (!home || home.destination !== S.view) return false;
+  // A direct reader preview belongs to one owner and source. Never place old marks on another text.
+  if (home.readerSpeak && !readerSpeakCurrent(home.readerSpeak)) {
+    S.navigationReturns.pop();
+    learningSourceVisit = null;
+    S.view = 'shelf';
+    render();
+    return true;
+  }
   for (const key of ['paperQuest', 'pageLight']) {
     const visit = home[key];
     if (!visit) continue;
@@ -5512,9 +5520,9 @@ function returnFromNavigation() {
   pendingReferenceCollection = home.pendingReferenceCollection || null;
   // この記事を読む → 戻る switches passages without openPassage: marks keyed by token index must not
   // land on the same indexes here (D22), and 聞く started in the detour's article stops with it.
-  // The same passage keeps its current marks.
-  if (home.passageId !== S.passageId) {
-    stopReadAloud();
+  // Dismissing a reader slip removes its temporary gloss and reading. A sentence preview restores both.
+  if (home.passageId !== S.passageId || home.readerSpeak) {
+    if (home.passageId !== S.passageId) stopReadAloud();
     S.revealed = home.revealed ? new Set(home.revealed) : null;
     S.glossed = home.glossed ? new Set(home.glossed) : null;
   }
@@ -12499,8 +12507,31 @@ function readerSentenceRow(node, index, sourceEnd = index) {
   pane.append(keepRow);
   // The door and pane trade places. Keep the top edge for long quotes too; placeFloating limits
   // the pane to the available space. Back on the word, the card sits beside its word again.
+  let visit = 0;
   const show = (open, { focus = true } = {}) => {
     const card = wrap.closest('#mini');
+    ++visit;
+    // The reading ladder stays unchanged. Offer this only inside a deliberately opened sentence.
+    if (card && open && !choices.querySelector('#reader-speak-sentence') &&
+        readerSpeakEligible(sentence, node, index, sourceEnd, miniAnchor)) {
+      const speak = choice('reader-speak-sentence', tx('話す', 'Speak'), tx('この文を確認', 'Preview sentence'),
+        tx('この文を「話す」で確認する', 'Preview this sentence in Speak'));
+      speak.addEventListener('click', async event => {
+        event.stopPropagation();
+        if (speak.disabled) return;
+        const opened = visit;
+        const live = () => visit === opened && speak.isConnected && !pane.hidden && wrap.closest('#mini') === card;
+        for (const control of buttons) control.disabled = true;
+        try {
+          await previewReaderSentence(sentence, node, index, sourceEnd, miniAnchor, live);
+        } catch {
+          if (live()) say(tx('文を確認できません。本文からもう一度選んでください。',
+            'Couldn’t verify this sentence. Please select it again in the text.'));
+        } finally { for (const control of buttons) control.disabled = !recordWritable(); }
+      });
+      buttons.push(speak);
+      choices.append(speak);
+    }
     if (card && open) {
       const exactTop = card.dataset.floatingTop;
       // Ladder · a card riding in the text's layer has moved with its word since its seat: it pins where it stands now
@@ -32185,6 +32216,11 @@ function speakHost() {
     },
     recordWritable: () => recordWritable(),
     archive: (surface) => aiLogAll(surface),
+    readerInquiryCurrent: context => {
+      const home = S.navigationReturns.at(-1);
+      return S.view === 'speak' && home?.destination === 'speak' && home.view === 'reader' &&
+        home.readerSpeak?.contextRef === context.id && readerSpeakCurrent(home.readerSpeak);
+    },
     // The exact source context an inquiry came from, re-resolved immediately before any outbound voice-brain request.
     // A stored digest is never permission: only the app's current source policy and aiAllowed===true admit it.
     validateInquirySource: async (context) => {
@@ -32231,11 +32267,59 @@ function speakHost() {
     voiceLock: () => (typeof VOICE_LOCK !== 'undefined' ? VOICE_LOCK : null),
   });
 }
+function readerSpeakOriginal(p) {
+  return !!p?.tokens && p.pool === 'original' && p.licence === 'Bunki original' &&
+    TEACHER_ORIGINAL_CATALOGS.has(p.source) && !p.libraryCandidate &&
+    !String(p.file || '').startsWith('archive/') && D.libraryDiscoverable?.(p) !== false;
+}
+
+function readerSpeakEligible(sentence, node, index, end, anchor) {
+  if (!speakAvailable() || S.view !== 'reader' || S.stack.length || S.strokes || S.navOpen ||
+      !readerTicketOrdinary() || !recordWritable() || !sentence?.quote || node?.sourceContext || node?.sourceContextRef ||
+      node?.by === 'sensei' || !['word', 'particle'].includes(node?.t) ||
+      S.navigationReturns.some(frame => frame.paperQuest || frame.pageLight ||
+        ['review', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'contextdeck'].includes(frame.view))) return false;
+  const { p } = sentence;
+  return passage() === p && readerSpeakOriginal(p) && node.from?.passage === p.id && node.from.index === index &&
+    sentence.index === index && Number.isInteger(end) && end >= index && end < sentence.end &&
+    anchor?.isConnected && anchor === miniAnchor && anchor.matches('#reader .tok[data-index]') &&
+    readerTokenAtIndex(index) === anchor && Number(anchor.dataset.index) === index &&
+    Number(anchor.dataset.indexEnd ?? index) === end;
+}
+
+function readerSpeakCurrent(visit) {
+  if (!visit || !recordWritable(visit.epoch)) return false;
+  const p = D.passages.find(row => row.id === visit.id);
+  return readerSpeakOriginal(p) && p.file === visit.file && p.tokens === visit.tokens &&
+    visit.fingerprints.every((value, i) => value === scaleTokenFingerprint(p.tokens[visit.start + i]));
+}
+
+async function previewReaderSentence(sentence, node, index, end, anchor, live) {
+  if (!live() || !readerSpeakEligible(sentence, node, index, end, anchor)) throw new Error('source-unavailable');
+  const { p, start } = sentence;
+  const visit = { epoch: recordEpoch, id: p.id, file: p.file, tokens: p.tokens, start,
+    fingerprints: p.tokens.slice(start, sentence.end).map(scaleTokenFingerprint) };
+  const here = () => live() && readerSpeakCurrent(visit) && readerSpeakEligible(sentence, node, index, end, anchor);
+  const raw = await contextFromTeacherNode(node);
+  if (!here()) return;
+  const { readerSentenceScene } = await import('./speak-core.mjs');
+  if (!here()) return;
+  const { context, p: source, aiAllowed } = await resolveTeacherSource(raw);
+  if (!here()) return;
+  if (aiAllowed !== true || p !== source || context.sourceId !== p.id || context.index !== index ||
+      context.start !== start || context.end !== sentence.end || context.quote !== sentence.quote)
+    throw new Error('source-changed');
+  visit.contextRef = context.id;
+  openSpeakRoom({ reader: true }, readerSentenceScene(context), anchor, { here, visit });
+}
+
 /** A door into the room: the place it was opened from is kept, so Back returns to it (an article's line within 4 px). */
-function openSpeakRoom(from, scene = null, invoker = document.activeElement) {
+function openSpeakRoom(from, scene = null, invoker = document.activeElement, preview = null) {
   if (!speakAvailable()) return;
   roomTransition(() => {
+    if (preview && !preview.here()) return;
     keepNavigationReturn('speak', invoker);
+    if (preview) S.navigationReturns.at(-1).readerSpeak = preview.visit;
     speakFrom = plainRecord(from) && from.reader ? 'reader' : from === 'tests' ? 'tests' : 'dojo';
     S.view = 'speak';
     speakPending = scene || { id: 'free' };
@@ -32270,6 +32354,7 @@ function renderSpeak(main) {
 function speakBack() {
   if (speakRoom?.back()) return true;
   if (!roomTransitionUpdating) { roomTransition(() => back()); return true; }
+  if (speakPending?.fromReader) speakPending = null;
   speakRoom?.leave();
   if (returnFromNavigation()) return true;
   S.view = speakFrom === 'tests' ? 'tests' : speakFrom === 'reader' && S.passageId ? 'reader' : 'dojo';

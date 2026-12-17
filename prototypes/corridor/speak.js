@@ -229,7 +229,8 @@ export function createSpeakRoom(host) {
         try {
           const verdict = typeof host.validateInquirySource === 'function'
             ? await host.validateInquirySource(inquiry.source) : false;
-          allowed = verdict === true || verdict?.aiAllowed === true;
+          allowed = (verdict === true || verdict?.aiAllowed === true) &&
+            (!inquiry.fromReader || host.readerInquiryCurrent?.(inquiry.source) === true);
         } catch { allowed = false; }
         if (!allowed) throw failure(0, null, 'source-unavailable');
         if (live && !live()) throw failure(0, null, 'aborted');
@@ -477,13 +478,18 @@ export function createSpeakRoom(host) {
     const scene = st.scene;
     const epoch = st.epoch;
     const id = core.sessionId();
-    const learning = host.learning(scene?.articleId || null) || {};
+    // A native sentence visit has no tutor history, notebook, previous openings or reading profile.
+    const direct = scene?.fromReader === true;
+    const learning = direct ? null : host.learning(scene?.articleId || null) || {};
     let notes = [], avoid = [];
-    try { notes = core.foldNotes(await host.archive('speak-notes')); } catch { notes = []; }
-    try { avoid = core.recentOpenings(await host.archive('speak')); } catch { avoid = []; }
+    if (!direct) {
+      try { notes = core.foldNotes(await host.archive('speak-notes')); } catch { notes = []; }
+      try { avoid = core.recentOpenings(await host.archive('speak')); } catch { avoid = []; }
+    }
     if (epoch !== st.epoch) return;
     st.session = {
-      id, contextRef: `speak:${id}`, lines: [], plants: core.selectPlants(learning), notes, avoid, level: host.level?.() || null,
+      id, contextRef: `speak:${id}`, lines: [], plants: direct ? [] : core.selectPlants(learning), notes, avoid,
+      level: direct ? null : host.level?.() || null,
       reached: [], bridges: [], used: new Set(), looked: new Set(), remember: [], cost: 0, xid: 0, ended: false, opened: false, savedNotes: [],
       notesFailed: null, firstTapDone: false,
     };
@@ -586,6 +592,9 @@ export function createSpeakRoom(host) {
   const autoListenAllowed = () => !st.layer && Date.now() - Math.max(st.lastTakeEnd, st.lastGesture) < AUTO_LISTEN_MS && !st.micDenied &&
     st.session && !st.session.ended && !st.offline && !!transport().key && !st.accountingFailed && core.spendAllows(spend());
   function canRequest() {
+    if (st.scene?.fromReader && host.readerInquiryCurrent?.(st.scene.source) !== true) {
+      setStatus('source-unavailable'); return false;
+    }
     if (st.offline || navigator.onLine === false) { st.offline = true; setStatus('offline'); return false; }
     if (!transport().key) { setStatus('no-key'); return false; }
     if (!flushSpend()) { setStatus('accounting'); return false; }
@@ -936,11 +945,11 @@ export function createSpeakRoom(host) {
     title.append(door);
     const role = el('p', 'speak-role');
     if (sc) {
-      const roleJa = sc.role?.ja || 'Kore', roleEn = sc.role?.en || 'herself';
+      const roleJa = sc.role?.ja || '話し相手', roleEn = sc.role?.en || 'herself';
       role.textContent = t(`相手：${roleJa}${sc.second?.ja ? `・${sc.second.ja}` : ''}`, `Kore plays ${roleEn}${sc.second?.en ? `, with ${sc.second.en}` : ''}`);
     }
     header.append(kind, title, role);
-    if (sc?.kind === 'inquiry') {
+    if (sc?.kind === 'inquiry' && !sc.fromReader) {
       const tutor = el('button', 'btn-tertiary speak-quiet speak-inquiry-tutor', t('先生の文へ戻る', 'Back to the tutor'));
       tutor.type = 'button';
       tutor.id = 'speak-inquiry-tutor';
@@ -1026,11 +1035,13 @@ export function createSpeakRoom(host) {
   function paintInquiry() {
     if (st.scene?.kind !== 'inquiry' || !els.body) return;
     const source = st.scene.source;
-    const question = typeof st.scene.question === 'string' ? st.scene.question
+    const direct = st.scene.fromReader === true;
+    const question = direct ? '' : typeof st.scene.question === 'string' ? st.scene.question
       : typeof st.scene.draft === 'string' ? st.scene.draft : '';
     if (!source?.quote && !question) return;
     const box = el('section', 'speak-inquiry');
-    box.setAttribute('aria-label', t('先生から続けている文と質問', 'The sentence and question carried from the tutor'));
+    box.setAttribute('aria-label', direct ? t('本文で選んだ文', 'Sentence selected in the reader')
+      : t('先生から続けている文と質問', 'The sentence and question carried from the tutor'));
     if (source?.quote) {
       box.append(el('p', 'speak-quiet-line', t('選んだ文', 'Selected sentence')));
       const quote = el('p', 'speak-quiet-line speak-inquiry-quote', source.quote);
@@ -1040,6 +1051,9 @@ export function createSpeakRoom(host) {
       }
       quote.lang = 'ja';
       box.append(quote);
+      if (direct && !st.session?.firstTapDone) box.append(el('p', 'speak-quiet-line speak-reader-notice',
+        t('「はじめる」か入力した文の送信で、この文を相手に送ります。',
+          'Start or send a message to share this sentence with Kore.')));
     }
     if (question) {
       box.append(el('p', 'speak-quiet-line', t('先生への質問', 'Your question for the tutor')));
@@ -1234,6 +1248,7 @@ export function createSpeakRoom(host) {
   }
   /** Read-only availability for the ring's own word; a tap still decides through canRequest. */
   function readyForTalk() {
+    if (st.scene?.fromReader && host.readerInquiryCurrent?.(st.scene.source) !== true) return false;
     if (st.offline || navigator.onLine === false || !transport().key || st.accountingFailed || st.unrecorded > 0) return false;
     if (!core.spendAllows(spend())) return false;
     try { return !!host.recordWritable(); } catch { return false; }
@@ -1260,7 +1275,9 @@ export function createSpeakRoom(host) {
       : modeWord || t('話す', 'Speak');
     els.ensoLabel.textContent = word;
     els.ensoLabel.lang = host.english() ? 'en' : 'ja';
-    const startName = st.scene?.kind === 'inquiry'
+    const startName = st.scene?.fromReader
+      ? t('はじめる — この文を送って Kore と話す', 'Start — share this sentence and talk with Kore')
+      : st.scene?.kind === 'inquiry'
       ? t('はじめる — 押すと Kore とのつながった会話が始まります。先生への質問も送られます。',
         'Start — pressing starts a connected conversation with Kore; your question for the tutor is sent too.')
       : t('はじめる — 押すと Kore とのつながった会話が始まります', 'Start — pressing starts a connected conversation with Kore');
@@ -1943,6 +1960,8 @@ export function createSpeakRoom(host) {
   }
   function leave() {
     leaveSession();
+    if (st.scene?.fromReader) st.scene = null;
+    if (st.sceneAsked?.fromReader) st.sceneAsked = null;
     st.layer = null;
     if (st.ctx) { try { st.ctx.close(); } catch { /* closed */ } st.ctx = null; st.workletReady = null; }
     st.unlocked = false;
