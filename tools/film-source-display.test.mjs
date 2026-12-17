@@ -149,13 +149,15 @@ const filmReader = [
   corridorDeclarations('corridor.js', [
     'ensureArticle',
     'renderedReadingPlaces',
+    'passage',
+    'readerPlaceQuote',
     'updateReaderPlaceSave',
     'updateReadingPlaces',
     'renderReadingPlaces',
     'renderPageLight',
   ]),
   corridorDeclarations('modules/library.mjs', ['catalogFilmDisplay', 'resolveReadingPlace']),
-  '({ ensureArticle, renderedReadingPlaces, renderReadingPlaces, renderPageLight, resolveReadingPlace, updateReadingPlaces, updateReaderPlaceSave })',
+  '({ ensureArticle, readerPlaceQuote, renderedReadingPlaces, renderReadingPlaces, renderPageLight, resolveReadingPlace, updateReadingPlaces, updateReaderPlaceSave })',
 ].join('\n');
 
 function readerFixture() {
@@ -212,6 +214,29 @@ test('An old bookmark locates its visible word on either side of a film label an
   );
   row.text += '。';
   assert.equal(await api.resolveReadingPlace(old), null);
+});
+
+test('A repeated phrase is distinguished even in identical sentences and a unique word stays compact', () => {
+  const { api } = readerFixture();
+  const tokens = ['本', '。', '本', '。', '本', 'を', '読む', '。'].map((s) =>
+    Object.freeze({ s, b: s, p: s === 'を' ? '助詞' : '名詞' }),
+  );
+  Object.freeze(tokens);
+  assert.equal(api.readerPlaceQuote(tokens, 0), '1/3 · 本');
+  assert.equal(api.readerPlaceQuote(tokens, 2), '2/3 · 本');
+  assert.equal(api.readerPlaceQuote(tokens, 4), '本を読む');
+  assert.equal(api.readerPlaceQuote(tokens, 6), '');
+  assert.equal(api.readerPlaceQuote(tokens, -1), '');
+  assert.equal(api.readerPlaceQuote(undefined, 0), '');
+});
+
+test('A bookmark phrase stops on both sides of the chapter heading in ごん狐', () => {
+  const { api } = readerFixture();
+  const { tokens, paras } = read('aozora-000628.json');
+  assert.equal(paras[0], 1);
+  assert.match(api.readerPlaceQuote(tokens, 0, paras), /一$/u);
+  assert.equal(api.readerPlaceQuote(tokens, 1, paras), 'これは');
+  assert.equal(api.readerPlaceQuote(tokens, 2067, paras), 'これはしまった');
 });
 
 test('A new bookmark writes exactly the original source digest and span and refuses replaced slots', async () => {
@@ -279,6 +304,8 @@ test('A new bookmark writes exactly the original source digest and span and refu
     note = getElementById('reader-place-note');
   const here = getElementById('reader-place-here');
   assert.equal(here?.textContent, 'Bookmark at 時間');
+  assert.equal(here.dataset.quote, '神宮の時間');
+  assert.equal(here.getAttribute('aria-label'), 'Bookmark at 時間 · 神宮の時間');
   assert.ok(dock.children.includes(here));
   assert.ok(!container.children.includes(here));
   const saving = here.click();
@@ -298,8 +325,17 @@ test('A new bookmark writes exactly the original source digest and span and refu
   await here.click();
   assert.equal(saves.length, 1);
   assert.equal(here.textContent, 'Bookmarked at 時間');
-  index = 631;
-  api.updateReaderPlaceSave();
+  assert.equal(here.getAttribute('aria-label'), 'Bookmarked at 時間 · 神宮の時間');
+  for (const [position, quote] of [
+    [160, '速さの時間'],
+    [620, '待つ時間'],
+    [631, '滞在する時間'],
+  ]) {
+    index = position;
+    api.updateReaderPlaceSave();
+    assert.equal(here.dataset.quote, quote);
+    assert.equal(here.getAttribute('aria-label'), 'Bookmark at 時間 · ' + quote);
+  }
   assert.equal(here.textContent, 'Bookmark at 時間');
   assert.equal(here.getAttribute('aria-disabled'), 'false');
   index = original.tokens.findIndex((t, i) => t.s === 'V' && row.tokens[i].s === 'この');
@@ -326,6 +362,7 @@ test('A new bookmark writes exactly the original source digest and span and refu
   api.updateReadingPlaces(container);
   assert.equal(button.disabled, true);
   assert.equal(here.hidden, true);
+  assert.equal(here.dataset.quote, undefined);
 });
 
 test('Passage comparison keeps the verified anchor while highlighting and checking audio on clean text', async () => {

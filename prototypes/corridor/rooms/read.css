@@ -1444,8 +1444,12 @@ body:has(#layers-mark[data-docked], .listen-row.play-bar[data-open='true'],
   font-size: max(18px, var(--type-label)); box-shadow: 0 0 0 1px var(--color-line);
 }
 #reader-place-here[aria-disabled='true'] { cursor: default; }
+#reader-place-here[data-quote]::after {
+  content: attr(data-quote); display: block; overflow: hidden; text-overflow: ellipsis;
+  font: 400 18px/1.2 var(--font-reading); letter-spacing: 0;
+}
 /* A solid reading dock where the margin is narrower than the action. */
-@media (max-width: 1399px) {
+@media (max-width: 1627px) {
   .reader-place-dock {
     left: 0; right: 0; bottom: env(safe-area-inset-bottom, 0px);
     padding: 8px 68px 16px max(8px, env(safe-area-inset-left, 0px));

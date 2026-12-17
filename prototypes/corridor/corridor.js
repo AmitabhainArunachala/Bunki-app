@@ -16561,6 +16561,45 @@ function refreshRecordSyncSurface() {
   if (container?.isConnected) updateRecordSyncSurface(container);
 }
 const renderedReadingPlaces = new WeakMap();
+// A word can occur again on the next screen. Preview only the passage already on display.
+// The bookmark itself still uses the original source, exact token and verified UTF-16 span.
+function readerPlaceQuote(tokens, index, paras = []) {
+  const word = tokens?.[index];
+  if (!word?.s) return '';
+  const repeats = [];
+  for (const [i, item] of tokens.entries()) {
+    if (item.s === word.s || (word.b && item.b === word.b)) repeats.push(i);
+  }
+  if (repeats.length < 2) return '';
+  const breaks = new Set(paras);
+  const phrase = (at) => {
+    // Prefer a short lead-in made of whole tokens. Stop at punctuation, even within a long paragraph.
+    let first = at;
+    let room = 4;
+    while (first > 0 && room > 0 && !breaks.has(first)) {
+      const part = tokens[first - 1];
+      if (!part.s || /[\s\p{P}]/u.test(part.s) || [...part.s].length > room) break;
+      room -= [...part.s].length;
+      first--;
+    }
+    while (first < at && ['助詞', '助動詞', '接尾辞'].includes(tokens[first].p)) first++;
+    let text = tokens.slice(first, at + 1).map((t) => t.s).join('');
+    if (first === at) {
+      for (let j = at + 1; j < tokens.length && !breaks.has(j); j++) {
+        const part = tokens[j];
+        if (!part.s || /[\s\p{P}]/u.test(part.s) || [...(text + part.s)].length > 8) break;
+        text += part.s;
+        if (tokens[j + 1]?.p === '助動詞') continue;
+        if (!['助詞', '接尾辞'].includes(part.p)) break;
+      }
+    }
+    return text;
+  };
+  const quote = phrase(index);
+  return repeats.some((i) => i !== index && phrase(i) === quote)
+    ? `${repeats.indexOf(index) + 1}/${repeats.length} · ${quote}`
+    : quote;
+}
 function updateReaderPlaceSave({ keepMessage = false } = {}) {
   const button = document.getElementById('reader-place-save');
   if (!button) return;
@@ -16570,12 +16609,18 @@ function updateReaderPlaceSave({ keepMessage = false } = {}) {
   button.disabled = button.dataset.pending === '1' || !eligible;
   if (here) {
     here.hidden = !eligible;
+    if (!eligible) delete here.dataset.quote;
     // The selection survives scrolling. Name it and distinguish identical words at different positions.
     const saved = eligible && here.dataset.savedAt === String(current.index);
     here.setAttribute('aria-disabled', String(button.disabled || !!saved));
     if (eligible && !button.dataset.pending) {
       if (saved) here.textContent = tx(`「${current.id}」にしおり済み`, `Bookmarked at ${current.id}`);
       else if (!keepMessage || !here.textContent) here.textContent = tx(`「${current.id}」にしおり`, `Bookmark at ${current.id}`);
+      const article = passage();
+      const quote = readerPlaceQuote(article?.tokens, current.index, article?.paras);
+      if (quote) here.dataset.quote = quote;
+      else delete here.dataset.quote;
+      here.setAttribute('aria-label', quote ? `${here.textContent} · ${quote}` : here.textContent);
     }
   }
   if (keepMessage && !button.disabled) return;
