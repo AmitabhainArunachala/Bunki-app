@@ -9,7 +9,7 @@ class Element {
  get hidden(){return this.isHidden??false} set hidden(h){this.isHidden=!!h}
  querySelector(s){return s.startsWith('.')?many(this,s.slice(1))[0]||null:null}
 
- constructor(tag,doc){Object.assign(this,{tagName:tag.toUpperCase(),ownerDocument:doc,children:[],listeners:{},dataset:{},attrs:{},value:'',className:'',text:'',open:false,style:{},isConnected:true});}
+ constructor(tag,doc){Object.assign(this,{tagName:tag.toUpperCase(),ownerDocument:doc,children:[],listeners:{},dataset:{},attrs:{},value:'',className:'',text:'',open:false,style:{setProperty(k,v){this[k]=v;}},isConnected:true});}
  append(...nodes){for(const n of nodes){if(typeof n==='string')this.text+=n;else {n.parentNode=this;this.children.push(n)}}}
  appendChild(n){this.append(n);return n}
  replaceChildren(...nodes){this.text='';this.children=[];this.append(...nodes)}
@@ -31,7 +31,7 @@ const many=(el,cls)=>all(el).filter(c=>c.className.split(/\s+/).includes(cls));
 const one=(el,cls)=>{const found=many(el,cls)[0];assert.ok(found,cls);return found};
 
 function arrange(ja=false){
- const doc={createElement(tag){return new Element(tag,doc)},intro:null,querySelector(s){return s==='.pl-intro'?this.intro:null}};
+ const doc={createTextNode(t){return String(t)},createElement(tag){return new Element(tag,doc)},intro:null,querySelector(s){return s==='.pl-intro'?this.intro:null}};
  const ui=doc.createElement('div'),wrap=doc.createElement('div');wrap.append(ui);
  const chars=Array.from('人言手水木糸宀一');
  const realms=chars.map((mark,i)=>({i,mark,ja:mark+'の世界',en:'Realm '+mark}));
@@ -99,4 +99,33 @@ test('No mystery work during loading or destruction. Native dialog keys, no time
  S.dead=true;sync();assert.equal(ui.children.length,0);assert.ok(!W.nightChart);
  const s=readFileSync(new URL('../../prototypes/corridor/sky/star7/night-chart.mjs',import.meta.url),'utf8');
  assert.doesNotMatch(s,/localStorage|sessionStorage|indexedDB|innerHTML|insertAdjacentHTML|fetch\s*\(|requestAnimationFrame|setInterval|setTimeout|getBoundingClientRect|offsetWidth|eval\(/u);
+});
+test('mobile word branches reserve the native front room and close with a stale or covered view',()=>{
+ const {W,S,api,star,chart,ui,sync,doc}=arrange();
+ const lay={W:S.W,H:S.H,nar:true,wi:0,text:'水木',capY:208,groups:[],glyphs:[{k:3,ch:'水'},{k:4,ch:'木'}]};
+ const v=star.wv={wi:0,a:.2,lay,cap:{h:98,w:200}};
+ sync();assert.equal(chart.forked,null);
+ v.a=1;sync();
+ assert.equal(chart.forked===v,true,'live word only');
+ const tray=one(ui,'nc-inlay');assert.ok(tray&&!tray.hidden);
+ assert.equal(ui.dataset.wordBranches,'on');assert.equal(one(ui,'nc-chart').hidden,true);
+ const keys=all(tray).filter(b=>b.tagName==='BUTTON');
+ assert.equal(keys.length,2);
+ for(const key of ['Enter',' '])assert.equal(chart.key({key,composedPath:()=>[keys[0],tray,ui]}),true);
+ assert.equal(chart.key({key:'Escape',composedPath:()=>[keys[1],tray,ui]}),false);
+ W.web.isOpen=()=>true;sync();assert.equal(chart.forked,null);assert.ok(tray.hidden);
+ W.web.isOpen=()=>false;sync();assert.equal(chart.forked===v,true);
+ S.paused=true;sync();assert.equal(chart.forked,null);assert.equal(ui.dataset.wordBranches,undefined);
+ S.paused=false;v.lay.nar=false;sync();assert.equal(chart.forked,null);
+ v.lay.nar=true;sync();assert.equal(chart.forked===v,true);
+ chart.destroy();assert.equal(many(ui,'nc-inlay').length,0);assert.equal(chart.forked,null);assert.equal(ui.dataset.wordBranches,undefined);
+});
+test('the central word and native close target remain when narrow branches take their turn',()=>{
+ const src=readFileSync('prototypes/corridor/sky/star7/sky-world.js','utf8');
+ const body=src.slice(src.indexOf('function wordDraw('),src.indexOf('function wordOpen('));
+ const ownership=body.indexOf('W.nightChart?.forked');
+ assert.ok(ownership>body.indexOf('if (cur) st.vHits.length = 0'));
+ assert.ok(ownership < body.indexOf("st.vHits.push({ t: 'vk'"));
+ assert.ok(body.includes("st.vHits.push({ t: 'vv'"));
+ assert.ok(body.includes('lay.nar'));assert.ok(src.includes('S.W - 86'));
 });

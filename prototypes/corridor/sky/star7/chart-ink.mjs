@@ -579,4 +579,22 @@ export const nightInk = `
   .nc-chart :focus-visible { outline: 3px solid Highlight; }
   .nc-sheet::backdrop { background: Canvas; }
 }
+
+/* The live word branches set their own room under a narrow word; the native word controls keep
+   their place behind them, at a size a thumb can still find, and their hint steps aside. */
+@media (max-width: 899px) {
+  [data-word-branches="on"] .cap.wvcap .act {
+    min-height: 44px;
+    font-size: 13px;
+    letter-spacing: .01em;
+    padding: 5px 4px;
+    margin-top: 5px;
+    white-space: normal;
+    line-height: 1.3;
+    max-width: 100%;
+  }
+  [data-word-branches="on"] .cap.wvcap .mk { font-size: 14px; }
+  [data-word-branches="on"] .cap.wvcap .cx { margin-top: 6px; }
+  [data-word-branches="on"] .hint { display: none; }
+}
 `;
