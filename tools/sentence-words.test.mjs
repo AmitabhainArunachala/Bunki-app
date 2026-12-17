@@ -863,3 +863,138 @@ test('place labels need a place and a compatible predicate', () => {
     assert.equal(text(rows[1], 'sent-word-en'), expected, before.s + pt.s + after[0].s);
   }
 });
+
+test('all eighteen particle pages explain the use in Japanese and English and mark the exact example', () => {
+  const items = vm.runInNewContext(
+    corridorDeclarations('corridor.js', ['PARTICLES']) + ';PARTICLES',
+  );
+  assert.deepEqual(
+    Array.from(items, (p) => p.id),
+    'wa ga wo ni de to mo no e kara made yori ka ne yo ba ya shi'.split(' '),
+  );
+  assert.deepEqual(
+    Array.from(items, (p) => p.p),
+    'は が を に で と も の へ から まで より か ね よ ば や し'.split(' '),
+  );
+  const unique = new Set();
+  for (const item of items) {
+    assert.ok(
+      item.expJa && /[ぁ-ん]/u.test(item.expJa) && !/[a-z]/i.test(item.expJa),
+      item.p + ' Japanese',
+    );
+    assert.ok(
+      item.exp && /[a-z]/iu.test(item.exp) && item.exp.includes(item.p),
+      item.p + ' English',
+    );
+    assert.ok(item.ex.length >= 2);
+    const uses = new Set();
+    for (const row of item.ex) {
+      assert.equal(row.use?.length, 2, row.ja);
+      const [ja, en] = row.use;
+      assert.match(ja, /[ぁ-んァ-ヶ一-龯]/u, row.ja);
+      assert.match(en, /[a-z]/iu, row.ja);
+      assert.match(row.en, /[a-z]/iu, row.ja);
+      assert.ok(row.ja.endsWith('。') || row.ja.endsWith('？'), row.ja);
+      assert.equal(row.ja.split(item.p).length, 2, row.ja);
+      assert.ok(!unique.has(row.ja), row.ja);
+      unique.add(row.ja);
+      uses.add(en);
+    }
+    assert.equal(uses.size, item.ex.length, item.p);
+  }
+});
+test('each particle keeps its cited form, translated example and existing grammar door in both languages', () => {
+  const PARTICLES = vm.runInNewContext(
+    corridorDeclarations('corridor.js', ['PARTICLES']) + ';PARTICLES',
+  );
+  const render = corridorDeclarations('modules/worlds.mjs', ['renderParticleNode']);
+  for (const ja of [false, true]) {
+    const visited = [];
+    const show = vm.runInNewContext(render + ';renderParticleNode', {
+      PARTICLES,
+      el,
+      tx: (j, e) => (ja ? j : e),
+      bi: () => !ja,
+      withEn: (n) => n,
+      GRAMMARS: () => [{ id: 'wa-ga', p: 'は・が', mJa: '話題と主語', mEn: 'topic and subject' }],
+      go: (n) => visited.push(n.id),
+    });
+    for (const pt of PARTICLES) {
+      const sheet = el('div');
+      show(sheet, { t: 'particle', id: pt.id });
+      assert.equal(text(sheet, 'gloss'), ja ? pt.expJa : pt.exp);
+      const lines = withClass(sheet, 'example');
+      assert.equal(lines.length, pt.ex.length);
+      for (const [i, row] of lines.entries()) {
+        const sample = pt.ex[i];
+        assert.equal(text(row, 'sense-pos'), sample.use[ja ? 0 : 1]);
+        assert.equal(text(row, 'example-ja'), sample.ja);
+        assert.equal(text(row, 'example-en'), ja ? undefined : sample.en);
+        const mark = withClass(row, 'example-hit');
+        assert.equal(mark.length, 1);
+        assert.equal(mark[0].tag, 'strong');
+        assert.equal(mark[0].textContent, pt.p);
+      }
+      if (pt.id === 'wa' || pt.id === 'ga') withClass(sheet, 'entry-row')[0].click();
+    }
+    assert.deepEqual(visited, ['wa-ga', 'wa-ga']);
+  }
+});
+test('で before できている carries a material reading only with evidence for the right use', () => {
+  const target = verb('でき', 'できる');
+  const door = (t) =>
+    t === target ? { ...t, sense: { seq: '1340450', k: 3, why: ['phrase'] } } : t;
+  const material = [noun('木', 'き'), particle('で'), target, particle('て'), verb('いる', 'いる')];
+  for (const ja of [false, true]) {
+    const { rows } = draw(material, { ja, door });
+    assert.equal(text(rows[1], 'sent-word-en'), ja ? '材料' : 'of (material)');
+    const { rows: place } = draw([noun('大学', 'だいがく'), ...material.slice(1)], { ja });
+    assert.equal(text(place[1], 'sent-word-en'), ja ? '動作の場所' : 'at / in');
+    const { rows: other } = draw(material, {
+      ja,
+      door: (t) => ({ ...t, sense: { seq: '1340450', k: 1, why: ['phrase'] } }),
+    });
+    assert.doesNotMatch(text(other[1], 'sent-word-en'), /材料|material/);
+  }
+});
+
+test('a written は or へ and its spoken reading both find the particle among the first 24 search hits', () => {
+  const list = vm.runInNewContext(
+    corridorDeclarations('corridor.js', ['PARTICLES']) + ';PARTICLES',
+  );
+  const pick = corridorDeclarations('corridor.js', ['searchResults']);
+  for (const pt of list) {
+    for (const q of new Set([pt.p, pt.r])) {
+      const other = { t: 'word', core: true, w: q, r: q, rh: q, id: q },
+        lesson = { t: 'particle', id: pt.id, r: '助詞', rh: pt.r, w: pt.p };
+      const near = Array.from({ length: 31 }, (_, i) => ({
+        t: 'word',
+        core: true,
+        id: q + i,
+        w: q + i,
+        rh: q + i,
+      }));
+      const searchIndex = [other, ...near, lesson];
+      for (const warm of [false, true]) {
+        const numbered = { t: 'word', w: q, r: q, id: q, seq: '72' };
+        const search = vm.runInNewContext(pick + ';searchResults', {
+          D: {
+            dictionarySearchCache: warm
+              ? new Map([[q, { scored: [{ e: numbered, score: 100, tie: 0 }] }]])
+              : null,
+          },
+          searchIndex,
+          buildSearchIndex: () => {},
+          dictionarySearchContext: () => ({ q, qh: q, hasKana: true }),
+          requestDictionarySearch: () => {},
+          searchRowShownByCore: () => false,
+        });
+        const found = search(q).slice(0, 24);
+        assert.equal(found.filter((item) => item === lesson).length, 1, q + ' -> ' + pt.p);
+        assert.ok(found.indexOf(lesson) < found.indexOf(near[0]));
+        assert.ok(found.includes(other));
+        if (warm) assert.ok(found.indexOf(numbered) < found.indexOf(lesson));
+      }
+    }
+  }
+});

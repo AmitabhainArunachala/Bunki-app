@@ -1841,6 +1841,10 @@ function renderSentenceWords(sheet, node, focus = null) {
     const prev = tokens[at - 1], next = tokens[at + 1];
     if (pt.p === 'か' && (!next || /^[。？！?!]$/u.test(next.s))) return tx('疑問', 'question');
     if (pt.p === 'で' && filled(at + 1)) return tx('何で満ちているか', 'with');
+    if (pt.p === 'で' && next?.b === 'できる' && next.s === 'でき' && tokens[at + 2]?.s === 'て') {
+      const use = readingToken(next)?.sense;
+      if (use?.seq === '1340450' && use.k === 3 && use.why?.includes('phrase')) return tx('材料', 'of (material)');
+    }
     if (pt.p === 'に' || pt.p === 'で') {
       // 家 can be the suffix か in 政治家, and ではない can negate a noun.
       const place = ['名詞', '代名詞'].includes(prev?.p) && (prev.s !== '家' || ['いえ', 'うち'].includes(prev.r)) &&

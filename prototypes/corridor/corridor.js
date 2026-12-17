@@ -26312,11 +26312,47 @@ window.openWordWeb = openWordWeb;
  * The structural law (design doc §4): particles are first-class doors, not
  * dead pixels between words. Original content, authored for KAIRO. */
 const PARTICLES = [
-  { id: 'wa', p: 'は', r: 'わ', role: 'topic', roleJa: '主題', exp: 'Frames what the sentence is about — everything after は is said ABOUT it. Contrast lives here too: 犬は好きだが猫は…', ex: [{ ja: '知床半島は北海道にある。', en: 'As for the Shiretoko Peninsula, it is in Hokkaidō.' }, { ja: '今日は寒い。', en: 'Today (at least) is cold.' }], see: 'wa-ga' },
-  { id: 'ga', p: 'が', r: 'が', role: 'subject', roleJa: '主格', exp: 'Picks out WHICH one — the doer or the thing being described, often new information or the answer to a question word.', ex: [{ ja: '雨が降っている。', en: 'Rain is falling.' }, { ja: 'だれが来たの？', en: 'WHO came?' }], see: 'wa-ga' },
-  { id: 'wo', p: 'を', r: 'を', role: 'direct object', roleJa: '対格', exp: 'Marks what the action is done TO — and the space moved THROUGH with motion verbs (空を飛ぶ).', ex: [{ ja: '本を読む。', en: 'To read a book.' }, { ja: '公園を歩く。', en: 'To walk through the park.' }] },
-  { id: 'ni', p: 'に', r: 'に', role: 'target · time · location-of-being', roleJa: '着点・時点・存在場所', exp: 'The arrow-point: destination of motion, time of an event, place where something exists, and the receiver of giving.', ex: [{ ja: '七時に起きる。', en: 'To get up at seven.' }, { ja: '東京に住んでいる。', en: 'To live in Tokyo.' }] },
-  { id: 'de', p: 'で', r: 'で', role: 'place-of-action · means', roleJa: '動作場所・手段', exp: 'Where an action happens, or the tool it happens BY: 会議はここで開かれる、バスで行く。Also the boundary of a total (三人で).', ex: [{ ja: 'ダーバンで開催中の会議', en: 'the conference being held in Durban' }, { ja: '箸で食べる。', en: 'To eat with chopsticks.' }] },
+  { id: 'wa', p: 'は', r: 'わ', role: 'topic', roleJa: '話題',
+    exp: 'は tells you what the speaker is talking about. It can also set one case apart from another.',
+    expJa: '「は」は何について話すのかを示す。ほかの場合と比べて、違いを伝えるときにも使う。',
+    ex: [
+      { use: ['話題', 'Topic'], ja: '猫は昼によく眠る。', en: 'Cats often sleep during the day.' },
+      { use: ['対比', 'Contrast'], ja: '泳げるけど、海では泳がない。', en: 'I can swim, but I don’t swim in the sea.' },
+    ], see: 'wa-ga' },
+  { id: 'ga', p: 'が', r: 'が', role: 'subject', roleJa: '主語',
+    exp: 'が points out who or what does something. Between two statements, が can introduce a contrast.',
+    expJa: '「が」は、だれが何をするか、何がどうなるかを示す。文と文をつないで、前の内容と対照的なことを続ける場合もある。',
+    ex: [
+      { use: ['主語', 'Subject'], ja: '雨が降っている。', en: 'It’s raining.' },
+      { use: ['だれなのか', 'Identifying someone'], ja: '私が行きます。', en: 'I’ll be the one to go.' },
+      { use: ['逆接', 'But'], ja: '荷物は大きいが、軽い。', en: 'The package is big but light.' },
+    ], see: 'wa-ga' },
+  { id: 'wo', p: 'を', r: 'を', role: 'direct object', roleJa: '対象',
+    exp: 'を marks what an action affects. With a verb of movement it can mark the route or the place you leave.',
+    expJa: '「を」は動作の対象を示す。移動を表す動詞と使うと、通る場所や離れる場所を示す。',
+    ex: [
+      { use: ['動作の対象', 'Object'], ja: '本を読む。', en: 'I read a book.' },
+      { use: ['通り道', 'Path'], ja: '公園を歩いた。', en: 'I walked through the park.' },
+      { use: ['離れる場所', 'Where you get off'], ja: '駅前でバスを降りた。', en: 'I got off the bus in front of the station.' },
+    ] },
+  { id: 'ni', p: 'に', r: 'に', role: 'to · at · in', roleJa: '行き先・時刻・場所',
+    exp: 'Look at the verb after に. 行く points to a destination, いる tells you where someone is, and 渡す tells you who receives something. に can also mark a time.',
+    expJa: '「に」の後ろの動詞を見よう。「行く」なら行き先、「いる」なら居場所、「渡す」なら受け取る相手を示す。時刻を示すこともある。',
+    ex: [
+      { use: ['行き先', 'Destination'], ja: '学校に行く。', en: 'I go to school.' },
+      { use: ['居場所', 'Location'], ja: '猫は庭にいる。', en: 'The cat is in the garden.' },
+      { use: ['時刻', 'Time'], ja: '七時に起きる。', en: 'I get up at seven.' },
+      { use: ['受け取る人', 'Recipient'], ja: '友だちに鍵を渡した。', en: 'I handed my friend the key.' },
+    ] },
+  { id: 'de', p: 'で', r: 'で', role: 'at · with · by', roleJa: '場所・手段・材料',
+    exp: 'で can show where you do something, what you use, or what you make it from. After a number of people, it tells you the group size.',
+    expJa: '「で」は、動作をする場所や使う道具、材料を示す。人数の後につくと、一緒に行動する人の数が分かる。',
+    ex: [
+      { use: ['動作の場所', 'Place'], ja: '大学で日本語を学ぶ。', en: 'I study Japanese at university.' },
+      { use: ['道具', 'Tool'], ja: '箸でご飯を食べる。', en: 'I eat rice with chopsticks.' },
+      { use: ['材料', 'Material'], ja: '紙で箱を作った。', en: 'I made a box out of paper.' },
+      { use: ['人数', 'Group size'], ja: '三人で帰った。', en: 'The three of us went home together.' },
+    ] },
   { id: 'to', p: 'と', r: 'と', role: 'when / if · with · and · quotation', roleJa: '条件・共同・並列・引用',
     exp: 'After a verb, と can mean “when” or “if” and introduce a result. Just before 言う, it marks what someone said.',
     expJa: '「と」の前後を見てみよう。動詞の後では、ある出来事とその結果をつなぐことがある。「言う」などの前では、発言の内容を示す。',
@@ -26326,18 +26362,93 @@ const PARTICLES = [
       { use: ['並列', 'And'], ja: 'パンと卵を買った。', en: 'I bought bread and eggs.' },
       { use: ['引用', 'Quotation'], ja: '行くと言った。', en: 'They said they would go.' },
     ] },
-  { id: 'mo', p: 'も', r: 'も', role: 'also · even', roleJa: '同類・強調', exp: 'ALSO this one — and stretched, EVEN this one (子供もわかる). Replaces は・が・を; stacks after other particles (にも, でも).', ex: [{ ja: '知床半島も登録された。', en: 'The Shiretoko Peninsula was ALSO registered.' }, { ja: '一円もない。', en: 'I do not have even one yen.' }] },
-  { id: 'no', p: 'の', r: 'の', role: 'of · belonging', roleJa: '連体・所有', exp: "Ties two nouns: B of A, A's B, B which is A. Also nominalizes (読むのが好き) and softens questions (行くの？).", ex: [{ ja: '日本の知床半島', en: "Japan's Shiretoko Peninsula" }, { ja: '泳ぐのが好きだ。', en: 'I like swimming.' }] },
-  { id: 'e', p: 'へ', r: 'え', role: 'toward', roleJa: '方向', exp: 'The direction faced, softer than に about arriving: 東へ向かう cares about the heading, not the doorstep.', ex: [{ ja: '北へ向かう。', en: 'To head north.' }, { ja: '日本への手紙', en: 'a letter to Japan' }] },
-  { id: 'kara', p: 'から', r: 'から', role: 'from · because', roleJa: '起点・理由', exp: 'The starting point in space or time — and, after a clause, the speaker’s reason (寒いから閉めて).', ex: [{ ja: '駅から歩く。', en: 'To walk from the station.' }, { ja: '寒いから、窓を閉めた。', en: 'Because it was cold, I shut the window.' }] },
-  { id: 'made', p: 'まで', r: 'まで', role: 'until · as far as', roleJa: '限界点', exp: 'The far edge: up TO a place, UNTIL a time, and rhetorically even-as-far-as (子供にまで笑われた).', ex: [{ ja: '駅まで走った。', en: 'I ran as far as the station.' }, { ja: '五時まで働く。', en: 'To work until five.' }] },
-  { id: 'yori', p: 'より', r: 'より', role: 'than · from (formal)', roleJa: '比較・起点', exp: 'The yardstick of comparison (AよりB), and a formal FROM in written Japanese (東京より).', ex: [{ ja: '飛行機は船より速い。', en: 'Planes are faster than ships.' }, { ja: '午後三時より開催。', en: 'Held from 3 p.m. (formal notice).' }] },
-  { id: 'ka', p: 'か', r: 'か', role: 'question · or', roleJa: '疑問・選択', exp: 'The spoken question mark — and OR between choices (コーヒーか紅茶). Doubled, it shrugs: 行くかどうか.', ex: [{ ja: '行きますか。', en: 'Are you going?' }, { ja: 'コーヒーか紅茶にする。', en: 'I will have coffee or tea.' }] },
-  { id: 'ne', p: 'ね', r: 'ね', role: 'shared feeling', roleJa: '確認・共感', exp: 'Reaches for agreement — "right?" It assumes the listener already half-knows.', ex: [{ ja: 'いい天気ですね。', en: 'Lovely weather, isn’t it?' }, { ja: 'また明日ね。', en: 'See you tomorrow, yeah?' }] },
-  { id: 'yo', p: 'よ', r: 'よ', role: 'new information', roleJa: '告知', exp: 'Hands the listener something they did not know — friendly emphasis, not shouting.', ex: [{ ja: '電車、もう出ましたよ。', en: 'The train has already left, you know.' }, { ja: '大丈夫だよ。', en: 'It’s okay, really.' }] },
-  { id: 'ba', p: 'ば', r: 'ば', role: 'if (conditional)', roleJa: '仮定', exp: 'The bare IF of the ば-form: 読めば分かる — if you read it, you will see. General truths and advice live here.', ex: [{ ja: '読めば分かる。', en: 'If you read it, you will understand.' }, { ja: '安ければ買う。', en: 'If it is cheap, I will buy it.' }] },
-  { id: 'ya', p: 'や', r: 'や', role: 'and (open list)', roleJa: '例示並列', exp: 'A sampling AND: 本やペン — books, pens, that sort of thing. と closes the list; や leaves the door open.', ex: [{ ja: '屋久島や白神山地', en: 'Yakushima, Shirakami-Sanchi, and the like' }, { ja: '肉や野菜を買う。', en: 'To buy meat, vegetables, and so on.' }] },
-  { id: 'shi', p: 'し', r: 'し', role: 'and what’s more', roleJa: '列挙・理由', exp: 'Stacks reasons with a nod that there are more: 安いし、近いし。', ex: [{ ja: '安いし、うまいし、また来る。', en: 'It’s cheap, it’s good — I’ll come again.' }, { ja: '雨だし、今日はやめよう。', en: 'It’s raining (among other things), let’s not today.' }] },
+  { id: 'mo', p: 'も', r: 'も', role: 'also · even', roleJa: '追加・強調',
+    exp: 'も includes another person or thing. In 一円もない, it stresses that you don’t have even one yen.',
+    expJa: '「も」は同じことがほかにも当てはまるときに使う。少ない数の後につけて打ち消すと、全くないことを強調できる。',
+    ex: [
+      { use: ['追加', 'Also'], ja: '私も行きます。', en: 'I’ll go too.' },
+      { use: ['強調', 'Not even one'], ja: '財布に一円もない。', en: 'I don’t have even one yen in my wallet.' },
+    ] },
+  { id: 'no', p: 'の', r: 'の', role: 'of · belonging', roleJa: 'つながり・所有',
+    exp: 'の connects two nouns. After a verb, it can turn an activity into the subject or object of a sentence. At the end of a question it can ask for an explanation.',
+    expJa: '「の」は二つの名詞をつなぐ。動詞の後につけると、動作を名詞のように扱える。文の終わりで、相手に説明を求めることもできる。',
+    ex: [
+      { use: ['持ち主', 'Owner'], ja: 'これは母の鞄です。', en: 'This is my mother’s bag.' },
+      { use: ['動作を名詞に', 'An activity'], ja: '泳ぐのが好きだ。', en: 'I like swimming.' },
+      { use: ['説明を求める', 'Asking for an explanation'], ja: 'どうして泣いているの？', en: 'Why are you crying?' },
+    ] },
+  { id: 'e', p: 'へ', r: 'え', role: 'toward', roleJa: '方向',
+    exp: 'へ points in the direction of travel. It can also show who a letter or message is for.',
+    expJa: '「へ」は進む方向を示す。手紙やメッセージを送る相手を示すときにも使う。',
+    ex: [
+      { use: ['方向', 'Direction'], ja: '鳥が北へ飛んだ。', en: 'A bird flew north.' },
+      { use: ['宛先', 'Addressee'], ja: '母へ手紙を書いた。', en: 'I wrote a letter to my mother.' },
+    ] },
+  { id: 'kara', p: 'から', r: 'から', role: 'from · because', roleJa: '起点・理由',
+    exp: 'から marks the start of a journey or a period of time. After a statement it can give a reason.',
+    expJa: '「から」は場所や時間の始まりを示す。文の後ろにつくと、理由を表すこともある。',
+    ex: [
+      { use: ['出発点', 'Place'], ja: '駅から歩いた。', en: 'I walked from the station.' },
+      { use: ['開始時刻', 'Time'], ja: '授業は九時からです。', en: 'Class starts at nine.' },
+      { use: ['理由', 'Reason'], ja: '寒いから、窓を閉めた。', en: 'I closed the window because it was cold.' },
+    ] },
+  { id: 'made', p: 'まで', r: 'まで', role: 'until · as far as', roleJa: '終点・期限',
+    exp: 'まで marks how far you go or how long something continues. Add に for a deadline.',
+    expJa: '「まで」は、どこまで進むか、いつまで続くかを示す。「までに」は期限を示す。',
+    ex: [
+      { use: ['終点', 'As far as'], ja: '駅まで走った。', en: 'I ran as far as the station.' },
+      { use: ['終了時刻', 'Until'], ja: '五時まで働く。', en: 'I work until five.' },
+      { use: ['期限', 'Deadline'], ja: '五時までに帰る。', en: 'I’ll be home by five.' },
+    ] },
+  { id: 'yori', p: 'より', r: 'より', role: 'than · from', roleJa: '比較・起点',
+    exp: 'より follows the thing you compare against. In formal announcements, it can also introduce a starting time.',
+    expJa: '「より」は比べる基準を示す。改まった案内では、開始時刻を示すときにも使う。',
+    ex: [
+      { use: ['比較', 'Comparison'], ja: '飛行機は船より速い。', en: 'Planes are faster than ships.' },
+      { use: ['開始時刻', 'Formal starting time'], ja: '午後三時より開演します。', en: 'The performance begins at 3 p.m.' },
+    ] },
+  { id: 'ka', p: 'か', r: 'か', role: 'question · or', roleJa: '疑問・選択',
+    exp: 'か at the end of a polite sentence makes it a question. Between two items, it offers a choice.',
+    expJa: '丁寧な文の最後に「か」をつけると質問になる。二つのものの間に置くと、どちらかを選ぶことを示す。',
+    ex: [
+      { use: ['疑問', 'Question'], ja: '行きますか。', en: 'Are you going?' },
+      { use: ['選択', 'Choice'], ja: 'お茶か水をください。', en: 'Tea or water, please.' },
+    ] },
+  { id: 'ne', p: 'ね', r: 'ね', role: 'shared feeling', roleJa: '確認・共感',
+    exp: 'ね draws the listener into the conversation. Use it to share a feeling or check that you understood.',
+    expJa: '「ね」は、相手と気持ちを分かち合ったり、自分の理解を確かめたりするときに使う。',
+    ex: [
+      { use: ['共感', 'Sharing a feeling'], ja: 'いい天気ですね。', en: 'Lovely weather, isn’t it?' },
+      { use: ['確認', 'Checking'], ja: '集合は九時ですね。', en: 'We’re meeting at nine, right?' },
+    ] },
+  { id: 'yo', p: 'よ', r: 'よ', role: 'letting someone know', roleJa: '知らせ・念押し',
+    exp: 'よ draws attention to something the listener may want to know. It can make a warning or reassurance more direct.',
+    expJa: '「よ」は、相手に気づいてほしいことを伝えるときに使う。注意を促したり、相手を安心させたりできる。',
+    ex: [
+      { use: ['注意', 'Warning'], ja: '足元が滑りやすいよ。', en: 'Watch your step. It’s slippery.' },
+      { use: ['安心させる', 'Reassurance'], ja: '大丈夫だよ。', en: 'It’ll be okay.' },
+    ] },
+  { id: 'ba', p: 'ば', r: 'ば', role: 'if', roleJa: '条件',
+    exp: 'ば marks a condition. With verbs, look for an ending such as めば in 読めば. An い adjective ends in ければ.',
+    expJa: '「ば」は条件を示す。「読む」は「読めば」、「安い」は「安ければ」になる。',
+    ex: [
+      { use: ['動詞', 'Verb'], ja: '説明を読めば分かる。', en: 'You’ll understand if you read the instructions.' },
+      { use: ['形容詞', 'Adjective'], ja: '安ければ買う。', en: 'I’ll buy it if it’s cheap.' },
+    ] },
+  { id: 'ya', p: 'や', r: 'や', role: 'and others', roleJa: '例を挙げる',
+    exp: 'や lists a few examples and leaves room for others. Adding など makes that especially clear.',
+    expJa: '「や」はいくつかの例を挙げるときに使う。「など」を添えると、ほかにもあることが伝わる。',
+    ex: [
+      { use: ['例を挙げる', 'Some items'], ja: '肉や野菜を買った。', en: 'I bought meat and vegetables, among other things.' },
+      { use: ['「など」を添える', 'With など'], ja: '机に本や雑誌などがある。', en: 'There are books, magazines and other things on the desk.' },
+    ] },
+  { id: 'shi', p: 'し', r: 'し', role: 'another point or reason', roleJa: '列挙・理由',
+    exp: 'し connects things you want to mention together. It can also suggest that a reason is one of several.',
+    expJa: '「し」は、いくつかのことを並べて言うときに使う。ほかにも理由があることをほのめかす場合もある。',
+    ex: [
+      { use: ['特徴を並べる', 'Adding a point'], ja: 'この店は安いし、駅にも近い。', en: 'This place is cheap and close to the station.' },
+      { use: ['理由を挙げる', 'Giving a reason'], ja: '雨だし、今日はやめよう。', en: 'It’s raining, so let’s skip it today.' },
+    ] },
 ];
 const PARTICLE_BY_SURFACE = Object.fromEntries(PARTICLES.map((p) => [p.p, p]));
 
@@ -26761,7 +26872,8 @@ function searchResults(query) {
       else if (e.w.startsWith(q)) score = 80;
       else if (e.w.includes(q)) score = 60;
     } else if (hasKana) {
-      if (e.rh === qh) score = 100;
+      // A particle can be written は or へ and read わ or え. Either is exact.
+      if (e.rh === qh || (e.t === 'particle' && e.w === q)) score = 100;
       else if (e.rh.startsWith(qh)) score = 80;
       else if (e.w.includes(q)) score = 60;
     } else {
