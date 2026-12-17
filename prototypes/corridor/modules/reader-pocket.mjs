@@ -89,12 +89,13 @@ export function openLive(win, Source, stream, onFail) {
       });
       for (;;) {
         const {value, done} = await reader.read();
-        if (closed || source.readyState !== 'open') return;
+        if (closed) return;
+        if (source.readyState !== 'open') throw new Error('source-closed');
         if (done) { source.endOfStream(); return; }
         const appended = settled();
         buffer.appendBuffer(value);
         await appended;
-        if (closed || source.readyState !== 'open') return;
+        if (closed) return;
       }
     } catch (error) { broken(error); }
   }, {once: true});
