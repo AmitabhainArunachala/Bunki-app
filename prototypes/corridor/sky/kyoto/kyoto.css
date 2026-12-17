@@ -170,9 +170,10 @@
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95);
 }
 #bunki-sky .bunki-kyoto-wrap #btn-sign-lift:hover { color: var(--gold-bright); background: rgba(213, 180, 95, 0.12); }
-#bunki-sky .bunki-kyoto-wrap .is-lifting-ink #world-overlay { opacity: 0; pointer-events: none; }
-#bunki-sky .bunki-kyoto-wrap .is-lifting-ink #living-sentence-bar,
-#bunki-sky .bunki-kyoto-wrap .is-lifting-ink #prox-cta { opacity: 0; pointer-events: none; }
+#bunki-sky .bunki-kyoto-wrap.is-lifting-ink #world-overlay { opacity: 0; pointer-events: none; }
+#bunki-sky .bunki-kyoto-wrap.is-lifting-ink #living-sentence-bar,
+#bunki-sky .bunki-kyoto-wrap.is-lifting-ink #prox-cta { opacity: 0; pointer-events: none; }
+#bunki-sky .bunki-kyoto-wrap.is-lifting-ink #city-nav-dock { visibility: hidden; opacity: 0; pointer-events: none; }
 
 /* V12 Living 3D Fractal Galaxy Related Word Satellites (orbiting kanji right in 3D space!) */
 #bunki-sky .bunki-kyoto-wrap .sat-word-chip {
