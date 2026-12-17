@@ -210,12 +210,13 @@ html[data-live-depth='1']:is([data-room='tray'], [data-room='list'], [data-room=
 /* =====================================================================================
    4 · Today
    ===================================================================================== */
-/* ---- 紙 on a phone the hero is one sheet lying on the ground, from under the bar down to the horizon ---- */
+/* ---- 紙 on a phone the hero is one sheet lying on the ground, from under the bar down past its last row ---- */
 @media (max-width: 520px) {
+  html[data-live-depth='1'][data-room='tray'] body:not([data-view='drift']) #app > main > .today-hero { margin-bottom: 24px; }
   html[data-live-depth='1'][data-room='tray'] body:not([data-view='drift']) #app > main > .today-hero::before {
     content: '';
     position: absolute;
-    inset: 0 0 44px;
+    inset: 0;
     z-index: -1;
     background: /* bokashi: ichimonji — layered paper depth — depth */ linear-gradient(180deg, var(--dp-sheet) 0%, var(--dp-sheet) 50%, var(--dp-sheet-foot) 100%);
     box-shadow: var(--dp-shadow-sheet);
