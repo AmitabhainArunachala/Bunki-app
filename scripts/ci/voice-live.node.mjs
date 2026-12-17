@@ -81,6 +81,7 @@ test('a recording that breaks off ends the read with the lost connection, keeps 
   f.calls[0].fail('network-failed');
   f.plays[0].fail(Object.assign(new Error('network-failed'), { code: 'network-failed', interrupted: true })); await flush();
   assert.equal(f.states.at(-1), 'error:network-failed');
+  assert.equal(f.seam.cannot('article:live'), 'network-failed', 'the bar can say why the sound stopped');
   assert.equal(f.stored.size, 0); assert.deepEqual(f.dropped, []); assert.equal(f.calls.length, 1); assert.equal(f.plays.length, 1);
 });
 

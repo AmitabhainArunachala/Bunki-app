@@ -465,7 +465,9 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       // allow yet (no tap: NotAllowedError) is not the clip's fault, and it stays. The read ends; its reason is the
       // queue's 'decode', whose line says the clip could not play (voice-layer.mjs), not that the server could not say it.
       // (During the article's read a NotAllowedError never comes here: the page's player makes it a pause, L1.)
-      if (error?.name !== 'NotAllowedError' && !error?.interrupted && clip.key && !clip.saved) forget(clip);
+      // nobody waits for a live recording's request any more when it breaks off: the loss is told here, as the sound stops
+      if (error?.interrupted) { note('network-failed'); tell(); }
+      else if (error?.name !== 'NotAllowedError' && clip.key && !clip.saved) forget(clip);
       throw error;
     } finally { unwatch?.(); }
   }
