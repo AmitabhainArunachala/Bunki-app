@@ -13,6 +13,7 @@ import {
   rmSync,
   writeFileSync,
   statfsSync,
+  statSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
@@ -61,10 +62,13 @@ const sourceInputs = (files, modules) =>
 
 let staging;
 try {
-  const space = statfsSync(repo);
-  if (!process.env.CI && space.bavail * space.bsize < 8 * 1024 ** 3)
-    throw new Error('Disk guard: local builds require at least 8 GiB available.');
   const destination = canonicalDestination(output);
+  // The disk that counts is the one the build is written to.
+  let disk = destination;
+  while (!existsSync(disk)) disk = dirname(disk);
+  const space = statfsSync(disk);
+  if (!process.env.CI && space.bavail * space.bsize < 8 * 1024 ** 3)
+    throw new Error('Disk guard: local builds require at least 8 GiB available on the disk they write to.');
   if (inside(realpathSync(repo), destination)) {
     throw new Error(
       'Build output must be outside the checkout; use ~/.dharma/ locally or RUNNER_TEMP in CI.',
@@ -72,8 +76,12 @@ try {
   }
   const allowedRoots = [join(homedir(), '.dharma')];
   if (process.env.CI && process.env.RUNNER_TEMP) allowedRoots.push(process.env.RUNNER_TEMP);
+  // A folder on a separately mounted disk is as far from the checkout and the system as ~/.dharma is
+  // (John, 2026-12-17: use the external 2 TB drive). A name under /Volumes that is not a mounted disk is not one.
+  const mount = /^\/Volumes\/[^/]+(?=\/.)/u.exec(destination)?.[0];
+  if (mount && existsSync(mount) && statSync(mount).dev !== statSync('/').dev) allowedRoots.push(mount);
   if (!allowedRoots.some((path) => inside(canonicalDestination(path), destination))) {
-    throw new Error('Build output must be under ~/.dharma or CI RUNNER_TEMP.');
+    throw new Error('Build output must be under ~/.dharma, on a separate mounted disk, or CI RUNNER_TEMP.');
   }
   if (existsSync(output))
     throw new Error('Output already exists; choose a new directory. No files were replaced.');
