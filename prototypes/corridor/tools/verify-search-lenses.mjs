@@ -134,6 +134,11 @@ if (names.length) {
     if (await filter.inputValue() !== 'mushroom') failures.push('Back lost the radical filter');
     await page.locator('#sheet-back:visible').first().click();
     await all.waitFor();
+    await page.waitForFunction(() => document.activeElement?.id === 'kdx-dictionary-32', null, { timeout: 5000 });
+    await page.locator('#kdx-radical-results [data-kdx-hit="地"]').click();
+    await page.locator('#sheet .kj-hero').waitFor();
+    await page.locator('#sheet-back:visible').first().click();
+    await page.waitForFunction(() => document.activeElement?.dataset.kdxHit === '地', null, { timeout: 5000 });
     await page.locator('#kdx-change-radical').click();
     await page.locator('[data-kdx-rad="214"]').click();
     await page.locator('#kdx-radical-results .kdx-dictionary').waitFor();

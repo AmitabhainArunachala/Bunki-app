@@ -812,6 +812,7 @@ function kdxRadicalResults() {
   const count = radicalDictionaryEntries(number).length;
   if (count) {
     const browse = el('button', 'kdx-dictionary');
+    browse.id = 'kdx-dictionary-' + number;
     browse.textContent = tx(`字典で全${count}字を見る ›`, `Full dictionary · ${count} kanji ›`);
     browse.type = 'button';
     browse.addEventListener('click', () => go({

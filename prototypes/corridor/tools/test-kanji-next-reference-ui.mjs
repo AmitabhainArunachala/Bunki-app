@@ -275,6 +275,7 @@ test('actual classical finder and rendered hit actions use classical facts, neve
   assert(hits(result).includes('酒'));
   const button = visit(result).find(node => node.dataset.kdxHit === '酒');
   assert.equal(button.dataset.rad, '164');
+  assert.equal(button.id, 'kdx-character-' + '酒'.codePointAt(0));
   button.events.click();
   assert.deepEqual(a.context.lastOpened, { t: 'kanji', id: '酒' });
   assert(result.textContent.includes('Dictionary classification'));
@@ -282,6 +283,7 @@ test('actual classical finder and rendered hit actions use classical facts, neve
   assert.equal(hits(earth).length, 60);
   const browse = visit(earth).find(node => node.className.includes('kdx-dictionary'));
   assert(browse.textContent.includes('220'));
+  assert.equal(browse.id, 'kdx-dictionary-32');
   assert(earth.textContent.includes('60 in Finder'));
   const flute = a.radical(214);
   assert.equal(hits(flute).length, 0);

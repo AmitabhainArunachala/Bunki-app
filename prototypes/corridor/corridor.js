@@ -23615,11 +23615,12 @@ function renderKdxGrid(host, chars, CAP = 200, key = '', { empty = true, mark = 
       const b = el('button', 'kdx-glyph', c);
       b.type = 'button';
       b.dataset.kdxHit = c;
+      b.id = 'kdx-character-' + c.codePointAt(0);
       const kk = D.kanken[c]?.kk;
       if (kk) b.dataset.level = String(kk);
       b.setAttribute('aria-label', kdxGlyphName(c, readingOf?.(c) || ''));
       mark?.(b, c);
-      b.addEventListener('click', () => go({ t: 'kanji', id: c }));
+      b.addEventListener('click', () => go({ t: 'kanji', id: c }, { invoker: b }));
       grid.append(b);
     }
   };
