@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import fs from 'node:fs';
+const src=fs.readFileSync('prototypes/corridor/living-world/lw-modal.mjs', 'utf8');
+const body=src.slice(src.indexOf('async function renderSettledAndSyncFsrs()'),src.indexOf('// Events',src.indexOf('async function renderSettledAndSyncFsrs()')));
+const term='晴天',reading='せいてん',meaning='fine weather';
+for(const english of [false,true]) test('Answer is available before the write settles. English '+english,async()=>{
+ const nodes={};
+ const el=n=>nodes[n]??={classList:{add(){}},textContent:'stale'};
+ const tx=(ja,en)=>english?en:ja;
+ let resolve;
+ const wait=new Promise(r=>{resolve=r});
+ const pending=vm.runInNewContext(body+'\nrenderSettledAndSyncFsrs()', {el,cur:{term,reading,meaning},tx,lessonVisit:0,reportToRealBunkiFsrs:()=>wait,stillSettling:()=>false,host:{}});
+ assert.equal(el('s4-word').textContent,term);
+ assert.equal(el('s4-reading').textContent,reading);
+ assert.equal(el('s4-meaning').textContent,english?meaning:'');
+ assert.equal(el('s4-fsrs-badge').textContent,'');
+ resolve({write:false});await pending;
+ assert.equal(el('s4-word').textContent,term);
+ assert.equal(el('s4-fsrs-line').textContent,'');
+});

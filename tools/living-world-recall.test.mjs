@@ -53,7 +53,7 @@ describe('Living World example sentences', () => {
   }
 
   function hostWith(findExamples) {
-    return vm.runInNewContext(`${hostSource}\nlivingWorldHost();`, { D, findExamples });
+    return vm.runInNewContext(`${hostSource}\nlivingWorldHost();`, { D, findExamples, tx: (_ja, en) => en });
   }
 
   const dictionary = dictionaryWith();
@@ -568,6 +568,7 @@ describe('Living World plain recall', () => {
       const enroll = action('enroll-srs');
       await enroll.waitFor({ state: 'visible' });
       expect(await page.locator('[data-el="s4-word"]').innerText()).toBe('晴天');
+      expect(await page.locator('[data-el="s4-reading"]').innerText()).toBe('せいてん');
       const label = await enroll.innerText();
       const buttonClaim = /(?<!not\s)(?<!never\s)(?<!no\s)\b(?:record|grade|sync)\w*\b/i;
       expect.soft(label, label).not.toMatch(buttonClaim);

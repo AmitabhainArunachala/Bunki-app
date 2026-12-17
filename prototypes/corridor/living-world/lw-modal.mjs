@@ -350,8 +350,11 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
           <!-- Result after the learner's answer. -->
           <div class="lw-spanel lw-hidden" data-spanel="4">
             <div class="lw-skicker">${tx('読み方', 'Reading')}</div>
-            <div style="font:600 44px/1.1 var(--lw-serif);margin:6px 0" data-el="s4-word" tabindex="-1" lang="ja"></div>
-            <p class="lw-fb" data-el="s4-summary"></p>
+            <div data-el="s4-summary">
+              <div style="font:600 44px/1.15 var(--lw-serif);margin:6px 0" data-el="s4-word" tabindex="-1" lang="ja" aria-describedby="lw-answer-reading"></div>
+              <div style="font:500 22px/1.55 var(--lw-serif);overflow-wrap:anywhere" data-el="s4-reading" id="lw-answer-reading" lang="ja"></div>
+              <div class="lw-fb" data-el="s4-meaning" lang="en"></div>
+            </div>
             <div class="lw-fsrs-card" role="status" aria-live="polite">
               <span class="lw-fsrs-badge" data-el="s4-fsrs-badge"></span>
               <p class="lw-fsrs-line" data-el="s4-fsrs-line"></p>
@@ -1147,7 +1150,9 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   }
 
   async function renderSettledAndSyncFsrs() {
-    el('s4-word').textContent = cur.reading;
+    el('s4-word').textContent = cur.term;
+    el('s4-reading').textContent = cur.reading === cur.term ? '' : cur.reading || '';
+    el('s4-meaning').textContent = tx('', cur.meaning || '');
 
     const badge = el('s4-fsrs-badge');
     const line = el('s4-fsrs-line');
@@ -1155,13 +1160,12 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     enrollBtn.classList.add('lw-hidden');
 
     const visit = lessonVisit;
-    badge.textContent = line.textContent = el('s4-summary').textContent = '';
+    badge.textContent = line.textContent = '';
     const res = await reportToRealBunkiFsrs().catch(() => ({ write: false, reason: 'unavailable' }));
     if (!stillSettling(visit)) {
       if (res?.write) host.onScheduleChanged?.();
       return;
     }
-    el('s4-summary').innerHTML = wrapJaHtml(tx(cur.term, [cur.term, cur.meaning].filter(Boolean).join(' · ')));
     if (res?.write) {
       const card = cardIdentity(cur); // the card the report above named
       const info = host.getSrsSummary?.(card.kind, card.id);
