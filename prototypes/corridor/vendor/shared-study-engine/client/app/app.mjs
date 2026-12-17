@@ -957,7 +957,16 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(pendingOperation)lockOperationControls(pendingOperation);
     live.textContent = notice;localize();paintBackupStatus();rubyLayout.fit();
     panelObserver?.disconnect();panelObserver=null;const panel=main.querySelector('[data-decision-panel]'),readingCard=main.querySelector('[data-card]');if(panel&&readingCard){const fit=()=>readingCard.style.setProperty('--decision-height',panel.getBoundingClientRect().height+'px');fit();if(win.ResizeObserver){panelObserver=new win.ResizeObserver(fit);panelObserver.observe(panel);}}
-    if(previousView?.current===current&&previousView.revealed===current?.revealed){const card=main.querySelector('[data-card]');if(card)card.scrollTop=previousScroll;}
+    if(previousView?.current===current&&current){
+      const card=main.querySelector('[data-card]');
+      // A vocabulary reveal fills the reserved furigana above the same
+      // sentence. Preserve its line on the very first paint. Other card
+      // types can replace the prompt with a different answer entirely.
+      const reveal=card&&previousScroll>0&&!previousView.revealed&&current.revealed&&
+        previousCard.querySelector('[data-passage="passage"]')&&
+        card.querySelector('[data-vocabulary-back]')?.querySelector('[data-passage="passage"]');
+      if(card&&(previousView.revealed===current.revealed||reveal))card.scrollTop=previousScroll;
+    }
     pop?.position?.update();
     if(screen==='study'&&!pop&&!document.querySelector('dialog[open]')){if(current?.sessionInfoOpen)(menuItems()[menuFocus]??menuItems()[0])?.focus({preventScroll:true});else focusStudyCard();}
     if(screen==='study'&&current?.revealed)current.revealSource='settled';
