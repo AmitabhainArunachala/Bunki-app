@@ -543,6 +543,7 @@ function renderWordEncountersSection(doc, encounters, deps = {}) {
           surface: row.surface,
           lemma: row.lemma,
           reading: row.reading,
+          contextTaskKey: row.contextTaskKey || null,
           contextSentence: row.contextSentence,
           transferSentence: row.transferSentence || null,
           invoker: practiceBtn,
@@ -673,6 +674,7 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   const overlay = wsEl(doc, 'div', 'ws-practice-once-overlay');
   overlay.dataset.practiceOnceModal = 'true';
   overlay.dataset.practiceOnceMode = mode;
+  overlay.dataset.practiceOnceRevealed = 'false';
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   overlay.setAttribute(
@@ -701,6 +703,8 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   // Sentence display with target surface highlighted and gloss hidden until Reveal
   const sentEl = wsEl(doc, 'p', 'ws-practice-once-sentence');
   sentEl.lang = 'ja';
+  // Q10 rule: hold all speech (speaker mark and Ear) until the learner deliberately reveals the answer
+  sentEl.dataset.clozeWithheld = '1';
   if (targetSurface && sentenceJa.includes(targetSurface)) {
     const idx = sentenceJa.indexOf(targetSurface);
     if (idx > 0) sentEl.append(doc.createTextNode(sentenceJa.slice(0, idx)));
@@ -712,7 +716,54 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   } else {
     sentEl.textContent = sentenceJa || targetSurface;
   }
+  const declaredSource = (() => {
+    if (hasTransfer) {
+      const ts = ctx.transferSentence;
+      const passage = typeof ts?.passage === 'string' && ts.passage
+        ? ts.passage
+        : typeof ts?.taskKey === 'string' && ts.taskKey && ts.taskKey !== 'bank'
+          ? ts.taskKey
+          : '';
+      const sourceKind =
+        ts?.sourceKind === 'bundled-passage' || ts?.sourceKind === 'bundled-example'
+          ? ts.sourceKind
+          : passage
+            ? 'bundled-passage'
+            : '';
+      const word = typeof ts?.sourceWord === 'string' && ts.sourceWord ? ts.sourceWord : ctx.lemma || targetSurface || '';
+      return sourceKind ? { sourceKind, passage, word, text: sentenceJa } : null;
+    }
+    const cs = ctx.contextVoiceSource || null;
+    const passage = typeof cs?.passage === 'string' && cs.passage
+      ? cs.passage
+      : typeof ctx.contextPassage === 'string' && ctx.contextPassage
+        ? ctx.contextPassage
+        : typeof ctx.contextTaskKey === 'string' && ctx.contextTaskKey && ctx.contextTaskKey !== 'bank'
+          ? ctx.contextTaskKey
+          : '';
+    const sourceKind =
+      cs?.sourceKind === 'bundled-passage' || cs?.sourceKind === 'bundled-example'
+        ? cs.sourceKind
+        : passage
+          ? 'bundled-passage'
+          : '';
+    const word = typeof cs?.word === 'string' && cs.word ? cs.word : ctx.lemma || targetSurface || '';
+    return sourceKind ? { sourceKind, passage, word, text: sentenceJa } : null;
+  })();
+  if (declaredSource && sentenceJa) {
+    Object.defineProperty(sentEl, 'practiceOnceVoiceSource', {
+      value: Object.freeze(declaredSource),
+      writable: false,
+      enumerable: false,
+      configurable: false,
+    });
+  }
   card.append(sentEl);
+
+  const audioRow = wsEl(doc, 'div', 'ws-practice-once-audio');
+  audioRow.dataset.practiceOnceAudio = 'true';
+  audioRow.hidden = true;
+  card.append(audioRow);
 
   const revealBox = wsEl(doc, 'div', 'ws-practice-once-answer');
   revealBox.dataset.practiceOnceAnswer = 'true';
@@ -740,6 +791,9 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   revealBtn.addEventListener('click', () => {
     revealBox.hidden = false;
     revealBtn.hidden = true;
+    overlay.dataset.practiceOnceRevealed = 'true';
+    delete sentEl.dataset.clozeWithheld;
+    audioRow.hidden = false;
     doneBtn.focus?.({ preventScroll: true });
   });
 
@@ -749,6 +803,17 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
 
   let closed = false;
   let unmountObserver = null;
+  const inertedSiblings = [];
+  const restoreSiblings = () => {
+    for (const el of inertedSiblings) {
+      try {
+        el.inert = false;
+      } catch {
+        /* ignore */
+      }
+    }
+    inertedSiblings.length = 0;
+  };
   const restoreScrollExact = () => {
     if (scrollHost) scrollHost.scrollTop = savedScrollTop;
     if (typeof globalThis.scrollTo === 'function') {
@@ -773,6 +838,7 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
     }
     doc.removeEventListener?.('keydown', onKey, true);
     overlay.remove();
+    restoreSiblings();
     if (invoker?.isConnected && typeof invoker.focus === 'function') {
       invoker.focus({ preventScroll: true });
     } else {
@@ -879,6 +945,17 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   card.append(noteEl);
   overlay.append(card);
   root.append(overlay);
+  for (const child of root.children || []) {
+    if (child === overlay) continue;
+    if (typeof child.inert === 'boolean' && !child.inert) {
+      try {
+        child.inert = true;
+        inertedSiblings.push(child);
+      } catch {
+        /* ignore */
+      }
+    }
+  }
   if (typeof MutationObserver === 'function') {
     unmountObserver = new MutationObserver(() => {
       if (!overlay.isConnected) close();
@@ -1139,8 +1216,10 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
             lemma: ctx.lemma || ctx.surface || '',
             reading: ctx.reading || '',
             gloss: ctx.gloss || '',
+            contextTaskKey: ctx.contextTaskKey || null,
             contextSentence: ctx.contextSentence || '',
             contextSentenceEn: ctx.contextSentenceEn || '',
+            contextVoiceSource: ctx.contextVoiceSource || null,
             transferSentence: ctx.transferSentence || null,
             invoker: btn,
           });
@@ -1337,6 +1416,7 @@ function appendCanonicalWordSheetLayers(sheet, node, wordInfo = {}, deps = {}) {
       sentenceHash: wordInfo.sentenceHash || latestEncounter?.sentenceHash || null,
       contextSentence: wordInfo.contextSentence || latestEncounter?.contextSentence || '',
       contextSentenceEn: wordInfo.contextSentenceEn || '',
+      contextVoiceSource: wordInfo.contextVoiceSource || null,
       transferSentence: wordInfo.transferSentence || latestEncounter?.transferSentence || null,
       currentSignal:
         wordInfo.currentSignal ||
@@ -1663,6 +1743,7 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
               surface: row.surface,
               lemma: row.lemma,
               reading: row.reading,
+              contextTaskKey: row.contextTaskKey || null,
               contextSentence: row.contextSentence,
               transferSentence: row.transferSentence || null,
               invoker: b,

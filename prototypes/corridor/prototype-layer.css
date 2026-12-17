@@ -92,6 +92,8 @@
     calc(var(--pl-right, 62px) - env(safe-area-inset-left, 0px)) auto auto;
 }
 #bunki-prototype-root .pl-rail[popover]:not(:popover-open) { display: none; }
+#bunki-prototype-root .pl-rail[hidden],
+body:has([data-practice-once-modal='true']) #bunki-prototype-root .pl-rail { display: none; }
 #bunki-prototype-root .pl-rail::backdrop { background: transparent; pointer-events: none; }
 #bunki-prototype-root .pl-open {
   position: relative;

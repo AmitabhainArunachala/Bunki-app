@@ -4554,18 +4554,43 @@ body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > button.bar-gate::after
 .bar-gate svg { width: 18px; height: 18px; opacity: 0.86; transition: transform var(--motion-sheet) var(--ease-standard); }
 .bar-gate[aria-expanded='true'] svg { transform: rotate(90deg); }
 body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > .bar-gate + * { margin-left: auto; }
-body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take { margin-left: 4px; }
+body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take {
+  box-sizing: border-box;
+  flex: 0 1 auto;
+  margin-left: 4px;
+  max-width: calc(50% - 130px);
+}
 body:not(.zen) #sheet > .sheet-bar > .sheet-search { border-radius: 0; }
 @media (min-width: 641px) {
   body #sheet > .sheet-bar > .bar-gate + .ear-spot { left: calc(50% + 23px); }
 }
+@media (max-width: 640px) {
+  body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take { max-width: calc(50% - 86px); }
+}
 @media (max-width: 520px) {
   body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-search { margin-left: 0; }
-  body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take { margin-left: auto; }
+  body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take {
+    margin-left: auto;
+    min-width: 70px;
+    max-width: calc(50% - 36px);
+    gap: 4px;
+    padding-inline: 8px;
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+  html body:not(.zen):not(#\#):not(#\#) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take .save-place-label {
+    display: inline;
+    max-width: none;
+  }
 }
 @media (max-width: 380px) {
-  body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) { gap: 0; padding-left: 4px; }
-  body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take { min-width: 70px; padding-inline: 8px; }
+  body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) { gap: 0; padding-inline: 4px; }
+  body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take {
+    min-width: 70px;
+    max-width: calc(50% - 28px);
+    padding-inline: 7px;
+    font-size: 12px;
+  }
 }
 /* the room's name and the article's level go where the tabs or the trail already say them (the name stays the bar's
    words for a screen reader); a screen with neither keeps its name, short of the gate, as does the layout under test */
