@@ -542,6 +542,8 @@ export function installVoiceLayer(host) {
     play(clip, rate) {
       finishSaved?.('stopped');
       if (!clip.saved && !clip.stream) return speechPlayer.play(clip, rate);
+      // the element changes hands: a clip the other player still holds would take this one's end for its own
+      speechPlayer.stop();
       return new Promise((resolve, reject) => {
         let live = null;
         const finish = (outcome, error) => {

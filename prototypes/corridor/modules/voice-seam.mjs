@@ -364,6 +364,9 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     }
   }
 
+  /** A recording that began to arrive for a read that has gone: its sound is let go, its whole is still kept. */
+  const unheard = (clip) => { if (clip?.stream && !clip.stream.locked) clip.stream.cancel().catch(() => {}); };
+
   /** One slot for the pressed manual Reader. A playing event can fill it early, but only the queue takes it,
    * after the usual gap. Keep the controller until the answer is taken, including while the queue waits for it. */
   function readerContinuation(owner, reader, sentences, voiceKey) {
@@ -395,6 +398,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       unwatch?.();
       unwatch = null;
       pending?.controller.abort();
+      pending?.result.then(({ clip }) => unheard(clip));
       pending = null;
     }
     async function take(_, index, signal) {
@@ -404,6 +408,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       signal.addEventListener('abort', cancel, { once: true });
       try {
         const { clip, error } = await entry.result;
+        if (entry.controller.signal.aborted || !current()) unheard(clip);
         aborted(entry.controller.signal);
         if (error) throw error;
         if (!current()) throw silence('not-paired');
@@ -424,8 +429,14 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
   /** Another lane stopped the recording this read was on (the app's own stop): the read ends with it, so it never
    * stands "playing" with nothing to hear. */
   const endedFromOutside = (owner) => { Promise.resolve().then(() => { if (!owner.ended) owner.queue.stop(); }); };
+  /** The whole of a recording that was heard as it arrived. One that never became whole is a lost connection. */
+  const wholeOf = (clip) => clip.whole.catch((error) => {
+    throw Object.assign(new Error('network-failed'), { code: error?.code || 'network-failed', interrupted: true });
+  });
   async function playOne(clip, rate, owner) {
     if (clip.skip) return 'ended';
+    const turn = owner.turn = {};
+    owner.held = false;
     playing = clip;
     said(clip);
     // the read learns where this sentence comes from as it starts (onSentence comes first and does not know yet)
@@ -444,12 +455,21 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     let unwatch;
     try {
       if (owner.reader && !owner.reader.current()) { owner.queue.stop(); return 'stopped'; }
-      // a live recording is heard once as it arrives; saying the sentence again uses the whole one
-      if (clip.stream?.locked) playing = clip = await clip.whole;
+      // a live recording is heard once as it arrives; saying the sentence again waits for the whole one, and nothing
+      // sounds late: a stop, a jump or another read ends that wait, a pause holds it until he plays on (composite, below)
+      if (clip.stream?.locked) {
+        const whole = await wholeOf(clip);
+        while (owner.held && owner.turn === turn) await new Promise((resolve) => { owner.letGo = resolve; });
+        if (owner.turn !== turn) return 'stopped';
+        if (owner.reader && !owner.reader.current()) { owner.queue.stop(); return 'stopped'; }
+        playing = clip = whole;
+      }
       // The shared queue has three reader speeds. Bridge's single slower repeat belongs only to Speak.
       const pending = player.play(clip, owner.bridgeRepeat ? 0.85 : rate);
       unwatch = owner.reader?.watch();
       const outcome = await pending;
+      // its end counts only once all of it is here: a clean end whose whole was refused goes no further
+      if (outcome === 'ended' && clip.whole) clip = await wholeOf(clip);
       if (outcome === 'ended' && owner.roomClips && !owner.ended) {
         const { key, bytes, contentType, voiceId } = clip;
         owner.roomClips.push({ key, bytes, contentType, voiceId });
@@ -467,7 +487,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       // (During the article's read a NotAllowedError never comes here: the page's player makes it a pause, L1.)
       // nobody waits for a live recording's request any more when it breaks off: the loss is told here, as the sound stops
       // (the queue names every failed play 'decode': `lost` keeps the true name for the read's end)
-      if (error?.interrupted) { owner.lost = true; note('network-failed'); tell(); }
+      if (error?.interrupted) { owner.lost = error.code || 'network-failed'; if (owner.turn === turn) { note(owner.lost); tell(); } }
       else if (error?.name !== 'NotAllowedError' && clip.key && !clip.saved) forget(clip);
       throw error;
     } finally { unwatch?.(); }
@@ -492,10 +512,10 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     // a recorded clip cannot be held mid-word: a pause ends it and resume says the sentence again
     pause() {
       if (playing?.recorded) { owner.recordedStops += 1; owner.stopRecorded?.(); }
-      else player.pause?.();
+      else { owner.held = true; player.pause?.(); }
     },
-    resume() { if (playing && !playing.recorded) player.resume?.(); },
-    stop() { owner.recordedStops += 1; owner.stopRecorded?.(); player.stop?.(); playing = null; },
+    resume() { owner.held = false; owner.letGo?.(); if (playing && !playing.recorded) player.resume?.(); },
+    stop() { owner.turn = null; owner.letGo?.(); owner.recordedStops += 1; owner.stopRecorded?.(); player.stop?.(); playing = null; },
     setRate(rate) { player.setRate?.(rate); owner.rateRecorded?.(rate); },
   });
 
@@ -603,7 +623,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
         if (owner.over) return;
         // come to a held sentence: the read ends there at once, as before
         if (state === 'loading' && due()) return;
-        told(state, state === 'error' && owner.lost ? 'network-failed' : code);
+        told(state, state === 'error' && owner.lost ? owner.lost : code);
       },
     });
     owner.queue = queue;

@@ -1,10 +1,12 @@
 // A sentence may start while its recording is still arriving. Only the whole recording is kept, and only a whole one
 // leads on to the next sentence. The real seam and queue; the client, the player and all sound are stand-ins.
+/* global EventTarget, Event, queueMicrotask */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate as turn } from 'node:timers/promises';
 import { ReadableStream } from 'node:stream/web';
 import { createVoiceSeam } from '../../prototypes/corridor/modules/voice-seam.mjs';
+import { openLive } from '../../prototypes/corridor/modules/reader-pocket.mjs';
 
 const texts = ['窓から青い空が見えます。', '今日は新しい本を読みます。', '夕方は公園を歩きます。'];
 const flush = async () => { for (let i = 0; i < 6; i++) await turn(); };
@@ -142,6 +144,68 @@ test('going back to a sentence heard live says it again from the whole recording
   f.calls[0].start(); await flush(); f.calls[0].finish(); await flush();
   reading.jump(0); reading.resume({ press: true }); await flush();
   assert.equal(f.calls.length, 1); assert.equal(f.plays.length, 2); assert.ok(f.plays[1].clip.bytes instanceof Uint8Array);
+});
+
+const replay = async () => {
+  const f = rig(); const reading = f.read(); await flush();
+  f.calls[0].start(); await flush();
+  reading.jump(0); reading.resume({ press: true }); await flush();
+  assert.equal(f.plays.length, 1, 'it waits for the whole');
+  return { ...f, reading };
+};
+test('a stop while a sentence waits to be said again is final', async () => {
+  const f = await replay(); f.reading.stop(); f.calls[0].finish(); await flush();
+  assert.equal(f.plays.length, 1); assert.equal(f.reading.state, 'stopped');
+});
+test('another read while a sentence waits to be said again is the only one heard', async () => {
+  const f = await replay(); const second = f.read(1); await flush();
+  f.calls[1].start(); await flush(); f.calls[0].finish(); await flush();
+  assert.deepEqual(f.plays.map((p) => p.clip.key.split('|')[1]), texts.slice(0, 2)); assert.equal(second.state, 'playing');
+});
+test('going to another sentence while one waits to be said again drops the one that waited', async () => {
+  const f = await replay(); f.reading.jump(1); f.reading.resume({ press: true }); await flush();
+  f.calls[1].start(); await flush(); f.calls[0].finish(); await flush();
+  assert.deepEqual(f.plays.map((p) => p.clip.key.split('|')[1]), texts.slice(0, 2)); assert.equal(f.reading.index, 1);
+});
+test('a pause while a sentence waits to be said again holds it until he plays on', async () => {
+  const f = await replay(); f.reading.pause(); f.calls[0].finish(); await flush();
+  assert.equal(f.plays.length, 1); assert.equal(f.reading.state, 'paused');
+  f.reading.resume({ press: true }); await flush();
+  assert.equal(f.plays.length, 2); assert.ok(f.plays[1].clip.bytes); assert.equal(f.calls.length, 1);
+  const g = await replay(); g.reading.pause(); g.reading.resume({ press: true }); g.calls[0].finish(); await flush();
+  assert.equal(g.plays.length, 2); assert.equal(g.calls.length, 1);
+});
+test('a clean end goes on only once the whole is here', async () => {
+  const f = rig(); const reading = f.read(); await flush();
+  f.calls[0].start(); await flush(); f.sounding(); await flush(); f.calls[1].finish(); await flush();
+  f.plays[0].end(); await flush();
+  assert.equal(f.plays.length, 1); assert.equal(reading.index, 0);
+  f.calls[0].finish(); await flush();
+  assert.equal(f.plays.length, 2); assert.equal(reading.index, 1);
+});
+for (const code of ['voice-timeout', 'network-failed']) test(`a clean end whose whole is refused (${code}) goes no further`, async () => {
+  const f = rig(); const reading = f.read(); await flush();
+  f.calls[0].start(); await flush(); f.sounding(); await flush(); f.calls[1].finish(); await flush();
+  f.plays[0].end(); await flush(); f.calls[0].fail(code); await flush();
+  assert.equal(f.states.at(-1), `error:${code}`); assert.equal(reading.index, 0); assert.equal(f.plays.length, 1);
+  assert.equal(f.seam.cannot('article:live'), code);
+});
+
+test('a next sentence that began to arrive for a read that stopped is let go, and its whole still kept', async () => {
+  const f = rig(); const reading = f.read(); await flush();
+  f.calls[0].start(); await flush(); f.sounding(); await flush(); f.calls[1].start(); await flush();
+  reading.stop(); await flush();
+  assert.equal(f.calls[1].cancelled, 1); assert.equal(f.calls[0].cancelled, 0, 'the one that was playing is the player\'s');
+  f.calls[1].finish(); await flush(); assert.equal(f.stored.size, 1);
+});
+test('a media source the browser closes by itself is a lost sound, never a silence without an end', async () => {
+  const source = new EventTarget(); let failed = null, cancelled = 0;
+  source.readyState = 'open';
+  source.addSourceBuffer = () => Object.assign(new EventTarget(), { appendBuffer() { source.readyState = 'closed'; queueMicrotask(() => this.dispatchEvent(new Event('updateend'))); } });
+  const stream = new ReadableStream({ start(c) { c.enqueue(Uint8Array.of(1)); }, pull(c) { c.enqueue(Uint8Array.of(2)); }, cancel() { cancelled += 1; } });
+  openLive({ URL: { createObjectURL: () => 'blob:x' } }, function Source() { return source; }, stream, (error) => { failed = error; });
+  source.dispatchEvent(new Event('sourceopen')); await flush();
+  assert.equal(failed?.interrupted, true); assert.equal(cancelled, 1);
 });
 
 test('an engine that cannot start on a part is never sent one', async () => {
