@@ -6326,8 +6326,13 @@ function openPassage(id, anchor = null) {
     if (!token) return;
     token.scrollIntoView({ block: 'center' });
     if (token.matches('button, .tok[data-para]')) focusProseWord(token, { preventScroll: true });
-    const selected = passage()?.tokens?.[anchor.index];
+    const joined = token.dataset?.indexEnd != null;
+    const selected = joined ? joinedReaderTake(id, anchor.index, token) : passage()?.tokens?.[anchor.index];
     if (anchor.selectTarget !== false && selected?.b && selected.c && token.classList.contains('content')) setReaderTake(selected.b, anchor.index, id);
+    else if (joined && anchor.selectTarget !== false && S.readerTake?.p === id) {
+      S.readerTake = null;
+      syncReaderTakeSeal();
+    }
     S.readerScroll = window.scrollY;
   };
   requestAnimationFrame(restoreAnchor);
@@ -29316,12 +29321,32 @@ function heldWordCardNode(record, id) {
  * navigation and curation, not content) honestly carry none, and 書の間
  * keeps its total quiet: its kanji's seal waits on the sheet beneath. */
 
+// The focused article span can cover several source tokens. Use the same
+// occurrence and reading as the live reader. An interior/stale anchor cannot
+// select the whole span, or silently fall back to a different lexical item.
+function joinedReaderTake(id, index, span) {
+  const p = passage();
+  const end = Number(span?.dataset?.indexEnd);
+  if (p?.id !== id || !p?.tokens || p.rubySource === 'markup' || span?.dataset?.index !== String(index) ||
+      !Number.isSafeInteger(end) || end <= index || end - index > 3 || end >= p.tokens.length ||
+      !span.dataset.word || !span.classList.contains('content') || calendarMember(span) ||
+      p.tokens.slice(index, end + 1).some(piece => piece.rs === 'markup' || piece.seq != null || piece.sense != null)) return null;
+  const token = readerTokenAt(id, index);
+  const reading = D.dict[span.dataset.word]?.r;
+  return token?.readerSourceEnd === end && token.c && token.b === span.dataset.word &&
+    token.s === token.b && reading && token.r && kataToHira(token.r) === kataToHira(reading) &&
+    token.f?.map(pair => pair?.t).join('') === token.s &&
+    kataToHira(token.f.map(pair => pair?.r || pair?.t).join('')) === kataToHira(token.r) ? token : null;
+}
+
 /** S · what the reader's keep stands for: the word last touched, read as the slip reads it (readingToken, the R slice's
  * reading truth), with the slip's own save facts — so the bar and the card can never disagree about what Save keeps. */
 function chromeKeepTarget() {
   if (ladderVisit?.rung === 'stage' && ladderVisit.saveFacts) return ladderVisit.saveFacts();
   const cur = readerTakeCurrent();
-  const token = cur ? passage()?.tokens?.[cur.index] : null;
+  const span = cur ? readerTokenAtIndex(cur.index) : null;
+  const token = span?.dataset?.indexEnd != null ? joinedReaderTake(cur.p, cur.index, span)
+    : cur ? passage()?.tokens?.[cur.index] : null;
   if (!token || token.b !== cur.id) return null;
   const door = readingToken(token);
   // R2 · a lone kanji's door keeps the kanji, as its slip does
@@ -34571,6 +34596,48 @@ function calendarPlanForSentence(ex) {
   const article = ex?.passage ? D.passages.find(p => p.id === ex.passage) : null;
   return calendarExcerpt(ex, article);
 }
+// The reader can own one dictionary word over several raw article tokens.
+// Keep the raw slice, offsets and return address. Only fold display cells for
+// a word the same reader still prints at that exact place. A plausible split
+// with no proof must not put the whole word's mark on just its first piece.
+function sentenceReaderGroups(ex, source, target, annotations, calendarPlan) {
+  const tokens = ex.tokens, at = ex.targetOffset;
+  const first = tokens[at];
+  if (!Number.isSafeInteger(at) || at < 0 || !first?.s || typeof target !== 'string' ||
+      first.b === target || first.s === target || !target.startsWith(first.s) ||
+      !/^[\p{Script=Han}々〆ヶ]+$/u.test(target)) return null;
+  let surface = first.s, end = at;
+  while (end < at + 3 && surface.length < target.length && tokens[end + 1]?.s)
+    surface += tokens[++end].s;
+  if (surface !== target) return null;
+
+  const groups = new Map();
+  if (!source || source.index !== ex.start || source.passage !== ex.passage ||
+      !calendarPlan?.valid || calendarPlan.byIndex?.length !== tokens.length) return groups;
+  const p = D.passages.find(row => row.id === source.passage);
+  if (!p?.tokens || p.rubySource === 'markup' || ex.rubySource === 'markup' ||
+      !tokens.every((token, i) => token === p.tokens[source.index + i])) return groups;
+  const rows = readerRenderedTokens(p, glossaryCrossRefPlan(p));
+  for (const { index, token } of rows) {
+    const offset = index - source.index, last = token.readerSourceEnd - source.index;
+    if (!Number.isSafeInteger(last) || offset < 0 || last <= offset || last >= tokens.length ||
+        !token.c || token.b !== target || token.s !== target ||
+        !token.r || !Array.isArray(token.f) || token.f.map(piece => piece?.t).join('') !== target ||
+        kataToHira(token.f.map(piece => piece?.r || piece?.t).join('')) !== kataToHira(token.r) ||
+        (offset <= at && at <= last && (offset !== at || last !== end))) continue;
+    const pieces = tokens.slice(offset, last + 1);
+    if (pieces.some((piece, j) => annotations.has(offset + j) || calendarPlan.byIndex[offset + j] ||
+        piece.rs === 'markup' || piece.seq != null || piece.sense != null)) continue;
+    if (pieces.map(piece => piece.s).join('') !== target ||
+        pieces.map(piece => piece.r || '').join('') !== token.r) continue;
+    groups.set(offset, token);
+    for (let i = offset + 1; i <= last; i++) groups.set(i, null);
+  }
+  // Never move a selection to a different repeat when the intended one fails.
+  if (!groups.get(at)) groups.clear();
+  return groups;
+}
+
 function renderSentenceTokens(container, tokens, opts = {}) {
   // Sentence rendering owns every word here, including protected text,
   // hidden answers and punctuation. A later prose pass must not add a
@@ -34603,7 +34670,13 @@ function renderSentenceTokens(container, tokens, opts = {}) {
   // A guarded question never acquires a calendar hint. Also seal an
   // entire group if a non-live target touches any of its members.
   const ex = opts.example || { tokens, passage: source?.passage, start: source?.index, bank: contextId === 'bank' };
-  const calendar = calendarView(calendarSlots(calendarPlanForSentence(ex), tokens, {
+  const sentencePlan = calendarPlanForSentence(ex);
+  const groups = !isReviewCloze && !useClozeGuard && !opts.hideTarget && !opts.hideReadingAnnotations &&
+    ex.tokens === tokens && !ex.bank && ex.passage && (ex.own === true || (opts.targetLive && ex.t === 'sent')) &&
+    typeof opts.matches === 'function' && Number.isSafeInteger(ex.targetOffset) &&
+    ex.targetOffset >= 0 && ex.targetOffset < tokens.length && opts.matches(tokens[ex.targetOffset])
+      ? sentenceReaderGroups(ex, source, target, annotations, sentencePlan) : null;
+  const calendar = calendarView(calendarSlots(sentencePlan, tokens, {
     allKana: S.dials.kanji === 2,
     author: ex.rubySource === 'markup', annotations,
     guard: !!clozeGuard || !!opts.hideTarget || !!opts.hideReadingAnnotations,
@@ -34611,8 +34684,12 @@ function renderSentenceTokens(container, tokens, opts = {}) {
     reserved: t => S.dials.kanji === 1 && displayPairs(t)?.map(pair => pair.t).join('') !== t.s,
   }), { always: S.dials.furigana === 2, make: el });
   let prevWasGuardGap = false;
-  tokens.forEach((token, index) => {
-    const isTarget = opts.matches ? opts.matches(token) : target && token.b === target;
+  tokens.forEach((piece, index) => {
+    const joined = groups?.get(index);
+    if (joined === null) return;
+    const token = joined || piece;
+    const isTarget = groups ? index === ex.targetOffset && !!joined
+      : opts.matches ? opts.matches(token) : target && token.b === target;
     if (clozeGuard) {
       const cell = clozeGuard.cells[index];
       if (!cell.length) return;

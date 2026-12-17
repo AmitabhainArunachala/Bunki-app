@@ -524,6 +524,13 @@ function joyoDialChanges(tokens) {
 
 function displayPairs(token) {
   const mode = S.dials.kanji;
+  // Reading annotations never own the printed spelling. Reject a stale
+  // alignment as a unit, even where only the final character has changed.
+  // The fallback is the literal token, without an inferred reading.
+  if (typeof token.s === 'string' && (!Array.isArray(token.f) || !token.f.length ||
+      token.f.some(pair => typeof pair?.t !== 'string') || token.f.map(pair => pair.t).join('') !== token.s)) {
+    return [{ t: mode === 2 && !token.f && token.r ? token.r : token.s }];
+  }
   if (mode === 0) return token.f;
   if (mode === 2) {
     // all-kana converts KANJI runs to their readings and leaves kana runs
