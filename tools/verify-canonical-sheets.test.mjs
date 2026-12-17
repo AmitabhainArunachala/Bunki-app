@@ -2140,12 +2140,21 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
     );
     expect(JSON.parse(pwaBytes).anchor).toBe(historical);
 
-    // The voice and Mac sync import (one export, 2026-12-17) is the active approval.
+    // The voice and Mac sync import (one export, 2026-12-17) stays on record.
     const voiceBytes = readFileSync(join(REPO, 'tools/fixtures/shared-study-voice-20261217.json'));
     expect(createHash('sha256').update(voiceBytes).digest('hex')).toBe(
       '61b9f9244ee7862a3f5b0d06b50110e0c35e3c9d67c4f549b40022186f99b32b',
     );
-    const review = JSON.parse(voiceBytes);
+    expect(JSON.parse(voiceBytes).anchor).toBe(historical);
+
+    // The import both builds share once joined (2026-12-17) is the active approval.
+    const joinedBytes = readFileSync(
+      join(REPO, 'tools/fixtures/shared-study-joined-20261217.json'),
+    );
+    expect(createHash('sha256').update(joinedBytes).digest('hex')).toBe(
+      'd30613aea98f2b58344e94b9d087822f0ab32338b66fd5bc0f4df80f08399872',
+    );
+    const review = JSON.parse(joinedBytes);
     expect(review.anchor).toBe(historical);
     expect(review.changes).toHaveLength(17);
     const currentPin = JSON.parse(

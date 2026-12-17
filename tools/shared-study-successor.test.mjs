@@ -381,3 +381,52 @@ test('the joined voice and Mac sync import names every file it replaced, and no 
   }
   assert.throws(() => check(raw(pwa.changes), raw(pwa.changes)), /index differs/);
 });
+
+test('the import of the joined builds names every file it replaced, and the voice import no longer passes', () => {
+  const read = (name) => readFileSync(new URL('fixtures/' + name, import.meta.url));
+  const active = read('shared-study-joined-20261217.json');
+  assert.equal(digest(active), 'd30613aea98f2b58344e94b9d087822f0ab32338b66fd5bc0f4df80f08399872');
+  const voice = JSON.parse(read('shared-study-voice-20261217.json'));
+  const joined = JSON.parse(active);
+  assert.equal(joined.anchor, voice.anchor);
+  assert.equal(joined.sourceCommit, '6876017574450749182629cd84a77254e10fe418');
+  const prior = new Map(voice.changes.map((row) => [row.path, row]));
+  assert.deepEqual(
+    joined.changes.map((row) => [row.path, row.before]),
+    voice.changes.map((row) => [row.path, row.before]),
+  );
+  const changed = joined.changes.filter((row) => prior.get(row.path).after !== row.after);
+  assert.deepEqual(
+    changed.map((row) => row.path),
+    [
+      'prototypes/corridor/contracts/learner-state/w4-engine-shape.json',
+      'prototypes/corridor/vendor/shared-study-engine/client/app/app.mjs',
+      'prototypes/corridor/vendor/shared-study-engine/engine-manifest.json',
+      'scripts/shared-study-pin.json',
+      'scripts/shared-study-release.json',
+    ],
+  );
+  const raw = (rows) =>
+    rows
+      .map((row) => ':100644 100644 ' + row.before + ' ' + row.after + ' M\t' + row.path + '\n')
+      .join('');
+  const good = raw(joined.changes);
+  const tree = joined.changes
+    .map((row) => '100644 blob ' + row.before + '\t' + row.path + '\0')
+    .join('');
+  const check = (work, index) =>
+    assertStudySuccessor({
+      changes: joined.changes,
+      tree,
+      work,
+      index,
+      others: '',
+      read: () => assert.fail('unexpected byte read'),
+    });
+  for (const row of changed) {
+    const old = raw(joined.changes.map((r) => (r.path === row.path ? prior.get(r.path) : r)));
+    assert.throws(() => check(good, old), /index differs/);
+    assert.throws(() => check(old, good), /working tree differs/);
+  }
+  assert.throws(() => check(raw(voice.changes), raw(voice.changes)), /index differs/);
+});
