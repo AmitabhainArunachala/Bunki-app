@@ -1413,6 +1413,53 @@ html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .
   text-transform: none;
   color: var(--color-accent);
 }
+/* A place in the story is separate from the word kept for review. */
+#shelf-body:not(:has(#record-reading-places:not([hidden]))) .shelf-place-jump,
+.reader-place-dock:has(> [hidden]), body.zen .reader-place-dock,
+body:has(#layers-mark[data-docked], .listen-row.play-bar[data-open='true'],
+  :is(#mini, #sheet, .word-menu, .seal-strip, #save-place-panel, .vocabulary-list-popover, [aria-modal='true']):not([hidden])) .reader-place-dock { display: none; }
+#shelf-body:has(#record-reading-places:not([hidden])) .shelf-beginner {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+}
+#shelf-body #record-reading-places { max-width: 760px; margin-inline: auto; padding-inline-end: 36px; }
+#shelf-body .shelf-place-jump, #reader-place-here {
+  min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--radius-control);
+  font: 600 var(--type-label)/1.2 var(--font-ui);
+  background: var(--color-surface); color: var(--color-ink);
+  cursor: pointer;
+}
+#shelf-body .shelf-place-jump::before, #reader-place-here::before {
+  content: ''; display: inline-block; margin-right: .5em; width: .68em; height: 1em;
+  vertical-align: -.12em; background: currentColor; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%);
+}
+#shelf-body .shelf-place-jump:focus-visible, #reader-place-here:focus-visible {
+  outline: 2px solid currentColor; outline-offset: -3px;
+}
+.reader-place-dock {
+  position: fixed; z-index: 42; right: calc(var(--s2) + 52px);
+  bottom: calc(var(--nav-clearance, 0px) + 16px + env(safe-area-inset-bottom));
+}
+#reader-place-here {
+  max-width: 216px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: max(18px, var(--type-label)); box-shadow: 0 0 0 1px var(--color-line);
+}
+#reader-place-here[aria-disabled='true'] { cursor: default; }
+/* A solid reading dock where the margin is narrower than the action. */
+@media (max-width: 1399px) {
+  .reader-place-dock {
+    left: 0; right: 0; bottom: env(safe-area-inset-bottom, 0px);
+    padding: 8px 68px 16px max(8px, env(safe-area-inset-left, 0px));
+    background: var(--color-bar); box-shadow: inset 0 1px var(--color-bar-line);
+  }
+  .has-primary-tabs .reader-place-dock { bottom: var(--nav-clearance); }
+  #reader-place-here { max-width: 100%; background: var(--color-bar); color: var(--color-bar-quiet); box-shadow: none; }
+}
+@media (max-width: 520px) {
+  .reader-place-dock { padding-block: 4px; }
+  /* The phone's existing 52px dock belongs to Saved today when it is present. */
+  .has-primary-tabs:has(#primary-tabs > #saved-row) .reader-place-dock { bottom: calc(var(--nav-clearance) + 52px); }
+}
+
 /* Follow a place from the saved line into the reading, even after a touch. */
 .reading-place-quote mark { background: transparent; color: inherit; }
 .reading-place-quote mark,

@@ -7223,7 +7223,19 @@ function renderShelfBody(search = null) {
     grid.append(defs.sec);
   }
   main.append(grid);
-  main.append(renderReadingPlaces()); renderSentenceReadingSuggestions(main);
+  const places = renderReadingPlaces();
+  const jump = el('button', 'shelf-place-jump', tx('しおり', 'Bookmarks'));
+  jump.type = 'button';
+  jump.setAttribute('aria-controls', places.id);
+  jump.addEventListener('click', () => {
+    const first = places.querySelector('[data-reading-return]:enabled');
+    const target = first || places.querySelector('h2');
+    if (!first) target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'center' });
+  });
+  beginner.prepend(jump);
+  main.append(places); renderSentenceReadingSuggestions(main);
   // the foot: the deep stack and the sources, two quiet rows
   const foot = section('shelf-more-reading', 'ほかに', 'More');
   const footSheet = sheetOf(foot.sec);
@@ -15537,7 +15549,8 @@ function renderReader(main) {
   refreshRecordedReader(listenRow, reader);
   paintReaderEnglish(p);
   demonstrateWordLadder(reader, head);
-  main.append(renderReadingPlaces(p));
+  main.append(renderReadingPlaces(p, reader));
+  updateReaderPlaceSave();
 
   // The article's foot: finish the reading, then everything about the text itself — source,
   // licence, level detail, review state, the grader's signals — which the shelf no longer wears.
@@ -16552,7 +16565,19 @@ function updateReaderPlaceSave({ keepMessage = false } = {}) {
   const button = document.getElementById('reader-place-save');
   if (!button) return;
   const current = readerTakeCurrent();
-  button.disabled = button.dataset.pending === '1' || !current || !recordWritable();
+  const here = document.getElementById('reader-place-here');
+  const eligible = current && recordWritable();
+  button.disabled = button.dataset.pending === '1' || !eligible;
+  if (here) {
+    here.hidden = !eligible;
+    // The selection survives scrolling. Name it and distinguish identical words at different positions.
+    const saved = eligible && here.dataset.savedAt === String(current.index);
+    here.setAttribute('aria-disabled', String(button.disabled || !!saved));
+    if (eligible && !button.dataset.pending) {
+      if (saved) here.textContent = tx(`「${current.id}」にしおり済み`, `Bookmarked at ${current.id}`);
+      else if (!keepMessage || !here.textContent) here.textContent = tx(`「${current.id}」にしおり`, `Bookmark at ${current.id}`);
+    }
+  }
   if (keepMessage && !button.disabled) return;
   const note = document.getElementById('reader-place-note');
   if (note && !button.dataset.pending) note.textContent = current
@@ -16633,7 +16658,7 @@ function updateReadingPlaces(container) {
   }
   updateReaderPlaceSave();
 }
-function renderReadingPlaces(p = null) {
+function renderReadingPlaces(p = null, reader = null) {
   const container = el('section', 'reading-places'); container.id = 'record-reading-places';
   if (p) container.dataset.sourceId = `bundled-reading:${p.id}`;
   container.setAttribute('aria-label', tx('栞', 'Bookmarks'));
@@ -16646,7 +16671,13 @@ function renderReadingPlaces(p = null) {
     const note = el('p', 'teacher-note'); note.id = 'reader-place-note'; note.setAttribute('role', 'status');
     note.textContent = readerTakeCurrent() ? tx(`「${readerTakeCurrent().id}」のところに栞をはさむ。`, `Bookmark the spot where you met ${readerTakeCurrent().id}.`)
       : tx('文章の語をタップして、栞をはさむところを選ぶ。', 'Tap a word in the text to choose where to bookmark.');
-    button.addEventListener('click', async () => {
+    const here = el('button');
+    here.type = 'button'; here.id = 'reader-place-here'; here.hidden = button.disabled;
+    here.setAttribute('aria-describedby', note.id);
+    const dock = el('div', 'reader-place-dock');
+    dock.append(here);
+    reader?.before(dock);
+    const savePlace = async () => {
       const target = readerTakeCurrent(); const snapshot = currentRecordNoteView();
       if (button.disabled || !target || !snapshot || target.p !== p.id) return;
       const view = snapshot.readingViews.find((row) => row.sourceId === container.dataset.sourceId);
@@ -16655,6 +16686,7 @@ function renderReadingPlaces(p = null) {
         S.view === 'reader' && S.passageId === p.id && readerTakeCurrent()?.index === target.index &&
         p.text === text && JSON.stringify(p.tokens?.map((token) => token.s)) === surfaces;
       button.dataset.pending = '1'; button.disabled = true;
+      here.setAttribute('aria-disabled', 'true');
       try {
         const module = await ensureReadingPositionModule();
         const film = D.filmSources?.get(p);
@@ -16665,13 +16697,23 @@ function renderReadingPlaces(p = null) {
           sessionId: previous?.sessionId || `reading-session:${crypto.randomUUID()}`,
           expected: readingExpected(view), selected: null });
         if (result.status !== 'active') { recordFailure(result.reason, true); return; }
-        if (current()) note.textContent = tx(`「${target.id}」の場所に栞を置いた。`, `Your place at ${target.id} is saved.`);
+        if (current()) {
+          here.dataset.savedAt = String(target.index);
+          note.textContent = tx(`「${target.id}」の場所に栞を置いた。`, `Your place at ${target.id} is saved.`);
+        }
       } catch (error) {
-        if (current()) { readingPlaceFailure(note, error); void refreshCommittedRecordNotes(); }
+        if (current()) {
+          here.textContent = tx(`「${target.id}」でもう一度`, `Retry at ${target.id}`);
+          readingPlaceFailure(note, error); void refreshCommittedRecordNotes();
+        }
       } finally {
         delete button.dataset.pending;
         if (button.isConnected) updateReaderPlaceSave({ keepMessage: current() });
       }
+    };
+    button.addEventListener('click', savePlace);
+    here.addEventListener('click', () => {
+      if (here.getAttribute('aria-disabled') !== 'true') return savePlace();
     });
     container.append(actions, note);
   }

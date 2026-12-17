@@ -155,7 +155,7 @@ const filmReader = [
     'renderPageLight',
   ]),
   corridorDeclarations('modules/library.mjs', ['catalogFilmDisplay', 'resolveReadingPlace']),
-  '({ ensureArticle, renderReadingPlaces, renderPageLight, resolveReadingPlace, updateReadingPlaces, updateReaderPlaceSave })',
+  '({ ensureArticle, renderedReadingPlaces, renderReadingPlaces, renderPageLight, resolveReadingPlace, updateReadingPlaces, updateReaderPlaceSave })',
 ].join('\n');
 
 function readerFixture() {
@@ -218,8 +218,7 @@ test('A new bookmark writes exactly the original source digest and span and refu
   const { id, row, original, api, context } = readerFixture();
   await api.ensureArticle(row);
   let index = 44,
-    writable = true,
-    click;
+    writable = true;
   const nodes = [];
   const saves = [],
     failures = [];
@@ -233,11 +232,19 @@ test('A new bookmark writes exactly the original source digest and span and refu
     const node = {
       dataset: {},
       isConnected: true,
-      append() {},
-      setAttribute() {},
+      children: [],
+      append(...nodes) {
+        this.children.push(...nodes);
+      },
+      setAttribute(k, v) {
+        this[k] = String(v);
+      },
+      getAttribute(k) {
+        return this[k];
+      },
       querySelector: () => ({}),
       addEventListener(_, fn) {
-        click = fn;
+        this.click = fn;
       },
     };
     nodes.push(node);
@@ -262,26 +269,53 @@ test('A new bookmark writes exactly the original source digest and span and refu
     },
     refreshCommittedRecordNotes() {},
   });
-  const container = api.renderReadingPlaces(row);
+  let dock;
+  const container = api.renderReadingPlaces(row, {
+    before(node) {
+      dock = node;
+    },
+  });
   const button = getElementById('reader-place-save'),
     note = getElementById('reader-place-note');
-  await click();
+  const here = getElementById('reader-place-here');
+  assert.equal(here?.textContent, 'Bookmark at 時間');
+  assert.ok(dock.children.includes(here));
+  assert.ok(!container.children.includes(here));
+  const saving = here.click();
+  await button.click();
+  await here.click();
+  await saving;
+  assert.equal(here.textContent, 'Bookmarked at 時間');
+  assert.equal(here.getAttribute('aria-disabled'), 'true');
+  await here.click();
   assert.deepEqual(failures, []);
   assert.deepEqual(saves, [await positions.createBundledReadingAnchor(original, index)]);
   api.updateReadingPlaces(container);
   assert.match(note.textContent, /時間 is saved/u);
   assert.equal(button.disabled, false);
+  api.renderedReadingPlaces.delete(container); // force the same-view refresh to repaint
+  api.updateReadingPlaces(container);
+  await here.click();
+  assert.equal(saves.length, 1);
+  assert.equal(here.textContent, 'Bookmarked at 時間');
+  index = 631;
+  api.updateReaderPlaceSave();
+  assert.equal(here.textContent, 'Bookmark at 時間');
+  assert.equal(here.getAttribute('aria-disabled'), 'false');
   index = original.tokens.findIndex((t, i) => t.s === 'V' && row.tokens[i].s === 'この');
   assert.ok(index >= 0);
-  await click();
+  api.updateReaderPlaceSave();
+  await here.click();
   assert.equal(saves.length, 1);
   assert.equal(failures[0]?.code, 'source-unavailable');
   api.updateReadingPlaces(container);
   assert.equal(note.textContent, 'Refused');
+  assert.equal(here.textContent, `Retry at ${row.tokens[index].b}`);
   index = 31;
   api.updateReaderPlaceSave();
   assert.match(note.textContent, /映像/u);
-  const pending = click();
+  assert.equal(here.textContent, 'Bookmark at 映像');
+  const pending = button.click();
   index = 44;
   api.updateReaderPlaceSave();
   await pending;
@@ -291,6 +325,7 @@ test('A new bookmark writes exactly the original source digest and span and refu
   writable = false;
   api.updateReadingPlaces(container);
   assert.equal(button.disabled, true);
+  assert.equal(here.hidden, true);
 });
 
 test('Passage comparison keeps the verified anchor while highlighting and checking audio on clean text', async () => {
