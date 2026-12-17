@@ -1173,7 +1173,7 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .scale-thread { orde
   }
 }
 
-/* on a phone the app's small seals stand over the strip's right end (three on a word's page, one on a character's). That
+/* on a phone the app's small seals stand over the strip's right end (three with preview controls, otherwise one on a character's page). That
    end is the strip's border, in its own paper: its steps stop before the seals, and the strip opens on the word you are on
    (modules/return.mjs scrolls it there by the width inside the border) */
 @media (max-width: 599px) {
@@ -1181,7 +1181,7 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .scale-thread { orde
     border-inline-end: 148px solid transparent;
     background-clip: border-box; background-origin: border-box;
   }
-  html:not(#\#):not(#\#):not(#\#) #sheet:has(.kj-hero) > nav.scale-thread.scale-thread { border-inline-end-width: 56px; }
+  html:not(#\#):not(#\#):not(#\#):is(:not([data-prototype="everything-on"]), [data-pl-ito="on"]) #sheet:has(.kj-hero) > nav.scale-thread.scale-thread { border-inline-end-width: 56px; }
 }
 
 /* ---- the lacquer block: the word, its sound, its facts, what you know of it ---- */
