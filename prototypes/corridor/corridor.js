@@ -12793,6 +12793,8 @@ function anchorBox(anchor) {
  * G6's scale thread, the bar's second row. A card that meets the bar alone stood over the thread's doors, a sliver of 宙
  * showing beside it. */
 function frameFoot(onPage, fixedEdge) {
+  const page = onPage && typeof document !== 'undefined' && document.querySelector?.('#sheet[data-sheet-frame]');
+  if (page?.clientTop) return page.getBoundingClientRect().top + page.clientTop;
   const bar = (onPage ? fixedEdge('#sheet > .sheet-bar', 'bottom') : null) ?? fixedEdge('#app > .chrome', 'bottom');
   const thread = fixedEdge(onPage ? '#sheet > .scale-thread' : '#app > .scale-thread', 'bottom');
   return bar == null && thread == null ? null : Math.max(bar ?? 0, thread ?? 0);
@@ -36614,9 +36616,11 @@ function exposeWordGlyph(sheet, node, button) {
     const rect = sheet.getBoundingClientRect(), r = button.getBoundingClientRect();
     const bar = sheet.querySelector(':scope > .sheet-bar')?.getBoundingClientRect();
     const thread = sheet.querySelector(':scope > .scale-thread')?.getBoundingClientRect();
-    const foot = sheet.querySelector(':scope > [data-word-sheet-footer]')?.getBoundingClientRect();
-    const top = Math.max(0, rect.top, bar?.bottom || 0, thread?.bottom || 0) + 4;
-    const bottom = Math.min(innerHeight, rect.bottom, foot?.height ? foot.top : Infinity) - 4;
+    const foot = sheet.querySelector(':scope > .ws-footer-frame > [data-word-sheet-footer]')?.getBoundingClientRect();
+    const framed = sheet.hasAttribute?.('data-sheet-frame');
+    const edge = rect.top + (sheet.clientTop || 0);
+    const top = (framed ? edge : Math.max(0, rect.top, bar?.bottom || 0, thread?.bottom || 0)) + 4;
+    const bottom = (framed ? edge + sheet.clientHeight : Math.min(innerHeight, rect.bottom, foot?.height ? foot.top : Infinity)) - 4;
     const room = bottom - top;
     if (room < 1) return;
     // Leave room for one more line when this is still a pending answer.
@@ -40535,7 +40539,7 @@ function composePage(node, path) {
   sheet.addEventListener(
     'scroll',
     () => {
-      if (S.stack[S.stack.length - 1] === node) node.sheetScroll = sheet.scrollTop;
+      if (sheet.isConnected && S.stack[S.stack.length - 1] === node) node.sheetScroll = sheet.scrollTop;
     },
     { passive: true },
   );
@@ -40585,7 +40589,11 @@ function composePage(node, path) {
   if (sources) sheet.append(sources);
   // keep the sticky WordSheet familiarity/action footer pinned after Sources
   const wordFooter = sheet.querySelector(':scope > [data-word-sheet-footer]');
-  if (wordFooter) sheet.append(wordFooter);
+  if (wordFooter) {
+    const dock = el('div', 'ws-footer-frame');
+    dock.append(wordFooter);
+    sheet.append(dock);
+  }
   if (!node.familyExample) enhanceJapaneseProse(sheet);
   return sheet;
 }
@@ -40604,6 +40612,88 @@ function renderSheet(root, { prebuilt = null } = {}) {
   mountPageEffects(sheet, node);
 }
 
+/** The sheet is still the dialog and its own scroller. Its borders take the pinned
+ * bars out of the scrollport. One visit owns the observers, including on a kept page. */
+function mountSheetFrame(sheet, node, bar, thread) {
+  sheet.sheetFrame?.release();
+  const footer = sheet.querySelector(':scope > .ws-footer-frame > [data-word-sheet-footer]');
+  const controller = new AbortController(), { signal } = controller;
+  let resize, pending = 0, follow = null;
+  const frame = {
+    interrupted: false,
+    release() {
+      if (signal.aborted) return;
+      if (sheet.isConnected && S.stack.includes(node)) node.sheetScroll = sheet.scrollTop;
+      controller.abort();
+      resize?.disconnect();
+      cancelAnimationFrame(pending);
+      delete sheet.sheetFrame;
+    },
+  };
+  sheet.sheetFrame = frame;
+  const live = () => !signal.aborted && sheet.isConnected && S.stack.at(-1) === node;
+  const set = (name, value) => {
+    const px = Math.ceil(value) + 'px';
+    if (sheet.style.getPropertyValue(name) !== px) sheet.style.setProperty(name, px);
+  };
+  const reveal = el => {
+    if (!live() || !el || el === sheet || el !== document.activeElement || !sheet.contains(el) ||
+        el.closest('[hidden],[inert]') || bar.contains(el) || thread?.contains(el)) return;
+    const box = footer?.contains(el) ? footer : sheet;
+    if (box === sheet && (!el.matches(':focus-visible') || el.dataset.wordGlyphAnchor)) return;
+    const r = el.getBoundingClientRect();
+    const top = box.getBoundingClientRect().top + box.clientTop + 3;
+    const bottom = top + box.clientHeight - 6;
+    if (!r.height || bottom <= top) return;
+    if (r.top < top || r.height > bottom - top) box.scrollTop += Math.floor(r.top - top);
+    else if (r.bottom > bottom) box.scrollTop += Math.ceil(r.bottom - bottom);
+  };
+  const measure = () => {
+    if (!live()) return;
+    const side = !!thread && getComputedStyle(thread).flexDirection === 'column';
+    sheet.toggleAttribute('data-sheet-side', side);
+    const barHeight = bar.getBoundingClientRect().height;
+    const row = !side && thread ? thread.getBoundingClientRect().height : 0;
+    const vv = window.visualViewport;
+    // Keep pinch zoom native. When the keyboard occludes the layout viewport,
+    // reserve the part below the visible glass for the keys as well.
+    const keys = vv?.scale === 1 ? Math.max(0, document.documentElement.clientHeight - vv.height - vv.offsetTop) : 0;
+    set('--sheet-keys', keys);
+    set('--sheet-bar-size', barHeight);
+    set('--sheet-path-size', row);
+    set('--sheet-foot-size', footer?.getBoundingClientRect().height || 0);
+  };
+  const schedule = () => {
+    if (pending || !live()) return;
+    pending = requestAnimationFrame(() => {
+      pending = 0;
+      measure();
+      reveal(follow);
+    });
+  };
+  sheet.setAttribute('data-sheet-frame', '');
+  measure();
+  if (typeof ResizeObserver === 'function') {
+    resize = new ResizeObserver(schedule);
+    for (const part of [bar, thread, footer]) if (part) resize.observe(part, { box: 'border-box' });
+  }
+  window.addEventListener('resize', schedule, { signal });
+  window.visualViewport?.addEventListener('resize', schedule, { signal });
+  window.visualViewport?.addEventListener('scroll', schedule, { signal, passive: true });
+  for (const type of ['wheel', 'pointerdown', 'touchstart', 'keydown']) {
+    sheet.addEventListener(type, () => {
+      frame.interrupted = true;
+      follow = null;
+    }, { signal, capture: true, passive: true });
+  }
+  sheet.addEventListener('focusin', event => {
+    const target = event.target;
+    follow = target;
+    requestAnimationFrame(() => { if (follow === target) reveal(target); });
+  }, { signal });
+  return frame;
+}
+
 /** A mounted page takes its place and the keyboard: where it was scrolled (its own node's place, or the place a
  * re-render or the writing room carried), then the focus a re-render named, the door a deeper page was opened from, or
  * its Close. */
@@ -40613,6 +40703,8 @@ function mountPageEffects(sheet, node) {
   if (oldThread && thread) oldThread.replaceWith(thread);
   else if (thread) sheet.querySelector(':scope > .sheet-bar')?.after(thread);
   else oldThread?.remove();
+  const bar = sheet.querySelector(':scope > .sheet-bar');
+  const frame = bar && mountSheetFrame(sheet, node, bar, thread);
   if (thread) revealMountedScaleCurrent(thread);
   activatePendingLookupReadings(sheet);
   activateKanjiStructure(sheet);
@@ -40627,8 +40719,12 @@ function mountPageEffects(sheet, node) {
   const savedSheetScroll = node.sheetScroll || 0;
   if (savedSheetScroll && S.sheetScrollRestore == null && !S.strokes) {
     sheet.scrollTop = savedSheetScroll;
-    requestAnimationFrame(() => {
-      if (sheet.isConnected && S.stack[S.stack.length - 1] === node) sheet.scrollTop = savedSheetScroll;
+    // Retry a clamped first layout only. Never rewind a newer scroll or
+    // a different visit, even if Back reused this very DOM element.
+    const actual = sheet.scrollTop;
+    if (actual + 1 < savedSheetScroll) requestAnimationFrame(() => {
+      if (sheet.isConnected && S.stack.at(-1) === node && sheet.sheetFrame === frame &&
+          !frame?.interrupted && sheet.scrollTop === actual) sheet.scrollTop = savedSheetScroll;
     });
   }
   // The sheet keeps its place across a full re-render: 筆順 carries the
@@ -40770,6 +40866,7 @@ function renderLayer({ prebuilt = null, preserveRoom = false } = {}) {
   removeMini();
   if (typeof closeActivePracticeOnce === 'function') closeActivePracticeOnce();
   for (const old of root.querySelectorAll(':scope > #sheet')) {
+    old.sheetFrame?.release();
     if (typeof destroyKanjiSheetResources === 'function') destroyKanjiSheetResources(old);
     old.remove();
   }
@@ -43968,7 +44065,10 @@ function render() {
   }
   if (typeof closeActivePracticeOnce === 'function') closeActivePracticeOnce();
   if (typeof document !== 'undefined' && typeof destroyKanjiSheetResources === 'function') {
-    for (const old of document.querySelectorAll('#sheet')) destroyKanjiSheetResources(old);
+    for (const old of document.querySelectorAll('#sheet')) {
+      old.sheetFrame?.release();
+      destroyKanjiSheetResources(old);
+    }
   }
   retireCardAudioOnFaceChange();
   kanjiWorldVisit?.close(false);

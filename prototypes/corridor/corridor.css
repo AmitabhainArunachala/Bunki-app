@@ -5749,10 +5749,16 @@ body.zen .review-example {
   cursor: pointer;
 }
 .dictionary-credit a {
+  /* The link owns its full target in flow. A negative block margin can
+     intercept the preceding disclosure or the next source link. */
   display: inline-flex;
   align-items: center;
+  min-width: var(--tap);
   min-height: var(--tap);
-  margin: -13px 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+  margin: 0;
   color: var(--ai);
   text-underline-offset: 3px;
 }

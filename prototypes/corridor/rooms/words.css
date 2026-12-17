@@ -1459,15 +1459,15 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ai-tutor .ai-ask { 
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(.dictionary-full-door, .conj-table, .dictionary-credit) { order: 12; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .study-fold { order: 50; margin-top: var(--space-6); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(#word-capture-note, .context-picker) { order: 55; }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):has(> .ws-sticky-footer) {
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):has(> :is(.ws-sticky-footer, .ws-footer-frame)) {
   padding-bottom: 0;
 }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-sources { order: 90; margin-top: var(--space-4); }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):has(> .ws-sticky-footer) > .entry-sources { margin-bottom: var(--space-4); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):has(> :is(.ws-sticky-footer, .ws-footer-frame)) > .entry-sources { margin-bottom: var(--space-4); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ws-near { order: 36; margin-top: var(--space-5); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .official-iji-dokun-fold { order: 37; margin-top: var(--space-4); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ws-encounters { order: 48; margin-top: var(--space-5); }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ws-sticky-footer {
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(.ws-sticky-footer, .ws-footer-frame) {
   order: 100;
   margin-top: var(--space-5);
   border-radius: var(--radius-card) var(--radius-card) 0 0;
@@ -1821,6 +1821,87 @@ body button.radical-family-link {
   border-color: var(--set-accent);
 }
 #sheet .radical-set :is(button,select):focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+
+/* A page keeps its full dialog box, its grid and its scrollTop.
+   As with the path's end border, a border reserves the controls' actual space
+   in clientHeight. Neither pinned edge can occlude a scrolling action. */
+#sheet[data-sheet-frame] {
+  --sheet-push: 0px;
+  --sheet-height: 100vh;
+  --sheet-north: calc(var(--sheet-bar-size, 45px) + var(--sheet-push) + var(--sheet-path-size, 0px));
+  --sheet-south: calc(var(--sheet-keys, 0px) + var(--sheet-foot-size, 0px));
+  --sheet-body: max(0px, calc(var(--sheet-height) - var(--sheet-north) - var(--sheet-south)));
+  box-sizing: border-box;
+  border-block-start: var(--sheet-north) solid transparent;
+  border-block-end: var(--sheet-south) solid transparent;
+  background-clip: border-box;
+  scroll-padding-block: 4px;
+}
+@supports (height: 100dvh) {
+  #sheet[data-sheet-frame] { --sheet-height: 100dvh; }
+}
+html[data-save-drawer="sheet"] #sheet[data-sheet-frame] {
+  --sheet-push: var(--save-drawer-push, 0px);
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet[data-sheet-frame]::before {
+  height: var(--sheet-body);
+  margin-block-end: calc(-1 * var(--sheet-body));
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet[data-sheet-frame] > .sheet-bar,
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet[data-sheet-frame]:not([data-sheet-side]) > .scale-thread {
+  position: fixed;
+  inset-inline: 0;
+  margin-inline: 0;
+  box-sizing: border-box;
+}
+html:not(#\#):not(#\#) #sheet[data-sheet-frame]:not([data-sheet-side]) > .scale-thread {
+  top: calc(var(--sheet-bar-size, 45px) + var(--sheet-push));
+}
+#sheet[data-sheet-frame]:not([data-sheet-side],:has(> h2.headword)):has(> .scale-thread) {
+  padding-top: var(--space-3, 12px);
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet[data-sheet-frame]:has(> .ws-footer-frame) {
+  padding-block-end: var(--space-5, 20px);
+}
+#sheet[data-sheet-frame]:has(> .ws-footer-frame) > details.entry-sources { scroll-margin-bottom: 0; }
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet[data-sheet-frame] > .ws-footer-frame {
+  position: fixed;
+  box-sizing: border-box;
+  z-index: 12;
+  overflow: auto;
+  inset-inline: var(--word-gutter, var(--page-gutter, 16px));
+  bottom: var(--sheet-keys, 0px);
+  margin-block: 0;
+}
+#sheet[data-sheet-frame] > .ws-footer-frame > [data-word-sheet-footer] {
+  margin-top: 0;
+  border-radius: inherit;
+  /* Short screens and large type still get a usable body and every footer row.
+     The first row always starts with the three familiar judgments. */
+  max-height: max(64px, min(calc(var(--sheet-height) * .5),
+      calc(var(--sheet-height) - var(--sheet-north) - var(--sheet-keys, 0px) - 80px)));
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-padding-block: 4px;
+}
+#sheet[data-sheet-frame] > .ws-footer-frame > [data-word-sheet-footer] > .ws-footer-row { flex: none; }
+#sheet[data-sheet-frame] > .ws-footer-frame > [data-word-sheet-footer] :is(button, .ws-footer-status) {
+  max-inline-size: 100%;
+  white-space: normal !important; /* the pinned actions have inline nowrap */
+  overflow-wrap: anywhere;
+}
+#sheet[data-sheet-frame] > .ws-footer-frame > [data-word-sheet-footer] button { min-inline-size: 44px; }
+@media (max-width: 440px) {
+  #sheet[data-sheet-frame] > .ws-footer-frame > [data-word-sheet-footer] .ws-fam-btn {
+    flex: 1 1 0;
+    padding-inline: 4px;
+    align-self: stretch;
+  }
+}
+body:has(#sheet[data-sheet-frame]) > #vocabulary-list-popover.is-drawer[data-drawer-for="sheet"] {
+  box-sizing: border-box;
+  max-height: max(56px, min(44dvh, calc(100dvh - var(--drawer-top, 45px) - 44px - 152px)));
+}
 
 /* Shape lookup stays in the paper index. A deliberate second view gives
    the same buttons room for their readings, including long kun lists. */

@@ -1016,7 +1016,7 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
 
 /**
  * Render the persistent sticky familiarity + contextual action footer
- * (`position: sticky; bottom: 0`), verified at 390px without overflow or clipping.
+ * The mounted frame reserves its measured height. The study region remains sticky.
  * Epistemic familiarity taps NEVER mutate FSRS state; synced Intent Journal actions
  * run through the injected shared PR-5b bridge.
  */
