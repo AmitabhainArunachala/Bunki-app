@@ -19978,7 +19978,9 @@ function keepOlderStart(main) {
 function openAssessmentDoor(event) {
   // A new entry supersedes a reference visit abandoned via another tab.
   if (assessmentDoor && S.navigationReturns.at(-1)?.assessmentDoor === assessmentDoor) retireScaleDestination('mock');
-  const visit = { view: S.view, scroll: window.scrollY, epoch: recordEpoch };
+  const anchor = event?.currentTarget?.getBoundingClientRect?.();
+  const visit = { view: S.view, scroll: window.scrollY, epoch: recordEpoch,
+    top: anchor?.top, height: window.innerHeight, width: window.innerWidth };
   if (visit.view === 'levels') {
     keepNavigationReturn('mock', event.currentTarget);
     S.navigationReturns.at(-1).assessmentDoor = visit;
@@ -20010,6 +20012,13 @@ function leaveAssessmentDoor(visit) {
     door?.focus({ preventScroll: true });
     const box = door?.getBoundingClientRect();
     if (box && (box.top < 0 || box.bottom > window.innerHeight)) door.scrollIntoView({ block: 'nearest' });
+    else if (box && visit.height === window.innerHeight && visit.width === window.innerWidth &&
+      Number.isFinite(visit.top) && visit.top >= 0 && visit.top + (box.bottom - box.top) <= window.innerHeight) {
+      // A rebuilt shelf may still be measuring the books above this button.
+      // Anchor the button itself so subsequent native anchoring keeps it here.
+      const shift = Math.round(box.top - visit.top);
+      if (shift) window.scrollTo(0, window.scrollY + shift);
+    }
   }
   return true;
 }

@@ -180,3 +180,19 @@ test('no current caller means the existing shelf fallback, without fabricating f
   const h=build();h.S.view='mock';await h.leave();
   assert.equal(h.S.view,'shelf');assert.equal(h.window.scrollY,981);assert.equal(h.state.focus,null);h.intact();
 });
+
+test('the shelf keeps the same button under the eye while the books above it settle', async () => {
+  const h=build();
+  h.window.scrollY=33707;
+  h.openAssessmentDoor({ currentTarget:{id:'mock-link',getBoundingClientRect:()=>({top:393.97,bottom:449.97})} });
+  h.state.rect={top:368.78,bottom:424.78};
+  await h.leave();
+  assert.equal(h.window.scrollY,33682);
+  assert.equal(h.state.focus,'#mock-link');
+  h.intact();
+  h.openAssessmentDoor({ currentTarget:{id:'mock-link',getBoundingClientRect:()=>({top:394,bottom:450})} });
+  h.window.innerHeight=610;
+  await h.leave();
+  assert.equal(h.window.scrollY,33682,'a smaller viewport must not reuse stale screen coordinates');
+  h.intact();
+});
