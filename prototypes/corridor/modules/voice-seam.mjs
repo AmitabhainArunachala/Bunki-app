@@ -232,14 +232,14 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     return kept;
   }
 
-  async function fromServer(text, voiceKey, signal) {
+  async function fromServer(text, voiceKey, signal, onAudio = null) {
     const key = `${voiceKey}|${text}`;
     const kept = cache.get(key);
     if (kept) return kept;
     const manual = !!manualCapability();
     // Fail fast on 503 voice-unavailable: no 2 s blind sleep and no automatic regeneration.
     // The UI immediately offers a plain-language retry on tap (matching Nihongo Study).
-    const clip = await client.speak({ text, voiceKey, signal });
+    const clip = await client.speak({ text, voiceKey, signal, ...(onAudio ? { onAudio } : {}) });
     // Eligibility that changed while the request travelled is refused, never played.
     if (manual && !manualCapability()) throw silence('not-paired');
     const served = { ...clip, source: 'server', key };
@@ -256,9 +256,9 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     for (const piece of pieces) { aborted(signal); parts.push(await fromServer(piece.text, voiceKey, signal)); }
     return { parts, source: 'server' };
   }
-  async function serverClip(text, voiceKey, signal, manualOnly = false) {
+  async function serverClip(text, voiceKey, signal, manualOnly = false, onAudio = null) {
     try {
-      return await fromServer(text, voiceKey, signal);
+      return await fromServer(text, voiceKey, signal, onAudio);
     } catch (error) {
       // manual QA is one request for this sentence: a typed refusal is final, never split or retried
       if (error?.code !== 'speech-input-too-large' || manualOnly || !!manualCapability()) throw error;
@@ -281,11 +281,21 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
   function launch(key, text, voiceKey, manualOnly = false) {
     const flight = { key, askers: new Set(), sender: null, kept: false, stop: new AbortController() };
     flights.set(key, flight);
-    serverClip(text, voiceKey, flight.stop.signal, manualOnly).then(
+    const answer = serverClip(text, voiceKey, flight.stop.signal, manualOnly,
+      manualOnly && player.live === true ? (heard) => early(flight, heard, answer) : null);
+    answer.then(
       (clip) => land(flight, { clip }),
       (error) => land(flight, error?.name === 'AbortError' ? { aborted: true }
         : { code: typeof error?.code === 'string' ? error.code : 'speak-failed', figures: error?.figures }));
     return flight;
+  }
+  /** The recording has begun to arrive. Whoever asked for it may start it now; anyone who joined waits for the whole.
+   * From here on the request runs to its end whoever leaves: it is already being made, and only the whole is kept. */
+  function early(flight, { stream, contentType, voiceId }, whole) {
+    const first = flight.sender;
+    if (!flight.askers.delete(first)) { stream.cancel().catch(() => {}); return; }
+    flight.kept = true;
+    first.resolve({ clip: { stream, whole, contentType, voiceId, inputKey: null, source: 'server', key: flight.key } });
   }
   function join(flight, signal, owner) {
     return new Promise((resolve, reject) => {
@@ -310,7 +320,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     flight.askers.clear();
     if (outcome.clip || !waiting.length) { for (const asker of waiting) asker.resolve(outcome); return; }
     if (outcome.aborted || (ON_THE_WAY.has(outcome.code) && !waiting.includes(flight.sender))) {
-      for (const asker of waiting) asker.resolve({ again: true });
+      for (const asker of waiting) asker.resolve({ again: true, code: outcome.code });
       return;
     }
     // a ceiling the refusal names in its own words is kept beside the budget (the server's figure, never Bunki's)
@@ -339,6 +349,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       // a read that has ended at a sentence it held (`due`, in read) asks nothing more: what its queue asked for in that
       // same turn is given up here, before it leaves, as the queue's own abort did when the sentence had failed at once
       if (owner.over) throw abortError();
+      if (owner.reader && !owner.reader.current()) throw silence('not-paired');
       // a sentence this page already holds never needs the server: a block on the server (a refusal of another turn a
       // moment ago, the minute's limit) does not silence it (the review's B3: a refusal belongs to the turn refused)
       const near = cache.get(key);
@@ -349,7 +360,65 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       if (owner.manual && !manualCapability()) throw silence('not-paired');
       if (answer.clip) return answer.clip;
       if (!answer.again) throw silence(answer.code);
+      if (owner.reader) throw silence(answer.code || 'speak-failed');
     }
+  }
+
+  /** A recording that began to arrive for a read that has gone: its sound is let go, its whole is still kept. */
+  const unheard = (clip) => { if (clip?.stream && !clip.stream.locked) clip.stream.cancel().catch(() => {}); };
+
+  /** One slot for the pressed manual Reader. A playing event can fill it early, but only the queue takes it,
+   * after the usual gap. Keep the controller until the answer is taken, including while the queue waits for it. */
+  function readerContinuation(owner, reader, sentences, voiceKey) {
+    let pending = null, unwatch = null;
+    const current = () => session === owner && !owner.ended && reader.current();
+    function request(index) {
+      const controller = new AbortController();
+      const result = clipFor(sentences[index], voiceKey, controller.signal, owner).then(
+        (clip) => ({ clip }), (error) => ({ error }));
+      return { index, controller, result };
+    }
+    function watch() {
+      const index = owner.queue.index;
+      if (index + 1 >= sentences.length) return;
+      const remove = reader.watch(index, () => {
+        if (unwatch !== remove || owner.queue.index !== index || owner.queue.state !== 'playing') return;
+        remove();
+        unwatch = null;
+        if (!current()) { owner.queue.stop(); return; }
+        pending = request(index + 1);
+      });
+      unwatch = remove;
+      return () => {
+        if (unwatch === remove) { remove?.(); unwatch = null; }
+        if (pending?.index === index + 1 && !current()) pending.controller.abort();
+      };
+    }
+    function retire() {
+      unwatch?.();
+      unwatch = null;
+      pending?.controller.abort();
+      pending?.result.then(({ clip }) => unheard(clip));
+      pending = null;
+    }
+    async function take(_, index, signal) {
+      if (!current() || (pending && pending.index !== index)) { retire(); throw silence('not-paired'); }
+      const entry = pending ||= request(index);
+      const cancel = () => entry.controller.abort();
+      signal.addEventListener('abort', cancel, { once: true });
+      try {
+        const { clip, error } = await entry.result;
+        if (entry.controller.signal.aborted || !current()) unheard(clip);
+        aborted(entry.controller.signal);
+        if (error) throw error;
+        if (!current()) throw silence('not-paired');
+        return clip;
+      } finally {
+        signal.removeEventListener('abort', cancel);
+        if (pending === entry) pending = null;
+      }
+    }
+    return { current, watch, take, retire, loading: () => pending?.index === owner.queue.index };
   }
 
   const said = (clip) => {
@@ -360,8 +429,15 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
   /** Another lane stopped the recording this read was on (the app's own stop): the read ends with it, so it never
    * stands "playing" with nothing to hear. */
   const endedFromOutside = (owner) => { Promise.resolve().then(() => { if (!owner.ended) owner.queue.stop(); }); };
+  /** The whole of a recording that was heard as it arrived. One that never became whole is a lost connection. */
+  const wholeOf = (clip) => clip.whole.catch((error) => {
+    throw Object.assign(new Error('network-failed'), { code: error?.code || 'network-failed', interrupted: true });
+  });
   async function playOne(clip, rate, owner) {
     if (clip.skip) return 'ended';
+    const turn = owner.turn = {};
+    owner.held = false;
+    owner.lost = null;
     playing = clip;
     said(clip);
     // the read learns where this sentence comes from as it starts (onSentence comes first and does not know yet)
@@ -377,27 +453,52 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       if (outcome === null) { if (owner.recordedStops === stops) endedFromOutside(owner); return 'stopped'; }
       throw new Error('audio-error');
     }
+    let unwatch;
     try {
+      if (owner.reader && !owner.reader.current()) { owner.queue.stop(); return 'stopped'; }
+      // a live recording is heard once as it arrives; saying the sentence again waits for the whole one, and nothing
+      // sounds late: a stop, a jump or another read ends that wait, a pause holds it until he plays on (composite, below)
+      if (clip.stream?.locked) {
+        const whole = await wholeOf(clip);
+        while (owner.held && owner.turn === turn) await new Promise((resolve) => { owner.letGo = resolve; });
+        if (owner.turn !== turn) return 'stopped';
+        if (owner.reader && !owner.reader.current()) { owner.queue.stop(); return 'stopped'; }
+        playing = clip = whole;
+      }
       // The shared queue has three reader speeds. Bridge's single slower repeat belongs only to Speak.
-      const outcome = await player.play(clip, owner.bridgeRepeat ? 0.85 : rate);
+      const pending = player.play(clip, owner.bridgeRepeat ? 0.85 : rate);
+      unwatch = owner.reader?.watch();
+      const outcome = await pending;
+      // its end counts only once all of it is here: a clean end whose whole was refused goes no further
+      if (outcome === 'ended' && clip.whole) clip = await wholeOf(clip);
       if (outcome === 'ended' && owner.roomClips && !owner.ended) {
         const { key, bytes, contentType, voiceId } = clip;
         owner.roomClips.push({ key, bytes, contentType, voiceId });
       }
       return outcome;
     } catch (error) {
-      if (error?.name === 'AbortError') return 'stopped';
+      if (error?.name === 'AbortError') {
+        if (owner.reader) throw error;
+        return 'stopped';
+      }
       // a clip the player could not play (a media error, or WebKit's play() refusing its source) is kept no longer, in this
       // page or on the device: the next ask goes to the server again (the combine's review). A play the browser does not
       // allow yet (no tap: NotAllowedError) is not the clip's fault, and it stays. The read ends; its reason is the
       // queue's 'decode', whose line says the clip could not play (voice-layer.mjs), not that the server could not say it.
       // (During the article's read a NotAllowedError never comes here: the page's player makes it a pause, L1.)
-      if (error?.name !== 'NotAllowedError' && clip.key && !clip.saved) forget(clip);
+      // nobody waits for a live recording's request any more when it breaks off: the loss is told here, as the sound stops
+      // (the queue names every failed play 'decode': `lost` keeps the true name for the read's end)
+      if (error?.interrupted) {
+        // (one that fails after the read went elsewhere is nobody's reason any more)
+        if (owner.turn === turn) { owner.lost = error.code || 'network-failed'; note(owner.lost); tell(); }
+      } else if (error?.name !== 'NotAllowedError' && clip.key && !clip.saved) forget(clip);
       throw error;
-    }
+    } finally { unwatch?.(); }
   }
   /** A clip that would not play leaves this page's memory and the device's store. */
   function forget(clip) {
+    // what is kept of a live recording is its whole: that is what has to go, as soon as it is there
+    if (clip.whole) { clip.whole.then(forget, () => {}); return; }
     if (cache.get(clip.key) === clip) cache.delete(clip.key);
     if (store) quietly(() => store.drop?.(clip.key));
   }
@@ -414,10 +515,10 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     // a recorded clip cannot be held mid-word: a pause ends it and resume says the sentence again
     pause() {
       if (playing?.recorded) { owner.recordedStops += 1; owner.stopRecorded?.(); }
-      else player.pause?.();
+      else { owner.held = true; player.pause?.(); }
     },
-    resume() { if (playing && !playing.recorded) player.resume?.(); },
-    stop() { owner.recordedStops += 1; owner.stopRecorded?.(); player.stop?.(); playing = null; },
+    resume() { owner.held = false; owner.letGo?.(); if (playing && !playing.recorded) player.resume?.(); },
+    stop() { owner.turn = null; owner.letGo?.(); owner.recordedStops += 1; owner.stopRecorded?.(); player.stop?.(); playing = null; },
     setRate(rate) { player.setRate?.(rate); owner.rateRecorded?.(rate); },
   });
 
@@ -427,13 +528,13 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
    * `press`: the read is his press (a tap on a voice control, a tap the ear reads, play on the bar or the lock screen),
    * which ends the short wait after a lost connection or a slow answer and asks; a read that starts by itself does not. */
   function read({ sentences, voiceKey, from = 0, rate = 1, prefetch = 2, gapMs = 260, onSentence = () => {}, onState = () => {},
-    onSource = null, stopRecorded = null, rateRecorded = null, press = false, room = false, saved = undefined } = {}) {
+    onSource = null, stopRecorded = null, rateRecorded = null, press = false, room = false, saved = undefined, manualReader = null } = {}) {
     const manual = !!manualCapability();
     const localOnly = saved !== undefined ||
       (typeof recorded === 'function' && Array.isArray(sentences) && sentences.length > 0 && sentences.every((one) => one.recorded));
     // A manual QA read is always his deliberate press. Automatic reads abstain before they stop anything; a saved or
     // recorded read is local playback, never a provider request, and keeps working as it did.
-    if (manual && press !== true && !localOnly) {
+    if ((manual && press !== true && !localOnly) || (manualReader && !manual)) {
       try { onState('error', 'not-paired'); } catch { /* a listener's own fault */ }
       return { pause() {}, resume() {}, stop() {}, cut() {}, jump() {}, setRate() {},
         state: 'error', index: 0, rate, ended: true, roomAudio: null };
@@ -442,6 +543,9 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     try { quiet(); } catch { /* another lane's fault */ }
     // the queue gives up a sentence still on its way when the read ends (`keep`: after cut(), see join above)
     const owner = { queue: null, stopRecorded, rateRecorded, onSource, ended: false, over: false, recordedStops: 0, keep: false, manual };
+    if (manualReader && manual && press === true && !localOnly && !room)
+      owner.reader = readerContinuation(owner, manualReader, sentences, voiceKey);
+    let restart = false;
     const conversation = room && isVoiceKey(voiceKey) && voiceKey.startsWith('conv:');
     if (conversation) {
       owner.roomClips = [];
@@ -468,7 +572,16 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     });
     /** A state of the read, told to its caller. An end is kept: the read is over, the seam is free, and why it was silent. */
     const told = (state, code) => {
-      if (['done', 'stopped', 'error'].includes(state)) { owner.ended = true; if (session === owner) session = null; }
+      if (state === 'paused' && owner.reader) {
+        // The queue retains even a cancelled fetch on pause. Only a new press can restart that sentence.
+        restart = owner.reader.loading();
+        owner.reader.retire();
+      }
+      if (['done', 'stopped', 'error'].includes(state)) {
+        owner.reader?.retire();
+        owner.ended = true;
+        if (session === owner) session = null;
+      }
       // a pairing the server ended is named so as the tap happens, and reads so afterwards ("pair again", not "not
       // paired": the amendment of 2026-11-14), wherever the tap is shown
       if (state === 'error') { silent = { reason: code === 'not-paired' && status().pairAgain ? 'authentication-required' : code || 'speak-failed', at: now() }; tell(); }
@@ -499,7 +612,8 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       }
     };
     const queue = createSpeechQueue({
-      fetchClip: saved === undefined ? fetchOne : (_, index) => {
+      // The manual Reader takes its one result directly. A refusal never enters held or askAgain.
+      fetchClip: saved === undefined ? (owner.reader?.take || fetchOne) : (_, index) => {
         const { key, bytes, contentType, voiceId } = saved.clips[index];
         return { key, bytes, contentType, voiceId, source: 'server', saved: true };
       },
@@ -512,7 +626,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
         if (owner.over) return;
         // come to a held sentence: the read ends there at once, as before
         if (state === 'loading' && due()) return;
-        told(state, code);
+        told(state, state === 'error' && owner.lost ? owner.lost : code);
       },
     });
     owner.queue = queue;
@@ -522,13 +636,27 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       pause: () => { if (!owner.ended) queue.pause(); },
       /** `press`: his play (the bar, the lock screen, the earphones), which ends the short wait and asks again for what
        * it held back; a resume nobody pressed goes on as before. */
-      resume: ({ press = false } = {}) => { if (press && !owner.ended && queue.state === 'paused') askAgain(); queue.resume(); },
+      resume: ({ press = false } = {}) => {
+        if (owner.reader && !press) return;
+        if (press && !owner.ended && queue.state === 'paused') {
+          if (owner.reader && !owner.reader.current()) { queue.stop(); return; }
+          if (owner.reader) endWaits(); else askAgain();
+          if (restart) { restart = false; queue.start(sentences, queue.index); return; }
+        }
+        queue.resume();
+      },
       stop: () => { if (!owner.ended) queue.stop(); },
       /** The read ends now, as stop() does, but a sentence already asked of the server is still received and kept, so
        * asking for it again plays at once (the ear's own time limit, the review's K3); if nobody else asks for it, its
        * end, whatever it is, is nobody's (the re-check's R1). */
-      cut: () => { if (!owner.ended) { owner.keep = true; queue.stop(); } },
-      jump: (index) => { if (!owner.ended) { queue.jump(index); due(); } },
+      cut: () => { if (!owner.ended) { owner.keep = !owner.reader; queue.stop(); } },
+      jump: (index) => {
+        if (owner.ended) return;
+        // Jump pumps immediately unless paused. Moving the manual Reader is not a press to speak.
+        if (owner.reader) queue.pause();
+        queue.jump(index);
+        due();
+      },
       setRate: (next) => queue.setRate(next),
       get state() { return owner.over ? 'error' : queue.state; },
       get index() { return queue.index; },

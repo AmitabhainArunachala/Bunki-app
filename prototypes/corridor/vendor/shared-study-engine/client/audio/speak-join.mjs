@@ -16,13 +16,14 @@ export function flightKey(target,speechInput){
 export function joinSpeak(speak){
  if(typeof speak!=='function')throw new TypeError('speak must be a function');
  const flights=new Map();
- return function joined(target,speechInput){
+ return function joined(target,speechInput,options){
   const key=flightKey(target,speechInput);
-  if(key===null)return speak(target,speechInput);
+  const ask=()=>options===undefined?speak(target,speechInput):speak(target,speechInput,options);
+  if(key===null)return ask();
   const flying=flights.get(key);
   if(flying)return flying;
   let pending;
-  try{pending=Promise.resolve(speak(target,speechInput));}catch(error){pending=Promise.reject(error);}
+  try{pending=Promise.resolve(ask());}catch(error){pending=Promise.reject(error);}
   const shared=pending.finally(()=>{if(flights.get(key)===shared)flights.delete(key);});
   flights.set(key,shared);
   return shared;

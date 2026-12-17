@@ -14,8 +14,13 @@
         "apps/app/test/**/*.test.ts",
         "tools/**/*.test.mjs"
       ],
-      "skipDirectories": ["node_modules", "dist"],
-      "excludePrefixes": ["apps/app/e2e/"],
+      "skipDirectories": [
+        "node_modules",
+        "dist"
+      ],
+      "excludePrefixes": [
+        "apps/app/e2e/"
+      ],
       "files": [
         "apps/app/test/a1-domain-state.test.ts",
         "apps/app/test/adversarial/t1-concurrent-capture.test.ts",
@@ -163,6 +168,7 @@
         "tools/annotated-review-controls.test.mjs",
         "tools/assessment-module-provenance.test.mjs",
         "tools/authored-corridor-source.test.mjs",
+        "tools/cloze-annotation-guard.test.mjs",
         "tools/corridor-verifier-contracts.test.mjs",
         "tools/css-calc-modulo.test.mjs",
         "tools/dark-panels-painted.test.mjs",
@@ -201,6 +207,7 @@
         "tools/poster-skip-legibility.test.mjs",
         "tools/poster-skip-scope.test.mjs",
         "tools/pr7-review.test.mjs",
+        "tools/pr77-trail-and-stones.test.mjs",
         "tools/pr9-assessment-capacity.test.mjs",
         "tools/pr9-assessment-decode-reuse.test.mjs",
         "tools/pr9-assessment-finalization-retry.test.mjs",
@@ -211,7 +218,6 @@
         "tools/pr9-legacy-fixtures.test.mjs",
         "tools/pr9-older-sets-more.test.mjs",
         "tools/pr9-older-sets.test.mjs",
-        "tools/pr77-trail-and-stones.test.mjs",
         "tools/print-fold.test.mjs",
         "tools/prototype-button-clear-of-count.test.mjs",
         "tools/reader-compound-join.test.mjs",
@@ -235,6 +241,7 @@
         "tools/shared-study-canonical-host.test.mjs",
         "tools/shared-study-dictionary.test.mjs",
         "tools/shared-study-embed-voice.test.mjs",
+        "tools/shared-study-first-card-resume.test.mjs",
         "tools/shared-study-fixtures.test.mjs",
         "tools/shared-study-host-recovery.test.mjs",
         "tools/shared-study-host-verifier.test.mjs",
@@ -261,6 +268,7 @@
         "tools/srs-hooks.test.mjs",
         "tools/sw-shell.test.mjs",
         "tools/taste-lint.test.mjs",
+        "tools/theme-contrast-and-sky-default.test.mjs",
         "tools/today-word-pick.test.mjs",
         "tools/today-word-radical-line.test.mjs",
         "tools/tutor-no-key-status.test.mjs",
@@ -291,8 +299,12 @@
       ]
     },
     "playwright-e2e": {
-      "patterns": ["apps/app/e2e/**/*.spec.ts"],
-      "skipDirectories": ["node_modules"],
+      "patterns": [
+        "apps/app/e2e/**/*.spec.ts"
+      ],
+      "skipDirectories": [
+        "node_modules"
+      ],
       "excludePrefixes": [],
       "files": [
         "apps/app/e2e/adv-a11y-audit.spec.ts",
@@ -311,7 +323,10 @@
       ]
     },
     "corpus-pytest": {
-      "patterns": ["corpus/tests/**/test_*.py", "corpus/tests/**/*_test.py"],
+      "patterns": [
+        "corpus/tests/**/test_*.py",
+        "corpus/tests/**/*_test.py"
+      ],
       "skipDirectories": [],
       "excludePrefixes": [],
       "files": [
@@ -337,10 +352,14 @@
       ]
     },
     "reading-facets": {
-      "patterns": ["prototypes/corridor/tools/test_reading_facets.py"],
+      "patterns": [
+        "prototypes/corridor/tools/test_reading_facets.py"
+      ],
       "skipDirectories": [],
       "excludePrefixes": [],
-      "files": ["prototypes/corridor/tools/test_reading_facets.py"]
+      "files": [
+        "prototypes/corridor/tools/test_reading_facets.py"
+      ]
     }
   },
   "gates": {
@@ -348,7 +367,10 @@
       "framework": "vitest",
       "universe": "vitest",
       "command": "npm",
-      "args": ["run", "test"],
+      "args": [
+        "run",
+        "test"
+      ],
       "cwd": ".",
       "files": [
         "apps/app/test/a1-domain-state.test.ts",
@@ -497,6 +519,7 @@
         "tools/annotated-review-controls.test.mjs",
         "tools/assessment-module-provenance.test.mjs",
         "tools/authored-corridor-source.test.mjs",
+        "tools/cloze-annotation-guard.test.mjs",
         "tools/corridor-verifier-contracts.test.mjs",
         "tools/css-calc-modulo.test.mjs",
         "tools/dark-panels-painted.test.mjs",
@@ -535,6 +558,7 @@
         "tools/poster-skip-legibility.test.mjs",
         "tools/poster-skip-scope.test.mjs",
         "tools/pr7-review.test.mjs",
+        "tools/pr77-trail-and-stones.test.mjs",
         "tools/pr9-assessment-capacity.test.mjs",
         "tools/pr9-assessment-decode-reuse.test.mjs",
         "tools/pr9-assessment-finalization-retry.test.mjs",
@@ -545,7 +569,6 @@
         "tools/pr9-legacy-fixtures.test.mjs",
         "tools/pr9-older-sets-more.test.mjs",
         "tools/pr9-older-sets.test.mjs",
-        "tools/pr77-trail-and-stones.test.mjs",
         "tools/print-fold.test.mjs",
         "tools/prototype-button-clear-of-count.test.mjs",
         "tools/reader-compound-join.test.mjs",
@@ -569,6 +592,7 @@
         "tools/shared-study-canonical-host.test.mjs",
         "tools/shared-study-dictionary.test.mjs",
         "tools/shared-study-embed-voice.test.mjs",
+        "tools/shared-study-first-card-resume.test.mjs",
         "tools/shared-study-fixtures.test.mjs",
         "tools/shared-study-host-recovery.test.mjs",
         "tools/shared-study-host-verifier.test.mjs",
@@ -595,6 +619,7 @@
         "tools/srs-hooks.test.mjs",
         "tools/sw-shell.test.mjs",
         "tools/taste-lint.test.mjs",
+        "tools/theme-contrast-and-sky-default.test.mjs",
         "tools/today-word-pick.test.mjs",
         "tools/today-word-radical-line.test.mjs",
         "tools/tutor-no-key-status.test.mjs",
@@ -628,7 +653,10 @@
       "framework": "vitest",
       "universe": "vitest",
       "command": "npm",
-      "args": ["run", "test:replay"],
+      "args": [
+        "run",
+        "test:replay"
+      ],
       "cwd": ".",
       "files": [
         "packages/domain/test/replay/clock-skew.test.ts",
@@ -640,15 +668,26 @@
       "framework": "vitest",
       "universe": "vitest",
       "command": "npm",
-      "args": ["run", "verify:export"],
+      "args": [
+        "run",
+        "verify:export"
+      ],
       "cwd": ".",
-      "files": ["packages/export/test/verify-export.test.ts"]
+      "files": [
+        "packages/export/test/verify-export.test.ts"
+      ]
     },
     "e2e": {
       "framework": "playwright",
       "universe": "playwright-e2e",
       "command": "npm",
-      "args": ["run", "test:e2e", "--", "--output", "{out}/expo-e2e"],
+      "args": [
+        "run",
+        "test:e2e",
+        "--",
+        "--output",
+        "{out}/expo-e2e"
+      ],
       "cwd": ".",
       "files": [
         "apps/app/e2e/adv-a11y-audit.spec.ts",
@@ -670,7 +709,14 @@
       "framework": "pytest",
       "universe": "corpus-pytest",
       "command": null,
-      "args": ["-m", "pytest", "tests", "-q", "-m", "not realdata"],
+      "args": [
+        "-m",
+        "pytest",
+        "tests",
+        "-q",
+        "-m",
+        "not realdata"
+      ],
       "cwd": "corpus",
       "excludedWholeFiles": [
         "corpus/tests/test_aozora_realdata.py",
@@ -709,7 +755,9 @@
         "-q"
       ],
       "cwd": ".",
-      "files": ["prototypes/corridor/tools/test_reading_facets.py"]
+      "files": [
+        "prototypes/corridor/tools/test_reading_facets.py"
+      ]
     }
   }
 }

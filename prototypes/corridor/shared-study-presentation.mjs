@@ -59,7 +59,7 @@ export function bindSharedStudyViewport({app,root,onCardStart}) {
  * mount is lost. The wait belongs to one untouched front page: the learner's own touch or key,
  * another module or screen, a card already standing, a hidden page or eight seconds end it for
  * good. `ready` may refuse a press that would not open what the door promised. */
-export function startWhenReady({app,root,module,ready=()=>true,limit=8000}) {
+export function startWhenReady({app,root,module,ready=()=>true,preferStudyAll=()=>false,limit=8000}) {
   const doc=root.ownerDocument,win=doc.defaultView,hands=['pointerdown','touchstart','keydown'];
   let done=false,observer=null,timer=null;
   const end=()=>{
@@ -82,7 +82,11 @@ export function startWhenReady({app,root,module,ready=()=>true,limit=8000}) {
     if(!button||!untouched())return end();
     if(button.disabled)return;
     end();
-    if(ready())button.click();
+    if(!ready())return;
+    // On backlog days (51+ due cards), [data-start] opens a 50-card custom session that
+    // bypasses pendingScoredAttempt(); prefer [data-study-all] to resume the exact revealed card.
+    const target=(preferStudyAll()&&root.querySelector('[data-study-all]:not(:disabled)'))||button;
+    target.click();
   };
   for(const type of hands)win.addEventListener(type,hand,true);
   win.addEventListener('pagehide',end);doc.addEventListener('visibilitychange',hidden);

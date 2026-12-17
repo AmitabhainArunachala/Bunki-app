@@ -727,7 +727,9 @@ function todayDeckDoor(loadPlayer, choose) {
   const label = el('span', 'today-deck-label', tx('デッキを選ぶ', 'Choose a study deck'));
   button.append(label, el('i', 'today-arrow'));
   let sitting = null;
-  button.addEventListener('click', () => sitting ? openDeck(sitting[0], { autoStart: sitting[2].due > 0 ? 'due' : true }) : choose());
+  button.addEventListener('click', () => sitting
+    ? openDeck(sitting[0], { autoStart: sitting[2].pendingAttemptAt > 0 ? 'resume' : sitting[2].due > 0 ? 'due' : true })
+    : choose());
   // A new local learner has no deck to resume. Opening Today should not download
   // untouched deck files. Paired installations read only the shared projection.
   let candidates = DOJO_DECKS;
@@ -745,7 +747,8 @@ function todayDeckDoor(loadPlayer, choose) {
         catch { return [id, '', null]; }
       }));
       if (!button.isConnected) return;
-      sitting = nextDeckSitting(rows.filter(([, , sum]) => sum?.lastReviewedAt > 0));
+      const pending = rows.find(([, , sum]) => sum?.pendingAttemptAt > 0);
+      sitting = pending || nextDeckSitting(rows.filter(([, , sum]) => sum?.lastReviewedAt > 0));
       if (!sitting) return;
       const [id, title, sum] = sitting;
       button.dataset.stageDeck = id;
@@ -755,6 +758,7 @@ function todayDeckDoor(loadPlayer, choose) {
       // The sitting starts in this deck and then walks the whole queue; the engine's own count names both.
       if (sum.due) name.append(el('small', 'today-deck-due', sum.everyDue > sum.due
         ? tx(`復習 ${sum.due} 枚・全デッキで ${sum.everyDue} 枚`, `${sum.due} due · ${sum.everyDue} in all decks`) : tx(`復習 ${sum.due} 枚`, `${sum.due} due`)));
+      else if (sum.pendingAttemptAt > 0) name.append(el('small', 'today-deck-due', tx('途中の一枚', '1 unfinished')));
     }).catch(() => {});
   }
   return button;

@@ -14,6 +14,7 @@
  *  - createReaderMediaSession: the lock screen. The article's title, "Bunki", the app's icon; play, pause, next and
  *    previous sentence; its state follows the read; cleared when the read ends or is stopped. Where the interface does
  *    not exist, nothing happens.
+ *  - liveSource and openLive: a sentence of the private voice starts while its recording is still arriving.
  * Nothing here decides when a read ends: that stays the reader's (voice-layer.mjs) and the seam's (voice-seam.mjs). */
 
 /** The pause between two sentences of a read, for the queue (`sleep(ms)`): a timer while the page is shown; none while
@@ -54,6 +55,53 @@ export function pageTimer({ doc, ticks = null, view = doc.defaultView, now = () 
   };
 }
 
+const LIVE_TYPE = 'audio/mpeg';
+/** The media source this engine can feed an MP3 piece by piece, or null: iPhone Safari has only the managed one. */
+export function liveSource(win) {
+  for (const Source of [win.MediaSource, win.ManagedMediaSource]) {
+    try { if (typeof Source === 'function' && Source.isTypeSupported(LIVE_TYPE)) return Source; } catch { /* not this one */ }
+  }
+  return null;
+}
+/** A recording that is still arriving, as a source for the audio element. Its stream ends cleanly only when the whole
+ * recording is known to be good, so the element can reach 'ended' only then. A stream that breaks is told to onFail
+ * as an interruption ('network-failed'), never as a bad clip. */
+export function openLive(win, Source, stream, onFail) {
+  const source = new Source(), url = win.URL.createObjectURL(source), reader = stream.getReader();
+  let closed = false;
+  const close = () => { if (closed) return; closed = true; reader.cancel().catch(() => {}); };
+  const broken = error => {
+    if (closed) return;
+    close();
+    onFail(error?.name === 'MediaError' ? error
+      : Object.assign(new Error('network-failed'), {name: 'NetworkError', code: 'network-failed', interrupted: true}));
+  };
+  source.addEventListener('sourceopen', async () => {
+    try {
+      const buffer = source.addSourceBuffer(LIVE_TYPE);
+      const settled = () => new Promise((resolve, reject) => {
+        const done = event => {
+          buffer.removeEventListener('updateend', done); buffer.removeEventListener('error', done);
+          if (event.type === 'error') reject(Object.assign(new Error('audio-error'), {name: 'MediaError', mediaCode: 3}));
+          else resolve();
+        };
+        buffer.addEventListener('updateend', done); buffer.addEventListener('error', done);
+      });
+      for (;;) {
+        const {value, done} = await reader.read();
+        if (closed) return;
+        if (source.readyState !== 'open') throw new Error('source-closed');
+        if (done) { source.endOfStream(); return; }
+        const appended = settled();
+        buffer.appendBuffer(value);
+        await appended;
+        if (closed) return;
+      }
+    } catch (error) { broken(error); }
+  }, {once: true});
+  return {url, close};
+}
+
 /** `player` is the speech team's player on `audio` (speech-player.mjs, unchanged); `silence()` gives the address of a
  * short silent clip. `refusalIsPause()` says whether the read now playing takes a clip the browser will not let sound
  * (a locked phone may refuse a new start) as a pause from outside, held at its sentence; otherwise that clip fails as
@@ -85,6 +133,7 @@ export function createPocketPlayer({ player, audio, silence, refusalIsPause = ()
   const settled = (mine) => () => { if (serial === mine && intent === 'play') intent = 'still'; };
   return {
     player: {
+      live: player.live === true,
       play(clip, rate) {
         unkeep();
         intent = 'play';

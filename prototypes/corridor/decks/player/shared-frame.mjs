@@ -3,7 +3,7 @@ import * as grammar from '../../vendor/shared-study-engine/client/grammar/render
 import {createEmbeddedDictionaryStore,loadOfflineDictionary} from '../../vendor/shared-study-engine/client/app/dictionary-loader.mjs';
 import {prepareOfflineDictionary} from '../../vendor/shared-study-engine/client/player/dictionary.mjs';
 import {bindStudyPresentation,bindSharedStudyViewport,startWhenReady} from '../../shared-study-presentation.mjs';
-import {moduleForSharedDeck,sharedDictionaryBuild} from '../../shared-study-content.mjs';
+import {moduleForSharedDeck,readRestorableRevealedPending,sharedDictionaryBuild} from '../../shared-study-content.mjs';
 
 const root=document.querySelector('#app');
 const params=new URLSearchParams(location.search);
@@ -411,13 +411,35 @@ try {
       disposeViewport();disposeAppearance();disposeSwDict();app.dispose();
       throw Error('pinned-study-unavailable');
     }
-  } else if(['1','due'].includes(params.get('start')))disposeStart=startWhenReady({app,root,module:initialModule,
-    // A door that promised reviews never opens on a new card: unless one leads the queue the front page stays.
-    ready:()=>{
-      if(params.get('start')!=='due')return true;
-      const [first]=backend.queue({module:initialModule});
-      return Boolean(first&&backend.readProjection().introductions[first.taskKey]);
-    }});
+  } else if(['1','due','resume'].includes(params.get('start'))){
+    const hasRestorableRevealedPending=()=>{
+      const storage=window.nihongoAppearancePreferences==null?preferences:window.sessionStorage;
+      const learner=backend.learner||adapter.identity?.learner;
+      const installation=backend.installation||adapter.identity?.installation;
+      if(!learner||!installation||typeof adapter.dayAllowance!=='function')return false;
+      return Boolean(readRestorableRevealedPending({
+        storage,
+        key:`nihongo.pregrade-attempt.v1:${learner}:${installation}`,
+        backend,
+        projection:backend.readProjection(),
+        learner,
+        installation,
+        at:adapter.now(),
+        dayAllowance:adapter.dayAllowance,
+      }));
+    };
+    disposeStart=startWhenReady({app,root,module:initialModule,
+      preferStudyAll:()=>hasRestorableRevealedPending(),
+      // A door that promised reviews or resuming an unfinished card never opens on a brand-new card.
+      ready:()=>{
+        const mode=params.get('start');
+        if(mode==='resume')return hasRestorableRevealedPending();
+        if(mode!=='due')return true;
+        if(hasRestorableRevealedPending())return true;
+        const [first]=backend.queue({module:initialModule});
+        return Boolean(first&&backend.readProjection().introductions[first.taskKey]);
+      }});
+  }
   if(startAutoStage)void startAutoStage({onlyIfIdle:true});
   window.bunkiSharedStudy=Object.freeze({app,backend:adapter.backend,intentJournal:adapter.intentJournal??platform.intentJournal??null,store:adapter.store,catalog,dictionary,dictionaryOfflineState:dictOfflineState});
   // Hand the authenticated BUILD and canonical grammar records to the parent

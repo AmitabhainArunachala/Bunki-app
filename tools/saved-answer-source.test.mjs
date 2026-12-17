@@ -92,13 +92,15 @@ test('the actual saved-answer controls run and every declared child is killed', 
     // 28 since PR-7 (2026-12-09): corridor.js reads canonical modules/{kanji-sheet,word-sheet,stroke-player}.mjs
     // Dictionary now imports the generated sense offsets. Retain each prior path, not only the count.
     // 30 since 2026-12-17: corridor.js reads modules/pinned-word-study.mjs (a pinned word's Study action)
-    assert.equal(Object.keys(report.pins.before).length, 30);
+    // 31 since 2026-12-17: corridor.js reads modules/cloze-annotation-guard.mjs (Q10 cloze annotation guard)
+    assert.equal(Object.keys(report.pins.before).length, 31);
     assert.deepEqual(Object.keys(report.pins.before).sort(), [
       'authored-corridor-source.mjs',
       'corridor.js',
       'dict-v2/index.json',
       'dict.json',
       'modules/capture.mjs',
+      'modules/cloze-annotation-guard.mjs',
       'modules/dictionary.mjs',
       'modules/drift.mjs',
       'modules/host.mjs',

@@ -17,7 +17,7 @@ import {translateInterfaceText,formatInterfaceText,defaultInterfaceLanguage,rend
 import {createEar,createEarHandlers,createEarMarkHandlers,findEarUnit,earAvailability,buildEarMark,paintEar,aimEarHighlight,earCaretAt,earReadingIndex,earNoVoiceLine,createEarBands} from './ear.mjs';
 import {createOneVoice} from './one-voice.mjs';
 import {joinSpeak,flightKey} from '../audio/speak-join.mjs';
-import {cardFrontRead,cardWordSpeech,patternSpeech,answerAudioPath,answerAudioPress,answerAudioMode,readStatus,readFailure,savedFrontPassage,isRecordedOnly,recordedRead,recordingPlan,savedPassagePlan,wholePassagePlan,openingSentence,freeTextAvailable,createClipMemo,READING_LIGHT_KEY,READING_LIGHT_COLORS,readingLightColor} from './card-audio.mjs';
+import {cardFrontRead,cardWordSpeech,patternSpeech,answerAudioPath,answerAudioPress,answerAudioMode,readStatus,readFailure,savedFrontPassage,isRecordedOnly,recordedRead,recordingPlan,savedPassagePlan,wholePassagePlan,openingSentence,wholePlayer,freeTextAvailable,createClipMemo,READING_LIGHT_KEY,READING_LIGHT_COLORS,readingLightColor} from './card-audio.mjs';
 import {nextStep} from '../vendor/engine.js';
 import {customSessionPanel} from './custom-session.mjs';
 import {studyDayView,studyNewCardAvailability,studyReviewSummary,studyNewCardCost} from './study-loop.mjs';
@@ -121,9 +121,9 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // N7: a reply from the network proves the pairing again (a kept clip does not): automatic speech comes back, no reload.
   // N7 fix 2: the same reply tells the reveal's line log which standing causes it disproves (voiceAnswered).
   let audioPreloader=null;
-  const speakJoined=joinSpeak((target,input)=>{
+  const speakJoined=joinSpeak((target,input,options)=>{
     audioPreloader?.beginForeground(flightKey(target,input));
-    return Promise.resolve(win.nihongoSpeak.speak(target,input)).then(reply=>{
+    return Promise.resolve(win.nihongoSpeak.speak(target,input,...(options?[options]:[]))).then(reply=>{
       if(pairingProven(reply))restoreAutoSpeech();
       voiceAnswered(reply);
       audioPreloader?.observeReply(reply);
@@ -282,6 +282,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   }
   let nativeSyncState={paired:false,state:'idle',error:null},nativeSyncBusy=false,nativeStatusGeneration=0,nativeSyncActionError=null,nativePairDraft='';
   let startupSyncPending=platform.storageKind==='native-worker-prod'&&!!platform.nativeSync;
+  let activeNativeSyncFlight=null,offlineRecoveryPending=false;
   let saveStatusGeneration=0,noticeOwner=null;
   let saveBacklogSince=null,saveBacklogTimer=null,lastSaveStatus=null;
   let typedBusy=false,typedDraft='',typedSentence='';
@@ -689,7 +690,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(nativeRequested)paintSaveStatus(status);
     // A render or backend notice can supersede the first status request. Only
     // the current native observation decides the one initial quiet sync.
-    if(nativeRequested&&startupSyncPending){startupSyncPending=false;if(!nativeSyncActionError&&!nativeSyncState.error)autoSync();else if(retryableSyncFailure())scheduleSyncRetry();}
+    if(nativeRequested&&startupSyncPending){startupSyncPending=false;if(!nativeSyncActionError&&!nativeSyncState.error)attemptAutoSync(false,{startup:true});else if(retryableSyncFailure())scheduleSyncRetry();}
   }
   function ageSaveBacklog(){
     saveBacklogTimer=null;
@@ -956,10 +957,11 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const scopedNew=view.availability.eligibleNewIds.some(key=>module==='all'||p.tasks[key]?.module===module),canStart=queue.length>0||view.availability.requestableNew>0&&scopedNew;
     const actions=h('div',{class:'today-actions'});
     if(!view.finished&&canStart||parkedStudy){
-      const label=parkedStudy||pausedStudy?'続きから学習する':'学習を始める';
+      const pendingRevealed=!!validParkedScoredAttempt();
+      const label=parkedStudy||pausedStudy||pendingRevealed?'続きから学習する':'学習を始める';
       const prepared=!parkedStudy&&queue[0]?frontFor(queue[0]):null;
-      const action=event=>beginToday(scopedBacklog&&!parkedStudy?50:null,false,event?.detail===0?'key':'pointer'),attributes={class:'primary',disabled:customBusy||busy||prepared&&!prepared.ready,'data-start':''};
-      actions.append(scopedBacklog&&!parkedStudy&&!pausedStudy&&!customBusy?copyButton(`${Math.min(50,scopedDue)}枚学習する`,`Study ${Math.min(50,scopedDue)}`,action,attributes):button(customBusy?'学習を準備しています…':label,action,attributes));
+      const action=event=>beginToday(scopedBacklog&&!parkedStudy&&!pendingRevealed?50:null,false,event?.detail===0?'key':'pointer'),attributes={class:'primary',disabled:customBusy||busy||prepared&&!prepared.ready,'data-start':''};
+      actions.append(scopedBacklog&&!parkedStudy&&!pausedStudy&&!pendingRevealed&&!customBusy?copyButton(`${Math.min(50,scopedDue)}枚学習する`,`Study ${Math.min(50,scopedDue)}`,action,attributes):button(customBusy?'学習を準備しています…':label,action,attributes));
       if(scopedBacklog)actions.append(copyButton(`すべて学習する（${view.due+view.newToday}枚）`,`Study all (${view.due+view.newToday})`,()=>{pausedStudy=null;beginToday(null,false,lastInputSource,true);},{class:'quiet','data-study-all':''}),h('div',{class:'review-only-offer','data-review-only-offer':''},button('復習だけ学習する',()=>beginToday(null,true),{class:'quiet','data-reviews-only':''}),h('p',{class:'secondary'},'スケジュール：通常の復習／今日の新規上限：変わりません')));
       if(parkedStudy||pausedStudy){const remaining=parkedStudy?.current.remaining??pausedStudy?.run?.taskKeys.length??(queue.filter(entry=>p.introductions[entry.taskKey]).length+Math.min(queue.filter(entry=>!p.introductions[entry.taskKey]).length,view.newToday));hero.append(copy('p',`前回の続き：残り${remaining}枚`,`${remaining} left from the last session`,{class:'secondary','data-study-continue':''}));}
     }else if(!view.finished&&!(scopedNew&&view.availability.syncRequiredNew)){hero.append(h('p',{class:'secondary'},'このデッキで今学習できるカードはありません。'),button('すべてのデッキを見る',()=>{module='all';pausedStudy=null;render();},{class:'quiet','data-show-all-decks':''}));}
@@ -1057,6 +1059,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       const backlog=view.backlog,queue=backend.queue({module,backlog});
       if(size!==null||reviewsOnly){const keys=queue.filter(entry=>backend.readProjection().introductions[entry.taskKey]).map(entry=>entry.taskKey).slice(0,size??Infinity);return beginCustomSession({mode:'due',untilDone:true,filters:{module}},keys,source);}
       const pending=pendingScoredAttempt();
+      const pendingAt=pending?now():null;
       let entry=queue.find(entry=>entry.taskKey===pausedStudy?.taskKey);
       if(!entry&&pending){
         entry=queue.find(entry=>entry.taskKey===pending.taskKey);
@@ -1065,7 +1068,8 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       }
       entry??=queue[0];
       if(!entry){if(dayView().finished){render();return;}return message('この条件で学習できるカードはありません。');}
-      pausedStudy=null;await frontFor(entry).promise;if(!disposed)start(entry,false,pending&&entry.taskKey===pending.taskKey?pending.learnAhead:false,null,{source,backlog});
+      const selectedPending=Boolean(pending&&entry.taskKey===pending.taskKey);
+      pausedStudy=null;await frontFor(entry).promise;if(!disposed)start(entry,false,selectedPending?pending.learnAhead:false,null,{source,backlog,pendingAt:selectedPending?pendingAt:null});
     }finally{endFlight();}
   }
   async function customAction(action,success){
@@ -1279,7 +1283,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       if(Number.isFinite(max)&&max>0)card.scrollTop=Math.min(top,max);
     });
   }
-  function validPendingAttempt(saved,taskKey,{practice=false,learnAhead=false}={}){
+  function validPendingAttempt(saved,taskKey,{practice=false,learnAhead=false,at=now()}={}){
     if(!saved||typeof saved!=='object'||Array.isArray(saved)||saved.v!==1)return null;
     if(typeof taskKey!=='string'||!taskKey||saved.taskKey!==taskKey)return null;
     const attempt=saved.attempt;
@@ -1293,7 +1297,6 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(saved.thinkMs!==null&&!(Number.isFinite(saved.thinkMs)&&saved.thinkMs>=0))return null;
     if(!saved.revealed&&saved.thinkMs!==null)return null;
     if(!Number.isSafeInteger(saved.savedAt))return null;
-    const at=now();
     let today=null;
     try{today=backend.todayAllowance?.();if(!today||!Number.isFinite(today.startsAt)||!Number.isFinite(today.endsAt))today=dayBounds(at,backend.readProjection().settings.learnerTimezone);}catch{return null;}
     if(!today||saved.savedAt>=today.endsAt||saved.savedAt>at)return null;
@@ -1309,13 +1312,13 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(!projection.introductions[taskKey]||!card||card.state===0||!Number.isFinite(due)||due>saved.savedAt)return null;
     return saved;
   }
-  function readPendingAttempt(taskKey,{practice=false,learnAhead=false}={}){
+  function readPendingAttempt(taskKey,{practice=false,learnAhead=false,at=now()}={}){
     if(!taskKey)return null;
     const storage=pendingAttemptStorage();
     if(!storage?.getItem)return null;
     try{
       const raw=storage.getItem(pendingAttemptKey());
-      return raw?validPendingAttempt(JSON.parse(raw),taskKey,{practice,learnAhead}):null;
+      return raw?validPendingAttempt(JSON.parse(raw),taskKey,{practice,learnAhead,at}):null;
     }catch{return null;}
   }
   // A same-window scored envelope keeps its own learn-ahead; a saved session is never ordinary evidence.
@@ -1406,8 +1409,8 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       if(session&&session!==storage&&readPendingScroll(taskKey,attemptId)!==null)session.removeItem?.(pendingAttemptKey());
     }catch{}
   }
-  function loadPendingAttempt(taskKey,{practice=false,learnAhead=false}={}){
-    const saved=readPendingAttempt(taskKey,{practice,learnAhead});
+  function loadPendingAttempt(taskKey,{practice=false,learnAhead=false,at=now()}={}){
+    const saved=readPendingAttempt(taskKey,{practice,learnAhead,at});
     if(!saved||typeof backend.restoreAttempt!=='function')return null;
     // An ordinary scored resume must still be selected by the authoritative queue or its
     // learn-ahead policy; practice keeps its own non-grading front.
@@ -1424,10 +1427,10 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const restart=screen==='study'&&current&&!current.committed&&current.entry.taskKey===entry?.taskKey;
     return start(entry,practice,learnAhead,session,{...options,restart});
   }
-  function start(entry, practice = false,learnAhead=false,session=null,{source=lastInputSource,remaining=null,restore=null,preserveRun=false,readyTaskKeys=null,backlog=false,restart=false}={}) {
+  function start(entry, practice = false,learnAhead=false,session=null,{source=lastInputSource,remaining=null,restore=null,preserveRun=false,readyTaskKeys=null,backlog=false,restart=false,pendingAt=null}={}) {
     if (updateBoundary?.held || !entry) return;
     stopTrialAudio();stopSpeakReader();stopWordSpeech();
-    if(parkedStudy)return retireParkedStudy(()=>start(entry,practice,learnAhead,session,{source,remaining,restore,preserveRun,readyTaskKeys,backlog,restart}));
+    if(parkedStudy)return retireParkedStudy(()=>start(entry,practice,learnAhead,session,{source,remaining,restore,preserveRun,readyTaskKeys,backlog,restart,pendingAt}));
     try {
       boundaryPreparation=null;
       boundaryQueue=customRun?[entry,...customRun.remaining].map(item=>item.taskKey):readyTaskKeys??backend.queue().map(item=>item.taskKey);
@@ -1436,7 +1439,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       current?.timer.dispose();current?.hesitation?.dispose();
       if(!session&&!preserveRun)customRun=null;
       clearCardSelection();
-      const resumed=!restore&&!session&&!restart?loadPendingAttempt(entry.taskKey,{practice,learnAhead}):null;
+      const resumed=!restore&&!session&&!restart?loadPendingAttempt(entry.taskKey,{practice,learnAhead,...(pendingAt!==null?{at:pendingAt}:{})}):null;
       const attempt=resumed?resumed.attempt:backend.snapshotAttempt(entry.taskKey,{practice,learnAhead,...(session?{session}:{})});
       const alreadyRevealed=!!restore||Boolean(resumed?.revealed);
       const restoredThinkMs=restore?(restore.thinkMs??null):resumed?.revealed?(resumed.thinkMs??0):null;
@@ -1600,7 +1603,18 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       try{await win.nihongoSpeak.verifyCached(voiceKey,input);}catch{}
       if(signal?.aborted)throw Object.assign(new Error('stopped'),{code:'stopped'});
     }
-    const reply=await speakJoined(voiceKey,input);
+    // The private voice can start a sentence while its recording still arrives. Only the whole recording is ever kept.
+    const about={voiceKey,input,key,cardVoice};
+    if(!manualPassage||!speakPlayer.live)return wholeClip(speakJoined(voiceKey,input),about);
+    return new Promise((resolve,reject)=>{
+      const whole=wholeClip(speakJoined(voiceKey,input,{onAudio:({stream,contentType})=>{
+        resolve({stream,contentType,whole});
+      }}),about);
+      whole.then(resolve,reject);
+    });
+  }
+  async function wholeClip(answer,{voiceKey,input,key,cardVoice}){
+    const reply=await answer;
     if(!reply||reply.ok!==true){
       const code=reply&&typeof reply.error==='string'&&reply.error?reply.error:'speak-failed';
       refusedFreeText(code);
@@ -1618,6 +1632,8 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // card's memory and the device's store, so the next tap asks again instead of replaying the same broken bytes.
   const clipOrigins=new WeakMap();
   function forgetClip(clip){
+    // What is kept of a live recording is its whole: that is what has to go, as soon as it is there.
+    if(clip?.whole){clip.whole.then(forgetClip,()=>{});return;}
     const origin=clip&&clipOrigins.get(clip);if(!origin)return;
     clipOrigins.delete(clip);
     if(origin.key&&cardClips.get(origin.key)===clip)cardClips.delete(origin.key);
@@ -1626,10 +1642,22 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // The player of every sentence queue: a pause before the clip sounds is a stop, not a failure (AbortError); any other
   // failure to play ends the queue as 'decode' (C10). N7 fix 1 (F1): the clip is forgotten only when it is bad (clipBroken,
   // speech-player.mjs, the rule the whole clip follows too); a start the browser refused or an interruption keeps it.
-  const queuePlayer=()=>({...speakPlayer,play:async(clip,rate,hooks)=>{
-    try{return await speakPlayer.play(clip,rate,{...hooks,started(){voiceSounded();hooks?.started?.();}});}
-    catch(error){if(error?.name==='AbortError')return 'stopped';if(clipBroken(error))forgetClip(clip);throw error;}
-  }});
+  /** A selection or a block on the private voice asks one sentence ahead, as the card's read does; elsewhere as before. */
+  const readAhead=()=>manualPassage?openingSentence({serial:true}):openingSentence.plain;
+  // `of()` is the queue's own session: what it asks through (its `request`) learns what sounds and that the read is held.
+  const queuePlayer=(of=()=>null)=>{
+    const player=wholePlayer(speakPlayer),ahead=()=>of()?.request??openingSentence.plain;
+    return {...player,
+      pause(){ahead().hold();player.pause();},
+      resume(){ahead().go();player.resume();},
+      play:async(clip,rate,hooks)=>{
+        ahead().go();
+        try{return await player.play(clip,rate,{...hooks,
+          held(reason){ahead().hold();hooks?.held?.(reason);},
+          started(){voiceSounded();ahead().sounded(of()?.queue.index);hooks?.started?.();}});}
+        catch(error){if(error?.name==='AbortError')return 'stopped';if(clipBroken(error))forgetClip(clip);throw error;}
+      }};
+  };
   // N6: the read has no row of its own; its state shows on the card's one control (paintCardAudio). An error says one
   // plain line, as a press of P always did.
   function paintSpeakReader(session,state,code){
@@ -1753,10 +1781,10 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(!sentences.length)return null;
     const readerTurn=yieldReader(reason=>{if(selectionSpeech===session){session.timedOut=reason;stopSpeakSelection();}});
     clearVoiceWhy();stopSpeakBlocks();stopWordSpeech();stopSpeakSelection();
-    const session={...target,sentences,queue:null,timedOut:null};let ended=false;
+    const session={...target,sentences,queue:null,timedOut:null,request:readAhead()};let ended=false;
     const queue=createSpeechQueue({
-      fetchClip:(sentence,index,signal)=>speakClip(session.voiceKey,sentence,session.profile,{signal}),
-      player:queuePlayer(),
+      fetchClip:(sentence,index,signal)=>session.request(index,signal,()=>speakClip(session.voiceKey,sentence,session.profile,{signal})),
+      player:queuePlayer(()=>session),
       onSentence:index=>{
         if(selectionSpeech!==session||index>=0&&index!==session.queue.index)return;
         if(index<0){showSpeaking(null);return;}
@@ -1850,7 +1878,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     try{sentences=splitSentences(text??speakableText(host));}catch{return;}
     if(!sentences.length)return;
     host.dataset.speakHost=kind;
-    const session={host,sentences,profile,voiceKey,cardKey,button:null,queue:null};
+    const session={host,sentences,profile,voiceKey,cardKey,button:null,queue:null,request:null};
     const label=sharedAudioText(...VOICE_WORDS.listen);
     const control=button('🔊',()=>{
       if(updateBoundary?.held)return;
@@ -1858,12 +1886,12 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       if(blockSpeech?.button===control&&['loading','playing','paused'].includes(session.queue.state)){stopSpeakBlocks();return;}
       const readerTurn=yieldReader(reason=>{if(blockSpeech===session){session.timedOut=reason;stopSpeakBlocks();}});
       oneVoice.claim('reading');stopSpeakSelection();stopWordSpeech();stopSpeakBlocks();blockSpeech=session;
-      session.timedOut=null;session.readerTurn=readerTurn;session.queue.setRate(speakRate);primeSpeakPlayer();session.queue.start(session.sentences,0);
+      session.timedOut=null;session.readerTurn=readerTurn;session.request=readAhead();session.queue.setRate(speakRate);primeSpeakPlayer();session.queue.start(session.sentences,0);
     },{class:'quiet speak-block','data-speak-block':'','aria-label':label,title:label});
     session.button=control;
     session.queue=createSpeechQueue({
-      fetchClip:(sentence,index,signal)=>speakClip(session.voiceKey,sentence,session.profile,{signal}),
-      player:queuePlayer(),
+      fetchClip:(sentence,index,signal)=>session.request(index,signal,()=>speakClip(session.voiceKey,sentence,session.profile,{signal})),
+      player:queuePlayer(()=>session),
       onSentence:index=>{
         if(blockSpeech!==session||index>=0&&index!==session.queue.index)return;
         if(index<0){showSpeaking(null);return;}
@@ -2046,7 +2074,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
         }
         return session.request(index,signal,()=>speakClip(session.voiceKey,sentence,session.profile,{keep:true,signal}));
       },
-      player:queuePlayer(),
+      player:queuePlayer(()=>session),
       onSentence:index=>{
         if(speakReader!==session||index>=0&&index!==session.queue.index)return;
         session.lit=index>=0?index:null;
@@ -3293,7 +3321,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       result=retainOperationProof(record.result,result);record.result=result;busy=false;root.removeAttribute('aria-busy');
       if(!online())paintSharedStatus();
       const state=operationState(result,record.policy);
-      if(state.phase==='pending'&&state.persisted)scheduleOutboxSync();
+      if(state.phase==='pending'&&state.persisted)scheduleObservationSync();
       if(state.phase==='pending'){message(operationCopy(record));render();return result;}
       pendingOperation=null;pendingIntent=null;pendingAction=null;pendingObservation=false;unlockOperationControls(record);
       if(state.phase==='refused'){
@@ -4002,18 +4030,23 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const show=()=>{if(quiet&&screen!=='settings')updateStatus().catch(()=>{});else render();};
     nativeSyncBusy=true;nativeStatusGeneration++;show();
     const endFlight=beginFlight('native-sync');
-    try{
-      const result=await action();
-      if(disposed)return;
-      nativeSyncState=result;nativeSyncActionError=result.error||(result.state==='update-required'?'update-required':null);
-      if(!nativeSyncActionError)onSuccess?.(result);
-      // N7: this Mac paired (or synced) with its credential accepted: automatic speech may ask again.
-      if(!nativeSyncActionError&&result?.paired)restoreAutoSpeech();
-      if(!quiet||nativeSyncActionError)message(nativeSyncActionError?'同期を完了できませんでした。記録は端末に残っています。':'通信と保存状態を確認しました。','native-sync-action');
-      else if(noticeOwner==='native-sync-action')message('');
-    }catch(error){
-      if(!disposed){nativeSyncActionError=error?.message||'operation-failed';nativeSyncState={...nativeSyncState,state:'error',error:nativeSyncActionError};message(nativeSyncActionError==='native-sync-bootstrap-required'?'既存の学習履歴を先に安全に引き継ぐ必要があります。':'通信を確認できませんでした。未送信の記録は端末に残っています。同じ操作を再試行できます。','native-sync-action');}
-    }finally{nativeSyncBusy=false;nativeStatusGeneration++;if(!disposed){show();if(quiet){if(retryableSyncFailure())scheduleSyncRetry();else clearSyncRetry();}}endFlight();}
+    const flight=(async()=>{
+      try{
+        const result=await action();
+        if(disposed)return;
+        nativeSyncState=result;nativeSyncActionError=result.error||(result.state==='update-required'?'update-required':null);
+        if(!nativeSyncActionError)onSuccess?.(result);
+        // N7: this Mac paired (or synced) with its credential accepted: automatic speech may ask again.
+        if(!nativeSyncActionError&&result?.paired)restoreAutoSpeech();
+        if(!quiet||nativeSyncActionError)message(nativeSyncActionError?'同期を完了できませんでした。記録は端末に残っています。':'通信と保存状態を確認しました。','native-sync-action');
+        else if(noticeOwner==='native-sync-action')message('');
+      }catch(error){
+        if(!disposed){nativeSyncActionError=error?.message||'operation-failed';nativeSyncState={...nativeSyncState,state:'error',error:nativeSyncActionError};message(nativeSyncActionError==='native-sync-bootstrap-required'?'既存の学習履歴を先に安全に引き継ぐ必要があります。':'通信を確認できませんでした。未送信の記録は端末に残っています。同じ操作を再試行できます。','native-sync-action');}
+      }finally{nativeSyncBusy=false;nativeStatusGeneration++;if(!disposed){if(!nativeSyncActionError&&!nativeSyncState.error){offlineRecoveryPending=false;deferredStartupSync=false;clearSyncRetry();markPeriodicSync();}show();if(quiet&&retryableSyncFailure())scheduleSyncRetry();}endFlight();}
+    })();
+    activeNativeSyncFlight=flight;
+    flight.finally(()=>{if(activeNativeSyncFlight===flight)activeNativeSyncFlight=null;});
+    return flight;
   }
   function nativeSyncSettings(){
     if(platform.storageKind==='native-worker-prod'){
@@ -4291,16 +4324,20 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   document.addEventListener('scroll',earBands.redraw,true);win.addEventListener('resize',earBands.redraw);
   document.documentElement.addEventListener('pointerleave',earHandlers.pointerleave);
   const escape=event=>{if(updateBoundary?.held||event.defaultPrevented||event.repeat||event.isComposing||event.keyCode===229)return;if(event.key==='Escape'){if(practiceOnceModal){event.preventDefault();closePracticeOnce();}else if(pop){event.preventDefault();closePopover();}else{const modal=root.querySelector('dialog[open]');if(modal){event.preventDefault();if(customBusy&&modal.hasAttribute('data-new-card-sheet'))return;modal.dispatchEvent(new Event('cancel',{cancelable:true}));modal.close();modal.remove();syncStudyRecallTimer();if(pendingIntent)render();}else if(screen==='finish'){event.preventDefault();finishDone();}else if(screen==='study'){event.preventDefault();if(current?.sessionInfoOpen)setStudyMenu(false);else endStudy();}}}};document.addEventListener('keydown',escape);
-  const unsubscribe=backend.subscribe(()=>{observeSharedActivity();updateStatus({presentation:true}).catch(()=>{});if(!['study','finish'].includes(screen)&&!busy)render();scheduleOutboxSync();});
+  const unsubscribe=backend.subscribe(()=>{observeSharedActivity();updateStatus({presentation:true}).catch(()=>{});if(!['study','finish'].includes(screen)&&!busy)render();});
   if(backend.refreshLocalDayBudget)budgetWatcher=watchLocalDayBudget({refresh:trackBudgetRefresh,getProjection:()=>backend.readProjection(),now,canRefresh:()=>!updateBoundary?.held&&!busy&&!typedBusy&&!customBusy&&!pendingIntent&&!(screen==='study'&&current?.revealed),onRefresh:()=>{if(!['study','finish'].includes(screen))render();},schedule:(fn,delay)=>win.setTimeout(fn,delay),cancel:id=>win.clearTimeout(id)});
   const budgetWake=()=>{if(updateBoundary?.held||document.visibilityState==='hidden')return;if(parkedStudy)render();budgetWatcher?.check();};
   const availabilityWake=()=>{if(online())startedOffline=false;observeSharedActivity();if(updateBoundary?.held)return;if(screen==='today')render();else updateStatus();};
   const unsubscribeSyncState=platform.subscribeSyncState?.(()=>updateStatus({presentation:true}).catch(()=>{}));
   win.addEventListener('online',availabilityWake);win.addEventListener('offline',availabilityWake);
   win.addEventListener('focus',budgetWake);document.addEventListener('visibilitychange',budgetWake);
-  // Local writes wake the same Sync action. Its refresh notifications must not
-  // start another sync: only a durable, nonempty outbox requests this work.
-  let outboxSyncTimer=null,syncRetryTimer=null,syncRetryStep=0;
+  // Row 119 sync policy (paired Mac native-worker-prod): never autosync after
+  // each card. Auto-sync only on open, every 15 minutes, on explicit Sync now,
+  // on app close/quit, or to recover a retryable failure / paused catch-up /
+  // proved provisional observation.
+  const AUTO_SYNC_INTERVAL_MS=15*60*1000;
+  let observationSyncTimer=null,syncRetryTimer=null,periodicSyncTimer=null,syncRetryStep=0;
+  let nextPeriodicSyncAt=now()+AUTO_SYNC_INTERVAL_MS,closeFlushFlight=null,deferredStartupSync=false;
   const retryableSyncFailure=()=>[nativeSyncActionError,nativeSyncState.error].some(isRetryableProdSyncError);
   const autoSyncAllowed=(retryErrors=false)=>!disposed&&!updateBoundary?.held&&online()&&document.visibilityState!=='hidden'&&platform.storageKind==='native-worker-prod'&&platform.nativeSync?.pairingEnabled&&nativeSyncState.paired&&[nativeSyncActionError,nativeSyncState.error].every(error=>!error||retryErrors&&isRetryableProdSyncError(error))&&!['update-required','bootstrap-required','pairing-disabled'].includes(nativeSyncState.state);
   const pendingAllowsSync=()=>{
@@ -4313,46 +4350,110 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
         result?.kind==='observation-only'&&result.outcome?.status==='observation');
   };
   function clearSyncRetry(){win.clearTimeout(syncRetryTimer);syncRetryTimer=null;syncRetryStep=0;}
+  function armPeriodicSync(minDelay=0){
+    win.clearTimeout(periodicSyncTimer);periodicSyncTimer=null;
+    if(disposed||platform.storageKind!=='native-worker-prod'||!platform.nativeSync)return;
+    periodicSyncTimer=win.setTimeout(()=>{periodicSyncTimer=null;attemptAutoSync();},Math.max(minDelay,nextPeriodicSyncAt-now()));
+  }
+  function markPeriodicSync(at=now()){nextPeriodicSyncAt=at+AUTO_SYNC_INTERVAL_MS;armPeriodicSync();}
   function scheduleSyncRetry(){
     if(syncRetryTimer!==null||!autoSyncAllowed(true))return;
     const delay=[5000,30000,120000][Math.min(syncRetryStep++,2)];
     syncRetryTimer=win.setTimeout(()=>{syncRetryTimer=null;attemptAutoSync(true);},delay);
   }
-  function scheduleOutboxSync(){
-    if(disposed||updateBoundary?.held||platform.storageKind!=='native-worker-prod')return;
-    win.clearTimeout(outboxSyncTimer);
-    outboxSyncTimer=win.setTimeout(async()=>{
-      outboxSyncTimer=null;
-      if(updateBoundary?.held||!autoSyncAllowed()||!pendingAllowsSync()){if(retryableSyncFailure())scheduleSyncRetry();return;}
-      if(nativeSyncBusy||busy||typedBusy||customBusy){scheduleOutboxSync();return;}
+  function scheduleObservationSync(){
+    if(disposed||updateBoundary?.held||platform.storageKind!=='native-worker-prod'||!pendingIntent)return;
+    win.clearTimeout(observationSyncTimer);
+    observationSyncTimer=win.setTimeout(async()=>{
+      observationSyncTimer=null;
+      if(updateBoundary?.held||!pendingIntent||!autoSyncAllowed()||!pendingAllowsSync()){if(retryableSyncFailure())scheduleSyncRetry();return;}
+      if(nativeSyncBusy||busy||typedBusy||customBusy){scheduleObservationSync();return;}
       try{
         const status=await backend.status();
-        if(!autoSyncAllowed()||nativeSyncBusy||busy||typedBusy||customBusy||!pendingAllowsSync()){scheduleSyncRetry();return;}
+        if(!pendingIntent||!autoSyncAllowed()||nativeSyncBusy||busy||typedBusy||customBusy||!pendingAllowsSync()){if(retryableSyncFailure())scheduleSyncRetry();return;}
         if(status.pendingUpload>0)await runNativeSync(()=>platform.nativeSync.sync(),{quiet:true});
       }catch{/* Save-status polling reports a failed local read. */}
     },300);
   }
-  // Foreground wakes are throttled. A dropped/failed wake gets one quiet retry
-  // timer: 5 s, 30 s, then at most once per 2 min while visible and online.
+  // 15-minute periodic cadence; ordinary focus/visibility wakes stay quiet
+  // inside the window unless recovering a retryable failure or paused catch-up.
   let lastAutoSync=-Infinity,lastReconnectReset=-Infinity;
-  function attemptAutoSync(retry=false){
-    if(!autoSyncAllowed(true)){clearSyncRetry();return;}
+  function attemptAutoSync(retry=false,{startup=false,reconnect=false}={}){
+    if(startup)deferredStartupSync=true;
+    if(!autoSyncAllowed(true)){
+      clearSyncRetry();
+      if(!disposed&&periodicSyncTimer===null)armPeriodicSync(AUTO_SYNC_INTERVAL_MS);
+      return;
+    }
+    const at=now(),due=at>=nextPeriodicSyncAt,startupWake=startup||deferredStartupSync,offlineWake=offlineRecoveryPending&&!retryableSyncFailure();
+    const blockedByCadence=!startupWake&&!retry&&!due&&!offlineWake&&(!retryableSyncFailure()||at-lastAutoSync<60000);
+    if(nativeSyncState.catchUp?.reason!=='paused'&&blockedByCadence){
+      if(retryableSyncFailure())scheduleSyncRetry();
+      if(periodicSyncTimer===null)armPeriodicSync();
+      return;
+    }
     if(nativeSyncBusy||busy||typedBusy||customBusy||!pendingAllowsSync()){scheduleSyncRetry();return;}
-    const at=now();if(!retry&&nativeSyncState.catchUp?.reason!=='paused'&&at-lastAutoSync<60000){if(retryableSyncFailure())scheduleSyncRetry();return;}
-    win.clearTimeout(syncRetryTimer);syncRetryTimer=null;lastAutoSync=at;
+    if(!retryableSyncFailure())syncRetryStep=0;
+    offlineRecoveryPending=false;deferredStartupSync=false;
+    win.clearTimeout(syncRetryTimer);syncRetryTimer=null;lastAutoSync=at;markPeriodicSync(at);
     runNativeSync(()=>platform.nativeSync.sync(),{quiet:true});
   }
+  async function flushBeforeClose({shutdown=false}={}){
+    if(closeFlushFlight)return closeFlushFlight;
+    closeFlushFlight=(async()=>{
+      if(disposed||updateBoundary?.held||platform.storageKind!=='native-worker-prod'||!platform.nativeSync)return {attempted:false,synced:false,reason:'inactive'};
+      const inFlight=()=>busy||typedBusy||customBusy;
+      const settleDeadline=now()+(shutdown?4000:2000);
+      while(!disposed&&!updateBoundary?.held&&(inFlight()||!pendingAllowsSync())){
+        if(!inFlight()&&!pendingAllowsSync())break;
+        if(now()>=settleDeadline)break;
+        await new Promise(resolve=>win.setTimeout(resolve,25));
+      }
+      if(disposed||updateBoundary?.held)return {attempted:false,synced:false,reason:'inactive'};
+      if(inFlight())return {attempted:false,synced:false,saveInFlight:true,reason:'save-in-flight'};
+      if(!pendingAllowsSync())return {attempted:false,synced:false,reason:'pending-blocked'};
+      if(activeNativeSyncFlight){try{await activeNativeSyncFlight;}catch{}}
+      if(disposed||updateBoundary?.held||!online()||!platform.nativeSync.pairingEnabled||!nativeSyncState.paired||
+         [nativeSyncActionError,nativeSyncState.error].some(Boolean)||
+         ['update-required','bootstrap-required','pairing-disabled'].includes(nativeSyncState.state)){
+        return {attempted:false,synced:false,reason:'not-allowed'};
+      }
+      let status;try{status=await backend.status();}catch{return {attempted:false,synced:false,reason:'status-failed'};}
+      if(status.pendingUpload===0&&status.applied===status.head&&nativeSyncState.state==='up-to-date'&&!nativeSyncState.catchUp){
+        return {attempted:false,synced:true,reason:'up-to-date'};
+      }
+      if(!shutdown&&document.visibilityState==='hidden'&&typeof platform.nativeSync.flushOnClose==='function'){
+        try{
+          const sent=await platform.nativeSync.flushOnClose();
+          return {attempted:true,dispatched:Boolean(sent),synced:false,reason:sent?'dispatched-keepalive':'skipped'};
+        }catch(error){return {attempted:true,dispatched:false,synced:false,reason:error?.message||'flush-failed'};}
+      }
+      await runNativeSync(()=>platform.nativeSync.sync(shutdown?{allowHidden:true}:undefined),{quiet:true});
+      let after=null;try{after=await backend.status();}catch{}
+      const reconciled=!nativeSyncActionError&&!nativeSyncState.error&&!nativeSyncState.catchUp&&
+        nativeSyncState.state==='up-to-date'&&after!==null&&after.pendingUpload===0&&after.applied===after.head;
+      return {
+        attempted:true,
+        synced:reconciled,
+        reason:reconciled?'synced':(nativeSyncActionError||nativeSyncState.error||(nativeSyncState.catchUp?'catch-up-paused':'pending-remaining')),
+      };
+    })().finally(()=>{closeFlushFlight=null;});
+    return closeFlushFlight;
+  }
   const autoSync=()=>attemptAutoSync();
+  const markOfflineForSync=()=>{if(platform.storageKind==='native-worker-prod')offlineRecoveryPending=true;};
   const reconnectSync=()=>{
     const at=now();if(retryableSyncFailure()&&at-lastReconnectReset>=10000){lastAutoSync=-Infinity;lastReconnectReset=at;}
-    scheduleOutboxSync();autoSync();
+    attemptAutoSync(false,{reconnect:true});
   };
-  win.addEventListener('online',reconnectSync);
+  win.addEventListener('online',reconnectSync);win.addEventListener('offline',markOfflineForSync);
   win.addEventListener('focus',autoSync);document.addEventListener('visibilitychange',autoSync);
   const backupWake=()=>backupObserver.wake();
   if(typeof platform.backupStatus==='function'){win.addEventListener('focus',backupWake);document.addEventListener('visibilitychange',backupWake);}
   const updateDraftWake=()=>updateBoundary?.sync();root.addEventListener('input',updateDraftWake);root.addEventListener('change',updateDraftWake);
-  win.addEventListener('pagehide',savePendingScroll);
+  const onPageHide=()=>{savePendingScroll();void flushBeforeClose();};
+  win.addEventListener('pagehide',onPageHide);
+  if(platform.storageKind==='native-worker-prod'&&platform.nativeSync)armPeriodicSync();
   observeSharedActivity();render();
   const loadTrialAudio=()=>{
     if(disposed||updateBoundary?.held||document.visibilityState==='hidden')return;
@@ -4398,8 +4499,8 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   const appUpdateCheckEvent=()=>{if(disposed)return;if(screen!=='settings')navigate('settings');void checkAppUpdate();};
   if(nativeAppUpdate){win.addEventListener('nihongo-app-update-check',appUpdateCheckEvent);void refreshAppUpdateStatus();}
   if(platform.storageKind==='native-worker-prod'&&platform.nativeSync)updateStatus().catch(()=>{});
-  return Object.freeze({requestUpdateBoundary:token=>updateBoundary.request(token),readUpdateState:()=>updateBoundary.read(),releaseUpdateBoundary:token=>updateBoundary.release(token),subscribeUpdateState:listener=>updateBoundary.subscribe(listener),showTask,navigate:next=>{if(['today','words','record','settings'].includes(next))navigate(next);},refreshStatus:updateStatus,readIntentProjection,appendIntent,syncIntentJournal,openPracticeOnce,read:()=>({screen,module,current,busy:busy||typedBusy||customBusy,pendingIntent,theme,themePreferenceSet,interfaceLanguage,audioPreload:audioPreloader?.snapshot()??null,practiceOnceOpen:!!practiceOnceModal,intentHeadSeq:readIntentProjection().headServerSeq}),dispose(){if(current&&!current.committed)savePendingAttempt(current);
+  return Object.freeze({requestUpdateBoundary:token=>updateBoundary.request(token),readUpdateState:()=>updateBoundary.read(),releaseUpdateBoundary:token=>updateBoundary.release(token),subscribeUpdateState:listener=>updateBoundary.subscribe(listener),showTask,navigate:next=>{if(['today','words','record','settings'].includes(next))navigate(next);},refreshStatus:updateStatus,flushBeforeClose,readIntentProjection,appendIntent,syncIntentJournal,openPracticeOnce,read:()=>({screen,module,current,busy:busy||typedBusy||customBusy,pendingIntent,theme,themePreferenceSet,interfaceLanguage,audioPreload:audioPreloader?.snapshot()??null,practiceOnceOpen:!!practiceOnceModal,intentHeadSeq:readIntentProjection().headServerSeq}),dispose(){if(current&&!current.committed)savePendingAttempt(current);
     if(nativeAppUpdate)win.removeEventListener('nihongo-app-update-check',appUpdateCheckEvent);
-    savePendingScroll();cancelPendingScroll();win.removeEventListener('pagehide',savePendingScroll);
-    closePracticeOnce();win.removeEventListener('online',preloadOnlineWake);audioPreloader?.dispose();unsubscribeAudioDownloads?.();win.removeEventListener('storage',sharedReadingLightChanged);stopTrialAudio();ear.dispose();for(const type of ['pointerdown','click','pointermove','keydown'])document.removeEventListener(type,earHandlers[type],true);document.documentElement.removeEventListener('pointerleave',earHandlers.pointerleave);document.removeEventListener('scroll',earBands.redraw,true);win.removeEventListener('resize',earBands.redraw);earBands.dispose();aimEarHighlight(null);delete document.documentElement.dataset.ear;delete document.documentElement.dataset.earMode;delete document.documentElement.dataset.embedded;stopSpeakSelection();stopSpeakReader();stopSpeakBlocks();stopWordSpeech();delete document.documentElement.dataset.readingLight;speakPlayer.dispose();clearVoiceWhy();win.clearTimeout(voiceLineTimer);voiceLineTimer=null;voiceLineToken=null;for(const id of settleTimers)win.clearTimeout(id);settleTimers.clear();studyAudio?.dispose?.();disposed=true;updateBoundary.dispose();root.removeEventListener('input',updateDraftWake);root.removeEventListener('change',updateDraftWake);backupObserver.dispose();win.removeEventListener('focus',backupWake);document.removeEventListener('visibilitychange',backupWake);nativeStatusGeneration++;clearSyncRetry();win.clearTimeout(outboxSyncTimer);win.clearTimeout(saveBacklogTimer);win.clearTimeout(toastTimer);win.clearTimeout(finishGuardTimer);panelObserver?.disconnect();budgetWatcher?.dispose();win.removeEventListener('online',availabilityWake);win.removeEventListener('online',reconnectSync);win.removeEventListener('offline',availabilityWake);win.removeEventListener('focus',budgetWake);document.removeEventListener('visibilitychange',budgetWake);win.removeEventListener('focus',autoSync);document.removeEventListener('visibilitychange',autoSync);platform.nativeSync?.dispose?.();factoryStatuses.dispose();stopProvisionalListener();rubyLayout.dispose();current?.timer.dispose();current?.hesitation?.dispose();parkedStudy?.current.timer.dispose();parkedStudy?.current.hesitation?.dispose();closePopover();unsubscribe();unsubscribeSyncState?.();dark.removeEventListener('change',darkChanged);document.removeEventListener('keydown',onKey);document.removeEventListener('keydown',escape);document.removeEventListener('pointerdown',outsidePopover,true);document.removeEventListener('selectionchange',watchSpeakSelection);win.clearTimeout(selectionChipTimer);selectionChip?.remove();selectionChip=null;win.removeEventListener('online',loadTrialAudio);win.removeEventListener('focus',loadTrialAudio);document.removeEventListener('visibilitychange',loadTrialAudio);trialAudioPlaybackGeneration++;trialAudio?.dispose();revealSpeak.drop();closeCardSpeakContext();mediaLink.dispose();root.replaceChildren();}});
+    savePendingScroll();cancelPendingScroll();win.removeEventListener('pagehide',onPageHide);
+    closePracticeOnce();win.removeEventListener('online',preloadOnlineWake);audioPreloader?.dispose();unsubscribeAudioDownloads?.();win.removeEventListener('storage',sharedReadingLightChanged);stopTrialAudio();ear.dispose();for(const type of ['pointerdown','click','pointermove','keydown'])document.removeEventListener(type,earHandlers[type],true);document.documentElement.removeEventListener('pointerleave',earHandlers.pointerleave);document.removeEventListener('scroll',earBands.redraw,true);win.removeEventListener('resize',earBands.redraw);earBands.dispose();aimEarHighlight(null);delete document.documentElement.dataset.ear;delete document.documentElement.dataset.earMode;delete document.documentElement.dataset.embedded;stopSpeakSelection();stopSpeakReader();stopSpeakBlocks();stopWordSpeech();delete document.documentElement.dataset.readingLight;speakPlayer.dispose();clearVoiceWhy();win.clearTimeout(voiceLineTimer);voiceLineTimer=null;voiceLineToken=null;for(const id of settleTimers)win.clearTimeout(id);settleTimers.clear();studyAudio?.dispose?.();disposed=true;updateBoundary.dispose();root.removeEventListener('input',updateDraftWake);root.removeEventListener('change',updateDraftWake);backupObserver.dispose();win.removeEventListener('focus',backupWake);document.removeEventListener('visibilitychange',backupWake);nativeStatusGeneration++;clearSyncRetry();win.clearTimeout(observationSyncTimer);win.clearTimeout(periodicSyncTimer);periodicSyncTimer=null;win.clearTimeout(saveBacklogTimer);win.clearTimeout(toastTimer);win.clearTimeout(finishGuardTimer);panelObserver?.disconnect();budgetWatcher?.dispose();win.removeEventListener('online',availabilityWake);win.removeEventListener('online',reconnectSync);win.removeEventListener('offline',availabilityWake);win.removeEventListener('offline',markOfflineForSync);win.removeEventListener('focus',budgetWake);document.removeEventListener('visibilitychange',budgetWake);win.removeEventListener('focus',autoSync);document.removeEventListener('visibilitychange',autoSync);platform.nativeSync?.dispose?.();factoryStatuses.dispose();stopProvisionalListener();rubyLayout.dispose();current?.timer.dispose();current?.hesitation?.dispose();parkedStudy?.current.timer.dispose();parkedStudy?.current.hesitation?.dispose();closePopover();unsubscribe();unsubscribeSyncState?.();dark.removeEventListener('change',darkChanged);document.removeEventListener('keydown',onKey);document.removeEventListener('keydown',escape);document.removeEventListener('pointerdown',outsidePopover,true);document.removeEventListener('selectionchange',watchSpeakSelection);win.clearTimeout(selectionChipTimer);selectionChip?.remove();selectionChip=null;win.removeEventListener('online',loadTrialAudio);win.removeEventListener('focus',loadTrialAudio);document.removeEventListener('visibilitychange',loadTrialAudio);trialAudioPlaybackGeneration++;trialAudio?.dispose();revealSpeak.drop();closeCardSpeakContext();mediaLink.dispose();root.replaceChildren();}});
 }
