@@ -54,6 +54,14 @@
   /** A critically damped spring: value and velocity move toward `to` without overshoot. */
   function spring(s, to, omega, dt) { const f = 1 + 2 * dt * omega, oo = omega * omega, hoo = dt * oo, hhoo = dt * hoo, det = 1 / (f + hhoo); const x = (f * s.x + dt * s.v + hhoo * to) * det; s.v = (s.v + hoo * (to - s.x)) * det; s.x = x; }
 
+  /* The pigment the river of heaven carries: one for each of the eight realms, in their order, as three channels and a fourth number for the material, (realm + 1) / 9. With no realm in view: a quiet indigo, material 0. */
+  const RIVER_REST = Object.freeze([0.28, 0.46, 0.72, 0]);
+  const RIVER_INK = [[0.80, 0.43, 0.25] /* copper */, [0.55, 0.42, 0.86] /* jacaranda */, [0.95, 0.66, 0.22] /* amber */, [0.16, 0.73, 0.74] /* turquoise */, [0.57, 0.78, 0.62] /* celadon */, [0.72, 0.15, 0.30] /* wine crimson */, [0.16, 0.33, 0.84] /* lapis */, [0.80, 0.84, 0.90] /* silver */].map((c, i) => Object.freeze([...c, (i + 1) / 9]));
+  /** The pigment for the chosen star's realm, or with none chosen (sel below zero) the realm the eye faces. Anything malformed is the indigo, never a guess. */
+  function riverLight(star) { if (!star || !star.cons || !Number.isInteger(star.sel)) return RIVER_REST; const con = star.cons[star.sel >= 0 ? (star.con || [])[star.sel] : star.face], realm = con ? con.realm : -1; return Number.isInteger(realm) && realm >= 0 && realm < 8 ? RIVER_INK[realm] : RIVER_REST; }
+  /** Carries `current` toward `target` in place, by the same path at any frame rate; with reduced motion it is there at once. */
+  function easeRiver(current, target, dt, reduced) { const k = reduced ? 1 : Number.isFinite(dt) && dt > 0 ? 1 - Math.exp(-5.2 * dt) : 0; if (k) for (let i = 0; i < 4; i += 1) current[i] = k === 1 ? target[i] : current[i] + (target[i] - current[i]) * k; return current; }
+
   /* ------------------------------------------------------------------ shaders */
   const VS_FULL = `#version 300 es
   in vec2 aP; out vec2 vUv; void main(){ vUv = aP*0.5+0.5; gl_Position = vec4(aP,0.,1.); }`;
@@ -74,6 +82,15 @@
   float vnp(vec2 p, float per){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); float x0=mod(i.x,per), x1=mod(i.x+1.,per);
     return mix(mix(h12(vec2(x0,i.y)),h12(vec2(x1,i.y)),f.x), mix(h12(vec2(x0,i.y+1.)),h12(vec2(x1,i.y+1.)),f.x), f.y); }`;
 
+  /* The course of the river of heaven, the same for the printed sky and for the stars in it. riverD: the signed distance of a ray from a great circle of the dome, which wanders a little; it is made
+   * of the ray alone, so the river keeps its place at every bearing and zoom and has no seam, at the zenith either. riverW: a soft profile with its own width above and below the line.
+   * riverCalm: the river steps back behind the writing in the middle of the view, but not in the wide far views. */
+  const RIVER = `
+  uniform vec4 uRiver;   // the pigment of the realm in view, and its material (0 for none)
+  float riverD(vec3 d){ return dot(d, normalize(vec3(.29,.90,-.32))) + 0.026*sin(dot(d, vec3(2.3,0.9,3.1)) + 0.6) + 0.009*sin(dot(d, vec3(-7.1,3.7,6.3)) + 1.9); }
+  float riverW(float r, float above, float below){ float q = r/(r > 0. ? above : below); return exp(-q*q); }
+  float riverCalm(vec3 d){ float k = mix(uF, uFs, uStereo)/uRes.y; return 1. - 0.55*(1. - smoothstep(0.10, 0.32, length(d - uFwd)*k))*smoothstep(0.45, 0.95, k)*(1. - max(uOver, uZen)); }`;
+
   /* The printed sky as a real dome, and the cloud sea as real layers lying under the ring of words, at one sample
    * per CSS pixel. Every pixel is a ray from the eye. uMode 0: the whole sky. uMode 1: only the haze and the three
    * nearest cloud layers with their own alpha, laid over the words afterwards so words sink into them. */
@@ -87,6 +104,7 @@
   uniform sampler2D uRad; uniform vec4 uPl[16]; uniform float uPk[16]; uniform vec4 uGl[4]; uniform vec4 uGc[4];   // the radical order: a pool of light for each family in view (centre and radii in px, strength), and up to four radicals written in that light (centre, size, strength; cell of the glyph sheet and its blur)
   ${NOISE}
   ${NOISE3}
+  ${RIVER}
   const float LY[6] = float[6](-300., -400., -510., -640., -790., -960.);
   const float LA[6] = float[6](0.30, 0.40, 0.52, 0.66, 0.80, 0.90);
   vec3 ramp(float k){ return k < 0.5 ? mix(uMistA, uMistM, k*2.) : mix(uMistM, uMistB, k*2.-1.); }
@@ -130,11 +148,21 @@
     vec3 q = vec3(d.x, d.y*1.5, d.z)*1.6 + vec3(uT*0.0011, 0., 0.);
     float w = fbm3(q*1.1 + vec3(0., uT*0.003, 0.));
     float cl = fbm3(q*1.75 + 1.7*vec3(w, -w, w*0.6));
-    float az = atan(d.x, d.z);
-    float river = exp(-pow((e - (0.135 + 0.075*sin(2.*az + 0.6)))/0.094, 2.));
+    float rd = riverD(d), river = riverW(rd, 0.145, 0.105);
     float up = 1. - 0.75*smoothstep(-0.185, -0.31, e);
     c += uC3*(0.74*smoothstep(0.38, 0.86, cl)*river + 0.22*smoothstep(0.52, 0.92, cl))*up + uMistA*0.07*river*smoothstep(0.3, 0.8, w)*up;
     c *= 1. - 0.34*smoothstep(0.56, 0.22, cl)*(1.-river)*smoothstep(-0.37, 0.13, e);
+    /* the river of heaven, swept by hand, at three scales: a wide wash of lapis and turquoise gas; in it two strands of the realm's pigment that cross, drawn in hairs, with a forked lane of dark dust;
+       and along the upper bank a narrow second edge of pearl, in grains. It sinks away above the clouds, and lies behind the moon's light and the mist */
+    float flow = smoothstep(-0.20, 0.06, e)*riverCalm(d), grain = vn3(d*170.);
+    float braid = 0.042*sin(dot(d, vec3(5.3,1.7,-4.1)) + 2.2*w), fork = 0.034*smoothstep(-0.3, 0.8, sin(dot(d, vec3(-3.1,2.2,4.7)) + 0.8));
+    float strand = 0.60*riverW(rd - braid, 0.050, 0.034) + 0.55*riverW(rd + 0.8*braid - 0.010, 0.030, 0.046);
+    float ln = rd + 0.10*(cl - 0.5) + 0.05*(w - 0.5), lane = max(riverW(ln - fork, 0.015, 0.015), 0.8*riverW(ln + 0.7*fork, 0.015, 0.012))*river;
+    float hair = 0.5 + 0.5*sin(rd*290. + 11.*cl)*sin(rd*177. - 8.*w + dot(d, vec3(9.,4.,-7.)));
+    vec3 gas = mix(mix(vec3(0.07,0.20,0.56), vec3(0.10,0.52,0.60), smoothstep(0.35, 0.65, w)), uC3, 0.35);
+    c += (gas*0.30*river*(0.35 + 0.90*smoothstep(0.30, 0.70, cl)) + mix(uRiver.rgb, uMistA, 0.30)*0.32*strand*(0.45 + 0.55*hair)*(0.60 + 0.60*grain))*flow;
+    c *= 1. - 0.60*lane*(0.70 + 0.30*hair)*flow;
+    c += mix(uGlow, vec3(0.88,0.92,1.), 0.5)*0.26*riverW(rd - 0.078 - 0.10*(w - 0.5), 0.011, 0.006)*smoothstep(0.25, 0.85, grain)*(0.75 + 0.50*uRiver.w)*flow;
     /* light and mist carry the families (the radical order only; all strengths are zero otherwise): each family's pool of light is the sky's own lighter blue,
        grained by the same cloud as the river of heaven, and the radical of the nearest families is written in it, soft-edged: cloud, never a sign */
     float fam = 0., gly = 0.;
@@ -167,6 +195,7 @@
   uniform sampler2D uSky; uniform vec2 uRes, uPP; uniform float uT, uF, uDim, uDpr, uOver, uStereo, uFs, uStarK, uMoonH, uZen; uniform vec3 uStar, uFwd, uRight, uUp, uMoon, uMoonCol, uBand; uniform float uMoonR; uniform vec2 uTilt; uniform float uN[6];
   float gF;   // the focal length in force (uF; in the order of the stars uFs)
   ${NOISE}
+  ${RIVER}
   vec3 faceDir(int f, vec2 uv){ return f==0 ? vec3(1., uv.y, -uv.x) : f==1 ? vec3(-1., uv.y, uv.x) : f==2 ? vec3(uv.x, 1., -uv.y) : f==3 ? vec3(uv.x, -1., uv.y) : f==4 ? vec3(uv.x, uv.y, 1.) : vec3(-uv.x, uv.y, -1.); }
   float stars(vec3 d, float N, float seed, float dens, float t){
     vec3 a = abs(d); int f; vec2 uv;
@@ -187,14 +216,14 @@
     vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
     vec3 d = normalize(uFwd*uF + uRight*(px.x-uPP.x) + uUp*(uPP.y-px.y)); gF = uF;
     if (uStereo > 0.) { vec2 q = vec2(px.x-uPP.x, uPP.y-px.y)/(2.*uFs); d = normalize(mix(d, normalize(uFwd*(1.-dot(q,q)) + (uRight*q.x + uUp*q.y)*2.), uStereo)); gF = mix(uF, uFs*2./(1. + max(dot(d, uFwd), -0.6)), uStereo); }   // (the wide eye magnifies toward its edge: the measure of a pixel is taken where the star is, so a star is round and small out to the rim and never a flake)
-    float e = d.y, az = atan(d.x, d.z);
-    float river = exp(-pow((e - (0.135 + 0.075*sin(2.*az + 0.6)))/0.094, 2.));
+    float e = d.y, arm = riverW(riverD(d), 0.085, 0.060)*smoothstep(-0.16, 0.06, e)*riverCalm(d);
     float fade = max(1. - smoothstep(-0.207, -0.294, e), 0.5*uZen*smoothstep(-0.25, -0.42, e));   // (uZen: in the farthest view of the stars the night, with its dust of stars, goes on beyond the rim of cloud)
     float s = stars(d, uN[0], 1., 0.55, uT)*0.50 + stars(d, uN[1], 2., 0.58, uT)*0.82 + stars(d, uN[2], 3., 0.66, uT)*1.15;
-    s += (stars(d, uN[3], 4., 0.70, uT)*0.46 + stars(d, uN[4], 5., 0.6, uT)*0.62 + stars(d, uN[5], 6., 0.5, uT)*0.22)*river;
+    /* in the river: a dense arm of pearl, touched by the realm's pigment, and a few flecks of amber */
+    vec3 rs = (mix(uStar, mix(vec3(0.93,0.95,1.), uRiver.rgb, 0.25), 0.55)*(stars(d, uN[3], 4., 0.70, uT)*0.52 + stars(d, uN[5], 6., 0.5, uT)*0.34) + vec3(1.,0.70,0.32)*stars(d, uN[4], 5., 0.16, uT)*1.05)*arm;
     /* the moon: a disc of the paper's own light, cut clean like a block, with faint seas and a strip of mist across it */
     float md = length(d - uMoon), aa = 1.5/gF, disc = (1. - smoothstep(uMoonR - aa, uMoonR + aa, md))*(1.-uOver);
-    c += uStar*s*fade*(1.-0.55*uDim)*(1.-disc)*(uStarK + 0.7*uZen*smoothstep(0.24, 0.50, e));   // (uStarK: 1; in the order of the stars the spatter steps back, because there the stars are the kanji. uZen: in their farthest view the zenith, inside the ring of constellations, keeps the sky's own stars: it is the deep sky, not a hole)
+    c += (uStar*s*(uStarK + 0.7*uZen*smoothstep(0.24, 0.50, e)) + rs*mix(uStarK, 1., 0.5))*fade*(1.-0.55*uDim)*(1.-disc);   // (uStarK: 1; in the order of the stars the spatter steps back, because there the stars are the kanji. uZen: in their farthest view the zenith, inside the ring of constellations, keeps the sky's own stars: it is the deep sky, not a hole)
     if (disc > 0.) {
       vec3 mr = normalize(cross(vec3(0.,1.,0.), uMoon)), mu = cross(uMoon, mr);
       vec2 ml = vec2(dot(d, mr), dot(d, mu))/uMoonR;
@@ -338,6 +367,7 @@
       drift: 5.4, driftK: { x: 1, v: 0 }, dim: { x: 0, v: 0 },
       stereo: 0, Fz: 1000, starK: 1,   // the order of the stars: how far its wide-angle eye is in force (0..1), that eye's focal length, and how bright the spatter of unnamed stars stays
       pools: new Float32Array(64), poolK: new Float32Array(16), glyphs: new Float32Array(16), glyphC: new Float32Array(16), radTex: null,   // the light of the radical families (filled by the world each frame; all zero in the other orders)
+      river: new Float32Array(RIVER_REST),   // the pigment of the river of heaven as it is now, on its way to the realm in view
       pointer: { x: -1, y: -1, down: false, moved: 0, id: -1, sx: 0, sy: 0, lx: 0, ly: 0, lt: 0, inside: false },
     };
     /* (star6) The foot of the sky is the paper the app's own bar is made of. It used to be read once, at the moment the look was set: when the page loads, that is before the app's later
@@ -408,7 +438,7 @@
     function drawSky(mode, target) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.viewport(0, 0, fbo.w, fbo.h); gl.disable(gl.BLEND);
       const { p, u } = P.sky; gl.useProgram(p); const c = S.pal.c, v = S.view || IDENT;
-      gl.uniform2f(u.uRes, fbo.w, fbo.h); gl.uniform2f(u.uPP, S.px, S.py); gl.uniform1f(u.uF, S.F); gl.uniform1f(u.uStereo, S.stereo); gl.uniform1f(u.uFs, S.Fz); gl.uniform1f(u.uZen, S.zen || 0); gl.uniform1f(u.uT, S.t); gl.uniform1f(u.uMode, mode); gl.uniform1f(u.uDim, S.dim.x); gl.uniform1f(u.uOver, v.over);
+      gl.uniform2f(u.uRes, fbo.w, fbo.h); gl.uniform2f(u.uPP, S.px, S.py); gl.uniform1f(u.uF, S.F); gl.uniform1f(u.uStereo, S.stereo); gl.uniform1f(u.uFs, S.Fz); gl.uniform1f(u.uZen, S.zen || 0); gl.uniform1f(u.uT, S.reduced ? 0 : S.t); gl.uniform4fv(u.uRiver, S.river); gl.uniform1f(u.uMode, mode); gl.uniform1f(u.uDim, S.dim.x); gl.uniform1f(u.uOver, v.over);
       gl.uniform3fv(u.uFwd, v.fwd); gl.uniform3fv(u.uRight, v.right); gl.uniform3fv(u.uUp, v.up); gl.uniform3fv(u.uEye, v.eye);
       gl.uniform3fv(u.uC0, c[0]); gl.uniform3fv(u.uC1, c[1]); gl.uniform3fv(u.uC2, c[2]); gl.uniform3fv(u.uC3, c[3]); gl.uniform3fv(u.uMistA, S.pal.mistA); gl.uniform3fv(u.uMistM, S.pal.mistM); gl.uniform3fv(u.uMistB, S.pal.mistB); gl.uniform3fv(u.uGlow, S.pal.glow);
       gl.uniform3fv(u.uMoon, MOON.dir); gl.uniform1f(u.uMoonR, MOON.r); gl.uniform3fv(u.uMoonCol, S.pal.moon);
@@ -431,12 +461,13 @@
       if (!resize()) { S.last = now; return; }   // (a box without a size is not drawn into: see resize)
       const dt = Math.min(0.05, Math.max(0.001, (now - S.last) / 1000)); S.last = now; S.t += dt; S.frame += 1;
       if (S.update) S.update(dt);
+      easeRiver(S.river, riverLight(api.W?.star), dt, S.reduced);
       spring(S.parS.x, S.par.x * 16, 5.5, dt); spring(S.parS.y, S.par.y * 9, 5.5, dt);
 
       drawSky(0, fbo.sky); drawSky(1, fbo.mist);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.BLEND);
       { const { p, u } = P.comp; gl.useProgram(p); const v = S.view || IDENT, d = S.dpr; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fbo.tSky); gl.uniform1i(u.uSky, 0);
-        gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform2f(u.uPP, S.px * d, S.py * d); gl.uniform1f(u.uF, S.F * d); gl.uniform1f(u.uStereo, S.stereo); gl.uniform1f(u.uFs, S.Fz * d); gl.uniform1f(u.uStarK, S.starK); gl.uniform1f(u.uMoonH, S.moonH || 0); gl.uniform1f(u.uZen, S.zen || 0); gl.uniform1f(u.uT, S.t); gl.uniform1f(u.uDim, S.dim.x); gl.uniform1f(u.uDpr, d); gl.uniform1f(u.uOver, v.over); gl.uniform3fv(u.uStar, S.pal.star); gl.uniform2f(u.uTilt, S.parS.x.x * 0.08, S.parS.y.x * 0.08);
+        gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform2f(u.uPP, S.px * d, S.py * d); gl.uniform1f(u.uF, S.F * d); gl.uniform1f(u.uStereo, S.stereo); gl.uniform1f(u.uFs, S.Fz * d); gl.uniform1f(u.uStarK, S.starK); gl.uniform1f(u.uMoonH, S.moonH || 0); gl.uniform1f(u.uZen, S.zen || 0); gl.uniform1f(u.uT, S.reduced ? 0 : S.t); gl.uniform4fv(u.uRiver, S.river); gl.uniform1f(u.uDim, S.dim.x); gl.uniform1f(u.uDpr, d); gl.uniform1f(u.uOver, v.over); gl.uniform3fv(u.uStar, S.pal.star); gl.uniform2f(u.uTilt, S.parS.x.x * 0.08, S.parS.y.x * 0.08);
         gl.uniform3fv(u.uFwd, v.fwd); gl.uniform3fv(u.uRight, v.right); gl.uniform3fv(u.uUp, v.up);
         gl.uniform3fv(u.uMoon, MOON.dir); gl.uniform1f(u.uMoonR, MOON.r); gl.uniform3fv(u.uMoonCol, S.pal.moon); { const c2 = S.pal.c[2], c3 = S.pal.c[3]; const m = S.pal.moon; gl.uniform3f(u.uBand, m[0] * 0.44 + c3[0] * 0.50 + c2[0] * 0.12, m[1] * 0.44 + c3[1] * 0.50 + c2[1] * 0.12, m[2] * 0.44 + c3[2] * 0.50 + c2[2] * 0.12); }
         gl.uniform1fv(u.uN, [21, 39, 91, 11, 27, 7].map((cell) => Math.max(4, Math.round(2 * S.F / cell))));
@@ -472,5 +503,5 @@
   .ui { position: absolute; inset: 0; pointer-events: none; }
   `;
 
-  window.BunkiSky = { mount, LOOKS, tools: { clamp, lerp, smooth, mulberry, spring, hex }, css: (s) => { window.BunkiSky._css = (window.BunkiSky._css || '') + s; } };
+  window.BunkiSky = { mount, LOOKS, tools: { clamp, lerp, smooth, mulberry, spring, hex, riverLight, easeRiver }, css: (s) => { window.BunkiSky._css = (window.BunkiSky._css || '') + s; } };
 })();
