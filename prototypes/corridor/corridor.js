@@ -43010,7 +43010,21 @@ function deckHost() {
   if (!deckHostAdapter) {
     const norm = (p) => String(p || '').replace(/[〜～\s（）()]/g, '');
     deckHostAdapter = deckHostModule.createHost({
-      word: (id, reading) => lookup(id, null, reading),
+      // A deck annotation is a surface reading. Use the reader's inflection and dictionary
+      // rules so a card, its slip, and the eventual saved word all name the same entry.
+      readingFor: tokenReading,
+      prepareWord: readyTokenReading,
+      word: (id, reading, token) => {
+        if (!token) return lookup(id, null, reading);
+        const door = readingTokenEntry(token);
+        if (door.b !== id || door.several || door.kanjiOnly || door.noFit || (door.unfit && !door.seq)) return null;
+        const record = lookup(id, door.seq, reading);
+        if (!record?.r || kataToHira(record.r) !== kataToHira(reading)) return null;
+        const core = D.dict?.[id];
+        return core?.r && kataToHira(core.r) !== kataToHira(reading)
+          ? { ...record, tokenGloss: false } : record;
+      },
+      captureState: wordCaptureState,
       kanji: (glyph) => D.kanji?.[glyph] || kanjiDisplayRecord(glyph) || null,
       component: (glyph) =>
         D.radicals?.[glyph]
