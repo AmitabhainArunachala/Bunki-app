@@ -5473,6 +5473,18 @@ function returnFromNavigation() {
   if (readerTicket && !readerTicketValid()) readerTicketRevoke();
   const home = S.navigationReturns.at(-1);
   if (!home || home.destination !== S.view) return false;
+  if (home.paperQuest) {
+    const visit = home.paperQuest;
+    if (!recordReady(visit.epoch)) {
+      S.navigationReturns.pop();
+      learningSourceVisit = null;
+      S.view = 'shelf';
+      render();
+      return true;
+    }
+    S.tabRoot = visit.tabRoot;
+    S.readerReturn = visit.readerReturn;
+  }
   if (Object.hasOwn(home, 'pinnedReturn') && !validPinnedReturn(home)) { S.navigationReturns.pop(); return false; }
   // Check the course owner before an inner Atlas/search frame can restore the old caller under a new record.
   const staleCourse = S.navigationReturns.findIndex((frame) => frame.kanjiCourseReturn &&
@@ -6570,6 +6582,7 @@ function renderShelfBody(search = null) {
   inbox.type = 'button'; inbox.id = 'source-inbox-link';
   inbox.addEventListener('click', () => { keepScroll(); S.view = 'source-inbox'; render(); window.scrollTo(0, 0); });
   readTools.append(inbox);
+  readTools.append(paperQuestDoor('read'));
 
   // Reference is separate from lessons, mock papers, and My Study.
   const lanes = el('button', 'grammar-link');
@@ -7448,7 +7461,120 @@ function renderSourceInboxEntries(main, inbox) {
   }
 }
 let learningSourceVisit = null;
+// Three Lost Bookmarks lives only on the caller's navigation frame.
+let paperQuestController = null;
+function leavePaperQuestForTab() {
+  const first = S.navigationReturns.findIndex(frame => frame.paperQuest);
+  if (first === -1) return false;
+  const [frame] = S.navigationReturns.splice(first);
+  const visit = frame.learningSourceVisit;
+  learningSourceVisit = visit && recordReady(visit.epoch) ? visit : null;
+  return true;
+}
+
+function paperQuestWord(label, reading) {
+  return ['端', '橋', '箸'].includes(label) && normalizeReadingKey(reading) === 'はし' &&
+    ['search', 'shelf', 'reader'].includes(S.view) && !personalHost && !learningSourceVisit && !S.focus &&
+    !S.navigationReturns.some(frame => frame.kanjiCourseReturn || frame.learningSourceVisit ||
+      frame.paperQuest || ['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz',
+        'guided', 'sentence-practice', 'contextdeck'].includes(frame.view));
+}
+
+function paperQuestDoor(from) {
+  const door = el('button', from === 'read' ? 'grammar-link' : 'study-door');
+  door.id = 'paper-quest-' + from;
+  door.type = 'button';
+  const title = tx('三枚のしおり', 'Three Lost Bookmarks');
+  if (from === 'read') door.textContent = title;
+  else door.append(el('span', 'study-door-t', title),
+    el('span', 'study-door-sub', tx('「はし」を三つの物語で読む', 'Follow はし through three stories')));
+  if (from === 'word') door.style.order = '41'; // under the word sheet's Practice label
+  const epoch = recordEpoch;
+  door.disabled = !recordReady(epoch);
+  door.addEventListener('click', () => roomTransition(() => {
+    if (!door.isConnected || !recordReady(epoch) || S.view === 'paper-quest') return;
+    keepNavigationReturn('paper-quest', door);
+    const home = S.navigationReturns.at(-1);
+    home.paperQuest = { epoch, tabRoot: S.tabRoot, readerReturn: S.readerReturn };
+    S.view = 'paper-quest';
+    render();
+    window.scrollTo(0, 0);
+  }));
+  return door;
+}
+
+function renderPaperQuest(main, load = () => import('./modules/paper-quest.mjs')) {
+  const visit = S.navigationReturns.at(-1)?.paperQuest;
+  const host = el('div');
+  host.id = 'paper-quest-host';
+  host.dataset.japaneseLookup = 'off';
+  main.append(host);
+  const current = () => host.isConnected && S.view === 'paper-quest' &&
+    visit === S.navigationReturns.at(-1)?.paperQuest && !!visit && recordReady(visit.epoch);
+  const close = () => {
+    if (!host.isConnected || S.view !== 'paper-quest') return;
+    if (visit) back();
+    else { S.view = 'shelf'; render(); }
+  };
+  host.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.defaultPrevented || S.navOpen || S.stack.length || worldPickerEls) return;
+    event.preventDefault();
+    close();
+  });
+  const leave = el('button', 'chip', tx('戻る', 'Back'));
+  leave.type = 'button';
+  leave.addEventListener('click', close);
+  host.append(leave);
+  if (!current()) {
+    host.prepend(el('p', '', tx('この本を開けませんでした。', 'This book couldn’t open.')));
+    return;
+  }
+
+  // The source returns through a synchronous host render. Wait for the async
+  // bookmark to take focus before restoring the actual scroll coordinate.
+  host.addEventListener('focusin', event => {
+    if (event.target.id !== 'paper-quest-source' || visit.sourceY == null) return;
+    const y = visit.sourceY;
+    delete visit.sourceY;
+    requestAnimationFrame(() => {
+      if (current() && document.activeElement === event.target) window.scrollTo(0, y);
+    });
+  });
+  const start = async () => {
+    host.replaceChildren(el('p', 'loading', tx('本を開いています。', 'Opening the books.')), leave);
+    try {
+      const { mountPaperQuest } = await load();
+      if (!current()) return;
+      paperQuestController = mountPaperQuest(host, {
+        language: bi() ? 'en' : 'ja',
+        getArticle: id => ensureArticle(D.passages.find(article => article.id === id)),
+        state: visit.state,
+        onChange(state) { if (current()) visit.state = state; },
+        onClose: close,
+        focusSource: visit.sourceY != null,
+        openOccurrence({ id, index }) {
+          roomTransition(() => {
+            if (!current()) return;
+            const caller = learningSourceCaller('paper-quest-source');
+            visit.sourceY = caller.scroll;
+            openPassage(id, { index, visit: caller, selectTarget: false });
+          });
+        },
+      });
+    } catch {
+      if (!current()) return;
+      const retry = el('button', 'chip', tx('もう一度開く', 'Try again'));
+      retry.type = 'button';
+      retry.addEventListener('click', start, { once: true });
+      host.replaceChildren(el('p', '', tx('本を開けませんでした。', 'The books couldn’t open.')), retry, leave);
+      retry.focus();
+    }
+  };
+  void start();
+}
+
 function learningSourceBackLabel() {
+  if (learningSourceVisit?.view === 'paper-quest') return tx('← しおりに戻る', '← Back to bookmarks');
   return learningSourceVisit?.view === 'review'
     ? tx('← 復習に戻る', '← Resume review') : learningSourceVisit?.view === 'sentence-practice'
       ? tx('← 文の練習へ', '← Sentence practice') : learningSourceVisit?.view === 'ai'
@@ -32010,6 +32136,7 @@ function renderStudyHall(main, doors) {
   renderFocusSitting(practice, '02', true);
   practice.append(doors.sentence, doors.lessons);
   if (doors.speak) practice.append(doors.speak);
+  practice.append(paperQuestDoor('learn'));
   focus.append(practice);
 
   const tests = el('section', 'learn-section learn-tests');
@@ -32046,6 +32173,7 @@ function renderReviewHall(main) {
   focus.append(learnHead('02', '練習', 'Practice', ''));
   const practice = el('div', 'learn-more-list');
   renderFocusSitting(practice, '02', true);
+  practice.append(paperQuestDoor('learn'));
   focus.append(practice);
 
   const cards = el('section', 'learn-section learn-more');
@@ -34953,8 +35081,9 @@ function renderWordNode(sheet, node) {
   }
   renderContextPicker(sheet, node);
   renderStudyFold(sheet, node, { id: node.id, from: node.from });
+  if (!unresolved && paperQuestWord(label, shownReading)) sheet.append(paperQuestDoor('word'));
   // the practice doors and the tutor stand under one label; the sheet's CSS places the label above them
-  const firstPractice = sheet.querySelector(':scope > :is(#kanji-course-unit-door, #kanji-room-door, #kanji-quest-door, .ai-tutor)');
+  const firstPractice = sheet.querySelector(':scope > :is(#kanji-course-unit-door, #kanji-room-door, #kanji-quest-door, #paper-quest-word, .ai-tutor)');
   if (firstPractice) {
     const practiceLabel = withEn(el('p', 'eyebrow', '練習'), 'practice', 'en-inline');
     practiceLabel.dataset.sec = 'practice';
@@ -40226,6 +40355,7 @@ function navStation(id, [ja, en], sub, onClick, { count = 0, end = null, door = 
 }
 /** Into a tab's room: from the first screen a door (its room keeps Back to the sky), elsewhere a peer of the tabs. */
 function enterTab(tab, invoker, fromSky) {
+  if (['dojo', 'shelf', 'tests'].includes(tab.view)) leavePaperQuestForTab();
   closeWorldPicker();
   S.navOpen = false;
   S.tabRoot = fromSky ? null : tab.view;
@@ -40427,7 +40557,7 @@ function setLayout(next) {
 const ROOM_NAMES = Object.freeze({
   rooms: Object.freeze({
     entry: ['野', 'Field'], drift: ['銀河', 'Galaxy'],
-    tray: ['今日', 'Today'], shelf: ['本棚', 'Bookshelf'], reader: null, archive: ['過去のニュース', 'Archive'],
+    tray: ['今日', 'Today'], shelf: ['本棚', 'Bookshelf'], reader: null, 'paper-quest': ['三枚のしおり', 'Three Lost Bookmarks'], archive: ['過去のニュース', 'Archive'],
     publisher: ['保存記事', 'Saved article'], feed: ['ニュースと雑誌', 'News & magazines'], airead: ['読み物', 'Your reading'],
     'source-inbox': ['持ち込んだ日本語', 'Your own text'], 'source-reader': ['持ち込んだ日本語', 'Your own text'],
     review: ['復習', 'Review'], focus: ['時間を決めて練習', 'Timed practice'], probe: ['読みの確認', 'Reading check'],
@@ -40462,7 +40592,7 @@ const tabWords = ([ja, en]) => ({ ja, en });
 /** The current layout's label table; rooms retain their existing navigation paths. */
 const PRIMARY_TABS = [
   { id: 'today', ...tabWords(ROOM_NAMES.line.tray), view: 'tray', views: ['tray', 'list', 'browse', 'review', 'aiquiz'] },
-  { id: 'read', ...tabWords(ROOM_NAMES.line.shelf), view: 'shelf', views: ['shelf', 'reader', 'archive', 'airead', 'feed', 'publisher', 'source-inbox', 'source-reader'] },
+  { id: 'read', ...tabWords(ROOM_NAMES.line.shelf), view: 'shelf', views: ['shelf', 'reader', 'archive', 'airead', 'feed', 'publisher', 'source-inbox', 'source-reader', 'paper-quest'] },
   { id: 'learn', ...tabWords(ROOM_NAMES.line.dojo), view: 'dojo', views: ['dojo', 'deckplay', 'contextdeck', 'personaldeck', 'probe', 'mock', 'guided', 'lessons', 'levels', 'sentence-practice', 'ai', 'speak'] },
   { id: 'words', ...tabWords(ROOM_NAMES.line.search), view: 'search', views: ['search', 'kanjidex', 'grammar', 'yoji', 'thesaurus'] },
   { id: 'me', ...tabWords(ROOM_NAMES.line.me), view: 'me', views: ['me', 'kagami', 'srs-stats', 'settings'] },
@@ -40479,7 +40609,7 @@ const PRIMARY_TABS = [
  * whose station carries today's count. */
 const PLACES_TABS = [
   { id: 'review', ...tabWords(ROOM_NAMES.places.dojo), view: 'dojo', due: true, views: ['dojo', 'review', 'deckplay', 'contextdeck', 'personaldeck', 'probe', 'saved', 'list', 'browse', 'aiquiz'] },
-  { id: 'bookshelf', ...tabWords(ROOM_NAMES.places.shelf), view: 'shelf', views: ['shelf', 'reader', 'archive', 'airead', 'feed', 'publisher', 'source-inbox', 'source-reader'] },
+  { id: 'bookshelf', ...tabWords(ROOM_NAMES.places.shelf), view: 'shelf', views: ['shelf', 'reader', 'archive', 'airead', 'feed', 'publisher', 'source-inbox', 'source-reader', 'paper-quest'] },
   { id: 'dictionary', ...tabWords(ROOM_NAMES.places.search), view: 'search', views: ['search', 'kanjidex', 'grammar', 'yoji', 'thesaurus'] },
   { id: 'tests', ...tabWords(ROOM_NAMES.places.tests), view: 'tests', views: ['tests', 'mock', 'guided', 'lessons', 'levels', 'sentence-practice', 'speak'] },
   { id: 'progress', ...tabWords(ROOM_NAMES.places.me), view: 'me', views: ['me', 'kagami', 'srs-stats', 'settings'] },
@@ -41398,6 +41528,10 @@ function paintCrumb(crumb) {
  * found again by the very press that moved the keyboard */
 const FOCUS_STATE_CLASSES = new Set(['on', 'on-list', 'dead', 'active', 'lit', 'primary', 'quiet']);
 function render() {
+  if (paperQuestController) {
+    paperQuestController.destroy();
+    paperQuestController = null;
+  }
   if (typeof closeActivePracticeOnce === 'function') closeActivePracticeOnce();
   if (typeof document !== 'undefined' && typeof destroyKanjiSheetResources === 'function') {
     for (const old of document.querySelectorAll('#sheet')) destroyKanjiSheetResources(old);
@@ -41639,6 +41773,7 @@ function render() {
     if (inDojo) dojoDoor.setAttribute('aria-current', 'page');
     dojoDoor.addEventListener('click', () => roomTransition(() => {
       if (inDojo) return;
+      leavePaperQuestForTab();
       readerTicketDeparture('dojo');
       if (S.view === 'reader' && S.passageId) {
         clearTimeout(readerPosTimer);
@@ -41758,6 +41893,7 @@ function render() {
     if (S.view === 'drift') renderDrift(main);
     else if (S.view === 'entry') renderEntry(main);
     else if (S.view === 'reader') renderReader(main);
+    else if (S.view === 'paper-quest') renderPaperQuest(main);
     else if (S.view === 'tray') renderTray(main);
     else if (S.view === 'list') renderListPage(main);
     else if (S.view === 'browse') renderBrowse(main);
