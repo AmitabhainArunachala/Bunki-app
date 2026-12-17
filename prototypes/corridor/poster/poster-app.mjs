@@ -449,6 +449,11 @@ export async function mountKanjiPoster(host) {
 
   // Mount High-DPI Spatial Broadsheet Canvas Engine
   const canvasEngine = createPosterCanvas(el('stage'), el('minimap'), {
+    isEnglish: () => document.body.classList.contains('ui-bi'),
+    liftTop: () => {
+      const bar = el('elev-bar');
+      return bar.offsetTop + bar.offsetHeight + 5;
+    },
     onHover(it, rel) {
       const bar = el('hoverbar');
       if (!it) { bar.classList.remove('is-on'); return; }
@@ -478,11 +483,22 @@ export async function mountKanjiPoster(host) {
     onSelect(ch) {
       showDetail(ch);
     },
-    onElevatedChange(on) {
+    onElevatedChange(on, fromList = false) {
+      const focused = document.activeElement;
+      const moveFocus = fromList || el('elev-bar').contains(focused) ||
+        (on && root.contains(focused) && focused?.matches?.(':focus-visible'));
       state.elevated = on;
       root.dataset.elevated = on ? '1' : '0';
       renderElevatedBar();
       renderRelationBar();
+      if (moveFocus) requestAnimationFrame(() => {
+        if (!state.open || state.elevated !== on) return;
+        const now = document.activeElement;
+        if (now && now !== document.body && now !== focused && now.isConnected) return;
+        const target = on ? el('elev-bar').querySelector('[aria-pressed="true"]')
+          : el('d-rels').querySelector('[data-rel-lens="' + state.relationLens + '"]');
+        target?.focus({ preventScroll: true });
+      });
     },
     onGroupClick(spec) {
       addFilter(spec);
@@ -2422,9 +2438,10 @@ export async function mountKanjiPoster(host) {
     });
   }
 
-  // Sleek Floating Control Bar directly over the Canvas-Native Spring-Elevated Constellation!
+  // The relation switch stays above the selected glyph.
   function renderElevatedBar() {
     const bar = el('elev-bar');
+    const keepFocus = bar.contains(document.activeElement);
     if (!state.elevated || !state.selectedChar || state.relationLens === 'none') {
       bar.classList.add('is-hidden');
       bar.innerHTML = '';
@@ -2437,23 +2454,37 @@ export async function mountKanjiPoster(host) {
     const family = data.readingFamily(it.char);
     const english = document.body.classList.contains('ui-bi');
     const radCnt = it.radNum > 0 ? activePool().filter((x) => x.radNum === it.radNum && x.char !== it.char).length : 0;
-    const partsCnt = it.parts.filter((p) => p !== it.char && data.byChar.has(p)).length + (it.usedAsPartIn?.length || 0);
+    const partsCnt = new Set([...it.parts, ...(it.usedAsPartIn || []).map(host => host.char)]
+      .filter(ch => ch !== it.char && data.byChar.has(ch))).size;
 
     const tabs = [
       wordPartners.length ? { id: 'words', label: english ? `Words (${wordCount})` : `熟語（${wordCount}）`, dot: 'var(--kp-gold)' } : null,
-      family ? { id: 'sound', label: english ? `Also read as 「${family.sound}」` : `同音「${family.sound}」`, dot: 'var(--kp-shu)' } : null,
+      family?.members.some(m => m.char !== it.char) ? { id: 'sound', label: english ? 'On-reading' : '音読み', dot: 'var(--kp-shu)' } : null,
       radCnt > 0 ? { id: 'radical', label: english ? `Radical ${it.radObj.displayChar}` : `部首 ${it.radObj.displayChar}`, dot: 'var(--kp-ai)' } : null,
       partsCnt > 0 ? { id: 'parts', label: english ? `Parts (${partsCnt})` : `部品（${partsCnt}）`, dot: 'var(--kp-teal)' } : null,
     ].filter(Boolean);
 
+    const compact = english
+      ? { words:'Words', sound:'Sound', radical:'Radical', parts:'Parts' }
+      : { words:'熟語', sound:'音読み', radical:'部首', parts:'部品' };
     bar.classList.remove('is-hidden');
     bar.innerHTML = `
-      <button type="button" class="kp-gt-back" data-ev="down" title="${english ? 'Back to Wall (Esc)' : '一覧へ戻る (Esc)'}"><span>↓</span><span>${english ? 'Back to Wall' : '一覧へ'}</span></button>
+      <button type="button" class="kp-gt-back" data-ev="down" lang="${english?'en':'ja'}" title="${english ? 'Back to Wall (Esc)' : '一覧へ戻る (Esc)'}"><span>↓</span><span>${english ? 'Wall' : '一覧'}</span></button>
       <div class="kp-gt-tabs">
-        ${tabs.map((t) => `<button type="button" class="kp-rel-btn${state.relationLens === t.id ? ' is-active' : ''}" data-ev-lens="${t.id}" aria-pressed="${state.relationLens === t.id}"><span class="kp-x-dot" style="background:${t.dot}"></span><span>${t.label}</span></button>`).join('')}
+        ${tabs.map((t) => `<button type="button" class="kp-rel-btn${state.relationLens === t.id ? ' is-active' : ''}" data-ev-lens="${t.id}" lang="${english?'en':'ja'}" aria-label="${t.label}" style="--kp-current:${t.dot}" aria-pressed="${state.relationLens === t.id}"><span class="kp-x-dot" style="background:${t.dot}"></span><span class="kp-wide">${t.label}</span><span class="kp-pocket">${compact[t.id]}</span></button>`).join('')}
       </div>
-      <span class="kp-elev-tip">${english ? 'Select a lifted kanji · tap the wall to return' : '漢字を選ぶと切り替え · 壁を押すと戻る'}</span>
+      <span class="kp-elev-tip">${english ? 'Choose a kanji · Esc to return' : '漢字を選ぶ · Escで戻る'}</span>
     `;
+    const active = bar.querySelector('[aria-pressed="true"]');
+    if (active) {
+      const rail = active.parentElement;
+      if (rail && rail.scrollWidth > rail.clientWidth) {
+        const r = rail.getBoundingClientRect();
+        const button = active.getBoundingClientRect();
+        rail.scrollLeft += (button.left + button.right - r.left - r.right) / 2;
+      }
+      if (keepFocus) active.focus({ preventScroll: true });
+    }
     bar.querySelector('[data-ev="down"]').addEventListener('click', () => canvasEngine.setElevated(false));
     bar.querySelectorAll('[data-ev-lens]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -2665,6 +2696,7 @@ export async function mountKanjiPoster(host) {
       animate,
       autoFit,
     });
+    if (state.elevated) renderElevatedBar();
   }
 
   function buildWordFocusDom(wf) {
@@ -3000,8 +3032,9 @@ export async function mountKanjiPoster(host) {
       levBox.classList.add('is-hidden');
     }
 
-    // Update explicit floating Connection Lens bar at bottom of broadsheet!
+    // A pivot can change both the set of available lenses and their counts.
     renderRelationBar();
+    if (state.elevated) renderElevatedBar();
 
     // Direct Kanji Review Standing (STRICT CONTEXT.md separation: 0% bar fill when not enrolled!)
     const dark = activePaper().dark;
@@ -3924,6 +3957,14 @@ export async function mountKanjiPoster(host) {
       return;
     }
     if (inInput) return;
+    if (state.elevated &&
+        ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) {
+      if (e.ctrlKey || e.metaKey || e.altKey || practice.isOpen() || games.isOpen() || root.querySelector('.kp-pop:not(.is-hidden)')) return;
+      e.preventDefault();
+      canvasEngine.focusLift(e.key);
+      return;
+    }
+    if (state.elevated && ['f', '0', '=', '+', '-'].includes(e.key)) return;
 
     if (e.key === '/' || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {
       e.preventDefault();

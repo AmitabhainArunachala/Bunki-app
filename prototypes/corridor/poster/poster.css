@@ -2186,3 +2186,136 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
 #bunki-poster-root :is([data-radical-group],[data-radical-filter]):focus-visible {
   outline: 2px solid currentColor; outline-offset: -3px;
 }
+
+/* The lifted Atlas keeps the chosen character in view while native text wraps
+   and the remaining family scrolls. Background map controls stay out of the way. */
+[data-elevated='1'] .kp-dock,
+[data-elevated='1'] .kp-hoverbar { display: none !important; }
+[data-elevated='1'] .kp-stage { touch-action: pan-y; }
+.kp-elev-bar .kp-gt-back { font-size: 18px; }
+.kp-elev-bar .kp-gt-tabs { overscroll-behavior-x: contain; }
+.kp-elev-bar .kp-rel-btn { line-height: 1.3; }
+.kp-elev-bar .kp-pocket { display: none; }
+@media (max-width: 720px) {
+  /* Move complete buttons down together at large type. The lift takes
+     its top from the measured bar before projecting the letters. */
+  .kp-elev-bar {
+    width: calc(100% - 12px); max-width: none; padding: 4px; gap: 4px;
+    box-sizing: border-box; border: 0; border-radius: 0;
+    box-shadow: 0 1px 0 var(--kp-line-strong); top: 3px;
+  }
+  .kp-elev-bar .kp-gt-tabs {
+    flex: 1; gap: 2px; flex-wrap: wrap; justify-content: space-evenly; overflow: visible;
+  }
+  .kp-elev-bar .kp-rel-btn, .kp-elev-bar .kp-gt-back {
+    min-width: 44px; min-height: 44px; flex: 1 0 auto; justify-content: center;
+    gap: 0; padding: 4px 2px; border: 0; border-radius: 3px;
+    font: 600 max(18px, 1.125rem)/1.3 system-ui, sans-serif; letter-spacing: 0;
+  }
+  .kp-elev-bar .kp-gt-back { flex: 0 0 auto; gap: 1px; }
+  .kp-elev-bar .kp-rel-btn[lang='en'], .kp-elev-bar .kp-gt-back[lang='en'] {
+    font-size: max(14px, .875rem);
+  }
+  .kp-elev-bar .kp-rel-btn:not(.is-active) { background: transparent; }
+  .kp-elev-bar .kp-rel-btn.is-active { box-shadow: inset 0 -3px 0 var(--kp-current); }
+  .kp-elev-bar .kp-wide, .kp-elev-bar .kp-x-dot { display: none; }
+  .kp-elev-bar .kp-pocket { display: inline; }
+  .kp-elev-bar :is(.kp-rel-btn, .kp-gt-back):focus-visible {
+    outline: 2px solid currentColor; outline-offset: -3px;
+  }
+}
+.kp-lift[hidden] { display: none; }
+.kp-lift {
+  --stock: #faf5e9;
+  --ink: #152139;
+  --soft: #47505e;
+  --tone: #854108;
+  position: absolute; inset: 0; z-index: 20;
+  display: grid; grid-template-rows: auto minmax(0, 1fr);
+  justify-items: center; box-sizing: border-box;
+  padding: var(--lift-top) 0 max(12px, env(safe-area-inset-bottom, 0px));
+  background: var(--stock); color: var(--ink);
+  visibility: hidden;
+}
+.kp-lift.is-set { visibility: visible; }
+.kp-lift[data-lens='parts'] { --tone: #00615b; }
+.kp-lift[data-lens='sound'] { --tone: #9f301c; }
+.kp-lift[data-lens='radical'] { --tone: #214d96; }
+.kp-lift[data-dark='true'] {
+  --stock: #0a1424; --ink: #fff6df; --soft: #c2d0e1; --tone: #ffd487;
+}
+.kp-lift[data-dark='true'][data-lens='parts'] { --tone: #69e2c5; }
+.kp-lift[data-dark='true'][data-lens='sound'] { --tone: #ffac89; }
+.kp-lift[data-dark='true'][data-lens='radical'] { --tone: #9bceff; }
+.kp-lift-head,
+.kp-lift-list { width: min(var(--lift-width), calc(100% - 20px)); box-sizing: border-box; }
+.kp-lift-list {
+  position: relative; min-height: 0; overflow: auto; overscroll-behavior: contain;
+  display: grid; grid-template-columns: repeat(var(--lift-cols), minmax(0, 1fr));
+  align-content: start; column-gap: 22px;
+  scrollbar-width: thin; scrollbar-color: var(--tone) var(--stock);
+}
+.kp-lift-head,
+.kp-lift .kp-lift-row {
+  display: grid; grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center; gap: 9px;
+  border: 0; padding: 0 8px 0 0;
+  color: var(--ink); background: var(--stock);
+  border-radius: 0;
+  text-align: start;
+  white-space: normal;
+}
+.kp-lift-head { min-height: var(--lift-head); border-bottom: 2px solid var(--tone); }
+.kp-lift .kp-lift-row {
+  position: relative; appearance: none; box-sizing: border-box;
+  width: 100%; min-height: 94px; min-width: 0; padding-block: 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 23%, var(--stock));
+  cursor: pointer; touch-action: pan-y;
+}
+.kp-lift .kp-lift-row:is(:hover, :focus-visible, :active) {
+  background: color-mix(in srgb, var(--tone) 7%, var(--stock));
+  box-shadow: inset 3px 0 var(--tone);
+}
+.kp-lift .kp-lift-row:focus-visible { outline: 2px solid var(--tone); outline-offset: -3px; }
+.kp-lift-glyph {
+  position: relative; justify-self: center; display: inline-block;
+  font: 600 46px/1 var(--kp-serif);
+  color: var(--ink);
+}
+.kp-lift-head .kp-lift-glyph { font-size: clamp(46px, calc(var(--lift-head) - 22px), 64px); }
+.kp-lift[data-vivid='true'] .kp-lift-glyph::before {
+  position: absolute; inset: -6px -7px; content: '';
+  background: radial-gradient(ellipse, var(--realm-ink) 0%, transparent 74%);
+  opacity: 0.23;
+  pointer-events: none;
+}
+.kp-lift[data-vivid='true'] .kp-lift-glyph::after {
+  position: absolute; left: 10%; right: 10%; bottom: -5px;
+  content: ''; height: 3px; border-radius: 50%;
+  background: var(--realm-ink);
+  box-shadow: 0 0 9px var(--realm-ink);
+}
+.kp-lift-caption { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.kp-lift-name,
+.kp-lift-reading { font: 500 18px/1.27 var(--kp-serif); }
+.kp-lift-name { font-size: 21px; font-weight: 650; color: var(--tone); }
+.kp-lift-head .kp-lift-name { font-size: 20px; }
+.kp-lift[data-lens='words'] .kp-lift-row .kp-lift-name {
+  font-size: 28px; color: var(--ink);
+}
+.kp-lift-letter { color: var(--tone); font: inherit; }
+.kp-lift-reading[lang='en'], .kp-lift-gloss {
+  font: 500 15px/1.35 system-ui, sans-serif; color: var(--soft);
+}
+@media (forced-colors: active) {
+  .kp-lift .kp-lift-row:focus-visible { outline-color: Highlight; }
+}
+.kp-lift {
+  background: color-mix(in srgb, var(--stock) 90%, transparent);
+}
+.kp-lift-head {
+  background: linear-gradient(102deg, color-mix(in srgb, var(--tone) 11%, var(--stock)), var(--stock) 55%);
+}
+.kp-lift .kp-lift-host .kp-lift-name { color: var(--ink); }
+.kp-lift-cue { font: 650 15px/1.3 system-ui, sans-serif; color: var(--tone); }
+.kp-lift-gloss:lang(ja), .kp-lift-cue:lang(ja) { font-size: 18px; }
