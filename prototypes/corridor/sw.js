@@ -936,6 +936,25 @@ async function reusedFont(url, entry) {
   return undefined;
 }
 
+// Bunki and the embedded Study player can ship identical WOFF2 shards under
+// separate paths. Reuse only a manifest twin that verifies against Study's
+// requested bytes. A cache hit needs neither an extra fetch nor a second copy.
+async function hostFontForStudy(cache, release, entry) {
+  const prefix = 'vendor/shared-study-engine/client/app/';
+  const path = entry.path.slice(prefix.length);
+  if (!backgroundFontAsset(path)) return;
+  const url = assetUrl(path);
+  const host = release.entries.get(url);
+  if (!host || host.bytes !== entry.bytes || host.sha256 !== entry.sha256) return;
+  try {
+    const hit = await cache.match(url);
+    if (hit) return await verifiedResponse(hit, entry);
+  } catch {
+    // An evicted or damaged copy must not suppress an older verified one.
+  }
+  return reusedFont(url, entry);
+}
+
 async function fetchedFont(url, entry) {
   return verifiedResponse(await networkAsset(url), entry);
 }
@@ -2041,6 +2060,10 @@ self.addEventListener('fetch', (event) => {
           return {
             response: entryRange !== null ? await rangeResponse(hit, entryRange, entryIfRange) : hit,
           };
+        }
+        if (entry.path.startsWith('vendor/shared-study-engine/client/app/fonts/')) {
+          const hostFont = await hostFontForStudy(cache, release, entry);
+          if (hostFont) return { response: hostFont };
         }
         const reused = fontAsset(entry.path) ? await reusedFont(canonical, entry) : undefined;
         const response = reused ?? (await verifiedResponse(await networkAsset(canonical), entry));
