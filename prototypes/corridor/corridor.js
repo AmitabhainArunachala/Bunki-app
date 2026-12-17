@@ -773,6 +773,7 @@ function validTakenItem(item) {
     // learner chose retrieval for this row. Absent on legacy and imported
     // rows, which stay cardless until 始める is pressed.
     optional(item, 'started', finiteNumber) &&
+    optional(item, 'guidedOwner', nonEmptyString) &&
     optional(item, 'from', validTakenSource) &&
     optional(item, 'ctx', validTakenContext) &&
     optional(item, 'sourceContextRef', validSourceContextRef) &&
@@ -32279,7 +32280,7 @@ function renderFocusHud(root) {
 /* ------------------------------------------- 案内つきの稽古 · the guided session
  * Codex's living-thread journey (approved 2026-09-23), in its own module
  * (guided-session.mjs). This host is the room's only way into the learner record:
- * 覚える goes through toggleTaken — the reader's own door, with its D11/D23 holds — and
+ * 覚える goes through commitCapture, with the reader's own D11/D23 holds, and
  * the room reads S.taken / S.srs back through the helpers the lists page uses. */
 let guidedModule = null;
 let guidedModulePromise = null;
@@ -32306,6 +32307,22 @@ function guidedCardInfo(nodes) {
   });
 }
 function guidedHost() {
+  // A spelling can outlive many saves. Only this visit's unchanged, unstarted
+  // capture is reversible. Include later changes outside the row in that check.
+  function reversibleRow(record, node) {
+    const key = srsKey(node.t, node.id);
+    const same = (row) => row.t === node.t && row.id === node.id;
+    const rows = record.taken.filter(same);
+    if (rows.length !== 1 || Number.isFinite(rows[0].started) ||
+        owns(record.srs, key) || owns(record.suspended, key) || (record.revlog || []).some((review) => review[1] === key) ||
+        Object.values(record.lists || {}).some((list) => list.some(same))) return null;
+    return rows[0];
+  }
+  function undoCandidate(record, node) {
+    const item = reversibleRow(record, node);
+    if (!item?.guidedOwner) return null;
+    return canonicalRecordJson([item, node.t === 'word' ? record.deepWords?.[node.id] ?? null : null]);
+  }
   return {
     english: bi,
     render: () => { if (S.view === 'guided') render(); },
@@ -32335,7 +32352,7 @@ function guidedHost() {
       status: guidedCardStatus,
       info: guidedCardInfo,
       title: nodeTitle,
-      add: async (node, label, { promote = false, start } = {}) => {
+      add: async (node, label, { promote = false, start, onAdded } = {}) => {
         const shouldPromote = promote || start === true;
         const status = guidedCardStatus(node);
         if (status.state === 'taken') {
@@ -32349,16 +32366,67 @@ function guidedHost() {
         }
         if (status.state !== 'take') return 'held';
         if (!recordWritable()) return 'failed';
-        const saved = await commitCapture(node, label, Date.now(), { promote: shouldPromote });
+        const same = (row) => row.t === node.t && row.id === node.id;
+        let result = 'existing';
+        let candidate = null;
+        const saved = await commitCapture(node, label, Date.now(), {
+          promote: shouldPromote,
+          onCapture(latest, patch) {
+            // A producer may run again on a newer record. Only the final
+            // attempt can report a start or own a newly inserted card.
+            candidate = null;
+            result = 'existing';
+            const item = patch.taken?.find(same);
+            if (!item) return;
+            const prior = latest.taken.find(same);
+            if (prior) {
+              if (shouldPromote && savedItemNeedsStart(prior, latest) && Number.isFinite(item.started)) result = 'started';
+              return;
+            }
+            result = 'added';
+            if (shouldPromote || !onAdded || !globalThis.crypto?.randomUUID) return;
+            const record = { ...latest, ...patch };
+            if (reversibleRow(record, node) !== item) return;
+            item.guidedOwner = crypto.randomUUID();
+            candidate = undoCandidate(record, node);
+          },
+        });
         syncTrayCount();
-        return saved && guidedTaken(node) ? 'added' : 'failed';
+        if (!saved || !guidedTaken(node)) return 'failed';
+        if (candidate) {
+          // Local session state gets an opaque receipt, never a second copy of the answer.
+          try { onAdded(await recordSha256(candidate)); } catch { /* keep the card if proof is unavailable */ }
+        }
+        return result;
       },
-      remove: async (node) => {
-        if (!guidedTaken(node)) return true;
-        if (!recordWritable()) return false;
-        const saved = await toggleTaken(node, nodeTitle(node));
-        syncTrayCount();
-        return !!saved && !guidedTaken(node);
+      // The slip's explicit Remove is Reader's action with its own Undo.
+      // Only a session row's automatic reversal requires a capture receipt.
+      removeKept: (node, label) => removeKept(node, label),
+      remove: async (node, receipt) => {
+        const epoch = recordEpoch;
+        const key = srsKey(node.t, node.id);
+        const expected = receipt && undoCandidate(S, node);
+        if (!expected) return 'kept';
+        if (!recordWritable(epoch) || capturePending.has(key)) return false;
+        capturePending.add(key);
+        try {
+          if (await recordSha256(expected) !== receipt) return 'kept';
+          if (!recordWritable(epoch)) return false;
+          let kept = false;
+          // Undo only our insertion. A general toggle can save a removed card
+          // again or suppress an assessment, neither of which was requested.
+          const saved = await commitStorePatch((latest) => {
+            if (undoCandidate(latest, node) !== expected) {
+              kept = true;
+              throw declineWrite('guided-capture-changed');
+            }
+            return { taken: latest.taken.filter((row) => row.t !== node.t || row.id !== node.id) };
+          });
+          if (kept) return 'kept';
+          syncTrayCount();
+          return !!saved && !guidedTaken(node);
+        } catch { return false; }
+        finally { capturePending.delete(key); }
       },
       review: (nodes) => {
         const keys = new Set(nodes.map((node) => srsKey(node.t, node.id)));
