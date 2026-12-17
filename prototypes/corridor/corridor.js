@@ -1,5 +1,6 @@
 import { calendarPlan, calendarExcerpt } from './modules/calendar-context.mjs';
-import { calendarSlots, calendarView, calendarPress } from './modules/calendar-display.mjs';
+import { calendarSlots, calendarView, calendarPress, calendarMember } from './modules/calendar-display.mjs';
+import { articleVocabulary } from './modules/article-vocabulary-host.mjs';
 import { createDeviceVoice, REASONS as DEVICE_VOICE_REASONS } from './device-voice.mjs';
 import { resolveKanjiContext } from './modules/kanji-context.mjs';
 import { createRadicalVisits, radicalIndexFor } from './modules/radical-room.mjs';
@@ -7066,7 +7067,7 @@ function renderShelfBody(search = null) {
     .filter(item => !item.suppressed).map(item => aiTeachingSubject(item.subject))
     .filter(item => item?.kind === 'word').slice(0, 8);
   const encounters = curated.map(p => ({ passage: p, forms: priorities.map(item => item.form)
-    .filter(form => p.readingFacets?.forms?.includes(form)) }))
+    .filter(form => articleVocabulary(p).forms.includes(form)) }))
     .filter(item => item.forms.length).sort((a, b) => b.forms.length - a.forms.length || byNewest(a.passage, b.passage)).slice(0, 3);
 
   // The page, top to bottom: the lead reading as the hero, then at most four labelled sections on one raised sheet each —
@@ -11986,9 +11987,10 @@ function showMini(span, token, onEntry, { focusEntry = false, from = null, reade
   mini.dataset.kind = kind;
   mini.dataset.key = key ?? (captureNode ? `${captureNode.t}:${captureNode.id}` : '');
   // SAVE · unseen: each box his finger opens is counted in the record, shown nowhere yet (noteBoxOpened)
-  if (arriving && !ladderVisit?.demo) noteBoxOpened(span, mini.dataset.key);
+  const bound = calendarMember(span);
+  if (!bound && arriving && !ladderVisit?.demo) noteBoxOpened(span, mini.dataset.key);
   // G2 · the slip in every room wears its word's dot, and a fresh arrival is his look-up (noteSlipDepth)
-  if (typeof noteSlipDepth === 'function') noteSlipDepth(mini, token, kind, { arriving, from });
+  if (!bound && typeof noteSlipDepth === 'function') noteSlipDepth(mini, token, kind, { arriving, from });
   if (source) mini.dataset.from = source;
   // the word band: the word, its reading and its meaning, with the deeper door in its corner
   const head = el('div', 'mini-head');
@@ -14048,13 +14050,16 @@ function clearReaderSummons() {
 function wireTokenGestures(span, token, index, p) {
   const target = { kind: 'word', id: token.b };
   const obsKey = srsKey('word', token.b);
+  const noteTap = depth => {
+    if (articleVocabulary(p).allows(index, token.readerSourceEnd)) return obsLog('tap', obsKey, depth, p.id);
+  };
   const from = { passage: p.id, index };
   const openFull = (modality = 'pointer', { fromSlip = false } = {}) => {
     setReaderTake(token.b, index, p.id);
     // only the slip's own door (tap 2, the band) carries a summoned reading into the entry; the keyboard's
     // Ctrl+Enter and the word menu open the entry from the plain word, as they always did
     readerSlipDive = fromSlip;
-    obsLog('tap', obsKey, 3, p.id);
+    noteTap(3);
     interaction({ kind: 'entry.open', target }, modality, 'reader-token');
     // a core hit opens exactly as before; a spelling the core lacks is
     // matched by this token's reading first (D11, readerEntryNode). G1: the page arrives from the slip's headword
@@ -14076,16 +14081,16 @@ function wireTokenGestures(span, token, index, p) {
     reveal: () => { setReaderTake(token.b, index, p.id); markReaderReading(index); senseAhead(); },
     clearReveal: () => clearReaderReadings(),
     readingVisible: () => S.dials.furigana === 2 || !!S.revealed?.has(index),
-    onReveal: () => obsLog('tap', obsKey, 1, p.id),
+    onReveal: () => noteTap(1),
     // Ladder · the English under the word (the shared per-index state, so a repaint or a redraw keeps it)
     gloss: () => { setReaderTake(token.b, index, p.id); senseAhead(); return glossReaderToken(index); },
     // the meaning is shown: the observation log's depth 2, once a visit, at the first rung that shows it
-    onGloss: () => obsLog('tap', obsKey, 2, p.id),
+    onGloss: () => noteTap(2),
     openStage: ({ restore, demo, meaningShown }) => {
     if (!demo) {
     setReaderTake(token.b, index, p.id);
     // the meaning is shown: the observation log's depth 2, as the mini always wrote it (unless its English rung did)
-    if (!restore && !meaningShown) obsLog('tap', obsKey, 2, p.id);
+    if (!restore && !meaningShown) noteTap(2);
     }
     // R · the slip stands for the entry the token's own reading names (readingToken). A word the core lacks whose
     // reading names the full dictionary's one entry is that entry's own door (D23 answers it), not D11's held look
@@ -14094,7 +14099,7 @@ function wireTokenGestures(span, token, index, p) {
         focusEntry: modality === 'keyboard', from, reader: !(door.seq && !D.dict[door.b]), kanji: true,
         sentence: readerSentenceRow(sentence(), index), entryNode: readerEntryNode(token, index, p), wordNote: readerWordNote(p, token),
       });
-      if (shown && !restore && !demo && (modality === 'pointer' || modality === 'keyboard'))
+      if (shown && !calendarMember(span) && !restore && !demo && (modality === 'pointer' || modality === 'keyboard'))
         voiceLayer?.reader?.noteLookup?.(p, token, index, span);
       return shown;
     });
@@ -15287,10 +15292,11 @@ function renderReader(main) {
   const originals = new Set(drawn.filter(({ token, index }) =>
     token === p.tokens[index] && token.readerSourceEnd === undefined).map(({ index }) => index));
   const calendar = calendarView(calendarSlots(calendarPlan(p), p.tokens, {
+    allKana: S.dials.kanji === 2,
     author: p.rubySource === 'markup', breaks: paraBreaks, annotations: readingAnnotations,
     reserved: (t, i) => !originals.has(i) || crossRefs?.skip.has(i) || crossRefs?.doors.has(i) ||
       (!t.c && t.p !== '助動詞' && !!PARTICLE_BY_SURFACE[t.s]) ||
-      (S.dials.kanji !== 0 && displayPairs(t)?.map(pair => pair.t).join('') !== t.s),
+      (S.dials.kanji === 1 && displayPairs(t)?.map(pair => pair.t).join('') !== t.s),
   }), {
     reader: true, make: el, always: S.dials.furigana === 2,
     isRevealed: i => !!S.revealed?.has(i),
@@ -15376,7 +15382,7 @@ function renderReader(main) {
     span.append(
       // Authored particle pronunciation belongs to this same occurrence (は → わ).
       // Keep its source token and spelling intact; the dial owns only the ruby.
-      wordRow(calendar.has(index) ? [{ t: token.s }] : particle?.r && kataToHira(particle.r) !== kataToHira(token.s)
+      wordRow(calendar.has(index) ? [{ t: calendar.label(index, token.s) }] : particle?.r && kataToHira(particle.r) !== kataToHira(token.s)
         ? [{ t: token.s, r: particle.r }] : displayPairs(token), {
         // Off stays bare but for the occurrence a tap revealed (Ladder); on-touch owns only the current occurrence's reveal.
         furigana: S.dials.furigana === 0 && S.revealed?.has(index) ? 1 : S.dials.furigana,
@@ -16687,7 +16693,7 @@ function todayWordOfDay() {
   }
   if (kept) return savedPick('saved', kept.word, kept.ts || null);
   // c · today's reading: a content word the core dictionary knows, his level's first; the day's hash orders each tier
-  const forms = todayReadPick()?.passage?.readingFacets?.forms || [];
+  const forms = articleVocabulary(todayReadPick()?.passage).forms;
   const known = todayKnownWords();
   const taken = new Set(S.taken.filter((item) => item.t === 'word').map((item) => item.id));
   const tier = (w) => {
@@ -16854,8 +16860,7 @@ function todaySkyPicks(dayWord, today, readPick) {
   const lookReading = (p, word) => {
     if (!Array.isArray(p?.tokens)) return '';
     const readings = new Set();
-    for (const token of p.tokens) {
-      if (!token?.c || token.b !== word || token.s !== word) continue;
+    for (const token of articleVocabulary(p).exact(word)) {
       const reading = kataToHira(String(tokenReading(token) || ''));
       if (!READER_KANA.test(reading)) return '';
       readings.add(reading);
@@ -27680,7 +27685,8 @@ function readerTapEncounter(key, articleId) {
   const take = S.readerTake;
   if (personalHost || !take || take.p !== articleId || S.passageId !== articleId || key !== srsKey('word', take.id)) return null;
   const token = readerTokenAt(articleId, take.index);
-  if (!token) return null;
+  const source = D.passages?.find(p => p.id === articleId);
+  if (!token || !articleVocabulary(source).allows(take.index, token.readerSourceEnd)) return null;
   // a word whose entry the full dictionary must still name is not counted under a guess: its card, once it arrives with
   // the entry, counts it (noteSlipDepth)
   const door = readingForm(token);
@@ -32566,8 +32572,7 @@ function speakHost() {
       const articleReading = (p, word) => {
         if (!Array.isArray(p?.tokens)) return '';
         const readings = new Set();
-        for (const token of p.tokens) {
-          if (!token?.c || token.b !== word || token.s !== word) continue;
+        for (const token of articleVocabulary(p).exact(word)) {
           const reading = kataToHira(String(tokenReading(token) || ''));
           if (!READER_KANA.test(reading)) return '';
           readings.add(reading);
@@ -34290,10 +34295,11 @@ function renderSentenceTokens(container, tokens, opts = {}) {
   // entire group if a non-live target touches any of its members.
   const ex = opts.example || { tokens, passage: source?.passage, start: source?.index, bank: contextId === 'bank' };
   const calendar = calendarView(calendarSlots(calendarPlanForSentence(ex), tokens, {
+    allKana: S.dials.kanji === 2,
     author: ex.rubySource === 'markup', annotations,
     guard: !!clozeGuard || !!opts.hideTarget || !!opts.hideReadingAnnotations,
     sealed: t => !opts.targetLive && (opts.matches ? opts.matches(t) : target && t.b === target),
-    reserved: t => S.dials.kanji !== 0 && displayPairs(t)?.map(pair => pair.t).join('') !== t.s,
+    reserved: t => S.dials.kanji === 1 && displayPairs(t)?.map(pair => pair.t).join('') !== t.s,
   }), { always: S.dials.furigana === 2, make: el });
   let prevWasGuardGap = false;
   tokens.forEach((token, index) => {
@@ -34343,7 +34349,7 @@ function renderSentenceTokens(container, tokens, opts = {}) {
       // nothing but clinging punctuation is glued to the box it follows
       // inside one no-break span; ordinary text keeps native flow, where
       // the browser's own kinsoku already holds.
-      const textNode = document.createTextNode(token.s);
+      const textNode = document.createTextNode(calendar.label(index, token.s));
       if (calendar.has(index)) {
         const printed = calendar.put(index, textNode);
         if (printed) container.append(printed);
@@ -34370,7 +34376,7 @@ function renderSentenceTokens(container, tokens, opts = {}) {
     const span = el('span', 'tok content sentence-tok' + (isTarget ? ' example-hit' : ''));
     span.lang = 'ja';
     span.dataset.proseLabel = token.s;
-    span.append(wordRow(calendar.has(index) ? [{ t: token.s }] : displayPairs(token), { furigana: S.dials.furigana, revealed: S.dials.furigana === 2 }));
+    span.append(wordRow(calendar.has(index) ? [{ t: calendar.label(index, token.s) }] : displayPairs(token), { furigana: S.dials.furigana, revealed: S.dials.furigana === 2 }));
     // The reading rises in place, the next activation opens the stage, and its
     // page retains this sentence as provenance.
     const from = source ? { passage: source.passage, index: source.index + index } : null;
@@ -34384,8 +34390,11 @@ function renderSentenceTokens(container, tokens, opts = {}) {
         : D.dict[door.b] && readingAsksIndex(door.b, own) ? { reading: own } : {}), ...(from ? { from, ctxScope: 'sent' } : {}),
         ...(door.sense?.seq ? { sense: { seq: door.sense.seq, k: door.sense.k } } : {}) };
     };
+    const recordWordTap = depth => {
+      if (!calendarMember(span)) return obsLog('tap', srsKey('word', token.b), depth, contextId);
+    };
     const openEntry = (door = readingToken(token), modality = 'pointer') => {
-      obsLog('tap', srsKey('word', token.b), 3, contextId);
+      recordWordTap(3);
       // G1 · the page arrives from the slip's headword; the slip leaves inside the cut
       go(entryNodeFor(door), { invoker: span, from: slipHeadword() || span, instant: modality === 'keyboard' });
     };
@@ -34393,12 +34402,12 @@ function renderSentenceTokens(container, tokens, opts = {}) {
       if (!token.c) return openJapaneseLookup(span, token.b || token.s, { surface: token.s, reading: token.r, from,
         focusPopup: modality === 'keyboard' });
       return activateWordLadder(span, { surface: displayPairs(token).map(pair => pair.t).join(''), reading: token.r, modality,
-        onReveal: () => obsLog('tap', srsKey('word', token.b), 1, contextId),
+        onReveal: () => recordWordTap(1),
         // Ladder · the English under the word, then the stage; the meaning's depth 2 is logged once, where it first shows
         gloss: () => inlineTokenGloss(span, token),
-        onGloss: () => obsLog('tap', srsKey('word', token.b), 2, contextId),
+        onGloss: () => recordWordTap(2),
         openStage: ({ restore, meaningShown }) => {
-          if (!restore && !meaningShown) obsLog('tap', srsKey('word', token.b), 2, contextId);
+          if (!restore && !meaningShown) recordWordTap(2);
           return openReadingSlip(span, token, (door) => showMini(span, door, (mode) => openEntry(door, mode), {
             focusEntry: modality === 'keyboard', from, entryNode: entryNodeFor(door) }));
         } });

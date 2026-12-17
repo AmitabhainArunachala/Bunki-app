@@ -1,3 +1,4 @@
+import { articleVocabulary } from './article-vocabulary-host.mjs';
 /** drift seam: split out of corridor.js (G3); now edited here directly. */
 import { readingTitle } from './reader-english.mjs';
 import { D, DEPTH_NAMES, DRIFT_THEME_BY_WORLD, ISO_DAY, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_OOV, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, MONTHS_EN, NODE_KIND, PART_WRITTEN, ROOM_NAMES, S, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_WORD, allAssessmentEvidence, bi, commitStorePatch, depthIndexMemo, depthNodeCache, el, finiteNumber, go, installScaleBridge, isLeech, kanaReadingKey, metReadable, nonEmptyString, notYetReleased, openAssessmentQuestionReview, openPassage, openSentencePractice, owns, plainRecord, readFrameRows, readHelpReadable, recordWritable, render, savedAnswerFor, setJaWords, setOwnRecordValue, shelfDay, srsKey, todaySky, trayItemPending, tx, uiIcon, withEn, wordCardIdentity } from '../corridor.js';
@@ -210,7 +211,7 @@ function todayReadPick() {
   const mine = new Set(S.taken.filter((i) => i.t === 'word').map((i) => i.id));
   let best = null;
   for (const p of fresh.length ? fresh : pool) {
-    const count = mine.size ? (p.readingFacets?.forms || []).filter((f) => mine.has(f)).length : 0;
+    const count = mine.size ? articleVocabulary(p).forms.filter((f) => mine.has(f)).length : 0;
     if (!best || count > best.count || (count === best.count && order(p, best.passage) < 0)) best = { passage: p, count };
   }
   if (best.count || fresh.length) return best;
@@ -324,9 +325,9 @@ function todayUnfinished() {
 
 /** The sentence of a loaded article a word stands in: its tokens, and the word's own place. Null when it is not there as
  * that word. Over 90 characters it keeps the clauses round the word and says so with …. Pure. */
-export function todaySentenceAt(tokens, word, paras = []) {
+export function todaySentenceAt(tokens, word, paras = [], allows = () => true) {
   if (!Array.isArray(tokens) || !word) return null;
-  const at = tokens.findIndex((token) => token?.c && (token.b === word || token.s === word));
+  const at = tokens.findIndex((token, i) => token?.c && (token.b === word || token.s === word) && allows(i));
   if (at < 0) return null;
   const stops = new Set((paras || []).map((para) => (Array.isArray(para) ? para[0] : para)).filter(Number.isInteger));
   const ends = (i) => /[。！？!?\n]$/u.test(String(tokens[i]?.s || ''));
@@ -358,10 +359,10 @@ export function todaySentenceAt(tokens, word, paras = []) {
 /** The day's word where it really stands: its sentence in today's reading, with the way to that place. */
 function todayWordInPlace(pick) {
   const p = todayReadPick()?.passage;
-  if (!p || !(p.readingFacets?.forms || []).includes(pick.word)) return null;
+  if (!p || !articleVocabulary(p).forms.includes(pick.word)) return null;
   const slot = el('div', 'dw-place');
   const draw = () => {
-    const seat = todaySentenceAt(p.tokens, pick.word, p.paras);
+    const seat = todaySentenceAt(p.tokens, pick.word, p.paras, articleVocabulary(p).allows);
     if (!seat) { slot.remove(); return; }
     const line = todayLearning('p', 'dw-sentence');
     const run = (from, to) => p.tokens.slice(from, to).map((token) => String(token?.s || '')).join('');
@@ -384,7 +385,7 @@ function todayWordInPlace(pick) {
  * were 一方, 一致, 世代, 世界 whatever the article said. A piece of a longer word (導体 in 半導体) is not a word of it. Pure
  * over the catalogue and the level list. */
 export function todayStoryWords(passage) {
-  const forms = passage?.readingFacets?.forms || [];
+  const forms = articleVocabulary(passage).forms;
   const text = `${readingTitle(passage) || ''}\n${passage?.snippet || ''}`;
   const han = (c) => /\p{Script=Han}/u.test(c || '');
   const whole = (w) => {

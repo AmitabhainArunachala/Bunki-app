@@ -1,11 +1,73 @@
+// A face, never a source of readings. Consume the exact proved transcript,
+// retaining the source cuts. Native unsplittable days (20|日 = はつか)
+// and unexpected tokenizations keep one whole ruby over the original.
+// Decimal fields keep their typography. Four positional year digits can
+// use the same decimal convention without claiming 〇 means せん.
+const digits = '〇一二三四五六七八九';
+const numeral = /^[0-9０-９〇一二三四五六七八九十]+$/u;
+const kanaOnly = /^[ぁ-ゖァ-ヺー]+$/u;
+const units = new Map([
+  ['年', /ねん/u], ['月', /がつ/u], ['日', /にち/u],
+  ['時', /じ(?!ゅ)/u], ['分', /[ふぷ]ん/u],
+]);
+
+function kanaFace(item, part) {
+  const { reading } = item;
+  if (!kanaOnly.test(reading) || /[（()）]/u.test(item.surface)) return null;
+  if (part.length === 1) return [reading];
+  const natural = part.map(t => t.f?.length
+    ? t.f.map(p => p.r || p.t).join('') : t.r || t.s);
+  if (!part.some(t => numeral.test(t.s)) && natural.every(s => kanaOnly.test(s)) && natural.join('') === reading) return natural;
+  let rest = reading;
+  const face = [];
+  for (let i = 0; i < part.length;) {
+    if (!numeral.test(part[i].s)) {
+      const text = item.kind === 'weekday' && part[i].s === '日' && i === part.length - 1
+        ? 'び' : natural[i];
+      if (!kanaOnly.test(text) || !rest.startsWith(text)) return null;
+      face.push(text);
+      rest = rest.slice(text.length);
+      i++;
+      continue;
+    }
+    let j = i + 1;
+    while (j < part.length && numeral.test(part[j].s)) j++;
+    const unit = part[j]?.s;
+    const mark = units.get(unit)?.exec(rest);
+    if (!mark?.index) return null;
+    const number = rest.slice(0, mark.index);
+    const pieces = part.slice(i, j).map(t => t.s);
+    if (pieces.every(s => /^[0-9０-９]+$/u.test(s))) face.push(...pieces);
+    else if (pieces.length === 1) face.push(number);
+    else if (unit === '年' && /^[〇一二三四五六七八九]{4}$/u.test(pieces.join(''))) {
+      face.push(...pieces.map(s => [...s].map(c => digits.indexOf(c)).join('')));
+    } else if (natural.slice(i, j).every(s => kanaOnly.test(s)) &&
+        natural.slice(i, j).join('') === number) face.push(...natural.slice(i, j));
+    else return null;
+    face.push(mark[0]);
+    rest = rest.slice(mark.index + mark[0].length);
+    i = j + 1;
+  }
+  return !rest && face.length === part.length &&
+    part.every((t, i) => !t.rs || t.r === face[i]) ? face : null;
+}
+
+// Evidence belongs to the occurrence, including a clipped or reserved
+// rendering. A label or an adopted spelling is never a vocabulary owner.
+const coverage = new WeakMap();
+const members = new WeakSet();
+export const calendarMember = anchor => members.has(anchor);
+
 // One verified local byIndex view per original stream or excerpt.
 // A missing entry means "leave the native renderer alone". A null span
-// means retain the original glyphs without guessing a member reading.
+// means no per-token annotation. All-kana labels may already read aloud.
 export function calendarSlots(plan, tokens, {
-  author = false, guard = false, breaks = new Set(), annotations = new Set(), reserved = () => false, sealed = () => false,
+  allKana = false, author = false, guard = false, breaks = new Set(), annotations = new Set(), reserved = () => false, sealed = () => false,
 } = {}) {
   const slots = new Map();
-  if (author || !plan?.valid || plan.byIndex?.length !== tokens.length) return slots;
+  if (!plan?.valid || plan.byIndex?.length !== tokens.length) return slots;
+  coverage.set(slots, plan.byIndex);
+  if (author) return slots;
   const seen = new Set();
   for (let at = 0; at < tokens.length; at++) {
     const item = plan.byIndex[at];
@@ -17,7 +79,8 @@ export function calendarSlots(plan, tokens, {
     const part = tokens.slice(start, end);
     if (part.some((t, i) => plan.byIndex[start + i] !== item || !t?.s ||
           (i > 0 && breaks.has(start + i)) || annotations.has(start + i) || reserved(t, start + i) ||
-          t.rs === 'markup' || (t.rs && status !== 'proved') ||
+          t.rs === 'markup' || (t.rs && status !== 'proved' &&
+            !(item.reason === 'clipped-source' && ['lexicon', 'segment'].includes(t.rs))) ||
           t.sense != null || t.seq != null) ||
         part.map(t => t.s).join('') !== surface) continue;
     // A written-out pronunciation already following this span wins even
@@ -33,7 +96,12 @@ export function calendarSlots(plan, tokens, {
     const kana = s => s.replace(/[ァ-ヶ]/gu, c => String.fromCharCode(c.charCodeAt(0) - 96));
     const show = !(supplied && typeof reading === 'string' && kana(supplied) === kana(reading)) && !guard && status === 'proved' && typeof reading === 'string' && !!reading &&
       !annotations.has(end) && !part.some((t, i) => sealed(t, start + i));
-    for (let i = start; i < end; i++) slots.set(i, { span: show ? item : null });
+    const face = show && allKana ? kanaFace(item, part) : null;
+    const flat = face && face.join('') === reading;
+    for (let i = start; i < end; i++) slots.set(i, {
+      span: show && !flat ? item : null,
+      ...(allKana ? { label: face?.[i - start] ?? tokens[i].s } : {}),
+    });
   }
   return slots;
 }
@@ -89,6 +157,20 @@ export function calendarView(slots, {
   // Receives the original node or text. Only the leading node participates
   // in external punctuation glue. Listeners and token coordinates stay put.
   function put(index, node, anchor = null) {
+    const source = coverage.get(slots);
+    if (anchor && source) {
+      const raw = anchor.dataset.indexEnd;
+      const end = raw === undefined ? index : Number(raw);
+      // An invalid joined range cannot prove an independent vocabulary tap.
+      if ((raw !== undefined && !/^\d+$/.test(raw)) || !Number.isSafeInteger(index) ||
+          index < 0 || !Number.isSafeInteger(end) || end < index || end >= source.length) {
+        members.add(anchor);
+      } else {
+        for (let i = index; i <= end; i++) {
+          if (source[i]) { members.add(anchor); break; }
+        }
+      }
+    }
     const slot = slots.get(index);
     if (!slot) return node;
     const item = slot.span;
@@ -107,6 +189,7 @@ export function calendarView(slots, {
       presses.set(anchor, {
         // The next deliberate activation still opens the original lookup.
         // No inline English for a month inferred from the moon's entry.
+        ...(slot.label ? { surface: slot.label } : {}),
         gloss: undefined,
         reading: item?.reading || '',
         readingVisible: group ? group.visible : () => true,
@@ -119,5 +202,6 @@ export function calendarView(slots, {
     if (index + 1 === item.end) group.sync();
     return index === item.start ? group.host : null;
   }
-  return { put, has: index => slots.has(index), surface: index => slots.get(index)?.span?.surface };
+  return { put, has: index => slots.has(index), surface: index => slots.get(index)?.span?.surface,
+    label: (index, original) => slots.get(index)?.label ?? original };
 }
