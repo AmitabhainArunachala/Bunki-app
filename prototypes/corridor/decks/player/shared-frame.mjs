@@ -411,13 +411,42 @@ try {
       disposeViewport();disposeAppearance();disposeSwDict();app.dispose();
       throw Error('pinned-study-unavailable');
     }
-  } else if(['1','due'].includes(params.get('start')))disposeStart=startWhenReady({app,root,module:initialModule,
-    // A door that promised reviews never opens on a new card: unless one leads the queue the front page stays.
-    ready:()=>{
-      if(params.get('start')!=='due')return true;
-      const [first]=backend.queue({module:initialModule});
-      return Boolean(first&&backend.readProjection().introductions[first.taskKey]);
-    }});
+  } else if(['1','due','resume'].includes(params.get('start'))){
+    const hasRestorableRevealedPending=()=>{
+      try {
+        const storage=window.nihongoAppearancePreferences==null?preferences:window.sessionStorage;
+        const learner=backend.learner||backend.status?.().learner;
+        const install=backend.installation||backend.status?.().installation;
+        if(!learner||!install)return false;
+        const raw=storage?.getItem?.(`nihongo.pregrade-attempt.v1:${learner}:${install}`);
+        if(!raw)return false;
+        const saved=JSON.parse(raw),a=saved?.attempt,proj=backend.readProjection();
+        const task=proj?.tasks?.[saved?.taskKey];
+        if(!saved||saved.v!==1||saved.revealed!==true||saved.practice!==false||saved.learnAhead!==false||
+          (saved.thinkMs!==null&&(!Number.isFinite(saved.thinkMs)||saved.thinkMs<0))||
+          !Number.isSafeInteger(saved.savedAt)||saved.savedAt>adapter.now()||!a||!task||
+          typeof a!=='object'||Array.isArray(a)||typeof a.id!=='string'||!a.id.trim()||
+          a.taskKey!==saved.taskKey||a.mode!=='scored'||a.module!==task.module||
+          a.contentRevision!==task.contentRevision||a.parent!==task.head||
+          a.learnAhead!==false||a.session!=null||
+          !Number.isSafeInteger(a.base)||a.base<0||a.base>proj.appliedSeq||
+          !a.hesitation||typeof a.hesitation!=='object'||Array.isArray(a.hesitation))return false;
+        if(!backend.queue().some(entry=>entry.taskKey===saved.taskKey))return false;
+        const restored=backend.restoreAttempt?.(a,{practice:false,learnAhead:false,taskKey:saved.taskKey,session:null});
+        return Boolean(restored&&restored.id===a.id&&restored.base===a.base);
+      } catch { return false; }
+    };
+    disposeStart=startWhenReady({app,root,module:initialModule,
+      // A door that promised reviews or resuming an unfinished card never opens on a brand-new card.
+      ready:()=>{
+        const mode=params.get('start');
+        if(mode==='resume')return hasRestorableRevealedPending();
+        if(mode!=='due')return true;
+        if(hasRestorableRevealedPending())return true;
+        const [first]=backend.queue({module:initialModule});
+        return Boolean(first&&backend.readProjection().introductions[first.taskKey]);
+      }});
+  }
   if(startAutoStage)void startAutoStage({onlyIfIdle:true});
   window.bunkiSharedStudy=Object.freeze({app,backend:adapter.backend,intentJournal:adapter.intentJournal??platform.intentJournal??null,store:adapter.store,catalog,dictionary,dictionaryOfflineState:dictOfflineState});
   // Hand the authenticated BUILD and canonical grammar records to the parent

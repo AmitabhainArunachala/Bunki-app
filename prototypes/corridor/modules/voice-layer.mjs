@@ -89,6 +89,7 @@ export function japaneseSentences(text) {
 
 /** Read the printed passage, including folded context. Only the renderer identifies a reading or a gap. */
 export function passageSentences(node) {
+  if (node?.dataset?.clozeWithheld === '1') return [];
   const question = node?.closest('.review-face')?.dataset.cardFace === 'question';
   const skip = '.kp-blank, .sentence-gap, .phonetic-annotation, .sentence-response, .sentence-response-text, ' +
     '.cd-gap, .cd-sizer, .cd-footnote, ' +

@@ -3,6 +3,7 @@ import process from 'node:process';
 import vm from 'node:vm';
 
 import { corridorDeclarations } from './corridor-declarations.mjs';
+import { planSafeClozePrompt } from '../prototypes/corridor/modules/cloze-annotation-guard.mjs';
 
 const { test } = await import(
   process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT ? 'vitest' : 'node:test'
@@ -94,6 +95,7 @@ function runCase({base='学校', head='がっこう', target='がっこう', i=2
       ensureArticle: async () => {},
       learnerSourceLabel: (passage) => passage.id,
       window: { __CORRIDOR_STANDALONE__: true },
+      planSafeClozePrompt,
       render: () => {},
     };
     vm.runInNewContext(source, context);

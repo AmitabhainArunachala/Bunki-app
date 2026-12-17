@@ -161,6 +161,28 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
   const inDeck = (entry,deckId) => deckId === 'shared-grammar' ? entry.module === 'grammar'
     : entry.player?.deckId ? entry.player.deckId === deckId
     : Boolean(entry.manual && entry.module === 'kotoba' && deckId === 'kotoba-master');
+  function readRestorableRevealedPending(projection, at) {
+    if (!resolvedIntentStorage?.getItem || typeof backend.restoreAttempt !== 'function') return null;
+    try {
+      const raw = resolvedIntentStorage.getItem(
+        `bunki-shared-study:appearance:nihongo.pregrade-attempt.v1:${learner}:${installation}`,
+      );
+      if (!raw) return null;
+      const saved = JSON.parse(raw), a = saved?.attempt, task = projection?.tasks?.[saved?.taskKey];
+      if (!saved || saved.v !== 1 || saved.revealed !== true || saved.practice !== false || saved.learnAhead !== false ||
+          (saved.thinkMs !== null && (!Number.isFinite(saved.thinkMs) || saved.thinkMs < 0)) ||
+          !Number.isSafeInteger(saved.savedAt) || saved.savedAt > at || !a || !task ||
+          typeof a !== 'object' || Array.isArray(a) || typeof a.id !== 'string' || !a.id.trim() ||
+          a.taskKey !== saved.taskKey || a.mode !== 'scored' || a.module !== task.module ||
+          a.contentRevision !== task.contentRevision || a.parent !== task.head ||
+          a.learnAhead !== false || a.session != null ||
+          !Number.isSafeInteger(a.base) || a.base < 0 || a.base > projection.appliedSeq ||
+          !a.hesitation || typeof a.hesitation !== 'object' || Array.isArray(a.hesitation)) return null;
+      if (!backend.queue().some((entry) => entry.taskKey === saved.taskKey)) return null;
+      const restored = backend.restoreAttempt(a, { practice: false, learnAhead: false, taskKey: saved.taskKey, session: null });
+      return restored && restored.id === a.id && restored.base === a.base ? saved : null;
+    } catch { return null; }
+  }
   function supported(deckId) { if (!isSharedDeck(deckId) && deckId !== 'shared-grammar') throw Error('unmapped-shared-contract'); }
   return Object.freeze({engine,store,backend,intentJournal:activeIntentJournal,catalog:content.catalog,identity:Object.freeze({...identity}),platform,now,
     entry:key=>liveEntry(key),
@@ -185,7 +207,10 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
         if (entry && !review.undoneAt && inDeck(entry, deckId)) lastReviewedAt = Math.max(lastReviewedAt, review.at);
       }
       const everyDue=backend.queue().filter(e=>projection.introductions[e.taskKey]).length;
-      return {lastReviewedAt,due,everyDue,fresh,total:due+fresh,words:new Set(all.map(e=>e.noteGuid)).size,
+      const pending=readRestorableRevealedPending(projection,at);
+      const pendingEntry=pending?liveEntry(pending.taskKey):null;
+      const pendingAttemptAt=pendingEntry&&inDeck(pendingEntry,deckId)?pending.savedAt:0;
+      return {lastReviewedAt,pendingAttemptAt,due,everyDue,fresh,total:due+fresh,words:new Set(all.map(e=>e.noteGuid)).size,
         begun:new Set(all.filter(e=>projection.introductions[e.taskKey]).map(e=>e.noteGuid)).size,authority:'shared-v4'};
     },
     async missedTerms(deckId,since=0) {
