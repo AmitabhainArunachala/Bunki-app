@@ -3785,8 +3785,20 @@ body:not([data-view='drift']) { color: var(--color-ink); }
 
 /* ---- the page frame: on a phone the room sits ON the washi, not in a white card ---- */
 @media (max-width: 520px) {
+  /* The print behind a page is fixed. Give ordinary type the same paper it has
+     on a desk, edge to edge. Leave the ground visible around composed scenes.
+     A loading or error line gets paper until the scene itself has mounted. */
+  html[data-live-depth='1'] body[data-view]:not(.zen, [data-view='drift'], [data-view='entry'],
+    [data-view='reader'], [data-view='personaldeck']) #app > main:where(:not(.review-complete, :has(
+    > #shelf-body, > .me-book, > .kp, > [data-shared-study], > .cd-room,
+    > #paper-quest-host .paper-quest, > #page-light-host .page-light
+  ))) {
+    --phone-page: var(--ed-paper, var(--ground-0));
+  }
+  /* The session close carries card ink in every look, including at night. */
+  html[data-live-depth='1'] #app > main.review-complete { --phone-page: var(--color-card-ground); }
   body:not(.zen):not([data-view='entry']):not([data-view='drift']):not([data-view='reader']) #app > main {
-    background: transparent;
+    background: var(--phone-page, transparent);
     border-radius: 0;
   }
 }

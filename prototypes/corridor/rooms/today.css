@@ -572,6 +572,7 @@ html[data-room='review'] #app > main.review-complete {
   --faint: var(--color-card-ink-2);
   --faint-2: var(--color-card-ink-2);
   --ed-muted: var(--color-card-ink-2);
+  --ed-paper: var(--color-card-ground);
   color: var(--color-card-ink);
   background: var(--color-card-ground);
   border: var(--stroke-relief) solid var(--color-card-line);
