@@ -1,0 +1,573 @@
+export const nightInk = `
+/* Bunki star7 chart ink — night instrument by default, paper by day. */
+.nc-chart {
+  --nc-mark: var(--sky-mark, #c99a50);
+  --nc-ink: #eee5d2;
+  --nc-ink-strong: #fff7e6;
+  --nc-dim: #b8b09e;
+  --nc-caption-ink: #d3cbb8;
+  --nc-line: rgba(205, 166, 95, .38);
+  --nc-line-soft: rgba(205, 166, 95, .16);
+  --nc-surface-top: #1b2230;
+  --nc-surface: #151b27;
+  --nc-hover: rgba(230, 195, 124, .13);
+  --nc-now: #c8553f;
+  --nc-now-soft: rgba(200, 85, 63, .30);
+  --nc-visit: #d3a653;
+  --nc-visit-ink: #f2dbab;
+  --nc-pin-bg: #0d1320;
+  --nc-pin-hi: #222a3b;
+  --nc-pin-mid: #141a27;
+  --nc-pin-lo: #090d17;
+  --nc-pin-sheen: rgba(255, 255, 255, .08);
+  --nc-pin-depth: rgba(0, 0, 0, .58);
+  --nc-pin-ink: #f1e8d5;
+  --nc-pin-current-ink: #fff7e6;
+  --nc-pin-rim: rgba(214, 220, 228, .32);
+  --nc-arc: rgba(205, 169, 101, .46);
+  --nc-arc-soft: rgba(205, 169, 101, .20);
+  --nc-focus: #9fe6ff;
+  --nc-shadow: rgba(0, 0, 0, .45);
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  color: var(--nc-ink);
+  font-family: "Shippori Mincho B1", "Hiragino Mincho ProN", "Noto Serif JP", "Yu Mincho", serif;
+  font-size: 1rem;
+  font-style: normal;
+  font-weight: 400;
+  font-variant: normal;
+  line-height: 1.45;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-transform: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.nc-chart,
+.nc-chart *,
+.nc-chart *::before,
+.nc-chart *::after { box-sizing: border-box; }
+
+.nc-chart[hidden],
+.nc-chart [hidden] { display: none !important; }
+
+.nc-bar {
+  position: absolute;
+  left: calc(12px + env(safe-area-inset-left));
+  top: calc(68px + env(safe-area-inset-top));
+  z-index: 3;
+  width: auto;
+  max-width: min(440px, calc(100% - 90px));
+  display: flex;
+  align-items: stretch;
+  padding: 0;
+  background-color: var(--nc-surface);
+  background-image: linear-gradient(var(--nc-surface-top), var(--nc-surface));
+  border: 1px solid var(--nc-line);
+  border-radius: 2px;
+  box-shadow: inset 0 -1px 0 var(--nc-mark), 0 3px 12px var(--nc-shadow);
+  pointer-events: none;
+}
+
+.nc-map {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: .25rem .7rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--nc-ink);
+  font-family: "Hiragino Sans", "Noto Sans JP", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: .9375rem;
+  line-height: 1.25;
+  text-align: start;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.nc-compass {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--nc-mark);
+  border-radius: 50%;
+  background:
+    linear-gradient(var(--nc-mark), var(--nc-mark)) center / 6px 1px no-repeat,
+    linear-gradient(var(--nc-mark), var(--nc-mark)) center / 1px 6px no-repeat;
+}
+
+.nc-map-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nc-tally {
+  flex: none;
+  color: var(--nc-dim);
+  font-size: .8125rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.nc-prior {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-inline-start: 1px solid var(--nc-line-soft);
+  border-radius: 0;
+  background: transparent;
+  color: var(--nc-dim);
+  font: 1.25rem/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.nc-map:hover,
+.nc-prior:hover,
+.nc-close:hover,
+.nc-regions button:hover,
+.nc-row:hover { background-color: var(--nc-hover); }
+
+.nc-caption {
+  position: absolute;
+  left: calc(12px + env(safe-area-inset-left));
+  top: calc(116px + env(safe-area-inset-top));
+  z-index: 3;
+  max-width: min(58ch, calc(100% - 90px));
+  margin: 0;
+  color: var(--nc-caption-ink);
+  font-size: .875rem;
+  line-height: 1.45;
+  letter-spacing: .015em;
+  text-wrap: pretty;
+  text-shadow: 0 1px 2px rgba(4, 7, 13, .9);
+  pointer-events: none;
+}
+
+.nc-rose {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.nc-engraving {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.nc-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--nc-pin-rim);
+  border-radius: 50%;
+  background-color: var(--nc-pin-bg);
+  background-image: radial-gradient(circle at 50% 34%, var(--nc-pin-hi) 0%, var(--nc-pin-mid) 54%, var(--nc-pin-lo) 100%);
+  box-shadow:
+    inset 0 1px 2px var(--nc-pin-sheen),
+    inset 0 -3px 7px var(--nc-pin-depth),
+    0 3px 9px var(--nc-shadow);
+  color: var(--nc-pin-ink);
+  font-family: "Shippori Mincho B1", "Hiragino Mincho ProN", "Noto Serif JP", "Yu Mincho", serif;
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.nc-pin::before,
+.nc-pin::after {
+  content: "";
+  position: absolute;
+  border: 1px dashed var(--nc-arc);
+  border-radius: 50%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.nc-pin::before { inset: -6px; opacity: .72; }
+.nc-pin::after { inset: -12px; border-color: var(--nc-arc-soft); }
+
+.nc-pin[data-seen="1"] {
+  border-style: dotted;
+  border-color: var(--nc-visit);
+  color: var(--nc-visit-ink);
+}
+
+.nc-pin[aria-pressed="true"] {
+  border: 1px solid var(--nc-now);
+  border-style: solid;
+  color: var(--nc-pin-current-ink);
+  box-shadow:
+    0 0 0 2px var(--nc-now),
+    0 0 0 5px var(--nc-now-soft),
+    inset 0 1px 2px var(--nc-pin-sheen),
+    inset 0 -3px 7px var(--nc-pin-depth);
+}
+
+.nc-pin[aria-pressed="true"]::before { border-color: var(--nc-now); opacity: .55; }
+.nc-pin[aria-pressed="true"]::after { border-style: solid; border-color: var(--nc-now-soft); }
+
+.nc-chart[data-ground="paper"] {
+  --nc-mark: var(--sky-mark, #966b26);
+  --nc-ink: #2b2217;
+  --nc-ink-strong: #17120c;
+  --nc-dim: #625440;
+  --nc-caption-ink: #443a2a;
+  --nc-line: rgba(92, 64, 27, .42);
+  --nc-line-soft: rgba(92, 64, 27, .20);
+  --nc-surface-top: #fbf4e4;
+  --nc-surface: #eee2c8;
+  --nc-hover: rgba(106, 72, 26, .10);
+  --nc-now: #a53627;
+  --nc-now-soft: rgba(153, 47, 34, .24);
+  --nc-visit: #b7852c;
+  --nc-arc: rgba(76, 57, 28, .52);
+  --nc-arc-soft: rgba(76, 57, 28, .24);
+  --nc-focus: #0b4b63;
+  --nc-shadow: rgba(41, 29, 13, .24);
+}
+
+.nc-chart[data-ground="paper"] .nc-caption { text-shadow: none; }
+
+.nc-sheet {
+  --nc-sheet-ink: #241c12;
+  --nc-sheet-muted: #5a4b36;
+  --nc-sheet-line: rgba(102, 70, 28, .34);
+  --nc-sheet-gold: #9b6a25;
+  --nc-sheet-now: #982f22;
+  --nc-sheet-fill: #f0e5cd;
+  --nc-sheet-field: #fbf5e7;
+  --nc-hover: rgba(106, 72, 26, .09);
+  --nc-focus: #0b4b63;
+  width: min(32rem, calc(100vw - 16px));
+  max-width: calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  max-height: 85vh;
+  max-height: min(85dvh, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px));
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--nc-sheet-gold);
+  border-radius: 2px;
+  background-color: var(--nc-sheet-fill);
+  background-image:
+    radial-gradient(ellipse at 22% -10%, rgba(255, 250, 233, .85), transparent 58%),
+    radial-gradient(ellipse at 82% 108%, rgba(128, 91, 40, .10), transparent 55%),
+    repeating-linear-gradient(0deg, rgba(96, 68, 30, .032) 0 1px, transparent 1px 3px);
+  color: var(--nc-sheet-ink);
+  text-align: start;
+  color-scheme: light;
+  box-shadow: 0 24px 70px rgba(3, 6, 12, .60);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  font-family: "Shippori Mincho B1", "Hiragino Mincho ProN", "Noto Serif JP", "Yu Mincho", serif;
+  font-size: 1rem;
+  font-style: normal;
+  font-weight: 400;
+  font-variant: normal;
+  line-height: 1.45;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-transform: none;
+}
+
+.nc-sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.nc-sheet:not([open]) { display: none; }
+
+.nc-sheet::backdrop {
+  background: radial-gradient(ellipse at 50% 18%, rgba(31, 25, 15, .52), rgba(4, 7, 14, .88) 70%);
+}
+
+.nc-panel {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: clamp(8px, 2.5vw, 12px);
+  padding: clamp(12px, 3.6vw, 20px);
+}
+
+.nc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.nc-head,
+.nc-find,
+.nc-regions { flex: none; }
+
+.nc-head h2 {
+  margin: 0;
+  min-width: 0;
+  font-size: 1.125rem;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: .04em;
+  overflow-wrap: anywhere;
+}
+
+.nc-close {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--nc-sheet-line);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--nc-sheet-ink);
+  font: 1.375rem/1 "Hiragino Sans", "Noto Sans JP", system-ui, -apple-system, "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+
+.nc-find { display: block; margin: 0; }
+
+.nc-query {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: .55rem .7rem;
+  border: 1px solid var(--nc-sheet-line);
+  border-radius: 2px;
+  background: var(--nc-sheet-field);
+  color: var(--nc-sheet-ink);
+  font-family: "Hiragino Sans", "Noto Sans JP", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.nc-query::placeholder { color: #675740; opacity: 1; }
+
+.nc-regions {
+  display: flex;
+  gap: 0;
+  min-height: 44px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  border-top: 1px solid var(--nc-sheet-line);
+  border-bottom: 1px solid var(--nc-sheet-line);
+  touch-action: pan-x;
+  scrollbar-width: thin;
+}
+
+.nc-regions button {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 .55rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--nc-sheet-muted);
+  font-family: "Hiragino Sans", "Noto Sans JP", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: max(18px, 1.125rem);
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.nc-regions button[aria-pressed="true"] {
+  color: var(--nc-sheet-ink);
+  border-bottom-color: var(--nc-sheet-now);
+}
+
+.nc-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--nc-sheet-line) transparent;
+}
+
+.nc-list h3 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: .55rem 0 .4rem;
+  background: var(--nc-sheet-fill);
+  border-bottom: 1px solid var(--nc-sheet-line);
+  color: var(--nc-sheet-muted);
+  font-size: .875rem;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: .12em;
+}
+
+.nc-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: .35rem .75rem;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: .5rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--nc-sheet-line);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-family: "Hiragino Sans", "Noto Sans JP", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 1rem;
+  line-height: 1.35;
+  text-align: start;
+  cursor: pointer;
+}
+
+.nc-glyph {
+  font-family: "Shippori Mincho B1", "Hiragino Mincho ProN", "Noto Serif JP", "Yu Mincho", serif;
+  font-size: max(28px, 1.75rem);
+  font-weight: 500;
+  line-height: 1.15;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.nc-mini {
+  display: block;
+  min-width: 0;
+  color: var(--nc-sheet-muted);
+  font-size: max(18px, 1.125rem);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.nc-row .nc-tally {
+  justify-self: end;
+  max-width: 6.5rem;
+  color: var(--nc-sheet-muted);
+  font-size: max(18px, 1.125rem);
+  line-height: 1.2;
+  text-align: end;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.nc-chart :focus-visible {
+  outline: 3px solid var(--nc-focus);
+  outline-offset: 3px;
+}
+
+.nc-regions button:focus-visible,
+.nc-row:focus-visible { outline-offset: -3px; }
+
+@media (max-width: 22rem) {
+  .nc-row { grid-template-columns: auto minmax(0, 1fr); }
+  .nc-row .nc-tally {
+    grid-column: 2;
+    justify-self: start;
+    max-width: 100%;
+    text-align: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nc-chart,
+  .nc-chart * {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (max-height: 479px) {
+  .nc-sheet {
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 8px);
+  }
+  .nc-sheet[open] {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y pinch-zoom;
+  }
+  .nc-list {
+    overflow: visible;
+    max-height: none;
+    touch-action: auto;
+    overscroll-behavior: auto;
+  }
+  .nc-list h3 { position: static; }
+}
+
+@media (forced-colors: active) {
+  .nc-bar,
+  .nc-pin,
+  .nc-sheet,
+  .nc-query {
+    background: Canvas;
+    background-image: none;
+    color: CanvasText;
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+  .nc-pin::before,
+  .nc-pin::after { display: none; }
+  .nc-pin[data-seen="1"] {
+    border-style: dotted;
+    border-color: CanvasText;
+  }
+  .nc-pin[aria-pressed="true"],
+  .nc-regions button[aria-pressed="true"] {
+    border-color: Highlight;
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+    color: CanvasText;
+    box-shadow: none;
+  }
+  .nc-mini,
+  .nc-row .nc-tally,
+  .nc-tally,
+  .nc-list h3 { color: CanvasText; }
+  .nc-query::placeholder { color: CanvasText; }
+  .nc-chart :focus-visible { outline: 3px solid Highlight; }
+  .nc-sheet::backdrop { background: Canvas; }
+}
+`;
