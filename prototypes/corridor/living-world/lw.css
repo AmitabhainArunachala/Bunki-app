@@ -361,6 +361,9 @@ html[data-lens-open] #bunki-prototype-root .pl-rail {
 .lw-fam-btn.is-active { border-color: var(--lw-gold); }
 .lw-dialog[data-theme="day"] .lw-fam-btn.is-active { border-color: var(--lw-ai); }
 .lw-fam-k { font: 600 24px/1 var(--lw-serif); color: inherit; }
+.lw-fam-btn > span { min-width: 0; overflow-wrap: anywhere; }
+.lw-fam-btn .lw-fam-k, .lw-fam-btn .lw-fam-rad { flex: none; }
+.lw-fam-btn > span:empty { display: none; }
 .lw-fam-rad { font: 600 18px/1 var(--lw-serif); }
 .lw-craft-top .lw-link-btn { font-size: 16px; min-height: 44px; }
 
@@ -677,6 +680,69 @@ button.lw-row:focus-visible { outline: 2px solid currentColor; outline-offset: -
 .lw-bframe.lw-intact ~ .lw-fb { line-height: 1.65; }
 .lw-dialog .lw-cbtn:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 
+/* Use one sheet throughout the lesson, including the uncued step. */
+.lw-dialog .lw-passage { font-size: clamp(28px, 3vw, 34px); line-height: 2; overflow-wrap: anywhere; }
+.lw-dialog .lw-passage.no-furi, .lw-dialog [data-el="s3-pass"] { line-height: 1.72; }
+.lw-dialog .lw-plain-target { border: 0; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .22em; }
+.lw-dialog .lw-fb:empty, .lw-dialog .lw-en:empty { display: none; }
+.lw-dialog .lw-input { min-height: 44px; font-size: 18px; }
+.lw-dialog .lw-fsrs-card { background: transparent; border: 0; border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); border-radius: 0; padding: 16px 0 2px; }
+.lw-dialog .lw-fsrs-badge { font-size: 15px; letter-spacing: .01em; text-transform: none; }
+.lw-dialog[data-theme="night"] .lw-fsrs-line { color: inherit; }
+.lw-dialog[data-theme="night"] .lw-fsrs-badge { color: var(--lw-gold); }
+.lw-dialog[data-theme="night"] .lw-cta-ink { background: #f2daaa; color: #182534; }
+.lw-dialog[data-theme="night"] :is(.lw-input, .lw-ear, .lw-chip) { color: #faf5e9; border-color: #7b8796; background: #101d2c; }
+.lw-dialog[data-theme="night"] .lw-input::placeholder { color: #bcc6cf; }
+.lw-dialog[data-theme="day"] .lw-cbtn { color: var(--lw-ink); border-color: #9c9b91; background: #fbf8f0; }
+.lw-dialog[data-theme="day"] .lw-cbtn.is-correct { background: #dde8e7; border-color: var(--lw-ai); }
+.lw-dialog[data-theme="day"] .lw-cbtn.is-wrong { color: #753e3e; border-color: currentColor; opacity: 1; }
+.lw-dialog[data-theme="day"] .lw-ck { color: var(--lw-ink); }
+.lw-dialog .lw-ck { font-size: 28px; }
+.lw-dialog .lw-form { align-items: stretch; }
+.lw-dialog .lw-fb, .lw-dialog .lw-cta-ink { overflow-wrap: anywhere; }
+.lw-dialog .lw-cta-ink { max-width: 100%; white-space: normal; }
+.lw-dialog .lw-cta-ink[data-act="enroll-srs"] { font-size: 18px; }
+@media (max-width: 370px) {
+  .lw-dialog .lw-spanel { padding: 16px 12px; }
+  .lw-dialog .lw-input { flex-basis: 122px; }
+  .lw-dialog .lw-form .lw-cta-ink { padding: 8px 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lw-dialog .lw-spanel, .lw-dialog .lw-pane-enter { animation: none; }
+  .lw-dialog .lw-trace { transition: none; }
+}
+
+/* Give hands and keyboard users the same reachable controls. */
+.lw-dialog button { min-height: 44px; min-width: 44px; touch-action: manipulation; }
+.lw-dialog button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.lw-dialog .lw-tab:not(.is-active), .lw-dialog .lw-sbtn:not(.is-active) { opacity: 0.82; }
+.lw-dialog .lw-back .lw-ja, .lw-dialog[lang="ja"] :is(.lw-tab,.lw-sbtn,.lw-back,.lw-link-btn,.lw-pill,.lw-cta,.lw-cta-ink,.lw-part) { font-size: max(18px, 1em); }
+.lw-dialog .lw-sbtn { white-space: nowrap; }
+.lw-dialog .lw-step-rail { max-width: 100%; }
+.lw-dialog [data-el="s4-word"] { overflow-wrap: anywhere; }
+@media (max-width: 780px) {
+  .lw-dialog .lw-tool, .lw-dialog .lw-back { height: auto; }
+  .lw-dialog .lw-back { padding: 0 7px; max-width: 70px; }
+  .lw-dialog .lw-tools { gap: 4px; }
+  .lw-dialog .lw-tabs { gap: 2px; padding: 0 3px; }
+  .lw-dialog .lw-tab { font-size: 13px; padding: 0 6px; }
+  .lw-dialog .lw-sep { display: none; }
+  .lw-dialog .lw-sbtn { padding: 0 8px; }
+  .lw-dialog .lw-step-rail { gap: 3px; padding: 0 5px; }
+  .lw-dialog .lw-step-rail > span { display: none; }
+}
+@media (max-width: 374px), (max-width: 28em) and (orientation: landscape) {
+  .lw-bar:has(.lw-tab[data-view="scene"]:not(.lw-hidden)) {
+    display: grid; grid-template-columns: 1fr auto;
+  }
+  .lw-bar:has(.lw-tab[data-view="scene"]:not(.lw-hidden)) .lw-tabs {
+    grid-area: 2 / 1 / 3 / 3;
+    justify-self: center;
+  }
+  .lw-dialog .lw-sbtn { padding: 0 6px; }
+  .lw-dialog .lw-tab { padding: 0 5px; }
+  .lw-dialog .lw-back { max-width: 62px; }
+}
 /* The questions keep the learner's light: every control reads on both sides of it */
 .lw-dialog[data-theme="night"] .lw-plain-target { border-bottom-color: currentColor; }
 .lw-dialog[data-theme="night"] .lw-cta-ink { background: var(--lw-gold); color: #1b1408; }

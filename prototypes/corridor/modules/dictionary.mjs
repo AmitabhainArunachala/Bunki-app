@@ -2123,9 +2123,33 @@ function exampleIdentity(id, node = null) {
     readings = new Set(rows.flatMap((row) => (Array.isArray(row?.[5]) ? row[5] : []).map((kana) => kataToHira(String(kana)))));
     if (node.reading) readings.add(kataToHira(String(node.reading)));
   }
+  // 市場 is いちば and しじょう, 開く is あく and ひらく: two words on one spelling. A sentence read the other word's way
+  // is never this word's example. An entry whose first meaning is the same is the same word said another way (私, 明日)
+  const shown = kataToHira(String(node?.reading || rows[0]?.[5]?.[0] && node?.seq && rows[0][5][0] || D.dict?.[key]?.r || rows[0]?.[5]?.[0] || ''));
+  const others = [];
+  if (shown && exampleKanji(key) && D.dictionaryIndex) {
+    const entries = dictionaryRowsForForm(key).filter((row) => Array.isArray(row?.[4]) && row[4].includes(key));
+    const read = (row) => (row[5] || []).map((yomi) => kataToHira(String(yomi)));
+    const first = (row) => exampleSenseKey((row[6] || [])[0]);
+    const mine = entries.filter((row) => read(row).includes(shown));
+    const said = new Set([shown, ...mine.flatMap(read)]);
+    const means = new Set(mine.map(first));
+    for (const row of entries) {
+      if (mine.includes(row) || means.has(first(row))) continue;
+      for (const yomi of read(row)) if (!said.has(yomi)) others.push(yomi);
+    }
+  }
+  const stem = exampleReadingStem(key, shown);
+  const foreign = { whole: new Set(others), stems: new Set(others.map((yomi) => exampleReadingStem(key, yomi)).filter((yomi) => yomi && yomi !== stem)) };
   // a kana spelling is the same spelling in either kana: ドキドキ is どきどき, ガン is がん (癌)
   const kana = new Set([...forms].filter((form) => READER_KANA.test(form)).map((form) => kataToHira(form)));
-  return { forms, kana, readings };
+  return { forms, kana, readings, foreign };
+}
+
+/** What the kanji of a word is read as, without the kana written after it: ひらく on 開く is ひら. */
+function exampleReadingStem(form, reading) {
+  const tail = kataToHira(String(form || '').match(/[\u3041-\u30ff]*$/u)?.[0] || '');
+  return tail && reading.endsWith(tail) ? reading.slice(0, -tail.length) : reading;
 }
 
 function exampleKanji(form) {
@@ -2150,6 +2174,11 @@ function exampleTokenIsWord(token, identity) {
   if (!token?.c) return false;
   const spelled = identity.forms.has(token.b) || (READER_KANA.test(String(token.b || '')) && identity.kana.has(kataToHira(String(token.b))));
   if (!spelled) return false;
+  if (identity.foreign?.whole.size) {
+    if (token.s === token.b && token.r && identity.foreign.whole.has(kataToHira(String(token.r)))) return false;
+    const kanji = (token.f || []).filter((pair) => pair?.r);
+    if (token.s !== token.b && kanji.length === 1 && identity.foreign.stems.has(kataToHira(String(kanji[0].r)))) return false;
+  }
   // an inflected token's reading is its ending's too: its dictionary spelling speaks for it
   return !identity.readings || token.s !== token.b || !token.r || identity.readings.has(kataToHira(String(token.r)));
 }

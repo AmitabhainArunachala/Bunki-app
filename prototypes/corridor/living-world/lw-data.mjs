@@ -348,6 +348,7 @@ export function acceptedReadings(entry) {
  * the card. Returns { kind: 'word' | 'kanji', id }.
  */
 export function cardIdentity(entry) {
+  if (entry.sheetWord) return { kind: 'word', id: entry.sheetWord.id };
   return entry.kind === 'kanji' && entry.term === entry.primaryKanji
     ? { kind: 'kanji', id: entry.primaryKanji }
     : { kind: 'word', id: entry.term };
@@ -422,6 +423,57 @@ export function indexComparison(entry, host) {
   const choices = [...others];
   choices.splice((char.codePointAt(0) + (base.st || 0) + base.rad) % 3, 0, peer);
   return { char, radical: base.radChar, choices, answer: peer.char };
+}
+
+// The plain step never derives a challenge from a spelling-only example.
+// Keep a real sentence separate from bare-word rehearsal and from its ruby.
+export function plainReadingPrompt(entry, host) {
+  const { term, reading } = entry;
+  const answers = acceptedReadings(entry).map(normalizeReadingAnswer).filter(Boolean);
+  const fallback = { text: term, proof: null };
+  if (!reading || !answers.length || !term || !/\p{Script=Han}/u.test(term)) return fallback;
+  const lines = host.readingLines?.(entry) || [];
+  // Prefer a second sentence. Never re-use the one just read in this visit.
+  for (const line of [...lines.slice(1), lines[0]]) {
+    if (line?.proof && typeof line.text === 'string' && line.text !== entry.wordSpec?.warmPassage &&
+        line.text.split(term).length === 2 && !printsRecallAnswer({ ja: line.text }, answers)) return line;
+  }
+  return fallback;
+}
+
+// Native sheet entry only. Reuse the character art, preserve the selected lexical answer.
+export function resolveSheetWord(text, word, host) {
+  if (!word?.id || !word.term || text !== word.term) return null;
+  const { term, reading, meaning } = word;
+  const base = resolveLivingEntry(term, {
+    ...host, getWord: () => word, findBeginnerWord: () => null,
+    // A spelling-only example search cannot bind an explicit dictionary choice.
+    ...(word.identity.kind !== 'core' ? { findExamples: () => [] } : {}),
+  });
+  if (!base) return null;
+  const scene = base.hasScene && base.term === term && base.kind === 'word' &&
+    word.identity.kind === 'core' && !!reading && kataToHira(base.reading) === kataToHira(reading);
+  const at = term.indexOf(base.primaryKanji);
+  const slot = {
+    slotBefore: at < 0 ? '' : term.slice(0, at),
+    slotAfter: at < 0 ? '' : term.slice(at + base.primaryKanji.length),
+  };
+  const lexical = base.kind === 'word' && !base.hasScene && word.identity.kind === 'core' && reading;
+  const passage = scene || lexical ? base.wordSpec : {
+    warmRuby: '「{TARGET}」', warmPassage: term, warmEnglish: meaning,
+    coldRuby: '「{TARGET}」', coldPassage: term, coldEnglish: '',
+    distractors: reading ? host.findReadingDistractors?.(reading, 3, false) || [] : [],
+  };
+  const example = reading ? `${term}（${reading}）` : term;
+  const story = meaning && term !== base.primaryKanji
+    ? (host.tx || ((_ja, en) => en))(example, `${example} · ${meaning}`) : example;
+  return {
+    ...base, kind: 'word', term, reading, altReadings: [], meaning, sheetWord: word,
+    hasScene: scene, beginnerWord: null,
+    kanjiSpec: { ...base.kanjiSpec, story,
+      ...(term === base.primaryKanji ? { meaning: meaning || term } : {}) },
+    wordSpec: { ...passage, ...slot, primaryKanji: base.primaryKanji, word: term, reading, meaning, altReadings: [] },
+  };
 }
 
 export function resolveLivingEntry(text, host) {

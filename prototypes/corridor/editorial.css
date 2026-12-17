@@ -4615,6 +4615,16 @@ body:not(.zen) #sheet > .sheet-bar > .sheet-search { border-radius: 0; }
     font-size: 12px;
   }
 }
+/* a phone's page bar holds seven doors: they stand one after another, none centred over its neighbour. The narrowest
+   phones leave the gate to the rooms' own bar; Home is beside Back on both */
+@media (max-width: 520px) {
+  html body:not(.zen):not(#\#) #sheet > .sheet-bar:has(> .bar-home) > :is(.bar-gate, .ear-spot) { position: relative; left: auto; top: auto; margin: 0; flex: none; }
+  html body:not(.zen):not(#\#) #sheet > .sheet-bar:has(> .bar-home) { gap: 0; padding-inline: 4px; }
+  html body:not(.zen):not(#\#) #sheet > .sheet-bar:has(> .bar-home) > .sheet-search { margin: 0; flex: none; }
+}
+@media (max-width: 350px) {
+  html body:not(.zen):not(#\#) #sheet > .sheet-bar:has(> .bar-home) > .bar-gate { display: none; }
+}
 /* the room's name and the article's level go where the tabs or the trail already say them (the name stays the bar's
    words for a screen reader); a screen with neither keeps its name, short of the gate, as does the layout under test */
 html:not([data-register='attempt'], [data-layout='places']) :is(body.has-primary-tabs, body:has(#app > .scale-thread)):not(.zen) #app > .chrome:has(> .bar-gate) > .crumb {

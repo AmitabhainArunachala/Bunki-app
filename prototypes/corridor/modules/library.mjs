@@ -510,7 +510,7 @@ function radicalInKanji(c) {
   const form = rad.form && (written.has(rad.form) || radicalAt(c) === true) ? rad.form : rad.glyph;
   const plain = rad.form ? form === rad.glyph : radicalAt(c) === false;
   return { ...rad, form, name: plain && rad.base ? rad.base : rad.name, left: radicalAt(c) === true,
-    count: classicalRadicalHits(rad.number).filter((x) => x !== rad.glyph && D.kanji[x] && D.kmeta?.[x]?.jlpt).length };
+    count: classicalRadicalHits(rad.number).filter((x) => x !== rad.glyph).length };
 }
 
 function renderRadicalPage(sheet, node) {

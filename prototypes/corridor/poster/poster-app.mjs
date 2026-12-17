@@ -147,7 +147,7 @@ export async function mountKanjiPoster(host) {
             <div class="kp-pop kp-pop-smode is-hidden" data-el="pop-smode"></div>
             <input type="text" class="kp-search has-smode" data-el="search"
               aria-label="Search the kanji wall"
-              placeholder="Search kanji, meaning, reading, KKLD #, SKIP…"
+              placeholder="Search"
               autocomplete="off" spellcheck="false" />
             <span class="kp-kbd" data-el="kbd-hint">/</span>
             <button type="button" class="kp-search-clr is-hidden" data-act="clear-search" aria-label="Clear search">×</button>
@@ -209,7 +209,7 @@ export async function mountKanjiPoster(host) {
             <div class="kp-pop is-hidden" data-el="pop-scope"></div>
           </div>
 
-          <button type="button" class="kp-btn kp-btn-fs" data-act="toggle-fullscreen" data-el="btn-fs" title="Edge-to-Edge Fullscreen Wall (Shift+F)">⛶</button>
+          <button type="button" class="kp-btn kp-btn-fs" data-act="toggle-fullscreen" data-el="btn-fs" aria-label="Fullscreen Wall" title="Edge-to-Edge Fullscreen Wall (Shift+F)">⛶</button>
         </div>
       </div>
 
@@ -929,7 +929,7 @@ export async function mountKanjiPoster(host) {
 
   // Friendly Beginner-Proof Search Mode Selector Dropdown ("All ▾" right inside Search bar!)
   const SEARCH_MODES = [
-    { id: 'all',     short: 'All',     label: 'Search Everything',       sub: 'Meaning, reading, word, kanji, SKIP or KKLD #', ph: 'Search kanji, meaning, reading, KKLD #, SKIP…', tab: null },
+    { id: 'all',     short: 'All',     label: 'Search Everything',       sub: 'Meaning, reading, word, kanji, SKIP or KKLD #', ph: 'Search', tab: null },
     { id: 'kkld',    short: 'KKLD #',  label: 'Kodansha KKLD Number',    sub: 'Type any number #1–#3002 (e.g. 439 → 情)',     ph: 'Type KKLD # (e.g. 439, 1708, 3001)…',          tab: 'kkld' },
     { id: 'skip',    short: 'SKIP',    label: 'SKIP Code (Visual Split)',sub: 'Type pattern-strokes (e.g. 1-5-5 or 2-3-9)',   ph: 'Type SKIP code (e.g. 1-5-5, 2-3-9, 1-3-8)…',   tab: 'skip' },
     { id: 'radical', short: 'Radical', label: '214 Radicals (部首)',      sub: 'Search hen/ben names (tehen, sanzui, water)',  ph: 'Type radical (tehen, sanzui, 扌, water)…',     tab: 'radicals' },
@@ -3703,6 +3703,8 @@ export async function mountKanjiPoster(host) {
       const it = data.byChar.get(state.selectedChar);
       const targetText = it?.isFlagship && it.flagshipWord ? it.flagshipWord : state.selectedChar;
       const snap = captureWallSnapshot();
+      // A WebKit tap need not put the button in document.activeElement.
+      snap.focusedAct = 'open-living';
       host.openLivingWorld(targetText, () => {
         if (state.open) restoreWallSnapshot(snap);
       });

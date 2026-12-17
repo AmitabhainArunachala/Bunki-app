@@ -1,0 +1,78 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { corridorDeclarations } from '../../tools/corridor-declarations.mjs';
+import { resolveLivingEntry, plainReadingPrompt } from '../../prototypes/corridor/living-world/lw-data.mjs';
+
+const source = corridorDeclarations('corridor.js', [
+  'livingWordChoices','livingPlainLines','livingSentenceProof','livingReadingLines','acceptsLivingReview',
+  'FLAGSHIP_LIVING','sameWordIdentity','wordCardIdentity',
+]);
+const matcher = corridorDeclarations('modules/dictionary.mjs',['reviewTokenMatcher']);
+const row = (text='学校で遊んだ。', r='がっこう', seq='') => {
+  const [before,after] = text.split('学校');
+  return { tokens:[{s:before},{s:'学校',c:true,b:'学校',r,seq},{s:after}] };
+};
+function env(rows=[],seq='') {
+  const D = { dict:{ 学校:{ r:'がっこう' }, 清水:{ r:'しみず' } } };
+  const state = {
+    D,recordEpoch:4,plainRecord:v=>v && typeof v==='object',owns:Object.hasOwn,nonEmptyString:v=>!!v,
+    tokenReading:t=>t.r,kataToHira:s=>s,READER_KANA:/^[ぁ-ん]+$/u,exampleIdentity:()=>({forms:['学校']}),
+    dictionaryRowBySeq:()=>null,findExamples:()=>rows,
+  };
+  const f = vm.runInNewContext(source+'\n'+matcher+'\n({add:w=>livingWordChoices.add(w),readingLines:livingReadingLines,acceptsLivingReview})',state);
+  const entry = {kind:'word',term:'学校',reading:'がっこう',wordSpec:{warmPassage:'学校に行った。'}};
+  const latest = { taken:[{t:'word',id:'学校'}] };
+  if(seq) {
+    const word=Object.freeze({id:'学校',term:'学校',seq,reading:entry.reading,identity:{kind:'seq',seq,reading:entry.reading},epoch:4});
+    f.add(word); entry.sheetWord=word;
+    Object.assign(latest.taken[0],{entrySeq:seq,cueReading:entry.reading});
+  }
+  const p=plainReadingPrompt(entry,f);
+  const evidence={tests:'reading',item:{kind:'word',term:'学校',reading:'がっこう',...(seq?{seq}:{})},help:[]};
+  const binding={plainLine:p.proof,livingWord:entry.sheetWord,typedFirst:true};
+  const ok=(ev={},b={},record=latest)=>f.acceptsLivingReview({...evidence,...ev},{...binding,...b},record);
+  return {state,f,p,ok,entry,binding,latest};
+}
+
+test('an unseen exact reading and a first unaided typed response bind to the same saved card',()=>{
+  const {p,ok,state}=env([row('学校に行った。'),row()]);
+  assert.equal(p.text,'学校で遊んだ。');
+  assert.equal(ok(),true);
+  for (const what of ['wrong-attempt','multiple-choice-chips','audio-reading']) assert.equal(ok({help:[{what}]}),false);
+  assert.equal(ok({help:null}),false);
+  assert.equal(ok({tests:'meaning'}),false);
+  assert.equal(ok({item:{kind:'word',term:'学校',reading:'がく'}}),false);
+  assert.equal(ok({item:{kind:'kanji',literal:'学'}}),false);
+  assert.equal(ok({},{plainLine:{...p.proof}}),false);
+  assert.equal(ok({},{typedFirst:false}),false);
+  state.recordEpoch++;
+  assert.equal(ok(),false);
+});
+test('no evidence, visible answers, repeated terms, ambiguous rows, warm reuse and fragments remain practice only',()=>{
+  for (const rows of [[],[row('学校に行った。')],[row('学校。')],[row('学校で遊んだ')],[row('学校（がっこう）で遊んだ。')],
+    [row('学校Gakkouで遊んだ。')],[row('学校で遊んだ。','こう')],[row('学校で遊んだ。','')],[row('学校で遊んだ。','がっこう','88')],
+    [{tokens:[...row().tokens,{s:'学校。'}]}],[{ja:'学校で遊んだ。'}]]) {
+    const {ok,p}=env(rows);
+    assert.equal(p.proof,null,JSON.stringify(rows));
+    assert.equal(p.text,'学校');
+    assert.equal(ok(),false);
+  }
+});
+test('a selected dictionary row needs the same row on the exact token and in the current card',()=>{
+  const rows=[row('学校で遊んだ。','がっこう','39')];
+  assert.equal(env(rows,'38').ok(),false);
+  assert.equal(env([row()],'39').ok(),false);
+  const {ok,binding}=env(rows,'39');
+  assert.equal(ok(),true);
+  assert.equal(ok({},{livingWord:{...binding.livingWord}}),false);
+  assert.equal(ok({},{},{taken:[{t:'word',id:'学校',entrySeq:'38',cueReading:'がっこう'}]}),false);
+});
+test('the sentence about drinking water stays plain and uses the word the sentence calls for',()=>{
+  const {f}=env();
+  const entry=resolveLivingEntry('清',f);
+  const p=plainReadingPrompt(entry,f);
+  assert.equal(p.text,'古いお寺の庭で、清水を飲んだ。');
+  assert.ok(p.proof);
+  assert.doesNotMatch(p.text,/ruby|しみず|きよみず|せいすい/);
+});

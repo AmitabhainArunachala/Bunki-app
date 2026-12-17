@@ -1615,15 +1615,17 @@ function refreshRecordKeepLine() {
   if (line) line.replaceWith(recordKeepLine());
 }
 function readRecordKeep() {
-  // a browser that cannot keep a site's storage leaves it unprotected: the line says so
-  const storage = typeof navigator === 'undefined' ? null : navigator.storage;
-  if (typeof storage?.persisted !== 'function') { recordKeep.persisted = false; return; }
+  // Only a boolean response tells us whether the browser protects this site's storage.
   try {
-    storage.persisted().then((kept) => {
-      if (recordKeep.persisted === null || kept === true) recordKeep.persisted = kept === true;
+    const storage = typeof navigator === 'undefined' ? null : navigator.storage;
+    if (typeof storage?.persisted !== 'function') return;
+    storage.persisted().then(kept => {
+      // A delayed boot read must not replace the answer to the learner's later gesture.
+      if (recordKeep.at || typeof kept !== 'boolean') return;
+      recordKeep.persisted = kept;
       refreshRecordKeepLine();
-    }, () => { if (recordKeep.persisted === null) recordKeep.persisted = false; refreshRecordKeepLine(); });
-  } catch { recordKeep.persisted = false; }
+    }, () => {});
+  } catch { /* no reliable answer */ }
 }
 function askToKeepRecord() {
   if (recordKeep.asked) return;
@@ -1631,7 +1633,8 @@ function askToKeepRecord() {
   for (const kind of ['pointerdown', 'touchstart', 'keydown']) window.removeEventListener(kind, askToKeepRecord, true);
   try {
     navigator.storage?.persist?.()?.then?.((kept) => {
-      recordKeep.persisted = kept === true;
+      if (typeof kept !== 'boolean') return;
+      recordKeep.persisted = kept;
       recordKeep.at = Date.now();
       refreshRecordKeepLine();
     }, () => {});
@@ -1692,13 +1695,55 @@ function recordKeepLine() {
   line.id = 'record-kept';
   line.dataset.kept = recordKeep.persisted === null ? 'unknown' : kept ? 'yes' : 'no';
   if (recordSize) line.dataset.share = String(Math.round(recordSize.share * 1000) / 1000);
-  if (recordKeep.persisted === null) { line.hidden = true; return line; }
-  // each clause holds together; a narrow line breaks only between them
-  if (kept) line.textContent = tx('この端末に保存されている。', 'Saved on this device.');
-  else line.append(tx('この端末だけに保存。', 'Saved on this device only. '),
-    el('span', 'record-kept-clause', tx('書き出すと控えが残る。', 'Export keeps a copy.')));
-  if (share !== null) line.append(el('span', 'record-kept-share record-kept-clause', share >= 100
-    ? tx(' · 容量いっぱい', ' · full') : tx(` · 容量の ${share} %`, ` · ${share} % full`)));
+  line.textContent = recordKeep.persisted === null
+    ? tx('自動削除を防げるか確認できません。控えを書き出してください。', 'Storage protection is unknown. Export a backup.')
+    : kept ? tx('このブラウザーは空き容量の確保で記録を自動削除しません。',
+      'The browser protects this data from automatic cleanup.')
+    : tx('空き容量が減ると、ブラウザーが記録を消すことがあります。控えを書き出してください。',
+      'The browser may clear local data. Export a backup.');
+  if (share !== null) line.append(el('span', 'record-kept-share', share >= 100
+    ? tx(' · 控えの容量上限', ' · Backup limit reached')
+    : tx(` · 控えの上限の ${share} %`, ` · ${share}% of the backup limit`)));
+  return line;
+}
+
+/** Report the existing Study panel's settled state. A network hint proves neither pairing nor sync. */
+function settingsStudyLine(device, offline, hostBound) {
+  const prefix = offline ? tx('オフライン。', 'Offline. ') : '';
+  const status = device?.dataset;
+  if (!status) return prefix + tx('この版では学習用の接続を確認できません。', 'This edition can’t check the Study link.');
+  if (status.state === 'loading') return prefix + tx('Nihongo Study との接続を確認中…', 'Checking the Nihongo Study link…');
+  if (status.state === 'unpaired' && status.available === 'true' && status.bound === 'false' &&
+      status.paired === 'false' && !hostBound) {
+    return prefix + (offline
+      ? tx('学習用の接続はありません。オンラインに戻ったら Nihongo Study の接続リンクを開けます。',
+        'Study is unpaired here. Open a Nihongo Study link when back online to connect.')
+      : tx('学習用の接続はありません。接続するには Nihongo Study のリンクを開いてください。',
+        'Study is unpaired here. Open a Nihongo Study link to connect.'));
+  }
+  if (['paired', 'reopen', 'ended', 'failed'].includes(status.state))
+    return prefix + tx('Bunki の控えと Nihongo Study の同期は別です。', 'This Bunki backup is separate from Nihongo Study sync.');
+  return prefix + tx('Nihongo Study との接続を確認できません。オンラインで開き直してください。',
+    'Couldn’t check the Nihongo Study link. Reopen Bunki online.');
+}
+
+function paintSettingsScope(line, device) {
+  const text = settingsStudyLine(device, navigator.onLine === false, !!globalThis.bunkiSharedStudyHost);
+  if (line.textContent !== text) line.textContent = text;
+}
+function refreshSettingsScope() {
+  const line = document.getElementById('settings-record-scope');
+  if (line) paintSettingsScope(line, document.getElementById('settings-study-device'));
+}
+function settingsScope(device) {
+  const line = el('p', 'settings-row-note');
+  line.id = 'settings-record-scope';
+  line.setAttribute('role', 'status');
+  line.setAttribute('aria-atomic', 'true');
+  paintSettingsScope(line, device);
+  if (device) new MutationObserver(refreshSettingsScope).observe(device, {
+    attributes: true, attributeFilter: ['data-state', 'data-bound', 'data-paired', 'data-available'],
+  });
   return line;
 }
 /** Today (and the review hall among the five places): past 80 % of the ceiling, one quiet note asks for a copy. */
@@ -3158,6 +3203,7 @@ function releaseRecordOwnership() {
 // K · once per boot, his first gesture asks the browser to keep the record (askToKeepRecord); boot reads the answer
 for (const kind of ['pointerdown', 'touchstart', 'keydown']) window.addEventListener(kind, askToKeepRecord, { capture: true, passive: true });
 readRecordKeep();
+for (const kind of ['offline', 'online', 'pageshow']) window.addEventListener(kind, refreshSettingsScope);
 const CROSSING_KEY = 'kairo-crossing-v1';
 window.addEventListener('storage', (e) => {
   // Storage is outside the portable record. Recheck active leases for every
@@ -4330,6 +4376,7 @@ function goUniverse() {
   retireScaleTransients();
   S.navOpen = false;
   S.stack = [];
+  livingPlaces.delete(livingRoom);
   S.navigationReturns = [];
   S.dialogInvoker = null;
   S.tabRoot = null;
@@ -5665,6 +5712,7 @@ function back({ instant = false } = {}) {
   if (foldWordLadder()) return;
   if (S.stack.length) {
     recede({ instant: instant === true });
+    returnToLivingPlace();
     return;
   }
   if (S.view === 'speak' && speakBack()) return;
@@ -8965,26 +9013,36 @@ function freshWordLadderRecord() {
       'mockRun', 'suspended', 'stats', 'feedLibrary', 'publisherLibrary', 'sourceInbox'].some(key =>
       S[key] && Object.keys(S[key]).length);
 }
-function demonstrateWordLadder(reader) {
+function demonstrateWordLadder(reader, holder) {
   if (wordLadderDemoSeen || !freshWordLadderRecord()) return;
   try { if (localStorage.getItem(WORD_LADDER_DEMO_KEY) === '1') return; } catch { /* session guard below */ }
   const readingVisit = readingVisits;
   const mayDemonstrate = () => !learningSourceVisit && !S.scaleVisit && targetedReadingVisit !== readingVisits &&
     readingVisits === readingVisit && reader.isConnected && !S.stack.length && !ladderVisit &&
     !wordLadderDemoSeen && freshWordLadderRecord();
-  if (!mayDemonstrate()) return;
-  setTimeout(() => {
-    if (!mayDemonstrate()) return;
-    const anchor = [...reader.querySelectorAll('.tok.content')].find(node => {
+  if (!mayDemonstrate() || !reader.querySelector('.tok.content')) return;
+  const guide = el('button', 'reader-show-word', tx('語の調べ方', 'Try a lookup'));
+  guide.type = 'button';
+  guide.id = 'reader-show-word';
+  // A new reader owns the page. Demonstrate on one real word only on request.
+  holder.append(guide);
+  guide.addEventListener('click', () => {
+    if (!mayDemonstrate()) { guide.remove(); return; }
+    const eligible = [...reader.querySelectorAll('.tok.content')].filter(node => readerTokenDoors.get(node));
+    const visible = eligible.find(node => {
       const box = node.getBoundingClientRect();
       return box.top > 80 && box.bottom < innerHeight - 80;
     });
+    const anchor = visible || eligible[0];
     const door = anchor && readerTokenDoors.get(anchor);
-    if (!door) return;
+    if (!door) { guide.remove(); return; }
     wordLadderDemoSeen = true;
     try { localStorage.setItem(WORD_LADDER_DEMO_KEY, '1'); } catch { /* session only */ }
+    guide.remove();
+    anchor.focus({ preventScroll: true });
+    if (!visible) anchor.scrollIntoView({ block: 'center', behavior: 'instant' });
     door.quickLook('programmatic', { demo: true });
-  }, 650);
+  });
 }
 
 /** The kanji school grade an article's characters reach (the 学年 filter's measure), as a quiet tag. */
@@ -9004,13 +9062,28 @@ function readerPicture(p) {
   const img = kept || el('img', 'reader-picture-img');
   readerPictureImg = img;
   // no caption on the print (John, 2026-11-10: the app's own credit printed on its own picture); its alt text stays
-  if (kept) { figure.append(img); return figure; }
-  img.src = `data/${pic.src}`;
-  img.alt = String(pic.alt || '');
-  if (pic.w && pic.h) { img.width = pic.w; img.height = pic.h; }
-  img.decoding = 'async';
-  img.addEventListener('error', () => img.closest('figure')?.remove(), { once: true });
-  figure.append(img);
+  if (!kept) {
+    img.alt = String(pic.alt || '');
+    if (pic.w && pic.h) { img.width = pic.w; img.height = pic.h; }
+    img.decoding = 'async';
+    img.addEventListener('error', () => img.closest('figure')?.remove(), { once: true });
+    img.src = `data/${pic.src}`;
+  }
+  const unfold = el('button', 'reader-unfold');
+  unfold.type = 'button';
+  const sign = el('span');
+  sign.setAttribute('aria-hidden', 'true');
+  unfold.append(sign);
+  function showPrint(full) {
+    figure.dataset.fullPrint = String(full);
+    unfold.setAttribute('aria-expanded', String(full));
+    unfold.title = full ? tx('絵をたたむ', 'Fold illustration') : tx('絵の全体を見る', 'View full illustration');
+    unfold.setAttribute('aria-label', unfold.title);
+    sign.textContent = full ? '−' : '+';
+  }
+  showPrint(kept?.closest('figure')?.dataset.fullPrint === 'true');
+  unfold.addEventListener('click', () => showPrint(figure.dataset.fullPrint !== 'true'));
+  figure.append(img, unfold);
   return figure;
 }
 let readerPictureImg = null;
@@ -15279,7 +15352,7 @@ function renderReader(main) {
   installReaderRoving(reader);
   main.append(readerHelp(), reader);
   paintReaderEnglish(p);
-  demonstrateWordLadder(reader);
+  demonstrateWordLadder(reader, head);
   main.append(renderReadingPlaces(p));
 
   // The article's foot: finish the reading, then everything about the text itself — source,
@@ -17841,7 +17914,8 @@ function renderPortRow(main, { importNote = true } = {}) {
           : tx('この窓では完全なバックアップを作れない。ほかの窓を閉じて再読み込みし、保存の警告を確認する。', 'A complete backup could not be made here. Close other app windows, reload, and check the storage warning.');
         return;
       }
-      if (typeof window.kairoFiles?.save === 'function') {
+      const nativeSave = typeof window.kairoFiles?.save === 'function';
+      if (nativeSave) {
         const saved = await window.kairoFiles.save({ filename: `kairo-${dayKey()}.json`, mimeType: 'application/json', text: rec.text });
         if (saved !== true) {
           portNote.textContent = saved === false
@@ -17857,6 +17931,9 @@ function renderPortRow(main, { importNote = true } = {}) {
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       }
+      if (!rec.warning && !importNote) portNote.textContent = nativeSave
+        ? tx('控えを保存しました。', 'Backup saved.')
+        : tx('ダウンロード先に控えがあるか確認してください。', 'Check your downloads for the backup file.');
       if (rec.warning) portNote.textContent = rec.warning === 'saving-paused'
         ? tx('最後に保存された記録を書き出した。保存が止まってからの学びは含まれない。',
           'The record as last saved was exported. Learning since saving stopped is not in it.')
@@ -18063,7 +18140,16 @@ function renderPortRow(main, { importNote = true } = {}) {
   });
   port.append(exp, imp, file);
   main.append(port, portNote);
-  // Settings' Backup row holds its line and the two buttons alone; the import keeps the drafts the same either way
+  // Explain replacement before opening a file picker. Confirmation and all record guards remain inside Import.
+  if (!importNote) {
+    const guide = el('p', 'settings-row-note', tx(
+      '読み込みで今の記録が置き換わることがあります。先に下書きを保存し、控えを書き出してから、自分の控えを選んでください。',
+      'Import may replace this record. Save drafts and export a copy first. Choose your own backup.'));
+    guide.id = 'settings-import-guide';
+    main.append(guide);
+    imp.setAttribute('aria-describedby', guide.id);
+    exp.setAttribute('aria-describedby', 'settings-record-scope record-kept');
+  }
   if (importNote) main.append(el('p', 'teacher-note', tx('読み込む前に下書きを保存し、今の文を残す。消した下書きや回答を保存した後の欄は、空のままにする。',
     'Import saves your drafts first and keeps your current text. Drafts you cleared or submitted stay empty.')));
   const unavailable = el('section', 'teacher-unavailable-drafts'); unavailable.id = 'sentence-unavailable-drafts';
@@ -27131,6 +27217,10 @@ function wordCapturePlan(latest, node, { replace = false, doorReading = false } 
       }
     }
   }
+  // Recheck a native Living World choice after waiting for the latest record.
+  if (node.livingIdentity && (node.livingEpoch !== recordEpoch || !sameWordIdentity(node.livingIdentity, identity))) {
+    throw Object.assign(new Error('word-identity-conflict'), { code: 'word-identity-conflict' });
+  }
   const guarded = !!row || studied;
   const same = guarded && sameWordIdentity(identity, wordCardIdentity(latest, id));
   if (row && same) return { dedupe: true };
@@ -30019,7 +30109,7 @@ async function commitStandardGrade({ rv, item, key, skey, rating, now, day, answ
  * passive or refused call writes nothing. A hook's kanji attempt still takes the admission and this window's ownership,
  * only without a mark; a deck 字 card is the deck's own path. */
 /** the record owner's facts about the card an item names, for srsCore.bindTarget */
-function hookCardFacts(latest, item, key) {
+function hookCardFacts(latest, item, key, word = null) {
   const colon = key.indexOf(':');
   const t = key.slice(0, colon);
   const id = key.slice(colon + 1);
@@ -30030,6 +30120,14 @@ function hookCardFacts(latest, item, key) {
   // a reading can be checked against. It binds as not on the schedule, so a surface offers its keep, which completes it
   const row = latest.taken.find((entry) => entry.t === t && entry.id === id);
   if (answer?.reason === 'no-record' && !nonEmptyString(row.cueReading) && !wordStudied(latest, id)) return null;
+  if (word) {
+    if (!livingWordChoices.has(word)) return { enrolled: true, reading: null, sameEntry: false };
+    // The selected item's saved answer can differ from the spelling-only core.
+    const sameEntry = word.id === id && item.term === id && word.reading === item.reading &&
+      word.seq === String(item.seq || '') && answer?.status === 'available' &&
+      sameWordIdentity(word.identity, wordCardIdentity(latest, id));
+    return { enrolled: true, reading: answer?.reading || null, sameEntry };
+  }
   const reading = D.dict?.[id]?.r || answer?.reading || null;
   // a task naming a dictionary entry must name the card's saved one; a task naming none takes the saved identity
   const sameEntry = item.seq == null ? true
@@ -30150,12 +30248,19 @@ async function reportHookAttempt(evidence, binding = null) {
         const item = evidence?.item;
         const key = srsCore.validItem(item) ? srsKey(item.kind, item.kind === 'word' ? item.term : item.literal) : null;
         const named = evidence?.card ?? null;
-        const bound = srsCore.bindTarget(item, named, key ? hookCardFacts(latest, item, named ?? key) : null);
+        const word = evidence?.surface === 'world:living-world' ? binding?.livingWord : null;
+        const bound = srsCore.bindTarget(item, named, key ? hookCardFacts(latest, item, named ?? key, word) : null);
         if (bound.refuse) {
           decision = { write: false, reason: bound.refuse };
           throw declineWrite(bound.refuse);
         }
         const stored = bound.eligible ? latest.srs[bound.key] : undefined;
+        // Unscheduled practice may still offer Keep. Only a clean typed
+        // answer in a verified sentence may reach the scheduler.
+        if (stored && evidence?.surface === 'world:living-world' && !acceptsLivingReview(evidence, binding, latest)) {
+          decision = { write: false, reason: 'review-unverified' };
+          throw declineWrite(decision.reason);
+        }
         const record = stored
           ? { ...stored, due: new Date(stored.due), ...(stored.last_review ? { last_review: new Date(stored.last_review) } : {}) }
           : null;
@@ -35515,7 +35620,7 @@ function renderWordNode(sheet, node) {
   if (pos) facts.push(el('span', 'entry-fact', tx(...pos)));
   if (rowChars.length) facts.push(el('span', 'entry-fact', tx(`漢字 ${rowChars.length} 字`, `${rowChars.length} kanji`)));
   // a word that has a painted place carries one more door among its facts (lensDoor)
-  const inside = unresolved ? null : lensDoor(label);
+  const inside = unresolved ? null : lensDoor(label, node, own);
   if (inside) facts.push(inside);
   if (facts.length) {
     const line = el('p', 'entry-facts');
@@ -36684,17 +36789,96 @@ function livingParts(ch) {
   });
 }
 
+// Only the on-screen practice step can mint this in-memory reference.
+// An item spelling, a fresh Add, or a serialized attempt cannot recreate it.
+const livingPlainLines = new WeakMap();
+function livingSentenceProof(entry, text) {
+  const id = entry.sheetWord?.id || entry.term;
+  const word = entry.sheetWord || null;
+  if (word && (!livingWordChoices.has(word) || word.epoch !== recordEpoch ||
+      word.term !== entry.term || word.reading !== entry.reading)) return null;
+  const proof = Object.freeze({});
+  livingPlainLines.set(proof, { id, word, reading: entry.reading, epoch: recordEpoch });
+  return Object.freeze({ text, proof });
+}
+
+function livingReadingLines(entry) {
+  const { term, reading, sheetWord: word } = entry;
+  if (!term || !reading || (word && !livingWordChoices.has(word))) return [];
+  if (entry.hasScene && FLAGSHIP_LIVING.has(term) && entry.wordSpec?.word === term &&
+      entry.wordSpec.reading === reading && (!word || word.identity.kind === 'core')) {
+    return [entry.wordSpec.warmPassage, entry.wordSpec.coldPassage]
+      .filter(text => text && text.split(term).length === 2 && text.length > term.length + 1)
+      .map(text => livingSentenceProof(entry, text)).filter(Boolean);
+  }
+  // A character's many readings do not establish which one a particular
+  // word requires. A selected deep sense needs a token attested for that row.
+  if (entry.kind !== 'word' || (word && !word.seq && word.identity.kind !== 'core')) return [];
+  const id = word?.id || term;
+  const seq = word?.seq || '';
+  try {
+    const match = reviewTokenMatcher(id, {
+      status: 'available', source: seq ? 'deep' : 'core', head: term, reading, seq,
+    });
+    const exact = t => {
+      if (t?.s !== term || !match(t)) return false;
+      const tagged = String(t.sense?.seq || t.seq || '');
+      return seq ? tagged === seq : !tagged || String(D.dict?.[id]?.seq || '') === tagged;
+    };
+    const out = [];
+    for (const row of findExamples(id, 12, null, exact)) {
+      const tokens = row?.tokens;
+      if (!Array.isArray(tokens) || !tokens.some(exact) || tokens.some(t => !t || typeof t.s !== 'string')) continue;
+      const text = tokens.map(t => t.s).join('');
+      if (text.length > 72 || text.split(term).length !== 2 || !/[。！？][」』）]*$/u.test(text) ||
+          !/[ぁ-んァ-ン一-龯]/u.test(text.replace(term, '')) || out.some(line => line.text === text)) continue;
+      const result = livingSentenceProof(entry, text);
+      if (result) out.push(result);
+    }
+    return out;
+  } catch { return []; }
+}
+
+function acceptsLivingReview(evidence, binding, latest) {
+  const line = livingPlainLines.get(binding?.plainLine);
+  const { item, tests, help } = evidence;
+  if (!line || line.epoch !== recordEpoch || tests !== 'reading' || !Array.isArray(help) || help.length ||
+      !binding.typedFirst || item?.kind !== 'word' || item.term !== line.id || item.reading !== line.reading ||
+      (binding.livingWord || null) !== line.word || String(item.seq || '') !== (line.word?.seq || '')) return false;
+  const identity = line.word?.identity || { kind: 'core' };
+  return sameWordIdentity(identity, wordCardIdentity(latest, line.id));
+}
+
+/** Where the learner stood in the Living World when a page was opened from it, kept on the page underneath (or on the
+ * room, where no page was open): Back from that page opens the Living World there again. */
+const livingPlaces = new WeakMap();
+const livingRoom = {};
+function keepLivingPlace(place) {
+  if (place) livingPlaces.set(S.stack.at(-1) || livingRoom, { place, epoch: recordEpoch, depth: S.stack.length });
+}
+function returnToLivingPlace() {
+  const under = S.stack.at(-1) || livingRoom;
+  const kept = livingPlaces.get(under);
+  livingPlaces.delete(under);
+  if (!kept || kept.epoch !== recordEpoch || kept.depth !== S.stack.length) return;
+  const { text, word } = kept.place;
+  const here = S.stack.at(-1);
+  void import('./living-world/lw-modal.mjs').then((lw) => {
+    if (S.stack.at(-1) === here && kept.epoch === recordEpoch) return lw.openLivingWorld({ text, word, host: livingWorldHost(), resume: kept.place });
+  }).catch((err) => console.warn('living-world unavailable', err));
+}
 function livingWorldHost() {
   return {
     describePart: (ch) => radicalInKanji(ch),
     findParts: (ch) => livingParts(ch),
     // the same pages the kanji's own page opens: the radical's full list, or the part's
-    openPart(ch, part) {
+    openPart(ch, part, place) {
+      keepLivingPlace(place);
       const own = radicalInKanji(ch);
       if (!part || part.radical) { if (own) go({ t: 'catalog', id: `classical-radical:${own.number}`, by: 'classical-radical', value: own.number, form: own.form }); return; }
       go({ t: D.radicals?.[part.glyph] ? 'radical' : 'kanji', id: part.glyph });
     },
-    openWord(word) { go({ t: 'word', id: word }); },
+    openWord(word, place) { keepLivingPlace(place); go({ t: 'word', id: word }); },
     goHome() { goUniverse(); },
     findWords(ch, limit = 3) {
       const rank = { N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 };
@@ -36709,6 +36893,7 @@ function livingWorldHost() {
       await ensureBankExamples(word);
       return Boolean(D.exampleBank?.get(word)?.length);
     },
+    readingLines(entry) { return livingReadingLines(entry); },
     tx: (ja, en) => tx(ja, en),
     getKanji(ch) {
       const rec = D.kanji?.[ch];
@@ -36831,8 +37016,19 @@ function livingWorldHost() {
       const dueStr = rec.due ? new Date(rec.due).toLocaleDateString() : '';
       return days > 0 ? `next review in ${days} day${days === 1 ? '' : 's'} (${dueStr})` : `in active learning steps (${rec.reps || 1} rep${(rec.reps || 1) === 1 ? '' : 's'})`;
     },
-    async enrollItem(kind, id, label, reading) {
+    async enrollItem(kind, id, label, reading, word = null) {
+      if (word && (!livingWordChoices.has(word) || kind !== 'word' || word.epoch !== recordEpoch || word.id !== id ||
+        word.term !== label || !reading || word.reading !== reading)) return false;
       const node = kind === 'word' ? { t: 'word', id, reading: reading || D.dict?.[id]?.r || '' } : { t: 'kanji', id };
+      if (word) {
+        node.livingIdentity = word.identity;
+        node.livingEpoch = word.epoch;
+        if (word.seq) {
+          node.seq = word.seq;
+          node.matchedHead = word.term;
+          if (word.meaning) node.matchedGloss = word.meaning;
+        }
+      }
       const res = await keepWord(node, label || id);
       return res?.status === 'created' || res?.status === 'already-kept';
     },
@@ -36843,17 +37039,42 @@ function livingWorldHost() {
   };
 }
 
+// A native word retains the lexical choice made on the sheet. Keep this out of HTML and storage.
+const livingWordDoors = new WeakMap();
+const livingKanjiDoors = new WeakSet();
+const livingWordChoices = new WeakSet();
+function selectedLivingWord(node, record, term) {
+  const id = node.id;
+  const raw = typeof record?.r === 'string' ? record.r.trim() : '';
+  const selected = String(node.seq || '');
+  // A cold saved deep snapshot can supply the chosen row even if lookup has no index loaded.
+  const saved = !selected && !record?.seq && !D.dict?.[id] ? S.deepWords?.[id] : null;
+  const fromSaved = saved?.seq && saved.r === raw && saved.m === record?.m ? saved.seq : '';
+  const seq = selected || String(record?.seq || fromSaved);
+  const matches = (!selected || !record?.seq || String(record.seq) === selected)
+    && (!node.reading || kanaReadingKey(node.reading) === kanaReadingKey(raw));
+  const reading = matches && READER_KANA.test(raw) ? raw : '';
+  const meaning = matches ? nonBlankMeanings(record?.m)[0] || '' : '';
+  const core = D.dict?.[id];
+  const identity = seq
+    ? { kind: 'seq', seq, reading: entryCueReading({ id, seq, reading }) }
+    : core ? { kind: 'core' } : { kind: 'text', reading, gloss: meaning || null };
+  const choice = Object.freeze({ id, term, seq, reading, meaning, identity: Object.freeze(identity), epoch: recordEpoch });
+  livingWordChoices.add(choice);
+  return choice;
+}
+
 /** The door into the Living World of `text`: shown on ANY kanji or kanji-bearing word in the served app. */
-function lensDoor(text) {
+function lensDoor(text, node, record) {
   if (typeof window === 'undefined' || window.__CORRIDOR_BUNDLE__) return null;
   const clean = String(text || '').trim();
   if (!clean) return null;
-  const isFlagship = FLAGSHIP_LIVING.has(clean);
+  const isFlagship = FLAGSHIP_LIVING.has(clean) && [...clean].length > 1;
   const hasKanji = [...clean].some((c) => D.kanji?.[c] || D.strokes?.[c]);
   if (!hasKanji && !isFlagship) return null;
-  const label = isFlagship
-    ? tx('景 中に入る・情景', '景 Step inside · Living Scene')
-    : tx('版 中に入る・立体字', '版 Step inside · 3D Craft');
+  // a word's page hands over the word it resolved; a kanji's own page has no word to hand over, only its kanji
+  const ofKanji = !node && [...clean].length === 1;
+  const label = ofKanji ? tx('版 この字を探る', '版 Explore this kanji') : tx('版 この言葉を探る', '版 Explore this word');
   // the seal (版 / 景) is a span of its own so it keeps a legible size beside the small label (DESIGN-LAW §4.5); a
   // label written in kanji takes that size whole
   const [seal, ...rest] = label.split(' ');
@@ -36865,6 +37086,8 @@ function lensDoor(text) {
   door.type = 'button';
   door.dataset.lens = clean;
   door.dataset.livingWorld = clean;
+  if (node) livingWordDoors.set(door, selectedLivingWord(node, record, clean));
+  else if (ofKanji) livingKanjiDoors.add(door);
   door.dataset.livingTier = isFlagship ? '2' : '1';
   return door;
 }
@@ -36874,11 +37097,12 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
     const door = event.target instanceof Element ? event.target.closest('button[data-living-world]') : null;
     if (!door) return;
     event.preventDefault();
-    void import('./living-world/lw-modal.mjs').then((lw) => lw.openLivingWorld({
-      text: door.dataset.livingWorld,
-      opener: door,
-      host: livingWorldHost(),
-    })).catch((err) => console.warn('living-world unavailable', err));
+    const word = livingWordDoors.get(door) || null;
+    if (word ? word.term !== door.dataset.livingWorld : !livingKanjiDoors.has(door)) return;
+    void import('./living-world/lw-modal.mjs').then((lw) => {
+      if (!door.isConnected || (word && (word.epoch !== recordEpoch || livingWordDoors.get(door) !== word))) return;
+      return lw.openLivingWorld({ text: door.dataset.livingWorld, word, opener: door, host: livingWorldHost() });
+    }).catch((err) => console.warn('living-world unavailable', err));
   });
   // Allow pinch-through dive events from the Sky into the Living World
   window.addEventListener('bunki:sky-dive', (event) => {
@@ -41963,7 +42187,7 @@ function renderSettings(main) {
   const data = sheet('settings-record', 'あなたの記録', 'Your data');
   const backup = row('バックアップ', 'Backup', '', '', [], { stack: true });
   backup.classList.add('settings-backup');
-  backup.firstChild.append(recordKeepLine());
+  backup.firstChild.append(settingsScope(device), recordKeepLine());
   renderPortRow(backup, { importNote: false });
   data.body.append(backup);
   if (places) data.body.append(renderRecordSync());
