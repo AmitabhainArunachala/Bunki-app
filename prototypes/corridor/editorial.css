@@ -1507,6 +1507,10 @@ body.v-depth-layered .listen-row.play-bar, .listen-row.play-bar {
   transition: none;
 }
 .play-voice { font: 600 var(--type-caption)/1 var(--sans); letter-spacing: 0.04em; color: var(--text-2); }
+/* A private recorded-only preview's quiet missing-recording line. It is text, not a control: no overlay, no dead mark. */
+.preview-voice-note { display: block; margin: var(--s1) 0 0; font: 500 var(--type-label)/1.4 var(--sans); color: var(--text-2); }
+body .sheet .entry-facts .preview-voice-note { flex: 1 0 100%; margin: 0; color: inherit; font-size: max(14px, var(--type-label)); }
+.listen-row .preview-voice-note { margin: 0; font: 600 var(--type-caption)/1.3 var(--sans); letter-spacing: 0.02em; }
 .play-rate {
   min-width: 52px;
   height: 44px;

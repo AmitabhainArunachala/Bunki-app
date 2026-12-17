@@ -14734,6 +14734,13 @@ function buildListenRow(p) {
   // through the voice server; when that cannot answer the bar makes no sound and its note says why in a few words
   // (the whole sentence is the note's title). Without the layer the bar is as it was.
   const live = voiceLayer ? voiceLayer.reader.state(p) : null;
+  // A private recorded-only preview with a gap in its inventory keeps its row as one quiet line: no false speaker.
+  if (live?.previewMissing && !live.active) {
+    const note = el('span', 'preview-voice-note', tx('このプレビューには録音がありません。', 'No recording in this preview'));
+    note.dataset.japaneseLookup = 'off';
+    listenRow.append(note);
+    return listenRow;
+  }
   const mark = el('button', 'play-mark');
   mark.type = 'button';
   mark.id = 'listen-open';

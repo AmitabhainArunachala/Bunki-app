@@ -504,6 +504,27 @@ function manualArticleSentences(p, blocks) {
   return sentences;
 }
 
+/** Whether a preview's recorded-only inventory covers this plan. Outside the private manual preview, or when the
+ * wrapper supplies no inventory at all, the layer keeps its ordinary voice path. A plan is covered when every sentence
+ * either already has a recorded source or matches one trusted row for this voice key: the same text (sha256), the same
+ * Unicode code-point count, in the same key namespace. This is a visual availability hint only; the broker remains the
+ * authority on what may play. */
+export function previewRecordingAvailable(manualPassage, inventory, key, sentences) {
+  if (manualPassage !== true || !Array.isArray(inventory)) return true;
+  if (!Array.isArray(sentences) || !sentences.length) return false;
+  const rows = inventory.filter((row) => row && typeof row === 'object' && !Array.isArray(row) &&
+    typeof row.key === 'string' && row.key && typeof row.textHash === 'string' && row.textHash &&
+    Number.isSafeInteger(row.chars) && row.chars >= 0);
+  return sentences.every((sentence) => {
+    if (!sentence || typeof sentence !== 'object' || Array.isArray(sentence)) return false;
+    if (typeof sentence.recorded?.src === 'string' && sentence.recorded.src.trim()) return true;
+    if (typeof key !== 'string' || !key || typeof sentence.text !== 'string' || !sentence.text) return false;
+    const textHash = sha256(sentence.text);
+    const chars = [...sentence.text].length;
+    return rows.some((row) => row.key === key && row.textHash === textHash && row.chars === chars);
+  });
+}
+
 export function installVoiceLayer(host) {
   const { tx, el, uiIcon } = host;
   const doc = host.document || document;
@@ -1049,6 +1070,8 @@ export function installVoiceLayer(host) {
     noteLookup(p, token, index, anchor) { return articlePractice?.lookup(p, token, index, anchor); },
     /** What the play bar shows for this article. */
     state(p) {
+      const inventory = host.previewRecordings;
+      const previewInventory = manualPassage === true && Array.isArray(inventory);
       const here = reader.pid === p.id;
       // a read that yields to a word shows as playing (paused, if he paused it meanwhile)
       const y = here && reader.yielding ? reader.yielding : null;
@@ -1056,6 +1079,10 @@ export function installVoiceLayer(host) {
       const state = y ? (y.resume ? 'playing' : 'paused') : active ? reader.session.state : 'idle';
       const plan = active ? reader.sentences : articleSentences(p);
       const narrated = !!plan[0]?.recorded;
+      // A private recorded-only preview says once when its inventory does not cover the whole plan, so the bar never
+      // offers a read that would have to ask the broker for a sentence the preview does not carry.
+      const previewMissing = previewInventory && plan.length > 0 &&
+        !previewRecordingAvailable(manualPassage, inventory, voiceKeyOf('article', p.id), plan);
       // No voice for this article (a play that ended silent, or one that would): the bar says so in a few words, and
       // `line` is the whole sentence. An article with its own recording plays it, paired or not.
       const now = narrated ? null : seam.cannot(voiceKeyOf('article', p.id));
@@ -1076,6 +1103,7 @@ export function installVoiceLayer(host) {
         loading: active && state === 'loading', index: here ? reader.index : 0,
         total: plan.length,
         rate: reader.rate, failed: here && !!reader.failed, note, silent: silent || null, line: silent ? silenceLine(silent) : '',
+        ...(previewMissing ? { previewMissing: true } : {}),
       };
     },
     /** Play, pause or resume. A read that was stopped starts again at the sentence it had reached. */
@@ -1443,6 +1471,25 @@ export function installVoiceLayer(host) {
     return near?.classList?.contains('voice-say') ? near : null;
   };
   const dropMark = (mark) => { if (mark.nextElementSibling?.classList?.contains('voice-note')) mark.nextElementSibling.remove(); mark.remove(); };
+  /** One quiet line on the sheet when the private preview's inventory has no recording for what was opened. It is a
+   * note, not a control, and it never stands inside the Japanese it would have spoken. */
+  function previewMissingNote(node, line) {
+    const sheet = node?.closest?.('#sheet');
+    if (!sheet || sheet.querySelector('.preview-voice-note')) return;
+    const note = el('span', 'preview-voice-note');
+    note.dataset.japaneseLookup = 'off';
+    note.textContent = line;
+    if (node.matches?.('p.sent-reader')) {
+      const english = node.parentElement?.querySelector('.sent-reader-en') || sheet.querySelector('.sent-reader-en');
+      if (english) english.after(note); else node.after(note);
+      return;
+    }
+    const facts = sheet.querySelector('p.entry-facts');
+    if (facts) { facts.append(note); return; }
+    const head = sheet.querySelector(':scope > h2.headword') || node;
+    const after = head.nextElementSibling?.matches?.('p.reading, p.word-lead') ? head.nextElementSibling : head;
+    after.after(note);
+  }
   function mountMarks(root = doc) {
     // a line whose mark has gone (the app drew its text again) goes with it
     for (const note of root.querySelectorAll('.voice-note')) if (!note.previousElementSibling?.matches?.('.voice-say, .kp-word, .excerpt-listen, .card-voice')) note.remove();
@@ -1459,6 +1506,16 @@ export function installVoiceLayer(host) {
         let plan = null;
         try { plan = rule.read(node); } catch { /* a surface that changed shape gets no mark */ }
         if (!plan?.sentences?.length) { if (have) dropMark(have); continue; }
+        const previewTracked = rule.id === 'entry-headword' || rule.id === 'example' ||
+          rule.id === 'phrase' || rule.id === 'kanji-reading';
+        if (previewTracked && !previewRecordingAvailable(manualPassage, host.previewRecordings, plan.voiceKey, plan.sentences)) {
+          if (have) dropMark(have);
+          // The word he opened, and the opened example line, say why they are quiet. Individual examples stay quiet.
+          const line = tx('このプレビューには録音がありません。', 'No recording in this preview');
+          if (rule.id === 'entry-headword' && sheetNode(node).type === 'word') previewMissingNote(node, line);
+          else if (rule.id === 'example' && node.matches?.('#sheet p.sent-reader')) previewMissingNote(node, line);
+          continue;
+        }
         if (have) continue;
         const quoteText = authoredQuote ? plan.sentences[0].text : null;
         if (!authoredQuote) node.dataset.voiceHost = rule.id;
