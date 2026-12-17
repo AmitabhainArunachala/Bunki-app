@@ -134,10 +134,7 @@ describe('Q03 first-screen default (star7 default with Kyoto door)', () => {
     assert.equal(evalEngineChoice({ webdriver: true, search: '' }), 'v3');
     // Confirm the in-screen Kyoto door (#bunki-sky-switch) remains wired for star7 <-> kyoto
     assert.match(mountSrc, /switchEl\.id = 'bunki-sky-switch'/u);
-    assert.match(
-      mountSrc,
-      /switchTo\(standing === 'kyoto' \? 'star7' : 'kyoto'\)/u,
-    );
+    assert.match(mountSrc, /switchTo\(standing === 'kyoto' \? 'star7' : 'kyoto'\)/u);
   });
 });
 
@@ -203,14 +200,20 @@ describe('Q05 contrast and pigment integrity regressions', () => {
     const iwa = parseThemeTokens('iwa');
     const ochreRatio = contrastRatio(iwa['--ink'], hexToRgb('#c2824d'));
     const paperRatio = contrastRatio(iwa['--ink'], hexToRgb('#dfb58a'));
-    assert.ok(ochreRatio >= 4.5, `iwa shelf title on #c2824d expected >=4.5:1, got ${ochreRatio.toFixed(2)}`);
-    assert.ok(paperRatio >= 8.0, `iwa shelf title on #dfb58a expected >=8.0:1, got ${paperRatio.toFixed(2)}`);
+    assert.ok(
+      ochreRatio >= 4.5,
+      `iwa shelf title on #c2824d expected >=4.5:1, got ${ochreRatio.toFixed(2)}`,
+    );
+    assert.ok(
+      paperRatio >= 8.0,
+      `iwa shelf title on #dfb58a expected >=8.0:1, got ${paperRatio.toFixed(2)}`,
+    );
   });
 
   test('sumi, shu, iwa, and keyblock Me dark-plate stops root within C3 tolerance (<=3) and Learn glow uses Chromium-safe gentle slope', () => {
     assert.match(
       depthCss,
-      /html\[data-live-depth='1'\]\[data-theme='sumi'\]\s*\{\s*--head-ink:\s*color-mix\(in srgb,\s*var\(--ink\) 75%,\s*var\(--ai\)\);\s*\}/u,
+      /html\[data-live-depth='1'\]\[data-theme='sumi'\]\s*\{\s*--head-ink:\s*color-mix\(in srgb,\s*var\(--ink\) 88%,\s*var\(--ai\)\);\s*\}/u,
     );
     assert.match(
       depthCss,
@@ -222,8 +225,8 @@ describe('Q05 contrast and pigment integrity regressions', () => {
     );
 
     const cases = [
-      // a cool charcoal: its own ink with a quarter of its own indigo
-      { name: 'sumi', head: (t) => mixSrgb(t['--ink'], 75, t['--ai']), lift: '--ink-2' },
+      // charcoal, not brown: its own ink with an eighth of its own indigo
+      { name: 'sumi', head: (t) => mixSrgb(t['--ink'], 88, t['--ai']), lift: '--ink-2' },
       { name: 'shu', head: hexToRgb('#2f241f'), lift: '--red' },
       { name: 'iwa', head: hexToRgb('#3a2415'), lift: '--ink-2' },
       { name: 'keyblock', head: hexToRgb('#1c1b1a'), lift: '--ink-2' },

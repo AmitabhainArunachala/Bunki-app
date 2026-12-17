@@ -1253,6 +1253,10 @@ html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero
 /* no code-made grain anywhere: the paper is real or it is flat */
 html[data-live-depth='1'] :is(body:not([data-view='drift']), body[data-view='drift'] #sheet) { --dp-fibre: none; }
 
+/* bare stock under every print: paper is multiplied over it, so anything but white tints the page below the plate and
+   draws a hard edge where the plate ends */
+html[data-live-depth='1'] { --print-bare: white; }
+
 /* =====================================================================================
    1 · 藍 (the default look): a woodblock sky over aged paper
    ===================================================================================== */
@@ -1374,7 +1378,7 @@ html[data-live-depth='1'][data-cover]:not(#\#):is(:not([data-theme]), [data-them
     linear-gradient(var(--print-paper), var(--print-paper)),
     url('print/bokashi-block.webp') 50% var(--print-top, 44px) / max(100%, 1500px) auto no-repeat,
     linear-gradient(180deg, var(--cover-a) 0, var(--cover-a) 16%, var(--cover-b) 78%) 50% var(--print-top, 44px) / max(100%, 1500px) calc(max(100vw, 1500px) * 0.34) no-repeat,
-    white;
+    var(--print-bare);
   background-blend-mode: multiply, screen, normal;
 }
 
@@ -1453,15 +1457,15 @@ html[data-live-depth='1'][data-sky-ink]:not(#\#):is(:not([data-theme]), [data-th
    ===================================================================================== */
 html[data-live-depth='1'][data-theme='shu'] :is(body:not([data-view='drift']), body[data-view='drift'] #sheet) {
   --print-paper: #faf6ec; --print-white: #fffdf6; --print-deep: #2b2620;
-  --sky-a: #8e150e; --sky-b: #cc5438;
+  --sky-a: color-mix(in srgb, var(--red) 78%, var(--zen-stage-deep)); --sky-b: color-mix(in srgb, var(--red) 80%, var(--ground-0));
 }
 html[data-live-depth='1'][data-theme='akafuji'] :is(body:not([data-view='drift']), body[data-view='drift'] #sheet) {
   --print-paper: #f6e8d4; --print-white: #fff6e6; --print-deep: #2a1a12;
-  --sky-a: #1c3d6b; --sky-b: #5a86ae;
+  --sky-a: color-mix(in srgb, var(--ai) 71%, var(--zen-stage-deep)); --sky-b: color-mix(in srgb, var(--ai) 73%, var(--ground-0));
 }
 html[data-live-depth='1'][data-theme='iwa'] :is(body:not([data-view='drift']), body[data-view='drift'] #sheet) {
   --print-paper: #e6bd92; --print-white: #fbeed8; --print-deep: #24140a;
-  --sky-a: #3f2412; --sky-b: #8b5a2e;
+  --sky-a: color-mix(in srgb, var(--ink) 89%, var(--zen-glow)); --sky-b: color-mix(in srgb, var(--ink) 40%, var(--zen-accent));
 }
 html[data-live-depth='1'][data-theme='keyblock'] :is(body:not([data-view='drift']), body[data-view='drift'] #sheet) {
   --print-paper: #f6f0df; --print-white: #f6f0df; --print-deep: #26221c;
@@ -1478,7 +1482,7 @@ html[data-live-depth='1']:not(#\#):is([data-theme='shu'], [data-theme='akafuji']
     linear-gradient(var(--print-paper), var(--print-paper)),
     url('print/bokashi-block.webp') 50% var(--print-top, 44px) / max(100%, 1500px) auto no-repeat,
     linear-gradient(var(--sky-a), var(--sky-a)) 50% var(--print-top, 44px) / max(100%, 1500px) calc(max(100vw, 1500px) * 0.34) no-repeat,
-    white;
+    var(--print-bare);
   background-blend-mode: multiply, screen, normal;
 }
 html[data-live-depth='1']:not(#\#):is([data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa']) #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph)) {
@@ -1486,7 +1490,7 @@ html[data-live-depth='1']:not(#\#):is([data-theme='shu'], [data-theme='akafuji']
     linear-gradient(var(--print-paper), var(--print-paper)) local,
     url('print/bokashi-block.webp') 50% 0 / max(100%, 1500px) auto no-repeat local,
     linear-gradient(var(--sky-a), var(--sky-a)) 50% 0 / max(100%, 1500px) calc(max(100vw, 1500px) * 0.34) no-repeat local,
-    white;
+    var(--print-bare);
   background-blend-mode: multiply, screen, normal;
 }
 /* 板: the frame line of the block round the window, and pages held by a key line instead of a shadow */
@@ -1523,7 +1527,7 @@ html[data-live-depth='1'][data-sky-ink]:not(#\#):is([data-theme='shu'], [data-th
     linear-gradient(var(--print-paper), var(--print-paper)),
     url('print/bokashi-block.webp') 50% 0 / max(100%, 1500px) auto no-repeat,
     linear-gradient(var(--sky-a), var(--sky-a)) 50% 0 / max(100%, 1500px) calc(max(100vw, 1500px) * 0.34) no-repeat,
-    white;
+    var(--print-bare);
   background-blend-mode: multiply, screen, normal;
 }
 
@@ -1539,7 +1543,7 @@ html[data-live-depth='1']:not(#\#)[data-theme='rokusho'] body:not([data-view='dr
   --print-line: var(--ink);
   background: /* bokashi: urushi — black lacquer night ground — depth */
     linear-gradient(180deg, transparent 0, color-mix(in srgb, var(--zen-stage-deep) 40%, transparent) 50%, color-mix(in srgb, var(--zen-stage-deep) 82%, transparent) 100%),
-    linear-gradient(#1c1712, #1c1712),
+    linear-gradient(color-mix(in srgb, var(--ground) 64%, var(--ground-0)), color-mix(in srgb, var(--ground) 64%, var(--ground-0))),
     url('print/konshi.webp') 50% 0 / cover no-repeat,
     var(--ground);
   background-blend-mode: normal, color, normal;
@@ -1548,7 +1552,7 @@ html[data-live-depth='1'][data-theme='rokusho'] :is(body:not([data-view='drift']
 html[data-live-depth='1']:not(#\#)[data-theme='nami'] body:not([data-view='drift'])::before {
   background: /* bokashi: urushi — deep sea night ground — depth */
     linear-gradient(180deg, color-mix(in srgb, var(--zen-stage-deep) 55%, transparent) 0, transparent 34%, color-mix(in srgb, var(--zen-stage) 60%, transparent) 100%),
-    linear-gradient(#1d4f86, #1d4f86),
+    linear-gradient(var(--ground-0), var(--ground-0)),
     url('print/konshi.webp') 50% 0 / cover no-repeat,
     var(--ground);
   background-blend-mode: normal, color, normal;
@@ -1558,7 +1562,7 @@ html[data-live-depth='1']:not(#\#)[data-theme='hakuu'] body:not([data-view='drif
   background: /* bokashi: urushi — storm paper night ground — depth */
     url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 300'><path d='M168 0 L104 86 L140 96 L72 178 L112 190 L34 300' fill='none' stroke='%23d9a93f' stroke-width='2.4' stroke-linejoin='miter' stroke-linecap='square'/></svg>") right 4% bottom 84px / 150px auto no-repeat,
     linear-gradient(180deg, color-mix(in srgb, var(--zen-stage-deep) 60%, transparent) 0, transparent 40%, color-mix(in srgb, var(--zen-stage) 70%, transparent) 100%),
-    linear-gradient(#2a2015, #2a2015),
+    linear-gradient(color-mix(in srgb, var(--ground) 96%, var(--red)), color-mix(in srgb, var(--ground) 96%, var(--red))),
     url('print/konshi.webp') 50% 0 / cover no-repeat,
     var(--ground);
   background-blend-mode: normal, normal, color, normal;
@@ -1759,7 +1763,7 @@ html[data-live-depth='1']:not(#\#)[data-theme='yoru'] #sheet:is(:has(> h2.headwo
 html[data-live-depth='1']:not(#\#)[data-theme='rokusho'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) {
   background: /* bokashi: urushi — lacquer sheet ground — depth */
     linear-gradient(180deg, transparent 0, color-mix(in srgb, var(--zen-stage-deep) 40%, transparent) 50%, color-mix(in srgb, var(--zen-stage-deep) 82%, transparent) 100%),
-    linear-gradient(#1c1712, #1c1712),
+    linear-gradient(color-mix(in srgb, var(--ground) 64%, var(--ground-0)), color-mix(in srgb, var(--ground) 64%, var(--ground-0))),
     url('print/konshi.webp') 50% 0 / cover no-repeat,
     var(--ground);
   background-blend-mode: normal, color, normal;
@@ -1767,7 +1771,7 @@ html[data-live-depth='1']:not(#\#)[data-theme='rokusho'] #sheet:is(:has(> h2.hea
 html[data-live-depth='1']:not(#\#)[data-theme='nami'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) {
   background: /* bokashi: urushi — deep sea sheet ground — depth */
     linear-gradient(180deg, color-mix(in srgb, var(--zen-stage-deep) 55%, transparent) 0, transparent 34%, color-mix(in srgb, var(--zen-stage) 60%, transparent) 100%),
-    linear-gradient(#1d4f86, #1d4f86),
+    linear-gradient(var(--ground-0), var(--ground-0)),
     url('print/konshi.webp') 50% 0 / cover no-repeat,
     var(--ground);
   background-blend-mode: normal, color, normal;
@@ -1775,7 +1779,7 @@ html[data-live-depth='1']:not(#\#)[data-theme='nami'] #sheet:is(:has(> h2.headwo
 html[data-live-depth='1']:not(#\#)[data-theme='hakuu'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) {
   background: /* bokashi: urushi — storm sheet ground — depth */
     linear-gradient(180deg, color-mix(in srgb, var(--zen-stage-deep) 60%, transparent) 0, transparent 40%, color-mix(in srgb, var(--zen-stage) 70%, transparent) 100%),
-    linear-gradient(#2a2015, #2a2015),
+    linear-gradient(color-mix(in srgb, var(--ground) 96%, var(--red)), color-mix(in srgb, var(--ground) 96%, var(--red))),
     url('print/konshi.webp') 50% 0 / cover no-repeat,
     var(--ground);
   background-blend-mode: normal, color, normal;
@@ -1943,7 +1947,7 @@ html[data-live-depth='1'][data-cover]:not(#\#)[data-theme='shu'][data-room='read
     linear-gradient(var(--print-paper), var(--print-paper)),
     url('print/bokashi-block.webp') 50% var(--print-top, 44px) / max(100%, 1500px) auto no-repeat,
     linear-gradient(180deg, color-mix(in srgb, var(--cover-a) 22%, var(--sky-a)) 0%, color-mix(in srgb, var(--cover-b) 45%, var(--sky-b)) 100%) 50% var(--print-top, 44px) / max(100%, 1500px) calc(max(100vw, 1500px) * 0.34) no-repeat,
-    white;
+    var(--print-bare);
   background-blend-mode: multiply, screen, normal;
 }
 
@@ -2075,7 +2079,7 @@ html[data-live-depth='1']:not(#\#) #sheet .hero:has(> .hero-glyph) ~ dl.kv dt { 
    lower edge runs out into the paper as a printer's gradation does. Day looks; the night looks follow.
    ===================================================================================== */
 html[data-live-depth='1']:is(:not([data-theme]), [data-theme=''], [data-theme='hokusai']) { --head-ink: #14305a; }
-html[data-live-depth='1'][data-theme='sumi'] { --head-ink: color-mix(in srgb, var(--ink) 75%, var(--ai)); }
+html[data-live-depth='1'][data-theme='sumi'] { --head-ink: color-mix(in srgb, var(--ink) 88%, var(--ai)); }
 html[data-live-depth='1'][data-theme='shu'] { --head-ink: #2f241f; }
 html[data-live-depth='1'][data-theme='akafuji'] { --head-ink: #1b3355; }
 html[data-live-depth='1'][data-theme='iwa'] { --head-ink: #3a2415; }
