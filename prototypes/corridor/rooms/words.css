@@ -1539,3 +1539,236 @@ html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page-results .n
   line-break: strict;
 }
 .search-page-results .nsr-stack { flex: 1 1 9em; }
+
+/* The marked word, the sentence and its glosses share one ruled leaf.
+   Keep the sentence itself directly on the sheet for the reader and its voice control. */
+#sheet:has(> p.sent-reader) {
+  --sent-edge: clamp(10px, calc(50vw - 444px), 32px);
+  --sent-stock: color-mix(in srgb, var(--ground) 88%, var(--color-surface));
+  --sent-pin: color-mix(in srgb, var(--text) 11%, var(--color-accent));
+  --sent-rule: color-mix(in srgb, var(--text) 27%, transparent);
+  --sent-line: minmax(0, 26fr) minmax(0, 25fr) minmax(0, 49fr) 18px;
+  --sent-gap: clamp(10px, 2vw, 20px);
+  --sent-inset: 4px;
+}
+html #sheet:has(> p.sent-reader) > :is(p.sent-reader, p.sent-reader-en, div.sent-keep)::before {
+  content: none;
+}
+#sheet:has(> p.sent-reader) > :is(.sent-focus, .sent-reader, .sent-reader-en, .preview-voice-note, .sent-hint, .sent-keep, .sent-home-row, .sent-columns, .sent-words, .entry-sources) {
+  margin: 0 calc(-1 * var(--sent-edge));
+  padding-inline: var(--sent-edge);
+  background: url('../print/washi-soft.webp') 0 0 / 3000px auto, var(--sent-stock);
+  background-blend-mode: multiply;
+  color: var(--text);
+  min-width: 0;
+}
+#sheet:has(> p.sent-reader) > .sent-focus {
+  margin-top: clamp(16px, 3.8vh, 40px);
+  padding-block: clamp(14px, 2.8vh, 28px) clamp(14px, 2.2vh, 24px);
+  border-top: 3px double var(--sent-pin);
+  border-bottom: 1px solid var(--sent-rule);
+}
+#sheet:has(> p.sent-reader) .sent-focus-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px clamp(16px, 3vw, 44px);
+  width: 100%;
+  min-height: 52px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  text-align: start;
+  color: inherit;
+}
+#sheet:has(> p.sent-reader) .sent-focus-word {
+  flex: none;
+  font: 600 clamp(44px, 6vw, 76px)/1.22 var(--font-display, var(--serif));
+  letter-spacing: .035em;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+  max-width: 60%;
+}
+#sheet:has(> p.sent-reader) .sent-focus-notes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#sheet:has(> p.sent-reader) .sent-focus-reading {
+  flex-basis: 100%;
+  font: 500 clamp(20px, 2vw, 26px)/1.42 var(--serif);
+  letter-spacing: .08em;
+}
+#sheet:has(> p.sent-reader) .sent-focus-meaning {
+  font: 500 clamp(18px, 1.8vw, 22px)/1.48 var(--sans);
+}
+#sheet:has(> p.sent-reader) .sent-focus-use {
+  color: var(--text-2);
+  font: 400 max(18px, var(--type-lead))/1.45 var(--sans);
+}
+#sheet:has(> p.sent-reader) .sent-focus-use::before {
+  content: '·';
+  margin-right: 12px;
+}
+#sheet:has(> p.sent-reader) .sent-focus-go {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-2);
+  font: 400 32px/1 var(--serif);
+}
+#sheet:has(> p.sent-reader) > p.sent-reader {
+  padding-block: clamp(12px, 2.4vh, 26px) 4px;
+  font: 500 max(28px, var(--type-reading), clamp(28px, 3.2vw, 44px))/1.82 var(--serif);
+  line-break: strict;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+#sheet:has(> p.sent-reader) > p.sent-reader .tok {
+  font-size: inherit;
+  max-width: 100%;
+  white-space: normal;
+}
+#sheet:has(> p.sent-reader) > p.sent-reader-en {
+  padding-block: 2px 8px;
+  color: var(--text);
+  font: 400 clamp(19px, 1.85vw, 25px)/1.56 var(--sans);
+  text-wrap: pretty;
+}
+#sheet:has(> p.sent-reader) > p.preview-voice-note {
+  padding-block: 4px;
+  color: var(--text-2);
+  font: 400 max(16px, var(--type-control))/1.5 var(--sans);
+  overflow-wrap: anywhere;
+}
+#sheet:has(> p.sent-reader) > .sent-hint {
+  padding-block: 6px clamp(18px, 3.2vh, 32px);
+  color: var(--text-2);
+  font: 400 max(16px, var(--type-control))/1.6 var(--sans);
+}
+#sheet:has(> p.sent-reader) > .sent-columns,
+#sheet:has(> p.sent-reader) .sent-words > :is(.sent-word, .sent-word-info) {
+  display: grid;
+  grid-template-columns: var(--sent-line);
+  column-gap: var(--sent-gap);
+  align-items: center;
+  text-align: start;
+}
+#sheet:has(> p.sent-reader) > .sent-columns {
+  padding-block: 10px;
+  padding-inline: calc(var(--sent-edge) + var(--sent-inset));
+  border-block: 1px solid var(--sent-rule);
+  color: var(--text-2);
+  font: 600 max(16px, var(--type-control))/1.45 var(--sans);
+}
+#sheet:has(> p.sent-reader) > .sent-words {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+#sheet:has(> p.sent-reader) .sent-words > :is(.sent-word, .sent-word-info) {
+  min-height: 68px;
+  padding: 12px var(--sent-inset);
+  row-gap: 0;
+  border-bottom: 1px solid var(--hairline);
+}
+#sheet:has(> p.sent-reader) .sent-word-ja {
+  font: 600 max(var(--type-lead), clamp(22px, 2vw, 27px))/1.4 var(--serif);
+}
+#sheet:has(> p.sent-reader) .sent-word-read {
+  font: 500 clamp(18px, 1.6vw, 21px)/1.45 var(--serif);
+}
+#sheet:has(> p.sent-reader) .sent-words .sent-word-en {
+  font: 400 max(var(--type-lead), clamp(18px, 1.4vw, 20px))/1.46 var(--sans);
+}
+#sheet:has(> p.sent-reader) .sent-words .row-go {
+  color: var(--text-2);
+  font: 400 24px/1 var(--serif);
+}
+#sheet:has(> p.sent-reader) :is(button.sent-focus-entry, button.sent-word):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#sheet:has(> p.sent-reader) :is(button.sent-focus-entry, button.sent-word):active {
+  background-color: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+#sheet:has(> p.sent-reader) > .entry-sources {
+  padding-block: 16px 24px;
+  border-top: none;
+}
+@media (hover: hover) {
+  #sheet:has(> p.sent-reader) :is(button.sent-focus-entry, button.sent-word):hover {
+    background-color: color-mix(in srgb, var(--text) 6%, transparent);
+  }
+}
+@media (max-width: 600px) {
+  #sheet:has(> p.sent-reader) {
+    --sent-line: minmax(0, 45fr) minmax(0, 55fr) 12px;
+    --sent-inset: 1px;
+  }
+  #sheet:has(> p.sent-reader) > .sent-focus {
+    margin-top: 8px;
+    padding-block: 12px;
+  }
+  #sheet:has(> p.sent-reader) .sent-focus-entry {
+    gap: 10px 14px;
+  }
+  #sheet:has(> p.sent-reader) .sent-focus-word {
+    font-size: clamp(38px, 11.3vw, 56px);
+    max-width: 48%;
+  }
+  #sheet:has(> p.sent-reader) .sent-focus-entry[data-wide] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 4px;
+  }
+  #sheet:has(> p.sent-reader) .sent-focus-entry[data-wide] .sent-focus-word {
+    max-width: 100%;
+    text-wrap: balance;
+  }
+  #sheet:has(> p.sent-reader) .sent-focus-entry[data-wide] .sent-focus-go {
+    grid-area: 1 / 2 / span 2;
+  }
+  #sheet:has(> p.sent-reader) .sent-focus-notes {
+    gap: 0 7px;
+  }
+  #sheet:has(> p.sent-reader) .sent-focus-use::before {
+    margin-right: 6px;
+  }
+  #sheet:has(> p.sent-reader) > p.sent-reader {
+    padding-block: 10px 0;
+    line-height: 1.76;
+  }
+  #sheet:has(> p.sent-reader) > .sent-hint {
+    padding-block: 2px 16px;
+  }
+  #sheet:has(> p.sent-reader) > .sent-columns {
+    display: flex;
+    gap: 0;
+    padding-block: 8px;
+  }
+  #sheet:has(> p.sent-reader) :is(.sent-col-word, .sent-col-read) {
+    flex: none;
+  }
+  #sheet:has(> p.sent-reader) .sent-col-read::before {
+    content: '/';
+    margin-inline: 4px;
+  }
+  #sheet:has(> p.sent-reader) .sent-col-meaning {
+    margin-left: auto;
+    padding-inline-start: 5px;
+    flex-basis: calc(55% + 9px);
+  }
+  #sheet:has(> p.sent-reader) .sent-words > :is(.sent-word, .sent-word-info) {
+    min-height: 56px;
+    padding-block: 10px;
+  }
+}
+@media (forced-colors: active) {
+  #sheet:has(> p.sent-reader) :is(.sent-focus-word, .sent-word-ja[data-sentence-target]) {
+    text-decoration: underline;
+  }
+}

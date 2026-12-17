@@ -27,6 +27,10 @@ function el(tag, className = '', text = '') {
       for (const item of items) if (typeof item === 'object') parents.set(item, children);
       children.push(...items);
     },
+    replaceChildren(...items) {
+      children.length = 0;
+      this.append(...items);
+    },
     replaceWith(other) {
       const siblings = parents.get(this);
       assert(siblings?.includes(this));
@@ -56,10 +60,21 @@ const noun = (s, r) => word(s, s, r);
 
 function draw(
   tokens,
-  { article = false, ja = false, dict = {}, pending, lead, door, target, targetOffset } = {},
+  {
+    article = false,
+    ja = false,
+    dict = {},
+    pending,
+    lead,
+    door,
+    target,
+    targetOffset,
+    entries = [],
+  } = {},
 ) {
   const passage = { id: 'a', tokens };
   const root = el('div');
+  const focus = el('h2', 'sent-focus');
   const known = {
     免許: { r: 'めんきょ', m: ['license'] },
     証: { r: 'あかし', m: ['proof'] },
@@ -85,14 +100,32 @@ function draw(
       id: token.b,
       from: { passage: p.id, index },
     }),
-    D: { passages: [passage], dict: known },
+    D: { passages: [passage], dict: known, dictionaryByForm: new Map(entries) },
     PARTICLES: [
       { p: 'を', r: 'を', role: 'direct object', roleJa: '対格', id: 'wo' },
       { p: 'は', r: 'わ', role: 'topic', roleJa: '主題', id: 'wa' },
-      { p: 'で', r: 'で', role: 'place-of-action · means', roleJa: '動作場所・手段', id: 'de' },
+      {
+        p: 'で',
+        r: 'で',
+        role: 'place-of-action · means',
+        roleJa: '動作場所・手段',
+        id: 'de',
+      },
       { p: 'が', r: 'が', role: 'subject', roleJa: '主格', id: 'ga' },
-      { p: 'の', r: 'の', role: 'of · belonging', roleJa: '連体・所有', id: 'no' },
-      { p: 'か', r: 'か', role: 'question · or', roleJa: '疑問・選択', id: 'ka' },
+      {
+        p: 'の',
+        r: 'の',
+        role: 'of · belonging',
+        roleJa: '連体・所有',
+        id: 'no',
+      },
+      {
+        p: 'か',
+        r: 'か',
+        role: 'question · or',
+        roleJa: '疑問・選択',
+        id: 'ka',
+      },
     ],
     readingToken: (t) =>
       door?.(t) || (t.b !== t.s && known[t.b] ? { ...t, s: t.b, r: known[t.b].r } : t),
@@ -102,15 +135,19 @@ function draw(
     ensureDictionaryRowsForForm: pending || (() => Promise.resolve([])),
     go: (n, opts) => clicked.push({ n, opts }),
   };
-  vm.runInNewContext(render + '; renderSentenceWords', environment)(root, {
-    tokens,
-    passage: article ? 'a' : null,
-    start: 12,
-    target,
-    targetOffset,
-  });
+  vm.runInNewContext(render + '; renderSentenceWords', environment)(
+    root,
+    {
+      tokens,
+      passage: article ? 'a' : null,
+      start: 12,
+      target,
+      targetOffset,
+    },
+    focus,
+  );
   const rows = withClass(root, 'sent-words')[0]?.children || [];
-  return { rows, clicked, root };
+  return { rows, clicked, root, focus };
 }
 
 test('exact surfaces, polite form and particle retain their own dictionary doors', () => {
@@ -162,7 +199,9 @@ test('the license compound requires the combined reading and a real dictionary e
   assert.equal(clicked[1].n.id, 'できる');
   assert.equal(clicked[1].n.reading, 'できる');
   assert.equal(text(rows[3], 'sent-word-read') || '', '');
-  const other = draw(tokens, { dict: { 免許証: { r: 'あかし', m: ['unrelated'] } } });
+  const other = draw(tokens, {
+    dict: { 免許証: { r: 'あかし', m: ['unrelated'] } },
+  });
   assert.deepEqual(other.rows.slice(0, 2).map(surface), ['免許', '証']);
   assert.doesNotMatch(other.root.textContent, /unrelated|proof/u);
 });
@@ -249,7 +288,11 @@ test('a target keeps its own identity and no missing reading is reconstructed', 
 test('quantities and counters retain the printed number without a made-up pronunciation', () => {
   const { rows } = draw(
     [word('２', '２', '', '名詞', false), word('枚', '枚', 'まい', '接尾辞', false), quote],
-    { dict: { 枚: { r: 'まい', p: 'counter', m: ['counter for flat objects'] } } },
+    {
+      dict: {
+        枚: { r: 'まい', p: 'counter', m: ['counter for flat objects'] },
+      },
+    },
   );
   assert.deepEqual(rows.map(surface), ['２', '枚']);
   assert.equal(rows[0].click, undefined);
@@ -358,7 +401,10 @@ test('a number and a name get plain information even without a verified dictiona
 test('a highlighted occurrence stays at its position and opens with its reading and sense', () => {
   const one = noun('拝見', 'はいけん'),
     two = { ...one, seq: 20, sense: { seq: 20, k: 1 } };
-  const { rows, clicked } = draw([one, particle('か'), two], { target: '拝見', targetOffset: 2 });
+  const { rows, clicked } = draw([one, particle('か'), two], {
+    target: '拝見',
+    targetOffset: 2,
+  });
   const marked = rows.filter((r) => Object.hasOwn(r.children[0].dataset, 'sentenceTarget'));
   assert.deepEqual(marked, [rows[2]]);
   assert.match(rows[1].textContent, /\bor\b/u);
@@ -390,4 +436,85 @@ test('an attested written request keeps its own meaning and entry', () => {
   assert.equal(clicked[0].n.id, 'ください');
   const selected = draw([req], { dict: entries, target: 'くださる' });
   assert.equal(selected.rows[0].dataset.word, 'くださる');
+});
+
+const indexed = (head, reading, tags, seq = '1') => {
+  const row = [seq, head, reading];
+  row[12] = tags.map((list, i) => [i, i + 1, list, [], []]);
+  return row;
+};
+
+test('the heading shows the exact word, reading and attested register and opens the same entry', () => {
+  const target = '拝見';
+  const entries = [[target, [indexed(target, 'はいけん', [['hum', 'pol']])]]];
+  const { rows, focus, clicked } = draw(
+    [noun('搭乗', 'とうじょう'), particle('を'), noun(target, 'はいけん'), ...shimasu],
+    { target, entries },
+  );
+  assert.equal(text(focus, 'sent-focus-word'), target);
+  assert.equal(text(focus, 'sent-focus-reading'), 'はいけん');
+  assert.match(focus.textContent, /seeing/u);
+  assert.match(focus.textContent, /humble/iu);
+  const heading = withClass(focus, 'sent-focus-entry')[0];
+  assert.equal(heading.tag, 'button');
+  heading.click();
+  rows[2].click();
+  assert.deepEqual(clicked[0].n, clicked[1].n);
+  assert.equal(clicked[0].opts.invoker, heading);
+  assert.match(
+    draw([noun(target, 'はいけん')], { target, entries, ja: true }).focus.textContent,
+    /謙譲/u,
+  );
+});
+
+test('a contextual register never crosses a spelling, reading, sense boundary or ambiguous entry', () => {
+  const target = '拝見';
+  const correct = indexed(target, 'はいけん', [['hum']]);
+  for (const list of [
+    [indexed('別の語', 'はいけん', [['hum']])],
+    [indexed(target, 'べつ', [['hum']])],
+    [indexed(target, 'はいけん', [['hum'], []])],
+    [correct, indexed(target, 'はいけん', [[]], '2')],
+  ]) {
+    const { focus } = draw([noun(target, 'はいけん')], {
+      target,
+      entries: [[target, list]],
+    });
+    assert.match(focus.textContent, /seeing/u);
+    assert.doesNotMatch(focus.textContent, /humble/iu);
+  }
+});
+
+test('the focused position leads in the exact inflected form, not the first matching lemma', () => {
+  const { focus, clicked } = draw(
+    [
+      word('書く', '書く', 'かく', '動詞'),
+      particle('か'),
+      word('書き', '書く', 'かき', '動詞'),
+      masu,
+    ],
+    { target: '書く', targetOffset: 2, article: true },
+  );
+  assert.equal(text(focus, 'sent-focus-word'), '書きます');
+  assert.equal(text(focus, 'sent-focus-reading'), 'かきます');
+  withClass(focus, 'sent-focus-entry')[0].click();
+  assert.equal(clicked[0].n.from.index, 14);
+  assert.equal(clicked[0].n.id, '書く');
+});
+
+test('a non-entry heading stays readable without presenting a dead button', () => {
+  const { focus } = draw([word('泉', '泉', 'いずみ', '名詞', false)], {
+    target: '泉',
+  });
+  assert.equal(text(focus, 'sent-focus-word'), '泉');
+  assert.equal(text(focus, 'sent-focus-reading'), 'いずみ');
+  assert.equal(all(focus).filter((x) => x.tag === 'button').length, 0);
+  assert.doesNotMatch(focus.textContent, /›/u);
+  assert.equal(draw([noun('拝見', 'はいけん')]).focus.textContent, '');
+});
+
+test('the breakdown has visible column headings in both interface languages', () => {
+  const tokens = [noun('拝見', 'はいけん')];
+  assert.match(text(draw(tokens).root, 'sent-columns') || '', /reading.*meaning/iu);
+  assert.match(text(draw(tokens, { ja: true }).root, 'sent-columns') || '', /読み.*意味/u);
 });

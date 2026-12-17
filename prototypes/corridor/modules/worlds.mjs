@@ -1629,8 +1629,12 @@ function renderGrammarNode(sheet, node) {
 
 function renderSentenceNode(sheet, node) {
   if (node.familyExample) { renderFamilyExampleNode(sheet, node); return; }
-  sheet.append(withEn(el('p', 'eyebrow', '文'), 'one sentence, read closely', 'en-inline'));
+  // The title reuses the marked occurrence's lookup, never a separate surface search.
+  const focus = el('h2', 'sent-focus');
+  focus.hidden = true;
+  sheet.append(focus);
   const line = el('p', 'sent-reader');
+  line.lang = 'ja';
   // on its own page the sentence is ALL reader: the highlighted word keeps
   // its mark but joins the ladder like every neighbour
   renderSentenceTokens(line, node.tokens, {
@@ -1640,10 +1644,31 @@ function renderSentenceNode(sheet, node) {
     contextId: node.passage || 'bank',
     start: node.start,
   });
+  // The renderer already keeps punctuation with its last token. Keep a short final
+  // predicate intact too: a row of atomic tappable words cannot always balance around the speaker.
+  const end = line.lastChild;
+  if (end?.classList?.contains('kinsoku-glue') && /^[。！？?!]$/u.test(node.tokens.at(-1)?.s)) {
+    const last = node.tokens.length - 2;
+    let start = last;
+    while (start > 0 && ['助動詞', '助詞'].includes(node.tokens[start].p)) start--;
+    const tail = node.tokens.slice(start, last + 1);
+    if (start < last && ['動詞', '形容詞'].includes(tail[0].p) && tail.every((part) => part.s) &&
+        [...tail.map((part) => part.s).join('')].length <= 7 && end.firstChild?.dataset?.proseLabel === tail.at(-1).s) {
+      let item = end;
+      const preceding = [];
+      for (let j = tail.length - 2; j >= 0; j--) {
+        item = item.previousSibling;
+        if (item?.dataset?.proseLabel !== tail[j].s) break;
+        preceding.unshift(item);
+      }
+      if (preceding.length === tail.length - 1) end.prepend(...preceding);
+    }
+  }
   sheet.append(line);
   // its English, always: the bank's own, or the article's (its file may still be on the way)
   const home0 = node.passage ? D.passages.find((p) => p.id === node.passage) : null;
   const english = el('p', 'sent-reader-en', node.en || articleEnglish(home0, node.start, node.tokens.length));
+  english.lang = 'en';
   english.hidden = !english.textContent;
   sheet.append(english);
   if (!english.textContent && home0) {
@@ -1678,13 +1703,14 @@ function renderSentenceNode(sheet, node) {
     doorRow.append(door);
     sheet.append(doorRow);
   }
-  renderSentenceWords(sheet, node);
-  // the reader's ladder in one quiet line (the reader's own settings keep the long hint)
-  sheet.append(el('p', 'sent-hint', tx('語をタップ：読み、意味、項目の順。長押しで保存。', 'Tap a word: reading, meaning, entry. Hold to save.')));
+  const hint = el('p', 'sent-hint', tx('タップで読みと意味。長押しで保存。', 'Tap for reading and meaning. Hold to save.'));
+  hint.dataset.japaneseLookup = 'off';
+  sheet.append(hint);
+  renderSentenceWords(sheet, node, focus);
 }
 
 /** The surface and its pronunciation stay in sentence order. Only a verified entry gets a link. */
-function renderSentenceWords(sheet, node) {
+function renderSentenceWords(sheet, node, focus = null) {
   const tokens = node.tokens || [];
   const source = sentenceSource(tokens, node.passage, node.start);
   const p = source && D.passages.find((entry) => entry.id === source.passage);
@@ -1692,7 +1718,20 @@ function renderSentenceWords(sheet, node) {
   const lexical = (t) => /[\p{L}\p{N}]/u.test(t?.s || '');
   const selected = (t) => Number.isInteger(node.targetOffset)
     ? t === tokens[node.targetOffset] : Boolean(node.target && t.b === node.target);
+  const featured = focus && tokens.find(selected);
   const free = (t) => !p && !node.passage && !t.seq && !t.sense && !t.senseName && !selected(t) && t.s !== node.target;
+  // Only show a register supported by every sense of one matching dictionary entry.
+  // JMdict row 12 is the per-sense tag table, with usage codes at offset 2.
+  const register = (records, door) => {
+    const matches = records?.filter((row) => row[1] === door.b && row[2] === tokenReading(door) &&
+      (!door.seq || String(row[0]) === String(door.seq)));
+    if (matches?.length !== 1 || !matches[0][12]?.length) return '';
+    const shared = (tag) => matches[0][12].every((sense) => sense[2]?.includes(tag));
+    if (shared('hum')) return tx('謙譲語', 'humble');
+    if (shared('hon')) return tx('尊敬語', 'honorific');
+    if (shared('pol')) return tx('丁寧語', 'polite');
+    return '';
+  };
   // A noun in 〜でいっぱいだ means full of something. The adverb in 中でいっぱい虫に… is different.
   const filled = (at) => {
     const left = tokens[at - 1], noun = tokens[at], right = tokens[at + 1];
@@ -1769,7 +1808,51 @@ function renderSentenceWords(sheet, node) {
     const group = tokens.slice(index, i + 1);
     const surface = group.map((part) => part.s).join('');
     const reading = particle ? particle.r : group.every((part) => part.r) ? group.map((part) => part.r).join('') : '';
+    const showFocus = (lead, lemma, open) => {
+      const entry = el(open ? 'button' : 'span', 'sent-focus-entry');
+      if ([...surface].length > 3) entry.dataset.wide = '';
+      const word = el('span', 'sent-focus-word', surface);
+      word.lang = 'ja';
+      const notes = el('span', 'sent-focus-notes');
+      if (reading && reading !== surface) {
+        const sound = el('span', 'sent-focus-reading', reading);
+        sound.lang = 'ja';
+        notes.append(sound);
+      }
+      const meaning = el('span', 'sent-focus-meaning', lead);
+      meaning.lang = open && !particle ? 'en' : bi() ? 'en' : 'ja';
+      notes.append(meaning);
+      entry.append(word, notes);
+      if (open) {
+        entry.type = 'button';
+        entry.addEventListener('click', () => open(entry));
+        const arrow = el('span', 'sent-focus-go', '›');
+        arrow.setAttribute('aria-hidden', 'true');
+        entry.append(arrow);
+        if (!particle) {
+          const door = readingToken(identity);
+          const showRegister = (records) => {
+            const note = register(records, door);
+            if (note) {
+              const usage = el('span', 'sent-focus-use', note);
+              usage.lang = bi() ? 'en' : 'ja';
+              notes.append(usage);
+            }
+          };
+          const cached = D.dictionaryByForm?.get(lemma);
+          if (cached) showRegister(cached);
+          else if (D.dictionaryIndex) {
+            void ensureDictionaryRowsForForm(lemma).then((records) => {
+              if (entry.isConnected) showRegister(records);
+            }).catch(() => {});
+          }
+        }
+      }
+      focus.replaceChildren(entry);
+      focus.hidden = false;
+    };
     const makeRow = (lead, lemma, open) => {
+      if (featured && group.includes(featured)) showFocus(lead, lemma, open);
       const row = el(open ? 'button' : 'div', open ? 'entry-row sent-word' : 'entry-row sent-word-info');
       const word = el('span', 'sent-word-ja', surface);
       if (group.some(selected)) word.dataset.sentenceTarget = '';
@@ -1825,8 +1908,12 @@ function renderSentenceWords(sheet, node) {
     }
   }
   if (!rows.children.length) return;
-  const head = withEn(el('p', 'eyebrow', '語ごとに'), 'word by word', 'en-inline');
+  const head = el('h3', 'sent-columns');
+  head.append(el('span', 'sent-col-word', tx('ことば', 'Word')),
+    el('span', 'sent-col-read', tx('読み', 'Reading')),
+    el('span', 'sent-col-meaning', tx('意味・働き', 'Meaning & use')));
   head.dataset.sec = 'sentence-words';
+  head.dataset.japaneseLookup = 'off';
   sheet.append(head, rows);
 }
 
