@@ -4553,6 +4553,12 @@ body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > button.bar-gate::after
 .bar-gate svg { width: 18px; height: 18px; opacity: 0.86; transition: transform var(--motion-sheet) var(--ease-standard); }
 .bar-gate[aria-expanded='true'] svg { transform: rotate(90deg); }
 body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > .bar-gate + * { margin-left: auto; }
+/* A touch overlay scroll bar can steal the end of every pinned action row.
+   Leave native scrolling and keyboard navigation intact. Pointer users keep
+   their visible track. No loss of space or smaller targets on narrow phones. */
+@media (pointer: coarse) {
+  #sheet { scrollbar-width: none; }
+}
 body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take {
   box-sizing: border-box;
   flex: 0 1 auto;
