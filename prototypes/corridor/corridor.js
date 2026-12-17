@@ -36857,7 +36857,10 @@ function lensDoor(text, node, record) {
   const isFlagship = FLAGSHIP_LIVING.has(clean) && [...clean].length > 1;
   const hasKanji = [...clean].some((c) => D.kanji?.[c] || D.strokes?.[c]);
   if (!hasKanji && !isFlagship) return null;
-  const label = tx('版 この言葉を探る', '版 Explore this word');
+  const character = !node || node.t === 'kanji';
+  if (character && [...clean].length !== 1) return null;
+  if (node && (node.id == null || !['kanji','word'].includes(node.t) || (character && node.id !== clean))) return null;
+  const label = character ? tx('版 この漢字を探る', '版 Explore this kanji') : tx('版 この言葉を探る', '版 Explore this word');
   // the seal (版 / 景) is a span of its own so it keeps a legible size beside the small label (DESIGN-LAW §4.5); a
   // label written in kanji takes that size whole
   const [seal, ...rest] = label.split(' ');
@@ -36869,7 +36872,11 @@ function lensDoor(text, node, record) {
   door.type = 'button';
   door.dataset.lens = clean;
   door.dataset.livingWorld = clean;
-  livingWordDoors.set(door, selectedLivingWord(node, record, clean));
+  // A character may share its spelling with several words. Only word doors
+  // carry a lexical choice. Both kinds are bound to a real button and epoch.
+  livingWordDoors.set(door, character
+    ? Object.freeze({ kind: 'kanji', term: clean, epoch: recordEpoch })
+    : selectedLivingWord(node, record, clean));
   door.dataset.livingTier = isFlagship ? '2' : '1';
   return door;
 }
@@ -36883,7 +36890,7 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
     if (!word || word.term !== door.dataset.livingWorld) return;
     void import('./living-world/lw-modal.mjs').then((lw) => {
       if (!door.isConnected || word.epoch !== recordEpoch || livingWordDoors.get(door) !== word) return;
-      return lw.openLivingWorld({ text: word.term, word, opener: door, host: livingWorldHost() });
+      return lw.openLivingWorld({ text: word.term, word: word.kind === 'kanji' ? null : word, opener: door, host: livingWorldHost() });
     }).catch((err) => console.warn('living-world unavailable', err));
   });
   // Allow pinch-through dive events from the Sky into the Living World
