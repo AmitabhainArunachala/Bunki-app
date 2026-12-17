@@ -3,6 +3,7 @@ import { calendarSlots, calendarView, calendarPress, calendarMember } from './mo
 import { articleVocabulary } from './modules/article-vocabulary-host.mjs';
 import { createDeviceVoice, REASONS as DEVICE_VOICE_REASONS } from './device-voice.mjs';
 import { resolveKanjiContext } from './modules/kanji-context.mjs';
+import { resultDoor, findResultDoor, resultRow, presentResults, guardResultPress } from './modules/lookup-rows.mjs';
 import { createRadicalVisits, radicalIndexFor } from './modules/radical-room.mjs';
 import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, withBoxOpened, withListDropped, withListRenamed, withListUsed } from './modules/save-places.mjs';
 import { registerEnglishEditions, hasEnglishEdition, readingTitle, articleEnglish, sentenceEnglish } from './modules/reader-english.mjs';
@@ -5053,9 +5054,8 @@ function invokerKey(node) {
       targetKind: node.dataset.targetKind || 'word',
     };
   }
-  // a 銀河 search row has no id and dies with the bar; its index survives so
-  // the restored results can hand focus back to the row that was left
-  if (node.matches?.('.nav-search-row')) return { kind: 'nav-row', ix: node.dataset.ix || '0' };
+  // A late dictionary reply can change rank while a sheet is open.
+  if (node.matches?.('.nav-search-row')) return { kind: 'nav-row', key: resultDoor(node) };
   if (node.matches?.('#drift-layer [data-kept-key]')) return { kind: 'sky-kept', key: node.dataset.keptKey };
   if (node.matches?.('#drift-layer [data-article-id]')) return { kind: 'sky-article', id: node.dataset.articleId };
   if (node.id) return { kind: 'id', id: node.id };
@@ -5093,10 +5093,9 @@ function restoreDialogInvoker() {
         if (joined?.dataset.indexEnd && joined.dataset.targetKind === key.targetKind) target = joined;
       }
     } else if (key.kind === 'nav-row') {
-      // the deep tier may still be settling; the input is the honest fallback
-      target =
-        document.querySelector(`.nav-search-row[data-ix="${key.ix}"]`) ||
-        document.getElementById('nav-search-input');
+      const active = document.activeElement;
+      if (active && active !== document.body && active !== document.documentElement) return;
+      target = findResultDoor(document, key.key) || document.getElementById('nav-search-input');
     } else if (key.kind === 'sky-kept') {
       target = document.querySelector(`#drift-layer [data-kept-key="${CSS.escape(key.key)}"]`);
     } else if (key.kind === 'sky-article') {
@@ -5236,6 +5235,7 @@ addEventListener('keydown', event => {
     ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(event.key) && !control;
 }, { passive: true });
 addEventListener('scroll', () => {
+  if (ladderVisit?.readerGlide) checkReaderGlide();
   const visit = S.scaleVisit;
   if (!scaleReadingInput || !visit || visit.returnRequest || S.view !== 'reader' || S.stack.length ||
       visit.passageId !== S.passageId) return;
@@ -9576,12 +9576,60 @@ function clearWordLadder(visit = ladderVisit) {
   // Only the pending reader trip installs this observer; ordinary ladder visits have none.
   try { visit.ticketArrival?.(); } catch { /* an arrival observer cannot change ladder cleanup */ }
 }
+// A reader card may ask the article for space. Keep that move on its occurrence:
+// a redraw can clear the card's attributes, and the entry's Back builds a fresh card.
+// Once the reader moves, even an exact trip back to the seat no longer belongs to us.
+function releaseReaderGlide() {
+  const glide = ladderVisit?.readerGlide;
+  if (!glide || glide.released) return;
+  glide.released = true;
+  const card = standingSlip();
+  if (card?._kept?.anchor === ladderVisit.anchor) {
+    card._glideTo = null;
+    card._mayGlide = false;
+  }
+}
+function checkReaderGlide() {
+  const glide = ladderVisit?.readerGlide;
+  if (!glide || glide.released) return null;
+  const y = window.scrollY;
+  if (S.view !== 'reader' || S.stack.length || S.passageId !== glide.passage || recordEpoch !== glide.epoch ||
+      S.navigationDepartures !== glide.departures || ladderVisit.rung !== 'stage' ||
+      !ladderVisit.anchor.isConnected || miniAnchor !== ladderVisit.anchor ||
+      window.innerWidth !== glide.width || window.innerHeight !== glide.height ||
+      (scaleReadingInput && y !== glide.last) ||
+      y < Math.min(glide.last, glide.to) - 0.5 || y > Math.max(glide.last, glide.to) + 0.5) {
+    releaseReaderGlide();
+    return null;
+  }
+  glide.last = y;
+  return glide;
+}
 /** Folds the current rung; false when nothing visible folded, so the press reaches the layer below. A visit whose word
  * left with its surface (a deck card graded at the reading rung) is forgotten, not folded. */
 function foldWordLadder() {
   if (!ladderVisit) return false;
-  if (standingSlip()) removeMini();
-  else if (!ladderVisit.anchor.isConnected) {
+  if (standingSlip()) {
+    // Only Back or Escape folding the card itself can give back that space.
+    // A dive, a change of word and an outside press keep their own destination.
+    const anchor = ladderVisit.anchor;
+    const glide = ladderVisit.readerGlide && checkReaderGlide();
+    const restore = glide && Math.abs(window.scrollY - glide.to) <= 0.5;
+    removeMini();
+    if (restore) {
+      window.scrollTo({ top: glide.from, behavior: 'instant' });
+      S.readerScroll = window.scrollY;
+      // Back captured the open card's line for scale navigation. Only that
+      // same occurrence may now inherit the bare line's position.
+      const visit = S.scaleVisit;
+      if (visit?.origin === 'reader' && !visit.returnRequest && !visit.returnJob && visit.passageId === S.passageId &&
+          visit.recordEpoch === recordEpoch && scaleSource(visit) && readerTokenAtIndex(visit.index) === anchor &&
+          Number(anchor.dataset.indexEnd ?? visit.index) === visit.indexEnd) {
+        visit.scroll = window.scrollY;
+        visit.viewportY = scaleLineTop(anchor);
+      }
+    }
+  } else if (!ladderVisit.anchor.isConnected) {
     clearWordLadder();
     return false;
   } else clearWordLadder();
@@ -9598,10 +9646,11 @@ document.addEventListener('keydown', event => {
     return;
   }
   if (!ladderVisit || sealStrip || document.getElementById('vocabulary-list-popover') || document.getElementById('save-place-panel')) return;
-  const anchor = ladderVisit.anchor;
+  const { anchor, readerGlide } = ladderVisit;
   if (!foldWordLadder()) return;
   event.preventDefault();
   event.stopPropagation();
+  if (readerGlide?.released && anchor.isConnected) return focusProseWord(anchor, { preventScroll: true, reveal: false });
   if (anchor.isConnected) focusProseWord(anchor, { preventScroll: true });
 }, true);
 function activateWordLadder(anchor, options) {
@@ -9962,7 +10011,7 @@ function installProseWordRoving(block, selector = '.japanese-lookup-word') {
     const focus = (word, options = { preventScroll: true }) => {
       select(word);
       word?.focus(options);
-      if (options.preventScroll !== false) word?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (options.preventScroll !== false && options.reveal !== false) word?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     };
     rover.focus = focus;
     rover.retire = retire;
@@ -12448,6 +12497,7 @@ function placeFloating(card, r) {
   // going to stand that much further on, and the seat is chosen for where it stops, never for where it passes
   const startScroll = scroller === 'window' ? window.scrollY : 0;
   let inflight = 0;
+  if (scroller === 'window' && ladderVisit?.anchor === anchor && ladderVisit.readerGlide) checkReaderGlide();
   if (scroller === 'window' && card._glideTo != null) {
     inflight = card._glideTo - startScroll;
     if (Math.abs(inflight) < 0.5) { card._glideTo = null; inflight = 0; }
@@ -12508,6 +12558,12 @@ function placeFloating(card, r) {
         // the page's text glides (at once under reduced motion); the card already stands where the text is going
         if (scroller === 'window') {
           card._glideTo = startScroll + shift + glided;
+          if (S.view === 'reader' && !S.stack.length && ladderVisit?.anchor === anchor &&
+              ladderVisit.rung === 'stage' && anchor.matches('#reader .tok[data-index]')) {
+            const glide = ladderVisit.readerGlide ??= { from: startScroll, last: startScroll, passage: S.passageId,
+              epoch: recordEpoch, departures: S.navigationDepartures, width: window.innerWidth, height: window.innerHeight };
+            glide.to = card._glideTo;
+          }
           window.scrollTo({ top: card._glideTo, behavior: pageCutAllowed() ? 'smooth' : 'instant' });
         } else {
           // a page's own scroller moves at once (its card is on the glass and follows that page's scroll): the seat follows
@@ -35522,6 +35578,44 @@ window.addEventListener('pointerup', settleWordSheetGesture, { capture: true, pa
 window.addEventListener('pointercancel', settleWordSheetGesture, { capture: true, passive: true });
 window.addEventListener('blur', () => settleWordSheetGesture());
 
+// A second redraw can replace the mounted sheet before its focus microtask.
+// Carry the one pending glyph only within that exact stack object and mount.
+const wordGlyphMounts = new WeakMap();
+function carryMountedWordGlyph() {
+  if (S.strokes || S.sheetReturnFocus || S.sheetFocus || S.sheetActionFocus ||
+      S.stack.at(-1)?.t !== 'word') return;
+  const sheet = document.getElementById('sheet'), mount = wordGlyphMounts.get(sheet);
+  if (!mount || mount.node !== S.stack.at(-1)) return;
+  const active = document.activeElement;
+  const anchor = active === document.body ? mount.pending :
+    sheet.contains(active) && active?.dataset?.wordGlyphAnchor;
+  if (!anchor) return;
+  S.sheetActionFocus = { wordGlyphAnchor: anchor };
+  S.sheetScrollRestore ??= sheet.scrollTop;
+}
+
+// The sticky study strip consumes actual space, variable with type and locale.
+// Do not move the viewport or a sheet that the user has already left.
+function exposeWordGlyph(sheet, node, button) {
+  if (!button?.dataset?.wordGlyphAnchor) return;
+  requestAnimationFrame(() => {
+    if (!button.isConnected || document.activeElement !== button || S.stack.at(-1) !== node ||
+        !sheet.contains(button) || sheet.closest('[inert],[hidden]')) return;
+    const rect = sheet.getBoundingClientRect(), r = button.getBoundingClientRect();
+    const bar = sheet.querySelector(':scope > .sheet-bar')?.getBoundingClientRect();
+    const thread = sheet.querySelector(':scope > .scale-thread')?.getBoundingClientRect();
+    const foot = sheet.querySelector(':scope > [data-word-sheet-footer]')?.getBoundingClientRect();
+    const top = Math.max(0, rect.top, bar?.bottom || 0, thread?.bottom || 0) + 4;
+    const bottom = Math.min(innerHeight, rect.bottom, foot?.height ? foot.top : Infinity) - 4;
+    const room = bottom - top;
+    if (room < 1) return;
+    // Leave room for one more line when this is still a pending answer.
+    const clearance = sheet.querySelector('.dictionary-opening') ? Math.min(48, Math.max(0, (room-r.height)/2)) : 0;
+    if (r.top >= top + clearance && r.bottom <= bottom - clearance) return;
+    sheet.scrollTop += r.height > room ? r.top - top : (r.top + r.bottom - top - bottom) / 2;
+  });
+}
+
 function refreshWordSheet(node, { actionFocusOverride = null } = {}) {
   // G1 · a page built ahead and not yet shown is built again with what arrived, at idle
   if (pagePrebuilt?.node === node) {
@@ -35530,7 +35624,11 @@ function refreshWordSheet(node, { actionFocusOverride = null } = {}) {
     schedulePagePrebuild(node, anchor);
     return;
   }
-  if (S.stack[S.stack.length - 1] !== node) return;
+  if (S.stack[S.stack.length - 1] !== node) {
+    // If the result arrived beneath a child, Back must rebuild this page.
+    if (node?.t === 'word') keptPages.delete(node);
+    return;
+  }
   const pendingStudy = typeof document !== 'undefined' && document.getElementById?.('word-study-pinned')?.bunkiPinnedVisit;
   if (typeof pendingStudy === 'function' && Object.isFrozen(pendingStudy) && pendingStudy(node) === true) return;
   if (wordSheetGesture?.node === node) {
@@ -39407,6 +39505,7 @@ function composePage(node, path) {
     renderTeacherDoor(keepSlot || sheet, { ...capNode, sourceContext: node.sourceContext }, { quoted: !keepSlot });
   if (keepSlot && !keepSlot.childElementCount) keepSlot.remove();
   if (!node.familyExample) renderEncounterTrail(sheet, node);
+  if (node.t === 'word') sheet.addEventListener('focusin', e => exposeWordGlyph(sheet, node, e.target));
   // reading position survives the doors: the sheet remembers where each
   // stack entry was scrolled and restores it when that entry returns —
   // back no longer teleports a ~2,700px entry to its top (P1, review).
@@ -39504,7 +39603,7 @@ function mountPageEffects(sheet, node) {
   reconcileSheetActionLines(sheet);
   // reading position survives the doors: Back hands a ~2,700px entry its place, never its top (P1, review)
   const savedSheetScroll = node.sheetScroll || 0;
-  if (savedSheetScroll) {
+  if (savedSheetScroll && S.sheetScrollRestore == null && !S.strokes) {
     sheet.scrollTop = savedSheetScroll;
     requestAnimationFrame(() => {
       if (sheet.isConnected && S.stack[S.stack.length - 1] === node) sheet.scrollTop = savedSheetScroll;
@@ -39520,6 +39619,9 @@ function mountPageEffects(sheet, node) {
   const focusId = S.sheetFocus;
   const actionFocus = S.sheetActionFocus;
   const returnFocus = S.sheetReturnFocus;
+  const mount = node.t === 'word' ? { node, pending: actionFocus?.wordGlyphAnchor || returnFocus?.wordGlyphAnchor || null } : null;
+  if (mount) wordGlyphMounts.set(sheet, mount);
+  const priorFocus = document.activeElement;
   S.sheetFocus = null;
   S.sheetActionFocus = null;
   S.sheetReturnFocus = null;
@@ -39571,6 +39673,12 @@ function mountPageEffects(sheet, node) {
   };
   queueMicrotask(() => {
     if (!sheet.isConnected) return;
+    if (mount) {
+      if (wordGlyphMounts.get(sheet) !== mount || S.stack.at(-1) !== node) return;
+      const wasPending = !!mount.pending;
+      mount.pending = null;
+      if (wasPending && document.activeElement !== priorFocus && document.activeElement !== document.body) return;
+    }
     // S · the keyboard on a bar's open drawer (a list's name half typed, a box whose change drew the page again and holds
     // its disabled beat) stays there: the page under it was drawn again, the drawer was not
     const drawer = document.getElementById('vocabulary-list-popover');
@@ -39627,6 +39735,7 @@ function applyLayerLaw(root) {
 /** The page layer, alone: the top node's page mounted (or none), the layer law, the crumb under it, the store alert's
  * description, the walk sentinel. No room is rebuilt. */
 function renderLayer({ prebuilt = null, preserveRoom = false } = {}) {
+  carryMountedWordGlyph();
   radicalVisits.sync();
   reviewExitUi(readerTicketSync);
   // back on a room whose lists a page's Save changed: the room is drawn again, the whole app as render() draws it
@@ -41265,12 +41374,6 @@ function renderSearchPage(main) {
       return;
     }
     skipOpener.hidden = false;
-    // the deep tier repaints these rows when its worker batch settles; if a
-    // row holds focus at that moment (a restored session, or a keyboard
-    // walk), the rebuild must hand focus back instead of dropping it on body
-    const focusedRow = document.activeElement?.closest?.('.nav-search-row');
-    const focusIx = focusedRow && results.contains(focusedRow) ? focusedRow.dataset.ix : null;
-    results.textContent = '';
     const q = input.value.trim();
     const skipQuery = window.BunkiSkipUI?.parse(q);
     const isSkip = skipQuery && skipQuery.kind !== 'text';
@@ -41281,6 +41384,7 @@ function renderSearchPage(main) {
       : tx('形から漢字を探す', 'Find a kanji by its shape');
     hint.hidden = !!q;
     if (showSkip) {
+      results.textContent = '';
       renderSkipLookup(results, {
         sessionKey: 'search', query: isSkip ? q : 'skip:1-*-*',
         onQuery: (code) => {
@@ -41291,44 +41395,17 @@ function renderSearchPage(main) {
       });
       return;
     }
-    if (!q) return;
+    if (!q) { results.textContent = ''; return; }
     const found = searchResults(q).slice(0, 24);
     // nothing found says so; under it, the words the search probably meant (searchNearMisses), as ordinary rows
     const hits = found.length ? found : searchNearMisses(q);
-    if (!found.length) {
-      results.append(el('div', 'nav-search-empty', hits.length
-        ? tx('見つからない。もしかして：', 'Nothing found. Did you mean:')
-        : tx('見つからない。', 'Nothing found.')));
-      if (!hits.length) return;
-    }
-    hits.forEach((e, ix) => {
-      const row = el('button', 'nav-search-row');
-      row.type = 'button';
-      row.dataset.ix = String(ix);
-      if (!found.length) row.dataset.near = '';
-      row.append(el('span', 'nsr-glyph', e.w));
-      const stack = el('span', 'nsr-stack');
-      if (e.r) stack.append(el('span', 'nsr-read', e.r));
-      if (e.g) stack.append(el('span', 'nsr-gloss', e.g));
-      row.append(stack);
-      row.addEventListener('click', () => {
-        // leaving THROUGH a result keeps the session: the sheet opens over
-        // this room, and the walk back lands on this query, these rows,
-        // and focus on this row
-        S.navQ = input.value;
-        go(
-          e.seq
-            ? { t: e.t, id: e.id, seq: String(e.seq), reading: e.reading || '', matchedGloss: e.matchedGloss || '' }
-            : { t: e.t, id: e.id },
-          { invoker: row },
-        );
-      });
-      results.append(row);
-    });
-    if (focusIx != null) {
-      const again = results.querySelector(`.nav-search-row[data-ix="${focusIx}"]`);
-      (again || input).focus({ preventScroll: true });
-    }
+    const message = found.length ? '' : hits.length
+      ? tx('見つからない。もしかして：', 'Nothing found. Did you mean:')
+      : tx('見つからない。', 'Nothing found.');
+    presentResults({ el, results, input, hits, message, open(node, options) {
+      S.navQ = input.value;
+      go(node, options);
+    } });
   };
   skipOpener.addEventListener('click', () => {
     const state = skipState();
@@ -41342,13 +41419,9 @@ function renderSearchPage(main) {
   // The deep tier answers here too: the first touch opens the 70k index, and
   // when the worker's batch for the visible query settles, the same rows
   // repaint once — the field itself never loses focus.
-  navSearchRepaint = () => {
-    if (!document.body.contains(input)) {
-      navSearchRepaint = null;
-      return;
-    }
-    paint();
-  };
+  navSearchRepaint = guardResultPress(results, () => {
+    if (document.body.contains(input)) paint();
+  });
   input.addEventListener('focus', () => ensureDictionaryIndex().catch(() => {}), { once: true });
   input.addEventListener('input', () => {
     S.navSourceContext = null;
@@ -42471,9 +42544,13 @@ function recentLookups(limit = 5) {
     const w = row[2].slice(5);
     if (seen.has(w)) continue;
     seen.add(w);
-    let hit;
-    try { hit = searchResults(w).find((e) => e.w === w); } catch { continue; }
-    if (hit) out.push(hit);
+    let matches;
+    try { matches = searchResults(w).filter((e) => e.t === 'word' && e.w === w); } catch { continue; }
+    if (!matches.length) continue;
+    // A historical tap owns the spelling. Rank is no evidence of which
+    // homograph was read. Open the chooser instead of assigning a sense.
+    if (matches.length > 1) out.push({ t: 'word', id: w, w, g: tx('項目を選ぶ', 'Choose an entry') });
+    else out.push(matches[0]);
   }
   return out;
 }
@@ -42707,18 +42784,8 @@ function renderWordsDoors(main) {
     sec.append(el('h2', 'eyebrow', tx('最近', 'Recent')));
     const list = el('div', 'words-rows');
     for (const e of recent) {
-      const row = el('button', 'nav-search-row');
-      row.type = 'button';
+      const row = resultRow(el, e, 'recent', go);
       row.dataset.recent = e.w;
-      row.append(el('span', 'nsr-glyph', e.w));
-      const stack = el('span', 'nsr-stack');
-      if (e.r) stack.append(el('span', 'nsr-read', e.r));
-      if (e.g) stack.append(el('span', 'nsr-gloss', e.g));
-      row.append(stack);
-      row.addEventListener('click', () => go(
-        e.seq ? { t: e.t, id: e.id, seq: String(e.seq), reading: e.reading || '', matchedGloss: e.matchedGloss || '' } : { t: e.t, id: e.id },
-        { invoker: row },
-      ));
       list.append(row);
     }
     sec.append(list);
@@ -42861,6 +42928,7 @@ function paintCrumb(crumb) {
  * found again by the very press that moved the keyboard */
 const FOCUS_STATE_CLASSES = new Set(['on', 'on-list', 'dead', 'active', 'lit', 'primary', 'quiet']);
 function render() {
+  if (!personalHost) carryMountedWordGlyph();
   radicalVisits.sync();
   if (paperQuestController) {
     paperQuestController.destroy();
@@ -42924,6 +42992,8 @@ function render() {
   const focusKey = (() => {
     const node = document.activeElement;
     if (!node || node === document.body || !$('#app').contains(node)) return null;
+    if (node.dataset?.wordGlyphAnchor) return null; // the mounted sheet owns this exact occurrence
+    if (resultDoor(node)) return { resultKey: resultDoor(node), view: S.view };
     if (node.id) return { sel: `#${CSS.escape(node.id)}` };
     // Reader words share one action; their source index names the occurrence.
     if (node.matches('#reader .tok[data-index]')) return { sel: `#reader .tok[data-index="${CSS.escape(node.dataset.index)}"]` };
@@ -43300,11 +43370,18 @@ function render() {
   // focus and must not be overruled, so this only reaches into #app, and it
   // never steals focus from whatever the rebuild legitimately moved it to.
   if (focusKey && document.activeElement === document.body) {
-    const all = focusKey.ix == null ? [] : [...$('#app').querySelectorAll(focusKey.sel)];
-    const named = focusKey.text == null ? [] : all.filter((node) => (node.textContent || '').trim().slice(0, 16) === focusKey.text);
-    const again = focusKey.ix == null ? $('#app').querySelector(focusKey.sel)
-      : (named.length === 1 ? named[0] : null) || all[focusKey.ix];
-    if (again && typeof again.focus === 'function') focusProseWord(again, { preventScroll: true });
+    if (focusKey.resultKey) {
+      if (focusKey.view === S.view && !S.stack.length) {
+        const again = findResultDoor($('#app'), focusKey.resultKey) || document.getElementById('nav-search-input');
+        if (again) focusProseWord(again, { preventScroll:true });
+      }
+    } else {
+      const all = focusKey.ix == null ? [] : [...$('#app').querySelectorAll(focusKey.sel)];
+      const named = focusKey.text == null ? [] : all.filter((node) => (node.textContent || '').trim().slice(0, 16) === focusKey.text);
+      const again = focusKey.ix == null ? $('#app').querySelector(focusKey.sel)
+        : (named.length === 1 ? named[0] : null) || all[focusKey.ix];
+      if (again && typeof again.focus === 'function') focusProseWord(again, { preventScroll: true });
+    }
   }
   adoptSaveMenuOwner();
   const prevView = lastRenderedView;

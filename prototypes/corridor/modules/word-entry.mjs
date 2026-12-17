@@ -51,6 +51,7 @@ function saveReaderPosition(articleId, position) {
 
 function sheetDoorKey(target, sheet = $('.sheet')) {
   if (!target || !sheet?.contains(target)) return null;
+  if (target.dataset?.wordGlyphAnchor) return { wordGlyphAnchor: target.dataset.wordGlyphAnchor };
   if (target.id) return { id: target.id };
   const signature = (item) => `${item.tagName}|${item.className}|${item.textContent}`;
   const value = signature(target);
@@ -60,6 +61,11 @@ function sheetDoorKey(target, sheet = $('.sheet')) {
 
 function findSheetDoor(sheet, key) {
   if (!key) return null;
+  if (key.wordGlyphAnchor) {
+    const rows = [...sheet.querySelectorAll('button[data-word-glyph-anchor]')]
+      .filter(button => button.dataset.wordGlyphAnchor === key.wordGlyphAnchor);
+    return rows.length === 1 ? rows[0] : null;
+  }
   if (key.id) return sheet.querySelector(`#${CSS.escape(key.id)}`);
   return [...sheet.querySelectorAll('button, a, input, summary')].filter(
     (item) => `${item.tagName}|${item.className}|${item.textContent}` === key.value,

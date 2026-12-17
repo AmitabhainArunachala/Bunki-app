@@ -102,6 +102,7 @@ try {
     'modules/article-vocabulary-host.mjs',
     'modules/further-english.mjs',
     'modules/kanji-context.mjs',
+    'modules/lookup-rows.mjs',
     'modules/example-library.mjs',
     'modules/word-examples.mjs',
     'modules/public-examples.mjs',
