@@ -12,7 +12,14 @@ test('an unfocused touch still returns to the Living World door', () => {
   const state = { open: true, selectedChar: '文' };
   const data = {byChar:new Map()};
   const host = {openLivingWorld:(t,f)=>{assert.equal(t,'文');callback=f;}};
-  runInNewContext('(function(){'+body+'})()', {host,state,data,
+  // The callback-only host uses the same connected-button and visit guards
+  // as the live Wall. Run those guards from the shipping source as well.
+  const origin = wall.match(/^  function wallOrigin\(button\) \{[^]*?^  \}/m)[0];
+  const actBtn = {getClientRects:()=>[{}]};
+  let mounted = true;
+  state.wallEpoch = 6;
+  runInNewContext('(function(){'+origin+body+'})()', {host,state,data,actBtn,
+    radicalVisit:null,root:{contains:node=>mounted && node===actBtn},
     captureWallSnapshot:()=>({focusedAct:null, detailScroll:381, selectedChar:state.selectedChar}),
     restoreWallSnapshot:s=>saved.push(s),
   });
@@ -21,6 +28,10 @@ test('an unfocused touch still returns to the Living World door', () => {
   state.open=false;
   callback();
   assert.equal(saved.length,1);
+  state.open=true;
+  mounted=false;callback();assert.equal(saved.length,1);
+  mounted=true;state.selectedChar='別';callback();assert.equal(saved.length,1);
+  state.selectedChar='文';state.wallEpoch++;callback();assert.equal(saved.length,1);
 });
 test('focus goes to the active step or input immediately and never follows a stale timer',()=>{
   const fn = src.match(/^  function landInPractice\(\) \{[^]*?^  }/m)?.[0];

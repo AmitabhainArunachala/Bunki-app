@@ -234,7 +234,7 @@ html[data-lens-open] #bunki-prototype-root .pl-rail {
 .lw-scene-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; max-width: 100%; }
 .lw-tier-tag {
   max-width: 100%;
-  font-size: 16px; line-height: 1.35; letter-spacing: 0.02em;
+  font-size: 18px; line-height: 1.35; letter-spacing: 0.02em;
   padding: 6px 14px; border-radius: 999px;
   background: rgba(9, 16, 28, 0.72); border: 1px solid rgba(217, 180, 104, 0.36);
   color: var(--lw-gold);

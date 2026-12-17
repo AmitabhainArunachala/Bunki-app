@@ -73,15 +73,6 @@
   }
   .wall7-picks button:is(:focus-visible,:hover) { color: var(--sky-mark); outline: 1px solid currentColor; }
   .sky .wall7-line { background: var(--sky-deep); }
-  @media (min-width: 821px) {
-    .wall7-line { top: 56px; left: calc(50% - 30px); bottom: auto; align-items: center;
-      max-width: min(44rem, calc(100% - 180px)); white-space: normal; }
-    .wall7-line span:first-of-type { font-size: 18px; }
-    .wall7-line button { font-size: 18px; }
-  }
-  @media (max-width: 820px) {
-    .wall7-line button { font-size: 18px; }
-  }
   .wall7[hidden] { display: none; }
   .wall7.grabbing { cursor: grabbing; }
   .wall7-line { position: absolute; left: 50%; bottom: calc(var(--sky-foot, 0px) + 18px); transform: translateX(-50%); max-width: min(92%, 56rem); display: flex; gap: 14px; align-items: baseline; padding: 9px 14px; border-radius: 4px; z-index: 3; white-space: nowrap; pointer-events: auto;
@@ -90,11 +81,19 @@
   .wall7-line b { font: 800 30px/1 'Shippori Mincho B1', 'Noto Serif JP', serif; }
   .wall7-line span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .wall7-line i { font-style: normal; font-size: 12px; letter-spacing: 0.06em; opacity: 0.74; }
-  .wall7-line button { min-height: 44px; min-width: 44px; padding: 4px 12px; border-radius: 3px; border: 1px solid currentColor; background: none; color: inherit; font: 600 13px/1.2 'Shippori Mincho B1', 'Noto Serif JP', serif; letter-spacing: 0.06em; cursor: pointer; }
+  .wall7-line button { min-height: 44px; min-width: 44px; padding: 4px 12px; border-radius: 3px; border: 1px solid currentColor; background: none; color: inherit; font: 600 18px/1.2 'Shippori Mincho B1', 'Noto Serif JP', serif; letter-spacing: 0.06em; cursor: pointer; }
 
   .wall7-line button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
   /* Keep all captions clear of the controls. On a phone the left foot holds the street entrance. */
   .wall7-line span { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+  @media (min-width: 821px) {
+    .wall7-line { top: 56px; left: calc(50% - 30px); bottom: auto; align-items: center;
+      max-width: min(44rem, calc(100% - 180px)); white-space: normal;
+      max-height: max(64px, calc(100% - var(--sky-foot, 0px) - 198px)); overflow-y: auto; box-sizing: border-box; }
+    .wall7-line span:first-of-type { font-size: 18px; }
+    .wall7-line button, .wall7-line b { flex: none; }
+    .wall7-line i { min-width: 0; overflow-wrap: anywhere; }
+  }
   @media (max-width: 820px) {
     .wall7-line {
       top: 56px; left: 10px; right: 70px; bottom: auto; max-width: none; transform: none;
@@ -108,7 +107,7 @@
     .wall7-line span:first-of-type { grid-row: 1; font-size: 18px; }
     .wall7-line span:last-of-type { grid-row: 2; font-size: 14px; }
     .wall7-line i { grid-row: 3; grid-column: 1 / 4; text-align: center; white-space: normal; opacity: .92; }
-    .wall7-line button { grid-column: 3; grid-row: 1 / 3; padding: 4px 8px; font-size: 16px; }
+    .wall7-line button { grid-column: 3; grid-row: 1 / 3; padding: 4px 8px; }
 
   }
   `);

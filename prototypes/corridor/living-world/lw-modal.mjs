@@ -707,7 +707,14 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     const w = cur.wordSpec;
     if (!w || !cur.hasScene) return;
     bgGL.setPlate(w.artPlate, w.depthPlate, w.normalPlate);
-    el('scene-tag').innerHTML = wrapJaHtml(`${cur.kanjiSpec.familyLabel} · Story`);
+    // The scene shows the whole word. Only its focused character owns a sound rail.
+    const k = cur.kanjiSpec;
+    const common = w.parts.length === 2 && k.radical &&
+      w.parts.every(part => FLAGSHIP_KANJI[part.char]?.radical === k.radical);
+    const detail = common
+      ? tx('どちらにも' + k.radical, k.radical + ' in both kanji')
+      : tx(k.char + 'の中の' + k.spine, k.spine + ' in ' + k.char);
+    el('scene-tag').innerHTML = wrapJaHtml(detail);
     el('eq-lk').textContent = w.parts[0].char;
     el('eq-lr').textContent = w.parts[0].role;
     el('eq-rk').textContent = w.parts[1].char;
