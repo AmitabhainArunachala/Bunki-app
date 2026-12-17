@@ -2896,6 +2896,7 @@ void main(){
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || api.wall?.mode()) return;
       if (S.paused || wrap.getClientRects().length === 0 || e.metaKey || e.ctrlKey || e.altKey) return; const ae = document.activeElement; if (ae && ae !== document.body && ae !== document.documentElement && !(wrap.getRootNode().host && ae === wrap.getRootNode().host)) return;   // keys belong to whatever holds the focus
       if (W.nightChart?.key(e)) return;
+      if (e.key !== 'Escape' && e.composedPath?.()[0]?.matches?.('.hint[tabindex]')) return;
       if (e.key === 'Escape') { if (W.web && W.web.isOpen()) { W.web.close(); e.stopPropagation(); } else if (W.lens === 'star' && star.ok) { if (starBack() || (star.far && (starFar(false), true))) e.stopPropagation(); } else if (tgt.ov > 0.5) { setOver(false); e.stopPropagation(); } return; }
       if (W.web && W.web.isOpen()) { if (W.web.fly && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && W.web.fly(e.key === 'ArrowUp' ? 170 : -170)) e.preventDefault(); return; }
       if (W.lens === 'star' && star.ok) {   // among the stars: the arrows turn the eye, + and - carry it nearer and farther, Enter touches the star in the middle of the view
@@ -2937,8 +2938,12 @@ void main(){
 
     /* Clear any sticky localStorage key left over from the retired ?handlog diagnostic recorder. */
     try { localStorage.removeItem('bunki-sky-handlog'); } catch (err) { /* ignore */ }
-    /* (star7) the line that says how to move, in this sky: the fingers go INTO a kanji (shown until his first touch, as before) */
-    W.hintStar = (lang) => (lang === 'ja' ? '漢字の上で二本指をひろげると、その字の中へ入る　・　二本指で空を動かす　・　星に触れると言葉が灯る' : 'Spread two fingers on a kanji to go into it　・　move the sky with two fingers　・　touch a star for its words');
+    // Lead with the first useful action. The sky already drops this cue on first use.
+    W.hintStar = (lang, touch) => {
+      if (S.W < 510) return lang === 'ja' ? (touch ? '星をタップ' : '星を選ぶ') : touch ? 'Tap a star' : 'Pick a star';
+      return lang === 'ja' ? (touch ? '星をタップして言葉を見る' : '星をクリックして言葉を見る')
+        : touch ? 'Tap a star for words' : 'Click a star for words';
+    };
     if (window.BunkiSkyWeb) window.BunkiSkyWeb(api, opt);
     if (window.BunkiSkyWall) window.BunkiSkyWall(api, opt);   // (star7) the wall of every kanji, a view of its own beside the sky: star7/wall.js
   };

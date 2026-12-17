@@ -200,7 +200,74 @@
   .sky.hand-seals .tools button[hidden], .sky.hand-seals .tools button.front[hidden] { display: none !important; }
   .sky.hand-seals .tools button:focus-visible { outline: 2px solid var(--sky-mark); outline-offset: -3px; }
   @media (max-width: 719px) { .sky.hand-seals .tools button .nm { opacity: 1; } }
-  @media (orientation: landscape) and (max-height: 560px) { .sky.hand-seals .tools { max-height: calc(100% - 96px); } }
+  /* The foot of every order in Star7. Outside the shadow, Kyoto starts 72px in from
+   * the right and spans at most 236px. Below 821px it sits above the pager instead. */
+  .sky.hand-seals .hint:not(.top) {
+    --start: clamp(56px, 100% - 920px, 320px); --end: 320px;
+    box-sizing: border-box; left: var(--start); right: var(--end); transform: none;
+    bottom: calc(var(--nav-clearance, var(--sky-foot, 0px)) + 8px);
+    width: fit-content; max-width: calc(100% - var(--start) - var(--end)); margin-inline: auto;
+    max-height: 52px; overflow: auto; padding: 0; white-space: pre-line; overflow-wrap: anywhere;
+    font-size: max(14px, .9rem); line-height: 1.4; letter-spacing: .02em;
+    color: var(--sky-text); text-shadow: none; border-radius: 10px;
+    background: var(--sky-deep); background: color-mix(in srgb, var(--sky-deep) 91%, transparent);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--sky-deep) 65%, transparent);
+  }
+  .sky.hand-seals .hint:not(.top) > span { display: block; padding: 4px 9px; }
+  .sky.hand-seals .hint:not(.top).on { opacity: 1; }
+  .sky.hand-seals .hint:not(.on) { visibility: hidden; }
+  .sky.hand-seals .ui:has(.nc-sheet[open]) .hint { display: none; }
+  .sky.hand-seals .hint.on:not(.top)[tabindex] {
+    pointer-events: auto; cursor: auto; touch-action: pan-y; overscroll-behavior: contain;
+  }
+  /* The tall view keeps the drawn key. In a short view the same two
+     localized lines live inside the scrollable reading. Keep the middle
+     of the 688px landscape view clear for the held kanji and its reading. */
+  .sky.hand-seals .ui:has(.hint.on.fold-key) .skey { display: none; }
+  @media (min-width: 600px) and (max-width: 820px) {
+    .sky.hand-seals .hint.fold-key:not(.top) { --start: calc(50% + 64px); --end: 74px; }
+  }
+  /* wordLayout scales a desktop caption by 0.78 through 1. The 57px
+     minimum still measures over 44px at the lowest scale. */
+  @media (min-width: 900px) {
+    .sky.hand-seals .ui .cap.wvcap > div:last-child {
+      width: 100%; max-width: 100%; flex-wrap: nowrap !important;
+    }
+    .sky.hand-seals .ui .cap.wvcap .act {
+      box-sizing: border-box; flex: 1 1 0; align-self: stretch;
+      min-width: 57px; min-height: 57px; margin-top: 8px; padding: 5px 6px;
+      font-size: max(18px, 1.125rem); line-height: 1.25; letter-spacing: .01em;
+      white-space: normal; text-wrap: balance; overflow-wrap: anywhere;
+    }
+    .sky.hand-seals .ui .cap.wvcap .act:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+  }
+  .sky.hand-seals .hint:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  .sky.hand-seals .skey { left: 60px; bottom: calc(var(--sky-foot, 0px) + 70px); }
+  @media (max-width: 820px) {
+    .sky.hand-seals .hint:not(.top) { --start: 56px; --end: 74px; }
+    .sky.hand-seals .skey { top: 124px; bottom: auto; left: 12px; right: 74px; width: fit-content; white-space: normal; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sky.hand-seals .hint, .sky.hand-seals .skey { transition: none; }
+  }
+  /* Both host seals occupy the first 56px plus the safe top. Subtract
+     the measured foot as well as the 6px gap below this scrolling rail.
+     The old 96px cap assumed a 30px header when the tabs took 60px. */
+  .sky.hand-seals .tools {
+    --rail-free: calc(100% - var(--sky-foot, 0px) - 70px - env(safe-area-inset-top, 0px));
+    max-height: min(calc(100% - 158px), var(--rail-free));
+  }
+  @media (orientation: landscape) and (max-height: 560px) {
+    .sky.hand-seals .tools { max-height: var(--rail-free); }
+  }
+  /* Keep the first trail button out of the host's 44px prototype seat
+     during a resize too. The mobile rule above used to start it at 52px. */
+  .sky.hand-seals .trail { top: calc(58px + env(safe-area-inset-top, 0px)); }
+  .sky.hand-seals .trail:not(.on) { visibility: hidden; }
+  /* The trail in a phone fan ends at y=84. Its family control is 44px
+     tall. Keep its bottom at 130, before the first word at y>=132. */
+  .sky.hand-seals .ui[data-star-words] .trail button { line-height: 18px; }
+  .sky.hand-seals .ui[data-star-words] .nc-star-family { margin-top: 4px; }
   `);
 
   window.BunkiSkyWeb = function (api, opt) {
@@ -212,6 +279,23 @@
     const trailEl = el('nav', 'trail'); ui.append(trailEl);
     const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches; const HINT = coarse ? L.hintTouch : L.hint;
     const hint = el('div', 'hint', HINT); ui.append(hint);
+    const hand = wrap.classList.contains('hand-seals');
+    const copy = hand ? el('span', '', HINT) : hint;
+    if (hand) {
+      hint.replaceChildren(copy);
+      // Only overflowing evidence accepts a gesture. A short cue still lets a drag reach the sky.
+      const fit = () => {
+        if (!hint.classList.contains('top') && hint.scrollHeight > hint.clientHeight) hint.tabIndex = 0;
+        else hint.removeAttribute('tabindex');
+      };
+      if (window.ResizeObserver) {
+        const observer = new ResizeObserver(fit);
+        observer.observe(copy); observer.observe(hint);
+        const unbind = S.unbind;
+        S.unbind = () => { observer.disconnect(); unbind?.(); };
+      } else hint.tabIndex = 0;
+      hint.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+    }
     const legend = el('div', 'legend'); ui.append(legend); let legendRows = [];
     /* the legend is built for what is open and lists only the kinds of line that are on the screen */
     function buildLegend(kind, lines) {
@@ -288,22 +372,42 @@
     /* (round 2) the foot line of an open word says what is true of THIS word: which kanji can be gone to and where their names stand ("touch 沸 or 騰 at the sides to go to that kanji"),
      * that another word opens when there is one beside it, and the way back. A click on the large word itself does nothing, so the line no longer says "touch one of its kanji". */
     const wordFootOf = (v) => { const st = W.star, gs = v.lay.groups.filter((g) => st.con[g.k] >= 0), ks = gs.map((g) => g.ch), where = gs.some((g) => g.slot === 'N') ? 'under' : gs.some((g) => g.up) ? 'around' : gs.length > 1 ? 'sides' : 'side';
-      return L.wordFoot(ks, where, v.lay.groups.some((g) => g.rows.length > 0), coarse); };
+      const line = L.wordFoot(ks, where, v.lay.groups.some((g) => g.rows.length > 0), coarse);
+      if (!hand) return line;
+      // The way back stays in view even when the list of kanji needs more than two lines.
+      const cut = line.lastIndexOf('　・　');
+      return cut < 0 ? line : line.slice(cut + 3) + '　・　' + line.slice(0, cut); };
     function margin() {
       const over = S.view ? S.view.over : 0, above = W.tgt && W.tgt.ov > 0.5, wide = S.W >= 720; let text = '', cls = '';
       { const on = !web.cur && W.lens === 'star' && W.star && W.star.ok && W.star.sel >= 0 && W.star.fzS < 0.25; if (skey.classList.contains('on') !== on) skey.classList.toggle('on', on); if (S.look !== skeyLook) keyWords(); }
       if (web.cur) text = '';
       else if (W.lens === 'star' && W.star && W.star.ok) { const st = W.star; if (st.kk > 0.9 && W.fonts && st.fzS < 0.25) {   // the stars: one short line that says what a touch does, until he has touched a star in this visit; with a star touched, what its lines are; with a line touched, what that word is made of
           if (st.wv) { text = wordFootOf(st.wv); cls = 'line'; }   /* (star6) a word is open: the word itself is told in the middle of the view; the foot says what a touch does from here (round 2: it names the kanji and says where their names stand, because the large word itself is no door) */
-          else if (st.sel >= 0 && st.why >= 0) { text = whyLine(st.why); cls = 'line'; } else if (st.sel >= 0) { const cn = W.starCount(); text = L.starLit(W.D.kanji[st.sel][0], cn[0], cn[1], cn[2]); cls = 'line'; } else if (st.word >= 0) { text = whyLine(st.word); cls = 'line'; } else if (W.river && W.river.sel >= 0) { text = kanaLine(W.river.sel); cls = 'line'; } else if (!starSeen && !hinted) {   /* (the line that says how to move leaves at his first drag, scroll, key or touch and does not come back in this visit: he has acted) */ text = coarse ? L.hintStarTouch : (W.hintStar ? W.hintStar(opt.lang === 'ja' ? 'ja' : 'en') : L.hintStar) /* (a world may say its own: the unified sky's fingers go into a kanji. Star Sky 6 sets none and keeps its line) */; cls = 'line'; } } }
+          else if (st.sel >= 0 && st.why >= 0) { text = whyLine(st.why); cls = 'line'; } else if (st.sel >= 0) { const cn = W.starCount(); text = L.starLit(W.D.kanji[st.sel][0], cn[0], cn[1], cn[2]); cls = 'line'; } else if (st.word >= 0) { text = whyLine(st.word); cls = 'line'; } else if (W.river && W.river.sel >= 0) { text = kanaLine(W.river.sel); cls = 'line'; } else if (!starSeen && !hinted) {   /* (the line that says how to move leaves at his first drag, scroll, key or touch and does not come back in this visit: he has acted) */ text = hand && W.hintStar ? W.hintStar(opt.lang, coarse) : coarse ? L.hintStarTouch : W.hintStar ? W.hintStar(opt.lang === 'ja' ? 'ja' : 'en') : L.hintStar; cls = 'line'; } } }
       else if (above) { if (over > 0.84) { text = (coarse || !wide ? L.hintOverTouch : L.hintOver) + (W.lens === 'mean' ? ' ' + L.overNames : '') + (wide ? ' ' + L.overLegend : ''); cls = 'top'; } }
       else if (over < 0.12 && W.fieldAlpha && W.fieldAlpha() > 0.9 && S.view.fwd[1] > -0.2 && S.view.fwd[1] < 0.05 && Math.abs(S.view.eye[1]) < 130) {   // only while the paper margin is what lies at the foot of the view
         /* from the first moment: what the order is and which words are his; until the first touch, also how to move */
         let line = GLYPH[W.lens] + '　' + W.lensCaption(W.lens).replace(/^.[：:]\s*/, ''); if (wide) { if (W.lens === 'mean' && S.W >= 1500) line += '　・　' + L.headLegend; line += '　・　' + L.ownLegend; if (web.walk.length > 1) line += '　・　' + L.pathLegend; }
         if (!hinted) { text = wide ? HINT + '\n' + line : HINT; } else { text = line; cls = 'line'; }
       }
+      if (hand && text && cls === 'line' && skey.classList.contains('on') &&
+          S.W <= 820 && S.H - S.foot < 360 && !W.star?.wv) {
+        cls += ' fold-key';
+        // In the narrow strip, phrases turn as a unit. Ideographic
+        // separators at the line edge would hang beyond the scroll box.
+        if (W.star?.sel >= 0 && W.star.why < 0) {
+          const ch = W.D.kanji[W.star.sel][0];
+          const [shown,total,more] = W.starCount();
+          const count = shown < total ? shown + '/' + total : String(total);
+          const ja = opt.lang === 'ja';
+          text = ch + ' · ' + count + (more ? (ja ? '\n続きは' + ch + 'をタップ' : '\nTap ' + ch + ' for more') : '') +
+            (ja ? '\n言葉をタップしてひらく' : '\nTap a word to open it');
+        }
+        text = text.replace(/　・　/g, '\n').replace(/　/g, ' ') + '\n' +
+          skeyT.map(node => node.nodeValue.replace(/　/g, ' ')).join('\n');
+      }
       const key = cls + '|' + text; if (key === marginKey) return; marginKey = key;
-      if (text) { hint.textContent = text; hint.className = 'hint on' + (cls ? ' ' + cls : '') + (W.lens === 'star' && cls === 'line' ? ' star' : ''); } else hint.classList.remove('on');
+      if (text) { if (hand && hint.hasAttribute('tabindex')) hint.scrollTop = 0; copy.textContent = text; hint.className = 'hint on' + (cls ? ' ' + cls : '') + (W.lens === 'star' && cls === 'line' ? ' star' : ''); } else hint.classList.remove('on');
     }
     /* (builder 4) the key: while a kanji is touched, one small note at the foot says what the two kinds of line are. No other kind of line is drawn among the stars. */
     const skey = el('div', 'skey'), skeyT = L.starKey.map((t, q) => { const row = el('div', ''), tx = document.createTextNode(t); row.append(el('i', q ? 'g' : ''), tx); skey.append(row); return tx; }); ui.append(skey);

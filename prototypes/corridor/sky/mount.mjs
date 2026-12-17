@@ -741,6 +741,12 @@ function makeHost(layer) {
       '#bunki-sky-switch{position:absolute;right:72px;bottom:calc(var(--nav-clearance,64px) + 14px);z-index:60;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px 6px 10px;border:1px solid rgba(240,213,141,.42);border-radius:22px;background:rgba(6,12,26,.78);color:#f3ead2;font:600 13px/1.2 "Noto Sans JP",system-ui,sans-serif;cursor:pointer}' +
       '#bunki-sky-switch b{font:500 20px/1 "Shippori Mincho B1","Hiragino Mincho ProN",serif;color:#f0d58d}' +
       '#bunki-sky-switch:hover{border-color:#f0d58d}#bunki-sky-switch:focus-visible{outline:2px solid #f0d58d;outline-offset:2px}#bunki-sky-switch:disabled{opacity:.5}' +
+      /* The stars share this clearance with the hint, pager and inlay inside the shadow root.
+       * Keep the switch under the 240px limit of clear() and out of the lowest 60px on phones. */
+      'html:not([data-bunki-street]) #bunki-sky-switch{box-sizing:border-box;max-width:236px;font-size:max(13px,.8125rem);padding-block:4px}' +
+      '@media (max-width:820px){html:not([data-bunki-street]) #bunki-sky-switch{bottom:calc(var(--nav-clearance,64px) + 66px);max-width:min(236px,100% - 86px)}}' +
+      '@media (max-width:820px) and (max-height:860px){html:not([data-bunki-street]) #bunki-sky-switch{left:60px;max-width:min(236px,100% - 136px);padding-inline:5px;gap:4px}}' +
+      '@media (max-width:364px) and (max-height:860px){html:not([data-bunki-street]) #bunki-sky-switch b{display:none}}' +
       /* on a phone the street's place bar takes the whole foot: the switch stands above it */
       '@media (max-width:820px){#bunki-sky-switch{right:auto;left:10px;bottom:calc(var(--nav-clearance,64px) + 72px)}' +
       /* up in its sky, and inside a family or a kanji, that bar is gone and the switch stands at the foot */

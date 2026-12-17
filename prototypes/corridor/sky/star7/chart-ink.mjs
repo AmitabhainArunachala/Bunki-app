@@ -271,6 +271,17 @@ export const nightInk = `
   top: calc(146px + env(safe-area-inset-top));
 }
 
+
+/* On short screens the upper end of the level track (left 56px when
+   active) rises into the chart title. Its screen coordinate is .27H.
+   Clear the track even when the trail has lowered the title. */
+@media (max-height: 600px) {
+  .nc-bar, .nc-caption {
+    left: calc(60px + env(safe-area-inset-left, 0px));
+    max-width: min(440px, calc(100% - 138px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  }
+}
+
 .nc-sheet {
   --nc-sheet-ink: #241c12;
   --nc-sheet-muted: #5a4b36;
