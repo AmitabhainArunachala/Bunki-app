@@ -2,6 +2,8 @@ import { createDeviceVoice, REASONS as DEVICE_VOICE_REASONS } from './device-voi
 import { createRadicalVisits, radicalIndexFor } from './modules/radical-room.mjs';
 import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, withBoxOpened, withListDropped, withListRenamed, withListUsed } from './modules/save-places.mjs';
 import { registerEnglishEditions, hasEnglishEdition, readingTitle, articleEnglish, sentenceEnglish } from './modules/reader-english.mjs';
+import { bindArticleBody } from './modules/article-source.mjs';
+import { registerFurtherEditions } from './modules/further-english.mjs';
 import { VOICE_NOTES, VOICE_WORDS, voiceLineOf, voiceShortOf } from './modules/voice-lines.mjs';
 import { formatCorridorPauseWords } from './modules/srs-ui-copy.mjs';
 import { owns, isSharedStudyUrlActive, createCorridorHost, parseGlyphCluster, graphemeLength, splitGraphemes, extractHanClusters, isHanCodePoint } from './modules/host.mjs';
@@ -4390,6 +4392,7 @@ async function installLibraryCandidates() {
     const known = new Set(D.passages.map((p) => p.id));
     D.libraryCandidates = set.candidateRows.filter((row) => row.libraryCandidate?.installable === false && !known.has(row.id))
       .map((row) => ({ ...row, file: `library-candidates/${row.file}` }));
+    registerFurtherEditions(D.libraryCandidates, 'preview');
     D.passages.push(...D.libraryCandidates);
     const discoverable = D.libraryDiscoverable;
     D.libraryDiscoverable = (row) => !row?.libraryCandidate && discoverable(row);
@@ -4737,7 +4740,7 @@ async function ensureArticle(p) {
         })
   )
     .then((body) => {
-      Object.assign(p, body);
+      bindArticleBody(p, body);
       delete p._loadFailed;
       // N2 · the text's te-form auxiliaries are marked as it arrives (markTeFormAuxiliaries); R3 · and every word's place
       markTeFormAuxiliaries(p.tokens);
@@ -4775,6 +4778,7 @@ function ensureArchiveIndex() {
     .then((index) => {
       const known = new Set(D.passages.map((p) => p.id));
       D.archive = index.articles.filter((a) => !known.has(a.id));
+      registerFurtherEditions(D.archive, 'archive');
       D.passages.push(...D.archive);
       delete D.archiveLoading;
       delete D.archiveFailed;

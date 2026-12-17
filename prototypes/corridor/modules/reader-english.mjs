@@ -2,12 +2,20 @@
  * Parallel text belongs to the printed article, never to the learner record.
  * An equivalent spelling is not evidence that two occurrences are interchangeable.
  */
-const catalog = new WeakSet();
+import { articlePointer, publicArticle } from './article-source.mjs';
+import { furtherEdition, loadFurtherEnglish } from './further-english.mjs';
+
+const catalog = new WeakMap();
 export function registerEnglishEditions(articles) {
-  for (const p of articles || []) if (p && typeof p === 'object') catalog.add(p);
+  for (const p of articles || []) {
+    if (p && typeof p === 'object' && publicArticle(p) && !p.libraryCandidate && !catalog.has(p))
+      catalog.set(p, articlePointer(p));
+  }
 }
+const original = p => catalog.has(p) && publicArticle(p) && !p.libraryCandidate &&
+  catalog.get(p) === articlePointer(p);
 export function hasEnglishEdition(p) {
-  return catalog.has(p) && !p.libraryCandidate && Array.isArray(p.tokens) && p.tokens.length > 0;
+  return Array.isArray(p?.tokens) && p.tokens.length > 0 && (original(p) || !!furtherEdition(p));
 }
 // A heading describes a reading. The original title still identifies its source
 // in a quotation, voice recording, saved context and translation seal.
@@ -27,7 +35,7 @@ async function sha256(bytes) {
   return Array.from(new Uint8Array(result), x => x.toString(16).padStart(2, '0')).join('');
 }
 export async function alignEnglish(p, book) {
-  if (!hasEnglishEdition(p) || !book || !Object.hasOwn(book, p.id)) return null;
+  if (!original(p) || !hasEnglishEdition(p) || !book || !Object.hasOwn(book, p.id)) return null;
   const row = book[p.id], tokens = p.tokens;
   if (!Array.isArray(row?.lines) || row.lines.length === 0) return null;
   const snapshot = signature(p);
@@ -41,7 +49,7 @@ export async function alignEnglish(p, book) {
     lines.push({ start, end: i + 1, text: pair[1] });
     start = i + 1;
   }
-  return lines.length === row.lines.length ? lines : null;
+  return lines.length === row.lines.length && original(p) ? issue(p, lines, false) : null;
 }
 
 let pending;
@@ -57,15 +65,51 @@ async function readEnglish() {
 }
 export async function loadEnglish(p) {
   if (!hasEnglishEdition(p)) return null;
+  if (!original(p)) {
+    const lines = await loadFurtherEnglish(p);
+    return lines && furtherEdition(p) ? issue(p, lines, true) : null;
+  }
   const tokens = p.tokens, book = await readEnglish();
   return p.tokens === tokens ? alignEnglish(p, book) : null;
+}
+
+// The translation, source address and printed token stream travel together.
+// Store the binding off both the network record and the learner's copy.
+const editions = new WeakMap();
+function issue(p, lines, extended) {
+  for (const line of lines) Object.freeze(line);
+  editions.set(lines, { p, tokens: p.tokens, text: signature(p), extended });
+  return Object.freeze(lines);
+}
+const separator = /^[\s。、×…‥!?,・︰―！？”“「」『』〔〕（）()〈〉【】]*$/u;
+function translatedRange(p, lines, start, end) {
+  // The Japanese reader can attach a closing quote to the following
+  // sentence or include a short heading. Only join complete translations
+  // inside this range. Never widen a clipped passage to take in a word.
+  const hasText = (lo, hi) => {
+    for (let i = lo; i < hi; i++) if (!separator.test(p.tokens[i].s)) return true;
+    return false;
+  };
+  if (!hasText(start, end)) return '';
+  let value = '';
+  for (const row of lines) {
+    if (row.start >= end) break;
+    if (!row.text || row.end <= start || !hasText(Math.max(start, row.start), Math.min(end, row.end))) continue;
+    if (hasText(row.start, start) || hasText(end, row.end)) return '';
+    value += (value ? ' ' : '') + row.text;
+  }
+  return value;
 }
 
 export function lineEnglish(p, lines, { passage, start, tokens } = {}) {
   if (!Array.isArray(lines) || !Array.isArray(tokens) || !tokens.length || !hasEnglishEdition(p) ||
       passage !== p.id || !Number.isInteger(start) || start < 0 || start + tokens.length > p.tokens.length) return '';
   if (!tokens.every((t, i) => t.s === p.tokens[start + i].s && t.b === p.tokens[start + i].b)) return '';
-  return lines.find(l => l.start === start && l.end === start + tokens.length)?.text || '';
+  const binding = editions.get(lines);
+  if (binding?.p !== p || binding.tokens !== p.tokens || binding.text !== signature(p)) return '';
+  const end = start + tokens.length;
+  if (binding.extended) return translatedRange(p, lines, start, end);
+  return lines.find(l => l.start === start && l.end === end)?.text || '';
 }
 
 /** A sentence may run past a paragraph break. Bind at its last printed token.
@@ -79,6 +123,7 @@ export function englishByParagraph(lines, paragraphEnds) {
     let value = '';
     while (cursor < lines.length && lines[cursor].end <= end) {
       const { text } = lines[cursor++];
+      if (!text) continue;
       value += value && !/^[)”’\]?!.,](?:[)”’\]?!.,]*$|\s)/u.test(text) ? ' ' + text : text;
     }
     return value;
@@ -102,7 +147,7 @@ function sentenceSlot(owner, p, example) {
 function rememberedEnglish(owner, p) {
   const old = owner && expanded.get(owner);
   if (!old) return null;
-  if (old.edition === p && old.tok === p.tokens && old.stamp === signature(p)) return old.data;
+  if (old.edition === p && hasEnglishEdition(p) && old.tok === p.tokens && old.stamp === signature(p)) return old.data;
   expanded.delete(owner);
   return null;
 }
@@ -146,7 +191,7 @@ function englishControl(holder, { p, el, tx, mount, after, reader, remembered, o
     try {
       const data = available || await loadEnglish(p);
       if (mine !== ticket || !button.isConnected) return;
-      if (!data || p?.tokens !== tok) throw new Error();
+      if (!data || p?.tokens !== tok || (!available && !hasEnglishEdition(p))) throw new Error();
       active = mount(data);
       if (!active.length) throw new Error();
       button.setAttribute('aria-pressed', 'true');
