@@ -399,7 +399,7 @@ export function createArticlePractice(host) {
               reading: group.token.r,
               gloss: sense.gloss,
               invoker: practice,
-              transferSentence: { ja: fresh.text, passage: fresh.passageId, start: fresh.start, source: example.source },
+              transferSentence: { ja: fresh.text, passage: fresh.passageId, start: fresh.start, source: example.source, sourceKind: 'bundled-passage' },
             });
           } catch { /* the app's own practice door */ }
         });
@@ -1243,6 +1243,121 @@ export function installVoiceLayer(host) {
         host.approvedBundledQuote?.({ sourceId, sourceDigest, start, end, voiceKey, textHash: sha256(text) }) !== true) return null;
     return { sentences: [{ text }], voiceKey };
   }
+  const PRACTICE_ONCE_FORBIDDEN = /[\p{Cc}\p{Cf}\p{Cs}_＿□■]|［\s*…\s*］/u;
+  function practiceOncePlan(audioRow) {
+    const modal = audioRow?.closest?.('[data-practice-once-modal="true"]');
+    if (!modal || modal.dataset.practiceOnceRevealed !== 'true') return null;
+    const answer = modal.querySelector('[data-practice-once-answer="true"]');
+    if (!answer || answer.hidden) return null;
+    const sentEl = modal.querySelector('.ws-practice-once-sentence');
+    if (!sentEl || sentEl.isConnected !== true || sentEl.dataset?.clozeWithheld === '1') return null;
+    const text = shownText(sentEl);
+    if (!text || !isJapaneseEnough(text)) {
+      return { ok: false, code: 'nothing-to-say', note: silenceLine('nothing-to-say') };
+    }
+    const unavailableLine = tx('この文の音声は利用できません。', 'Audio is unavailable for this sentence.');
+    if (PRACTICE_ONCE_FORBIDDEN.test(text) || !isNormalSpeechText(text) || [...text].length > MAX_DYNAMIC_CODEPOINTS) {
+      return { ok: false, code: 'practice-once-unavailable', note: unavailableLine };
+    }
+    const binding = Object.getOwnPropertyDescriptor(sentEl, 'practiceOnceVoiceSource');
+    const source = binding && !binding.enumerable && !binding.configurable && binding.writable === false ? binding.value : null;
+    const fields = ['sourceKind', 'passage', 'word', 'text'];
+    if (!source || typeof source !== 'object' || !Object.isFrozen(source) ||
+        Reflect.ownKeys(source).length !== fields.length ||
+        fields.some((key) => Object.getOwnPropertyDescriptor(source, key)?.writable !== false) ||
+        source.text !== text) {
+      return { ok: false, code: 'practice-once-unavailable', note: unavailableLine };
+    }
+    let voiceKey;
+    if (typeof host.approvePracticeOnce === 'function') {
+      const verdict = host.approvePracticeOnce({
+        sourceKind: source.sourceKind,
+        passage: source.passage,
+        word: source.word,
+        text,
+      });
+      if (!verdict || verdict.ok !== true) {
+        return { ok: false, code: 'practice-once-unavailable', note: unavailableLine };
+      }
+      voiceKey = voiceKeyOf(verdict.kind === 'article' ? 'article' : 'word', verdict.id);
+    } else if (source.sourceKind === 'bundled-passage' && typeof source.passage === 'string' && source.passage) {
+      voiceKey = voiceKeyOf('article', source.passage);
+    } else if (source.sourceKind === 'bundled-example' && typeof source.word === 'string' && source.word) {
+      voiceKey = voiceKeyOf('word', source.word);
+    } else {
+      return { ok: false, code: 'practice-once-unavailable', note: unavailableLine };
+    }
+    const sentences = japaneseSentences(text);
+    if (!sentences.length) {
+      return { ok: false, code: 'nothing-to-say', note: silenceLine('nothing-to-say') };
+    }
+    return { ok: true, sentences, voiceKey, text };
+  }
+  function renderPracticeOnceUnavailable(audioRow, plan) {
+    const existing = audioRow.querySelector(':scope > .voice-say[data-voice-say="practice-once"]');
+    if (existing && spoken?.button === existing) {
+      const was = spoken;
+      spoken = null;
+      if (was.session && !was.session.ended) was.session.stop();
+    }
+    const mark = el('button', 'play-mark voice-say');
+    mark.type = 'button';
+    mark.disabled = true;
+    mark.setAttribute('aria-disabled', 'true');
+    mark.dataset.voiceSay = 'practice-once';
+    mark.dataset.voiceUnavailable = 'true';
+    mark.dataset.practiceOnceCode = plan.code;
+    mark.dataset.japaneseLookup = 'off';
+    const label = tx('この文の音声は利用できません', 'Audio unavailable for this sentence');
+    mark.title = plan.note || label;
+    mark.setAttribute('aria-label', label);
+    mark.append(uiIcon('speaker'));
+    const note = el('span', 'say-note voice-note', plan.note || label);
+    note.setAttribute('role', 'status');
+    note.dataset.voiceUnavailableNote = 'true';
+    note.dataset.japaneseLookup = 'off';
+    audioRow.replaceChildren(mark, note);
+  }
+  function mountPracticeOnceAudio(root) {
+    for (const audioRow of root.querySelectorAll('[data-practice-once-modal="true"] [data-practice-once-audio="true"]')) {
+      const plan = practiceOncePlan(audioRow);
+      const existing = audioRow.querySelector(':scope > .voice-say[data-voice-say="practice-once"]');
+      if (!plan) {
+        if (existing && spoken?.button === existing) {
+          const was = spoken;
+          spoken = null;
+          if (was.session && !was.session.ended) was.session.stop();
+        }
+        if (audioRow.childNodes.length) audioRow.replaceChildren();
+        continue;
+      }
+      if (!plan.ok) {
+        if (existing && existing.dataset.voiceUnavailable === 'true' && existing.dataset.practiceOnceCode === plan.code) continue;
+        renderPracticeOnceUnavailable(audioRow, plan);
+        continue;
+      }
+      if (existing && existing.dataset.voiceUnavailable !== 'true' && existing.dataset.practiceOnceText === plan.text) continue;
+      const mark = makeMark({ id: 'practice-once' }, false);
+      mark.dataset.practiceOnceText = plan.text;
+      onlyItsOwn(mark);
+      mark.addEventListener('click', (event) => {
+        event.stopPropagation();
+        if (!mark.isConnected) return;
+        const now = practiceOncePlan(audioRow);
+        if (!now || !now.ok) {
+          if (now) renderPracticeOnceUnavailable(audioRow, now);
+          else audioRow.replaceChildren();
+          return;
+        }
+        speakFrom(mark, {
+          sentences: now.sentences,
+          voiceKey: now.voiceKey,
+          onNote: (line) => { mark.title = line || mark.getAttribute('aria-label'); noteBeside(mark, line); },
+        });
+      });
+      audioRow.replaceChildren(mark);
+    }
+  }
   /** Every place with Japanese and no listen control of its own. `at` says where the mark goes. */
   const RULES = [
     { id: 'entry-headword', find: '#sheet > h2.headword', at: 'before',
@@ -1357,6 +1472,7 @@ export function installVoiceLayer(host) {
       }
     }
     mountStudyCard(root);
+    mountPracticeOnceAudio(root);
   }
 
   /* ------------------------------------------------------------------ the Speak room's lines (B4) */
@@ -1517,9 +1633,9 @@ export function installVoiceLayer(host) {
     const rule = at && RULES.find((one) => one.id === at.dataset.voiceHost);
     try { return rule ? rule.read(at)?.voiceKey || null : null; } catch { return null; }
   };
-  // The whole Context question is closed to the ear, including the answer used to size the gap.
+  // The whole Context question and unrevealed Practice-once prompt are closed to the ear (Q10: never leak hidden answers).
   const contextQuestion = (node) => (node?.nodeType === 3 ? node.parentElement : node)
-    ?.closest?.('.cd-sheet[data-card-face="question"]');
+    ?.closest?.('.cd-sheet[data-card-face="question"], [data-practice-once-modal="true"]:not([data-practice-once-revealed="true"])');
   const ear = installEar({
     doc, tx,
     // `press`: a tap the ear reads (armed, held on a phone, Option-click, the 読む chip); a resting pointer is not
@@ -1666,13 +1782,23 @@ export function installVoiceLayer(host) {
   const VOICE_CONTROL = '.card-voice, .mini-voice, .voice-say, .play-mark';
   const toneControl = (control) => { try { if (control?.isConnected && control.getClientRects().length) applyTone(control, toneFor(control)); } catch { /* its styles' fallbacks stand */ } };
   new doc.defaultView.MutationObserver((changes) => {
+    let practiceChanged = false;
     for (const change of changes) {
       const target = change.target;
       if (target.nodeType !== 1) continue;
+      if (change.attributeName === 'data-practice-once-revealed') { practiceChanged = true; continue; }
       if (target.matches?.(VOICE_CONTROL) && (target.classList.contains('is-speaking') || target.getAttribute('aria-busy') === 'true')) toneControl(target);
       else if (target.matches?.('.listen-row')) toneControl(target.querySelector(':scope > .play-mark'));
     }
-  }).observe(doc.body, { attributes: true, subtree: true, attributeFilter: ['class', 'aria-busy', 'data-voice-state'] });
+    if (practiceChanged) rescan();
+  }).observe(doc.body, { attributes: true, subtree: true, attributeFilter: ['class', 'aria-busy', 'data-voice-state', 'data-practice-once-revealed'] });
+  view.addEventListener?.('bunki-practice-once-closed', () => {
+    if (spoken?.button?.dataset?.voiceSay === 'practice-once') {
+      const gone = spoken;
+      spoken = null;
+      if (gone.session && !gone.session.ended) gone.session.stop();
+    }
+  });
 
   /* ------------------------------------------------------------------ Settings: pairing and the status line */
   const dollars = (cents) => `$${(cents / 100).toFixed(2)}`;

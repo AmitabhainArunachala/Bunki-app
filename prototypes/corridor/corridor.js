@@ -35054,8 +35054,16 @@ function renderWordNode(sheet, node) {
     });
     const ownEx = ownSentenceExample(node);
     const exampleText = (ex) => (ex?.tokens ? ex.tokens.map((t) => t.s || '').join('') : '');
-    const contextSentence = node.contextSentence || exampleText(ownEx) || exampleText(leadExamples?.[0]) || '';
+    const contextExample = !node.contextSentence ? (ownEx || leadExamples?.[0] || null) : null;
+    const contextSentence = node.contextSentence || exampleText(contextExample) || '';
     const contextSentenceEn = node.contextSentenceEn || leadExamples?.[0]?.en || '';
+    const contextVoiceSource = contextExample
+      ? {
+          sourceKind: contextExample.passage ? 'bundled-passage' : 'bundled-example',
+          passage: contextExample.passage || null,
+          word: node.id,
+        }
+      : null;
     const altExample = [...(leadExamples || []), ...(moreExamples || [])].find((ex) => {
       const txt = exampleText(ex);
       return txt && txt !== contextSentence;
@@ -35069,6 +35077,9 @@ function renderWordNode(sheet, node) {
             en: altExample.en || '',
             term: label,
             reading: shownReading || '',
+            passage: altExample.passage || null,
+            sourceKind: altExample.passage ? 'bundled-passage' : 'bundled-example',
+            sourceWord: node.id,
           }
         : null);
     const targetTaskKey = node.targetTaskKey || bridge.resolveTargetTaskKey?.(node.id, shownReading || '', node.seq ?? own?.seq ?? null) || null;
@@ -35089,6 +35100,7 @@ function renderWordNode(sheet, node) {
         sentenceHash: node.sentenceHash || null,
         contextSentence,
         contextSentenceEn,
+        contextVoiceSource,
         transferSentence,
         intentProjection,
         fsrsProjection,
@@ -35871,6 +35883,29 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
         launch: (ctx) => launchUngradedPracticeOnce(document.body, ctx, { tx }),
         el,
         tx,
+      },
+      approvePracticeOnce({ sourceKind, passage: passageId, word, text } = {}) {
+        if (typeof text !== 'string' || !text) return { ok: false, reason: 'unsupported-source' };
+        if (sourceKind === 'bundled-passage' && typeof passageId === 'string' && passageId) {
+          const p = (D.passages || []).find((entry) => entry && entry.id === passageId);
+          if (p && Array.isArray(p.tokens)) {
+            const joined = p.tokens.map((token) => (typeof token?.s === 'string' ? token.s : '')).join('');
+            if (joined.includes(text)) return { ok: true, kind: 'article', id: p.id };
+          }
+          return { ok: false, reason: 'unsupported-source' };
+        }
+        if (sourceKind === 'bundled-example' && typeof word === 'string' && word) {
+          const banked = D.exampleBank?.get?.(word);
+          if (Array.isArray(banked)) {
+            const match = banked.some((ex) =>
+              Array.isArray(ex?.tokens) &&
+              ex.tokens.map((token) => (typeof token?.s === 'string' ? token.s : '')).join('') === text,
+            );
+            if (match) return { ok: true, kind: 'word', id: word };
+          }
+          return { ok: false, reason: 'unsupported-source' };
+        }
+        return { ok: false, reason: 'unsupported-source' };
       },
       refreshListenRow: () => { if (S.view === 'reader') refreshListenRow(); },
     });
