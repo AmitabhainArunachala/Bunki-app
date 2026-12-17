@@ -37312,8 +37312,72 @@ function livingWorldHost() {
         }));
       } catch { return []; }
     },
-    findReadingDistractors(correctReading, count = 3, isKanji = false) {
+    findReadingDistractors(correctReading, count = 3, isKanji = false, entry = null) {
       const hira = String(correctReading || '').replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+      if (entry?.term) {
+        const { term } = entry;
+        const sheet = entry.sheetWord;
+        if (sheet && sheet.term !== term) return [];
+        const forms = sheet?.id && sheet.id !== term ? [term, sheet.id] : [term];
+        const kana = /^[ぁ-ゖー]+$/;
+        if (!kana.test(hira) || count < 1) return [];
+        const select = (rows) => {
+          const blocked = new Set();
+          const block = (r) => { if (r) blocked.add(kanaReadingKey(r)); };
+          [hira, entry.reading, sheet?.reading, sheet?.identity?.reading].forEach(block);
+          entry.altReadings?.forEach(block);
+          entry.wordSpec?.altReadings?.forEach(block);
+          const seq = sheet?.seq || sheet?.identity?.seq;
+          if (seq) dictionaryRowBySeq(seq)?.[5]?.forEach(block);
+          for (const form of forms) {
+            for (const rec of [D.dict[form], D.words[form]]) {
+              block(rec?.r);
+              rec?.altReadings?.forEach(block);
+            }
+          }
+          for (const row of rows) row?.[5]?.forEach(block);
+          const k = D.kanji[term];
+          for (const part of [...(k?.on || []), ...(k?.kun || [])]) {
+            const r = part.replace(/^-+|-+$/g, '');
+            block(r.replace(/\./g, ''));
+            block(r.split('.')[0]);
+          }
+
+          const han = [...new Set(term.match(/\p{Script=Han}/gu))];
+          const ending = kataToHira(term).match(/[ぁ-ゖー]+$/)?.[0];
+          const suffix = ending && hira.endsWith(ending) ? ending : '';
+          const jlpt = { N5: 4, N4: 3, N3: 2, N2: 1 };
+          const rank = (a, b) => b.score - a.score || (a.read < b.read ? -1 : a.read > b.read ? 1 : 0);
+          const best = [];
+          for (const word in D.dict) {
+            const rec = D.dict[word], read = rec?.r;
+            if (typeof read !== 'string' || word === term || Math.abs(read.length - hira.length) > 1 || !kana.test(read)) continue;
+            let score = (read.length === hira.length ? 13 : 0) + (jlpt[rec.jlpt] || 0);
+            for (const c of han) if (word.includes(c)) score += 13;
+            if (read[0] === hira[0]) score += 8;
+            if (read[read.length - 1] === hira[hira.length - 1]) score += 8;
+            if (suffix && read.endsWith(suffix)) score += 40;
+            for (let i = 0; i < Math.min(read.length, hira.length); i += 1) if (read[i] === hira[i]) score += 2;
+            const last = best[count - 1];
+            if (last && (score < last.score || (score === last.score && read >= last.read))) continue;
+            const key = read.includes('ー') ? kanaReadingKey(read) : read;
+            if (blocked.has(key)) continue;
+            const candidate = { read, score, key };
+            const at = best.findIndex((item) => item.key === key);
+            if (at >= 0 && rank(candidate, best[at]) >= 0) continue;
+            if (at >= 0) best[at] = candidate;
+            else best.push(candidate);
+            best.sort(rank);
+            if (best.length > count) best.pop();
+          }
+          return best.map((item) => item.read);
+        };
+        if (D.dictionaryMode === 'main' || forms.every((form) => D.dictionaryCompleteForms?.has(form))) {
+          return select(forms.flatMap((form) => dictionaryRowsForForm(form)));
+        }
+        if (forms.length === 1) return ensureDictionaryRowsForForm(term).then(select, () => []);
+        return Promise.all(forms.map((form) => ensureDictionaryRowsForForm(form))).then((rows) => select(rows.flat()), () => []);
+      }
       if (isKanji) {
         const base = ['かん', 'しん', 'せい', 'こう', 'しょう', 'めい', 'ちゅう', 'ぶん', 'きょく', 'どう', 'てい', 'りょう'];
         const seed = hira.split('').reduce((s, c) => s + c.charCodeAt(0), 0);

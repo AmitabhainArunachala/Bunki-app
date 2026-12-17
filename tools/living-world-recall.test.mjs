@@ -339,6 +339,7 @@ describe('Living World plain recall', () => {
           host: {
             getKanji: (ch) => (ch === '学' ? kanji : null),
             getWord: (term) => (term === '学校' ? word : null),
+            findReadingDistractors: () => ['がくゆう', 'いっこう', 'がくどう'],
             readingLines: (entry) => entry.term === '学校'
               ? [{text: '学校へ行く。', proof: {}}, {text: 'きのう学校で遊んだ。', proof: {}}] : [],
           },
@@ -507,6 +508,7 @@ describe('Living World plain recall', () => {
       expect(await answerChip().isVisible()).toBe(false);
       await action('s3-choices').click();
       await answerChip().waitFor({ state: 'visible' });
+      expect(await page.locator('[data-el="s3-chips"] button:visible').count()).toBe(4);
       // This timestamp distinguishes disclosure on opening from annotating only at submission.
       const shownBy = await page.evaluate(() => Date.now());
       await page.waitForFunction((bound) => Date.now() > bound, shownBy);

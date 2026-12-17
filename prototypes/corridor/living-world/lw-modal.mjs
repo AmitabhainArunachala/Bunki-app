@@ -160,6 +160,38 @@ function wearThePage(dialog) {
   return colours;
 }
 
+// Labels share a script. The dictionary spelling of each reading still goes to submitPlain.
+function readingChoices(entry, pool) {
+  const seen = new Set(acceptedReadings(entry).map(normalizeReadingAnswer));
+  const chips = [entry.reading];
+  for (const reading of Array.isArray(pool) ? pool : []) {
+    if (typeof reading !== 'string' || !/^[ぁ-ゖァ-ヶー]+$/.test(reading)) continue;
+    const key = normalizeReadingAnswer(reading);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    chips.push(reading);
+    if (chips.length === 4) break;
+  }
+  // Never pad a short pool or offer the answer as a one-button quiz.
+  if (chips.length !== 4) return [];
+  let seed = 0x811c9dc5;
+  for (const ch of `${entry.term}\u0000${entry.reading}`) {
+    seed = Math.imul(seed ^ ch.codePointAt(0), 0x01000193);
+    seed ^= seed >>> 15;
+  }
+  const mix = () => {
+    seed = Math.imul(seed ^ (seed >>> 16), 0x45d9f3b);
+    seed = Math.imul(seed ^ (seed >>> 16), 0x45d9f3b);
+    seed ^= seed >>> 16;
+    return seed >>> 0;
+  };
+  for (let i = chips.length - 1; i > 0; i -= 1) {
+    const j = mix() % (i + 1);
+    [chips[i], chips[j]] = [chips[j], chips[i]];
+  }
+  return chips.map(reading => ({ reading, label: normalizeReadingAnswer(reading) }));
+}
+
 export async function openLivingWorld({ text, word = null, opener = null, host = {}, resume = null } = {}) {
   if (activeModal) activeModal.close(true);
   const entry = word ? resolveSheetWord(text, word, host) : resolveLivingEntry(text, host);
@@ -1100,7 +1132,8 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       const chipsBox = el('s3-chips');
       chipsBox.innerHTML = '';
       chipsBox.classList.add('lw-hidden');
-      if (judged && s3ChoicesGiven()) renderS3Choices();
+      chipsBox.removeAttribute('aria-busy');
+      if (judged && s3ChoicesGiven()) void renderS3Choices();
     } else if (step === 4) {
       void renderSettledAndSyncFsrs();
     }
@@ -1115,34 +1148,74 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   // do the choices enter the page. What follows, typing what is now visible or pressing the right choice, is an
   // assisted answer and never a recall.
   function showS3Choices() {
-    if (view !== 'master' || step !== 3 || s3Solved || s3ChoicesGiven() || !isJudged()) return;
+    if (!alive || view !== 'master' || step !== 3 || s3Solved || s3ChoicesGiven() || !isJudged()) return;
     noteReadingHelp('multiple-choice-chips');
-    const inp = el('s3-input');
-    inp.value = '';
-    renderS3Choices();
-    const firstChoice = el('s3-chips')?.querySelector('button');
-    try { (firstChoice || inp).focus(); } catch { /* ignore */ }
+    el('s3-input').value = '';
+    void renderS3Choices();
   }
 
-  function renderS3Choices() {
-    const inp = el('s3-input');
+  async function renderS3Choices() {
+    const entry = cur, visit = lessonVisit;
+    const current = () => alive && lessonVisit === visit && cur === entry && view === 'master' && step === 3 && !s3Solved;
     const chipsBox = el('s3-chips');
-    chipsBox.innerHTML = '';
-    const chips = [cur.reading, ...(cur.wordSpec.distractors || [])].filter(Boolean);
-    const uniqueChips = [...new Set(chips)].sort(
-      (a, b) => ((a.charCodeAt(0) + cur.term.charCodeAt(0)) % 7) - ((b.charCodeAt(0) + cur.term.charCodeAt(0)) % 7),
-    );
-    for (const rd of uniqueChips) {
+    if (!current() || chipsBox.hasAttribute('aria-busy')) return;
+    const inp = el('s3-input'), feedback = el('s3-fb');
+    const requester = document.activeElement;
+    chipsBox.setAttribute('aria-busy', 'true');
+    chipsBox.replaceChildren();
+    chipsBox.classList.add('lw-hidden');
+    el('s3-help-row').classList.add('lw-hidden');
+    feedback.textContent = tx('選択肢を準備中です。入力もできます。', 'Loading choices… You can still type.');
+
+    // Re-entry uses this path too. A late reply must not clear a newer request or take focus.
+    let pool, picker;
+    try {
+      picker = host.findReadingDistractors;
+      const single = entry.kind === 'kanji' && entry.term === entry.primaryKanji;
+      pool = await picker?.call(host, entry.reading, 3, single, entry);
+    } catch { pool = []; }
+    if (!current()) return;
+    chipsBox.removeAttribute('aria-busy');
+    const focusHere = !inp.value && [requester, document.body, dialog, inp].includes(document.activeElement);
+    const choices = readingChoices(entry, pool);
+    chipsBox.classList.remove('lw-hidden');
+    if (!choices.length) {
+      // A hint is not an answer button. Only the usual form submission can finish this turn.
+      const label = document.createElement('span');
+      label.lang = dialog.lang;
+      label.textContent = tx('読みのヒント', 'Reading hint');
+      const hint = document.createElement('strong');
+      hint.textContent = normalizeReadingAnswer(entry.reading);
+      chipsBox.append(label, hint);
+      feedback.textContent = tx('選択肢が足りません。上の読みを入力してください。この回はヒントありです。', 'Choices unavailable. Type the reading to finish this assisted turn.');
+      if (typeof picker === 'function') {
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'lw-link-btn';
+        retry.textContent = tx('選択肢を再試行', 'Retry choices');
+        retry.addEventListener('click', () => {
+          if (current() && retry.isConnected) void renderS3Choices();
+        });
+        feedback.append(retry);
+      }
+      if (focusHere) inp.focus();
+      return;
+    }
+
+    for (const { reading, label } of choices) {
       const cb = document.createElement('button');
       cb.type = 'button';
       cb.className = 'lw-chip';
-      cb.textContent = rd;
-      cb.addEventListener('click', () => { inp.value = rd; submitPlain(rd, cb); });
+      cb.textContent = label;
+      cb.addEventListener('click', () => {
+        if (!current() || !cb.isConnected) return;
+        inp.value = reading;
+        submitPlain(reading, cb);
+      });
       chipsBox.append(cb);
     }
-    chipsBox.classList.remove('lw-hidden');
-    el('s3-help-row').classList.add('lw-hidden');
-    el('s3-fb').textContent = tx('読みを選ぶか入力してください。この回はヒントありとして記録されます。', 'Choose a reading or type it. This turn counts as assisted.');
+    feedback.textContent = tx('読みを選ぶか入力してください。この回はヒントありとして記録されます。', 'Choose a reading or type it. This turn counts as assisted.');
+    if (focusHere) chipsBox.firstElementChild.focus();
   }
 
   function submitPlain(raw, clickedBtn = null) {

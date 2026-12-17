@@ -355,7 +355,7 @@ export function practisedInWord(entry, host) {
     beginnerWord: null,
     wordSpec: { ...entry.wordSpec, word: word.word, reading: kataToHira(word.reading), meaning: word.meaning,
       slotBefore: word.word.slice(0, Math.max(at, 0)), slotAfter: at < 0 ? '' : word.word.slice(at + 1),
-      distractors: host?.findReadingDistractors?.(kataToHira(word.reading), 3, false) || [] },
+      distractors: [] },
   };
 }
 
@@ -489,7 +489,7 @@ export function resolveSheetWord(text, word, host) {
   const passage = scene || lexical ? base.wordSpec : {
     warmRuby: '「{TARGET}」', warmPassage: term, warmEnglish: meaning,
     coldRuby: '「{TARGET}」', coldPassage: term, coldEnglish: '',
-    distractors: reading ? host.findReadingDistractors?.(reading, 3, false) || [] : [],
+    distractors: [],
   };
   const example = reading ? `${term}（${reading}）` : term;
   const story = meaning && term !== base.primaryKanji
@@ -589,10 +589,6 @@ export function resolveLivingEntry(text, host) {
   const slotBefore = slotIdx > 0 ? clean.slice(0, slotIdx) : '';
   const slotAfter = slotIdx >= 0 ? clean.slice(slotIdx + 1) : '';
 
-  const distractorReadings = wordReading
-    ? host.findReadingDistractors?.(wordReading, 3, isSingleKanji) || ['かん', 'しん', 'せい']
-    : [];
-
   // Clean beginner sentence fallback using a real everyday word when no short example exists!
   const exWord = beginnerWord ? `${beginnerWord.word}（${beginnerWord.reading}）` : '';
   const story = beginnerWord
@@ -631,7 +627,7 @@ export function resolveLivingEntry(text, host) {
       primaryKanji: primaryChar, radical: rad.char, slotBefore, slotAfter,
       warmPassage: warmJa, warmRuby: warmEx?.ruby || null, warmEnglish: warmEn,
       coldPassage: coldJa, coldRuby: null, coldEnglish: coldEn,
-      distractors: distractorReadings,
+      distractors: [],
     },
   };
 }
