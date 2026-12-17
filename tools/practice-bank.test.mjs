@@ -24,10 +24,16 @@ const host = vm.runInNewContext(
     'sentenceRuby',
     'practiceExampleRows',
     'livingWorldHost',
+    'FLAGSHIP_LIVING',
+    'livingPlainLines',
+    'livingSentenceProof',
+    'livingReadingLines',
   ]) + '; ({...livingWorldHost(), inflateExampleToken, beginnerWords})',
   {
     D,
     kanjiExampleWord,
+    recordEpoch: 5,
+    reviewTokenMatcher: (id, answer) => (t) => t.c && t.b === id && t.r === answer.reading,
     tx: (_, en) => en,
     wordExamples: () => {
       throw Error('the dictionary selection already lost exact examples');
@@ -226,4 +232,41 @@ test('new practice sentences retain verified split examples, their source, and a
       if (opts.meta) assert.equal(partial.length, primary.length);
     }
   }
+});
+
+test('a plain question keeps its own English in memory and the proof carries no display text', () => {
+  const term = '会場';
+  const reading = dict[term].r;
+  const live = { kind: 'word', term, reading };
+  const source = rows(term);
+  D.exampleBank.set(term, source);
+  const lines = host.readingLines(live);
+  assert(lines.length >= 2);
+  assert.notEqual(lines[0].english, lines[1].english);
+  for (const line of lines) {
+    assert(
+      line.english &&
+        source.some((row) => !row.late && text(row) === line.text && row.en === line.english),
+    );
+    assert.equal(JSON.stringify(line.proof), '{}');
+    assert(Object.isFrozen(line) && Object.isFrozen(line.proof));
+  }
+  assert.notEqual(lines[0].proof, lines[1].proof);
+  const wordSpec = {
+    word: '清水',
+    reading: 'しみず',
+    warmPassage: '清水を飲む。',
+    warmEnglish: 'I drink spring water.',
+    coldPassage: '庭に清水がわく。',
+    coldEnglish: 'Spring water wells up in the garden.',
+  };
+  const scene = { kind: 'word', term: '清水', reading: 'しみず', hasScene: true, wordSpec };
+  const plain = host.readingLines(scene);
+  assert.equal(plain[0].english, wordSpec.warmEnglish);
+  assert.equal(plain[1].english, wordSpec.coldEnglish);
+  // Rejecting the first Japanese line cannot shift its translation onto the second.
+  assert.equal(
+    host.readingLines({ ...scene, wordSpec: { ...wordSpec, warmPassage: '清水' } })[0].english,
+    wordSpec.coldEnglish,
+  );
 });

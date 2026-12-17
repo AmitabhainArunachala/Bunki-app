@@ -386,7 +386,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
               <button type="button" class="lw-link-btn" data-act="s3-choices">${tx('選択肢を見る', 'Show choices')}</button>
             </div>
             <div class="lw-chips lw-hidden" data-el="s3-chips" lang="ja"></div>
-            <p class="lw-fb" data-el="s3-fb" role="status" aria-live="polite"></p>
+            <div class="lw-fb" data-el="s3-fb"><span data-el="s3-status" role="status" aria-live="polite"></span></div>
             <!-- A term with no attested reading is only looked at: nothing to answer, nothing recorded -->
             <div class="lw-s4-acts lw-hidden" data-el="s3-look-acts">
               <button type="button" class="lw-cta-ink" data-act="close"><span>${tx('戻る', 'Done')}</span></button>
@@ -396,11 +396,15 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
 
           <!-- Result after the learner's answer. -->
           <div class="lw-spanel lw-hidden" data-spanel="4">
-            <h2 class="lw-ask">${tx('読めました', 'You read it')}</h2>
+            <h2 class="lw-ask" data-el="s4-heading"></h2>
             <div data-el="s4-summary">
               <div style="font:600 44px/1.15 var(--lw-serif);margin:6px 0" data-el="s4-word" tabindex="-1" lang="ja" aria-describedby="lw-answer-reading"></div>
               <div style="font:500 22px/1.55 var(--lw-serif);overflow-wrap:anywhere" data-el="s4-reading" id="lw-answer-reading" lang="ja"></div>
-              <div class="lw-fb" data-el="s4-meaning" lang="en"></div>
+              <div class="lw-fb" data-el="s4-meaning"></div>
+            </div>
+            <div class="lw-hidden" data-el="s4-example">
+              <p data-el="s4-ja" lang="ja"></p>
+              <p class="lw-en" data-el="s4-en" lang="en"></p>
             </div>
             <div class="lw-fsrs-card" role="status" aria-live="polite">
               <span class="lw-fsrs-badge" data-el="s4-fsrs-badge"></span>
@@ -951,6 +955,11 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     if (s === 4 && !s3Solved) s = 3;
     step = Math.max(1, Math.min(4, s));
     cur = step === 1 ? rootEntry() : practisedInWord(cur, host);
+    if (step !== 4) {
+      readingPrompt = null;
+      el('s4-example').classList.add('lw-hidden');
+      for (const name of ['s4-heading', 's4-word', 's4-reading', 's4-meaning', 's4-ja', 's4-en']) el(name).replaceChildren();
+    }
     if (s1PreviewTimer) { clearTimeout(s1PreviewTimer); s1PreviewTimer = null; }
     if (s1AutoNextTimer) { clearTimeout(s1AutoNextTimer); s1AutoNextTimer = null; }
 
@@ -1123,7 +1132,8 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       el('s3-form').classList.toggle('lw-hidden', !judged);
       el('s3-help-row').classList.toggle('lw-hidden', !judged);
       el('s3-look-acts').classList.toggle('lw-hidden', judged);
-      el('s3-fb').innerHTML = judged
+      el('s3-fb').querySelector('button')?.remove();
+      el('s3-status').innerHTML = judged
         ? (cur.term === cur.primaryKanji && !readingPrompt.proof ? tx('音でも訓でも、どの読みでも正解です。', 'Any of its readings is right, on or kun.') : '')
         : wrapJaHtml(tx(`「${cur.term}」の読みは確かめられていないので、問題はありません。`, `Bunki has no confirmed reading for ${cur.term}, so there is nothing to answer. Your reviews stay as they are.`));
 
@@ -1159,8 +1169,9 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     const current = () => alive && lessonVisit === visit && cur === entry && view === 'master' && step === 3 && !s3Solved;
     const chipsBox = el('s3-chips');
     if (!current() || chipsBox.hasAttribute('aria-busy')) return;
-    const inp = el('s3-input'), feedback = el('s3-fb');
+    const inp = el('s3-input'), feedback = el('s3-status');
     const requester = document.activeElement;
+    el('s3-fb').querySelector('button')?.remove();
     chipsBox.setAttribute('aria-busy', 'true');
     chipsBox.replaceChildren();
     chipsBox.classList.add('lw-hidden');
@@ -1196,7 +1207,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
         retry.addEventListener('click', () => {
           if (current() && retry.isConnected) void renderS3Choices();
         });
-        feedback.append(retry);
+        el('s3-fb').append(retry);
       }
       if (focusHere) inp.focus();
       return;
@@ -1237,7 +1248,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       enterStep(4);
     } else if (cur.beginnerWord && cur.term === cur.primaryKanji && cleaned === normalizeReadingAnswer(cur.beginnerWord.reading)) {
       // the word it stands in, read whole: right about the word, not yet an answer about the kanji
-      el('s3-fb').innerHTML = wrapJaHtml(tx(`それは「${cur.beginnerWord.word}」の読みです。「${cur.term}」だけだと？`,
+      el('s3-status').innerHTML = wrapJaHtml(tx(`それは「${cur.beginnerWord.word}」の読みです。「${cur.term}」だけだと？`,
         `That reads the whole word ${cur.beginnerWord.word}. And ${cur.term} on its own?`));
     } else {
       shownCues.add(s3Key());
@@ -1246,9 +1257,9 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       if (clickedBtn) clickedBtn.classList.add('is-wrong');
       if (s3ChoicesGiven()) {
         el('s3-input').value = '';
-        el('s3-fb').innerHTML = wrapJaHtml(tx('別の読みを試してください。', 'Try another reading.'));
+        el('s3-status').innerHTML = wrapJaHtml(tx('別の読みを試してください。', 'Try another reading.'));
       } else {
-        el('s3-fb').innerHTML = wrapJaHtml(tx('ちがいます。もう一度どうぞ。', 'Not that one. Try again.'));
+        el('s3-status').innerHTML = wrapJaHtml(tx('ちがいます。もう一度どうぞ。', 'Not that one. Try again.'));
       }
     }
   }
@@ -1283,11 +1294,24 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   }
 
   async function renderSettledAndSyncFsrs() {
+    el('s4-heading').textContent = s3Given.get(s3Key())?.length
+      ? tx('ヒントで読めました', 'You read it with help') : tx('読めました', 'You read it');
     el('s4-word').textContent = cur.term;
     el('s4-reading').textContent = cur.reading === cur.term ? '' : cur.reading || '';
     const sound = cur.fromKanji ? host.soundInWord?.(cur.primaryKanji, cur.term, cur.reading) : '';
-    el('s4-meaning').innerHTML = wrapJaHtml([tx('', cur.meaning || ''),
-      sound ? tx(`ここでは「${cur.primaryKanji}」を「${sound}」と読みます。`, `Here ${cur.primaryKanji} is read ${sound}.`) : ''].filter(Boolean).join(' · '));
+    el('s4-meaning').innerHTML = [tx('', cur.meaning || ''),
+      sound ? tx(`ここでは「${cur.primaryKanji}」を「${sound}」と読みます。`, `Here ${cur.primaryKanji} is read ${sound}.`) : '']
+      .filter(Boolean).map(wrapJaHtml).join('<br>');
+
+    // A bare word has no sentence. Never borrow a line or translation from the preceding step.
+    const question = readingPrompt?.proof && readingPrompt.text !== cur.term &&
+      typeof readingPrompt.english === 'string' && readingPrompt.english.trim() ? readingPrompt : null;
+    if (question) {
+      const target = `<strong>${escapeHtml(cur.term)}</strong>`;
+      el('s4-ja').innerHTML = renderPassageHtml(cur.term, null, question.text, target);
+      el('s4-en').textContent = question.english;
+    }
+    el('s4-example').classList.toggle('lw-hidden', !question);
 
     const badge = el('s4-fsrs-badge');
     const line = el('s4-fsrs-line');

@@ -173,6 +173,7 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(await reports(), []);
     await box.getByText('がっこう', { exact: true }).tap();
     await assisted();
+    assert.match(await room.locator('[data-spanel="4"] h2').innerText(), /with help/i);
     console.log(engine.name(), 'late focus, duplicate taps, wrong then assisted right');
 
     for (const mode of ['throw', 'reject', 'empty', 'short', 'unusable', 'missing']) {
@@ -184,6 +185,10 @@ for (const engine of [chromium, webkit]) {
       assert.deepEqual(await reports(), []);
       assert.equal(await box.locator('strong').innerText(), 'がっこう');
       assert.match(await box.innerText(), /Reading hint/);
+      if (mode !== 'missing') {
+        assert.equal(await retry.isVisible(), true, 'a typo must not lose Retry');
+        assert.equal(await retry.evaluate((button) => !!button.closest('[role=status]')), false);
+      }
       await type('がっこう');
       await assisted();
       console.log(engine.name(), mode, 'hint only, no automatic answer, assisted typing');

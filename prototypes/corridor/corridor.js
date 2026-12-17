@@ -10607,7 +10607,7 @@ function openPlainSaveMenu(invoker, { more = [], place = null, home = null, keep
  * it: the menu's foot comes into view without its head leaving the card's top. */
 /** After a save or an undo: the open popup's Save, the reader's learning marks and the chrome seal repaint
  * in place, so nothing under the finger moves. */
-function refreshWordSaveControls(node, label) {
+function refreshWordSaveControls(node, label, { refreshSheet = false } = {}) {
   syncReaderTakeSeal();
   syncTrayCount();
   // Remove and Undo can leave this exact sheet mounted. Read its current state through its own painter.
@@ -10625,6 +10625,11 @@ function refreshWordSaveControls(node, label) {
     const saved = wordCaptureState(node) === 'taken';
     paintWordSave(seal, saved);
     paintMiniPath(mini.querySelector('.mini-actions'), saved);
+  }
+  // A first save, removal or undo also changes which study actions are available.
+  if (refreshSheet && node.t === 'word') {
+    const entry = S.stack?.at(-1);
+    if (entry?.t === 'word' && entry.id === node.id) refreshWordSheet(entry);
   }
 }
 
@@ -12843,7 +12848,7 @@ async function saveWord(node, label) {
           : unknown);
     return false;
   }
-  refreshWordSaveControls(node, label);
+  refreshWordSaveControls(node, label, { refreshSheet: outcome.status === 'created' });
   // SAVE · offer Undo ONLY when THIS Save actually recorded its own addition (never fall back
   // to broad `removeKept`, which could wipe a concurrent writer's card or later list memberships).
   if (outcome.status === 'created' && outcome.addition && !saveNewsQuiet) {
@@ -12855,7 +12860,7 @@ async function saveWord(node, label) {
       try { ok = await undoAddedCapture(outcome.addition); } finally { capturePending.delete(outcome.key); }
       if (!recordReady(epoch) || !allowed()) return false;
       if (ok) {
-        refreshWordSaveControls(node, label);
+        refreshWordSaveControls(node, label, { refreshSheet: true });
         if (S.stack?.length) S.roomStale = true;
         else if (S.view === 'tray') render();
         saySaveNews(tx('元に戻しました', 'Undone'));
@@ -12879,9 +12884,7 @@ async function removeKept(node, label) {
     showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save the change. Please try again.'));
     return false;
   }
-  refreshWordSaveControls(node, label);
-  const entry = S.stack?.at(-1);
-  if (node.t === 'word' && entry?.t === 'word' && entry.id === node.id) refreshWordSheet(entry);
+  refreshWordSaveControls(node, label, { refreshSheet: true });
   if (S.stack?.length) S.roomStale = true;
   else if (S.view === 'tray') render();
   // SAVE · said in the bar's row (it covers no text and no play bar), with its Undo
@@ -12956,9 +12959,7 @@ async function restoreKept(node, label, took) {
     return false;
   }
   took.restored = true;
-  refreshWordSaveControls(node, label);
-  const entry = S.stack?.at(-1);
-  if (node.t === 'word' && entry?.t === 'word' && entry.id === node.id) refreshWordSheet(entry);
+  refreshWordSaveControls(node, label, { refreshSheet: true });
   if (S.stack.length) S.roomStale = true;
   else if (S.view === 'tray') render();
   saySaveNews(tx('元に戻しました', 'Undone'));
@@ -12972,12 +12973,12 @@ async function writeListMembership(node, label, listName, on) {
   if (node.t === 'word' && ['conflict', 'unavailable'].includes(wordCaptureState(node))) return 'held';
   const same = sameItem(node);
   const neutral = on && bundledReaderListWord(node);
-  if (on && !neutral && !S.taken.some(same)) {
+  const firstSave = on && !S.taken.some(same);
+  if (firstSave && !neutral) {
     const kept = await keepWord(node, label);
     if (!allowed()) return 'held';
     if (kept.status === 'held') return 'held';
     if (kept.status === 'failed') return 'capture-failed';
-    refreshWordSaveControls(node, label);
   }
   let saved;
   try {
@@ -13009,11 +13010,12 @@ async function writeListMembership(node, label, listName, on) {
       return { ...patch, lists, ...(memory ? { saveMemory: memory } : {}) };
     });
   } catch { saved = false; }
+  if (!allowed()) return 'held';
+  // A separate keep can succeed even if its list write failed. Bundled saves commit both together.
+  if (neutral ? saved : firstSave) refreshWordSaveControls(node, label, { refreshSheet: firstSave });
+  // When the page closes, redraw the room for either durable change.
+  if (S.stack.length && (saved || (firstSave && !neutral))) S.roomStale = true;
   if (!saved) return neutral ? 'capture-failed' : on ? 'list-failed' : 'remove-failed';
-  if (neutral) refreshWordSaveControls(node, label);
-  // S · made from a page's Save, the change is also the room's beneath (its lists, their counts): it is drawn again when
-  // the page closes
-  if (S.stack.length) S.roomStale = true;
   return 'ok';
 }
 
@@ -37057,14 +37059,15 @@ function livingParts(ch) {
 // Only the on-screen practice step can mint this in-memory reference.
 // An item spelling, a fresh Add, or a serialized attempt cannot recreate it.
 const livingPlainLines = new WeakMap();
-function livingSentenceProof(entry, text) {
+function livingSentenceProof(entry, text, english) {
   const id = entry.sheetWord?.id || entry.term;
   const word = entry.sheetWord || null;
   if (word && (!livingWordChoices.has(word) || word.epoch !== recordEpoch ||
       word.term !== entry.term || word.reading !== entry.reading)) return null;
   const proof = Object.freeze({});
   livingPlainLines.set(proof, { id, word, reading: entry.reading, epoch: recordEpoch });
-  return Object.freeze({ text, proof });
+  // Display only. The opaque proof and the attempt never contain either passage.
+  return Object.freeze({ text, proof, english: typeof english === 'string' ? english.trim() : '' });
 }
 
 /** The bank's own practice rows for a spelling and its attested reading: complete everyday sentences that hold the
@@ -37147,9 +37150,10 @@ function livingReadingLines(entry) {
   if (!term || !reading || (word && !livingWordChoices.has(word))) return [];
   if (entry.hasScene && FLAGSHIP_LIVING.has(term) && entry.wordSpec?.word === term &&
       entry.wordSpec.reading === reading && (!word || word.identity.kind === 'core')) {
-    return [entry.wordSpec.warmPassage, entry.wordSpec.coldPassage]
-      .filter(text => text && text.split(term).length === 2 && text.length > term.length + 1)
-      .map(text => livingSentenceProof(entry, text)).filter(Boolean);
+    const { warmPassage, warmEnglish, coldPassage, coldEnglish } = entry.wordSpec;
+    return [[warmPassage, warmEnglish], [coldPassage, coldEnglish]]
+      .filter(([text]) => text && text.split(term).length === 2 && text.length > term.length + 1)
+      .map(([text, english]) => livingSentenceProof(entry, text, english)).filter(Boolean);
   }
   // A character's many readings do not establish which one a particular
   // word requires. A selected deep sense needs a token attested for that row.
@@ -37172,7 +37176,7 @@ function livingReadingLines(entry) {
       const text = tokens.map(t => t.s).join('');
       if (text.length > 72 || text.split(term).length !== 2 || !/[。！？][」』）]*$/u.test(text) ||
           !/[ぁ-んァ-ン一-龯]/u.test(text.replace(term, '')) || out.some(line => line.text === text)) continue;
-      const result = livingSentenceProof(entry, text);
+      const result = livingSentenceProof(entry, text, row.en);
       if (result) out.push(result);
     }
     return out;

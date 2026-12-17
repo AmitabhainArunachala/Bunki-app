@@ -169,3 +169,71 @@ for (const en of [true, false]) {
     30000,
   );
 }
+
+// The first named-list save bypasses the Review button and its page redraw.
+// Exercise both the direct and the bundled sentence transactions with the real save painters.
+const listActions = corridorDeclarations('corridor.js', [
+  'sameItem',
+  'writeListMembership',
+  'refreshWordSaveControls',
+  'saveWord',
+]);
+test('The open word follows a first list save and direct Save undo, leaving other pages alone', async () => {
+  const states = await host.page.evaluate(`(async () => {
+    document.body.replaceChildren();
+    const personalHost = null, NODE_KIND = {word:['語','word']};
+    const word = { t:'word', id:'免許証' }, other = { t:'word', id:'拝見' };
+    const S = {stack:[word], taken:[], lists:{}};
+    const same = row => row.id === word.id;
+    const recordWritable = () => true, recordReady = () => true, recordEpoch = 0;
+    const syncReaderTakeSeal = () => {}, syncTrayCount = () => {}, tx = (a,b) => b;
+    const saveNewsQuiet = false, capturePending = new Set();
+    const bundledReaderListWord = node => !!node.from;
+    const saveMemoryWritable = () => false;
+    const wordCaptureState = (node, store = S) => store.taken.some(same) ? 'taken' : 'take';
+    const owns = Object.hasOwn, setOwnRecordValue = (a,k,v) => {a[k]=v};
+    const captureStorePatch = () => ({taken:[{...word,ts:10}]});
+    const keepWord = async () => { Object.assign(S,captureStorePatch()); return {status:'created',addition:S.taken[0]}; };
+    let failList = false, undo;
+    const saySaveNews = (text, act) => { if (act) undo = act[1]; };
+    const undoAddedCapture = async () => { S.taken=[]; return true; };
+    const commitStorePatch = async fn => {
+      if (failList) return false;
+      Object.assign(S, fn(S)); return true;
+    };
+    const updates = [];
+    const refreshWordSheet = page => updates.push([page===word, wordCaptureState(), Object.keys(S.lists)]);
+    ${listActions}
+    const save = (from, list) => writeListMembership({...word,from},word.id,list,true);
+    const result = [];
+    result.push(await save(false, '旅'));
+    result.push(await save(false, '春'));
+    S.taken=[]; S.lists={};
+    failList = true;
+    S.roomStale=false;
+    result.push(await save(true, '旅'));
+    const bundledFailureStale = S.roomStale;
+    result.push(await save(false, '旅'));
+    const keptFailureStale = S.roomStale;
+    S.taken=[];
+    failList = false;
+    result.push(await save(true, '春'));
+    S.taken=[]; S.lists={}; S.stack=[other];
+    result.push(await save(true, '別'));
+    S.taken=[]; S.lists={};
+    S.stack = [word];
+    await saveWord(word,word.id);
+    result.push(await undo());
+    return {updates,result,bundledFailureStale,keptFailureStale};
+  })()`);
+  expect(states.bundledFailureStale).toBe(false);
+  expect(states.keptFailureStale).toBe(true);
+  expect(states.result).toEqual(['ok', 'ok', 'capture-failed', 'list-failed', 'ok', 'ok', true]);
+  expect(states.updates).toEqual([
+    [true, 'taken', ['旅']],
+    [true, 'taken', []],
+    [true, 'taken', ['春']],
+    [true, 'taken', []],
+    [true, 'take', []],
+  ]);
+}, 30000);

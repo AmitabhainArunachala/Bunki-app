@@ -341,7 +341,8 @@ describe('Living World plain recall', () => {
             getWord: (term) => (term === '学校' ? word : null),
             findReadingDistractors: () => ['がくゆう', 'いっこう', 'がくどう'],
             readingLines: (entry) => entry.term === '学校'
-              ? [{text: '学校へ行く。', proof: {}}, {text: 'きのう学校で遊んだ。', proof: {}}] : [],
+              ? [{text: '学校へ行く。', english: 'I go to school.', proof: {}},
+                 {text: 'きのう学校で遊んだ。', english: 'I played at school yesterday.', proof: {}}] : [],
           },
         });
       },
@@ -440,6 +441,7 @@ describe('Living World plain recall', () => {
     await typeAnswer('そら');
     expect(await attempts()).toEqual([]);
     await typeAnswer('から');
+    expect(await room.locator('[data-el="s4-example"]').isVisible()).toBe(false);
     await action('enroll-srs').click();
     await page.waitForFunction(() => window.attempts.length === 2);
     const expected = { kind:'word', term:'空', reading:'から', seq:'31' };
@@ -489,6 +491,26 @@ describe('Living World plain recall', () => {
       expect(await input().isEnabled()).toBe(true);
     }
   }, 40000);
+
+  it('shows the question and its own English only once that reading is correct', async () => {
+    await start();
+    const answer = page.locator('[data-el="s4-example"]');
+    const question = await page.locator('[data-el="s3-pass"]').innerText();
+    await typeAnswer('がく');
+    expect(await page.locator('dialog.lw-dialog').textContent()).not.toContain('I played at school yesterday.');
+    expect(await attempts()).toEqual([]);
+    await typeAnswer('がっこう');
+    expect(await answer.isVisible()).toBe(true);
+    expect(await answer.locator('[lang=ja]').first().innerText()).toBe(question);
+    expect(await answer.locator('[lang=en]').innerText()).toBe('I played at school yesterday.');
+    expect(JSON.stringify(await onlyAttempt())).not.toMatch(/played at school|きのう学校/);
+    await action('to-craft').click();
+    await action('to-master').click();
+    await page.locator('button[data-step="3"]').click();
+    expect(await answer.isVisible()).toBe(false);
+    expect(await answer.textContent()).not.toContain('I played at school yesterday.');
+    expect(await page.locator('[data-el="s4-reading"]').textContent()).toBe('');
+  }, 30000);
 
   it('still grants successful credit for genuinely uncued recall', async () => {
     await start();

@@ -682,6 +682,13 @@ button.lw-row:focus-visible { outline: 2px solid currentColor; outline-offset: -
 
 /* Use one sheet throughout the lesson, including the uncued step. */
 .lw-dialog .lw-passage { font-size: clamp(28px, 3vw, 34px); line-height: 2; overflow-wrap: anywhere; }
+.lw-dialog :is(.lw-passage, .lw-en, [data-el="s4-ja"]) { text-wrap: balance; line-break: strict; }
+.lw-dialog [data-el="s3-fb"]:has([data-el="s3-status"]:empty):not(:has(button)) { display: none; }
+.lw-dialog [data-el="s3-fb"] button { display: block; margin: 4px auto 0; }
+.lw-dialog :is([data-el="s4-summary"], [data-el="s4-example"]) { max-width: 100%; overflow-wrap: anywhere; }
+.lw-dialog [data-el="s4-meaning"] .lw-ja { display: inline-block; max-width: 100%; }
+.lw-dialog [data-el="s4-ja"] { margin: 0; font: 400 clamp(22px, 2.4vw, 28px)/1.6 var(--lw-serif); }
+.lw-dialog [data-el="s4-en"] { margin: 4px auto 0; }
 .lw-dialog .lw-passage.no-furi, .lw-dialog [data-el="s3-pass"] { line-height: 1.72; }
 .lw-dialog .lw-plain-target { border: 0; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .22em; }
 .lw-dialog .lw-fb:empty, .lw-dialog .lw-en:empty { display: none; }
