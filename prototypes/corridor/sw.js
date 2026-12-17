@@ -358,6 +358,10 @@ const SHELL = [
 // installs from an inert page, then starts Corridor for the first time
 // offline: an ordinary online visit would hide a missing prerequisite.
 const BOOT_DATA = [
+  // The reader checks this roster on every cold start. A first visit can
+  // finish its fetch before the worker controls the page. Bind the index to
+  // the same verified install as the article catalog. Clips stay on demand.
+  'audio/article-narration.json',
   'data/manifest.json',
   'data/assessment/catalog.json',
   'data/assessment/sources.json',
