@@ -146,6 +146,9 @@ export function createClipStore({ storage = createMemoryClipStorage(), capBytes 
   let total = 0;
   let loading = null;
   let chain = Promise.resolve();
+  // Only in-progress fresh checks have an entry. A local mutation retires
+  // them before an old snapshot can put a removed or replaced clip back.
+  const probes = new Map();
   const mem = new Map(); // key → { bytes, contentType, voiceId }
   let memBytes = 0;
   const memDelete = (key) => {
@@ -204,7 +207,7 @@ export function createClipStore({ storage = createMemoryClipStorage(), capBytes 
       left -= row.size;
     }
     await storage.remove(gone);
-    for (const key of gone) { rows.delete(key); memDelete(key); }
+    for (const key of gone) { probes.delete(key); rows.delete(key); memDelete(key); }
     total = left;
   }
   const refusedForSpace = (error) => error?.name === 'QuotaExceededError' || error?.name === 'NS_ERROR_DOM_QUOTA_REACHED' || error?.code === 22;
@@ -268,11 +271,29 @@ export function createClipStore({ storage = createMemoryClipStorage(), capBytes 
       const bytes = row ? await storage.readBytes(key) : null;
       return checked(row, bytes);
     },
+    // A foreground Study check may discover a clip another connection saved
+    // after our index opened. Stage its validated bytes in the existing bounded
+    // playback cache. No new index row, durable write, touch or provider work.
+    async verifyForPlayback(key, current) {
+      const probe = probes.get(key) || { readers: 0 };
+      probes.set(key, probe);
+      probe.readers += 1;
+      try {
+        const clip = await this.readDurable(key);
+        if (!clip || probes.get(key) !== probe || !current()) return null;
+        memPut(key, { bytes: clip.bytes.slice(), contentType: clip.contentType, voiceId: clip.voiceId });
+        return clip;
+      } finally {
+        probe.readers -= 1;
+        if (!probe.readers && probes.get(key) === probe) probes.delete(key);
+      }
+    },
     /** A clip played again from the page's own memory: it is still the most recently played. */
     touch,
     /** A kept clip that would not play (a media error): it goes, so the next ask goes to the server again. has() answers
      * false for it at once; the device's copy goes in turn with the writes. */
     drop(key) {
+      probes.delete(key);
       memDelete(key);
       const row = rows?.get(key);
       if (row) { rows.delete(key); total -= row.size; }
@@ -281,6 +302,8 @@ export function createClipStore({ storage = createMemoryClipStorage(), capBytes 
         const late = rows.get(key);
         if (late) { rows.delete(key); total -= late.size; }
         await storage.remove([key]);
+        probes.delete(key);
+        memDelete(key);
         return !!(row || late);
       });
     },
@@ -302,6 +325,7 @@ export function createClipStore({ storage = createMemoryClipStorage(), capBytes 
           await evictTo(Math.max(0, total - bytes.length), key);
           try { await storage.write(row, bytes); } catch { return false; }
         }
+        probes.delete(key);
         const before = rows.get(key);
         if (before) total -= before.size;
         rows.set(key, row);

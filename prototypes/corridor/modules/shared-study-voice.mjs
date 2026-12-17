@@ -646,9 +646,13 @@ export function createStudyVoiceBridge({
         return false;
       }
       if (!key) return false;
-      const read = beginRead(() => clips.readDurable(key));
+      let open = true;
+      const read = beginRead(() => typeof clips.verifyForPlayback === 'function'
+        ? clips.verifyForPlayback(key, () => open && !disposed)
+        : clips.readDurable(key));
       if (!read) return false;
       const kept = await settled(() => read, storeWaitMs);
+      open = false;
       if (kept === NO_ANSWER) {
         noteStalled(read);
         return false;
