@@ -10610,6 +10610,10 @@ function openPlainSaveMenu(invoker, { more = [], place = null, home = null, keep
 function refreshWordSaveControls(node, label) {
   syncReaderTakeSeal();
   syncTrayCount();
+  // Remove and Undo can leave this exact sheet mounted. Read its current state through its own painter.
+  const sheetTake = document.getElementById('sheet-take');
+  const item = sheetTake?.saveOneNode;
+  if (item?.t === node.t && item.id === node.id) sheetTake.saveOnePaint?.();
   const taken = S.taken.some(row => row.t === node.t && row.id === node.id);
   for (const word of document.querySelectorAll('[data-word]')) {
     if (node.t === 'word' && word.dataset.word === node.id) word.classList.toggle('tok-learning', taken);
@@ -39390,6 +39394,7 @@ function composePage(node, path) {
     };
     const capture = saveOne({
       id: 'sheet-take', cls: 'sheet-take', label: capLabel, node: capNode, place: 'drawer', saved: savedNow,
+      data: { sheetSaveAction: capNode === node ? tx('保存', 'Save') : tx(`「${capNode.id}」を保存`, `Save ${capNode.id}`) },
       keep: async () => {
         // G5 · a Save never un-keeps: the toggle only ever takes here (its review row is the way back out)
         const kept = savedNow() || await pageToggle();
@@ -39405,7 +39410,6 @@ function composePage(node, path) {
       capture.disabled = !!(personalHost && capNode.t === 'word' && !lookup(capNode.id, capNode.seq, capNode.reading));
       capture.classList.remove('reader-capture-held', 'word-capture-held');
       capture.removeAttribute('aria-describedby');
-      capture.setAttribute('aria-label', capNode === node ? tx('保存', 'Save') : tx(`「${capNode.id}」を保存`, `Save ${capNode.id}`));
       // A kanji without a meaning stays held; a retained page rechecks this too.
       if (capNode.t === 'kanji' && !savedNow()) {
         const answer = retainedKanjiRecord(capNode.id) || D.kanji[capNode.id] || window.BunkiSkipUI?.getKanji(S.skipUi, capNode.id) || kanjiDisplayRecord(capNode.id);

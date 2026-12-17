@@ -4621,13 +4621,30 @@ body:not(.zen) #sheet > .sheet-bar > .sheet-search { border-radius: 0; }
 }
 /* a phone's page bar holds seven doors: they stand one after another, none centred over its neighbour. The narrowest
    phones leave the gate to the rooms' own bar; Home is beside Back on both */
-@media (max-width: 520px) {
+@media (max-width: 760px) {
   html body:not(.zen):not(#\#) #sheet > .sheet-bar:has(> .bar-home) > :is(.bar-gate, .ear-spot) { position: relative; left: auto; top: auto; margin: 0; flex: none; }
   html body:not(.zen):not(#\#) #sheet > .sheet-bar:has(> .bar-home) { gap: 0; padding-inline: 4px; }
   html body:not(.zen):not(#\#) #sheet > .sheet-bar:has(> .bar-home) > .sheet-search { margin: 0; flex: none; }
 }
 @media (max-width: 350px) {
-  html body:not(.zen):not(#\#) #sheet > .sheet-bar:has(> .bar-home) > .bar-gate { display: none; }
+  html body:not(.zen):not(#\#) #sheet > .sheet-bar:has(> .bar-home):has(> .sheet-close:not([hidden])) > .bar-gate { display: none; }
+}
+/* The two navigation buttons keep their full labels. A saved word names its
+   destination even when the complete phrase would not fit beside Search. */
+@media (max-width: 760px) {
+  #sheet > .sheet-bar:has(> #sheet-home) > :is(#sheet-back, #sheet-home) { flex: none; }
+  #sheet > .sheet-bar > #sheet-home { margin-inline-start: 8px; }
+  #sheet > .sheet-bar:has(> #sheet-home) > #sheet-close { margin-left: 0; }
+  #sheet > .sheet-bar:has(> #sheet-home) > #sheet-take { margin-left: auto; }
+}
+@media (max-width: 440px), (min-width: 521px) and (max-width: 660px) {
+  #sheet > .sheet-bar > #sheet-take .sheet-save-detail { display: none; }
+  #sheet > .sheet-bar > #sheet-take .save-place-said::after { content: ' ✓'; }
+}
+@media (max-width: 380px) {
+  #sheet > .sheet-bar > #sheet-home { margin-inline-start: 6px; padding-right: 2px; }
+  #sheet > .sheet-bar:has(> #sheet-home) > #sheet-take { min-width: 60px; padding-inline: 3px; gap: 2px; }
+  #sheet > .sheet-bar > #sheet-take.taken::after { content: none; }
 }
 /* the room's name and the article's level go where the tabs or the trail already say them (the name stays the bar's
    words for a screen reader); a screen with neither keeps its name, short of the gate, as does the layout under test */

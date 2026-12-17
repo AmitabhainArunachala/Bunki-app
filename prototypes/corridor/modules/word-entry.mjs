@@ -144,7 +144,12 @@ function paintWordSave(button, on) {
     const [before, name, after] = savedInParts(placed);
     // one line, one flex item: the key's gap never falls between its words
     const said = el('span', 'save-place-said');
-    said.append(before, el('span', 'save-place-label', name), after);
+    const destination = el('span', 'save-place-label', name);
+    // The sheet and the save menu both repaint this button. Its accessible name always names the full destination.
+    if (button.dataset.sheetSaveAction) {
+      said.append(el('span', 'sheet-save-detail', before), destination, el('span', 'sheet-save-detail', after));
+      button.setAttribute('aria-label', `${said.textContent.replace(/ ✓$/u, '')} · ${button.saveOneLabel}`);
+    } else said.append(before, destination, after);
     button.replaceChildren(said);
     button.title = `${before}${name}${after}`;
     button.classList.toggle('taken', on);
@@ -160,6 +165,9 @@ function paintWordSave(button, on) {
       : (on ? tx('保存済み ✓', 'Saved ✓') : tx('保存', 'Save'));
   button.classList.toggle('taken', on);
   button.setAttribute('aria-pressed', String(on));
+  if (button.dataset.sheetSaveAction) {
+    button.setAttribute('aria-label', on ? `${button.textContent} · ${button.saveOneLabel}` : button.dataset.sheetSaveAction);
+  }
   button.title = '';
 }
 
