@@ -36,6 +36,29 @@ function gradeTag(p) {
 }
 
 function focusProseWord(word, options = { preventScroll: true }) {
+  // Back returns to a live Today action. Focusing its temporary chooser would
+  // freeze that chooser before the actual deck and count can be published.
+  // Only automatic return waits. A learner can still tab to or tap Choose.
+  if (word?.id === 'today-study-deck') {
+    const doc = word.ownerDocument, visit = S.navigationDepartures;
+    const available = () => word.isConnected && S.view === 'tray' && !S.stack?.length &&
+      S.navigationDepartures === visit && doc.getElementById(word.id) === word &&
+      (!doc.activeElement || doc.activeElement === doc.body || doc.activeElement === doc.documentElement) &&
+      !word.matches(':active,:focus') && !word.closest('[hidden],[inert]');
+    if (!available()) return;
+    if (!word._bunkiTodayReady) return word.focus(options);
+    const intent = new AbortController();
+    const withdraw = () => intent.abort();
+    for (const type of ['pointerdown', 'touchstart', 'keydown', 'wheel', 'focusin', 'pagehide', 'visibilitychange']) {
+      doc.defaultView.addEventListener(type, withdraw, { capture: true, passive: true, signal: intent.signal });
+    }
+    void word._bunkiTodayReady.then(() => {
+      const place = !intent.signal.aborted && available();
+      withdraw();
+      if (place) word.focus(options);
+    });
+    return;
+  }
   const block = word?.closest?.('[data-prose-roving]');
   const rover = block && proseWordRovers.get(block);
   if (rover && word.matches(rover.selector)) rover.focus(word, options);
@@ -793,7 +816,7 @@ function todayDeckDoor(loadPlayer, choose, onQuiet) {
     const defer = typeof queueMicrotask === 'function' ? queueMicrotask : (fn) => Promise.resolve().then(fn);
     defer(quiet);
   } else if (window.__CORRIDOR_STANDALONE__ !== true) {
-    void loadPlayer().then(async player => {
+    button._bunkiTodayReady = loadPlayer().then(async player => {
       const rows = await Promise.all(candidates.map(async ({ id, ja, en }) => {
         try { return [id, tx(ja, en), await player.summary(id)]; }
         catch { return [id, '', null]; }
@@ -825,7 +848,7 @@ function todayDeckDoor(loadPlayer, choose, onQuiet) {
         if (allQuiet) quiet();
       };
       publish();
-    }).catch(() => {});
+    }).catch(() => {}).finally(() => { delete button._bunkiTodayReady; });
   }
   return button;
 }
