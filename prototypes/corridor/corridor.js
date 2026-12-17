@@ -8517,6 +8517,16 @@ function bindSourceLine(body, capture, explicit) {
         return next && { epoch, id, contentSha256, point: next };
       } catch { return null; }
     },
+    beforeDeparture() {
+      const y = Math.round(window.scrollY);
+      if (!y || !live() || (point && y === pinnedY)) return;
+      try {
+        const next = view.sample(y);
+        if (next && Math.round(window.scrollY) === y) {
+          point = next; pinnedY = y;
+        }
+      } catch { /* Numeric return remains available without a caret. */ }
+    },
     restored: false,
     resume(y, frame = null) {
       if (!live() || !y || body.textContent !== text) return false;
@@ -41069,6 +41079,9 @@ function withoutRoomTransition(change) {
 function roomTransition(change) {
   retireCardSpeech();
   if (roomTransitionUpdating) return change();
+  // A browser can make the departing view inert during the snapshot callback.
+  // Capture the current line while its exact printed characters are still hit-testable.
+  if (S.view === 'source-reader') sourceLineView?.beforeDeparture();
   if (!S.ready || document.hidden) return withoutRoomTransition(change);
   // G1 · a room change is a move the frame sampler names, from the room left to the room reached
   const leftRoom = S.view;
