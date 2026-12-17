@@ -495,3 +495,54 @@ body[data-view]:not([data-view=''], [data-view='drift'], [data-view='shelf']) #b
 
 /* a line inside the list that names the group of rows after it */
 #bunki-prototype-root .pl-list > .pl-list-rule { list-style: none; margin: 18px 0 2px; }
+
+/* Phone sheets: the two floating doors stand in the 148px strip the thread keeps at its right end, beside the look
+ * seal; a sentence thread reserves that strip so its own controls stop before them. */
+@media (max-width: 599px) {
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) #sheet:has(> .sent-reader) > .scale-thread {
+    border-inline-end: 148px solid transparent;
+    background-clip: border-box;
+    background-origin: border-box;
+  }
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"])
+    body:has(#sheet > .scale-thread):is(:has(#sheet > .sent-reader), :has(#sheet > h2.headword):has(#sheet > .ws-sticky-footer))
+    > :is(#bunki-prototype-root, #bunki-reports-root) :is(.pl-rail, .br-rail) {
+    top: calc(45px + env(safe-area-inset-top, 0px) + var(--save-drawer-push, 0px));
+    bottom: auto;
+    left: auto;
+  }
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"])
+    body:has(#sheet > .scale-thread):is(:has(#sheet > .sent-reader), :has(#sheet > h2.headword):has(#sheet > .ws-sticky-footer))
+    > #bunki-prototype-root .pl-rail { right: 56px; }
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"])
+    body:has(#sheet > .scale-thread):is(:has(#sheet > .sent-reader), :has(#sheet > h2.headword):has(#sheet > .ws-sticky-footer))
+    > #bunki-reports-root .br-rail { right: 102px; }
+  /* The depth bar is pale even at night. Review keeps the original bar while a sheet is open. */
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"])
+    body:not(.zen):has(#sheet > .scale-thread):is(:has(#sheet > .sent-reader), :has(#sheet > h2.headword):has(#sheet > .ws-sticky-footer))
+    > #bunki-reports-root .br-rail .br-bug {
+    color: var(--bar-ink, var(--color-bar-ink, currentColor));
+  }
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"])
+    body.zen:has(#sheet > .scale-thread):is(:has(#sheet > .sent-reader), :has(#sheet > h2.headword):has(#sheet > .ws-sticky-footer))
+    > #bunki-reports-root .br-rail .br-bug {
+    color: var(--color-bar-ink, currentColor);
+  }
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"])
+    body:has(#sheet > .scale-thread):is(:has(#sheet > .sent-reader), :has(#sheet > h2.headword):has(#sheet > .ws-sticky-footer))
+    > #bunki-reports-root .br-rail .br-bug::before {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"])
+    body:has(#sheet > .scale-thread):is(:has(#sheet > .sent-reader), :has(#sheet > h2.headword):has(#sheet > .ws-sticky-footer))
+    > #bunki-reports-root .br-rail .br-bug:is(:hover, :focus-visible)::before {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"])
+    body:has(#sheet > .scale-thread):is(:has(#sheet > .sent-reader), :has(#sheet > h2.headword):has(#sheet > .ws-sticky-footer))
+    > #bunki-reports-root .br-rail .br-bug:focus-visible {
+    outline-color: currentColor;
+  }
+}

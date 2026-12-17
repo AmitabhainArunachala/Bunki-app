@@ -12880,6 +12880,8 @@ async function removeKept(node, label) {
     return false;
   }
   refreshWordSaveControls(node, label);
+  const entry = S.stack?.at(-1);
+  if (node.t === 'word' && entry?.t === 'word' && entry.id === node.id) refreshWordSheet(entry);
   if (S.stack?.length) S.roomStale = true;
   else if (S.view === 'tray') render();
   // SAVE · said in the bar's row (it covers no text and no play bar), with its Undo
@@ -12955,6 +12957,8 @@ async function restoreKept(node, label, took) {
   }
   took.restored = true;
   refreshWordSaveControls(node, label);
+  const entry = S.stack?.at(-1);
+  if (node.t === 'word' && entry?.t === 'word' && entry.id === node.id) refreshWordSheet(entry);
   if (S.stack.length) S.roomStale = true;
   else if (S.view === 'tray') render();
   saySaveNews(tx('元に戻しました', 'Undone'));
