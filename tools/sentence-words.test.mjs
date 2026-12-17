@@ -62,6 +62,7 @@ function draw(
   tokens,
   {
     article = false,
+    en = '',
     ja = false,
     dict = {},
     pending,
@@ -140,6 +141,7 @@ function draw(
     {
       tokens,
       passage: article ? 'a' : null,
+      en,
       start: 12,
       target,
       targetOffset,
@@ -517,4 +519,64 @@ test('the breakdown has visible column headings in both interface languages', ()
   const tokens = [noun('拝見', 'はいけん')];
   assert.match(text(draw(tokens).root, 'sent-columns') || '', /reading.*meaning/iu);
   assert.match(text(draw(tokens, { ja: true }).root, 'sent-columns') || '', /読み.*意味/u);
+});
+
+test('a mixed-role adverb needs support from this sentence and a matching pronunciation', () => {
+  const dict = {
+    早い: { r: 'はやい', p: 'i-adjective', m: ['fast'] },
+    早く: { r: 'はやく', p: 'adverb · noun', m: ['early', 'fast'] },
+    朝: { r: 'あさ', p: 'noun', m: ['morning'] },
+  };
+  const early = word('早く', '早い', 'はやく', '形容詞');
+  const phrase = [noun('朝', 'あさ'), early, noun('神社', 'じんじゃ')];
+  const en = 'I visited the shrine early in the morning.';
+  for (const p of ['adverb · noun', 'adverb · expression']) {
+    const { rows, clicked } = draw(phrase, { dict: { ...dict, 早く: { ...dict.早く, p } }, en });
+    assert.match(rows[1].textContent, /early/u);
+    assert.doesNotMatch(rows[1].textContent, /fast/u);
+    rows[1].click();
+    assert.equal(clicked[0].n.id, '早く');
+    assert.equal(clicked[0].n.reading, 'はやく');
+  }
+  for (const options of [
+    { target: '早い', targetOffset: 0 },
+    { article: true },
+    { dict: { ...dict, 早く: { ...dict.早く, r: 'ちがう' } } },
+    { dict: { ...dict, 早く: { ...dict.早く, p: 'adverbial noun' } } },
+    { en: '' },
+    { en: 'My sister can swim very fast.' },
+    { en: 'Nearly everyone can swim fast.' },
+  ]) {
+    const { rows } = draw([early, word('泳げる', '泳げる', 'およげる', '動詞')], { dict, en, ...options });
+    assert.doesNotMatch(rows[0].textContent, /early/u);
+    assert.equal(rows[0].dataset.word, '早い');
+  }
+});
+
+test('a noun sharing a spelling or an unfinished adjective never takes over the sentence row', () => {
+  const dict = {
+    多い: { r: 'おおい', m: ['many'] },
+    多く: { r: 'おおく', p: 'noun · adverb', m: ['many'] },
+    遠い: { r: 'とおい', m: ['far'] },
+    遠く: { r: 'とおく', p: 'noun · adverb', m: ['far'] },
+    近い: { r: 'ちかい', m: ['close'] },
+    近く: { r: 'ちかく', p: 'noun · adverb', m: ['near'] },
+    早い: { r: 'はやい', m: ['fast'] },
+    早く: { r: 'はやく', p: 'adverb · noun', m: ['early'] },
+  };
+  const comma = word('、', '、', '', '補助記号', false);
+  const nai = word('ない', 'ない', 'ない', '形容詞', false);
+  for (const [lemma, after, en] of [
+    ['多い', noun('人', 'ひと'), 'Many people'],
+    ['多い', word('なっ', 'なる', 'なっ', '動詞'), 'There are many now.'],
+    ['遠い', nai, 'Paris is not far.'],
+    ['近い', comma, 'It is near, and…'],
+    ...[comma, nai, particle('て'), particle('とも'), word('なっ', 'なる', 'なっ', '動詞')].map(
+      (after) => ['早い', after, 'It was early.'],
+    ),
+  ]) {
+    const first = lemma[0] + 'く';
+    const { rows } = draw([word(first, lemma, dict[first].r, '形容詞'), after], { dict, en });
+    assert.equal(rows[0].dataset.word, lemma, first + after.s);
+  }
 });

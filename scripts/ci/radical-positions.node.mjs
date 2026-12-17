@@ -131,3 +131,47 @@ for (const [id, number, printed, name, form, where] of fixtures) {
     });
   }
 }
+
+for (const lang of ['en','ja']) {
+  test('The radical page gives the whole count above the position groups in ' + lang, () => {
+    const tx = (ja, en) => lang === 'ja' ? ja : en;
+    const sheet = element('div'); sheet.classList = {add(){}};
+    const chars = [...'土地場基堂塁'];
+    const D = {
+      kanji:Object.fromEntries(chars.map(c => [c,{c}])),
+      radInfo:table,
+      kmeta:Object.fromEntries([...'地場基堂'].map(c=>[c,{jlpt:'N3'}])),
+      radicals:{土:{kanji:['地','城','圧','別']}},
+    };
+    D.kanji['別'] = {c:'別'};
+    let complete = true;
+    let includeSelf = true;
+    const render = runInNewContext(fn(lib, 'renderRadicalPage')+'; renderRadicalPage', {
+      D,tx,bi:()=>lang==='en',el:element,describeRadical,
+      withEn:(el,en)=>{if(lang==='en') el.textContent=en;return el;},
+      kanjiFactsState:()=>complete?'complete':'loading',kanjiFactsStatus(){},
+      classicalRadicalHits:()=>includeSelf ? chars : chars.slice(1),radicalAt:c=>'地場'.includes(c),
+      kanjiTile:c=>element('button','cat-glyph',c),
+    });
+    render(sheet,{value:32});
+    const nodes = flatten(sheet);
+    const total=nodes.filter(e=>e.className.includes('radical-total'));
+    assert.equal(total.length,1);
+    assert.match(total[0].textContent,lang==='ja'?/全6字.*土.*ほか5字/u:/6 kanji.*土.*5 others/u);
+    const first=nodes.find(e=>e.dataset.sec==='radical-everyday');
+    assert(nodes.indexOf(total[0])<nodes.indexOf(first));
+    assert.match(first.textContent,/2/u);
+    const grids=nodes.filter(e=>e.className.includes('radical-grid'));
+    assert.deepEqual(grids.map(e=>e.children.length),[2,2,1,1]);
+    includeSelf=false;
+    const noSelf=element('div');noSelf.classList=sheet.classList;
+    render(noSelf,{value:32});
+    const count=flatten(noSelf).find(e=>e.className.includes('radical-total'));
+    assert.match(count.textContent,lang==='ja'?/全5字/u:/5 kanji/u);
+    assert.doesNotMatch(count.textContent,/ほか|others/u);
+    complete=false;
+    const cold=element('div');cold.classList=sheet.classList;
+    render(cold,{value:32});
+    assert(!flatten(cold).some(e=>e.className.includes('radical-total')));
+  });
+}

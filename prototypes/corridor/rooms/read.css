@@ -1413,6 +1413,15 @@ html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .
   text-transform: none;
   color: var(--color-accent);
 }
+/* Follow a place from the saved line into the reading, even after a touch. */
+.reading-place-quote mark { background: transparent; color: inherit; }
+.reading-place-quote mark,
+#reader .tok.reading-place-focus > .tok-word {
+  text-decoration: underline 2px color-mix(in srgb, var(--gold, currentColor) 58%, currentColor);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 0.18em;
+}
+
 /* N · the official film under the title: one quiet line in the reader's own ink, then a real underlined door */
 html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-film {
   margin: 4px 0 0;

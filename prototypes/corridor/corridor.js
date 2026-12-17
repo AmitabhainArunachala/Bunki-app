@@ -6280,6 +6280,11 @@ function openPassage(id, anchor = null) {
     if (!token) return;
     token.scrollIntoView({ block: 'center' });
     if (token.matches('button, .tok[data-para]')) focusProseWord(token, { preventScroll: true });
+    // Returning to a place points at a word without selecting it for study.
+    if (anchor.markPlace && document.activeElement === token) {
+      token.classList.add('reading-place-focus');
+      token.addEventListener('blur', () => token.classList.remove('reading-place-focus'), { once: true });
+    }
     const selected = passage()?.tokens?.[anchor.index];
     if (anchor.selectTarget !== false && selected?.b && selected.c && token.classList.contains('content')) setReaderTake(selected.b, anchor.index, id);
     S.readerScroll = window.scrollY;
@@ -8065,7 +8070,7 @@ function renderPageLight(main, load = async () => Object.assign({},
               if (serial !== actionSerial || !live()) return;
               const caller = learningSourceCaller(focusId);
               visit.sourceY = caller.scroll; visit.focusId = focusId;
-              openPassage(actual.passage, { index: actual.index, visit: caller, selectTarget: false });
+              openPassage(actual.passage, { index: actual.index, visit: caller, selectTarget: false, markPlace: true });
             });
           })();
         },
@@ -16590,9 +16595,11 @@ function updateReadingPlaces(container) {
           quote.textContent = tx('元の文章の同じ版をひらけないため、この場所へ戻れない。', 'The original version is unavailable, so this place cannot be reopened.');
           return;
         }
-        const { p, start } = resolved;
+        const { p, start, end } = resolved;
         const before = Array.from(p.text.slice(0, start)).slice(-18).join('');
-        quote.textContent = `${start > before.length ? '…' : ''}${before}${Array.from(p.text.slice(start)).slice(0, 64).join('')}`;
+        const rest = Array.from(p.text.slice(start)).slice(0, 64).join('');
+        quote.replaceChildren((start > before.length ? '…' : '') + before,
+          el('mark', '', rest.slice(0, end - start)), rest.slice(end - start));
         action.disabled = false;
       }).catch((error) => { if (stillCurrent()) readingPlaceFailure(status, error); });
       action.addEventListener('click', async () => {
@@ -16614,7 +16621,7 @@ function updateReadingPlaces(container) {
             if (!resolved) throw new Error('source-changed');
           } else if (!stillCurrent()) return;
           stopReadAloud(); S.readerTake = null;
-          openPassage(resolved.p.id, { index: resolved.index, selectTarget: false });
+          openPassage(resolved.p.id, { index: resolved.index, selectTarget: false, markPlace: true });
         } catch (error) {
           readingPlaceFailure(status, error);
           if (stillCurrent()) action.disabled = false;

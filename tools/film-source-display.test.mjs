@@ -352,3 +352,58 @@ test('Passage comparison keeps the verified anchor while highlighting and checki
   options.listen(origin, { isConnected: true });
   assert.equal(await played.promise, display.quote);
 });
+
+test('A bookmark points at the second 時間 in one excerpt without changing the saved text', async () => {
+  const { row, api, context, original } = readerFixture();
+  const anchor = await positions.createBundledReadingAnchor(original, 631);
+  const view = {
+    sourceId: anchor.source.sourceId,
+    projection: { tombstones: [] },
+    headResumes: [{ operationRefs: [{ opId: 'test' }], payload: { anchor } }],
+  };
+  const ready = Promise.withResolvers();
+  let quote;
+  const el = (tag, cls, text) => {
+    const node = {
+      dataset: {},
+      tag,
+      textContent: text,
+      isConnected: true,
+      append() {},
+      addEventListener() {},
+      setAttribute() {},
+      querySelector: () => ({ append() {} }),
+      replaceChildren(...parts) {
+        this.parts = parts;
+      },
+      set disabled(value) {
+        if (!value && this.dataset.readingReturn) ready.resolve();
+      },
+    };
+    if (cls === 'reading-place-quote') quote = node;
+    return node;
+  };
+  Object.assign(context, {
+    el,
+    biLabel: el,
+    document: { getElementById: () => null },
+    canonicalRecordJson: JSON.stringify,
+    recordWritable: () => true,
+    currentRecordNoteView: () => ({ readingViews: [view] }),
+    readingPlaceFailure: (_status, error) => ready.reject(error),
+  });
+  api.renderReadingPlaces();
+  await ready.promise;
+  assert.ok(quote.parts, 'the exact occurrence must be marked');
+  const [before, mark, after] = quote.parts;
+  assert.equal(mark.tag, 'mark');
+  assert.equal(mark.textContent, '時間');
+  assert.equal(before.indexOf('時間'), 3);
+  assert.equal(before.length, 19);
+  const found = await api.resolveReadingPlace(anchor);
+  assert.equal(found.index, 631);
+  assert.equal(
+    before + mark.textContent + after,
+    '…' + row.text.slice(found.start - 18, found.start + 64),
+  );
+});

@@ -1784,10 +1784,23 @@ function renderSentenceWords(sheet, node, focus = null) {
       }
       // Some adverbial forms have an entry of their own. The adjective alone need not mean the same thing.
       const own = D.dict?.[t.s];
-      if (i === index && free(t) && t.s !== t.b && t.r && own?.r === t.r &&
-          ((t.p === '形容詞' && /く$/u.test(t.s) && own.p === 'adverb') ||
-           (t.p === '動詞' && own.p === 'expression' && t.s.length >= 3))) {
-        identity = { ...t, b: t.s };
+      if (i === index && free(t) && t.s !== t.b && t.r && own?.r === t.r) {
+        const continues = ['ない', 'なる'].includes(next?.b) || next?.s === '、' ||
+          (next?.p === '助詞' && ['て', 'とも'].includes(next.s));
+        // A noun can share the written form of an adjective (遠くない). A mixed-role
+        // adverb needs its own leading meaning in this translation (early, not nearly).
+        const supportedAdverb = () => {
+          const roles = String(own.p || '').split(/\s*·\s*/u);
+          if (roles[0] !== 'adverb') return false;
+          if (roles.length === 1) return true;
+          const first = String(own.m?.[0] || '').trim().toLowerCase();
+          const words = String(node.en || '').toLowerCase().match(/[a-z]+(?:[-'’][a-z]+)*/gu) || [];
+          return words.includes(first) && tokens.filter((part) => part.s === t.s).length === 1;
+        };
+        if ((t.p === '形容詞' && /く$/u.test(t.s) && !continues && supportedAdverb()) ||
+            (t.p === '動詞' && own.p === 'expression' && t.s.length >= 3)) {
+          identity = { ...t, b: t.s };
+        }
       }
     } else if (t.c && t.p === '名詞' && (next?.p === '名詞' || next?.p === '接尾辞') &&
         t.s === t.b && next.s === next.b && t.r && next.r && free(t) && free(next)) {

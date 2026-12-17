@@ -574,7 +574,16 @@ function renderRadicalPage(sheet, node) {
   const state = kanjiFactsState();
   kanjiFactsStatus(sheet, state, 'catalog-facts-retry', () => { if (sheet.isConnected) render(); });
   if (state !== 'complete') return;
-  const chars = classicalRadicalHits(node.value).filter((c) => c !== rad.glyph);
+  const members = classicalRadicalHits(node.value);
+  const chars = members.filter((c) => c !== rad.glyph);
+  // The finder counts the radical itself when it is a member. Its own button sits above the groups.
+  if (chars.length) {
+    const count = members.length === chars.length
+      ? tx(`全${members.length}字`, `${members.length} kanji`)
+      : tx(`全${members.length}字（${rad.glyph}とほか${chars.length}字）`,
+        `${members.length} kanji · ${rad.glyph} and ${chars.length} ${chars.length === 1 ? 'other' : 'others'}`);
+    names.append(el('p', 'radical-place radical-total', count));
+  }
   const rank = { N5: 0, N4: 1, N3: 2, N2: 3, N1: 4 };
   const level = (c) => D.kmeta?.[c]?.jlpt || '';
   const order = (a, b) => (rank[level(a)] ?? 9) - (rank[level(b)] ?? 9) || (D.kanji[a]?.kr || 9999) - (D.kanji[b]?.kr || 9999) ||
