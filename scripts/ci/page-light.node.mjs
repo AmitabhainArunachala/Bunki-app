@@ -14,9 +14,9 @@ class N {
  addEventListener(k,fn){(this.listeners[k]??=[]).push(fn)}
  removeEventListener(k,fn){this.listeners[k]=this.listeners[k]?.filter(f=>f!==fn)??[]}
  fire(k,v={}){let e={target:this,currentTarget:this,preventDefault(){},...v};for(let fn of this.listeners[k]||[])fn(e);this['on'+k]?.(e)}
- click(){this.fire('click')}focus(){}
+ click(){this.fire('click')}focus(){document.activeElement=this}
 }
-globalThis.document={createElement:t=>new N(t),createTextNode:s=>{let n=new N('#text');n.textContent=s;return n}};
+globalThis.document={activeElement:null,createElement:t=>new N(t),createTextNode:s=>{let n=new N('#text');n.textContent=s;return n}};
 const walk=n=>[n,...n.children.flatMap(walk)];
 const node=(n,id)=>walk(n).find(x=>x.id==='page-light-'+id);
 const from={passage:'HIDDEN_A',quote:'町から町へ。',offset:3,index:41,nth:0,count:1,surface:'町',word:'町',reading:'まち',level:'N4'};
@@ -73,4 +73,30 @@ test('Page Light offers only playable excerpts and checks the exact anchor again
  origin.click();assert.equal(events.at(-1)[1],from);
  const seen=events.length;available=to.passage;
  origin.click();assert.equal(events.length,seen);assert.equal(node(host,'listen-origin'),undefined);
+});
+
+test('late voiceLayer arrival retires unplayable Page Light listen buttons via syncListen without losing focus',()=>{
+ let allowed=new Set([from.passage,to.passage]);
+ const {host,control,events}=start({canListen:a=>allowed.has(a.passage)});
+ node(host,'show').click();
+ assert.equal(typeof control.syncListen,'function');
+ const target=node(host,'listen-target');
+ assert.ok(node(host,'listen-origin'));assert.ok(target);
+ // Ordinary/paired mode keeps both controls untouched when syncListen runs.
+ control.syncListen();
+ assert.ok(node(host,'listen-origin'));assert.ok(node(host,'listen-target'));
+ // Focus on a button retired by late stored-preview arrival moves safely to a live element.
+ target.focus();assert.equal(document.activeElement,target);
+ allowed=new Set([from.passage]);
+ control.syncListen();
+ assert.equal(node(host,'listen-target'),undefined);
+ assert.ok(node(host,'listen-origin'));
+ assert.notEqual(document.activeElement,target);
+ assert.ok(walk(host).includes(document.activeElement));
+ node(host,'listen-origin').click();assert.equal(events.at(-1)[1],from);
+ allowed=new Set();
+ control.syncListen();
+ assert.equal(node(host,'listen-origin'),undefined);
+ control.destroy();
+ assert.doesNotThrow(()=>control.syncListen());
 });

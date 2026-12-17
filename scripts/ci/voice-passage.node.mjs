@@ -415,3 +415,119 @@ test('a reading counts as assistance only when its own audio starts on the activ
     assert.equal(voiceStatus.textContent,['fail','reject'].includes(mode)?'No recording available.':'',mode);
   }
 });
+
+test('Living World unifies header and step voice plans, syncs after view and prompt updates, and keeps ordinary controls',()=>{
+  const notice=area(modal,'function clearVoiceStatus()', 'let cur = entry');
+  const makeBtn=()=>{
+    const hidden=new Set();
+    return {disabled:false,classList:{toggle:(cls,on)=>{if(on)hidden.add(cls);else hidden.delete(cls)},contains:cls=>hidden.has(cls)}};
+  };
+  const runSync=({view,step,cur,readingPrompt=null,paired=false,manual=true,allow=()=>false})=>{
+    const buttons=Object.fromEntries(['voice','voice-kanji','s2-hear','s3-ear'].map(k=>[k,makeBtn()]));
+    const world={view,step,cur,readingPrompt,alive:true,voiceStatusReq:0,voiceStatusTimer:0,voiceStatus:{textContent:''},
+      voiceKey:()=>cur.sheetWord?JSON.stringify([cur.term,cur.reading]):cur.term,
+      host:{canPlayLivingVoice:allow},audio:{paired,manual},
+      $:sel=>buttons[/data-act="([^"]+)"/.exec(sel)?.[1]]};
+    runInNewContext(notice+'\nsyncVoiceButtons()',world);
+    return Object.fromEntries(Object.entries(buttons).map(([k,b])=>[k,{disabled:b.disabled,hidden:b.classList.contains('lw-hidden')}]));
+  };
+  const baseCur={term:'森',reading:'もり',beginnerWord:{word:'森林'},wordSpec:{warmPassage:'森がある。'}};
+  const prompt={text:'森へ行く。'};
+  // Asymmetric stored preview: word-only recording disables header voice in steps 2 and 3 (never a silent dead button).
+  const wordOnly=text=>text==='森';
+  assert.equal(runSync({view:'scene',step:1,cur:baseCur,allow:wordOnly}).voice.disabled,false);
+  assert.equal(runSync({view:'master',step:1,cur:baseCur,allow:wordOnly}).voice.disabled,false);
+  assert.equal(runSync({view:'master',step:4,cur:baseCur,allow:wordOnly}).voice.disabled,false);
+  const s2WordOnly=runSync({view:'master',step:2,cur:baseCur,allow:wordOnly});
+  assert.deepEqual(s2WordOnly.voice,{disabled:true,hidden:true});
+  assert.deepEqual(s2WordOnly['s2-hear'],{disabled:true,hidden:true});
+  const s3WordOnly=runSync({view:'master',step:3,cur:baseCur,readingPrompt:prompt,allow:wordOnly});
+  assert.deepEqual(s3WordOnly.voice,{disabled:true,hidden:true});
+  assert.deepEqual(s3WordOnly['s3-ear'],{disabled:false,hidden:false});
+  // Symmetric stored preview: passage/prompt-only recording enables header voice in step 2/3 while word controls stay hidden.
+  const s2WarmOnly=runSync({view:'master',step:2,cur:baseCur,allow:text=>text==='森がある。'});
+  assert.deepEqual(s2WarmOnly.voice,{disabled:false,hidden:false});
+  assert.deepEqual(s2WarmOnly['s2-hear'],{disabled:false,hidden:false});
+  const s3PromptOnly=runSync({view:'master',step:3,cur:baseCur,readingPrompt:prompt,allow:text=>text==='森へ行く。'});
+  assert.deepEqual(s3PromptOnly.voice,{disabled:false,hidden:false});
+  assert.deepEqual(s3PromptOnly['s3-ear'],{disabled:true,hidden:true});
+  // sheetWord unifies reading substitution across every voice control including voice-kanji.
+  const sheetCur={term:'市場',reading:'いちば',sheetWord:{id:'市場'},beginnerWord:{word:'市場'},wordSpec:{warmPassage:'市場'}};
+  const sheetRes=runSync({view:'craft',step:1,cur:sheetCur,allow:(text,key)=>text==='いちば'&&key===JSON.stringify(['市場','いちば'])});
+  for(const act of ['voice','voice-kanji','s2-hear','s3-ear']) assert.equal(sheetRes[act].disabled,false,act);
+  // Ordinary paired and non-stored manual modes preserve every valid control.
+  const pairedRes=runSync({view:'master',step:3,cur:baseCur,readingPrompt:prompt,paired:true,manual:false});
+  const manualRes=runSync({view:'master',step:3,cur:baseCur,readingPrompt:prompt,paired:false,manual:true,allow:()=>true});
+  for(const act of ['voice','voice-kanji','s2-hear','s3-ear']){
+    assert.equal(pairedRes[act].disabled,false,'paired '+act);
+    assert.equal(manualRes[act].disabled,false,'manual '+act);
+  }
+  // Ordering: setView updates view before syncVoiceButtons; enterStep computes readingPrompt before syncVoiceButtons.
+  const setViewSrc=area(modal,'function setView(', '\n  }');
+  assert(setViewSrc.indexOf('view = v;')>=0&&setViewSrc.indexOf('syncVoiceButtons()')>setViewSrc.indexOf('view = v;'),'setView must sync after view updates');
+  const enterStepSrc=area(modal,'function enterStep(', '\n  }');
+  assert(enterStepSrc.indexOf('readingPrompt = plainReadingPrompt')>=0&&enterStepSrc.lastIndexOf('syncVoiceButtons()')>enterStepSrc.indexOf('readingPrompt = plainReadingPrompt'),'enterStep must sync after readingPrompt updates');
+  // Late voiceLayer subscription and cleanup in Living World.
+  assert.match(modal,/host\.onVoiceReady\?\.\(/,'Living World must subscribe to late voiceLayer readiness');
+  const closeSrc=area(modal,'function close(', '\n  }');
+  const teardownSrc=area(modal,'function teardown(', '\n  }');
+  assert.match(closeSrc+teardownSrc,/offVoiceReady/,'Living World must unsubscribe voice-ready listener on close/teardown');
+});
+
+test('late voiceLayer arrival cleans manual Settings, refreshes Page Light, and notifies open Living World',async()=>{
+  const corridor=code('corridor.js');
+  const initBlock=area(corridor,'// THE VOICE LAYER','/** A deck card');
+  const hostFn=area(corridor,'function livingWorldHost()','\n}')+'\n}';
+  const harness=initBlock.replace(/import\([^)]*\)/,'loadLayer()')+'\n'+hostFn+'\n({livingWorldHost,readLayer:()=>voiceLayer})';
+  for(const mode of ['stored','manual','paired']){
+    let resolveLayer, pageLightSynced=0, readerRefreshed=0;
+    const removed=[], appended=[];
+    const voiceRow={id:'settings-voice',remove(){removed.push(this.id);writing.hasVoice=false}};
+    const body={append(el){appended.push(el)}};
+    const writing={hasVoice:true,
+      querySelector:sel=>sel==='#settings-voice'?(writing.hasVoice?voiceRow:null):sel==='#settings-voice-server'?null:sel==='.settings-sheet-body'?body:null};
+    const sandbox={
+      voiceLayer:null,S:{view:'reader'},D:{},
+      window:{},document:{getElementById:id=>id==='settings-writing'?writing:null,body:{}},
+      console:{warn(){}},tx:(ja,en)=>en,el:()=>{},uiIcon:()=>{},wordVoice:()=>'off',wordHighlight:()=>'on',
+      deckCardReading:()=>{},passage:()=>null,stopRecAudio:()=>{},stopSentenceListening:()=>{},retireCardSpeech:()=>{},
+      playRecClip:()=>{},narrationClips:()=>{},narrationVoiceName:()=>'',readingVisits:0,readingToken:()=>{},
+      findExamples:()=>{},launchUngradedPracticeOnce:()=>{},refreshListenRow:()=>{readerRefreshed+=1},
+      radicalInKanji:()=>{},livingParts:()=>{},keepLivingPlace:()=>{},go:()=>{},goUniverse:()=>{},
+      beginnerWords:()=>{},ensureBankExamples:()=>{},ensureArticleEnglish:()=>{},
+      pageLightController:{syncListen(){pageLightSynced+=1}},
+      loadLayer:()=>new Promise(resolve=>{resolveLayer=resolve}),
+    };
+    const api=runInNewContext(harness,sandbox);
+    const lwHost=api.livingWorldHost();
+    assert.equal(typeof lwHost.onVoiceReady,'function',mode);
+    assert.equal(lwHost.canPlayLivingVoice('森','森'),false,mode);
+    let activeCalls=0, closedCalls=0;
+    const offActive=lwHost.onVoiceReady(()=>{activeCalls+=1});
+    const offClosed=lwHost.onVoiceReady(()=>{closedCalls+=1});
+    assert.equal(activeCalls,0,mode);
+    offClosed();
+    resolveLayer({
+      installVoiceLayer:()=>({
+        settingsBlock:()=>({id:'settings-voice-server',dataset:mode==='paired'?{}:{voiceMode:'manual'}}),
+        canPlayLivingVoice:(text,key)=>mode!=='stored'||(text==='森'&&key==='森'),
+      }),
+    });
+    await new Promise(resolve=>queueMicrotask(()=>setImmediate(resolve)));
+    assert.equal(readerRefreshed,1,mode);
+    assert.equal(pageLightSynced,1,mode);
+    assert.equal(appended.length,1,mode);
+    assert.equal(appended[0].id,'settings-voice-server',mode);
+    assert.deepEqual(removed,mode==='paired'?[]:['settings-voice'],mode);
+    assert.equal(activeCalls,1,mode);
+    assert.equal(closedCalls,0,mode);
+    assert.equal(lwHost.canPlayLivingVoice('森','森'),true,mode);
+    assert.equal(lwHost.canPlayLivingVoice('別の文','森'),mode!=='stored',mode);
+    offActive();
+    // Subscribing after voiceLayer already loaded fires immediately and returns a safe no-op unsubscribe.
+    let lateCalls=0;
+    const offLate=lwHost.onVoiceReady(()=>{lateCalls+=1});
+    assert.equal(lateCalls,1,mode);
+    assert.doesNotThrow(()=>offLate());
+  }
+});

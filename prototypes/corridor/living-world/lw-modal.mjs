@@ -466,15 +466,32 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     return audio.paired === true;
   }
 
-  function syncVoiceButtons() {
+  function voicePlan(action) {
     const word = cur.sheetWord ? cur.reading : cur.term;
-    const warm = cur.wordSpec?.warmPassage;
-    for (const [action, text] of [
-      ['voice', word], ['voice-kanji', cur.beginnerWord?.word || cur.reading || cur.primaryKanji],
-      ['s2-hear', warm === cur.term ? word : warm], ['s3-ear', word],
-    ]) {
+    if (action === 'voice-kanji') {
+      const spoken = cur.beginnerWord?.word || cur.reading || cur.primaryKanji;
+      return cur.sheetWord && spoken === cur.term ? cur.reading : spoken;
+    }
+    if (action === 's2-hear') {
+      const sentence = cur.wordSpec?.warmPassage;
+      return cur.sheetWord && sentence === cur.term ? cur.reading : sentence;
+    }
+    if (action === 's3-ear') return word;
+    if (action === 'voice') {
+      const spoken = (view === 'master' && step === 2)
+        ? cur.wordSpec?.warmPassage
+        : (view === 'master' && step === 3) ? readingPrompt?.text
+        : cur.term;
+      return cur.sheetWord && spoken === cur.term ? cur.reading : spoken;
+    }
+    return '';
+  }
+
+  function syncVoiceButtons() {
+    for (const action of ['voice', 'voice-kanji', 's2-hear', 's3-ear']) {
       const button = $('[data-act="' + action + '"]');
-      button.disabled = !canSpeak(text);
+      if (!button) continue;
+      button.disabled = !canSpeak(voicePlan(action));
       button.classList.toggle('lw-hidden', button.disabled);
     }
   }
@@ -510,6 +527,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   let lessonVisit = 0;
   const stillSettling = visit => alive && visit === lessonVisit && view === 'master' && step === 4 && s3Solved;
   let raf = 0;
+  let offVoiceReady = null;
 
   // Real back-stack so clicking 感 or a sibling NEVER traps or strands the learner!
   const historyStack = [];
@@ -618,7 +636,6 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   function setView(v) {
     lessonVisit += 1;
     if (v !== 'master') cur = rootEntry();
-    syncVoiceButtons();
     clearVoiceStatus();
     audio.stopVoice();
     if (v === 'scene' && !cur.hasScene) v = 'craft';
@@ -657,6 +674,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     if (view === 'scene') renderScene();
     if (view === 'craft') renderCraft();
     if (view === 'master') enterStep(step >= 1 && step <= 3 ? step : 1);
+    else syncVoiceButtons();
     syncTargets();
     syncBackButton();
     syncWoodLabel();
@@ -940,6 +958,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       if (!again || again.term !== here.term) return;
       cur = again;
       if (waiting) enterStep(2);
+      else syncVoiceButtons();
     }).catch(() => {});
   }
 
@@ -979,7 +998,6 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     if (s === 4 && !s3Solved) s = 3;
     step = Math.max(1, Math.min(4, s));
     cur = step === 1 ? rootEntry() : practisedInWord(cur, host);
-    syncVoiceButtons();
     if (step !== 4) {
       readingPrompt = null;
       el('s4-example').classList.add('lw-hidden');
@@ -1173,6 +1191,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       void renderSettledAndSyncFsrs();
     }
 
+    syncVoiceButtons();
     syncTargets();
     resizeAll();
     landInPractice();
@@ -1422,11 +1441,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     else if (act === 'part-all') { const char = cur.primaryKanji, at = place(); close(true); host.openPart?.(char, null, at); }
     else if (act === 'voice' || act === 'voice-kanji') {
       if (actEl.disabled) return;
-      const spoken = (view === 'master' && step === 2)
-        ? cur.wordSpec.warmPassage
-        : (act === 'voice' && view === 'master' && step === 3) ? readingPrompt?.text
-        : (act === 'voice-kanji' ? (cur.beginnerWord?.word || cur.reading || cur.primaryKanji) : cur.term);
-      const cue = cur.sheetWord && spoken === cur.term ? cur.reading : spoken;
+      const cue = voicePlan(act);
       if (cue) speakWithNotice(cue, { press: true, cardKey: voiceKey() });
     } else if (act === 'watch') {
       if (vigRunning) stopVignette();
@@ -1460,8 +1475,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       el('btn-furi').focus({ preventScroll: true });
     } else if (act === 's2-hear') {
       if (actEl.disabled || view !== 'master' || step !== 2) return;
-      const sentence = cur.wordSpec.warmPassage;
-      const spoken = cur.sheetWord && sentence === cur.term ? cur.reading : sentence;
+      const spoken = voicePlan('s2-hear');
       if (spoken) speakWithNotice(spoken, { press: true, cardKey: voiceKey() });
     } else if (act === 's2-next') {
       enterStep(3);
@@ -1469,7 +1483,8 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       showS3Choices();
     } else if (act === 's3-ear') {
       if (actEl.disabled || view !== 'master' || step !== 3 || s3Solved || !isJudged() || s3ChoicesGiven()) return;
-      if (!cur.sheetWord || cur.reading) speakWithNotice(cur.sheetWord ? cur.reading : cur.term, { press: true, cardKey: voiceKey() });
+      const spoken = voicePlan('s3-ear');
+      if (spoken) speakWithNotice(spoken, { press: true, cardKey: voiceKey() });
     } else if (act === 'enroll-srs') {
       const visit = lessonVisit;
       if (!stillSettling(visit) || actEl.disabled || actEl.classList.contains('lw-hidden')) return;
@@ -1517,6 +1532,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   });
 
   function teardown() {
+    if (offVoiceReady) { offVoiceReady(); offVoiceReady = null; }
     if (raf) cancelAnimationFrame(raf);
     window.removeEventListener('resize', resizeAll);
     bgGL.destroy(); craftGL.destroy();
@@ -1532,6 +1548,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   function close(immediate = false) {
     if (!alive) return;
     alive = false;
+    if (offVoiceReady) { offVoiceReady(); offVoiceReady = null; }
     clearVoiceStatus();
     audio.stopVoice();
     stopVignette();
@@ -1658,6 +1675,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
 
   syncPigment();
   setView(view);
+  offVoiceReady = host.onVoiceReady?.(() => { if (alive) syncVoiceButtons(); }) || null;
   void audio.init().then(() => { if (alive) syncVoiceButtons(); });
   if (resume) $('.lw-body').scrollTop = resume.scroll || 0;
   raf = requestAnimationFrame(loop);

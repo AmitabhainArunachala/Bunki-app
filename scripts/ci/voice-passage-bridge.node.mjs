@@ -209,11 +209,12 @@ test('modal routes carry explicit Listen intent, automatic Watch abstains, trans
   const src=read('living-world/lw-modal.mjs');
   function segment(first,last){const i=src.indexOf(first),j=src.indexOf(last,i+first.length);assert(i>=0&&j>i,first);return src.slice(i,j)}
   const clicks=segment("dialog.addEventListener('click', async","el('s3-input').addEventListener('input'");
+  const plan=segment('function voicePlan(','function syncVoiceButtons(');
   const cur={term:'森',beginnerWord:{word:'森林'},wordSpec:{warmPassage:a+b,coldPassage:z+b}};
   for(const [view,step,act,expected]of [['scene',1,'voice','森'],['craft',1,'voice-kanji','森林'],['master',2,'voice',a+b],
     ['master',2,'s2-hear',a+b],['master',3,'voice',z+b],['master',3,'s3-ear','森']]){
     let handler,seen=[];
-    runInNewContext(clicks,{view,step,cur,s3Solved:false,noteReadingHelp:noop,dialog:{addEventListener:(_,f)=>handler=f},
+    runInNewContext(plan+'\n'+clicks,{view,step,cur,s3Solved:false,noteReadingHelp:noop,dialog:{addEventListener:(_,f)=>handler=f},
       s3ChoicesGiven:()=>false,isJudged:()=>true,voiceKey:()=>cur.term,readingPrompt:{text:cur.wordSpec.coldPassage},
       speakWithNotice:(text,opt)=>seen.push({text,press:opt?.press,key:opt?.cardKey})});
     await handler({target:{closest:s=>s==='[data-act]'?{dataset:{act}}:null}});

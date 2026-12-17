@@ -37025,6 +37025,7 @@ function openKanjiWorldEncounter(invoker, node) {
 // end"): one seam every surface speaks through, a recorded clip first, then the voice server, and otherwise silence
 // with the reason in words. It is its own module, loaded beside the app; the app hands it only what it needs. The
 // single-file build carries none.
+const voiceLayerListeners = new Set();
 if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
   void import(window.__KAIRO_VOICE_LAYER_URL__ || './modules/voice-layer.mjs').then((layer) => {
     voiceLayer = layer.installVoiceLayer({
@@ -37095,10 +37096,19 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
       },
       refreshListenRow: () => { if (S.view === 'reader') refreshListenRow(); },
     });
-    // a reader or a Settings page drawn before the layer arrived gets its voice now
+    // a reader, Settings, Page Light, or Living World drawn before the layer arrived gets its voice state now
     if (S.view === 'reader') refreshListenRow();
     const writing = document.getElementById('settings-writing');
-    if (writing && !writing.querySelector('#settings-voice-server')) (writing.querySelector('.settings-sheet-body') || writing).append(voiceLayer.settingsBlock());
+    if (writing) {
+      const block = voiceLayer.settingsBlock();
+      if (block.dataset?.voiceMode === 'manual') writing.querySelector('#settings-voice')?.remove();
+      if (!writing.querySelector('#settings-voice-server')) (writing.querySelector('.settings-sheet-body') || writing).append(block);
+    }
+    pageLightController?.syncListen?.();
+    for (const listener of [...voiceLayerListeners]) {
+      try { listener(); } catch { /* a closed or synthetic listener never blocks others */ }
+    }
+    voiceLayerListeners.clear();
   }).catch((err) => console.warn('voice layer unavailable', err));
 }
 /** A deck card's word's stored reading, from the deck's own file (the player's: the same address, kept in the browser's cache),
@@ -37335,6 +37345,13 @@ function beginnerWords(kanjiChar) {
 function livingWorldHost() {
   return {
     canPlayLivingVoice: (text, key) => voiceLayer?.canPlayLivingVoice(text, key) === true,
+    onVoiceReady: (listener) => {
+      if (typeof listener !== 'function') return () => {};
+      if (typeof voiceLayer !== 'undefined' && voiceLayer) { listener(); return () => {}; }
+      if (typeof voiceLayerListeners === 'undefined') return () => {};
+      voiceLayerListeners.add(listener);
+      return () => voiceLayerListeners.delete(listener);
+    },
     describePart: (ch) => radicalInKanji(ch),
     findParts: (ch) => livingParts(ch),
     // the same pages the kanji's own page opens: the radical's full list, or the part's

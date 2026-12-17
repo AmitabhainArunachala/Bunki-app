@@ -54,7 +54,7 @@ function restoredState(state, intent, leaves) {
 /** Mount the private reading page. Every callback is optional. */
 export function mountPageLight(host, options = {}) {
   const doc = host?.ownerDocument ?? globalThis.document;
-  if (!host || !doc || typeof doc.createElement !== 'function') return { destroy() {} };
+  if (!host || !doc || typeof doc.createElement !== 'function') return { destroy() {}, syncListen() {} };
   const { language, leaves: rawLeaves, intent: rawIntent, state, focusId } = options ?? {};
   const { onChange, listen, stop, openOccurrence, onClose } = options ?? {};
   const english = language === 'en';
@@ -65,8 +65,8 @@ export function mountPageLight(host, options = {}) {
   let index = restored ? state.index : 0;
   let align = restored ? clampAlign(state.align) : 50;
   let revealed = restored ? (intent === 'fresh' ? state.revealed === true : true) : intent !== 'fresh';
-  let alive = true, generation = 0, unbinders = [], root = null, range = null;
-  let notice = null, stations = [], focused = false, focusables = new Map();
+  let alive = true, generation = 0, unbinders = [], root = null, headingNode = null, range = null;
+  let notice = null, stations = [], focused = false, focusables = new Map(), listenEntries = [];
   let pointerId = null, activeField = null;
   const safe = (fn, ...args) => { if (typeof fn !== 'function') return; try { fn(...args); } catch { /* A caller callback must not break the page. */ } };
   const emit = () => {
@@ -229,8 +229,9 @@ export function mountPageLight(host, options = {}) {
         if (!playable()) continue;
         const node = button(id, label, () => {
           if (playable()) safe(listen, anchor, node);
-          else node.remove();
+          else syncListen();
         });
+        listenEntries.push({ id, node, playable });
         row.appendChild(node);
       }
     }
@@ -249,7 +250,7 @@ export function mountPageLight(host, options = {}) {
     generation += 1;
     endPointer();
     for (const unbind of unbinders) unbind();
-    unbinders = []; focusables = new Map(); range = null; notice = null; stations = [];
+    unbinders = []; focusables = new Map(); listenEntries = []; headingNode = null; range = null; notice = null; stations = [];
     activeField = null;
     const section = make('section', 'page-light');
     root = section;
@@ -259,6 +260,7 @@ export function mountPageLight(host, options = {}) {
     const heading = make('h1', 'pl-title', text.title);
     heading.setAttribute('id', 'page-light-title');
     heading.setAttribute('tabindex', '-1');
+    headingNode = heading;
     const head = make('div', 'pl-head');
     head.appendChild(heading);
     head.appendChild(button('page-light-back', text.back, () => {
@@ -303,14 +305,31 @@ export function mountPageLight(host, options = {}) {
       (focusables.get(focusId) ?? heading).focus();
     }
   }
+  function syncListen() {
+    if (!alive || !listenEntries.length) return;
+    let lostFocus = false;
+    const kept = [];
+    for (const entry of listenEntries) {
+      if (entry.playable()) { kept.push(entry); continue; }
+      if (doc.activeElement === entry.node) lostFocus = true;
+      entry.node.remove();
+      focusables.delete(entry.id);
+    }
+    listenEntries = kept;
+    if (lostFocus) {
+      (focusables.get('page-light-listen-origin') ?? focusables.get('page-light-listen-target') ??
+        focusables.get('page-light-read-origin') ?? focusables.get('page-light-back') ?? headingNode)?.focus?.();
+    }
+  }
   render();
   return {
+    syncListen,
     destroy() {
       if (!alive) return;
       endPointer();
       alive = false; generation += 1; safe(stop);
       for (const unbind of unbinders) unbind();
-      unbinders = []; host.replaceChildren();
+      unbinders = []; focusables.clear(); listenEntries = []; headingNode = null; host.replaceChildren();
     },
   };
 }
