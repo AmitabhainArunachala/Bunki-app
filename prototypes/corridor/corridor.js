@@ -1103,6 +1103,7 @@ let assessmentQuestionViewModule = null;
 let assessmentQuestionSourceModule = null;
 let assessmentQuestionReviewOwner = null;
 let assessmentRoom = null;
+let assessmentDoor = null;
 let assessmentV2Pending = false;
 let assessmentV2Notice = null, assessmentStartNoticeVersion = 0;
 const assessmentClockSession = `assessment-clock:${crypto.randomUUID()}`;
@@ -2714,6 +2715,7 @@ function restoreRetryRoute() {
     return known;
   }
   if (record.view === 'mock') {
+    assessmentDoor = null;
     if (record.attemptId && recordWritable()) {
       try {
         // a question was open: the strict source path; only the result: the result itself
@@ -5972,6 +5974,7 @@ function openAssessmentSource({ attemptId, itemId }) {
   const selected = currentAssessmentV2(attemptId);
   if (!assessmentViewModule || !selected || selected.attempt.status === 'in-progress' || !assessmentAttemptVisible(attemptId) ||
       !selected.form.items.some((row) => row.id === itemId)) throw new Error('source-unavailable');
+  if (S.view !== 'mock') assessmentDoor = null;
   S.stack = []; S.dialogInvoker = null;
   keepScroll();
   S.view = 'mock';
@@ -5984,6 +5987,7 @@ function openAssessmentResult(attemptId) {
   const selected = currentAssessmentV2(attemptId);
   if (!assessmentViewModule || !selected || selected.attempt.status === 'in-progress' || !assessmentAttemptVisible(attemptId))
     throw new Error('source-unavailable');
+  if (S.view !== 'mock') assessmentDoor = null;
   S.stack = []; S.dialogInvoker = null;
   keepScroll();
   S.view = 'mock';
@@ -6625,12 +6629,7 @@ function renderShelfBody(search = null) {
   mock.type = 'button';
   mock.id = 'mock-link';
   mock.append(el('span', 'l-ja', tx('JLPT の練習', 'JLPT practice')));
-  mock.addEventListener('click', () => {
-    keepScroll();
-    S.view = 'mock';
-    render();
-    window.scrollTo(0, 0);
-  });
+  mock.addEventListener('click', openAssessmentDoor);
   practiceTools.append(mock);
   // デッキ — the SRS decks (言葉の鉱脈・MCD and ・文, 私の文脈, 文脈札) sit in the
   // dojo's deck list; the shelf's one-button tools keep their door to them.
@@ -19974,6 +19973,47 @@ function keepOlderStart(main) {
   door.disabled = true;
 }
 
+// Read, Learn and Tests each return directly to their own JLPT button.
+// The reference library already owns a frame containing its collection, filters and page.
+function openAssessmentDoor(event) {
+  // A new entry supersedes a reference visit abandoned via another tab.
+  if (assessmentDoor && S.navigationReturns.at(-1)?.assessmentDoor === assessmentDoor) retireScaleDestination('mock');
+  const visit = { view: S.view, scroll: window.scrollY, epoch: recordEpoch };
+  if (visit.view === 'levels') {
+    keepNavigationReturn('mock', event.currentTarget);
+    S.navigationReturns.at(-1).assessmentDoor = visit;
+  } else keepScroll();
+  assessmentDoor = visit;
+  S.view = 'mock';
+  render();
+  window.scrollTo(0, 0);
+}
+
+function assessmentLeaveVisit() {
+  if (S.view !== 'mock' || S.stack.length || (assessmentDoor && !recordReady(assessmentDoor.epoch))) return undefined;
+  if (assessmentDoor?.view === 'levels') {
+    const home = S.navigationReturns.at(-1);
+    if (home?.assessmentDoor !== assessmentDoor || home.destination !== 'mock') return undefined;
+  }
+  return assessmentDoor; // null denotes a boot or result without a live door
+}
+
+function leaveAssessmentDoor(visit) {
+  if (visit === undefined || visit !== assessmentLeaveVisit()) return false;
+  assessmentDoor = null;
+  if (visit?.view === 'levels') return returnFromNavigation();
+  S.view = visit?.view ?? 'shelf';
+  render();
+  window.scrollTo(0, visit?.scroll ?? S.shelfScroll ?? 0);
+  if (visit) {
+    const door = document.querySelector(visit.view === 'shelf' ? '#mock-link' : 'main [data-study-door="mock"]');
+    door?.focus({ preventScroll: true });
+    const box = door?.getBoundingClientRect();
+    if (box && (box.top < 0 || box.bottom > window.innerHeight)) door.scrollIntoView({ block: 'nearest' });
+  }
+  return true;
+}
+
 function createAssessmentRoom() {
   return assessmentViewModule.createAssessmentView({ english: bi, render: () => { if (S.view === 'mock') render(); }, note,
     owned: recordWritable, recordState: recordRoomState,
@@ -20025,7 +20065,7 @@ function createAssessmentRoom() {
       const wallDelta = Math.max(0, Date.now() - selected.attempt.clock.lastWallMs);
       return Math.max(0, selected.remainingMs - Math.max(monotonicDelta, wallDelta));
     },
-    leave: () => { S.view = 'shelf'; render(); },
+    leaveVisit: assessmentLeaveVisit, leave: leaveAssessmentDoor,
     dismiss: async attemptId => commitStorePatch(latest => {
       const library = latest.assessmentLibraryV2;
       if (library.activeAttemptId !== attemptId || library.attempts.find(row => row.attemptId === attemptId)?.status === 'in-progress') return {};
@@ -20578,17 +20618,15 @@ async function startMock(setId) {
  * back to the question left open. Only 一覧へ / やめる let a paper go. */
 async function leaveMockRun() {
   if (mockPending) return false;
-  const epoch = recordEpoch;
+  const epoch = recordEpoch, visit = assessmentLeaveVisit();
+  if (visit === undefined) return false;
   const selected = practiceSelection();
   if (selected?.status === 'in-progress' && !S.mockHistoryAttemptId && !await applyPractice('interruptPractice', { reason: 'user-pause' })) {
     if (recordReady(epoch) && S.view === 'mock') render(); return false;
   }
-  if (!recordReady(epoch) || S.view !== 'mock') return false;
+  if (!recordReady(epoch) || visit !== assessmentLeaveVisit()) return false;
   S.mockHistoryAttemptId = null;
-  S.view = 'shelf';
-  render();
-  window.scrollTo(0, S.shelfScroll || 0);
-  return true;
+  return leaveAssessmentDoor(visit);
 }
 
 async function dropMockRun() {
@@ -22698,12 +22736,7 @@ function renderLevels(main) {
           input.dispatchEvent(new Event('input', { bubbles: true }));
         }
       },
-      onMock: () => {
-        keepNavigationReturn('mock');
-        S.view = 'mock';
-        render();
-        window.scrollTo(0, 0);
-      },
+      onMock: openAssessmentDoor,
       onOpen: openReferenceEntry,
     });
   }
@@ -32460,9 +32493,7 @@ function studyHallDoors() {
       ? tx(`${readyTests}組 · 級と長さを選ぶ`, `${readyTests} tests · choose a level and length`)
       : readyWritten ? tx(`筆記テスト ${readyWritten}組`, `${readyWritten} written test${readyWritten === 1 ? '' : 's'}`)
       : readySections ? tx(`${readySections}組の練習`, `${readySections} practice set${readySections === 1 ? '' : 's'} · practice sets available`)
-        : tx('以前の練習', 'Earlier practice exercises'), () => {
-      keepScroll(); S.view = 'mock'; render(); window.scrollTo(0, 0);
-    }],
+        : tx('以前の練習', 'Earlier practice exercises'), openAssessmentDoor],
     ['guided', '案内つきの練習', 'Guided test practice', tx('解説と語の意味つき', 'Explanations and word meanings as you go'),
       () => openGuidedRoom(placesLayout() ? 'tests' : 'dojo')],
     ...(speakAvailable() ? [['speak', '話す', 'Speak', tx('Kore と、今日のことばで', 'with Kore, in your words'), (event) => openSpeakRoom(placesLayout() ? 'tests' : 'dojo', null, event?.currentTarget)]] : []),

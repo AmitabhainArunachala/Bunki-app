@@ -975,8 +975,13 @@ export function createAssessmentView(host) {
   function renderLeaveControls(main) {
     const controls = node('div', 'exam-leave-controls');
     controls.append(button(tx('中断して保存', 'Save and leave'), 'exam-leave', async () => {
+      const visit = host.leaveVisit?.();
+      if (host.leaveVisit && visit === undefined) return;
       await suspendAudio();
-      if (await command({ kind: 'interruption', reason: 'user-pause' })) { stopAudio(); resumeOnEntry = true; host.leave(); }
+      if (visit !== host.leaveVisit?.()) return;
+      if (await command({ kind: 'interruption', reason: 'user-pause' }) && visit === host.leaveVisit?.()) {
+        stopAudio(); resumeOnEntry = true; host.leave(visit);
+      }
     }));
     controls.append(button(tx('ここで終了', 'Stop here'), 'exam-stop', () => { confirmation = { kind: 'stop' }; refresh(); }));
     main.append(controls);
