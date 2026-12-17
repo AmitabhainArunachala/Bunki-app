@@ -9,9 +9,9 @@ function has(selector,prop){
   const ok=rules.some(([sel,body])=>sel.includes(selector)&&prop.test(body));
   assert.ok(ok,selector+' needs '+prop);
 }
-function pixels(selector,prop){
+function pixels(selector,prop,exact=false){
   const values=rules.flatMap(([sel,body])=>
-    sel.includes(selector)?[...body.matchAll(new RegExp('(?:^|;)\\s*'+prop+':\\s*(\\d+)px','g'))].map(m=>Number(m[1])):[]);
+    (exact?sel===selector:sel.includes(selector))?[...body.matchAll(new RegExp('(?:^|;)\\s*'+prop+':\\s*(\\d+)px','g'))].map(m=>Number(m[1])):[]);
   assert.ok(values.length,selector+' needs '+prop+' in px');return values.at(-1);
 }
 test('reading hierarchy and tactile minimums in the close reading drawer',()=>{
@@ -30,13 +30,22 @@ test('reading hierarchy and tactile minimums in the close reading drawer',()=>{
   has('.kp-wf-actions',/display:\s*grid/);
 });
 test('320px fullscreen has room for two 18px glyphs with mode, clear, exit, FUNKY and key visible',()=>{
-  const left=pixels('.kp-search.has-smode','padding-left'),right=pixels('.kp-search.has-smode','padding-right');
+  // Mode and clear now take up their own space in the row, outside the input.
+  has('.kp-search-wrap',/display:\s*flex/);
+  for(const button of ['.kp-smode-btn','.kp-search-clr']){
+    has('.kp-search-wrap '+button,/position:\s*static/);
+    has('.kp-search-wrap '+button,/flex:\s*none/);
+  }
+  has('.kp-search.has-smode',/font-size:\s*18px/);
+  const left=pixels('.kp-search.has-smode','padding-inline'),right=pixels('.kp-search.has-smode','padding-right');
   const mode=pixels('.kp-smode-btn','width'),clear=pixels('.kp-search-clr','width');
   const funky=pixels('.kp-btn-funky','width');
-  assert.ok(mode>=44 && clear>=44 && funky>=44 && left>=mode && right>=clear);
+  const exit=pixels('.kp-fs-pill .kp-btn','width',true),key=pixels('.kp-rk-summary','width');
+  assert.ok([mode,clear,funky,exit,key].every(width=>width>=44));
+  assert.ok(left>0 && right>0);
   for(const w of [320,344,375,390,414,768]){
     // 8px outer gutters, 6px gaps either side of fs-pill, 4px between its buttons.
-    const usable=w-16-12-4-44-44-funky-left-right-2;
+    const usable=w-16-12-4-exit-key-funky-mode-clear-left-right-2;
     assert.ok(usable>=36,'search text area '+usable+' at '+w);
   }
   has('.kp-funky-short',/display:\s*(inline|block|flex)/);

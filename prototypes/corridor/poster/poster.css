@@ -2134,6 +2134,10 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
   .kp-search-wrap .kp-search.has-smode {
     padding-inline: 6px; font-size: 18px;
   }
+  /* With both side buttons present the 320px search field is 50px wide. Keep two full glyphs. */
+  .kp-search-wrap:has(.kp-search-clr:not(.is-hidden)) .kp-search.has-smode {
+    padding-right: 4px;
+  }
   .kp-search-wrap .kp-kbd { display: none; }
   .kp-search-wrap .kp-search-clr { width: 44px; height: 44px; }
   .kp-smode-btn {
