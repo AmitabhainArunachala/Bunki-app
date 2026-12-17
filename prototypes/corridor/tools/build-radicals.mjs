@@ -77,7 +77,7 @@ const POS = {
   113: ['しめすへん', 'へん', '礻'], 114: ['ぐうのあし', 'あし'], 115: ['のぎへん', 'へん'], 116: ['あなかんむり', 'かんむり'],
   117: ['たつへん', 'へん'], 118: ['たけかんむり', 'かんむり', '⺮'], 119: ['こめへん', 'へん'], 120: ['いとへん', 'へん'],
   121: ['ほとぎ', '独立'], 122: ['あみがしら', 'かんむり', '罒'], 123: ['ひつじ', '独立'], 124: ['はね', '独立'],
-  125: ['おいかんむり', 'かんむり'], 126: ['しかして', '独立'], 127: ['らいすき', 'へん'], 128: ['みみへん', 'へん'],
+  125: ['おいかんむり', 'かんむり'], 126: ['しかして', '独立'], 127: ['すきへん', 'へん'], 128: ['みみへん', 'へん'],
   129: ['ふでづくり', '独立'], 130: ['にくづき', 'へん', '⺼'], 131: ['しん', '独立'], 132: ['みずから', '独立'],
   133: ['いたる', '独立'], 134: ['うす', '独立'], 135: ['したへん', 'へん'], 136: ['まいあし', 'あし'],
   137: ['ふねへん', 'へん'], 138: ['こんづくり', 'つくり'], 139: ['いろ', '独立'], 140: ['くさかんむり', 'かんむり', '艹'],
@@ -116,6 +116,10 @@ const kanken = readFileSync(resolve(REPO, 'corpus/datasets/kanji/kanken_radicals
 const baseByGlyph = new Map();
 for (const r of kanken) if (!baseByGlyph.has(nfkc(r.radical))) baseByGlyph.set(nfkc(r.radical), r.name);
 baseByGlyph.set('夊', 'すいにょう'); // #35, merged away in the kanken list
+// These two source rows supply a positional name. Keep the plain form here.
+// 文字文化大辞典, 部首検索 https://dic.shoken.or.jp/radical/
+baseByGlyph.set('歹', 'がつ');
+baseByGlyph.set('耒', 'らいすき');
 
 /* ---------------------------- assemble the 214-row table --------------- */
 const table = {};

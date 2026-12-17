@@ -9,6 +9,18 @@ const lib = source('library');
 const sheetSrc = source('kanji-sheet');
 const world = source('worlds');
 const table = JSON.parse(load('data/share_alike/radicals214.json'));
+for (const [number, base, name, written] of [
+  [32, 'つち', 'つちへん', '土偏'],
+  [78, 'がつ', 'がつへん', '歹偏'],
+  [127, 'らいすき', 'すきへん', '耒偏'],
+]) {
+  test('The plain name and the left-side name are distinct for ' + table[number].c, () => {
+    const family = describeRadical(table[number]);
+    assert.equal(family.base, base);
+    assert.equal(family.name, name);
+    assert.equal(family.written, written);
+  });
+}
 function extract(src, start, end) {
   const a = src.indexOf(start);
   const b = src.indexOf(end, a + 1);
