@@ -253,17 +253,23 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     const pieces = splitSentences(text, { max: Math.min(200, half) });
     if (pieces.length < 2) throw silence('speech-input-too-large');
     const parts = [];
-    for (const piece of pieces) { aborted(signal); parts.push(await fromServer(piece.text, voiceKey, signal, null, cacheOnly)); }
+    for (const [index, piece] of pieces.entries()) {
+      aborted(signal);
+      // a split may leave punctuation beyond its size cut: the piece before it keeps the source's exact spelling
+      const start = index === 0 ? 0 : piece.start;
+      const end = index + 1 < pieces.length ? pieces[index + 1].start : text.length;
+      parts.push(await fromServer(text.slice(start, end), voiceKey, signal, null, cacheOnly));
+    }
     return { parts, source: 'server' };
   }
   async function serverClip(text, voiceKey, signal, manualOnly = false, onAudio = null, cacheOnly = false) {
     try {
       return await fromServer(text, voiceKey, signal, onAudio, cacheOnly);
     } catch (error) {
-      // manual QA is one request for this sentence: a typed refusal is final, never split or retried.
-      // A read-only lookup is a cache query, not a synthesis: on a large miss it stops rather than splits.
-      if (error?.code !== 'speech-input-too-large' || manualOnly || cacheOnly || !!manualCapability()) throw error;
-      return splitFurther(text, voiceKey, signal);
+      // manual QA is one request for this sentence: a typed refusal is final, never split or retried. An ordinary
+      // 413 splits again, each piece with the same permission: a read-only lookup never turns into a synthesis.
+      if (error?.code !== 'speech-input-too-large' || manualOnly || !!manualCapability()) throw error;
+      return splitFurther(text, voiceKey, signal, cacheOnly);
     }
   }
 
