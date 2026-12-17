@@ -968,6 +968,11 @@ let kyotoEngine = null;
 let streetRun = 0;
 const STREET_WAIT_MS = 15000;   // from its files to its first drawn view
 const kyotoOptions = () => ({
+  playSkyRecording(request) {
+    if (standing !== 'kyoto' || !api?.ok || covered() || !host?.contains(request?.button) ||
+        !api.wrap?.contains(request.button)) return null;
+    return door()?.playSkyRecording?.(request) || null;
+  },
   assetsBaseUrl: here('kyoto/assets/'),
   radmaskUrl: here('star6/sky-radmask.json'),
   nearUrl: here('../data/share_alike/near.json'),

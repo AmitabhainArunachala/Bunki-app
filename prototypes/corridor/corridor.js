@@ -15717,6 +15717,21 @@ function renderReader(main) {
  * The seam is installed at module scope, before boot resolves, because the
  * drift layer consults it lazily (on each card open) and never at load. */
 window.__BUNKI_OPEN_ENTRY = {
+  playSkyRecording(request) {
+    const { event, button, kind, text, word, feedback } = request || {};
+    if (!S.ready || S.view !== 'drift' || S.stack?.length || S.navOpen || S.strokes || document.hidden ||
+        event?.type !== 'click' || event.isTrusted !== true || event.defaultPrevented || !event.currentTarget ||
+        !button?.isConnected || !button.contains(event.target) || !button.getClientRects().length ||
+        !button.closest('#bunki-sky .bunki-kyoto-wrap') || button.closest('[inert], [hidden], .is-hidden') ||
+        typeof text !== 'string' || typeof word !== 'string' || typeof feedback !== 'function') return null;
+    if (kind === 'sentence') {
+      const bar = button.closest('#living-sentence-bar');
+      if (word !== 'sentence' || !button.matches('[data-ls-speak]') ||
+          bar?.querySelector('.ls-ja')?.textContent !== text) return null;
+    } else if (!['word', 'kanji'].includes(kind) || !/^[ぁ-ゖァ-ヶー]+$/u.test(text) ||
+        !button.matches('[data-fw-speak], [data-fw-isolated]')) return null;
+    return voiceLayer?.playSkyRecording?.({ button, text, word, feedback }) || null;
+  },
   has(kind, key) {
     if (!S.ready || !key) return false;
     if (kind === 'word') return !!lookup(key);

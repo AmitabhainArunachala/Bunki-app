@@ -781,7 +781,8 @@ export function installVoiceLayer(host) {
       paint(state === 'loading' || state === 'playing');
       if (state === 'loading') next.setAttribute('aria-busy', 'true');
     };
-    mine.session = seam.read({
+    const read = request.keptOnly === true ? seam.readKept : seam.read;
+    mine.session = read({
       // his press asks the voice even inside the short wait after a lost connection or a slow answer (rule 8)
       sentences, voiceKey, room: request.room, saved: request.saved, prefetch: manualPassage || single ? 0 : 2,
       gapMs: single ? 0 : 260, rate: rate ?? reader.rate, press: !automatic,
@@ -1996,6 +1997,17 @@ export function installVoiceLayer(host) {
     settingsBlock,
     status: () => seam.status(),
     onStatus: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
+    // This button may borrow an exact existing recording, never commission one.
+    playSkyRecording({ button, text, word, feedback }) {
+      if (readerBusy()) { feedback('reader'); return null; }
+      if (typeof seam.readKept !== 'function' || host.view() !== 'drift' || doc.hidden || !button?.isConnected || button.closest('[inert]')) return null;
+      const ask = wordVoiceRequest(text, word);
+      if (!ask.text) return null;
+      return speakFrom(button, {
+        sentences: [{ text: ask.text }], voiceKey: ask.voiceKey, single: true, keptOnly: true,
+        onNote: (line, why) => feedback(!line ? '' : why === 'recording-missing' ? 'missing' : 'play'),
+      });
+    },
     /** A single word or reading from one of the app's own 音 buttons. (A box drawn again while its word is being said,
      * as with no connection when its dictionary worker cannot load, hands the read to its new 音: anchorOf.) */
     sayWord({ text, word, button, onNote, automatic = false, withSentence = false }) {
