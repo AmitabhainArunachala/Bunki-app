@@ -2408,8 +2408,8 @@ void main(){
         ? 'hold' : 'none';
       return st.sel < 0 && selK < .01 && (!st.fly || st.fly.arrive === true) ? 'front' : 'none';
     }
-    function entryHit(ca, size, wordsOpen, warming, painted) {
-      return ca >= .55 && size >= 18 && !wordsOpen && (!warming || painted >= .55);
+    function entryHit(ca, cs, wvOn, warming, painted) {
+      return ca >= 0.55 && cs >= 18 && !wvOn && (!warming || painted >= 0.55);
     }
     function drawStars(dt, A) {
       const st = star, D = W.D, pal = S.pal, tc = pal.text, mk = pal.mark, wm = pal.warm || pal.mark /* (round 2: what the leading family is tinted toward: the mark colour, except in 板, see sky.js) */, Wd = S.W, Hd = S.H, f = view.fwd, E = view.eye, d = S.dpr, ja = opt.lang === 'ja', fnow = S.frame, sm = S.small, stepA = dt / 0.28; st.lines = 0; st.nShown = 0;   // (stepA: whatever comes or goes takes at least a quarter of a second over it)
@@ -2929,10 +2929,18 @@ void main(){
       else { const had = star.hold; handDrop(); if (handTake('zoom', handPick(x, y), x, y)) star.hold = null; else if (had && Math.hypot(had.x - x, had.y - y) < 3) { star.hold = had; had.t = S.t; } else star.hold = starAnchor(x, y); }
       if (hand.anc && hand.kind === 'zoom') { let z = dz; const st = star, hk = hand.anc.k;
         if ((st.diveZ || 0) > 0 || (hand.capped && z > 0 && hk != null && st.sel === hk && !st.hold7)) { const z0 = st.diveZ || 0, z1 = clamp(z0 + z, 0, DIVE_Z); z -= z1 - z0; st.diveZ = z1; if (z1 > z0) st.diveT7 = S.t; if (z1 > 0) z = Math.min(z, 0); if (z1 >= DIVE_Z && hk != null) { starDive(hk); return; } }   // (star7) at the end of the way in the fingers' spread opens the kanji itself: see starDive
+        // A trackpad reversal brakes the previous movement, even if both
+        // reports arrived before one paint. Consume their true signed sum.
+        const turned = !held && !hand.glass && zIn.p && hand.zp && hand.zh?.length && hand.dir * dz < 0;
+        if (turned) {
+          hand.zh.length = 0; hand.zb = 0;
+          if (hand.zq) for (const step of hand.zq) step[1] = 0;
+        }
         { const pn = performance.now(), tn = zIn.t > 0 && Math.abs(pn - zIn.t) < 80 ? zIn.t : pn, zh = hand.zh || (hand.zh = []); if (zh.length && tn - zh[zh.length - 1][0] > 60) { zh.length = 0; hand.zb = 0; }   // (a pause: what the glide gave stands, the fingers begin anew)
           zh.push([tn, dz]); while (zh.length > 1 && tn - zh[0][0] > 100) zh.shift(); hand.zc = 0; hand.zcDone = false; hand.glass = !!held; hand.finishGlass = false; hand.zp = zIn.p;
           if (hand.zb) { if (z * hand.zb > 0) { const pay = Math.sign(z) * Math.min(Math.abs(z), Math.abs(hand.zb)); z -= pay; hand.zb -= pay; } else hand.zb = 0; } }
-        hand.dz += z; (hand.zq || (hand.zq = [])).push([z, handGap('tz'), 0]); hand.dir = dz; hand.t = S.t; }
+        const gap = handGap('tz');
+        hand.dz += z; (hand.zq || (hand.zq = [])).push([z, turned ? 0 : gap, 0]); hand.dir = dz; hand.t = S.t; }
       if (dz > 0 && star.fzTo > 1e-3) { sray(x, y, sv); if (sv[1] < 0.985) star.orb += wrapA(Math.atan2(sv[0], sv[2]) - cam.a) * Math.min(1, dz * 0.9 / star.fzTo); star.fzTo = Math.max(0, star.fzTo - dz * 0.9); star.fzAt7 = wh.pin7 || pinch.ids.size >= 2 ? S.t : -9; return; }   // coming down from the farthest view: the eye turns toward what is under the pointer as it comes
       if (hand.anc && hand.kind === 'zoom' && star.fzTo <= 1e-3) return;   // (star7) what the fingers hold is carried by them exactly, in the frame itself: see zoomSolve. What follows is the older way, for where nothing can be held
       sray(x, y, sv); const E = star.Eto, dh2 = sv[0] * sv[0] + sv[2] * sv[2]; if (dh2 < 1e-4) return;
@@ -3439,16 +3447,37 @@ void main(){
      *   Any new touch ends it (a step the other way, two fingers, a press). It never passes the end of the way in and never opens a kanji: only the fingers' own spread goes
      * through (zoomSolve, byCoast). Only a pinch on the pad glides: not a mouse wheel's notches, not with reduced motion, and not yet fingers on glass (not measured on a device). */
     const zIn = { p: false, t: 0 };   // the step now coming in: from a pinch on the pad (not a notch of a mouse wheel, which is one even step and has no speed to keep), and when the pad made it
-    const ZC_T = 0.28, ZC_V0 = 1.5, ZC_MAX = 6.5;   // (s) how the glide dies away; (1/s, as a logarithm of size) the speed below which a pinch simply ends; the most that glides
+    // Two smooth brakes in log-size per second. The first carries the fast
+    // part of the flick. The rest is slow enough to read a neighbouring star.
+    // Integrate both from the launch speed so a missed paint loses no travel.
+    const ZC_V0 = 1.5, ZC_MAX = 6.5, ZC_TAIL_SPEED = .155;
+    const ZC_BURST = .080, ZC_GLIDE = .960;
+    function zoomCoastStep7(h, dt) {
+      const v = h.zcLaunch7, sign = Math.sign(v);
+      const slow = sign * Math.min(Math.abs(v), ZC_TAIL_SPEED), burst = v - slow;
+      const span = ZC_GLIDE * Math.abs(slow) / ZC_TAIL_SPEED;
+      const a = h.zcAge7, b = a + dt;
+      const fast0 = Math.max(0, 1 - a / ZC_BURST), fast1 = Math.max(0, 1 - b / ZC_BURST);
+      const slow0 = Math.max(0, 1 - a / span), slow1 = Math.max(0, 1 - b / span);
+      // v(t) = v0 (1 - t / span)^2, clamped at the end of each arc.
+      h.zcAge7 = b;
+      h.zc = (burst * fast1 * fast1 + slow * slow1 * slow1) || 0;
+      return (burst * ZC_BURST * (fast0 ** 3 - fast1 ** 3) +
+        slow * span * (slow0 ** 3 - slow1 ** 3)) / 3;
+    }
     /* how fast the fingers were when they let go: their steps of the last tenth of a second, but never more than their last two or three say (a hand that braked to a stop has stopped: nothing glides; a last step blurred by the lifting fingers can only make the glide smaller, never invent one) */
     function zoomVel() { const zh = hand.zh, n = zh ? zh.length : 0; if (n < 3) return 0; const tl = zh[n - 1][0], span = tl - zh[0][0]; if (!(span > 12)) return 0; let z = 0, zr = 0, tr = tl;
       for (let i = 1; i < n; i += 1) { z += zh[i][1]; if (tl - zh[i - 1][0] <= 42) { zr += zh[i][1]; tr = Math.min(tr, zh[i - 1][0]); } }
       const v = z / (span / 1000), vr = tl - tr > 6 ? zr / ((tl - tr) / 1000) : 0; return v * vr > 0 ? Math.sign(v) * Math.min(Math.abs(v), Math.abs(vr) * 1.25) : 0; }
     function zoomCoast(dt) { const h = hand;
-      if (!h.zc) { if (h.zcDone) return; h.zcDone = true; const zh = h.zh; if (S.reduced || h.glass || !h.zp || !zh || !zh.length || performance.now() - zh[zh.length - 1][0] > 90) return;
-        const v = zoomVel(), sp = Math.abs(v) - ZC_V0; if (!(sp > 0)) return; h.zc = Math.sign(v) * Math.min(sp, ZC_MAX); }
-      const e = Math.exp(-dt / ZC_T), step = h.zc * ZC_T * (1 - e); h.zc *= e; h.zt += step; h.zb = (h.zb || 0) + step; h.zw = h.zt; h.byCoast = true; h.t = S.t;
-      if (Math.abs(h.zc) < 0.08) h.zc = 0; }
+      if (S.reduced) { h.zc = 0; h.zcDone = true; return; }
+      if (!h.zc) { if (h.zcDone) return; h.zcDone = true; const zh = h.zh; if (h.glass || !h.zp || !zh || !zh.length || performance.now() - zh[zh.length - 1][0] > 90) return;
+        const v = zoomVel(), sp = Math.abs(v) - ZC_V0; if (!(sp > 0)) return; h.zc = Math.sign(v) * Math.min(sp, ZC_MAX);
+        h.zcLaunch7 = h.zc; h.zcAge7 = 0;
+      }
+      const step = zoomCoastStep7(h, dt);
+      h.zt += step; h.zb = (h.zb || 0) + step; h.zw = h.zt; h.byCoast = true; h.t = S.t;
+    }
     const ZOOM_REST = 0.14;   // (s) no step of a wheel or a pinch for this long: he has stopped coming or going
     /* the eye has come to where it was sent (a zoom sends it ahead and the springs of starStep carry it there): the last of that way is taken at once, so that the planes that
      * are to stand while the eye rests (star.planesAt) do not see it move again */
