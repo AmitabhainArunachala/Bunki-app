@@ -18,7 +18,7 @@ import { mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animc
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote } from './modules/voice.mjs';
 import { applyReadingSize, readingSizeRow, maintenanceScreenName, meGoal, mergeGrammar, portableRecord, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
 import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayAwaitLook, todayScene, todayStoryWords, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
-import { articleFingerprint, catalogLabel, feedDate, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, radicalInKanji, readerChoiceMatch, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDateline, shelfStories, shelfTallyText } from './modules/library.mjs';
+import { articleFingerprint, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, radicalInKanji, readerChoiceMatch, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDateline, shelfStories, shelfTallyText } from './modules/library.mjs';
 import { activeTeacherContext, aiAsk, aiChatTurns, aiKey, aiProvider, aiQuizParse, aiReadingSegments, aiRequestTimeoutMs, aiTeachingSubject, aiTransport, askOnRequest, canonicalAiBaseUrl, refreshTeacherChatHistory, renderAiCoach, renderAiExamples, renderAiTutor, sizeTeacherQuestion, teacherChatStatus, teacherDoorKey, teacherDraftCopyButton, teacherDraftStatus, teacherSentence, teacherSourceError, teacherWindowDraftKey, validAiEvidenceTurn } from './modules/teacher.mjs';
 
 /**
@@ -4639,6 +4639,10 @@ async function boot() {
   // — dozens of articles cost nothing until read.
   installLibraryVisibility(articleIndex);
   D.passages = articleIndex.articles;
+  for (const p of D.passages) {
+    const film = jinguFilm(p.id);
+    if (film) p.titleEn = film.titleEn;
+  }
   await installLibraryCandidates(); // PROTOTYPE library110-20261110
   D.passageSources = articleIndex.sources.proprietary_safe;
   D.articleSources = articleIndex.sources;
@@ -15062,6 +15066,17 @@ function renderReader(main) {
   if (picture) articleTitle.classList.add('on-hero');
   card.append(articleTitle);
   if (bi() && p.titleEn) card.append(el('p', 'view-title-en', p.titleEn));
+  const film = jinguFilm(p.id);
+  if (film) {
+    const filmRow = el('p', 'reader-film');
+    filmRow.append(tx(film.ja, film.en), ' ');
+    const filmLink = el('a', 'reader-film-link', tx('映像を見る ↗', 'Watch the film ↗'));
+    filmLink.href = film.url;
+    filmLink.target = '_blank';
+    filmLink.rel = 'noopener noreferrer';
+    filmRow.append(filmLink);
+    card.append(filmRow);
+  }
   // N · a real text's one line of context, under its title like a dateline (no box, no label): when and where it was
   // written or spoken. Only the rows that carry it; it attributes the text and says nothing of who made the page.
   if (p.context?.ja) {

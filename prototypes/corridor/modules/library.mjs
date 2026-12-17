@@ -804,4 +804,48 @@ function renderReaderChoiceNote(sheet, node) {
   sheet.append(note);
 }
 
-export { kanjiPartsDeep, radicalInKanji, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote };
+/* These six readings discuss the same short film. Keep the editorial source code off the page. */
+function jinguFilm(id) {
+  const url = 'https://www.youtube.com/watch?v=IprA5aUY9oI';
+  switch (id) {
+    case 'bunki-graded-n3-feel-jingu-forest':
+      return {
+        url, titleEn: 'A Walk Through the Forest of Ise Jingu',
+        ja: '伊勢神宮の短編映像「産霊（むすひ）」に映る森を歩くつもりで、木々の間の光や水の音に注目してみよう。',
+        en: 'Follow the light between the trees and listen for water in “Musuhi,” a short film by Ise Jingu.',
+      };
+    case 'bunki-graded-n3-musubi-visual':
+      return {
+        url, titleEn: 'Sky, Earth and Prayer at Ise Jingu',
+        ja: '伊勢神宮の映像「産霊（むすひ）」では、木々の間の空、流れる水、祈る人の手がどうつながるだろう。',
+        en: 'What connects the sky between the trees, flowing water and hands at prayer in “Musuhi,” a short film by Ise Jingu?',
+      };
+    case 'bunki-essay-n2-feel-jingu-musubi':
+      return {
+        url, titleEn: 'Musuhi in Ise Jingu’s Film of Forest, Water and Prayer',
+        ja: '伊勢神宮の短編映像「産霊（むすひ）」は、水の流れや人の手の動きで、命が生まれる力をどう表すのだろう。',
+        en: 'How can flowing water and hands at work suggest the power to bring life into being? Look for both in “Musuhi,” a short film by Ise Jingu.',
+      };
+    case 'bunki-essay-n2-prayer-on-screen':
+      return {
+        url, titleEn: 'How Ise Jingu Films a Prayer',
+        ja: '伊勢神宮の短編映像「産霊（むすひ）」で、人がお辞儀をする場面を見てみよう。そのしぐさから、祈る人の心はどこまで伝わるだろう。',
+        en: 'Watch the bows and pauses in “Musuhi,” a short film by Ise Jingu. How much can a camera tell us about a person at prayer?',
+      };
+    case 'bunki-essay-n1-sacred-media':
+      return {
+        url, titleEn: 'How Ise Jingu Makes a Place Feel Sacred on Film',
+        ja: '伊勢神宮の映像「産霊（むすひ）」で、水面の光や木の揺れをカメラが追う時間に注目したい。何がその場を神聖に感じさせるのか。',
+        en: 'How long does the camera linger on light reflected in water? This essay explores how Ise Jingu’s film “Musuhi” creates a sense of the sacred.',
+      };
+    case 'bunki-essay-n1-ise-time':
+      return {
+        url, titleEn: 'The Rhythm of Time at Ise Jingu',
+        ja: '伊勢神宮の短編映像「産霊（むすひ）」に何度も現れる水の流れや手の動きから、神宮に流れる時間を考える。',
+        en: 'Look for the recurring images of flowing water and hands at work in Ise Jingu’s film “Musuhi.” How do they change your sense of time?',
+      };
+    default: return null;
+  }
+}
+
+export { kanjiPartsDeep, radicalInKanji, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, jinguFilm };
