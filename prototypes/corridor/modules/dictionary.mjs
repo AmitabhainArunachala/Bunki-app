@@ -486,14 +486,93 @@ function kanjiReadingsInWord(chars, reading, word = '') {
   };
   const out = [];
   let pos = 0;
+  let complete = !!hira;
   for (let i = 0; i < chars.length; i++) {
     const memo = new Map();
     const fits = hira ? fitsFor(i, pos) : [];
     let chosen = fits.find((f) => { const mid = advance(i, pos, f); return mid >= 0 && fullFrom(i + 1, mid, memo); });
     if (!chosen) chosen = stemsFor(i, pos).find((f) => { const mid = advance(i, pos, f); return mid >= 0 && fullFrom(i + 1, mid, memo); });
     if (chosen) pos = advance(i, pos, chosen);
-    else if (fits[0]) pos += fits[0].consume; // no full path: the r3 greedy seat, unchanged
+    else {
+      complete = false;
+      if (fits[0]) pos += fits[0].consume; // no full path: the r3 greedy seat, unchanged
+    }
     out.push((chosen || fits[0]) ? (chosen || fits[0]).display : '');
+  }
+  if (pos !== hira.length) complete = false;
+  // A two-kanji word written with no kana between or after them can still be read as two dictionary
+  // readings when the boundary carries rendaku or a doubled consonant (運河 うんが, 日記 にっき,
+  // 切手 きって). This fallback runs only after the ordinary full path failed, and only for a word
+  // that is exactly the two adjacent characters. A split must spend the whole provided reading,
+  // must make a real voicing/gemination change, and must be unique; otherwise the old result stands.
+  if (!complete && hira && chars.length === 2 && word === chars[0] + chars[1]) {
+    const toHira = (text) => String(text || '').replace(/[\u30a1-\u30f6]/gu, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+    const toKata = (text) => String(text || '').replace(/[\u3041-\u3096]/gu, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0x60));
+    const voiced = {
+      か: 'が', き: 'ぎ', く: 'ぐ', け: 'げ', こ: 'ご',
+      さ: 'ざ', し: 'じ', す: 'ず', せ: 'ぜ', そ: 'ぞ',
+      た: 'だ', ち: 'ぢ', つ: 'づ', て: 'で', と: 'ど',
+      は: 'ば', ひ: 'び', ふ: 'ぶ', へ: 'べ', ほ: 'ぼ',
+    };
+    const semiVoiced = { は: 'ぱ', ひ: 'ぴ', ふ: 'ぷ', へ: 'ぺ', ほ: 'ぽ' };
+    // the consonants a っ may stand before: k/s/t/p for ち・つ, k/p for く・き (学校 がっこう, 六本 ろっぽん)
+    const geminateBefore = {
+      ち: 'かきくけこさしすせそたちつてとぱぴぷぺぽ',
+      つ: 'かきくけこさしすせそたちつてとぱぴぷぺぽ',
+      く: 'かきくけこぱぴぷぺぽ',
+      き: 'かきくけこぱぴぷぺぽ',
+    };
+    const formsFor = (char, first) => {
+      const k = D.kanji[char];
+      const rows = [];
+      if (!k) return rows;
+      for (const on of k.on || []) {
+        const normal = toHira(on);
+        const forms = [{ text: normal, changed: false }];
+        if (first && normal.length >= 2 && geminateBefore[normal.slice(-1)]) {
+          forms.push({ text: normal.slice(0, -1) + 'っ', changed: true, last: normal.slice(-1) });
+        }
+        rows.push({ on: true, forms });
+      }
+      for (const kun of k.kun || []) {
+        const dot = kun.indexOf('.');
+        const base = dot < 0 ? kun : kun.slice(0, dot);
+        const suffix = dot < 0 ? '' : kun.slice(dot + 1);
+        const normal = toHira(base) + toHira(suffix);
+        if (!normal) continue;
+        const forms = [{ text: normal, changed: false }];
+        if (first && !suffix && normal.length >= 2 && geminateBefore[normal.slice(-1)]) {
+          forms.push({ text: normal.slice(0, -1) + 'っ', changed: true, last: normal.slice(-1) });
+        }
+        // a verified kun ending in .る may trade that る for っ at a t/k/s/p boundary (切手 き.る + て)
+        if (first && suffix === 'る' && geminateBefore[toHira(base).slice(-1)]) {
+          forms.push({ text: toHira(base) + 'っ', changed: true, last: toHira(base).slice(-1), wide: true });
+        }
+        rows.push({ on: false, forms });
+      }
+      return rows;
+    };
+    const splits = new Map();
+    for (const a of formsFor(chars[0], true)) {
+      for (const b of formsFor(chars[1], false)) {
+        if (!b.forms[0]?.text) continue;
+        for (const af of a.forms) {
+          const bNormal = b.forms[0].text;
+          const bForms = [{ text: bNormal, changed: false }];
+          const head = bNormal.slice(0, 1);
+          if (voiced[head]) bForms.push({ text: voiced[head] + bNormal.slice(1), changed: true });
+          if (semiVoiced[head]) bForms.push({ text: semiVoiced[head] + bNormal.slice(1), changed: true });
+          for (const bf of bForms) {
+            if (!af.text || !bf.text || af.text + bf.text !== hira) continue;
+            if (!af.changed && !bf.changed) continue;
+            if (af.last && !(af.wide ? geminateBefore['ち'] : geminateBefore[af.last]).includes(bf.text.slice(0, 1))) continue;
+            const pair = [a.on ? toKata(af.text) : toHira(af.text), b.on ? toKata(bf.text) : toHira(bf.text)];
+            splits.set(pair.join('\u0000'), pair);
+          }
+        }
+      }
+    }
+    if (splits.size === 1) return [...splits.values()][0];
   }
   return out;
 }

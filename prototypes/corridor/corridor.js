@@ -7,6 +7,7 @@ import { createKanjiPartsIndex, disambiguateRadical, computeResidualStrokes, bui
 import { createLexicalRelationsResolver, joinNearAndSkySem, lookupOfficialIjiDokun, normalizeReadingKey } from './modules/lexical-relations.mjs';
 import { buildWallKanjiRecord, destroyKanjiSheetResources, isWallOrCatalogKanji, remountKanjiSheetResources } from './modules/kanji-sheet.mjs';
 import { appendCanonicalWordSheetLayers, closeActivePracticeOnce, launchUngradedPracticeOnce, renderWordsInboxTabs } from './modules/word-sheet.mjs';
+import { kanjiSensesInWord } from './modules/kanji-in-word.mjs';
 import { partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
 import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, setSaveDrawerPush, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, travelSlip, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts } from './modules/word-entry.mjs';
 import { loadWordGuide, renderWordMixups, renderWordUse, renderWordsBuiltOn, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordsWithKanjiAs } from './modules/word-guide.mjs';
@@ -35713,6 +35714,16 @@ function renderWordNode(sheet, node) {
   const shownReading = unresolved ? node.reading : rec?.r;
   // the reading has its own line on every word page, a kana-only word's too (verify-kanji-trust K07 reads it there)
   if (shownReading) sheet.append(el('p', 'reading', shownReading));
+  // the selected entry's own first gloss, immediately under its reading; an unresolved page lends none of it
+  if (S.lang !== 'ja' && !unresolved) {
+    const selected = (Array.isArray(own?.m) ? own.m : [])
+      .find((gloss) => typeof gloss === 'string' && gloss.trim())?.trim();
+    if (selected) {
+      const lead = el('p', 'word-lead', selected);
+      lead.lang = 'en';
+      sheet.append(lead);
+    }
+  }
   const rowChars = (rec?.k?.length ? rec.k : Array.from(node.id)).filter((c) => D.kanji[c] || D.wallChars?.has?.(c));
   // owed-2 repair 4 · one quiet line of facts under the reading, as a kanji page has under its meaning (p.entry-facts):
   // the level (a door to its collection), the part of speech and the number of kanji (plain text: they go nowhere yet).
@@ -35756,12 +35767,24 @@ function renderWordNode(sheet, node) {
     // the word doesn't use (本 ホン on the ほん page, 気 キ on 天気, 番 バン on 一番); empty when none matches
     const wordReading = String(rec?.r || node.reading || '').trim();
     const inWord = kanjiReadingsInWord(rowChars, wordReading, label);
+    const senses = S.lang === 'ja' || unresolved ? [] : kanjiSensesInWord({
+      chars: rowChars,
+      word: label,
+      reading: wordReading,
+      glosses: own?.m,
+      readings: inWord,
+    }, {
+      kanji: D.kanji,
+      dict: D.dict,
+      kanjiWords: D.kanjiWords,
+      meanings: (c) => kanjiReferenceView(c)?.meanings,
+    });
     for (const [charIndex, c] of rowChars.entries()) {
       const glyph = el('span', 'row-glyph', c);
       const main = el('span', 'row-main');
       if (inWord[charIndex]) { const sound = el('span', 'row-sound', inWord[charIndex]); sound.lang = 'ja'; main.append(sound); }
-      const keyword = S.lang === 'ja' ? '' : (D.kanji[c]?.m || kanjiDisplayRecord(c)?.m || '');
-      if (keyword) main.append(el('span', 'row-sense', keyword));
+      const sense = String(senses[charIndex]?.meaning || '').trim();
+      if (sense) main.append(el('span', 'row-sense', sense));
       const row = entryRow('entry-row', (invoker) => go({ t: 'kanji', id: c, from: node.from }, { invoker, from: glyph }),
         glyph, main.childElementCount ? main : null);
       row.dataset.kanjirow = c;

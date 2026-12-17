@@ -44,6 +44,11 @@ function withoutQualifications(text) {
   return out;
 }
 
+/** A qualified candidate is not the word's own unqualified sense. */
+function unqualified(text) {
+  return typeof text === 'string' && text.trim() !== '' && withoutQualifications(text) === text;
+}
+
 /** Lowercase, accent-free words; punctuation and apostrophes never join tokens. */
 function words(text) {
   const flat = withoutQualifications(text)
@@ -115,11 +120,11 @@ function candidateTexts(char, data) {
     } catch {
       full = undefined;
     }
-    if (Array.isArray(full)) return full.filter((text) => typeof text === 'string' && text.trim());
-    if (typeof full === 'string' && full.trim()) return [full];
+    if (Array.isArray(full)) return full.filter(unqualified);
+    if (unqualified(full)) return [full];
   }
   const isolated = data.kanji?.[char]?.m;
-  return typeof isolated === 'string' && isolated.trim() ? [isolated] : [];
+  return unqualified(isolated) ? [isolated] : [];
 }
 
 function senseFor(char, glosses, data) {
@@ -156,11 +161,15 @@ export function kanjiSensesInWord(request, data) {
     : typeof entry.chars === 'string' ? Array.from(entry.chars) : [];
   if (!chars.length) return [];
 
+  // only the selection's first two substantive glosses: later distant or
+  // figurative senses must not supply a kanji's label
   const glosses = (Array.isArray(entry.glosses)
     ? entry.glosses
     : typeof entry.glosses === 'string' ? [entry.glosses] : [])
+    .filter((text) => typeof text === 'string' && text.trim())
     .map(words)
-    .filter((tokens) => tokens.length);
+    .filter((tokens) => tokens.length)
+    .slice(0, 2);
 
   // An opaque multi-kanji whole reading has no per-character anchors and must
   // not be split with literal character senses. A sound change after the first

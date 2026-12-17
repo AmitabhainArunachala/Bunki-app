@@ -427,9 +427,9 @@ test('the reviewed framework rosters are the exact real-tree discovery universes
     counts[gate] = [roster.files.length, roster.universe.files.length];
   }
   assert.deepEqual(counts, {
-    vitest: [288, 288],
-    replay: [3, 288],
-    export: [1, 288],
+    vitest: [290, 290],
+    replay: [3, 290],
+    export: [1, 290],
     e2e: [13, 13],
     'corpus-pytest': [15, 19],
     'reading-facets': [1, 1],
