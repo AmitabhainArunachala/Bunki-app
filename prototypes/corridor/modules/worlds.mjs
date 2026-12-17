@@ -2,6 +2,7 @@
 import { BEYOND_JOYO, D, GLUE_STROKE, GRAMMAR, INK_TEMPO, INK_WORLDS, JOYO_JUDGEABLE, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, M4_COPY, MONTHS_EN, PARTICLES, PART_STROKES, PART_WRITTEN, ROMAJI, ROOM_NAMES, S, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, THEME_UI, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, _KDX_NPTS, _compsCache, _kdxDist, _kdxNorm, _kdxResample, _kdxTemplates, animcjkApproved, animcjkShards, bi, biLabel, chipsFor, closeWorldPicker, confusablesFor, currentJoyoKunNote, el, ensureArchiveIndex, ensureArticle, go, inkGroundFor, interaction, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, loadReferenceExtra, motionEase, motionMs, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openStrokePage, recordReady, recordWritable, refreshStrokeReadings, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderSentenceTokens, renderSourceKanjiDoor, renderStudyFold, renderWordWeb, retainedKanjiRecord, scaleOut, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, shelfDay, skipState, srsKey, strokePathsFor, strokeReduced, strokeSpeed, syncStrokeNumbers, tx, withEn, wordBrush, wordWeb, writtenFormNote, wwP, wwPartMembers, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, lensDoor } from '../corridor.js';
 import { articleEnglish, creditSources, readerTokenLead, completeExampleEnglish, ensureCanonicalSheetData, entryRow, exampleCredits, kanjiMasteryLabel, toSources } from '../corridor.js';
 import { buildWallKanjiRecord, renderCanonicalKanjiSheet } from './kanji-sheet.mjs';
+import { sharedWordRegister } from './word-guide.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
 import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine, readingToken, tokenReading } from './dictionary.mjs';
 import { themeIx } from './learner.mjs';
@@ -1721,11 +1722,8 @@ function renderSentenceWords(sheet, node, focus = null) {
     const matches = records?.filter((row) => row[1] === door.b && row[2] === tokenReading(door) &&
       (!door.seq || String(row[0]) === String(door.seq)));
     if (matches?.length !== 1 || !matches[0][12]?.length) return '';
-    const shared = (tag) => matches[0][12].every((sense) => sense[2]?.includes(tag));
-    if (shared('hum')) return tx('謙譲語', 'humble');
-    if (shared('hon')) return tx('尊敬語', 'honorific');
-    if (shared('pol')) return tx('丁寧語', 'polite');
-    return '';
+    const name = sharedWordRegister(matches[0][12].map((sense) => sense[2]));
+    return name ? tx(...name) : '';
   };
   // A noun in 〜でいっぱいだ means full of something. The adverb in 中でいっぱい虫に… is different.
   const filled = (at) => {

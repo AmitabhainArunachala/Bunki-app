@@ -11,6 +11,16 @@ const hira = (text) => String(text || '').replace(/[ァ-ヶ]/gu, (ch) => String.
 const shards = new Map();
 let wordGuideHost = null;
 
+/** Only name a register when every sense shares it. 御 can elevate or humble. */
+export function sharedWordRegister(usages) {
+  if (!usages?.length) return null;
+  const shared = (tag) => usages.every((tags) => Array.isArray(tags) && tags.includes(tag));
+  const any = (tag) => usages.some((tags) => Array.isArray(tags) && tags.includes(tag));
+  if (shared('hum') && !any('hon')) return ['謙譲語', 'humble'];
+  if (shared('hon') && !any('hum')) return ['尊敬語', 'honorific'];
+  return shared('pol') ? ['丁寧語', 'polite'] : null;
+}
+
 /** Bind corridor's runtime helpers and existing exampleFnv hash before rendering word-guide sections. */
 export function configureWordGuideHost(host) {
   if (!host || typeof host !== 'object') {

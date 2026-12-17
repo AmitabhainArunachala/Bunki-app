@@ -4,6 +4,7 @@ import { URL } from 'node:url';
 import vm from 'node:vm';
 import { test } from 'vitest';
 import { corridorDeclarations } from './corridor-declarations.mjs';
+import { sharedWordRegister } from '../prototypes/corridor/modules/word-guide.mjs';
 import { kanjiSensesInWord } from '../prototypes/corridor/modules/kanji-in-word.mjs';
 
 const base = new URL('../prototypes/corridor/data/share_alike/', import.meta.url);
@@ -29,7 +30,7 @@ function el(tag, className, value) {
     },
   };
 }
-function show(word, { lang = 'en', unresolved = false, rec = dict[word], seq } = {}) {
+function show(word, { lang = 'en', unresolved = false, rec = dict[word], seq, details = [], index = details } = {}) {
   const node = { id: word, t: 'word', seq, reading: unresolved ? 'くう' : rec.r };
   const sheet = el('article');
   const fn = vm.runInNewContext(read + '\n' + render + ';renderWordNode', {
@@ -40,8 +41,11 @@ function show(word, { lang = 'en', unresolved = false, rec = dict[word], seq } =
     window: {},
     lookup: () => rec,
     readingAsksIndex: () => unresolved,
-    dictionaryDetailsFor: () => [],
+    dictionaryDetailsFor: () => details,
+    dictionaryRowsForForm: () => index,
+    dictionaryReadingSupportsForm: () => true,
     WORD_FACT_POS: {},
+    sharedWordRegister,
     tx: (ja, en) => (lang === 'ja' ? ja : en),
     withEn: (x) => x,
     renderDepthBasis: () => {},
@@ -139,4 +143,48 @@ test('a later figurative or colloquial gloss or a stripped qualifier cannot manu
       '',
     );
   }
+});
+
+test('the lead names register only when the exact entry and all its senses agree', () => {
+  const row = (tag, seq = '123', spelling = '拝見', reading = 'はいけん', allowed = ['*']) => [
+    seq,
+    [[spelling, 1, []]],
+    [[reading, 1, [], allowed]],
+    tag.map((misc) => [[], [], [], [], [], [], [], misc]),
+  ];
+  const registers = (details, options = {}) =>
+    show('拝見', { details, ...options }).find('word-register');
+  for (const [tag, label] of [['hum', 'humble'], ['pol', 'polite'], ['hon', 'honorific']]) {
+    assert.deepEqual(registers([row([[tag], ['uk', tag]])]), [label]);
+  }
+  assert.deepEqual(registers([row([['hum', 'pol']])]), ['humble']);
+  assert.deepEqual(registers([row([['hum', 'hon', 'pol']])]), ['polite']);
+  assert.deepEqual(registers([row([['hum', 'hon']])]), []);
+  const humble = row([['hum']]);
+  // 御 (ご) and a mirrored case. One mixed sense rules out a one-sided label.
+  assert.deepEqual(registers([row([['hon', 'pol', 'hum', 'uk'], ['hon']])]), []);
+  assert.deepEqual(registers([row([['hum'], ['hon', 'hum']])]), []);
+  assert.deepEqual(registers([row([['hum']], '123', '拝見', 'はいけん', [])]), []);
+  assert.deepEqual(registers([row([['hum']], '123', '拝見', 'はいけん', ['拝見'])]), ['humble']);
+  const index = [humble, row([['hon']], '456')];
+  assert.deepEqual(registers([humble], { index }), []);
+  assert.deepEqual(registers([humble], { index: [] }), []);
+  assert.deepEqual(registers([humble], { index, seq: '123' }), ['humble']);
+  for (const gloss of ['honorific/polite/humble prefix', '(hon.) to be', '(polite)', '-- honorific expression for みる --']) {
+    assert.deepEqual(registers([humble], { rec: { ...dict['拝見'], m: [gloss] } }), []);
+  }
+  for (const details of [
+    [],
+    [row([])],
+    [humble, row([['hum']], '124')],
+    [row([['hum'], []])],
+    [row([['hum'], ['pol']])],
+    [row([['hum']], '123', '別')],
+    [row([['hum']], '123', '拝見', 'べつ')],
+    [row([['hum']], '123', '拝見', 'はいけん', ['別'])],
+  ]) assert.deepEqual(registers(details), []);
+  assert.deepEqual(registers([humble], { seq: '456' }), []);
+  assert.deepEqual(registers([humble], { unresolved: true }), []);
+  assert.deepEqual(registers([humble], { lang: 'ja' }), []);
+  assert.deepEqual(registers([humble], { seq: '123' }), ['humble']);
 });

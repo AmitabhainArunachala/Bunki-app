@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { test } from 'vitest';
 import { corridorDeclarations } from './corridor-declarations.mjs';
+import { sharedWordRegister } from '../prototypes/corridor/modules/word-guide.mjs';
 
 const render = corridorDeclarations('modules/worlds.mjs', ['renderSentenceWords']);
 
@@ -92,6 +93,7 @@ function draw(
   const environment = {
     el,
     withEn: (n) => n,
+    sharedWordRegister,
     tx: (a, b) => (ja ? a : b),
     bi: () => !ja,
     S: { lang: ja ? 'ja' : 'en' },
@@ -476,6 +478,8 @@ test('a contextual register never crosses a spelling, reading, sense boundary or
     [indexed('別の語', 'はいけん', [['hum']])],
     [indexed(target, 'べつ', [['hum']])],
     [indexed(target, 'はいけん', [['hum'], []])],
+    [indexed(target, 'はいけん', [['hon', 'pol', 'hum', 'uk'], ['hon']])],
+    [indexed(target, 'はいけん', [['hum'], ['hum', 'hon']])],
     [correct, indexed(target, 'はいけん', [[]], '2')],
   ]) {
     const { focus } = draw([noun(target, 'はいけん')], {
@@ -483,7 +487,7 @@ test('a contextual register never crosses a spelling, reading, sense boundary or
       entries: [[target, list]],
     });
     assert.match(focus.textContent, /seeing/u);
-    assert.doesNotMatch(focus.textContent, /humble/iu);
+    assert.doesNotMatch(focus.textContent, /humble|honorific/iu);
   }
 });
 
