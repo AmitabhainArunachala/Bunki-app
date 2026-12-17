@@ -10,7 +10,7 @@ class Element {
  querySelector(s){return s.startsWith('.')?many(this,s.slice(1))[0]||null:null}
 
  constructor(tag,doc){Object.assign(this,{tagName:tag.toUpperCase(),ownerDocument:doc,children:[],listeners:{},dataset:{},attrs:{},value:'',className:'',text:'',open:false,style:{setProperty(k,v){this[k]=v;}},isConnected:true});}
- append(...nodes){for(const n of nodes){if(typeof n==='string')this.text+=n;else {n.parentNode=this;this.children.push(n)}}}
+ append(...nodes){for(const n of nodes){if(typeof n==='string'){const t=new Element('text',this.ownerDocument);t.textContent=n;this.append(t)}else {n.parentNode=this;this.children.push(n)}}}
  appendChild(n){this.append(n);return n}
  replaceChildren(...nodes){this.text='';this.children=[];this.append(...nodes)}
  setAttribute(k,v){this.attrs[k]=String(v);if(k==='class')this.className=String(v)}
@@ -159,4 +159,124 @@ test('Selected phone stars yield only to their live word group, which gives back
  S.paused=false;sync();assert.equal(chart.fanned?.k,3);
  star.sel=-1;sync();assert.ok(!ui.dataset.starWords);assert.equal(chart.fanned,null);
  chart.destroy();assert.equal(ui.children.length,0);assert.ok(!ui.dataset.starWords);
+});
+
+import { chartExample } from '../../prototypes/corridor/sky/star7/night-chart.mjs';
+import { makeNightIndex } from '../../prototypes/corridor/sky/star7/night-index.mjs';
+
+test('one ordinary shelf visit still opens the right family after an uncounted preview', () => {
+  for (const ja of [false, true]) {
+    const { star, chart, ui, W, S, calls, sync } = arrange(ja);
+    star.far = true;
+    star.fzS = 1;
+    sync();
+    const map = one(ui, 'nc-map'), caption = one(ui, 'nc-caption');
+    const pins = many(ui, 'nc-pin'), active = pins[3], other = pins[4];
+    const tally = () => one(map, 'nc-tally').textContent;
+    assert.equal(tally(), '0/8');
+    assert.equal(chart.heading.caption, caption);
+    assert.equal(one(caption, 'nc-spelling').textContent, '水木');
+    assert.equal(one(caption, 'nc-member').textContent, '水');
+    assert.equal(one(caption, 'nc-reading').textContent, 'すいもく');
+    assert.equal(one(caption, 'nc-example').lang, 'ja');
+    assert.equal(all(caption).filter(n => n.tagName === 'BUTTON').length, 0);
+    const unchanged = chart.heading;
+    sync();
+    assert.equal(chart.heading, unchanged);
+    other.fire('pointermove', { pointerType: 'touch', buttons: 1 });
+    sync();
+    assert.equal(chart.heading, unchanged);
+    other.fire('pointermove', { pointerType: 'mouse', buttons: 1 });
+    sync();
+    assert.equal(chart.heading, unchanged);
+    other.fire('pointermove', { pointerType: 'mouse', buttons: 0 });
+    sync();
+    assert.equal(one(caption, 'nc-member').textContent, '木');
+    assert.equal(other.dataset.preview, '1');
+    assert.match(caption.textContent, ja ? /木を開く/u : /Open 木/u);
+    assert.match(map.getAttribute('aria-label'), ja ? /水を開く/u : /Open 水/u);
+    assert.equal(active.getAttribute('aria-pressed'), 'true');
+    assert.equal(other.getAttribute('aria-pressed'), 'false');
+    assert.equal(chart.bearing.ci, 3);
+    assert.equal(tally(), '0/8');
+    assert.deepEqual(calls, []);
+    other.fire('pointercancel');
+    sync();
+    assert.equal(one(caption, 'nc-member').textContent, '水');
+    other.fire('focus');
+    sync();
+    assert.equal(one(caption, 'nc-member').textContent, '木');
+    assert.match(other.getAttribute('aria-label'), /水木 · すいもく/u);
+    other.fire('blur');
+    sync();
+    assert.equal(other.dataset.preview, undefined);
+    other.fire('focus');
+    sync();
+    W.noPin = 5;
+    sync();
+    assert.equal(chart.ready, false);
+    assert.equal(many(caption, 'nc-example').length, 0);
+    W.noPin = null;
+    sync();
+    assert.equal(one(caption, 'nc-member').textContent, '水');
+    S.H = 600;
+    sync();
+    assert.equal(many(caption, 'nc-example').length, 0);
+    S.H = 844;
+    sync();
+    other.click();
+    const sheet = one(ui, 'nc-sheet');
+    assert.ok(sheet.open);
+    assert.equal(tally(), '0/8');
+    assert.deepEqual(calls, []);
+    const first = one(sheet, 'nc-row');
+    assert.equal(one(first, 'nc-glyph').textContent, '木');
+    first.click();
+    sync();
+    assert.deepEqual(calls, [['frame', 4]]);
+    assert.equal(tally(), '1/8');
+    assert.equal(other.dataset.seen, '1');
+    assert.equal(many(caption, 'nc-example').length, 0, 'No suggestion after the last family');
+    assert.equal(other.getAttribute('aria-pressed'), 'true');
+    chart.destroy();
+  }
+});
+
+test('a preview requires a visible shelf member, verified reciprocal word and complete shown reading', () => {
+  const { W, star } = arrange();
+  const sample = () => {
+    const index = makeNightIndex(W);
+    const family = index.families.get(3);
+    assert.equal(chartExample(index, { ...family }), null, 'Reject unrelated snapshots');
+    const example = chartExample(index, family);
+    assert.equal(index.count(), 0);
+    return example;
+  };
+  star.cons[3].label = '氵';
+  assert.equal(sample().member.text, '水');
+  W.rdS[0] = 'すいよう';
+  assert.equal(sample().word.reading, 'すいよう', 'Only the world owns the shown reading');
+  for (const invalid of ['', 'すいようびです', 'すい(よう)', '   ']) {
+    W.rdS[0] = invalid;
+    assert.equal(sample(), null);
+  }
+  W.rdS[0] = 'すいもく';
+  star.hid.add(0);
+  assert.equal(sample(), null);
+  star.hid.clear();
+  star.words[4] = [];
+  assert.equal(sample(), null, 'A single posting cannot back both characters');
+  star.words[4] = [0];
+  W.D.words[0][0] = '水火';
+  assert.equal(sample(), null);
+  W.D.words[0][0] = '水木水木';
+  assert.equal(sample(), null, 'No truncated spelling');
+  W.D.words[0][0] = '水木';
+  for (const k of [8, 9, 10]) {
+    star.con.push(3);
+    star.words.push([]);
+    W.D.kanji.push([['火', '日', '月'][k - 8]]);
+    star.cons[3].members.unshift(k);
+  }
+  assert.equal(sample(), null, 'The fourth member is absent from the real shelf preview');
 });

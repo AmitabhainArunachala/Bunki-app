@@ -811,6 +811,16 @@ void main(){
       for (const [i, s] of awake) { spring(s, i === hover && hoverKind === 'w' ? 1 : 0, 9, dt); if (s.x < 0.004 && i !== hover) awake.delete(i); }
       if (web) web.update(dt);
     };
+    // On a short phone the family at the centre of a fold can dip under
+    // the return button before the field of view has widened. Open the
+    // lens first, then tip toward the zenith. The eye and every projected
+    // point (including the picking ray) share this reversible angle.
+    function foldPitch(t, small, height, foot) {
+      if (!small || !(t > 0 && t < 1)) return t;
+      const room = Math.max(0, Math.min(1, (height - foot - 650) / 280));
+      const lead = 1 - room * room * (3 - 2 * room);
+      return t - lead * t * (1 - t);
+    }
     /** Where the eye stands and how it looks, from where the hand and the clocks have set it. No clock runs in here: it may be asked again within one frame (the hold does). */
     function eyeView() {
       const e = cam.ov.x <= 0 ? 0 : cam.ov.x >= 1 ? 1 : cam.ov.x * cam.ov.x * (3 - 2 * cam.ov.x), sa = Math.sin(cam.a), ca = Math.cos(cam.a);
@@ -818,7 +828,7 @@ void main(){
       const ex = sa * rIn + ca * px, ey = cam.offY.x + py + arrive.x * 170, ez = ca * rIn - sa * px;            // inside: on the circle, looking out
       const ok = Math.max(1, (5900 / (S.W / (2 * S.F))) / 12580) * (1 + 1.25 * S.foot / Math.max(1, S.H)), ph = cam.phi.x, tk = smooth(0.60, 1.30, ph), Dv = 12397 * ok * lerp(1, 1.70, tk), back = lerp(-222, 1040, tk) - Dv * Math.cos(ph), ox = sa * back, oy = Dv * Math.sin(ph), oz = ca * back;   // above: the eye circles the hub at the tilt the hand gave it; straighter down it stands farther off, so the whole wheel and its names still fit
       view.eye[0] = lerp(ex, ox, e); view.eye[1] = lerp(ey, oy, e); view.eye[2] = lerp(ez, oz, e); view.over = e;
-      const yaw = cam.a + cam.yaw.x * (1 - e), pitch = lerp(lerp(cam.pitch.x - arrive.x * 0.055 * (1 - star.kk) + famS.x * W.famLift(), -cam.phi.x, e), Math.PI / 2, star.fzS * star.kk), sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch);
+      const yaw = cam.a + cam.yaw.x * (1 - e), pitch = lerp(lerp(cam.pitch.x - arrive.x * 0.055 * (1 - star.kk) + famS.x * W.famLift(), -cam.phi.x, e), Math.PI / 2, foldPitch(star.fzS, S.small, S.H, S.foot) * star.kk), sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch);
       view.fwd[0] = sy * cp; view.fwd[1] = sp; view.fwd[2] = cy * cp; view.right[0] = cy; view.right[1] = 0; view.right[2] = -sy; view.up[0] = -sy * sp; view.up[1] = cp; view.up[2] = -cy * sp;
       if (star.kk > 0) { const k = star.kk, sE = star.E;   // among the stars the eye stands where his hand has carried it (the pointer still shifts it a little: the near layer of stars passes the deeper one)
         const pk = clamp((STAR_R - (sE[0].x * sy + sE[2].x * cy)) / 2720, 0.06, 2.6) * lerp(2.2, 1, clamp(star.selS.x, 0, 1)), qx = px * pk, qy = py * pk; W.sway = [qx, qy]; W.swayMax = [16 * pk, 9 * pk];   /* (builder 4: the pointer no longer moves the eye itself. It carries what is drawn, plane by plane, after everything has been decided where it rests: see LENS.bx and swX. So nothing can come or go because the pointer moved) */   // (2.2: the pointer carries the eye far enough for the layers of the sky to part plainly, see LENS; with a star touched it carries it as little as before, so the touched star stays in the middle)   // (in proportion to how far off the wall of stars is: the wall shifts by the same few px at every distance, and what the pointer rests on stays under it while the eye comes nearer)
@@ -2049,7 +2059,7 @@ void main(){
       }
       // Reveal the far lip in reflected sky. The broad side catches the
       // light differently on a left-falling and a right-falling stroke.
-      function side(x, y, z, x1, y1, z1, depth, alpha, rim) {
+      function side(x, y, z, x1, y1, z1, depth, alpha, rim, carried = 0) {
         if (!(alpha > 0.016) || !reliefPoint(axis, x, y, z, depth, a) ||
             !reliefPoint(axis, x1, y1, z1, depth, b)) return;
         const dx = x1 - x, dy = y1 - y, len = Math.hypot(dx, dy);
@@ -2068,6 +2078,7 @@ void main(){
         mix(steel, pal.c[2], pal.mistA, 0.21 + daylight * 0.34);
         mix(plate, ink, steel, 0.28 + daylight * 0.56);
         mix(seam, steel, pal.textFar, 0.22 + daylight * 0.24);
+        if (carried) mix(seam, seam, W.figRed ? pal.cord : pal.text, carried * .56);
         mix(corner, ink, rim && W.figRed ? pal.cord : steel, rim ? 0.51 : 0.86);
         const nearAlpha = weight * maskAt((x + x1) * 0.5, (y + y1) * 0.5);
         const fx = (a[0] + b[0]) * 0.5, fy = (a[1] + b[1]) * 0.5;
@@ -2095,12 +2106,14 @@ void main(){
       }
       // The centreline is exactly the front stroke sampled by figStroke.
       // A bare joint gets no glyph. A sparse family gets no invented stroke.
-      function stroke(c, x, y, z, x1, y1, z1, alpha) {
-        const a = visibility(c, alpha) * smooth(8, 21, c.uc * c.m);
+      function stroke(c, x, y, z, x1, y1, z1, alpha, carried = 0) {
+        const unit = c.uc * c.m;
+        const profile = smooth(8, 21, unit);
+        const a = visibility(c, alpha) * (carried ? lerp(profile, smooth(4, 13, unit), carried) : profile);
         if (a <= 0.016) return;
         reliefAxis(c, axis);
         const h = star.u * clamp(1.15 + 0.68 * c.figR / star.u, 1.45, 4.6);
-        side(x, y, z, x1, y1, z1, h, a, false);
+        side(x, y, z, x1, y1, z1, h, a, false, carried);
       }
       // A seal is a solid cut block even in a family with just one member.
       function seal(c, x, y, size, scale, alpha) {
@@ -2185,7 +2198,7 @@ void main(){
           px7 = xb; py7 = yb; z7 = z;
           wash.pt(xb, yb, w * U * 0.5, s, a0 * moonK(xb, yb, 0) * maskAt(xb, yb) * smooth(-10, 26, yb) * (1 - smooth(st.seaY - 26, st.seaY + 22, yb))); } }
       wash.end(L, 1 + ((c.i * 7 + fq * 3) % 89) + kind * 100, 1, 1.07); st.lines += n - 1; }
-    function figStroke(c, fq, col, la, lit, lw, fnow, stepA, under) {   // under (2026-11-24): the stroke's own shade, laid before every stroke of the figure is written (see below)
+    function figStroke(c, fq, col, la, lit, lw, fnow, stepA, under, carried = 0) {   // under (2026-11-24): the stroke's own shade, laid before every stroke of the figure is written (see below)
       const st = star, pts = c.fig[fq], fk = c.figK[fq], n = Math.min(72, pts.length / 3), Wd = S.W, Hd = S.H; if (n < 2) return; let cov = 0, L = 0, vis = false;
       for (let q = 0; q < n; q += 1) { if (!sproj(pts, q * 3, sp4)) return; lpt(c, sp4, 1); const k1 = fk[q], rx = sp4[0], ry = sp4[1]; if (rx > -60 && rx < Wd + 60 && ry > -60 && ry < Hd + 60) vis = true;   // (whether it is drawn is decided where the stars rest, not where they have floated to)
         FZ7[q] = c.b7D * c.b7k * c.m / sp4[2];
@@ -2222,7 +2235,7 @@ void main(){
           if (isBrush) w *= (0.42 + 0.58 * smooth(0, 0.045, s)) * (0.36 + 0.64 * smooth(0, 0.035, 1 - s));   // (the brush comes down and lifts: no stroke begins or ends cut square)
           w *= wS * lw * bk; const mx = (xa + xb) / 2, my = (ya + yb) / 2, a = a0 * Math.min(1, w / 0.9) * moonK(mx, my, 0) * maskAt(mx, my) * smooth(-10, 26, my) * (1 - smooth(st.seaY - 26, st.seaY + 22, my));   // (a stroke goes down into the sea of clouds and is lost in it: no line is drawn over the cloud)
           const z = lerp(FZ7[i], FZ7[i + 1], t);
-          if (!under && lit > 0.10) relief.stroke(c, xa, ya, z7, xb, yb, z, a * smooth(0.10, 0.58, lit));
+          if (!under && lit > 0.10) relief.stroke(c, xa, ya, z7, xb, yb, z, a * smooth(0.10, 0.58, lit), carried);
           z7 = z;
           if (under) pushLine(xa, ya, xb, yb, 0, w * 1.55 + 5, S.pal.c[0], a * 0.5 * smooth(1.5, 2.6, bk), 1);
           else if (isBrush) { const sA = Math.max(0, s - 0.5 / m * len / L), sB = Math.min(1, s + 0.5 / m * len / L); pushLine(xa, ya, xb, yb, 0, Math.max(0.9, w), col, Math.min(1, a * 1.08), 1, bid, sA, sB, wPrev > 0 ? wPrev : w); }
@@ -2289,6 +2302,55 @@ void main(){
           if (nm && nearK > 0.02) { const szN = sm ? 11.5 : 12.5, spN = spriteFor('hzN' + c.i, nm, ja ? 'w' : 'e', szN * d, null, 470, true); if (spN) { const w = spN.w * szN / spN.px - 24 * szN / spN.px; pushLabel(x + sz * 0.5 + 9 + w / 2, yl + 1, szN, spN, 0, txc, 0.92 * nearK * K * edge * m, txc, 0, 0); half = sz * 0.5 + 9 + w; } } }
         taken.push([x, half]); }
     }
+    // The optical centre can pass a different family on the way to the chart.
+    // During that journey keep the verified origin (or shelf destination) in
+    // light. The eye and records stay put. A travelling title adds no hit.
+    function foldBearing(st, chart) {
+      const flight = st.fly;
+      if (!flight || !chart?.heading || chart.ready || chart.fanned || chart.forked || chart.enteringWords ||
+          flight.tr || flight.arc || flight.thread ||
+          !(Math.abs(flight.fz1 - flight.fz0) > .02) || st.sel >= 0 || st.word >= 0 ||
+          st.ank || st.wv || st.wvOut || st.thread || st.diveZ > 0 || !(st.kk > .99)) return null;
+      const ci = st.con1 >= 0 ? st.con1 : st.bearingCi;
+      const home = chart.heading.origin;
+      if (!Number.isInteger(ci) || ci < 0 || home?.ci !== ci ||
+          (chart.bearing && chart.bearing.ci !== ci)) return null;
+      const c = st.cons[ci];
+      if (!c?.vis || !c.ok || c.i !== ci || !c.members?.length || !c.ch ||
+          c.ch !== home.sign || [...c.ch].length !== 1) return null;
+      const amount = Math.max(smooth(.02, .13, st.fzS), 1 - smooth(16, 23, st.unit));
+      return amount > .01 ? { ci, amount } : null;
+    }
+    function foldLight(route, ci, natural) {
+      return route ? lerp(natural, ci === route.ci ? 1 : 0, route.amount) : natural;
+    }
+    // One passive title, registered above its actual moving figure. No
+    // clamping to the frame, alternate position, authored trail or hit.
+    function foldSign(route, st) {
+      if (!route || route.amount < .5 || nLab + 8 >= MAXL || nKno + 2 >= MAXK ||
+          YG.n >= YG.x.length || YG.nn >= YG.nx.length) return null;
+      const c = st.cons[route.ci];
+      if (st.nHits.some(hit => hit.ci === c.i)) return null;
+      for (let j = 0; j < st.nShown; j++) {
+        const k = st.shown[j];
+        if (st.con[k] === c.i && W.D.kanji[k]?.[0] === c.ch && st.ca[k] > .1) return null;
+      }
+      const cx = c.lx + c.fx + swX(c, 1), cy = c.ly + c.fy + swY(c, 1);
+      const half = 18, lift = 24 + Math.max(8, c.figR * c.b7k * c.m);
+      const y = cy - lift;
+      if (!Number.isFinite(cx) || !Number.isFinite(y) || y < 96 || y + half > st.seaY - 16 ||
+          cy > Math.min(st.seaY, S.H - S.foot - 8) || cy < 0 || cx < 0 || cx > S.W ||
+          y + half > S.H - S.foot - 56 || !clearAt(cx, y, half) ||
+          ygFree(cx, y, half, half) < .99) return null;
+      const span = nativeSpan(y, half, S.W, S.small, S.mask);
+      if (cx - half < span[0] || cx + half > span[1]) return null;
+      const sign = cutPiece('rimS' + c.i, c.ch, 'k', 28, S.pal.text, true);
+      if (!(sign?.w > 0 && sign.w <= half * 2)) return null;
+      const alpha = .88 + .12 * smooth(.5, .95, route.amount);
+      ygAdd(cx, y, half, half, 1);
+      printPieces([sign], sign.w, 0, cx, y, alpha);
+      return { x: cx, y, size: sign.size, alpha, anchorY: cy };
+    }
     function drawStars(dt, A) {
       const st = star, D = W.D, pal = S.pal, tc = pal.text, mk = pal.mark, wm = pal.warm || pal.mark /* (round 2: what the leading family is tinted toward: the mark colour, except in 板, see sky.js) */, Wd = S.W, Hd = S.H, f = view.fwd, E = view.eye, d = S.dpr, ja = opt.lang === 'ja', fnow = S.frame, sm = S.small, stepA = dt / 0.28; st.lines = 0; st.nShown = 0;   // (stepA: whatever comes or goes takes at least a quarter of a second over it)
       ygReset(); const tF = S.reduced ? 0 : S.t; let wc0 = -1, wc1 = -1; if (st.word >= 0) { const ks = D.words[st.word][4].filter((k) => st.con[k] >= 0); if (ks.length) { wc0 = st.con[ks[0]]; wc1 = st.con[ks[ks.length - 1]]; } }   // (the families of a touched word's stars: both are lit)
@@ -2328,6 +2390,9 @@ void main(){
         if (st.cons[ci]?.ok) st.bearingCi = ci;
       }
       const bearings = W.nightChart?.bearing;
+      const passage = !NEXT && !S.reduced && !S.dead && !S.paused && st.fly && W.fonts &&
+        W.lens === 'star' && S.dim.x < .02 && !hand.anc && !W.web?.isOpen?.()
+        ? foldBearing(st, W.nightChart) : null;
       const distance = bearings ? smooth(0.20, 0.82, Math.max(st.fzS, far)) : 0;
       const chartNames = W.nightChart?.ready || (bearings && !bearings.overview);
       if (st.fzS > 0.3 && W.fonts && !chartNames && !bearings) {
@@ -2374,12 +2439,14 @@ void main(){
         /* the family floats as one body: its stars, its figure, its words and its name together, slowly, each family in its own time and its own way (a swell that passes
          * round the ring, so neighbours go nearly together and never into each other). Inside a family nothing moves against anything else. The family of the touched star lies still. */
         famFloat(c, tF, selC);   // (a family that stands forward floats farther than one that has fallen back: the bodies drift against each other)
-        const lit = c.lw = Math.max(c.lit.x, c.lead * (sel >= 0 && c.i !== selC ? 1 - selK : 1) * (1 - far)), hc = hueC[c.realm & 7], tierA = Math.max(lit, c.tier <= 2 ? 1 : c.tier === 3 ? smooth(9, 12, unit) : smooth(42, 54, unit)); if (tierA < 0.02) continue;   // (lit: how much this family leads, 0..1.) At the far distance: the figures and names of the larger families only
+        const natural = c.lw = Math.max(c.lit.x, c.lead * (sel >= 0 && c.i !== selC ? 1 - selK : 1) * (1 - far));
+        const carried = passage && c.i === passage.ci ? passage.amount : 0;
+        const lit = foldLight(passage, c.i, natural), hc = hueC[c.realm & 7], tierA = Math.max(lit, c.tier <= 2 ? 1 : c.tier === 3 ? smooth(9, 12, unit) : smooth(42, 54, unit)); if (tierA < 0.02) continue;   // (lit: how much this family leads, 0..1.) At the far distance: the figures and names of the larger families only
         const fall = c.fall;   // how much light a family keeps as it falls back
-        const la = A * dimA * tierA * lerp(lerp(0.36, 0.8, far) * fall, 0.9, lit) * (1 - 0.3 * near * (1 - lit)) * (c.i !== selC ? 1 - 0.7 * selK : 1 - selK) * (1 - st.wvK) /* (star6: no stroke of a figure is drawn behind an open word) */, lw = lerp(1.0 + 0.4 * far, 1.15, lit);
+        const la = Math.max(A, .95 * carried) * dimA * tierA * lerp(lerp(0.36, 0.8, far) * fall, 0.9, lit) * (1 - 0.3 * near * (1 - lit)) * (c.i !== selC ? 1 - 0.7 * selK : 1 - selK) * (1 - st.wvK) /* (star6: no stroke of a figure is drawn behind an open word) */, lw = lerp(1.0 + 0.4 * far, 1.15, lit);
         if (W.figRed) { const kr = smooth(0.1, 0.6, lit); figC[0] = lerp(hc[0], pal.cord[0], kr); figC[1] = lerp(hc[1], pal.cord[1], kr); figC[2] = lerp(hc[2], pal.cord[2], kr); } else { figC[0] = hc[0]; figC[1] = hc[1]; figC[2] = hc[2]; }   // full vermilion for the family that leads or holds a touched star; every other figure is a pale line at about a third
         if (wash) c.ink7 = smooth(0.3, 0.85, lit) * (1 - smooth(0.15, 0.5, st.fzS)) * (1 - smooth(W.inkN7[0], W.inkN7[1], c.uc));   /* (level-up, the next look: written for the family in front; not in the folded ring; thinning away as the eye comes nearer than the figure is large: by the family's own unit on the screen, 34 at the opening view, whatever rank it stands in; it is whole through the first spread and gone before the kanji stand a hundred px high) */
-        if (c.figN >= 3) { if (lit > 0.3) for (let fq = 0; fq < c.fig.length; fq += 1) figStroke(c, fq, figC, la, lit, lw, fnow, stepA, true); for (let fq = 0; fq < c.fig.length; fq += 1) figStroke(c, fq, figC, la, lit, lw, fnow, stepA); c.sAt = fnow; }   // (a family with fewer than three stars on its figure has no figure to draw: its bare joints would be stray strokes.) Each stroke of the radical is written, not ruled: see figStroke
+        if (c.figN >= 3) { if (lit > 0.3) for (let fq = 0; fq < c.fig.length; fq += 1) figStroke(c, fq, figC, la, lit, lw, fnow, stepA, true); for (let fq = 0; fq < c.fig.length; fq += 1) figStroke(c, fq, figC, la, lit, lw, fnow, stepA, false, carried); c.sAt = fnow; }   // (a family with fewer than three stars on its figure has no figure to draw: its bare joints would be stray strokes.) Each stroke of the radical is written, not ruled: see figStroke
         // At the chart scale its live seals carry the names. Before the
         // chart is available use the native signs, still at reading size.
         if (W.nightChart?.fanned || !W.fonts || flyHide || st.wv || st.wvOut || !sproj(c.NF, 0, sp3)) continue;
@@ -2392,18 +2459,22 @@ void main(){
           x = lerp(x, st.selX, st.hold1); y = lerp(y, by, st.hold1);
         }
         if (inHull(x, y)) continue;
+        // A title belongs either to the ordinary view or to the family
+        // actually in transit. Keep ordinary neighbouring signs untouched.
+        if (passage && passage.amount >= .5 && c.i === st.leadCi && c.i !== passage.ci) continue;
         if (c.i === (selC >= 0 ? selC : st.leadCi) && zf < 0.5) {
           // The incoming word page will place its own title. Do not flash
           // a native caption over the roofs between these two owners.
           if (W.nightChart?.enteringWords) continue;
           const immediate = opening && c.i === frontCi;
-          const alpha = (immediate ? st.kk : A) * dimA * lit * (1 - smooth(0.08, 0.48, zf));
+          const alpha = (immediate ? st.kk : A) * dimA * natural * (1 - smooth(0.08, 0.48, zf));
+          if (carried >= .5 && alpha < .60) continue;
           if ((framed >= 0 && first === framed && c.i === st.con1) || (immediate && first >= 0))
             pendingTitle = { c, x, y, alpha, immediate };
           else familyLine(c, x, y, alpha, null, immediate);
           continue;
         }
-        if (sel >= 0 || (zf >= 0.3 && chartNames) || (sm && zf < 0.3) ||
+        if (carried >= .5 || sel >= 0 || (zf >= 0.3 && chartNames) || (sm && zf < 0.3) ||
             !clearAt(x, y, 14) || ygFree(x, y, 15, 16) <= 0.96) continue;
         const sign = cutPiece('cnG' + c.i, c.ch, 'k', 18, NEXT && c.i === st.from7 ? pal.cord : tc);
         const alpha = A * dimA * tierA * lerp(0.76, 1, lit);
@@ -2516,6 +2587,9 @@ void main(){
       drawStarWords(A * dimA, unit, 1); drawStarField(A * dimA, unit, 1 - 0.56 * distance, opening ? front : -1); drawRiver(A * dimA, unit, 1 - 0.78 * distance);
       { let kIn = 0; for (let q = 0; q < st.nShown; q += 1) { const k = st.shown[q]; if (st.sx[k] > 0 && st.sx[k] < Wd && st.sy[k] > 0 && st.sy[k] < Hd - S.foot) kIn += 1; }   // what the frame holds, for whoever measures it: lights (points of words, of stars, of the river) and what can be read (characters, words, kana, names)
         W.starStats = { lights: st.nLight + nSP + river.nPt, wordLights: st.nLight, starLights: nSP, riverLights: river.nPt, kanji: kIn, words: st.nWrit, kana: river.nOn, names: st.nHits.length, readable: kIn + st.nWrit + river.nOn + st.nHits.length, points: nPts, lead: st.leadCi >= 0 ? st.cons[st.leadCi].key : '', mids: [st.midA, st.midB].map((q) => (q >= 0 ? st.cons[q].key : '')).join('') }; }
+      // Distinct from countable text and selectable cells. A test can
+      // distinguish an occluded bearing from a wrongly attributed one.
+      if (passage) W.starStats.fold = { ci: passage.ci, amount: passage.amount, mark: foldSign(passage, st) };
       if (NEXT) starHorizon(A);
       diveDraw();
       st.bandCi = -1;   // (no ruler on the horizon: the sea of clouds is the horizon, and a family's name is written once, under its figure)
