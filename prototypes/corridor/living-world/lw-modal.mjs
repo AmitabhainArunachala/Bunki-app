@@ -7,6 +7,7 @@
 // - Pure-hiragana recall with ZERO spoilers, ZERO fake FSRS writes, wired to Bunki's ONE FSRS-6 engine!
 
 import { LwBackdropGL, LwReliefGL } from './lw-gl.mjs';
+import { strokeReader, strokePaths } from './lw-strokes.mjs';
 import { LwAudio } from './lw-foley.mjs';
 import { LwTensionOverlay } from './lw-particles.mjs';
 import { resolveLivingEntry, acceptedReadings, cardIdentity, FLAGSHIP_KANJI, radicalMeta } from './lw-data.mjs';
@@ -152,9 +153,11 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
           <div class="lw-craft-grid">
             <div class="lw-vessel" data-el="vessel">
               <canvas class="lw-craft-canvas" data-el="craft-canvas"></canvas>
+              <div class="lw-ink-study lw-hidden" data-el="ink-study"></div>
               <div class="lw-vessel-bar">
                 <span class="lw-vessel-hint" data-el="vessel-hint">Move light across the grain</span>
                 <button type="button" class="lw-pill" data-act="hold-open" data-el="btn-hold">Pull Apart</button>
+                <button type="button" class="lw-pill lw-hidden" data-el="ink-toggle">Stroke order</button>
               </div>
             </div>
             <aside class="lw-card">
@@ -469,7 +472,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     $('[data-scene-sep]').classList.toggle('lw-hidden', !cur.hasScene);
 
     // Preload Tier 2 3D pack while viewing Scene so Parts opens with ZERO blank canvas flash!
-    if (cur.hasBlender3D && cur.kanjiSpec.slug) craftGL.preloadPack(cur.kanjiSpec.slug);
+    if (!inkOnly && cur.hasBlender3D && cur.kanjiSpec.slug) craftGL.preloadPack(cur.kanjiSpec.slug);
 
     if (view === 'scene') renderScene();
     if (view === 'craft') renderCraft();
@@ -602,20 +605,63 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     runBeat(0);
   }
 
+  // A private, per-visit mark. The stroke playhead never touches a review or the learner record.
+  const inkPositions = new Map();
+  const inkMount = el('ink-study');
+  const changeInk = el('ink-toggle');
+  const tx = host.tx || ((ja, en) => en);
+  let hands = null, shown = '', inkOnly = !craftGL.ok;
+  let inInk = inkOnly;
+  function craftSurface() {
+    if (hands && shown) inkPositions.set(shown, hands.value());
+    const k = cur.kanjiSpec;
+    const r = cur.radical;
+    shown = k.char;
+    const paths = strokePaths(k.strokes?.length ? k.strokes : host.getStrokes?.(k.char));
+    inInk = inkOnly || (inInk && !!paths.length);
+    changeInk.classList.toggle('lw-hidden', inkOnly || !paths.length);
+    changeInk.textContent = inInk ? tx('立体に戻す', 'Relief') : tx('書き順', 'Stroke order');
+    el('vessel').classList.toggle('is-paper', inInk);
+    craftCanvas.classList.toggle('lw-hidden', inInk);
+    inkMount.classList.toggle('lw-hidden', !inInk);
+    el('btn-hold').classList.toggle('lw-hidden', inInk || !cur.hasBlender3D || !k.slug);
+    const hint = el('vessel-hint');
+    if (inInk) {
+      anim.pullLocked = false;
+      anim.pull = anim.pullTarget = anim.pullVel = 0;
+      el('btn-hold').textContent = 'Pull Apart';
+      hands = strokeReader(inkMount, shown, paths, tx, inkPositions.get(shown));
+      hint.textContent = hands.count ? tx('線を選ぶと、そこまでの書き順が見えます。', 'Touch a stroke to see what comes before it.') : '';
+      return;
+    }
+    hands = null;
+    inkMount.replaceChildren();
+    if (cur.hasBlender3D && k.slug) {
+      craftGL.setBlenderPair(k.slug, k.slug);
+      hint.innerHTML = wrapJaHtml(k.radPos === 'right'
+        ? tx(`${r.char}を右に動かして分ける`, `Drag ${r.char} right to pull the parts apart · move pointer to relight`)
+        : tx(`${r.char}を左に動かして分ける`, `Drag ${r.char} left to pull the parts apart · move pointer to relight`));
+    } else {
+      // An ordinary glyph has real strokes but no authored part mask.
+      craftGL.setDynamicKanji(k.char, paths, null, k.radPos || 'left');
+      hint.textContent = tx('指で光を動かす', 'Move the light across the strokes');
+    }
+  }
+  changeInk.addEventListener('click', () => {
+    if (inkOnly || view !== 'craft') return;
+    inInk = !inInk;
+    craftSurface();
+  });
+  craftCanvas.addEventListener('webglcontextlost', () => {
+    if (!alive) return;
+    inkOnly = inInk = true;
+    if (view === 'craft') craftSurface();
+  });
+
   function renderCraft() {
     const k = cur.kanjiSpec;
     const r = cur.radical;
-    if (cur.hasBlender3D && k.slug) {
-      craftGL.setBlenderPair(k.slug, k.slug);
-      el('btn-hold').classList.remove('lw-hidden');
-      el('vessel-hint').innerHTML = wrapJaHtml(k.radPos === 'right'
-        ? `Drag ${r.char} right to pull the parts apart · move pointer to relight`
-        : `Drag ${r.char} left to pull the parts apart · move pointer to relight`);
-    } else {
-      craftGL.setDynamicKanji(k.char, k.strokes || host.getStrokes?.(k.char) || [], r.char, k.radPos || 'left');
-      el('btn-hold').classList.add('lw-hidden');
-      el('vessel-hint').textContent = `Carved live from stroke order · move pointer to relight`;
-    }
+    craftSurface();
 
     el('fam-label').innerHTML = cur.hasBlender3D
       ? (cur.familyChars.length > 1 ? 'Same sound family:' : wrapJaHtml(`${k.familyLabel}:`))
@@ -989,7 +1035,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   let dragging = false; let dragX = 0; let dragPull = 0;
   const vessel = el('vessel');
   vessel.addEventListener('pointerdown', (e) => {
-    if (!cur.hasBlender3D || e.target.closest('button')) return;
+    if (inInk || !cur.hasBlender3D || e.target.closest('button')) return;
     dragging = true; dragX = e.clientX; dragPull = anim.pull;
     vessel.classList.add('is-dragging');
     vessel.setPointerCapture?.(e.pointerId);
@@ -1174,7 +1220,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       motion: anim.motion, vignetteBeat: anim.vigBeat, pigment: cur.radical.rgb,
     });
 
-    if (view === 'craft') {
+    if (view === 'craft' && !inInk) {
       craftGL.resize();
       const r = craftCanvas.getBoundingClientRect();
       const lx = r.width > 0 ? Math.max(0, Math.min(1, (anim.spx * window.innerWidth - r.left) / r.width)) : 0.5;
@@ -1217,7 +1263,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
         })));
         alpha = 0.85;
       }
-    } else if (view === 'craft' && cur.hasBlender3D && anim.pull > 0.04) {
+    } else if (view === 'craft' && !inInk && cur.hasBlender3D && anim.pull > 0.04) {
       const r = craftCanvas.getBoundingClientRect();
       if (r.width > 0) {
         const isRight = cur.kanjiSpec.radPos === 'right';

@@ -430,7 +430,9 @@ function buildDynamicKanjiTexture(ch, strokes = [], radStrokeCount = 3, radPos =
   }
 
   const radMask = new Uint8Array(S * S);
-  if (hasStrokes && strokes.length > radStrokeCount && radStrokeCount > 0) {
+  if (radStrokeCount === null) {
+    // The source has ordered strokes but no proof of the boundary. Keep the entire relief in one material.
+  } else if (hasStrokes && strokes.length > radStrokeCount && radStrokeCount > 0) {
     const rcv = document.createElement('canvas');
     rcv.width = S; rcv.height = S;
     const rcx = rcv.getContext('2d', { willReadFrequently: true });
@@ -617,7 +619,7 @@ export class LwReliefGL {
   setDynamicKanji(ch, strokes = [], radChar = '', radPos = 'left') {
     if (!this.ok) return;
     this.dynamicMode = true;
-    const count = RAD_STROKE_COUNTS[radChar] || 3;
+    const count = radChar === null ? null : (RAD_STROKE_COUNTS[radChar] || 3);
     const g = buildDynamicKanjiTexture(ch, strokes, count, radPos);
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE6);
