@@ -1,0 +1,298 @@
+/* Opaque Japanese pages held up to a station lamp: rules, air, one honey light. */
+.page-light {
+  --pl-paper: color-mix(in srgb, var(--ground-0, #f7f0e1) 84%, var(--gold, #b7893f));
+  --pl-wash: color-mix(in srgb, var(--ground, #e9e0cc) 64%, var(--ground-0, #f7f0e1));
+  --pl-rule: color-mix(in srgb, var(--line, #c8bca0) 74%, var(--ink, #24201a));
+  --pl-honey: color-mix(in srgb, var(--gold, #b7893f) 62%, var(--ground-0, #f7f0e1));
+  box-sizing: border-box;
+  inline-size: min(100%, 56rem);
+  margin-inline: auto;
+  padding: clamp(16px, 5vw, 58px) clamp(12px, 5vw, 52px) clamp(24px, 7vw, 68px);
+  color: var(--ink, #24201a);
+  background: linear-gradient(90deg, var(--pl-wash), transparent 16% 84%, var(--pl-wash)), var(--pl-paper);
+  font: 400 max(18px, 1.125rem)/1.7 var(--sans, system-ui, sans-serif);
+  line-break: strict;
+  overflow-wrap: anywhere;
+  text-align: start;
+  isolation: isolate;
+}
+.page-light,
+.page-light *,
+.page-light *::before,
+.page-light *::after {
+  box-sizing: border-box;
+  min-inline-size: 0;
+}
+.page-light :is(h1, p, figure, blockquote) {
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  letter-spacing: normal;
+}
+.page-light .pl-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem 1.5rem;
+  padding-block-end: 1.2rem;
+  border-block-end: 1px solid var(--pl-rule);
+}
+.page-light .pl-title {
+  font: 500 max(28px, 1.75rem)/1.3 var(--serif, 'Hiragino Mincho ProN', serif);
+  letter-spacing: 0.08em;
+}
+.page-light button {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  max-inline-size: 100%;
+  padding: 0.45em 0.35em;
+  appearance: none;
+  cursor: pointer;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font: 500 max(18px, 1.125rem)/1.45 var(--sans, system-ui, sans-serif);
+  letter-spacing: normal;
+  white-space: normal;
+  text-align: start;
+}
+.page-light :focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--red, #9d3b2d) 72%, var(--ink, #24201a));
+  outline-offset: 3px;
+}
+.page-light .pl-back {
+  border-block-end: 1px solid transparent;
+}
+.page-light .pl-back:hover {
+  border-block-end-color: var(--pl-rule);
+}
+.page-light .pl-first,
+.page-light .pl-sentence {
+  max-inline-size: 34em;
+  font: 500 max(28px, 1.75rem)/1.82 var(--serif, 'Hiragino Mincho ProN', serif);
+  line-break: strict;
+  text-wrap: pretty;
+}
+.page-light .pl-first {
+  margin-block: clamp(2.2rem, 10vw, 7rem) 1.4rem;
+}
+.page-light .pl-invite {
+  max-inline-size: 30em;
+  color: var(--ink-2, #5d5548);
+  font-style: italic;
+}
+.page-light .pl-show {
+  margin-block-start: 1.8rem;
+  padding-inline: 0.5em;
+  border-block: 1px solid var(--pl-rule);
+  font-family: var(--serif, 'Hiragino Mincho ProN', serif);
+  font-style: normal;
+}
+.page-light .pl-pair-title {
+  margin-block-start: clamp(1.4rem, 5vw, 3.4rem);
+  font: 500 max(20px, 1.25rem)/1.5 var(--serif, 'Hiragino Mincho ProN', serif);
+  letter-spacing: 0.06em;
+}
+.page-light .pl-relation {
+  margin-block-start: 0.25rem;
+  color: var(--ink-2, #5d5548);
+  font-size: max(18px, 1.125rem);
+}
+.page-light .pl-leaf {
+  display: grid;
+  gap: 0.45rem;
+  margin-block-start: clamp(1.5rem, 5vw, 3rem);
+}
+.page-light .pl-cite {
+  color: var(--ink-2, #5d5548);
+  font: 500 max(18px, 1.125rem)/1.4 var(--serif, 'Hiragino Mincho ProN', serif);
+  letter-spacing: 0.08em;
+}
+.page-light .pl-mark {
+  color: inherit;
+  background-color: transparent;
+  background-image: linear-gradient(92deg, transparent 0, var(--pl-honey) 1.5%, var(--pl-honey) 98.5%, transparent 100%);
+  background-repeat: no-repeat;
+  background-position: 0.5% 100%;
+  background-size: 99% 2px;
+  padding-block-end: 0.08em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.page-light .pl-gloss {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2em 0.55em;
+  align-items: baseline;
+  color: var(--ink-2, #5d5548);
+  font-size: max(18px, 1.125rem);
+}
+.page-light .pl-word {
+  color: var(--ink, #24201a);
+  font-family: var(--serif, 'Hiragino Mincho ProN', serif);
+}
+.page-light .pl-note {
+  max-inline-size: 38em;
+  margin-block-start: 1.4rem;
+  padding-inline-start: 0.9em;
+  border-inline-start: 1px solid var(--pl-honey);
+  color: var(--ink-2, #5d5548);
+}
+.page-light .pl-device {
+  margin-block: clamp(1.6rem, 6vw, 3.4rem);
+  padding-block: clamp(0.8rem, 3vw, 1.5rem);
+  border-block: 1px solid var(--pl-rule);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pl-wash) 80%, transparent), transparent 32% 68%, color-mix(in srgb, var(--pl-wash) 80%, transparent));
+}
+.page-light .pl-field {
+  position: relative;
+  display: grid;
+  gap: clamp(0.55rem, 2vw, 1rem);
+  overflow: hidden;
+  padding-inline: clamp(0.6rem, 4vw, 2rem);
+}
+.page-light .pl-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.35em;
+  padding-block: 0.25em;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+}
+.page-light .pl-pre,
+.page-light .pl-post {
+  color: var(--ink-2, #5d5548);
+  font: 400 max(18px, 1.125rem)/1.8 var(--serif, 'Hiragino Mincho ProN', serif);
+  white-space: nowrap;
+}
+.page-light .pl-pre {
+  justify-self: end;
+  text-align: end;
+}
+.page-light .pl-post {
+  justify-self: start;
+}
+.page-light .pl-glyph {
+  grid-column: 2;
+  font: 600 max(28px, 1.75rem)/1.2 var(--serif, 'Hiragino Mincho ProN', serif);
+  text-align: center;
+}
+.page-light .pl-aperture {
+  position: absolute;
+  inset-block: 0;
+  left: var(--pl-light, 50%);
+  inline-size: clamp(7px, 1.4vw, 13px);
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--pl-honey) 58%, var(--ground-0, #f7f0e1)) 34% 66%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--gold, #b7893f) 44%, transparent);
+  pointer-events: none;
+}
+.page-light .pl-tools {
+  display: grid;
+  gap: 0.35rem;
+  margin-block-start: clamp(1.2rem, 4vw, 2.4rem);
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--pl-rule);
+}
+.page-light .pl-label {
+  color: var(--ink-2, #5d5548);
+  font-size: max(18px, 1.125rem);
+  letter-spacing: 0.04em;
+}
+.page-light .pl-range {
+  inline-size: 100%;
+  min-block-size: 44px;
+  margin: 0;
+  accent-color: var(--pl-honey);
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+.page-light .pl-range::-webkit-slider-runnable-track {
+  block-size: 2px;
+  background: linear-gradient(90deg, var(--pl-rule), var(--pl-honey) 50%, var(--pl-rule));
+}
+.page-light .pl-range::-moz-range-track {
+  block-size: 2px;
+  background: linear-gradient(90deg, var(--pl-rule), var(--pl-honey) 50%, var(--pl-rule));
+}
+.page-light .pl-range::-webkit-slider-thumb {
+  inline-size: 18px;
+  block-size: 18px;
+  margin-block-start: -8px;
+  appearance: none;
+  border: 1px solid var(--pl-rule);
+  background: var(--pl-paper);
+  box-shadow: 0 0 0 0.5rem color-mix(in srgb, var(--pl-honey) 24%, transparent);
+}
+.page-light .pl-range::-moz-range-thumb {
+  inline-size: 18px;
+  block-size: 18px;
+  border: 1px solid var(--pl-rule);
+  background: var(--pl-paper);
+}
+.page-light .pl-notice {
+  color: var(--ink-2, #5d5548);
+  font: 500 max(18px, 1.125rem)/1.5 var(--serif, 'Hiragino Mincho ProN', serif);
+}
+.page-light .pl-stations {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+.page-light .pl-station {
+  padding-inline: 0.2em;
+  border-block-end: 1px solid var(--pl-rule);
+  font-size: max(18px, 1.125rem);
+  text-align: center;
+}
+.page-light .pl-station[aria-pressed='true'] {
+  border-block-end: 3px solid var(--pl-honey);
+  font-weight: 700;
+}
+.page-light .pl-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0 1rem;
+  margin-block-start: 1.2rem;
+}
+.page-light .pl-action {
+  border-block-start: 1px solid var(--pl-rule);
+}
+.page-light .pl-unavailable {
+  margin-block: clamp(2.2rem, 9vw, 6rem);
+  max-inline-size: 28em;
+  font: 500 max(20px, 1.25rem)/1.7 var(--serif, 'Hiragino Mincho ProN', serif);
+}
+.page-light .pl-action:active,
+.page-light .pl-show:active,
+.page-light .pl-station:active {
+  transform: translateY(1px);
+}
+@media (prefers-color-scheme: dark) {
+  .page-light {
+    --pl-paper: color-mix(in srgb, var(--ground-0, #1b1916) 76%, var(--ink, #eee6d6));
+    --pl-wash: color-mix(in srgb, var(--ground, #24211d) 70%, var(--ink, #eee6d6));
+    --pl-rule: color-mix(in srgb, var(--line, #665e50) 72%, var(--ink, #eee6d6));
+    --pl-honey: color-mix(in srgb, var(--gold, #c59a52) 70%, var(--ground-0, #1b1916));
+  }
+}
+@media (max-width: 22rem) {
+  .page-light {
+    padding-inline: 10px;
+  }
+  .page-light .pl-stations {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-light .pl-action:active,
+  .page-light .pl-show:active,
+  .page-light .pl-station:active {
+    transform: none;
+  }
+}

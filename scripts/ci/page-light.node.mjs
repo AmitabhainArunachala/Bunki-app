@@ -1,0 +1,64 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {mountPageLight} from '../../prototypes/corridor/modules/page-light.mjs';
+let active;
+class N {
+ constructor(tag){this.tagName=tag.toUpperCase();this.children=[];this.listeners={};this.attr={};this.dataset={};this.id='';this.value='';this.style={setProperty:(k,v)=>this.style[k]=v};this.ownerDocument=globalThis.document;this.isConnected=true;this._text=''}
+ set textContent(v){this._text=String(v);this.children=[]} get textContent(){return this._text+this.children.map(n=>n.textContent).join('')}
+ append(...nodes){this.children.push(...nodes.map(n=>typeof n==='string'?document.createTextNode(n):n))}
+ appendChild(n){this.append(n);return n}replaceChildren(...nodes){this._text='';this.children=[];this.append(...nodes)}
+ setAttribute(k,v){this.attr[k]=String(v);if(k==='id')this.id=v}
+ getAttribute(k){return this.attr[k]??null}
+ addEventListener(k,fn){(this.listeners[k]??=[]).push(fn)}
+ removeEventListener(k,fn){this.listeners[k]=this.listeners[k]?.filter(f=>f!==fn)??[]}
+ fire(k,v={}){let e={target:this,currentTarget:this,preventDefault(){},...v};for(let fn of this.listeners[k]||[])fn(e);this['on'+k]?.(e)}
+ click(){this.fire('click')}focus(){active=this}
+}
+globalThis.document={createElement:t=>new N(t),createTextNode:s=>{let n=new N('#text');n.textContent=s;return n}};
+const walk=n=>[n,...n.children.flatMap(walk)];
+const node=(n,id)=>walk(n).find(x=>x.id==='page-light-'+id);
+const from={passage:'HIDDEN_A',quote:'町から町へ。',offset:3,index:41,nth:0,count:1,surface:'町',word:'町',reading:'まち',level:'N4'};
+const to={passage:'HIDDEN_B',quote:'🌉街の中の街だった。',offset:6,index:375,nth:0,count:1,surface:'街',word:'街',reading:'まち',level:'N2'};
+const third={...to,passage:'HIDDEN_C',quote:'やがて街へ。',offset:3,index:93};
+const first={origin:from,target:to,sourceTitle:'Old Town',targetTitle:'Kobe',key:'street',note:['重なるところもあります。','They can overlap.'],title:['二つのまち','Two towns'],relation:'contrast',evidence:{origin:'kept',target:null}};
+const second={...first,target:third,targetTitle:'Bookstore',key:null,relation:'repeat',note:null,title:null};
+function start(options={}){
+ const host=new N('div'),events=[],states=[];const opts={language:'en',intent:'fresh',leaves:[first,second],onChange:s=>states.push(s),openOccurrence:(a,b)=>events.push(['read',a,b]),listen:(a,b)=>events.push(['hear',a,b]),stop:()=>events.push(['stop']),onClose:()=>events.push(['back']),...options};
+ const control=mountPageLight(host,opts);return {host,control,events,states};
+}
+test('one plain sentence up front, not even accessible-tree hints or links, no implicit sound',()=>{
+ const {host,control,events,states}=start();
+ const dump=walk(host).map(x=>[x.textContent,x.id,JSON.stringify(x.attr),JSON.stringify(x.dataset),x.title].join(' ')).join(' ');
+ assert.ok(host.textContent.includes(to.quote));assert.doesNotMatch(dump,/HIDDEN|町|まち|Town|Kobe|Bookstore|overlap|やがて|kept/i);
+ assert.ok(!walk(host).some(x=>['MARK','RUBY','AUDIO','INPUT','A'].includes(x.tagName)));
+ assert.equal(events.length,0);const reveal=node(host,'show');assert.ok(reveal);reveal.click();
+ assert.ok(host.textContent.includes(from.quote));assert.ok(host.textContent.includes(to.quote));
+ assert.ok(host.textContent.includes('They can overlap.'));assert.ok(host.textContent.includes('まち'));
+ assert.deepEqual(walk(host).filter(x=>x.tagName==='MARK').map(x=>x.textContent).sort(),['町','街'].sort());
+ assert.ok(states.at(-1).revealed);assert.ok(!events.some(e=>e[0]==='hear'));assert.doesNotMatch(host.textContent,/HIDDEN/);
+ const range=node(host,'align');assert.equal(range.type,'range');range.value='91';range.fire('input');
+ assert.equal(states.at(-1).align,91);assert.ok(walk(host).some(x=>x.style['--pl-light']==='91%'));
+ node(host,'listen-origin').click();assert.equal(events.at(-1)[1].index,41);assert.equal(events.at(-1)[2],node(host,'listen-origin'));
+ const next=node(host,'next');next.click();assert.equal(events.at(-1)[0],'stop');assert.equal(states.at(-1).index,1);assert.equal(states.at(-1).revealed,false);
+ assert.ok(host.textContent.includes(third.quote));assert.ok(!host.textContent.includes(from.quote));
+ control.destroy();let count=events.length;next.click();reveal.click();assert.equal(events.length,count);
+});
+test('deliberate comparison, exact detour, keyboard and restoring only the same pair',()=>{
+ let {host,states,events,control}=start({intent:'compare',language:'ja'});
+ assert.ok(host.textContent.includes('重なるところもあります。'));assert.doesNotMatch(host.textContent,/HIDDEN/);
+ let t=node(host,'read-target');t.click();let evt=events.at(-1);assert.deepEqual(evt.slice(0,2),['read',to]);assert.equal(evt[2],t.id);
+ node(host,'next').click();assert.ok(host.textContent.includes(third.quote));
+ let state=states.at(-1);assert.equal(state.index,1);assert.equal(state.revealed,true);
+ let restored=start({intent:'compare',state});assert.ok(restored.host.textContent.includes(third.quote));
+ let stale=start({state,leaves:[second,first]});assert.ok(!stale.host.textContent.includes(from.quote));
+ let wrong=start({state:{index:0,align:72,revealed:true}});assert.ok(!wrong.host.textContent.includes(from.quote));
+ let range=node(host,'align');assert.ok(range.getAttribute('aria-label'));node(host,'back').click();assert.equal(events.at(-1)[0],'back');control.destroy();
+});
+test('invalid offsets cannot turn into marks and all controls have static, scalable alternatives',()=>{
+ const broken=start({intent:'compare',leaves:[{...first,target:{...to,offset:0}}]});
+ assert.ok(!node(broken.host,'read-target'));assert.ok(node(broken.host,'back'));assert.ok(!broken.host.textContent.includes(from.quote));
+ const css=readFileSync(new URL('../../prototypes/corridor/rooms/page-light.css',import.meta.url),'utf8');
+ assert.match(css,/var\(--ink/);assert.match(css,/var\(--ground/);assert.match(css,/--pl-light/);assert.match(css,/focus-visible/);assert.match(css,/28px/);assert.match(css,/18px/);
+ const code=readFileSync(new URL('../../prototypes/corridor/modules/page-light.mjs',import.meta.url),'utf8');assert.doesNotMatch(code,/innerHTML|insertAdjacentHTML|localStorage|fetch\(|speechSynthesis/);
+});
