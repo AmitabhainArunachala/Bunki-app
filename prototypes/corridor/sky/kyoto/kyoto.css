@@ -1223,6 +1223,23 @@
   font-family: var(--serif); font-size: 20px; letter-spacing: 0.08em; line-height: 1.45;
   color: rgba(234, 228, 215, 0.52);
 }
+#bunki-sky .bunki-kyoto-wrap .sentence-light { position:absolute; inset:0; z-index:7; width:100%; height:100%; pointer-events:none; }
+#bunki-sky .bunki-kyoto-wrap .sentence-light[hidden] { display:none; }
+/* Only the selected caption's button owns this projected ink. Its original
+   layout and accessible name remain the same. The anchor is the true star. */
+#bunki-sky .bunki-kyoto-wrap .ls-ja [data-sky-letter][data-sky-ink] { position:relative; overflow:visible; }
+#bunki-sky .bunki-kyoto-wrap .ls-ja [data-sky-letter][data-sky-ink]::before {
+  content: attr(data-sky-ink);
+  position:absolute; left:0; top:0; width:56px; height:69px;
+  transform:translate3d(calc(var(--sky-dx) - 28px), calc(var(--sky-dy) - 55px), 0);
+  font:600 36px/46px var(--serif); letter-spacing:0; color:#fff5dc;
+  text-align:center; white-space:nowrap; pointer-events:auto;
+  text-shadow:0 1px 2px #061021, 0 0 5px #020c1f, 0 0 15px #031024;
+}
+#bunki-sky .bunki-kyoto-wrap .ls-ja [data-sky-letter][data-sky-ink].is-carried::before { color:#ffda86; }
+#bunki-sky .bunki-kyoto-wrap .ls-ja [data-sky-letter][data-sky-ink]:focus-visible::before {
+  outline:2px solid var(--gold-bright); outline-offset:1px;
+}
 #bunki-sky .bunki-kyoto-wrap .ls-word, #bunki-sky .bunki-kyoto-wrap .ls-kanji {
   background: none; border: none; padding: 0 1px; margin: 0; font: inherit; color: inherit;
   cursor: pointer; border-bottom: 1px solid transparent;
