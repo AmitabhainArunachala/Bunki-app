@@ -5380,13 +5380,18 @@ body.record-not-saving #app > .chrome { margin-bottom: var(--record-band-h, 48px
 }
 /* in a bar it takes the bar's measure: 44, no lift */
 :is(#sheet, #app) [data-bar] button.save-one { height: 44px; min-height: 44px; box-shadow: none; }
-/* G5 · L-2 (MISSION/FINDINGS.md; MASTER_SPEC D5: no element within 8 px of an edge unless full-bleed). A Save in a bar
-   stood the bar's whole 44 and touched the screen's top edge. It is a door of its bar, as the seal is: its target the
-   bar's 44, the height of Close and search beside it, and its face a control inside the bar — 28 high, centred, 8 px
-   clear of the screen above it. The 8 px above and below the face are still the button's (::before), so nothing is
-   smaller to press. The room's keep has no face (its two lines of words in the bar's ink); it is untouched. */
-:is(#sheet, #app) [data-bar] button.save-one:not(.chrome-keep) { position: relative; height: 28px; min-height: 28px; }
-:is(#sheet, #app) [data-bar] button.save-one:not(.chrome-keep)::before { content: ''; position: absolute; inset: -9px -1px; }
+/* The entire control occupies the bar's 44px. Its ink ends 8px before
+   the bar edge, including on a fractional baseline in a zoomed WebKit view.
+   No pseudo-element crosses the border of the neighbouring scrolling strip. */
+:is(#sheet, #app) [data-bar] button.save-one:not(.chrome-keep) {
+  position: relative;
+  height: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  border-block: 8px solid transparent;
+  background-clip: padding-box;
+  border-radius: var(--radius-control) / calc(var(--radius-control) + 8px);
+}
 /* a row that holds a Save keeps it on its own line end, the menu unfolding under the row (placeSaveMenu) */
 [data-save-row] { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 /* the reader's keep stands in the room's bar in the bar's own type (corridor.js chromeKeep): its words in the bar's ink,

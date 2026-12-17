@@ -298,24 +298,33 @@ function revealMountedScaleCurrent(thread) {
   const current = thread?.querySelector(':scope > [aria-current="step"]');
   const outside = thread?.querySelector(':scope > [data-scale-out]');
   if (!parent || !current || current === outside) return;
-  const initialLeft = thread.scrollLeft;
-  let cancelled = false;
+  let cancelled = false, observer = null, queued = false;
+  // Give the reader control as soon as a finger, wheel or key takes the rail.
+  // Late fonts, chrome reservations and width changes may otherwise finish
+  // after first paint. Observe this mount alone until the learner takes over.
   const events = ['pointerdown', 'wheel', 'keydown'];
   const cleanup = () => {
+    observer?.disconnect();
     for (const type of events) thread.removeEventListener(type, cancel, true);
   };
   const cancel = () => { cancelled = true; cleanup(); };
   for (const type of events) thread.addEventListener(type, cancel, { capture: true, passive: true });
   const reveal = () => {
-    cleanup();
-    // Hfix-1A · the rail's rests are set whoever moves it next (this reveal, or a finger); a finger's move is judged on
-    // the offset before they are set (setting them may re-snap the rail)
-    const left0 = thread.scrollLeft;
-    if (thread.isConnected) threadRest(thread, thread.scrollLeft);
-    if (cancelled || !thread.isConnected || thread.parentElement !== parent ||
-        current.parentElement !== thread || current.getAttribute('aria-current') !== 'step' ||
-        left0 !== initialLeft || thread.closest('[inert], [hidden], [aria-hidden="true"]') ||
+    queued = false;
+    if (cancelled) return;
+    if (!thread.isConnected || thread.parentElement !== parent || current.parentElement !== thread ||
+        current.getAttribute('aria-current') !== 'step') return cancel();
+    // The scrollport can shrink after a late-arriving tool claims its cell.
+    if (thread.closest('[inert], [hidden], [aria-hidden="true"]') ||
         (thread.contains(document.activeElement) && document.activeElement !== outside && document.activeElement !== current)) return;
+    if (getComputedStyle(thread).flexDirection === 'column') {
+      if (thread.dataset.threadPad != null) {
+        thread.style.paddingInlineEnd = '';
+        delete thread.dataset.threadPad;
+      }
+      return;
+    }
+    const rest = threadRest(thread, thread.scrollLeft);
     const rect = thread.getBoundingClientRect(), bead = current.getBoundingClientRect();
     if (!rect.width || !rect.height || !bead.width || !bead.height || thread.scrollWidth <= thread.clientWidth) return;
     let left = Math.max(0, rect.left + thread.clientLeft);
@@ -336,10 +345,21 @@ function revealMountedScaleCurrent(thread) {
       : bead.left < left ? Math.floor(bead.left - left) : 0;
     // Hfix-1A · the least move that shows the current bead, carried on to the next rest: no bead left half under 宙
     if (delta) thread.scrollLeft = threadRest(thread, thread.scrollLeft + delta);
+    else if (rest > thread.scrollLeft + 1 && bead.left - (rest - thread.scrollLeft) >= left - 1)
+      thread.scrollLeft = rest;
   };
-  // The actual sheet is untransformed; only its separate cut-word animates.
-  // Read this mount's layout once, after layer law and before any later use.
-  requestAnimationFrame(reveal);
+  const schedule = () => {
+    if (queued || cancelled) return;
+    queued = true;
+    requestAnimationFrame(reveal);
+  };
+  schedule();
+  if (typeof ResizeObserver === 'function') {
+    observer = new ResizeObserver(schedule);
+    observer.observe(thread);
+    // Preceding label widths can move the current one without changing its size.
+    for (const bead of thread.children) observer.observe(bead);
+  }
 }
 
 function paintRoomScaleThread(root) {
