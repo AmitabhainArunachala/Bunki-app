@@ -1787,7 +1787,13 @@ function deckWordOf(t) {
       if (exact) return exact;
     }
     const words = map.get(t.b || t.s);
-    if (!words) return null;
+    if (!words) {
+      // Some decks teach a fixed expression (明くる, 由々しき) as written. Keep that
+      // exact lesson only if neither a reference nor a known lemma competes with it.
+      if (t.ref || !t.b || t.b === t.s) return null;
+      const exact = asRead(map.get(t.s), t.r);
+      return exact && safely(() => ctx.host?.readingFor?.(t) === '', false) ? exact : null;
+    }
     const reading = t.b && t.b !== t.s ? safely(() => ctx.host?.readingFor?.(t), '') : t.r;
     return (reading && asRead(words, reading)) || null;
   }
@@ -1879,6 +1885,25 @@ function onDown(e) {
   if (ui.pop && !e.target.closest?.('.kp-pop')) closePop();
 }
 
+// Words in running text have overlapping 44px touch targets. Open and save the
+// same printed word, even when the next target receives the pointer event.
+function nearestPrintedWord(node, e) {
+  if (!node || !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return node;
+  const prose = node.closest('.kp-sentence, .kp-def');
+  let chosen = node, best = Infinity;
+  for (const candidate of prose?.querySelectorAll('.kp-tok') || []) {
+    for (const box of candidate.getClientRects()) {
+      if (!box.width || !box.height) continue;
+      const dx = Math.max(box.left - e.clientX, 0, e.clientX - box.right);
+      const dy = Math.max(box.top - e.clientY, 0, e.clientY - box.bottom);
+      const distance = dx * dx + dy * dy;
+      if (!distance) return candidate;
+      if (distance < best) { best = distance; chosen = candidate; }
+    }
+  }
+  return chosen;
+}
+
 /** Hosted prose uses the shared paragraph controller; standalone keeps its native keyboard fallback. */
 function tapNode(node, unit, onTap) {
   node.classList.add('kp-tok');
@@ -1899,24 +1924,9 @@ function tapNode(node, unit, onTap) {
   node.addEventListener('click', (e) => {
     e.stopPropagation();
     if (dragged(e)) return;
-    // the release of a hold is never a tap (G5)
-    if (e.detail !== 0 && node.kpHeldAt && Date.now() - node.kpHeldAt < 700) return;
-    // Transparent 44px reaches can overlap in prose. A pointer still chooses the printed
-    // word nearest its point, rather than whichever neighbouring reach paints last.
-    let chosen = node;
-    if (e.detail && Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
-      const prose = node.closest('.kp-sentence, .kp-def');
-      let best = Infinity;
-      for (const candidate of prose?.querySelectorAll('.kp-tok') || []) {
-        for (const box of candidate.getClientRects()) {
-          if (!box.width || !box.height) continue;
-          const dx = Math.max(box.left - e.clientX, 0, e.clientX - box.right);
-          const dy = Math.max(box.top - e.clientY, 0, e.clientY - box.bottom);
-          const distance = dx * dx + dy * dy;
-          if (distance < best) { best = distance; chosen = candidate; }
-        }
-      }
-    }
+    const chosen = e.detail ? nearestPrintedWord(node, e) : node;
+    // A hold and its release can both land on the next word's expanded touch area.
+    if (e.detail && Date.now() - Math.max(node.kpHeldAt || 0, chosen.kpHeldAt || 0) < 700) return;
     chosen.kpTap();
   });
   node.addEventListener('keydown', (e) => {
@@ -1954,15 +1964,16 @@ function wireDeckHold(root) {
     h.done = true;
     clearTimeout(h.timer);
     clearTimeout(h.ringTimer);
-    h.node.kpHeldAt = Date.now();
+    h.target.kpHeldAt = h.node.kpHeldAt = Date.now();
     void held(h.node.kpHoldUnit, h.node, { ring: h.ring });
   };
   root.addEventListener('pointerdown', (e) => {
     clear();
     if (e.pointerType === 'mouse' || e.isPrimary === false || !ctx?.host?.take) return;
-    const node = holdWord(root, e.target);
+    const target = holdWord(root, e.target);
+    const node = nearestPrintedWord(target, e);
     if (!node) return;
-    const h = { node, x: e.clientX, y: e.clientY, id: e.pointerId, ring: null, done: false };
+    const h = { node, target, x: e.clientX, y: e.clientY, id: e.pointerId, ring: null, done: false };
     h.ringTimer = setTimeout(() => {
       if (hold === h && !h.done) h.ring = safely(() => globalThis.__KAIRO_HOLD_RING__?.(h.x, h.y) || null, null);
     }, HOLD_RING_MS);
@@ -1974,18 +1985,20 @@ function wireDeckHold(root) {
   });
   root.addEventListener('pointerup', (e) => {
     if (!hold || e.pointerId !== hold.id) return;
-    if (hold.done) hold.node.kpHeldAt = Date.now();
+    if (hold.done) hold.target.kpHeldAt = hold.node.kpHeldAt = Date.now();
     clear();
   });
   root.addEventListener('pointercancel', (e) => { if (hold && e.pointerId === hold.id) clear(); });
   root.addEventListener('contextmenu', (e) => {
-    const node = holdWord(root, e.target);
+    const target = holdWord(root, e.target);
+    const keyboard = !e.clientX && !e.clientY;
+    const node = keyboard ? target : nearestPrintedWord(target, e);
     if (!node || !ctx?.host?.take) return;
     e.preventDefault();
     // a touch hold some engines also report as a contextmenu is the same hold: one seal, never two
-    if (hold && !hold.done && hold.node === node) { commit(hold); return; }
+    if (hold && (hold.node === node || hold.target === target)) { commit(hold); return; }
     if (node.kpHeldAt && Date.now() - node.kpHeldAt < 1200) return;
-    void held(node.kpHoldUnit, node, { keyboard: !e.clientX && !e.clientY });
+    void held(node.kpHoldUnit, node, { keyboard });
   });
 }
 // Only the most recent activation may use a late dictionary answer. A held word

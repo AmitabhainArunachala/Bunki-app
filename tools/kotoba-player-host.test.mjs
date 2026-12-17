@@ -257,6 +257,30 @@ describe('the reading in a deck passage', () => {
     expect(counts).toEqual({ n1: 20, n2: 17, senmon: 15, 'kotoba-mine': 1, 'kotoba-mcd': 12 });
   });
 
+  it('keeps unique authored expressions when neither a ref nor a lemma reading resolves them', () => {
+    for (const [pack, surface, lemma, reading] of [
+      ['n2', '明くる', '明く', 'あくる'],
+      ['kotoba-mine', '由々しき', '由々し', 'ゆゆしき'],
+      ['kotoba-mcd', '由々しき', '由々し', 'ゆゆしき'],
+      ['kotoba-master', '由々しき', '由々し', 'ゆゆしき'],
+    ]) {
+      const deck = read('decks/' + pack + '/deck.json');
+      const item = deck.words.find((word) => word.term === surface && word.reading === reading);
+      const t = tok(surface, lemma, reading, '語');
+      const f = fixture(deck);
+      expect(f.frame(t).word, pack).toBe(item);
+      expect(f.frame(t).en, pack).toBe(item.meaning);
+      expect(f.frame({ ...t, ref: lemma }).word).toBeUndefined();
+      expect(fixture({ words: [item, { ...item }] }).frame(t).word).toBeUndefined();
+    }
+    // Even an exact surface reading cannot displace an established dictionary form.
+    const stem = fixture({ words: [{ term: '入り', reading: 'はいり' }] });
+    expect(stem.frame(tok('入り', '入る', 'はいり', '語')).entry).toMatchObject({
+      id: '入る',
+      reading: 'はいる',
+    });
+  });
+
   it('never supplies a different reading or its gloss before worker results arrive', async () => {
     const f = fixture({ words: [] }, false);
     const t = tok('入り', '入る', 'はいり', '語', '入る');
@@ -398,5 +422,105 @@ describe('delayed deck dictionary replies', () => {
       await pending;
       expect(f.events).toEqual(action === 'stay' ? ['capture', 'list'] : []);
     }
+  });
+});
+
+describe('overlapping deck word touch targets', () => {
+  const handlers = corridorDeclarations(
+    'decks/player/mount.js',
+    ['HOLD_MS', 'tapNode', 'holdWord', 'wireDeckHold', 'nearestPrintedWord'],
+    ['nearestPrintedWord'],
+  );
+  function line() {
+    const events = [];
+    const timers = new Map();
+    const node = (props = {}) => ({
+      ...props,
+      classList: { add() {} },
+      dataset: {},
+      handlers: {},
+      addEventListener(type, fn) {
+        this.handlers[type] = fn;
+      },
+    });
+    const root = node();
+    const prose = node({ parentNode: root, querySelectorAll: () => [now, of] });
+    const glyph = (left) =>
+      node({
+        parentNode: prose,
+        closest: () => prose,
+        getClientRects: () => [
+          {
+            left,
+            top: 237,
+            right: left + 21,
+            bottom: 267,
+            width: 21,
+            height: 30,
+          },
+        ],
+      });
+    const now = glyph(162);
+    const of = glyph(183);
+    const context = vm.createContext({
+      ctx: { host: { installProseWords() {}, take() {} } },
+      dragged: () => false,
+      held: (unit) => events.push('hold ' + unit.tok.s),
+      setTimeout: (fn, ms) => {
+        timers.set(ms, fn);
+        return ms;
+      },
+      clearTimeout: (ms) => timers.delete(ms),
+    });
+    vm.runInContext(handlers, context);
+    for (const [element, s] of [
+      [now, '今'],
+      [of, 'の'],
+    ])
+      context.tapNode(element, { tok: { s } }, () => events.push('tap ' + s));
+    context.wireDeckHold(root);
+    // On N2 今の動き, the 44px halo of の covers the center of the preceding 今.
+    const fire = (type, props = {}) =>
+      (type === 'click' ? of : root).handlers[type]({
+        target: of,
+        clientX: 174,
+        clientY: 253,
+        pointerId: 1,
+        pointerType: 'touch',
+        detail: type === 'click' ? 1 : 0,
+        stopPropagation() {},
+        preventDefault() {},
+        ...props,
+      });
+    return { events, fire, expire: () => timers.get(500)?.() };
+  }
+  it('tap and right-click choose the same printed word', () => {
+    const a = line();
+    a.fire('click');
+    expect(a.events).toEqual(['tap 今']);
+    const b = line();
+    b.fire('contextmenu', { pointerType: 'mouse', button: 2 });
+    expect(b.events).toEqual(['hold 今']);
+  });
+  it('a long press followed by contextmenu and release saves exactly once without a tap', () => {
+    const a = line();
+    a.fire('pointerdown');
+    a.expire();
+    a.fire('contextmenu');
+    a.fire('contextmenu', { clientX: 0, clientY: 0 });
+    a.fire('pointerup');
+    a.fire('click');
+    a.fire('click', { clientX: 183.5 });
+    expect(a.events).toEqual(['hold 今']);
+  });
+  it('keeps keyboard focus local and cancels a dragged hold', () => {
+    const a = line();
+    a.fire('pointerdown');
+    a.fire('pointermove', { clientX: 200 });
+    a.expire();
+    expect(a.events).toEqual([]);
+    a.fire('contextmenu', { clientX: 0, clientY: 0 });
+    a.fire('click', { detail: 0 });
+    expect(a.events).toEqual(['hold の', 'tap の']);
   });
 });
