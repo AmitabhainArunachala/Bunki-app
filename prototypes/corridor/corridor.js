@@ -17383,12 +17383,12 @@ function renderTray(main) {
           'store-nudge',
           last
             ? tx(
-                '最後の書き出しから二週間以上。下の「書き出す」で、記録の控えをひとつのファイルに残せる。',
-                'It has been over two weeks since you last saved a copy. Export below saves everything to one file.',
+                '前回の書き出しから二週間以上。下の「書き出す」で新しい控えを作り、保存先を確認してください。',
+                'It’s been over two weeks since your last export. Export again below and check the file.',
               )
             : tx(
-                '記録はこの端末だけにある。下の「書き出す」で、控えをひとつのファイルに残せる。',
-                'Your cards are saved only on this device. To keep a copy, use Export below.',
+                '下の「書き出す」で Bunki の記録の控えを作り、保存先を確認してください。',
+                'Use Export below to copy your Bunki record, then check the file.',
               ),
         ),
       );
@@ -17957,7 +17957,7 @@ async function buildExportRecord() {
     if (!paused && !recordDraftsSettled(backup.record)) return { text: null, warning: 'drafts-changed' };
     const text = JSON.stringify(backup);
     if (new Blob([text]).size > IMPORT_MAX_BYTES || !boundedImportValue(backup)) return { text: null, warning: 'backup-limit' };
-    return { text, warning: backup.completeness === 'incomplete' ? 'historical-evidence-incomplete' : paused ? 'saving-paused' : undefined };
+    return { text, paused, warning: backup.completeness === 'incomplete' ? 'historical-evidence-incomplete' : paused ? 'saving-paused' : undefined };
   } catch { return { text: null, warning: 'snapshot-unavailable' }; }
 }
 const AI_EVIDENCE_ROLES = new Set(['user', 'assistant', 'tutor', 'app']);
@@ -18118,15 +18118,48 @@ async function emptyRecordForAdoption(snapshot, migrationId) {
   catch { return false; }
 }
 
+// Both rooms, including a fresh row drawn while a file operation is pending.
+// This serializes the two controls only. Record authority remains with the host.
+let recordPortBusy = false;
+
+async function readRecordFile(file) {
+  if (file.size > IMPORT_MAX_BYTES) throw new Error('import-too-large');
+  let bytes;
+  try {
+    // A single read of this selection. No URL, permission request or automatic retry.
+    bytes = typeof FileReader === 'undefined' ? await file.arrayBuffer() :
+      await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reader.onabort = () => reject();
+        reader.readAsArrayBuffer(file);
+      });
+    if (!(bytes instanceof ArrayBuffer) || bytes.byteLength !== file.size)
+      throw new Error('incomplete-read');
+  } catch { throw new Error('file-unreadable'); }
+  try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); }
+  catch { throw new Error('invalid-json'); }
+}
+
 function renderPortRow(main, { importNote = true } = {}) {
   const port = el('div', 'port-row');
   port.id = 'record-backup';
   const exp = biLabel('button', 'chip', '書き出す', 'Export a backup');
   exp.type = 'button';
   exp.id = 'export-store';
+  function transferBusy() {
+    if (!recordPortBusy) return false;
+    portNote.textContent = tx('ファイルの処理が終わってから、もう一度試してください。',
+      'Please wait for the current file operation to finish, then try again.');
+    return true;
+  }
   exp.addEventListener('click', async () => {
+    if (!exp.isConnected || transferBusy()) return;
+    recordPortBusy = true;
+    imp.disabled = true;
     const epoch = recordEpoch;
     const app = recordApp;
+    const drawer = exp.closest?.('details[open]');
     exp.disabled = true;
     portNote.textContent = '';
     try {
@@ -18143,9 +18176,14 @@ function renderPortRow(main, { importNote = true } = {}) {
           : tx('この窓では完全なバックアップを作れない。ほかの窓を閉じて再読み込みし、保存の警告を確認する。', 'A complete backup could not be made here. Close other app windows, reload, and check the storage warning.');
         return;
       }
+      // Only the current room may hand a file to the browser or native host.
+      if (!exp.isConnected || (drawer && !drawer.open) || app !== recordApp || !recordExportable(epoch)) return;
       const nativeSave = typeof window.kairoFiles?.save === 'function';
+      const filename = `kairo-${dayKey()}.json`;
+      const requested = Date.now();
       if (nativeSave) {
-        const saved = await window.kairoFiles.save({ filename: `kairo-${dayKey()}.json`, mimeType: 'application/json', text: rec.text });
+        const saved = await window.kairoFiles.save({ filename, mimeType: 'application/json', text: rec.text });
+        if (epoch !== recordEpoch || app !== recordApp) return;
         if (saved !== true) {
           portNote.textContent = saved === false
             ? tx('書き出しを取り消した。', 'Export cancelled.')
@@ -18153,29 +18191,40 @@ function renderPortRow(main, { importNote = true } = {}) {
           return;
         }
       } else {
-        const blob = new Blob([rec.text], { type: 'application/json' });
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `kairo-${dayKey()}.json`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        const url = URL.createObjectURL(new Blob([rec.text], { type: 'application/json' }));
+        try { a.href = url; a.download = filename; a.click(); }
+        finally { setTimeout(() => URL.revokeObjectURL(url), 4000); }
       }
-      if (!rec.warning && !importNote) portNote.textContent = nativeSave
-        ? tx('控えを保存しました。', 'Backup saved.')
-        : tx('ダウンロード先に控えがあるか確認してください。', 'Check your downloads for the backup file.');
-      if (rec.warning) portNote.textContent = rec.warning === 'saving-paused'
-        ? tx('最後に保存された記録を書き出した。保存が止まってからの学びは含まれない。',
-          'The record as last saved was exported. Learning since saving stopped is not in it.')
-        : tx('復旧用の記録を書き出した。完全な会話履歴を保証するバックアップではない。',
-          'Recovery material was exported. This file does not claim a complete conversation history.');
-      // A native cancellation or uncertain save never advances the backup
-      // reminder. An old owner's completion cannot write the new record.
-      if (recordWritable(epoch) && app === recordApp)
-        await commitStorePatch((latest) => ({ stats: { ...latest.stats, lastExportTs: Date.now() } }));
+      const result = [nativeSave
+        ? rec.warning ? tx('復旧用のファイルを保存しました。', 'Recovery file saved.') : tx('控えを保存しました。', 'Backup saved.')
+        : tx('ダウンロード先にファイルがあるか確認してください。見つからなければ、もう一度書き出してください。',
+          'Check your downloads for the file. If it’s missing, export again.')];
+      if (rec.paused || rec.warning === 'saving-paused') result.push(tx(
+        '最後に保存した記録だけが対象です。保存が止まってからの学びは含まれません。',
+        'Only the record as last saved is included. Later learning is missing.'));
+      if (rec.warning === 'historical-evidence-incomplete') result.push(tx(
+        '会話履歴が一部欠けている可能性があります。以前の控えを残してください。',
+        'Conversation history may be incomplete. Keep your previous backup.'));
+      portNote.textContent = result.join(' ');
+      // lastExportTs dates the full export request. A browser cannot confirm a download.
+      // Partial recovery files and native cancellations must leave the reminder due.
+      if (!rec.warning && !rec.paused && recordWritable(epoch) && app === recordApp) {
+        const updated = await commitStorePatch((latest) => {
+          if (!recordWritable(epoch) || app !== recordApp) throw declineWrite('export-superseded');
+          return { stats: { ...latest.stats, lastExportTs: requested } };
+        }).catch(() => false);
+        if (!updated && epoch === recordEpoch && app === recordApp) portNote.textContent += tx(
+          ' 書き出し日時の保存は確認できませんでした。', ' The export date could not be confirmed.');
+      }
     } catch {
-      portNote.textContent = tx('ファイルを書き出せなかった。保存先を確認して、もう一度試す。',
-        'The file could not be exported. Check the destination and try again.');
-    } finally { exp.disabled = !recordWritable(); }
+      if (epoch === recordEpoch && app === recordApp) portNote.textContent = tx(
+        '書き出しを確認できませんでした。保存先を確認して、もう一度書き出してください。',
+        'Export could not be confirmed. Check the destination and try again.');
+    } finally {
+      recordPortBusy = false;
+      imp.disabled = false; exp.disabled = !recordExportable();
+    }
   });
   const imp = biLabel('button', 'chip', '読み込む', 'Import a backup');
   imp.type = 'button';
@@ -18187,6 +18236,7 @@ function renderPortRow(main, { importNote = true } = {}) {
   file.id = 'import-file';
   const portNote = el('p', 'airead-note');
   portNote.id = 'record-portability-status'; portNote.setAttribute('role', 'status');
+  portNote.setAttribute('aria-atomic', 'true');
   function protectImport(outcome, expectedRevision) {
     // The restore gate rejects a changed revision before writing. Once a write
     // is possible, only a confirmed receipt for this replacement proves it.
@@ -18211,26 +18261,48 @@ function renderPortRow(main, { importNote = true } = {}) {
         ? tx('保存した記録を確認するまで、バックアップを残しておく。', 'Keep your backup until you’ve checked the saved record.')
         : tx('読み込みを完了できなかった。バックアップを残しておく。', 'Import could not finish. Keep your backup file.');
   }
-  imp.addEventListener('click', () => file.click());
+  let picker = null;
+  imp.addEventListener('click', () => {
+    if (!imp.isConnected || transferBusy()) return;
+    picker = { epoch: recordEpoch, app: recordApp, drawer: imp.closest?.('details[open]') };
+    file.click();
+  });
+  file.addEventListener('cancel', () => { picker = null; });
   file.addEventListener('change', async () => {
+    const selected = picker;
+    picker = null;
     const f = file.files?.[0];
     if (!f) return;
+    if (imp.disabled || !file.isConnected || transferBusy()) { file.value = ''; return; }
     portNote.textContent = '';
-    if (!recordWritable() || !recordApp) {
+    if (!recordWritable() || !recordApp || (selected && (selected.epoch !== recordEpoch ||
+      selected.app !== recordApp || (selected.drawer && !selected.drawer.open)))) {
+      file.value = '';
       portNote.textContent = tx('この窓では読み込めない。保存の警告を確認して再読み込みする。',
         'Import is unavailable here. Check the storage warning and reload.');
       return;
     }
     const epoch = recordEpoch;
-    imp.disabled = true;
+    const app = recordApp;
+    const drawer = file.closest?.('details[open]');
+    const currentSelection = () => recordWritable(epoch) && app === recordApp &&
+      file.isConnected && (!drawer || drawer.open) && file.files?.[0] === f;
+    function assertSelection() {
+      if (!currentSelection()) throw new Error('record-unavailable');
+    }
+    recordPortBusy = true;
+    exp.disabled = imp.disabled = true;
     let sealed = false;
     let closedForAdoption = false;
     try {
       if (f.size > IMPORT_MAX_BYTES) throw new Error('import-too-large');
       if (!(await flushRecordDrafts())) throw new Error('drafts-unsettled');
-      const preview = await recordApp.snapshot();
-      if (preview.status !== 'active' || !recordWritable(epoch)) throw new Error('record-unavailable');
-      const s = JSON.parse(await f.text());
+      assertSelection();
+      const preview = await app.snapshot();
+      if (preview.status !== 'active') throw new Error('record-unavailable');
+      assertSelection();
+      const s = await readRecordFile(f);
+      assertSelection();
       if (!boundedImportValue(s)) throw new Error('invalid-import');
       const candidate = plainRecord(s) && plainRecord(s.candidatePin) ? s.candidatePin : s;
       if (plainRecord(candidate) && owns(candidate, 'w') &&
@@ -18239,7 +18311,14 @@ function renderPortRow(main, { importNote = true } = {}) {
           source: `${nonEmptyString(candidate.parameterSetId) ? candidate.parameterSetId : 'fsrs-optimize'} @ ${new Date().toISOString()}` };
         if (Number.isInteger(s.input?.trainingReviews) && s.input.trainingReviews > 0) fitted.basedOnReviews = s.input.trainingReviews;
         if (candidate.algorithm !== 'FSRS-6' || srsParamsProblem(fitted)) throw new Error('invalid-parameters');
-        if (await commitStorePatch((latest) => ({ srsPrefs: { ...latest.srsPrefs, fsrs: fitted } }))) location.reload();
+        const saved = await commitStorePatch((latest, snapshot) => {
+          if (!currentSelection() || snapshot.revision !== preview.snapshot.revision)
+            throw declineWrite('parameter-import-superseded');
+          return { srsPrefs: { ...latest.srsPrefs, fsrs: fitted } };
+        });
+        if (saved) location.reload();
+        else portNote.textContent = tx('設定の保存を確認できませんでした。再読み込みして設定を確認してください。',
+          'We couldn’t confirm the settings change. Reload and check your settings.');
         return;
       }
       let plan; let adoption = false; let adoptionMigrationId;
@@ -18249,15 +18328,19 @@ function renderPortRow(main, { importNote = true } = {}) {
         // Only a version 2 journal can propose an owner for an empty browser.
         // The second plan must validate the whole file against that learner.
         if (error.code !== 'ownership-mismatch' || s?.format !== 'kairo-backup' || s.version !== 2) throw error;
+        assertSelection();
         const current = await recordController.snapshot();
+        assertSelection();
         if (current.status !== 'active' || current.snapshot.revision !== preview.snapshot.revision ||
           !(await emptyRecordForAdoption(current.snapshot, current.migrationId))) throw error;
+        assertSelection();
         adoptionMigrationId = current.migrationId;
         let policy;
         try { policy = bindingModule.localBackupAdoptionPolicy(recordInstallation.policy, s.journal.scope); }
         catch { throw error; }
         if (typeof window.kairoSync?.initialScope === 'function') {
           const provisioned = await window.kairoSync.initialScope();
+          assertSelection();
           if (provisioned !== null && (provisioned?.accountId !== policy.binding.accountId ||
             provisioned?.learnerId !== policy.binding.learnerId)) throw error;
         }
@@ -18299,13 +18382,24 @@ function renderPortRow(main, { importNote = true } = {}) {
         ...(plan.journal ? { journal: plan.journal } : {}), counts: backupCounts(record, archive.turns, plan.journal),
         sha256: { record: await recordSha256(record), archive: await recordSha256(archive),
           ...(plan.journal ? { journal: await recordSha256(plan.journal) } : {}) } };
-      if (!recordWritable(epoch)) throw new Error('record-unavailable');
+      assertSelection();
       if (!recordDraftsSettled(preview.snapshot.record)) throw new Error('drafts-unsettled');
       const confirmation = tx(
         `バックアップから保存した語、リスト、ノート、学習記録と会話履歴 ${archive.turns.length} 件を復元します。${adoption ? 'この空のブラウザはバックアップの学習者を引き継ぎます。' : 'このブラウザの現在の記録を置き換えます。'} デッキ独自の進捗は含まれません。復元しますか？`,
         `Restore saved words, lists, notes, learning records and ${archive.turns.length} conversation turns from this backup? ${adoption ? 'This empty browser will adopt the backup’s learner.' : 'This replaces the current record in this browser.'} Separate deck progress is not included.`);
-      if (!window.confirm(confirmation)) return;
-      if (!recordWritable(epoch) || !recordDraftsSettled(preview.snapshot.record)) throw new Error('drafts-unsettled');
+      // Compare the two validated sources, never a predicted post-merge total.
+      const here = preview.snapshot.record.taken;
+      const counts = Array.isArray(here) && Array.isArray(record.taken)
+        ? tx(`今の保存項目は ${here.length} 件、ファイルには ${record.taken.length} 件あります。`,
+          `Saved entries · ${here.length} here · ${record.taken.length} in this file.`)
+        : '';
+      const warning = backup.completeness === 'incomplete'
+        ? tx('会話履歴が一部欠けている可能性があります。以前の控えを残してください。',
+          'Conversation history may be incomplete. Keep your previous backup.')
+        : '';
+      if (!window.confirm([confirmation, counts, warning].filter(Boolean).join('\n'))) return;
+      assertSelection();
+      if (!recordDraftsSettled(preview.snapshot.record)) throw new Error('drafts-unsettled');
       storeSealed = true; sealed = true;
       refreshTeacherDraftSurface(); refreshSentenceDraftSurfaces();
       revalidateTutorRequests();
@@ -18351,36 +18445,45 @@ function renderPortRow(main, { importNote = true } = {}) {
         protectImport();
         return;
       }
-      portNote.textContent = error.message === 'import-too-large'
+      portNote.textContent = error?.message === 'file-unreadable'
+        ? tx('ファイルを読み取れませんでした。この端末に保存した控えをもう一度選んでください。',
+          'We couldn’t read the file. Choose a copy saved on this device and try again.')
+        : error?.message === 'invalid-json'
+          ? tx('JSON として読み取れませんでした。書き出したままのファイルを選んでください。',
+            'Import could not finish. Choose the original JSON file as exported.')
+        : error?.message === 'record-unavailable'
+          ? tx('読み込みを中止しました。再読み込みして、保存の状態を確認してください。',
+            'Import stopped. Reload and check that your record can be saved.')
+        : error?.message === 'import-too-large'
         ? tx('このファイルは 32 MiB の上限を超える。記録は変えていない。', 'This file exceeds the 32 MiB import limit. Nothing was changed.')
-        : error.message === 'drafts-unsettled'
+        : error?.message === 'drafts-unsettled'
           ? tx('質問または練習の下書きを保存できていない。書いていた画面で下書きを確認してから読み込む。',
             'A question or practice draft is still unsaved. Check the draft where you were writing before importing.')
-        : error.code === 'ownership-mismatch'
-          ? tx('このバックアップは別の学習者の記録。現在の学習者のバックアップを選ぶ。記録は変えていない。',
-            'This backup belongs to a different learner. Choose a backup for the current learner. Nothing was changed.')
-          : tx('読み込みを完了できなかった。保存の警告を確認し、書き出したままの JSON を選ぶ。',
-            'Import could not finish. Check the storage warning and select an unchanged exported JSON file.');
+        : error?.code === 'ownership-mismatch'
+          ? tx('このバックアップは別の学習者の記録。現在の学習者のバックアップを選ぶ。',
+            'This backup belongs to a different learner. Choose a backup for the current learner.')
+          : tx('読み込みを完了できなかった。書き出したままの JSON を選んでください。',
+            'Import could not finish. Choose an unchanged JSON file exported by Bunki.');
     } finally {
       if (sealed && !closedForAdoption && recordEpoch === epoch) {
         storeSealed = false;
         refreshTeacherDraftSurface(); refreshSentenceDraftSurfaces();
       }
+      recordPortBusy = false;
+      exp.disabled = !recordExportable();
       imp.disabled = false; file.value = '';
     }
   });
+  // Explain the replacement before a learner opens either room’s file picker.
+  const guide = el('p', importNote ? 'teacher-note' : 'settings-row-note', tx(
+    '今の記録が置き換わることがあります。下書きを保存し、自分の控えを書き出して確認してください。デッキ独自の進捗は含まれません。',
+    'Import may replace this record. Save drafts, export your own backup and check the file first. Separate deck progress is excluded.'));
+  guide.id = 'settings-import-guide';
+  imp.setAttribute('aria-describedby', guide.id);
+  if (!importNote) exp.setAttribute('aria-describedby', 'settings-record-scope record-kept');
+  else exp.setAttribute('aria-describedby', guide.id);
   port.append(exp, imp, file);
-  main.append(port, portNote);
-  // Explain replacement before opening a file picker. Confirmation and all record guards remain inside Import.
-  if (!importNote) {
-    const guide = el('p', 'settings-row-note', tx(
-      '読み込みで今の記録が置き換わることがあります。先に下書きを保存し、控えを書き出してから、自分の控えを選んでください。',
-      'Import may replace this record. Save drafts and export a copy first. Choose your own backup.'));
-    guide.id = 'settings-import-guide';
-    main.append(guide);
-    imp.setAttribute('aria-describedby', guide.id);
-    exp.setAttribute('aria-describedby', 'settings-record-scope record-kept');
-  }
+  main.append(guide, port, portNote);
   if (importNote) main.append(el('p', 'teacher-note', tx('読み込む前に下書きを保存し、今の文を残す。消した下書きや回答を保存した後の欄は、空のままにする。',
     'Import saves your drafts first and keeps your current text. Drafts you cleared or submitted stay empty.')));
   const unavailable = el('section', 'teacher-unavailable-drafts'); unavailable.id = 'sentence-unavailable-drafts';
@@ -33212,8 +33315,8 @@ function renderReviewHall(main) {
     if (!last || Date.now() - last > 14 * 86400000) {
       const nudge = el('p', 'store-nudge');
       nudge.append(last
-        ? tx('最後の書き出しから二週間以上たった。', 'It has been over two weeks since you last saved a copy.')
-        : tx('記録はこの端末だけにある。', 'Your cards are saved only on this device.'), ' ');
+        ? tx('前回の書き出しから二週間以上。新しい控えを作りましょう。', 'It’s been over two weeks since your last export.')
+        : tx('Bunki の記録の控えを残しましょう。', 'Keep a copy of your Bunki record.'), ' ');
       const backup = el('button', 'store-nudge-go', tx('控えを残す', 'Back up now'));
       backup.type = 'button';
       backup.id = 'review-backup';

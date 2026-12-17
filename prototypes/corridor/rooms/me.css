@@ -465,6 +465,15 @@ html[data-room='settings']:not(#\#):not(#\#) main :is(.settings-language, .setti
 }
 html[data-room='settings'] main .settings-row.is-stack :is(.settings-layout-choice, .srs-pace-choice) { display: flex; }
 html[data-room='settings'] main .settings-row.is-stack :is(.settings-layout-choice, .srs-pace-choice) button { flex: 1 1 0; min-width: 0; }
+/* Keep each label inside its own tap area, including an enlarged first meeting. */
+html[data-room='settings'] #app main .settings-row.is-stack #settings-brush {
+  display: grid; grid-template-columns: minmax(0, 1.35fr) repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+html[data-room='settings'] #app main .settings-row.is-stack #settings-brush button {
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.25;
+  min-height: 44px; height: auto; padding: 5px 4px;
+}
 html[data-room='settings'] main .settings-pace-slot { display: block; }
 
 /* a door with its value (Look, Tutor): the name and its line at the left, what it is now, a chevron */
@@ -499,8 +508,20 @@ html[data-room='settings'] body:not(#\#):not(#\#):not(#\#) main :is(.settings-ba
   font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-accent); text-decoration: none;
 }
 html[data-room='settings'] body:not(#\#):not(#\#):not(#\#) main :is(.settings-backup .port-row, .settings-voice-row) .chip:disabled { color: var(--color-muted); }
-html[data-room='settings'] main .settings-backup .port-row > .airead-note { flex: 1 0 100%; margin: 0 0 var(--space-2); }
-html[data-room='settings'] main .settings-backup .port-row > .airead-note:empty { display: none; }
+/* Both backup surfaces put the status after the controls. Leave it in the accessibility tree. */
+.port-row + #record-portability-status {
+  margin: 0; color: var(--color-ink); overflow-wrap: anywhere;
+  font: 500 var(--type-control)/1.45 var(--font-ui);
+}
+.port-row + #record-portability-status:empty {
+  display: block; position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden;
+  clip-path: inset(50%);
+}
+html[data-room='tray'] #today-record #settings-import-guide {
+  margin: var(--space-5) 0 0; padding-top: var(--space-4); border-top: 1px solid var(--color-line);
+  font: 400 var(--type-label)/1.45 var(--font-ui); color: var(--color-ink-2); overflow-wrap: anywhere;
+}
+html[data-room='tray'] #today-record #settings-import-guide + .port-row { margin: 0; padding: 0; border: 0; }
 html[data-room='settings'] main .settings-row.settings-backup { padding-bottom: 0; }
 html[data-room='settings'] main .record-sync { padding: var(--space-3) 0; }
 

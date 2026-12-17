@@ -46,11 +46,17 @@ test(
 
 // Run the real file-selection listener and record protection, with a fake DOM
 // and a controlled answer from the record host after a valid confirmation.
-const importSource = corridorDeclarations('corridor.js', ['recordFailure', 'renderPortRow']);
+const importSource = corridorDeclarations('corridor.js', [
+  'recordFailure',
+  'recordPortBusy',
+  'readRecordFile',
+  'renderPortRow',
+]);
 async function runImport(lang, result, reject = false) {
   const controls = new Map();
   function node() {
     return {
+      isConnected: true,
       addEventListener(name, action) {
         this[name] = action;
         controls.set(this.id, this);
@@ -72,8 +78,11 @@ async function runImport(lang, result, reject = false) {
     biLabel: node,
     tx: (ja, en) => (lang === 'bi' ? en : ja),
     window: { confirm: () => true },
+    ArrayBuffer,
+    TextDecoder,
     recordEpoch: 1,
     recordWritable: () => true,
+    recordExportable: () => true,
     storeSealed: false,
     IMPORT_MAX_BYTES: 1024,
     recordApp: {
@@ -112,7 +121,8 @@ async function runImport(lang, result, reject = false) {
   vm.runInContext(importSource, context);
   context.renderPortRow(drawer);
   const input = controls.get('import-file');
-  input.files = [{ size: 10, text: async () => '{"format":"kairo-backup"}' }];
+  const bytes = new TextEncoder().encode('{"format":"kairo-backup"}');
+  input.files = [{ size: bytes.byteLength, arrayBuffer: async () => bytes.buffer }];
   await input.change();
   assert.equal(calls, 1);
   assert.equal(protections, 1);
