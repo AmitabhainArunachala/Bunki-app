@@ -1,5 +1,5 @@
 /** dictionary seam: split out of corridor.js (G3); now edited here directly. */
-import { sentenceWordSense, wordSenseRef } from './word-guide.mjs';
+import { learnerGlosses, sentenceWordSense, wordSenseRef } from './word-guide.mjs';
 import { READER_SENSE_OFFSETS } from './reader-sense-boundaries.mjs';
 import { ANNOTATION_DIGITS, articleEnglish, D, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, EXAMPLE_DIR, GLOSS_LEAD, GLOSS_MESSY, GODAN_ROW, GODAN_TE, JOYO_MARKS, KATA_TO_HIRA_OFFSET, LEMMA_NIDAN, LEMMA_ONBIN, LOOKUP_HELPER_POS, PARTICLE_BY_SURFACE, PART_WRITTEN, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, READER_KANA, REL, ROMAJI, ROOM_NAMES, S, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, TE_FORM_AUXILIARY, TE_FORM_NOTE, THES_RELS, TOKEN_CONTEXT, YOMI_DAKUTEN, YOMI_HANDAKU, afterPressLands, annotationKana, bi, boxLeadGloss, cacheDictionaryFormRows, cacheDictionaryRow, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, diveFromMini, el, ensureDictionaryIndex, ensureDictionaryShard, ensureSenseSidecar, fetchData, findLookupOccurrence, go, heroSource, installProseWordRoving, jaGroupSegments, kataToHira, lookupWordKey, nonEmptyString, openJapaneseLookup, ownSentenceExample, placeKinsoku, proseWordRovers, quietUsageTags, readerReadingFits, readerTokenLead, refreshWordSheet, render, renderWordWeb, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, setGlossLine, setLookupStop, tx, waitForLookupNameReadings, wireReaderWordMenu, withEn, yomiVariantCache } from '../corridor.js';
 import { readerQuickRecord, readerQuickRecordAsRead, readerTakeCurrent, seatGlossRow, seatInlineGloss, setTouchReadingShown } from './capture.mjs';
@@ -954,11 +954,12 @@ function appendJapaneseLookup(container, text, context = {}) {
 
 function inlineGloss(rec) {
   if (!rec?.m?.length) return null;
-  const candidates = rec.m
+  const meanings = learnerGlosses(rec.head, rec, D.dict);
+  const candidates = meanings
     .slice(0, 3)
     .map((s) => s.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim())
     .filter(Boolean);
-  if (!candidates.length) return rec.m[0];
+  if (!candidates.length) return meanings[0];
   // THE FIRST SENSE WINS. JMdict orders senses by importance; picking the
   // shortest string across senses surfaced tag-stripped minor senses as THE
   // meaning — 半島 glossed "Korea" instead of "peninsula" (operator, on a
@@ -967,7 +968,7 @@ function inlineGloss(rec) {
   // be made to fit at all.
   let best = candidates[0];
   if (best.length > 18 && best.includes(',')) best = best.split(',')[0].trim();
-  if (best.length > 24) {
+  if (best.length > 24 && meanings === rec.m) {
     const shorter = candidates.slice(1).find((c) => c.length <= 18);
     if (shorter) best = shorter;
   }

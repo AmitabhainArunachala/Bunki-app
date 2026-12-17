@@ -11,7 +11,7 @@ import { kanjiSensesInWord } from './modules/kanji-in-word.mjs';
 import { kanjiExampleWord } from './modules/kanji-example-words.mjs';
 import { exampleIdentity, exampleTokenIsWord, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
 import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, setSaveDrawerPush, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, travelSlip, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts } from './modules/word-entry.mjs';
-import { configureWordGuideHost, loadWordGuide, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
+import { configureWordGuideHost, learnerGlosses, loadWordGuide, resultGloss, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
 import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, touchReading } from './modules/capture.mjs';
 import { cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, learnHead, learnerModel, learnerSourceLabel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsDecks, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
 import { adjacentScaleOutTarget, backupCounts, keepSentencePracticeFocusVisible, paintRoomScaleThread, refreshScaleOrigin, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji } from './modules/return.mjs';
@@ -9516,12 +9516,19 @@ if (typeof document !== 'undefined') document.addEventListener('pointerdown', (e
   if (D.dictionaryIndex || !event.target?.closest?.('#reader')) return;
   ensureDictionaryIndex().catch(() => {});
 }, { capture: true, passive: true });
+// Only paint the short wording. Save, the ledger and review retain the answer as read.
+function slipWordDisplay(answer, token) {
+  if (!answer) return answer;
+  const m = learnerGlosses(token.b, answer, D.dict, token);
+  return m === answer.m ? answer : { ...answer, m };
+}
+
 /** Ladder R4 (F2, the lead's ruling, 10-20) · the gloss a word's box leads with, its first meaning line (the box's own record:
  * the sense it settles on, a te-form auxiliary's te-form sense, a name's line), only trimmed within itself for the row under
  * the word: a parenthesis dropped, a long gloss cut at its first comma. Never another gloss in its place: inlineGloss's
  * fallback to a shorter later gloss put "to receive" under ていただく while the box said "to get someone to do something". */
 function boxLeadGloss(rec) {
-  const first = String(rec?.m?.[0] || '');
+  const first = String(learnerGlosses(rec?.head, rec, D.dict)[0] || '');
   if (!first) return '';
   const plain = first.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim() || first;
   return plain.length > 18 && plain.includes(',') ? plain.split(',')[0].trim() : plain;
@@ -12021,13 +12028,14 @@ function showMini(span, token, onEntry, { focusEntry = false, from = null, reade
   ladderRefreshing = ladderVisit?.anchor === span;
   try { removeMini({ keep: standing }); } finally { ladderRefreshing = false; }
   const other = nodeFor || { t: kind, id: token.b };
-  const { g, held, node: captureNode, state: miniState, identityHeld, heldReason = null } = kind === 'word'
+  const { g: answer, held, node: captureNode, state: miniState, identityHeld, heldReason = null } = kind === 'word'
     ? wordSaveFacts(token, { reader, from, record })
     : { g: null, held: false, node: other, state: save === 'default' ? wordCaptureState(other) : null, identityHeld: false };
   const label = look?.label || token.b;
+  const g = slipWordDisplay(answer, token);
   if (ladderVisit?.anchor === span) {
     ladderVisit.saveFacts = save === 'none' ? () => null
-      : () => ({ label, g, held, heldReason, node: captureNode, state: wordCaptureState(captureNode), identityHeld });
+      : () => ({ label, g: answer, held, heldReason, node: captureNode, state: wordCaptureState(captureNode), identityHeld });
   }
   const mini = standing ? blankSlip(standing) : el('div', null);
   mini.id = 'mini';
@@ -27127,7 +27135,7 @@ function renderSearchResults(main, query) {
       top.append(document.createTextNode(e.w));
       if (e.r) top.append(el('span', 'row-reading', e.r));
       stack.append(top);
-      if (e.g) stack.append(el('span', 'row-gloss', e.g));
+      if (e.g) stack.append(el('span', 'row-gloss', resultGloss(e, D.dict)));
       row.append(stack);
     }
     row.append(el('span', 'row-go', '›'));
@@ -36209,11 +36217,12 @@ function renderWordNode(sheet, node) {
   } else if (own?.alt) head.append(el('span', 'headword-alt', `／${own.alt}`));
   sheet.append(head);
   const shownReading = unresolved ? node.reading : rec?.r;
+  const shownMeanings = learnerGlosses(label, own, D.dict, node);
   // the reading has its own line on every word page, a kana-only word's too (verify-kanji-trust K07 reads it there)
   if (shownReading) sheet.append(el('p', 'reading', shownReading));
   // Follow the exact sense marked on this page. A plain lookup keeps the entry's first gloss.
   if (S.lang !== 'ja' && !unresolved) {
-    const selected = (node.sense && wordSenseLead(node, label, shownReading, details)) || (Array.isArray(own?.m) ? own.m : [])
+    const selected = (node.sense && wordSenseLead(node, label, shownReading, details)) || shownMeanings
       .find((gloss) => typeof gloss === 'string' && gloss.trim())?.trim();
     if (selected) {
       const lead = el('p', 'word-lead', selected);
@@ -36346,7 +36355,7 @@ function renderWordNode(sheet, node) {
     const box = el('div', 'senses');
     if (lone) renderDictionaryHomographs(box, node, { head: true });
     if (rec.p) box.append(el('p', 'sense-pos', posLine(String(rec.p).split(' · '))));
-    const immediate = rec.seq ? rec.m.slice(0, 1) : rec.m;
+    const immediate = rec.seq ? rec.m.slice(0, 1) : shownMeanings;
     if (immediate.length === 1) {
       box.append(el('p', 'gloss', immediate[0]));
     } else {
@@ -41971,7 +41980,7 @@ function renderSearchPage(main) {
       row.append(el('span', 'nsr-glyph', e.w));
       const stack = el('span', 'nsr-stack');
       if (e.r) stack.append(el('span', 'nsr-read', e.r));
-      if (e.g) stack.append(el('span', 'nsr-gloss', e.g));
+      if (e.g) stack.append(el('span', 'nsr-gloss', resultGloss(e, D.dict)));
       row.append(stack);
       row.addEventListener('click', () => {
         // leaving THROUGH a result keeps the session: the sheet opens over
@@ -43375,7 +43384,7 @@ function renderWordsDoors(main) {
       row.append(el('span', 'nsr-glyph', e.w));
       const stack = el('span', 'nsr-stack');
       if (e.r) stack.append(el('span', 'nsr-read', e.r));
-      if (e.g) stack.append(el('span', 'nsr-gloss', e.g));
+      if (e.g) stack.append(el('span', 'nsr-gloss', resultGloss(e, D.dict)));
       row.append(stack);
       row.addEventListener('click', () => go(
         e.seq ? { t: e.t, id: e.id, seq: String(e.seq), reading: e.reading || '', matchedGloss: e.matchedGloss || '' } : { t: e.t, id: e.id },

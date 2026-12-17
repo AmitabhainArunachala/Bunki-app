@@ -4,6 +4,7 @@ import { URL } from 'node:url';
 import vm from 'node:vm';
 import { test } from 'vitest';
 import { corridorDeclarations } from './corridor-declarations.mjs';
+import * as quick from '../prototypes/corridor/modules/word-guide.mjs';
 import { sharedWordRegister, wordSenseLead } from '../prototypes/corridor/modules/word-guide.mjs';
 import { kanjiSensesInWord } from '../prototypes/corridor/modules/kanji-in-word.mjs';
 
@@ -58,6 +59,7 @@ function show(
     WORD_FACT_POS: {},
     sharedWordRegister,
     wordSenseLead,
+    learnerGlosses: quick.learnerGlosses,
     tx: (ja, en) => (lang === 'ja' ? ja : en),
     withEn: (x) => x,
     renderDepthBasis: () => {},
@@ -232,4 +234,99 @@ test('a word opened with a verified sense leads on that very meaning, a new visi
   assert.deepEqual(trusted({ details: [wrong] }), ['to push']);
   assert.equal(wordSenseLead({ id: '押す', sense }, '押す', 'おせ', [entry]), '');
   assert.deepEqual(show('押す').find('word-lead'), ['to push']);
+});
+
+test('the short English heading, quick look and search agree without changing a stored answer', () => {
+  const { learnerGlosses, resultGloss } = quick;
+  const { boxLeadGloss, slipWordDisplay, inlineGloss } = vm.runInNewContext(
+    corridorDeclarations('corridor.js', ['boxLeadGloss', 'slipWordDisplay']) +
+      corridorDeclarations('modules/dictionary.mjs', ['inlineGloss']) +
+      ';({boxLeadGloss, slipWordDisplay, inlineGloss})',
+    { D: { dict }, learnerGlosses },
+  );
+  const before = JSON.stringify(dict);
+  const cases = [
+    ['叔父さん', /younger brother/],
+    ['伯父さん', /older brother/],
+    ['小父さん', /outside the family/],
+    ['小母さん', /outside the family/],
+    ['～人', /nationality/],
+    ['～中', /throughout/],
+    ['～泊', /nights/],
+    ['～丁目', /neighborhood/],
+    ['清む', /clear/],
+    ['掛ける', /hang/],
+    ['殿', /formal/],
+    ['ごらんになる', /watch/],
+    ['もうすぐ', /soon/],
+  ];
+  for (const [id, expected] of cases) {
+    const word = dict[id];
+    const raw = Object.freeze({ head: id, ...word });
+    const shown = learnerGlosses(id, raw, dict);
+    assert.match(shown[0], expected, id);
+    assert.deepEqual(show(id, { rec: raw }).find('word-lead'), [shown[0]], id);
+    assert.deepEqual(show(id, { rec: raw, lang: 'ja' }).find('word-lead'), []);
+    assert.match(boxLeadGloss(raw), expected, id);
+    assert.match(inlineGloss(raw), expected, id);
+    assert.equal(slipWordDisplay(raw, { b: id }).m[0], shown[0]);
+    assert.equal(slipWordDisplay(raw, { b: id, te: [['one']] }), raw);
+    const hit = { t: 'word', core: true, w: id, id, r: word.r, g: word.m[0] };
+    assert.equal(resultGloss(Object.freeze(hit), dict), shown[0]);
+    for (const changed of [
+      { core: false },
+      { w: '別' },
+      { id: '別' },
+      { r: 'べつ' },
+      { seq: '100' },
+      { t: 'particle' },
+      { g: 'a different meaning' },
+      { matchedGloss: 'different' },
+    ]) {
+      const alt = { ...hit, ...changed };
+      assert.equal(resultGloss(alt, dict), alt.g);
+    }
+    for (const extra of [
+      { sense: { seq: '100', k: 0 } },
+      { seq: '100' },
+      { te: [['a']] },
+      { reading: 'べつ' },
+      { keptAnswer: true },
+      { readerChoice: true },
+    ])
+      assert.equal(learnerGlosses(id, raw, dict, extra), raw.m);
+    const saved = { ...raw, m: [...raw.m] };
+    assert.equal(learnerGlosses(id, saved, dict), saved.m);
+    assert.equal(slipWordDisplay(saved, { b: id }), saved);
+    assert.equal(learnerGlosses(id, { ...raw, seq: '100' }, dict), raw.m);
+    assert.equal(learnerGlosses(id, { ...raw, r: 'べつ' }, dict), raw.m);
+    const replaced = { ...raw, m: ['new dictionary text'] };
+    assert.equal(learnerGlosses(id, replaced, { [id]: replaced }), replaced.m);
+  }
+  assert.equal(learnerGlosses('人', dict.人, dict), dict.人.m);
+  assert.equal(learnerGlosses('中', dict.中, dict), dict.中.m);
+  assert.equal(JSON.stringify(dict), before);
+});
+
+test('the whole core has intact short English, including marked endings and split glosses', () => {
+  const changed = [];
+  for (const [id, word] of Object.entries(dict)) {
+    const shown = quick.learnerGlosses(id, word, dict);
+    if (shown === word.m) continue;
+    changed.push(id);
+    for (const text of shown) {
+      assert.equal(text.trim(), text);
+      assert.equal(text.split('(').length, text.split(')').length, id);
+      assert.match(text, /[a-z]/iu);
+      assert.doesNotMatch(text, /[~<>]|--/u);
+    }
+    assert.equal(new Set(shown).size, shown.length);
+  }
+  assert(changed.length >= 250);
+  for (const [id, word] of Object.entries(dict)) {
+    if (!word.m?.length) continue;
+    const [first] = quick.learnerGlosses(id, word, dict);
+    assert.equal(first.split('(').length, first.split(')').length, id);
+    assert.doesNotMatch(first, /~|^--/u, id);
+  }
 });
