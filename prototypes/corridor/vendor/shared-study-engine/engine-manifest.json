@@ -18,7 +18,7 @@
   },
   "source": {
     "repository": "nihongo-srs",
-    "commit": "f0900f4d01eb2bba8528b6c6fc9f494000bdc05b",
+    "commit": "af40a35ef1cada33cf4726446173b4b74224faba",
     "mode": "committed",
     "changedFiles": []
   },
@@ -68,8 +68,8 @@
     },
     {
       "path": "client/app/app.mjs",
-      "bytes": 369838,
-      "sha256": "0ff02cec9574a73c2939d82e60b6c63e53c2909b53c29ffb4fc174cc67be42e0"
+      "bytes": 376899,
+      "sha256": "a65fd44d34aa58e232bb28e11bf5189e5ba281e7484080a2516c8944dbf64886"
     },
     {
       "path": "client/app/audio-pack-admission.d.mts",
@@ -138,8 +138,8 @@
     },
     {
       "path": "client/app/card-audio.mjs",
-      "bytes": 17911,
-      "sha256": "f408c1975ece7e06966bb79cdc0fd0630f132ccfb5bb60acb56809515451745a"
+      "bytes": 20322,
+      "sha256": "ee6bd1b483951c13a96a9c7357c592919ad3375c592ce4a8836de61c69dd92b1"
     },
     {
       "path": "client/app/card-speak-route.mjs",
@@ -1463,8 +1463,8 @@
     },
     {
       "path": "client/app/prod-native-sync.mjs",
-      "bytes": 11599,
-      "sha256": "12c97e5245dd2c5af5606bbe04786002b6b2a1ec1312a8cffff8ef3a07c2d341"
+      "bytes": 12187,
+      "sha256": "de2917ecc97d6893d8e9cc487a975562c61ddf730aafb6e24cb48d18ba5b213a"
     },
     {
       "path": "client/app/provisional-cards.mjs",
@@ -1548,8 +1548,8 @@
     },
     {
       "path": "client/audio/speak-join.mjs",
-      "bytes": 1494,
-      "sha256": "835bfcd5c3dc5bb6252023d5b71ed4bcccd987aa802c43c0be54df01a4bb5b9c"
+      "bytes": 1559,
+      "sha256": "c11f6217f1f388248080a8e3febf1ab5352ab9dfa401ceec72a890a7f130b543"
     },
     {
       "path": "client/audio/speak-keys.mjs",
@@ -1573,13 +1573,13 @@
     },
     {
       "path": "client/audio/speech-player.mjs",
-      "bytes": 17472,
-      "sha256": "609d414d2b19c037c46dd68e4f469cb9df45e4719c712769c4f28100e4e864dd"
+      "bytes": 20384,
+      "sha256": "424c8407c5ca9840d25556692592ac46ebc50915e53fdc9a63466213ae50d3c5"
     },
     {
       "path": "client/audio/speech-queue.mjs",
-      "bytes": 8317,
-      "sha256": "ba8faccdc7046fc840c5263d4ec32b9d131761213cad5510741008db57ea8d7c"
+      "bytes": 8462,
+      "sha256": "bf936edc441d7bfaf143d560d089cac95c8931937ebeb8af4630150ed93cf3f1"
     },
     {
       "path": "client/audio/speech-text.mjs",
@@ -1832,5 +1832,5 @@
       "sha256": "adab18734248871867be9cf62fa25b58cce3f3f37a34a81e714b0b1b26e10dba"
     }
   ],
-  "closureSha256": "bf2ee447d9a0cdca3efeb7dbfd6a149a23612497e54df491fd32fc48053a51d9"
+  "closureSha256": "880560492239f73afe95cb73ab46084d604a253bc57e3880a4ecc1d5b8bc4365"
 }

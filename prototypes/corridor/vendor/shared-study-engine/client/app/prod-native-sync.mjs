@@ -131,17 +131,18 @@ export function createProdNativeSyncSession({transport, bridge, backend, store, 
       ...(actionError?{state:prefixState(actionError),error:actionError}:{}),
       ...(pairingUnknown?{state:'error',error:'authentication-required'}:{})};
   };
-  const synchronize = async () => {
+  const synchronize = async ({allowHidden = false} = {}) => {
     if (disposed) throw Error('native-sync-closed');
     if (!bridge.pairingEnabled) throw Error('pairing-disabled');
     if (!await transport.isPaired()) { verified = null; return status(); }
     await ensureVerified();
-    const result = await transport.sync();
+    const result = allowHidden ? await transport.sync({allowHidden: true}) : await transport.sync();
     if (disposed) throw Error('native-sync-closed');
     await backend.refresh();
     return result;
   };
-  const synchronizeWithPermits = () => syncWithPermits({synchronize, transport, store,
+  const synchronizeWithPermits = ({allowHidden = false} = {}) => syncWithPermits({
+    synchronize: () => synchronize({allowHidden}), transport, store,
     permitRequest:state=>prodNativePermitRequest(state, {now})});
   const observe=(result,error)=>{try{Promise.resolve(onSettled?.(result,error)).catch(()=>{});}catch{/* advisory only */}};
   function run(key, action) {
@@ -175,17 +176,24 @@ export function createProdNativeSyncSession({transport, bridge, backend, store, 
     }
     return synchronizeWithPermits();
   };
-  const sync = ({interactive=false}={}) => {
+  const sync = ({interactive=false, allowHidden=false}={}) => {
     if(disposed)return Promise.reject(Error('native-sync-closed'));
     // A user gesture must not disappear into an already running quiet attempt.
     // Queue exactly one explicit attempt after it; later callers join that work.
     if(interactiveFlight)return interactiveFlight;
-    if(interactive!==true)return run('sync',synchronizeWithPermits);
+    if(interactive!==true)return run('sync',()=>synchronizeWithPermits({allowHidden}));
     if(flight&&flight.key!=='sync')return Promise.reject(Error('native-sync-busy'));
     const previous=flight?.promise;
     interactiveFlight=(previous?previous.catch(()=>{}).then(()=>run('sync',interactiveSync)):run('sync',interactiveSync))
       .finally(()=>{interactiveFlight=null;});
     return interactiveFlight;
+  };
+  const flushOnClose = async () => {
+    if (disposed || !bridge.pairingEnabled || !enabled) return false;
+    if (flight) { try { await flight.promise; } catch { /* report via status */ } }
+    if (disposed || !enabled) return false;
+    if (!await transport.isPaired()) return false;
+    return typeof transport.flushOnClose === 'function' ? transport.flushOnClose() : false;
   };
   return Object.freeze({status,pairingEnabled:bridge.pairingEnabled,
     pairThisMac:()=>run('pair-mac',async()=>{
@@ -210,6 +218,7 @@ export function createProdNativeSyncSession({transport, bridge, backend, store, 
       await transport.issueDeviceCode(...(installation === undefined ? [] : [installation]));
     }),
     sync,
+    flushOnClose,
     reserve:sync,
     dispose(){disposed=true;transport.dispose();}});
 }

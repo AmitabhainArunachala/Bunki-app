@@ -326,3 +326,58 @@ test('PWA refresh replaces four import records and keeps every engine and host b
   assert.equal(mixtures.size, 15);
   assert.ok(mixtures.has(raw(css.changes)));
 });
+
+test('the joined voice and Mac sync import names every file it replaced, and no older file passes beside it', () => {
+  const read = (name) => readFileSync(new URL('fixtures/' + name, import.meta.url));
+  const active = read('shared-study-voice-20261217.json');
+  assert.equal(digest(active), '61b9f9244ee7862a3f5b0d06b50110e0c35e3c9d67c4f549b40022186f99b32b');
+  const pwa = JSON.parse(read('shared-study-pwa-20261217.json'));
+  const voice = JSON.parse(active);
+  assert.equal(voice.anchor, pwa.anchor);
+  assert.equal(voice.sourceCommit, 'af40a35ef1cada33cf4726446173b4b74224faba');
+  const prior = new Map(pwa.changes.map((row) => [row.path, row]));
+  const changed = voice.changes.filter((row) => prior.get(row.path)?.after !== row.after);
+  assert.deepEqual(
+    changed.map((row) => row.path),
+    [
+      'prototypes/corridor/contracts/learner-state/w4-engine-shape.json',
+      'prototypes/corridor/vendor/shared-study-engine/client/app/app.mjs',
+      'prototypes/corridor/vendor/shared-study-engine/client/app/card-audio.mjs',
+      'prototypes/corridor/vendor/shared-study-engine/client/app/prod-native-sync.mjs',
+      'prototypes/corridor/vendor/shared-study-engine/client/audio/speak-join.mjs',
+      'prototypes/corridor/vendor/shared-study-engine/client/audio/speech-player.mjs',
+      'prototypes/corridor/vendor/shared-study-engine/client/audio/speech-queue.mjs',
+      'prototypes/corridor/vendor/shared-study-engine/engine-manifest.json',
+      'scripts/shared-study-pin.json',
+      'scripts/shared-study-release.json',
+    ],
+  );
+  const raw = (rows) =>
+    rows
+      .map((row) => ':100644 100644 ' + row.before + ' ' + row.after + ' M\t' + row.path + '\n')
+      .join('');
+  const good = raw(voice.changes);
+  const tree = voice.changes
+    .map((row) => '100644 blob ' + row.before + '\t' + row.path + '\0')
+    .join('');
+  const check = (work, index) =>
+    assertStudySuccessor({
+      changes: voice.changes,
+      tree,
+      work,
+      index,
+      others: '',
+      read: () => assert.fail('unexpected byte read'),
+    });
+  // each replaced file put back to what it was before this import (or left out, when it was untouched)
+  for (const row of changed) {
+    const old = raw(
+      voice.changes.flatMap((r) =>
+        r.path !== row.path ? [r] : prior.has(r.path) ? [prior.get(r.path)] : [],
+      ),
+    );
+    assert.throws(() => check(good, old), /index differs/);
+    assert.throws(() => check(old, good), /working tree differs/);
+  }
+  assert.throws(() => check(raw(pwa.changes), raw(pwa.changes)), /index differs/);
+});

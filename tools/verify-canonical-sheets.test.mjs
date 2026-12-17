@@ -2125,7 +2125,7 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
     expect(prior.anchor).toBe(historical);
     expect(prior.changes).toHaveLength(12);
 
-    // Keep the CSS approval immutable. Only the matched PWA import may be active.
+    // Keep the CSS approval immutable. The PWA approval stays on record too.
     const cssBytes = readFileSync(join(REPO, 'tools/fixtures/shared-study-css-20261217.json'));
     expect(createHash('sha256').update(cssBytes).digest('hex')).toBe(
       'd956d8671c7b9e61242dc2de7fc3d8d75e8213e7eff3b367be886c5cbcabaa21',
@@ -2138,9 +2138,16 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
     expect(createHash('sha256').update(pwaBytes).digest('hex')).toBe(
       'b3ba6d3fb08552c70ee9fbefdb8019c47c63dff07d16d468972a528116a1d40a',
     );
-    const review = JSON.parse(pwaBytes);
+    expect(JSON.parse(pwaBytes).anchor).toBe(historical);
+
+    // The voice and Mac sync import (one export, 2026-12-17) is the active approval.
+    const voiceBytes = readFileSync(join(REPO, 'tools/fixtures/shared-study-voice-20261217.json'));
+    expect(createHash('sha256').update(voiceBytes).digest('hex')).toBe(
+      '61b9f9244ee7862a3f5b0d06b50110e0c35e3c9d67c4f549b40022186f99b32b',
+    );
+    const review = JSON.parse(voiceBytes);
     expect(review.anchor).toBe(historical);
-    expect(review.changes).toHaveLength(13);
+    expect(review.changes).toHaveLength(17);
     const currentPin = JSON.parse(
       readFileSync(join(REPO, 'scripts/shared-study-pin.json'), 'utf8'),
     );

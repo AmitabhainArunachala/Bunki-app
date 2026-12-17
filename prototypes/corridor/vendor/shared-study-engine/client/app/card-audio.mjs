@@ -231,17 +231,69 @@ export function wholePassagePlan(entry, session, bridge) {
 }
 
 // One gate per press. Normally the opener releases the rest of the queue's window.
-// A manual passage waits for each preceding request so a later refusal also ends the asks.
+// A manual passage asks one sentence ahead, and only once the one before it really sounds (`sounded`) and all of its
+// recording is here: a read paused before its first sound asks for nothing more, and a refusal also ends the asks.
+// While the read is held (`hold`, until `go`) nothing new is asked either.
 export function openingSentence({serial = false} = {}) {
-  let gate;
-  return (index, signal, ask) => {
+  let gate, held = false, waiting = [];
+  const heard = new Map();
+  const sound = index => {
+    if (!heard.has(index)) heard.set(index, Promise.withResolvers());
+    return heard.get(index);
+  };
+  const request = (index, signal, ask) => {
     const ready = index === 0 ? Promise.resolve() : gate;
     const clip = ready.then(() => {
       if (signal.aborted) throw new Error('stopped');
       return ask();
     });
-    if (index === 0 || serial) gate = clip;
+    if (serial) gate = clip.then(async whole => {
+      await whole?.whole;
+      await sound(index).promise;
+      while (held) await new Promise(resolve => waiting.push(resolve));
+    });
+    else if (index === 0) gate = clip;
+    gate.catch(() => {});
     return clip;
+  };
+  request.sounded = index => { if (serial) sound(index).resolve(); };
+  request.hold = () => { held = true; };
+  request.go = () => { held = false; for (const resolve of waiting.splice(0)) resolve(); };
+  return request;
+}
+
+/** No gate: every ask goes out as the queue makes it. */
+openingSentence.plain = Object.assign((index, signal, ask) => ask(), {sounded() {}, hold() {}, go() {}});
+
+/** `player` for a queue whose clips may still be arriving ({stream, whole}). Such a clip is heard once as it arrives; saying
+ * it again waits for its whole, and nothing sounds late: a stop or another clip ends that wait, a pause holds it until the
+ * resume. Its end counts only once its whole is here: a recording that never became whole is a lost connection, whatever
+ * was heard of it. */
+export function wholePlayer(player) {
+  let turn = null, held = false, release = null;
+  const letGo = () => { release?.(); release = null; };
+  const wholeOf = clip => clip.whole.catch(error => {
+    throw Object.assign(new Error('network-failed'),
+      {name: 'NetworkError', code: error?.code ?? 'network-failed', interrupted: true});
+  });
+  return {
+    ...player,
+    stop() { turn = null; letGo(); player.stop(); },
+    pause() { held = true; player.pause(); },
+    resume() { held = false; letGo(); player.resume(); },
+    async play(clip, rate, hooks) {
+      const mine = turn = {};
+      held = false;
+      letGo();
+      if (clip.stream?.locked) {
+        clip = await wholeOf(clip);
+        while (held && turn === mine) await new Promise(resolve => { release = resolve; });
+        if (turn !== mine) return 'stopped';
+      }
+      const outcome = await player.play(clip, rate, hooks);
+      if (outcome === 'ended' && clip.whole) await wholeOf(clip);
+      return outcome;
+    },
   };
 }
 
