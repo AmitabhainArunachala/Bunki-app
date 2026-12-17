@@ -1,0 +1,1537 @@
+#bunki-sky .bunki-kyoto-wrap {
+  --bg-void: #020711;
+  --aizome-deep: #07182F;
+  --rain-indigo: #0D2748;
+  --ink-ivory: #E5DFD0;
+  --ink-silver: #7991AE;
+  --gold: #D5B45F;
+  --gold-bright: #F0D58D;
+  --shu: #C74735;
+  --shu-deep: #8F2D1E;
+  --opal: #5799A0;
+  --rokusho: #3D8873;
+  --hairline: rgba(229, 223, 208, 0.11);
+  --hairline-gold: rgba(213, 180, 95, 0.30);
+  --veil: rgba(4, 11, 24, 0.78);
+  --serif: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif;
+  --brush: "Yuji Syuku", "Shippori Mincho B1", "Hiragino Mincho ProN", serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+}
+
+#bunki-sky .bunki-kyoto-wrap * { box-sizing: border-box; margin: 0; padding: 0; }
+#bunki-sky .bunki-kyoto-wrap {
+  width: 100%; height: 100%; overflow: hidden;
+  background: var(--bg-void);
+  color: var(--ink-ivory);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  touch-action: none;
+}
+
+#bunki-sky .bunki-kyoto-wrap #gl-canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  display: block; cursor: grab;
+}
+#bunki-sky .bunki-kyoto-wrap #gl-canvas.is-dragging { cursor: grabbing; }
+#bunki-sky .bunki-kyoto-wrap #gl-canvas.is-pointer { cursor: pointer; }
+
+#bunki-sky .bunki-kyoto-wrap #world-overlay {
+  position: absolute; inset: 0; pointer-events: none; z-index: 8;
+  overflow: hidden;
+}
+
+#bunki-sky .bunki-kyoto-wrap .cinema-vignette {
+  position: absolute; inset: 0; pointer-events: none; z-index: 6;
+  background:
+    linear-gradient(180deg, rgba(2, 4, 10, 0.72) 0%, transparent 11%, transparent 88%, rgba(2, 4, 10, 0.78) 100%),
+    radial-gradient(ellipse at 50% 48%, transparent 56%, rgba(2, 4, 10, 0.54) 100%);
+}
+
+/* Right-Edge Quiet Vertical Altitude Rail (Alley -> Crossing -> Rooftops -> Night Sky) */
+#bunki-sky .bunki-kyoto-wrap .alt-rail {
+  position: absolute; right: 24px; top: 50%; transform: translateY(-50%); z-index: 38;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 5px;
+  transition: opacity 220ms ease, visibility 220ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .alt-rail.is-dim { opacity: 0; visibility: hidden; pointer-events: none; }
+#bunki-sky .bunki-kyoto-wrap .alt-line {
+  width: 1px; height: 22px; margin-right: 11px;
+  background: linear-gradient(180deg, rgba(232, 222, 200, 0.06), rgba(201, 167, 96, 0.34), rgba(232, 222, 200, 0.06));
+}
+
+/* Left-Edge Interactive 35mm Optical Rack-Focus Plane Scrubber inside Depth Corridors! */
+#bunki-sky .bunki-kyoto-wrap .depth-focus-rail {
+  position: absolute; left: 26px; top: 50%; transform: translateY(-50%); z-index: 38;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+  padding-left: 12px;
+  border-left: 1px solid rgba(201, 167, 96, 0.20);
+  animation: kyoto-fwStageIn 260ms ease-out;
+}
+#bunki-sky .bunki-kyoto-wrap .df-hdr {
+  font-size: 8.5px; letter-spacing: 0.24em; text-transform: uppercase;
+  color: rgba(234, 228, 215, 0.36); margin-bottom: 2px;
+}
+#bunki-sky .bunki-kyoto-wrap .df-btn {
+  display: inline-flex; align-items: baseline; gap: 8px;
+  background: none; border: none; padding: 3px 0;
+  color: rgba(234, 228, 215, 0.44);
+  font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;
+  cursor: pointer; transition: color 160ms ease, transform 160ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .df-btn:hover { color: rgba(234, 228, 215, 0.90); transform: translateX(3px); }
+#bunki-sky .bunki-kyoto-wrap .df-btn.is-active { color: var(--gold-bright); font-weight: 500; }
+#bunki-sky .bunki-kyoto-wrap .df-btn::before {
+  content: ""; width: 6px; height: 1px; background: rgba(201, 167, 96, 0.25);
+  transition: width 160ms ease, background 160ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .df-btn.is-active::before { width: 16px; background: var(--gold); }
+#bunki-sky .bunki-kyoto-wrap .df-cnt { font-size: 9px; opacity: 0.5; letter-spacing: 0.06em; }
+
+/* Subtle Street Sign Furigana Overlay (toggled cleanly via R / ふりがな) */
+#bunki-sky .bunki-kyoto-wrap .street-reading-tag {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  display: inline-flex; align-items: baseline; gap: 6px;
+  padding: 2px 7px;
+  background: rgba(3, 5, 11, 0.78);
+  border-bottom: 1px solid rgba(201, 167, 96, 0.38);
+  white-space: nowrap;
+  font-size: 10px; letter-spacing: 0.06em;
+  color: var(--gold-bright);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+}
+#bunki-sky .bunki-kyoto-wrap .street-reading-tag em {
+  font-style: normal; font-size: 9.5px;
+  color: rgba(234, 228, 215, 0.72);
+}
+
+/* V12 Kyoto City Exploration Waypoint & Guided Stroll Dock (auto-hides in Sky!) */
+#bunki-sky .bunki-kyoto-wrap .city-nav-dock {
+  position: absolute; left: 22px; bottom: 44px; z-index: 36;
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 5px 10px;
+  background: rgba(4, 10, 22, 0.72);
+  border: 1px solid rgba(213, 180, 95, 0.22);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-radius: 3px;
+  transition: opacity 260ms ease, transform 260ms ease, visibility 260ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .city-nav-dock.is-hidden {
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transform: translateY(8px);
+}
+#bunki-sky .bunki-kyoto-wrap .city-nav-sep {
+  width: 1px; height: 14px; margin: 0 4px;
+  background: rgba(213, 180, 95, 0.22);
+}
+#bunki-sky .bunki-kyoto-wrap .city-nav-btn {
+  background: none; border: none;
+  padding: 4px 7px; border-radius: 2px;
+  color: rgba(232, 224, 206, 0.66);
+  font-size: 11px; letter-spacing: 0.04em;
+  cursor: pointer; white-space: nowrap;
+  transition: color 150ms ease, background 150ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .city-nav-btn:hover { color: var(--ink-ivory); background: rgba(213, 180, 95, 0.12); }
+#bunki-sky .bunki-kyoto-wrap .city-nav-btn.is-active { color: var(--gold-bright); background: rgba(213, 180, 95, 0.16); }
+#bunki-sky .bunki-kyoto-wrap .city-nav-btn.is-stroll { color: var(--gold-bright); font-weight: 500; }
+#bunki-sky .bunki-kyoto-wrap .city-nav-btn.is-stroll.is-active { color: #050a14; background: var(--gold-bright); }
+#bunki-sky .bunki-kyoto-wrap .city-nav-btn.is-sky { color: #9ec4ea; }
+#bunki-sky .bunki-kyoto-wrap .city-nav-btn.is-sky:hover { color: #d8ecff; }
+#bunki-sky .bunki-kyoto-wrap #btn-sign-lift[hidden] { display: none; }
+#bunki-sky .bunki-kyoto-wrap #btn-sign-lift {
+  color: var(--ink-ivory);
+  font-family: var(--serif);
+  font-size: 18px; line-height: 1;
+  min-width: 18px; min-height: 18px;
+  border-bottom: 1px solid var(--hairline-gold);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95);
+}
+#bunki-sky .bunki-kyoto-wrap #btn-sign-lift:hover { color: var(--gold-bright); background: rgba(213, 180, 95, 0.12); }
+#bunki-sky .bunki-kyoto-wrap .is-lifting-ink #world-overlay { opacity: 0; pointer-events: none; }
+#bunki-sky .bunki-kyoto-wrap .is-lifting-ink #living-sentence-bar,
+#bunki-sky .bunki-kyoto-wrap .is-lifting-ink #prox-cta { opacity: 0; pointer-events: none; }
+
+/* V12 Living 3D Fractal Galaxy Related Word Satellites (orbiting kanji right in 3D space!) */
+#bunki-sky .bunki-kyoto-wrap .sat-word-chip {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  display: inline-flex; flex-direction: column; align-items: flex-start;
+  padding: 5px 10px 4px;
+  border-radius: 3px;
+  background: rgba(4, 10, 22, 0.86);
+  border: 1px solid rgba(232, 198, 120, 0.34);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 244, 214, 0.08);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer; white-space: nowrap;
+  transition: transform 150ms ease, border-color 150ms ease, background 150ms ease;
+  z-index: 28;
+}
+#bunki-sky .bunki-kyoto-wrap .sat-word-chip.is-core {
+  border-color: rgba(240, 213, 141, 0.62);
+  background: rgba(8, 18, 36, 0.90);
+}
+#bunki-sky .bunki-kyoto-wrap .sat-word-chip:hover {
+  transform: translate(-50%, -50%) scale(1.12);
+  border-color: var(--gold-bright);
+  background: rgba(14, 28, 52, 0.96);
+  z-index: 48;
+}
+#bunki-sky .bunki-kyoto-wrap .sat-w-top {
+  display: inline-flex; align-items: baseline; gap: 6px;
+}
+#bunki-sky .bunki-kyoto-wrap .sat-w-ja {
+  font-family: var(--serif); font-size: 14.5px; font-weight: 500;
+  color: #f7f2e4; line-height: 1.15;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+}
+#bunki-sky .bunki-kyoto-wrap .sat-word-chip.is-core .sat-w-ja { font-size: 16.5px; color: #fff6df; }
+#bunki-sky .bunki-kyoto-wrap .sat-w-rd {
+  font-size: 10.5px; color: rgba(240, 213, 141, 0.82);
+}
+#bunki-sky .bunki-kyoto-wrap .sat-w-en {
+  font-size: 9.5px; color: rgba(204, 220, 238, 0.86);
+  letter-spacing: 0.03em; margin-top: 1px;
+  max-width: 145px; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* Magnetic Golden Sky-Particle Hover Reticle */
+#bunki-sky .bunki-kyoto-wrap .star-reticle {
+  position: absolute;
+  width: 34px; height: 34px;
+  margin-left: -17px; margin-top: -17px;
+  border-radius: 50%;
+  border: 1px solid rgba(240, 213, 141, 0.72);
+  box-shadow: 0 0 18px rgba(240, 213, 141, 0.35), inset 0 0 10px rgba(240, 213, 141, 0.20);
+  pointer-events: none;
+  z-index: 22;
+  transition: left 70ms linear, top 70ms linear, opacity 140ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .star-reticle.is-hidden { opacity: 0; }
+
+#bunki-sky .bunki-kyoto-wrap .fw-okuri { font-size: 0.84em; opacity: 0.66; }
+#bunki-sky .bunki-kyoto-wrap .fw-pill-btn.is-known { color: var(--gold-bright); border-bottom-color: var(--gold); }
+#bunki-sky .bunki-kyoto-wrap .alt-btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  background: none; border: none; padding: 4px 0;
+  color: rgba(234, 228, 215, 0.44);
+  cursor: pointer; transition: color 180ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .alt-btn:hover { color: rgba(234, 228, 215, 0.90); }
+#bunki-sky .bunki-kyoto-wrap .alt-btn.is-active { color: var(--gold-bright); }
+#bunki-sky .bunki-kyoto-wrap .alt-lbl {
+  font-size: 9.5px; letter-spacing: 0.18em; text-transform: uppercase;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.95);
+}
+#bunki-sky .bunki-kyoto-wrap .alt-kanji {
+  width: 24px; height: 24px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--serif); font-size: 13px;
+  border: 1px solid rgba(232, 222, 200, 0.16);
+  border-radius: 50%;
+  background: rgba(4, 7, 15, 0.54);
+  transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .alt-btn.is-active .alt-kanji {
+  border-color: var(--gold);
+  background: rgba(201, 167, 96, 0.14);
+  box-shadow: 0 0 18px rgba(201, 167, 96, 0.24);
+}
+
+/* =========================================================================
+   ARCHITECTURAL HAIRLINE CHROME (ZERO CHUNKY SAAS GLASS PILLS!)
+   ========================================================================= */
+#bunki-sky .bunki-kyoto-wrap .hud-top {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 45;
+  height: 46px; padding: 0 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: linear-gradient(180deg, rgba(2, 7, 17, 0.88) 0%, rgba(2, 7, 17, 0.44) 72%, transparent 100%);
+  border-bottom: 1px solid rgba(229, 223, 208, 0.07);
+  pointer-events: none;
+}
+#bunki-sky .bunki-kyoto-wrap .hud-top > * { pointer-events: auto; }
+
+#bunki-sky .bunki-kyoto-wrap .hud-crumb {
+  display: inline-flex; align-items: center; gap: 5px;
+  white-space: nowrap; flex-shrink: 0;
+  font-size: 11.5px; letter-spacing: 0.04em; color: rgba(229, 223, 208, 0.66);
+}
+#bunki-sky .bunki-kyoto-wrap .crumb-btn {
+  background: none; border: none; color: inherit; font: inherit;
+  cursor: pointer; padding: 2px 3px;
+  transition: color 150ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .crumb-btn:hover { color: var(--gold-bright); }
+#bunki-sky .bunki-kyoto-wrap .crumb-btn.is-current { color: var(--ink-ivory); font-weight: 500; }
+#bunki-sky .bunki-kyoto-wrap .crumb-sep { opacity: 0.28; font-size: 10px; }
+
+/* Minimal Hairline Search */
+#bunki-sky .bunki-kyoto-wrap .hud-search-wrap {
+  position: relative;
+  flex: 0 1 250px; min-width: 145px;
+  display: flex; align-items: center;
+  border-bottom: 1px solid rgba(229, 223, 208, 0.16);
+  padding: 0 4px;
+  height: 28px;
+  transition: border-color 180ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .hud-search-wrap:focus-within { border-bottom-color: var(--gold); }
+#bunki-sky .bunki-kyoto-wrap .search-ico { font-size: 12px; color: rgba(234, 228, 215, 0.36); margin-right: 7px; }
+#bunki-sky .bunki-kyoto-wrap #search-input {
+  flex: 1; min-width: 0; background: none; border: none; outline: none;
+  color: var(--ink-ivory); font-size: 11.5px; letter-spacing: 0.02em; font-family: var(--sans);
+}
+#bunki-sky .bunki-kyoto-wrap #search-input::placeholder { color: rgba(234, 228, 215, 0.34); }
+#bunki-sky .bunki-kyoto-wrap .search-kbd {
+  font-size: 9.5px; color: rgba(234, 228, 215, 0.35);
+  border: 1px solid rgba(232, 222, 200, 0.12); border-radius: 3px;
+  padding: 0 4px; font-family: var(--sans);
+}
+#bunki-sky .bunki-kyoto-wrap .search-drop {
+  position: absolute; top: calc(100% + 10px); left: -10px; right: -10px;
+  background: rgba(4, 6, 13, 0.96);
+  border: 1px solid var(--hairline-gold);
+  border-radius: 4px; padding: 4px;
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.86);
+  max-height: 390px; overflow-y: auto;
+}
+#bunki-sky .bunki-kyoto-wrap .search-row {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: none; border: none; color: var(--ink-ivory); text-align: left;
+  padding: 7px 10px; border-radius: 2px; cursor: pointer;
+  transition: background 120ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .search-row:hover { background: rgba(201, 167, 96, 0.12); }
+#bunki-sky .bunki-kyoto-wrap .search-row-l { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+#bunki-sky .bunki-kyoto-wrap .search-glyph { font-family: var(--serif); font-size: 19px; color: var(--ink-ivory); line-height: 1; }
+#bunki-sky .bunki-kyoto-wrap .search-glyph.is-word { font-size: 15px; color: var(--gold-bright); }
+#bunki-sky .bunki-kyoto-wrap .search-glyph.is-part { font-size: 18px; color: var(--shu); }
+#bunki-sky .bunki-kyoto-wrap .search-glyph.is-gram { font-size: 14px; color: var(--opal); }
+#bunki-sky .bunki-kyoto-wrap .search-rd { font-size: 11px; color: var(--gold); white-space: nowrap; }
+#bunki-sky .bunki-kyoto-wrap .search-mean { font-size: 11.5px; color: rgba(234, 228, 215, 0.60); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#bunki-sky .bunki-kyoto-wrap .search-badge {
+  font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: rgba(234, 228, 215, 0.45); flex-shrink: 0;
+}
+
+/* Right Hairline Controls (NO rounded bubbles — engraved watch-rail tabs!) */
+#bunki-sky .bunki-kyoto-wrap .hud-right { display: flex; align-items: center; gap: 9px; flex-shrink: 0; }
+#bunki-sky .bunki-kyoto-wrap .seg-pill {
+  display: inline-flex; align-items: center; gap: 1px;
+  padding-right: 8px;
+  border-right: 1px solid rgba(229, 223, 208, 0.10);
+}
+#bunki-sky .bunki-kyoto-wrap .seg-pill:last-of-type { border-right: none; padding-right: 0; }
+#bunki-sky .bunki-kyoto-wrap .seg-btn {
+  position: relative;
+  background: none; border: none; color: rgba(234, 228, 215, 0.48);
+  font-size: 11px; letter-spacing: 0.05em; font-weight: 400;
+  padding: 5px 7px; cursor: pointer; text-decoration: none; white-space: nowrap;
+  transition: color 150ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .seg-btn:hover { color: var(--ink-ivory); }
+#bunki-sky .bunki-kyoto-wrap .seg-btn.is-active { color: var(--gold-bright); font-weight: 500; }
+#bunki-sky .bunki-kyoto-wrap .seg-btn.is-active::after {
+  content: ""; position: absolute; left: 7px; right: 7px; bottom: 0; height: 1px;
+  background: var(--gold);
+}
+#bunki-sky .bunki-kyoto-wrap .icon-pill {
+  background: none; border: none;
+  color: rgba(234, 228, 215, 0.56); font-size: 11px; letter-spacing: 0.05em;
+  padding: 4px 4px; cursor: pointer; white-space: nowrap;
+  transition: color 150ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .icon-pill:hover, #bunki-sky .bunki-kyoto-wrap .icon-pill.is-active { color: var(--gold-bright); }
+#bunki-sky .bunki-kyoto-wrap .icon-pill.is-gram-pill { color: rgba(120, 184, 174, 0.84); }
+#bunki-sky .bunki-kyoto-wrap .icon-pill.is-gram-pill:hover { color: #a7dfd6; }
+
+/* =========================================================================
+   ENGRAVED CELESTIAL TYPOGRAPHY ON CANVAS (ZERO BOXES, ZERO PILLS!)
+   ========================================================================= */
+
+/* 8 Brush-Calligraphy Realm Territory Emblems (V10 High-Contrast Mineral Ink — NO pill box!) */
+#bunki-sky .bunki-kyoto-wrap .realm-arm-badge {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  display: inline-flex; align-items: baseline; gap: 10px;
+  padding: 4px 8px;
+  background: none; border: none;
+  cursor: pointer; white-space: nowrap;
+  transition: transform 180ms ease, opacity 180ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .realm-arm-badge::after {
+  content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 1.5px;
+  background: linear-gradient(90deg, var(--realm-accent, var(--gold)), rgba(213, 180, 95, 0.10));
+  transition: background 180ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .realm-arm-badge:hover { transform: translate(-50%, -50%) scale(1.07); z-index: 42; }
+#bunki-sky .bunki-kyoto-wrap .realm-arm-badge:hover::after { background: linear-gradient(90deg, var(--shu), var(--gold-bright)); }
+#bunki-sky .bunki-kyoto-wrap .realm-arm-ch {
+  font-family: var(--brush); font-size: 30px; line-height: 1;
+  color: var(--realm-accent, var(--gold-bright));
+  text-shadow: 0 0 2px #020711, 0 2px 10px rgba(2, 7, 17, 0.98), 0 0 20px rgba(2, 7, 17, 0.90);
+}
+#bunki-sky .bunki-kyoto-wrap .realm-arm-txt { display: flex; flex-direction: column; text-align: left; }
+#bunki-sky .bunki-kyoto-wrap .realm-arm-en {
+  font-size: 11px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--ink-ivory);
+  text-shadow: 0 0 2px #020711, 0 1px 8px rgba(2, 7, 17, 0.98);
+}
+#bunki-sky .bunki-kyoto-wrap .realm-arm-sub {
+  font-size: 9px; color: rgba(240, 213, 141, 0.80); letter-spacing: 0.12em;
+  text-transform: uppercase; margin-top: 1px;
+  text-shadow: 0 1px 6px rgba(2, 7, 17, 0.98);
+}
+
+/* 24 Major & Close-Range Bilingual Constellation Titles (V10 >=4.5:1 contrast, clean single-row placard BELOW calligraphy!) */
+#bunki-sky .bunki-kyoto-wrap .const-badge {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  display: inline-flex; align-items: center;
+  background: none; border: none; padding: 2px 6px;
+  cursor: pointer; text-align: center; white-space: nowrap;
+  transition: transform 160ms ease, opacity 160ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .const-badge:hover, #bunki-sky .bunki-kyoto-wrap .const-badge.is-hovered { transform: translate(-50%, -50%) scale(1.09); z-index: 44; opacity: 1 !important; }
+#bunki-sky .bunki-kyoto-wrap .const-badge:hover .const-badge-ch, #bunki-sky .bunki-kyoto-wrap .const-badge.is-hovered .const-badge-ch { color: #fff8e6; }
+#bunki-sky .bunki-kyoto-wrap .const-badge-row {
+  display: inline-flex; align-items: baseline; gap: 6px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid rgba(213, 180, 95, 0.16);
+}
+#bunki-sky .bunki-kyoto-wrap .const-badge.is-major .const-badge-row {
+  border-bottom-color: color-mix(in srgb, var(--const-accent, var(--gold)) 52%, transparent);
+}
+#bunki-sky .bunki-kyoto-wrap .const-badge-ch {
+  font-family: var(--brush); font-weight: 400; font-size: 20px; line-height: 1.0;
+  color: var(--ink-ivory);
+  text-shadow:
+    -1.5px -1.5px 2px rgba(2, 7, 17, 0.98),
+     1.5px -1.5px 2px rgba(2, 7, 17, 0.98),
+    -1.5px  1.5px 2px rgba(2, 7, 17, 0.98),
+     1.5px  1.5px 2px rgba(2, 7, 17, 0.98),
+     0 2px 10px rgba(2, 7, 17, 0.96);
+}
+#bunki-sky .bunki-kyoto-wrap .const-badge.is-major .const-badge-ch {
+  font-size: 23px;
+  color: var(--gold-bright);
+  text-shadow:
+    -1.5px -1.5px 2.5px rgba(2, 7, 17, 0.98),
+     1.5px -1.5px 2.5px rgba(2, 7, 17, 0.98),
+    -1.5px  1.5px 2.5px rgba(2, 7, 17, 0.98),
+     1.5px  1.5px 2.5px rgba(2, 7, 17, 0.98),
+     0 0 14px rgba(213, 180, 95, 0.34);
+}
+#bunki-sky .bunki-kyoto-wrap .const-badge-en {
+  font-size: 12px; font-weight: 600; letter-spacing: 0.11em; text-transform: uppercase;
+  color: rgba(242, 237, 224, 0.96);
+  text-shadow:
+    -1.2px -1.2px 2px rgba(2, 7, 17, 0.98),
+     1.2px -1.2px 2px rgba(2, 7, 17, 0.98),
+    -1.2px  1.2px 2px rgba(2, 7, 17, 0.98),
+     1.2px  1.2px 2px rgba(2, 7, 17, 0.98);
+}
+#bunki-sky .bunki-kyoto-wrap .const-badge-ja {
+  font-family: var(--serif); font-size: 11px; letter-spacing: 0.04em;
+  color: var(--const-accent, var(--gold));
+  text-shadow:
+    -1px -1px 2px rgba(2, 7, 17, 0.98),
+     1px -1px 2px rgba(2, 7, 17, 0.98),
+    -1px  1px 2px rgba(2, 7, 17, 0.98),
+     1px  1px 2px rgba(2, 7, 17, 0.98);
+}
+#bunki-sky .bunki-kyoto-wrap .const-badge-cnt {
+  font-size: 10px; color: rgba(229, 223, 208, 0.68);
+  text-shadow: 0 1px 4px rgba(2, 7, 17, 0.98);
+}
+
+/* Sound Mode Phonetic Cluster Headers (Mend #9) */
+#bunki-sky .bunki-kyoto-wrap .sound-cluster-badge {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  display: inline-flex; align-items: baseline; gap: 6px;
+  padding: 2px 7px;
+  border-bottom: 1px solid rgba(87, 153, 160, 0.45);
+  white-space: nowrap;
+  text-shadow: 0 1px 8px rgba(2, 7, 17, 0.98);
+}
+#bunki-sky .bunki-kyoto-wrap .sound-cluster-badge b { font-family: var(--brush); font-size: 20px; color: var(--gold-bright); font-weight: 400; }
+#bunki-sky .bunki-kyoto-wrap .sound-cluster-badge span { font-family: var(--serif); font-size: 12px; color: #a7d9d4; letter-spacing: 0.08em; }
+#bunki-sky .bunki-kyoto-wrap .sound-cluster-badge em { font-style: normal; font-size: 9.5px; color: rgba(229, 223, 208, 0.54); }
+
+/* Active Zone Command Rail (Refined Minimal Horizontal Strip — NO bulky dark capsule!) */
+#bunki-sky .bunki-kyoto-wrap .zone-bar {
+  position: absolute; top: 54px; left: 50%; transform: translateX(-50%); z-index: 36;
+  display: inline-flex; align-items: center; gap: 18px;
+  padding: 6px 18px;
+  background: rgba(3, 5, 11, 0.78);
+  border-top: 1px solid rgba(201, 167, 96, 0.24);
+  border-bottom: 1px solid rgba(232, 222, 200, 0.08);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  animation: kyoto-fwStageIn 240ms ease-out;
+  white-space: nowrap;
+}
+#bunki-sky .bunki-kyoto-wrap .zb-title { display: inline-flex; align-items: baseline; gap: 8px; font-size: 12px; color: var(--ink-ivory); }
+#bunki-sky .bunki-kyoto-wrap .zb-seal {
+  font-family: var(--brush); font-size: 20px; color: var(--shu); line-height: 1;
+}
+#bunki-sky .bunki-kyoto-wrap .zb-title strong { font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; font-size: 10.5px; color: var(--gold-bright); }
+#bunki-sky .bunki-kyoto-wrap .zb-title span { font-size: 10.5px; color: rgba(234, 228, 215, 0.48); }
+
+#bunki-sky .bunki-kyoto-wrap .zb-seg {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 0 12px;
+  border-left: 1px solid var(--hairline);
+  border-right: 1px solid var(--hairline);
+}
+#bunki-sky .bunki-kyoto-wrap .zb-btn {
+  position: relative;
+  background: none; border: none; color: rgba(234, 228, 215, 0.52);
+  font-size: 10.5px; letter-spacing: 0.08em; padding: 4px 8px;
+  cursor: pointer; transition: color 140ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .zb-btn:hover { color: var(--ink-ivory); }
+#bunki-sky .bunki-kyoto-wrap .zb-btn.is-active { color: var(--gold-bright); font-weight: 500; }
+#bunki-sky .bunki-kyoto-wrap .zb-btn.is-active::after {
+  content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 1px;
+  background: var(--gold);
+}
+#bunki-sky .bunki-kyoto-wrap .zb-actions { display: inline-flex; align-items: center; gap: 10px; }
+#bunki-sky .bunki-kyoto-wrap .zb-act {
+  background: none; border: none;
+  color: rgba(234, 228, 215, 0.62); font-size: 10.5px; letter-spacing: 0.06em;
+  cursor: pointer; transition: color 140ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .zb-act:hover { color: var(--gold-bright); }
+#bunki-sky .bunki-kyoto-wrap .zb-act.is-exit { color: rgba(201, 78, 58, 0.90); }
+#bunki-sky .bunki-kyoto-wrap .zb-act.is-exit:hover { color: #e87a68; }
+
+/* Engraved Cartographic Ring / Terrace / Sound Labels (ZERO pill boxes!) */
+#bunki-sky .bunki-kyoto-wrap .zone-tier-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  font-size: 8.5px; letter-spacing: 0.26em; text-transform: uppercase;
+  color: rgba(201, 167, 96, 0.68);
+  background: rgba(2, 3, 8, 0.64);
+  padding: 1px 7px;
+  white-space: nowrap;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.98);
+}
+#bunki-sky .bunki-kyoto-wrap .zone-tier-label.is-stroke { color: rgba(154, 178, 214, 0.72); letter-spacing: 0.16em; }
+#bunki-sky .bunki-kyoto-wrap .zone-tier-label.is-sound {
+  font-family: var(--serif); font-size: 12px; letter-spacing: 0.12em;
+  color: rgba(120, 184, 174, 0.82);
+}
+
+/* Subtle Proximity Zone Dive Prompt */
+#bunki-sky .bunki-kyoto-wrap .prox-cta {
+  position: absolute; bottom: 108px; left: 50%; transform: translateX(-50%); z-index: 35;
+  display: inline-flex; align-items: baseline; gap: 8px;
+  padding: 6px 16px;
+  background: rgba(3, 5, 11, 0.82);
+  border-top: 1px solid var(--hairline-gold);
+  border-bottom: 1px solid var(--hairline-gold);
+  border-left: none; border-right: none;
+  color: var(--gold-bright); font-size: 11px; letter-spacing: 0.10em;
+  cursor: pointer; transition: opacity 160ms ease, color 160ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .prox-cta:hover { color: #fff6e0; }
+#bunki-sky .bunki-kyoto-wrap .prox-cta b { font-family: var(--brush); font-size: 18px; color: var(--shu); }
+
+/* =========================================================================
+   RECURSIVE FRACTAL MINI-WORLD STAGE (FINE JAPANESE HOROLOGY & LACQUER!)
+   ========================================================================= */
+#bunki-sky .bunki-kyoto-wrap #fractal-stage {
+  position: absolute; inset: 0; z-index: 26;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 48%, rgba(13, 39, 72, 0.72), rgba(7, 24, 47, 0.90) 58%, rgba(2, 7, 17, 0.96) 100%),
+    repeating-linear-gradient(90deg, rgba(229, 223, 208, 0.014) 0 1px, transparent 1px 11px),
+    repeating-linear-gradient(0deg, rgba(229, 223, 208, 0.012) 0 1px, transparent 1px 15px);
+  cursor: grab;
+  animation: kyoto-fwStageIn 260ms ease-out;
+}
+#bunki-sky .bunki-kyoto-wrap #fractal-stage.is-tilting { cursor: grabbing; }
+@keyframes kyoto-fwStageIn { from { opacity: 0; } to { opacity: 1; } }
+
+#bunki-sky .bunki-kyoto-wrap #fractal-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+#bunki-sky .bunki-kyoto-wrap #fractal-nodes { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
+#bunki-sky .bunki-kyoto-wrap .fw-node {
+  position: absolute; left: 0; top: 0; transform-origin: center center;
+  will-change: transform; pointer-events: auto;
+  animation: kyoto-fwNodeIn 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: var(--fw-delay, 0ms);
+}
+@keyframes kyoto-fwNodeIn { from { opacity: 0; } to { opacity: 1; } }
+
+#bunki-sky .bunki-kyoto-wrap .fw-edge { fill: none; stroke-linecap: round; }
+#bunki-sky .bunki-kyoto-wrap .fw-edge.is-cord { stroke: rgba(201, 167, 96, 0.62); stroke-width: 1.25; }
+#bunki-sky .bunki-kyoto-wrap .fw-edge.is-fam { stroke: rgba(201, 167, 96, 0.22); stroke-width: 0.85; }
+#bunki-sky .bunki-kyoto-wrap .fw-edge.is-gram { stroke: rgba(120, 184, 174, 0.42); stroke-width: 1.0; }
+#bunki-sky .bunki-kyoto-wrap .fw-edge.is-sem { stroke: rgba(146, 164, 194, 0.36); stroke-width: 0.85; stroke-dasharray: 3 5; }
+#bunki-sky .bunki-kyoto-wrap .fw-edge.is-homo { stroke: rgba(201, 167, 96, 0.28); stroke-width: 0.85; stroke-dasharray: 2 5; }
+#bunki-sky .bunki-kyoto-wrap .fw-edge.is-lex { stroke: rgba(201, 167, 96, 0.34); stroke-width: 0.95; stroke-dasharray: 3 4; }
+#bunki-sky .bunki-kyoto-wrap .fw-edge.is-bond { stroke: rgba(201, 78, 58, 0.68); stroke-width: 1.25; }
+#bunki-sky .bunki-kyoto-wrap .fw-dot.is-cord { fill: var(--gold-bright); opacity: 0.85; }
+#bunki-sky .bunki-kyoto-wrap .fw-dot.is-gram { fill: var(--opal); opacity: 0.85; }
+
+/* Hairline Silk Breadcrumb Trail */
+#bunki-sky .bunki-kyoto-wrap .fractal-trail {
+  position: absolute; top: 56px; left: 22px; z-index: 44;
+  display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap;
+  max-width: calc(100vw - 44px);
+  padding: 4px 0;
+  font-size: 11.5px; letter-spacing: 0.04em;
+}
+#bunki-sky .bunki-kyoto-wrap .ft-knot {
+  display: inline-block; width: 5px; height: 5px; border-radius: 50%;
+  background: var(--shu); margin-right: 6px;
+}
+#bunki-sky .bunki-kyoto-wrap .ft-home, #bunki-sky .bunki-kyoto-wrap .ft-step {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: none; border: none; color: rgba(234, 228, 215, 0.56);
+  font: inherit; cursor: pointer; padding: 2px 4px; transition: color 140ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .ft-home:hover, #bunki-sky .bunki-kyoto-wrap .ft-step:hover { color: var(--gold-bright); }
+#bunki-sky .bunki-kyoto-wrap .ft-step.is-current { color: var(--gold-bright); font-weight: 500; }
+#bunki-sky .bunki-kyoto-wrap .ft-tag {
+  font-family: var(--serif); font-size: 9.5px;
+  color: rgba(201, 78, 58, 0.86);
+  padding-right: 2px;
+}
+#bunki-sky .bunki-kyoto-wrap .ft-sep { width: 14px; height: 1px; background: rgba(201, 78, 58, 0.42); }
+
+/* Center Word & Grammar Architectural Plates (Refined Hairlines — NO clunky SaaS card boxes!) */
+#bunki-sky .bunki-kyoto-wrap .fw-centre-word, #bunki-sky .bunki-kyoto-wrap .fw-centre-grammar {
+  text-align: center;
+  max-width: 440px;
+  padding: 18px 26px 16px;
+  background: radial-gradient(ellipse at 50% 42%, rgba(8, 12, 22, 0.68), rgba(2, 3, 8, 0.22) 76%, transparent 100%);
+  border-top: 1px solid rgba(201, 167, 96, 0.22);
+  border-bottom: 1px solid rgba(232, 222, 200, 0.08);
+}
+#bunki-sky .bunki-kyoto-wrap .fw-centre-grammar { max-width: 490px; border-top-color: rgba(120, 184, 174, 0.30); }
+#bunki-sky .bunki-kyoto-wrap .fw-badge-row { display: inline-flex; gap: 10px; align-items: center; margin-bottom: 6px; }
+#bunki-sky .bunki-kyoto-wrap .fw-kind-tag {
+  font-size: 8.5px; letter-spacing: 0.24em; font-weight: 600; color: var(--shu);
+}
+#bunki-sky .bunki-kyoto-wrap .fw-kind-tag.is-gram { color: var(--opal); }
+#bunki-sky .bunki-kyoto-wrap .fw-jlpt-tag { font-size: 9px; letter-spacing: 0.16em; color: var(--gold); }
+#bunki-sky .bunki-kyoto-wrap .fw-jlpt-tag.is-gram { color: var(--opal); }
+
+#bunki-sky .bunki-kyoto-wrap .fw-furi { font-size: 13px; color: var(--gold); letter-spacing: 0.18em; margin-top: 2px; }
+#bunki-sky .bunki-kyoto-wrap .fw-big-word {
+  display: inline-flex; align-items: baseline; justify-content: center; gap: 2px;
+  font-family: var(--serif); font-size: 68px; font-weight: 500; line-height: 1.08;
+  margin-top: 2px; color: var(--ink-ivory);
+}
+#bunki-sky .bunki-kyoto-wrap .fw-big-word.is-long { font-size: 52px; }
+#bunki-sky .bunki-kyoto-wrap .fw-word-char {
+  background: none; border: none; color: inherit; font: inherit;
+  cursor: pointer; padding: 0 2px; transition: color 150ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-word-char:hover { color: var(--gold-bright); }
+#bunki-sky .bunki-kyoto-wrap .fw-word-kana { color: rgba(234, 228, 215, 0.80); }
+#bunki-sky .bunki-kyoto-wrap .fw-gloss { font-size: 15.5px; color: rgba(234, 228, 215, 0.86); margin-top: 6px; line-height: 1.4; font-family: var(--serif); }
+
+#bunki-sky .bunki-kyoto-wrap .fw-sent-box, #bunki-sky .bunki-kyoto-wrap .fw-g-ex-list {
+  margin-top: 14px; padding-top: 12px;
+  border-top: 1px solid rgba(232, 222, 200, 0.08);
+  text-align: left;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-g-ex + .fw-g-ex { margin-top: 10px; padding-top: 10px; border-top: 1px dashed rgba(232, 222, 200, 0.07); }
+#bunki-sky .bunki-kyoto-wrap .fw-sent-ja { font-family: var(--serif); font-size: 14.5px; line-height: 1.65; color: var(--ink-ivory); }
+#bunki-sky .bunki-kyoto-wrap .fw-sent-hi { color: var(--shu); font-weight: 600; }
+#bunki-sky .bunki-kyoto-wrap .fw-sent-word-btn {
+  background: none; border: none;
+  border-bottom: 1px solid rgba(201, 167, 96, 0.52);
+  color: var(--gold-bright); font: inherit;
+  padding: 0 2px; margin: 0 1px; cursor: pointer; transition: color 140ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-sent-word-btn:hover { color: #fff; border-bottom-color: #fff; }
+#bunki-sky .bunki-kyoto-wrap .fw-sent-en { font-size: 12px; font-style: italic; color: rgba(234, 228, 215, 0.56); margin-top: 3px; line-height: 1.45; }
+#bunki-sky .bunki-kyoto-wrap .fw-sent-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; font-size: 10.5px; color: rgba(234, 228, 215, 0.40); }
+#bunki-sky .bunki-kyoto-wrap .fw-mini-btn {
+  background: none; border: none; border-bottom: 1px solid rgba(201, 167, 96, 0.32);
+  color: var(--gold); font-size: 10.5px; cursor: pointer; padding: 1px 2px;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-mini-btn:hover { color: var(--gold-bright); }
+
+#bunki-sky .bunki-kyoto-wrap .fw-gram-title { font-family: var(--serif); font-size: 46px; font-weight: 500; color: #d6efe9; line-height: 1.15; margin-top: 2px; }
+#bunki-sky .bunki-kyoto-wrap .fw-gram-ja { font-size: 12.5px; color: rgba(120, 184, 174, 0.80); margin-top: 4px; }
+#bunki-sky .bunki-kyoto-wrap .fw-gram-form {
+  display: inline-flex; align-items: center; gap: 8px;
+  margin-top: 10px; padding: 3px 0;
+  border-top: 1px solid rgba(120, 184, 174, 0.20);
+  border-bottom: 1px solid rgba(120, 184, 174, 0.20);
+  font-size: 11.5px; color: rgba(214, 239, 233, 0.90);
+}
+#bunki-sky .bunki-kyoto-wrap .fw-gram-form .fw-form-tag { font-size: 9px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--opal); }
+
+#bunki-sky .bunki-kyoto-wrap .fw-centre-actions { display: flex; gap: 14px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+#bunki-sky .bunki-kyoto-wrap .fw-pill-btn {
+  background: none; border: none;
+  border-bottom: 1px solid rgba(232, 222, 200, 0.22);
+  color: rgba(234, 228, 215, 0.72);
+  font-size: 10.5px; letter-spacing: 0.08em; padding: 3px 2px; cursor: pointer;
+  transition: all 140ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-pill-btn:hover { color: var(--gold-bright); border-bottom-color: var(--gold); }
+
+/* Forked Constituent Kanji Hubs (Floating Pure Sculpture — NO boxy borders!) */
+#bunki-sky .bunki-kyoto-wrap .fw-fork-hub {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  width: 220px; padding: 10px 12px;
+  background: radial-gradient(circle at 50% 36%, rgba(10, 14, 26, 0.56), transparent 72%);
+  border-top: 1px solid rgba(201, 167, 96, 0.16);
+  cursor: pointer; transition: border-color 160ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-fork-hub:hover { border-top-color: var(--gold-bright); }
+#bunki-sky .bunki-kyoto-wrap .fw-hub-glyph-wrap { display: flex; align-items: center; justify-content: center; }
+#bunki-sky .bunki-kyoto-wrap .fw-hub-mean { font-family: var(--serif); font-size: 15px; font-weight: 500; color: var(--ink-ivory); margin-top: 2px; }
+#bunki-sky .bunki-kyoto-wrap .fw-hub-rd { font-family: var(--serif); font-size: 11.5px; color: var(--gold); margin-top: 2px; letter-spacing: 0.06em; }
+
+#bunki-sky .bunki-kyoto-wrap .fw-parts-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#bunki-sky .bunki-kyoto-wrap .fw-plus { font-size: 10px; color: rgba(234, 228, 215, 0.32); }
+#bunki-sky .bunki-kyoto-wrap .fw-part-chip {
+  display: inline-flex; align-items: baseline; gap: 4px;
+  padding: 2px 4px; background: none; border: none;
+  border-bottom: 1px solid rgba(232, 222, 200, 0.16);
+  color: rgba(234, 228, 215, 0.78); font-size: 10.5px; cursor: pointer;
+  transition: all 140ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-part-chip b { font-family: var(--serif); font-size: 15px; font-weight: 500; color: var(--gold-bright); }
+#bunki-sky .bunki-kyoto-wrap .fw-part-chip.is-rad { border-bottom-color: rgba(201, 78, 58, 0.48); }
+#bunki-sky .bunki-kyoto-wrap .fw-part-chip.is-rad b { color: var(--shu); }
+#bunki-sky .bunki-kyoto-wrap .fw-part-chip.is-snd { border-bottom-color: rgba(120, 184, 174, 0.42); }
+#bunki-sky .bunki-kyoto-wrap .fw-part-chip em { font-style: normal; font-size: 9px; color: rgba(234, 228, 215, 0.48); }
+#bunki-sky .bunki-kyoto-wrap .fw-part-chip:hover { color: #fff; border-bottom-color: var(--gold-bright); }
+
+#bunki-sky .bunki-kyoto-wrap .fw-sound-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+#bunki-sky .bunki-kyoto-wrap .fw-sound-tag { font-size: 9.5px; letter-spacing: 0.08em; color: var(--opal); }
+#bunki-sky .bunki-kyoto-wrap .fw-kin-chip {
+  background: none; border: none; color: rgba(234, 228, 215, 0.76);
+  font-family: var(--serif); font-size: 16px; cursor: pointer; padding: 0 3px;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-kin-chip:hover { color: var(--gold-bright); }
+
+/* Outer Branching Sub-Words & Kanji Arc Words — Pure Engraved Floating Calligraphy! */
+#bunki-sky .bunki-kyoto-wrap .fw-subword, #bunki-sky .bunki-kyoto-wrap .fw-arc-word {
+  padding: 5px 12px;
+  background: none; border: none;
+  text-align: center; cursor: pointer; white-space: nowrap;
+  transition: transform 150ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-subword:hover, #bunki-sky .bunki-kyoto-wrap .fw-arc-word:hover { transform: scale(1.06); }
+#bunki-sky .bunki-kyoto-wrap .fw-subword:hover .fw-sw-text, #bunki-sky .bunki-kyoto-wrap .fw-arc-word:hover .fw-sw-text { color: #fff8ea; }
+#bunki-sky .bunki-kyoto-wrap .fw-subword.is-gram-word .fw-sw-text { color: #d6efe9; }
+
+#bunki-sky .bunki-kyoto-wrap .fw-sw-furi { display: block; font-size: 11px; color: rgba(218, 184, 114, 0.86); letter-spacing: 0.08em; }
+#bunki-sky .bunki-kyoto-wrap .fw-sw-text {
+  display: block; font-family: var(--serif); font-size: 25px; font-weight: 500;
+  color: rgba(238, 232, 220, 0.94); line-height: 1.12;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95);
+}
+#bunki-sky .bunki-kyoto-wrap .fw-mark { font-style: normal; color: var(--gold-bright); }
+#bunki-sky .bunki-kyoto-wrap .fw-sw-gloss {
+  display: block; font-size: 11px; color: rgba(234, 228, 215, 0.72);
+  max-width: 165px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px;
+}
+
+#bunki-sky .bunki-kyoto-wrap .fw-more-pill {
+  display: inline-block; padding: 3px 2px;
+  border-bottom: 1px solid rgba(201, 78, 58, 0.48);
+  color: rgba(220, 128, 112, 0.90); font-size: 10.5px; letter-spacing: 0.06em;
+  cursor: pointer; white-space: nowrap;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-more-pill:hover { color: #fff; border-bottom-color: var(--shu); }
+
+#bunki-sky .bunki-kyoto-wrap .fw-bond-badge {
+  padding: 3px 10px;
+  border-bottom: 1px solid rgba(201, 78, 58, 0.55);
+  color: rgba(234, 180, 170, 0.92); font-size: 11px; letter-spacing: 0.06em;
+  cursor: pointer; white-space: nowrap;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-bond-badge b { font-family: var(--serif); font-size: 14px; color: #fff; }
+
+#bunki-sky .bunki-kyoto-wrap .fw-sem-node, #bunki-sky .bunki-kyoto-wrap .fw-homo-node, #bunki-sky .bunki-kyoto-wrap .fw-gram-sib {
+  padding: 4px 10px; background: none; border: none;
+  text-align: center; cursor: pointer; max-width: 185px;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-sem-node:hover .fw-sem-word, #bunki-sky .bunki-kyoto-wrap .fw-homo-node:hover .fw-homo-word, #bunki-sky .bunki-kyoto-wrap .fw-gram-sib:hover .fw-sem-word { color: var(--gold-bright); }
+#bunki-sky .bunki-kyoto-wrap .fw-gram-sib .fw-sem-word { color: #cbe6e0; }
+#bunki-sky .bunki-kyoto-wrap .fw-sem-tag, #bunki-sky .bunki-kyoto-wrap .fw-homo-tag { display: block; font-size: 8.5px; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(146, 164, 194, 0.78); }
+#bunki-sky .bunki-kyoto-wrap .fw-gram-sib .fw-sem-tag { color: var(--opal); }
+#bunki-sky .bunki-kyoto-wrap .fw-homo-tag { color: var(--gold); }
+#bunki-sky .bunki-kyoto-wrap .fw-sem-word, #bunki-sky .bunki-kyoto-wrap .fw-homo-word { display: block; font-family: var(--serif); font-size: 21px; color: var(--ink-ivory); margin-top: 1px; }
+#bunki-sky .bunki-kyoto-wrap .fw-sem-note, #bunki-sky .bunki-kyoto-wrap .fw-homo-gloss { display: block; font-size: 11px; color: rgba(234, 228, 215, 0.72); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* === V13 LOWER LEXICAL DELINEATION SANCTUARY (同訓・同音 | 混同注意 | 類義・関連 | 類音) === */
+#bunki-sky .bunki-kyoto-wrap .fw-lex-shelf {
+  width: 1080px;
+  max-width: 94vw;
+  padding: 11px 16px 12px;
+  background: linear-gradient(180deg, rgba(6, 13, 27, 0.84) 0%, rgba(3, 8, 18, 0.90) 100%);
+  border-top: 1px solid rgba(213, 180, 95, 0.28);
+  border-bottom: 1px solid rgba(232, 222, 200, 0.08);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.56);
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-shelf.cols-1 { width: 480px; }
+#bunki-sky .bunki-kyoto-wrap .fw-lex-shelf.cols-1.is-wide-single { width: 920px; }
+#bunki-sky .bunki-kyoto-wrap .fw-lex-shelf.cols-2 { width: 780px; }
+#bunki-sky .bunki-kyoto-wrap .fw-lex-shelf.cols-3 { width: 1020px; }
+#bunki-sky .bunki-kyoto-wrap .fw-lex-shelf.cols-4 { width: 1180px; }
+
+#bunki-sky .bunki-kyoto-wrap .fw-lex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-col {
+  display: flex; flex-direction: column; gap: 5px;
+  padding-top: 6px;
+  border-top: 1.5px solid rgba(232, 222, 200, 0.14);
+  min-width: 0;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-col.is-same { border-top-color: rgba(232, 196, 104, 0.78); }
+#bunki-sky .bunki-kyoto-wrap .fw-lex-col.is-hom  { border-top-color: rgba(216, 168, 98, 0.68); }
+#bunki-sky .bunki-kyoto-wrap .fw-lex-col.is-conf { border-top-color: rgba(224, 120, 90, 0.72); }
+#bunki-sky .bunki-kyoto-wrap .fw-lex-col.is-syn  { border-top-color: rgba(103, 184, 172, 0.72); }
+#bunki-sky .bunki-kyoto-wrap .fw-lex-col.is-snd  { border-top-color: rgba(138, 184, 232, 0.68); }
+
+#bunki-sky .bunki-kyoto-wrap .fw-lex-hdr {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  margin-bottom: 2px;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-ja {
+  font-family: var(--serif); font-size: 11.5px; font-weight: 500; letter-spacing: 0.06em;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-col.is-same .fw-lex-ja { color: #f0d58d; }
+#bunki-sky .bunki-kyoto-wrap .fw-lex-col.is-hom  .fw-lex-ja { color: #e4be82; }
+#bunki-sky .bunki-kyoto-wrap .fw-lex-col.is-conf .fw-lex-ja { color: #e88468; }
+#bunki-sky .bunki-kyoto-wrap .fw-lex-col.is-syn  .fw-lex-ja { color: #7ec9be; }
+#bunki-sky .bunki-kyoto-wrap .fw-lex-col.is-snd  .fw-lex-ja { color: #9bc4ec; }
+
+#bunki-sky .bunki-kyoto-wrap .fw-lex-en {
+  font-size: 8.5px; letter-spacing: 0.12em; text-transform: uppercase;
+  color: rgba(234, 228, 215, 0.48); white-space: nowrap;
+}
+
+#bunki-sky .bunki-kyoto-wrap .fw-lex-self {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 4px 8px 5px;
+  margin-bottom: 2px;
+  background: rgba(232, 196, 104, 0.08);
+  border-left: 2px solid rgba(232, 196, 104, 0.78);
+  text-align: left;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-self-top {
+  display: flex; align-items: baseline; gap: 7px; min-width: 0;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-self b {
+  font-family: var(--serif); font-size: 14.5px; font-weight: 500;
+  color: #fff4d8; flex-shrink: 0;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-self-top span {
+  font-size: 10.5px; line-height: 1.35;
+  color: rgba(244, 222, 162, 0.92);
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-comps {
+  display: block;
+  font-size: 9.5px; letter-spacing: 0.04em;
+  color: rgba(218, 196, 144, 0.68);
+  margin-top: 1px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+#bunki-sky .bunki-kyoto-wrap .fw-lex-list {
+  display: flex; flex-direction: column; gap: 4px;
+  max-height: 158px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-shelf.is-wide-single .fw-lex-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 10px;
+  max-height: 162px;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-item {
+  display: flex; align-items: center; gap: 9px;
+  width: 100%; padding: 4px 7px;
+  background: rgba(255, 255, 255, 0.018);
+  border: 1px solid rgba(232, 222, 200, 0.06);
+  border-radius: 2px;
+  text-align: left; cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-item.is-sameword {
+  border-color: rgba(232, 196, 104, 0.34);
+  background: rgba(232, 196, 104, 0.05);
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-item:hover {
+  background: rgba(232, 196, 104, 0.10);
+  border-color: rgba(232, 196, 104, 0.46);
+  transform: translateX(2px);
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-col.is-conf .fw-lex-item:hover { border-color: rgba(224, 120, 90, 0.50); background: rgba(224, 120, 90, 0.09); }
+#bunki-sky .bunki-kyoto-wrap .fw-lex-col.is-syn  .fw-lex-item:hover { border-color: rgba(103, 184, 172, 0.50); background: rgba(103, 184, 172, 0.09); }
+#bunki-sky .bunki-kyoto-wrap .fw-lex-col.is-snd  .fw-lex-item:hover { border-color: rgba(138, 184, 232, 0.50); background: rgba(138, 184, 232, 0.09); }
+
+#bunki-sky .bunki-kyoto-wrap .fw-lex-ref {
+  display: flex; align-items: center; gap: 9px;
+  padding: 4px 7px;
+  background: rgba(255, 255, 255, 0.01);
+  border: 1px dashed rgba(232, 222, 200, 0.12);
+  border-radius: 2px;
+  text-align: left;
+  opacity: 0.84;
+}
+
+#bunki-sky .bunki-kyoto-wrap .fw-lex-glyph {
+  font-family: var(--serif); font-size: 21px; font-weight: 500; line-height: 1.1;
+  color: var(--ink-ivory); flex-shrink: 0; min-width: 24px;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-glyph.is-ref { font-size: 16px; color: rgba(234, 228, 215, 0.72); }
+#bunki-sky .bunki-kyoto-wrap .fw-lex-col.is-same .fw-lex-glyph { color: #f6e2ae; }
+#bunki-sky .bunki-kyoto-wrap .fw-lex-item:hover .fw-lex-glyph { color: #fff; }
+
+#bunki-sky .bunki-kyoto-wrap .fw-lex-meta {
+  display: flex; flex-direction: column; min-width: 0; flex: 1;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-top {
+  display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-rd {
+  font-size: 10px; color: rgba(240, 213, 141, 0.80); letter-spacing: 0.06em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-col.is-conf .fw-lex-rd { color: rgba(238, 152, 126, 0.86); }
+#bunki-sky .bunki-kyoto-wrap .fw-lex-col.is-syn  .fw-lex-rd { color: rgba(138, 210, 198, 0.86); }
+#bunki-sky .bunki-kyoto-wrap .fw-lex-col.is-snd  .fw-lex-rd { color: rgba(164, 204, 242, 0.88); }
+
+#bunki-sky .bunki-kyoto-wrap .fw-lex-pill {
+  font-size: 8.5px; padding: 0 5px;
+  border: 1px solid rgba(164, 204, 242, 0.36);
+  color: rgba(182, 216, 248, 0.90);
+  border-radius: 2px; line-height: 1.35; white-space: nowrap;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-pill.is-sameword {
+  border-color: rgba(240, 213, 141, 0.62);
+  color: #f8e2a6;
+  background: rgba(240, 213, 141, 0.10);
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-col.is-syn .fw-lex-pill {
+  border-color: rgba(126, 201, 190, 0.45);
+  color: #9edcd2;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-pill.is-ant {
+  border-color: rgba(224, 120, 90, 0.55);
+  color: #f0957a;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-note {
+  font-size: 10.5px; line-height: 1.32;
+  color: rgba(234, 228, 215, 0.78);
+  margin-top: 1px;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-lex-attr {
+  margin-top: 8px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(232, 222, 200, 0.07);
+  font-size: 9px;
+  letter-spacing: 0.03em;
+  color: rgba(234, 228, 215, 0.42);
+  text-align: right;
+}
+
+/* Center Kanji Monolith & Part Astrolabe Ring */
+#bunki-sky .bunki-kyoto-wrap .fw-centre-kanji, #bunki-sky .bunki-kyoto-wrap .fw-centre-part { display: flex; flex-direction: column; align-items: center; text-align: center; }
+#bunki-sky .bunki-kyoto-wrap .fw-kanji-halo {
+  position: relative;
+  width: 184px; height: 184px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid rgba(201, 167, 96, 0.24);
+  box-shadow: inset 0 0 0 8px rgba(232, 222, 200, 0.025);
+  cursor: pointer;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-kanji-halo:hover {
+  border-color: rgba(230, 198, 128, 0.56);
+  box-shadow: inset 0 0 0 8px rgba(232, 222, 200, 0.045), 0 0 26px rgba(201, 167, 96, 0.14);
+}
+#bunki-sky .bunki-kyoto-wrap .fw-kanji-halo.is-tracing .fw-hero-cv { opacity: 0.08; transition: opacity 240ms ease; }
+#bunki-sky .bunki-kyoto-wrap .fw-stroke-svg {
+  position: absolute; inset: 14px; width: calc(100% - 28px); height: calc(100% - 28px);
+  pointer-events: none; overflow: visible;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-stroke-grid line {
+  stroke: rgba(234, 228, 215, 0.09); stroke-width: 0.7; stroke-dasharray: 2.5 2.5;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-stroke-guide path {
+  fill: none; stroke: rgba(234, 228, 215, 0.14);
+  stroke-width: 4.2; stroke-linecap: round; stroke-linejoin: round;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-stroke-ink path {
+  fill: none; stroke: #efe8d8;
+  stroke-width: 4.6; stroke-linecap: round; stroke-linejoin: round;
+  transition: stroke 160ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-stroke-ink path.is-active {
+  stroke: #e86a4c;
+  filter: drop-shadow(0 0 4px rgba(232, 106, 76, 0.7));
+}
+#bunki-sky .bunki-kyoto-wrap .fw-stroke-ink path.is-done {
+  stroke: #f0e8d6;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-stroke-nums text {
+  font-family: var(--sans); font-size: 5.5px; font-weight: 600;
+  fill: rgba(230, 198, 128, 0.0);
+  transition: fill 260ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-stroke-svg.show-nums .fw-stroke-nums text {
+  fill: rgba(230, 198, 128, 0.78);
+}
+#bunki-sky .bunki-kyoto-wrap .fw-stroke-counter {
+  position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%);
+  padding: 1px 8px; font-size: 9.5px; letter-spacing: 0.12em;
+  background: rgba(6, 9, 17, 0.90); border: 1px solid rgba(201, 167, 96, 0.42);
+  color: var(--gold-bright); white-space: nowrap;
+}
+
+#bunki-sky .bunki-kyoto-wrap .fw-pill-btn.is-accent {
+  border-color: rgba(226, 186, 108, 0.56);
+  color: var(--gold-bright);
+  background: rgba(201, 167, 96, 0.12);
+}
+#bunki-sky .bunki-kyoto-wrap .fw-pill-btn.is-accent:hover {
+  background: rgba(201, 167, 96, 0.24);
+  border-color: var(--gold-bright);
+}
+#bunki-sky .bunki-kyoto-wrap .fw-pill-btn.is-native {
+  border-color: rgba(120, 184, 174, 0.52);
+  color: #bceae2;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-jlpt-tag.is-owned {
+  border-color: rgba(226, 186, 108, 0.55);
+  color: var(--gold-bright);
+}
+#bunki-sky .bunki-kyoto-wrap .fw-sound-tag.is-hint {
+  color: rgba(164, 188, 218, 0.78);
+  border-color: rgba(140, 168, 206, 0.28);
+}
+#bunki-sky .bunki-kyoto-wrap .fw-kanji-plate, #bunki-sky .bunki-kyoto-wrap .fw-part-meta {
+  margin-top: 10px; padding: 8px 14px;
+  border-top: 1px solid rgba(201, 167, 96, 0.22);
+}
+#bunki-sky .bunki-kyoto-wrap .fw-k-rd { font-family: var(--serif); font-size: 12.5px; color: var(--gold); letter-spacing: 0.10em; }
+#bunki-sky .bunki-kyoto-wrap .fw-k-mean { font-family: var(--serif); font-size: 17px; font-weight: 500; color: var(--ink-ivory); margin-top: 2px; }
+#bunki-sky .bunki-kyoto-wrap .fw-k-sub { font-size: 11px; color: rgba(234, 228, 215, 0.54); margin-top: 4px; }
+#bunki-sky .bunki-kyoto-wrap .fw-inline-link { background: none; border: none; color: inherit; font: inherit; cursor: pointer; border-bottom: 1px solid rgba(201, 78, 58, 0.52); }
+#bunki-sky .bunki-kyoto-wrap .fw-inline-link b { color: var(--shu); font-family: var(--serif); font-size: 14px; }
+
+#bunki-sky .bunki-kyoto-wrap .fw-part-seal {
+  width: 162px; height: 162px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--brush); font-size: 96px; color: var(--shu);
+  border: 1px solid rgba(201, 78, 58, 0.42);
+  box-shadow: inset 0 0 0 8px rgba(201, 167, 96, 0.04);
+}
+
+#bunki-sky .bunki-kyoto-wrap .fw-part-hub {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  min-width: 120px; padding: 8px 14px;
+  background: none; border-top: 1px solid rgba(232, 222, 200, 0.16);
+  cursor: pointer; transition: border-color 150ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-part-hub.is-rad { border-top-color: rgba(201, 78, 58, 0.50); }
+#bunki-sky .bunki-kyoto-wrap .fw-part-hub.is-snd { border-top-color: rgba(120, 184, 174, 0.48); }
+#bunki-sky .bunki-kyoto-wrap .fw-part-hub:hover { border-top-color: var(--gold-bright); }
+#bunki-sky .bunki-kyoto-wrap .fw-role-tag { font-size: 8.5px; letter-spacing: 0.18em; font-weight: 600; color: rgba(234, 228, 215, 0.58); }
+#bunki-sky .bunki-kyoto-wrap .fw-role-tag.is-rad { color: var(--shu); }
+#bunki-sky .bunki-kyoto-wrap .fw-role-tag.is-snd { color: var(--opal); }
+#bunki-sky .bunki-kyoto-wrap .fw-part-glyph { font-family: var(--brush); font-size: 62px; line-height: 1.06; color: var(--ink-ivory); margin-top: 4px; }
+#bunki-sky .bunki-kyoto-wrap .fw-part-hub.is-rad .fw-part-glyph { color: #d6614d; }
+#bunki-sky .bunki-kyoto-wrap .fw-part-hub.is-snd .fw-part-glyph { color: #b5e0d8; }
+#bunki-sky .bunki-kyoto-wrap .fw-part-gloss { font-size: 11.5px; color: rgba(234, 228, 215, 0.78); margin-top: 2px; }
+#bunki-sky .bunki-kyoto-wrap .fw-part-cnt { font-size: 9.5px; color: rgba(234, 228, 215, 0.42); margin-top: 2px; }
+
+#bunki-sky .bunki-kyoto-wrap .fw-kin-kanji {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  min-width: 68px; padding: 6px 10px;
+  background: none; border: none; cursor: pointer;
+}
+#bunki-sky .bunki-kyoto-wrap .fw-kin-kanji:hover .fw-kin-ch { color: #fff8ea; }
+#bunki-sky .bunki-kyoto-wrap .fw-kin-rd { font-size: 9.5px; color: var(--gold); letter-spacing: 0.08em; }
+#bunki-sky .bunki-kyoto-wrap .fw-kin-ch { font-family: var(--serif); font-size: 36px; line-height: 1.05; color: rgba(234, 228, 215, 0.88); }
+#bunki-sky .bunki-kyoto-wrap .fw-kin-kanji.is-gold-ring .fw-kin-ch { font-size: 44px; color: var(--gold-bright); }
+#bunki-sky .bunki-kyoto-wrap .fw-kin-m { font-size: 11px; color: rgba(234, 228, 215, 0.72); max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+
+/* Hover Tooltip (Razor Minimalist Lacquer Strip) */
+#bunki-sky .bunki-kyoto-wrap .star-tip {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 16px));
+  pointer-events: none;
+  background: rgba(3, 5, 11, 0.92);
+  border-top: 1px solid var(--gold);
+  border-bottom: 1px solid var(--hairline);
+  padding: 6px 12px;
+  white-space: nowrap; text-align: center;
+}
+#bunki-sky .bunki-kyoto-wrap .star-tip-top { display: flex; align-items: baseline; gap: 7px; justify-content: center; }
+#bunki-sky .bunki-kyoto-wrap .star-tip-ch { font-family: var(--serif); font-size: 19px; color: var(--ink-ivory); }
+#bunki-sky .bunki-kyoto-wrap .star-tip-m { font-size: 12px; font-weight: 500; color: var(--gold-bright); }
+#bunki-sky .bunki-kyoto-wrap .star-tip-sub { font-size: 10px; color: rgba(234, 228, 215, 0.56); margin-top: 2px; letter-spacing: 0.03em; }
+
+/* === WHISPER, HORIZON COMPASS & QUIET BOTTOM RAIL === */
+#bunki-sky .bunki-kyoto-wrap .hud-whisper {
+  position: absolute; top: 56px; left: 50%; transform: translateX(-50%); z-index: 15;
+  display: inline-flex; align-items: center; gap: 10px;
+  font-size: 10px; letter-spacing: 0.09em; color: rgba(234, 228, 215, 0.42);
+  pointer-events: none; transition: opacity 500ms ease; white-space: nowrap;
+}
+#bunki-sky .bunki-kyoto-wrap .hud-whisper.is-fade { opacity: 0; }
+
+#bunki-sky .bunki-kyoto-wrap .hud-horizon {
+  position: absolute; bottom: 30px; left: 0; right: 0; height: 58px; z-index: 30;
+  pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  transition: opacity 220ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .hud-horizon.is-dim { opacity: 0.22; }
+#bunki-sky .bunki-kyoto-wrap .horizon-arc-svg {
+  position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%);
+  width: min(1160px, 92vw); height: 54px; opacity: 0.55;
+}
+#bunki-sky .bunki-kyoto-wrap .horizon-meta {
+  position: relative; z-index: 2;
+  font-size: 10.5px; color: rgba(234, 228, 215, 0.68);
+  letter-spacing: 0.08em; margin-bottom: 5px;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.98);
+}
+#bunki-sky .bunki-kyoto-wrap .horizon-meta b { color: var(--shu); font-family: var(--brush); font-weight: 400; font-size: 14px; }
+#bunki-sky .bunki-kyoto-wrap .horizon-meta .hm-gold { color: var(--gold); }
+#bunki-sky .bunki-kyoto-wrap .horizon-realms {
+  position: relative; z-index: 2; pointer-events: auto;
+  display: inline-flex; align-items: center; gap: 10px; padding-bottom: 4px;
+}
+#bunki-sky .bunki-kyoto-wrap .hr-btn {
+  background: none; border: none; color: rgba(234, 228, 215, 0.42);
+  font-size: 10.5px; letter-spacing: 0.08em; padding: 2px 5px; cursor: pointer;
+  display: inline-flex; align-items: baseline; gap: 4px;
+  transition: color 150ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .hr-btn span { font-family: var(--brush); font-size: 13px; }
+#bunki-sky .bunki-kyoto-wrap .hr-btn:hover { color: var(--ink-ivory); }
+#bunki-sky .bunki-kyoto-wrap .hr-btn.is-active { color: var(--gold-bright); border-bottom: 1px solid var(--gold); }
+
+#bunki-sky .bunki-kyoto-wrap .hud-dock {
+  position: absolute; bottom: 12px; left: 0; right: 0; z-index: 32;
+  display: flex; justify-content: center; pointer-events: none;
+}
+#bunki-sky .bunki-kyoto-wrap .dock-pill {
+  pointer-events: auto;
+  display: inline-flex; align-items: center; gap: 10px;
+  font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase;
+  color: rgba(234, 228, 215, 0.42);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.95);
+}
+#bunki-sky .bunki-kyoto-wrap .dock-item.is-active { color: rgba(234, 228, 215, 0.78); }
+#bunki-sky .bunki-kyoto-wrap .dock-sep { opacity: 0.25; }
+
+#bunki-sky .bunki-kyoto-wrap .tp-host { position: absolute; top: 56px; right: 18px; z-index: 50; width: 270px; }
+
+/* === LIVING READING SENTENCE DRIFTING ACROSS NIGHT SKY (sky/one recovered!) === */
+#bunki-sky .bunki-kyoto-wrap .living-sentence-bar {
+  position: absolute; bottom: 42px; left: 50%; transform: translateX(-50%); z-index: 34;
+  max-width: min(760px, 86vw);
+  padding: 10px 22px 9px;
+  background: rgba(4, 7, 15, 0.84);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid rgba(201, 167, 96, 0.36);
+  border-bottom: 1px solid rgba(232, 222, 200, 0.12);
+  text-align: center;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65);
+  transition: opacity 360ms ease, transform 360ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .ls-ja {
+  font-family: var(--serif); font-size: 20px; letter-spacing: 0.08em; line-height: 1.45;
+  color: rgba(234, 228, 215, 0.52);
+}
+#bunki-sky .bunki-kyoto-wrap .ls-word, #bunki-sky .bunki-kyoto-wrap .ls-kanji {
+  background: none; border: none; padding: 0 1px; margin: 0; font: inherit; color: inherit;
+  cursor: pointer; border-bottom: 1px solid transparent;
+  transition: color 220ms ease, text-shadow 220ms ease, border-color 180ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .ls-word.is-lit, #bunki-sky .bunki-kyoto-wrap .ls-kanji.is-lit {
+  color: var(--ink-ivory);
+  border-bottom-color: rgba(201, 167, 96, 0.35);
+}
+#bunki-sky .bunki-kyoto-wrap .ls-word.is-cur, #bunki-sky .bunki-kyoto-wrap .ls-kanji.is-cur {
+  color: var(--gold-bright);
+  text-shadow: 0 0 16px rgba(236, 198, 114, 0.62);
+  border-bottom-color: var(--gold-bright);
+}
+#bunki-sky .bunki-kyoto-wrap .ls-word:hover, #bunki-sky .bunki-kyoto-wrap .ls-kanji:hover {
+  color: #fff6df;
+  border-bottom-color: var(--gold-bright);
+}
+#bunki-sky .bunki-kyoto-wrap .ls-kana.is-lit { color: rgba(234, 228, 215, 0.78); }
+#bunki-sky .bunki-kyoto-wrap .ls-foot {
+  margin-top: 5px; display: inline-flex; align-items: center; gap: 10px;
+  font-size: 11px; color: rgba(234, 228, 215, 0.62); letter-spacing: 0.03em;
+}
+#bunki-sky .bunki-kyoto-wrap .ls-btn {
+  background: none; border: 1px solid rgba(234, 228, 215, 0.18);
+  color: rgba(234, 228, 215, 0.72); font-size: 11px;
+  padding: 1px 7px; cursor: pointer; transition: color 150ms, border-color 150ms;
+}
+#bunki-sky .bunki-kyoto-wrap .ls-btn:hover { color: var(--gold-bright); border-color: var(--gold); }
+
+#bunki-sky .bunki-kyoto-wrap .is-hidden { display: none !important; }
+
+/* Responsive Phone / Narrow Viewport Guard (Mend #3: zero top-rail overflow at 390px!) */
+@media (max-width: 820px) {
+  #bunki-sky .bunki-kyoto-wrap .hud-top {
+    height: auto; min-height: 44px; padding: 6px 12px; gap: 8px; flex-wrap: wrap;
+  }
+  #bunki-sky .bunki-kyoto-wrap .hud-search-wrap { flex: 1 1 140px; min-width: 120px; }
+  #bunki-sky .bunki-kyoto-wrap .hud-right { gap: 6px; flex-wrap: wrap; overflow-x: auto; max-width: 100%; }
+  #bunki-sky .bunki-kyoto-wrap .seg-pill { padding-right: 6px; }
+  #bunki-sky .bunki-kyoto-wrap .seg-btn { padding: 4px 5px; font-size: 10px; }
+  #bunki-sky .bunki-kyoto-wrap .alt-rail { right: 8px; gap: 3px; }
+  #bunki-sky .bunki-kyoto-wrap .alt-lbl { display: none; }
+  #bunki-sky .bunki-kyoto-wrap .hud-whisper { display: none; }
+  #bunki-sky .bunki-kyoto-wrap .dock-pill { font-size: 8.5px; gap: 6px; padding: 0 8px; }
+  #bunki-sky .bunki-kyoto-wrap #dock-corpus { display: none; }
+}
+
+/* What differs when the street stands inside the app. The app's own torii, ear, search and look stand along the top, its tabs
+   at the foot (--foot is their height), the learner's level at the left edge and the way to the star sky at the lower right:
+   the street's panels keep clear of all of them. Nothing here is under 12 px. */
+#bunki-sky .bunki-kyoto-wrap { --foot: 0px; }
+#bunki-sky .bunki-kyoto-wrap .hud-top {
+  height: 64px; padding: 0 124px 0 20px; align-items: center; border-bottom: none;
+  background: linear-gradient(180deg, rgba(2, 7, 17, 0.72) 0%, transparent 100%);
+}
+#bunki-sky .bunki-kyoto-wrap .hud-search-wrap { display: none; }             /* the app has its own search, one tap away at the top */
+#bunki-sky .bunki-kyoto-wrap [data-lens="mastery"] { display: none; }        /* it would be empty: the app does not yet hand the street what he knows */
+#bunki-sky .bunki-kyoto-wrap .hud-crumb, #bunki-sky .bunki-kyoto-wrap .seg-btn, #bunki-sky .bunki-kyoto-wrap .icon-pill { font-size: 13px; }
+#bunki-sky .bunki-kyoto-wrap .hud-crumb { color: rgba(229, 223, 208, 0.86); }
+#bunki-sky .bunki-kyoto-wrap .seg-btn, #bunki-sky .bunki-kyoto-wrap .icon-pill { color: rgba(234, 228, 215, 0.78); min-height: 36px; }
+#bunki-sky .bunki-kyoto-wrap .seg-btn.is-active, #bunki-sky .bunki-kyoto-wrap .icon-pill.is-active { color: var(--gold-bright); }
+/* in the street only what works in the street: the readings on the signs, and sound */
+#bunki-sky .bunki-kyoto-wrap .hud-right > * { order: 2; }
+#bunki-sky .bunki-kyoto-wrap #lens-seg, #bunki-sky .bunki-kyoto-wrap #order-seg, #bunki-sky .bunki-kyoto-wrap #btn-grammar { display: none; }
+#bunki-sky .bunki-kyoto-wrap .hud-whisper { top: 66px; font-size: 12.5px; letter-spacing: 0.04em; color: rgba(240, 234, 220, 0.82); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
+/* Japanese that is read as text (a sentence, an explanation, a word to choose) is 18 px or more. Readings over a word and the names of buttons may be smaller. */
+#bunki-sky .bunki-kyoto-wrap .fw-sent-ja, #bunki-sky .bunki-kyoto-wrap .fw-gram-ja, #bunki-sky .bunki-kyoto-wrap .fw-gram-form, #bunki-sky .bunki-kyoto-wrap .fw-lex-note.is-ja, #bunki-sky .bunki-kyoto-wrap .fw-lex-self-top .fw-lex-means, #bunki-sky .bunki-kyoto-wrap .fw-lex-ja, #bunki-sky .bunki-kyoto-wrap .sat-w-ja, #bunki-sky .bunki-kyoto-wrap .fw-lex-self b, #bunki-sky .bunki-kyoto-wrap .fw-lex-glyph.is-ref, #bunki-sky .bunki-kyoto-wrap .fw-part-chip b, #bunki-sky .bunki-kyoto-wrap .fw-kin-chip, #bunki-sky .bunki-kyoto-wrap .fw-bond-badge b, #bunki-sky .bunki-kyoto-wrap .fw-inline-link b { font-size: 18px; }
+#bunki-sky .bunki-kyoto-wrap .fw-gram-ja, #bunki-sky .bunki-kyoto-wrap .fw-gram-form { font-family: var(--serif); line-height: 1.5; }
+#bunki-sky .bunki-kyoto-wrap .fw-gram-form .fw-form-tag { font-size: 13px; letter-spacing: 0.06em; font-family: var(--sans); }
+#bunki-sky .bunki-kyoto-wrap .fw-lex-note.is-ja, #bunki-sky .bunki-kyoto-wrap .fw-lex-self-top .fw-lex-means { font-family: var(--serif); line-height: 1.45; }
+#bunki-sky .bunki-kyoto-wrap .fw-lex-shelf.is-wide-single .fw-lex-meta { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }   /* the reading and the words it is used in on one line, the meaning under them at its full size */
+#bunki-sky .bunki-kyoto-wrap .fw-lex-shelf.is-wide-single .fw-lex-note { order: 1; flex: 1 0 100%; }
+#bunki-sky .bunki-kyoto-wrap .sat-word-chip.is-core .sat-w-ja { font-size: 19px; }
+#bunki-sky .bunki-kyoto-wrap[data-lang="ja"] .hud-whisper { font-family: var(--serif); font-size: 18px; letter-spacing: 0.02em; }
+/* A line of Japanese ends only between phrases: a phrase is set as one piece, and only one that is wider than its line gives way inside (ja-lines.js). */
+#bunki-sky .bunki-kyoto-wrap span.ja-ph.ja-ph { display: inline-block; max-width: 100%; letter-spacing: inherit; font-size: inherit; line-height: inherit; text-transform: none; color: inherit; }
+#bunki-sky .bunki-kyoto-wrap .city-nav-dock { left: 20px; bottom: calc(var(--foot) + 14px); padding: 4px 8px; border-radius: 8px; max-width: calc(100% - 40px); overflow-x: auto; scrollbar-width: none; }
+#bunki-sky .bunki-kyoto-wrap .city-nav-dock::-webkit-scrollbar { display: none; }
+#bunki-sky .bunki-kyoto-wrap .city-nav-btn { font-size: 13px; min-height: 40px; padding: 4px 10px; color: rgba(236, 229, 212, 0.86); }
+/* the rail of heights: in the street the dock below has the same places and more, so the rail waits for the sky */
+#bunki-sky .bunki-kyoto-wrap .alt-rail { display: none; right: 20px; }
+#bunki-sky .bunki-kyoto-wrap .alt-btn { min-height: 44px; }
+#bunki-sky .bunki-kyoto-wrap .alt-lbl { font-size: 12px; letter-spacing: 0.08em; text-transform: none; color: rgba(234, 228, 215, 0.82); }
+#bunki-sky .bunki-kyoto-wrap .depth-focus-rail { left: 64px; }
+#bunki-sky .bunki-kyoto-wrap .df-hdr, #bunki-sky .bunki-kyoto-wrap .df-btn, #bunki-sky .bunki-kyoto-wrap .df-cnt { font-size: 12px; letter-spacing: 0.06em; }
+#bunki-sky .bunki-kyoto-wrap .zone-bar { top: 66px; }
+#bunki-sky .bunki-kyoto-wrap .zb-btn, #bunki-sky .bunki-kyoto-wrap .zb-act, #bunki-sky .bunki-kyoto-wrap .zb-title strong, #bunki-sky .bunki-kyoto-wrap .zb-title span { font-size: 12.5px; }
+#bunki-sky .bunki-kyoto-wrap .zb-btn, #bunki-sky .bunki-kyoto-wrap .zb-act { min-height: 36px; }
+#bunki-sky .bunki-kyoto-wrap .prox-cta { bottom: calc(var(--foot) + 40px); font-size: 13px; min-height: 44px; align-items: center; }
+#bunki-sky .bunki-kyoto-wrap .living-sentence-bar { bottom: calc(var(--foot) + 24px); }
+#bunki-sky .bunki-kyoto-wrap .fractal-trail { top: 66px; }
+
+#bunki-sky .bunki-kyoto-wrap[data-tier="sky"] #lens-seg, #bunki-sky .bunki-kyoto-wrap[data-tier="sky"] #order-seg { display: inline-flex; }
+#bunki-sky .bunki-kyoto-wrap[data-tier="sky"] #btn-grammar { display: block; }
+#bunki-sky .bunki-kyoto-wrap[data-tier="sky"] .alt-rail { display: flex; }
+
+@media (max-width: 820px) {
+  #bunki-sky .bunki-kyoto-wrap .hud-top { height: 112px; padding: 58px 12px 0; flex-wrap: nowrap; justify-content: space-between; pointer-events: none; }
+  #bunki-sky .bunki-kyoto-wrap .hud-right { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  #bunki-sky .bunki-kyoto-wrap .city-nav-dock { left: 10px; max-width: calc(100% - 20px); bottom: calc(var(--foot) + 6px); }
+  #bunki-sky .bunki-kyoto-wrap .alt-rail { right: 8px; }
+  #bunki-sky .bunki-kyoto-wrap .living-sentence-bar { bottom: calc(var(--foot) + 126px); }   /* above the way to the star sky */
+  #bunki-sky .bunki-kyoto-wrap .prox-cta { bottom: calc(var(--foot) + 126px); max-width: calc(100% - 24px); }
+  /* in the sky there is more to say than one row of a phone holds: the place first, its choices in a row of their own that slides.
+     The rows stand on the night itself, not on glass: no kanji shows through them or runs on under them. */
+  #bunki-sky .bunki-kyoto-wrap[data-tier="sky"] .hud-top { height: 162px; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0;
+    background: linear-gradient(180deg, rgb(3, 8, 20) 0%, rgb(4, 11, 26) 90%, rgba(4, 11, 26, 0) 100%); }
+  #bunki-sky .bunki-kyoto-wrap[data-tier="sky"] .hud-crumb { min-height: 44px; }
+  #bunki-sky .bunki-kyoto-wrap[data-tier="sky"] #btn-audio { position: absolute; top: 58px; right: 12px; }   /* beside the place, not at the far end of the sliding row */
+  #bunki-sky .bunki-kyoto-wrap[data-tier="sky"] .hud-crumb { max-width: calc(100% - 84px); overflow-x: auto; scrollbar-width: none; }
+  #bunki-sky .bunki-kyoto-wrap .hud-crumb .crumb-btn, #bunki-sky .bunki-kyoto-wrap .seg-btn, #bunki-sky .bunki-kyoto-wrap .icon-pill, #bunki-sky .bunki-kyoto-wrap .city-nav-btn { min-height: 44px; }
+  #bunki-sky .bunki-kyoto-wrap[data-tier="sky"] #btn-readings { display: none; }   /* it writes over the street's signs, and there are none up here */
+  #bunki-sky .bunki-kyoto-wrap[data-tier="sky"] .living-sentence-bar, #bunki-sky .bunki-kyoto-wrap[data-tier="sky"] .prox-cta { bottom: calc(var(--foot) + 62px); }   /* the way to the star sky stands lower up here */
+  #bunki-sky .bunki-kyoto-wrap .living-sentence-bar { max-width: none; left: 10px; right: 10px; transform: none; padding: 8px 12px; }
+  #bunki-sky .bunki-kyoto-wrap .ls-foot { font-size: 13px; }
+  #bunki-sky .bunki-kyoto-wrap .ls-btn { min-width: 44px; min-height: 44px; font-size: 15px; }
+  #bunki-sky .bunki-kyoto-wrap .ls-word, #bunki-sky .bunki-kyoto-wrap .ls-kanji { min-height: 44px; }
+  /* the names in the sky, and the words round a family: to be read, and to be touched */
+  #bunki-sky .bunki-kyoto-wrap .const-badge { min-height: 44px; }
+  #bunki-sky .bunki-kyoto-wrap .const-badge-en, #bunki-sky .bunki-kyoto-wrap .const-badge-ja, #bunki-sky .bunki-kyoto-wrap .const-badge-cnt { font-size: 13px; letter-spacing: 0.04em; }
+  #bunki-sky .bunki-kyoto-wrap .hud-crumb .crumb-sep { font-size: 13px; }
+  #bunki-sky .bunki-kyoto-wrap .sat-word-chip { min-height: 44px; padding: 5px 9px; justify-content: center; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  #bunki-sky .bunki-kyoto-wrap .sat-word-chip.is-core .sat-w-ja { font-size: 18px; }
+  #bunki-sky .bunki-kyoto-wrap .sat-w-rd, #bunki-sky .bunki-kyoto-wrap .sat-w-en { font-size: 13px; letter-spacing: 0; }
+
+  /* inside a family: where he is, and under it that family's own bar. The whole sky's choices wait until he is out in it again. */
+  #bunki-sky .bunki-kyoto-wrap[data-at="family"] #lens-seg, #bunki-sky .bunki-kyoto-wrap[data-at="family"] #order-seg, #bunki-sky .bunki-kyoto-wrap[data-at="family"] #btn-grammar { display: none; }
+  #bunki-sky .bunki-kyoto-wrap[data-at="family"] .hud-top { flex-direction: row; align-items: flex-start; justify-content: space-between; height: 166px; }
+  #bunki-sky .bunki-kyoto-wrap .zone-bar { z-index: 46; top: 102px; left: 0; right: 0; transform: none; padding: 0 12px; gap: 12px; overflow-x: auto; scrollbar-width: none; animation: none;
+    background: none; border: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  #bunki-sky .bunki-kyoto-wrap .zone-bar::-webkit-scrollbar { display: none; }
+  #bunki-sky .bunki-kyoto-wrap .zone-bar .zb-actions { order: -1; gap: 4px; flex-direction: row-reverse; }   /* the way out stands first */
+  #bunki-sky .bunki-kyoto-wrap .zone-bar .zb-seg { border-right: none; padding-right: 0; }
+  #bunki-sky .bunki-kyoto-wrap .zone-bar .zb-title { display: none; }   /* the place line above says it */
+  #bunki-sky .bunki-kyoto-wrap .zb-btn, #bunki-sky .bunki-kyoto-wrap .zb-act { min-height: 44px; font-size: 13px; padding: 0 9px; }
+
+  /* inside a kanji's world: one line says the way he came, and the world under it is a page for the thumb */
+  #bunki-sky .bunki-kyoto-wrap[data-at="world"] .hud-crumb, #bunki-sky .bunki-kyoto-wrap[data-at="world"] #lens-seg, #bunki-sky .bunki-kyoto-wrap[data-at="world"] #order-seg, #bunki-sky .bunki-kyoto-wrap[data-at="world"] #btn-grammar, #bunki-sky .bunki-kyoto-wrap[data-at="world"] #btn-readings { display: none; }
+  #bunki-sky .bunki-kyoto-wrap[data-at="world"] .hud-top { height: 112px; flex-direction: row; align-items: flex-start; justify-content: flex-end; z-index: 43;
+    background: linear-gradient(180deg, rgb(3, 8, 20) 0%, rgb(4, 11, 26) 86%, rgba(4, 11, 26, 0) 100%); }
+  #bunki-sky .bunki-kyoto-wrap .fractal-trail { top: 56px; left: 10px; right: 84px; max-width: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 0; font-size: 14px; }
+  #bunki-sky .bunki-kyoto-wrap .fractal-trail::-webkit-scrollbar { display: none; }
+  #bunki-sky .bunki-kyoto-wrap .ft-home, #bunki-sky .bunki-kyoto-wrap .ft-step { min-height: 44px; min-width: 32px; padding: 2px 6px; flex: none; color: rgba(234, 228, 215, 0.82); }
+  #bunki-sky .bunki-kyoto-wrap .ft-tag { font-size: 13px; }
+  #bunki-sky .bunki-kyoto-wrap .ft-sep { flex: none; width: 8px; }
+
+  #bunki-sky .bunki-kyoto-wrap #fractal-stage.is-flow { cursor: default; background:
+    radial-gradient(ellipse at 50% 30%, rgb(14, 37, 68), rgb(7, 22, 44) 58%, rgb(3, 9, 21) 100%); }
+  #bunki-sky .bunki-kyoto-wrap .is-flow #fractal-svg { display: none; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow #fractal-nodes {
+    top: 104px; bottom: calc(var(--foot) + 54px); height: auto; padding: 10px 46px 22px;   /* it ends above the two controls at the foot */
+   
+    display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; align-items: flex-start; gap: 6px 4px;
+    overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; pointer-events: auto; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 20px), transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 20px), transparent 100%);
+  }
+  #bunki-sky .bunki-kyoto-wrap .is-flow #fractal-nodes::-webkit-scrollbar { display: none; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-node { position: relative; left: auto; top: auto; will-change: auto; order: 2; touch-action: pan-y; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-centre-kanji, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-centre-word, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-centre-part, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-centre-grammar { order: 0; flex: 0 0 100%; max-width: none; padding: 0; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-centre-word, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-centre-grammar { background: none; border-top: none; padding-bottom: 8px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-arc-word, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-more-node.is-words, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-bond-badge { order: 1; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-shelf { order: 3; }
+
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-kanji-halo { width: 172px; height: 172px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-kanji-plate, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-meta { width: 100%; margin-top: 6px; padding: 4px 0 8px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-k-rd { font-size: 17px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-k-mean { font-size: 19px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-k-sub, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sound-tag, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-gloss, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sw-furi, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sw-gloss, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-kin-m, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-kin-rd, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-gloss, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-cnt, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-role-tag, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-en, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-note:not(.is-ja), #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-rd, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-comps, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-pill, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-attr, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-self-top > span:not(.fw-lex-means), #bunki-sky .bunki-kyoto-wrap .is-flow .fw-hub-rd, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-chip, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-chip em, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-kind-tag, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-jlpt-tag, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sent-en, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sent-foot, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-mini-btn, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-more-pill, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-bond-badge, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sem-tag, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sem-note, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-stroke-counter, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-plus { font-size: 13px; letter-spacing: 0.02em; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-k-sub, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-cnt, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-en, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sent-en, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sent-foot, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-attr { color: rgba(234, 228, 215, 0.74); }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-en, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-role-tag { text-transform: none; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-gloss { font-size: 16px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-k-sub { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 4px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-inline-link { min-height: 44px; padding: 0 4px; border-bottom: none; text-decoration: underline; text-decoration-color: rgba(201, 78, 58, 0.62); text-underline-offset: 5px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-inline-link b { font-size: 18px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sound-row { margin-top: 0; gap: 2px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-kin-chip { min-width: 44px; min-height: 44px; font-size: 22px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-chip { min-height: 44px; align-items: center; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-mini-btn { min-height: 44px; padding: 0 4px; }
+
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-centre-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-centre-actions.is-hidden { display: none; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-pill-btn { min-height: 46px; padding: 0 5px; font-size: 14px; line-height: 1.2; letter-spacing: 0; white-space: normal;
+    color: rgba(240, 235, 222, 0.94); background: rgba(13, 30, 56, 0.86); border: 1px solid rgba(213, 180, 95, 0.34); border-radius: 8px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-pill-btn.is-accent { color: var(--gold-bright); background: rgba(201, 167, 96, 0.16); border-color: rgba(226, 186, 108, 0.62); }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-pill-btn.is-native { color: #bceae2; border-color: rgba(120, 184, 174, 0.52); }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-pill-btn:only-child { grid-column: 1 / 3; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-rest-btn { font-size: 20px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-rest-btn.is-open { color: var(--gold-bright); border-color: var(--gold-bright); }
+
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-arc-word, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-subword { flex: 1 1 30%; min-width: min-content; max-width: 48%; min-height: 64px; padding: 6px 7px; }   /* (a long word takes the room it needs: two never run into one) */
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sw-text { font-size: 25px; white-space: nowrap; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sw-gloss { max-width: none; white-space: normal; line-height: 1.25; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-more-node { flex: 0 0 100%; text-align: center; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-more-node .fw-pill-btn { min-width: 168px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-more-pill { min-height: 44px; display: inline-flex; align-items: center; border-bottom: none; text-decoration: underline; text-underline-offset: 5px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-bond-badge { flex: 0 0 100%; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; border-bottom: none; white-space: normal; }
+
+  /* a part of the kanji, and under it the others that carry it */
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-hub { flex: 0 0 100%; min-width: 0; margin-top: 12px; padding: 6px 4px 2px; display: grid; grid-template-columns: 58px 1fr auto; grid-template-rows: auto auto;
+    column-gap: 10px; align-items: center; text-align: left; justify-items: start; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-glyph { grid-column: 1; grid-row: 1 / 3; margin: 0; font-size: 46px; justify-self: center; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-role-tag { grid-column: 2; grid-row: 1; align-self: end; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-gloss { grid-column: 2; grid-row: 2; align-self: start; font-size: 15px; margin: 0; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-cnt { grid-column: 3; grid-row: 1 / 3; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-kin-kanji { flex: 1 1 22%; min-width: min-content; max-width: 31%; min-height: 64px; padding: 4px 2px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-kin-m { max-width: none; white-space: normal; line-height: 1.2; }
+
+  /* a word's own page: the word, its sentence, then each of its kanji with the words that share it */
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-furi { font-size: 16px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-big-word { font-size: 60px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-big-word.is-long { font-size: 44px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sent-ja { font-size: 18px; line-height: 44px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sent-word-btn { min-height: 44px; line-height: 30px; border-bottom: none; text-decoration: underline; text-decoration-color: rgba(201, 167, 96, 0.6); text-underline-offset: 6px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sent-en { font-size: 14px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-fork-hub { flex: 0 0 100%; width: auto; margin-top: 12px; display: grid; grid-template-columns: 96px 1fr; column-gap: 10px; text-align: left; padding: 8px 4px; align-items: start; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-fork-hub .fw-parts-row, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-fork-hub .fw-sound-row { justify-content: flex-start; margin-top: 0; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-hub-rd { font-size: 15px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-hub-mean { font-size: 17px; }
+
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-shelf, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-shelf.cols-1, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-shelf.cols-1.is-wide-single, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-shelf.cols-2, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-shelf.cols-3, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-shelf.cols-4 {
+    flex: 0 0 100%; width: 100%; max-width: none; margin-top: 14px; padding: 10px 0 4px; background: none; box-shadow: none; border-bottom: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-grid { grid-template-columns: minmax(0, 1fr); }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-list, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-shelf.is-wide-single .fw-lex-list { display: flex; max-height: none; overflow: visible; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-item { min-height: 54px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-glyph { font-size: 25px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-comps { white-space: normal; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-lex-hdr { flex-wrap: wrap; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-gram-sib { flex: 1 1 44%; max-width: none; min-height: 60px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-sem-note { white-space: normal; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-seal { width: 148px; height: 148px; font-size: 84px; }
+}
+
+/* a short phone: the kanji stands beside its reading, so that what can be done with it stays above the fold */
+@media (max-width: 820px) and (max-height: 680px) {
+  #bunki-sky .bunki-kyoto-wrap[data-tier="sky"] .living-sentence-bar { left: 46px; }
+  #bunki-sky .bunki-kyoto-wrap[data-tier="sky"] .alt-rail { top: 154px; transform: none; gap: 0; }
+  #bunki-sky .bunki-kyoto-wrap[data-tier="sky"] .alt-line { display: none; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-centre-kanji { display: grid; grid-template-columns: 112px 1fr; column-gap: 10px; align-items: center; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-centre-kanji .fw-kanji-plate { display: contents; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-centre-kanji .fw-kanji-halo { grid-column: 1; grid-row: 1 / 3; width: 112px; height: 112px; margin: 0; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-centre-kanji .fw-hero-cv { width: 102px !important; height: 102px !important; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-centre-kanji .fw-k-rd { grid-column: 2; grid-row: 1; align-self: end; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-centre-kanji .fw-k-mean { grid-column: 2; grid-row: 2; align-self: start; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-centre-kanji .fw-k-sub, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-centre-kanji .fw-sound-row, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-centre-kanji .fw-centre-actions { grid-column: 1 / 3; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-centre-word { display: flex; flex-direction: column; align-items: stretch; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-centre-word .fw-centre-actions { order: 1; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-centre-word .fw-sent-box { order: 2; margin-top: 12px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-big-word { font-size: 46px; }
+}
+@media (max-width: 350px) {
+  #bunki-sky .bunki-kyoto-wrap .is-flow #fractal-nodes { padding-right: 14px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-kin-kanji { flex: 0 0 47%; max-width: 47%; }   /* two and two: a last one alone looks forgotten */
+}
+
+/* Cut-relief layer over the hero kanji. Lengths inside the art are KanjiVG units. */
+
+#bunki-sky .bunki-kyoto-wrap .has-ink-relief:not(.is-tracing):not(:where(.is-tracing *)) > .fw-hero-cv {
+  opacity: 0;
+  visibility: hidden;
+}
+
+#bunki-sky .bunki-kyoto-wrap .is-tracing > .ink-relief,
+#bunki-sky .bunki-kyoto-wrap .is-tracing .ink-relief {
+  display: none;
+}
+
+#bunki-sky .bunki-kyoto-wrap .ink-relief {
+  --ink-relief-t: 0;
+  --ink-relief-accent: #ffc46b;
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 24%, #262a50 0, #11132b 48%, #05060d 88%);
+  box-shadow: inset 0 0 0 1px rgb(255 238 206 / .08), inset 0 5px 14px rgb(0 0 0 / .5);
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#bunki-sky .bunki-kyoto-wrap .ink-relief:focus { outline: none; }
+#bunki-sky .bunki-kyoto-wrap .ink-relief:focus-visible {
+  outline: 2px solid #ffd58f;
+  outline-offset: 3px;
+}
+
+#bunki-sky .bunki-kyoto-wrap .ink-relief__light,
+#bunki-sky .bunki-kyoto-wrap .ink-relief__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#bunki-sky .bunki-kyoto-wrap .ink-relief__art {
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Mineral light, held to the place each form opens. */
+#bunki-sky .bunki-kyoto-wrap .ink-relief__light {
+  border-radius: 50%;
+  opacity: calc(.22 + .78 * var(--ink-relief-t));
+  background: radial-gradient(ellipse 34% 30% at 68% 70%, rgb(58 112 138 / .5), transparent);
+}
+#bunki-sky .bunki-kyoto-wrap .ink-relief--gate .ink-relief__light {
+  background: radial-gradient(ellipse 31% 42% at 50% 59%, rgb(226 138 34 / .72), rgb(176 88 20 / .42) 55%, transparent);
+}
+#bunki-sky .bunki-kyoto-wrap .ink-relief--rain { --ink-relief-accent: #8fd0ff; }
+#bunki-sky .bunki-kyoto-wrap .ink-relief--rain .ink-relief__light {
+  background: radial-gradient(ellipse 46% 15% at 50% 43%, rgb(52 138 240 / .8), rgb(34 84 190 / .4) 52%, transparent);
+}
+#bunki-sky .bunki-kyoto-wrap .ink-relief--thread { --ink-relief-accent: #ff8a6c; }
+#bunki-sky .bunki-kyoto-wrap .ink-relief--thread .ink-relief__light {
+  background: radial-gradient(ellipse 15% 44% at 38% 50%, rgb(206 52 36 / .62), rgb(130 26 40 / .34) 55%, transparent);
+}
+
+/* Faces. */
+#bunki-sky .bunki-kyoto-wrap .ink-relief__piece {
+  --face: #f6ead0;
+  --bevel: #9c8c78;
+  --glint: #fffdf4;
+}
+#bunki-sky .bunki-kyoto-wrap .ink-relief__piece--timber { --face: #dd9a55; --bevel: #7d4520; --glint: #ffe0ae; }
+#bunki-sky .bunki-kyoto-wrap .ink-relief__piece--patina { --face: #86c9b6; --bevel: #2f6f6b; --glint: #e2fff3; }
+#bunki-sky .bunki-kyoto-wrap .ink-relief__piece--drops { --face: #8cc8ff; --bevel: #2d62b4; --glint: #f0faff; }
+#bunki-sky .bunki-kyoto-wrap .ink-relief__piece--cord { --face: #ff8066; --bevel: #7a1420; --glint: transparent; }
+#bunki-sky .bunki-kyoto-wrap .ink-relief__piece--chalk { --face: #eceef0; --bevel: #8b93a3; --glint: #fff; }
+
+#bunki-sky .bunki-kyoto-wrap .ink-relief__face { stroke: var(--face); stroke-width: var(--ink-relief-weight); }
+#bunki-sky .bunki-kyoto-wrap .ink-relief__bevel { stroke: var(--bevel); stroke-width: calc(var(--ink-relief-weight) + .5px); }
+/* Light gathers where the brush came down. */
+#bunki-sky .bunki-kyoto-wrap .ink-relief__glint { stroke: var(--glint); stroke-width: calc(var(--ink-relief-weight) * .34); stroke-dasharray: 15 400; }
+
+#bunki-sky .bunki-kyoto-wrap .ink-relief__grain { stroke: #9a5a2a; stroke-width: .55px; stroke-dasharray: 7 1.6 3 1.2; stroke-linecap: butt; }
+#bunki-sky .bunki-kyoto-wrap .ink-relief__fleck { stroke: #4f9c90; stroke-width: 1px; stroke-dasharray: 1.4 4.2 .8 2.9; }
+#bunki-sky .bunki-kyoto-wrap .ink-relief__strand,
+#bunki-sky .bunki-kyoto-wrap .ink-relief__ply { stroke-width: calc(var(--ink-relief-weight) * .42); stroke-dasharray: 1.7 1.7; stroke-linecap: butt; }
+#bunki-sky .bunki-kyoto-wrap .ink-relief__strand { stroke: #ffa088; }
+#bunki-sky .bunki-kyoto-wrap .ink-relief__ply { stroke: #8c1220; stroke-dashoffset: 1.7px; }
+
+/* Stepped walls, darkest at the foot. */
+#bunki-sky .bunki-kyoto-wrap .ink-relief__wall-1 { stroke: #04050f; stroke-width: calc(var(--ink-relief-weight) + 1.1px); }
+#bunki-sky .bunki-kyoto-wrap .ink-relief__wall-2 { stroke: #11143a; stroke-width: calc(var(--ink-relief-weight) + .6px); }
+#bunki-sky .bunki-kyoto-wrap .ink-relief__wall-3 { stroke: #1c2156; stroke-width: calc(var(--ink-relief-weight) + .4px); }
+#bunki-sky .bunki-kyoto-wrap .ink-relief__wall-4 { stroke: #2a3272; stroke-width: calc(var(--ink-relief-weight) + .2px); }
+#bunki-sky .bunki-kyoto-wrap .ink-relief__windows {
+  stroke: #ffb648;
+  stroke-width: .8px;
+  stroke-dasharray: .9 1.7;
+  stroke-linecap: butt;
+  opacity: calc(.6 + .4 * var(--ink-relief-t));
+}
+#bunki-sky .bunki-kyoto-wrap .ink-relief__shadow { stroke: rgb(0 0 4 / .46); stroke-width: calc(var(--ink-relief-weight) + 1.6px); }
+
+/* Engraved rail and its bead. */
+#bunki-sky .bunki-kyoto-wrap .ink-relief__groove { stroke: #010207; stroke-width: 1.1px; }
+#bunki-sky .bunki-kyoto-wrap .ink-relief__lip { stroke: rgb(255 236 204 / .34); stroke-width: .7px; }
+#bunki-sky .bunki-kyoto-wrap .ink-relief__bead { fill: var(--ink-relief-accent); stroke: #05060d; stroke-width: .8px; }
