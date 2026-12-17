@@ -29,6 +29,9 @@ if (!vm.SourceTextModule) {
   const { createBunkiStudyAdapter } = await import(
     pathToFileURL(join(root, 'prototypes/corridor/study-engine-adapter.mjs'))
   );
+  const { readRestorableRevealedPending } = await import(
+    pathToFileURL(join(root, 'prototypes/corridor/shared-study-content.mjs'))
+  );
   const { createSharedStudyTestHost } = await import(
     pathToFileURL(join(root, 'prototypes/corridor/shared-study-test-host.mjs'))
   );
@@ -356,6 +359,7 @@ if (!vm.SourceTextModule) {
       'shared-study-content.mjs': {
         moduleForSharedDeck: () => 'n2',
         sharedDictionaryBuild: (_binding, value) => value,
+        readRestorableRevealedPending,
       },
     };
     const entry = new vm.SourceTextModule(text, {
