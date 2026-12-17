@@ -743,6 +743,15 @@ button.lw-row:focus-visible { outline: 2px solid currentColor; outline-offset: -
   .lw-dialog .lw-tab { padding: 0 5px; }
   .lw-dialog .lw-back { max-width: 62px; }
 }
+@media (max-width: 430px) {
+  .lw-bar:has(.lw-tab[data-view="scene"]:not(.lw-hidden)) {
+    display: grid; grid-template-columns: 1fr auto;
+  }
+  .lw-tabs:has(.lw-tab[data-view="scene"]:not(.lw-hidden)) {
+    grid-area: 2 / 1 / 3 / 3;
+    justify-self: center;
+  }
+}
 /* The questions keep the learner's light: every control reads on both sides of it */
 .lw-dialog[data-theme="night"] .lw-plain-target { border-bottom-color: currentColor; }
 .lw-dialog[data-theme="night"] .lw-cta-ink { background: var(--lw-gold); color: #1b1408; }
