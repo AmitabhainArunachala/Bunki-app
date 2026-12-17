@@ -613,7 +613,12 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     const held = new Map(); // index → { error, sentence, signal, resolve, reject }
     const fetchOne = (sentence, index, signal) => clipFor(sentence, voiceKey, signal, owner).catch((error) => {
       const q = owner.queue;
-      if (!WAITS.has(error?.code) || signal.aborted || (q.state === 'loading' && q.index === index)) throw error;
+      // Only a deliberate Resume can revisit an offline miss in the existing
+      // article window. Reconnection alone never asks for a recording.
+      const offlineAhead = error?.code === 'offline' && owner.press && !manual && !room &&
+        isVoiceKey(voiceKey) && voiceKey.startsWith('article:') && index > q.index;
+      if ((!offlineAhead && !WAITS.has(error?.code)) || signal.aborted ||
+          (q.state === 'loading' && q.index === index)) throw error;
       return new Promise((resolve, reject) => {
         const entry = { error, sentence, signal, resolve, reject };
         held.set(index, entry);
@@ -657,6 +662,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       endWaits();
       for (const [index, entry] of [...held]) {
         if (index < owner.queue.index) continue;
+        if (entry.error.code === 'offline' && index > owner.queue.index + prefetch) continue;
         held.delete(index);
         fetchOne(entry.sentence, index, entry.signal).then(entry.resolve, entry.reject);
       }

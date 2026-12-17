@@ -15035,6 +15035,8 @@ function buildListenRow(p) {
   });
   listen.addEventListener('click', () => {
     if (live) {
+      // A delayed action cannot use one article's tokens with another article's DOM.
+      if (!listen.isConnected || listen.closest('[inert]') || S.view !== 'reader' || passage() !== p) return;
       // play, pause and resume are the layer's; it repaints this row itself at every change
       cancelExcerptPlayback();
       voiceLayer.reader.toggle(p);

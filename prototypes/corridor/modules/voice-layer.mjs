@@ -600,7 +600,11 @@ export function installVoiceLayer(host) {
   // heard clips, kept on this device (B3): played first, at once and offline; its index is read now, so a read by itself
   // can tell whether a kept clip is there
   const clips = createClipStore({ storage: createIndexedDbClipStorage(globalThis) });
-  void clips.ready();
+  void clips.ready().then((ok) => {
+    // The device index can finish after the pairing check painted the idle bar.
+    if (ok && !manualPassage && host.view?.() === 'reader' &&
+        doc.querySelector?.('.listen-row[data-voice-state="idle"][data-voice-silent]')) host.refreshListenRow?.();
+  });
   const seam = createVoiceSeam({
     client, player, store: clips,
     // between two sentences nothing waits on a timer while the page is hidden (L1): a hidden page's timers stop; the
@@ -969,6 +973,10 @@ export function installVoiceLayer(host) {
     // which read this is, on the page: a read that goes on keeps its number (the checks read it)
     doc.documentElement.dataset.readSession = String(++readSessions);
     reader.sentences = articleSentences(p);
+    // The first clip can still be pending when this article is closed again.
+    // Never let the new passage inherit the last passage's sentence number.
+    const startAt = Math.max(0, Math.min(from | 0, reader.sentences.length - 1));
+    reader.index = startAt;
     reader.failed = null;
     reader.halted = false;
     if (!reader.sentences.length) {
@@ -993,7 +1001,7 @@ export function installVoiceLayer(host) {
     // not get (a read that never found a voice leaves nothing there)
     let voiced = false;
     const session = seam.read({
-      sentences: reader.sentences, voiceKey: voiceKeyOf('article', p.id), from: Math.min(from, reader.sentences.length - 1), rate: reader.rate, press,
+      sentences: reader.sentences, voiceKey: voiceKeyOf('article', p.id), from: startAt, rate: reader.rate, press,
       prefetch: manualPassage ? 0 : undefined,
       manualReader: mine.watch ? mine : null,
       stopRecorded: () => host.stopRecorded?.(), rateRecorded: (rate) => host.rateRecorded?.(rate),
@@ -1014,6 +1022,11 @@ export function installVoiceLayer(host) {
       },
       onState: (state, code) => {
         if (reader.owner !== mine) return;
+        // Prefetch never owns the bookmark. Only a new foreground wait does.
+        if (state === 'loading' && Number.isInteger(reader.session?.index)) {
+          reader.index = reader.session.index;
+          if (reader.lit >= 0 && reader.lit !== reader.index) clearSpeaking();
+        }
         if (state === 'done') articlePractice?.finish(ticket, { state, from, voiced, index: reader.index, total: reader.sentences.length });
         if (state === 'done') reader.index = 0;
         if (state === 'error') {
@@ -1047,7 +1060,14 @@ export function installVoiceLayer(host) {
       const narrated = !!plan[0]?.recorded;
       // No voice for this article (a play that ended silent, or one that would): the bar says so in a few words, and
       // `line` is the whole sentence. An article with its own recording plays it, paired or not.
-      const now = narrated ? null : seam.cannot(voiceKeyOf('article', p.id));
+      const voiceKey = narrated ? null : voiceKeyOf('article', p.id);
+      let now = narrated ? null : seam.cannot(voiceKey);
+      // A server refusal need not prevent this entire remaining passage. Only
+      // suppress the idle warning. Playback still checks the real bytes.
+      if (!active && now && PASSING.has(now) && !manualPassage && plan.length) {
+        const at = here ? Math.max(0, Math.min(reader.index, plan.length - 1)) : 0;
+        if (plan.slice(at).every(({ text }) => text && seam.cannot(voiceKey, text) === null)) now = null;
+      }
       const failed = here && reader.failed ? reader.failed.code : null;
       // a reason that passes (he paired, the minute went by, the connection came back) is read as it stands now; a
       // read that is under way names its voice until it ends
