@@ -341,6 +341,25 @@ export function acceptedReadings(entry) {
 }
 
 /**
+ * A lone kanji is practised in the word it was just met in: step 2 teaches 会場 かいじょう, so the question is 会場, never
+ * a reading of 場 by itself that the lesson did not show. The answer is the word's and goes to the word's card.
+ */
+export function practisedInWord(entry, host) {
+  const word = entry?.beginnerWord;
+  if (entry?.fromKanji || entry?.kind !== 'kanji' || entry.term !== entry.primaryKanji || !word?.reading) return entry;
+  const record = host?.getWord?.(word.word);
+  const at = word.word.indexOf(entry.primaryKanji);
+  return {
+    ...entry, fromKanji: entry, kind: 'word', term: word.word, reading: kataToHira(word.reading), meaning: word.meaning,
+    altReadings: (Array.isArray(record?.altReadings) ? record.altReadings : []).map((r) => kataToHira(r).trim()).filter(Boolean),
+    beginnerWord: null,
+    wordSpec: { ...entry.wordSpec, word: word.word, reading: kataToHira(word.reading), meaning: word.meaning,
+      slotBefore: word.word.slice(0, Math.max(at, 0)), slotAfter: at < 0 ? '' : word.word.slice(at + 1),
+      distractors: host?.findReadingDistractors?.(kataToHira(word.reading), 3, false) || [] },
+  };
+}
+
+/**
  * The card an answer is credited to: the term the prompt SHOWS, the same term whose readings judged the answer
  * (acceptedReadings). A flagship kanji whose prompt shows its word (清 shows 清水) is credited to that word's card,
  * exactly as when the word is entered directly; a single kanji shown as itself is credited to the kanji's card.
@@ -408,7 +427,15 @@ export function indexComparison(entry, host) {
     if (!Number.isInteger(rec?.rad) || rec.rad < 1 || !rec.radChar) return null;
     return { char: glyph, number: rec.rad, radical: rec.radChar };
   };
-  const peer = entry.familyChars.map(option).find(opt => opt?.number === base.rad && opt.radical === base.radChar);
+  // asked only of a part the learner can see, and answered only by a kanji that shows it in the same shape (灬, not 火)
+  const own = host.describePart ? host.describePart(char) : undefined;
+  if (own !== undefined && !own?.visible) return null;
+  const shows = glyph => {
+    if (!own) return true;
+    const part = host.describePart(glyph);
+    return Boolean(part?.visible && part.form === own.form);
+  };
+  const peer = entry.familyChars.filter(shows).map(option).find(opt => opt?.number === base.rad && opt.radical === base.radChar);
   if (!peer) return null;
   const others = [];
   const used = new Set([base.rad]);
@@ -573,19 +600,14 @@ export function resolveLivingEntry(text, host) {
     : radChar
       ? tx(`辞書では「${primaryChar}」を部首「${radChar}」で引けます。`, `Look up ${primaryChar} under ${radChar} in a kanji dictionary.`)
       : tx(`「${primaryChar}」の形を見てみましょう。`, `Trace the shape of ${primaryChar}.`);
-  const warmJa = warmEx?.ja || (beginnerWord
-    ? `「${beginnerWord.word}」のなかに ${primaryChar} が入っている。`
-    : `きょうは「${clean}」をゆっくりおぼえよう。`);
+  // no real sentence: the word stands by itself with what it means. A sentence about the word is not one that uses it.
+  const warmJa = warmEx?.ja || beginnerWord?.word || clean;
   const warmEn = warmEx?.en || (beginnerWord
-    ? `You see ${primaryChar} (${kMean || wordMeaning}) inside the everyday word ${beginnerWord.word} (${beginnerWord.reading} · ${beginnerWord.meaning}).`
+    ? `${beginnerWord.word}: ${beginnerWord.meaning}`
     : wordReading && wordMeaning
       ? `${clean} (${wordReading}) means "${wordMeaning}".`
       : wordReading ? `${clean}（${wordReading}）` : `Look at ${clean} in plain ink.`);
-  const coldJa = coldEx?.ja || (beginnerWord
-    ? `「${beginnerWord.word}」は「${beginnerWord.meaning}」という意味です。`
-    : wordReading
-      ? `「${clean}」のよみかたをこたえてみよう。`
-      : `「${clean}」をそのまま見てみよう。`);
+  const coldJa = coldEx?.ja || beginnerWord?.word || clean;
   const coldEn = coldEx?.en || (beginnerWord
     ? `${beginnerWord.word} means "${beginnerWord.meaning}".`
     : wordReading

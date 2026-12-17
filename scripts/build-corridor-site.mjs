@@ -139,6 +139,7 @@ try {
     'modules/lexical-relations.mjs',
     'modules/kanji-sheet.mjs',
     'modules/word-sheet.mjs',
+    'modules/word-guide.mjs',
     'reading-controller.mjs',
     'teacher-context.mjs',
     'teacher-drafts.mjs',

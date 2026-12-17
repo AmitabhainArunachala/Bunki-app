@@ -2130,7 +2130,8 @@ function exampleIdentity(id, node = null) {
   if (shown && exampleKanji(key) && D.dictionaryIndex) {
     const entries = dictionaryRowsForForm(key).filter((row) => Array.isArray(row?.[4]) && row[4].includes(key));
     const read = (row) => (row[5] || []).map((yomi) => kataToHira(String(yomi)));
-    const first = (row) => exampleSenseKey((row[6] || [])[0]);
+    // the whole first meaning, brackets and all: "(town) market" is not "market (financial, stock, …)"
+    const first = (row) => String((row[6] || [])[0] || '').toLowerCase().replace(/\s+/gu, ' ').trim();
     const mine = entries.filter((row) => read(row).includes(shown));
     const said = new Set([shown, ...mine.flatMap(read)]);
     const means = new Set(mine.map(first));
@@ -2692,10 +2693,13 @@ function wordExamples(node, { bankComing = false } = {}) {
   const seen = new Set();
   const everyday = [...banked].sort((a, b) => length(a) - length(b)).filter((ex) => !seen.has(text(ex)) && seen.add(text(ex)));
   // very short ones say little about the word: they stand after the sentences of an ordinary length
+  // and an everyday sentence stands before one from the news, a doubtful translation or a killing (ex.late)
+  const late = (ex) => ex.late || 0;
+  everyday.sort((a, b) => late(a) - late(b) || length(a) - length(b));
   const full = everyday.filter((ex) => length(ex) >= 9), brief = everyday.filter((ex) => length(ex) < 9);
   const shelf = findExamples(node.id, 4, node).filter((ex) => ex.passage && !seen.has(text(ex)))
     .filter((ex) => ex.en || !D.passages.find((p) => p.id === ex.passage)?.english);
-  return [...full, ...brief].slice(0, 6).concat(shelf.slice(0, banked.length >= 3 ? 2 : 4));
+  return [...full, ...brief].sort((a, b) => late(a) - late(b)).slice(0, 6).concat(shelf.slice(0, banked.length >= 3 ? 2 : 4));
 }
 
 function exampleOrder(node, examples) {

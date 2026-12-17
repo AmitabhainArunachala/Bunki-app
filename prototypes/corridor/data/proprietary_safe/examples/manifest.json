@@ -24,6 +24,14 @@
    "url": "https://ja.wikinews.org/",
    "labelJa": "ウィキニュース",
    "labelEn": "wikinews"
+  },
+  {
+   "name": "ja.wikinews+bunki-en",
+   "licence": "CC BY 2.5",
+   "attribution": "ja.wikinews contributors, CC BY 2.5; English by Bunki (AI)",
+   "url": "https://ja.wikinews.org/",
+   "labelJa": "ウィキニュース",
+   "labelEn": "wikinews"
   }
  ],
  "sharding": {
