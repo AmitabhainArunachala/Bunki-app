@@ -110,7 +110,7 @@
 /* V12 Kyoto City Exploration Waypoint & Guided Stroll Dock (auto-hides in Sky!) */
 #bunki-sky .bunki-kyoto-wrap .city-nav-dock {
   position: absolute; left: 22px; bottom: 44px; z-index: 36;
-  display: inline-flex; align-items: center; gap: 4px;
+  display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap;
   padding: 5px 10px;
   background: rgba(4, 10, 22, 0.72);
   border: 1px solid rgba(213, 180, 95, 0.22);
@@ -118,22 +118,37 @@
   -webkit-backdrop-filter: blur(10px);
   border-radius: 3px;
   transition: opacity 260ms ease, transform 260ms ease, visibility 260ms ease;
+  max-width: calc(100% - 44px);
+  overflow-x: auto;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 10px;
+  scroll-snap-type: x proximity;
 }
 #bunki-sky .bunki-kyoto-wrap .city-nav-dock.is-hidden {
   opacity: 0; visibility: hidden; pointer-events: none;
   transform: translateY(8px);
 }
 #bunki-sky .bunki-kyoto-wrap .city-nav-sep {
+  flex: none;
   width: 1px; height: 14px; margin: 0 4px;
   background: rgba(213, 180, 95, 0.22);
 }
 #bunki-sky .bunki-kyoto-wrap .city-nav-btn {
+  flex: none;
   background: none; border: none;
-  padding: 4px 7px; border-radius: 2px;
+  padding: 2px 8px; border-radius: 2px;
   color: rgba(232, 224, 206, 0.66);
-  font-size: 11px; letter-spacing: 0.04em;
+  min-width: 44px; min-height: 44px;
+  font-size: max(18px, 1.125rem); line-height: 1.15;
+  letter-spacing: 0.04em;
   cursor: pointer; white-space: nowrap;
+  scroll-snap-align: start;
   transition: color 150ms ease, background 150ms ease;
+}
+#bunki-sky .bunki-kyoto-wrap .city-nav-btn:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: -2px;
 }
 #bunki-sky .bunki-kyoto-wrap .city-nav-btn:hover { color: var(--ink-ivory); background: rgba(213, 180, 95, 0.12); }
 #bunki-sky .bunki-kyoto-wrap .city-nav-btn.is-active { color: var(--gold-bright); background: rgba(213, 180, 95, 0.16); }
@@ -143,11 +158,15 @@
 #bunki-sky .bunki-kyoto-wrap .city-nav-btn.is-sky:hover { color: #d8ecff; }
 #bunki-sky .bunki-kyoto-wrap #btn-sign-lift[hidden] { display: none; }
 #bunki-sky .bunki-kyoto-wrap #btn-sign-lift {
+  flex: none;
   color: var(--ink-ivory);
   font-family: var(--serif);
-  font-size: 18px; line-height: 1;
-  min-width: 18px; min-height: 18px;
+  font-size: max(18px, 1.125rem); line-height: 1.15;
+  min-width: 44px; min-height: 44px;
+  padding: 2px 8px;
+  background: rgba(213, 180, 95, 0.08);
   border-bottom: 1px solid var(--hairline-gold);
+  white-space: nowrap;
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95);
 }
 #bunki-sky .bunki-kyoto-wrap #btn-sign-lift:hover { color: var(--gold-bright); background: rgba(213, 180, 95, 0.12); }
@@ -1248,7 +1267,11 @@
 #bunki-sky .bunki-kyoto-wrap span.ja-ph.ja-ph { display: inline-block; max-width: 100%; letter-spacing: inherit; font-size: inherit; line-height: inherit; text-transform: none; color: inherit; }
 #bunki-sky .bunki-kyoto-wrap .city-nav-dock { left: 20px; bottom: calc(var(--foot) + 14px); padding: 4px 8px; border-radius: 8px; max-width: calc(100% - 40px); overflow-x: auto; scrollbar-width: none; }
 #bunki-sky .bunki-kyoto-wrap .city-nav-dock::-webkit-scrollbar { display: none; }
-#bunki-sky .bunki-kyoto-wrap .city-nav-btn { font-size: 13px; min-height: 40px; padding: 4px 10px; color: rgba(236, 229, 212, 0.86); }
+#bunki-sky .bunki-kyoto-wrap .city-nav-btn {
+  min-width: 44px; min-height: 44px; padding: 2px 8px;
+  font-size: max(18px, 1.125rem); line-height: 1.15;
+  color: rgba(236, 229, 212, 0.86);
+}
 /* the rail of heights: in the street the dock below has the same places and more, so the rail waits for the sky */
 #bunki-sky .bunki-kyoto-wrap .alt-rail { display: none; right: 20px; }
 #bunki-sky .bunki-kyoto-wrap .alt-btn { min-height: 44px; }
