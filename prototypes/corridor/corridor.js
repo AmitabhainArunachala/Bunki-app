@@ -1830,6 +1830,7 @@ function syncStoreAlert() {
 /** Storage truth never depends on presentation code. DOM/layout failures are
  * deliberately swallowed at this seam and remain retryable on the next sync. */
 function safelySyncStoreAlert() {
+  reviewExitUi(protectOpenStudy);
   reviewExitUi(syncReviewExitNotice);
   reviewExitUi(readerTicketSync);
   try {
@@ -34478,7 +34479,46 @@ function renderDojoDecks(main, n = '02') {
   main.append(list);
 }
 
+// The paired engine has its own store. A window that Bunki has already
+// declared read-only must not be able to open, resume or grade a second
+// copy of the same question while the owner is still working.
+function holdReadOnlyStudy(main) {
+  if (!main || S.view !== 'deckplay' || !sharedStudyActive()) return false;
+  const {kind} = recordRoomState();
+  if (kind !== 'blocked' && kind !== 'busy') return false;
+  if (main.querySelector('[data-study-paused]')) return true;
+  const surface = main.querySelector('[data-shared-study]');
+  // Revoke the mount first. Neither a late import nor a late host callback
+  // may trade this notice for an active question.
+  ++sharedDeckMountGen;
+  sharedDeckPendingMount = sharedDeckMountOwner = null;
+  deckOpenRequest = null;
+  deckFrameObserver?.disconnect();
+  deckFrameObserver = null;
+  if (surface) {
+    surface.inert = true;
+    try { surface._bunkiSharedCleanup?.(); } catch { /* the inactive frame still leaves */ }
+  }
+  const notice = el('section', 'study-paused');
+  notice.dataset.sharedStudy = 'blocked';
+  notice.dataset.studyPaused = kind;
+  const line = el('p', '', tx('この窓で保存できるようになると、学習を再開できます。', 'You can resume study here when this window can save again.'));
+  line.setAttribute('role', 'status');
+  const leave = el('button', 'chip', tx('戻る', 'Back'));
+  leave.type = 'button';
+  leave.addEventListener('click', () => back());
+  notice.append(line, leave);
+  main.replaceChildren(notice);
+  return true;
+}
+
+function protectOpenStudy() {
+  if (S.view === 'deckplay' && (S.storeReadOnly || recordDeparted || staleTab || storeSealed))
+    holdReadOnlyStudy(sharedDeckMountOwner?.main || sharedDeckPendingMount?.main);
+}
+
 function renderDeckPlay(main) {
+  if (holdReadOnlyStudy(main)) return;
   const home = S.navigationReturns.at(-1);
   const pinned = deckOpenRequest ? deckOpenRequest.pinnedStudy : home?.pinnedReturn;
   if (pinned && (!sharedStudyActive() || !home?.pinnedReturn || !validPinnedReturn(home))) {
@@ -34509,6 +34549,7 @@ function renderDeckPlay(main) {
     };
     const mountInto = ({ mount, content }) => {
       if (!isCurrent()) { clearPending(); return; }
+      if (holdReadOnlyStudy(main)) return;
       const entry = deckOpenRequest?.id === S.deckPlay ? deckOpenRequest : null;
       if (entry) deckOpenRequest = null;
       deckFrameObserver?.disconnect();
