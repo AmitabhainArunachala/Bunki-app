@@ -434,6 +434,10 @@ html #sheet .kj-hero dl.kv dd > .voice-say {
 }
 html #sheet .kj-hero dl.kv :is(.on, .reading-item) { color: var(--color-lacquer-ink); }
 html #sheet .kj-hero dl.kv .reading-official-mark { color: inherit; }
+html #sheet .kj-hero dl.kv :is(.reading-okuri-dot, .reading-sep) { font-size: 0; }
+html #sheet .kj-hero dl.kv .reading-item { display: inline-block; white-space: nowrap; }
+html #sheet .kj-hero dl.kv .reading-item:has(> .reading-sep) { margin-inline-end: 0.9em; }
+html #sheet .kj-hero dl.kv .reading-okuri { color: color-mix(in srgb, var(--color-lacquer-ink) 66%, transparent); }
 html #sheet .kj-hero .kj-facts {
   grid-column: 1 / -1; grid-row: 3;
   display: flex; flex-wrap: wrap; align-items: center;
@@ -751,6 +755,130 @@ html:not(#\#) #sheet .kj-hero .kj-facts > .kj-fact-radical { flex: 1 0 100%; jus
 /* the Kodansha number with the kanji before and after it in the book's order: a line of its own among the facts */
 html:not(#\#) #sheet .kj-hero .kj-facts > .kanji-kkld-steps { flex: 1 0 100%; justify-content: flex-start; min-height: 40px; }
 
+/* ---- one character, drawn once (John, 2026-12-16): the brush's stage is the head's large character. On a desk it stands
+   at the left with the readings, the meaning and the facts beside it; on a phone it stands above them. The printed
+   character keeps its place under the stage, at the brush's size: the sky lands a kanji there. ---- */
+html:not(#\#) #sheet .kj-hero.has-brush {
+  --brush: min(100%, 420px);
+  --brush-type: min(calc(86vw - 70px), 356px);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  row-gap: 0;
+}
+html:not(#\#) #sheet .kj-hero.has-brush > .kj-glyph {
+  grid-column: 1; grid-row: 1;
+  place-self: start center;
+  margin: calc(var(--space-3) + 20px) 0 0;
+  font-size: var(--brush-type); line-height: 1;
+  color: var(--color-ink);
+  background-color: var(--tone-raised);
+  text-shadow: none;
+}
+html:not(#\#) #sheet .kj-hero.has-brush > .kj-write {
+  grid-column: 1; grid-row: 1;
+  position: relative; z-index: 1;
+  margin: 0; padding: var(--space-3);
+  border: 0; border-radius: var(--radius-control);
+  background: var(--tone-raised);
+  color: var(--color-ink);
+}
+html:not(#\#) #sheet .kj-hero.has-brush > .kj-write > h2.kj-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html:not(#\#) #sheet .kj-hero.has-brush .kj-write-stage { align-items: stretch; gap: var(--space-2); }
+html:not(#\#) #sheet .kj-hero.has-brush .kj-stroke-player-mount { width: var(--brush); max-width: none; margin-inline: auto; }
+html:not(#\#) #sheet .kj-hero.has-brush .kj-stroke-practice-btn { width: var(--brush); margin-inline: auto; }
+html:not(#\#) #sheet .kj-hero.has-brush dl.kv { grid-column: 1; grid-row: 2; margin-top: var(--space-4); padding-top: 0; border-top: 0; }
+html:not(#\#) #sheet .kj-hero.has-brush .kj-mean { grid-column: 1; grid-row: 3; align-self: start; margin-top: var(--space-4); padding: var(--space-3) 0 0; border-top: var(--stroke-hairline) solid color-mix(in srgb, var(--color-lacquer-ink) 28%, transparent); }
+html:not(#\#) #sheet .kj-hero.has-brush .kj-facts { grid-column: 1; grid-row: 4; }
+@media (min-width: 760px) {
+  html:not(#\#) #sheet .kj-hero.has-brush {
+    --brush-type: 310px;
+    grid-template-columns: 384px minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: var(--space-6);
+    padding: var(--space-4);
+  }
+  html:not(#\#) #sheet .kj-hero.has-brush > :is(.kj-glyph, .kj-write) { grid-row: 1 / -1; }
+  html:not(#\#) #sheet .kj-hero.has-brush dl.kv { grid-column: 2; grid-row: 1; margin-top: var(--space-3); }
+  html:not(#\#) #sheet .kj-hero.has-brush .kj-mean { grid-column: 2; grid-row: 2; }
+  html:not(#\#) #sheet .kj-hero.has-brush .kj-facts { grid-column: 2; grid-row: 3; align-content: flex-start; }
+}
+
+/* a character the brush has no strokes for keeps its printed form, in the same order: readings beside it, then what it means */
+html:not(#\#) #sheet .kj-hero:not(.has-brush) dl.kv { grid-column: 2; grid-row: 1; align-self: center; margin: 0; padding: 0; border-top: 0; }
+html:not(#\#) #sheet .kj-hero:not(.has-brush) .kj-mean { grid-column: 1 / -1; grid-row: 2; margin-top: var(--space-4); padding: var(--space-3) 0 0; border-top: var(--stroke-hairline) solid color-mix(in srgb, var(--color-lacquer-ink) 28%, transparent); }
+
+/* ---- the parts: a row each, what it means beside it and the radical named on its own row ---- */
+html:not(#\#) #sheet .kj-book .kj-parts-row { display: block; margin: 0; }
+html:not(#\#) #sheet .kj-book .kj-part-tile { justify-content: flex-start; gap: var(--space-4); }
+html:not(#\#) #sheet .kj-book .kj-part-tile::after { content: '›'; margin-left: auto; font-size: var(--type-lead); color: var(--color-muted); }
+/* each part stands in the same small dark window as a word page's kanji: the two pages are one place */
+html:not(#\#) #sheet .kj-book .kj-part-tile .kj-tile-glyph {
+  display: grid; place-items: center; flex: none;
+  width: 52px; height: 52px;
+  border-radius: var(--radius-control);
+  background: var(--color-lacquer); color: var(--color-lacquer-ink);
+  font: 700 30px/1 var(--font-headword);
+}
+html #sheet .kj-book .kj-part-tile .kj-tile-title { font: 700 var(--type-lead)/1.3 var(--font-headword); }
+html #sheet .kj-book .kj-part-tile .kj-tile-sub { font: 400 var(--type-control)/1.4 var(--font-reading); color: var(--color-muted); }
+/* the kanji near this one: the same row and the same window as the parts */
+html:not(#\#):not(#\#):not(#\#) #sheet .kj-book .kj-near-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 0 var(--space-5); margin: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet .kj-book .kj-near-tile {
+  appearance: none;
+  display: flex; align-items: center; gap: var(--space-4);
+  width: 100%; min-height: 68px;
+  margin: 0; padding: var(--space-2) 0;
+  border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0;
+  background: none; box-shadow: none;
+  text-align: left; color: var(--color-ink);
+}
+html:not(#\#):not(#\#):not(#\#) #sheet .kj-book .kj-near-tile::after { content: '›'; margin-left: auto; font-size: var(--type-lead); color: var(--color-muted); }
+html:not(#\#):not(#\#) #sheet .kj-book .kj-near-tile .kj-tile-glyph {
+  display: grid; place-items: center; flex: none;
+  width: 52px; height: 52px;
+  border-radius: var(--radius-control);
+  background: var(--color-lacquer); color: var(--color-lacquer-ink);
+  font: 700 30px/1 var(--font-headword);
+}
+html:not(#\#) #sheet .kj-book .kj-near-tile .kj-tile-title { font: 700 var(--type-lead)/1.3 var(--font-headword); }
+html:not(#\#) #sheet .kj-book .kj-near-tile .kj-tile-sub { font: 400 var(--type-control)/1.4 var(--font-reading); color: var(--color-muted); }
+/* a part that gives the sound or the meaning: the same window, then what it gives */
+html:not(#\#) #sheet .kj-built .kanji-formation-chip { gap: var(--space-4); min-height: 68px; }
+html:not(#\#) #sheet .kj-built .kanji-formation-glyph {
+  order: -1;
+  display: grid; place-items: center;
+  width: 52px; height: 52px;
+  border-radius: var(--radius-control);
+  background: var(--color-lacquer); color: var(--color-lacquer-ink);
+  font: 700 30px/1 var(--font-headword);
+}
+/* the drawing of its inside comes after the parts it is made of */
+html #sheet .kj-book .kj-built { display: flex; flex-direction: column; }
+html #sheet .kj-book .kj-built > .kj-inside { order: 1; }
+/* the inside of the character, stroke group by stroke group: closed until asked for, and there only where there is one */
+html #sheet .kj-book .kj-inside { margin: var(--space-2) 0 0; }
+html #sheet .kj-book .kj-inside:not(:has(.kanji-structure-controls)) { display: none; }
+html #sheet .kj-book .kj-inside > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; list-style: none; font: 600 var(--type-label)/1.3 var(--font-ui); color: var(--color-accent); }
+html #sheet .kj-book .kj-inside > summary::-webkit-details-marker { display: none; }
+html #sheet .kj-book .kj-inside .kanji-structure > .list-head { display: none; }
+/* idioms, and the notes on which kanji to write: rows like the rows above them, not white boxes (the print look's
+   slips are lifted over here) */
+html:not(#\#):not(#\#):not(#\#) #sheet .kj-book :is(.kj-idioms .chips, .kj-practice .kj-doors, .kj-practice .teacher-door) > .chip {
+  padding: var(--space-2) 0;
+  border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0;
+  background: none; box-shadow: none;
+}
+html:not(#\#):not(#\#) #sheet .kj-book details.official-iji-dokun-fold[data-official-iji-dokun='kanji'] {
+  margin: var(--space-5) 0 0; padding: var(--space-2) 0 0;
+  border: 0; border-top: var(--stroke-hairline) solid var(--color-edge-strong); border-radius: 0;
+  background: none; box-shadow: none;
+}
+html:not(#\#):not(#\#) #sheet .kj-book .official-iji-title { font: 700 var(--type-lead)/1.4 var(--font-headword); letter-spacing: 0; text-transform: none; color: var(--color-ink); }
+html:not(#\#):not(#\#) #sheet .kj-book .official-iji-sub { font: 400 var(--type-label)/1.4 var(--font-reading); letter-spacing: 0; text-transform: none; color: var(--color-muted); }
+html:not(#\#) #sheet .kj-book .kj-practice > :last-child,
+html:not(#\#) #sheet .kj-book .kj-practice .study-fold:last-child > .fold-head:last-child { border-bottom: 0; }
+html #sheet .kj-stroke-missing-en { margin: var(--space-2) 0 0; font: 400 var(--type-label)/1.5 var(--font-reading); color: var(--color-muted); }
+
 
 /* ==========================================================================
    Words · the page standard (Me's bound page, Learn's one focal block): one raised sheet on the look's ground,
@@ -880,7 +1008,7 @@ html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nav-search-row:hover {
 html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nav-search-row::after {
   content: '›'; position: absolute; right: 2px; top: 50%; transform: translateY(-50%); color: var(--color-muted); font: 400 var(--type-lead)/1 var(--font-ui);
 }
-html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nsr-glyph { flex: none; max-width: 48%; font: 800 var(--type-reading)/1.15 var(--font-headword); color: var(--color-ink); overflow-wrap: anywhere; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nsr-glyph { flex: none; max-width: 48%; font: 800 var(--type-reading)/1.15 var(--font-headword); color: var(--color-ink); overflow-wrap: break-word; word-break: keep-all; }
 html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nsr-stack { display: grid; gap: 1px; min-width: 0; }
 html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nsr-read { font: 400 var(--type-label)/1.3 var(--font-reading); letter-spacing: 0.06em; color: var(--color-ink-2); }
 html[data-room='search']:not(#\#):not(#\#):not(#\#) body .nsr-gloss { font: 400 var(--type-caption)/1.35 var(--font-ui); color: var(--color-muted); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -1025,20 +1153,33 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) {
   color: var(--color-ink);
 }
 /* the one sheet of washi the page is printed on (depth.css 21) is a sticky layer: in the grid it spans every column and takes no row */
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword)::before { grid-column: 1 / -1; order: -20; margin-inline: calc(-1 * var(--word-gutter)); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword)::before { grid-column: 1 / -1; order: -20; margin-inline: calc(-1 * min(var(--word-gutter), 19px)); } /* the paper is as wide as a kanji page's, so the same printed sky stands beside both (2026-12-16) */
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > * { grid-column: 1 / -1; order: 10; min-width: 0; margin: 0; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .sheet-bar { order: -10; margin-inline: calc(-1 * var(--word-gutter)); }
 /* the strip runs the full width like the bar above it, and its first step stands just outside the page's column */
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .scale-thread { order: -9; margin-inline: calc(-1 * var(--word-gutter)); padding-inline: max(12px, calc(var(--word-gutter) - 8px)); }
 /* >= 1520px desk: depth.css floats .scale-thread as a 56px vertical bookmark slip in the left margin;
-   keep its exact 56px width & zero bleed so --word-gutter padding NEVER expands it across the word header! */
+   keep its exact 56px width & zero bleed so --word-gutter padding NEVER expands it across the word header!
+   It hangs 44px clear of this page's own column (--word-gutter's 860px): measured from the 720px column the page no
+   longer has, it lay over the word, its reading and the first kanji. */
 @media (min-width: 1520px) {
   html[data-live-depth='1']:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .scale-thread {
-    left: calc(50vw - 360px - 44px - 56px);
+    left: calc(var(--word-gutter) - 44px - 56px);
     width: 56px;
     margin-inline: 0;
     padding: 22px 0 34px;
   }
+}
+
+/* on a phone the app's small seals stand over the strip's right end (three on a word's page, one on a character's). That
+   end is the strip's border, in its own paper: its steps stop before the seals, and the strip opens on the word you are on
+   (modules/return.mjs scrolls it there by the width inside the border) */
+@media (max-width: 599px) {
+  html:not(#\#):not(#\#):not(#\#) #sheet:is(:has(> h2.headword), :has(.kj-hero)) > .scale-thread {
+    border-inline-end: 148px solid transparent;
+    background-clip: border-box; background-origin: border-box;
+  }
+  html:not(#\#):not(#\#):not(#\#) #sheet:has(.kj-hero) > nav.scale-thread.scale-thread { border-inline-end-width: 56px; }
 }
 
 /* ---- the lacquer block: the word, its sound, its facts, what you know of it ---- */
@@ -1060,6 +1201,8 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > h2.headword {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
+/* the speaker comes a moment after the page, or not at all for a word without a voice: until it stands, the word's own plate fills its corner */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):not(:has(> .voice-say[data-voice-say='entry-headword'])) > h2.headword { grid-column: 1 / -1; border-radius: var(--radius-card) var(--radius-card) 0 0; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > h2.headword :is(.japanese-lookup-text, .japanese-lookup-word, .ja-unit, rt) { color: inherit; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > h2.headword .headword-alt { display: block; margin-top: var(--space-1); font: 500 var(--type-lead)/1.3 var(--font-reading); letter-spacing: 0.04em; color: color-mix(in srgb, var(--color-lacquer-ink) 78%, transparent); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .voice-say[data-voice-say='entry-headword'] {
@@ -1110,6 +1253,10 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .dep
   color: color-mix(in srgb, var(--color-lacquer-ink) 72%, transparent);
   text-decoration: underline transparent; text-underline-offset: 5px; text-decoration-thickness: 1px;
 }
+/* they stand only where the page has no footer asking the same thing. The footer needs a moment to load: they wait that
+   long before they show, so a page never flashes a question it is about to ask elsewhere */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word { animation: depth-word-wait 0.8s step-end; }
+@keyframes depth-word-wait { from { visibility: hidden; } to { visibility: visible; } }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > #depth-not-yet { margin-left: 0; padding: 0 0 0 var(--space-4); border-left: var(--stroke-hairline) solid color-mix(in srgb, var(--color-lacquer-ink) 30%, transparent); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word[aria-pressed='true'] { color: var(--color-lacquer-ink); text-decoration-color: currentColor; }
 @media (hover: hover) {
@@ -1146,8 +1293,9 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .example, html:not(#
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .example { order: 22; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .example[data-own] { order: 20; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door { order: 21; margin: 0; padding: 0; background: none; border-radius: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); }
-/* the tutor's door shows the sentence the word was met in, also where the page has shown that sentence above: it did
-   before the night, and its words are doors a learner can press (the sweep's walk presses one) */
+/* the tutor's door shows the sentence the word was met in, unless the page has just shown it as the first example
+   (John, 2026-12-16: a page that says a thing twice looks broken; modules/word-sheet.mjs marks it) */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door > .teacher-source-quote[data-shown-above] { display: none; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-source-quote { margin: var(--space-3) 0 0; font: 400 var(--type-lead)/1.8 var(--font-reading); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-actions > :is(button, .take, .save-one) {
@@ -1310,6 +1458,15 @@ html:not(#\#):not(#\#):not(#\#) #sheet p.entry-facts > .lens-door { min-height: 
   html:not(#\#):not(#\#):not(#\#) #sheet p.entry-facts > .lens-door { margin-left: 0; }
 }
 html:not(#\#):not(#\#):not(#\#) #sheet .kj-hero .kj-facts > .lens-door { margin-left: 0; margin-top: 8px; }
+/* a phone: the button stands clear of the facts above it, and on the narrowest it is never wider than its block */
+@media (max-width: 599px) {
+  html:not(#\#):not(#\#):not(#\#) #sheet p.entry-facts > .lens-door { margin-top: var(--space-2); }
+}
+@media (max-width: 359px) {
+  html:not(#\#):not(#\#):not(#\#) #sheet .lens-door { max-width: 100%; padding-inline: 12px; font-size: 15px; letter-spacing: 0; white-space: nowrap; }
+  html:not(#\#) #sheet .kj-hero.has-brush .kj-stroke-practice-btn { font-size: 17px; white-space: nowrap; }
+  html:not(#\#) #sheet .kj-hero.has-brush .kj-stroke-practice-btn .kj-count { display: none; } /* the facts line says it */
+}
 
 /* ---- below the block: one sheet of raised paper, as the kanji page's (.kj-book), ruled into sections ----
    Every part under the lacquer block is a grid item; each carries the paper and an inset made of a paper-coloured border,
@@ -1361,5 +1518,12 @@ html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):has(> p.eyebr
 /* Keep a long headword whole when it fits. If its reading and definition no
    longer fit beside it, give them the next line at the chosen reading size. */
 .search-page-results .nav-search-row { flex-wrap: wrap; row-gap: var(--space-1, 4px); }
-.search-page-results .nsr-glyph { max-inline-size: 100%; overflow-wrap: anywhere; line-break: strict; }
+.search-page-results .nsr-glyph,
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page-results .nsr-glyph {
+  max-width: 100%;
+  max-inline-size: 100%;
+  overflow-wrap: break-word;
+  word-break: keep-all;
+  line-break: strict;
+}
 .search-page-results .nsr-stack { flex: 1 1 9em; }

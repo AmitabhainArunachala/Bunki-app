@@ -559,8 +559,30 @@ function inlineGlossLine(text, waiting = false) {
   return line;
 }
 
-function inlineWordGloss(anchor, text) {
-  return seatGlossRow(anchor, inlineGlossLine(text));
+function inlineWordGloss(anchor, english, pending = null, text = '', context = {}) {
+  if (!pending) return seatGlossRow(anchor, inlineGlossLine(english));
+  const { token } = pending;
+  const door = pending.doorOf();
+  const lead = (choice) => {
+    if (!choice || choice.need) return english;
+    const record = japaneseLookupRecord(text, { ...context, sense: choice });
+    return (record && boxLeadGloss(record)) || english;
+  };
+  // The sense may have arrived since the lookup recorded pending.ready.
+  const choice = senseChoice(token, door);
+  if (!choice?.need || SENSE_GAVE_UP.has(token)) return seatGlossRow(anchor, inlineGlossLine(lead(choice)));
+  const line = inlineGlossLine('', true);
+  const cleanup = seatGlossRow(anchor, line);
+  const after = (failed) => {
+    if (!line.isConnected || !anchor.contains(line)) return;
+    const current = senseChoice(token, door);
+    if (current?.need && !failed && !SENSE_GAVE_UP.has(token)) return;
+    const found = lead(current);
+    setGlossLine(line, found);
+    if (found) seatInlineGloss(line);
+  };
+  ensureSense(token, door).then(() => after(false), () => after(true));
+  return cleanup;
 }
 
 function inlineTokenGloss(anchor, token) {
@@ -698,8 +720,10 @@ function annotationReadsAs(text, end, wanted, tokenReadings, wordStarts) {
 }
 
 function phoneticAnnotationCandidates(text) {
-  return [...String(text).matchAll(/[\p{Script=Han}々〆ヶ][（(]([\p{Script=Hiragana}\p{Script=Katakana}ー・\s]+)[）)]/gu)]
-    .map(match => [match.index + [...match[0]][0].length, match.index + match[0].length, match[1]]);
+  return [...String(text).matchAll(/([\p{Script=Han}々〆ヶ][\p{Script=Hiragana}\p{Script=Katakana}ー]*)[（(]([\p{Script=Hiragana}\p{Script=Katakana}ー・\s]+)[）)]/gu)]
+    // A split kana ending alone cannot prove the reading of the preceding kanji.
+    .filter(match => !annotationKana(match[1]).endsWith(annotationKana(match[2])))
+    .map(match => [match.index + match[1].length, match.index + match[0].length, match[2]]);
 }
 
 function phoneticAnnotationRanges(text, tokens = null) {

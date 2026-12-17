@@ -1871,9 +1871,13 @@ html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):
   font: 500 var(--type-caption)/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--color-muted);
 }
 html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-sec-act {
+  display: flex; align-items: center;
   margin-left: auto; min-height: 44px; margin-block: -14px; padding: 0 var(--space-1);
   border: 0; background: transparent; box-shadow: none;
   font: 600 var(--type-label)/1 var(--font-ui); color: var(--color-accent-label, var(--color-accent)); cursor: pointer;
+}
+html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) :is(.shelf-sec-head, .shelf-sec-act)[hidden] {
+  display: none;
 }
 html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-sheet {
   overflow: hidden;
@@ -1920,12 +1924,13 @@ html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):
 }
 html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-row-thumb .story-hero-kanji { font-size: 34px; }
 html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-head { grid-template-columns: minmax(0, 1fr); }
-/* the narrowest phones (320 px): a smaller 3:2 picture, and a headline's unit may break where it cannot fit whole, so
-   no row crosses the screen's side (verify-design-reader-shelf O1) */
+/* the narrowest phones (320 px): a smaller 3:2 picture; keep .ja-unit and .shelf-title obeying word-level
+   kinsoku wrapping (over-wide quoted runs expand in fitJaWords) so no row crosses the screen's side (O1) */
 @media (max-width: 359px) {
   html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-open.shelf-row { grid-template-columns: 84px minmax(0, 1fr); }
   html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-row-thumb { width: 84px; }
-  html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-head :is(.ja-unit, .japanese-lookup-word, .shelf-title, .shelf-row-line, .shelf-row-meta) { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+  html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-head :is(.japanese-lookup-word, .shelf-row-line, .shelf-row-meta) { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+  html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row .shelf-head .shelf-title { min-width: 0; }
 }
 html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .story-row:hover .story-img { transform: none; }
 html:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']):not(#\#) :is(#shelf-body, .shelf-page) .shelf-row-meta {

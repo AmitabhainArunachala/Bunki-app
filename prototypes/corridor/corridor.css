@@ -8815,3 +8815,30 @@ html #sheet .kj-book details.official-iji-dokun-fold[data-official-iji-dokun='ka
 #sheet .entry-sources a.credit-link-kanji {
   font-size: max(18px, 1em);
 }
+
+/* Unscoped shelf section header/action fallback so renderShelf keeps its title and action separate outside [data-room='shelf']. */
+.shelf-sec-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+.shelf-sec-act {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+:is(.shelf-sec-head, .shelf-sec-act)[hidden] {
+  display: none;
+}
+
+/* G12 (comb-0): at phone widths (<= 520 px) the gated tabbed reader chrome has 0 gap and 2 px padding-inline
+   (editorial.css:4758), and the English language switch ("EN") is 44 px (vs Japanese's 52 px cap): 22 (half gate)
+   + 44 (search) + 44 (EN) + 2 (right padding) = 112 px. Giving #chrome-keep 50% - 114px (81 px at 390 px, vs 69 px
+   from editorial.css's 50% - 126px) lets Chromium render "Save 総理" whole on one line while preserving >= 2 px
+   clearance from #bar-gate at every phone width (320-520 px) and leaving COMB_NEGATIVE=save (!important)
+   authoritative. */
+@media (max-width: 520px) {
+  body.ui-bi.has-primary-tabs[data-view='reader']:not(.zen) #app > .chrome:has(> .bar-gate) > button.save-one.chrome-keep {
+    flex: 0 0 min(calc(50% - 114px), 140px);
+  }
+}

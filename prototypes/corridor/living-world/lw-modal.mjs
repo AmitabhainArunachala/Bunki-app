@@ -39,6 +39,10 @@ function escapeHtml(s) {
   return String(s || '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 }
 
+function wrapJaHtml(s) {
+  return escapeHtml(s).replace(/[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]+/g, (m) => `<span class="lw-ja" lang="ja">${m}</span>`);
+}
+
 let activeModal = null;
 
 export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
@@ -314,13 +318,15 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     voiceStatus.textContent = '';
   }
 
-  async function speakWithNotice(text) {
+  async function speakWithNotice(text, options = {}) {
     clearVoiceStatus();
     const req = voiceStatusReq;
     let ok = false;
-    try { ok = await audio.speak(text); } catch { ok = false; }
+    try { ok = await audio.speak(text, options); } catch { ok = false; }
     if (req !== voiceStatusReq) return;
     if (ok) { clearVoiceStatus(); return; }
+    // Automatic Watch silently abstains on the private manual QA page; a deliberate Listen still says why it was silent.
+    if (options?.press === false && audio.manual) return;
     voiceStatus.textContent = 'No recording available.';
     voiceStatusTimer = setTimeout(() => {
       voiceStatusTimer = 0;
@@ -385,7 +391,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   function syncBackButton() {
     const top = historyStack[historyStack.length - 1];
     el('back-btn').innerHTML = top
-      ? `‹ <span class="lw-back-ext">Back to </span>${escapeHtml(top.term)}`
+      ? `‹ <span class="lw-back-ext">Back to </span>${wrapJaHtml(top.term)}`
       : `‹ Back<span class="lw-back-ext"> to page</span>`;
   }
 
@@ -438,6 +444,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
 
   function setView(v) {
     clearVoiceStatus();
+    audio.stopVoice();
     if (v === 'scene' && !cur.hasScene) v = 'craft';
     view = v;
     if (view !== 'scene') stopVignette();
@@ -476,6 +483,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
 
   function switchEntry(newText, keepView = null, { pushHistory = true } = {}) {
     clearVoiceStatus();
+    audio.stopVoice();
     const next = resolveLivingEntry(newText, host);
     if (!next) return;
     if (pushHistory && (cur.term !== next.term || cur.primaryKanji !== next.primaryKanji)) {
@@ -510,7 +518,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     const w = cur.wordSpec;
     if (!w || !cur.hasScene) return;
     bgGL.setPlate(w.artPlate, w.depthPlate, w.normalPlate);
-    el('scene-tag').textContent = `${cur.kanjiSpec.familyLabel} · Story`;
+    el('scene-tag').innerHTML = wrapJaHtml(`${cur.kanjiSpec.familyLabel} · Story`);
     el('eq-lk').textContent = w.parts[0].char;
     el('eq-lr').textContent = w.parts[0].role;
     el('eq-rk').textContent = w.parts[1].char;
@@ -519,7 +527,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     el('eq-rd').textContent = w.reading;
     el('eq-mn').textContent = w.meaning;
     el('scene-head').textContent = w.headline;
-    el('scene-copy').textContent = w.story;
+    el('scene-copy').innerHTML = wrapJaHtml(w.story);
     el('still-note').classList.toggle('lw-hidden', w.effect !== 'still');
   }
 
@@ -537,39 +545,39 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
 
     const beats = [
       {
-        label: `1 · Meaning (${r.char})`,
+        label: wrapJaHtml(`1 · Meaning (${r.char})`),
         visual: `
           <div class="lw-tile is-rad">
             <span class="lw-tile-k" lang="ja">${r.char}</span>
-            <span class="lw-tile-sub">${r.name} (meaning part)</span>
+            <span class="lw-tile-sub">${escapeHtml(r.name)} (meaning part)</span>
           </div>`,
         caption: `First comes the meaning seed: ${r.char} means "${r.name.toLowerCase()}".`,
       },
       {
-        label: `2 · Kanji (${k.char})`,
+        label: wrapJaHtml(`2 · Kanji (${k.char})`),
         visual: k.radPos === 'right'
           ? `
-            <div class="lw-tile"><span class="lw-tile-k" lang="ja">${k.spine}</span><span class="lw-tile-sub">${k.spineHint || 'sound core'}</span></div>
+            <div class="lw-tile"><span class="lw-tile-k" lang="ja">${k.spine}</span><span class="lw-tile-sub">${escapeHtml(k.spineHint || 'sound core')}</span></div>
             <span class="lw-tile-op">+</span>
-            <div class="lw-tile is-rad"><span class="lw-tile-k" lang="ja">${r.char}</span><span class="lw-tile-sub">${r.name}</span></div>
+            <div class="lw-tile is-rad"><span class="lw-tile-k" lang="ja">${r.char}</span><span class="lw-tile-sub">${escapeHtml(r.name)}</span></div>
             <span class="lw-tile-op">=</span>
-            <div class="lw-tile is-fused"><span class="lw-tile-k" lang="ja">${k.char}</span><span class="lw-tile-sub">${k.meaning}</span></div>`
+            <div class="lw-tile is-fused"><span class="lw-tile-k" lang="ja">${k.char}</span><span class="lw-tile-sub">${escapeHtml(k.meaning)}</span></div>`
           : `
-            <div class="lw-tile is-rad"><span class="lw-tile-k" lang="ja">${r.char}</span><span class="lw-tile-sub">${r.name}</span></div>
+            <div class="lw-tile is-rad"><span class="lw-tile-k" lang="ja">${r.char}</span><span class="lw-tile-sub">${escapeHtml(r.name)}</span></div>
             <span class="lw-tile-op">+</span>
-            <div class="lw-tile"><span class="lw-tile-k" lang="ja">${k.spine}</span><span class="lw-tile-sub">${k.spineHint || 'sound core'}</span></div>
+            <div class="lw-tile"><span class="lw-tile-k" lang="ja">${k.spine}</span><span class="lw-tile-sub">${escapeHtml(k.spineHint || 'sound core')}</span></div>
             <span class="lw-tile-op">=</span>
-            <div class="lw-tile is-fused"><span class="lw-tile-k" lang="ja">${k.char}</span><span class="lw-tile-sub">${k.meaning}</span></div>`,
+            <div class="lw-tile is-fused"><span class="lw-tile-k" lang="ja">${k.char}</span><span class="lw-tile-sub">${escapeHtml(k.meaning)}</span></div>`,
         caption: `${r.char} (${r.name}) locks onto ${k.spine} to build ${k.char} — "${k.meaning}".`,
       },
       {
-        label: `3 · Word (${w.word})`,
+        label: wrapJaHtml(`3 · Word (${w.word})`),
         visual: `
-          <div class="lw-tile"><span class="lw-tile-k" lang="ja">${w.parts[0].char}</span><span class="lw-tile-sub">${w.parts[0].role}</span></div>
+          <div class="lw-tile"><span class="lw-tile-k" lang="ja">${w.parts[0].char}</span><span class="lw-tile-sub">${escapeHtml(w.parts[0].role)}</span></div>
           <span class="lw-tile-op">+</span>
-          <div class="lw-tile"><span class="lw-tile-k" lang="ja">${w.parts[1].char}</span><span class="lw-tile-sub">${w.parts[1].role}</span></div>
+          <div class="lw-tile"><span class="lw-tile-k" lang="ja">${w.parts[1].char}</span><span class="lw-tile-sub">${escapeHtml(w.parts[1].role)}</span></div>
           <span class="lw-tile-op">=</span>
-          <div class="lw-tile is-fused"><span class="lw-tile-k" lang="ja">${w.word}</span><span class="lw-tile-sub">${w.reading} · ${w.meaning}</span></div>`,
+          <div class="lw-tile is-fused"><span class="lw-tile-k" lang="ja">${w.word}</span><span class="lw-tile-sub">${wrapJaHtml(w.reading)} · ${escapeHtml(w.meaning)}</span></div>`,
         caption: `Together they form ${w.word} (${w.reading}) — "${w.meaning}".`,
       },
     ];
@@ -580,14 +588,14 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       anim.vigBeat = 1.0;
       el('form-steps').innerHTML = beats.map((b, i) => `<span class="lw-form-step${i === idx ? ' is-active' : ''}">${b.label}</span>`).join('');
       el('form-visual').innerHTML = beats[idx].visual;
-      el('form-cap').textContent = beats[idx].caption;
+      el('form-cap').innerHTML = wrapJaHtml(beats[idx].caption);
       fx.pluckAll(15);
       if (idx === 0) audio.playCue(k.effect);
       else if (idx === 1) audio.playKoto(3, 0.08);
       else {
         audio.playKoto(5, 0.09);
         // Clicking "Watch it form" is a deliberate user gesture, so speak the finished word clearly!
-        speakWithNotice(w.word);
+        speakWithNotice(w.word, { press: false, cardKey: cur.term });
       }
       vigTimer = setTimeout(() => runBeat(idx + 1), 2800);
     };
@@ -600,16 +608,18 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     if (cur.hasBlender3D && k.slug) {
       craftGL.setBlenderPair(k.slug, k.slug);
       el('btn-hold').classList.remove('lw-hidden');
-      el('vessel-hint').textContent = k.radPos === 'right'
+      el('vessel-hint').innerHTML = wrapJaHtml(k.radPos === 'right'
         ? `Drag ${r.char} right to pull the parts apart · move pointer to relight`
-        : `Drag ${r.char} left to pull the parts apart · move pointer to relight`;
+        : `Drag ${r.char} left to pull the parts apart · move pointer to relight`);
     } else {
       craftGL.setDynamicKanji(k.char, k.strokes || host.getStrokes?.(k.char) || [], r.char, k.radPos || 'left');
       el('btn-hold').classList.add('lw-hidden');
       el('vessel-hint').textContent = `Carved live from stroke order · move pointer to relight`;
     }
 
-    el('fam-label').textContent = cur.hasBlender3D ? 'Same sound family:' : `Also uses ${r.char} (${r.name}):`;
+    el('fam-label').innerHTML = cur.hasBlender3D
+      ? (cur.familyChars.length > 1 ? 'Same sound family:' : wrapJaHtml(`${k.familyLabel}:`))
+      : wrapJaHtml(`Also uses ${r.char} (${r.name}):`);
     const rail = el('fam-rail');
     rail.innerHTML = '';
     for (const ch of cur.familyChars) {
@@ -619,8 +629,10 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       btn.type = 'button';
       btn.className = `lw-fam-btn${ch === k.char ? ' is-active' : ''}`;
       btn.style.setProperty('--m-pigment', fRad.color);
-      const sub = fMon ? `${fRad.char} ${fRad.name}` : (host.getKanji?.(ch)?.m?.split(/[;,]/)[0] || r.name);
-      btn.innerHTML = `<span class="lw-fam-k" lang="ja">${ch}</span><span>${sub}</span>`;
+      const subHtml = fMon
+        ? `<span class="lw-fam-rad" lang="ja">${fRad.char}</span><span>${fRad.name}</span>`
+        : `<span>${host.getKanji?.(ch)?.m?.split(/[;,]/)[0] || r.name}</span>`;
+      btn.innerHTML = `<span class="lw-fam-k" lang="ja">${ch}</span>${subHtml}`;
       btn.addEventListener('click', () => {
         audio.playWoodblock(580, 0.06);
         switchEntry(ch, 'craft', { pushHistory: true });
@@ -631,8 +643,8 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     el('card-char').textContent = k.char;
     el('card-mean').textContent = k.meaning;
     const partsRead = [];
-    if (k.onyomi && k.onyomi !== '—') partsRead.push(`Compound reading: <strong>${k.onyomi}</strong>${k.romajiOn ? ` (${k.romajiOn})` : ''}`);
-    if (k.kunyomi && k.kunyomi !== '—') partsRead.push(`Native word: <strong>${k.kunyomi}</strong>`);
+    if (k.onyomi && k.onyomi !== '—') partsRead.push(`Compound reading: <strong class="lw-ja" lang="ja">${escapeHtml(k.onyomi)}</strong>${k.romajiOn ? ` (${escapeHtml(k.romajiOn)})` : ''}`);
+    if (k.kunyomi && k.kunyomi !== '—') partsRead.push(`Native word: <strong class="lw-ja" lang="ja">${escapeHtml(k.kunyomi)}</strong>`);
     el('card-reads').innerHTML = partsRead.join(' · ') || '—';
 
     el('rad-k').textContent = r.char;
@@ -644,10 +656,10 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       el('spine-k').textContent = k.spine;
       el('spine-lbl').textContent = k.spineHint || 'companion shape';
     }
-    el('card-story').textContent = k.story;
+    el('card-story').innerHTML = wrapJaHtml(k.story);
 
     // Beginner-sorted siblings sharing this radical across Bunki's 2,136 kanji!
-    el('drawer-title').textContent = `Common kanji built with ${r.char} (${r.name})`;
+    el('drawer-title').innerHTML = wrapJaHtml(`Common kanji built with ${r.char} (${r.name})`);
     el('drawer-story').textContent = r.story;
     const grid = el('drawer-grid');
     grid.innerHTML = '';
@@ -673,6 +685,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
 
   function enterStep(s) {
     clearVoiceStatus();
+    audio.stopVoice();
     // NEVER allow jumping to Step 4 (Settled/FSRS write) without genuinely answering Step 3!
     if (s === 4 && !s3Solved) s = 3;
     step = Math.max(1, Math.min(4, s));
@@ -727,18 +740,18 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       else if (radPos === 'bottom') mq.classList.add('is-bottom');
 
       const posWord = radPos === 'bottom' ? 'below' : radPos === 'top' ? 'above' : 'beside';
-      el('s1-fb').textContent = k.spine
+      el('s1-fb').innerHTML = wrapJaHtml(k.spine
         ? `Pick the meaning part that fits ${posWord} ${k.spine} to build "${cur.meaning}".`
-        : `Pick the meaning part that carries "${cur.meaning}".`;
+        : `Pick the meaning part that carries "${cur.meaning}".`);
       el('btn-s1-hint').classList.remove('lw-hidden');
       el('btn-s1-next').classList.add('lw-hidden');
 
       const chBox = el('s1-choices');
       chBox.innerHTML = '';
 
-      const rawOptions = cur.hasBlender3D
+      const rawOptions = cur.hasBlender3D && cur.familyChars.length > 1
         ? cur.familyChars.map((ch) => ({ sibling: FLAGSHIP_KANJI[ch], rad: radicalMeta(FLAGSHIP_KANJI[ch].radical), isRight: ch === k.char }))
-        : [r.char, ...(k.distractorRads || ['氵', '日', '木', '口']).filter((x) => x !== r.char).slice(0, 4)]
+        : [r.char, ...(k.distractorRads || ['氵', '日', '木', '口', '言', '耳']).filter((x) => x !== r.char).slice(0, 3)]
             .sort((a, b) => ((a.charCodeAt(0) + k.char.charCodeAt(0)) % 7) - ((b.charCodeAt(0) + k.char.charCodeAt(0)) % 7))
             .map((rc) => ({ sibling: null, rad: radicalMeta(rc), isRight: rc === r.char }));
       const byRad = new Map();
@@ -760,7 +773,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
             mq.classList.add('is-off');
             b.classList.add('is-correct');
             el('s1-frame').textContent = cur.term;
-            el('s1-fb').textContent = `Nice! ${opt.rad.char} (${opt.rad.name}) completes ${k.char} (${cur.term}).`;
+            el('s1-fb').innerHTML = wrapJaHtml(`Nice! ${opt.rad.char} (${opt.rad.name}) completes ${k.char} (${cur.term}).`);
             el('btn-s1-hint').classList.add('lw-hidden');
             el('btn-s1-next').classList.remove('lw-hidden');
             audio.playWoodblock(660, 0.08);
@@ -773,7 +786,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
               s1PreviewSlug = opt.sibling.slug; s1WrongFlash = 1.0;
               bgl.setBlenderPair(opt.sibling.slug, opt.sibling.slug);
               mq.classList.add('is-off');
-              el('s1-fb').textContent = `That makes ${opt.sibling.char} (${opt.sibling.wrongVerb}). Try the part for "${cur.meaning}".`;
+              el('s1-fb').innerHTML = wrapJaHtml(`That makes ${opt.sibling.char} (${opt.sibling.wrongVerb}). Try the part for "${cur.meaning}".`);
               if (s1PreviewTimer) clearTimeout(s1PreviewTimer);
               s1PreviewTimer = setTimeout(() => {
                 if (s1Solved || !alive) return;
@@ -782,7 +795,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
                 mq.classList.remove('is-off');
               }, 1700);
             } else {
-              el('s1-fb').textContent = `${opt.rad.char} means "${opt.rad.name.toLowerCase()}" — try the part that fits "${cur.meaning}".`;
+              el('s1-fb').innerHTML = wrapJaHtml(`${opt.rad.char} means "${opt.rad.name.toLowerCase()}" — try the part that fits "${cur.meaning}".`);
             }
           }
         });
@@ -825,9 +838,9 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       el('s3-form').classList.toggle('lw-hidden', !judged);
       el('s3-help-row').classList.toggle('lw-hidden', !judged);
       el('s3-look-acts').classList.toggle('lw-hidden', judged);
-      el('s3-fb').textContent = judged
+      el('s3-fb').innerHTML = judged
         ? 'Read the underlined Japanese in plain ink — your answer updates Bunki’s real review schedule.'
-        : `Bunki has no confirmed reading for ${cur.term}, so there is nothing to check here. Look at it in plain print; your review schedule is not changed.`;
+        : wrapJaHtml(`Bunki has no confirmed reading for ${cur.term}, so there is nothing to check here. Look at it in plain print; your review schedule is not changed.`);
 
       // The choices hold the answer, so uncued recall starts without them: they enter the page only when the
       // learner asks (showS3Choices), and asking is recorded as help. Once asked for, they stay for this entry.
@@ -896,7 +909,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       s3Help.push({ what: 'wrong-attempt', reveals: [], at: Date.now() });
       if (clickedBtn) clickedBtn.classList.add('is-wrong');
       audio.playWoodblock(280, 0.06);
-      el('s3-fb').textContent = `Not quite — tap the speaker to hear ${cur.term}, or try another reading.`;
+      el('s3-fb').innerHTML = wrapJaHtml(`Not quite — tap the speaker to hear ${cur.term}, or try another reading.`);
     }
   }
 
@@ -938,7 +951,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     const effectiveRating = res?.write ? res.rating : (s3Help.some((h) => h.reveals.includes('reading')) ? 1 : s3Help.length ? Math.min(lastRating, 2) : lastRating);
     const band = effectiveRating === 4 ? 'Instant' : effectiveRating === 3 ? 'Steady' : effectiveRating === 2 ? 'Building' : 'Needs another pass';
     const note = s3Help.length ? ' (assisted)' : '';
-    el('s4-summary').textContent = `${band} plain-print recall${note} (${sec}s) — ${cur.term} (${cur.reading} · ${cur.meaning}).`;
+    el('s4-summary').innerHTML = wrapJaHtml(`${band} plain-print recall${note} (${sec}s) — ${cur.term} (${cur.reading} · ${cur.meaning}).`);
     if (res?.write) {
       const card = cardIdentity(cur); // the card the report above named
       const info = host.getSrsSummary?.(card.kind, card.id);
@@ -1016,8 +1029,9 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       }
       const spoken = (view === 'master' && step === 2)
         ? cur.wordSpec.warmPassage
+        : (act === 'voice' && view === 'master' && step === 3) ? cur.wordSpec.coldPassage
         : (act === 'voice-kanji' ? (cur.beginnerWord?.word || cur.reading || cur.primaryKanji) : cur.term);
-      speakWithNotice(spoken);
+      speakWithNotice(spoken, { press: true, cardKey: cur.term });
     } else if (act === 'watch') {
       if (vigRunning) stopVignette();
       else startWatchItForm();
@@ -1043,7 +1057,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     } else if (act === 'close-drawer') {
       el('drawer').classList.add('lw-hidden');
     } else if (act === 's1-hint') {
-      el('s1-fb').textContent = `Hint: ${cur.radical.hint || `Look for ${cur.radical.name} (${cur.radical.char}).`}`;
+      el('s1-fb').innerHTML = wrapJaHtml(`Hint: ${cur.radical.hint || `Look for ${cur.radical.name} (${cur.radical.char}).`}`);
     } else if (act === 's1-next') {
       enterStep(2);
     } else if (act === 'toggle-furi') {
@@ -1052,7 +1066,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       el('s2-pass').classList.toggle('no-furi', !showFurigana);
       el('s3-pass').classList.toggle('no-furi', !showFurigana);
     } else if (act === 's2-hear') {
-      speakWithNotice(cur.wordSpec.warmPassage);
+      speakWithNotice(cur.wordSpec.warmPassage, { press: true, cardKey: cur.term });
     } else if (act === 's2-next') {
       enterStep(3);
     } else if (act === 's3-choices') {
@@ -1061,7 +1075,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       if (view === 'master' && step === 3 && !s3Solved) {
         noteReadingHelp('audio-reading');
       }
-      speakWithNotice(cur.term);
+      speakWithNotice(cur.term, { press: true, cardKey: cur.term });
     } else if (act === 'enroll-srs') {
       actEl.disabled = true;
       actEl.textContent = 'Adding to Bunki Review…';
@@ -1114,6 +1128,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     if (!alive) return;
     alive = false;
     clearVoiceStatus();
+    audio.stopVoice();
     stopVignette();
     if (s1PreviewTimer) clearTimeout(s1PreviewTimer);
     if (s1AutoNextTimer) clearTimeout(s1AutoNextTimer);
@@ -1146,8 +1161,8 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     anim.pull = Math.max(0, anim.pull + anim.pullVel);
 
     if (view === 'scene' && cur.wordSpec?.effect === 'still') {
-      el('still-note').textContent = anim.motion < 0.06
-        ? 'Stillness settled — 静か (shizuka)'
+      el('still-note').innerHTML = anim.motion < 0.06
+        ? wrapJaHtml('Stillness settled — 静か (shizuka)')
         : 'Hold still to let the ripples settle into a mirror…';
     }
 

@@ -6,17 +6,19 @@
  *     zero-import / acyclic sibling leaves: `./kanji-parts.mjs`, `./lexical-relations.mjs`,
  *     `./stroke-player.mjs`).
  *   - ZERO UTF-16 code-unit slicing on kanji surfaces (astral & IVS safe).
+ *   - One order, each character drawn once (John, 2026-12-16): the character as the brush writes it, its readings,
+ *     its meaning, its parts, the words that use it; then what is near it, practice, books and sources.
  *   - Strict 4-layer calm progressive disclosure (`DESIGN-LAW.md`):
  *       Layer 1 — Hero (`Read / Mean`): primary kanji >= 28px, readings, core meaning,
  *                 calm facts & mastery status. ZERO hero index numbers, ZERO raw internal IDs,
  *                 ZERO inline legalistic disclaimers.
- *       Layer 2 — `Write`: unified `stroke-player.mjs` (KanjiVG Tier 0 + approved AnimCJK
- *                 Tier 1); exact `"KanjiVG 未収録：書き順アニメーションなし"` for unstroked
+ *       Layer 2 — `Write`, inside the hero: unified `stroke-player.mjs` (KanjiVG Tier 0 + approved AnimCJK
+ *                 Tier 1); one calm line (MISSING_KANJIVG_MESSAGE) for unstroked
  *                 Wall kanji with zero broken controls.
  *       Layer 3 — `Built / Near` + visually separate Official 文化庁 fold
  *                 `「同じ訓読みの漢字の使い分け」`: ONE deduplicated visual breakdown
- *                 via `kanji-parts.mjs` (honest visual/residual strokes, positional radical
- *                 clarity, directed variants), V14 `Near` via `lexical-relations.mjs`
+ *                 (a row per part of the character's own first level; the radical is marked on its row;
+ *                 directed variants), V14 `Near` via `lexical-relations.mjs`
  *                 (all interactive secondary kanji >= 18px), strictly separate official fold.
  *       Layer 4 — `Use` (real compounds/idioms) + collapsed `Books & Dictionaries` fold
  *                 (edition-scoped `DictionaryIndexEntry` records, Kodansha, SKIP, Nelson,
@@ -43,6 +45,10 @@ import {
 // The Books shelf's display names, keyed by the edition id `kanji-parts.mjs` emits (DESIGN-LAW §4.1: an id is
 // never a learner's label). Each is the book's own title, with its author where the title alone does not place
 // it; the titles are the ones KANJIDIC2 documents for its dictionary references. Older ids keep their names.
+/** A radical's own code, and the code the parts' table writes the same shape with. */
+const KS_RADICAL_AS_WRITTEN = Object.freeze({
+  '⻌': '辶', 攴: '攵', 戶: '戸', 彐: '彑', 夊: '夂', 曰: '日', '⺼': '月', 食: '飠', 靑: '青', 黃: '黄', 麥: '麦', 黑: '黒', 齒: '歯',
+});
 const KS_KKLD_TITLE = Object.freeze(['講談社 漢英学習字典', "The Kodansha Kanji Learner's Dictionary"]);
 const KS_EDITION_LABELS = Object.freeze({
   'kanjidic2-classical': ['康熙部首', 'Classical radical (Kangxi)'],
@@ -414,14 +420,20 @@ function registerKanjiStrokeHandle(sheet, handle) {
   destroyKanjiSheetResources(sheet);
   activeStrokePlayersBySheet.set(sheet, handle);
   const root = sheet.ownerDocument?.body || sheet.ownerDocument?.documentElement || sheet.parentNode;
+  const page = sheet.ownerDocument?.documentElement;
+  const look = page?.getAttribute('data-theme') || '';
   if (root && typeof MutationObserver === 'function') {
     const observer = new MutationObserver(() => {
       if (!sheet.isConnected) {
         destroyKanjiSheetResources(sheet);
+      } else if ((page?.getAttribute('data-theme') || '') !== look) {
+        // another look: the ink and the ground are painted into the plate, so the plate is made afresh
+        activeStrokeRemountersBySheet.get(sheet)?.();
       }
     });
     try {
       observer.observe(root, { childList: true, subtree: true });
+      if (page) observer.observe(page, { attributes: true, attributeFilter: ['data-theme'] });
       activeStrokeObserversBySheet.set(sheet, observer);
     } catch {
       /* jsdom or non-node parent */
@@ -524,9 +536,9 @@ function ksResolveSingleFormReading(formWord, item, rec, forms, idx) {
 
 const KS_IJI_ROLE_LABELS = Object.freeze({
   headword: ['見出し語', 'Headword'],
-  example: ['用例中に登場', 'In example'],
-  note: ['注記中に登場', 'In note'],
-  footnote: ['脚注中に登場', 'In footnote'],
+  example: ['用例に出てくる', 'Used in an example'],
+  note: ['説明に出てくる', 'Named in the note'],
+  footnote: ['脚注に出てくる', 'Named in a footnote'],
 });
 
 /**
@@ -549,7 +561,7 @@ function renderKanjiOfficialIjiFold(doc, records, deps) {
     doc,
     'span',
     'official-iji-sub',
-    ksTx(deps, `文化庁「異字同訓」（${records.length}群）`, `Agency for Cultural Affairs (${records.length} ${records.length === 1 ? 'group' : 'groups'})`),
+    ksTx(deps, '文化庁「異字同訓」', 'Same reading, different kanji: which one to write'),
   );
   summary.append(title, sub);
   fold.append(summary);
@@ -1053,7 +1065,7 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       return;
     }
     sheet.append(
-      ksEl(doc, 'div', 'sem-empty', ksTx(deps, 'この字はこの層にない。', 'This kanji is not in this layer.')),
+      ksEl(doc, 'div', 'sem-empty', ksTx(deps, 'この字の項目はまだありません。', 'There is no page for this kanji yet.')),
     );
     return;
   }
@@ -1195,8 +1207,6 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
     meta.append(line);
   }
 
-  hero.append(meta);
-
   // Readings (on / kun) inside Hero
   const kv = ksEl(doc, 'dl', 'kv kj-readings');
   const readingsState = display.readingsState || (retained ? 'saved' : 'complete');
@@ -1212,9 +1222,16 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       return span;
     }
     list.forEach((reading, idx) => {
-      const item = ksEl(doc, 'span', 'reading-item', reading);
+      // KANJIDIC writes かたむ.く: the dot marks where the kanji ends. The page sets what follows it (the okurigana) in
+      // a quieter ink and keeps the dot in the text only, for what reads the line
+      const [stem, ...okuri] = String(reading).split('.');
+      const item = ksEl(doc, 'span', 'reading-item', stem);
+      if (okuri.length) {
+        item.append(ksEl(doc, 'span', 'reading-okuri-dot', '.'), ksEl(doc, 'span', 'reading-okuri', okuri.join('.')));
+      }
       if (officialOnly.has(reading)) item.append(ksEl(doc, 'sup', 'reading-official-mark', '*'));
-      if (idx < list.length - 1) item.append(doc.createTextNode('・'));
+      // the ・ between two readings is in the text; on the page a space does its work, so none hangs at a line's end
+      if (idx < list.length - 1) item.append(ksEl(doc, 'span', 'reading-sep', '・'));
       span.append(item);
     });
     return span;
@@ -1227,7 +1244,7 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
   const ddKun = ksEl(doc, 'dd');
   ddKun.append(buildReadingLine(display.kun));
   kv.append(dtOn, ddOn, dtKun, ddKun);
-  hero.append(kv);
+  hero.append(kv, meta);
   book.append(hero);
 
   if (readingsState === 'pending' || readingsState === 'failed') {
@@ -1354,13 +1371,22 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
     msg.lang = 'ja';
     emptyBox.append(msg);
     playerWrap.append(emptyBox);
+    if (typeof deps.bi === 'function' && deps.bi()) {
+      playerWrap.append(ksEl(doc, 'p', 'kj-stroke-missing-en', 'No stroke-order drawing for this kanji yet.'));
+    }
   }
   writeSec.append(playerWrap);
+  // the brush's character is the page's one large character: its stage stands over the printed one, in the same place
+  // and at the same size (the sky lands a kanji on .hero-glyph; a character with no strokes keeps the printed one)
+  if (hasStrokes) {
+    hero.classList.add('has-brush');
+    glyphEl.after(writeSec);
+  }
 
   // =========================================================================
   // LAYER 3 — BUILT / NEAR + VISUALLY SEPARATE OFFICIAL 文化庁 FOLD
   // =========================================================================
-  const builtSec = makeSection('kj-built', '字のなりたち', 'Built');
+  const builtSec = makeSection('kj-built', '字の組み立て', 'Parts');
   const radInfo = inspection?.radical || (() => {
     try {
       return disambiguateRadical(k.c, {
@@ -1372,70 +1398,8 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       return null;
     }
   })();
-
-  if (radInfo && (radInfo.radical_glyph || radInfo.radical_form_used)) {
-    const radCard = ksEl(doc, 'div', 'kj-radical-card');
-    const formGlyph = radInfo.radical_form_used || radInfo.radical_glyph;
-    const radBtn = ksEl(doc, 'button', 'kj-part-tile kj-radical-tile');
-    radBtn.type = 'button';
-    radBtn.dataset.radical = formGlyph;
-    const gSpan = ksEl(doc, 'span', 'kj-tile-glyph', formGlyph);
-    gSpan.lang = 'ja';
-    radBtn.append(gSpan);
-    const radMeta = ksEl(doc, 'span', 'kj-tile-meta');
-    const radName =
-      radInfo.radical_name_ja ||
-      deps.D?.radicals?.[formGlyph]?.name ||
-      deps.D?.radicals?.[radInfo.radical_glyph]?.name ||
-      '';
-    const radMeaning =
-      radInfo.radical_meaning_en ||
-      deps.partGloss?.(null, formGlyph) ||
-      deps.partGloss?.(null, radInfo.radical_glyph) ||
-      '';
-    const titleBits = [
-      ksTx(deps, '部首', 'Radical'),
-      radName || radMeaning,
-      radName && radMeaning && ksTx(deps, '', radMeaning) ? radMeaning : '',
-    ].filter(Boolean);
-    radMeta.append(ksEl(doc, 'span', 'kj-tile-title', titleBits.join(' · ')));
-
-    const strokeDetailBits = [];
-    if (radInfo.radical_form_used && radInfo.radical_glyph && radInfo.radical_form_used !== radInfo.radical_glyph) {
-      strokeDetailBits.push(
-        ksTx(
-          deps,
-          `元の形: ${radInfo.radical_glyph}`,
-          `canonical: ${radInfo.radical_glyph}`,
-        ),
-      );
-    }
-    if (radInfo.radical_visual_strokes != null && radInfo.residual_strokes != null) {
-      strokeDetailBits.push(
-        ksTx(
-          deps,
-          `部首 ${radInfo.radical_visual_strokes}画 ＋ 残り ${radInfo.residual_strokes}画`,
-          `${radInfo.radical_visual_strokes} visual + ${radInfo.residual_strokes} residual`,
-        ),
-      );
-    } else if (radInfo.radical_visual_strokes != null) {
-      strokeDetailBits.push(
-        ksTx(deps, `部首 ${radInfo.radical_visual_strokes}画`, `${radInfo.radical_visual_strokes} visual strokes`),
-      );
-    }
-    if (radInfo.disambiguation_note) {
-      strokeDetailBits.push(radInfo.disambiguation_note);
-    }
-    if (strokeDetailBits.length) {
-      radMeta.append(ksMarkJapanese(ksEl(doc, 'span', 'kj-tile-sub', strokeDetailBits.join(' · '))));
-    }
-    radBtn.append(radMeta);
-    radBtn.addEventListener('click', () => {
-      deps.go?.({ t: 'radical', id: formGlyph, from: node?.from }, { invoker: radBtn });
-    });
-    radCard.append(radBtn);
-    builtSec.append(radCard);
-  }
+  const radForm = radInfo?.radical_form_used || radInfo?.radical_glyph || '';
+  const radWhole = radInfo?.radical_glyph || radForm;
 
   // Directed variant badges (explicit edges only — zero silent folding!)
   const variants = inspection?.variant_relations || (() => {
@@ -1456,21 +1420,32 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       badge.dataset.variantTarget = target;
       const g = ksEl(doc, 'span', 'kj-tile-glyph', target);
       g.lang = 'ja';
-      const relLabel = v.relation === 'kyujitai_to_shinjitai'
-        ? ksTx(deps, '新字体', 'shinjitai')
-        : v.relation === 'shinjitai_to_kyujitai'
-          ? ksTx(deps, '旧字体', 'kyūjitai')
-          : v.relation === 'jis2004_pair'
-            ? ksTx(deps, 'JIS2004 対応字', 'JIS2004 pair')
-            : ksTx(deps, '異体字', 'variant');
-      badge.append(g, ksEl(doc, 'span', 'kj-variant-label', `${relLabel}${v.strokeDelta ? ` (${v.strokeDelta > 0 ? '+' : ''}${v.strokeDelta})` : ''}`));
+      // the relation names are DIRECTED_VARIANT_RELATIONS' own
+      const relation = String(v.relation || '');
+      const relLabel = /kyujitai-to-shinjitai$/u.test(relation)
+        ? ksTx(deps, '新字体', 'modern form (shinjitai)')
+        : /shinjitai-to-(?:cjk-compat-)?kyujitai$/u.test(relation)
+          ? ksTx(deps, '旧字体', 'old form (kyūjitai)')
+          : relation === 'kangxi-full-to-radical-positional'
+            ? ksTx(deps, '部首としての形', 'its form as a radical')
+            : relation === 'radical-positional-to-kangxi-full'
+              ? ksTx(deps, 'もとの字', 'the full character')
+              : ksTx(deps, '別の字形', 'another printed form');
+      const delta = Math.abs(Number(v.strokeDelta) || 0);
+      const strokesApart = delta
+        ? v.strokeDelta > 0
+          ? ksTx(deps, `${delta}画多い`, `${delta} more ${delta === 1 ? 'stroke' : 'strokes'}`)
+          : ksTx(deps, `${delta}画少ない`, `${delta} fewer ${delta === 1 ? 'stroke' : 'strokes'}`)
+        : '';
+      badge.append(g, ksEl(doc, 'span', 'kj-variant-label', [relLabel, strokesApart].filter(Boolean).join(' · ')));
       badge.addEventListener('click', () => deps.go?.({ t: 'kanji', id: target, from: node?.from }, { invoker: badge }));
       varRow.append(badge);
     }
     if (varRow.childElementCount) builtSec.append(varRow);
   }
 
-  // ONE deduplicated component breakdown (NEVER 3-4x duplicated lists!)
+  // ONE component breakdown: the character's own first level (傾 is 亻 and 頃; 頃's parts are named on its row and
+  // stand on its own page), else every part on record. The radical is one of these rows, not a second list.
   const uniqueParts = [];
   const seenParts = new Set([k.c]);
   const addPartCandidate = (rawLit) => {
@@ -1479,41 +1454,75 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
     seenParts.add(clean);
     uniqueParts.push(clean);
   };
-  for (const c of inspection?.components?.components || []) addPartCandidate(c?.literal);
-  for (const c of inspection?.components?.kanji_parts || []) addPartCandidate(c);
-  if (typeof deps.mainParts === 'function') {
-    for (const c of deps.mainParts(k.c) || []) addPartCandidate(c);
+  const firstLevel = (c) => (typeof deps.mainParts === 'function' && deps.mainParts(c)) || [];
+  for (const c of firstLevel(k.c)) addPartCandidate(c);
+  if (uniqueParts.length < 2) {
+    for (const c of inspection?.components?.components || []) addPartCandidate(c?.literal);
+    for (const c of inspection?.components?.kanji_parts || []) addPartCandidate(c);
   }
+  // the radical's table and the parts' table can write one shape under two codes (⻌ and 辶): it is one part, listed once
+  const asWritten = (c) => KS_RADICAL_AS_WRITTEN[c] || c;
+  const isRadical = (part) => part === radForm || part === radWhole || part === asWritten(radForm) || part === asWritten(radWhole);
+  if (radForm && !isRadical(k.c) && !uniqueParts.some(isRadical)) uniqueParts.unshift(asWritten(radForm));
 
   if (uniqueParts.length) {
     const partsWrap = ksEl(doc, 'div', 'kj-parts-wrap');
     partsWrap.dataset.kanjiComponentsSingle = 'true';
     partsWrap.dataset.kanjiListedComponents = '1';
     const partsRow = ksEl(doc, 'div', 'kj-parts-row');
+    const inEnglish = typeof deps.bi === 'function' && deps.bi();
+    let radicalNamed = false;
+    // the radical is called here what the head calls it (にんべん), not by the plain character's name (ひと)
+    const headRadical = deps.D?.radInfo?.[radicalClass?.door?.dataset.classicalRadical];
+    const headRadicalName = headRadical?.c === radWhole ? headRadical.name || '' : '';
     for (const partGlyph of uniqueParts) {
+      const radical = !radicalNamed && isRadical(partGlyph);
+      radicalNamed ||= radical;
       const radEntry = deps.D?.radicals?.[partGlyph];
       const kanjiEntry = deps.D?.kanji?.[partGlyph];
-      const shortGloss =
-        (typeof deps.bi === 'function' && deps.bi() ? deps.partGloss?.(null, partGlyph) : radEntry?.name) ||
-        radEntry?.name ||
+      const name =
+        (radical && headRadicalName) || radEntry?.name || (radical ? radInfo.radical_name_ja || deps.D?.radicals?.[radWhole]?.name : '') || '';
+      const gloss =
+        deps.partGloss?.(null, partGlyph) ||
+        (radical ? radInfo.radical_meaning_en || deps.partGloss?.(null, radWhole) : '') ||
         kanjiEntry?.m?.split(/[;,]/u)[0]?.trim() ||
         '';
+      const title = (inEnglish ? gloss || name : name) || '';
+      const detail = [];
+      if (radical) {
+        detail.push(ksTx(deps, '部首', name && name !== title ? `Radical ${name}` : 'Radical'));
+        if (partGlyph !== radWhole) detail.push(ksTx(deps, `「${radWhole}」の変形`, `a form of ${radWhole}`));
+      } else {
+        const inner = firstLevel(partGlyph).filter((c) => c !== partGlyph);
+        if (inner.length > 1) detail.push(inner.join(' ＋ '));
+      }
       const tile = ksEl(doc, 'button', 'entry-row kj-part-tile');
       tile.type = 'button';
       tile.dataset.component = partGlyph;
+      if (radical) tile.dataset.radical = partGlyph;
       const gSpan = ksEl(doc, 'span', 'kj-tile-glyph', partGlyph);
       gSpan.lang = 'ja';
       tile.append(gSpan);
-      if (shortGloss) tile.append(ksMarkJapanese(ksEl(doc, 'span', 'kj-tile-sub', shortGloss)));
-      const targetType = radEntry ? 'radical' : 'kanji';
+      const said = ksEl(doc, 'span', 'kj-tile-meta');
+      if (title) said.append(ksMarkJapanese(ksEl(doc, 'span', 'kj-tile-title', title)));
+      if (detail.length) said.append(ksMarkJapanese(ksEl(doc, 'span', 'kj-tile-sub', detail.join(' · '))));
+      if (said.childElementCount) tile.append(said);
+      const targetType = radEntry || radical ? 'radical' : 'kanji';
       tile.addEventListener('click', () => deps.go?.({ t: targetType, id: partGlyph, from: node?.from }, { invoker: tile }));
       partsRow.append(tile);
     }
     partsWrap.append(partsRow);
     builtSec.append(partsWrap);
-  } else if (!radInfo?.radical_glyph && !radInfo?.radical_form_used) {
+  } else {
     builtSec.append(
-      ksEl(doc, 'p', 'fine', ksTx(deps, 'この字は単独の基本字形です。', 'This character stands as a single base form.')),
+      ksEl(
+        doc,
+        'p',
+        'fine',
+        radWhole === k.c || radForm === k.c
+          ? ksTx(deps, 'この字は、それ自体が部首です。', 'This character is itself a radical.')
+          : ksTx(deps, 'この字は単独の基本字形です。', 'This character stands as a single base form.'),
+      ),
     );
   }
 
@@ -1523,7 +1532,18 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
   if (typeof deps.renderKanjiStructure === 'function') {
     deps.renderKanjiStructure(sheet, node);
     const structureEl = sheet.querySelector(':scope > [data-kanji-structure]');
-    if (structureEl) builtSec.append(structureEl);
+    if (structureEl) {
+      // it draws the character again, stroke group by stroke group: opened when asked for
+      const inside = ksEl(doc, 'details', 'kj-inside');
+      inside.append(ksEl(doc, 'summary', '', ksTx(deps, '字の中を見る', 'Look inside, part by part')), structureEl);
+      builtSec.append(inside);
+      // a part's own door in this section may point into that drawing (戠 on 職): then it opens
+      let shown = node?.kanjiOccurrenceId;
+      builtSec.addEventListener('click', () => {
+        if (node?.kanjiOccurrenceId && node.kanjiOccurrenceId !== shown) inside.open = true;
+        shown = node?.kanjiOccurrenceId;
+      });
+    }
   }
   if (typeof deps.renderKanjiFamily === 'function') {
     deps.renderKanjiFamily(sheet, node);
@@ -1571,7 +1591,11 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
     });
   }
 
-  if (kanjiRel?.similarSound?.length) {
+  // a kanji that looks alike and sounds alike is one tile, which says both
+  const alike = new Set(lookalikeItems.map((item) => item.text));
+  const soundOnly = (kanjiRel?.similarSound || []).filter((item) => !alike.has(item.text));
+  const soundToo = new Set((kanjiRel?.similarSound || []).map((item) => item.text).filter((c) => alike.has(c)));
+  if (soundOnly.length) {
     const sp = kanjiRel.soundPartMeta;
     nearGroups.push({
       key: 'sound-family',
@@ -1580,7 +1604,7 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
         sp?.part ? `音の仲間（${sp.part} · ${sp.reading}）` : '音の仲間',
         sp?.part ? `Sound family · ${sp.part} ${sp.reading}` : 'Sound family',
       ),
-      items: kanjiRel.similarSound,
+      items: soundOnly,
     });
   }
 
@@ -1602,9 +1626,11 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       const info = ksEl(doc, 'span', 'kj-tile-meta');
       const topLine = [item.reading, item.gloss].filter(Boolean).join(' · ');
       if (topLine) info.append(ksEl(doc, 'span', 'kj-tile-title', topLine));
-      if (item.reason && item.reason !== item.reading) {
-        info.append(ksMarkJapanese(ksEl(doc, 'span', 'kj-tile-sub', item.reason)));
-      }
+      // the heading has named the part they share; the tile says where this one differs
+      const differs = [];
+      if (item.radical) differs.push(ksTx(deps, `部首「${item.radical}」`, `radical ${item.radical}`));
+      if (group.confusable && soundToo.has(item.text)) differs.push(ksTx(deps, '音も同じ', 'same sound'));
+      if (differs.length) info.append(ksMarkJapanese(ksEl(doc, 'span', 'kj-tile-sub', differs.join(' · '))));
       tile.append(g, info);
       tile.addEventListener('click', () => deps.go?.({ t: 'kanji', id: item.text, from: node?.from }, { invoker: tile }));
       grid.append(tile);
@@ -1736,7 +1762,16 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
   const idioms = deps.D?.idiomsByKanji?.[k.c] || [];
   if (idioms.length && typeof deps.chipsFor === 'function') {
     idiomSec.append(
-      ksEl(doc, 'h2', 'eyebrow kj-label', ksTx(deps, `熟語・慣用句 — ${idioms.length}`, `${idioms.length} idioms and set phrases`)),
+      ksEl(
+        doc,
+        'h2',
+        'eyebrow kj-label',
+        ksTx(
+          deps,
+          `熟語・慣用句 — ${idioms.length}`,
+          idioms.length === 1 ? '1 idiom or set phrase' : `${idioms.length} idioms and set phrases`,
+        ),
+      ),
     );
     const FIRST_IDIOMS = 24;
     const chipOf = (w) => ({ label: w, sub: deps.D?.idioms?.[w]?.r || '' });
@@ -1822,12 +1857,12 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
     deps,
   );
 
-  // Assemble the 4 calm layers in exact order
-  book.append(writeSec, builtSec);
+  // Assemble the layers in their one order (the brush is in the hero already)
+  if (!hasStrokes) book.append(writeSec);
+  book.append(builtSec, wordsSec);
+  if (idiomSec.childElementCount) book.append(idiomSec);
   if (nearGroups.length) book.append(nearSec);
   if (officialFold) book.append(officialFold);
-  book.append(wordsSec);
-  if (idiomSec.childElementCount) book.append(idiomSec);
   if (practiceSec.childElementCount > 1) book.append(practiceSec);
   if (booksFold) book.append(booksFold);
 

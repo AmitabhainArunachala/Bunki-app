@@ -15,7 +15,7 @@ import { adjacentScaleOutTarget, backupCounts, keepSentencePracticeFocusVisible,
 import { GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, nameStoryHero, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote } from './modules/voice.mjs';
 import { applyReadingSize, readingSizeRow, maintenanceScreenName, meGoal, mergeGrammar, portableRecord, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
-import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
+import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayAwaitLook, todayScene, todayStoryWords, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
 import { articleFingerprint, catalogLabel, feedDate, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, readerChoiceMatch, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDateline, shelfStories, shelfTallyText } from './modules/library.mjs';
 import { activeTeacherContext, aiAsk, aiChatTurns, aiKey, aiProvider, aiQuizParse, aiReadingSegments, aiRequestTimeoutMs, aiTeachingSubject, aiTransport, askOnRequest, canonicalAiBaseUrl, refreshTeacherChatHistory, renderAiCoach, renderAiExamples, renderAiTutor, sizeTeacherQuestion, teacherChatStatus, teacherDoorKey, teacherDraftCopyButton, teacherDraftStatus, teacherSentence, teacherSourceError, teacherWindowDraftKey, validAiEvidenceTurn } from './modules/teacher.mjs';
 
@@ -4131,7 +4131,7 @@ function jaFlow(node, text) {
   if (words.length < 2) return false;
   appendJaPieces(node, words);
   node.classList.add('ja-flow');
-  queueJaNowrap(node);
+  queueJaNowrap(node); if (node.querySelector('.ja-unit[data-ja-quote]')) queueJaFit(node);
   return true;
 }
 /* A label set on one line (white-space: nowrap: a bar's Save, a chip) keeps its one line: Chromium honours a <wbr> even
@@ -4162,7 +4162,7 @@ function appendJaFlow(node, text) {
   if (!s) return node;
   const words = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(s) ? jaWords(s) : [s];
   const prev = node.lastChild?.textContent || '';
-  if (prev && !/[「『（〈《〔［｛(“"\s]$/u.test(prev) && !JA_CLOSES.test(s) && !/^\s/u.test(s)) node.append(document.createElement('wbr'));
+  if (prev && !/[「『（〈《〔［｛(“"\s]$/u.test(prev) && !JA_CLOSES.test(s) && !/^\s/u.test(s) && !/^(?:から|まで|[のでにをはがともへや])/u.test(s)) node.append(document.createElement('wbr'));
   appendJaPieces(node, words);
   node.classList.add('ja-flow');
   return node;
@@ -4190,20 +4190,20 @@ function jaQuotedRuns(words) {
  * keep-all still ends a line on 「 (の「｜不思議), its text-wrap: pretty inside 文化財！｜？, and it offers a break at
  * the edge of a no-break span (感じ｜る」), so a mark's span is never smaller than its word. A word too long to be sure
  * of its line (over 10 ems) keeps only its marks glued to their neighbours. */
-function appendJaPieces(node, words) {
+function appendJaPieces(node, words, { quote = true } = {}) {
   const unit = (text) => { const span = document.createElement('span'); span.className = 'ja-unit'; span.textContent = text; return span; };
-  const quoted = jaQuotedRuns(words);
+  const quoted = quote ? jaQuotedRuns(words) : null;
   let inside = -1;
   words.forEach((word, i) => {
     if (i <= inside) return;
     // a plain space already lets the line end; an ideographic space (旅行記\u3000入蔵) does not under keep-all in WebKit, so
     // the break stands after it (never before it: no line opens on a space)
-    if (i && !/^\s/u.test(word) && !/[ \u00a0]$/u.test(words[i - 1])) node.append(document.createElement('wbr'));
+    if (i && !/^\s/u.test(word) && !/[ \u00a0「『（〈《〔［｛(“"]$/u.test(words[i - 1]) && !JA_CLOSES.test(word)) node.append(document.createElement('wbr'));
     // a short quoted phrase is one unit, its words kept as their own text so each stays its own lookup door
-    if (quoted.has(i)) {
+    if (quoted?.has(i)) {
       inside = quoted.get(i);
-      const span = unit('');
-      span.append(...words.slice(i, inside + 1));
+      const span = unit(''); span.dataset.jaQuote = '1'; span._jaQuoteWords = words.slice(i, inside + 1);
+      span.append(...span._jaQuoteWords);
       node.append(span);
       return;
     }
@@ -4540,11 +4540,11 @@ async function boot() {
   D.strokes = strokes.strokes;
   if (typeof globalThis !== 'undefined') globalThis.__BUNKI_STROKE_ATLAS__ = D.strokes;
   D.kmeta = strokes.meta;
-  // Optional reference data settles independently of the core rooms.
-  void loadReferenceExtra();
-  // the Kodansha numbers (168 KB) — fetched once so a kanji sheet can name
-  // its entry in the operator's paper dictionary without a wait
-  void ensureKkld();
+  // Optional reference data and Kodansha numbers (168 KB) wait during shared-study deck boot.
+  if (S.view === 'deckplay' && sharedStudyActive()) sharedBootDeferredRefs = true;
+  else {
+    void loadReferenceExtra(); void ensureKkld();
+  }
   // the official radical (部首) table, keyed by Kangxi number 1–214; each kanji
   // record carries its `rad` number and looks its identity up here. A reverse
   // map (canonical glyph and positional variant → the row) lets a component
@@ -4658,11 +4658,11 @@ async function boot() {
   const pendingRestored = !retryRouteRendered && !readRendered && !params.get('kanji') && !params.get('deck') && !params.get('room')
     ? restorePendingReviewOnBoot()
     : false;
-  if (!retryRouteRendered && !readRendered && !pendingRestored) render();
+  if (!retryRouteRendered && !readRendered && !pendingRestored) { if (S.view === 'deckplay' && sharedStudyActive() && sharedDeckSurfaceLive()) lastRenderedView = S.view; else render(); }
   const kanjiDoor = retryRouteRendered || readRendered ? null : params.get('kanji');
   if (kanjiDoor && Object.hasOwn(D.kanji, kanjiDoor)) go({ t: 'kanji', id: kanjiDoor }, { instant: true });
   bootKanjiPoster();
-  prefetchArticles();
+  if (S.view === 'deckplay' && sharedStudyActive()) sharedPrefetchSuspended = true; else prefetchArticles();
 }
 
 /* ----------------------------------------------- lazy article loading
@@ -4832,7 +4832,7 @@ function renderArchive(main) {
 }
 
 let articlePrefetchDeparted = false;
-let stopArticlePrefetch = () => {};
+let stopArticlePrefetch = () => false;
 // WebKit can cancel in-flight loads before pagehide while a replacement
 // document is still pending. Stop warming at beforeunload so a rejected load
 // cannot schedule another fetch in that gap. If navigation is cancelled, the
@@ -4852,27 +4852,27 @@ addEventListener('pageshow', (event) => {
 
 function prefetchArticles() {
   stopArticlePrefetch();
-  if (articlePrefetchDeparted) return;
+  if (articlePrefetchDeparted) return; if (S.view === 'deckplay' && sharedStudyActive()) { sharedPrefetchSuspended = true; return; }
   // archive bodies are read-on-open only — never bulk-prefetched
-  const queue = D.passages.filter((p) => !p.tokens && !p.libraryCandidate && !String(p.file || '').startsWith('archive/')); // PROTOTYPE library110-20261110: candidates are read-on-open
-  let stopped = false;
+  const queue = D.passages.filter((p) => !p.tokens && !p.libraryCandidate && !String(p.file || '').startsWith('archive/')); if (!queue.length) return; // PROTOTYPE library110-20261110: candidates are read-on-open
+  let stopped = false, active = true;
   let timer = null;
   stopArticlePrefetch = () => {
-    stopped = true;
+    const was = active; active = false; stopped = true;
     if (timer !== null) clearTimeout(timer);
-    timer = null;
+    timer = null; return was;
   };
   const next = () => {
     timer = null;
     // A queued closure can outlive timer cancellation. Its run stays stopped
     // even if a persisted pageshow starts a fresh background queue.
-    if (stopped || articlePrefetchDeparted) return;
+    if (stopped || articlePrefetchDeparted) { active = false; return; } if (S.view === 'deckplay' && sharedStudyActive()) { active = false; sharedPrefetchSuspended = true; return; }
     const p = queue.shift();
-    if (!p) return;
+    if (!p) { active = false; return; }
     ensureArticle(p)
       .catch((err) => console.warn(`prefetch ${p.id}`, err))
       .then(() => {
-        if (!stopped && !articlePrefetchDeparted) timer = setTimeout(next, 40);
+        if (stopped || articlePrefetchDeparted) active = false; else if (S.view === 'deckplay' && sharedStudyActive()) { active = false; sharedPrefetchSuspended = true; } else timer = setTimeout(next, 40);
       });
   };
   timer = setTimeout(next, 350);
@@ -5473,8 +5473,8 @@ function returnFromNavigation() {
   if (readerTicket && !readerTicketValid()) readerTicketRevoke();
   const home = S.navigationReturns.at(-1);
   if (!home || home.destination !== S.view) return false;
-  // A course detour may contain ordinary Atlas/search frames. Check its owner
-  // before any inner frame can restore the old caller under a new record.
+  if (Object.hasOwn(home, 'pinnedReturn') && !validPinnedReturn(home)) { S.navigationReturns.pop(); return false; }
+  // Check the course owner before an inner Atlas/search frame can restore the old caller under a new record.
   const staleCourse = S.navigationReturns.findIndex((frame) => frame.kanjiCourseReturn &&
     (!recordReady(frame.kanjiCourseReturn.epoch) ||
       (frame.view === 'review' && S.review !== frame.kanjiCourseReturn.review)));
@@ -9438,7 +9438,7 @@ async function openJapaneseLookup(anchor, text, context = {}) {
   const printed = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(String(context.surface || '')) ? context.surface : text;
   return activateWordLadder(anchor, { surface: printed, reading: context.surfaceReading || token.r,
     reveal: context.reveal, clearReveal: context.clearReveal, readingVisible: context.readingVisible,
-    gloss: () => inlineWordGloss(anchor, english),
+    gloss: () => inlineWordGloss(anchor, english, SENSE_LATER.get(anchor), text, context),
     restore: context.restore, openStage: () => {
   const mini = showMini(anchor, token, (modality) => {
     // An unresolved spelling must not reopen lookup(text)'s rejected first row.
@@ -9571,7 +9571,8 @@ function setJaWords(node, text) {
   });
   node.replaceChildren();
   appendJaPieces(node, words);
-  const long = Math.max(0, ...words.map(jaEms));
+  const nonQuoteUnits = [...node.querySelectorAll('.ja-unit:not([data-ja-quote])')].map((u) => jaEms(u.textContent || ''));
+  const long = Math.max(0, ...words.map(jaEms), ...nonQuoteUnits);
   node.classList.add('ja-words');
   // a word wider than the whole line would have to break inside itself (マイクロプロセ｜ッサ in a 320 card): the block
   // steps its type down until its longest word fits (fitJaWords), never under JA_FIT_FLOOR
@@ -9599,16 +9600,37 @@ function fitJaWords(nodes) {
   if (!jaFitResize) {
     jaFitResize = true;
     let frame = 0;
+    const allFitTargets = () => document.querySelectorAll('.ja-words[data-ja-long], .ja-flow:has(.ja-unit[data-ja-quote])');
     window.addEventListener('resize', () => {
       if (frame) return;
-      frame = requestAnimationFrame(() => { frame = 0; fitJaWords(document.querySelectorAll('.ja-words[data-ja-long]')); });
+      frame = requestAnimationFrame(() => { frame = 0; fitJaWords(allFitTargets()); });
     }, { passive: true });
-    document.fonts?.ready?.then(() => fitJaWords(document.querySelectorAll('.ja-words[data-ja-long]')));
+    document.fonts?.ready?.then(() => fitJaWords(allFitTargets()));
   }
   const live = [...nodes].filter((n) => n.isConnected);
   for (const n of live) if (n.dataset.jaFit) { n.style.removeProperty('font-size'); delete n.dataset.jaFit; }
+  // expand any merged short-quote unit wider than its narrow column (e.g. 320 px shelf rows) back into
+  // word-level pieces so lines wrap cleanly between words without clipping or splitting opening marks
+  const expansions = [];
+  for (const n of live) {
+    const quotes = n.querySelectorAll('.ja-unit[data-ja-quote]');
+    if (!quotes.length) continue;
+    const s = getComputedStyle(n);
+    if (/^vertical|^sideways/.test(s.writingMode)) continue;
+    const room = n.clientWidth - (parseFloat(s.paddingLeft) || 0) - (parseFloat(s.paddingRight) || 0);
+    if (room <= 0) continue;
+    for (const span of quotes) {
+      if (Array.isArray(span._jaQuoteWords) && span.getBoundingClientRect().width > room + 0.5) expansions.push(span);
+    }
+  }
+  for (const span of expansions) {
+    const frag = document.createDocumentFragment();
+    appendJaPieces(frag, span._jaQuoteWords, { quote: false });
+    span.replaceWith(frag);
+  }
   // every read first, then every write: one layout for the lot
   const sizes = live.map((n) => {
+    if (!n.dataset.jaLong) return 0;
     const s = getComputedStyle(n);
     // a title set upright (縦書き: the shelf's teasers) runs its lines down the card; its width is one column, not a line
     if (/^vertical|^sideways/.test(s.writingMode)) return 0;
@@ -10460,8 +10482,8 @@ function buildPlaceChooser({ node, label, current, kind = 'menu', more = [], onP
   places.setAttribute('role', 'group');
   places.setAttribute('aria-labelledby', title.id);
   const what = el('p', 'save-chooser-what', !current && bundledReaderListWord(node)
-    ? tx('リストには語と出典が保存されます。復習の開始・再開は「今日」から。',
-      'A list keeps the word and its source. Start or resume reviews in Today.')
+    ? tx('リストには語と出典が残る。学習は「ことば」で「始める」を押す。',
+      'A list keeps the word and its source. To study it, press start in Words.')
     : tx('保存した語はどれもカードになる。リストはもう一つの置き場。',
       'Every saved word becomes a card. A list is one more place for it.'));
   what.id = `${ids.title}-what`;
@@ -16135,15 +16157,16 @@ function todaySkyPicks(dayWord, today, readPick) {
       if (passages.length > 1) return;
       let reading = '';
       if (passages.length) {
-        reading = lookReading(D.passages?.find((entry) => entry.id === passages[0]), word);
-        if (!reading) return;
+        const passage = D.passages?.find((entry) => entry.id === passages[0]);
+        reading = lookReading(passage, word);
+        if (!reading) return void todayAwaitLook(passage);
       }
       add(word, 'looked', todaySkyWhy('looked', { times: times.length }), null, reading);
     });
   // 4 · due today, in the queue's own order
   for (const item of today?.order || []) add(item.label || item.id, 'due', todaySkyWhy('due'), itemOf(srsKey(item.t, item.id)));
   // 5 · today's story: his words in it first, then its words in reading order; two of its kanji float with them
-  const forms = (readPick?.passage?.readingFacets?.forms || []).filter((w) => todaySkyWord(w));
+  const forms = todayStoryWords(readPick?.passage).filter((w) => todaySkyWord(w));
   const mine = new Set(S.taken.filter((item) => item.t === 'word').map((item) => item.id));
   const story = [...forms.filter((w) => mine.has(w)), ...forms.filter((w) => !mine.has(w))].slice(0, 4);
   for (const w of story) add(w, 'read', todaySkyWhy('read'));
@@ -16309,7 +16332,7 @@ function renderTray(main) {
   const pick = todayWordOfDay(trayToday);
   const readPick = todayReadPick();
   const hero = el('section', 'today-hero');
-  hero.append(todayCity());
+  hero.append(todayScene(pick));
   const head = el('header', 'today-head');
   head.append(el('p', 'eyebrow today-date', todayDateline()), el('h1', 'view-title', tx(...ROOM_NAMES.rooms.tray)));
   hero.append(head);
@@ -21559,7 +21582,13 @@ function renderTeacherContexts(main) {
   if (!context) return null;
   const section = el('section', 'teacher-context');
   section.setAttribute('aria-label', tx('保存した文', 'Saved sentence'));
-  section.append(el('p', 'teacher-source-quote', context.quote));
+  const line = el('p', 'teacher-source-quote', context.quote);
+  const bundled = context.sourceKind === 'bundled-passage' ? D.passages?.find(p => p.id === context.sourceId) : null;
+  if (bundled?.pool === 'original' && TEACHER_ORIGINAL_CATALOGS.has(bundled.source)) {
+    const { sourceKind, sourceId, sourceDigest, unit, start, end } = context;
+    Object.defineProperty(line, 'bundledVoiceQuote', { value: Object.freeze({ sourceKind, sourceId, sourceDigest, unit, start, end }) });
+  }
+  section.append(line);
   if (context.sourceKind === 'publisher-reading' || context.sourceKind === 'personal-reading') {
     section.append(el('p', 'teacher-source-credit', context.title));
     const credits = el('details', 'publisher-details teacher-source-details');
@@ -21948,9 +21977,11 @@ function renderAiSetup(main) {
     tutorBody.append(curation);
   }
   main.append(tutorSheet);
-  const setup = el('details', 'tutor-row tutor-setup');
+  const configured = aiTransport();
+  const foldSetup = Boolean(aiKey() && !configured.invalid && !configured.requiresBinding);
+  const setup = el(foldSetup ? 'details' : 'div', 'tutor-row tutor-setup');
   setup.id = 'ai-setup';
-  setup.append(el('summary', 'tutor-setup-head', aiKey() ? tx('接続', 'Connection') : tx('先生につなぐ', 'Connect a tutor')));
+  setup.append(el(foldSetup ? 'summary' : 'h2', 'tutor-setup-head', aiKey() ? tx('接続', 'Connection') : tx('先生につなぐ', 'Connect a tutor')));
   tutorBody.append(setup);
   // Q · the tutor's door in his words (Q/DESIGN.md §8; Grok's walk: the room read as a raw API form): what the tutor needs
   // and where his key stays, then the key; the service's address and model fold under one quiet Details, as they were set
@@ -21965,7 +21996,6 @@ function renderAiSetup(main) {
       ),
     ),
   );
-  const configured = aiTransport();
   const fieldLabel = (id, ja, en) => {
     const label = el('label', 'eyebrow key-head', tx(ja, en));
     label.htmlFor = id;
@@ -22067,10 +22097,10 @@ function renderAiSetup(main) {
     });
     setup.append(rm);
   }
-  // open while this device has no key: connecting is then what the room is for, and the line that says what the tutor
-  // does and needs stands on the page with its field, as before the night (verify-h2fix H2-7 reads both). With a key
-  // set it folds to one row, opened again when the setting is invalid.
-  setup.open = !aiKey() || !!(configured.invalid || configured.requiresBinding);
+  // while this device has no key (or its setting is invalid/unbound), setup is a plain block so the key input stands
+  // directly on the page while #ai-connection remains the sole closed <details> (G13; verify-h2fix H2-7). With a valid
+  // key configured, setup folds away cleanly into one closed <details> row.
+  if (foldSetup) setup.open = false;
 }
 
 // This controller is deliberately outside S and saveStore's schema. Reload
@@ -23788,6 +23818,23 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
     return job;
   };
 
+  const normalizeCaptureContext = (c) => {
+    if (!c || typeof c !== 'object') return c;
+    const sentence =
+      (typeof c.source?.context === 'string' && c.source.context.trim()) ||
+      (typeof c.contextSentence === 'string' && c.contextSentence.trim()) ||
+      '';
+    if (!sentence) return c;
+    const needsSource = c.source?.context !== sentence;
+    const needsSentence = c.contextSentence !== sentence;
+    if (!needsSource && !needsSentence) return c;
+    return {
+      ...c,
+      ...(needsSentence ? { contextSentence: sentence } : {}),
+      ...(needsSource ? { source: { ...(c.source && typeof c.source === 'object' ? c.source : {}), context: sentence } } : {}),
+    };
+  };
+
   const readCaptures = () => {
     if (typeof adapter?.backend?.capture === 'function') {
       const list = adapter.backend.readProjection?.()?.captures;
@@ -23795,7 +23842,8 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
         .filter((c) => Boolean(c?.id))
         .map((c) => {
           const ctxKey = c.contextTaskKey || c.source?.corridorContextKey || c.source?.passage || null;
-          return ctxKey && !c.contextTaskKey ? { ...c, contextTaskKey: ctxKey } : c;
+          const withKey = ctxKey && !c.contextTaskKey ? { ...c, contextTaskKey: ctxKey } : c;
+          return normalizeCaptureContext(withKey);
         })
         .sort((a, b) => (a.ts || 0) - (b.ts || 0));
     }
@@ -23804,11 +23852,11 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
         const raw = storageHandle.getItem(capturesStorageKey);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) return parsed;
+          if (Array.isArray(parsed)) return parsed.map(normalizeCaptureContext);
         }
       } catch { /* fall back to in-memory copy */ }
     }
-    return [...memCaptures];
+    return memCaptures.map(normalizeCaptureContext);
   };
 
   return {
@@ -26822,6 +26870,17 @@ function correctDepth(node, value, now = Date.now()) {
   if (personalHost || !recordWritable()) return Promise.resolve(false);
   return commitStorePatch((latest) => correctionPatch(latest, node, value, now));
 }
+/** The word page asks once, in its footer: "Know it" is said here as known, the other two as not-yet. The answer that
+ * already stands is left as it is (pressed again, correctDepth would take it back). */
+function alsoSayDepth(node, kind) {
+  if (personalHost || !recordWritable()) return Promise.resolve(false);
+  const value = kind === 'known' ? 'known' : 'not-yet', line = document.getElementById('depth-basis');
+  const shown = line?.depthNode?.id === node.id ? line.depthNode : node, identity = encounterIdentity(shown);
+  return commitStorePatch((latest) => {
+    if (identity && latest.met?.entries?.[encounterKey(identity)]?.said?.value === value) throw declineWrite('said-already');
+    return correctionPatch(latest, shown, value, Date.now());
+  });
+}
 
 /* ----- the dot itself: one painter for every room. A word element says what it stands for in data-depth-node ({ id, seq?,
  * reading }), or is a reader token (its passage token) or a prose word (its spelling: a door that names no entry stands for
@@ -26957,7 +27016,8 @@ function renderDepthBasis(sheet, node, reading = '') {
   };
   const known = word('depth-known', '知っている', 'I know this', 'known');
   const notYet = word('depth-not-yet', 'まだ', 'Not yet', 'not-yet');
-  line.append(known, notYet);
+  line.depthNode = shown;
+  if (!studySurfaceReady()) line.append(known, notYet); // else the page's footer asks (modules/word-sheet.mjs)
   /** The line follows the confirmed record: the painter calls it after every save, in place (no node is added). */
   const refresh = () => {
     const result = wordDepth(shown);
@@ -26968,6 +27028,7 @@ function renderDepthBasis(sheet, node, reading = '') {
       (result.otherKept ? tx(' · この綴りは別の読みで保存', ' · this spelling is kept in another reading') : '');
     if (words.nodeValue !== text) words.nodeValue = text;
     for (const button of [known, notYet]) button.setAttribute('aria-pressed', String(result.said === button.dataset.said));
+    if (result.said) line.dataset.said = result.said; else delete line.dataset.said;
   };
   line.depthRefresh = refresh;
   refresh();
@@ -27930,8 +27991,12 @@ function renderSentenceRecallFace(face, rv, item) {
     early.id = 'kanji-reading-early-step'; early.setAttribute('role', 'status'); face.append(early);
   }
   const line = el('p', 'sentence-recall-cue'); line.lang = 'ja';
+  const parts = reading ? [{s: text.slice(0, start)}, {s: text.slice(start, end), r: entry.plan.readingCue.token.r}, {s: text.slice(end)}] : null;
+  const afterReading = phoneticAnnotationRanges(text, parts).find(([open]) => open === end)?.[1] ?? end;
   line.append(text.slice(0, start), el('span', reading || rv.revealed ? 'sentence-answer' : 'sentence-gap',
-    reading || rv.revealed ? text.slice(start, end) : '［ … ］'), text.slice(end));
+    reading || rv.revealed ? text.slice(start, end) : '［ … ］'));
+  if (rv.revealed && afterReading !== end) line.append(el('span', 'phonetic-annotation', text.slice(end, afterReading)));
+  line.append(text.slice(afterReading));
   face.append(line);
   if (reading) face.append(el('p', 'teacher-note', tx('文中の語全体の読みと照合する。',
     'Read the whole word in this sentence.')));
@@ -30575,6 +30640,7 @@ function renderReview(main) {
     }
   }
   const face = el('div', 'review-face');
+  face.dataset.voiceCard = String([...srsKey(item.t, item.id)].reduce((h, ch) => Math.imul(h ^ ch.codePointAt(0), 16777619) >>> 0, 2166136261));
   const wordLen = String(Math.min(8, [...String(item.label || '')].length || 1));
   if (item.t === 'question') {
     renderAssessmentQuestionRecall(face, rv, item);
@@ -32093,9 +32159,43 @@ const DOJO_DECKS = [{ id: 'n2', ja: 'N2の語・短い文章で', en: 'N2 words 
 // the room it opens never disagree). docs/redesign/r4/LABELS.md
 let deckPlayer = null;
 let deckPlayerLoading = null;
+let sharedDeckMount = null;
+let sharedDeckMountLoading = null;
+let sharedDeckMountError = false;
+let sharedDeckMountGen = 0;
+let sharedDeckPendingMount = null;
+let sharedDeckMountOwner = null;
+let sharedBootDeferredRefs = false;
+let sharedPrefetchSuspended = false;
 let deckPlayerError = false;
 let deckFrameObserver = null;
 const deckSummaries = {};
+function sharedDeckSurfaceLive() {
+  const deckId = S.deckPlay || DOJO_DECKS[0].id;
+  if (sharedDeckPendingMount?.main?.isConnected && sharedDeckPendingMount.deckId === deckId) return true;
+  const surface = document.querySelector('#app [data-shared-study]');
+  if (!surface) return false;
+  return !sharedDeckMountOwner || (sharedDeckMountOwner.main.isConnected && sharedDeckMountOwner.main.contains(surface) && sharedDeckMountOwner.deckId === deckId);
+}
+function loadSharedDeckMount() {
+  if (sharedDeckMount) return Promise.resolve(sharedDeckMount);
+  if (!sharedDeckMountLoading) {
+    sharedDeckMountLoading = Promise.all([
+      import('./decks/player/shared-mount.mjs'),
+      import('./shared-study-content.mjs'),
+    ]).then(
+      ([mount, content]) => {
+        sharedDeckMount = { mount, content };
+        return sharedDeckMount;
+      },
+      (err) => {
+        sharedDeckMountLoading = null;
+        throw err;
+      },
+    );
+  }
+  return sharedDeckMountLoading;
+}
 function loadDeckPlayer() {
   if (deckPlayer) return Promise.resolve(deckPlayer);
   if (!deckPlayerLoading) {
@@ -32118,14 +32218,19 @@ function loadDeckPlayer() {
   return deckPlayerLoading;
 }
 
+import { readerPinnedAction, validPinnedReturn } from './modules/pinned-word-study.mjs';
+import { isSharedDeck, moduleForSharedDeck } from './shared-study-content.mjs';
 let deckOpenRequest = null;
-function openDeck(id, { autoStart = false } = {}) {
+function openDeck(id, { autoStart = false, pinnedStudy } = {}) {
   if (id === 'shared-grammar' && !sharedStudyActive()) return;
-  if (!roomTransitionUpdating && (S.view !== 'deckplay' || S.deckPlay !== id)) return roomTransition(() => openDeck(id, { autoStart }));
-  if (S.view === 'tray') keepNavigationReturn('deckplay', document.getElementById('today-study-deck'));
+  if (!roomTransitionUpdating && (S.view !== 'deckplay' || S.deckPlay !== id)) return roomTransition(() => openDeck(id, { autoStart, pinnedStudy }));
+  if (pinnedStudy) {
+    if (!pinnedStudy.depart(id)) return;
+  } else if (S.view === 'tray') keepNavigationReturn('deckplay', document.getElementById('today-study-deck'));
   else keepScroll();
   deckPlayerError = false;
-  deckOpenRequest = { id, autoStart };
+  sharedDeckMountError = false;
+  deckOpenRequest = { id, autoStart, pinnedStudy };
   S.deckPlay = id;
   S.view = 'deckplay';
   render();
@@ -32207,14 +32312,27 @@ function renderDojoDecks(main, n = '02') {
     render();
     window.scrollTo(0, 0);
   });
+  const openMineOrSaved = (event) => {
+    const viewBefore = S.view;
+    startReview();
+    if (S.view !== viewBefore) return;
+    const view = placesLayout() ? 'saved' : 'search';
+    roomTransition(() => {
+      keepNavigationReturn(view, event?.currentTarget || null);
+      if (!placesLayout()) S.listOpen = false;
+      S.view = view;
+      render();
+      window.scrollTo(0, 0);
+    });
+  };
   if (placesLayout()) {
     // the same number the stage's Begin and the tab's badge read (todayQueue), never a second count
     const mineToday = S.taken.length && scheduler ? todayQueue().order.length : 0;
-    row('mine', tx('保存した語', 'Saved words'), mineToday ? tx(`今日 ${mineToday} 枚`, `${mineToday} to review today`) : '', () => startReview(), null, !mineToday);
+    row('mine', tx('保存した語', 'Saved words'), mineToday ? tx(`今日 ${mineToday} 枚`, `${mineToday} to review today`) : '', openMineOrSaved, null, !mineToday);
   } else {
     const forecast = srsForecast();
     const waiting = forecast.today + forecast.fresh;
-    row('mine', tx('保存した語', 'Saved words'), waiting ? tx(`復習 ${waiting} 枚`, `${waiting} to review`) : '', () => startReview(), null, !waiting);
+    row('mine', tx('保存した語', 'Saved words'), waiting ? tx(`復習 ${waiting} 枚`, `${waiting} to review`) : '', openMineOrSaved, null, !waiting);
   }
   for (const name of Object.keys(S.lists || {})) {
     const items = S.lists[name];
@@ -32235,6 +32353,85 @@ function renderDojoDecks(main, n = '02') {
 }
 
 function renderDeckPlay(main) {
+  const home = S.navigationReturns.at(-1);
+  const pinned = deckOpenRequest ? deckOpenRequest.pinnedStudy : home?.pinnedReturn;
+  if (pinned && (!sharedStudyActive() || !home?.pinnedReturn || !validPinnedReturn(home))) {
+    const notice = el('p', 'card-kind', tx('今はこのカードを開けません。', 'This card is unavailable right now.'));
+    notice.style.fontSize = 'max(18px,1em)';
+    main.append(notice);
+    return;
+  }
+  if (sharedStudyActive()) {
+    if (sharedDeckMountError) {
+      main.append(el('p', 'card-kind', tx('デッキを開けませんでした。', 'The deck could not be opened.')));
+      return;
+    }
+    if (stopArticlePrefetch()) sharedPrefetchSuspended = true;
+    const deckId = S.deckPlay || DOJO_DECKS[0].id;
+    const gen = ++sharedDeckMountGen;
+    const isCurrent = () => gen === sharedDeckMountGen && main.isConnected && S.view === 'deckplay' && (S.deckPlay || DOJO_DECKS[0].id) === deckId && sharedStudyActive();
+    sharedDeckPendingMount = { gen, deckId, main };
+    sharedDeckMountOwner = { gen, deckId, main };
+    const clearPending = () => { if (sharedDeckPendingMount?.gen === gen) sharedDeckPendingMount = null; };
+    const onFailure = (err) => {
+      if (err) console.error(err);
+      clearPending();
+      if (sharedDeckMountOwner?.gen === gen) sharedDeckMountOwner = null;
+      if (!isCurrent()) return;
+      sharedDeckMountError = true;
+      render();
+    };
+    const mountInto = ({ mount, content }) => {
+      if (!isCurrent()) { clearPending(); return; }
+      const entry = deckOpenRequest?.id === S.deckPlay ? deckOpenRequest : null;
+      if (entry) deckOpenRequest = null;
+      deckFrameObserver?.disconnect();
+      deckFrameObserver = new MutationObserver(() => {
+        delete deckSummaries[deckId];
+        syncThemeColor();
+      });
+      deckFrameObserver.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-look'] });
+      const opts = {
+        deckId,
+        autoStart: entry?.autoStart,
+        pinnedStudy: entry?.pinnedStudy,
+        english: bi(),
+        onLeave() {
+          clearPending();
+          if (sharedDeckMountOwner?.gen === gen) sharedDeckMountOwner = null;
+          deckFrameObserver?.disconnect();
+          deckFrameObserver = null;
+          delete deckSummaries[S.deckPlay];
+          back();
+        },
+      };
+      let task;
+      try {
+        task = content.isSharedDeck(deckId) || deckId === 'shared-grammar'
+          ? mount.render(main, opts)
+          : Promise.resolve(mount.renderSharedFence(main, { english: opts.english, onLeave: opts.onLeave }));
+      } catch (err) {
+        onFailure(err);
+        return;
+      }
+      Promise.resolve(task).then(clearPending, onFailure);
+    };
+    if (sharedDeckMount) {
+      mountInto(sharedDeckMount);
+      return;
+    }
+    const loading = el('p', 'card-kind', tx('読み込み中…', 'loading…'));
+    main.append(loading);
+    loadSharedDeckMount().then(
+      (mod) => {
+        if (!isCurrent()) { clearPending(); return; }
+        loading.remove();
+        mountInto(mod);
+      },
+      onFailure,
+    );
+    return;
+  }
   if (deckPlayerError) {
     main.append(el('p', 'card-kind', tx('デッキを開けませんでした。', 'The deck could not be opened.')));
     return;
@@ -33072,6 +33269,33 @@ function renderSentenceTokens(container, tokens, opts = {}) {
   const annotations = phoneticAnnotationIndices(tokens);
   tokens.forEach((token, index) => {
     const isTarget = opts.matches ? opts.matches(token) : target && token.b === target;
+    const isReviewCloze = Boolean(
+      container?.classList?.contains?.('review-cloze') ||
+      (typeof container?.className === 'string' && container.className.split(/\s+/u).includes('review-cloze')),
+    );
+    if (isReviewCloze && annotations.has(index)) {
+      let at = index - 1;
+      while (at >= 0 && annotations.has(at)) at--;
+      const previous = tokens[at];
+      const cut = token.s.search(/[）)]/u) + 1 || token.s.length;
+      const previousHidden = Boolean(
+        opts.hideTarget &&
+        previous &&
+        (opts.matches ? opts.matches(previous) : target && previous.b === target),
+      );
+      if (previousHidden) {
+        if (cut < token.s.length) container.append(token.s.slice(cut));
+        return;
+      }
+      if (isTarget && opts.hideTarget) {
+        container.append(document.createTextNode('＿＿＿'));
+        if (cut < token.s.length) container.append(token.s.slice(cut));
+        return;
+      }
+      container.append(el('span', 'phonetic-annotation', token.s.slice(0, cut)));
+      if (cut < token.s.length) container.append(token.s.slice(cut));
+      return;
+    }
     if (isTarget && opts.hideTarget) {
       container.append(document.createTextNode('＿＿＿'));
       return;
@@ -34256,6 +34480,8 @@ function refreshWordSheet(node, { actionFocusOverride = null } = {}) {
     return;
   }
   if (S.stack[S.stack.length - 1] !== node) return;
+  const pendingStudy = typeof document !== 'undefined' && document.getElementById?.('word-study-pinned')?.bunkiPinnedVisit;
+  if (typeof pendingStudy === 'function' && Object.isFrozen(pendingStudy) && pendingStudy(node) === true) return;
   if (wordSheetGesture?.node === node) {
     wordSheetGesture.pending = true;
     return;
@@ -34796,14 +35022,24 @@ function renderWordNode(sheet, node) {
         tx,
         bi,
         go,
+        flowText,
         toSources,
         lexicalResolver: D.lexicalResolver || null,
         wordActionEligibility: studyEngine?.wordActionEligibility,
         encounters,
+        onStudyPinned: bridge.adapter && node.from?.passage ? readerPinnedAction({
+          S, sheet, node, reading: shownReading, entrySeq: node.seq ?? own?.seq, taskKey: targetTaskKey, bridge,
+          sharedStudyActive, getCorridorStudyBridge, wordCaptureState, teacherSentence, readerTicketOwner, readerTicketOwns,
+          currentAdapter: () => sharedHostState.host && sharedHostState.bridge === bridge && sharedHostState.adapter,
+          settled: () => refreshWordSheet(node),
+          unavailable: why => showReaderToast(why === 'card-begun' ? tx('別のカードが途中です。先に「学ぶ」で終えてください。', 'Another card is still open. Finish it in Learn first.') : why === 'card-waiting' ? tx('まだ答えていないカードがあります。後に回すなら、もう一度「学習する」を押してください。', 'Another card is waiting unanswered. To leave it for later, press Study again.') : tx('今はこのカードを開けません。', 'This card is unavailable right now.')),
+          keepNavigationReturn, openDeck, isSharedDeck, moduleForSharedDeck,
+        }) : undefined,
         ensureEnrichmentData: () => {
           if (!D.canonicalSheetLoaded) void ensureCanonicalSheetData({ needPartsGraph: false, rerender: true });
         },
         onFamiliarityTap: (tap) => {
+          void alsoSayDepth(node, tap.kind);
           const handleCapErr = () => {
             showReaderToast(studyEngine
               ? tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.')
@@ -39912,11 +40148,11 @@ function buildGateMenu(root, over = false) {
     }
   };
   // the five places of the layout in use, as its tab bar names them, each with a plain line of what is inside, only where
-  // the tabs do not stand under the menu (a word's own page, the sky with a word open, a focused stage): where they stand
-  // (on the first screen, once the menu closes) the menu does not name them a second time (lean pass, 2026-11-22)
+  // the tabs do not stand under the menu (a word's own page, the sky — which hides its tabs while the gate stands open —
+  // or a focused stage): where they stand over an ordinary room, the menu does not name them a second time
   const due = S.taken.length && scheduler ? todayQueue().order.length : 0;
   const places = el('div', 'nav-stations');
-  const tabsStand = over ? primaryTabsShown() : S.ready && !S.stack.length && S.variants.nav === 'tabs' && !placesLayout();
+  const tabsStand = over && primaryTabsShown();
   for (const tab of tabsStand ? [] : primaryTabs()) {
     const row = navStation(`nav-${tab.id}`, [tab.ja, tab.en], placeLines(due)[tab.id], () => {
       if (S.view === tab.view && !S.stack.length) { closeGateMenu(); return; }
@@ -40535,11 +40771,24 @@ const ME_NIGHT_WORLDS = ['rokusho', 'yoru', 'nami', 'hakuu', 'kaku'];
  * `level` ties a deck to the test of that level. A deck with no name here is shown under its own title. */
 const ME_DECKS = [
   { id: 'n2', level: 'N2', ja: 'N2の語彙', en: 'N2 vocabulary' },
-  { id: 'n1', level: 'N1', ja: 'N1の語彙', en: 'N1 vocabulary' },
-  { id: 'senmon', fields: true, ja: 'あなたの分野', en: 'Your fields' },
+  { id: 'n1', level: 'N1', ja: 'N1の語彙', en: 'N1 vocabulary', measureJa: '想起で保持 · N1デッキ', measureEn: 'held by recall · N1 deck' },
+  { id: 'senmon', fields: true, ja: 'あなたの分野', en: 'Your fields', measureJa: '想起で保持 · 専門デッキ', measureEn: 'held by recall · fields deck' },
   { id: 'kotoba-master' },
   { id: 'kotoba-mcd' },
   { id: 'kotoba-mine' },
+];
+/* His horizons (D5, 2026-10-08, in his words): the N1 he sits in July 2027 and his three fields.
+ * The JLPT is held on the first Sunday of July, so the sitting is a date this code derives, and it
+ * is labelled expected until jlpt.jp announces it. Each field counts only what he holds by recall
+ * from the fields deck's own group for it (deck.json words[].group). */
+const ME_N1_SITTING = { year: 2027, month: 6 };
+const ME_FIELDS = [
+  { id: 'mind', ja: '学習心理学', en: 'Learning psychology',
+    noteJa: '神経可塑性・学ぶことを学ぶ・人間の可能性', noteEn: 'Neuroplasticity, learning about learning, human potential' },
+  { id: 'india', ja: 'ヨーガ・仏教・ジャイナ教・ヒンドゥー教の歴史', en: 'Yoga, Buddhism, Jain and Hindu history',
+    noteJa: '日本の歴史に根ざし、現代の脳科学につながる', noteEn: 'Rooted in Japanese history, tied to modern neuroscience' },
+  { id: 'ai', ja: '半導体・AI・投資', en: 'Semiconductors, AI and investing',
+    noteJa: 'ホフスタッター・再帰・計算機科学・テクノロジー', noteEn: 'Hofstadter, recursion, computer science and tech' },
 ];
 /** Whole days from today to the sitting: 0 on the day, negative once it has passed. */
 const ME_MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -40560,6 +40809,10 @@ const meNum = (n) => Number(n).toLocaleString('en-US');
  * before its 中黒 (|・テクノロジー): each phrase, with the mark that ends it, is one unbreakable piece. */
 /** Where an unbegun goal's deck lives: Learn in the current layout, Review in the layout under test. Q · in the house voice
  * (G-14; Grok's walk: "THE FIELDS DECK IS IN LEARN"): a plain sentence, never set in capitals (.is-sentence). */
+function fieldsDeckHome(ja = '専門デッキ', en = 'The fields deck is') {
+  const [roomJa, roomEn] = placesLayout() ? ['復習', 'Review'] : ['学ぶ', 'Learn'];
+  return tx(`まだ始めていない。${ja}は「${roomJa}」にある。`, `Not started yet. ${en} in ${roomEn}.`);
+}
 /** The lead horizon: N1 in July 2027, the days to the July sitting from today, then N1 vocabulary. */
 function meSealsPart(days, first) {
   const now = new Date();
@@ -40761,6 +41014,36 @@ function recentLookups(limit = 5) {
   }
   return out;
 }
+/** In paired Words > Next up, suppress a local `word:` fallback alias only when the full catalog contains
+ *  exactly one matching canonical vocabulary task (exact term + normalized nonempty reading, no entrySeq conflict). */
+function filterPairedWordsNextUpCandidates(catalog, adapter) {
+  if (!adapter || !Array.isArray(catalog) || !catalog.length) return catalog;
+  const canonicalByKey = new Map();
+  for (const entry of catalog) {
+    if (!entry || !isReplicaTaskKey(entry.taskKey) || entry.contractId !== 'vocabulary.read.v1') continue;
+    const term = nonEmptyString(entry.term) ? entry.term.trim() : '';
+    const reading = normalizeMatchReading(entry.reading);
+    if (!term || !reading) continue;
+    const bucketKey = `${term}\0${reading}`;
+    const bucket = canonicalByKey.get(bucketKey);
+    if (bucket) bucket.push(entry);
+    else canonicalByKey.set(bucketKey, [entry]);
+  }
+  if (!canonicalByKey.size) return catalog;
+  return catalog.filter((entry) => {
+    if (!entry || typeof entry.taskKey !== 'string' || !entry.taskKey.startsWith('word:')) return true;
+    const term = nonEmptyString(entry.term) ? entry.term.trim() : '';
+    const reading = normalizeMatchReading(entry.reading);
+    if (!term || !reading) return true;
+    const matches = canonicalByKey.get(`${term}\0${reading}`);
+    if (!matches || matches.length !== 1) return true;
+    const canon = matches[0];
+    const localSeq = entry.entrySeq != null ? String(entry.entrySeq).trim() : '';
+    const canonSeq = canon.entrySeq != null ? String(canon.entrySeq).trim() : '';
+    if (localSeq && canonSeq && localSeq !== canonSeq) return true;
+    return false;
+  });
+}
 function mountWordsInboxSection(host, existingSection = null) {
   if (personalHost || typeof renderWordsInboxTabs !== 'function') return false;
   if (!existingSection && !host) return false;
@@ -40814,8 +41097,9 @@ function mountWordsInboxSection(host, existingSection = null) {
     dismissed: bridge.intentJournal.isHistoricalPreviewDismissed(),
     dismissedKeys: bridge.intentJournal.readDismissedHistoricalKeys(),
   });
+  const nextUpCandidates = filterPairedWordsNextUpCandidates(catalog, bridge.adapter);
   const orderedResult = !studyEngine ? null : studyEngine.orderNewCardQueue(
-    catalog.map((c) => ({ taskKey: c.taskKey, term: c.term, surface: c.form || c.term })),
+    nextUpCandidates.map((c) => ({ taskKey: c.taskKey, term: c.term, surface: c.form || c.term })),
     intentProjection,
     fsrsProjection,
   );
@@ -40840,6 +41124,7 @@ function mountWordsInboxSection(host, existingSection = null) {
       tx,
       bi,
       go,
+      flowText,
       onSelectTab: (tabId) => {
         S.wordsInboxTab = tabId;
         refreshInbox();
@@ -41198,6 +41483,13 @@ function render() {
   const gateFocus = gateAgain && document.activeElement?.closest('#gate-menu') ? document.activeElement.id : null;
   const playerPresentation = deckPlayer?.capturePresentation();
   if (playerPresentation) deckPresentation = playerPresentation;
+  root.querySelector('[data-shared-study]')?._bunkiSharedCleanup?.();
+  sharedDeckPendingMount = null;
+  sharedDeckMountOwner = null;
+  sharedDeckMountGen += 1;
+  if (S.view !== 'deckplay' || !sharedStudyActive()) sharedDeckMountError = false;
+  deckFrameObserver?.disconnect();
+  deckFrameObserver = null;
   root.textContent = '';
   document.body.classList.toggle('v-contrast-wcag', S.variants.contrast === 'wcag');
   document.body.classList.toggle('v-depth-layered', S.variants.depth === 'layered');
@@ -41536,7 +41828,23 @@ function render() {
     if (again && typeof again.focus === 'function') focusProseWord(again, { preventScroll: true });
   }
   adoptSaveMenuOwner();
+  const prevView = lastRenderedView;
   lastRenderedView = S.view;
+  if (S.ready && prevView === 'deckplay' && S.view !== 'deckplay') {
+    deckFrameObserver?.disconnect();
+    deckFrameObserver = null;
+  }
+  if (S.ready && !(S.view === 'deckplay' && sharedStudyActive())) {
+    if (sharedBootDeferredRefs) {
+      sharedBootDeferredRefs = false;
+      void loadReferenceExtra();
+      void ensureKkld();
+    }
+    if (sharedPrefetchSuspended) {
+      sharedPrefetchSuspended = false;
+      prefetchArticles();
+    }
+  }
   // Sample the resolved ground after both the view classes and room stamp settle.
   syncPaper();
   retireCardAudioOnFaceChange();
@@ -41886,4 +42194,4 @@ function deckHost() {
   return deckHostAdapter;
 }
 
-export { ensureCanonicalSheetData, kanjiMasteryLabel, domainMasteryView, wordPref, $, startKanjiCourseUnit, lensDoor, barSavedVerb, savedInParts, savedPlace, voiceSettingsBlock, AI_DEFAULT_BASE_URL, AI_DEFAULT_MODEL, AI_DEVICE_STORE, AI_EVIDENCE_ROLES, AI_KEY_STORE, AI_MINE_MAX_ROWS, AI_READING_TIMEOUT_CAP_MS, AI_READING_TOKENS_PER_SECOND, AI_TIMEOUT_MS, ANNOTATION_DIGITS, BEYOND_JOYO, D, DEPTH_NAMES, DEPTH_OWNED_S, DEPTH_RECALLED_S, DEPTH_RECALL_R, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, DOJO_DECKS, DRAFT_KEY, DRIFT_THEME_BY_WORLD, EXAMPLE_DIR, FRAMES_CAP, FRAMES_STORE, GESTURE, GLOSS_LEAD, GLOSS_MESSY, GLUE_STROKE, GODAN_ROW, GODAN_TE, GRAMMAR, INK_DEPTH, INK_TEMPO, INK_WORLDS, ISO_DAY, JOYO_JUDGEABLE, JOYO_MARKS, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_CODE_BAND, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_MODEL_VERSION, KAGAMI_OOV, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, KATA_TO_HIRA_OFFSET, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, LEMMA_NIDAN, LEMMA_ONBIN, LESSON_SIZE, LOOKUP_HELPER_POS, M4_COPY, ME_DECKS, ME_MONTHS_EN, MINI_INK, MONTHS_EN, NARRATION_VOICES, NEW_PER_DAY_DEFAULT, NODE_KIND, NOTE_TEXT, PARTICLES, PARTICLE_BY_SURFACE, PART_STROKES, PART_WRITTEN, PLACES_TABS, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, PRIMARY_TABS, READER_KANA, READER_KANJI, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, REL, REPORT_RELAY_STORE, REVIEWS_PER_DAY_DEFAULT, ROMAJI, ROOM_IDS, ROOM_NAMES, S, SAVE_PRESS_MS, SENSEI_OBS_CODES, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SHORT_EXAMPLE_CHARS, SLIP_NODE, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, SPEAK_JA, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, TE_FORM_AUXILIARY, TE_FORM_NOTE, THEME_STORE, THEME_UI, THES_RELS, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_MISS_DAYS, TODAY_SKY_WORD, TOKEN_CONTEXT, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, TOUCH_READING_FADES, TOUCH_READING_GAP, TOUCH_READING_MOTION, TOUCH_READING_ROWS, TOUCH_ROW_PINS, TRAIL_KINDS, VOICE_LOCK, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, YOMI_DAKUTEN, YOMI_HANDAKU, _KDX_NPTS, _compsCache, _kdxDist, _kdxNorm, _kdxResample, _kdxTemplates, activateWordLadder, afterPressLands, aiChatLog, aiConverse, aiLogAll, aiSheetNotes, aiSheetTurns, allAssessmentEvidence, anchorBox, animcjkApproved, animcjkShards, annotationKana, applyAssessmentV2, assertLearningSource, assessmentClockSession, back, bi, biLabel, boxLeadGloss, buildListenRow, buildTeacherChatLog, cacheDictionaryFormRows, cacheDictionaryRow, cancelExcerptPlayback, canonicalRecordJson, capturePending, captureScaleVisit, cardRecall, chipsFor, clearReaderReadings, clearReaderSummons, clearWordLadder, closeSealStrip, closeWorldPicker, commitCapture, commitStorePatch, confusablesFor, contrastOf, controlsUnder, copyRecordWith, currentAssessmentV2, currentJoyoKunNote, currentRecordNoteView, currentSentenceListeningCue, deckSummaries, deeperDepth, depthIndexMemo, depthNodeCache, depthRank, depthRetrievability, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, diveFromMini, diveFromSlip, el, encounterKey, enhanceJapaneseProse, ensureArchiveIndex, ensureArticle, ensureDictionaryIndex, ensureDictionaryShard, ensureReadingPositionModule, ensureSenseSidecar, ensureSentenceListeningCatalog, entryKanaIndex, explicitWordSnapshot, fetchData, findLookupOccurrence, finishPageTransition, finiteNumber, fitChromeKeep, flowText, focusKanjiItem, foundationDoor, frameFoot, gateFrame, glyphBox, go, guidedTaken, heldWordCardNode, heroSource, hideReaderToast, holdPageUnderDrawer, inkGroundFor, installProseWordRoving, installScaleBridge, interaction, invalidateRecordNoteViews, isLeech, jaGroupSegments, jlptRank, kagamiBandFor, kagamiLevel, kagamiLevelOf, kagamiMockBand, kanaReadingKey, kanjiAnswerAvailable, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, laneMembers, layersMarkTop, learnDeckSummary, learnStageFace, loadReferenceExtra, logicalArchiveRows, lookupWordKey, meDeckIndex, meNum, meSealsPart, metReadable, mockFailed, motionEase, motionMs, narrationVoiceName, nonEmptyString, notYetReleased, noteEncounter, openAssessmentQuestionReview, openDeck, openGuidedRoom, openJapaneseLookup, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openPersonalCollection, openPlainSaveMenu, openReferenceCollection, openSealStrip, openSentencePractice, openSpeakRoom, openStrokePage, openVocabularyListPopover, openWordWeb, optional, ownSentenceExample, owns, pageCutAllowed, paintKeptCount, paintMiniPath, passage, performAssessmentReconciliation, placeFloating, placeKinsoku, placesLayout, plainRecord, proseWordRovers, protectStore, queueAssessmentWork, quietUsageTags, readAloud, readFrameRows, readHelpPatch, readHelpReadable, readerReadingFits, readerSummaryFor, readerTokenLead, recordReady, recordWritable, refreshStrokeReadings, refreshWordSheet, relayServiceUrl, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderReferenceConnections, renderReviewHall, renderSentenceTokens, renderSourceInboxEntries, renderSourceKanjiDoor, renderStudyFold, renderStudyHall, renderTeacherDoor, renderTextSourceContextSelection, renderWordWeb, resolveReaderChoice, resolveTeacherSource, retainedKanjiRecord, retireScaleReturn, returnToScaleBead, revalidateTutorRequests, revealFloatingFocus, roomName, roomTransition, rubyNode, safeJsonValue, sameItem, sameWordIdentity, saveWord, savedAnswerFor, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, setGlossLine, setJaWords, setLayout, setLookupStop, setOwnRecordValue, setWordPref, shallowerDepth, sheetActionLine, sheetActionLineKeys, shelfDay, showMini, skipState, sourceInboxShelf, speakAvailable, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, stopPassageRead, stopSentenceListening, strokePathsFor, strokeReduced, strokeSpeed, studyHallDoors, suppressAssessmentCards, syncChromeKeep, syncStrokeNumbers, teacherDraftInputErrors, teacherDraftWindowEdits, teacherSourceProcessingUnavailable, teacherWindowDraftPrefix, todayQueue, todaySky, transcriptTime, trayItemPending, tx, uiIcon, updateReaderPlaceSave, updateReadingPlaces, validInstant, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, validStoreEnvelope, waitForLookupNameReadings, wireReaderWordMenu, withEn, wordBrush, wordCardIdentity, wordNodeIdentity, wordStudied, setReadHighlight, wordHighlight, wordVoice, wordWeb, writtenFormNote, wwP, wwPartMembers, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, yomiVariantCache };
+export { ensureCanonicalSheetData, kanjiMasteryLabel, domainMasteryView, wordPref, $, startKanjiCourseUnit, lensDoor, barSavedVerb, savedInParts, savedPlace, voiceSettingsBlock, AI_DEFAULT_BASE_URL, AI_DEFAULT_MODEL, AI_DEVICE_STORE, AI_EVIDENCE_ROLES, AI_KEY_STORE, AI_MINE_MAX_ROWS, AI_READING_TIMEOUT_CAP_MS, AI_READING_TOKENS_PER_SECOND, AI_TIMEOUT_MS, ANNOTATION_DIGITS, BEYOND_JOYO, D, DEPTH_NAMES, DEPTH_OWNED_S, DEPTH_RECALLED_S, DEPTH_RECALL_R, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, DOJO_DECKS, DRAFT_KEY, DRIFT_THEME_BY_WORLD, EXAMPLE_DIR, FRAMES_CAP, FRAMES_STORE, GESTURE, GLOSS_LEAD, GLOSS_MESSY, GLUE_STROKE, GODAN_ROW, GODAN_TE, GRAMMAR, INK_DEPTH, INK_TEMPO, INK_WORLDS, ISO_DAY, JOYO_JUDGEABLE, JOYO_MARKS, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_CODE_BAND, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_MODEL_VERSION, KAGAMI_OOV, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, KATA_TO_HIRA_OFFSET, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, LEMMA_NIDAN, LEMMA_ONBIN, LESSON_SIZE, LOOKUP_HELPER_POS, M4_COPY, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, MINI_INK, MONTHS_EN, NARRATION_VOICES, NEW_PER_DAY_DEFAULT, NODE_KIND, NOTE_TEXT, PARTICLES, PARTICLE_BY_SURFACE, PART_STROKES, PART_WRITTEN, PLACES_TABS, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, PRIMARY_TABS, READER_KANA, READER_KANJI, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, REL, REPORT_RELAY_STORE, REVIEWS_PER_DAY_DEFAULT, ROMAJI, ROOM_IDS, ROOM_NAMES, S, SAVE_PRESS_MS, SENSEI_OBS_CODES, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SHORT_EXAMPLE_CHARS, SLIP_NODE, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, SPEAK_JA, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, TE_FORM_AUXILIARY, TE_FORM_NOTE, THEME_STORE, THEME_UI, THES_RELS, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_MISS_DAYS, TODAY_SKY_WORD, TOKEN_CONTEXT, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, TOUCH_READING_FADES, TOUCH_READING_GAP, TOUCH_READING_MOTION, TOUCH_READING_ROWS, TOUCH_ROW_PINS, TRAIL_KINDS, VOICE_LOCK, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, YOMI_DAKUTEN, YOMI_HANDAKU, _KDX_NPTS, _compsCache, _kdxDist, _kdxNorm, _kdxResample, _kdxTemplates, activateWordLadder, afterPressLands, aiChatLog, aiConverse, aiLogAll, aiSheetNotes, aiSheetTurns, allAssessmentEvidence, anchorBox, animcjkApproved, animcjkShards, annotationKana, applyAssessmentV2, assertLearningSource, assessmentClockSession, back, bi, biLabel, boxLeadGloss, buildListenRow, buildTeacherChatLog, cacheDictionaryFormRows, cacheDictionaryRow, cancelExcerptPlayback, canonicalRecordJson, capturePending, captureScaleVisit, cardRecall, chipsFor, clearReaderReadings, clearReaderSummons, clearWordLadder, closeSealStrip, closeWorldPicker, commitCapture, commitStorePatch, confusablesFor, contrastOf, controlsUnder, copyRecordWith, currentAssessmentV2, currentJoyoKunNote, currentRecordNoteView, currentSentenceListeningCue, deckSummaries, deeperDepth, depthIndexMemo, depthNodeCache, depthRank, depthRetrievability, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, diveFromMini, diveFromSlip, el, encounterKey, enhanceJapaneseProse, ensureArchiveIndex, ensureArticle, ensureDictionaryIndex, ensureDictionaryShard, ensureReadingPositionModule, ensureSenseSidecar, ensureSentenceListeningCatalog, entryKanaIndex, explicitWordSnapshot, fetchData, fieldsDeckHome, findLookupOccurrence, finishPageTransition, finiteNumber, fitChromeKeep, flowText, focusKanjiItem, foundationDoor, frameFoot, gateFrame, glyphBox, go, guidedTaken, heldWordCardNode, heroSource, hideReaderToast, holdPageUnderDrawer, inkGroundFor, installProseWordRoving, installScaleBridge, interaction, invalidateRecordNoteViews, isLeech, jaGroupSegments, jlptRank, kagamiBandFor, kagamiLevel, kagamiLevelOf, kagamiMockBand, kanaReadingKey, kanjiAnswerAvailable, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, laneMembers, layersMarkTop, learnDeckSummary, learnStageFace, loadReferenceExtra, logicalArchiveRows, lookupWordKey, meDeckIndex, meNum, meSealsPart, metReadable, mockFailed, motionEase, motionMs, narrationVoiceName, nonEmptyString, notYetReleased, noteEncounter, openAssessmentQuestionReview, openDeck, openGuidedRoom, openJapaneseLookup, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openPersonalCollection, openPlainSaveMenu, openReferenceCollection, openSealStrip, openSentencePractice, openSpeakRoom, openStrokePage, openVocabularyListPopover, openWordWeb, optional, ownSentenceExample, owns, pageCutAllowed, paintKeptCount, paintMiniPath, passage, performAssessmentReconciliation, placeFloating, placeKinsoku, placesLayout, plainRecord, proseWordRovers, protectStore, queueAssessmentWork, quietUsageTags, readAloud, readFrameRows, readHelpPatch, readHelpReadable, readerReadingFits, readerSummaryFor, readerTokenLead, recordReady, recordWritable, refreshStrokeReadings, refreshWordSheet, relayServiceUrl, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderReferenceConnections, renderReviewHall, renderSentenceTokens, renderSourceInboxEntries, renderSourceKanjiDoor, renderStudyFold, renderStudyHall, renderTeacherDoor, renderTextSourceContextSelection, renderWordWeb, resolveReaderChoice, resolveTeacherSource, retainedKanjiRecord, retireScaleReturn, returnToScaleBead, revalidateTutorRequests, revealFloatingFocus, roomName, roomTransition, rubyNode, safeJsonValue, sameItem, sameWordIdentity, saveWord, savedAnswerFor, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, setGlossLine, setJaWords, setLayout, setLookupStop, setOwnRecordValue, setWordPref, shallowerDepth, sheetActionLine, sheetActionLineKeys, shelfDay, showMini, skipState, sourceInboxShelf, speakAvailable, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, stopPassageRead, stopSentenceListening, strokePathsFor, strokeReduced, strokeSpeed, studyHallDoors, suppressAssessmentCards, syncChromeKeep, syncStrokeNumbers, teacherDraftInputErrors, teacherDraftWindowEdits, teacherSourceProcessingUnavailable, teacherWindowDraftPrefix, todayQueue, todaySky, transcriptTime, trayItemPending, tx, uiIcon, updateReaderPlaceSave, updateReadingPlaces, validInstant, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, validStoreEnvelope, waitForLookupNameReadings, wireReaderWordMenu, withEn, wordBrush, wordCardIdentity, wordNodeIdentity, wordStudied, setReadHighlight, wordHighlight, wordVoice, wordWeb, writtenFormNote, wwP, wwPartMembers, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, yomiVariantCache };

@@ -1,13 +1,13 @@
 /** drift seam: split out of corridor.js (G3); now edited here directly. */
 import { D, DEPTH_NAMES, DRIFT_THEME_BY_WORLD, ISO_DAY, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_OOV, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, MONTHS_EN, NODE_KIND, PART_WRITTEN, ROOM_NAMES, S, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_WORD, allAssessmentEvidence, bi, commitStorePatch, depthIndexMemo, depthNodeCache, el, finiteNumber, go, installScaleBridge, isLeech, kanaReadingKey, metReadable, nonEmptyString, notYetReleased, openAssessmentQuestionReview, openPassage, openSentencePractice, owns, plainRecord, readFrameRows, readHelpReadable, recordWritable, render, savedAnswerFor, setJaWords, setOwnRecordValue, shelfDay, srsKey, todaySky, trayItemPending, tx, uiIcon, withEn, wordCardIdentity } from '../corridor.js';
-import { declineWrite, recordEpoch, sameItem } from '../corridor.js';
+import { declineWrite, ensureArticle, recordEpoch, sameItem } from '../corridor.js';
 import { dictionaryAnsweredForm, dictionaryEpoch, dictionaryRowsReadAs, lookup, partMeaning, readerTokenAt, readerTokenNode } from './dictionary.mjs';
 import { meGoal, themeId } from './learner.mjs';
 import { articleReadChars, shelfDateLabel, shelfStories } from './library.mjs';
 import { learnerModel, learningItemNode, srsWhen } from './study-host.mjs';
 import { recordViewSurface } from './voice.mjs';
 import { keptItemNode } from './word-entry.mjs';
-import { GRAMMARS, storyLevel, wwMine, wwPartCap } from './worlds.mjs';
+import { GRAMMARS, storyLevel, storyPicture, wwMine, wwPartCap } from './worlds.mjs';
 
 function dayKey(d = new Date()) {
   const p = (n) => String(n).padStart(2, '0');
@@ -228,6 +228,22 @@ function todayPhrases(node, text) {
   return setJaWords(node, text);
 }
 
+/** Mark one word in a line whose phrase breaks are already set, so the mark adds no place where the line may end. */
+function todayMark(line, start, length) {
+  const walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  let at = 0;
+  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+    const end = at + node.length;
+    if (start >= at && start < end) range.setStart(node, start - at);
+    if (start + length > at && start + length <= end) { range.setEnd(node, start + length - at); break; }
+    at = end;
+  }
+  const mark = todayLearning('mark', 'dw-here');
+  mark.append(range.extractContents());
+  range.insertNode(mark);
+}
+
 function todayDateline() {
   const now = new Date();
   const [y, m, d, w] = [now.getFullYear(), now.getMonth(), now.getDate(), now.getDay()];
@@ -275,6 +291,117 @@ function todayCity() {
   horizon.setAttribute('d', 'M0 79.5H400');
   svg.append(roofs, wins, lamps, horizon);
   return svg;
+}
+
+/** Today's print (sprint 2026-12-17): the picture of today's reading, and the way into it. It replaces the night skyline
+ * (John, 2026-11-12: "never was a fan of this scene. It is too generic and has no soul at all"). A reading with no picture
+ * leaves no empty frame. */
+function todayScene() {
+  const p = todayReadPick()?.passage;
+  const frame = p ? storyPicture(p, { eager: true, cls: 'today-print' }) : null;
+  if (!frame) return el('span', 'today-scene is-empty');
+  const scene = el('button', 'today-scene');
+  scene.type = 'button';
+  scene.setAttribute('aria-label', tx(`今日の読み物を開く：${p.title}`, `Open today's reading: ${p.titleEn || p.title}`));
+  scene.append(frame);
+  scene.addEventListener('click', () => openPassage(p.id, { returnView: 'tray' }));
+  return scene;
+}
+
+/** The article he stopped in the middle of, by the app's own bookmark (the shelf's rule: past the first screen, not
+ * finished). A bookmark carries no time; his taps do, so of several it is the one he last tapped a word in. */
+function todayUnfinished() {
+  const places = S.readerPos || {};
+  const tapped = new Map();
+  for (const row of S.obslog || []) if (Array.isArray(row) && row[1] === 'tap' && typeof row[4] === 'string') tapped.set(row[4], row[0]);
+  return Object.keys(places)
+    .filter((id) => places[id] > 300 && !owns(S.readDone || {}, id))
+    .map((id) => (D.passages || []).find((p) => p.id === id))
+    .filter(Boolean)
+    .sort((x, y) => (tapped.get(x.id) || 0) - (tapped.get(y.id) || 0)).at(-1) || null;
+}
+
+/** The sentence of a loaded article a word stands in: its tokens, and the word's own place. Null when it is not there as
+ * that word. Over 90 characters it keeps the clauses round the word and says so with …. Pure. */
+export function todaySentenceAt(tokens, word, paras = []) {
+  if (!Array.isArray(tokens) || !word) return null;
+  const at = tokens.findIndex((token) => token?.c && (token.b === word || token.s === word));
+  if (at < 0) return null;
+  const stops = new Set((paras || []).map((para) => (Array.isArray(para) ? para[0] : para)).filter(Number.isInteger));
+  const ends = (i) => /[。！？!?\n]$/u.test(String(tokens[i]?.s || ''));
+  let from = at;
+  while (from > 0 && !ends(from - 1) && !stops.has(from)) from -= 1;
+  let to = at;
+  while (to < tokens.length - 1 && !ends(to) && !stops.has(to + 1)) to += 1;
+  while (to < tokens.length - 1 && /^[」』）)]+$/u.test(String(tokens[to + 1]?.s || ''))) to += 1;
+  while (from < at && /^[」』）)\s]+$/u.test(String(tokens[from]?.s || ''))) from += 1;
+  const length = (x, y) => tokens.slice(x, y + 1).reduce((n, token) => n + [...String(token?.s || '')].length, 0);
+  let cutHead = false;
+  let cutTail = false;
+  while (length(from, to) > 90) {
+    const comma = tokens.findIndex((token, i) => i >= from && i < at && token?.s === '、');
+    if (comma < 0) break;
+    from = comma + 1;
+    cutHead = true;
+  }
+  while (length(from, to) > 90) {
+    let comma = -1;
+    for (let i = to - 1; i > at; i -= 1) if (tokens[i]?.s === '、') { comma = i; break; }
+    if (comma < 0) break;
+    to = comma - 1;
+    cutTail = true;
+  }
+  return { at, from, to, cutHead, cutTail };
+}
+
+/** The day's word where it really stands: its sentence in today's reading, with the way to that place. */
+function todayWordInPlace(pick) {
+  const p = todayReadPick()?.passage;
+  if (!p || !(p.readingFacets?.forms || []).includes(pick.word)) return null;
+  const slot = el('div', 'dw-place');
+  const draw = () => {
+    const seat = todaySentenceAt(p.tokens, pick.word, p.paras);
+    if (!seat) { slot.remove(); return; }
+    const line = todayLearning('p', 'dw-sentence');
+    const run = (from, to) => p.tokens.slice(from, to).map((token) => String(token?.s || '')).join('');
+    const before = (seat.cutHead ? '…' : '') + run(seat.from, seat.at);
+    todayPhrases(line, before + run(seat.at, seat.to + 1) + (seat.cutTail ? '…' : ''));
+    todayMark(line, before.length, String(p.tokens[seat.at]?.s || '').length);
+    const there = el('button', 'dw-there');
+    there.type = 'button';
+    there.append(el('span', '', tx('この文から読む', 'Read it there')), el('i', 'today-arrow'));
+    there.addEventListener('click', () => openPassage(p.id, { index: seat.at, returnView: 'tray' }));
+    slot.replaceChildren(line, there);
+  };
+  if (p.tokens) draw();
+  else ensureArticle(p).then(() => { if (slot.isConnected) draw(); }).catch(() => slot.remove());
+  return slot;
+}
+
+/** The words of today's story worth standing under it: whole words of its title and opening lines, in reading order, then
+ * the rest with the N1 and N2 words first. The catalogue keeps an article's words sorted by spelling, so its first four
+ * were 一方, 一致, 世代, 世界 whatever the article said. A piece of a longer word (導体 in 半導体) is not a word of it. Pure
+ * over the catalogue and the level list. */
+export function todayStoryWords(passage) {
+  const forms = passage?.readingFacets?.forms || [];
+  const text = `${passage?.title || ''}\n${passage?.snippet || ''}`;
+  const han = (c) => /\p{Script=Han}/u.test(c || '');
+  const whole = (w) => {
+    const chars = [...w];
+    for (let at = text.indexOf(w); at >= 0; at = text.indexOf(w, at + 1)) {
+      const cutBefore = han(chars[0]) && han(text[at - 1]);
+      const cutAfter = han(chars.at(-1)) && han(text[at + w.length]);
+      if (!cutBefore && !cutAfter) return at;
+    }
+    return -1;
+  };
+  const tier = (w) => {
+    const level = Number(D.words?.[w]?.jlpt) || Number(String(D.dict?.[w]?.jlpt || '').replace(/^N/u, '')) || 0;
+    return level === 1 || level === 2 ? 0 : level === 3 ? 1 : level ? 3 : 2;
+  };
+  return forms.map((w, i) => ({ w, i, at: whole(w), tier: tier(w) }))
+    .sort((x, y) => (x.at < 0) - (y.at < 0) || (x.at < 0 ? x.tier - y.tier : x.at - y.at) || x.i - y.i)
+    .map(({ w }) => w);
 }
 
 function todaySkyWord(w) {
@@ -331,93 +458,50 @@ function todayRedrawSky() {
   todayPlaceSky(hero);
 }
 
+/** A word he looked up twice stands on Today with the reading its own article gives it. That article may not be open yet
+ * on this visit: it is fetched once, and the words are drawn again. One that cannot come is not asked for again. */
+const todayLooksAsked = new Set();
+export function todayAwaitLook(passage) {
+  if (!passage || passage.tokens || todayLooksAsked.has(passage.id)) return;
+  todayLooksAsked.add(passage.id);
+  ensureArticle(passage).then(() => { if (passage.tokens && S.view === 'tray') todayRedrawSky(); }).catch(() => {});
+}
+
 function todayPlaceSky(hero) {
+  todayDressWord(hero);
+  // John, 2026-10-16: "if so, make it logical"; "the box in general is bad taste". The words stand still on the page, each
+  // under the reason it is here: his own learning first, then the day's reading and the day word's family. The picks, their
+  // order and their slips are todaySkyPicks' and todaySky's as before; only the drifting box is gone.
   const sky = hero.querySelector('.today-sky');
   if (!sky?.isConnected || !sky.todayLanes) return;
-  const R = sky.getBoundingClientRect();
-  if (!R.width || !R.height) return;
-  const r = todayRng(todayHash(`${dayKey()}:sky`));
-  const W = R.width;
-  const n = sky.todayLanes.length;
-  // lane centres stand 23px inside the band, so every touch area is whole inside it
-  const pitch = (R.height - 46) / Math.max(1, n - 1);
-  // the caption that names the band sits on the near lane's right end; its whole touch area is
-  // taken, so no star's own touch area runs under it
-  const up = hero.querySelector('.today-universe')?.getBoundingClientRect();
-  const nearRight = up?.width ? Math.min(W, up.left - R.left - 6) : W;
-  const caption = up?.width ? [{ x: up.left - R.left - 4, y: up.top - R.top, w: up.width + 8, h: up.height }] : [];
-  // his learning reads largest, the story and the family quieter (S)
-  const SIZE = { glyph: 24, missed: 19, unknown: 19, looked: 18, due: 18, read: 16, kin: 16 };
-  // per lane, top to bottom: does it float by, how far it sways each way, how many stars it keeps
-  const FLOAT = [true, false, true, false, false];
-  const SWAY = [0, 12, 0, 14, 4];
-  const LIMIT = [2, 2, 2, 2, 2];
-  const SPEED = [5, 0, 7, 0, 0];
-  const placed = [...caption];
-  const order = [4, 1, 3, 0, 2].filter((i) => i < n);
-  const kept = sky.todayLanes.map(() => []);
-  const laneBox = (li) => {
-    const cy = 23 + li * pitch;
-    const inset = FLOAT[li] ? 10 : 8 + SWAY[li];
-    return { cy, left: inset, right: (li === n - 1 ? nearRight : W) - inset };
-  };
-  sky.todayLanes.forEach(({ lane }, li) => {
-    lane.style.top = `${(laneBox(li).cy - 22).toFixed(1)}px`;
-    lane.style.height = '44px';
-  });
-  // S · stars are seated in rank order (his learning first), each in its own lane when it has room, else in the next lane
-  // that does: a star chosen for a reason is never dropped for want of luck while the sky has a place for it
-  const ranked = sky.todayLanes.flatMap(({ stars }, li) => stars.map((star) => ({ star, li })))
-    .sort((x, y) => Number(x.star.dataset.rank || 0) - Number(y.star.dataset.rank || 0));
-  for (const { star, li: home } of ranked) {
-    star.hidden = true;
-    if (kept.flat().length >= TODAY_SKY_CAP) continue;
-    const kind = Object.keys(SIZE).find((k) => star.classList.contains(k)) || 'read';
-    const size = SIZE[kind];
-    const w = [...star.textContent].length * size;
-    // a touch area of at least 44 x 44 around the word that meets no other at rest: a place at random in the lane, else
-    // the first free place from its left edge
-    const hitW = Math.max(44, w + 16);
-    let seat = null;
-    for (const li of [home, ...order.filter((i) => i !== home)]) {
-      if (kept[li].length >= LIMIT[li]) continue;
-      const { cy, left, right } = laneBox(li);
-      const span = right - left - w;
-      if (span < 0) continue;
-      const tries = [...Array.from({ length: 48 }, () => left + r() * span), ...Array.from({ length: Math.floor(span / 6) + 1 }, (_, k) => left + k * 6)];
-      for (const x of tries) {
-        const box = { x: x + w / 2 - hitW / 2, y: cy - 22, w: hitW, h: 44 };
-        if (placed.some((o) => box.x < o.x + o.w && o.x < box.x + box.w && box.y < o.y + o.h && o.y < box.y + box.h)) continue;
-        placed.push(box);
-        seat = { li, x };
-        break;
-      }
-      if (seat) break;
-    }
-    if (!seat) continue;
-    const lane = sky.todayLanes[seat.li].lane;
-    if (star.parentElement !== lane) lane.append(star);
-    kept[seat.li].push({ star, x: seat.x, w, size });
+  const ranked = sky.todayLanes.flatMap(({ stars }) => stars).sort((x, y) => Number(x.dataset.rank || 0) - Number(y.dataset.rank || 0));
+  const groups = new Map();
+  for (const star of ranked) {
+    // a lone kanji out of the story ("一", "方") tells a learner nothing
+    star.hidden = star.classList.contains('glyph');
+    if (star.hidden) continue;
+    star.removeAttribute('style');
+    star.style.setProperty('--n', String([...star.textContent].length));
+    star.tabIndex = 0;
+    const his = ['missed', 'unknown', 'looked', 'due'].some((kind) => star.classList.contains(kind));
+    star.classList.toggle('is-his', his);
+    const title = his ? tx('もう一度会う語', 'Worth meeting again') : star.dataset.why || '';
+    if (!groups.has(title)) groups.set(title, []);
+    groups.get(title).push(star);
   }
-  kept.forEach((seated, li) => {
-    const ringW = W + Math.max(0, ...seated.map((s) => s.w)) + 48;
-    for (const { star, x, size } of seated) {
-      star.style.fontSize = `${size}px`;
-      star.style.left = `${((x / W) * 100).toFixed(2)}%`;
-      star.style.top = `${(22 - size / 2).toFixed(1)}px`;
-      for (const name of ['--from', '--to', '--lag', '--ring']) star.style.removeProperty(name);
-      if (FLOAT[li]) {
-        // one ring for the whole lane: its stars move at one pace and wrap out of sight, so their
-        // spacing never changes; at rest (and with reduced motion) each sits at x
-        const start = W + 24;
-        star.style.setProperty('--from', `${(start - x).toFixed(1)}px`);
-        star.style.setProperty('--to', `${(start - ringW - x).toFixed(1)}px`);
-        star.style.setProperty('--lag', `${(-(start - x) / SPEED[li]).toFixed(2)}s`);
-        star.style.setProperty('--ring', `${(ringW / SPEED[li]).toFixed(2)}s`);
-      }
-      star.hidden = false;
-    }
-  });
+  sky.removeAttribute('aria-hidden');
+  sky.replaceChildren(...[...groups].map(([title, stars]) => {
+    const group = el('div', 'today-words');
+    const name = el('p', 'today-words-l');
+    // a kanji named inside an English caption is Japanese to read, so it has a reading size, not the caption's
+    for (const part of title.split(/([\u3400-\u9fff]+)/u)) if (part) name.append(bi() && /^[\u3400-\u9fff]/u.test(part) ? el('span', 'today-words-k', part) : part);
+    name.dataset.japaneseLookup = 'off';
+    const row = el('div', 'today-words-row');
+    row.append(...stars);
+    group.append(name, row);
+    return group;
+  }));
+  sky.hidden = !groups.size;
 }
 
 /** The day's word's one line of why, from its rule (todayWordOfDay), dated in the app's style (8 Nov · 11月8日; the year
@@ -443,6 +527,18 @@ function todayWordWhy(pick) {
   return '';
 }
 
+/** On Today the day's word also says what it means and stands in its own sentence. The Words page draws the same block
+ * without them, and there the web's count stays. */
+function todayDressWord(hero) {
+  const block = hero?.querySelector('.today-dayword');
+  if (!block?.dayPick || block.querySelector('.dw-m, .dw-place')) return;
+  const pick = block.dayPick;
+  block.querySelector('.dw-fam')?.remove();
+  const meaning = (lookup(pick.word, pick.item?.seq, pick.reading)?.m || []).slice(0, 2).join('; ');
+  const place = todayWordInPlace(pick);
+  block.querySelector('.dw-word').after(...[meaning && el('p', 'dw-m', meaning), place].filter(Boolean));
+}
+
 function renderTodayWord(pick) {
   const block = el('div', 'today-dayword');
   const label = el('p', 'dw-label', tx('今日のことば', "Today's word"));
@@ -461,6 +557,7 @@ function renderTodayWord(pick) {
   if (pick.reading) word.append(todayLearning('span', 'dw-r', pick.reading));
   word.addEventListener('click', () => go(pick.item ? learningItemNode(pick.item) : { t: 'word', id: pick.word }, { invoker: word }));
   block.append(word);
+  block.dayPick = pick;
   const hook = todayHook(pick.word);
   if (!hook) return block;
   const pk = () => todayLearning('span', 'dw-pk', hook.part);
@@ -521,13 +618,23 @@ function renderTodayLine(door, read, deckDoor) {
   line.setAttribute('aria-label', tx('今日', 'Today'));
   if (deckDoor) line.append(deckDoor);
   if (door) line.append(door);
+  const unfinished = todayUnfinished();
+  if (unfinished && unfinished.id !== read?.passage?.id) {
+    const on = el('button', 'today-resume');
+    on.type = 'button';
+    on.append(el('span', 'today-then-l', tx('読みかけ', 'Continue reading')),
+      todayPhrases(todayLearning('span', 'today-resume-title'), unfinished.title),
+      el('span', 'today-go', tx('続きから読む', 'Go on reading')), el('i', 'today-arrow'));
+    on.addEventListener('click', () => openPassage(unfinished.id, { returnView: 'tray' }));
+    line.append(on);
+  }
   if (read) {
     const then = el('button', 'today-then');
     then.type = 'button';
-    then.append(el('span', 'today-then-l', tx('今日の読み物', "Today's reading")),
+    then.append(el('span', 'today-then-l', unfinished?.id === read.passage.id ? tx('読みかけ', 'Continue reading') : tx('今日の読み物', "Today's reading")),
       todayPhrases(todayLearning('span', 'today-then-title'), read.passage.title));
     if (read.count) then.append(el('span', 'today-then-n', tx(`あなたの語 ${read.count}`, `${read.count} of your words`)));
-    then.append(el('i', 'today-arrow'));
+    then.append(el('span', 'today-go', unfinished?.id === read.passage.id ? tx('続きから読む', 'Go on reading') : tx('読む', 'Start reading')), el('i', 'today-arrow'));
     // Back from the reading returns to Today, where it was opened (tighten pass 2026-11-10; it landed on the bookshelf)
     then.addEventListener('click', () => openPassage(read.passage.id, { returnView: 'tray' }));
     line.append(then);
@@ -1101,4 +1208,4 @@ function syncDriftTheme() {
   }
 }
 
-export { dayKey, monthKey, monthLabel, luminance, byNewest, newestDropDay, leadingDropDays, byLeadingDrops, dayAge, dateStamp, readerDateStamp, renderDrift, todayHash, todayRng, todayKanji, todayPartStrokes, todayIsRadical, todaySharedPart, todayLargestPart, todayDueKeys, todayHook, todaySecondsPerCard, todayReadPick, todayLearning, todayPhrases, todayDateline, todayCity, todaySkyWord, todayWhen, todaySkyWhy, notYetMarks, todayRedrawSky, todayPlaceSky, renderTodayWord, renderTodayLine, landOnKeptWords, trayLine, kagamiBand, kagamiNote, kagamiEdge, renderKagami, localDayOrdinal, localMonthKey, depthIdentityMatch, depthIndex, depthNodeOf, depthDot, depthBasisParts, helpByMonth, kagamiKeptReading, startOfDay, trailLastPhrase, roughestThisWeek, syncDriftTheme };
+export { todayScene, dayKey, monthKey, monthLabel, luminance, byNewest, newestDropDay, leadingDropDays, byLeadingDrops, dayAge, dateStamp, readerDateStamp, renderDrift, todayHash, todayRng, todayKanji, todayPartStrokes, todayIsRadical, todaySharedPart, todayLargestPart, todayDueKeys, todayHook, todaySecondsPerCard, todayReadPick, todayLearning, todayPhrases, todayDateline, todayCity, todaySkyWord, todayWhen, todaySkyWhy, notYetMarks, todayRedrawSky, todayPlaceSky, renderTodayWord, renderTodayLine, landOnKeptWords, trayLine, kagamiBand, kagamiNote, kagamiEdge, renderKagami, localDayOrdinal, localMonthKey, depthIdentityMatch, depthIndex, depthNodeOf, depthDot, depthBasisParts, helpByMonth, kagamiKeptReading, startOfDay, trailLastPhrase, roughestThisWeek, syncDriftTheme };

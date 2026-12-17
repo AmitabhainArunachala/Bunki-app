@@ -1757,3 +1757,44 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
     box-shadow: 0 -16px 40px rgba(10, 16, 28, 0.28);
   }
 }
+
+/* Dictionary scope and SKIP controls */
+.kp-head :is([data-el='btn-ext'], [data-scope-id], [data-sk-sc],
+             label:has([data-sk-alts]), [data-sk-apply], [data-sk-more]) {
+  height: auto; min-height: 44px; font-size: 18px; line-height: 1.4;
+  white-space: normal; overflow-wrap: anywhere;
+}
+.kp-pop[data-el='pop-scope'] { top: calc(100% + 5px); width: 400px; max-height: min(440px, calc(100dvh - 128px)); }
+[data-el='pop-scope'] .kp-pop-scroll { max-height: none; }
+.kp-pop [data-scope-id] { flex: none; align-items: baseline; }
+.kp-pop [data-scope-id] .kp-pop-item-sub, .kp-pop [data-scope-id] .kp-pop-cnt { font-size: 18px; opacity: 0.9; }
+.kp-pop [data-scope-id] .kp-pop-item-sub {
+  white-space: normal; overflow: visible; text-overflow: initial; overflow-wrap: anywhere;
+}
+.kp-skip-builder [data-sk-sc] { flex: 1 1 auto; padding: 0 7px; }
+.kp-skip-builder [data-sk-sc][aria-pressed='false'] { color: var(--kp-ink); }
+.kp-skip-builder label:has([data-sk-alts]) {
+  display: inline-flex; align-items: center; gap: 4px; cursor: pointer; color: var(--kp-ink);
+}
+.kp-skip-preview [data-sk-jump] { min-width: 44px; min-height: 44px; padding: 0; font-size: 28px; }
+.kp-skip-preview :is([data-sk-apply], [data-sk-more]) { width: 100%; padding: 8px 12px; }
+.kp-skip-preview [data-sk-apply] { color: var(--kp-card); }
+.kp-head :is([data-scope-id], [data-sk-sc], [data-sk-jump], [data-sk-apply], [data-sk-more]):focus-visible {
+  outline: 2px solid currentColor; outline-offset: -3px;
+}
+
+/* Once the header wraps, anchor these menus to the header instead of the trigger. */
+@media (max-width: 1160px) {
+  .kp-menu-wrap:has(> [data-el='pop-scope'], > [data-el='pop-filter']) { position: static; }
+  .kp-pop[data-el='pop-scope'], .kp-pop[data-el='pop-filter'] {
+    --kp-menu-top: min(100%, 40vh);
+    top: var(--kp-menu-top); left: 0; right: 0; margin-inline: auto;
+    min-width: 0; max-width: calc(100% - 24px);
+    /* Leave the bottom 60px rail and an 8px gutter clear. */
+    max-height: calc(100vh - var(--kp-menu-top) - 68px);
+    max-height: calc(100dvh - var(--kp-menu-top) - 68px);
+    overflow-y: auto;
+  }
+  /* Keep two rows reachable even when the tabs need the outer scroll area. */
+  [data-el='pop-filter'] .kp-pop-body { min-height: 88px; }
+}

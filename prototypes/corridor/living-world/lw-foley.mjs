@@ -13,6 +13,7 @@ export class LwAudio {
   }
   async init() {
     this.paired = await this.voice.init().catch(() => false);
+    this.manual = this.voice.manual === true;
     return this.paired;
   }
   _ctx() {
@@ -79,10 +80,13 @@ export class LwAudio {
       this.nodes.push(o);
     }
   }
-  async speak(text) {
-    if (!text || !this.paired) return false;
+  stopVoice() {
+    this.voice.stop();
+  }
+  async speak(text, options = {}) {
+    if (!text) return false;
     try {
-      return (await this.voice.speak(text)) === true;
+      return (await this.voice.speak(text, options.kind || 'word', options)) === true;
     } catch {
       return false;
     }

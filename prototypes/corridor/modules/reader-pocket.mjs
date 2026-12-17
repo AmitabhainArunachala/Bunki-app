@@ -120,11 +120,21 @@ export function createPocketPlayer({ player, audio, silence, refusalIsPause = ()
       if (keeping || !audio) return;
       keeping = true;
       intent = 'keep';
+      const mine = ++serial;
+      const refused = () => {
+        if (serial !== mine || !keeping || intent !== 'keep') return;
+        intent = 'still';
+        unkeep();
+        tell();
+      };
       try {
         audio.loop = true;
         audio.src = silence();
-        Promise.resolve(audio.play()).catch(() => { if (keeping) { unkeep(); intent = 'still'; } });
-      } catch { unkeep(); intent = 'still'; }
+        Promise.resolve(audio.play()).catch(refused);
+      } catch {
+        // The initial hold can run before the reader has bound its session.
+        Promise.resolve().then(refused);
+      }
     },
     /** The wait ended without a clip (paused, stopped, ended, shown again): the silence stops. A clip is never touched. */
     letGo() {
