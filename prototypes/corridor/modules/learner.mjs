@@ -1,7 +1,6 @@
 /** learner seam: split out of corridor.js (G3); now edited here directly. */
 import { wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
 import { dayKey, helpByMonth } from './drift.mjs';
-import { isSharedDeck } from '../shared-study-content.mjs';
 import { articleReadChars } from './library.mjs';
 import { VOICE_WORDS } from './voice-lines.mjs';
 
@@ -190,16 +189,18 @@ function meDeckLedger(id) {
 }
 
 /** Under shared study the decks' record is the one both apps keep; a deck with no shared contract keeps its own ledger.
+ * `shared` is the app's word on that: which decks the shared record holds, or null when it is not in charge.
  * `waiting`: the record is there and not read yet, so nothing is claimed about the deck until it is. */
 const ME_REREAD_MS = 10_000;
 let meUnreadAt = 0;
 let meReading = false;
 let meBook = null;
 const meUnread = () => Date.now() - meUnreadAt < ME_REREAD_MS;
+const meUnreadLine = () => tx('学習の記録をいま読めない。あとでもう一度。', 'Your study record can’t be read right now. Try again later.');
 function meDecks(shared) {
   const adapter = shared ? window.__BUNKI_STUDY_BRIDGE__?.getAdapter?.() ?? null : null;
   return ME_DECKS.map(({ id }) => {
-    if (!shared || !isSharedDeck(id)) return { id, ledger: meDeckLedger(id), index: undefined };
+    if (!shared?.(id)) return { id, ledger: meDeckLedger(id), index: undefined };
     return { id, ledger: adapter?.record(id) ?? null, waiting: !adapter, unread: !adapter && meUnread(), index: undefined };
   });
 }
@@ -532,13 +533,13 @@ function meHorizonRow(h, { quiet = false } = {}) {
   const fill = el('i', 'me-hz-fill');
   fill.style.setProperty('--f', h.of && shown ? Math.min(1, h.n / h.of).toFixed(4) : '0');
   rule.append(fill);
-  const sub = el('p', `me-hz-sub${h.begun ? '' : ' is-sentence'}`);
+  const sub = el('p', `me-hz-sub${h.begun && !h.unread ? '' : ' is-sentence'}`);
   if (!h.begun) flowText(sub, {
     saved: tx('まだ札がない。読みながら言葉を保存する。', 'No cards yet. Save words as you read.'),
     kanken: tx('保存した言葉の漢字から数える。', 'Counted from the kanji in your saved words.'),
     n1: fieldsDeckHome('N1デッキ', 'The N1 deck is'),
   }[h.id] || fieldsDeckHome());
-  else if (h.unread) sub.textContent = tx('学習の記録をいま読めない。あとでもう一度。', 'Your study record can’t be read right now. Try again later.');
+  else if (h.unread) sub.textContent = meUnreadLine();
   else if (h.counting) sub.textContent = tx('このデッキの札を数えている…', 'counting this deck…');
   else {
     sub.append(el('span', '', h.measure));
@@ -657,9 +658,10 @@ function meHorizonsPart(decks, redraw = () => {}) {
   group('あなたのデッキ', 'Your decks', rows.filter((h) => h.deck && h !== levelRow));
   const fields = rows.filter((h) => h.field);
   const fieldsUnbegun = fields.length > 0 && fields.every((h) => !h.begun);
+  const fieldsUnread = fields.length > 0 && fields.every((h) => h.unread);
   group('あなたの分野', 'Your fields', fields, {
-    quiet: fieldsUnbegun,
-    note: fieldsUnbegun ? fieldsDeckHome() : null,
+    quiet: fieldsUnbegun || fieldsUnread,
+    note: fieldsUnbegun ? fieldsDeckHome() : fieldsUnread ? meUnreadLine() : null,
   });
   group('あなたの言葉', 'Your words', rows.filter((h) => h.id === 'kanken' || h.id === 'saved'));
   if (!asking && goal.none) {

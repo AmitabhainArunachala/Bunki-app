@@ -41901,7 +41901,7 @@ function render() {
     else if (S.view === 'contextdeck') renderContextDeck(main);
     // SAVE · a saved place opened from the Words tab (its Saved shelf, a Show's door) is drawn inside the tab, its home
     else if (S.view === 'search') { if (S.wordsList && S.listOpen) renderListPage(main); else { renderSearchPage(main); renderWordsDoors(main); } }
-    else if (S.view === 'me') renderMe(main, sharedStudyActive());
+    else if (S.view === 'me') renderMe(main, sharedStudyActive() ? isSharedDeck : null);
     else if (S.view === 'settings') renderSettings(main);
     else renderShelf(main);
   } catch (error) {

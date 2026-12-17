@@ -88,7 +88,7 @@ function session(queue, storage = new Map(), options = {}) {
       removeItem: (k) => storage.delete(k),
     },
     sharedStudyActive: () => Boolean(options.paired),
-    todayQueue: () => ({ order: structuredClone(queue), held: 0 }),
+    todayQueue: () => ({ order: structuredClone(queue), ahead: [], held: 0 }),
     savedAnswerFor: (_card, record = S) => record.answer,
     recordWritable: () => true,
     recordReady: (epoch) => epoch === 7,
