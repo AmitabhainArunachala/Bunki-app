@@ -18988,12 +18988,12 @@ function renderKanjiCourse(main) {
     const intro = el('div', 'kanji-course-intro');
     if (visit.room) intro.append(el('p', 'gloss', tx(...M4_COPY[visit.room === 'reading' ? 'R-10' : 'R-10m'])));
     else intro.append(el('p', 'gloss', tx(
-      `漢字の意味を${unit.targets.length}問選び、ことばの読みを${unit.targets.length}問入力します。結果は意味と読みで別々に出ます。`,
-      `Choose ${unit.targets.length} character keywords and type ${unit.targets.length} whole-word readings. Meaning and reading results stay separate.`,
+      `漢字の意味を${unit.targets.length}問、ことばの読みを${unit.targets.length}問。結果は別々に表示します。`,
+      `Choose ${unit.targets.length} character keywords and type ${unit.targets.length} whole-word readings. Each has its own score.`,
     )));
     if (visit.supportedPractice) intro.append(el('p', 'fine', tx(
-      '項目を見てからの練習です。初回の力試しには含めません。',
-      'You opened the entry first. This is assisted practice, not a first-try check.',
+      'さっき見た項目で練習しましょう。',
+      'Guided practice with the entry you opened.',
     )));
     const actions = el('div', 'kanji-course-actions');
     actions.append(button('kanji-course-learn', '先に学ぶ', `Learn the ${unit.targets.length} characters first`, () => {

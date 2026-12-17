@@ -398,7 +398,9 @@ test('every unit intro withholds teaching answers before learner chooses Learn o
     h.select(unit.id);
     assert.equal(h.S.kanjiCourse.stage, 'intro');
     assert.equal(h.S.kanjiCourse.run, null);
-    assert.match(h.text, /Meaning and reading results stay separate/);
+    assert.match(h.text, new RegExp('Choose ' + unit.targets.length + ' character keywords and type ' +
+      unit.targets.length + ' whole-word readings. Each has its own score\\.'));
+    assert.doesNotMatch(h.text, /Guided practice|first-try check/);
     for (const target of unit.targets) {
       // "Read" occurs inside the generic "Reading checks" instruction. Check
       // actual answer content, not a substring of unrelated instructional prose.
@@ -438,7 +440,8 @@ test('an exact character door opens supported practice and preserves earlier cou
   assert.equal(prior.run.mode, 'check');
   assert.equal(prior.draft, 'ひ');
   assert.deepEqual(copy(prior.run.responses), responses);
-  assert.match(h.text, /not a first-try check/);
+  assert.match(h.text, /Guided practice with the entry you opened\./);
+  assert.doesNotMatch(h.text, /first-try check/);
   assert.equal(h.elements.some(element => element.id === 'kanji-course-preview'), false);
   assert.equal(h.elements.some(element => element.id === 'kanji-course-leave'), false);
   h.click('kanji-course-practise');
