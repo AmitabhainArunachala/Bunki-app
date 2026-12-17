@@ -76,3 +76,41 @@ test('the chosen word has a standalone example, and teaches the target sound whe
   assert.notEqual(kanjiExampleWord('人'), '大人');
   assert.notEqual(kanjiExampleWord('木'), '木綿');
 }, 20000);
+
+test('practice favors an independent noun, even when the neighboring part is not a content word', () => {
+  // No compound index here. The stricter dictionary check filters known compounds separately.
+  const exampleBank = new Map();
+  const rank = vm.runInNewContext(
+    corridorDeclarations('corridor.js', ['practiceExampleRows']) + '; practiceExampleRows',
+    { D: { dict: {}, exampleBank } },
+  );
+  for (const [term, reading, before, after, demote] of [
+    ['地図', 'ちず', { s: '道路', p: '名詞', c: 1 }, null, true],
+    ['駅', 'えき', { s: '東京', p: '名詞', c: 0 }, null, true],
+    ['幹線', 'かんせん', { s: '新', p: '接頭辞', c: 0 }, null, true],
+    ['図書', 'としょ', null, { s: '館', p: '接尾辞', c: 0 }, true],
+    ['茶', 'ちゃ', { s: 'お', p: '接頭辞', c: 0 }, null, false],
+    ['家族', 'かぞく', { s: 'ご', p: '接頭辞', c: 0 }, null, false],
+    ['父', 'ちち', null, { s: 'たち', p: '接尾辞', c: 0 }, false],
+    ['先生', 'せんせい', null, { s: '方', p: '接尾辞', c: 0 }, false],
+    ['電話', 'でんわ', { s: '頃', p: '接尾辞', c: 0 }, null, false],
+    ['毎日', 'まいにち', null, { s: '約', p: '接頭辞', c: 0 }, false],
+  ]) {
+    const target = { s: term, b: term, r: reading, p: '名詞', c: 1 };
+    const row = (...tokens) => ({
+      tokens: tokens.filter(Boolean),
+      en: 'A description.',
+      bank: true,
+      late: 0,
+    });
+    const near = row(before, target, after, { s: 'について話した。' });
+    const alone = row({ s: 'きのうの朝、' }, target, { s: 'についてくわしく話した。' });
+    const original = Object.freeze([near, alone]);
+    exampleBank.set(term, original);
+    const result = rank(term, reading);
+    assert.equal(result.length, 2, term);
+    assert.equal(result[0], demote ? alone : near, term);
+    assert.equal(result[1], demote ? near : alone, term);
+    assert.equal(original[0], near);
+  }
+});

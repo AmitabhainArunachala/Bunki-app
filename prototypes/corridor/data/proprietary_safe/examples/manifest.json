@@ -32,6 +32,14 @@
    "url": "https://ja.wikinews.org/",
    "labelJa": "ウィキニュース",
    "labelEn": "wikinews"
+  },
+  {
+   "name": "bunki-learning-originals",
+   "licence": "",
+   "attribution": "Bunki original examples",
+   "url": "",
+   "labelJa": "文例",
+   "labelEn": "Bunki example"
   }
  ],
  "sharding": {
@@ -42,12 +50,28 @@
  },
  "coverage": {
   "targets": 22934,
-  "with_4_plus": 10915,
-  "with_1_to_3": 4364,
-  "with_0": 7655,
-  "indexed_forms": 40082,
+  "with_4_plus": 10929,
+  "with_1_to_3": 4445,
+  "with_0": 7560,
+  "indexed_forms": 40177,
   "matchable_forms": 113421,
-  "sentences": 45276,
+  "sentences": 45658,
   "note": "core-dictionary denominators; the index also carries deep-tier and variant forms — shelf sentences add runtime coverage on top; absence stays honest"
+ },
+ "joinedExamples": {
+  "望遠鏡": [
+   32065
+  ],
+  "管制塔": [
+   27833,
+   28157
+  ],
+  "蛍光灯": [
+   32771
+  ],
+  "顕微鏡": [
+   13299,
+   23035
+  ]
  }
 }

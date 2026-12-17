@@ -34231,23 +34231,38 @@ async function ensureBankExamples(word) {
       if (!D.exampleIndexShards.has(ix)) {
         D.exampleIndexShards.set(ix, await fetchExampleJson(`ex-${String(ix).padStart(2, '0')}.json`));
       }
-      const original = D.exampleIndexShards.get(ix)[word] || [];
-      const extra = !original.length && D.dict?.[word]?.k?.length >= 2 ? await import('./modules/example-compounds.mjs') : null;
-      const sids = extra ? extra.compoundExampleIds(word) : original;
+      const ids = D.exampleIndexShards.get(ix)[word];
+      const original = Array.isArray(ids) ? ids : [];
+      // A new whole-word example must not displace earlier sentences in which the tokenizer
+      // split the same word. The manifest retains the old IDs, not copies of their text.
+      const retained = D.exampleManifest.joinedExamples?.[word];
+      const mixed = original.length > 0 && Array.isArray(retained) && retained.length > 0;
+      const extra = (!original.length || mixed) && D.dict?.[word]?.k?.length >= 2
+        ? await import('./modules/example-compounds.mjs').catch(() => null) : null;
+      const adjacent = !extra ? [] : mixed ? retained : extra.compoundExampleIds(word);
+      const joins = new Set(adjacent.filter((id) =>
+        Number.isSafeInteger(id) && id >= 0 && !original.includes(id)));
+      const sids = [...original, ...joins];
       const per = D.exampleManifest.sharding.sentsPerShard;
       D.exampleSentShards ||= new Map();
       const entries = [];
       for (const sid of sids) {
         const shard = Math.floor(sid / per);
         if (!D.exampleSentShards.has(shard)) {
-          D.exampleSentShards.set(shard, await fetchExampleJson(`s-${String(shard).padStart(2, '0')}.json`));
+          try {
+            D.exampleSentShards.set(shard, await fetchExampleJson(`s-${String(shard).padStart(2, '0')}.json`));
+          } catch {
+            // Missing supplementary data offline is not a reason to discard the examples already in hand.
+            continue;
+          }
         }
         const row = D.exampleSentShards.get(shard)[sid - shard * per];
         // a sentence nobody can check the meaning of is not an example: every one shown has its English
         // x: crude or contemptuous, never shown. g: a killing or a disaster, w: a doubtful translation: these come last.
         if (row?.[1] && row[3] !== 'x') {
           const src = D.exampleManifest.sources?.[row[2]] || null;
-          const pieces = extra ? extra.compoundExampleTokens(word, D.dict?.[word], row, src?.name) : row[0];
+          const pieces = joins.has(sid)
+            ? extra.compoundExampleTokens(word, D.dict?.[word], row, src?.name) : row[0];
           if (!pieces) continue;
           entries.push({
             tokens: pieces.map(inflateExampleToken),
@@ -37103,8 +37118,24 @@ function practiceExampleRows(term, reading) {
     seen.add(key);
     rows.push(row);
   }
+  // An exact token can still be part of a compound, e.g. 地図 in 道路地図.
+  // Prefer the noun on its own when possible. Keep compounds available as further examples.
+  const embeddedNoun = ({ tokens }) => {
+    const at = tokens.findIndex((t) => t.s === term);
+    if (tokens[at]?.p !== '名詞') return false;
+    // Linkability (c) is independent of grammar: locations, prefixes and suffixes often have c=0.
+    const left = tokens[at - 1];
+    const right = tokens[at + 1];
+    const noun = (t) => t?.p === '名詞' || t?.p === '代名詞';
+    if (noun(left) || noun(right)) return true;
+    if (left?.p === '接頭辞' && !['お', 'ご', '御'].includes(left.s)) return true;
+    return right?.p === '接尾辞' &&
+      !['さん', 'さま', '様', 'ちゃん', 'くん', '君', '氏', 'たち', '達', 'ら', 'ども', '方', 'がた'].includes(right.s);
+  };
   const length = (row) => row.tokens.map((t) => t.s).join('').length;
   return rows.sort((a, b) => {
+    const embedded = Number(embeddedNoun(a)) - Number(embeddedNoun(b));
+    if (embedded) return embedded;
     const left = length(a);
     const right = length(b);
     return Number(!(left >= 9 && left <= 26)) - Number(!(right >= 9 && right <= 26)) || left - right;

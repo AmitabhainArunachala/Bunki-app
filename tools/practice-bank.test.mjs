@@ -4,6 +4,7 @@ import { URL } from 'node:url';
 import vm from 'node:vm';
 import { test } from 'vitest';
 import { corridorDeclarations } from './corridor-declarations.mjs';
+import * as compounds from '../prototypes/corridor/modules/example-compounds.mjs';
 import { kanjiExampleWord } from '../prototypes/corridor/modules/kanji-example-words.mjs';
 const file = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const json = (p) => JSON.parse(file('prototypes/corridor/data/' + p + '.json'));
@@ -79,7 +80,8 @@ test('automatically chosen practice takes the generated word and an exact biling
     assert.equal(host.findBeginnerWord(c).word, w, c);
     assert(!host.beginnerWords(c).some((i) => i.word.includes(';')));
     const chosen = see(w);
-    if (!chosen.length) continue;
+    assert(chosen.length, 'No complete example for ' + c + ' in ' + w);
+    assert(chosen[0].ja.length <= 26, 'Use a shorter first practice sentence for ' + w);
     ++checked;
     for (const ex of chosen) {
       assert(ex.ja.includes(c) && ex.en && ex.ja.length <= 46 && ex.ruby.includes('{TARGET}'), w);
@@ -95,7 +97,7 @@ test('automatically chosen practice takes the generated word and an exact biling
       );
     }
   }
-  assert(checked > 1750, 'real coverage: ' + checked);
+  assert(checked >= 2000, 'real coverage: ' + checked);
 });
 test('cold prompts pass through the same selector and never use an unmatched or unsupported hint', () => {
   const w = '規則';
@@ -126,4 +128,102 @@ test('the build contains the new leaves and only missing compound keys request t
   assert.match(source, /compoundExampleIds\(word\)/u);
   assert.match(source, /compoundExampleTokens\(word/u);
   assert.match(file('prototypes/corridor/corridor.js'), /import \{ kanjiExampleWord \} from/u);
+});
+
+test('new entries have a real match, a reading, English, and the right source on every page', () => {
+  let total = 0;
+  const visited = new Set();
+  for (const [term, ids] of Object.entries(index)) {
+    for (const sid of ids) {
+      const [tokens, en, src, flag] = sentences[sid];
+      if (sources[src].name !== 'bunki-learning-originals') continue;
+      assert(!flag);
+      assert.match(en, /[A-Za-z]{2}/u);
+      assert.doesNotMatch(en, /[ぁ-ゖァ-ヾ一-鿿<>]/u);
+      assert.match(tokens.map(([surface]) => surface).join(''), /[。！？]$/u);
+      assert(
+        tokens.some(([s, b, r, c]) => c && s === term && b === term && r === dict[term]?.r),
+        term,
+      );
+      for (const [s, , r, , , parts] of tokens) {
+        assert.equal(parts.map(([surface]) => surface).join(''), s, term);
+        if (r && /[一-鿿]/u.test(s))
+          assert.equal(parts.map(([surface, kana]) => kana || surface).join(''), r, term + s);
+      }
+      visited.add(sid);
+      total++;
+    }
+  }
+  assert(total >= 380);
+  assert.equal(
+    visited.size,
+    sentences.filter(([, , src]) => sources[src].name === 'bunki-learning-originals').length,
+  );
+  assert.equal(see('辛い')[0].en, 'This curry is spicy.');
+  assert(see('拝見').some((x) => x.en.trim()));
+});
+
+test('new practice sentences retain verified split examples, their source, and a useful page offline', async () => {
+  const manifest = json(dir + 'manifest');
+  const code = corridorDeclarations('corridor.js', [
+    'inflateExampleToken',
+    'ensureBankExamples',
+  ]).replaceAll("import('./modules/example-compounds.mjs')", 'loadCompounds()');
+  let imports = 0;
+  async function read(w, { dropModule = false, dropShard = -1, meta = manifest } = {}) {
+    const ensure = vm.runInNewContext(code + ';ensureBankExamples', {
+      D: { dict },
+      window: {},
+      exampleFnv: () => 0,
+      tx: (_, en) => en,
+      loadCompounds: async () => {
+        imports++;
+        if (dropModule) throw Error('offline');
+        return compounds;
+      },
+      fetchExampleJson: async (file) => {
+        if (file === 'manifest.json') return meta;
+        if (file === 'ex-00.json') return index;
+        const shard = Number(/^s-(\d+)\.json$/u.exec(file)[1]);
+        if (shard === dropShard) throw Error('offline');
+        return sentences.slice(2000 * shard, 2000 * (shard + 1));
+      },
+    });
+    return Array.from(await ensure(w));
+  }
+  assert((await read('拝見')).length);
+  assert.equal(imports, 0, 'direct-only words should not load the compound module');
+  const subways = await read('地下鉄');
+  assert.equal(subways.length, 5);
+  for (const sid of [12581, 20297, 22995, 30477, 1813])
+    assert(subways.some((x) => x.en === sentences[sid][1]));
+  for (const [word, ids] of Object.entries({
+    管制塔: [27833, 28157],
+    蛍光灯: [32771],
+    望遠鏡: [32065],
+    顕微鏡: [13299, 23035],
+  })) {
+    const primary = index[word],
+      all = await read(word);
+    assert(primary.length);
+    assert.equal(all.length, primary.length + ids.length, word);
+    for (const sid of [...primary, ...ids]) {
+      const [tokens, en, source] = sentences[sid];
+      const exact = all.find((x) => x.en === en);
+      assert(exact, word + sid);
+      assert.equal(text(exact), tokens.map((t) => t[0]).join(''));
+      assert(exact.tokens.some((t) => t.c && t.s === word && t.r === dict[word].r));
+      assert.equal(exact.credit?.attribution, sources[source].attribution);
+    }
+    for (const opts of [
+      { dropModule: true },
+      { dropShard: Math.floor(ids[0] / 2000) },
+      { meta: { ...manifest, joinedExamples: { [word]: [...primary, 123, 123, -1, null] } } },
+    ]) {
+      const partial = await read(word, opts);
+      for (const sid of primary)
+        assert.equal(partial.filter((x) => x.en === sentences[sid][1]).length, 1);
+      if (opts.meta) assert.equal(partial.length, primary.length);
+    }
+  }
 });
