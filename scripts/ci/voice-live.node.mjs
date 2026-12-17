@@ -1,5 +1,6 @@
 // A sentence may start while its recording is still arriving. Only the whole recording is kept, and only a whole one
 // leads on to the next sentence. The real seam and queue; the client, the player and all sound are stand-ins.
+/* global EventTarget, Event, queueMicrotask */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate as turn } from 'node:timers/promises';
@@ -160,6 +161,11 @@ test('another read while a sentence waits to be said again is the only one heard
   const f = await replay(); const second = f.read(1); await flush();
   f.calls[1].start(); await flush(); f.calls[0].finish(); await flush();
   assert.deepEqual(f.plays.map((p) => p.clip.key.split('|')[1]), texts.slice(0, 2)); assert.equal(second.state, 'playing');
+});
+test('going to another sentence while one waits to be said again drops the one that waited', async () => {
+  const f = await replay(); f.reading.jump(1); f.reading.resume({ press: true }); await flush();
+  f.calls[1].start(); await flush(); f.calls[0].finish(); await flush();
+  assert.deepEqual(f.plays.map((p) => p.clip.key.split('|')[1]), texts.slice(0, 2)); assert.equal(f.reading.index, 1);
 });
 test('a pause while a sentence waits to be said again holds it until he plays on', async () => {
   const f = await replay(); f.reading.pause(); f.calls[0].finish(); await flush();
