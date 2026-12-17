@@ -310,7 +310,8 @@ function todayScene() {
   scene.type = 'button';
   scene.setAttribute('aria-label', tx(`今日の読み物を開く：${readingTitle(p)}`, `Open today's reading: ${readingTitle(p, true) || readingTitle(p)}`));
   scene.append(frame);
-  scene.addEventListener('click', () => openPassage(p.id, { returnView: 'tray' }));
+  scene.todayReading = { place: 'picture', row: p };
+  scene.addEventListener('click', () => openPassage(p.id, { returnView: 'tray', todayDoor: scene }));
   return scene;
 }
 
@@ -319,11 +320,16 @@ function todayScene() {
 function todayUnfinished() {
   const places = S.readerPos || {};
   const tapped = new Map();
-  for (const row of S.obslog || []) if (Array.isArray(row) && row[1] === 'tap' && typeof row[4] === 'string') tapped.set(row[4], row[0]);
+  for (const row of S.obslog || []) {
+    if (!Array.isArray(row) || row[1] !== 'tap' || typeof row[4] !== 'string' || !Number.isFinite(row[0])) continue;
+    tapped.set(row[4], Math.max(tapped.get(row[4]) || 0, row[0]));
+  }
+  const byId = new Map();
+  for (const p of D.passages || []) if (p?.id) byId.set(p.id, byId.has(p.id) ? null : p);
   return Object.keys(places)
-    .filter((id) => places[id] > 300 && !owns(S.readDone || {}, id))
-    .map((id) => (D.passages || []).find((p) => p.id === id))
-    .filter(Boolean)
+    .filter((id) => Number.isFinite(places[id]) && places[id] > 300 && !owns(S.readDone || {}, id))
+    .map((id) => byId.get(id))
+    .filter(p => p && !p.private && !p.hidden && p.published !== false && D.libraryDiscoverable?.(p) !== false)
     .sort((x, y) => (tapped.get(x.id) || 0) - (tapped.get(y.id) || 0)).at(-1) || null;
 }
 
@@ -391,7 +397,8 @@ function todayWordInPlace(pick) {
     const there = el('button', 'dw-there');
     there.type = 'button';
     there.append(el('span', '', tx('この文から読む', 'Read it there')), el('i', 'today-arrow'));
-    there.addEventListener('click', () => openPassage(p.id, { index: seat.at, returnView: 'tray' }));
+    there.todayReading = { place: 'line', row: p, index: seat.at };
+    there.addEventListener('click', () => openPassage(p.id, { index: seat.at, returnView: 'tray', todayDoor: there }));
     slot.replaceChildren(line, there);
   };
   if (p.tokens) draw();
@@ -646,7 +653,8 @@ function renderTodayLine(door, read, deckDoor) {
     on.append(el('span', 'today-then-l', tx('読みかけ', 'Continue reading')),
       todayPhrases(todayLearning('span', 'today-resume-title'), readingTitle(unfinished)),
       el('span', 'today-go', tx('続きから読む', 'Go on reading')), el('i', 'today-arrow'));
-    on.addEventListener('click', () => openPassage(unfinished.id, { returnView: 'tray' }));
+    on.todayReading = { place: 'continue', row: unfinished };
+    on.addEventListener('click', () => openPassage(unfinished.id, { returnView: 'tray', todayDoor: on }));
     line.append(on);
   }
   if (read) {
@@ -657,7 +665,8 @@ function renderTodayLine(door, read, deckDoor) {
     if (read.count) then.append(el('span', 'today-then-n', tx(`あなたの語 ${read.count}`, `${read.count} of your words`)));
     then.append(el('span', 'today-go', unfinished?.id === read.passage.id ? tx('続きから読む', 'Go on reading') : tx('読む', 'Start reading')), el('i', 'today-arrow'));
     // Back from the reading returns to Today, where it was opened (tighten pass 2026-11-10; it landed on the bookshelf)
-    then.addEventListener('click', () => openPassage(read.passage.id, { returnView: 'tray' }));
+    then.todayReading = { place: 'title', row: read.passage };
+    then.addEventListener('click', () => openPassage(read.passage.id, { returnView: 'tray', todayDoor: then }));
     line.append(then);
   }
   return line;

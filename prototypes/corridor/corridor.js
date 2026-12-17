@@ -5831,6 +5831,7 @@ function returnFromNavigation() {
   render();
   window.scrollTo(0, home.scroll);
   if (!home.stack.length) {
+    if (home.todayPoint && S.view === 'tray') { restoreTodayPoint(home.todayPoint); return true; }
     const aligned = home.sourceLine && S.view === 'source-reader' && sourceLineView?.resume(home.scroll, home.sourceLine);
     if (!aligned && home.scroll > window.scrollY + 1) finishClampedReturn(home.scroll);
     S.dialogInvoker = home.focus;
@@ -6022,6 +6023,11 @@ function back({ instant = false } = {}) {
   // Device Back and the chrome arrow walk list → overview → reading shelf.
   if (S.view === 'levels' && referenceLibrary?.back()) return;
   if (S.view === 'reader' || S.view === 'tray' || S.view === 'grammar' || S.view === 'levels' || S.view === 'ai' || S.view === 'lessons' || S.view === 'mock' || S.view === 'kagami' || S.view === 'thesaurus' || S.view === 'airead' || S.view === 'feed' || S.view === 'source-inbox' || S.view === 'kanjidex' || S.view === 'yoji' || S.view === 'contextdeck') {
+    if (S.view === 'reader' && S.readerReturn?.today && S.readerReturn.today.epoch !== recordEpoch) {
+      const { today } = S.readerReturn;
+      S.readerReturn = null;
+      return restoreTodayReader(today);
+    }
     // the bookmark records the exact line being left, not the debounce's
     // guess (readerPos is a UI preference — P0-4 residual-ledger disposition)
     if (S.view === 'reader' && S.passageId) {
@@ -6048,8 +6054,10 @@ function back({ instant = false } = {}) {
     }
     // a reading opened from a room (Today's reading) returns to that room
     if (S.view === 'reader' && S.readerReturn?.passageId === S.passageId) {
-      S.view = S.readerReturn.view;
+      const home = S.readerReturn;
       S.readerReturn = null;
+      if (home.today) return restoreTodayReader(home.today);
+      S.view = home.view;
       render();
       window.scrollTo(0, 0);
       return;
@@ -6286,7 +6294,98 @@ function openAssessmentResult(attemptId) {
   render();
 }
 
+// A place on Today belongs to this record and this exact action. The
+// chooser, the picture and the highlighted word can all move independently.
+function todayPoint(button) {
+  return { epoch: recordEpoch, y: button.getBoundingClientRect().top,
+    scroll: window.scrollY, choice: button.todayReading || null };
+}
+function restoreTodayPoint(point) {
+  if (S.view !== 'tray' || S.stack.length || point.epoch !== recordEpoch) return;
+  const hero = document.querySelector('#app main .today-hero');
+  if (!hero) return;
+  const cancel = new AbortController();
+  let resize, expiry, frame;
+  const stop = () => {
+    cancel.abort();
+    resize?.disconnect();
+    clearTimeout(expiry);
+    cancelAnimationFrame(frame);
+  };
+  const place = () => {
+    if (cancel.signal.aborted || !hero.isConnected || S.view !== 'tray' || S.stack.length ||
+        S.navOpen || document.hidden || point.epoch !== recordEpoch) return stop();
+    const prior = point.choice;
+    const target = prior ? [...hero.querySelectorAll('button')].find(b =>
+      b.todayReading?.row === prior.row && b.todayReading.place === prior.place &&
+      b.todayReading.index === prior.index) : hero.querySelector('#page-light-fresh');
+    const active = document.activeElement;
+    if (active && active !== target && active !== document.body && active !== document.documentElement) return stop();
+    if (!target || target.disabled || !target.getClientRects().length) return;
+    if (active !== target) target.focus({ preventScroll: true });
+    const dy = target.getBoundingClientRect().top - point.y;
+    if (Math.abs(dy) > 1) window.scrollTo(0, Math.max(0, window.scrollY + dy));
+  };
+  // A late summary can admit the fresh button or move the title. An actual
+  // user action owns the next frame immediately, even while the row loads.
+  for (const type of ['keydown', 'pointerdown', 'touchstart', 'wheel', 'pagehide', 'visibilitychange'])
+    window.addEventListener(type, stop, { capture: true, passive: true, signal: cancel.signal });
+  expiry = setTimeout(stop, 3000);
+  frame = requestAnimationFrame(place);
+  if (typeof ResizeObserver === 'function') {
+    resize = new ResizeObserver(place);
+    resize.observe(hero);
+    const seat = hero.querySelector('.today-fresh');
+    if (seat) resize.observe(seat);
+  }
+}
+
+// The earlier reader A is independent of the book B opened from Today.
+// Capture just this enclosing detour. Do not accumulate a second route stack.
+function rememberTodayReader(button) {
+  const point = todayPoint(button), from = S.trayFrom;
+  if ((from === 'reader' || from?.view === 'reader') && S.passageId) {
+    const row = D.passages.find(p => p.id === S.passageId);
+    point.reader = { row, tokens: row?.tokens, offset: from === 'reader' ? S.readerScroll : from.scroll,
+      readerReturn: S.readerReturn?.today ? null : S.readerReturn, readerTake: S.readerTake,
+      revealed: S.revealed, glossed: S.glossed, source: learningSourceVisit, scale: S.scaleVisit };
+  }
+  return point;
+}
+function restoreTodayReader(point) {
+  const mine = point.epoch === recordEpoch;
+  const prior = point.reader;
+  if (!mine) S.trayFrom = null;
+  else if (prior) {
+    const { row } = prior;
+    if (row && D.passages.find(p => p.id === row.id) === row && row.tokens === prior.tokens &&
+        !row.hidden && row.published !== false && D.libraryDiscoverable?.(row) !== false) {
+      S.trayFrom = { view: 'reader', scroll: prior.offset };
+      S.passageId = row.id;
+      S.readerScroll = prior.offset;
+      S.readerReturn = prior.readerReturn;
+      S.readerTake = prior.readerTake;
+      S.revealed = prior.revealed;
+      S.glossed = prior.glossed;
+      S.scaleVisit = prior.scale?.recordEpoch === recordEpoch ? prior.scale : null;
+      learningSourceVisit = prior.source;
+    } else S.trayFrom = { view: 'shelf', scroll: S.shelfScroll || 0 };
+  }
+  S.view = mine ? 'tray' : 'shelf';
+  render();
+  window.scrollTo(0, mine ? point.scroll : 0);
+  if (mine) restoreTodayPoint(point);
+}
+
 function openPassage(id, anchor = null) {
+  if (anchor?.todayDoor) {
+    const button = anchor.todayDoor, row = button.todayReading?.row;
+    if (S.view !== 'tray' || S.stack.length || !button.isConnected || !row || row.id !== id ||
+        (anchor.today && anchor.today.epoch !== recordEpoch) || button.todayReading.index !== anchor.index ||
+        D.passages.find(p => p.id === id) !== row || row.hidden || row.published === false ||
+        D.libraryDiscoverable?.(row) === false) return false;
+    if (!anchor.today) anchor = { ...anchor, today: rememberTodayReader(button) };
+  }
   // no id means no reading: callers show their own "source unavailable" note
   if (id == null) throw new Error('source-unavailable');
   // An explicit source occurrence starts a new placement; it is not the
@@ -6312,6 +6411,7 @@ function openPassage(id, anchor = null) {
       return openPassage(id, retainedAnchor);
     });
   }
+  const today = anchor?.todayDoor ? anchor.today : null;
   keepScroll();
   if (S.scaleVisit && S.scaleVisit.passageId !== id) S.scaleVisit = null;
   if (scaleReturn) { clearReaderReadings(); S.glossed = new Set(); requestScaleReturn(scaleReturn); }
@@ -6332,7 +6432,7 @@ function openPassage(id, anchor = null) {
   S.passageId = id;
   S.view = 'reader';
   // the room a reading was opened from, when Back must return there rather than to the shelf (Today's reading)
-  S.readerReturn = anchor?.returnView ? { view: anchor.returnView, passageId: id } : null;
+  S.readerReturn = anchor?.returnView ? { view: anchor.returnView, passageId: id, ...(today ? { today } : {}) } : null;
   // an article you have visited opens where you left it, like a bookmark
   S.readerScroll = scaleReturn ? scaleReturn.scroll : S.readerPos[id] || 0;
   S.stack = [];
@@ -8156,6 +8256,8 @@ function pageLightDoor(source, intent) {
       if (!door.isConnected || !recordReady(epoch) || personalHost || S.view === 'page-light') return;
       if (!permitted(true)) return;
       keepNavigationReturn('page-light', door);
+      if (fresh && S.view === 'tray' && door.getBoundingClientRect)
+        S.navigationReturns.at(-1).todayPoint = todayPoint(door);
       S.navigationReturns.at(-1).pageLight = { epoch, source: fresh ? null : source, intent,
         tabRoot: S.tabRoot, readerReturn: S.readerReturn };
       S.view = 'page-light'; render(); window.scrollTo(0, 0);
