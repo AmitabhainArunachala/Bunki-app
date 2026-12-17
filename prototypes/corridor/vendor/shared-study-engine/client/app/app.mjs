@@ -1695,6 +1695,8 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // plain line, as a press of P always did.
   function paintSpeakReader(session,state,code){
     if(!session)return;
+    // A failure from a retired read (a newer card, a disposed app, another screen) must not recover or repaint.
+    if(state==='error'&&(speakReader!==session||disposed||screen!=='study'))return;
     if(state==='error'&&!manualPassage&&!session.recording&&recoverSavedRead(session,code))return;
     if(state==='error'&&speakReader===session&&!disposed&&screen==='study')cardSpeakFailure(typeof code==='string'?code:'speak-failed',false);
     // N7 fix 1 (F3): a read held where it is because the browser refused its start (on a resume or a clip's first play)
@@ -1711,6 +1713,8 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   function recoverSavedRead(session,code){
     if(!session||disposed||speakReader!==session||screen!=='study'||current?.entry?.taskKey!==session.cardKey||
        session.played||(session.recovery&&!session.recovery.alternate)||typeof win.nihongoSpeak?.local!=='function')return false;
+    // A single stored grammar example cannot replace the heading and all visible examples.
+    if(bunkiStudy&&current.entry.module==='grammar')return false;
     const back=!!current.revealed&&session.face==='back'&&session.originalItems?.[0]?.part==='word';
     const target=back?cardSpeakTarget(current.entry):null;
     const visible=!!target&&!!session.text&&normaliseSpeechText(target.text)===normaliseSpeechText(session.text);
@@ -2019,7 +2023,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(grammarBack){
       const term=grammarBack.querySelector('h2.grammar-pattern'),example='section.grammar-example > p.passage[lang="ja"]';
       // The renderer puts the selected example first. Keep each paragraph's own text offsets.
-      if(manualPassage){
+      if(manualPassage||bunkiStudy){
         const passages=[...grammarBack.querySelectorAll(example)].filter(host=>!host.closest('[hidden]'));
         return {term,passage:passages[0]??null,passages};
       }
@@ -2048,11 +2052,11 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(!profile||!guid||!term&&!passages.length)return;
     // Only a printed grammar pattern precedes a manual passage, on either face.
     const pattern=term?.matches('h2.grammar-pattern')?speakableText(term):null;
-    const word=face==='front'?pattern:manualPassage?patternSpeech(pattern):cardWordSpeech(c.entry);
+    const word=face==='front'?pattern:manualPassage||bunkiStudy?patternSpeech(pattern):cardWordSpeech(c.entry);
     const texts=passages.map(speakableText),text=texts[0]??'';
     // N5: the same card drawn again (a word looked up, a panel or the menu opened) keeps its read where it is; the light
     // follows to the new text. Only another card, the other face or other text ends it here.
-    if(cardReader(c)&&speakReader.word===word&&speakReader.texts.length===texts.length&&texts.every((value,i)=>value===speakReader.texts[i])){
+    if(cardReader(c)&&speakReader.voiceKey==='card:'+guid&&speakReader.word===word&&speakReader.texts.length===texts.length&&texts.every((value,i)=>value===speakReader.texts[i])){
       speakReader.passages=passages;speakReader.passage=passage;speakReader.term=term;
       if(speakReader.lit!==null)showSpeaking(null);
       return;
@@ -2187,13 +2191,23 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       for(const row of grouped){
         if(!row.whole)continue;
         if(!live())return null;
-        await verify(row);
+        if(!await verify(row)&&bunkiStudy)return null;
         if(!live())return null;
       }
       return grouped;
     })();
   }
   function prepareSavedRead(session){
+    if(bunkiStudy){
+      // Read each visible sentence. A complete older vocabulary recording can
+      // still answer a press if a bounded local check actually finds it.
+      session.sentences=session.originalItems;
+      const grouped=current.entry.contractId==='vocabulary.read.v1'
+        ?wholePassagePlan(current.entry,session,win.nihongoSpeak):null;
+      session.probe=typeof win.nihongoSpeak?.verifyCached==='function'
+        ?freshSavedPassage(session,session.originalItems,grouped):null;
+      return;
+    }
     session.sentences=recordingPlan(current.entry,session,win.nihongoSpeak);
     const complete=savedPassagePlan(current.entry,session,win.nihongoSpeak);
     const grouped=complete?wholePassagePlan(current.entry,session,win.nihongoSpeak):null;
@@ -2684,7 +2698,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       .finally(()=>{if(generation===trialAudioPlaybackGeneration&&!disposed&&screen==='study'&&c===current&&c.revealed&&control?.isConnected&&control===main.querySelector('[data-trial-audio]'))control.setAttribute('aria-busy','false');});
   }
   function cardSpeakSpeakable(c){
-    return wholeCardSpeech&&!!c?.entry&&!!cardSpeakTarget(c.entry)&&!!sharedAudioGuid(c.entry)&&(cardSpeakAllowlisted(c.entry)||dynamicSpeech!=='off');
+    return wholeCardSpeech&&!!c?.entry&&!(bunkiStudy&&c.entry.module==='grammar')&&!!cardSpeakTarget(c.entry)&&!!sharedAudioGuid(c.entry)&&(cardSpeakAllowlisted(c.entry)||dynamicSpeech!=='off');
   }
   function cardSpeakReady(c=current){
     return screen==='study'&&!!c?.revealed&&cardSpeakSpeakable(c);
