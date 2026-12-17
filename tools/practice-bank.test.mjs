@@ -139,6 +139,23 @@ test('the build contains the new leaves and only missing compound keys request t
 test('new entries have a real match, a reading, English, and the right source on every page', () => {
   let total = 0;
   const visited = new Set();
+  // Only these six secondary readings differ from the core headword. Pin
+  // their spellings, entry numbers, exact sentences and reading constraints.
+  const alternatives = new Map([
+    [45786, ['開く', 'あく', '1586270', '鍵を回すとドアが開く。']],
+    [45825, ['下手', 'へた', '1185200', '私はまだ料理が下手です。']],
+    [45826, ['辛い', 'つらい', '1365860', '友達と別れるのは辛い。']],
+    [45827, ['一日', 'ついたち', '2225040', '毎月一日は休館日です。']],
+    [45828, ['入る', 'はいる', '1465590', '靴を脱いで部屋に入る。']],
+    [45830, ['市場', 'しじょう', '1308305', '新しい製品で海外の市場を開拓する。']],
+  ]);
+  const entries = new Map(
+    json('share_alike/dict-v2/index')
+      .entries.filter((row) =>
+        [...alternatives.values()].some(([, , seq]) => seq === String(row[0])),
+      )
+      .map((row) => [String(row[0]), row]),
+  );
   for (const [term, ids] of Object.entries(index)) {
     for (const sid of ids) {
       const [tokens, en, src, flag] = sentences[sid];
@@ -147,10 +164,29 @@ test('new entries have a real match, a reading, English, and the right source on
       assert.match(en, /[A-Za-z]{2}/u);
       assert.doesNotMatch(en, /[ぁ-ゖァ-ヾ一-鿿<>]/u);
       assert.match(tokens.map(([surface]) => surface).join(''), /[。！？]$/u);
-      assert(
-        tokens.some(([s, b, r, c]) => c && s === term && b === term && r === dict[term]?.r),
-        term,
-      );
+      if (alternatives.has(sid)) {
+        const [word, kana, seq, sentence] = alternatives.get(sid);
+        assert.equal(term, word);
+        assert.notEqual(kana, dict[term].r);
+        assert.equal(tokens.map(([s]) => s).join(''), sentence);
+        assert.equal(
+          tokens.filter(
+            ([s, b, r, c, , , tag]) => c && s === term && b === term && r === kana && tag === seq,
+          ).length,
+          1,
+        );
+        const row = entries.get(seq);
+        const i = row[5].indexOf(kana),
+          j = row[4].indexOf(term);
+        assert(i >= 0 && j >= 0);
+        const scope = row[11][i];
+        assert(scope === 0 || (Array.isArray(scope) && scope.includes(j)));
+      } else {
+        assert(
+          tokens.some(([s, b, r, c]) => c && s === term && b === term && r === dict[term]?.r),
+          term,
+        );
+      }
       for (const [s, , r, , , parts] of tokens) {
         assert.equal(parts.map(([surface]) => surface).join(''), s, term);
         if (r && /[一-鿿]/u.test(s))
@@ -160,7 +196,8 @@ test('new entries have a real match, a reading, English, and the right source on
       total++;
     }
   }
-  assert(total >= 380);
+  assert(total >= 556);
+  for (const sid of alternatives.keys()) assert(visited.has(sid), String(sid));
   assert.equal(
     visited.size,
     sentences.filter(([, , src]) => sources[src].name === 'bunki-learning-originals').length,
@@ -199,6 +236,17 @@ test('new practice sentences retain verified split examples, their source, and a
   }
   assert((await read('拝見')).length);
   assert.equal(imports, 0, 'direct-only words should not load the compound module');
+  for (const [term, sid] of [
+    ['明日', 892],
+    ['奴隷', 4554],
+    ['歩く', 3155],
+    ['乞食', 6121],
+  ]) {
+    assert(index[term].includes(sid));
+    assert(['x', 'w'].includes(sentences[sid][3]));
+    const selected = await read(term);
+    assert(!selected.some((ex) => ex.en === sentences[sid][1]), term);
+  }
   const subways = await read('地下鉄');
   assert.equal(subways.length, 5);
   for (const sid of [12581, 20297, 22995, 30477, 1813])

@@ -34319,8 +34319,11 @@ function renderCardVariant(container, target) {
  * honest about the rest. See tools/build_examples.py. */
 const EXAMPLE_DIR = 'data/proprietary_safe/examples';
 function inflateExampleToken(row) {
-  const [s, b, r, c, p, f] = row;
-  return { s, b, r, c: !!c, p, f: (f || []).map((pair) => (pair[1] ? { t: pair[0], r: pair[1] } : { t: pair[0] })) };
+  // A reviewed homograph may carry the dictionary entry it illustrates.
+  // Older rows have six fields and continue to resolve by spelling and sound.
+  const [s, b, r, c, p, f, seq] = row;
+  return { s, b, r, c: !!c, p, ...(typeof seq === 'string' && /^\d+$/u.test(seq) ? { seq } : {}),
+    f: (f || []).map((pair) => (pair[1] ? { t: pair[0], r: pair[1] } : { t: pair[0] })) };
 }
 async function ensureBankExamples(word) {
   if (window.__CORRIDOR_STANDALONE__ === true) return [];
@@ -34363,8 +34366,9 @@ async function ensureBankExamples(word) {
         }
         const row = D.exampleSentShards.get(shard)[sid - shard * per];
         // a sentence nobody can check the meaning of is not an example: every one shown has its English
-        // x: crude or contemptuous, never shown. g: a killing or a disaster, w: a doubtful translation: these come last.
-        if (row?.[1] && row[3] !== 'x') {
+        // Withhold doubtful translations and crude examples even on a short page.
+        // Sensitive factual contexts remain last and are excluded from practice.
+        if (row?.[1]?.trim() && row[3] !== 'x' && row[3] !== 'w') {
           const src = D.exampleManifest.sources?.[row[2]] || null;
           const pieces = joins.has(sid)
             ? extra.compoundExampleTokens(word, D.dict?.[word], row, src?.name) : row[0];
@@ -34372,7 +34376,7 @@ async function ensureBankExamples(word) {
           entries.push({
             tokens: pieces.map(inflateExampleToken),
             en: row[1] || '',
-            late: (row[3] === 'g' ? 4 : row[3] === 'w' ? 2 : 0) + (/^ja\.wikinews/u.test(src?.name || '') ? 1 : 0),
+            late: (row[3] === 'g' ? 4 : 0) + (/^ja\.wikinews/u.test(src?.name || '') ? 1 : 0),
             grim: row[3] === 'g',
             source: src ? tx(src.labelJa, src.labelEn) : tx('用例', 'examples'),
             ...(src ? { credit: { attribution: src.attribution, licence: src.licence || '', url: src.url || '' } } : {}),

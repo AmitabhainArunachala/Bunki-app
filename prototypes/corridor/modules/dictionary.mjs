@@ -2850,7 +2850,7 @@ function wordExamples(node, { bankComing = false } = {}) {
   const seen = new Set();
   const everyday = [...banked].sort((a, b) => length(a) - length(b)).filter((ex) => !seen.has(text(ex)) && seen.add(text(ex)));
   // very short ones say little about the word: they stand after the sentences of an ordinary length
-  // and an everyday sentence stands before one from the news, a doubtful translation or a killing (ex.late)
+  // and an everyday sentence stands before one from the news or a sensitive event (ex.late)
   const late = (ex) => ex.late || 0;
   everyday.sort((a, b) => late(a) - late(b) || length(a) - length(b));
   const full = everyday.filter((ex) => length(ex) >= 9), brief = everyday.filter((ex) => length(ex) < 9);

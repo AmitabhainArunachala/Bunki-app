@@ -178,8 +178,8 @@
       "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
       "description": "Commercial/proprietary-safe datasets (Kanken levels, semantic links, examples). Never merged on disk with share_alike or copyleft pools.",
       "fileCount": 60,
-      "totalBytes": 46858496,
-      "poolSha256": "ef1baef0786ba4230494ad54092a5ed77dd3af8c25ecab5c2bb18d5872223b3d"
+      "totalBytes": 46955590,
+      "poolSha256": "4c4db451b78993b365e15c3436041c80d11271b4fa5477b6f3d84a4a59b0442d"
     },
     "share_alike": {
       "licence": "CC BY-SA 4.0 / CC BY-SA 3.0",
@@ -220,92 +220,92 @@
   "poolFileDigests": {
     "proprietary_safe": {
       "examples/ex-00.json": {
-        "bytes": 95973,
-        "sha256": "2036269e871539768c6d689308cb67ee5a8e3b7fa8495c1176551ef0908e415b"
+        "bytes": 96027,
+        "sha256": "666d577c1fadbe9bea53c3bce5a23bedd39e79db5414d667d8ef328046d11fa1"
       },
       "examples/ex-01.json": {
-        "bytes": 101264,
-        "sha256": "c83f461d313905e8e1d4bcecdf0bf9caa169684076706d6eeaf98ab70764facb"
+        "bytes": 101294,
+        "sha256": "76a7b0457f6566a0605bf7eb61bdbdcf213c9be3cf87148f141b1627c8626b0b"
       },
       "examples/ex-02.json": {
-        "bytes": 94584,
-        "sha256": "df3186361633ef4a4d25e2dac0f5a72c2069af7bae433620015fdbe770eec400"
+        "bytes": 94662,
+        "sha256": "04f5e92df224b711fec9f737b130afb54bbc2c52fc5d44fb0cd859ba31a5bc10"
       },
       "examples/ex-03.json": {
-        "bytes": 97115,
-        "sha256": "f1000f2b336e83670fefb0461af6d083da66de39fd11f3d2b20269bab410d6f5"
+        "bytes": 97169,
+        "sha256": "a5c3183fbdfba97332b175a0984ca70bb2361133162e0119fdb83f72a77c1ebd"
       },
       "examples/ex-04.json": {
-        "bytes": 92493,
-        "sha256": "b41ccc958428edbbce6fc78053a663e2dd1999f88ca9805b1705aaa160e6de29"
+        "bytes": 92565,
+        "sha256": "0fa5efec0d6ae64713e33a144a24a5c1d9d358c9b99db751ff3b2ea3f1071e23"
       },
       "examples/ex-05.json": {
-        "bytes": 106442,
-        "sha256": "74f13f660a3b10c52bcbc2845e4db4624906589f2bd8c2fb56939064804cc701"
+        "bytes": 106520,
+        "sha256": "1520d25effe3480793e4c58523a5c4fdf374adf817faa53e27ed1ba114a9ee3a"
       },
       "examples/ex-06.json": {
-        "bytes": 96080,
-        "sha256": "03ad9948fbe6fd00b70105f87de63c384bde8c9b91c1133526de32677e6a08b5"
+        "bytes": 96140,
+        "sha256": "92c560cca01194ea954222f1ce76c388d2b70f2c8eaccfb28753fc6d322d3fe6"
       },
       "examples/ex-07.json": {
-        "bytes": 93795,
-        "sha256": "304ece99e4051fdd4f88860815cd9cefc00620c8a61147439cf35d5e017b043c"
+        "bytes": 93860,
+        "sha256": "6c6665e5e33de9d55ab5655c863e34d7281493f92d8c8a7da1323ee65b65db4f"
       },
       "examples/ex-08.json": {
-        "bytes": 93319,
-        "sha256": "eca2b5b36929f0e3a87889577367ed7eae6a2ebfbc4a9ed391edadbacb1c77b4"
+        "bytes": 93397,
+        "sha256": "5f41be09dcdfe2bebdd24255c40a906d91d31192a830c371e438421460083f0b"
       },
       "examples/ex-09.json": {
-        "bytes": 96909,
-        "sha256": "49eda660ecfb9de10fe356524de576452890624bd24a6813538c1a2da3ec4594"
+        "bytes": 96939,
+        "sha256": "6887f17d3fa5711f3c6906f2257a108bea90f0940c72b4cd0d4b0b6705725568"
       },
       "examples/ex-10.json": {
-        "bytes": 95995,
-        "sha256": "7f0a59ca600598d539ec22b771ba20e2f7822be8812cc9ce5548c764d2651b6d"
+        "bytes": 96085,
+        "sha256": "61e94da29f7a1798b9308dfb065e7c101fad036a4ed2b9ec8cc0ec96141c0ac1"
       },
       "examples/ex-11.json": {
-        "bytes": 94570,
-        "sha256": "c07277459b78ca5086e6d74dcb6fd25ab9ef37a2f00cb610a5af4005f2b1acbb"
+        "bytes": 94654,
+        "sha256": "01aa9de511954664a7b86ce519474a12b3099da27033044157ebe68a72ca48f4"
       },
       "examples/ex-12.json": {
-        "bytes": 95906,
-        "sha256": "3eb3babeca5986f9eef629971b2a12a4976372ea8a46c356753dd49c63cb870d"
+        "bytes": 95978,
+        "sha256": "e8a3fa43dbfaa56d7bce539dfc5ace70c0ec9bb583ccf677c2193582d2e28d63"
       },
       "examples/ex-13.json": {
-        "bytes": 103133,
-        "sha256": "df7cd0bb39b71366a90bc0399526442c3c4410532c6b600dc93ca7f3e3d49b45"
+        "bytes": 103193,
+        "sha256": "674c99099867870272e078cbaf87f9e5c883ffab9fd28d9278c54c3eec49d716"
       },
       "examples/ex-14.json": {
-        "bytes": 96303,
-        "sha256": "ebf8ad221537b124e4b4b92c74bd7fda4f5f518778742b02dc87c79d986e0f5a"
+        "bytes": 96375,
+        "sha256": "d8604c76a51132c90bc4fec334f4b2641193d6c054e7861aadcd770ee1bd3639"
       },
       "examples/ex-15.json": {
-        "bytes": 94402,
-        "sha256": "0f78b2f7d9c890da2515a1755df81dff5f8b7db0aaa5b13c48442697e6d5e8a6"
+        "bytes": 94474,
+        "sha256": "f97674462cf94376ae9e1f8490906110db4ff6909f44257673e13e12a6b20e10"
       },
       "examples/manifest.json": {
         "bytes": 1865,
-        "sha256": "6a7a7a2db09c41de224fcfcfdfdd3163d68d817d69dc2371d1851f9e3649cbf3"
+        "sha256": "84c79c8116c8b298cf4fa7405b5af6fb0a77f04481fdc07dc951675df27334e2"
       },
       "examples/s-00.json": {
         "bytes": 550862,
         "sha256": "85aa610d89062536ec4052e6f167acd20d049f81aae2c28971c327bb736b808d"
       },
       "examples/s-01.json": {
-        "bytes": 690531,
-        "sha256": "ff85096ff78a07d2137b9915aaf584d22bfd00f73fcf0db0e92b31465bf86adf"
+        "bytes": 690535,
+        "sha256": "25818985d11cc7612f9f2f286a11366c4741eb7c5c9ad86612ddf27d4e009042"
       },
       "examples/s-02.json": {
-        "bytes": 764346,
-        "sha256": "4522897dab51918a4627ba83f5ab9656f43fdbef74ce8d911e7ae07a213f8e72"
+        "bytes": 764353,
+        "sha256": "0c85be3ed9b766277b80c64e23aac2aaf025f7142f8aa6d52ba1ebe88fb11356"
       },
       "examples/s-03.json": {
         "bytes": 828052,
-        "sha256": "1774b8e0b2121da06780f2538cb98bd0c69d6252e53be204785eed7f8867fe9e"
+        "sha256": "420b83368287ba0d3dbdb5abb0fb3a282817522afb6f7ffa3a9f8f36a1f1756d"
       },
       "examples/s-04.json": {
         "bytes": 880169,
-        "sha256": "ee92d33031c927a383932ac3bc53e2adb421eb8fec0b03abdd50943918577f3f"
+        "sha256": "fc787df9099da1c5afad3a478c5c8c789894be53114658748d7040991e056614"
       },
       "examples/s-05.json": {
         "bytes": 930990,
@@ -376,8 +376,8 @@
         "sha256": "e7341b09ab2e9370c603297596dd6d95dcc73ad476297b42469856ba4a44e3b1"
       },
       "examples/s-22.json": {
-        "bytes": 4094389,
-        "sha256": "371786b88dd6b2a47e724e290d3bc78616eaa5a61c4431c17b51c54f65dc1646"
+        "bytes": 4190423,
+        "sha256": "6c0fdca3243399c2504ecaeb4d8da2e018014eb900a45a512a6055743a3a281b"
       },
       "kanken.json": {
         "bytes": 68631,

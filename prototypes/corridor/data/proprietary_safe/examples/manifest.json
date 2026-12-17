@@ -50,12 +50,12 @@
  },
  "coverage": {
   "targets": 22934,
-  "with_4_plus": 10929,
-  "with_1_to_3": 4445,
+  "with_4_plus": 10937,
+  "with_1_to_3": 4437,
   "with_0": 7560,
   "indexed_forms": 40177,
   "matchable_forms": 113421,
-  "sentences": 45658,
+  "sentences": 45832,
   "note": "core-dictionary denominators; the index also carries deep-tier and variant forms — shelf sentences add runtime coverage on top; absence stays honest"
  },
  "joinedExamples": {

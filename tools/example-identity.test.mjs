@@ -14,6 +14,10 @@ const terms = new Set([
   '入る',
   'ならう',
   'とける',
+  '習う',
+  '下手',
+  '一日',
+  '緩い',
   '開く',
   '市場',
   '辛い',
@@ -118,10 +122,9 @@ for (let i = 0; i < manifest.sharding.sentenceShards; i++)
 for (const term of terms) {
   const examples = (ids[term] || []).flatMap((sid) => {
     const [ts, en, src, flag] = sentences[sid];
-    if (!en || flag === 'x') return [];
+    if (!en || flag === 'x' || flag === 'w') return [];
     const late =
-      Number(manifest.sources[src].name.startsWith('ja.wikinews')) +
-      (flag === 'g' ? 4 : flag === 'w' ? 2 : 0);
+      Number(manifest.sources[src].name.startsWith('ja.wikinews')) + (flag === 'g' ? 4 : 0);
     return [Object.freeze({ sid, en, tokens: ts.map(api.inflateExampleToken), late, bank: true })];
   });
   D.exampleBank.set(term, Object.freeze(examples));
@@ -381,5 +384,48 @@ test('a cached row cannot prove that the written form belongs only to that entry
   } finally {
     D.dictionaryIndex = saved;
     D.dictionaryCompleteForms = warmForms;
+  }
+});
+
+test('the restored examples stay attached to their own written form, sense and reading', () => {
+  for (const [w, r, seq, sid, evidence] of [
+    ['ならう', 'ならう', '1599680', 45784, '昨年の例'],
+    ['ならう', 'ならう', '1333070', 5181, '読み書き'],
+    ['開く', 'ひらく', '1202440', 45787, '写真展'],
+    ['開く', 'あく', '1586270', 45786, 'ドア'],
+    ['入る', 'いる', '1465580', 45802, '気に入る'],
+    ['入る', 'はいる', '1465590', 45828, '部屋'],
+    ['下手', 'したて', '1185190', 45710, '交渉'],
+    ['下手', 'へた', '1185200', 45825, '料理'],
+    ['一日', 'ついたち', '2225040', 45827, '休館日'],
+    ['辛い', 'つらい', '1365860', 45826, '別れる'],
+    ['市場', 'いちば', '1308300', 45829, '魚'],
+    ['市場', 'しじょう', '1308305', 45830, '海外'],
+  ]) {
+    const chosen = entry(w, r, seq);
+    const banked = api.bankExamplesFor(w, chosen);
+    const line = banked.find((row) => row.sid === sid);
+    assert(line, w + r + sid);
+    assert(
+      line.tokens
+        .map((t) => t.s)
+        .join('')
+        .includes(evidence),
+    );
+    const hits = line.tokens.filter((t) => matches(chosen, t));
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0].seq, seq);
+    assert.equal(hits[0].r, r);
+    for (const row of banked) {
+      assert(row.tokens.some((t) => matches(chosen, t)));
+      assert(!row.tokens.some((t) => t.b === w && t.seq && t.seq !== seq));
+    }
+  }
+  assert(!api.bankExamplesFor('ならう').some((ex) => ex.sid === 5181));
+  const loose = api.bankExamplesFor('緩い');
+  for (const sid of [2222, 3652, 6806, 9344]) {
+    const term = loose.find((ex) => ex.sid === sid)?.tokens.find((t) => t.b === '緩い');
+    assert.equal(term?.r, 'ゆるい');
+    assert.equal(term.f[0].r, 'ゆる');
   }
 });
