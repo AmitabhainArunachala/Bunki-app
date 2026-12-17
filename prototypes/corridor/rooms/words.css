@@ -1185,14 +1185,14 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .scale-thread { orde
 }
 
 /* ---- the lacquer block: the word, its sound, its facts, what you know of it ---- */
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(h2.headword, .voice-say[data-voice-say='entry-headword'], p.reading, p.entry-facts, p.depth-basis) {
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(h2.headword, .voice-say[data-voice-say='entry-headword'], p.reading, p.word-lead, p.entry-facts, p.depth-basis) {
   position: static;
   background: var(--color-lacquer);
   color: var(--color-lacquer-ink);
   box-shadow: none;
   text-shadow: none;
 }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(h2.headword, p.reading, p.entry-facts, p.depth-basis)::before { content: none; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(h2.headword, p.reading, p.word-lead, p.entry-facts, p.depth-basis)::before { content: none; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > h2.headword {
   grid-column: 1; order: 1;
   margin-top: var(--space-3);
@@ -1222,6 +1222,16 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.reading {
   font: 500 var(--type-reading)/1.5 var(--font-reading);
   letter-spacing: 0.08em;
   color: color-mix(in srgb, var(--color-lacquer-ink) 82%, transparent);
+}
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.word-lead {
+  order: 3;
+  padding: var(--space-1) var(--word-pad);
+  font: 500 var(--type-lead)/1.45 var(--font-ui);
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--color-lacquer-ink);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts {
   order: 4;
@@ -1473,7 +1483,7 @@ html:not(#\#):not(#\#):not(#\#) #sheet .kj-hero .kj-facts > .lens-door { margin-
 /* ---- below the block: one sheet of raised paper, as the kanji page's (.kj-book), ruled into sections ----
    Every part under the lacquer block is a grid item; each carries the paper and an inset made of a paper-coloured border,
    so the parts join into one sheet and their rows keep the page's own width. Sources stand on the ground below it. */
-html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :not(h2.headword, .voice-say, p.reading, p.entry-facts, p.depth-basis, .sheet-bar, .scale-thread, .entry-sources) {
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :not(h2.headword, .voice-say, p.reading, p.word-lead, p.entry-facts, p.depth-basis, .sheet-bar, .scale-thread, .entry-sources) {
   border-inline: var(--space-4) solid var(--tone-raised);
   background-color: var(--tone-raised);
   box-shadow: var(--stroke-hairline) 0 0 var(--color-line), calc(-1 * var(--stroke-hairline)) 0 0 var(--color-line);
