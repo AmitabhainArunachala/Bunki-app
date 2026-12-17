@@ -3,7 +3,7 @@ import * as grammar from '../../vendor/shared-study-engine/client/grammar/render
 import {createEmbeddedDictionaryStore,loadOfflineDictionary} from '../../vendor/shared-study-engine/client/app/dictionary-loader.mjs';
 import {prepareOfflineDictionary} from '../../vendor/shared-study-engine/client/player/dictionary.mjs';
 import {bindStudyPresentation,bindSharedStudyViewport,startWhenReady} from '../../shared-study-presentation.mjs';
-import {moduleForSharedDeck,sharedDictionaryBuild} from '../../shared-study-content.mjs';
+import {moduleForSharedDeck,readRestorableRevealedPending,sharedDictionaryBuild} from '../../shared-study-content.mjs';
 
 const root=document.querySelector('#app');
 const params=new URLSearchParams(location.search);
@@ -413,30 +413,23 @@ try {
     }
   } else if(['1','due','resume'].includes(params.get('start'))){
     const hasRestorableRevealedPending=()=>{
-      try {
-        const storage=window.nihongoAppearancePreferences==null?preferences:window.sessionStorage;
-        const learner=backend.learner||backend.status?.().learner;
-        const install=backend.installation||backend.status?.().installation;
-        if(!learner||!install)return false;
-        const raw=storage?.getItem?.(`nihongo.pregrade-attempt.v1:${learner}:${install}`);
-        if(!raw)return false;
-        const saved=JSON.parse(raw),a=saved?.attempt,proj=backend.readProjection();
-        const task=proj?.tasks?.[saved?.taskKey];
-        if(!saved||saved.v!==1||saved.revealed!==true||saved.practice!==false||saved.learnAhead!==false||
-          (saved.thinkMs!==null&&(!Number.isFinite(saved.thinkMs)||saved.thinkMs<0))||
-          !Number.isSafeInteger(saved.savedAt)||saved.savedAt>adapter.now()||!a||!task||
-          typeof a!=='object'||Array.isArray(a)||typeof a.id!=='string'||!a.id.trim()||
-          a.taskKey!==saved.taskKey||a.mode!=='scored'||a.module!==task.module||
-          a.contentRevision!==task.contentRevision||a.parent!==task.head||
-          a.learnAhead!==false||a.session!=null||
-          !Number.isSafeInteger(a.base)||a.base<0||a.base>proj.appliedSeq||
-          !a.hesitation||typeof a.hesitation!=='object'||Array.isArray(a.hesitation))return false;
-        if(!backend.queue().some(entry=>entry.taskKey===saved.taskKey))return false;
-        const restored=backend.restoreAttempt?.(a,{practice:false,learnAhead:false,taskKey:saved.taskKey,session:null});
-        return Boolean(restored&&restored.id===a.id&&restored.base===a.base);
-      } catch { return false; }
+      const storage=window.nihongoAppearancePreferences==null?preferences:window.sessionStorage;
+      const learner=backend.learner||adapter.identity?.learner;
+      const installation=backend.installation||adapter.identity?.installation;
+      if(!learner||!installation||typeof adapter.dayAllowance!=='function')return false;
+      return Boolean(readRestorableRevealedPending({
+        storage,
+        key:`nihongo.pregrade-attempt.v1:${learner}:${installation}`,
+        backend,
+        projection:backend.readProjection(),
+        learner,
+        installation,
+        at:adapter.now(),
+        dayAllowance:adapter.dayAllowance,
+      }));
     };
     disposeStart=startWhenReady({app,root,module:initialModule,
+      preferStudyAll:()=>hasRestorableRevealedPending(),
       // A door that promised reviews or resuming an unfinished card never opens on a brand-new card.
       ready:()=>{
         const mode=params.get('start');

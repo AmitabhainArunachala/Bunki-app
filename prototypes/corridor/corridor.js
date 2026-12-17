@@ -30642,7 +30642,10 @@ function renderReview(main) {
     const lockedHere = rv.promptItemKey === itemKey && rv.promptMode;
     if (lockedHere && rv.promptMode === 'cloze' && rv.clozeSnapshot) {
       cloze = rv.clozeSnapshot;
-      if (!rv.revealed && !safeCloze(cloze)) clozeWithheld = true;
+      if (!rv.revealed && !safeCloze(cloze)) {
+        clozeWithheld = true;
+        cloze = null;
+      }
       faceSettled = true;
     } else if (lockedHere && rv.promptMode === 'word') {
       cloze = null;
@@ -30656,6 +30659,7 @@ function renderReview(main) {
       const inSentence = (S.srs[itemKey]?.reps || 0) % 2 === 1;
       if (!cloze && inSentence) {
         cloze = findExamples(item.id, 4, null, matches).find(safeCloze) || null;
+        if (cloze) clozeWithheld = false;
       }
       faceSettled = !!cloze || (!takenContextPending(item) && (!inSentence || exampleSearchSettled(item.id)));
       if (faceSettled && !S.focus) {
@@ -32850,16 +32854,23 @@ function renderProbe(main) {
   // the reading is the question: before it is shown the ear reads nothing on this face (it has no control of its own)
   if (!pr.revealed) face.dataset.cardFace = 'question';
   face.append(el('div', 'review-front', it.w));
-  const context = findExamples(it.w, 1)[0];
+  const probeAnswer = it.r ? { status: 'available', head: it.w, reading: it.r, source: 'core' } : null;
+  const probeMatcher = probeAnswer ? reviewTokenMatcher(it.w, probeAnswer) : null;
+  const probeMatches = (token) => Boolean(token && (probeMatcher?.(token) || token.b === it.w || token.s === it.w));
+  const probeAnswers = it.r ? [it.r] : [];
+  const context = pr.revealed
+    ? findExamples(it.w, 1, null, probeMatches)[0]
+    : findExamples(it.w, 4, null, probeMatches).find((ex) => !planSafeClozePrompt(ex.tokens, probeMatches, probeAnswers, { blankTarget: false }).withhold) || null;
   if (context) {
     const line = el('p', 'probe-context');
     // full ladder on the neighbours; the probed word itself stays sealed —
     // its reading is the question, and afterward it lives on the answer face
     renderSentenceTokens(line, context.tokens, {
       targetId: it.w,
+      matches: probeMatches,
       contextId: context.passage || 'bank',
       hideReadingAnnotations: !pr.revealed,
-      answerReadings: it.r ? [it.r] : [],
+      answerReadings: probeAnswers,
     });
     if (line.dataset.clozeWithheld !== '1') {
       if (pr.revealed) line.append(sentenceDoor(context, it.w));
@@ -33318,7 +33329,7 @@ function renderSentenceTokens(container, tokens, opts = {}) {
   const clozeGuard = useClozeGuard
     ? planSafeClozePrompt(
       tokens,
-      (token) => (opts.matches ? opts.matches(token) : Boolean(target && token.b === target)),
+      (token) => (opts.matches ? opts.matches(token) : Boolean(target && (token.b === target || (!token.b && token.s === target)))),
       opts.answerReadings || [],
       { blankTarget: !opts.hideReadingAnnotations },
     )

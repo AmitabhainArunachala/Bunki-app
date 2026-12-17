@@ -1,7 +1,7 @@
 /** Host adapters only. The generated canonical distribution owns all scheduling,
  * admission, event construction, history replay, budget and durable store logic. */
 import {createLocalIntentJournal,createStudyEngine,studyDayAllowance} from './vendor/shared-study-engine/client/engine.mjs';
-import {isSharedDeck,moduleForSharedDeck} from './shared-study-content.mjs';
+import {isSharedDeck,moduleForSharedDeck,readRestorableRevealedPending} from './shared-study-content.mjs';
 
 export {isSharedStudyMode} from './shared-study-content.mjs';
 
@@ -153,23 +153,15 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
   const inDeck = (entry,deckId) => deckId === 'shared-grammar' ? entry.module === 'grammar'
     : entry.player?.deckId ? entry.player.deckId === deckId
     : Boolean(entry.manual && entry.module === 'kotoba' && deckId === 'kotoba-master');
-  function readRestorableRevealedPending(p, at) {
-    if (!resolvedIntentStorage?.getItem || typeof backend.restoreAttempt !== 'function') return null;
-    try {
-      const raw = resolvedIntentStorage.getItem(`bunki-shared-study:appearance:nihongo.pregrade-attempt.v1:${learner}:${installation}`);
-      const s = raw ? JSON.parse(raw) : null, a = s?.attempt, t = p?.tasks?.[s?.taskKey];
-      if (!s || s.v !== 1 || s.revealed !== true || s.practice !== false || s.learnAhead !== false ||
-          (s.thinkMs !== null && (!Number.isFinite(s.thinkMs) || s.thinkMs < 0)) || !Number.isSafeInteger(s.savedAt) || s.savedAt > at ||
-          !a || !t || typeof a !== 'object' || Array.isArray(a) || typeof a.id !== 'string' || !a.id.trim() || a.taskKey !== s.taskKey ||
-          a.mode !== 'scored' || a.module !== t.module || a.contentRevision !== t.contentRevision || a.parent !== t.head || a.learnAhead !== false ||
-          a.session != null || !Number.isSafeInteger(a.base) || a.base < 0 || a.base > p.appliedSeq || !a.hesitation || typeof a.hesitation !== 'object' ||
-          Array.isArray(a.hesitation) || !backend.queue().some(e => e.taskKey === s.taskKey)) return null;
-      const r = backend.restoreAttempt(a, { practice: false, learnAhead: false, taskKey: s.taskKey, session: null });
-      return r && r.id === a.id && r.base === a.base ? s : null;
-    } catch { return null; }
-  }
+  const readPending = (projection, at) => readRestorableRevealedPending({
+    storage: resolvedIntentStorage,
+    key: `bunki-shared-study:appearance:nihongo.pregrade-attempt.v1:${learner}:${installation}`,
+    backend, projection, learner, installation, at,
+    dayAllowance: (ms) => studyDayAllowance(projection, ms),
+  });
   function supported(deckId) { if (!isSharedDeck(deckId) && deckId !== 'shared-grammar') throw Error('unmapped-shared-contract'); }
   return Object.freeze({engine,store,backend,intentJournal:activeIntentJournal,catalog:content.catalog,identity:Object.freeze({...identity}),platform,now,
+    dayAllowance: (ms = now()) => studyDayAllowance(backend.readProjection(), ms),
     entry:key=>liveEntry(key),
     entries(deckId) { supported(deckId); return liveCatalog().filter(entry=>inDeck(entry,deckId)); },
     sitting(deckId,options={}) { supported(deckId); return backend.sitting({module:moduleForSharedDeck(deckId),...options}); },
@@ -189,7 +181,7 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
       let lastReviewedAt = 0;
       for (const rv of projection.reviews) { const e = liveEntry(rv.taskKey); if (e && !rv.undoneAt && inDeck(e, deckId)) lastReviewedAt = Math.max(lastReviewedAt, rv.at); }
       const everyDue = backend.queue().filter(e => projection.introductions[e.taskKey]).length;
-      const pending = readRestorableRevealedPending(projection, at), pe = pending ? liveEntry(pending.taskKey) : null;
+      const pending = readPending(projection, at), pe = pending ? liveEntry(pending.taskKey) : null;
       const pendingAttemptAt = pe && inDeck(pe, deckId) ? pending.savedAt : 0;
       return {lastReviewedAt,pendingAttemptAt,due,everyDue,fresh,total:due+fresh,words:new Set(all.map(e=>e.noteGuid)).size,
         begun:new Set(all.filter(e=>projection.introductions[e.taskKey]).map(e=>e.noteGuid)).size,authority:'shared-v4'};

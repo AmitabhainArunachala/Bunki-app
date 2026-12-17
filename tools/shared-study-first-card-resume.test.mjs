@@ -13,6 +13,7 @@ import {
   createBunkiStudyAdapter,
   createBunkiAttempt,
 } from '../prototypes/corridor/study-engine-adapter.mjs';
+import { startWhenReady } from '../prototypes/corridor/shared-study-presentation.mjs';
 import {
   createMemoryAdapter,
   dayBounds,
@@ -311,10 +312,129 @@ test('unrevealed, practice, future-timestamp, or impossible-base pending slots a
   }
 });
 
-test('shared-mount forwards resume and shared-frame guards start=resume against stale slots', () => {
+test('midnight rollover rejects first-ever unintroduced card at 00:01 while preserving due card <=5m with valid reviewContext', async () => {
+  // 2026-12-17 23:59:00 Asia/Tokyo = 2026-12-17T14:59:00.000Z
+  const beforeMidnight = Date.parse('2026-12-17T14:59:00.000Z');
+  const { adapter, intentStorage, pregradeKey, advanceNow, getNow } = await createPairedHarness(beforeMidnight);
+  const n2Entry = selected.find((e) => e.module === 'n2');
+  const firstEverAttempt = adapter.begin(n2Entry.taskKey);
+  const prevDay = adapter.dayAllowance(getNow());
+  intentStorage.setItem(
+    pregradeKey,
+    JSON.stringify({
+      v: 1,
+      taskKey: n2Entry.taskKey,
+      attempt: firstEverAttempt,
+      revealed: true,
+      thinkMs: 800,
+      practice: false,
+      learnAhead: false,
+      savedAt: getNow(),
+      reviewContext: {
+        learner: adapter.identity.learner,
+        installation: adapter.identity.installation,
+        timezone: prevDay.timezone,
+        day: prevDay.day,
+      },
+    }),
+  );
+  // Same day (23:59 JST): valid!
+  assert.equal((await adapter.summary('n2')).pendingAttemptAt, beforeMidnight);
+  // Advance 2 minutes across Asia/Tokyo midnight to 00:01 JST: brand-new unintroduced card MUST NOT carry!
+  advanceNow(2 * 60 * 1000);
+  assert.equal(
+    (await adapter.summary('n2')).pendingAttemptAt,
+    0,
+    'unintroduced first-ever card saved at 23:59 must be rejected after learner midnight (matching Study app.mjs:1310)',
+  );
+
+  // Now verify an already-introduced DUE card saved at 23:59 JST DOES carry at 00:01 JST (<= 5 min),
+  // and expires after 5 minutes (00:04:01 JST) or with mismatched reviewContext.
+  const startDay2 = Date.parse('2026-12-18T14:00:00.000Z'); // 23:00 JST
+  const dueHarness = await createPairedHarness(startDay2);
+  const dueEntry = selected.find((e) => e.module === 'n2');
+  const graded = createBunkiAttempt(dueHarness.adapter, dueEntry.taskKey);
+  graded.reveal(500);
+  await graded.grade(1); // Again -> becomes due again in ~1 min
+  dueHarness.advanceNow(59 * 60 * 1000); // 23:59 JST — now introduced & due!
+  const dueSavedAt = dueHarness.getNow();
+  const dueDay = dueHarness.adapter.dayAllowance(dueSavedAt);
+  const dueAttempt = dueHarness.adapter.begin(dueEntry.taskKey);
+  const dueRecord = {
+    v: 1,
+    taskKey: dueEntry.taskKey,
+    attempt: dueAttempt,
+    revealed: true,
+    thinkMs: 450,
+    practice: false,
+    learnAhead: false,
+    savedAt: dueSavedAt,
+    reviewContext: {
+      learner: dueHarness.adapter.identity.learner,
+      installation: dueHarness.adapter.identity.installation,
+      timezone: dueDay.timezone,
+      day: dueDay.day,
+    },
+  };
+  dueHarness.intentStorage.setItem(dueHarness.pregradeKey, JSON.stringify(dueRecord));
+  // Advance 2 min -> 00:01 JST (within 300s midnight bridge) -> ACCEPTED with exact attempt identity!
+  dueHarness.advanceNow(2 * 60 * 1000);
+  assert.equal((await dueHarness.adapter.summary('n2')).pendingAttemptAt, dueSavedAt);
+  // Wrong reviewContext.day -> REJECTED!
+  dueHarness.intentStorage.setItem(
+    dueHarness.pregradeKey,
+    JSON.stringify({ ...dueRecord, reviewContext: { ...dueRecord.reviewContext, day: '2026-01-01' } }),
+  );
+  assert.equal((await dueHarness.adapter.summary('n2')).pendingAttemptAt, 0);
+  // Restore valid reviewContext, advance past 300s bridge (total 301s after 23:59) -> REJECTED!
+  dueHarness.intentStorage.setItem(dueHarness.pregradeKey, JSON.stringify(dueRecord));
+  dueHarness.advanceNow(181 * 1000);
+  assert.equal((await dueHarness.adapter.summary('n2')).pendingAttemptAt, 0);
+});
+
+test('backlog day (51+ due cards): startWhenReady prefers [data-study-all] when resuming a revealed pending attempt, avoiding 50-card custom session', () => {
+  const clicks = [];
+  const makeRoot = ({ hasStudyAll }) => {
+    const startBtn = { disabled: false, click: () => clicks.push('start') };
+    const allBtn = { disabled: false, click: () => clicks.push('study-all') };
+    const win = {
+      MutationObserver: class {
+        observe() {}
+        disconnect() {}
+      },
+      setTimeout: () => 1,
+      clearTimeout: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    const doc = { visibilityState: 'visible', defaultView: win, addEventListener: () => {}, removeEventListener: () => {} };
+    return {
+      isConnected: true,
+      ownerDocument: doc,
+      querySelector(sel) {
+        if (sel === '[data-start]') return startBtn;
+        if (sel === '[data-study-all]:not(:disabled)') return hasStudyAll ? allBtn : null;
+        return null;
+      },
+    };
+  };
+  const app = { read: () => ({ screen: 'today', current: null, pendingIntent: null, practiceOnceOpen: false, module: 'n2' }) };
+
+  // With backlog ([data-study-all] present) + revealed pending attempt -> clicks [data-study-all] (beginToday(null))
+  startWhenReady({ app, root: makeRoot({ hasStudyAll: true }), module: 'n2', ready: () => true, preferStudyAll: () => true });
+  // With backlog + NO pending attempt -> clicks [data-start] (ordinary 50-card backlog offer)
+  startWhenReady({ app, root: makeRoot({ hasStudyAll: true }), module: 'n2', ready: () => true, preferStudyAll: () => false });
+  // Without backlog + revealed pending attempt -> falls back to [data-start]
+  startWhenReady({ app, root: makeRoot({ hasStudyAll: false }), module: 'n2', ready: () => true, preferStudyAll: () => true });
+  assert.deepEqual(clicks, ['study-all', 'start', 'start']);
+});
+
+test('shared-mount forwards resume and shared-frame guards start=resume with shared midnight/backlog validator', () => {
   const mountSrc = readFileSync(new URL('decks/player/shared-mount.mjs', root), 'utf8');
   const frameSrc = readFileSync(new URL('decks/player/shared-frame.mjs', root), 'utf8');
   assert.ok(mountSrc.includes("autoStart==='resume'?'resume'"));
   assert.ok(frameSrc.includes("['1','due','resume'].includes(params.get('start'))"));
+  assert.ok(frameSrc.includes('readRestorableRevealedPending('));
+  assert.ok(frameSrc.includes('preferStudyAll:()=>hasRestorableRevealedPending()'));
   assert.ok(frameSrc.includes("if(mode==='resume')return hasRestorableRevealedPending()"));
 });

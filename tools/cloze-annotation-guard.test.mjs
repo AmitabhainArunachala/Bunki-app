@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import process from 'node:process';
+import { URL } from 'node:url';
 import vm from 'node:vm';
 
 import { corridorDeclarations } from './corridor-declarations.mjs';
@@ -285,18 +287,53 @@ test('planSafeClozePrompt withholds all defensive leak patterns without mutating
     ['lenticular bracket with equals 2-kana', [{ s: '海', r: 'うみ' }, { s: '【うみ=sea】' }], ['うみ']],
     ['lenticular bracket with equals 1-kana', [{ s: '木', r: 'き' }, { s: '【き=tree】' }], ['き']],
     ['combining dakuten in lenticular', [{ s: '新聞', r: 'しんぶん' }, { s: '【しんふ\u3099ん】' }], ['しんぶん']],
+    ['reading after label inside lenticular (1-kana)', [{ s: '木', r: 'き' }, { s: '【読みはきです】' }, { s: 'を' }], ['き']],
+    ['variation selector U+FE0F inside reading', [{ s: '新聞', r: 'しんぶん' }, { s: '（しん\uFE0Fぶん）' }, { s: 'を' }], ['しんぶん']],
+    ['combining grapheme joiner U+034F inside reading', [{ s: '新聞', r: 'しんぶん' }, { s: '（しん\u034Fぶん）' }, { s: 'を' }], ['しんぶん']],
     ['digit compound reading bracket', [{ s: '2026', r: '' }, { s: '年', r: 'ねん' }, { s: '大会', r: 'たいかい' }, { s: '（2026ねんたいかい）', r: '' }], ['ねん']],
     ['asymmetric long vowel ー leak', [{ s: '東京', r: 'とうきょう' }, { s: '【トーキョー】' }], ['とうきょう']],
     ['hidden unread kanji near kana note', [{ s: '難読', r: '' }, { s: '（なんどく）' }], []],
+    ['unbracketed equals reading marker (2-kana)', [{ s: '新聞', r: 'しんぶん' }, { s: '＝読みはしんぶんです。' }], ['しんぶん']],
+    ['unbracketed equals reading marker (1-kana)', [{ s: '木', r: 'き' }, { s: '＝読みはきです。' }], ['き']],
+    ['unbracketed colon reading marker (1-kana)', [{ s: '木', r: 'き' }, { s: '：読みはきです。' }], ['き']],
+    ['white lenticular bracket reading marker', [{ s: '木', r: 'き' }, { s: '〖読みはきです〗は太い。' }], ['き']],
+    ['curly quote reading marker', [{ s: '木', r: 'き' }, { s: '“読みはきです”は太い。' }], ['き']],
+    ['long quote (>16 chars) with explicit reading marker', [{ s: '木', r: 'き' }, { s: '「これは小学校で学ぶ漢字で読みはきです」だ。' }], ['き']],
+    ['contiguous kana segments after label with comma', [{ s: '新聞', r: 'しんぶん' }, { s: '（音読み：しん、ぶん）を読む。' }], ['しんぶん']],
+    ['contiguous kana segments after label with slash', [{ s: '新聞', r: 'しんぶん' }, { s: '【音読み：しん／ぶん】を読む。' }], ['しんぶん']],
+    ['unbracketed equals bare kana + copula', [{ s: '木', r: 'き' }, { s: '＝きです。' }], ['き']],
+    ['unbracketed equals reading marker + split kana', [{ s: '新聞', r: 'しんぶん' }, { s: '＝音読みはしん、ぶんです。' }], ['しんぶん']],
+    ['trailing reading verb と読む in long quote', [{ s: '新聞', r: 'しんぶん' }, { s: '「この漢字は昔からしんぶんと読むのだ」' }], ['しんぶん']],
+    ['word starting with は after 読みは (花/はな)', [{ s: '花', r: 'はな' }, { s: '：読みははなです。' }], ['はな']],
+    ['ZWSP inside reading marker word', [{ s: '木', r: 'き' }, { s: '：読\u200Bみはきです。' }], ['き']],
   ];
   for (const [label, tokens, answers] of mustWithhold) {
     const mask = tokens.map((_t, i) => (label.includes('digit') ? i === 1 : i === 0));
     const snapshot = tokens.map((t) => t.s);
     const plan = planSafeClozePrompt(tokens, mask, answers);
+    const probePlan = planSafeClozePrompt(tokens, mask, answers, { blankTarget: false });
     assert.equal(plan.withhold, true, `Expected WITHHOLD for ${label}, got ${renderCells(plan.cells)}`);
+    assert.equal(probePlan.withhold, true, `Expected reading-probe WITHHOLD for ${label}`);
     assert.equal(plan.cells, null);
     assert.deepEqual(tokens.map((t) => t.s), snapshot, `Original text must never mutate (${label})`);
     assert.equal(buildSafeLearnParts(tokens, mask, answers), null, `Learn must also withhold (${label})`);
+  }
+
+  // Ordinary prose controls: never blanket-match 1-kana readings inside unrelated prose or verb stems.
+  const mustAllow = [
+    ['ordinary verb stem 読み始めた', [{ s: '木', b: '木', r: 'き' }, { s: 'の下で本を読み始めた。' }], ['き'], '＿＿＿の下で本を読み始めた。'],
+    ['ordinary verb stem 読みきった', [{ s: '木', b: '木', r: 'き' }, { s: 'の下で手紙を読みきった。' }], ['き'], '＿＿＿の下で手紙を読みきった。'],
+    ['ordinary prose after colon', [{ s: '木', b: '木', r: 'き' }, { s: '：きれいな森だ。' }], ['き'], '＿＿＿：きれいな森だ。'],
+    ['ordinary parenthetical with kanji', [{ s: '木', b: '木', r: 'き' }, { s: 'に近づき（気がつけば）顔を上げた。' }], ['き'], '＿＿＿に近づき（気がつけば）顔を上げた。'],
+    ['long dialogue (>16 chars) without reading marker', [{ s: '木', b: '木', r: 'き' }, { s: '「きのう、森の奥で大きな声を聞いた。」と言った。' }], ['き'], '＿＿＿「きのう、森の奥で大きな声を聞いた。」と言った。'],
+    ['long quote (>16 chars) with 読み方 + きれい', [{ s: '木', b: '木', r: 'き' }, { s: 'の前で「あの人の読み方がとてもきれいだと思う」と言った。' }], ['き'], '＿＿＿の前で「あの人の読み方がとてもきれいだと思う」と言った。'],
+  ];
+  for (const [label, tokens, answers, expected] of mustAllow) {
+    const plan = planSafeClozePrompt(tokens, [true, false], answers);
+    const probePlan = planSafeClozePrompt(tokens, [true, false], answers, { blankTarget: false });
+    assert.equal(plan.withhold, false, `Unexpected WITHHOLD for ${label}`);
+    assert.equal(probePlan.withhold, false, `Unexpected reading-probe WITHHOLD for ${label}`);
+    assert.equal(renderCells(plan.cells), expected);
   }
 });
 
@@ -391,4 +428,55 @@ test('wired corridor.js Review, Learn, reading probe, and voice-layer guard all 
   const learn2 = wired2.context.learnStageFace([item2]);
   assert.equal(learn2.parts, undefined);
   assert.equal(learn2.label, '年');
+
+  // 3. Reading probe printed in kana ({ s: 'がっこう', b: '学校', r: 'がっこう', c: true }) and lookup variant lacking exact b must withhold.
+  const kanaProbeTokens = [
+    { s: 'がっこう', b: '学校', r: 'がっこう', c: true },
+    { s: 'へ行く。', b: '行く', r: 'いく', c: false },
+  ];
+  const kanaProbePlan = planSafeClozePrompt(kanaProbeTokens, [true, false], ['がっこう'], { blankTarget: false });
+  assert.equal(kanaProbePlan.withhold, true, 'reading probe printing target in kana must withhold');
+  const kanaProbeNode = new FakeNode('', 1, 'probe-context');
+  context.renderSentenceTokens(kanaProbeNode, kanaProbeTokens, {
+    targetId: '学校',
+    hideReadingAnnotations: true,
+    answerReadings: ['がっこう'],
+  });
+  assert.equal(kanaProbeNode.dataset.clozeWithheld, '1');
+  assert.equal(kanaProbeNode.textContent, '');
+
+  // Lookup variant without exact b: matching via surface keeps safe kanji and suppresses owned reading, while unmatched/kana-only variant withholds.
+  const noBaseSafe = [
+    { s: '学校', r: 'がっこう', c: true },
+    { s: '（がっこう）', r: '', c: false },
+    { s: 'へ行く。', r: '', c: false },
+  ];
+  const noBaseProbeNode = new FakeNode('', 1, 'probe-context');
+  context.renderSentenceTokens(noBaseProbeNode, noBaseSafe, {
+    targetId: '学校',
+    hideReadingAnnotations: true,
+    answerReadings: ['がっこう'],
+  });
+  assert.equal(noBaseProbeNode.dataset.clozeWithheld, undefined);
+  assert.equal(noBaseProbeNode.textContent, '学校へ行く。');
+
+  const unmatchedVariant = [
+    { s: '子ども', r: 'こども', c: true },
+    { s: '（こども）', r: '', c: false },
+    { s: 'が遊ぶ。', r: '', c: false },
+  ];
+  const unmatchedProbePlan = planSafeClozePrompt(unmatchedVariant, [false, false, false], ['こども'], { blankTarget: false });
+  assert.equal(unmatchedProbePlan.withhold, true, 'zero matched targets in reading probe must withhold');
+
+  // 4. Odd repetition fallback in corridor.js: when takenContext is unsafe and findExamples provides a safe cloze,
+  // clozeWithheld must reset to false so first draw and subsequent redraw both render the safe cloze consistently.
+  const corridorSrc = readFileSync(new URL('../prototypes/corridor/corridor.js', import.meta.url), 'utf8');
+  assert.match(
+    corridorSrc,
+    /if \(!cloze && inSentence\) \{\s*cloze = findExamples\(item\.id, 4, null, matches\)\.find\(safeCloze\) \|\| null;\s*if \(cloze\) clozeWithheld = false;\s*\}/u,
+  );
+  assert.match(
+    corridorSrc,
+    /if \(!rv\.revealed && !safeCloze\(cloze\)\) \{\s*clozeWithheld = true;\s*cloze = null;\s*\}/u,
+  );
 });
