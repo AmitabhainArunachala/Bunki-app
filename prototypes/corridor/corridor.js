@@ -21183,6 +21183,7 @@ function createAssessmentRoom() {
     followup: attemptId => S.assessmentLearning?.followups.find(row => row.attemptId === attemptId),
     // null until the item's assistance is durable; the view never reads a key before
     explanation: (attemptId, itemId) => assessmentV2Module.selectAssessmentExplanationV2(S.assessmentLibraryV2, attemptId, itemId),
+    listedReading: (form, item, response, witness) => assessmentV2Module.assessmentListedReading(form, item, response, witness),
     independence: selected => assessmentV2Module.assessmentIndependenceV2(selected),
     removableAdditions: followup => {
       const current = S.taken.filter(row => row.assessmentRef?.followupId === followup.id);

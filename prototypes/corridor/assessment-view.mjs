@@ -1155,20 +1155,22 @@ export function createAssessmentView(host) {
     }
     whyOpenItemId = itemId; focusAfterRender = '#exam-why-title'; refresh();
   }
-  function appendReadingContrast(sheet, selected, item, explanation) {
+  function appendReadingContrast(sheet, selected, item, explanation, variant) {
     const contrast = assessmentReadingContrast(selected, item, explanation);
     if (!contrast) return;
     const { term, from, to, beat, example } = contrast;
-    const line = node('p', 'exam-reading-change');
-    const left = node('span', 'exam-reading-before', from); left.lang = 'ja';
-    const right = node('strong', 'exam-reading-after', to); right.lang = 'ja';
-    const label = beat
-      ? tx(`この文の「${term}」の${beat}拍目`, `${term} here · beat ${beat}`)
-      : tx(`この文の「${term}」`, `${term} here`);
-    const hint = node('span', 'exam-reading-position', label);
-    const change = node('span', 'exam-reading-difference');
-    change.append(left, document.createTextNode(' → '), right);
-    line.append(hint, change); sheet.append(line);
+    if (!variant) {
+      const line = node('p', 'exam-reading-change');
+      const left = node('span', 'exam-reading-before', from); left.lang = 'ja';
+      const right = node('strong', 'exam-reading-after', to); right.lang = 'ja';
+      const label = beat
+        ? tx(`この文の「${term}」の${beat}拍目`, `${term} here · beat ${beat}`)
+        : tx(`この文の「${term}」`, `${term} here`);
+      const hint = node('span', 'exam-reading-position', label);
+      const change = node('span', 'exam-reading-difference');
+      change.append(left, document.createTextNode(' → '), right);
+      line.append(hint, change); sheet.append(line);
+    }
     if (!example || typeof document.createElement('dialog').showModal !== 'function') return;
 
     // The prompt is a separate, opaque surface. No option labels, readings, source title,
@@ -1192,7 +1194,8 @@ export function createAssessmentView(host) {
       const compare = button(tx('読みを確かめる', 'Compare the reading'), null, () => {
         if (!dialog.open || !compare.isConnected) return;
         if (!current()) { dismiss(); return; }
-        const reading = node('p', 'exam-reading-key', `${term}　${example.reading}`);
+        const reading = node('p', 'exam-reading-key', (variant ? tx('本文の読み　', 'Reading in this text · ') : '') +
+          term + "　" + example.reading);
         reading.lang = 'ja'; reading.tabIndex = -1;
         const source = node('p', 'exam-reading-source', tx('出典　', 'From '));
         const name = node('span', '', example.title); name.lang = 'ja'; source.append(name);
@@ -1217,6 +1220,25 @@ export function createAssessmentView(host) {
     door.setAttribute('aria-haspopup', 'dialog');
     sheet.append(door);
   }
+  // Called only with a controller-authorized explanation or terminal result.
+  function listedReading(form, question, response, keyText) {
+    if (form.provenance?.kind !== 'original-ai' || form.rights?.display?.status !== 'allowed' ||
+        question.provenance?.kind !== 'original-ai' || question.rights?.display?.status !== 'allowed' ||
+        question.skill !== 'vocabulary' || question.task !== 'kanji-reading' ||
+        question.response?.kind !== 'selected' || response?.kind !== 'selected') return null;
+    if (question.subjects?.length !== 1 || !question.subjects[0]?.startsWith('word:')) return null;
+    const reading = question.response.options.find(entry => entry.id === response.optionId)?.text;
+    const witness = { term: question.subjects[0].slice(5), reading, key: keyText };
+    return host.listedReading?.(form, question, response, witness) ? witness : null;
+  }
+  function readingNote({term, reading, key}) {
+    return node('p', 'exam-listed-reading', tx(
+      `「${term}」には「${reading}」という読みもあります。この問題では「${key}」が正解として指定されています。`,
+      `The dictionary also lists ${reading} for ${term}. This question scores against ${key}.`));
+  }
+  function paperAnswerLabel(variant) {
+    return variant ? tx('この問題の指定', 'Paper key') : tx('正解', 'Correct answer');
+  }
   function renderWhySheet(main, explanation, selected, question) {
     const sheet = node('section', 'exam-why-sheet'); sheet.id = 'exam-why-sheet';
     sheet.setAttribute('role', 'region'); sheet.setAttribute('aria-labelledby', 'exam-why-title');
@@ -1224,21 +1246,28 @@ export function createAssessmentView(host) {
     const rule = node('p', 'exam-rationale');
     appendText(rule, explanation.rule || tx('この問題の解説はまだありません。', 'No explanation has been written for this question yet.'), selected, question.id, 'explanation');
     if (explanation.rule) rule.lang = 'ja';
-    const verdict = node('p', 'exam-why-verdict', explanation.verdict === 'correct' ? tx('正解。', 'Correct.') : tx('不正解。', 'Incorrect.'));
+    const mark = selected.attempt.answers.find(row => row.item.id === question.id);
+    const variant = explanation.verdict === 'incorrect' && explanation.itemId === question.id &&
+      explanation.itemRevisionId === question.revisionId && mark?.assistance?.kind === 'explanation' &&
+      mark.response?.optionId === explanation.chosen.optionId && mark.assistance.response?.optionId === explanation.chosen.optionId &&
+      explanation.chosen.text === question.response.options.find(row => row.id === explanation.chosen.optionId)?.text &&
+      listedReading(selected.form, question, mark.response, explanation.key.text);
+    const verdict = node('p', 'exam-why-verdict', variant ? tx('採点上は不正解です。', 'Marked incorrect by this key.')
+      : explanation.verdict === 'correct' ? tx('正解。', 'Correct.') : tx('不正解。', 'Incorrect.'));
     verdict.dataset.verdict = explanation.verdict;
     const chosen = node('p', '', `${tx('あなたの回答', 'Your answer')}: `);
     appendText(chosen, explanation.chosen.text, selected, question.id, 'choice');
-    const key = node('p', '', `${tx('正解', 'Correct answer')}: `);
+    const key = node('p', '', `${paperAnswerLabel(variant)}: `);
     appendText(key, explanation.key.text, selected, question.id, 'choice');
     sheet.append(title, verdict, chosen, key);
+    if (variant) sheet.append(readingNote(variant));
     sheet.append(rule);
-    appendReadingContrast(sheet, selected, question, explanation);
+    appendReadingContrast(sheet, selected, question, explanation, variant);
     sheet.append(node('p', 'exam-why-absent', tx('ほかの選択肢には解説がありません。', 'No explanation is available for the other choices.')));
     sheet.append(button(tx('閉じる', 'Close'), 'exam-why-close', closeWhy));
     sheet.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); closeWhy(); } });
     main.append(sheet);
   }
-  // Untimed practice only, after a committed selected answer. Timed attempts get no door at all.
   function renderWhy(main, selected, question, answer) {
     if (selected.attempt.mode !== 'practice' || question.response.kind !== 'selected' ||
         (!answer.assistance && answer.response.kind !== 'selected')) return;
@@ -1607,7 +1636,12 @@ export function createAssessmentView(host) {
       const followup = host.followup(attempt.attemptId);
       if (followup) {
         const missed = followup.evidence.filter(row => row.outcome === 'incorrect').length;
-        main.append(node('p', 'exam-bookmark-note', tx(
+        const listed = followup.evidence.filter(row => row.outcome === 'incorrect' &&
+          host.listedReading?.(followup.form, row.item, row.response)).length;
+        if (listed) main.append(node('p', 'exam-bookmark-note', tx(
+          `採点の指定と異なる回答は${missed}件で、そのうち辞書に載っている別の読みは${listed}件です。`,
+          `Responses that differed from the key · ${missed}. Other dictionary readings among them · ${listed}.`)));
+        else main.append(node('p', 'exam-bookmark-note', tx(
           `不正解${missed}問の記録を保存しました。目印の有無に関わらず、関連する言葉や文法との次の出会いに引き継ぎます。未回答は、言葉を知らないという判定には使いません。`,
           `${missed} wrong answers saved, with or without bookmarks. Related words and grammar can reappear in later study. Unanswered questions are pacing evidence, not vocabulary weaknesses.`)));
         const historical = followup.actions.filter(row => row.status === 'added').length;
@@ -1668,10 +1702,13 @@ export function createAssessmentView(host) {
       details.append(sourcePrompt);
       const response = node('p', '', `${tx('あなたの回答', 'Your answer')}: `);
       appendText(response, selectedOption || '', selected, question.id, 'choice'); details.append(response);
+      const variant = !official && result.result === 'incorrect' && question.response.kind === 'selected' &&
+        listedReading(form, question, result.response, choice(question.response.answerOptionId));
       if (question.response.kind === 'selected') {
-        const key = node('p', '', `${tx('正解', 'Correct answer')}: `);
+        const key = node('p', '', `${paperAnswerLabel(variant)}: `);
         appendText(key, choice(question.response.answerOptionId), selected, question.id, 'choice'); details.append(key);
       }
+      if (variant) details.append(readingNote(variant));
       const rationale = node('p', 'exam-rationale'); appendText(rationale, question.rationale, selected, question.id, 'explanation'); details.append(rationale);
       main.append(details);
       if (!official) details.append(button(tx('先生にこの問題を聞く', 'Ask Sensei about this question'), null,

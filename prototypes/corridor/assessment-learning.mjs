@@ -3,7 +3,7 @@
  * schedules a review nor calls a model: a test answer is not an FSRS grade. */
 import { encodeLocalJson } from './modules/record-core.mjs';
 import { scoreAttemptV2 } from './modules/assessment-core.mjs';
-import { parseAssessmentLibraryV2, assessmentEvidenceEligible,
+import { parseAssessmentLibraryV2, assessmentEvidenceEligible, assessmentListedReading,
   validAssessmentAssistanceMark, assessmentItemAssistanceV2, createAssessmentLibraryV2, startAssessmentV2,
   AssessmentV2ControllerError } from './assessment-v2-controller.mjs';
 import { deriveAssessmentCloze, createAssessmentClozePractice } from './assessment-cloze.mjs';
@@ -422,7 +422,7 @@ export function assessmentLearningSummary(raw, scope) {
       const row = skills[evidence.skill] ||= { correct: 0, incorrect: 0, unanswered: 0, notReached: 0, elapsedMs: 0 };
       row[evidence.outcome === 'not-reached' ? 'notReached' : evidence.outcome]++;
       row.elapsedMs += evidence.elapsedMs;
-      if (evidence.outcome === 'incorrect') {
+      if (evidence.outcome === 'incorrect' && !assessmentListedReading(followup.form, evidence.item, evidence.response)) {
         for (const subject of evidence.subjects) {
           const value = focus.get(subject) || { subject, misses: 0, evidenceIds: [] };
           value.misses++; value.evidenceIds.push(evidence.id); focus.set(subject, value);
@@ -451,7 +451,7 @@ export function assessmentPracticePriorities(raw, scope) {
     const provisional = followup.editorialAtStart.status === 'unreviewed' ||
       followup.editorialAtStart.policyVersion === 'bunki-machine-check/1';
     for (const evidence of followup.evidence) {
-      if (evidence.outcome !== 'incorrect') continue;
+      if (evidence.outcome !== 'incorrect' || assessmentListedReading(followup.form, evidence.item, evidence.response)) continue;
       for (const subject of new Set(evidence.subjects)) {
         if (!/^(word|kanji|grammar|particle):[^\s].{0,199}$/u.test(subject)) continue;
         const identity = `${evidence.id}\n${subject}`;
