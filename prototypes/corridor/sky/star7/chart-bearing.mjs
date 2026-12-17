@@ -1,0 +1,151 @@
+/**
+ * Lay out the eight region labels of the 3D kanji atlas on a regular octagon.
+ *
+ * The eight real regions are ordered, so region i must stay on spoke i. Their
+ * actual bearings are not evenly spaced, but an octagon's spokes are. Treat
+ * each direction (about the projection point x,y) as a unit complex number u_i
+ * and correlate against the eight roots of unity for each polar orientation s:
+ *
+ *   C(s) = sum_i u_i * exp(-i * s * i * pi/4)
+ *
+ * arg(C) is the best continuous phase and |C| is the fit quality.  Picking the
+ * larger |C| chooses the winding direction (the atlas can be viewed from either
+ * pole) without ever snapping the phase to a multiple of 45 degrees; as the
+ * world rotates, C rotates rigidly, so the pins move continuously.  The pins
+ * are the octagon vertices for that phase, which keeps the regions in order and
+ * prevents crossing leaders.
+ *
+ * The octagon is centred in the label-safe rectangle, and its radius is capped
+ * so that every 44px touch target (a 22px half-extent plus one pixel of slack)
+ * stays inside that rectangle.  The fit is accepted only when it is coherent:
+ * each pin's bearing must still be within roughly 36 degrees of its real region
+ * bearing, and all eight targets must be separated.  Otherwise the caller keeps
+ * its list navigation by receiving null.  This is pure geometry: no DOM, no
+ * mutation, no external dependencies.
+ */
+const OCTANT = Math.PI / 4;
+const SAFE_LEFT = 44;
+const SAFE_RIGHT_INSET = 68;
+const SAFE_TOP = 116;
+const SAFE_BOTTOM_INSET = 124;
+const TOUCH_HALF = 22;
+const EDGE_SLACK = 1;
+const MIN_RADIUS = 80;
+const MIN_GAP = 45;
+const MAX_BEARING_ERROR = Math.PI / 5; // 36 degrees
+
+export function chartBearing(w, h, foot, x, y, points) {
+  if (
+    !Number.isFinite(w) ||
+    !Number.isFinite(h) ||
+    !Number.isFinite(foot) ||
+    !Number.isFinite(x) ||
+    !Number.isFinite(y)
+  ) {
+    return null;
+  }
+  if (!(w > 0) || !(h > 0) || !(foot >= 0) || !(foot < h)) return null;
+  if (!Array.isArray(points) || points.length !== 8) return null;
+
+  const left = SAFE_LEFT;
+  const right = w - SAFE_RIGHT_INSET;
+  const top = SAFE_TOP;
+  const bottom = h - foot - SAFE_BOTTOM_INSET;
+  const halfWidth = (right - left) / 2;
+  const halfHeight = (bottom - top) / 2;
+  const radius = Math.min(
+    halfWidth - (TOUCH_HALF + EDGE_SLACK),
+    halfHeight - (TOUCH_HALF + EDGE_SLACK),
+    0.37 * Math.min(w, h - foot),
+  );
+  if (!(radius >= MIN_RADIUS)) return null;
+
+  const cx = (left + right) / 2;
+  const cy = (top + bottom) / 2;
+  const ux = new Array(8);
+  const uy = new Array(8);
+  const originalX = new Array(8);
+  const originalY = new Array(8);
+
+  for (let i = 0; i < 8; i++) {
+    const point = points[i];
+    if (!Array.isArray(point) || point.length !== 2) return null;
+    const px = point[0];
+    const py = point[1];
+    if (!Number.isFinite(px) || !Number.isFinite(py)) return null;
+
+    const dx = px - x;
+    const dy = py - y;
+    const length = Math.hypot(dx, dy);
+    if (!(length > 0)) return null;
+
+    for (let j = 0; j < i; j++) {
+      if (originalX[j] === px && originalY[j] === py) return null;
+    }
+
+    originalX[i] = px;
+    originalY[i] = py;
+    ux[i] = dx / length;
+    uy[i] = dy / length;
+  }
+
+  let best = null;
+  for (const sweep of [1, -1]) {
+    let re = 0;
+    let im = 0;
+    for (let i = 0; i < 8; i++) {
+      const angle = sweep * i * OCTANT;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      re += ux[i] * cos + uy[i] * sin;
+      im += -ux[i] * sin + uy[i] * cos;
+    }
+    const magnitude = Math.hypot(re, im);
+    if (!best || magnitude > best.magnitude) {
+      best = { sweep, magnitude, phase: Math.atan2(im, re) };
+    }
+  }
+  if (!(best.magnitude > 0)) return null;
+
+  const pins = new Array(8);
+  for (let i = 0; i < 8; i++) {
+    const pinAngle = best.phase + best.sweep * i * OCTANT;
+    const pinX = cx + radius * Math.cos(pinAngle);
+    const pinY = cy + radius * Math.sin(pinAngle);
+
+    if (
+      pinX - TOUCH_HALF < left ||
+      pinX + TOUCH_HALF > right ||
+      pinY - TOUCH_HALF < top ||
+      pinY + TOUCH_HALF > bottom
+    ) {
+      return null;
+    }
+
+    const trueAngle = Math.atan2(originalY[i] - y, originalX[i] - x);
+    const error = Math.atan2(
+      Math.sin(pinAngle - trueAngle),
+      Math.cos(pinAngle - trueAngle),
+    );
+    if (!(Math.abs(error) <= MAX_BEARING_ERROR)) return null;
+
+    for (let j = 0; j < i; j++) {
+      if (
+        Math.abs(pinX - pins[j].x) < MIN_GAP &&
+        Math.abs(pinY - pins[j].y) < MIN_GAP
+      ) {
+        return null;
+      }
+    }
+
+    pins[i] = {
+      i,
+      x: pinX,
+      y: pinY,
+      toX: originalX[i],
+      toY: originalY[i],
+    };
+  }
+
+  return { cx, cy, radius, pins };
+}
