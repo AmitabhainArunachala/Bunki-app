@@ -25,7 +25,7 @@
   /* a colour for each of the twelve levels: the six school years warm to cool, then the rest of common use, then beyond */
   const TIER = ['#59667e', '#f2c14e', '#f08a4b', '#e56a78', '#b98be0', '#62abe9', '#5cc4a3', '#ece4cf', '#e3dcc8', '#d5d2c6', '#c6c8c4', '#8fa0ba', '#5d6b84'];
   const TXT = {
-    en: { wall: 'every kanji', colour: 'in colour', wallTip: 'The wall: every kanji, one size', colourTip: 'The wall in colour: by the level a learner meets them', open: 'open', own: 'in your words', hint: 'Two fingers move the wall · a pinch comes nearer · touch a kanji, touch it again to open it', level: (l) => 'Kanji Kentei ' + l },
+    en: { wall: 'wall', colour: 'colour', wallTip: 'The wall: every kanji, one size', colourTip: 'The wall in colour: by the level a learner meets them', open: 'open', own: 'in your words', hint: 'Two fingers move the wall · a pinch comes nearer · touch a kanji, touch it again to open it', level: (l) => 'Kanji Kentei ' + l },
     ja: { wall: '全漢字', colour: '色分け', wallTip: '壁:すべての漢字を同じ大きさで', colourTip: '彩:習う級で色分けした漢字', open: '開く', own: 'あなたの言葉に', hint: '二本指で壁を動かす · ピンチで近づく · 漢字に触れ、もう一度触れると開く', level: (l) => '漢検' + l },
   };
   window.BunkiSky.css(`

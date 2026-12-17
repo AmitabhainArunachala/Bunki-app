@@ -179,10 +179,33 @@
     .cap.hub.tight { width: 112px; } .cap.hub.tight .kin, .cap.hub.tight .plus ~ i:nth-of-type(n+3) { display: none; } .cap.note.wrap { width: 172px; white-space: normal; } .cap .gl { font-size: 15px; } .cap .act { margin-top: 8px; padding: 5px 13px 6px; font-size: 12.5px; } .legend { display: none; } }
   @media (max-width: 700px) { .hint.line.star { font-size: 11.5px; letter-spacing: 0.04em; padding: 4px 8px 5px; width: 70%; } .skey { left: 10px; top: 124px; bottom: auto; font-size: 10.5px; line-height: 1.7; } }
   @media (max-width: 700px) { .tools { right: 8px; } .hint { font-size: 11px; letter-spacing: 0.04em; white-space: normal; width: 92%; text-align: center; line-height: 1.5; } .hint.top { left: 14px; top: 58px; width: 190px; text-align: left; } .legend { left: 14px; top: 84px; font-size: 10.5px; } .trail { left: 12px; top: 52px; font-size: 13px; } }
+  /* (star7, 17 Dec 2026) THE PAGE-EDGE INDEX. In the seventh engine's look the names no longer stand beside the seals, where "every kanji" and
+   * "reading" reached across the wall and over a kanji. Each seal is a typographic entry in a vertical index at the right edge, its gloss below
+   * it and both inside the one tap target. A pale column of the sky's own ink falls away to the left under the type; the chosen seal keeps a
+   * luminous tick. No boxes, no pills, no pointer tooltips, no transforms of the flow. */
+  .sky.hand-seals .tools { position: absolute; right: 6px; top: auto; bottom: calc(var(--sky-foot, 0px) + 6px); transform: none; display: flex; flex-direction: column; align-items: stretch; gap: 0; box-sizing: border-box; width: 60px; max-width: 60px; max-height: calc(100% - 158px); padding: 2px 0 4px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; border-radius: 0; background: linear-gradient(to left, color-mix(in srgb, var(--sky-deep) 88%, transparent), color-mix(in srgb, var(--sky-deep) 46%, transparent) 54%, transparent); z-index: 4; }
+  .sky.hand-seals .tools::-webkit-scrollbar { width: 0; height: 0; }
+  .sky.hand-seals .tools::before { content: none; display: none; }
+  .sky.hand-seals .tools .gap { display: none; }
+  .sky.hand-seals .tools.away { opacity: 0; visibility: hidden; pointer-events: none; }
+  .sky.hand-seals .tools button { position: relative; top: auto; left: auto; right: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 0 0 auto; flex-shrink: 0; box-sizing: border-box; width: 60px; min-width: 44px; min-height: 44px; height: auto; margin: 0; padding: 5px 1px 6px; font-family: 'Yuji Syuku', 'Shippori Mincho B1', serif; font-size: 20px; font-weight: 400; line-height: 1; color: color-mix(in srgb, var(--sky-text) 72%, transparent); background: none; border: 0; border-radius: 0; box-shadow: none; transform: none; cursor: pointer; transition: color 160ms; }
+  .sky.hand-seals .tools button.front { position: static; top: auto; left: auto; right: auto; }
+  .sky.hand-seals .tools button:hover { color: var(--sky-text); background: none; border: 0; }
+  .sky.hand-seals .tools button:active { transform: none; }
+  .sky.hand-seals .tools button::after { content: none; display: none; }
+  .sky.hand-seals .tools button .nm { position: static; right: auto; top: auto; transform: none; display: block; width: 100%; margin-top: 4px; white-space: normal; overflow-wrap: anywhere; font-family: 'Shippori Mincho B1', 'Noto Serif JP', serif; font-size: 11.5px; font-weight: 500; line-height: 1.15; letter-spacing: 0.04em; text-align: center; color: inherit; opacity: 1; text-shadow: 0 0 6px var(--sky-deep); pointer-events: none; transition: none; }
+  .sky.hand-seals .tools button:hover .nm, .sky.hand-seals .tools button:focus-visible .nm { opacity: 1; }
+  .sky.hand-seals .tools button[aria-pressed='true'] { color: var(--sky-text); background: none; border: 0; }
+  .sky.hand-seals .tools button[aria-pressed='true']::before { content: ''; position: absolute; right: 1px; top: calc(50% - 10px); width: 2px; height: 20px; border-radius: 1px; background: var(--sky-mark); box-shadow: 0 0 8px var(--sky-mark); }
+  .sky.hand-seals .tools button[hidden], .sky.hand-seals .tools button.front[hidden] { display: none !important; }
+  .sky.hand-seals .tools button:focus-visible { outline: 2px solid var(--sky-mark); outline-offset: -3px; }
+  @media (max-width: 719px) { .sky.hand-seals .tools button .nm { opacity: 1; } }
+  @media (orientation: landscape) and (max-height: 560px) { .sky.hand-seals .tools { max-height: calc(100% - 96px); } }
   `);
 
   window.BunkiSkyWeb = function (api, opt) {
     const { S, wrap, ui } = api, W = api.W, L = TXT[opt.lang === 'ja' ? 'ja' : 'en'];
+    if (typeof W.next === 'boolean') wrap.classList.add('hand-seals');   // (star7) the seventh engine's look turns the column into a page-edge index
     const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
     const web = W.web = { taken: new Set(), items: new Map(), leaving: [], lines: [], linesOut: [], caps: [], cur: null, trail: [], page: 0, walk: [] };
     const tip = el('div', 'tip'); tip.append(el('div', 'rd'), el('div', 'gl')); ui.append(tip);
@@ -320,7 +343,7 @@
     const tools = el('div', 'tools'); ui.append(tools);
     const NM = L.sealName || {}; let nameT = 0;
     const nameShow = (ms) => { tools.classList.add('named'); clearTimeout(nameT); nameT = setTimeout(() => tools.classList.remove('named'), ms); };   // (a narrow view: the names stay this long, see the style)
-    const nameRoom = () => { let w = 0; for (const n of tools.querySelectorAll('.nm')) if (n.parentNode && !n.parentNode.hidden) w = Math.max(w, n.offsetWidth); tools.dataset.room = w ? String(Math.round(w * 0.55) + 6) : '0'; };   // (how much room is kept for the names beside the seals: a little over half the longest, since writing already thins out toward the column, see S.toolsBox and S.mask; the full width took five written kanji from the family at the right)
+    const nameRoom = () => { if (wrap.classList.contains('hand-seals')) { tools.dataset.room = '0'; return; } let w = 0; for (const n of tools.querySelectorAll('.nm')) if (n.parentNode && !n.parentNode.hidden) w = Math.max(w, n.offsetWidth); tools.dataset.room = w ? String(Math.round(w * 0.55) + 6) : '0'; };   // (how much room is kept for the names beside the seals: a little over half the longest, since writing already thins out toward the column, see S.toolsBox and S.mask; the full width took five written kanji from the family at the right; in the seventh engine's index the names sit under their own glyph, so no room is kept beside the column)
     const sealName = (b, name) => { if (!b || !name) return; let n = b.querySelector('.nm'); if (!n) { n = el('span', 'nm', ''); n.setAttribute('aria-hidden', 'true'); b.append(n); } if (n.textContent !== name) { n.textContent = name; nameRoom(); } };
     const seal = (glyph, tip, fn, name) => { const b = el('button', '', glyph); b.type = 'button'; b.dataset.tip = tip; b.setAttribute('aria-label', tip); b.addEventListener('click', (e) => { e.stopPropagation(); nameShow(4200); fn(); }); tools.append(b); sealName(b, name); return b; };
     const lensBtn = {}; if (W.setLens) { lensBtn.star = seal('星', L.lensStar, () => W.setLens('star'), NM.star); lensBtn.star.hidden = true; lensBtn.form = seal('形', L.lensForm, () => W.setLens('form'), NM.form); lensBtn.sound = seal('音', L.lensSound, () => W.setLens('sound'), NM.sound); lensBtn.mean = seal('部', L.lensMean, () => W.setLens('mean'), NM.mean); lensBtn.read = seal('読', L.lensRead, () => W.setLens('read'), NM.read); (lensBtn[W.lens] || lensBtn.form).setAttribute('aria-pressed', 'true'); lensBtn.sound.hidden = true; lensBtn.mean.hidden = true; lensBtn.read.hidden = true; tools.append(el('div', 'gap')); }
