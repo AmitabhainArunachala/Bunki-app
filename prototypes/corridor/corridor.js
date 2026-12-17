@@ -5473,17 +5473,13 @@ function returnFromNavigation() {
   if (readerTicket && !readerTicketValid()) readerTicketRevoke();
   const home = S.navigationReturns.at(-1);
   if (!home || home.destination !== S.view) return false;
-  if (home.paperQuest) {
-    const visit = home.paperQuest;
+  for (const key of ['paperQuest', 'pageLight']) {
+    const visit = home[key];
+    if (!visit) continue;
     if (!recordReady(visit.epoch)) {
-      S.navigationReturns.pop();
-      learningSourceVisit = null;
-      S.view = 'shelf';
-      render();
-      return true;
+      S.navigationReturns.pop(); learningSourceVisit = null; S.view = 'shelf'; render(); return true;
     }
-    S.tabRoot = visit.tabRoot;
-    S.readerReturn = visit.readerReturn;
+    S.tabRoot = visit.tabRoot; S.readerReturn = visit.readerReturn;
   }
   if (Object.hasOwn(home, 'pinnedReturn') && !validPinnedReturn(home)) { S.navigationReturns.pop(); return false; }
   // Check the course owner before an inner Atlas/search frame can restore the old caller under a new record.
@@ -7462,10 +7458,11 @@ function renderSourceInboxEntries(main, inbox) {
   }
 }
 let learningSourceVisit = null;
-// Three Lost Bookmarks lives only on the caller's navigation frame.
+// Three Lost Bookmarks and Hold to the light live only on the caller's navigation frame.
 let paperQuestController = null;
+let pageLightController = null;
 function leavePaperQuestForTab() {
-  const first = S.navigationReturns.findIndex(frame => frame.paperQuest);
+  const first = S.navigationReturns.findIndex(frame => frame.paperQuest || frame.pageLight);
   if (first === -1) return false;
   const [frame] = S.navigationReturns.splice(first);
   const visit = frame.learningSourceVisit;
@@ -7479,6 +7476,30 @@ function paperQuestWord(label, reading) {
     !S.navigationReturns.some(frame => frame.kanjiCourseReturn || frame.learningSourceVisit ||
       frame.paperQuest || ['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz',
         'guided', 'sentence-practice', 'contextdeck'].includes(frame.view));
+}
+
+/** One ordinary occurrence to hold to the light, or a search's deliberate dictionary word. */
+function pageLightSource(node, shownReading) {
+  if (!node || node.t !== 'word' || typeof node.id !== 'string' || !node.id ||
+    !['search', 'shelf', 'reader'].includes(S.view) || personalHost || learningSourceVisit || S.focus ||
+    node.by === 'sensei' || node.sourceContext || node.sourceContextRef) return null;
+  if (S.navigationReturns.some(frame => frame.kanjiCourseReturn || frame.learningSourceVisit || frame.paperQuest ||
+    frame.pageLight || ['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'guided',
+      'sentence-practice', 'contextdeck'].includes(frame.view))) return null;
+  const from = node.from;
+  if (from == null) {
+    const reading = S.view === 'search' && normalizeReadingKey(shownReading || node.reading);
+    return reading ? { word: node.id, reading } : null;
+  }
+  if (!from.passage || !Number.isInteger(from.index) || from.index < 0) return null;
+  const row = D.passages.find(article => article.id === from.passage), token = row?.tokens?.[from.index];
+  if (!Array.isArray(row?.tokens) || row.libraryCandidate || D.libraryDiscoverable?.(row) === false ||
+    String(row.file || '').startsWith('archive/') || !token || token.b !== node.id ||
+    typeof token.s !== 'string' || !token.s) return null;
+  const tokenReading = normalizeReadingKey(token.r || token.s); if (!tokenReading) return null;
+  if (token.s !== node.id) return { passage: row.id, index: from.index, word: node.id, reading: tokenReading };
+  return normalizeReadingKey(shownReading || node.reading) === tokenReading
+    ? { passage: row.id, index: from.index, word: node.id, reading: tokenReading } : null;
 }
 
 function paperQuestDoor(from) {
@@ -7500,6 +7521,19 @@ function paperQuestDoor(from) {
     S.view = 'paper-quest';
     render();
     window.scrollTo(0, 0);
+  }));
+  return door;
+}
+
+function pageLightDoor(source, intent) {
+  const door = el('button', 'grammar-link'), epoch = recordEpoch;
+  door.id = 'page-light-word'; door.type = 'button';
+  door.textContent = tx('読み比べる', 'Compare passages'); door.disabled = !recordReady(epoch);
+  door.addEventListener('click', () => roomTransition(() => {
+    if (!door.isConnected || !recordReady(epoch) || personalHost || S.view === 'page-light') return;
+    keepNavigationReturn('page-light', door);
+    S.navigationReturns.at(-1).pageLight = { epoch, source, intent, tabRoot: S.tabRoot, readerReturn: S.readerReturn };
+    S.view = 'page-light'; render(); window.scrollTo(0, 0);
   }));
   return door;
 }
@@ -7574,7 +7608,120 @@ function renderPaperQuest(main, load = () => import('./modules/paper-quest.mjs')
   void start();
 }
 
+function renderPageLight(main, load = async () => Object.assign({},
+  ...await Promise.all([
+    import('./modules/page-light.mjs'),
+    import('./modules/reading-light.mjs'),
+    import('./modules/encounter-evidence.mjs'),
+  ]))) {
+  const visit = S.navigationReturns.at(-1)?.pageLight;
+  const host = el('div');
+  host.id = 'page-light-host'; host.dataset.japaneseLookup = 'off';
+  main.append(host);
+  let actionSerial = 0, ownsAudio = false;
+  const current = () => host.isConnected && S.view === 'page-light' && !!visit && !personalHost &&
+    visit === S.navigationReturns.at(-1)?.pageLight && recordReady(visit.epoch);
+  const captures = () => {
+    try {
+      if (typeof studySurfaceReady !== 'function' || !studySurfaceReady()) return [];
+      const bridge = getCorridorStudyBridge();
+      return typeof bridge?.readCaptures === 'function' ? bridge.readCaptures() : [];
+    } catch { return []; }
+  };
+  const allowed = id => {
+    const row = current() && D.passages?.find(article => article.id === id);
+    return !!row && !row.libraryCandidate && D.libraryDiscoverable?.(row) !== false &&
+      !String(row.file || '').startsWith('archive/');
+  };
+  const stop = () => {
+    actionSerial += 1;
+    if (!ownsAudio) return;
+    ownsAudio = false;
+    try { if (typeof cancelExcerptPlayback === 'function') cancelExcerptPlayback(); } catch { /* already stopped */ }
+    try { if (typeof voiceLayer !== 'undefined' && typeof voiceLayer.stop === 'function') voiceLayer.stop(); } catch { /* not ours */ }
+  };
+  const close = () => {
+    actionSerial += 1;
+    if (!host.isConnected || S.view !== 'page-light') return;
+    visit ? back() : (S.view = 'shelf', render());
+  };
+  host.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.defaultPrevented || S.navOpen || S.stack.length || worldPickerEls) return;
+    event.preventDefault(); close();
+  });
+  const leave = el('button', 'chip', tx('戻る', 'Back'));
+  leave.type = 'button';
+  leave.addEventListener('click', close); host.append(leave);
+  if (!current()) {
+    host.prepend(el('p', '', tx('この読みを開けませんでした。', 'This reading couldn’t open.')));
+    return;
+  }
+  host.addEventListener('focusin', event => {
+    if (!visit || event.target.id !== visit.focusId || visit.sourceY == null) return;
+    const y = visit.sourceY; delete visit.sourceY;
+    requestAnimationFrame(() => {
+      if (current() && document.activeElement === event.target) window.scrollTo(0, y);
+    });
+  });
+  const start = async () => {
+    host.replaceChildren(el('p', 'loading', tx('透かし読みをひらいています。', 'Opening the light.')), leave);
+    try {
+      const { mountPageLight, prepareReadingLight, verifyLightAnchor, projectEncounterEvidence } = await load();
+      if (!current()) return;
+      const options = () => ({
+        mode: 'explore', intent: visit.intent, source: visit.source, catalog: D.passages,
+        getArticle: entry => ensureArticle(D.passages.find(article => article.id === entry.id)),
+        allowed, current,
+        loadIndex: async () => {
+          try { const response = await fetch('data/encounter-index.json'); return response.ok ? await response.json() : null; }
+          catch { return null; }
+        },
+        getEvidence: input => projectEncounterEvidence({
+          ...input, personalHost: false, captures: captures(), taken: S.taken, savedAnswerFor,
+        }),
+      });
+      const leaves = await prepareReadingLight(options());
+      if (!current()) return;
+      pageLightController = mountPageLight(host, {
+        leaves, language: bi() ? 'en' : 'ja', intent: visit.intent, state: visit.state,
+        focusId: visit.focusId, stop, onClose: close,
+        onChange(state) { if (current()) visit.state = state; },
+        listen(anchor, button) {
+          void (async () => {
+            const serial = ++actionSerial;
+            const actual = await verifyLightAnchor(anchor, options());
+            if (serial !== actionSerial || !current() || actual === null || button?.isConnected === false) return;
+            ownsAudio = true;
+            playNarratedExcerpt(actual.quote, button, actual.passage);
+          })();
+        },
+        openOccurrence(anchor, focusId) {
+          void (async () => {
+            const serial = ++actionSerial;
+            const actual = await verifyLightAnchor(anchor, options());
+            if (serial !== actionSerial || !current() || actual === null || !Number.isInteger(actual.index)) return;
+            roomTransition(() => {
+              if (serial !== actionSerial || !current()) return;
+              const caller = learningSourceCaller(focusId);
+              visit.sourceY = caller.scroll; visit.focusId = focusId;
+              openPassage(actual.passage, { index: actual.index, visit: caller, selectTarget: false });
+            });
+          })();
+        },
+      });
+    } catch {
+      if (!current()) return;
+      const retry = el('button', 'chip', tx('もう一度ひらく', 'Try again'));
+      retry.type = 'button'; retry.addEventListener('click', start, { once: true });
+      host.replaceChildren(el('p', '', tx('透かし読みを開けませんでした。', 'The light couldn’t open.')), retry, leave);
+      retry.focus();
+    }
+  };
+  void start();
+}
+
 function learningSourceBackLabel() {
+  if (learningSourceVisit?.view === 'page-light') return tx('← 透かし読みに戻る', '← Back to the light');
   if (learningSourceVisit?.view === 'paper-quest') return tx('← しおりに戻る', '← Back to bookmarks');
   return learningSourceVisit?.view === 'review'
     ? tx('← 復習に戻る', '← Resume review') : learningSourceVisit?.view === 'sentence-practice'
@@ -35034,6 +35181,10 @@ function renderWordNode(sheet, node) {
   }
   if (!personalHost) renderAiExamples(sheet, node, own);
 
+  // Hold to the light stands under the sentences, never over Keep or the answer.
+  const lightSource = !unresolved && pageLightSource(node, shownReading);
+  if (lightSource) sheet.append(pageLightDoor(lightSource, 'compare'));
+
   // the semantic neighbourhood — the single most important surface here.
   // When nothing is written yet the section says NOTHING: the old empty
   // state advertised six unrelated seed words and read as noise on every
@@ -40564,7 +40715,7 @@ function setLayout(next) {
 const ROOM_NAMES = Object.freeze({
   rooms: Object.freeze({
     entry: ['野', 'Field'], drift: ['銀河', 'Galaxy'],
-    tray: ['今日', 'Today'], shelf: ['本棚', 'Bookshelf'], reader: null, 'paper-quest': ['三枚のしおり', 'Three Lost Bookmarks'], archive: ['過去のニュース', 'Archive'],
+    tray: ['今日', 'Today'], shelf: ['本棚', 'Bookshelf'], reader: null, 'paper-quest': ['三枚のしおり', 'Three Lost Bookmarks'], 'page-light': ['透かし読み', 'Hold to the light'], archive: ['過去のニュース', 'Archive'],
     publisher: ['保存記事', 'Saved article'], feed: ['ニュースと雑誌', 'News & magazines'], airead: ['読み物', 'Your reading'],
     'source-inbox': ['持ち込んだ日本語', 'Your own text'], 'source-reader': ['持ち込んだ日本語', 'Your own text'],
     review: ['復習', 'Review'], focus: ['時間を決めて練習', 'Timed practice'], probe: ['読みの確認', 'Reading check'],
@@ -40599,7 +40750,7 @@ const tabWords = ([ja, en]) => ({ ja, en });
 /** The current layout's label table; rooms retain their existing navigation paths. */
 const PRIMARY_TABS = [
   { id: 'today', ...tabWords(ROOM_NAMES.line.tray), view: 'tray', views: ['tray', 'list', 'browse', 'review', 'aiquiz'] },
-  { id: 'read', ...tabWords(ROOM_NAMES.line.shelf), view: 'shelf', views: ['shelf', 'reader', 'archive', 'airead', 'feed', 'publisher', 'source-inbox', 'source-reader', 'paper-quest'] },
+  { id: 'read', ...tabWords(ROOM_NAMES.line.shelf), view: 'shelf', views: ['shelf', 'reader', 'archive', 'airead', 'feed', 'publisher', 'source-inbox', 'source-reader', 'paper-quest', 'page-light'] },
   { id: 'learn', ...tabWords(ROOM_NAMES.line.dojo), view: 'dojo', views: ['dojo', 'deckplay', 'contextdeck', 'personaldeck', 'probe', 'mock', 'guided', 'lessons', 'levels', 'sentence-practice', 'ai', 'speak'] },
   { id: 'words', ...tabWords(ROOM_NAMES.line.search), view: 'search', views: ['search', 'kanjidex', 'grammar', 'yoji', 'thesaurus'] },
   { id: 'me', ...tabWords(ROOM_NAMES.line.me), view: 'me', views: ['me', 'kagami', 'srs-stats', 'settings'] },
@@ -40616,7 +40767,7 @@ const PRIMARY_TABS = [
  * whose station carries today's count. */
 const PLACES_TABS = [
   { id: 'review', ...tabWords(ROOM_NAMES.places.dojo), view: 'dojo', due: true, views: ['dojo', 'review', 'deckplay', 'contextdeck', 'personaldeck', 'probe', 'saved', 'list', 'browse', 'aiquiz'] },
-  { id: 'bookshelf', ...tabWords(ROOM_NAMES.places.shelf), view: 'shelf', views: ['shelf', 'reader', 'archive', 'airead', 'feed', 'publisher', 'source-inbox', 'source-reader', 'paper-quest'] },
+  { id: 'bookshelf', ...tabWords(ROOM_NAMES.places.shelf), view: 'shelf', views: ['shelf', 'reader', 'archive', 'airead', 'feed', 'publisher', 'source-inbox', 'source-reader', 'paper-quest', 'page-light'] },
   { id: 'dictionary', ...tabWords(ROOM_NAMES.places.search), view: 'search', views: ['search', 'kanjidex', 'grammar', 'yoji', 'thesaurus'] },
   { id: 'tests', ...tabWords(ROOM_NAMES.places.tests), view: 'tests', views: ['tests', 'mock', 'guided', 'lessons', 'levels', 'sentence-practice', 'speak'] },
   { id: 'progress', ...tabWords(ROOM_NAMES.places.me), view: 'me', views: ['me', 'kagami', 'srs-stats', 'settings'] },
@@ -41539,6 +41690,9 @@ function render() {
     paperQuestController.destroy();
     paperQuestController = null;
   }
+  if (pageLightController) {
+    pageLightController.destroy(); pageLightController = null;
+  }
   if (typeof closeActivePracticeOnce === 'function') closeActivePracticeOnce();
   if (typeof document !== 'undefined' && typeof destroyKanjiSheetResources === 'function') {
     for (const old of document.querySelectorAll('#sheet')) destroyKanjiSheetResources(old);
@@ -41900,6 +42054,7 @@ function render() {
     if (S.view === 'drift') renderDrift(main);
     else if (S.view === 'entry') renderEntry(main);
     else if (S.view === 'reader') renderReader(main);
+    else if (S.view === 'page-light') renderPageLight(main);
     else if (S.view === 'paper-quest') renderPaperQuest(main);
     else if (S.view === 'tray') renderTray(main);
     else if (S.view === 'list') renderListPage(main);
