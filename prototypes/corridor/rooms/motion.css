@@ -22,6 +22,7 @@ body { --text-unit: calc(0.0625rem * var(--reading-multiplier, 1)); }
 :root,
 :where(#reader, .reader-prose, .mini-word, .mini-reading, .mini-gloss,
   .nsr-glyph, .nsr-read, .nsr-gloss, .tray-line .w,
+  .sheet .kj-hero dl.kv, .sheet .kj-hero .kj-mean,
   .sheet .headword, .sheet .reading, .sheet .gloss, .sheet .sense-list,
   .sheet .row-word, .sheet .row-reading, .sheet .example-ja, .sheet .example-en,
   .sheet .teacher-source-quote, .sheet .sent-reader, .sheet .sent-reader-en) {

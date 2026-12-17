@@ -349,6 +349,7 @@ html[data-room='search'] body .search-page #search-skip-opener { display: none; 
    ========================================================================== */
 html #sheet .kj-book {
   position: relative;
+  container: kj-page / inline-size;
   /* the entry's measure on a wide screen is the one it had before the night: a centred column of 900 px (G1, 16 Oct:
      the entry is a whole-screen page; verify-corridor holds a column of 760 to 900 px). The night had set 680. */
   max-width: 900px;
@@ -391,53 +392,93 @@ html #sheet .kj-hero .kj-mean {
   font: 700 var(--type-lead)/1.3 var(--font-headword);
   color: var(--color-lacquer-ink);
   text-wrap: balance;
+  overflow-wrap: break-word;
+  line-break: strict;
 }
+/* The reading list is the same whether the character is printed or drawn.
+   Measure it in its own reading size. A speaker always owns a real track. */
 html #sheet .kj-hero dl.kv {
-  grid-column: 1 / -1; grid-row: 2;
+  --reading-row: max(44px, 1.35em);
+  container: kj-list / inline-size;
+  min-width: 0;
+  font-size: max(18px, var(--type-section));
   display: grid;
-  grid-template-columns: 3.2em minmax(0, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--space-2) var(--space-3);
-  align-items: baseline;
-  margin: var(--space-4) 0 0;
-  padding: var(--space-4) 0 0;
+  align-items: start;
+  margin: 0;
+  padding: 0;
   border: 0;
-  border-top: var(--stroke-hairline) solid color-mix(in srgb, var(--color-lacquer-ink) 28%, transparent);
-  border-radius: 0;
   background: none;
   box-shadow: none;
 }
-/* small capitals drawn by the font, so the text itself stays "on" and "kun" for readers and for checks that read it */
 html #sheet .kj-hero dl.kv dt {
+  display: flex;
+  align-items: center;
+  min-height: max(44px, calc(1.35 * var(--type-section)));
   margin: 0;
-  font: 600 calc(var(--type-caption) * 1.18)/1.3 var(--font-ui);
+  font: 600 max(14px, var(--type-chrome))/1.3 var(--font-ui);
   font-variant-caps: all-small-caps;
-  letter-spacing: 0.14em;
-  color: color-mix(in srgb, var(--color-lacquer-ink) 78%, transparent);
+  letter-spacing: 0.1em;
+  color: color-mix(in srgb, var(--color-lacquer-ink) 82%, transparent);
 }
 html #sheet .kj-hero dl.kv dd {
-  margin: 0;
   min-width: 0;
-  font: 500 var(--type-section)/1.35 var(--font-reading);
+  margin: 0;
+  font: 500 1em/1.35 var(--font-reading);
   letter-spacing: 0.04em;
   color: var(--color-lacquer-ink);
+  line-break: strict;
+  overflow-wrap: break-word;
 }
 html #sheet .kj-hero dl.kv dd:has(> .voice-say) {
   display: grid;
-  grid-template-columns: minmax(0, max-content) auto;
-  align-items: baseline;
-  justify-content: start;
-  gap: 0 8px;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: start;
+  column-gap: var(--space-2);
 }
 html #sheet .kj-hero dl.kv dd > .voice-say {
-  align-self: start;
-  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  margin: max(0px, calc((1.35 * var(--type-section) - 44px) / 2)) 0 0;
 }
-html #sheet .kj-hero dl.kv :is(.on, .reading-item) { color: var(--color-lacquer-ink); }
+html #sheet .kj-hero dl.kv dd > .voice-note {
+  grid-column: 1 / -1;
+  color: inherit;
+  font: 500 var(--type-label)/1.4 var(--font-ui);
+}
+/* No trailing spacer. Each reading goes to a fresh line whole when possible.
+   Only a single item wider than its entire column needs an internal break. */
+html #sheet .kj-hero dl.kv dd > .on {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: start;
+  gap: 0.2em 0.7em;
+  min-width: 0;
+  min-height: var(--reading-row);
+  padding-block-start: max(0px, calc(22px - 0.675em));
+  color: inherit;
+}
+html #sheet .kj-hero dl.kv .reading-item {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  color: inherit;
+}
 html #sheet .kj-hero dl.kv .reading-official-mark { color: inherit; }
-html #sheet .kj-hero dl.kv :is(.reading-okuri-dot, .reading-sep) { font-size: 0; }
-html #sheet .kj-hero dl.kv .reading-item { display: inline-block; white-space: nowrap; }
-html #sheet .kj-hero dl.kv .reading-item:has(> .reading-sep) { margin-inline-end: 0.9em; }
-html #sheet .kj-hero dl.kv .reading-okuri { color: color-mix(in srgb, var(--color-lacquer-ink) 66%, transparent); }
+html #sheet .kj-hero dl.kv :is(.reading-okuri-dot, .reading-sep) { font-size: 0; letter-spacing: 0; }
+html #sheet .kj-hero dl.kv .reading-okuri { color: color-mix(in srgb, var(--color-lacquer-ink) 76%, transparent); }
+/* The no-reading message uses the full line in either language. */
+html #sheet .kj-hero dl.kv dt:has(+ dd.fine),
+html #sheet .kj-hero dl.kv dd.fine { grid-column: 1 / -1; min-height: 0; }
+html #sheet .kj-hero dl.kv dd.fine { font: 500 max(16px, var(--type-body))/1.5 var(--font-reading); }
+@container kj-list (width < calc(6em + 52px)) {
+  html #sheet .kj-hero dl.kv :is(dt, dd) { grid-column: 1 / -1; min-height: 0; }
+}
 html #sheet .kj-hero .kj-facts {
   grid-column: 1 / -1; grid-row: 3;
   display: flex; flex-wrap: wrap; align-items: center;
@@ -765,6 +806,11 @@ html:not(#\#) #sheet .kj-hero.has-brush {
   align-items: start;
   row-gap: 0;
 }
+@supports (width: 1cqi) {
+  html:not(#\#) #sheet .kj-hero.has-brush {
+    --brush-type: clamp(28px, calc(100cqi - 2 * (var(--space-4) - var(--space-1) + var(--space-3))), 356px);
+  }
+}
 html:not(#\#) #sheet .kj-hero.has-brush > .kj-glyph {
   grid-column: 1; grid-row: 1;
   place-self: start center;
@@ -784,12 +830,33 @@ html:not(#\#) #sheet .kj-hero.has-brush > .kj-write {
 }
 html:not(#\#) #sheet .kj-hero.has-brush > .kj-write > h2.kj-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 html:not(#\#) #sheet .kj-hero.has-brush .kj-write-stage { align-items: stretch; gap: var(--space-2); }
-html:not(#\#) #sheet .kj-hero.has-brush .kj-stroke-player-mount { width: var(--brush); max-width: none; margin-inline: auto; }
-html:not(#\#) #sheet .kj-hero.has-brush .kj-stroke-practice-btn { width: var(--brush); margin-inline: auto; }
+html:not(#\#) #sheet .kj-hero.has-brush .kj-stroke-player-mount {
+  container: kj-player / inline-size;
+  width: var(--brush);
+  max-width: none;
+  margin-inline: auto;
+}
+/* Six controls, 44px each, five 4px gaps. Use two complete rows below that. */
+html #sheet .kj-hero.has-brush .kj-stroke-player-mount .sp-ctrls { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container kj-player (min-width: 284px) {
+  html #sheet .kj-hero.has-brush .kj-stroke-player-mount .sp-ctrls { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+html:not(#\#) #sheet .kj-hero.has-brush .kj-stroke-practice-btn {
+  width: var(--brush);
+  margin-inline: auto;
+  flex-wrap: wrap;
+  font-size: max(18px, 1.125rem);
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: keep-all;
+  line-break: strict;
+}
+html #sheet .kj-hero.has-brush .kj-stroke-practice-btn > * { min-width: 0; max-width: 100%; }
 html:not(#\#) #sheet .kj-hero.has-brush dl.kv { grid-column: 1; grid-row: 2; margin-top: var(--space-4); padding-top: 0; border-top: 0; }
 html:not(#\#) #sheet .kj-hero.has-brush .kj-mean { grid-column: 1; grid-row: 3; align-self: start; margin-top: var(--space-4); padding: var(--space-3) 0 0; border-top: var(--stroke-hairline) solid color-mix(in srgb, var(--color-lacquer-ink) 28%, transparent); }
 html:not(#\#) #sheet .kj-hero.has-brush .kj-facts { grid-column: 1; grid-row: 4; }
-@media (min-width: 760px) {
+/* The stage, gutter, inset and a full reading column must all fit the book. */
+@container kj-page (min-width: calc(440px + 15rem)) {
   html:not(#\#) #sheet .kj-hero.has-brush {
     --brush-type: 310px;
     grid-template-columns: 384px minmax(0, 1fr);
@@ -803,9 +870,34 @@ html:not(#\#) #sheet .kj-hero.has-brush .kj-facts { grid-column: 1; grid-row: 4;
   html:not(#\#) #sheet .kj-hero.has-brush .kj-facts { grid-column: 2; grid-row: 3; align-content: flex-start; }
 }
 
-/* a character the brush has no strokes for keeps its printed form, in the same order: readings beside it, then what it means */
-html:not(#\#) #sheet .kj-hero:not(.has-brush) dl.kv { grid-column: 2; grid-row: 1; align-self: center; margin: 0; padding: 0; border-top: 0; }
-html:not(#\#) #sheet .kj-hero:not(.has-brush) .kj-mean { grid-column: 1 / -1; grid-row: 2; margin-top: var(--space-4); padding: var(--space-3) 0 0; border-top: var(--stroke-hairline) solid color-mix(in srgb, var(--color-lacquer-ink) 28%, transparent); }
+/* At a narrow measure the printed character stands above the readings, like
+   the brush. Only keep them side by side with room for the reading column. */
+html #sheet .kj-hero:not(.has-brush) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+}
+html:not(#\#) #sheet .kj-hero:not(.has-brush) > .kj-glyph {
+  flex: none;
+  width: auto;
+  height: auto;
+  margin: 0;
+  color: var(--color-lacquer-ink);
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+html #sheet .kj-hero:not(.has-brush) dl.kv {
+  flex: 1 1 min(100%, calc(8em + 52px));
+  margin-block: var(--space-2);
+}
+html #sheet .kj-hero:not(.has-brush) :is(.kj-mean, .kj-facts) { flex: 1 1 100%; min-width: 0; }
+html #sheet .kj-hero:not(.has-brush) .kj-mean {
+  margin-top: var(--space-2);
+  padding: var(--space-3) 0 0;
+  border-top: var(--stroke-hairline) solid color-mix(in srgb, var(--color-lacquer-ink) 28%, transparent);
+}
 
 /* ---- the parts: a row each, what it means beside it and the radical named on its own row ---- */
 html:not(#\#) #sheet .kj-book .kj-parts-row { display: block; margin: 0; }
@@ -1194,29 +1286,59 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(h2.headword, p.r
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > h2.headword {
   grid-column: 1; order: 1;
   margin-top: var(--space-3);
-  padding: var(--space-6) 0 var(--space-1) var(--word-pad);
+  padding: var(--space-6) var(--space-1) var(--space-1) var(--word-pad);
   border-radius: var(--radius-card) 0 0 0;
-  font: 800 var(--type-hero)/1.15 var(--font-headword);
+  font: 800 max(28px, var(--type-hero))/1.15 var(--font-headword);
   letter-spacing: 0.02em;
   word-break: keep-all;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  line-break: strict;
 }
 /* the speaker comes a moment after the page, or not at all for a word without a voice: until it stands, the word's own plate fills its corner */
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):not(:has(> .voice-say[data-voice-say='entry-headword'])) > h2.headword { grid-column: 1 / -1; border-radius: var(--radius-card) var(--radius-card) 0 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):not(:has(> .voice-say[data-voice-say='entry-headword'])) > h2.headword { grid-column: 1 / -1; padding-inline-end: var(--word-pad); border-radius: var(--radius-card) var(--radius-card) 0 0; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > h2.headword :is(.japanese-lookup-text, .japanese-lookup-word, .ja-unit, rt) { color: inherit; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > h2.headword .headword-alt { display: block; margin-top: var(--space-1); font: 500 var(--type-lead)/1.3 var(--font-reading); letter-spacing: 0.04em; color: color-mix(in srgb, var(--color-lacquer-ink) 78%, transparent); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .voice-say[data-voice-say='entry-headword'] {
   grid-column: 2; order: 2;
   align-self: stretch;
-  margin-top: var(--space-3);
+  position: relative;
+  min-height: 44px;
+  margin: var(--space-3) 0 0;
   width: 44px; height: auto;
   border-radius: 0 var(--radius-card) 0 0;
   color: var(--color-lacquer-ink);
 }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .voice-say[data-voice-say='entry-headword']:not(.is-speaking) { color: color-mix(in srgb, var(--color-lacquer-ink) 80%, transparent); }
+/* The seal's sound arcs stay inside the button, including on a tall heading.
+   The status inserted beside the speaker still belongs with this word. */
+html #sheet > .voice-say[data-voice-say='entry-headword'].is-speaking::after {
+  left: calc(50% + 12px);
+  width: 10px;
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .voice-say[data-voice-say='entry-headword'] + .voice-note {
+  grid-column: 1 / -1;
+  order: 3;
+  border: 0;
+  box-shadow: none;
+  padding: var(--space-1) var(--word-pad);
+  background: var(--color-lacquer);
+  color: var(--color-lacquer-ink);
+  overflow-wrap: break-word;
+}
+html #sheet > :is(h2.headword, p.reading) .ja-unit:not([data-ja-quote]) {
+  display: inline-block;
+  max-width: 100%;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  line-break: strict;
+}
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.reading {
   order: 3;
   padding: 0 var(--word-pad);
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  line-break: strict;
   font: 500 var(--type-reading)/1.5 var(--font-reading);
   letter-spacing: 0.08em;
   color: color-mix(in srgb, var(--color-lacquer-ink) 82%, transparent);
@@ -1234,7 +1356,10 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts :is(bu
   position: relative; min-height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none;
   font: inherit; letter-spacing: inherit; text-transform: none; color: inherit;
 }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts button.pool-tag.cat-chip::after { content: ''; position: absolute; inset: -14px -6px; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts button.pool-tag.cat-chip {
+  min-width: 44px;
+  min-height: 44px;
+}
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis {
   order: 5;
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) 0;
@@ -1462,9 +1587,28 @@ html:not(#\#):not(#\#):not(#\#) #sheet .kj-hero .kj-facts > .lens-door { margin-
 @media (max-width: 599px) {
   html:not(#\#):not(#\#):not(#\#) #sheet p.entry-facts > .lens-door { margin-top: var(--space-2); }
 }
+/* Give the radical, the word's facts and the door their own actual space. */
+html:not(#\#):not(#\#):not(#\#) #sheet :is(p.entry-facts, p.depth-basis) > * {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-break: strict;
+}
+html:not(#\#):not(#\#):not(#\#) #sheet .kj-hero .kj-facts > .kj-fact-radical {
+  min-height: 44px;
+  display: block;
+  flex-shrink: 1;
+  text-align: start;
+}
+html:not(#\#) #sheet .kj-hero .kj-facts > button.cat-chip { min-width: 44px; }
+html:not(#\#) body:not(.ui-bi) #sheet .kj-hero .kj-facts > button.cat-chip { font-size: max(18px, 1.125rem); }
+html:not(#\#):not(#\#):not(#\#) #sheet p.entry-facts > .lens-door {
+  max-width: 100%;
+  white-space: normal;
+}
+html:not(#\#):not(#\#):not(#\#) #sheet p.entry-facts > .lens-door > * { min-width: 0; }
 @media (max-width: 359px) {
-  html:not(#\#):not(#\#):not(#\#) #sheet .lens-door { max-width: 100%; padding-inline: 12px; font-size: 15px; letter-spacing: 0; white-space: nowrap; }
-  html:not(#\#) #sheet .kj-hero.has-brush .kj-stroke-practice-btn { font-size: 17px; white-space: nowrap; }
+  html:not(#\#):not(#\#):not(#\#) #sheet .lens-door { padding-inline: 12px; letter-spacing: 0; }
   html:not(#\#) #sheet .kj-hero.has-brush .kj-stroke-practice-btn .kj-count { display: none; } /* the facts line says it */
 }
 
