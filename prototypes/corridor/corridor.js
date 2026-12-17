@@ -1615,15 +1615,17 @@ function refreshRecordKeepLine() {
   if (line) line.replaceWith(recordKeepLine());
 }
 function readRecordKeep() {
-  // a browser that cannot keep a site's storage leaves it unprotected: the line says so
-  const storage = typeof navigator === 'undefined' ? null : navigator.storage;
-  if (typeof storage?.persisted !== 'function') { recordKeep.persisted = false; return; }
+  // Only a boolean response tells us whether the browser protects this site's storage.
   try {
-    storage.persisted().then((kept) => {
-      if (recordKeep.persisted === null || kept === true) recordKeep.persisted = kept === true;
+    const storage = typeof navigator === 'undefined' ? null : navigator.storage;
+    if (typeof storage?.persisted !== 'function') return;
+    storage.persisted().then(kept => {
+      // A delayed boot read must not replace the answer to the learner's later gesture.
+      if (recordKeep.at || typeof kept !== 'boolean') return;
+      recordKeep.persisted = kept;
       refreshRecordKeepLine();
-    }, () => { if (recordKeep.persisted === null) recordKeep.persisted = false; refreshRecordKeepLine(); });
-  } catch { recordKeep.persisted = false; }
+    }, () => {});
+  } catch { /* no reliable answer */ }
 }
 function askToKeepRecord() {
   if (recordKeep.asked) return;
@@ -1631,7 +1633,8 @@ function askToKeepRecord() {
   for (const kind of ['pointerdown', 'touchstart', 'keydown']) window.removeEventListener(kind, askToKeepRecord, true);
   try {
     navigator.storage?.persist?.()?.then?.((kept) => {
-      recordKeep.persisted = kept === true;
+      if (typeof kept !== 'boolean') return;
+      recordKeep.persisted = kept;
       recordKeep.at = Date.now();
       refreshRecordKeepLine();
     }, () => {});
@@ -1692,13 +1695,55 @@ function recordKeepLine() {
   line.id = 'record-kept';
   line.dataset.kept = recordKeep.persisted === null ? 'unknown' : kept ? 'yes' : 'no';
   if (recordSize) line.dataset.share = String(Math.round(recordSize.share * 1000) / 1000);
-  if (recordKeep.persisted === null) { line.hidden = true; return line; }
-  // each clause holds together; a narrow line breaks only between them
-  if (kept) line.textContent = tx('この端末に保存されている。', 'Saved on this device.');
-  else line.append(tx('この端末だけに保存。', 'Saved on this device only. '),
-    el('span', 'record-kept-clause', tx('書き出すと控えが残る。', 'Export keeps a copy.')));
-  if (share !== null) line.append(el('span', 'record-kept-share record-kept-clause', share >= 100
-    ? tx(' · 容量いっぱい', ' · full') : tx(` · 容量の ${share} %`, ` · ${share} % full`)));
+  line.textContent = recordKeep.persisted === null
+    ? tx('自動削除を防げるか確認できません。控えを書き出してください。', 'Storage protection is unknown. Export a backup.')
+    : kept ? tx('このブラウザーは空き容量の確保で記録を自動削除しません。',
+      'The browser protects this data from automatic cleanup.')
+    : tx('空き容量が減ると、ブラウザーが記録を消すことがあります。控えを書き出してください。',
+      'The browser may clear local data. Export a backup.');
+  if (share !== null) line.append(el('span', 'record-kept-share', share >= 100
+    ? tx(' · 控えの容量上限', ' · Backup limit reached')
+    : tx(` · 控えの上限の ${share} %`, ` · ${share}% of the backup limit`)));
+  return line;
+}
+
+/** Report the existing Study panel's settled state. A network hint proves neither pairing nor sync. */
+function settingsStudyLine(device, offline, hostBound) {
+  const prefix = offline ? tx('オフライン。', 'Offline. ') : '';
+  const status = device?.dataset;
+  if (!status) return prefix + tx('この版では学習用の接続を確認できません。', 'This edition can’t check the Study link.');
+  if (status.state === 'loading') return prefix + tx('Nihongo Study との接続を確認中…', 'Checking the Nihongo Study link…');
+  if (status.state === 'unpaired' && status.available === 'true' && status.bound === 'false' &&
+      status.paired === 'false' && !hostBound) {
+    return prefix + (offline
+      ? tx('学習用の接続はありません。オンラインに戻ったら Nihongo Study の接続リンクを開けます。',
+        'Study is unpaired here. Open a Nihongo Study link when back online to connect.')
+      : tx('学習用の接続はありません。接続するには Nihongo Study のリンクを開いてください。',
+        'Study is unpaired here. Open a Nihongo Study link to connect.'));
+  }
+  if (['paired', 'reopen', 'ended', 'failed'].includes(status.state))
+    return prefix + tx('Bunki の控えと Nihongo Study の同期は別です。', 'This Bunki backup is separate from Nihongo Study sync.');
+  return prefix + tx('Nihongo Study との接続を確認できません。オンラインで開き直してください。',
+    'Couldn’t check the Nihongo Study link. Reopen Bunki online.');
+}
+
+function paintSettingsScope(line, device) {
+  const text = settingsStudyLine(device, navigator.onLine === false, !!globalThis.bunkiSharedStudyHost);
+  if (line.textContent !== text) line.textContent = text;
+}
+function refreshSettingsScope() {
+  const line = document.getElementById('settings-record-scope');
+  if (line) paintSettingsScope(line, document.getElementById('settings-study-device'));
+}
+function settingsScope(device) {
+  const line = el('p', 'settings-row-note');
+  line.id = 'settings-record-scope';
+  line.setAttribute('role', 'status');
+  line.setAttribute('aria-atomic', 'true');
+  paintSettingsScope(line, device);
+  if (device) new MutationObserver(refreshSettingsScope).observe(device, {
+    attributes: true, attributeFilter: ['data-state', 'data-bound', 'data-paired', 'data-available'],
+  });
   return line;
 }
 /** Today (and the review hall among the five places): past 80 % of the ceiling, one quiet note asks for a copy. */
@@ -3158,6 +3203,7 @@ function releaseRecordOwnership() {
 // K · once per boot, his first gesture asks the browser to keep the record (askToKeepRecord); boot reads the answer
 for (const kind of ['pointerdown', 'touchstart', 'keydown']) window.addEventListener(kind, askToKeepRecord, { capture: true, passive: true });
 readRecordKeep();
+for (const kind of ['offline', 'online', 'pageshow']) window.addEventListener(kind, refreshSettingsScope);
 const CROSSING_KEY = 'kairo-crossing-v1';
 window.addEventListener('storage', (e) => {
   // Storage is outside the portable record. Recheck active leases for every
@@ -17706,7 +17752,8 @@ function renderPortRow(main, { importNote = true } = {}) {
           : tx('この窓では完全なバックアップを作れない。ほかの窓を閉じて再読み込みし、保存の警告を確認する。', 'A complete backup could not be made here. Close other app windows, reload, and check the storage warning.');
         return;
       }
-      if (typeof window.kairoFiles?.save === 'function') {
+      const nativeSave = typeof window.kairoFiles?.save === 'function';
+      if (nativeSave) {
         const saved = await window.kairoFiles.save({ filename: `kairo-${dayKey()}.json`, mimeType: 'application/json', text: rec.text });
         if (saved !== true) {
           portNote.textContent = saved === false
@@ -17722,6 +17769,9 @@ function renderPortRow(main, { importNote = true } = {}) {
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       }
+      if (!rec.warning && !importNote) portNote.textContent = nativeSave
+        ? tx('控えを保存しました。', 'Backup saved.')
+        : tx('ダウンロード先に控えがあるか確認してください。', 'Check your downloads for the backup file.');
       if (rec.warning) portNote.textContent = rec.warning === 'saving-paused'
         ? tx('最後に保存された記録を書き出した。保存が止まってからの学びは含まれない。',
           'The record as last saved was exported. Learning since saving stopped is not in it.')
@@ -17928,7 +17978,16 @@ function renderPortRow(main, { importNote = true } = {}) {
   });
   port.append(exp, imp, file);
   main.append(port, portNote);
-  // Settings' Backup row holds its line and the two buttons alone; the import keeps the drafts the same either way
+  // Explain replacement before opening a file picker. Confirmation and all record guards remain inside Import.
+  if (!importNote) {
+    const guide = el('p', 'settings-row-note', tx(
+      '読み込みで今の記録が置き換わることがあります。先に下書きを保存し、控えを書き出してから、自分の控えを選んでください。',
+      'Import may replace this record. Save drafts and export a copy first. Choose your own backup.'));
+    guide.id = 'settings-import-guide';
+    main.append(guide);
+    imp.setAttribute('aria-describedby', guide.id);
+    exp.setAttribute('aria-describedby', 'settings-record-scope record-kept');
+  }
   if (importNote) main.append(el('p', 'teacher-note', tx('読み込む前に下書きを保存し、今の文を残す。消した下書きや回答を保存した後の欄は、空のままにする。',
     'Import saves your drafts first and keeps your current text. Drafts you cleared or submitted stay empty.')));
   const unavailable = el('section', 'teacher-unavailable-drafts'); unavailable.id = 'sentence-unavailable-drafts';
@@ -41884,7 +41943,7 @@ function renderSettings(main) {
   const data = sheet('settings-record', 'あなたの記録', 'Your data');
   const backup = row('バックアップ', 'Backup', '', '', [], { stack: true });
   backup.classList.add('settings-backup');
-  backup.firstChild.append(recordKeepLine());
+  backup.firstChild.append(settingsScope(device), recordKeepLine());
   renderPortRow(backup, { importNote: false });
   data.body.append(backup);
   if (places) data.body.append(renderRecordSync());

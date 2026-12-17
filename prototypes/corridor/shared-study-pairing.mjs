@@ -651,6 +651,8 @@ export function fillStudyPairingBlock(block, { tx, el, env = globalThis, pairing
     const bound = !!host && !live?.closed;
     const ended = current.ended || live?.closed === 'study-pairing-ended';
     block.dataset.state = failed ? 'failed' : !paired ? 'unpaired' : ended ? 'ended' : bound ? 'paired' : 'reopen';
+    // An unavailable credential store can return an empty row. It cannot confirm that this browser is unpaired.
+    block.dataset.available = String(current.available === true);
     block.dataset.paired = String(paired); block.dataset.bound = String(bound);
     // what was saved here and never reached the server, as far as this device knows
     const unsent = ended ? current.unsent ?? live?.unsent ?? null : null;
