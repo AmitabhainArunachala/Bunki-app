@@ -17436,8 +17436,8 @@ function renderTray(main) {
         'div',
         'sem-empty',
         tx(
-          `保存した言葉はまだない。語・漢字・熟語のページで「${sheetTakeLabel()}」を押すと、ここに並ぶ。`,
-          `Nothing saved yet. Tap ${sheetTakeLabel()} on any word, kanji or idiom, and it comes back here to review.`,
+          `語・漢字・熟語のページで「${sheetTakeLabel()}」を押すと、あとで見返せる。`,
+          `Tap ${sheetTakeLabel()} on a word, kanji or idiom to find it again later.`,
         ),
       ),
     );
@@ -17584,8 +17584,8 @@ function renderSaved(main) {
   }
   if (!S.taken.length) {
     main.append(el('div', 'sem-empty', tx(
-      `保存した言葉はまだない。語・漢字・熟語のページで「${sheetTakeLabel()}」を押すと、ここに並ぶ。`,
-      `Nothing saved yet. Tap ${sheetTakeLabel()} on any word, kanji or idiom, and it appears here.`)));
+      `語・漢字・熟語のページで「${sheetTakeLabel()}」を押すと、あとで見返せる。`,
+      `Tap ${sheetTakeLabel()} on a word, kanji or idiom to find it again later.`)));
   } else renderSavedLists(main);
   renderSentencePracticeLibrary(main);
   main.append(renderRecordNotes({ sync: false }));

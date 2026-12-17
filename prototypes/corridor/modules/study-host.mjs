@@ -726,17 +726,36 @@ function todayDeckDoor(loadPlayer, choose, onQuiet) {
   button.type = 'button';
   const watchesView = typeof onQuiet === 'function' && typeof S !== 'undefined';
   const ownerView = watchesView ? S.view : undefined;
+  const current = () => button.isConnected && (!watchesView || (typeof S !== 'undefined' && S.view === ownerView));
   const quiet = () => {
-    if (typeof onQuiet !== 'function' || !button.isConnected) return;
-    if (watchesView && (typeof S === 'undefined' || S.view !== ownerView)) return;
+    if (typeof onQuiet !== 'function' || !current()) return;
     try { onQuiet(); } catch { /* the room's own callback must not break the door */ }
   };
   const label = el('span', 'today-deck-label', tx('デッキを選ぶ', 'Choose a study deck'));
   button.append(label, el('i', 'today-arrow'));
-  let sitting = null;
-  button.addEventListener('click', () => sitting
-    ? openDeck(sitting[0], { autoStart: sitting[2].pendingAttemptAt > 0 ? 'resume' : sitting[2].due > 0 ? 'due' : true })
-    : choose());
+  // A late summary may promote the chooser. Keep the action and its position
+  // stable for a focused button or an in-progress pointer gesture.
+  let sitting = null, offer = null, choosing = false;
+  const publish = () => {
+    if (!offer || !current() || button.matches?.(':focus,:active')) return;
+    const paint = offer;
+    offer = null;
+    paint();
+  };
+  button.addEventListener('blur', publish);
+  button.addEventListener('pointerdown', (event) => {
+    if (event.isPrimary !== false) choosing = !sitting;
+  });
+  button.addEventListener('pointercancel', () => { choosing = false; publish(); });
+  button.addEventListener('pointerleave', publish);
+  button.addEventListener('click', (event) => {
+    if (!current()) return;
+    // In particular, a delayed touch click can arrive after :active ended.
+    const choseDecks = choosing && event?.detail > 0;
+    choosing = false;
+    if (!sitting || choseDecks) { choose(); return; }
+    openDeck(sitting[0], { autoStart: sitting[2].pendingAttemptAt > 0 ? 'resume' : sitting[2].due > 0 ? 'due' : true });
+  });
   // A new local learner has no deck to resume. Opening Today should not download
   // untouched deck files. Paired installations read only the shared projection.
   let candidates = DOJO_DECKS;
@@ -757,26 +776,33 @@ function todayDeckDoor(loadPlayer, choose, onQuiet) {
         try { return [id, tx(ja, en), await player.summary(id)]; }
         catch { return [id, '', null]; }
       }));
-      if (!button.isConnected) return;
-      const allQuiet = rows.length > 0 && rows.every(([, , sum]) =>
+      if (!current()) return;
+      const valid = (sum) =>
         !!sum && typeof sum === 'object' && !Array.isArray(sum) &&
         Number.isInteger(sum.due) && sum.due >= 0 &&
         (sum.everyDue === undefined || (Number.isInteger(sum.everyDue) && sum.everyDue >= 0)) &&
-        (sum.pendingAttemptAt === undefined || (Number.isFinite(sum.pendingAttemptAt) && sum.pendingAttemptAt >= 0)) &&
+        (sum.pendingAttemptAt === undefined || (Number.isFinite(sum.pendingAttemptAt) && sum.pendingAttemptAt >= 0));
+      const allQuiet = rows.length > 0 && rows.every(([, , sum]) => valid(sum) &&
         !(sum.pendingAttemptAt > 0 || sum.due > 0 || sum.everyDue > 0));
-      const pending = rows.find(([, , sum]) => sum?.pendingAttemptAt > 0);
-      sitting = pending || nextDeckSitting(rows.filter(([, , sum]) => sum?.lastReviewedAt > 0));
-      if (!sitting) { if (allQuiet) quiet(); return; }
-      const [id, title, sum] = sitting;
-      button.dataset.stageDeck = id;
-      label.textContent = tx('デッキを続ける', 'Continue studying');
-      const name = el('span', 'today-deck-title', title);
-      button.insertBefore(name, button.lastChild);
-      // The sitting starts in this deck and then walks the whole queue; the engine's own count names both.
-      if (sum.due) name.append(el('small', 'today-deck-due', sum.everyDue > sum.due
-        ? tx(`復習 ${sum.due} 枚・全デッキで ${sum.everyDue} 枚`, `${sum.due} due · ${sum.everyDue} in all decks`) : tx(`復習 ${sum.due} 枚`, `${sum.due} due`)));
-      else if (sum.pendingAttemptAt > 0) name.append(el('small', 'today-deck-due', tx('途中の一枚', '1 unfinished')));
-      if (allQuiet) quiet();
+      const confirmed = rows.filter(([, , sum]) => valid(sum));
+      const pending = confirmed.find(([, , sum]) => sum.pendingAttemptAt > 0);
+      const candidate = pending || nextDeckSitting(confirmed.filter(([, , sum]) => sum.lastReviewedAt > 0));
+      offer = () => {
+        sitting = candidate;
+        if (!sitting) { if (allQuiet) quiet(); return; }
+        const [id, title, sum] = sitting;
+        button.dataset.stageDeck = id;
+        label.textContent = pending
+          ? tx('途中のカードに戻る', 'Resume the unfinished card')
+          : tx('デッキを続ける', 'Continue studying');
+        const name = el('span', 'today-deck-title', title);
+        button.insertBefore(name, button.lastChild);
+        // The sitting starts in this deck and then walks the whole queue; the engine's own count names both.
+        if (sum.due) name.append(el('small', 'today-deck-due', sum.everyDue > sum.due
+          ? tx(`復習 ${sum.due} 枚・全デッキで ${sum.everyDue} 枚`, `${sum.due} due · ${sum.everyDue} in all decks`) : tx(`復習 ${sum.due} 枚`, `${sum.due} due`)));
+        if (allQuiet) quiet();
+      };
+      publish();
     }).catch(() => {});
   }
   return button;
