@@ -16543,11 +16543,12 @@ function refreshRecordSyncSurface() {
   if (container?.isConnected) updateRecordSyncSurface(container);
 }
 const renderedReadingPlaces = new WeakMap();
-function updateReaderPlaceSave() {
+function updateReaderPlaceSave({ keepMessage = false } = {}) {
   const button = document.getElementById('reader-place-save');
   if (!button) return;
   const current = readerTakeCurrent();
   button.disabled = button.dataset.pending === '1' || !current || !recordWritable();
+  if (keepMessage && !button.disabled) return;
   const note = document.getElementById('reader-place-note');
   if (note && !button.dataset.pending) note.textContent = current
     ? tx(`「${current.id}」の場所に栞を置く。`, `Keep the place where you met ${current.id}.`)
@@ -16557,7 +16558,8 @@ function updateReadingPlaces(container) {
   const snapshot = currentRecordNoteView();
   const views = snapshot?.readingViews.filter((view) => !container.dataset.sourceId || view.sourceId === container.dataset.sourceId) || [];
   const signature = canonicalRecordJson([snapshot?.sessionId || null, snapshot?.epoch ?? null, recordWritable(), views]);
-  if (renderedReadingPlaces.get(container) === signature) { updateReaderPlaceSave(); return; }
+  // A scroll-position write can refresh the same record while the save result is on screen.
+  if (renderedReadingPlaces.get(container) === signature) { updateReaderPlaceSave({ keepMessage: true }); return; }
   renderedReadingPlaces.set(container, signature);
   container.hidden = !container.dataset.sourceId && !views.length;
   const items = container.querySelector('.reading-places-items');
@@ -16661,7 +16663,7 @@ function renderReadingPlaces(p = null) {
         if (current()) { readingPlaceFailure(note, error); void refreshCommittedRecordNotes(); }
       } finally {
         delete button.dataset.pending;
-        if (button.isConnected) button.disabled = !readerTakeCurrent() || !recordWritable();
+        if (button.isConnected) updateReaderPlaceSave({ keepMessage: current() });
       }
     });
     container.append(actions, note);

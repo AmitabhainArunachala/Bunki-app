@@ -146,9 +146,16 @@ test('A hidden film reference keeps both sides of the same sentence and their or
 });
 
 const filmReader = [
-  corridorDeclarations('corridor.js', ['ensureArticle', 'renderReadingPlaces', 'renderPageLight']),
+  corridorDeclarations('corridor.js', [
+    'ensureArticle',
+    'renderedReadingPlaces',
+    'updateReaderPlaceSave',
+    'updateReadingPlaces',
+    'renderReadingPlaces',
+    'renderPageLight',
+  ]),
   corridorDeclarations('modules/library.mjs', ['catalogFilmDisplay', 'resolveReadingPlace']),
-  '({ ensureArticle, renderReadingPlaces, renderPageLight, resolveReadingPlace })',
+  '({ ensureArticle, renderReadingPlaces, renderPageLight, resolveReadingPlace, updateReadingPlaces, updateReaderPlaceSave })',
 ].join('\n');
 
 function readerFixture() {
@@ -211,7 +218,9 @@ test('A new bookmark writes exactly the original source digest and span and refu
   const { id, row, original, api, context } = readerFixture();
   await api.ensureArticle(row);
   let index = 44,
+    writable = true,
     click;
+  const nodes = [];
   const saves = [],
     failures = [];
   const app = {
@@ -220,40 +229,68 @@ test('A new bookmark writes exactly the original source digest and span and refu
       return { status: 'active' };
     },
   };
-  const el = () => ({
-    dataset: {},
-    isConnected: true,
-    append() {},
-    setAttribute() {},
-    addEventListener(_, fn) {
-      click = fn;
-    },
-  });
+  const el = () => {
+    const node = {
+      dataset: {},
+      isConnected: true,
+      append() {},
+      setAttribute() {},
+      querySelector: () => ({}),
+      addEventListener(_, fn) {
+        click = fn;
+      },
+    };
+    nodes.push(node);
+    return node;
+  };
+  const getElementById = (id) => nodes.find((n) => n.id === id);
   Object.assign(context, {
     S: { view: 'reader', passageId: id },
     el,
     biLabel: el,
-    recordWritable: () => true,
+    recordWritable: () => writable,
     recordApp: app,
     currentRecordNoteView: () => ({ app, epoch: 1, readingViews: [] }),
-    updateReadingPlaces() {},
+    document: { getElementById },
+    canonicalRecordJson: JSON.stringify,
     readerTakeCurrent: () => ({ id: row.tokens[index].b, p: id, index }),
     crypto: globalThis.crypto,
     readingExpected: () => ({}),
-    readingPlaceFailure(_note, error) {
+    readingPlaceFailure(note, error) {
       failures.push(error);
+      note.textContent = 'Refused';
     },
     refreshCommittedRecordNotes() {},
   });
-  api.renderReadingPlaces(row);
+  const container = api.renderReadingPlaces(row);
+  const button = getElementById('reader-place-save'),
+    note = getElementById('reader-place-note');
   await click();
   assert.deepEqual(failures, []);
   assert.deepEqual(saves, [await positions.createBundledReadingAnchor(original, index)]);
+  api.updateReadingPlaces(container);
+  assert.match(note.textContent, /時間 is saved/u);
+  assert.equal(button.disabled, false);
   index = original.tokens.findIndex((t, i) => t.s === 'V' && row.tokens[i].s === 'この');
   assert.ok(index >= 0);
   await click();
   assert.equal(saves.length, 1);
   assert.equal(failures[0]?.code, 'source-unavailable');
+  api.updateReadingPlaces(container);
+  assert.equal(note.textContent, 'Refused');
+  index = 31;
+  api.updateReaderPlaceSave();
+  assert.match(note.textContent, /映像/u);
+  const pending = click();
+  index = 44;
+  api.updateReaderPlaceSave();
+  await pending;
+  assert.match(note.textContent, /時間/u);
+  assert.doesNotMatch(note.textContent, /saved/u);
+  assert.equal(saves.length, 1);
+  writable = false;
+  api.updateReadingPlaces(container);
+  assert.equal(button.disabled, true);
 });
 
 test('Passage comparison keeps the verified anchor while highlighting and checking audio on clean text', async () => {
