@@ -1117,8 +1117,11 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   function showS3Choices() {
     if (view !== 'master' || step !== 3 || s3Solved || s3ChoicesGiven() || !isJudged()) return;
     noteReadingHelp('multiple-choice-chips');
+    const inp = el('s3-input');
+    inp.value = '';
     renderS3Choices();
-    try { el('s3-input').focus(); } catch { /* ignore */ }
+    const firstChoice = el('s3-chips')?.querySelector('button');
+    try { (firstChoice || inp).focus(); } catch { /* ignore */ }
   }
 
   function renderS3Choices() {
@@ -1139,7 +1142,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     }
     chipsBox.classList.remove('lw-hidden');
     el('s3-help-row').classList.add('lw-hidden');
-    el('s3-fb').textContent = tx('選択肢を出しました。この答えは「ヒントあり」として記録されます。', 'With choices showing, this counts as an answer with help.');
+    el('s3-fb').textContent = tx('読みを選ぶか入力してください。この回はヒントありとして記録されます。', 'Choose a reading or type it. This turn counts as assisted.');
   }
 
   function submitPlain(raw, clickedBtn = null) {
@@ -1168,7 +1171,12 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       s3WrongCount += 1;
       s3Help.push({ what: 'wrong-attempt', reveals: [], at: Date.now() });
       if (clickedBtn) clickedBtn.classList.add('is-wrong');
-      el('s3-fb').innerHTML = wrapJaHtml(tx('ちがいます。もう一度どうぞ。', `Not that one. Try again, or ask for choices.`));
+      if (s3ChoicesGiven()) {
+        el('s3-input').value = '';
+        el('s3-fb').innerHTML = wrapJaHtml(tx('別の読みを試してください。', 'Try another reading.'));
+      } else {
+        el('s3-fb').innerHTML = wrapJaHtml(tx('ちがいます。もう一度どうぞ。', 'Not that one. Try again.'));
+      }
     }
   }
 

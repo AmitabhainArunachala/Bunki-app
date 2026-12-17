@@ -766,7 +766,9 @@ button.lw-row:focus-visible { outline: 2px solid currentColor; outline-offset: -
 .lw-plain-row:has(> .lw-plain-word) { gap: 12px; }
 @media (max-width: 780px) {
   .lw-way { gap: 4px; flex: 0 0 auto; }
-  .lw-home { padding: 0 11px; }
+  .lw-dialog .lw-back.lw-home { padding: 0 7px; max-width: none; }
+  .lw-home .lw-home-mark { display: none; }
+  .lw-home .lw-back-ext { display: inline; }
   .lw-card-char { font-size: 52px; }
   .lw-craft-canvas { width: min(300px, 74vw); height: min(300px, 74vw); }
 }

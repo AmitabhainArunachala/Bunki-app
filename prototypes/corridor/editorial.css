@@ -4574,8 +4574,8 @@ body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > button.bar-home {
 .bar-home-mark { font-family: var(--serif); font-size: 18px; line-height: 1; }
 body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > button.bar-home:hover { text-decoration: underline; text-underline-offset: 4px; }
 @media (max-width: 640px) {
-  .bar-home-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > button.bar-home { margin-left: 0; padding: 0 8px; justify-content: center; }
+  .bar-home-mark { display: none; }
+  body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > button.bar-home { margin-left: 0; min-height: 44px; padding: 0 4px; justify-content: center; }
 }
 body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take {
   box-sizing: border-box;

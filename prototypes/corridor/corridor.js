@@ -37327,15 +37327,14 @@ function lensDoor(text, node, record) {
   if (!hasKanji && !isFlagship) return null;
   // a word's page hands over the word it resolved; a kanji's own page has no word to hand over, only its kanji
   const ofKanji = !node && [...clean].length === 1;
-  const label = ofKanji ? tx('版 この字を探る', '版 Explore this kanji') : tx('版 この言葉を探る', '版 Explore this word');
-  // the seal (版 / 景) is a span of its own so it keeps a legible size beside the small label (DESIGN-LAW §4.5); a
-  // label written in kanji takes that size whole
-  const [seal, ...rest] = label.split(' ');
+  const label = tx('部品と練習', 'Parts and practice');
+  // the mark (›) is a span of its own so it stays out of the spoken label; the label keeps its size beside it
+  // (DESIGN-LAW §4.5)
   const door = el('button', 'lens-door');
-  const mark = el('span', 'lens-door-mark', seal);
-  mark.lang = 'ja';
-  door.append(mark, ' ', el('span', 'lens-door-label', rest.join(' ')));
-  if (/\p{Script=Han}/u.test(rest.join(' '))) door.classList.add('lens-door-kanji');
+  const mark = el('span', 'lens-door-mark', '›');
+  mark.setAttribute('aria-hidden', 'true');
+  door.append(mark, ' ', el('span', 'lens-door-label', label));
+  if (/\p{Script=Han}/u.test(label)) door.classList.add('lens-door-kanji');
   door.type = 'button';
   door.dataset.lens = clean;
   door.dataset.livingWorld = clean;
