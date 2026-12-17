@@ -262,7 +262,12 @@ export function mountPaperQuest(root, options) {
       end.append(ja(coda, 'blockquote'), ja('『' + scenes[0].title + '』', 'cite'));
       end.append(
         say(
-          button('again', 'pq-again', () => change(initial())),
+          button('again', 'pq-again', () => {
+            change(initial());
+            // A replay starts at the title; bring it clear of the sticky chrome.
+            if (active && shell.parentNode === root)
+              head.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+          }),
           ['もう一度', 'Play again'],
         ),
       );
