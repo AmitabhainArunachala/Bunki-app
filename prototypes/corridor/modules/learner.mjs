@@ -188,6 +188,60 @@ function meDeckLedger(id) {
   }
 }
 
+/** Under shared study the decks' record is the one both apps keep; a deck with no shared contract keeps its own ledger.
+ * `shared` is the app's word on that: which decks the shared record holds, or null when it is not in charge.
+ * `waiting`: the record is there and not read yet, so nothing is claimed about the deck until it is. */
+const ME_REREAD_MS = 10_000;
+let meFailure = null;
+let meReading = null;
+let meBook = null;
+const meHost = () => window.bunkiSharedStudyHost || null;
+const meUnread = () => meFailure?.host === meHost() && Date.now() - meFailure.at < ME_REREAD_MS;
+const meUnreadLine = () => tx('学習の記録をいま読めない。あとでもう一度。', 'Your study record can’t be read right now. Try again later.');
+function meDecks(shared) {
+  const collect = (adapter) => ME_DECKS.map(({ id }) => {
+    if (!shared?.(id)) return { id, ledger: meDeckLedger(id), index: undefined };
+    return { id, ledger: adapter?.record(id) ?? null, waiting: !adapter, unread: !adapter && meUnread(), index: undefined };
+  });
+  if (!shared || meUnread()) return collect(null);
+  try { return collect(window.__BUNKI_STUDY_BRIDGE__?.getAdapter?.()); }
+  catch {
+    meFailure = { host: meHost(), at: Date.now() };
+    return collect(null);
+  }
+}
+
+/** Opens the shared record for this page, or catches up one that is open; the page is drawn again when it has changed.
+ * One read at a time; one that would not open is asked for again on a later visit, not in a loop. */
+async function meReadShared(book, shared) {
+  meBook = shared ? book : null;
+  const host = meHost();
+  if (!shared || meReading?.host === host || meUnread()) return;
+  const flight = meReading = { host };
+  const bridge = window.__BUNKI_STUDY_BRIDGE__;
+  const current = () => meReading === flight && host === meHost();
+  let changed = false;
+  try {
+    const open = bridge?.getAdapter?.();
+    const before = open?.backend.readProjection();
+    const adapter = open ?? (await bridge.loadAdapter());
+    await adapter.backend.refresh();
+    if (!current()) return;
+    const after = adapter.backend.readProjection();
+    // A local answer or undo can change the pending events at the very same server sequence.
+    changed = !before || before.appliedSeq !== after.appliedSeq || before.pending.length !== after.pending.length ||
+      after.pending.some((id, i) => id !== before.pending[i]);
+    meFailure = null;
+  } catch {
+    if (!current()) return;
+    meFailure = { host, at: Date.now() };
+    changed = true;
+  } finally {
+    try { if (changed && current() && meBook?.isConnected) render(); }
+    finally { if (meReading === flight) meReading = null; }
+  }
+}
+
 function meDeckWords(id, onReady) {
   const have = meDeckIndex.get(id);
   if (have === null || (have && !(have instanceof Promise))) return have;
@@ -297,12 +351,12 @@ function meHorizons(decks) {
   const byRecall = tx('想起で保持', 'held by recall');
   const n1Deck = decks.find((x) => x.id === 'n1');
   const n1Meta = ME_DECKS.find((m) => m.id === 'n1') || {};
-  const n1Counting = !!n1Deck?.ledger && !n1Deck.index;
+  const n1Counting = !!n1Deck?.waiting || (!!n1Deck?.ledger && !n1Deck.index);
   rows.push({
     id: 'n1', deck: true, level: 'N1',
     ja: n1Meta.ja || 'N1の語彙', en: n1Meta.en || 'N1 vocabulary',
     counting: n1Counting, n: n1Counting ? 0 : heldIn(n1Deck), of: n1Deck?.index?.total ?? null,
-    begun: !!n1Deck?.ledger,
+    begun: !!(n1Deck?.ledger || n1Deck?.waiting), unread: !!n1Deck?.unread,
     measure: n1Meta.measureJa ? tx(n1Meta.measureJa, n1Meta.measureEn) : byRecall,
   });
   const fieldsDeck = decks.find((x) => x.id === 'senmon');
@@ -311,11 +365,11 @@ function meHorizons(decks) {
   const knownFieldIds = new Set(ME_FIELDS.map((f) => f.id));
   for (const f of ME_FIELDS) {
     // a begun deck is split by field only once its words have arrived: until then it says so
-    const counting = !!fieldsDeck?.ledger && !fieldsDeck.index;
+    const counting = !!fieldsDeck?.waiting || (!!fieldsDeck?.ledger && !fieldsDeck.index);
     rows.push({
       id: `field-${f.id}`, field: f, ja: f.ja, en: f.en, counting,
       n: counting ? 0 : heldIn(fieldsDeck, (card) => card.group === f.id),
-      of: fieldsDeck?.index?.groups?.[f.id] ?? null, begun: !!fieldsDeck?.ledger,
+      of: fieldsDeck?.index?.groups?.[f.id] ?? null, begun: !!(fieldsDeck?.ledger || fieldsDeck?.waiting), unread: !!fieldsDeck?.unread,
       measure: fieldsMeasure,
     });
   }
@@ -492,12 +546,13 @@ function meHorizonRow(h, { quiet = false } = {}) {
   const fill = el('i', 'me-hz-fill');
   fill.style.setProperty('--f', h.of && shown ? Math.min(1, h.n / h.of).toFixed(4) : '0');
   rule.append(fill);
-  const sub = el('p', `me-hz-sub${h.begun ? '' : ' is-sentence'}`);
+  const sub = el('p', `me-hz-sub${h.begun && !h.unread ? '' : ' is-sentence'}`);
   if (!h.begun) flowText(sub, {
     saved: tx('まだ札がない。読みながら言葉を保存する。', 'No cards yet. Save words as you read.'),
     kanken: tx('保存した言葉の漢字から数える。', 'Counted from the kanji in your saved words.'),
     n1: fieldsDeckHome('N1デッキ', 'The N1 deck is'),
   }[h.id] || fieldsDeckHome());
+  else if (h.unread) sub.textContent = meUnreadLine();
   else if (h.counting) sub.textContent = tx('このデッキの札を数えている…', 'counting this deck…');
   else {
     sub.append(el('span', '', h.measure));
@@ -616,9 +671,10 @@ function meHorizonsPart(decks, redraw = () => {}) {
   group('あなたのデッキ', 'Your decks', rows.filter((h) => h.deck && h !== levelRow));
   const fields = rows.filter((h) => h.field);
   const fieldsUnbegun = fields.length > 0 && fields.every((h) => !h.begun);
+  const fieldsUnread = fields.length > 0 && fields.every((h) => h.unread);
   group('あなたの分野', 'Your fields', fields, {
-    quiet: fieldsUnbegun,
-    note: fieldsUnbegun ? fieldsDeckHome() : null,
+    quiet: fieldsUnbegun || fieldsUnread,
+    note: fieldsUnbegun ? fieldsDeckHome() : fieldsUnread ? meUnreadLine() : null,
   });
   group('あなたの言葉', 'Your words', rows.filter((h) => h.id === 'kanken' || h.id === 'saved'));
   if (!asking && goal.none) {
@@ -689,8 +745,8 @@ function meLinePart() {
   return sec;
 }
 
-function renderMe(main) {
-  const decks = ME_DECKS.map((d) => ({ id: d.id, ledger: meDeckLedger(d.id), index: undefined }));
+function renderMe(main, shared) {
+  const decks = meDecks(shared);
   for (const d of decks) {
     const known = meDeckIndex.get(d.id);
     if (d.ledger && known && !(known instanceof Promise)) d.index = known;
@@ -763,6 +819,7 @@ function renderMe(main) {
   contents.append(doors);
   book.append(contents);
   main.append(book);
+  void meReadShared(book, shared);
   // a deck the learner has opened brings its words: the horizon's whole, its kanji, its mended words
   for (const d of decks) {
     if (!d.ledger || d.index) continue;

@@ -77,7 +77,7 @@ function open(storage, shelf, examples = [], { cold = false, paired = false } = 
     sharedStudyActive: () => paired,
     srsKey: (t, id) => t + ':' + id,
     savedAnswerFor: () => answer,
-    todayQueue: () => ({ order: [task], held: 0 }),
+    todayQueue: () => ({ order: [task], ahead: [], held: 0 }),
     reviewTokenMatcher: () => (t) => t.b === task.id && t.r === answer.reading,
     takenContext: () => null,
     findExamples: (_id, cap = 4) =>

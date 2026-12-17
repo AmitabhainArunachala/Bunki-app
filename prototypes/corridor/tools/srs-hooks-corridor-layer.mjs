@@ -363,7 +363,7 @@ export function readerTicketFixture(source, options) {
     sampleWhere: () => null, pageCutAllowed: () => false, removeMini() {}, sampleTransition() {},
     kanjiCourseReferenceHelp: () => null, scaleNodeBelongs: () => false, returnScroll() {},
     clearReaderSummons() {}, syncWalkSentinel() {}, clearWordLadder(visit) { if (c.ladderVisit === visit) c.ladderVisit = null; },
-    todayQueue: (_now, scope) => ({ order: c.emptyQueue ? [] : scope || f.rv.queue, held: 0 }),
+    todayQueue: (_now, scope) => ({ order: c.emptyQueue ? [] : scope || f.rv.queue, ahead: [], held: 0 }),
     roomTransition: change => f.transitions.push(change),
   });
   c.D.passages = [p];

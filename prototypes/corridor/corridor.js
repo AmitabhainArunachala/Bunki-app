@@ -30073,8 +30073,10 @@ function srsReviewsDoneToday(now = new Date()) {
  * what the daily new limit and the review room both leave (Anki: the review limit also caps
  * new cards). A scope (one list) narrows the cards, never the room. `order` is the exact
  * sequence a session serves; `held` counts the due reviews the room held back. Button and
- * session read this at the same instant, so they cannot disagree. */
-function todayQueue(now = new Date(), scope = null) {
+ * session read this at the same instant, so they cannot disagree. With nothing left for now,
+ * `ahead` holds the learning cards due within the learn-ahead limit: they are nobody's count,
+ * since a session shows one only by the learner's own choice at its close (reviewNextStep). */
+function todayQueue(now = new Date(), scope = null, pendingKey = null) {
   const inScope = Array.isArray(scope) ? new Set(scope.map((i) => srsKey(i.t, i.id))) : null;
   const due = [];
   const cardless = [];
@@ -30099,7 +30101,7 @@ function todayQueue(now = new Date(), scope = null) {
     }
     const dueMs = Date.parse(rec.due);
     if (dueMs <= nowMs) due.push(item);
-    else if (rec.state !== 2 && dueMs <= nowMs + SRS_LEARN_AHEAD_MS) ahead.push(item);
+    else if (srsCore?.isLearning(rec) && dueMs <= nowMs + SRS_LEARN_AHEAD_MS) ahead.push(item);
   }
   // the new cards the sitting may take (srsNewCards); one answered on another surface today rests like a review
   for (const item of srsNewCards(cardless)) {
@@ -30134,12 +30136,9 @@ function todayQueue(now = new Date(), scope = null) {
   const newRoom = Math.max(0, Math.min(srsNewPerDay() - (S.stats[day]?.nnew || 0), reviewRoom - review.length));
   const fresher = fresh.slice(0, newRoom);
   order.push(...fresher);
-  if (!order.length && ahead.length) {
-    ahead.sort(byDue);
-    learn.push(...ahead);
-    order.push(...ahead);
-  }
-  return { learn, review, new: fresher, order, held, reviewRoom, buried };
+  // A reload may recover one already chosen step, even if another card has since come due.
+  const upcoming = pendingKey ? ahead.filter((i) => srsKey(i.t, i.id) === pendingKey) : order.length ? [] : ahead.sort(byDue);
+  return { learn, review, new: fresher, order, ahead: upcoming, held, reviewRoom, buried };
 }
 /** Midnight at the start of a date, in the learner's own calendar. */
 /** Relative due label for a tray line — the row tells the truth per item,
@@ -30353,6 +30352,8 @@ function persistPendingReview(rv = S.review) {
       itemKey: key,
       attemptId,
       srsSig: reviewSrsSignature(item),
+      // The close may save the next step before it is chosen. Only a displayed early card carries consent.
+      ...(rv.early && rv.earlyItem === item ? { early: true } : {}),
       revealed: rv.revealed === true,
       answerSig: pendingReviewAnswerSig(rv, item, rv.revealed === true),
       promptItemKey,
@@ -30406,7 +30407,7 @@ function readPendingReview() {
     return {
       v: 1, itemKey, attemptId, srsSig: saved.srsSig, revealed: saved.revealed, answerSig, promptItemKey,
       promptMode, cloze, response, reviewMore: saved.reviewMore === true,
-      active: saved.active, scopeKeys, savedAt: saved.savedAt,
+      active: saved.active, scopeKeys, savedAt: saved.savedAt, early: saved.early === true,
     };
   } catch { return null; }
 }
@@ -30429,8 +30430,9 @@ function resumePendingReview(scope = null, { requireActive = false } = {}) {
   if (Array.isArray(saved.scopeKeys) && !saved.scopeKeys.includes(saved.itemKey)) { clearPendingReview(); return null; }
   const now = new Date();
   if (pendingReviewDay(saved.savedAt) !== pendingReviewDay(now.getTime())) { clearPendingReview(); return null; }
-  const today = todayQueue(now, Array.isArray(scope) ? scope : null);
-  const queue = today.order;
+  const today = todayQueue(now, Array.isArray(scope) ? scope : null, saved.early || saved.revealed ? saved.itemKey : null);
+  // an open card taken early, by his choice, is still open after a reload
+  const queue = [...today.order, ...today.ahead];
   const foundIx = queue.findIndex((it) => srsKey(it.t, it.id) === saved.itemKey);
   if (foundIx < 0) { clearPendingReview(); return null; }
   const item = queue[foundIx];
@@ -30463,9 +30465,12 @@ function resumePendingReview(scope = null, { requireActive = false } = {}) {
     // a lock that no longer matches the real sentence cannot borrow another one
     if (!clozeSnapshot) { clearPendingReview(); return null; }
   }
+  const early = (saved.early || saved.revealed) && today.ahead.includes(item);
   return {
     queue,
     ix: 0,
+    early,
+    earlyItem: early ? item : null,
     attemptId: saved.attemptId,
     revealed: saved.revealed,
     promptItemKey,
@@ -30504,8 +30509,8 @@ async function preparePendingReviewOnBoot() {
   const now = new Date();
   if (pendingReviewDay(saved.savedAt) !== pendingReviewDay(now.getTime())) return false;
   let today = null;
-  try { today = todayQueue(now, Array.isArray(scope) ? scope : null); } catch { return false; }
-  const item = Array.isArray(today?.order) ? today.order.find((it) => srsKey(it.t, it.id) === saved.itemKey) : null;
+  try { today = todayQueue(now, Array.isArray(scope) ? scope : null, saved.early || saved.revealed ? saved.itemKey : null); } catch { return false; }
+  const item = today ? [...today.order, ...today.ahead].find((it) => srsKey(it.t, it.id) === saved.itemKey) : null;
   if (!item || item.t !== 'word') return false;
   if (reviewSrsSignature(item) !== saved.srsSig) return false;
   if (saved.cloze.src === 'a') {
@@ -30780,6 +30785,7 @@ function renderReview(main) {
           if (S.review !== rv) return;
           rv.ahead = true;
           render();
+          if (S.review === rv && rv.early) persistPendingReview(rv);
         });
         main.append(ahead);
       }
@@ -31704,7 +31710,11 @@ function reviewNextStep(rv, now = new Date()) {
       waiting.push(k);
     }
   });
-  let step = srsCore.nextStep({ now, queue: waiting, learning, ahead: !!rv.ahead });
+  // Honor just the step already on screen. Do not carry that permission to later cards.
+  const chosen = rv.early && rv.earlyItem === rest[0] && learning.find((l) => l.id === 0);
+  let step = chosen && chosen.due > now.getTime() && chosen.due <= now.getTime() + SRS_LEARN_AHEAD_MS
+    ? srsCore.nextStep({ now, learning: [chosen], ahead: true })
+    : srsCore.nextStep({ now, queue: waiting, learning, ahead: !!rv.ahead });
   // once the close has paused on the steps, it stays until the learner chooses ("they will wait for you"): a step
   // that falls due meanwhile reads "due now" there instead of turning the close into a card by itself
   if (step.pause) rv.closed = true;
@@ -31715,6 +31725,7 @@ function reviewNextStep(rv, now = new Date()) {
   const order = step.show !== undefined ? [step.show, ...kept.filter((k) => k !== step.show)] : kept;
   rv.queue = [...rv.queue.slice(0, rv.ix), ...order.map((k) => rest[k])];
   rv.early = step.show !== undefined && step.early;
+  rv.earlyItem = rv.early ? rv.queue[rv.ix] : null;
   return step;
 }
 function renderReviewUndo(main, rv) {
@@ -42393,7 +42404,7 @@ function render() {
     // SAVE · a saved place opened from the Words tab (its Saved shelf, a Show's door) is drawn inside the tab, its home
     else if (S.view === 'search') { if (S.wordsList && S.listOpen) renderListPage(main); else { renderSearchPage(main); renderWordsDoors(main); } }
     else if (S.view === 'me') {
-      renderMe(main);
+      renderMe(main, sharedStudyActive() ? isSharedDeck : null);
       // Me keeps the same quiet invitation, after its own page; Settings is untouched.
       const fresh = pageLightDoor(null, 'fresh');
       if (fresh) main.append(fresh);
