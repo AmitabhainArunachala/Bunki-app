@@ -3,6 +3,7 @@
 import { articleOccurrences, makeOccurrence, resolveOccurrence } from './second-encounter.mjs';
 import { copyOriginal, hashLemma, hasSameMetadata, isAdmitted, isObject, stampOriginal } from './encounter-library.mjs';
 import { readingLeaves, resumeReadingLeaves } from './reading-leaves.mjs';
+import { automaticExampleLine } from './word-examples.mjs';
 
 const MODES = new Set(['explore', 'after-attempt']);
 const INTENTS = new Set(['fresh', 'compare', 'trace']);
@@ -41,7 +42,7 @@ function bucketPositions(index, hash) {
     (i === 0 || positions[i - 1] < p)) ? positions : null;
 }
 function publicOriginal(row) {
-  return isObject(row) && !row.libraryCandidate && !row.private && !row.personalHost && row.by !== 'sensei' &&
+  return isObject(row) && !row.libraryCandidate && !row.private && !row.personal && !row.userGenerated && !row.imported && !row.personalHost && row.by !== 'sensei' &&
     !row.sourceContext && !row.sourceContextRef && isAdmitted(row);
 }
 function makeContext(options) {
@@ -115,7 +116,8 @@ async function searchDictionary(context, source, reading) {
     const original = copyOriginal(body);
     if (original === null || !context.eligible(id) || (await stampOriginal(original)) !== stamp) continue;
     if (!context.live()) return null;
-    const match = articleOccurrences(body).find((o) => o.word === source.word && o.reading === reading);
+    const match = articleOccurrences(body).find((o) => o.word === source.word &&
+      o.reading === reading && automaticExampleLine(o.quote, '', o.quote.slice(o.offset + o.surface.length)));
     if (match) return makeOccurrence(body, match.index);
   }
   return null;

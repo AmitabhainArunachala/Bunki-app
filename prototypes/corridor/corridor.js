@@ -9,6 +9,7 @@ import { createRadicalVisits, radicalIndexFor } from './modules/radical-room.mjs
 import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, withBoxOpened, withListDropped, withListRenamed, withListUsed } from './modules/save-places.mjs';
 import { registerEnglishEditions, hasEnglishEdition, readingTitle, articleEnglish, sentenceEnglish } from './modules/reader-english.mjs';
 import { createPublicExamples } from './modules/public-examples.mjs';
+import { automaticExample, discoveryArticle } from './modules/word-examples.mjs';
 import { bindArticleBody } from './modules/article-source.mjs';
 import { registerFurtherEditions } from './modules/further-english.mjs';
 import { VOICE_NOTES, VOICE_WORDS, voiceLineOf, voiceShortOf } from './modules/voice-lines.mjs';
@@ -4672,6 +4673,9 @@ async function boot() {
   D.radicals = kanji.radicals;
   D.words = words.words;
   D.dict = dict.words;
+  // The single-file edition visits already bundled text without an example desk.
+  D.discoveryArticle = discoveryArticle;
+  D.automaticExample = automaticExample;
   if (window.__CORRIDOR_STANDALONE__ !== true) {
     D.exampleDesk = createPublicExamples({
       dictionary: lookup,
@@ -29165,7 +29169,8 @@ function renderSentencePracticeLibrary(main, open = false) {
 function sentenceReadingOptions(entryId) {
   const settings = readingModule.readingSettings(S.readingSettings);
   return { startingLevel: settings.startingLevel, challenge: settings.challenge, entryId, limit: 1,
-    ...(D.libraryVisibility?.active ? { candidateIds: D.passages.filter(p => D.libraryDiscoverable(p)).map(p => p.id) } : {}) };
+    // A preview is never a discovery candidate, even without an active hide list.
+    candidateIds: D.passages.filter(p => D.libraryDiscoverable(p)).map(p => p.id) };
 }
 function renderSentenceReadingSuggestions(main, entryId = null) {
   if (!sentencePracticeModule || !readingModule || !(S.sentencePractice?.entries || []).some(entry =>
@@ -31751,14 +31756,15 @@ function pendingReviewClozeMatches(cloze, record, matches) {
   const current = pendingReviewClozeRecord(snapshot);
   return !!current && current.sig === record.sig;
 }
-function pendingReviewClozeCandidates(item, matches) {
+function pendingReviewClozeCandidates(item, matches, record) {
   const out = [];
   if (typeof takenContext === 'function') {
     try { const context = takenContext(item, matches); if (context) out.push(context); } catch { /* no saved context */ }
   }
   if (typeof findExamples === 'function') {
     // the exact face may be a later article or bank row, not the current first match
-    try { for (const example of findExamples(item.id, 64, null, matches)) out.push(example); } catch { /* no examples */ }
+    const locked = ex => pendingReviewClozeMatches(ex, record, matches);
+    try { for (const example of findExamples(item.id, 64, null, matches, locked)) out.push(example); } catch { /* no examples */ }
   }
   return out;
 }
@@ -31774,7 +31780,7 @@ function derivePendingCloze(item, promptMode, record) {
   let matches = null;
   try { matches = reviewTokenMatcher(item.id, answer); } catch { matches = null; }
   if (typeof matches !== 'function') return null;
-  for (const candidate of pendingReviewClozeCandidates(item, matches)) {
+  for (const candidate of pendingReviewClozeCandidates(item, matches, record)) {
     if (!pendingReviewClozeMatches(candidate, record, matches)) continue;
     return cloneClozeSnapshot(candidate);
   }
@@ -37219,7 +37225,7 @@ function renderWordNode(sheet, node) {
     const exampleText = (ex) => (ex?.tokens ? ex.tokens.map((t) => t.s || '').join('') : '');
     const contextExample = !node.contextSentence ? (ownEx || leadExamples?.[0] || null) : null;
     const contextSentence = node.contextSentence || exampleText(contextExample) || '';
-    const contextSentenceEn = node.contextSentenceEn || leadExamples?.[0]?.en || '';
+    const contextSentenceEn = node.contextSentence ? node.contextSentenceEn || '' : contextExample?.en || '';
     const contextVoiceSource = contextExample
       ? {
           sourceKind: contextExample.passage ? 'bundled-passage' : 'bundled-example',

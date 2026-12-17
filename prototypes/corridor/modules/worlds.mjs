@@ -1197,6 +1197,7 @@ function wwPassageIndex(p) {
 }
 
 function wwSentences(p, test, cap, out) {
+  if (D.discoveryArticle?.(p) === false) return;
   let sentence = [];
   let start = 0;
   let hit = -1;
@@ -1204,7 +1205,7 @@ function wwSentences(p, test, cap, out) {
     sentence.push(t);
     if (hit < 0 && t.c && test(t)) hit = sentence.length - 1;
     if ('。！？'.includes(t.s)) {
-      if (hit >= 0 && sentence.length <= 80) {
+      if (hit >= 0 && sentence.length <= 80 && D.automaticExample?.({ tokens: sentence, targetOffset: hit }) !== false) {
         out.push({ tokens: sentence, source: learnerSourceLabel(p), passage: p.id, start, target: sentence[hit].b });
         if (out.length >= cap) return;
       }
@@ -1226,7 +1227,7 @@ function wwPassages(w, cap = 2) {
   // KT-6 · only the word's own bank lines: a kana key's homophones are not its passages
   for (const ex of bankExamplesFor(w)) {
     if (out.length >= cap) break;
-    out.push({ ...ex, target: w });
+    if (D.automaticExample?.(ex) !== false) out.push({ ...ex, target: w });
   }
   return out;
 }

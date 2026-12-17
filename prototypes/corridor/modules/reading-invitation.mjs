@@ -4,6 +4,7 @@ import { articleOccurrences, resolveOccurrence } from './second-encounter.mjs';
 import { copyOriginal, hasSameMetadata, isAdmitted } from './encounter-library.mjs';
 import { projectEncounterEvidence } from './encounter-evidence.mjs';
 import { readingLeaves } from './reading-leaves.mjs';
+import { automaticExampleLine } from './word-examples.mjs';
 
 // Strongest reason to meet a word again first.
 const KINDS = Object.freeze(['confused', 'kept', 'seen']);
@@ -30,7 +31,7 @@ function attempt(read) {
 }
 
 const isPrivate = (entry) =>
-  Boolean(entry.private || entry.personalHost || entry.libraryCandidate) ||
+  Boolean(entry.private || entry.personal || entry.userGenerated || entry.imported || entry.personalHost || entry.libraryCandidate) ||
   entry.by === 'sensei' ||
   isPresent(entry.sourceContext) ||
   isPresent(entry.sourceContextRef);
@@ -246,7 +247,7 @@ async function chooseInvitation(options) {
   for (const { kind, at, passage, anchor } of proven) {
     // Only the strongest event of an occurrence speaks for it.
     const key = JSON.stringify([passage, anchor.index]);
-    if (tried.has(key)) continue;
+    if (tried.has(key) || !automaticExampleLine(anchor.quote, '', anchor.quote.slice(anchor.offset + anchor.surface.length))) continue;
     tried.add(key);
 
     // A fresh intent already keeps to other texts and other sentences.

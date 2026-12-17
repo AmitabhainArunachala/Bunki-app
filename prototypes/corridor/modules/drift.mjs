@@ -4,7 +4,7 @@ import { articleVocabulary } from './article-vocabulary-host.mjs';
 import { readingTitle } from './reader-english.mjs';
 import { D, DEPTH_NAMES, DRIFT_THEME_BY_WORLD, ISO_DAY, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_OOV, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, MONTHS_EN, NODE_KIND, PART_WRITTEN, ROOM_NAMES, S, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_WORD, allAssessmentEvidence, bi, commitStorePatch, depthIndexMemo, depthNodeCache, el, finiteNumber, go, installScaleBridge, isLeech, kanaReadingKey, metReadable, nonEmptyString, notYetReleased, openAssessmentQuestionReview, openPassage, openSentencePractice, owns, plainRecord, readFrameRows, readHelpReadable, recordWritable, render, savedAnswerFor, setJaWords, setOwnRecordValue, shelfDay, srsKey, todaySky, trayItemPending, tx, uiIcon, withEn, wordCardIdentity } from '../corridor.js';
 import { declineWrite, ensureArticle, recordEpoch, sameItem } from '../corridor.js';
-import { dictionaryAnsweredForm, dictionaryEpoch, dictionaryRowsReadAs, lookup, partMeaning, readerTokenAt, readerTokenNode } from './dictionary.mjs';
+import { dictionaryAnsweredForm, dictionaryEpoch, dictionaryRowsReadAs, lookup, partMeaning, readerTokenAt, readerTokenNode, tokenReading } from './dictionary.mjs';
 import { meGoal, meLinePart, meReadUnaided, meReviewPanel, themeId } from './learner.mjs';
 import { articleReadChars, shelfDateLabel, shelfStories } from './library.mjs';
 import { learnerModel, learningItemNode, srsWhen } from './study-host.mjs';
@@ -329,18 +329,26 @@ function todayUnfinished() {
 
 /** The sentence of a loaded article a word stands in: its tokens, and the word's own place. Null when it is not there as
  * that word. Over 90 characters it keeps the clauses round the word and says so with …. Pure. */
-export function todaySentenceAt(tokens, word, paras = [], allows = () => true) {
+export function todaySentenceAt(tokens, word, paras = [], allows = () => true, admit = () => true) {
   if (!Array.isArray(tokens) || !word) return null;
-  const at = tokens.findIndex((token, i) => token?.c && (token.b === word || token.s === word) && allows(i));
-  if (at < 0) return null;
   const stops = new Set((paras || []).map((para) => (Array.isArray(para) ? para[0] : para)).filter(Number.isInteger));
   const ends = (i) => /[。！？!?\n]$/u.test(String(tokens[i]?.s || ''));
-  let from = at;
-  while (from > 0 && !ends(from - 1) && !stops.has(from)) from -= 1;
-  let to = at;
-  while (to < tokens.length - 1 && !ends(to) && !stops.has(to + 1)) to += 1;
-  while (to < tokens.length - 1 && /^[」』）)]+$/u.test(String(tokens[to + 1]?.s || ''))) to += 1;
-  while (from < at && /^[」』）)\s]+$/u.test(String(tokens[from]?.s || ''))) from += 1;
+  let at = -1, from, to;
+  // Validate the entire sentence before clipping the quote for the day card.
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i];
+    if (!token?.c || (token.b !== word && token.s !== word) || !allows(i)) continue;
+    at = i;
+    from = at;
+    while (from > 0 && !ends(from - 1) && !stops.has(from)) from -= 1;
+    to = at;
+    while (to < tokens.length - 1 && !ends(to) && !stops.has(to + 1)) to += 1;
+    while (to < tokens.length - 1 && /^[」』）)]+$/u.test(String(tokens[to + 1]?.s || ''))) to += 1;
+    while (from < at && /^[」』）)\s]+$/u.test(String(tokens[from]?.s || ''))) from += 1;
+    if (admit(tokens.slice(from, to + 1), at - from)) break;
+    i = to; at = -1;
+  }
+  if (at < 0) return null;
   const length = (x, y) => tokens.slice(x, y + 1).reduce((n, token) => n + [...String(token?.s || '')].length, 0);
   let cutHead = false;
   let cutTail = false;
@@ -363,10 +371,17 @@ export function todaySentenceAt(tokens, word, paras = [], allows = () => true) {
 /** The day's word where it really stands: its sentence in today's reading, with the way to that place. */
 function todayWordInPlace(pick) {
   const p = todayReadPick()?.passage;
-  if (!p || !articleVocabulary(p).forms.includes(pick.word)) return null;
+  if (!p || !pick.reading || !articleVocabulary(p).forms.includes(pick.word)) return null;
   const slot = el('div', 'dw-place');
   const draw = () => {
-    const seat = todaySentenceAt(p.tokens, pick.word, p.paras, articleVocabulary(p).allows);
+    if (D.libraryDiscoverable?.(p) === false || D.discoveryArticle?.(p) === false) { slot.remove(); return; }
+    const view = articleVocabulary(p), reading = kanaReadingKey(pick.reading);
+    const seat = todaySentenceAt(p.tokens, pick.word, p.paras, i => {
+      const token = p.tokens[i];
+      if (!view.allows(i) || token.b !== pick.word || !reading || kanaReadingKey(tokenReading(token)) !== reading) return false;
+      const seq = token.sense?.seq || token.seq;
+      return !pick.item?.seq || !seq || String(pick.item.seq) === String(seq);
+    }, (tokens, targetOffset) => D.automaticExample?.({ tokens, targetOffset }) !== false);
     if (!seat) { slot.remove(); return; }
     const line = todayLearning('p', 'dw-sentence');
     const run = (from, to) => p.tokens.slice(from, to).map((token) => String(token?.s || '')).join('');

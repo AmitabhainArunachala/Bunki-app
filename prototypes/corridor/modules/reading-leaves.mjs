@@ -3,6 +3,7 @@
 import { makeOccurrence, nextEncounter, resolveOccurrence } from './second-encounter.mjs';
 import { findCandidates, libraryWitness, copyOriginal } from './encounter-library.mjs';
 import { partnerHints, readPair } from './encounter-pairs.mjs';
+import { automaticExampleLine } from './word-examples.mjs';
 
 const MODES = new Set(['explore', 'after-attempt']);
 const INTENTS = new Set(['fresh', 'compare', 'trace']);
@@ -236,7 +237,7 @@ export async function readingLeaves(options) {
       if (!byIdentity.has(key)) byIdentity.set(key, choice);
     }
     let candidates = [...byIdentity.values()].filter((choice) =>
-      live([originId, choice.anchor.passage]),
+      automaticExampleLine(choice.anchor.quote, '', choice.anchor.quote.slice(choice.anchor.offset + choice.anchor.surface.length)) && live([originId, choice.anchor.passage]),
     );
     if (candidates.length === 0) return [];
 

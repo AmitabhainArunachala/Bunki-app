@@ -2201,27 +2201,31 @@ function reviewTokenMatcher(id, answer) {
   return D.exampleDesk?.forAnswer(matcher, answer) ?? matcher;
 }
 
-function findExamples(id, cap = 4, node = null, matches = null) {
-  if (D.exampleDesk) return D.exampleDesk.find(id, cap, node, matches);
+function findExamples(id, cap = 4, node = null, matches = null, locked = null) {
+  if (D.exampleDesk) return D.exampleDesk.find(id, cap, node, matches, locked);
   const out = [];
+  const offer = row => {
+    if (D.automaticExample?.(row) !== false ||
+        (!node && matches && typeof locked === 'function' && locked(row) === true)) out.push(row);
+  };
   const identity = node ? exampleIdentity(id, node) : null;
   for (const p of D.passages) {
-    if (D.libraryDiscoverable?.(p) === false || !p.tokens) continue; // not yet fetched — prefetch fills these in
+    if (D.libraryDiscoverable?.(p) === false || D.discoveryArticle?.(p) === false || !p.tokens) continue; // not yet fetched — prefetch fills these in
     let sentence = [];
     let start = 0;
-    let hit = false;
+    let hit = -1;
     for (const [index, t] of p.tokens.entries()) {
       sentence.push(t);
-      if (!hit && (matches ? matches(t) : t.c && t.b === id && (!identity || exampleTokenIsWord(t, identity)))) hit = true;
+      if (hit < 0 && (matches ? matches(t) : t.c && t.b === id && (!identity || exampleTokenIsWord(t, identity)))) hit = sentence.length - 1;
       if ('。！？'.includes(t.s)) {
-        if (hit) out.push({ tokens: sentence, source: learnerSourceLabel(p), passage: p.id, start });
+        if (hit >= 0) offer({ tokens: sentence, targetOffset: hit, source: learnerSourceLabel(p), passage: p.id, start });
         sentence = [];
         start = index + 1;
-        hit = false;
+        hit = -1;
         if (out.length >= cap) return out;
       }
     }
-    if (hit && sentence.length) out.push({ tokens: sentence, source: learnerSourceLabel(p), passage: p.id, start });
+    if (hit >= 0 && sentence.length) offer({ tokens: sentence, targetOffset: hit, source: learnerSourceLabel(p), passage: p.id, start });
     if (out.length >= cap) return out;
   }
   // the bank fills what the shelf cannot — already-fetched sentences only
@@ -2234,7 +2238,7 @@ function findExamples(id, cap = 4, node = null, matches = null) {
       const text = ex.tokens.map((t) => t.s).join('');
       if (!seen.has(text)) {
         seen.add(text);
-        out.push(ex);
+        offer(ex);
       }
     }
   }

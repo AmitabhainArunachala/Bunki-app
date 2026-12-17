@@ -23,6 +23,36 @@ function shape(query) {
     pos:typeof query.pos==='string'?query.pos:null};
 }
 
+// Only unsolicited examples. A direct request for an article or an exact
+// return to a captured context is independent of these editorial choices.
+// A shortlist of strong signals is not a safety certification.
+export function discoveryArticle(p) {
+  return !!p && clean(p) && p.by !== 'sensei' && !p.sourceContext && !p.sourceContextRef &&
+    !String(p.file || '').startsWith('library-candidates/');
+}
+export function automaticExampleLine(ja, en = '', after = '') {
+  if (typeof ja !== 'string' || !ja.trim() || typeof en !== 'string') return false;
+  // The first noun of a news outlet in an attribution need not have its ordinary sense.
+  // Match from the target's exact end, never an unrelated byline elsewhere in the line.
+  const outlet = /^(?:新聞|放送|通信|テレビ)/u.test(after);
+  if (outlet && (/^(?:新聞|放送|通信|テレビ)(?:社|によると|によれば|の報道|の社説|が報じ|は報じ)/u.test(after) ||
+      /発行の|発刊の|朝刊|夕刊/u.test(ja) || /\b(?:shimbun|shinbun|gazette|broadcasting corporation)\b/iu.test(en))) return false;
+  const s = ja.normalize('NFKC').replace(/[\s\u200b\u200c\u200d\ufeff]/gu, '');
+  // Include instructions and insults spanning several tokens. A conditional
+  // such as 死ねば and an ordinary compound such as 必死 are different forms.
+  if (/(?:^|[、。!?「『])死ね(?:よ|や)?(?:[!。?」』]|$)|くたばれ|殺すぞ|殺してやる|(?:くそ|クソ|糞)(?:くらえ|食らえ|喰らえ|ったれ)/u.test(s)) return false;
+  if (/自殺|自傷|命を絶|殺人|殺害|殺して(?:くれ|ほしい|ください)|死因|窒息死|射殺|刺殺|絞殺|虐殺|惨殺|戦死|即死|死亡|遺体|死体|虐待|性暴力|性的暴行|強姦|(?<!グ)レイプ|わいせつ|ポルノ|(?<!ユニ)(?<!インター)セックス|性行為/u.test(s)) return false;
+  if (/(?:銃|ライフル|ピストル|銃口)を.{0,12}(?:向け|むけ|狙|ねら|撃|あわせ|合わせ)/u.test(s)) return false;
+  // Never veto a line for a single isolated 'kill', 'dead' or 'naked'.
+  return !/\b(?:suicide|pornography|raped|raping|sexual abuse|sexual assault|sexual intercourse|shot to death|killed (?:in|by|on)|kill (?:you|him|her|yourself)|murdered|fuck(?:ing)?|bastard)\b/iu.test(en.normalize('NFKC'));
+}
+export function automaticExample(row) {
+  if (!Array.isArray(row?.tokens) || !row.tokens.every(t => typeof t?.s === 'string')) return false;
+  const after = row.sense == null && index(row.targetOffset)
+    ? row.tokens.slice(row.targetOffset + 1, row.targetOffset + 9).map(t => t.s).join('') : '';
+  return automaticExampleLine(line(row), row.en ?? '', after);
+}
+
 // A single, short, complete scene makes a better introduction than a tag,
 // a fragment of a quotation, or an isolated dictionary form.
 export function exampleQuality(row) {
@@ -130,7 +160,7 @@ export function createWordExamples({
     const rec=contents(cur);
     return !!rec&&(rec.complete||now()<rec.retry);
   }
-  function result(cur,limit,matches,other=false) {
+  function result(cur,limit,matches,other=false,locked=null) {
     const entry=contents(cur);
     if(!entry||!index(limit)||!limit||other&&cur.query.purpose!=='example')return [];
     const rows=other?entry.alternate:entry.exact;
@@ -139,6 +169,8 @@ export function createWordExamples({
       const row=clone(item.row);
       if (!row.bank) mark?.(row,item.origin);
       if (matches && !matches(row.tokens[row.targetOffset])) continue;
+      if (item.origin && !discoveryArticle(item.origin)) continue;
+      if (!automaticExample(row) && !(locked && locked(row) === true)) continue;
       chosen.push(row);
       if(chosen.length===limit)break;
     }
@@ -174,7 +206,12 @@ export function createWordExamples({
     if (cursor(id,node,matches)?.key!==key) return [];
     return result(cur,14,matches).concat(result(cur,2,matches,true));
   }
-  function find(id,limit,node,matches) { return result(cursor(id,node,matches),limit,matches); }
+  function find(id,limit,node,matches,locked=null) {
+    // An interrupted cloze may only restore its exact pre-existing fingerprint.
+    // No bypass for ordinary lookups, alternating readings or unbound matchers.
+    const resume = !node && typeof locked === 'function' && answered.get(matches) ? locked : null;
+    return result(cursor(id,node,matches),limit,matches,false,resume);
+  }
   function alternate(id,node) { return result(cursor(id,node),2,null,true); }
   function status(id,node,matches) {
     const cur=cursor(id,node,matches);
