@@ -87,6 +87,10 @@
   pointer-events: none;
 }
 #bunki-prototype-root .pl-rail[data-pl-at='top'] { inset: var(--pl-top, 86px) var(--pl-right, 62px) auto auto; }
+#bunki-prototype-root .pl-rail[data-pl-at='sky'] {
+  inset: calc(var(--pl-top, 12px) + env(safe-area-inset-top, 0px))
+    calc(var(--pl-right, 62px) - env(safe-area-inset-left, 0px)) auto auto;
+}
 #bunki-prototype-root .pl-rail[popover]:not(:popover-open) { display: none; }
 #bunki-prototype-root .pl-rail::backdrop { background: transparent; pointer-events: none; }
 #bunki-prototype-root .pl-open {
@@ -148,6 +152,14 @@ body[data-view]:not([data-view=''], [data-view='drift'], [data-view='shelf']) #b
   border-radius: var(--radius-seal, 3px);
   background: transparent;
   pointer-events: auto;
+}
+/* On the sky the line sits below the seal, out of the rail's width and inside the free corner. */
+#bunki-prototype-root .pl-rail[data-pl-at='sky'] .pl-intro {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: max-content;
+  max-width: calc(100vw - 16px - env(safe-area-inset-left, 0px));
 }
 
 /* ------------------------------------------------------------------------------- the sheet (the report sheet's rules) */
