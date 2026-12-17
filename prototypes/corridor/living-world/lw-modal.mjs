@@ -615,7 +615,7 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
     const big = 'translate(0px,0px) scale(1)';
     const events = new AbortController(), { signal } = events;
     const motion = plate.animate({ transform: back ? [big,small] : [small,big] }, {
-      duration: back ? 158 : 285, easing: back ? 'cubic-bezier(.46,0,.8,.55)' : 'cubic-bezier(.2,.65,.27,1)',
+      duration: back ? 158 : 285, easing: back ? 'cubic-bezier(.46,0,.8,.55)' : 'cubic-bezier(.31,.23,.23,1)',
       fill: 'both',
     });
     const own = travel = { motion, events };
